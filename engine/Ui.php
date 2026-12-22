@@ -71,6 +71,14 @@ const MCC_ICONS = [
     'lamp' => 'M9 21h6M12 21V9M8 9h8l-1.500-5h-5zM12 4V2',
     'leaf' => 'M6 18C4 9 11 4 20 4c0 9-4 16-13 14M4 21c1-5 4-8 9-10',
     'anchor' => 'M12 4a2 2 0 100 4 2 2 0 000-4zM12 8v12M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6',
+    'sun' => 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+    'moon' => 'M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z',
+    'cloud' => 'M7 18a4 4 0 01-.500-8 5.500 5.500 0 0110.500-1.500A4.500 4.500 0 0117 18z',
+    'rain' => 'M7 14a3.500 3.500 0 01-.500-7A5 5 0 0116 5.500 4 4 0 0117 14zM8 17l-1 3.500M12.500 17l-1 3.500M17 17l-1 3.500',
+    'storm' => 'M7 13a3.500 3.500 0 01-.500-7A5 5 0 0116 4.500 4 4 0 0117 13zM12.500 13l-3 5h4l-2.500 4',
+    'fog' => 'M7 11a3.500 3.500 0 01-.500-7A5 5 0 0116 3.500 4 4 0 0117 11zM4 15h13M7 18.500h13M5 22h10',
+    'snow' => 'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500',
+    'heat' => 'M10 13.500V5a2 2 0 114 0v8.500a4.500 4.500 0 11-4 0zM12 9v8M18 5h3M18 9h2',
     'key' => 'M14 10a4 4 0 10-3.5 4L4 20v-3h3v-3h3l.5-.5',
 ];
 
@@ -156,7 +164,9 @@ function ui_scene(array $ir): string
     foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city
         $note = $note === '' ? (string)$fn($ir) : $note;
     }
-    return "<div class='scene' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\"><p class='scene-where'>" . e($city) . "<small>" . ($note !== '' ? $note : ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark'][art_phase()]) . '</small></p></div>';
+    $w = weather_at((int)$ir['location']);
+    return "<div class='scene wx-{$w['key']} as-{$w['as']}' data-weather='{$w['key']}' data-hour='" . art_hour() . "' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\">" . weather_falling($w)
+        . "<p class='scene-where'>" . e($city) . ($note !== '' ? "<small>{$note}</small>" : '') . '<small>' . (weather_said($w, ui_here()) ?: ($note === '' ? weather_hour_name() : '')) . '</small></p>' . weather_chip($w) . '</div>';
 }
 
 /** A menu link or hub card for a page that may not be installed: nothing at all when the page is missing. */

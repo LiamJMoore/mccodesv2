@@ -182,7 +182,7 @@ function city_tick(?int $now = null): bool
             wire_post('event', 0, "{$on['name']}. " . implode('. ', $on['rules']) . '.');
         }
     }
-    $times = [wanted_tick($now), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
+    $times = [wanted_tick($now), weather_tick($now), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
     $due = min(array_filter($times, fn (int $t): bool => $t > $now));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_city_due'", [(string)$due]);
     $set['engine_city_due'] = $due;
