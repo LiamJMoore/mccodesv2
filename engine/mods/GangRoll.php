@@ -335,7 +335,7 @@ function ladder_table(int $limit = 50): array
 {
     global $db;
     return $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `h`.`rung`, (SELECT COUNT(*) + 1 FROM `v4_gang` AS `x` WHERE `x`.`rung` > `h`.`rung`) AS `place` FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang`
-                     ORDER BY `h`.`rung` DESC, `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . max(1, min(200, $limit)));
+                     WHERE `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `h`.`rung` DESC, `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . max(1, min(200, $limit)));
 }
 
 /* ---- newcomers ---- */

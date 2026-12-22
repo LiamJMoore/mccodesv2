@@ -723,7 +723,7 @@ function motors_challenge(int $userid, string $name, string $day, int $no, int $
     if (!isset(MCC_MOTORS_PLANS[$plan])) {
         return 'Pick a plan first.';
     }
-    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND `user_level` > 0', [$name]);
+    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND (`user_level` > 0 OR EXISTS (SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `v4_motor_cars` AS `c` ON `c`.`userid` = `r`.`userid` WHERE `r`.`userid` = `users`.`userid` AND `r`.`state` = 1))', [$name]);
     if ($to === null) {
         return 'Nobody of that name drives here.';
     }

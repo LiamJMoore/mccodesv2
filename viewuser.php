@@ -17,14 +17,17 @@ $me = $id === $userid;
 $staff = check_access('manage_punishments');
 $name = e((string)$r['username']);
 $pic = safe_url((string)$r['display_pic']);
+$resident = resident_named((string)$r['username']);
 $role = [0 => 'NPC', 1 => 'Member', 2 => 'Owner', 3 => 'Secretary', 5 => 'Assistant'][(int)$r['user_level']] ?? 'Member';
 $duties = (int)$r['user_level'] > 1 ? text_from_html($r['duties']) : '';
 
-echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top'>" . art_face_img($id, 148) . "<div class='pf-id'><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p><p>" . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '. <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span></p><p>'
-    . ((int)$r['user_level'] !== 1 ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
+echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top'>" . art_face_img($id, 148) . "<div class='pf-id'><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p><p>" . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '.' . ($resident ? '' : ' <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span>') . '</p><p>'
+    . ((int)$r['user_level'] !== 1 && !$resident ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
     . ($r['gangNAME'] !== null ? "Runs with <a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>.' : 'Runs with nobody.') . '</p>' . ($duties !== '' && $duties !== 'N/A' ? "<p class='quiet'>" . text_show($duties) . '</p>' : '') . "<div class='pf-do'>";
 if ($me) {
     echo "<a class='btn' href='preferences.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
+} elseif ($resident) {                     // nobody is there to read a letter or be married
+    echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='bounties.php?target={$id}'>Put a price on them</a><a class='btn ghost' href='residents.php'>Residents</a>";
 } else {
     echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a><a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a><details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
     $more = ["home.php?u={$id}" => 'Visit their place', "bounties.php?target={$id}" => 'Put a price on them', "contactlist.php?action=add&amp;ID={$id}" => 'Add to contacts', "marriage.php?to={$id}" => 'Propose'];
@@ -50,6 +53,7 @@ echo '</div></div></div>';
 if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
+echo $resident ? resident_panel($r, $ir) : '';
 echo profile_card($r) . museum_plaques($id);
 $hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;
 echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Crystals</dt><dd>' . number_format((int)$r['crystals'])

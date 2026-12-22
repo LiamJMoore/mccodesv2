@@ -88,4 +88,5 @@ if ($on !== null) {
 $left = max(0, $most - $s['took']);
 echo "<dl class='purse'><div><dt>Walks left in you</dt><dd>{$walks}</dd></div><div><dt>Made out here today</dt><dd>" . money_formatter($s['took']) . '</dd></div><div><dt>' . ($left > 0 ? 'Still out there today' : 'Nothing more today') . '</dt><dd>' . money_formatter($left) . '</dd></div>'
     . ($s['steps'] > 0 ? "<div><dt>Walks taken, ever</dt><dd>" . number_format($s['steps']) . '</dd></div>' : '') . '</dl></div>';
+echo resident_strip('street', (int)$ir['location']);
 $h->endpage();
