@@ -18,6 +18,7 @@
         if (on && phone()) { menu.scrollTop = 0; var first = menu.querySelector('.find:not([hidden]),a'); if (first) { first.focus({ preventScroll: true }); } }
     }
     function set(on, back) { if (sheet.checked !== on) { sheet.checked = on; tell(); if (!on && back) { tab.focus({ preventScroll: true }); } } }
+    menu.id = 'menu'; menu.setAttribute('aria-label', 'Menu');
     tab.tabIndex = 0; tab.setAttribute('role', 'button'); tab.setAttribute('aria-controls', 'menu');
     tab.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(!sheet.checked, true); } });
     sheet.addEventListener('change', tell);

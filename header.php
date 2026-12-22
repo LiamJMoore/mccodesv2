@@ -134,7 +134,7 @@ EOF;
 </section>
 <input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
 <label for="navt" class="nav-btn">Menu</label>
-<nav class="side-nav" id="menu" aria-label="Menu">
+<nav class="side-nav">
 <!-- Links -->
 OUT;
         if ($ir['fedjail'] > 0 && ui_here() !== 'decisions.php') {
