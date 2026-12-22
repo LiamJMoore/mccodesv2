@@ -44,6 +44,7 @@ const MCC_PROGRESS = [
     'chases' => 'Chases won',
     'phone_jobs' => 'Jobs done for people on the phone',
     'travel' => 'Trips to another city',
+    'secrets' => 'Secrets found',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
