@@ -38,6 +38,8 @@ print
 <li>Common sense rules are not posted here, if you can't determine the
  difference between what is ok, and what is not, you should consider not
  interacting with other people until you do understand.</li>
+<li>To spot people playing several accounts, the game keeps a cookie on your
+device for 90 days. Staff can see which accounts have used the same device.</li>
 <li>These rules are subject to change without notice, check them from time
  to time, as ignorance will not be accepted as an excuse.</li>
 </ol>
