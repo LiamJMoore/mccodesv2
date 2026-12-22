@@ -217,6 +217,7 @@ if ($mine) {
 }
 
 echo function_exists('score_wall_html') ? score_wall_html($whose, $mine) : '';      // stolen things on the wall (engine/mods/ScoreArt.php)
+echo secret_shelf($whose);
 
 // ---- the guest book
 $book = $db->all('SELECT `b`.`id`, `b`.`author`, `b`.`text`, `b`.`at`, `u`.`username` FROM `v4_home_book` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`author` WHERE `b`.`home` = ? AND `b`.`gone` = 0 ORDER BY `b`.`id` DESC LIMIT 30', [$whose]);

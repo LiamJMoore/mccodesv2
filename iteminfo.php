@@ -26,7 +26,7 @@ foreach ($shops as $s)
     $where[] = (int) $s['shopLOCATION'] === (int) $ir['location'] ? "<a href='shops.php?shop={$s['shopID']}'>" . e($s['shopNAME']) . '</a>, here' : e($s['shopNAME']) . ' in ' . e($s['cityname'] ?? 'a city off the map');
 }
 echo "<div class='thing'>" . item_icon($i, 128) . "<div><h3>" . e($i['itmname']) . "</h3>
-<p class='lede'>" . e($i['itmdesc']) . "</p>
+<p class='lede'>" . e($i['itmdesc']) . "</p>" . secret_here('item', (string) $i['itmname']) . "
 <dl class='facts'>
 <div><dt>Kind</dt><dd>" . e($i['itmtypename'] ?? 'Other') . "</dd></div>
 <div><dt>Shop price</dt><dd>" . ($i['itmbuyable'] && $i['itmbuyprice'] > 0 ? money_formatter($i['itmbuyprice']) : 'N/A') . "</dd></div>
