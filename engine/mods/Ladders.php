@@ -195,7 +195,7 @@ function ladder_winners(?string $week = null): array
  * cleared away. Every few hours: the middle player is found again. One request does either,
  * and the finding happens after its page is done.
  */
-function ladder_tick(array $ir): string
+function ladder_week_tick(array $ir): string
 {
     global $db, $set;
     $week = turf_week();
@@ -225,4 +225,4 @@ function catchup_line(array $ir): string
 bonus_provide('catchup_bonus');
 progress_listen('ladder_progress');
 $GLOBALS['mcc_scene_notes'] ??= [];
-array_unshift($GLOBALS['mcc_scene_notes'], 'ladder_tick');
+array_unshift($GLOBALS['mcc_scene_notes'], 'ladder_week_tick');
