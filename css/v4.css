@@ -210,3 +210,7 @@ body.auth.mc26{background-color:#0B0B0D}
 /* ---- finishing now, and being short of crystals (engine/mods/Rush.php, Store.php): on any page that has a clock ---- */
 .rush{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 0}.rush .play{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.rush small{color:inherit;opacity:.8}
 .short{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0;padding:10px 14px;border-radius:var(--r2);background:var(--card2)}.short p{margin:0;flex:1 1 220px}.short form{margin:0}
+/* the living city (js/scene.js): the canvas shows only once there is a picture on it */
+#scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:0;pointer-events:none}
+.in3d #scene{opacity:1}
+.auth-wrap{position:relative;z-index:1}

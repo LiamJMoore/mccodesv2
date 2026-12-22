@@ -13,6 +13,16 @@ const MCC_START_MONEY = 100;
 const MCC_PROMO_MONEY = 100;
 const MCC_REFERRAL_CRYSTALS = 2;
 
+/** The living city behind the front door (js/scene.js), under the sky the first city has now. Without it the drawn skyline stays. */
+function auth_scene(): string
+{
+    global $set;
+    $w = weather_at(1);
+    $name = html_entity_decode((string)$set['game_name'], ENT_QUOTES, 'ISO-8859-1');
+    return "<canvas id='scene' aria-hidden='true' data-name='" . e($name) . "' data-sky='" . e((string)$w['as']) . "' data-dark='" . ((happening_now()['key'] ?? '') === 'blackout' ? 1 : 0) . "'></canvas>\n"
+        . "<script src='" . ui_file('js/scene.js') . "' defer></script>\n";
+}
+
 /** The top of a page shown to somebody who is not logged in. $hero is HTML for the left-hand side. */
 function auth_page_head(string $title, string $hero, string $scripts = ''): string
 {
