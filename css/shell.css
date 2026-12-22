@@ -97,7 +97,7 @@
 
 /* ---- a street, and what there is to do in it: the streets and the chase (engine/mods/StreetsArt.php) ---- */
 .street-view{position:relative;overflow:hidden;border-radius:var(--r);background:#111}
-.street{display:block;width:100%;height:clamp(190px,34vw,330px)}
+svg.street{display:block;width:100%;height:clamp(190px,34vw,330px)}
 .happens{max-width:68ch}
 .happens h4{margin:0 0 6px;font-size:34px;outline:0}
 .happens p{margin:0;font-size:17px;line-height:1.55}
@@ -111,7 +111,7 @@
 .ways em i::after{content:"";display:block;width:var(--v);height:100%;border-radius:2px;background:var(--acc)}
 .ways button:disabled{opacity:1;background:none;border-style:dashed;color:var(--mute)!important;cursor:not-allowed}
 .ways button:disabled em{color:var(--mute)}.ways button:disabled em i::after{background:var(--mute)}
-@media (max-width:900px){.happens h4{font-size:29px}.happens p{font-size:16px}.street{height:200px}}
+@media (max-width:900px){.happens h4{font-size:29px}.happens p{font-size:16px}svg.street{height:200px}}
 
 /* a group of the menu folded away under its name */
 .nav-fold{display:block;margin:0}

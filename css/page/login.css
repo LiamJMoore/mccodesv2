@@ -1,0 +1,60 @@
+/* What is under the login form: who runs the place, and what there is to do (engine/mods/FrontDoor.php). The first screen is css/front.css. */
+/* the line along the foot of the first screen */
+.fd-strip{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 34px;padding:15px 24px;background:#0B0B0DE0;border-top:1px solid #FFFFFF1F;color:#CFC8B8;font-size:15px}
+.fd-strip span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.fd-strip b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+.fd-live i{width:9px;height:9px;border-radius:50%;background:#58D68D;box-shadow:0 0 0 0 #58D68D88;animation:fd-pulse 2.2s infinite}
+@keyframes fd-pulse{70%,100%{box-shadow:0 0 0 9px #58D68D00}}
+.fd-hot,.fd-hot b{color:var(--acc3)}
+
+/* under it: the city's people, news and trades */
+.fd{position:relative;z-index:1;background:linear-gradient(#0B0B0D,#14131A 40%,#0B0B0D);padding:72px max(24px,5vw) 56px;color:var(--ink)}
+.fd>*{max-width:1240px;margin-inline:auto}
+.fd h2{margin:0 0 28px;font:900 clamp(38px,5vw,64px)/.92 var(--disp);color:#fff;text-wrap:balance}
+.fd ol,.fd ul{list-style:none;margin:0;padding:0}
+.fd small{display:block;color:var(--mute);font-size:14px;line-height:1.4}
+.fd-podium{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:end;gap:20px;max-width:900px;margin:0 auto!important}
+.fd-podium li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;border-bottom:4px solid #8D9096}
+.fd-podium .p1{order:2;border-color:var(--acc)}.fd-podium .p2{order:1}.fd-podium .p3{order:3;border-color:#A8703F}
+.fd-podium img{width:auto;max-width:100%;height:auto;border-radius:var(--r) var(--r) 0 0;background:#1B1B21;order:2}
+.fd-podium .p1 img{box-shadow:0 0 90px #E3B53A40}
+.fd-podium li>div{order:1;margin-bottom:14px}
+.fd-podium .fd-name{display:block;font:900 26px/1.05 var(--disp);color:#fff;overflow-wrap:anywhere}.fd-podium .p1 .fd-name{font-size:38px}
+.fd-n{position:absolute;left:50%;bottom:-20px;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:#8D9096;color:#0B0B0D;font:900 22px/36px var(--disp);text-align:center}
+.p1 .fd-n{background:var(--acc)}.p3 .fd-n{background:#C08A55}
+.fd-rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:52px!important}
+.fd-rest li{display:grid;grid-template-columns:auto 52px 1fr;align-items:center;gap:12px;padding:10px 14px 10px 4px;border-top:1px solid var(--line)}
+.fd-rest .fd-n{position:static;order:-1;margin:0;width:26px;height:auto;line-height:1;background:none;color:var(--mute)}
+.fd-rest img{border-radius:var(--r2)}.fd-rest .fd-name{color:#fff;overflow-wrap:anywhere}
+.fd-room{margin:44px auto 0;color:#CFC8B8;font-size:17px}.fd-podium~.fd-room{text-align:center}
+.fd-room a{color:var(--acc3);text-decoration:underline;text-underline-offset:3px}
+.fd-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:56px;margin-top:88px}
+.fd-two h2{font-size:clamp(32px,3.4vw,44px);margin-bottom:20px}
+.fd-on{display:flex;gap:16px;padding:0 0 18px}.fd-on .ic{flex:none;margin-top:4px;color:var(--acc)}
+.fd-on h3{margin:0;font:700 24px/1.1 var(--disp);color:#fff}.fd-on p{margin:4px 0 0;color:#CFC8B8;line-height:1.5;max-width:54ch}
+.fd-news li{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);line-height:1.4}
+.fd-news .ic{align-self:center;color:var(--mute)}.fd-news span{overflow-wrap:anywhere}.fd-news b{color:#fff;font-weight:600}
+.fd-two .fd-room{margin:0}
+.fd-staff{display:grid;gap:4px}
+.fd-staff li{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.fd-staff img{border-radius:var(--r2);background:#1B1B21;box-shadow:0 0 0 2px var(--rk)}
+.fd-staff .sn{font:700 24px/1.1 var(--disp)}.fd-staff p{margin:4px 0 0;color:#CFC8B8}
+.fd-duty{margin-left:10px;color:#58D68D}
+.fd-do{margin-top:88px!important}
+.fd-things{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:40px 28px}
+.fd-art{position:relative;aspect-ratio:21/9;overflow:hidden;border-radius:var(--r);background:#14141A}
+.fd-art>svg{display:block;width:100%;height:100%}
+.fd-car .fd-art .car{position:absolute;left:24%;bottom:2%;width:54%;height:auto}
+.fd-art .bp{width:100%;margin:0;border-radius:0;background:#0F2233}
+.fd-things h3{margin:14px 0 4px;font:900 30px/1 var(--disp);color:#fff}.fd-things p{margin:0;color:#CFC8B8;line-height:1.5;max-width:56ch}
+.fd-go{margin:52px 0 0;text-align:center}.fd-go .auth-cta{margin:0;padding:16px 34px;font-size:18px}
+.auth-foot{position:relative;z-index:1;justify-self:stretch;padding:22px 24px;border-radius:0;background:#0B0B0D}
+
+@media (max-width:900px){
+  .fd-strip{gap:4px 20px;padding:12px;font-size:14px}
+  .fd{padding:48px 18px 40px}
+  .fd-podium{gap:10px}.fd-podium .fd-name{font-size:19px}.fd-podium .p1 .fd-name{font-size:25px}.fd-podium small{font-size:12px}
+  .fd-two,.fd-do{margin-top:60px!important}
+  .fd-rest{grid-template-columns:1fr;gap:0}
+}
+@media (prefers-reduced-motion:reduce){.fd-live i{animation:none}}

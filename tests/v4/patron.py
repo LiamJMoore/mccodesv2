@@ -288,7 +288,7 @@ def owner(s, base):
     print("The owner's side")
     for v in ("takings", "orders", "goods", "codes", "balance", "setup", "preview"):
         body = part(s.get(f"/staff_store.php?v={v}")[2])
-        check("Your role does not cover" in body, f"a player is not shown {v}")
+        check("Staff only" in body and "Your role" not in body, f"a player is not shown {v}")
     a = Session(base)
     a.login("admin", "adminpass1")
     for v in ("takings", "orders", "orders&q=player", "orders&q=%25%27", "orders&state=paid", "goods", "goods&g=36", "goods&new=1", "codes", "balance", "setup"):

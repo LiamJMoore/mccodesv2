@@ -72,15 +72,15 @@ function guide_collect(array $ir): array
         if (!$s['done'] || $s['paid']) {
             continue;
         }
-        $db->attempt(function () use ($db, $id, $key, $s, &$got) {
+        $paid = $db->attempt(function () use ($db, $id, $key, $s) {
             // the row is the receipt: it goes in once, however many requests arrive together
             if ($db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
                 return false;
             }
             wallet_give($id, 'money', $s['pay']);
-            $got['money'] += $s['pay'];
             return true;
         });
+        $got['money'] += $paid ? $s['pay'] : 0;
     }
     $keys = array_keys(MCC_GUIDE_STEPS);
     if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) === count($keys)) {

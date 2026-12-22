@@ -48,7 +48,7 @@ return [
         `back_at` INT UNSIGNED NOT NULL,
         `closed` TINYINT NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
-    'ALTER TABLE `users` ADD INDEX IF NOT EXISTS `v4_joined` (`signedup`)',
+    'ALTER TABLE `users` ADD INDEX `v4_joined` (`signedup`)',
     $setting('engine_middle'),             // the level and stats of the middle active player, and when it was worked out
     $setting('engine_week_ladder', date('o-\WW')),
     $setting('engine_paper_week', date('o-\WW')),     // the first edition is next Monday's

@@ -24,7 +24,7 @@ echo "<section class='pp-street'><h4>On the street</h4>";
 if ($wire) {
     echo '<ul>';
     foreach ($wire as $w) {
-        echo '<li>' . ((int)$w['userid'] > 0 && $w['username'] !== null ? "<a href='viewuser.php?u={$w['userid']}'>" . e($w['username']) . '</a> ' : '') . text_show($w['text']) . '. <small>' . talk_ago((int)$w['at']) . '</small></li>';
+        echo '<li>' . ((int)$w['userid'] > 0 && $w['username'] !== null ? "<a href='viewuser.php?u={$w['userid']}'>" . e($w['username']) . '</a> ' : '') . text_show($w['text']) . (preg_match('/[.!?]\s*\z/', $w['text']) ? '' : '.') . ' <small>' . talk_ago((int)$w['at']) . '</small></li>';
     }
     echo '</ul>';
 } else {

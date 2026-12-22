@@ -120,6 +120,13 @@ def betting(p1, p2, same):
     [t.join() for t in ts]
     check(num("SELECT COUNT(*) FROM v4_track_horses") == n and num("SELECT COUNT(*) FROM v4_track_races") == 5 * num("SELECT COUNT(*) FROM v4_track_meetings"), "six pages doing the day's work at once do it once")
 
+    wait = num("SELECT MIN(starts) - UNIX_TIMESTAMP() FROM v4_track_meetings") - 10000
+    if num("SELECT COUNT(*) FROM v4_track_races WHERE state = 'open'") == 0 and wait > 0:
+        # begun in the hour between one meeting's start and the next one's entries closing: bring the next one forward
+        first = num("SELECT MIN(slot) FROM v4_track_meetings")
+        sql(f"UPDATE v4_track_races SET off = off - {wait} WHERE slot = {first}; UPDATE v4_track_meetings SET starts = starts - {wait} WHERE slot = {first}")
+        due()
+        p1.get("/track.php")
     ids = [int(x[0]) for x in sql("SELECT id FROM v4_track_races WHERE state = 'open' ORDER BY id")]
     race = ids[0]
     url = f"track.php?t=race&r={race}"

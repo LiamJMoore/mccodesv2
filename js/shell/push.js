@@ -61,9 +61,9 @@
     try { before = JSON.parse(sessionStorage.getItem('mcc-waits') || 'null'); } catch (e) { /* the first answer sets it */ }
     function offer(c, left) {
         var place = document.querySelector('.page');
-        if (!place || document.querySelector('.ask')) { return; }
+        if (!place || document.querySelector('.push-ask')) { return; }
         var box = document.createElement('section'), p = document.createElement('p'), yes = document.createElement('button'), nope = document.createElement('button');
-        box.className = 'ask'; box.setAttribute('aria-label', 'Notifications');
+        box.className = 'push-ask'; box.setAttribute('aria-label', 'Notifications');
         p.innerHTML = '<b></b><span></span>';
         var m = Math.round(left / 60);
         p.firstChild.textContent = (m < 90 ? m + ' minutes' : m < 2880 ? Math.round(m / 60) + ' hours' : Math.round(m / 1440) + ' days') + ' ' + WAIT[c.key] + '.';

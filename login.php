@@ -10,7 +10,7 @@ declare(strict_types=1);
 global $set;
 require_once('globals_nonauth.php');
 $login_csrf = request_csrf_code('login');
-$css = ui_css();
+$css = "<link href='" . ui_file('css/page/score.css') . "' rel='stylesheet' />\n" . ui_css() . auth_css();        // the plans under the form are drawn with the score's own colours
 $sky = html_entity_decode(art_city_url(1));
 print
         <<<EOF
@@ -26,8 +26,8 @@ print
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
 </head>
 <body class="mc26 auth" style="background-image:url('{$sky}')" onload="getme();">
-<div class="auth-wrap">
 EOF;
+echo auth_scene() . '<div class="auth-wrap">';
 $IP = str_replace(['/', '\\', '\0'], '', $_SERVER['REMOTE_ADDR']);
 if (file_exists('ipbans/' . $IP))
 {
@@ -37,13 +37,14 @@ $notice = look_login();
 $year = date('Y');
 echo "<section class='auth-hero'>
 <div class='brand'><span class='brand-mark'>" . look_mark() . "</span><span class='brand-name'>{$set['game_name']}</span></div>
-<h1>Build your name. Take the city.</h1>
-<p class='auth-about'>" . nl2br($set['game_description']) . "</p>
-<a class='auth-cta' href='register.php'>Create a free account &rarr;</a>
 </section>";
+$about = nl2br($set['game_description']);
+$strip = front_strip();
+$board = front_board();
 echo <<<EOF
 <section class="auth-card">
-<h2>Log in</h2>
+<h1>Build your name. Take the city.</h1>
+<p class='auth-about'>{$about}</p>
 {$notice}<form action='authenticate.php' method='POST' name='login' onsubmit='return saveme();'>
 <label>Username<input type='text' name='username' autocomplete='username' /></label>
 <label>Password<input type='password' name='password' autocomplete='current-password' /></label>
@@ -53,13 +54,13 @@ echo <<<EOF
 <input type='hidden' name='verf' value='{$login_csrf}' />
 <input type='submit' value='Log in'>
 </form>
-<p class='auth-alt'>New here? <a href='register.php'>Register now</a></p>
+<p class='auth-alt'>New here?</p>
+<a class='auth-cta' href='register.php'>Create a free account</a>
 </section>
 EOF;
-echo "<footer class='auth-foot'>Powered by codes made by Dabomstew (&copy; {$year}). Game Copyright &copy; {$year} {$set['game_owner']}.</footer>";
+echo "{$strip}</div>{$board}<footer class='auth-foot'>Powered by codes made by Dabomstew (&copy; {$year}). Game Copyright &copy; {$year} {$set['game_owner']}.</footer>";
 print
         <<<OUT
-</div>
 </body>
 </html>
 OUT;

@@ -68,9 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
         auth_page_stop('You are in', 'You have signed up, enjoy the game.', 'login.php', 'Log in');
     }
 }
-echo auth_page_head('Register', "<h1>Your story starts here.</h1>
-<p class='auth-about'>Pick a name and a password. The city does the rest.</p>
-<a class='auth-cta' href='login.php'>Already playing? Log in</a>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n");
+echo auth_page_head('Register', "<h1>Put your name in lights.</h1>
+<p class='auth-about'>Pick one the city will remember. Watch the sign while you type.</p>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n");
 $cap = '';
 if ($set['regcap_on'])
 {
@@ -79,8 +78,8 @@ if ($set['regcap_on'])
                 <img class='captcha' src='captcha_verify.php?bgcolor=C3C3C3' alt='A picture of six letters and numbers' />
                 <input type='text' name='captcha' autocomplete='off' required /></label>";
 }
-echo "<h2>Create your account</h2>" . ($problem !== '' ? "<p class='reg-no' role='alert'>" . e($problem) . '</p>' : '') . "
-<form action='register.php' method='post' class='reg'>" . request_csrf_html('register') . "
+echo ($problem !== '' ? "<p class='reg-no' role='alert'>" . e($problem) . '</p>' : '') . "
+<form action='register.php' method='post' class='reg' name='register'>" . request_csrf_html('register') . "
     <label>Username
         <input type='text' name='username' maxlength='31' autocomplete='username' required value='" . e($name) . "' data-check='username' />
         <span class='hint' id='usernameresult' role='status'></span></label>
@@ -101,4 +100,4 @@ echo "<h2>Create your account</h2>" . ($problem !== '' ? "<p class='reg-no' role
     <input type='hidden' name='ref' value='" . ($ref ?: '') . "' />{$cap}
     <input type='submit' value='Create account' />
 </form>
-<p class='auth-alt'>Already have an account? <a href='login.php'>Log in</a></p>" . auth_page_foot();
+<p class='auth-alt'>Already playing?</p><a class='auth-cta' href='login.php'>Log in</a>" . auth_page_foot();

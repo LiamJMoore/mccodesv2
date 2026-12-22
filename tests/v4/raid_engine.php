@@ -186,7 +186,7 @@ check($next !== null && $next['at'] >= $end + MCC_CRISIS_REST * 86400 - 86400 &&
 
 // a hundred and eighty helpers are paid in turns, and nobody is left out
 $id = $db->insert('v4_crises', ['what' => 'flood', 'status' => 'over', 'ending' => 'lost', 'phase' => 3, 'branch' => 'a', 'began' => $now, 'phase_began' => $now, 'phase_ends' => $now, 'closed_at' => $now]);
-$db->exec('INSERT INTO `v4_crisis_help` (`crisis`, `userid`, `effort`) SELECT ?, 900000 + `s`.`seq`, 30 FROM `seq_1_to_180` AS `s`', [$id]);
+$db->exec('INSERT INTO `v4_crisis_help` (`crisis`, `userid`, `effort`) SELECT ?, 900000 + `s`.`seq`, 30 FROM (WITH RECURSIVE `n` (`seq`) AS (SELECT 1 UNION ALL SELECT `seq` + 1 FROM `n` WHERE `seq` < 180) SELECT `seq` FROM `n`) AS `s`', [$id]);
 $rounds = 1;
 while (!crisis_pay($id) && $rounds < 9) {
     $rounds++;

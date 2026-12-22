@@ -21,7 +21,7 @@
 .track i{display:block;height:100%;border-radius:5px;background:var(--c-exp)}
 .track em{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink)}
 .gets b{font:900 24px/1 var(--disp);color:#CDBBF0}.gets small{margin-left:12px;color:var(--mute);font-size:14px}
-details{margin-top:18px}details summary{padding:10px 0;cursor:pointer;font-weight:600}
+.page details{margin-top:18px}.page details summary{padding:10px 0;cursor:pointer;font-weight:600}
 .worth b{display:inline-block;min-width:26px;font-variant-numeric:tabular-nums}
 @media (max-width:1100px){.boards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.boards{grid-template-columns:minmax(0,1fr)}.places{gap:14px 34px}.places b{font-size:40px}.gets small{display:block;margin:4px 0 0}.catch{padding:18px 16px}}

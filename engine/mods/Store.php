@@ -428,6 +428,7 @@ function store_credit(int $order, array $refs = []): string
     $after = [];
     pass_item();
     $db->attempt(function () use ($db, $order, $refs, &$result, &$after): bool {
+        $after = [];
         $o = $db->row('SELECT * FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$order]);
         if ($o === null) {
             return false;

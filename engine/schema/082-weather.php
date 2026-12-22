@@ -40,6 +40,6 @@ $has('engine_weather', ''), $has('engine_weather_key', bin2hex(random_bytes(16))
   KEY `event` (`event`),
   KEY `due` (`due`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
-'ALTER TABLE `v4_heat` ADD COLUMN IF NOT EXISTS `city` INT NOT NULL DEFAULT 0',
-'ALTER TABLE `crimes` ADD COLUMN IF NOT EXISTS `crimeHOURS` VARCHAR(5) NULL DEFAULT NULL',       // null: as MCC_WEATHER_HOURS has it; '' any time, 'dark' or 'light'
+'ALTER TABLE `v4_heat` ADD COLUMN `city` INT NOT NULL DEFAULT 0',
+'ALTER TABLE `crimes` ADD COLUMN `crimeHOURS` VARCHAR(5) NULL DEFAULT NULL',       // null: as MCC_WEATHER_HOURS has it; '' any time, 'dark' or 'light'
 ];

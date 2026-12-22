@@ -41,11 +41,11 @@
 .st-list{margin-top:38px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:auto 1fr;gap:0 40px}
 .page .st-list h4{margin:22px 0 4px}
 .st-list ol{list-style:none;margin:0;padding:0}
-.st-list li,.st-list summary{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:baseline;min-height:44px;padding:8px 0;color:#77736A}
+.st-list li,.st-list summary{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:baseline;min-height:44px;padding:8px 0;color:#928D82}
 .st-list li{border-bottom:1px solid var(--line)}
 .st-list li.past{display:block;padding:0}
 .st-list b{font:900 21px/1 var(--disp)}
-.st-list li:not(.past):not(.here) b{color:#57544D}
+.st-list li:not(.past):not(.here) b{color:#8A857A}
 .st-list small{display:block;color:var(--mute)}
 .st-list summary{cursor:pointer;color:var(--ink);list-style:none}
 .st-list summary::-webkit-details-marker{display:none}

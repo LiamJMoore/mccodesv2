@@ -14,7 +14,7 @@
 .cy-low{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 44px;margin-top:32px;align-items:start}
 .cy-low h4{margin:0 0 8px}
 .printout{position:relative;padding:16px 34px 10px;background:#EDE7D6;color:#26221B;background-image:radial-gradient(circle at 12px 12px,#151518 4.5px,transparent 5px),radial-gradient(circle at calc(100% - 12px) 12px,#151518 4.5px,transparent 5px);background-size:100% 24px}
-.printout h4{color:#26221B}.printout .slip li{border-color:#CFC7B2}.printout .slip small,.printout .quiet{color:#645C4C}
+.page .printout h4,.page .printout b{color:#26221B}.printout .slip li{border-color:#CFC7B2}.printout .slip small,.printout .quiet{color:#645C4C}
 .printout .amt-in{color:#1F6B45}.printout .amt-out{color:#9A2F29}
 .worth{width:100%}.worth td{font-variant-numeric:tabular-nums}
 @media (max-width:760px){

@@ -456,6 +456,7 @@ function works_remove(int $id): int|string
     global $db;
     $n = 0;
     $ok = $db->attempt(function () use ($db, $id, &$n): bool {
+        $n = 0;
         $w = $db->row('SELECT * FROM `v4_works` WHERE `id` = ? FOR UPDATE', [$id]);
         if ($w === null) {
             return false;

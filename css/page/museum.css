@@ -34,7 +34,7 @@
   .case li:not(.gap) .plinth{grid-row:1/9;width:84px;height:100%;min-height:80px;margin:0;padding:4px 0;border:0;border-radius:0!important;place-items:center}
   .plinth .relic-pic{width:60px;height:60px}
   .case .gap{order:1;padding:0 3px 10px}.gap .plinth{width:calc(100% + 6px);height:70px;margin-bottom:6px;padding:0;place-items:end center;border-radius:0!important}
-  .case .gap b{font-size:11.5px;line-height:1.15;overflow-wrap:anywhere}.gap .grade{font-size:11px}.case .gap small{display:none}
+  .case .gap b{font-size:10.5px;line-height:1.2;overflow-wrap:break-word}.gap .grade{font-size:11px}.case .gap small{display:none}
   .case li:not(.gap)>b{padding-top:9px}.case li:not(.gap)>*:last-child{margin-bottom:11px}.case li:not(.gap)>.plinth{margin:0}
   .case li form{max-width:190px}
   .swap{grid-template-columns:1fr}.halves{justify-content:space-between}.answers{justify-content:stretch}.answers form,.answers button{flex:1;width:100%}

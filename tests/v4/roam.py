@@ -248,7 +248,7 @@ def streets_and_heat(base, s):
     crime = re.search(r"name='c' value='(\d+)'", page)
     page = s.get("/criminal.php", {"verf": token(page, "criminal.php"), "c": crime.group(1)})[2]
     check(num("SELECT points FROM v4_heat WHERE userid = 2") > 0 and num("SELECT COUNT(*) FROM v4_heat WHERE userid = 2 AND file LIKE '%this: %'") == 1, "a crime adds heat, and the file says which")
-    heat(27)
+    heat(27.5)          # not 27: a crime that takes it to exactly 28 has cooled below the line a second later
     page = s.get("/criminal.php")[2]
     low = level(page)
     page = s.get("/criminal.php", {"verf": token(page, "criminal.php"), "c": crime.group(1)})[2]

@@ -360,7 +360,8 @@ def cases(srv, s):
 
 
 def odds():
-    out = subprocess.run(["php", "tests/v4/under_odds.php", "700"], cwd=ROOT, capture_output=True, text=True).stdout
+    # 5,000 trips: with 700 the figure for level 5 wandered by a tenth, and one run in twenty fell under the floor of 500
+    out = subprocess.run(["php", "tests/v4/under_odds.php", "5000"], cwd=ROOT, capture_output=True, text=True).stdout
     rows = [dict(zip(p[::2], map(float, p[1::2]))) for p in (x.split() for x in out.splitlines())]
     each = [r["cash"] / r["level"] for r in rows if r["level"] >= 5]
     check(len(rows) == 8 and all(500 < e < 1400 for e in each), "three sensible trips make about $1,000 a day for each level, and less below twenty", out)

@@ -92,5 +92,5 @@ foreach ($tables as $t) {
     echo "<div style='--v:" . max(1, (int)round((int)$t['bytes'] * 100 / $big)) . "%'><dt>" . e($t['name']) . '</dt><dd>' . health_size((float)$t['bytes']) . ' <small>about ' . number_format((int)$t['rows']) . ((int)$t['rows'] === 1 ? ' line' : ' lines') . '</small></dd><i></i></div>';
 }
 echo '</dl>' . staff_button('staff_health.php', 'staff_health', 'Clear job times older than ' . MCC_HEALTH_JOB_LOG . ' days', ['do' => 'joblog'], 'ghost', $token);
-echo "<h4>Versions</h4><dl class='hh-ver'><div><dt>Engine</dt><dd>" . e(MCC_ENGINE_VERSION) . '</dd></div><div><dt>Database step</dt><dd>' . (int)($set['engine_schema'] ?? 0) . ' of ' . schema_latest() . '</dd></div><div><dt>PHP</dt><dd>' . e(PHP_VERSION) . '</dd></div><div><dt>Database</dt><dd>' . e((string)$db->value('SELECT VERSION()')) . '</dd></div></dl>';
+echo "<h4>Versions</h4><dl class='hh-ver'><div><dt>Engine</dt><dd>" . e(MCC_ENGINE_VERSION) . '</dd></div><div><dt>Database step</dt><dd>' . (int)($set['engine_schema'] ?? 0) . ' of ' . schema_latest() . '</dd></div><div><dt>PHP</dt><dd>' . e(PHP_VERSION) . '</dd></div><div><dt>Database</dt><dd>' . e((string)$db->value("SELECT IF(VERSION() LIKE '%MariaDB%', VERSION(), CONCAT('MySQL ', VERSION()))")) . '</dd></div></dl>';
 $h->endpage();

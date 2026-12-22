@@ -213,14 +213,20 @@ def live(server, s, other):
     d = json.loads(ask(f"?s={d['sig']}")[2])
     check(d["live"]["money"] == 5001, "and the next has the news")
     # more askers than slots: one player asking twice gets one slot
-    stop = threading.Timer(2.5, lambda: sql("UPDATE users SET money = money + 1 WHERE userid = 2"))
-    stop.start()
-    rs = [json.loads(x) for x in together([lambda: ask(f"?s={d['sig']}&hold=1")[2]] * 3)]
-    held = [r for r in rs if r.get("again")]
-    away = [r for r in rs if r.get("same") and r["next"] > 0]
-    late = [r for r in rs if "live" in r]           # on a slow machine an ask can wait behind the held one, and be answered with the news
-    check(len(held) == 1 and len(away) >= 1 and len(held) + len(away) + len(late) == 3 and all(r["live"]["money"] == 5002 for r in late), "one player holds one slot, however many tabs ask", rs)
-    stop.join()
+    # (on a busy machine an ask can wait behind the held one and be answered with the news; if they all did, it is tried again)
+    for n in range(1, 6):
+        stop = threading.Timer(2.5, lambda: sql("UPDATE users SET money = money + 1 WHERE userid = 2"))
+        stop.start()
+        rs = [json.loads(x) for x in together([lambda: ask(f"?s={d['sig']}&hold=1")[2]] * 3)]
+        stop.join()
+        held = [r for r in rs if r.get("again")]
+        away = [r for r in rs if r.get("same") and r["next"] > 0]
+        late = [r for r in rs if "live" in r]
+        right = len(held) == 1 and len(held) + len(away) + len(late) == 3 and all(r["live"]["money"] == 5001 + n for r in late)
+        if away or not right:
+            break
+        d = json.loads(ask(f"?s={d['sig']}")[2])
+    check(right and len(away) >= 1, "one player holds one slot, however many tabs ask", rs)
     sql("INSERT INTO events (evUSER, evTIME, evREAD, evTEXT) VALUES (2, UNIX_TIMESTAMP(), 0, '<b>player2</b> attacked you &amp; left you there')")
     sql("UPDATE users SET new_events = new_events + 1, hospital = 5 WHERE userid = 2")
     d = json.loads(ask()[2])

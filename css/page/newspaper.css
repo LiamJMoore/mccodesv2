@@ -6,6 +6,7 @@
 .page .paper h3{margin:0 0 20px;padding:10px 0 12px;border-bottom:4px double var(--rule);color:var(--ink);font-size:clamp(46px,9vw,104px);line-height:.9;text-align:center}
 .page .paper h4{margin:0 0 10px;color:var(--ink);font-size:24px}
 .page .pp-lead h4{font-size:clamp(30px,4.4vw,46px);line-height:1}
+.paper .sn{color:inherit!important}
 .page .paper small{color:var(--mute)}
 .paper a:link,.paper a:visited{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .paper a:hover{background:#1B1812;color:#E9E2CF}
