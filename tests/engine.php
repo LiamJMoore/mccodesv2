@@ -1078,7 +1078,7 @@ $named = [];
 foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/engine/*.php'), glob(dirname(__DIR__) . '/engine/mods/*.php'), [dirname(__DIR__) . '/global_func.php']) as $file) {
     preg_match_all('/^function\s+(\w+)/m', (string)file_get_contents($file), $m);
     foreach ($m[1] as $f) {
-        $named[$f][basename($file) . (str_contains($file, '/engine/') ? ' (engine)' : '')] = 1;
+        $named[$f][basename($file) . (dirname($file) !== dirname(__DIR__) ? ' (engine)' : '')] = 1;
     }
 }
 $twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
