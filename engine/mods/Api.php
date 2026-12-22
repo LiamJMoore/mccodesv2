@@ -163,7 +163,7 @@ function api_rank(int $userid, string $stat): ?int
 function api_live(int $userid): ?array
 {
     global $db;
-    $u = $db->row('SELECT `money`, `crystals`, `level`, `exp`, `energy`, `maxenergy`, `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `hospital`, `jail` FROM `users` WHERE `userid` = ?', [$userid]);
+    $u = $db->row('SELECT `money`, `crystals`, `level`, `exp`, `energy`, `maxenergy`, `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `hospital`, `jail`, `userid`, `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
     if ($u === null) {
         return null;
     }
@@ -176,6 +176,6 @@ function api_live(int $userid): ?array
     }
     $bars['exp'] = ['now' => (float)$u['exp'], 'max' => $need, 'percent' => $pc($u['exp'], $need), 'label' => $pc($u['exp'], $need) . '%'];
     return ['money' => (int)$u['money'], 'money_text' => html_entity_decode(money_formatter((int)$u['money']), ENT_QUOTES, 'ISO-8859-1'), 'crystals' => (int)$u['crystals'], 'level' => (int)$u['level'],
-            'bars' => $bars, 'hospital' => (int)$u['hospital'], 'jail' => (int)$u['jail'], 'notifications' => notify_summary($userid)];
+            'bars' => $bars, 'hospital' => (int)$u['hospital'], 'jail' => (int)$u['jail'], 'notifications' => notify_summary($userid), 'chat' => chat_unread($u)];
 }
 

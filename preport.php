@@ -1,84 +1,49 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: tell the staff about a player.
  */
-
 global $db, $userid, $h;
 require_once('globals.php');
-echo '<h3>Player Report</h3>';
-$_POST['report'] =
-        (isset($_POST['report']) && is_string($_POST['report']))
-                ? $db->escape(strip_tags(stripslashes($_POST['report']))) : '';
-$_POST['player'] =
-        (isset($_POST['player']) && is_numeric($_POST['player']))
-                ? abs(intval($_POST['player'])) : '';
-if ($_POST['report'] && $_POST['player'])
-{
-    if (strlen($_POST['report']) > 500)
-    {
-        echo 'You may only enter 500 characters or less here.
-        <br />&gt;<a href="preport.php?ID=' . $_GET['player']
-                . '">Go Back</a>';
-        $h->endpage();
-        exit;
+const REPORT_WAIT = 600;                  // seconds before the same player can be reported again by the same player
+const REPORTS_HOUR = 10;                  // reports one player may send in an hour
+$said = '';
+$about = $_SERVER['REQUEST_METHOD'] === 'POST' ? in_str('player', 40, '', $_POST) : (in_int('ID', 0, $_GET) ?: '');
+$text = text_clean(in_str('report', 20000), true);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $who = mailbox_who((string)$about);
+    if (!link_token_ok()) {
+        $said = play_expired();
+    } elseif ($who === null) {
+        $said = play_outcome('info', 'Not sent', 'There is no such player. Give their name, or the number on their profile.');
+    } elseif ((int)$who['userid'] === $userid) {
+        $said = play_outcome('info', 'Not sent', 'Turning yourself in? Nobody here has the paperwork for that.');
+    } elseif ($text === '' || text_length($text) > MCC_REPORT_MAX) {
+        $said = play_outcome('info', 'Not sent', $text === '' ? 'Say what they did.' : 'That is ' . text_length($text) . ' characters. ' . MCC_REPORT_MAX . ' is the most.');
+    } else {
+        $why = 'That did not go through.';
+        $sent = $db->attempt(function () use ($db, $userid, $who, $text, &$why) {
+            $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);          // one report at a time from one player
+            $now = time();
+            if ((int)$db->value("SELECT `at` FROM `v4_talk_reports` WHERE `kind` = 'player' AND `ref` = ? AND `userid` = ?", [$who['userid'], $userid], 0) > $now - REPORT_WAIT) {
+                $why = 'You reported them a moment ago. Staff have it.';
+                return false;
+            }
+            if ((int)$db->value("SELECT COUNT(*) FROM `v4_talk_reports` WHERE `kind` = 'player' AND `at` > ? AND `userid` = ?", [$now - 3600, $userid]) >= REPORTS_HOUR) {
+                $why = 'That is a lot of reports in an hour. Give staff time to read them.';
+                return false;
+            }
+            $db->exec("INSERT INTO `v4_talk_reports` (`kind`, `ref`, `userid`, `at`) VALUES ('player', ?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)", [$who['userid'], $userid, $now]);
+            $db->insert('preports', ['prREPORTER' => $userid, 'prREPORTED' => $who['userid'], 'prTEXT' => $text]);
+            return true;
+        });
+        $said = $sent ? play_outcome('info', 'Report sent', 'Staff will read it. ' . e((string)$who['username']) . ' is not told.') : play_outcome('info', 'Not sent', $why);
+        if ($sent) {
+            $about = $text = '';
+        }
     }
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('preport_send', stripslashes($_POST['verf'])))
-    {
-        echo '<h3>Error</h3><hr />
-   			This action has been blocked for your security.<br />
-    		Please try again.<br />
-    		&gt; <a href="preport.php">Try Again</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    'SELECT COUNT(`userid`)
-                     FROM `users`
-                     WHERE `userid` = ' . $_POST['player']);
-    if ($db->fetch_single($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'User doesn\'t exist.<br />
-        &gt;<a href="preport.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->free_result($q);
-    $db->query(
-            "INSERT INTO `preports`
-             VALUES(NULL, $userid, {$_POST['player']}, '{$_POST['report']}')");
-    echo 'Report processed!<br />
-    &gt; <a href="index.php">Home</a>';
 }
-else
-{
-    $_GET['report'] =
-            (isset($_GET['report']) && is_string($_GET['report']))
-                    ? htmlentities(strip_tags(stripslashes($_GET['report'])),
-                            ENT_QUOTES, 'ISO-8859-1') : '';
-    $_GET['ID'] =
-            (isset($_GET['ID']) && is_numeric($_GET['ID']))
-                    ? abs(intval($_GET['ID'])) : '';
-    $preport_csrf = request_csrf_code('preport_send');
-    echo "
-	Know of a player that's breaking the rules?
-	Don't hesitate to report them.
-	Reports are kept confidential.
-	<br />
-	<form action='preport.php' method='post'>
-		<input type='hidden' name='verf' value='{$preport_csrf}' />
-    	Player's ID: <input type='text' name='player' value='{$_GET['ID']}' /><br />
-    	What they've done: <br />
-    	<textarea rows='7' cols='40' name='report'>{$_GET['report']}</textarea><br />
-    	<input type='submit' value='Send Report' />
-	</form>
-   ";
-}
-
+echo "<h3>Report a player</h3>{$said}<div class='rp'>" . talk_form('preport.php', "<label for='rp-who'>Who</label><input type='text' id='rp-who' name='player' value='" . text_show((string)$about) . "' maxlength='40' placeholder='Name, or player number' required />
+    <label for='rp-what'>What they did</label><textarea id='rp-what' name='report' rows='7' maxlength='" . MCC_REPORT_MAX . "' placeholder='When, where, and what you saw' required>" . text_show($text) . "</textarea><button type='submit'>Send report</button>")
+    . "<aside><h4>Worth knowing</h4><p>Only staff see a report, and nobody tells the player.</p><p>For something said in the chat or in the mail, press Report beside the message instead. That sends the words with it.</p><p>Robbing you is not against the rules. <a href='bounties.php'>Put a price on them</a>.</p></aside></div>";
 $h->endpage();

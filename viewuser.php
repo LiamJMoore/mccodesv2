@@ -1,311 +1,70 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: a player's profile. The card and the comments are in engine/mods/Profile.php.
  */
-
-global $db, $ir, $h, $set;
+global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
-$_GET['u'] =
-        (isset($_GET['u']) && is_numeric($_GET['u'])) ? abs(intval($_GET['u']))
-                : '';
-if (!$_GET['u'])
-{
-    echo 'Invalid use of file';
+$id = in_int('u', 0, $_GET);
+$r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`
+    FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$id]);
+if ($r === null) {
+    echo '<h3>Profile</h3>' . talk_empty('search', 'Nobody by that number', "They moved on, or they never existed. <a href='search.php'>Look for somebody else</a>.");
+    $h->endpage();
+    exit;
 }
-else
-{
-    $q =
-            $db->query(
-                    "SELECT `userid`, `user_level`, `laston`, `last_login`,
-                    `signedup`, `duties`, `donatordays`, `username`, `gender`,
-                    `daysold`, `money`, `crystals`, `level`, `friend_count`,
-                    `enemy_count`, `display_pic`, `hp`, `maxhp`, `gang`,
-                    `fedjail`, `hospital`, `hospreason`, `jail`, `jail_reason`,
-                    `bankmoney`, `cybermoney`, `lastip`, `lastip`,
-                    `lastip_login`, `lastip_signup`, `staffnotes`, `cityname`,
-                    `hNAME`, `gangNAME`, `fed_days`, `fed_reason`
-                    FROM `users` `u`
-                    INNER JOIN `cities` AS `c`
-                    ON `u`.`location` = `c`.`cityid`
-                    INNER JOIN `houses` AS `h`
-                    ON `u`.`maxwill` = h.`hWILL`
-                    LEFT JOIN `gangs` AS `g`
-                    ON `g`.`gangID` = `u`.`gang`
-                    LEFT JOIN `fedjail` AS `f`
-                    ON `f`.`fed_userid` = `u`.`userid`
-                    WHERE `u`.`userid` = {$_GET['u']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Sorry, we could not find a user with that ID, check your source.';
+$me = $id === $userid;
+$staff = check_access('manage_punishments');
+$name = e((string)$r['username']);
+$pic = safe_url((string)$r['display_pic']);
+$role = [0 => 'NPC', 1 => 'Member', 2 => 'Owner', 3 => 'Secretary', 5 => 'Assistant'][(int)$r['user_level']] ?? 'Member';
+$duties = (int)$r['user_level'] > 1 ? text_from_html($r['duties']) : '';
+
+echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top'>" . art_face_img($id, 148) . "<div class='pf-id'><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p><p>" . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '. <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span></p><p>'
+    . ((int)$r['user_level'] !== 1 ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
+    . ($r['gangNAME'] !== null ? "Runs with <a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>.' : 'Runs with nobody.') . '</p>' . ($duties !== '' && $duties !== 'N/A' ? "<p class='quiet'>" . text_show($duties) . '</p>' : '') . "<div class='pf-do'>";
+if ($me) {
+    echo "<a class='btn' href='preferences.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
+} else {
+    echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a><a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a><details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
+    $more = ["bounties.php?target={$id}" => 'Put a price on them', "contactlist.php?action=add&amp;ID={$id}" => 'Add to contacts', "marriage.php?to={$id}" => 'Propose'];
+    if ((int)$set['sendcrys_on']) {
+        $more["sendcrys.php?ID={$id}"] = 'Send crystals';
     }
-    else
-    {
-        $r = $db->fetch_row($q);
-        $db->free_result($q);
-        $checkulevel =
-                [0 => 'NPC', 1 => 'Member', 2 => 'Owner',
-                        3 => 'Secretary', 5 => 'Assistant'];
-        $userl = $checkulevel[$r['user_level']];
-        $lon =
-                ($r['laston'] > 0) ? date('F j, Y g:i:s a', (int)$r['laston'])
-                        : 'Never';
-        $ula = ($r['laston'] == 0) ? 'Never' : datetime_parse($r['laston']);
-        $ull =
-                ($r['last_login'] == 0) ? 'Never'
-                        : datetime_parse($r['last_login']);
-        $sup = date('F j, Y g:i:s a', (int)$r['signedup']);
-        $u_duties =
-                ($r['user_level'] > 1) ? 'Duties: ' . $r['duties'] . '<br />'
-                        : '';
-        $user_name =
-                ($r['donatordays'])
-                        ? '<span style="color:red; font-weight:bold;">'
-                                . $r['username'] . '</span> [' . $r['userid']
-                                . '] <img src="donator.gif" alt="Donator: '
-                                . $r['donatordays']
-                                . ' Days Left" title="Donator: '
-                                . $r['donatordays'] . ' Days Left" />'
-                        : perk_name((int) $r['userid'], (string) $r['username']) . ' [' . $r['userid'] . ']';
-        $on =
-                ($r['laston'] >= $_SERVER['REQUEST_TIME'] - 15 * 60)
-                        ? '<font color="green"><b>Online</b></font>'
-                        : '<font color="red"><b>Offline</b></font>';
-        $ref_q =
-                $db->query(
-                        "SELECT COUNT(`refID`)
-                         FROM `referals`
-                         WHERE `refREFER` = {$r['userid']}");
-        $ref = $db->fetch_single($ref_q);
-        $db->free_result($ref_q);
-        echo "
-		<h3>Profile for {$r['username']}</h3>" . profile_card($r) . "
-    	<table width='100%' cellspacing='1' class='table'>
-    	<tr>
-    		<th>General Info</th>
-    		<th>Financial Info</th>
-    		<th>Display Pic</th>
-    	</tr>
-    	<tr>
-    		<td>
-                Name: $user_name<br />
-                User Level: $userl<br />
-                        $u_duties
-                Gender: {$r['gender']}<br />
-                Signed Up: $sup<br />
-                Last Active: $lon<br />
-                Last Action: $ula<br />
-                Last Login: $ull<br />
-                Online: $on<br />
-                Days Old: {$r['daysold']}<br />
-                Location: {$r['cityname']}</td><td>
-                Money: " . money_formatter((int)$r['money'])
-                . "<br />
-                Crystals: {$r['crystals']}<br />
-                Property: {$r['hNAME']}<br />
-                Referals: {$ref}<br />
-                Friends: {$r['friend_count']}<br />
-                Enemies: {$r['enemy_count']}
-    		</td>
-    		<td>
-   		";
-        echo ($r['display_pic'])
-                ? '<img src="' . $r['display_pic']
-                        . '" width="150px" height="150px" alt="User Display Pic" title="User Display Pic" />'
-                : 'No Image';
-        $sh = ($ir['user_level'] > 1) ? 'Staff Info' : '&nbsp;';
-        echo "
-			</td>
-		</tr>
-		<tr>
-			<th>Physical Info</th>
-			<th>Links</th>
-			<th>$sh</th>
-		</tr>
-		<tr>
-			<td>
-				Level: {$r['level']}<br />
-				Health: {$r['hp']}/{$r['maxhp']}<br />
-   		";
-        echo ($r['gang'])
-                ? 'Gang: <a href="gangs.php?action=view&ID=' . $r['gang']
-                        . '">' . $r['gangNAME'] . '</a>' : '';
-
-        if ($r['fedjail'])
-        {
-            echo "
-            <br />
-            <span style='font-weight: bold; color: red;'>
-            In federal jail for {$r['fed_days']} day(s).
-            <br />
-                        {$r['fed_reason']}
-            </span>
-               ";
-        }
-        if ($r['hospital'])
-        {
-            echo "
-            <br />
-            <span style='font-weight: bold; color: red;'>
-            In hospital for {$r['hospital']} minutes.
-            <br />
-                        {$r['hospreason']}
-            </span>
-               ";
-        }
-        if ($r['jail'])
-        {
-            echo "
-            <br />
-            <span style='font-weight: bold; color: red;'>
-            In jail for {$r['jail']} minutes.
-            <br />
-                        {$r['jail_reason']}
-            </span>
-               ";
-        }
-
-        echo "
-			</td>
-			<td>
-				[<a href='mailbox.php?action=compose&ID={$r['userid']}'>Send Mail</a>]
-				<br /><br />
-				[<a href='sendcash.php?ID={$r['userid']}'>Send Cash</a>]
-				<br /><br />
-   		";
-        if ($set['sendcrys_on'])
-        {
-            echo "
-            [<a href='sendcrys.php?ID={$r['userid']}'>Send Crystals</a>]
-            <br /><br />
-               ";
-        }
-        if ($set['sendbank_on'])
-        {
-            if ($ir['bankmoney'] >= 0 && $r['bankmoney'] >= 0)
-            {
-                echo "
-            [<a href='sendbank.php?ID={$r['userid']}'>Bank Xfer</a>]
-            <br /><br />
-               ";
-            }
-            if ($ir['cybermoney'] >= 0 && $r['cybermoney'] >= 0)
-            {
-                echo "
-            [<a href='sendcyber.php?ID={$r['userid']}'>CyberBank Xfer</a>]
-            <br /><br />
-               ";
-            }
-        }
-        echo "
-				[<a href='attack.php?ID={$r['userid']}'>Attack</a>]
-				[<a href='bounties.php?target={$r['userid']}'>Place a bounty</a>]
-				[<a href='achievements.php?u={$r['userid']}'>Achievements</a>]
-				[<a href='record.php?u={$r['userid']}'>Record</a>]
-				[<a href='marriage.php?to={$r['userid']}'>Propose</a>]
-				<br /><br />
-				[<a href='contactlist.php?action=add&ID={$r['userid']}'>Add Contact</a>]
-   		";
-        if (check_access('manage_punishments'))
-        {
-            echo "
-        <br /><br />
-        [<a href='jailuser.php?userid={$r['userid']}'>Jail</a>]
-        <br /><br />
-        [<a href='mailban.php?userid={$r['userid']}'>MailBan</a>]
-           ";
-        }
-        if ($ir['donatordays'] > 0)
-        {
-            echo "
-        <br /><br />
-        [<a href='friendslist.php?action=add&ID={$r['userid']}'>Add Friends</a>]
-        <br /><br />
-        [<a href='blacklist.php?action=add&ID={$r['userid']}'>Add Enemies</a>]
-        <br />
-           ";
-        }
-        echo '
-			</td>
-			<td>
-   		';
-        if (check_access('manage_punishments'))
-        {
-            $r['lastiph'] = filter_var($r['lastip'], FILTER_VALIDATE_IP) ? @gethostbyaddr($r['lastip']) : null;
-            $r['lastiph'] = checkblank($r['lastiph']);
-            // No need to duplicate requests if we've already done it!
-            if ($r['lastip_login'] == $r['lastip']) {
-                $r['lastip_loginh'] = $r['lastiph'];
-            } else {
-                $r['lastip_loginh'] = filter_var($r['lastip_login'], FILTER_VALIDATE_IP) ? @gethostbyaddr($r['lastip_login']) : null;
-                $r['lastip_loginh'] = checkblank($r['lastip_loginh']);
-            }
-            if (in_array($r['lastip_signup'], [$r['lastip'], $r['lastip_login']])) {
-                $r['lastip_signuph'] = $r['lastip_signup'] === $r['lastip'] ? $r['lastiph'] : $r['lastip_loginh'];
-            } else {
-                $r['lastip_signuph'] = filter_var($r['lastip_signup'], FILTER_VALIDATE_IP) ? @gethostbyaddr($r['lastip_signup']) : null;
-                $r['lastip_signuph'] = checkblank($r['lastip_signuph']);
-            }
-            echo "
-            <h3>Internet Info</h3>
-            <table width='100%' border='0' cellspacing='1' class='table'>
-            		<tr>
-            			<td></td>
-            			<td class='h'>IP</td>
-            			<td class='h'>Hostname</td>
-            		</tr>
-            		<tr>
-            			<td class='h'>Last Hit</td>
-            			<td>$r[lastip]</td>
-            			<td>$r[lastiph]</td>
-            		</tr>
-            		<tr>
-            			<td class='h'>Last Login</td>
-            			<td>$r[lastip_login]</td>
-            			<td>$r[lastip_loginh]</td>
-            		</tr>
-            		<tr>
-            			<td class='h'>Signup</td>
-            			<td>$r[lastip_signup]</td>
-            			<td>$r[lastip_signuph]</td>
-            		</tr>
-            </table>
-
-            <form action='staffnotes.php' method='post'>
-            	Staff Notes:
-            	<br />
-            	<textarea rows=7 cols=40 name='staffnotes'>"
-                    . htmlentities($r['staffnotes'], ENT_QUOTES, 'ISO-8859-1')
-                    . "</textarea>
-            	<br />
-            	<input type='hidden' name='ID' value='{$_GET['u']}' />
-            	" . request_csrf_html('staffnotes') . "
-            	<input type='submit' value='Change' />
-            </form>
-               ";
-        }
-        echo '
-			</tr>
-		</table>
-   		';
-        echo profile_comments_block((int) $r['userid'], (int) $userid, check_access('manage_users'));
+    if ((int)$set['sendbank_on'] && (int)$ir['bankmoney'] >= 0 && (int)$r['bankmoney'] >= 0) {
+        $more["sendbank.php?ID={$id}"] = 'Bank transfer';
     }
+    if ((int)$set['sendbank_on'] && (int)$ir['cybermoney'] >= 0 && (int)$r['cybermoney'] >= 0) {
+        $more["sendcyber.php?ID={$id}"] = 'Cyber bank transfer';
+    }
+    if ((int)$ir['donatordays'] > 0) {
+        $more += ["friendslist.php?action=add&amp;ID={$id}" => 'Add as a friend', "blacklist.php?action=add&amp;ID={$id}" => 'Add as an enemy'];
+    }
+    $more["preport.php?ID={$id}"] = 'Report to staff';
+    foreach ($more as $to => $label) {
+        echo "<li><a href='{$to}'>{$label}</a></li>";
+    }
+    echo '</ul></details>';
 }
-
-/**
- * @param string|null $in
- * @return string
- */
-function checkblank(?string $in): string
-{
-    if (!$in)
-    {
-        return 'N/A';
+echo '</div></div></div>';
+if ((int)$r['fedjail'] > 0) {
+    echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
+}
+echo profile_card($r);
+$hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;
+echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Crystals</dt><dd>' . number_format((int)$r['crystals'])
+    . '</dd><dt>Lives in</dt><dd>' . ($r['hNAME'] !== null ? text_show(text_from_html($r['hNAME'])) : 'Unknown') . '</dd><dt>Gender</dt><dd>' . e((string)$r['gender']) . '</dd><dt>Friends</dt><dd>' . number_format((int)$r['friend_count']) . '</dd><dt>Enemies</dt><dd>' . number_format((int)$r['enemy_count']) . '</dd><dt>Brought in</dt><dd>' . number_format((int)$r['referals'])
+    . ((int)$r['referals'] === 1 ? ' player' : ' players') . '</dd><dt>Joined</dt><dd>' . date('j F Y', (int)$r['signedup']) . '</dd><dt>Last logged in</dt><dd>' . talk_when((int)$r['last_login']) . '</dd></dl>'
+    . ($me ? '' : "<p><a href='achievements.php?u={$id}'>Medals</a> &nbsp; <a href='record.php?u={$id}'>Fight record</a></p>") . '</section><section>'
+    . ($pic !== '' ? "<img class='pf-pic' src='{$pic}' alt='Picture chosen by {$name}' width='150' height='150' loading='lazy' referrerpolicy='no-referrer' />" : '') . profile_comments_block($id, $userid, check_access('manage_users')) . '</section></div>';
+if ($staff) {
+    $hosts = isset($_GET['hosts']);           // looking a name up can take seconds, so only when asked
+    $host = fn (string $ip): string => !$hosts ? '' : '<br /><small>' . e(filter_var($ip, FILTER_VALIDATE_IP) ? ((string)@gethostbyaddr($ip) ?: 'no name') : 'not an address') . '</small>';
+    $ips = ['Last page' => (string)$r['lastip'], 'Last login' => (string)$r['lastip_login'], 'Sign-up' => (string)$r['lastip_signup']];
+    echo "<section class='pf-staff'><h4>For staff</h4><p class='pf-do'><a class='btn ghost' href='jailuser.php?userid={$id}'>Federal jail</a><a class='btn ghost' href='mailban.php?userid={$id}'>Mail ban</a></p><div><dl class='pf-facts'>";
+    foreach ($ips as $label => $ip) {
+        echo "<dt>{$label}</dt><dd>" . ($ip === '' ? 'None' : e($ip) . $host($ip)) . '</dd>';
     }
-    return $in;
+    echo '</dl>' . ($hosts ? '' : "<p><a href='viewuser.php?u={$id}&amp;hosts=1'>Look up the host names</a></p>") . "</div><form action='staffnotes.php' method='post'><label for='pf-notes'>Staff notes</label><textarea id='pf-notes' rows='6' name='staffnotes'>" . e((string)$r['staffnotes']) . "</textarea><input type='hidden' name='ID' value='{$id}' />" . request_csrf_html('staffnotes') . "<button type='submit' class='ghost'>Save notes</button></form></section>";
 }
 $h->endpage();
