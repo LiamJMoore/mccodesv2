@@ -194,10 +194,12 @@ OUT;
         }
         $js = swift_pack(ui_js(), 'js');
         push_maybe();
+        $clock   = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);           // timed work this load happened to do for everybody
+        $queries = ($db->num_queries - $clock) . ' queries' . ($clock > 0 ? ", and {$clock} for the city's clock" : '');
         print
             <<<OUT
 </center></div>
-<footer class="foot">{$db->num_queries} queries{$query_extra}</footer>
+<footer class="foot">{$queries}{$query_extra}</footer>
 </main>
 </div>
 {$js}
