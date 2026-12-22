@@ -352,6 +352,7 @@ def main():
         r = php(DAYS)
         check(r == "done", "people are hurt and mend, move and come home, marry and fall out, and the city hears of it", r)
         sql("UPDATE settings SET conf_value = CURDATE() - INTERVAL 1 DAY WHERE conf_name = 'engine_souls_day'")
+        sql("UPDATE v4_souls SET state = '', until = 0, city = 0")          # nobody is due to mend or come home today: that would be news of its own
         news = num("SELECT COUNT(*) FROM v4_souls_news")
         together([lambda w=w: w.get("/index.php") for w in windows])
         check(one("SELECT conf_value = CURDATE() FROM settings WHERE conf_name = 'engine_souls_day'") == "1" and num("SELECT COUNT(*) FROM v4_souls_news") - news <= 1, "the day goes by once, whoever opens the first page")
