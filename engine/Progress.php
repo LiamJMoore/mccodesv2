@@ -44,6 +44,7 @@ const MCC_PROGRESS = [
     'chases' => 'Chases won',
     'phone_jobs' => 'Jobs done for people on the phone',
     'travel' => 'Trips to another city',
+    'hunts' => 'Fugitives brought in',
     'firms' => 'Companies opened',
     'shifts' => 'Days worked in a company',
     'firm_tens' => 'Weeks a company stood at ten',
