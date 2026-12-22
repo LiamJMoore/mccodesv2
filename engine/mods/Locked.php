@@ -1,0 +1,137 @@
+<?php
+declare(strict_types=1);
+
+/** The cells and the ward: who is in, for how long and why; bail and busting. */
+
+/** Bail costs this much for each level of the prisoner. */
+const MCC_BAIL_PER_LEVEL = 2000;
+/** Energy one attempt to bust somebody costs. */
+const MCC_BUST_ENERGY = 10;
+/** Prisoners or patients listed at most; the counts above the list are always complete. */
+const MCC_LOCKED_LIST = 100;
+
+/** Chance in 100 that this player busts a prisoner of this level. The same sum as in v2: crime EXP against level squared. */
+function bust_chance(float $crimexp, int $level): int
+{
+    return max(0, (int)ceil(min($crimexp / max(1, $level * $level) * 50 + 1, 95)) - 1);
+}
+
+/**
+ * Why somebody is in jail or hospital, as safe HTML. The game's own reasons link to the attacker's profile; only
+ * that one kind of link is let through, everything else is shown as text.
+ */
+function reason_html(?string $reason): string
+{
+    $out = '';
+    foreach (preg_split('~(<a href=[\'"]viewuser\.php\?u=\d+[\'"]>.*?</a>)~i', (string)$reason, -1, PREG_SPLIT_DELIM_CAPTURE) as $n => $part) {
+        $text = e(html_entity_decode(strip_tags($part), ENT_QUOTES, 'ISO-8859-1'));
+        $out .= $n % 2 && preg_match('~u=(\d+)~', $part, $m) ? "<a href='viewuser.php?u={$m[1]}'>{$text}</a>" : $text;
+    }
+    return $out;
+}
+
+/** Pay a prisoner's bail. Returns the outcome to show. */
+function jail_bail(int $userid, int $who): string
+{
+    global $db, $ir;
+    $r = $db->row('SELECT `userid`, `jail`, `level`, `username` FROM `users` WHERE `userid` = ?', [$who]);
+    $no = jail_reach($r);
+    if ($no !== null) {
+        return $no;
+    }
+    $cost = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
+    // released only if still inside, and paid only if the money is there: both or neither
+    if (!$db->attempt(function () use ($db, $userid, $who, $cost, $ir): bool {
+        players_lock($userid, $who);
+        if ($db->exec('UPDATE `users` SET `jail` = 0 WHERE `userid` = ? AND `jail` > 0', [$who]) !== 1 || !wallet_take($userid, 'money', $cost)) {
+            return false;
+        }
+        event_add($who, "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . '</a> bailed you out of jail.');
+        return true;
+    })) {
+        return play_outcome('info', 'No bail', 'Either you do not have enough money (it takes ' . money_formatter($cost) . '), or ' . e($r['username']) . ' is already out.');
+    }
+    return play_outcome('win', 'You successfully bailed ' . e($r['username']) . ' out of jail', 'They will hear who paid.', ['money' => -$cost]);
+}
+
+/** Try to break a prisoner out. Returns the outcome to show. */
+function jail_bust(int $userid, int $who): string
+{
+    global $db, $ir;
+    $r = $db->row('SELECT `userid`, `jail`, `level`, `username` FROM `users` WHERE `userid` = ?', [$who]);
+    $no = jail_reach($r);
+    if ($no !== null) {
+        return $no;
+    }
+    $name = e($r['username']);
+    $level = max(1, (int)$r['level']);
+    $me = "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . '</a>';
+    return $db->transaction(function () use ($db, $userid, $who, $name, $level, $me, $r): string {
+        players_lock($userid, $who);
+        // read again under the lock: an attempt a moment ago may have put this player in a cell too
+        $now = $db->row('SELECT `jail`, `crimexp` FROM `users` WHERE `userid` = ?', [$userid]);
+        if ($now['jail'] > 0) {
+            return play_outcome('info', 'You are inside yourself', 'You cannot bust out people while in jail.');
+        }
+        if ((int)$db->value('SELECT `jail` FROM `users` WHERE `userid` = ?', [$who]) <= 0) {
+            return play_outcome('info', 'Too late', "By the time you get there, {$name} is already out.");
+        }
+        if (!bar_spend($userid, 'energy', MCC_BUST_ENERGY)) {
+            return play_outcome('info', 'Too tired', 'Sorry, it costs ' . MCC_BUST_ENERGY . ' energy to bust someone. Come back later.');
+        }
+        if (random_int(1, 100) <= bust_chance((float)$now['crimexp'], $level)) {
+            $db->exec('UPDATE `users` SET `jail` = 0 WHERE `userid` = ?', [$who]);
+            $db->exec('UPDATE `users` SET `crimexp` = `crimexp` + ? WHERE `userid` = ?', [$level * 5, $userid]);
+            event_add($who, "{$me} busted you out of jail.");
+            return play_outcome('win', "You successfully busted {$name} out of jail", 'Crime EXP up by ' . $level * 5 . '.', ['energy' => -MCC_BUST_ENERGY]);
+        }
+        $time = min($level * $level, 100);
+        $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$time, "Caught trying to bust out {$r['username']}", $userid]);
+        event_add($who, "{$me} was caught trying to bust you out of jail.");
+        return play_outcome('lose', 'A guard spotted you', "You went in for {$name}. Now you have the cell next door.", ['energy' => -MCC_BUST_ENERGY, 'jail' => $time]);
+    });
+}
+
+/** Why this prisoner is out of the player's reach, or null. */
+function jail_reach(?array $prisoner): ?string
+{
+    global $ir;
+    if ($ir['jail'] > 0) {
+        return play_outcome('info', 'You are inside yourself', 'You cannot get anybody out while in jail.');
+    }
+    if ($prisoner === null) {
+        return play_outcome('info', 'Nobody by that number', 'Invalid user.');
+    }
+    return $prisoner['jail'] > 0 ? null : play_outcome('info', 'Already out', 'That user is not in jail!');
+}
+
+/** The cells, with bail and bust for each prisoner. */
+function jail_page(string $said = ''): void
+{
+    global $db, $userid;
+    if (ui_here() !== 'jail.php') {
+        echo "<link href='" . ui_file('css/page/jail.css') . "' rel='stylesheet' />";
+    }
+    $me = $db->row('SELECT `jail`, `energy`, `money`, `crimexp` FROM `users` WHERE `userid` = ?', [$userid]);
+    $n = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `jail` > 0');
+    $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`jail`, u.`jail_reason`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`jail` > 0 ORDER BY u.`jail` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
+    echo "<h3>Jail</h3><p class='lede'>" . ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.')
+        . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.') . "</p>{$said}";
+    if ($me['jail'] > 0) {
+        echo "<p class='inside'>You are in here for {$me['jail']} more minutes.</p>";
+    }
+    if (!$rows) {
+        return;
+    }
+    $token = request_csrf_code('jail');
+    echo "<ul class='cells'>";
+    foreach ($rows as $r) {
+        $id = (int)$r['userid'];
+        $bail = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
+        $chance = bust_chance((float)$me['crimexp'], (int)$r['level']);
+        echo "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . e($r['gangPREF']) . " <a href='viewuser.php?u={$id}'>" . e($r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
+            . ($me['jail'] > 0 || $id === $userid ? '' : "<div class='out'>" . play_form("jailbust.php?ID={$id}", 'jail', "<button class='" . ($me['energy'] < MCC_BUST_ENERGY ? 'ghost' : '') . "'>Bust, {$chance}%</button>", [], '', $token)
+                . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'>Bail " . money_formatter($bail) . '</button>', [], '', $token) . '</div>') . '</li>';
+    }
+    echo '</ul>';
+}
