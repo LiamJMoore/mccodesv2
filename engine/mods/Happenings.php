@@ -183,9 +183,9 @@ function city_tick(?int $now = null): bool
         }
     }
     if (function_exists('score_tick')) {
-        score_tick($now);                              // what comes of a big score, days later (engine/mods/Score.php)
+        backstage(fn () => score_tick($now));                              // what comes of a big score, days later (engine/mods/Score.php)
     }
-    $times = [wanted_tick($now), weather_tick($now), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
+    $times = [(int)backstage(fn () => wanted_tick($now), 0), (int)backstage(fn () => weather_tick($now), 0), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
     $due = min(array_filter($times, fn (int $t): bool => $t > $now));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_city_due'", [(string)$due]);
     $set['engine_city_due'] = $due;
