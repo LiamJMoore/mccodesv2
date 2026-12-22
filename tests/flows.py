@@ -776,17 +776,17 @@ def gangs(srv):
     v = sql("SELECT gangMONEY, gangCRYSTALS FROM gangs")[0]
     check(sum("You donated" in x for x in out) == 1 and v == ["1000", "5"] and balances(2)["money"] == 0 and balances(2)["crystals"] == 0,
           "six logins donating the same 1,000 and 5 crystals at once: the vault receives it once", (sum("You donated" in x for x in out), v))
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=vault", {"who": "3", "money": "1000", "crystals": "5"}, token_path="/yourgang.php?action=staff&act2=vault")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=vault", {"who": "3", "money": "1000", "crystals": "5"}, token_path="/yourgang.php?action=staff&act2=vault", token_re=r"act2=vault' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     v = sql("SELECT gangMONEY, gangCRYSTALS FROM gangs")[0]
     check(sum("was given" in x for x in out) == 1 and v == ["0", "0"] and balances(3)["money"] == 1000 and balances(3)["crystals"] == 5,
           "six logins paying a member the whole vault at once: paid once, and the vault never goes below zero", (sum("was given" in x for x in out), v, balances(3)))
     sql("UPDATE gangs SET gangMONEY = 300")
     sql("UPDATE users SET money = 0")
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=masspayment", {"amt": "100"}, token_path="/yourgang.php?action=staff&act2=masspayment")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=masspayment", {"amt": "100"}, token_path="/yourgang.php?action=staff&act2=masspayment", token_re=r"act2=masspayment' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     total = int(one("SELECT SUM(money) FROM users")) + int(one("SELECT gangMONEY FROM gangs"))
     check(total == 300 and int(one("SELECT gangMONEY FROM gangs")) >= 0, "six mass payments at once from a vault of 300: no more than 300 is ever paid out", (total, one("SELECT gangMONEY FROM gangs")))
     sql("UPDATE gangs SET gangMONEY = 100000, gangCAPACITY = 5")
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=upgrade", {"membs": "1"}, token_path="/yourgang.php?action=staff&act2=upgrade")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=upgrade", {"membs": "1"}, token_path="/yourgang.php?action=staff&act2=upgrade", token_re=r"act2=upgrade' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     g = sql("SELECT gangMONEY, gangCAPACITY FROM gangs")[0]
     check(g == ["0", "6"], "six capacity upgrades at once with money for one: one slot is added", g)
     for t in ("gangs", "gangwars", "gangevents", "events"):

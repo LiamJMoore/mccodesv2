@@ -1,1760 +1,384 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
+ * MCCodes engine v4: the forums. Who may do what, posting and moderating are in engine/mods/Forum.php.
  *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * The addresses are v2's, because players have bookmarked them and other pages link to them: ?viewforum=ID,
+ * ?viewtopic=ID with &st=20 or &lastpost=1, ?reply=ID, and ?act=newtopicform, newtopic, quote, edit, editsub, and for
+ * moderators lock, pin, move, delepost, deletopic and recache. Moderator addresses need the link token (tk).
  */
-
 $forums = 1;
-global $ir, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-require_once __DIR__.'/class/class_bbcode.php';
+require_once __DIR__ . '/class/class_bbcode.php';
 
-/**
- * @param $src
- * @return string
- */
-function check_image($src): string
+/** The bbcode engine calls this by name for each picture. */
+function check_image(string|array $src): string
 {
-    // engine v3: v2 fetched every image from the game's own server each time a post was shown (getimagesize), which
-    // let a player point the server at any address, and made a topic slower with every picture in it. The address
-    // is now checked for shape and left to the reader's browser.
-    $src = is_array($src) ? (string) ($src[1] ?? '') : (string) $src;
-    $url = safe_url(str_starts_with(strtolower($src), 'http') ? $src : 'https://' . $src);
-    $path = strtolower((string) parse_url(html_entity_decode($url, ENT_QUOTES, 'ISO-8859-1'), PHP_URL_PATH));
-    if ($url === '' || !str_starts_with($url, 'https://') || !preg_match('/\.(gif|jpe?g|png|webp)$/', $path))
-    {
-        return 'invalid image';
-    }
-    $the_title = htmlspecialchars(basename($path), ENT_QUOTES, 'ISO-8859-1');
-    return "<img src='{$url}' title='{$the_title}' alt='{$the_title}' loading='lazy' referrerpolicy='no-referrer' style='max-width:100%;' />";
+    return forum_image($src);
 }
 
-/**
- * @param $tp
- * @return string
- */
-function forums_rank($tp): string
-{
-    $new_rank = '#0 Inactive';
-    $f_ranks =
-            [3 => '#1 Absolute Newbie', 7 => '#2 Newbie',
-                    12 => '#3 Beginner', 18 => '#4 Not Experienced',
-                    25 => '#5 Rookie', 50 => '#6 Average', 100 => '#7 Good',
-                    200 => '#8 Very Good', 350 => '#9 Greater Than Average',
-                    500 => '#10 Experienced', 750 => '#11 Highly Experienced',
-                    1200 => '#12 Honoured', 1800 => '#13 Highly Honoured',
-                    2500 => '#14 Respect King', 5000 => '#15 True Champion'];
-    foreach ($f_ranks AS $fr_key => $fr_value)
-    {
-        if ($tp >= $fr_key)
-        {
-            $new_rank = $fr_value;
-        }
-    }
-    return $new_rank;
+if ((int)$ir['forumban'] > 0) {
+    page_stop('You are banned from the forums', 'For another ' . (int)$ir['forumban'] . ((int)$ir['forumban'] === 1 ? ' day' : ' days') . '. The reason given: ' . (e(forum_plain($ir['fb_reason'])) ?: 'none') . '.', 'ban');
 }
 
-$bbc = bbcode::getInstance();
-echo '<h3>Forums</h3><hr />';
-if ($ir['forumban'] > 0)
+$said = (string)($_SESSION['mcc_forum_said'] ?? '');       // from the page that sent the player here
+unset($_SESSION['mcc_forum_said']);
+$act = in_str('act', 20, '', $_GET);
+$act = isset($_GET['viewtopic']) && $act !== 'quote' ? 'viewtopic' : $act;
+$act = isset($_GET['viewforum']) ? 'viewforum' : $act;
+$act = isset($_GET['reply']) ? 'reply' : $act;
+if (in_array($act, ['move', 'lock', 'delepost', 'deletopic', 'pin', 'recache'], true) && (!forum_is_mod() || !link_token_ok())) {
+    page_stop('That did nothing', 'The link has expired, or it is not yours to use. Go back to the topic and try again.', 'lock', 'forums.php', 'The forums');
+}
+echo "<div class='fm'>";
+match ($act) {
+    'viewforum' => fm_forum(in_int('viewforum', 0, $_GET), $said),
+    'viewtopic' => fm_topic(in_int('viewtopic', 0, $_GET), $said, isset($_GET['lastpost']) ? null : in_int('st', 0, $_GET)),
+    'reply' => fm_reply(in_int('reply', 0, $_GET)),
+    'quote' => fm_quote(in_int('viewtopic', 0, $_GET)),
+    'newtopicform' => fm_new(in_int('forum', 0, $_GET), ''),
+    'newtopic' => fm_start(in_int('forum', 0, $_GET)),
+    'edit' => fm_edit(in_int('post', 0, $_GET), ''),
+    'editsub' => fm_save(in_int('post', 0, $_GET)),
+    'lock', 'pin', 'move', 'deletopic', 'delepost', 'recache' => fm_moderate($act),
+    default => fm_index($said),
+};
+echo '</div>';
+$h->endpage();
+
+/* ---- pieces ---- */
+
+/** Send the player to another address in the forums, with something to say when they get there. */
+function fm_go(string $url, string $said = ''): never
 {
-    echo "
-<font color='red'><h3>! ERROR</h3>
-You have been forum banned for {$ir['forumban']} days.<br />
-<br />
-<b>Reason: {$ir['fb_reason']}</font></b>
-   ";
-    $h->endpage();
+    if ($said !== '') {
+        $_SESSION['mcc_forum_said'] = $said;
+    }
+    ob_end_clean();
+    header('Location: ' . $url);
     exit;
 }
-if (!isset($_GET['act']))
+
+function fm_missing(): never
 {
-    $_GET['act'] = '';
-}
-if (isset($_GET['viewtopic']) && $_GET['act'] != 'quote')
-{
-    $_GET['act'] = 'viewtopic';
-}
-if (isset($_GET['viewforum']))
-{
-    $_GET['act'] = 'viewforum';
-}
-if (isset($_GET['reply']))
-{
-    $_GET['act'] = 'reply';
-}
-// engine v3: v2 had an address here (?empty=1&code=kill) that erased every forum, topic and post. It is gone.
-// Moderator actions change things, so they need the link token: without it, another site, or a link in a post,
-// could make a moderator's browser lock, move or delete a topic.
-if (in_array($_GET['act'], ['move', 'lock', 'delepost', 'deletopic', 'pin', 'recache'], true))
-{
-    if (!check_access('manage_forums') || !link_token_ok())
-    {
-        echo 'That link has expired, or it is not yours to use. Go back to the topic and try again.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-}
-switch ($_GET['act'])
-{
-case 'viewforum':
-    viewforum();
-    break;
-case 'viewtopic':
-    viewtopic();
-    break;
-case 'reply':
-    reply();
-    break;
-case 'newtopicform':
-    newtopicform();
-    break;
-case 'newtopic':
-    newtopic();
-    break;
-case 'quote':
-    quote();
-    break;
-case 'edit':
-    edit();
-    break;
-case 'move':
-    move();
-    break;
-case 'editsub':
-    editsub();
-    break;
-case 'lock':
-    lock();
-    break;
-case 'delepost':
-    delepost();
-    break;
-case 'deletopic':
-    deletopic();
-    break;
-case 'pin':
-    pin();
-    break;
-case 'recache':
-    if (isset($_GET['forum']))
-    {
-        recache_forum($_GET['forum']);
-    }
-    break;
-default:
-    idx();
-    break;
+    page_stop('Nothing here', 'It has been moved or deleted, or it was never yours to read.', 'chat', 'forums.php', 'The forums');
 }
 
-/**
- * @return void
- */
-function idx(): void
+function fm_when(int $time): string
 {
-    global $ir, $db;
-    $q =
-            $db->query(
-                    "SELECT `ff_lp_time`, `ff_id`, `ff_name`, `ff_desc`,
-                     `ff_posts`, `ff_topics`, `ff_lp_t_id`, `ff_lp_t_name`,
-                     `ff_lp_poster_id`, `ff_lp_poster_name`
-                     FROM `forum_forums`
-                     WHERE `ff_auth` = 'public'
-                     ORDER BY `ff_id` ASC");
-    echo "<table class='table' width='100%' border='0' cellspacing='1'>
-    		<tr>
-    			<th>Forum</th>
-    			<th>Posts</th>
-    			<th>Topics</th>
-    			<th>Last Post</th>
-    		</tr>\n";
-    while ($r = $db->fetch_row($q))
-    {
-        $t = date('F j Y, g:i:s a', (int)$r['ff_lp_time']);
-        echo "<tr>
-        		<td align='center'>
-        			<a href='forums.php?viewforum={$r['ff_id']}'
-        				style='font-weight: 800;'>{$r['ff_name']}</a>
-        			<br /><small>{$r['ff_desc']}</small>
-        		</td>
-        		<td align='center'>{$r['ff_posts']}</td>
-        		<td align='center'>{$r['ff_topics']}</td>
-        		<td align='center'>$t<br />
-					In: <a href='forums.php?viewtopic={$r['ff_lp_t_id']}&amp;lastpost=1'
-						style='font-weight: 800;'>{$r['ff_lp_t_name']}</a><br />
-					By: <a href='viewuser.php?u={$r['ff_lp_poster_id']}'>
-                        {$r['ff_lp_poster_name']}</a>
-                </td>
-              </tr>\n";
+    if ($time <= 0) {
+        return 'never';
     }
-    echo "\n</table>";
-    $db->free_result($q);
-    if (check_access('use_staff_forums'))
-    {
-        echo "<hr /><a name='staff'><h3>Staff-Only Forums</h3></a><hr />";
-        $q =
-                $db->query(
-                        "SELECT `ff_lp_time`, `ff_id`, `ff_name`, `ff_desc`,
-                         `ff_lp_poster_name`, `ff_lp_poster_id`,
-                         `ff_lp_t_name`, `ff_lp_t_id`, `ff_topics`, `ff_posts`
-                         FROM `forum_forums`
-                         WHERE `ff_auth` = 'staff'
-                         ORDER BY `ff_id` ASC");
-        echo "<table cellspacing='1' class='table' width='100%' border='0'>
-        		<tr>
-        			<th>Forum</th>
-        			<th>Posts</th>
-        			<th>Topics</th>
-        			<th>Last Post</th>
-        		</tr>\n";
-        while ($r = $db->fetch_row($q))
-        {
-            $t = date('F j Y, g:i:s a', (int)$r['ff_lp_time']);
-            echo "<tr>
-        			<td align='center'>
-        			<a href='forums.php?viewforum={$r['ff_id']}'
-        				style='font-weight: 800;'>{$r['ff_name']}</a>
-        			<br /><small>{$r['ff_desc']}</small>
-        			</td>
-        			<td align='center'>{$r['ff_posts']}</td>
-        			<td align='center'>{$r['ff_topics']}</td>
-        			<td align='center'>$t<br />
-					In: <a href='forums.php?viewtopic={$r['ff_lp_t_id']}&amp;lastpost=1'
-						style='font-weight: 800;'>{$r['ff_lp_t_name']}</a><br />
-					By: <a href='viewuser.php?u={$r['ff_lp_poster_id']}'>
-                        {$r['ff_lp_poster_name']}</a>
-                	</td>
-              	  </tr>\n";
+    $age = time() - $time;
+    $words = $age > 7 * 86400 ? date('j M Y', $time) : ($age < 60 ? 'just now' : notify_ago($time) . ' ago');
+    return "<time datetime='" . date('c', $time) . "' title='" . date('j F Y, H:i', $time) . "'>{$words}</time>";
+}
+
+/** The way back: each step is [address, words]; the last is where you are. */
+function fm_path(array $steps): string
+{
+    $out = "<nav class='fm-path' aria-label='Where you are'><a href='forums.php'>Forums</a>";
+    foreach ($steps as [$href, $words]) {
+        $out .= " <span aria-hidden='true'>/</span> <a href='{$href}'>{$words}</a>";
+    }
+    return $out . '</nav>';
+}
+
+/** Links to every page, or to the ones near this one when there are many. $url has no paging in it. */
+function fm_pages(string $url, int $total, int $each, int $st): string
+{
+    $pages = (int)ceil($total / $each);
+    if ($pages < 2) {
+        return '';
+    }
+    $here = intdiv($st, $each) + 1;
+    $out = '';
+    $gap = false;
+    for ($i = 1; $i <= $pages; $i++) {
+        if ($i !== 1 && $i !== $pages && abs($i - $here) > 2) {
+            $out .= $gap ? '' : "<span>&hellip;</span>";
+            $gap = true;
+            continue;
         }
-        echo "\n</table>";
-        $db->free_result($q);
+        $gap = false;
+        $out .= $i === $here ? "<b aria-current='page'>{$i}</b>" : "<a href='{$url}&amp;st=" . ($i - 1) * $each . "'>{$i}</a>";
     }
+    return "<nav class='fm-pages' aria-label='Pages'>{$out}</nav>";
 }
 
-/**
- * @return void
- */
-function viewforum(): void
+function fm_count(int $n, string $one, string $many): string
 {
-    global $ir, $h, $db;
-    $_GET['viewforum'] =
-            (isset($_GET['viewforum']) && is_numeric($_GET['viewforum']))
-                    ? abs(intval($_GET['viewforum'])) : '';
-    if (empty($_GET['viewforum']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = '{$_GET['viewforum']}'");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if (($r['ff_auth'] == 'gang' && $ir['gang'] != $r['ff_owner']
-            && !check_access('manage_forums'))
-            || ($r['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-You have no permission to view this forum.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    if ($_GET['viewforum'] != 1 || check_access('manage_forums'))
-    {
-        $ntl =
-                "&nbsp;[<a href='forums.php?act=newtopicform&amp;forum={$_GET['viewforum']}'>New Topic</a>]";
-    }
-    else
-    {
-        $ntl = '';
-    }
-    echo "<big>
-    	   <a href='forums.php'>Forums Home</a>
-    	   &gt;&gt; <a href='forums.php?viewforum={$_GET['viewforum']}'>{$r['ff_name']}</a>$ntl
-    	  </big><br /><br />
-		  <table cellspacing='1' class='table' width='100%' border='0'>
-		  	<tr>
-		  		<th>Topic</th>
-		  		<th>Posts</th>
-		  		<th>Started</th>
-		  		<th>Last Post</th>
-		  	</tr>\n";
-    $q =
-            $db->query(
-                    "SELECT `ft_start_time`, `ft_last_time`, `ft_pinned`,
-                     `ft_locked`, `ft_id`, `ft_name`, `ft_desc`, `ft_posts`,
-                     `ft_owner_id`, `ft_owner_name`, `ft_last_id`, `ft_last_name`
-                     FROM `forum_topics`
-                     WHERE `ft_forum_id` = {$_GET['viewforum']}
-                     ORDER BY `ft_pinned` DESC, `ft_last_time` DESC");
-    while ($r2 = $db->fetch_row($q))
-    {
-        $t1 = date('F j Y, g:i:s a', (int)$r2['ft_start_time']);
-        $t2 = date('F j Y, g:i:s a', (int)$r2['ft_last_time']);
-        if ($r2['ft_pinned'])
-        {
-            $pt = '<b>Pinned:</b>&nbsp;';
-        }
-        else
-        {
-            $pt = '';
-        }
-        if ($r2['ft_locked'])
-        {
-            $lt = '&nbsp;<b>(Locked)</b>';
-        }
-        else
-        {
-            $lt = '';
-        }
-        echo "<tr>
-        		<td align='center'>
-                    $pt<a href='forums.php?viewtopic={$r2['ft_id']}&lastpost=1'>{$r2['ft_name']}</a>$lt<br />
-					<small>{$r2['ft_desc']}</small>
-				</td>
-				<td align='center'>{$r2['ft_posts']}</td>
-				<td align='center'>
-                    $t1<br />
-                    By: <a href='viewuser.php?u={$r2['ft_owner_id']}'>{$r2['ft_owner_name']}</a>
-                </td>
-                <td align='center'>
-                    $t2<br />
-                    By: <a href='viewuser.php?u={$r2['ft_last_id']}'>{$r2['ft_last_name']}</a>
-                </td>
-              </tr>\n";
-    }
-    echo '</table>';
-    $db->free_result($q);
+    return number_format($n) . ' ' . ($n === 1 ? $one : $many);
 }
 
-/**
- * @param int $topic_id
- * @return array|false|void|null
- */
-function get_topic(int $topic_id)
+/** The box to write in, with the formatting buttons js/page/forums.js switches on. */
+function fm_box(string $words, string $label, int $rows = 7): string
 {
-    global $db, $h;
-    $q =
-        $db->query(
-            "SELECT `ft_forum_id`, `ft_name`, `ft_posts`, `ft_id`,
-                    `ft_locked`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$topic_id}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
+    $tools = '';
+    foreach (['b' => 'Bold', 'i' => 'Italic', 'quote' => 'Quote', 'url' => 'Link', 'img' => 'Picture'] as $tag => $name) {
+        $tools .= "<button type='button' class='ghost' data-tag='{$tag}'>{$name}</button>";
     }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    return $topic;
+    return "<label for='fp_text'>{$label}</label><div class='fm-tools' hidden>{$tools}</div><textarea id='fp_text' name='fp_text' rows='{$rows}' maxlength='" . MCC_FORUM_TEXT_MAX . "' required>\n" . e($words) . '</textarea>';
 }
 
-/**
- * @param int $forum_id
- * @return array|false|void|null
- */
-function get_forum(int $forum_id)
-{
-    global $db, $h;
-    $q2 =
-        $db->query(
-            "SELECT `ff_auth`, `ff_owner`, `ff_id`, `ff_name`
-                    FROM `forum_forums`
-                    WHERE `ff_id` = {$forum_id}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    return $forum;
-}
-/**
- * @return void
- */
-function viewtopic(): void
-{
-    global $ir, $h, $bbc, $db;
-    $precache = [];
-    $_GET['viewtopic'] =
-            (isset($_GET['viewtopic']) && is_numeric($_GET['viewtopic']))
-                    ? abs(intval($_GET['viewtopic'])) : '';
-    if (empty($_GET['viewtopic']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = get_topic($_GET['viewtopic']);
-    $forum = get_forum((int)$topic['ft_forum_id']);
-    if (($forum['ff_auth'] == 'gang' && $ir['gang'] != $forum['ff_owner']
-            && !check_access('manage_forums'))
-            || ($forum['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-You have no permission to view this forum.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    echo "<big>
-    		<a href='forums.php'>Forums Home</a>
-    		&gt;&gt; <a href='forums.php?viewforum={$forum['ff_id']}'>{$forum['ff_name']}</a>
-    		&gt;&gt; <a href='forums.php?viewtopic={$_GET['viewtopic']}'>{$topic['ft_name']}</a>
-    	  </big>
-    	  <br /><br />";
-    $posts_per_page = 20;
-    $posts_topic = $topic['ft_posts'];
-    $pages = (int)ceil($posts_topic / $posts_per_page);
-    $st =
-        (isset($_GET['st']) && is_numeric($_GET['st']))
-            ? abs((int) $_GET['st']) : 0;
-    if (isset($_GET['lastpost']))
-    {
-        $st = ($pages - 1) * 20;
-    }
-    display_pagination($pages, $st, -20, (int)$topic['ft_id']);
-    topic_management_options();
-    $q3 =
-            $db->query(
-                    "SELECT `fp_poster_name`, `fp_editor_time`,
-                     `fp_editor_name`, `fp_editor_id`, `fp_edit_count`,
-                     `fp_time`, `fp_id`, `fp_poster_id`, `fp_text`,
-                     `fp_subject`
-                     FROM `forum_posts`
-                     WHERE `fp_topic_id` = {$topic['ft_id']}
-                     ORDER BY `fp_time` ASC
-                     LIMIT {$st}, 20");
-    $no = $st;
-    while ($r = $db->fetch_row($q3))
-    {
-        [$qlink, $elink, $dlink] = get_links($r, $no);
-        $t = date('F j Y, g:i:s a', (int)$r['fp_time']);
-        $edittext = get_edit_text($r);
-        [$memb, $av, $rank] = get_cached_userdata($r['fp_poster_id'], $precache);
-        $r['fp_text'] = $bbc->bbcode_parse($r['fp_text']);
-        echo "<tr>
-				<th align='center'>Post #{$no}</th>
-				<th align='center'>
-					Subject: {$r['fp_subject']}<br />
-					Posted at: $t $qlink$elink$dlink
-				</th>
-			 </tr>
-			 <tr>
-				<td valign='top'>";
-        if ($memb['userid'] > 0)
-        {
-            print
-                    "<a href='viewuser.php?u={$r['fp_poster_id']}'>{$r['fp_poster_name']}</a>
-                    	[{$r['fp_poster_id']}]<br />
-                     $av<br />
-                     $rank<br />
-					 Level: {$memb['level']}";
-        }
-        else
-        {
-            print '<b>Deleted User</b>';
-        }
-        print
-                "</td>
-			   	 <td valign='top'>
-                    {$r['fp_text']}
-                    {$edittext}<br />
-					-------------------<br />
-                    {$memb['forums_signature']}
-                 </td>
-		</tr>";
-    }
-    $db->free_result($q3);
-    echo '</table>';
-    display_pagination($pages, $st, -20, (int)$topic['ft_id']);
-    topic_response_form($topic);
-}
+/* ---- the list of forums ---- */
 
-/**
- * @param array $r
- * @return string
- */
-function get_edit_text(array $r): string
-{
-    return $r['fp_edit_count'] > 0
-        ? "\n<br /><i>Last edited by <a href='viewuser.php?u={$r['fp_editor_id']}'>{$r['fp_editor_name']}</a> at "
-            . date('F j Y, g:i:s a', (int)$r['fp_editor_time'])
-            . ", edited <b>{$r['fp_edit_count']}</b> times in total.</i>"
-        : '';
-}
-
-/**
- * @param int|string $fp_poster_id
- * @param array $precache
- * @return array
- */
-function get_cached_userdata(int|string $fp_poster_id, array &$precache): array
-{
-    global $db, $bbc;
-    if (!isset($precache[$fp_poster_id]))
-    {
-        $membq =
-            $db->query(
-                "SELECT `userid`, `posts`, `forums_avatar`,
-                            `forums_signature`, `level`
-                             FROM `users`
-                             WHERE `userid` = {$fp_poster_id}");
-        $memb  = !$db->num_rows($membq) ? ['userid' => 0, 'forums_signature' => ''] : $db->fetch_row($membq);
-        $db->free_result($membq);
-        $precache[$memb['userid']] = $memb;
-    }
-    else
-    {
-        $memb = $precache[$fp_poster_id];
-    }
-    $av = '';
-    $rank = '';
-    if ($memb['userid'] > 0)
-    {
-        $rank = forums_rank($memb['posts']);
-        $av = $memb['forums_avatar']
-            ? '<img src="' . $memb['forums_avatar'] . '" style="max-width:100px; max-height:100px;" />'
-            : '<img src="noav.gif" />';
-        $memb['forums_signature'] = $memb['forums_signature']
-            ? $bbc->bbcode_parse($memb['forums_signature'])
-            : 'No Signature';
-    }
-    return [$memb, $av, $rank];
-}
-
-/**
- * @return void
- */
-function topic_management_options(): void
-{
-    echo '<br>';
-    if (check_access('manage_forums')) {
-        echo "<form action='forums.php?act=move&amp;topic={$_GET['viewtopic']}&amp;tk=" . link_token() . "' method='post'>
-    <b>Move topic to:</b> " . forum_dropdown('forum', -1)
-            . "
-	<input type='submit' value='Move' />
-	</form>
-	<br />
-	<a href='forums.php?act=pin&amp;topic={$_GET['viewtopic']}&amp;tk=" . link_token() . "'>
-		<img src='sticky.jpg' alt='Pin/Unpin Topic' title='Pin/Unpin Topic' />
-	</a>
-	<a href='forums.php?act=lock&amp;topic={$_GET['viewtopic']}&amp;tk=" . link_token() . "'>
-		<img src='lock.jpg' alt='Lock/Unlock Topic' title='Lock/Unlock Topic' />
-	</a>
-	<a href='forums.php?act=deletopic&amp;topic={$_GET['viewtopic']}&amp;tk=" . link_token() . "'>
-		<img src='delete.gif' alt='Delete Topic' title='Delete Topic' />
-	</a><br />";
-    }
-    echo "<table cellspacing='1' class='table' width='100%'>\n";
-}
-
-/**
- * @param false|array|null $topic
- * @return void
- */
-function topic_response_form(false|array|null $topic): void
-{
-    if ($topic['ft_locked'] == 0) {
-        $reply_csrf = request_csrf_code("forums_reply_{$topic['ft_id']}");
-        echo <<<EOF
-<br /><br />
-<b>Post a reply to this topic:</b><br />
-<form action='forums.php?reply={$topic['ft_id']}' method='post'>
-<input type='hidden' name='verf' value='{$reply_csrf}' />
-<table cellspacing='1' class='table' width='80%' border='0'>
-<tr>
-<td align='right'>Subject:</td>
-<td align='left'><input type='text' name='fp_subject' /></td>
-</tr>
-<tr>
-<td align='right'>Post:</td>
-<td align='left'><textarea rows='7' cols='40' name='fp_text'></textarea></td>
-</tr>
-<tr>
-<th colspan='2'><input type='submit' value='Post Reply'></th>
-</tr>
-</table>
-</form>
-EOF;
-    } else {
-        echo '<br /><br />
-<i>This topic has been locked, you cannot reply to it.</i>';
-    }
-}
-
-/**
- * @return void
- */
-function reply(): void
-{
-    global $ir, $userid, $h, $db;
-    $_GET['reply'] =
-            (isset($_GET['reply']) && is_numeric($_GET['reply']))
-                    ? abs(intval($_GET['reply'])) : '';
-    if (empty($_GET['reply']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_forum_id`, `ft_locked`, `ft_name`, `ft_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['reply']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $q2 =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`, `ff_id`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$topic['ft_forum_id']}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    if (($forum['ff_auth'] == 'gang' && $ir['gang'] != $forum['ff_owner'])
-            || ($forum['ff_auth'] == 'staff' && !check_access('manage_forums')))
-    {
-        echo '
-        You have no permission to reply to this topic.<br />
-        &gt; <a href="forums.php">Back</a>
-           ';
-        $h->endpage();
-        exit;
-    }
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code("forums_reply_{$topic['ft_id']}",
-                    stripslashes($_POST['verf'])))
-    {
-        echo '
-        Your request to reply to this topic has expired. Please post replies quickly.<br />
-        &gt; <a href="forums.php">Back</a>
-           ';
-        $h->endpage();
-        exit;
-    }
-    if ($topic['ft_locked'] == 0)
-    {
-        $u = htmlentities($ir['username'], ENT_QUOTES, 'ISO-8859-1');
-        if ($ir['donatordays'] > 0)
-        {
-            $u =
-                    '<span style="color: red;">'
-                            . htmlentities($ir['username'], ENT_QUOTES,
-                                    'ISO-8859-1') . '</span>';
-        }
-        $u = $db->escape($u);
-        $_POST['fp_subject'] =
-                $db->escape(strip_tags(stripslashes($_POST['fp_subject'])));
-        if ((strlen($_POST['fp_subject']) > 150))
-        {
-            echo 'You can only submit a max of 150 characters.<br />&gt; <a href="forums.php">Go Back</a>';
-            $h->endpage();
-            exit;
-        }
-        $_POST['fp_text'] = $db->escape(stripslashes($_POST['fp_text']));
-        if ((strlen($_POST['fp_text']) > 65535))
-        {
-            echo 'You can only submit a max of 65535 characters.<br />&gt; <a href="forums.php">Go Back</a>';
-            $h->endpage();
-            exit;
-        }
-        $post_time = time();
-        $db->query(
-                "INSERT INTO `forum_posts`
-                 VALUES(NULL, {$_GET['reply']}, {$forum['ff_id']}, $userid,
-                 '$u', {$post_time}, '{$_POST['fp_subject']}',
-                 '{$_POST['fp_text']}', 0, '', 0, 0)");
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_last_id` = $userid, `ft_last_name` = '$u',
-                 `ft_last_time` = {$post_time}, `ft_posts` = `ft_posts` + 1
-                 WHERE `ft_id` = {$_GET['reply']}");
-        $last_name = $db->escape($topic['ft_name']);
-        $db->query(
-                "UPDATE `forum_forums`
-                 SET `ff_lp_time` = {$post_time}, `ff_posts` = `ff_posts` + 1,
-                 `ff_lp_poster_id` = $userid, `ff_lp_poster_name` = '$u',
-                 `ff_lp_t_id` = {$_GET['reply']},
-                 `ff_lp_t_name` = '{$last_name}'
-                 WHERE `ff_id` = {$forum['ff_id']}");
-        $db->query(
-                "UPDATE `users`
-        		    SET `posts` = `posts` + 1
-        		    WHERE `userid` = {$userid}");
-        echo '<b>Reply Posted!</b><hr /><br />';
-        $_GET['lastpost'] = 1;
-        $_GET['viewtopic'] = $_GET['reply'];
-        viewtopic();
-    }
-    else
-    {
-        echo "
-<i>This topic has been locked, you cannot reply to it.</i><br />
-<a href='forums.php?viewtopic={$_GET['reply']}'>Back</a>";
-    }
-}
-
-/**
- * @return void
- */
-function newtopicform(): void
-{
-    global $ir, $h, $db;
-    $_GET['forum'] =
-            (isset($_GET['forum']) && is_numeric($_GET['forum']))
-                    ? abs(intval($_GET['forum'])) : '';
-    if (empty($_GET['forum']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = '{$_GET['forum']}'");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if (($r['ff_auth'] == 'gang' && $ir['gang'] != $r['ff_owner'])
-            || ($r['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-        You have no permission to view this forum.<br />
-        &gt; <a href="forums.php">Back</a>
-           ';
-        $h->endpage();
-        exit;
-    }
-    $nt_csrf = request_csrf_code("forums_newtopic_{$_GET['forum']}");
-    echo <<<EOF
-<big>
-	<a href='forums.php'>Forums Home</a>
-	&gt;&gt; <a href='forums.php?viewforum={$_GET['forum']}'>{$r['ff_name']}</a>
-	&gt;&gt; New Topic Form
-</big>
-<form action='forums.php?act=newtopic&amp;forum={$_GET['forum']}' method='post'>
-	<input type='hidden' name='verf' value='{$nt_csrf}' />
-    <table cellspacing='1' class='table' width='80%'>
-        <tr>
-        	<td align='right'>Topic Name:</td>
-        	<td align='left'><input type='text' name='ft_name' value='' /></td>
-        </tr>
-        <tr>
-        	<td align='right'>Topic Description:</td>
-        	<td align='left'><input type='text' name='ft_desc' value='' /></td>
-        </tr>
-        <tr>
-        	<td align='right'>Topic Text:</td>
-        	<td align='left'>
-        		<textarea rows='8' cols='45' name='fp_text'></textarea>
-        	</td>
-        </tr>
-        <tr>
-        	<th colspan='2'><input type='submit' value='Post Topic' /></th>
-        </tr>
-    </table>
-    </form>
-EOF;
-}
-
-/**
- * @return void
- */
-function newtopic(): void
-{
-    global $ir, $userid, $h, $db;
-    $_GET['forum'] =
-            (isset($_GET['forum']) && is_numeric($_GET['forum']))
-                    ? abs(intval($_GET['forum'])) : '';
-    if (empty($_GET['forum']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`, `ff_id`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$_GET['forum']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if (($r['ff_auth'] == 'gang' && $ir['gang'] != $r['ff_owner'])
-            || ($r['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-You have no permission to view this forum.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code("forums_newtopic_{$_GET['forum']}",
-                    stripslashes($_POST['verf'])))
-    {
-        echo '
-        Your request to create this topic has expired. Please post topics quickly.<br />
-        &gt; <a href="forums.php">Back</a>
-           ';
-        $h->endpage();
-        exit;
-    }
-    $u = htmlentities($ir['username'], ENT_QUOTES, 'ISO-8859-1');
-    if ($ir['donatordays'] > 0)
-    {
-        $u =
-                '<span style="color: red;">'
-                        . htmlentities($ir['username'], ENT_QUOTES,
-                                'ISO-8859-1') . '</span>';
-    }
-    $u = $db->escape($u);
-    $_POST['ft_name'] =
-            $db->escape(strip_tags(stripslashes($_POST['ft_name'])));
-    if ((strlen($_POST['ft_name']) > 255))
-    {
-        echo 'You can only submit a max of 255 characters.<br />&gt; <a href="forums.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_POST['ft_desc'] =
-            $db->escape(strip_tags(stripslashes($_POST['ft_desc'])));
-    if ((strlen($_POST['ft_desc']) > 255))
-    {
-        echo 'You can only submit a max of 255 characters.<br />&gt; <a href="forums.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_POST['fp_text'] = $db->escape(stripslashes($_POST['fp_text']));
-    if ((strlen($_POST['fp_text']) > 65535))
-    {
-        echo 'You can only submit a max of 65535 characters.<br />&gt; <a href="forums.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $post_time = time();
-    $db->query(
-            "INSERT INTO `forum_topics`
-             VALUES(NULL, {$_GET['forum']}, '{$_POST['ft_name']}',
-             '{$_POST['ft_desc']}', 0, $userid, '$u', {$post_time}, 0, '', 0,
-             0, 0)");
-    $i = $db->insert_id();
-    $db->query(
-            "INSERT INTO `forum_posts`
-             VALUES(NULL, {$i}, {$r['ff_id']}, $userid, '$u', {$post_time},
-             '{$_POST['ft_desc']}', '{$_POST['fp_text']}', 0, '', 0, 0)");
-    $db->query(
-            "UPDATE `forum_topics`
-             SET `ft_last_id` = $userid, `ft_last_name` =  '$u',
-             `ft_last_time` = {$post_time}, `ft_posts` = `ft_posts` + 1
-             WHERE `ft_id` = {$i}");
-    $db->query(
-            "UPDATE `forum_forums`
-             SET `ff_lp_time` = {$post_time}, `ff_posts` = `ff_posts` + 1,
-             `ff_topics` = `ff_topics` + 1, `ff_lp_poster_id` = $userid,
-             `ff_lp_poster_name` = '$u', `ff_lp_t_id` = {$i},
-             `ff_lp_t_name` = '{$_POST['ft_name']}'
-             WHERE `ff_id` = {$r['ff_id']}");
-    $db->query(
-            "UPDATE `users`
-             SET `posts` = `posts` + 1
-             WHERE `userid` = $userid");
-    echo '
-<b>Topic Posted!</b>
-<hr />
-<br />
-   ';
-    $_GET['viewtopic'] = $i;
-    viewtopic();
-}
-
-/**
- * @return void
- */
-/**
- * @return void
- */
-function quote(): void
-{
-    global $ir, $h, $db;
-    $_GET['viewtopic'] =
-            (isset($_GET['viewtopic']) && is_numeric($_GET['viewtopic']))
-                    ? abs(intval($_GET['viewtopic'])) : '';
-    if (empty($_GET['viewtopic']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    if (!isset($_GET['quotename']) || !isset($_GET['quotetext']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_forum_id`, `ft_name`, `ft_locked`, `ft_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['viewtopic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $q2 =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner` ,`ff_id`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$topic['ft_forum_id']}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    if (($forum['ff_auth'] == 'gang' && $ir['gang'] != $forum['ff_owner'])
-            || ($forum['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-You have no permission to reply to this topic.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    echo "<big>
-    		<a href='forums.php'>Forums Home</a>
-    		&gt;&gt; <a href='forums.php?viewforum={$forum['ff_id']}'>{$forum['ff_name']}</a>
-    		&gt;&gt; <a href='forums.php?viewtopic={$_GET['viewtopic']}'>{$topic['ft_name']}</a>
-    		&gt;&gt; Quoting a Post
-    	  </big>
-		  <br />
-		  <br />
-    ";
-    if ($topic['ft_locked'] == 0)
-    {
-        $_GET['quotename'] =
-                htmlentities(strip_tags(stripslashes($_GET['quotename'])),
-                        ENT_QUOTES, 'ISO-8859-1');
-        $_GET['quotetext'] =
-                htmlentities(stripslashes($_GET['quotetext']), ENT_QUOTES,
-                        'ISO-8859-1');
-        $quote_csrf = request_csrf_code("forums_reply_{$topic['ft_id']}");
-        echo <<<EOF
-<br /><br />
-<b>Post a reply to this topic:</b><br />
-<form action='forums.php?reply={$topic['ft_id']}' method='post'>
-<input type='hidden' name='verf' value='{$quote_csrf}' />
-    <table cellspacing='1' class='table' width='80%'>
-        <tr>
-        	<td align='right'>Subject:</td>
-        	<td align='left'><input type='text' name='fp_subject' /></td>
-        </tr>
-        <tr>
-        	<td align='right'>Post:</td>
-        	<td align='left'>
-        		<textarea rows='7' cols='40' name='fp_text'>
-        		[quote={$_GET['quotename']}]{$_GET['quotetext']}[/quote]
-        		</textarea>
-        	</td>
-        </tr>
-        <tr>
-        	<th colspan='2'><input type='submit' value='Post Reply' /></th>
-        </tr>
-    </table>
-</form>
-EOF;
-    }
-    else
-    {
-        echo "
-<i>This topic has been locked, you cannot reply to it.</i><br />
-<a href='forums.php?viewtopic={$_GET['viewtopic']}'>Back</a>
-        ";
-    }
-}
-
-/**
- * @return void
- */
-function edit(): void
-{
-    global $ir, $h, $db;
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    if (empty($_GET['topic']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_forum_id`, `ft_name`, `ft_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $q2 =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`, `ff_id`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$topic['ft_forum_id']}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    if (($forum['ff_auth'] == 'gang' && $ir['gang'] != $forum['ff_owner'])
-            || ($forum['ff_auth'] == 'staff' && !check_access('manage_forums')))
-    {
-        echo '
-You have no permission to view this forum.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    $_GET['post'] =
-            (isset($_GET['post']) && is_numeric($_GET['post']))
-                    ? abs(intval($_GET['post'])) : '';
-    if (empty($_GET['post']))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q3 =
-            $db->query(
-                    "SELECT `fp_poster_id`, `fp_subject`, `fp_text`
-                     FROM `forum_posts`
-                     WHERE `fp_id` = {$_GET['post']}");
-    if ($db->num_rows($q3) == 0)
-    {
-        $db->free_result($q3);
-        echo 'Post doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $post = $db->fetch_row($q3);
-    $db->free_result($q3);
-    if (!(check_access('manage_forums') || $ir['userid'] == $post['fp_poster_id']))
-    {
-        echo '
-You have no permission to edit this post.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    echo "<big>
-    		<a href='forums.php'>Forums Home</a>
-    		&gt;&gt; <a href='forums.php?viewforum={$forum['ff_id']}'>{$forum['ff_name']}</a>
-    		&gt;&gt; <a href='forums.php?viewtopic={$_GET['topic']}'>{$topic['ft_name']}</a>
-    		&gt;&gt; Editing a Post
-    	  </big><br /><br />
-    ";
-    $edit_csrf = request_csrf_code("forums_editpost_{$_GET['post']}");
-    $fp_text = htmlentities($post['fp_text'], ENT_QUOTES, 'ISO-8859-1');
-    echo <<<EOF
-<form action='forums.php?act=editsub&topic={$topic['ft_id']}&post={$_GET['post']}' method='post'>
-<input type='hidden' name='verf' value='{$edit_csrf}' />
-    <table cellspacing='1' class='table' width='80%'>
-        <tr>
-        	<td align='right'>Subject:</td>
-        	<td align='left'><input type='text' name='fp_subject' value='{$post['fp_subject']}' /></td>
-        </tr>
-        <tr>
-        	<td align='right'>Post:</td>
-        	<td align='left'>
-        		<textarea rows='7' cols='40' name='fp_text'>{$fp_text}</textarea>
-        	</td>
-        </tr>
-        <tr>
-        	<th colspan='2'><input type='submit' value='Edit Post'></th>
-        </tr>
-    </table>
-</form>
-EOF;
-}
-
-/**
- * @return void
- */
-function editsub(): void
-{
-    global $ir, $userid, $h, $db;
-    $_GET['post'] =
-            (isset($_GET['post']) && is_numeric($_GET['post']))
-                    ? abs(intval($_GET['post'])) : '';
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    if ((empty($_GET['post']) || empty($_GET['topic'])))
-    {
-        echo 'Something went wrong.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_forum_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $q2 =
-            $db->query(
-                    "SELECT `ff_auth`, `ff_owner`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$topic['ft_forum_id']}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Forum doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    if (($forum['ff_auth'] == 'gang' && $ir['gang'] != $forum['ff_owner'])
-            || ($forum['ff_auth'] == 'staff' && !check_access('use_staff_forums')))
-    {
-        echo '
-You have no permission to view this forum.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    $q3 =
-            $db->query(
-                    "SELECT `fp_poster_id`
-                     FROM `forum_posts`
-                     WHERE `fp_id` = {$_GET['post']}");
-    if ($db->num_rows($q3) == 0)
-    {
-        $db->free_result($q3);
-        echo 'Post doesn\'t exist.<br />
-        	  &gt; <a href="forums.php" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $post = $db->fetch_row($q3);
-    $db->free_result($q3);
-    if (!(check_access('manage_forums') || $ir['userid'] == $post['fp_poster_id']))
-    {
-        echo '
-You have no permission to edit this post.<br />
-&gt; <a href="forums.php">Back</a>
-   ';
-        $h->endpage();
-        exit;
-    }
-    $_POST['fp_subject'] =
-            $db->escape(strip_tags(stripslashes($_POST['fp_subject'])));
-    if ((strlen($_POST['fp_subject']) > 150))
-    {
-        echo 'You can only submit a max of 150 characters.
-        <br />&gt; <a href="forums.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_POST['fp_text'] = $db->escape(stripslashes($_POST['fp_text']));
-    if ((strlen($_POST['fp_text']) > 65535))
-    {
-        echo 'You can only submit a max of 65535 characters.
-        <br />&gt; <a href="forums.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->query(
-            "UPDATE `forum_posts`
-             SET `fp_subject` = '{$_POST['fp_subject']}',
-             `fp_text` = '{$_POST['fp_text']}', `fp_editor_id` = $userid,
-             `fp_editor_name` = '{$ir['username']}',
-             `fp_editor_time` = " . time()
-                    . ",
-             `fp_edit_count` = `fp_edit_count` + 1
-             WHERE `fp_id` = {$_GET['post']}");
-    echo '
-<b>Post Edited!</b>
-<hr />
-<br />
-   ';
-    $_GET['viewtopic'] = $_GET['topic'];
-    viewtopic();
-
-}
-
-/**
- * @param $forum
- * @return void
- */
-function recache_forum($forum): void
-{
-    global $db;
-    $forum = abs((int) $forum);
-    if ($forum <= 0)
-    {
-        return;
-    }
-    echo "Recaching forum ID $forum ... ";
-    $q =
-            $db->query(
-                    "SELECT `fp_poster_name`, `fp_time`, `fp_poster_id`,
-                     `ft_name`, `ft_id`
-                     FROM `forum_posts` AS `p`
-                     LEFT JOIN `forum_topics` AS `t`
-                     ON `p`.`fp_topic_id` = `t`.`ft_id`
-                     WHERE `p`.`fp_forum_id` = {$forum}
-                     ORDER BY `p`.`fp_time` DESC
-                     LIMIT 1");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        $db->query(
-                "UPDATE `forum_forums`
-                 SET `ff_lp_time` = 0, `ff_lp_poster_id` = 0,
-                 `ff_lp_poster_name` = 'N/A', `ff_lp_t_id` = 0,
-                 `ff_lp_t_name` = 'N/A', `ff_posts` = 0, `ff_topics` = 0
-                  WHERE `ff_id` = {$forum}");
-    }
-    else
-    {
-        $r = $db->fetch_row($q);
-        $db->free_result($q);
-        $tn = $db->escape($r['ft_name']);
-        $pn = $db->escape($r['fp_poster_name']);
-        $posts_q =
-                $db->query(
-                        "SELECT COUNT(`fp_id`)
-        					   FROM `forum_posts`
-        					   WHERE `fp_forum_id` = {$forum}");
-        $posts = $db->fetch_single($posts_q);
-        $db->free_result($posts_q);
-        $topics_q =
-                $db->query(
-                        "SELECT COUNT(`ft_id`)
-        					   FROM `forum_topics`
-        					   WHERE `ft_forum_id` = {$forum}");
-        $topics = $db->fetch_single($topics_q);
-        $db->free_result($topics_q);
-        $db->query(
-                "UPDATE `forum_forums`
-                 SET `ff_lp_time` = {$r['fp_time']},
-                 `ff_lp_poster_id` = {$r['fp_poster_id']},
-                 `ff_lp_poster_name` = '$pn', `ff_lp_t_id` = {$r['ft_id']},
-                 `ff_lp_t_name` = '$tn', `ff_posts` = $posts,
-                 `ff_topics` = $topics
-                 WHERE `ff_id` = {$forum}");
-    }
-    echo ' ... Done<br />';
-}
-
-/**
- * @param $topic
- * @return void
- */
-function recache_topic($topic): void
-{
-    global $db;
-    $topic = abs((int) $topic);
-    if ($topic <= 0)
-    {
-        return;
-    }
-    echo "Recaching topic ID $topic ... ";
-    $q =
-            $db->query(
-                    "SELECT `fp_poster_id`, `fp_poster_name`, `fp_time`
-                     FROM `forum_posts`
-                     WHERE `fp_topic_id` = {$topic}
-                     ORDER BY `fp_time` DESC
-                     LIMIT 1");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_last_id` = 0, `ft_last_time` = 0,
-                 `ft_last_name` = 'N/A', `ft_posts` = 0
-                 WHERE `ft_id` = {$topic}");
-    }
-    else
-    {
-        $r = $db->fetch_row($q);
-        $db->free_result($q);
-        $pn = $db->escape($r['fp_poster_name']);
-        $posts_q =
-                $db->query(
-                        "SELECT COUNT(`fp_id`)
-        					   FROM `forum_posts`
-        					   WHERE `fp_topic_id` = {$topic}");
-        $posts = $db->fetch_single($posts_q);
-        $db->free_result($posts_q);
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_last_id` = {$r['fp_poster_id']},
-                 `ft_last_time` = {$r['fp_time']}, `ft_last_name` = '$pn',
-                 `ft_posts` = $posts
-                 WHERE `ft_id` = {$topic}");
-    }
-    echo ' ... Done<br />';
-}
-
-/**
- * @return void
- */
-function move(): void
-{
-    global $ir, $h, $db;
-    if (!check_access('manage_forums'))
-    {
-        echo 'There seems to be a error somewhere.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    $_POST['forum'] =
-            (isset($_POST['forum']) && is_numeric($_POST['forum']))
-                    ? abs(intval($_POST['forum'])) : '';
-    if (empty($_GET['topic']) || empty($_POST['forum']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_name`, `ft_forum_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $q2 =
-            $db->query(
-                    "SELECT `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_id` = {$_POST['forum']}");
-    if ($db->num_rows($q2) == 0)
-    {
-        $db->free_result($q2);
-        echo 'Destination forum doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $forum = $db->fetch_row($q2);
-    $db->free_result($q2);
-    $db->query(
-            "UPDATE `forum_topics`
-             SET `ft_forum_id` = {$_POST['forum']}
-             WHERE `ft_id` = {$_GET['topic']}");
-    $db->query(
-            "UPDATE `forum_posts`
-             SET `fp_forum_id` = {$_POST['forum']}
-             WHERE `fp_topic_id` = {$_GET['topic']}");
-    echo 'Topic moved...<br />';
-    stafflog_add("Moved Topic {$topic['ft_name']} to {$forum['ff_name']}");
-    recache_forum($topic['ft_forum_id']);
-    recache_forum($_POST['forum']);
-    echo '&gt; <a href="forums.php" alt="Go Back" title="Go Back">Go Back</a><br />';
-}
-
-/**
- * @return void
- */
-function lock(): void
-{
-    global $h, $db;
-    if (!check_access('manage_forums'))
-    {
-        echo 'There seems to be a error somewhere.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    if (empty($_GET['topic']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_name`,`ft_locked`,`ft_forum_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($r['ft_locked'] == 1)
-    {
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_locked` = 0
-                 WHERE `ft_id` = {$_GET['topic']}");
-        echo 'Topic unlocked.<br />&gt; <a href="forums.php?viewforum='
-                . $r['ft_forum_id'] . '" title="Go Back">Go Back</a>';
-        stafflog_add("Unlocked Topic {$r['ft_name']}");
-    }
-    else
-    {
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_locked` = 1
-                 WHERE `ft_id` = {$_GET['topic']}");
-        echo 'Topic locked.<br />&gt; <a href="forums.php?viewforum='
-                . $r['ft_forum_id'] . '" title="Go Back">Go Back</a>';
-        stafflog_add("Locked Topic {$r['ft_name']}");
-    }
-}
-
-/**
- * @return void
- */
-function pin(): void
-{
-    global $ir, $h, $db;
-    if (!check_access('manage_forums'))
-    {
-        echo 'There seems to be a error somewhere.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    if (empty($_GET['topic']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_name`, `ft_pinned`, `ft_forum_id`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($r['ft_pinned'] == 1)
-    {
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_pinned` = 0
-                 WHERE `ft_id` = {$_GET['topic']}");
-        echo 'Topic unpinned.<br />&gt; <a href="forums.php?viewforum='
-                . $r['ft_forum_id'] . '" title="Go Back">Go Back</a>';
-        stafflog_add("Unpinned Topic {$r['ft_name']}");
-    }
-    else
-    {
-        $db->query(
-                "UPDATE `forum_topics`
-                 SET `ft_pinned` = 1
-                 WHERE `ft_id` = {$_GET['topic']}");
-        echo 'Topic pinned.<br />&gt; <a href="forums.php?viewforum='
-                . $r['ft_forum_id'] . '" title="Go Back">Go Back</a>';
-        stafflog_add("Pinned Topic {$r['ft_name']}");
-    }
-}
-
-/**
- * @return void
- */
-function delepost(): void
-{
-    global $ir, $h, $db;
-    if (!check_access('manage_forums'))
-    {
-        echo 'There seems to be a error somewhere.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $_GET['post'] =
-            (isset($_GET['post']) && is_numeric($_GET['post']))
-                    ? abs(intval($_GET['post'])) : '';
-    if (empty($_GET['post']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q3 =
-            $db->query(
-                    "SELECT `fp_topic_id`, `fp_poster_name`, `fp_id`,
-                     `fp_forum_id`, `fp_subject`
-                     FROM `forum_posts`
-                     WHERE `fp_id` = {$_GET['post']}");
-    if ($db->num_rows($q3) == 0)
-    {
-        $db->free_result($q3);
-        echo 'Post doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $post = $db->fetch_row($q3);
-    $db->free_result($q3);
-    $q =
-            $db->query(
-                    "SELECT `ft_name`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$post['fp_topic_id']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $db->query(
-            "DELETE FROM `forum_posts`
-    		    WHERE `fp_id` = {$post['fp_id']}");
-    echo 'Post deleted...<br />';
-    recache_topic($post['fp_topic_id']);
-    recache_forum($post['fp_forum_id']);
-    stafflog_add("Deleted post ({$post['fp_subject']}) in {$topic['ft_name']}");
-
-}
-
-/**
- * @return void
- */
-function deletopic(): void
-{
-    global $h, $db;
-    $_GET['topic'] =
-            (isset($_GET['topic']) && is_numeric($_GET['topic']))
-                    ? abs(intval($_GET['topic'])) : '';
-    if (empty($_GET['topic']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    "SELECT `ft_forum_id`, `ft_name`
-                     FROM `forum_topics`
-                     WHERE `ft_id` = {$_GET['topic']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Topic doesn\'t exist.<br />
-        &gt; <a href="forums.php" title="Go Back">go back</a>';
-        $h->endpage();
-        exit;
-    }
-    $topic = $db->fetch_row($q);
-    $db->free_result($q);
-    $db->query(
-            "DELETE FROM `forum_topics`
-    		    WHERE `ft_id` = {$_GET['topic']}");
-    $db->query(
-            "DELETE FROM `forum_posts`
-             WHERE `fp_topic_id` = {$_GET['topic']}");
-    echo 'Deleting topic... Done<br />';
-    recache_forum($topic['ft_forum_id']);
-    stafflog_add("Deleted topic {$topic['ft_name']}");
-}
-
-/**
- * @param int $pages
- * @param int $st
- * @param int $pst
- * @param int $topic_id
- * @return void
- */
-function display_pagination(int $pages, int $st, int $pst, int $topic_id): void
-{
-    echo 'Pages: ';
-    for ($i = 1; $i <= $pages; $i++)
-    {
-        $pst += 20;
-        echo "<a href='forums.php?viewtopic={$topic_id}&st=$pst'>";
-        if ($pst == $st)
-        {
-            echo '<b>';
-        }
-        echo $i;
-        if ($pst == $st)
-        {
-            echo '</b>';
-        }
-        echo '</a>&nbsp;';
-        if ($i % 25 == 0)
-        {
-            echo '<br />';
-        }
-    }
-}
-
-/**
- * @param array $r
- * @param int $no
- * @return string[]
- */
-function get_links(array $r, int &$no): array
+function fm_index(string $said): void
 {
     global $ir;
-    $qlink =
-        "[<a href='forums.php?act=quote&amp;viewtopic={$_GET['viewtopic']}&amp;quotename="
-        . urlencode(
-            htmlentities($r['fp_poster_name'], ENT_QUOTES,
-                'ISO-8859-1')) . '&amp;quotetext='
-        . urlencode(
-            htmlentities($r['fp_text'], ENT_QUOTES,
-                'ISO-8859-1')) . "'>Quote Post</a>]";
-    $elink = check_access('manage_forums') || $ir['userid'] == $r['fp_poster_id'] ? "[<a href='forums.php?act=edit&amp;post={$r['fp_id']}&amp;topic={$_GET['viewtopic']}'>Edit Post</a>]" : '';
-    $no++;
-    $dlink = ($no > 1 && check_access('manage_forums')) ? "[<a href='forums.php?act=delepost&amp;post={$r['fp_id']}&amp;tk=" . link_token() . "'>Delete Post</a>]" : '';
-    return [$qlink, $elink, $dlink];
+    $list = forum_list($ir);
+    echo "<h3>Forums</h3>{$said}";
+    echo $list['public'] ? fm_forums($list['public']) : "<p class='quiet'>There are no forums yet. Staff can open one.</p>";
+    if ((int)$ir['gang'] > 0) {
+        echo '<h4>Your gang</h4>' . ($list['gang'] ? fm_forums($list['gang']) : "<p class='quiet'>Your gang has a room of its own that nobody has used yet. <a href='yourgang.php?action=forums'>Open it</a></p>");
+    }
+    if ($list['staff']) {
+        echo "<h4 id='staff'>Staff only</h4>" . fm_forums($list['staff']);
+    }
 }
 
-$h->endpage();
+function fm_forums(array $forums): string
+{
+    $out = "<ul class='fm-forums'>";
+    foreach ($forums as $f) {
+        $last = (int)$f['ff_lp_t_id'] > 0
+            ? "<a href='forums.php?viewtopic={$f['ff_lp_t_id']}&amp;lastpost=1'>" . forum_text($f['ff_lp_t_name']) . "</a><small>" . forum_text($f['ff_lp_poster_name']) . ', ' . fm_when((int)$f['ff_lp_time']) . '</small>'
+            : "<small>Nobody has said anything yet</small>";
+        $face = (int)$f['ff_lp_poster_id'] > 0 ? art_face_img((int)$f['ff_lp_poster_id'], 36) : '';
+        $out .= "<li><div class='fm-name'><a href='forums.php?viewforum={$f['ff_id']}'>" . forum_text($f['ff_name']) . '</a><p>' . forum_text($f['ff_desc']) . '</p><small>' . fm_count((int)$f['ff_topics'], 'topic', 'topics') . ', ' . fm_count((int)$f['ff_posts'], 'post', 'posts')
+            . "</small></div><div class='fm-last'>{$face}<div>{$last}</div></div></li>";
+    }
+    return $out . '</ul>';
+}
+
+/* ---- one forum: its topics ---- */
+
+function fm_forum(int $id, string $said): void
+{
+    global $ir;
+    $f = forum_get($id);
+    if ($f === null || !forum_may_read($f, $ir)) {
+        fm_missing();
+    }
+    $total = (int)$f['ff_topics'];
+    $st = min(intdiv(in_int('st', 0, $_GET), MCC_FORUM_TOPICS), max(0, intdiv(max(0, $total - 1), MCC_FORUM_TOPICS))) * MCC_FORUM_TOPICS;
+    $new = forum_may_start($f, $ir) ? "<a class='btn' href='forums.php?act=newtopicform&amp;forum={$id}'>New topic</a>" : '';
+    echo fm_path([]) . "<div class='fm-top'><div><h3>" . forum_text($f['ff_name']) . '</h3><p>' . forum_text($f['ff_desc']) . "</p></div>{$new}</div>{$said}";
+    $topics = forum_topics($id, $st);
+    if (!$topics) {
+        echo "<p class='fm-empty'>Nobody has started anything here." . ($new !== '' ? ' It could be you.' : '') . '</p>';
+        return;
+    }
+    echo "<ul class='fm-topics'>";
+    foreach ($topics as $t) {
+        $marks = ((int)$t['ft_pinned'] ? "<span class='tag gold'>Pinned</span> " : '') . ((int)$t['ft_locked'] ? "<span class='tag'>Locked</span> " : '');
+        $desc = forum_text($t['ft_desc']);
+        $replies = max(0, (int)$t['ft_posts'] - 1);
+        echo '<li>' . art_face_img((int)$t['ft_owner_id'], 40) . "<div class='fm-name'>{$marks}<a href='forums.php?viewtopic={$t['ft_id']}'>" . (forum_text($t['ft_name']) ?: 'No title') . '</a>' . ($desc !== '' ? "<p>{$desc}</p>" : '')
+            . "<small>By <a href='viewuser.php?u={$t['ft_owner_id']}'>" . forum_text($t['ft_owner_name']) . '</a>, ' . fm_when((int)$t['ft_start_time']) . "</small></div><div class='fm-replies'><b>" . number_format($replies) . '</b><small>' . ($replies === 1 ? 'reply' : 'replies')
+            . "</small></div><div class='fm-last'><div><a href='forums.php?viewtopic={$t['ft_id']}&amp;lastpost=1'>" . fm_when((int)$t['ft_last_time']) . '</a><small>by ' . forum_text($t['ft_last_name']) . '</small></div></div></li>';
+    }
+    echo '</ul>' . fm_pages("forums.php?viewforum={$id}", $total, MCC_FORUM_TOPICS, $st);
+}
+
+/* ---- one topic: its posts ---- */
+
+/** $st is how many posts to skip, or null for the last page. $draft goes in the reply box. */
+function fm_topic(int $id, string $said = '', ?int $st = 0, string $draft = ''): void
+{
+    global $ir;
+    [$t, $f] = forum_open_topic($id, $ir) ?? fm_missing();
+    $total = forum_count_posts($id);
+    $last = max(0, intdiv(max(0, $total - 1), MCC_FORUM_PAGE)) * MCC_FORUM_PAGE;
+    $st = $st === null ? $last : min($last, intdiv($st, MCC_FORUM_PAGE) * MCC_FORUM_PAGE);
+    $locked = (int)$t['ft_locked'] === 1;
+    $may_post = !$locked && forum_may_post($f, $ir);
+    $pages = fm_pages("forums.php?viewtopic={$id}", $total, MCC_FORUM_PAGE, $st);
+    $desc = forum_text($t['ft_desc']);
+    echo fm_path([["forums.php?viewforum={$f['ff_id']}", forum_text($f['ff_name'])]]) . "<div class='fm-top'><div><h3>" . (forum_text($t['ft_name']) ?: 'No title') . '</h3>' . ($desc !== '' ? "<p>{$desc}</p>" : '') . '</div>'
+        . ($may_post ? "<a class='btn ghost' href='#reply'>Reply</a>" : '') . '</div>' . $said . (forum_is_mod() ? fm_mod_tools($t) : '') . ((int)$t['ft_pinned'] ? "<span class='tag gold'>Pinned</span> " : '') . ($locked ? "<span class='tag'>Locked</span>" : '') . $pages;
+    $n = $st;
+    foreach (forum_posts($id, $st) as $p) {
+        echo fm_post($p, ++$n, $t, $f, $may_post);
+    }
+    echo $pages;
+    if ($may_post) {
+        echo "<section class='fm-reply' id='reply'>" . art_face_img((int)$ir['userid'], 48) . play_form("forums.php?reply={$id}", "forums_reply_{$id}", fm_box($draft, 'Your reply') . '<button>Post reply</button>') . '</section>';
+    } elseif ($locked) {
+        echo "<p class='fm-empty'>" . ui_icon('lock', 20) . ' This topic is locked. Nobody can add to it.</p>';
+    }
+}
+
+function fm_post(array $p, int $n, array $t, array $f, bool $may_post): string
+{
+    global $ir;
+    $id = (int)$p['fp_id'];
+    if ($p['userid'] !== null) {
+        $own = (string)$p['forums_avatar'] !== '' ? safe_url((string)$p['forums_avatar']) : '';
+        $face = str_starts_with($own, 'https://') ? "<img class='face' src='{$own}' width='64' height='64' alt='' loading='lazy' referrerpolicy='no-referrer' />" : art_face_img((int)$p['userid'], 64);
+        $who = "<aside>{$face}<div><b><a href='viewuser.php?u={$p['userid']}'>" . e($p['username']) . '</a></b><small>Level ' . (int)$p['level'] . '</small><small>' . forum_rank_name((int)$p['posts']) . '</small>'
+            . ((int)$p['donatordays'] > 0 ? "<span class='tag gold'>Donator</span>" : '') . ((int)$p['laston'] >= time() - 900 ? "<span class='fm-on'>Here now</span>" : '') . '</div></aside>';
+    } else {
+        $who = "<aside><div><b>" . forum_text($p['fp_poster_name']) . '</b><small>Left the city</small></div></aside>';
+    }
+    $subject = forum_text($p['fp_subject']);
+    $edited = (int)$p['fp_edit_count'] > 0 ? "<p class='fm-edited'>Edited " . ((int)$p['fp_edit_count'] === 1 ? 'once' : (int)$p['fp_edit_count'] . ' times') . ", last by <a href='viewuser.php?u={$p['fp_editor_id']}'>" . forum_text($p['fp_editor_name']) . '</a> ' . fm_when((int)$p['fp_editor_time']) . '.</p>' : '';
+    $sign = trim((string)$p['forums_signature']) !== '' ? "<div class='fm-sign'>" . forum_html((string)$p['forums_signature']) . '</div>' : '';
+    $tools = ($may_post ? "<a href='forums.php?act=quote&amp;viewtopic={$t['ft_id']}&amp;post={$id}#reply'>Quote</a>" : '') . (forum_may_edit($p, $t, $f, $ir) ? "<a href='forums.php?act=edit&amp;post={$id}&amp;topic={$t['ft_id']}'>Edit</a>" : '')
+        . ($n > 1 && forum_is_mod() ? fm_mod_button("act=delepost&post={$id}", 'Delete', 'linkish') : '');
+    return "<article class='fm-post' id='p{$id}'>{$who}<div class='fm-body'><header><a href='#p{$id}'>#{$n}</a> " . fm_when((int)$p['fp_time']) . ($subject !== '' && $n > 1 ? "<b>{$subject}</b>" : '') . "</header><div class='fm-words'>" . forum_html((string)$p['fp_text']) . "</div>{$edited}{$sign}<footer>{$tools}</footer></div></article>";
+}
+
+/** A moderator's button: a post to an address that carries the link token. */
+function fm_mod_button(string $address, string $label, string $class = 'ghost', bool $in_place = true, string $before = ''): string
+{
+    return "<form method='post'" . ($in_place ? ' data-play' : '') . " action='forums.php?" . e(preg_replace('/^(act=\w+&\w+=\d+)/', '$1&tk=' . link_token(), $address)) . "'>{$before}<button class='{$class}'>{$label}</button></form>";
+}
+
+function fm_mod_tools(array $t): string
+{
+    global $ir;
+    $id = (int)$t['ft_id'];
+    $list = '';
+    foreach (array_merge(...array_values(forum_list($ir))) as $f) {
+        $list .= (int)$f['ff_id'] === (int)$t['ft_forum_id'] || $f['ff_auth'] === 'gang' ? '' : "<option value='{$f['ff_id']}'>" . forum_text($f['ff_name']) . '</option>';
+    }
+    $locked = (int)$t['ft_locked'];
+    $pinned = (int)$t['ft_pinned'];
+    return "<details class='fm-mod' id='fm-mod'><summary>Moderate</summary><div>" . fm_mod_button("act=lock&topic={$id}&on=" . (1 - $locked), $locked ? 'Unlock' : 'Lock') . fm_mod_button("act=pin&topic={$id}&on=" . (1 - $pinned), $pinned ? 'Unpin' : 'Pin')
+        . ($list !== '' ? fm_mod_button("act=move&topic={$id}", 'Move', 'ghost', false, "<select name='forum' aria-label='Move to'>{$list}</select>") : '')
+        . "<details><summary>Delete</summary>" . fm_mod_button("act=deletopic&topic={$id}", 'Delete the topic and every post in it', 'danger', false) . '</details></div></details>';
+}
+
+/* ---- writing ---- */
+
+function fm_reply(int $id): void
+{
+    global $ir;
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        fm_topic($id, '', null);
+        return;
+    }
+    $words = in_str('fp_text', 0, '', $_POST);
+    if (!verify_csrf_code("forums_reply_{$id}", in_str('verf', 64, '', $_POST))) {
+        fm_topic($id, play_outcome('info', 'That took too long', 'The page had expired. Your words are still in the box below: post them again.'), null, $words);
+        return;
+    }
+    $r = forum_reply($ir, $id, in_str('fp_subject', 255, '', $_POST), $words);
+    $r['ok'] ? fm_topic($id, play_outcome('info', 'Posted', "<a href='#p{$r['post']}'>Your reply</a> is the latest."), null) : fm_topic($id, play_outcome('info', 'Not posted', e($r['why'])), null, $words);
+}
+
+/** The topic with somebody's words in the reply box: a post in it (&post=ID), or the text itself, as v2's links carried it. */
+function fm_quote(int $id): void
+{
+    global $ir;
+    $found = forum_open_post(in_int('post', 0, $_GET), $ir);
+    if ($found !== null && (int)$found[0]['fp_topic_id'] === $id) {
+        $draft = forum_quote(forum_plain($found[0]['fp_poster_name']), (string)$found[0]['fp_text']);
+    } else {
+        $plain = fn (string $key): string => html_entity_decode(in_str($key, 0, '', $_GET), ENT_QUOTES, 'ISO-8859-1');       // v2 escaped them before putting them in the address
+        $draft = isset($_GET['quotetext']) ? forum_quote(strip_tags($plain('quotename')), $plain('quotetext')) : '';
+    }
+    fm_topic($id, '', null, $draft);
+}
+
+function fm_new(int $forum, string $said): void
+{
+    global $ir;
+    $f = forum_get($forum);
+    if ($f === null || !forum_may_read($f, $ir)) {
+        fm_missing();
+    }
+    if (!forum_may_start($f, $ir)) {
+        page_stop('Not here', 'Only moderators start topics in this forum. You can still reply to them.', 'lock', "forums.php?viewforum={$forum}", 'Back to the topics');
+    }
+    echo fm_path([["forums.php?viewforum={$forum}", forum_text($f['ff_name'])]]) . "<h3>New topic</h3>{$said}<form class='fm-write' method='post' action='forums.php?act=newtopic&amp;forum={$forum}'>" . request_csrf_html("forums_newtopic_{$forum}")
+        . "<label for='ft_name'>Title</label><input type='text' id='ft_name' name='ft_name' maxlength='" . MCC_FORUM_TITLE_MAX . "' required value='" . e(in_str('ft_name', 255, '', $_POST)) . "' />
+<label for='ft_desc'>A line about it <small>(if it needs one)</small></label><input type='text' id='ft_desc' name='ft_desc' maxlength='" . MCC_FORUM_TITLE_MAX . "' value='" . e(in_str('ft_desc', 255, '', $_POST)) . "' />"
+        . fm_box(in_str('fp_text', 0, '', $_POST), 'What you want to say', 10) . '<button>Start the topic</button></form>';
+}
+
+function fm_start(int $forum): void
+{
+    global $ir;
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        fm_new($forum, '');
+        return;
+    }
+    if (!verify_csrf_code("forums_newtopic_{$forum}", in_str('verf', 64, '', $_POST))) {
+        fm_new($forum, play_outcome('info', 'That took too long', 'The page had expired. Your words are still here: send them again.'));
+        return;
+    }
+    $r = forum_start($ir, $forum, in_str('ft_name', 255, '', $_POST), in_str('ft_desc', 255, '', $_POST), in_str('fp_text', 0, '', $_POST));
+    if ($r['ok']) {
+        fm_go("forums.php?viewtopic={$r['topic']}");
+    }
+    fm_new($forum, play_outcome('info', 'Not posted', e($r['why'])));
+}
+
+function fm_edit(int $post, string $said): void
+{
+    global $ir;
+    [$p, $t, $f] = forum_open_post($post, $ir) ?? fm_missing();
+    if (!forum_may_edit($p, $t, $f, $ir)) {
+        page_stop('Not yours to edit', (int)$t['ft_locked'] === 1 ? 'The topic is locked.' : 'You can only edit your own posts.', 'lock', "forums.php?viewtopic={$t['ft_id']}", 'Back to the topic');
+    }
+    $sent = isset($_POST['fp_text']);
+    $subject = $sent ? in_str('fp_subject', 255, '', $_POST) : forum_plain($p['fp_subject']);
+    echo fm_path([["forums.php?viewforum={$f['ff_id']}", forum_text($f['ff_name'])], ["forums.php?viewtopic={$t['ft_id']}", forum_text($t['ft_name'])]]) . "<h3>Edit a post</h3>{$said}
+<form class='fm-write' method='post' action='forums.php?act=editsub&amp;topic={$t['ft_id']}&amp;post={$post}'>" . request_csrf_html("forums_editpost_{$post}")
+        . "<label for='fp_subject'>Subject <small>(if it needs one)</small></label><input type='text' id='fp_subject' name='fp_subject' maxlength='" . MCC_FORUM_TITLE_MAX . "' value='" . e($subject) . "' />" . fm_box($sent ? in_str('fp_text', 0, '', $_POST) : (string)$p['fp_text'], 'The post', 10)
+        . "<p class='fm-tail'><button>Save</button><a class='btn ghost' href='" . e(forum_post_url($p)) . "'>Leave it as it is</a></p></form>";
+}
+
+function fm_save(int $post): void
+{
+    global $ir;
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        fm_edit($post, '');
+        return;
+    }
+    if (!verify_csrf_code("forums_editpost_{$post}", in_str('verf', 64, '', $_POST))) {
+        fm_edit($post, play_outcome('info', 'That took too long', 'The page had expired. Your words are still here: save them again.'));
+        return;
+    }
+    $r = forum_edit($ir, $post, in_str('fp_subject', 255, '', $_POST), in_str('fp_text', 0, '', $_POST));
+    if ($r['ok']) {
+        fm_go(forum_post_url($r['post']));
+    }
+    fm_edit($post, play_outcome('info', 'Not saved', e($r['why'])));
+}
+
+/* ---- moderating: only reached by a moderator with the link token ---- */
+
+function fm_moderate(string $act): void
+{
+    global $ir;
+    $topic = in_int('topic', 0, $_GET);
+    $on = isset($_GET['on']) ? in_int('on', 0, $_GET) === 1 : null;
+    $no = fn (array $r): string => play_outcome('info', 'That did nothing', e($r['why']));
+    if ($act === 'lock' || $act === 'pin') {
+        $r = forum_set($ir, $topic, $act === 'lock' ? 'locked' : 'pinned', $on);
+        if (!$r['ok']) {
+            fm_go('forums.php', $no($r));
+        }
+        fm_topic($topic, play_outcome('info', ['lock' => ['Unlocked', 'Locked'], 'pin' => ['Unpinned', 'Pinned']][$act][(int)$r['on']], 'It is in the staff log.'));
+    } elseif ($act === 'move') {
+        $r = forum_move($ir, $topic, in_int('forum', 0, $_POST));
+        $r['ok'] ? fm_go("forums.php?viewtopic={$topic}", play_outcome('info', 'Moved', 'It is in ' . e($r['forum']) . ' now.')) : fm_go('forums.php', $no($r));
+    } elseif ($act === 'deletopic') {
+        $r = forum_delete_topic($ir, $topic);
+        $r['ok'] ? fm_go("forums.php?viewforum={$r['forum']}", play_outcome('info', 'Deleted', e($r['name']) . ' is gone.')) : fm_go('forums.php', $no($r));
+    } elseif ($act === 'delepost') {
+        $r = forum_delete_post($ir, in_int('post', 0, $_GET));
+        if (!$r['ok'] || $r['empty']) {
+            fm_go($r['ok'] ? "forums.php?viewforum={$r['forum']}" : 'forums.php', $r['ok'] ? play_outcome('info', 'Deleted', 'That was the only post, so the topic went with it.') : $no($r));
+        }
+        fm_topic($r['topic'], play_outcome('info', 'Deleted', 'The post is gone.'), null);
+    } else {
+        $forum = in_int('forum', 0, $_GET);
+        forum_recount($forum);
+        fm_go("forums.php?viewforum={$forum}", play_outcome('info', 'Counted again', 'The numbers are right now.'));
+    }
+}
