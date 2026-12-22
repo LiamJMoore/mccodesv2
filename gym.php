@@ -60,4 +60,5 @@ echo "<div class='shape'><div><p><b>" . number_format($energy) . "</b> of {$ir['
 <div><p><b>" . number_format($will) . "</b> of {$ir['maxwill']} will</p><span class='bar' style='--v:" . $pc($will, (int)$ir['maxwill']) . "%;--c:var(--c-will)'><i></i></span>
 <small>A session is worth about " . stat_text($worth) . ' now' . ($will < (int)$ir['maxwill'] ? ', and ' . stat_text($best) . ' at full will' : '') . '. Each one wears off ' . MCC_GYM_WILL_COST[0] . ' to ' . MCC_GYM_WILL_COST[1] . ' will; ten comes back every five minutes.'
     . (!$jail ? " A better <a href='estate.php'>home</a> raises the limit." : '') . ($bonus > 0 ? " Your bonuses add {$bonus}%, already counted." : '') . '</small></div></div>';
+echo "<p class='quiet'>There is a room at the back with a ring in it. <a href='corner.php'>The corner</a></p>";
 $h->endpage();

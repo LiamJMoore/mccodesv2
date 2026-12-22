@@ -41,6 +41,7 @@ const MCC_PROGRESS = [
     'encounters' => 'Encounters on the streets',
     'chases' => 'Chases won',
     'phone_jobs' => 'Jobs done for people on the phone',
+    'bouts' => 'Bouts won from your corner',
     'travel' => 'Trips to another city',
 ];
 
