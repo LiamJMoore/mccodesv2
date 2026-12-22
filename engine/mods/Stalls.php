@@ -56,7 +56,7 @@ function stall_rename(int $userid, string $name): bool
 function stall_stock(int $owner): array
 {
     global $db;
-    return $db->all('SELECT `k`.`id`, `k`.`item`, `k`.`qty`, `k`.`price`, `i`.`itmname` FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` WHERE `k`.`userid` = ? AND `k`.`qty` > 0 ORDER BY `i`.`itmname`', [$owner]);
+    return $db->all('SELECT `k`.`id`, `k`.`item`, `k`.`qty`, `k`.`price`, ' . MCC_ITEM_ART_COLS . ' FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` WHERE `k`.`userid` = ? AND `k`.`qty` > 0 ORDER BY `i`.`itmname`', [$owner]);
 }
 
 /** Move items from the inventory onto the stall at a price each. Adding more of an item already stocked sets its price. */
@@ -168,6 +168,54 @@ function stall_find(string $item_name, int $limit = 50): array
 {
     global $db;
     $like = '%' . addcslashes(trim($item_name), '%_\\') . '%';
-    return $db->all('SELECT `k`.`id`, `k`.`userid`, `k`.`qty`, `k`.`price`, `i`.`itmname`, `s`.`name` FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` INNER JOIN `v3_stalls` AS `s` ON `s`.`userid` = `k`.`userid`
+    return $db->all('SELECT `k`.`id`, `k`.`userid`, `k`.`qty`, `k`.`price`, ' . MCC_ITEM_ART_COLS . ', `s`.`name` FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` INNER JOIN `v3_stalls` AS `s` ON `s`.`userid` = `k`.`userid`
         WHERE `k`.`qty` > 0 AND `i`.`itmname` LIKE ? ORDER BY `k`.`price`, `k`.`id` LIMIT ' . max(1, min($limit, 100)), [$like]);
+}
+
+/** A few of the goods on each of these stalls, dearest first: [owner => [item row, ...]]. */
+function stall_windows(array $owners, int $each = 4): array
+{
+    global $db;
+    $owners = array_values(array_unique(array_map('intval', $owners)));
+    if (!$owners) {
+        return [];
+    }
+    $out = [];
+    foreach ($db->all('SELECT `k`.`userid`, `k`.`price`, ' . MCC_ITEM_ART_COLS . ' FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` WHERE `k`.`qty` > 0 AND `k`.`userid` IN (' . implode(',', array_fill(0, count($owners), '?')) . ') ORDER BY `k`.`price` DESC, `k`.`id`', $owners) as $k) {
+        if (count($out[(int)$k['userid']] ?? []) < $each) {
+            $out[(int)$k['userid']][] = $k;
+        }
+    }
+    return $out;
+}
+
+/** What a stall has taken in the last week: ['n' => sales, 'sum' => money]. Read from the ledger, where each sale is one line. */
+function stall_takings(int $owner): array
+{
+    global $db;
+    return array_map('intval', $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`delta`), 0) AS `sum` FROM `v3_ledger` WHERE `userid` = ? AND `at` > ? AND `page` = 'stall.php' AND `wallet` = 'money' AND `delta` > 0", [$owner, time() - 7 * 86400]));
+}
+
+/** The striped cloth over a stall, in the owner's colours. */
+function stall_awning(int $owner): string
+{
+    [$a, $b] = [['#C8413A', '#8A2B27'], ['#4C7FA8', '#305873'], ['#5E9465', '#3B6343'], ['#D69A4E', '#9C642B'], ['#8A6A9C', '#5D4569'], ['#46878B', '#2D5F63']][$owner % 6];
+    $out = '';
+    for ($i = 0; $i < 10; $i++) {
+        $x = $i * 40;
+        $c = $i % 2 ? '#EFE7D3' : $a;
+        $d = $i % 2 ? '#C3B798' : $b;
+        $out .= "<path d='M" . (24 + $i * 35.2) . ' 0h35.2L' . ($x + 40) . " 38H{$x}z' fill='{$c}'/><path d='M{$x} 38h40v8a20 14 0 0 1-40 0z' fill='{$d}'/>";
+    }
+    return "<svg class='awning' viewBox='0 0 400 62' preserveAspectRatio='none' aria-hidden='true'>{$out}</svg>";
+}
+
+/** How a price compares with the shops, in words. */
+function stall_compare(int $price, int $shop): string
+{
+    if ($shop < 1) {
+        return 'Not sold in shops';
+    }
+    $d = $price - $shop;
+    return $d === 0 ? 'Same as the shops' : money_formatter(abs($d)) . ($d < 0 ? ' under the shops' : ' over the shops');
 }

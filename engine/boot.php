@@ -24,6 +24,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/Ui.php';
 require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Art.php';
+require_once __DIR__ . '/ItemArt.php';
 require_once __DIR__ . '/CityMap.php';
 require_once __DIR__ . '/Play.php';
 require_once __DIR__ . '/Bonus.php';

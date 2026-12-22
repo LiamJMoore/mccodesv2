@@ -1,0 +1,22 @@
+@charset "ISO-8859-1";
+/* The statement: a sheet of ruled paper, with the week worked out above it. */
+.accounts{display:flex;gap:2px;margin:0 -26px;padding:0 26px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.accounts a{flex:none;padding:8px 18px 10px 0;margin-right:14px;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent}
+.accounts b{display:block;font-weight:600}.accounts small{font-size:14px;font-variant-numeric:tabular-nums}.accounts a:hover,.accounts .on{color:var(--ink)}.accounts .on{border-color:var(--acc)}
+.week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 44px;margin:24px 0 12px}
+.week h4{margin:0;font:500 15px var(--body);color:var(--mute)}.week strong{display:block;margin-top:5px;font:900 38px/1.05 var(--disp);font-variant-numeric:tabular-nums}
+.week ul{list-style:none;margin:10px 0 0;padding:0}.week li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:5px 0}.week li b{font-variant-numeric:tabular-nums}
+.week i{grid-column:1/-1;height:6px;width:max(2px,var(--v));background:#4CC38A}.w-out i{background:#EF6A62}
+.page .sheet{margin:22px 0 14px;padding:8px 22px 16px;background:#EDE7D6}
+.page .sheet table.table{border:0;color:#26221B;background:none;border-collapse:collapse}
+.page .sheet tr:hover td{background:#E2DAC4!important}
+.sheet td,.sheet th{background:none!important;color:#26221B;border:0;border-bottom:1px solid #CFC7B2;padding:9px 8px;text-align:left}
+.sheet td:last-child,.sheet thead th:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.sheet td:first-child,.sheet td:nth-child(3){color:#645C4C;white-space:nowrap}
+.sheet .day th{padding-top:20px;font:900 21px/1 var(--disp);border-bottom:2px solid #26221B}
+.sheet thead th{color:#645C4C}.sheet .amt-in{color:#1F6B45}.sheet .amt-out{color:#9A2F29}
+.pages{display:flex;gap:8px;margin:0 0 12px}
+@media (max-width:760px){
+  .accounts{margin:0 -14px;padding:0 14px}.week{grid-template-columns:minmax(0,1fr)}
+  .page .sheet{margin:18px -14px 14px;padding:4px 12px 12px}.sheet thead{display:none}.sheet td:nth-child(3){display:none}.sheet td{white-space:normal;padding:10px 5px}.sheet td:nth-child(2){overflow-wrap:anywhere}
+}

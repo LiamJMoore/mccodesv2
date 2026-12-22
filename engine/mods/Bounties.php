@@ -108,6 +108,18 @@ function bounty_collect(int $collector, int $target, string $collector_name = ''
     return $got;
 }
 
+/** The player meant by what was typed: an ID, or a name. 0 if there is nobody. */
+function bounty_target(string $typed): int
+{
+    global $db;
+    $typed = trim($typed);
+    if ($typed === '') {
+        return 0;
+    }
+    return ctype_digit($typed) && strlen($typed) < 10 && $db->value('SELECT 1 FROM `users` WHERE `userid` = ?', [(int)$typed]) !== null ? (int)$typed
+        : (int)$db->value('SELECT `userid` FROM `users` WHERE `username` = ? LIMIT 1', [$typed], 0);
+}
+
 // a fight was won: if the loser was mugged or hospitalised, the winner collects what is on their head
 fight_listen(function (array $winner, array $loser, string $how, array $result): ?string {
     if ($how === 'leave') {

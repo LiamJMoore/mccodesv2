@@ -1,0 +1,22 @@
+@charset "ISO-8859-1";
+@import url(parts-money.css);
+/* The loan shark: what is owed, day by day, drawn to scale (what was borrowed, then what he adds), and who is standing at the end. */
+.loan-form{display:grid;gap:18px;justify-items:start;margin-top:16px}
+.climb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 132px;align-items:end;gap:4px;width:calc(100% + 52px);height:250px;margin:4px -26px 0;padding:0 0 0 26px;list-style:none;background:#1F1618;border:solid var(--line);border-width:1px 0}
+.climb li{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;position:relative;padding-bottom:30px}
+.climb i{order:2;height:calc(var(--h)*.76);background:linear-gradient(var(--dir,to top),#46292A var(--b),#C24A44 0);margin-top:6px}
+.climb .sum,.climb b{order:1;color:var(--ink);font:700 15px var(--body);font-variant-numeric:tabular-nums}
+.climb small{position:absolute;bottom:5px;left:0;right:0;color:var(--mute);font-size:13px}
+.climb .gone i{opacity:.45}.climb .gone b{color:var(--mute);font-weight:500}
+.climb .now i{outline:2px solid var(--ink)}.climb .now small{color:var(--ink);font-weight:700}
+.climb .men{background:#3B1D1D}.climb .men svg{width:100%;height:100%;min-height:0}
+.shark-low{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;margin-top:26px;border-top:1px solid var(--line)}
+@media (max-width:760px){
+  .loan-form>.big{width:100%}
+  .climb{display:block;height:auto;width:calc(100% + 28px);margin:4px -14px 0;padding:10px 0 0}
+  .climb li{display:grid;grid-template-columns:62px minmax(0,1fr) 84px;align-items:center;gap:10px;height:32px;padding:0 14px;text-align:left}
+  .climb small{position:static;grid-column:1}.climb i{order:0;grid-row:1;grid-column:2;--dir:to right;height:16px;width:var(--h);margin:0}
+  .climb .sum,.climb b{grid-column:3;grid-row:1;text-align:right}
+  .climb .men{height:120px;margin-top:10px}.climb .men svg{grid-column:2/-1;grid-row:1;height:120px;width:auto}
+  .shark-low{grid-template-columns:minmax(0,1fr)}
+}

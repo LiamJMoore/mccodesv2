@@ -1,0 +1,26 @@
+@charset "ISO-8859-1";
+@import url(parts-money.css);
+/* The Cyber Bank: a machine with two reels, and the paper that comes out of it. */
+.machine{position:relative;height:240px;margin:0 -26px;overflow:hidden;border:solid var(--line);border-width:1px 0}
+.machine svg{display:block;width:100%;height:100%;min-width:800px}
+.screen{position:absolute;left:max(300px,37%);top:36px;right:110px;max-width:420px;padding:16px 20px;background:#0B0F0D;border:3px solid #0F1419;border-radius:12px;color:#F2CF6B}
+.screen span{display:block;font-size:14px;color:#C9B06A}
+.screen b{display:block;font:900 clamp(30px,5vw,54px)/1.05 var(--disp);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.reel{animation:reel 9s linear infinite}@keyframes reel{to{transform:rotate(1turn)}}}
+.cy-join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 44px;align-items:center;margin:24px 0 4px}
+.cy-join h4{font-size:30px;margin:0 0 6px}.cy-join p{margin:0}
+.cy-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;margin-top:22px}
+.cy-doors form{display:grid;gap:10px;justify-items:start}
+.cy-low{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 44px;margin-top:32px;align-items:start}
+.cy-low h4{margin:0 0 8px}
+.printout{position:relative;padding:16px 34px 10px;background:#EDE7D6;color:#26221B;background-image:radial-gradient(circle at 12px 12px,#151518 4.5px,transparent 5px),radial-gradient(circle at calc(100% - 12px) 12px,#151518 4.5px,transparent 5px);background-size:100% 24px}
+.printout h4{color:#26221B}.printout .slip li{border-color:#CFC7B2}.printout .slip small,.printout .quiet{color:#645C4C}
+.printout .amt-in{color:#1F6B45}.printout .amt-out{color:#9A2F29}
+.worth{width:100%}.worth td{font-variant-numeric:tabular-nums}
+@media (max-width:760px){
+  .machine{height:230px;margin:0 -14px}
+  .screen{left:14px;right:14px;top:auto;bottom:12px;max-width:none;padding:10px 14px}
+  .cy-join,.cy-doors,.cy-low{grid-template-columns:minmax(0,1fr)}.cy-doors{gap:24px}
+  .cy-join .big,.cy-doors button:not(.fill){width:100%}
+  .printout{padding:14px 28px 6px;margin:0 -2px}.printout .slip li{flex-wrap:wrap;gap:0 14px}.printout .slip b{white-space:normal}
+}

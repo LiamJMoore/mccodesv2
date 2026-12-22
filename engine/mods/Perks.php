@@ -24,11 +24,22 @@ const MCC_PERK_BADGES = [
 ];
 const MCC_PERK_MISSION_PRICE = 15;        // a fourth mission for today, once a day
 
-/** What a player owns: ['name_colour' => '#hex', 'badge_shown' => 'key', 'badge:shark' => '1', ...]. Kept for the request. */
-function perks_of(int $userid): array
+/** What a player owns: ['name_colour' => '#hex', 'badge_shown' => 'key', 'badge:shark' => '1', ...]. Kept for the request.
+ *  A page that lists many players passes all their ids first, perks_of(0, $ids), and then perk_name() asks nothing more. */
+function perks_of(int $userid, array $also = []): array
 {
     global $db;
     static $cache = [];
+    $also = array_values(array_diff(array_unique(array_map('intval', $also)), array_keys($cache), [0]));
+    if ($also) {
+        $cache += array_fill_keys($also, []);
+        foreach ($db->all('SELECT `userid`, `perk`, `value` FROM `v3_perks` WHERE `userid` IN (' . implode(',', array_fill(0, count($also), '?')) . ')', $also) as $r) {
+            $cache[(int)$r['userid']][$r['perk']] = $r['value'];
+        }
+    }
+    if ($userid === 0) {
+        return [];
+    }
     if (!isset($cache[$userid]) || !empty($GLOBALS['mcc_perks_stale'][$userid])) {
         $cache[$userid] = [];
         foreach ($db->all('SELECT `perk`, `value` FROM `v3_perks` WHERE `userid` = ?', [$userid]) as $r) {
@@ -189,4 +200,27 @@ function perk_extra_mission(int $userid, int $level, ?string $today = null): ?st
         return true;
     });
     return $ok ? null : $why;
+}
+
+/** A badge as a pin: a shape of its own for each, so they can be told apart at a glance. */
+function perk_badge_art(string $key, bool $owned): string
+{
+    $art = [
+        'supporter' => "<circle cx='40' cy='40' r='32' fill='#3B6343'/><circle cx='40' cy='40' r='26' fill='#5E9465'/><path d='M40 58C8 38 24 20 40 32c16-12 32 6 0 26z' fill='#EFE7D3'/>",
+        'highroller' => "<circle cx='40' cy='40' r='32' fill='#8A2B27'/><path d='M35 8h10v12H35zM35 60h10v12H35zM8 35h12v10H8zM60 35h12v10H60z' fill='#EFE7D3'/><circle cx='40' cy='40' r='21' fill='#C8413A'/><path d='M40 24l13 16-13 16-13-16z' fill='#EFE7D3'/>",
+        'shark' => "<path d='M40 6l32 16v24L40 74 8 46V22z' fill='#305873'/><path d='M40 13l26 13v18L40 66 14 44V26z' fill='#4C7FA8'/><path d='M20 48q14-4 18-28 16 10 22 28z' fill='#C9CDD2'/><path d='M14 48h52v4H14z' fill='#EFE7D3'/>",
+        'ghost' => "<rect x='8' y='8' width='64' height='64' rx='14' fill='#4E5964'/><path d='M22 62V36q0-20 18-20t18 20v26l-6-6-6 6-6-6-6 6-6-6z' fill='#EFE7D3'/><circle cx='33' cy='36' r='4' fill='#22262C'/><circle cx='47' cy='36' r='4' fill='#22262C'/>",
+        'kingpin' => "<path d='M40 4l10 9 14-1 1 14 11 9-8 12 3 13-13 5-5 13-13-4-13 4-5-13-13-5 3-13-8-12 11-9 1-14 14 1z' fill='#A97C1E'/><circle cx='40' cy='41' r='24' fill='#E3B53A'/><path d='M26 52V32l8 8 6-13 6 13 8-8v20z' fill='#4A2D1A'/>",
+        'untouchable' => "<path d='M40 4l32 10v26q0 24-32 36Q8 64 8 40V14z' fill='#573C61'/><path d='M40 11l25 8v21q0 19-25 28.500Q15 59 15 40V19z' fill='#7F5B8A'/><path d='M27 58V39l-6-9q1-4 5-2l5 5V20q2-3 4 0v12h2V16q3-3 5 0v16h2V19q3-2 4 1v14h2v-8q3-2 4 1v18l-5 13z' fill='#EFE7D3'/>",
+    ][$key] ?? "<circle cx='40' cy='40' r='32' fill='#4E5964'/><circle cx='40' cy='40' r='22' fill='#76838F'/>";
+    return "<svg class='pin" . ($owned ? '' : ' unowned') . "' viewBox='0 0 80 80' width='80' height='80' aria-hidden='true'>{$art}</svg>";
+}
+
+/** A refill as a flask, filled as far as the bar is now. */
+function perk_flask(string $bar, float $full): string
+{
+    $colour = ['brave' => '#E3B53A', 'will' => '#5AA9D6', 'hp' => '#EF6A62'][$bar] ?? '#A39E92';
+    $y = round(134 - 92 * max(0, min(1, $full)), 1);
+    return "<svg class='flask' viewBox='0 0 90 150' width='90' height='150' aria-hidden='true'><clipPath id='fl-{$bar}'><path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z'/></clipPath><path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z' fill='#20262C'/><g clip-path='url(#fl-{$bar})'><path d='M0 {$y}q22-7 45 0t45 0v130H0z' fill='{$colour}'/><path d='M18 60v60' stroke='#fff' stroke-width='6' stroke-linecap='round' opacity='.25'/></g>
+<path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z' fill='none' stroke='#8B9198' stroke-width='3'/><path d='M30 4h30v13H30z' fill='#8F5E3A'/></svg>";
 }

@@ -89,7 +89,7 @@ def bank(srv):
         if prepare:
             _, _, page = sess.get("/bank.php")
             import re
-            return re.search(r"withdraw' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"withdraw' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/bank.php?action=withdraw", {"withdraw": "1000", "verf": prepared})
         return "hands it over" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, withdraw)
@@ -102,7 +102,7 @@ def bank(srv):
         if prepare:
             _, _, page = sess.get("/bank.php")
             import re
-            return re.search(r"deposit' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"deposit' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/bank.php?action=deposit", {"deposit": "1000", "verf": prepared})
         return "is added to your account" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, deposit)
@@ -131,7 +131,7 @@ def cyberbank(srv):
     def withdraw(sess, prepare=False, prepared=None):
         if prepare:
             _, _, page = sess.get("/cyberbank.php")
-            return re.search(r"withdraw' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"withdraw' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/cyberbank.php?action=withdraw", {"withdraw": "1000000", "verf": prepared})
         return "hands it over" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, withdraw)
@@ -1120,7 +1120,7 @@ def stocks(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/stocks.php")
-    check(body.count("name='do' value='buy'") == 8 and "Brixton Scrap" in body, "the market lists eight companies")
+    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 8 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists eight companies")
     out = many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "buy", "stock": sid, "shares": "10"}, token_path="/stocks.php")
     held = one(f"SELECT COALESCE(SUM(shares), 0) FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")
     check(sum("<b>Bought</b>" in x for x in out) == 1 and held == "10" and balances(2)["money"] == 0, "eight logins buying 10 shares at once with money for one lot: one lot is bought", (held, balances(2)["money"]))
