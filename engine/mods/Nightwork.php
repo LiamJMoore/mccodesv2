@@ -291,6 +291,9 @@ function nw_hire(int $client, int $target, string $tier): ?string
         if ((int)$me['gang'] > 0 && (int)$me['gang'] === (int)$them['gang']) {
             return 'They are in your gang. Talk to them.';
         }
+        if (dirt_truce($client, $target) > 0) {
+            return 'You have given your word to leave each other alone.';
+        }
         if (($why = nw_out_of_reach($them, $now)) !== null) {
             return $why;
         }
@@ -316,7 +319,7 @@ function nw_take(int $userid, int $slot, int $id): ?string
 {
     global $db;
     $job = $id > 0 ? nw_job($db->row("SELECT * FROM `v4_nw_jobs` WHERE `id` = ? AND `state` = 'open'", [$id])) : null;
-    if ($id > 0 && ($job === null || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']))) {
+    if ($id > 0 && ($job === null || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']) || dirt_truce($userid, $job['target']) > 0)) {
         return 'That one is not for you.';
     }
     $truth = $job !== null ? nw_truth_player($job['target']) : null;

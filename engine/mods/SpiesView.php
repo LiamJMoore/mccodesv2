@@ -253,7 +253,7 @@ function spy_view_office(array $d, int $now): string
             'asked' => 'Has been asked, and has not answered.',
             'out' => 'Has walked out, and is waiting on their step.',
             'in' => 'Inside for ' . ((int)$a['joined'] > $now - 86400 ? 'less than a day' : spy_day((int)$a['joined'], $now) . ' days') . '. ' . (int)$a['points'] . ' points in what they have sent.',
-            default => ['home' => 'Came out, with nobody the wiser.', 'caught' => 'Was found out.', 'stayed' => 'Stayed there.', 'refused' => 'Said no.', 'lapsed' => 'Never got in.', 'ran' => 'Got out by the window.', 'gone' => 'Was thrown out, and does not know why.', 'folded' => 'Came home when there was nothing left there.'][$a['how']] ?? '',
+            default => ['home' => 'Came out, with nobody the wiser.', 'caught' => 'Was found out.', 'stayed' => 'Stayed there.', 'refused' => 'Said no.', 'lapsed' => 'Never got in.', 'ran' => 'Got out by the window.', 'gone' => 'Was thrown out, and does not know why.', 'folded' => 'Came home when there was nothing left there.', 'void' => 'Was sent home by the people who run the city.'][$a['how']] ?? '',
         } . ((int)$a['purse'] > 0 && $a['state'] !== 'over' ? ' Purse: ' . money_formatter((int)$a['purse']) . '.' : '') . '</p>' . (isset($d['letters'][(int)$a['id']]) ? spy_letters($d['letters'][(int)$a['id']], '', true) : ($a['state'] === 'in' ? "<p class='quiet'>Not a word yet.</p>" : '')) . '</div></article>';
     }
     $may = count(array_filter($d['agents'], fn (array $a): bool => $a['state'] !== 'over')) < MCC_SPY_MOST;

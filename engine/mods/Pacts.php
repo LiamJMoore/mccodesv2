@@ -374,7 +374,7 @@ function pact_break(array $p, string $side, string $term, string $note): int
 /**
  * Settle a treaty. 'kept': it ran its time, bonds go back and the dowry to whoever it was for. 'notice': the same, and the dowry is
  * shared by the days that were served. 'broken' by $side: their penalty goes across, and the dowry to whoever kept their word.
- * 'folded': $side is no more; its bond and any dowry it was paying are returned here as the result, for gang_close() to share out.
+ * 'void': staff set it aside; every side has back what it put up. 'folded': $side is no more; its bond and any dowry it was paying are returned here as the result, for gang_close() to share out.
  * Whatever the city held is paid out to the last dollar, to a vault that exists. Returns the penalty, or for 'folded' what is owed.
  */
 function pact_over(array $p, string $how, string $side = '', string $term = '', string $note = ''): int
@@ -432,6 +432,19 @@ function pact_over(array $p, string $how, string $side = '', string $term = '', 
         }
     }
     return $how === 'folded' ? $to[$side] : $fine;
+}
+
+/** For staff: a treaty is over as if it had never been. Each side has back what it put up, nobody broke anything, and the book says nothing. Returns the row, or null. */
+function pact_void(int $id): ?array
+{
+    return pact_locked($id, function (array $p): array {
+        pact_over($p, 'void');
+        foreach (['a', 'b'] as $s) {
+            $sum = pact_stake($p, $s);
+            gang_log((int)$p[$s], 'The people who run the city have set aside the treaty with ' . e(gang_plain($p[pact_other($s) . '_name'])) . '. Nobody broke it.' . ($sum > 0 ? ' ' . money_formatter($sum) . ' came back from the city.' : ''));
+        }
+        return $p;
+    });
 }
 
 /** A gang is closing: end its treaties, and hand back what the city holds of its money for gang_close() to share out. The gang is locked. */

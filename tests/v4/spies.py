@@ -493,6 +493,50 @@ def secrets(srv):
     check(num("SELECT hidden FROM v4_pacts") == 0, "they can")
 
 
+def staff(srv):
+    clear()
+    boss = login(srv, "admin")
+
+    def do(what, i):
+        t = re.search(r"name='verf' value='([^']+)'", boss.get("/staff_spies.php")[2])
+        return boss.get("/staff_spies.php", {"do": what, "id": i, "verf": t.group(1) if t else "x"})[2]
+    check("staff-table" not in login(srv, "player1").get("/staff_spies.php")[2] and "Double agents" not in login(srv, "player1").get("/staff_spies.php")[2], "players cannot see the staff page")
+    # somebody inside, made vice-president there, with letters written and a purse behind them
+    inside(traces=2)
+    sql(f"UPDATE v4_spies SET purse = 9000, points = 30, days = 33 WHERE live = 1")
+    sql(f"UPDATE gangs SET gangVICEPRES = {P2} WHERE gangID = {B}")
+    total, hand, home = money(), num(f"SELECT money FROM users WHERE userid = {P2}"), vault(A)
+    page = boss.get("/staff_spies.php")[2]
+    check(all(w in page for w in ("player2", "Lanterns", "Ninth Street", "Inside since", "$9,000", "End it")) and not [b for b in BAD if b in page], "staff see who is where, for whom, since when, and the purse")
+    boss.get("/staff_spies.php", {"do": "end", "id": P2, "verf": "x"})
+    check(num("SELECT COUNT(*) FROM v4_spies WHERE live = 1") == 1, "not without the token")
+    r = do("end", P2)
+    row = sql("SELECT how, pay, refund, back FROM v4_spies ORDER BY id DESC LIMIT 1")[0]
+    check([str(x) for x in row] == ["void", "0", "0", "1"] and vault(A) == home + 9000 and money() == total and num(f"SELECT money FROM users WHERE userid = {P2}") == hand, "a stay is ended: nobody is paid, and the purse is back in the vault it came from", (row, vault(A), money(), total))
+    check(num(f"SELECT gang FROM users WHERE userid = {P2}") == A and num(f"SELECT daysingang FROM users WHERE userid = {P2}") == 33 and num(f"SELECT gangVICEPRES FROM gangs WHERE gangID = {B}") == P3, "they are in their old chair, and the office is not left empty")
+    check("letters" not in " ".join(x[0] for x in sql(f"SELECT gevTEXT FROM gangevents WHERE gevGANG = {B} ORDER BY gevID DESC LIMIT 1")).lower() and num("SELECT COUNT(*) FROM stafflog WHERE action LIKE 'Ended the stay of player%'") == 1, "the gang they were in is told only that they left, and it is in the staff log")
+    do("end", P2)
+    check(vault(A) == home + 9000 and num("SELECT COUNT(*) FROM stafflog WHERE action LIKE 'Ended the stay of player%'") == 1, "twice is once")
+    # one who was only asked never left
+    clear()
+    sql(f"INSERT INTO v4_spies (userid, home, handler, target, home_name, target_name, state, asked, level, purse) VALUES ({P2}, {A}, {P1}, {B}, 'Lanterns', 'Ninth Street', 'asked', UNIX_TIMESTAMP(), 20, 700)")
+    home = vault(A)
+    do("end", P2)
+    check(num(f"SELECT gang FROM users WHERE userid = {P2}") == A and vault(A) == home + 700, "somebody who had only been asked stays where they are")
+    # a treaty, with both bonds and a dowry held, and somebody ringing the bell
+    p = fresh('{"war":1,"arms":"any"}', dowry=5000, held_d=5000, payer="'b'", hidden=1)
+    sql(f"INSERT INTO v4_pact_calls (pact, war, caller, called, enemy, enemy_name, at, due) VALUES ({p}, 1, {A}, {B}, {R}, 'x', 1, 2000000000)")
+    total = money()
+    page = boss.get("/staff_spies.php")[2]
+    check("$45,000" in page and "$5,000 in dowry" in page and "A quiet one" in page, "staff see a treaty, and what the city holds for it")
+    do("void", p)
+    do("void", p)
+    check((vault(A), vault(B)) == (420000, 425000) and money() == total and one("SELECT how FROM v4_pacts") == "void", "set aside, once: each side has back what it put up, the dowry too", (vault(A), vault(B), total, money()))
+    check(num("SELECT COUNT(*) FROM v4_pact_book") == 0 and one("SELECT state FROM v4_pact_calls") == "void" and num("SELECT COUNT(*) FROM stafflog WHERE action LIKE 'Set aside treaty%'") == 1, "nobody broke it, nobody is waiting, and it is in the staff log")
+    login(srv, "player1").get("/pacts.php")
+    pages(srv, "after staff")
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 18203))) as srv:
         login(srv, "player1").get("/index.php")          # does the first-time work
@@ -511,6 +555,7 @@ def main():
         calls(srv)
         tempers(srv)
         secrets(srv)
+        staff(srv)
         pages(srv, "afterwards")
     print(f"\n{failed} failed" if failed else "\nall passed")
     sys.exit(1 if failed else 0)
