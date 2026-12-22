@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Whoever holds a block is shown by its pavement, by a flag, and in words on its plate, so never by colour alone.
  */
 const MCC_BLOCKS_W = 720;
-const MCC_BLOCKS_H = 900;
+const MCC_BLOCKS_H = 920;
 /** whose it is => [pavement, edge, flag] */
 const MCC_MAP_FLAGS = ['me' => ['#6E5418', '#E3B53A', '#F2CF6B'], 'gang' => ['#2F5136', '#7FC08A', '#A5E0AF'], 'other' => ['#463A60', '#A893D8', '#C6B5EE'], 'mob0' => ['#5A2A28', '#B9544C', '#D9756C'], 'mob1' => ['#204650', '#4E98A6', '#79BCC9']];
 /** kind of block => [lots across, lots deep, lowest, highest, wall, roof, how: flat, gable, saw or mix] */
@@ -177,7 +177,8 @@ function racket_map(int $city, array $show, ?string $phase = null): string
             $what = $town['spots'][$cell];
             $o .= "<g class='spot'>" . racket_spot($what, $q, $city * 7 + $cell);
             [$x, $y] = racket_at($q, 0.5, 1);
-            $o .= "<text class='sp' x='{$x}' y='" . ($y - 8) . "' text-anchor='middle'>" . ($what === 'precinct' ? 'The precinct' : MCC_MAP_SPOTS[$what]) . '</text></g>';
+            $o .= '</g>';
+            $plates .= "<text class='sp' x='{$x}' y='" . ($y - 8) . "' text-anchor='middle'>" . ($what === 'precinct' ? 'The precinct' : MCC_MAP_SPOTS[$what]) . '</text>';
             continue;
         }
         $b = $town['blocks'][$cell];
@@ -198,14 +199,14 @@ function racket_map(int $city, array $show, ?string $phase = null): string
         // the plate: what it is called, and whose it is
         $wide = 184;
         $px = max(6, min($w - $wide - 6, $x - intdiv($wide, 2)));
-        $py = $y - 44;
+        $py = min($h - 56, $y - 44);
         $o .= '</a>';
-        $plates .= "<a href='turf.php?block={$b['id']}#block' class='bk f-{$s['flag']}" . ($s['on'] ? ' on' : '') . "' data-block='{$b['id']}' tabindex='-1' aria-hidden='true'><g class='plate'><rect x='{$px}' y='{$py}' width='{$wide}' height='50' rx='5' fill='#0B0B0D' stroke='{$edge}' stroke-width='1.500'/><text class='bn' x='" . ($px + 10) . "' y='" . ($py + 23) . "'>" . e($b['name']) . "</text><text class='bh' x='" . ($px + 10) . "' y='" . ($py + 41) . "' fill='{$flag}'>" . $s['holder'] . '</text>';
+        $plates .= "<a href='turf.php?block={$b['id']}#block' class='bk f-{$s['flag']}" . ($s['on'] ? ' on' : '') . "' data-block='{$b['id']}' tabindex='-1' aria-hidden='true'><g class='plate'><rect x='{$px}' y='{$py}' width='{$wide}' height='54' rx='5' fill='#0B0B0D' stroke='{$edge}' stroke-width='1.500'/><text class='bn' x='" . ($px + 10) . "' y='" . ($py + 23) . "'>" . e($b['name']) . "</text><text class='bh' x='" . ($px + 10) . "' y='" . ($py + 43) . "' fill='{$flag}'>" . $s['holder'] . '</text>';
         if ($s['icon'] !== '') {
             $plates .= "<g transform='translate(" . ($px + $wide - 34) . ' ' . ($py + 8) . ") scale(1.050)' fill='none' stroke='{$flag}' stroke-width='1.900' stroke-linecap='round' stroke-linejoin='round'><path d='" . MCC_ICONS[$s['icon']] . "'/></g>";
         }
         if ($s['fill'] !== null) {
-            $plates .= "<rect x='{$px}' y='" . ($py + 45) . "' width='{$wide}' height='5' fill='#2E2E33'/><rect x='{$px}' y='" . ($py + 45) . "' width='" . (int)round($wide * $s['fill'] / 100) . "' height='5' fill='{$edge}'/>";
+            $plates .= "<rect x='{$px}' y='" . ($py + 49) . "' width='{$wide}' height='5' fill='#2E2E33'/><rect x='{$px}' y='" . ($py + 49) . "' width='" . (int)round($wide * $s['fill'] / 100) . "' height='5' fill='{$edge}'/>";
         }
         $plates .= '</g>';
         $mx = $px + $wide - 14;

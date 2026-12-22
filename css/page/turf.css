@@ -103,7 +103,7 @@ button.linkish{min-height:40px;padding:0;background:none;color:var(--acc3)!impor
 @media (max-width:900px){
   .where{width:100%}.where button{flex:none}.where select{flex:1 1 0;max-width:none}
   .map-side{margin:0 -14px}.blocks-map{border-radius:0;border-width:1px 0}.key{padding:0 14px}
-  .blocks-map .bn{font-size:26px}.blocks-map .bh{font-size:22px}
+  .blocks-map .bn{font-size:25px}.blocks-map .bh{font-size:21px}
   .cities>li{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0}
   .banner{min-height:96px}
   .pays{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;text-align:left}.pays b{font-size:21px}
