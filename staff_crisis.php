@@ -85,7 +85,7 @@ if ($c !== null) {
     }
     $left = max(0, (int)$c['phase_ends'] - $now);
     echo '<h4>On now: ' . e($book['name']) . '</h4><p>' . e($title) . ', act ' . $c['phase'] . ' of 3. ' . wanted_span($left) . ' left. Sized for ' . number_format((int)$c['players']) . ' active player' . ((int)$c['players'] === 1 ? '' : 's') . ', with a learned factor of ' . round((float)$c['factor'], 2) . ". <a href='crisis.php'>The control room</a></p>"
-        . staff_table(['Front', 'Done', 'Needed', '', 'Stands'], $rows)
+        . staff_table(['Front', 'Done', 'Needed', 'Share', 'Stands'], $rows)
         . staff_form('staff_crisis.php', 'staff_crisis', staff_field('Hours left of this act', 'hours', (int)ceil($left / 3600), 'number', '0 moves the story on within the minute, with whatever is held by then.')
             . staff_field('What open fronts need, in percent of now', 'percent', 100, 'number', 'From 25 to 400. Work already done is kept.'), 'Change it', ['do' => 'tune', 'id' => $c['id']], '', $token)
         . '<details><summary>Stop it</summary>' . staff_form('staff_crisis.php', 'staff_crisis', staff_field('It ends with nothing decided. Helpers are paid for what they did. I mean it.', 'sure', false, 'checkbox'), 'Stop it', ['do' => 'stop', 'id' => $c['id']], 'danger', $token) . '</details>';

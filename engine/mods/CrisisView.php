@@ -266,8 +266,8 @@ function crisis_paper(): string
     $on = crisis_on();
     if ($on !== null) {
         [$title, $text] = crisis_phase($on['what'], $on['phase'], $on['branch']);
-        return "<section class='pp-lead pp-crisis'><h4>" . e($title) . '</h4><div>' . e($text) . " <a href='crisis.php'>What you can do</a></div></section>";
+        return "<section class='pp-crisis'><h4>" . e($title) . '</h4><div>' . e($text) . " <a href='crisis.php'>What you can do</a></div></section>";
     }
     $s = crisis_scars()[0] ?? null;
-    return $s === null ? '' : "<section class='pp-lead pp-crisis'><h4>" . e($s['title']) . '</h4><div>' . e(crisis_book()[$s['what']]['ends'][$s['ending']][1]) . " <a href='crisis.php'>What is left of it</a></div></section>";
+    return $s === null ? '' : "<section class='pp-crisis'><h4>" . e($s['title']) . '</h4><div>' . e(crisis_book()[$s['what']]['ends'][$s['ending']][1]) . " <a href='crisis.php'>What is left of it</a></div></section>";
 }
