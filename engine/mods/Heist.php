@@ -699,6 +699,7 @@ function heist_start(int $userid, int $id): ?string
                 (int)$u['jail'] > 0 => "{$is} in jail",
                 (int)$u['hospital'] > 0 => "{$is} in hospital",
                 travel_of($uid) !== null => "{$is} on the road",
+                island_there($uid) => ($uid === $h['leader'] ? 'are on your' : 'is on their') . ' island',
                 (int)$u['level'] < $job['level'] => "{$is} below level {$job['level']}",
                 heist_player($uid)['free_at'] > time() => "{$is} still lying low",
                 $players[$uid]['ready'] === 0 => "{$is} not ready",

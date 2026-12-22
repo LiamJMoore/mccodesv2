@@ -10,6 +10,7 @@ $page = max(1, in_int('p', 1, $_GET));
 $lines = ledger_lines(['userid' => $userid, 'wallet' => $wallet], 51, ($page - 1) * 50);
 $more = count($lines) > 50;
 $names = ['money' => 'Cash', 'crystals' => 'Crystals', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
+$where = $names + ['vault' => 'Island vault'];
 echo '<h3>Your Statement</h3><p>Every change to your cash, bank and crystals for the last ' . MCC_LEDGER_DAYS . ' days. Only you and staff can see it.</p><p>';
 echo $wallet === '' ? '<b>Everything</b>' : "<a href='ledger.php'>Everything</a>";
 foreach ($names as $k => $label) {
@@ -19,7 +20,7 @@ echo "</p><table width='100%' cellspacing='1' class='table'><tr><th>When</th><th
 foreach (array_slice($lines, 0, 50) as $l) {
     $d = (int)$l['delta'];
     $amount = $l['wallet'] === 'crystals' ? number_format(abs($d)) . ' crystals' : money_formatter(abs($d));
-    echo '<tr><td>' . date('j M, H:i', (int)$l['at']) . '</td><td>' . e(ledger_label($l['page'], $l['note'])) . '</td><td>' . $names[$l['wallet']] . '</td><td>'
+    echo '<tr><td>' . date('j M, H:i', (int)$l['at']) . '</td><td>' . e(ledger_label($l['page'], $l['note'])) . '</td><td>' . $where[$l['wallet']] . '</td><td>'
         . ($d > 0 ? "<span class='amt-in'>+ {$amount}</span>" : "<span class='amt-out'>&minus; {$amount}</span>") . '</td></tr>';
 }
 if (!$lines) {

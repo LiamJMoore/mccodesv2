@@ -262,6 +262,8 @@ function fight_refusal(array $me, array $them): ?string
         (int)$me['gang'] > 0 && (int)$me['gang'] === (int)$them['gang'] => "{$name} is in your gang.",
         travel_of((int)$me['userid']) !== null => 'You are travelling.',
         travel_of((int)$them['userid']) !== null => "{$name} is travelling and out of reach. Try again when they arrive.",
+        island_there((int)$me['userid']) => 'You are on your island.',
+        island_there((int)$them['userid']) => "{$name} is on their island and out of reach.",
         (int)$me['location'] !== (int)$them['location'] => "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '.',
         default => null,
@@ -391,7 +393,7 @@ function fight_broken(array $f, array $me, ?array $them): string
     return match (true) {
         (int)$me['hospital'] > 0 || (int)$me['hp'] <= 1 => 'hurt',
         (int)$me['jail'] > 0 || (int)$me['location'] !== $f['city'] => 'walked',
-        $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null => 'gone',
+        $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null || island_there($f['defender']) => 'gone',
         (int)$them['hospital'] > 0 || (int)$them['hp'] <= 1 => 'beaten',
         default => '',
     };

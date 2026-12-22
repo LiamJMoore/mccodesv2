@@ -84,7 +84,7 @@ so be careful not to try them to soon.
 <li>Shops: Here you can buy everything from med supplies, to weapons to make your enemy need meds.</li>
 <li>Item Market: You can go and see what people are selling here.</li>
 <li>Crystal Market: Come here to buy or sell crystals.</li>
-<li>Travel Agency: This will bring you to new towns with different equipment, keep in mind you can only fight someone in your town.</li>
+<li>Departures: By rail or by air, this will take you to new towns with different equipment, keep in mind you can only fight someone in your town.</li>
 <li>Estate Agent:Go here to buy yourself a new house.</li>
 <li>City Bank: Here you can deposit your money. You must first open an account for 50K, and pay a fee for depositing.</li>
 
