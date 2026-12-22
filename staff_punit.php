@@ -25,7 +25,10 @@ const MCC_PARDONS = [
     'forum' => ['Lift a forum ban', 'staff_unforumbanuser', 'unforumsub', 'Lift the ban', 'forumban', 'You were unbanned from the forums. You can now use them again.'],
 ];
 
+const MCC_PUNISH_ACTS = ['fed' => ['fedjail', 'Federal jail'], 'mail' => ['mailban', 'Banned from mail'], 'forum' => ['forumban', 'Banned from the forums'], 'mute' => ['', 'Muted in chat']];
+
 match ($_GET['action'] ?? '') {
+    'under' => under_page(),
     'fedform', 'fedsub' => punish_page('fed'),
     'mailform', 'mailsub' => punish_page('mail'),
     'forumform', 'forumsub' => punish_page('forum'),
@@ -37,6 +40,37 @@ match ($_GET['action'] ?? '') {
     'massjailip' => mass_jail(),
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };
+
+/** Why this punishment is not theirs to change: only its giver, and ranks above the giver, may. '' when it is. Punishments from before the record have no giver to ask. */
+function pardon_wrong(string $kind, int $id): string
+{
+    global $db, $userid;
+    if (check_access('administrator')) {
+        return '';
+    }
+    $by = (int)$db->value('SELECT `by` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 ORDER BY `id` DESC LIMIT 1', [$id, $kind], 0);
+    return $by === 0 || $by === (int)$userid || staff_place($by) < staff_place((int)$userid) ? '' : 'Somebody of your rank or higher decided that. It is theirs to change, or an appeal\'s.';
+}
+
+/** Everybody being punished now, and every form there is for it. */
+function under_page(): void
+{
+    global $db, $userid;
+    $rows = [];
+    foreach (MCC_PUNISH_ACTS as $kind => [$col, $title]) {
+        $sql = $kind === 'mute' ? 'SELECT `m`.`userid`, `u`.`username`, CEIL((`m`.`until` - UNIX_TIMESTAMP()) / 60) AS `n`, `m`.`reason` FROM `v4_chat_mutes` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`until` > UNIX_TIMESTAMP() ORDER BY `m`.`until` DESC LIMIT 200'
+            : ($kind === 'fed' ? 'SELECT `u`.`userid`, `u`.`username`, `f`.`fed_days` AS `n`, `f`.`fed_reason` AS `reason` FROM `users` AS `u` LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` WHERE `u`.`fedjail` > 0 ORDER BY `f`.`fed_days` DESC LIMIT 200'
+            : "SELECT `userid`, `username`, `{$col}` AS `n`, `" . ($kind === 'mail' ? 'mb_reason' : 'fb_reason') . "` AS `reason` FROM `users` WHERE `{$col}` > 0 ORDER BY `{$col}` DESC LIMIT 200");
+        foreach ($db->all($sql) as $r) {
+            $rows[] = [staff_who($r['userid'], $r['username']), $title, ($kind === 'mute' ? staff_minutes((int)$r['n']) : staff_count((int)$r['n'], 'day')) . ' left', staff_text((string)$r['reason']), "<a href='staff_player.php?u={$r['userid']}&amp;tab=record'>Record</a>"];
+        }
+    }
+    $links = '';
+    foreach (['fedform' => 'Jail', 'fedeform' => 'Change a sentence', 'unfedform' => 'Let out', 'mailform' => 'Ban from mail', 'unmailform' => 'Lift a mail ban', 'forumform' => 'Ban from forums', 'unforumform' => 'Lift a forum ban', 'ipform' => 'Search an address'] as $to => $label) {
+        $links .= "<a href='staff_punit.php?action={$to}'>{$label}</a>";
+    }
+    echo staff_page_head('Punished now', 'Everybody who cannot do something because staff said so.') . "<nav class='chips' aria-label='Do something'>{$links}</nav>" . staff_table(['Player', 'What', 'How long', 'Reason', ''], $rows, 'Nobody. The city behaves, or nobody is looking.');
+}
 
 function punish_page(string $kind): void
 {
@@ -74,6 +108,8 @@ function pardon_page(string $kind): void
             $said = staff_error('There is no such player.');
         } elseif ($id === (int)$userid && !check_access('administrator')) {
             $said = staff_error('Somebody else has to lift a punishment of your own.');
+        } elseif (($why = pardon_wrong($kind, $id)) !== '') {
+            $said = staff_error($why);
         } else {
             $freed = $db->transaction(function () use ($db, $id, $target, $kind, $column, $tell, $userid): bool {
                 if ($db->exec("UPDATE `users` SET `{$column}` = 0 WHERE `userid` = ? AND `{$column}` > 0", [$id]) !== 1) {
@@ -85,6 +121,7 @@ function pardon_page(string $kind): void
                 } else {
                     event_add($id, $tell);
                 }
+                $db->exec('UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = ? AND `undone` = 0', [time(), (int)$userid, $id, $kind]);
                 staff_log(['fed' => 'Unfedded', 'mail' => 'Un-mailbanned', 'forum' => 'Un-forumbanned'][$kind] . " {$target['username']} [{$id}]");
                 return true;
             });
@@ -109,6 +146,10 @@ function sentence_page(): void
             $said = staff_error('Choose a player and give a number of days and a reason.');
         } elseif (!staff_may_touch($id) || $id === (int)$userid) {
             $said = staff_error('You cannot change that player\'s sentence.');
+        } elseif (($why = pardon_wrong('fed', $id)) !== '') {
+            $said = staff_error($why);
+        } elseif (($most = staff_limit('max_jail')) !== null && $days > $most) {
+            $said = staff_error($most === 0 ? 'Your rank cannot set a sentence. Ask somebody higher.' : 'The longest sentence your rank can set is ' . staff_count($most, 'day') . '. Ask somebody higher for more.');
         } else {
             $done = $db->transaction(function () use ($db, $id, $target, $days, $reason, $userid): bool {
                 if ((int)$db->value('SELECT `fedjail` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0) === 0) {

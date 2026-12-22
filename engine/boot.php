@@ -74,7 +74,7 @@ if (!isset($_SESSION['started'])) {
     session_regenerate_id();
     $_SESSION['started'] = true;
 }
-ob_start();
+ob_start('staff_dress');         // names of staff in plain profile links get their colour and tag on the way out (engine/mods/StaffRanks.php)
 set_error_handler('error_php');
 require_once dirname(__DIR__) . '/global_func.php';
 
@@ -131,6 +131,9 @@ if (time() >= (int)($set['engine_city_due'] ?? 0)) {
 if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
     contest_tick();            // a contest is due to start or to be settled (engine/mods/Contests.php)
 }
+if (($set['engine_staff_week'] ?? '') !== staff_week() || ($set['engine_staff_month'] ?? '') !== date('Y-m')) {
+    staff_settle();            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
+}
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {
@@ -174,6 +177,7 @@ once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
 $mcc_staff = (int)$ir['on_staff'] === 1;
 $mcc_loan = (int)$ir['loan_due'] === 1;
 once("on_staff_{$userid}", fn () => $mcc_staff);
+$mcc_on_staff = $mcc_staff;
 unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
@@ -195,6 +199,20 @@ if ($MCC_BOOT === 'staff') {
     }
 }
 
+if (!$mcc_on_staff) {
+    if ((string)($set['city_closed'] ?? '') === '1') {                                      // maintenance, from the switchboard (engine/mods/StaffDesk.php)
+        plain_page(503, 'Closed for repairs', '<p>' . (($set['city_closed_say'] ?? '') !== '' ? typed_show($set['city_closed_say']) : 'We are working on the city. Your account is safe, and nothing runs out while you wait.') . '</p>', [['index.php', 'Try again'], ['logout.php', 'Log out']]);
+    }
+    if ($MCC_BOOT === 'player' && ($mcc_shut = city_shut_page(basename((string)$_SERVER['SCRIPT_NAME']))) !== '') {
+        plain_page(503, "{$mcc_shut}: closed", '<p>Staff have closed this for now. Everything else is open.</p>', [['explore.php', 'Back to the city']]);
+    }
+}
+staff_people();
+if ($mcc_on_staff) {
+    staff_beat($userid);       // time on duty
+} elseif ($ir['laston'] > 0 && $ir['laston'] < time() - 7 * 86400) {
+    $db->exec("INSERT IGNORE INTO `v4_staff_work` (`what`, `by`, `kind`, `at`) VALUES (?, ?, 'back', ?)", ["back:{$userid}:" . date('Ymd'), $userid, time()]);      // for the owner's desk: who came back
+}
 check_level();
 if ($MCC_BOOT === 'player' && $mcc_loan) {
     loan_collect($userid);     // a loan past its term: the collectors call
@@ -202,15 +220,16 @@ if ($MCC_BOOT === 'player' && $mcc_loan) {
 if ($MCC_BOOT === 'player') {
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
-$MCC_TRIP = null;
+$MCC_TRIP = $MCC_ISLE = null;
 if ($MCC_BOOT === 'player') {
-    $MCC_TRIP = travel_of($userid, 0);                   // whatever journey there is, finished or not
-    if ($MCC_TRIP !== null) {
-        $MCC_TRIP['left'] = $MCC_TRIP['arrives'] - time();
-        if ($MCC_TRIP['left'] <= 0) {
-            $ir['location'] = travel_arrive($userid) ?? $MCC_TRIP['dest'];
-            $MCC_TRIP = null;
-        }
+    [$MCC_TRIP, $MCC_ISLE] = travel_state($userid);      // whatever journey there is, finished or not; and whether they are on their island
+    if ($MCC_TRIP !== null && $MCC_TRIP['left'] <= 0) {
+        travel_arrive($userid);
+        [$MCC_TRIP, $MCC_ISLE] = travel_state($userid);
+        $mcc_now = $db->row('SELECT `location`, `money` FROM `users` WHERE `userid` = ?', [$userid]);       // customs may have been waiting
+        $ir['location'] = (int)$mcc_now['location'];
+        $ir['money'] = (int)$mcc_now['money'];
+        unset($mcc_now);
     }
 }
 $h = new headers();
@@ -245,4 +264,12 @@ if ($MCC_TRIP !== null && !in_array(basename((string)$_SERVER['SCRIPT_NAME']), M
     }
     page_stop('On the road', 'You are on your way to <b>' . e($MCC_TRIP['cityname']) . "</b> and arrive in <time data-left='{$MCC_TRIP['left']}' data-reload>" . travel_clock($MCC_TRIP['left'])
         . '</time>. This will have to wait until you get there.', 'plane', 'monorail.php', 'Your journey');
+}
+// on their own island: those pages, and what is there
+if ($MCC_ISLE !== null && !in_array(basename((string)$_SERVER['SCRIPT_NAME']), array_merge(MCC_TRAVEL_PAGES, MCC_ISLAND_PAGES), true)) {
+    if (isset($nohdr) && $nohdr) {
+        http_response_code(409);
+        exit('You are on your island.');
+    }
+    page_stop('That is back in the city', 'You are on <b>' . e($MCC_ISLE['name']) . '</b>, and nobody here can help you with it.', 'anchor', 'island.php', 'Your island');
 }

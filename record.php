@@ -41,14 +41,14 @@ foreach ($sheet as $title => $stats) {
             continue;
         }
         $rank = $ranks[$stat] ?? null;
-        echo '<li' . ($totals[$stat] === 0 ? " class='nil'" : '') . '><span>' . e(MCC_PROGRESS[$stat]) . '</span><b>' . (in_array($stat, ['crime_money', 'heist_money', 'trade_profit'], true) ? money_formatter($totals[$stat]) : number_format($totals[$stat]))
+        echo '<li' . ($totals[$stat] === 0 ? " class='nil'" : '') . '><span>' . e(MCC_PROGRESS[$stat]) . '</span><b>' . (in_array($stat, ['crime_money', 'heist_money', 'trade_profit', 'run_profit'], true) ? money_formatter($totals[$stat]) : number_format($totals[$stat]))
             . '</b><small' . ($rank !== null && $rank <= 3 ? " class='high'" : '') . '>' . ($rank === null ? '' : '#' . number_format($rank)) . '</small></li>';
     }
     echo '</ul></section>';
 }
 $n = fn (string $k): string => number_format((int)($fights[$k] ?? 0));
 echo "</div><p class='brawls'>Picked <b>" . number_format((int)$fights['won'] + (int)$fights['lost']) . '</b> fights and won <b>' . $n('won') . '</b>. Was set upon <b>' . number_format((int)$fights['defended'] + (int)$fights['beaten']) . '</b> times and saw off <b>' . $n('defended') . '</b>. Took <b>' . money_formatter((int)$fights['mugged']) . '</b> from people lying down.</p></article>
-<p class="also">' . ($who === $userid ? "<a href='apikey.php'>Read this from your own tools</a>" : "<a href='viewuser.php?u={$who}'>Their profile</a> <a href='record.php'>Your own record</a>") . '</p>';
+<p class="also">' . ($who === $userid ? "<a href='apidocs.php'>Read this from your own tools</a>" : "<a href='viewuser.php?u={$who}'>Their profile</a> <a href='record.php'>Your own record</a>") . '</p>';
 
 $by = in_choice('by', array_keys(MCC_API_TOP), 'level', $_GET);
 echo "<h3 id='boards'>Leaderboards</h3><nav class='tabs' aria-label='Leaderboards'>";
