@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -893,7 +894,11 @@ def api(srv):
     anon = Session(srv.base)
     sent = [anon.get(f"{path}{'&' if '?' in path else '?'}key={key}")[0] for path in ("/sendcash.php?ID=3", "/bank.php", "/daily.php")]
     check(balances(2) == before and sent == [302, 302, 302], "a key does not log you in: game pages send it to the login page", sent)
-    codes = [call("/api.php?do=game", key=key)[0] for _ in range(65)]
+    for _ in range(3):                      # the limit is by the minute on the clock, so all 65 have to fall inside one
+        minute = time.time() // 60
+        codes = [call("/api.php?do=game", key=key)[0] for _ in range(65)]
+        if time.time() // 60 == minute:
+            break
     check(codes.count(200) <= 60 and 429 in codes, "after 60 requests in a minute a key is told to slow down", (codes.count(200), codes.count(429)))
     (_, _, body), _ = s.form("/apikey.php", {"do": "revoke"})
     sql("UPDATE v3_api_keys SET window_calls = 0")
