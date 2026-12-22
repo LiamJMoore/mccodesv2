@@ -20,6 +20,8 @@ const MCC_LOG_PAGE = 100;
 /** The three kinds of transfer share a table shape: table, title, words for the log line. */
 const MCC_XFER_LOGS = ['cashlogs' => ['cashxferlogs', 'Cash sent', 'Cash Xfer Logs'], 'cryslogs' => ['crystalxferlogs', 'Crystals sent', 'Crystal Xfer Logs'], 'banklogs' => ['bankxferlogs', 'Bank transfers', 'Bank Xfer Logs']];
 
+const MCC_LOG_TABS = ['staff_logs.php?action=cashlogs' => 'Cash', 'staff_logs.php?action=cryslogs' => 'Crystals', 'staff_logs.php?action=banklogs' => 'Banks', 'staff_logs.php?action=itmlogs' => 'Items', 'staff_logs.php?action=atklogs' => 'Attacks'];
+
 match ($action = (string)in_str('action', 20, '', $_GET)) {
     'atklogs' => view_attack_logs(),
     'itmlogs' => view_itm_logs(),
@@ -40,10 +42,11 @@ function log_page(string $action, string $title, string $count_sql, string $sql,
     $rows  = array_map($line, $db->all("{$sql} LIMIT ? OFFSET ?", [MCC_LOG_PAGE, $st]));
     $pages = staff_pages("staff_logs.php?action={$action}", $total, MCC_LOG_PAGE, $st);
     $tabs  = '';
-    foreach (staff_menu()['Logs'] ?? [] as [$href, $words]) {
+    // the staff's own record is under Staff, private mail under Messages, failed jobs under Settings; the rest are what players sent each other
+    foreach (in_array($action, ['stafflogs', 'maillogs', 'cron-fails'], true) ? [] : MCC_LOG_TABS as $href => $words) {
         $tabs .= "<a href='" . e($href) . "'" . (str_ends_with($href, "action={$action}") ? " class='on' aria-current='page'" : '') . '>' . e($words) . '</a>';
     }
-    echo staff_page_head($title, number_format($total) . ($total === 1 ? ' line' : ' lines') . ', newest first.') . "<nav class='tabs'>{$tabs}</nav>{$said}{$pages}"
+    echo staff_page_head($title, number_format($total) . ($total === 1 ? ' line' : ' lines') . ', newest first.') . ($tabs !== '' ? "<nav class='chips' aria-label='Kinds'>{$tabs}</nav>" : '') . "{$said}{$pages}"
         . staff_table($headers, $rows, 'Nothing has been recorded yet.') . $pages;
     if ($record !== '') {
         staff_log($record . ' (Page ' . (intdiv($st, MCC_LOG_PAGE) + 1) . ')');
@@ -113,11 +116,43 @@ function view_mail_logs(): void
         'Viewed the Mail Logs');
 }
 
+/** What staff did, as a typed record: who, what, and a way back where one is safe (staff_undo() in engine/mods/StaffDesk.php). */
 function view_staff_logs(): void
 {
-    log_page('stafflogs', 'Staff actions', 'SELECT COUNT(*) FROM `stafflog`',
-        'SELECT `ip`, `time`, `action`, `user`, `u`.`username` FROM `stafflog` AS `s` LEFT JOIN `users` AS `u` ON `s`.`user` = `u`.`userid` ORDER BY `s`.`id` DESC',
-        ['When', 'Who', 'What', 'IP'], fn (array $r): array => [log_time($r['time']), staff_who($r['user'], $r['username']), staff_text($r['action']), e($r['ip'])]);
+    global $db, $userid;
+    $said = '';
+    if (staff_sent('staff_undo', $said)) {
+        $a = $db->row('SELECT * FROM `v4_staff_acts` WHERE `id` = ?', [in_int('undo', 0, $_POST)]);
+        $why = $a === null || !staff_may_undo($a) ? 'That is not yours to take back.' : staff_undo((int)$a['id'], (int)$userid);
+        $said = $why === null ? staff_done('Taken back. The record keeps both lines.') : staff_error($why);
+    }
+    $who = in_int('who', 0, $_GET);
+    $q = in_str('q', 60, '', $_GET);
+    $where = '1 = 1' . ($who > 0 ? ' AND `s`.`user` = ' . $who : '') . ($q !== '' ? ' AND `s`.`action` LIKE ?' : '');
+    $vals = $q !== '' ? ['%' . addcslashes($q, '%_\\') . '%'] : [];
+    $total = (int)$db->value("SELECT COUNT(*) FROM `stafflog` AS `s` WHERE {$where}", $vals);
+    $st = in_int('st', 0, $_GET);
+    $st = $st >= $total ? 0 : $st - $st % MCC_LOG_PAGE;
+    $names = [0 => 'Everybody'];
+    foreach ($db->all('SELECT `u`.`userid`, `u`.`username` FROM `users` AS `u` WHERE `u`.`userid` IN (SELECT DISTINCT `user` FROM `stafflog`) ORDER BY `u`.`username` LIMIT 200') as $r) {
+        $names[(int)$r['userid']] = $r['username'];
+    }
+    $token = request_csrf_code('staff_undo');
+    $rows = '';
+    $day = '';
+    $ips = staff_can('administrator');
+    foreach ($db->all("SELECT `s`.`id` AS `line`, `s`.`ip`, `s`.`time`, `s`.`action`, `s`.`user`, `u`.`username`, `a`.* FROM `stafflog` AS `s` LEFT JOIN `users` AS `u` ON `s`.`user` = `u`.`userid` LEFT JOIN `v4_staff_acts` AS `a` ON `a`.`log` = `s`.`id` AND `a`.`log` > 0 WHERE {$where} ORDER BY `s`.`id` DESC LIMIT ? OFFSET ?", [...$vals, MCC_LOG_PAGE, $st]) as $r) {
+        $on = date('l j F Y', (int)$r['time']);
+        if ($on !== $day) {
+            $rows .= "<li class='day'>" . ($day = $on) . '</li>';
+        }
+        $undo = $r['id'] !== null && staff_may_undo($r);
+        $rows .= '<li' . ((int)$r['undone'] > 0 ? " class='gone'" : '') . '><time>' . date('H:i', (int)$r['time']) . '</time> <b>' . e((string)($r['username'] ?? 'Somebody who has left')) . '</b> <span>' . staff_text($r['action']) . '</span>' . ($ips ? ' <small>' . e($r['ip']) . '</small>' : '')
+            . ((int)$r['undone'] > 0 ? ' <em>taken back</em>' : '') . ($undo ? "<form action='staff_logs.php?action=stafflogs&amp;st={$st}" . ($who ? "&amp;who={$who}" : '') . "' method='post' data-play><input type='hidden' name='verf' value='{$token}' /><button name='undo' value='{$r['id']}'>Take it back</button></form>" : '') . '</li>';
+    }
+    $pages = staff_pages('staff_logs.php?' . http_build_query(array_filter(['action' => 'stafflogs', 'who' => $who, 'q' => $q])), $total, MCC_LOG_PAGE, $st);
+    echo staff_page_head('What staff did', 'Nothing here can be edited or removed. What can safely be taken back has a button.') . $said . "<form class='shelf-find' action='staff_logs.php' method='get'><input type='hidden' name='action' value='stafflogs' /><input type='search' name='q' value='" . e($q) . "' placeholder='A name or a word' aria-label='A name or a word' />" . staff_select('Who', 'who', $names, $who) . '<button>Show</button></form>'
+        . ($rows === '' ? "<p class='quiet'>Nothing has been recorded yet.</p>" : "{$pages}<ol class='typed'>{$rows}</ol>{$pages}");
 }
 
 function view_cron_fail_logs(): void

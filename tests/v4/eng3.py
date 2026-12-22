@@ -160,7 +160,7 @@ def staff(srv, s):
     for _ in range(2):
         send("/staff_shops.php?action=newstock", {"shop": sid, "item": "2"})
     check(one(f"SELECT COUNT(*) FROM shopitems WHERE sitemSHOP = {sid}") == "1", "a shop stocks an item once")
-    sql(f"UPDATE users SET location = {cid} WHERE userid = 2; REPLACE INTO v3_travel VALUES (3, {cid}, 1, 2000000000)")
+    sql(f"UPDATE users SET location = {cid} WHERE userid = 2; REPLACE INTO v3_travel (userid, dest, left_at, arrives) VALUES (3, {cid}, 1, 2000000000)")
     send(f"/staff_cities.php?action=delcity&ID={cid}", {})
     check(one("SELECT location FROM users WHERE userid = 2") == "1" and one("SELECT dest FROM v3_travel WHERE userid = 3") == "1" and one(f"SELECT shopLOCATION FROM shops WHERE shopID = {sid}") == "1",
           "deleting a city moves the players in it, those on the way and its shops to the first one")

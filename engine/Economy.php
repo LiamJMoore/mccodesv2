@@ -220,12 +220,12 @@ function ledger_lines(array $filter = [], int $limit = 50, int $offset = 0): arr
 /** What a ledger line is, in words, from the page it happened on. */
 function ledger_label(string $page, string $note = ''): string
 {
-    static $names = ['bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
+    static $names = ['dossier.php' => 'The Dossier', 'firms.php' => 'Companies', 'year.php' => 'The year', 'press.php' => 'The paper', 'bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
         'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Crystal market', 'docrime.php' => 'Crime', 'criminal.php' => 'Crime',
         'daily.php' => 'Daily reward', 'missions.php' => 'Mission', 'season.php' => 'Season pass', 'bounties.php' => 'Bounty', 'still.php' => 'The Still', 'outfit.php' => 'Your Outfit', 'cityhall.php' => 'City Hall', 'backroom.php' => 'The Back Room', 'inside.php' => 'Inside', 'motors.php' => 'The Lock-up', 'under.php' => 'Underground', 'museum.php' => 'The Museum', 'cases.php' => 'Case File', 'contests.php' => 'Contest', 'home.php' => 'Your Place', 'attackwon.php' => 'Fight', 'attackbeat.php' => 'Fight', 'attacktake.php' => 'Fight',
         'stocks.php' => 'Stock market', 'trade.php' => 'Trading post', 'invest.php' => 'Investment bank', 'lottery.php' => 'Lottery', 'pet.php' => 'Pet', 'craft.php' => 'Workshop', 'crystalshop.php' => 'Crystal shop',
         'crystaltemple.php' => 'Crystal temple', 'slotsmachine.php' => 'Slots', 'roulette.php' => 'Roulette', 'lucky.php' => 'Lucky boxes', 'estate.php' => 'Estate agent', 'monorail.php' => 'Travel',
-        'jailbail.php' => 'Bail', 'yourgang.php' => 'Gang', 'creategang.php' => 'Founded a gang', 'stripe_webhook.php' => 'Store purchase', 'marriage.php' => 'Marriage', 'auction.php' => 'Auction house', 'loanshark.php' => 'Loan shark', 'vehicles.php' => 'Garage', 'business.php' => 'Business', 'stall.php' => 'Market stall', 'ipn_donator.php' => 'Donator pack', 'register.php' => 'Referral'];
+        'jailbail.php' => 'Bail', 'yourgang.php' => 'Gang', 'creategang.php' => 'Founded a gang', 'stripe_webhook.php' => 'Store purchase', 'marriage.php' => 'Marriage', 'auction.php' => 'Auction house', 'loanshark.php' => 'Loan shark', 'vehicles.php' => 'Garage', 'island.php' => 'Private island', 'business.php' => 'Your company', 'stall.php' => 'Market stall', 'ipn_donator.php' => 'Donator pack', 'register.php' => 'Referral'];
     $name = $names[$page] ?? ucfirst(str_replace(['.php', '_'], ['', ' '], $page));
     return $note !== '' ? "{$name}: {$note}" : $name;
 }

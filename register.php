@@ -13,6 +13,11 @@ if (auth_ip_banned())
 {
     auth_page_stop('Not here', 'Your IP has been banned, there is no way around this.');
 }
+// the doors, from the switchboard: closed sign-ups, or the whole game shut (engine/mods/StaffDesk.php)
+if ((string)($set['city_nosignup'] ?? '') === '1' || (string)($set['city_closed'] ?? '') === '1')
+{
+    auth_page_stop('No new faces today', ($set['city_nosignup_say'] ?? '') !== '' ? typed_show($set['city_nosignup_say']) : 'The city is not taking anybody new for now. Try again in a while.');
+}
 $problem = '';
 $name = in_str('username', 64, '', $_POST);
 $email = in_str('email', 255, '', $_POST);

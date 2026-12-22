@@ -52,6 +52,8 @@
   body:has(.nav-toggle:checked){overflow:hidden}
   .nav-toggle:checked ~ .side-nav{bottom:calc(59px + env(safe-area-inset-bottom));padding:12px 12px 20px;overscroll-behavior:contain;background:var(--bg)}
   .side-nav .nav-group{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:2px 0 8px}
+  .side-nav .nav-fold{display:block}.nav-fold>summary{min-height:46px;padding:0 11px}
   .side-nav .nav-group>b{margin:12px 4px 2px;font-size:14px}
   .side-nav .nav-a{min-height:44px;padding:8px 11px;line-height:1.2}
   .side-nav .nav-a.on{box-shadow:inset 0 0 0 1px var(--acc2)}
@@ -67,7 +69,8 @@
 }
 
 /* ---- heat, and the call to run (engine/mods/Heat.php) ---- */
-.wallet{grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;align-items:start}
+.wallet{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:start}
+.wallet div:first-child{grid-column:1/-1}      /* a rich player's balance needs the whole line */
 .heat:link,.heat:visited{display:block;min-width:44px;color:var(--ink)}
 .wallet small,.heat small{color:var(--mute);line-height:20px}
 .heat span{display:flex;align-items:center;gap:3px;min-height:25px}
@@ -85,7 +88,7 @@
   @keyframes beacon{50%{fill:#5E8FD8}}
 }
 @media (max-width:900px){
-  .wallet{grid-template-columns:auto auto auto;gap:10px;align-items:center}
+  .wallet{grid-template-columns:auto auto auto;gap:10px;align-items:center}.wallet div:first-child{grid-column:auto}
   .heat{min-width:40px;min-height:40px;display:flex!important;align-items:center}
   .heat .lamp{width:26px;height:23px}
   .chase-call{gap:10px;padding:10px 12px;background:#241413}
@@ -109,3 +112,14 @@
 .ways button:disabled{opacity:1;background:none;border-style:dashed;color:var(--mute)!important;cursor:not-allowed}
 .ways button:disabled em{color:var(--mute)}.ways button:disabled em i::after{background:var(--mute)}
 @media (max-width:900px){.happens h4{font-size:29px}.happens p{font-size:16px}.street{height:200px}}
+
+/* a group of the menu folded away under its name */
+.nav-fold{display:block;margin:0}
+.nav-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:38px;padding:0 12px;border-radius:6px;cursor:pointer;list-style:none}
+.nav-fold>summary::-webkit-details-marker{display:none}
+.nav-fold>summary::after{content:'';width:7px;height:7px;margin-right:4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.nav-fold[open]>summary::after{transform:rotate(45deg)}
+.side-nav .nav-fold>summary b{margin:0;font:600 15px var(--body);color:var(--ink)}
+.nav-fold>summary:hover{background:var(--card2)}
+@media (min-width:901px){.nav-fold>div{display:flex;flex-direction:column;gap:2px;margin:0 0 8px 12px;padding-left:4px;border-left:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){.nav-fold>summary::after{transition:none}}

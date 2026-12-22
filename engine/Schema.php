@@ -421,8 +421,20 @@ function schema_upgrade(): array
     global $db, $set;
     $done = [];
     // one request does the work; any other arriving meanwhile waits for it, then finds nothing left to do
-    if ((int)$db->value("SELECT GET_LOCK('mcc_schema', 20)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)), 20)") !== 1) {
+        if ((int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema'", [], 0) < schema_latest()) {
+            // still at it, on a slow or busy server. Half a database answers with errors, so nobody is let in; 503 also has Stripe and the crontab try again
+            if (!headers_sent()) {
+                header('Retry-After: 30');
+            }
+            require_once __DIR__ . '/../lib/plain_page.php';
+            plain_page(503, 'Nearly ready', '<p>The game is being brought up to date. It takes a minute or two, and nothing of yours is touched.</p>', [['index.php', 'Try again']]);
+        }
         return $done;
+    }
+    ignore_user_abort(true);                   // a visitor who gives up waiting does not stop the work
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
     }
     try {
         $at = (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema'", [], 0);
@@ -454,7 +466,7 @@ function schema_upgrade(): array
         }
         $set['engine_schema'] = $at;
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_schema')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $done;
 }
