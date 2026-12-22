@@ -434,6 +434,287 @@ def endings(srv):
     check(r == "20000" and vault(B) == 420000 and num("SELECT held_a + held_b FROM v4_pacts") == 0, "a gang that closes takes its own bond with it", (r, vault(B)))
 
 
+def ask(srv, who=P2, target=B, purse=5000):
+    """the Lanterns ask somebody to go; the number of the row"""
+    spy(srv, "player1", do="ask", who=who, target=target, purse=purse)
+    return num("SELECT MAX(id) FROM v4_spies")
+
+
+def new_offer(terms='{"spies":1}', bond=50000):
+    p = fresh(terms, bond=bond, held_a=0, held_b=0, state="'offer'", offered="UNIX_TIMESTAMP()", signed=0, ends=0)
+    return p
+
+
+def bonds(srv):
+    """a treaty that says no spies, and somebody asked, on the step or inside when it was signed"""
+    clear()
+    p = new_offer()
+    sql(f"UPDATE users SET level = 20 WHERE userid = {OURS[0]}")
+    row = ask(srv)
+    decoy = ask(srv, who=OURS[0], target=R, purse=0)
+    total = money()
+    pact(srv, "player3", do="sign", pact=p)
+    check(sql(f"SELECT state, how, refund FROM v4_spies WHERE id = {row}")[0] == ["over", "off", "0"] and vault(A) == 350000 and vault(B) == 350000 and money() == total, "signed: whoever was only asked is not to go, and the purse is back", (sql("SELECT state, how, refund FROM v4_spies"), vault(A), money(), total))
+    check(one(f"SELECT state FROM v4_spies WHERE id = {decoy}") == "asked", "a job somewhere else is no business of the treaty")
+    spy(srv, "player2", do="yes")
+    check(num(f"SELECT gang FROM users WHERE userid = {P2}") == A, "it is too late to say yes")
+    sql("DELETE FROM v4_spies")
+    r = spy(srv, "player1", do="ask", who=P2, target=B, purse=0)
+    check(num("SELECT COUNT(*) FROM v4_spies") == 0 and "no spies between you" in r, "and nobody new can be asked", said(r))
+    # an asking the signing missed still does not let anybody go
+    sql(f"INSERT INTO v4_spies (userid, home, handler, target, home_name, target_name, asked, level, purse) VALUES ({P2}, {A}, {P1}, {B}, 'Lanterns', 'Ninth Street', UNIX_TIMESTAMP(), 20, 0)")
+    r = spy(srv, "player2", do="yes")
+    check(num(f"SELECT gang FROM users WHERE userid = {P2}") == A and "signed something" in r, "nor go on an old asking", said(r))
+    # a busy one, who was never told, is called off the same way
+    clear()
+    p = new_offer()
+    sql(f"INSERT INTO v4_spies (userid, live, role, home, handler, target, home_name, target_name, asked, level, purse) VALUES ({P2}, NULL, 'busy', {A}, {P1}, {B}, 'Lanterns', 'Ninth Street', UNIX_TIMESTAMP(), 20, 700)")
+    n = num(f"SELECT COUNT(*) FROM events WHERE evUSER = {P2}")
+    pact(srv, "player3", do="sign", pact=p)
+    check(one("SELECT how FROM v4_spies") == "off" and vault(A) == 350700 and num(f"SELECT COUNT(*) FROM events WHERE evUSER = {P2}") == n, "one that was never passed on comes back too, and its person hears nothing", (sql("SELECT state, how FROM v4_spies"), vault(A)))
+    # somebody inside: said before signing, said again after, to the one side only
+    clear()
+    p = new_offer()
+    inside(traces=2)
+    sql("DELETE FROM events")
+    mine, theirs = login(srv, "player1").get("/pacts.php")[2], login(srv, "player3").get("/pacts.php")[2]
+    check("you have somebody in there" in mine and "You have somebody</a> at Ninth Street" in mine, "a gang about to sign is told that it has somebody inside")
+    check("somebody in there" not in theirs and "You have somebody" not in theirs and "somebody in there" not in login(srv, "player2").get("/pacts.php")[2], "the other side is not, and nor is the spy's new gang")
+    r = pact(srv, "player3", do="sign", pact=p)
+    check(num(f"SELECT COUNT(*) FROM events WHERE evUSER = {P1} AND evTEXT LIKE '%Call them home%'") == 1 and num(f"SELECT COUNT(*) FROM events WHERE evUSER <> {P1} AND evTEXT LIKE '%Call them home%'") == 0 and "spies" not in said(r).lower(), "once it is signed, whoever sent them hears how long they have, and nobody else", said(r))
+    check("Call this one home before" in login(srv, "player1").get("/spy.php")[2], "and the back office says so")
+    # the recall
+    row = num("SELECT id FROM v4_spies")
+    sql(f"UPDATE gangs SET gangVICEPRES = {P2} WHERE gangID = {B}")
+    spy(srv, "player3", do="recall", id=row)
+    spy(srv, "player2", do="recall", id=row)
+    check(one("SELECT state FROM v4_spies") == "in", "nobody else can call them home")
+    total, cash = money(), num(f"SELECT money FROM users WHERE userid = {P2}")
+    at_once(srv, "spy.php", [("player1", {"do": "recall", "id": row})] * 4)
+    pay = num("SELECT pay FROM v4_spies")
+    check(sql(f"SELECT gang, daysingang FROM users WHERE userid = {P2}")[0] == [str(A), "33"] and one("SELECT how FROM v4_spies") == "home" and num(f"SELECT gangVICEPRES FROM gangs WHERE gangID = {B}") == P3, "called home four times at once, they are in their old chair, once", sql("SELECT state, how, back FROM v4_spies"))
+    check(pay > 0 and num(f"SELECT money FROM users WHERE userid = {P2}") == cash + pay and money() == total - pay and num("SELECT SUM(refund) FROM v4_spies") == 0, "paid once for what they sent, and the rest is in the vault", (pay, total, money()))
+    seen = " ".join(x[0] for x in sql(f"SELECT gevTEXT FROM gangevents WHERE gevGANG = {B} ORDER BY gevID DESC LIMIT 1")).lower()
+    check("left the gang" in seen and "home" not in seen and "spy" not in seen, "the gang they were in sees somebody leave, and no more", seen[-300:])
+    # accused, called home, and the vote
+    clear()
+    fresh('{"spies":1}', signed="UNIX_TIMESTAMP() - 9 * 86400", bond=100000, held_a=100000, held_b=100000)
+    inside(traces=2)
+    spy(srv, "player3", do="accuse", who=P2, sentence="ward")
+    spy(srv, "player1", do="recall", id=num("SELECT id FROM v4_spies"))
+    sql("UPDATE v4_spy_hearings SET yes = 3, ends = 1")
+    php("spies_tick();")
+    check(one("SELECT how FROM v4_spies") == "ran" and one("SELECT state FROM v4_spy_hearings") == "ran" and one("SELECT state FROM v4_pacts") == "on" and num(f"SELECT hospital FROM users WHERE userid = {P2}") == 0, "called home with the chairs out, there is nobody to find, and the treaty holds")
+    # asked, and on the step
+    clear()
+    sql("DELETE FROM v4_pacts")
+    row = ask(srv)
+    spy(srv, "player1", do="recall", id=row)
+    check(one("SELECT how FROM v4_spies") == "off" and vault(A) == 400000 and num(f"SELECT COUNT(*) FROM events WHERE evUSER = {P2} AND evTEXT LIKE '%quiet job is off%'") == 1, "an asking can be taken back")
+    row = ask(srv)
+    spy(srv, "player2", do="yes")
+    spy(srv, "player1", do="recall", id=row)
+    check(num(f"SELECT gang FROM users WHERE userid = {P2}") == A and vault(A) == 400000 and one(f"SELECT how FROM v4_spies WHERE id = {row}") == "home", "and somebody on the step called back in", sql("SELECT state, how, refund FROM v4_spies"))
+    # left in there on purpose: the word is broken, and it moves nothing across
+    def found(signed):
+        clear()
+        fresh('{"spies":1}', signed=f"UNIX_TIMESTAMP() - {signed}", bond=100000, held_a=100000, held_b=100000)
+        inside(traces=2, purse=0)
+        spy(srv, "player3", do="accuse", who=P2, sentence="door")
+        sql("UPDATE v4_spy_hearings SET yes = 3, ends = 1")
+        php("spies_tick();")
+    found(86400)
+    check(one("SELECT state FROM v4_spy_hearings") == "guilty" and one("SELECT state FROM v4_pacts") == "on", "found out within the two days, nothing is broken")
+    found(3 * 86400)
+    check(sql("SELECT how, broke, paid FROM v4_pacts")[0] == ["broken", "a", "100000"] and vault(A) == 400000 and vault(B) == 500000, "found out after that, the bond is lost and the other side has only its own back", (sql("SELECT how, broke, paid FROM v4_pacts"), vault(A), vault(B)))
+    check("was forfeit" in login(srv, "player3").get("/pacts.php")[2], "and the page says that it went to neither")
+    # residents keep to it at once
+    clear()
+    fresh('{"spies":1}', a=R, a_name="'Test Clerks'", by_a=FOLK[0])
+    inside(home=R, who=FOLK[4], traces=0)
+    sql("UPDATE v4_spies SET handler = 0, purse = 0")
+    php("spy_resident_turn($db->row('SELECT * FROM v4_spies'), time());")
+    check(num(f"SELECT gang FROM users WHERE userid = {FOLK[4]}") == R, "residents who have signed call theirs home themselves")
+
+
+def quiet_no(srv):
+    """nobody learns from a refusal that there are spies about"""
+    clear()
+    sql("DELETE FROM v4_pacts")
+    for u in OURS:
+        sql(f"INSERT INTO v4_spies (userid, home, handler, target, home_name, target_name, state, asked, went, joined, level) VALUES ({u}, {R}, 0, {B}, 'x', 'Ninth Street', 'in', 1, 1, 1, 20)")
+    full = spy(srv, "player1", do="ask", who=P2, target=B, purse=900)
+    check("stranger" not in said(full) and one("SELECT role FROM v4_spies WHERE home = 1") == "busy" and vault(A) == 399100, "a house with two strangers in it: the asking goes out like any other", said(full))
+    page = login(srv, "player1").get("/spy.php")[2]
+    check("Has been asked, and has not answered" in page and "Walk out" not in login(srv, "player2").get("/spy.php")[2], "and looks like any other in the back office")
+    sql("UPDATE v4_spies SET asked = asked - 86400 WHERE home = 1")
+    php("spies_tick();")
+    check(one("SELECT how FROM v4_spies WHERE home = 1") == "refused" and vault(A) == 400000, "until the answer is no, and the purse is back")
+    sql("DELETE FROM v4_spies")
+    empty = spy(srv, "player1", do="ask", who=P2, target=B, purse=900)
+    check(said(empty) == said(full), "word for word what is said about an empty one", (said(full), said(empty)))
+    clear()
+    sql(f"UPDATE users SET gang = 0 WHERE userid = {P2}")
+    for u in OURS:
+        sql(f"INSERT INTO v4_spies (userid, home, handler, target, home_name, target_name, state, asked, went, joined, level) VALUES ({u}, 0, 0, {R}, 'x', 'Test Clerks', 'in', 1, 1, 1, 20)")
+    spy(srv, "player2", do="hire", target=R)
+    check(num(f"SELECT COUNT(*) FROM v4_spies WHERE userid = {P2}") == 1, "nor does Mrs Ambler say who else she has sent")
+
+
+def purses(srv):
+    """the gang that put a purse up closes before it comes back"""
+    def purse_of():
+        return num(f"SELECT SUM(money) FROM users WHERE userid IN ({P1}, {P2}, {P3}, {OURS[0]}, {OURS[1]})") + money()
+    close = f"$db->transaction(function () use ($db) {{ gang_lock('SELECT userid FROM users WHERE userid IN (%s) ORDER BY userid FOR UPDATE', 'userid', gang_close_people({A})); gang_close($db->row('SELECT * FROM gangs WHERE gangID = {A} FOR UPDATE')); }}); spies_tick(); echo 'done';"
+
+    def again():
+        reset()
+        clear()
+        sql("DELETE FROM v4_pacts")
+    for state in ("asked", "busy", "in", "refund"):
+        again()
+        if state in ("asked", "busy"):
+            ask(srv)
+            if state == "busy":
+                sql("UPDATE v4_spies SET role = 'busy', live = NULL")
+        else:
+            inside(traces=0)
+            if state == "refund":
+                sql("UPDATE v4_spies SET live = NULL, state = 'over', how = 'gone', refund = 5000, ended = UNIX_TIMESTAMP()")
+        before, cash = purse_of(), num(f"SELECT money FROM users WHERE userid = {P2}")
+        r = php(close)
+        check(r == "done" and purse_of() == before and num("SELECT COALESCE(SUM(refund), 0) FROM v4_spies") == 0 and num("SELECT COUNT(*) FROM v4_spies WHERE live = 1 OR state = 'asked'") == 0, f"a gang closes with a purse out ({state}): every dollar of it is somebody's", (r, before, purse_of(), sql("SELECT state, how, refund FROM v4_spies")))
+        if state == "in":
+            pay = num("SELECT pay FROM v4_spies")
+            check(pay > 0 and num(f"SELECT money FROM users WHERE userid = {P2}") == cash + pay and num(f"SELECT gang FROM users WHERE userid = {P2}") == B, "the agent is paid for what they sent, and belongs where they are", (pay, cash))
+            check(php(f"echo (int)spy_hands_off({P2}, {B});") == "1", "but keeps their hands off that vault for a while")
+    pages(srv, "with the gang gone")
+    # a gang that went some other way: to whoever put it up
+    again()
+    inside(traces=0)
+    sql(f"UPDATE v4_spies SET live = NULL, state = 'over', how = 'gone', refund = 5000, ended = UNIX_TIMESTAMP()")
+    sql(f"DELETE FROM gangs WHERE gangID = {A}")
+    cash = num(f"SELECT money FROM users WHERE userid = {P1}")
+    php("spies_tick(); spies_tick();")
+    check(num(f"SELECT money FROM users WHERE userid = {P1}") == cash + 5000 and num("SELECT refund FROM v4_spies") == 0, "with no vault to go to, a purse goes to whoever put it up")
+    reset()
+    check("shared out with the vault" in login(srv, "player1").get("/spy.php")[2], "and the page says where it goes")
+
+
+def deleted(srv):
+    """at every stage, somebody or some gang that is not there any more"""
+    boss = login(srv, "admin")
+
+    def gone(u):
+        """as staff do it: the two pages of staff_users.php"""
+        t = re.search(r"name='verf' value='([^']+)'", boss.get(f"/staff_users.php?action=deluser&XID={u}")[2])
+        page = boss.get("/staff_users.php?action=deluser&step=2", {"user": u, "verf": t.group(1) if t else "x"})[2]
+        t = re.search(r"action='staff_users.php\?action=deluser&(?:amp;)?step=3'.*?name='verf' value='([^']+)'", page, re.S)
+        boss.get("/staff_users.php?action=deluser&step=3", {"userid": u, "yesorno": "Yes", "verf": t.group(1) if t else "x"})
+        if num(f"SELECT COUNT(*) FROM users WHERE userid = {u}"):
+            check(False, f"staff delete player {u}", said(page))
+    S, H = OURS                                         # the spy, and whoever sent them
+
+    def scene(state):
+        reset()
+        clear()
+        sql("DELETE FROM v4_pacts")
+        sql(f"UPDATE users SET level = 20 WHERE userid IN ({S}, {H})")
+        sql(f"INSERT INTO v4_spies (userid, live, role, home, handler, target, home_name, target_name, state, asked, went, joined, level, purse, points) VALUES ({S}, {'NULL' if state == 'busy' else 1}, '{'busy' if state == 'busy' else 'spy'}', {A}, {H}, {B}, 'Lanterns', 'Ninth Street', '{'asked' if state in ('asked', 'busy') else ('in' if state == 'hearing' else state)}', UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 20, 5000, 5)")
+        sql(f"UPDATE gangs SET gangMONEY = 395000 WHERE gangID = {A}")
+        if state in ("out", "in", "hearing"):
+            sql(f"UPDATE users SET gang = {B if state != 'out' else 0} WHERE userid = {S}")
+        if state == "hearing":
+            sql(f"INSERT INTO v4_spy_hearings (gang, accused, name, caller, caller_name, at, ends, sentence, yes) VALUES ({B}, {S}, 'Accused', {CREW[0]}, 'Caller', 1, UNIX_TIMESTAMP() + 9999, 'ward', 3)")
+    for state in ("asked", "busy", "out", "in", "hearing"):
+        scene(state)
+        gone(S)
+        php("spies_tick(); spies_tick();")
+        if state == "busy":
+            sql("UPDATE v4_spies SET asked = asked - 86400")
+            php("spies_tick();")
+        check(vault(A) == 400000 and num("SELECT COUNT(*) FROM v4_spies WHERE state <> 'over' OR live = 1 OR refund > 0") == 0, f"the spy deleted ({state}): it is over, and the whole purse is back", (vault(A), sql("SELECT state, how, refund FROM v4_spies")))
+        pages(srv, f"the spy deleted ({state})")
+        if state == "hearing":
+            sql("UPDATE v4_spy_hearings SET ends = 1")
+            php("spies_tick();")
+            check(one("SELECT state FROM v4_spy_hearings") == "ran", "and the chairs are put away")
+        scene(state)
+        gone(H)
+        pages(srv, f"whoever sent them deleted ({state})")
+        row = num("SELECT id FROM v4_spies")
+        spy(srv, "player1", do="recall", id=row)
+        pay = num("SELECT pay FROM v4_spies")
+        check(one("SELECT state FROM v4_spies") == "over" and vault(A) == 400000 - pay and num(f"SELECT gang FROM users WHERE userid = {S}") == A, f"whoever sent them deleted ({state}): somebody else can still call them home", (vault(A), pay, sql("SELECT state, how, refund FROM v4_spies")))
+    # the accuser, and the owner of either gang, with a hearing on
+    for who, what in ((CREW[0], "the accuser"), (P3, "the owner of the gang they are in"), (P1, "the owner of their own gang")):
+        scene("hearing")
+        if who in (P1, P3):                              # a test login is not to be deleted for real
+            sql(f"UPDATE gangs SET gangPRESIDENT = 99999 WHERE gangID = {A if who == P1 else B}")
+            sql(f"UPDATE users SET gang = 0 WHERE userid = {who}")
+        else:
+            gone(who)
+        fresh('{"spies":1}', bond=100000, held_a=100000, held_b=100000)
+        sql(f"UPDATE gangs SET gangMONEY = 395000 WHERE gangID = {A}")
+        pages(srv, f"{what} deleted")
+        sql("UPDATE v4_spy_hearings SET ends = 1")
+        php("spies_tick(); pacts_tick();")
+        state = "on" if who == P1 else "over"
+        check(one("SELECT state FROM v4_spy_hearings") == "guilty" and num("SELECT SUM(refund) FROM v4_spies") == 0 and one("SELECT state FROM v4_pacts") == state and vault(A) == 400000, f"{what} deleted: the hearing still ends, and the purse goes home", (sql("SELECT state FROM v4_spy_hearings"), sql("SELECT state, how FROM v4_pacts"), vault(A)))
+    # an offer from a gang whose owner has gone can still be signed, and one that runs out pays out
+    reset()
+    p = new_offer(bond=1000)
+    sql(f"UPDATE gangs SET gangPRESIDENT = 99999 WHERE gangID = {A}")
+    pact(srv, "player3", do="sign", pact=p)
+    check(one("SELECT state FROM v4_pacts") == "on", "an offer whose writer has gone is still an offer")
+    sql("UPDATE v4_pacts SET ends = 1")
+    php("pacts_tick();")
+    check((vault(A), vault(B)) == (400000, 400000), "and what the city held comes back", (vault(A), vault(B)))
+    # a whole gang: gone without a word, at every stage
+    for state in ("asked", "out", "in", "hearing"):
+        for g in (A, B):
+            scene(state)
+            fresh('{"war":1}')
+            sql(f"UPDATE gangs SET gangMONEY = 395000 WHERE gangID = {A}")
+            sql(f"DELETE FROM gangs WHERE gangID = {g}")
+            sql(f"UPDATE users SET gang = 0 WHERE gang = {g}")
+            sql("UPDATE v4_spy_hearings SET ends = 1")
+            for u in ("player1", "player2", "player3"):
+                login(srv, u).get("/spy.php")
+            cash = num(f"SELECT money FROM users WHERE userid = {H}") + num(f"SELECT money FROM users WHERE userid = {S}")
+            php("spies_tick(); pacts_tick(); spies_tick(); $db->exec('UPDATE v4_spies SET asked = asked - 9 * 86400, went = went - 9 * 86400'); spies_tick();")
+            left = num("SELECT COUNT(*) FROM v4_spies WHERE (state <> 'over' OR refund > 0)") if g == B or state == "asked" else num("SELECT COUNT(*) FROM v4_spies WHERE refund > 0")
+            rest = vault(B) if g == A else vault(A)
+            check(left == 0 and num("SELECT COUNT(*) FROM v4_spy_hearings WHERE live = 1") == 0 and one("SELECT how FROM v4_pacts") == "folded" and num("SELECT held_a + held_b FROM v4_pacts") == 0 and (rest == 420000 or g == B), f"{'their own gang' if g == A else 'the gang they went to'} gone ({state}): everything ends, and what was held comes back", (left, rest, sql("SELECT state, how, refund FROM v4_spies"), sql("SELECT state, how FROM v4_pacts")))
+            if g == B:
+                got = vault(A) + num(f"SELECT money FROM users WHERE userid = {H}") + num(f"SELECT money FROM users WHERE userid = {S}") - cash
+                check(got == 420000, "and so does the purse, less what was earned", got)
+            pages(srv, f"a gang gone ({state})")
+
+
+def rubbish(srv):
+    """one bad row stops neither a page nor the clock"""
+    reset()
+    inside(traces=2)
+    sql("UPDATE v4_spies SET talk_at = 0, trace_at = 0")
+    sql(f"INSERT INTO v4_spy_stories (gang, userid, at, until, bait, told) VALUES ({B}, 1, 1, 2, 'nothing', '5'), ({B}, 1, 1, 2, 'van', '\"x\"')")
+    sql(f"INSERT INTO v4_spy_hearings (gang, live, accused, name, caller, caller_name, at, ends, sentence, state) VALUES ({B}, NULL, 77777, 'x', 88888, 'y', 1, 2, 'zz', 'zz')")
+    sql(f"INSERT INTO v4_spy_hearings (gang, accused, name, caller, caller_name, at, ends, sentence, answer) VALUES ({B}, {CREW[0]}, 'x', 88888, 'y', 1, 2000000000, 'zz', 'zz')")
+    sql(f"INSERT INTO v4_spy_reports (spy, at, kind, points, text) SELECT id, 1, 'zz', 1, 'x' FROM v4_spies")
+    for terms in ('5', '{"cut":7,"zz":1}', 'not json', '{"cut":[10,"q"]}'):
+        p = fresh(terms, week="'x'")
+    for i, terms in enumerate(('5', '{"cut":7}')):
+        sql(f"INSERT INTO v4_pacts (a, b, a_name, b_name, by_a, state, terms, length, offered, signed, ends, week) VALUES ({A}, {R}, 'x', 'y', 1, 'on', '{terms}', 7, 1, 1, 2000000000, 'x')")
+    pages(srv, "with bad rows about")
+    # the first in the line throws whenever it is touched; the ones after it are still seen to
+    r = php("""$n = 0; foreach ([1, 2, 3] as $i) { spy_try(function () use (&$n, $i, $db) { if ($i === 1) { $db->run('SELECT nothing FROM nowhere'); } if ($i === 2) { throw new TypeError('x'); } $n++; }); } echo '|', $n;""")
+    check("|1" in r, "a row that cannot be read is noted, and the next is done", r)
+    sql(f"INSERT INTO v4_spies (userid, home, handler, target, state, asked, went, joined, level, purse) VALUES ({OURS[0]}, {A}, {P1}, {B}, 'zz', 1, 1, 1, -5, 10), (77777, {A}, 88888, 99999, 'in', 1, 1, 1, 1, 10)")
+    r = php("spies_tick(); pacts_tick(); echo '|done';")
+    check("|done" in r and num("SELECT COUNT(*) FROM v4_spy_told") >= 1 and one("SELECT how FROM v4_spies WHERE userid = 77777") == "lost", "and the clock gets to the end of its list", r)
+    reset()
+
+
 def calls(srv):
     p = fresh('{"arms":"def"}')
     php(f"gang_declare({A}, {P1}, {R});")
@@ -552,6 +833,12 @@ def main():
         residents(srv)
         treaties(srv)
         endings(srv)
+        bonds(srv)
+        quiet_no(srv)
+        purses(srv)
+        deleted(srv)
+        rubbish(srv)
+        clear()
         calls(srv)
         tempers(srv)
         secrets(srv)

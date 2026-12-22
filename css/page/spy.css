@@ -81,3 +81,4 @@ button.sus:focus-visible{outline:3px solid #1B1914;outline-offset:-4px}button.su
   .kinds label{grid-template-columns:20px minmax(0,1fr) auto}.kinds label>.ic{display:none}.brief{padding:18px}.brief button{width:100%}.brief form{display:block;margin:0 0 10px}
   .ears label span{min-width:40px}.houses li{grid-template-columns:40px minmax(0,1fr)}.houses form{grid-column:1/-1}.houses button{width:100%}
 }
+.agent .due{margin:8px 0 12px;padding:12px 16px;border-radius:var(--r2);background:#3A1A18}.agent .spy-row{margin:4px 0 14px}.agent .spy-row button{min-height:44px}

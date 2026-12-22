@@ -54,7 +54,7 @@ function pact_paper(array $p, int $gang, string $under = ''): string
     $cost = intdiv((int)$p['bond'] * (int)$p['penalty'], 100);
     $o .= '<li>' . ((int)$p['bond'] > 0 ? 'Each of us puts up ' . money_formatter((int)$p['bond']) . ', which the city holds. Whoever breaks this loses ' . money_formatter($cost) . ' of it to the other.' : 'There is no bond. Whoever breaks this loses only their name.') . '</li></ol>';
     if ($broken) {
-        $o .= '<p class="verdict">Broken by ' . e($p['broke'] === 'a' ? $a : $b) . '.' . ((int)$p['paid'] > 0 ? ' ' . money_formatter((int)$p['paid']) . ' went across.' : '') . '</p>';
+        $o .= '<p class="verdict">Broken by ' . e($p['broke'] === 'a' ? $a : $b) . '.' . ((int)$p['paid'] > 0 ? ' ' . money_formatter((int)$p['paid']) . ($p['broke_term'] === 'spies' ? ' was forfeit.' : ' went across.') : '') . '</p>';
     }
     $signed = $p['state'] !== 'offer';
     return $o . "<div class='seals'>" . pact_seal((int)$p['a'], $a, $broken && $p['broke'] === 'a') . ($signed ? pact_seal((int)$p['b'], $b, $broken && $p['broke'] === 'b') : "<span class='unsealed'>" . ($me === 'b' ? 'Your seal' : 'Their seal') . '</span>') . '</div>' . ($under !== '' ? "<footer>{$under}</footer>" : '') . '</article>';

@@ -31,6 +31,8 @@ return [
 // to whoever sent somebody, when it ends without them
 'handler' => [
     'caught' => 'They have found your agent in {gang}, and the whole city will know who the letters were for. What was in the purse has come back to the vault.',
+    'off' => 'The matter of {gang} is off, and nobody went. What was in the purse has come back to the vault.',
+    'lost' => 'Your agent for {gang} has left the city for good. What was in the purse has come back to the vault.',
     'gone' => 'Your agent has been shown the door at {gang}. Nobody there seems to know why, least of all the person who did it.',
     'ran' => 'Your agent left {gang} by the window, with the chairs already out. They are safe. They will not be asked back.',
     'stayed' => 'No more letters will come from {gang}. Your agent is well, and seems to like it there. What was in the purse has come back to the vault.',
