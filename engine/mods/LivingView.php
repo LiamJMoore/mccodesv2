@@ -111,7 +111,7 @@ function living_caller(array $c, array $ir, array $me): string
     $scene = folk_scenes()[$c['scene']];
     $who = folk_who((int)$ir['userid'], (int)$ir['level'], (int)$ir['gang'], $me);
     $has = folk_has($ir);
-    $token = request_csrf_code('dossier');
+    $token = living_token();
     $out = "<section class='lv-caller' id='caller'><header>" . living_portrait((int)$c['face'], 88) . "<div><h4>" . e($scene[2]) . '</h4><small>' . e($c['person']) . ((int)$c['came_from'] > 0 ? ', again' : '') . '. They will wait ' . living_days_left((int)$c['due'] + MCC_FOLK_WAITS * 86400 - time()) . ".</small></div></header><p class='says'>" . folk_say($scene[3], $c) . "</p><ol>";
     foreach ($scene[4] as $i => $choice) {
         $o = folk_choice($choice, $who, $has, $c);
@@ -121,6 +121,9 @@ function living_caller(array $c, array $ir, array $me): string
         }
         if ($o['odds'] < 100) {
             $bits[] = "<b>{$o['odds']}%</b> it works" . ($o['sum'] !== '' ? " <span class='quiet'>({$o['sum']})</span>" : '');
+        }
+        if ($o['sure']) {
+            $bits[] = ($o['odds'] < 100 ? 'Even so: ' : 'Means ') . implode(', ', $o['sure']);
         }
         if ($o['risks']) {
             $bits[] = ($o['odds'] < 100 ? 'If not: ' : '') . implode(', ', $o['risks']);
@@ -189,7 +192,7 @@ function living_story(array $s, array $me, array $ir): string
     $end = living_arc_end($share);
     $out .= "<div class='lv-tug' role='img' aria-label='" . MCC_POWERS[$arc['a']]['name'] . " {$share} percent, " . MCC_POWERS[$arc['b']]['name'] . ' ' . (100 - $share) . " percent'><i style='--v:{$share}%;--c:" . MCC_POWERS[$arc['a']]['color'] . ';--d:' . MCC_POWERS[$arc['b']]['color'] . "'></i></div>
 <div class='lv-sides'>";
-    $token = $done ? '' : request_csrf_code('dossier');
+    $token = $done ? '' : living_token();
     foreach (['a', 'b'] as $side) {
         $f = $arc[$side];
         $out .= "<div><b>" . MCC_POWERS[$f]['name'] . ' <span>' . ($side === 'a' ? $share : 100 - $share) . '%</span></b>'
@@ -222,4 +225,11 @@ function living_home(array $ir): string
     $v = $me['s'][$h] / 100;
     $line = living_log([], 1)[0] ?? null;
     return "<section class='lv-home'><a href='dossier.php?f={$h}' aria-label='" . MCC_POWERS[$h]['name'] . "'>" . living_portrait($lead['face'], 72) . '</a><div><h4>' . MCC_POWERS[$h]['name'] . ' holds ' . e(city_name($city)) . '</h4><p>' . ($line !== null ? e($line['text']) : e(MCC_POWERS[$h]['aim'])) . "</p><p class='quiet'>To them you are " . lcfirst(living_word($v)) . ".</p></div><a class='btn ghost' href='dossier.php'>Who runs what</a></section>";
+}
+
+/** The page's one token. Asking for a second would spoil the forms that carry the first. */
+function living_token(): string
+{
+    static $token = null;
+    return $token ??= request_csrf_code('dossier');
 }

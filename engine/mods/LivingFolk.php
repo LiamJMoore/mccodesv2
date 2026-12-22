@@ -171,13 +171,13 @@ function folk_say(string $text, array $c): string
 
 /**
  * One choice, weighed for one player: ['say', 'can' => bool, 'why' => what stops them, 'odds' => 0 to 100, 'sum' => how the
- * odds are made up, 'costs' => [words], 'risks' => [words], 'minds' => [power => +1 or -1], 'takes' => tokens]. HTML but for 'odds'.
+ * odds are made up, 'costs' => [words], 'sure' => [what comes with it when it works], 'risks' => [what comes of it when it does not], 'minds' => [power => +1 or -1], 'takes' => tokens]. HTML but for 'odds'.
  */
 function folk_choice(array $choice, array $who, array $has, array $c): array
 {
     [$say, $takes, , $win, , $lose] = $choice;
     $unit = folk_unit($who['level']);
-    $out = ['say' => folk_say($say, $c), 'can' => true, 'why' => '', 'odds' => 100, 'sum' => '', 'costs' => [], 'risks' => [], 'minds' => [], 'takes' => folk_tokens($takes)];
+    $out = ['say' => folk_say($say, $c), 'can' => true, 'why' => '', 'odds' => 100, 'sum' => '', 'costs' => [], 'sure' => [], 'risks' => [], 'minds' => [], 'takes' => folk_tokens($takes)];
     $sum = [];
     $no = function (string $why) use (&$out): void {
         [$out['can'], $out['why']] = [false, $out['why'] ?: $why];
@@ -213,16 +213,16 @@ function folk_choice(array $choice, array $who, array $has, array $c): array
     }
     $out['odds'] = min(95, $out['odds']) + ($out['odds'] === 100 && count($sum) === 0 ? 5 : 0);
     $out['sum'] = count($sum) > 1 ? implode(', ', $sum) : '';
-    foreach ([[$win, $out['odds'] < 100 ? ' if it works' : ''], [$lose, '']] as [$line, $when]) {
+    foreach (['sure' => $win, 'risks' => $lose] as $when => $line) {
         foreach (folk_tokens($line) as [$kind, $what, $n]) {
             if ($kind === 'stand' && $what !== '{side}') {
                 $out['minds'][$what] = ($out['minds'][$what] ?? 0) + $n;
             } elseif ($kind === 'jail') {
-                $out['risks'][] = "{$n} min in jail{$when}";
+                $out[$when][] = "{$n} min in jail";
             } elseif ($kind === 'hosp') {
-                $out['risks'][] = "{$n} min in hospital{$when}";
+                $out[$when][] = "{$n} min in hospital";
             } elseif ($kind === 'cash' && $n < 0) {
-                $out['risks'][] = 'losing ' . money_formatter(-$n * $unit) . $when;
+                $out[$when][] = 'losing ' . money_formatter(-$n * $unit);
             }
         }
     }
@@ -250,6 +250,7 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
     living_flush($userid);
     $db->attempt(function () use ($db, $userid, $id, $pick, $now, $s, &$said) {
         $u = $db->row('SELECT `userid`, `username`, `level`, `gang`, `money`, `energy`, `brave`, `jail`, `hospital`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $me = living_lock($userid, $now);                       // before the visits, as living_flush() does
         $c = folk_waiting($userid, $now, true);
         if ($u === null || $c === null || (int)$c['id'] !== $id) {
             return false;
@@ -263,7 +264,6 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
             $said = play_outcome('info', 'Say that again', 'That was not one of the choices.');
             return false;
         }
-        $me = living_lock($userid, $now);
         $level = (int)$u['level'];
         $o = folk_choice($choice, folk_who($userid, $level, (int)$u['gang'], $me), folk_has($u), $c);
         if (!$o['can']) {
@@ -350,6 +350,7 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
         $said = play_outcome($bad ? 'lose' : 'win', $o['say'], folk_say($text ?: 'Nothing comes of it.', $c) . living_moved_html($moved), $gains);
         return true;
     });
+    unset($GLOBALS['mcc_living_me'][$userid]);
     return $said;
 }
 

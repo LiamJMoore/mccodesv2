@@ -622,7 +622,8 @@ function living_settle(?int $now = null): int
     $today = living_day($now);
     $moved = 0;
     $db->transaction(function () use ($db, $today, &$moved, &$set) {
-        $db->run('INSERT IGNORE INTO `v4_living` (`id`, `day`, `state`) VALUES (1, 0, \'\')');
+        // not INSERT IGNORE: that shares the row, and two sharers who both want it to themselves wait for each other for ever
+        $db->run('INSERT INTO `v4_living` (`id`, `day`, `state`) VALUES (1, 0, \'\') ON DUPLICATE KEY UPDATE `id` = `id`');
         $row = $db->row('SELECT `day`, `state` FROM `v4_living` WHERE `id` = 1 FOR UPDATE');
         $s = living_unpack((string)$row['state']);
         $cities = [];
@@ -772,7 +773,7 @@ function living_word(float $v): string
 function living_lock(int $userid, int $now): array
 {
     global $db;
-    $db->run("INSERT IGNORE INTO `v4_standing` (`userid`, `at`, `last`, `today`, `recent`, `marks`) VALUES (?, ?, ?, '', '', '')", [$userid, $now, $now]);
+    $db->run("INSERT INTO `v4_standing` (`userid`, `at`, `last`, `today`, `recent`, `marks`) VALUES (?, ?, ?, '', '', '') ON DUPLICATE KEY UPDATE `userid` = `userid`", [$userid, $now, $now]);
     return living_row($db->row('SELECT * FROM `v4_standing` WHERE `userid` = ? FOR UPDATE', [$userid]), $now);
 }
 
@@ -944,7 +945,11 @@ function living_where(int $userid): int
             }
             $asked = -1000000;
         }
-        $kept[$userid] ??= $asked < 0 ? 0 : (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$userid], 0);
+        if (!isset($kept[$userid])) {                                        // where they are and where they stand, in one read
+            $r = $db->row('SELECT `s`.*, `u`.`location` FROM `users` AS `u` LEFT JOIN `v4_standing` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid]);
+            $kept[$userid] = (int)($r['location'] ?? 0);
+            $GLOBALS['mcc_living_me'][$userid] ??= living_row(isset($r['userid']) ? $r : null, time());
+        }
     }
     return $kept[$userid];
 }
@@ -982,7 +987,7 @@ function living_bonus(int $userid, string $kind): int
         return 0;
     }
     $s = living_state();
-    if (in_array($kind, ['gym_gain', 'mug_pay', 'hospital_time'], true) && !$s['laws'] && $kind !== 'hospital_time') {
+    if (in_array($kind, ['gym_gain', 'mug_pay'], true) && !$s['laws']) {
         return 0;                                          // only a law can touch these
     }
     $city = living_where($userid);

@@ -72,7 +72,7 @@ if ($f !== '') {
 
     // what can be done about it today
     $job = living_job($s, $f, $v, $level);
-    $token = request_csrf_code('dossier');
+    $token = living_token();
     echo "<div class='lv-do'>";
     if ($held && $band !== null && $band <= 1 && !isset($me['today']['favour'])) {
         echo "<div><b>Call in a favour</b><p>" . ($band === 0 ? 'They will have you out tonight.' : 'They can make half of it go away.') . ' It costs ' . MCC_STANDING_FAVOUR . ' points of what they think of you.</p>' . play_form('dossier.php?f=' . $f, 'dossier', '<button>Ask them</button>', ['do' => 'favour', 'power' => $f], '', $token) . '</div>';

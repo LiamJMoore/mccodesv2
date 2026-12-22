@@ -29,8 +29,8 @@
 .lv-caller form{margin:0}.lv-caller li button{width:100%;text-align:left;justify-content:flex-start;min-height:44px;background:#1B1916;color:#F1EDE2!important;box-shadow:none}
 .lv-caller li button:hover{background:#3A352C}
 .lv-caller li button:disabled{background:#D8CFB9;color:#6A6252!important}
-.lv-caller .terms{margin:0;font-size:14px;color:#3D382E}.lv-caller .quiet{color:#5F584A}
-.lv-caller .up{color:#17603D}.lv-caller .down{color:#97271F}
+.lv .lv-caller .terms{margin:0;font-size:14px;color:#3D382E}.lv .lv-caller .terms b{color:#1B1916}.lv .lv-caller .quiet{color:#5F584A}
+.lv .lv-caller .up{color:#17603D}.lv .lv-caller .down{color:#97271F}
 .terms .up,.terms .down{white-space:nowrap;margin-left:6px;font-weight:600}
 .terms .ic{margin-right:3px}
 
