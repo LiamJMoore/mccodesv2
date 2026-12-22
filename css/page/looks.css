@@ -4,19 +4,20 @@
 .look-tabs a{display:flex;align-items:center;min-height:44px;padding:0 14px;color:var(--mute);font-weight:600;text-decoration:none;border-radius:var(--r2) var(--r2) 0 0}
 .look-tabs a:hover{color:var(--ink);background:var(--card2)}
 .look-tabs a.on{color:var(--on-gold);background:var(--acc)}
-.marks{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:0 0 18px;padding:12px 16px;background:var(--card);border-radius:var(--r)}
+.marks{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:0 0 18px;padding:12px 16px;background:var(--card2);border-radius:var(--r)}
 .marks ul{margin:0;padding:0;list-style:none}
 .studio{display:grid;grid-template-columns:minmax(280px,420px) minmax(0,1fr);gap:28px;align-items:start}
 .mirror{position:sticky;top:16px}
 .mirror>img{display:block;width:100%;height:auto;border-radius:var(--r);background:var(--card2)}
-.mirror .tall{aspect-ratio:400/640;max-height:62vh;object-fit:cover;object-position:50% 0}
+.mirror .tall{width:min(100%,46vh);min-width:260px;margin:0 auto}
 .sizes{display:flex;gap:12px;align-items:center;margin:12px 0}
 .sizes p{margin:0;color:var(--mute)}
 .sizes img{flex:none;border-radius:var(--r2)}
 .mirror .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .mirror .do button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;height:auto;margin:0}
-.mirror .main{flex:1 1 150px;font-size:17px}
-.js .no-js{display:none}
+.mirror .chief{flex:1 1 150px;font-size:17px}
+.js .mirror .do .no-js{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .choices details{border-top:1px solid var(--line2)}
 .choices details:last-child{border-bottom:1px solid var(--line2)}
 .choices summary{display:flex;gap:10px;align-items:baseline;min-height:52px;padding:13px 2px;cursor:pointer;font:900 21px/1.2 var(--disp);color:var(--ink)}
@@ -49,7 +50,7 @@
 .swatches span{display:block;padding:6px 0 0}
 .swatches input:checked~i{outline-color:var(--acc)}
 .swatches input:checked~span{color:var(--ink);font-weight:600}
-.reads{margin-top:14px;padding:14px 16px;background:var(--card);border-radius:var(--r)}
+.reads{margin-top:14px;padding:14px 16px;background:var(--card2);border-radius:var(--r)}
 .reads h4{margin:0 0 6px}
 .reads p{margin:2px 0 8px}
 .fx{margin:0 0 10px;padding:0;list-style:none}
@@ -85,12 +86,13 @@
 .gift .row{flex-direction:column}
 .gift input{min-height:42px}
 @media(max-width:900px){
-  .studio{grid-template-columns:minmax(0,1fr);gap:16px}
+  .page{overflow:visible}                 /* or the mirror would scroll away with the drawers */
+  .studio{display:flex;flex-direction:column;align-items:stretch;gap:16px}
   .mirror{position:static;display:contents}
-  .mirror>img{position:sticky;top:104px;z-index:3;width:min(56vw,230px);margin:0 auto;box-shadow:0 0 0 6px var(--bg)}
-  .mirror .tall{width:min(48vw,190px);max-height:none}
+  .mirror>img{position:sticky;top:92px;z-index:3;width:34vw;margin:0 auto;box-shadow:0 0 0 100vmax var(--card);clip-path:inset(-8px calc(13px - 33vw) -8px calc(13px - 33vw))}
+  .mirror .tall{width:34vw;min-width:0}
   .mirror .sizes{margin:0}
-  .mirror .do{order:5;position:sticky;bottom:64px;z-index:3;margin:0;padding:10px 0;background:var(--bg)}
+  .mirror .do{order:5;position:sticky;bottom:64px;z-index:3;margin:0;padding:10px 0;background:var(--card)}
   .choices{order:4}.reads{order:6}
   .window{grid-template-columns:minmax(0,1fr)}
   .look-tabs a{padding:0 10px}

@@ -370,20 +370,21 @@ function photo_svg(array $people, string $place, string $print = 'colour'): stri
 {
     $people = array_slice(array_values(array_filter($people, 'is_array')), 0, 6);
     $n = count($people);
-    $rows = $n > 3 ? [array_slice($people, intdiv($n + 1, 2)), array_slice($people, 0, intdiv($n + 1, 2))] : [$people];
+    $rows = $n > 4 ? [array_slice($people, $n - 2), array_slice($people, 0, $n - 2)] : [$people];       // five or six: two stand behind, in the gaps
     $o = '';
     $i = 0;
     foreach ($rows as $row => $line) {
         $front = $row === count($rows) - 1;
         $m = count($line);
-        $size = count($rows) > 1 ? ($front ? .47 : .42) : [1 => .62, 2 => .58, 3 => .5][max(1, $m)];
-        $step = min(176, 330 / max(1, $m));
-        $order = $m > 2 ? [1, 0, 2] : range(0, max(0, $m - 1));                 // the one who called them in goes in the middle
+        $size = count($rows) > 1 ? ($front ? .4 : .38) : [1 => .62, 2 => .58, 3 => .5, 4 => .43][max(1, $m)];
+        $step = count($rows) > 1 ? ($n === 6 ? ($front ? 108 : 216) : 144) : [1 => 0, 2 => 165, 3 => 122, 4 => 106][max(1, $m)];
+        $order = $m > 2 && $front ? array_slice([2, 0, 1, 3], 0, $m) : range(0, max(0, $m - 1));            // whoever called them in goes in the middle
         foreach ($m === 0 ? [] : $order as $k => $who) {
             $x = 240 + ($k - ($m - 1) / 2) * $step - 240 * $size;
-            $y = 316 - 480 * $size + ($front ? 12 : -74) + ($k % 2 ? -6 : 5);
+            $y = 316 - 480 * $size + ($front ? 14 : -78) + ($k % 2 ? -7 : 5);
             $p = person_clean($line[$who]);
-            $o .= ($front ? '' : px_path('M' . round($x + 90 * $size) . ' ' . round($y + 470 * $size) . 'h' . round(300 * $size) . 'v90h-' . round(300 * $size) . 'z', MCC_INK))
+            $coat = clothes_piece($p['wear']['coat'] ?? '') ?? clothes_piece('braces');
+            $o .= ($front ? '' : px_path('M' . round($x + 62 * $size) . ' ' . round($y + 474 * $size) . 'h' . round(356 * $size) . 'v90h-' . round(356 * $size) . 'z', px_mix($coat['col'][0], MCC_INK, .55)))
                 . "<g transform='translate(" . round($x, 1) . ' ' . round($y, 1) . ") scale({$size})'>" . person_bust($p, 'p' . $i++ . substr(md5(json_encode($p)), 0, 5), true) . '</g>';
         }
     }

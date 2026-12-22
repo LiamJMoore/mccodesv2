@@ -120,7 +120,7 @@ if ($at === 'face') {
     $o = "<div class='mirror'><img id='mirror' src='{$bust($code)}' width='420' height='420' alt='You, as you would look' data-code='{$code}' data-was='" . person_encode($me) . "' /><div class='sizes'><img class='small' src='{$bust($code)}' width='48' height='48' alt='' /><p>"
         . ($made ? ($wet > 0 ? 'The paint is wet for ' . max(1, (int)ceil($wet / 3600)) . ' more hours. Changes are free until it dries.' : "<span id='bill' data-prices='" . e((string)json_encode(array_combine(array_keys(MCC_LOOK_TRADES), array_map(fn (string $t): array => [MCC_LOOK_TRADES[$t][0], look_price($t, (int)$ir['level'])], array_keys(MCC_LOOK_TRADES))))) . "'>"
             . ($bill ? implode('. ', array_map(fn (string $t): string => MCC_LOOK_TRADES[$t][0] . ': ' . money_formatter($bill[$t]), array_keys($bill))) : 'You pay for what you change.') . '</span>') : 'Anybody can be anybody. The first face is free, and so is changing your mind for a day.')
-        . "</p></div><div class='do'><button name='do' value='save' class='main'>" . ($made ? 'Have it done' : 'This is me') . "</button><button name='do' value='try' class='ghost no-js'>Look in the mirror</button><button name='do' value='random' class='ghost' id='somebody' formnovalidate>Somebody else</button></div></div><div class='choices'>";
+        . "</p></div><div class='do'><button name='do' value='save' class='chief'>" . ($made ? 'Have it done' : 'This is me') . "</button><button name='do' value='try' class='ghost no-js'>Look in the mirror</button><button name='do' value='random' class='ghost' id='somebody' formnovalidate>Somebody else</button></div></div><div class='choices'>";
     foreach ($groups as $g => [$title, $traits]) {
         $o .= "<details id='g-{$g}'" . ($g === 'hair' ? ' open' : '') . "><summary>{$title}</summary>";
         foreach ($traits as $k) {
@@ -158,7 +158,7 @@ if ($at === 'clothes') {
     }
     $sum = look_sum($me['wear']);
     $said_air = $sum['air'] === '' ? "<b>Nothing in particular</b><p>Clothes start to say something at " . MCC_LOOK_ENOUGH . ' points of one kind, if no other kind has as many.</p>' : '<b>' . MCC_LOOK_AIRS[$sum['air']][0] . '</b><p>' . MCC_LOOK_AIRS[$sum['air']][1] . '</p>' . $airs($sum['air']);
-    $o = "<div class='mirror'><img id='mirror' class='tall' src='{$full($code)}' width='400' height='640' alt='You, at full length' data-code='{$code}' data-full='1' data-pose='{$pose}' data-place='{$place}' /><div class='do'><button name='do' value='dress' class='main'>Put it on</button></div>
+    $o = "<div class='mirror'><img id='mirror' class='tall' src='{$full($code)}' width='400' height='640' alt='You, at full length' data-code='{$code}' data-full='1' data-pose='{$pose}' data-place='{$place}' /><div class='do'><button name='do' value='dress' class='chief'>Put it on</button></div>
 <section class='reads'><h4>How you are taken</h4>{$said_air}<dl id='points' data-enough='" . MCC_LOOK_ENOUGH . "'>";
     foreach (MCC_LOOK_AIRS as $a => [$name]) {
         $o .= "<div data-air='{$a}'><dt>{$name}</dt><dd>{$sum['points'][$a]}</dd></div>";
@@ -169,7 +169,7 @@ if ($at === 'clothes') {
         $on = $me['wear'][$slot] ?? '';
         $low = in_array($slot, ['legs', 'shoes', 'hand'], true);
         $img = fn (string $c): string => $low ? "<img class='low" . ($slot === 'hand' ? ' mid' : '') . "' src='art.php?k=try&amp;f=1&amp;c={$c}&amp;pose=hip&amp;place=plain&amp;v=" . MCC_PERSON_ART . "' width='84' height='134' alt='' loading='lazy' />" : "<img src='{$bust($c)}' width='84' height='84' alt='' loading='lazy' />";
-        $o .= "<details id='s-{$slot}'" . ($slot === 'coat' ? ' open' : '') . "><summary>{$label} <small>" . ($on !== '' ? MCC_CLOTHES[$on][1] : ($slot === 'coat' ? 'Shirt and braces' : 'Nothing')) . "</small></summary><fieldset data-at='{$spot[$slot]}' data-slot='{$slot}'><legend class='sr'>{$label}</legend><div class='faces'>";
+        $o .= "<details id='s-{$slot}'" . ($slot === 'coat' ? ' open' : '') . "><summary>{$label} <small>" . ($on !== '' ? MCC_CLOTHES[$on][1] : ($slot === 'coat' ? 'Shirt and braces' : (in_array($slot, ['legs', 'shoes'], true) ? 'To match' : 'Nothing'))) . "</small></summary><fieldset data-at='{$spot[$slot]}' data-slot='{$slot}'><legend class='sr'>{$label}</legend><div class='faces'>";
         $o .= $slot === 'coat' ? '' : "<label><input type='radio' name='{$slot}' value='' data-c='__'" . ($on === '' ? ' checked' : '') . " /><span class='img'>{$img($put($code, $slot, '__'))}</span><span>" . ($low && $slot !== 'hand' ? 'Whatever goes with it' : 'Nothing') . '</span></label>';
         foreach ($have as $p) {
             $c = MCC_CLOTHES[$p];

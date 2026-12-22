@@ -144,6 +144,7 @@ function fight_plate(string $side, int $userid, string $name, array $kit, int $h
  */
 function fight_ring(array $f, string $mine, string $theirs, bool $played = false): string
 {
+    looks_prime([$f['attacker'], $f['defender']]);
     $last = $played ? array_values(array_filter($f['log'], fn ($b) => $b['turn'] === $f['turn'])) : [];
     $from = ['a' => null, 'd' => null];
     foreach ($last as $b) {
