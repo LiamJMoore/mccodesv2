@@ -40,7 +40,7 @@ match (true) {
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };
 
-function gang_get(int $id): ?array
+function staff_gang_get(int $id): ?array
 {
     global $db;
     return $id > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$id]) : null;
@@ -66,7 +66,7 @@ function admin_gang_record(): void
     global $db;
     $said = $card = '';
     if (staff_sent('staff_gangs_record', $said)) {
-        $g      = gang_get(in_int('gang', 0, $_POST));
+        $g      = staff_gang_get(in_int('gang', 0, $_POST));
         $reason = gang_reason();
         if ($g === null || $reason === '') {
             $said = staff_error($g === null ? 'There is no such gang.' : 'Say why you are looking.');
@@ -128,7 +128,7 @@ function admin_gang_wars(): void
     if (staff_sent('staff_gangs_wardelete', $said)) {
         $id = in_int('war');
         $r  = $db->row("{$sql} WHERE `w`.`warID` = ?", [$id]);
-        if ($r !== null && $db->exec('DELETE FROM `gangwars` WHERE `warID` = ?', [$id]) === 1) {
+        if ($r !== null && gang_war_call_off($id)) {
             staff_log("Deleted war ID {$id} ({$r['declarer']} [{$r['drespect']} respect] vs. {$r['defender']} [{$r['frespect']} respect])");
             $said = staff_done('War called off.');
         } else {
@@ -157,7 +157,7 @@ function gang_tabs(int $id, string $on = ''): string
 
 function admin_gang_edit_begin(string $said = ''): void
 {
-    $g = gang_get(in_int('gang'));
+    $g = staff_gang_get(in_int('gang'));
     if ($g !== null && $said === '') {
         echo staff_page_head('Editing ' . html_entity_decode((string)$g['gangNAME'], ENT_QUOTES, 'ISO-8859-1'), 'Choose what to change.') . gang_tabs((int)$g['gangID']) . "<p><a href='staff_gangs.php?action=gedit'>Edit another gang</a></p>";
         return;
@@ -182,7 +182,7 @@ function gang_value(string $kind, string $typed, int $gang): string|int|null
     };
 }
 
-function gang_plain(string $text): string
+function staff_gang_plain(string $text): string
 {
     return trim(str_replace(["\r\n", "\r"], "\n", $text));
 }
@@ -203,9 +203,9 @@ function gang_save(string $action, int $id): string
             if (!is_string($_POST[$name] ?? null)) {
                 continue;
             }
-            $typed = gang_plain($_POST[$name]);
-            $has   = gang_plain((string)$now[$col]);
-            $was   = is_string($_POST["was_{$name}"] ?? null) ? gang_plain($_POST["was_{$name}"]) : $has;
+            $typed = staff_gang_plain($_POST[$name]);
+            $has   = staff_gang_plain((string)$now[$col]);
+            $was   = is_string($_POST["was_{$name}"] ?? null) ? staff_gang_plain($_POST["was_{$name}"]) : $has;
             if ($typed === $was || $typed === $has) {
                 continue;
             }
@@ -236,7 +236,7 @@ function admin_gang_edit(string $action): void
     global $db;
     $id   = in_int('gang');
     $said = '';
-    if (gang_get($id) === null) {
+    if (staff_gang_get($id) === null) {
         admin_gang_edit_begin(staff_error('There is no such gang.'));
         return;
     }
@@ -244,12 +244,12 @@ function admin_gang_edit(string $action): void
     if (staff_sent("staff_{$action}", $said)) {
         $said = gang_save($action, $id);
     }
-    $g       = gang_get($id);
+    $g       = staff_gang_get($id);
     $form    = '';
     $hidden  = [];
     $members = array_column($action === 'gedit_staff' ? $db->all('SELECT `userid`, `username` FROM `users` WHERE `gang` = ? ORDER BY `username`', [$id]) : [], 'username', 'userid');
     foreach ($fields as $name => [$col, $label, $kind]) {
-        $value = gang_plain((string)$g[$col]);
+        $value = staff_gang_plain((string)$g[$col]);
         $hidden["was_{$name}"] = $value;
         $form .= match ($kind) {
             'long' => staff_field($label, $name, $value, 'textarea'),

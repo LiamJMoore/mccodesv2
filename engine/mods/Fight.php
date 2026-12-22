@@ -206,6 +206,7 @@ function fight_fighters(array $ids, bool $lock = false): array
                        FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` IN ({$in}) ORDER BY `u`.`userid`" . ($lock ? ' FOR UPDATE' : ''), $ids) as $r) {
         $out[(int)$r['userid']] = $r;
     }
+    $out = armoury_arm($out);          // what their gang has lent them is in their hands
     $gear = fight_items(array_merge(array_column($out, 'equip_primary'), array_column($out, 'equip_secondary'), array_column($out, 'equip_armor')));
     foreach ($out as $id => $r) {
         $weapons = [];
@@ -431,6 +432,7 @@ function fight_lose(array $f, array $me, array $them): array
         $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]);
         $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + 1 WHERE `gangID` = ?', [(int)$them['gang']]);
         $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - 1 WHERE `gangID` = ?', [(int)$me['gang']]);
+        gang_war_hit((int)$them['gang'], (int)$me['gang'], $f['defender'], $f['attacker'], $f['city'], MCC_WAR_HELD);
         $f['respect'] = -1;
     }
     return $f;

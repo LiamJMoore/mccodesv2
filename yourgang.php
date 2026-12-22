@@ -2,6 +2,7 @@
 declare(strict_types=1);
 /**
  * MCCodes engine v4: your gang. What the gang can do is in engine/mods/Gang.php; this page shows it and takes the orders.
+ * The rooms that came with the headquarters are in engine/mods/GangView.php.
  *
  * The addresses are the ones v2 used (?action=members, ?action=staff&act2=vault), so old links still open the right
  * room, and each form posts to the address v2's form did.
@@ -9,31 +10,50 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 
-/** Every order: its key (action, or act2 in the staff room) => [address, token id, who may give it, what carries it out]. */
+/** Every order: its key (action, or act2 in the staff room) => [address, token id, what it takes (as for gang_can()), what carries it out]. */
 const YG_ORDERS = [
     'donate2' => ['action=donate2', 'yourgang_donate', 'member', 'yg_do_donate'],
     'leave' => ['action=leave', 'yourgang_leave', 'member', 'yg_do_leave'],
-    'kick' => ['action=kick', 'yourgang_kickuser', 'staff', 'yg_do_kick'],
-    'apps' => ['action=staff&act2=apps', 'yourgang_staff_apps', 'staff', 'yg_do_apps'],
-    'vault' => ['action=staff&act2=vault', 'yourgang_staff_vault', 'staff', 'yg_do_pay'],
-    'masspayment' => ['action=staff&act2=masspayment', 'yourgang_staff_masspayment', 'staff', 'yg_do_pay_all'],
-    'upgrade' => ['action=staff&act2=upgrade', 'yourgang_staff_capacity', 'staff', 'yg_do_room'],
+    'kick' => ['action=kick', 'yourgang_kickuser', 'kick', 'yg_do_kick'],
+    'apps' => ['action=staff&act2=apps', 'yourgang_staff_apps', 'invite', 'yg_do_apps'],
+    'vault' => ['action=staff&act2=vault', 'yourgang_staff_vault', 'vault', 'yg_do_pay'],
+    'masspayment' => ['action=staff&act2=masspayment', 'yourgang_staff_masspayment', 'vault', 'yg_do_pay_all'],
+    'upgrade' => ['action=staff&act2=upgrade', 'yourgang_staff_capacity', 'build', 'yg_do_room'],
     'vicepres' => ['action=staff&act2=vicepres', 'gang_staff_vicepres', 'staff', 'yg_do_vice'],
-    'crimes' => ['action=staff&act2=crimes', 'yourgang_staff_orgcrimes', 'staff', 'yg_do_job'],
+    'crimes' => ['action=staff&act2=crimes', 'yourgang_staff_orgcrimes', 'jobs', 'yg_do_job'],
     'pres' => ['action=staff&act2=pres', 'yourgang_staff_president', 'president', 'yg_do_president'],
-    'declare' => ['action=staff&act2=declare', 'yourgang_staff_declare', 'president', 'yg_do_declare'],
-    'surrender' => ['action=staff&act2=surrender', 'yourgang_staff_surrender', 'president', 'yg_do_surrender'],
-    'viewsurrenders' => ['action=staff&act2=viewsurrenders', 'yourgang_staff_acceptsurrender', 'president', 'yg_do_answer'],
+    'declare' => ['action=staff&act2=declare', 'yourgang_staff_declare', 'war', 'yg_do_declare'],
+    'surrender' => ['action=staff&act2=surrender', 'yourgang_staff_surrender', 'war', 'yg_do_surrender'],
+    'viewsurrenders' => ['action=staff&act2=viewsurrenders', 'yourgang_staff_acceptsurrender', 'war', 'yg_do_answer'],
     'massmailer' => ['action=staff&act2=massmailer', 'yourgang_staff_massmailer', 'president', 'yg_do_letter'],
     'desc' => ['action=staff&act2=desc', 'yourgang_staff_desc', 'president', 'yg_do_desc'],
-    'ament' => ['action=staff&act2=ament', 'yourgang_staff_ament', 'president', 'yg_do_ament'],
+    'ament' => ['action=staff&act2=ament', 'yourgang_staff_ament', 'board', 'yg_do_ament'],
     'name' => ['action=staff&act2=name', 'yourgang_staff_name', 'president', 'yg_do_name'],
     'tag' => ['action=staff&act2=tag', 'yourgang_staff_tag', 'president', 'yg_do_tag'],
     'disband' => ['action=staff&act2=disband', 'yourgang_staff_disband', 'president', 'yg_do_disband'],
+    'shift' => ['action=shift', 'yourgang_shift', 'member', 'yg_do_shift'],
+    'goods' => ['action=goods', 'yourgang_goods', 'member', 'yg_do_goods'],
+    'works_start' => ['action=works_start', 'yourgang_works', 'build', 'yg_do_works'],
+    'works_stop' => ['action=works_stop', 'yourgang_works_stop', 'build', 'yg_do_works_stop'],
+    'knock' => ['action=knock', 'yourgang_knock', 'build', 'yg_do_knock'],
+    'arm_put' => ['action=arm_put', 'yourgang_arm_put', 'member', 'yg_do_arm_put'],
+    'borrow' => ['action=borrow', 'yourgang_borrow', 'member', 'yg_do_borrow'],
+    'loan_end' => ['action=loan_end', 'yourgang_loan_end', 'member', 'yg_do_loan_end'],
+    'dose' => ['action=dose', 'yourgang_dose', 'member', 'yg_do_dose'],
+    'arm_give' => ['action=arm_give', 'yourgang_arm_give', 'armoury', 'yg_do_arm_give'],
+    'meet' => ['action=staff&act2=meet', 'yourgang_staff_meet', 'war', 'yg_do_meet'],
+    'rank_save' => ['action=staff&act2=rank_save', 'yourgang_staff_rank', 'president', 'yg_do_rank'],
+    'rank_drop' => ['action=staff&act2=rank_drop', 'yourgang_staff_rank_drop', 'president', 'yg_do_rank_drop'],
+    'rank_give' => ['action=staff&act2=rank_give', 'yourgang_staff_rank_give', 'president', 'yg_do_rank_give'],
+    'emblem' => ['action=staff&act2=emblem', 'yourgang_staff_emblem', 'president', 'yg_do_emblem'],
+    'open' => ['action=staff&act2=open', 'yourgang_staff_open', 'president', 'yg_do_open'],
 ];
 /** Which room each address opens. */
 const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
-    'warview' => 'war', 'declare' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log',
+    'warview' => 'war', 'declare' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log', 'meet' => 'war', 'ladder' => 'ladder',
+    'building' => 'building', 'shift' => 'building', 'goods' => 'building', 'works_start' => 'building', 'works_stop' => 'building', 'knock' => 'building',
+    'armoury' => 'armoury', 'arm_put' => 'armoury', 'borrow' => 'armoury', 'loan_end' => 'armoury', 'dose' => 'armoury', 'arm_give' => 'armoury',
+    'rank_save' => 'run', 'rank_drop' => 'run', 'rank_give' => 'run', 'emblem' => 'run', 'open' => 'run',
     'staff' => 'run', 'idx' => 'run', 'vicepres' => 'run', 'pres' => 'run', 'massmailer' => 'run', 'desc' => 'run', 'ament' => 'run', 'name' => 'run', 'tag' => 'run', 'disband' => 'run'];
 
 $gang = gang_get((int)$ir['gang']);
@@ -55,8 +75,8 @@ if ($key === 'forums') {
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset(YG_ORDERS[$key])) {
     [, $token, $need, $do] = YG_ORDERS[$key];
-    if (!gang_may(gang_role($gang, $userid), $need)) {
-        $said = play_outcome('info', 'Not your call', $need === 'president' ? 'Only the president gives that order.' : 'Only the president and the vice-president give that order.');
+    if (!gang_can(gang_powers($gang, $userid), $need)) {
+        $said = play_outcome('info', 'Not your call', e(gang_no($need)));
     } elseif (!verify_csrf_code($token, in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } else {
@@ -69,25 +89,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset(YG_ORDERS[$key])) {
     }
 }
 
-$room = YG_ROOMS[$key] ?? 'home';
-$role = gang_role($gang, $userid);
-if ($role === 'member' && $said === '' && isset(YG_ORDERS[$key]) && YG_ORDERS[$key][2] !== 'member' || $room === 'run' && $role === 'member') {
-    $said = $said ?: play_outcome('info', 'That door is locked', 'The back room is for the president and the vice-president.');
-    $room = $room === 'run' ? 'home' : $room;
+$gid = (int)$gang['gangID'];
+ladder_tick();
+if (gang_week_turn($gang)) {
+    $gang = gang_get($gid);
 }
-$wars = gang_wars((int)$gang['gangID']);
-$members = gang_members((int)$gang['gangID']);
-$waiting = gang_may($role, 'staff') ? (int)$db->value('SELECT COUNT(*) FROM `applications` WHERE `appGANG` = ?', [(int)$gang['gangID']], 0) : 0;
+$wars = gang_wars($gid);
+if (array_filter($wars, fn (array $w): bool => $w['ends'] > 0 && $w['ends'] <= time())) {
+    gang_wars_settle([$gid]);
+    [$wars, $gang] = [gang_wars($gid), gang_get($gid)];
+}
+$members = gang_members($gid);
+$me = array_column($members, null, 'userid')[$userid] ?? null;
+$powers = gang_powers($gang, $userid, $me === null || $me['rank'] === null ? null : ['id' => $me['rank'], 'name' => $me['rank_name'], 'can' => $me['can'], 'money' => $me['rank_money'], 'crystals' => $me['rank_crystals']]);
+$role = $powers['role'];
+$room = YG_ROOMS[$key] ?? 'home';
+$back = $role !== 'member' || gang_can($powers, 'board');            // who has something to do in the back room
+if ($said === '' && isset(YG_ORDERS[$key]) && !gang_can($powers, YG_ORDERS[$key][2])) {
+    $said = play_outcome('info', 'That door is locked', e(gang_no(YG_ORDERS[$key][2])));
+}
+if ($room === 'run' && !$back) {
+    $said = $said ?: play_outcome('info', 'That door is locked', 'The back room is for the president and the vice-president.');
+    $room = 'home';
+}
+$board = gang_board($gid);
+$y = ['gang' => $gang, 'role' => $role, 'powers' => $powers, 'members' => $members, 'wars' => $wars, 'board' => $board, 'level' => gang_level((int)$gang['xp'] + array_sum(array_column($board, 'points')))];
+$waiting = gang_can($powers, 'invite') ? (int)$gang['asking'] : 0;
 
-echo "<div class='yg'>" . yg_head($gang, $role, $members) . yg_tabs($room, $role, $wars, $waiting) . $said;
+echo "<div class='yg'>" . yg_head($y) . yg_tabs($room, $powers, $wars, $waiting, $back) . $said;
 match ($room) {
-    'members' => yg_members($gang, $role, $members, $waiting, $key),
-    'vault' => yg_vault($gang, $role, $members),
-    'war' => yg_war($gang, $role, $wars),
-    'jobs' => yg_jobs($gang, $role, count($members)),
+    'building' => yg_building($y, in_choice('room', array_keys(MCC_HQ_ROOMS), '', $_GET)),
+    'armoury' => yg_armoury($y),
+    'members' => yg_members($y, $waiting, $key),
+    'vault' => yg_vault($y),
+    'war' => yg_war($y),
+    'ladder' => yg_ladder($y),
+    'jobs' => yg_jobs($gang, gang_can($powers, 'jobs'), count($members)),
     'log' => yg_log($gang, $key),
-    'run' => yg_run($gang, $role, $members),
-    default => yg_home($gang, $members, $wars),
+    'run' => yg_run($y),
+    default => yg_home($y),
 };
 echo '</div>';
 $h->endpage();
@@ -119,23 +159,24 @@ function yg_said(array $r, string $title, string $html, string $tone = 'win', ar
     return $r['ok'] ? play_outcome($tone, $title, $html, $gains) : play_outcome('info', 'No deal', e($r['why']));
 }
 
-function yg_head(array $g, string $role, array $members): string
+function yg_head(array $y): string
 {
+    [$g, $role, $members, [$level, $into, $takes]] = [$y['gang'], $y['role'], $y['members'], $y['level']];
     $name = gang_plain($g['gangNAME']);
     $tag = gang_plain($g['gangPREF']);
     $here = count(array_filter($members, 'yg_is_here'));
     return "<header class='yg-head'>" . gang_crest((int)$g['gangID'], $name, $tag, 84) . '<div><h3>' . e($name) . ($tag !== '' ? " <span class='yg-tag'>" . e($tag) . '</span>' : '') . "</h3>
-<p class='yg-you'>You are " . ['president' => 'the president', 'vice' => 'the vice-president', 'member' => 'a member'][$role] . ". {$here} of " . count($members) . " here now.</p>
-<dl class='facts'><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
+<p class='yg-you'>You are " . ['president' => 'the president', 'vice' => 'the vice-president', 'member' => $y['powers']['rank'] !== null ? 'in it as ' . e($y['powers']['rank']['name']) : 'a member'][$role] . ". {$here} of " . count($members) . " here now.</p>
+<dl class='facts'><div title='" . number_format($into) . ' of ' . number_format($takes) . " points to the next'><dt>Gang level</dt><dd>{$level}</dd></div><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
         . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></header>';
 }
 
-function yg_tabs(string $room, string $role, array $wars, int $waiting): string
+function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back): string
 {
     $offers = count(array_filter($wars, fn (array $w): bool => $w['offered'] !== null));
-    $tabs = ['home' => ['yourgang.php', 'Home', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
-        'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && $role === 'president' ? 'offer' : (string)(count($wars) ?: '')], 'jobs' => ['yourgang.php?action=crimes', 'Jobs', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
-    if ($role !== 'member') {
+    $tabs = ['home' => ['yourgang.php', 'Home', ''], 'building' => ['yourgang.php?action=building', 'Building', ''], 'armoury' => ['yourgang.php?action=armoury', 'Armoury', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
+        'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && gang_can($powers, 'war') ? 'offer' : (string)(count($wars) ?: '')], 'ladder' => ['yourgang.php?action=ladder', 'Ladder', ''], 'jobs' => ['yourgang.php?action=crimes', 'Jobs', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
+    if ($back) {
         $tabs['run'] = ['yourgang.php?action=staff', 'Back room', ''];
     }
     $out = "<nav class='tabs' aria-label='Gang'>";
@@ -146,32 +187,6 @@ function yg_tabs(string $room, string $role, array $wars, int $waiting): string
 }
 
 /* ---- the rooms ---- */
-
-function yg_home(array $g, array $members, array $wars): void
-{
-    $gid = (int)$g['gangID'];
-    $words = gang_text($g['gangAMENT']);
-    echo "<div class='yg-home'><div><section class='yg-note'><h4>On the wall</h4><p>" . ($words !== '' ? $words : "<span class='quiet'>Nobody has pinned anything up.</span>") . '</p></section>
-<h4>Lately</h4>' . yg_events(gang_events($gid, 10)) . "<p><a href='yourgang.php?action=log'>The whole log</a></p></div><aside><h4>In charge</h4><ul class='yg-boss'>";
-    $by_id = array_column($members, null, 'userid');
-    foreach (['gangPRESIDENT' => 'President', 'gangVICEPRES' => 'Vice-president'] as $column => $word) {
-        $who = $column === 'gangVICEPRES' && (int)$g[$column] === (int)$g['gangPRESIDENT'] ? null : ($by_id[(int)$g[$column]] ?? null);
-        echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
-    }
-    echo '</ul><h4>War</h4>';
-    foreach (array_slice($wars, 0, 4) as $w) {
-        echo "<p class='yg-line'>" . gang_crest((int)$w['them']['gangID'], gang_plain($w['them']['gangNAME']), '', 28) . '<span>With ' . gang_link($w['them']) . '</span></p>';
-    }
-    echo $wars ? "<p><a href='yourgang.php?action=warview'>The war room</a></p>" : "<p class='quiet'>None. Enjoy it.</p>";
-    echo '<h4>The next job</h4>' . ((int)$g['gangCRIME'] > 0 && $g['ocNAME'] !== null ? yg_planning($g) : "<p class='quiet'>Nothing planned.</p>");
-    $held = [];
-    foreach (turf_standings() as $id => $c) {
-        if (($c['holder']['gang'] ?? 0) === $gid) {
-            $held[] = e($c['name']);
-        }
-    }
-    echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
-}
 
 function yg_is_here(array $m): bool
 {
@@ -186,21 +201,23 @@ function yg_seen(int $laston): string
     return "<span class='yg-seen'>" . ($laston > 0 ? 'Seen ' . notify_ago($laston) . ' ago' : 'Never seen') . '</span>';
 }
 
-function yg_members(array $g, string $role, array $members, int $waiting, string $key): void
+function yg_members(array $y, int $waiting, string $key): void
 {
-    $staff = gang_may($role, 'staff');
-    if ($staff && ($waiting > 0 || $key === 'apps')) {
+    [$g, $role, $members, $board, $powers] = [$y['gang'], $y['role'], $y['members'], $y['board'], $y['powers']];
+    if (gang_can($powers, 'invite') && ($waiting > 0 || $key === 'apps')) {
         echo '<h4>Asking to join</h4>' . yg_applications($g, count($members));
     }
-    echo "<ul class='yg-people'>";
+    // whoever has brought the most is first, and everybody's best thing is said, however small
+    usort($members, fn (array $a, array $b): int => ($board[$b['userid']]['points'] ?? 0) <=> ($board[$a['userid']]['points'] ?? 0));
+    echo "<p class='lede'>" . number_format(array_sum(array_column($board, 'points'))) . ' points between you this week. Crimes, training, missions, shifts, a dollar in the vault: ' . MCC_GANG_WEEK_CAP . " each is the most that counts.</p><ul class='yg-people'>";
     foreach ($members as $m) {
         $id = (int)$m['userid'];
         $their = gang_role($g, $id);
         $where = (int)$m['hospital'] > 0 ? 'in hospital' : ((int)$m['jail'] > 0 ? 'in jail' : 'in ' . e($m['cityname'] ?? 'the city'));
         $days = (int)$m['daysingang'];
-        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $m['username']) . '</b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : '')
-            . "<small>Level {$m['level']}, {$where}. " . ($days === 0 ? 'Joined today.' : ($days === 1 ? '1 day' : "{$days} days") . ' in the gang.') . '</small></div>' . yg_seen((int)$m['laston']);
-        if ($staff && $their !== 'president' && $id !== (int)$GLOBALS['userid']) {
+        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $m['username']) . '</b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : ($m['rank'] !== null ? " <span class='tag'>" . e($m['rank_name']) . '</span>' : ''))
+            . "<small>Level {$m['level']}, {$where}. " . ($days === 0 ? 'Joined today.' : ($days === 1 ? '1 day' : "{$days} days") . ' in the gang.') . '</small>' . (($brought = yg_brought($board, $id)) !== '' ? "<small class='yg-did'>{$brought}</small>" : '') . '</div>' . yg_seen((int)$m['laston']);
+        if (gang_can($powers, 'kick') && $their !== 'president' && ($role !== 'member' || $their === 'member' && $m['rank'] === null) && $id !== (int)$GLOBALS['userid']) {
             echo "<details class='yg-kick'><summary>Kick</summary>" . yg_form('kick', '<button class="danger">Throw ' . e($m['username']) . ' out</button>', ['ID' => $id]) . '</details>';
         }
         echo '</li>';
@@ -225,24 +242,28 @@ function yg_applications(array $g, int $count): string
     return $out !== '' ? $full . "<ul class='yg-people yg-asking'>{$out}</ul>" : "<p class='quiet'>Nobody is waiting for an answer.</p>";
 }
 
-function yg_vault(array $g, string $role, array $members): void
+function yg_vault(array $y): void
 {
     global $db, $userid;
+    [$g, $members, $powers] = [$y['gang'], $y['members'], $y['powers']];
     $me = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ?', [$userid]);
     $sum = fn (string $id): string => "<label for='{$id}-m'>Money</label><input type='text' inputmode='numeric' id='{$id}-m' name='money' placeholder='0' autocomplete='off' />
 <label for='{$id}-c'>Crystals</label><input type='text' inputmode='numeric' id='{$id}-c' name='crystals' placeholder='0' autocomplete='off' />";
     echo "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " crystals behind the door</span></p></div>
 <section><h4>Put something in</h4><p>You carry " . money_formatter((int)$me['money']) . ' and ' . number_format((int)$me['crystals']) . ' crystals. What goes in belongs to the gang.</p>' . yg_form('donate2', $sum('give') . '<button>Donate</button>', [], 'yg-fields') . '</section>';
-    if ($role !== 'member') {
+    if (gang_can($powers, 'vault')) {
         $list = '';
         foreach ($members as $m) {
             $list .= "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
         }
         $n = count($members);
-        echo '<section><h4>Pay a member</h4>' . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button class="ghost">Pay them</button>', [], 'yg-fields') . "</section>
+        $limit = $powers['money'] === null ? '' : '<p>Your rank can pay out ' . gang_sum($powers['money'], $powers['crystals']) . ' a day.</p>';
+        echo "<section><h4>Pay a member</h4>{$limit}" . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button class="ghost">Pay them</button>', [], 'yg-fields') . "</section>
 <section><h4>Pay everybody</h4><p>The same to each of the {$n}, you included. If the vault cannot cover all of them, nobody is paid.</p>"
-            . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button class='ghost'>Pay all {$n}</button>", [], 'yg-fields') . "</section>
-<section><h4>More room</h4><p>The gang holds {$g['gangCAPACITY']}. Each extra place costs " . money_formatter(MCC_GANG_ROOM_PRICE) . ' from the vault.</p>'
+            . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button class='ghost'>Pay all {$n}</button>", [], 'yg-fields') . '</section>';
+    }
+    if (gang_can($powers, 'build')) {
+        echo "<section><h4>More room</h4><p>The gang holds {$g['gangCAPACITY']}. Each extra place costs " . money_formatter(MCC_GANG_ROOM_PRICE) . ' from the vault.</p>'
             . yg_form('upgrade', "<label for='room-n'>Places</label><input type='number' id='room-n' name='membs' value='1' min='1' max='" . MCC_GANG_ROOM_AT_ONCE . "' /><button class='ghost'>Buy room</button>", [], 'yg-fields') . '</section>';
     }
     echo '</div>';
@@ -261,43 +282,6 @@ function yg_vault_door(): string
 <g stroke='#E3B53A' stroke-width='5' stroke-linecap='round'>{$spokes}</g><circle cx='60' cy='60' r='9' fill='#E3B53A'/></svg>";
 }
 
-function yg_war(array $g, string $role, array $wars): void
-{
-    $mine = (int)$g['gangRESPECT'];
-    echo $wars ? '<p class="lede">Every fight your people win against theirs takes respect from them and gives it to you. A gang with none left is finished.</p>' : '';
-    foreach ($wars as $w) {
-        $them = $w['them'];
-        $name = gang_plain($them['gangNAME']);
-        $theirs = (int)$them['gangRESPECT'];
-        $share = (int)round(100 * max(0, $mine) / max(1, max(0, $mine) + max(0, $theirs)));
-        echo "<section class='yg-battle'><div class='yg-sides'><span>" . gang_crest((int)$g['gangID'], gang_plain($g['gangNAME']), gang_plain($g['gangPREF']), 44) . '<b>' . number_format($mine) . '<small>your respect</small></b></span><h4>' . gang_link($them)
-            . '<small>' . ($w['ours'] ? 'You declared it' : 'They declared it') . ', ' . date('j M Y', $w['since']) . '</small></h4><span><b>' . number_format($theirs) . '<small>their respect</small></b>' . gang_crest((int)$them['gangID'], $name, '', 44) . "</span></div>
-<span class='bar' role='img' aria-label='You hold {$share}% of the respect in this war'><i style='--v:{$share}%'></i></span>";
-        if ($w['offered'] !== null) {
-            $words = gang_text($w['offered']['surMSG']);
-            echo "<p class='yg-offer'><b>They want to surrender.</b>" . ($words !== '' ? " &ldquo;{$words}&rdquo;" : '') . '</p>';
-            echo $role === 'president' ? yg_form('viewsurrenders', "<button name='what' value='accept'>Accept, and end the war</button><button class='ghost' name='what' value='refuse'>Fight on</button>", ['sur' => (int)$w['offered']['surID']], 'yg-row') : "<p class='quiet'>The president has to answer.</p>";
-        }
-        if ($w['sent'] !== null) {
-            echo "<p class='quiet'>You have offered to surrender. It is up to them.</p>";
-        } elseif ($role === 'president') {
-            echo "<details class='yg-give'><summary>Offer to surrender</summary>" . yg_form('surrender', "<label for='msg-{$w['id']}'>A word with it</label><input type='text' id='msg-{$w['id']}' name='msg' maxlength='200' /><button class='danger'>Offer to surrender</button>", ['war' => $w['id']], 'yg-fields') . '</details>';
-        }
-        echo '</section>';
-    }
-    if (!$wars) {
-        echo "<p class='yg-peace'>" . ui_icon('flag', 28) . '<span>You are at war with nobody.</span></p>';
-    }
-    if ($role === 'president') {
-        $list = '';
-        foreach (gang_rivals((int)$g['gangID']) as $r) {
-            $list .= "<option value='{$r['gangID']}'>" . e(gang_plain($r['gangNAME'])) . ' (' . number_format((int)$r['gangRESPECT']) . ' respect)</option>';
-        }
-        echo '<h4>Declare war</h4>' . ($list !== '' ? '<p>It lasts until one side surrenders and the other accepts, or one side has no respect left.</p>' . yg_form('declare', "<label for='war-on'>On</label><select id='war-on' name='gang'>{$list}</select><button class='danger'>Declare war</button>", [], 'yg-fields') : "<p class='quiet'>There is nobody left to declare it on.</p>");
-    }
-    echo "<p><a href='gangwars.php'>Every war in the city</a> &middot; <a href='yourgang.php?action=atklogs'>Your gang's fights</a></p>";
-}
-
 function yg_planning(array $g): string
 {
     $left = (int)$g['gangCHOURS'];
@@ -305,7 +289,7 @@ function yg_planning(array $g): string
     return '<p><b>' . e(gang_plain($g['ocNAME'])) . '</b>, ' . ($left > 0 ? $left . ($left === 1 ? ' hour' : ' hours') . ' to go' : 'any minute now') . ".</p><span class='bar' role='img' aria-label='{$done}% planned'><i style='--v:{$done}%'></i></span>";
 }
 
-function yg_jobs(array $g, string $role, int $count): void
+function yg_jobs(array $g, bool $may, int $count): void
 {
     $busy = (int)$g['gangCRIME'] > 0;
     if ($busy && $g['ocNAME'] !== null) {
@@ -319,14 +303,14 @@ function yg_jobs(array $g, string $role, int $count): void
         $can = $count >= (int)$j['ocUSERS'];
         $any = $any || $can;
         $line = '<b>' . e(gang_plain($j['ocNAME'])) . '</b><small>' . ($can ? "Takes {$j['ocUSERS']}" : "Takes {$j['ocUSERS']}, you have {$count}") . '</small><em>' . money_formatter((int)$j['ocMINMONEY']) . ' to ' . money_formatter((int)$j['ocMAXMONEY']) . '</em>';
-        $rows .= $role !== 'member' && !$busy ? "<li><label><input type='radio' name='crime' value='{$j['ocID']}' required" . ($can ? '' : ' disabled') . " /><span>{$line}</span></label></li>" : "<li><span>{$line}</span></li>";
+        $rows .= $may && !$busy ? "<li><label><input type='radio' name='crime' value='{$j['ocID']}' required" . ($can ? '' : ' disabled') . " /><span>{$line}</span></label></li>" : "<li><span>{$line}</span></li>";
     }
     if ($rows === '') {
         echo "<p class='quiet'>Nobody in the city has a job that needs a gang right now.</p>";
-    } elseif ($role !== 'member' && !$busy) {
+    } elseif ($may && !$busy) {
         echo yg_form('crimes', "<ul class='yg-jobs'>{$rows}</ul>" . ($any ? '<button>Start planning</button>' : "<p class='quiet'>You need more people for any of these.</p>"));
     } else {
-        echo "<h4>Jobs going</h4><ul class='yg-jobs'>{$rows}</ul>" . ($role === 'member' && !$busy ? "<p class='quiet'>The president or the vice-president picks one.</p>" : '');
+        echo "<h4>Jobs going</h4><ul class='yg-jobs'>{$rows}</ul>" . (!$may && !$busy ? "<p class='quiet'>The president or the vice-president picks one.</p>" : '');
     }
     $past = gang_past_jobs((int)$g['gangID']);
     if ($past) {
@@ -379,8 +363,9 @@ function yg_log(array $g, string $key): void
 }
 
 /** The back room: things done once in a while. */
-function yg_run(array $g, string $role, array $members): void
+function yg_run(array $y): void
 {
+    [$g, $role, $members] = [$y['gang'], $y['role'], $y['members']];
     $people = function (int ...$not) use ($members): string {
         $out = '';
         foreach ($members as $m) {
@@ -395,15 +380,24 @@ function yg_run(array $g, string $role, array $members): void
     $pick = fn (string $order, string $name, string $list, string $button, string $class = 'ghost'): string => $list === '' ? "<p class='quiet'>There is nobody else in the gang.</p>"
         : yg_form($order, "<label class='yg-hide' for='run-{$name}'>Member</label><select id='run-{$name}' name='{$name}'>{$list}</select><button class='{$class}'>{$button}</button>", [], 'yg-row');
     echo "<div class='yg-run'>";
+    if (gang_can($y['powers'], 'board')) {
+        echo $item('The wall', 'Everybody in the gang sees this.', $area('ament', 'ament', 'Announcement', gang_plain($g['gangAMENT']), MCC_GANG_TEXT_MAX, 'Pin it up', ''));
+    }
+    if ($role === 'member') {
+        echo '</div>';
+        return;
+    }
     if ($role === 'president') {
-        echo $item('The wall', 'Everybody in the gang sees this first.', $area('ament', 'ament', 'Announcement', gang_plain($g['gangAMENT']), MCC_GANG_TEXT_MAX, 'Pin it up', ''))
+        echo $item('Ranks', 'Give people a title and only as much say as you mean them to have.', yg_ranks($y))
+            . $item('Newcomers', 'Say you are looking, with one line on why anybody should come. New players see the gangs that are.', yg_form('open', "<label class='yg-tick'><input type='checkbox' name='open' value='1'" . ((int)$g['open'] === 1 ? ' checked' : '') . " /><span>Open to newcomers<small>They still have to ask</small></span></label><label class='yg-hide' for='run-pitch'>Your line</label><input type='text' id='run-pitch' name='pitch' value='" . e((string)$g['pitch']) . "' maxlength='" . MCC_GANG_PITCH . "' /><button class='ghost'>Save</button>", [], 'yg-stack'))
+            . $item('Emblem', 'Shown wherever the gang is. The headquarters takes its colours.', yg_emblem($g))
             . $item('A letter to everybody', 'Goes to the mailbox of every other member.', $area('massmailer', 'text', 'Letter', '', MCC_GANG_LETTER_MAX - 1, 'Send it'));
     }
     // a president who is also vice-president has nobody in the job: that is how a new gang starts, and how a vice-president is dismissed
     [$boss, $second] = [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']];
     $vice = $second === $boss ? '' : ($names[$second] ?? '');
     $choices = $people($boss, $second) . ($vice !== '' ? "<option value='{$boss}'>Nobody</option>" : '');
-    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out and start jobs.', $pick('vicepres', 'vp', $choices, 'Appoint'));
+    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out, start jobs, build, and run the armoury.', $pick('vicepres', 'vp', $choices, 'Appoint'));
     if ($role === 'president') {
         echo $item('What people outside read', 'Shown on the gang&#039;s public page, where they ask to join.', $area('desc', 'desc', 'Description', gang_plain($g['gangDESC']), MCC_GANG_TEXT_MAX, 'Save'))
             . $item('Name', 'No two gangs can share one.', $line('name', 'name', 'Name', gang_plain($g['gangNAME']), MCC_GANG_NAME[1], 'Rename'))
@@ -490,8 +484,8 @@ function yg_do_job(int $gang, int $me): string
 
 function yg_do_declare(int $gang, int $me): string
 {
-    $r = gang_declare($gang, $me, in_int('gang', 0, $_POST));
-    return yg_said($r, 'It is war', 'You have declared war on ' . e($r['name'] ?? '') . '.', 'lose');
+    $r = gang_declare($gang, $me, in_int('gang', 0, $_POST), gang_amount(in_str('stake', 20, '', $_POST)));
+    return yg_said($r, 'It is war', 'You have declared war on ' . e($r['name'] ?? '') . '.' . (($r['stake'] ?? 0) > 0 ? ' ' . money_formatter($r['stake']) . ' of the vault is on it.' : ''), 'lose');
 }
 
 function yg_do_surrender(int $gang, int $me): string
@@ -505,7 +499,7 @@ function yg_do_answer(int $gang, int $me): string
     $accept = in_choice('what', ['accept', 'refuse'], 'accept', $_POST) === 'accept';        // v2's form had no other answer
     $r = gang_answer_surrender($gang, $me, in_int('sur', 0, $_POST), $accept);
     $name = e($r['name'] ?? '');
-    return $accept ? yg_said($r, 'The war is over', "You have accepted the surrender from {$name}.") : yg_said($r, 'No mercy', "You refused {$name}. The war goes on.", 'info');
+    return $accept ? yg_said($r, 'The war is over', "You have accepted the surrender from {$name}." . (($r['pot'] ?? 0) > 0 ? ' ' . money_formatter($r['pot']) . ' goes in the vault.' : '')) : yg_said($r, 'No mercy', "You refused {$name}. The war goes on.", 'info');
 }
 
 function yg_do_letter(int $gang, int $me): string
@@ -538,4 +532,105 @@ function yg_do_disband(int $gang, int $me): string
 {
     $r = gang_disband($gang, $me);
     return yg_said($r, 'Closed', e($r['name'] ?? '') . ' is no more.', 'info');
+}
+
+function yg_finished(array $r): string
+{
+    return ($r['done'] ?? null) !== null ? " That was the last of it: the {$r['done'][0]} is at level {$r['done'][1]}." : '';
+}
+
+function yg_do_shift(int $gang, int $me): string
+{
+    $r = hq_shift($gang, $me, in_int('n', 0, $_POST));
+    return yg_said($r, 'An honest day', 'You put in ' . yg_plural($r['n'] ?? 0, 'shift', 'shifts') . '.' . yg_finished($r), 'win', ['energy' => -($r['energy'] ?? 0)]);
+}
+
+function yg_do_goods(int $gang, int $me): string
+{
+    $r = hq_goods($gang, $me, in_int('item', 0, $_POST), in_int('n', 0, $_POST));
+    return yg_said($r, 'They can use that', 'You gave the builders ' . ($r['what'] ?? '') . ', worth ' . money_formatter($r['worth'] ?? 0) . ' to them.' . yg_finished($r));
+}
+
+function yg_do_works(int $gang, int $me): string
+{
+    $r = hq_start($gang, $me, in_str('room', 12, '', $_POST));
+    return yg_said($r, 'The builders are in', money_formatter($r['cost'] ?? 0) . ' left the vault for the ' . ($r['name'] ?? '') . '. Now it wants hands and goods.');
+}
+
+function yg_do_works_stop(int $gang, int $me): string
+{
+    $r = hq_stop($gang, $me);
+    return yg_said($r, 'Called off', money_formatter($r['cost'] ?? 0) . ' went back in the vault.', 'info');
+}
+
+function yg_do_knock(int $gang, int $me): string
+{
+    $r = hq_knock($gang, $me, in_str('room', 12, '', $_POST), in_int('from', 0, $_POST));
+    return yg_said($r, 'Rubble', 'The ' . ($r['name'] ?? '') . ' is ' . (($r['level'] ?? 0) > 0 ? "at level {$r['level']} now." : 'gone.'), 'info');
+}
+
+function yg_do_arm_put(int $gang, int $me): string
+{
+    $r = armoury_put($gang, $me, in_int('item', 0, $_POST), in_int('n', 0, $_POST));
+    return yg_said($r, 'On the rack', (($r['qty'] ?? 0) > 1 ? "{$r['qty']} x " : '') . ($r['name'] ?? '') . ' went into the armoury.');
+}
+
+function yg_do_borrow(int $gang, int $me): string
+{
+    $r = armoury_borrow($gang, $me, in_int('item', 0, $_POST), in_int('hours', 0, $_POST));
+    return yg_said($r, 'Signed out', ($r['name'] ?? '') . ' is yours until ' . date('l, H:i', $r['until'] ?? 0) . '. ' . (($r['kind'] ?? '') === 'weapon' ? 'It is in your hands in every fight until then.' : 'You wear it in every fight until then.'));
+}
+
+function yg_do_loan_end(int $gang, int $me): string
+{
+    $r = armoury_return($gang, $me, in_int('loan', 0, $_POST));
+    return yg_said($r, 'Back on the shelf', ($r['name'] ?? '') . ' is back.', 'info');
+}
+
+function yg_do_dose(int $gang, int $me): string
+{
+    $r = armoury_dose($gang, $me, in_int('item', 0, $_POST));
+    return yg_said($r, 'That helps', 'The doctor gave you ' . ($r['name'] ?? '') . '.' . (isset($r['did']['hp']) ? " +{$r['did']['hp']} health." : ''), 'win', isset($r['did']['hospital']) ? ['hospital' => $r['did']['hospital']] : []);
+}
+
+function yg_do_arm_give(int $gang, int $me): string
+{
+    $r = armoury_give($gang, $me, in_int('who', 0, $_POST), in_int('item', 0, $_POST));
+    return yg_said($r, 'Given away', e($r['who'] ?? '') . ' has ' . ($r['name'] ?? '') . ' for good.', 'info');
+}
+
+function yg_do_meet(int $gang, int $me): string
+{
+    $r = gang_meet_stake($gang, $me, in_int('war', 0, $_POST));
+    return yg_said($r, 'Matched', money_formatter($r['pot'] ?? 0) . ' goes to the winner.');
+}
+
+function yg_do_rank(int $gang, int $me): string
+{
+    $can = is_array($_POST['can'] ?? null) ? array_filter($_POST['can'], 'is_string') : [];
+    $r = gang_set_rank($gang, $me, in_int('rank', 0, $_POST), trim(in_str('name', 60, '', $_POST)), $can, gang_amount(in_str('money', 20, '', $_POST)), gang_amount(in_str('crystals', 20, '', $_POST)));
+    return yg_said($r, 'Written down', 'The rank is as you want it.', 'info');
+}
+
+function yg_do_rank_drop(int $gang, int $me): string
+{
+    $r = gang_drop_rank($gang, $me, in_int('rank', 0, $_POST));
+    return yg_said($r, 'Struck off', 'Nobody is ' . e($r['name'] ?? '') . ' any more.', 'info');
+}
+
+function yg_do_rank_give(int $gang, int $me): string
+{
+    $r = gang_give_rank($gang, $me, in_int('who', 0, $_POST), in_int('rank', 0, $_POST));
+    return yg_said($r, ($r['rank'] ?? '') !== '' ? 'A step up' : 'A step down', e($r['name'] ?? '') . (($r['rank'] ?? '') !== '' ? ' is ' . e($r['rank']) . ' now.' : ' is an ordinary member again.'), 'info');
+}
+
+function yg_do_emblem(int $gang, int $me): string
+{
+    return yg_said(gang_set_emblem($gang, $me, in_str('shape', 12, '', $_POST), in_str('field', 12, '', $_POST), in_str('mark', 12, '', $_POST), in_str('charge', 12, '', $_POST)), 'Up it goes', 'The gang has a new emblem.', 'info');
+}
+
+function yg_do_open(int $gang, int $me): string
+{
+    $open = in_int('open', 0, $_POST) === 1;
+    return yg_said(gang_set_open($gang, $me, $open, trim(in_str('pitch', 200, '', $_POST))), $open ? 'The door is open' : 'The door is shut', $open ? 'Newcomers will hear about you.' : 'You are not looking for anybody.', 'info');
 }
