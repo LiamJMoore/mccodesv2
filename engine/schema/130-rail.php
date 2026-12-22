@@ -1,0 +1,50 @@
+<?php
+// The railway: trains somebody has taken an interest in, the crews on either side, and the robberies. A train nobody has touched has no row.
+return [
+    "CREATE TABLE IF NOT EXISTS `v4_rail_trains` (
+        `n` INT UNSIGNED NOT NULL PRIMARY KEY,
+        `state` ENUM('open','done') NOT NULL DEFAULT 'open',
+        `captain` INT NOT NULL DEFAULT 0,
+        `gang` INT NOT NULL DEFAULT 0,
+        `share` ENUM('none','gang','open') NOT NULL DEFAULT 'none',
+        `plan` TEXT NOT NULL,
+        `word` VARCHAR(200) NOT NULL DEFAULT '',
+        `left_aboard` TINYINT UNSIGNED NOT NULL DEFAULT 100,
+        `down` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `late` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        `fate` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `result` TEXT NOT NULL,
+        `rev` INT UNSIGNED NOT NULL DEFAULT 0,
+        KEY `open_ones` (`state`, `n`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+    // `spot` is the place while a band has it to itself, and NULL once they have called it off
+    "CREATE TABLE IF NOT EXISTS `v4_rail_bands` (
+        `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `train` INT UNSIGNED NOT NULL,
+        `spot` VARCHAR(10) NULL,
+        `place` VARCHAR(10) NOT NULL,
+        `leader` INT NOT NULL DEFAULT 0,
+        `name` VARCHAR(90) NOT NULL DEFAULT '',
+        `gang` INT NOT NULL DEFAULT 0,
+        `share` ENUM('none','gang','open') NOT NULL DEFAULT 'none',
+        `plan` TEXT NOT NULL,
+        `looks` TEXT NOT NULL,
+        `state` ENUM('plan','run','away','done','off') NOT NULL DEFAULT 'plan',
+        `run` MEDIUMTEXT NOT NULL,
+        `starts` INT UNSIGNED NOT NULL,
+        `due` INT UNSIGNED NOT NULL DEFAULT 0,
+        `since` INT UNSIGNED NOT NULL DEFAULT 0,
+        `r_move` VARCHAR(8) NOT NULL DEFAULT '',
+        `g_move` VARCHAR(8) NOT NULL DEFAULT '',
+        `r_miss` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `g_miss` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `chase` INT UNSIGNED NOT NULL DEFAULT 0,
+        `lose` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `named` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        `result` TEXT NOT NULL,
+        `ended` INT UNSIGNED NOT NULL DEFAULT 0,
+        UNIQUE KEY `one_a_place` (`train`, `spot`),
+        KEY `going_on` (`state`, `due`),
+        KEY `lately` (`leader`, `ended`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+];
