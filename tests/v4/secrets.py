@@ -196,9 +196,11 @@ def main():
                     seen.setdefault(n["t"], []).append(n["mark"] in s.get("/" + where)[2] or n["t"] == "page")
                 look = s.get("/secrets.php?look=" + n["mark"])[2]
                 if n["kind"]:
-                    body = look[look.find("sc-look"):]
-                    if n["kind"] != "pick" and n["want"] in re.sub(r"value='[^']*'", "", body):
-                        leaks.append(h)
+                    # the clue itself, without the drawing's coordinates and the form's tokens: three digits turn up in those, and in the page's clocks, by chance
+                    body = re.search(r"<section class='sc-look'>.*?</section>", look, re.S)
+                    clue = re.sub(r"value='[^']*'|<svg.*?</svg>", "", body.group(0) if body else "", flags=re.S)
+                    if n["kind"] != "pick" and (clue == "" or n["want"] in clue):
+                        leaks.append((h, n["want"], clue[:400]))
                     if wrongs == 0:
                         page = s.get("/secrets.php", {"do": "take", "look": n["mark"], "answer": "nonsense", "verf": verf(look)})[2]
                         wrongs += "Nothing gives" in page and nxt(h).get("mark") is not None
