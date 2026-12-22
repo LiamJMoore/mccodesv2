@@ -156,10 +156,31 @@ function corner_cap(array $f, string $stat, int $now): int
     return max(150, min(970, (int)$f['ceiling'] + $key - $gone));
 }
 
-/** What the player's own life does for their fighters: the gym bonus from home, happenings and skills, and whoever trains them. */
+/**
+ * The player's gym and hospital bonuses, from home, happenings, skills and the rest: ['gym' => percent, 'mend' => percent]. Asking for them is a
+ * query for every part of the game that gives one, so they are kept with the manager, and asked for again ($ask) when the player does
+ * something here and they are more than ten minutes old.
+ */
+function corner_home(int $userid, bool $ask = false): array
+{
+    global $db;
+    static $kept = [];
+    if (!isset($kept[$userid]) || $ask) {
+        $m = $db->row('SELECT `gym`, `mend`, `asked_at` FROM `v4_corner_managers` WHERE `userid` = ?', [$userid]);
+        if ($ask && ($m === null || (int)$m['asked_at'] < time() - 600)) {
+            corner_manager($userid);
+            $m = ['gym' => bonus_percent($userid, 'gym_gain'), 'mend' => bonus_percent($userid, 'hospital_time')];
+            $db->exec('UPDATE `v4_corner_managers` SET `gym` = ?, `mend` = ?, `asked_at` = ? WHERE `userid` = ?', [$m['gym'], $m['mend'], time(), $userid]);
+        }
+        $kept[$userid] = ['gym' => (int)($m['gym'] ?? 0), 'mend' => (int)($m['mend'] ?? 0)];
+    }
+    return $kept[$userid];
+}
+
+/** What the player's own life does for their fighters: the bonuses above, and whoever trains them. */
 function corner_help(int $userid, ?array $trainer): array
 {
-    return ['gym' => bonus_percent($userid, 'gym_gain'), 'mend' => bonus_percent($userid, 'hospital_time'), 'trainer' => $trainer === null ? 0 : 5 + intdiv((int)$trainer['craft'], 60),
+    return corner_home($userid) + ['trainer' => $trainer === null ? 0 : 5 + intdiv((int)$trainer['craft'], 60),
         'read' => $trainer === null ? MCC_CORNER_READ[0] : min(MCC_CORNER_READ[1], MCC_CORNER_READ[0] + 3 + intdiv((int)$trainer['craft'], 80) + ($trainer['gift'] === 'eyes' ? 3 : 0))];
 }
 
@@ -1064,7 +1085,7 @@ function corner_finish(array $b, array $d, array $log, bool $there): array
         $f['form'] = (int)$f['form'] + ($won ? 2 : ($lost ? -2 : 0));
         $f['rested_until'] = $now + (int)(3600 * (12 + $s['round'] * 3 + $hurt * 0.3 + ($out ? 50 : 0)));
         if ($f['state'] === 'own') {
-            $mend = (100 - bonus_percent((int)$f['userid'], 'hospital_time') - (phone_knows((int)$f['userid'], 'doc') ? 15 : 0)) / 100;
+            $mend = (100 - corner_home((int)$f['userid'])['mend'] - (phone_knows((int)$f['userid'], 'doc') ? 15 : 0)) / 100;
             $f['fresh'] = max(50, (int)$f['fresh'] - 250 - (int)(4 * $hurt) - 20 * $s['round']);
             $f['over'] = max(5, (int)$f['over']) + 15;
             $f['craft'] += $f['craft'] < corner_cap($f, 'craft', $now) ? 6 : 0;

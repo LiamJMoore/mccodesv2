@@ -27,6 +27,7 @@ if (isset($_POST['act'])) {
     if (!verify_csrf_code('corner', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } else {
+        corner_home($uid, true);
         switch ($act) {
             case 'sign':
                 $new = $cost = 0;

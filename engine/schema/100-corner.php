@@ -1,7 +1,8 @@
 <?php
 return [
     // a player's stable. `note` is what the trainer does when you are not there: a plan for early, middle and late.
-    // `seen` is the lines of telling they have read lately, so they are not told them again
+    // `seen` is the lines of telling they have read lately, so they are not told them again.
+    // `gym` and `mend` are their gym and hospital bonuses, as they were at `asked_at`
     'CREATE TABLE IF NOT EXISTS `v4_corner_managers` (
         `userid` INT NOT NULL PRIMARY KEY,
         `name` VARCHAR(40) NOT NULL DEFAULT \'\',
@@ -13,7 +14,10 @@ return [
         `seen` TEXT NOT NULL,
         `knock_day` INT UNSIGNED NOT NULL DEFAULT 0,
         `find_seed` INT UNSIGNED NOT NULL DEFAULT 0,
-        `made` INT UNSIGNED NOT NULL
+        `made` INT UNSIGNED NOT NULL,
+        `gym` SMALLINT NOT NULL DEFAULT 0,
+        `mend` SMALLINT NOT NULL DEFAULT 0,
+        `asked_at` INT UNSIGNED NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
     // everybody who boxes, whoever they belong to. state: house (the game\'s own), own (in a player\'s stable), self (a
     // player, boxing), trainer and door (retired, and working for a player), gone. The six qualities, `ceiling`, `fresh`
