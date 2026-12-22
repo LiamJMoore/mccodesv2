@@ -380,7 +380,7 @@ function wanted_bar(array $boss): string
 {
     $p = $boss['maxhealth'] > 0 ? 100 * $boss['health'] / $boss['maxhealth'] : 0;
     $shown = (int)$boss['health'] > 0 ? max(1, (int)round($p)) : 0;
-    return "<div class='mw-health' role='meter' aria-label='Health' aria-valuemin='0' aria-valuemax='100' aria-valuenow='{$shown}'><i style='--v:" . round($p, 2) . "%'></i></div>
+    return "<div class='mw-health' role='meter' aria-label='How much fight they have left' aria-valuemin='0' aria-valuemax='100' aria-valuenow='{$shown}'><i style='--v:" . round($p, 2) . "%'></i></div>
         <p class='mw-left'><b data-mw='left'>" . number_format((int)$boss['health']) . "</b> <span>of " . number_format((int)$boss['maxhealth']) . " health left</span><em data-mw='share'>{$shown}%</em></p>";
 }
 
@@ -388,10 +388,12 @@ function wanted_bar(array $boss): string
 function wanted_home(): string
 {
     global $userid;
-    wanted_count((int)$userid);
     $boss = wanted_current();
     if ($boss === null) {
         return '';
+    }
+    if ($boss['status'] === 'fallen') {
+        wanted_count((int)$userid);         // anything older is counted when they next open wanted.php
     }
     $v = MCC_WANTED[$boss['villain']];
     $now = time();

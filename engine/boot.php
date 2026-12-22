@@ -188,11 +188,14 @@ if ($MCC_BOOT === 'player' && function_exists('loan_collect')) {
 }
 $MCC_TRIP = null;
 if ($MCC_BOOT === 'player') {
-    $arrived = travel_arrive($userid);
-    if ($arrived !== null) {
-        $ir['location'] = $arrived;
+    $MCC_TRIP = travel_of($userid, 0);                   // whatever journey there is, finished or not
+    if ($MCC_TRIP !== null) {
+        $MCC_TRIP['left'] = $MCC_TRIP['arrives'] - time();
+        if ($MCC_TRIP['left'] <= 0) {
+            $ir['location'] = travel_arrive($userid) ?? $MCC_TRIP['dest'];
+            $MCC_TRIP = null;
+        }
     }
-    $MCC_TRIP = travel_of($userid);
 }
 $h = new headers();
 if (!isset($nohdr) || !$nohdr) {

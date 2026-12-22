@@ -45,11 +45,17 @@ function season_status(int $userid, ?string $season = null): array
 {
     global $db;
     $season ??= season_id();
-    $r = $db->row('SELECT `xp`, `premium` FROM `v3_season` WHERE `userid` = ? AND `season` = ?', [$userid, $season]);
+    // one row for each claim, or a single row with no claim in it; nothing can be claimed before there is a v3_season row
+    $rows = $db->all('SELECT `s`.`xp`, `s`.`premium`, `c`.`tier`, `c`.`track` FROM `v3_season` AS `s`
+                      LEFT JOIN `v3_season_claims` AS `c` ON `c`.`userid` = `s`.`userid` AND `c`.`season` = `s`.`season`
+                      WHERE `s`.`userid` = ? AND `s`.`season` = ?', [$userid, $season]);
+    $r = $rows[0] ?? null;
     $xp = (int)($r['xp'] ?? 0);
     $claimed = ['free' => [], 'premium' => []];
-    foreach ($db->all('SELECT `tier`, `track` FROM `v3_season_claims` WHERE `userid` = ? AND `season` = ?', [$userid, $season]) as $c) {
-        $claimed[$c['track']][] = (int)$c['tier'];
+    foreach ($rows as $c) {
+        if ($c['tier'] !== null) {
+            $claimed[$c['track']][] = (int)$c['tier'];
+        }
     }
     $tier = min(MCC_SEASON_TIERS, intdiv($xp, MCC_SEASON_POINTS_PER_TIER));
     return ['season' => $season, 'xp' => $xp, 'tier' => $tier, 'premium' => (int)($r['premium'] ?? 0) === 1,
