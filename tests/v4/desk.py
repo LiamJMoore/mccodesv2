@@ -288,7 +288,7 @@ def health(srv, admin, p1):
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name IN ('engine_city_due', 'engine_dirt_due')")
     code, _, body = p1.get("/gym.php")
     sql("RENAME TABLE v4_wanted_away TO v4_wanted, v4_dirt_asks_away TO v4_dirt_asks")
-    kept = [x[0] for x in sql("SELECT what FROM v4_faults WHERE what LIKE 'Behind the page:%'")]
+    kept = [x[0] for x in sql("SELECT what FROM v4_faults WHERE page = 'gym.php'")]
     check(code == 200 and "Critical Error" not in body and 'class="foot"' in body and any("v4_wanted" in x for x in kept) and any("v4_dirt_asks" in x for x in kept), "work behind a page can break without the page, and staff still hear of each part", (code, kept))
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 9 DAY WHERE name = 'day-1'; UPDATE settings SET conf_value = '0' WHERE conf_name = 'use_timestamps_over_crons'")
     sql("INSERT INTO v4_slow VALUES ('gym.php', 2, 5000, 3000, 40, UNIX_TIMESTAMP()); INSERT INTO logs_cron_fails (cron, method, message) VALUES ('day-1', 'x', 'It <i>fell</i> over')")

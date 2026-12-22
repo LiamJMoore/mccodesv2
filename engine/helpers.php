@@ -107,12 +107,19 @@ function backstage(callable $do, mixed $or = null): mixed
 {
     $was = $GLOBALS['mcc_db_contain'] ?? false;
     $GLOBALS['mcc_db_contain'] = true;                       // the database reports trouble to us, and not with a page of its own (DbPrepared.php)
+    set_error_handler(static function (int $no, string $what, string $file = '', int $line = 0): bool {      // and so does PHP: its warnings stop a page too
+        if ((error_reporting() & $no) !== 0 && in_array($no, [E_WARNING, E_RECOVERABLE_ERROR, E_USER_ERROR, E_USER_WARNING], true) && !mcc_is_legacy_notice($what)) {
+            throw new ErrorException($what, 0, $no, $file, $line);
+        }
+        return true;
+    });
     try {
         return $do();
     } catch (Throwable $e) {
-        error_note('Behind the page: ' . $e->getMessage(), basename($e->getFile()) . ':' . $e->getLine(), $e->getTraceAsString());
+        error_note('Behind the page: ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), error_trace($e->getTrace()));      // error_trace() leaves out the values, which can be secrets
         return $or;
     } finally {
+        restore_error_handler();
         $GLOBALS['mcc_db_contain'] = $was;
     }
 }

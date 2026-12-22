@@ -1203,5 +1203,13 @@ foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `
 }
 check($full === [], 'every district of the map has a plot for each of its places', $full);
 
+// the city's own work: a warning, a wrong type and a refused statement each end only that piece of work, and no secret is written down
+$was = $db->value('SELECT `money` FROM `users` WHERE `userid` = 1');
+$out = [backstage(fn () => file_get_contents('/no/such/file'), 'a'), backstage(function (): string { return (fn (string $pw): int => intdiv(1, 0))('hunter2secret'); }, 'b'),
+    backstage(fn () => $db->transaction(function () use ($db) { $db->exec('UPDATE `users` SET `money` = `money` + 5 WHERE `userid` = 1'); return $db->exec('UPDATE `no_such_table` SET `x` = 1'); }), 'c'), backstage(fn () => 'fine')];
+$kept = $db->all("SELECT `what`, `trace` FROM `v4_faults` WHERE `what` LIKE 'Behind the page:%'");
+$db->exec("DELETE FROM `v4_faults` WHERE `what` LIKE 'Behind the page:%'");
+check($out === ['a', 'b', 'c', 'fine'] && count($kept) === 3 && !str_contains(json_encode($kept), 'hunter2secret') && $db->value('SELECT `money` FROM `users` WHERE `userid` = 1') === $was, 'work behind a page fails alone, is undone, and is written down without anybody\'s secrets', [$out, $kept]);
+
 echo $failed ? "\n{$failed} check(s) FAILED\n" : "\nAll engine checks passed.\n";
 exit($failed ? 1 : 0);
