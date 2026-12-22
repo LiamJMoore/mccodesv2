@@ -84,6 +84,7 @@ function heat_change(int $userid, callable $work, ?int $now = null): ?string
     global $db;
     $now ??= time();
     $why = $db->transaction(function () use ($db, $userid, $work, $now): ?string {
+        $db->value('SELECT 1 FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);          // the player first, as everywhere: two requests making the row at once would block each other
         $db->run("INSERT IGNORE INTO `v4_heat` (`userid`, `at`, `file`) VALUES (?, ?, '')", [$userid, $now]);
         $row = $db->row('SELECT * FROM `v4_heat` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $row['points'] = heat_at($row, $now);

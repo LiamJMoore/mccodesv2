@@ -45,8 +45,8 @@ function notify_summary(int $userid, int $limit = 6): array
                     'ago' => notify_ago((int)$r['mail_time']), 'url' => 'mailbox.php'];
     }
     usort($items, fn ($a, $b) => $b['time'] <=> $a['time']);
-    $events = (int)$db->value('SELECT COUNT(*) FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0', [$userid]);
-    $mail = (int)$db->value('SELECT COUNT(*) FROM `mail` WHERE `mail_to` = ? AND `mail_read` = 0', [$userid]);
+    $n = $db->row('SELECT (SELECT COUNT(*) FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0) AS `events`, (SELECT COUNT(*) FROM `mail` WHERE `mail_to` = ? AND `mail_read` = 0) AS `mail`', [$userid, $userid]);
+    [$events, $mail] = [(int)$n['events'], (int)$n['mail']];
     return ['events' => $events, 'mail' => $mail, 'total' => $events + $mail, 'items' => array_slice($items, 0, $limit)];
 }
 
