@@ -447,12 +447,7 @@ function corner_hang_up(int $userid, int $id, string $as): ?string
 /** Whoever is on the door helps the player keep on their feet; a trainer helps nobody but the fighters. */
 function corner_bonus(int $userid, string $kind): int
 {
-    global $db;
-    static $kept = [];
-    if ($kind !== 'fight_guard') {
-        return 0;
-    }
-    return $kept[$userid] ??= (int)$db->value("SELECT 1 + (`power` + `heart`) DIV 600 FROM `v4_corner_fighters` WHERE `userid` = ? AND `state` = 'door' LIMIT 1", [$userid], 0);
+    return $kind === 'fight_guard' ? (int)outfit_beside($userid)['door'] : 0;
 }
 
 bonus_provide('corner_bonus');

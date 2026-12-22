@@ -36,7 +36,7 @@ const MCC_SECRET_WIDEN = [172800, 2];      // after so long, a step that keeps h
 const MCC_SECRET_MOST = ['exp' => 5, 'crystals' => 3, 'money' => 10, 'energy' => 50, 'brave' => 50, 'heat' => 40];
 const MCC_SECRET_WEEK = '/^w\d{4}-\d\d$/';                    // what the small case of a week is called
 /** Pages on which the skyline says nothing about secrets. */
-const MCC_SECRET_SILENT = ['secrets.php', 'attack.php', 'chase.php', 'iteminfo.php', 'newspaper.php', 'explore.php', 'heist.php', 'under.php', 'inside.php'];
+const MCC_SECRET_SILENT = ['secrets.php', 'wire.php', 'attack.php', 'chase.php', 'iteminfo.php', 'newspaper.php', 'explore.php', 'heist.php', 'under.php', 'inside.php'];
 
 /** The time by the city's clocks. The setting is there for tests, and for an owner who wants to see what midnight looks like. */
 function secret_now(): int
@@ -283,7 +283,7 @@ function secret_corrections(): string
         . (str_contains($news, 'w') ? '<p><b>Telephones.</b> Position nine is open. Callers are asked to be patient, and kind.</p>' : '');
 }
 
-/** The skyline's line. In a cell or on a ward it is what is scratched there; elsewhere it is there two minutes in three, so it hides nothing else for long. */
+/** The skyline's line. In a cell or on a ward it is what is scratched there; elsewhere it is there one minute in three, so an event that is on is what players mostly read. */
 function secret_scene(array $ir): string
 {
     if (!secret_ready() || in_array(ui_here(), MCC_SECRET_SILENT, true) || ($GLOBALS['MCC_TRIP'] ?? null) !== null) {
@@ -293,7 +293,7 @@ function secret_scene(array $ir): string
     if ((int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0) {
         return secret_seen($ir, (int)$ir['jail'] > 0 ? 'cell' : 'ward', fn (): bool => true, 1, $style)[0]['html'] ?? '';
     }
-    if (intdiv(secret_now(), 60) % 3 === 2) {
+    if (intdiv(secret_now(), 60) % 3 !== 0) {
         return '';
     }
     $page = ui_here();

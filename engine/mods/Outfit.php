@@ -507,14 +507,22 @@ function outfit_gift(array $m): array
     return [$kind, $lo + intdiv(($hi - $lo) * ((int)$m['level'] - 1), MCC_OUTFIT_MAX - 1)];
 }
 
-/** The right hand's bonus. Only while they are paid. One small query for each player asked about on a page. */
+/** Who stands beside a player: their right hand, and `door`, what the fighter on their door is good for. Asked for together, once a page for each player. */
+function outfit_beside(int $userid): array
+{
+    global $db;
+    static $kept = [];
+    return $kept[$userid] ??= $db->row("SELECT `o`.`trade`, `o`.`level`, `o`.`paid_until`, COALESCE((SELECT 1 + (`power` + `heart`) DIV 600 FROM `v4_corner_fighters` WHERE `userid` = `w`.`who` AND `state` = 'door' LIMIT 1), 0) AS `door`
+                                        FROM (SELECT ? AS `who`) AS `w` LEFT JOIN `v4_outfit` AS `o` ON `o`.`userid` = `w`.`who` AND `o`.`right_hand` = 1 LIMIT 1", [$userid]) ?? ['trade' => null, 'door' => 0];
+}
+
+/** The right hand's bonus. Only while they are paid. */
 function outfit_bonus(int $userid, string $kind): int
 {
     static $kept = [];
     if (!isset($kept[$userid])) {
-        global $db;
-        $m = $db->row('SELECT `trade`, `level`, `paid_until` FROM `v4_outfit` WHERE `userid` = ? AND `right_hand` = 1 LIMIT 1', [$userid]);
-        $kept[$userid] = $m === null || (int)$m['paid_until'] <= time() || !isset(MCC_OUTFIT_TRADES[$m['trade']]) ? ['', 0] : outfit_gift($m);
+        $m = outfit_beside($userid);
+        $kept[$userid] = $m['trade'] === null || (int)$m['paid_until'] <= time() || !isset(MCC_OUTFIT_TRADES[$m['trade']]) ? ['', 0] : outfit_gift($m);
     }
     return $kept[$userid][0] === $kind ? $kept[$userid][1] : 0;
 }
