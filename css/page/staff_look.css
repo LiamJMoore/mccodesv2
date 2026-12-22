@@ -1,0 +1,21 @@
+@charset "ISO-8859-1";
+/* Staff, the look of the game. .lk-show carries the colours being tried as its own variables, so only it changes. */
+.lk-show{margin:0 0 20px;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.lk-front{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center;padding:26px;background:#0B0B0D center bottom/auto 58% repeat-x}
+.page .lk-hero .brand{display:flex;margin:0 0 12px}.lk-hero p{margin:0;color:#EDE6D4;text-shadow:0 1px 8px rgba(0,0,0,.8);overflow-wrap:anywhere}
+.page .lk-big{margin:0 0 10px;font:900 40px/.92 var(--disp);color:#fff}
+.lk-card{padding:18px;border-radius:var(--r2);background:#151518F2;border:1px solid var(--line2)}
+.page .lk-h{margin:0 0 10px;font:900 24px/1 var(--disp);color:var(--ink)}
+.lk-in{display:block;min-height:38px;margin:0 0 8px;padding:8px 12px;border-radius:var(--r2);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2);color:var(--mute);font-size:14px}
+.lk-card .btn{width:100%}.lk-show .btn{cursor:default}
+.lk-game{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 30px;padding:20px 26px;background:var(--card)}
+.lk-game p{margin:0 0 12px}.lk-link{color:var(--acc3)}.page .lk-sum{margin:0;color:var(--mute);font-size:14px}.lk-sum b{color:var(--ink)}
+.lk-go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.lk-go .staff-form{margin:0}.lk-go .sf-go{margin:0}.lk-go .sf-grid{display:none}
+.lk-set{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0}.lk-set legend{margin:0 0 8px;font-weight:600;font-size:16px}
+.lk-colours,.lk-marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+.lk-c{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:var(--r2);cursor:pointer}
+.lk-c:hover{background:var(--card2)}.lk-c:has(:checked){background:var(--card2);box-shadow:inset 0 0 0 1px var(--ink)}
+.lk-c input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
+.lk-c i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--r2);font:900 15px/1 var(--disp)}
+.lk-any{box-shadow:inset 0 0 0 1px var(--line2)}.lk-m{background:var(--acc);color:var(--on-gold)}
+@media (max-width:760px){.lk-front{grid-template-columns:minmax(0,1fr);padding:18px}.lk-game{padding:18px}.lk-colours,.lk-marks{grid-template-columns:repeat(2,minmax(0,1fr))}.lk-c{padding:4px 6px;gap:8px;font-size:14px}}

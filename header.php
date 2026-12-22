@@ -69,9 +69,7 @@ EOF;
                  SET `laston` = {$_SERVER['REQUEST_TIME']}, `lastip` = '$IP'
                  WHERE `userid` = $userid");
         if (!$ir['email']) {
-            global $domain;
-            die(
-            "<body>Your account may be broken. Please mail help@{$domain} stating your username and player ID.");
+            plain_page(403, 'Something is wrong with your account', '<p>It has no email address on it, so it cannot be used. Tell ' . $set['game_owner'] . ', who runs the game: your name is <b>' . $ir['username'] . "</b> and your player number is <b>{$ir['userid']}</b>.</p>", [['logout.php', 'Log out']]);
         }
         // engine v4: a fight under way waits for the player; left too long, it ends as walking away (engine/mods/Fight.php)
         unset($_SESSION['attacking'], $_SESSION['attackwon'], $_SESSION['attacklost'], $_SESSION['attacklog'], $_SESSION['attackdmg']);
@@ -102,13 +100,13 @@ EOF;
         $bgcolor = 'FFFFFF';
 
         $face = art_face_img((int)$ir['userid']);
-        $initial = strtoupper(substr((string)$ir['username'], 0, 1));
+        $mark = look_mark();
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
         print
             <<<OUT
 <aside class="side">
-<a class="brand" href="index.php"><span class="brand-mark">{$initial}</span><span class="brand-name">{$set['game_name']}</span></a>
+<a class="brand" href="index.php"><span class="brand-mark">{$mark}</span><span class="brand-name">{$set['game_name']}</span></a>
 <section class="player">
   <div class="player-top">
     <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
@@ -133,25 +131,12 @@ EOF;
 <!-- Links -->
 OUT;
         if ($ir['fedjail'] > 0) {
-            $q =
-                $db->query(
-                    "SELECT *
-                             FROM `fedjail`
-                             WHERE `fed_userid` = $userid");
-            $r = $db->fetch_row($q);
-            die(
-            "<span style='font-weight: bold; color:red;'>
-                    You have been put in the {$set['game_name']} Federal Jail
-                     for {$r['fed_days']} day(s).<br />
-                    Reason: {$r['fed_reason']}
-                    </span></body></html>");
+            $r = $db->row('SELECT `fed_days`, `fed_reason` FROM `fedjail` WHERE `fed_userid` = ?', [(int)$userid]);
+            $days = max(1, (int)($r['fed_days'] ?? $ir['fedjail']));
+            plain_page(403, 'Federal Jail', '<p>Staff have locked you up for <b>' . $days . ($days === 1 ? ' day' : ' days') . '</b>. You cannot play until you are out.</p>' . (($r['fed_reason'] ?? '') !== '' ? '<p>The reason they gave: ' . staff_text($r['fed_reason']) . '</p>' : ''), [['logout.php', 'Log out']]);
         }
         if (file_exists('ipbans/' . $IP)) {
-            die(
-            "<span style='font-weight: bold; color:red;'>
-                    Your IP has been banned from {$set['game_name']},
-                     there is no way around this.
-                    </span></body></html>");
+            plain_page(403, 'You are banned', '<p>Staff have banned the address you are playing from. No account can be used from it.</p>', [['logout.php', 'Log out']]);
         }
     }
 
