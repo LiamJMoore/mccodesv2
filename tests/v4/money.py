@@ -263,6 +263,10 @@ def lean(s):
         code, _, body = s.get(f"/{page}.php")
         m = re.search(r"(\d+) queries", body)
         n = int(m.group(1)) if m else -1
+        if code == 200 and n > 24:                 # the first page after a quarter hour also moves the share prices, once: what the page itself costs is the next load
+            code, _, body = s.get(f"/{page}.php")
+            m = re.search(r"(\d+) queries", body)
+            n = int(m.group(1)) if m else -1
         check(code == 200 and n <= 24 and "Warning" not in body and "Critical Error" not in body and "Deprecated" not in body, f"{page}.php is clean, with {n} queries" if m else f"{page}.php is clean")
 
 
