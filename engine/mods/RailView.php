@@ -212,7 +212,7 @@ function rail_fight_html(array $t, array $b, string $side, array $see, int $user
         return $o . "<p class='rl-said'><b>" . e($moves[$b["{$side}_move"]][0] ?? 'It is said') . '.</b> They are doing it. So are the others, whatever that is.</p></div></div>';
     }
     if ($wait > 0) {
-        return $o . "<p class='rl-said'>" . e(($side === 'r' ? $b['crew'][$b['leader']]['username'] : $t['guards'][$t['player']]['username']) ?? 'Your leader') . ' has first say, for ' . rail_left($wait) . ". After that it is anybody's.</p><span data-again='" . ($wait + 1) . "'></span></div></div>";
+        return $o . "<p class='rl-said'>" . e((($side === 'r' ? $b['crew'][$b['leader']] ?? null : $t['guards'][$t['player']] ?? null)['username'] ?? 'Your leader')) . ' has first say, for ' . rail_left($wait) . ". After that it is anybody's.</p><span data-again='" . ($wait + 1) . "'></span></div></div>";
     }
     $first = $side === 'r' ? rail_think_robber($s, $b['plan']) : rail_think_guard($s, $t['plan']);
     $btn = '';

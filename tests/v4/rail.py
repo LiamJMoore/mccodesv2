@@ -143,6 +143,71 @@ echo implode(', ', array_unique($bad)) ?: 'fine';
 """
 
 
+GONE = r"""
+// four more players: 901 and 902 guard, 903 and 904 rob. At each stage somebody is deleted, and then the night goes on.
+$set['engine_rail_due'] = '0';
+$bad = []; $tried = 0;
+$tick = function (int $now) use ($db, &$set): void {
+    $set['engine_rail_due'] = '0';
+    $db->exec("UPDATE `settings` SET `conf_value` = '0' WHERE `conf_name` = 'engine_rail_due'");
+    rail_tick($now);
+};
+$wipe = function () use ($db): void {
+    foreach (['v4_rail_trains', 'v4_rail_bands', 'v4_rail_crew', 'v4_rail_players', 'v4_chases', 'v4_heat'] as $x) { $db->exec("DELETE FROM `$x`"); }
+    foreach (['users', 'userstats', 'v3_ledger'] as $x) { $db->exec("DELETE FROM `$x` WHERE `userid` BETWEEN 901 AND 904"); }
+    $db->exec('DELETE FROM `gangs` WHERE `gangID` IN (901, 903)');
+};
+$user = $db->row('SELECT * FROM `users` WHERE `userid` = 2'); $stats = $db->row('SELECT * FROM `userstats` WHERE `userid` = 2');
+$gang = ['gangNAME' => 'Rail test', 'gangDESC' => '', 'gangPRESIDENT' => 901, 'gangVICEPRES' => 901];
+$who = ['the only robber' => [903], 'both robbers' => [903, 904], 'the leader' => [903], 'the other robber' => [904], 'the captain' => [901], 'the other guard' => [902], 'both guards' => [901, 902], 'the only guard' => [901], 'everybody' => [901, 902, 903, 904], 'the gangs' => []];
+foreach ($who as $name => $gone) {
+    foreach (['plan', 'waiting', 'run', 'away'] as $stage) {
+        $tried++;
+        $wipe();
+        foreach ([901, 902, 903, 904] as $id) {
+            $db->insert('users', ['userid' => $id, 'username' => "gone$id", 'login_name' => "gone$id", 'email' => "gone$id@example.invalid", 'gang' => $id < 903 ? 901 : 903, 'lastip' => '', 'lastip_login' => ''] + $user);
+            $db->insert('userstats', ['userid' => $id] + $stats);
+        }
+        foreach ([901, 903] as $g) { $db->insert('gangs', ['gangID' => $g] + $gang); }
+        $n = rail_slot() + 2; $t = rail_times($n); $band = 0;
+        $alone = str_contains($name, 'only');
+        $said = [rail_guard(901, $n, 'gang'), $alone ? null : rail_guard(902, $n, 'gang'), rail_band(903, $n, 'junction', 'points', 'gang', $band), $alone ? null : rail_band_join(904, $n, $band)];
+        if (array_filter($said)) { $bad[] = "$name, $stage: " . implode(' ', array_filter($said)); continue; }
+        $db->exec('UPDATE `v4_rail_trains` SET `fate` = 1 WHERE `n` = ?', [$n]);
+        $at = $t['spots']['junction']['at'];
+        if ($stage === 'waiting') { $tick($t['dep'] + 1); }
+        if ($stage === 'run' || $stage === 'away') {
+            $tick($at);
+            $run = rail_trains([$n])[$n]['bands'][$band]['run'];
+            $run = ['bag' => 60, 'left' => 40, 'alarm' => 1, 'clock' => 3, 'hands' => 4, 'over' => ''] + $run;
+            $db->exec('UPDATE `v4_rail_bands` SET `run` = ? WHERE `id` = ?', [json_encode($run), $band]);
+        }
+        if ($stage === 'away') {
+            $db->exec("UPDATE `v4_rail_bands` SET `g_move` = 'hold' WHERE `id` = ?", [$band]);      // so that the word to leave is the last one
+            rail_do(903, $n, $band, $run['beat'], 'leave');
+            if ($db->value('SELECT CONCAT(`state`, `chase` > 0) FROM `v4_rail_bands` WHERE `id` = ?', [$band]) !== 'away1') { $bad[] = "$name: no chase"; }
+        }
+        foreach ($gone as $id) { $db->exec('DELETE FROM `users` WHERE `userid` = ?', [$id]); $db->exec('DELETE FROM `userstats` WHERE `userid` = ?', [$id]); }
+        if ($name === 'the gangs') { $db->exec('DELETE FROM `gangs` WHERE `gangID` IN (901, 903)'); }
+        foreach ([901, 902, 903, 904, 4] as $id) { $tt = rail_trains([$n]); rail_live_html($tt[$n], $id, 'x', 0); rail_board_html($tt, $n, rail_me($id)); }
+        for ($i = 0; $i < 3; $i++) { $tick($t['arr'] + 7200 + 3600 * $i); }
+        $tt = rail_trains([$n])[$n];
+        rail_live_html($tt, 4, 'x', 0);
+        foreach ($tt['bands'] as $b) { rail_report_html($tt, $b, 4, true); }
+        if (!$tt['done'] || $db->value("SELECT 1 FROM `v4_rail_bands` WHERE `state` NOT IN ('done', 'off')") !== null) { $bad[] = "$name, $stage: never settled"; }
+        if ($db->value('SELECT 1 FROM `v4_rail_players` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`train` > 0') !== null) { $bad[] = "$name, $stage: somebody is still on it"; }
+        foreach ($tt['guards'] as $id => $c) {
+            $back = (int)$db->value("SELECT COALESCE(SUM(`delta`), 0) FROM `v3_ledger` WHERE `userid` = ? AND `note` LIKE 'bond returned%'", [$id]);
+            $whole = !array_diff($alone ? [903] : [903, 904], $gone);           // nobody left to have robbed it
+            if ($back < 1 || $back > $c['bond'] || ($whole && $back !== $c['bond'])) { $bad[] = "$name, $stage: $back back of {$c['bond']}"; }
+        }
+    }
+}
+$wipe();
+echo $bad ? implode("\n", $bad) : "fine, $tried";
+"""
+
+
 def main():
     check(php(BOOK) == "fine", "the words, the timetable, the captains and the residents' crews are all in order", php(BOOK))
     check(php(LEAK) == "fine", "300 robberies: each ends, adds up, and shows each side only what it knows", php(LEAK))
@@ -343,7 +408,41 @@ def main():
         r = sql(f"SELECT state, name, leader FROM v4_rail_bands WHERE train = {k}")
         check(r and r[0][0] == "done" and "(residents)" in r[0][1] and r[0][2] == "0", "residents rob the company's trains by themselves, and are called what they are", r)
 
+        # ---- one gang, or one machine, and the four places
+        clean()
+        sql("UPDATE users SET gang = 77 WHERE userid IN (3, 4)")
+        post(p2, {"do": "band", "n": n, "place": "junction", "share": "none"})
+        said = text(post(p3, {"do": "band", "n": n, "place": "water", "share": "none"}))
+        check(num("SELECT COUNT(*) FROM v4_rail_bands") == 1 and "Somebody of yours" in said, "one gang waits at one place, and leaves the others to others", said)
+        sql("UPDATE users SET gang = 0 WHERE userid IN (3, 4)")
+        sql("INSERT INTO v4_marks (mark, userid, first_at, last_at) VALUES ('railtest', 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()), ('railtest', 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())")
+        said = text(post(p3, {"do": "band", "n": n, "place": "water", "share": "none"}))
+        check(num("SELECT COUNT(*) FROM v4_rail_bands") == 1 and "Not that train" in said, "so does whoever plays from one machine", said)
+        sql("DELETE FROM v4_marks WHERE mark = 'railtest'")
+        post(p3, {"do": "band", "n": n, "place": "water", "share": "none"})
+        check(num("SELECT COUNT(*) FROM v4_rail_bands") == 2, "and two who have nothing to do with each other can wait for one train")
+
+        # ---- people who are deleted, and a train that will not go
+        clean()
+        said = php(GONE)
+        check(said == "fine, 40", "anybody deleted, at any stage: the night ends, everybody is free, and the bonds go back", said)
+        clean()
+        sql(f"INSERT INTO v4_rail_trains (n, plan, result) VALUES ({k}, '', '')")
+        sql(f"INSERT INTO v4_rail_trains (n, plan, result, fate) VALUES ({k + 1}, '', '', 1)")
+        for place in ("bridge", "tunnel", "water", "junction"):      # places that were never given back: whoever comes next cannot be written down
+            sql(f"INSERT INTO v4_rail_bands (train, spot, place, plan, looks, state, run, result, starts) VALUES ({k}, '{place}', '{place}', '', '', 'off', '', '', 1)")
+        due()
+        code, _, page = p3.get("/train.php")
+        wait = num("SELECT conf_value - UNIX_TIMESTAMP() FROM settings WHERE conf_name = 'engine_rail_due'")
+        check(code == 200 and "Departures" in page and one(f"SELECT state FROM v4_rail_trains WHERE n = {k}") == "open" and one(f"SELECT state FROM v4_rail_trains WHERE n = {k + 1}") == "done", "one train that will not go stops neither the page nor the next train", (code, sql("SELECT n, state FROM v4_rail_trains")))
+        check(wait > 60 and f"The Night Mail, train {k}: 1062" in open(os.path.join(ROOT, ".smoke-server.log")).read(), "it is written in the log, and left alone for a while", wait)
+        clean()
+
         # ---- the page on its own, and shut
+        sql("UPDATE users SET fedjail = 1 WHERE userid = 4")
+        codes = p3.get("/train.php")[0], p3.get(f"/train_live.php?n={slot}&rev=-1")[0]
+        sql("UPDATE users SET fedjail = 0 WHERE userid = 4")
+        check(codes == (403, 403), "nobody watches trains from federal jail, on either page", codes)
         rev = num("SELECT conf_value FROM settings WHERE conf_name = 'engine_rail_rev'")
         sql("UPDATE settings SET conf_value = UNIX_TIMESTAMP() + 900 WHERE conf_name = 'engine_rail_due'")
         code, _, body = p3.get(f"/train_live.php?n={slot}&rev={rev}")

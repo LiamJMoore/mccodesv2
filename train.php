@@ -130,5 +130,5 @@ echo "<div class='rl-foot'><section><h4>The line</h4>" . rail_map_art($t, $w['pa
 <li>If nobody takes the contract, the company's captains guard the train. If no player robs it, a gang of residents may. Both are played by the computer, by the same rules, and know no more than you would.</li>
 <li>Guards can lose their bond, " . money_formatter(rail_bond(max(MCC_RAIL_LEVEL, (int)$ir['level']))) . " at your level, and never more. Robbers risk their brave, the night in jail, and being named: then you cannot guard a train for five days.</li>
 <li>If the alarm was given you have to get away by road, and what you lose there depends on how you drive. Wages and ransoms are cash. Gold and paintings are hot, and go to <a href='score.php?see=take'>the fence</a>.</li>
-<li>People of one gang, or one household, cannot be on opposite sides. The same captain and the same robber within a week is worth half.</li></ul></details>";
+<li>People of one gang, or one household, cannot be on opposite sides, or wait for one train in two places. The same captain and the same robber within a week is worth half.</li></ul></details>";
 $h->endpage();
