@@ -55,9 +55,9 @@ function home_suggestions(array $ir): array
         $next = array_values(array_filter($missions, fn ($m) => (int)$m['progress'] < (int)$m['target']))[0];
         $add(40, 'missions.php', 'target', 'Today\'s missions', mission_text($next) . " ({$next['progress']} of {$next['target']}). {$open} still open.", 'See the missions', $open . ' open');
     }
-    $biz = $has['business'] ? business_of($id) : null;
-    if ($biz !== null && $biz['hours'] >= 8) {
-        $add($biz['hours'] >= MCC_BUSINESS_TILL_HOURS ? 88 : 60, 'business.php', 'briefcase', $biz['hours'] >= MCC_BUSINESS_TILL_HOURS ? 'Your till is full' : 'Collect your takings', money_formatter($biz['pending']) . ' is waiting at your business.', 'Empty the till', 'collect', $biz['hours'] >= MCC_BUSINESS_TILL_HOURS);
+    $firm = $has['business'] ? firm_waiting($id) : null;
+    if ($firm !== null) {
+        $add($firm['weight'], 'business.php?f=' . $firm['firm'], 'briefcase', $firm['title'], $firm['text'], $firm['do'], 'look in', $firm['weight'] >= 80);
     }
     $loan = $has['loan'] ? loan_of($id) : null;
     if ($loan !== null && ($loan['overdue'] || $loan['due'] - time() < 2 * 86400)) {
@@ -101,8 +101,8 @@ function home_facts(array $ir): array
         global $db;
         $id = (int)$ir['userid'];
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
-            EXISTS (SELECT 1 FROM `v3_business` WHERE `userid` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
-            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`", [$id, (int)$ir['gang'], $id, $id, $id, $id]);
+            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
+            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`", [$id, (int)$ir['gang'], $id, $id, $id, $id, $id]);
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => (bool)$r['pet']];
     });
 }
@@ -112,8 +112,9 @@ function home_marks(array $suggestions): array
 {
     $out = [];
     foreach ($suggestions as $s) {
-        if ($s['mark'] !== '' && !isset($out[$s['href']])) {
-            $out[$s['href']] = ['text' => $s['mark'], 'hot' => $s['weight'] >= 50];
+        $page = strtok($s['href'], '?');
+        if ($s['mark'] !== '' && !isset($out[$page])) {
+            $out[$page] = ['text' => $s['mark'], 'hot' => $s['weight'] >= 50];
         }
     }
     return $out;
