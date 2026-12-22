@@ -1,0 +1,255 @@
+<?php
+/**
+ * A year of every kind of company under three owners:  php tools/dev/firms.php [--runs=20] [--days=365] [--kind=rig] [--size=1] [--rivals=0] [--loops]
+ *
+ *   neglect    looks in once a week, touches nothing but what has stopped, hired hands only
+ *   average    looks in five days in seven, half the posts held by decent players, sensible settings, no timing
+ *   excellent  looks in every day, every post held by a good player on good pay, reads the forecast and the prices
+ *
+ * It runs engine/mods/Firm*.php as the game does and needs no database. --loops tries to make money out of nothing.
+ */
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
+$root = dirname(__DIR__, 2);
+foreach (['FirmKinds', 'FirmMarket', 'FirmDay', 'FirmRig', 'FirmEvents'] as $file) {
+    require "{$root}/engine/mods/{$file}.php";
+}
+if (!function_exists('money_formatter')) {
+    function money_formatter(int|float|string $n, string $s = '$'): string
+    {
+        return $s . number_format((float)$n);
+    }
+}
+$opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops']);
+[$runs, $days, $size, $rivals] = [(int)($opt['runs'] ?? 20), (int)($opt['days'] ?? 365), (int)($opt['size'] ?? 1), (float)($opt['rivals'] ?? 0)];
+
+/** What a choice is worth, roughly, in ordinary days' takings: how a good owner picks. */
+function sim_worth(array $effects): float
+{
+    $sum = 0.0;
+    foreach ($effects as $x) {
+        $sum += match ($x[0]) { 'till' => $x[1] / 100, 'trade' => $x[1] / 100 * $x[2] * 0.6, 'odds' => $x[1] / 100 * sim_worth($x[2]) + (1 - $x[1] / 100) * sim_worth($x[3]), 'rep' => $x[1] / 1000 * 4, 'cond' => $x[1] / 1000 * 2, 'morale' => $x[1] / 100 * 1.2, 'heat' => -$x[1] / 1000 * 1.5, 'stock' => $x[1] * 0.2, default => 0 };
+    }
+    return $sum;
+}
+
+/** One owner's morning. */
+function sim_tend(array &$f, string $who, int $day, array $env, array $next, float $crew): void
+{
+    $k = $f['kind'];
+    $f['tended'] = $day;
+    $good = $who === 'excellent';
+    $u = &$f['st']['units'];
+    if (($ev = $f['st']['event'] ?? null) !== null && $who !== 'neglect') {
+        $picks = MCC_FIRM_EVENTS[$ev['key']]['picks'];
+        if ($good) {
+            usort($picks, fn ($a, $b) => sim_worth($b[1]) <=> sim_worth($a[1]));
+        }
+        firm_event_apply($f, $picks[$good ? 0 : random_int(0, 2)][1]);
+        $f['st']['event'] = null;
+        $f['st']['event_day'] = $day;
+    }
+    if ($good && MCC_FIRMS[$k]['uses'] !== null) {                                     // buys ahead when goods are cheap
+        $g = MCC_FIRMS[$k]['uses'][0];
+        $need = firm_goods_for($g, firm_gross($f) * MCC_FIRMS[$k]['uses'][1]);
+        $want = ($env['price'][$g] < MCC_FIRM_GOODS[$g]['base'] * 0.95 ? 11 : 3) * $need - (int)($f['st']['stock'][$g] ?? 0);
+        $n = max(0, min($want, (int)($f['till'] * 0.5 / ($env['price'][$g] * MCC_FIRM_WHOLESALE))));
+        $f['till'] -= (int)ceil($n * $env['price'][$g] * MCC_FIRM_WHOLESALE);
+        $f['st']['stock'][$g] = (int)($f['st']['stock'][$g] ?? 0) + $n;
+    }
+    if ($good && ($m = MCC_FIRMS[$k]['makes']) !== null) {
+        $f['st']['ask'] = (int)(MCC_FIRM_GOODS[$m]['base'] * 0.98);
+    }
+    if ($who === 'neglect') {
+        if ($k === 'rig') {
+            sim_rig($f, $who, $day, $env, $crew);
+        }
+        return;
+    }
+    switch ($k) {
+        case 'stand': $f['st']['plan'] = $good ? ['thin', 'usual', 'tall'][$next['news']] : 'usual'; break;
+        case 'cart': $f['st']['roster'] = 'sssdttp';
+            if (!$good) { $f['st']['roster'] = 'ssddtpp'; }
+            elseif (in_array($next['sky'], ['rain', 'storm'], true)) { $f['st']['roster'][firm_dow($day + 1) - 1] = 's'; }
+            break;
+        case 'garage': $f['st']['plan'] = $good ? ($f['heat'] < 280 ? 'night' : ($f['rep'] < 800 ? 'fine' : 'quick')) : 'honest'; break;
+        case 'laundry': $f['st']['plan'] = $good ? 'late' : 'day'; $f['wash'] = $good ? ($f['heat'] < 300 ? 2 : 0) : 1; break;
+        case 'press': foreach ($u as $i => &$m) { if (($m['left'] ?? 0) <= 0 || $m['t'] !== 'book') { $m = ['t' => $good ? ['posters', 'book', 'papers', 'book', 'papers', 'book', 'papers'][$i] : ['papers', 'posters', 'papers', 'book', 'papers', 'papers', 'papers'][$i], 'left' => 5]; } } break;
+        case 'brewery': foreach ($u as $i => &$m) { $m['next'] = $good && ($i % 2 || $day > 20040) ? 'reserve' : 'stout'; } break;
+        case 'club': $f['st']['roster'] = $good ? 'bbssnns' : 'bbbssnb'; $f['wash'] = $good ? ($f['heat'] < 300 ? 2 : 0) : 0; break;
+        case 'trucks': foreach ($u as $i => &$m) { $m['t'] = $m['t'] === 'yard' && $m['c'] < 90 ? 'yard' : ($m['c'] < ($good ? 45 : 30) ? 'yard' : ($good ? 'night' : ($i % 2 ? 'coast' : 'town'))); } break;
+        case 'studio': foreach ($u as &$m) { if ($m['t'] === 'rent') { $g = $good ? array_search(max($v = array_intersect_key($env['price'], MCC_FIRM_TITLES)), $v, true) : array_rand(MCC_FIRM_TITLES); $m = firm_picture($g, $good ? 'lavish' : 'proper'); } } break;
+        case 'ships': foreach ($u as $i => &$m) { $lanes = ['coast' => 0.95, 'channel' => 1.04, 'ocean' => 1.16]; foreach ($lanes as $l => &$v) { $v *= $env['price'][$l] / 100; } unset($v);
+            $m['t'] = $m['c'] < ($good ? 50 : 30) ? 'dock' : ($good ? array_search(max($lanes), $lanes, true) : ['coast', 'channel', 'ocean'][$i % 3]); $m['under'] = $good && $f['heat'] < 200 ? 1 : 0; } break;
+        case 'mine': foreach ($u as &$m) { if ($m['t'] !== 'deepen') { $m['t'] = $m['g'] < ($good ? 92 : 65) ? 'deepen' : ($m['props'] < ($good ? 58 : 40) ? 'prop' : ($m['props'] > 85 || $m['t'] === 'dig' ? 'dig' : 'prop')); } } break;
+        case 'airline': foreach (['capital', 'overseas'] as $n => $l) { $c = (int)(MCC_FIRMS['airline']['price'] * MCC_FIRM_TASKS['airline'][$l]['licence'] / 100); if (!in_array($l, $f['st']['licences'], true) && $f['till'] > $c * 1.5) { $f['till'] -= $c; $f['st']['licences'][] = $l; $f['licence'] = ($f['licence'] ?? 0) + $c; } }
+            $can = [...array_reverse($f['st']['licences']), 'hop']; foreach ($u as $i => &$m) { $m['t'] = $m['t'] === 'hangar' && $m['c'] < 88 ? 'hangar' : ($m['c'] < ($good ? 55 : 35) ? 'hangar' : $can[$i % count($can)]); } break;
+        case 'casino': foreach ($u as $i => &$m) { $m['t'] = $good ? ['salon', 'cards', 'wheel', 'cards', 'slots', 'wheel', 'salon', 'slots'][$i] : ['slots', 'cards', 'wheel'][$i % 3]; } $f['st']['limit'] = $good ? 'high' : 'mid'; $f['wash'] = $good && $f['heat'] < 300 ? 2 : 0; break;
+        case 'rig': sim_rig($f, $who, $day, $env, $crew); break;
+    }
+}
+
+function sim_rig(array &$f, string $who, int $day, array $env, float $crew): void
+{
+    $good = $who === 'excellent';
+    foreach ($f['st']['units'] as $i => $w) {
+        if ($i > 0 && empty($f['st']['oil'])) {
+            continue;                                                                     // one well at a time until the first oil
+        }
+        if ($w['s'] === 'kick') {
+            [$a, $b] = [[], []];
+            rig_answer($f, $i, false, $crew, $a, $b);
+            $w = $f['st']['units'][$i];
+        }
+        if ($w['s'] === 'blown' && $f['till'] > $w['cost']) {
+            $f['till'] -= $w['cost'];
+            $w = $f['st']['units'][$i] = ['s' => 'empty'];
+        }
+        if ($w['s'] === 'dry' || ($w['s'] === 'flow' && $w['left'] < ($good ? 90000 : 80000))) {
+            $w = $f['st']['units'][$i] = ['s' => 'empty'];
+        }
+        if ($w['s'] === 'empty' && $f['till'] > (empty($f['st']['oil']) ? 1800000 : 2300000)) {
+            $best = null;                                                                 // looks at some plots, with readings, and takes the one that promises most for its price
+            for ($n = 0; $n < ($good ? 6 : ($who === 'average' ? 3 : 1)); $n++) {
+                $p = rig_plot_new() + ['id' => 1, 'name' => 'A plot'];
+                $reads = $good ? 3 : ($who === 'average' ? 1 : 0);
+                $est = ['poor' => 90000, 'fair' => 260000, 'good' => 420000][$p['word']];
+                for ($s = 0, $sum = 0; $s < $reads; $s++) {
+                    $sum += rig_reading($p['size'], $good ? 1.08 : MCC_FIRM_HAND);
+                }
+                $f['till'] -= MCC_RIG_SURVEY * $reads;
+                $est = $reads ? $sum / $reads : $est;
+                $value = $est * 24 - MCC_RIG_ASK[$p['word']] * ($good ? 1.15 : MCC_RIG_NOW);
+                if ($best === null || $value > $best[0]) {
+                    $best = [$value, $p, (int)(MCC_RIG_ASK[$p['word']] * ($good ? 1.15 : MCC_RIG_NOW))];
+                }
+            }
+            $f['till'] -= $best[2];
+            $f['st']['units'][$i] = rig_well($best[1]) + ['on' => 1];
+            $w = $f['st']['units'][$i];
+        }
+        if ($w['s'] === 'drill' && $w['ready'] === 0) {
+            rig_drill($f, $i, 'steady', firm_midnight($day) - 43200);
+            $f['st']['units'][$i]['on'] = 1;
+        }
+        if ($w['s'] === 'flow') {
+            $f['st']['units'][$i]['choke'] = $good && $env['price']['oil'] > 88 ? 'hard' : 'steady';
+        }
+    }
+}
+
+/** Play a company. Returns its profit for each day; the owner takes nothing out, so the till shows it all. */
+function sim_year(string $kind, string $who, int $size, int $days, float $rivals): array
+{
+    $k = MCC_FIRMS[$kind];
+    $f = ['kind' => $kind, 'name' => 'The Works', 'size' => $size, 'wa' => $size > 1 ? 2 : 0, 'wb' => $size > 1 ? 2 : 0, 'price' => 100, 'ads' => 0, 'upkeep' => 1, 'train' => 0, 'cover' => 0, 'wash' => 0, 'rough' => 0, 'rep' => 400, 'cond' => 900,
+        'morale' => 50, 'heat' => 0, 'stars' => 5, 'pull' => 100, 'state' => 'open', 'till' => intdiv($k['price'] * $k['float'], 100), 'tended' => 20000, 'st' => firm_state_new($kind, $size)];
+    $float = $f['till'];
+    if ($who !== 'neglect') {
+        $f = array_merge($f, $who === 'average' ? ['ads' => 1, 'train' => 1, 'cover' => 1, 'price' => 100] : ['ads' => 2, 'train' => 1, 'cover' => 1, 'upkeep' => 2, 'price' => in_array($kind, ['garage', 'airline', 'club'], true) ? 100 : 98]);
+    }
+    $staff = [];
+    $uid = 1;
+    foreach (firm_places($kind, $size) as $post => $n) {
+        for ($i = 0; $i < $n; $i++, $uid++) {
+            if ($who === 'excellent' || ($who === 'average' && $uid % 2 === 1)) {
+                $staff[] = ['userid' => $uid, 'post' => $post, 'wage' => (int)($k['posts'][$post][4] * ($who === 'excellent' ? 1.45 : 1.25)), 'q' => $who === 'excellent' ? 1.08 : 0.93];
+            }
+        }
+    }
+    $price = firm_prices_next([]);
+    $news = [firm_throw_news(), firm_throw_news()];
+    $sky = [firm_throw_sky(), firm_throw_sky()];
+    $out = ['net' => [], 'stars' => [], 'floatless' => 0, 'worst' => 0, 'quiet' => 0];
+    $week = $black = 0;
+    for ($d = 20000; $d < 20000 + $days; $d++) {
+        $env = ['day' => $d, 'dow' => firm_dow($d), 'sky' => $sky[0], 'news' => $news[0], 'price' => $price, 'crowd' => firm_crowd(1 + $rivals, 20)];
+        if ($kind === 'rig' && $f['till'] < 1900000 && empty($f['st']['oil'])) {                 // a dry start: the owner digs into their own pocket
+            $out['put'] = ($out['put'] ?? 0) + 2000000;
+            $f['till'] += 2000000;
+        }
+        $before = $f['till'];
+        $crew = firm_crew($f, $staff);
+        $looks = $who === 'excellent' || ($who === 'average' && firm_dow($d) <= 5) || ($d - 20000) % 7 === 0;
+        if ($looks) {
+            sim_tend($f, $who, $d, $env, firm_forecast($d, ['news' => $news[0], 'sky' => $sky[0]]), $crew);
+        }
+        if ($kind === 'rig') {
+            rig_due($f, firm_midnight($d), $env['sky'], $crew);
+            rig_due($f, firm_midnight($d), $env['sky'], $crew);
+        }
+        $here = $kind === 'rig' && empty($f['st']['oil']) ? [] : $staff;       // nobody signs people on for a rig with no oil
+        [$f, $r] = firm_day($f, $here, $env);
+        $notes = [];
+        firm_event_turn($f, $d, $notes);
+        $net = $f['till'] - $before;
+        $out['net'][] = $net;
+        $week += $net;
+        $black += $net >= 0 ? 1 : 0;
+        if (firm_dow($d) === 7) {
+            $f['stars'] = firm_standing($f, $week, $black, $crew);
+            $out['stars'][] = $f['stars'];
+            $week = $black = 0;
+        }
+        if ($f['state'] !== 'open') {
+            $out['quiet']++;
+            $f['state'] = 'open';
+        }
+        $price = firm_prices_next($price, []);
+        array_shift($news); $news[] = firm_throw_news();
+        array_shift($sky); $sky[] = firm_throw_sky();
+    }
+    $out['licence'] = $f['licence'] ?? 0;
+    $out['f'] = $f;
+    return $out;
+}
+
+if (isset($opt['loops'])) {
+    echo "Ways to make money out of nothing, per \$1,000 put in (all must be under \$1,000):\n";
+    $w = MCC_FIRM_WHOLESALE;
+    printf("  buy goods wholesale, sell them on by contract to a maker's customer:  not possible: only a maker can sell a good\n  buy a good and sell it to the city, if one firm could do both:         \$%d\n", 1000 * MCC_FIRM_CITY_PAYS / $w);
+    foreach (MCC_FIRMS as $key => $k) {
+        $f = ['kind' => $key, 'size' => 1, 'wa' => 0, 'wb' => 0];
+        printf("  open a %-18s and close it the same day: \$%d\n", strtolower($k['name']), 1000 * MCC_FIRM_CLOSE_PERCENT / 100);
+    }
+    exit;
+}
+printf("%d years of each, size %d, %.0f rivals of the same size. Profit a day over the whole year, in the till after everything; 'back' is the day the opening price has been earned.\n", $runs, $size, $rivals);
+printf("%-17s %5s %11s | %-31s | %-31s | %-31s\n%-35s | %9s %10s %5s %4s | %9s %10s %5s %4s | %9s %10s %5s %4s\n", 'kind', 'level', 'price', 'neglect', 'average', 'excellent', '', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std');
+foreach (MCC_FIRMS as $key => $k) {
+    if (isset($opt['kind']) && $opt['kind'] !== $key) {
+        continue;
+    }
+    $cost = firm_worth(['kind' => $key, 'size' => $size, 'wa' => $size > 1 ? 2 : 0, 'wb' => $size > 1 ? 2 : 0]);
+    $puts = [];
+    printf('%-17s %5d %11s', $k['name'], $k['level'], number_format($cost));
+    foreach (['neglect', 'average', 'excellent'] as $who) {
+        $sum = 0;
+        $back = [];
+        $stars = [];
+        $quiet = $put = 0;
+        for ($i = 0; $i < $runs; $i++) {
+            $y = sim_year($key, $who, $size, $days, $rivals);
+            $sum += array_sum($y['net']);
+            $run = -$cost;
+            $put += $y['put'] ?? 0;
+            $at = null;
+            foreach ($y['net'] as $d => $n) {
+                $run += $n;
+                if ($run >= 0) {
+                    $at = $d + 1;
+                    break;
+                }
+            }
+            $back[] = $at ?? 9999;
+            $stars[] = array_sum($y['stars']) / max(1, count($y['stars']));
+            $quiet += $y['quiet'];
+        }
+        sort($back);
+        printf(' | %9s %10s %5s %4.1f%s', number_format($sum / $runs / $days), number_format($sum / $runs), $back[intdiv($runs, 2)] === 9999 ? '-' : $back[intdiv($runs, 2)] . 'd', array_sum($stars) / $runs, $quiet ? '!' : '');
+        $puts[] = $put / $runs;
+    }
+    echo array_sum($puts) > 0 ? '   put in on top: ' . implode(' / ', array_map(fn ($n) => number_format($n), $puts)) : '', "\n";
+}
