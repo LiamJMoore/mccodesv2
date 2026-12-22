@@ -60,6 +60,7 @@ $row = saga_row($uid, true);
 if ($row === null) {
     page_stop('Another story first', 'This one begins where the harbour books end. Finish the ten short chapters, and something will come under your door.', 'book', 'story.php', 'Read those');
 }
+$_SESSION['saga'] = 1;
 $marks = $row['marks'];
 $level = (int)$ir['level'];
 $at = saga_head($row['chapter']);

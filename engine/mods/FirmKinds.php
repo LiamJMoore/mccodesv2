@@ -67,7 +67,7 @@ const MCC_FIRMS = [
         'posts' => ['brewer' => ['Brewer', 'IQ', 100, 1, 5200, 'Chemistry'], 'cellar' => ['Cellarman', 'labour', 900, 2, 3000, 'Lifting'], 'dray' => ['Drayman', 'strength', 600, 1, 3000, 'Boxing']],
         'works' => ['a' => ['Cold cellar', 'Batches sour less often', 'safe'], 'b' => ['Barrel yard', 'Room to wait for a price', 'store']],
         'perk' => ['fight_guard', 4], 'size' => 'Another vat', 'mishaps' => ['A vat split its hoops', 'Something had died in the grain']],
-    'club' => ['name' => 'Nightclub', 'class' => 1, 'level' => 20, 'price' => 1000000, 'float' => 10, 'gross' => 112000, 'uses' => ['beer', 0.20], 'makes' => null, 'fees' => 0.11, 'wear' => 12, 'shop' => true, 'wash' => true,
+    'club' => ['name' => 'Dance Hall', 'class' => 1, 'level' => 20, 'price' => 1000000, 'float' => 10, 'gross' => 112000, 'uses' => ['beer', 0.20], 'makes' => null, 'fees' => 0.11, 'wear' => 12, 'shop' => true, 'wash' => true,
         'line' => 'A room is only as good as who is singing in it, and what night it is.',
         'posts' => ['door' => ['Doorman', 'strength', 1800, 2, 4400, 'Boxing'], 'bar' => ['Barkeep', 'agility', 900, 2, 4000, 'Balance'], 'booker' => ['Booker', 'IQ', 120, 1, 6500, 'Contract']],
         'works' => ['a' => ['Velvet and brass', 'Better people, more of them', 'draw'], 'b' => ['A back way out', 'The law finds an empty room', 'quiet']],
