@@ -159,7 +159,7 @@ def wanted(srv, s):
     ready(s)()
     check(num("SELECT COUNT(*) FROM v4_wire WHERE kind = 'boss'") == 1 and "under half" in one("SELECT text FROM v4_wire"), "half health is on the Wire, once")
     b = boss(health=20, most=1000)
-    sql(f"INSERT INTO v4_wanted_hits (boss, userid, damage, hits, day, last_at) VALUES ({b}, 3, 600, 6, CURDATE() - INTERVAL 1 DAY, 1), ({b}, 4, 380, 2, CURDATE() - INTERVAL 1 DAY, 1)")
+    sql(f"INSERT INTO v4_wanted_hits (boss, userid, damage, hits, day, last_at) VALUES ({b}, 3, 600, 6, CURDATE() - INTERVAL 1 DAY, 1), ({b}, 4, 380, 1, CURDATE() - INTERVAL 1 DAY, 1)")          # one hit, so that the last one, if it is theirs, makes two: still no helper
     fit()
     sql("UPDATE users SET money = 0, crystals = 0, new_events = 0")
     sql("DELETE FROM v4_wire")
@@ -179,7 +179,7 @@ def wanted(srv, s):
     together([lambda x=x: x.get("/wanted.php") for x in crowd[-3:-1]])
     page = p2.get("/wanted.php")[2]
     check(num("SELECT amount FROM v3_progress WHERE userid = 3 AND stat = 'bosses'") == 1 and "TAKEN DOWN" in page and "until the next face" in page, "the takedown goes on a helper's record once, and the page says it is over")
-    check(sql("SELECT amount FROM v3_progress WHERE userid = 4 AND stat = 'bosses'") == [], "two hits do not make a takedown")
+    check(sql("SELECT amount FROM v3_progress WHERE userid = 4 AND stat = 'bosses'") == [], "one hit, or two with the last, do not make a takedown")
 
     # a payment cut short is finished by whoever comes next
     sql(f"UPDATE v4_wanted_hits SET paid = 0 WHERE boss = {b} AND userid = 3")
