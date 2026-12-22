@@ -710,6 +710,41 @@ $pay = turf_payout((int)$db->value('SELECT `cityminlevel` FROM `cities` WHERE `c
 check($paid === 1 && (int)$vault['gangMONEY'] === $pay['money'] && (int)$vault['gangCRYSTALS'] === 10 && turf_settle() === 0 && (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = 1') === $pay['money']
     && (int)$db->value('SELECT COUNT(*) FROM `v3_turf_wins`') === 1 && (int)$db->value("SELECT COUNT(*) FROM `gangevents` WHERE `gevGANG` = 1 AND `gevTEXT` LIKE '%held%'") === 1
     && turf_standings()[1]['top'] === [], 'when the week ends the holder\'s vault is paid once, the gang is told, and the count starts again', [$paid, $vault]);
+// the same, but something breaks while they are being paid: nothing is half done, it is written down as owed, and paid once when it can be
+$owed = fn (): int => (int)$db->value("SELECT COUNT(*) FROM `settings` WHERE LEFT(`conf_name`, 12) = 'engine_owed|'");
+$reds = fn (): int => (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = 1');
+$again = function (int $at) use ($db, &$set): void {
+    $was = $set;
+    $set = array_column($db->all('SELECT `conf_name`, `conf_value` FROM `settings`'), 'conf_value', 'conf_name');
+    owed_again($at);
+    $set = $was;
+};
+$db->exec('DELETE FROM `v3_turf_wins`');
+$db->exec("INSERT INTO `v3_turf` (`week`, `city`, `gang`, `points`) VALUES ('2026-W02', 1, 1, 900)");
+$db->exec("UPDATE `settings` SET `conf_value` = '2026-W02' WHERE `conf_name` = 'engine_turf_week'");
+$had = $reds();
+$db->run('RENAME TABLE `gangevents` TO `gangevents_away`');
+$got = [turf_settle(), $owed(), $reds() - $had];
+$again(time() + 601);
+$got[] = $owed();
+$db->run('RENAME TABLE `gangevents_away` TO `gangevents`');
+$again(time() + 1300);
+$again(time() + 2000);
+array_push($got, $owed(), $reds() - $had);
+check($got === [0, 1, 0, 1, 0, $pay['money']], 'a fault while the week is paid costs nobody their money: it stays owed, and is paid once', $got);
+$db->insert('v4_score_later', ['userid' => 1, 'at' => 5, 'what' => array_key_first(require dirname(__DIR__) . '/engine/scores/later.php'), 'who' => '', 'money' => 700]);
+$purse = fn (): int => (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = 1');
+$had = $purse();
+$db->run('RENAME TABLE `events` TO `events_away`');
+score_tick();
+$got = [$purse() - $had, (int)$db->value('SELECT COUNT(*) FROM `v4_score_later` WHERE `userid` = 1 AND `at` > ?', [time() + 3000])];
+$db->run('RENAME TABLE `events_away` TO `events`');
+score_tick(time() + 3700);
+score_tick(time() + 7400);
+array_push($got, $purse() - $had, (int)$db->value('SELECT COUNT(*) FROM `v4_score_later` WHERE `userid` = 1'));
+check($got === [0, 1, 700, 0], 'nor does one while the money from an old score is on its way', $got);
+$db->exec("DELETE FROM `v4_faults` WHERE `what` LIKE 'Behind the page:%'");
+$db->exec('UPDATE `users` SET `money` = ? WHERE `userid` = 1', [$had]);
 foreach (['v3_turf', 'v3_turf_wins', 'gangs', 'gangevents', 'v3_progress', 'v3_achievements', 'v3_missions', 'v3_season', 'events'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
