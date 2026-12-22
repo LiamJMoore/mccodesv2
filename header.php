@@ -105,6 +105,7 @@ EOF;
         $initial = strtoupper(substr((string)$ir['username'], 0, 1));
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
+        $heat = heat_mark(heat_facts((int)$ir['userid']));
         print
             <<<OUT
 <aside class="side">
@@ -118,6 +119,7 @@ EOF;
   <div class="wallet">
     <div><small>Money</small><b data-live="money">{$fm}</b></div>
     <div><small>Crystals</small><b data-live="crystals">{$ir['crystals']}</b></div>
+    {$heat}
   </div>
   <div class="meters">
     <div class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></div>
@@ -180,7 +182,7 @@ OUT;
         if ($ir['jail']) {
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
-        echo fight_notice($this->fight);
+        echo heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo function_exists('store_ready') && store_ready()
             ? "<a class='notice n-donate' href='store.php'><b>Store</b><span>: crystal packs with Apple Pay, Google Pay or card</span> &rarr;</a>"
             : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b><span> and unlock donator perks</span> &rarr;</a>";

@@ -33,6 +33,13 @@ function home_suggestions(array $ir): array
     if ((int)$ir['hp'] < (int)$ir['maxhp'] / 3) {
         $add(100, 'crystalshop.php', 'cross', 'You are badly hurt', 'Health ' . (int)$ir['hp'] . ' of ' . (int)$ir['maxhp'] . '. Patch up before someone finds you.', 'Patch up', 'heal', true);
     }
+    $heat = heat_facts($id);
+    if ($heat['unread'] > 0) {
+        $add(58, 'phone.php', 'phone', 'The phone is ringing', $heat['unread'] === 1 ? 'Somebody wants a word.' : "{$heat['unread']} messages you have not read.", 'Pick it up');
+    }
+    if ($free && (int)$ir['energy'] >= streets_cost((int)$ir['maxenergy'])) {
+        $add(38, 'streets.php', 'lamp', 'Hit the streets', 'A walk costs ' . streets_cost((int)$ir['maxenergy']) . ' energy. Somebody is always up to something.', 'Go for a walk', 'walk');
+    }
     $has = home_facts($ir);
     $bounty = $has['bounty'];
     if ($bounty > 0) {

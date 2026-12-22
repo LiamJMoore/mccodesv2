@@ -25,7 +25,7 @@ const MCC_TRAVEL_PAGES = ['index.php', 'loggedin.php', 'monorail.php', 'vehicles
     'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'preport.php',
     'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php',
     'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php',
-    'wire.php', 'chat.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php'];
+    'wire.php', 'chat.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php', 'heat.php', 'phone.php'];
 
 /** The key of the player's vehicle, or null. */
 function vehicle_of(int $userid): ?string
@@ -149,6 +149,9 @@ function travel_arrive(int $userid, ?int $now = null): ?int
         $arrived = (int)$dest;
         return true;
     });
+    if ($arrived !== null) {
+        progress_add($userid, 'travel');
+    }
     return $arrived;
 }
 

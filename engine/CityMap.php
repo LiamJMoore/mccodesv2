@@ -121,6 +121,7 @@ function city_places(array $ir): array
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
             'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
             'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
+            'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
         ]],
@@ -151,7 +152,7 @@ function city_offices(array $ir): array
     global $set;
     $id = (int)$ir['userid'];
     $groups = [
-        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'],
+        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'],
             (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement']],
         'Rewards' => [['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Store']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],

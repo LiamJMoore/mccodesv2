@@ -1,0 +1,28 @@
+/* The chase: the road runs, and the only thing that matters is how far behind they are. */
+.page .chase{display:grid;gap:14px;max-width:880px;margin:0 auto;text-align:left}
+.gap{display:flex;align-items:center;gap:12px;font-weight:600}
+.gap span:first-child{color:var(--bad)}.gap span:last-child{color:var(--good)}
+.gap ol{flex:1;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:0;padding:0;list-style:none}
+.gap li{height:14px;border:1px solid var(--line2);border-radius:3px;background:var(--card2)}
+.gap li.have{border-color:var(--acc);background:var(--acc)}
+.just{margin:0;padding:11px 14px;border-radius:var(--r2);background:var(--card2);max-width:72ch}
+.just.came-off b{color:var(--good)}.just.did-not b{color:var(--bad)}
+.count{margin:0;color:var(--mute);font-size:14px}
+.on{display:flex;align-items:center;gap:18px;margin:0}
+.outcome{margin:0}
+.end-clean .law{display:none}
+.over .line,.over .rolling,.over .bob{animation:none!important}
+@media (prefers-reduced-motion:no-preference){
+  .street .rolling{animation:roll 5s linear infinite}
+  .street .far{animation:none}
+  .street .line{animation:dash .28s linear infinite}
+  .street .bob{animation:bob .26s ease-in-out infinite alternate}
+  .street .law .bob{animation-delay:-.13s}
+  .street .beacon{animation:beacon .5s steps(1) infinite}
+  .street .you,.street .law{transition:transform .5s ease-out}
+  .street .ahead{animation:come .7s ease-out both}
+  @keyframes roll{to{transform:translateX(-960px)}}
+  @keyframes dash{to{transform:translateX(-80px)}}
+  @keyframes bob{to{transform:translateY(-3px)}}
+  @keyframes come{from{opacity:0}}
+}

@@ -38,6 +38,10 @@ const MCC_PROGRESS = [
     'relics' => 'Relics found',
     'cases' => 'Cases cracked',
     'votes_cast' => 'Elections voted in',
+    'encounters' => 'Encounters on the streets',
+    'chases' => 'Chases won',
+    'phone_jobs' => 'Jobs done for people on the phone',
+    'travel' => 'Trips to another city',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
