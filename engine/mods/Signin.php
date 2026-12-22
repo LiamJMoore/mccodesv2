@@ -1,0 +1,122 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Coming in from the street: the frame around the login and register pages, the picture code, and opening an account.
+ */
+
+/** Characters a picture code is made of. None that look alike (0 O, 1 l I). */
+const MCC_CAPTCHA_CHARS = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+const MCC_CAPTCHA_LENGTH = 6;
+/** What a new player starts with, and what each side of a referral or promo code adds. */
+const MCC_START_MONEY = 100;
+const MCC_PROMO_MONEY = 100;
+const MCC_REFERRAL_CRYSTALS = 2;
+
+/** The top of a page shown to somebody who is not logged in. $hero is HTML for the left-hand side. */
+function auth_page_head(string $title, string $hero, string $scripts = ''): string
+{
+    global $set;
+    $game = e($set['game_name']);
+    $sky = html_entity_decode(art_city_url(1));
+    return "<!DOCTYPE html>\n<html lang='en'>\n<head>\n<title>{$game}: " . e($title) . "</title>\n<meta charset='iso-8859-1' />\n"
+        . "<meta name='viewport' content='width=device-width, initial-scale=1' />\n" . ui_css() . $scripts
+        . "<meta name='theme-color' content='#101013' />\n<link rel='icon' href='images/app-icon.svg' type='image/svg+xml' />\n</head>\n"
+        . "<body class='mc26 auth' style=\"background-image:url('{$sky}')\">\n<div class='auth-wrap'>\n"
+        . "<section class='auth-hero'><div class='brand'><span class='brand-mark'>" . e(strtoupper(substr((string)$set['game_name'], 0, 1))) . "</span><span class='brand-name'>{$game}</span></div>\n{$hero}</section>\n"
+        . "<section class='auth-card'>\n";
+}
+
+function auth_page_foot(): string
+{
+    return "</section>\n</div>\n</body>\n</html>";
+}
+
+/** A whole page with one message on it, and the way back. $html is HTML. */
+function auth_page_stop(string $title, string $html, string $href = 'login.php', string $link = 'Back to the door'): never
+{
+    echo auth_page_head($title, '<h1>' . e($title) . '</h1>') . "<p role='alert'>{$html}</p><p><a class='btn' href='" . e($href) . "'>{$link}</a></p>" . auth_page_foot();
+    exit;
+}
+
+/** Whether staff have banned the address this visitor comes from. */
+function auth_ip_banned(): bool
+{
+    $ip = str_replace(['/', '\\', "\0"], '', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    return $ip !== '' && file_exists(dirname(__DIR__, 2) . '/ipbans/' . $ip);
+}
+
+/** Make a new picture code; captcha_verify.php draws it. */
+function captcha_new(): void
+{
+    $code = '';
+    for ($i = 0; $i < MCC_CAPTCHA_LENGTH; $i++) {
+        $code .= MCC_CAPTCHA_CHARS[random_int(0, strlen(MCC_CAPTCHA_CHARS) - 1)];
+    }
+    $_SESSION['captcha'] = $code;
+}
+
+/** Whether what was typed matches the picture. The code is used up either way, so each picture is one try. */
+function captcha_ok(string $typed): bool
+{
+    $code = $_SESSION['captcha'] ?? '';
+    unset($_SESSION['captcha']);
+    return is_string($code) && $code !== '' && hash_equals($code, trim($typed));
+}
+
+/** Why a name cannot be used, or '' when it can. */
+function account_name_problem(string $name): string
+{
+    if (strlen($name) < 3 || strlen($name) > 31) {
+        return 'A name is 3 to 31 characters long.';
+    }
+    return preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name) ? '' : 'A name holds letters, numbers, underscores and single spaces.';
+}
+
+/**
+ * Open an account. Returns the new player's id, or a sentence saying why not.
+ * The checks for a name or email already in use and the new row happen under one lock: without it, two forms sent
+ * together both found the name free and the game had two players called the same.
+ */
+function account_create(string $name, string $password, string $email, string $gender, int $money, int $referrer = 0): int|string
+{
+    global $db;
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 255);
+    $hash = encode_password($password);
+    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+        return 'The desk is busy. Try again in a moment.';
+    }
+    try {
+        if ($db->value('SELECT `userid` FROM `users` WHERE `username` = ? OR `login_name` = ? LIMIT 1', [$name, $name]) !== null) {
+            return 'Username already in use. Choose another.';
+        }
+        if ($db->value('SELECT `userid` FROM `users` WHERE `email` = ? LIMIT 1', [$email]) !== null) {
+            return 'E-Mail already in use. Choose another.';
+        }
+        $ref_ip = '';
+        if ($referrer > 0) {
+            $ref_ip = $db->value('SELECT `lastip` FROM `users` WHERE `userid` = ? AND `user_level` > 0', [$referrer]);
+            if ($ref_ip === null) {
+                return 'Referrer does not exist.';
+            }
+            if ($ref_ip === $ip) {
+                return 'No creating referral multies.';
+            }
+        }
+        return $db->transaction(function () use ($db, $name, $hash, $email, $gender, $money, $referrer, $ref_ip, $ip): int {
+            $id = $db->insert('users', ['username' => $name, 'login_name' => $name, 'userpass' => $hash, 'level' => 1, 'money' => $money, 'crystals' => 0,
+                'donatordays' => 0, 'user_level' => 1, 'energy' => 12, 'maxenergy' => 12, 'will' => 100, 'maxwill' => 100, 'brave' => 5, 'maxbrave' => 5,
+                'hp' => 100, 'maxhp' => 100, 'location' => 1, 'gender' => $gender, 'signedup' => time(), 'email' => $email, 'bankmoney' => -1,
+                'lastip' => $ip, 'lastip_signup' => $ip, 'pass_salt' => generate_pass_salt()]);
+            $db->insert('userstats', ['userid' => $id, 'strength' => 10, 'agility' => 10, 'guard' => 10, 'labour' => 10, 'IQ' => 10]);
+            if ($referrer > 0) {
+                wallet_give($referrer, 'crystals', MCC_REFERRAL_CRYSTALS);
+                event_add($referrer, 'For referring ' . e($name) . ' to the game, you have earned ' . MCC_REFERRAL_CRYSTALS . ' valuable crystals!');
+                $db->run('INSERT INTO `referals` VALUES (NULL, ?, ?, ?, ?, ?)', [$referrer, $id, time(), substr($ref_ip, 0, 15), substr($ip, 0, 15)]);
+            }
+            return $id;
+        });
+    } finally {
+        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+    }
+}

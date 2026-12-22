@@ -20,7 +20,7 @@ print
 <title>{$set['game_name']}</title>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<script type="text/javascript" src="js/login.js"></script>
+<script type="text/javascript" src="js/login.js?4"></script>
 {$css}<link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
@@ -31,14 +31,12 @@ EOF;
 $IP = str_replace(['/', '\\', '\0'], '', $_SERVER['REMOTE_ADDR']);
 if (file_exists('ipbans/' . $IP))
 {
-    die(
-            "<span style='font-weight: bold; color:red;'>
-            Your IP has been banned, there is no way around this.
-            </span></body></html>");
+    plain_page(403, 'You are barred', '<p>This address is banned from the game. There is no way round it from here.</p>', [], '', 1);
 }
+$notice = look_login();
 $year = date('Y');
 echo "<section class='auth-hero'>
-<div class='brand'><span class='brand-mark'>" . strtoupper(substr((string)$set['game_name'], 0, 1)) . "</span><span class='brand-name'>{$set['game_name']}</span></div>
+<div class='brand'><span class='brand-mark'>" . look_mark() . "</span><span class='brand-name'>{$set['game_name']}</span></div>
 <h1>Build your name. Take the city.</h1>
 <p class='auth-about'>" . nl2br($set['game_description']) . "</p>
 <a class='auth-cta' href='register.php'>Create a free account &rarr;</a>
@@ -46,10 +44,10 @@ echo "<section class='auth-hero'>
 echo <<<EOF
 <section class="auth-card">
 <h2>Log in</h2>
-<form action='authenticate.php' method='POST' name='login' onsubmit='return saveme();'>
+{$notice}<form action='authenticate.php' method='POST' name='login' onsubmit='return saveme();'>
 <label>Username<input type='text' name='username' autocomplete='username' /></label>
 <label>Password<input type='password' name='password' autocomplete='current-password' /></label>
-<div class='auth-remember'><span>Remember me?</span>
+<div class='auth-remember'><span>Remember my name?</span>
 <label class='pill'><input type='radio' value='ON' name='save' /> Yes</label>
 <label class='pill'><input type='radio' value='OFF' name='save' /> No</label></div>
 <input type='hidden' name='verf' value='{$login_csrf}' />

@@ -50,9 +50,9 @@ function look_preview(array $l): string
         <p class='lk-sum'>As text on a panel: <b>" . number_format(look_contrast($s['acc'], '#1D1D21'), 1) . ' to 1</b>. Words on a button: <b>' . number_format(look_contrast($s['on-gold'], $s['acc']), 1) . ' to 1</b>. Both need ' . MCC_LOOK_CONTRAST . '.</p></div></div>';
 }
 
-$now  = ['look_accent' => look_accent(), 'look_mark' => (string)($set['look_mark'] ?? ''), 'game_description' => (string)$set['game_description'], 'look_login' => (string)($set['look_login'] ?? '')];
+$now  = ['look_accent' => (string)($set['look_accent'] ?? '') ?: MCC_LOOK_DEFAULT, 'look_mark' => (string)($set['look_mark'] ?? ''), 'game_description' => (string)$set['game_description'], 'look_login' => (string)($set['look_login'] ?? '')];
 $said = '';
-$look = $now;
+$look = ['look_accent' => look_accent()] + $now;
 $form = null;                                  // what was typed, when it will not do
 $step = 'choose';
 if (staff_sent('staff_look', $said)) {

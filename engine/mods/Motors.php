@@ -1,0 +1,936 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * The Lock-up: take cars off the street, then sell them, strip them, or keep one and race it.
+ *
+ * Each part of the day a few cars stand parked in the city, different for each player. Every one has something to
+ * notice about its owner, which says whether to go quietly (slow, and dearer in brave) or quickly (hard on the car).
+ * A car goes into a bay. The fence pays by the day and by what he is after this week; a stripped car gives parts;
+ * a kept car is fitted out with parts and cash. No fitting is simply better: each one gives to one kind of road and
+ * takes from another. Every race wears a car, and takes a point off the best condition it can ever be mended to, so a
+ * race car lasts a few weeks and then the street has to supply the next one.
+ *
+ * Races are worked out once, here, from a course that is the same for everybody that day, and shown afterwards.
+ *
+ * What it is worth: four cars and four races a day, for a player who fits out a car or two and chooses sensibly (half
+ * the races won), after entry fees and repairs. Daily missions pay about $3,300 x level a day by comparison.
+ *     level 5: about $8,000 a day     level 20: about $18,000     level 50: about $60,000
+ * Fittings, paint and bays take some of that back, and a race car has to be replaced after some fifty races.
+ */
+const MCC_MOTORS_JOBS_A_DAY = 4;           // cars a player may try to lift in a day, whether it works or not
+const MCC_MOTORS_SPOTS = 4;                // cars parked in each part of the day
+const MCC_MOTORS_BRAVE = ['quick' => [1 => 2, 3, 5, 7, 9], 'quiet' => [1 => 4, 7, 11, 16, 20]];     // by the car's class
+const MCC_MOTORS_CHANCE = ['quick' => 58, 'quiet' => 68];       // percent, for a class 1 car and an owner who is nothing special
+const MCC_MOTORS_CHANCE_CLASS = 4;         // points off for each class above the first; a point back for every 5 levels, up to 10
+const MCC_MOTORS_JAIL_CHANCE = 50;         // of the jobs that go wrong, the percentage that end in a cell
+const MCC_MOTORS_JAIL = 6;                 // minutes, plus 4 for each class
+const MCC_MOTORS_HOT_HOURS = 12;           // a car is hot this long after it is taken...
+const MCC_MOTORS_HOT_PERCENT = 25;         // ...and the fence takes this much off
+const MCC_MOTORS_FENCE_PERCENT = 55;       // of the book price, for a car in perfect order on an ordinary day
+const MCC_MOTORS_WANT_PERCENT = 30;        // on top, for the two bodies he is after this week
+const MCC_MOTORS_BAYS = 2;                 // everybody starts with two
+const MCC_MOTORS_BAY_PRICE = [3 => 15000, 4 => 50000, 5 => 150000, 6 => 400000];
+const MCC_MOTORS_REPAIR = 0.007;           // of the book price, for each point of condition (more than the fence gives back for it)
+const MCC_MOTORS_FIT = 0.04;               // of the book price in cash, for a fitting; and 2 parts plus 1 for each class
+const MCC_MOTORS_PAINT = 0.05;             // of the book price; a car in a new colour is no longer hot
+const MCC_MOTORS_PAINT_PARTS = 1;
+const MCC_MOTORS_MIN_COND = 25;            // below this a car will not make the start line
+const MCC_MOTORS_FEE = [1 => 200, 600, 1200, 2200, 3500];       // to enter a street race, by the class of the car
+const MCC_MOTORS_PURSE = [1 => 5, 6, 7];   // times the fee for winning, by how hard the course is; second place gets two fees
+const MCC_MOTORS_POINTS = [1 => 5, 3, 1, 0];                    // for the weekly board, by place; plus the course's grade for a win
+const MCC_MOTORS_PRIZES = [1 => [25000, 10], [15000, 6], [8000, 3]];      // the weekly board: money, crystals
+const MCC_MOTORS_PRIZE_MIN = 10;           // points needed to be paid
+const MCC_MOTORS_STAKE_MIN = 100;
+const MCC_MOTORS_STAKE_PER_LEVEL = 2000;   // the most two drivers can race for: this times the lower of their levels
+const MCC_MOTORS_CUT_PERCENT = 5;          // of the pot, to the man who holds the money
+const MCC_MOTORS_DUEL_HOURS = 24;
+const MCC_MOTORS_DUELS_OUT = 3;            // challenges a player may have waiting
+
+const MCC_MOTORS_CLASS_LEVEL = [1 => 1, 3, 12, 28, 45];         // the level at which each class starts to be seen
+const MCC_MOTORS_CLASS_STAT = 3;           // added to every figure for each class above the first; rivals get it too
+/** The five things a car is good at, and the kind of road that asks for each. */
+const MCC_MOTORS_STATS = ['speed' => 'Top speed', 'pull' => 'Pull', 'corner' => 'Cornering', 'stop' => 'Braking', 'tough' => 'Strength'];
+const MCC_MOTORS_ROADS = ['straight' => ['Straight', 'speed'], 'climb' => ['Climb', 'pull'], 'bends' => ['Bends', 'corner'], 'hairpins' => ['Hairpins', 'stop'], 'cobbles' => ['Cobbles', 'tough']];
+/** name, class, body, book price, then the figures in the order of MCC_MOTORS_STATS (they add up to 250). */
+const MCC_MOTORS_MODELS = [
+    'pup' => ['Halloran Pup', 1, 'coupe', 1800, [42, 56, 58, 52, 42]],
+    'parcel' => ['Dray Parcel Van', 1, 'van', 2200, [40, 54, 38, 50, 68]],
+    'six' => ['Whitlock Six', 1, 'sedan', 2400, [50, 48, 50, 50, 52]],
+    'flatbed' => ['Corrigan Hauler', 2, 'pickup', 5200, [44, 64, 40, 44, 58]],
+    'estate' => ['Ashby Woodside', 2, 'wagon', 6000, [48, 48, 46, 54, 54]],
+    'marlin' => ['Marlin Coupe', 2, 'coupe', 6500, [56, 52, 54, 48, 40]],
+    'patrol' => ['Hadley Patrol', 3, 'sedan', 13500, [60, 56, 46, 54, 34]],
+    'vesper' => ['Vesper Roadster', 3, 'roadster', 14000, [52, 56, 64, 46, 32]],
+    'calloway' => ['Calloway Streamline', 3, 'fastback', 15000, [66, 50, 46, 48, 40]],
+    'regent' => ['Stroud Regent', 4, 'limousine', 26000, [62, 44, 38, 50, 56]],
+    'nightin' => ['Nightingale 90', 4, 'roadster', 30000, [60, 60, 56, 44, 30]],
+    'payroll' => ['Bastion Payroll Van', 4, 'van', 28000, [46, 58, 32, 50, 64]],
+    'duquesne' => ['Duquesne Twelve', 5, 'fastback', 48000, [70, 56, 46, 46, 32]],
+    'carrow' => ['Carrow Grand Prix', 5, 'roadster', 54000, [58, 58, 64, 46, 24]],
+    'embassy' => ['Embassy Eight', 5, 'limousine', 50000, [58, 50, 40, 52, 50]],
+];
+const MCC_MOTORS_BODIES = ['coupe' => 'coupes', 'van' => 'vans', 'sedan' => 'saloons', 'pickup' => 'pickups', 'wagon' => 'estates', 'roadster' => 'roadsters', 'fastback' => 'fastbacks', 'limousine' => 'limousines'];
+/** Fittings: name, what it does to each figure, wear on tyres and engine in percent (100 is ordinary), a line about it. */
+const MCC_MOTORS_FITTINGS = [
+    'engine' => ['label' => 'Engine', 'options' => [
+        'stock' => ['As built', [0, 0, 0, 0, 0], 100, 'What the factory had in mind.'],
+        'long' => ['Long gears', [13, -7, 0, 0, -2], 100, 'Slow away, then nothing catches it.'],
+        'short' => ['Short gears', [-7, 13, 0, 0, -2], 100, 'Climbs like a cat and runs out of breath.'],
+        'blown' => ['Supercharger', [9, 9, -3, -3, -7], 100, 'Quick everywhere it stays in one piece. Double the wear.'],
+    ]],
+    'tyres' => ['label' => 'Tyres', 'options' => [
+        'stock' => ['Road tyres', [0, 0, 0, 0, 0], 100, 'Good enough for church.'],
+        'soft' => ['Soft rubber', [0, 2, 13, 3, -13], 145, 'Grips in the wet and in the bends. Gone by breakfast.'],
+        'hard' => ['Hard rubber', [4, 0, -10, -4, 13], 70, 'Lasts, and shrugs off cobbles. Skates in the rain.'],
+    ]],
+    'brakes' => ['label' => 'Brakes', 'options' => [
+        'stock' => ['Small drums', [0, 0, 0, 0, 0], 100, 'They work if you plan ahead.'],
+        'big' => ['Big drums', [-4, -4, 2, 13, -2], 100, 'Stops where you point. Heavy to haul about.'],
+        'light' => ['Light drums', [5, 7, 2, -9, 0], 100, 'Less to carry. Less to stop with.'],
+    ]],
+    'frame' => ['label' => 'Weight', 'options' => [
+        'stock' => ['All the trim', [0, 0, 0, 0, 0], 100, 'Seats, heater, ashtrays.'],
+        'gutted' => ['Stripped out', [5, 6, 5, 2, -13], 100, 'One seat and a bucket of bolts saved.'],
+        'braced' => ['Braced frame', [-6, -5, 0, -1, 17], 100, 'Takes a beating. Weighs like a safe.'],
+    ]],
+];
+const MCC_MOTORS_PAINTS = ['black' => ['Undertaker black', '#26272D'], 'oxblood' => ['Oxblood', '#6E2426'], 'bottle' => ['Bottle green', '#23463A'], 'navy' => ['Harbour blue', '#24405F'], 'cream' => ['Old cream', '#CFC3A2'],
+    'dove' => ['Dove grey', '#80858A'], 'tan' => ['Raincoat tan', '#99774C'], 'plum' => ['Plum', '#4D2F4C'], 'teal' => ['Faded teal', '#3F7274'], 'brick' => ['Brick', '#A24C31']];
+const MCC_MOTORS_TRIMS = ['plain' => 'Plain', 'twotone' => 'Two-tone', 'stripe' => 'Gold line', 'number' => 'Race number'];
+/** What can be noticed about an owner: points on a quiet job, points on a quick one, condition of the car, what gives it away. */
+const MCC_MOTORS_OWNERS = [
+    'asleep' => [12, -14, 0, ['The owner sleeps right above, with the window open.', 'Lamp just went out upstairs. The curtains are thin.']],
+    'dog' => [8, -16, 0, ['A dog in the yard behind, off its chain. It has not noticed you.', 'Somebody\'s terrier is dozing on the front step.']],
+    'bar' => [-16, 10, 0, ['The bonnet is still warm. The owner is in the bar, one drink in.', 'The driver ran into the chemist and left the hat on the seat.']],
+    'beat' => [-14, 5, 0, ['A constable walks past every ten minutes. You could set your watch by it.', 'The police box on the corner has a light on.']],
+    'crowd' => [-12, 7, 0, ['The picture house lets out in a quarter of an hour.', 'Night shift ends soon, and this is where they walk.']],
+    'dust' => [9, 9, -18, ['A week of dust on the glass. Nobody has moved it.', 'Four parking tickets under the wiper.']],
+    'known' => [-9, -9, 16, ['Polished, and no plates. People know whose car this is.', 'Three men in the cafe opposite all look at it a lot.']],
+];
+const MCC_MOTORS_PLANS = [
+    'hard' => ['Start hard', 'Quicker over the first two sections. Eats the tyres.'],
+    'save' => ['Save the tyres', 'Give a little away early and still have grip at the end.'],
+    'cut' => ['Risk the shortcut', 'Skip part of a section, or lose more than you stood to gain.'],
+];
+/** Shortcuts: chance in percent for a car with 50 in the figure it asks for (null: none), how it is described. */
+const MCC_MOTORS_CUTS = [
+    'gate' => [70, null, 'Through a coal yard. The gate is open most nights.'],
+    'alley' => [50, 'corner', 'Down an alley hardly wider than a car.'],
+    'site' => [50, 'tough', 'Across a building site, over the planks.'],
+    'tram' => [50, 'pull', 'Over the crossing before the last tram.'],
+];
+const MCC_MOTORS_COURSES = ['straight' => ['Embankment Mile', 'Aerodrome Road', 'Gasworks Straight'], 'climb' => ['Gallows Hill', 'Reservoir Climb', 'Convent Rise'], 'bends' => ['Canal Loop', 'Orchard Bends', 'Racecourse Lane'],
+    'hairpins' => ['Tannery Turns', 'Custom House Corners', 'Observatory Steps'], 'cobbles' => ['Fishmarket Run', 'Old Quay Stones', 'Cathedral Close']];
+/** Who else turns up: how they drive, and which figure they are better at than most. */
+const MCC_MOTORS_RIVALS = [['Dutch Loomis', 'hard', 'speed'], ['Sister Agnes', 'save', 'corner'], ['The Postman', 'cut', 'pull'], ['Ivy Kess', 'save', 'stop'], ['Little Cope', 'hard', 'tough'],
+    ['Mr. Vane', 'save', 'speed'], ['Nell Arkady', 'cut', 'corner'], ['Boiler Joe', 'hard', 'pull'], ['The Dentist', 'cut', 'tough'], ['Pearl Osgood', 'hard', 'stop']];
+const MCC_MOTORS_RIVAL_EDGE = [1 => 1, 5, 9];                   // added to every figure of a rival, by the course's grade
+const MCC_MOTORS_MACHINE = 0.62;            // how much of a race is the car: at 1 the right car always wins, at 0 it makes no difference
+const MCC_MOTORS_RIVAL_RATING = [1 => 950, 1100, 1250];
+
+// ---------------------------------------------------------------- the clock, and numbers worked out from it
+
+/** Numbers that stay the same for a label but cannot be worked out by a player who has read this file. */
+function motors_random(string $label): Closure
+{
+    global $_CONFIG;
+    return art_random((int)hexdec(substr(hash_hmac('sha256', 'motors|' . $label, (string)($_CONFIG['code'] ?? '')), 0, 7)));
+}
+
+/** The part of the day as a key ("2026-05-02 night"), and when it ends. The small hours belong to the night before. */
+function motors_slot(?int $now = null): array
+{
+    $now ??= time();
+    $h = (int)date('G', $now);
+    $day = $h < 5 ? strtotime('-1 day', $now) : $now;
+    $end = ['dawn' => 8, 'day' => 17, 'dusk' => 21, 'night' => 5][art_phase($now)];
+    $ends = (int)strtotime(date('Y-m-d', $h >= 21 ? strtotime('+1 day', $now) : $now) . " {$end}:00:00");
+    return ['key' => date('Y-m-d', $day) . ' ' . art_phase($now), 'ends' => $ends];
+}
+
+function motors_class_for(int $level): int
+{
+    $class = 1;
+    foreach (MCC_MOTORS_CLASS_LEVEL as $c => $from) {
+        $class = $level >= $from ? $c : $class;
+    }
+    return $class;
+}
+
+/** The cars parked where a player is: [1 => ['model', 'paint', 'cond', 'owner', 'line'], ...]. */
+function motors_street(int $userid, int $city, int $level, string $slot): array
+{
+    $out = [];
+    $top = motors_class_for($level);
+    for ($spot = 1; $spot <= MCC_MOTORS_SPOTS; $spot++) {
+        $r = motors_random("street|{$userid}|{$city}|{$slot}|{$spot}");
+        $roll = $r(1, 100);
+        $class = max(1, $roll <= 25 ? $top : ($roll <= 65 ? $top - 1 : $top - 2));
+        $models = array_keys(array_filter(MCC_MOTORS_MODELS, fn ($m) => $m[1] === $class));
+        $owner = array_keys(MCC_MOTORS_OWNERS)[$r(0, count(MCC_MOTORS_OWNERS) - 1)];
+        $out[$spot] = ['model' => $models[$r(0, count($models) - 1)], 'paint' => array_keys(MCC_MOTORS_PAINTS)[$r(0, count(MCC_MOTORS_PAINTS) - 1)],
+            'cond' => max(30, min(98, $r(52, 90) + MCC_MOTORS_OWNERS[$owner][2])), 'owner' => $owner, 'line' => MCC_MOTORS_OWNERS[$owner][3][$r(0, 1)]];
+    }
+    return $out;
+}
+
+/** The chance of taking a parked car, in percent. */
+function motors_chance(array $parked, string $how, int $level, int $bonus = 0): int
+{
+    $class = MCC_MOTORS_MODELS[$parked['model']][1];
+    $c = MCC_MOTORS_CHANCE[$how] - MCC_MOTORS_CHANCE_CLASS * ($class - 1) + min(10, intdiv($level, 5)) + MCC_MOTORS_OWNERS[$parked['owner']][$how === 'quiet' ? 0 : 1] + $bonus;
+    return max(10, min(92, $c));
+}
+
+function motors_cond_word(int $cond): string
+{
+    return $cond >= 80 ? 'Runs sweetly' : ($cond >= 60 ? 'A few knocks' : ($cond >= 40 ? 'Tired' : ($cond >= MCC_MOTORS_MIN_COND ? 'On its last legs' : 'Will not start')));
+}
+
+// ---------------------------------------------------------------- cars
+
+/** The five figures of a car as it stands, and how fast it goes through tyres (100 is ordinary). */
+function motors_stats(array $car): array
+{
+    [, $class, , , $base] = MCC_MOTORS_MODELS[$car['model']];
+    $stats = array_combine(array_keys(MCC_MOTORS_STATS), $base);
+    $wear = 100;
+    foreach (MCC_MOTORS_FITTINGS as $part => $def) {
+        [, $delta, $w] = $def['options'][$car[$part]] ?? $def['options']['stock'];
+        $wear = intdiv($wear * $w, 100);
+        foreach (array_keys($stats) as $i => $k) {
+            $stats[$k] += $delta[$i];
+        }
+    }
+    foreach ($stats as $k => $n) {
+        $stats[$k] = $n + MCC_MOTORS_CLASS_STAT * ($class - 1);
+    }
+    return ['stats' => $stats, 'wear' => $wear];
+}
+
+/** The bodies the fence is after this week. */
+function motors_wants(?string $week = null): array
+{
+    $r = motors_random('wants|' . ($week ?? turf_week()));
+    $bodies = array_keys(MCC_MOTORS_BODIES);
+    $a = $r(0, count($bodies) - 1);
+    return [$bodies[$a], $bodies[($a + $r(1, count($bodies) - 1)) % count($bodies)]];
+}
+
+/** What the fence pays today, for a body, in percent of his usual price: 85 to 115. */
+function motors_market(string $body, ?string $day = null): int
+{
+    return motors_random('market|' . ($day ?? date('Y-m-d')) . '|' . $body)(85, 115);
+}
+
+function motors_price(array $car, ?int $now = null): int
+{
+    $now ??= time();
+    [, , $body, $book] = MCC_MOTORS_MODELS[$car['model']];
+    $p = $book * MCC_MOTORS_FENCE_PERCENT / 100 * (0.3 + 0.7 * (int)$car['cond'] / 100) * motors_market($body, date('Y-m-d', $now)) / 100;
+    $p *= in_array($body, motors_wants(turf_week($now)), true) ? 1 + MCC_MOTORS_WANT_PERCENT / 100 : 1;
+    return (int)round($p * ((int)$car['hot_until'] > $now ? 1 - MCC_MOTORS_HOT_PERCENT / 100 : 1));
+}
+
+function motors_fit_cost(array $car): array
+{
+    [, $class, , $book] = MCC_MOTORS_MODELS[$car['model']];
+    return ['money' => (int)round($book * MCC_MOTORS_FIT), 'parts' => 2 + $class];
+}
+
+function motors_paint_cost(array $car): int
+{
+    return (int)round(MCC_MOTORS_MODELS[$car['model']][3] * MCC_MOTORS_PAINT);
+}
+
+function motors_repair_cost(array $car): int
+{
+    return (int)ceil(max(0, (int)$car['ceiling'] - (int)$car['cond']) * MCC_MOTORS_MODELS[$car['model']][3] * MCC_MOTORS_REPAIR);
+}
+
+/** Parts in a car: more in a better one, and half of what went into its fittings. */
+function motors_strip_parts(array $car): int
+{
+    $class = MCC_MOTORS_MODELS[$car['model']][1];
+    $n = max(1, (int)round((3 + 2 * $class) * (int)$car['cond'] / 100));
+    foreach (array_keys(MCC_MOTORS_FITTINGS) as $part) {
+        $n += $car[$part] !== 'stock' ? intdiv(2 + $class, 2) : 0;
+    }
+    return $n;
+}
+
+/** A player's row, made the first time it is asked for. */
+function motors_garage(int $userid): array
+{
+    global $db;
+    $sql = 'SELECT * FROM `v4_motor_garage` WHERE `userid` = ?';
+    $g = $db->row($sql, [$userid]);
+    if ($g === null) {
+        $db->exec('INSERT IGNORE INTO `v4_motor_garage` (`userid`, `bays`) VALUES (?, ?)', [$userid, MCC_MOTORS_BAYS]);
+        $g = $db->row($sql, [$userid]);
+    }
+    return $g;
+}
+
+function motors_cars(int $userid): array
+{
+    global $db;
+    return array_column($db->all('SELECT * FROM `v4_motor_cars` WHERE `userid` = ? ORDER BY `id`', [$userid]), null, 'id');
+}
+
+/**
+ * Everything that changes a lock-up goes through here: the player's garage row and user row are locked first, so two
+ * requests from the same player happen one after the other. $work gets (garage, user) and returns an array when it
+ * worked, or a sentence saying why not, in which case nothing it did is kept. $with is another player to lock as well.
+ */
+function motors_do(int $userid, callable $work, int $with = 0): array|string
+{
+    global $db;
+    motors_garage($userid);
+    $ids = $with > 0 ? [min($userid, $with), max($userid, $with)] : [$userid];
+    $said = 'Nothing happened.';
+    $db->attempt(function () use ($db, $userid, $ids, $work, &$said) {
+        foreach ($ids as $id) {                 // always the lower number first, so two players cannot wait for each other
+            $rows[$id] = $db->row('SELECT * FROM `v4_motor_garage` WHERE `userid` = ? FOR UPDATE', [$id]);
+        }
+        foreach ($ids as $id) {
+            $users[$id] = $db->row('SELECT `userid`, `username`, `level`, `location`, `jail`, `hospital` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+        }
+        if ((int)$users[$userid]['jail'] > 0 || (int)$users[$userid]['hospital'] > 0) {
+            $said = 'You are in no position to do that.';
+            return false;
+        }
+        $said = $work($rows[$userid], $users[$userid]);
+        return is_array($said);
+    });
+    return $said;
+}
+
+/** One of the player's cars, free to be worked on; or a sentence saying why not. For use inside motors_do(). */
+function motors_car(int $userid, int $id): array|string
+{
+    global $db;
+    $car = $db->row('SELECT * FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ? FOR UPDATE', [$id, $userid]);
+    if ($car === null) {
+        return 'That car is not in your lock-up.';
+    }
+    return (int)$car['duel'] > 0 ? 'That car is entered in a race. It stays as it is until the race is run or called off.' : $car;
+}
+
+function motors_note(array $car): string
+{
+    return MCC_MOTORS_MODELS[$car['model']][0];
+}
+
+/** Try to take a parked car. The array says whether it 'won', and what came of it. */
+function motors_lift(int $userid, string $slot, int $city, int $spot, string $model, string $how): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_CHANCE[$how])) {
+        return 'Choose how to take it.';
+    }
+    $bonus = bonus_percent($userid, 'crime_success');
+    return motors_do($userid, function (array $g, array $u) use ($db, $userid, $slot, $city, $spot, $model, $how, $bonus) {
+        $now = time();
+        $parked = motors_street($userid, (int)$u['location'], (int)$u['level'], $slot)[$spot] ?? null;
+        if ($slot !== motors_slot($now)['key'] || $city !== (int)$u['location'] || $parked === null || $parked['model'] !== $model) {
+            return 'That car has driven off. The street has changed since you looked.';
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays']) {
+            return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_jobs` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d', $now)]) >= MCC_MOTORS_JOBS_A_DAY) {
+            return 'You have been seen around too many cars today. Leave it until tomorrow.';
+        }
+        $class = MCC_MOTORS_MODELS[$model][1];
+        $won = random_int(1, 100) <= motors_chance($parked, $how, (int)$u['level'], $bonus);
+        if ($db->exec('INSERT IGNORE INTO `v4_motor_jobs` (`userid`, `slot`, `city`, `spot`, `day`, `won`) VALUES (?, ?, ?, ?, ?, ?)', [$userid, $slot, $city, $spot, date('Y-m-d', $now), (int)$won]) !== 1) {
+            return 'You have already tried that one.';
+        }
+        if (!bar_spend($userid, 'brave', MCC_MOTORS_BRAVE[$how][$class])) {
+            return 'You do not have the brave for that.';
+        }
+        if (!$won) {
+            $jail = 0;
+            if (random_int(1, 100) <= MCC_MOTORS_JAIL_CHANCE) {
+                $jail = max(1, (int)bonus_apply(MCC_MOTORS_JAIL + 4 * $class, $userid, 'jail_time'));
+                $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$jail, 'Caught in the front seat of a ' . MCC_MOTORS_MODELS[$model][0], $userid]);
+            }
+            return ['won' => false, 'jail' => $jail, 'parked' => $parked, 'how' => $how];
+        }
+        $cond = $how === 'quick' ? max(MCC_MOTORS_MIN_COND, $parked['cond'] - random_int(8, 18)) : $parked['cond'];
+        $id = $db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $parked['paint'], 'cond' => $cond, 'ceiling' => 100, 'hot_until' => $now + MCC_MOTORS_HOT_HOURS * 3600, 'taken' => $now]);
+        $exp = max(20, intdiv(MCC_MOTORS_MODELS[$model][3], 100));
+        $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
+        progress_add($userid, 'cars_stolen');
+        return ['won' => true, 'jail' => 0, 'parked' => $parked, 'how' => $how, 'car' => $id, 'cond' => $cond, 'exp' => $exp];
+    });
+}
+
+/** Sell to the fence. $quoted is the price the player was shown: he does not pay less without asking. */
+function motors_sell(int $userid, int $id, int $quoted): array|string
+{
+    global $db;
+    return motors_do($userid, function () use ($db, $userid, $id, $quoted) {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        $price = motors_price($car);
+        if ($price < $quoted) {
+            return 'The fence has changed his mind. It is ' . money_formatter($price) . ' now.';
+        }
+        $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);
+        if ($price > 0) {
+            $db->exec('UPDATE `users` SET `money` = `money` + ? WHERE `userid` = ?', [$price, $userid]);
+            ledger_add($userid, 'money', $price, 'sold a ' . motors_note($car));
+        }
+        return ['car' => $car, 'price' => $price];
+    });
+}
+
+function motors_strip(int $userid, int $id): array|string
+{
+    global $db;
+    return motors_do($userid, function () use ($db, $userid, $id) {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        $parts = motors_strip_parts($car);
+        $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);
+        $db->exec('UPDATE `v4_motor_garage` SET `parts` = `parts` + ? WHERE `userid` = ?', [$parts, $userid]);
+        return ['car' => $car, 'parts' => $parts];
+    });
+}
+
+/** Take cash and parts together. For use inside motors_do(). */
+function motors_pay(int $userid, int $money, int $parts, string $note): bool
+{
+    global $db;
+    return ($parts === 0 || $db->exec('UPDATE `v4_motor_garage` SET `parts` = `parts` - ? WHERE `userid` = ? AND `parts` >= ?', [$parts, $userid, $parts]) === 1)
+        && motors_take($userid, $money, $note);
+}
+
+/** wallet_take(), with a line in the ledger that says what for. */
+function motors_take(int $userid, int $amount, string $note): bool
+{
+    global $db;
+    if ($db->exec('UPDATE `users` SET `money` = `money` - ? WHERE `userid` = ? AND `money` >= ?', [$amount, $userid, $amount]) !== 1) {
+        return $amount === 0;
+    }
+    ledger_add($userid, 'money', -$amount, $note);
+    return true;
+}
+
+function motors_give(int $userid, int $amount, string $note): void
+{
+    global $db;
+    if ($amount > 0 && $db->exec('UPDATE `users` SET `money` = `money` + ? WHERE `userid` = ?', [$amount, $userid]) === 1) {
+        ledger_add($userid, 'money', $amount, $note);
+    }
+}
+
+function motors_fit(int $userid, int $id, string $part, string $option): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_FITTINGS[$part]['options'][$option])) {
+        return 'Nobody makes that.';
+    }
+    return motors_do($userid, function () use ($db, $userid, $id, $part, $option) {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if ($car[$part] === $option) {
+            return 'That is already on the car.';
+        }
+        $cost = $option === 'stock' ? ['money' => 0, 'parts' => 0] : motors_fit_cost($car);
+        if (!motors_pay($userid, $cost['money'], $cost['parts'], 'fitted out a ' . motors_note($car))) {
+            return "That takes {$cost['parts']} parts and " . money_formatter($cost['money']) . '. You are short.';
+        }
+        $db->exec("UPDATE `v4_motor_cars` SET `{$part}` = ? WHERE `id` = ?", [$option, $id]);      // $part is a key of MCC_MOTORS_FITTINGS
+        return ['car' => $car] + $cost;
+    });
+}
+
+function motors_paint(int $userid, int $id, string $paint, string $trim): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_PAINTS[$paint], MCC_MOTORS_TRIMS[$trim])) {
+        return 'Choose a colour from the card.';
+    }
+    return motors_do($userid, function () use ($db, $userid, $id, $paint, $trim) {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if ($car['paint'] === $paint && $car['trim'] === $trim) {
+            return 'It looks like that already.';
+        }
+        $cost = motors_paint_cost($car);
+        if (!motors_pay($userid, $cost, MCC_MOTORS_PAINT_PARTS, 'painted a ' . motors_note($car))) {
+            return 'A respray takes ' . MCC_MOTORS_PAINT_PARTS . ' part and ' . money_formatter($cost) . '. You are short.';
+        }
+        $hot = $car['paint'] === $paint ? (int)$car['hot_until'] : 0;            // a coat of the same colour fools nobody
+        $db->exec('UPDATE `v4_motor_cars` SET `paint` = ?, `trim` = ?, `hot_until` = ? WHERE `id` = ?', [$paint, $trim, $hot, $id]);
+        return ['car' => $car, 'money' => $cost, 'cooled' => (int)$car['hot_until'] > time() && $hot === 0];
+    });
+}
+
+function motors_repair(int $userid, int $id): array|string
+{
+    global $db;
+    return motors_do($userid, function () use ($db, $userid, $id) {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        $cost = motors_repair_cost($car);
+        if ($cost === 0) {
+            return 'It is as good as it will ever be.';
+        }
+        if (!motors_take($userid, $cost, 'mended a ' . motors_note($car))) {
+            return 'The mechanic wants ' . money_formatter($cost) . '. You are short.';
+        }
+        $db->exec('UPDATE `v4_motor_cars` SET `cond` = `ceiling` WHERE `id` = ?', [$id]);
+        return ['car' => $car, 'money' => $cost, 'cond' => (int)$car['ceiling']];
+    });
+}
+
+/** Rent one more bay, for good. $have is the number the player saw, so the same press sent twice buys one. */
+function motors_bay(int $userid, int $have): array|string
+{
+    global $db;
+    return motors_do($userid, function (array $g) use ($db, $userid, $have) {
+        $next = (int)$g['bays'] + 1;
+        if ($have !== (int)$g['bays'] || !isset(MCC_MOTORS_BAY_PRICE[$next])) {
+            return isset(MCC_MOTORS_BAY_PRICE[$next]) ? 'You have that bay already.' : 'There are no more bays to rent.';
+        }
+        if (!motors_take($userid, MCC_MOTORS_BAY_PRICE[$next], "lock-up bay {$next}")) {
+            return 'The landlord wants ' . money_formatter(MCC_MOTORS_BAY_PRICE[$next]) . ' up front. You are short.';
+        }
+        $db->exec('UPDATE `v4_motor_garage` SET `bays` = ? WHERE `userid` = ?', [$next, $userid]);
+        return ['money' => MCC_MOTORS_BAY_PRICE[$next], 'bays' => $next];
+    });
+}
+
+// ---------------------------------------------------------------- courses and races
+
+/** The four courses of a day, the same for everybody: [1 => course, ...]. */
+function motors_courses(?string $day = null): array
+{
+    $day ??= date('Y-m-d');
+    return once("motors_courses_{$day}", function () use ($day) {
+        $r = motors_random("day|{$day}");
+        $themes = array_keys(MCC_MOTORS_COURSES);
+        for ($i = count($themes) - 1; $i > 0; $i--) {
+            $j = $r(0, $i);
+            [$themes[$i], $themes[$j]] = [$themes[$j], $themes[$i]];
+        }
+        $rain = $r(1, 100) <= 30;
+        $who = $r(0, count(MCC_MOTORS_RIVALS) - 1);
+        $out = [];
+        foreach ([1, 2, 2, 3] as $i => $grade) {
+            $theme = $themes[$i];
+            $others = array_values(array_diff($themes, [$theme]));
+            $roads = [$theme, $theme, $others[$r(0, 3)], $others[$r(0, 3)], $r(1, 100) <= 45 ? $theme : $others[$r(0, 3)]];
+            for ($k = 4; $k > 0; $k--) {
+                $j = $r(0, $k);
+                [$roads[$k], $roads[$j]] = [$roads[$j], $roads[$k]];
+            }
+            $par = [];
+            foreach ($roads as $road) {
+                $par[] = $r(14, 24);
+            }
+            $rivals = [];
+            for ($k = 0; $k < 3; $k++) {        // steps of 3 through a list of 10 never bring the same driver twice in one race
+                $rivals[] = MCC_MOTORS_RIVALS[($who + $i * 7 + $k * 3) % count(MCC_MOTORS_RIVALS)];
+            }
+            $out[$i + 1] = ['day' => $day, 'no' => $i + 1, 'name' => MCC_MOTORS_COURSES[$theme][$r(0, 2)], 'theme' => $theme, 'grade' => $grade, 'roads' => $roads, 'par' => $par,
+                'grit' => $r(1, 3), 'rain' => $rain, 'cut' => array_keys(MCC_MOTORS_CUTS)[$r(0, count(MCC_MOTORS_CUTS) - 1)], 'cut_at' => $r(1, 4), 'rivals' => $rivals, 'seed' => $r(1, 1000000)];
+        }
+        return $out;
+    });
+}
+
+/** The chance of getting through the shortcut, in percent. */
+function motors_cut_chance(array $course, array $stats): int
+{
+    [$base, $stat] = MCC_MOTORS_CUTS[$course['cut']];
+    return max(15, min(90, $base + ($stat !== null ? (int)round(($stats[$stat] - 50) * 1.2) : 0) - ($course['rain'] ? 8 : 0)));
+}
+
+/** A driver on the start line, from a car. */
+function motors_entrant(string $name, array $car, string $plan): array
+{
+    $s = motors_stats($car);
+    return ['name' => $name, 'stats' => $s['stats'], 'wear' => $s['wear'], 'tyres' => $car['tyres'], 'cond' => (int)$car['cond'], 'plan' => $plan];
+}
+
+function motors_rivals(array $course, int $class): array
+{
+    $out = [];
+    foreach ($course['rivals'] as [$name, $plan, $good]) {
+        $stats = array_fill_keys(array_keys(MCC_MOTORS_STATS), 50 + MCC_MOTORS_CLASS_STAT * ($class - 1) + MCC_MOTORS_RIVAL_EDGE[$course['grade']]);
+        $stats[$good] += 6;
+        $out[] = ['name' => $name, 'stats' => $stats, 'wear' => 100, 'tyres' => 'stock', 'cond' => 90, 'plan' => $plan];
+    }
+    return $out;
+}
+
+/**
+ * Run a race. Returns the entrants in the order given, each with 'times' (one for each section, in hundredths of a
+ * second), 'total' and 'cut' ('made', 'missed' or ''). A figure of 50 does a section in its par time; each point
+ * above or below is worth about half a percent.
+ */
+function motors_run(array $course, array $entrants): array
+{
+    foreach ($entrants as $n => $d) {
+        $form = random_int(-60, 60) / 10;                       // some nights are better than others
+        $gone = 0.0;                                            // how much the tyres have given up so far
+        $eat = [1 => 1.0, 3.2, 6.0][$course['grit']] * $d['wear'] / 100 * ['hard' => 1.6, 'save' => 0.5, 'cut' => 1.0][$d['plan']];
+        $times = [];
+        $cut = '';
+        foreach ($course['roads'] as $i => $road) {
+            $v = 50 + ($d['stats'][MCC_MOTORS_ROADS[$road][1]] - 50) * MCC_MOTORS_MACHINE;
+            $v = $v * (0.85 + 0.15 * $d['cond'] / 100) + $form + random_int(-80, 80) / 10 - $gone;
+            if ($course['rain'] && in_array($road, ['bends', 'hairpins'], true)) {
+                $v -= ['soft' => 1, 'hard' => 14][$d['tyres']] ?? 8;
+            }
+            $v += $i < 2 ? ['hard' => 11, 'save' => -2, 'cut' => 0][$d['plan']] : 0;
+            $t = $course['par'][$i] * 10000 / (75 + max(5.0, $v) / 2);
+            if ($d['plan'] === 'cut' && $i === $course['cut_at']) {
+                $cut = random_int(1, 100) <= motors_cut_chance($course, $d['stats']) ? 'made' : 'missed';
+                $t *= $cut === 'made' ? 0.80 : 1.28;
+            }
+            $times[] = (int)round($t);
+            $gone += $eat;
+        }
+        $entrants[$n] += ['times' => $times, 'total' => array_sum($times), 'cut' => $cut];
+    }
+    return $entrants;
+}
+
+/** What a race takes out of a car: points of condition, and points of the best it can be mended to. */
+function motors_race_wear(array $course, array $car, array $ran): array
+{
+    $stats = motors_stats($car)['stats'];
+    $w = random_int(4, 7) + ($ran['plan'] === 'hard' ? 2 : 0) + ($ran['cut'] === 'missed' ? 8 : 0);
+    $w += (int)round(count(array_keys($course['roads'], 'cobbles', true)) * max(0, 60 - $stats['tough']) / 15);
+    $double = $car['engine'] === 'blown' ? 2 : 1;
+    return ['cond' => $w * $double, 'ceiling' => $double];
+}
+
+/** Wear a car after a race. For use inside motors_do(). */
+function motors_wear(array $car, array $wear): void
+{
+    global $db;
+    $ceiling = max(MCC_MOTORS_MIN_COND, (int)$car['ceiling'] - $wear['ceiling']);
+    $db->exec('UPDATE `v4_motor_cars` SET `ceiling` = ?, `cond` = ?, `duel` = 0 WHERE `id` = ?', [$ceiling, min($ceiling, max(0, (int)$car['cond'] - $wear['cond'])), $car['id']]);
+}
+
+/** What is kept of a race so it can be shown again: names, times and who took the shortcut. */
+function motors_keep(array $course, array $ran, int $you): string
+{
+    $rows = [];
+    foreach ($ran as $i => $d) {
+        $rows[] = [mb_convert_encoding($d['name'], 'UTF-8', 'ISO-8859-1'), $d['times'], $d['cut'], $d['plan'], $i === $you ? 1 : 0];
+    }
+    return (string)json_encode(['day' => $course['day'], 'no' => $course['no'], 'rows' => $rows]);
+}
+
+/** Where a driver came, 1 for first. */
+function motors_place(array $ran, int $n): int
+{
+    return 1 + count(array_filter($ran, fn ($d) => $d['total'] < $ran[$n]['total']));
+}
+
+function motors_rate(int $rating, int $against, float $score, int $k): int
+{
+    return (int)round($k * ($score - 1 / (1 + 10 ** (($against - $rating) / 400))));
+}
+
+/** Race one of today's courses against the regulars. Each course once a day. */
+function motors_race(int $userid, string $day, int $no, int $car_id, string $plan): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_PLANS[$plan])) {
+        return 'Pick a plan first.';
+    }
+    return motors_do($userid, function (array $g, array $u) use ($db, $userid, $day, $no, $car_id, $plan) {
+        $course = $day === date('Y-m-d') ? (motors_courses($day)[$no] ?? null) : null;
+        if ($course === null) {
+            return 'That course was yesterday. Tonight\'s are up now.';
+        }
+        $car = motors_car($userid, $car_id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if ((int)$car['cond'] < MCC_MOTORS_MIN_COND) {
+            return 'That car will not make the start line. Mend it first.';
+        }
+        $class = MCC_MOTORS_MODELS[$car['model']][1];
+        $fee = MCC_MOTORS_FEE[$class];
+        $ran = motors_run($course, array_merge([motors_entrant('You', $car, $plan)], motors_rivals($course, $class)));
+        $place = motors_place($ran, 0);
+        $paid = $place === 1 ? $fee * MCC_MOTORS_PURSE[$course['grade']] : ($place === 2 ? $fee * 2 : 0);
+        $points = MCC_MOTORS_POINTS[$place] + ($place === 1 ? $course['grade'] : 0);
+        if ($db->exec('INSERT IGNORE INTO `v4_motor_races` (`userid`, `day`, `course`, `week`, `place`, `points`, `paid`, `run`, `at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$userid, $day, $no, turf_week(), $place, $points, $paid, motors_keep($course, $ran, 0), time()]) !== 1) {
+            return 'You have run that course today. They only give you the one start.';
+        }
+        $id = (int)$db->prepared_insert_id;
+        if (!motors_take($userid, $fee, 'race entry')) {
+            return 'It costs ' . money_formatter($fee) . ' to start. You are short.';
+        }
+        motors_give($userid, $paid, $place === 1 ? 'won at ' . $course['name'] : 'second at ' . $course['name']);
+        $wear = motors_race_wear($course, $car, $ran[0]);
+        motors_wear($car, $wear);
+        $rate = motors_rate((int)$g['rating'], MCC_MOTORS_RIVAL_RATING[$course['grade']], (4 - $place) / 3, 24);
+        $db->exec('UPDATE `v4_motor_garage` SET `rating` = GREATEST(100, `rating` + ?), `races` = `races` + 1, `wins` = `wins` + ? WHERE `userid` = ?', [$rate, (int)($place === 1), $userid]);
+        $exp = $place === 1 ? 20 * $class : ($place === 2 ? 8 * $class : 0);
+        if ($exp > 0) {
+            $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
+        }
+        if ($place === 1) {
+            progress_add($userid, 'races_won');
+        }
+        return ['id' => $id, 'course' => $course, 'ran' => $ran, 'place' => $place, 'paid' => $paid, 'fee' => $fee, 'points' => $points, 'rate' => $rate, 'exp' => $exp, 'wear' => $wear['cond']];
+    });
+}
+
+// ---------------------------------------------------------------- challenges between two players
+
+function motors_stake_max(int $level_a, int $level_b): int
+{
+    return MCC_MOTORS_STAKE_PER_LEVEL * max(1, min($level_a, $level_b));
+}
+
+/** Challenge another player. The stake leaves the challenger now and is held until the race, a refusal or the deadline. */
+function motors_challenge(int $userid, string $name, string $day, int $no, int $car_id, string $plan, int $stake): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_PLANS[$plan])) {
+        return 'Pick a plan first.';
+    }
+    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND `user_level` > 0', [$name]);
+    if ($to === null) {
+        return 'Nobody of that name drives here.';
+    }
+    if ((int)$to['userid'] === $userid) {
+        return 'You would only be letting yourself down.';
+    }
+    $done = motors_do($userid, function (array $g, array $u) use ($db, $userid, $to, $day, $no, $car_id, $plan, $stake) {
+        if ($day !== date('Y-m-d') || !isset(motors_courses($day)[$no])) {
+            return 'That course was yesterday. Tonight\'s are up now.';
+        }
+        $max = motors_stake_max((int)$u['level'], (int)$to['level']);
+        if ($stake < MCC_MOTORS_STAKE_MIN || $stake > $max) {
+            return 'You two can race for anything from ' . money_formatter(MCC_MOTORS_STAKE_MIN) . ' to ' . money_formatter($max) . '.';
+        }
+        $open = $db->all("SELECT `to_user` FROM `v4_motor_duels` WHERE `from_user` = ? AND `status` = 'open'", [$userid]);
+        if (count($open) >= MCC_MOTORS_DUELS_OUT || in_array((int)$to['userid'], array_map('intval', array_column($open, 'to_user')), true)) {
+            return count($open) >= MCC_MOTORS_DUELS_OUT ? 'You have ' . MCC_MOTORS_DUELS_OUT . ' challenges out already. Let somebody answer.' : 'They have one from you already. Let them answer it.';
+        }
+        $car = motors_car($userid, $car_id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if ((int)$car['cond'] < MCC_MOTORS_MIN_COND) {
+            return 'That car will not make the start line. Mend it first.';
+        }
+        if (!motors_take($userid, $stake, 'stake held for a race')) {
+            return 'You do not have ' . money_formatter($stake) . ' to put up.';
+        }
+        $id = $db->insert('v4_motor_duels', ['from_user' => $userid, 'to_user' => (int)$to['userid'], 'day' => $day, 'course' => $no, 'stake' => $stake, 'car' => $car_id, 'plan' => $plan, 'expires' => time() + MCC_MOTORS_DUEL_HOURS * 3600]);
+        $db->exec('UPDATE `v4_motor_cars` SET `duel` = ? WHERE `id` = ?', [$id, $car_id]);
+        return ['id' => $id, 'to' => $to['username'], 'stake' => $stake, 'who' => $u['username']];
+    });
+    if (is_array($done)) {
+        event_add((int)$to['userid'], '<a href="viewuser.php?u=' . $userid . '">' . e($done['who']) . '</a> wants to race you for ' . money_formatter($stake) . '. <a href="motors.php?v=race&amp;duel=' . $done['id'] . '">See the course</a>');
+    }
+    return $done;
+}
+
+/** Give the stake back and free the car. $as is what became of it. For use with the challenger's rows locked. */
+function motors_return(array $duel, string $as): bool
+{
+    global $db;
+    if ($db->exec("UPDATE `v4_motor_duels` SET `status` = ?, `closed` = ? WHERE `id` = ? AND `status` = 'open'", [$as, time(), $duel['id']]) !== 1) {
+        return false;
+    }
+    motors_give((int)$duel['from_user'], (int)$duel['stake'], 'stake returned');
+    $db->exec('UPDATE `v4_motor_cars` SET `duel` = 0 WHERE `id` = ? AND `duel` = ?', [$duel['car'], $duel['id']]);
+    return true;
+}
+
+/** Call off your own challenge, or refuse one made to you. */
+function motors_decline(int $userid, int $id): array|string
+{
+    global $db;
+    $d = $db->row('SELECT * FROM `v4_motor_duels` WHERE `id` = ? AND (`from_user` = ? OR `to_user` = ?)', [$id, $userid, $userid]);
+    if ($d === null) {
+        return 'There is no such challenge.';
+    }
+    $mine = (int)$d['from_user'] === $userid;
+    $said = motors_do($userid, fn (array $g, array $u) => motors_return($d, $mine ? 'cancelled' : 'refused') ? ['mine' => $mine, 'stake' => (int)$d['stake'], 'who' => $u['username']] : 'That challenge is over.', $mine ? 0 : (int)$d['from_user']);
+    if (is_array($said) && !$mine) {
+        event_add((int)$d['from_user'], '<a href="viewuser.php?u=' . $userid . '">' . e($said['who']) . '</a> will not race you. Your ' . money_formatter((int)$d['stake']) . ' is back in your pocket.');
+    }
+    return $said;
+}
+
+/** Accept a challenge: the second stake goes in, the race is run, and the winner is paid, all or none of it. */
+function motors_accept(int $userid, int $id, int $car_id, string $plan): array|string
+{
+    global $db;
+    if (!isset(MCC_MOTORS_PLANS[$plan])) {
+        return 'Pick a plan first.';
+    }
+    $d = $db->row('SELECT * FROM `v4_motor_duels` WHERE `id` = ? AND `to_user` = ?', [$id, $userid]);
+    if ($d === null) {
+        return 'There is no such challenge.';
+    }
+    $them = (int)$d['from_user'];
+    $said = motors_do($userid, function (array $g, array $u) use ($db, $d, $userid, $them, $id, $car_id, $plan) {
+        if ($db->value('SELECT `status` FROM `v4_motor_duels` WHERE `id` = ? FOR UPDATE', [$id]) !== 'open' || (int)$d['expires'] <= time()) {
+            return 'That challenge is over.';
+        }
+        $car = motors_car($userid, $car_id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if ((int)$car['cond'] < MCC_MOTORS_MIN_COND) {
+            return 'That car will not make the start line. Mend it first.';
+        }
+        $theirs = $db->row('SELECT * FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ? FOR UPDATE', [$d['car'], $them]);
+        $other = $db->row('SELECT `u`.`username`, `g`.`rating` FROM `users` AS `u` INNER JOIN `v4_motor_garage` AS `g` ON `g`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$them]);
+        if ($theirs === null || $other === null) {
+            return 'They never turned up.';
+        }
+        $stake = (int)$d['stake'];
+        if (!motors_take($userid, $stake, 'stake held for a race')) {
+            return 'You do not have ' . money_formatter($stake) . ' to match it.';
+        }
+        $course = motors_courses($d['day'])[(int)$d['course']];
+        $ran = motors_run($course, [motors_entrant($u['username'], $car, $plan), motors_entrant($other['username'], $theirs, $d['plan'])]);
+        $winner = $ran[0]['total'] === $ran[1]['total'] ? 0 : ($ran[0]['total'] < $ran[1]['total'] ? $userid : $them);
+        $paid = 2 * $stake - intdiv(2 * $stake * MCC_MOTORS_CUT_PERCENT, 100);
+        if ($winner === 0) {
+            motors_give($userid, $stake, 'stake returned');
+            motors_give($them, $stake, 'stake returned');
+        } else {
+            motors_give($winner, $paid, 'won a race');
+        }
+        $wear = motors_race_wear($course, $car, $ran[0]);
+        motors_wear($car, $wear);
+        motors_wear($theirs, motors_race_wear($course, $theirs, $ran[1]));
+        $rate = 0;
+        // two friends racing each other all day move their rating once
+        $again = (int)$db->value("SELECT COUNT(*) FROM `v4_motor_duels` WHERE `status` = 'done' AND `closed` >= ? AND ((`from_user` = ? AND `to_user` = ?) OR (`from_user` = ? AND `to_user` = ?))", [strtotime('today'), $userid, $them, $them, $userid]);
+        if ($again === 0) {
+            $rate = motors_rate((int)$g['rating'], (int)$other['rating'], $winner === 0 ? 0.5 : (float)($winner === $userid), 32);
+        }
+        foreach ([$userid => $rate, $them => -$rate] as $who => $by) {
+            $db->exec('UPDATE `v4_motor_garage` SET `rating` = GREATEST(100, `rating` + ?), `races` = `races` + 1, `wins` = `wins` + ? WHERE `userid` = ?', [$by, (int)($winner === $who), $who]);
+        }
+        $db->exec("UPDATE `v4_motor_duels` SET `status` = 'done', `winner` = ?, `run` = ?, `closed` = ? WHERE `id` = ?", [$winner, motors_keep($course, $ran, 0), time(), $id]);
+        return ['course' => $course, 'ran' => $ran, 'winner' => $winner, 'paid' => $paid, 'stake' => $stake, 'rate' => $rate, 'who' => $u['username'], 'them' => $other['username'], 'wear' => $wear['cond']];
+    }, $them);
+    if (is_array($said)) {
+        // a race against a friend is not counted towards races_won: missions and achievements should not be for sale
+        event_add($them, '<a href="viewuser.php?u=' . $userid . '">' . e($said['who']) . '</a> took your challenge at ' . e($said['course']['name']) . '. '
+            . ($said['winner'] === $them ? 'You won ' . money_formatter($said['paid']) . '.' : ($said['winner'] === 0 ? 'A dead heat. Stakes returned.' : 'You lost.')) . ' <a href="motors.php?v=race&amp;duel=' . $id . '">Watch the race</a>');
+        if ($said['winner'] > 0 && $said['stake'] >= 10000) {
+            wire_post('money', $said['winner'], 'won ' . money_formatter($said['paid']) . ' in a street race at ' . $said['course']['name']);
+        }
+    }
+    return $said;
+}
+
+/** Give back the stakes of challenges nobody answered in time. Called when anybody opens the page; each is returned once. */
+function motors_expire(?int $now = null): int
+{
+    global $db;
+    $n = 0;
+    foreach ($db->all("SELECT * FROM `v4_motor_duels` WHERE `status` = 'open' AND `expires` <= ? ORDER BY `expires` LIMIT 10", [$now ?? time()]) as $d) {
+        $done = $db->attempt(function () use ($db, $d) {
+            $db->row('SELECT `userid` FROM `v4_motor_garage` WHERE `userid` = ? FOR UPDATE', [$d['from_user']]);      // the same order of locks as motors_do()
+            return motors_return($d, 'expired');
+        });
+        if ($done) {
+            event_add((int)$d['from_user'], 'Your challenge went unanswered. Your ' . money_formatter((int)$d['stake']) . ' is back in your pocket.');
+            $n++;
+        }
+    }
+    return $n;
+}
+
+// ---------------------------------------------------------------- the weekly board
+
+/** The week's best drivers against the regulars. */
+function motors_board(?string $week = null, int $limit = 10): array
+{
+    global $db;
+    return $db->all('SELECT `r`.`userid`, `u`.`username`, SUM(`r`.`points`) AS `points`, COUNT(*) AS `races`, SUM(`r`.`place` = 1) AS `wins` FROM `v4_motor_races` AS `r`
+        INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`week` = ? GROUP BY `r`.`userid`, `u`.`username`
+        ORDER BY `points` DESC, `wins` DESC, `races`, `r`.`userid` LIMIT ' . max(1, min(50, $limit)), [$week ?? turf_week()]);
+}
+
+/** Pay the last week that was raced, if it is over and unpaid. The row for each place can only be written once. */
+function motors_settle(?int $now = null): int
+{
+    global $db;
+    $now ??= time();
+    $week = (string)$db->value('SELECT MAX(`week`) FROM `v4_motor_races` WHERE `week` < ?', [turf_week($now)], '');
+    if ($week === '' || $db->value('SELECT `place` FROM `v4_motor_weeks` WHERE `week` = ? LIMIT 1', [$week]) !== null) {
+        return 0;
+    }
+    $paid = [];
+    $db->attempt(function () use ($db, $week, $now, &$paid) {
+        if ($db->exec('INSERT IGNORE INTO `v4_motor_weeks` (`week`, `place`) VALUES (?, 0)', [$week]) !== 1) {
+            return false;                       // somebody else is paying it
+        }
+        foreach (motors_board($week, count(MCC_MOTORS_PRIZES)) as $i => $d) {
+            [$money, $crystals] = MCC_MOTORS_PRIZES[$i + 1];
+            if ((int)$d['points'] < MCC_MOTORS_PRIZE_MIN) {
+                break;
+            }
+            $db->insert('v4_motor_weeks', ['week' => $week, 'place' => $i + 1, 'userid' => (int)$d['userid'], 'points' => (int)$d['points'], 'money' => $money, 'crystals' => $crystals]);
+            motors_give((int)$d['userid'], $money, 'weekly drivers\' board');
+            wallet_give((int)$d['userid'], 'crystals', $crystals);
+            $paid[$i + 1] = (int)$d['userid'];
+        }
+        $db->exec('DELETE FROM `v4_motor_races` WHERE `week` < ?', [date('o-\WW', strtotime('-6 weeks', $now))]);
+        $db->exec('DELETE FROM `v4_motor_jobs` WHERE `day` < ?', [date('Y-m-d', $now - 7 * 86400)]);
+        return true;
+    });
+    foreach ($paid as $place => $who) {
+        event_add($who, 'You finished ' . motors_nth($place) . ' on last week\'s drivers\' board: ' . money_formatter(MCC_MOTORS_PRIZES[$place][0]) . ' and ' . MCC_MOTORS_PRIZES[$place][1] . ' crystals. <a href="motors.php?v=board">The board</a>');
+    }
+    if (isset($paid[1])) {
+        wire_post('event', $paid[1], 'topped the drivers\' board last week');
+    }
+    return count($paid);
+}
+
+/** Time left as js/play.js writes it when it counts down: 1:02:03, or 2:03. */
+function motors_clock(int $s): string
+{
+    $s = max(0, $s);
+    return $s >= 3600 ? sprintf('%d:%02d:%02d', intdiv($s, 3600), intdiv($s % 3600, 60), $s % 60) : sprintf('%d:%02d', intdiv($s, 60), $s % 60);
+}
+
+/** Time left in words, near enough: "7 hours", "20 minutes". */
+function motors_ago(int $s): string
+{
+    [$n, $w] = $s >= 5400 ? [(int)round($s / 3600), 'hour'] : [max(1, intdiv($s, 60)), 'minute'];
+    return "{$n} {$w}" . ($n === 1 ? '' : 's');
+}
+
+function motors_nth(int $n): string
+{
+    return [1 => 'first', 'second', 'third', 'last'][$n] ?? "{$n}th";
+}

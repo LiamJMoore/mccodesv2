@@ -1,0 +1,190 @@
+@charset "ISO-8859-1";
+/* The Lock-up (motors.php): the street, the bays, the course and the race. */
+.motors{text-align:left}
+.motors .tabs .tag{margin-left:4px}
+.sub{color:var(--mute);margin:0 0 10px}
+.note{padding:12px 16px;border-radius:var(--r2);background:var(--card2);border:1px solid var(--line2)}
+.motors button small,.motors .btn small{font:500 13px var(--body);opacity:.8}
+.two{display:flex;gap:8px;flex-wrap:wrap}
+.motors .car{display:block;width:100%;height:auto}
+
+/* the street: one unbroken row of house fronts, with a kerb under it */
+.kerb{list-style:none;margin:0 -26px;padding:0;display:grid;grid-template-columns:1fr 1fr;background:#0E0E11;border-block:1px solid var(--line)}
+.kerb li{min-width:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.kerb li:nth-child(n+3){border-bottom:0}
+.plot{position:relative;height:210px;overflow:hidden;background:#1C1C20}
+.plot .wall{position:absolute;inset:0;width:100%;height:100%}
+.plot .car{position:absolute;left:50%;bottom:7px;width:min(68%,310px);transform:translateX(-50%)}
+.plot-text{padding:14px 26px 24px;flex:1;display:flex;flex-direction:column}
+.plot-text h4{margin:0 0 2px;font-size:25px}
+.plot-text .sub{margin:0 0 8px}
+.tell{margin:0 0 14px;font-size:16.5px;flex:1}
+.plot-text .two button{min-width:132px;flex-direction:column;gap:1px;min-height:50px}
+.plot-text .two form{flex:1;display:flex}.plot-text .two form button{flex:1}
+
+/* the bays */
+.fence{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;margin:0 0 16px}
+.fence p{margin:0;color:var(--mute)}.fence p b{color:var(--ink);font-weight:600}
+.fence>.ic{color:var(--acc)}
+.fence .parts{white-space:nowrap;color:var(--mute)}.fence .parts b{font:900 30px/1 var(--disp);color:var(--ink)}
+.bays{list-style:none;margin:0 0 22px;padding:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;background:#2B2826;border-radius:var(--r2);overflow:hidden;border:1px solid var(--line2)}
+.bay{min-width:0;border-inline:5px solid #2B2826;background:#111114;border-top:9px solid #45423E;display:flex}
+.bay a{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:158px;padding:12px 14px 10px;color:var(--ink)!important;border-bottom:4px solid transparent}
+.bay a:hover{background:#19191D}
+.bay.on a{border-bottom-color:var(--acc);background:#1B1B1F}
+.bay a span{font:900 19px/1.15 var(--disp);margin-top:6px}
+.bay small{color:var(--mute);font-size:13px}
+.bay.empty span{color:var(--mute)}
+.bay.shut{background:repeating-linear-gradient(#34343A 0 11px,#2A2A2F 11px 13px);align-items:center;justify-content:center;min-height:158px}
+.bay.shut button{flex-direction:column;gap:1px;min-height:50px}
+
+/* one car on the bench */
+.bench{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4px 28px;scroll-margin-top:110px;padding:20px 22px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line)}
+.bench-car{display:flex;align-items:center}
+.bench-side h4{margin:0;font-size:30px}.bench-side .sub{margin:2px 0 10px}
+.bench-side .bar{margin:0 0 8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.gauges{grid-column:1/-1;margin:14px 0 0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px 20px}
+.gauges div{min-width:0}
+.gauges dt{font-weight:600}.gauges dt small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.gauges dd{margin:6px 0 0;display:grid;grid-template-columns:auto auto 1fr;gap:4px 6px;align-items:baseline}
+.gauges .bar{grid-column:1/-1}.gauges b{font:900 24px/1 var(--disp)}.gauges dd small{color:var(--mute)}
+.fits{display:grid;grid-template-columns:1fr 1fr;gap:8px 34px}
+.letgo{flex:1 1 100%;order:2}.letgo summary{min-height:40px;display:inline-flex;align-items:center;cursor:pointer;color:var(--mute);font-weight:600}.letgo summary::before{content:"+";width:18px;font-weight:700}.letgo[open] summary::before{content:"\2212"}
+.motors h5{color:var(--ink);margin:8px 0 2px;font:900 20px/1.2 var(--disp)}
+.fits ul{list-style:none;margin:0;padding:0}
+.fits li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.fits li b{display:block;font-weight:600}.fits li small{color:var(--mute);font-size:13.5px}
+.fits li p{margin:3px 0 0;font-size:13.5px;display:flex;flex-wrap:wrap;gap:0 12px}
+.up{color:#8FE0B5}.dn{color:#F9A7A1}
+.swatches,.pick-car,.pick-plan{border:0;margin:0;padding:0;min-width:0}
+.motors legend{font:900 20px/1.2 var(--disp);padding:0;margin:0 0 8px}
+.swatches legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.swatches label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 6px;border-radius:var(--r2);border:1px solid var(--line);cursor:pointer;font-size:14px}
+.swatches i{width:32px;height:32px;border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff30}
+.swatches input,.pick-car input,.pick-plan input{position:absolute;opacity:0;pointer-events:none}
+.swatches label,.pick-car label,.pick-plan label{position:relative}
+.swatches label:has(:checked){border-color:var(--acc);background:var(--card2)}
+.swatches label:has(:focus-visible),.car-opt:has(:focus-visible),.pick-plan label:has(:focus-visible){outline:2px solid var(--acc3);outline-offset:2px}
+.paint{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.paint .swatches{flex:1 1 100%}
+.paint .trim{display:flex;gap:8px;align-items:center}.paint select{min-height:40px}
+
+/* tonight's courses */
+.courses{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.courses a{min-width:0;padding:6px 10px 12px;color:var(--mute)!important;border-bottom:3px solid transparent;margin-bottom:-1px}
+.courses a:hover{color:var(--ink)!important}
+.courses a.on{color:var(--ink)!important;border-color:var(--acc)}
+.courses b{display:block;font:900 19px/1.1 var(--disp)}.courses small{font-size:13px}
+.mini{display:block;width:100%;height:84px;margin:0 0 6px}
+.mini path{fill:none;stroke:currentColor;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}.mini circle{fill:var(--card);stroke:currentColor;stroke-width:9}
+.courses .on .mini path{stroke:var(--acc)}
+.course header{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;margin:0 0 8px}
+.course header h4{margin:0;font-size:30px}.course header .sub{margin:0}
+.track{display:block;width:100%;height:auto;background:#101013;border-radius:var(--r);border:1px solid var(--line)}
+.track .blocks path{fill:#1A1A1E}
+.track path{stroke-linejoin:round;stroke-linecap:round}
+.track .road{fill:none;stroke:#47474D;stroke-width:15}
+.track .way{fill:none;stroke:#1C1C20;stroke-width:10}
+.track .w-cobbles{stroke-dasharray:1 5;stroke-linecap:butt;stroke-width:9;stroke:#8B867A}
+.track .w-climb{stroke-dasharray:3 7;stroke-linecap:butt;stroke:#6B675E}
+.track .whole{fill:none;stroke:none}
+.track .cutway{fill:none;stroke:var(--acc);stroke-width:3;stroke-dasharray:2 8}
+.mark circle{fill:#101013;stroke:#A39E92;stroke-width:2}.mark text{fill:var(--ink);font:700 14px var(--body)}
+.flag path{stroke:var(--ink);stroke-width:2.5;fill:none}.flag .cloth{fill:#F1EDE2;stroke:none}.flag .check{fill:#141416;stroke:none}
+.roads{list-style:none;counter-reset:r;margin:12px 0 14px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.roads li{counter-increment:r;position:relative;padding:8px 6px 8px 34px;background:var(--card2);min-width:0}
+.roads li:first-child{border-radius:var(--r2) 0 0 var(--r2)}.roads li:last-child{border-radius:0 var(--r2) var(--r2) 0}
+.roads li::before{content:counter(r);position:absolute;left:11px;top:9px;font:900 24px/1 var(--disp);color:var(--mute)}
+.roads b{display:block;font-weight:600;line-height:1.25}.roads small{color:var(--mute)}
+.brief{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 28px}
+.brief dt{color:var(--mute);font-size:13.5px}.brief dd{margin:0}
+.against{margin:16px 0 0}
+.against ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px 28px}
+.against li b{display:block;font-weight:600}.against li small{color:var(--mute)}
+
+/* car and plan */
+.entry{display:grid;gap:18px;margin:22px 0 0}
+.car-opt{display:grid;grid-template-columns:118px minmax(0,1fr) minmax(0,1.7fr);gap:8px 16px;align-items:center;padding:10px 14px;border:1px solid var(--line2);cursor:pointer;margin-top:-1px}
+.car-opt:first-of-type{border-radius:var(--r2) var(--r2) 0 0}.car-opt:last-of-type{border-radius:0 0 var(--r2) var(--r2)}
+.car-opt:only-of-type{border-radius:var(--r2)}
+.car-opt:hover{background:var(--card2)}
+.car-opt:has(:checked),.pick-plan label:has(:checked){background:var(--acc-dim);border-color:var(--acc);z-index:1}
+.car-opt:has(:checked)>span b::after,.pick-plan label:has(:checked) b::after{content:" \2713";color:var(--acc3)}
+.car-opt.off{opacity:.55;cursor:not-allowed}
+.car-opt>span b{display:block;font:900 20px/1.1 var(--disp)}.car-opt small{color:var(--mute);font-size:13.5px}
+.figs{margin:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.figs div{display:flex;flex-direction:column-reverse;opacity:.5;min-width:0}
+.figs .asked{opacity:1}
+.figs dt{font-size:12.5px;color:var(--mute);white-space:nowrap}.figs dd i{margin-left:3px;font:600 13px var(--body);color:var(--acc3)}
+.figs dd{margin:0;font:900 23px/1.1 var(--disp)}
+.pick-plan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick-plan legend{grid-column:1/-1}
+.pick-plan label{padding:12px 14px;border:1px solid var(--line2);border-radius:var(--r2);cursor:pointer}
+.pick-plan label:hover{background:var(--card2)}
+.pick-plan b{display:block;font-weight:600}.pick-plan small{color:var(--mute);font-size:13.5px;line-height:1.4;display:block}
+.entry>button{justify-self:start}.entry>.quiet{margin:-8px 0 0}
+.dare{margin:22px 0 0;border-top:1px solid var(--line);padding:6px 0 0}
+.dare summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--acc3)}
+.dare summary::before{content:"+";font:900 22px/1 var(--disp);width:22px}.dare[open] summary::before{content:"\2212"}
+.dare form{display:grid;grid-template-columns:1.2fr 1.2fr 1.4fr 1.2fr auto;gap:10px;align-items:end}
+.dare label{display:grid;gap:4px;font-size:13.5px;color:var(--mute);min-width:0}
+.dare input,.dare select{width:100%;min-height:42px;box-sizing:border-box}
+.duels{list-style:none;margin:0 0 18px;padding:0}
+.duels li{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 14px;background:var(--card2);border:1px solid var(--line2);margin-top:-1px}
+.duels li.on{border-color:var(--acc)}
+.duels p{margin:0;flex:1 1 200px}.duels small{display:block;color:var(--mute)}
+
+/* a race */
+.run{margin:0 0 26px}
+.run header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;min-height:42px}.run header h4{margin:0;font-size:30px}
+.driver circle{stroke:#0B0B0D;stroke-width:3;fill:var(--d)}
+.driver text{font:900 15px var(--disp);fill:#0E0E10}.driver.me text{font-size:14px}
+.d0{--d:#E3B53A}.d1{--d:#7DBDE0}.d2{--d:#EF8C84}.d3{--d:#C0ACE8}
+.times{list-style:none;margin:10px 0 8px;padding:0;position:relative}
+.times li{display:grid;grid-template-columns:34px minmax(0,1fr) auto 84px;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.times .key{letter-spacing:0;height:28px;border-radius:14px;background:var(--d);color:#0E0E10;display:grid;place-items:center;font:900 14px var(--disp)}
+.times .name{font-weight:600}.times .name small{display:block;font-weight:400;color:var(--mute);line-height:1.3}
+.times .me .name{color:var(--acc3)}
+.secs{display:grid;grid-template-columns:repeat(5,46px);text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.secs i{font-style:normal;transition:opacity .2s}.secs .best{color:var(--ink);font-weight:600}
+.times strong{text-align:right;font:900 22px/1 var(--disp);font-variant-numeric:tabular-nums}
+.run.live .wait{opacity:0}
+.run.live .times .name small{visibility:hidden}
+.run-end .outcome{margin:14px 0 0}
+
+/* the board */
+.board,.past{list-style:none;margin:0 0 8px;padding:0}
+.board li{display:grid;grid-template-columns:28px 40px minmax(0,1fr) auto 70px;gap:12px;align-items:center;min-height:56px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.board li>b{font:900 24px/1 var(--disp);color:var(--mute)}.board li:first-child>b{color:var(--acc)}
+.board small{color:var(--mute);display:block}.board strong{text-align:right;font:900 24px/1 var(--disp)}
+.board .me{background:var(--card2)}
+.board .open{width:40px;height:40px;border-radius:var(--r2);border:1px dashed var(--line2);box-sizing:border-box}
+
+@media (prefers-reduced-motion:no-preference){
+  .swapped .outcome.o-win+.kerb .plot,.run-end.in .outcome{animation:land .28s cubic-bezier(.2,.9,.25,1.15)}
+}
+@media (max-width:900px){
+  .motors .tabs a{padding:9px 9px}
+  .kerb{margin:0 -14px;grid-template-columns:1fr}
+  .kerb li:nth-child(n){border-bottom:1px solid var(--line)}.kerb li:last-child{border-bottom:0}
+  .plot{height:166px}.plot-text{padding:12px 14px 18px}
+  .facts{gap:8px 20px}
+  .fence{grid-template-columns:auto 1fr}.fence .ic{align-self:start}.fence .parts{grid-column:2}
+  .bays{grid-template-columns:1fr 1fr}.bay a,.bay.shut{min-height:122px}.bay a{padding:10px 8px 8px}.bay{border-inline-width:3px}
+  .bench{grid-template-columns:1fr;padding:14px}
+  .gauges{grid-template-columns:1fr;gap:8px}
+  .gauges div{display:grid;grid-template-columns:112px 1fr;align-items:center}
+  .gauges dd{margin:0;grid-template-columns:1fr 26px 26px;align-items:center}.gauges .bar{grid-column:auto}
+  .fits{grid-template-columns:1fr}
+  .courses{grid-template-columns:1fr 1fr}.mini{height:62px}
+  .track{margin:0 -14px;width:calc(100% + 28px);border-radius:0;border-inline:0}
+  .roads{grid-template-columns:1fr 1fr 1fr}.roads li,.roads li:first-child,.roads li:last-child{border-radius:0;padding-left:28px}.roads li::before{left:9px}
+  .brief,.against ul,.pick-plan{grid-template-columns:1fr}
+  .car-opt{grid-template-columns:96px minmax(0,1fr);padding:10px}.figs{grid-column:1/-1}
+  .figs dt{font-size:11.5px}
+  .entry>button{justify-self:stretch}
+  .dare form{grid-template-columns:1fr 1fr}.dare form button{grid-column:1/-1}
+  .times li{grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px}.secs{grid-column:2/-1;grid-row:2;grid-template-columns:repeat(5,1fr);text-align:left;font-size:14px}
+  .board li{grid-template-columns:20px 40px minmax(0,1fr) auto;gap:4px 10px}.board .prize{grid-column:3;grid-row:2;margin-top:-6px}
+  .board .prize:empty{display:none}
+}

@@ -54,43 +54,32 @@ const DeleteCookie = (name, path, domain) => {
     }
 }
 
-let usr;
-let pw;
-let sv;
-
+/*
+ * "Remember me" keeps the name only. v2 wrote the password too, readable, into a cookie that lasted a year and went
+ * out with every request: anyone at the same computer could open it. Browsers have password managers for that.
+ */
 const getme = () => {
-    usr = document.login.username;
-    pw = document.login.password;
-    sv = document.login.save;
-
-    if (GetCookie('username') != null) {
-        usr.value = GetCookie('username');
-        pw.value = GetCookie('password');
+    DeleteCookie('password');
+    const name = GetCookie('username'), form = document.login;
+    if (name != null) {
+        form.username.value = name;
     }
-    if (GetCookie('save') === 'true') {
-        sv[0].checked = true;
-    } else {
-        sv[1].checked = true;
-    }
-
+    form.save[GetCookie('save') === 'true' ? 0 : 1].checked = true;
 }
 
 const saveme = () => {
-    if (usr.value.length > 0 && pw.value.length > 0) {
-        if (sv[0].checked) {
-            let expdate = new Date();
-            expdate.setTime(expdate.getTime() + 31536000000);
-            SetCookie('username', usr.value, expdate);
-            SetCookie('password', pw.value, expdate);
-            SetCookie('save', 'true', expdate);
-        }
-        if (sv[1].checked) {
-            DeleteCookie('username');
-            DeleteCookie('password');
-            DeleteCookie('save');
-        }
-    } else {
+    const form = document.login;
+    if (form.username.value === '' || form.password.value === '') {
         alert('You must enter a username/password.');
         return false;
     }
+    if (form.save[0].checked) {
+        const until = new Date(Date.now() + 31536000000);
+        SetCookie('username', form.username.value, until);
+        SetCookie('save', 'true', until);
+    } else {
+        DeleteCookie('username');
+        DeleteCookie('save');
+    }
+    return true;
 }

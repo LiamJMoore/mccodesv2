@@ -35,7 +35,14 @@ if (!$board) {
     exit;
 }
 echo "<div class='beat'><div class='jobs'>";
-if (count($board) > 1) {
+// with many kinds, only the ones worth this player's brave start open: the two hardest they could try with a full bar
+$within = array_filter($board, fn ($g) => min(array_map(fn ($c) => (int)$c['crimeBRAVE'], $g['crimes']) ?: [0]) <= (int)$ir['maxbrave']);
+uasort($within, fn ($a, $b) => min(array_column($b['crimes'], 'crimeBRAVE') ?: [0]) <=> min(array_column($a['crimes'], 'crimeBRAVE') ?: [0]));
+$open = array_slice(array_keys($within), 0, 2);
+if (count($board) > 4) {
+    $board = array_intersect_key($board, array_flip($open)) + $board;      // and they come first; the rest keep their order
+}
+if (count($board) > 1 && count($board) <= 4) {
     echo "<nav class='jump' aria-label='Kinds of crime'>";
     foreach ($board as $i => $g) {
         echo "<a href='#kind-{$i}'>" . e($g['name']) . '</a>';
@@ -43,7 +50,9 @@ if (count($board) > 1) {
     echo '</nav>';
 }
 foreach ($board as $i => $g) {
-    echo "<section class='kind' id='kind-{$i}'><h4>" . e($g['name']) . "</h4><ul class='crimes'>";
+    $show = count($board) <= 4 || in_array($i, $open, true) || in_array($last ?: in_int('c', 0, $_GET), array_map('intval', array_column($g['crimes'], 'crimeID')), true);
+    $costs = array_map('intval', array_column($g['crimes'], 'crimeBRAVE')) ?: [0];
+    echo "<details class='kind'" . ($show ? ' open' : '') . "><summary><h4>" . e($g['name']) . '</h4><small>' . (min($costs) === max($costs) ? min($costs) : min($costs) . ' to ' . max($costs)) . " brave</small></summary><ul class='crimes' id='kind-{$i}'>";
     foreach ($g['crimes'] as $c) {
         $id = (int)$c['crimeID'];
         $cost = (int)$c['crimeBRAVE'];
@@ -76,7 +85,7 @@ foreach ($board as $i => $g) {
             . play_form('criminal.php', 'crime', "<button id='do-{$id}'" . ($short !== '' ? ' disabled' : '') . " aria-label='" . e($c['crimeNAME']) . ": {$cost} brave'><span>" . ($short !== '' ? $short : 'Do it') . "</span><small>{$cost} brave</small></button>", ['c' => $id], '', $token)
             . '</li>';
     }
-    echo '</ul></section>';
+    echo '</ul></details>';
 }
 $counted = min($streak['streak'], MCC_STREAK_MAX);
 echo "<details class='how' id='how'><summary>How ranks and streaks work</summary><p>Every success counts towards five ranks in that crime, at " . implode(', ', array_map('number_format', array_slice(array_keys(MCC_MASTERY), 0, -1))) . ' and ' . number_format(array_key_last(MCC_MASTERY))

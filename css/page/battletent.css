@@ -21,3 +21,4 @@
   .bot-go{grid-column:1/-1}
 }
 @media (max-width:480px){.bot-who{grid-column:2/-1}.bot-prize{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}.facts{gap:8px 20px}}
+.rest summary{padding:14px 0;cursor:pointer;font-weight:600}
