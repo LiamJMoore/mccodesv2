@@ -520,6 +520,27 @@ def missions(srv):
     sql("UPDATE userstats SET strength = 10, agility = 10 WHERE userid = 2")
 
 
+def fight(sess, target, do, **more):
+    """one post on the fight page, with the token and the fight it shows; returns the page that comes back"""
+    page = getattr(sess, "ring", None) or sess.get(f"/attack.php?ID={target}")[2]
+    found = {k: re.search(rf"name='{k}' value='([^']+)'", page) for k in ("verf", "fight", "turn")}
+    sess.ring = sess.get(f"/attack.php?ID={target}", dict({k: m.group(1) for k, m in found.items() if m}, do=do, **more))[2]
+    return sess.ring
+
+
+def beat(sess, target):
+    """fight until the loser is down and waiting to be dealt with. Several logins of one player share the one fight."""
+    sess.ring = None
+    if "Start the fight" in sess.get(f"/attack.php?ID={target}")[2]:
+        fight(sess, target, "start")
+    for _ in range(40):
+        if "value='mug'" in (sess.ring or sess.get(f"/attack.php?ID={target}")[2]):
+            sess.ring = None
+            return True
+        fight(sess, target, "turn", move="strike", slot="primary")
+    return False
+
+
 def fights(srv):
     print("Fights")
     for t in ("v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events"):
@@ -530,24 +551,19 @@ def fights(srv):
     sql("UPDATE users SET money = 10000, location = 1 WHERE userid = 3")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get("/attacklost.php?ID=3")
-    check("You have not just lost a fight" in body and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "0" and one("SELECT COUNT(*) FROM attacklogs") == "0",
-          "the 'you lost' page does nothing unless you have just lost a fight")
-    _, _, body = s.get("/attackwon.php?ID=3")
-    check("Cheaters" in body and balances(3)["money"] == 10000, "the 'you won' page does nothing unless you have just won that fight")
-
-    def beat(sess):
-        for step in range(1, 40):
-            _, _, body = sess.get(f"/attack.php?ID=3&wepid=2&nextstep={step * 2 - 1}")
-            if "Mug Them" in body:
-                return True
-        return False
+    s.get("/attack.php?ID=3", {"do": "walk", "fight": "1", "verf": "x"})
+    body = fight(s, 3, "walk", fight="1")
+    check("There is no such fight" in body and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "0" and one("SELECT COUNT(*) FROM attacklogs") == "0",
+          "losing or leaving a fight does nothing unless you are in one")
+    s.ring = None
+    body = fight(s, 3, "finish", fight="1", how="mug")
+    check("There is no such fight" in body and balances(3)["money"] == 10000, "mugging somebody does nothing unless you have just won that fight")
 
     def mug(sess, prepare=False, prepared=None):
         if prepare:
-            return beat(sess)
-        _, _, body = sess.get("/attackwon.php?ID=3", {})
-        return "snatch" in body
+            return beat(sess, 3) and sess.get("/attack.php?ID=3")[2]
+        sess.ring = prepared
+        return "Pockets emptied" in fight(sess, 3, "finish", how="mug")
     out = at_once(srv.base, "player1", "playerpass1", 8, mug)
     a, b = balances(2)["money"], balances(3)["money"]
     check(sum(out) == 1 and a + b == 10000 + 500 and 10000 - b >= 20 and one("SELECT hp FROM users WHERE userid = 3") == "1"
@@ -599,12 +615,9 @@ def bounties(srv):
 
     def hunt(sess, prepare=False, prepared=None):
         if prepare:
-            for step in range(1, 40):
-                if "Hospitalize Them" in sess.get(f"/attack.php?ID=3&wepid=2&nextstep={step * 2 - 1}")[2]:
-                    return True
-            return False
-        _, _, body = sess.get("/attackbeat.php?ID=3", {})
-        return "Bounty collected" in body
+            return beat(sess, 3) and sess.get("/attack.php?ID=3")[2]
+        sess.ring = prepared
+        return "Bounty collected" in fight(sess, 3, "finish", how="hospitalise")
     out = at_once(srv.base, "player1", "playerpass1", 6, hunt)
     m = balances(2)["money"]
     check(sum(out) == 1 and m == 5000 + 500 + 1000 and one("SELECT COUNT(*) FROM v3_bounties WHERE status = 'collected' AND collector = 2") == "1",

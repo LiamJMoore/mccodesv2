@@ -1,65 +1,54 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: the Battle Tent, where the game's own fighters take on all comers. Each pays its prize the first
+ * time a player beats it (fight_win() in engine/Combat.php does the paying).
  */
-
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-echo "<h3>Battle Tent</h3>
-<b>Welcome to the battle tent! Here you can challenge NPCs for money.</b>
-<table width=100% cellspacing=1 class='table'>
-	<tr style='background: gray; '>
-		<th>Bot Name</th>
-		<th>Level</th>
-		<th>Times Owned</th>
-		<th>Ready To Be Challenged?</th>
-		<th>Location</th>
-		<th>Money Won</th>
-		<th>Challenge</th>
-	</tr>";
-$q =
-        $db->query(
-                "SELECT `cb`.`cb_money`, `c`.`npcid`, `cy`.`cityname`,
-                        `u`.`userid`, `username`, `level`, `hp`, `maxhp`, `location`, `hospital`, `jail`
-                FROM `challengebots` AS `cb`
-                LEFT JOIN `users` AS `u` ON `cb`.`cb_npcid` = `u`.`userid`
-                LEFT JOIN `challengesbeaten` AS `c` ON `c`.`npcid` = `u`.`userid` AND `c`.`userid` = $userid
-                LEFT JOIN `cities` AS `cy` ON `u`.`location` = `cy`.`cityid`");
-while ($r = $db->fetch_row($q))
-{
-    $earn = $r['cb_money'];
-    $v = $r['userid'];
-    $countq =
-            $db->query(
-                    "SELECT COUNT(`npcid`) FROM `challengesbeaten` WHERE `npcid` = $v");
-    $times = $db->fetch_single($countq);
-    $db->free_result($countq);
-    echo "<tr><td>{$r['username']}</td><td>{$r['level']}</td><td>$times</td><td>";
-    if ($r['hp'] >= $r['maxhp'] / 2 && $r['location'] == $ir['location']
-            && !$ir['hospital'] && !$ir['jail'] && !$r['hospital']
-            && !$r['jail'])
-    {
-        echo '<font color=green>Yes</font>';
-    }
-    else
-    {
-        echo '<font color=red>No</font>';
-    }
-    echo "</td><td>{$r['cityname']}</td><td>$earn</td><td>";
-    if ($r['npcid'])
-    {
-        echo '<i>Already</i>';
-    }
-    else
-    {
-        echo "<a href='attack.php?ID={$r['userid']}'>Challenge</a>";
-    }
-    echo '</td></tr>';
+$bots = $db->all('SELECT `cb`.`cb_npcid` AS `id`, MAX(`cb`.`cb_money`) AS `prize`, COALESCE(MAX(`b`.`beaten`), 0) AS `beaten`, COALESCE(MAX(`b`.`mine`), 0) AS `mine`
+                  FROM `challengebots` AS `cb` LEFT JOIN (SELECT `npcid`, COUNT(*) AS `beaten`, SUM(`userid` = ?) AS `mine` FROM `challengesbeaten` GROUP BY `npcid`) AS `b` ON `b`.`npcid` = `cb`.`cb_npcid`
+                  INNER JOIN `users` AS `u` ON `u`.`userid` = `cb`.`cb_npcid` GROUP BY `cb`.`cb_npcid`, `u`.`level` ORDER BY `u`.`level`, `prize`, `id`', [$userid]);
+$who = fight_fighters(array_merge([$userid], array_column($bots, 'id')));
+$me = $who[$userid];
+$bots = array_values(array_filter($bots, fn ($b) => isset($who[(int)$b['id']])));
+if (!$bots) {
+    page_stop('The tent is empty', 'No fighters have signed up. Come back another day.', 'swords', 'explore.php', 'Explore');
 }
-$db->free_result($q);
-echo '</table>';
+$won = array_filter($bots, fn ($b) => (int)$b['mine'] > 0);
+$left = array_sum(array_column($bots, 'prize')) - array_sum(array_column($won, 'prize'));
+echo "<h3>Battle Tent</h3><p class='lede'>House fighters, no questions asked. Beat one for the first time and the tent pays the prize.</p>
+<dl class='facts'><div><dt>Beaten by you</dt><dd>" . count($won) . ' of ' . count($bots) . '</dd></div><div><dt>Prizes still to win</dt><dd>' . money_formatter($left) . '</dd></div><div><dt>A fight costs</dt><dd>' . number_format(fight_cost($me)) . ' energy</dd></div></dl>';
+$next = true;                  // the first one standing gets the gold button; the rest can be challenged too
+$bill = '';
+foreach ($bots as $b) {
+    $id = (int)$b['id'];
+    $bot = $who[$id];
+    $beaten = (int)$b['mine'] > 0;
+    $why = tent_state($me, $bot);
+    [$words, $tone] = fight_read($me['kit'], $bot['kit'], max(1, (int)$me['hp']), $bot['kit']['max']);
+    $times = (int)$b['beaten'];
+    $bill .= "<li class='" . ($beaten ? 'beaten' : 'standing') . "'><a class='bot-face' href='viewuser.php?u={$id}'>" . art_face_img($id, 84) . "</a>
+<div class='bot-who'><h4>" . e($bot['username']) . '</h4><p>Level ' . (int)$bot['level'] . ', ' . e(city_name((int)$bot['location'])) . '. Fights with ' . implode(' and ', array_map(fn ($s) => $s === 'fists' ? 'bare fists' : fight_weapon($bot['kit'], $s), array_keys($bot['kit']['weapons'])))
+        . ".</p><p><b class='t-{$tone}'>{$words}.</b> " . ($times === 0 ? 'Nobody has beaten them yet.' : 'Beaten by ' . number_format($times) . ' player' . ($times === 1 ? '' : 's') . '.') . "</p></div>
+<div class='bot-prize'><small>" . ($beaten ? 'You won' : 'Prize') . '</small><b>' . money_formatter((int)$b['prize']) . '</b></div>
+<div class="bot-go">' . ($why !== null ? "<span class='tag" . ($beaten ? '' : ' bad') . "'>{$why}</span>" : "<a class='btn" . ($beaten || !$next ? ' ghost' : '') . "' href='attack.php?ID={$id}'>" . ($beaten ? 'Fight again' : 'Challenge') . '</a>')
+        . ($beaten ? "<span class='done'>" . ui_icon('check', 16) . ' Beaten</span>' : '') . '</div></li>';
+    $next = $next && ($beaten || $why !== null);
+}
+echo "<ol class='bill'>{$bill}</ol>";
 $h->endpage();
+
+/** Why a fighter cannot be taken on right now, in a word or two, or null. Travel and energy are said on the fight's own page. */
+function tent_state(array $me, array $bot): ?string
+{
+    return match (true) {
+        (int)$me['hospital'] > 0 => 'You are in hospital',
+        (int)$me['jail'] > 0 => 'You are in jail',
+        (int)$bot['hospital'] > 0 => "In hospital for {$bot['hospital']} min",
+        (int)$bot['jail'] > 0 => "In jail for {$bot['jail']} min",
+        (int)$bot['hp'] < 5 => 'Out cold',
+        (int)$bot['location'] !== (int)$me['location'] => 'In ' . e(city_name((int)$bot['location'])),
+        default => null,
+    };
+}
