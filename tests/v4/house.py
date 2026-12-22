@@ -268,6 +268,7 @@ def dice(s, many, s2, s3):
 
 
 def inside(s, many):
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'use_timestamps_over_crons'")   # a minute that passes halfway through would shorten the sentence being measured
     sql("DELETE FROM v4_inside")
     sql("UPDATE users SET jail = 0, money = 100000, level = 10, will = maxwill, energy = 1, hp = maxhp WHERE userid = 2")
     row = lambda c: num(f"SELECT {c} FROM v4_inside WHERE userid = 2")
