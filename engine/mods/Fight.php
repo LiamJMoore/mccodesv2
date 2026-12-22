@@ -205,8 +205,8 @@ function fight_round(array $f, string $move, string $slot): array
 
 // ---- the state
 
-/** What each of these players would bring to a fight, by player number, with the columns the rules about starting one need. */
-function fight_fighters(array $ids, bool $lock = false, bool $bonus = true): array
+/** What each of these players would bring to a fight, by player number, with the columns the rules about starting one need. $house: those known to have no bonuses. */
+function fight_fighters(array $ids, bool $lock = false, array $house = []): array
 {
     global $db;
     $ids = array_values(array_unique(array_map('intval', $ids)));
@@ -235,7 +235,7 @@ function fight_fighters(array $ids, bool $lock = false, bool $bonus = true): arr
             'level' => (int)$r['level'], 'strength' => (float)$r['strength'], 'agility' => (float)$r['agility'], 'guard' => (float)$r['guard'], 'max' => max(1, (int)$r['maxhp']),
             'weapons' => $weapons ?: ['fists' => [0, MCC_FIGHT_FISTS]],
             'armour_id' => (int)$r['equip_armor'], 'armour' => (int)($gear[(int)$r['equip_armor']]['armor'] ?? 0),
-            'damage_bonus' => $bonus ? bonus_percent($id, 'fight_damage') : 0, 'guard_bonus' => $bonus ? bonus_percent($id, 'fight_guard') : 0,
+            'damage_bonus' => in_array($id, $house, true) ? 0 : bonus_percent($id, 'fight_damage'), 'guard_bonus' => in_array($id, $house, true) ? 0 : bonus_percent($id, 'fight_guard'),
         ];
     }
     return arms_arm($out);                       // and the things among them that have papers are what they are
