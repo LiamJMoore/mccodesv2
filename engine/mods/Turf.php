@@ -162,7 +162,9 @@ function turf_pay(string $last): bool
             return true;
         }), false) && $all;
     }
-    $db->exec('DELETE FROM `v3_turf` WHERE `week` < ?', [date('o-\WW', strtotime('-8 weeks'))]);
+    if ($all) {                        // while somebody is owed, the standings say who
+        $db->exec('DELETE FROM `v3_turf` WHERE `week` < ?', [date('o-\WW', strtotime('-8 weeks'))]);
+    }
     return $all;
 }
 
