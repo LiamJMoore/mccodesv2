@@ -9,12 +9,13 @@ declare(strict_types=1);
  *
  *   area   which district the page is in, the same as on the map, so a new place on the map is heard by itself
  *   room   what is around the player: the street, a gym, a bar... A place not listed below is the street outside it
+ *   sky    clear, cloud, rain, storm, snow, fog or heat, from engine/mods/Weather.php where the game has it
  *   rain   0 to 1, and wind the same
  *
  * Heat and a chase are not sent: js/shell/sound.js reads them from the lamp and the notices already on the page.
  *
- * Another system may change the facts, for instance the weather:
- *     $GLOBALS['mcc_sound_facts'][] = fn (array $facts, array $ir): array => ['rain' => 0.8] + $facts;
+ * Another system may change the facts, for instance in a flood:
+ *     $GLOBALS['mcc_sound_facts'][] = fn (array $facts, array $ir): array => ['rain' => 1] + $facts;
  */
 const MCC_SOUND_ROOMS = [
     'gym.php' => 'gym', 'battletent.php' => 'gym', 'newspaper.php' => 'press', 'announcements.php' => 'press', 'wire.php' => 'press',
@@ -28,9 +29,11 @@ const MCC_SOUND_ROOMS = [
 ];
 /** Pages that are nowhere on the map but are still out of doors. Everything else off the map is a room at home. */
 const MCC_SOUND_OUTSIDE = ['explore.php', 'chase.php', 'attack.php', 'turf.php', 'heat.php', 'season.php', 'missions.php'];
-const MCC_SOUND_RAIN = 30;           // percent of three-hour spells that are wet, when no weather system says otherwise
+/** What each sky sounds like: [rain, wind]. */
+const MCC_SOUND_SKIES = ['clear' => [0, 0.15], 'cloud' => [0, 0.35], 'rain' => [0.7, 0.4], 'storm' => [1, 0.9], 'snow' => [0, 0.6], 'fog' => [0, 0.05], 'heat' => [0, 0]];
+const MCC_SOUND_RAIN = 30;           // percent of three-hour spells that are wet, in a game with no weather of its own
 
-/** The facts for this page: ['city', 'area', 'room', 'secs', 'rain', 'wind', 'river', 'on']. No query. */
+/** The facts for this page: ['city', 'area', 'room', 'secs', 'sky', 'rain', 'wind', 'river', 'on']. No query. */
 function sound_facts(array $ir, ?int $now = null): array
 {
     $now ??= time();
@@ -51,8 +54,14 @@ function sound_facts(array $ir, ?int $now = null): array
     $r = art_random($city * 9176 + intdiv($now, 10800));        // the same spell for everybody in the city
     $r(0, 1);
     $wet = $r(1, 100) <= MCC_SOUND_RAIN;
-    $facts = ['city' => $city, 'area' => $area, 'room' => $room, 'secs' => $now - (int)strtotime(date('Y-m-d 00:00:00', $now)), 'rain' => $wet ? $r(35, 100) / 100 : 0.0, 'wind' => $r(5, 60) / 100,
-        'river' => city_layout($city)['river'], 'on' => (string)(happening_now($now)['key'] ?? '')];
+    [$sky, $rain, $wind] = $wet ? ['rain', $r(35, 100) / 100, 0.4] : ['clear', 0, $r(5, 60) / 100];
+    if (function_exists('weather_at')) {
+        $sky = (string)(weather_at($city, $now)['as'] ?? 'clear');
+        [$rain, $wind] = MCC_SOUND_SKIES[$sky] ?? [0, 0.2];
+    }
+    $on = (string)(happening_now($now)['key'] ?? '');
+    $facts = ['city' => $city, 'area' => $area, 'room' => $room, 'secs' => $now - (int)strtotime(date('Y-m-d 00:00:00', $now)), 'sky' => $on === 'fog' && $rain === 0 ? 'fog' : $sky, 'rain' => $rain, 'wind' => $wind,
+        'river' => city_layout($city)['river'], 'on' => $on];
     foreach ($GLOBALS['mcc_sound_facts'] ?? [] as $fn) {
         $facts = $fn($facts, $ir);
     }

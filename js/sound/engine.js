@@ -164,7 +164,7 @@
             function bedLevels(f) {
                 var h = hour(), day = h >= 7 && h < 20, night = h >= 22 || h < 5, r = f.room, a = f.area, street = r === 'street';
                 var t = { downtown: .85, market: .6, strip: .7, docks: .4, yard: .35, back: .3 }[a] || .5;
-                t *= (day ? 1 : night ? .55 : .85) * (f.on === 'blackout' ? .6 : 1);
+                t *= (day ? 1 : night ? .55 : .85) * (f.on === 'blackout' ? .6 : 1) * (f.sky === 'snow' ? .45 : f.sky === 'fog' ? .7 : 1);       // snow takes the noise out of a street
                 return {
                     traffic: [r === 'tunnel' ? 0 : .34 * t, 0],
                     rain: [r === 'tunnel' ? 0 : .42 * f.rain * (r === 'still' ? .6 : 1), 0],
@@ -198,7 +198,13 @@
                     }
                     if (r() < .75) { [[4.5, 1.1], [6, 2.2]].forEach(function (b) { [311, 370, 466].forEach(function (x) { note('horn', x, t + b[0], [[0, 0], [.18, .012 * near], [b[1], .011 * near], [b[1] + .5, 0]], p); }); }); }
                 }, 'a train a long way off'],
-                foghorn: [80, 6, function (f) { return f.room === 'tunnel' || f.area !== 'docks' && !(f.on === 'fog' && f.room === 'street') ? 0 : f.on === 'fog' ? .8 : .4; }, function (t, r) {
+                thunder: [48, 9, function (f) { return f.sky === 'storm' && f.room !== 'tunnel' ? .75 : 0; }, function (t, r) {
+                    var p = placed(city, r() * 1.6 - .8), v = .3 + r() * .25, env = [[0, 0], [.08 + r() * .4, v]], u = 1;
+                    while (u < 6) { env.push([u, v * (.25 + r() * .6) * (1 - u / 7)]); u += .4 + r() * .7; }
+                    env.push([8, 0]);
+                    hiss('brown', t, env, 'lowpass', [[0, 700], [1.2, 260], [8, 120]], .5, p);
+                }, 'thunder'],
+                foghorn: [80, 6, function (f) { return f.room === 'tunnel' || f.area !== 'docks' && !(f.sky === 'fog' && f.room === 'street') ? 0 : f.sky === 'fog' ? .8 : .4; }, function (t, r) {
                     var p = filter('lowpass', 340, .6, placed(city, r() - .5));
                     note('horn', [[0, 92], [.3, 98], [2.8, 97], [3.4, 90]], t, [[0, 0], [.35, .12], [2.8, .11], [3.6, 0]], p);
                 }, 'a foghorn'],

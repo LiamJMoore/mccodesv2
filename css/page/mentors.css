@@ -1,0 +1,42 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* Two people and a list of what they are waiting for. */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.page section{margin:0 0 30px}
+.page h5{margin:0 0 6px;color:var(--ink);font:900 21px/1.1 var(--disp)}
+.lede{max-width:62ch}
+.pair,.offer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 44px;padding:22px;border-radius:var(--r);background:var(--card2)}
+.pair-who{display:flex;gap:18px;align-items:flex-start;min-width:0}
+.pair-who img{display:block;flex:none;border-radius:var(--r2)}
+.pair-who>div{min-width:0;overflow-wrap:anywhere}
+.pair-who h4{margin:0;font-size:30px}.pair-who p{margin:2px 0 6px}
+.pair-who h4 a,.pair-who h5 a{color:var(--ink)}
+.pair blockquote{margin:10px 0;padding:0;color:var(--ink);font-size:16px}
+.pair blockquote::before{content:open-quote}.pair blockquote::after{content:close-quote}
+.kin-links{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center}
+.kin-links a,.kin-links .linkish{display:inline-flex;align-items:center;min-height:40px;padding:0;border:0;background:none;box-shadow:none;color:var(--acc3)!important;font:600 14.5px var(--body);text-decoration:none}
+.kin-links .linkish:hover,.kin-links a:hover{background:none;text-decoration:underline}
+.steps{list-style:none;margin:0 0 14px;padding:0}
+.steps li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.steps .ic{align-self:center;color:var(--mute)}.steps small{color:var(--mute);font-size:14px;text-align:right}
+.steps .done{color:#8FE0B5}.steps .done .ic{color:inherit}.steps .done small{color:inherit}
+.any{margin:0 0 16px}
+.people q{color:var(--ink)}
+.kids{list-style:none;margin:0;padding:0}
+.kids li:not(.steps li){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:14px 32px;align-items:start;padding:18px 0;border-top:1px solid var(--line)}
+.kids .steps{margin:0}
+.kid-end{display:grid;gap:6px;justify-items:end}.kid-end small{color:var(--mute)}
+.offer h4{margin:0 0 6px}
+.offer-form{display:grid;gap:6px;margin-bottom:10px}
+.offer-form label{margin-top:8px;font-weight:600}
+.offer-form textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
+.offer-form select{justify-self:start;min-height:40px}
+.offer-form button{justify-self:start;margin-top:10px}
+details summary{padding:10px 0;cursor:pointer;font-weight:600}
+@media (max-width:860px){
+  .pair,.offer{grid-template-columns:1fr;padding:18px 16px}
+  .kids li:not(.steps li){grid-template-columns:1fr}
+  .kid-end{display:flex;align-items:center;justify-content:space-between}
+  .pair-who img{width:72px;height:auto}
+}
+@media (max-width:520px){.people li{flex-wrap:wrap}.people .pp-who{flex:1 1 200px}.people .pp-right{margin-left:58px}}

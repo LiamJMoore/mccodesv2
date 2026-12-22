@@ -67,7 +67,7 @@ def server_side():
     out = php("""
         $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $n = $db->num_queries; $wet = 0; $odd = [];
         for ($i = 0; $i < 800; $i++) { $f = sound_facts($ir, 1800000000 + $i * 10800); $wet += $f['rain'] > 0 ? 1 : 0; }
-        $same = sound_facts($ir, 1800000100) == ['secs' => sound_facts($ir, 1800000100)['secs']] + sound_facts($ir, 1800000000);
+        $same = sound_facts($ir, 1800000100) == ['secs' => sound_facts($ir, 1800000100)['secs']] + sound_facts(['userid' => 3] + $ir, 1800000000);
         $q = $db->num_queries - $n;
         foreach (array_keys(MCC_SOUND_ROOMS) as $p) { if (!is_file($p)) { $odd[] = $p; } }
         $GLOBALS['mcc_sound_facts'][] = fn (array $f, array $ir): array => ['rain' => 0.8, 'wind' => 1] + $f;
@@ -75,12 +75,20 @@ def server_side():
         echo json_encode([$q, $wet, $same, $odd, $f['rain'], array_values(array_unique(MCC_SOUND_ROOMS))]);""")
     q, wet, same, odd, rain, rooms = json.loads(out.splitlines()[-1])
     check(q == 0, "finding all this out costs no query", q)
-    check(180 <= wet <= 300 and same, "it rains about three spells in ten, and the same spell for everybody", (wet, same))
+    check(80 <= wet <= 500 and same, "it rains now and then, and the same rain for everybody", (wet, same))
     check(not odd, "every page with a room of its own exists", odd)
     check(rain == 0.8, "another system can say what the weather is")
     js = open(os.path.join(ROOT, "js/sound/engine.js")).read()
     lost = [r for r in rooms if f"'{r}'" not in js and not re.search(rf"\b{r}: \.", js)]
     check(not lost, "the engine has a sound for each room", lost)
+    check(json.loads(out.splitlines()[-1])[1] > 0 and (not os.path.exists(os.path.join(ROOT, "engine/mods/Weather.php")) or sky_agrees()), "it rains in the ears only when it rains on the page")
+
+
+def sky_agrees():
+    return php("""
+        $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $bad = 0;
+        for ($i = 0; $i < 200; $i++) { $t = 1800000000 + $i * 10800; $as = weather_at((int)$ir['location'], $t)['as']; $bad += (sound_facts($ir, $t)['rain'] > 0) === in_array($as, ['rain', 'storm'], true) ? 0 : 1; }
+        echo $bad;""").splitlines()[-1] == "0"
 
 
 def node():

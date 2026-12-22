@@ -74,20 +74,21 @@ function city_places(array $ir): array
     $cyber = (int)$ir['location'] === 5;                                     // two places are only in the fifth city
     $out = [
         'docks' => ['The Docks', [
-            'trade.php' => ['crate', 'Trading Post', 'Buy local goods, sell them in another city.', 'crane'],
-            'vehicles.php' => ['key', 'Garage', 'Your own vehicle: no ticket, quicker journeys.', 'garage'],
-            'monorail.php' => ['plane', 'Travel Agency', 'Take the monorail to another city.', 'station'],
+            'trade.php' => ['crate', 'Trading Post', 'Buy here, fly, sell there. Lots by the hour.', 'crane'],
+            'vehicles.php' => ['key', 'Garage and Hangar', 'Your own car or plane: no ticket, quicker journeys.', 'garage'],
+            'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
             'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
             'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
             'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
             'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
+            'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
         ]],
         'downtown' => ['Downtown', [
             'bank.php' => ['bank', 'City Bank', 'Keep your money safe from muggers.', 'bank'],
             'stocks.php' => ['chart', 'Stock Market', 'Prices move every 15 minutes.', 'exchange'],
             'invest.php' => ['vault', 'Investment Bank', 'Lock money away for interest.', 'vault'],
-            'business.php' => ['briefcase', 'Your Business', 'Buy one, collect the takings every day.', 'shop'],
+            'business.php' => ['briefcase', 'Your Company', 'From a newsstand to an oil rig. Build it, staff it, run it.', 'shop'],
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
             'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
@@ -153,14 +154,14 @@ function city_offices(array $ir): array
     global $set;
     $id = (int)$ir['userid'];
     $groups = [
-        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'],
+        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
             (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement']],
         'Rewards' => [['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Store']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
-        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['polling.php', 'poll', 'Polling Booth'],
+        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
             $ir['donatordays'] > 0 ? ['friendslist.php', 'heart', 'Friends List'] : null, $ir['donatordays'] > 0 ? ['blacklist.php', 'ban', 'Black List'] : null],
-        'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apikey.php', 'key', 'API Key'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'],
+        'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'], ['apply.php', 'shield', 'Join the staff'], ['decisions.php', 'list', 'Decisions about you'],
             once('is_staff', fn () => is_staff()) ? ['staff.php', 'shield', 'Staff Panel'] : null],
     ];
     return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]))), $groups);

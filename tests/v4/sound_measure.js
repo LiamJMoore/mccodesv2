@@ -4,14 +4,14 @@
 const path = require('path');
 const { chromium } = require('playwright');
 
-const BASE = { city: 1, area: 'downtown', room: 'street', rain: 0, wind: .2, river: true, on: '', heat: 0, chase: false, fight: false, hour: 22.3 };
+const BASE = { city: 1, area: 'downtown', room: 'street', sky: 'clear', rain: 0, wind: .2, river: true, on: '', heat: 0, chase: false, fight: false, hour: 22.3 };
 const S = (secs, facts, set, more) => Object.assign({ secs, facts: Object.assign({}, BASE, facts), set: Object.assign({ volume: 1, city: true, music: true }, set) }, more);
 const CASES = {
     all_night: S(90, {}), all_rain: S(60, { rain: .9, area: 'back' }), music_calm: S(150, {}, { city: false }), music_hot: S(60, { heat: 4 }, { city: false }), music_chase: S(60, { chase: true, heat: 5 }, { city: false }),
     city_downtown: S(60, { hour: 13 }, { music: false }), city_docks: S(90, { area: 'docks' }, { music: false }), city_strip: S(60, { area: 'strip' }, { music: false }), city_market: S(60, { area: 'market', hour: 11 }, { music: false }),
     city_yard: S(90, { area: 'yard', hour: 2 }, { music: false }), city_back: S(60, { area: 'back', rain: .7 }, { music: false }), gym: S(45, { area: 'yard', room: 'gym' }, { music: false }), press: S(45, { area: '', room: 'press' }, { music: false }),
     bar: S(45, { area: 'strip', room: 'bar' }, { music: false }), casino: S(45, { area: 'strip', room: 'casino' }, { music: false }), cells: S(60, { area: 'yard', room: 'cells' }, { music: false }), tunnel: S(45, { area: 'yard', room: 'tunnel' }, { music: false }), room: S(45, { room: 'room' }, { music: false }),
-    train: S(45, { area: 'yard', room: 'station' }, { music: false }), strip_all: S(60, { area: 'strip' }), chase_all: S(45, { chase: true, heat: 5, area: 'back', rain: 1 }), worst: S(60, { chase: true, heat: 5, area: 'yard', room: 'station', rain: 1, wind: 1 }, {}, { spam: true }),
+    storm: S(60, { sky: 'storm', rain: 1, wind: .9 }, { music: false }), train: S(45, { area: 'yard', room: 'station' }, { music: false }), strip_all: S(60, { area: 'strip' }), chase_all: S(45, { chase: true, heat: 5, area: 'back', rain: 1 }), worst: S(60, { chase: true, heat: 5, area: 'yard', room: 'station', sky: 'storm', rain: 1, wind: 1 }, {}, { spam: true }),
     muted: S(10, {}, { volume: 0 }), nothing_on: S(10, {}, { city: false, music: false })
 };
 for (const k of ['win', 'lose', 'jackpot', 'level', 'message', 'hit', 'info', 'card', 'coin', 'stamp']) { CASES['fx_' + k] = S(2.5, {}, { city: false, music: false }, { fx: k }); }

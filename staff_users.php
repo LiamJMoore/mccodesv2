@@ -189,7 +189,8 @@ function edit_user_form(string $said = '', int $id = 0): void
     global $db;
     staff_need('manage_users');
     if ($id === 0) {
-        $target = staff_sent('staff_edituser1', $said) ? staff_user() : null;
+        // the player's file links straight here; only looking, so no token
+        $target = $_SERVER['REQUEST_METHOD'] !== 'POST' && isset($_GET['u']) ? $db->row('SELECT `userid` FROM `users` WHERE `userid` = ?', [in_int('u', 0, $_GET)]) : (staff_sent('staff_edituser1', $said) ? staff_user() : null);
         if ($target === null || !staff_may_touch((int)$target['userid'])) {
             edit_user_begin($said ?: staff_error($target === null ? 'There is no such player.' : 'That account holds a staff role above yours.'));
             return;
@@ -216,7 +217,8 @@ function edit_user_form(string $said = '', int $id = 0): void
             default => staff_field($f[0], $col, $now[$col]),
         };
     }
-    echo staff_page_head("Editing {$now['username']} [{$id}]", 'Only the boxes you change are saved. Changing the level refills energy, brave and health to match it.') . $said
+    $file = staff_file($id);
+    echo ($file !== null ? staff_file_head($file, 'edit') : '') . staff_page_head("Editing {$now['username']} [{$id}]", 'Only the boxes you change are saved. Changing the level refills energy, brave and health to match it.') . $said
         . staff_form('staff_users.php?action=editusersub', 'staff_edituser2', $form, 'Save the changes', $hidden)
         . "<p><a href='viewuser.php?u={$id}'>See the profile</a> &middot; <a href='staff_users.php?action=edituser'>Edit somebody else</a></p>";
 }
@@ -299,6 +301,13 @@ function edit_user_save(int $id): string
             }
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
+            }
+            if (in_array($col, MCC_WALLETS, true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
+                return staff_error($why);
+            }
+            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : null;
+            if ($most !== null && (int)$value > max($most, (int)$now[$col])) {
+                return staff_error("{$f[0]}: your rank can give {$most} days at most.");
             }
             $set[$col] = $value;
         }
@@ -384,7 +393,7 @@ function deluser(): void
         }
     }
     echo staff_page_head('Delete a player', 'You are asked once more before anything happens.') . $said
-        . staff_form('staff_users.php?action=deluser&step=2', 'staff_deluser1', staff_user_field(), 'Find this player');
+        . staff_form('staff_users.php?action=deluser&step=2', 'staff_deluser1', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)), 'Find this player');
 }
 
 function inv_user_begin(string $said = ''): void
@@ -456,6 +465,14 @@ function credit_user(): void
         $crystals = in_int('crystals', 0, $_POST);
         if ($target === null || ($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX) {
             $said = staff_error($target === null ? 'There is no such player.' : 'Give an amount of money or crystals.');
+        } elseif ((int)$target['userid'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
+            $said = staff_error('You cannot do that to yourself.');
+        } elseif (!staff_may_touch((int)$target['userid'])) {
+            $said = staff_error('That player holds a staff role above yours.');
+        } elseif (staff_limited() !== '') {
+            // a rank with a limit: added up over the day, and what is over it is asked of somebody higher
+            $why = $money > 0 && $crystals > 0 ? 'One thing at a time: money, or crystals.' : staff_do($money > 0 ? 'money' : 'crystals', $target, max($money, $crystals), in_str('reason', 1000, '', $_POST));
+            $said = $why === null ? staff_done("{$target['username']} [{$target['userid']}] was given " . ($money > 0 ? money_formatter($money) : number_format($crystals) . ' crystals') . '.') : staff_error($why);
         } else {
             $id  = (int)$target['userid'];
             $why = $db->transaction(function () use ($db, $id, $money, $crystals): string {
@@ -480,7 +497,7 @@ function credit_user(): void
         }
     }
     echo staff_page_head('Credit a player', 'Money goes to their cash. It is in the ledger and the staff log.') . $said
-        . staff_form('staff_users.php?action=creditsub', 'staff_credituser', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_field('Money', 'money', 0, 'number') . staff_field('Crystals', 'crystals', 0, 'number'), 'Give it');
+        . staff_form('staff_users.php?action=creditsub', 'staff_credituser', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_field('Money', 'money', 0, 'number') . staff_field('Crystals', 'crystals', 0, 'number') . (staff_limited() !== '' ? staff_field('Reason', 'reason', '', 'text', 'It goes in the staff log.') : ''), 'Give it');
 }
 
 function mass_credit(): void
@@ -493,6 +510,8 @@ function mass_credit(): void
         $crystals = in_int('crystals', 0, $_POST);
         if (($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX) {
             $said = staff_error('Give an amount of money or crystals.');
+        } elseif (($why = staff_limited()) !== '') {
+            $said = staff_error($why);
         } else {
             $paid = $db->transaction(function () use ($db, $money, $crystals): int {
                 if (!staff_once("masscredit:{$money}:{$crystals}", MCC_MASS_PAY_AGAIN)) {
@@ -540,7 +559,10 @@ function report_clear(): void
     $said = '';
     if (staff_sent('staff_clear_preport', $said)) {
         $id = in_int('ID', 0, $_POST);
-        if ($db->exec('DELETE FROM `preports` WHERE `prID` = ?', [$id]) === 1) {
+        $r  = $db->row('SELECT `prREPORTED`, `prREPORTER` FROM `preports` WHERE `prID` = ?', [$id]);
+        if ($r !== null && (int)$r['prREPORTED'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
+            $said = staff_error('That report is about you. Somebody else has to look at it.');
+        } elseif ($db->exec('DELETE FROM `preports` WHERE `prID` = ?', [$id]) === 1) {
             staff_log("Cleared player report ID {$id}");
             $said = staff_done('Report cleared.');
         } else {
