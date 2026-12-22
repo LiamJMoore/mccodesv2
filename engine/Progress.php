@@ -58,7 +58,6 @@ const MCC_PROGRESS = [
     'firm_tens' => 'Weeks a company stood at ten',
     'contracts' => 'Contracts settled',
     'wells' => 'Wells that struck oil',
-    'nightwork' => 'Contracts carried out under a working name',
     'unmasked' => 'Working names unmasked',
 ];
 

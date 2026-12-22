@@ -116,7 +116,7 @@ function resident_gang_feud(int $g, int $id): bool
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 1", [MCC_RESIDENT_FEUD_RESPECT, time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL], 0);
     }
     $on = $on ?: (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND() LIMIT 1", [$g], 0);
-    return $on > 0 && gang_declare($g, $id, $on, 0)['ok'];
+    return $on > 0 && pact_free($g, $on) && gang_declare($g, $id, $on, 0)['ok'];
 }
 
 /**

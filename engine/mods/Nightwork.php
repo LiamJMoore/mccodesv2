@@ -603,7 +603,7 @@ function nw_close(array $j, string $state): array
         $db->exec('INSERT INTO `v4_nw_players` (`userid`, `work_at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `work_at` = VALUES(`work_at`)', [$j['killer'], $now + MCC_NW_REST]);
         $paid > 0 && wallet_give($j['killer'], 'money', $paid);
         if (($f['state'] ?? '') === 'lost') {
-            $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hp` = GREATEST(1, `maxhp` DIV 4), `hospreason` = 'Fell off something, they say' WHERE `userid` = ?", [MCC_NW_STAY_LOST, $j['killer']]);
+            $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hp` = GREATEST(1, `maxhp` DIV 4), `hospreason` = ? WHERE `userid` = ?", [MCC_NW_STAY_LOST, ['Fell down some stairs', 'Walked into a door', 'Lost a fight, will not say who with', 'Slipped on the ice', 'Hit by a tram, slowly'][random_int(0, 4)], $j['killer']]);
         }
     }
     if ($state === 'lost' && $j['held'] > 0 && $j['client'] > 0) {
@@ -649,10 +649,7 @@ function nw_tell(array $j): void
     } elseif ($them === null && $name['rep'] >= MCC_NW_RANKS[2][0] && $j['state'] === 'done') {
         wire_post('crime', 0, MCC_NW_FIGURES[$j['figure']][0] . ', who ' . MCC_NW_FIGURES[$j['figure']][1] . ', is in hospital. They are saying ' . $name['name'], $j['city']);
     }
-    if ($j['killer'] > 0 && $j['state'] !== 'lost') {
-        heat_add($j['killer'], 6, 'were out late');
-        progress_add($j['killer'], 'nightwork');
-    }
+    // no heat and no counter for the killer: both can make the news or show on a profile, a minute after the job did
 }
 
 /** Give it up. The client of a player's contract gets it all back but the fee. */

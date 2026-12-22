@@ -169,6 +169,7 @@ function health_checks(array $jobs, array $tables): array
     } else {
         $add('ok', 'Database', "Up to date, on step {$at}.");
     }
+    $add(...dirt_health());
     $b = health_backups();
     $add($b['state'], 'Backups', $b['says'], $b['do']);
     if (defined('DEBUG') && DEBUG) {
