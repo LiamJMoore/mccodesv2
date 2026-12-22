@@ -116,6 +116,7 @@ $set = get_site_settings();
 if (schema_behind()) {
     schema_upgrade();          // the game's database is behind the engine: bring it up to date, once
 }
+$MCC_CLOCK_QUERIES = $db->num_queries;           // what the city's clock asks of the database is counted apart from what the page asks (header.php)
 if (($set['engine_turf_week'] ?? '') !== turf_week()) {
     turf_settle();             // a new week: pay the gangs that held each city last week
 }
@@ -142,6 +143,8 @@ if ($set['use_timestamps_over_crons']) {
         error_critical('Timed jobs: ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), $e->getTrace());
     }
 }
+
+$MCC_CLOCK_QUERIES = $db->num_queries - $MCC_CLOCK_QUERIES;
 
 // The player, with their job or house joined on when the page asks for it.
 global $jobquery, $housequery;

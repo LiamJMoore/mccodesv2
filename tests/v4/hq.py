@@ -156,6 +156,11 @@ def tabs(srv):
             code, _, body = s.get(GANG + t)
             q = re.search(r"(\d+) quer", body)
             n = int(q.group(1)) if q else -1
+            if code == 200 and n > 24:                  # this load may also have done the city's timed work: what the room itself costs is the next one
+                code, _, again = s.get(GANG + t)
+                body += again
+                q = re.search(r"(\d+) quer", again)
+                n = int(q.group(1)) if q else -1
             if code != 200 or any(b in body for b in BAD) or n > 24:
                 check(False, f"{t or 'home'} opens for the {who} in 24 queries or fewer", (code, n, [b for b in BAD if b in body]))
                 break

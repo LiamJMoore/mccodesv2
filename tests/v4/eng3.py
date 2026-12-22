@@ -102,7 +102,10 @@ def locked(srv, s):
     for path in ("/jailbail.php?ID=3", "/jailbust.php?ID=3", "/estate.php?property=2", "/lucky.php?open=1", "/slotsmachine.php?tresde=500", "/roulette.php?tresde=500"):
         s.get(path)
         s.get(path, {"bet": "5", "number": "1", "verf": "wrong"})
-    check(sql("SELECT money, energy, maxwill FROM users WHERE userid = 2") == [["50000", "12", "100"]] and one("SELECT jail FROM users WHERE userid = 3") == "30", "bail, busting, houses, boxes, slots and roulette do nothing from a link or without a token")
+    # the clock may refill energy and take minutes off the jail meanwhile: a bust would cost energy, and bail would empty the cell
+    money, energy, will = sql("SELECT money, energy, maxwill FROM users WHERE userid = 2")[0]
+    cell = one("SELECT jail FROM users WHERE userid = 3")
+    check(money == "50000" and int(energy) >= 12 and will == "100" and 25 <= int(cell) <= 30, "bail, busting, houses, boxes, slots and roulette do nothing from a link or without a token", (money, energy, will, cell))
     (_, _, body), _ = s.form("/slotsmachine.php", {"bet": "251"}, token_from="/slotsmachine.php")
     check("over the max bet" in body and one("SELECT money FROM users WHERE userid = 2") == "50000", "a bet over the limit is refused")
     (_, _, body), _ = s.form("/roulette.php", {"bet": "5", "number": "37"}, token_from="/roulette.php")
