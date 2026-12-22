@@ -132,7 +132,7 @@ function rail_say(array &$s, string $what, int $car = 0, int $n = 0): void
 {
     $say = [];
     foreach (rail_words()['log'][$what] ?? [] as $who => $lines) {
-        $say[$who] = ucfirst(strtr($lines[random_int(0, count($lines) - 1)], ['{car}' => MCC_RAIL_CARS[$car] ?? 'the train', '{Car}' => ucfirst(MCC_RAIL_CARS[$car] ?? 'the train'), '{n}' => (string)$n, '{men}' => rail_count($n), '{place}' => MCC_RAIL_PLACES[$s['place']][0]]));
+        $say[$who] = preg_replace_callback('/(?<=^|\. )[a-z]/', fn (array $m): string => strtoupper($m[0]), strtr($lines[random_int(0, count($lines) - 1)], ['{car}' => MCC_RAIL_CARS[$car] ?? 'the train', '{Car}' => ucfirst(MCC_RAIL_CARS[$car] ?? 'the train'), '{n}' => (string)$n, '{men}' => rail_count($n), '{place}' => MCC_RAIL_PLACES[$s['place']][0]]));
     }
     if ($say) {
         $s['log'][] = ['b' => $s['beat'], 'w' => $what, 'c' => $car] + $say;
@@ -258,7 +258,7 @@ function rail_choices(array $s): array
     $kit = array_flip($s['rk']);
     $out = [];
     if ($car['men'] > 0) {
-        $out['rush'] = ['Go for them', rail_count($car['men']) . ' in here with you' . ($s['alarm'] ? '' : ', and not expecting it')];
+        $out['rush'] = ['Go for them', ucfirst(rail_count($car['men'])) . ' in here with you' . ($s['alarm'] ? '' : ', and not expecting it')];
     }
     if ($car['men'] === 0 && $car['open'] && $s['real'] === $at && $s['left'] > 0) {
         $rate = rail_rate($s);
