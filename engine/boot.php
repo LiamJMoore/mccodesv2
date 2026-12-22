@@ -89,6 +89,9 @@ if ($MCC_BOOT !== 'public') {
 }
 
 global $_CONFIG;
+if (!is_file(dirname(__DIR__) . '/config.php')) {
+    plain_page(503, 'Not open yet', '<p>This game has not been set up.</p>', is_file(dirname(__DIR__) . '/installer.php') ? [['installer.php', 'Set it up']] : []);
+}
 include dirname(__DIR__) . '/config.php';
 if (!defined('MONO_ON')) {
     define('MONO_ON', 1);

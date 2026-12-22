@@ -86,9 +86,15 @@ function error_note(string $what, string $where, string $trace): string
     $hash = strtoupper(substr(md5(preg_replace('/\d+/', '#', $what) . '|' . preg_replace('/\d+/', '#', $where) . '|' . strtok($trace, '<')), 0, 8));
     error_log("MCCodes fault {$hash} on {$page}: {$what} | {$where} | {$trace}");
     $c = $GLOBALS['_CONFIG'] ?? null;
-    $connected = isset($GLOBALS['db']) && is_object($GLOBALS['db']) && ($GLOBALS['db']->connection_id ?? null) instanceof mysqli;
-    if (is_array($c) && $connected) {
+    // it broke before the page got as far as the database: then the database may well be up. If it was tried and is down, leave it
+    $reach = !isset($GLOBALS['db']) || (is_object($GLOBALS['db']) && ($GLOBALS['db']->connection_id ?? null) instanceof mysqli);
+    if ($reach) {
         try {
+            if (!is_array($c)) {
+                $_CONFIG = null;
+                include dirname(__DIR__) . '/config.php';
+                $c = $_CONFIG;
+            }
             $my = mysqli_init();
             $my->options(MYSQLI_OPT_CONNECT_TIMEOUT, 2);
             $my->real_connect($c['hostname'], $c['username'], $c['password'], $c['database']);

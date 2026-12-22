@@ -1,135 +1,37 @@
-@CHARSET "ISO-8859-1";
-/**
- * MCCodes Version 2.0.5b
- * Copyright (C) 2005-2012 Dabomstew
- * All rights reserved.
- *
- * Redistribution of this code in any form is prohibited, except in
- * the specific cases set out in the MCCodes Customer License.
- *
- * This code license may be used to run one (1) game.
- * A game is defined as the set of users and other game database data,
- * so you are permitted to create alternative clients for your game.
- *
- * If you did not obtain this code from MCCodes.com, you are in all likelihood
- * using it illegally. Please contact MCCodes to discuss licensing options
- * in this case.
- *
- * File: css/installer.css
- * Signature: cbae5999fc5ee7f66abb1dfeb0c0db49
- * Date: Fri, 20 Apr 12 08:50:30 +0000
- */
-
-body {
-    background-color: #DEDEDE;
-    margin-top: 0;
-    margin-bottom: 0;
-    font-family: calibri, helvetica, arial, geneva, sans-serif;
-    font-size: 12px;
-    color: black;
-    scrollbar-base-color: #005B70;
-    scrollbar-arrow-color: #F3960B;
-    scrollbar-DarkShadow-Color: #000000;
-}
-
-a:visited,a:active,a:hover,a:link {
-    color: black;
-    text-decoration: none;
-}
-
-table,tr,td {
-    font-family: helvetica, arial, geneva, sans-serif;
-    font-size: 12px;
-}
-
-img {
-    border: none;
-}
-
-textarea {
-    font-family: helvetica, arial, geneva, sans-serif;
-    font-size: 12px;
-    color: black;
-}
-
-.table2 {
-
-}
-
-.lgrad {
-    background-image: url("../lgrad.jpg");
-    background-repeat: repeat-y;
-    width: 19px;
-}
-
-.linegrad {
-    background-image: url(../linegrad.PNG);
-    background-repeat: repeat-y;
-    background-position: center;
-    width: 2px;
-}
-
-.rgrad {
-    background-image: url(../rgrad.jpg);
-    background-repeat: repeat-y;
-    width: 19px;
-}
-
-.dgrad {
-    background-image: url(../dgrad.jpg);
-    background-repeat: repeat-x;
-    height: 38px;
-}
-
-.dgradl {
-    background-image: url(../dgradl.jpg);
-    background-repeat: no-repeat;
-    height: 38px;
-    width: 38px;
-}
-
-.dgradr {
-    background-image: url(../dgradr.jpg);
-    background-repeat: no-repeat;
-    height: 38px;
-    width: 38px;
-}
-
-.center {
-    width: 932px;
-    background-color: #FFFFFF;
-    vertical-align: top;
-    text-align: center;
-}
-
-.table {
-    background-color: #000000;
-}
-
-.table td {
-    background-color: #DEDEDE;
-    height: 22px;
-}
-
-.table3 td {
-    background-color: #CCCCCC;
-}
-
-td .alt {
-    background-color: #EEEEEE;
-    height: 22px;
-}
-
-td .h {
-    background-image: url(../tablehgrad.png);
-    background-repeat: repeat-x;
-    font-weight: bold;
-    background-color: #D6D6D6;
-}
-
-.table th {
-    background-image: url(../tablehgrad.png);
-    background-repeat: repeat-x;
-    font-weight: bold;
-    background-color: #D6D6D6;
-}
+@charset "ISO-8859-1";
+/* The installer. It stands alone: nothing else of the game is up yet. The city is art.php, which needs neither login nor database. */
+@font-face{font-family:"Big Shoulders";src:url(../fonts/big-shoulders-display-latin-900-normal.woff2) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:Barlow;src:url(../fonts/barlow-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url(../fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:dark;--bg:#0B0B0D;--card:#151518;--line:#3B3A3C;--ink:#F1EDE2;--mute:#A39E92;--acc:#E3B53A;--good:#4CC38A;--bad:#EF6A62;--warn:#F0A63C;--disp:"Big Shoulders","Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-direction:column;justify-content:space-between;min-height:290px;padding:22px max(20px,calc(50vw - 440px)) 26px;background:#0B0B0D url(../art.php?k=city&id=1&p=night) center bottom/auto 290px repeat-x;border-bottom:1px solid var(--line)}
+h1{margin:0;font:900 clamp(48px,9vw,92px)/.9 var(--disp);text-shadow:0 2px 18px #000,0 0 40px #000;text-wrap:balance}
+h2{margin:0 0 4px;font:900 27px/1.1 var(--disp)}
+main{max-width:880px;margin:0 auto;padding:28px 20px 70px;overflow-wrap:break-word}
+main>h2{margin-top:34px}p{margin:0 0 14px;max-width:68ch}a{color:#F2CF6B}small{color:var(--mute);font-size:14px;line-height:1.4}
+.in-steps{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0;padding:0;list-style:none;font-weight:600;color:#EDE6D4;text-shadow:0 0 6px #000}
+.in-steps b{display:inline-grid;place-items:center;width:28px;height:28px;margin-right:5px;border-radius:5px;background:#1D1D21;box-shadow:inset 0 0 0 1px var(--line);text-shadow:none}
+.in-steps .on b{background:var(--acc);color:#181204;box-shadow:none}.in-steps .done b{background:#16301F;color:#8FE0B5;box-shadow:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.in-lede{font-size:19px}
+.in-checks{margin:0 0 24px;padding:0;list-style:none}
+.in-checks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px;padding:11px 0;border-bottom:1px solid #2A2A2E}
+.in-checks span{color:var(--good)}.in-checks .warn span{color:var(--warn)}.in-checks .bad span{color:var(--bad);font-weight:600}.in-checks p{grid-column:1/-1;margin:0;color:var(--mute)}
+.in-stop{padding:12px 16px;border-radius:6px;background:#361918;color:#FBD0CC}
+form section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin:0 0 34px;padding:0 0 34px;border-bottom:1px solid #2A2A2E}
+section>h2,section>p,.in-pick{grid-column:1/-1}section>p{margin:-12px 0 0;color:var(--mute)}
+.in-f{display:grid;gap:5px;align-content:start}label{font-weight:600}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:16px Barlow,"Segoe UI",system-ui,sans-serif}
+textarea{resize:vertical}textarea[readonly],pre{font:13px/1.6 ui-monospace,Consolas,monospace}
+[aria-invalid]{border-color:var(--bad)!important}.wrong{color:#F9A7A1}
+.in-pick{display:flex;gap:14px;align-items:flex-start;min-height:44px;cursor:pointer;font-weight:400}.in-pick b,.in-pick small{display:block}
+.in-pick input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--acc)}
+.btn,button{display:inline-flex;align-items:center;min-height:50px;padding:10px 26px;border:0;border-radius:6px;background:var(--acc);color:#181204;font:600 17px Barlow,"Segoe UI",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover,button:hover{background:#F2CF6B}
+.in-go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.in-list li{margin:0 0 7px;max-width:68ch}
+pre{overflow-x:auto;padding:14px 16px;border-radius:6px;background:#17171A}
+:focus-visible{outline:2px solid #F2CF6B;outline-offset:3px}
+@media (max-width:640px){header{min-height:230px;background-size:auto 230px}form section{grid-template-columns:minmax(0,1fr)}.in-steps{gap:6px 14px;font-size:14px}.btn,button{width:100%;justify-content:center}}
