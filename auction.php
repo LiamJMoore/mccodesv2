@@ -118,4 +118,5 @@ if ($sold) {
     }
     echo '</ul>';
 }
+echo resident_strip('auction');
 $h->endpage();

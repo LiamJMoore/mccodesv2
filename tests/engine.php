@@ -623,7 +623,7 @@ $db->exec('UPDATE `users` SET `gang` = 1, `location` = 1 WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `gang` = 2, `location` = 1 WHERE `userid` = 3');
 $db->exec('UPDATE `users` SET `gang` = 0, `location` = 1 WHERE `userid` = 4');
 check(turf_week(strtotime('2026-11-09 00:00:00')) === '2026-W46' && turf_week(strtotime('2026-11-15 23:59:59')) === '2026-W46' && turf_week(strtotime('2026-11-16 00:00:00')) === '2026-W47'
-    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 100000, 'crystals' => 10], 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
+    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 60000, 'crystals' => 10] && turf_payout(10)['money'] + 10 * turf_block_pay(10) === 100000, 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
 $ir = null;
 progress_add(2, 'crimes', 9);
 $st = turf_standings();

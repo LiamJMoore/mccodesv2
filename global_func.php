@@ -484,6 +484,11 @@ function request_csrf_code(string $formid): string
     $token = bin2hex(random_bytes(16));
     // Insert/Update it
     $issue_time = time();
+    if (function_exists('swift_is_ahead') && swift_is_ahead() && isset($_SESSION["csrf_{$formid}"]['token']))
+    {
+        // a page fetched before it is asked for must not spoil the form still on the screen: it shares its token
+        $token = $_SESSION["csrf_{$formid}"]['token'];
+    }
     $_SESSION["csrf_{$formid}"] =
             ['token' => $token, 'issued' => $issue_time];
     return $token;

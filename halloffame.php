@@ -25,7 +25,7 @@ $show = fn (array $r): string => match ($board) {
     'money' => money_formatter((int)$r['score']), 'level' => 'Level ' . number_format((int)$r['score']), 'crystals' => number_format((int)$r['score']) . ' crystals', default => number_format((int)$r['score']) . ' respect',
 };
 if ($board === 'respect') {
-    $list = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangRESPECT` AS `score`, `u`.`userid`, `u`.`username` FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . HOF_PLACES);
+    $list = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangRESPECT` AS `score`, `u`.`userid`, `u`.`username` FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . HOF_PLACES);
     if (!$list) {
         echo talk_empty('users', 'No gangs', "The first one gets the wall to itself. <a href='creategang.php'>Start it</a>.");
         $h->endpage();

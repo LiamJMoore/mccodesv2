@@ -216,6 +216,9 @@ if ($mine) {
 <div><h5>If you live together</h5><p>Fittings work for whoever sleeps there. Move in with your spouse and theirs work for you.</p></div></section>";
 }
 
+echo function_exists('score_wall_html') ? score_wall_html($whose, $mine) : '';      // stolen things on the wall (engine/mods/ScoreArt.php)
+echo secret_shelf($whose);
+
 // ---- the guest book
 $book = $db->all('SELECT `b`.`id`, `b`.`author`, `b`.`text`, `b`.`at`, `u`.`username` FROM `v4_home_book` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`author` WHERE `b`.`home` = ? AND `b`.`gone` = 0 ORDER BY `b`.`id` DESC LIMIT 30', [$whose]);
 echo "<section class='book'><h4>Guest book</h4>";
@@ -236,4 +239,5 @@ echo '</section>';
 if ($said !== '') {
     echo "<span hidden data-live-now='" . e((string)json_encode(array_diff_key((array)api_live($userid), ['notifications' => 1]))) . "'></span>";
 }
+echo $mine ? "<p class='quiet'>Over the fireplace: <a href='family.php'>the family tree</a>.</p>" : '';
 $h->endpage();

@@ -93,4 +93,5 @@ foreach ($list as $s) {
         . str_replace('<svg ', "<svg preserveAspectRatio='none' ", stock_spark($day, (int)$s['price'] >= $was)) . '<span class=\'end\'><b>' . money_formatter((int)$s['price']) . '</b>' . stock_moved($was, (float)$s['price']) . '</span></a>';
 }
 echo "</nav></div><p class='quiet'>Prices move every " . intdiv(MCC_STOCK_TICK, 60) . ' minutes and tend to drift back towards what a company is really worth. Nobody can push them. Every trade costs ' . MCC_STOCK_FEE_PERMILLE / 10 . '%, both ways.</p>';
+echo resident_strip('stocks');
 $h->endpage();

@@ -669,6 +669,9 @@ function arms_wear_it(int $userid, int $id, string $slot): ?string
         if ($p['place'] === $slot) {
             return 'You have it on already.';
         }
+        if (($big = family_too_big($userid, $p)) !== null) {
+            return $big;
+        }
         if ($p['place'] !== 'bag') {                       // from the other hand
             $db->exec("UPDATE `users` SET `{$p['place']}` = 0 WHERE `userid` = ?", [$userid]);
         }
