@@ -46,6 +46,7 @@ const MCC_PROGRESS = [
     'travel' => 'Trips to another city',
     'club_nights' => 'Nights at your own club',
     'secrets' => 'Secrets found',
+    'hunts' => 'Fugitives brought in',
     'firms' => 'Companies opened',
     'shifts' => 'Days worked in a company',
     'firm_tens' => 'Weeks a company stood at ten',

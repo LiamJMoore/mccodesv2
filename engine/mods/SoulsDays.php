@@ -218,4 +218,5 @@ function souls_rings(): void
     souls_post($out);
 }
 
-$GLOBALS['mcc_scene_notes'][] = 'souls_scene_note';
+$GLOBALS['mcc_scene_notes'] ??= [];
+array_unshift($GLOBALS['mcc_scene_notes'], 'souls_scene_note');             // first, and it never says anything, so nothing can stop it running

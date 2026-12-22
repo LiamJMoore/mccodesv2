@@ -122,7 +122,7 @@ if ($view === 'market') {
         echo '</ul>' . (!$made ? '<p>Nothing is made here. It is a good place to sell.</p>' : '') . '<p class="quiet">' . ($for === '' ? 'Leaving by charter? <a href="trade.php?for=charter">Load for its hold</a>, ' . MCC_TRAVEL_WAYS['charter']['hold'] . ' crates more than you carry by hand.'
             : 'Loading for a charter, ' . MCC_TRAVEL_WAYS['charter']['hold'] . ' crates more than you carry by hand. <a href="trade.php">Load for what you have</a>.') . ' A price drops as crates are sold into it, yours or anybody&rsquo;s, and comes back over a few hours. Contraband risks a <a href="monorail.php">customs search</a> on landing.</p>';
     }
-    echo "<h4>What the other cities make</h4><p class='quiet'>What it costs there now, and what a crate of it fetches in " . $name($city) . '.</p>';
+    echo "<h4>What the other cities make</h4><p class='quiet'>What it costs there now, and what a crate of it fetches in " . $name($city) . '. No time to carry it? <a href="port.php">The Port</a> sends goods by sea.</p>';
     foreach ($cities as $id => $c) {
         $made = array_keys($m['homes'], $id, true);
         if ($id === $city || !$made) {

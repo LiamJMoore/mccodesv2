@@ -1111,6 +1111,23 @@ foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . 
 }
 check($bare === [], 'every named lock belongs to this game alone', $bare);
 
+$late = [];                // the skyline stops asking at the first line it is given: work that must be done has to stand in front of everything that speaks
+foreach (glob(dirname(__DIR__) . '/{engine,engine/mods}/*.php', GLOB_BRACE) as $f) {
+    preg_match_all("/mcc_scene_notes'\\]\\[\\]\\s*=\\s*('(\\w+)'|.)/", file_get_contents($f), $m, PREG_SET_ORDER);
+    foreach ($m as $one) {
+        $fn = $one[2] ?? '';
+        $body = '->exec(';
+        if ($fn !== '' && function_exists($fn)) {
+            $r = new ReflectionFunction($fn);
+            $body = implode('', array_slice(file($r->getFileName()), $r->getStartLine() - 1, $r->getEndLine() - $r->getStartLine() + 1));
+        }
+        if (preg_match('/->(exec|insert|transaction|attempt)\(|_(tick|clock)\(/', $body)) {
+            $late[] = basename($f) . ':' . ($fn !== '' ? $fn : 'unnamed');
+        }
+    }
+}
+check($late === [], 'no clock waits behind something that speaks on the skyline', $late);
+
 $full = [];                // the map has nine plots in a district; the fifth city has the most places
 foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
     if (count($d['places']) > 9) {
