@@ -1,0 +1,11 @@
+@charset "ISO-8859-1";
+/* The staff lounge: one drawn room, with the people who are in sitting on its sofa. */
+.lounge{position:relative;overflow:hidden;border-radius:var(--r);background:#1D1A17}.lounge svg{display:block;width:100%;height:auto;min-height:300px}
+.seats{position:absolute;left:0;right:0;bottom:17%;display:flex;justify-content:center;gap:12px}
+.seats a{display:grid;justify-items:center;width:84px;color:var(--ink)!important;font-weight:600;font-size:14px;text-align:center}
+.seats img,.seats .face{box-sizing:border-box;width:74px;height:74px;border:3px solid var(--rk);border-radius:var(--r2)}
+.seats span{max-width:100%;margin-top:4px;padding:1px 7px;border-radius:3px;background:#0B0B0D;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lounge-body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 48px;margin-top:24px;text-align:left}.lounge-body h4{margin:0 0 12px;font-size:30px}
+.page .lounge-log{height:auto;max-height:none;margin:0 0 14px;padding:0;border:0;background:none;list-style:none}.lounge-log li{display:flex;gap:12px;padding:8px 0}.lounge-log p{margin:0;overflow-wrap:anywhere}.lounge-log img,.lounge-log .face{border-radius:var(--r2);flex:none}.lounge-log time{color:var(--mute);font-size:13.5px}
+.lounge-keeps{margin:0;padding:0;list-style:none}.lounge-keeps li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.lounge-keeps .em{width:26px;height:26px;color:var(--acc)}.lounge-keeps b,.lounge-keeps small{display:block}.lounge-keeps small{color:var(--mute)}
+@media (max-width:640px){.lounge-body{grid-template-columns:minmax(0,1fr)}.seats{gap:6px;flex-wrap:wrap;padding:0 8px}.seats a{width:62px;font-size:13px}.seats img,.seats .face{width:56px;height:56px}}

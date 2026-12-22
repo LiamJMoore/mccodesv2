@@ -35,7 +35,7 @@ if ($k === 'try') {
     exit;
 }
 if (!in_array($k, ['face', 'figure', 'photo'], true)) {
-    echo art_city($id, $phase);
+    echo art_city($id, $phase, $one('m'));
     exit;
 }
 
