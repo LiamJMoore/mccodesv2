@@ -155,7 +155,7 @@ function yg_home(array $g, array $members, array $wars): void
 <h4>Lately</h4>' . yg_events(gang_events($gid, 10)) . "<p><a href='yourgang.php?action=log'>The whole log</a></p></div><aside><h4>In charge</h4><ul class='yg-boss'>";
     $by_id = array_column($members, null, 'userid');
     foreach (['gangPRESIDENT' => 'President', 'gangVICEPRES' => 'Vice-president'] as $column => $word) {
-        $who = $by_id[(int)$g[$column]] ?? null;
+        $who = $column === 'gangVICEPRES' && (int)$g[$column] === (int)$g['gangPRESIDENT'] ? null : ($by_id[(int)$g[$column]] ?? null);
         echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
     }
     echo '</ul><h4>War</h4>';
@@ -239,11 +239,11 @@ function yg_vault(array $g, string $role, array $members): void
             $list .= "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
         }
         $n = count($members);
-        echo '<section><h4>Pay a member</h4>' . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button>Pay them</button>', [], 'yg-fields') . "</section>
+        echo '<section><h4>Pay a member</h4>' . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button class="ghost">Pay them</button>', [], 'yg-fields') . "</section>
 <section><h4>Pay everybody</h4><p>The same to each of the {$n}, you included. If the vault cannot cover all of them, nobody is paid.</p>"
-            . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button>Pay all {$n}</button>", [], 'yg-fields') . "</section>
+            . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button class='ghost'>Pay all {$n}</button>", [], 'yg-fields') . "</section>
 <section><h4>More room</h4><p>The gang holds {$g['gangCAPACITY']}. Each extra place costs " . money_formatter(MCC_GANG_ROOM_PRICE) . ' from the vault.</p>'
-            . yg_form('upgrade', "<label for='room-n'>Places</label><input type='number' id='room-n' name='membs' value='1' min='1' max='" . MCC_GANG_ROOM_AT_ONCE . "' /><button>Buy room</button>", [], 'yg-fields') . '</section>';
+            . yg_form('upgrade', "<label for='room-n'>Places</label><input type='number' id='room-n' name='membs' value='1' min='1' max='" . MCC_GANG_ROOM_AT_ONCE . "' /><button class='ghost'>Buy room</button>", [], 'yg-fields') . '</section>';
     }
     echo '</div>';
 }
@@ -381,31 +381,34 @@ function yg_log(array $g, string $key): void
 /** The back room: things done once in a while. */
 function yg_run(array $g, string $role, array $members): void
 {
-    $people = function (int $not) use ($members): string {
+    $people = function (int ...$not) use ($members): string {
         $out = '';
         foreach ($members as $m) {
-            $out .= (int)$m['userid'] === $not ? '' : "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
+            $out .= in_array((int)$m['userid'], $not, true) ? '' : "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
         }
         return $out;
     };
     $names = array_column($members, 'username', 'userid');
     $item = fn (string $title, string $about, string $form): string => "<section><div><h4>{$title}</h4><p>{$about}</p></div>{$form}</section>";
-    $area = fn (string $order, string $name, string $label, string $words, int $max, string $button): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><textarea id='run-{$name}' name='{$name}' rows='4' maxlength='{$max}'>" . e($words) . "</textarea><button>{$button}</button>");
-    $line = fn (string $order, string $name, string $label, string $words, int $max, string $button): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><input type='text' id='run-{$name}' name='{$name}' value='" . e($words) . "' maxlength='{$max}' /><button>{$button}</button>", [], 'yg-row');
-    $pick = fn (string $order, string $name, string $list, string $button, string $class = ''): string => $list === '' ? "<p class='quiet'>There is nobody else in the gang.</p>"
+    $area = fn (string $order, string $name, string $label, string $words, int $max, string $button, string $class = 'ghost'): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><textarea id='run-{$name}' name='{$name}' rows='4' maxlength='{$max}'>" . e($words) . "</textarea><button class='{$class}'>{$button}</button>");
+    $line = fn (string $order, string $name, string $label, string $words, int $max, string $button): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><input type='text' id='run-{$name}' name='{$name}' value='" . e($words) . "' maxlength='{$max}' /><button class='ghost'>{$button}</button>", [], 'yg-row');
+    $pick = fn (string $order, string $name, string $list, string $button, string $class = 'ghost'): string => $list === '' ? "<p class='quiet'>There is nobody else in the gang.</p>"
         : yg_form($order, "<label class='yg-hide' for='run-{$name}'>Member</label><select id='run-{$name}' name='{$name}'>{$list}</select><button class='{$class}'>{$button}</button>", [], 'yg-row');
     echo "<div class='yg-run'>";
     if ($role === 'president') {
-        echo $item('The wall', 'Everybody in the gang sees this first.', $area('ament', 'ament', 'Announcement', gang_plain($g['gangAMENT']), MCC_GANG_TEXT_MAX, 'Pin it up'))
+        echo $item('The wall', 'Everybody in the gang sees this first.', $area('ament', 'ament', 'Announcement', gang_plain($g['gangAMENT']), MCC_GANG_TEXT_MAX, 'Pin it up', ''))
             . $item('A letter to everybody', 'Goes to the mailbox of every other member.', $area('massmailer', 'text', 'Letter', '', MCC_GANG_LETTER_MAX - 1, 'Send it'));
     }
-    $vice = $names[(int)$g['gangVICEPRES']] ?? '';
-    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out and start jobs.', $pick('vicepres', 'vp', $people((int)$g['gangVICEPRES']), 'Appoint'));
+    // a president who is also vice-president has nobody in the job: that is how a new gang starts, and how a vice-president is dismissed
+    [$boss, $second] = [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']];
+    $vice = $second === $boss ? '' : ($names[$second] ?? '');
+    $choices = $people($boss, $second) . ($vice !== '' ? "<option value='{$boss}'>Nobody</option>" : '');
+    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out and start jobs.', $pick('vicepres', 'vp', $choices, 'Appoint'));
     if ($role === 'president') {
         echo $item('What people outside read', 'Shown on the gang&#039;s public page, where they ask to join.', $area('desc', 'desc', 'Description', gang_plain($g['gangDESC']), MCC_GANG_TEXT_MAX, 'Save'))
             . $item('Name', 'No two gangs can share one.', $line('name', 'name', 'Name', gang_plain($g['gangNAME']), MCC_GANG_NAME[1], 'Rename'))
             . $item('Tag', 'A few letters, for the crest.', $line('tag', 'tag', 'Tag', gang_plain($g['gangPREF']), MCC_GANG_TAG_MAX, 'Save'))
-            . $item('Hand over the gang', 'The new president takes over at once. You cannot take it back.', $pick('pres', 'pres', $people((int)$g['gangPRESIDENT']), 'Hand it over', 'danger'))
+            . $item('Hand over the gang', 'The new president takes over at once. You cannot take it back.', $pick('pres', 'pres', $people($boss), 'Hand it over', 'danger'))
             . $item('Close the gang', count($members) > 1 ? 'Only when you are the last one in it.' : 'The name, the log and the wars all go. The vault has to be empty.',
                 count($members) > 1 ? '' : "<details class='yg-give'><summary>Close it</summary>" . yg_form('disband', "<button class='danger'>Close the gang for good</button>") . '</details>');
     }

@@ -226,7 +226,7 @@ function fm_post(array $p, int $n, array $t, array $f, bool $may_post): string
     $edited = (int)$p['fp_edit_count'] > 0 ? "<p class='fm-edited'>Edited " . ((int)$p['fp_edit_count'] === 1 ? 'once' : (int)$p['fp_edit_count'] . ' times') . ", last by <a href='viewuser.php?u={$p['fp_editor_id']}'>" . forum_text($p['fp_editor_name']) . '</a> ' . fm_when((int)$p['fp_editor_time']) . '.</p>' : '';
     $sign = trim((string)$p['forums_signature']) !== '' ? "<div class='fm-sign'>" . forum_html((string)$p['forums_signature']) . '</div>' : '';
     $tools = ($may_post ? "<a href='forums.php?act=quote&amp;viewtopic={$t['ft_id']}&amp;post={$id}#reply'>Quote</a>" : '') . (forum_may_edit($p, $t, $f, $ir) ? "<a href='forums.php?act=edit&amp;post={$id}&amp;topic={$t['ft_id']}'>Edit</a>" : '')
-        . ($n > 1 && forum_is_mod() ? fm_mod_button("act=delepost&post={$id}", 'Delete', 'linkish') : '');
+        . ($n > 1 && forum_is_mod() ? '<details><summary>Delete</summary>' . fm_mod_button("act=delepost&post={$id}", 'Delete this post', 'danger') . '</details>' : '');
     return "<article class='fm-post' id='p{$id}'>{$who}<div class='fm-body'><header><a href='#p{$id}'>#{$n}</a> " . fm_when((int)$p['fp_time']) . ($subject !== '' && $n > 1 ? "<b>{$subject}</b>" : '') . "</header><div class='fm-words'>" . forum_html((string)$p['fp_text']) . "</div>{$edited}{$sign}<footer>{$tools}</footer></div></article>";
 }
 

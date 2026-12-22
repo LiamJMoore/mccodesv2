@@ -94,7 +94,7 @@
 
 @media (max-width:760px){
   .yg-head{gap:14px}.yg-head .crest{width:56px;height:63px}
-  .yg .facts{gap:8px 20px}.yg .facts dd{font-size:22px}
+  .yg .facts{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:8px 28px}.yg .facts dd{font-size:22px}
   .yg-home,.yg-vault,.yg-run section{grid-template-columns:minmax(0,1fr)}
   .yg-home{gap:8px}.yg-home aside{padding:0;border:0}
   .yg-people>li{grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px}

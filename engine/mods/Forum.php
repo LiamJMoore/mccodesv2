@@ -109,6 +109,9 @@ function forum_html(string $typed): string
     // [userbox]5[/userbox] was handed to a function that could not take it, and stopped the whole topic from opening
     $text = (string)preg_replace('~\[/?userbox\]~i', '', $typed);
     $html = (string)bbcode::getInstance()->bbcode_parse($text);
+    // the engine's own labels, said more quietly; the words cannot come from the player, whose < is escaped by now
+    $html = (string)preg_replace(["~<div class='quotetop'>QUOTE \((.*?)\)</div>~", "~<div class='quotetop'>QUOTE</div>~", "~<div class='codetop'>CODE</div>~"],
+        ["<div class='quotetop'>$1 wrote</div>", "<div class='quotetop'>Quote</div>", "<div class='codetop'>Code</div>"], $html);
     return $html === '' && trim($text) !== '' ? nl2br(e($text)) : forum_balance($html);
 }
 
@@ -221,7 +224,14 @@ function forum_post_url(array $post): string
     return "forums.php?viewtopic={$post['fp_topic_id']}&st=" . intdiv($before, MCC_FORUM_PAGE) * MCC_FORUM_PAGE . "#p{$post['fp_id']}";
 }
 
-/* ---- writing ---- */
+/* ---- writing: always lock the player, then the topic, then the post, so that two requests cannot each wait for the other ---- */
+
+/** The topic a post is in, looked up before the transaction starts so that everything read inside it is current. */
+function forum_topic_of(int $post): int
+{
+    global $db;
+    return (int)$db->value('SELECT `fp_topic_id` FROM `forum_posts` WHERE `fp_id` = ?', [$post], 0);
+}
 
 function forum_refuse(string $why): never
 {
@@ -335,12 +345,13 @@ function forum_start(array $me, int $forum, string $name, string $desc, string $
 
 function forum_edit(array $me, int $post, string $subject, string $text): array
 {
-    return forum_act(function () use ($me, $post, $subject, $text): array {
+    $topic = forum_topic_of($post);
+    return forum_act(function () use ($me, $topic, $post, $subject, $text): array {
         global $db;
         forum_lock_writer($me);
-        $p = $db->row('SELECT * FROM `forum_posts` WHERE `fp_id` = ? FOR UPDATE', [$post]);
-        $t = $p === null ? null : $db->row('SELECT * FROM `forum_topics` WHERE `ft_id` = ? FOR UPDATE', [(int)$p['fp_topic_id']]);
-        $f = $t === null ? null : forum_get((int)$t['ft_forum_id']);
+        $t = $db->row('SELECT * FROM `forum_topics` WHERE `ft_id` = ? FOR UPDATE', [$topic]);
+        $p = $db->row('SELECT * FROM `forum_posts` WHERE `fp_id` = ? AND `fp_topic_id` = ? FOR UPDATE', [$post, $topic]);
+        $f = $t === null || $p === null ? null : forum_get((int)$t['ft_forum_id']);
         if ($f === null || !forum_may_edit($p, $t, $f, $me)) {
             forum_refuse('You cannot edit that post.');
         }
@@ -394,8 +405,9 @@ function forum_move(array $me, int $topic, int $to): array
             $db->exec('UPDATE `forum_topics` SET `ft_forum_id` = ? WHERE `ft_id` = ?', [$to, $topic]);
             $db->exec('UPDATE `forum_posts` SET `fp_forum_id` = ? WHERE `fp_topic_id` = ?', [$to, $topic]);
             stafflog_add("Moved Topic {$t['ft_name']} to {$f['ff_name']}");
-            forum_recount((int)$t['ft_forum_id']);
-            forum_recount($to);
+            foreach ([min($to, (int)$t['ft_forum_id']), max($to, (int)$t['ft_forum_id'])] as $id) {
+                forum_recount($id);
+            }
         }
         return ['forum' => forum_plain($f['ff_name'])];
     });
@@ -417,11 +429,11 @@ function forum_delete_topic(array $me, int $topic): array
 /** Delete one post. The last post in a topic takes the topic with it: an empty topic could not be opened. */
 function forum_delete_post(array $me, int $post): array
 {
-    return forum_act(function () use ($me, $post): array {
+    $topic = forum_topic_of($post);
+    return forum_act(function () use ($me, $topic, $post): array {
         global $db;
-        $topic = (int)$db->value('SELECT `fp_topic_id` FROM `forum_posts` WHERE `fp_id` = ? FOR UPDATE', [$post], 0);
         $t = forum_mod_topic($me, $topic);
-        $p = $db->row('SELECT `fp_subject` FROM `forum_posts` WHERE `fp_id` = ?', [$post]);
+        $p = $db->row('SELECT `fp_subject` FROM `forum_posts` WHERE `fp_id` = ? AND `fp_topic_id` = ? FOR UPDATE', [$post, $topic]) ?? forum_refuse('That post has gone already.');
         $db->exec('DELETE FROM `forum_posts` WHERE `fp_id` = ?', [$post]);
         $last = $db->row('SELECT `fp_poster_id`, `fp_poster_name`, `fp_time` FROM `forum_posts` WHERE `fp_topic_id` = ? ORDER BY `fp_time` DESC, `fp_id` DESC LIMIT 1', [$topic]);
         if ($last === null) {
