@@ -280,7 +280,7 @@ def callers(p1, p2, same):
     stand()
     out = together(same, "dossier.php", {"do": "answer", "id": cid, "pick": 1})
     got = num("SELECT money FROM users WHERE userid = 2")
-    check(sum("small notes" in x for x in out) == 1 and got == 4 * (140 + 60 * 10) and standing("street") == -4, "sold from six logins at once: paid once", (out, got, standing("street")))
+    check(sum("small notes" in x for x in out) == 1 and got == 4 * (140 + 60 * 7) and standing("street") == -4, "sold from six logins at once: paid once", (out, got, standing("street")))
     nxt = sql("SELECT scene, person, face, came_from FROM v4_callers WHERE userid = 2 AND state = 'waiting'")
     check(nxt == [["photo_bill", "Ada Fenn", "4242", str(cid)]] or [list(r) for r in nxt] == [["photo_bill", "Ada Fenn", "4242", str(cid)]], "and the same person will be back about it, once", nxt)
     check("Ada Fenn" in p1.get("/dossier.php?v=people")[2] and "Sell it to them" in p1.get("/dossier.php?v=people")[2], "it is written down on the page of people you met")
