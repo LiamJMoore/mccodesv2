@@ -164,6 +164,8 @@ def city_hall(srv, p1, p2, p3, same):
     check(num(f"SELECT COUNT(*) FROM v4_hall_terms WHERE week = '{week}' AND userid = 0") == 2, "a city where nobody stood has a caretaker")
     check("has not had a Don" not in p1.get("/cityhall.php?city=2")[2] and "Kept their word" in p1.get("/cityhall.php?city=2")[2], "past Dons hang on the stairs")
 
+    check("Don player1 runs it: Fair Wage" in p3.get("/index.php")[2], "the skyline of the city says who runs it")
+
     # ---- in office
     check(bonus(4, "job_pay") == 10 and bonus(4, "heist_pay") == -8, "the policy helps some and costs others, for everyone in the city", (bonus(4, "job_pay"), bonus(4, "heist_pay")))
     sql("UPDATE users SET location = 2 WHERE userid = 4")

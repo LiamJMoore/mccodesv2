@@ -437,7 +437,7 @@ function hall_settle(?int $now = null): int
         return 0;
     }
     $elected = [];
-    $done = $db->attempt(function () use ($db, $week, $last, $now, &$elected) {
+    $done = $db->attempt(function () use ($db, $week, $last, $now, &$elected, &$set) {
         if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_week' AND `conf_value` = ?", [$week, $last]) !== 1) {
             return false;
         }
@@ -490,6 +490,8 @@ function hall_settle(?int $now = null): int
         }
         $db->exec('UPDATE `v4_hall_candidates` SET `settled` = 1 WHERE `settled` = 0 AND `week` <= ?', [$week]);
         $db->run('INSERT IGNORE INTO `v4_hall_terms` (`city`, `week`) SELECT `cityid`, ? FROM `cities`', [$week]);     // everywhere else, a caretaker
+        $set['engine_hall_dons'] = implode(',', array_column($elected, 1));
+        $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_dons'", [$set['engine_hall_dons']]);
         // old ballots are of no use once counted; the terms are the record and are kept
         $old = turf_week($now - 28 * 86400);
         foreach (['votes', 'recall', 'gifts', 'candidates'] as $t) {
@@ -518,9 +520,13 @@ function hall_tick(array $ir): string
     return '';
 }
 
-/** Under the skyline, when nothing louder is going on: who runs this city, and how. */
+/** Under the skyline, when nothing louder is going on: who runs this city, and how. No query in a city without a Don. */
 function hall_scene(array $ir): string
 {
+    global $set;
+    if (!in_array((string)$ir['location'], explode(',', (string)($set['engine_hall_dons'] ?? '')), true)) {
+        return '';
+    }
     $c = hall_state()[(int)$ir['location']] ?? null;
     return $c === null || $c['don'] === 0 ? '' : 'Don ' . e($c['don_name']) . ' runs it: ' . e(hall_policy($c['policy'])['name']) . ($c['tax'] > 0 ? ", {$c['tax']}% cut" : '');
 }

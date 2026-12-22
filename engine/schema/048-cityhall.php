@@ -75,4 +75,7 @@ return ['CREATE TABLE IF NOT EXISTS `v4_hall_terms` (
     KEY `running` (`city`, `until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 "INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_hall_week', '', 'string' FROM DUAL
- WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_hall_week')"];
+ WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_hall_week')",
+// the cities that elected a Don this week, so a page elsewhere need not ask
+"INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_hall_dons', '', 'string' FROM DUAL
+ WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_hall_dons')"];
