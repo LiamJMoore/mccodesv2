@@ -1,5 +1,5 @@
 /**
- * LMCodes: the city behind the front door (login.php).
+ * LMCodes: the city behind the front door: login.php, register.php and the messages between them.
  *
  * One avenue at night, drawn with WebGL 2 and nothing else: towers, wet road, traffic, the monorail, and the game's
  * name in bulbs across the street. The page works without it: when it cannot run, the drawn skyline stays (css/v4.css).
@@ -202,7 +202,7 @@
     var FACE = '900 SIZEpx "Big Shoulders", Impact, "Arial Narrow", sans-serif';
     /** The name in one to three lines, whichever fills the frame best. Red: the letter. Green: how far in from its edge. Blue: which letter. */
     function signPicture(name) {
-        var words = name.toUpperCase().split(/\s+/).filter(Boolean), m = document.createElement('canvas').getContext('2d'), best = null, W = 1600, pad = 40;
+        var words = name.toUpperCase().split(/[\s_]+/).filter(Boolean), m = document.createElement('canvas').getContext('2d'), best = null, W = 1600, pad = 40;
         m.font = FACE.replace('SIZE', 200);
         for (var lines = 1; lines <= Math.min(3, words.length); lines++) {
             var rows = [], left = words.slice();
@@ -269,11 +269,11 @@
         shape('M208 104 Q256 116 304 104 L306 122 Q256 134 206 122Z', '#4A2A18');
     });
     var T, SIGN;
-    function pictures() {
-        var s = signPicture(cv.dataset.name || 'The City');
+    function pictures(name) {
+        var s = signPicture(name || cv.dataset.name || 'The City'), tall = SIGN ? SIGN.tall : 47 * s.ratio, w = Math.min(47, tall / s.ratio);
         if (T) { [T.sign, T.frame, T.wall].forEach(function (t) { gl.deleteTexture(t); }); }
         T = { sign: texture(s.c), frame: texture(framePicture(s.ratio)), wall: texture(wallC), man: T ? T.man : texture(manC) };
-        SIGN = { w: 47, h: 47 * s.ratio, ratio: s.ratio }; SIGN.y = 20.5 + SIGN.h / 2;
+        SIGN = { w: w, h: w * s.ratio, ratio: s.ratio, tall: tall }; SIGN.y = 20.5 + SIGN.h / 2;              // no taller than the first one, which the view was set up for
     }
     var SIGNS = [];
     for (n = 0; n < 14; n++) { SIGNS.push({ x: (n % 2 ? 1 : -1) * 15.6, y: 9.5 + rnd() * 5, z: 6 - n * 14 - rnd() * 5, h: 8.5 + rnd() * 2, i: (n * 3 + 1) % 8 }); }
@@ -304,7 +304,7 @@
         m = Math.min(m, (ch * (wide ? .735 : .405) - top) / (SIGN.y + SIGN.h / 2 - 1.3));
         V = { f: m * 68, cx: wide ? cw * .315 : cw / 2, hy: top + (SIGN.y + SIGN.h / 2 - 1.3) * m, cw: cw, ch: ch, wide: wide };
     }
-    var look = { x: 0, y: 0, tx: 0, ty: 0 }, rushAt = 0, start = 0, t = 0;
+    var look = { x: 0, y: 0, tx: 0, ty: 0 }, rushAt = 0, lit = 1.9, t = 0;
     function camera(flip) {
         var fall = still ? 1 : ease((t - .1) / 3.3), go = rushAt ? Math.min(1, (t - rushAt) / 1.15) : 0, r = go * go * go;
         var p = [mix(-26, 0, fall) + look.x * .75 + Math.sin(t * .21) * .18 + ease(go * 1.6) * 1.5, mix(104, 1.32, fall) + look.y * .22 + Math.sin(t * .33) * .03 + r * 2.4, mix(120, 26, fall) - r * 190];
@@ -382,7 +382,7 @@
     }
     function draw() {
         size();
-        var glow = still ? 1.5 : Math.min(1.5, Math.max(0, (t - 1.9) / 2.2)), dots = move(), cam = C = camera(false);
+        var glow = still ? 1.5 : Math.min(1.5, Math.max(0, (t - lit) / 2.2)), dots = move(), cam = C = camera(false);
         gl.bindFramebuffer(gl.FRAMEBUFFER, F.ref.f); gl.viewport(0, 0, F.ref.w, F.ref.h); world(Object.assign({}, cam, { vp: camera(true).vp }), true, dots, glow);
         gl.bindFramebuffer(gl.FRAMEBUFFER, F.ms.f); gl.viewport(0, 0, W, H); world(cam, false, dots, glow);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.all.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -417,7 +417,8 @@
     function wake() { if (!T) { return; } if (still) { draw(); } else if (!timer && !stopped) { timer = requestAnimationFrame(frame); } }
     function begin() {
         pictures();
-        if (still) { t = 12; }
+        if (still) { t = 12; } else if (document.querySelector('[role=alert]')) { t = 3.4; }          // sent back with something to put right: no second flight
+        if (named) { names(); }
         size(); draw(); document.body.classList.add('in3d'); wake();
     }
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); stopped = true; document.body.classList.remove('in3d'); });
@@ -428,7 +429,7 @@
     addEventListener('pageshow', function (e) { if (e.persisted) { rushAt = 0; wake(); } });
 
     // logging in: down the avenue and into the city. The form is sent after it, whatever becomes of the picture
-    var form = document.querySelector('form[name=login]');
+    var form = document.querySelector('form[name=login],form[name=register]');
     if (form) {
         form.addEventListener('submit', function (e) {
             if (e.defaultPrevented || still || stopped || !timer || rushAt) { return; }
@@ -436,6 +437,14 @@
             setTimeout(function () { form.submit(); }, 950);
         });
     }
+    // signing up: the sign over the street spells the name as it is typed
+    var named = document.querySelector('form[name=register] [name=username]'), shown = '', wait = 0;
+    function names() {
+        var n = named.value.replace(/\s+/g, ' ').trim();
+        if (n === shown) { return; }
+        lit = Math.max(1.9, t - (n.length > 1 && shown ? .55 : .1)); shown = n; pictures(n); wake();
+    }
+    if (named) { named.addEventListener('input', function () { clearTimeout(wait); wait = setTimeout(function () { if (T) { names(); } }, 140); }); }
     var ready = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('900 200px "Big Shoulders"'), new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
     ready.then(begin, begin);
 }());

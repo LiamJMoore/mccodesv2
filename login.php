@@ -10,7 +10,7 @@ declare(strict_types=1);
 global $set;
 require_once('globals_nonauth.php');
 $login_csrf = request_csrf_code('login');
-$css = "<link href='" . ui_file('css/page/score.css') . "' rel='stylesheet' />\n" . ui_css();        // the plans under the form are drawn with the score's own colours
+$css = "<link href='" . ui_file('css/page/score.css') . "' rel='stylesheet' />\n" . ui_css() . auth_css();        // the plans under the form are drawn with the score's own colours
 $sky = html_entity_decode(art_city_url(1));
 print
         <<<EOF

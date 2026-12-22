@@ -13,6 +13,12 @@ const MCC_START_MONEY = 100;
 const MCC_PROMO_MONEY = 100;
 const MCC_REFERRAL_CRYSTALS = 2;
 
+/** The look of every door, after the page's own sheets. */
+function auth_css(): string
+{
+    return "<link href='" . ui_file('css/front.css') . "' rel='stylesheet' />\n";
+}
+
 /** The living city behind the front door (js/scene.js), under the sky the first city has now. Without it the drawn skyline stays. */
 function auth_scene(): string
 {
@@ -23,18 +29,18 @@ function auth_scene(): string
         . "<script src='" . ui_file('js/scene.js') . "' defer></script>\n";
 }
 
-/** The top of a page shown to somebody who is not logged in. $hero is HTML for the left-hand side. */
-function auth_page_head(string $title, string $hero, string $scripts = ''): string
+/** The top of a page shown to somebody who is not logged in. $intro is HTML for the top of the card. */
+function auth_page_head(string $title, string $intro, string $scripts = ''): string
 {
     global $set;
     $game = e($set['game_name']);
     $sky = html_entity_decode(art_city_url(1));
     return "<!DOCTYPE html>\n<html lang='en'>\n<head>\n<title>{$game}: " . e($title) . "</title>\n<meta charset='iso-8859-1' />\n"
-        . "<meta name='viewport' content='width=device-width, initial-scale=1' />\n" . ui_css() . $scripts
+        . "<meta name='viewport' content='width=device-width, initial-scale=1' />\n" . ui_css() . auth_css() . $scripts
         . "<meta name='theme-color' content='#101013' />\n<link rel='icon' href='images/app-icon.svg' type='image/svg+xml' />\n</head>\n"
-        . "<body class='mc26 auth' style=\"background-image:url('{$sky}')\">\n<div class='auth-wrap'>\n"
-        . "<section class='auth-hero'><div class='brand'><span class='brand-mark'>" . e(strtoupper(substr((string)$set['game_name'], 0, 1))) . "</span><span class='brand-name'>{$game}</span></div>\n{$hero}</section>\n"
-        . "<section class='auth-card'>\n";
+        . "<body class='mc26 auth' style=\"background-image:url('{$sky}')\">\n" . auth_scene() . "<div class='auth-wrap'>\n"
+        . "<section class='auth-hero'><div class='brand'><span class='brand-mark'>" . look_mark() . "</span><span class='brand-name'>{$game}</span></div></section>\n"
+        . "<section class='auth-card'>\n{$intro}";
 }
 
 function auth_page_foot(): string

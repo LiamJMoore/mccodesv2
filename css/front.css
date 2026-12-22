@@ -1,0 +1,30 @@
+/* The front door (login, register and the messages between them): the living city (js/scene.js) and the card with the way in. */
+.auth .auth-wrap{max-width:none;margin:0;padding:32px max(24px,5vw) 96px;min-height:100vh;min-height:100svh;grid-template-columns:minmax(0,1fr) minmax(340px,400px);align-items:center;box-sizing:border-box}
+.auth .auth-wrap:has(form.reg){padding-block:20px}
+.auth-hero{align-self:start}
+.auth-hero .brand{margin:0}
+/* the sign over the street says the name, so the small one is only read out */
+.in3d .auth-hero .brand{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.auth-card{padding:26px 28px 28px;background:#0E0E13E8;border:1px solid #FFFFFF24;border-radius:var(--r);box-shadow:0 30px 80px #000A}
+.auth-card h1{margin:0 0 8px;font:900 clamp(34px,3.3vw,46px)/.94 var(--disp);color:#fff;text-wrap:balance}
+.auth-card .auth-about{margin:0 0 20px;font-size:15px;line-height:1.45;color:#CFC8B8;text-shadow:none;max-height:6em;overflow:auto}
+.auth-card label input:not([type=radio]){height:46px;box-sizing:border-box;font-size:16px;background:#050507;border:1px solid #FFFFFF2E}
+.auth-card label input:not([type=radio]):focus{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
+.auth-card input[type=submit]{height:50px;padding:0;font-size:17px}
+.auth-alt{margin:18px 0 8px;font-size:14px}
+.auth-card .auth-cta{display:block;margin:0;padding:12px;text-align:center;background:none;box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc3)!important}
+.auth-card .auth-cta:hover{background:var(--acc);color:var(--on-gold)!important}
+.auth-hero,.auth-card,.fd-strip{transition:opacity .45s,transform .7s cubic-bezier(.6,0,1,.6)}
+.going .auth-card{opacity:0;transform:translateX(60px)}.going .fd-strip{opacity:0}
+
+
+/* a phone: the street on top, the way in under it, both on the first screen */
+@media (max-width:900px){
+  .auth .auth-wrap{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;padding:43svh 14px 84px}
+  .auth-hero{position:absolute;top:18px;left:18px}
+  .auth-card{width:100%;max-width:440px;box-sizing:border-box;padding:18px 18px 20px}
+  .auth-card h1{font-size:30px;margin-bottom:4px}.auth-card .auth-about{margin-bottom:12px}
+  .auth-card form{gap:10px}
+  .going .auth-card{transform:translateY(50px)}
+}
+@media (prefers-reduced-motion:reduce){.auth-hero,.auth-card,.fd-strip{transition:none}}

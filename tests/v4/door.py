@@ -71,6 +71,13 @@ def main():
                               "$n = $db->num_queries; front_strip(); front_board(); echo 'used ', $db->num_queries - $n;" % ROOT, capture_output=True, text=True, cwd=ROOT).stdout
         m = re.search(r"used (\d+)", used)
         check(m is not None and int(m.group(1)) <= 10, "the whole board costs ten queries or fewer", used[-300:])
+        r = Session(srv.base).get("/register.php")[2]
+        check("id='scene'" in r and "name='register'" in r and "<h1>Put your name in lights.</h1>" in r and "css/front.css" in r and "Warning" not in r, "signing up happens on the same street")
+        s = Session(srv.base)
+        token = re.search(r"name='verf' value='([^']+)'", s.get("/register.php")[2]).group(1)
+        new = {"verf": token, "username": '\"><i>Bo</i>', "password": "longenough1", "cpassword": "different1", "email": "bo@example.com", "gender": "Male"}
+        back = s.get("/register.php", new)[2]
+        check("role='alert'" in back and "<i>Bo" not in back and "id='scene'" in back, "a form sent back says what is wrong, and shows a name as typed", back[-900:])
         s = Session(srv.base)
         check(s.login("player1", "playerpass1")[0], "and the door still opens")
         sql("UPDATE users SET username = 'player3' WHERE userid = 4; DELETE FROM v4_wire; DELETE FROM v4_staff_people WHERE userid = 1")
