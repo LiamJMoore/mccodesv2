@@ -431,7 +431,7 @@ def rig(srv, all_, a, b, c):
 def moved(srv, all_, a, b, c):
     fresh(1000)
     sql(f"INSERT INTO v3_business (userid, kind, level, bought, collected) VALUES (2, 'shop', 3, {NOW} - 99999, {NOW} - 7205), (3, 'casino', 5, {NOW} - 99999, {NOW} - 7205), (4, 'club', 1, {NOW} - 99999, {NOW} - 999999)")
-    php = "$s = require 'engine/schema/069-firm-move.php'; include 'config.php'; $c = mysqli_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']); foreach ($s as $q) { mysqli_query($c, $q) || exit(1); }"
+    php = "$s = require 'engine/schema/069-firm-move.php'; include 'config.php'; $c = mysqli_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']); foreach ($s as $q) { for ($i = 0; ; $i++) { try { mysqli_query($c, $q); break; } catch (mysqli_sql_exception $e) { if ($e->getCode() !== 1213 || $i > 8) { throw $e; } usleep(random_int(2000, 20000)); } } }"      # 1213, undone whole because two waited for each other, is sent again as class database does
     procs = [subprocess.Popen(["php", "-r", php], cwd=ROOT) for _ in range(3)]
     codes = [p.wait() for p in procs]
     rows = sql("SELECT owner, kind, size, till FROM v4_firms ORDER BY owner")
