@@ -30,7 +30,7 @@ $here = $over ? null : chase_here($last);
 $districts = array_keys(MCC_STREETS_DISTRICTS);
 echo '<h3>' . ($over ? ['clean' => 'Clean away', 'scrape' => 'A scrape', 'caught' => 'Caught'][$last['state']] : 'Run for it') . "</h3><div class='chase'>";
 $gap = $last['state'] === 'caught' ? 0 : $last['gap'];
-echo "<div class='street-view" . ($over ? ' over' : '') . " end-{$last['state']}'>" . street_scene($over ? 'The street, afterwards' : "You, with the law {$gap} lengths behind you", ['district' => $districts[($last['id'] + $shown) % 6], 'seed' => $last['id'] + $shown, 'gap' => $last['state'] === 'clean' ? 14 : $gap, 'ride' => $last['ride'], 'set' => $here['set'] ?? '']) . '</div>';
+echo "<div class='street-view" . ($over ? ' over' : '') . " end-{$last['state']}'>" . street_scene($over ? 'The street, afterwards' : "You, with the law {$gap} lengths behind you", ['weather' => weather_at($last['city'])['key'], 'district' => $districts[($last['id'] + $shown) % 6], 'seed' => $last['id'] + $shown, 'gap' => $last['state'] === 'clean' ? 14 : $gap, 'ride' => $last['ride'], 'set' => $here['set'] ?? '']) . '</div>';
 if (!$over) {
     echo "<div class='gap' role='img' aria-label='" . "Your lead: {$gap} of " . MCC_CHASE_CLEAR . "'><span>Caught</span><ol>";
     for ($i = 1; $i <= MCC_CHASE_CLEAR; $i++) {

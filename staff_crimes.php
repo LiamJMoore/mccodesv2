@@ -94,6 +94,7 @@ staff_records('staff_crimes.php', $action, [
         'crimeSUCCESSITEM' => ['Item for it', 'select', $items],
         'crimeXP' => ['Crime EXP for it', 'number', 0, 1000000000, 'value' => 0],
         'crimeJAILTIME' => ['Minutes in jail if caught', 'number', 0, 100000, 'value' => 5],
+        'crimeHOURS' => ['When it can be done', 'select', ['' => 'Any time', 'dark' => 'After dark', 'light' => 'By daylight'], 'value' => ''],
         'crimeJREASON' => ['Reason shown in jail', 'text', 200],
         'crimeITEXT' => ['What the player reads first', 'textarea'],
         'crimeSTEXT' => ['When it works', 'textarea', 'hint' => '{money} becomes the amount.'],

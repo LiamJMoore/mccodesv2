@@ -46,7 +46,7 @@ function motors_briefing(array $course): string
     foreach ($course['roads'] as $r) {
         $out .= "<li><b>" . MCC_MOTORS_ROADS[$r][0] . '</b><small>' . MCC_MOTORS_STATS[MCC_MOTORS_ROADS[$r][1]] . '</small></li>';
     }
-    return $out . "</ol><dl class='brief'><div><dt>Surface</dt><dd>" . [1 => 'Easy on tyres.', 'Ordinary wear on tyres.', 'Eats tyres.'][$course['grit']] . ' ' . ($course['rain'] ? 'Raining: bends and hairpins are slick.' : 'Dry.')
+    return $out . "</ol><dl class='brief'><div><dt>Surface</dt><dd>" . [1 => 'Easy on tyres.', 'Ordinary wear on tyres.', 'Eats tyres.'][$course['grit']] . ' ' . ($course['rain'] ? 'Slick: go gently in the bends and hairpins.' : 'Dry.')
         . '</dd></div><div><dt>Shortcut</dt><dd>' . $line . " Cuts section " . ($course['cut_at'] + 1) . " ({$road})." . ($stat !== null ? ' Needs ' . strtolower(MCC_MOTORS_STATS[$stat]) . '.' : '') . '</dd></div></dl>';
 }
 
@@ -310,7 +310,7 @@ if ($view === 'garage') {
 
 if ($view === 'race') {
     $day = date('Y-m-d', $now);
-    $courses = motors_courses($day);
+    $courses = array_map(fn (array $c): array => weather_course($c, (int)$ir['location']), motors_courses($day));
     $duel = null;
     $did = in_int('duel', 0, $_GET);
     if ($did > 0) {
@@ -344,13 +344,13 @@ if ($view === 'race') {
     $ran = array_column($db->all('SELECT `course`, `place` FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ?', [$userid, $day]), 'place', 'course');
     $no = in_int('no', 0, $_GET);
     if (!isset($courses[$no])) {
-        $no = (int)(array_values(array_diff(array_keys($courses), array_keys($ran)))[0] ?? 1);
+        $no = (int)(array_values(array_diff(array_keys(array_filter($courses, fn (array $c): bool => weather_course_shut($c, (int)$ir['location']) === '')), array_keys($ran)))[0] ?? 1);
     }
-    $course = $answer !== null ? motors_courses($answer['day'])[(int)$answer['course']] : $courses[$no];
+    $course = $answer !== null ? weather_course(motors_courses($answer['day'])[(int)$answer['course']], (int)$ir['location']) : $courses[$no];
     if ($answer === null) {
         echo "<nav class='courses' aria-label='Courses today'>";
         foreach ($courses as $n => $c) {
-            echo "<a href='motors.php?v=race&amp;no={$n}'" . ($n === $no ? " class='on' aria-current='true'" : '') . '>' . motors_track_svg($c) . '<b>' . e($c['name']) . '</b><small>' . (isset($ran[$n]) ? 'You came ' . motors_nth((int)$ran[$n]) : 'Pays ' . MCC_MOTORS_PURSE[$c['grade']] . ' to 1') . '</small></a>';
+            echo "<a href='motors.php?v=race&amp;no={$n}'" . ($n === $no ? " class='on' aria-current='true'" : '') . '>' . motors_track_svg($c) . '<b>' . e($c['name']) . '</b><small>' . (isset($ran[$n]) ? 'You came ' . motors_nth((int)$ran[$n]) : (($late = weather_course_shut($c, (int)$ir['location'])) !== '' ? $late . ', pays ' : 'Pays ') . MCC_MOTORS_PURSE[$c['grade']] . ' to 1') . '</small></a>';
         }
         echo '</nav>';
     }
@@ -380,6 +380,8 @@ if ($view === 'race') {
                 echo motors_show(json_decode($old['run'], true), play_outcome((int)$old['place'] <= 2 ? 'win' : 'lose', 'You came ' . motors_nth((int)$old['place']), (int)$old['paid'] > 0 ? 'It paid ' . money_formatter((int)$old['paid']) . '.' : 'It paid nothing.'));
             }
             echo "<p class='note'>You have had your start here today. New courses go up at midnight.</p>";
+        } elseif (($late = weather_course_shut($course, (int)$ir['location'])) !== '') {
+            echo "<p class='note'>" . ($late === 'After dark' ? 'They only run this one after dark, from 17:00 to 05:00, or when the weather makes it dark enough.' : 'They only run this one by daylight, from 05:00 to 17:00.') . '</p>';
         } elseif ($able) {
             echo play_form("motors.php?v=race&no={$no}", 'motors', motors_car_choice($cars, $asks, $picked, true) . motors_plan_choice('') . "<button class='big'>To the start line</button><p class='quiet'>Winning pays " . MCC_MOTORS_PURSE[$course['grade']] . ' times the entry, second place twice. The class of your car sets the entry and how quick the regulars are.</p>', ['do' => 'race', 'day' => $day, 'no' => $no], 'entry', $token);
         }

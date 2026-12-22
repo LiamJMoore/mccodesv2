@@ -14,6 +14,7 @@ declare(strict_types=1);
  *     - what happens if it does not (not needed when the odds are 100)
  *
  * When it can happen: `at` a district or any; `by` dawn, day, dusk or night; `lv` and `heat` a range (3-, -4, 2-5);
+ * `wx` a sky (engine/mods/Weather.php): clear, cloud, rain, storm, fog, snow, heat, or a rare one by name;
  * `city` a kind of city (streets_traits); `mem` something you did before; `meet` a contact not met yet; `need` something
  * you have. `fig` is what stands in the street in the drawing.
  * What a choice asks: a battle stat and the odds, need: car, weapon, armour, food (which is used up), gang, or a
@@ -33,7 +34,7 @@ const MCC_STREETS_LUCK = [80, 120];                  // percent, on every sum of
 const MCC_STREETS_RECENT = 70;                       // encounters remembered as recent: none of these comes back while there is another
 const MCC_STREETS_LATER = 4;                         // walks before somebody you dealt with can turn up again
 const MCC_STREETS_KESTREL = 6;                       // points on agility while Kestrel's chalk marks last
-const MCC_STREETS_FILES = ['docks', 'downtown', 'market', 'strip', 'yard', 'back', 'anywhere'];
+const MCC_STREETS_FILES = ['docks', 'downtown', 'market', 'strip', 'yard', 'back', 'anywhere', 'weather'];
 const MCC_STREETS_DISTRICTS = ['docks' => ['The Docks', 'Ships, crates, and men paid not to look in them.'], 'downtown' => ['Downtown', 'Good suits. Better locks.'], 'market' => ['The Market', 'Everything is for sale, some of it twice.'],
     'strip' => ['The Strip', 'Lights, cards, and people who will be sorry tomorrow.'], 'yard' => ['The Yard', 'Hard people, getting harder.'], 'back' => ['Back Streets', 'Nobody saw anything. Ask anybody.']];
 /** What a tip's link says. */
@@ -54,7 +55,7 @@ function streets_parse(string $file): array
             $out[$id] = ['title' => $title, 'text' => '', 'ways' => []];
             foreach (array_filter(explode(' ', $tags)) as $t) {
                 [$k, $v] = explode('=', $t, 2);
-                $out[$id][$k] = in_array($k, ['at', 'by'], true) ? explode(',', $v) : (in_array($k, ['lv', 'heat'], true) ? streets_range($v) : $v);
+                $out[$id][$k] = in_array($k, ['at', 'by', 'wx'], true) ? explode(',', $v) : (in_array($k, ['lv', 'heat'], true) ? streets_range($v) : $v);
             }
         } elseif ($line[0] === '>') {
             [$label, $ask, $f2, $f3] = array_map('trim', explode('|', substr($line, 1))) + ['', '', '', ''];
@@ -194,7 +195,7 @@ function streets_about(array $me, array $state): array
 {
     global $db;
     $id = (int)$me['userid'];
-    return ['level' => (int)$me['level'], 'heat' => heat_facts($id)['level'], 'phase' => art_phase(), 'city' => streets_traits((int)$me['location']), 'memory' => $state['memory'], 'steps' => $state['steps'],
+    return ['level' => (int)$me['level'], 'heat' => heat_facts($id)['level'], 'phase' => art_phase(), 'wx' => array_values(array_intersect_key(weather_at((int)$me['location']), ['key' => 1, 'as' => 1])), 'city' => streets_traits((int)$me['location']), 'memory' => $state['memory'], 'steps' => $state['steps'],
         'contacts' => phone_contacts($id),
         'has' => ['car' => chase_ride($id) !== '', 'weapon' => $me['equip_primary'] > 0 || $me['equip_secondary'] > 0, 'armour' => $me['equip_armor'] > 0, 'gang' => $me['gang'] > 0,
             'food' => $db->row('SELECT `i`.`itmid`, `i`.`itmname` FROM `inventory` AS `v` INNER JOIN `items` AS `i` ON `i`.`itmid` = `v`.`inv_itemid` INNER JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`
@@ -205,7 +206,7 @@ function streets_about(array $me, array $state): array
 function streets_fits(array $enc, string $district, array $about): bool
 {
     $between = fn (string $k, int $n): bool => !isset($enc[$k]) || ($n >= $enc[$k][0] && $n <= $enc[$k][1]);
-    if (!array_intersect([$district, 'any'], $enc['at']) || (isset($enc['by']) && !in_array($about['phase'], $enc['by'], true)) || !$between('lv', $about['level']) || !$between('heat', $about['heat'])
+    if (!array_intersect([$district, 'any'], $enc['at']) || (isset($enc['by']) && !in_array($about['phase'], $enc['by'], true)) || (isset($enc['wx']) && !array_intersect($enc['wx'], $about['wx'])) || !$between('lv', $about['level']) || !$between('heat', $about['heat'])
         || (isset($enc['city']) && !in_array($enc['city'], $about['city'], true)) || (isset($enc['meet']) && isset($about['contacts'][$enc['meet']])) || (isset($enc['need']) && !$about['has'][$enc['need']])) {
         return false;
     }
@@ -246,7 +247,7 @@ function streets_draw(string $district, array $about, array $seen): string
     $bag = [];
     foreach ($fresh as $id) {
         $e = $book[$id];
-        $n = isset($e['mem']) ? 6 : (isset($e['meet']) ? 4 : ($e['at'] === ['any'] ? 1 : 2));
+        $n = isset($e['mem']) ? 6 : (isset($e['meet']) || isset($e['wx']) ? 4 : ($e['at'] === ['any'] ? 1 : 2));
         array_push($bag, ...array_fill(0, $n, $id));
     }
     return $bag ? $bag[random_int(0, count($bag) - 1)] : '';

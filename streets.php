@@ -38,7 +38,7 @@ $cost = streets_cost($me['maxenergy']);
 $walks = intdiv($me['energy'], $cost);
 $most = (int)(streets_unit($me['level']) * MCC_STREETS_DAY);
 $token = request_csrf_code('streets');
-$art = ['district' => $at, 'seed' => $city * 7 + array_search($at, array_keys(MCC_STREETS_DISTRICTS), true)];
+$art = ['district' => $at, 'weather' => weather_at($city)['key'], 'seed' => $city * 7 + array_search($at, array_keys(MCC_STREETS_DISTRICTS), true)];
 
 if ($after !== null) {                               // what came of it
     $enc = streets_book()[$after['enc']];

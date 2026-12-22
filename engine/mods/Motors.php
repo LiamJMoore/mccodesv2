@@ -668,6 +668,10 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
         if ($course === null) {
             return 'That course was yesterday. Tonight\'s are up now.';
         }
+        if (weather_course_shut($course, weather_city_of($userid)) !== '') {
+            return $course['grade'] === 3 ? 'They only run that one after dark.' : 'They only run that one by daylight.';
+        }
+        $course = weather_course($course, weather_city_of($userid));
         $car = motors_car($userid, $car_id);
         if (is_string($car)) {
             return $car;
@@ -822,7 +826,7 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
         if (!motors_take($userid, $stake, 'stake held for a race')) {
             return 'You do not have ' . money_formatter($stake) . ' to match it.';
         }
-        $course = motors_courses($d['day'])[(int)$d['course']];
+        $course = weather_course(motors_courses($d['day'])[(int)$d['course']], weather_city_of($userid));
         $ran = motors_run($course, [motors_entrant($u['username'], $car, $plan), motors_entrant($other['username'], $theirs, $d['plan'])]);
         $winner = $ran[0]['total'] === $ran[1]['total'] ? 0 : ($ran[0]['total'] < $ran[1]['total'] ? $userid : $them);
         $paid = 2 * $stake - intdiv(2 * $stake * MCC_MOTORS_CUT_PERCENT, 100);

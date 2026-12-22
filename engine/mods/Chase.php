@@ -149,6 +149,9 @@ function chase_odds(array $c, array $way, array $me): array
     if (heat_boon($c['userid'], 'kestrel')) {
         $n += MCC_CHASE_KESTREL;
     }
+    if ($way['odds'] < 100) {
+        $n += weather_run($c['city'], $c['ride'] !== '');            // fog is no friend at the wheel, and a good one on foot
+    }
     $cost = $way['cost'] > 0 ? chase_price((int)$me['level'], $c['heat'], $way['cost']) : 0;
     return ['chance' => max(8, min(94, $n)), 'cost' => $cost, 'why' => $cost > (int)$me['money'] ? 'You are short' : ''];
 }

@@ -95,9 +95,9 @@ if ($to !== null) {
         array_shift($ways);
     }
     echo "<section class='go' id='go'><h4>To " . e(travel_name($to, $me['isle'])) . '</h4><p>' . number_format($miles) . ' miles. ' . ($me['crates'] > 0 ? "You have {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ' with you' . ($me['hot'] > 0 ? ", {$me['hot']} of them contraband" : '') . '.' : 'You are travelling light.') . "</p><ul class='ways'>";
-    $usual = travel_usual($me, $miles, $isle);
+    $usual = travel_usual($me, $miles, $isle, $to);
     foreach ($ways as $way) {
-        $q = travel_quote($me, $way, $miles, $isle);
+        $q = travel_quote($me, $way, $miles, $isle, $to);
         $risk = $to !== MCC_TRAVEL_ISLAND && $me['hot'] > 0 ? customs_chance($me['hot'], $q['way'], $me['fitted'], $me['there'] ? MCC_ISLAND_GUARDS[$me['isle']['guards']] : 0) : 0;
         echo "<li" . ($q['why'] !== null ? " class='off'" : '') . '><b>' . ($way === 'own' ? 'Your ' . strtolower(e($q['name'])) : e($q['name'])) . '</b><span>' . travel_clock($q['seconds']) . '</span><span>' . ($q['cost'] > 0 ? money_formatter($q['cost']) : 'Free') . "</span><small>Takes {$q['room']} crates." . ($risk > 0 ? " {$risk}% chance of a search." : '')
             . ($q['why'] !== null ? ' <em>' . e($q['why']) . '</em>' : '') . '</small>'
@@ -123,13 +123,13 @@ foreach ($ids as $i => $id) {
         $go = "<span class='locked'>" . ui_icon('lock', 18) . "Level too low</span><small>Opens at level {$c['level']}</small>";
     } else {
         $miles = travel_miles($me['place'], $c['place']);
-        $q = travel_quote($me, travel_usual($me, $miles, $me['there']), $miles, $me['there']);
+        $q = travel_quote($me, travel_usual($me, $miles, $me['there'], $id), $miles, $me['there'], $id);
         $mins = $q['seconds'] < 90 ? "{$q['seconds']} sec" : round($q['seconds'] / 60) . ' min';
         $go = play_form('monorail.php', 'travel', '<button' . ($q['why'] !== null || $stuck !== '' ? ' disabled' : '') . ">Go<span class='vh'> to " . e($c['name']) . '</span></button>', ['to' => $id], '', $token) . '<small>' . ($q['cost'] > 0 ? money_formatter($q['cost']) . ', ' : '') . "{$mins}</small>";
     }
     echo "<li class='" . ($at_home ? 'here' : ($far ? 'far' : '')) . "'><div class='track' style='--x:{$mid}px'><svg viewBox='0 0 64 100' preserveAspectRatio='none' aria-hidden='true'><path d='{$path}'/></svg><i></i></div>
     <div class='stop-art' style=\"background-image:url('" . art_city_url($id) . "')\"></div>
-    <div class='stop-what'><h4>" . e($c['name']) . '</h4><p>' . e($c['desc']) . '</p><small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>
+    <div class='stop-what'><h4>" . e($c['name']) . '</h4>' . weather_word($id) . '<p>' . e($c['desc']) . '</p><small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>
     <div class='stop-go'>{$go}</div></li>";
 }
 echo '</ol>';

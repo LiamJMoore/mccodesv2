@@ -57,7 +57,9 @@ foreach ($board as $i => $g) {
         $id = (int)$c['crimeID'];
         $cost = (int)$c['crimeBRAVE'];
         $done = (int)$c['done'];
-        $extra = crime_extra($bonus['pay'], $bonus['chance'], $done, $streak['streak']);
+        $when = weather_crime_hours($c);
+        $shut = weather_crime_shut($c, (int)$ir['location']);
+        $extra = crime_extra($bonus['pay'] + ($when !== '' ? MCC_WEATHER_HOURS_PAY : 0), $bonus['chance'], $done, $streak['streak']);
         echo "<li class='crime" . ($id === $last ? ' last' : '') . "' id='crime-{$id}'>";
         try {
             $odds = crime_odds((string)$c['crimePERCFORM'], $ir, $extra['chance']);
@@ -76,10 +78,10 @@ foreach ($board as $i => $g) {
             (int)$c['crimeSUCCESSCRYS'] > 0 ? number_format((int)$c['crimeSUCCESSCRYS']) . ((int)$c['crimeSUCCESSCRYS'] === 1 ? ' crystal' : ' crystals') : '',
             $c['itmname'] !== null ? e($c['itmname']) : '',
             (int)((int)$c['crimeSUCCESSMUNY'] / 8) > 0 ? number_format((int)round((int)((int)$c['crimeSUCCESSMUNY'] / 8) * (100 + $bonus['exp']) / 100)) . ' EXP' : '']);
-        $short = $jail > 0 ? 'In jail' : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : '');
+        $short = $jail > 0 ? 'In jail' : ($shut !== '' ? $shut : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : ''));
         echo "<div class='dial' style='--v:{$chance}'><span>{$chance}<i>%</i></span><small>" . ($about !== '' ? 'about' : 'chance') . "</small></div>
 <div class='crime-what'><b>" . e($c['crimeNAME']) . "</b><p class='pays'>" . ($pays ? implode(', ', $pays) : 'Pays nothing') . "</p>
-<p class='quiet'>" . ($risk <= 0 ? 'No risk of jail' : ($minutes > 0 ? "{$about}{$risk}% risk of {$minutes} min in jail" : "{$about}{$risk}% risk of getting caught")) . "</p>
+<p class='quiet'>" . ($risk <= 0 ? 'No risk of jail' : ($minutes > 0 ? "{$about}{$risk}% risk of {$minutes} min in jail" : "{$about}{$risk}% risk of getting caught"))  . ($when !== '' ? '. ' . ($when === 'dark' ? 'Only after dark' : 'Only by daylight') . ', and pays ' . MCC_WEATHER_HOURS_PAY . '% more for it' : '') . "</p>
 <p class='rank' title='" . ($m['next'] === null ? "{$done} done" : "{$done} of {$m['next']} done for the next rank") . "'><span class='pips r{$m['rank']}' aria-hidden='true'><i></i><i></i><i></i><i></i><i></i></span><span>{$m['name']}</span>"
             . "<span class='bar' style='--v:{$m['percent']}%'><i></i></span><span class='tally'>" . number_format($done) . ($m['next'] === null ? '' : '/' . number_format($m['next'])) . '</span></p></div>'
             . play_form('criminal.php', 'crime', "<button id='do-{$id}'" . ($short !== '' ? ' disabled' : '') . " aria-label='" . e($c['crimeNAME']) . ": {$cost} brave'><span>" . ($short !== '' ? $short : 'Do it') . "</span><small>{$cost} brave</small></button>", ['c' => $id], '', $token)

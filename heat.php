@@ -41,10 +41,11 @@ $clock = function (float $hours): string {
 };
 echo "<dl class='means'><div><dt>Crimes and streets pay</dt><dd>" . (MCC_HEAT_PAY[$n] ? '+' . MCC_HEAT_PAY[$n] . '%' : 'the usual') . '</dd></div><div><dt>Each risky thing you do starts a chase</dt><dd>'
     . ($level < MCC_CHASE_LEVEL ? 'never, before level ' . MCC_CHASE_LEVEL : (isset($f['boons']['dot']) ? 'not while Dot has the lines crossed' : ($chance ? "{$chance} times in 100" : 'not yet'))) . '</dd></div><div><dt>Cold again in</dt><dd>';
-$cool = $f['points'] / MCC_HEAT_FADE;
+$fade = MCC_HEAT_FADE * weather_at((int)$ir['location'])['fade'] / 100;       // as long as this weather holds
+$cool = $f['points'] / $fade;
 if ($f['low']) {
     $low = ($f['low'] - $now) / 3600;
-    $cool = $f['points'] <= $low * MCC_HEAT_FADE * MCC_HEAT_LOW_TIMES ? $cool / MCC_HEAT_LOW_TIMES : $low + ($f['points'] - $low * MCC_HEAT_FADE * MCC_HEAT_LOW_TIMES) / MCC_HEAT_FADE;
+    $cool = $f['points'] <= $low * $fade * MCC_HEAT_LOW_TIMES ? $cool / MCC_HEAT_LOW_TIMES : $low + ($f['points'] - $low * $fade * MCC_HEAT_LOW_TIMES) / $fade;
 }
 echo ($f['points'] < 0.1 ? 'now' : $clock($cool)) . '</dd></div></dl>';
 
