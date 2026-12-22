@@ -1,0 +1,39 @@
+@charset "ISO-8859-1";
+/* The gym: four stations to stand at, four buttons that never move. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gym-said{height:132px;overflow-y:auto;margin:0 0 16px}
+.gym-said .outcome{margin:0;min-height:100%}
+.gym-said>p{margin:0;color:var(--mute);font-size:16px}
+.gym-said:not(:has(.outcome)){display:flex;align-items:center;padding:0 18px;border:1px dashed var(--line2);border-radius:var(--r)}
+.kit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:0;border:1px solid var(--line2);border-radius:var(--r) var(--r) 0 0;overflow:hidden;background:#0E0E10}
+.station{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:16px 18px 14px;cursor:pointer;border-left:1px solid var(--line)}
+.station:first-of-type{border-left:0}
+.station input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.station svg{grid-column:1/-1;width:100%;max-width:120px;height:84px;margin:0 0 10px;fill:none;stroke:#5B5850;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.station-name{font-weight:600;font-size:16px}.station-name small{display:block;font-weight:400;font-size:13px;line-height:1.3}
+.station>b{font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}
+.place{grid-column:1/-1;margin-top:6px;font-size:13px}
+.station:hover{background:#141417}
+.station:has(input:checked){background:var(--card2)}
+.station:has(input:checked) svg{stroke:var(--acc)}
+.station:has(input:checked)::after{content:"Training";position:absolute;right:12px;top:12px;padding:1px 8px;border-radius:4px;background:var(--acc);color:var(--on-gold);font:700 12px/1.6 var(--body);pointer-events:none}
+.station:has(input:focus-visible){outline:2px solid var(--acc3);outline-offset:-3px}
+.amounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border:1px solid var(--line2);border-top:0;border-radius:0 0 var(--r) var(--r);overflow:hidden;background:#0B0B0D}
+.amounts button{flex-direction:column;gap:3px;min-height:68px;padding:8px 4px;border-radius:0;touch-action:manipulation}
+.amounts span{font:900 25px/1 var(--disp)}.amounts i{font-style:normal;opacity:.7}
+.amounts small{color:inherit;font:500 13px/1 var(--body)}
+.gym.sending{opacity:1}.gym.sending .amounts{opacity:.65}
+.shape{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
+.shape p{margin:0 0 7px;color:var(--mute)}.shape p b{font:900 26px/1 var(--disp);color:var(--ink)}
+.shape small{display:block;margin-top:8px;font-size:14px}
+@media (max-width:900px){
+  .gym-said{height:120px;margin-bottom:12px}.gym-said .outcome{padding:10px 14px}.gym-said .outcome h4{font-size:23px}
+  .kit{grid-template-columns:1fr 1fr}
+  .station{padding:8px 12px}.station svg{width:70px;height:49px;margin-bottom:4px}
+  .station:nth-of-type(odd){border-left:0}.station:nth-of-type(n+3){border-top:1px solid var(--line)}
+  .station>b{font-size:25px}.place{margin-top:3px}
+  .station:has(input:checked)::after{right:8px;top:8px}
+  .amounts button{min-height:58px}
+  .amounts span{font-size:21px}
+  .shape{grid-template-columns:1fr;gap:20px}
+}
