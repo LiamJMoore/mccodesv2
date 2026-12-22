@@ -209,7 +209,7 @@ echo "<div class='still-two'><section class='law'><h4>Attention</h4><div class='
     . $form("<button class='ghost'" . ($c['bribed'] === $today || $heat < 100 ? ' disabled' : '') . '>Pay the captain ' . money_formatter(still_scale([MCC_STILL_BRIBE[1], MCC_STILL_BRIBE[2]], $level)) . '</button><small>' . ($c['bribed'] === $today ? 'Already paid today' : 'Takes ' . MCC_STILL_BRIBE[0] . ' off, once a day') . '</small>', ['do' => 'bribe'])
     . ($home !== $here ? $form("<button class='ghost'" . ($low || $lapsed ? ' disabled' : '') . '>Move the cellar here for ' . money_formatter(still_scale(MCC_STILL_MOVE, $level)) . '</button><small>Attention drops to ' . MCC_STILL_MOVE[2] . '; every barrel loses ' . MCC_STILL_MOVE[3] . '% on the road</small>', ['do' => 'move'])
         : "<p class='quiet'>Or pack up and move it to another city: go there first.</p>")
-    . "</div></section><section class='want'><h4>What they are drinking</h4>" . still_board($cities, $want, $next, $here, $sold);
+    . "</div></section><section class='want'><h4>What they are drinking</h4>" . still_board($cities, $want, $next, $here, $sold) . "<p class='quiet'>And what bottles go for here today: " . market_note('drink', $here) . '.</p>';
 
 // ---- on the truck
 $here_sold = $sold[$here] ?? 0;
@@ -217,12 +217,12 @@ if ($loads) {
     $loads = still_dearest($loads, $want[$here]);
     $sum = 0;
     foreach ($loads as $i => $b) {
-        $sum += still_price($b, $b['now'], $want[$here][MCC_STILL_GRAINS[$b['grain']]['taste']], $here_sold + $i);
+        $sum += still_price($b, $b['now'], $want[$here][MCC_STILL_GRAINS[$b['grain']]['taste']], $here_sold + $i, $here);
     }
     echo '<h4>On the truck</h4><p class=\'quiet\'>' . count($loads) . ' of ' . still_carry($userid) . ' loads. Bottled, they keep. Each one you sell in a city lowers what the next one pays there today.</p><ul class=\'loads\'>';
     foreach ($loads as $b) {
         $t = MCC_STILL_GRAINS[$b['grain']]['taste'];
-        $price = still_price($b, $b['now'], $want[$here][$t], $here_sold);
+        $price = still_price($b, $b['now'], $want[$here][$t], $here_sold, $here);
         echo '<li><div><b>' . e(still_label($b)) . '</b><small>' . MCC_STILL_TASTES[$t] . ", {$b['now']}%</small></div>" . still_elsewhere($b, $b['now'], $cities, $want, $next, $sold, $here, $price)
             . $form("<button class='ghost'" . ($low ? ' disabled' : '') . '>Sell for ' . money_formatter($price) . '</button>', ['do' => 'sell', 'id' => $b['id']]) . '</li>';
     }
@@ -237,7 +237,7 @@ function still_elsewhere(array $b, int $grade, array $cities, array $want, array
     [$best, $where] = [$price, ''];
     foreach ($cities as $id => $name) {
         foreach ([[$want, $sold[$id] ?? 0, 'today'], [$next, 0, 'tomorrow']] as [$w, $n, $day]) {
-            $p = still_price($b, $grade, $w[$id][$t], $n);
+            $p = still_price($b, $grade, $w[$id][$t], $n, (int)$id);
             if ($p > $best) {
                 [$best, $where] = [$p, ($id === $here ? 'here ' : 'in ' . e($name) . ' ') . $day];
             }
@@ -261,7 +261,7 @@ if (!$ageing) {
             $b['now'] >= 97 => ['At its best', 'gold', 'It will not get better than this.'],
             default => [$b['now'] < 40 ? 'Raw' : ($b['now'] < 80 ? 'Coming on' : 'Nearly there'), '', $from > $age ? 'At its best in ' . still_span($from - $age, $to - $age) . '.' : 'At its best within ' . still_span(max(60, $to - $age)) . '.'],
         };
-        $price = still_price($b, $b['now'], $want[$here][$t], $here_sold);
+        $price = still_price($b, $b['now'], $want[$here][$t], $here_sold, $here);
         echo "<li id='b{$b['id']}'><div class='what'><b>" . e(still_label($b)) . '</b><small>' . MCC_STILL_GRAINS[$b['grain']]['name'] . ', ' . strtolower(MCC_STILL_CASKS[$b['cask']]['name']) . ', ' . strtolower(MCC_STILL_PROOFS[$b['proof']]['name']) . "</small></div>" . still_curve($b, $now, $cool)
             . "<div class='how-is'><span class='tag {$tone}'>{$state}, {$b['now']}%</span><small>{$when}</small></div><div class='pays'><b>" . money_formatter($price) . '</b><small>here today</small>' . still_elsewhere($b, $b['now'], $cities, $want, $next, $sold, $here, $price) . '</div>'
             . $form("<button class='" . ($b['now'] >= 97 || $b['past'] ? '' : 'ghost') . "'" . ($inside !== null ? ' disabled' : '') . '>Bottle it</button>', ['do' => 'bottle', 'id' => $b['id']]) . '</li>';

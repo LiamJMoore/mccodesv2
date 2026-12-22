@@ -13,9 +13,7 @@ if (!defined('JDSF45TJI'))
     echo 'This file cannot be accessed directly.';
     die;
 }
-// The links live in MCC_STAFF_MENU (engine/StaffUi.php), which staff.php also draws its index from.
-echo "<div class='staff-side'><a href='index.php' class='nav-a'>" . ui_icon('home') . '<span>Back to the game</span></a>' . staff_side() . '<b>Staff online</b>';
-foreach (get_online_staff() as $r) {
-    echo "<a href='viewuser.php?u=" . (int)$r['userid'] . "' class='nav-a'><span>" . staff_text($r['username']) . '</span> <small>' . datetime_parse($r['laston']) . '</small></a>';
-}
-echo "<a href='logout.php' class='nav-a'>" . ui_icon('logout') . '<span>Log out</span></a><p>' . date('F j, Y, g:i a') . '</p></div>';
+// The eight areas live in MCC_STAFF_MENU (engine/StaffUi.php).
+echo "<div class='staff-side rail'>" . staff_side() . "<div class='rail-foot'>"
+    . (staff_opt('staff_lounge') ? "<a href='staff_lounge.php' class='rail-a" . (ui_here() === 'staff_lounge.php' ? ' on' : '') . "'>" . ui_icon('chat', 22) . '<span>Lounge</span></a>' : '')
+    . "<a href='index.php' class='rail-a'>" . ui_icon('logout', 22) . "<span>Back to the game</span></a></div></div>";

@@ -70,7 +70,10 @@ function account_name_problem(string $name): string
     if (strlen($name) < 3 || strlen($name) > 31) {
         return 'A name is 3 to 31 characters long.';
     }
-    return preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name) ? '' : 'A name holds letters, numbers, underscores and single spaces.';
+    if (!preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name)) {
+        return 'A name holds letters, numbers, underscores and single spaces.';
+    }
+    return staff_name_taken($name);          // nobody signs up as "Adm1n" (engine/mods/StaffRanks.php)
 }
 
 /**

@@ -71,6 +71,10 @@ function give_pack(): void
         $pack   = MCC_STAFF_PACKS[$type] ?? null;
         if ($target === null || $pack === null) {
             $said = staff_error($target === null ? 'There is no such player.' : 'Choose a pack.');
+        } elseif (($why = staff_limited()) !== '') {
+            $said = staff_error($why);
+        } elseif ((int)$target['userid'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
+            $said = staff_error('You cannot give things to yourself.');
         } else {
             $id    = (int)$target['userid'];
             $given = $db->attempt(function () use ($db, $id, $type, $pack): bool {
@@ -96,7 +100,7 @@ function give_pack(): void
         $rows[] = [e($p[0]), $p['days'], money_formatter($p['money']), $p['crystals'], $p['IQ']];
     }
     echo staff_page_head('Give a donator pack', 'They are told, and it goes in the ledger and the staff log.') . $said
-        . staff_form('staff_special.php?action=givedpsub', 'staff_givedp', staff_user_field() . staff_select('Pack', 'type', $options, $type ?: 1), 'Give it') . staff_table(['Pack', 'Days', 'Money', 'Crystals', 'IQ'], $rows);
+        . staff_form('staff_special.php?action=givedpsub', 'staff_givedp', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_select('Pack', 'type', $options, $type ?: 1), 'Give it') . staff_table(['Pack', 'Days', 'Money', 'Crystals', 'IQ'], $rows);
 }
 
 /** Who a mass mail goes to: a WHERE clause on users and its values, or null when nobody was chosen. */

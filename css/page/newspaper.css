@@ -13,6 +13,7 @@
 .pp-lead div{max-width:62ch}
 .pp-street,.pp-wanted{padding-left:28px;border-left:1px solid #9C927A}
 .pp-wanted{padding-top:22px}
+.pp-players{grid-column:1/-1;margin-top:22px;padding-top:14px;border-top:1px solid #9C927A}.pp-players ul{columns:2;column-gap:28px}.pp-players li{padding:4px 0;break-inside:avoid}.pp-players p{margin:8px 0 0}
 .paper ul{list-style:none;margin:0;padding:0}
 .pp-street li{padding:7px 0;border-bottom:1px solid #BFB59C}.pp-street li:last-child{border:0}
 .pp-wanted li{display:flex;gap:12px;align-items:center;margin-bottom:12px;line-height:1.25}
@@ -22,7 +23,7 @@
 .page .pp-mugger{max-width:none;margin:22px 0 0;padding:12px 0;border:solid var(--rule);border-width:1px 0;text-align:center;font-size:17px}
 .paper footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0 28px;margin-top:22px}
 .paper footer h4{grid-column:1/-1}.paper footer p{margin:0}
-@media (max-width:760px){.paper{grid-template-columns:1fr;margin:0 -6px}.pp-street,.pp-wanted{margin-top:22px;padding:16px 0 0;border:0;border-top:1px solid #9C927A}.paper footer{grid-template-columns:1fr;gap:8px}}
+@media (max-width:760px){.pp-players ul{columns:1}.paper{grid-template-columns:1fr;margin:0 -6px}.pp-street,.pp-wanted{margin-top:22px;padding:16px 0 0;border:0;border-top:1px solid #9C927A}.paper footer{grid-template-columns:1fr;gap:8px}}
 /* the courts (engine/mods/Law.php) */
 .pp-courts{grid-column:1/-1;margin-top:22px;columns:3 240px;column-gap:28px;column-rule:1px solid #9C927A}
 .pp-courts h4{column-span:all}.pp-courts p,.pp-courts div{margin:0 0 12px;break-inside:avoid}.pp-courts a span{text-transform:uppercase}

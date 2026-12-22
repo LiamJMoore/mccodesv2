@@ -1,0 +1,8 @@
+@charset "ISO-8859-1";
+.dec{margin:0;padding:0;list-style:none;text-align:left}
+.dec li{padding:18px 0;border-top:1px solid var(--line)}
+.dec li>b{font-size:18px}.dec time{color:var(--mute);margin-left:8px;font-size:14px}.dec p{margin:6px 0 0;max-width:70ch;overflow-wrap:anywhere;white-space:pre-line}
+.dec .gone>b,.dec .gone>p:first-of-type{text-decoration:line-through;color:var(--mute)}
+.dec-ap{margin-top:12px;padding:12px 16px;border-radius:var(--r2);background:var(--card2)}.dec-ap p:first-child{margin:0}
+.dec summary{display:inline-flex;align-items:center;min-height:44px;color:var(--acc3);font-weight:600;cursor:pointer}
+.dec form{display:grid;gap:8px;max-width:640px}.dec textarea{box-sizing:border-box;width:100%;max-width:none;margin:0}.dec button{justify-self:start;min-height:44px}

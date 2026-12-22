@@ -70,6 +70,7 @@ staff_records('staff_jobs.php', $action, [
     'one' => 'job', 'title' => 'Jobs', 'table' => 'jobs', 'key' => 'jID', 'name' => 'jNAME', 'order' => '`jNAME`, `jID`',
     'add' => 'newjob', 'edit' => 'jobedit', 'delete' => 'jobdele',
     'fields' => $fields,
+    'icon' => fn ($r) => ui_icon('briefcase', 30),
     'heads' => ['Who runs it', 'Description'],
     'cells' => fn ($r) => [e($r['jOWNER']), e($r['jDESC'])],
     'check' => function (array &$new, ?array $old) use (&$first): ?string {

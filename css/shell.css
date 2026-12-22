@@ -67,7 +67,8 @@
 }
 
 /* ---- heat, and the call to run (engine/mods/Heat.php) ---- */
-.wallet{grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;align-items:start}
+.wallet{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:start}
+.wallet div:first-child{grid-column:1/-1}      /* a rich player's balance needs the whole line */
 .heat:link,.heat:visited{display:block;min-width:44px;color:var(--ink)}
 .wallet small,.heat small{color:var(--mute);line-height:20px}
 .heat span{display:flex;align-items:center;gap:3px;min-height:25px}
@@ -85,7 +86,7 @@
   @keyframes beacon{50%{fill:#5E8FD8}}
 }
 @media (max-width:900px){
-  .wallet{grid-template-columns:auto auto auto;gap:10px;align-items:center}
+  .wallet{grid-template-columns:auto auto auto;gap:10px;align-items:center}.wallet div:first-child{grid-column:auto}
   .heat{min-width:40px;min-height:40px;display:flex!important;align-items:center}
   .heat .lamp{width:26px;height:23px}
   .chase-call{gap:10px;padding:10px 12px;background:#241413}
