@@ -18,6 +18,7 @@ if ($paper !== '') {
 } else {
     echo "<section class='pp-lead'><h4>Nothing to print</h4><div>The editor is out, or paid to be. Read what the street says instead.</div></section>";
 }
+echo function_exists('crisis_paper') ? crisis_paper() : '';
 echo "<section class='pp-street'><h4>On the street</h4>";
 if ($wire) {
     echo '<ul>';
