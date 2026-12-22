@@ -387,10 +387,10 @@ check(str_contains($bell, ">2</b>") && !str_contains($bell, '<script>') && !str_
 check(notify_ago(100, 130) === 'just now' && notify_ago(0, 3600 * 5) === '5h' && notify_ago(0, 86400 * 3) === '3d' && strlen(notify_plain(str_repeat('word ', 100))) <= 110, 'times and long texts are shortened');
 
 // the player API
-$db->exec('DELETE FROM `v3_api_keys`');
+$db->exec('DELETE FROM `v4_api_keys`');
 $key = api_key_create(2);
-check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v3_api_keys` WHERE `key_hash` = ?', [$key]) === 0
-    && $db->value('SELECT `key_hash` FROM `v3_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
+check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v4_api_keys` WHERE `key_hash` = ?', [$key]) === 0
+    && $db->value('SELECT `key_hash` FROM `v4_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
 check(api_key_use($key, 6000) === 2 && api_key_use('nope') === 0 && api_key_use(str_repeat('a', 40)) === 0 && (int)api_key_info(2)['calls'] === 1, 'a key identifies its player; anything else identifies nobody');
 $used = 1;
 for ($i = 0; $i < MCC_API_PER_MINUTE + 5; $i++) {

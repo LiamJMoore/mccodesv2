@@ -667,6 +667,7 @@ function rig_tell(array $f, array $wire): void
         wire_post($kind, (int)$f['owner'], $text, $f['city']);
         if (str_contains($text, 'struck oil') || str_contains($text, 'gusher')) {
             progress_add((int)$f['owner'], 'wells');
+            living_deed((int)$f['owner'], 'drill', 3);
         }
     }
 }

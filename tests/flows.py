@@ -871,12 +871,13 @@ def api(srv):
     code, _, j = call("/api.php")
     check(code == 400 and "do=" in j["error"], "a request that asks for nothing is told what it can ask for")
     # make a key through the page
-    (_, _, body), _ = s.form("/apikey.php", {"do": "create"})
+    ask = lambda **post: s.get("/apidocs.php", dict(post, tk=re.search(r"name='tk' value='([^']+)'", s.get("/apidocs.php")[2]).group(1)))[2]
+    body = ask(do="make", name="Everything", **{f"scopes[{i}]": x for i, x in enumerate(("profile", "bars", "stats", "money", "items", "gang"))})
     key = re.search(r"value='([0-9a-f]{40})'", body)
-    check(key is not None and "shown once" in body, "a player can create a key, shown once")
+    check(key is not None and "shown this once" in body, "a player can create a key, shown once")
     key = key.group(1)
-    _, _, body = s.get("/apikey.php")
-    check(key not in body and "Replace with a new key" in body, "the key is not shown again")
+    _, _, body = s.get("/apidocs.php")
+    check(key not in body and "Take it back" in body, "the key is not shown again")
     code, _, j = call("/api.php?do=me", key=key)
     check(code == 200 and j["data"]["name"] == "player1" and j["data"]["money"] == balances(2)["money"], "do=me with the key gives the player's own data", j)
     code, _, j = call(f"/api.php?do=me&key={key}")
@@ -900,10 +901,10 @@ def api(srv):
         if time.time() // 60 == minute:
             break
     check(codes.count(200) <= 60 and 429 in codes, "after 60 requests in a minute a key is told to slow down", (codes.count(200), codes.count(429)))
-    (_, _, body), _ = s.form("/apikey.php", {"do": "revoke"})
-    sql("UPDATE v3_api_keys SET window_calls = 0")
+    body = ask(do="drop", id=re.search(r"name='id' value='(\d+)'", s.get("/apidocs.php")[2]).group(1))
+    sql("UPDATE v4_api_keys SET window_calls = 0")
     code, _, j = call("/api.php?do=me", key=key)
-    check("Key revoked" in body and code == 401, "a revoked key stops working")
+    check("Key taken back" in body and code == 401, "a revoked key stops working")
     _, _, body = s.get("/record.php")
     check("Your Record" in body and "Leaderboards" in body, "the record page shows your counters and the leaderboards")
     _, _, body = s.get("/record.php?u=3&by=crimes")
