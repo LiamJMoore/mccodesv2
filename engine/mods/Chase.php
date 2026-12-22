@@ -204,6 +204,7 @@ function chase_choose(int $userid, int $id, int $step, string $key): ?string
     heat_forget($userid);
     if ($after !== null && $after['state'] === 'clean') {
         progress_add($userid, 'chases');
+        living_deed($userid, 'outran');
         if ($after['heat'] >= 4) {
             wire_post('crime', $userid, 'was chased across the city, and is not there any more', $after['city']);
         }

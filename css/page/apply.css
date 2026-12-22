@@ -1,0 +1,7 @@
+@charset "ISO-8859-1";
+.ap-needs{max-width:520px;margin:0 0 24px;padding:0;list-style:none;text-align:left}
+.ap-needs li{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line);font-weight:600}
+.ap-needs span{margin-left:auto;color:var(--mute);font-weight:500}.ap-needs .met .ic{color:var(--good)}.ap-needs .not .ic{color:var(--bad)}
+.ap-form{max-width:680px;text-align:left}.ap-form .sf{display:grid;gap:6px;margin:0 0 18px}.ap-form label{font-weight:600}
+.ap-form textarea{box-sizing:border-box;width:100%;max-width:none;margin:0}.ap-form button{min-height:44px}
+.ap-said{white-space:pre-line;max-width:70ch}

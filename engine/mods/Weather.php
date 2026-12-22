@@ -444,6 +444,13 @@ function weather_run(int $city, bool $wheel): int
     return weather_at($city)['run'][$wheel ? 0 : 1];
 }
 
+/** The sky over a city now in one word, for the companies (firm_sky_now): clear, cloud, rain, storm, fog or snow; '' when staff have stopped it. */
+function city_weather(int $city): string
+{
+    $w = weather_at($city);
+    return $w['off'] ? '' : ($w['as'] === 'heat' ? 'clear' : $w['as']);
+}
+
 // ---- in words
 
 /** What a sky changes, one sentence each. With a page ('criminal.php'), only what matters there. */

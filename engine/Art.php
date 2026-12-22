@@ -95,7 +95,7 @@ function art_sky(string $phase, string $weather = ''): array
  * A city's skyline, 1600 by 420. Five kinds of city: towers, docks, old town, factories, hills. $weather is a key of
  * MCC_ART_WEATHER; what falls is laid over the picture by the stylesheet, so one file serves with and without motion.
  */
-function art_city(int $id, string $phase = 'night', string $weather = '', bool $blackout = false): string
+function art_city(int $id, string $phase = 'night', string $weather = '', bool $blackout = false, string $mark = ''): string
 {
     [$top, $mid, $low, $far, $near, $lamp, $lit, $orb] = art_sky($phase, $weather);
     [, , , , $seen, $over] = MCC_ART_WEATHER[$weather] ?? [[], 0, 0, 0, 90, ''];
@@ -184,8 +184,13 @@ function art_city(int $id, string $phase = 'night', string $weather = '', bool $
         }
     }
     $roofs = match ($over) { 'snow' => "<path d='{$d}' fill='" . art_mix('#F2F5F8', $top, $dark ? 62 : 22) . "' transform='translate(0 -7)'/>", 'ice' => "<path d='{$d}' fill='none' stroke='#E4F2FA' stroke-opacity='.6' stroke-width='3'/>", default => '' };
-    return $o . "<g>{$extra}</g>" . ($over === 'fog' || $over === 'dust' ? art_weather_banks($id, $mid, 205, '.4') : '') . "{$roofs}<path d='{$d}' fill='{$near}'/><path d='{$win}' fill='{$lamp}' opacity='.82'/>"
-        . ($over === 'fog' || $over === 'dust' ? art_weather_banks($id + 7, $low, 290, '.34') : '') . '</svg>';
+    $o .= "<g>{$extra}</g>" . ($over === 'fog' || $over === 'dust' ? art_weather_banks($id, $mid, 205, '.4') : '') . "{$roofs}<path d='{$d}' fill='{$near}'/><path d='{$win}' fill='{$lamp}' opacity='.82'/>"
+        . ($over === 'fog' || $over === 'dust' ? art_weather_banks($id + 7, $low, 290, '.34') : '');
+    if (isset(MCC_ART_MARKS[$mark])) {
+        [$shape, $light] = MCC_ART_MARKS[$mark];
+        $o .= "<g transform='translate(-160 -84) scale(1.2)'><path d='{$shape}' fill='" . ($dark ? '#34333A' : '#0B0B0E') . "' stroke='{$mid}' stroke-width='3' paint-order='stroke'/><path d='{$light}' fill='#F2CF6B'/></g>";
+    }
+    return $o . '</svg>';
 }
 
 /** Long flat banks of fog lying between the buildings. */
@@ -289,5 +294,20 @@ function art_city_url(int $city, ?string $phase = null, ?string $weather = null)
         $weather = weather_at($city)['key'];
         $out = (happening_now()['key'] ?? '') === 'blackout';
     }
-    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_hour()) . (isset(MCC_ART_WEATHER[$weather ?? '']) ? "&amp;w={$weather}" : '') . ($out ? '&amp;b=1' : '') . '&amp;v=2';
+    // a storyline can leave something standing for good: "3:clock,5:bell" (engine/mods/Living.php)
+    global $set;
+    $mark = preg_match('/(?:^|,)' . $city . ':([a-z]+)/', (string)($set['engine_living_marks'] ?? ''), $m) ? '&amp;m=' . $m[1] : '';
+    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_hour()) . (isset(MCC_ART_WEATHER[$weather ?? '']) ? "&amp;w={$weather}" : '') . ($out ? '&amp;b=1' : '') . $mark . '&amp;v=2';
 }
+
+/** What a storyline left on the skyline, drawn in front of it: [shapes, lit parts]. Feet at 420, middle at 800. */
+const MCC_ART_MARKS = [
+    'bell' => ['M752 420V250h96V420h-14V266h-68V420zM744 250l56 -44l56 44zM784 276h32l8 44h-48z', 'M794 322h12v10h-12z'],
+    'garden' => ['M640 420v-40h320v40zM676 380v-26a24 24 0 1 1 14 0v26zM760 380v-40a34 34 0 1 1 16 0v40zM850 380v-30a28 28 0 1 1 14 0v30zM918 380v-18a20 20 0 1 1 10 0v18z', 'M716 396h10v8h-10zM796 396h10v8h-10zM876 396h10v8h-10z'],
+    'clock' => ['M762 420V190h76V420zM754 190l46 -52l46 52zM797 138v-28h6v28z', 'M800 206a26 26 0 1 0 .1 0zM797 214h5v20l14 8l-3 5l-16 -10z'],
+    'ruin' => ['M650 420v-70l18 -14v24l22 -30v40l26 -8v20l30 -52v-60l20 -10v66l24 18v-30l18 22v-16l30 60h40l14 -26l22 12v54z', ''],
+    'mast' => ['M764 420L796 130h8L836 420h-10l-26 -240l-26 240zM780 330h40v6h-40zM786 260h28v6h-28zM772 390h56v6h-56z', 'M800 118a7 7 0 1 0 .1 0zM762 130a40 40 0 0 1 14 -28l4 5a34 34 0 0 0 -12 23zM838 130a40 40 0 0 0 -14 -28l-4 5a34 34 0 0 1 12 23z'],
+    'lights' => ['M600 420V300h6V420zM700 420V300h6V420zM800 420V300h6V420zM900 420V300h6V420zM1000 420V300h6V420z', 'M603 286a12 12 0 1 0 .1 0zM703 286a12 12 0 1 0 .1 0zM803 286a12 12 0 1 0 .1 0zM903 286a12 12 0 1 0 .1 0zM1003 286a12 12 0 1 0 .1 0z'],
+    'bridge' => ['M440 372H1160v14H440zM610 420V210h16V420zM974 420V210h16V420zM440 368Q560 350 618 214Q700 360 800 362T982 214Q1040 350 1160 368v5Q1036 356 982 224Q900 368 800 368T618 224Q564 356 440 373z', 'M500 362h6v6h-6zM560 362h6v6h-6zM680 362h6v6h-6zM740 362h6v6h-6zM800 362h6v6h-6zM860 362h6v6h-6zM920 362h6v6h-6zM1040 362h6v6h-6zM1100 362h6v6h-6z'],
+    'halfbridge' => ['M440 372H856l-12 6l18 3l-10 5H440zM610 420V210h16V420zM440 368Q560 350 618 214Q700 360 800 362v6Q700 366 618 224Q564 356 440 373zM780 372v-70h6v28h34v6h-34v36z', 'M783 294a6 6 0 1 0 .1 0z'],
+];

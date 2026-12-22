@@ -46,6 +46,11 @@ const MCC_PROGRESS = [
     'travel' => 'Trips to another city',
     'forecasts' => 'Days of weather called right',
     'wonders' => 'Rare weather gone out in',
+    'firms' => 'Companies opened',
+    'shifts' => 'Days worked in a company',
+    'firm_tens' => 'Weeks a company stood at ten',
+    'contracts' => 'Contracts settled',
+    'wells' => 'Wells that struck oil',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */

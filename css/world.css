@@ -63,3 +63,12 @@
 .city.as-rain{--air:rgba(38,52,68,.26)}.city.as-storm{--air:rgba(20,22,40,.4)}.city.as-fog{--air:rgba(150,156,156,.24)}.city.as-snow{--air:rgba(206,218,230,.1)}.city.as-heat{--air:rgba(224,132,54,.13)}
 .city.wx-blackfog{--air:rgba(48,40,30,.55)}.city.wx-redrain{--air:rgba(120,34,28,.3)}.city.wx-goldwind{--air:rgba(206,160,60,.3)}.city.wx-whiteout{--air:rgba(222,230,238,.34)}.city.wx-greenlights{--air:rgba(60,190,140,.12)}.city.wx-latesun{--air:rgba(6,9,20,.5)}
 .city .wx-fall{inset:0;opacity:.6}
+
+/* One card on the home page for company, coming back and the year (engine/mods/Kin.php, Year.php). */
+.kin-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;padding:16px 18px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line)}
+.kin-card>.ic{margin-top:2px;color:var(--mute)}
+.page .kin-card h4{margin:0;font-size:24px}.kin-card p{margin:2px 0 0}.kin-card .kin-do{margin-top:10px}
+.prompt-x button{min-height:40px;padding:0 4px;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-weight:400;font-size:14px;text-decoration:underline}
+@media (max-width:600px){.kin-card{grid-template-columns:auto minmax(0,1fr)}.kin-card .prompt-x{grid-column:2}}
+.scene:has(.year-sky) .scene-where{top:54px}      /* under the bunting */
+@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:34px}}

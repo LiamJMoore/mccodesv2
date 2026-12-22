@@ -87,10 +87,9 @@ function happening_now(?int $now = null): ?array
     $switch = (string)($set['engine_happening'] ?? '');
     if ($switch !== '') {                                  // staff have stopped them, or are running one themselves
         [$key, $to] = explode(':', $switch . ':0');
-        if (!isset(MCC_HAPPENINGS[$key]) || (int)$to <= $now) {
-            return null;
+        if ($key === 'off' || (int)$to > $now) {           // one that has run out hands the city back to the timetable
+            return !isset(MCC_HAPPENINGS[$key]) || (int)$to <= $now ? null : ['key' => $key, 'from' => (int)$to - MCC_HAPPENING_HOURS * 3600, 'to' => (int)$to] + MCC_HAPPENINGS[$key];
         }
-        return ['key' => $key, 'from' => (int)$to - MCC_HAPPENING_HOURS * 3600, 'to' => (int)$to] + MCC_HAPPENINGS[$key];
     }
     $slot = intdiv($now, 900);                             // windows start and end on the quarter, so an answer holds for one
     if (!array_key_exists($slot, $kept)) {
@@ -109,7 +108,8 @@ function happening_next(?int $now = null): ?array
 {
     global $set;
     $now ??= time();
-    if ((string)($set['engine_happening'] ?? '') !== '') {
+    [$key, $to] = explode(':', ($set['engine_happening'] ?? '') . ':0');
+    if ($key === 'off' || (int)$to > $now) {
         return null;
     }
     foreach (happenings_ahead(2, $now) as $h) {

@@ -111,6 +111,10 @@ function heat_add(int $userid, int $points, string $why): int
     if ($points <= 0) {
         return heat_facts($userid)['level'];
     }
+    global $ir;
+    if ((int)($ir['userid'] ?? 0) === $userid) {
+        $points = max(1, (int)round($points * living_police((int)$ir['location'], $userid)));      // how closely this city is being watched
+    }
     $before = $after = 0.0;
     heat_change($userid, function (array $row) use ($points, $why, &$before, &$after): array {
         $before = $row['points'];

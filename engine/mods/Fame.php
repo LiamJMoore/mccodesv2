@@ -68,6 +68,6 @@ function fame_top(int $limit = 20): array
         FROM `users` AS `u`
         LEFT JOIN (SELECT `userid`, SUM(CASE `stat`{$case} ELSE 0 END) AS `f` FROM `v3_progress` GROUP BY `userid`) AS `p` ON `p`.`userid` = `u`.`userid`
         LEFT JOIN (SELECT `userid`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN ({$marks}) GROUP BY `userid`) AS `a` ON `a`.`userid` = `u`.`userid`
-        WHERE `u`.`user_level` <> 0 HAVING `fame` > 0 ORDER BY `fame` DESC, `u`.`userid` LIMIT " . max(1, min($limit, 100)),
+        WHERE `u`.`user_level` <> 0" . staff_off_boards('u') . " HAVING `fame` > 0 ORDER BY `fame` DESC, `u`.`userid` LIMIT " . max(1, min($limit, 100)),
         array_merge([MCC_FAME_PER_ACHIEVEMENT], $params, $keys));
 }
