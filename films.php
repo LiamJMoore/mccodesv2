@@ -85,7 +85,7 @@ if ($film !== null) {
             . "<div class='f-acts'>" . talk_form("films.php?see={$f['id']}", (int)$f['listed'] === 1 ? "<button class='ghost'>Hide it from search engines</button>" : "<button class='ghost'>Let search engines find it</button>", ['do' => 'list', 'film' => $f['id'], 'on' => (int)$f['listed'] === 1 ? 0 : 1])
             . talk_form('films.php', "<button class='ghost'>Take it down</button>", ['do' => 'down', 'film' => $f['id']]) . '</div>';
     } else {
-        echo $in ? "<p>You are in this one. " . match (replay_faces([$userid])[$userid]) { 'name' => 'Your name and face are shown, because you allow it.', default => 'Whoever watches it sees a stand-in, not you.' } . " <a href='films.php#shown'>Change how you are shown</a></p>" : '<p>If this film should not be here, say so.</p>';
+        echo $in ? "<p>You are in this one. " . match (isset($f['masked'][$userid]) ? 'mask' : replay_faces([$userid])[$userid]) { 'mask' => 'Nobody has your name for it, so whoever watches sees a stand-in, whatever you allow elsewhere.', 'name' => 'Your name and face are shown, because you allow it.', default => 'Whoever watches it sees a stand-in, not you.' } . " <a href='films.php#shown'>Change how you are shown</a></p>" : '<p>If this film should not be here, say so.</p>';
         echo "<div class='f-acts'>" . ($in || $staff ? talk_form('films.php', "<button>Take it down</button>", ['do' => 'down', 'film' => $f['id']]) : '') . talk_form('films.php?k=' . $f['code'], "<button class='ghost'>Report it</button>", ['do' => 'report', 'film' => $f['id']]) . '</div>';
     }
     echo "<p class='f-back'><a href='films.php'>All your films</a></p></section></div>";
@@ -116,7 +116,7 @@ if ($kind !== '' && $said === '') {
             $titles .= "<label class='f-title'><input type='radio' name='title' value='{$n}'" . ($n === 0 ? ' checked' : '') . ' /><span>' . replay_html(replay_say($title, $cast)) . '</span></label>';
         }
         echo "<section class='one'><div class='f-big'>" . mb_encode_numericentity(replay_stage($f), [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8') . '</div>'
-            . talk_form('films.php', "<fieldset><legend>What is it called?</legend>{$titles}</fieldset>" . (in_array($userid, array_column($t['people'], 'maker'), true) ? "<p>It shows the name you go by at night. Yours is nowhere in it, though the weapon in your hand is.</p>" : "<label class='f-check'><input type='checkbox' name='named' value='1' checked /><span>Show my name and my face<small>Leave it out, and a stand-in plays you.</small></span></label>") . "<button type='submit' class='big'>Put it up</button><p class='quiet'>You get a link that anybody can watch without an account. The others in it are stand-ins unless they have allowed their names, and each is told, and can have it taken down.</p>", ['do' => 'make', 'kind' => $kind, 'ref' => $ref], 'f-make')
+            . talk_form('films.php', "<fieldset><legend>What is it called?</legend>{$titles}</fieldset>" . (in_array($userid, array_column($t['people'], 'maker'), true) ? "<p>It shows the name you go by at night. Yours is nowhere in it, though the weapon in your hand is.</p>" : "<label class='f-check'><input type='checkbox' name='named' value='1'" . (($t['quiet'] ?? '') === '' ? ' checked' : '') . " /><span>Show my name and my face<small>" . (($t['quiet'] ?? '') === '' ? 'Leave it out, and a stand-in plays you.' : e($t['quiet'])) . '</small></span></label>') . "<button type='submit' class='big'>Put it up</button><p class='quiet'>You get a link that anybody can watch without an account. The others in it are stand-ins unless they have allowed their names, and each is told, and can have it taken down.</p>", ['do' => 'make', 'kind' => $kind, 'ref' => $ref], 'f-make')
             . "<p class='f-back'><a href='films.php'>All your films</a></p></section>";
     }
     echo '</div>';
@@ -125,12 +125,15 @@ if ($kind !== '' && $said === '') {
 }
 
 // ---- the room
-$rows = $db->all("SELECT * FROM `v4_replays` WHERE `maker` = ? AND `down` = '' ORDER BY `id` DESC LIMIT " . MCC_REPLAY_KEPT, [$userid]);
+$all = $db->all("(SELECT * FROM `v4_replays` WHERE `maker` = ? AND `down` = '' ORDER BY `id` DESC LIMIT " . MCC_REPLAY_KEPT . ") UNION ALL (SELECT `r`.* FROM `v4_replay_people` AS `p` INNER JOIN `v4_replays` AS `r` ON `r`.`id` = `p`.`replay` AND `r`.`down` = '' AND `r`.`maker` <> ? WHERE `p`.`userid` = ? ORDER BY `r`.`id` DESC LIMIT 12)", [$userid, $userid, $userid]);
+$rows = array_values(array_filter($all, fn (array $r): bool => (int)$r['maker'] === $userid));
+$others = array_values(array_filter($all, fn (array $r): bool => (int)$r['maker'] !== $userid));
+usort($rows, fn (array $a, array $b): int => (int)$b['id'] <=> (int)$a['id']);           // a union keeps no order
+usort($others, fn (array $a, array $b): int => (int)$b['id'] <=> (int)$a['id']);
 $have = [];
 foreach ($rows as $r) {
     $have["{$r['kind']}:{$r['ref']}"] = true;
 }
-$others = $db->all("SELECT `r`.* FROM `v4_replay_people` AS `p` INNER JOIN `v4_replays` AS `r` ON `r`.`id` = `p`.`replay` AND `r`.`down` = '' AND `r`.`maker` <> ? WHERE `p`.`userid` = ? ORDER BY `r`.`id` DESC LIMIT 12", [$userid, $userid]);
 $could = [];
 foreach ($GLOBALS['mcc_replay_kinds'] as $k => $how) {
     foreach (isset($how['recent']) ? ($how['recent'])($userid) : [] as [$n, $words, $at]) {
@@ -141,7 +144,7 @@ foreach ($GLOBALS['mcc_replay_kinds'] as $k => $how) {
 }
 rsort($could);
 $films = replay_films([...$rows, ...$others]);
-echo "<p class='lede'>A fight, a race, a night in a museum: put it behind a link, and anybody can watch it. They do not need an account.</p>";
+echo "<h3>Films</h3><p class='lede'>A fight, a race, a night in a museum: put it behind a link, and anybody can watch it. They do not need an account.</p>";
 if ($rows) {
     echo "<h4>Yours</h4><ul class='f-list'>" . implode('', array_map(fn (array $f): string => $tile($f, true), array_slice($films, 0, count($rows)))) . '</ul>';
 }

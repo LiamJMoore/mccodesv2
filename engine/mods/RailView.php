@@ -451,6 +451,9 @@ function rail_report_html(array $t, array $b, int $userid, bool $staff): string
     }
     $o .= !$tell ? '</div>' : "<div class='rl-both'><div><h5>The guards had</h5><ul>{$men}<li>" . (ucfirst(implode(', ', array_map(fn (string $k): string => lcfirst(MCC_RAIL_WARES[$k][0]), $s['gk']))) ?: 'Nothing else') . '</li></ul></div><div><h5>The robbers had</h5><ul><li>' . e(MCC_RAIL_HOWS[$b['plan']['how']][0]) . '</li><li>' . (ucfirst(implode(', ', array_map(fn (string $k): string => lcfirst(MCC_RAIL_KIT[$k][0]), $s['rk']))) ?: 'Bare hands') . '</li></ul></div></div></div>';
     $o .= '<h4>Minute by minute' . ($mine ? ', as you saw it' : ($side === 'g' ? ', from your side' : ', from the road')) . '</h4>' . rail_log_html($s, $mine ? 'r' : ($side === 'g' ? 'g' : 'p'));
+    if ($mine || $side === 'g') {
+        $o .= $t['done'] ? '<p>' . replay_link('train', $b['id'], 'Make a film') . '</p>' : "<p class='quiet'>You can make a film of it when the train is in.</p>";
+    }
     return $o;
 }
 

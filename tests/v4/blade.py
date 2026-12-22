@@ -156,13 +156,13 @@ def people(srv, s):
     check(r["go"] is None and r["start"][0] == r["start"][1] and r["start"][2] == 2, "a trap that is right finds the target awake", r["start"])
     check(r["c"] == 1000000 - -(-held * 15 // 100) and r["held"] == 0, "a contract that fails gives the client the price back, less the fee", r["c"])
     check(any("player1" in x and "envelope" in x for x in r["ev"]) and not any("player3" in x for x in r["ev"]) and r["clues"] == 3, "the envelope names the client; nothing names the killer", r["ev"])
-    check(int(r["h"]["k"]) == 30 and int(r["h"]["t"]) == 0, "and the killer is the one in hospital", r["h"])
+    check(int(r["h"]["k"]) == 0 and int(r["h"]["t"]) == 0, "and neither of them is in the hospital, where anybody could read a list", r["h"])
 
     r = php("$o=[];$db->exec('DELETE FROM v4_nw_jobs');$db->exec('UPDATE v4_nw_players SET work_at=0');$db->exec('UPDATE users SET hospital=0,hp=maxhp,money=1000000');$be(2);$o['w']=nw_hire(2,3,'plain');$id=(int)$db->value('SELECT id FROM v4_nw_jobs');$be(4);nw_take(4,-1,$id);$j=nw_working(4);$j['bout']=['state'=>'won','turn'=>3,'a_hp'=>1,'d_hp'=>0];$j['study']['way']='close';$db->exec('DELETE FROM events');$j=nw_close($j,'done');nw_tell($j);"
             "$o['m']=[(int)$db->value('SELECT money FROM users WHERE userid=3'),(int)$db->value('SELECT money FROM users WHERE userid=4')-1000000,$j['price']];$o['h']=(int)$db->value('SELECT hospital FROM users WHERE userid=3');$o['ev']=$db->value('SELECT evTEXT FROM events WHERE evUSER=3');$o['wire']=$db->all('SELECT * FROM v4_wire ORDER BY id DESC LIMIT 1');$o['found']=(int)$db->value('SELECT COUNT(*) FROM v4_nw_found WHERE userid=3');$be(2);$db->exec('UPDATE users SET hospital=0 WHERE userid=3');$be(1);$o['week']=nw_out_of_reach($db->row('SELECT * FROM users WHERE userid=3'),time());return $o;")
 
     if r:
-        check(r["m"][0] == 1000000 and r["h"] == 45 and r["m"][1] == r["m"][2], "a target loses 45 minutes and not a cent, and the killer gets the price", r)
+        check(r["m"][0] == 1000000 and r["h"] == 45 and r["m"][2] * .95 <= r["m"][1] <= r["m"][2], "a target loses 45 minutes and not a cent, and the killer gets the price, give or take", r)
         check("player3" not in r["ev"] and "player1" not in r["ev"] and "player3" not in json.dumps(r["wire"]) and r["found"] == 2, "neither the target nor the news learns who, and the target has the first clue of both jobs", (r["ev"], r["wire"]))
         check(r["week"], "nobody can be sent after them again this week")
 
@@ -220,6 +220,72 @@ def wall(srv, s):
     check(r["none"] and r["back"] == r["h"] and r["open"] == 0 and r["ev"] >= 1, "the name is gone, its wearer is told and has to wait, and whoever had hired it has their money", r)
 
 
+# ---------------------------------------------------------------- what a job must not leave on whoever did it
+
+BOUT = "$go=function(int $u,string $how)use($be,$db){$be($u);$db->exec('UPDATE v4_nw_players SET work_at=0');$db->exec(\"DELETE FROM v4_nw_jobs WHERE killer=$u\");$e=nw_take($u,0,0);if($e)throw new Exception($e);$j=nw_working($u);$b=['state'=>$how==='lost'?'lost':'won','turn'=>3,'a_hp'=>$how==='lost'?0:5,'d_hp'=>$how==='lost'?5:0,'log'=>[]];$j['study']['way']='close';$j['bout']=$b;$j=nw_close($j,$how);nw_tell($j);return $j;};"
+
+
+def traces(srv, s):
+    fresh()
+    sql("UPDATE users SET money = 5000000 WHERE userid = 4")
+    r = php("$be(4);" + NAME + BOUT + "$tables=array_diff(array_column($db->all('SELECT TABLE_NAME AS t FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()'),'t'),['settings','v3_ledger']);"
+            "$look=function()use($db,$tables){$o=[];foreach($tables as $t)$o[$t]=(string)array_values(array_slice($db->row(\"CHECKSUM TABLE `$t`\"),1))[0];return $o;};$row=fn()=>$db->row('SELECT * FROM users WHERE userid=4')+$db->row('SELECT * FROM userstats WHERE userid=4');"
+            "$out=[];foreach(['done','spared','lost'] as $how){$a=$row();$t=$look();$j=$go(4,$how);$b=$row();$out[$how]=[array_keys(array_diff_assoc(array_map('strval',$b),array_map('strval',$a))),array_keys(array_diff_assoc($look(),$t)),(int)$a['money']-(int)$b['money'],(int)$db->value('SELECT work_at FROM v4_nw_players WHERE userid=4')-time(),$j['study']];}return $out;")
+    check(all(r[k][0] == ["money"] for k in r), "whatever way a job ends, nothing on the wearer moves but the cash in hand: no hospital, jail, health, experience or reason", {k: r[k][0] for k in r})
+    check(all(set(r[k][1]) <= {"users", "v4_nw_names", "v4_nw_players", "v4_nw_jobs", "v4_nw_clues"} for k in r), "no heat, medal, counter, event, wire or record is written anywhere", {k: r[k][1] for k in r})
+    check(r["lost"][2] == r["lost"][4]["bill"] > 0 and r["lost"][3] > 120000 > 80000 > r["done"][3], "a killer who loses pays a doctor and rests longer", r["lost"])
+    r = php("$db->exec('UPDATE users SET money=3 WHERE userid=4');" + BOUT + "$j=$go(4,'lost');return [(int)$db->value('SELECT money FROM users WHERE userid=4'),$j['study']['bill']];")
+    check(r == [0, 3], "or whatever they have", r)
+    b = open(os.path.join(ROOT, "engine", "mods", "Nightwork.php"), encoding="latin-1").read()
+    check(b.count("`hospital` =") == 1 and "heat_add" not in b and "progress_add" not in b, "there is one place that puts anybody in hospital, and it is the target")
+    r = php("$db->exec('UPDATE users SET money=100000000');$p=[];for($i=0;$i<14;$i++){$j=nw_job($db->row('SELECT * FROM v4_nw_jobs WHERE killer=4'));$j=['target'=>3,'client'=>2,'price'=>100000]+$j;$p[]=nw_close($j,'done')['study']['paid'];}return $p;")
+    check(len(set(r)) > 1 and min(r) >= 95000 and max(r) <= 100000, "what a contract pays is not to the cent what its client knows it to be", r)
+
+    # the wall is made up the same, whoever is behind it
+    r = php("$db->exec('DELETE FROM v4_nw_jobs');$ids=[];for($i=0;$i<16;$i++){$ids[]=$db->insert('users',['username'=>\"extra$i\",'login_name'=>\"extra$i\",'userpass'=>'x','level'=>20,'user_level'=>1,'laston'=>time(),'signedup'=>1,'location'=>1,'email'=>\"x$i@x.x\"]);}"
+            "$res=(int)$db->value('SELECT userid FROM v4_residents WHERE state=1 LIMIT 1');$kind=function($w)use($db){$n=[0,0,0];foreach(nw_lineup($w) as $p){$id=(int)$p[0];$n[$db->value('SELECT 1 FROM users_roles WHERE userid=? AND staff_role>0',[$id])!==null?2:((int)$db->value('SELECT user_level FROM users WHERE userid=?',[$id])>0?0:1)]++;}return $n;};"
+            "$many=[$kind(3),$kind($ids[0]),$kind($res)];$db->exec(\"DELETE FROM users WHERE username LIKE 'extra%'\");$few=[$kind(3),$kind($res)];return [$many,$few];")
+    check(r[0][0] == r[0][1] == r[0][2] == [12, 12, 0], "with many players about, a player's wall and a resident's have the same twelve and twelve, and no staff", r[0])
+    check(r[1][0] == r[1][1] and r[1][0][2] == 0 and sum(r[1][0]) == 24, "and the same again with only a few", r[1])
+    r = php("$be(1);$ir['level']=20;return [nw_put_on(1,nw_deal(1,0)[0],1,1,0),(int)$db->value('SELECT COUNT(*) FROM v4_nw_names WHERE userid=1')];")
+    check(isinstance(r[0], str) and r[1] == 0, "staff cannot wear a name", r)
+    sql("DELETE FROM v4_nw_names")
+    r = php("for($i=0;$i<5;$i++)nw_tick();$first=(int)$db->value('SELECT MIN(jobs) FROM v4_nw_names');$id=(int)$db->value('SELECT MAX(id) FROM v4_nw_names');$db->exec(\"UPDATE v4_nw_names SET state='out',out_at=1 WHERE id=?\",[$id]);nw_tick();$n=$db->row('SELECT jobs,rep FROM v4_nw_names ORDER BY id DESC LIMIT 1');$k=(int)$db->value('SELECT MAX(id) FROM v4_nw_names');"
+            "for($i=0;$i<60;$i++)nw_rival_works($k,time());return [$first,$k>$id,$n,(int)$db->value(\"SELECT COUNT(*) FROM v4_nw_jobs WHERE state='lost' AND name_id=?\",[$k]),(int)$db->value(\"SELECT COUNT(*) FROM v4_wire WHERE text LIKE CONCAT('%',(SELECT name FROM v4_nw_names WHERE id=?),'%')\",[$k])];")
+    check(r[0] == 3 and r[1] and int(r[2]["jobs"]) == 1 and int(r[2]["rep"]) < 10, "a new name that a resident wears turns up with one job, as a player's does", r)
+    check(r[3] > 0 and r[4] > 0, "and it fails now and then, and makes the news, as a player's does", r)
+    sql("UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_nightwork_due'")
+
+    # from a cell
+    fresh()
+    r = php(NAME + "$o=[];foreach(['jail','hospital'] as $w){$db->exec('DELETE FROM v4_nw_jobs');$db->exec(\"UPDATE users SET jail=0,hospital=0,energy=100\");$db->exec(\"UPDATE users SET $w=9 WHERE userid=2\");$o[]=nw_take(2,0,0);$db->exec(\"UPDATE users SET $w=0\");$o[]=nw_take(2,0,0)===null;$j=nw_working(2);$db->exec(\"UPDATE users SET $w=9 WHERE userid=2\");$o[]=nw_watch(2,$j['id'],1,1);$o[]=nw_ask(2,$j['id']);$o[]=nw_strike(2,$j['id'],'close');}"
+            "$o[]=(int)$db->value('SELECT energy FROM users WHERE userid=2');$db->exec('UPDATE users SET jail=0,hospital=0');return $o;")
+    check([x is True or x == "Not from where you are." for x in r[:-1]] == [True] * 10 and r[-1] == 100, "none of the work can be done from a cell or a ward, and it costs nothing to try", r)
+
+    # people who are not there any more. Each is put back afterwards
+    def without(who, code):
+        return php("$keep=$db->row('SELECT * FROM users WHERE userid=?',[" + str(who) + "]);$db->exec('DELETE FROM users WHERE userid=?',[" + str(who) + "]);try{" + code + "}finally{$db->exec('DELETE FROM users WHERE userid=?',[" + str(who) + "]);$db->insert('users',$keep);}")
+    for who, what in ((3, "target"), (4, "killer")):
+        fresh()
+        php("$be(4);" + NAME + "$be(2);nw_hire(2,3,'plain');$be(4);nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));return 1;")
+        held, before = int(one("SELECT held FROM v4_nw_jobs")), money()
+        if who == 3:
+            k = Session(srv.base)
+            k.login("player3", "playerpass3")
+        r = without(who, "nw_tick();nw_tick();return [$db->value('SELECT state FROM v4_nw_jobs WHERE target=3'),(int)$db->value('SELECT money FROM users WHERE userid=2')," + ("nw_working(4)" if who == 3 else "$db->value('SELECT state FROM v4_nw_names')") + "];")
+        check(r[0] == "off" and r[1] == before + held and r[2] in (None, "gone"), f"a deleted {what} ends the contract, once, and the client has the price back", (r, before, held))
+        sql("UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_nightwork_due'")
+    n = one("SELECT id FROM v4_nw_names WHERE state = 'gone' LIMIT 1")
+    check("Nobody goes by that" in s.get(f"/nightwork.php?n={n}")[2] and "Everybody knows already" in act(s, f"nightwork.php?n={n}", do="say", n=n, who=4), "and a deleted killer's name is nobody's: no page, and nothing to say")
+    fresh()
+    php("$be(4);" + NAME + "$be(2);nw_hire(2,3,'plain');$be(4);nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));return 1;")
+    r = without(2, "$j=nw_working(4);$j['bout']=['state'=>'lost','turn'=>3,'a_hp'=>0,'d_hp'=>5];$j['study']['way']='close';$j['study']['sprung']=true;$j=nw_close($j,'lost');nw_tell($j);return [$j['state'],$db->value('SELECT held FROM v4_nw_jobs'),implode('|',array_column($db->all('SELECT evTEXT FROM events WHERE evUSER=3'),'evTEXT')),nw_working(4)];")
+    check(r[0] == "lost" and int(r[1]) == 0 and "somebody who has left town" in r[2] and r[3] is None, "a deleted client leaves the job to be finished", r)
+    r = without(4, "$id=(int)$db->value('SELECT id FROM v4_nw_names');$db->exec(\"UPDATE v4_nw_names SET state='out',out_at=5,out_by=99999999 WHERE id=?\",[$id]);$n=nw_name($id);nw_tick();return nw_unmasked($n,array_map('nw_face',$n['lineup']));")
+    check("Said by somebody who has left town" in r, "a name put to a face stays so when whoever said it is gone", r[-300:])
+    sql("UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_nightwork_due'")
+
+
 # ---------------------------------------------------------------- films
 
 def visit(srv, path):
@@ -237,6 +303,56 @@ MAKE = """$two=fight_fighters([2,3]);$now=time();$db->exec('DELETE FROM v4_fight
 $f=['attacker'=>2,'defender'=>3,'city'=>1,'state'=>'done','turn'=>2,'a_hp'=>500,'a_max'=>1000,'a_edge'=>0,'d_hp'=>0,'d_max'=>1000,'d_edge'=>0,'tell'=>'strike','slot'=>(string)array_key_first($two[2]['kit']['weapons']),'pace'=>1,'kit'=>json_encode(['a'=>$two[2]['kit'],'d'=>$two[3]['kit']]),
 'log'=>json_encode([['turn'=>1,'side'=>'a','move'=>'strike','slot'=>'fists','result'=>'hit','damage'=>400,'left'=>600],['turn'=>1,'side'=>'d','move'=>'heavy','slot'=>'fists','result'=>'hit','damage'=>500,'left'=>500],['turn'=>2,'side'=>'a','move'=>'heavy','slot'=>'fists','result'=>'crit','damage'=>700,'left'=>0]]),'started'=>$now,'acted'=>$now,'ended'=>$now,'ending'=>'leave'];
 $f['kit']=str_replace('\\"primary\\"','\\"fists\\"',$f['kit']);$id=$db->insert('v4_fights',$f);"""
+
+
+SCORE = """$db->exec('DELETE FROM v4_replays');$db->exec('DELETE FROM v4_replay_people');$db->exec('DELETE FROM v4_replay_faces');$now=time();$job=MCC_SCORE_JOBS[1];$who=score_people();$men=[];foreach([1=>[2,'player1'],2=>[3,'Oldname'],3=>[4,'player3']] as $i=>[$u,$n])$men[$i]=['u'=>$u,'w'=>'','name'=>$n,'skill'=>[4,4,4,4],'quirk'=>''];
+$men[4]=['u'=>0,'w'=>'boxer','name'=>$who['boxer']['name'],'skill'=>$who['boxer']['points'],'quirk'=>$who['boxer']['quirk']];$plan=score_suggest($job,array_map(fn($m)=>$m['skill'],$men),['uniform','key'],false,null,[1,2]);foreach($men as $i=>$m)$men[$i]=$m+$plan[$i];
+$n=score_night($job,$men,['uniform','key'],'',0,'');for($g=0;!$n['done']&&$g<400;$g++){if(!$n['asks']){score_step($n);continue;}score_answer($n,score_standing($n,$n['asks'][0],'hide'));}$n['log'][]=[5,'Oldname is out of the window.','good'];
+$sid=$db->insert('v4_scores',['job'=>$job,'leader'=>2,'city'=>1,'state'=>'done','prep'=>'{}','night'=>json_encode($n),'result'=>json_encode(['total'=>9,'grade'=>4,'players'=>[],'people'=>[],'crown'=>false,'dropped'=>0,'first'=>false]),'created'=>$now,'touched'=>$now,'ended'=>$now]);
+foreach($men as $i=>$m)$db->insert('v4_score_crew',['score'=>$sid,'slot'=>$i,'userid'=>$m['u'],'who'=>$m['w'],'joined'=>$now]);"""
+
+TRAIN = """foreach(['trains','bands','crew'] as $x)$db->exec("DELETE FROM v4_rail_$x");$db->exec('DELETE FROM v4_replays');$db->exec('DELETE FROM v4_replay_faces');$db->exec("UPDATE users SET username='Robin' WHERE userid=3");
+$n=rail_slot()-4;$t=rail_times($n);$g=['men'=>['e'=>1,'r'=>1,1=>1,2=>1,3=>2,4=>1,5=>0],'real'=>3,'strong'=>4,'story'=>2,'kit'=>['tele'],'alarm'=>'gather','look'=>1];$b=['place'=>'bridge','how'=>'flag','door'=>1,'kit'=>['powder','torch'],'aims'=>[3,4],'style'=>'quick','spare'=>1];
+$r=rail_run($g,$b,['cargo'=>$t['cargo'],'left'=>100,'hands'=>5,'down'=>0,'fog'=>false]);for($j=0;$j<30&&$r['over']==='';$j++)rail_minute($r,rail_think_robber($r,$b),rail_think_guard($r,$g));$r['log'][]=['m'=>1,'k'=>'zz','t'=>'ZZSECRET one of ours is hurt.'];
+$db->insert('v4_rail_trains',['n'=>$n,'state'=>'out','captain'=>2,'plan'=>json_encode($g),'result'=>json_encode(['kept'=>50,'late'=>0,'tried'=>1,'players'=>[2=>['fee'=>1,'bond'=>1,'bonus'=>0,'exp'=>1,'lost'=>0]]]),'fate'=>1]);
+$id=$db->insert('v4_rail_bands',['train'=>$n,'spot'=>'bridge','place'=>'bridge','leader'=>3,'name'=>'','plan'=>json_encode($b),'looks'=>'{}','state'=>'done','run'=>json_encode($r),'starts'=>$t['spots']['bridge']['at'],'named'=>0,'result'=>json_encode(['players'=>[],'home'=>$r['bag']]),'ended'=>time()]);
+foreach([[2,'g',0],[3,'r',$id]] as [$u,$side,$band])$db->insert('v4_rail_crew',['train'=>$n,'userid'=>$u,'side'=>$side,'band'=>$band,'level'=>20,'joined'=>1]);"""
+
+
+def trains(srv, s):
+    r = php(TRAIN + "$o=[$id,replay_make(2,'train',$id,0,true)];$db->exec(\"UPDATE v4_rail_trains SET state='done'\");$o[]=replay_make(4,'train',$id,0,true);replay_face_set(3,'name');$f=replay_make(2,'train',$id,0,true);$o[]=is_array($f)?[$f['code'],$f['data'],$db->all('SELECT userid FROM v4_replay_people WHERE replay=?',[$f['id']])]:$f;$g=replay_make(3,'train',$id,0,false);$o[]=is_array($g)?[$g['code'],$g['data']]:$g;return $o;")
+    check(isinstance(r[1], str), "there is no film of a train that is not in yet", r[1])
+    check(isinstance(r[2], str), "nor for somebody who was not on it", r[2])
+    page = visit(srv, f"/replay.php?k={r[3][0]}")[2].decode("latin-1")
+    check("player1" in page and "Persons unknown" in page and "Robin" not in page and "Robin" not in r[3][1] and [int(p["userid"]) for p in r[3][2]] == [2], "the guards' film never says who a band were that nobody has named, even to somebody who allows it elsewhere", r[3][2])
+    check("ZZSECRET" not in r[3][1] + r[4][1], "only what the public account said is in one")
+    own = visit(srv, f"/replay.php?k={r[4][0]}")[2].decode("latin-1")
+    check("Robin" not in own and "player1" not in own, "their own film does not name them unless they ask", own[:200])
+    code, _, img = visit(srv, f"/replay.php?k={r[3][0]}&poster=1")
+    check(code == 200 and img[:3] == b"\xff\xd8\xff" and len(img) > 15000, "and there is a poster of the train", (code, len(img)))
+
+
+def drafts(srv, s):
+    r = php("""$db->exec('DELETE FROM v4_replays');$db->exec('DELETE FROM v4_draft_runs');$db->exec('DELETE FROM v4_replay_faces');$db->exec("UPDATE users SET username='Robin' WHERE userid=3");$db->exec('UPDATE users SET jail=0,hospital=0');
+$run=function(int $u,int $id,string $moves)use($db){$e=drafts_enter($u,$id);if($e)throw new Exception($e);$no=(int)$db->value('SELECT no FROM v4_draft_runs WHERE userid=?',[$u]);$n=0;foreach(str_split($moves,8) as $m){$r=drafts_send($u,$no,$n,$m);$n+=count($r['steps']);if($r['st']!=='on')break;}return $no;};
+$d=$db->row("SELECT * FROM v4_drafts WHERE state='out' AND proof<>'' ORDER BY id LIMIT 1");$db->exec("DELETE FROM v4_drafts WHERE userid=3");$id=$db->insert('v4_drafts',['userid'=>3,'name'=>'Rude Player Words','note'=>'more words','plan'=>$d['plan'],'hash'=>md5('blade'),'state'=>'out','proof'=>$d['proof'],'made'=>1,'out_at'=>1]);
+$no=$run(2,$id,$d['proof']);$o=['proof'=>$d['proof'],'state'=>$db->value('SELECT state FROM v4_draft_runs WHERE no=?',[$no]),'no'=>$no];$o['other']=replay_make(4,'draft',$no,0,true);$f=replay_make(2,'draft',$no,0,true);$o['film']=is_array($f)?$f['data']:$f;$o['code']=is_array($f)?$f['code']:'';$o['shown']=is_array($f)?json_encode(replay_films([$f])[0]['show']):'';
+$plan=drafts_plan(drafts_get($id));for($i=0;$i<4000;$i++){$m='';$t=draft_begin($plan);while($t['st']==='on'&&!$t['loot']&&strlen($m)<60){$c='NESWNN.'[random_int(0,6)];if(draft_move($plan,$t,$c))$m.=$c;}if($t['st']==='caught'&&$t['by']>=0&&!$t['loot']&&strlen($m)>9)break;}
+$no=$run(4,$id,$m);$g=replay_make(4,'draft',$no,0,true);$o['caught']=[$db->value('SELECT state FROM v4_draft_runs WHERE userid=4'),is_array($g)?json_decode($g['data'],true)['show']:$g,strlen($m)];
+$db->exec("UPDATE v4_drafts SET state='down' WHERE id=?",[$id]);$o['down']=replay_make(3,'draft',$no,0,true);$db->exec("UPDATE v4_drafts SET state='draft' WHERE id=?",[$id]);$o['desk']=replay_look(2,'draft',$o['no']);$db->exec("UPDATE v4_drafts SET state='out' WHERE id=?",[$id]);return $o;""")
+    check(r["state"] == "out" and r["code"] != "", "somebody who got out of the Drafting Room can film it", r["film"][:300])
+    check(isinstance(r["other"], str), "and only they can")
+    show = json.loads(r["film"])["show"]
+    text = json.dumps({k: v for k, v in show.items() if k != "map"})
+    check(r["proof"] not in text and not re.search(r"[NESW.]{6,}", text) and not show["clip"], "a night that worked says nothing of the way through: no moves, no squares, no last steps", text[:500])
+    check(not re.search(r"trap|\bkey\b|switch|coin|lock", text, re.I), "nor of what is hidden in there", re.findall(r".{30}(?:trap|key|switch|coin|lock).{30}", text, re.I)[:3])
+    page = visit(srv, f"/replay.php?k={r['code']}")[2].decode("latin-1")
+    check("Rude Player" not in page and "more words" not in page and "Robin" not in page and "rubbed out" in page, "what a player called the job, and who drew it, are not in it")
+    state, show, n = r["caught"]
+    check(state == "caught" and isinstance(show, dict) and 0 < len(show["clip"]) <= 6 < n, "of a night that went wrong, before the vault, there are the last steps and no more", (state, str(show)[:400]))
+    check(isinstance(r["desk"], str), "a job that is not up has no films", r["desk"])
+    b = php(f"$r=$db->row('SELECT * FROM v4_draft_runs WHERE userid=2');$be(2);$d=drafts_get((int)$r['design']);return drafts_ending($r,$d,['loot'=>1,'nerve'=>1,'at'=>0],false,2);")
+    check(f"films.php?make=draft&amp;ref={r['no']}" in b, "the button is where the night ends", b[-300:])
 
 
 def films(srv, s):
@@ -294,6 +410,34 @@ def films(srv, s):
     act(a, "films.php", do="down", film=fid)
     check(one(f"SELECT down FROM v4_replays WHERE id = {fid}") == "staff", "staff can take a film down")
 
+    # up, down and up again
+    sql("DELETE FROM v4_replays")
+    sql("DELETE FROM v4_replay_people")
+    sql("DELETE FROM events")
+    ref = php(MAKE + "return $id;")
+    told = "(int)$db->value(\"SELECT COUNT(*) FROM events WHERE evUSER=3 AND evTEXT LIKE '%There is a film%'\")"
+    r = php(f"$o=[];$f=replay_make(2,'fight',{ref},0,false);$o[]={told};replay_down($f['id'],'maker');$o[]=replay_make(2,'fight',{ref},0,false);$db->exec('UPDATE v4_replays SET made=made-90000');$g=replay_make(2,'fight',{ref},0,false);$o[]=is_array($g)&&$g['id']!==$f['id'];$o[]={told};$o[]=$db->value(\"SELECT COUNT(*) FROM events WHERE evUSER=3 AND evTEXT LIKE '%see=\".$g['id'].\"%'\");replay_down($g['id'],'them');$db->exec('UPDATE v4_replays SET made=made-90000');$o[]=replay_make(2,'fight',{ref},0,false);return $o;")
+    check(r[0] == 1 and isinstance(r[1], str) and r[2] is True and r[3] == 2 and int(r[4]) == 1, "a film can be put up again a day later, and the others in it are told again, where it is now", r)
+    check(isinstance(r[5], str) and "stays down" in r[5], "but not once one of them has had it taken down", r)
+
+    # a score, told in the names of that night
+    r = php(SCORE + "$o=[];$db->exec(\"UPDATE users SET username='Newname' WHERE userid=3\");$f=replay_make(2,'score',$sid,0,true);if(is_string($f))return $f;$o[]=$f['code'];$o[]=str_contains($f['data'],'Oldname')||str_contains($f['data'],'Newname');"
+            "$g=replay_make(4,'score',$sid,0,true);$o[]=is_array($g);replay_down($f['id'],'them');$db->exec('DELETE FROM v4_replays WHERE maker=4');$o[]=replay_make(4,'score',$sid,0,true);return $o;")
+    page = visit(srv, f"/replay.php?k={r[0]}")
+    check(r[1] is False, "after a rename, a film of a score has neither the old name in it nor the new", r)
+    check(r[2] is True and isinstance(r[3], str) and "stays down" in r[3], "taken down by somebody in it, the same night cannot go up from another of the crew", r)
+    r = php(SCORE + "$keep=$db->row('SELECT * FROM users WHERE userid=3');$db->exec('DELETE FROM users WHERE userid=3');try{$f=replay_make(2,'score',$sid,0,true);$x=is_array($f)?json_encode(replay_films([$f])):'';return [is_array($f),str_contains($x,'Oldname'),str_contains($x,'player1')];}finally{$db->insert('users',$keep);}")
+    check(r == [True, False, True], "nor is a deleted player's name in one", r)
+    r = php("$GLOBALS['mcc_replay_kinds']['leak']=['name'=>'A leak','take'=>fn(int $u,int $ref):array=>['people'=>[['u'=>2],['u'=>3,'was'=>['Longago']]],'titles'=>[$ref===1?'Newname was here':'{0}'],'where'=>$ref===2?'At Newname&#039;s':'x','data'=>['a'=>[['b'=>$ref===3?'then LONGAGO, or Longago.':($ref===4?'Newnamed':'fine')]]]]];$db->exec(\"UPDATE users SET username='Newname' WHERE userid=3\");$o=[];foreach([1,2,3,4] as $n)$o[]=is_array(replay_make(2,'leak',$n,0,true));$db->exec('DELETE FROM v4_replays');return $o;")
+    check(r == [False, False, False, True], "no film of any kind goes up with a name in its words that has not been agreed to", r)
+
+    trains(srv, s)
+    drafts(srv, s)
+
+    b = s.get("/films.php")[2]
+    n = re.search(r"(\d+) queries", b)
+    check("<h3>Films</h3>" in b and (n is None or int(n.group(1)) <= 24), "the projection room has its title, and asks the database little", n and n.group(0))
+
     # a night's work, whose maker is a secret
     r = php("$be(2);" + NAME + "$db->exec('UPDATE v4_nw_players SET work_at=0');nw_take(2,0,0);$j=nw_working(2);nw_strike(2,$j['id'],'close');$j=nw_working(2);$b=$j['bout'];$b['log']=[['turn'=>1,'side'=>'a','move'=>'strike','slot'=>$b['slot'],'result'=>'hit','damage'=>5,'left'=>0]];$b['turn']=1;$b['d_hp']=0;$b['state']='won';nw_close(['bout'=>$b]+$j,'done');$r=replay_make(2,'job',$j['id'],0,true);return [is_string($r)?$r:$r['code'],$n,replay_look(4,'job',$j['id'])];")
     page = visit(srv, f"/replay.php?k={r[0]}")[2].decode("latin-1")
@@ -320,7 +464,7 @@ def main():
         s = Session(srv.base)
         check(s.login("player1", "playerpass1")[0], "player1 logs in")
         s.get("/index.php")
-        for step in (work, people, wall, films):
+        for step in (work, people, wall, traces, films):
             try:
                 step(srv, s)
             except Exception as e:                    # noqa: BLE001

@@ -117,7 +117,7 @@ if ($side === 'g' && !$t['done'] && time() < $t['dep']) {
     echo rail_offer_html($t, $ir, $token, $me);
 } elseif ($t['done'] && isset($t['result']['players'][$userid])) {
     $p = $t['result']['players'][$userid];
-    echo "<section class='rl-desk'><h4>The company's account of it</h4><p>It came in with {$t['left']}% of what it carried" . ($t['late'] >= 60 ? ', ' . intdiv($t['late'], 60) . ' minutes late' : '') . '. Fee ' . money_formatter($p['fee']) . ($p['bonus'] > 0 ? ', and ' . money_formatter($p['bonus']) . ' for the trouble' : '') . '. Your bond came back' . ($p['lost'] > 0 ? ' less ' . money_formatter($p['lost']) : ' whole') . '.</p></section>';
+    echo "<section class='rl-desk'><h4>The company's account of it</h4><p>It came in with {$t['left']}% of what it carried" . ($t['late'] >= 60 ? ', ' . intdiv($t['late'], 60) . ' minutes late' : '') . '. Fee ' . money_formatter($p['fee']) . ($p['bonus'] > 0 ? ', and ' . money_formatter($p['bonus']) . ' for the trouble' : '') . '. Your bond came back' . ($p['lost'] > 0 ? ' less ' . money_formatter($p['lost']) : ' whole') . '.</p>' . implode('', array_map(fn (array $b): string => replay_link('train', $b['id'], 'Make a film of ' . e($t['spots'][$b['place']]['name'])) . ' ', array_filter($t['bands'], fn (array $b): bool => $b['state'] === 'done'))) . '</section>';
 }
 echo rail_board_html($all, $n, $me);
 $w = rail_where($t, time());

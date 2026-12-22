@@ -29,11 +29,14 @@ function nw_lineup(int $wearer): array
 {
     global $db;
     $now = time();
-    // players who are about, then residents, so that a name worn by either looks the same from outside
-    $ids = array_column($db->all("SELECT `userid` FROM `users` AS `u` WHERE `user_level` > 0 AND `level` >= ? AND `laston` > ? AND `userid` <> ? AND `fedjail` = 0 AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `r` WHERE `r`.`userid` = `u`.`userid` AND `r`.`staff_role` > 0)
-        ORDER BY RAND() LIMIT 11", [MCC_NW_LEVEL, $now - 7 * 86400, $wearer]), 'userid');
-    $rest = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `userid` <> ? ORDER BY RAND() LIMIT ' . (MCC_NW_WALL - 1 - count($ids)), [$wearer]), 'userid');
-    $ids = [$wearer, ...array_map('intval', $ids), ...array_map('intval', $rest)];
+    // twelve players who are about, or all there are, and residents for the rest. The wearer is one of the twelve or one of the rest, so that the wall
+    // is made up the same whoever it is. No staff: they may not wear a name, so a face known to be staff would be one the less
+    $others = array_map('intval', array_column($db->all("SELECT `userid` FROM `users` AS `u` WHERE `user_level` > 0 AND `level` >= ? AND `laston` > ? AND `userid` <> ? AND `fedjail` = 0 AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `r` WHERE `r`.`userid` = `u`.`userid` AND `r`.`staff_role` > 0)
+        ORDER BY RAND() LIMIT 12", [MCC_NW_LEVEL, $now - 7 * 86400, $wearer]), 'userid'));
+    $player = (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$wearer], 0) > 0 ? 1 : 0;
+    $others = array_slice($others, 0, 12 - $player);
+    $rest = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `userid` <> ? ORDER BY RAND() LIMIT ' . (MCC_NW_WALL - 1 - count($others)), [$wearer]), 'userid');
+    $ids = [$wearer, ...$others, ...array_map('intval', $rest)];
     if (count($ids) < MCC_NW_WALL) {                     // a small town: the characters everybody knows make up the number
         $ids = [...$ids, ...array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `user_level` = 0 AND `userid` NOT IN (' . implode(',', $ids) . ') ORDER BY RAND() LIMIT ' . (MCC_NW_WALL - count($ids))), 'userid'))];
     }

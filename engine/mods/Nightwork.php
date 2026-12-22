@@ -14,6 +14,10 @@ declare(strict_types=1);
  * within the week, anybody who may share a household or a device with the client or the killer. A target is always told, at
  * least MCC_NW_NOTICE before anything can happen. What they stand to lose is MCC_NW_STAY minutes in hospital: no money.
  *
+ * NOTHING SHOWS ON WHOEVER WEARS THE NAME. A killer who loses is not in the hospital or the jail, where anybody could read the list: they pay a doctor
+ * who keeps no books, and rest longer. Their health, heat, record, medals and the news do not move either. All a job leaves is the clues. The pay for a
+ * player's contract is a few percent short of the price, by chance, because cash in hand is on a public list and the price is known to whoever put it up.
+ *
  * MONEY, in percent of an ordinary day at the level in question (phone_day()). The city's work pays 2, 3 or 4, up to a fifth
  * more for a name with a reputation, and a name works once in MCC_NW_REST. By simulation (tools/dev/nightwork_sim.php) somebody who
  * plans gets 9 jobs in 10 done, 2.8% of a day; somebody who does not, half of them and 1.5%. Unmasking somebody pays 4 at most once in three days.
@@ -36,7 +40,8 @@ const MCC_NW_FEE = 15;                     // percent on top of the price, burne
 const MCC_NW_BROKER = 20;                  // percent out of the price, burned
 const MCC_NW_BUYBACK = 130;                // percent of the price that it costs the target to have it called off, burned
 const MCC_NW_STAY = 45;                    // minutes in hospital for the target
-const MCC_NW_STAY_LOST = 30;               // and for a killer who loses
+const MCC_NW_REST_LOST = 36 * 3600;        // before a killer who lost can work again, and what they pay a doctor who keeps no books, in percent of a day
+const MCC_NW_DOCTOR = 1;
 const MCC_NW_START = .95;                  // share of their health a target has when you know nothing; 15 points less for the place, for the hour, and 8 for a way that suits
 const MCC_NW_ROUNDS = 6;                   // and then somebody has called a constable
 const MCC_NW_WATCHES = 6;                  // for one contract
@@ -46,6 +51,7 @@ const MCC_NW_NEW_NAME = 3 * 86400;         // after being unmasked, before the n
 const MCC_NW_RIVALS = 4;                   // names worn by residents, at any time
 const MCC_NW_RANKS = [[0, 'Nobody yet'], [15, 'Heard of'], [50, 'Asked for'], [120, 'Paid in advance'], [240, 'Not said aloud']];
 const MCC_NW_SPOTS = ['docks' => 'the docks', 'market' => 'the market', 'downtown' => 'downtown', 'strip' => 'the Strip', 'back' => 'the back streets', 'yard' => 'the freight yard'];
+const MCC_NW_SHUT_IN = 'Not from where you are.';
 const MCC_NW_HOURS = ['morning', 'afternoon', 'evening', 'small hours'];
 /** Ways of going about it: name, line, what it is good against and bad against, what gets noticed most, in clue kinds. */
 const MCC_NW_WAYS = [
@@ -127,6 +133,9 @@ function nw_put_on(int $userid, string $name, int $card, int $mark, int $deal): 
     }
     if (!in_array($name, nw_deal($userid, $deal), true) || !isset(MCC_NW_CARDS[$card], MCC_NW_MARKS[$mark])) {
         return 'Somebody else goes by that already. Pick again.';
+    }
+    if (nw_staff($userid)) {
+        return 'Not with your other job. Whoever looks after the city cannot also hide in it.';
     }
     $lineup = nw_lineup($userid);
     if (count($lineup) < MCC_NW_WALL_MIN) {
@@ -248,6 +257,12 @@ function nw_strangers(int $a, int $b): bool
 }
 
 /** Why this person cannot be a target now, in words that say nothing private, or null. $u is their row of `users`. */
+function nw_staff(int $userid): bool
+{
+    global $db;
+    return $db->value('SELECT 1 FROM `users_roles` WHERE `userid` = ? AND `staff_role` > 0 LIMIT 1', [$userid]) !== null;
+}
+
 function nw_out_of_reach(array $u, int $now): ?string
 {
     global $db;
@@ -259,7 +274,7 @@ function nw_out_of_reach(array $u, int $now): ?string
     if ((int)$u['level'] < MCC_NW_LEVEL || (!$resident && ((int)$u['signedup'] > $now - MCC_NW_NEW_DAYS * 86400))) {
         return 'They are new in town. Nobody will take that.';
     }
-    if (!$resident && ((int)$u['laston'] < $now - MCC_NW_AWAY || $db->value('SELECT 1 FROM `users_roles` WHERE `userid` = ? AND `staff_role` > 0 LIMIT 1', [$id]) !== null)) {
+    if (!$resident && ((int)$u['laston'] < $now - MCC_NW_AWAY || nw_staff($id))) {
         return 'Nobody will take that one on.';
     }
     if ($db->value("SELECT 1 FROM `v4_nw_jobs` WHERE `target` = ? AND (`state` IN ('open', 'work', 'bout') OR (`state` IN ('done', 'lost', 'off') AND `ended` > ?)) LIMIT 1", [$id, $now - MCC_NW_AGAIN]) !== null) {
@@ -328,6 +343,9 @@ function nw_take(int $userid, int $slot, int $id): ?string
         $now = time();
         $rows = array_column($db->all('SELECT * FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$userid, $target]), null, 'userid');
         $u = $rows[$userid];
+        if ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0) {
+            return MCC_NW_SHUT_IN;
+        }
         $me = nw_me($userid, true);
         if ($me['name'] === null) {
             return 'They do not deal with people who have no name.';
@@ -383,10 +401,13 @@ function nw_watch(int $userid, int $job, int $spot, int $hour): ?string
     $tell = 0;
     $why = $db->transaction(function () use ($db, $userid, $job, $spot, $hour, &$tell): ?string {
         $tell = 0;
-        $u = $db->row('SELECT `location`, `maxenergy` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $u = $db->row('SELECT `location`, `maxenergy`, `hospital`, `jail` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $j = nw_working($userid, true);
         if ($j === null || $j['id'] !== $job || $j['state'] !== 'work' || !isset(array_keys(MCC_NW_SPOTS)[$spot], MCC_NW_HOURS[$hour])) {
             return 'There is nothing to watch.';
+        }
+        if ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0) {
+            return MCC_NW_SHUT_IN;
         }
         if ((int)$u['location'] !== $j['city']) {
             return 'They are in ' . e(city_name($j['city'])) . '. You are not.';
@@ -422,10 +443,13 @@ function nw_ask(int $userid, int $job): ?string
 {
     global $db;
     return $db->transaction(function () use ($db, $userid, $job): ?string {
-        $u = $db->row('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $u = $db->row('SELECT `level`, `hospital`, `jail` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $j = nw_working($userid, true);
         if ($j === null || $j['id'] !== $job || $j['state'] !== 'work' || $j['study']['facts']) {
             return 'There is nothing more to hear.';
+        }
+        if ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0) {
+            return MCC_NW_SHUT_IN;
         }
         if (!wallet_take($userid, 'money', nw_price((int)$u['level'], .3))) {
             return 'Nobody talks for nothing.';
@@ -499,7 +523,7 @@ function nw_strike(int $userid, int $job, string $way): ?string
             return 'There is nothing to do.';
         }
         if ($me['hospital'] > 0 || $me['jail'] > 0) {
-            return 'Not in your condition.';
+            return MCC_NW_SHUT_IN;
         }
         if ((int)$me['location'] !== $j['city']) {
             return 'They are in ' . e(city_name($j['city'])) . '. You are not.';
@@ -604,12 +628,14 @@ function nw_close(array $j, string $state): array
     $f = $j['bout'] ?? ['turn' => 0];
     $rep = ['done' => $j['target'] > 0 ? 14 : 6 + 2 * ($j['truth']['grade'] ?? 0), 'spared' => 4, 'lost' => -4][$state];
     $db->exec('UPDATE `v4_nw_names` SET `rep` = GREATEST(0, `rep` + ?), `jobs` = `jobs` + ? WHERE `id` = ?', [$rep, $state === 'lost' ? 0 : 1, $j['name_id']]);
-    $paid = $state === 'done' ? $j['price'] : ($state === 'spared' ? intdiv($j['price'] * 6, 10) : 0);
+    $paid = $state === 'done' ? $j['price'] - ($j['target'] > 0 ? random_int(0, intdiv($j['price'], 20)) : 0) : ($state === 'spared' ? intdiv($j['price'] * 6, 10) : 0);
     if ($j['killer'] > 0) {
-        $db->exec('INSERT INTO `v4_nw_players` (`userid`, `work_at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `work_at` = VALUES(`work_at`)', [$j['killer'], $now + MCC_NW_REST]);
+        $db->exec('INSERT INTO `v4_nw_players` (`userid`, `work_at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `work_at` = VALUES(`work_at`)', [$j['killer'], $now + ($state === 'lost' ? MCC_NW_REST_LOST : MCC_NW_REST)]);
         $paid > 0 && wallet_give($j['killer'], 'money', $paid);
         if (($f['state'] ?? '') === 'lost') {
-            $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hp` = GREATEST(1, `maxhp` DIV 4), `hospreason` = ? WHERE `userid` = ?", [MCC_NW_STAY_LOST, ['Fell down some stairs', 'Walked into a door', 'Lost a fight, will not say who with', 'Slipped on the ice', 'Hit by a tram, slowly'][random_int(0, 4)], $j['killer']]);
+            $u = $db->row('SELECT `level`, `money` FROM `users` WHERE `userid` = ?', [$j['killer']]);
+            $j['study']['bill'] = $u === null ? 0 : max(0, min((int)$u['money'], nw_price((int)$u['level'], MCC_NW_DOCTOR)));
+            $j['study']['bill'] > 0 && wallet_take($j['killer'], 'money', $j['study']['bill']);
         }
     }
     if ($state === 'lost' && $j['held'] > 0 && $j['client'] > 0) {
@@ -649,13 +675,21 @@ function nw_tell(array $j): void
         wire_post('crime', 0, resident_plain($them['username']) . ' was found at the kerb in ' . city_name($j['city']) . ', holding ' . MCC_NW_MARKS[$name['mark']][0] . ". People say {$name['name']}", $j['city']);
     } elseif ($them !== null && $j['state'] === 'lost') {
         $sprung = !empty($j['study']['sprung']);
-        $client = $sprung ? (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$j['client']], '') : '';
+        $client = $sprung ? (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$j['client']], 'somebody who has left town') : '';
         $real && event_add($j['target'], ($sprung ? "They walked straight into it. They dropped the envelope as they ran, and it has a name on it: <b>" . e($client) . '</b>.' : "Somebody came for you, and it went badly for them.") . " They go by {$who}.{$by}See what they left behind</a>");
         event_add($j['client'], "It did not come off. {$who} sends your " . money_formatter((int)($j['held'] ?? 0)) . ' back, less the fee.');
-    } elseif ($them === null && $name['rep'] >= MCC_NW_RANKS[2][0] && $j['state'] === 'done') {
-        wire_post('crime', 0, MCC_NW_FIGURES[$j['figure']][0] . ', who ' . MCC_NW_FIGURES[$j['figure']][1] . ', is in hospital. They are saying ' . $name['name'], $j['city']);
+    } elseif ($j['target'] === 0 && $j['state'] === 'done') {
+        nw_in_print($name, $j['figure'], $j['city']);
     }
     // no heat and no counter for the killer: both can make the news or show on a profile, a minute after the job did
+}
+
+/** The city's own work makes the news once a name is known, whoever wears it. */
+function nw_in_print(array $name, int $figure, int $city): void
+{
+    if ($name['rep'] >= MCC_NW_RANKS[2][0]) {
+        wire_post('crime', 0, MCC_NW_FIGURES[$figure][0] . ', who ' . MCC_NW_FIGURES[$figure][1] . ', is in hospital. They are saying ' . $name['name'], $city);
+    }
 }
 
 /** Give it up. The client of a player's contract gets it all back but the fee. */
@@ -778,20 +812,24 @@ function nw_tick(?int $now = null): void
     try {
         setting_put('engine_nightwork_due', (string)($now + 900));
         // time is up
-        foreach ($db->all("SELECT `id`, `client` FROM `v4_nw_jobs` WHERE `state` IN ('open', 'work', 'bout', 'choose') AND `until` < ? ORDER BY `id` LIMIT 40", [$now]) as $r) {
-            $j = $db->transaction(function () use ($db, $r, $now): ?array {
+        $lost = "((`j`.`target` > 0 AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`userid` = `j`.`target`)) OR (`j`.`killer` > 0 AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`userid` = `j`.`killer`)))";      // an account that was deleted
+        foreach ($db->all("SELECT `j`.`id`, `j`.`client`, {$lost} AS `lost` FROM `v4_nw_jobs` AS `j` WHERE `j`.`state` IN ('open', 'work', 'bout', 'choose') AND (`j`.`until` < ? OR {$lost}) ORDER BY `j`.`id` LIMIT 40", [$now]) as $r) {
+            $gone = (int)$r['lost'] === 1;
+            $j = $db->transaction(function () use ($db, $r, $now, $gone): ?array {
                 $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [(int)$r['client']]);
-                $j = nw_job($db->row("SELECT * FROM `v4_nw_jobs` WHERE `id` = ? AND `state` IN ('open', 'work', 'bout', 'choose') AND `until` < ? FOR UPDATE", [(int)$r['id'], $now]));
+                $j = nw_job($db->row("SELECT * FROM `v4_nw_jobs` WHERE `id` = ? AND `state` IN ('open', 'work', 'bout', 'choose') AND `until` < ? FOR UPDATE", [(int)$r['id'], $gone ? 4294967295 : $now]));
                 $j !== null && nw_off($j);
                 return $j;
             });
             if ($j !== null && $j['client'] > 0) {
-                event_add($j['client'], 'Three days, and nothing happened. Your ' . money_formatter($j['held']) . ' is back, less the fee.');
+                event_add($j['client'], ($gone ? 'It cannot be done any more. Somebody has left town for good. Your ' : 'Three days, and nothing happened. Your ') . money_formatter($j['held']) . ' is back, less the fee.');
             }
             if ($j !== null && $j['killer'] > 0) {
-                event_add($j['killer'], "You took too long over it. The job is off. <a href='nightwork.php'>The board</a>");
+                event_add($j['killer'], ($gone ? 'They have left town for good.' : 'You took too long over it.') . " The job is off. <a href='nightwork.php'>The board</a>");
             }
         }
+        // a name nobody wears any more: there is no face left to put to it
+        $db->exec("UPDATE `v4_nw_names` AS `n` LEFT JOIN `users` AS `u` ON `u`.`userid` = `n`.`userid` SET `n`.`state` = 'gone', `n`.`out_at` = ? WHERE `n`.`state` = 'on' AND `u`.`userid` IS NULL", [$now]);
         // people who were let go
         foreach ($db->all("SELECT * FROM `v4_nw_jobs` WHERE `state` = 'spared' AND `until` BETWEEN 1 AND ? ORDER BY `id` LIMIT 40", [$now]) as $r) {
             nw_thanks(nw_job($r), $now);
@@ -843,10 +881,11 @@ function nw_rivals(int $now): bool
             return $left[random_int(0, count($left) - 1)];
         };
         $lineup = $names ? nw_lineup($who) : [];
+        $old = (int)$db->value('SELECT COUNT(*) FROM `v4_nw_names` WHERE `resident` = 1') < MCC_NW_RIVALS;      // the first of them have been about for a while. Later ones turn up as a player's name does, with one job
         if (count($lineup) >= MCC_NW_WALL_MIN) {
-            $id = $db->insert('v4_nw_names', ['userid' => $who, 'resident' => 1, 'name' => $names[0], 'card' => $free('card', count(MCC_NW_CARDS)), 'mark' => $free('mark', count(MCC_NW_MARKS)), 'rep' => random_int(0, 60), 'made' => $now - 5 * 86400, 'next_at' => $now + random_int(1, 24) * 3600, 'lineup' => json_encode($lineup)]);
-            foreach ([4, 2, 1] as $days) {                                       // nobody has heard of a name that has done nothing
-                nw_rival_works($id, $now - $days * 86400 + random_int(1, 16) * 3600);
+            $id = $db->insert('v4_nw_names', ['userid' => $who, 'resident' => 1, 'name' => $names[0], 'card' => $free('card', count(MCC_NW_CARDS)), 'mark' => $free('mark', count(MCC_NW_MARKS)), 'rep' => $old ? random_int(0, 60) : 0, 'made' => $now - ($old ? 5 * 86400 : random_int(2, 60) * 3600), 'next_at' => $now + random_int(1, 24) * 3600, 'lineup' => json_encode($lineup)]);
+            foreach ($old ? [4, 2, 1] : [0] as $days) {                          // nobody has heard of a name that has done nothing
+                nw_rival_works($id, $days === 0 ? $now : $now - $days * 86400 + random_int(1, 16) * 3600, true);
             }
         }
     }
@@ -871,7 +910,7 @@ function nw_rivals(int $now): bool
 }
 
 /** A resident does one of the city's jobs, off the page: what matters is what it leaves. */
-function nw_rival_works(int $name_id, int $at): void
+function nw_rival_works(int $name_id, int $at, bool $first = false): void
 {
     global $db;
     $name = nw_name($name_id);
@@ -880,9 +919,14 @@ function nw_rival_works(int $name_id, int $at): void
     }
     $city = (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$name['userid']], 1);
     $way = array_rand(MCC_NW_WAYS);
-    $id = $db->insert('v4_nw_jobs', ['name_id' => $name_id, 'figure' => random_int(0, count(MCC_NW_FIGURES) - 1), 'city' => $city, 'price' => 0, 'state' => 'done', 'study' => json_encode(['way' => $way]), 'made' => $at, 'until' => $at, 'ended' => $at]);
-    $db->exec('UPDATE `v4_nw_names` SET `rep` = `rep` + ?, `jobs` = `jobs` + 1 WHERE `id` = ?', [random_int(4, 9), $name_id]);
+    $lost = !$first && random_int(1, 6) === 1;                 // it goes wrong for them too, or a name that never fails would be known for a resident's
+    $figure = random_int(0, count(MCC_NW_FIGURES) - 1);
+    $id = $db->insert('v4_nw_jobs', ['name_id' => $name_id, 'figure' => $figure, 'city' => $city, 'price' => 0, 'state' => $lost ? 'lost' : 'done', 'study' => json_encode(['way' => $way]), 'made' => $at, 'until' => $at, 'ended' => $at]);
+    $db->exec('UPDATE `v4_nw_names` SET `rep` = GREATEST(0, `rep` + ?), `jobs` = `jobs` + ? WHERE `id` = ?', [$lost ? -4 : random_int(4, 9), $lost ? 0 : 1, $name_id]);
     nw_leave($name, $id, random_int(1, 2), $way, $at);
+    if (!$first && !$lost) {
+        nw_in_print(nw_name($name_id), $figure, $city);
+    }
 }
 
 /** A resident goes after a player who has had their warning. The same bout, with both sides played by the rules' own defender. */

@@ -22,12 +22,19 @@ declare(strict_types=1);
  *         'recent' => fn (int $userid): array => [[$ref, 'The 11:40 to Saltgate', $time]],       // for the list on films.php
  *     ];
  *
+ * Words that were written down on the night hold the names of that night: put 'was' => [those names] beside the 'u', and a film that still has one in it is refused.
+ * A player with 'mask' => 1 beside their 'u' is always a stand-in there: the deed is a secret, and only they may give it away. 'quiet' => a sentence
+ * leaves the maker's own name out unless they ask for it, and says why.
+ *
+ * 'own' => 1 where the ref is each maker's own count, so that the same number means another event to somebody else.
+ *
  * 'tale' => fn (array $film): array gives the same story as plain sentences, for readers who cannot see it. That much is shown as captions over the city. For a stage of its own add 'stage' => fn (array $film): string, which returns
  * what goes inside an <svg>, 1200 by 630, drawn in plain shapes with their colours written on them (the same drawing becomes the poster), and 'script' =>
  * 'js/page/replay-train.js', which sets window.MCC_FILMS.train as js/page/replay.js does for a fight ('film' => 'race' borrows one).
  * replay_link('train', $ref) is the button for the page where it happened. It asks nothing of the database.
  */
 const MCC_REPLAY_DAY = 8;                  // films one player may make in a day
+const MCC_REPLAY_AGAIN = 86400;            // before one that its maker took down can go up again: everybody in it is told each time
 const MCC_REPLAY_KEPT = 40;                // and have up at one time
 const MCC_REPLAY_MINUTE = 90;              // films or posters one visitor may ask for in a minute
 /** Who stands in for somebody who has not said that they may be shown: what they are called, and their hat, band, coat, skin and hair. */
@@ -125,6 +132,14 @@ function replay_make(int $userid, string $kind, int $ref, int $title, bool $name
         if ($old !== null && $old['down'] !== 'maker') {
             return $old['down'] === 'staff' ? 'Staff took that one down. It stays down.' : 'Somebody in it had it taken down. It stays down.';
         }
+        if ($old !== null && (int)$old['made'] > time() - MCC_REPLAY_AGAIN) {
+            return 'That one was up already today. Everybody in it is told each time, so it can go up again tomorrow.';
+        }
+        // the same event, filmed by somebody else who was there: once one of these people has had it taken down, it stays down for all of them
+        $them = $others && empty(replay_kind($kind)['own']) ? (string)$db->value("SELECT `r`.`down` FROM `v4_replay_people` AS `p` INNER JOIN `v4_replays` AS `r` ON `r`.`id` = `p`.`replay` WHERE `p`.`userid` IN (" . implode(',', $others) . ") AND `r`.`kind` = ? AND `r`.`ref` = ? AND `r`.`down` IN ('them', 'staff') LIMIT 1", [$kind, $ref], '') : '';
+        if ($them !== '') {
+            return $them === 'staff' ? 'Staff took a film of that down. It stays down.' : 'Somebody in it had a film of that taken down. It stays down.';
+        }
         if (in_array('none', replay_faces($others), true)) {
             return 'Somebody in it does not want to be in films, not even as a stand-in.';
         }
@@ -134,7 +149,10 @@ function replay_make(int $userid, string $kind, int $ref, int $title, bool $name
             return (int)$today >= MCC_REPLAY_DAY ? 'That is ' . MCC_REPLAY_DAY . ' in a day. The projectionist is going home. Tomorrow.' : 'You have ' . MCC_REPLAY_KEPT . ' films up. Take one down first.';
         }
         $row = ['code' => replay_code(), 'kind' => $kind, 'ref' => $ref, 'maker' => $userid, 'title' => substr((string)($t['titles'][$title] ?? $t['titles'][0]), 0, 120), 'named' => $named ? 1 : 0, 'made' => $now, 'seen' => 0, 'listed' => 0, 'down' => '', 'down_at' => 0,
-            'data' => json_encode(['where' => $t['where'] ?? '', 'at' => (int)($t['at'] ?? $now), 'people' => array_map(fn (array $p): array => isset($p['name']) ? ['name' => $p['name']] + array_diff_key($p, ['u' => 1, 'maker' => 1]) : array_diff_key($p, ['u' => 1, 'maker' => 1]), $t['people']), 'show' => $t['data']], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)];
+            'data' => json_encode(['where' => $t['where'] ?? '', 'at' => (int)($t['at'] ?? $now), 'people' => array_map(fn (array $p): array => isset($p['name']) ? ['name' => $p['name']] + array_diff_key($p, ['u' => 1, 'maker' => 1, 'was' => 1]) : array_diff_key($p, ['u' => 1, 'maker' => 1, 'was' => 1]), $t['people']), 'show' => $t['data']], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)];
+        if (replay_tells($row, $t, $userid, $named)) {
+            return 'There is a name in it that has not been agreed to. It stays in the can.';
+        }
         if ($old !== null) {                                 // put up again: the old link stays dead
             $db->exec('DELETE FROM `v4_replay_people` WHERE `replay` = ?', [$old['id']]);
             $db->exec('DELETE FROM `v4_replays` WHERE `id` = ?', [$old['id']]);
@@ -146,7 +164,7 @@ function replay_make(int $userid, string $kind, int $ref, int $title, bool $name
                 $db->insert('v4_replay_people', ['replay' => $row['id'], 'n' => $n, 'userid' => (int)$p['u']]);
             }
         }
-        $fresh = $old === null;
+        $fresh = true;
         return $row;
     });
     if (is_array($got) && $fresh) {
@@ -157,6 +175,43 @@ function replay_make(int $userid, string $kind, int $ref, int $title, bool $name
         }
     }
     return $got;
+}
+
+/**
+ * The last look before a film goes up, whatever kind it is: true if the name of a player in it stands anywhere in its words, as it is now or as it was
+ * that night ('was' => [name, ...] beside their 'u'), unless it is the maker's own and they want it shown. Names belong in {0}, {1}... only.
+ */
+function replay_tells(array $row, array $t, int $maker, bool $named): bool
+{
+    global $db;
+    $was = [];
+    foreach ($t['people'] as $p) {
+        $u = (int)($p['u'] ?? $p['maker'] ?? 0);
+        if ($u > 0 && !($u === $maker && $named && isset($p['u']))) {
+            $was[$u] = [...($was[$u] ?? []), ...array_map('replay_utf', $p['was'] ?? [])];
+        }
+    }
+    if (!$was) {
+        return false;
+    }
+    foreach ($db->all('SELECT `userid`, `username` FROM `users` WHERE `user_level` > 0 AND `userid` IN (' . implode(',', array_keys($was)) . ')') as $u) {
+        $was[(int)$u['userid']][] = replay_utf((string)$u['username']);
+    }
+    $names = array_unique(array_filter(array_merge(...array_values($was)), fn (string $n): bool => trim($n) !== ''));
+    if (!$names) {
+        return false;
+    }
+    $words = [$row['title'], $t['where'] ?? ''];
+    foreach ($t['people'] as $p) {
+        isset($p['name']) && $words[] = $p['name'];
+    }
+    $data = $t['data'];
+    array_walk_recursive($data, function (mixed $v) use (&$words): void {
+        is_string($v) && $words[] = $v;
+    });
+    $look = '/(?<![\\p{L}\\p{N}_])(?:' . implode('|', array_map(fn (string $n): string => preg_quote($n, '/'), $names)) . ')(?![\\p{L}\\p{N}_])/u';
+    $text = mb_convert_encoding(implode("\n", $words), 'UTF-8', 'UTF-8');
+    return preg_match($look, $text) !== 0 || preg_match($look, html_entity_decode($text, ENT_QUOTES, 'UTF-8')) !== 0;       // a look that fails counts as a name found
 }
 
 /** A film by its link, if it is up. */
@@ -208,11 +263,12 @@ function replay_films(array $rows): array
                        LEFT JOIN `v4_replay_faces` AS `f` ON `f`.`userid` = `p`.`userid` WHERE `p`.`replay` IN (' . implode(',', $ids) . ')') as $p) {
         $who[(int)$p['replay']][(int)$p['n']] = $p;
     }
-    $shown = fn (array $r, ?array $p): bool => $p !== null && ((int)$p['userid'] === (int)$r['maker'] ? (int)$r['named'] === 1 : ((int)$p['user_level'] === 0 || $p['shown'] === 'name'));
+    $shown = fn (array $r, ?array $p, array $x): bool => $p !== null && empty($x['mask']) && ((int)$p['userid'] === (int)$r['maker'] ? (int)$r['named'] === 1 : ((int)$p['user_level'] === 0 || $p['shown'] === 'name'));
     $faces = [];
     foreach ($rows as $r) {
-        foreach ($who[(int)$r['id']] ?? [] as $p) {
-            $shown($r, $p) && ($faces[] = (int)$p['userid']);
+        $x = json_decode((string)$r['data'], true)['people'] ?? [];
+        foreach ($who[(int)$r['id']] ?? [] as $n => $p) {
+            $shown($r, $p, $x[$n] ?? []) && ($faces[] = (int)$p['userid']);
         }
     }
     looks_prime($faces);
@@ -222,7 +278,8 @@ function replay_films(array $rows): array
         $cast = [];
         foreach ($d['people'] ?? [] as $n => $x) {
             $p = $who[(int)$r['id']][$n] ?? null;
-            if ($shown($r, $p)) {
+            $p !== null && !empty($x['mask']) && ($r['masked'][(int)$p['userid']] = true);
+            if ($shown($r, $p, $x)) {
                 $cast[$n] = ['name' => mb_convert_encoding((string)$p['username'], 'UTF-8', 'ISO-8859-1'), 'real' => true, 'look' => look_colours((int)$p['userid'])];
             } elseif (isset($x['name'])) {
                 $cast[$n] = ['name' => (string)$x['name'], 'real' => true, 'look' => ($x['look'] ?? []) + replay_standin((string)$r['code'], $n + 3)['look']];

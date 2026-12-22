@@ -5,8 +5,12 @@ declare(strict_types=1);
  * LMCodes: a film's poster, for link previews: the film's own stage painted by GD, with its title over it. This is a small
  * painter for the few kinds of SVG this game draws (paths, circles, ellipses, boxes and words; groups that move, turn and
  * grow; flat colours). Everything is painted at twice the size and made smaller, which is what smooths the edges.
+ *
+ * GD reads only .ttf, so fonts/big-shoulders-900.ttf and fonts/barlow-500.ttf are the game's own big-shoulders-display-latin-900-normal.woff2 and
+ * barlow-latin-500-normal.woff2, unpacked once with fontTools (TTFont(file); flavor = None; save) and nothing else done to them. They are kept with the game: nobody has to make them
+ * again, and nothing has to be installed. Without them a poster is painted without its words.
  */
-const MCC_POSTER_ART = 3;                  // raise it when the drawing changes, and kept posters are painted again
+const MCC_POSTER_ART = 4;                  // raise it when the drawing changes, and kept posters are painted again
 
 /** a, b, c, d, e, f as SVG has them. */
 function poster_by(array $m, array $n): array
