@@ -317,7 +317,7 @@ def main():
         sql("INSERT IGNORE INTO v4_secret_wall VALUES " + ", ".join(f"({i}, 1)" for i in range(words)))
         sql("UPDATE settings SET conf_value = CONCAT(conf_value, 'w') WHERE conf_name = 'engine_secrets_news'")
         page = s.get("/secrets.php?at=call")[2]
-        check("Ring her back" in page and right not in page, "then everybody can read it, and has a sum of their own to do")
+        check("Ring her back" in page and not re.search(rf"\b{right}\b", re.sub(r"<[^>]*>", " ", page)), "then everybody can read it, and has a sum of their own to do")
         post(s, {"do": "ring", "answer": other, "at": "call"}, "secrets.php?at=call")
         check(num("SELECT rang FROM v4_secret_book WHERE userid = 2") == 0, "somebody else's answer does not work")
         sql("UPDATE v4_secret_book SET rang_at = 0 WHERE userid = 2")

@@ -1227,7 +1227,7 @@ function rail_quietly(int $n, callable $do): int
         if (str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213')) {
             return 2;                                      // somebody else had hold of it. That is ordinary
         }
-        error_log("The Night Mail, train {$n}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        error_note("The Night Mail, train {$n}: " . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), error_trace($e->getTrace()));
         return MCC_RAIL_AGAIN;
     } finally {
         $GLOBALS['mcc_db_throw'] = $was;
