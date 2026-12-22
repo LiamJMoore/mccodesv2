@@ -15,6 +15,8 @@ from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
 EACH = int(os.environ.get('EACH', 200))                    # cases of each kind for each number of cities; there are ten of those
+CITIES = [("Harrow Cross", 1), ("Saltgate", 3), ("Vesper", 8), ("Cinderford", 14), ("Highmere", 22), ("Port Meridian", 35), ("Skerrin", 28), ("Saint Orrin", 42),
+          ("Slagworth", 50), ("Aldervane", 58), ("Carrow", 67), ("Halcyon Sound", 76), ("Quillon", 86), ("Zero Halt", 97)]
 RING = ["docks", "market", "downtown", "strip", "back", "yard"]
 
 
@@ -224,6 +226,13 @@ def folder(srv, s):
     sql("UPDATE users SET level = 7, money = 100000, location = 1 WHERE userid = 2")
     check("That is level 8" in s.get("/hunter.php")[2], "the door is shut below level 8")
     fresh()
+    sql("DELETE FROM cities")
+    sql("INSERT INTO cities (cityid, cityname, citydesc, cityminlevel) VALUES (1, 'Harrow Cross', '', 1), (2, 'Saltgate', '', 1)")
+    out, body = act(s, do="take", slot=0, n=0, then=["DELETE FROM v4_hunters WHERE userid = 2"])
+    check("Nobody can run far" in out and "Take it" not in body, "in a world of two cities there is nobody to look for, and nothing breaks", out)
+    sql("DELETE FROM v4_hunters")
+    sql("DELETE FROM cities")
+    sql("INSERT INTO cities (cityid, cityname, citydesc, cityminlevel) VALUES " + ", ".join(f"({i + 1}, '{n}', '', {lv})" for i, (n, lv) in enumerate(CITIES)))
     _, _, body = s.get("/hunter.php")
     check(body.count("<li class='folder") == 2, "two folders on the desk at level 20, with four cities")
     names = re.findall(r"<li class='folder.*?<h5>(.*?)<", body, re.S)

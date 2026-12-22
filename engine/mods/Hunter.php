@@ -138,6 +138,7 @@ function hunt_offers(array $hr, array $me, array $on, ?array $back): array
         $old = $slot === 0 ? $back : null;
         $seed = ($set['engine_hunt_key'] ?? '') . "|{$hr['userid']}|" . date('Y-m-d', $now) . "|{$slot}|{$hr['took']}";
         $why = match (true) {
+            $cities < MCC_HUNT_KINDS['evening']['need'] => 'Nobody can run far when there are only ' . $cities . ' cities they could be in',
             $kind === 'nights' && $hr['rank'] < 1 => 'For a ' . MCC_HUNT_RANKS[1][1] . ' and up',
             $kind === 'legend' && $hr['rank'] < 3 => 'For a ' . MCC_HUNT_RANKS[3][1] . ' and up',
             $long && $hr['licence'] <= $now => 'You need a licence',
