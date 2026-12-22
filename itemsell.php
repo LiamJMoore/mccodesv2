@@ -19,10 +19,12 @@ if (!empty($_POST['qty']) && !empty($_GET['ID']))
 {
     $id =
             $db->query(
-                    "SELECT `inv_qty`, `itmsellprice`, `itmid`, `itmname`
+                    "SELECT `inv_qty`, `itmsellprice`, `itmbuyprice`, `itmbuyable`, `itmtypename`, `itmid`, `itmname`
                      FROM `inventory` AS `iv`
                      INNER JOIN `items` AS `it`
                      ON `iv`.`inv_itemid` = `it`.`itmid`
+                     LEFT JOIN `itemtypes` AS `ty`
+                     ON `it`.`itmtype` = `ty`.`itmtypeid`
                      WHERE `iv`.`inv_id` = {$_GET['ID']}
                      AND `iv`.`inv_userid` = {$userid}
                      LIMIT 1");
@@ -50,8 +52,9 @@ if (!empty($_POST['qty']) && !empty($_GET['ID']))
         }
         else
         {
-            $price = (int)($r['itmsellprice'] * $_POST['qty']);
+            $price = (int)(market_sell_price($r, (int)$ir['location']) * $_POST['qty']);
             wallet_give($userid, 'money', $price);
+            market_traded($r, (int)$ir['location'], -(int)$_POST['qty']);
             $priceh = money_formatter($price);
             echo 'You sold ' . $_POST['qty'] . ' ' . $r['itmname']
                     . '(s) for ' . $priceh;
@@ -70,10 +73,12 @@ elseif (!empty($_GET['ID']) && empty($_POST['qty']))
 {
     $id =
             $db->query(
-                    "SELECT `inv_qty`, `itmname`
+                    "SELECT `inv_qty`, `itmsellprice`, `itmbuyprice`, `itmbuyable`, `itmtypename`, `itmname`
                      FROM `inventory` AS `iv`
                      INNER JOIN `items` AS `it`
                      ON `iv`.`inv_itemid` = `it`.`itmid`
+                     LEFT JOIN `itemtypes` AS `ty`
+                     ON `it`.`itmtype` = `ty`.`itmtypeid`
                      WHERE `iv`.`inv_id` = {$_GET['ID']}
                      AND `iv`.`inv_userid` = {$userid}
                      LIMIT 1");
@@ -87,6 +92,7 @@ elseif (!empty($_GET['ID']) && empty($_POST['qty']))
         $code = request_csrf_code("sellitem_{$_GET['ID']}");
         echo "
 		<b>Enter how many {$r['itmname']} you want to sell. You have {$r['inv_qty']} to sell.</b>
+		<br />" . money_formatter(market_sell_price($r, (int)$ir['location'])) . " each here today.
 		<br />
 		<form action='itemsell.php?ID={$_GET['ID']}' method='post'>
 			<input type='hidden' name='verf' value='{$code}' />

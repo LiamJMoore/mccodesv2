@@ -7,7 +7,7 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $db, $ir, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
 if (!isset($_GET['shop']))
 {
@@ -86,13 +86,14 @@ else
                 echo "\n<tr>
                 			<td>{$r['itmname']}</td>
                 			<td>{$r['itmdesc']}</td>
-                			<td>" . money_formatter($r['itmbuyprice'])
+                			<td>" . money_formatter(market_buy_price($r, (int)$ir['location'], $userid)) . market_shop_note($r, (int)$ir['location'], $userid)
                         . '</td>
-                            <td>' . money_formatter($r['itmsellprice'])
+                            <td>' . money_formatter(market_sell_price($r, (int)$ir['location']))
                         . "</td>
                             <td>
                             	<form action='itembuy.php?ID={$r['sitemID']}' method='post'>
                             		<input type='hidden' name='verf' value='{$shop_token}' />
+                            		<input type='hidden' name='quoted' value='" . market_buy_price($r, (int)$ir['location'], $userid) . "' />
                             		Qty: <input type='text' name='qty' value='1' />
                             		<input type='submit' value='Buy' />
                             	</form>

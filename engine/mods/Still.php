@@ -121,9 +121,9 @@ function still_depth(int $sold): int
     return max(MCC_STILL_DEPTH[1], 100 - MCC_STILL_DEPTH[0] * $sold);
 }
 
-function still_price(array $b, int $grade, int $demand, int $sold): int
+function still_price(array $b, int $grade, int $demand, int $sold, int $city = 0): int
 {
-    return (int)round((int)$b['top'] * $grade / 100 * $demand / 100 * still_depth($sold) / 100);
+    return (int)round((int)$b['top'] * $grade / 100 * $demand / 100 * still_depth($sold) / 100 * ($city > 0 ? market_soft('drink', $city, 0.5) : 1));
 }
 
 function still_label(array $b): string
@@ -390,7 +390,7 @@ function still_sell(int $userid, int $id, ?int $now = null): array|string
         [$money, $heat, $best] = [0, 0, false];
         foreach ($all as $b) {
             $d = $want[MCC_STILL_GRAINS[$b['grain']]['taste']];
-            $got = still_price($b, (int)$b['grade'], $d, $sold++);
+            $got = still_price($b, (int)$b['grade'], $d, $sold++, $city);
             $db->exec("UPDATE `v4_barrels` SET `state` = 'sold', `done_at` = ?, `city` = ?, `got` = ? WHERE `id` = ?", [$now, $city, $got, (int)$b['id']]);
             $money += $got;
             $heat += still_heat_of('sell', $b['proof'], $c);

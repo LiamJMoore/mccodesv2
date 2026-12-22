@@ -25,12 +25,14 @@ else
 {
     $q =
             $db->query(
-                    "SELECT `itmid`, `itmbuyprice`, `itmname`, `itmbuyable`, `shopLOCATION`
+                    "SELECT `itmid`, `itmbuyprice`, `itmsellprice`, `itmtypename`, `itmname`, `itmbuyable`, `shopLOCATION`
                      FROM `shopitems` AS `si`
                      INNER JOIN `shops` AS `s`
                      ON `si`.`sitemSHOP` = `s`.`shopID`
                      INNER JOIN `items` AS `i`
                      ON `si`.`sitemITEMID` = `i`.`itmid`
+                     LEFT JOIN `itemtypes` AS `it`
+                     ON `i`.`itmtype` = `it`.`itmtypeid`
                      WHERE `sitemID` = {$_GET['ID']}");
     if ($db->num_rows($q) == 0)
     {
@@ -46,7 +48,16 @@ else
             $h->endpage();
             exit;
         }
-        $price = (int)($itemd['itmbuyprice'] * $_POST['qty']);
+        $each = market_buy_price($itemd, (int)$ir['location'], $userid);      // the listed price, moved by the city (engine/mods/LivingMarket.php)
+        $quoted = in_int('quoted', 0, $_POST);
+        if ($quoted > 0 && $each > $quoted && $itemd['shopLOCATION'] == $ir['location'])
+        {
+            echo 'The price has just gone up, from ' . money_formatter($quoted) . ' to ' . money_formatter($each) . '. Nothing was bought.
+            <br />&gt; <a href="shops.php">Back to the shops</a>';
+            $h->endpage();
+            exit;
+        }
+        $price = (int)($each * $_POST['qty']);
         if ($itemd['itmbuyable'] == 0 || $itemd['shopLOCATION'] != $ir['location'])
         {
             // said in full below
@@ -76,6 +87,7 @@ else
 
         item_add($userid, (int) $itemd['itmid'], (int) $_POST['qty']);
         progress_add($userid, 'shop_buy', (int) $_POST['qty']);
+        market_traded($itemd, (int)$ir['location'], (int) $_POST['qty']);
         $ib_log =
                 $db->escape(
                         "{$ir['username']} bought {$_POST['qty']} "
