@@ -402,6 +402,7 @@ function still_sell(int $userid, int $id, ?int $now = null): array|string
     }, $now);
     if (is_array($out)) {
         progress_add($userid, 'barrels', $out['count']);
+        heat_add($userid, 6, 'sold drink out of a van');
     }
     return $out;
 }

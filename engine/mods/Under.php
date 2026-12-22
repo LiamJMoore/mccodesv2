@@ -512,6 +512,7 @@ function under_leave(int $userid, int $step): array|string
         return $got;
     });
     if (is_array($out) && !$out['dead'] && $out['relics']) {
+        heat_add($userid, 4, 'came up from the tunnels with full pockets');
         progress_add($userid, 'relics', count($out['relics']));
         foreach ($out['relics'] as $key) {
             if (MCC_RELICS[$key][1] === 3) {

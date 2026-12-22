@@ -331,7 +331,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         return 'Choose how to take it.';
     }
     $bonus = bonus_percent($userid, 'crime_success');
-    return motors_do($userid, function (array $g, array $u) use ($db, $userid, $slot, $city, $spot, $model, $how, $bonus) {
+    $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $slot, $city, $spot, $model, $how, $bonus) {
         $now = time();
         $parked = motors_street($userid, (int)$u['location'], (int)$u['level'], $slot)[$spot] ?? null;
         if ($slot !== motors_slot($now)['key'] || $city !== (int)$u['location'] || $parked === null || $parked['model'] !== $model) {
@@ -366,6 +366,10 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         progress_add($userid, 'cars_stolen');
         return ['won' => true, 'jail' => 0, 'parked' => $parked, 'how' => $how, 'car' => $id, 'cond' => $cond, 'exp' => $exp];
     });
+    if (is_array($out)) {
+        heat_add($userid, $out['won'] ? 10 : 6, $out['won'] ? 'took a car' : 'were seen at a car that was not yours');
+    }
+    return $out;
 }
 
 /** Sell to the fence. $quoted is the price the player was shown: he does not pay less without asking. */
@@ -659,7 +663,7 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
     if (!isset(MCC_MOTORS_PLANS[$plan])) {
         return 'Pick a plan first.';
     }
-    return motors_do($userid, function (array $g, array $u) use ($db, $userid, $day, $no, $car_id, $plan) {
+    $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $day, $no, $car_id, $plan) {
         $course = $day === date('Y-m-d') ? (motors_courses($day)[$no] ?? null) : null;
         if ($course === null) {
             return 'That course was yesterday. Tonight\'s are up now.';
@@ -699,6 +703,10 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
         }
         return ['id' => $id, 'course' => $course, 'ran' => $ran, 'place' => $place, 'paid' => $paid, 'fee' => $fee, 'points' => $points, 'rate' => $rate, 'exp' => $exp, 'wear' => $wear['cond']];
     });
+    if (is_array($out)) {
+        heat_add($userid, 5, 'raced through the streets');
+    }
+    return $out;
 }
 
 // ---------------------------------------------------------------- challenges between two players
