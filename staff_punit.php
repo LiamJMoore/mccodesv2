@@ -136,12 +136,12 @@ function sentence_page(): void
 function ip_users(string $ip): array
 {
     global $db;
-    return $db->all('SELECT `userid`, `username`, `level`, `money`, `fedjail` FROM `users` WHERE `lastip` = ? ORDER BY `userid` LIMIT 500', [$ip]);
+    return $db->all('SELECT `userid`, `username`, `level`, `money`, `fedjail`, EXISTS(SELECT 1 FROM `users_roles` AS `ur` WHERE `ur`.`userid` = `users`.`userid`) AS `staff` FROM `users` WHERE `lastip` = ? ORDER BY `userid` LIMIT 500', [$ip]);
 }
 
 function ip_page(string $said = '', string $ip = ''): void
 {
-    global $domain;
+    global $domain, $userid;
     if ($ip === '' && staff_sent('staff_ipsearch', $said)) {
         $ip   = in_str('ip', 45, '', $_POST);
         $said = '';
@@ -160,7 +160,7 @@ function ip_page(string $said = '', string $ip = ''): void
     $boxes = '';
     foreach (ip_users($ip) as $r) {
         $rows[] = [staff_who($r['userid'], $r['username']), number_format((int)$r['level']), money_formatter((int)$r['money']), $r['fedjail'] ? 'In federal jail' : ''];
-        if (!$r['fedjail'] && staff_may_touch((int)$r['userid'])) {
+        if (!$r['fedjail'] && (!$r['staff'] || ((int)$r['userid'] !== (int)$userid && !check_access('administrator', (int)$r['userid']) && staff_may_touch((int)$r['userid'])))) {
             $boxes .= staff_field("{$r['username']} [{$r['userid']}]", "jail[{$r['userid']}]", true, 'checkbox');
         }
     }

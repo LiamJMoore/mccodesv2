@@ -31,7 +31,7 @@
   .staff-table td:empty{display:none}
   .sf-go button{width:100%}
 }
-.staff .page>center{text-align:left}
+.staff .page>center,.page>center:has(>.staff-crumb,>.prefs){text-align:left}
 .staff-pages{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px}
 .staff-pages>*{display:inline-grid;place-items:center;min-width:40px;height:40px;padding:0 6px;border-radius:var(--r2);background:var(--card2)}
 .staff-pages b{background:var(--acc);color:var(--on-gold)}.staff-pages span{background:none;min-width:20px}

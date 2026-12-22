@@ -7,92 +7,25 @@ declare(strict_types=1);
  * License: MIT License
  */
 
+/** Your own mail as a file to keep: ?a=inbox or ?a=outbox. */
 $nohdr = true;
 global $db, $userid;
 require_once('globals.php');
-if (!isset($_GET['a']))
-{
-    $_GET['a'] = '';
-}
-if ($_GET['a'] == 'inbox')
-{
-    header('Content-type: text/html');
-    header(
-            'Content-Disposition: attachment; ' . 'filename="inbox_archive_'
-                    . $userid . '_' . time() . '.htm"');
-    echo "<table width='75%' border='2'>
-    		<tr style='background:gray;'>
-    			<th>From</th>
-    			<th>Subject/Message</th>
-    		</tr>";
-    $q =
-            $db->query(
-                    "SELECT `mail_time`, `mail_subject`, `mail_text`,
-                    `userid`, `username`
-                    FROM `mail` AS `m`
-                    LEFT JOIN `users` AS `u` ON `m`.`mail_from` = `u`.`userid`
-                    WHERE `m`.`mail_to` = $userid
-                    ORDER BY `mail_time` DESC");
-    while ($r = $db->fetch_row($q))
-    {
-        $sent = date('F j, Y, g:i:s a', (int)$r['mail_time']);
-        echo '<tr>
-        		<td>';
-        if ($r['userid'])
-        {
-            echo "{$r['username']} [{$r['userid']}]";
-        }
-        else
-        {
-            echo 'SYSTEM';
-        }
-        echo "</td>
-        	<td>{$r['mail_subject']}</td>
-        </tr>
-        <tr>
-        	<td>Sent at: $sent</td>
-        	<td>{$r['mail_text']}</td>
-        </tr>";
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-elseif ($_GET['a'] == 'outbox')
-{
-    header('Content-type: text/html');
-    header(
-            'Content-Disposition: attachment; ' . 'filename="outbox_archive_'
-                    . $userid . '_' . time() . '.htm"');
-    echo "<table width='75%' border='2'>
-    		<tr style='background:gray;'>
-    			<th>To</th>
-    			<th>Subject/Message</th>
-    		</tr>";
-    $q =
-            $db->query(
-                    "SELECT `mail_time`, `mail_subject`, `mail_text`,
-                    `userid`, `username`
-                    FROM `mail` AS `m`
-                    LEFT JOIN `users` AS `u` ON `m`.`mail_to` = `u`.`userid`
-                    WHERE `m`.`mail_from` = $userid
-                    ORDER BY `mail_time` DESC");
-    while ($r = $db->fetch_row($q))
-    {
-        $sent = date('F j, Y, g:i:s a', (int)$r['mail_time']);
-        echo "<tr>
-        	  	<td>{$r['username']} [{$r['userid']}]</td>
-        	  	<td>{$r['mail_subject']}</td>
-        	  </tr>
-        	  <tr>
-        	  	<td>Sent at: $sent</td>
-        	  	<td>{$r['mail_text']}</td>
-        	  </tr>";
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-else
-{
-    header('HTTP/1.1 400 Bad Request');
+
+$box = in_choice('a', ['inbox', 'outbox'], '', $_GET);
+if ($box === '') {
+    http_response_code(400);
     exit;
 }
+// column names come from this pair, never from the address
+[$mine, $theirs, $word] = $box === 'inbox' ? ['mail_to', 'mail_from', 'From'] : ['mail_from', 'mail_to', 'To'];
+header('Content-Type: text/html; charset=ISO-8859-1');
+header('X-Content-Type-Options: nosniff');
+header("Content-Disposition: attachment; filename=\"{$box}_archive_" . (int)$userid . '_' . time() . '.htm"');
+echo "<!DOCTYPE html><html lang='en'><head><meta charset='iso-8859-1'><title>" . ucfirst($box) . "</title></head><body><table border='1' cellpadding='6'><tr><th>{$word}</th><th>Subject and message</th></tr>";
+foreach ($db->all("SELECT `mail_time`, `mail_subject`, `mail_text`, `{$theirs}` AS `other`, `username` FROM `mail` AS `m` LEFT JOIN `users` AS `u` ON `m`.`{$theirs}` = `u`.`userid` WHERE `m`.`{$mine}` = ? ORDER BY `mail_time` DESC", [(int)$userid]) as $r) {
+    // the file opens outside the game with none of its protections, so a message must not be able to run as code in it
+    $who = (int)$r['other'] === 0 ? 'SYSTEM' : staff_text($r['username'] ?? 'Deleted') . ' [' . (int)$r['other'] . ']';
+    echo "<tr><td valign='top'>{$who}<br>" . date('F j, Y, g:i:s a', (int)$r['mail_time']) . '</td><td><b>' . staff_text($r['mail_subject']) . '</b><br>' . staff_text($r['mail_text'], true) . '</td></tr>';
+}
+echo '</table></body></html>';

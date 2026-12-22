@@ -199,18 +199,17 @@ function staff_once(string $what, int $seconds): bool
     return $db->exec('INSERT INTO `v4_staff_once` (`what`, `at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `at` = IF(`at` <= ?, VALUES(`at`), `at`)', [md5($what), $now, $now - $seconds]) > 0;
 }
 
-/** Run something while nobody else can claim a username or login name. */
+/** Run something while nobody else can claim a username, login name or email: registering takes the same lock. Null if the lock is not free. */
 function names_locked(callable $work): mixed
 {
     global $db;
-    $lock = (string)$db->value('SELECT LEFT(CONCAT(DATABASE(), ".names"), 64)');
-    if ((int)$db->value('SELECT GET_LOCK(?, 10)', [$lock]) !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
         return null;
     }
     try {
         return $work();
     } finally {
-        $db->run('SELECT RELEASE_LOCK(?)', [$lock]);
+        $db->run("SELECT RELEASE_LOCK('mcc_register')");
     }
 }
 

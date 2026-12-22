@@ -230,7 +230,8 @@ function role_revoke(): void
     staff_need('manage_staff');
     $said = '';
     if (staff_sent('staff_role_revoke', $said)) {
-        $target = staff_user();
+        // a role can outlive the account that held it, and must still be removable
+        $target = staff_user() ?? (in_int('user', 0, $_POST) > 0 ? ['userid' => in_int('user', 0, $_POST), 'username' => 'Deleted player'] : null);
         $role   = role_get(in_int('role', 0, $_POST));
         $why    = $target === null ? 'There is no such player.' : ($role === null ? 'There is no such role.' : role_change(function () use ($db, $target, $role): ?string {
             $id = (int)$target['userid'];
