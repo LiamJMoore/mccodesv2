@@ -47,7 +47,7 @@ if ($at === null) {
             echo '<li>' . story_quotes($c['picks'][$choices[$c['pick']]]['note']) . '</li>';
         }
     }
-    echo "</ul><p>The city is still out there. So is everybody in it.</p></aside></div>";
+    echo "</ul><p>The city is still out there. So is everybody in it.</p>" . (function_exists('saga_choose') ? "<p>Three weeks later, something grey came under your door.</p><a class='btn st-on' href='saga.php'>The Fourth Column</a>" : '') . '</aside></div>';
 } else {
     $ch = MCC_STORY[$n];
     $pays = function (array $pay): string {

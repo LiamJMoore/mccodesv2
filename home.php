@@ -216,6 +216,8 @@ if ($mine) {
 <div><h5>If you live together</h5><p>Fittings work for whoever sleeps there. Move in with your spouse and theirs work for you.</p></div></section>";
 }
 
+echo function_exists('score_wall_html') ? score_wall_html($whose, $mine) : '';      // stolen things on the wall (engine/mods/ScoreArt.php)
+echo secret_shelf($whose);
 echo photos_wall($whose, $mine);
 
 // ---- the guest book
@@ -238,4 +240,5 @@ echo '</section>';
 if ($said !== '') {
     echo "<span hidden data-live-now='" . e((string)json_encode(array_diff_key((array)api_live($userid), ['notifications' => 1]))) . "'></span>";
 }
+echo $mine ? "<p class='quiet'>Over the fireplace: <a href='family.php'>the family tree</a>.</p>" : '';
 $h->endpage();

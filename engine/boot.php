@@ -113,7 +113,7 @@ if ($MCC_BOOT === 'public') {
 }
 
 $set = get_site_settings();
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();          // the game's database is behind the engine: bring it up to date, once
 }
 if (($set['engine_turf_week'] ?? '') !== turf_week()) {

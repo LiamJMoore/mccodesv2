@@ -48,7 +48,7 @@ if ($todo) {
     echo '</nav>';
 }
 $shown = 0;
-foreach (['guide_home' => [$ir], 'story_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+foreach (['guide_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
     if ($shown === 3) {
         break;                              // three things to look at are plenty; what is left does not even ask the database
     }

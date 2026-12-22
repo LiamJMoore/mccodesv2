@@ -45,7 +45,7 @@ foreach (MCC_MERITS as $key => $m) {
     }
     echo '</div></li>';
 }
-echo '</ul>';
+echo "</ul><p class='quiet'>Longer memories: <a href='family.php'>your family</a> and <a href='mastery.php'>the book of masters</a>.</p>";
 if ($earned === 0) {
     echo "<p class='quiet'>The first medal takes ten crimes, or one fight won. <a href='achievements.php'>See them all</a></p>";
 }

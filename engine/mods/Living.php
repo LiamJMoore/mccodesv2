@@ -95,6 +95,7 @@ const MCC_DEEDS = [
     'cases' => ['say' => 'Cases cracked', 'most' => 1, 'who' => ['law' => 3, 'press' => 1.5, 'old' => -1.5], 'seed' => 'helped'],
     'votes_cast' => ['say' => 'Voting', 'most' => 1, 'who' => ['street' => 2, 'press' => 1, 'old' => -1]],
     'crafted' => ['say' => 'Things made', 'most' => 6, 'who' => ['union' => 0.5, 'street' => 0.2, 'money' => -0.2], 'push' => ['parts', 0.006]],
+    'hunts' => ['say' => 'Fugitives brought in', 'most' => 2, 'who' => ['law' => 2.5, 'money' => 1, 'street' => -1, 'old' => -1], 'seed' => 'helped'],
     'courses' => ['say' => 'Courses finished', 'most' => 1, 'who' => ['press' => 2, 'money' => 1, 'union' => -0.5]],
     'trade_profit' => ['say' => 'Goods carried between cities', 'most' => 4, 'who' => ['union' => 0.8, 'money' => 0.4, 'law' => -0.3], 'once' => true, 'push' => ['fuel', 0.006], 'seed' => 'deal'],
     'spend' => ['say' => 'Money spent in shops', 'most' => 5, 'who' => ['money' => 0.3, 'union' => 0.1], 'once' => true],
@@ -102,6 +103,7 @@ const MCC_DEEDS = [
     'drill' => ['say' => 'Oil brought up', 'most' => 3, 'who' => ['money' => 0.8, 'union' => 0.5, 'street' => -0.6], 'push' => ['fuel', -0.02]],
     'ship' => ['say' => 'Cargo landed', 'most' => 4, 'who' => ['union' => 0.8, 'law' => -0.4], 'push' => ['fuel', 0.006], 'seed' => 'deal'],
     'payroll' => ['say' => 'Wages paid by your company', 'most' => 1, 'who' => ['union' => 1.5, 'street' => 0.5, 'money' => -0.3], 'push' => ['work', 0.01]],
+    'hid' => ['say' => 'Letting the wanted walk', 'most' => 2, 'who' => ['street' => 1.5, 'old' => 1, 'law' => -2]],
     'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
 ];
 

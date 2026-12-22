@@ -14,3 +14,6 @@
 .contract{display:grid;gap:14px;justify-items:start}.contract label:not(.check){display:block;margin:0 0 6px;font:900 23px/1 var(--disp)}.contract #b-who{height:44px;width:230px}
 .check{display:flex;align-items:center;gap:10px;min-height:40px}.check input{width:20px;height:20px;accent-color:var(--acc)}
 @media (max-width:760px){.board{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 -14px;padding:26px 14px;gap:24px 14px}.desk{grid-template-columns:minmax(0,1fr)}.contract button:not(.fill){width:100%}.contract .amount,.contract>div,.contract #b-who{width:100%;box-sizing:border-box}}
+.cover{margin:0 0 26px}.cover p{margin:0;max-width:70ch}.cover ul{list-style:none;margin:10px 0 0;padding:0}.cover li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
+.cover small{display:block;color:var(--mute);font-size:14px}.cover form{margin:0}.cover em{font-style:normal;color:var(--good);text-align:right}
+.board form{margin:0}.board form button{width:100%}.seen{margin:0;padding:8px 10px;background:#33251A;color:#F1EDE2;font-size:14px;line-height:1.35}

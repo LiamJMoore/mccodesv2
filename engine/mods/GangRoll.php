@@ -259,7 +259,7 @@ function ladder_tick(): ?int
 {
     global $db, $set;
     $week = turf_week();
-    if (($set['engine_ladder_week'] ?? '') === $week || (int)$db->value("SELECT GET_LOCK('mcc_ladder', 0)") !== 1) {
+    if (($set['engine_ladder_week'] ?? '') === $week || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_ladder', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
         return null;
     }
     try {
@@ -318,7 +318,7 @@ function ladder_tick(): ?int
             return count($pairs);
         });
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_ladder')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_ladder', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 
@@ -335,7 +335,7 @@ function ladder_table(int $limit = 50): array
 {
     global $db;
     return $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `h`.`rung`, (SELECT COUNT(*) + 1 FROM `v4_gang` AS `x` WHERE `x`.`rung` > `h`.`rung`) AS `place` FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang`
-                     ORDER BY `h`.`rung` DESC, `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . max(1, min(200, $limit)));
+                     WHERE `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `h`.`rung` DESC, `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . max(1, min(200, $limit)));
 }
 
 /* ---- newcomers ---- */

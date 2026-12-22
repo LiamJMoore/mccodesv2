@@ -1,10 +1,11 @@
-/* MCCodes engine v3: keeps the sidebar (money, crystals, level, bars) fresh without reloading the page.
-   It listens for the answer js/notify.js already fetches, so it adds no requests of its own. */
+/* Keeps the sidebar (money, crystals, level, bars) fresh without reloading the page. It listens for mcc:live, which
+   js/shell/channel.js sends round, so it adds no requests of its own. */
 (function () {
     'use strict';
     function set(el, text) {
         if (!el || el.textContent === text) { return; }
         el.textContent = text;
+        if (window.MCC && MCC.calm) { return; }
         el.classList.remove('live-changed');
         void el.offsetWidth;                    // restart the highlight
         el.classList.add('live-changed');

@@ -1,0 +1,7 @@
+@charset "ISO-8859-1";
+/* Staff: residents */
+.sr-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 22px;padding:14px 16px;background:var(--card2);border:1px solid var(--line2)}
+.sr-top.off{border-color:var(--warn)}
+.sr-top>div{flex:1 1 320px;min-width:0}.sr-top b{font:900 24px/1.1 var(--disp)}.sr-top p{margin:4px 0 0;color:var(--mute)}
+.sr-top button{min-height:44px}
+.sr-sum{display:flex;flex-wrap:wrap;gap:8px 34px;margin:0 0 10px}.sr-sum span{color:var(--mute)}.sr-sum b{display:block;color:var(--ink);font:900 28px/1.1 var(--disp)}

@@ -35,7 +35,13 @@ if ($k === 'try') {
     exit;
 }
 if (!in_array($k, ['face', 'figure', 'photo'], true)) {
-    echo art_city($id, $phase, $one('m'));
+    $city = art_city($id, $phase, $one('m'));
+    $mark = $one('w');                                   // the great works that stand there, as works_mark() writes them
+    if (preg_match('/^[a-z0-4-]{5,60}$/', $mark)) {
+        require __DIR__ . '/engine/WorksArt.php';
+        $city = str_replace('</svg>', works_skyline($mark, MCC_WORKS_TONE[$phase], MCC_ART_SKY[$phase][4], MCC_ART_SKY[$phase][5]) . '</svg>', $city);
+    }
+    echo $city;
     exit;
 }
 

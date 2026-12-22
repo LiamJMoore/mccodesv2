@@ -86,7 +86,7 @@ function account_create(string $name, string $password, string $email, string $g
     global $db;
     $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 255);
     $hash = encode_password($password);
-    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return 'The desk is busy. Try again in a moment.';
     }
     try {
@@ -120,6 +120,6 @@ function account_create(string $name, string $password, string $email, string $g
             return $id;
         });
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }

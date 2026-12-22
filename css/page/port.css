@@ -1,0 +1,110 @@
+@charset "ISO-8859-1";
+/* The Port: the harbour across the top, a chalked board of three days under it, and each ship as a long side elevation with her papers below. */
+.page .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.view{margin:0 0 4px;border-radius:var(--r);overflow:hidden}.harbour{display:block;width:100%;aspect-ratio:4/1;min-height:180px}
+.tabs small{color:var(--acc3);font-weight:500}
+.weather{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr);gap:8px 28px;align-items:start}
+.weather p{margin:0;color:var(--mute);font-size:14px;line-height:1.4}.weather p b{display:block;color:var(--ink);font:900 22px/1.1 var(--disp)}
+.forecast{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0;padding:0;font-size:13px;line-height:1.25}
+.forecast li{padding:0 8px;border-left:1px solid var(--line2)}.forecast small{display:block;color:var(--mute)}
+.wants{margin:14px 0 18px}
+
+/* the board */
+.board{padding:18px 20px 8px;border-radius:var(--r);background:#1A2422;border:6px solid #3A2E22}
+.board .head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}.page .board h4{margin:0;font-size:27px}.board .head p{margin:0;color:#A9B8B2;font-size:14px}
+.hours{position:relative;height:22px;margin:8px 190px 0 232px;color:#A9B8B2;font-size:12px}.hours i{position:absolute;top:2px;font-style:normal;transform:translateX(-50%)}
+.calls{list-style:none;margin:0;padding:0}
+.calls li{border-top:1px solid #33423E}
+.call{display:grid;grid-template-columns:220px minmax(0,1fr) 178px;gap:12px;align-items:center;min-height:52px;padding:5px 0;color:var(--ink)!important}
+a.call:hover{background:#22302D}a.call:hover .nm b{text-decoration:underline}
+.nm{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 10px;align-items:center}.nm .flag{grid-row:span 2;display:block}
+.nm b{font:900 19px/1.1 var(--disp)}.call small{display:block;color:#A9B8B2;font-size:12.5px;line-height:1.3}
+.tr{position:relative;height:18px;border-bottom:1px dashed #40524D}
+.tr i{position:absolute;top:2px;height:14px;min-width:3px;border-radius:2px;background:#6D8A81}.tr i.now{background:var(--acc)}
+.wh{font-size:14px;line-height:1.3}
+.st{display:inline-block;min-width:36px;color:#C8D5D0;font-weight:700}.st.in{color:var(--acc3)}.st.late{color:#F9A7A1}
+.pilot{margin:0 0 8px 34px}
+.wreck{display:flex;gap:14px;margin:18px 0 0;padding:16px 18px;border-radius:var(--r);background:#10222E;border:1px solid #2C4860}.wreck>.ic{flex:none;margin-top:4px;color:var(--acc3)}
+.page .wreck h4{margin:0 0 4px}.wreck p{margin:0 0 10px}.dive-form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}.dive-form small{align-self:center;color:var(--mute)}
+.under-board{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 36px}
+.talk ol,.how ul,.crews,.signs,.edge,.send-list,.path{list-style:none;margin:0;padding:0}
+.talk li{padding:8px 0;border-bottom:1px solid var(--line);line-height:1.4}.talk li:last-child{border:0}
+.talk i,.crews i{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:2px;background:#5B5850}.talk i.you{background:var(--acc);border-radius:50%}
+.talk small{color:var(--mute);white-space:nowrap}
+.how li{margin:0 0 10px;color:var(--mute)}.how b{color:var(--ink)}
+
+/* one ship */
+.back{margin:-6px 0 10px}
+.page .hull h4{display:flex;align-items:center;gap:12px;margin:0;font-size:40px}.hull p{margin:4px 0 14px;color:var(--mute)}
+.sea-pan{border-radius:var(--r);overflow:hidden}.ship{display:block;width:100%;height:auto}
+.ship a:hover path:first-child,.ship a:focus-visible path:first-child{stroke:var(--acc3);stroke-width:3}
+.captain{margin:14px 0;color:var(--mute)}.captain b{color:var(--ink)}
+.note{display:flex;gap:9px;align-items:center;padding:10px 14px;border-radius:var(--r2);background:var(--card2)}.note .ic{flex:none;color:var(--acc3)}
+.parts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}.parts a{display:flex;align-items:center;min-height:42px;padding:0 16px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink)!important;font-weight:600;text-decoration:none}.parts a:hover{background:var(--card2)}.parts .on{background:var(--acc-dim);box-shadow:inset 0 0 0 1px var(--acc)}
+.manifest .head{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:24px}.page .manifest h4{margin:0}
+.walk{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.walk small,.diver small,.leave small{color:var(--mute)}
+.cargo{display:grid;grid-template-columns:104px minmax(0,1.1fr) minmax(0,1fr);gap:4px 20px;padding:16px 0;border-top:1px solid var(--line);scroll-margin-top:16px}
+.cargo:target{background:#1C1B16}
+.pic{position:relative;grid-row:span 2}.door{display:block;width:104px;height:auto}.pic b{position:absolute;left:5px;top:-6px;min-width:24px;padding:1px 6px 2px;border-radius:4px;background:#08080A;color:var(--acc3);font:900 21px/1.1 var(--disp);text-align:center}
+.cargo.done .door{opacity:.55}
+.page h5{margin:0 0 6px;color:var(--ink);font:900 21px/1.15 var(--disp)}
+.firm{margin:1px 0 6px;color:var(--mute);font-size:14px}.signs{font-size:14.5px;line-height:1.4}.signs li{padding-left:14px;position:relative}.signs li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:2px;background:var(--mute)}
+.split{display:flex;gap:2px;height:14px;margin-top:5px}.split i{flex-basis:0;border-radius:2px}
+.s-goods{background:#7FA99B}.s-contra{background:#C9563F}.s-odd{background:#A08CC4}
+.key{display:flex;flex-wrap:wrap;gap:2px 14px;margin:6px 0 4px;font-size:13.5px}.key span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px}
+.k-goods::before{background:#7FA99B}.k-contra::before{background:#C9563F}.k-odd::before{background:#A08CC4}
+.odds p{margin:4px 0}.left{color:var(--mute);font-size:14px}.left b{color:var(--ink)}
+.loads{display:inline-flex;gap:2px;margin-right:6px;vertical-align:-1px}.loads i{width:6px;height:12px;border-radius:1px;background:var(--acc)}.loads i.gone{background:#38383E}
+.acts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.buy{display:flex;gap:6px}
+.acts select{width:62px;min-height:40px}
+button.tell{color:#F9A7A1!important}
+.diver{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:14px 0}.rules{font-size:14px}
+.plan{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 32px}
+.plan fieldset{margin:0 0 16px;padding:0;border:0}.plan legend,.field span{padding:0;margin:0 0 6px;color:var(--mute);font:600 14px var(--body)}
+.nums{display:flex;flex-wrap:wrap;gap:6px}
+.num input{position:absolute;opacity:0}.num span{display:grid;place-items:center;width:48px;height:44px;border-radius:var(--r2);background:var(--card2);box-shadow:inset 0 0 0 1px var(--line2);font:900 23px/1 var(--disp);cursor:pointer}
+.num input:checked+span{background:var(--acc);color:var(--on-gold)}.num input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+.pick{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:56px;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.pick:hover{background:var(--card2)}.pick.off{opacity:.5;cursor:default}.pick:has(input:checked){background:var(--acc-dim)}
+.pick input{width:19px;height:19px;margin:0;accent-color:var(--acc)}.pick b,.pick small{display:block}.pick small{color:var(--mute);line-height:1.35}.pick em{font:900 24px/1 var(--disp)}
+.field{display:block;margin:0 0 14px}.field span{display:block}.field select,.field input{width:100%;min-height:42px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tonight{align-self:start;padding:16px 18px;border-radius:var(--r);background:var(--card2)}.tonight button{width:100%;margin:12px 0 8px}.tonight small{color:var(--mute)}
+.edge li{display:grid;grid-template-columns:40px minmax(0,1fr);padding:3px 0;font-size:14.5px;line-height:1.35}.edge b{font:900 18px/1.1 var(--disp)}.edge .up b{color:#8FE0B5}.edge .down b{color:#F9A7A1}.edge small{grid-column:2}
+.send-list li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.send-list li>span{flex:1 1 240px}
+.send-list small{display:block;color:var(--mute);line-height:1.35}.send{display:flex;flex-wrap:wrap;gap:6px}.send input{width:76px;min-height:40px}.with-car .car{width:104px;height:auto}
+
+/* your side of it */
+.berth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:center}.boat{display:block;width:100%;height:auto;border-radius:var(--r)}
+.page .berth h4{margin:0 0 4px;font-size:34px}.hull-line .bar{display:inline-block;width:120px;vertical-align:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:start}summary.btn{list-style:none;cursor:pointer}summary.btn::-webkit-details-marker{display:none}.stack{margin-top:12px}
+.crews li{display:grid;grid-template-columns:14px minmax(0,1.6fr) minmax(0,1fr) auto;gap:4px 12px;align-items:center;min-height:54px;padding:6px 0;border-bottom:1px solid var(--line)}.crews i{margin:0;width:12px;height:12px}
+.crews small{display:block;color:var(--mute)}.terms{color:var(--mute)}.terms.bad{color:#F9A7A1}.terms.good{color:#8FE0B5}
+.yard{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:24px 20px}.yard h5{margin:10px 0 2px}.yard p{margin:0 0 6px;color:var(--mute);font-size:14px;line-height:1.4}.yard .does{color:var(--ink)}
+.yard article{display:flex;flex-direction:column}.yard form{margin-top:auto}.buy-boat{display:flex;flex-direction:column;gap:6px}.buy-boat input{min-width:0;width:100%}.lone{max-width:360px;margin-bottom:14px}.send-list+h5{margin-top:18px}.scroll{overflow-x:auto}
+
+/* a job */
+.job-art{display:block;width:100%;height:clamp(150px,24vw,260px);border-radius:var(--r)}
+.path{display:flex;gap:4px;margin:10px 0 16px}.path li{flex:1;padding-top:6px;border-top:4px solid #2E2E33;color:var(--mute);font-size:13px;line-height:1.2}.path .past{border-color:var(--acc-edge)}.path .here{border-color:var(--acc);color:var(--ink);font-weight:600}
+.gauges{display:flex;flex-wrap:wrap;gap:12px 36px;margin:0}.gauges dt{font-weight:600}.gauges small{color:var(--mute);font-weight:400}.gauges dd{display:flex;align-items:center;gap:10px;margin:0}.gauges dd b{font:900 28px/1.1 var(--disp)}
+.pips{display:flex;gap:4px}.pips i{width:20px;height:12px;border-radius:2px;background:#2E2E33}.pips .on{background:var(--bad)}
+.page .job h4{margin-bottom:6px;font-size:30px}.job>p{font-size:17px}
+.ways{display:grid;gap:8px}.page button.way{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;min-height:62px;padding:10px 16px;background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2);text-align:left}
+.page button.way:hover:not(:disabled){background:#29292E;box-shadow:inset 0 0 0 2px var(--acc)}.way b{display:block;font:600 17px/1.3 var(--body)}.way small{color:var(--mute);font-weight:400;font-size:13.5px}.way em{color:var(--acc3);font:900 27px/1 var(--disp)}.way:disabled{opacity:.6}.way:disabled em{color:var(--mute)}
+.leave{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:18px}
+@media (prefers-reduced-motion:no-preference){.beam{transform-origin:1116px 98px;animation:sweep 9s ease-in-out infinite alternate}}
+@keyframes sweep{from{transform:rotate(5deg)}to{transform:rotate(-9deg)}}
+
+@media (max-width:760px){
+  .page .tabs{flex-wrap:wrap;overflow:visible}
+  .weather{grid-template-columns:1fr}.forecast{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 0}
+  .board{margin:0 -8px;padding:12px 10px 4px;border-width:4px}.hours{margin:8px 0 0}
+  .call{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0}.tr{grid-column:1/-1;grid-row:2;height:14px}.tr i{height:11px}.wh{text-align:right}
+  .under-board,.plan,.berth{grid-template-columns:minmax(0,1fr)}
+  .page .hull h4{font-size:32px}
+  .cargo{grid-template-columns:76px minmax(0,1fr);gap:4px 14px}.door{width:76px}.pic{grid-row:auto}.odds,.acts{grid-column:1/-1}
+  .acts form:not(.buy),.acts form:not(.buy) button{flex:1 1 auto}
+  .crews li{grid-template-columns:14px minmax(0,1fr)}.crews .terms,.crews form{grid-column:2}
+  .path{gap:3px}.path li{font-size:11.5px}.gauges{gap:10px 24px}
+  .yard{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+}

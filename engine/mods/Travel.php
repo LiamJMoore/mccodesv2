@@ -54,10 +54,10 @@ const MCC_CUSTOMS_FINE = 50;              // the fine, as percent of what the co
 const MCC_STORM_CHANCE = 22;              // percent of flights that meet weather
 /** Pages a player can use while travelling. Everything else waits until they arrive. */
 const MCC_TRAVEL_PAGES = ['index.php', 'loggedin.php', 'monorail.php', 'vehicles.php', 'events.php', 'mailbox.php', 'chat.php', 'contactlist.php', 'friendslist.php', 'blacklist.php', 'forums.php', 'newspaper.php',
-    'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'preport.php',
+    'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'app.php', 'preport.php',
     'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php',
     'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php', 'trade.php', 'island.php', 'contests.php', 'heat.php', 'phone.php',
-    'wire.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php', 'dossier.php',
+    'wire.php', 'story.php', 'saga.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php', 'hunter.php', 'dossier.php',
     'welcome.php', 'mentors.php', 'back.php', 'prompt.php', 'ladders.php', 'year.php', 'press.php', 'apidocs.php'];
 
 /** The key of the player's vehicle, or null. */

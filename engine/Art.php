@@ -145,10 +145,11 @@ function art_face_img(int $userid, int $size = 48, string $class = 'face'): stri
 
 function art_city_url(int $city, ?string $phase = null): string
 {
+    $works = function_exists('works_mark') ? works_mark($city) : '';          // great works stand in the skyline (engine/mods/Works.php)
     // a storyline can leave something standing for good: "3:clock,5:bell" (engine/mods/Living.php)
     global $set;
     $mark = preg_match('/(?:^|,)' . $city . ':([a-z]+)/', (string)($set['engine_living_marks'] ?? ''), $m) ? '&amp;m=' . $m[1] : '';
-    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_phase()) . $mark . '&amp;v=1';
+    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_phase()) . $mark . '&amp;v=1' . ($works !== '' ? '&amp;w=' . $works : '');
 }
 
 /** What a storyline left on the skyline, drawn in front of it: [shapes, lit parts]. Feet at 420, middle at 800. */

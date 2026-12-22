@@ -101,6 +101,13 @@ function ui_group(string $title, array $links): string
     return $links ? "<div class='nav-group'><b>" . e($title) . '</b>' . implode('', $links) . '</div>' : '';
 }
 
+/** The same, folded away under its title until it is wanted. $open: it holds the page being shown. */
+function ui_fold(string $title, array $links, bool $open = false): string
+{
+    $links = array_filter($links);
+    return $links ? "<details class='nav-group nav-fold'" . ($open ? ' open' : '') . '><summary><b>' . e($title) . '</b></summary><div>' . implode('', $links) . '</div></details>' : '';
+}
+
 /** A card on the Explore hub. */
 function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
 {
@@ -118,7 +125,7 @@ function ui_css(): string
 {
     $out = '';
     $staff = str_starts_with(ui_here(), 'staff') || in_array(ui_here(), ['preferences.php', 'jailuser.php', 'mailban.php'], true);
-    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/feel.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
         if (is_file(dirname(__DIR__) . '/' . $f)) {
             $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
         }
@@ -156,7 +163,7 @@ function ui_scene(array $ir): string
     }
     $city = city_name((int)$ir['location']);
     $note = '';
-    foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city
+    foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city. Only the first line is shown and those after it are not asked, so a clock goes in front (array_unshift) and always gives ''
         $note = $note === '' ? (string)$fn($ir) : $note;
     }
     return "<div class='scene' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\"><p class='scene-where'>" . e($city) . "<small>" . ($note !== '' ? $note : ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark'][art_phase()]) . '</small></p>' . (function_exists('year_sky') ? year_sky() : '') . '</div>';

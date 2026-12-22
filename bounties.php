@@ -8,7 +8,7 @@ require_once('globals.php');
 $said = '';
 $typed = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['place', 'withdraw'], '', $_POST);
+    $do = in_choice('do', ['place', 'withdraw', 'ask', 'hide'], '', $_POST);
     if ($do === '' || !verify_csrf_code('bounty_' . $do, in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'place') {
@@ -23,6 +23,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $said = play_outcome('win', 'Bounty placed', money_formatter($amount) . ' is on their head. The fee was ' . money_formatter(bounty_fee($amount)) . '.', ['money' => -$amount - bounty_fee($amount)]);
             event_add($target, (empty($_POST['anonymous']) ? "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . '</a>' : 'Someone') . ' has put a bounty of ' . money_formatter($amount) . " on your head. <a href='bounties.php'>See the hitlist</a>");
         }
+    } elseif ($do === 'ask') {
+        $seen = hunt_trail_ask((int)$userid, in_int('id', 0, $_POST));
+        $said = is_string($seen) ? play_outcome('lose', 'Nobody is talking', e($seen)) : ($seen ? play_outcome('info', 'Seen, or somebody like them', 'It is one of: <b>' . e(implode(', ', array_map('city_name', $seen))) . '</b>. Nobody will say which. Nobody ever does, and it is not always any of them.', ['money' => -hunt_trail_price((int)$ir['level'])])
+            : play_outcome('info', 'Not seen', 'Nobody has seen them in any city, and people have been looking.', ['money' => -hunt_trail_price((int)$ir['level'])]));
+    } elseif ($do === 'hide') {
+        $what = in_choice('what', array_keys(MCC_HUNT_TRAIL_COVERS), 'trail', $_POST);
+        $why = hunt_trail_hide((int)$userid, $what);
+        $said = $why === null ? play_outcome('win', $what === 'trail' ? 'A false trail' : 'There are two of you', $what === 'trail' ? 'A porter, two waiters and a hotel register will swear to the wrong city.' : 'They have your hat, and your walk. They do not have your nose, but nobody looks at noses.', ['money' => -hunt_trail_cover_price($what, (int)$ir['level'])]) : play_outcome('lose', 'Not done', e($why));
     } else {
         $said = bounty_withdraw($userid, in_int('id', 0, $_POST)) ? play_outcome('info', 'Bounty withdrawn', 'The money is back in your pocket. The fee is not refunded.')
             : play_outcome('lose', 'Too late', 'That bounty cannot be withdrawn: it has been collected or withdrawn already.');
@@ -30,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $cash = my_money((int)$userid)['money'];
 $list = bounty_hitlist();
+hunt_cities((int)$ir['level'], (int)$ir['location']);       // the names of the cities, all at once
 $here = (int)$ir['location'];
 $free = fn (array $r): bool => (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 && (int)$r['location'] === $here;
 $me = null;
@@ -39,9 +48,23 @@ foreach ($list as $r) {
 // those you could go and find now come first; within that, the biggest
 usort($list, fn (array $a, array $b): int => $free($b) <=> $free($a) ?: (int)$b['total'] <=> (int)$a['total']);
 perks_of(0, array_column($list, 'target'));
-echo "<h3>The Hitlist</h3>{$said}<p class='lede'>Beat somebody on the board in a fight and <b>mug</b> or <b>hospitalise</b> them, and their price is yours. Letting them walk pays nothing.</p>";
+// a licensed hunter can ask about anybody up there: engine/mods/Tracks.php
+$hr = hunter_row((int)$userid);
+$hunter = $list && $hr['rank'] > 0 && $hr['licence'] > time();
+$asked = $hunter ? hunt_trail_today((int)$userid) : [];
+$ask = $hunter ? request_csrf_code('bounty_ask') : '';
+echo "<h3>The Hitlist</h3>{$said}<p class='lede'>Beat somebody on the board in a fight and <b>mug</b> or <b>hospitalise</b> them, and their price is yours. Letting them walk pays nothing. For people nobody here has met, <a href='hunter.php'>the agency upstairs</a> always wants hunters.</p>";
 if ($me !== null) {
     echo "<p class='on-you'>There is <b>" . money_formatter((int)$me['total']) . '</b> on your own head. Sit with your back to the wall.</p>';
+    $cover = hunt_trail_cover((int)$userid);
+    $left = fn (int $until): string => 'Working, for another ' . max(1, (int)ceil(($until - time()) / 3600)) . ' hours';
+    $token = request_csrf_code('bounty_hide');
+    echo "<section id='cover' class='cover'><h4>If hunters ask about you</h4><p>They are told " . MCC_HUNT_TRAIL_CITIES . ' cities, and yours is one of them. They are never told which, or when you are about, and you hear about it the first time each day.</p><ul>';
+    foreach (['trail' => ['Lay a false trail', 'For a day, yours is not one of them. They are not told that.'], 'double' => ['Hire a double', 'For two days they are told ' . MCC_HUNT_TRAIL_DOUBLED . ' cities, and you are told who asked.']] as $k => [$title, $text]) {
+        echo "<li><span><b>{$title}</b><small>{$text}</small></span>" . ($cover["{$k}_until"] > time() ? '<em>' . $left($cover["{$k}_until"]) . '</em>'
+            : play_form('bounties.php', 'bounty_hide', "<button class='ghost'" . ($cash < hunt_trail_cover_price($k, (int)$ir['level']) ? ' disabled' : '') . '>' . money_formatter(hunt_trail_cover_price($k, (int)$ir['level'])) . '</button>', ['do' => 'hide', 'what' => $k], '', $token)) . '</li>';
+    }
+    echo "<li><span><b>Lie low</b><small>While you do, nobody has seen you at all.</small></span><a class='btn ghost' href='heat.php'>Your heat</a></li></ul></section>";
 }
 if (!$list) {
     echo "<div class='board none'><p>Nobody has a price on their head. Yet.</p></div>";
@@ -51,7 +74,9 @@ if (!$list) {
         $id = (int)$r['target'];
         $where = (int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ((int)$r['location'] === $here ? 'In your city' : 'Another city'));
         echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . perk_name($id, (string)$r['username']) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small></div>"
-            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>Out of reach</span>")) . '</li>';
+            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>Out of reach</span>"))
+            . (!$hunter || $id === (int)$userid || (int)$r['level'] < MCC_HUNT_TRAIL_LEVEL ? '' : (isset($asked[$id]) ? "<p class='seen'>" . ($asked[$id] ? 'Seen in ' . e(implode(', ', array_map('city_name', $asked[$id]))) : 'Not seen by anybody') . '</p>'
+                : play_form('bounties.php', 'bounty_ask', "<button class='ghost'>Ask around, " . money_formatter(hunt_trail_price((int)$ir['level'])) . '</button>', ['do' => 'ask', 'id' => $id], '', $ask))) . '</li>';
     }
     echo '</ul>';
 }

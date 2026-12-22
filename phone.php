@@ -56,10 +56,11 @@ $by = [];
 foreach ($jobs as $j) {
     $by[$j['who']][] = $j;
 }
-$open = in_choice('who', array_keys($mine), '', isset($_POST['who']) ? $_POST : null);
+$souls = souls_lines_on($id, array_keys($mine));        // the people of souls.php who have rung
+$open = in_choice('who', [...array_keys($mine), ...array_keys($souls)], '', isset($_POST['who']) ? $_POST : null);
 $picked = $open !== '';
 if (!$picked) {                                      // on a wide screen somebody is always on the line: whoever rang, or whoever has work
-    $open = array_key_first($unread) ?? ($jobs[0]['who'] ?? array_key_first($mine));
+    $open = array_key_first(array_intersect_key($unread, $mine + $souls)) ?? ($jobs[0]['who'] ?? array_key_first($mine));
 }
 if ($picked) {
     unset($unread[$open]);                           // it is being read now
@@ -78,11 +79,16 @@ foreach ($order as $who) {
     $state = $first === null ? $p['trade'] : ['done' => 'Tell them it is done', 'open' => $first['kind'] === 'chain' ? $first['title'] : ($first['kind'] === 'day' ? 'Job for today' : 'Job for the week'), 'offer' => 'Has work for you'][$first['state']];
     echo "<li><a href='phone.php?who={$who}'" . ($who === $open ? " aria-current='true'" : '') . '>' . phone_face($who, 48) . '<span><b>' . e($p['name']) . '</b><small>' . e($state) . ($first !== null && $first['state'] === 'open' ? ", {$first['progress']} of {$first['target']}" : '') . '</small></span>' . ($n ? "<em aria-label='{$n} not read'>{$n}</em>" : '') . '</a></li>';
 }
-echo '</ul>';
+echo souls_line_list($souls, $unread, $open) . '</ul>';
 $rest = count($book) - count($mine);
 echo $rest > 0 ? "<p class='rest'>" . ($rest === 1 ? 'There is one line' : 'There are ' . ['', '', 'two', 'three', 'four', 'five', 'six', 'seven'][$rest] . ' lines') . " in the book with nobody's name on " . ($rest === 1 ? 'it' : 'them') . ". You meet people by <a href='streets.php'>walking about</a>.</p>" : '';
 echo '</section>';
 
+if (isset($souls[$open])) {
+    echo souls_line($id, $open, $picked) . '</div>';
+    $h->endpage();
+    exit;
+}
 $p = $book[$open];
 $trust = $mine[$open]['trust'];
 $msgs = phone_thread($id, $open, $picked);           // read now, if somebody was picked

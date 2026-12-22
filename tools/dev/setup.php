@@ -3,7 +3,7 @@
  * A development install from the command line: the same steps as installer.php (write config.php, load dbdata.sql,
  * create the first admin and the game's settings), with nothing to click, so tests can build a fresh game.
  *
- *   php tools/dev/setup.php --host=127.0.0.1 --user=mcc --pass=mccpass --db=mccv3test [--players=3] [--world]
+ *   php tools/dev/setup.php --host=127.0.0.1 --user=mcc --pass=mccpass --db=mccv3test [--players=3] [--world] [--residents=120]
  *
  * With --world the game gets the ready-made city (engine/world/) in place of the few things the tests are written around.
  *
@@ -14,7 +14,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
-$o = getopt('', ['host:', 'user:', 'pass:', 'db:', 'players::', 'force', 'world']);
+$o = getopt('', ['host:', 'user:', 'pass:', 'db:', 'players::', 'force', 'world', 'residents::']);
 foreach (['host', 'user', 'pass', 'db'] as $k) {
     if (!isset($o[$k])) {
         fwrite(STDERR, "Missing --{$k}\n");
@@ -75,25 +75,25 @@ $players = (int)($o['players'] ?? 3);
 for ($i = 1; $i <= $players; $i++) {
     make_user($my, "player{$i}", "playerpass{$i}", 1);
 }
-foreach (['game_name' => 'Trench Wars', 'game_owner' => 'Dev', 'paypal' => 'dev@example.test', 'game_description' => 'A development game.'] as $k => $v) {
+foreach (['game_name' => 'Trench Wars', 'game_owner' => 'Dev', 'paypal' => 'dev@example.test', 'game_description' => 'A development game.', 'resident_target' => (string)(int)($o['residents'] ?? 0)] as $k => $v) {
     $st = $my->prepare("INSERT INTO `settings` VALUES (NULL, ?, ?, 'string')");
     $st->bind_param('ss', $k, $v);
     $st->execute();
 }
 // A small world to play in, so a new game is not empty: a shop with a few things in it.
+define('MONO_ON', 1);
+function error_critical($error, $action, $context = null): never
+{
+    fwrite(STDERR, "The game was not installed: {$error}\n");
+    exit(1);
+}
+require 'class/class_db_mysqli.php';
+require 'engine/Schema.php';
+$db = new database();
+$db->configure($o['host'], $o['user'], $o['pass'], $o['db']);
+$db->connect();
 if (isset($o['world'])) {
-    define('MONO_ON', 1);
-    function error_critical($error, $action, $context = null): never
-    {
-        fwrite(STDERR, "The ready-made city was not installed: {$error}\n");
-        exit(1);
-    }
-    require 'class/class_db_mysqli.php';
-    require 'engine/Schema.php';
     require 'engine/world/World.php';
-    $db = new database();
-    $db->configure($o['host'], $o['user'], $o['pass'], $o['db']);
-    $db->connect();
     $made = world_install();
     if (is_string($made)) {
         fwrite(STDERR, "The ready-made city was not installed: {$made}\n");
@@ -117,5 +117,6 @@ if (isset($o['world'])) {
         (2, 'Pick a pocket', 2, '((WILL*0.8)/2.5)+(LEVEL/4)', 200, 0, 0, 1, 'You pick your mark. ', 'You lift a wallet with {money} dollars in it.', 'Empty pockets.', 'Caught red-handed.', 10, 'Pickpocketing', 4),
         (3, 'Left over from v2', 1, 'system(\\'id\\')', 10, 0, 0, 1, 'x', 'x', 'x', 'x', 1, 'x', 1)");
 }
+schema_upgrade();              // every table the engine adds, as installer.php does
 echo "Installed a fresh game in {$o['db']}: admin (password adminpass1) and {$players} players (player1 / playerpass1, ...).\n";
 echo "config.php written. Cron code: {$code}\n";
