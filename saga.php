@@ -83,7 +83,7 @@ echo "</nav>{$said}" . ($crowd !== '' ? "<p class='sg-crowd'>{$crowd}</p>" : '')
 if ($view === '') {
     $scene = $over ? null : saga_scenes($row['chapter'])[$row['node']];
     $pic = $over ? 'end_' . $marks['ending'] : ($open ? $scene['pic'] : 'rain');
-    echo "<article class='sg'><header class='sg-head'>" . saga_scene_svg($pic) . "</header><div class='sg-cols'><div class='sg-main'><div class='sg-title'>";
+    echo "<article class='sg-page'><header class='sg-head'>" . saga_scene_svg($pic) . "</header><div class='sg-cols'><div class='sg-main'><div class='sg-title'>";
     if ($over) {
         echo '<p>The end</p><h3>' . MCC_SAGA_ENDINGS[$marks['ending']] . '</h3></div>';
         $told = saga_journal($uid, $row['run']);

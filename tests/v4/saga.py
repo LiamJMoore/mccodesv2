@@ -109,6 +109,7 @@ def pages(srv, s):
     page = s.get("/saga.php")[2]
     check("A Card for the Lodger" in page and "flake of ledger" in page and "awaiting trial" not in page, "the first page remembers how the last story ended")
     check(not re.search(BAD, page), "no errors on the page")
+    check("class='sg'" not in page, "the page keeps off the class the staff badge uses")
     s.get("/saga.php", {"do": "choose", "chapter": 1, "node": "start", "pick": 0})
     check(where()[1] == "start", "a choice without a token changes nothing")
     for bad in ((1, "alley", 0), (2, "start", 0), (1, "start", 7), (99, "start", 0), (1, "nowhere' OR 1=1", 0)):
