@@ -1,0 +1,3 @@
+.cart{display:flex;gap:14px;align-items:flex-end;margin:22px 0 20px;padding:0 14px;border-bottom:12px solid #4A3A26;max-width:640px}
+.cart svg{display:block;flex:1 1 0;min-width:0;height:auto;margin-bottom:-1px}
+@media (max-width:560px){.cart{gap:8px;padding:0 8px}}

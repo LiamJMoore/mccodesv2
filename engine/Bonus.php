@@ -7,8 +7,10 @@ declare(strict_types=1);
  * A system that grants bonuses registers once:      bonus_provide(fn (int $userid, string $kind): int => ...);
  * A page that pays something out asks for the sum:   $pay = bonus_apply($pay, $userid, 'crime_pay');
  *
- * so neither needs to know the other exists. The total for each kind is capped, whatever is added later.
+ * so neither needs to know the other exists. The total for each kind is capped, whatever is added later. A provider
+ * may also answer with a negative number (a city policy with a downside); the total never falls below the floor.
  */
+const MCC_BONUS_FLOOR = -25;
 const MCC_BONUS_KINDS = [                  // kind => the most it can ever add up to, in percent
     'crime_success' => 20,                 // added to the chance itself, in points
     'crime_pay' => 100, 'exp_gain' => 100, 'gym_gain' => 75, 'job_pay' => 50, 'heist_pay' => 75,
@@ -31,7 +33,7 @@ function bonus_percent(int $userid, string $kind): int
     foreach ($GLOBALS['mcc_bonus_providers'] as $p) {
         $sum += (int)$p($userid, $kind);
     }
-    return max(0, min(MCC_BONUS_KINDS[$kind], $sum));
+    return max(MCC_BONUS_FLOOR, min(MCC_BONUS_KINDS[$kind], $sum));
 }
 
 /** $amount with the player's bonus of that kind added (or, for jail and hospital time, taken off). */

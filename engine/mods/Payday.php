@@ -9,7 +9,8 @@ declare(strict_types=1);
  * retuned these numbers move and the rest follows. The first four levels go by in an evening, and are paid as if
  * they were the fifth.
  */
-const MCC_DAYS_WORK = [1 => 5000, 5 => 5900, 10 => 13000, 15 => 22500, 20 => 38000, 25 => 52000, 30 => 67000, 40 => 103000, 50 => 139000, 100 => 275000];
+const MCC_DAYS_WORK = [1 => 5000, 5 => 8400, 10 => 19000, 15 => 35000, 20 => 53000, 25 => 73000, 30 => 104000, 35 => 148000, 40 => 211000, 45 => 298000, 50 => 403000,
+    60 => 646000, 70 => 938000, 80 => 1400000, 90 => 1970000, 100 => 2620000];
 
 function days_work(int $level): float
 {

@@ -7,685 +7,144 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $h;
+global $db, $h;
 require_once('sglobals.php');
-//This contains item stuffs
-if (!isset($_GET['action']))
-{
-    $_GET['action'] = '';
-}
-switch ($_GET['action'])
-{
-case 'newitem':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    new_item_form();
-    break;
-case 'newitemsub':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    new_item_submit();
-    break;
-case 'giveitem':
-    if (!check_access('credit_item')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    give_item_form();
-    break;
-case 'giveitemsub':
-    if (!check_access('credit_item')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    give_item_submit();
-    break;
-case 'killitem':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    kill_item_form();
-    break;
-case 'killitemsub':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    kill_item_submit();
-    break;
-case 'edititem':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    edit_item_begin();
-    break;
-case 'edititemform':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    edit_item_form();
-    break;
-case 'edititemsub':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    edit_item_sub();
-    break;
-case 'newitemtype':
-    if (!check_access('manage_items')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    newitemtype();
-    break;
-default:
-    echo 'Error: This script requires an action.';
-    break;
-}
+$action = in_str('action', 20, '', $_GET);
+staff_need($action === 'giveitem' ? 'credit_item' : 'manage_items');
 
-/**
- * @return void
- */
-function new_item_form(): void
-{
-    global $ir, $h;
-    $csrf = request_csrf_html('staff_newitem');
-    echo "
-    <h3>Adding an item to the game</h3>
-    <form action='staff_items.php?action=newitemsub' method='post'>
-    	Item Name: <input type='text' name='itmname' value='' />
-    <br />
-    	Item Desc.: <input type='text' name='itmdesc' value='' />
-    <br />
-    	Item Type: " . itemtype_dropdown('itmtype')
-            . "
-    <br />
-    	Item Buyable: <input type='checkbox' name='itmbuyable' checked='checked' />
-    <br />
-    	Item Price: <input type='text' name='itmbuyprice' />
-    <br />
-    	Item Sell Value: <input type='text' name='itmsellprice' />
-    <br />
-    <br />
-    <hr />
-	<b>Usage Form</b>";
-    for ($i = 1; $i <= 3; $i++)
-    {
-        echo "<hr />
-		<b><u>Effect {$i}</u></b>
-		<br />
-		On?
-			<input type='radio' name='effect{$i}on' value='1' /> Yes
-			<input type='radio' name='effect{$i}on' value='0' checked='checked' /> No
-		<br />
-    	Stat: <select name='effect{$i}stat' type='dropdown'>
-    		<option value='energy'>Energy</option>
-    		<option value='will'>Will</option>
-    		<option value='brave'>Brave</option>
-    		<option value='hp'>Health</option>
-    		<option value='strength'>Strength</option>
-    		<option value='agility'>Agility</option>
-    		<option value='guard'>Guard</option>
-    		<option value='labour'>Labour</option>
-    		<option value='IQ'>IQ</option>
-    		<option value='hospital'>Hospital Time</option>
-    		<option value='jail'>Jail Time</option>
-    		<option value='money'>Money</option>
-    		<option value='crystals'>Crystals</option>
-    		<option value='cdays'>Education Days Left</option>
-    		<option value='bankmoney'>Bank money</option>
-    		<option value='cybermoney'>Cyber money</option>
-    		<option value='crimexp'>Crime XP</option>
-    	</select>
-    	Direction: <select name='effect{$i}dir' type='dropdown'>
-    		<option value='pos'>Increase</option>
-    		<option value='neg'>Decrease</option>
-    	</select>
-   		<br />
-    	Amount: <input type='text' name='effect{$i}amount' value='0' />
-    	<select name='effect{$i}type' type='dropdown'>
-    		<option value='figure'>Value</option>
-    		<option value='percent'>Percent</option>
-    	</select>";
-    }
-    echo "
-        <hr />
-        <b>Combat Usage</b>
-        <br />
-        Weapon Power: <input type='text' name='weapon' value='0' />
-        <br />
-        Armor Defense: <input type='text' name='armor' value='0' />
-        <hr />
-        {$csrf}
-        <input type='submit' value='Add Item To Game' />
-	</form>
-  	";
-}
-function generate_item_effects(): array
-{
-    global $db;
-    $effects = [];
-    $stats = ['energy', 'will', 'brave', 'hp', 'strength', 'agility', 'guard', 'labour', 'IQ', 'hospital', 'jail', 'money', 'crystals', 'cdays', 'bankmoney', 'cybermoney', 'crimexp'];
-    for ($i = 1; $i <= 3; $i++)
-    {
-        $efxkey = "effect{$i}";
-        $stat_key = $efxkey.'stat';
-        $dir_key = $efxkey.'dir';
-        $type_key = $efxkey.'type';
-        $amount_key = $efxkey.'amount';
-        $on_key = $efxkey.'on';
-        $_POST[$stat_key] = (isset($_POST[$stat_key]) && in_array($_POST[$stat_key], $stats)) ? $_POST[$stat_key] : 'energy';
-        $_POST[$dir_key] = (isset($_POST[$dir_key]) && in_array($_POST[$dir_key], ['pos', 'neg'])) ? $_POST[$dir_key] : 'pos';
-        $_POST[$type_key] = (isset($_POST[$type_key]) && in_array($_POST[$type_key], ['figure', 'percent'])) ? $_POST[$type_key] : 'figure';
-        $_POST[$amount_key] = (isset($_POST[$amount_key]) && is_numeric($_POST[$amount_key])) ? abs(intval($_POST[$amount_key])) : 0;
-        $_POST[$on_key] = (isset($_POST[$on_key]) && in_array($_POST[$on_key], ['1', '0'])) ? $_POST[$on_key] : 0;
+/** What an item can change, in the words staff know it by. */
+const MCC_ITEM_STATS = ['energy' => 'Energy', 'will' => 'Will', 'brave' => 'Brave', 'hp' => 'Health', 'strength' => 'Strength', 'agility' => 'Agility', 'guard' => 'Guard', 'labour' => 'Labour', 'IQ' => 'IQ',
+    'hospital' => 'Hospital time', 'jail' => 'Jail time', 'money' => 'Money', 'crystals' => 'Crystals', 'cdays' => 'Course days left', 'bankmoney' => 'Bank money', 'cybermoney' => 'Cyber bank money', 'crimexp' => 'Crime EXP'];
 
-        $data = [
-            'stat' => $_POST[$efxkey . 'stat'],
-            'dir' => $_POST[$efxkey . 'dir'],
-            'inc_type' => $_POST[$efxkey . 'type'],
-            'inc_amount' => abs(intval($_POST[$efxkey. 'amount'])),
-        ];
-        $effects[$i] = $db->escape(serialize($data));
-    }
-    return $effects;
-}
-
-/**
- * @return void
- */
-function process_items_post_data(): void
+if ($action === 'giveitem')
 {
-    global $db;
-    $_POST['itmname'] =
-        (isset($_POST['itmname'])
-            && preg_match(
-                "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                $_POST['itmname']))
-            ? $db->escape(strip_tags(stripslashes($_POST['itmname'])))
-            : '';
-    $_POST['itmdesc'] =
-        (isset($_POST['itmdesc']))
-            ? $db->escape(strip_tags(stripslashes($_POST['itmdesc'])))
-            : '';
-    $_POST['weapon'] =
-        (isset($_POST['weapon']) && is_numeric($_POST['weapon']))
-            ? abs(intval($_POST['weapon'])) : 0;
-    $_POST['armor'] =
-        (isset($_POST['armor']) && is_numeric($_POST['armor']))
-            ? abs(intval($_POST['armor'])) : 0;
-    $_POST['itmtype'] =
-        (isset($_POST['itmtype']) && is_numeric($_POST['itmtype']))
-            ? abs(intval($_POST['itmtype'])) : '';
-    $_POST['itmbuyprice'] =
-        (isset($_POST['itmbuyprice']) && is_numeric($_POST['itmbuyprice']))
-            ? abs(intval($_POST['itmbuyprice'])) : '';
-    $_POST['itmsellprice'] =
-        (isset($_POST['itmsellprice'])
-            && is_numeric($_POST['itmsellprice']))
-            ? abs(intval($_POST['itmsellprice'])) : '';
-}
-/**
- * @return void
- */
-function new_item_submit(): void
-{
-    global $db, $ir, $h;
-    staff_csrf_stdverify('staff_newitem', 'staff_items.php?action=newitem');
-    process_items_post_data();
-    if (empty($_POST['itmname']) || empty($_POST['itmdesc']) || empty($_POST['itmtype'])
-            || $_POST['itmbuyprice'] < 0 || $_POST['itmsellprice'] < 0)
+    $said = '';
+    if (staff_sent('give_item', $said))
     {
-        echo 'You missed one or more of the fields. Please go back and try again.<br />
-        &gt; <a href="staff_items.php?action=newitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $itmbuy = (isset($_POST['itmbuyable']) && $_POST['itmbuyable'] == 'on') ? 1 : 0;
-    $effects = generate_item_effects();
-    $db->query(
-                    "INSERT INTO `items`
-                     VALUES(NULL, {$_POST['itmtype']}, '{$_POST['itmname']}', '{$_POST['itmdesc']}',
-                     {$_POST['itmbuyprice']}, {$_POST['itmsellprice']},
-                     $itmbuy, '{$_POST['effect1on']}', '{$effects[1]}',
-                     '{$_POST['effect2on']}', '{$effects[2]}',
-                     '{$_POST['effect3on']}', '{$effects[3]}', {$_POST['weapon']},
-                     {$_POST['armor']})");
-    stafflog_add("Created item {$_POST['itmname']}");
-    echo 'The ' . $_POST['itmname']
-            . ' Item was added to the game.<br />
-            &gt; <a href="staff_items.php?action=newitem">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-
-/**
- * @return void
- */
-function give_item_form(): void
-{
-    global $ir, $h;
-    $csrf = request_csrf_html('staff_giveitem');
-    echo "
-    <h3>Giving Item To User</h3>
-    <form action='staff_items.php?action=giveitemsub' method='post'>
-    	User: " . user_dropdown() . '
-    	<br />
-    	Item: ' . item_dropdown()
-            . "
-    	<br />
-    	Quantity: <input type='text' name='qty' value='1' />
-    	<br />
-    	{$csrf}
-    	<input type='submit' value='Give Item' />
-    </form>
-       ";
-}
-
-/**
- * @return void
- */
-function give_item_submit(): void
-{
-    global $db, $ir, $h;
-    staff_csrf_stdverify('staff_giveitem', 'staff_items.php?action=giveitem');
-    $_POST['item'] =
-            (isset($_POST['item']) && is_numeric($_POST['item']))
-                    ? abs(intval($_POST['item'])) : '';
-    $_POST['user'] =
-            (isset($_POST['user']) && is_numeric($_POST['user']))
-                    ? abs(intval($_POST['user'])) : '';
-    $_POST['qty'] =
-            (isset($_POST['qty']) && is_numeric($_POST['qty']))
-                    ? abs(intval($_POST['qty'])) : '';
-    if (empty($_POST['item']) || empty($_POST['user']) || empty($_POST['qty']))
-    {
-        echo 'Something was inputted incorrectly, please try again.<br />
-        &gt; <a href="staff_items.php?action=giveitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    'SELECT COUNT(`itmid`)
-                     FROM `items`
-                     WHERE `itmid` = ' . $_POST['item']);
-    $q2 =
-            $db->query(
-                    'SELECT COUNT(`userid`)
-                     FROM `users`
-                     WHERE `userid` = ' . $_POST['user']);
-    if ($db->fetch_single($q) == 0 OR $db->fetch_single($q2) == 0)
-    {
-        $db->free_result($q);
-        $db->free_result($q2);
-        echo 'Item/User doesn\'t seem to exist.<br />
-        &gt; <a href="staff_items.php?action=giveitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->free_result($q);
-    $db->free_result($q2);
-    item_add($_POST['user'], (int) $_POST['item'], $_POST['qty']);
-    stafflog_add(
-            "Gave {$_POST['qty']} of item ID {$_POST['item']} to user ID {$_POST['user']}");
-    echo 'You gave ' . $_POST['qty'] . ' of item ID ' . $_POST['item']
-            . ' to user ID ' . $_POST['user']
-            . '<br />
-            &gt; <a href="staff.php">Go Back</a>';
-    $h->endpage();
-    exit;
-}
-
-/**
- * @return void
- */
-function kill_item_form(): void
-{
-    global $ir, $h;
-    $csrf = request_csrf_html('staff_killitem');
-    echo "
-    <h3>Deleting Item</h3>
-    The item will be permanently removed from the game.
-    <br />
-    <form action='staff_items.php?action=killitemsub' method='post'>
-    	Item: " . item_dropdown()
-            . "
-    	<br />
-    	{$csrf}
-    	<input type='submit' value='Kill Item' />
-    </form>
-       ";
-}
-
-/**
- * @return void
- */
-function kill_item_submit(): void
-{
-    global $db, $ir, $h;
-    staff_csrf_stdverify('staff_killitem', 'staff_items.php?action=killitem');
-    $_POST['item'] =
-            (isset($_POST['item']) && is_numeric($_POST['item']))
-                    ? abs(intval($_POST['item'])) : '';
-    if (empty($_POST['item']))
-    {
-        echo 'Invalid Item.<br />
-        &gt; <a href="staff_items.php?action=killitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $d =
-            $db->query(
-                    "SELECT `itmname`
-                     FROM `items`
-                     WHERE `itmid` = {$_POST['item']}");
-    if ($db->num_rows($d) == 0)
-    {
-        $db->free_result($d);
-        echo 'Item doesn\'t seem to exist.<br />
-        &gt; <a href="staff_items.php?action=killitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $itemname = $db->fetch_single($d);
-    $db->free_result($d);
-    $db->query("DELETE FROM `items`
-     WHERE `itmid` = {$_POST['item']}");
-    $db->query(
-            "DELETE FROM `shopitems`
-             WHERE `sitemITEMID` = {$_POST['item']}");
-    $db->query(
-            "DELETE FROM `inventory`
-     		 WHERE `inv_itemid` = {$_POST['item']}");
-    $db->query(
-            "DELETE FROM `itemmarket`
-     		 WHERE `imITEM` = {$_POST['item']}");
-    stafflog_add("Deleted item {$itemname}");
-    echo 'The ' . $itemname
-            . ' Item was removed from the game.<br />
-            &gt; <a href="staff.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-
-/**
- * @return void
- */
-function edit_item_begin(): void
-{
-    global $ir, $h;
-    $csrf = request_csrf_html('staff_edititem1');
-    echo "
-    <h3>Editing Item</h3>
-    You can edit any aspect of this item.<br />
-    <form action='staff_items.php?action=edititemform' method='post'>
-    	Item: " . item_dropdown()
-            . "
-    	<br />
-    	{$csrf}
-    	<input type='submit' value='Edit Item' />
-    </form>
-       ";
-}
-
-/**
- * @return void
- */
-function edit_item_form(): void
-{
-    global $db, $ir, $h;
-    staff_csrf_stdverify('staff_edititem1', 'staff_items.php?action=edititem');
-    $_POST['item'] =
-            (isset($_POST['item']) && is_numeric($_POST['item']))
-                    ? abs(intval($_POST['item'])) : '';
-    if (empty($_POST['item']))
-    {
-        echo 'Invalid Item.<br />
-        &gt; <a href="staff_items.php?action=killitem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $d =
-            $db->query(
-                    "SELECT *
-                     FROM `items`
-                     WHERE `itmid` = {$_POST['item']}");
-    if ($db->num_rows($d) == 0)
-    {
-        $db->free_result($d);
-        echo 'Item doesn\'t seem to exist.<br />
-        &gt; <a href="staff_items.php?action=edititem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $itemi = $db->fetch_row($d);
-    $db->free_result($d);
-    $csrf = request_csrf_html('staff_edititem2');
-    $itmname = addslashes($itemi['itmname']);
-    $itmdesc = addslashes($itemi['itmdesc']);
-    echo "
-    <h3>Editing Item</h3>
-    <form action='staff_items.php?action=edititemsub' method='post'>
-    	<input type='hidden' name='itmid' value='{$_POST['item']}' />
-    	Item Name: <input type='text' name='itmname' value='{$itmname}' />
-    	<br />
-    	Item Desc.: <input type='text' name='itmdesc' value='{$itmdesc}' />
-    	<br />
-    	Item Type: " . itemtype_dropdown('itmtype', $itemi['itmtype'])
-            . "
-    	<br />
-    	Item Buyable: <input type='checkbox' name='itmbuyable'
-       " . (($itemi['itmbuyable']) ? "checked='checked'" : '')
-            . "
-    	 />
-    	<br />
-    	Item Price: <input type='text' name='itmbuyprice' value='{$itemi['itmbuyprice']}' />
-    	<br />
-    	Item Sell Value: <input type='text' name='itmsellprice' value='{$itemi['itmsellprice']}' />
-    	<hr />
-    	<b>Usage Form</b>
-    	<hr />
-       ";
-    $stats =
-            ['energy' => 'Energy', 'will' => 'Will', 'brave' => 'Brave',
-                    'hp' => 'Health', 'strength' => 'Strength',
-                    'agility' => 'Agility', 'guard' => 'Guard',
-                    'labour' => 'Labour', 'IQ' => 'IQ',
-                    'hospital' => 'Hospital Time', 'jail' => 'Jail Time',
-                    'money' => 'Money', 'crystals' => 'Crystals',
-                    'cdays' => 'Education Days Left',
-                    'bankmoney' => 'Bank money',
-                    'cybermoney' => 'Cyber money', 'crimexp' => 'Crime XP'];
-    for ($i = 1; $i <= 3; $i++)
-    {
-        if (!empty($itemi['effect' . $i]))
+        $to = player_find(in_str('user', 40, '', $_POST));
+        $item = $db->row('SELECT `itmid`, `itmname` FROM `items` WHERE `itmid` = ?', [in_int('item', 0, $_POST)]);
+        $raw = in_str('qty', 10, '', $_POST);
+        if ($to === null || $item === null)
         {
-            $efx = unserialize($itemi['effect' . $i]);
+            $said = staff_error($to === null ? 'There is no such player. Give the name or the ID.' : 'There is no such item.');
+        }
+        elseif (!ctype_digit($raw) || $raw < 1 || $raw > MCC_ITEM_MOST)
+        {
+            $said = staff_error('How many must be a whole number from 1 to ' . number_format(MCC_ITEM_MOST) . '.');
         }
         else
         {
-            $efx = ['inc_amount' => 0];
+            $db->transaction(function () use ($to, $item, $raw): void {
+                players_lock((int) $to['userid']);
+                item_add((int) $to['userid'], (int) $item['itmid'], (int) $raw);
+                stafflog_add("Gave {$raw} of {$item['itmname']} [{$item['itmid']}] to {$to['username']} [{$to['userid']}]");
+            });
+            $said = staff_done("{$to['username']} got {$raw} of {$item['itmname']}.");
         }
-        $switch1 =
-                ($itemi['effect' . $i . '_on'] > 0) ? " checked='checked'" : '';
-        $switch2 =
-                ($itemi['effect' . $i . '_on'] > 0) ? '' : " checked='checked'";
-        echo "
-        <b><u>Effect {$i}</u></b>
-        <br />
-        On?
-        		<input type='radio' name='effect{$i}on' value='1'$switch1 /> Yes
-        		<input type='radio' name='effect{$i}on' value='0'$switch2 /> No
-        <br />
-        Stat: <select name='effect{$i}stat' type='dropdown'>
-        ";
-        foreach ($stats as $k => $v)
-        {
-            echo ($k == $efx['stat'])
-                    ? '<option value="' . $k . '" selected="selected">' . $v
-                            . '</option>'
-                    : '<option value="' . $k . '">' . $v . '</option>';
-        }
-        $str =
-                ($efx['dir'] == 'neg')
-                        ? '<option value="pos">Increase</option>
-                        	<option value="neg" selected="selected">Decrease</option>'
-                        : '<option value="pos" selected="selected">Increase</option>
-                        	<option value="neg">Decrease</option>';
-        $str2 =
-                ($efx['inc_type'] == 'percent')
-                        ? '<option value="figure">Value</option>
-                        	<option value="percent" selected="selected">Percent</option>'
-                        : '<option value="figure" selected="selected">Value</option>
-                        	<option value="percent">Percent</option>';
-
-        echo "
-        </select>
-        	Direction: <select name='effect{$i}dir' type='dropdown'> {$str} </select>
-        <br />
-        	Amount: <input type='text' name='effect{$i}amount' value='{$efx['inc_amount']}' />
-        		<select name='effect{$i}type' type='dropdown'>{$str2}</select>
-        <hr />
-           ";
     }
-    echo "
-    <b>Combat Usage</b>
-    <br />
-    	Weapon Power: <input type='text' name='weapon' value='{$itemi['weapon']}' />
-    <br />
-    	Armor Defense: <input type='text' name='armor' value='{$itemi['armor']}' />
-    <hr />
-    	{$csrf}
-    	<input type='submit' value='Edit Item' />
-    </form>
-       ";
+    echo staff_page_head('Give an item to a player', 'It goes straight into their bag. The staff log keeps your name on it.') . $said
+        . staff_form('staff_items.php?action=giveitem', 'give_item', staff_field('Player, name or ID', 'user', in_str('user', 40)) . staff_select('Item', 'item', staff_options('items', 'itmid', 'itmname'), in_int('item')) . staff_field('How many', 'qty', 1, 'number'), 'Give it');
+    $h->endpage();
+    exit;
 }
-
-/**
- * @return void
- */
-function edit_item_sub(): void
+if (in_array($action, ['newitemtype', 'edititemtype', 'killitemtype'], true))
 {
-    global $db, $ir, $h;
-    staff_csrf_stdverify('staff_edititem2', 'staff_items.php?action=edititem');
-    process_items_post_data();
-    $_POST['itmid'] =
-            (isset($_POST['itmid']) && is_numeric($_POST['itmid']))
-                    ? abs(intval($_POST['itmid'])) : '';
-    if (empty($_POST['itmname']) || empty($_POST['itmdesc']) || empty($_POST['itmtype'])
-            || empty($_POST['itmbuyprice']) || empty($_POST['itmsellprice'])
-            || empty($_POST['itmid']))
-    {
-        echo 'You missed one or more of the fields. Please go back and try again.<br />
-        &gt; <a href="staff_items.php?action=edititem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    'SELECT COUNT(`itmid`)
-                     FROM `items`
-                     WHERE `itmid` = ' . $_POST['itmid']);
-    if ($db->fetch_single($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid item.<br />
-        &gt; <a href="staff_items.php?action=edititem">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->free_result($q);
-    $itmbuy = ($_POST['itmbuyable'] == 'on') ? 1 : 0;
-    $effects = generate_item_effects();
-    $db->query(
-            'UPDATE `items` SET `itmtype` = ' . $_POST['itmtype']
-                    . ',`itmname` = "' . $_POST['itmname'] . '",`itmdesc` = "'
-                    . $_POST['itmdesc'] . '",`itmbuyprice` = ' . $_POST['itmbuyprice']
-                    . ',`itmsellprice` = ' . $_POST['itmsellprice']
-                    . ',`itmbuyable` = ' . $itmbuy . ',`effect1_on` = "'
-                    . $_POST['effect1on'] . '",`effect1` = "' . $effects[1]
-                    . '",`effect2_on` = "' . $_POST['effect2on']
-                    . '",`effect2` = "' . $effects[2] . '",`effect3_on` = "'
-                    . $_POST['effect3on'] . '",`effect3` = "' . $effects[3]
-                    . '",`weapon` = ' . $_POST['weapon'] . ',`armor` = ' . $_POST['armor']
-                    . ' WHERE `itmid` = ' . $_POST['itmid']);
-    stafflog_add("Edited item {$_POST['itmname']}");
-    echo 'The ' . $_POST['itmname']
-            . ' Item was edited successfully.<br />
-            &gt; <a href="staff.php">Go Home</a>';
+    $held = fn (array $r): int => (int) $db->value('SELECT COUNT(*) FROM `items` WHERE `itmtype` = ?', [$r['itmtypeid']]);
+    staff_records('staff_items.php', $action, [
+        'one' => 'item type', 'title' => 'Item types', 'table' => 'itemtypes', 'key' => 'itmtypeid', 'name' => 'itmtypename', 'order' => '`itmtypename`',
+        'add' => 'newitemtype', 'edit' => 'edititemtype', 'delete' => 'killitemtype',
+        'fields' => ['itmtypename' => ['Name', 'text']], 'heads' => ['Items'], 'cells' => fn ($r) => [number_format($held($r))],
+        'impact' => fn ($r) => staff_count($held($r), 'item') . ' of this type.',
+        'deleting' => fn ($r) => $held($r) > 0 ? 'Items of this type exist. Give them another type first.' : null,
+    ]);
     $h->endpage();
     exit;
 }
 
-/**
- * @return void
- */
-function newitemtype(): void
-{
-    global $db, $ir, $h;
-    $_POST['name'] =
-            (isset($_POST['name'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['name']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['name'])))
-                    : '';
-    if (!empty($_POST['name']))
+$types = staff_options('itemtypes', 'itmtypeid', 'itmtypename');
+/** The three effects, as they were typed: "effect1" => [on, stat, dir, inc_type, inc_amount]. */
+$typed_effects = function (): array {
+    $out = [];
+    for ($n = 1; $n <= 3; $n++)
     {
-        staff_csrf_stdverify('staff_newitemtype',
-                'staff_items.php?action=newitemtype');
-        $db->query(
-                "INSERT INTO `itemtypes`
-         		 VALUES(NULL, '{$_POST['name']}')");
-        stafflog_add('Added item type ' . $_POST['name']);
-        echo 'Item Type ' . $_POST['name']
-                . ' added.<br />
-                &gt; <a href="staff.php">Go Home</a>';
-        $h->endpage();
-        exit;
+        $out[$n] = ['on' => !empty($_POST["effect{$n}on"]), 'stat' => in_choice("effect{$n}stat", array_keys(MCC_ITEM_STATS), 'energy', $_POST), 'dir' => in_choice("effect{$n}dir", ['pos', 'neg'], 'pos', $_POST),
+            'inc_type' => in_choice("effect{$n}type", ['figure', 'percent'], 'figure', $_POST), 'inc_amount' => in_str("effect{$n}amount", 12, '0', $_POST)];
     }
-    else
-    {
-        $csrf = request_csrf_html('staff_newitemtype');
-        echo "
-        <h3>Add Item Type</h3>
-        <hr />
-        <form action='staff_items.php?action=newitemtype' method='post'>
-        	Name: <input type='text' name='name' />
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Add Item Type' />
-        </form>
-           ";
-    }
-}
+    return $out;
+};
+staff_records('staff_items.php', $action, [
+    'one' => 'item', 'title' => 'Items', 'table' => 'items', 'key' => 'itmid', 'name' => 'itmname', 'order' => '`itmname`, `itmid`',
+    'add' => 'newitem', 'edit' => 'edititem', 'delete' => 'killitem',
+    'fields' => [
+        'itmname' => ['Name', 'text'],
+        'itmtype' => ['Type', 'select', $types],
+        'itmdesc' => ['Description', 'textarea'],
+        'itmbuyprice' => ['Price in a shop', 'number', 0, 2000000000],
+        'itmsellprice' => ['A shop pays', 'number', 0, 2000000000, 'value' => 0],
+        'itmbuyable' => ['Shops may sell it', 'check', 'value' => 1],
+        'weapon' => ['Weapon power', 'number', 0, 1000000000, 'value' => 0, 'hint' => '0 if it is not a weapon.'],
+        'armor' => ['Armour defence', 'number', 0, 1000000000, 'value' => 0, 'hint' => '0 if it is not armour.'],
+    ],
+    'more_form' => function (?array $r) use ($typed_effects): string {
+        // what was typed when the form comes back with a mistake in it; else what the item has
+        $sent = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['effect1stat']) ? $typed_effects() : null;
+        $out = '';
+        for ($n = 1; $n <= 3; $n++)
+        {
+            $e = $sent[$n] ?? (($r["effect{$n}"] ?? '') !== '' ? @unserialize($r["effect{$n}"], ['allowed_classes' => false]) : null);
+            $e = (is_array($e) ? $e : []) + ['on' => !empty($r["effect{$n}_on"]), 'stat' => 'energy', 'dir' => 'pos', 'inc_type' => 'figure', 'inc_amount' => 0];
+            $out .= "<fieldset class='sf-wide'><legend>When used, effect {$n}</legend><div class='sf-grid'>" . staff_field('Active', "effect{$n}on", (bool) $e['on'], 'checkbox') . staff_select('Changes', "effect{$n}stat", MCC_ITEM_STATS, $e['stat'])
+                . staff_select('Which way', "effect{$n}dir", ['pos' => 'Up', 'neg' => 'Down'], $e['dir']) . staff_field('By', "effect{$n}amount", $e['inc_amount'], 'number') . staff_select('Counted', "effect{$n}type", ['figure' => 'As a number', 'percent' => 'In percent'], $e['inc_type']) . '</div></fieldset>';
+        }
+        return $out;
+    },
+    'heads' => ['Type', 'Price', 'Sells for', 'Does'],
+    'cells' => fn ($r) => [e($types[$r['itmtype']] ?? 'None'), $r['itmbuyable'] ? money_formatter($r['itmbuyprice']) : 'Not sold', money_formatter($r['itmsellprice']), item_does($r)],
+    'check' => function (array &$new) use ($typed_effects): ?string {
+        if ($new['itmbuyable'] && $new['itmsellprice'] > $new['itmbuyprice'])
+        {
+            return 'A shop would pay more for it than it asks. Players could buy and sell it for free money.';
+        }
+        foreach ($typed_effects() as $n => $e)
+        {
+            if (!ctype_digit($e['inc_amount']) || $e['inc_amount'] > 2000000000 || ($e['on'] && $e['inc_amount'] < 1))
+            {
+                return "Effect {$n} must be by a whole number, 1 or more.";
+            }
+            if ($e['on'] && $e['inc_type'] === 'percent' && $e['inc_amount'] > 1000)
+            {
+                return "Effect {$n} is more than 1,000 percent.";
+            }
+            $new["effect{$n}_on"] = (int) $e['on'];
+            unset($e['on']);
+            $e['inc_amount'] = (int) $e['inc_amount'];
+            $new["effect{$n}"] = serialize($e);
+        }
+        return null;
+    },
+    'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(DISTINCT `inv_userid`) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]), 'player') . ' lose the ' . number_format((int) $db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]))
+        . ' they carry, and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE ? IN (`equip_primary`, `equip_secondary`, `equip_armor`)', [$r['itmid']]), 'player') . ' the one they are wearing. It also leaves the shops, the market, players\' stalls and the crimes that pay with it. Nobody is paid for it.',
+    'deleting' => function (array $r) use ($db): ?string {
+        $id = (int) $r['itmid'];
+        $recipe = $db->value('SELECT r.`name` FROM `v3_recipes` AS r LEFT JOIN `v3_recipe_parts` AS p ON p.`recipe` = r.`id` WHERE r.`result_item` = ? OR p.`item` = ? LIMIT 1', [$id, $id]);
+        if ($recipe !== null)
+        {
+            return "The recipe {$recipe} uses it. Change or delete the recipe first.";
+        }
+        if ($db->value("SELECT `id` FROM `v3_auctions` WHERE `item` = ? AND `status` = 'open' LIMIT 1 FOR UPDATE", [$id]) !== null)
+        {
+            return 'It is up for auction and somebody may have money on it. Wait until the auction closes.';
+        }
+        foreach (['equip_primary', 'equip_secondary', 'equip_armor'] as $slot)
+        {
+            $db->run("UPDATE `users` SET `{$slot}` = 0 WHERE `{$slot}` = ?", [$id]);
+        }
+        $db->run('DELETE FROM `shopitems` WHERE `sitemITEMID` = ?', [$id]);
+        $db->run('DELETE FROM `itemmarket` WHERE `imITEM` = ?', [$id]);
+        $db->run('DELETE FROM `inventory` WHERE `inv_itemid` = ?', [$id]);
+        $db->run('DELETE FROM `v3_stall_stock` WHERE `item` = ?', [$id]);
+        $db->run('UPDATE `crimes` SET `crimeSUCCESSITEM` = 0 WHERE `crimeSUCCESSITEM` = ?', [$id]);
+        return null;
+    },
+]);
 $h->endpage();

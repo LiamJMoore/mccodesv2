@@ -2,49 +2,30 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
 $nohdr = 1;
-global $db, $ir, $userid, $set, $domain;
+global $db, $ir, $userid, $set;
 require_once('globals.php');
+// Where the player was going: a page of this game with a plain query, never another address.
+$ref = in_str('refer', 200, '', $_POST);
+if (!preg_match('/^[a-z0-9_]+\.php(?:\?[a-z0-9_=&%.+-]*)?\z/i', $ref))
+{
+    $ref = 'index.php';
+}
 if (!$set['validate_on'] || $ir['verified'])
 {
-    echo 'What are you doing on this page? Go somewhere else.';
+    header('Location: ' . $ref);
     exit;
 }
-if (!isset($_POST['refer']) || !is_string($_POST['refer'])
-        || !isset($_POST['captcha']) || !is_string($_POST['captcha']))
+$fresh = verify_csrf_code('validation', in_str('verf', 64, '', $_POST));
+if (!captcha_ok(in_str('captcha', 32, '', $_POST)) || !$fresh)
 {
-    echo 'Invalid usage.';
+    header('Location: macro1.php?code=invalid&refer=' . urlencode($ref));
     exit;
 }
-$macro1_url =
-        "https://{$domain}/macro1.php?code=invalid&amp;refer="
-                . urlencode(stripslashes($_POST['refer']));
-if (!isset($_SESSION['captcha']))
-{
-    header("Location: {$macro1_url}");
-    exit;
-}
-if ($_SESSION['captcha'] != stripslashes($_POST['captcha']))
-{
-    header("Location: {$macro1_url}");
-    exit;
-}
-if (!isset($_POST['verf'])
-        || !verify_csrf_code('validation', stripslashes($_POST['verf'])))
-{
-    header("Location: {$macro1_url}");
-    exit;
-}
-$ref = $_POST['refer'];
-unset($_SESSION['captcha']);
-$dest_url = "https://{$domain}/{$ref}";
-$db->query(
-        "UPDATE `users`
-		 SET `verified` = 1
-		 WHERE `userid` = {$userid}");
-header("Location: {$dest_url}");
+$db->run('UPDATE `users` SET `verified` = 1 WHERE `userid` = ?', [$userid]);
+header('Location: ' . $ref);

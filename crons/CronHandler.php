@@ -3,18 +3,17 @@ declare(strict_types=1);
 
 const CRON_FILE_INC = true;
 
-if (($argc ?? 1) > 1) {
-    parse_str($argv[1], $params);
-    $cron = $params['cron'] ?? null;
-    parse_str($argv[2], $params);
-    $code   = $params['code'];
-    $is_cli = defined('STDIN') || php_sapi_name() === 'cli';
+if (PHP_SAPI === 'cli' && ($argc ?? 1) > 1) {
+    parse_str(implode('&', array_slice($argv, 1)), $params);
+    $cron   = is_string($params['cron'] ?? null) ? $params['cron'] : null;
+    $code   = is_string($params['code'] ?? null) ? $params['code'] : null;
+    $is_cli = true;
 } else {
     $cron   = array_key_exists('cron', $_GET) && in_array($_GET['cron'], CronHandler::$crons) ? $_GET['cron'] : null;
-    $code   = array_key_exists('code', $_GET) && ctype_alnum($_GET['code']) ? $_GET['code'] : null;
+    $code   = array_key_exists('code', $_GET) && is_string($_GET['code']) && ctype_alnum($_GET['code']) ? $_GET['code'] : null;
     $is_cli = false;
 }
-global $db, $_CONFIG;
+global $db, $_CONFIG, $set;
 if (empty($db)) {
     require_once dirname(__DIR__) . '/globals_nonauth.php';
 }
@@ -35,6 +34,13 @@ spl_autoload_register(static function ($class) {
 class CronHandler
 {
     public static array $crons = ['minute-1', 'minute-5', 'hour-1', 'day-1'];
+    /** How long each cron's turn lasts, in seconds. */
+    public const TURNS = ['minute-1' => 60, 'minute-5' => 300, 'hour-1' => 3600, 'day-1' => 86400];
+    /**
+     * Players changed by one statement. The big updates walk the table in ranges of this many rather than in one go,
+     * so a player pressing a button waits for a thousand rows at most, not for the whole game.
+     */
+    protected const BATCH = 1000;
     public static array $cronStats = [];
     protected static string $cron;
     protected static ?self $inst = null;
@@ -81,11 +87,57 @@ class CronHandler
      */
     private function setLastRuns(): void
     {
-        $get_last_runs = $this->db->query(
-            'SELECT * FROM cron_times ORDER BY name',
-        );
-        while ($row = $this->db->fetch_row($get_last_runs)) {
+        foreach ($this->db->all('SELECT name, last_run FROM cron_times ORDER BY name') as $row) {
             $this->lastRuns[$row['name']] = $row['last_run'];
+        }
+    }
+
+    /**
+     * Take a cron's current turn. The turn is taken in one statement, before any work is done, so when two runs
+     * arrive together (two page loads, or a crontab line entered twice) one gets it and the other does nothing.
+     * The database's own clock decides, because last_run is written with it.
+     * @param string $cron
+     * @return bool Whether the turn was free. False also when the cron already ran in this minute (hour, day).
+     */
+    public static function claim(database $db, string $cron): bool
+    {
+        if (!isset(self::TURNS[$cron])) {
+            return false;
+        }
+        $turn = self::TURNS[$cron];
+        // five seconds' grace, for a crontab whose clock is a little ahead of the database's
+        $now   = 'NOW() + INTERVAL 5 SECOND';
+        $start = "DATE({$now}) + INTERVAL (TIME_TO_SEC({$now}) DIV {$turn}) * {$turn} SECOND";
+        return $db->exec("UPDATE cron_times SET last_run = {$start} WHERE name = ? AND (last_run IS NULL OR last_run < {$start})", [$cron]) === 1;
+    }
+
+    /**
+     * Run an UPDATE over the players a range at a time. {range} in the statement stands for the range of ids.
+     * @param string $sql
+     * @param array $params The values for the statement's other placeholders, all of which come before {range}
+     * @param string $column The id column to walk by, as the statement names it
+     * @return void
+     */
+    protected function updateInBatches(string $sql, array $params = [], string $column = 'userid'): void
+    {
+        $sql  = str_replace('{range}', "{$column} BETWEEN ? AND ?", $sql);
+        foreach ($this->playerRanges() as [$from, $to]) {
+            $this->affectedRows += $this->db->exec($sql, [...$params, $from, $to]);
+        }
+    }
+
+    /**
+     * The players' ids cut into ranges of BATCH players, as [first, last] pairs.
+     * @return Generator
+     */
+    protected function playerRanges(): Generator
+    {
+        $from = (int)$this->db->value('SELECT MIN(userid) FROM users', [], 0);
+        $end  = (int)$this->db->value('SELECT MAX(userid) FROM users', [], -1);
+        while ($from <= $end) {
+            $next = (int)$this->db->value('SELECT userid FROM users WHERE userid >= ? ORDER BY userid LIMIT 1 OFFSET ' . self::BATCH, [$from], $end + 1);
+            yield [$from, $next - 1];
+            $from = $next;
         }
     }
 
@@ -153,7 +205,7 @@ class CronHandler
      */
     protected function updateAffectedRowCnt(): void
     {
-        $this->affectedRows += $this->db->affected_rows() ?? 0;
+        $this->affectedRows += max(0, (int)$this->db->prepared_affected);
     }
 
     /**
@@ -200,12 +252,7 @@ class CronHandler
      */
     private function getTimestamp(): string
     {
-        $get_db_time = $this->db->query(
-            'SELECT NOW(3)',
-        );
-        $time        = $this->db->fetch_single($get_db_time);
-        $this->db->free_result($get_db_time);
-        return $time;
+        return (string)$this->db->value('SELECT NOW(3)');
     }
 
     /**
@@ -216,10 +263,10 @@ class CronHandler
      */
     protected function logError(string $section, ?string $message = null): void
     {
-        $this->db->query(sprintf(
-            'INSERT INTO logs_cron_fails (cron, method, message, time_started, time_finished) VALUES (\'%s\', \'%s\', \'%s\', \'%s\', \'%s\')',
-            self::$cron, $section, $message, self::$cronStats[self::$cron]['start'], self::$cronStats[self::$cron]['end'],
-        ));
+        $this->db->insert('logs_cron_fails', [
+            'cron' => self::$cron, 'method' => $section, 'message' => $message,
+            'time_started' => self::$cronStats[self::$cron]['start'], 'time_finished' => $this->getTimestamp(),
+        ]);
     }
 
     /**
@@ -242,28 +289,21 @@ class CronHandler
      */
     private function logCronRuntime(): void
     {
-        $div = match (self::$cron) {
-            'minute-1' => 60,
-            'minute-5' => 300,
-            'hour-1' => 3600,
-            'day-1' => 86400,
-        };
-        if (empty($div)) {
-            return;
-        }
-        $this->db->query(
-            'UPDATE cron_times SET last_run = CONCAT(CONCAT(DATE_FORMAT(NOW(), \'%Y-%m-%d\'), \' \'), SEC_TO_TIME((TIME_TO_SEC(NOW(3)) DIV ' . $div . ') * ' . $div . ')) WHERE name = \'' . self::$cron . '\'',
-        );
-        $this->db->query(sprintf(
-            'INSERT INTO logs_cron_runtimes (cron, time_started, time_finished, updated_cnt) VALUES (\'%s\', \'%s\', \'%s\', %u)',
-            self::$cron,
-            self::$cronStats[self::$cron]['start'],
-            self::$cronStats[self::$cron]['end'],
-            $this->affectedRows,
-        ));
+        // last_run is not touched here: it was moved when the turn was taken. v2 wrote it again at the end, so a run
+        // that finished after the next turn had begun marked that turn as done and it was skipped.
+        $this->db->insert('logs_cron_runtimes', [
+            'cron' => self::$cron,
+            'time_started' => self::$cronStats[self::$cron]['start'],
+            'time_finished' => self::$cronStats[self::$cron]['end'],
+            'updated_cnt' => $this->affectedRows,
+        ]);
+        $this->affectedRows = 0;
     }
 }
 
-if ($cron !== null && $is_cli) {
+if ($is_cli && (int)($set['engine_schema'] ?? 0) < schema_latest()) {
+    schema_upgrade();       // the crontab may be the first to call after an upgrade, before any page has
+}
+if ($cron !== null && $is_cli && CronHandler::claim($db, $cron)) {
     (CronHandler::getInstance($db))->run($cron, 1);
 }

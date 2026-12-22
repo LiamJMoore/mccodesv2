@@ -1,7 +1,8 @@
 <?php
 /**
- * The ready-made city, part one: where things are. Six cities (their skylines come from the number, engine/Art.php:
- * towers, docks, old town, factories, hills, towers), the houses, the shops in each city, the jobs and the courses.
+ * The ready-made city, part one: where things are. Fourteen cities (their skylines come from the number, engine/Art.php:
+ * towers, docks, old town, factories, hills, then round again), and the houses, shops, jobs and courses of the first
+ * six. Those of the other eight are in more/cities.php.
  * Shops name their stock by the keys in items.php. Names carry no quotes, because v2 staff forms print them inside one.
  */
 return [
@@ -13,6 +14,14 @@ return [
         4 => ['Cinderford', 14, 'Factories and foundries. The air has a taste. People here make things, including things nobody ordered.'],
         5 => ['Highmere', 22, 'Lawns on a hill and gates on the lawns. The money comes here to rest, in banks with no name on the door.'],
         6 => ['Port Meridian', 35, 'The big lights at the end of the line. Casinos, boxing nights, and more senators than the government can account for.'],
+        7 => ['Skerrin', 28, 'An island with a lighthouse, a fog and a living to make. Ships go aground here more often than the rocks can explain. Salvage, harpoons and the cheapest hot meal on the line.'],
+        8 => ['Saint Orrin', 42, 'Bells, bicycles and nine hundred years of arguments. The university makes the best lenses, the best medicine and the worst porridge, and it still settles a disputed mark with swords.'],
+        9 => ['Slagworth', 50, 'A pit, a mill, and a street between them. The snow comes down grey. If it is made of steel it was cheaper here, and if it went missing it is probably down the shaft.'],
+        10 => ['Aldervane', 58, 'Clean air at a price. The rich come up the mountain to be told that there is nothing wrong with them, and bring guns and furs in case there is.'],
+        11 => ['Carrow', 67, 'The capital. Every building has a flag on it and a door round the back. Pardons, passports and good tailoring, all by appointment.'],
+        12 => ['Halcyon Sound', 76, 'Grey ships on grey water. The fleet has been about to sail for eleven years, and in the meantime the stores are not going to sell themselves.'],
+        13 => ['Quillon', 86, 'A walled city that never got round to abolishing the duel. Its swords have names, its families have grudges, and the auctioneers have both by the hour.'],
+        14 => ['Zero Halt', 97, 'It is not on the timetable. The train slows, the lamps go off, and some of the passengers are not there afterwards. What they make here has no name yet.'],
     ],
     // [name, price, will]: a house is known by its will, so no two may share one
     'houses' => [
@@ -21,19 +30,19 @@ return [
     ],
     // [city, name, description, stock]
     'shops' => [
-        [1, 'All Hours Corner Shop', 'Open when you need it, dear when you do.', ['coffee', 'doughnut', 'sandwich', 'cigarettes', 'plasters', 'whisky']],
-        [1, 'Pike and Daughter Pawnbrokers', 'Nothing in the window is still wanted by its owner.', ['bottle', 'cosh', 'flick', 'bat', 'donkey', 'leather', 'nails', 'cane']],
-        [1, 'Lamb the Chemist', 'Asks no questions. Writes down the answers.', ['plasters', 'bandage', 'salts', 'spirits']],
+        [1, 'All Hours Corner Shop', 'Open when you need it, dear when you do.', ['coffee', 'doughnut', 'sandwich', 'cigarettes', 'plasters', 'whisky', 'tea']],
+        [1, 'Pike and Daughter Pawnbrokers', 'Nothing in the window is still wanted by its owner.', ['bottle', 'trouserbelt', 'cosh', 'knuckles', 'flick', 'bat', 'newspapers', 'donkey', 'lid', 'leather', 'nails', 'cane']],
+        [1, 'Lamb the Chemist', 'Asks no questions. Writes down the answers.', ['plasters', 'iodine', 'bandage', 'salts', 'spirits']],
         [2, 'The Chandlery', 'Rope, oilskins, and a back room.', ['crowbar', 'boathook', 'machete', 'oilskin', 'cloth', 'nails', 'plate']],
         [2, 'Oyster Stall on the Quay', 'Fresh today. Ask which today.', ['pie', 'oysters', 'rum', 'cigarettes', 'coffee']],
         [2, 'Seamens Mission Dispensary', 'Patched, prayed for and back on the boat by six.', ['bandage', 'salts', 'bag', 'spirits']],
-        [3, 'Hallam and Sons Gunsmiths', 'By appointment, though nobody will say whose.', ['zip', 'snub', 'sawnoff', 'spring', 'tube']],
-        [3, 'Madame Orsini Tailoring', 'Cut to hide what you are carrying.', ['padded', 'overcoat', 'cloth', 'leather']],
+        [3, 'Hallam and Sons Gunsmiths', 'By appointment, though nobody will say whose.', ['zip', 'derringer', 'snub', 'blunderbuss', 'sawnoff', 'spring', 'tube']],
+        [3, 'Madame Orsini Tailoring', 'Cut to hide what you are carrying.', ['padded', 'fencing', 'corset', 'overcoat', 'rapier', 'cloth', 'silk', 'leather', 'scarf', 'gloves']],
         [3, 'Cafe Vesper', 'Small cups, long conversations.', ['coffee', 'steak', 'chocolates', 'cake', 'whisky']],
         [4, 'Works Canteen', 'Hot, brown and plenty of it.', ['pie', 'steak', 'coffee', 'rum']],
-        [4, 'Ironmongers Row', 'If it is heavy and has an edge, they have two.', ['axe', 'machete', 'stab', 'plated', 'plate', 'spring', 'tube', 'nails']],
-        [4, 'The Night Shift', 'A lathe, a lamp, and no receipts.', ['service', 'trench', 'gunparts', 'spring']],
-        [5, 'Field Sports of Highmere', 'For the gentleman who shoots at a distance.', ['sabre', 'rifle', 'trench', 'flak']],
+        [4, 'Ironmongers Row', 'If it is heavy and has an edge, they have two.', ['spanner', 'cleaver', 'machete', 'billhook', 'sledge', 'axe', 'mailapron', 'stab', 'plated', 'plate', 'spring', 'tube', 'nails']],
+        [4, 'The Night Shift', 'A lathe, a lamp, and no receipts.', ['service', 'boltrifle', 'trench', 'despatch', 'gunparts', 'spring']],
+        [5, 'Field Sports of Highmere', 'For the gentleman who shoots at a distance.', ['sabre', 'trench', 'rifle', 'carbine', 'flak']],
         [5, 'Doctor Ames, by Referral', 'Discretion, and a very clean table.', ['bag', 'morphine', 'salts']],
         [5, 'Ravensworth Fine Foods', 'Everything is in a basket with a ribbon on it.', ['steak', 'oysters', 'chocolates', 'fizz']],
         [6, 'The Armoury at the Meridian', 'Take the lift to the floor that is not numbered.', ['typewriter', 'browning', 'elephant', 'ballistic', 'bombsuit']],

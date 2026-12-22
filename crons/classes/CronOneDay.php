@@ -37,9 +37,7 @@ final class CronOneDay extends CronHandler
      */
     public function doFullRun(int $increments): void
     {
-        if (!empty($increments) && empty($this->pendingIncrements)) {
-            $this->pendingIncrements = $increments;
-        }
+        $this->pendingIncrements = max(1, $increments);
         parent::doFullRunActual([
             'updatePunishments',
             'updateDailyTicks',
@@ -55,7 +53,7 @@ final class CronOneDay extends CronHandler
      */
     public function clearVotes(): void
     {
-        $this->db->query('TRUNCATE TABLE votes');
+        $this->db->run('TRUNCATE TABLE votes');
     }
 
     /**
@@ -68,20 +66,16 @@ final class CronOneDay extends CronHandler
 
     public function updateDailyTicks(): void
     {
-        $this->db->query(
+        $n = $this->pendingIncrements;
+        $this->updateInBatches(
             'UPDATE users SET 
-             daysingang = daysingang + IF(gang > 0, ' . $this->pendingIncrements . ', 0),
+             daysingang = daysingang + IF(gang > 0, ?, 0),
              boxes_opened = 0,
-             mailban = mailban - IF(mailban > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0),
-             donatordays = donatordays - IF(donatordays > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0),
-             cdays = cdays - IF(course > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0)
-             WHERE gang > 0 OR mailban > 0 OR donatordays > 0 OR cdays > 0 OR boxes_opened <> 0'
-        );
-        $this->updateAffectedRowCnt();
-        $this->db->query(
-            'UPDATE users SET daysold = daysold + ' . $this->pendingIncrements . ' WHERE user_level > 0',
-        );
-        $this->updateAffectedRowCnt();
+             mailban = mailban - IF(mailban > 0, LEAST(mailban, ?), 0),
+             donatordays = donatordays - IF(donatordays > 0, LEAST(donatordays, ?), 0),
+             cdays = cdays - IF(course > 0, ?, 0)
+             WHERE (gang > 0 OR mailban > 0 OR donatordays > 0 OR cdays > 0 OR boxes_opened <> 0) AND {range}', [$n, $n, $n, $n]);
+        $this->updateInBatches('UPDATE users SET daysold = daysold + ? WHERE user_level > 0 AND {range}', [$n]);
     }
 
     /**
@@ -89,24 +83,14 @@ final class CronOneDay extends CronHandler
      */
     public function updatePunishments(): void
     {
-        $this->db->query(
-            'UPDATE fedjail SET fed_days = GREATEST(fed_days - ' . $this->pendingIncrements . ', 0)',
-        );
-        $this->updateAffectedRowCnt();
-        $q   = $this->db->query('SELECT * FROM fedjail WHERE fed_days <= 0');
-        $ids = [];
-        while ($r = $this->db->fetch_row($q)) {
-            $ids[] = $r['fed_userid'];
-        }
-        $this->db->free_result($q);
-        if (count($ids) > 0) {
-            $this->db->query(
-                'UPDATE users SET fedjail = 0 WHERE userid IN(' . implode(',', $ids) . ')',
-            );
+        $this->db->transaction(function (): void {
+            $this->db->run('UPDATE fedjail SET fed_days = GREATEST(fed_days - ?, 0)', [$this->pendingIncrements]);
             $this->updateAffectedRowCnt();
-        }
-        $this->db->query('DELETE FROM fedjail WHERE fed_days <= 0');
-        $this->updateAffectedRowCnt();
+            $this->db->run('UPDATE users AS u INNER JOIN fedjail AS f ON f.fed_userid = u.userid SET u.fedjail = 0 WHERE f.fed_days <= 0');
+            $this->updateAffectedRowCnt();
+            $this->db->run('DELETE FROM fedjail WHERE fed_days <= 0');
+            $this->updateAffectedRowCnt();
+        });
     }
 
     /**
@@ -122,20 +106,13 @@ final class CronOneDay extends CronHandler
      */
     public function updateBankInterests(): void
     {
-        $rates    = [
-            'bank' => pow(1 + 2 / 100, 1 / 365.2425),
-            'cyber' => pow(1 + 7 / 100, 1 / 365.2425),
-        ];
-        $partials = [
-            'bank' => pow($rates['bank'], $this->pendingIncrements),
-            'cyber' => pow($rates['cyber'], $this->pendingIncrements),
-        ];
-        $this->db->query(
+        // 2% a year in the bank, 7% in the cyber bank, compounded daily
+        $bank  = pow(1 + 2 / 100, $this->pendingIncrements / 365.2425);
+        $cyber = pow(1 + 7 / 100, $this->pendingIncrements / 365.2425);
+        $this->updateInBatches(
             'UPDATE users SET 
-            bankmoney = IF(bankmoney > 0, ' . $partials['bank'] . ' * bankmoney, bankmoney),
-            cybermoney = IF(cybermoney > 0, ' . $partials['cyber'] . ' * cybermoney, cybermoney)
-            WHERE bankmoney > 0 OR cybermoney > 0',
-        );
-        $this->updateAffectedRowCnt();
+            bankmoney = IF(bankmoney > 0, ? * bankmoney, bankmoney),
+            cybermoney = IF(cybermoney > 0, ? * cybermoney, cybermoney)
+            WHERE (bankmoney > 0 OR cybermoney > 0) AND {range}', [$bank, $cyber]);
     }
 }

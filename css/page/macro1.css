@@ -1,0 +1,3 @@
+.awake{display:grid;gap:10px;justify-items:start;max-width:340px}
+.awake img{border-radius:var(--r2);background:#C3C3C3}
+.awake input[type=text]{width:100%}
