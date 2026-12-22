@@ -16,4 +16,4 @@ if (($_GET['k'] ?? '') === 'isle') {
     echo island_beach($id, $phase);
     exit;
 }
-echo ($_GET['k'] ?? '') === 'face' ? art_face($id) : art_city($id, $phase);
+echo ($_GET['k'] ?? '') === 'face' ? art_face($id) : art_city($id, $phase, is_string($_GET['m'] ?? null) ? $_GET['m'] : '');

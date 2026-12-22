@@ -156,7 +156,7 @@ function ui_scene(array $ir): string
     foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city
         $note = $note === '' ? (string)$fn($ir) : $note;
     }
-    return "<div class='scene' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\"><p class='scene-where'>" . e($city) . "<small>" . ($note !== '' ? $note : ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark'][art_phase()]) . '</small></p></div>';
+    return "<div class='scene' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\"><p class='scene-where'>" . e($city) . "<small>" . ($note !== '' ? $note : ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark'][art_phase()]) . '</small></p>' . (function_exists('year_sky') ? year_sky() : '') . '</div>';
 }
 
 /** A menu link or hub card for a page that may not be installed: nothing at all when the page is missing. */

@@ -281,7 +281,7 @@ def health(srv, admin, p1):
     sql("INSERT INTO v4_slow VALUES ('gym.php', 2, 5000, 3000, 40, UNIX_TIMESTAMP()); INSERT INTO logs_cron_fails (cron, method, message) VALUES ('day-1', 'x', 'It <i>fell</i> over')")
     page = text(admin.get("/staff_health.php")[2])
     check("Overdue: every day" in page and "crontab" in page and "It fell over" in page and "gym.php" in page and "3.0 s" in page, "a late job, a failed one and a slow page are named, with what to do", [x in page for x in ("Overdue: every day", "crontab", "It fell over", "gym.php", "3.0 s")])
-    check("cannot tell whether anybody backs it up" in page and "MariaDB" in page and re.search(r"Database step 6\d of 6\d", page), "it says what it cannot know about backups, and which versions run")
+    check("cannot tell whether anybody backs it up" in page and "MariaDB" in page and (lambda m: m and m[1] == m[2])(re.search(r"Database step (\d+) of (\d+)", page)), "it says what it cannot know about backups, and which versions run")
     r = php("""$d = sys_get_temp_dir() . '/mcc-desk-' . getmypid(); mkdir($d); $_CONFIG['backup_dir'] = $d; $o = [health_backups()['state']];
         file_put_contents("$d/a.sql", str_repeat('x', 5000)); $o[] = health_backups()['state']; touch("$d/a.sql", time() - 5 * 86400); $o[] = health_backups()['says'];
         file_put_contents("$d/b.sql", ''); $o[] = health_backups()['says']; array_map('unlink', glob("$d/*")); rmdir($d); $o[] = health_backups()['state']; $_CONFIG['backup_dir'] = getcwd() . '/css'; $o[] = health_backups()['says']; echo implode('|', $o);""")

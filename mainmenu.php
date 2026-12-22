@@ -64,6 +64,8 @@ echo ui_group('Rewards', [
     ui_link('achievements.php', 'medal', 'Achievements'),
     ui_link('merits.php', 'star', 'Merits'),
     ui_link('fame.php', 'trophy', 'Fame'),
+    ui_link('ladders.php', 'trophy', 'Ladders'),
+    ui_link('year.php', 'star', 'The Year'),
 ]);
 echo ui_group('Money', [
     ui_link('trade.php', 'crate', 'Trading Post'),
@@ -76,11 +78,13 @@ echo ui_group('Money', [
     ui_link('craft.php', 'hammer', 'Workshop'),
     ui_link('auction.php', 'ticket', 'Auction House'),
     ui_link('stall.php', 'crate', 'Market Stalls'),
-    ui_link('business.php', 'briefcase', 'Your Business'),
+    ui_link('business.php', 'briefcase', 'Your Company'),
+    ui_link('firms.php', 'users', 'Companies'),
 ]);
 echo ui_group('Rivals', [
     ui_link('bounties.php', 'crosshair', 'Hitlist'),
     ui_link('turf.php', 'flag', 'Territory'),
+    ui_link('dossier.php', 'eye', 'The Dossier'),
     !$in_jail && $ir['gang'] ? ui_link('yourgang.php', 'users', 'Your Gang') : '',
     ui_if('motors.php', fn () => ui_link('motors.php', 'car', 'The Lock-up')),
     ui_if('outfit.php', fn () => ui_link('outfit.php', 'users', 'Your Outfit')),
@@ -99,6 +103,8 @@ echo ui_group('Community', [
     ui_link('forums.php', 'chat', 'Forums'),
     ui_link('announcements.php', 'megaphone', 'Announcements', (int) $ir['new_announcements'], $ir['new_announcements'] > 0),
     ui_link('newspaper.php', 'news', 'Newspaper'),
+    ui_link('press.php', 'book', 'The City Writes'),
+    ui_link('welcome.php', 'users', 'Newcomers &amp; Mentors'),
     ui_link('search.php', 'search', 'Search'),
 ]);
 if (once('is_staff', fn () => is_staff())) {
@@ -115,7 +121,7 @@ echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),
     ui_link('ledger.php', 'list', 'Statement'),
     ui_link('preferences.php', 'gear', 'Preferences'),
-    ui_link('apikey.php', 'key', 'API Key'),
+    ui_link('apidocs.php', 'key', 'Build Something'),
     ui_link('tickets.php', 'help', 'Support'),
     ui_link('preport.php', 'alert', 'Player Report'),
     ui_link('helptutorial.php', 'help', 'Help Tutorial'),
