@@ -164,7 +164,7 @@ function health_checks(array $jobs, array $tables): array
         $add('ok', 'Broken pages', (int)$faults['kinds'] > 0 ? 'None in the last day. Older ones are listed below.' : 'None on record.');
     }
     $at = (int)($set['engine_schema'] ?? 0);
-    if ($at < schema_latest()) {
+    if (schema_behind()) {
         $add('bad', 'Database', "It is on step {$at} of " . schema_latest() . '.', 'The game brings itself up to date on the next page load. If this stays, the database user may not be allowed to change tables: give it ALTER and CREATE.');
     } else {
         $add('ok', 'Database', "Up to date, on step {$at}.");

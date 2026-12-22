@@ -315,7 +315,7 @@ if (!isset(MCC_HEIST_JOBS[$pick])) {
 $job = MCC_HEIST_JOBS[$pick];
 $resting = $me['free_at'] - time();
 $history = heist_history($userid);
-echo "<h3>Heists</h3><p class='lede'>Big money, a few hours' planning, and people you have to trust. Take a crew, or hire one.</p>{$said}";
+echo "<h3>Heists</h3><p class='lede'>Big money, a few hours' planning, and people you have to trust. Take a crew, or hire one. For the famous places, and days of planning, see <a href='score.php'>Big Scores</a>.</p>{$said}";
 if ($resting > 0) {
     echo "<p class='h-rest'>" . ui_icon('clock', 20) . '<span>You are lying low for another ' . heist_clock($resting, true) . '. Look the next one over while you wait.</span></p>';
 }

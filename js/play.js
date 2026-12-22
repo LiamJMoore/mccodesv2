@@ -3,7 +3,9 @@
    put in place and the outcome is played. If anything goes wrong the form is simply sent the ordinary way. */
 (function () {
     'use strict';
-    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    // calm: the device asks for less motion, or the player does (app.php). Asked each time: it can change while the page is open
+    var less = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : { matches: false };
+    var still = { get matches() { return less.matches || document.documentElement.classList.contains('calm'); } };
     var busy = false;
 
     // The pages are ISO-8859-1. A browser's own form posting uses that; do the same here, or accents arrive broken.
@@ -26,37 +28,100 @@
         return pairs.join('&');
     }
 
-    // ---- sound: a few short tones made on the spot, off until the player turns it on
-    var audio = null;
-    function soundOn() { try { return localStorage.getItem('mcc-sound') === '1'; } catch (e) { return false; } }
-    function tone(freq, at, len, type, vol) {
-        var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-        o.type = type; o.frequency.value = freq;
-        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + len);
-    }
-    function play(kind) {
-        if (navigator.vibrate && !calm) { try { navigator.vibrate(kind === 'lose' ? [40, 40, 60] : kind === 'jackpot' ? [20, 30, 20, 30, 60] : 14); } catch (e) { /* not allowed yet */ } }
-        if (!soundOn()) { return; }
+    // ---- feel: a tap on phones that can, and a sound for players who have turned it on (js/shell/sound.js). Both only ever
+    // go with something the page also says.
+    var canTap = !!navigator.vibrate && !!window.matchMedia && matchMedia('(pointer:coarse)').matches;
+    var TAPS = { win: 14, lose: [30, 40, 45], jackpot: [16, 40, 16, 40, 45], level: [20, 50, 40], message: 10, hit: 22, stamp: 18, info: 8, card: 6, coin: 6 };
+    /** Whether taps are on; give it true or false to change that. With reduced motion they are off until asked for. */
+    function taps(want) {
         try {
-            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-            if (kind === 'win') { tone(523, 0, .12, 'triangle', .12); tone(784, .08, .2, 'triangle', .12); }
-            else if (kind === 'jackpot') { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * .08, .26, 'triangle', .13); }); }
-            else if (kind === 'lose') { tone(196, 0, .18, 'sawtooth', .06); tone(131, .12, .3, 'sawtooth', .06); }
-            else if (kind === 'hit') { tone(90, 0, .12, 'square', .1); }
-            else { tone(440, 0, .08, 'sine', .08); }
-        } catch (e) { /* no sound here */ }
+            if (want !== undefined) { localStorage.setItem('mcc-taps', want ? '1' : '0'); }
+            var kept = localStorage.getItem('mcc-taps');
+            return kept === null ? !still.matches : kept === '1';
+        } catch (e) { return !still.matches; }
+    }
+    function tap(kind) { if (canTap && taps()) { try { navigator.vibrate(TAPS[kind] || 8); } catch (e) { /* not allowed yet */ } } }
+    function play(kind) { tap(kind); if (window.MCC && MCC.sound) { MCC.sound.effect(kind); } }
+
+    /** Figures count up to what they are, over about half a second. A screen reader is given the finished figure, once. */
+    function roll(el, from, to, write) {
+        if (still.matches || document.hidden || from === to || !window.requestAnimationFrame) { return; }
+        var end = el.textContent, last = null, began = null, said = document.createElement('span'), shown = document.createElement('span');
+        el.style.minWidth = Math.ceil(el.getBoundingClientRect().width) + 'px';                  // so nothing beside it moves
+        said.className = 'sr'; said.textContent = end; shown.setAttribute('aria-hidden', 'true');
+        el.replaceChildren(said, shown);
+        function step(t) {
+            if (!el.isConnected || shown.parentNode !== el || (last !== null && shown.textContent !== last)) { return; }     // something newer has been written here
+            began = began === null ? t : began;
+            var x = Math.min(1, (t - began) / 560);
+            last = x < 1 ? write(from + (to - from) * (1 - Math.pow(1 - x, 3))) : end;
+            shown.textContent = last;
+            if (x < 1) { requestAnimationFrame(step); } else { el.textContent = end; el.style.minWidth = ''; }
+        }
+        shown.textContent = last = write(from);
+        requestAnimationFrame(step);
+    }
+    function commas(n, places) { var p = n.toFixed(places).split('.'); return p[0].replace(/\B(?=(\d{3})+$)/g, ',') + (p[1] ? '.' + p[1] : ''); }
+    function figure(text) { var m = /\d[\d,]*(\.\d+)?/.exec(text); return m ? { n: parseFloat(m[0].replace(/,/g, '')), places: m[1] ? m[1].length - 1 : 0, before: text.slice(0, m.index), after: text.slice(m.index + m[0].length) } : null; }
+    function countTo(el, from) {
+        var f = el && figure(el.textContent);
+        if (f && Math.abs(f.n - (from || 0)) >= (f.places ? .5 : 5)) { roll(el, from || 0, f.n, function (n) { return f.before + commas(n, f.places) + f.after; }); }
     }
 
     // ---- the outcome
     function celebrate(root) {
         var card = root.querySelector('[data-outcome]');
         if (!card) { return; }
-        card.classList.add('fresh');
-        play(card.getAttribute('data-outcome'));
         var box = card.getBoundingClientRect(), top = window.innerWidth <= 900 ? 110 : 20;
-        if (box.top < top || box.top > window.innerHeight - 140) { window.scrollTo({ top: box.top + window.scrollY - top - 10, behavior: calm ? 'auto' : 'smooth' }); }
+        if (box.top < top || box.top > window.innerHeight - 140) { window.scrollTo({ top: box.top + window.scrollY - top - 10, behavior: still.matches ? 'auto' : 'smooth' }); }
+        return function () {
+            card.classList.add('fresh');
+            play(card.getAttribute('data-outcome'));
+            card.querySelectorAll('.gain:not(.g-item) > span').forEach(function (s) { countTo(s, 0); });
+        };
     }
+    /** Where a page plays something back first (a fight, blow by blow), the result waits for the end of it. */
+    function whenDone(root, then) {
+        var busyPart = root.querySelector('.playing');
+        if (!busyPart || !window.MutationObserver) { then(); return; }
+        var eye = new MutationObserver(function () { if (!busyPart.isConnected || !busyPart.classList.contains('playing')) { eye.disconnect(); if (busyPart.isConnected) { then(); } } });
+        eye.observe(busyPart, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // ---- a level, and news: noticed by comparing with what this tab last knew, so they are told once, whichever page it was on
+    function kept(key, now) {
+        var who = document.querySelector('.player .avatar'), id = who ? who.getAttribute('href') : '', old = null;
+        try { old = JSON.parse(sessionStorage.getItem('mcc-seen-' + key) || 'null'); sessionStorage.setItem('mcc-seen-' + key, JSON.stringify([id, now])); } catch (e) { /* private window */ }
+        return old && old[0] === id ? old[1] : now;
+    }
+    function levelled() {
+        var el = document.querySelector('.player [data-live="level"]'), now = el ? parseInt(el.textContent, 10) : 0;
+        if (!now) { return; }
+        var up = now - kept('level', now);
+        if (up <= 0) { return; }
+        var card = document.createElement('div'), n = document.createElement('b'), p = document.createElement('p'), old = document.querySelector('.level-up');
+        if (old) { old.remove(); }
+        card.className = 'level-up'; card.setAttribute('role', 'status');
+        n.textContent = 'Level ' + now;
+        p.textContent = 'Energy and brave +' + 2 * up + ', health +' + 50 * up + '.';       // what check_level() gives
+        card.append(n, p);
+        document.body.append(card);
+        setTimeout(function () { play('level'); }, document.querySelector('.outcome.fresh') ? 750 : 60);
+        card.addEventListener('click', function () { card.remove(); });
+        setTimeout(function () { card.remove(); }, 6000);
+    }
+    function news(key, n) { if (n > kept(key, n)) { play('message'); } }
+    document.addEventListener('mcc:live', function (e) {
+        var d = e.detail && e.detail.notifications;
+        if (d && d.total !== undefined) { news('bell', d.total); }
+        if (e.detail && e.detail.level) { setTimeout(levelled, 0); }                          // once js/live.js has written it
+    });
+    document.addEventListener('DOMContentLoaded', function () {                              // by then the sound switch is there too
+        var bell = document.querySelector('#mcc-bell .bell-n'), phone = document.querySelector('.side a[href="phone.php"] .nav-badge');
+        if (bell) { news('bell', bell.hidden ? 0 : parseInt(bell.textContent, 10) || 0); }
+        news('phone', phone ? parseInt(phone.textContent, 10) || 0 : 0);
+        levelled();
+    });
 
     function swap(html, url) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -65,9 +130,22 @@
         // keep the player's place: what had the focus, and which <details> were open
         var focus = document.activeElement && now.contains(document.activeElement) ? document.activeElement.id : '';
         var open = Array.from(now.querySelectorAll('details[id][open]')).map(function (d) { return d.id; });
+        var card = next.querySelector('[data-outcome]');
+        if (card) { card.removeAttribute('role'); }            // js/shell/go.js reads the outcome out, once
         now.replaceChildren.apply(now, Array.from(document.importNode(next, true).childNodes));
         open.forEach(function (id) { var d = document.getElementById(id); if (d) { d.open = true; } });
         if (focus && document.getElementById(focus)) { document.getElementById(focus).focus({ preventScroll: true }); }
+        figures(doc);
+        now.classList.add('swapped');
+        var tell = celebrate(now);
+        document.dispatchEvent(new CustomEvent('mcc:swap', { detail: { root: now, url: url, doc: doc } }));
+        if (tell) { whenDone(now, tell); }
+        levelled();
+        return true;
+    }
+
+    /** The player card and the notices, from a page the server has just made. */
+    function figures(doc) {
         ['.player .wallet', '.player .meters', '.notices', '.player .who'].forEach(function (sel) {
             var a = document.querySelector(sel), b = doc.querySelector(sel);
             if (!a || !b) { return; }
@@ -78,14 +156,12 @@
                 });
                 return;
             }
-            var before = a.textContent;
+            var before = a.textContent, was = {};
+            a.querySelectorAll('[data-live]').forEach(function (n) { was[n.getAttribute('data-live')] = figure(n.textContent); });
             a.replaceChildren.apply(a, Array.from(document.importNode(b, true).childNodes));
             if (sel === '.player .wallet' && before !== a.textContent) { a.classList.remove('live-changed'); void a.offsetWidth; a.classList.add('live-changed'); }
+            if (sel === '.player .wallet') { a.querySelectorAll('[data-live]').forEach(function (n) { var f = was[n.getAttribute('data-live')]; if (f) { countTo(n, f.n); } }); }
         });
-        now.classList.add('swapped');
-        celebrate(now);
-        document.dispatchEvent(new CustomEvent('mcc:swap', { detail: { root: now, url: url } }));
-        return true;
     }
 
     document.addEventListener('submit', function (e) {
@@ -94,7 +170,7 @@
         e.preventDefault();
         if (busy) { return; }
         busy = true;
-        var button = e.submitter, url = form.getAttribute('action') || location.href, sent = false;
+        var at = MCC.place, button = e.submitter, url = form.getAttribute('action') || location.href, sent = false;
         form.classList.add('sending');
         fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1' }, body: body(form, button) })
             .then(function (r) {
@@ -102,13 +178,24 @@
                 if (r.redirected && !/text\/html/.test(r.headers.get('Content-Type') || '')) { throw new Error('moved'); }
                 return r.arrayBuffer().then(function (b) { return { html: new TextDecoder('windows-1252').decode(b), url: r.url }; });
             })
-            .then(function (r) { if (!swap(r.html, r.url)) { throw new Error('no page'); } })
+            .then(function (r) {
+                if (at !== MCC.place) { away(r.html); return; }
+                if (!swap(r.html, r.url)) { throw new Error('no page'); }
+            })
             .catch(function () {
+                if (at !== MCC.place) { return; }
                 // It may already have happened, so never send it twice: show the page afresh instead.
                 if (sent) { location.reload(); } else { form.classList.remove('sending'); note('No connection. Nothing was sent.'); }
             })
             .finally(function () { busy = false; form.classList.remove('sending'); });
     });
+
+    /** The answer came after the player had gone to another page: say what happened, and leave that page alone. */
+    function away(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html'), said = doc.querySelector('[data-outcome] h4');
+        figures(doc);
+        if (said) { note(said.textContent); }
+    }
 
     function note(text) {
         var t = document.createElement('div');
@@ -120,19 +207,10 @@
     /** Load a page's content in place of this one's: for live pages that refresh themselves. */
     function refresh(url) {
         if (busy) { return Promise.resolve(false); }
+        var at = MCC.place;
         return fetch(url || location.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
-            .then(function (b) { return b && !busy ? swap(new TextDecoder('windows-1252').decode(b), url || location.href) : false; }).catch(function () { return false; });
+            .then(function (b) { return b && !busy && at === MCC.place ? swap(new TextDecoder('windows-1252').decode(b), url || location.href) : false; }).catch(function () { return false; });
     }
-
-    // the sound switch in the menu
-    function label() { document.querySelectorAll('[data-sound]').forEach(function (b) { b.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); var s = b.querySelector('span'); if (s) { s.textContent = soundOn() ? 'Sound on' : 'Sound off'; } }); }
-    document.addEventListener('click', function (e) {
-        var b = e.target.closest && e.target.closest('[data-sound]');
-        if (!b) { return; }
-        try { localStorage.setItem('mcc-sound', soundOn() ? '0' : '1'); } catch (x) { /* private window */ }
-        label(); play('win');
-    });
-    label();
 
     // clocks: <time data-left="90"> counts down, and the page refreshes itself at zero if it has data-reload
     setInterval(function () {
@@ -146,5 +224,7 @@
         });
     }, 1000);
 
-    window.MCC = { play: play, refresh: refresh, note: note, swap: swap, enc: enc, calm: calm };
+    // `place` goes up each time js/shell/go.js puts another page in place of this one: an answer meant for the old page is then dropped
+    window.MCC = { play: play, tap: tap, taps: taps, canTap: canTap, count: countTo, refresh: refresh, note: note, swap: swap, enc: enc, place: 0, figures: figures, busy: function () { return busy; }, get calm() { return still.matches; } };
+    document.addEventListener('mcc:swap', function (e) { if (e.detail.nav) { levelled(); } });
 })();

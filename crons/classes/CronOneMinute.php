@@ -47,6 +47,9 @@ final class CronOneMinute extends CronHandler
         if (function_exists('tables_sweep')) {
             tables_sweep();                    // card tables nobody is watching, engine/mods/Tables.php
         }
+        if (function_exists('resident_tick')) {
+            resident_tick();                   // a few computer-run people take their turn, engine/mods/Residents.php
+        }
     }
 
     /**
@@ -59,7 +62,7 @@ final class CronOneMinute extends CronHandler
         $this->updateInBatches(
             'UPDATE users SET hospital = GREATEST(hospital - ?, 0), jail = GREATEST(jail - ?, 0) WHERE (jail > 0 OR hospital > 0) AND {range}', [$n, $n]);
         foreach (['hospital', 'jail'] as $place) {
-            $inside = (int)$this->db->value("SELECT COUNT(*) FROM users WHERE {$place} > 0");
+            $inside = (int)$this->db->value("SELECT COUNT(*) FROM users WHERE {$place} > 0 AND user_level <> 0");
             $this->db->exec('UPDATE settings SET conf_value = ? WHERE conf_name = ?', [(string)$inside, $place . '_count']);
             $this->updateAffectedRowCnt();
         }

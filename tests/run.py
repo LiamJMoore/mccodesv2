@@ -52,7 +52,7 @@ def run(name, command, port, a, base):
              ["php", "tools/dev/setup.php", f"--host={a.host}", f"--user={a.user}", f"--pass={a.password}", f"--db={db}", "--force"],
              # no happening may be on, and the living city may not touch prices or pay, while checks compare exact sums;
              # tests/v4/world.py sets the happenings it needs, and tests/v4/living.py turns the city back on
-             [client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-e", "INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_happening', 'off', 'string'), ('engine_living', 'off', 'string')"], command]
+             [client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-e", "DELETE FROM settings WHERE conf_name IN ('engine_happening', 'engine_living'); INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_happening', 'off', 'string'), ('engine_living', 'off', 'string')"], command]
     env = dict(os.environ, MCC_TEST_PORT=str(port))
     said = ""
     for step in steps:

@@ -623,7 +623,7 @@ $db->exec('UPDATE `users` SET `gang` = 1, `location` = 1 WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `gang` = 2, `location` = 1 WHERE `userid` = 3');
 $db->exec('UPDATE `users` SET `gang` = 0, `location` = 1 WHERE `userid` = 4');
 check(turf_week(strtotime('2026-11-09 00:00:00')) === '2026-W46' && turf_week(strtotime('2026-11-15 23:59:59')) === '2026-W46' && turf_week(strtotime('2026-11-16 00:00:00')) === '2026-W47'
-    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 100000, 'crystals' => 10], 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
+    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 60000, 'crystals' => 10] && turf_payout(10)['money'] + 10 * turf_block_pay(10) === 100000, 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
 $ir = null;
 progress_add(2, 'crimes', 9);
 $st = turf_standings();
@@ -1110,6 +1110,24 @@ foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . 
     }
 }
 check($bare === [], 'every named lock belongs to this game alone', $bare);
+
+$late = [];                // the skyline stops asking at the first line it is given: work that must be done has to stand in front of everything that speaks
+foreach (glob(dirname(__DIR__) . '/{engine,engine/mods}/*.php', GLOB_BRACE) as $f) {
+    preg_match_all("/mcc_scene_notes'\\]\\[\\]\\s*=\\s*('(\\w+)'|.)/", file_get_contents($f), $m, PREG_SET_ORDER);
+    foreach ($m as $one) {
+        $fn = $one[2] ?? '';
+        $body = '->exec(';
+        if ($fn !== '' && function_exists($fn)) {
+            $r = new ReflectionFunction($fn);
+            $body = implode('', array_slice(file($r->getFileName()), $r->getStartLine() - 1, $r->getEndLine() - $r->getStartLine() + 1));
+        }
+        // gang_clock() only writes a countdown out
+        if (preg_match('/->(exec|insert|transaction|attempt)\(|_tick\(|(?<!gang)_clock\(/', $body)) {
+            $late[] = basename($f) . ':' . ($fn !== '' ? $fn : 'unnamed');
+        }
+    }
+}
+check($late === [], 'no clock waits behind something that speaks on the skyline', $late);
 
 $full = [];                // the map has nine plots in a district; the fifth city has the most places
 foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
