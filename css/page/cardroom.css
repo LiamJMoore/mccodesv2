@@ -12,6 +12,7 @@
 .tc.back .p{fill:#1C1C20;stroke:#6F5320}.tc.back .l{fill:none;stroke:var(--acc2);stroke-width:1.5}
 
 /* ---- the table ---- */
+html:has(#tb),html:has(#tb) *{overflow-anchor:none}
 .tb{--felt:#1B3A30;--rail:#2A1F16;--edge:#0F241E}
 .tb.r-b{--felt:#3A2620;--rail:#1D1D21;--edge:#231512}.tb.r-m{--felt:#351B2E;--rail:#2B2118;--edge:#200F1B}.tb.r-v{--felt:#1C2C40;--rail:#26262B;--edge:#101B29}
 .tb.r-night{--felt:#22264A;--edge:#13162E}.tb.r-heat,.tb.r-final{--felt:#4A1F22;--edge:#2C1113}
@@ -91,7 +92,7 @@
   .tb .tc.new{animation:tb-deal .28s calc(var(--n,0)*55ms) both cubic-bezier(.2,.8,.3,1)}
   .tb .tb-board .tc.new{animation:tb-turn .34s calc((var(--n,1) - 1)*120ms) both}
   .tb .tc.turned{animation:tb-turn .34s both}
-  .tb-bet.new{animation:tb-pay .24s both}.tb-say.new,.tb-did.new{animation:tb-pop .2s both}
+  .tb-bet.new{animation:tb-pay .24s both}.tb-did.new{animation:tb-pop .2s both}.tb-say.new{animation:tb-pop .2s both}
 }
 @keyframes tb-deal{from{opacity:0;translate:0 -46px;rotate:-14deg}}
 @keyframes tb-turn{from{opacity:0;scale:.1 1}}
@@ -111,7 +112,7 @@
   .tb-seat.me .tb-cards .tc{width:62px}.tb-seat.shown:not(.me) .tb-cards .tc{width:36px}
   .tb-mid{top:46%;width:80%}.tb-board{gap:4px}.tb-board .tc,.tb-gap{width:clamp(42px,12.4vw,50px)}
   .tb-bet{font-size:16px}
-  .tb-bet.p0{left:50%;top:67.500%}.tb-bet.p1{left:36%;top:64%}.tb-bet.p2{left:37%;top:28%}.tb-bet.p3{left:50%;top:19%}.tb-bet.p4{left:63%;top:28%}.tb-bet.p5{left:64%;top:64%}
+  .tb-bet.p0{left:43%;top:69%}.tb-bet.p1{left:36%;top:64%}.tb-bet.p2{left:37%;top:28%}.tb-bet.p3{left:50%;top:19%}.tb-bet.p4{left:63%;top:28%}.tb-bet.p5{left:66%;top:63%}
   .tb-btn.p0{left:73%;top:84%}.tb-btn.p1{left:12%;top:58%}.tb-btn.p2{left:12%;top:33%}.tb-btn.p3{left:70%;top:6%}.tb-btn.p4{left:88%;top:33%}.tb-btn.p5{left:88%;top:58%}
   .tb-say{max-width:150px;font-size:12.5px}
   .tb-seat.p1 .tb-say,.tb-seat.p2 .tb-say{left:0;transform:none}.tb-seat.p4 .tb-say,.tb-seat.p5 .tb-say{left:auto;right:0;transform:none}

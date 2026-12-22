@@ -31,8 +31,10 @@
         var to = old.querySelector('#tb-to'), was = num(old, 'tn'), id = document.activeElement && old.contains(document.activeElement) ? document.activeElement.id : '';
         open.forEach(function (i) { var d = now.querySelector('#' + i); if (d) { d.open = true; } });
         if (to && was && was === num(now, 'tn') && now.querySelector('#tb-to')) { now.querySelector('#tb-to').value = to.value; }
+        var y = window.scrollY;
         old.replaceWith(now);
         dress(now);
+        if (window.scrollY !== y) { window.scrollTo(0, y); }
         if (id && document.getElementById(id)) { document.getElementById(id).focus({ preventScroll: true }); }
         if (why && window.MCC) { window.MCC.note(why.textContent); }
         if (num(now, 'tn') && num(now, 'tn') !== was) {

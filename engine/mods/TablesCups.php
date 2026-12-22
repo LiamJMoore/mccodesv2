@@ -219,7 +219,7 @@ function tables_cup_next(array &$t): void
         }
         return;
     }
-    $level = min(count(MCC_TABLE_LEVELS) - 1, intdiv($now - $s['began'], MCC_TABLE_EVERY * 1000));
+    $level = max(0, min(count(MCC_TABLE_LEVELS) - 1, intdiv($now - $s['began'], MCC_TABLE_EVERY * 1000)));
     if ($level > $s['cup']['level']) {
         tables_note($t, '', 'The blinds go up to ' . MCC_TABLE_LEVELS[$level][0] . ' and ' . MCC_TABLE_LEVELS[$level][1] . '.');
     }
@@ -248,7 +248,7 @@ function tables_cup_out(array &$t, int $n, int $place): void
     $prize = $c['pay'][$place - 1] ?? 0;
     $s['cup']['out'][] = [$p['name'], $p['k'], $p['id'], $place, $prize];
     if ($place > 1) {
-        tables_note($t, '', "{$p['name']} is out, in place {$place}.");
+        tables_note($t, '', "{$p['name']} goes out " . [2 => 'second', 3 => 'third', 4 => 'fourth', 5 => 'fifth', 6 => 'sixth'][$place] . '.');
     }
     if ($p['k'] === 'r') {
         regular_move($p['id'], $prize, $place === 1 ? -20 : 5, time());

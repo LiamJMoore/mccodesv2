@@ -64,7 +64,7 @@ if ($id > 0) {
     }
     $seat = tables_chair_of($t['s'], $userid);
     $gone = $seat < 0 && $said === '' && !isset($t['s']['cup']) ? tables_parting(tables_person($userid)) : '';
-    echo "<div class='cr at-table'>{$said}{$gone}" . tables_html($t, $seat, tables_mine($t, $seat), 0, $token) . $markers()
+    echo "<div class='cr at-table' data-verf='{$token}'>{$said}{$gone}" . tables_html($t, $seat, tables_mine($t, $seat), 0, $token) . $markers()
         . "<p class='cr-back'><a href='cardroom.php'>The card rooms</a>" . ($seat >= 0 ? '<span class="quiet">Your chair is kept while you look round, but the clock still runs.</span>' : '') . '</p></div>';
     $h->endpage();
     exit;
@@ -75,7 +75,7 @@ $mine = tables_seats_of($userid);
 $me = tables_person($userid);
 $today = backroom_today($userid, $level);
 $money = (int)($_SERVER['REQUEST_METHOD'] === 'POST' ? $db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid], 0) : $ir['money']);
-echo "<div class='cr'><h3>The card rooms</h3><p class='lede'>Four games under one roof, behind the Back Room. You play the others, not the house.</p><nav class='tabs' aria-label='The card rooms'>";
+echo "<div class='cr' data-verf='{$token}'><h3>The card rooms</h3><p class='lede'>Four games under one roof, behind the Back Room. You play the others, not the house.</p><nav class='tabs' aria-label='The card rooms'>";
 foreach (['rooms' => 'Rooms', 'cups' => 'Tournaments', 'wall' => 'The wall', 'name' => 'Your name'] as $k => $name) {
     echo "<a href='cardroom.php" . ($k === 'rooms' ? '' : "?t={$k}") . "'" . ($k === $tab ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
@@ -133,7 +133,7 @@ if ($tab === 'rooms') {
         } elseif ($most < $least) {
             echo "<p class='cr-no'>" . ($today['left'] < $least ? 'Past your loss limit for today' : 'You need ' . money_formatter($least) . ' on you') . '</p>';
         } else {
-            echo $form('sit', "<label for='buy-{$k}'>Bring</label><input id='buy-{$k}' type='number' name='buy' min='{$least}' max='{$most}' step='" . MCC_BACK_STAKE_STEP . "' value='{$most}' inputmode='numeric' required /><button>Sit down</button>", ['room' => $k], 'cr-sit');
+            echo $form('sit', "<label for='buy-{$k}'>Bring</label><input id='buy-{$k}' type='number' name='buy' min='{$least}' max='{$most}' step='" . MCC_BACK_STAKE_STEP . "' value='{$least}' inputmode='numeric' required /><button>Sit down</button>", ['room' => $k], 'cr-sit');
         }
         echo '</div></section>';
     }

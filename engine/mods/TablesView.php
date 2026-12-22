@@ -93,7 +93,7 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
                 . '<p><b>' . e($p['name']) . "</b><span class='tb-chips'>" . ($p['chips'] === 0 && $p['in'] && !$p['fold'] && !$over ? 'All in' : tables_sum($s, $p['chips'])) . '</span>'
                 . ($p['k'] === 'r' ? "<small class='cpu'>computer</small>" : ($p['crew'] !== '' && $me !== null && $n !== $seat && $p['crew'] === $me['crew'] ? "<small class='crew'>your gang</small>" : "<small>" . e($p['title'] ?? '') . '</small>')) . '</p></div>'
                 . ($word !== '' ? "<span class='tb-did" . ($new($p['did_at']) || $won > 0 ? ' new' : '') . ($p['did'] === 'allin' || $won > 0 ? ' loud' : '') . "'>{$word}</span>" : '')
-                . ($p['say'] !== '' && $p['say_at'] > $s['step'] - 5 ? "<q class='tb-say" . ($new($p['say_at']) ? ' new' : '') . "'>" . e($p['say']) . '</q>' : '') . '</div>';
+                . ($p['say'] !== '' && $p['say_at'] > $s['step'] - 4 ? "<q class='tb-say" . ($new($p['say_at']) ? ' new' : '') . "'>" . e($p['say']) . '</q>' : '') . '</div>';
             if ($p['bet'] > 0 && !$over) {
                 $o .= "<span class='tb-bet p{$at}" . ($new($p['did_at']) ? ' new' : '') . "'><i></i>" . tables_sum($s, $p['bet']) . '</span>';
             }
@@ -119,7 +119,7 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
         }
         $o .= '</ol>';
     } else {
-        $o .= "<p class='tb-idle'>" . ($t['status'] === 'wait' ? 'Shuffling' : ($people ? 'Waiting for a third. The house deals to no fewer.' : 'Nobody is playing here.')) . '</p>';
+        $o .= "<p class='tb-idle'>" . ($t['status'] === 'wait' || $s['next'] === 'deal' ? 'Shuffling' : ($people ? 'Waiting for a third. The house deals to no fewer.' : 'Nobody is playing here.')) . '</p>';
     }
     $o .= '</div></div>';
 
