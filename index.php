@@ -47,7 +47,7 @@ if ($todo) {
     }
     echo '</nav>';
 }
-foreach ([$slot('guide_home', [$ir]), $slot('happening_html'), $slot('story_home', [$ir]), $slot('wanted_home')] as $block) {
+foreach ([$slot('guide_home', [$ir]), $slot('happening_html'), $slot('story_home', [$ir]), $slot('saga_home', [$ir]), $slot('wanted_home')] as $block) {
     echo $block !== '' ? "<div class='home-slot'>{$block}</div>" : '';
 }
 
