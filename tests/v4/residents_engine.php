@@ -142,6 +142,7 @@ $id = $anyone('`u`.`location` = 1');
 $db->exec("UPDATE `v4_residents` SET `temper` = 'hot' WHERE `userid` = ?", [$id]);
 $same = function () use ($db, $id): void {
     foreach ([2, $id] as $who) {
+        $db->exec('DELETE FROM `v3_travel` WHERE `userid` = ?', [$who]);       // this one may have taken a train in the turns above, and nobody on a train can fight
         $db->exec('UPDATE `users` SET `level` = 10, `maxhp` = 550, `hp` = 550, `energy` = 30, `maxenergy` = 30, `hospital` = 0, `jail` = 0, `location` = 1, `equip_primary` = 0, `equip_armor` = 0, `exp` = 0 WHERE `userid` = ?', [$who]);
         $db->exec('UPDATE `userstats` SET `strength` = 300, `agility` = 300, `guard` = 300 WHERE `userid` = ?', [$who]);
     }
