@@ -36,7 +36,7 @@ function prefs_head(string $title, string $lede, string $on): string
     foreach (['' => 'Your account', 'namechange' => 'Name', 'passchange' => 'Password', 'emailchange' => 'Email', 'picchange' => 'Picture', 'forumchange' => 'Forum profile', 'sexchange' => 'Gender'] as $action => $words) {
         $out .= "<a href='preferences.php" . ($action !== '' ? "?action={$action}" : '') . "'" . ($action === $on ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
     }
-    return $out . '</nav>' . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
+    return $out . "<a href='app.php'>This phone</a></nav>" . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
 }
 
 /** The player's own row, fresh: $ir was read before the change this page has just made. */
