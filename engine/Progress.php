@@ -42,6 +42,7 @@ const MCC_PROGRESS = [
     'votes_cast' => 'Elections voted in',
     'encounters' => 'Encounters on the streets',
     'chases' => 'Chases won',
+    'horses_won' => 'Races won by your horses',
     'phone_jobs' => 'Jobs done for people on the phone',
     'bouts' => 'Bouts won from your corner',
     'travel' => 'Trips to another city',

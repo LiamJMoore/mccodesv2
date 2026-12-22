@@ -110,7 +110,7 @@ $stakes = function (string $game, ?array $g, string $press) use ($level, $today,
         . money_formatter(MCC_BACK_STAKE_MIN) . ' to ' . money_formatter($max) . '</small>', ['id' => (int)($g['id'] ?? 0)], 'br-stake');
 };
 
-echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's, past the coats. The house always has the edge, and it is written on the wall.</p>
+echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's, past the coats. The house always has the edge, and it is written on the wall. <a href='track.php'>There is racing today.</a></p>
 <nav class='tabs' aria-label='Tables'>";
 foreach (['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'book' => 'Your limits'] as $k => $name) {
     echo "<a href='backroom.php?t={$k}'" . ($k === $t ? " class='on' aria-current='page'" : '') . ">{$name}</a>";

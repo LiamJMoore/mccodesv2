@@ -220,7 +220,8 @@ function ledger_lines(array $filter = [], int $limit = 50, int $offset = 0): arr
 /** What a ledger line is, in words, from the page it happened on. */
 function ledger_label(string $page, string $note = ''): string
 {
-    static $names = ['residents' => 'Residents', 'dossier.php' => 'The Dossier', 'firms.php' => 'Companies', 'year.php' => 'The year', 'press.php' => 'The paper', 'bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
+    static $names = ['track.php' => 'The races',
+        'residents' => 'Residents', 'dossier.php' => 'The Dossier', 'firms.php' => 'Companies', 'year.php' => 'The year', 'press.php' => 'The paper', 'bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
         'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Crystal market', 'docrime.php' => 'Crime', 'criminal.php' => 'Crime',
         'daily.php' => 'Daily reward', 'missions.php' => 'Mission', 'season.php' => 'Season pass', 'bounties.php' => 'Bounty', 'still.php' => 'The Still', 'outfit.php' => 'Your Outfit', 'cityhall.php' => 'City Hall', 'backroom.php' => 'The Back Room', 'inside.php' => 'Inside', 'motors.php' => 'The Lock-up', 'under.php' => 'Underground', 'museum.php' => 'The Museum', 'cases.php' => 'Case File', 'hunter.php' => 'The agency', 'contests.php' => 'Contest', 'home.php' => 'Your Place', 'attackwon.php' => 'Fight', 'attackbeat.php' => 'Fight', 'attacktake.php' => 'Fight',
         'stocks.php' => 'Stock market', 'trade.php' => 'Trading post', 'invest.php' => 'Investment bank', 'lottery.php' => 'Lottery', 'pet.php' => 'Pet', 'craft.php' => 'Workshop', 'crystalshop.php' => 'Crystal shop',
