@@ -139,8 +139,8 @@ def studio(a, b, c, more):
 
 def clothes(a, b, c, more):
     page = a.get("/looks.php?at=clothes")[2]
-    again = a.get("/looks.php?at=clothes")[2]                 # one visitor now and then also moves the city on an hour; that is not this page's doing
-    check(min(queries(page), queries(again)) <= 24, "the wardrobe is drawn in 24 queries or fewer", (queries(page), queries(again)))
+    check(queries(page) <= 24, "the wardrobe is drawn in 24 queries or fewer", queries(page))
+    check("the tailor in <" not in page, "and names only cities this game has")
     r = post(a, "/looks.php?at=clothes", do="dress", coat="gown_red", hat="boater", pose="crossed", place="roof")
     row = sql("SELECT wear, pose, place FROM v4_looks WHERE userid = 2")[0]
     check("gown_red" not in row[0] and "boater" not in row[0] and row[1:] == ["crossed", "roof"], "clothes that are not yours stay off; how and where you stand is kept", row)

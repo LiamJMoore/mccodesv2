@@ -202,10 +202,11 @@ if ($at === 'clothes') {
     echo $free ? $form('keep', "<label for='o-name'>Keep what you have on as</label><span class='row'><input type='text' id='o-name' name='name' maxlength='24' autocomplete='off' placeholder='Sunday' /><button class='ghost'>Hang it up</button></span>", ['n' => $free[0]], 'keep') : '<p>Every hanger is taken.</p>';
     echo "<p class='quiet'>Go out in a different coat and a different hat and your heat drops by " . MCC_LOOK_SLIP[0] . ', once every ' . MCC_LOOK_SLIP[1] . ' hours.</p></section>';
 
-    foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities`') as $c) {         // every name at once, for look_how()
-        once('city_name_' . (int)$c['cityid'], fn (): string => (string)$c['cityname']);
+    $cities = array_column($db->all('SELECT `cityid`, `cityname` FROM `cities`'), 'cityname', 'cityid');
+    foreach ($cities as $n => $name) {                               // every name at once, for look_how()
+        once("city_name_{$n}", fn (): string => (string)$name);
     }
-    $want = array_filter(MCC_CLOTHES, fn (array $c, string $p): bool => !isset($owned[$p]) && $c[6] !== 'shop', ARRAY_FILTER_USE_BOTH);
+    $want = array_filter(MCC_CLOTHES, fn (array $c, string $p): bool => !isset($owned[$p]) && $c[6] !== 'shop' && (!str_starts_with($c[6], 'city:') || isset($cities[(int)substr($c[6], 5)])), ARRAY_FILTER_USE_BOTH);     // a game need not have all the cities
     echo "<details id='wanted' class='wanted'><summary>Things money alone will not get you <small>" . count($want) . " you do not have</small></summary><ul>";
     foreach ($want as $p => $c) {
         echo "<li><img src='" . $bust($put($code, $c[0], $sign($p))) . "' width='64' height='64' alt='' loading='lazy' /><span><b>{$c[1]}</b><small>" . look_how($p) . '</small></span></li>';
