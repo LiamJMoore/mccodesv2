@@ -137,7 +137,7 @@ function pass_item(): int
         return $id;
     }
     // asked for before any transaction starts (store_credit, code_redeem), so two at once cannot each make one
-    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         throw new RuntimeException('The membership pass could not be made: the database is busy.');
     }
     try {
@@ -150,7 +150,7 @@ function pass_item(): int
         store_opt_save('pass_item', (string)$id);
         return $id;
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 
