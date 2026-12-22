@@ -307,6 +307,8 @@ function bag_page(string $said = '', int $open = 0): void
     $names = array_column($db->all('SELECT * FROM `items` WHERE `itmid` IN (?, ?, ?)', array_values($worn)), null, 'itmid');
     $stacks = $db->all('SELECT iv.`inv_id`, iv.`inv_qty`, i.*, t.`itmtypename` FROM `inventory` AS iv INNER JOIN `items` AS i ON i.`itmid` = iv.`inv_itemid`
         LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` WHERE iv.`inv_userid` = ? AND iv.`inv_qty` > 0 ORDER BY t.`itmtypename`, i.`itmname`, iv.`inv_id`', [$userid]);
+    $pieces = arms_list($userid);                        // the ones with papers (engine/mods/Arms.php): they are not in any stack
+    $on = array_column(array_filter($pieces, fn (array $p): bool => isset(MCC_SLOTS[$p['place']])), null, 'place');
     $token = request_csrf_code('bag');
     if (ui_here() !== 'inventory.php') {
         echo "<link href='" . ui_file('css/page/inventory.css') . "' rel='stylesheet' />";
@@ -314,11 +316,14 @@ function bag_page(string $said = '', int $open = 0): void
     echo "<h3>Inventory</h3>{$said}<ul class='slots'>";
     foreach (MCC_SLOTS as $slot => [$words, , $icon]) {
         $item = $names[$worn[$slot]] ?? null;
-        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ($item ? item_icon($item, 56) : ui_icon($icon, 34)) . "<span><small>{$words}</small><b>" . ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing') . '</b>'
-            . ($item ? '<em>' . item_does($item) . '</em>' : '') . '</span>'
+        $piece = $item !== null && ($on[$slot]['item'] ?? 0) === (int)$item['itmid'] ? $on[$slot] : null;
+        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ($item ? item_icon($item, 56) : ui_icon($icon, 34)) . "<span><small>{$words}</small><b>" . ($piece ? "<a href='arms.php?piece={$piece['id']}'>" . arms_title($piece) . '</a>' : ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing')) . '</b>'
+            . ($item ? '<em>' . ($piece ? "Condition {$piece['cond']} of 100" : item_does($item)) . '</em>' : '') . '</span>'
             . ($item ? play_form("unequip.php?type={$slot}", 'bag', "<button class='ghost'>Take off</button>", [], '', $token) : '') . '</li>';
     }
-    echo '</ul>';
+    $loose = array_filter($pieces, fn (array $p): bool => $p['place'] === 'bag');
+    echo "</ul><p class='pieces'>" . ($loose ? 'Also in your bag, with their papers: ' . implode(', ', array_map(fn (array $p): string => "<a href='arms.php?piece={$p['id']}'>" . arms_title($p) . '</a>', $loose)) . '. ' : '')
+        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs.</p>";
     foreach ($stacks as $i) {
         if ((int)$i['inv_id'] === $open) {
             echo bag_sheet($i, $token);
