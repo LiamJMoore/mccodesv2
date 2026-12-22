@@ -7,56 +7,37 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $db, $ir, $userid, $h;
+/** Staff notes on a player. The form on a profile posts here; opened by itself it shows the notes to edit. */
+global $db, $h, $userid;
 require_once('globals.php');
-if (!check_access('manage_users')) {
-    echo 'You cannot access this area.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
+staff_need('manage_users');
 
-$_POST['ID']         =
-    (isset($_POST['ID']) && is_numeric($_POST['ID']))
-        ? abs(intval($_POST['ID'])) : '';
-$_POST['staffnotes'] =
-    (isset($_POST['staffnotes']) && !is_array($_POST['staffnotes']))
-        ? $db->escape(
-        strip_tags(stripslashes($_POST['staffnotes'])))
-        : '';
-if (empty($_POST['ID']) || empty($_POST['staffnotes'])) {
-    echo 'You must enter data for this to work.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
+$id  = in_int('ID');
+$who = $id > 0 ? $db->row('SELECT `userid`, `username`, `staffnotes` FROM `users` WHERE `userid` = ?', [$id]) : null;
+if ($who === null) {
+    page_stop('No such player', 'Open the notes from their profile.', 'user', 'staff.php', 'Staff panel');
 }
-$q =
-    $db->query(
-        "SELECT `staffnotes`
-                 FROM `users`
-                 WHERE `userid` = {$_POST['ID']}");
-if ($db->num_rows($q) == 0) {
-    $db->free_result($q);
-    echo 'That user does not exist.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
+$said  = '';
+$notes = (string)$who['staffnotes'];
+$new   = strip_tags(in_str('staffnotes', 20000, '', $_POST));
+if (staff_sent('staffnotes', $said)) {
+    if (!staff_may_touch($id)) {
+        $said = staff_error('That account holds a staff role above yours.');
+    } elseif ($new === '') {
+        $said = staff_error('Write something first.');
+    } else {
+        $db->transaction(function () use ($db, $id, $new, $userid, $who): void {
+            $old = (string)$db->value('SELECT `staffnotes` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+            $db->exec('UPDATE `users` SET `staffnotes` = ? WHERE `userid` = ?', [$new, $id]);
+            $db->insert('staffnotelogs', ['snCHANGER' => (int)$userid, 'snCHANGED' => $id, 'snTIME' => time(), 'snOLD' => $old, 'snNEW' => $new]);
+            staff_log("Changed the staff notes on {$who['username']} [{$id}]");
+        });
+        $notes = $new;
+        $said  = staff_done('User notes updated!');
+    }
+} elseif ($new !== '') {
+    $notes = $new;           // the page had expired: keep what was typed
 }
-$old = $db->escape($db->fetch_single($q));
-$db->free_result($q);
-$db->query(
-    "UPDATE `users`
-         SET `staffnotes` = '{$_POST['staffnotes']}'
-         WHERE `userid` = '{$_POST['ID']}'");
-$db->query(
-    "INSERT INTO `staffnotelogs`
-         VALUES (NULL, $userid, {$_POST['ID']}, " . time()
-    . ", '$old',
-          '{$_POST['staffnotes']}')");
-echo '
-User notes updated!
-<br />
-&gt; <a href="viewuser.php?u=' . $_POST['ID']
-    . '">Back To Profile</a>
- ';
+echo staff_page_head("Staff notes: {$who['username']} [{$id}]", 'Only staff can read these.') . $said
+    . staff_form('staffnotes.php', 'staffnotes', staff_field('Notes', 'staffnotes', $notes, 'textarea'), 'Save the notes', ['ID' => $id]) . "<p><a href='viewuser.php?u={$id}'>Back to the profile</a></p>";
 $h->endpage();

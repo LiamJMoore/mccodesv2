@@ -2,57 +2,28 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-if (isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD']))
-{
-    if (strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST')
-    {
-        // Ignore a GET request
-        header('HTTP/1.1 400 Bad Request');
-        exit;
-    }
-}
-global $db;
-require_once('global_func.php');
-if (!is_ajax())
-{
-    header('HTTP/1.1 400 Bad Request');
+/** Whether an email address can be registered, said in a few words to js/register.js as it is typed. */
+if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
+    http_response_code(400);
     exit;
 }
-
-/**
- * @param $email
- * @return bool
- */
-function valid_email($email): bool
-{
-    return (filter_var($email, FILTER_VALIDATE_EMAIL) === $email);
+require_once('global_func.php');
+if (!is_ajax()) {
+    http_response_code(400);
+    exit;
 }
-
+global $db;
 require_once('globals_nonauth.php');
-$email = isset($_POST['email']) ? stripslashes($_POST['email']) : '';
-if (empty($email))
-{
-    die("<font color='red'>Invalid - Blank</font>");
-}
-if (!valid_email($email))
-{
-    die("<font color='red'>Invalid - Bad Format</font>");
-}
-$e_email = $db->escape($email);
-$q =
-        $db->query(
-                "SELECT COUNT(`userid`) FROM users WHERE `email` = '{$e_email}'");
-if ($db->fetch_single($q) != 0)
-{
-    echo '<font color=\'red\'>Invalid - Already In Use</font>';
-}
-else
-{
-    echo '<font color=\'green\'>Valid</font>';
-}
-$db->free_result($q);
+
+$email = in_str('email', 255, '', $_POST);
+echo match (true) {
+    $email === '' => "<span class='no'>Invalid - Blank</span>",
+    filter_var($email, FILTER_VALIDATE_EMAIL) === false => "<span class='no'>Invalid - Bad Format</span>",
+    (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `email` = ?', [$email]) > 0 => "<span class='no'>Invalid - Already In Use</span>",
+    default => "<span class='yes'>Valid</span>",
+};

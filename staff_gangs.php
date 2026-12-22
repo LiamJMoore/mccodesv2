@@ -6,1039 +6,261 @@ declare(strict_types=1);
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
-global $h;
+
+/** Staff: gangs. Their record, crediting the vault, wars, and editing each part of a gang. */
+global $db, $h;
 require_once('sglobals.php');
-if (!check_access('manage_gangs')) {
-    echo 'You cannot access this area.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-//This contains gang stuffs
-if (!isset($_GET['action']))
-{
-    $_GET['action'] = '';
-}
-switch ($_GET['action'])
-{
-case 'grecord':
-    admin_gang_record();
-    break;
-case 'gcredit':
-    admin_gang_credit();
-    break;
-case 'gwar':
-    admin_gang_wars();
-    break;
-case 'gwardelete':
-    admin_gang_wardelete();
-    break;
-case 'gedit':
-    admin_gang_edit_begin();
-    break;
-case 'gedit_name':
-    admin_gang_edit_name();
-    break;
-case 'gedit_prefix':
-    admin_gang_edit_prefix();
-    break;
-case 'gedit_finances':
-    admin_gang_edit_finances();
-    break;
-case 'gedit_staff':
-    admin_gang_edit_staff();
-    break;
-case 'gedit_capacity':
-    admin_gang_edit_capacity();
-    break;
-case 'gedit_crime':
-    admin_gang_edit_crime();
-    break;
-case 'gedit_ament':
-    admin_gang_edit_ament();
-    break;
-default:
-    echo 'Error: This script requires an action.';
-    break;
-}
+staff_need('manage_gangs');
+
+/** The same credit to one gang is refused for this many seconds. */
+const MCC_GANG_CREDIT_AGAIN = 20;
+const MCC_INT_MAX = 2147483647;
 
 /**
- * @return void
+ * The parts of a gang that can be edited: action => [title, needs a reason, fields]. A field is the name on the form
+ * => [column, label, kind]. Kinds: 'name', 'short' (5 letters), 'long', 'int', 'capacity' (1 or more), 'member', 'crime'.
  */
+const MCC_GANG_EDITS = [
+    'gedit_name' => ['Name and description', false, ['gangNAME' => ['gangNAME', 'Name', 'name'], 'gangDESC' => ['gangDESC', 'Description', 'long']]],
+    'gedit_prefix' => ['Tag', false, ['gangPREF' => ['gangPREF', 'Tag, up to 5 letters', 'short']]],
+    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'int'], 'crystals' => ['gangCRYSTALS', 'Crystals', 'int'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
+    'gedit_staff' => ['Leaders', true, ['president' => ['gangPRESIDENT', 'President', 'member'], 'vicepres' => ['gangVICEPRES', 'Vice-president', 'member']]],
+    'gedit_capacity' => ['Capacity', true, ['capacity' => ['gangCAPACITY', 'Members it can hold', 'capacity']]],
+    'gedit_crime' => ['Organised crime', true, ['crime' => ['gangCRIME', 'Crime being planned', 'crime'], 'chours' => ['gangCHOURS', 'Hours left', 'int']]],
+    'gedit_ament' => ['Announcement', false, ['gangAMENT' => ['gangAMENT', 'Announcement', 'long']]],
+];
+
+$action = in_str('action', 20, '', $_GET);
+match (true) {
+    $action === 'grecord' => admin_gang_record(),
+    $action === 'gcredit' => admin_gang_credit(),
+    $action === 'gwar', $action === 'gwardelete' => admin_gang_wars(),
+    $action === 'gedit' => admin_gang_edit_begin(),
+    isset(MCC_GANG_EDITS[$action]) => admin_gang_edit($action),
+    default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
+};
+
+function gang_get(int $id): ?array
+{
+    global $db;
+    return $id > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$id]) : null;
+}
+
+function gang_field(int $selected = 0): string
+{
+    global $db;
+    $gangs = [];
+    foreach ($db->all('SELECT `gangID`, `gangNAME` FROM `gangs` ORDER BY `gangNAME` LIMIT 2000') as $g) {
+        $gangs[$g['gangID']] = html_entity_decode((string)$g['gangNAME'], ENT_QUOTES, 'ISO-8859-1') . " [{$g['gangID']}]";
+    }
+    return staff_select('Gang', 'gang', $gangs ?: ['0' => 'There are no gangs'], $selected);
+}
+
+function gang_reason(): string
+{
+    return strip_tags(in_str('reason', 150, '', $_POST));
+}
+
 function admin_gang_record(): void
 {
-    global $db, $ir, $h;
-    $gang =
-            (isset($_POST['gang']) && is_numeric($_POST['gang']))
-                    ? abs(intval($_POST['gang'])) : '';
-    $_POST['reason'] =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    if ($gang)
-    {
-        staff_csrf_stdverify('staff_gangs_record',
-                'staff_gangs.php?action=grecord');
-        $q =
-                $db->query(
-                        "SELECT `gangNAME`, `gangDESC`, `gangPREF`,
-                         `gangMONEY`, `gangCRYSTALS`, `gangRESPECT`,
-                         `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`,
-                         `gangCRIME`, `gangCHOURS`, `gangAMENT`, `gangID`
-                         FROM `gangs`
-                         WHERE `gangID`  = $gang");
-        if ($db->num_rows($q) == 0)
-        {
-            $db->free_result($q);
-            $_POST['gang'] = 0;
-            admin_gang_record();
-        }
-        elseif (!$_POST['reason'])
-        {
-            $_POST['gang'] = 0;
-            admin_gang_record();
-        }
-        else
-        {
-            $r = $db->fetch_row($q);
-            $db->free_result($q);
-            echo "
-            <table width='100%' border='1'>
-            		<tr>
-            	<td>
-            Gang Name: {$r['gangNAME']}
-            <br />
-            Gang Description: {$r['gangDESC']}
-            <br />
-            Prefix: {$r['gangPREF']}
-            <br />
-            Money: {$r['gangMONEY']}
-            <br />
-            Crystals: {$r['gangCRYSTALS']}
-            <br />
-            Respect: {$r['gangRESPECT']}
-            <br />
-            President: {$r['gangPRESIDENT']}
-            <br />
-            Vice-President: {$r['gangVICEPRES']}
-            <br />
-            Capacity: {$r['gangCAPACITY']}
-            <br />
-            Crime: {$r['gangCRIME']}
-            <br />
-            Hours Left: {$r['gangCHOURS']}
-            <br />
-            Annnouncement: {$r['gangAMENT']}
-            	</td>
-            		</tr>
-            </table>
-   			";
-            stafflog_add(
-                    $ir['username'] . ' looked at gang id ' . $r['gangID']
-                            . ' (' . $r['gangNAME']
-                            . ')\'s record. with the reason '
-                            . $_POST['reason']);
+    global $db;
+    $said = $card = '';
+    if (staff_sent('staff_gangs_record', $said)) {
+        $g      = gang_get(in_int('gang', 0, $_POST));
+        $reason = gang_reason();
+        if ($g === null || $reason === '') {
+            $said = staff_error($g === null ? 'There is no such gang.' : 'Say why you are looking.');
+        } else {
+            $names = array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (?, ?)', [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']]), 'username', 'userid');
+            $crime = (int)$g['gangCRIME'] > 0 ? (string)$db->value('SELECT `ocNAME` FROM `orgcrimes` WHERE `ocID` = ?', [(int)$g['gangCRIME']], 'Unknown') : '';
+            $who   = fn (string $col): string => (int)$g[$col] > 0 ? staff_who($g[$col], $names[$g[$col]] ?? null) : 'Nobody';
+            $card  = '<h4>' . staff_text($g['gangNAME']) . ' [' . (int)$g['gangID'] . "]</h4><dl class='facts'><div><dt>Money</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS'])
+                . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT']) . '</dd></div><div><dt>Capacity</dt><dd>' . number_format((int)$g['gangCAPACITY']) . '</dd></div></dl>'
+                . staff_table(['What', 'Now'], [['Tag', staff_text($g['gangPREF'])], ['President', $who('gangPRESIDENT')], ['Vice-president', $who('gangVICEPRES')],
+                    ['Organised crime', $crime === '' ? 'None' : staff_text($crime) . ', ' . (int)$g['gangCHOURS'] . ' hours left'], ['Description', staff_text($g['gangDESC'], true)], ['Announcement', staff_text($g['gangAMENT'], true)]]);
+            staff_log("Looked at gang id {$g['gangID']} ({$g['gangNAME']})'s record with the reason {$reason}");
         }
     }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_record');
-        echo "
-		<form action='staff_gangs.php?action=grecord' method='post'>
-		<h4>Gang Record</h4>
-			Enter a gang ID to view the record of: <input type='text' name='gang' value='1' /><br />
-			Reason for viewing: <input type='text' name='reason' value='' /><br />
-	        {$csrf}
-			<input type='submit' value='Go' />
-		</form>
-  		 ";
-    }
+    echo staff_page_head('Gang record', 'Looking is recorded, with your reason.') . $said . $card
+        . staff_form('staff_gangs.php?action=grecord', 'staff_gangs_record', gang_field(in_int('gang')) . staff_field('Why you are looking', 'reason'), 'Open the record');
 }
 
-/**
- * @return void
- */
 function admin_gang_credit(): void
 {
-    global $db, $ir, $h;
-    $gang =
-            (isset($_POST['gang']) && is_numeric($_POST['gang']))
-                    ? abs(intval($_POST['gang'])) : '';
-    $money =
-            (isset($_POST['money']) && is_numeric($_POST['money']))
-                    ? abs(intval($_POST['money'])) : 0;
-    $crystals =
-            (isset($_POST['crystals']) && is_numeric($_POST['crystals']))
-                    ? abs(intval($_POST['crystals'])) : 0;
-    $reason =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    if (($money != 0 || $crystals != 0) && ($gang && $reason))
-    {
-        $q =
-                $db->query(
-                        "SELECT `gangNAME`
-                         FROM `gangs`
-                         WHERE `gangID` = $gang");
-        if ($db->num_rows($q) == 0)
-        {
-            $db->free_result($q);
-            echo 'Invalid gang.';
-            $h->endpage();
-            exit;
+    global $db;
+    $said = '';
+    if (staff_sent('staff_gangs_credit', $said)) {
+        $id       = in_int('gang', 0, $_POST);
+        $money    = in_int('money', 0, $_POST);
+        $crystals = in_int('crystals', 0, $_POST);
+        $reason   = gang_reason();
+        if (($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX || $reason === '') {
+            $said = staff_error($reason === '' ? 'Say why.' : 'Give an amount of money or crystals.');
+        } else {
+            $said = $db->transaction(function () use ($db, $id, $money, $crystals, $reason): string {
+                $g = $db->row('SELECT `gangNAME`, `gangMONEY`, `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
+                if ($g === null) {
+                    return staff_error('There is no such gang.');
+                }
+                if ($g['gangMONEY'] + $money > MCC_INT_MAX || $g['gangCRYSTALS'] + $crystals > MCC_INT_MAX) {
+                    return staff_error('Their vault cannot hold that much.');
+                }
+                if (!staff_once("gangcredit:{$id}:{$money}:{$crystals}", MCC_GANG_CREDIT_AGAIN)) {
+                    return staff_error('That gang was given exactly this a moment ago. Wait ' . MCC_GANG_CREDIT_AGAIN . ' seconds if you mean to do it twice.');
+                }
+                vault_give($id, $money, $crystals);
+                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' crystals';
+                staff_log("Credited {$g['gangNAME']} (gang ID {$id}) with {$what} with the reason {$reason}");
+                return staff_done("{$g['gangNAME']} was given {$what}.");
+            });
         }
-        staff_csrf_stdverify('staff_gangs_credit2',
-                'staff_gangs.php?action=gcredit');
-        $gangname = $db->fetch_single($q);
-        $db->free_result($q);
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangMONEY` = `gangMONEY` + $money,
-                 `gangCRYSTALS` = `gangCRYSTALS` + $crystals
-                 WHERE `gangID` = $gang");
-        echo "The gang {$gangname} was successfully credited.";
-        stafflog_add(
-                "{$ir['username']} credited {$gangname} (gang ID {$gang})
-                 with {$money} money and/or {$crystals} crystals
-                 with the reason {$reason}");
     }
-    elseif ($gang && ($money != 0 || $crystals != 0))
-    {
-        staff_csrf_stdverify('staff_gangs_credit1',
-                'staff_gangs.php?action=gcredit');
-        $q =
-                $db->query(
-                        "SELECT `gangNAME`
-                         FROM `gangs`
-                         WHERE `gangID` = $gang");
-        if ($db->num_rows($q) == 0)
-        {
-            $db->free_result($q);
-            echo 'Invalid gang.';
-            $h->endpage();
-            exit;
-        }
-        $csrf = request_csrf_html('staff_gangs_credit2');
-        echo '
-        You are crediting ' . $db->fetch_single($q) . ' with '
-                . money_formatter($money)
-                . " and/or $crystals crystals.
-        <br />
-        <form action='staff_gangs.php?action=gcredit' method='post'>
-        	<input type='hidden' name='gang' value='$gang' />
-        	<input type='hidden' name='money' value='$money' />
-        	<input type='hidden' name='crystals' value='$crystals' />
-        	{$csrf}
-        	Reason: <input type='text' name='reason' />
-        <br />
-        	<input type='submit' value='Credit' />
-        </form>
-           ";
-        $db->free_result($q);
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_credit1');
-        echo "
-        <h3>Credit Gang</h3>
-        <form action='staff_gangs.php?action=gcredit' method='post'>
-        <table border='1' width='50%'>
-        		<tr>
-        			<td align='right'>Gang's ID:</td>
-        			<td align='left'>
-        				<input type='text' name='gang' value='1' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Money:</td>
-        			<td align='left'>
-        				<input type='text' name='money' value='1000' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Crystals:</td>
-        			<td align='left'>
-        				<input type='text' name='crystals' value='10' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Credit' />
-                    </td>
-        		</tr>
-        </table>
-           ";
-    }
+    echo staff_page_head('Credit a gang', 'It goes into their vault.') . $said
+        . staff_form('staff_gangs.php?action=gcredit', 'staff_gangs_credit', gang_field(in_int('gang')) . staff_field('Money', 'money', 0, 'number') . staff_field('Crystals', 'crystals', 0, 'number') . staff_field('Reason', 'reason'), 'Give it');
 }
 
-/**
- * @return void
- */
 function admin_gang_wars(): void
 {
-    global $db, $ir, $h;
-    echo '
-	<h3>Manage Gang Wars</h3>
-	<table width="75%" border="2">
-   	';
-    $q =
-            $db->query(
-                'SELECT `warID`, `warDECLARED`, `warDECLARER`,
-                     `g1`.`gangNAME` AS `declarer`,
-                     `g1`.`gangRESPECT` AS `drespect`,
-                     `g2`.`gangNAME` AS `defender`,
-                     `g2`.`gangRESPECT` AS `frespect`
-                     FROM `gangwars` AS `w`
-                     LEFT JOIN `gangs` AS `g1`
-                     ON `w`.`warDECLARER` = `g1`.`gangID`
-                     LEFT JOIN `gangs` AS `g2`
-                     ON `w`.`warDECLARED` = `g2`.`gangID`');
-    while ($r = $db->fetch_row($q))
-    {
-        $csrf = request_csrf_html("staff_gangs_wardelete{$r['warID']}");
-        echo "
-		<tr>
-			<td width='40%'>
-				<a href='gangs.php?action=view&ID={$r['warDECLARER']}'>
-                    {$r['declarer']}
-                </a>
-				[{$r['drespect']} respect]
-			</td>
-			<td width='10%'>vs.</td>
-			<td width='40%'>
-				<a href='gangs.php?action=view&ID={$r['warDECLARED']}'>
-                    {$r['defender']}
-                </a>
-                [{$r['frespect']} respect]
-            </td>
-			<td>
-				<form action='staff_gangs.php?action=gwardelete&amp;war={$r['warID']}' method='post'>
-			        {$csrf}
-					<input type='submit' value='Delete' />
-				</form>
-			</td>
-		</tr>
-   		";
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function admin_gang_wardelete(): void
-{
-    global $db, $ir, $h;
-    $_GET['war'] =
-            (isset($_GET['war']) && is_numeric($_GET['war']))
-                    ? abs(intval($_GET['war'])) : 0;
-    staff_csrf_stdverify("staff_gangs_wardelete{$_GET['war']}",
-            'staff_gangs.php?action=gwar');
-    $q =
-            $db->query(
-                    "SELECT `warDECLARED`, `warDECLARER`,
-                     `g1`.`gangNAME` AS `declarer`,
-                     `g1`.`gangRESPECT` AS `drespect`,
-                     `g2`.`gangNAME` AS `defender`,
-                     `g2`.`gangRESPECT` AS `frespect`
-                     FROM `gangwars` AS `w`
-                     LEFT JOIN `gangs` AS `g1`
-                     ON `w`.`warDECLARER` = `g1`.`gangID`
-                     LEFT JOIN `gangs` AS `g2`
-                     ON `w`.`warDECLARED` = `g2`.`gangID`
-                     WHERE `w`.`warID` = {$_GET['war']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid war.<br />
-        &gt; <a href="staff_gangs.php?action=gwar">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    $db->query("DELETE FROM `gangwars`
-    			WHERE `warID` = {$_GET['war']}");
-    echo 'War cleared.<br />
-    &gt; <a href="staff_gangs.php?action=gwar">Go Back</a>';
-    stafflog_add(
-            "{$ir['username']} deleted war ID {$_GET['war']}
-             (<a href='gangs.php?action=view&amp;ID={$r['warDECLARER']}'>{$r['declarer']}</a>
-             	[{$r['drespect']} respect]
-             	vs.
-              <a href='gangs.php?action=view&amp;ID={$r['warDECLARED']}'>{$r['defender']}</a>
-              	[{$r['frespect']} respect])");
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_begin(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_POST['gang']) && is_numeric($_POST['gang']))
-                    ? abs(intval($_POST['gang'])) : '';
-    if ($gang)
-    {
-        $q =
-                $db->query(
-                        "SELECT `gangNAME`
-                         FROM `gangs`
-                         WHERE `gangID` = $gang");
-        if ($db->num_rows($q) == 0)
-        {
-            $db->free_result($q);
-            echo 'Invalid gang.';
-            $h->endpage();
-            exit;
+    global $db;
+    $said = '';
+    $sql  = 'SELECT `warID`, `warDECLARED`, `warDECLARER`, `warTIME`, `g1`.`gangNAME` AS `declarer`, `g1`.`gangRESPECT` AS `drespect`, `g2`.`gangNAME` AS `defender`, `g2`.`gangRESPECT` AS `frespect`
+             FROM `gangwars` AS `w` LEFT JOIN `gangs` AS `g1` ON `w`.`warDECLARER` = `g1`.`gangID` LEFT JOIN `gangs` AS `g2` ON `w`.`warDECLARED` = `g2`.`gangID`';
+    if (staff_sent('staff_gangs_wardelete', $said)) {
+        $id = in_int('war');
+        $r  = $db->row("{$sql} WHERE `w`.`warID` = ?", [$id]);
+        if ($r !== null && $db->exec('DELETE FROM `gangwars` WHERE `warID` = ?', [$id]) === 1) {
+            staff_log("Deleted war ID {$id} ({$r['declarer']} [{$r['drespect']} respect] vs. {$r['defender']} [{$r['frespect']} respect])");
+            $said = staff_done('War called off.');
+        } else {
+            $said = staff_error('That war is already over.');
         }
-        $theirname = $db->fetch_single($q);
-        $edits =
-                [1 => ['Name And Description', 'gedit_name', '4'],
-                        2 => ['Prefix', 'gedit_prefix', '4'],
-                        3 => ['Finances + Respect', 'gedit_finances', '4'],
-                        4 => ['Staff', 'gedit_staff', '4'],
-                        5 => ['Capacity', 'gedit_capacity', '4'],
-                        6 => ['Organised Crime', 'gedit_crime', '4'],
-                        7 => ['Announcement', 'gedit_ament', '4']];
-        echo "
-        <h3>Manage Gang</h3>
-        You are managing the gang: $theirname
-        <br />
-        Choose an edit to perform.
-        <br />
-        <table width='80%' class='table' cellspacing='1'>
-        		<tr>
-        			<th>Edit Type</th>
-        			<th>Available For Use</th>
-        			<th>Use</th>
-        		</tr>
-   		";
-        foreach ($edits as $k => $v)
-        {
-            if ($v[2] >= $ir['user_level'])
-            {
-                $a = "green'>Yes";
-                $l =
-                        "<a href='staff_gangs.php?action=$v[1]&amp;gang=$gang'>Go</a>";
+    }
+    $token = request_csrf_code('staff_gangs_wardelete');
+    $rows  = [];
+    $side  = fn (int|string $id, ?string $name, int|string|null $respect): string => $name === null ? 'Disbanded gang' : "<a href='gangs.php?action=view&amp;ID=" . (int)$id . "'>" . staff_text($name) . '</a><br /><small>' . number_format((int)$respect) . ' respect</small>';
+    foreach ($db->all("{$sql} ORDER BY `warID` DESC") as $r) {
+        $rows[] = [$side($r['warDECLARER'], $r['declarer'], $r['drespect']), $side($r['warDECLARED'], $r['defender'], $r['frespect']), date('j M Y', (int)$r['warTIME']),
+            staff_button('staff_gangs.php?action=gwardelete', 'staff_gangs_wardelete', 'Call it off', ['war' => $r['warID']], 'danger', $token)];
+    }
+    echo staff_page_head('Gang wars') . $said . staff_table(['Declared by', 'Against', 'Since', ''], $rows, 'Nobody is at war.');
+}
+
+/** The tabs across the top of the editor, for one gang. */
+function gang_tabs(int $id, string $on = ''): string
+{
+    $out = "<nav class='tabs'>";
+    foreach (MCC_GANG_EDITS as $action => [$title]) {
+        $out .= "<a href='staff_gangs.php?action={$action}&amp;gang={$id}'" . ($action === $on ? " class='on' aria-current='page'" : '') . '>' . e($title) . '</a>';
+    }
+    return $out . '</nav>';
+}
+
+function admin_gang_edit_begin(string $said = ''): void
+{
+    $g = gang_get(in_int('gang'));
+    if ($g !== null && $said === '') {
+        echo staff_page_head('Editing ' . html_entity_decode((string)$g['gangNAME'], ENT_QUOTES, 'ISO-8859-1'), 'Choose what to change.') . gang_tabs((int)$g['gangID']) . "<p><a href='staff_gangs.php?action=gedit'>Edit another gang</a></p>";
+        return;
+    }
+    // choosing a gang changes nothing, so it is an ordinary link-like form with no token
+    echo staff_page_head('Edit a gang') . $said . "<form action='staff_gangs.php' method='get' class='staff-form'><input type='hidden' name='action' value='gedit' /><div class='sf-grid'>" . gang_field() . "</div><div class='sf-go'><button>Open the gang</button></div></form>";
+}
+
+/** What a posted value becomes, or null when it will not do. */
+function gang_value(string $kind, string $typed, int $gang): string|int|null
+{
+    global $db;
+    $n = ctype_digit($typed) && strlen($typed) < 11 && (int)$typed <= MCC_INT_MAX ? (int)$typed : null;
+    return match ($kind) {
+        'name' => strlen($typed) <= 60 && preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $typed) ? $typed : null,
+        'short' => strlen($typed) <= 5 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
+        'long' => strlen($typed) <= 20000 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
+        'int' => $n,
+        'capacity' => $n === null || $n < 1 ? null : $n,
+        'member' => $n === 0 || ($n !== null && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `userid` = ? AND `gang` = ?', [$n, $gang]) > 0) ? $n : null,
+        'crime' => $n === 0 || ($n !== null && (int)$db->value('SELECT COUNT(*) FROM `orgcrimes` WHERE `ocID` = ?', [$n]) > 0) ? $n : null,
+    };
+}
+
+function gang_plain(string $text): string
+{
+    return trim(str_replace(["\r\n", "\r"], "\n", $text));
+}
+
+/** Save one part of a gang: only what was changed, and only if the game has not changed it in the meantime. */
+function gang_save(string $action, int $id): string
+{
+    global $db;
+    [$title, $needs, $fields] = MCC_GANG_EDITS[$action];
+    $reason = gang_reason();
+    if ($needs && $reason === '') {
+        return staff_error('Say why you are changing it.');
+    }
+    return $db->transaction(function () use ($db, $id, $title, $needs, $fields, $reason): string {
+        $now = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
+        $set = $log = [];
+        foreach ($fields as $name => [$col, $label, $kind]) {
+            if (!is_string($_POST[$name] ?? null)) {
+                continue;
             }
-            else
-            {
-                $a = "red'>No";
-                $l = 'N/A';
+            $typed = gang_plain($_POST[$name]);
+            $has   = gang_plain((string)$now[$col]);
+            $was   = is_string($_POST["was_{$name}"] ?? null) ? gang_plain($_POST["was_{$name}"]) : $has;
+            if ($typed === $was || $typed === $has) {
+                continue;
             }
-            echo "
-			<tr>
-				<td>$v[0]</td>
-				<td><span style='font-weight: bold; color: $a</span></td>
-				<td>$l</td>
-			</tr>
-   			";
+            if ($was !== $has) {
+                return staff_error("{$label} changed in the game while you were editing. The form now shows the new figure.");
+            }
+            $value = gang_value($kind, $typed, $id);
+            if ($value === null) {
+                return staff_error("{$label}: " . ($kind === 'member' ? 'they must be a member of the gang.' : 'that value will not do.'));
+            }
+            if ($col === 'gangPRESIDENT' && $value === 0) {
+                return staff_error('A gang needs a president.');
+            }
+            $set[$col] = $value;
+            $log[]     = $kind === 'long' ? $label : "{$label} {$has} -> {$value}";
         }
-        echo '</table>';
-    }
-    else
-    {
-        echo "
-		<form action='staff_gangs.php?action=gedit' method='post'>
-			<h4>Gang Management</h4>
-			Enter a gang ID to manage: <input type='text' name='gang' value='1' />
-			<br />
-			<input type='submit' value='Go' />
-		</form>
-   		";
-    }
+        if (!$set) {
+            return staff_error('You did not change anything.');
+        }
+        $db->exec('UPDATE `gangs` SET ' . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($set))) . ' WHERE `gangID` = ?', [...array_values($set), $id]);
+        staff_log("Edited gang ID {$id}: " . implode(', ', $log) . ($needs ? " with the reason {$reason}" : ''));
+        return staff_done("{$title} saved.");
+    });
 }
 
-/**
- * @return void
- */
-function admin_gang_edit_name(): void
+function admin_gang_edit(string $action): void
 {
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $_POST['gangNAME'] =
-            (isset($_POST['gangNAME'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['gangNAME']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['gangNAME'])))
-                    : '';
-    $_POST['gangDESC'] =
-            (isset($_POST['gangDESC']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['gangDESC'])))
-                    : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`,`gangDESC`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
+    global $db;
+    $id   = in_int('gang');
+    $said = '';
+    if (gang_get($id) === null) {
+        admin_gang_edit_begin(staff_error('There is no such gang.'));
+        return;
     }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $_POST['gangNAME'] && $_POST['gangDESC'])
-    {
-        staff_csrf_stdverify('staff_gangs_edit_name',
-                "staff_gangs.php?action=gedit_name&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangNAME` = '{$_POST['gangNAME']}',
-                 `gangDESC` = '{$_POST['gangDESC']}'
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add("{$ir['username']} edited gang ID $gang's name and/or description");
-        $h->endpage();
-        exit;
+    [$title, $needs, $fields] = MCC_GANG_EDITS[$action];
+    if (staff_sent("staff_{$action}", $said)) {
+        $said = gang_save($action, $id);
     }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_name');
-        echo "
-        <h3>Gang Management: Name/Description</h3>
-        Editing the gang: {$r['gangNAME']}
-        <br />
-        <form action='staff_gangs.php?action=gedit_name&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Name:</td>
-        			<td align='left'>
-        				<input type='text' name='gangNAME' value='{$r['gangNAME']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Description:</td>
-        			<td align='left'>
-        				<textarea rows='7' cols='40' name='gangDESC'>{$r['gangDESC']}</textarea>
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
+    $g       = gang_get($id);
+    $form    = '';
+    $hidden  = [];
+    $members = array_column($action === 'gedit_staff' ? $db->all('SELECT `userid`, `username` FROM `users` WHERE `gang` = ? ORDER BY `username`', [$id]) : [], 'username', 'userid');
+    foreach ($fields as $name => [$col, $label, $kind]) {
+        $value = gang_plain((string)$g[$col]);
+        $hidden["was_{$name}"] = $value;
+        $form .= match ($kind) {
+            'long' => staff_field($label, $name, $value, 'textarea'),
+            'int', 'capacity' => staff_field($label, $name, $value, 'number'),
+            'member' => staff_select($label, $name, ($col === 'gangVICEPRES' || $value === '0' ? [0 => 'Nobody'] : []) + $members + ($value !== '0' && !isset($members[$value]) ? [$value => "Not a member [{$value}]"] : []), $value),
+            'crime' => staff_select($label, $name, [0 => 'None'] + array_column($db->all('SELECT `ocID`, `ocNAME` FROM `orgcrimes` ORDER BY `ocID`'), 'ocNAME', 'ocID'), $value),
+            default => staff_field($label, $name, $value),
+        };
     }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_prefix(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $_POST['gangPREF'] =
-            (isset($_POST['gangPREF']) && strlen($_POST['gangPREF']) <= 5)
-                    ? $db->escape(strip_tags(stripslashes($_POST['gangPREF'])))
-                    : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangPREF`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $_POST['gangPREF'])
-    {
-        staff_csrf_stdverify('staff_gangs_edit_prefix',
-                "staff_gangs.php?action=gedit_prefix&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangPREF` = '{$_POST['gangPREF']}'
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add("{$ir['username']} edited gang ID $gang's prefix");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_prefix');
-        echo "
-        <h3>Gang Management: Prefix</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_prefix&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Prefix:</td>
-        			<td align='left'>
-        				<input type='text' name='gangPREF' value='{$r['gangPREF']}' maxlength='5' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_finances(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $money =
-            (isset($_POST['money']) && is_numeric($_POST['money']))
-                    ? abs(intval($_POST['money'])) : 0;
-    $crystals =
-            (isset($_POST['crystals']) && is_numeric($_POST['crystals']))
-                    ? abs(intval($_POST['crystals'])) : 0;
-    $reason =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    $respect =
-            (isset($_POST['respect']) && is_numeric($_POST['respect']))
-                    ? abs(intval($_POST['respect'])) : 0;
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangMONEY`, `gangCRYSTALS`,
-                     `gangRESPECT`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $reason)
-    {
-        staff_csrf_stdverify('staff_gangs_edit_finances',
-                "staff_gangs.php?action=gedit_finances&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangMONEY` = $money, `gangCRYSTALS` = $crystals,
-                 `gangRESPECT` = $respect
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add(
-                "{$ir['username']} edited gang ID $gang's finances with the reason $reason");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_finances');
-        echo "
-        <h3>Gang Management: Financial Details</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_finances&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Money:</td>
-        			<td align='left'>
-        				<input type='text' name='money' value='{$r['gangMONEY']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Crystals:</td>
-        			<td align='left'>
-        				<input type='text' name='crystals' value='{$r['gangCRYSTALS']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Respect:</td>
-        			<td align='left'>
-        				<input type='text' name='respect' value='{$r['gangRESPECT']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Reason for editing:</td>
-        			<td align='left'>
-        				<input type='text' name='reason' value='' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_staff(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $president =
-            (isset($_POST['president']) && is_numeric($_POST['president']))
-                    ? abs(intval($_POST['president'])) : '';
-    $vicepres =
-            (isset($_POST['vicepres']) && is_numeric($_POST['vicepres']))
-                    ? abs(intval($_POST['vicepres'])) : '';
-    $reason =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangPRESIDENT`, `gangVICEPRES`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $reason && $president && $vicepres)
-    {
-        staff_csrf_stdverify('staff_gangs_edit_staff',
-                "staff_gangs.php?action=gedit_staff&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangPRESIDENT` = $president,
-                 `gangVICEPRES` = $vicepres
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add(
-                "{$ir['username']} edited gang ID $gang's staff with the reason $reason");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_staff');
-        echo "
-        <h3>Gang Management: Staff</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_staff&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>President:</td>
-        			<td align='left'>
-        				<input type='text' name='president' value='{$r['gangPRESIDENT']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Vice-President:</td>
-        			<td align='left'>
-        				<input type='text' name='vicepres' value='{$r['gangVICEPRES']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Reason for editing:</td>
-        			<td align='left'>
-        				<input type='text' name='reason' value='' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_capacity(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $capacity =
-            (isset($_POST['capacity']) && is_numeric($_POST['capacity']))
-                    ? abs(intval($_POST['capacity'])) : '';
-    $reason =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangCAPACITY`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $reason && $capacity)
-    {
-        staff_csrf_stdverify('staff_gangs_edit_capacity',
-                "staff_gangs.php?action=gedit_capacity&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangCAPACITY` = $capacity
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add(
-                "{$ir['username']} edited gang ID $gang's capacity with the reason $reason");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_capacity');
-        echo "
-        <h3>Gang Management: Capacity</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_capacity&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Capacity:</td>
-        			<td align='left'>
-        				<input type='text' name='capacity' value='{$r['gangCAPACITY']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Reason for editing:</td>
-        			<td align='left'>
-        				<input type='text' name='reason' value='' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_crime(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : 0;
-    $crime =
-            (isset($_POST['crime']) && is_numeric($_POST['crime']))
-                    ? abs(intval($_POST['crime'])) : '';
-    $chours =
-            (isset($_POST['chours']) && is_numeric($_POST['chours']))
-                    ? abs(intval($_POST['chours'])) : '';
-    $reason =
-            (isset($_POST['reason'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['reason']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['reason'])))
-                    : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangCRIME`, `gangCHOURS`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $reason && $crime && $chours)
-    {
-        staff_csrf_stdverify('staff_gangs_edit_crime',
-                "staff_gangs.php?action=gedit_crime&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangCRIME` = $crime, `gangCHOURS` = $chours
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add(
-                "{$ir['username']} edited gang ID $gang's organised crime with the reason $reason");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_crime');
-        echo "
-        <h3>Gang Management: Organised Crimes</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_crime&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Crime ID:</td>
-        			<td align='left'>
-        				<input type='text' name='crime' value='{$r['gangCRIME']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Crime Hours Left:</td>
-        			<td align='left'>
-        				<input type='text' name='chours' value='{$r['gangCHOURS']}' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='right'>Reason for editing:</td>
-        			<td align='left'>
-        				<input type='text' name='reason' value='' />
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function admin_gang_edit_ament(): void
-{
-    global $db, $ir, $h;
-    $gang =
-            (isset($_GET['gang']) && is_numeric($_GET['gang']))
-                    ? abs(intval($_GET['gang'])) : '';
-    $_POST['gangAMENT'] =
-            (isset($_POST['gangAMENT']))
-                    ? $db->escape(
-                            strip_tags(stripslashes($_POST['gangAMENT']))) : '';
-    $q =
-            $db->query(
-                    "SELECT `gangNAME`, `gangAMENT`
-                     FROM `gangs`
-                     WHERE `gangID` = $gang");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid gang.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    if ($gang && $_POST['gangAMENT'])
-    {
-        staff_csrf_stdverify('staff_gangs_edit_ament',
-                "staff_gangs.php?action=gedit_ament&amp;gang={$gang}");
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangAMENT` = '{$_POST['gangAMENT']}'
-                 WHERE `gangID` = $gang");
-        echo 'Gang has been successfully modified.<br />
-        &gt; <a href="staff_gangs.php?action=gedit">Go Back</a>';
-        stafflog_add("{$ir['username']} edited gang ID $gang's announcement");
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_gangs_edit_ament');
-        echo "
-        <h3>Gang Management: Announcement</h3>
-        Editing the gang: {$r['gangNAME']}<br />
-        <form action='staff_gangs.php?action=gedit_ament&amp;gang=$gang' method='post'>
-        <table width='50%' cellspacing='1' class='table'>
-        		<tr>
-        			<td align='right'>Announcement:</td>
-        			<td align='left'>
-        				<textarea rows='7' cols='40' name='gangAMENT'>{$r['gangAMENT']}</textarea>
-        			</td>
-        		</tr>
-        		<tr>
-        			<td align='center' colspan='2'>
-                        {$csrf}
-                        <input type='submit' value='Edit' />
-                    </td>
-        		</tr>
-        </table>
-        </form>
-           ";
-    }
+    echo staff_page_head('Editing ' . html_entity_decode((string)$g['gangNAME'], ENT_QUOTES, 'ISO-8859-1'), 'Only what you change is saved.') . gang_tabs($id, $action) . $said
+        . staff_form("staff_gangs.php?action={$action}&gang={$id}", "staff_{$action}", $form . ($needs ? staff_field('Reason', 'reason') : ''), 'Save', $hidden)
+        . "<p><a href='staff_gangs.php?action=gedit'>Edit another gang</a></p>";
 }
 $h->endpage();
