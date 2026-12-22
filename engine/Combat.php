@@ -34,6 +34,9 @@ function fight_at_war(int $a, int $b): bool
 const MCC_FIGHT_STAY = ['mug' => [20, 40], 'hospitalise' => [50, 150], 'leave' => [10, 20]];
 const MCC_FIGHT_RESPECT = ['mug' => 2, 'hospitalise' => 3, 'leave' => 1];
 
+/** Beating the same house fighter again is worth one part in this many of the experience. */
+const MCC_FIGHT_AGAIN = 10;
+
 /**
  * Finish a fight $me (the winner's player row, as in $ir) has won against player $loser_id.
  *
@@ -74,6 +77,9 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
             $logged = -1;
         } else {
             $qe = (int)$r['level'] ** 3;
+            if ((int)$r['user_level'] === 0 && $db->value('SELECT 1 FROM `challengesbeaten` WHERE `userid` = ? AND `npcid` = ? LIMIT 1', [$userid, $loser_id]) !== null) {
+                $qe = intdiv($qe, MCC_FIGHT_AGAIN);      // a house fighter teaches most of it the first time
+            }
             $exp = bonus_apply(random_int(intdiv($qe, 2), $qe), $userid, 'exp_gain');
             $hospital = random_int(...MCC_FIGHT_STAY['leave']);
             $reason = "Left by {$link}";

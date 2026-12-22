@@ -231,7 +231,7 @@ def place(srv, p1, p2, p3, same):
     check("moved" in act(p1, "home.php", do="move", kind="study", room=3) and bonus(2, "exp_gain") == 2, "the study moved away from the noise works in full")
     act(p1, "home.php", do="move", kind="study", room=1)
     check(sorted(sql("SELECT kind, room FROM v4_home_fittings WHERE userid = 2")) == [["gym", "3"], ["study", "1"]], "moving into a taken room swaps the two")
-    p1.get("/estate.php?sellhouse")
+    p1.get("/estate.php?sellhouse", {"verf": token(p1.get("/estate.php")[2])})
     check(num("SELECT maxwill FROM users WHERE userid = 2") == 100 and bonus(2, "gym_gain") == 0, "once the house is sold the fittings do nothing, even before you have looked")
     events = num("SELECT COUNT(*) FROM events WHERE evUSER = 2 AND evTEXT LIKE '%in storage%'")
     threads = [threading.Thread(target=s.get, args=("/home.php",)) for s in same]
