@@ -172,7 +172,7 @@ function ui_scene(array $ir): string
     $city = city_name((int)$ir['location']);
     $note = '';
     foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city. Only the first line is shown and those after it are not asked, so a clock goes in front (array_unshift) and always gives ''
-        $note = $note === '' ? (string)$fn($ir) : $note;
+        $note = $note === '' ? (string)backstage(fn () => $fn($ir), '') : $note;
     }
     $w = weather_at((int)$ir['location']);
     return "<div class='scene wx-{$w['key']} as-{$w['as']}' data-weather='{$w['key']}' data-hour='" . art_hour() . "' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\">" . weather_falling($w)

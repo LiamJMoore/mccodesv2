@@ -98,3 +98,21 @@ function once(string $key, callable $make): mixed
     return $kept[$key];
 }
 
+/**
+ * Do a piece of the city's own work during somebody's page. Whoever opened the page did not ask for it, so if it breaks
+ * the page goes on without it: what it had half done is undone, and staff find the fault on the health page. $or is
+ * what comes back then. Not for anything the player is doing: that should stop, and say so.
+ */
+function backstage(callable $do, mixed $or = null): mixed
+{
+    $was = $GLOBALS['mcc_db_contain'] ?? false;
+    $GLOBALS['mcc_db_contain'] = true;                       // the database reports trouble to us, and not with a page of its own (DbPrepared.php)
+    try {
+        return $do();
+    } catch (Throwable $e) {
+        error_note('Behind the page: ' . $e->getMessage(), basename($e->getFile()) . ':' . $e->getLine(), $e->getTraceAsString());
+        return $or;
+    } finally {
+        $GLOBALS['mcc_db_contain'] = $was;
+    }
+}
