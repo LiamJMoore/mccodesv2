@@ -1073,5 +1073,16 @@ foreach (['v3_business', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', '
 }
 $db->exec('UPDATE `users` SET `money` = 100, `new_events` = 0');
 
+// a page and an engine file with a function of the same name would stop that page dead
+$named = [];
+foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/engine/*.php'), glob(dirname(__DIR__) . '/engine/mods/*.php'), [dirname(__DIR__) . '/global_func.php']) as $file) {
+    preg_match_all('/^function\s+(\w+)/m', (string)file_get_contents($file), $m);
+    foreach ($m[1] as $f) {
+        $named[$f][basename($file) . (str_contains($file, '/engine/') ? ' (engine)' : '')] = 1;
+    }
+}
+$twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
+check($twice === [], 'no page declares a function the engine already has', array_map('array_keys', $twice));
+
 echo $failed ? "\n{$failed} check(s) FAILED\n" : "\nAll engine checks passed.\n";
 exit($failed ? 1 : 0);
