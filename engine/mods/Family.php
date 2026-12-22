@@ -467,7 +467,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         return true;
     }));
     family_forget($userid);
-    unset($GLOBALS['mcc_skill_cache'][$userid]);
+    unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     if ($done !== true) {
         return $why ?? 'The clerk is busy. Try again in a moment.';
     }
@@ -549,7 +549,7 @@ function family_undo(int $elder, ?int $now = null): ?string
         return true;
     }));
     family_forget($id);
-    unset($GLOBALS['mcc_skill_cache'][$id]);
+    unset($GLOBALS['mcc_skill_cache'][$id], $GLOBALS['mcc_beside'][$id]);
     return $ok === true ? null : $why;
 }
 

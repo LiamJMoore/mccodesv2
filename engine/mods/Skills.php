@@ -62,8 +62,14 @@ $GLOBALS['mcc_skill_cache'] ??= [];
 function skill_ranks(int $userid): array
 {
     global $db;
+    return skill_known($db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]));
+}
+
+/** Rows of a skill and its ranks, as far as the game still has them. */
+function skill_known(array $rows): array
+{
     $out = [];
-    foreach ($db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]) as $r) {
+    foreach ($rows as $r) {
         if (isset(MCC_SKILLS[$r['skill']]) && (int)$r['ranks'] > 0) {
             $out[$r['skill']] = min(MCC_SKILLS[$r['skill']]['ranks'], (int)$r['ranks']);
         }
@@ -83,11 +89,11 @@ function skill_sum(array $ranks): array
     return $sum;
 }
 
-/** The provider for engine/Bonus.php. One query for each player asked about, whoever is asking and for how many kinds. */
+/** The provider for engine/Bonus.php. outfit_beside() asks, together with what else a player's bonuses are made of. */
 function skill_bonus(int $userid, string $kind): int
 {
     $kept = &$GLOBALS['mcc_skill_cache'];
-    $kept[$userid] ??= skill_sum(skill_ranks($userid));
+    $kept[$userid] ??= skill_sum(skill_known(array_map(fn (string $x): array => array_combine(['skill', 'ranks'], explode(':', $x)), array_filter(explode(',', (string)outfit_beside($userid)['skills'])))));
     return $kept[$userid][$kind] ?? 0;
 }
 
@@ -126,7 +132,7 @@ function skill_buy(int $userid, string $key): ?string
         $db->exec('INSERT INTO `v4_skills` (`userid`, `skill`, `ranks`) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE `ranks` = `ranks` + 1', [$userid, $key]);
         return true;
     });
-    unset($GLOBALS['mcc_skill_cache'][$userid]);
+    unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     return $why;
 }
 
@@ -163,7 +169,7 @@ function skill_reset(int $userid, int $price): ?string
         $db->exec('INSERT INTO `v4_skill_resets` (`userid`, `resets`) VALUES (?, 1) ON DUPLICATE KEY UPDATE `resets` = `resets` + 1', [$userid]);
         return true;
     });
-    unset($GLOBALS['mcc_skill_cache'][$userid]);
+    unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     return $why;
 }
 
