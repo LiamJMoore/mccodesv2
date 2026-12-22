@@ -202,12 +202,23 @@ function living_story(array $s, array $me, array $ir): string
         . ($done ? 'You have done your bit today.' : MCC_LIVING_LEND[0] . ' energy, once a day. The other side will notice.') . ' What you do elsewhere counts too, when it pleases one of them.</p></section>';
 }
 
+/** The storyline's latest line, or what the power that moves tomorrow is after: news that needs no reading up. Plain text. */
+function living_today(array $s): string
+{
+    $next = living_turn($s['day'] + 1);
+    $last = $s['arc'] !== null ? (end($s['arc']['text']) ?: null) : null;
+    return $last !== null && ($last[0] >= $s['day'] - 2 || $next === null) ? $last[1] : ($next === null ? 'Tomorrow is Sunday. Nobody moves.' : 'Tomorrow it is ' . MCC_POWERS[$next]['name'] . "'s move.");
+}
+
 /**
  * The dashboard's block. A caller comes first; otherwise what happened today and what it means where the player is.
- * Two or three reads.
+ * One read, or two when there may be somebody at the door.
  */
 function living_home(array $ir): string
 {
+    if (!living_on()) {
+        return '';
+    }
     $userid = (int)$ir['userid'];
     $me = living_me($userid);
     $s = living_state();
@@ -223,8 +234,7 @@ function living_home(array $ir): string
     }
     $lead = $s['f'][$h];
     $v = $me['s'][$h] / 100;
-    $line = living_log([], 1)[0] ?? null;
-    return "<section class='lv-home'><a href='dossier.php?f={$h}' aria-label='" . MCC_POWERS[$h]['name'] . "'>" . living_portrait($lead['face'], 72) . '</a><div><h4>' . MCC_POWERS[$h]['name'] . ' holds ' . e(city_name($city)) . '</h4><p>' . ($line !== null ? e($line['text']) : e(MCC_POWERS[$h]['aim'])) . "</p><p class='quiet'>To them you are " . lcfirst(living_word($v)) . ".</p></div><a class='btn ghost' href='dossier.php'>Who runs what</a></section>";
+    return "<section class='lv-home'><a href='dossier.php?f={$h}' aria-label='" . MCC_POWERS[$h]['name'] . "'>" . living_portrait($lead['face'], 72) . '</a><div><h4>' . MCC_POWERS[$h]['name'] . ' holds ' . e(city_name($city)) . '</h4><p>' . e(living_today($s)) . "</p><p class='quiet'>To them you are " . lcfirst(living_word($v)) . ".</p></div><a class='btn ghost' href='dossier.php'>Who runs what</a></section>";
 }
 
 /** The page's one token. Asking for a second would spoil the forms that carry the first. */

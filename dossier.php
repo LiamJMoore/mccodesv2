@@ -116,7 +116,7 @@ if ($view === 'prices') {
     $index = [];
     foreach (array_keys($s['c']) as $c) {
         foreach (array_keys(MCC_MARKET_GOODS) as $g) {
-            $index[$c][$g] = market_parts_of($s, $g, $c, $day, $push[$c][$g] ?? 0.0, $now);
+            $index[$c][$g] = !living_on() ? [] : market_parts_of($s, $g, $c, $day, $push[$c][$g] ?? 0.0, $now);
         }
     }
     $name = e(city_name($city));

@@ -341,6 +341,7 @@ def storyline(p1, p2, same):
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 18099))) as srv:
         p1 = login(srv, 1)
+        sql("UPDATE settings SET conf_value = '' WHERE conf_name = 'engine_living'")      # tests/run.py holds the city off for the others
         p1.get("/index.php")                      # the first page load brings the database up to date
         p2, p3 = login(srv, 2), login(srv, 3)
         same = [p1] + [login(srv, 1) for _ in range(5)]
@@ -349,6 +350,10 @@ def main():
         prices(p1, srv)
         callers(p1, p2, same)
         storyline(p1, p2, same)
+        sql("UPDATE settings SET conf_value = 'off' WHERE conf_name = 'engine_living'")
+        stand(law=90, old=-90)
+        check(php("return [market_index('fuel', 2), bonus_percent(2, 'jail_time'), bonus_percent(2, 'crime_pay'), living_police(1, 2)];") == [1, 0, 0, 1] and p1.get("/dossier.php")[0] == 200, "switched off, the city goes on and leaves every price and wage alone")
+        sql("UPDATE settings SET conf_value = '' WHERE conf_name = 'engine_living'")
         year = subprocess.run(["php", os.path.join(ROOT, "tools/dev/living_year.php"), "--quick"], capture_output=True, text=True, cwd=ROOT)
         check(year.returncode == 0 and "BAD" not in year.stdout, "a made-up year stays within bounds (tools/dev/living_year.php)", year.stdout[-400:] + year.stderr[-200:])
         srv.log.flush()

@@ -134,7 +134,7 @@ function market_parts_of(array $s, string $good, int $city, int $day, float $pus
 
 function market_parts(string $good, int $city): array
 {
-    return market_parts_of(living_state(), $good, $city, living_day(), market_pushes()[$city][$good] ?? 0.0, happening_now()['key'] ?? null);
+    return !living_on() ? [] : market_parts_of(living_state(), $good, $city, living_day(), market_pushes()[$city][$good] ?? 0.0, happening_now()['key'] ?? null);
 }
 
 function market_sum(array $parts): float
@@ -235,7 +235,7 @@ function market_fair(int $buy, int $sell, bool $sold_in_shops): bool
 function market_standing(int $userid, int $city): float
 {
     $holder = living_state()['c'][$city]['h'] ?? null;
-    return $holder === null ? 0.0 : round(-living_standing($userid, $holder) / 100 * MCC_MARKET_STANDING, 3);
+    return $holder === null || !living_on() ? 0.0 : round(-living_standing($userid, $holder) / 100 * MCC_MARKET_STANDING, 3);
 }
 
 /** What a shop charges one player for one item here. $item needs itmbuyprice, itmsellprice, itmtypename and itmname. */

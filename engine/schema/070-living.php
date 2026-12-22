@@ -42,4 +42,10 @@ return ['CREATE TABLE IF NOT EXISTS `v4_living` (
  WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_living_day')",
 // the landmarks the storylines have left behind, so a page need not read the state to draw the skyline: '2:bell,4:wheel'
 "INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_living_marks', '', 'string' FROM DUAL
- WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_living_marks')"];
+ WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_living_marks')",
+// a copy of the state as it was when the day was settled. Every page loads the settings anyway, so reading the city costs nothing
+"INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_living_state', '', 'string' FROM DUAL
+ WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_living_state')",
+// 'off' stops the powers and the market from touching any player's prices, pay or chances; the city itself goes on
+"INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_living', '', 'string' FROM DUAL
+ WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_living')"];

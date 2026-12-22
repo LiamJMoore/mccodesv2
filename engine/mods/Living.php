@@ -383,7 +383,7 @@ function living_step(array $s, array $in): array
         } else {
             $me['w'] = min(100, $me['w'] + 1.5);
             $me['s'] = min(92, $me['s'] + 1);
-            $where = array_keys(living_held($s, $f)) ?: [$city];
+            $where = array_filter(array_keys(living_held($s, $f)) ?: [$city], fn (int $id): bool => isset($s['c'][$id]));      // a game may have no cities yet
             foreach ($where as $id) {
                 $s['c'][$id]['g'] = min(95, $s['c'][$id]['g'] + ($s['c'][$id]['h'] === $f ? 5 : 0));
             }
@@ -597,8 +597,11 @@ function living_unpack(?string $text): ?array
 /** The state of the city, read once for a page. */
 function living_state(bool $fresh = false): array
 {
-    global $db;
+    global $db, $set;
     static $kept = null;
+    if (!$fresh && $kept === null && ($set['engine_living_day'] ?? '') === (string)living_day()) {
+        $kept = living_unpack((string)($set['engine_living_state'] ?? ''));          // the copy that came with the settings
+    }
     if ($fresh || $kept === null) {
         $read = fn (): ?array => living_unpack((string)$db->value('SELECT `state` FROM `v4_living` WHERE `id` = 1', [], ''));
         $kept = $read();
@@ -637,8 +640,9 @@ function living_settle(?int $now = null): int
         if ($s['day'] >= $today) {
             if (array_keys($cities) !== array_keys($s['c'])) {              // staff have changed the map since this morning
                 living_cities($s, $cities);
-                $db->exec('UPDATE `v4_living` SET `state` = ? WHERE `id` = 1', [living_pack($s)]);
             }
+            living_keep($s);                                                // and the settings had fallen behind, or this would not have been asked
+            $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_living_day'", [(string)$s['day']]);
             return;
         }
         $s['day'] = max($s['day'], $today - MCC_LIVING_CATCH_UP);
@@ -670,7 +674,7 @@ function living_settle(?int $now = null): int
         foreach ($GLOBALS['mcc_living_ended'] as $e) {
             living_remember($e, $s);
         }
-        $db->exec('UPDATE `v4_living` SET `day` = ?, `state` = ? WHERE `id` = 1', [$today, living_pack($s)]);
+        living_keep($s);
         $db->exec('DELETE FROM `v4_living_log` WHERE `big` = 0 AND `day` < ?', [$today - MCC_LIVING_LOG_DAYS]);
         $marks = implode(',', array_map(fn (int $c, array $m): string => $c . ':' . $m['is'], array_keys($s['marks']), $s['marks']));
         $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_living_marks'", [$marks]);
@@ -682,6 +686,23 @@ function living_settle(?int $now = null): int
         living_state(true);
     }
     return $moved;
+}
+
+/** Write the state down, with the copy that travels with the settings. Only under the lock in living_settle(). */
+function living_keep(array $s): void
+{
+    global $db, $set;
+    $text = living_pack($s);
+    $db->exec('UPDATE `v4_living` SET `day` = ?, `state` = ? WHERE `id` = 1', [$s['day'], $text]);
+    $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_living_state'", [$text]);
+    $set['engine_living_state'] = $text;
+}
+
+/** Whether the city touches players at all. The setting engine_living is 'off' when staff, or a test that counts exact sums, want listed prices and plain pay. */
+function living_on(): bool
+{
+    global $set;
+    return ($set['engine_living'] ?? '') !== 'off';
 }
 
 /** What players have put behind each side of a month's storyline. A square root, so that many people outweigh one busy one. */
@@ -983,7 +1004,7 @@ function living_gives(array $s, array $me, int $city): array
 function living_bonus(int $userid, string $kind): int
 {
     static $kinds = ['job_pay' => 1, 'crime_pay' => 1, 'jail_time' => 1, 'heist_pay' => 1, 'exp_gain' => 1, 'crime_success' => 1, 'fight_guard' => 1, 'gym_gain' => 1, 'mug_pay' => 1, 'hospital_time' => 1];
-    if (!isset($kinds[$kind])) {
+    if (!isset($kinds[$kind]) || !living_on()) {
         return 0;
     }
     $s = living_state();
@@ -1007,6 +1028,9 @@ function living_bonus(int $userid, string $kind): int
  */
 function living_police(int $city, int $userid = 0): float
 {
+    if (!living_on()) {
+        return 1.0;
+    }
     $s = living_state();
     $v = 1 + ($s['f']['law']['s'] - 50) / 200 + (($s['c'][$city]['h'] ?? '') === 'law' ? 0.12 : 0) + (array_filter($s['x'], fn (array $x): bool => $x['g'] === 'favours' && $x['a'] >= 0.1 && $x['c'] === $city) ? 0.08 : 0);
     if ($userid > 0) {
