@@ -38,7 +38,7 @@ $names = [];
 foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities`') as $c) {
     $names[(int)$c['cityid']] = $c['cityname'];
 }
-echo '<p>Each city makes a few things that fetch ' . MCC_TRADE_MARKUP_PERCENT . "% more anywhere else. Buy here, <a href='monorail.php'>travel</a>, sell there.</p>
+echo '<p>Each city makes a few things that fetch ' . MCC_TRADE_MARKUP_PERCENT . "% more anywhere else. Buy here, <a href='monorail.php'>travel</a>, sell there. Or send it by sea from <a href='port.php'>the Port</a>.</p>
 <div class='season-head'><div><small>In your pocket</small><b>" . money_formatter($money) . "</b></div><div><small>Carrying</small><b>{$carrying} / {$cap}</b></div>
 <div><small>Bought today</small><b>{$bought} / " . ($cap * MCC_TRADE_LOADS_A_DAY) . "</b></div></div>
 <h4>Made here</h4><table width='95%' cellspacing='1' class='table'><tr><th>Goods</th><th>Price here</th><th>Sells elsewhere for</th><th>In stock</th><th></th></tr>";
