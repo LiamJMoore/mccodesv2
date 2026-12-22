@@ -464,9 +464,13 @@ function rig_chart(int $firm): array
         $free = array_diff(range(0, 27), array_map('intval', $open));
         shuffle($free);
         $missing = MCC_RIG_PLOTS - (int)$db->value("SELECT COUNT(*) FROM `v4_firm_plots` WHERE `state` = 'open'");
+        $new = [];
         for ($i = 0; $i < $missing; $i++) {
             $p = rig_plot_new();
-            $db->insert('v4_firm_plots', ['spot' => $free[$i] ?? random_int(0, 27), 'name' => MCC_RIG_NAMES[random_int(0, count(MCC_RIG_NAMES) - 1)] . ' ' . random_int(2, 98), 'size' => $p['size'], 'pressure' => $p['pressure'], 'depth' => $p['depth'], 'word' => $p['word']]);
+            array_push($new, $free[$i] ?? random_int(0, 27), MCC_RIG_NAMES[random_int(0, count(MCC_RIG_NAMES) - 1)] . ' ' . random_int(2, 98), $p['size'], $p['pressure'], $p['depth'], $p['word']);
+        }
+        if ($new) {
+            $db->run('INSERT INTO `v4_firm_plots` (`spot`, `name`, `size`, `pressure`, `depth`, `word`) VALUES ' . implode(', ', array_fill(0, $missing, '(?, ?, ?, ?, ?, ?)')), $new);
         }
         $db->value("SELECT RELEASE_LOCK('mcc_firm_sea')");
         $rows = $ask();

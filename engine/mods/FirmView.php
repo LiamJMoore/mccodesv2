@@ -150,7 +150,7 @@ function firm_tab_floor(array $c, array $n): string
     if ($log) {
         $o .= "<section><h4>What has been happening</h4><ul class='diary'>";
         foreach ($log as $l) {
-            $o .= '<li><time>' . date('D j M', (int)$l['at']) . '</time><span>' . e($l['text']) . '</span></li>';
+            $o .= '<li><time>' . date('D j M', (int)$l['at']) . '</time><span>' . e(html_entity_decode((string)$l['text'], ENT_QUOTES)) . '</span></li>';
         }
         $o .= '</ul></section>';
     }
@@ -336,13 +336,13 @@ function firm_tab_work(array $c): string
         }
         return "<label><b>{$label}</b><small>{$what}</small>" . fv_select($name, $opts, $f[$name], $label, $off ? ' disabled' : '') . '</label>';
     };
-    $o .= "<section id='dials'><h4>How it is run</h4>" . $form("<div class='dials'>" . ($k['shop'] ? "<label><b>Price on the door</b><small>100 is what everybody asks. Dearer keeps people out and costs you your name; cheaper does the opposite</small><input type='number' name='price' min='" . MCC_FIRM_PRICE[0] . "' max='" . MCC_FIRM_PRICE[1] . "' value='{$f['price']}' inputmode='numeric' /></label>" . $dial('ads', MCC_FIRM_ADS, 'Advertising', 'More people at the door, and a better name') : '')
+    $o .= "<section id='dials'><h4>How it is run</h4>" . $form("<div class='dials'>" . ($k['shop'] ? "<label><b>Your prices</b><small>100 is what everybody asks. Dearer keeps people out and costs you your name; cheaper does the opposite</small><input type='number' name='price' min='" . MCC_FIRM_PRICE[0] . "' max='" . MCC_FIRM_PRICE[1] . "' value='{$f['price']}' inputmode='numeric' /></label>" . $dial('ads', MCC_FIRM_ADS, 'Advertising', 'More people at the door, and a better name') : '')
         . $dial('upkeep', MCC_FIRM_UPKEEP, 'Upkeep', 'A tidy place earns more and breaks less') . $dial('train', MCC_FIRM_TRAIN, 'Training', 'A crew that is looked after works better. School teaches them twice as fast') . $dial('cover', MCC_FIRM_COVER, 'Insurance', $owner ? 'Pays for most of what breaks, burns or is broken' : 'The owner decides', !$owner)
         . '</div><button>Run it like this</button>', ['do' => 'dials']) . '</section>';
     $mend = firm_mend_price($f);
     $bar = fn (string $what, int $v, string $word): string => "<div><span>{$what}</span><span class='bar' style='--v:{$v}%'><i></i></span><b>{$word}</b></div>";
     $o .= "<section id='place'><h4>How it stands</h4><div class='gauges'>" . $bar('Your name', intdiv($f['rep'], 10), $f['rep'] >= 750 ? 'Respected' : ($f['rep'] >= 500 ? 'Good' : ($f['rep'] >= 300 ? 'Ordinary' : 'Poor'))) . $bar('The place', intdiv($f['cond'], 10), $f['cond'] >= 850 ? 'Spotless' : ($f['cond'] >= 650 ? 'Sound' : ($f['cond'] >= 450 ? 'Worn' : 'Falling to bits')))
-        . $bar('The crew', $f['morale'], $f['morale'] >= 75 ? 'Happy' : ($f['morale'] >= 45 ? 'Content' : 'Muttering')) . ($k['wash'] || $f['heat'] > 0 ? $bar('Attention from the law', intdiv($f['heat'], 10), $f['heat'] > 600 ? 'Any day now' : ($f['heat'] > MCC_FIRM_AUDIT[0] * 10 ? 'They are looking' : 'None to speak of')) : '') . '</div>'
+        . $bar('The crew', $f['morale'], $f['morale'] >= 75 ? 'Happy' : ($f['morale'] >= 45 ? 'Content' : 'Muttering')) . ($k['wash'] || $f['heat'] > 0 ? $bar('The law', intdiv($f['heat'], 10), $f['heat'] > 600 ? 'Any day now' : ($f['heat'] > MCC_FIRM_AUDIT[0] * 10 ? 'They are looking' : 'None to speak of')) : '') . '</div>'
         . ($mend > 0 ? "<div class='row'><div><b>Overhaul</b><small>Everything mended at once instead of night by night.</small></div>" . $form("<button class='ghost'>Pay " . money_formatter($mend) . '</button>', ['do' => 'mend']) . '</div>' : '') . '</section>';
     return $o;
 }
