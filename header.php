@@ -157,7 +157,7 @@ OUT;
             "<a href='{$href}'" . (ui_here() === $href ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 22) . "<span>{$label}</span></a>";
         print '</nav></aside><nav class="tabbar" aria-label="Quick links">' . $tab('index.php', 'home', 'Home') . $tab('explore.php', 'compass', 'Explore')
             . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<button type="button" data-palette hidden>' . ui_icon('search', 22) . '<span>Go to</span></button><label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
-        print '<main class="main">' . ui_scene($ir) . '<div class="notices">';
+        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }
