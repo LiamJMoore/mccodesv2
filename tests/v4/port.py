@@ -425,7 +425,9 @@ def world(s, more):
     sql(f"UPDATE v4_port_calls SET eta = UNIX_TIMESTAMP() - 5, leaves = UNIX_TIMESTAMP() + 9000 WHERE id = {call}")
     sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_port_due'")
     together([lambda x=x: x.get("/port.php") for x in more[2] + more[3]])
-    check(num("SELECT SUM(money) FROM users WHERE userid IN (2, 3)") == int(php("echo port_price(20, MCC_PORT_PILOT[0]);")), "and is paid once, when she is tied up", sql("SELECT userid, money FROM users WHERE userid IN (2, 3)"))
+    paid, plain, storm = num("SELECT SUM(money) FROM users WHERE userid IN (2, 3)"), int(php("echo port_price(20, MCC_PORT_PILOT[0]);")), int(php("echo port_price(20, MCC_PORT_PILOT[0] * 1.6);"))
+    rough = php(f"$c = $db->row('SELECT city, eta FROM v4_port_calls WHERE id = {call}'); echo port_sea((int)$c['city'], (int)$c['eta'])['key'];") == "storm"
+    check(paid == (storm if rough else plain), "and is paid once, when she is tied up, and more if it was through a storm", (paid, plain, storm, rough))
     # days later: a crew comes round
     fit()
     sql("DELETE FROM v4_port_grudges")

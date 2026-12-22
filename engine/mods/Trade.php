@@ -183,7 +183,12 @@ function trade_homes(): array
 {
     global $db;
     static $out = null;
-    return $out ??= trade_deal(array_map('intval', array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityid` LIMIT ' . MCC_TRADE_CITIES), 'cityid')));
+    if ($out === null) {
+        $ids = array_map('intval', array_keys(city_names()));
+        sort($ids);
+        $out = trade_deal(array_slice($ids, 0, MCC_TRADE_CITIES));
+    }
+    return $out;
 }
 
 /** [good => city that makes it], for what is on the shelves all day. */

@@ -175,11 +175,17 @@ function ui_if(string $page, callable $make): string
     return is_file(dirname(__DIR__) . '/' . $page) ? (string)$make() : '';
 }
 
+/** Every city: number => name. Asked for once a page; a page that has read the cities for itself hands them over with once('city_names', ...). */
+function city_names(): array
+{
+    global $db;
+    return once('city_names', fn (): array => array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` LIMIT 200'), 'cityname', 'cityid'));
+}
+
 function city_name(int $id): string
 {
     global $db;
     return once("city_name_{$id}", function () use ($db, $id): string {
-        $all = once('city_names', fn (): array => array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` LIMIT 200'), 'cityname', 'cityid'));      // a page that names one city often names ten
-        return (string)($all[$id] ?? $db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
+        return (string)(city_names()[$id] ?? $db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
     });
 }

@@ -152,6 +152,7 @@ function port_cities(): array
     return once('port_cities', function (): array {
         global $db;
         $all = $db->all('SELECT `cityid`, `cityname`, `citydesc`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid`');
+        once('city_names', fn (): array => array_column($all, 'cityname', 'cityid'));
         $sea = array_filter($all, fn (array $c): bool => preg_match('/\b(docks?|harbou?rs?|ports?|ships?|fleet|quays?|seaside|coast|islands?)\b/i', $c['cityname'] . ' ' . $c['citydesc']) === 1);
         return array_column(array_slice(count($sea) >= 2 ? $sea : $all, 0, MCC_PORT_MAX), 'cityname', 'cityid');
     });
