@@ -24,6 +24,8 @@ const MCC_PROGRESS = [
     'bounties' => 'Bounties collected',
     'crafted' => 'Items crafted',
     'trade_profit' => 'Profit from trading',
+    'runs' => 'Trading runs',
+    'run_profit' => 'Profit from runs, after the fare',
     'heists' => 'Heists pulled off',
     'heist_money' => 'Money made from heists',
     'boss_damage' => 'Damage to the Most Wanted',
@@ -43,6 +45,11 @@ const MCC_PROGRESS = [
     'phone_jobs' => 'Jobs done for people on the phone',
     'travel' => 'Trips to another city',
     'club_nights' => 'Nights at your own club',
+    'firms' => 'Companies opened',
+    'shifts' => 'Days worked in a company',
+    'firm_tens' => 'Weeks a company stood at ten',
+    'contracts' => 'Contracts settled',
+    'wells' => 'Wells that struck oil',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */

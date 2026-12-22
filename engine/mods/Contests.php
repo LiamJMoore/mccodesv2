@@ -139,13 +139,13 @@ function contest_prize(array $p): string
 function contest_alone(callable $work): mixed
 {
     global $db;
-    if ((int)$db->value("SELECT GET_LOCK('mcc_contests', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_contests', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return null;
     }
     try {
         return $work();
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_contests')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_contests', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 

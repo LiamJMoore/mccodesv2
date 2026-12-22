@@ -245,6 +245,8 @@ function installer_run(): void
     try {
         installer_tables_make($db, $sql);
         installer_people($db, $v);
+        require_once __DIR__ . '/engine/Schema.php';
+        schema_upgrade();                         // every table the engine adds, so the first visitor does not wait for them
         $city = $v['world'] === '1' ? installer_city() : null;
     } catch (Throwable $e) {
         error_log('installer: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
@@ -307,7 +309,6 @@ function installer_people(database $db, array $v): void
 function installer_city()
 {
     try {
-        require_once __DIR__ . '/engine/Schema.php';
         require_once __DIR__ . '/engine/world/World.php';
         return world_install();
     } catch (Throwable $e) {

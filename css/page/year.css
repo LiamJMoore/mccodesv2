@@ -1,0 +1,38 @@
+@charset "ISO-8859-1";
+/* What is on fills the top of the page; the rest of the year is a list you read down, like a calendar on a kitchen wall. */
+.page section{margin:0 0 30px}
+.page h5{margin:0;color:var(--ink);font:900 21px/1.1 var(--disp)}
+.now{overflow:hidden;border:1px solid var(--line2);border-radius:var(--r)}
+.now-sky{position:relative;height:190px;background:#1B2230}
+.now-sky::after{content:"";position:absolute;inset:auto 0 0;height:46px;background:#0D1016;clip-path:polygon(0 60%,6% 60%,6% 20%,13% 20%,13% 50%,20% 50%,20% 0,27% 0,27% 40%,35% 40%,35% 65%,44% 65%,44% 25%,52% 25%,52% 55%,60% 55%,60% 10%,67% 10%,67% 45%,76% 45%,76% 62%,84% 62%,84% 22%,92% 22%,92% 52%,100% 52%,100% 100%,0 100%)}
+.now-sky h4{position:absolute;z-index:1;left:24px;bottom:62px;margin:0;font-size:46px;color:#fff}
+.now-sky p{position:absolute;z-index:1;left:24px;bottom:36px;margin:0;color:#E6E1D4;font-weight:600}
+.now-in{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:20px 40px;padding:22px 24px;background:var(--card2)}
+.tale{margin:0;font-size:17px}.rule{margin:6px 0 18px;color:var(--acc3);font-weight:600}
+.goals{list-style:none;margin:8px 0 0;padding:0}
+.goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0}
+.goals b{font-variant-numeric:tabular-nums}.goals>li>.bar{grid-column:1/-1}
+.bar{display:block;height:8px;border-radius:4px;background:#34343A;overflow:hidden}
+.bar i{display:block;height:100%;width:var(--v,0%);background:var(--c-brave)}
+.prize{display:grid;justify-items:center;align-content:start;gap:4px;text-align:center}
+.prize p{margin:0}.prize small{margin-top:6px;color:var(--mute);font-size:13.5px}
+.prize form{margin:8px 0 0}
+.share b{font:900 30px/1 var(--disp)}
+.have{display:flex;gap:6px;align-items:center;color:#8FE0B5;font-weight:600}
+.yours{display:flex;gap:20px;align-items:center;padding:16px 0;border:solid var(--line);border-width:1px 0}
+.yours h4,.yours p{margin:0}.yours>div{flex:1;min-width:0}.keep{flex:none}
+.cal{list-style:none;margin:0;padding:0}
+.cal li{display:grid;grid-template-columns:52px 44px minmax(0,1fr) 200px;gap:18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.cal time{color:var(--mute);line-height:1.1;text-align:center}
+.cal time b{display:block;color:var(--ink);font:900 32px/1 var(--disp);font-variant-numeric:tabular-nums}
+.cal p{margin:2px 0 0;color:var(--mute)}.cal small{font-size:14px;text-align:right;color:var(--mute)}
+.shelf{list-style:none;display:flex;flex-wrap:wrap;gap:16px 26px;margin:0;padding:14px 18px 0;border-bottom:10px solid #4A3322}
+.shelf li{display:grid;justify-items:center;max-width:110px;padding-bottom:8px;text-align:center;line-height:1.25}
+.shelf small{color:var(--mute)}
+@media (max-width:760px){
+  .now-sky{height:150px}.now-sky h4{left:16px;font-size:34px}.now-sky p{left:16px}
+  .now-in{grid-template-columns:1fr;padding:18px 16px}
+  .yours{flex-wrap:wrap}.yours form{width:100%}.yours form button{width:100%}
+  .cal li{grid-template-columns:44px 40px minmax(0,1fr);gap:6px 12px;align-items:start}
+  .cal small{grid-column:3;text-align:left}
+}

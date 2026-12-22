@@ -32,7 +32,7 @@ if ($fails > 0) {
 // figures that can only be wrong if something has gone wrong
 $problems = (int)$t['broken'] + (int)$t['negative_inventory'] + (int)$t['negative_vaults'];
 
-echo staff_page_head('Dashboard', 'What needs somebody, and how the city is doing.') . "<div class='db-top'><section><h4>Needs somebody</h4>";
+echo staff_page_head('Dashboard', 'How the city is doing, and the places cheating shows first.') . "<div class='db-top'><section><h4>Needs somebody</h4>";
 if ($todo) {
     echo "<ul class='db-todo'>";
     foreach ($todo as [$href, $icon, $words, $where]) {
@@ -65,27 +65,32 @@ echo '</dl></section></div>';
 
 $hist   = dash_history(30);
 $series = fn (string $col): array => array_map(fn ($r) => ['label' => date('j M', strtotime($r['day'])), 'value' => (float)$r[$col]], $hist);
-echo "<h4>The last 30 days</h4><div class='db-charts'>" . dash_chart('Money in the game', $series('money'), look_accent(), '$') . dash_chart('Players active each day', $series('active'), '#CFCABD')
+if (count($hist) < 2) {
+    // nothing to draw a line through yet, so say what can be said
+    echo "<h4>The first days</h4><p class='db-first'>" . ($t['new_today'] > 0 ? $count((int)$t['new_today'], 'player has', 'players have') . ' joined today' : 'Nobody new has joined today') . ', and ' . ((int)$t['active_day'] === 1 ? 'one has' : number_format($t['active_day']) . ' have')
+        . ' played. Each player holds $' . dash_short(intdiv((int)$t['all_money'], max(1, (int)$t['players']))) . ' on average. One more day and there is a line to draw here: money, crystals, players active and players new.</p>';
+} else {
+    echo "<h4>The last 30 days</h4><div class='db-charts'>" . dash_chart('Money in the game', $series('money'), look_accent(), '$') . dash_chart('Players active each day', $series('active'), '#CFCABD')
     . dash_chart('Crystals in the game', $series('crystals'), look_accent()) . dash_chart('New players each day', $series('signups'), '#CFCABD') . '</div>';
-if ($hist) {
     echo "<details class='db-more'><summary>The same figures as a table</summary>" . staff_table(['Day', 'Players', 'Active', 'New', 'Money', 'Crystals'], array_map(fn (array $r): array => [date('j M Y', strtotime($r['day'])),
         number_format((int)$r['players']), number_format((int)$r['active']), number_format((int)$r['signups']), money_formatter((int)$r['money']), number_format((int)$r['crystals'])], array_reverse($hist))) . '</details>';
 }
 
 if ($admin) {
     $w = dash_watch();
-    echo "<h4>Worth a look</h4><p class='quiet'>Nothing here proves anything. These are the places cheating usually shows first.</p><h5>Largest cash transfers in the last 24 hours</h5>"
-        . staff_table(['From', 'To', 'Amount', 'When', ''], array_map(fn (array $x): array => [staff_who($x['cxFROM'], $x['fname']), staff_who($x['cxTO'], $x['tname']), money_formatter((int)$x['cxAMOUNT']), date('j M, H:i', (int)$x['cxTIME']),
-            (int)$x['same_ip'] ? "<span class='tag gold'>Same address</span>" : ''], $w['transfers']), 'None.')
-        . '<h5>Accounts active this week from the same address</h5>'
-        . staff_table(['Address', 'Accounts', 'Who'], array_map(fn (array $x): array => [e($x['lastip']), (string)(int)$x['accounts'], staff_text($x['who'])], $w['shared_ips']), 'None.')
-        . "<p><a href='staff_accounts.php'>Shared accounts</a> weighs these against devices and gifts.</p><h5>Richest players</h5>"
-        . staff_table(['Player', 'Level', 'Pocket and banks', 'Share of all money'], array_map(function (array $x) use ($t): array {
+    // each list is a line with its count until it is opened
+    $fold = fn (string $title, int $n, string $none, string $html, bool $open = false): string => $n === 0 ? "<div class='db-fold'><span>{$title}</span><b>{$none}</b></div>" : "<details class='db-fold'" . ($open ? ' open' : '') . "><summary><span>{$title}</span><b>" . number_format($n) . "</b></summary>{$html}</details>";
+    echo "<h4>Worth a look</h4><p class='quiet'>Nothing here proves anything. These are the places cheating usually shows first.</p>"
+        . $fold('Largest cash transfers in the last 24 hours', count($w['transfers']), 'None', staff_table(['From', 'To', 'Amount', 'When', ''], array_map(fn (array $x): array => [staff_who($x['cxFROM'], $x['fname']), staff_who($x['cxTO'], $x['tname']), money_formatter((int)$x['cxAMOUNT']), date('j M, H:i', (int)$x['cxTIME']),
+            (int)$x['same_ip'] ? "<span class='tag gold'>Same address</span>" : ''], $w['transfers']), 'None.'), (bool)array_filter($w['transfers'], fn (array $x): bool => (int)$x['same_ip'] === 1))
+        . $fold('Accounts active this week from the same address', count($w['shared_ips']), 'None', staff_table(['Address', 'Accounts', 'Who'], array_map(fn (array $x): array => [e($x['lastip']), (string)(int)$x['accounts'], staff_text($x['who'])], $w['shared_ips']), 'None.')
+            . "<p><a href='staff_accounts.php'>Shared accounts</a> weighs these against devices and gifts.</p>")
+        . $fold('Richest players', count($w['richest']), 'Nobody', staff_table(['Player', 'Level', 'Pocket and banks', 'Share of all money'], array_map(function (array $x) use ($t): array {
             $share = $t['all_money'] > 0 ? round((int)$x['worth'] / $t['all_money'] * 100, 1) : 0;
             return [staff_who($x['userid'], $x['username']), (string)(int)$x['level'], money_formatter((int)$x['worth']), $share . '%' . ($share >= 25 ? " <span class='tag gold'>A lot for one player</span>" : '')];
-        }, $w['richest']), 'Nobody.')
-        . '<h5>Five or more failed logins in the last hour</h5>' . staff_table(['Address', 'Failed tries'], array_map(fn (array $x): array => [e($x['ip']), (string)(int)$x['tries']], $w['failed_logins']), 'None.')
-        . '<h4>Timed jobs</h4>' . staff_table(['Timed job', 'Last ran', ''], array_map(fn (array $j): array => [e($j['words']), $j['ago'] === null ? 'Never' : health_ago($j['ago']), $j['late'] ? "<span class='tag bad'>Overdue</span>" : 'On time'], array_values($jobs)))
+        }, $w['richest']), 'Nobody.'))
+        . $fold('Five or more failed logins in the last hour', count($w['failed_logins']), 'None', staff_table(['Address', 'Failed tries'], array_map(fn (array $x): array => [e($x['ip']), (string)(int)$x['tries']], $w['failed_logins']), 'None.'), true)
+        . $fold('Timed jobs', count($jobs), 'None', staff_table(['Timed job', 'Last ran', ''], array_map(fn (array $j): array => [e($j['words']), $j['ago'] === null ? 'Never' : health_ago($j['ago']), $j['late'] ? "<span class='tag bad'>Overdue</span>" : 'On time'], array_values($jobs))), (bool)$late)
         . "<p>Everything else about the machine is under <a href='staff_health.php'>Health</a>.</p>";
 }
 $h->endpage();
