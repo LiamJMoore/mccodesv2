@@ -1,0 +1,42 @@
+@charset "ISO-8859-1";
+/* The museum: eight glass cases, one under another, each a shelf of five with a gap where something is missing. */
+.grade{font-weight:600;color:var(--mute);white-space:nowrap;font-size:12.5px}.grade.g2{color:#9CC3DC}.grade.g3{color:var(--acc3)}
+.case{margin:0 0 22px;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;background:#111113}
+.case header{display:flex;justify-content:space-between;gap:14px 28px;align-items:center;padding:16px 18px 12px}
+.page .case h4{margin:0;font-size:26px}.case header p{margin:3px 0 0;color:var(--mute)}
+.prize{flex:none;text-align:right}.prize b{display:block;font:900 24px/1.1 var(--disp)}.prize>span{color:var(--mute);font-size:13.5px}.prize form{margin:8px 0 0}
+.case ul{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0 10px}
+.case li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 8px 14px;text-align:center}
+.plinth{position:relative;display:grid;place-items:end center;width:calc(100% + 16px);height:104px;margin-bottom:10px;padding-bottom:10px;background:#1E1E22;border-bottom:7px solid #4A3626}
+.case li:first-child .plinth{border-radius:6px 0 0 0}.case li:last-child .plinth{border-radius:0 6px 0 0}
+.in .plinth{background:#37342C}
+.case li b{font-weight:600;line-height:1.25}.case li small{color:var(--mute)}
+.in small{color:#8FE0B5!important}.held small{color:var(--acc3)!important}
+.gap b{color:var(--mute);font-weight:500}
+.case li p{margin:4px 0 0;font-size:13px;line-height:1.35;color:var(--mute)}
+.case li form{width:100%;max-width:150px;margin:8px 0 0}.case li form button{width:100%;padding:8px 6px;font-size:14px}
+.record{display:flex;gap:8px;align-items:center;max-width:none!important;margin:0;padding:10px 18px;border-top:1px solid var(--line);font-size:14px}.record .ic{flex:none;color:var(--mute)}
+.brass{display:inline-block;padding:8px 16px;border-radius:3px;background:#5A4A2A;color:#F1EDE2;text-align:center}.brass b{font-size:20px}.brass span{font-size:12.5px}
+.brass.gilt{background:var(--acc);color:var(--on-gold)}
+.swaps{list-style:none;margin:0;padding:0}
+.swap{display:grid;grid-template-columns:minmax(110px,1fr) auto auto;gap:10px 24px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.swap p{margin:0}.halves{display:flex;align-items:center;gap:14px}.halves>span{color:var(--mute)}
+.half{display:grid;justify-items:center;width:112px;text-align:center;line-height:1.3;font-size:14px}.half b{font-weight:600}.half strong{font:900 24px/56px var(--disp)}
+.answers{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:190px}.answers form{margin:0}.answers small{color:var(--mute)}
+.bid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.bid label{display:grid;gap:4px;color:var(--mute);font-size:13.5px}.bid input,.bid select{width:100%;min-height:42px;color:var(--ink)}
+@media (max-width:1100px){.bid{grid-template-columns:repeat(2,minmax(0,1fr))}.bid button{grid-column:1/-1}}
+@media (max-width:700px){
+  .case header{flex-direction:column;align-items:flex-start;padding:14px}.prize{text-align:left}
+  .prize>b,.prize>span:not(.brass span){display:inline;margin-right:8px}
+  .case ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0}
+  .case li:not(.gap){grid-column:1/-1;display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 12px;align-items:start;justify-items:start;padding:0 12px 0 0;border-bottom:4px solid #4A3626;text-align:left}
+  .case li:not(.gap) .plinth{grid-row:1/9;width:84px;height:100%;min-height:80px;margin:0;padding:4px 0;border:0;border-radius:0!important;place-items:center}
+  .plinth .relic-pic{width:60px;height:60px}
+  .case .gap{order:1;padding:0 3px 10px}.gap .plinth{width:calc(100% + 6px);height:70px;margin-bottom:6px;padding:0;place-items:end center;border-radius:0!important}
+  .case .gap b{font-size:11.5px;line-height:1.15;overflow-wrap:anywhere}.gap .grade{font-size:11px}.case .gap small{display:none}
+  .case li:not(.gap)>b{padding-top:9px}.case li:not(.gap)>*:last-child{margin-bottom:11px}.case li:not(.gap)>.plinth{margin:0}
+  .case li form{max-width:190px}
+  .swap{grid-template-columns:1fr}.halves{justify-content:space-between}.answers{justify-content:stretch}.answers form,.answers button{flex:1;width:100%}
+  .bid{grid-template-columns:1fr}
+}
