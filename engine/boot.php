@@ -25,6 +25,7 @@ require_once __DIR__ . '/Art.php';
 require_once __DIR__ . '/Play.php';
 require_once __DIR__ . '/Bonus.php';
 require_once __DIR__ . '/Wire.php';
+require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Economy.php';
 require_once __DIR__ . '/Items.php';
 require_once __DIR__ . '/Formula.php';
