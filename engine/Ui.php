@@ -114,7 +114,7 @@ function ui_css(): string
 {
     $out = '';
     $staff = str_starts_with(ui_here(), 'staff') || in_array(ui_here(), ['preferences.php', 'jailuser.php', 'mailban.php'], true);
-    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/world.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
         if (is_file(dirname(__DIR__) . '/' . $f)) {
             $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
         }
@@ -129,6 +129,9 @@ function ui_js(): string
     $files = ['js/play.js', 'js/notify.js', 'js/live.js', 'js/app.js'];
     foreach (glob($root . 'js/shell/*.js') ?: [] as $f) {
         $files[] = 'js/shell/' . basename($f);
+    }
+    if (str_starts_with(ui_here(), 'staff')) {
+        $files[] = 'js/page/staff-ui.js';              // the staff area's search box, saved replies and previews
     }
     $files[] = 'js/page/' . basename(ui_here(), '.php') . '.js';
     $out = '';

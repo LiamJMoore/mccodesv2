@@ -89,7 +89,7 @@ EOF;
         $d      = '';
         $u      = function_exists('perk_name') ? perk_name((int)$ir['userid'], (string)$ir['username']) : $ir['username'];
         if ($ir['donatordays']) {
-            $u = "<span style='color: red;'>{$ir['username']}</span>";
+            $u = staff_name((int)$ir['userid'], (string)$ir['username'], false) ?? "<span style='color: red;'>{$ir['username']}</span>";
             $d =
                 "<img src='donator.gif'
                      alt='Donator: {$ir['donatordays']} Days Left'
@@ -130,10 +130,10 @@ EOF;
 <nav class="side-nav">
 <!-- Links -->
 OUT;
-        if ($ir['fedjail'] > 0) {
+        if ($ir['fedjail'] > 0 && ui_here() !== 'decisions.php') {
             $r = $db->row('SELECT `fed_days`, `fed_reason` FROM `fedjail` WHERE `fed_userid` = ?', [(int)$userid]);
             $days = max(1, (int)($r['fed_days'] ?? $ir['fedjail']));
-            plain_page(403, 'Federal Jail', '<p>Staff have locked you up for <b>' . $days . ($days === 1 ? ' day' : ' days') . '</b>. You cannot play until you are out.</p>' . (($r['fed_reason'] ?? '') !== '' ? '<p>The reason they gave: ' . staff_text($r['fed_reason']) . '</p>' : ''), [['logout.php', 'Log out']]);
+            plain_page(403, 'Federal Jail', '<p>Staff have locked you up for <b>' . $days . ($days === 1 ? ' day' : ' days') . '</b>. You cannot play until you are out.</p>' . (($r['fed_reason'] ?? '') !== '' ? '<p>The reason they gave: ' . staff_text($r['fed_reason'])  . '</p>' : ''), [['decisions.php', 'Read the decision, or appeal'], ['logout.php', 'Log out']]);
         }
         if (file_exists('ipbans/' . $IP)) {
             plain_page(403, 'You are banned', '<p>Staff have banned the address you are playing from. No account can be used from it.</p>', [['logout.php', 'Log out']]);
@@ -181,7 +181,7 @@ OUT;
         define('JDSF45TJI', true);
         include 'smenu.php';
         $bgcolor = 'FFFFFF';
-        print '</nav></aside><main class="main staff"><div class="page"><center>';
+        print '</nav></aside>' . staff_bar() . '<main class="main staff">' . (ui_here() === 'staff.php' && empty($_GET['action']) ? '' : staff_search_box() . staff_tabs()) . '<div class="page"><center>';
     }
 
     /**

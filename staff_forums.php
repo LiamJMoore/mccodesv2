@@ -92,9 +92,13 @@ function editforum(): void
         $f    = $get();
     }
     if ($f === null) {
-        $names = forum_names();
-        echo staff_page_head('Edit a forum') . ($id > 0 ? staff_error('There is no such forum.') : '') . ($names
-            ? "<form action='staff_forums.php' method='get' class='staff-form'><input type='hidden' name='action' value='editforum' /><div class='sf-grid'>" . staff_select('Forum', 'id', $names) . "</div><div class='sf-go'><button>Open it</button></div></form>"
+        $rows = '';
+        foreach ($db->all("SELECT `ff_id`, `ff_name`, `ff_desc`, `ff_auth`, `ff_posts`, `ff_topics` FROM `forum_forums` WHERE `ff_auth` != 'gang' ORDER BY `ff_id`") as $r) {
+            $rows .= "<li><span class='shelf-pic'>" . ui_icon($r['ff_auth'] === 'staff' ? 'lock' : 'chat', 30) . "</span><div class='shelf-is'><a href='staff_forums.php?action=editforum&amp;id={$r['ff_id']}'>" . staff_text($r['ff_name']) . "</a> <small>#{$r['ff_id']}</small><dl><div><dt>Who reads it</dt><dd>" . ($r['ff_auth'] === 'staff' ? 'Staff' : 'Everybody') . '</dd></div><div><dt>Topics</dt><dd>' . number_format((int)$r['ff_topics'])
+                . '</dd></div><div><dt>Posts</dt><dd>' . number_format((int)$r['ff_posts']) . "</dd></div></dl></div><div class='shelf-do'><a class='btn ghost' href='staff_forums.php?action=editforum&amp;id={$r['ff_id']}'>Edit</a></div></li>";
+        }
+        echo staff_page_head('Forums') . ($id > 0 ? staff_error('There is no such forum.') : '') . "<div class='shelf-top'><a class='btn' href='staff_forums.php?action=addforum'>New forum</a><a href='staff_forums.php?action=delforum'>Delete one</a></div>" . ($rows !== ''
+            ? "<ul class='shelf'>{$rows}</ul>"
             : "<p class='quiet'>There are no forums.</p>");
         return;
     }

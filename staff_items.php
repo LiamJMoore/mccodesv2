@@ -22,28 +22,47 @@ if ($action === 'giveitem')
     if (staff_sent('give_item', $said))
     {
         $to = player_find(in_str('user', 40, '', $_POST));
-        $item = $db->row('SELECT `itmid`, `itmname` FROM `items` WHERE `itmid` = ?', [in_int('item', 0, $_POST)]);
+        $item = $db->row('SELECT `itmid`, `itmname`, `itmbuyprice`, `itmsellprice` FROM `items` WHERE `itmid` = ?', [in_int('item', 0, $_POST)]);
         $raw = in_str('qty', 10, '', $_POST);
         if ($to === null || $item === null)
         {
             $said = staff_error($to === null ? 'There is no such player. Give the name or the ID.' : 'There is no such item.');
         }
+        elseif ((int) $to['userid'] === (int) $GLOBALS['userid'] && !check_access('administrator'))
+        {
+            $said = staff_error('You cannot give things to yourself.');
+        }
         elseif (!ctype_digit($raw) || $raw < 1 || $raw > MCC_ITEM_MOST)
         {
             $said = staff_error('How many must be a whole number from 1 to ' . number_format(MCC_ITEM_MOST) . '.');
         }
+        elseif (!staff_may_touch((int) $to['userid']))
+        {
+            $said = staff_error('That player holds a staff role above yours.');
+        }
         else
         {
-            $db->transaction(function () use ($to, $item, $raw): void {
-                players_lock((int) $to['userid']);
+            $worth = max((int) $item['itmbuyprice'], (int) $item['itmsellprice']) * (int) $raw;
+            $gave = $db->attempt(function () use ($db, $to, $item, $raw, $worth): bool {
+                players_lock((int) $to['userid'], (int) $GLOBALS['userid']);
+                // a rank with a limit on money has the same limit on things, by their price
+                if (($left = staff_left_today('money')) !== null && $worth > $left)
+                {
+                    return false;
+                }
+                if ($left !== null)
+                {
+                    $db->insert('v4_staff_acts', ['by' => (int) $GLOBALS['userid'], 'target' => (int) $to['userid'], 'kind' => 'item', 'amount' => $worth, 'reason' => typed_back("{$raw} of {$item['itmname']}"), 'at' => time()]);
+                }
                 item_add((int) $to['userid'], (int) $item['itmid'], (int) $raw);
                 stafflog_add("Gave {$raw} of {$item['itmname']} [{$item['itmid']}] to {$to['username']} [{$to['userid']}]");
+                return true;
             });
-            $said = staff_done("{$to['username']} got {$raw} of {$item['itmname']}.");
+            $said = $gave ? staff_done("{$to['username']} got {$raw} of {$item['itmname']}.") : staff_error('That is worth ' . money_formatter($worth) . ', more than your rank has left to give today. Ask somebody higher.');
         }
     }
     echo staff_page_head('Give an item to a player', 'It goes straight into their bag. The staff log keeps your name on it.') . $said
-        . staff_form('staff_items.php?action=giveitem', 'give_item', staff_field('Player, name or ID', 'user', in_str('user', 40)) . staff_select('Item', 'item', staff_options('items', 'itmid', 'itmname'), in_int('item')) . staff_field('How many', 'qty', 1, 'number'), 'Give it');
+        . staff_form('staff_items.php?action=giveitem', 'give_item', staff_field('Player, name or ID', 'user', in_str('user', 40) ?: (string) (in_int('XID', 0, $_GET) ?: '')) . staff_select('Item', 'item', staff_options('items', 'itmid', 'itmname'), in_int('item')) . staff_field('How many', 'qty', 1, 'number'), 'Give it');
     $h->endpage();
     exit;
 }
@@ -97,6 +116,44 @@ staff_records('staff_items.php', $action, [
                 . staff_select('Which way', "effect{$n}dir", ['pos' => 'Up', 'neg' => 'Down'], $e['dir']) . staff_field('By', "effect{$n}amount", $e['inc_amount'], 'number') . staff_select('Counted', "effect{$n}type", ['figure' => 'As a number', 'percent' => 'In percent'], $e['inc_type']) . '</div></fieldset>';
         }
         return $out;
+    },
+    'icon' => fn ($r) => item_icon($r, 30),
+    'preview' => function (array $v, int $id) use ($typed_effects, $types, $db): string {
+        foreach ($typed_effects() as $n => $e) {
+            $v["effect{$n}_on"] = (int) $e['on'];
+            $v["effect{$n}"] = serialize(['stat' => $e['stat'], 'dir' => $e['dir'], 'inc_type' => $e['inc_type'], 'inc_amount' => (int) $e['inc_amount']]);
+        }
+        $n = fn (string $k): int => (int) ($v[$k] ?? 0);
+        $odd = [];
+        foreach (['weapon' => 'weapon', 'armor' => 'piece of armour'] as $col => $word) {
+            if ($n($col) > 0 && $n('itmbuyprice') > 0) {
+                $near = $db->row("SELECT MAX(`{$col}`) AS `m`, (SELECT MAX(`{$col}`) FROM `items` WHERE `itmid` <> ?) AS `top` FROM `items` WHERE `{$col}` > 0 AND `itmbuyable` = 1 AND `itmbuyprice` BETWEEN 1 AND ? AND `itmid` <> ?", [$id, $n('itmbuyprice'), $id]);
+                if ((int) $near['m'] > 0 && $n($col) > 1.5 * $near['m']) {
+                    $odd[] = "The best {$word} for this money or less has " . number_format((int) $near['m']) . '. This has ' . number_format($n($col)) . '.';
+                } elseif ((int) $near['m'] > 2 * $n($col)) {
+                    $odd[] = "A {$word} twice as good costs the same or less, so nobody will buy this.";
+                }
+                if ((int) $near['top'] > 0 && $n($col) > 1.5 * $near['top']) {
+                    $odd[] = 'It is far stronger than anything else in the game, whose best is ' . number_format((int) $near['top']) . '.';
+                }
+            }
+        }
+        if ($n('itmbuyable') && $n('itmsellprice') > $n('itmbuyprice')) {
+            $odd[] = 'A shop pays more for it than it asks. That is free money, and cannot be saved.';
+        } elseif ($n('itmbuyable') && $n('itmbuyprice') > 0 && $n('itmsellprice') > 0.9 * $n('itmbuyprice')) {
+            $odd[] = 'A shop buys it back for nearly the full price, so it works as a safe place for money.';
+        }
+        foreach (item_effects($v) as $e) {
+            if (in_array($e['stat'], ['money', 'bankmoney', 'cybermoney'], true) && $e['up'] && ($e['percent'] || ($n('itmbuyable') && $e['amount'] >= $n('itmbuyprice')))) {
+                $odd[] = 'Using it gives back as much money as it costs, or more.';
+            } elseif ($e['percent'] && $e['amount'] > 100) {
+                $odd[] = 'An effect of more than 100 percent.';
+            } elseif (in_array($e['stat'], ['strength', 'agility', 'guard', 'labour', 'IQ'], true) && $e['up'] && $e['percent']) {
+                $odd[] = 'It raises a stat by a share of itself, so it is worth the most to whoever is strongest already.';
+            }
+        }
+        return "<p class='pv-h'>What players see</p><div class='pv-card'><span class='shelf-pic'>" . item_icon($v, 34) . '</span><div><b>' . e((string) (($v['itmname'] ?? '') !== '' ? $v['itmname'] : 'No name yet')) . '</b><small>' . e((string) ($types[$v['itmtype'] ?? 0] ?? 'No type')) . '</small><p>' . e((string) ($v['itmdesc'] ?? '')) . '</p><p>' . (item_does($v) ?: 'Does nothing when used.') . '</p><p><b>'
+            . ($n('itmbuyable') ? money_formatter($n('itmbuyprice')) : 'Not sold in shops') . '</b>, a shop pays ' . money_formatter($n('itmsellprice')) . '</p></div></div>' . staff_odd(array_unique($odd));
     },
     'heads' => ['Type', 'Price', 'Sells for', 'Does'],
     'cells' => fn ($r) => [e($types[$r['itmtype']] ?? 'None'), $r['itmbuyable'] ? money_formatter($r['itmbuyprice']) : 'Not sold', money_formatter($r['itmsellprice']), item_does($r)],
