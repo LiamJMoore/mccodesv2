@@ -206,7 +206,7 @@ function spy_act(int $userid, callable $do): array|string
     global $db;
     try {
         return $db->transaction(function () use ($db, $userid, $do): array|string {
-            $me = $db->row('SELECT `userid`, `username`, `level`, `gang`, `energy`, `maxenergy`, `money`, `jail`, `hospital`, `daysingang` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+            $me = $db->row('SELECT `userid`, `username`, `level`, `gang`, `energy`, `maxenergy`, `money`, `jail`, `hospital`, `daysingang`, `user_level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
             $m = $me === null ? null : spy_live($userid, true);
             $out = $m === null ? 'That is over, or it never was.' : $do($me, $m);
             if (is_string($out)) {
@@ -389,6 +389,32 @@ function spy_exit(int $userid): array|string
             event_add((int)$m['handler'], gang_player_link($userid, $me['username']) . ' is out of ' . e(gang_plain($m['target_name'])) . ", with nobody the wiser. <a href='spy.php'>The back office</a>");
         }
         return ['pay' => $pay, 'how' => $how, 'home' => spy_place($m, ['gang' => 0] + $me), 'name' => gang_plain($m['home_name'])];
+    });
+    spy_refunds();
+    return $out;
+}
+
+/** For staff: end somebody's stay as if it had never been. Nobody is paid, the whole purse goes back, and so do they, by the ordinary door. Returns the v4_spies row, or a sentence why not. */
+function spy_void(int $userid): array|string
+{
+    global $db;
+    $out = spy_act($userid, function (array $me, array $m) use ($db, $userid): array|string {
+        if ($m['state'] === 'in' && (int)$me['gang'] === (int)$m['target']) {
+            $db->exec('UPDATE `gangs` SET `gangVICEPRES` = `gangPRESIDENT` WHERE `gangID` = ? AND `gangVICEPRES` = ? AND `gangPRESIDENT` <> ?', [(int)$m['target'], $userid, $userid]);
+            $left = gang_leave((int)$m['target'], $userid);
+            if (!$left['ok']) {
+                return $left['why'];
+            }
+            $me['gang'] = 0;
+        }
+        spy_end($m, 'void');
+        if ((int)$m['went'] > 0) {
+            spy_place($m, $me);
+        }
+        if ((int)$me['user_level'] !== 0) {
+            event_add($userid, 'The arrangement about ' . e(gang_plain($m['target_name'])) . ' has been ended by the people who run the city. Nobody is paid, and nobody has been told why you were there.');
+        }
+        return $m;
     });
     spy_refunds();
     return $out;

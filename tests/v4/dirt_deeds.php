@@ -33,10 +33,12 @@ function fresh(): void
         WHERE `userid` IN (?, ?, ?)', [time(), $city, $who, $eye, $other]);
     $GLOBALS['ir'] = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$who]);
 }
-foreach (['v4_dirt', 'v4_dirt_asks', 'v4_dirt_people', 'v4_funny', 'v4_funny_city', 'v4_heists', 'v4_heist_crew', 'v4_corner_bouts', 'v4_track_plots', 'v4_port_jobs', 'v4_cellars', 'v4_firms', 'v4_chases', 'v4_motor_jobs', 'v4_heat', 'blacklist'] as $t) {
+foreach (['v4_dirt', 'v4_dirt_asks', 'v4_dirt_people', 'v4_funny', 'v4_funny_city', 'v4_heists', 'v4_heist_crew', 'v4_corner_bouts', 'v4_track_plots', 'v4_port_jobs', 'v4_cellars', 'v4_firms', 'v4_chases', 'v4_motor_jobs', 'v4_heat', 'v4_rail_trains', 'v4_rail_bands', 'v4_rail_crew', 'v4_rail_players', 'v4_score_loot', 'v4_track_people', 'blacklist'] as $t) {
     $db->run("DELETE FROM `{$t}`");
 }
 
+$db->run('DELETE FROM `v4_track_races` WHERE `slot` >= 4000000');
+$db->run('DELETE FROM `v4_track_runners` WHERE `horse` >= 4000000');
 /** A race that can be got at, in this city. track_nobble() and track_ringer() need one that is open, with runners. */
 function a_race(int $owner): int
 {
@@ -56,6 +58,19 @@ $do = [
         $id = $db->insert('v4_heists', ['job' => $job, 'leader' => $who, 'city' => $city, 'share' => 'city', 'state' => 'running', 'log' => '[]', 'created' => time(), 'touched' => time()]);
         $db->insert('v4_heist_crew', ['heist' => $id, 'role' => heist_places($job)[0], 'userid' => $who, 'joined' => time()]);
         $db->transaction(fn () => heist_finish(heist_load($id, true), 'won', 5000));
+    },
+    'train' => function () use ($db, $who, $city): void {                         // off it, not chased, and counted out
+        for ($n = rail_slot() - 1; rail_times($n)['to'] !== $city; $n--);
+        $db->run("INSERT INTO `v4_rail_trains` (`n`, `plan`, `result`) VALUES (?, '', '')", [$n]);
+        $id = $db->insert('v4_rail_bands', ['train' => $n, 'spot' => 'water', 'place' => 'water', 'leader' => $who, 'plan' => '{"kit":[]}', 'looks' => '[]', 'state' => 'away', 'starts' => time() - 900, 'result' => '',
+            'run' => json_encode(['bag' => 100, 'alarm' => 0, 'over' => 'away', 'spoilt' => 0, 'moves' => [], 'log' => []])]);
+        $db->insert('v4_rail_crew', ['train' => $n, 'userid' => $who, 'side' => 'r', 'band' => $id, 'level' => 40, 'joined' => time()]);
+        $GLOBALS['has']($GLOBALS['eye'], 'train') && throw new Exception('seen before it was counted');
+        $db->transaction(function () use ($n, $id): void {
+            $t = rail_trains([$n], true)[$n];
+            $b = $t['bands'][$id];
+            rail_count_out($t, $b, time());
+        });
     },
     'press' => function () use ($who): void {
         funny_plate($who, 'abel');
@@ -165,4 +180,41 @@ foreach ($do as $deed => $work) {
     }
     check(!$wrong, "{$deed}: done, seen from the right place by name and city, caught once, and never of anybody who is left alone", $wrong);
 }
+
+// a train ends up where the railway says it does, on every stretch of the line, both ways
+$db->run('DELETE FROM `v4_dirt`');
+$row = $db->row("SELECT `id`, `train` FROM `v4_rail_bands` WHERE `state` = 'done'");
+$wrong = [];
+for ($n = (int)$row['train']; $n > (int)$row['train'] - min(20, 2 * count(rail_cities()) - 2); $n--) {
+    $db->run('UPDATE `v4_rail_bands` SET `train` = ? WHERE `id` = ?', [$n, $row['id']]);
+    ($has($eye, 'train')[0]['city'] ?? 0) === rail_times($n)['to'] || $wrong[] = $n;
+}
+check(!$wrong && count(rail_cities()) > 1, 'and got off where that train was going, whichever way it went', $wrong);
+
+// a truce is between two people: night work asks about it, both ways, and a treaty between two gangs does not
+fresh();
+$db->run('DELETE FROM `v4_nw_jobs`');
+$db->run("UPDATE `users` SET `gang` = 0, `lastip` = CONCAT('10.7.', `userid`, '.1') WHERE `userid` IN (?, ?, ?)", [$who, $eye, $other]);
+$db->run('REPLACE INTO `v4_dirt_truces` (`a`, `b`, `until`) VALUES (?, ?, ?)', [min($who, $eye), max($who, $eye), time() + 9000]);
+$rich = (int)$db->value('SELECT SUM(`money`) FROM `users`');
+$said = [nw_hire($eye, $who, 'plain'), nw_hire($who, $eye, 'plain')];
+$out = (int)$db->value('SELECT COUNT(*) FROM `v4_nw_jobs`') + $rich - (int)$db->value('SELECT SUM(`money`) FROM `users`');
+$third = nw_hire($other, $who, 'plain');
+$job = (int)$db->value("SELECT `id` FROM `v4_nw_jobs` WHERE `state` = 'open'");
+$take = nw_take($eye, -1, $job);
+$pact = $db->insert('v4_pacts', ['a' => 9071, 'b' => 9072, 'a_name' => 'x', 'b_name' => 'y', 'by_a' => 1, 'state' => 'on', 'terms' => '{"war":1}', 'length' => 7, 'bond' => 100, 'held_a' => 100, 'held_b' => 100, 'offered' => 1, 'signed' => time(), 'ends' => time() + 9000]);
+$db->run('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [9071, $who]);
+$db->run('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [9072, $eye]);
+$paper = fn (): array => [$db->row('SELECT * FROM `v4_pacts` WHERE `id` = ?', [$pact]), pact_terms(pact_between(9071, 9072) ?? ['terms' => '{}'])];
+$with = $paper();
+$db->run('UPDATE `v4_dirt_truces` SET `until` = 1');
+$without = $paper();
+$db->run('DELETE FROM `v4_pacts` WHERE `id` = ?', [$pact]);
+$db->run('UPDATE `users` SET `gang` = 0 WHERE `userid` IN (?, ?)', [$who, $eye]);
+$db->run('DELETE FROM `v4_nw_jobs`');
+$after = nw_hire($eye, $who, 'plain');
+$db->run('DELETE FROM `v4_nw_jobs`');
+check($said === array_fill(0, 2, 'You have given your word to leave each other alone.') && $out === 0 && $third === null && $take === 'That one is not for you.' && $after === null,
+    'with a truce neither puts a price on the other, for nothing, nor takes somebody else\'s; afterwards they may', [$said, $out, $third, $take, $after]);
+check($with === $without && isset($with[1]['war']) && $with[0]['state'] === 'on', 'and a treaty that says no war stands whatever two people have promised each other', [$with, $without]);
 exit($bad > 0 ? 1 : 0);

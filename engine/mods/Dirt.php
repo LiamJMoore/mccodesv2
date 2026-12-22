@@ -53,6 +53,8 @@ const DIRT_DEEDS = [
         ['A van with its lamps off, and somebody walking away from it who does not look back.', 'They have a bag in each hand and are trying to walk as if they had not.', 'They stop under the only lamp in the street to change hands.']],
     'press' => [3, 'lane', 'office', 'lean', 'press', 'at the handle of a printing press, in a cellar', 'was photographed with ink to the elbows, and no newspaper',
         ['There is a cellar window at the height of your knees, with a coat hung over it.', 'The coat has slipped. Something in there goes round, and thumps, and goes round.', 'They hold a sheet up to the lamp, and so, from here, do you.']],
+    'train' => [3, 'quay', 'rain', 'walk', 'sack', 'getting off the night train with more than they boarded with', 'was photographed getting off the night train with somebody else\'s post',
+        ['A train standing very quietly where no train stops.', 'Somebody climbs down on the wrong side of it, and is handed something heavy.', 'There is a seal on the sack. They have hung their hat on the seal.']],
     'bout' => [2, 'rail', 'bar', 'crossed', 'envelope', 'in a corner of the gym, being told which round', 'was photographed listening to a man about a round',
         ['Two people at the back of the gym, who came separately.', 'One of them is holding up fingers. It is not a greeting.', 'The envelope goes across just as you find your focus.']],
     'nobble' => [2, 'rail', 'harbour', 'lean', 'horse', 'giving a racehorse something out of a paper bag', 'was photographed being kind to a favourite, the night before',
@@ -78,7 +80,7 @@ const DIRT_DEEDS = [
 ];
 /** Where to stand: [name, what is there, the kind of thing that goes on in front of it]. */
 const DIRT_SPOTS = [
-    'quay' => ['The waterside', 'Cranes, cold hands, and vans that wait with their lamps off.', 'jobs and cargo'],
+    'quay' => ['The waterside', 'Cranes, cold hands, and vans that wait with their lamps off.', 'jobs, cargo and what comes off a train'],
     'lane' => ['Back of the workshops', 'Cellar windows at the height of your knees.', 'presses, barrels and cars'],
     'rail' => ['Between the gym and the stables', 'Straw one side, liniment the other.', 'fixed fights and fed horses'],
     'steps' => ['Opposite the precinct', 'Everybody who comes out looks both ways.', 'chases and envelopes'],
@@ -147,6 +149,11 @@ function dirt_deeds(int $me, array $where = [], int $limit = 6): array
     $week = intdiv($now, 7 * 86400);
     $all = [
         'heist' => ["SELECT 'heist' AS `deed`, `h`.`id` AS `ref`, `c`.`userid` AS `target`, `h`.`city` AS `city`, `h`.`ended` AS `at` FROM `v4_heists` AS `h` INNER JOIN `v4_heist_crew` AS `c` ON `c`.`heist` = `h`.`id` WHERE `h`.`state` = 'won' AND `h`.`touched` > ? AND `h`.`ended` > ?", [$from, $from]],
+        // counted out, chase and all. The line goes up through the cities and down again, so where a train ends up goes by its number, as in rail_times()
+        'train' => ["SELECT 'train', `b`.`id`, `c`.`userid`, `s`.`cityid`, `b`.`ended` FROM `v4_rail_bands` AS `b` INNER JOIN `v4_rail_crew` AS `c` ON `c`.`band` = `b`.`id` AND `c`.`side` = 'r' AND `c`.`paid` > 0
+            INNER JOIN (SELECT `cityid`, ROW_NUMBER() OVER (ORDER BY `cityminlevel`, `cityid`) - 1 AS `stop`, COUNT(*) OVER () - 1 AS `last` FROM (SELECT `cityid`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid` LIMIT 100) AS `l`) AS `s`
+                ON `s`.`stop` = IF(MOD(`b`.`train`, 2 * `s`.`last`) < `s`.`last`, MOD(`b`.`train`, 2 * `s`.`last`) + 1, 2 * `s`.`last` - 1 - MOD(`b`.`train`, 2 * `s`.`last`))
+            WHERE `b`.`state` = 'done' AND `b`.`train` > ? AND `b`.`ended` > ?", [rail_slot($from) - 24, $from]],
         'press' => ["SELECT 'press', `cut_at`, `userid`, `city`, `run_at` FROM `v4_funny` WHERE `quality` > 0 AND `run_at` > ?", [$from]],
         'pass' => ["SELECT 'pass', FLOOR(`last_at` / 86400), `userid`, `last_city`, `last_at` FROM `v4_funny` WHERE `last_at` > ?", [$from]],
         'bout' => ["SELECT 'bout', `id`, `a_user`, `city`, `done_at` FROM `v4_corner_bouts` WHERE `fix` = 'taken' AND `state` = 'done' AND `done_at` > ?", [$from]],
@@ -314,6 +321,10 @@ function dirt_do(int $userid, callable $work, array $also = []): array|string
         sort($ids);
         $rows = array_column($db->all('SELECT `userid`, `username`, `level`, `money`, `location`, `jail`, `hospital`, `energy`, `maxenergy`, `brave`, `maxbrave`, `user_level`, `signedup`, `laston`, `fedjail`, `gang` FROM `users`
             WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY `userid` FOR UPDATE', $ids), null, 'userid');
+        if (!isset($rows[$userid])) {                                        // staff have deleted them. What they left behind is dirt_orphans()'s
+            $out = 'They have left town.';
+            return false;
+        }
         $me = dirt_me($userid, true);
         $out = $work($rows[$userid], $me, $later, $rows);
         $after = $later;
@@ -652,7 +663,7 @@ function dirt_counter_price(array $d, int $level): int
 function dirt_counter_list(int $userid, int $limit = 6): array
 {
     global $db;
-    return array_map('dirt_unpack', $db->all("SELECT `d`.*, `u`.`username` FROM `v4_dirt` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`target` WHERE `d`.`state` = 'sale' AND `d`.`holder` <> ? AND `d`.`stale` > ?
+    return array_map('dirt_unpack', $db->all("SELECT `d`.*, `u`.`username` FROM `v4_dirt` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`target` WHERE `d`.`state` = 'sale' AND `d`.`holder` <> ? AND `d`.`stale` > ? AND (`d`.`target` = 0 OR `u`.`userid` IS NOT NULL) AND EXISTS (SELECT 1 FROM `users` AS `s` WHERE `s`.`userid` = `d`.`holder`)
         ORDER BY (`d`.`target` = ?) DESC, `d`.`id` DESC LIMIT " . max(1, min(20, $limit)), [$userid, time(), $userid]));
 }
 
@@ -665,7 +676,7 @@ function dirt_counter_buy(int $userid, int $id): array|string
         $d = dirt_get($id, true);
         $own = $d !== null && $d['target'] === $userid;
         $why = match (true) {
-            $d === null || $d['state'] !== 'sale' || $d['holder'] !== $seller || $seller === $userid || !isset($rows[$seller]) || $d['stale'] <= time() => 'It has gone from the counter.',
+            $d === null || $d['state'] !== 'sale' || $d['holder'] !== $seller || $seller === $userid || !isset($rows[$seller]) || ($d['target'] > 0 && $db->value('SELECT 1 FROM `users` WHERE `userid` = ?', [$d['target']]) === null) || $d['stale'] <= time() => 'It has gone from the counter.',
             (int)$u['user_level'] > 1 => 'Staff do not trade in this.',
             (int)$u['level'] < DIRT_DOOR => 'The counter does not serve beginners.',
             !$own && $me['prints'] >= 1 => 'One a day, from her or from the counter.',

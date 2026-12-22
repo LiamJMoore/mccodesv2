@@ -36,6 +36,7 @@ return [
     'stayed' => 'No more letters will come from {gang}. Your agent is well, and seems to like it there. What was in the purse has come back to the vault.',
     'refused' => 'About {gang}: the answer is no. No reason was given, and the note was not signed. What was in the purse has come back to the vault.',
     'lapsed' => 'Your agent never got through the door at {gang}, and has given up. What was in the purse has come back to the vault.',
+    'void' => 'The people who run the city have put a stop to the matter of {gang}. Nobody was found out. What was in the purse has come back to the vault.',
     'folded' => 'There is no more {gang} to write about. Your agent has been paid.',
 ],
 // what a resident says when they ask to be let in. Honest ones and the other kind say the same

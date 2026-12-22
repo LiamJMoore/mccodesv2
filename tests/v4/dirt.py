@@ -603,6 +603,108 @@ with Server(PORT) as srv:
     sheet()
     sql(f"UPDATE users SET laston=UNIX_TIMESTAMP() WHERE userid={C}")
 
+    # ---- somebody's account is deleted, at every stage and on either side: nobody pays, the print goes, and the clock runs on for the others
+    X, Y = 9901, 9902
+    sql(f"UPDATE settings SET conf_value=FLOOR(UNIX_TIMESTAMP()/3600) WHERE conf_name='engine_dirt_hour'")
+
+    def somebody(u):
+        sql(f"DELETE FROM users WHERE userid={u}")
+        sql(f"SET SESSION sql_mode=''; INSERT INTO users (userid, username, login_name, level, user_level, money, maxenergy, energy, maxbrave, brave, location, laston, email, display_pic, signedup) VALUES ({u}, 'Gone{u}', 'gone{u}', 20, 1, 50000, 100, 100, 50, 50, 1, UNIX_TIMESTAMP(), 'none{u}@example.invalid', '', 1)")
+
+    def ask_row(d, holder, target, **k):
+        f = dict(dict(dirt=d, holder=holder, target=target, npc="''", want="'money'", step=1, sum=500, line=0, hide=1, clues=1, state="'open'", sent=1, seen=1, due=2), **k)
+        sql(f"INSERT INTO v4_dirt_asks ({', '.join('`' + x + '`' for x in f)}) VALUES ({', '.join(str(v) for v in f.values())})")
+        return num("SELECT MAX(id) FROM v4_dirt_asks")
+
+    def faults():
+        return num("SELECT COALESCE(SUM(times),0) FROM v4_faults WHERE what LIKE 'The darkroom%'")
+
+    def clean():
+        rested()
+        sql("DELETE FROM v4_dirt_asks")
+        sql("DELETE FROM v4_dirt WHERE target > 0 OR deed = 'folk'")
+        sql(f"UPDATE users SET laston=UNIX_TIMESTAMP(), jail=0, hospital=0 WHERE userid IN ({A},{B},{C})")
+
+    def clock():
+        """the clock, on somebody's page: the page is whole, and nobody has a line about money"""
+        sql("UPDATE settings SET conf_value='0' WHERE conf_name='engine_dirt_due'")
+        c, _, body = p1.get("/index.php")
+        return c == 200 and not broken(body) and "lights went out" not in body
+    stages = {"open": ("out", dict(due=1)), "open, not due": ("out", dict(due="UNIX_TIMESTAMP()+90000")), "a favour under way": ("out", dict(state="'doing'", want="'noise'", need=12, due=1)), "held": ("held", None), "on the counter": ("sale", None), "in the paper": ("paper", None)}
+    f0, wrong = faults(), []
+    for stage, (st, k) in stages.items():
+        for side in ("target", "holder"):
+            clean()
+            somebody(X)
+            t, o = (X, A) if side == "target" else (B, X)
+            d = print_of(t, o, state=st, price=700 if st == "sale" else 0)
+            a = ask_row(d, o, t, **k) if k else 0
+            after = ask_row(print_of(C, B, state="out"), B, C)              # somebody else's, due after it
+            m = [money(u) for u in (A, B, C)]
+            sql(f"DELETE FROM users WHERE userid={X}")
+            held = [s.get("/dirt.php")[2] for s in (p1, p2)]
+            fine = clock()
+            got = (fine, not any(broken(x) or "lights went out" in x for x in held), one(f"SELECT state FROM v4_dirt WHERE id={d}"), state(a) if a else None, state(after), [money(u) for u in (A, B, C)] == m)
+            if got != (True, True, "paper" if st == "paper" else "void", "void" if a else None, "refused", True):
+                wrong.append((stage, side, got))
+    check(not wrong and faults() == f0, "either one deleted, at every stage: the page is whole, the print goes, nobody pays, and the next demand is settled", (wrong, faults() - f0))
+    # a character who is thinking, about somebody who has gone; a resident who has gone; one that a character holds
+    clean()
+    d = [print_of(0, X, deed="soul", who="con", state="out"), print_of(0, A, deed="folk", who="r9902", state="out"), print_of(X, 0)]
+    a = [ask_row(d[0], X, 0, state="'wait'"), ask_row(d[1], A, 0, state="'wait'")]
+    m = money(A)
+    fine = clock()
+    check(fine and [state(x) for x in a] == ["void"] * 2 and num(f"SELECT COUNT(*) FROM v4_dirt WHERE id IN ({d[0]},{d[1]},{d[2]}) AND state='void'") == 3 and money(A) == m, "and with a character or a resident on the other side", [state(x) for x in a])
+    # answered before the clock comes round
+    wrong = []
+    for do in ("yes", "no", "ask", "steal", "square", "report"):
+        clean()
+        d = print_of(B, X, state="out")
+        a, m = ask_row(d, X, B, due="UNIX_TIMESTAMP()+90000"), money(B)
+        body = post(p2, "/dirt.php", do=do, a=a, what="who", hide=1)
+        if "left town" not in body or state(a) != "void" or money(B) != m or one(f"SELECT state FROM v4_dirt WHERE id={d}") != "void":
+            wrong.append((do, state(a), said(body)))
+    clean()
+    d = print_of(X, C, state="sale", price=700)
+    m = money(A)
+    body = p1.get("/dirt.php")[2]
+    post(p1, "/dirt.php", do="counter", p=d)
+    check(not wrong and money(A) == m and num(f"SELECT holder FROM v4_dirt WHERE id={d}") == C, "an answer to somebody who has gone costs nothing and ends it, and a picture of them is not sold", wrong)
+    # deleted by staff, on the page they do it on
+    clean()
+    somebody(Y)
+    a = ask_row(print_of(Y, A, state="out"), A, Y, due=1)
+    tok = lambda body: (re.findall(r"name='verf' value='([^']+)'", body) or ["x"])[-1]
+    body = boss.get(f"/staff_users.php?action=deluser&XID={Y}")[2]
+    body = boss.get("/staff_users.php?action=deluser&step=2", {"user": Y, "verf": tok(body)})[2]
+    boss.get("/staff_users.php?action=deluser&step=3", {"userid": Y, "yesorno": "Yes", "verf": tok(body)})
+    check(num(f"SELECT COUNT(*) FROM users WHERE userid={Y}") == 0 and clock() and state(a) == "void", "deleted on the staff page, and the city goes on", state(a))
+    # a row that is simply broken: contained, written down, put off, and the rest goes on
+    clean()
+    f0 = faults()
+    bad = ask_row(99999999, A, 0, state="'wait'", due=1)
+    good = ask_row(print_of(C, B, state="out"), B, C)
+    sql(f"REPLACE INTO v4_funny (userid,hand,quality,cut_at,city,run_n,run_at,run_due,told) VALUES ({X},'abel',70,1,1,9,1,2,0), ({A},'abel',70,1,1,9,1,2,0)")
+    e = num(f"SELECT COUNT(*) FROM events WHERE evUSER={A} AND evTEXT LIKE 'The ink has dried%'")
+    fine = clock()
+    check(fine and state(good) == "refused" and state(bad) == "wait" and num(f"SELECT due > UNIX_TIMESTAMP()+3000 FROM v4_dirt_asks WHERE id={bad}") == 1 and faults() == f0 + 1, "one bad row takes no page down and holds nobody else up: it is written down for staff and put off for an hour", (fine, state(good), state(bad), faults() - f0))
+    check(num(f"SELECT COUNT(*) FROM events WHERE evUSER={A} AND evTEXT LIKE 'The ink has dried%'") == e + 1 and num(f"SELECT COUNT(*) FROM events WHERE evUSER={X} AND evTEXT LIKE 'The ink%'") == 0 and num("SELECT COUNT(*) FROM v4_funny WHERE told=0") == 0, "funny.php's clock too: the ink of somebody who has gone dries unremarked, and the next is told")
+    check(num("SELECT conf_value > UNIX_TIMESTAMP() FROM settings WHERE conf_name='engine_dirt_due'"), "and the clock is set for the next thing")
+    # the odd note: one shopper's row is broken, the other still gets theirs
+    sql("DELETE FROM itembuylogs")
+    sql(f"INSERT INTO itembuylogs (ibUSER, ibITEM, ibTOTALPRICE, ibQTY, ibTIME, ibCONTENT) VALUES ({A},1,1,1,UNIX_TIMESTAMP(),''), ({B},1,1,1,UNIX_TIMESTAMP(),''), ({X},1,1,1,UNIX_TIMESTAMP(),'')")
+    sql(f"REPLACE INTO v4_funny (userid,hand,strays,stray_day) VALUES ({A},'','5','2000-01-01'), ({B},'','[]','2000-01-01')")
+    sql("REPLACE INTO v4_funny_city (city,about,at) VALUES (1,9000,UNIX_TIMESTAMP())")
+    sql("INSERT INTO settings (conf_name, conf_value) VALUES ('engine_funny_odds', '100')")
+    sql("UPDATE settings SET conf_value='1' WHERE conf_name='engine_dirt_hour'")
+    f0 = faults()
+    fine = clock()
+    check(fine and num(f"SELECT JSON_LENGTH(strays) FROM v4_funny WHERE userid={B}") == 1 and faults() == f0 + 1, "a shopper whose row is broken does not keep the next from their change", (fine, one(f"SELECT strays FROM v4_funny WHERE userid={B}"), faults() - f0))
+    sql("DELETE FROM v4_faults WHERE what LIKE 'The darkroom%dirt_npc(): Argument%' OR what LIKE 'The darkroom%count(): Argument%'")      # the two made here on purpose; tests/run.py looks for any other
+    sql("DELETE FROM settings WHERE conf_name='engine_funny_odds'")
+    sql("DELETE FROM v4_funny")
+    clean()
+
     # ---- the switch
     d, a, _ = demand("money1")
     sql(f"UPDATE v4_dirt_asks SET sent=1, due=1, seen=1 WHERE id={a}")
@@ -618,7 +720,7 @@ with Server(PORT) as srv:
 # ---- every deed of a player, done and looked for
 out = subprocess.run(["php", os.path.join(ROOT, "tests/v4/dirt_deeds.php"), str(B), str(A), str(C)], capture_output=True, text=True)
 print(out.stdout.rstrip())
-check(out.returncode == 0 and out.stdout.count("ok  ") == 13, "all twelve deeds can be seen, by the right people", (out.stdout + out.stderr)[-400:])
+check(out.returncode == 0 and out.stdout.count("ok  ") == 17, "all thirteen deeds can be seen, by the right people, and a truce reaches as far as it should", (out.stdout + out.stderr)[-400:])
 
 print("\n" + ("All good." if not failed else f"{failed} failed."))
 sys.exit(1 if failed else 0)

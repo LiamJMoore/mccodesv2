@@ -162,14 +162,23 @@ function dirt_reply(int $userid, int $id, callable $work, array $states = ['open
     if ($first === null || $first['target'] !== $userid) {
         return 'There is nothing like that on your mat.';
     }
-    return dirt_do($userid, function (array $u, array $me, array &$later, array $rows) use ($id, $work, $states): array|string {
+    $gone = false;
+    $out = dirt_do($userid, function (array $u, array $me, array &$later, array $rows) use ($id, $work, $states, &$gone): array|string {
         $a = dirt_ask_get($id, true);
         $d = dirt_get($a['dirt'], true);
+        $gone = $a['holder'] > 0 && !isset($rows[$a['holder']]);
+        if ($gone) {
+            return 'Whoever sent it has left town, and nobody is waiting for an answer. It is over, and it costs you nothing.';
+        }
         if (!in_array($a['state'], $states, true) || $d['state'] !== 'out') {
             return 'That is settled already.';
         }
         return $work($u, $a, $d, $later, $rows, $me);
     }, [$first['holder']]);
+    if ($gone) {
+        dirt_void($first['dirt']);
+    }
+    return $out;
 }
 
 /** End a demand and the print with it, and tell whoever is waiting. $tell is safe HTML, or ''. */
@@ -394,6 +403,45 @@ function dirt_due(int $at): void
     $set['engine_dirt_due'] = min($at, (int)($set['engine_dirt_due'] ?? $at));
 }
 
+/**
+ * Do a piece of the clock's work without its trouble becoming that of whoever's page this is, or of the piece after it. A fault is
+ * undone, and written down where staff see it (staff_health.php). True if it was done, false if it broke, null if somebody else had the row.
+ */
+function dirt_quietly(callable $do): ?bool
+{
+    $was = $GLOBALS['mcc_db_throw'] ?? false;
+    $GLOBALS['mcc_db_throw'] = true;
+    set_error_handler(static function (int $no, string $what, string $file = '', int $line = 0): bool {
+        if (in_array($no, [E_WARNING, E_RECOVERABLE_ERROR, E_USER_ERROR, E_USER_WARNING], true) && (error_reporting() & $no) !== 0 && !mcc_is_legacy_notice($what)) {
+            throw new ErrorException($what, 0, $no, $file, $line);
+        }
+        return true;
+    });
+    try {
+        $do();
+        return true;
+    } catch (Throwable $e) {
+        if (preg_match('/^(1205|1213)\b/', $e->getMessage()) === 1) {
+            return null;
+        }
+        error_note('The darkroom\'s clock: ' . get_class($e) . ': ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), error_trace($e->getTrace()));
+        return false;
+    } finally {
+        restore_error_handler();
+        $GLOBALS['mcc_db_throw'] = $was;
+    }
+}
+
+/** Everything that hangs on somebody whose account is gone, whether they are in the picture or hold it: nobody pays, and the print goes. */
+function dirt_orphans(): void
+{
+    global $db;
+    foreach ($db->all("SELECT `d`.`id` FROM `v4_dirt` AS `d` LEFT JOIN `users` AS `t` ON `t`.`userid` = IF(`d`.`target` > 0, `d`.`target`, CAST(SUBSTRING(`d`.`who`, 2) AS UNSIGNED)) LEFT JOIN `users` AS `h` ON `h`.`userid` = `d`.`holder`
+        WHERE `d`.`state` IN ('held', 'out', 'sale') AND (((`d`.`target` > 0 OR `d`.`deed` = 'folk') AND `t`.`userid` IS NULL) OR (`d`.`holder` > 0 AND `h`.`userid` IS NULL)) LIMIT 50") as $r) {
+        dirt_void((int)$r['id']);
+    }
+}
+
 /** Percent, that somebody computer-run pays. */
 function dirt_npc_odds(array $d, int $step): int
 {
@@ -492,34 +540,37 @@ function dirt_npc_asks(int $now): int
         if ($sent >= 2) {
             break;
         }
-        $done = dirt_do($d['target'], function (array $u, array $me, array &$later) use ($db, $d, $now): array|string {
-            if (dirt_shielded($u, 0) !== null || (int)$u['laston'] < $now - 86400 || $me['squeezed'] > $now - DIRT_EVERY * 86400 || dirt_rested((int)$u['userid'], true) !== null) {
-                return 'Not them.';
-            }
-            if (isset($d['id'])) {
-                $id = $d['id'];
-                $npc = $d['npc'];
-                if ((dirt_get($id, true)['state'] ?? '') !== 'held') {
-                    return 'Gone.';
+        $done = null;
+        dirt_quietly(function () use ($db, $d, $now, &$done): void {
+            $done = dirt_do($d['target'], function (array $u, array $me, array &$later) use ($db, $d, $now): array|string {
+                if (dirt_shielded($u, 0) !== null || (int)$u['laston'] < $now - 86400 || $me['squeezed'] > $now - DIRT_EVERY * 86400 || dirt_rested((int)$u['userid'], true) !== null) {
+                    return 'Not them.';
                 }
-            } else {
-                $there = array_values(array_filter(souls_people(), fn (array $p): bool => (int)$p['city'] === $d['city']));
-                if (!$there) {
-                    return 'Nobody saw.';
+                if (isset($d['id'])) {
+                    $id = $d['id'];
+                    $npc = $d['npc'];
+                    if ((dirt_get($id, true)['state'] ?? '') !== 'held') {
+                        return 'Gone.';
+                    }
+                } else {
+                    $there = array_values(array_filter(souls_people(), fn (array $p): bool => (int)$p['city'] === $d['city']));
+                    if (!$there) {
+                        return 'Nobody saw.';
+                    }
+                    $npc = $there[random_int(0, count($there) - 1)]['id'];
+                    if (!dirt_take(0, $d, 2, $npc)) {
+                        return 'Gone.';
+                    }
+                    $id = (int)$db->value('SELECT `id` FROM `v4_dirt` WHERE `deed` = ? AND `ref` = ? AND `target` = ? AND `who` = ?', [$d['deed'], $d['ref'], $d['target'], '']);
                 }
-                $npc = $there[random_int(0, count($there) - 1)]['id'];
-                if (!dirt_take(0, $d, 2, $npc)) {
-                    return 'Gone.';
-                }
-                $id = (int)$db->value('SELECT `id` FROM `v4_dirt` WHERE `deed` = ? AND `ref` = ? AND `target` = ? AND `who` = ?', [$d['deed'], $d['ref'], $d['target'], '']);
-            }
-            $want = ['money', 'money', 'money', 'noise', 'blame'][random_int(0, 4)];
-            $step = random_int(1, 2);
-            $db->insert('v4_dirt_asks', ['dirt' => $id, 'npc' => $npc, 'target' => $d['target'], 'want' => $want, 'step' => $step, 'sum' => $want === 'money' ? dirt_sum(DIRT_PRICES[$step], (int)$u['level']) : 0,
-                'line' => random_int(0, count(dirt_words('lines')) - 1), 'hide' => random_int(0, 5), 'clues' => 1 << random_int(0, 2), 'sent' => $now, 'due' => $now + DIRT_ANSWER * 3600]);
-            $db->exec("UPDATE `v4_dirt` SET `state` = 'out', `stale` = ? WHERE `id` = ?", [$now + 20 * 86400, $id]);
-            $later[] = fn () => event_add($d['target'], 'There is an envelope on your mat, with a photograph of you in it, and no name. You have at least ' . DIRT_SEEN . " hours to think. <a href='dirt.php'>Open it</a>");
-            return ['ok' => true];
+                $want = ['money', 'money', 'money', 'noise', 'blame'][random_int(0, 4)];
+                $step = random_int(1, 2);
+                $db->insert('v4_dirt_asks', ['dirt' => $id, 'npc' => $npc, 'target' => $d['target'], 'want' => $want, 'step' => $step, 'sum' => $want === 'money' ? dirt_sum(DIRT_PRICES[$step], (int)$u['level']) : 0,
+                    'line' => random_int(0, count(dirt_words('lines')) - 1), 'hide' => random_int(0, 5), 'clues' => 1 << random_int(0, 2), 'sent' => $now, 'due' => $now + DIRT_ANSWER * 3600]);
+                $db->exec("UPDATE `v4_dirt` SET `state` = 'out', `stale` = ? WHERE `id` = ?", [$now + 20 * 86400, $id]);
+                $later[] = fn () => event_add($d['target'], 'There is an envelope on your mat, with a photograph of you in it, and no name. You have at least ' . DIRT_SEEN . " hours to think. <a href='dirt.php'>Open it</a>");
+                return ['ok' => true];
+            });
         });
         $sent += is_array($done) ? 1 : 0;
     }
@@ -543,25 +594,39 @@ function dirt_tick(array $ir, ?int $now = null): string
     }
     $page = $GLOBALS['mcc_ledger_page'] ?? null;
     $GLOBALS['mcc_ledger_page'] = 'dirt.php';                                // whoever's page this happens to be
-    $db->exec("UPDATE `v4_dirt` SET `state` = 'stale', `ended` = ?, `price` = 0 WHERE `state` IN ('held', 'sale') AND `stale` <= ?", [$now, $now]);
-    foreach ($db->all("SELECT `id`, `state` FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait') AND `due` <= ? ORDER BY `due` LIMIT 20", [$now]) as $a) {
-        $a['state'] === 'wait' ? dirt_think((int)$a['id']) : dirt_overdue((int)$a['id']);
-    }
+    dirt_quietly(fn () => $db->exec("UPDATE `v4_dirt` SET `state` = 'stale', `ended` = ?, `price` = 0 WHERE `state` IN ('held', 'sale') AND `stale` <= ?", [$now, $now]));
+    dirt_quietly('dirt_orphans');
+    dirt_quietly(function () use ($db, $now): void {
+        foreach ($db->all("SELECT `id`, `state` FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait') AND `due` <= ? ORDER BY `due` LIMIT 20", [$now]) as $a) {
+            if (dirt_quietly(fn () => $a['state'] === 'wait' ? dirt_think((int)$a['id']) : dirt_overdue((int)$a['id'])) === false) {
+                dirt_ask_set((int)$a['id'], ['due' => $now + 3600]);         // out of the way of the others, and tried again
+            }
+        }
+    });
     $hour = intdiv($now, 3600);
-    if ((int)($set['engine_dirt_hour'] ?? 0) !== $hour && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_dirt_hour' AND `conf_value` <> ?", [(string)$hour, (string)$hour]) === 1) {
-        funny_change($now);
-        dirt_npc_asks($now);
+    dirt_quietly(function () use ($db, $set, $now, $hour): void {
+        if ((int)($set['engine_dirt_hour'] ?? 0) === $hour || $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_dirt_hour' AND `conf_value` <> ?", [(string)$hour, (string)$hour]) !== 1) {
+            return;
+        }
+        dirt_quietly(fn () => funny_change($now));
+        dirt_quietly(fn () => dirt_npc_asks($now));
         if ($hour % 24 === 5) {                                              // once a day: what is long over is forgotten
             $db->exec("DELETE FROM `v4_dirt` WHERE `ended` > 0 AND `ended` < ?", [$now - 45 * 86400]);
             $db->exec("DELETE FROM `v4_dirt_asks` WHERE `ended` > 0 AND `ended` < ?", [$now - 45 * 86400]);
             $db->exec('DELETE FROM `v4_dirt_truces` WHERE `until` < ?', [$now]);
         }
-    }
-    $next = (int)$db->value("SELECT MIN(`due`) FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait')", [], 0);
-    $wet = funny_dry($now);
-    $next = max($now + 1, min($next > 0 ? $next : PHP_INT_MAX, $wet > 0 ? $wet : PHP_INT_MAX, $now - $now % 3600 + 3600 + 137));
-    $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_dirt_due'", [(string)$next]);
-    $set['engine_dirt_due'] = $next;
+    });
+    $wet = 0;
+    dirt_quietly(function () use ($now, &$wet): void {
+        $wet = funny_dry($now);
+    });
+    dirt_quietly(function () use ($db, $now, $wet): void {
+        global $set;
+        $next = (int)$db->value("SELECT MIN(`due`) FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait')", [], 0);
+        $next = max($now + 1, min($next > 0 ? $next : PHP_INT_MAX, $wet > 0 ? $wet : PHP_INT_MAX, $now - $now % 3600 + 3600 + 137));
+        $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_dirt_due'", [(string)$next]);
+        $set['engine_dirt_due'] = $next;
+    });
     $GLOBALS['mcc_ledger_page'] = $page;
     return '';
 }
