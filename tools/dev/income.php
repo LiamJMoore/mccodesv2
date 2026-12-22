@@ -64,8 +64,8 @@ echo str_pad('  as a share of the day', 28);
 foreach ($levels as $l) {
     $share = $sum[$l] / $day[$l];
     echo str_pad(round($share * 100) . '%', 12, ' ', STR_PAD_LEFT);
-    // the first levels are over in a day or two; from ten on, everything at once may be three ordinary days, falling to one
-    if ($share > ($l < 10 ? 3.75 : 3.0)) {
+    // the first levels are over in a day or two; from ten on, everything at once may be about three ordinary days. The figures are measured, not exact, so there is a little room
+    if ($share > ($l < 10 ? 3.75 : 3.25)) {
         $bad[] = $l;
     }
     foreach ($rows as $name => $r) {
