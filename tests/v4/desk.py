@@ -341,6 +341,8 @@ def installer(c):
                 s = Session(srv.base)
                 code, _, page = s.get("/login.php")
                 check(code == 503 and "Not open yet" in page and "installer.php" in page, "a game that is not set up says so, and where to do it", (code, text(page)))
+                code, _, page = s.get("/index.php")
+                check(code == 503 and "Not open yet" in page and "installer.php" in page, "and so does its front door, to somebody not logged in", (code, text(page)))
                 page = s.get("/installer.php")[2]
                 check("The game may write in its own folder" in page and "code=config" in page and "css/installer.css" in page and s.get("/art.php?k=city&id=1")[0] == 200 and "http" not in re.sub(r"<style.*?</style>", "", page), "the first step looks at the server and asks nothing of any other")
                 page = s.get("/installer.php?code=config")[2]

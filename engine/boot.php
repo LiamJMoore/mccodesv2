@@ -78,11 +78,14 @@ ob_start('staff_dress');         // names of staff in plain profile links get th
 set_error_handler('error_php');
 require_once dirname(__DIR__) . '/global_func.php';
 
+if (!is_file(dirname(__DIR__) . '/config.php')) {
+    plain_page(503, 'Not open yet', '<p>This game has not been set up.</p>', is_file(dirname(__DIR__) . '/installer.php') ? [['installer.php', 'Set it up']] : []);
+}
 if ($MCC_BOOT !== 'public') {
     // Not logged in: go to the login page before touching the database.
     $domain = determine_game_urlbase();
     if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] == 0) {
-        header("Location: https://{$domain}/login.php");
+        header('Location: login.php');              // the address they came by, whether or not the host has https
         exit;
     }
     $userid = (int)($_SESSION['userid'] ?? 0);
@@ -90,9 +93,6 @@ if ($MCC_BOOT !== 'public') {
 }
 
 global $_CONFIG;
-if (!is_file(dirname(__DIR__) . '/config.php')) {
-    plain_page(503, 'Not open yet', '<p>This game has not been set up.</p>', is_file(dirname(__DIR__) . '/installer.php') ? [['installer.php', 'Set it up']] : []);
-}
 include dirname(__DIR__) . '/config.php';
 if (!defined('MONO_ON')) {
     define('MONO_ON', 1);
@@ -170,7 +170,7 @@ if ($ir === null) {
     // The account behind this session no longer exists.
     session_unset();
     session_destroy();
-    header("Location: https://{$domain}/login.php");
+    header('Location: login.php');              // the address they came by, whether or not the host has https
     exit;
 }
 $mcc_here = (string)$ir['here_name'];
@@ -185,7 +185,7 @@ if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     session_unset();
     session_destroy();
-    header("Location: https://{$domain}/login.php");
+    header('Location: login.php');              // the address they came by, whether or not the host has https
     exit;
 }
 
@@ -196,7 +196,7 @@ if ($MCC_BOOT === 'staff') {
 } else {
     global $macropage;
     if ($macropage && !$ir['verified'] && $set['validate_on'] == 1) {
-        header("Location: https://{$domain}/macro1.php?refer=$macropage");
+        header("Location: macro1.php?refer=$macropage");
         exit;
     }
 }
