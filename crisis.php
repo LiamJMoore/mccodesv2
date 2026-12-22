@@ -10,13 +10,15 @@ if (isset($_GET['live'])) {
 }
 require_once('globals.php');
 $now = time();
+if ($now >= (int)$set['engine_crisis_due']) {
+    crisis_tick($now);                  // elsewhere this waits until the page has gone; here it is what the page is about
+}
 
 /** The crisis on the wall: the one that is on, or the last there was. */
 $wall = fn (): ?array => $db->row("SELECT `c`.*, (SELECT COUNT(*) FROM `v4_crisis_help` WHERE `crisis` = `c`.`id`) AS `helpers` FROM `v4_crises` AS `c` WHERE `c`.`status` IN ('on', 'over') ORDER BY `c`.`status` = 'on' DESC, `c`.`id` DESC LIMIT 1");
 $state = fn (?array $c, array $fronts): string => $c === null ? '' : "{$c['id']}.{$c['status']}.{$c['phase']}{$c['branch']}." . count(array_filter($fronts, fn (array $f): bool => $f['held_at'] > 0));
 
 if (isset($_GET['live'])) {
-    crisis_clock($ir);
     $c = $wall();
     $fronts = $c === null ? [] : crisis_fronts((int)$c['id'], (int)$c['phase']);
     $out = ['state' => $state($c, $fronts)];

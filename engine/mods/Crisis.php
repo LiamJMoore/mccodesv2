@@ -1037,12 +1037,12 @@ function crisis_tune(int $id, int $hours, int $percent, ?int $now = null): ?stri
 
 // ---------------------------------------------------------------- the rest of the game
 
-/** First in the queue for the skyline's line, only to look at the clock: it never adds a line there itself. */
+/** First in the queue for the skyline's line, only to look at the clock: it never adds a line there itself. Whatever is due is done after the page has gone out, so it is never added to somebody's wait. */
 function crisis_clock(array $ir): string
 {
     global $set;
     if (time() >= (int)($set['engine_crisis_due'] ?? PHP_INT_MAX)) {
-        crisis_tick();
+        register_shutdown_function(crisis_tick(...), null);
     }
     return '';
 }
