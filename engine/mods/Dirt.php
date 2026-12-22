@@ -321,6 +321,10 @@ function dirt_do(int $userid, callable $work, array $also = []): array|string
         sort($ids);
         $rows = array_column($db->all('SELECT `userid`, `username`, `level`, `money`, `location`, `jail`, `hospital`, `energy`, `maxenergy`, `brave`, `maxbrave`, `user_level`, `signedup`, `laston`, `fedjail`, `gang` FROM `users`
             WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY `userid` FOR UPDATE', $ids), null, 'userid');
+        if (!isset($rows[$userid])) {                                        // staff have deleted them. What they left behind is dirt_orphans()'s
+            $out = 'They have left town.';
+            return false;
+        }
         $me = dirt_me($userid, true);
         $out = $work($rows[$userid], $me, $later, $rows);
         $after = $later;
@@ -659,7 +663,7 @@ function dirt_counter_price(array $d, int $level): int
 function dirt_counter_list(int $userid, int $limit = 6): array
 {
     global $db;
-    return array_map('dirt_unpack', $db->all("SELECT `d`.*, `u`.`username` FROM `v4_dirt` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`target` WHERE `d`.`state` = 'sale' AND `d`.`holder` <> ? AND `d`.`stale` > ?
+    return array_map('dirt_unpack', $db->all("SELECT `d`.*, `u`.`username` FROM `v4_dirt` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`target` WHERE `d`.`state` = 'sale' AND `d`.`holder` <> ? AND `d`.`stale` > ? AND (`d`.`target` = 0 OR `u`.`userid` IS NOT NULL) AND EXISTS (SELECT 1 FROM `users` AS `s` WHERE `s`.`userid` = `d`.`holder`)
         ORDER BY (`d`.`target` = ?) DESC, `d`.`id` DESC LIMIT " . max(1, min(20, $limit)), [$userid, time(), $userid]));
 }
 
@@ -672,7 +676,7 @@ function dirt_counter_buy(int $userid, int $id): array|string
         $d = dirt_get($id, true);
         $own = $d !== null && $d['target'] === $userid;
         $why = match (true) {
-            $d === null || $d['state'] !== 'sale' || $d['holder'] !== $seller || $seller === $userid || !isset($rows[$seller]) || $d['stale'] <= time() => 'It has gone from the counter.',
+            $d === null || $d['state'] !== 'sale' || $d['holder'] !== $seller || $seller === $userid || !isset($rows[$seller]) || ($d['target'] > 0 && $db->value('SELECT 1 FROM `users` WHERE `userid` = ?', [$d['target']]) === null) || $d['stale'] <= time() => 'It has gone from the counter.',
             (int)$u['user_level'] > 1 => 'Staff do not trade in this.',
             (int)$u['level'] < DIRT_DOOR => 'The counter does not serve beginners.',
             !$own && $me['prints'] >= 1 => 'One a day, from her or from the counter.',

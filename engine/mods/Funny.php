@@ -468,7 +468,9 @@ function funny_change(int $now): int
     $top = (int)$db->value('SELECT MAX(`ibID`) FROM `itembuylogs`', [], 0);
     foreach ($db->all('SELECT DISTINCT `u`.`userid` FROM `itembuylogs` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`ibUSER` WHERE `l`.`ibID` > ? AND `l`.`ibTIME` > ? AND `u`.`laston` > ? AND `u`.`level` >= ? AND `u`.`user_level` = 1
             AND `u`.`signedup` < ? LIMIT 20', [$top - 400, $now - 7200, $now - 3600, FUNNY_STRAY_LEVEL, $now - DIRT_NEW_DAYS * 86400]) as $r) {
-        $n += random_int(1, 100) <= $odds && funny_stray((int)$r['userid']) ? 1 : 0;
+        dirt_quietly(function () use ($r, $odds, &$n): void {
+            $n += random_int(1, 100) <= $odds && funny_stray((int)$r['userid']) ? 1 : 0;
+        });
     }
     return $n;
 }
@@ -551,10 +553,12 @@ function funny_stray_do(int $userid, int $k, string $do): array|string
 function funny_dry(int $now): int
 {
     global $db;
-    foreach ($db->all('SELECT `userid`, `run_n`, `city` FROM `v4_funny` WHERE `told` = 0 AND `run_due` <= ? LIMIT 40', [$now]) as $r) {
-        if ($db->exec('UPDATE `v4_funny` SET `told` = 1 WHERE `userid` = ? AND `told` = 0', [$r['userid']]) === 1 && (int)$r['run_n'] > 0) {
-            event_add((int)$r['userid'], "The ink has dried in " . e(city_name((int)$r['city'])) . ". Your run of {$r['run_n']} is ready. <a href='funny.php'>Take it down</a>");
-        }
+    foreach ($db->all('SELECT `f`.`userid`, `f`.`run_n`, `f`.`city`, `u`.`userid` AS `here` FROM `v4_funny` AS `f` LEFT JOIN `users` AS `u` ON `u`.`userid` = `f`.`userid` WHERE `f`.`told` = 0 AND `f`.`run_due` <= ? LIMIT 40', [$now]) as $r) {
+        dirt_quietly(function () use ($db, $r): void {
+            if ($db->exec('UPDATE `v4_funny` SET `told` = 1 WHERE `userid` = ? AND `told` = 0', [$r['userid']]) === 1 && (int)$r['run_n'] > 0 && $r['here'] !== null) {
+                event_add((int)$r['userid'], "The ink has dried in " . e(city_name((int)$r['city'])) . ". Your run of {$r['run_n']} is ready. <a href='funny.php'>Take it down</a>");
+            }
+        });
     }
     return (int)$db->value('SELECT MIN(`run_due`) FROM `v4_funny` WHERE `told` = 0', [], 0);
 }
