@@ -156,7 +156,8 @@ if (isset($jobquery) && $jobquery) {
 }
 $ir = $db->row(
     "SELECT {$mcc_select}, (SELECT `cityname` FROM `cities` WHERE `cityid` = `u`.`location`) AS `here_name`,
-            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`
+            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`,
+            EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = `u`.`userid` AND `due` < UNIX_TIMESTAMP()) AS `owes_late`
      FROM `users` AS `u`
      INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
      {$mcc_join}
@@ -176,7 +177,8 @@ once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
 $mcc_staff = (int)$ir['on_staff'] === 1;
 once("on_staff_{$userid}", fn () => $mcc_staff);
 $mcc_on_staff = $mcc_staff;
-unset($ir['here_name'], $ir['on_staff'], $mcc_here, $mcc_staff);
+$mcc_owes = (int)$ir['owes_late'] === 1;
+unset($ir['here_name'], $ir['on_staff'], $ir['owes_late'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     session_unset();
@@ -212,8 +214,8 @@ if ($mcc_on_staff) {
     $db->exec("INSERT IGNORE INTO `v4_staff_work` (`what`, `by`, `kind`, `at`) VALUES (?, ?, 'back', ?)", ["back:{$userid}:" . date('Ymd'), $userid, time()]);      // for the owner's desk: who came back
 }
 check_level();
-if ($MCC_BOOT === 'player' && function_exists('loan_collect')) {
-    loan_collect($userid);     // does nothing unless this player has a loan past its term
+if ($MCC_BOOT === 'player' && $mcc_owes) {
+    loan_collect($userid);     // a loan past its term; does nothing if they were chased today
 }
 if ($MCC_BOOT === 'player') {
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
