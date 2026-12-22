@@ -73,7 +73,7 @@ function spy_view_asked(array $m, int $now): string
 {
     $left = (int)$m['asked'] + MCC_SPY_ASK_DAYS * 86400 - $now;
     return "<section class='brief'><h4>A quiet job</h4><p>" . e(gang_plain($m['home_name'])) . ' would like you to walk out, in front of everybody, and be taken in by <b>' . e(gang_plain($m['target_name'])) . '</b>. Then you write home about what you see.</p><ul class="terms"><li>'
-        . ((int)$m['purse'] > 0 ? 'There is a purse of <b>' . money_formatter((int)$m['purse']) . '</b>. You are paid out of it for what you write, and more for each day you last, up to ' . MCC_SPY_LONG . '.' : 'There is no purse. They are asking as a favour.') . '</li><li>You get in the usual way: you apply, and somebody there says yes. You have ' . MCC_SPY_DOOR_DAYS . ' days.</li><li>Your own chair is kept for ' . MCC_SPY_KEPT_DAYS . ' days after you come out, with your days in it and your rank.</li><li>If they find you out you are paid nothing, and it can cost you a fine or an hour in hospital. You lose nothing else.</li></ul>'
+        . ((int)$m['purse'] > 0 ? 'There is a purse of <b>' . money_formatter((int)$m['purse']) . '</b>. You are paid out of it for what you write, and more for each day you last, up to ' . MCC_SPY_LONG . '. If your gang closes first you are paid what you have earned, and the rest is shared out with its vault.' : 'There is no purse. They are asking as a favour.') . '</li><li>You get in the usual way: you apply, and somebody there says yes. You have ' . MCC_SPY_DOOR_DAYS . ' days.</li><li>Your own chair is kept for ' . MCC_SPY_KEPT_DAYS . ' days after you come out, with your days in it and your rank.</li><li>If they find you out you are paid nothing, and it can cost you a fine or an hour in hospital. You lose nothing else.</li></ul>'
         . spy_form('yes', "<button class='big'>Walk out</button>") . spy_form('no', "<button class='ghost'>Say no</button>") . "<p class='quiet'>They want an answer within " . ($left < 7200 ? 'the hour or so' : (int)ceil($left / 3600) . ' hours') . '. Nobody is told why you said no.</p></section>';
 }
 
@@ -151,8 +151,8 @@ function spy_view_in(array $m, array $d, int $now): string
 function spy_view_hearing(array $h, ?array $traces, ?int $voted, array $ir): string
 {
     $mine = (int)$h['accused'] === (int)$ir['userid'];
-    $o = "<section class='hearing' id='hearing'><div class='chair'>" . art_face_img((int)$h['accused'], 120) . "<svg viewBox='0 0 160 60' aria-hidden='true'><path d='M4 60C8 28 30 18 58 11L80 26L102 11C130 18 152 28 156 60Z' fill='#2A2320'/><path d='M58 11L80 26L102 11L92 44L80 34L68 44Z' fill='#3A312C'/></svg></div><div><h4>" . ($mine ? 'They have a chair for you' : 'The chairs are out') . '</h4><p><b>' . e($h['caller_name']) . '</b> says that ' . ($mine ? 'you write' : '<b>' . e($h['name']) . '</b> writes') . ' to somebody outside. If the gang agrees: ' . lcfirst(MCC_SPY_SENTENCES[$h['sentence']][1]) . '.</p>';
-    $o .= $h['answer'] !== '' ? '<blockquote>' . e(MCC_SPY_ANSWERS[$h['answer']][1]) . '</blockquote>' : '';
+    $o = "<section class='hearing' id='hearing'><div class='chair'>" . art_face_img((int)$h['accused'], 120) . "<svg viewBox='0 0 160 60' aria-hidden='true'><path d='M4 60C8 28 30 18 58 11L80 26L102 11C130 18 152 28 156 60Z' fill='#2A2320'/><path d='M58 11L80 26L102 11L92 44L80 34L68 44Z' fill='#3A312C'/></svg></div><div><h4>" . ($mine ? 'They have a chair for you' : 'The chairs are out') . '</h4><p><b>' . e($h['caller_name']) . '</b> says that ' . ($mine ? 'you write' : '<b>' . e($h['name']) . '</b> writes') . ' to somebody outside. If the gang agrees: ' . lcfirst((MCC_SPY_SENTENCES[$h['sentence']] ?? MCC_SPY_SENTENCES['door'])[1]) . '.</p>';
+    $o .= isset(MCC_SPY_ANSWERS[$h['answer']]) ? '<blockquote>' . e(MCC_SPY_ANSWERS[$h['answer']][1]) . '</blockquote>' : '';
     $o .= '<p>It is over in <b>' . city_clock((int)$h['ends'] - time(), true) . '</b>, or when everybody has voted. ' . ((int)$h['yes'] + (int)$h['no'] === 0 ? 'Nobody has voted yet.' : (int)$h['yes'] . ' for, ' . (int)$h['no'] . ' against.') . '</p>';
     if ($mine) {
         if ($h['answer'] === '') {
@@ -233,7 +233,7 @@ function spy_view_desk(array $d, int $now): string
     if ($d['past']) {
         $o .= "<h5>Heard before</h5><ul class='past'>";
         foreach ($d['past'] as $h) {
-            $o .= '<li><b>' . e((string)$h['name']) . '</b> <span>' . ['guilty' => 'It was them. They wrote to ' . e(gang_plain($h['sent_by'])), 'wrong' => 'It was not them. Paid ' . money_formatter((int)$h['sum']) . ' for it', 'clear' => 'Let off', 'ran' => 'Did not wait to hear'][$h['state']] . "</span> <small>" . date('j M', (int)$h['ends']) . '</small></li>';
+            $o .= '<li><b>' . e((string)$h['name']) . '</b> <span>' . (['guilty' => 'It was them. They wrote to ' . e(gang_plain($h['sent_by'])), 'wrong' => 'It was not them. Paid ' . money_formatter((int)$h['sum']) . ' for it', 'clear' => 'Let off', 'ran' => 'Did not wait to hear'][$h['state']] ?? '') . "</span> <small>" . date('j M', (int)$h['ends']) . '</small></li>';
         }
         $o .= '</ul>';
     }
@@ -242,6 +242,18 @@ function spy_view_desk(array $d, int $now): string
 
 /* ---- the back office, and Mrs Ambler ---- */
 
+/** The way home for one agent, in the hands of whoever sent them. 'promised': when the two gangs signed that there would be no spies, or null. */
+function spy_view_recall(array $a, int $now): string
+{
+    if ($a['state'] === 'over') {
+        return '';
+    }
+    $asked = $a['state'] === 'asked';
+    $by = (int)($a['promised'] ?? 0) + MCC_PACT_GRACE;
+    return ($a['promised'] === null || $asked ? '' : "<p class='due'>You have signed with these people that there would be no spies. " . ($by > $now ? 'Call this one home before <b>' . date('l H:i', $by) . '</b>. Found out after that, they break the treaty.' : 'If this one is found out now, the treaty is broken, by you.') . '</p>')
+        . spy_form('recall', "<button class='ghost'>" . ($asked ? 'Take it back' : 'Call them home') . '</button><small>' . ($asked ? 'The purse goes back in the vault.' : 'They are home at once, and paid for what they have sent.') . '</small>', ['id' => (int)$a['id']], 'spy-row');
+}
+
 /** For whoever decides on war: who is out, what they wrote, and a way to send somebody. $d: 'agents', 'letters', 'members', 'targets', 'vault', 'powers'. */
 function spy_view_office(array $d, int $now): string
 {
@@ -249,12 +261,14 @@ function spy_view_office(array $d, int $now): string
     foreach ($d['agents'] as $a) {
         $name = e((string)$a['username']);
         $g = e(gang_plain($a['target_name']));
-        $o .= "<article class='agent'>" . art_face_img((int)$a['userid'], 64) . "<div><h5>{$name}, for {$g}</h5><p>" . match ($a['state']) {
+        $o .= "<article class='agent'>" . art_face_img((int)$a['userid'], 64) . "<div><h5>{$name}, for {$g}</h5><p>" . match (in_array($a['how'], ['off', 'lost'], true) ? $a['how'] : $a['state']) {
+            'off' => 'Called off. Nobody went.',
+            'lost' => 'Has left the city, and will not be writing.',
             'asked' => 'Has been asked, and has not answered.',
             'out' => 'Has walked out, and is waiting on their step.',
             'in' => 'Inside for ' . ((int)$a['joined'] > $now - 86400 ? 'less than a day' : spy_day((int)$a['joined'], $now) . ' days') . '. ' . (int)$a['points'] . ' points in what they have sent.',
             default => ['home' => 'Came out, with nobody the wiser.', 'caught' => 'Was found out.', 'stayed' => 'Stayed there.', 'refused' => 'Said no.', 'lapsed' => 'Never got in.', 'ran' => 'Got out by the window.', 'gone' => 'Was thrown out, and does not know why.', 'folded' => 'Came home when there was nothing left there.'][$a['how']] ?? '',
-        } . ((int)$a['purse'] > 0 && $a['state'] !== 'over' ? ' Purse: ' . money_formatter((int)$a['purse']) . '.' : '') . '</p>' . (isset($d['letters'][(int)$a['id']]) ? spy_letters($d['letters'][(int)$a['id']], '', true) : ($a['state'] === 'in' ? "<p class='quiet'>Not a word yet.</p>" : '')) . '</div></article>';
+        } . ((int)$a['purse'] > 0 && $a['state'] !== 'over' ? ' Purse: ' . money_formatter((int)$a['purse']) . '.' : '') . '</p>' . spy_view_recall($a, $now) . (isset($d['letters'][(int)$a['id']]) ? spy_letters($d['letters'][(int)$a['id']], '', true) : ($a['state'] === 'in' ? "<p class='quiet'>Not a word yet.</p>" : '')) . '</div></article>';
     }
     $may = count(array_filter($d['agents'], fn (array $a): bool => $a['state'] !== 'over')) < MCC_SPY_MOST;
     $who = '';
@@ -275,7 +289,7 @@ function spy_view_office(array $d, int $now): string
         $o .= "<p class='quiet'>" . ($who === '' ? 'There is nobody here you could send. It takes somebody of level ' . MCC_SPY_LEVEL . ' or more, without an office.' : 'There is no gang big enough to hide in. It takes ' . MCC_SPY_SIZE . ' members.') . '</p>';
     } else {
         $o .= '<details' . ($d['agents'] ? '' : ' open') . "><summary>Send somebody</summary><p>They leave your gang where everybody can see it, and ask to be let in over there. Only the two of you, and whoever else here decides on war, know why.</p>" . spy_form('ask', "<label>Ask<select name='who' required>{$who}</select></label><label>To go into<select name='target' required>{$at}</select></label>"
-            . (gang_can($d['powers'], 'vault') ? "<label>A purse<input type='text' inputmode='numeric' name='purse' placeholder='0' autocomplete='off' /></label>" : '') . "<button class='big'>Have a quiet word</button><small>The purse leaves the vault now. They are paid out of it for what they write, and the rest comes back.</small>", [], 'send') . '</details>';
+            . (gang_can($d['powers'], 'vault') ? "<label>A purse<input type='text' inputmode='numeric' name='purse' placeholder='0' autocomplete='off' /></label>" : '') . "<button class='big'>Have a quiet word</button><small>The purse leaves the vault now. They are paid out of it for what they write, and the rest comes back. If your gang closes first, the rest is shared out with the vault.</small>", [], 'send') . '</details>';
     }
     return $o . '</section>';
 }

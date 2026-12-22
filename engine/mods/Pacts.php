@@ -15,7 +15,9 @@ declare(strict_types=1);
  * A quiet treaty is in nobody's sight until it ends, is broken, is called on, or a spy finds it.
  *
  * WHO CAN BREAK ONE. Only somebody who may decide on war: racket_refusal() stops an ordinary member at an ally's block, so a
- * bond cannot be lost by one person's temper, or by a spy's. What can be lost is said on the paper: never more than a quarter
+ * bond cannot be lost by one person's temper, or by a spy's: signing 'spies' ends every asking between the two, tells whoever has
+ * somebody in there, and gives them MCC_PACT_GRACE to call them home, which happens at once and needs nobody's leave (spy_recall).
+ * What a spy does cost goes to nobody: the one breach two friends could arrange between them moves no money from one to the other. What can be lost is said on the paper: never more than a quarter
  * of the vault is put up in the first place (MCC_PACT_SHARE), and only the president signs.
  *
  * MONEY. Nothing is made here. A bond, a dowry and a cut are one vault's money until they are the other's, as a war's stake is.
@@ -44,7 +46,7 @@ const MCC_PACT_TERMS = [                   // key => [short name, the clause, th
     'blocks' => ['Hands off the blocks', 'Neither of us leans on a block the other holds.', 'map'],
     'war' => ['No war', 'Neither of us declares war on the other.', 'shield'],
     'arms' => ['Come when called', 'When war is declared on one of us and we call, the other is at war with the same people within {hours} hours.', 'swords'],
-    'spies' => ['No spies', 'Neither of us has a spy found out in the other\'s house.', 'eye'],
+    'spies' => ['No spies', 'Neither of us has a spy found out in the other\'s house. What that costs stays with the city.', 'eye'],
     'cut' => ['A share of the streets', '{payer} pays {payee} {n}% of what the streets bring its vault each Monday.', 'bank'],
 ];
 /** How each gang of residents deals: [name of it, what is said about them, days they like, the bond they want in thousands]. */
@@ -58,10 +60,15 @@ const MCC_PACT_MANNERS = [
 
 /* ---- reading ---- */
 
-/** The terms of a treaty as a list: ['war' => 1, 'arms' => 'def', 'cut' => [10, 'a'], ...]. */
+/** The terms of a treaty as a list: ['war' => 1, 'arms' => 'def', 'cut' => [10, 'a'], ...]. Anything in it that is not a term is not there. */
 function pact_terms(array $p): array
 {
-    return array_intersect_key(json_decode((string)$p['terms'], true) ?: [], MCC_PACT_TERMS);
+    $t = json_decode((string)$p['terms'], true);
+    $t = is_array($t) ? array_intersect_key($t, MCC_PACT_TERMS) : [];
+    if (isset($t['cut']) && !(is_array($t['cut']) && is_int($t['cut'][0] ?? null) && in_array($t['cut'][1] ?? '', ['a', 'b'], true))) {
+        unset($t['cut']);
+    }
+    return $t;
 }
 
 /** The treaty two gangs are in with each other, or null. $lock when it is about to be ended. */
@@ -262,7 +269,7 @@ function pact_sign(int $gang, int $by, int $pact): array
 {
     global $db;
     $from = (int)$db->value('SELECT `a` FROM `v4_pacts` WHERE `id` = ? AND `b` = ?', [$pact, $gang], 0);
-    return gang_act($gang, $by, 'president', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $pact, $from): array {
+    $out = gang_act($gang, $by, 'president', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $pact, $from): array {
         $p = pact_open_offer($pact, $gang, 'b');
         $a = $gangs[$from] ?? gang_refuse('They are not a gang any more.');
         if (spy_hands_off($by, $gang) || spy_hands_off((int)$p['by_a'], $from)) {
@@ -285,14 +292,18 @@ function pact_sign(int $gang, int $by, int $pact): array
         $line = fn (array $x, int $put): string => 'A treaty with ' . gang_link($x) . " is signed, for {$p['length']} days" . ($put > 0 ? ', with ' . money_formatter($put) . ' of ours held by the city' : '') . ". <a href='pacts.php'>Read it</a>";
         gang_log($gang, $line($a, $y));
         gang_log($from, $line($g, $x));
-        if (pact_manner($from) === '' && $people[(int)$a['gangPRESIDENT']] ?? null) {
+        if (pact_manner($from) === '' && isset($people[(int)$a['gangPRESIDENT']])) {
             event_add((int)$a['gangPRESIDENT'], gang_link($g) . " have signed. The treaty is in force. <a href='pacts.php'>Read it</a>");
         }
         if ((int)$p['hidden'] === 0) {
             wire_post('gang', $by, 'signed a treaty with ' . gang_plain($a['gangNAME']) . ' for ' . gang_plain($g['gangNAME']));
         }
-        return ['name' => gang_plain($a['gangNAME']), 'put' => $y];
+        return ['name' => gang_plain($a['gangNAME']), 'put' => $y, 'spies' => isset(pact_terms($p)['spies'])];
     }, array_filter([$from > 0 ? (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$from], 0) : 0]), $from > 0 ? [$from] : []);
+    if ($out['ok'] && $out['spies']) {
+        spy_papers($gang, $from, time() + MCC_PACT_GRACE);
+    }
+    return $out;
 }
 
 /** Turn an offer down, or with $mine take your own back. */
@@ -364,7 +375,7 @@ function pact_break(array $p, string $side, string $term, string $note): int
 {
     $cost = pact_over($p, 'broken', $side, $term, $note);
     [$who, $them] = [gang_plain($p["{$side}_name"]), gang_plain($p[pact_other($side) . '_name'])];
-    $line = '<b>' . e($who) . '</b> broke the treaty with <b>' . e($them) . '</b>: ' . e(lcfirst($note)) . '.' . ($cost > 0 ? ' ' . money_formatter($cost) . ' of their bond has gone to ' . e($them) . '.' : '') . " <a href='pacts.php?gang={$p[$side]}'>It is in the book</a>";
+    $line = '<b>' . e($who) . '</b> broke the treaty with <b>' . e($them) . '</b>: ' . e(lcfirst($note)) . '.' . ($cost > 0 ? ' ' . money_formatter($cost) . ' of their bond ' . ($term === 'spies' ? 'is forfeit, and stays with the city.' : 'has gone to ' . e($them) . '.') : '') . " <a href='pacts.php?gang={$p[$side]}'>It is in the book</a>";
     gang_log((int)$p['a'], $line);
     gang_log((int)$p['b'], $line);
     wire_post('gang', 0, substr($who, 0, 60) . ' broke their treaty with ' . substr($them, 0, 60) . '. ' . $note);
@@ -388,7 +399,7 @@ function pact_over(array $p, string $how, string $side = '', string $term = '', 
     if ($how === 'broken') {
         $fine = intdiv($to[$side] * (int)$p['penalty'], 100);
         $to[$side] -= $fine;
-        $to[pact_other($side)] += $fine;
+        $to[pact_other($side)] += $term === 'spies' ? 0 : $fine;       // over a spy it is forfeit, and goes to neither
     }
     if ($d > 0) {
         $gets = pact_other($payer);
@@ -523,14 +534,15 @@ function pact_leaned(int $userid, int $block): void
     });
 }
 
-/** A hearing has found a spy from one gang in another. If there was a promise about that, it is broken. One who was in there before it was signed has two days to come home. */
+/** A hearing has found a spy from one gang in another. If there was a promise about that, it is broken. One who was in there before it was signed has two days to be called home, and a gang with nobody at its head to call them is let off. */
 function pact_spied(int $home, int $target, string $name): void
 {
     global $db;
-    $db->transaction(function () use ($home, $target, $name): void {
+    $db->transaction(function () use ($db, $home, $target, $name): void {
         gang_lock('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [$home, $target]);
         $p = pact_between($home, $target, true);
-        if ($p !== null && isset(pact_terms($p)['spies']) && (int)$p['signed'] < time() - MCC_PACT_GRACE) {
+        if ($p !== null && isset(pact_terms($p)['spies']) && (int)$p['signed'] < time() - MCC_PACT_GRACE
+            && $db->value('SELECT 1 FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangID` = ?', [$home]) !== null) {
             pact_break($p, pact_side($p, $home), 'spies', "{$name} was found writing home to them");
         }
     });
@@ -607,20 +619,24 @@ function pacts_tick(?int $now = null): void
     $now ??= time();
     $db->exec("UPDATE `v4_pacts` SET `state` = 'over', `how` = 'lapsed', `ended` = ? WHERE `state` = 'offer' AND `offered` < ?", [$now, $now - MCC_PACT_OFFER_DAYS * 86400]);
     foreach ($db->all("SELECT `id`, `pact` FROM `v4_pact_calls` WHERE `state` = 'open' AND `due` <= ? LIMIT 20", [$now]) as $c) {
-        pact_call_due((int)$c['id'], $now);
+        spy_try(fn () => pact_call_due((int)$c['id'], $now));
     }
     foreach ($db->all("SELECT `id` FROM `v4_pacts` WHERE `state` = 'on' AND `week` <> ? AND `terms` LIKE '%\"cut\"%' LIMIT 40", [turf_week($now)]) as $p) {
-        pact_cut((int)$p['id'], $now);
+        spy_try(fn () => pact_cut((int)$p['id'], $now));
     }
     foreach ($db->all("SELECT `id` FROM `v4_pacts` WHERE `state` = 'on' AND `ends` <= ? LIMIT 40", [$now]) as $p) {
-        pact_locked((int)$p['id'], function (array $p) use ($now): void {
+        spy_try(fn () => pact_locked((int)$p['id'], function (array $p) use ($now): void {
             if ((int)$p['ends'] <= $now) {
                 pact_over($p, $p['notice'] !== '' ? 'notice' : 'kept');
             }
-        });
+        }));
+    }
+    // a gang that went without gang_close() cannot hold anybody to anything: the other side has its own back
+    foreach ($db->all("SELECT `p`.`id`, `x`.`gangID` AS `is_a`, `y`.`gangID` AS `is_b` FROM `v4_pacts` AS `p` LEFT JOIN `gangs` AS `x` ON `x`.`gangID` = `p`.`a` LEFT JOIN `gangs` AS `y` ON `y`.`gangID` = `p`.`b` WHERE `p`.`state` = 'on' AND (`x`.`gangID` IS NULL OR `y`.`gangID` IS NULL) LIMIT 20") as $r) {
+        spy_try(fn () => pact_locked((int)$r['id'], fn (array $p): int => pact_over($p, 'folded', $r['is_a'] === null ? 'a' : 'b')));
     }
     if (spy_residents_may()) {
-        pact_residents($now);
+        spy_try(fn () => pact_residents($now));
     }
 }
 

@@ -111,7 +111,11 @@ function spy_stories(int $gang, ?int $now = null): array
     $now ??= time();
     $out = [];
     foreach ($db->all('SELECT * FROM `v4_spy_stories` WHERE `gang` = ? ORDER BY `id` DESC LIMIT 3', [$gang]) as $s) {
-        $t = json_decode((string)$s['told'], true) ?: ['day' => '', 'who' => []];
+        $t = json_decode((string)$s['told'], true);
+        if (!isset(MCC_SPY_BAITS[$s['bait']]) || !is_array($t['who'] ?? null)) {
+            continue;                                                // not something anybody here told
+        }
+        $t += ['day' => ''];
         $ways = [];
         foreach ([0, 1, 2] as $w) {
             $ways[$w] = ['text' => spy_say($s['bait'], $w, (string)$t['day']), 'who' => array_map('intval', array_keys(array_filter($t['who'], fn ($x): bool => (int)$x === $w)))];
@@ -126,7 +130,7 @@ function spy_came_back(array $m, int $story, int $now): void
 {
     global $db;
     $s = $db->row('SELECT * FROM `v4_spy_stories` WHERE `id` = ? FOR UPDATE', [$story]);
-    $who = (json_decode((string)($s['told'] ?? ''), true) ?: ['who' => []])['who'];
+    $who = json_decode((string)($s['told'] ?? ''), true)['who'] ?? [];
     $way = $who[(int)$m['userid']] ?? null;
     if ($way === null || (int)$s['back'] !== -1) {
         return;
@@ -306,7 +310,7 @@ function spy_hearing_settle(int $id, ?int $now = null): string
         }
         $real = (int)$u['user_level'] !== 0;
         $new = $real && ((int)$u['level'] < MCC_SPY_NEW[0] || (int)$u['signedup'] > $now - MCC_SPY_NEW[1]);
-        $sentence = $new ? 'door' : $h['sentence'];
+        $sentence = $new || !isset(MCC_SPY_SENTENCES[$h['sentence']]) ? 'door' : $h['sentence'];
         $sum = 0;
         gang_remove($g, $who);
         spy_end($m, 'caught', $now);
@@ -403,6 +407,7 @@ function spy_recruit(int $now, int $gang = 0): ?int
     $gang = (int)$g['gangID'];
     $again = $db->value("SELECT 1 FROM `v4_spies` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` AND `u`.`user_level` = 0 WHERE `s`.`target` = ? AND `s`.`role` = 'spy' AND (`s`.`live` = 1 OR `s`.`ended` > ?) LIMIT 1", [$gang, $now - 7 * 86400]) !== null;
     $from = !$again && random_int(1, 2) === 1 ? $db->row('SELECT `x`.`gang`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` ORDER BY RAND() LIMIT 1') : null;
+    $from = $from !== null && spy_promised((int)$from['gang'], $gang) ? null : $from;
     $who = $db->row('SELECT `r`.`userid`, `r`.`trade`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_spies` AS `s` WHERE `s`.`userid` = `u`.`userid` AND `s`.`live` = 1) ORDER BY RAND() LIMIT 1');
     if ($who === null) {
         return null;
@@ -421,7 +426,8 @@ function spy_resident_turn(array $m, int $now, ?string $kind = null): void
 {
     global $db;
     $stay = 86400 * (9 + (int)$m['id'] % 8);
-    $go = (int)$m['joined'] + $stay < $now;
+    // the president who sent them may have signed since that there would be no spies, and residents keep to that at once
+    $go = (int)$m['joined'] + $stay < $now || ($m['role'] === 'spy' && spy_promised((int)$m['home'], (int)$m['target']));
     if ($m['role'] === 'spy' && !$go) {
         $told = spy_told((int)$m['id'], $now);
         if ($told !== null && (int)$told['at'] < $now - 3 * 3600) {

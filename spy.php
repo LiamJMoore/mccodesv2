@@ -11,7 +11,7 @@ $now = time();
 
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['yes', 'no', 'out', 'stay', 'home', 'report', 'told', 'ask', 'hire', 'expose', 'plant', 'accuse', 'vote', 'answer'], '', $_POST);
+    $do = in_choice('do', ['yes', 'no', 'out', 'stay', 'home', 'report', 'told', 'ask', 'recall', 'hire', 'expose', 'plant', 'accuse', 'vote', 'answer'], '', $_POST);
     $gang = (int)$ir['gang'];
     $no = fn (string $title, string $why): string => play_outcome('info', $title, e($why));
     if (!verify_csrf_code('spy', in_str('verf', 64, '', $_POST)) || $do === '') {
@@ -56,6 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'ask') {
         $r = spy_ask($gang, $userid, in_int('who', 0, $_POST), in_int('target', 0, $_POST), gang_amount(in_str('purse', 20, '', $_POST)));
         $said = $r['ok'] ? play_outcome('win', 'You have a quiet word', e($r['name']) . ' says they will think about ' . e($r['target']) . '. If they do it, you will know: it will be loud.') : $no('You think better of it', $r['why']);
+    } elseif ($do === 'recall') {
+        $r = spy_recall($gang, $userid, in_int('id', 0, $_POST));
+        $said = !$r['ok'] ? $no('Nobody to call', $r['why']) : ($r['how'] === 'off' ? play_outcome('info', 'Taken back', 'You never said a word, and neither did they.')
+            : play_outcome('win', 'Called home', e($r['name']) . ($r['how'] === 'ran' ? ' comes out by the window, with the chairs already out.' : ' puts down their cup, says goodnight, and does not go back.') . ($r['pay'] > 0 ? ' They are paid ' . money_formatter($r['pay']) . ' out of the purse.' : '') . ($r['home'] ? '' : ' There is no room here for them until somebody makes some.')));
     } elseif ($do === 'hire') {
         $r = spy_hire($userid, in_int('target', 0, $_POST));
         $said = is_string($r) ? $no('Mrs Ambler shakes her head', $r) : play_outcome('win', 'Two dozen envelopes, please', 'She wraps them herself, and writes an address inside the lid. Now get yourself into ' . e($r['target']) . '.');
@@ -89,19 +93,22 @@ $gang = (int)$ir['gang'];
 $m = spy_live($userid);
 $g = $gang > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$gang]) : null;
 if ($m !== null && !($m['state'] === 'in' && (int)$m['target'] === $gang && $g !== null && (int)$g['gangPRESIDENT'] !== $userid)) {
-    $m = spy_sync($m, $now);                                         // not where they were when it was written down
+    $m = spy_try(fn () => spy_sync($m, $now));                                         // not where they were when it was written down
 }
 $powers = $g !== null ? gang_powers($g, $userid) : ['can' => [], 'role' => ''];
 $spying = $m !== null && $m['state'] === 'in';
 $desk = !$spying && $g !== null && gang_can($powers, 'kick');
 $office = !$spying && $g !== null && gang_can($powers, 'war');
-$hearing = $g !== null ? spy_hearing($gang) : null;
+$read = fn (): array => $g !== null ? $db->all('SELECT * FROM `v4_spy_hearings` WHERE `gang` = ? ORDER BY `live` IS NULL, `id` DESC LIMIT ' . ($desk ? 7 : 1), [$gang]) : [];
+$heard = $read();                                                     // the one that is on, if there is one, and the last few for the desk
+$hearing = (int)($heard[0]['live'] ?? 0) === 1 ? $heard[0] : null;
 if ($hearing !== null && (int)$hearing['ends'] <= $now) {
-    spy_hearing_settle((int)$hearing['id'], $now);
+    spy_try(fn () => spy_hearing_settle((int)$hearing['id'], $now));
     $hearing = null;
+    $heard = $read();
 }
 $members = $g !== null && ($desk || $spying || $office) ? spy_members($gang) : [];
-$traces = $g !== null && ($desk || $hearing !== null) ? spy_gang_traces($gang, $now) : [];
+$traces = $g !== null && ($desk || ($hearing !== null && !$spying)) ? spy_gang_traces($gang, $now) : [];
 
 echo "<div class='spy'><h3>Double agents</h3><p class='lede'>" . ($spying ? 'Smile. Pass the salt. Remember what you see.' : 'Somebody leaves one gang, is taken in by another, and writes home.') . '</p>' . $said;
 if ($m !== null && $m['state'] === 'asked') {
@@ -120,12 +127,12 @@ if ($spying) {
         'hot' => $hearing !== null && (int)$hearing['accused'] === $userid, 'blocks' => spy_blocks($gang, $userid)], $now);
 }
 if ($desk) {
-    echo spy_view_desk(['gang' => $gang, 'members' => $members, 'traces' => $traces, 'stories' => spy_stories($gang, $now), 'hearing' => $hearing, 'past' => $db->all('SELECT * FROM `v4_spy_hearings` WHERE `gang` = ? AND `live` IS NULL ORDER BY `id` DESC LIMIT 6', [$gang])], $now);
+    echo spy_view_desk(['gang' => $gang, 'members' => $members, 'traces' => $traces, 'stories' => spy_stories($gang, $now), 'hearing' => $hearing, 'past' => array_slice(array_filter($heard, fn (array $h): bool => $h['live'] === null), 0, 6)], $now);
 }
 $targets = $office || (!$spying && $gang === 0) ? $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `x`.`charter`, COUNT(*) AS `size` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID`
     WHERE `g`.`gangID` <> ? GROUP BY `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `x`.`charter` HAVING `size` >= ? ORDER BY `size` DESC, `g`.`gangID` LIMIT 200', [$gang, MCC_SPY_SIZE]) : [];
 if ($office) {
-    $agents = $db->all("SELECT `s`.*, `u`.`username` FROM `v4_spies` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`home` = ? AND `s`.`role` <> 'plain' AND `s`.`handler` > 0 AND (`s`.`live` = 1 OR `s`.`state` = 'asked' OR `s`.`ended` > ?) ORDER BY `s`.`id` DESC LIMIT 6", [$gang, $now - 14 * 86400]);
+    $agents = $db->all("SELECT `s`.*, COALESCE(`u`.`username`, 'Somebody who is gone') AS `username`, (SELECT MAX(`p`.`signed`) FROM `v4_pacts` AS `p` WHERE `p`.`state` = 'on' AND ((`p`.`a` = `s`.`home` AND `p`.`b` = `s`.`target`) OR (`p`.`b` = `s`.`home` AND `p`.`a` = `s`.`target`)) AND `p`.`terms` LIKE '%\"spies\"%') AS `promised` FROM `v4_spies` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`home` = ? AND `s`.`role` <> 'plain' AND `s`.`handler` > 0 AND (`s`.`live` = 1 OR `s`.`state` = 'asked' OR `s`.`ended` > ?) ORDER BY `s`.`id` DESC LIMIT 6", [$gang, $now - 14 * 86400]);
     $letters = [];
     if ($agents) {
         foreach ($db->all("SELECT `r`.*, (`r`.`kind` = 'pact' AND `p`.`state` = 'on' AND `p`.`hidden` = 1) AS `quiet` FROM `v4_spy_reports` AS `r` LEFT JOIN `v4_pacts` AS `p` ON `r`.`kind` = 'pact' AND `p`.`id` = `r`.`ref` WHERE `r`.`spy` IN (" . implode(', ', array_map(fn (array $a): int => (int)$a['id'], $agents)) . ') ORDER BY `r`.`id` DESC LIMIT 40') as $r) {

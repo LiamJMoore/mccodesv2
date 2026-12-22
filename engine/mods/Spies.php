@@ -17,7 +17,11 @@ declare(strict_types=1);
  * Traces go cold after MCC_SPY_WARM days, so patience is the way to stay. The gang's side is in SpiesDesk.php.
  *
  * A SPY CANNOT TOUCH THE VAULT: gang_act() asks spy_hands_off() before any order that spends or decides, and the refusal is
- * seen by the spy alone. A purse is capped, comes out of the sender's own vault, and what is not earned goes back.
+ * seen by the spy alone. A purse is capped, comes out of the sender's own vault, and what is not earned goes back. If the gang that
+ * put it up closes first, everybody it has out is paid for what they have sent and the rest is shared out with its vault (spy_fold).
+ *
+ * NOBODY IS LEFT OUT THERE. Whoever decides on war can call an agent home at any time, and they are home that minute (spy_recall).
+ * A treaty that says no spies ends every asking between the two gangs when it is signed, and lets neither ask again (spy_papers).
  *
  * MONEY. A point is worth MCC_SPY_POINT percent of a day's work (days_share), twice that after two weeks inside. Played out against
  * a residents' desk, sixty times each: a careful letter a day is 22 points in a fortnight, passing on everything that is said is 41.
@@ -104,10 +108,11 @@ function spy_own_traces(int $spy, ?int $now = null): array
 /** What the points are worth now. $how: 'home' is out in good time, 'gone' was shown the door, 'ran' left with the chairs already out. */
 function spy_worth(array $m, string $how = 'home', ?int $now = null): int
 {
-    if (!in_array($how, ['home', 'folded', 'gone', 'ran'], true) || (int)$m['points'] === 0) {
+    $good = in_array($how, ['home', 'folded', 'orphan'], true);
+    if ((!$good && !in_array($how, ['gone', 'ran'], true)) || (int)$m['points'] === 0) {
         return 0;
     }
-    $long = in_array($how, ['home', 'folded'], true) ? 1 + min(MCC_SPY_LONG, max(0, (($now ?? time()) - (int)$m['joined']) / 86400)) / MCC_SPY_LONG : ($how === 'ran' ? 0.5 : 1);
+    $long = $good ? 1 + min(MCC_SPY_LONG, max(0, (($now ?? time()) - (int)$m['joined']) / 86400)) / MCC_SPY_LONG : ($how === 'ran' ? 0.5 : 1);
     $pay = days_share(MCC_SPY_POINT * (int)$m['points'] * $long, (int)$m['level']);
     return (int)$m['home'] > 0 ? min((int)$m['purse'], $pay) : $pay;
 }
@@ -116,7 +121,7 @@ function spy_worth(array $m, string $how = 'home', ?int $now = null): int
 function spy_hands_off(int $userid, int $gang): bool
 {
     global $db;
-    return $db->value("SELECT 1 FROM `v4_spies` WHERE `userid` = ? AND `target` = ? AND `role` = 'spy' AND ((`live` = 1 AND `state` IN ('out', 'in')) OR (`how` = 'stayed' AND `ended` > ?)) LIMIT 1", [$userid, $gang, time() - MCC_SPY_STRANGER]) !== null;
+    return $db->value("SELECT 1 FROM `v4_spies` WHERE `userid` = ? AND `target` = ? AND `role` = 'spy' AND ((`live` = 1 AND `state` IN ('out', 'in')) OR (`how` IN ('stayed', 'orphan') AND `ended` > ?)) LIMIT 1", [$userid, $gang, time() - MCC_SPY_STRANGER]) !== null;
 }
 
 /* ---- sending somebody ---- */
@@ -125,17 +130,23 @@ function spy_hands_off(int $userid, int $gang): bool
 function spy_busy(int $userid): bool
 {
     global $db;
-    return $db->value("SELECT 1 FROM `v4_spies` WHERE `userid` = ? AND (`live` = 1 OR (`role` = 'spy' AND `how` <> 'refused' AND `ended` > ?)) LIMIT 1", [$userid, time() - MCC_SPY_REST_DAYS * 86400]) !== null;
+    return $db->value("SELECT 1 FROM `v4_spies` WHERE `userid` = ? AND (`live` = 1 OR (`role` = 'spy' AND `how` NOT IN ('refused', 'off') AND `ended` > ?)) LIMIT 1", [$userid, time() - MCC_SPY_REST_DAYS * 86400]) !== null;
 }
 
-/** Why this person cannot go into that gang, or null. $target is its row in gangs, with 'size' and 'inside' (strangers there already). */
+/** Have these two gangs signed that neither spies on the other? */
+function spy_promised(int $a, int $b): bool
+{
+    $p = pact_between($a, $b);
+    return $p !== null && isset(pact_terms($p)['spies']);
+}
+
+/** Why this person cannot go into that gang, or null. $target is spy_target(). How many are in there already is never said, not even by a refusal. */
 function spy_bar(array $who, array $target, bool $busy): ?string
 {
     return match (true) {
         (int)$who['level'] < MCC_SPY_LEVEL => 'It takes level ' . MCC_SPY_LEVEL . ' to keep a straight face that long.',
         $busy => 'You have a job on, or only just had one. A face needs ' . MCC_SPY_REST_DAYS . ' days to be forgotten.',
         (int)$target['size'] < MCC_SPY_SIZE => 'There are not ' . MCC_SPY_SIZE . ' people in that gang. There would be nobody to hide behind.',
-        (int)$target['inside'] >= MCC_SPY_MOST => 'That house has enough strangers in it already.',
         (int)$target['gangPRESIDENT'] > 0 && accounts_shared([(int)$who['userid'], (int)$target['gangPRESIDENT']]) !== [] => 'Not that one. They would know the handwriting.',
         default => null,
     };
@@ -167,9 +178,11 @@ function spy_ask(int $gang, int $by, int $who, int $target, int $purse): array
             gang_refuse('They are honest people, and would tell the first person who asked.');
         }
         // Somebody who is in this gang for another cannot take the job, and must not be given away by a refusal: the asking goes
-        // out as it always does, and comes back as a no some hours later. The same for a face that is still too well remembered.
-        $busy = spy_busy($who);
-        $why = spy_bar($people[$who], spy_target($target) ?? ['size' => 0, 'inside' => 0, 'gangPRESIDENT' => 0], false);
+        // out as it always does, and comes back as a no some hours later. The same for a face that is still too well remembered, and
+        // for a house with enough strangers in it already: whoever asks is not to learn that from us.
+        $there = spy_target($target) ?? ['size' => 0, 'inside' => 0, 'gangPRESIDENT' => 0];
+        $busy = spy_busy($who) || (int)$there['inside'] >= MCC_SPY_MOST;
+        $why = spy_promised($gang, $target) ? 'You have signed that there would be no spies between you. Keep to it, or end it first.' : spy_bar($people[$who], $there, false);
         if ($why !== null) {
             gang_refuse($why);
         }
@@ -237,6 +250,9 @@ function spy_answer(int $userid, bool $yes): array|string
         if ((int)$m['asked'] < time() - MCC_SPY_ASK_DAYS * 86400) {
             return 'That was some days ago. They have thought of something else.';
         }
+        if (spy_promised((int)$m['home'], (int)$m['target'])) {
+            return 'Your gang has signed something since. There are to be no spies between the two of them, so it is off.';
+        }
         $rank = (int)$db->value('SELECT `rank` FROM `v4_gang_posts` WHERE `userid` = ? AND `gang` = ?', [$userid, (int)$m['home']], 0);
         $left = gang_leave((int)$m['home'], $userid);
         if (!$left['ok']) {
@@ -278,6 +294,106 @@ function spy_hire(int $userid, int $target): array|string
     }
 }
 
+/* ---- calling it off ---- */
+
+/** Take back a job nobody has said yes to. $r is its row. The purse is put aside for the vault; spy_refunds() takes it there. */
+function spy_call_off(array $r): bool
+{
+    global $db;
+    if ($r['role'] === 'busy') {                                     // they were never told, and nobody is to know that
+        $done = $db->exec("UPDATE `v4_spies` SET `state` = 'over', `how` = 'off', `ended` = ?, `refund` = `purse` WHERE `id` = ? AND `state` = 'asked'", [time(), (int)$r['id']]) === 1;
+        $done && spy_tell_handler($r, 'off');
+        return $done;
+    }
+    return is_array(spy_act((int)$r['userid'], function (array $me, array $m) use ($r): array|string {
+        if ((int)$m['id'] !== (int)$r['id'] || $m['state'] !== 'asked') {
+            return 'They have answered.';
+        }
+        spy_end($m, 'off');
+        event_add((int)$me['userid'], 'The quiet job is off. Nobody will ask you about it again. Burn the note.');
+        return [];
+    }));
+}
+
+/**
+ * Call an agent home, whatever they are in the middle of: asked, on the step or inside. They are out of there and back in their own
+ * chair at once, paid for what they have sent as if they had walked out themselves. $id is the row in v4_spies.
+ */
+function spy_recall(int $gang, int $by, int $id): array
+{
+    global $db;
+    $over = ['ok' => false, 'why' => 'That is over, or it never was.'];
+    $r = $db->row("SELECT * FROM `v4_spies` WHERE `id` = ? AND `home` = ? AND `role` <> 'plain' AND `handler` > 0 AND `state` <> 'over'", [$id, $gang]);
+    if ($r === null || ($r['state'] !== 'asked' && ($r = spy_sync($r)) === null)) {
+        spy_refunds();
+        return $over;
+    }
+    [$who, $target] = [(int)$r['userid'], (int)$r['target']];
+    $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $by, $id, $r, $who, $target): array {
+        if ($r['state'] === 'asked') {
+            return spy_call_off($r) ? ['how' => 'off', 'name' => (string)($people[$who]['username'] ?? '')] : gang_refuse('They have given their answer.');
+        }
+        $m = $db->row('SELECT * FROM `v4_spies` WHERE `id` = ? AND `live` = 1 FOR UPDATE', [$id]);
+        $me = $people[$who] ?? null;
+        if ($m === null || $me === null || (int)$me['gang'] !== ($m['state'] === 'in' ? $target : 0) || (int)($gangs[$target]['gangPRESIDENT'] ?? 0) === $who) {
+            gang_refuse('They are not where they were. Look again in a minute.');
+        }
+        $how = 'home';
+        if ($m['state'] === 'in') {
+            $how = $db->value('SELECT 1 FROM `v4_spy_hearings` WHERE `gang` = ? AND `live` = 1 AND `accused` = ?', [$target, $who]) !== null ? 'ran' : 'home';
+            $db->exec('UPDATE `gangs` SET `gangVICEPRES` = `gangPRESIDENT` WHERE `gangID` = ? AND `gangVICEPRES` = ?', [$target, $who]);
+            gang_remove($gangs[$target], $who);
+            gang_log($target, gang_player_link($who, $me['username']) . ' left the gang.');
+        }
+        $db->exec('DELETE FROM `applications` WHERE `appUSER` = ? AND `appGANG` = ?', [$who, $target]);
+        $pay = spy_end($m, $how);
+        $home = spy_place($m, ['gang' => 0] + $me);
+        event_add($who, 'You have been called home from ' . e(gang_plain($m['target_name'])) . '. ' . ($pay > 0 ? 'You are paid ' . money_formatter($pay) . '. ' : '') . ($home ? 'Your chair is as you left it.' : "There is no room for it tonight, but <a href='spy.php'>your place is kept</a>."));
+        if ($how === 'home' && (int)$m['handler'] !== $by) {
+            event_add((int)$m['handler'], gang_player_link($who, $me['username']) . ' has been called home from ' . e(gang_plain($m['target_name'])) . ", with nobody the wiser. <a href='spy.php'>The back office</a>");
+        }
+        return ['how' => $how, 'name' => $me['username'], 'pay' => $pay, 'home' => $home];
+    }, [$who, (int)$r['handler']], [$target]);
+    spy_refunds();
+    return $out;
+}
+
+/** Two gangs have signed that there are to be no spies. Nobody who was only asked goes now, and whoever has somebody in there is told how long they have. */
+function spy_papers(int $a, int $b, int $until): void
+{
+    global $db;
+    foreach ($db->all("SELECT * FROM `v4_spies` WHERE ((`home` = ? AND `target` = ?) OR (`home` = ? AND `target` = ?)) AND `state` <> 'over' AND `role` <> 'plain' AND `handler` > 0", [$a, $b, $b, $a]) as $r) {
+        spy_try(function () use ($db, $r, $until): void {
+            if ($r['state'] === 'asked') {
+                spy_call_off($r);
+                return;
+            }
+            foreach (array_unique([(int)$r['handler'], (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [(int)$r['home']], 0)]) as $who) {
+                event_add($who, 'You have signed that there are no spies, and there is still somebody of yours at ' . e(gang_plain($r['target_name'])) . '. Call them home before ' . date('l H:i', $until) . ": found out after that, they break the treaty. <a href='spy.php#agents'>The back office</a>");
+            }
+        });
+    }
+    spy_refunds();
+}
+
+/**
+ * A gang is closing. Whoever it has out is paid for what they have sent and works for nobody from now on; what is left of every
+ * purse is returned for gang_close() to share out with the vault. The gang, its members and its agents are locked.
+ */
+function spy_fold(int $gang): int
+{
+    global $db;
+    foreach ($db->all("SELECT `s`.* FROM `v4_spies` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`home` = ? AND `s`.`live` = 1 AND `s`.`role` = 'spy' AND (`u`.`userid` IS NULL OR `u`.`user_level` <> 0)", [$gang]) as $m) {
+        $asked = $m['state'] === 'asked';
+        $pay = spy_end($m, $asked ? 'off' : 'orphan');
+        event_add((int)$m['userid'], e(gang_plain($m['home_name'])) . ' are no more. ' . ($asked ? 'Nobody is waiting for your answer.' : 'Nobody is waiting for your next letter' . ($pay > 0 ? ', and ' . money_formatter($pay) . ' came in place of a reply' : '') . '.'));
+    }
+    $db->exec("UPDATE `v4_spies` SET `state` = 'over', `how` = 'off', `ended` = ?, `refund` = `purse` WHERE `home` = ? AND `role` = 'busy' AND `state` = 'asked'", [time(), $gang]);
+    $sum = array_sum(array_map('intval', array_column($db->all('SELECT `refund` FROM `v4_spies` WHERE `home` = ? AND `refund` > 0 FOR UPDATE', [$gang]), 'refund')));
+    $db->exec('UPDATE `v4_spies` SET `refund` = 0 WHERE `home` = ? AND `refund` > 0', [$gang]);
+    return $sum;
+}
+
 /* ---- where they are ---- */
 
 /**
@@ -298,7 +414,7 @@ function spy_sync(array $m, ?int $now = null): ?array
         [$state, $target] = [$m['state'], (int)$m['target']];
         $how = '';
         if ($in === -1) {
-            $how = 'folded';
+            $how = 'lost';                                          // there is no such person any more
         } elseif ($state === 'asked') {
             $how = $in !== (int)$m['home'] || (int)$m['asked'] < $now - MCC_SPY_ASK_DAYS * 86400 ? 'refused' : '';
         } elseif ($state === 'out' && $in === $target) {
@@ -337,7 +453,7 @@ function spy_end(array $m, string $how, ?int $now = null): int
     if (!$real && $how === 'lapsed') {
         $db->exec('DELETE FROM `applications` WHERE `appUSER` = ? AND `appGANG` = ?', [(int)$m['userid'], (int)$m['target']]);      // they have stopped waiting for an answer
     }
-    if ($real && $how !== 'home') {
+    if (($real || $how === 'lost') && $how !== 'home') {
         spy_tell_handler($m, $how);
     }
     return $pay;
@@ -351,17 +467,30 @@ function spy_tell_handler(array $m, string $how): void
     }
 }
 
-/** Put what was left of any purse back in the vault it came from. A gang that has closed since has nobody to take it. */
+/** Put what was left of any purse back in the vault it came from. spy_fold() leaves nothing here for a gang that has closed; if there is, it goes to whoever put it up, or else to whoever it was put up for. */
 function spy_refunds(): void
 {
     global $db;
-    foreach ($db->all('SELECT `id`, `home`, `refund` FROM `v4_spies` WHERE `refund` > 0 LIMIT 20') as $r) {
-        $db->transaction(function () use ($db, $r): void {
-            $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [(int)$r['home']]);
-            if ($db->exec('UPDATE `v4_spies` SET `refund` = 0 WHERE `id` = ? AND `refund` = ?', [(int)$r['id'], (int)$r['refund']]) === 1 && vault_give((int)$r['home'], (int)$r['refund']) && $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ?', [(int)$r['home']]) !== null) {
-                gang_log((int)$r['home'], money_formatter((int)$r['refund']) . ' put aside for a private matter went back in the vault.');
+    foreach ($db->all('SELECT `id`, `home`, `refund`, `handler`, `userid`, `home_name` FROM `v4_spies` WHERE `refund` > 0 ORDER BY RAND() LIMIT 20') as $r) {
+        spy_try(fn () => $db->transaction(function () use ($db, $r): void {
+            [$id, $home, $sum] = [(int)$r['id'], (int)$r['home'], (int)$r['refund']];
+            $stands = $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ?', [$home]) !== null;
+            $people = $stands ? [] : gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) AND `user_level` <> 0 ORDER BY `userid` FOR UPDATE', 'userid', [(int)$r['handler'], (int)$r['userid']]);
+            if ($stands && $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$home]) === null) {
+                return;                                              // closed this moment, and it took the money with it
             }
-        });
+            if ($db->exec('UPDATE `v4_spies` SET `refund` = 0 WHERE `id` = ? AND `refund` = ?', [$id, $sum]) !== 1) {
+                return;
+            }
+            if ($stands) {
+                vault_give($home, $sum);
+                gang_log($home, money_formatter($sum) . ' put aside for a private matter went back in the vault.');
+            } elseif ($people) {
+                $to = isset($people[(int)$r['handler']]) ? (int)$r['handler'] : (int)$r['userid'];
+                wallet_give($to, 'money', $sum);
+                event_add($to, money_formatter($sum) . ' that ' . e(gang_plain($r['home_name'])) . ' had put aside for a private matter has come to you. There is no vault left to send it back to.');
+            }
+        }));
     }
 }
 
@@ -703,6 +832,44 @@ function spy_residents_may(): bool
     return isset($set['resident_marks']) && (string)($set['resident_paused'] ?? '0') !== '1';
 }
 
+/**
+ * One piece of the clock's work, or one row's: whatever goes wrong in it is undone and noted, and the next one goes on. Nobody's page
+ * stops for it. Two at once in each other's way: it is done again. Null if it went wrong.
+ */
+function spy_try(callable $do): mixed
+{
+    static $deep = 0;
+    $was = $GLOBALS['mcc_db_throw'] ?? false;
+    $GLOBALS['mcc_db_throw'] = true;
+    set_error_handler(static function (int $no, string $what, string $file = '', int $line = 0): bool {
+        throw new ErrorException($what, 0, $no, $file, $line);
+    }, E_WARNING | E_RECOVERABLE_ERROR | E_USER_ERROR | E_USER_WARNING);
+    $outer = $was && $deep === 0;                                    // somebody else's quiet work: their transaction, and theirs to begin again
+    $deep++;
+    try {
+        for ($n = 1; ; $n++) {
+            try {
+                return $do();
+            } catch (DbDeadlock $e) {
+                if ($outer || $n >= 5) {
+                    throw $e;
+                }
+                usleep(random_int(2000, 20000) * $n);
+            }
+        }
+    } catch (Throwable $e) {
+        if ($outer && $e instanceof DbDeadlock) {
+            throw $e;
+        }
+        error_log('Spies and treaties: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        return null;
+    } finally {
+        $deep--;
+        restore_error_handler();
+        $GLOBALS['mcc_db_throw'] = $was;
+    }
+}
+
 /** Claim a piece of timed work: one request gets it, and the next is due at $next. */
 function spy_claim(string $setting, int $now, int $next): bool
 {
@@ -712,44 +879,53 @@ function spy_claim(string $setting, int $now, int $next): bool
     return $db->exec('UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = ? AND `conf_value` = ?', [(string)$next, $setting, $was]) === 1;
 }
 
+/** What is due for one agent. $r is their row, with 'user_level' and 'theirs' (residents run the gang they are in). */
+function spy_tick_one(array $r, int $now, bool $residents): void
+{
+    global $db;
+    $m = spy_sync($r, $now);
+    if ($m === null || $m['state'] !== 'in') {
+        return;
+    }
+    if ((int)$r['user_level'] === 0) {
+        if ($residents) {
+            spy_resident_turn($m, $now);
+        }
+        return;
+    }
+    if ((int)$m['trace_at'] <= $now && $db->exec('UPDATE `v4_spies` SET `trace_at` = ? WHERE `id` = ? AND `trace_at` = ?', [$now + MCC_SPY_SLIP[1], (int)$m['id'], (int)$m['trace_at']]) === 1) {
+        spy_trace($m, 'slip', $now);
+    }
+    if ((int)$m['talk_at'] <= $now) {
+        spy_talk($m, $now);
+    }
+    if ($r['theirs'] !== null && $residents && (int)$m['desk_at'] <= $now) {
+        spy_resident_desk($m, $now);
+    }
+}
+
 /** Whatever is due among the agents: who got in or fell out, slips, talk, hearings, the residents' side of it. */
 function spies_tick(?int $now = null): void
 {
     global $db;
     $now ??= time();
     $residents = spy_residents_may();
-    foreach ($db->all('SELECT `s`.*, `u`.`user_level`, `u`.`username`, (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `s`.`target`) AS `theirs` FROM `v4_spies` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`live` = 1 ORDER BY `s`.`id` LIMIT 60') as $r) {
-        $m = spy_sync($r, $now);
-        if ($m === null || $m['state'] !== 'in') {
-            continue;
-        }
-        if ((int)$r['user_level'] === 0) {
-            if ($residents) {
-                spy_resident_turn($m, $now);
-            }
-            continue;
-        }
-        if ((int)$m['trace_at'] <= $now && $db->exec('UPDATE `v4_spies` SET `trace_at` = ? WHERE `id` = ? AND `trace_at` = ?', [$now + MCC_SPY_SLIP[1], (int)$m['id'], (int)$m['trace_at']]) === 1) {
-            spy_trace($m, 'slip', $now);
-        }
-        if ((int)$m['talk_at'] <= $now) {
-            spy_talk($m, $now);
-        }
-        if ($r['theirs'] !== null && $residents && (int)$m['desk_at'] <= $now) {
-            spy_resident_desk($m, $now);
-        }
+    foreach ($db->all('SELECT `s`.*, `u`.`user_level`, `u`.`username`, (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `s`.`target`) AS `theirs` FROM `v4_spies` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`live` = 1 ORDER BY RAND() LIMIT 60') as $r) {
+        spy_try(fn () => spy_tick_one($r, $now, $residents));
     }
     foreach ($db->all("SELECT * FROM `v4_spies` WHERE `state` = 'asked' AND `role` = 'busy' AND `asked` + 21600 + (`id` * 7919) % 64800 < ? LIMIT 20", [$now]) as $r) {
-        if ($db->exec("UPDATE `v4_spies` SET `state` = 'over', `how` = 'refused', `ended` = ?, `refund` = `purse` WHERE `id` = ? AND `state` = 'asked'", [$now, (int)$r['id']]) === 1) {
-            spy_tell_handler($r, 'refused');
-        }
+        spy_try(function () use ($db, $r, $now): void {
+            if ($db->exec("UPDATE `v4_spies` SET `state` = 'over', `how` = 'refused', `ended` = ?, `refund` = `purse` WHERE `id` = ? AND `state` = 'asked'", [$now, (int)$r['id']]) === 1) {
+                spy_tell_handler($r, 'refused');
+            }
+        });
     }
-    foreach ($db->all('SELECT `id` FROM `v4_spy_hearings` WHERE `live` = 1 AND `ends` <= ? LIMIT 20', [$now]) as $h) {
-        spy_hearing_settle((int)$h['id'], $now);
+    foreach ($db->all('SELECT `id` FROM `v4_spy_hearings` WHERE `live` = 1 AND `ends` <= ? ORDER BY RAND() LIMIT 20', [$now]) as $h) {
+        spy_try(fn () => spy_hearing_settle((int)$h['id'], $now));
     }
     spy_refunds();
     if ($residents && random_int(1, 12) === 1) {
-        spy_recruit($now);
+        spy_try(fn () => spy_recruit($now));
     }
     if (random_int(1, 50) === 1) {
         $db->exec('DELETE FROM `v4_spy_traces` WHERE `at` < ?', [$now - 30 * 86400]);
@@ -764,9 +940,9 @@ function spies_clock(array $ir): string
     $now = time();
     if (!isset(city_shut()['spies'])) {
         if ((int)($set['engine_spies_due'] ?? PHP_INT_MAX) <= $now && spy_claim('engine_spies_due', $now, $now + 1800)) {
-            spies_tick($now);
+            spy_try(fn () => spies_tick($now));
         } elseif ((int)($set['engine_pacts_due'] ?? PHP_INT_MAX) <= $now && spy_claim('engine_pacts_due', $now, $now + 1800)) {
-            pacts_tick($now);
+            spy_try(fn () => pacts_tick($now));
         }
     }
     return '';
