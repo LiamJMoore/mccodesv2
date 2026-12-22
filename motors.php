@@ -173,13 +173,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $now = time();
 $garage = motors_garage($userid);
 $cars = motors_cars($userid);
+$bays = (int)$garage['bays'] + patron_extra($userid, 'bay');
 $me = $db->row('SELECT `money`, `brave`, `level`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
 $token = request_csrf_code('motors');
 $duels = $db->all("SELECT `d`.*, `a`.`username` AS `from_name`, `b`.`username` AS `to_name` FROM `v4_motor_duels` AS `d` LEFT JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` LEFT JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user`
     WHERE (`d`.`to_user` = ? OR `d`.`from_user` = ?) AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 20", [$userid, $userid]);
 $waiting = count(array_filter($duels, fn ($d) => (int)$d['to_user'] === $userid));
 $tab = fn (string $v, string $words) => "<a href='motors.php?v={$v}'" . ($v === $view ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
-echo "<div class='motors'><h3>The Lock-up</h3><nav class='tabs' aria-label='The Lock-up'>" . $tab('street', 'The street') . $tab('garage', 'Bays <span class="tag">' . count($cars) . " of {$garage['bays']}</span>")
+echo "<div class='motors'><h3>The Lock-up</h3><nav class='tabs' aria-label='The Lock-up'>" . $tab('street', 'The street') . $tab('garage', 'Bays <span class="tag">' . count($cars) . " of {$bays}</span>")
     . $tab('race', 'Race' . ($waiting ? " <span class='tag gold'>{$waiting} new</span>" : '')) . $tab('board', 'Drivers') . '</nav>' . $said;
 
 if ($view === 'street') {
@@ -193,7 +194,7 @@ if ($view === 'street') {
         }
     }
     $left = max(0, MCC_MOTORS_JOBS_A_DAY - (int)$db->value('SELECT COUNT(*) FROM `v4_motor_jobs` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d', $now)]));
-    $full = count($cars) >= (int)$garage['bays'];
+    $full = count($cars) >= $bays;
     echo '<p class="lede">Look at the car, then at the street around it. A <b>quiet</b> job takes time and does no harm; a <b>quick</b> one is over in a minute and leaves marks.</p>'
         . "<dl class='facts'><div><dt>new cars in</dt><dd><time data-left='" . ($slot['ends'] - $now) . "' data-reload>" . motors_clock($slot['ends'] - $now) . "</time></dd></div><div><dt>jobs left today</dt><dd>{$left} of " . MCC_MOTORS_JOBS_A_DAY . "</dd></div><div><dt>your brave</dt><dd>{$me['brave']}</dd></div></dl>";
     if ($full) {
@@ -229,7 +230,7 @@ if ($view === 'garage') {
     $on = $cars[$pick] ?? ($cars ? end($cars) : null);
     echo "<div class='fence'>" . ui_icon('eye', 26) . '<p><b>The fence is after ' . MCC_MOTORS_BODIES[$wants[0]] . ' and ' . MCC_MOTORS_BODIES[$wants[1]] . ' this week.</b> He pays ' . MCC_MOTORS_WANT_PERCENT . "% over for those. His other prices move every day. A car is hot for " . MCC_MOTORS_HOT_HOURS . ' hours, and hot cars go for ' . MCC_MOTORS_HOT_PERCENT . "% less.</p><span class='parts'><b>{$garage['parts']}</b> parts</span></div>";
     echo "<ul class='bays'>";
-    for ($i = 0, $list = array_values($cars); $i < max((int)$garage['bays'], count($list)); $i++) {
+    for ($i = 0, $list = array_values($cars); $i < max($bays, count($list)); $i++) {
         $c = $list[$i] ?? null;
         if ($c === null) {
             echo "<li class='bay empty'><a href='motors.php?v=street'><span>Empty</span><small>Find something to put in it</small></a></li>";
@@ -262,7 +263,7 @@ if ($view === 'garage') {
             echo "<div class='acts'>" . ($fitted ? "<details class='letgo'><summary>Let it go</summary><p class='sub'>The fence pays nothing for fittings. Stripping it gets half of them back.</p><div class='acts'>{$go}</div></details>" : $go)
                 . ($fix > 0 ? $form('<button class="ghost"' . ((int)$me['money'] < $fix ? ' disabled' : '') . '>Mend for ' . money_formatter($fix) . '</button>', ['do' => 'repair']) : '') . '</div>';
             $why = [in_array($body, $wants, true) ? 'He wants one this week' : '', (int)$on['hot_until'] > $now ? 'Hot for another ' . motors_ago((int)$on['hot_until'] - $now) : '', $market >= 105 ? 'A good day for ' . MCC_MOTORS_BODIES[$body] : ($market <= 95 ? 'A poor day for ' . MCC_MOTORS_BODIES[$body] : '')];
-            echo ($why = array_filter($why)) ? '<p class="sub">' . implode('. ', $why) . '.</p></div>' : '</div>';
+            echo (($why = array_filter($why)) ? '<p class="sub">' . implode('. ', $why) . '.</p>' : '') . rush_button('car', (int)$on['id'], (int)$on['hot_until'] - $now, "motors.php?v=garage&car={$on['id']}") . '</div>';
         }
         $cost = motors_fit_cost($on);
         $stock = motors_stats(['engine' => 'stock', 'tyres' => 'stock', 'brakes' => 'stock', 'frame' => 'stock'] + $on)['stats'];
@@ -418,7 +419,7 @@ if ($view === 'board') {
             . "<small class='prize'>{$prize}</small><strong>" . ($d === null ? '' : $d['points']) . '</strong></li>';
     }
     echo "</ol><p class='quiet'>It takes " . MCC_MOTORS_PRIZE_MIN . ' points to be paid.</p>';
-    $rated = $db->all('SELECT `g`.`userid`, `g`.`rating`, `g`.`races`, `g`.`wins`, `u`.`username` FROM `v4_motor_garage` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid` WHERE `g`.`races` >= 5 ORDER BY `g`.`rating` DESC, `g`.`userid` LIMIT 10');
+    $rated = $db->all('SELECT `g`.`userid`, `g`.`rating`, `g`.`races`, `g`.`wins`, `u`.`username` FROM `v4_motor_garage` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid` WHERE `g`.`races` >= 5 AND `u`.`user_level` <> 0 ORDER BY `g`.`rating` DESC, `g`.`userid` LIMIT 10');
     if ($rated) {
         echo "<h4>Best rated</h4><p class='lede'>Everyone starts at 1,000. It moves with every race, more for beating somebody better.</p><ol class='board'>";
         foreach ($rated as $i => $d) {

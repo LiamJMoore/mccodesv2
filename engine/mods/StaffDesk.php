@@ -97,7 +97,7 @@ function staff_do(string $kind, ?array $target, int $amount, string $reason, str
         return staff_carry($kind, $target, $amount, $reason, (int)$userid);
     }
     // the day's giving is added up and the act done under one lock, so two windows cannot both have the last of it
-    if ((int)$db->value('SELECT GET_LOCK(?, 10)', ["mcc_staff_{$userid}"]) !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)), 10)", ["mcc_staff_{$userid}"]) !== 1) {
         return 'The game is busy. Try again.';
     }
     try {
@@ -106,7 +106,7 @@ function staff_do(string $kind, ?array $target, int $amount, string $reason, str
         }
         return staff_ask($kind, $target, $amount, $reason, $evidence);
     } finally {
-        $db->run('SELECT RELEASE_LOCK(?)', ["mcc_staff_{$userid}"]);
+        $db->run("SELECT RELEASE_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)))", ["mcc_staff_{$userid}"]);
     }
 }
 

@@ -47,7 +47,7 @@ function heat_at(array $row, int $now): float
     return max(0.0, (int)$row['points'] / 100 - ($low * MCC_HEAT_LOW_TIMES + $rest) * MCC_HEAT_FADE / 3600);
 }
 
-/** What the shell shows: ['points', 'level', 'low' => until or 0, 'boons' => [key => until], 'chase' => row or null, 'unread', 'row']. One query, kept. */
+/** What the shell shows: ['points', 'level', 'low' => until or 0, 'boons' => [key => until], 'chase' => row or null, 'law' => how they stand with it (Law.php), 'unread', 'row']. One query, kept. */
 function heat_facts(int $userid): array
 {
     global $db;
@@ -56,12 +56,14 @@ function heat_facts(int $userid): array
     }
     $now = time();
     $r = $db->row("SELECT `h`.*, `c`.`id` AS `chase`, `c`.`touched`, `c`.`why`, (SELECT COUNT(*) FROM `v4_phone_msgs` WHERE `userid` = ? AND `seen` = 0 AND `at` <= ?) AS `unread`,
-                   EXISTS (SELECT 1 FROM `v4_phone_contacts` WHERE `userid` = ?) AS `known`
-                   FROM (SELECT ? AS `me`) AS `m` LEFT JOIN `v4_heat` AS `h` ON `h`.`userid` = `m`.`me` LEFT JOIN `v4_chases` AS `c` ON `c`.`userid` = `m`.`me` AND `c`.`state` = 'on' LIMIT 1", [$userid, $now, $userid, $userid]);
+                   EXISTS (SELECT 1 FROM `v4_phone_contacts` WHERE `userid` = ?) AS `known`, `l`.`state` AS `law_state`, `l`.`next` AS `law_next`, `l`.`seen` AS `law_seen`, `l`.`rap`, `l`.`terms`, `l`.`terms_until`, `l`.`grass_until`, `l`.`retained_until`
+                   FROM (SELECT ? AS `me`) AS `m` LEFT JOIN `v4_law` AS `l` ON `l`.`userid` = `m`.`me` LEFT JOIN `v4_heat` AS `h` ON `h`.`userid` = `m`.`me` LEFT JOIN `v4_chases` AS `c` ON `c`.`userid` = `m`.`me` AND `c`.`state` = 'on' LIMIT 1", [$userid, $now, $userid, $userid]);
     $points = $r['at'] === null ? 0.0 : heat_at($r, $now);
     return $GLOBALS['mcc_heat'][$userid] = ['points' => $points, 'level' => heat_level($points), 'low' => (int)$r['low_until'] > $now ? (int)$r['low_until'] : 0,
         'boons' => array_filter(json_decode((string)$r['boons'], true) ?: [], fn ($until): bool => $until > $now),
         'chase' => $r['chase'] === null ? null : ['id' => (int)$r['chase'], 'touched' => (int)$r['touched'], 'why' => (string)$r['why']],
+        'law' => ['state' => (string)$r['law_state'], 'next' => (int)$r['law_next'], 'seen' => $r['law_state'] === null || (int)$r['law_seen'] === 1, 'rap' => json_decode((string)$r['rap'], true) ?: [], 'terms' => json_decode((string)$r['terms'], true) ?: [],
+            'terms_until' => (int)$r['terms_until'], 'grass_until' => (int)$r['grass_until'], 'retained_until' => (int)$r['retained_until']],
         'unread' => (int)$r['unread'] + ((int)$r['known'] === 0 ? 1 : 0), 'row' => $r];      // somebody with no contacts yet has Dot waiting on the line
 }
 
@@ -126,6 +128,7 @@ function heat_add(int $userid, int $points, string $why): int
     if (heat_level($after) === 5 && heat_level($before) < 5) {
         wire_post('crime', $userid, 'is wanted on every street in the city');
     }
+    law_heat($userid, heat_level($after), $points, $why);
     chase_maybe($userid, heat_level($after), $why);
     return heat_level($after);
 }
@@ -142,6 +145,7 @@ function heat_crime(int $userid, array $crime, string $result): void
 {
     global $db;
     if ($result === 'jail') {
+        law_arrest($userid, heat_facts($userid)['level'], 'were caught at it: ' . $crime['crimeNAME'], false);
         heat_cool($userid, MCC_HEAT_JAIL);
     } elseif ($result === 'win' || $result === 'fail') {
         $full = max(1, (int)$db->value('SELECT `maxbrave` FROM `users` WHERE `userid` = ?', [$userid], 1));
@@ -258,10 +262,17 @@ function heat_call(int $userid): string
         }
         $f = heat_facts($userid);
     }
-    $out = '';
+    static $ticked = false;
+    if (!$ticked && $f['law']['next'] > 0 && $f['law']['next'] <= time()) {
+        $ticked = true;
+        law_tick($userid, (int)($GLOBALS['ir']['laston'] ?? 0));       // something in a case, or after one, has come due
+        player_refresh();
+        $f = heat_facts($userid);
+    }
+    $out = law_call($f['law']);
     if ($f['chase'] !== null && ui_here() !== 'chase.php') {
         $left = max(1, (int)ceil(($f['chase']['touched'] + MCC_CHASE_WAIT - time()) / 60));
-        $out = "<div class='chase-call' role='status'>" . heat_lamp(5, 40) . "<p><b>They are on to you</b><span>Somebody saw. They will be here in " . $left . ($left === 1 ? ' minute' : ' minutes') . ".</span></p><a class='btn' href='chase.php'>Run for it</a></div>";
+        $out .= "<div class='chase-call' role='status'>" . heat_lamp(5, 40) . "<p><b>They are on to you</b><span>Somebody saw. They will be here in " . $left . ($left === 1 ? ' minute' : ' minutes') . ".</span></p><a class='btn' href='chase.php'>Run for it</a></div>";
     }
     return "<!--chase-->{$out}<!--/chase-->";
 }

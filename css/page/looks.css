@@ -1,0 +1,99 @@
+@charset "ISO-8859-1";
+/* looks.php: the studio, the wardrobe and the tailor. The mirror stays in sight; everything else is small pictures of you. */
+.look-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line2)}
+.look-tabs a{display:flex;align-items:center;min-height:44px;padding:0 14px;color:var(--mute);font-weight:600;text-decoration:none;border-radius:var(--r2) var(--r2) 0 0}
+.look-tabs a:hover{color:var(--ink);background:var(--card2)}
+.look-tabs a.on{color:var(--on-gold);background:var(--acc)}
+.marks{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:0 0 18px;padding:12px 16px;background:var(--card2);border-radius:var(--r)}
+.marks ul{margin:0;padding:0;list-style:none}
+.studio{display:grid;grid-template-columns:minmax(280px,420px) minmax(0,1fr);gap:28px;align-items:start}
+.mirror{position:sticky;top:16px}
+.mirror>img{display:block;width:100%;height:auto;border-radius:var(--r);background:var(--card2)}
+.mirror .tall{width:min(100%,46vh);min-width:260px;margin:0 auto}
+.sizes{display:flex;gap:12px;align-items:center;margin:12px 0}
+.sizes p{margin:0;color:var(--mute)}
+.sizes img{flex:none;border-radius:var(--r2)}
+.mirror .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.mirror .do button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;height:auto;margin:0}
+.mirror .chief{flex:1 1 150px;font-size:17px}
+.js .mirror .do .no-js{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.choices details{border-top:1px solid var(--line2)}
+.choices details:last-child{border-bottom:1px solid var(--line2)}
+.choices summary{display:flex;gap:10px;align-items:baseline;min-height:52px;padding:13px 2px;cursor:pointer;font:900 21px/1.2 var(--disp);color:var(--ink)}
+.choices summary small{margin-left:auto;font:500 14px/1.3 var(--body);color:var(--mute);text-align:right}
+.choices summary::before{content:"+";width:16px;color:var(--acc)}
+.choices details[open]>summary::before{content:"\2013"}
+.choices summary::-webkit-details-marker{display:none}
+.choices fieldset{margin:0 0 18px;padding:0;border:0;min-width:0}
+.choices legend{padding:0;margin:0 0 8px;font-weight:600}
+.choices legend small{color:var(--mute);font-weight:400}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px 8px}
+.faces.wide{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.faces label,.swatches label{position:relative;display:block;margin:0;cursor:pointer;font-size:13px;line-height:1.25;color:var(--mute)}
+.faces input,.swatches input{position:absolute;opacity:0;width:100%;height:100%;margin:0;top:0;left:0;cursor:pointer}
+.faces img{display:block;width:100%;height:auto;border-radius:var(--r2);outline:3px solid transparent;outline-offset:-1px;background:var(--card2)}
+.faces .img{display:block;overflow:hidden;border-radius:var(--r2);aspect-ratio:1;outline:3px solid transparent;outline-offset:-1px}
+.faces .img img{outline:0;border-radius:0}
+.faces .low{margin-top:-61%}
+.faces .low.mid{margin-top:-24%}
+.faces label>span:last-child{display:block;padding:5px 2px 0}
+.faces small{display:block;color:var(--mute)}
+.faces input:checked~img,.faces input:checked~.img{outline-color:var(--acc)}
+.faces input:checked~span:last-child{color:var(--ink);font-weight:600}
+.faces input:checked~span:last-child::before,.swatches input:checked~span::before{content:"\2713\00a0";color:var(--acc)}
+.faces input:hover~img,.faces input:hover~.img{outline-color:var(--line2)}
+.faces input:checked:hover~img,.faces input:checked:hover~.img{outline-color:var(--acc)}
+.faces input:focus-visible~img,.faces input:focus-visible~.img,.swatches input:focus-visible~i{outline:3px solid var(--ink)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px 8px}
+.swatches i{display:block;height:44px;border-radius:var(--r2);outline:3px solid transparent;outline-offset:2px}
+.swatches span{display:block;padding:6px 0 0}
+.swatches input:checked~i{outline-color:var(--acc)}
+.swatches input:checked~span{color:var(--ink);font-weight:600}
+.reads{margin-top:14px;padding:14px 16px;background:var(--card2);border-radius:var(--r)}
+.reads h4{margin:0 0 6px}
+.reads p{margin:2px 0 8px}
+.fx{margin:0 0 10px;padding:0;list-style:none}
+.fx .up b{color:var(--good)}.fx .dn b{color:var(--bad)}
+.reads dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0}
+.reads dt{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.reads dd{margin:0;font:900 24px/1.1 var(--disp)}
+.reads .lead dd{color:var(--acc3)}
+.hangers{margin-top:32px}
+.hangers ul{display:flex;flex-wrap:wrap;gap:18px;margin:0 0 14px;padding:0;list-style:none}
+.hangers li{width:140px}
+.hangers li img{display:block;border-radius:var(--r2)}
+.hangers b,.hangers small{display:block;overflow-wrap:anywhere}
+.hangers li button{width:100%;margin-top:6px;padding:0 6px}
+.keep .row,.gift .row{display:flex;gap:8px;max-width:440px}
+.keep input,.gift input{flex:1;min-width:0}
+.wanted{margin-top:26px}
+.wanted summary{min-height:44px;padding:10px 0;cursor:pointer;font:900 21px/1.2 var(--disp)}
+.wanted summary small{font:400 14px var(--body);color:var(--mute)}
+.wanted ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 22px;margin:0;padding:0;list-style:none}
+.wanted li{display:flex;gap:12px;align-items:center}
+.wanted img{flex:none;border-radius:var(--r2)}
+.wanted b,.wanted small{display:block}
+.wanted small{color:var(--mute)}
+.window{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:26px 28px;margin:18px 0 0;padding:0;list-style:none}
+.window li{display:flex;gap:16px;align-items:flex-start}
+.window img{flex:none;width:130px;height:auto;border-radius:var(--r2)}
+.window li>div{min-width:0;flex:1}
+.window h4{margin:0 0 4px;font-size:22px}
+.window p{margin:0 0 8px}
+.window .have{color:var(--good)}
+.gift summary{min-height:40px;padding:9px 0;cursor:pointer;color:var(--acc3)}
+.gift .row{flex-direction:column}
+.gift input{min-height:42px}
+@media(max-width:900px){
+  .page{overflow:visible}                 /* or the mirror would scroll away with the drawers */
+  .studio{display:flex;flex-direction:column;align-items:stretch;gap:16px}
+  .mirror{position:static;display:contents}
+  .mirror>img{position:sticky;top:92px;z-index:3;width:34vw;margin:0 auto;box-shadow:0 0 0 100vmax var(--card);clip-path:inset(-8px calc(13px - 33vw) -8px calc(13px - 33vw))}
+  .mirror .tall{width:34vw;min-width:0}
+  .mirror .sizes{margin:0}
+  .mirror .do{order:5;position:sticky;bottom:64px;z-index:3;margin:0;padding:10px 0;background:var(--card)}
+  .choices{order:4}.reads{order:6}
+  .window{grid-template-columns:minmax(0,1fr)}
+  .look-tabs a{padding:0 10px}
+}

@@ -10,7 +10,8 @@ const MCC_TENT_SHOWN = 8;
 $bots = $db->all('SELECT `cb`.`cb_npcid` AS `id`, MAX(`cb`.`cb_money`) AS `prize`, COALESCE(MAX(`b`.`beaten`), 0) AS `beaten`, COALESCE(MAX(`b`.`mine`), 0) AS `mine`
                   FROM `challengebots` AS `cb` LEFT JOIN (SELECT `npcid`, COUNT(*) AS `beaten`, SUM(`userid` = ?) AS `mine` FROM `challengesbeaten` GROUP BY `npcid`) AS `b` ON `b`.`npcid` = `cb`.`cb_npcid`
                   INNER JOIN `users` AS `u` ON `u`.`userid` = `cb`.`cb_npcid` GROUP BY `cb`.`cb_npcid`, `u`.`level` ORDER BY `u`.`level`, `prize`, `id`', [$userid]);
-$who = fight_fighters(array_merge([$userid], array_column($bots, 'id')));
+$house = array_values(array_diff(array_map('intval', array_column($bots, 'id')), [$userid]));
+$who = fight_fighters([$userid, ...$house], false, $house);          // the house's own fighters own nothing that could help them, so nobody asks
 $me = $who[$userid];
 $bots = array_values(array_filter($bots, fn ($b) => isset($who[(int)$b['id']])));
 if (!$bots) {

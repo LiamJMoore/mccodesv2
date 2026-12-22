@@ -221,8 +221,9 @@ def crystals(s):
     text, _ = act(s, "/crystalshop.php", do="refill", what="brave")
     check("Done." in text and bal("crystals") == 192, "a refill costs its price", text)
     _, _, body = s.get("/store.php")
-    shown = [int(x) for x in re.findall(r"Buy for &pound;(\d+)\.99", body)]
-    check(shown == [2, 7, 14, 39] and "data-play" not in body.split('class="page"')[-1] and "data-left" not in body.split('class="page"')[-1], "the store shows its four prices, hands over to the payment page plainly, and has no clock", shown)
+    shown = [int(x) for x in re.findall(r"<span>crystals</span><strong>&pound;(\d+)\.99", body)]
+    till = re.search(r"<form class='till'.*?</form>", s.get("/store.php?buy=1")[2], re.S).group(0)
+    check(shown == [1, 4, 9, 19, 49] and "data-play" not in till and "data-left" not in body.split('class="page"')[-1], "the store shows its five prices, hands over to the payment page plainly, and has no clock", shown)
 
 
 def ledger(s):
@@ -258,7 +259,7 @@ def pictures(s):
 
 def lean(s):
     print("Every page")
-    for page in ("bank", "cyberbank", "invest", "stocks", "auction", "craft", "stall", "crystalshop", "loanshark", "bounties", "ledger", "store"):
+    for page in ("bank", "cyberbank", "invest", "stocks", "auction", "craft", "stall", "crystalshop", "loanshark", "bounties", "ledger", "store", "purchases"):
         code, _, body = s.get(f"/{page}.php")
         m = re.search(r"(\d+) queries", body)
         n = int(m.group(1)) if m else -1

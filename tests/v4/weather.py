@@ -114,9 +114,9 @@ with Server(port) as srv:
     check("In 36 h</span>" in page and "h=36" not in page, "a poor eye cannot run the chart ahead")
     check("The chart now" in p1.get("/weather.php?h=36"), "nor ask for it by hand")
 
-    art = p1.get("/art.php?k=city&id=1&p=day&w=snow&v=2")
+    art = p1.get("/art.php?k=city&id=1&p=day&x=snow&v=3")
     check("<svg" in art and art != p1.get("/art.php?k=city&id=1&p=day&v=2"), "a skyline is drawn in its weather")
-    check(p1.get("/art.php?k=city&id=1&p=day&w=%3Cscript%3E&v=2") == p1.get("/art.php?k=city&id=1&p=day&v=2"), "an unknown weather draws a plain one")
+    check(p1.get("/art.php?k=city&id=1&p=day&x=%3Cscript%3E&v=3") == p1.get("/art.php?k=city&id=1&p=day&v=2"), "an unknown weather draws a plain one")
 
     # ---- the sums
     r = ask("$now=time();$w=true;$e=weather_eye(0);foreach(range(1,3) as $h){$f=weather_forecast(1,$now+$h*3600-1800,$e,$now);$w=$w&&$f['sure']===100&&$f['key']===weather_at(1,$now+$h*3600-1800)['key'];}"

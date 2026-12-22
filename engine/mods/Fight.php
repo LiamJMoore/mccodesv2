@@ -48,21 +48,33 @@ function fight_odds(array $a, array $d, string $move, string $slot, int $edge, s
 {
     $m = MCC_FIGHT_MOVES[$move];
     $second = $slot === 'secondary';
+    $w = $a['weapons'][$slot][2] ?? [];          // what this very piece does, if it has papers (engine/mods/Arms.php); a plain weapon has nothing here
+    $jam = (float)($w['jam'] ?? 0);
     $crit = $move === 'aim' ? max(15.0, min(55.0, 15 + 15 * max(0.01, $a['agility']) / max(0.01, $d['agility']))) : (float)MCC_FIGHT_CRIT;
+    $crit = max(1.0, $crit + ($move === 'aim' ? ($w['crit'] ?? 0) : 0) - ($d['close'] ?? 0));
     return [
-        'hit' => max(5.0, min(97.0, fight_hit($a, $d) + $m['hit'] + ($second ? MCC_FIGHT_SECOND_HIT : 0) + MCC_FIGHT_EDGE[$edge][1])),
+        'hit' => max(5.0, min(97.0, fight_hit($a, $d) + $m['hit'] + ($second ? MCC_FIGHT_SECOND_HIT : 0) + MCC_FIGHT_EDGE[$edge][1] + ($w['hit'] ?? 0) + ($a['step'] ?? 0) - ($d['cover'] ?? 0))) * (1 - $jam / 100),
+        'jam' => $jam,
         'crit' => $crit,
-        'raw' => $a['weapons'][$slot][1] * ($second ? MCC_FIGHT_SECOND_DAMAGE : 1) * max(0.01, $a['strength']) / (max(0.01, $d['guard']) / 1.5),
-        'armour' => (float)$d['armour'],
-        'after' => $m['damage'] * MCC_FIGHT_EDGE[$edge][0] * MCC_FIGHT_MOVES[$answer]['taken'] * (100 + $a['damage_bonus']) / (100 + $d['guard_bonus']),
+        'double' => MCC_FIGHT_CRIT_DAMAGE * ($d['thick'] ?? 1),
+        'guard' => fight_taken($d, 'guard'),
+        'raw' => $a['weapons'][$slot][1] * ($second ? MCC_FIGHT_SECOND_DAMAGE : 1) * max(0.01, $a['strength']) / (max(0.01, $d['guard']) / 1.5) * ($w['dmg'] ?? 1) * ($move === 'heavy' ? ($w['heavy'] ?? 1) * ($d['brace'] ?? 1) : 1),
+        'armour' => (float)$d['armour'] * (1 - ($w['pierce'] ?? 0)),
+        'after' => $m['damage'] * MCC_FIGHT_EDGE[$edge][0] * ($edge > 0 ? ($a['edge'] ?? 1) : 1) * fight_taken($d, $answer) * (100 + $a['damage_bonus']) / (100 + $d['guard_bonus']),
     ];
+}
+
+/** What the other side's hits do to a fighter who is making this move. Somebody dressed for it does better at some of them. */
+function fight_taken(array $d, string $move): float
+{
+    return (float)($d['taken'][$move] ?? MCC_FIGHT_MOVES[$move]['taken']);
 }
 
 /** The damage a hit does. $luck is 0.8 to 1.2. A critical weak spot goes round a guard. */
 function fight_damage(array $odds, float $luck, bool $crit, string $move, string $answer, float $pace): int
 {
     $raw = $odds['raw'] * $luck;
-    $after = $odds['after'] * ($crit ? MCC_FIGHT_CRIT_DAMAGE : 1) / ($crit && $move === 'aim' && $answer === 'guard' ? MCC_FIGHT_MOVES['guard']['taken'] : 1);
+    $after = $odds['after'] * ($crit ? $odds['double'] : 1) / ($crit && $move === 'aim' && $answer === 'guard' ? $odds['guard'] : 1);
     return (int)max(1, min(999999999, round(max($raw - $odds['armour'], $raw * MCC_FIGHT_GRAZE, 1) * $after * $pace)));
 }
 
@@ -164,9 +176,12 @@ function fight_swing(array &$f, string $side, string $move, string $slot, string
     $f["{$side}_edge"] = 0;
     if (random_int(1, 10000) > $o['hit'] * 100) {
         $blow['result'] = 'miss';
+        if ($o['jam'] > 0 && random_int(1, 10000) <= $o['jam'] / (100 - $o['hit']) * $o['hit'] / (1 - $o['jam'] / 100) * 100) {
+            $blow['fails'] = $f['kit'][$side]['weapons'][$slot][2]['fails'];     // it would have landed: the weapon is to blame
+        }
         return $blow;
     }
-    $crit = !($spoiled && $move === 'aim') && random_int(1, 10000) <= $o['crit'] * 100;
+    $crit = !($spoiled && $move === 'aim' && empty($f['kit'][$side]['steady'])) && random_int(1, 10000) <= $o['crit'] * 100;
     $blow['result'] = $crit ? 'crit' : 'hit';
     $blow['damage'] = fight_damage($o, random_int(8000, 12000) / 10000, $crit, $move, $answer, (float)$f['pace']);
     $left = max(0, $f["{$other}_hp"] - $blow['damage']);
@@ -190,8 +205,8 @@ function fight_round(array $f, string $move, string $slot): array
 
 // ---- the state
 
-/** What each of these players would bring to a fight, by player number, with the columns the rules about starting one need. */
-function fight_fighters(array $ids, bool $lock = false): array
+/** What each of these players would bring to a fight, by player number, with the columns the rules about starting one need. $house: those known to have no bonuses. */
+function fight_fighters(array $ids, bool $lock = false, array $house = []): array
 {
     global $db;
     $ids = array_values(array_unique(array_map('intval', $ids)));
@@ -220,10 +235,10 @@ function fight_fighters(array $ids, bool $lock = false): array
             'level' => (int)$r['level'], 'strength' => (float)$r['strength'], 'agility' => (float)$r['agility'], 'guard' => (float)$r['guard'], 'max' => max(1, (int)$r['maxhp']),
             'weapons' => $weapons ?: ['fists' => [0, MCC_FIGHT_FISTS]],
             'armour_id' => (int)$r['equip_armor'], 'armour' => (int)($gear[(int)$r['equip_armor']]['armor'] ?? 0),
-            'damage_bonus' => bonus_percent($id, 'fight_damage'), 'guard_bonus' => bonus_percent($id, 'fight_guard'),
+            'damage_bonus' => in_array($id, $house, true) ? 0 : bonus_percent($id, 'fight_damage'), 'guard_bonus' => in_array($id, $house, true) ? 0 : bonus_percent($id, 'fight_guard'),
         ];
     }
-    return $out;
+    return arms_arm($out);                       // and the things among them that have papers are what they are
 }
 
 /** Items by number: name, weapon and armour. Asked for once each in a page load. */
@@ -323,12 +338,13 @@ function fight_start(int $userid, int $target): array|string
             return $why;
         }
         $now = time();
-        $f = ['attacker' => $userid, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0,
-            'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0, 'tell' => '', 'slot' => (string)array_key_first($me['kit']['weapons']), 'pace' => fight_pace($me['kit'], $them['kit']),
+        $f = ['attacker' => $userid, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => (int)($me['kit']['open'] ?? 0),
+            'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => (int)($them['kit']['open'] ?? 0), 'tell' => '', 'slot' => (string)array_key_first($me['kit']['weapons']), 'pace' => fight_pace($me['kit'], $them['kit']),
             'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => [], 'started' => $now, 'acted' => $now];
         $f['tell'] = fight_policy($f);
         $id = $db->insert('v4_fights', ['kit' => json_encode($f['kit']), 'log' => '[]'] + $f);
         $db->exec('UPDATE `users` SET `attacking` = ? WHERE `userid` = ?', [$target, $userid]);
+        arms_use($userid, $two);                 // using a thing wears it: only for whoever started this
         if ($id % 50 === 0) {
             $db->exec('DELETE FROM `v4_fights` WHERE `ended` BETWEEN 1 AND ? LIMIT 500', [$now - MCC_FIGHT_KEEP_DAYS * 86400]);
         }
@@ -429,6 +445,7 @@ function fight_lose(array $f, array $me, array $them): array
     $f['exp'] = fight_take_exp($me, MCC_FIGHT_LOSS_EXP + abs((int)$me['level'] - (int)$them['level']));
     event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.');
     $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
+    look_beaten($f['attacker'], $them['username']);
     $f['respect'] = 0;
     if (fight_at_war((int)$me['gang'], (int)$them['gang'])) {
         $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]);

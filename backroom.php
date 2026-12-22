@@ -110,12 +110,12 @@ $stakes = function (string $game, ?array $g, string $press) use ($level, $today,
         . money_formatter(MCC_BACK_STAKE_MIN) . ' to ' . money_formatter($max) . '</small>', ['id' => (int)($g['id'] ?? 0)], 'br-stake');
 };
 
-echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's, past the coats. The house always has the edge, and it is written on the wall.</p>
+echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's, past the coats. The house always has the edge, and it is written on the wall. <a href='track.php'>There is racing today.</a></p>
 <nav class='tabs' aria-label='Tables'>";
 foreach (['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'book' => 'Your limits'] as $k => $name) {
     echo "<a href='backroom.php?t={$k}'" . ($k === $t ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
-echo "</nav>{$said}";
+echo "<a href='cardroom.php'>Card rooms</a></nav>{$said}";
 
 if ($t === 'jack') {
     $open = $jack !== null && (int)$jack['open'] === 1;
@@ -309,5 +309,5 @@ if ($t === 'jack') {
         . $form('limit', "<label for='limit'>The most I will lose in a day</label><input id='limit' type='text' inputmode='numeric' pattern='[0-9]*' maxlength='9' name='limit' value='" . ($today['own'] ?? '') . "' placeholder='No limit of my own' /><button>Set it</button>", [], 'br-limit')
         . "<p class='quiet'>A lower limit starts now. A higher one, or none, starts tomorrow. Set it to 0 to keep yourself out.</p></section></div>";
 }
-echo '</div>';
+echo "<p class='quiet'>Rather have a house than play against one? <a href='club.php'>Open a club</a>.</p></div>";
 $h->endpage();

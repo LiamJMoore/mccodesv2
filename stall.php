@@ -40,7 +40,7 @@ if ($owner === (int)$userid && $mine === null) {
     $cash = my_money((int)$userid)['money'];
     echo "<div class='stand empty'>" . stall_awning((int)$userid) . "<div class='sign'><b>Your name here</b></div><div class='counter-top'></div></div><p class='lede'>A pitch of your own. You set the prices, the money comes straight to you, and the market takes nothing from a sale.</p>"
         . play_form('stall.php?mine', 'stall', "<label for='stall-name'>What does the sign say?</label><div class='row'><input type='text' id='stall-name' name='name' maxlength='40' size='28' /><button" . ($cash < MCC_STALL_FEE ? ' disabled' : '') . '>Open it for ' . money_formatter(MCC_STALL_FEE) . '</button></div>', ['do' => 'open'], 'open-form', $token)
-        . "<p class='quiet'>You pay for the pitch once. It holds " . MCC_STALL_LINES . ' different items. You have ' . money_formatter($cash) . '.</p>';
+        . "<p class='quiet'>You pay for the pitch once. It holds " . (MCC_STALL_LINES + patron_extra($userid, 'stall')) . ' different items. You have ' . money_formatter($cash) . '.</p>';
     $h->endpage();
     exit;
 }

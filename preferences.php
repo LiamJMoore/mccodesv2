@@ -36,7 +36,7 @@ function prefs_head(string $title, string $lede, string $on): string
     foreach (['' => 'Your account', 'namechange' => 'Name', 'passchange' => 'Password', 'emailchange' => 'Email', 'picchange' => 'Picture', 'forumchange' => 'Forum profile', 'sexchange' => 'Gender'] as $action => $words) {
         $out .= "<a href='preferences.php" . ($action !== '' ? "?action={$action}" : '') . "'" . ($action === $on ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
     }
-    return $out . '</nav>' . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
+    return $out . "<a href='app.php'>This phone</a></nav>" . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
 }
 
 /** The player's own row, fresh: $ir was read before the change this page has just made. */
@@ -70,7 +70,8 @@ function prefs_home(): void
         ['Picture', $pic !== '' ? "<img class='prefs-pic' src='{$pic}' alt='Your picture' width='56' height='56' />" : 'None', 'picchange'],
         ['Forum profile', $me['forums_signature'] !== '' || $me['forums_avatar'] !== '' ? 'Set' : 'Not set', 'forumchange'], ['Gender', e($me['gender']), 'sexchange'],
     ];
-    echo prefs_head('', '', '') . "<dl class='prefs-list'>";
+    $limit = spend_limit((int)$GLOBALS['userid']);
+    echo prefs_head('', '', '') . "<dl class='prefs-list'><div><dt>Spending</dt><dd>" . ($limit['own'] ? 'At most ' . store_price($limit['pence']) . ' a month' : 'No limit of your own') . "</dd><dd><a class='btn ghost' href='purchases.php#limit'>Change<span class='sr'> spending limit</span></a></dd></div>";
     foreach ($rows as [$what, $now, $action]) {
         echo "<div><dt>{$what}</dt><dd>{$now}</dd><dd><a class='btn ghost' href='preferences.php?action={$action}'>Change<span class='sr'> " . strtolower($what) . '</span></a></dd></div>';
     }

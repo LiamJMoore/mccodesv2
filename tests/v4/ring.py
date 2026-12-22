@@ -292,8 +292,12 @@ def news_and_tent(s, logins):
         sql(f"UPDATE users SET money = {money} WHERE userid = 3")
         post(s, 3, win(s), "finish", how="mug")
         check(one("SELECT COUNT(*) FROM v4_wire WHERE kind = 'fight' AND text LIKE 'mugged player2 for $%'") == news, f"a mugging from ${money:,} {'makes' if news == '1' else 'is too small to make'} the news")
+    sql("INSERT INTO users (username, userpass, level, money, crystals, donatordays, user_level, energy, maxenergy, will, maxwill, brave, maxbrave, hp, maxhp, location, gender, signedup, email, bankmoney, display_pic, staffnotes, voted, user_notepad) "
+        "SELECT CONCAT('House ', seq), '', seq, 0, 0, 0, 0, 10, 10, 100, 100, 5, 5, 100, 100, 1, 'Male', 1, CONCAT('house', seq, '@x.example'), -1, '', '', '', '' FROM seq_1_to_20")
+    sql("INSERT INTO userstats (userid, strength, agility, guard, labour, IQ) SELECT userid, 10, 10, 10, 10, 10 FROM users WHERE username LIKE 'House %'")
+    sql("INSERT INTO challengebots (cb_npcid, cb_money) SELECT userid, 100 FROM users WHERE username LIKE 'House %'")
     q = re.search(r"class=\"foot\">(\d+) queries", s.get("/battletent.php")[2])
-    check(q and int(q.group(1)) <= 25, "the page stays within its number of queries", q and q.group(1))
+    check(q and int(q.group(1)) <= 25, "the page stays within its number of queries, with twenty more fighters on the bill", q and q.group(1))
 
 
 def main():

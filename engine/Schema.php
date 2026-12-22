@@ -412,7 +412,38 @@ function schema_steps(): array
 
 function schema_latest(): int
 {
-    return max(array_keys(schema_steps()));
+    return max(schema_numbers());
+}
+
+/** The numbers of every step there is, in order, without reading the steps themselves: it is asked on each page. */
+function schema_numbers(): array
+{
+    static $all = null;
+    if ($all === null) {
+        $all = array_keys(MCC_SCHEMA_STEPS);
+        foreach (glob(__DIR__ . '/schema/[0-9]*.php') as $file) {
+            $all[] = (int)basename($file);
+        }
+        sort($all);
+    }
+    return $all;
+}
+
+/** The steps this game has had. Games from before the list was kept have had every step up to engine_schema. */
+function schema_had(array $settings): array
+{
+    if (($settings['engine_schema_steps'] ?? '') !== '') {
+        return array_map('intval', explode(',', $settings['engine_schema_steps']));
+    }
+    $at = (int)($settings['engine_schema'] ?? 0);
+    return array_values(array_filter(schema_numbers(), fn (int $n): bool => $n <= $at));
+}
+
+/** Whether there are steps the game has not had. A step that arrives late, numbered below ones already applied, counts too. */
+function schema_behind(): bool
+{
+    global $set;
+    return array_diff(schema_numbers(), schema_had($set ?? [])) !== [];
 }
 
 /** Apply every step the game has not had. Returns the steps applied. Safe to call from several requests at once. */
@@ -420,14 +451,34 @@ function schema_upgrade(): array
 {
     global $db, $set;
     $done = [];
+    $read = fn (): array => array_column($db->all("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('engine_schema', 'engine_schema_steps')"), 'conf_value', 'conf_name');
+    $keep = function (string $name, string $value) use ($db): void {
+        if ((int)$db->value('SELECT COUNT(*) FROM `settings` WHERE `conf_name` = ?', [$name]) > 0) {
+            $db->exec('UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = ?', [$value, $name]);
+        } else {
+            $db->run("INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) VALUES (?, ?, 'string')", [$name, $value]);
+        }
+    };
     // one request does the work; any other arriving meanwhile waits for it, then finds nothing left to do
-    if ((int)$db->value("SELECT GET_LOCK('mcc_schema', 20)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)), 20)") !== 1) {
+        if (array_diff(schema_numbers(), schema_had($read())) !== []) {
+            // still at it, on a slow or busy server. Half a database answers with errors, so nobody is let in; 503 also has Stripe and the crontab try again
+            if (!headers_sent()) {
+                header('Retry-After: 30');
+            }
+            require_once __DIR__ . '/../lib/plain_page.php';
+            plain_page(503, 'Nearly ready', '<p>The game is being brought up to date. It takes a minute or two, and nothing of yours is touched.</p>', [['index.php', 'Try again']]);
+        }
         return $done;
     }
+    ignore_user_abort(true);                   // a visitor who gives up waiting does not stop the work
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
     try {
-        $at = (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema'", [], 0);
+        $had = schema_had($read());
         foreach (schema_steps() as $n => $statements) {
-            if ($n <= $at) {
+            if (in_array($n, $had, true)) {
                 continue;
             }
             foreach ($statements as $sql) {
@@ -444,17 +495,15 @@ function schema_upgrade(): array
                     $db->run($sql);
                 }
             }
-            if ($db->value("SELECT COUNT(*) FROM `settings` WHERE `conf_name` = 'engine_schema'") > 0) {
-                $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema'", [(string)$n]);
-            } else {
-                $db->run("INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) VALUES ('engine_schema', ?, 'int')", [(string)$n]);
-            }
-            $done[] = $n;
-            $at = $n;
+            $had[] = $done[] = $n;
+            sort($had);
+            $keep('engine_schema_steps', implode(',', $had));
+            $keep('engine_schema', (string)max($had));       // the highest: what the health page shows
         }
-        $set['engine_schema'] = $at;
+        $set['engine_schema'] = $had ? max($had) : 0;
+        $set['engine_schema_steps'] = implode(',', $had);
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_schema')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $done;
 }

@@ -88,7 +88,7 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
             $logged = -1;
         } else {
             $qe = (int)$r['level'] ** 3;
-            if ((int)$r['user_level'] === 0 && $db->value('SELECT 1 FROM `challengesbeaten` WHERE `userid` = ? AND `npcid` = ? LIMIT 1', [$userid, $loser_id]) !== null) {
+            if ((int)$r['user_level'] === 0 && (resident_named($r['username']) ? !resident_named($me['username']) && resident_taught($userid, $loser_id) : $db->value('SELECT 1 FROM `challengesbeaten` WHERE `userid` = ? AND `npcid` = ? LIMIT 1', [$userid, $loser_id]) !== null)) {
                 $qe = intdiv($qe, MCC_FIGHT_AGAIN);      // a house fighter teaches most of it the first time
             }
             $exp = bonus_apply(random_int(intdiv($qe, 2), $qe), $userid, 'exp_gain');
@@ -142,8 +142,8 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
     if (function_exists('progress_add')) {
         progress_add($userid, 'fights_won');
     }
-    if ((int)$result['loser']['user_level'] !== 0) {          // nobody calls the police about a challenge bot
-        heat_add($userid, MCC_HEAT_FIGHTS[$how], ['mug' => 'mugged', 'hospitalise' => 'put in hospital', 'leave' => 'left in the gutter'][$how] . ' ' . $result['loser']['username']);
+    if ((int)$result['loser']['user_level'] !== 0 || resident_named($result['loser']['username'])) {          // nobody calls the police about a challenge bot
+        heat_add($userid, arms_heat($userid, MCC_HEAT_FIGHTS[$how]), ['mug' => 'mugged', 'hospitalise' => 'put in hospital', 'leave' => 'left in the gutter'][$how] . ' ' . $result['loser']['username']);
     }
     foreach ($GLOBALS['mcc_fight_listeners'] as $listener) {
         $note = $listener($me, $result['loser'], $how, $result);

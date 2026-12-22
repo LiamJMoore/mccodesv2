@@ -629,6 +629,9 @@ function gang_name_wrong(string $name, int $gang = 0): string
     if (strlen($name) < $min || strlen($name) > $max || !preg_match('/[A-Za-z0-9\xC0-\xFF]/', $name) || preg_match('/[\x00-\x1F]/', $name)) {
         return "A gang needs a name of {$min} to {$max} characters.";
     }
+    if (stripos($name, 'resident') !== false && str_contains($name, '(')) {
+        return 'Only gangs run by residents carry that mark.';
+    }
     if (($why = staff_name_taken($name)) !== '') {
         return $why;
     }
@@ -639,13 +642,13 @@ function gang_name_wrong(string $name, int $gang = 0): string
 function gang_name_lock(callable $work): array
 {
     global $db;
-    if ((int)$db->value("SELECT GET_LOCK('mcc_gang_name', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_gang_name', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return ['ok' => false, 'why' => 'The registry is busy. Try again.'];
     }
     try {
         return $work();
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_gang_name')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_gang_name', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 

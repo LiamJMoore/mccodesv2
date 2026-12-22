@@ -1,0 +1,19 @@
+@charset "ISO-8859-1";
+/* Your purchases: receipts, the membership, the limit. A receipt is paper. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 24px}.links{display:flex;gap:18px;margin:0 0 10px}.links a,.way a,.pages a{display:inline-flex;align-items:center;min-height:40px}.way{margin:0 0 8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;padding-bottom:22px;border-bottom:1px solid var(--line)}.two h4{margin-top:10px}.two p{margin:0 0 12px}
+.card-m{display:grid;justify-items:start;gap:2px;margin:0 0 14px;padding:18px 20px;border-radius:var(--r2);background:#1F3A33}.card-m b{margin-top:8px;font:900 32px/1 var(--disp)}.card-m span{color:#C9D8D2}
+.stop-it,.two form{display:grid;justify-items:start;gap:6px}.two small{color:var(--mute)}.two .bar{margin:0 0 14px;max-width:420px}
+.row{display:flex;gap:8px;width:100%;max-width:340px}.row input{flex:1;min-width:0;min-height:42px}
+.receipts{list-style:none;margin:0;padding:0}.receipts a{display:grid;grid-template-columns:110px minmax(0,1fr) 80px 190px;gap:14px;align-items:center;min-height:50px;border-bottom:1px solid var(--line);color:var(--ink)!important}.receipts a:hover{background:#1A1A1D}
+.receipts time{color:var(--mute)}.receipts span:not(.tag){text-align:right;font-variant-numeric:tabular-nums}.receipts .tag{justify-self:start}
+.markline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 28px;margin-top:14px}.markline p{margin:0}
+.page table.table{width:100%;margin:0 0 14px}.up{color:#8FE0B5}.dn{color:var(--ink)}.page td:last-child,.page th:last-child{text-align:right;font-variant-numeric:tabular-nums}.pages{display:flex;gap:20px}
+.receipt{position:relative;width:min(100%,430px);box-sizing:border-box;margin:16px 0 22px;padding:26px 26px 30px;background:#E9E0C8;color:#1B1712;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),95% 100%,90% calc(100% - 9px),85% 100%,80% calc(100% - 9px),75% 100%,70% calc(100% - 9px),65% 100%,60% calc(100% - 9px),55% 100%,50% calc(100% - 9px),45% 100%,40% calc(100% - 9px),35% 100%,30% calc(100% - 9px),25% 100%,20% calc(100% - 9px),15% 100%,10% calc(100% - 9px),5% 100%,0 calc(100% - 9px))}
+.receipt *{color:#1B1712}.receipt a{color:#1B1712!important;text-decoration:underline}.receipt header{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:12px;border-bottom:2px solid #1B1712}.receipt header b{font:900 27px/1 var(--disp)}
+.receipt dl{margin:8px 0}.receipt dl div{display:flex;justify-content:space-between;gap:14px;padding:5px 0}.receipt dt,.receipt dd{margin:0}.receipt dd{font-variant-numeric:tabular-nums;font-weight:600}.receipt .all{margin-top:4px;border-top:1px solid #8A7F63}.receipt .all dd{font:900 32px/1.1 var(--disp)}
+.receipt ul{margin:0 0 14px;padding:10px 0 0 18px;border-top:1px solid #8A7F63}.receipt li::first-letter{text-transform:uppercase}.receipt p{margin:0 0 8px;font-size:14.5px}
+.receipt .gift-code{padding:12px;text-align:center;border:2px dashed #1B1712;font:900 25px/1.2 var(--disp);overflow-wrap:anywhere}
+.stamp{display:inline-block;margin-top:6px!important;padding:3px 12px;border:3px solid currentColor;border-radius:4px;transform:rotate(-4deg);font:900 23px/1.2 var(--disp)!important}.receipt .s-good{color:#2D6A45}.receipt .s-bad{color:#9C2F2A}.receipt .s-gold{color:#7E5B12}
+@media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.receipts a{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0}.receipts time{grid-row:2}.receipts .tag{justify-self:end}}

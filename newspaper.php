@@ -10,6 +10,7 @@ $wire = wire_lines(7);
 $wanted = bounty_hitlist(3);
 $mugger = mugger_of_the_hour();
 echo "<article class='paper'><header><p><span>" . date('l, j F Y') . '</span><span>Price: whatever you can lift</span></p><h3>The MonoPaper</h3></header>';
+echo function_exists('crisis_paper') ? crisis_paper() : '';
 if ($paper !== '') {
     // the first line is the headline, if it is short enough to be one
     [$head, $rest] = explode("\n", $paper, 2) + [1 => ''];
@@ -38,6 +39,6 @@ if ($wanted) {
 } else {
     echo "<p>Nobody has a price on their head tonight. <a href='bounties.php'>Change that</a>.</p>";
 }
-echo '</section>' . paper_front() . ($mugger === null ? '' : "<p class='pp-mugger'><b>Mugger of the hour:</b> <a href='viewuser.php?u={$mugger['userid']}'>" . e((string)$mugger['username']) . '</a>, with ' . money_formatter((int)$mugger['total']) . ' of other people&rsquo;s money.</p>')
-    . "<footer><h4>Classifieds</h4><p><a href='job.php'>Honest work.</a> Dull hours, steady pay, no questions.</p><p><a href='gym.php'>Local gym.</a> Get hit less. Hit harder.</p><p><a href='halloffame.php'>Hall of fame.</a> See who you are up against.</p></footer></article>";
+echo '</section>' . paper_front() . ($mugger === null ? '' : "<p class='pp-mugger'><b>Mugger of the hour:</b> <a href='viewuser.php?u={$mugger['userid']}'>" . e((string)$mugger['username']) . '</a>, with ' . money_formatter((int)$mugger['total']) . ' of other people&rsquo;s money.</p>') . law_paper()
+    . "<footer><h4>Classifieds</h4><p><a href='job.php'>Honest work.</a> Dull hours, steady pay, no questions.</p><p><a href='gym.php'>Local gym.</a> Get hit less. Hit harder.</p><p><a href='halloffame.php'>Hall of fame.</a> See who you are up against.</p>" . secret_here('paper') . "</footer></article>";
 $h->endpage();

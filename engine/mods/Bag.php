@@ -20,7 +20,7 @@ const MCC_EFFECT_BARS = ['energy' => 'energy', 'will' => 'will', 'brave' => 'bra
 const MCC_EFFECT_STATS = ['strength' => 'strength', 'agility' => 'agility', 'guard' => 'guard', 'labour' => 'labour', 'IQ' => 'IQ'];
 const MCC_EFFECT_OTHERS = ['money' => 'money', 'crystals' => 'crystals', 'cybermoney' => 'cyber bank money', 'bankmoney' => 'bank money', 'exp' => 'EXP', 'crimexp' => 'crime EXP',
     'hospital' => 'minutes in hospital', 'jail' => 'minutes in jail', 'maxenergy' => 'top energy', 'maxwill' => 'top will', 'maxbrave' => 'top brave', 'maxhp' => 'top health',
-    'donatordays' => 'donator days', 'cdays' => 'days of your course', 'mailban' => 'days of mail ban', 'fedjail' => 'federal jail'];
+    'donatordays' => 'days of membership', 'cdays' => 'days of your course', 'mailban' => 'days of mail ban', 'fedjail' => 'federal jail'];
 /** Which of them the outcome card has a chip for. */
 const MCC_EFFECT_CHIPS = ['energy' => 'energy', 'will' => 'will', 'brave' => 'brave', 'hp' => 'hp', 'strength' => 'strength', 'agility' => 'agility', 'guard' => 'guard',
     'labour' => 'labour', 'IQ' => 'iq', 'money' => 'money', 'crystals' => 'crystals', 'exp' => 'exp', 'hospital' => 'hospital', 'jail' => 'jail'];
@@ -142,6 +142,8 @@ function item_use(int $userid, int $inv_id): string
                 $db->run("UPDATE `{$table}` SET `{$stat}` = GREATEST(`{$stat}` - ?, LEAST(`{$stat}`, 0)) WHERE `userid` = ?", [$by, $userid]);
             } elseif ($bar) {
                 $db->run("UPDATE `users` SET `{$stat}` = LEAST(GREATEST(`{$stat}`, `max{$stat}`), `{$stat}` + ?) WHERE `userid` = ?", [$by, $userid]);
+            } elseif ($stat === 'donatordays') {
+                member_add($userid, 1, (int)$by);          // days as a Regular, changed into the tier the player holds
             } else {
                 $db->run("UPDATE `{$table}` SET `{$stat}` = `{$stat}` + ? WHERE `userid` = ?" . (in_array($stat, ['bankmoney', 'cybermoney'], true) ? " AND `{$stat}` >= 0" : ''), [$by, $userid]);
             }
@@ -190,15 +192,20 @@ function item_equip(int $userid, int $inv_id, string $slot): string
     if ($item[MCC_SLOTS[$slot][1]] <= 0) {
         return play_outcome('info', 'It does not fit', 'This item cannot be equipped to this slot.');
     }
+    if (($big = family_too_big($userid, $item)) !== null) {
+        return play_outcome('info', 'Not yet', $big);
+    }
     $old = 0;
     $done = $db->attempt(function () use ($db, $userid, $inv_id, $slot, $item, &$old): bool {
         players_lock($userid);
         $old = (int)$db->value("SELECT `{$slot}` FROM `users` WHERE `userid` = ? FOR UPDATE", [$userid]);
-        if ($old === (int)$item['itmid'] || !item_take_row($userid, $inv_id, 1)) {
+        $piece = $db->value('SELECT 1 FROM `v4_arms` WHERE `owner` = ? AND `place` = ? LIMIT 1', [$userid, $slot]) !== null;      // one with papers is not "one of those"
+        if (($old === (int)$item['itmid'] && !$piece) || !item_take_row($userid, $inv_id, 1)) {
             return false;
         }
+        $kept = arms_clear_slot($userid, $slot);                  // a thing with papers goes back in the bag as itself (engine/mods/Arms.php)
         $db->run("UPDATE `users` SET `{$slot}` = ? WHERE `userid` = ?", [(int)$item['itmid'], $userid]);
-        if ($old > 0) {
+        if (!$kept && $old > 0) {
             item_add($userid, $old, 1);
         }
         return true;
@@ -223,8 +230,11 @@ function item_unequip(int $userid, string $slot): string
         if ($item <= 0) {
             return false;
         }
+        $kept = arms_clear_slot($userid, $slot);                  // before the slot is emptied: it looks at what is in it
         $db->run("UPDATE `users` SET `{$slot}` = 0 WHERE `userid` = ?", [$userid]);
-        item_add($userid, $item, 1);
+        if (!$kept) {
+            item_add($userid, $item, 1);
+        }
         return true;
     });
     return $done ? play_outcome('win', MCC_SLOTS[$slot][0] . ' successfully unequipped', 'It is back in your bag.')
@@ -302,6 +312,8 @@ function bag_page(string $said = '', int $open = 0): void
     $names = array_column($db->all('SELECT * FROM `items` WHERE `itmid` IN (?, ?, ?)', array_values($worn)), null, 'itmid');
     $stacks = $db->all('SELECT iv.`inv_id`, iv.`inv_qty`, i.*, t.`itmtypename` FROM `inventory` AS iv INNER JOIN `items` AS i ON i.`itmid` = iv.`inv_itemid`
         LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` WHERE iv.`inv_userid` = ? AND iv.`inv_qty` > 0 ORDER BY t.`itmtypename`, i.`itmname`, iv.`inv_id`', [$userid]);
+    $pieces = arms_list($userid);                        // the ones with papers (engine/mods/Arms.php): they are not in any stack
+    $on = array_column(array_filter($pieces, fn (array $p): bool => isset(MCC_SLOTS[$p['place']])), null, 'place');
     $token = request_csrf_code('bag');
     if (ui_here() !== 'inventory.php') {
         echo "<link href='" . ui_file('css/page/inventory.css') . "' rel='stylesheet' />";
@@ -309,11 +321,14 @@ function bag_page(string $said = '', int $open = 0): void
     echo "<h3>Inventory</h3>{$said}<ul class='slots'>";
     foreach (MCC_SLOTS as $slot => [$words, , $icon]) {
         $item = $names[$worn[$slot]] ?? null;
-        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ($item ? item_icon($item, 56) : ui_icon($icon, 34)) . "<span><small>{$words}</small><b>" . ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing') . '</b>'
-            . ($item ? '<em>' . item_does($item) . '</em>' : '') . '</span>'
+        $piece = $item !== null && ($on[$slot]['item'] ?? 0) === (int)$item['itmid'] ? $on[$slot] : null;
+        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ($item ? item_icon($item, 56) : ui_icon($icon, 34)) . "<span><small>{$words}</small><b>" . ($piece ? "<a href='arms.php?piece={$piece['id']}'>" . arms_title($piece) . '</a>' : ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing')) . '</b>'
+            . ($item ? '<em>' . ($piece ? "Condition {$piece['cond']} of 100" : item_does($item)) . '</em>' : '') . '</span>'
             . ($item ? play_form("unequip.php?type={$slot}", 'bag', "<button class='ghost'>Take off</button>", [], '', $token) : '') . '</li>';
     }
-    echo '</ul>';
+    $loose = array_filter($pieces, fn (array $p): bool => $p['place'] === 'bag');
+    echo "</ul><p class='pieces'>" . ($loose ? 'Also in your bag, with their papers: ' . implode(', ', array_map(fn (array $p): string => "<a href='arms.php?piece={$p['id']}'>" . arms_title($p) . '</a>', $loose)) . '. ' : '')
+        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs.</p>";
     foreach ($stacks as $i) {
         if ((int)$i['inv_id'] === $open) {
             echo bag_sheet($i, $token);

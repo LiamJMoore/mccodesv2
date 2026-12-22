@@ -99,7 +99,7 @@ function living_web(array $s, array $me): string
         $round = round(2 * M_PI * 37, 1);
         $out .= "<a href='dossier.php?f={$f}' aria-label='{$p['name']}, strength " . round($lead['s']) . ", holds {$held}, you: " . strtolower(living_word($v)) . "'><clipPath id='lv-{$f}'><circle cx='{$x}' cy='{$y}' r='{$r}'/></clipPath>
 <circle class='plate' cx='{$x}' cy='{$y}' r='42'/><circle class='track' cx='{$x}' cy='{$y}' r='37'/><circle class='str' cx='{$x}' cy='{$y}' r='37' transform='rotate(-90 {$x} {$y})' style='stroke:{$p['color']};stroke-dasharray:" . round($round * $lead['s'] / 100, 1) . " {$round}'/>
-<image href='art.php?k=face&amp;id={$lead['face']}&amp;v=1' x='" . ($x - $r) . "' y='" . ($y - $r) . "' width='66' height='66' clip-path='url(#lv-{$f})'/>
+<image href='art.php?k=face&amp;id={$lead['face']}&amp;v=" . look_version((int)$lead['face']) . "' x='" . ($x - $r) . "' y='" . ($y - $r) . "' width='66' height='66' clip-path='url(#lv-{$f})'/>
 <text x='{$x}' y='" . ($y + 58) . "'>{$p['name']}</text><text class='you" . ($v >= 5 ? ' up' : ($v <= -5 ? ' down' : '')) . "' x='{$x}' y='" . ($y + 74) . "'>you " . living_signed($v) . '</text></a>';
     }
     return $out . "</svg><figcaption><span class='pact'>Partners</span><span class='warm'>Friendly</span><span class='cold'>Cold</span><span class='war'>Bad blood</span><span class='ring'>The ring is strength</span></figcaption></figure>";

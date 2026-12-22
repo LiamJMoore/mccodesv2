@@ -330,14 +330,14 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
     if (!isset(MCC_MOTORS_CHANCE[$how])) {
         return 'Choose how to take it.';
     }
-    $bonus = bonus_percent($userid, 'crime_success');
+    $bonus = bonus_percent($userid, 'crime_success') + (heat_boon($userid, 's_car') ? 10 : 0);      // a friend who knows where they are left: engine/mods/SoulsDoors.php
     $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $slot, $city, $spot, $model, $how, $bonus) {
         $now = time();
         $parked = motors_street($userid, (int)$u['location'], (int)$u['level'], $slot)[$spot] ?? null;
         if ($slot !== motors_slot($now)['key'] || $city !== (int)$u['location'] || $parked === null || $parked['model'] !== $model) {
             return 'That car has driven off. The street has changed since you looked.';
         }
-        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays']) {
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays'] + patron_extra($userid, 'bay')) {
             return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
         }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_jobs` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d', $now)]) >= MCC_MOTORS_JOBS_A_DAY) {
@@ -727,7 +727,7 @@ function motors_challenge(int $userid, string $name, string $day, int $no, int $
     if (!isset(MCC_MOTORS_PLANS[$plan])) {
         return 'Pick a plan first.';
     }
-    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND `user_level` > 0', [$name]);
+    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND (`user_level` > 0 OR EXISTS (SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `v4_motor_cars` AS `c` ON `c`.`userid` = `r`.`userid` WHERE `r`.`userid` = `users`.`userid` AND `r`.`state` = 1))', [$name]);
     if ($to === null) {
         return 'Nobody of that name drives here.';
     }

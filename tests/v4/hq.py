@@ -139,7 +139,7 @@ def upgrade():
     sql("INSERT INTO gangwars (warID, warDECLARER, warDECLARED, warTIME) VALUES (7, 2, 1, 1700000000)")
     sql("INSERT INTO surrenders (surWAR, surWHO, surTO, surMSG) VALUES (7, 2, 1, 'Enough')")
     sql("INSERT INTO applications (appUSER, appGANG, appTEXT) VALUES (1, 1, 'Hire me')")
-    out = php("$db->exec(\"UPDATE settings SET conf_value = '53' WHERE conf_name = 'engine_schema'\"); schema_upgrade(); echo $db->value(\"SELECT conf_value FROM settings WHERE conf_name = 'engine_schema'\");")
+    out = php("$db->exec(\"DELETE FROM settings WHERE conf_name = 'engine_schema_steps'\"); $db->exec(\"UPDATE settings SET conf_value = '53' WHERE conf_name = 'engine_schema'\"); schema_upgrade(); echo $db->value(\"SELECT conf_value FROM settings WHERE conf_name = 'engine_schema'\");")
     check(out.isdigit() and int(out) >= 66 and num("SELECT COUNT(*) FROM v4_gang") == 2, "the tables arrive, and every gang has its row", out)
     check(sql("SELECT a, b, a_name, ends, stake, state FROM v4_wars") == [["2", "1", "Old 2", "0", "0", "on"]], "a war that was on keeps its terms: no end, no stake", sql("SELECT * FROM v4_wars"))
     check(sql("SELECT gangMONEY, gangCRYSTALS, gangRESPECT, gangVICEPRES, gangAMENT FROM gangs WHERE gangID = 1") == [["777", "3", "100", "3", "Hello"]] and num("SELECT COUNT(*) FROM applications") == 1 and num("SELECT COUNT(*) FROM surrenders") == 1, "nothing a gang had has changed")

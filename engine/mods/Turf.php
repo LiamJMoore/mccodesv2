@@ -9,11 +9,17 @@ declare(strict_types=1);
  *
  * So turf is held by turning up and being active there, it can change hands any day, and a small gang can take a
  * quiet city from a big one that is busy elsewhere.
+ *
+ * Under that lies the street map (engine/mods/Rackets.php): each city is ten blocks, and a gang whose members hold some
+ * of them is paid a share for each on the same Monday, whoever holds the city. The two parts together come to what the
+ * city alone used to pay, so a gang has to have both to see all of it.
  */
 const MCC_TURF_POINTS = ['crimes' => 1, 'fights_won' => 5];
 const MCC_TURF_MIN_POINTS = 10;            // a city with less influence than this is held by nobody
-const MCC_TURF_PAY_BASE = 50000;           // weekly payout to the holder's vault...
-const MCC_TURF_PAY_PER_LEVEL = 5000;       // ...plus this for each level a player must be to enter the city
+const MCC_TURF_PAY_BASE = 30000;           // weekly payout to the holder's vault...
+const MCC_TURF_PAY_PER_LEVEL = 3000;       // ...plus this for each level a player must be to enter the city
+const MCC_TURF_BLOCK_PAY = [2000, 200];    // the same for each of its ten blocks, to the gang whose member holds it
+const MCC_TURF_BLOCK_HOURS = 24;           // held at least this long by then
 const MCC_TURF_PAY_CRYSTALS = 10;
 
 /** The week a moment falls in, as "2026-W46" (weeks start on Monday). */
@@ -31,6 +37,27 @@ function turf_week_left(?int $now = null): int
 function turf_payout(int $min_level): array
 {
     return ['money' => MCC_TURF_PAY_BASE + MCC_TURF_PAY_PER_LEVEL * max(1, $min_level), 'crystals' => MCC_TURF_PAY_CRYSTALS];
+}
+
+/** What one block of a city is worth to its holder's gang on a Monday. */
+function turf_block_pay(int $min_level): int
+{
+    return MCC_TURF_BLOCK_PAY[0] + MCC_TURF_BLOCK_PAY[1] * max(1, $min_level);
+}
+
+/** What the streets would pay each gang now: [gang => ['blocks', 'money']]. One query. */
+function turf_streets(?int $now = null): array
+{
+    global $db;
+    $out = [];
+    foreach ($db->all('SELECT `u`.`gang`, `c`.`cityminlevel`, COUNT(*) AS `n` FROM `v4_blocks` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang`
+                       INNER JOIN `cities` AS `c` ON `c`.`cityid` = `b`.`city` WHERE `b`.`userid` > 0 AND `u`.`gang` > 0 AND `b`.`since` <= ? GROUP BY `u`.`gang`, `c`.`cityid`, `c`.`cityminlevel`', [($now ?? time()) - MCC_TURF_BLOCK_HOURS * 3600]) as $r) {
+        $gang = (int)$r['gang'];
+        $out[$gang] ??= ['blocks' => 0, 'money' => 0];
+        $out[$gang]['blocks'] += (int)$r['n'];
+        $out[$gang]['money'] += (int)$r['n'] * turf_block_pay((int)$r['cityminlevel']);
+    }
+    return $out;
 }
 
 /** Add influence for a gang in a city this week. */
@@ -118,6 +145,14 @@ function turf_settle(?int $now = null): int
             $db->insert('gangevents', ['gevGANG' => $c['holder']['gang'], 'gevTIME' => time(),
                 'gevTEXT' => 'The gang held ' . e($c['name']) . ' last week. ' . money_formatter($c['payout']['money']) . " and {$c['payout']['crystals']} crystals have been paid into the vault."]);
             $paid++;
+        });
+    }
+    foreach (turf_streets($now) as $gang => $s) {
+        $db->transaction(function () use ($db, $gang, $s, $last) {
+            if ($db->exec('INSERT IGNORE INTO `v4_block_pay` (`week`, `gang`, `blocks`, `money`) VALUES (?, ?, ?, ?)', [$last, $gang, $s['blocks'], $s['money']]) === 1) {
+                vault_give($gang, $s['money']);
+                $db->insert('gangevents', ['gevGANG' => $gang, 'gevTIME' => time(), 'gevTEXT' => "The streets paid their share: {$s['blocks']} " . ($s['blocks'] === 1 ? 'block' : 'blocks') . ' in the hands of the gang, and ' . money_formatter($s['money']) . ' into the vault.']);
+            }
         });
     }
     $db->exec('DELETE FROM `v3_turf` WHERE `week` < ?', [date('o-\WW', strtotime('-8 weeks'))]);

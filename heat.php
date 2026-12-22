@@ -74,5 +74,5 @@ if (!$file) {
     echo '</ul>';
 }
 [$clean, $scrapes, $caught] = [(int)$row['clean'], (int)$row['scrapes'], (int)$row['caught']];
-echo '<p class="tally">' . ($clean + $scrapes + $caught === 0 ? 'You have never been chased.' : "Chases: {$clean} clean, {$scrapes} " . ($scrapes === 1 ? 'scrape' : 'scrapes') . ", {$caught} caught. <a href='chase.php'>The last one</a>") . '</p></section></div>';
+echo '<p class="tally">' . ($clean + $scrapes + $caught === 0 ? 'You have never been chased.' : "Chases: {$clean} clean, {$scrapes} " . ($scrapes === 1 ? 'scrape' : 'scrapes') . ", {$caught} caught. <a href='chase.php'>The last one</a>") . " If they catch you warm, it goes to <a href='court.php'>the courts</a>.</p></section></div>";
 $h->endpage();

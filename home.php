@@ -85,7 +85,7 @@ foreach ($p['fittings'] as $k => $f) {
     }
 }
 echo "<div class='deed'><p>" . e($p['house']) . ', ' . $used . ' of ' . $p['rooms'] . ' rooms fitted.' . ($mine ? ' It takes fittings up to level ' . $p['max'] . '.' : '') . '</p>'
-    . (array_filter($sum) ? hall_effects_html(array_filter($sum)) : '') . '</div>';
+    . (array_filter($sum) ? hall_effects_html(array_filter($sum)) : '') . "<p><a href='arms.php?wall={$whose}'>" . ($mine ? 'The wall over the fireplace' : 'Look at the wall over the fireplace') . '</a></p></div>';
 if ($p['guest_of'] > 0) {
     $sp = $p['guest_of'];
     echo "<p class='note'>" . ui_icon('key', 18) . ' <span>' . ($mine ? "You are living at <a href='home.php?u={$sp}'>your spouse's place</a>, so it is their fittings that work for you. Yours are here for when you come back." : e($p['name']) . " is living at <a href='home.php?u={$sp}'>their spouse's place</a> for now.") . '</span></p>';
@@ -95,7 +95,7 @@ if ($mine && $p['packed']) {
 }
 
 // ---- the garden, the safe and the bar have something to do in them
-$inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): string {
+$inside = function (string $k, array $f) use ($userid, $mine, $home, $p, $now, $form): string {
     if (!$mine) {
         return '';
     }
@@ -112,7 +112,7 @@ $inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): st
         $c = MCC_HIDE_CROPS[$g['crop']];
         if ($g['left'] > 0) {
             $h = intdiv($g['left'], 3600);
-            return "<p><b>{$c['name']}</b>, ready in <time data-left='{$g['left']}' data-reload>" . ($h > 0 ? $h . ':' : '') . sprintf($h > 0 ? '%02d:%02d' : '%d:%02d', intdiv($g['left'] % 3600, 60), $g['left'] % 60) . '</time></p>';
+            return "<p><b>{$c['name']}</b>, ready in <time data-left='{$g['left']}' data-reload>" . ($h > 0 ? $h . ':' : '') . sprintf($h > 0 ? '%02d:%02d' : '%d:%02d', intdiv($g['left'] % 3600, 60), $g['left'] % 60) . '</time></p>' . rush_button('garden', 0, $g['left']);
         }
         return $form('pick', '<button>Pick the ' . strtolower($c['name']) . ($g['cash'] > 0 ? ', ' . money_formatter($g['cash']) : ", +{$g['will']}% will") . '</button>')
             . '<small>' . ($g['wilted'] ? 'It has gone over, and is worth half.' : ($g['cash'] > 0 ? 'Today\'s price is ' . hide_market($g['crop'], $now) . '%. ' : '') . 'It keeps for three days.') . '</small>';
@@ -122,7 +122,7 @@ $inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): st
         return $wait > 0 ? "<p>Next drink in " . max(1, (int)ceil($wait / 3600)) . ' h</p>' : $form('pour', '<button>Pour one</button>');
     }
     if ($k === 'safe') {
-        $holds = MCC_HIDE_SAFE_HOLDS[$f['works']];
+        $holds = intdiv(MCC_HIDE_SAFE_HOLDS[$f['works']] * (100 + patron_extra($userid, 'safe')), 100);
         return '<p><b>' . money_formatter((int)$home['stash']) . '</b> of ' . money_formatter($holds) . "</p><span class='bar'><i style='--v:" . min(100, round((int)$home['stash'] / $holds * 100)) . "%'></i></span>"
             . $form('stash', "<label class='sr' for='stash'>Amount</label><input type='number' id='stash' name='amount' min='1' inputmode='numeric' placeholder='Amount' required /><button class='ghost' name='way' value='in'>Put in</button><button class='ghost' name='way' value='out'>Take out</button>", [], 'stash');
     }
@@ -216,6 +216,10 @@ if ($mine) {
 <div><h5>If you live together</h5><p>Fittings work for whoever sleeps there. Move in with your spouse and theirs work for you.</p></div></section>";
 }
 
+echo function_exists('score_wall_html') ? score_wall_html($whose, $mine) : '';      // stolen things on the wall (engine/mods/ScoreArt.php)
+echo secret_shelf($whose);
+echo photos_wall($whose, $mine);
+
 // ---- the guest book
 $book = $db->all('SELECT `b`.`id`, `b`.`author`, `b`.`text`, `b`.`at`, `u`.`username` FROM `v4_home_book` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`author` WHERE `b`.`home` = ? AND `b`.`gone` = 0 ORDER BY `b`.`id` DESC LIMIT 30', [$whose]);
 echo "<section class='book'><h4>Guest book</h4>";
@@ -236,4 +240,5 @@ echo '</section>';
 if ($said !== '') {
     echo "<span hidden data-live-now='" . e((string)json_encode(array_diff_key((array)api_live($userid), ['notifications' => 1]))) . "'></span>";
 }
+echo $mine ? "<p class='quiet'>Over the fireplace: <a href='family.php'>the family tree</a>.</p>" : '';
 $h->endpage();

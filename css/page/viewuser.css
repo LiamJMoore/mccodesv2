@@ -46,3 +46,17 @@
 .pf-kept .shelf li{display:grid;justify-items:center;max-width:110px;padding-bottom:8px;text-align:center;line-height:1.25}
 .pf-kept .shelf small{color:var(--mute)}
 .pf-kept{margin-top:28px}
+/* A resident's panel (engine/mods/ResidentView.php) */
+.rp{margin:18px 0}
+.rp-what{margin:0 0 12px;color:var(--mute)}
+.rp-says{margin:0 0 16px;padding:0;border:0;max-width:34ch;font:700 25px/1.2 var(--disp);color:var(--ink);text-wrap:balance}
+.rp-says::before{content:"\201C"}.rp-says::after{content:"\201D"}
+.rp-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px 26px;margin:0 0 18px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rp-facts dt{color:var(--mute);font-size:13.5px}.rp-facts dd{margin:0;font-weight:600}
+.rp-facts small{display:block;color:var(--mute);font-weight:400;font-size:13.5px}
+.rp-facts .bar{display:block;margin:6px 0 4px;max-width:340px}
+.rp-job{margin:0 0 16px;padding:14px 16px;background:var(--card2);border:1px solid var(--acc-edge)}
+.rp-job h4{margin:0 0 6px}.rp-job p{margin:0 0 12px;max-width:62ch}.rp-job form{margin:0 0 8px}.rp-job button{min-height:44px}.rp-job small{color:var(--mute)}
+/* the figure, beside what they have chosen to say about themselves */
+.look-figure{float:right;height:auto;margin:0 0 18px 24px;border-radius:var(--r)}
+@media(max-width:700px){.look-figure{float:none;display:block;width:min(70vw,260px);margin:0 auto 18px}}

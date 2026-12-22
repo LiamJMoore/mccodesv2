@@ -80,6 +80,7 @@ if ($on !== null) {
             echo "<a href='streets.php?at={$k}'" . ($k === $at ? " aria-current='true'" : '') . '>' . $n . '</a>';
         }
         echo '</nav>';
+        echo souls_street($id, $city, $at) . secret_here('streets', $at);
         echo "<div class='go'><p>" . $line . '</p>' . ($walks > 0
             ? play_form('streets.php', 'streets', "<button class='gold'>" . ($after !== null ? 'Walk on' : 'Go for a walk') . "<small>{$cost} energy</small></button>", ['do' => 'walk', 'at' => $at], '', $token)
             : "<p class='tired'>Your feet have had enough. A walk costs {$cost} energy, and it comes back every five minutes.</p>") . '</div>';
@@ -88,4 +89,5 @@ if ($on !== null) {
 $left = max(0, $most - $s['took']);
 echo "<dl class='purse'><div><dt>Walks left in you</dt><dd>{$walks}</dd></div><div><dt>Made out here today</dt><dd>" . money_formatter($s['took']) . '</dd></div><div><dt>' . ($left > 0 ? 'Still out there today' : 'Nothing more today') . '</dt><dd>' . money_formatter($left) . '</dd></div>'
     . ($s['steps'] > 0 ? "<div><dt>Walks taken, ever</dt><dd>" . number_format($s['steps']) . '</dd></div>' : '') . '</dl></div>';
+echo resident_strip('street', (int)$ir['location']);
 $h->endpage();

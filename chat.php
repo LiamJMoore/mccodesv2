@@ -32,7 +32,7 @@ if (isset($_GET['after']) || isset($_GET['json'])) {
     $tk_ok = link_token_ok();
     $tk = link_token();
     session_write_close();
-    if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+    if (schema_behind()) {
         schema_upgrade();
     }
     $ir = $userid > 0 ? chat_player($userid) : null;

@@ -46,7 +46,7 @@
                     list.replaceChildren.apply(list, found.map(function (p, i) {
                         var li = document.createElement('li'), img = document.createElement('img'), b = document.createElement('b'), s = document.createElement('small');
                         li.id = 'mail-found-' + i; li.setAttribute('role', 'option');
-                        img.src = 'art.php?k=face&id=' + p.id + '&v=1'; img.alt = ''; img.width = 32; img.height = 32;
+                        img.src = 'art.php?k=face&id=' + p.id + '&v=' + Math.floor(Date.now() / 3600000); img.alt = ''; img.width = 32; img.height = 32;
                         b.textContent = p.name; s.textContent = 'Level ' + p.level;
                         li.append(img, b, s);
                         li.addEventListener('mousedown', function (e) { e.preventDefault(); pick(p.name); });
