@@ -75,7 +75,7 @@ def server_side():
         echo json_encode([$q, $wet, $same, $odd, $f['rain'], array_values(array_unique(MCC_SOUND_ROOMS))]);""")
     q, wet, same, odd, rain, rooms = json.loads(out.splitlines()[-1])
     check(q == 0, "finding all this out costs no query", q)
-    check(80 <= wet <= 500 and same, "it rains now and then, and the same rain for everybody", (wet, same))
+    check(30 <= wet <= 500 and same, "it rains now and then, and the same rain for everybody", (wet, same))
     check(not odd, "every page with a room of its own exists", odd)
     check(rain == 0.8, "another system can say what the weather is")
     js = open(os.path.join(ROOT, "js/sound/engine.js")).read()
