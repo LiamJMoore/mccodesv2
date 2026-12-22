@@ -42,7 +42,7 @@ function stock_fee(int $amount): int
 /** One step of one price. */
 function stock_step(int $price, int $base, int $swing): int
 {
-    $move = mt_rand(-$swing * 10, $swing * 10) / 10000;                         // the random part
+    $move = random_int(-$swing * 10, $swing * 10) / 10000;                         // the random part
     $pull = MCC_STOCK_PULL_PERMILLE / 1000 * ($base - $price) / max(1, $base);  // the pull towards the long-run price
     return max(1, (int)round($price * (1 + $move + $pull)));
 }
