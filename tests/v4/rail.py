@@ -435,7 +435,7 @@ def main():
         code, _, page = p3.get("/train.php")
         wait = num("SELECT conf_value - UNIX_TIMESTAMP() FROM settings WHERE conf_name = 'engine_rail_due'")
         check(code == 200 and "Departures" in page and one(f"SELECT state FROM v4_rail_trains WHERE n = {k}") == "open" and one(f"SELECT state FROM v4_rail_trains WHERE n = {k + 1}") == "done", "one train that will not go stops neither the page nor the next train", (code, sql("SELECT n, state FROM v4_rail_trains")))
-        check(wait > 60 and f"The Night Mail, train {k}: 1062" in open(os.path.join(ROOT, ".smoke-server.log")).read(), "it is written in the log, and left alone for a while", wait)
+        check(wait > 60 and one(f"SELECT COUNT(*) FROM v4_faults WHERE what LIKE 'The Night Mail, train {k}: 1062%'") == "1", "staff can read what is wrong with it, and it is left alone for a while", wait)
         clean()
 
         # ---- the page on its own, and shut
@@ -458,7 +458,8 @@ def main():
         if had is not None:
             sql(f"INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('city_off', '{had}', 'string')")
         clean()
-    log = open(os.path.join(ROOT, ".smoke-server.log")).read()
+    sql("DELETE FROM v4_faults WHERE what LIKE 'The Night Mail, train %: 1062%'")         # the one broken on purpose above
+    log = re.sub(r"LMCodes fault \w+ on \S+ The Night Mail, train \d+: 1062", "", open(os.path.join(ROOT, ".smoke-server.log")).read())
     check(not re.search(r"PHP (Fatal|Warning|Notice|Deprecated)|LMCodes (fault|notice)", log) and not broke, "and PHP had nothing to complain about", "\n".join([str(broke)] + re.findall(r"(?:PHP (?:Fatal|Warning|Notice|Deprecated)|LMCodes (?:fault|notice)).*", log)[:4]))
     print("\nEverything passed." if not failed else f"\n{failed} FAILED")
     return 1 if failed else 0
