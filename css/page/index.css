@@ -68,3 +68,9 @@
   .you .facts{display:grid;grid-template-columns:1fr 1fr}
   .stats tr>:nth-child(1){width:78px}.stats tr>:nth-child(2){width:74px}.page .stats tr>:nth-child(4){width:52px}
 }
+
+/* the living city: living_home() in engine/mods/LivingView.php */
+.lv-home{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:14px 16px;border-radius:var(--r);background:var(--card2);text-align:left}
+.lv-home>div{flex:1;min-width:0}.lv-home h4{margin:0 0 4px;font-size:22px}.lv-home p{margin:0}.lv-home .btn{flex:none}
+.lv-home.door{background:#ECE5D3;color:#1B1916}.lv-home.door h4{color:#1B1916}.lv-home.door .btn{background:#1B1916;color:#F1EDE2!important}
+@media (max-width:600px){.lv-home{flex-wrap:wrap}.lv-home .btn{width:100%;box-sizing:border-box}}
