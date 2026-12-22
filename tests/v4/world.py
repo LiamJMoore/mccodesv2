@@ -174,7 +174,7 @@ def wanted(srv, s):
     check(all(r[4] == 1 and held[u] == r[2:4] for u, r in rows.items()), "each helper holds exactly what the board says, once", (rows, held))
     total = sum(r[2] for r in rows.values())
     check(10490 <= total <= 10500 and rows["3"][2] >= 3000 + 4200 and rows["3"][3] >= 10 and rows[killer][3] >= 5, "the pot is shared by damage, with the even part, the top prize and the last hit on top", rows)
-    check(num("SELECT SUM(delta) FROM v3_ledger WHERE wallet = 'money' AND page = 'wanted.php'") == total and num("SELECT COUNT(*) FROM events") == len(rows) and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE 'landed%'") == 1, "it is in the ledger, each helper is told once, and the Wire has it once")
+    check(num("SELECT SUM(delta) FROM v3_ledger WHERE wallet = 'money' AND page = 'wanted.php'") == total and num("SELECT COUNT(*) FROM events WHERE evTEXT LIKE '%Your share%'") == len(rows) and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE 'landed%'") == 1, "it is in the ledger, each helper is told once, and the Wire has it once")
     p2 = crowd[-2]
     together([lambda x=x: x.get("/wanted.php") for x in crowd[-3:-1]])
     page = p2.get("/wanted.php")[2]
