@@ -23,3 +23,7 @@
 .paper footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0 28px;margin-top:22px}
 .paper footer h4{grid-column:1/-1}.paper footer p{margin:0}
 @media (max-width:760px){.paper{grid-template-columns:1fr;margin:0 -6px}.pp-street,.pp-wanted{margin-top:22px;padding:16px 0 0;border:0;border-top:1px solid #9C927A}.paper footer{grid-template-columns:1fr;gap:8px}}
+/* the courts (engine/mods/Law.php) */
+.pp-courts{grid-column:1/-1;margin-top:22px;columns:3 240px;column-gap:28px;column-rule:1px solid #9C927A}
+.pp-courts h4{column-span:all}.pp-courts p,.pp-courts div{margin:0 0 12px;break-inside:avoid}.pp-courts a span{text-transform:uppercase}
+.page .pp-courts h5{margin:0 0 6px;font:900 30px/1 var(--disp)}.page .pp-courts h5 a{font-weight:900;text-decoration:none}
