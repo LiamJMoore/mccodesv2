@@ -67,6 +67,53 @@ trait DbPrepared
         return $row ?: null;
     }
 
+    /**
+     * The first row with v2's idea of each column's type, taken from the result itself: a TINYINT is a bool, a DECIMAL a
+     * float, and an empty number or text from a table that had nothing to join is 0 or ''. The player's row is read this way.
+     */
+    public function typed_row(string $sql, array $params = []): ?array
+    {
+        $r = $this->run($sql, $params);
+        $row = mysqli_fetch_row($r);
+        if (!$row) {
+            return null;
+        }
+        $out = [];
+        foreach (mysqli_fetch_fields($r) as $i => $f) {
+            $type = match ($f->type) {
+                MYSQLI_TYPE_TINY => 'bool',
+                MYSQLI_TYPE_SHORT, MYSQLI_TYPE_LONG, MYSQLI_TYPE_LONGLONG => 'int',
+                MYSQLI_TYPE_FLOAT, MYSQLI_TYPE_NEWDECIMAL => 'float',
+                MYSQLI_TYPE_VAR_STRING, MYSQLI_TYPE_STRING, MYSQLI_TYPE_BLOB, MYSQLI_TYPE_TINY_BLOB, MYSQLI_TYPE_MEDIUM_BLOB, MYSQLI_TYPE_LONG_BLOB => 'string',
+                default => null,
+            };
+            if ($type !== null) {
+                settype($row[$i], $type);
+            }
+            $out[$f->name] = $row[$i];
+        }
+        mysqli_free_result($r);
+        return $out;
+    }
+
+    /**
+     * Run a statement that changes a table, unless it has been run before. Each such statement is all or nothing, so
+     * "that is already there" means an upgrade was cut short after it and is now being finished.
+     */
+    public function change_table(string $sql): void
+    {
+        $this->queries[] = $sql;
+        $this->num_queries++;
+        try {
+            if (mysqli_query($this->connection_id, $sql) === false) {
+                $code = mysqli_errno($this->connection_id);
+                in_array($code, [1050, 1060, 1061, 1091], true) || $this->prepared_failed($sql);
+            }
+        } catch (mysqli_sql_exception $e) {
+            in_array($e->getCode(), [1050, 1060, 1061, 1091], true) || $this->prepared_failed($sql, $e->getCode() . ': ' . $e->getMessage());
+        }
+    }
+
     /** The first column of the first row, or $default when there is no row. */
     public function value(string $sql, array $params = [], mixed $default = null): mixed
     {

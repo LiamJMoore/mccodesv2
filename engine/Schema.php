@@ -438,6 +438,8 @@ function schema_upgrade(): array
                             $db->run("ALTER TABLE `{$table}` ENGINE=InnoDB");
                         }
                     }
+                } elseif (preg_match('/^\s*(ALTER|CREATE|DROP)\s/i', $sql)) {
+                    $db->change_table($sql);
                 } else {
                     $db->run($sql);
                 }

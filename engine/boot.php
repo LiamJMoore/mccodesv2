@@ -152,14 +152,15 @@ if (isset($jobquery) && $jobquery) {
 } else {
     $mcc_select = '`u`.*, `us`.*';
 }
-$ir = $db->row(
+$ir = $db->typed_row(
     "SELECT {$mcc_select}, (SELECT `cityname` FROM `cities` WHERE `cityid` = `u`.`location`) AS `here_name`,
-            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`
+            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`,
+            EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = `u`.`userid` AND `due` < ? AND `chased` <= ?) AS `loan_due`
      FROM `users` AS `u`
      INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
      {$mcc_join}
      WHERE `u`.`userid` = ?
-     LIMIT 1", [$userid]);
+     LIMIT 1", [time(), time() - 86400, $userid]);
 unset($mcc_select, $mcc_join);
 if ($ir === null) {
     // The account behind this session no longer exists.
@@ -168,12 +169,12 @@ if ($ir === null) {
     header("Location: https://{$domain}/login.php");
     exit;
 }
-set_userdata_data_types($ir);
 $mcc_here = (string)$ir['here_name'];
 once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
 $mcc_staff = (int)$ir['on_staff'] === 1;
+$mcc_loan = (int)$ir['loan_due'] === 1;
 once("on_staff_{$userid}", fn () => $mcc_staff);
-unset($ir['here_name'], $ir['on_staff'], $mcc_here, $mcc_staff);
+unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     session_unset();
@@ -195,8 +196,8 @@ if ($MCC_BOOT === 'staff') {
 }
 
 check_level();
-if ($MCC_BOOT === 'player' && function_exists('loan_collect')) {
-    loan_collect($userid);     // does nothing unless this player has a loan past its term
+if ($MCC_BOOT === 'player' && $mcc_loan) {
+    loan_collect($userid);     // a loan past its term: the collectors call
 }
 if ($MCC_BOOT === 'player') {
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
