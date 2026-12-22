@@ -50,11 +50,11 @@ if ($t !== null) {
     $of   = (int)$t['userid'];
     $p    = $db->row('SELECT `level`, `laston`, `signedup`, `fedjail`, `mailban`, `forumban` FROM `users` WHERE `userid` = ?', [$of]);
     $past = (int)$db->value('SELECT COUNT(*) FROM `v3_tickets` WHERE `userid` = ? AND `id` <> ?', [$of, $id]);
-    echo "<nav class='staff-crumb'><a href='staff_tickets.php'>All tickets</a></nav><h3>" . staff_text($t['subject']) . "</h3><p class='lede'>Ticket {$id}, about " . lcfirst(e(MCC_TICKET_TOPICS[$t['topic']] ?? $t['topic'])) . '. Opened ' . date('j F Y, H:i', (int)$t['opened']) . '. ' . ticket_state($t['status']) . '</p>'
+    echo "<nav class='staff-crumb'><a href='staff_tickets.php'>All tickets</a></nav><h3>" . text_show($t['subject']) . "</h3><p class='lede'>Ticket {$id}, about " . lcfirst(e(MCC_TICKET_TOPICS[$t['topic']] ?? $t['topic'])) . '. Opened ' . date('j F Y, H:i', (int)$t['opened']) . '. ' . ticket_state($t['status']) . '</p>'
         . $said . "<div class='tk'><div class='tk-talk'><ol>";
     foreach (ticket_posts($id) as $m) {
         $staff = (int)$m['staff'] === 1;
-        echo "<li class='" . ($staff ? 'staff' : 'them') . "'>" . art_face_img((int)$m['author'], 40) . '<div><b>' . ($m['username'] === null ? 'Deleted' : staff_text($m['username'])) . '</b> <small>' . ($staff ? 'Staff, ' : '') . date('j M, H:i', (int)$m['at']) . '</small><p>' . staff_text($m['text'], true) . '</p></div></li>';
+        echo "<li class='" . ($staff ? 'staff' : 'them') . "'>" . art_face_img((int)$m['author'], 40) . '<div><b>' . ($m['username'] === null ? 'Deleted' : staff_text($m['username'])) . '</b> <small>' . ($staff ? 'Staff, ' : '') . date('j M, H:i', (int)$m['at']) . '</small><p>' . nl2br(text_show($m['text'])) . '</p></div></li>';
     }
     echo '</ol>';
     if ($t['status'] === 'closed') {
@@ -81,7 +81,7 @@ if ($id > 0) {
 $closed = isset($_GET['closed']);
 $rows   = [];
 foreach (ticket_list(null, $closed, 200) as $m) {
-    $rows[] = ["<a class='tk-open' href='staff_tickets.php?id={$m['id']}'>" . staff_text($m['subject']) . '</a>', staff_who($m['userid'], $m['username']), e(MCC_TICKET_TOPICS[$m['topic']] ?? ''), ticket_state($m['status']), health_ago(time() - (int)$m['updated'])];
+    $rows[] = ["<a class='tk-open' href='staff_tickets.php?id={$m['id']}'>" . text_show($m['subject']) . '</a>', staff_who($m['userid'], $m['username']), e(MCC_TICKET_TOPICS[$m['topic']] ?? ''), ticket_state($m['status']), health_ago(time() - (int)$m['updated'])];
 }
 $n = ticket_waiting();
 echo staff_page_head('Support tickets', $n === 0 ? 'Nobody is waiting for an answer.' : ($n === 1 ? 'One player is' : number_format($n) . ' players are') . ' waiting for an answer. The longest wait is at the top.') . $said

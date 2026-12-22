@@ -313,7 +313,7 @@ def refusals(srv, admin, p1, p2):
         os.remove(ban)
     sql("INSERT INTO v3_tickets (id, userid, topic, subject, status, opened, updated) VALUES (77, 2, 'bug', 'Stuck', 'waiting', 1, 1); INSERT INTO v3_ticket_posts (ticket, author, staff, at, text) VALUES (77, 2, 0, 1, '<i>help</i>')")
     out = together([admin, login(srv, "admin", "adminpass1")], "staff_tickets.php?id=77", {"do": "reply", "text": "Looking now."})
-    check(num("SELECT COUNT(*) FROM v3_ticket_posts WHERE ticket = 77") == 2 and "<i>help" not in out[0], "the same reply from two logins at once is sent once")
+    check(num("SELECT COUNT(*) FROM v3_ticket_posts WHERE ticket = 77") == 2 and "<i>help" not in out[0] and "&lt;i&gt;help&lt;/i&gt;" in out[0], "the same reply from two logins at once is sent once, and staff read exactly what the player typed")
 
 
 def installer(c):
