@@ -308,4 +308,5 @@ foreach (MCC_STILL_WORKS as $k => $w) {
     echo $form("<div><b>{$w['name']}</b><small>{$w['what']}. Done {$at} of {$of}.</small></div><button class='ghost'" . ($price === null || $inside !== null ? ' disabled' : '') . '>' . ($price === null ? 'Finished' : money_formatter($price)) . '</button>', ['do' => 'work', 'work' => $k], 'work');
 }
 echo '</details>';
+echo "<p class='quiet'>A bottled load can also go in by the yard of <a href='club.php'>your club</a>, and be poured there.</p>";
 $h->endpage();

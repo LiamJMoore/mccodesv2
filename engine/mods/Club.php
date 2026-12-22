@@ -16,11 +16,11 @@ declare(strict_types=1);
  * a good host puts it plainly. So the same plan is never right two nights running, and themes and acts go stale.
  *
  * MONEY. Everything is in units: one unit is 1% of phone_day(), an ordinary day at the owner's level ($217 at level 5,
- * $936 at 20, $2,804 at 50 and over). Worked out by tests/v4/club_sums.php, over 400 nights of each kind, net of the
+ * $936 at 20, $2,804 at 50 and over). Worked out by tests/v4/club_sums.php, over 150 nights of each kind, net of the
  * act, wages, rent and drink but not of the building:
- *   level 5, the small house, planned with care: about $1,150 a night. Level 20, two floors of rooms: $5,500.
- *   Level 50, everything built: $24,000. A careless owner makes about a third of that, and so does a club left to itself.
- * tools/dev/economy.php puts an active day at $14,000, $87,000 and $660,000, so it is 4% to 8% of a day. The building is
+ *   level 5, the small house, planned with care: about $1,000 a night. Level 20, two floors of rooms: $6,600.
+ *   Level 50, everything built: $28,000. A careless owner makes about a third of that, and a club left to itself about two fifths.
+ * tools/dev/economy.php puts an active day at $14,000, $87,000 and $660,000, so it is 4% to 8% of a day, once a day. The building is
  * the sink: $20,000 to open and about $4m for everything.
  *
  * THE LAW. Heat brings raids (from level three of it). The office can put the takings through the books once a day, which
@@ -958,7 +958,7 @@ function club_guests(int $owner, int $limit = 24): array
 /** The points of a house that nobody owns, in a city's week: her week is decided on Monday and shows a day at a time. */
 function club_npc_points(string $name, int $city, string $week, int $days, int $dent = 0): int
 {
-    [$lo, $hi] = $name === MCC_CLUB_RIVAL['name'] ? [235, 335] : [70, 215];
+    [$lo, $hi] = $name === MCC_CLUB_RIVAL['name'] ? [290, 410] : [70, 215];
     return max(0, intdiv(($lo + club_dice("week|{$name}|{$city}|{$week}", $hi - $lo + 1)) * min(5, $days), 5) - $dent);
 }
 
