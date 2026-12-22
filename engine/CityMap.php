@@ -157,7 +157,7 @@ function city_places(array $ir): array
             'crisis.php' => ['alert', 'Control Room', 'When the whole city is in trouble.', 'tower'],
         ]],
         'fields' => ['The Fields', [
-            'track.php' => ['trophy', 'The Races', 'Dogs and horses. Own one, or back one.', 'stalls'],
+            'track.php' => ['trophy', 'The Races', 'Five races, every four hours. Own a horse, or back one.', 'stalls'],
             'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
