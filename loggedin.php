@@ -10,101 +10,49 @@ declare(strict_types=1);
 $housequery = 1;
 global $db, $ir, $userid, $h, $set, $lv, $cm, $fm;
 require_once('globals.php');
-if (file_exists($_SERVER['DOCUMENT_ROOT'] . '/installer.php')
-        && check_access('administrator'))
+if (file_exists(__DIR__ . '/installer.php') && check_access('administrator'))
 {
-    echo '
-	<span style="font-weight: bold; font-size: 42px; color: red;">
-	WARNING: you have not deleted installer.php from the server.
-	<br />
-	We suggest you do this immediately.
-	</span>
-   	';
+    echo play_outcome('lose', 'installer.php is still on the server', 'Anybody who finds it can wipe the game. Delete the file now.');
 }
-echo '
-<b>Welcome,  ' . $ir['username'] . '!</b>
-<br />
-<em>Your last visit was: ' . $lv . '.</em>
-   ';
-
-$exp = (int) ($ir['exp'] / $ir['exp_needed'] * 100);
-if ($ir['hospital'])
+$rows = '';
+$total = 0;
+foreach (['strength' => 'Strength', 'agility' => 'Agility', 'guard' => 'Guard', 'labour' => 'Labour', 'IQ' => 'IQ'] as $stat => $name)
 {
-    $geninf =
-            '<tr><td colspan="2"><font color="red">You are in Hospital for '
-                    . $ir['hospital'] . ' minute(s)</font></td></tr>';
+    $rows .= "<tr><th scope='row'>{$name}</th><td>" . number_format($ir[$stat]) . '</td><td>' . number_format(get_rank($ir[$stat], $stat)) . '</td></tr>';
+    $total += $ir[$stat];
 }
-elseif ($ir['jail'])
+$rows .= "<tr class='all'><th scope='row'>All five</th><td>" . number_format($total) . '</td><td>' . number_format(get_rank($total, 'strength+agility+guard+labour+IQ')) . '</td></tr>';
+$held = '';
+if ($ir['hospital'] > 0)
 {
-    $geninf =
-            '<tr><td colspan="2"><font color="red">You are in Jail for '
-                    . $ir['jail'] . ' minute(s)</font></td></tr>';
+    $held = "<p class='held'><span class='tag bad'>Hospital</span> You are laid up for {$ir['hospital']} more minutes. <a href='hospital.php'>The ward</a></p>";
 }
-else
+elseif ($ir['jail'] > 0)
 {
-    $geninf = '';
+    $held = "<p class='held'><span class='tag bad'>Jail</span> You are inside for {$ir['jail']} more minutes. <a href='jail.php'>The cells</a></p>";
 }
-echo "
-<table cellspacing='1' cellpadding='3' class='table' width='70%'>
-		<tr>
-			<td colspan='2' class='h'><b>General Information</b></td>
-		</tr>
-{$geninf}
-		<tr>
-			<td><b>Name:</b> {$ir['username']}</td>
-			<td><b>Crystals:</b> {$cm}</td>
-		</tr>
-		<tr>
-			<td><b>Level:</b> {$ir['level']}</td>
-			<td><b>Exp:</b> {$exp}%</td>
-		</tr>
-		<tr>
-			<td><b>Money:</b> $fm</td>
-			<td><b>HP:</b> {$ir['hp']}/{$ir['maxhp']}</td>
-		</tr>
-		<tr>
-			<td><b>Property:</b> {$ir['hNAME']}</td>
-			<td><b>Days Old:</b> {$ir['daysold']}</td>
-		</tr>
-   ";
-$ts =
-        $ir['strength'] + $ir['agility'] + $ir['guard'] + $ir['labour']
-                + $ir['IQ'];
-$ir['strank'] = get_rank($ir['strength'], 'strength');
-$ir['agirank'] = get_rank($ir['agility'], 'agility');
-$ir['guarank'] = get_rank($ir['guard'], 'guard');
-$ir['labrank'] = get_rank($ir['labour'], 'labour');
-$ir['IQrank'] = get_rank($ir['IQ'], 'IQ');
-$tsrank = get_rank($ts, 'strength+agility+guard+labour+IQ');
-$ir['strength'] = number_format($ir['strength']);
-$ir['agility'] = number_format($ir['agility']);
-$ir['guard'] = number_format($ir['guard']);
-$ir['labour'] = number_format($ir['labour']);
-$ir['IQ'] = number_format($ir['IQ']);
-$ts = number_format($ts);
-echo "
-		<tr>
-			<td class='h' colspan='2'><b>Stats Info</b></td></tr>
-		<tr>
-			<td><b>Strength:</b> {$ir['strength']} [Ranked: {$ir['strank']}]</td>
-			<td><b>Agility:</b> {$ir['agility']} [Ranked: {$ir['agirank']}]</td>
-		</tr>
-		<tr>
-			<td><b>Guard:</b> {$ir['guard']} [Ranked: {$ir['guarank']}]</td>
-			<td><b>Labour:</b> {$ir['labour']} [Ranked: {$ir['labrank']}]</td>
-		</tr>
-		<tr>
-			<td><b>IQ: </b> {$ir['IQ']} [Ranked: {$ir['IQrank']}]</td>
-			<td><b>Total stats:</b> {$ts} [Ranked: $tsrank]</td>
-		</tr>
-</table>
-   ";
-$q = $db->query('SELECT `content` FROM `papercontent`');
-$news = $db->fetch_single($q);
-$db->free_result($q);
-echo $set['game_name'] . ' Latest News:
-<br />
-' . nl2br($news) . '
-<br />
-   ';
+$waiting = array_filter([
+    $ir['new_events'] > 0 ? "<a href='events.php'>" . number_format($ir['new_events']) . ($ir['new_events'] == 1 ? ' event' : ' events') . '</a>' : '',
+    $ir['new_mail'] > 0 ? "<a href='mailbox.php'>" . number_format($ir['new_mail']) . ($ir['new_mail'] == 1 ? ' letter' : ' letters') . '</a>' : '',
+]);
+echo "<h3>Back again, " . e($ir['username']) . "</h3>
+<p class='lede'>You were last seen {$lv}." . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ' It has been quiet since.') . "</p>
+{$held}
+<div class='back'>
+<section>
+<dl class='facts'>
+<div><dt>Money</dt><dd>{$fm}</dd></div>
+<div><dt>Crystals</dt><dd>{$cm}</dd></div>
+<div><dt>Level</dt><dd>{$ir['level']}</dd></div>
+<div><dt>Next level</dt><dd>" . (int) ($ir['exp'] / $ir['exp_needed'] * 100) . "%</dd></div>
+<div><dt>Health</dt><dd>{$ir['hp']}/{$ir['maxhp']}</dd></div>
+<div><dt>Days here</dt><dd>" . number_format($ir['daysold']) . "</dd></div>
+</dl>
+<p>Home is " . e($ir['hNAME'] ?? '' ?: 'the street') . ". <a href='index.php'>Go there</a> or <a href='explore.php'>head into the city</a>.</p>
+<h4>The paper says</h4>
+<div class='paper'>" . nl2br((string) $db->value('SELECT `content` FROM `papercontent`', [], 'Nothing in it today.')) . "</div>
+</section>
+<section><h4>Where you stand</h4>
+<table class='table'><thead><tr><th>Stat</th><th>You</th><th>Rank</th></tr></thead><tbody>{$rows}</tbody></table></section>
+</div>";
 $h->endpage();

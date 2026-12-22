@@ -2,40 +2,23 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-session_name('MCCSID');
-session_start();
-if (!isset($_SESSION['started']))
-{
-    session_regenerate_id();
-    $_SESSION['started'] = true;
-}
 global $db;
-require_once('global_func.php');
-if (isset($_SESSION['userid']))
+require_once('globals_nonauth.php');
+$ran = isset($_SESSION['userid']) && ($_SESSION['attacking'] ?? 0) > 0;
+if ($ran)
 {
-    $sessid = (int) $_SESSION['userid'];
-    if (isset($_SESSION['attacking']) && $_SESSION['attacking'] > 0)
-    {
-        echo 'You lost all your EXP for running from the fight.<br />';
-        require_once('globals_nonauth.php');
-        $db->query(
-                "UPDATE `users`
-                 SET `exp` = 0, `attacking` = 0
-                 WHERE `userid` = {$sessid}");
-        $_SESSION['attacking'] = 0;
-        session_regenerate_id(true);
-        session_unset();
-        session_destroy();
-        die("<a href='login.php'>Continue to login...</a>");
-    }
+    $db->run('UPDATE `users` SET `exp` = 0, `attacking` = 0 WHERE `userid` = ?', [(int) $_SESSION['userid']]);
 }
-session_regenerate_id(true);
 session_unset();
+session_regenerate_id(true);
 session_destroy();
-$login_url = 'login.php';
-header("Location: {$login_url}");
+if ($ran)
+{
+    auth_page_stop('You ran', 'You lost all your EXP for running from the fight.', 'login.php', 'Continue to login');
+}
+header('Location: login.php');
