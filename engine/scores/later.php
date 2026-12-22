@@ -1,0 +1,30 @@
+<?php
+// What comes of it, days after: a choice in the night with l:key in it sends this later. [days, heat (or less of it), money in percent of an ordinary cut, the words].
+return [
+    'contessa' => [3, -8, 4, 'A postcard, from a long way off, with a banknote folded into it. "For your discretion. The hat was his." It is signed by the Contessa, in a different name.'],
+    'contessa_cross' => [2, 10, 0, 'A lady with a bandaged hand has been to the precinct. She gave a very good description of you, and a false one of herself.'],
+    'restorer' => [4, 0, 5, 'A parcel from the Corvane, with no name on it. A little picture of you, from the back. You are not looking. A dealer has already offered for it.'],
+    'boy' => [2, -6, 0, 'A boy of nine has told the police everything. There were six of you, and one was a bear. The inspector has taken it all down and gone to lie down himself.'],
+    'horse' => [3, 0, 6, 'Slow Goodbye ran at Ashmoor today, at forty to one, and won by a street. Somebody had put a little on for you. The ticket was pushed under your door, and it smells of oats.'],
+    'clerk' => [3, -10, 0, 'They asked the clerk with the green eyeshade who he saw that night. He said that he saw a gentleman. He said that the books balanced.'],
+    'stowaways' => [5, 0, 5, 'A letter with a foreign stamp. "The piano has arrived safely. It has found work." There is a little money in it, and a photograph of a restaurant.'],
+    'forger' => [4, 0, 5, 'A stiff brown envelope. Ten very good tens. No note, but on the last one the eagle is winking.'],
+    'gambler' => [3, 0, 4, 'The man you let win has told everybody that the Halcyon is honest after all. Mr. Lisle is ruined with pride. The gambler has sent you half of it.'],
+    'chef' => [2, -6, 0, 'The chef from the Halcyon has left, to open her own place. The police came in to ask about you, and she fed them. They cannot remember what they came for.'],
+    'lifer' => [4, -8, 3, 'A letter with a prison stamp. "They have moved me next to the window, on account of the draught. I told them nothing, and it took all afternoon." There is something in the envelope for you.'],
+    'prison' => [2, 6, 0, 'There is a song about you going round the cells at Greywater. It has eleven verses. The ninth has your address in it.'],
+    'file' => [3, -12, 0, 'Deputy Commissioner Pike has been arrested again. He says that there has been a mistake. They have shown him the file.'],
+    'youngest' => [4, 0, 6, 'A cake, in a hatbox. It has a file in it, "in case", and a cheque drawn on Hardcastle & Daughters, "in thanks for a lovely evening".'],
+    'sentry' => [3, -6, 0, 'There is a photograph in the paper of a very old man in a helmet, meeting the Mayor. He says that he was relieved by an officer. He has described the officer. It is a wonderful description, and it is nothing like you.'],
+    'sums' => [5, 0, 7, 'A letter on thick paper. "We find an error in your favour, of long standing. We do not make errors. We therefore conclude that you are a customer." There is a sum enclosed.'],
+    'duke' => [3, 0, 4, 'The duke is giving a concert, and wants the cello back. He has sent something in advance, and a box of rosin.'],
+    'queen' => [6, -10, 5, 'A small stiff envelope with a crown on the flap. "We are at school now. It is horrid. We have not told anybody. This is the rest of the expenses."'],
+    'adrift' => [2, 14, 0, 'The Evangeline has been found, in a turnip field, ninety miles off. Nobody is hurt. Two hundred people in evening dress are walking home, and all of them are talking about you.'],
+    'cleaner' => [3, -8, 0, 'They asked the cleaner what she saw. "A clean floor," she said. They asked her again and she charged them for the hour.'],
+    'rivals' => [4, 0, 4, 'Two men with a bag stopped you in the street. They had sold the silver, and they made it come out even. They would like to know who drew the plan.'],
+    'rivals_cross' => [2, 12, 0, 'Somebody has written to the police about you. No name, but he spells "robbry" the way it was spelled on the other plan.'],
+    // from the count, and from people left in a cell
+    'short' => [2, 18, 0, '{who} has been drinking in the wrong places, and saying what you still owe. Some of the people listening had notebooks.'],
+    'cell' => [1, 22, 0, '{who} sat in a cell for a week, waiting for somebody to come. Then {who} asked for a pencil.'],
+    'inside' => [2, 20, 0, 'The one on the inside has lost the job, and has not been paid. It was a long talk with the inspector. There were biscuits.'],
+];
