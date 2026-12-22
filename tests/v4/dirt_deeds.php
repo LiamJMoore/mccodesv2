@@ -217,4 +217,29 @@ $db->run('DELETE FROM `v4_nw_jobs`');
 check($said === array_fill(0, 2, 'You have given your word to leave each other alone.') && $out === 0 && $third === null && $take === 'That one is not for you.' && $after === null,
     'with a truce neither puts a price on the other, for nothing, nor takes somebody else\'s; afterwards they may', [$said, $out, $third, $take, $after]);
 check($with === $without && isset($with[1]['war']) && $with[0]['state'] === 'on', 'and a treaty that says no war stands whatever two people have promised each other', [$with, $without]);
+
+// the counters: over a month of half days in every city, no two say the same line, each line is one for how closely they look, and it stays put
+$line = fn (array $p): string => str_replace(ucfirst($p['who']), '{w}', str_replace($p['who'], '{w}', $p['sign']));
+$wrong = [];
+$same = 0;
+foreach (array_keys(rail_cities()) as $c) {
+    for ($i = 0; $i < 60; $i++) {
+        $noon = strtotime('today') + $i * 43200;
+        foreach ([0, 200] as $about) {
+            $p = funny_places($c, $about, $noon + 60);
+            $signs = array_map($line, $p);
+            count(array_unique($signs)) === count($signs) || $wrong[] = ['twice', $c, $i, $signs];
+            foreach ($p as $k => $x) {
+                in_array($signs[$k], array_map('ucfirst', FUNNY_SIGNS[$x['watch']]), true) || $wrong[] = ['not true', $c, $i, $k, $x];
+            }
+            $same += count($p) - count(array_unique(array_column($p, 'watch')));
+        }
+        // eleven hours later, in the same half day
+        $later = funny_places($c, $about, $noon + 39600);
+        foreach ($p as $k => $x) {
+            ($later[$k]['watch'] ?? 0) !== $x['watch'] || $later[$k]['sign'] === $x['sign'] || $wrong[] = ['moved', $c, $i, $k];
+        }
+    }
+}
+check(!$wrong && $same > 100 && min(array_map('count', FUNNY_SIGNS)) >= count(FUNNY_PLACES), 'no two counters say the same thing, and what they say is true and stays put', [array_slice($wrong, 0, 3), $same]);
 exit($bad > 0 ? 1 : 0);
