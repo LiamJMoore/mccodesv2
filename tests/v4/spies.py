@@ -342,11 +342,14 @@ def residents(srv):
     sql("UPDATE v4_spies SET handler = 0, purse = 0")
     r = php(f"$n = (int)$db->value('SELECT COUNT(*) FROM v4_spy_traces'); spy_resident_turn($db->row('SELECT * FROM v4_spies'), time(), 'vault'); echo $db->value('SELECT COUNT(*) FROM v4_spy_traces') - $n;")
     check(r == "1", "a resident who writes home leaves traces as well", r)
+    sql("UPDATE v4_spies SET report_at = 0")
     spy(srv, "player3", do="accuse", who=FOLK[4], sentence="door")
     sql("UPDATE v4_spy_hearings SET yes = 3, ends = 1")
+    sql("UPDATE v4_spies SET report_at = 0")                 # busy with a letter: once in thirty, a resident who is accused runs before the vote
     respect = num(f"SELECT gangRESPECT FROM gangs WHERE gangID = {B}")
     php("spies_tick();")
-    check(one("SELECT state FROM v4_spy_hearings") == "guilty" and num(f"SELECT gangRESPECT FROM gangs WHERE gangID = {B}") == respect + 5 and num(f"SELECT gang FROM users WHERE userid = {FOLK[4]}") == R, "found out, they go home, and it is worth some respect")
+    check(one("SELECT state FROM v4_spy_hearings") == "guilty" and num(f"SELECT gangRESPECT FROM gangs WHERE gangID = {B}") == respect + 5 and num(f"SELECT gang FROM users WHERE userid = {FOLK[4]}") == R, "found out, they go home, and it is worth some respect",
+          (sql("SELECT state, yes, live, ends FROM v4_spy_hearings"), respect, num(f"SELECT gangRESPECT FROM gangs WHERE gangID = {B}"), num(f"SELECT gang FROM users WHERE userid = {FOLK[4]}"), R, sql("SELECT state, how FROM v4_spies")))
 
 
 DEAL = {"do": "offer", "war": 1, "blocks": 1, "spies": 1, "arms": "def", "cut": 10, "cut_by": "us", "days": 14, "bond": 20000, "penalty": 50, "dowry": 10000, "dowry_by": "us"}

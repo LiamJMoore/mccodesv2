@@ -387,6 +387,7 @@ def rig(srv, all_, a, b, c):
     other = make(3, "rig", 20000000, cls=2)
     page = f"/business.php?f={fid}&t=sea"
     look(b, f"/business.php?f={other}&t=sea")
+    sql("UPDATE v4_firm_plots SET size = 313007 + (id % 400) * 1009 WHERE state = 'open'")       # a nearly dry one holds a number that could be anything's
     body = look(a, page)
     plots = sql("SELECT id, size FROM v4_firm_plots WHERE state = 'open' ORDER BY id")
     check(len(plots) == 12 and not any(re.search(rf"\b{int(p[1]):,}\b", body) or f"'{p[1]}'" in body for p in plots), "twelve plots on the chart, and what is under them is nowhere on the page")

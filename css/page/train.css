@@ -93,7 +93,7 @@
 .rl-here circle{fill:var(--ink);stroke:#0B0B0D;stroke-width:4}.rl-here path{fill:#17171A}.rl-here.held circle{fill:var(--bad)}
 .rl-past{list-style:none;margin:0 0 12px;padding:0}.rl-past a{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;min-height:56px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink)!important;text-decoration:none}
 .rl-past b{font:900 19px/1.15 var(--disp);color:var(--acc3)}.rl-past small{display:block;color:var(--mute);line-height:1.35}.rl-past a:hover span{text-decoration:underline}
-.rl-how{margin-top:20px}.rl-how summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font:900 22px/1 var(--disp)}.rl-how li{margin:0 0 8px;max-width:80ch}
+.rl-how{margin-top:20px}.rl-how summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font:900 22px/1 var(--disp)}.rl-how summary::-webkit-details-marker{display:none}.rl-how summary::before{content:'+';width:20px;color:var(--mute)}.rl-how[open] summary::before{content:'\2013'}.rl-how li{margin:0 0 8px;max-width:80ch}
 .rl-story{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 40px}.page .rl-story h4{margin:0;font-size:34px}.rl-why li{padding:6px 0;font-size:16px;line-height:1.45}.rl-both ul li{padding:4px 0;border-bottom:1px solid var(--line)}.rl-staff{display:block;color:var(--mute)}
 .back{margin:-6px 0 10px}
 

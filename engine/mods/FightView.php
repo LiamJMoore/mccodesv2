@@ -121,7 +121,13 @@ function fight_weapon_shape(array $kit, string $slot): string
  */
 function fight_figure(int $userid, array $kit, string $slot, string $class): string
 {
-    ['band' => $band, 'skin' => $skin, 'hair' => $hair, 'coat' => $coat, 'dark' => $dark, 'hat' => $hat, 'kind' => $head] = look_colours($userid);
+    return fight_drawn(look_colours($userid), fight_weapon_shape($kit, $slot), $class);
+}
+
+/** The drawing itself, from colours as look_colours() gives them and the shape in the front hand. */
+function fight_drawn(array $look, string $weapon, string $class): string
+{
+    ['band' => $band, 'skin' => $skin, 'hair' => $hair, 'coat' => $coat, 'dark' => $dark, 'hat' => $hat, 'kind' => $head] = $look;
     $top = in_array($head, [0, 1, 5], true)
         ? "<path d='M-17 -9q17 -5 35 1l-1 3q-18 -4 -34 -1z' fill='{$hat}'/><path d='M-11 -9l1 -11q9 -7 19 -1l3 12q-12 -3 -23 0z' fill='{$hat}'/><path d='M-11 -12q11 -3 22 0l.6 3.500q-12 -3 -23 0z' fill='{$band}'/>"
         : ($head === 2 ? "<path d='M-13 -7q1 -12 13 -12q10 0 12 9q8 1 9 4q-16 -4 -34 -1z' fill='{$hat}'/>"
@@ -133,7 +139,7 @@ function fight_figure(int $userid, array $kit, string $slot, string $class): str
 <path d='M76 128L56 160L50 188M50 188h13' fill='none' stroke='#15151A' stroke-width='16' stroke-linejoin='round'/><path d='M88 128L104 158L108 188M108 188h13' fill='none' stroke='#1E1E24' stroke-width='16' stroke-linejoin='round'/>
 <g class='torso'>" . $arm('b', $dark, '') . "<path d='M66 74q16 -14 34 0l5 40l9 38q-28 10 -58 0l7 -40z' fill='{$coat}'/><path d='M92 70l6 42l5 43q6 -1 11 -3l-9 -38l-5 -40z' fill='{$dark}'/><path d='M65 112q20 6 40 0l1 7q-21 6 -42 0z' fill='{$dark}'/>
 <path d='M80 60h16v12l-7 5l-9 -5z' fill='{$skin}'/><g transform='translate(90 47)'><path d='M-12 -8q12 -9 23 0l1 8l4 5l-4 2q0 9 -9 10q-14 -1 -15 -14z' fill='{$skin}'/><path d='M5 -1h4' stroke='#17120E' stroke-width='3'/>{$top}</g>
-<path d='M78 68l12 12l10 -10l2 6l-11 12l-16 -14z' fill='{$coat}'/>" . $arm('f', $coat, fight_weapon_shape($kit, $slot)) . '</g></g></svg>';
+<path d='M78 68l12 12l10 -10l2 6l-11 12l-16 -14z' fill='{$coat}'/>" . $arm('f', $coat, $weapon) . '</g></g></svg>';
 }
 
 /** One side's name, portrait and health. */
