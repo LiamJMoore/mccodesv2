@@ -47,6 +47,9 @@ function chat_rooms(array $u): array
     if ((int)$u['gang'] > 0 && $u['gangNAME'] !== null) {
         $out['gang'] = ['key' => 'g' . (int)$u['gang'], 'name' => gang_show($u['gangNAME']), 'about' => 'Only members of your gang.'];
     }
+    if (staff_member((int)$u['userid']) !== null) {
+        $out['staff'] = ['key' => 'staff', 'name' => 'Staff', 'about' => 'Only the staff can read this.'];
+    }
     return $out;
 }
 
@@ -181,7 +184,7 @@ function chat_ring(int $from, array $tags, string $which, array $room): void
     $sender = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$from], '');
     foreach ($db->all('SELECT `userid`, `location`, `gang` FROM `users` WHERE `user_level` > 0 AND `userid` IN (' . implode(',', array_fill(0, count($tags), '?')) . ')', array_keys($tags)) as $r) {
         $to = (int)$r['userid'];
-        if (($which === 'city' && $room['key'] !== 'c' . (int)$r['location']) || ($which === 'gang' && $room['key'] !== 'g' . (int)$r['gang']) || talk_ignores($to, $from)) {
+        if (($which === 'city' && $room['key'] !== 'c' . (int)$r['location']) || ($which === 'gang' && $room['key'] !== 'g' . (int)$r['gang']) || ($which === 'staff' && staff_member($to) === null) || talk_ignores($to, $from)) {
             continue;
         }
         // one row per player, moved on only when it is old enough: two callers at the same moment ring once
@@ -190,7 +193,7 @@ function chat_ring(int $from, array $tags, string $which, array $room): void
             && $db->exec('UPDATE `v4_chat_rings` SET `at` = ? WHERE `userid` = ? AND `at` <= ?', [$now, $to, $now - MCC_CHAT_RING_WAIT]) !== 1) {
             continue;
         }
-        event_add($to, "<a href='viewuser.php?u={$from}'>" . e($sender) . "</a> called your name in <a href='chat.php?room={$which}'>" . ($which === 'all' ? 'the chat' : ($which === 'gang' ? 'the gang chat' : 'the city chat')) . '</a>.');
+        event_add($to, "<a href='viewuser.php?u={$from}'>" . e($sender) . "</a> called your name in <a href='chat.php?room={$which}'>" . ($which === 'all' ? 'the chat' : ($which === 'gang' ? 'the gang chat' : ($which === 'staff' ? 'the staff room' : 'the city chat'))) . '</a>.');
     }
 }
 
@@ -238,6 +241,7 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
     $mine = $by === $reader;
     $same = $prev !== null && (int)$prev['userid'] === $by && (int)$m['at'] - (int)$prev['at'] < MCC_CHAT_GROUP;
     $name = $m['username'] === null ? 'Someone who left' : e((string)$m['username']);
+    $worn = staff_name($by, $name);
     $colour = in_array($m['colour'] ?? '', MCC_PERK_COLOURS, true) ? " style='color:{$m['colour']}'" : '';
     $words = chat_words((string)$m['text'], (string)$m['tags'], $reader);
     $menu = '';
@@ -256,7 +260,7 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
     }
     $menu = $menu === '' ? '' : "<details class='chat-more'><summary aria-label='More about this message'><span aria-hidden='true'>&middot;&middot;&middot;</span></summary><form action='chat.php?room={$which}' method='post' data-chat-act><input type='hidden' name='tk' value='{$tk}' /><input type='hidden' name='id' value='{$id}' />{$menu}</form></details>";
     return "<li id='chat-{$id}' class='" . ($same ? 'same ' : '') . ($mine ? 'mine ' : '') . (str_contains($words, 'at-you') ? 'for-you' : '') . "' data-id='{$id}' data-by='{$by}' data-at='{$m['at']}'" . ($mine && $m['nonce'] !== null ? " data-n='" . e($m['nonce']) . "'" : '') . '>'
-        . "<a class='chat-face' href='viewuser.php?u={$by}' tabindex='-1' aria-hidden='true'>" . art_face_img($by, 36) . "</a><p class='chat-head'><a href='viewuser.php?u={$by}'{$colour}>{$name}</a> <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . "</time></p><p class='chat-text'>{$words}</p>{$menu}</li>";
+        . "<a class='chat-face' href='viewuser.php?u={$by}' tabindex='-1' aria-hidden='true'>" . art_face_img($by, 36) . "</a><p class='chat-head'><a href='viewuser.php?u={$by}'" . ($worn === null ? $colour : '') . '>' . ($worn ?? $name) . "</a> <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . "</time></p><p class='chat-text'>{$words}</p>{$menu}</li>";
 }
 
 /** Remember that a player has read the room to its end, and that they are here. */
@@ -274,7 +278,7 @@ function chat_here(string $room, int $limit = 40): array
     $rows = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `v4_chat_seen` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`room` = ? AND `s`.`at` > ? ORDER BY `u`.`username` LIMIT ' . $limit, [$room, time() - MCC_CHAT_HERE]);
     $html = '';
     foreach ($rows as $r) {
-        $html .= "<li><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 28) . '<span>' . e((string)$r['username']) . "</span><small>Level {$r['level']}</small></a></li>";
+        $html .= "<li><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 28) . '<span>' . (staff_name((int)$r['userid'], e((string)$r['username'])) ?? e((string)$r['username'])) . "</span><small>Level {$r['level']}</small></a></li>";
     }
     return ['count' => count($rows), 'html' => $html];
 }
@@ -283,7 +287,7 @@ function chat_here(string $room, int $limit = 40): array
 function chat_unread(array $u): array
 {
     global $db;
-    $rooms = ['all' => 'all', 'city' => 'c' . (int)$u['location']] + ((int)$u['gang'] > 0 ? ['gang' => 'g' . (int)$u['gang']] : []);
+    $rooms = ['all' => 'all', 'city' => 'c' . (int)$u['location']] + ((int)$u['gang'] > 0 ? ['gang' => 'g' . (int)$u['gang']] : []) + (staff_member((int)$u['userid']) !== null ? ['staff' => 'staff'] : []);
     $sql = $params = [];
     foreach ($rooms as $which => $key) {
         $sql[] = "SELECT '{$which}' AS `which`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_chat` WHERE `room` = ? AND `kind` = 0) > (SELECT COALESCE(MAX(`last_id`), 0) FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = ?) AS `new`";
@@ -341,12 +345,8 @@ function chat_mute(int $staff, int $who, int $minutes, string $reason): ?string
     if ($who === $staff || (int)$t['staff'] > 0) {
         return 'Staff cannot be muted.';
     }
-    $reason = text_cut(text_clean($reason), 120);
-    $until = time() + $minutes * 60;
-    $db->exec('INSERT INTO `v4_chat_mutes` (`userid`, `until`, `by`, `reason`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `until` = VALUES(`until`), `by` = VALUES(`by`), `reason` = VALUES(`reason`)', [$who, $until, $staff, $reason]);
-    stafflog_add('Muted ' . e((string)$t['username']) . " [{$who}] in chat for " . MCC_CHAT_MUTES[$minutes] . ($reason !== '' ? ': ' . text_show($reason) : ''));
-    event_add($who, 'Staff muted you in chat for ' . MCC_CHAT_MUTES[$minutes] . ($reason !== '' ? '. Reason: ' . text_show($reason) : '') . '.');
-    return null;
+    // the rest is staff_do()'s: the rank's limit, the line in the staff log, and the decision the player can appeal
+    return staff_do('mute', $t, $minutes, $reason);
 }
 
 /**
@@ -378,7 +378,7 @@ function chat_act(array $u, string $do, array $post, array $staff): array
         return $no('That is your own message.');
     }
     if ($do === 'report') {
-        $where = ['a' => 'everyone', 'c' => 'city', 'g' => 'gang'][$m['room'][0]] ?? '';
+        $where = ['a' => 'everyone', 'c' => 'city', 'g' => 'gang', 's' => 'staff'][$m['room'][0]] ?? '';
         return talk_report('chat', (int)$m['id'], $me, (int)$m['userid'], "Chat message {$m['id']} ({$where} room, " . date('j M Y H:i', (int)$m['at']) . '): ' . $m['text'])
             ? ['ok' => true, 'title' => 'Reported', 'text' => 'Staff will see the message and who wrote it. They will not tell ' . $name . '.'] : $no('You have already reported that.');
     }

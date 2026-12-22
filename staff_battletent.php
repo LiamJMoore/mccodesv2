@@ -61,7 +61,7 @@ if (staff_sent('challenge_bot', $said))
     $said = $why === null ? staff_done("Challenge bot {$name} " . ['addbot' => 'added.', 'editbot' => 'changed.', 'delbot' => 'removed.'][$action]) : staff_error($why);
 }
 $token = request_csrf_code('challenge_bot');
-echo staff_page_head('Challenge bots', 'NPCs a player can beat once each in the battle tent.') . $said;
+echo staff_page_head('Fighters', 'Played by the game. Each player can beat each one once in the battle tent.') . $said . ($action !== 'addbot' ? "<div class='shelf-top'><a class='btn' href='staff_battletent.php?action=addbot'>New bot</a></div>" : '');
 if ($action === 'addbot')
 {
     $npcs = staff_options('users', 'userid', 'username', '`user_level` = 0 AND `userid` NOT IN (SELECT `cb_npcid` FROM `challengebots`)');
@@ -70,9 +70,10 @@ if ($action === 'addbot')
 $rows = [];
 foreach ($db->all('SELECT c.`cb_npcid`, c.`cb_money`, u.`username`, u.`level`, (SELECT COUNT(*) FROM `challengesbeaten` AS b WHERE b.`npcid` = c.`cb_npcid`) AS beaten FROM `challengebots` AS c LEFT JOIN `users` AS u ON u.`userid` = c.`cb_npcid` ORDER BY u.`level`, c.`cb_npcid` LIMIT ' . MCC_STAFF_LIST) as $r)
 {
-    $rows[] = ['<b>' . e($r['username'] ?? 'A deleted player') . "</b> <small>#{$r['cb_npcid']}</small>", number_format((int) $r['level']), number_format($r['beaten']),
-        staff_form('staff_battletent.php?action=editbot', 'challenge_bot', staff_field('Prize', 'money', $r['cb_money'], 'number'), 'Save', ['userid' => $r['cb_npcid']], '', $token),
-        staff_form('staff_battletent.php?action=delbot', 'challenge_bot', staff_field('Forget who beat them', 'forget', true, 'checkbox'), 'Remove', ['userid' => $r['cb_npcid']], 'danger', $token)];
+    $rows[] = "<li><span class='shelf-pic'>" . art_face_img((int) $r['cb_npcid'], 64) . "</span><div class='shelf-is'><b>" . e($r['username'] ?? 'A deleted player') . "</b> <small>#{$r['cb_npcid']}</small><dl><div><dt>Level</dt><dd>" . number_format((int) $r['level']) . '</dd></div><div><dt>Prize</dt><dd>' . money_formatter((int) $r['cb_money'])
+        . '</dd></div><div><dt>Beaten by</dt><dd>' . staff_count((int) $r['beaten'], 'player') . "</dd></div></dl><details class='bot-do'><summary>Change or remove</summary>"
+        . staff_form('staff_battletent.php?action=editbot', 'challenge_bot', staff_field('Prize', 'money', $r['cb_money'], 'number'), 'Save', ['userid' => $r['cb_npcid']], '', $token)
+        . staff_form('staff_battletent.php?action=delbot', 'challenge_bot', staff_field('Forget who beat them', 'forget', true, 'checkbox'), 'Remove', ['userid' => $r['cb_npcid']], 'danger', $token) . '</details></div></li>';
 }
-echo staff_table(['Bot', 'Level', 'Beaten by', 'Prize', ''], $rows, 'No challenge bots yet.') . ($action !== 'addbot' ? "<p><a class='btn' href='staff_battletent.php?action=addbot'>New bot</a></p>" : '');
+echo $rows ? "<ul class='shelf'>" . implode('', $rows) . '</ul>' : "<p class='quiet'>No challenge bots yet.</p>";
 $h->endpage();

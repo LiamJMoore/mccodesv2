@@ -57,7 +57,8 @@ const MCC_TRAVEL_PAGES = ['index.php', 'loggedin.php', 'monorail.php', 'vehicles
     'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'app.php', 'preport.php',
     'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php',
     'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php', 'trade.php', 'island.php', 'contests.php', 'heat.php', 'phone.php',
-    'wire.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php'];
+    'wire.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php', 'dossier.php',
+    'welcome.php', 'mentors.php', 'back.php', 'prompt.php', 'ladders.php', 'year.php', 'press.php', 'apidocs.php'];
 
 /** The key of the player's vehicle, or null. */
 function vehicle_of(int $userid): ?string
