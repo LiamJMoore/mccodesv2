@@ -629,6 +629,9 @@ function gang_name_wrong(string $name, int $gang = 0): string
     if (strlen($name) < $min || strlen($name) > $max || !preg_match('/[A-Za-z0-9\xC0-\xFF]/', $name) || preg_match('/[\x00-\x1F]/', $name)) {
         return "A gang needs a name of {$min} to {$max} characters.";
     }
+    if (stripos($name, 'resident') !== false && str_contains($name, '(')) {
+        return 'Only gangs run by residents carry that mark.';
+    }
     if (($why = staff_name_taken($name)) !== '') {
         return $why;
     }

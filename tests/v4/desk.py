@@ -393,15 +393,19 @@ def halfway(p1):
     print("Half way through an update")
     at = setting("engine_schema")
     check(num(f"SELECT {at} >= 100") == 1 and num("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'v4_firms'") == 1, "a new game has every table before anybody visits")
-    sql(f"UPDATE settings SET conf_value = '{int(at) - 1}' WHERE conf_name = 'engine_schema'")
+    had = setting("engine_schema_steps")
+    sql(f"UPDATE settings SET conf_value = '{had.rsplit(',', 1)[0]}' WHERE conf_name = 'engine_schema_steps'")
     busy = threading.Thread(target=sql, args=("SELECT GET_LOCK(CONCAT('mcc_schema_', LEFT(MD5(DATABASE()), 16)), 1); SELECT SLEEP(23)",))      # somebody else is doing it, slowly
     busy.start()
     time.sleep(1)
     code, _, page = p1.get("/index.php")[:3]
-    sql(f"UPDATE settings SET conf_value = '{at}' WHERE conf_name = 'engine_schema'")
+    sql(f"UPDATE settings SET conf_value = '{had}' WHERE conf_name = 'engine_schema_steps'")
     busy.join()
     check(code == 503 and "Nearly ready" in page, "a visitor who arrives while it is being updated is asked to wait, not let into half a game", (code, text(page)[:200]))
     check(p1.get("/index.php")[0] == 200, "and is let in when it is done")
+    sql(f"UPDATE settings SET conf_value = '{','.join(n for n in had.split(',') if n != '58')}' WHERE conf_name = 'engine_schema_steps'")
+    p1.get("/index.php")
+    check(setting("engine_schema_steps") == had and setting("engine_schema") == at, "a step that arrives late, numbered below ones already done, is done too", setting("engine_schema_steps"))
 
 
 def main():

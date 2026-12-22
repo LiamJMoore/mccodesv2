@@ -56,7 +56,7 @@ $token = request_csrf_code('outfit');
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form('outfit.php', 'outfit', $inner, $hidden, $class, $token);
 
 // who to show: the one asked for, else whoever needs the player most
-$order = ['back' => 0, 'free' => 1, 'cells' => 2, 'out' => 3, 'right' => 4];
+$order = ['back' => 0, 'free' => 1, 'cells' => 2, 'out' => 3, 'right' => 4, 'post' => 5];
 $who = null;
 foreach ($people as $m) {
     if ((int)$m['id'] === $at) {
@@ -82,7 +82,7 @@ foreach ($people as $m) {
     $on = $who !== null && $m['id'] === $who['id'];
     $unpaid = (int)$m['paid_until'] <= $now;
     echo "<li class='s-{$state}" . ($on ? ' on' : '') . "'><a href='outfit.php?m={$m['id']}'" . ($on ? " aria-current='true'" : '') . '>' . art_face_img((int)$m['face'], 112) . "<b>{$first}</b><small>"
-        . match ($state) { 'back' => "<span class='tag gold'>Back</span>", 'out' => ui_icon('clock', 14) . $left((int)$m['ends'] - $now), 'cells' => ui_icon('bars', 14) . $left((int)$m['cells_until'] - $now), 'right' => ui_icon('star', 14) . 'Right hand', default => 'Free' }
+        . match ($state) { 'back' => "<span class='tag gold'>Back</span>", 'out' => ui_icon('clock', 14) . $left((int)$m['ends'] - $now), 'cells' => ui_icon('bars', 14) . $left((int)$m['cells_until'] - $now), 'right' => ui_icon('star', 14) . 'Right hand', 'post' => ui_icon('flag', 14) . 'On a corner', default => 'Free' }
         . '</small>' . ($unpaid ? "<small class='owed'>Unpaid</small>" : '') . '</a></li>';
 }
 for ($i = count($people); $i < max($places, 2); $i++) {
@@ -115,6 +115,8 @@ if ($who !== null) {
         echo "<p class='away'>" . ui_icon('clock', 22) . '<span><b>' . MCC_OUTFIT_ERRANDS[$m['errand']]['name'] . '</b>. Back at ' . date('H:i', (int)$m['ends']) . ' with ' . money_formatter($odds['lo']) . ' to ' . money_formatter($odds['hi']) . ", unless they are picked up: {$odds['risk']}%.</span></p>";
     } elseif ($state === 'cells') {
         echo "<p class='away'>" . ui_icon('bars', 22) . '<span>In a cell until ' . date('H:i', (int)$m['cells_until']) . '. Buy them out and they will not forget it.</span></p>' . $form('<button>Pay ' . money_formatter(outfit_bail_price($m, $level)) . '</button>', ['do' => 'bail', 'm' => $id]);
+    } elseif ($state === 'post') {
+        echo "<p class='away'>" . ui_icon('flag', 22) . '<span><b>On the corner of ' . e(racket_block((int)$m['posted'])['name'] ?? 'a block') . ".</b> No errands while they are. They want their wage all the same, and stand there only as long as it is paid.</span></p><a class='btn ghost' href='turf.php?block=" . (int)$m['posted'] . "'>See the block</a>";
     } elseif ($state === 'right') {
         echo "<p class='away'>" . ui_icon('star', 22) . "<span><b>At your right hand.</b> {$gift}" . ($trade['gives'][0] === 'crime_success' ? ($gift === 1 ? ' point' : ' points') : '%') . " {$trade['what']}, for as long as they are paid. It grows with their level, and they learn nothing standing here.</span></p>" . $form("<button class='ghost'>Send them back to work</button>", ['do' => 'work', 'm' => $id]);
     } else {
