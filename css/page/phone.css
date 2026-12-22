@@ -1,0 +1,62 @@
+/* The phone: the people down one side, one of them on the line. On a small screen, one or the other. */
+.page .exchange{display:grid;grid-template-columns:280px minmax(0,1fr);gap:0;text-align:left;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.people{background:var(--card2);border-right:1px solid var(--line)}
+.table-top{display:flex;align-items:center;gap:12px;padding:16px 14px 10px}
+.table-top p{margin:0;font:900 25px/1 var(--disp)}
+.handset{width:112px;height:87px;flex:none}
+.people ul{margin:0;padding:0;list-style:none}
+.people a[href*=who]{display:flex;align-items:center;gap:11px;min-height:64px;padding:8px 14px;border-top:1px solid var(--line);color:var(--ink)!important}
+.people a[href*=who]:hover{background:#29292E}
+.people a[aria-current]{background:var(--card);box-shadow:inset 0 0 0 2px var(--acc2)}
+.portrait{flex:none;border-radius:var(--r2)}
+.people span{flex:1;min-width:0}.people b{display:block;font-size:16px}
+.people small{display:block;color:var(--mute);font-size:13.5px;line-height:1.3}
+.people em{display:grid;place-items:center;min-width:25px;height:25px;padding:0 6px;border-radius:13px;background:var(--acc);color:var(--on-gold);font:700 14px var(--body)}
+.rest{margin:0;padding:14px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.line{display:flex;flex-direction:column;gap:16px;min-width:0;padding:18px 20px 20px}
+.line header{display:flex;gap:16px;align-items:center}
+.line header h4{margin:0;font-size:32px}.line header p{margin:3px 0 0}.line header small{color:var(--mute)}
+.line .back{display:none}
+.job{padding:14px 16px 16px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2)}
+.job.is-done{border:2px solid var(--acc)}
+.job-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.job-top b{font:900 23px/1.1 var(--disp)}.job-top small{color:var(--mute);white-space:nowrap}
+.job p{margin:5px 0 10px}.job form{margin:0}
+.page .job button.gold{min-height:46px;padding:8px 22px;border:0;border-radius:var(--r2);background:var(--acc);color:var(--on-gold)!important;font:900 20px/1.2 var(--disp)}
+.job .fork{display:block;width:100%;min-height:56px;margin-top:8px;padding:10px 14px;border:1px solid var(--line2);background:var(--card);color:var(--ink)!important;text-align:left}
+.job .fork:hover{border-color:var(--acc)}
+.fork b{display:block;font-size:16.500px}.fork small{color:var(--mute);font-size:14px;font-weight:400}
+.job .bar{height:8px;margin:0 0 12px;border-radius:4px;background:#33333A}.job .bar i{display:block;width:var(--v);height:100%;border-radius:4px;background:var(--acc)}
+.job .job-go{margin:0}
+.job .plain{min-height:40px;padding:0;background:none;border:0;color:var(--acc3)!important;font-weight:600;text-decoration:underline}
+.hush{margin:0;color:var(--mute)}
+.talk{display:flex;flex-direction:column;gap:9px;max-height:460px;margin:0;padding:4px 6px 4px 0;overflow-y:auto;list-style:none;overscroll-behavior:contain}
+.talk li{align-self:flex-start;max-width:min(560px,88%);padding:10px 14px 7px;border-radius:4px 14px 14px 14px;background:#26262B}
+.talk li p{margin:0;font-size:16px;line-height:1.5}
+.talk time{display:block;color:var(--mute);font-size:12.5px;text-align:right}
+.talk .me{align-self:flex-end;border-radius:14px 4px 14px 14px;background:#3A3220}
+.talk .new{outline:1px solid var(--acc2)}
+.talk .day{align-self:center;padding:2px 0;background:none;color:var(--mute);font-size:13.5px}
+.owed{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.owed h4{margin:0;font-size:22px}.owed p{margin:2px 0 10px}.owed .works{color:var(--mute);margin:0}
+.owed button{display:inline-flex;align-items:baseline;gap:8px;min-height:44px}
+.owed button small{font-weight:500}
+.trust{display:flex;gap:4px}.trust i{width:22px;height:8px;border:1px solid var(--line2);border-radius:2px}.trust i.on{border-color:var(--acc);background:var(--acc)}
+.outcome{max-width:none}
+@media (max-width:900px){
+  .page .exchange{display:block;border:0;border-radius:0}
+  .people{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .people a[aria-current]{background:none;box-shadow:none}
+  .line{display:none;padding:0}
+  .talking .people{display:none}.talking .line{display:flex}
+  .line .back{display:inline-flex;align-items:center;align-self:flex-start;min-height:40px;font-weight:600}
+  .line .back::before{content:"\2190";margin-right:7px}
+  .line header h4{font-size:28px}
+  .talk{max-height:none;overflow:visible}
+}
+@media (prefers-reduced-motion:no-preference){
+  .ringing .receiver{transform-origin:90px 50px;animation:ring .12s linear 10 alternate}
+  .talk .new{animation:arrive .35s ease-out both}
+  @keyframes ring{from{transform:rotate(-2.500deg) translateY(-2px)}to{transform:rotate(2.500deg) translateY(-3px)}}
+  @keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+}

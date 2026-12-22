@@ -808,6 +808,7 @@ function heist_finish(array $h, string $state, int $take): void
             progress_add($uid, 'heists');
         }
         progress_add($uid, 'heist_money', $pay);
+        heat_add($uid, MCC_HEAT_HEISTS[$state], ($state === 'won' ? 'pulled off' : 'were on') . " the {$job['name']} job");
         event_add($uid, match ($state) {
             'won' => "You got away with the {$job['name']} job. Your cut is " . money_formatter($pay) . '.',
             'bailed' => "The crew walked away from the {$job['name']} job. " . ($pay > 0 ? 'Your cut is ' . money_formatter($pay) . '.' : 'There was nothing to share.'),

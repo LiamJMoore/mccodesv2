@@ -33,12 +33,14 @@ echo ui_group('You', [
     ui_if('skills.php', fn () => ui_link('skills.php', 'tree', 'Skills')),
     ui_link('events.php', 'bell', 'Events', (int) $ir['new_events'], $ir['new_events'] > 0),
     ui_link('mailbox.php', 'mail', 'Mailbox', (int) $ir['new_mail'], $ir['new_mail'] > 0),
+    ui_link('phone.php', 'phone', 'Phone', heat_facts((int) $ir['userid'])['unread'], heat_facts((int) $ir['userid'])['unread'] > 0),
     !$in_jail || $in_hosp ? ui_link('inventory.php', 'bag', 'Inventory') : '',
 ]);
 if (!$in_hosp) {
     echo ui_group('The city', [
         ui_link('gym.php', 'dumbbell', $in_jail ? 'Jail Gym' : 'Gym'),
         $free ? ui_link('criminal.php', 'mask', 'Crimes') : '',
+        $free ? ui_link('streets.php', 'lamp', 'Hit the Streets') : '',
         $free ? ui_if('heist.php', fn () => ui_link('heist.php', 'vault', 'Heists')) : '',
         ui_if('wanted.php', fn () => ui_link('wanted.php', 'crosshair', 'Most Wanted')),
         ui_if('contests.php', fn () => ui_link('contests.php', 'trophy', 'Contests')),

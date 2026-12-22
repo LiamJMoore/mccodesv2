@@ -155,6 +155,7 @@ function crime_commit(int $userid, int $crime): array
             wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
         }
     }
+    heat_crime($userid, $c, $out['result']);
     return $out;
 }
 
