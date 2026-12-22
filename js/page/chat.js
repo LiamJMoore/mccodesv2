@@ -175,6 +175,7 @@
     document.addEventListener('visibilitychange', function () { if (room && !document.hidden) { room.wake(); } });
     window.addEventListener('online', function () { if (room) { room.wake(); } });
     document.addEventListener('mcc:swap', boot);
+    document.addEventListener('mcc:leave', stop);          // the page is about to be replaced by another
     // one menu open at a time, and a click elsewhere closes it
     document.addEventListener('click', function (e) { document.querySelectorAll('.chat-more[open]').forEach(function (d) { if (!d.contains(e.target)) { d.open = false; } }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.querySelectorAll('.chat-more[open]').forEach(function (d) { d.open = false; d.querySelector('summary').focus(); }); } });

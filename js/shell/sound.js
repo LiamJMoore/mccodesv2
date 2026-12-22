@@ -1,8 +1,8 @@
 /* LMCodes: the sound switch, and everything around the sound that is not the sound itself (that is js/sound/engine.js).
 
    Off until the player turns it on, and while it is off nothing is loaded and no audio is opened. What they chose is kept in this
-   browser. It is quiet whenever the page is not being looked at, and after ten minutes without a touch. Pages here are
-   whole page loads, so the old page fades out as the player leaves it and the new one comes in at the same bar.
+   browser. It is quiet whenever the page is not being looked at, and after ten minutes without a touch. A page put in
+   place by js/shell/go.js leaves the sound playing. A whole page load fades it out, and the new page comes in at the same bar.
 
    MCC.sound.on()              whether the player has the sound on
    MCC.play('card')            an effect with its tap: win lose jackpot level message hit info card coin stamp (js/play.js) */
@@ -11,7 +11,10 @@
     var main = document.querySelector('.sound-btn');
     if (!window.MCC) { return; }
     var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!main || !Ctx || !Ctx.prototype.createPeriodicWave) { document.querySelectorAll('[data-sound]').forEach(function (b) { b.hidden = true; }); return; }
+    if (!main || !Ctx || !Ctx.prototype.createPeriodicWave) { 
+        var none = function () { document.querySelectorAll('[data-sound]').forEach(function (b) { b.hidden = true; }); };
+        none(); document.addEventListener('mcc:swap', none); return;
+    }
 
     var IDLE = 600000, AHEAD = 3, EVERY = 1000;
     var ctx = null, desk = null, timer = 0, sleep = 0, loading = null, touched = Date.now(), away = false, elsewhere = false, panel = null, leaving = 0;
@@ -142,6 +145,7 @@
     document.addEventListener('mcc:swap', function (e) {
         var b = e.detail.doc && e.detail.doc.querySelector('.sound-btn');
         if (b) { facts = read(b); }
+        if (e.detail.nav) { document.querySelectorAll('.sound-btn').forEach(function (n) { n.hidden = false; }); state(); }      // a new page brings a new button and a new menu; the sound goes on
         look();
         if (desk && desk.playing()) { desk.facts(facts); desk.pump(now(), AHEAD); }
     });

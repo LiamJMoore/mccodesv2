@@ -27,6 +27,21 @@ the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input,
 | A script for every page | `js/shell/<name>.js` |
 | Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
 
+## The shell
+
+Links put the next page in place of the last (`js/shell/go.js`); without JavaScript they are links.
+
+- A script in `js/page/` runs afresh each time its page opens. Its listeners on `document` and `window` and the intervals
+  it sets as it starts are taken down when the player leaves. Anything started later stops on `mcc:leave`.
+- `mcc:swap` has `detail.nav` true when it is a new page and not the result of an action. The menu, the bell and the page
+  are new elements then: look them up when needed.
+- Do not poll. `js/shell/channel.js` asks `live.php` for the whole browser and sends `mcc:live` with bars, money, news and clocks.
+- Something a player waits for: `swift_clock(fn (int $userid, int $now) => [['key', 'kind', 'at', 'text', 'url']])` in your
+  file in `engine/mods/`. It is announced on the page, and on the phone of anybody who asked (`Push.php`).
+- A page whose GET changes nothing may be added to `SWIFT_AHEAD` (`engine/mods/Swift.php`), to be fetched a moment early.
+- Something to do from the Go to box: push `{ say, page, form }` to `MCC.doings` (`js/shell/palette.js`).
+- `tests/v4/swift.py` holds the size budgets. Notifications are best sent by a crontab: `push_run.php`.
+
 ## The look
 
 `css/v4.css` holds the tokens and the shared pieces: `.grid`, `.box`, `.bar`, `.facts`, `.tag`, `.tabs`, `.lede`,
