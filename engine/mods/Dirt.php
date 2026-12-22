@@ -147,12 +147,13 @@ function dirt_deeds(int $me, array $where = [], int $limit = 6): array
     $now = time();
     $from = $now - DIRT_WINDOW;
     $week = intdiv($now, 7 * 86400);
-    $line = array_map('intval', array_keys(rail_cities())) ?: [0];                // up the line and down again: where a train ends up goes by its number, as in rail_times()
-    $line = count($line) > 1 ? [...array_slice($line, 1), ...array_reverse(array_slice($line, 0, -1))] : $line;
     $all = [
         'heist' => ["SELECT 'heist' AS `deed`, `h`.`id` AS `ref`, `c`.`userid` AS `target`, `h`.`city` AS `city`, `h`.`ended` AS `at` FROM `v4_heists` AS `h` INNER JOIN `v4_heist_crew` AS `c` ON `c`.`heist` = `h`.`id` WHERE `h`.`state` = 'won' AND `h`.`touched` > ? AND `h`.`ended` > ?", [$from, $from]],
-        'train' => ["SELECT 'train', `b`.`id`, `c`.`userid`, CAST(ELT(1+MOD(`b`.`train`," . count($line) . ')' . ',' . implode(',', $line) . ") AS SIGNED), `b`.`ended` FROM `v4_rail_bands` AS `b` INNER JOIN `v4_rail_crew` AS `c` ON `c`.`band` = `b`.`id` AND `c`.`side` = 'r' AND `c`.`paid` > 0
-            WHERE `b`.`state` = 'done' AND `b`.`train` > ? AND `b`.`ended` > ?", [rail_slot($from) - 24, $from]],      // counted out, chase and all
+        // counted out, chase and all. The line goes up through the cities and down again, so where a train ends up goes by its number, as in rail_times()
+        'train' => ["SELECT 'train', `b`.`id`, `c`.`userid`, `s`.`cityid`, `b`.`ended` FROM `v4_rail_bands` AS `b` INNER JOIN `v4_rail_crew` AS `c` ON `c`.`band` = `b`.`id` AND `c`.`side` = 'r' AND `c`.`paid` > 0
+            INNER JOIN (SELECT `cityid`, ROW_NUMBER() OVER (ORDER BY `cityminlevel`, `cityid`) - 1 AS `stop`, COUNT(*) OVER () - 1 AS `last` FROM (SELECT `cityid`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid` LIMIT 100) AS `l`) AS `s`
+                ON `s`.`stop` = IF(MOD(`b`.`train`, 2 * `s`.`last`) < `s`.`last`, MOD(`b`.`train`, 2 * `s`.`last`) + 1, 2 * `s`.`last` - 1 - MOD(`b`.`train`, 2 * `s`.`last`))
+            WHERE `b`.`state` = 'done' AND `b`.`train` > ? AND `b`.`ended` > ?", [rail_slot($from) - 24, $from]],
         'press' => ["SELECT 'press', `cut_at`, `userid`, `city`, `run_at` FROM `v4_funny` WHERE `quality` > 0 AND `run_at` > ?", [$from]],
         'pass' => ["SELECT 'pass', FLOOR(`last_at` / 86400), `userid`, `last_city`, `last_at` FROM `v4_funny` WHERE `last_at` > ?", [$from]],
         'bout' => ["SELECT 'bout', `id`, `a_user`, `city`, `done_at` FROM `v4_corner_bouts` WHERE `fix` = 'taken' AND `state` = 'done' AND `done_at` > ?", [$from]],

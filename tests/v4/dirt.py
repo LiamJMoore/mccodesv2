@@ -618,7 +618,7 @@ with Server(PORT) as srv:
 # ---- every deed of a player, done and looked for
 out = subprocess.run(["php", os.path.join(ROOT, "tests/v4/dirt_deeds.php"), str(B), str(A), str(C)], capture_output=True, text=True)
 print(out.stdout.rstrip())
-check(out.returncode == 0 and out.stdout.count("ok  ") == 16, "all thirteen deeds can be seen, by the right people, and a truce reaches as far as it should", (out.stdout + out.stderr)[-400:])
+check(out.returncode == 0 and out.stdout.count("ok  ") == 17, "all thirteen deeds can be seen, by the right people, and a truce reaches as far as it should", (out.stdout + out.stderr)[-400:])
 
 print("\n" + ("All good." if not failed else f"{failed} failed."))
 sys.exit(1 if failed else 0)

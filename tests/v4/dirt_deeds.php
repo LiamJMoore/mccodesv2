@@ -181,6 +181,16 @@ foreach ($do as $deed => $work) {
     check(!$wrong, "{$deed}: done, seen from the right place by name and city, caught once, and never of anybody who is left alone", $wrong);
 }
 
+// a train ends up where the railway says it does, on every stretch of the line, both ways
+$db->run('DELETE FROM `v4_dirt`');
+$row = $db->row("SELECT `id`, `train` FROM `v4_rail_bands` WHERE `state` = 'done'");
+$wrong = [];
+for ($n = (int)$row['train']; $n > (int)$row['train'] - min(20, 2 * count(rail_cities()) - 2); $n--) {
+    $db->run('UPDATE `v4_rail_bands` SET `train` = ? WHERE `id` = ?', [$n, $row['id']]);
+    ($has($eye, 'train')[0]['city'] ?? 0) === rail_times($n)['to'] || $wrong[] = $n;
+}
+check(!$wrong && count(rail_cities()) > 1, 'and got off where that train was going, whichever way it went', $wrong);
+
 // a truce is between two people: night work asks about it, both ways, and a treaty between two gangs does not
 fresh();
 $db->run('DELETE FROM `v4_nw_jobs`');
