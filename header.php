@@ -33,10 +33,13 @@ class headers
     public function startheaders(): void
     {
         global $set;
-        $css = ui_css();
+        swift_open();
+        $css = swift_pack(ui_css(), 'css');
+        $class = swift_html_class();
+        $about = swift_body();
         echo <<<EOF
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{$class}">
 <head>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,10 +47,12 @@ class headers
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="images/app-icon.svg" />
+<link rel="apple-touch-icon" href="images/app-180.png" />
 <title>{$set['game_name']}</title>
 </head>
-<body class="mc26">
+<body class="mc26" {$about}>
+<a class="skip" href="#main">Skip to the page</a>
+<div id="mcc-say" class="sr" role="status" aria-live="polite"></div>
 <div class="app">
 EOF;
     }
@@ -129,7 +134,7 @@ EOF;
 </section>
 <input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
 <label for="navt" class="nav-btn">Menu</label>
-<nav class="side-nav">
+<nav class="side-nav" id="menu" aria-label="Menu">
 <!-- Links -->
 OUT;
         if ($ir['fedjail'] > 0) {
@@ -152,11 +157,8 @@ OUT;
         include 'mainmenu.php';
         global $ir, $set;
         $bgcolor = 'FFFFFF';
-        // engine v3: on a phone the five places players go most sit in a bar along the bottom
-        $tab = fn (string $href, string $icon, string $label): string =>
-            "<a href='{$href}'" . (ui_here() === $href ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 22) . "<span>{$label}</span></a>";
-        print '</nav></aside><nav class="tabbar" aria-label="Quick links">' . $tab('index.php', 'home', 'Home') . $tab('explore.php', 'compass', 'Explore')
-            . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<button type="button" data-palette hidden>' . ui_icon('search', 22) . '<span>Go to</span></button><label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
+        // on a phone the places this player goes most sit in a bar along the bottom (engine/mods/Swift.php)
+        print '</nav></aside>' . swift_tabbar();
         print '<main class="main">' . ui_scene($ir) . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
@@ -183,7 +185,7 @@ OUT;
         define('JDSF45TJI', true);
         include 'smenu.php';
         $bgcolor = 'FFFFFF';
-        print '</nav></aside><main class="main staff"><div class="page"><center>';
+        print '</nav></aside><span id="main" tabindex="-1"></span><main class="main staff"><div class="page"><center>';
     }
 
     /**
@@ -199,7 +201,8 @@ OUT;
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             player_refresh();          // the menu was drawn before the page acted: bring its figures up to date
         }
-        $js = ui_js();
+        $js = swift_pack(ui_js(), 'js');
+        push_maybe();
         print
             <<<OUT
 </center></div>

@@ -3,7 +3,8 @@
    put in place and the outcome is played. If anything goes wrong the form is simply sent the ordinary way. */
 (function () {
     'use strict';
-    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    // calm: the device asks for less motion, or the player does (app.php)
+    var calm = document.documentElement.classList.contains('calm') || !!window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
     var busy = false;
 
     // The pages are ISO-8859-1. A browser's own form posting uses that; do the same here, or accents arrive broken.
@@ -65,9 +66,20 @@
         // keep the player's place: what had the focus, and which <details> were open
         var focus = document.activeElement && now.contains(document.activeElement) ? document.activeElement.id : '';
         var open = Array.from(now.querySelectorAll('details[id][open]')).map(function (d) { return d.id; });
+        var card = next.querySelector('[data-outcome]');
+        if (card) { card.removeAttribute('role'); }            // js/shell/go.js reads the outcome out, once
         now.replaceChildren.apply(now, Array.from(document.importNode(next, true).childNodes));
         open.forEach(function (id) { var d = document.getElementById(id); if (d) { d.open = true; } });
         if (focus && document.getElementById(focus)) { document.getElementById(focus).focus({ preventScroll: true }); }
+        figures(doc);
+        now.classList.add('swapped');
+        celebrate(now);
+        document.dispatchEvent(new CustomEvent('mcc:swap', { detail: { root: now, url: url } }));
+        return true;
+    }
+
+    /** The player card and the notices, from a page the server has just made. */
+    function figures(doc) {
         ['.player .wallet', '.player .meters', '.notices', '.player .who'].forEach(function (sel) {
             var a = document.querySelector(sel), b = doc.querySelector(sel);
             if (!a || !b) { return; }
@@ -82,10 +94,6 @@
             a.replaceChildren.apply(a, Array.from(document.importNode(b, true).childNodes));
             if (sel === '.player .wallet' && before !== a.textContent) { a.classList.remove('live-changed'); void a.offsetWidth; a.classList.add('live-changed'); }
         });
-        now.classList.add('swapped');
-        celebrate(now);
-        document.dispatchEvent(new CustomEvent('mcc:swap', { detail: { root: now, url: url } }));
-        return true;
     }
 
     document.addEventListener('submit', function (e) {
@@ -94,7 +102,7 @@
         e.preventDefault();
         if (busy) { return; }
         busy = true;
-        var button = e.submitter, url = form.getAttribute('action') || location.href, sent = false;
+        var at = MCC.place, button = e.submitter, url = form.getAttribute('action') || location.href, sent = false;
         form.classList.add('sending');
         fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1' }, body: body(form, button) })
             .then(function (r) {
@@ -102,13 +110,24 @@
                 if (r.redirected && !/text\/html/.test(r.headers.get('Content-Type') || '')) { throw new Error('moved'); }
                 return r.arrayBuffer().then(function (b) { return { html: new TextDecoder('windows-1252').decode(b), url: r.url }; });
             })
-            .then(function (r) { if (!swap(r.html, r.url)) { throw new Error('no page'); } })
+            .then(function (r) {
+                if (at !== MCC.place) { away(r.html); return; }
+                if (!swap(r.html, r.url)) { throw new Error('no page'); }
+            })
             .catch(function () {
+                if (at !== MCC.place) { return; }
                 // It may already have happened, so never send it twice: show the page afresh instead.
                 if (sent) { location.reload(); } else { form.classList.remove('sending'); note('No connection. Nothing was sent.'); }
             })
             .finally(function () { busy = false; form.classList.remove('sending'); });
     });
+
+    /** The answer came after the player had gone to another page: say what happened, and leave that page alone. */
+    function away(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html'), said = doc.querySelector('[data-outcome] h4');
+        figures(doc);
+        if (said) { note(said.textContent); }
+    }
 
     function note(text) {
         var t = document.createElement('div');
@@ -120,8 +139,9 @@
     /** Load a page's content in place of this one's: for live pages that refresh themselves. */
     function refresh(url) {
         if (busy) { return Promise.resolve(false); }
+        var at = MCC.place;
         return fetch(url || location.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
-            .then(function (b) { return b && !busy ? swap(new TextDecoder('windows-1252').decode(b), url || location.href) : false; }).catch(function () { return false; });
+            .then(function (b) { return b && !busy && at === MCC.place ? swap(new TextDecoder('windows-1252').decode(b), url || location.href) : false; }).catch(function () { return false; });
     }
 
     // the sound switch in the menu
@@ -146,5 +166,6 @@
         });
     }, 1000);
 
-    window.MCC = { play: play, refresh: refresh, note: note, swap: swap, enc: enc, calm: calm };
+    // `place` goes up each time js/shell/go.js puts another page in place of this one: an answer meant for the old page is then dropped
+    window.MCC = { play: play, refresh: refresh, note: note, swap: swap, enc: enc, calm: calm, place: 0, figures: figures, busy: function () { return busy; } };
 })();
