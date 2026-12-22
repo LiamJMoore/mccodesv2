@@ -13,8 +13,9 @@ declare(strict_types=1);
 const MCC_SEASON_TIERS = 30;
 const MCC_SEASON_POINTS_PER_TIER = 400;
 const MCC_SEASON_PREMIUM_PRICE = 150;      // crystals
-/** Season points for one of each thing (counters from engine/Progress.php). */
-const MCC_SEASON_POINTS = ['crimes' => 5, 'gym' => 1, 'shop_buy' => 2, 'fights_won' => 30, 'daily' => 60, 'missions' => 80, 'bounties' => 60, 'crafted' => 10];
+/** Season points for one of each thing (counters from engine/Progress.php). A steady day of the old staples is worth about 500. */
+const MCC_SEASON_POINTS = ['crimes' => 5, 'gym' => 1, 'shop_buy' => 2, 'fights_won' => 30, 'daily' => 40, 'missions' => 60, 'bounties' => 60, 'crafted' => 10, 'heists' => 60, 'bosses' => 80, 'courses' => 60,
+    'story' => 60, 'cases' => 40, 'cars_stolen' => 15, 'races_won' => 15, 'errands' => 8, 'barrels' => 8, 'relics' => 8, 'votes_cast' => 30];
 const MCC_SEASON_GYM_DAILY_CAP = 300;      // gym points count up to this many a day, so the pass is not just a gym grind
 
 function season_id(?int $now = null): string

@@ -6,5 +6,5 @@ declare(strict_types=1);
 global $ir, $h;
 require_once('globals.php');
 contact_page('contacts', $ir);
-echo "<p>&gt; <a href='mailbox.php'>Back to your mailbox</a></p>";
+echo "<p><a href='mailbox.php'>Back to your mailbox</a></p>";
 $h->endpage();

@@ -1,0 +1,35 @@
+@charset "ISO-8859-1";
+/* The three lists of people: an album, a ledger of grudges and an address book. friendslist.css and blacklist.css bring this in. */
+@import url("../people.css?1");
+.tally{margin:0 0 18px;color:var(--mute)}.tally b{color:var(--ink)}
+[class^=of-]{list-style:none;margin:0 0 24px;padding:0}
+.who b a:not(:hover){color:var(--ink)}.page .who small{display:block;color:var(--mute);font-size:13.5px}
+.note summary{cursor:pointer;list-style:none;min-height:28px;overflow-wrap:anywhere}.note summary::-webkit-details-marker{display:none}.note summary:hover{text-decoration:underline}
+.note form{display:flex;gap:6px;margin:6px 0 0}.note input{flex:1;min-width:0}
+.acts{display:flex;gap:6px;align-items:center}.acts form{margin:0}.acts .off{background:none;color:var(--mute)!important;padding-inline:8px;font-weight:500;text-decoration:underline;text-underline-offset:3px}.acts .off:hover{color:var(--ink)!important}
+/* friends: photographs, written on */
+.of-friends{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px 18px}
+.of-friends li{display:flex;flex-direction:column;padding:12px 12px 8px;background:#F1ECDF;color:#221C10}
+.of-friends li:nth-child(3n+1){transform:rotate(-.9deg)}.of-friends li:nth-child(3n){transform:rotate(.8deg)}
+.of-friends .pic .face{width:100%;height:auto;border-radius:0}
+.of-friends .who{margin:10px 0 4px}.of-friends .who b{font:900 24px/1.1 var(--disp)}.of-friends .who a{color:#221C10!important}.page .of-friends .who small{color:#665B43}
+.of-friends .st{color:#665B43}.of-friends .st-on{color:#1F6B45}.of-friends .st-hosp,.of-friends .st-jail{color:#A3322C}
+.of-friends .note{margin-bottom:8px;font-style:italic}.of-friends .none{color:#665B43}
+.of-friends .note input{background:#fff;color:#221C10;border-color:#A89C80}
+.of-friends .acts{margin-top:auto;padding-top:6px;border-top:1px solid #CFC4A8;justify-content:space-between}.of-friends .btn,.of-friends .note button{background:#221C10;color:#F6EFDC!important;box-shadow:none}.of-friends .acts .off{color:#665B43!important}
+/* enemies: a ledger, in red */
+.of-enemies{border-top:3px solid #A3322C}
+.of-enemies li{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1.3fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid #4A2422}
+.of-enemies .face{filter:grayscale(1) contrast(1.15)}.of-enemies .who b{font:900 23px/1.1 var(--disp)}
+.of-enemies .note summary{color:#E9BDB6}.of-enemies .none{color:var(--mute)}
+/* contacts: names and numbers */
+.of-contacts{border-top:1px solid var(--line);columns:1}
+.of-contacts li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.of-contacts .who b{font-size:17px}
+.add form{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end}.add label{display:block;margin-bottom:4px;color:var(--mute);font-size:14px}.add input{min-height:42px;box-sizing:border-box;width:120px}.add .wide{flex:1;min-width:200px;max-width:420px}.add .wide input{width:100%}.add button{min-height:42px}
+@media (max-width:760px){
+  .of-friends{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-inline:-4px}.of-friends li{padding:8px 8px 4px}.of-friends .note form{flex-wrap:wrap}.of-friends .btn{padding-inline:12px}.acts .off{padding-inline:4px}
+  .of-enemies li{grid-template-columns:52px minmax(0,1fr)}.of-enemies .note,.of-enemies .acts{grid-column:2}
+  .of-contacts li{grid-template-columns:44px minmax(0,1fr) auto;gap:10px}.of-contacts .face{width:44px;height:44px}.of-contacts .btn{padding-inline:12px}
+  .add button,.add .wide{width:100%;max-width:none}
+}

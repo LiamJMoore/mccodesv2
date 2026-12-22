@@ -159,6 +159,15 @@ function api_rank(int $userid, string $stat): ?int
     return 1 + (int)$db->value('SELECT COUNT(*) FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`stat` = ? AND `p`.`amount` > ? AND `u`.`user_level` = 1', [$stat, $mine]);
 }
 
+/** api_rank() for every counter a player has, in one query: ['crimes' => 3, ...]. */
+function api_ranks(int $userid): array
+{
+    global $db;
+    $rows = $db->all('SELECT `m`.`stat`, 1 + (SELECT COUNT(*) FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
+        WHERE `p`.`stat` = `m`.`stat` AND `p`.`amount` > `m`.`amount` AND `u`.`user_level` = 1) AS `rank` FROM `v3_progress` AS `m` WHERE `m`.`userid` = ? AND `m`.`amount` > 0', [$userid]);
+    return array_map('intval', array_column($rows, 'rank', 'stat'));
+}
+
 /** What the sidebar shows, plus the bell: money, crystals, level, each bar as [now, max, percent, label]. */
 function api_live(int $userid): ?array
 {

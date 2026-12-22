@@ -112,6 +112,9 @@ function ticket_waiting(): int
 /** One ticket's conversation and its reply form, shared by the player page and the staff page. */
 function ticket_view(array $t, int $viewer, bool $staff, string $page): string
 {
+    if (!$staff) {
+        return ticket_letters($t, $page);
+    }
     $out = '<h4>#' . (int)$t['id'] . ': ' . e($t['subject']) . '</h4><p><small>' . e(MCC_TICKET_TOPICS[$t['topic']] ?? $t['topic']) . ' &middot; opened ' . date('j M Y, H:i', (int)$t['opened'])
         . ($staff ? " by <a href='viewuser.php?u={$t['userid']}'>" . e((string)$t['username']) . "</a> [{$t['userid']}]" : '') . ' &middot; ' . e(ucfirst($t['status'])) . '</small></p>';
     foreach (ticket_posts((int)$t['id']) as $p) {
@@ -124,4 +127,24 @@ function ticket_view(array $t, int $viewer, bool $staff, string $page): string
     $token = request_csrf_html('ticket');
     return $out . "<form action='{$page}?id={$t['id']}' method='post'>{$token}<input type='hidden' name='do' value='reply' /><textarea name='text' rows='4' cols='60' maxlength='" . MCC_TICKET_MAX . "' aria-label='Your message'></textarea><br /><input type='submit' value='Send' /></form>
     <form action='{$page}?id={$t['id']}' method='post' style='margin-top:8px;'>{$token}<input type='hidden' name='do' value='close' /><button type='submit' class='linkish'>Close this ticket</button></form>";
+}
+
+const MCC_TICKET_STATUS = ['waiting' => ['Waiting for staff', ''], 'answered' => ['Staff have replied', ' gold'], 'closed' => ['Closed', '']];
+
+/** The player's side of a ticket: letters across a desk, theirs on one side and the staff's on the other. */
+function ticket_letters(array $t, string $page): string
+{
+    [$status, $tag] = MCC_TICKET_STATUS[$t['status']] ?? [e(ucfirst((string)$t['status'])), ''];
+    $out = "<header class='tk-top'><h4>" . e($t['subject']) . "</h4><p>Ticket {$t['id']}, " . e(strtolower(MCC_TICKET_TOPICS[$t['topic']] ?? $t['topic'])) . ', opened ' . date('j M Y, H:i', (int)$t['opened']) . ". <span class='tag{$tag}'>{$status}</span></p></header><div class='tk-talk'>";
+    foreach (ticket_posts((int)$t['id']) as $p) {
+        $them = (int)$p['staff'] === 1;
+        $out .= "<div class='profile-comment" . ($them ? ' from-staff' : '') . "'>" . ($them ? "<span class='seal'>" . ui_icon('shield', 24) . '</span>' : art_face_img((int)$p['author'], 44)) . '<div><p class="by"><b>' . ($them ? 'Staff' : e((string)$p['username'])) . '</b> ' . date('j M, H:i', (int)$p['at']) . '</p><p>' . nl2br(e($p['text'])) . '</p></div></div>';
+    }
+    $out .= '</div>';
+    if ($t['status'] === 'closed') {
+        return $out . "<p class='quiet'>This ticket is closed. If it is not over, open another.</p>";
+    }
+    $token = request_csrf_code('ticket');
+    return $out . play_form("{$page}?id={$t['id']}", 'ticket', "<label for='text'>" . ($t['status'] === 'waiting' ? 'Anything to add?' : 'Your answer') . "</label><textarea id='text' name='text' rows='4' maxlength='" . MCC_TICKET_MAX . "' required></textarea><button>Send</button>", ['do' => 'reply'], 'tk-write', $token)
+        . play_form("{$page}?id={$t['id']}", 'ticket', "<button class='ghost'>That is sorted, close it</button>", ['do' => 'close'], 'tk-close', $token);
 }

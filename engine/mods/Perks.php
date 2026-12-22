@@ -167,19 +167,17 @@ function perk_extra_mission(int $userid, int $level, ?string $today = null): ?st
     global $db;
     $today ??= date('Y-m-d');
     $have = missions_today($userid, $level, $today);
-    $free = array_values(array_diff(array_keys(missions_pool()), array_column($have, 'mission')));
     if (count($have) > MCC_MISSIONS_A_DAY) {
         return 'You already have an extra mission today.';
     }
-    if (!$free) {
+    $m = missions_deal([1], mission_facts($userid, $level), array_column($have, 'mission'), fn (int $n): int => crc32($userid . '|x|' . $today) % $n)[0] ?? null;
+    if ($m === null) {
         return 'There is no other mission to give you today.';
     }
     $why = 'You already have an extra mission today.';
-    $ok = $db->attempt(function () use ($db, $userid, $level, $today, $free, &$why) {
-        $key = $free[crc32($userid . '|x|' . $today) % count($free)];
-        $m = MCC_MISSIONS[$key];
+    $ok = $db->attempt(function () use ($db, $userid, $level, $today, $m, &$why) {
         if ($db->exec('INSERT IGNORE INTO `v3_missions` (`userid`, `day`, `slot`, `mission`, `stat`, `target`, `progress`, `reward`, `claimed`) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0)',
-                [$userid, $today, MCC_MISSIONS_A_DAY + 1, $key, $m['stat'], $m['targets'][1], MCC_MISSION_CASH[1] * max(1, min($level, 50))]) !== 1) {
+                [$userid, $today, MCC_MISSIONS_A_DAY + 1, $m['mission'], MCC_MISSIONS[$m['mission']]['stat'], $m['target'], mission_pay($m['size'], $level)]) !== 1) {
             return false;
         }
         if (!wallet_take($userid, 'crystals', MCC_PERK_MISSION_PRICE)) {

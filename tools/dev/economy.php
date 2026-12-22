@@ -1,6 +1,6 @@
 <?php
 /**
- * What the ready-made city is like to live in, level by level:  php tools/dev/economy.php [--bars=8]
+ * What the ready-made city is like to live in, level by level:  php tools/dev/economy.php [--bars=8] [--levels=20]
  *
  * A rough model of one steady player: they empty their brave and energy bars --bars times a day, always on the crime
  * that is worth most to them, take the daily reward and the missions, train strength, agility and guard evenly, and
@@ -14,7 +14,13 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(__DIR__, 2);
 require $root . '/engine/Formula.php';
 require $root . '/engine/world/World.php';
-$bars = (int)(getopt('', ['bars::'])['bars'] ?? 8);
+require $root . '/engine/Progress.php';
+require $root . '/engine/mods/Payday.php';
+require $root . '/engine/mods/Daily.php';
+require $root . '/engine/mods/Missions.php';
+$opt = getopt('', ['bars::', 'levels::']);
+$bars = (int)($opt['bars'] ?? 8);
+$levels = max(1, min(100, (int)($opt['levels'] ?? 20)));
 $w = world_data();
 mt_srand(1);
 $crimes = array_merge(...array_values($w['crimes']));
@@ -41,12 +47,12 @@ $fight = function (array $me, array $bot) use ($w): float {
     }
     return $wins / 3;
 };
-printf("%d bars a day\n%5s %7s %6s  %-34s %5s %9s %9s %7s %6s %6s  %s\n", $bars, 'level', 'days', 'total', 'best crime', 'odds', 'crime/day', 'other/day', 'stat', 'weapon', 'armour', 'chance against each bot');
+printf("%d bars a day\n%5s %7s %6s  %-34s %5s %9s %9s %5s %7s %6s %6s  %s\n", $bars, 'level', 'days', 'total', 'best crime', 'odds', 'crime/day', 'other/day', 'share', 'stat', 'weapon', 'armour', 'chance against each bot');
 $day = 0.0;
 $xp = 0.0;
 $stat = 10.0;
 $earned = 100.0;
-for ($level = 1; $level <= 20; $level++) {
+for ($level = 1; $level <= $levels; $level++) {
     $brave = 3 + 2 * $level;
     $best = null;
     foreach ($crimes as $c) {
@@ -59,14 +65,15 @@ for ($level = 1; $level <= 20; $level++) {
         }
     }
     $from_crime = $best['each'] * $brave * $bars;
-    $other = (1960 + 0.6 * 3300) * $level;           // a week's daily rewards averaged, and three missions finished on six days in ten
+    // thirty daily rewards averaged, and three missions of which six in ten get finished
+    $other = array_sum(array_map(fn ($d) => daily_reward($d, $level)['money'], range(1, 30))) / 30 + 0.6 * array_sum(array_map(fn ($size) => mission_pay($size, $level), [0, 1, 2]));
     $days = 2.2 * ($level + 1) ** 3 / ($from_crime / 8);
     $me = ['hp' => 50 + 50 * $level, 'stat' => $stat, 'weapon' => max(4, $gear('weapon', $earned / 3)), 'armor' => $gear('armor', $earned / 6)];
-    printf("%5d %7.2f %6.1f  %-34s %4d%% %9s %9s %7d %6d %6d  %s\n", $level, $days, $day, $best['name'], $best['odds'] * 100, number_format($from_crime), number_format($other), $stat, $me['weapon'], $me['armor'],
+    printf("%5d %7.2f %6.1f  %-34s %4d%% %9s %9s %4d%% %7d %6d %6d  %s\n", $level, $days, $day, $best['name'], $best['odds'] * 100, number_format($from_crime), number_format($other), $other / $from_crime * 100, $stat, $me['weapon'], $me['armor'],
         implode(' ', array_map(fn ($b) => sprintf('%3d', $fight($me, $b)), $w['bots'])));
     $day += $days;
     $xp += $brave * $bars * $days * $best['odds'];
     $earned += ($from_crime + $other) * $days;
     $stat += (10 + 2 * $level) * $bars * $days * 2 * 0.55 / 3;       // will falls as you train, so a point of energy gives about half a point more than it would fresh
 }
-printf("Level 20 after %.0f days.\n", $day);
+printf("Level {$levels} after %.0f days.\n", $day);
