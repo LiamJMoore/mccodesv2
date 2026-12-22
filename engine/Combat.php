@@ -143,7 +143,7 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         progress_add($userid, 'fights_won');
     }
     if ((int)$result['loser']['user_level'] !== 0 || resident_named($result['loser']['username'])) {          // nobody calls the police about a challenge bot
-        heat_add($userid, MCC_HEAT_FIGHTS[$how], ['mug' => 'mugged', 'hospitalise' => 'put in hospital', 'leave' => 'left in the gutter'][$how] . ' ' . $result['loser']['username']);
+        heat_add($userid, arms_heat($userid, MCC_HEAT_FIGHTS[$how]), ['mug' => 'mugged', 'hospitalise' => 'put in hospital', 'leave' => 'left in the gutter'][$how] . ' ' . $result['loser']['username']);
     }
     foreach ($GLOBALS['mcc_fight_listeners'] as $listener) {
         $note = $listener($me, $result['loser'], $how, $result);

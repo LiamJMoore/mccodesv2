@@ -632,6 +632,9 @@ function gang_name_wrong(string $name, int $gang = 0): string
     if (stripos($name, 'resident') !== false && str_contains($name, '(')) {
         return 'Only gangs run by residents carry that mark.';
     }
+    if (($why = staff_name_taken($name)) !== '') {
+        return $why;
+    }
     return $db->value('SELECT 1 FROM `gangs` WHERE `gangNAME` = ? AND `gangID` <> ? LIMIT 1', [e($name), $gang]) !== null ? 'There is a gang of that name already.' : '';
 }
 
@@ -676,6 +679,9 @@ function gang_write(int $gang, int $by, string $what, string $text): array
         if ($what === 'tag') {
             if (strlen(e($text)) > MCC_GANG_TAG_MAX) {
                 gang_refuse('A tag is ' . MCC_GANG_TAG_MAX . ' characters at most.');
+            }
+            if (($why = staff_name_taken($text)) !== '') {
+                gang_refuse($why);
             }
             $store = e($text);
         } else {

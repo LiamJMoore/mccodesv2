@@ -42,7 +42,10 @@ if (isset($_GET['after']) || isset($_GET['json'])) {
     if ((int)$ir['fedjail'] > 0) {
         $chat_say(403, ['ok' => false, 'why' => 'You are in federal jail.']);
     }
-    $which = in_choice('room', ['all', 'city', 'gang'], 'all', $_GET);
+    if (((string)($set['city_closed'] ?? '') === '1' || city_shut_page('chat.php') !== '') && staff_member($userid) === null) {
+        $chat_say(403, ['ok' => false, 'why' => 'Staff have closed the chat for now.']);
+    }
+    $which = in_choice('room', ['all', 'city', 'gang', 'staff'], 'all', $_GET);
     $room = chat_rooms($ir)[$which] ?? null;
     if (isset($_GET['json'])) {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$tk_ok) {
@@ -90,7 +93,7 @@ require_once('globals.php');
 $me = chat_player($userid);
 $rooms = chat_rooms($me);
 $staff = chat_staff($userid);
-$which = in_choice('room', ['all', 'city', 'gang', 'reported'], 'all', $_GET);
+$which = in_choice('room', ['all', 'city', 'gang', 'staff', 'reported'], 'all', $_GET);
 $said = '';
 $draft = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -113,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $tk = link_token();
 $unread = chat_unread(['userid' => $userid, 'location' => $me['location'], 'gang' => $me['gang']]);
 echo '<h3>Chat</h3><nav class="tabs chat-tabs" aria-label="Rooms">';
-foreach (['all' => 'users', 'city' => 'map', 'gang' => 'flag'] as $w => $icon) {
+foreach (['all' => 'users', 'city' => 'map', 'gang' => 'flag', 'staff' => 'shield'] as $w => $icon) {
     if (isset($rooms[$w])) {
         echo "<a href='chat.php?room={$w}' data-room='{$w}'" . ($w === $which ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 16) . "<span>{$rooms[$w]['name']}</span>" . "<em class='chat-new'" . ($w !== $which && !empty($unread[$w]) ? '' : ' hidden') . '>new</em></a>';
     }
@@ -129,7 +132,7 @@ if ($which === 'reported') {
     echo $list ? "<ol class='chat-log chat-reported'>" : talk_empty('check', 'Nothing reported', 'Messages players report in the last two weeks wait here until you delete them.');
     foreach ($list as $m) {
         $m['colour'] = '';
-        echo "<li class='chat-why'>" . (['a' => 'Everyone', 'c' => 'A city room', 'g' => 'A gang room'][$m['room'][0]] ?? '') . ', reported ' . ((int)$m['times'] === 1 ? 'once' : "by {$m['times']} players") . ', ' . talk_when((int)$m['reported']) . '</li>'
+        echo "<li class='chat-why'>" . (['a' => 'Everyone', 'c' => 'A city room', 'g' => 'A gang room', 's' => 'The staff room'][$m['room'][0]] ?? '') . ', reported ' . ((int)$m['times'] === 1 ? 'once' : "by {$m['times']} players") . ', ' . talk_when((int)$m['reported']) . '</li>'
             . chat_line($m, $userid, 'reported', $staff, $tk);
     }
     echo $list ? '</ol>' : '';
@@ -151,6 +154,9 @@ if ($room === null) {
     if ($which === 'gang') {
         page_stop('No gang, no gang room', 'This room is for the people who have your back. You need some first.', 'flag', 'gangcentral.php', 'Find a gang');
     }
+    if ($which === 'staff') {
+        page_stop('Staff only', 'Behind this door is a kettle and a list of names.', 'shield', 'chat.php', 'Back to the chat');
+    }
     page_stop('You are between cities', 'The city room opens when you arrive.', 'plane', 'chat.php', 'Talk to everyone');
 }
 $list = chat_after($room['key'], $userid);
@@ -166,7 +172,7 @@ foreach ($list as $m) {
     echo chat_line($m, $userid, $which, $staff, $tk, $prev);
     $prev = $m;
 }
-echo '</ol><p class="chat-quiet"' . ($list ? ' hidden' : '') . '>' . ['all' => 'Nobody has said a word yet. Go first.', 'city' => 'Quiet streets. Say something and see who is around.', 'gang' => 'Your gang has nothing to say. Give them a job.'][$which] . "</p>
+echo '</ol><p class="chat-quiet"' . ($list ? ' hidden' : '') . '>' . ['all' => 'Nobody has said a word yet. Go first.', 'city' => 'Quiet streets. Say something and see who is around.', 'gang' => 'Your gang has nothing to say. Give them a job.', 'staff' => 'Nobody has left word. Only staff can read this room.'][$which] . "</p>
 <button type='button' class='chat-jump' hidden>New messages</button><p class='chat-state' role='status' hidden></p>";
 if ($barred !== null) {
     echo "<p class='chat-barred'>" . ui_icon('ban', 18) . "<span>{$barred}</span></p>";

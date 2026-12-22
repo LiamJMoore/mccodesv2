@@ -119,6 +119,9 @@ function people_name(int $userid, ?string $username): string
     if (!isset($GLOBALS['mcc_people'][$userid])) {
         people_prime([$userid]);
     }
+    if (($worn = staff_name($userid, e($username))) !== null) {
+        return $worn;
+    }
     $c = $GLOBALS['mcc_people'][$userid] ?? '';
     return $c === '' ? e($username) : "<span style='color:{$c}'>" . e($username) . '</span>';
 }

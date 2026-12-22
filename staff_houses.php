@@ -30,6 +30,7 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         'hPRICE' => ['Price', 'number', 0, 2000000000, 'hint' => 'Whoever lives there can sell it back for this much, so raising it pays them.'],
         'hWILL' => ['Will bar', 'number', 100, 1000000000],
     ],
+    'icon' => fn ($r) => ui_icon('home', 30),
     'heads' => ['Price', 'Will bar'],
     'cells' => fn ($r) => [money_formatter($r['hPRICE']), number_format($r['hWILL'])],
     'check' => function (array $new, ?array $old) use ($db): ?string {

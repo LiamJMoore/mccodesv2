@@ -6,12 +6,12 @@ declare(strict_types=1);
 /** Awning colours; a shop's number picks one, so each keeps its own. */
 const MCC_AWNINGS = ['#A8443D', '#2F6F5E', '#3F5F8C', '#8A6A24', '#6B4A7E', '#8C4F2C'];
 
-/** Buy $qty of one line of a shop's stock. Returns the outcome to show. */
-function shop_buy(int $userid, int $stock_id, int $qty): string
+/** Buy $qty of one line of a shop's stock. $quoted is the price the player was shown: if it has gone up since, nothing is bought. Returns the outcome to show. */
+function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
 {
     global $db, $ir;
-    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmbuyable`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
-        INNER JOIN `items` AS i ON si.`sitemITEMID` = i.`itmid` WHERE si.`sitemID` = ?', [$stock_id]);
+    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmsellprice`, i.`itmbuyable`, t.`itmtypename`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
+        INNER JOIN `items` AS i ON si.`sitemITEMID` = i.`itmid` LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` WHERE si.`sitemID` = ?', [$stock_id]);
     if ($i === null) {
         return play_outcome('info', 'Not on the shelf', 'Invalid item ID. They may have stopped selling it.');
     }
@@ -24,7 +24,12 @@ function shop_buy(int $userid, int $stock_id, int $qty): string
     if ($qty < 1 || $qty > MCC_ITEM_MOST) {
         return play_outcome('info', 'How many?', 'Say how many you want, up to ' . number_format(MCC_ITEM_MOST) . ' at a time.');
     }
-    $price = (int)$i['itmbuyprice'] * $qty;
+    $city = (int)$ir['location'];
+    $each = market_buy_price($i, $city, $userid);       // the listed price, moved by the city (LivingMarket.php)
+    if ($quoted > 0 && $each > $quoted) {
+        return play_outcome('info', 'The price has just gone up', 'From ' . money_formatter($quoted) . ' to ' . money_formatter($each) . '. Nothing was bought.');
+    }
+    $price = $each * $qty;
     if (!$db->attempt(function () use ($userid, $i, $qty, $price, $ir): bool {
         players_lock($userid);
         if (!wallet_take($userid, 'money', $price)) {
@@ -37,6 +42,7 @@ function shop_buy(int $userid, int $stock_id, int $qty): string
         return play_outcome('info', 'Not enough on you', "You don't have enough money to buy {$qty} " . e($i['itmname']) . '. That comes to ' . money_formatter($price) . '.');
     }
     progress_add($userid, 'shop_buy', $qty);
+    market_traded($i, $city, $qty);
     return play_outcome('win', "You bought {$qty} " . e($i['itmname']), "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]);
 }
 
@@ -104,9 +110,10 @@ function shop_page(int $shop, string $said = ''): void
         }
         $id = (int)$r['sitemID'];
         $for_sale = $r['itmbuyable'] && $r['itmbuyprice'] >= 0;
-        echo '<li>' . "<div class='stood'>" . item_icon($r, 84) . "<b class='price'>" . ($for_sale ? money_formatter($r['itmbuyprice']) : 'Not for sale') . "</b></div><div class='under'><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b><p>' . e($r['itmdesc']) . '</p>'
+        $price = market_buy_price($r, (int)$ir['location'], (int)$ir['userid']);
+        echo '<li>' . "<div class='stood'>" . item_icon($r, 84) . "<b class='price'>" . ($for_sale ? money_formatter($price) : 'Not for sale') . '</b>' . ($for_sale ? market_shop_note($r, (int)$ir['location'], (int)$ir['userid']) : '') . "</div><div class='under'><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b><p>' . e($r['itmdesc']) . '</p>'
             . (item_does($r) ? '<p>' . item_does($r) . '</p>' : '')
-            . ($for_sale ? play_form("itembuy.php?ID={$id}", 'shop_buy', "<input type='number' name='qty' id='qty{$id}' value='1' min='1' max='" . MCC_ITEM_MOST . "' inputmode='numeric' aria-label='How many " . e($r['itmname']) . "' /><button" . ($ir['money'] < $r['itmbuyprice'] ? " class='ghost'" : '') . '>Buy</button>', [], '', $token) : '')
+            . ($for_sale ? play_form("itembuy.php?ID={$id}", 'shop_buy', "<input type='number' name='qty' id='qty{$id}' value='1' min='1' max='" . MCC_ITEM_MOST . "' inputmode='numeric' aria-label='How many " . e($r['itmname']) . "' /><button" . ($ir['money'] < $price ? " class='ghost'" : '') . '>Buy</button>', ['quoted' => $price], '', $token) : '')
             . '</div></li>';
     }
     echo "</ul><p class='quiet'>They buy too, for less. Sell from your <a href='inventory.php'>bag</a>.</p>";
