@@ -1,5 +1,5 @@
 /* Trench Wars v4: any feed marked data-wire (the Wire itself, the short one on the dashboard) picks up new lines by
-   itself. If the reader has scrolled down, the lines wait behind a button instead of moving what they are reading. */
+   itself, when js/shell/channel.js hears that there are some. If the reader has scrolled down, the lines wait behind a button instead of moving what they are reading. */
 (function () {
     'use strict';
     var waiting = '';
@@ -47,7 +47,7 @@
             el.textContent = s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
         });
     }
-    setInterval(check, 15000);
+    document.addEventListener('mcc:wire', check);
     setInterval(ages, 60000);
     document.addEventListener('visibilitychange', check);
     document.addEventListener('mcc:swap', function () { waiting = ''; });

@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  * The notifications bell: what is waiting for a player (unread events and mail), newest first.
  *
- * The bell in the page header is drawn from this when the page loads, and js/notify.js asks api.php for it again
- * every half minute, so a mugging or a new message shows up without the player reloading anything.
+ * The bell in the page header is drawn from this when the page loads, and kept fresh by js/notify.js from what
+ * the one live channel brings (live.php), so a mugging or a new message shows up without the player reloading anything.
  */
 
 /** "just now", "5m", "3h", "2d": how long ago a time was. */

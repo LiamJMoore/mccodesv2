@@ -121,7 +121,12 @@ const MCC_RELICS = [
 /** The drawing of one relic. $known false draws only its outline, for a gap in a set. */
 function relic_svg(string $key, int $size = 64, bool $known = true): string
 {
-    $pic = MCC_RELICS[$key][4] ?? '';
+    return relic_draw(MCC_RELICS[$key][4] ?? '', $size, $known);
+}
+
+/** Any drawing written in the short form described at the top. */
+function relic_draw(string $pic, int $size = 64, bool $known = true): string
+{
     $out = '';
     foreach (explode(';', $pic) as $shape) {
         if (!preg_match('/^(-?)([A-Z])([\d.]*) (.+)$/', trim($shape), $m)) {

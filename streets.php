@@ -80,6 +80,7 @@ if ($on !== null) {
             echo "<a href='streets.php?at={$k}'" . ($k === $at ? " aria-current='true'" : '') . '>' . $n . '</a>';
         }
         echo '</nav>';
+        echo souls_street($id, $city, $at) . secret_here('streets', $at);
         echo "<div class='go'><p>" . $line . '</p>' . ($walks > 0
             ? play_form('streets.php', 'streets', "<button class='gold'>" . ($after !== null ? 'Walk on' : 'Go for a walk') . "<small>{$cost} energy</small></button>", ['do' => 'walk', 'at' => $at], '', $token)
             : "<p class='tired'>Your feet have had enough. A walk costs {$cost} energy, and it comes back every five minutes.</p>") . '</div>';
