@@ -2,11 +2,11 @@
 // Flights, special lots, what traders have sold lately, and the log of runs. Journeys, vehicles, shelves and cargo from
 // engine v3 are kept as they are: the new columns say nothing for a journey already under way.
 return [
-    "ALTER TABLE `v3_travel` ADD COLUMN IF NOT EXISTS `way` VARCHAR(10) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS `origin` INT NOT NULL DEFAULT -1, ADD COLUMN IF NOT EXISTS `fare` INT NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS `miles` INT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `event` VARCHAR(10) NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS `choice` VARCHAR(10) NOT NULL DEFAULT '',
-        ADD COLUMN IF NOT EXISTS `chance` TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `note` VARCHAR(160) NOT NULL DEFAULT ''",
+    "ALTER TABLE `v3_travel` ADD COLUMN `way` VARCHAR(10) NOT NULL DEFAULT '', ADD COLUMN `origin` INT NOT NULL DEFAULT -1, ADD COLUMN `fare` INT NOT NULL DEFAULT 0,
+        ADD COLUMN `miles` INT NOT NULL DEFAULT 0, ADD COLUMN `event` VARCHAR(10) NOT NULL DEFAULT '', ADD COLUMN `choice` VARCHAR(10) NOT NULL DEFAULT '',
+        ADD COLUMN `chance` TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN `note` VARCHAR(160) NOT NULL DEFAULT ''",
     // a hidden compartment, which goes with the vehicle
-    'ALTER TABLE `v3_vehicles` ADD COLUMN IF NOT EXISTS `fitted` TINYINT UNSIGNED NOT NULL DEFAULT 0',
+    'ALTER TABLE `v3_vehicles` ADD COLUMN `fitted` TINYINT UNSIGNED NOT NULL DEFAULT 0',
     // the last landing of each player: where a sale counts towards the run that brought the goods
     "CREATE TABLE IF NOT EXISTS `v4_travellers` (
         `userid` INT NOT NULL PRIMARY KEY,
