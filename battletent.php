@@ -16,8 +16,8 @@ $bots = array_values(array_filter($bots, fn ($b) => isset($who[(int)$b['id']])))
 if (!$bots) {
     page_stop('The tent is empty', 'No fighters have signed up. Come back another day.', 'swords', 'explore.php', 'Explore');
 }
-// nearest to the player's own level first, those already beaten last
-usort($bots, fn ($a, $b) => [(int)$a['mine'] > 0, abs((int)$who[(int)$a['id']]['level'] - (int)$ir['level'])] <=> [(int)$b['mine'] > 0, abs((int)$who[(int)$b['id']]['level'] - (int)$ir['level'])]);
+// those in this city first, then nearest to the player's own level; those already beaten last
+usort($bots, fn ($a, $b) => [(int)$a['mine'] > 0, (int)$who[(int)$a['id']]['location'] !== (int)$ir['location'], abs((int)$who[(int)$a['id']]['level'] - (int)$ir['level'])] <=> [(int)$b['mine'] > 0, (int)$who[(int)$b['id']]['location'] !== (int)$ir['location'], abs((int)$who[(int)$b['id']]['level'] - (int)$ir['level'])]);
 $won = array_filter($bots, fn ($b) => (int)$b['mine'] > 0);
 $left = array_sum(array_column($bots, 'prize')) - array_sum(array_column($won, 'prize'));
 echo "<h3>Battle Tent</h3><p class='lede'>House fighters, no questions asked. Beat one for the first time and the tent pays the prize.</p>

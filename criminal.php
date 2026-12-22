@@ -35,18 +35,20 @@ if (!$board) {
     exit;
 }
 echo "<div class='beat'><div class='jobs'>";
-if (count($board) > 1) {
+// with many kinds, only the ones worth this player's brave start open: the two hardest they could try with a full bar
+$within = array_filter($board, fn ($g) => min(array_map(fn ($c) => (int)$c['crimeBRAVE'], $g['crimes']) ?: [0]) <= (int)$ir['maxbrave']);
+uasort($within, fn ($a, $b) => min(array_column($b['crimes'], 'crimeBRAVE') ?: [0]) <=> min(array_column($a['crimes'], 'crimeBRAVE') ?: [0]));
+$open = array_slice(array_keys($within), 0, 2);
+if (count($board) > 4) {
+    $board = array_intersect_key($board, array_flip($open)) + $board;      // and they come first; the rest keep their order
+}
+if (count($board) > 1 && count($board) <= 4) {
     echo "<nav class='jump' aria-label='Kinds of crime'>";
     foreach ($board as $i => $g) {
         echo "<a href='#kind-{$i}'>" . e($g['name']) . '</a>';
     }
     echo '</nav>';
 }
-// with many kinds, only the ones worth this player's brave start open: the two hardest they could try with a full bar
-$open = [];
-$within = array_filter($board, fn ($g) => min(array_map(fn ($c) => (int)$c['crimeBRAVE'], $g['crimes']) ?: [0]) <= (int)$ir['maxbrave']);
-uasort($within, fn ($a, $b) => min(array_column($b['crimes'], 'crimeBRAVE') ?: [0]) <=> min(array_column($a['crimes'], 'crimeBRAVE') ?: [0]));
-$open = array_slice(array_keys($within), 0, 2);
 foreach ($board as $i => $g) {
     $show = count($board) <= 4 || in_array($i, $open, true) || in_array($last ?: in_int('c', 0, $_GET), array_map('intval', array_column($g['crimes'], 'crimeID')), true);
     $costs = array_map('intval', array_column($g['crimes'], 'crimeBRAVE')) ?: [0];
