@@ -11,6 +11,8 @@ return [
     'ALTER TABLE `mail` ADD INDEX `v4_got` (`mail_to`, `mail_from`, `mail_id`)',
     'ALTER TABLE `mail` ADD INDEX `v4_sent` (`mail_from`, `mail_to`, `mail_id`)',
     'ALTER TABLE `events` ADD INDEX `v4_mine` (`evUSER`, `evID`)',
+    // a comment is 240 characters as a reader counts them, but an accent or an emoji is stored as a number up to ten long
+    'ALTER TABLE `v3_profile_comments` MODIFY `text` VARCHAR(2500) NOT NULL',
     'ALTER TABLE `users` ADD INDEX `v4_name` (`username`)',
     'ALTER TABLE `users` ADD INDEX `v4_laston` (`laston`)',
 ];

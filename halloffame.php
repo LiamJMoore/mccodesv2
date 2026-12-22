@@ -1,498 +1,78 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: the hall of fame. What a player's stats are stays their own business: the stat boards show the order only.
  */
-
-global $db, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-$non_don = '';
-$is_don = '';
-$all_us = '';
-$filters =
-        ['nodon' => 'AND `donatordays` = 0',
-                'don' => 'AND `donatordays` > 0', 'all' => ''];
-$hofheads =
-        ['level', 'money', 'crystals', 'respect', 'total', 'strength',
-                'agility', 'guard', 'labour', 'iq'];
-$_GET['action'] =
-        (isset($_GET['action']) && in_array($_GET['action'], $hofheads))
-                ? $_GET['action'] : 'level';
-$filter =
-        (isset($_GET['filter']) && isset($filters[$_GET['filter']]))
-                ? $_GET['filter'] : 'all';
-$myf = $filters[$filter];
-$hofqone = ['level', 'money', 'crystals'];
-if (in_array($_GET['action'], $hofqone))
-{
-    $q =
-            $db->query(
-                    "SELECT `userid`, `laston`, `gender`, `donatordays`,
-                     `username`, `level`, `money`, `crystals`, `gangPREF`
-                     FROM `users` AS `u`
-                     LEFT JOIN `gangs` AS `g`
-                     ON `g`.`gangID` = `u`.`gang`
-                     WHERE `u`.`user_level` != 0
-                     $myf
-                     ORDER BY `{$_GET['action']}` DESC, `userid` ASC
-                     LIMIT 20");
+const HOF_PLACES = 20;
+/** board => [its name, the SQL it is ordered by, whether the number may be shown]. $_GET only ever picks a key. */
+const HOF_BOARDS = [
+    'level' => ['Level', '`u`.`level`', true], 'money' => ['Cash', '`u`.`money`', true], 'crystals' => ['Crystals', '`u`.`crystals`', true], 'respect' => ['Gang respect', '', true],
+    'total' => ['All stats', '(`s`.`strength` + `s`.`agility` + `s`.`guard` + `s`.`labour` + `s`.`IQ`)', false], 'strength' => ['Strength', '`s`.`strength`', false], 'agility' => ['Agility', '`s`.`agility`', false],
+    'guard' => ['Guard', '`s`.`guard`', false], 'labour' => ['Labour', '`s`.`labour`', false], 'iq' => ['IQ', '`s`.`IQ`', false],
+];
+const HOF_WHO = ['all' => ['Everybody', ''], 'nodon' => ['Non-donators', 'AND `u`.`donatordays` = 0'], 'don' => ['Donators', 'AND `u`.`donatordays` > 0']];
+$board = in_choice('action', array_keys(HOF_BOARDS), 'level', $_GET);
+$who = in_choice('filter', array_keys(HOF_WHO), 'all', $_GET);
+[$title, $by, $open] = HOF_BOARDS[$board];
+echo "<h3>Hall of fame</h3><nav class='tabs' aria-label='Board'>";
+foreach (HOF_BOARDS as $k => [$label]) {
+    echo "<a href='halloffame.php?action={$k}&amp;filter={$who}'" . ($k === $board ? " class='on' aria-current='page'" : '') . ">{$label}</a>";
 }
-$hofqtwo = ['total', 'strength', 'agility', 'guard', 'labour', 'iq'];
-if (in_array($_GET['action'], $hofqtwo))
-{
-    if ($_GET['action'] == 'total')
-    {
-        $us = '(`strength` + `agility` + `guard` + `labour` + `IQ`)';
+echo '</nav>';
+$show = fn (array $r): string => match ($board) {
+    'money' => money_formatter((int)$r['score']), 'level' => 'Level ' . number_format((int)$r['score']), 'crystals' => number_format((int)$r['score']) . ' crystals', default => number_format((int)$r['score']) . ' respect',
+};
+if ($board === 'respect') {
+    $list = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangRESPECT` AS `score`, `u`.`userid`, `u`.`username` FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . HOF_PLACES);
+    if (!$list) {
+        echo talk_empty('users', 'No gangs', "The first one gets the wall to itself. <a href='creategang.php'>Start it</a>.");
+        $h->endpage();
+        exit;
     }
-    else
-    {
-        $us = '`' . $_GET['action'] . '`';
+    people_prime(array_column($list, 'userid'));
+    echo "<ol class='people hof'>";
+    foreach ($list as $i => $r) {
+        echo '<li' . ((int)$r['gangID'] === (int)$ir['gang'] ? " class='me'" : '') . "><b class='hof-n'>" . ($i + 1) . '</b>' . ($r['userid'] !== null ? art_face_img((int)$r['userid'], 44) : '') . "<div class='pp-who'><a href='gangs.php?action=view&amp;ID={$r['gangID']}'>" . gang_show($r['gangNAME']) . '</a><small>'
+            . ($r['userid'] !== null ? 'Led by ' . people_name((int)$r['userid'], $r['username']) : 'Nobody leads it') . "</small></div><div class='pp-right'><b>" . number_format((int)$r['score']) . '</b><small>respect</small></div></li>';
     }
-    $q =
-            $db->query(
-                    "SELECT u.`userid`, `laston`, `gender`, `donatordays`,
-                     `level`, `money`, `crystals`, `username`, `gangPREF`,
-                     `strength`, `agility`, `guard`, `labour`, `IQ`
-                     FROM `users` AS `u`
-                     INNER JOIN `userstats` AS `us`
-                     ON `u`.`userid` = `us`.`userid`
-                     LEFT JOIN `gangs` AS `g`
-                     ON `g`.`gangID` = `u`.`gang`
-                     WHERE `u`.`user_level` != 0
-                     $myf
-                     ORDER BY {$us} DESC, `u`.`userid` ASC
-                     LIMIT 20");
+    echo '</ol>';
+    $h->endpage();
+    exit;
 }
-if ($_GET['action'] != 'respect')
-{
-    $non_don =
-            (($filter == 'nodon') ? '<b>' : '')
-                    . '<a href="halloffame.php?action=' . $_GET['action']
-                    . '&filter=nodon">Non-Donators</a>'
-                    . (($filter == 'nodon') ? '</b>' : '');
-    $is_don =
-            (($filter == 'don') ? '<b>' : '')
-                    . '<a href="halloffame.php?action=' . $_GET['action']
-                    . '&filter=don">Donators</a>'
-                    . (($filter == 'don') ? '</b>' : '');
-    $all_us =
-            (($filter == 'all') ? '<b>' : '')
-                    . '<a href="halloffame.php?action=' . $_GET['action']
-                    . '&filter=all">All Users</a>'
-                    . (($filter == 'all') ? '</b>' : '');
+echo "<p class='hof-who'>";
+foreach (HOF_WHO as $k => [$label]) {
+    echo "<a href='halloffame.php?action={$board}&amp;filter={$k}'" . ($k === $who ? " aria-current='true'" : '') . ">{$label}</a>";
 }
-echo '
-<h3>Hall Of Fame</h3>
-'
-        . (($_GET['action'] != 'respect')
-                ? '<hr />Filter: [' . $non_don . ' | ' . $is_don . ' | '
-                        . $all_us . ']<hr />' : '')
-        . "
-
-<table width='75%' cellpadding='1' cellspacing='1' class='table'>
-		<tr>
-	<td><a href='halloffame.php?action=level&filter={$filter}'>LEVEL</a></td>
-	<td><a href='halloffame.php?action=money&filter={$filter}'>MONEY</a></td>
-	<td><a href='halloffame.php?action=crystals&filter={$filter}'>CRYSTALS</a></td>
-	<td><a href='halloffame.php?action=respect&filter={$filter}'>RESPECT</a></td>
-	<td><a href='halloffame.php?action=total&filter={$filter}'>TOTAL STATS</a></td>
-		</tr>
-		<tr>
-	<td><a href='halloffame.php?action=strength&filter={$filter}'>STRENGTH</a></td>
-	<td><a href='halloffame.php?action=agility&filter={$filter}'>AGILITY</a></td>
-	<td><a href='halloffame.php?action=guard&filter={$filter}'>GUARD</a></td>
-	<td><a href='halloffame.php?action=labour&filter={$filter}'>LABOUR</a></td>
-	<td><a href='halloffame.php?action=iq&filter={$filter}'>IQ</a></td>
-		</tr>
-</table>
-   ";
-switch ($_GET['action'])
-{
-case 'level':
-    hof_level();
-    break;
-case 'money':
-    hof_money();
-    break;
-case 'crystals':
-    hof_crystals();
-    break;
-case 'respect':
-    hof_respect();
-    break;
-case 'total':
-    hof_total();
-    break;
-case 'strength':
-    hof_strength();
-    break;
-case 'agility':
-    hof_agility();
-    break;
-case 'guard':
-    hof_guard();
-    break;
-case 'labour':
-    hof_labour();
-    break;
-case 'iq':
-    hof_iq();
-    break;
+echo '</p>';
+// $by and the filter are the fixed SQL above
+$from = 'FROM `users` AS `u` ' . ($open ? '' : 'INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` ');
+$where = 'WHERE `u`.`user_level` <> 0 ' . HOF_WHO[$who][1];
+$list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `g`.`gangPREF`, {$by} AS `score` {$from} LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 {$where} ORDER BY `score` DESC, `u`.`userid` LIMIT " . HOF_PLACES);
+if (!$list) {
+    echo talk_empty('trophy', 'Nobody qualifies', "Try <a href='halloffame.php?action={$board}'>everybody</a>.");
+    $h->endpage();
+    exit;
 }
-
-/**
- * @return void
- */
-function hof_level(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest levels
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-			<th>Level</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-	<td>' . $r['level'] . '</td>
-		</tr>
-   ';
+people_prime(array_column($list, 'userid'));
+echo "<ol class='podium'>";
+foreach (array_slice($list, 0, 3) as $i => $r) {
+    echo "<li class='p" . ($i + 1) . ((int)$r['userid'] === $userid ? ' me' : '') . "'><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], $i === 0 ? 112 : 84) . '<b>' . people_name((int)$r['userid'], $r['username']) . '</b><small>' . ($open ? $show($r) : "Level {$r['level']}") . "</small></a><span class='step'>" . ($i + 1) . '</span></li>';
+}
+echo '</ol>';
+if (count($list) > 3) {
+    echo "<ol class='people hof' start='4'>";
+    foreach (array_slice($list, 3) as $i => $r) {
+        echo people_row($r, $board === 'level' ? e(profile_rank((int)$r['level'])) : "Level {$r['level']}", $open ? '<b>' . ($board === 'money' ? money_formatter((int)$r['score']) : number_format((int)$r['score'])) . '</b>' : '', "<b class='hof-n'>" . ($i + 4) . '</b>', (int)$r['userid'] === $userid);
     }
-    $db->free_result($q);
-    echo '</table>';
+    echo '</ol>';
 }
-
-/**
- * @return void
- */
-function hof_money(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest amount of money
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-			<th>Money</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-	<td>' . money_formatter((int)$r['money']) . '</td>
-		</tr>
-   ';
+if (!in_array($userid, array_map('intval', array_column($list, 'userid')), true)) {
+    $mine = $db->value("SELECT {$by} {$from} {$where} AND `u`.`userid` = ?", [$userid]);
+    if ($mine !== null) {
+        $place = 1 + (int)$db->value("SELECT COUNT(*) {$from} {$where} AND ({$by} > ? OR ({$by} = ? AND `u`.`userid` < ?))", [$mine, $mine, $userid]);
+        echo "<p class='hof-you'>You are number <b>" . number_format($place) . '</b>. The wall has room for ' . HOF_PLACES . '.</p>';
     }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_crystals(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest amount of crystals
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-			<th>Crystals</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-	<td>' . money_formatter((int)$r['crystals'], '') . '</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_respect(): void
-{
-    global $db, $ir;
-    echo "
-Showing the 20 gangs with the highest amount of respect
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>Gang</th>
-			<th>Respect</th>
-		</tr>
-   ";
-    $q =
-            $db->query(
-                'SELECT `gangID`, `gangNAME`, `gangRESPECT`
-                     FROM `gangs`
-                     ORDER BY `gangRESPECT` DESC, `gangID` ASC
-                     LIMIT 20');
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['gangID'] == $ir['gang']) ? ' style="font-weight: bold;"'
-                        : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangNAME'] . ' [' . $r['gangID'] . ']</td>
-	<td>' . money_formatter((int)$r['gangRESPECT'], '') . '</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_total(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest total stats
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_strength(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest strength
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_agility(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest agility
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_guard(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest guard
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_labour(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest labour
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-
-/**
- * @return void
- */
-function hof_iq(): void
-{
-    global $db, $userid, $q;
-    echo "
-Showing the 20 users with the highest IQ
-<br />
-<table width='75%' cellspacing='1' class='table'>
-		<tr style='background:gray'>
-			<th>Pos</th>
-			<th>User</th>
-		</tr>
-   ";
-
-    $p = 0;
-    while ($r = $db->fetch_row($q))
-    {
-        $p++;
-        $bold_hof =
-                ($r['userid'] == $userid) ? ' style="font-weight: bold;"' : '';
-        echo '
-		<tr ' . $bold_hof . '>
-	<td>' . $p . '</td>
-	<td>' . $r['gangPREF'] . ' ' . $r['username'] . ' [' . $r['userid']
-                . ']</td>
-		</tr>
-   ';
-    }
-    $db->free_result($q);
-    echo '</table>';
 }
 $h->endpage();

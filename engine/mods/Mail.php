@@ -141,11 +141,10 @@ function mailbox_delete(int $userid, ?int $id = null, ?int $with = null): int
         $n = $db->exec("INSERT IGNORE INTO `v4_mail_hidden` (`userid`, `mail_id`) SELECT ?, `mail_id` FROM `mail` WHERE {$where}", array_merge([$userid], $params));
         if ($n > 0) {
             // erase what nobody can see any more: both sides deleted it, or the other side is the game or a player who is gone
-            $db->exec("DELETE `mail` FROM `mail` INNER JOIN `v4_mail_hidden` AS `me` ON `me`.`mail_id` = `mail`.`mail_id` AND `me`.`userid` = ?
+            $db->exec("DELETE `mail`, `me`, `them` FROM `mail` INNER JOIN `v4_mail_hidden` AS `me` ON `me`.`mail_id` = `mail`.`mail_id` AND `me`.`userid` = ?
                 LEFT JOIN `users` AS `o` ON `o`.`userid` = IF(`mail`.`mail_from` = ?, `mail`.`mail_to`, `mail`.`mail_from`)
                 LEFT JOIN `v4_mail_hidden` AS `them` ON `them`.`mail_id` = `mail`.`mail_id` AND `them`.`userid` = `o`.`userid`
                 WHERE `o`.`userid` IS NULL OR `them`.`userid` IS NOT NULL", [$userid, $userid]);
-            $db->exec('DELETE `x` FROM `v4_mail_hidden` AS `x` LEFT JOIN `mail` AS `m` ON `m`.`mail_id` = `x`.`mail_id` WHERE `x`.`userid` = ? AND `m`.`mail_id` IS NULL', [$userid]);
             $db->exec('UPDATE `mail` AS `m` INNER JOIN `v4_mail_hidden` AS `x` ON `x`.`mail_id` = `m`.`mail_id` AND `x`.`userid` = ? SET `m`.`mail_read` = 1 WHERE `m`.`mail_to` = ? AND `m`.`mail_read` = 0', [$userid, $userid]);
             mailbox_recount($userid);
         }

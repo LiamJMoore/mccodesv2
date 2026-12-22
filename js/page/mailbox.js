@@ -4,6 +4,8 @@
     'use strict';
     var waiting = 0;
     function open() {
+        var box = document.querySelector('[data-mail]');
+        if (box && location.search.indexOf('action=') < 0 || box && /compose/.test(location.search)) { history.replaceState(null, '', box.getAttribute('data-mail')); }      // after sending, the address is the conversation now on the page
         var l = document.querySelector('[data-mail-lines]');
         if (l) { l.scrollTop = l.scrollHeight; }
         document.querySelectorAll('[data-mail-find]').forEach(finder);

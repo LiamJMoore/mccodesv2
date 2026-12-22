@@ -13,7 +13,8 @@
 .mail-list li a>span:not(.face){grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .mail-list li i{font-style:normal;color:#C9C3B4}
 .mail-list .unread a>span:not(.face){grid-column:2;color:var(--ink);font-weight:500}
-.mail-list .nav-badge{align-self:center;background:var(--acc);color:var(--on-gold)}
+.mail-list li small{justify-self:end}
+.mail-list .nav-badge{align-self:center;justify-self:end;background:var(--acc);color:var(--on-gold)}
 .mail-game{display:grid;place-items:center;width:44px;height:44px;color:var(--acc3)}
 .mail-none{padding:14px 0}
 .mail-foot{display:flex;gap:18px;margin:14px 0 0;font-size:14px}.mail-foot a{color:var(--mute);padding:8px 0}.mail-foot a:hover{color:var(--ink)}
@@ -61,6 +62,6 @@
   .mail:not(.reading) .mail-open,.mail.reading .mail-list{display:none}
   .mail-open{padding:0;min-height:0}
   .mail-back{display:flex;align-items:center;min-height:44px;font-weight:600}
-  .mail-lines{height:calc(100dvh - 520px);min-height:250px}
+  .mail-lines{height:calc(100dvh - 560px);min-height:250px}
   .mail-slip{max-width:86%}
 }

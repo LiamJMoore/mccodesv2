@@ -185,3 +185,29 @@ function talk_ignores(int $userid, int $who): bool
     global $db;
     return $db->value('SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = ? LIMIT 1', [$userid, $who]) !== null;
 }
+
+/**
+ * A form that acts in place, for pages of reading and writing: like play_form(), but with the login's lasting token, because these
+ * pages sit open for longer than a single-use token lives. Check it with link_token_ok(). $inner is HTML.
+ */
+function talk_form(string $action, string $inner, array $hidden = [], string $class = ''): string
+{
+    $out = "<form action='" . e($action) . "' method='post' data-play class='" . e($class) . "'><input type='hidden' name='tk' value='" . link_token() . "' />";
+    foreach ($hidden as $k => $v) {
+        $out .= "<input type='hidden' name='" . e((string)$k) . "' value='" . e((string)$v) . "' />";
+    }
+    return $out . $inner . '</form>';
+}
+
+/** The three ways to look for a player, for the search pages. */
+function talk_search(string $name = '', int $city = 0): string
+{
+    global $db, $ir;
+    $out = "<div class='seek'><form action='searchname.php' method='get'><label for='seek-name'>Name</label><input type='text' id='seek-name' name='name' value='" . text_show($name) . "' maxlength='32' placeholder='Any part of it' /><button type='submit'>Search</button></form>"
+        . "<form action='viewuser.php' method='get'><label for='seek-id'>Player number</label><input type='text' id='seek-id' name='u' inputmode='numeric' maxlength='10' /><button type='submit' class='ghost'>Open</button></form>"
+        . "<form action='searchlocation.php' method='get'><label for='seek-city'>City</label><select id='seek-city' name='location'>";
+    foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities` WHERE `cityminlevel` <= ? OR `cityid` = ? ORDER BY `cityminlevel`, `cityid`', [(int)$ir['level'], $city]) as $c) {
+        $out .= "<option value='{$c['cityid']}'" . ((int)$c['cityid'] === $city || ($city === 0 && (int)$c['cityid'] === (int)$ir['location']) ? " selected='selected'" : '') . '>' . text_show($c['cityname']) . '</option>';
+    }
+    return $out . "</select><button type='submit' class='ghost'>Look around</button></form></div>";
+}

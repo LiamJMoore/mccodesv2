@@ -11,6 +11,7 @@
 .pp-gang{color:var(--mute);font-weight:600}
 .pp-right{flex:none;text-align:right;line-height:1.35}
 .pp-right b{display:block;font:900 21px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.pp-who .tag{margin-left:2px}
 .st{display:inline-flex;align-items:center;gap:6px;color:var(--mute);white-space:nowrap}
 .st::before{content:"";width:8px;height:8px;box-sizing:border-box;border-radius:50%;border:2px solid currentColor}
 .st-on{color:#8FE0B5}.st-on::before{background:currentColor}

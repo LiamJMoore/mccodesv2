@@ -1,102 +1,31 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: everybody in the game.
  */
-
-global $db, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-$st =
-        (isset($_GET['st']) && is_numeric($_GET['st']))
-                ? abs(intval($_GET['st'])) : 0;
-$allowed_by = ['userid', 'username', 'level', 'money'];
-$by =
-        (isset($_GET['by']) && in_array($_GET['by'], $allowed_by, true))
-                ? $_GET['by'] : 'userid';
-$allowed_ord = ['asc', 'desc', 'ASC', 'DESC'];
-$ord =
-        (isset($_GET['ord']) && in_array($_GET['ord'], $allowed_ord, true))
-                ? $_GET['ord'] : 'ASC';
-echo '<h3>Userlist</h3>';
-$cnt = $db->query('SELECT COUNT(`userid`)
-				   FROM `users`');
-$membs = $db->fetch_single($cnt);
-$db->free_result($cnt);
-$pages = (int) ($membs / 100) + 1;
-if ($membs % 100 == 0)
-{
-    $pages--;
+const USERLIST_PAGE = 50;
+$sorts = ['userid' => 'Longest here', 'username' => 'Name', 'level' => 'Level', 'money' => 'Cash', 'laston' => 'Last seen'];
+$by = in_choice('by', array_keys($sorts), 'userid', $_GET);
+$natural = in_array($by, ['userid', 'username'], true) ? 'asc' : 'desc';
+$ord = strtolower(in_choice('ord', ['asc', 'desc', 'ASC', 'DESC'], $natural, $_GET));
+$total = (int)$db->value('SELECT COUNT(*) FROM `users`');
+$pages = max(1, (int)ceil($total / USERLIST_PAGE));
+$page = min($pages, intdiv(in_int('st', 0, $_GET), USERLIST_PAGE) + 1);
+$st = ($page - 1) * USERLIST_PAGE;
+// $by and $ord are each one of the fixed answers above
+$list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`laston`, `u`.`donatordays`, `u`.`hospital`, `u`.`jail`, `g`.`gangPREF`, `g`.`gangID`, `g`.`gangNAME` FROM `users` AS `u`
+    LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 ORDER BY `u`.`{$by}` {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}");
+people_prime(array_column($list, 'userid'));
+echo "<h3>Players</h3><p class='lede'>" . number_format($total) . " people live like this. <a href='search.php'>Look for one</a> or <a href='usersonline.php'>see who is online</a>.</p><nav class='tabs' aria-label='Sort by'>";
+foreach ($sorts as $k => $label) {
+    $turn = $k === $by ? ($ord === 'asc' ? 'desc' : 'asc') : (in_array($k, ['userid', 'username'], true) ? 'asc' : 'desc');
+    echo "<a href='userlist.php?by={$k}&amp;ord={$turn}'" . ($k === $by ? " class='on' aria-current='true' title='Turn the order round'" : '') . ">{$label}" . ($k === $by ? ($ord === 'asc' ? ' &uarr;' : ' &darr;') : '') . '</a>';
 }
-echo 'Pages: ';
-for ($i = 1; $i <= $pages; $i++)
-{
-    $stl = ($i - 1) * 100;
-    echo "<a href='userlist.php?st=$stl&amp;by=$by&amp;ord=$ord'>$i</a>&nbsp;";
+echo "</nav><ol class='people' start='" . ($st + 1) . "'>";
+foreach ($list as $r) {
+    echo people_row($r, "Level {$r['level']}" . ($r['gangID'] !== null ? ", <a href='gangs.php?action=view&amp;ID={$r['gangID']}'>" . gang_show($r['gangNAME']) . '</a>' : '') . ", #{$r['userid']}", '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
 }
-echo "<br />
-Order By:
-	<a href='userlist.php?st=$st&by=userid&ord=$ord'>User ID</a>&nbsp;|
-	<a href='userlist.php?st=$st&by=username&ord=$ord'>Username</a>&nbsp;|
-	<a href='userlist.php?st=$st&by=level&ord=$ord'>Level</a>&nbsp;|
-	<a href='userlist.php?st=$st&by=money&ord=$ord'>Money</a>
-<br />
-<a href='userlist.php?st=$st&by=$by&ord=asc'>Ascending</a>&nbsp;|
-<a href='userlist.php?st=$st&by=$by&ord=desc'>Descending</a>
-<br /><br />";
-$q =
-        $db->query(
-                "SELECT `donatordays`, `username`, `userid`, `money`, `level`,
-                `gender`, `gangPREF`, `laston`
-                FROM `users` AS `u`
-                LEFT JOIN `gangs` AS `g`
-                ON `u`.`gang` = `g`.`gangID`
-                ORDER BY `$by` $ord
-                LIMIT $st, 100");
-$no1 = $st + 1;
-$no2 = min($st + 100, $membs);
-echo "
-Showing users $no1 to $no2 by order of $by $ord.
-<table width='75%' cellspacing='1' cellpadding='1' class='table'>
-		<tr>
-			<th>ID</th>
-			<th>Name</th>
-			<th>Money</th>
-			<th>Level</th>
-			<th>Gender</th>
-			<th>Online</th>
-		</tr>
-   ";
-while ($r = $db->fetch_row($q))
-{
-    $r['username'] =
-            ($r['donatordays'])
-                    ? '<span style="color:red; font-weight:bold;">'
-                            . $r['username']
-                            . '</span> <img src="donator.gif" alt="Donator: '
-                            . $r['donatordays']
-                            . ' Days Left" title="Donator: '
-                            . $r['donatordays'] . ' Days Left" />'
-                    : $r['username'];
-    echo '
-		<tr>
-			<td>' . $r['userid'] . '</td>
-			<td><a href="viewuser.php?u=' . $r['userid'] . '">'
-            . $r['gangPREF'] . ' ' . $r['username'] . '</a></td>
-			<td>' . money_formatter((int)$r['money']) . '</td>
-			<td>' . $r['level'] . '</td>
-			<td>' . $r['gender'] . '</td>
-			<td>'
-            . (($r['laston'] >= $_SERVER['REQUEST_TIME'] - 15 * 60)
-                    ? '<span style="color: green; font-weight:bold;">Online</span>'
-                    : '<span style="color: red; font-weight:bold;">Offline</span>')
-            . '
-			</td>
-		</tr>
-   ';
-}
-$db->free_result($q);
-echo '</table>';
+echo '</ol>' . talk_pager($page, $pages, fn (int $n): string => 'userlist.php?st=' . ($n - 1) * USERLIST_PAGE . "&by={$by}&ord={$ord}");
 $h->endpage();

@@ -28,9 +28,7 @@ if ((int)$ir['mailban'] > 0) {
     page_stop('No mail for you', 'You are banned from the mail for ' . (int)$ir['mailban'] . ' more ' . ((int)$ir['mailban'] === 1 ? 'day' : 'days') . '.' . ($ir['mb_reason'] !== '' ? ' Reason: ' . text_show(text_from_html($ir['mb_reason'])) : ''), 'ban');
 }
 // The token lasts for the login: a letter may take longer to write than a single-use token lives, and the box is often open in two tabs.
-$tk = link_token();
-$form = fn (string $inner, array $hidden, string $class = ''): string => "<form action='mailbox.php' method='post' data-play class='{$class}'><input type='hidden' name='tk' value='{$tk}' />"
-    . implode('', array_map(fn ($k) => "<input type='hidden' name='{$k}' value='" . e((string)$hidden[$k]) . "' />", array_keys($hidden))) . $inner . '</form>';
+$form = fn (string $inner, array $hidden, string $class = ''): string => talk_form('mailbox.php', $inner, $hidden, $class);
 
 $action = in_str('action', 12, '', $_GET);
 $with = isset($_GET['with']) ? in_int('with', 0, $_GET) : null;
@@ -110,7 +108,7 @@ $threads = mailbox_threads($userid, $page);
 $pages = $page > 1 || count($threads) === MCC_MAIL_THREADS ? (int)ceil(mailbox_thread_count($userid) / MCC_MAIL_THREADS) : 1;
 $open = $with !== null || $compose || in_array($action, ['archive', 'delall'], true);
 
-echo '<h3>Mailbox</h3>' . $said . "<div class='mail" . ($open ? ' reading' : '') . "'><section class='mail-list' aria-label='Conversations'><div class='mail-new'><a class='btn' href='mailbox.php?action=compose'>Write to somebody</a><a class='btn ghost' href='contactlist.php'>Contacts</a></div>";
+echo '<h3>Mailbox</h3>' . $said . "<div class='mail" . ($open ? ' reading' : '') . "' data-mail='mailbox.php" . ($with !== null ? "?with={$with}" . ($before > 0 ? "&amp;before={$before}" : '') : ($compose ? '?action=compose' : '')) . "'><section class='mail-list' aria-label='Conversations'><div class='mail-new'><a class='btn' href='mailbox.php?action=compose'>Write to somebody</a><a class='btn ghost' href='contactlist.php'>Contacts</a></div>";
 if (!$threads) {
     echo "<p class='quiet mail-none'>No mail. Nobody owes you money, or nobody dares to say so.</p>";
 }

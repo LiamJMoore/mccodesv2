@@ -1,0 +1,8 @@
+@charset "ISO-8859-1";
+/* A form to fill in, and what happens to it. */
+.rp{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:44px}
+.rp form{display:grid;gap:6px;align-content:start}.rp label{margin-top:10px;font-weight:600}
+.rp input[type=text],.rp textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
+.rp button{justify-self:start;margin-top:12px}
+.rp aside{color:var(--mute)}
+@media (max-width:760px){.rp{grid-template-columns:1fr;gap:8px}}

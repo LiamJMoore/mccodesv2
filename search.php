@@ -1,40 +1,19 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: find a player.
  */
-
-global $db, $ir, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-echo "<h3>Search</h3>
-<b>Search by Name</b>
-<form action='searchname.php' method='POST'>
-	<input type='text' name='name' /><br />
-	<input type='submit' value='Search' />
-</form><hr />
-<b>Search by ID</b>
-<form action='viewuser.php' method='get'>
-	<input type='text' name='u' /><br />
-	<input type='submit' value='Search' />
-</form>";
-echo "<hr /><b>Search by Location</b>
-<form action='searchlocation.php' method='POST'>
-	<select name='location' type='dropdown'>";
-
-$q =
-        $db->query(
-                "SELECT `cityid`, `cityname`
-                 FROM `cities`
-                 WHERE `cityminlevel` <= {$ir['level']}");
-while ($r = $db->fetch_row($q))
-{
-    echo "<option value='{$r['cityid']}'>{$r['cityname']}</option>";
+echo "<h3>Find somebody</h3>" . talk_search();
+$seen = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail` FROM `contactlist` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`cl_ADDED` WHERE `c`.`cl_ADDER` = ? ORDER BY `u`.`laston` DESC LIMIT 8', [$userid]);
+if ($seen) {
+    people_prime(array_column($seen, 'userid'));
+    echo "<h4>Your contacts</h4><ul class='people'>";
+    foreach ($seen as $r) {
+        echo people_row($r, "Level {$r['level']}", people_status($r));
+    }
+    echo '</ul>';
 }
-$db->free_result($q);
-echo "</select><br />
-	<input type='submit' value='Search' />
-</form>";
+echo "<p class='quiet'>Or go through <a href='userlist.php'>the whole list</a>, or see <a href='usersonline.php'>who is online</a>.</p>";
 $h->endpage();

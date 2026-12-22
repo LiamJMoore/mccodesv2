@@ -1,0 +1,11 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* A gang from outside: what they are on the left, who they are on the right. */
+.gang{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0 44px}
+.gang h4{margin-top:0}
+.gang-n{margin:0 0 6px;color:var(--mute);font-size:17px}.gang-n b{color:var(--ink);font:900 44px/1 var(--disp);font-variant-numeric:tabular-nums}
+.gang-war{padding:10px 14px;border-radius:var(--r2);background:#361918;color:#F9A7A1}.gang-war a{color:#FFD9D6}
+.gang-desc{margin:18px 0;padding:18px 0;border:solid var(--line);border-width:1px 0;overflow-wrap:anywhere}
+.gang-apply{display:grid;gap:8px}.gang-apply label{font-weight:600}.gang-apply button{justify-self:start}
+.gang-apply textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
+@media (max-width:800px){.gang{grid-template-columns:1fr}.gang h4{margin-top:22px}}

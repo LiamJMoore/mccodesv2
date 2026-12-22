@@ -1,98 +1,24 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: a player's mail as a page to keep. Only what is still in their mailbox, escaped as the mailbox shows it.
  */
-
 $nohdr = true;
-global $db, $userid;
+global $db, $ir, $userid;
 require_once('globals.php');
-if (!isset($_GET['a']))
-{
-    $_GET['a'] = '';
-}
-if ($_GET['a'] == 'inbox')
-{
-    header('Content-type: text/html');
-    header(
-            'Content-Disposition: attachment; ' . 'filename="inbox_archive_'
-                    . $userid . '_' . time() . '.htm"');
-    echo "<table width='75%' border='2'>
-    		<tr style='background:gray;'>
-    			<th>From</th>
-    			<th>Subject/Message</th>
-    		</tr>";
-    $q =
-            $db->query(
-                    "SELECT `mail_time`, `mail_subject`, `mail_text`,
-                    `userid`, `username`
-                    FROM `mail` AS `m`
-                    LEFT JOIN `users` AS `u` ON `m`.`mail_from` = `u`.`userid`
-                    WHERE `m`.`mail_to` = $userid
-                    ORDER BY `mail_time` DESC");
-    while ($r = $db->fetch_row($q))
-    {
-        $sent = date('F j, Y, g:i:s a', (int)$r['mail_time']);
-        echo '<tr>
-        		<td>';
-        if ($r['userid'])
-        {
-            echo "{$r['username']} [{$r['userid']}]";
-        }
-        else
-        {
-            echo 'SYSTEM';
-        }
-        echo "</td>
-        	<td>{$r['mail_subject']}</td>
-        </tr>
-        <tr>
-        	<td>Sent at: $sent</td>
-        	<td>{$r['mail_text']}</td>
-        </tr>";
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-elseif ($_GET['a'] == 'outbox')
-{
-    header('Content-type: text/html');
-    header(
-            'Content-Disposition: attachment; ' . 'filename="outbox_archive_'
-                    . $userid . '_' . time() . '.htm"');
-    echo "<table width='75%' border='2'>
-    		<tr style='background:gray;'>
-    			<th>To</th>
-    			<th>Subject/Message</th>
-    		</tr>";
-    $q =
-            $db->query(
-                    "SELECT `mail_time`, `mail_subject`, `mail_text`,
-                    `userid`, `username`
-                    FROM `mail` AS `m`
-                    LEFT JOIN `users` AS `u` ON `m`.`mail_to` = `u`.`userid`
-                    WHERE `m`.`mail_from` = $userid
-                    ORDER BY `mail_time` DESC");
-    while ($r = $db->fetch_row($q))
-    {
-        $sent = date('F j, Y, g:i:s a', (int)$r['mail_time']);
-        echo "<tr>
-        	  	<td>{$r['username']} [{$r['userid']}]</td>
-        	  	<td>{$r['mail_subject']}</td>
-        	  </tr>
-        	  <tr>
-        	  	<td>Sent at: $sent</td>
-        	  	<td>{$r['mail_text']}</td>
-        	  </tr>";
-    }
-    $db->free_result($q);
-    echo '</table>';
-}
-else
-{
-    header('HTTP/1.1 400 Bad Request');
+$box = in_choice('a', ['inbox', 'outbox'], '', $_GET);
+if ($box === '' || (int)$ir['fedjail'] > 0) {
+    http_response_code(400);
     exit;
 }
+[$mine, $theirs] = $box === 'inbox' ? ['mail_to', 'mail_from'] : ['mail_from', 'mail_to'];
+$rows = $db->all("SELECT `m`.`mail_time`, `m`.`mail_subject`, `m`.`mail_text`, `u`.`userid`, `u`.`username` FROM `mail` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`{$theirs}`
+    WHERE `m`.`{$mine}` = ? AND NOT EXISTS (SELECT 1 FROM `v4_mail_hidden` AS `x` WHERE `x`.`userid` = ? AND `x`.`mail_id` = `m`.`mail_id`) ORDER BY `m`.`mail_id` DESC", [$userid, $userid]);
+header('Content-Type: text/html; charset=iso-8859-1');
+header("Content-Disposition: attachment; filename=\"{$box}_archive_{$userid}_" . time() . '.htm"');
+echo "<!DOCTYPE html>\n<html lang='en'><head><meta charset='iso-8859-1' /><title>Mail</title></head><body><table border='1' cellpadding='6'><tr><th>" . ($box === 'inbox' ? 'From' : 'To') . '</th><th>Sent</th><th>Message</th></tr>';
+foreach ($rows as $r) {
+    $subject = mailbox_subject($r);
+    echo '<tr><td>' . ($r['userid'] === null ? 'The game' : e($r['username']) . " [{$r['userid']}]") . '</td><td>' . date('j F Y, g:i a', (int)$r['mail_time']) . '</td><td>' . ($subject !== '' ? "<b>{$subject}</b><br />" : '') . mailbox_words($r['mail_text']) . '</td></tr>';
+}
+echo '</table></body></html>';
