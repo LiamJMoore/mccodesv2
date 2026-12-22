@@ -31,6 +31,40 @@
 @media (prefers-reduced-motion:no-preference){.wire li.fresh{animation:wire-in .5s ease-out}}
 @keyframes wire-in{from{opacity:0;transform:translateY(-10px);background:var(--acc-tint)}}
 
+/* ---- the weather (engine/mods/WeatherView.php). The sky is in the skyline's own picture; this is what comes down in front of it, and the word in the corner.
+   Nothing moves on a phone or for anyone who has asked for less motion: the same strokes simply stand still. ---- */
+.wx-fall{position:absolute;inset:-140px -40px 0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M20 6l-5 20M66 34l-6 24M112 12l-4 17M38 78l-6 24M92 92l-5 20M128 66l-5 20M8 112l-4 16' stroke='%23DCE8F2' stroke-opacity='.42' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E")}
+.scene .wx-fall{height:calc(100% + 140px);bottom:auto}
+.scene:has(.wx-fall){overflow:hidden}
+.wx-storm .wx-fall{background-size:104px}
+.wx-redrain .wx-fall{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M20 6l-5 20M66 34l-6 24M112 12l-4 17M38 78l-6 24M92 92l-5 20M128 66l-5 20M8 112l-4 16' stroke='%23FF7A64' stroke-opacity='.6' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E")}
+.wx-fishrain .wx-fall{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M20 6l-5 20M112 12l-4 17M38 88l-5 20M8 112l-4 16' stroke='%23DCE8F2' stroke-opacity='.35' stroke-width='1.500'/%3E%3Cpath d='M66 34q9 9 0 22l5 7h-11l4-7q-7-13 2-22zM118 84q9 9 0 22l5 7h-11l4-7q-7-13 2-22z' fill='%23C9D6DE' fill-opacity='.85'/%3E%3C/svg%3E")}
+.wx-fisthail .wx-fall{background-size:120px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='%23E9F1F6' fill-opacity='.8'%3E%3Ccircle cx='20' cy='18' r='4'/%3E%3Ccircle cx='76' cy='44' r='5.500'/%3E%3Ccircle cx='118' cy='14' r='3'/%3E%3Ccircle cx='42' cy='96' r='5'/%3E%3Ccircle cx='104' cy='112' r='4'/%3E%3C/g%3E%3C/svg%3E")}
+.as-snow .wx-fall{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='%23fff' fill-opacity='.75'%3E%3Ccircle cx='14' cy='20' r='1.800'/%3E%3Ccircle cx='58' cy='8' r='1.200'/%3E%3Ccircle cx='96' cy='38' r='2.200'/%3E%3Ccircle cx='30' cy='62' r='1.300'/%3E%3Ccircle cx='76' cy='84' r='1.800'/%3E%3Ccircle cx='126' cy='72' r='1.200'/%3E%3Ccircle cx='18' cy='112' r='2.200'/%3E%3Ccircle cx='108' cy='122' r='1.500'/%3E%3C/g%3E%3C/svg%3E")}
+.wx-whiteout .wx-fall{background-size:62px}
+@media (min-width:901px) and (prefers-reduced-motion:no-preference){
+  .scene .wx-fall{animation:wx-fall .62s linear infinite;will-change:transform}
+  .scene.as-snow .wx-fall{animation-duration:9s}.scene.wx-whiteout .wx-fall{--size:62px;animation-duration:1.500s}
+  .scene.wx-storm .wx-fall{--size:104px;animation-duration:.4s}.scene.wx-fisthail .wx-fall{--size:120px;animation-duration:.5s}
+}
+@keyframes wx-fall{to{transform:translate(calc(var(--size,140px)*var(--lean,0)),var(--size,140px))}}
+.wx-chip{position:absolute;z-index:1;right:clamp(14px,3vw,40px);top:12px;display:grid;justify-items:end;align-content:start;min-width:44px;min-height:46px;color:#fff!important;text-shadow:0 1px 6px rgba(0,0,0,.8);font:600 13.500px/1.3 var(--body)}
+.wx-now{display:flex;align-items:center;gap:8px}
+.wx-now .ic{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.wx-now b{font:900 26px/1 var(--disp);font-variant-numeric:tabular-nums}
+.wx-chip{padding:5px 9px;margin:-5px -9px 0 0;border-radius:var(--r);background:rgba(16,17,20,.58)}
+.wx-chip.rare{color:var(--acc3)!important}
+.scene-where small{width:fit-content;padding:2px 7px;margin-left:-7px;border-radius:4px;background:rgba(16,17,20,.58);line-height:1.35}
+.wx-chip:hover>span:last-child{text-decoration:underline}
+@media (min-width:901px){.scene:has(+.sound-btn) .wx-chip{right:calc(clamp(14px,3vw,40px) + 134px)}}      /* the sound switch has the corner (css/feel.css) */
+@media (max-width:900px){.wx-chip{right:19px;top:9px;display:flex;flex-direction:row-reverse;align-items:center;gap:8px;min-height:0;padding:3px 8px}.wx-chip::after{content:"";position:absolute;inset:-9px 0 -4px}.scene:has(+.sound-btn) .wx-chip{right:58px}.wx-now b{font-size:22px}.wx-chip>span:last-child{font-size:13px}.scene-where small{max-width:calc(100vw - 112px);font-size:12px}}
+.wx-word{display:flex;align-items:center;gap:6px;margin:-2px 0 4px;font:600 14px/1.3 var(--body);color:var(--acc3)}
+/* the same air over the city map: a flat tint, and what falls, standing still */
+.city .wx-air{position:absolute;inset:0;pointer-events:none;background:var(--air,none)}
+.city.as-rain{--air:rgba(38,52,68,.26)}.city.as-storm{--air:rgba(20,22,40,.4)}.city.as-fog{--air:rgba(150,156,156,.24)}.city.as-snow{--air:rgba(206,218,230,.1)}.city.as-heat{--air:rgba(224,132,54,.13)}
+.city.wx-blackfog{--air:rgba(48,40,30,.55)}.city.wx-redrain{--air:rgba(120,34,28,.3)}.city.wx-goldwind{--air:rgba(206,160,60,.3)}.city.wx-whiteout{--air:rgba(222,230,238,.34)}.city.wx-greenlights{--air:rgba(60,190,140,.12)}.city.wx-latesun{--air:rgba(6,9,20,.5)}
+.city .wx-fall{inset:0;opacity:.6}
+
 /* One card on the home page for company, coming back and the year (engine/mods/Kin.php, Year.php). */
 .kin-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;padding:16px 18px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line)}
 .kin-card>.ic{margin-top:2px;color:var(--mute)}
@@ -38,4 +72,4 @@
 .prompt-x button{min-height:40px;padding:0 4px;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-weight:400;font-size:14px;text-decoration:underline}
 @media (max-width:600px){.kin-card{grid-template-columns:auto minmax(0,1fr)}.kin-card .prompt-x{grid-column:2}}
 .scene:has(.year-sky) .scene-where{top:54px}      /* under the bunting */
-@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:34px}}
+@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:22px}}

@@ -16,6 +16,7 @@ $phase = $_GET['p'] ?? 'night';
 $id = is_string($id) && preg_match('/^\d{1,9}$/', $id) ? max(1, (int)$id) : 1;
 $phase = is_string($phase) && isset(MCC_ART_SKY[$phase]) ? $phase : 'night';
 $one = fn (string $name): string => is_string($_GET[$name] ?? null) ? $_GET[$name] : '';
+$weather = isset(MCC_ART_WEATHER[$one('x')]) ? $one('x') : '';
 header('Content-Type: image/svg+xml; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: public, max-age=2592000');
@@ -35,11 +36,11 @@ if ($k === 'try') {
     exit;
 }
 if (!in_array($k, ['face', 'figure', 'photo'], true)) {
-    $city = art_city($id, $phase, $one('m'));
+    $city = art_city($id, $phase, $weather, $one('b') === '1', $one('m'));
     $mark = $one('w');                                   // the great works that stand there, as works_mark() writes them
     if (preg_match('/^[a-z0-4-]{5,60}$/', $mark)) {
         require __DIR__ . '/engine/WorksArt.php';
-        $city = str_replace('</svg>', works_skyline($mark, MCC_WORKS_TONE[$phase], MCC_ART_SKY[$phase][4], MCC_ART_SKY[$phase][5]) . '</svg>', $city);
+        $city = str_replace('</svg>', works_skyline($mark, MCC_WORKS_TONE[$phase] ?? MCC_WORKS_TONE['night'], art_sky($phase, $weather)[4], MCC_ART_SKY[$phase][5]) . '</svg>', $city);
     }
     echo $city;
     exit;

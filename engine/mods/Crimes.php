@@ -89,7 +89,7 @@ function crime_board(int $userid): array
 
 /**
  * Commit a crime. Returns ['result' => 'win', 'fail' or 'jail', 'crime' => row, 'money', 'crystals', 'exp', 'item', 'jail', 'streak' (after),
- * 'rank_up' => the new rank or 0], or ['result' => 'missing', 'broken', 'locked' or 'brave'] when nothing happened and nothing was spent.
+ * 'rank_up' => the new rank or 0], or ['result' => 'missing', 'broken', 'locked', 'hours' or 'brave'] when nothing happened and nothing was spent.
  */
 function crime_commit(int $userid, int $crime): array
 {
@@ -98,7 +98,10 @@ function crime_commit(int $userid, int $crime): array
     if ($c === null) {
         return ['result' => 'missing'];
     }
-    $bonus = ['pay' => bonus_percent($userid, 'crime_pay'), 'chance' => bonus_percent($userid, 'crime_success')];
+    if (weather_crime_shut($c, weather_city_of($userid)) !== '') {
+        return ['result' => 'hours', 'crime' => $c];
+    }
+    $bonus = ['pay' => bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), 'chance' => bonus_percent($userid, 'crime_success')];
     $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus): array {
         // the player's row is held until the end, so crimes from several logins happen one after another
         $me = $db->row('SELECT `u`.`level`, `u`.`crimexp`, `u`.`exp`, `u`.`will`, `u`.`jail`, `u`.`hospital`, `s`.`IQ` FROM `users` AS `u`
@@ -170,6 +173,8 @@ function crime_said(array $r, int $level = 0): string
             return play_outcome('info', 'Not today', 'This crime has not been set up correctly, so it cannot be attempted. It cost you nothing. Please tell a member of staff.');
         case 'locked':
             return play_outcome('info', 'You are going nowhere', 'No crimes from a cell or a hospital bed. Nothing was spent.');
+        case 'hours':
+            return play_outcome('info', 'Wrong time of day', weather_crime_hours($c) === 'dark' ? 'That one wants the dark. Come back from 17:00, or when the weather turns the lights down. Nothing was spent.' : 'That one is for daylight and office hours. Come back from 05:00. Nothing was spent.');
         case 'brave':
             return play_outcome('info', 'Not enough brave', 'You do not have enough brave for this one. It comes back every five minutes.');
         case 'win':

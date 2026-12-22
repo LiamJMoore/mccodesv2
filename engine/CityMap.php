@@ -273,9 +273,12 @@ function city_lot_at(array $corner, int $lot): array
 }
 
 /** The ground: water, streets, lots, parks and the ordinary buildings. $taken: [district => [lot, ...]] where a place stands. */
-function city_ground(int $city, array $taken, string $phase): string
+function city_ground(int $city, array $taken, string $phase, bool $snow = false): string
 {
     [$street, $lot, $roof, $side, $water, $shore, $park, $tree, $line] = MCC_MAP_INK[$phase] ?? MCC_MAP_INK['night'];
+    if ($snow) {                                                             // it lies on the roofs and the grass, and is trodden off the streets
+        [$lot, $roof, $park, $tree] = [art_mix($lot, '#E8EEF4', 16), art_mix($roof, '#E8EEF4', 62), art_mix($park, '#E8EEF4', 46), art_mix($tree, '#E8EEF4', 60)];
+    }
     $lamp = (MCC_ART_SKY[$phase] ?? MCC_ART_SKY['night'])[5];
     $lit = $phase === 'day' ? 10 : 45;
     $L = city_layout($city);
@@ -409,5 +412,6 @@ function city_map(array $ir, array $marks = [], ?string $phase = null): string
         }
         $html .= "<section id='d-{$id}' aria-labelledby='n-{$id}'><h4 id='n-{$id}' style='left:" . $pc($corner[0], MCC_MAP_W) . ';top:' . $pc($corner[1], MCC_MAP_H) . "'>" . e($d['name']) . "</h4><ul>{$links}</ul></section>";
     }
-    return "<div class='city at-{$phase}' style='--lit:" . MCC_ART_SKY[$phase][5] . "'>" . city_ground($city, $taken, $phase) . $html . '</div>';
+    $w = weather_at($city);
+    return "<div class='city at-{$phase} wx-{$w['key']} as-{$w['as']}' style='--lit:" . MCC_ART_SKY[$phase][5] . "'>" . city_ground($city, $taken, $phase, $w['as'] === 'snow') . "<i class='wx-air' aria-hidden='true'></i>" . weather_falling($w) . $html . '</div>';
 }

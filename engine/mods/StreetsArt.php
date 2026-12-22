@@ -120,20 +120,48 @@ function street_buildings(string $district, array $sky, int $seed): string
     return $more . $o . "<path d='{$win}' fill='{$lamp}' opacity='.9'/>";
 }
 
+/** What is between you and the street: rain, snow, banks of fog. It stands still, as the rest of the drawing does. */
+function street_weather(string $weather, int $wide): string
+{
+    $as = MCC_WEATHER_RARE[$weather]['as'] ?? $weather;
+    $r = art_random(crc32($weather) % 9973);
+    $d = '';
+    if ($as === 'rain' || $as === 'storm') {
+        for ($i = 0; $i < ($as === 'storm' ? 130 : 80); $i++) {
+            $d .= 'M' . $r(0, $wide) . ' ' . $r(-10, 300) . 'l-6 22';
+        }
+        return "<path d='{$d}' stroke='" . ($weather === 'redrain' ? '#D0584A' : '#DCE8F2') . "' stroke-width='1.500' stroke-linecap='round' opacity='.4'/><path d='M60 312h150M380 306h90M640 314h200' stroke='#DCE8F2' stroke-width='3' stroke-linecap='round' opacity='.22'/>";
+    }
+    if ($as === 'snow') {
+        for ($i = 0; $i < ($weather === 'whiteout' ? 260 : 110); $i++) {
+            $d .= 'M' . $r(0, $wide) . ' ' . $r(0, 316) . 'h.1';
+        }
+        return "<path d='M0 262h{$wide}v7H0zM0 310h{$wide}v10H0z' fill='#EEF2F6' opacity='.75'/><path d='{$d}' stroke='#fff' stroke-width='4' stroke-linecap='round' opacity='.7'/>";
+    }
+    if ($as === 'fog') {
+        $c = art_sky('dusk', $weather)[1];
+        for ($i = 0; $i < 6; $i++) {
+            $d .= "<rect x='" . $r(-260, 500) . "' y='" . $r(90, 270) . "' width='" . $r(420, 900) . "' height='44' rx='22'/>";
+        }
+        return "<g fill='" . art_mix($c, '#C8C8C0', 45) . "' opacity='.2'>{$d}</g>";
+    }
+    return '';
+}
+
 /**
  * The whole drawing, as <svg>. $opt: 'district', 'phase', 'seed', 'figure' (standing by the player), 'walk' => true
  * while they have just set off, and for a chase 'gap', 'ride' and 'set'. $says is what it shows, for a screen reader.
  */
 function street_scene(string $says, array $opt): string
 {
-    $opt += ['district' => 'downtown', 'phase' => art_phase(), 'seed' => 1, 'figure' => '', 'gap' => null, 'ride' => '', 'set' => ''];
-    $sky = MCC_ART_SKY[$opt['phase']];
+    $opt += ['weather' => '', 'district' => 'downtown', 'phase' => art_phase(), 'seed' => 1, 'figure' => '', 'gap' => null, 'ride' => '', 'set' => ''];
+    $sky = art_sky($opt['phase'], $opt['weather']);
     $road = MCC_STREET_ROAD;
     $W = MCC_STREET_W;
     $day = $opt['phase'] === 'day';
     $o = "<path d='M0 0h{$W}v320H0z' fill='{$sky[1]}'/><path d='M0 150h{$W}v120H0z' fill='{$sky[2]}' opacity='.55'/>";
     $r = art_random($opt['seed'] * 17 + 3);
-    $o .= "<circle cx='" . $r(560, 880) . "' cy='" . $r(44, 80) . "' r='" . ($day ? 24 : 17) . "' fill='{$sky[7]}' opacity='.9'/>";
+    $o .= "<circle cx='" . $r(560, 880) . "' cy='" . $r(44, 80) . "' r='" . ($day ? 24 : 17) . "' fill='{$sky[7]}' opacity='" . round((MCC_ART_WEATHER[$opt['weather']][4] ?? 100) * 0.009, 2) . "'/>";
     $far = '';
     for ($x = 0; $x < $W; $x += $w) {
         $w = $r(44, 90);
@@ -166,6 +194,7 @@ function street_scene(string $says, array $opt): string
         $o .= $opt['figure'] !== '' && $opt['figure'] !== 'nobody' ? "<g transform='translate(548 " . (in_array($opt['figure'], ['door', 'window'], true) ? $road : 290) . ")'><g class='them'>" . street_figure($opt['figure']) . '</g></g>' : '';
         $o .= "<g transform='translate(418 292)'><g class='you" . (empty($opt['walk']) ? '' : ' walking') . "'>" . street_person('#C39A56') . '</g></g>';
     }
+    $o .= street_weather($opt['weather'], $W);
     return "<svg class='street p-{$opt['phase']}' viewBox='0 0 {$W} 320' preserveAspectRatio='xMidYMax slice' role='img' aria-label='" . e($says) . "'>{$o}</svg>";
 }
 

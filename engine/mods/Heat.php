@@ -41,8 +41,9 @@ function heat_level(float $points): int
 function heat_at(array $row, int $now): float
 {
     $at = (int)$row['at'];
-    $low = max(0, min($now, (int)$row['low_until']) - $at);
-    $rest = max(0, $now - $at - $low);
+    $city = (int)($row['city'] ?? 0);                // where they were all that time: rain washes heat away, snow keeps it (engine/mods/Weather.php)
+    $low = weather_fade($city, $at, min($now, (int)$row['low_until']));
+    $rest = weather_fade($city, max($at, min($now, (int)$row['low_until'])), $now);
     return max(0.0, (int)$row['points'] / 100 - ($low * MCC_HEAT_LOW_TIMES + $rest) * MCC_HEAT_FADE / 3600);
 }
 
@@ -86,7 +87,7 @@ function heat_change(int $userid, callable $work, ?int $now = null): ?string
     global $db;
     $now ??= time();
     $why = $db->transaction(function () use ($db, $userid, $work, $now): ?string {
-        $db->value('SELECT 1 FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);          // the player first, as everywhere: two requests making the row at once would block each other
+        $city = (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0);          // the player first, as everywhere: two requests making the row at once would block each other
         $db->run("INSERT IGNORE INTO `v4_heat` (`userid`, `at`, `file`) VALUES (?, ?, '')", [$userid, $now]);
         $row = $db->row('SELECT * FROM `v4_heat` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $row['points'] = heat_at($row, $now);
@@ -94,7 +95,7 @@ function heat_change(int $userid, callable $work, ?int $now = null): ?string
         if (!is_array($set)) {
             return $set;
         }
-        $set = ['points' => (int)round(100 * max(0, min(100, $set['points'] ?? $row['points']))), 'at' => $now] + $set;
+        $set = ['points' => (int)round(100 * max(0, min(100, $set['points'] ?? $row['points']))), 'at' => $now, 'city' => $city] + $set;
         $db->exec('UPDATE `v4_heat` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($set))) . ' WHERE `userid` = ?', [...array_values($set), $userid]);
         return null;
     });

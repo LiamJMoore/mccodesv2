@@ -51,12 +51,12 @@ const MCC_CUSTOMS_FITTED = 60;            // percent of the chance left with a h
 const MCC_CUSTOMS_SEAT = 130;             // percent of it at an airport terminal, where they have time to look
 const MCC_CUSTOMS_BRIBE = 12;             // a bribe, as percent of what the contraband cost; it cuts the chance to a third
 const MCC_CUSTOMS_FINE = 50;              // the fine, as percent of what the contraband cost, or what is in the pocket if less
-const MCC_STORM_CHANCE = 22;              // percent of flights that meet weather
+const MCC_STORM_CHANCE = 22;              // percent of flights that meet weather, under a grey sky (see weather_rough)
 /** Pages a player can use while travelling. Everything else waits until they arrive. */
 const MCC_TRAVEL_PAGES = ['index.php', 'loggedin.php', 'monorail.php', 'vehicles.php', 'events.php', 'mailbox.php', 'chat.php', 'contactlist.php', 'friendslist.php', 'blacklist.php', 'forums.php', 'newspaper.php',
     'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'app.php', 'preport.php',
     'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php', 'purchases.php', 'rush.php', 'crystalshop.php',
-    'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php', 'trade.php', 'island.php', 'contests.php', 'heat.php', 'phone.php',
+    'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php', 'trade.php', 'island.php', 'contests.php', 'heat.php', 'phone.php', 'weather.php',
     'wire.php', 'story.php', 'saga.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php', 'hunter.php', 'dossier.php',
     'welcome.php', 'mentors.php', 'back.php', 'prompt.php', 'ladders.php', 'year.php', 'press.php', 'apidocs.php'];
 
@@ -205,16 +205,17 @@ function travel_me(int $userid, ?int $now = null): array
 }
 
 /** The way a traveller goes if they do not say: their own vehicle when it gets there, else the public one. */
-function travel_usual(array $me, int $miles, bool $isle): string
+function travel_usual(array $me, int $miles, bool $isle, int $dest = 0): string
 {
-    return $me['vehicle'] !== null && travel_quote($me, 'own', $miles, $isle)['why'] === null ? 'own' : ($isle ? 'boat' : 'rail');
+    return $me['vehicle'] !== null && travel_quote($me, 'own', $miles, $isle, $dest)['why'] === null ? 'own' : ($isle ? 'boat' : 'rail');
 }
 
 /**
  * What one way costs this traveller: ['way' => what is stored, 'name', 'seconds', 'cost', 'hold', 'room' => crates it
- * takes in all, 'flies', 'why' => null or what stops it]. $isle is true when either end is their island.
+ * takes in all, 'flies', 'why' => null or what stops it]. $isle is true when either end is their island. The weather is
+ * asked about where they stand, and at $dest if it is a city: a storm at either end keeps planes down, and a bad road is slow.
  */
-function travel_quote(array $me, string $way, int $miles, bool $isle = false): array
+function travel_quote(array $me, string $way, int $miles, bool $isle = false, int $dest = 0): array
 {
     $own = $way === 'own' ? $me['vehicle'] : null;
     $w = $own !== null ? MCC_VEHICLES[$own] : (MCC_TRAVEL_WAYS[$way] ?? null);
@@ -223,6 +224,10 @@ function travel_quote(array $me, string $way, int $miles, bool $isle = false): a
     }
     $flies = isset($w['pace']) && $w['pace'] > 0;
     $q = ['way' => $own ?? $way, 'name' => $w['name'], 'seconds' => (int)round($w['seconds'] + ($w['pace'] ?? 0) * $miles / 100), 'hold' => $w['hold'], 'flies' => $flies, 'why' => null];
+    $from = ($me['there'] ?? false) ? 0 : (int)($me['location'] ?? 0);
+    if ($own !== null && !$flies && $from > 0) {
+        $q['seconds'] = (int)round($q['seconds'] * (100 + weather_at($from)['roads']) / 100);
+    }
     $jetty = $me['isle']['jetty'] ?? 0;
     if ($way === 'boat') {
         [$q['seconds'], $q['cost'], $q['hold']] = MCC_ISLAND_LAUNCH[$jetty];
@@ -238,6 +243,7 @@ function travel_quote(array $me, string $way, int $miles, bool $isle = false): a
         $isle !== ($way === 'boat') && !$flies => $isle ? 'It cannot cross water.' : 'The launch only goes to the island.',
         $isle && $flies && $way === 'seat' => 'No airline flies there.',
         $isle && $flies && $strip < ($w['strip'] ?? 1) => $strip === 0 ? 'The island has no airstrip.' : 'The strip is too short for it.',
+        $flies && $from + $dest > 0 && ($down = weather_grounds($from, $dest)) !== null => $down,
         ($w['range'] ?? 0) > 0 && $miles > $w['range'] => 'Too far for it: ' . number_format($w['range']) . ' miles at most.',
         $me['crates'] > $q['room'] => "You have {$me['crates']} crates and it takes {$q['room']}.",
         $me['money'] < $q['cost'] => 'You are ' . money_formatter($q['cost'] - $me['money']) . ' short.',
@@ -326,13 +332,13 @@ function travel_start(int $userid, int $dest, ?int $now = null, string $way = ''
         }
         $isle = $to_isle || $me['there'];
         $miles = travel_miles($me['place'], $to_isle ? $me['isle']['place'] : travel_place($dest));
-        $q = travel_quote($me, $way === '' ? travel_usual($me, $miles, $isle) : $way, $miles, $isle);
+        $q = travel_quote($me, $way === '' ? travel_usual($me, $miles, $isle, $dest) : $way, $miles, $isle, $dest);
         if ($q['why'] !== null || !trade_money($userid, -$q['cost'], $q['name'] . ' to ' . travel_name($dest, $me['isle']))) {
             $why = $q['why'] ?? 'You cannot pay for it.';
             return false;
         }
         $hot = !$to_isle && $me['hot'] > 0;
-        $event = $hot ? 'customs' : (($q['flies'] || $q['way'] === 'boat') && $q['seconds'] >= 50 && random_int(1, 100) <= MCC_STORM_CHANCE ? 'storm' : '');
+        $event = $hot ? 'customs' : (($q['flies'] || $q['way'] === 'boat') && $q['seconds'] >= 50 && random_int(1, 100) <= weather_rough($me['there'] ? 0 : $me['location'], $dest) ? 'storm' : '');
         $db->insert('v3_travel', ['userid' => $userid, 'dest' => $dest, 'left_at' => $now, 'arrives' => $now + $q['seconds'], 'way' => $q['way'], 'origin' => $me['there'] ? MCC_TRAVEL_ISLAND : $me['location'], 'fare' => $q['cost'],
             'miles' => $miles, 'event' => $event, 'chance' => $hot ? customs_chance($me['hot'], $q['way'], $me['fitted'], $me['there'] ? MCC_ISLAND_GUARDS[$me['isle']['guards']] : 0) : 0]);
         if ($me['there']) {

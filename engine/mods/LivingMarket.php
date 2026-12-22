@@ -57,10 +57,14 @@ const MCC_MARKET_HAPPENING = [             // engine/mods/Happenings.php
     'gala' => ['finery' => 0.12, 'drink' => 0.05], 'surgeon' => ['medicine' => -0.10], 'badblood' => ['arms' => 0.08, 'medicine' => 0.06], 'fog' => ['fuel' => 0.04],
 ];
 
-/** The weather in a city on a day: from the date, so everybody has the same. */
+/** The weather in a city on a day, as the market feels it. */
 function market_weather(int $city, ?int $day = null): string
 {
     $day ??= living_day();
+    $w = function_exists('weather_at') ? weather_at($city, (int)strtotime(living_date($day, 'Y-m-d') . ' 12:00')) : ['off' => true];      // the city's own weather, at noon; the rest is for a game whose staff have stopped it
+    if (!$w['off']) {
+        return ['rain' => 'rain', 'snow' => 'frost', 'heat' => 'heat', 'storm' => 'gale', 'fog' => 'fog'][$w['as']] ?? 'clear';
+    }
     $r = art_random($city * 977 + intdiv($day + $city, 2) * 31 + 5);      // it holds for two days
     $r(0, 1);
     $month = (int)living_date($day, 'n');

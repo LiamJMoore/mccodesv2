@@ -1,0 +1,71 @@
+/* The weather station: rare weather as a picture you can walk into, then the board, the call, the chart, the almanac. */
+.page h4{margin:0 0 6px;font-size:28px}
+.page section{margin:0 auto 38px;max-width:1040px;text-align:left}
+.page .quiet{font-size:14.500px}
+.wonder{border:1px solid var(--line2);border-radius:var(--r2);overflow:hidden;background:var(--card)}
+.wonder .sight{position:relative;overflow:hidden;height:230px;background:var(--card2) 50% 100%/cover}
+.wonder .tale{padding:20px 24px}
+.wonder .tale p{margin:0 0 10px;max-width:76ch}
+.wonder h4{font-size:36px;line-height:1}
+.wonder .when{color:var(--acc3);font-weight:700}
+.rules{color:var(--ink);font-weight:600}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 22px;margin:14px 0;padding:0;list-style:none}
+.ways form{margin:0}.ways button{width:100%;min-height:44px}
+.wonder .ways p{margin:6px 0 0;font-size:14.500px;color:var(--mute)}
+.city-sky>p{margin:0 0 6px;max-width:64ch}
+ul.rules{display:flex;flex-wrap:wrap;gap:2px 22px;margin:0 0 8px;padding:0;list-style:none}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(92px,1fr);gap:2px;margin:12px 0;padding:0;overflow-x:auto;list-style:none;border-radius:var(--r2)}
+.board li{display:grid;justify-items:center;gap:1px;padding:12px 6px 10px;color:#fff;background:linear-gradient(var(--top) 74%,var(--low) 74%);text-align:center;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.8)}
+.board small,.board em{color:#fff;font-style:normal;font:500 12.500px/1.3 var(--body)}
+.board .ic{margin:8px 0 4px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.board strong{font:900 24px/1 var(--disp)}
+.board span{min-height:2.500em;font-size:13.500px;line-height:1.2}
+.board .rare{outline:2px solid var(--acc);outline-offset:-2px}
+.skies{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:12px 0;padding:0;border:0}
+.skies legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.skies label{position:relative;display:block;margin:0;cursor:pointer}
+.skies input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.skies span{display:grid;justify-items:center;gap:2px;height:100%;padding:12px 4px;border:2px solid var(--line2);border-radius:var(--r);background:var(--card);text-align:center}
+.skies small{color:var(--mute);font-size:13px}.skies em{font:600 13px/1.3 var(--body);color:var(--acc3)}
+.skies input:checked+span{border-color:var(--acc);background:var(--card2)}
+.skies input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.past{margin:16px 0 0;padding:0;list-style:none}
+.past li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.past time{color:var(--mute)}
+.chart{overflow-x:auto;border-radius:var(--r2);border:1px solid var(--line2);background:#0D1B27}
+.chart-in{position:relative;min-width:760px;aspect-ratio:1000/620;overflow:hidden}
+.chart svg{display:block}.chart-in>svg{width:100%;height:100%}
+.c-sea{fill:#0D1B27}.c-grid{fill:none;stroke:#fff;stroke-opacity:.05}.c-shoal{fill:none;stroke:#2B4658;stroke-width:26;stroke-opacity:.35}.c-coast{fill:none;stroke:#3B5667;stroke-width:9}.c-land{fill:#2C322F}
+.fronts path{fill-opacity:.3;stroke-width:2.500;stroke-opacity:.8}
+.fronts .way{fill-opacity:.95;stroke:none}
+.f-rain{--f:#5E8FB4}.f-storm{--f:#9A7BC4}.f-bank{--f:#B9BDB6}.f-high{--f:#D9A93F}.f-cold{--f:#BFE0F2}.f-warm{--f:#D9694A}
+.fronts g{fill:var(--f);stroke:var(--f)}
+.f-storm path:first-child{stroke-dasharray:3 7;stroke-width:5;stroke-linecap:round}.f-bank path:first-child{stroke-dasharray:18 10}.f-high path:first-child{fill-opacity:.1}.f-cold path:first-child,.f-warm path:first-child{fill-opacity:.14;stroke-dasharray:2 6}
+.spot{position:absolute;display:flex;align-items:center;gap:6px;min-height:44px;transform:translate(-12px,-50%);color:var(--ink)!important;font:700 14px/1.15 var(--body);white-space:nowrap;text-shadow:0 0 3px #0D1B27,0 0 3px #0D1B27,0 0 4px #0D1B27}
+.spot.west{flex-direction:row-reverse;transform:translate(calc(-100% + 12px),-50%);text-align:right}
+.spot .ic{flex:none;filter:drop-shadow(0 0 2px #0D1B27) drop-shadow(0 0 2px #0D1B27)}
+.spot small{display:block;font:500 12.500px var(--body);color:#D5D0C2}
+.spot.on span,.spot:hover span{text-decoration:underline;text-underline-offset:3px}
+.spot.here,.spot.rare{color:var(--acc3)!important}
+.hours{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.hours a,.hours span{display:grid;place-items:center;min-width:66px;min-height:42px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r);font-weight:700}
+.hours span{color:var(--mute);border-style:dashed;font-weight:500}
+.hours .on{background:var(--acc);border-color:var(--acc);color:#17130A}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;list-style:none;font-size:14.500px}
+.key li::before{content:"";display:inline-block;width:18px;height:11px;margin-right:7px;border-radius:3px;background:var(--f)}
+.eye ol{display:grid;margin:8px 0 0;padding:0;list-style:none}
+.eye li{display:grid;grid-template-columns:230px 90px minmax(0,1fr);gap:4px 14px;align-items:baseline;padding:10px 12px;border-top:1px solid var(--line);color:var(--mute)}
+.eye li p{margin:0}.eye li.on{background:var(--card2);color:var(--ink)}.eye li.on b{color:var(--acc3)}.eye .done b{color:var(--ink)}
+.almanac ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 14px;margin:12px 0 0;padding:0;list-style:none}
+.almanac i{display:block;height:92px;margin-bottom:6px;border-radius:var(--r);background:50% 100%/auto 125%}
+.almanac .not i{border:2px dashed var(--line2);background:none}
+.almanac b,.almanac small{display:block}.almanac small{color:var(--mute);font-size:13.500px}.almanac .not b{color:var(--mute);font-weight:600}
+@media (max-width:900px){
+  .page section{margin-bottom:30px}
+  .wonder .sight{height:170px}.ways{grid-template-columns:minmax(0,1fr)}.wonder .tale{padding:16px}.wonder h4{font-size:30px}
+  .board{grid-auto-columns:88px}
+  .skies{grid-template-columns:repeat(2,minmax(0,1fr))}.skies span{grid-template-columns:30px minmax(0,1fr);justify-items:start;gap:0 8px;padding:10px;text-align:left}.skies .ic{grid-row:1/4}
+  .past li{grid-template-columns:minmax(0,1fr) auto}.past time{grid-column:1/-1;margin-bottom:-6px}
+  .eye li{grid-template-columns:minmax(0,1fr) auto}.eye li p{grid-column:1/-1}
+  .almanac ul{grid-template-columns:repeat(2,minmax(0,1fr))}.almanac i{height:78px}
+}
