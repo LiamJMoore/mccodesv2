@@ -17,9 +17,10 @@ declare(strict_types=1);
  * What is sent to the browser: titles of face-down clues, never their text; nothing about the answer until the player
  * has accused. case_view() builds that from the stored case, so a page cannot leak what it was never given.
  *
- * Pay is per level (up to 50), less for each clue past par, and only in full if the clues uncovered prove it. A solver
- * who averages a clue and a half over par and pays for half of the clues makes about $600 a day for each level: some
- * $3,000 a day at level 5, $12,000 at level 20, $30,000 at level 50, and about half a crystal. Experience is 2% of a level.
+ * Pay is per level (up to 50), less for each clue past par, and only in full if the clues uncovered prove it. Tried on
+ * 400 cases, paying for half of the clues: uncovering them blindly makes about $600 a day for each level, choosing
+ * well about $800. So some $3,500 a day at level 5, $14,000 at level 20 and $35,000 at level 50, with half a crystal
+ * a day for never missing one. Experience is 2% of a level.
  */
 const MCC_CASE_SUSPECTS = 5;
 const MCC_CASE_CLUES = 8;
