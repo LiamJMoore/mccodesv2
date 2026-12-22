@@ -124,6 +124,7 @@ function hall_state(bool $fresh = false): array
             'policy' => $sits ? (string)$r['policy'] : 'steady', 'tax' => $sits ? (int)$r['tax'] : 0, 'fund' => (int)$r['balance'],
             'works' => array_values(array_filter(explode(',', (string)$r['running']), fn ($w) => isset(MCC_HALL_WORKS[$w]))), 'term' => $r];
     }
+    once('city_names', fn (): array => array_column($kept, 'name') ? array_combine(array_keys($kept), array_column($kept, 'name')) : []);      // city_name() need not ask again
     return $kept;
 }
 
