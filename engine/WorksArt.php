@@ -9,7 +9,7 @@ declare(strict_types=1);
  * there is: 0 a plot with a hut on it, 1 to 3 the stages under scaffolding, 4 finished.
  */
 /** kind => [half its width, its height, where it stands across the 1600 of a city's picture, how big it is drawn there] */
-const MCC_WORKS_SHAPE = ['bridge' => [300, 190, 1180, 1.0], 'light' => [60, 210, 1290, 1.0], 'hospital' => [120, 170, 330, .95], 'court' => [115, 150, 330, 1.05], 'theatre' => [110, 160, 610, 1.05], 'library' => [115, 160, 610, 1.05], 'statue' => [40, 170, 850, .95], 'park' => [130, 100, 850, 1.1]];
+const MCC_WORKS_SHAPE = ['bridge' => [300, 190, 1300, .9], 'light' => [60, 210, 1290, 1.0], 'hospital' => [120, 170, 540, .95], 'court' => [115, 150, 540, 1.05], 'theatre' => [110, 160, 790, 1.05], 'library' => [115, 160, 790, 1.05], 'statue' => [40, 170, 975, .95], 'park' => [130, 100, 985, .8]];
 /** What they are built of, by the light of each part of the day. */
 const MCC_WORKS_TONE = ['dawn' => '#6A5560', 'day' => '#7F8580', 'dusk' => '#5C4146', 'night' => '#3C4351'];
 
