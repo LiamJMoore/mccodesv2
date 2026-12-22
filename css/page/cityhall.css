@@ -1,0 +1,143 @@
+@charset "ISO-8859-1";
+/* City Hall: a building, a wall of paper posters, and the clerk's ledger. Paper is the one light thing on the page. */
+.page{--paper:#E6DAB9;--ink2:#221C12;--rust:#8E2B22}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hall-front{margin:0 -26px;border-block:1px solid var(--line);background:#15161C}
+.hall-art{display:block;width:100%;height:clamp(230px,27vw,400px)}
+.page h5{margin:0;color:var(--ink);font:900 22px/1.05 var(--disp)}
+
+.fx{list-style:none;display:flex;flex-wrap:wrap;gap:2px 16px;margin:0;padding:0;font-weight:600}
+.fx li{display:flex;align-items:baseline;gap:6px}
+.fx b{font-size:10px}
+.fx .up b{color:var(--good)}.fx .dn b{color:var(--bad)}.fx .flat{color:var(--mute);font-weight:400}
+
+/* who runs it: one strip under the steps, three parts */
+.office{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:18px 34px;align-items:center;margin:0 -26px;padding:20px 26px;background:var(--card2);border-bottom:1px solid var(--line)}
+.office p{margin:0;color:var(--mute)}
+.office h4{margin:0 0 2px;font-size:30px;overflow-wrap:anywhere}
+.office h4 a{color:var(--ink)}
+.who-runs{display:flex;gap:14px;align-items:center}
+.no-don{display:grid;place-items:center;flex:none;width:72px;height:72px;border-radius:var(--r2);border:1px dashed var(--line2);color:var(--mute)}
+.runs p{margin-bottom:6px}
+.broke{display:flex;gap:6px;align-items:center;margin:8px 0 0!important;color:#F9A7A1!important}
+.cut{max-width:150px;text-align:right}
+.cut b{font:900 44px/1 var(--disp);font-variant-numeric:tabular-nums}
+.cut p{font-size:14px;line-height:1.35}
+
+.desk{margin:22px 0 0;padding:18px 20px;border:1px solid var(--acc2);border-radius:var(--r)}
+.desk h4{margin:0 0 12px}
+.desk>div{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px}
+.desk label,.desk b,.fund label{display:block;margin-bottom:6px;font-weight:600}
+.desk small,.poster small{display:block;margin-top:8px;color:var(--mute)}
+.desk .quiet{margin:14px 0 0}
+.row{display:flex;gap:8px}
+.row select,.row input{flex:1;min-width:0;min-height:40px}
+
+/* the race */
+.race{margin-top:34px}
+.race header{display:flex;justify-content:space-between;align-items:end;gap:16px 28px;flex-wrap:wrap}
+.race header h4{margin:0 0 4px;font-size:40px}
+.race header p{margin:0;color:var(--mute)}
+.count{display:flex;gap:6px}
+.count span{display:grid;justify-items:center;min-width:56px;padding:8px 6px 6px;border-radius:var(--r2);background:#0B0B0D;border:1px solid var(--line2)}
+.count b{font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--acc3)}
+.count small{color:var(--mute);font-size:12px}
+.state{display:flex;gap:8px;align-items:center;margin:16px 0 0;font-weight:600}
+.state .ic{flex:none;color:var(--acc3)}
+
+/* the wall itself: old boards, posters nailed on a little crooked */
+.wall{display:flex;flex-wrap:wrap;justify-content:center;gap:30px 26px;margin:18px -26px 0;padding:34px 26px 38px;
+  background:#231D17 repeating-linear-gradient(90deg,#0000 0 118px,#15110D 118px 121px);border-block:1px solid #15110D}
+.wall>.quiet{margin:0;padding:10px;background:#231D17;color:#CFC4AE}
+.poster{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;width:250px;padding:22px 16px 16px;background:var(--paper);color:var(--ink2);text-align:center;box-shadow:0 10px 18px -8px #000;rotate:-1.1deg}
+.poster:nth-child(3n+2){rotate:.9deg}.poster:nth-child(3n){rotate:-.4deg}.poster:nth-child(5n+4){rotate:1.5deg}
+.poster::before{content:"";position:absolute;top:8px;left:50%;width:9px;height:9px;margin-left:-4px;border-radius:50%;background:#4A4238}
+.poster .mug{border-radius:0;border:3px solid var(--ink2);filter:saturate(.45) contrast(1.08)}
+.poster h5{font-size:31px;line-height:1;overflow-wrap:anywhere}
+.poster h5 a{color:var(--ink2)}
+.poster blockquote{margin:0;font:500 16px/1.35 var(--body);overflow-wrap:anywhere}
+.promise{margin-top:auto;width:100%;padding-top:10px;border-top:2px solid var(--ink2)}
+.promise>b{font:900 21px/1 var(--disp);color:var(--rust)}
+.promise .fx{justify-content:center;gap:0 12px;margin-top:4px;font-size:13.5px}
+.promise .fx .up b{color:#1F6B42}.promise .fx .dn b{color:var(--rust)}
+.poster form,.poster form button{width:100%}
+.poster form button{background:var(--ink2);color:var(--paper)!important}
+.poster form button:hover{background:#3D3322}
+.poster:not(.blank) form button{min-height:46px;font-size:16px;overflow-wrap:anywhere}
+.tally{position:relative;isolation:isolate;width:100%;padding:7px 10px;border:2px solid var(--ink2);text-align:left;font-weight:600}
+.tally b{color:var(--ink2);font:900 24px/1 var(--disp)}
+.ink{position:absolute;inset:0 auto 0 0;z-index:-1;width:var(--v);background:#C9A24A}
+.stamp{position:absolute;top:112px;right:-8px;padding:5px 11px;border:3px solid var(--rust);border-radius:4px;color:var(--rust);background:#E6DAB9E0;font:900 22px/1 var(--disp);rotate:-13deg}
+.poster.blank{background:none;color:var(--ink);box-shadow:none;border:2px dashed #7D705B;rotate:none;align-items:stretch;text-align:left;justify-content:center}
+.poster.blank::before{display:none}
+.poster.blank h5{font-size:28px}
+.poster.blank label{display:block;margin:10px 0 5px;font-weight:600}
+.poster.blank textarea,.poster.blank select{box-sizing:border-box;width:100%;min-height:42px;resize:vertical}
+.poster.blank button{margin-top:14px;background:var(--acc);color:var(--on-gold)!important}
+.poster.blank button:hover{background:var(--acc3)}
+.poster.blank small,.poster.blank p{color:#CFC4AE}
+@media (prefers-reduced-motion:no-preference){.swapped:has(.outcome.fresh) .stamp{animation:stamp .3s .25s both cubic-bezier(.3,.9,.4,1)}}
+@keyframes stamp{from{scale:2.1;opacity:0}}
+
+.policies{margin-top:14px}
+.policies summary{display:flex;align-items:center;min-height:42px;font-weight:600;color:var(--acc3);cursor:pointer}
+.policies summary::before{content:"+";width:20px;font:900 22px/1 var(--disp)}
+.policies[open] summary::before{content:"\2212"}
+.policies>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px 32px;padding:6px 0 10px}
+.policies section b:first-child{font:900 21px/1.1 var(--disp)}
+.policies .fx b{font:400 10px var(--body)!important}
+.policies p{margin:0 0 4px;color:var(--mute)}
+
+/* fund on the left like a ledger page, works as an order list */
+.purse{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 44px;margin-top:34px}
+.purse h4{margin-top:0}
+.sum{display:block;font:900 54px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--acc3)}
+.fund p{margin:8px 0 14px;color:var(--mute)}
+.fund dl{margin:16px 0 0}
+.fund dl div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dotted var(--line2)}
+.fund dt{color:var(--mute)}.fund dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.fund h5{margin:20px 0 6px}
+.givers{list-style:none;margin:0;padding:0}
+.givers li{display:flex;align-items:center;gap:10px;padding:4px 0}
+.givers b{margin-left:auto;font-variant-numeric:tabular-nums}
+.givers a{overflow-wrap:anywhere}
+.works ul{list-style:none;margin:0;padding:0}
+.works li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;min-height:62px;padding:8px 0;border-bottom:1px solid var(--line)}
+.works li b{font-size:16.500px}
+.works li p{margin:0;color:var(--mute)}
+.works em{font-style:normal;font-weight:600;color:var(--ink)}
+.works .act{min-width:92px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.works .act .tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.works .act button{width:100%}
+.works .quiet{margin:12px 0 0}
+
+.recall{display:flex;align-items:center;justify-content:space-between;gap:16px 40px;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
+.recall>div{flex:1;max-width:560px}
+.recall h4{margin:0 0 4px}.recall p{margin:0 0 10px;color:var(--mute)}
+.recall .bar{--c:var(--bad)}
+
+/* past Dons in their frames */
+.stairs ol{list-style:none;display:flex;flex-wrap:wrap;gap:22px 26px;margin:0;padding:0}
+.stairs li{display:grid;justify-items:center;width:138px;text-align:center}
+.stairs li b{margin-top:8px;font:900 20px/1.05 var(--disp);overflow-wrap:anywhere}
+.stairs li b a{color:var(--ink)}
+.stairs small{color:var(--mute);font-size:13px;line-height:1.4}
+.stairs em{margin-top:3px;font-style:normal;font-weight:600;font-size:13.5px}
+.frame{padding:7px;border:3px solid #7A5C22;background:#0D0D0F;box-shadow:0 0 0 3px #3F2F12}
+.frame .face{border-radius:0}
+.frame.out{rotate:7deg}.frame.out .face{filter:grayscale(1) brightness(.6)}
+
+@media (max-width:900px){
+  .hall-front,.office,.wall{margin-inline:-14px}
+  .hall-art{height:236px}
+  .office{grid-template-columns:minmax(0,1fr) auto;padding:16px 14px;gap:14px 16px}
+  .runs{grid-column:1/-1;order:3}
+  .cut{max-width:112px}.cut p{font-size:13px}.cut b{font-size:36px}
+  .desk>div,.purse{grid-template-columns:minmax(0,1fr)}
+  .race header h4{font-size:34px}
+  .count{width:100%}.count span{flex:1}
+  .wall{padding:28px 14px 30px}
+  .poster{width:min(100%,290px)}
+  .stairs ol{justify-content:space-between;gap:20px 8px}
+  .recall{flex-direction:column;align-items:stretch}.recall form button{width:100%}
+}
