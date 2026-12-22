@@ -1,0 +1,29 @@
+@charset "ISO-8859-1";
+/* The job: a name badge and a ladder, top rung first. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.needs{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;font-size:14px}
+.needs li{display:flex;align-items:center;gap:6px}.needs .met{color:#8FE0B5}.needs .unmet{color:var(--ink)}.needs em{font-style:normal;color:var(--mute)}
+.openings{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.openings>li{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+.openings h4{margin:0 0 4px;font-size:27px}.openings p{margin:0 0 6px}.openings .start{margin-bottom:10px;color:var(--mute)}.start b{color:var(--ink);font-weight:600}
+.offer{text-align:right}.offer>b{display:block;font:900 34px/1 var(--disp);color:var(--acc3)}.offer button{width:100%;margin-top:12px}
+.post{display:flex;flex-wrap:wrap;align-items:center;gap:20px 36px}
+.post .facts{margin:0}
+.badge{position:relative;width:250px;padding:34px 18px 18px;border-radius:var(--r2);background:#E9E3D3;color:#1B1A17}
+.badge::before{content:"";position:absolute;left:50%;top:11px;width:46px;height:9px;margin-left:-23px;border-radius:5px;background:var(--card)}
+.badge span{display:block;font-size:14px}.page .badge b{display:block;color:#1B1A17;font:900 28px/1.05 var(--disp)}.page .badge small{display:block;margin-top:6px;color:#57534A;font-size:13px;line-height:1.35}
+/* two rails run the length of the ladder and each rank is a rung */
+.ladder{list-style:none;max-width:720px;margin:0;padding:0 0 0 58px;background:linear-gradient(#4A4740,#4A4740) 8px 0/5px 100% no-repeat,linear-gradient(#4A4740,#4A4740) 37px 0/5px 100% no-repeat}
+.ladder>li{position:relative;padding:15px 0;min-height:44px}
+.ladder>li::before{content:"";position:absolute;left:-50px;top:25px;width:34px;height:6px;border-radius:2px;background:#4A4740}
+.ladder .here::before{background:var(--acc)}
+.ladder .below{opacity:.78}
+.rung{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.rung b{font:900 23px/1.1 var(--disp)}.rung small{font-size:14px}
+.ladder .needs{margin-top:5px}
+.climb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin:20px 0 6px}.climb p{margin:0;color:var(--mute)}
+.leave{margin-top:18px}.leave summary{padding:9px 0;cursor:pointer;color:var(--mute);font-weight:600}
+@media (max-width:640px){
+  .openings>li{grid-template-columns:1fr;gap:14px}.offer{text-align:left}
+  .badge{width:100%}
+  .climb button{width:100%}.climb form{width:100%}
+}
