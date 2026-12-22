@@ -18,7 +18,7 @@ declare(strict_types=1);
  * Dice move money between players and the house keeps 2% of the pot. Nothing here earns money over time, so winnings need
  * no cap. Crystals and real money never come into it.
  */
-const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice'];
+const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'race' => 'The races'];
 const MCC_BACK_STAKE_MIN = 100;
 const MCC_BACK_STAKE_STEP = 10;            // stakes are whole tens, so three-to-two never rounds
 const MCC_BACK_STAKE_PER_LEVEL = 250;      // the biggest stake against the house, for each level...
