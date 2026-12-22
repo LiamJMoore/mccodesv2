@@ -298,7 +298,7 @@ function patron_notice(): string
     [$b, $rest] = match (true) {
         $g !== null && $g['on'] => ['The lights are paid for', ': ' . $g['says'] . ' for everybody until ' . date('j M, H:i', $g['until'])],
         $g !== null => ['Back the game', ": {$g['percent']}% of this month's costs are met"],
-        default => ['Back the game', ''],
+        default => ['Store', ': crystals, memberships and packs'],
     };
     return "<a class='notice n-donate' href='store.php'><b>{$b}</b><span>{$rest}</span> &rarr;</a>";
 }

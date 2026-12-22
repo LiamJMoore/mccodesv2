@@ -346,3 +346,45 @@ function households(): array
     }
     return $out;
 }
+
+/**
+ * Which of these accounts should not sit across a table from each other: ["3-17" => 'device' or 'address', ...], smaller number first.
+ * A device counts whoever uses it, since one screen would see both hands. An address counts unless it is a crowd's, or staff
+ * have marked the two as a household. One or two queries; a third only when an address is shared.
+ */
+function accounts_shared(array $ids): array
+{
+    global $db;
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    if (count($ids) < 2) {
+        return [];
+    }
+    $marks = implode(', ', array_fill(0, count($ids), '?'));
+    $by = $found = [];
+    foreach ($db->all("SELECT `mark`, `userid` FROM `v4_marks` WHERE `userid` IN ({$marks}) AND `last_at` > ?", [...$ids, time() - MCC_ACCT_DAYS * 86400]) as $r) {
+        $by['device'][$r['mark']][] = (int)$r['userid'];
+    }
+    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$marks})", $ids) as $r) {
+        foreach (array_unique([$r['lastip'], $r['lastip_login']]) as $ip) {
+            if (!in_array((string)$ip, MCC_ACCT_NOT_ADDRESSES, true)) {
+                $by['address'][$ip][] = (int)$r['userid'];
+            }
+        }
+    }
+    foreach (['device', 'address'] as $what) {
+        foreach ($by[$what] ?? [] as $key => $who) {
+            if (count($who) < 2 || ($what === 'address' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?', [(string)$key, (string)$key]) > MCC_ACCT_CROWD)) {
+                continue;
+            }
+            sort($who);
+            foreach ($who as $i => $a) {
+                foreach (array_slice($who, $i + 1) as $b) {
+                    if ($what === 'device' || (!isset($found["{$a}-{$b}"]) && !household_same([$a, $b]))) {
+                        $found["{$a}-{$b}"] ??= $what;
+                    }
+                }
+            }
+        }
+    }
+    return $found;
+}

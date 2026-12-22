@@ -1,0 +1,52 @@
+@charset "ISO-8859-1";
+/* LMCodes: Crosstown. The board is a street plan: nine blocks, with the streets that score running out of its side and the avenues out of its foot. */
+.xc{display:block;width:100%;aspect-ratio:50/70;overflow:visible}
+.xc rect{fill:#F4EFE2;stroke:#BDB49C}.xc text{font:900 34px var(--disp);text-anchor:middle;fill:#17171A}.xc .wire{fill:none;stroke-width:4;stroke-linecap:round}
+.xc circle,.xc path{fill:#B5342E}.xc .wire{stroke:#B5342E}
+.l-blue path{fill:#1F5FA8}.l-blue .wire{stroke:#1F5FA8}.l-green path{fill:#23683F}.l-green .wire{stroke:#23683F}
+.xc.last rect{stroke:var(--acc);stroke-width:3}
+.cpu{color:#8FB4D6}
+
+.xg{max-width:860px}
+.xg-top{display:flex;align-items:center;gap:12px}.xg-top p{margin:0}.xg-top .face{width:44px;height:44px}.xg-top small{display:block}
+.xg-score{margin-left:auto!important;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}.xg-score span{font:500 15px var(--body);color:var(--mute)}
+.xg-turn{margin:12px 0}
+.page .xg-end{margin:18px 0 4px;font-size:44px;color:var(--acc3)}.xg-line{font-size:18px}
+.xg-play{display:grid;grid-template-columns:auto minmax(200px,300px);gap:20px 44px;align-items:center;justify-content:start}
+
+.xt{display:grid;grid-template-columns:repeat(3,92px) 46px;gap:14px;width:max-content;padding:14px;border-radius:8px;background:#24242A}
+.xt-at{aspect-ratio:50/70;border-radius:5px;background:#17171B}
+.xt-at button,.xt-at i{display:block;width:100%;height:100%;min-height:0;padding:0;border-radius:5px;background:none;box-shadow:inset 0 0 0 1.5px #44444C}
+.xt-at button:hover,.xt-at button:focus-visible{background:var(--acc-dim);box-shadow:inset 0 0 0 2px var(--acc)}
+.xt-at button::after{content:"+";font:900 26px var(--disp);color:#77777F}
+.xt-sum{display:grid;place-items:center;min-height:34px;border-radius:4px;color:var(--mute);font:900 24px/1 var(--disp);box-shadow:inset 0 0 0 1px #35353C}
+.xt-sum.mine{color:var(--acc3);box-shadow:inset 0 0 0 1.5px var(--acc2)}.xt-sum.mine.got{background:var(--acc);color:#1A1305}
+.xt-sum.got:not(.mine){background:#3A3A42;color:var(--ink)}
+
+.xg-hand{display:grid;grid-template-columns:repeat(3,minmax(0,84px));gap:10px;margin:0;padding:0;border:0}
+.xg-hand legend{padding:0 0 10px;font-weight:600}
+.xh{position:relative;display:block;cursor:pointer}span.xh{cursor:default;opacity:.8}
+.xh input{position:absolute;opacity:0;inset:0}
+.xh input:checked+.xc{transform:translateY(-8px)}.xh input:checked+.xc rect{stroke:var(--acc);stroke-width:4}
+.xh input:focus-visible+.xc{outline:3px solid var(--ink);outline-offset:3px;border-radius:5px}
+.xg-done{display:flex;flex-wrap:wrap;gap:20px 40px;margin-top:28px}.page .xg-done h4{margin:0}.xg-done p{margin:2px 0 10px}
+.xg-done .xt{grid-template-columns:repeat(3,54px) 34px;gap:8px;padding:10px}.xg-done .xt-sum{min-height:28px;font-size:19px}
+.xg-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;margin-top:26px}.xg-foot summary{cursor:pointer;padding:9px 0}
+
+.xl-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:44px}.page .xl h4{margin:24px 0 8px}.page .xl-cols>aside h4,.page .xl-cols>div>h4:first-child{margin-top:0}
+.xl-list{list-style:none;margin:0;padding:0}.xl-list li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.xl-list p{margin:0}.xl-list small{display:block;color:var(--mute)}.xl-list .cpu{display:inline;color:#8FB4D6}.xl-list .face{width:44px;height:44px}
+.xl-any{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;background:var(--card2);color:var(--mute)}
+.xl-ask{display:flex;gap:14px;margin-bottom:20px;padding:16px;border:1px solid var(--acc-edge);border-radius:var(--r);background:var(--acc-dim)}.xl-ask p{margin:0 0 10px}.xl-ask form{display:inline-block;margin-right:8px}
+.xl-new{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px 18px;align-items:center;max-width:540px}.xl-new label{font-weight:600}.xl-new label small{display:block;font-weight:400;color:var(--mute)}.xl-new input{min-width:0;min-height:44px;box-sizing:border-box}.xl-new button{justify-self:start}
+.xl-try{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px}
+.xl-eg{list-style:none;margin:16px 0;padding:0}.xl-eg li{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 0}.xl-eg span{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.xl-eg p{margin:0}.xl-eg b{font:900 26px var(--disp);color:var(--acc3)}
+
+@media (prefers-reduced-motion:no-preference){.xc.last{animation:xc-lay .25s both}.xh .xc{transition:transform .12s}}
+@keyframes xc-lay{from{opacity:0;scale:1.18}}
+@media (max-width:760px){
+  .xl-cols,.xg-play{grid-template-columns:minmax(0,1fr)}.xg-play{gap:14px;justify-content:stretch}
+  .xg-play .xt{grid-template-columns:repeat(3,minmax(0,1fr)) 38px;gap:9px;width:100%;box-sizing:border-box;padding:10px}.xg-play .xt-at{aspect-ratio:50/56}.xg-play .xt-at .xc{height:100%;aspect-ratio:auto}
+  .xg-hand{grid-template-columns:repeat(3,76px);justify-content:center}.xg-hand legend{text-align:center;width:100%}
+}
+@media (max-width:760px){body:has(.xg) .scene{height:64px;margin-bottom:-40px}body:has(.xg) .scene-where{display:none}.xg-turn{margin:8px 0}}
