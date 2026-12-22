@@ -19,12 +19,12 @@ function fight_listen(callable $listener): void
     $GLOBALS['mcc_fight_listeners'][] = $listener;
 }
 
-/** Whether two gangs are at war with each other. */
+/** Whether two gangs are at war with each other. A war whose time is up is over, whether or not it has been settled yet. */
 function fight_at_war(int $a, int $b): bool
 {
     global $db;
     return $a > 0 && $b > 0 && $a !== $b && (int)$db->value(
-        'SELECT COUNT(*) FROM `gangwars` WHERE (`warDECLARER` = ? AND `warDECLARED` = ?) OR (`warDECLARED` = ? AND `warDECLARER` = ?)', [$a, $b, $a, $b]) > 0;
+        'SELECT COUNT(*) FROM `gangwars` AS `w` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID` WHERE ((`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = ?) OR (`w`.`warDECLARED` = ? AND `w`.`warDECLARER` = ?)) AND ' . MCC_WAR_LIVE, [$a, $b, $a, $b]) > 0;
 }
 
 /**
@@ -52,9 +52,20 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
     }
     $userid = (int)$me['userid'];
     $result = null;
-    $db->transaction(function () use ($db, $me, $userid, $loser_id, $how, $log, &$result) {
+    // If this could break the loser's gang, everybody and every gang its end would touch is locked too, players first.
+    // Worked out before the transaction starts, so that everything read inside it is current.
+    [$people, $gangs] = [[$userid, $loser_id], [(int)$me['gang']]];
+    $theirs = $db->row('SELECT `g`.`gangID`, `g`.`gangRESPECT` FROM `users` AS `u` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` WHERE `u`.`userid` = ?', [$loser_id]);
+    if ($theirs !== null) {
+        $gangs[] = (int)$theirs['gangID'];
+        if ((int)$theirs['gangRESPECT'] <= MCC_FIGHT_RESPECT[$how] && fight_at_war((int)$me['gang'], (int)$theirs['gangID'])) {
+            array_push($people, ...gang_close_people((int)$theirs['gangID']));
+            array_push($gangs, ...gang_close_gangs((int)$theirs['gangID']));
+        }
+    }
+    $db->transaction(function () use ($db, $me, $userid, $loser_id, $how, $log, $people, $gangs, &$result) {
         // lock both, lower number first as everywhere: anything else finishing this fight waits here, then sees hp = 1 and stops
-        $db->all('SELECT `userid` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$userid, $loser_id]);
+        gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $people);
         $r = $db->row('SELECT * FROM `users` WHERE `userid` = ? FOR UPDATE', [$loser_id]);
         if ($r === null || (int)$r['hp'] === 1 || $loser_id === $userid) {
             return;
@@ -94,22 +105,19 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         event_add($loser_id, $event);
         $db->insert('attacklogs', ['attacker' => $userid, 'attacked' => $loser_id, 'result' => 'won', 'time' => time(), 'stole' => $logged, 'attacklog' => $log]);
 
-        // gangs at war: respect moves from the loser's gang to the winner's, and a gang with none left is disbanded
+        // gangs at war: respect moves from the loser's gang to the winner's, the war's score goes up, and a gang with none
+        // left is finished. (It used to be finished by any lost fight once it had none, at war or not. Now only a war can.)
         $respect = 0;
         if ((int)$me['gang'] > 0 && (int)$r['gang'] > 0) {
-            $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$r['gang']]);
-            $ga = $db->row('SELECT `gangRESPECT`, `gangID` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [(int)$r['gang']]);
-            if ($ga !== null) {
-                if (fight_at_war((int)$me['gang'], (int)$r['gang'])) {
-                    $respect = MCC_FIGHT_RESPECT[$how];
-                    $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$respect, (int)$r['gang']]);
-                    $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$respect, (int)$me['gang']]);
-                    $ga['gangRESPECT'] -= $respect;
-                }
-                if ($ga['gangRESPECT'] <= 0) {
-                    $db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` = ?', [(int)$r['gang']]);
-                    $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [(int)$r['gang']]);
-                    $db->exec('DELETE FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ?', [(int)$ga['gangID'], (int)$ga['gangID']]);
+            $locked = gang_lock('SELECT * FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [...$gangs, (int)$r['gang']]);
+            $ga = $locked[(int)$r['gang']] ?? null;
+            if ($ga !== null && fight_at_war((int)$me['gang'], (int)$r['gang'])) {
+                $respect = MCC_FIGHT_RESPECT[$how];
+                $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$respect, (int)$r['gang']]);
+                $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$respect, (int)$me['gang']]);
+                gang_war_hit((int)$me['gang'], (int)$r['gang'], $userid, $loser_id, (int)$r['location'], $respect);
+                if ((int)$ga['gangRESPECT'] <= $respect) {
+                    gang_close($ga);
                 }
             }
         }

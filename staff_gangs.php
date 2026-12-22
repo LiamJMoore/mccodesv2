@@ -128,7 +128,7 @@ function admin_gang_wars(): void
     if (staff_sent('staff_gangs_wardelete', $said)) {
         $id = in_int('war');
         $r  = $db->row("{$sql} WHERE `w`.`warID` = ?", [$id]);
-        if ($r !== null && $db->exec('DELETE FROM `gangwars` WHERE `warID` = ?', [$id]) === 1) {
+        if ($r !== null && gang_war_call_off($id)) {
             staff_log("Deleted war ID {$id} ({$r['declarer']} [{$r['drespect']} respect] vs. {$r['defender']} [{$r['frespect']} respect])");
             $said = staff_done('War called off.');
         } else {
