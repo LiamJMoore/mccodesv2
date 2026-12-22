@@ -221,7 +221,7 @@ function ledger_lines(array $filter = [], int $limit = 50, int $offset = 0): arr
 function ledger_label(string $page, string $note = ''): string
 {
     static $names = ['bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
-        'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Crystal market', 'docrime.php' => 'Crime',
+        'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Crystal market', 'docrime.php' => 'Crime', 'criminal.php' => 'Crime',
         'daily.php' => 'Daily reward', 'missions.php' => 'Mission', 'season.php' => 'Season pass', 'bounties.php' => 'Bounty', 'attackwon.php' => 'Fight', 'attackbeat.php' => 'Fight', 'attacktake.php' => 'Fight',
         'stocks.php' => 'Stock market', 'trade.php' => 'Trading post', 'invest.php' => 'Investment bank', 'lottery.php' => 'Lottery', 'pet.php' => 'Pet', 'craft.php' => 'Workshop', 'crystalshop.php' => 'Crystal shop',
         'crystaltemple.php' => 'Crystal temple', 'slotsmachine.php' => 'Slots', 'roulette.php' => 'Roulette', 'lucky.php' => 'Lucky boxes', 'estate.php' => 'Estate agent', 'monorail.php' => 'Travel',

@@ -1,0 +1,19 @@
+@charset "ISO-8859-1";
+/* School: the course you are on as a wall calendar, the rest as a prospectus, the finished ones on the wall. */
+.desk{margin:0 0 28px;padding:20px 22px;border-radius:var(--r);background:#E9E3D3;color:#1B1A17}
+.page .desk h4{margin:0;color:#1B1A17;font-size:30px}.desk p{margin:4px 0 16px;color:#46423A}.desk p b{color:#1B1A17}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:1px;padding:1px}
+.days.many{display:block;padding:0}.days .bar{background:#CFC7B3;--c:#1B1A17;height:12px}
+.days>i{position:relative;display:grid;place-content:center;height:42px;background:#F6F2E7;box-shadow:0 0 0 1px #B9B19C;font:900 18px/1 var(--disp)}
+.days .gone{color:#8D8676}.days .gone::after{content:"";position:absolute;inset:7px 9px;background:linear-gradient(to top right,transparent 46%,#A3302B 46% 54%,transparent 54%)}
+.courses{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.courses li{display:grid;grid-template-columns:minmax(0,1fr) 120px 108px;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.courses li>div>b{font-size:17px}.courses p{margin:1px 0 0;color:var(--mute)}.courses .teach{color:#8FE0B5;font-weight:600}
+.terms{text-align:right}.terms b{display:block;font:900 24px/1.1 var(--disp)!important}
+.courses button{width:100%}
+.wall{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0}
+.wall li{padding:14px 18px;border:3px double #6B5A2C;border-radius:3px;background:#1B1812;text-align:center}
+.wall .ic{display:block;margin:0 auto 4px;color:var(--acc)}.wall b{display:block}.wall small{font-size:13px}
+@media (max-width:640px){
+  .courses li{grid-template-columns:minmax(0,1fr) 108px;gap:10px 16px}.courses li>div:first-child{grid-column:1/-1}.terms{text-align:left}
+}

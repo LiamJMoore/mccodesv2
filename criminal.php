@@ -1,46 +1,94 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * Crimes: browse them and commit them, in place. The work is in engine/mods/Crimes.php.
  */
-
 $macropage = 'criminal.php';
-global $db, $ir, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-if ($ir['jail'] || $ir['hospital'])
-{
-    die('This page cannot be accessed while in jail or hospital.');
-}
-$crimes = [];
-$q2 =
-        $db->query(
-            'SELECT `crimeGROUP`, `crimeNAME`, `crimeBRAVE`, `crimeID`
-                         FROM `crimes`
-                         ORDER BY `crimeBRAVE` ASC');
-while ($r2 = $db->fetch_row($q2))
-{
-    $crimes[] = $r2;
-}
-$db->free_result($q2);
-$q =
-        $db->query(
-            'SELECT `cgID`, `cgNAME` FROM `crimegroups` ORDER BY `cgORDER` ASC');
-echo "<h3>Criminal Centre</h3><br />
-<table width='75%' cellspacing='1' class='table'><tr><th>Crime</th><th>Cost</th><th>Do</th></tr>";
-while ($r = $db->fetch_row($q))
-{
-    echo "<tr><td colspan='3' class='h'>{$r['cgNAME']}</td></tr>";
-    foreach ($crimes as $v)
-    {
-        if ($v['crimeGROUP'] == $r['cgID'])
-        {
-            echo "<tr><td>{$v['crimeNAME']}</td><td>{$v['crimeBRAVE']} Brave</td><td><a href='docrime.php?c={$v['crimeID']}'>Do</a></td></tr>";
-        }
+page_needs_freedom();
+$said = '';
+$last = 0;
+if (isset($_POST['c'])) {
+    $last = in_int('c', 0, $_POST);
+    if (!verify_csrf_code('crime', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } else {
+        $level = (int)$ir['level'];
+        $did = crime_commit((int)$userid, $last);
+        player_refresh();
+        $said = crime_said($did, (int)$ir['level'] > $level ? (int)$ir['level'] : 0);
     }
 }
-$db->free_result($q);
-echo '</table>';
+$jail = (int)$ir['jail'];
+$brave = (int)$ir['brave'];
+$bonus = ['pay' => bonus_percent((int)$userid, 'crime_pay'), 'chance' => bonus_percent((int)$userid, 'crime_success'), 'exp' => bonus_percent((int)$userid, 'exp_gain'), 'jail' => bonus_percent((int)$userid, 'jail_time')];
+$streak = crime_streak((int)$userid);
+$board = crime_board((int)$userid);
+$token = request_csrf_code('crime');
+
+echo '<h3>Crimes</h3>';
+if (!$board) {
+    echo "<section class='stop'>" . ui_icon('mask', 44) . '<h3>Nothing worth stealing</h3><p>Nobody has planned a crime in this city yet. Come back when they have.</p>'
+        . ((int)$ir['user_level'] === 2 ? "<a class='btn' href='staff_crimes.php?action=newcrime'>Plan the first one</a>" : "<a class='btn' href='explore.php'>Look around</a>") . '</section>';
+    $h->endpage();
+    exit;
+}
+echo "<div class='beat'><div class='jobs'>";
+if (count($board) > 1) {
+    echo "<nav class='jump' aria-label='Kinds of crime'>";
+    foreach ($board as $i => $g) {
+        echo "<a href='#kind-{$i}'>" . e($g['name']) . '</a>';
+    }
+    echo '</nav>';
+}
+foreach ($board as $i => $g) {
+    echo "<section class='kind' id='kind-{$i}'><h4>" . e($g['name']) . "</h4><ul class='crimes'>";
+    foreach ($g['crimes'] as $c) {
+        $id = (int)$c['crimeID'];
+        $cost = (int)$c['crimeBRAVE'];
+        $done = (int)$c['done'];
+        $extra = crime_extra($bonus['pay'], $bonus['chance'], $done, $streak['streak']);
+        echo "<li class='crime" . ($id === $last ? ' last' : '') . "' id='crime-{$id}'>";
+        try {
+            $odds = crime_odds((string)$c['crimePERCFORM'], $ir, $extra['chance']);
+        } catch (FormulaError $x) {
+            echo "<div class='dial off' aria-hidden='true'><span>?</span></div><div class='crime-what'><b>" . e($c['crimeNAME']) . "</b><p class='quiet'>Not set up correctly, so nobody can try it."
+                . ((int)$ir['user_level'] === 2 ? ' Staff note: ' . e($x->getMessage()) : '') . "</p></div><button type='button' disabled><span>Unavailable</span></button></li>";
+            continue;
+        }
+        $chance = $odds['chance'];
+        $about = $odds['about'] ? 'about ' : '';
+        $risk = (100 - $chance) / 2;
+        $minutes = (int)$c['crimeJAILTIME'] > 0 ? max(1, (int)round((int)$c['crimeJAILTIME'] * (100 - $bonus['jail']) / 100)) : 0;
+        $m = crime_mastery($done);
+        $pays = array_filter([
+            (int)$c['crimeSUCCESSMUNY'] > 0 ? '<strong>' . money_formatter((int)round((int)$c['crimeSUCCESSMUNY'] * (100 + $extra['pay']) / 100)) . '</strong>' : '',
+            (int)$c['crimeSUCCESSCRYS'] > 0 ? number_format((int)$c['crimeSUCCESSCRYS']) . ((int)$c['crimeSUCCESSCRYS'] === 1 ? ' crystal' : ' crystals') : '',
+            $c['itmname'] !== null ? e($c['itmname']) : '',
+            (int)((int)$c['crimeSUCCESSMUNY'] / 8) > 0 ? number_format((int)round((int)((int)$c['crimeSUCCESSMUNY'] / 8) * (100 + $bonus['exp']) / 100)) . ' EXP' : '']);
+        $short = $jail > 0 ? 'In jail' : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : '');
+        echo "<div class='dial' style='--v:{$chance}'><span>{$chance}<i>%</i></span><small>" . ($about !== '' ? 'about' : 'chance') . "</small></div>
+<div class='crime-what'><b>" . e($c['crimeNAME']) . "</b><p class='pays'>" . ($pays ? implode(', ', $pays) : 'Pays nothing') . "</p>
+<p class='quiet'>" . ($risk <= 0 ? 'No risk of jail' : ($minutes > 0 ? "{$about}{$risk}% risk of {$minutes} min in jail" : "{$about}{$risk}% risk of getting caught")) . "</p>
+<p class='rank' title='" . ($m['next'] === null ? "{$done} done" : "{$done} of {$m['next']} done for the next rank") . "'><span class='pips r{$m['rank']}' aria-hidden='true'><i></i><i></i><i></i><i></i><i></i></span><span>{$m['name']}</span>"
+            . "<span class='bar' style='--v:{$m['percent']}%'><i></i></span><span class='tally'>" . number_format($done) . ($m['next'] === null ? '' : '/' . number_format($m['next'])) . '</span></p></div>'
+            . play_form('criminal.php', 'crime', "<button id='do-{$id}'" . ($short !== '' ? ' disabled' : '') . " aria-label='" . e($c['crimeNAME']) . ": {$cost} brave'><span>" . ($short !== '' ? $short : 'Do it') . "</span><small>{$cost} brave</small></button>", ['c' => $id], '', $token)
+            . '</li>';
+    }
+    echo '</ul></section>';
+}
+$counted = min($streak['streak'], MCC_STREAK_MAX);
+echo "<details class='how' id='how'><summary>How ranks and streaks work</summary><p>Every success counts towards five ranks in that crime, at " . implode(', ', array_map('number_format', array_slice(array_keys(MCC_MASTERY), 0, -1))) . ' and ' . number_format(array_key_last(MCC_MASTERY))
+    . '. Each rank adds ' . MCC_MASTERY_PAY . '% to its pay and ' . MCC_MASTERY_CHANCE . ' point to its chance.</p><p>Clean crimes in a row, of any kind, add ' . MCC_STREAK_PAY . '% each to the next one, up to ' . MCC_STREAK_MAX * MCC_STREAK_PAY
+    . '%. One failure ends the streak. When a crime fails, it is even odds whether you walk away or go to jail.</p><p>The figures above already include all of this.</p></details></div>';
+
+// the stage is always the same size, so nothing on the page moves between one crime and the next
+echo "<aside class='stage'><div class='stage-top'><div class='nerve'><b>{$brave}<small>/{$ir['maxbrave']}</small></b><span>brave</span></div>
+<div class='streak'><b>{$streak['streak']}</b><span>in a row" . ($streak['streak'] > 0 ? ', next pays +' . $counted * MCC_STREAK_PAY . '%' : '') . "</span><span class='notches' aria-hidden='true'>";
+for ($i = 1; $i <= MCC_STREAK_MAX; $i++) {
+    echo $i <= $counted ? "<i class='on'></i>" : '<i></i>';
+}
+echo "</span></div></div><div class='stage-said'>" . ($said !== '' ? $said : "<p class='idle'>Pick a job. Small ones that never fail are a good way to build a streak.</p>")
+    . ($jail > 0 ? "<p class='cell'>You are out in {$jail} " . ($jail === 1 ? 'minute' : 'minutes') . ". <a href='jail.php'>See the cells</a></p>" : '') . '</div></aside></div>';
 $h->endpage();

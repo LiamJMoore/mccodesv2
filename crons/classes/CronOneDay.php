@@ -63,59 +63,7 @@ final class CronOneDay extends CronHandler
      */
     public function processCourses(): void
     {
-        $q            = $this->db->query(
-            'SELECT userid, course FROM users WHERE cdays <= 0 AND course > 0',
-        );
-        $course_cache = [];
-        while ($r = $this->db->fetch_row($q)) {
-            if (!array_key_exists($r['course'], $course_cache)) {
-                $cd   = $this->db->query(
-                    'SELECT crSTR, crGUARD, crLABOUR, crAGIL, crIQ, crNAME FROM courses WHERE crID = ' . $r['course'],
-                );
-                $coud = $this->db->fetch_row($cd);
-                $this->db->free_result($cd);
-                $course_cache[$r['course']] = $coud;
-            } else {
-                $coud = $course_cache[$r['course']];
-            }
-            $this->db->query(
-                'INSERT INTO coursesdone (userid, courseid) VALUES (' . $r['userid'] . ', ' . $r['course'] . ')',
-            );
-            $this->updateAffectedRowCnt();
-            $upd = '';
-            $ev  = '';
-            if ($coud['crSTR'] > 0) {
-                $upd .= ', us.strength = us.strength + ' . $coud['crSTR'];
-                $ev  .= ', ' . $coud['crSTR'] . ' strength';
-            }
-            if ($coud['crGUARD'] > 0) {
-                $upd .= ', us.guard = us.guard + ' . $coud['crGUARD'];
-                $ev  .= ', ' . $coud['crGUARD'] . ' guard';
-            }
-            if ($coud['crLABOUR'] > 0) {
-                $upd .= ', us.labour = us.labour + ' . $coud['crLABOUR'];
-                $ev  .= ', ' . $coud['crLABOUR'] . ' labour';
-            }
-            if ($coud['crAGIL'] > 0) {
-                $upd .= ', us.agility = us.agility + ' . $coud['crAGIL'];
-                $ev  .= ', ' . $coud['crAGIL'] . ' agility';
-            }
-            if ($coud['crIQ'] > 0) {
-                $upd .= ', us.IQ = us.IQ + ' . $coud['crIQ'];
-                $ev  .= ', ' . $coud['crIQ'] . ' IQ';
-            }
-            $ev = substr($ev, 1);
-            $this->db->query(
-                'UPDATE users AS u
-                INNER JOIN userstats AS us ON u.userid = us.userid
-                SET u.course = 0' . $upd . '
-                WHERE u.userid = ' . $r['userid'],
-            );
-            $this->updateAffectedRowCnt();
-            event_add($r['userid'], 'Congratulations, you completed the ' . $coud['crNAME'] . ' and gained ' . $ev . '!');
-            $this->updateAffectedRowCnt();
-        }
-        $this->db->free_result($q);
+        $this->affectedRows += course_finish_due();          // engine/mods/Work.php
     }
 
     public function updateDailyTicks(): void
@@ -166,17 +114,7 @@ final class CronOneDay extends CronHandler
      */
     public function payJobWages(): void
     {
-        $this->db->query(
-            'UPDATE users AS u
-            INNER JOIN userstats AS us ON u.userid = us.userid
-            LEFT JOIN jobranks AS jr ON jr.jrID = u.jobrank
-            SET u.money = u.money + (jr.jrPAY * ' . $this->pendingIncrements . '), u.exp = u.exp + ((jr.jrPAY / 20) * ' . $this->pendingIncrements . '),
-            us.strength = (us.strength + ' . $this->pendingIncrements . ') + jr.jrSTRG - ' . $this->pendingIncrements . ',
-            us.labour = (us.labour + ' . $this->pendingIncrements . ') + jr.jrLABOURG - ' . $this->pendingIncrements . ',
-            us.IQ = (us.IQ + ' . $this->pendingIncrements . ') + jr.jrIQG - ' . $this->pendingIncrements . '
-            WHERE u.job > 0 AND u.jobrank > 0'
-        );
-        $this->updateAffectedRowCnt();
+        $this->affectedRows += work_pay_wages($this->pendingIncrements);          // engine/mods/Work.php
     }
 
     /**

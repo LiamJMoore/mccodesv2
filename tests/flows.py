@@ -333,7 +333,7 @@ def gym(srv):
     (_, _, body), _ = s.form("/gym.php", {"stat": "Strength", "amnt": "11"})
     check("do not have enough energy" in body and one("SELECT energy FROM users WHERE userid = 2") == "10", "training more times than you have energy is refused")
     (_, _, body), _ = s.form("/gym.php", {"stat": "Strength", "amnt": "4"})
-    check("You have gained" in body and one("SELECT energy FROM users WHERE userid = 2") == "6" and float(one("SELECT strength FROM userstats WHERE userid = 2")) > 10,
+    check("data-gain='strength'" in body and one("SELECT energy FROM users WHERE userid = 2") == "6" and float(one("SELECT strength FROM userstats WHERE userid = 2")) > 10,
           "training spends the energy and raises the stat")
     sql("UPDATE users SET energy = 10, will = 100 WHERE userid = 2")
     sql("UPDATE userstats SET strength = 10 WHERE userid = 2")
@@ -342,7 +342,7 @@ def gym(srv):
         if prepare:
             return token(sess, "/gym.php")
         _, _, body = sess.get("/gym.php", {"stat": "Strength", "amnt": "10", "verf": prepared})
-        return "You have gained" in body
+        return "data-gain='strength'" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, train)
     check(sum(out) == 1 and one("SELECT energy FROM users WHERE userid = 2") == "0", "ten logins spending the same 10 energy at once: one trains, and energy never goes below zero",
           (sum(out), one("SELECT energy FROM users WHERE userid = 2")))
@@ -354,21 +354,26 @@ def crimes(srv):
     sql("UPDATE users SET brave = 5, money = 0, crystals = 0, exp = 0, crimexp = 0, jail = 0, hospital = 0 WHERE userid = 2")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get("/docrime.php?c=1")
+    sql("DELETE FROM v4_crime_mastery")
+    sql("DELETE FROM v4_crime_streak")
+    code, head, _ = s.get("/docrime.php?c=1")
+    check(code == 302 and head.get("Location") == "criminal.php?c=1#crime-1" and balances(2)["money"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "an old crime link leads to the crime and commits nothing")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "1"})
     b = balances(2)
     check("You find 80 dollars" in body and b["money"] == 80 and b["crystals"] == 1 and one("SELECT brave FROM users WHERE userid = 2") == "4",
           "a crime that always succeeds pays its money and crystals and costs its brave", (b, body[-300:]))
-    _, _, body = s.get("/docrime.php?c=3")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "3"})
     check("not been set up correctly" in body and "uid=" not in body and one("SELECT brave FROM users WHERE userid = 2") == "4",
           "a crime whose formula is PHP code is not run, and costs nothing")
-    _, _, body = s.get("/docrime.php?c=999")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "999"})
     check("Invalid crime" in body, "a crime that does not exist is refused")
     sql("UPDATE users SET brave = 1, money = 0, crystals = 0, exp = 0, level = 1 WHERE userid = 2")
+    sql("DELETE FROM v4_crime_streak")
 
     def crime(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get("/docrime.php?c=1")
+            return token(sess, "/criminal.php")
+        _, _, body = sess.get("/criminal.php", {"c": "1", "verf": prepared})
         return "You find 80 dollars" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, crime)
     check(sum(out) == 1 and balances(2)["money"] == 80 and one("SELECT brave FROM users WHERE userid = 2") == "0",
@@ -460,8 +465,8 @@ def missions(srv):
     sql("UPDATE v3_missions SET mission = 'crimes', stat = 'crimes', target = 2, reward = 700 WHERE userid = 2 AND slot = 1")
     sql("UPDATE v3_missions SET mission = 'gym', stat = 'gym', target = 3, reward = 800 WHERE userid = 2 AND slot = 2")
     sql("UPDATE v3_missions SET mission = 'shop', stat = 'shop_buy', target = 1, reward = 900 WHERE userid = 2 AND slot = 3")
-    s.get("/docrime.php?c=1")
-    s.get("/docrime.php?c=1")
+    s.form("/criminal.php", {"c": "1"})
+    s.form("/criminal.php", {"c": "1"})
     s.form("/gym.php", {"stat": "Agility", "amnt": "3"})
     money = balances(2)["money"]
     s.form("/itembuy.php?ID=1", {"qty": "1"}, token_from="/shops.php?shop=1")
@@ -500,9 +505,10 @@ def missions(srv):
 
     sql("UPDATE users SET brave = 50, money = 0, crystals = 0 WHERE userid = 2")
     sql("UPDATE v3_progress SET amount = 9 WHERE userid = 2 AND stat = 'crimes'")
-    out = at_once(srv.base, "player1", "playerpass1", 10, lambda sess, prepare=False, prepared=None: None if prepare else "You find 80" in sess.get("/docrime.php?c=1")[2])
+    out = at_once(srv.base, "player1", "playerpass1", 10, lambda sess, prepare=False, prepared=None:
+                  token(sess, "/criminal.php") if prepare else int((re.findall(r"You find (\d+) dollars", sess.get("/criminal.php", {"c": "1", "verf": prepared})[2]) or [0])[0]))
     got = one("SELECT COUNT(*) FROM v3_achievements WHERE userid = 2 AND ach = 'crimes_10'")
-    check(sum(out) == 10 and got == "1" and balances(2)["money"] == 10 * 80 + 1000, "ten crimes at once crossing an achievement's target: unlocked and paid once", (sum(out), got, balances(2)["money"]))
+    check(80 <= min(out) and max(out) <= 96 and len(out) == 10 and got == "1" and balances(2)["money"] == sum(out) + 1000, "ten crimes at once crossing an achievement's target: unlocked and paid once", (sum(out), got, balances(2)["money"]))
     _, _, body = s.get("/achievements.php")
     check("Petty Thief" in body and "Unlocked" in body and "Your Achievements" in body, "the achievements page shows what is unlocked")
     _, _, body = s.get("/achievements.php?u=3")
@@ -1122,7 +1128,7 @@ def turf(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     for _ in range(12):
-        s.get("/docrime.php?c=1")
+        s.form("/criminal.php", {"c": "1"})
     pts = one("SELECT COALESCE(SUM(points), 0) FROM v3_turf WHERE gang = 1 AND city = 1")
     _, _, body = s.get("/turf.php")
     check(pts == "12" and "<b>Your gang</b>" in body and "1. Reds: 12" in body, "twelve crimes through the real page give the gang 12 influence, and the city shows as theirs", pts)
@@ -1271,7 +1277,9 @@ def ledger(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     s.form("/bank.php?action=deposit", {"deposit": "2000"}, token_from="/bank.php")
-    s.get("/docrime.php?c=1")
+    sql("DELETE FROM v4_crime_streak")
+    sql("DELETE FROM v4_crime_mastery")
+    s.form("/criminal.php", {"c": "1"})
     _, _, body = s.get("/ledger.php")
     check("Your Statement" in body and "Bank</td>" in body and "&minus; $2,000" in body and "Crime: Search the sofa" in body and "+ $80" in body, "a player's statement lists a deposit and a crime's takings")
     total = int(one("SELECT COALESCE(SUM(delta), 0) FROM v3_ledger WHERE userid = 2 AND wallet = 'money'"))
@@ -1279,13 +1287,13 @@ def ledger(srv):
     _, _, body = s.get("/ledger.php?w=crystals")
     check("$2,000" not in body, "the statement can be narrowed to one account")
     _, _, body = s.get("/staff_ledger.php?u=2")
-    check("docrime.php" not in body, "a player cannot open the staff ledger")
+    check("criminal.php" not in body.split("class=\"page\"")[-1], "a player cannot open the staff ledger")
     staff = Session(srv.base)
     staff.login("admin", "adminpass1")
     _, _, body = staff.get("/staff_ledger.php?u=2")
-    check("docrime.php" in body and "bank.php" in body and "This player, last 90 days" in body, "staff can read a player's lines and totals")
+    check("criminal.php" in body.split("class=\"page\"")[-1] and "bank.php" in body and "This player, last 90 days" in body, "staff can read a player's lines and totals")
     _, _, body = staff.get("/staff_ledger.php?min=1000")
-    check("bank.php" in body and "docrime.php" not in body, "staff can filter by size")
+    check("bank.php" in body and "criminal.php" not in body.split("class=\"page\"")[-1], "staff can filter by size")
     _, _, body = s.get("/index.php")
     q = int(re.search(r'class="foot">(\d+) queries', body).group(1))
     check(q <= 24, "the dashboard is drawn in two dozen database queries or fewer (it was 37)", q)

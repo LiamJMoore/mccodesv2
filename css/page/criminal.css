@@ -1,0 +1,62 @@
+@charset "ISO-8859-1";
+/* Crimes: the list on the left, and a stage of fixed size where each one plays out. Nothing moves between two taps. */
+.page{overflow:visible}      /* a scrolling box would keep the stage from sticking to the window */
+.beat{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:32px;align-items:start}
+.jump{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 8px}
+.jump a{padding:9px 0;font-weight:600}
+.kind{scroll-margin-top:16px}
+.page .kind h4{margin:18px 0 0}.page .kind:first-child h4{margin-top:0}
+.crimes{list-style:none;margin:0;padding:0}
+.crime{display:grid;grid-template-columns:64px minmax(0,1fr) 124px;gap:18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+.crime:target .crime-what>b{text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:5px;text-decoration-thickness:3px}
+.crime-what>b{font-size:17px}
+.crime p{margin:1px 0 0}
+.pays strong{color:var(--acc3);font-weight:700}
+.crime .quiet{font-size:14px}
+/* the odds, as a dial: the arc is the chance */
+.dial{position:relative;display:grid;place-content:center;justify-items:center;width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--ink) calc(var(--v)*1%),#34343A 0)}
+.dial::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--card)}
+.dial span{position:relative;font:900 21px/1 var(--disp);font-variant-numeric:tabular-nums}.dial i{font-style:normal;font-size:13px;margin-left:1px}
+.dial small{position:relative;font-size:10.5px;line-height:1.1}
+.dial.off{background:#34343A;color:var(--mute)}
+.crime .rank{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mute)}
+.rank .bar{flex:0 1 120px;height:4px;--c:var(--mute)}
+.tally{font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:3px}.pips i{width:7px;height:7px;transform:rotate(45deg);border:1px solid #6A665D}
+.r1 i:nth-child(-n+1),.r2 i:nth-child(-n+2),.r3 i:nth-child(-n+3),.r4 i:nth-child(-n+4),.r5 i{background:var(--acc);border-color:var(--acc)}
+.crime button{flex-direction:column;gap:2px;width:124px;height:56px;padding:4px 8px;font-size:16px;touch-action:manipulation}
+.crime button small{color:inherit;font:500 12.5px/1 var(--body)}
+.crime button:disabled{font-size:14px}
+.how{margin-top:18px;color:var(--mute)}.how summary{padding:9px 0;cursor:pointer;font-weight:600;color:var(--ink)}
+
+.stage{position:sticky;top:20px;border-radius:var(--r);border:1px solid var(--line2);background:#0E0E10;overflow:hidden}
+.stage-top{display:flex;gap:26px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.stage-top b{display:block;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}.stage-top b small{font:inherit;font-size:20px}
+.stage-top span{color:var(--mute);font-size:13px}
+.streak{flex:1;min-width:0}
+.streak>span{display:block;white-space:nowrap}
+.streak .notches{display:flex;gap:3px;margin-top:8px}.notches i{flex:1;height:6px;border-radius:1px;background:#34343A}.notches i.on{background:var(--acc)}
+.stage-said{height:268px;overflow-y:auto}
+.stage .outcome{margin:0;min-height:100%;border:0;border-radius:0;background:none;border-top:4px solid var(--t)}
+.stage .o-win{background:#13251C}.stage .o-lose{background:#291514}.stage .o-jackpot{background:#2C240F}
+.stage .idle,.stage .cell{margin:0;padding:18px;color:var(--mute)}
+.stage-said:has(.cell) .outcome{min-height:0}
+
+@media (max-width:1100px){.beat{grid-template-columns:minmax(0,1fr) 270px;gap:22px}}
+@media (max-width:900px){
+  .beat{display:block}
+  .crime{grid-template-columns:52px minmax(0,1fr) 92px;gap:12px;padding:14px 0}
+  .dial{width:52px;height:52px}.dial span{font-size:18px}.dial small{font-size:9.5px}
+  .crime button{width:92px}
+  .rank .bar{flex-basis:44px}
+  /* on a phone the stage sits above the tab bar, under the thumb that is tapping */
+  .stage{position:sticky;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;margin:18px -6px 0;box-shadow:0 -14px 24px #0B0B0D}
+  .stage-top{align-items:center;gap:16px;padding:8px 14px}
+  .nerve{display:flex;align-items:baseline;gap:5px}
+  .stage-top b{display:inline;font-size:22px}.stage-top b small{font-size:15px}
+  .streak{display:flex;align-items:center;gap:6px}.streak .notches{flex:1;margin:0 0 0 4px}
+  .stage-said{height:126px}
+  .stage .outcome{padding:9px 14px;border-top-width:3px}.stage .outcome h4{font-size:21px}.stage .outcome p{margin-top:2px;font-size:14px;line-height:1.4}
+  .stage .gains{margin-top:6px}.stage .gain{font-size:18px}
+  .stage .idle,.stage .cell{padding:12px 14px}
+}
