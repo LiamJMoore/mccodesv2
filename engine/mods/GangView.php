@@ -295,6 +295,7 @@ function yg_war(array $y): void
     }
     echo "<details class='yg-give' id='war-rules'><summary>How a war is won</summary><ul class='yg-rules'><li>" . MCC_WAR_DAYS . ' days, and the better score takes it. Level is a draw, and stakes go back.</li><li>Beat one of theirs: ' . MCC_FIGHT_RESPECT['mug'] . ' points for a mugging, ' . MCC_FIGHT_RESPECT['hospitalise'] . ' for the hospital, ' . MCC_FIGHT_RESPECT['leave'] . ' for walking away. Beat off one of their attacks: ' . MCC_WAR_HELD
         . '.</li><li>The same one of you beating the same one of them scores ' . MCC_WAR_SAME . ' times a day at most.</li><li>Each fight moves respect too. A gang with none left is finished, there and then.</li><li>If they accept your surrender, they have won.</li></ul></details>';
+    echo "<p class='yg-line'><a href='pacts.php'>Treaties</a> <a href='spy.php'>Double agents</a></p>";
     $past = gang_old_wars($gid);
     if ($past) {
         echo "<h4>Wars before</h4><ul class='yg-log'>";

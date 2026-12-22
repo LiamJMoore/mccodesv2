@@ -153,6 +153,7 @@ function gang_declare(int $gang, int $by, int $on, int $stake = 0): array
         gang_log($gang, $line);
         gang_log($on, $line);
         $them = gang_plain($gangs[$on]['gangNAME']);
+        pact_declared($gang, $on);
         event_add((int)$gangs[$on]['gangPRESIDENT'], gang_link($g) . " have declared war on your gang. <a href='yourgang.php?action=warview'>The war room</a>");
         wire_post('gang', $by, 'led ' . gang_plain($g['gangNAME']) . ' to war with ' . $them);
         return ['name' => $them, 'stake' => $stake];
