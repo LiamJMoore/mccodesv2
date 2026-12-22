@@ -49,7 +49,7 @@ if ($one !== null)
     $gift = $action !== 'buy';
     $most = min((int) $one['imQTY'], MCC_ITEM_MOST);
     $fields = "<label>How many<input type='number' name='QTY' id='one-n' min='1' max='{$most}' value='1' inputmode='numeric' required /></label>";
-    echo "<section class='one'>" . item_icon($one, 44) . "<div><h4>" . ($gift ? 'Give ' : 'Buy ') . "<a href='iteminfo.php?ID={$one['itmid']}'>" . e($one['itmname']) . '</a></h4><p>' . number_format($one['imQTY']) . ' available from ' . e($one['username']) . ' at <b>' . market_price((int) $one['imPRICE'], $one['imCURRENCY']) . '</b> each.</p>'
+    echo "<section class='one'>" . item_icon($one, 72) . "<div><h4>" . ($gift ? 'Give ' : 'Buy ') . "<a href='iteminfo.php?ID={$one['itmid']}'>" . e($one['itmname']) . '</a></h4><p>' . number_format($one['imQTY']) . ' available from ' . e($one['username']) . ' at <b>' . market_price((int) $one['imPRICE'], $one['imCURRENCY']) . '</b> each.</p>'
         . ((int) $one['imADDER'] === $userid ? '<p>This one is yours.</p>' : ($gift
             ? play_form("itemmarket.php?action=gift2&ID={$id}", 'market', "<label>Who gets it<input type='text' name='user' id='one-who' maxlength='40' placeholder='Name or ID' required /></label>{$fields}<button>Buy and send</button>", [], '', $token)
             : play_form("itemmarket.php?action=buy&ID={$id}", 'market', "{$fields}<button>Buy</button>", [], '', $token)))
@@ -105,7 +105,7 @@ foreach ($rows as $r)
     $lid = (int) $r['imID'];
     $mine = (int) $r['imADDER'] === $userid;
     $keep = $link([]);
-    echo '<tr' . ($mine ? " class='mine'" : '') . "><td><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></td>
+    echo '<tr' . ($mine ? " class='mine'" : '') . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
 <td class='who'>" . ($mine ? 'You' : "<a href='viewuser.php?u={$r['imADDER']}'>" . e($r['username']) . '</a>') . "</td>
 <td class='each'><b>" . market_price((int) $r['imPRICE'], $r['imCURRENCY']) . '</b>' . ($r['imQTY'] > 1 ? '<small>' . market_price((int) $r['imPRICE'] * (int) $r['imQTY'], $r['imCURRENCY']) . ' the lot</small>' : '') . '</td><td>'
         . ($mine ? play_form("itemmarket.php?action=remove&ID={$lid}{$keep}", 'market', "<button class='ghost'>Take back</button>", [], '', $token)

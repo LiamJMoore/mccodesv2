@@ -7,7 +7,7 @@
 /* inside: goods standing on a plank that runs the width of the shop */
 .shelf{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 0;margin:0 0 26px;padding:0}
 .shelf li{display:flex;flex-direction:column}
-.stood{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:12px;height:88px;padding:0 10px 4px;border-bottom:12px solid #4A3A26;color:var(--ink)}
+.stood{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:12px;height:104px;padding:0 10px 4px;border-bottom:12px solid #4A3A26;color:var(--ink)}
 .stood::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:3px;background:#6B5437}
 .price{padding:3px 9px 4px;background:#E9E2CF;color:#1B1812;font:900 19px/1.1 var(--disp);border-radius:2px;transform:rotate(-3deg);transform-origin:bottom left;margin-bottom:6px}
 .under{display:flex;flex-direction:column;gap:3px;flex:1;padding:12px 14px 20px 2px}
@@ -18,6 +18,6 @@
 @media (max-width:560px){
   .street{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 14px}
   .shelf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .stood{height:74px}.stood .ic{width:36px;height:36px}.price{font-size:17px}
+  .stood{height:88px;gap:8px}.stood .item-art{width:66px;height:66px}.price{font-size:17px}
   .under{padding-right:12px}.under input{width:56px;padding-left:8px;padding-right:4px}.under button{flex:1;padding:8px}
 }

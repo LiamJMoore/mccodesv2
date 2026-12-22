@@ -89,18 +89,10 @@ function item_does(array $item): string
     return implode(', ', $out);
 }
 
-/** The icon that stands for an item. */
-function item_icon(array $item, int $size = 24): string
+/** The picture of an item (engine/ItemArt.php). */
+function item_icon(array $item, int $size = 40): string
 {
-    if (($item['weapon'] ?? 0) > 0) {
-        return ui_icon('swords', $size);
-    }
-    if (($item['armor'] ?? 0) > 0) {
-        return ui_icon('shield', $size);
-    }
-    $stat = item_effects($item)[0]['stat'] ?? '';
-    return ui_icon(['energy' => 'bolt', 'will' => 'heart', 'brave' => 'mask', 'hp' => 'cross', 'hospital' => 'cross', 'jail' => 'key', 'IQ' => 'cap', 'cdays' => 'cap', 'strength' => 'dumbbell', 'agility' => 'plane',
-        'guard' => 'shield', 'labour' => 'hammer', 'money' => 'bank', 'crystals' => 'gem', 'exp' => 'star'][$stat] ?? 'crate', $size);
+    return item_art($item, $size);
 }
 
 /** Write a line to one of v2's trade logs. The columns are in the table's own order, after its number. */
@@ -316,7 +308,7 @@ function bag_page(string $said = '', int $open = 0): void
     echo "<h3>Inventory</h3>{$said}<ul class='slots'>";
     foreach (MCC_SLOTS as $slot => [$words, , $icon]) {
         $item = $names[$worn[$slot]] ?? null;
-        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ui_icon($icon, 34) . "<span><small>{$words}</small><b>" . ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing') . '</b>'
+        echo "<li class='" . ($item ? 'has' : 'bare') . "'>" . ($item ? item_icon($item, 56) : ui_icon($icon, 34)) . "<span><small>{$words}</small><b>" . ($item ? "<a href='iteminfo.php?ID={$item['itmid']}'>" . e($item['itmname']) . '</a>' : 'Nothing') . '</b>'
             . ($item ? '<em>' . item_does($item) . '</em>' : '') . '</span>'
             . ($item ? play_form("unequip.php?type={$slot}", 'bag', "<button class='ghost'>Take off</button>", [], '', $token) : '') . '</li>';
     }
@@ -346,7 +338,7 @@ function bag_page(string $said = '', int $open = 0): void
         } elseif ($i['armor'] > 0) {
             $quick = play_form("equip_armor.php?ID={$i['inv_id']}", 'bag', '<button>Wear</button>', ['type' => 'equip_armor'], '', $token);
         }
-        echo '<li' . ((int)$i['inv_id'] === $open ? " class='open'" : '') . '>' . item_icon($i, 26) . "<span><b><a href='inventory.php?ID={$i['inv_id']}'>" . e($i['itmname']) . '</a>' . ($i['inv_qty'] > 1 ? ' <i>&times;' . number_format($i['inv_qty']) . '</i>' : '') . '</b><small>'
+        echo '<li' . ((int)$i['inv_id'] === $open ? " class='open'" : '') . '>' . item_icon($i, 44) . "<span><b><a href='inventory.php?ID={$i['inv_id']}'>" . e($i['itmname']) . '</a>' . ($i['inv_qty'] > 1 ? ' <i>&times;' . number_format($i['inv_qty']) . '</i>' : '') . '</b><small>'
             . (item_does($i) ?: ($i['itmsellprice'] > 0 ? 'Sells for ' . money_formatter($i['itmsellprice']) : 'No use and no price')) . "</small></span>{$quick}<a class='btn ghost' href='inventory.php?ID={$i['inv_id']}' aria-label='Sell, send or list " . e($i['itmname']) . "'>Trade</a></li>";
     }
     echo '</ul>' . ($worth > 0 ? "<p class='quiet'>A shop would give you " . money_formatter($worth) . ' for the lot.</p>' : '');
@@ -371,7 +363,7 @@ function bag_sheet(array $i, string $token): string
     $sell = $i['itmsellprice'] > 0
         ? "<p>A shop pays " . money_formatter($i['itmsellprice']) . ' each.</p>' . play_form("itemsell.php?ID={$id}", 'bag', $qty('qty', 'sell-n') . "<button class='ghost'>Sell</button>", [], '', $token)
         : '<p>No shop wants it.</p>' . play_form("itemsell.php?ID={$id}", 'bag', $qty('qty', 'sell-n') . "<button class='ghost'>Throw away</button>", [], '', $token);
-    return "<section class='sheet' id='sheet'><header>" . item_icon($i, 44) . '<div><h4>' . e($i['itmname']) . '</h4><p>You have ' . number_format($i['inv_qty']) . '. ' . (item_does($i) ?: 'It does nothing by itself') . ". <a href='iteminfo.php?ID={$i['itmid']}'>More about it</a></p></div><a class='btn ghost' href='inventory.php'>Close</a></header>"
+    return "<section class='sheet' id='sheet'><header>" . item_icon($i, 72) . '<div><h4>' . e($i['itmname']) . '</h4><p>You have ' . number_format($i['inv_qty']) . '. ' . (item_does($i) ?: 'It does nothing by itself') . ". <a href='iteminfo.php?ID={$i['itmid']}'>More about it</a></p></div><a class='btn ghost' href='inventory.php'>Close</a></header>"
         . ($do !== '' ? "<div class='sheet-do'>{$do}</div>" : '')
         . "<div class='sheet-trade'><div><h5>Sell</h5>{$sell}</div><div><h5>Send</h5><p>It arrives at once.</p>"
         . play_form("itemsend.php?ID={$id}", 'bag', "<label>Name or ID<input type='text' name='user' id='send-to' maxlength='40' required /></label>" . $qty('qty', 'send-n') . "<button class='ghost'>Send</button>", [], '', $token)

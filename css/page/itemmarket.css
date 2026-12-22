@@ -1,7 +1,7 @@
 .look{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 18px}
 .look label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.look label:first-child{flex:1 1 200px}
 .look input,.look select{border:1px solid var(--line2);border-radius:var(--r2);background:#0E0E10;color:var(--ink);padding:8px 11px;font:15px var(--body);width:100%;min-height:40px;box-sizing:border-box}
-.offers{width:100%}
+.offers{width:100%}.ware{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
 .offers td{vertical-align:middle}.offers small{display:block;color:var(--mute);font-size:13.5px}
 .offers b a{color:var(--ink)!important}.offers i{font:900 17px/1 var(--disp);color:var(--acc3)}
 .offers .each b{font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}

@@ -104,7 +104,7 @@ function shop_page(int $shop, string $said = ''): void
         }
         $id = (int)$r['sitemID'];
         $for_sale = $r['itmbuyable'] && $r['itmbuyprice'] >= 0;
-        echo '<li>' . "<div class='stood'>" . item_icon($r, 46) . "<b class='price'>" . ($for_sale ? money_formatter($r['itmbuyprice']) : 'Not for sale') . "</b></div><div class='under'><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b><p>' . e($r['itmdesc']) . '</p>'
+        echo '<li>' . "<div class='stood'>" . item_icon($r, 84) . "<b class='price'>" . ($for_sale ? money_formatter($r['itmbuyprice']) : 'Not for sale') . "</b></div><div class='under'><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b><p>' . e($r['itmdesc']) . '</p>'
             . (item_does($r) ? '<p>' . item_does($r) . '</p>' : '')
             . ($for_sale ? play_form("itembuy.php?ID={$id}", 'shop_buy', "<input type='number' name='qty' id='qty{$id}' value='1' min='1' max='" . MCC_ITEM_MOST . "' inputmode='numeric' aria-label='How many " . e($r['itmname']) . "' /><button" . ($ir['money'] < $r['itmbuyprice'] ? " class='ghost'" : '') . '>Buy</button>', [], '', $token) : '')
             . '</div></li>';
