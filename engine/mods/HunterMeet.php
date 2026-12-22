@@ -112,7 +112,7 @@ function meet_here(array $m): array
 function meet_odds(array $h, array $way, array $me, string $partner): array
 {
     $m = $h['play']['met'];
-    $o = chase_odds(['heat' => 2 + ['evening' => 0, 'nights' => 1, 'legend' => 3][$h['kind']], 'ride' => $m['ride'], 'userid' => $h['userid']], $way, $me);
+    $o = chase_odds(['heat' => 2 + ['evening' => 0, 'nights' => 1, 'legend' => 3][$h['kind']], 'ride' => $m['ride'], 'city' => $m['step'] === 'brawl' ? 0 : (int)$h['data']['stops'][$h['play']['known']]['city'], 'userid' => $h['userid']], $way, $me);
     $o['chance'] = min(94, max(8, $o['chance'] - MCC_MEET_HARD) + ($partner === ($m['step'] === 'brawl' ? 'bram' : 'wren') ? MCC_MEET_PARTNER : 0));
     return $o;
 }

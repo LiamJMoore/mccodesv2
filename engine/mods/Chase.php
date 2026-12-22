@@ -149,7 +149,7 @@ function chase_odds(array $c, array $way, array $me): array
     if (heat_boon($c['userid'], 'kestrel')) {
         $n += MCC_CHASE_KESTREL;
     }
-    if ($way['odds'] < 100) {
+    if ($way['odds'] < 100 && ($c['city'] ?? 0) > 0) {          // a fight in a room has no weather
         $n += weather_run($c['city'], $c['ride'] !== '');            // fog is no friend at the wheel, and a good one on foot
     }
     $cost = $way['cost'] > 0 ? chase_price((int)$me['level'], $c['heat'], $way['cost']) : 0;
