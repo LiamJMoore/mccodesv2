@@ -69,6 +69,7 @@
 }
 @media (max-width:900px){
   /* the card stays in view above the tab bar while you look round the map */
+  .page:has(.sk){overflow:visible}          /* a box that scrolls would hold the card inside itself */
   .sk-side{position:sticky;bottom:66px;z-index:3;margin:14px -6px 0}
   .sk-card{padding:12px 14px;box-shadow:0 -14px 24px -10px #000}
   .page .sk-card h4{font-size:23px}

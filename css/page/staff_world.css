@@ -1,5 +1,20 @@
 @charset "ISO-8859-1";
-/* Staff, the ready-made city: the count of what is in it, as one run of figures. */
+/* Staff, the ready-made city: the count of what is in it as one run of figures, and the list to choose from when topping up. */
 .sw-sum{display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0 22px}
 .sw-sum b{font:900 26px/1.2 var(--disp)}
 .sw-sum~.table{width:100%}
+.sw{max-width:760px;margin:18px 0}
+.sw-kind{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:0 18px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sw-kind label{display:flex;gap:14px;align-items:center;min-height:44px;margin:0;cursor:pointer;text-align:left}
+.sw-kind label.none{cursor:default;color:var(--mute)}
+.sw-kind input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc)}
+.sw-kind label b{font-size:16.5px}
+.sw-kind small{display:block;color:var(--mute)}
+.page .sw-kind p{margin:0}
+.sw-kind p b{font:900 24px/1 var(--disp)}
+.sw-kind details{grid-column:1/-1;margin-left:36px;text-align:left}
+.sw-kind summary{display:inline-block;padding:9px 0;cursor:pointer;color:var(--acc3)}
+.page .sw-kind h5{margin:8px 0 2px;font-size:15px}
+.sw-kind ul{margin:0 0 12px;padding-left:18px;columns:2 220px;color:var(--mute)}
+.sw .big{margin-top:20px}
+@media (max-width:600px){.sw-kind{grid-template-columns:minmax(0,1fr) 104px}.sw-kind details{margin-left:0}}

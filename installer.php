@@ -510,6 +510,7 @@ EOF;
         {
             require_once('engine/Schema.php');
             require_once('engine/world/World.php');
+            $GLOBALS['db'] = $db;            // the engine's files look for the database there
             $made = world_install();
         }
         catch (Throwable $e)
