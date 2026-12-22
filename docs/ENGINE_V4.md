@@ -61,7 +61,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
-| Masters | `mastery.php` | `Masters.php` | For players past level 100 |
+| Masters | `mastery.php` | `Mastery.php` | For players past level 100 |
 | Territory | `turf.php` | `Rackets.php` | Gangs hold blocks of a city and earn from them |
 | Big Scores | `score.php` | `Score*.php`, `engine/scores/` | A job for a crew, prepared over days. A new one is a file in `engine/scores/` |
 | The law | `court.php` | `Law.php` | Being caught with heat 3 or more opens a case. The trial is 44 hours later |
