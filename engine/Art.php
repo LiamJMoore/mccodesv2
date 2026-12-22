@@ -157,5 +157,6 @@ function art_face_img(int $userid, int $size = 48, string $class = 'face'): stri
 
 function art_city_url(int $city, ?string $phase = null): string
 {
-    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_phase()) . '&amp;v=1';
+    $works = function_exists('works_mark') ? works_mark($city) : '';          // great works stand in the skyline (engine/mods/Works.php)
+    return 'art.php?k=city&amp;id=' . $city . '&amp;p=' . ($phase ?? art_phase()) . '&amp;v=1' . ($works !== '' ? '&amp;w=' . $works : '');
 }

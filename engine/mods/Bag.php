@@ -190,6 +190,9 @@ function item_equip(int $userid, int $inv_id, string $slot): string
     if ($item[MCC_SLOTS[$slot][1]] <= 0) {
         return play_outcome('info', 'It does not fit', 'This item cannot be equipped to this slot.');
     }
+    if (($big = family_too_big($userid, $item)) !== null) {
+        return play_outcome('info', 'Not yet', $big);
+    }
     $old = 0;
     $done = $db->attempt(function () use ($db, $userid, $inv_id, $slot, $item, &$old): bool {
         players_lock($userid);

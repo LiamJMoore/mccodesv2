@@ -334,7 +334,7 @@ const MCC_STAFF_MENU = [
         ['staff_health.php', 'Health', 'administrator']],
     'Players' => [['staff_users.php?action=edituser', 'Edit', 'manage_users'], ['staff_users.php?action=newuser', 'New', 'manage_users'], ['staff_users.php?action=deluser', 'Delete', 'manage_users'],
         ['staff_users.php?action=forcelogout', 'Force logout', 'manage_users'], ['staff_users.php?action=invbeg', 'Inventory', 'view_user_inventory'], ['staff_users.php?action=creditform', 'Credit', 'credit_user'],
-        ['staff_users.php?action=masscredit', 'Mass payment', 'credit_all_users'], ['staff_users.php?action=reportsview', 'Reports', 'manage_player_reports']],
+        ['staff_users.php?action=masscredit', 'Mass payment', 'credit_all_users'], ['staff_users.php?action=reportsview', 'Reports', 'manage_player_reports'], ['staff_legacy.php', 'Families and great works', 'manage_users']],
     'Punishments' => [['staff_punit.php?action=fedform', 'Jail', 'manage_punishments'], ['staff_punit.php?action=fedeform', 'Edit a sentence', 'manage_punishments'], ['staff_punit.php?action=unfedform', 'Unjail', 'manage_punishments'],
         ['staff_punit.php?action=mailform', 'Mail ban', 'manage_punishments'], ['staff_punit.php?action=unmailform', 'Lift mail ban', 'manage_punishments'], ['staff_punit.php?action=forumform', 'Forum ban', 'manage_punishments'],
         ['staff_punit.php?action=unforumform', 'Lift forum ban', 'manage_punishments'], ['staff_punit.php?action=ipform', 'IP search', 'manage_punishments'], ['staff_accounts.php', 'Shared accounts', 'manage_punishments']],

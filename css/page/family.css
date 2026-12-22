@@ -1,0 +1,55 @@
+@charset "ISO-8859-1";
+/* The family: the tree is the page. Beside it, what the living have to do with the dead, or at any rate the retired. */
+.fam-top{display:flex;gap:20px;align-items:center;margin:0 0 18px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+.page .fam-top h3{margin:0;font-size:46px}.fam-top p{margin:4px 0 2px;font-size:18px;font-style:italic;color:#CFCABD}.fam-top small{color:var(--mute)}.fam-top small a{display:inline-block;margin-left:14px;padding:6px 0}.crest{flex:none}
+.fam{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 34px;align-items:start}
+.fam-tree+.fam-side{margin-top:22px}
+.fam-tree{border-radius:var(--r);background:#111113;border:1px solid var(--line)}
+.tree{display:block;width:100%;max-width:540px;height:auto;margin:0 auto}
+.tree text{fill:var(--ink);text-anchor:middle;font:900 19px var(--disp)}.tree .t-sub{font:500 13px var(--body);fill:#B9B4A7}.tree .t-ring{fill:var(--acc3);font-size:24px}
+.tree .t-name,.tree .t-sub{paint-order:stroke;stroke:#111113;stroke-width:5px;stroke-linejoin:round}
+.tree a{outline-offset:4px}.tree a:hover g,.tree a:focus-visible g{filter:brightness(1.18)}
+.fam-side>section{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}.fam-side>section:last-child{border:0}
+.page .fam-side h4{margin:0 0 6px;font-size:25px}.fam-side p{margin:0 0 10px}.fam-side form button.big{width:100%}.fig{font:900 25px var(--disp)}
+.sheet{padding:18px 20px;border-radius:2px;background:#E9E1CC;color:#231F18;font-size:16px;line-height:1.55;margin:4px 0 12px}
+.hand,.elder blockquote{font-style:italic;color:#DAD3C1}.said{color:var(--mute)}
+.post summary{min-height:42px;line-height:42px;cursor:pointer;font-weight:600}.post details{border-top:1px solid var(--line)}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}.answers button{white-space:normal;min-height:44px}
+.favours{list-style:none;margin:0;padding:0}.favours li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:56px;border-top:1px solid var(--line)}.favours small{display:block;color:var(--mute)}.favours .ic{color:var(--mute)}
+.elder{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:center;margin:0 0 22px;padding:22px;border:1px solid var(--line);border-radius:var(--r);background:#1A1512;scroll-margin-top:80px}
+.page .elder h4{margin:0;font-size:38px}.elder blockquote{margin:8px 0 16px;font-size:20px;line-height:1.4}.elder .ic{display:inline-block;vertical-align:-4px;color:var(--acc)}
+.lines{margin-top:26px}.page .lines h4{margin:0 0 4px}.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 26px}
+.page .line h5{margin:10px 0 4px;font:900 21px var(--disp);color:var(--acc3)}.line ol{list-style:none;margin:0;padding:0}
+.line li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:11px 0;border-top:1px solid var(--line)}.line small{display:block;color:var(--mute);line-height:1.4}.line .ic{color:var(--mute);margin-top:2px}
+.line .has b,.line .has .ic{color:var(--acc3)}.line .far b{color:var(--mute)}
+/* the engraver */
+.engrave{display:grid;grid-template-columns:300px minmax(0,1fr);gap:36px;align-items:start}.engrave.shut{grid-template-columns:220px 1fr;align-items:center}
+.seal{position:sticky;top:76px;display:grid;gap:12px;justify-items:center;padding:22px;border:1px solid var(--line);border-radius:var(--r);background:var(--card2)}
+.seal label,.two label{display:grid;gap:4px;width:100%;color:var(--mute)}.seal input,.seal select,.seal button,.two input,.last input{box-sizing:border-box;width:100%;min-height:44px;margin:0}
+.engrave fieldset,.draft fieldset{border:0;margin:0 0 18px;padding:0;min-width:0}.engrave legend{font:900 21px var(--disp);padding:0 0 8px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}.pick label{position:relative}.pick input,.opt input{position:absolute;opacity:0;width:1px;height:1px}
+.pick span{display:grid;justify-items:center;gap:3px;box-sizing:border-box;min-width:68px;padding:8px 6px 6px;border:2px solid var(--line);border-radius:var(--r2);background:var(--card2);cursor:pointer}
+.pick small{color:var(--mute);font-size:12px}.pick i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.pick :checked+span,.opt :checked+span{border-color:var(--acc);background:var(--acc-dim)}.pick :checked+span small{color:var(--ink);font-weight:600}.pick :focus-visible+span,.opt :focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+/* the lawyer */
+.deed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 24px;border:1px solid var(--line);border-radius:var(--r);background:var(--card2)}
+.col{padding:18px 20px}.col+.col{border-left:1px solid var(--line)}.page .col h4{display:flex;gap:8px;align-items:center;margin:0 0 8px}.col ul,.bars{margin:0;padding:0 0 0 18px}.col li{margin:0 0 8px}.keep .ic{color:var(--good)}.lose .ic{color:var(--bad)}.hold .ic{color:var(--mute)}
+.needs{display:flex;gap:10px;align-items:center;color:#CFCABD}
+.draft legend{font:900 25px var(--disp);padding:0}.draft fieldset>p{margin:2px 0 10px;color:var(--mute)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.opt{position:relative;display:grid}
+.opt span{display:block;padding:14px 16px;border:2px solid var(--line);border-radius:var(--r2);background:var(--card2);cursor:pointer}.opt b{display:block;font:900 21px/1.15 var(--disp)}.opt em{display:block;font-style:normal;color:var(--acc3);margin:2px 0}.opt small{display:block;color:var(--mute)}.opt .ic{color:var(--acc);margin-bottom:4px}
+.view{display:block;width:100%;height:78px;margin:0 0 10px;border-radius:3px}
+.two{display:grid;grid-template-columns:1fr 1.6fr;gap:18px;margin-top:10px}
+.papers{max-width:720px;padding:28px 32px;background:#E9E1CC;color:#231F18;border-radius:2px}.papers header{display:flex;gap:18px;align-items:center;margin:0 0 14px}.page .papers h4{margin:0;font-size:32px;color:#231F18}.papers header p{margin:0;font-style:italic}
+.papers dl{margin:0 0 18px}.papers dl div{display:grid;grid-template-columns:200px 1fr;gap:14px;padding:10px 0;border-top:1px solid #CBBF9F}.papers dt{color:#5E5542}.papers dd{margin:0;font-weight:700}.papers dd small{display:block;font-weight:500}.papers .hand{color:#231F18}
+.papers .ghost{color:#231F18!important;border-color:#8A7D5E;background:none}.papers .ghost:hover{background:#DDD2B6}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.last{display:grid;gap:8px;margin:0 0 16px;padding:18px;border:2px solid #A33A32;border-radius:3px}.last label{font-weight:700;font-size:17px}.last input{background:#FBF7EC;color:#231F18;border:1px solid #8A7D5E}
+@media (max-width:1100px){.fam{grid-template-columns:1fr}.fam-tree{margin-bottom:22px}.four{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){
+  .page .fam-top h3{font-size:34px}.fam-top{gap:14px}.fam-top .crest{width:68px;height:68px}.fam-top small a{margin:0;display:block}
+  .engrave,.engrave.shut,.deed,.two,.elder{grid-template-columns:1fr}.seal{position:static}.seal .crest{width:150px;height:150px}
+  .col+.col{border-left:0;border-top:1px solid var(--line)}.elder .hung{width:170px;height:auto;justify-self:center}
+  .four{grid-template-columns:1fr}.papers{padding:20px 18px}.papers dl div{grid-template-columns:1fr;gap:2px}.acts form,.acts button,.acts .btn{width:100%}.answers{grid-template-columns:1fr}
+  .pick span{min-width:64px}
+}
+.papers small{color:#5E5542!important}
