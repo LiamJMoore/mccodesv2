@@ -60,7 +60,8 @@ function sim_tend(array &$f, string $who, int $day, array $env, array $next, flo
         $f['st']['stock'][$g] = (int)($f['st']['stock'][$g] ?? 0) + $n;
     }
     if ($good && ($m = MCC_FIRMS[$k]['makes']) !== null) {
-        $f['st']['ask'] = (int)(MCC_FIRM_GOODS[$m]['base'] * 0.98);
+        $f['usual'] = ($f['usual'] ?? $env['price'][$m]) * 0.93 + $env['price'][$m] * 0.07;          // holds out for what has been usual lately, not for what it was before there were rivals
+        $f['st']['ask'] = $f['till'] > firm_gross($f) ? (int)($f['usual'] * 0.98) : 0;
     }
     if ($who === 'neglect') {
         if ($k === 'rig') {
