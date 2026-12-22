@@ -330,7 +330,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
     if (!isset(MCC_MOTORS_CHANCE[$how])) {
         return 'Choose how to take it.';
     }
-    $bonus = bonus_percent($userid, 'crime_success');
+    $bonus = bonus_percent($userid, 'crime_success') + (heat_boon($userid, 's_car') ? 10 : 0);      // a friend who knows where they are left: engine/mods/SoulsDoors.php
     $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $slot, $city, $spot, $model, $how, $bonus) {
         $now = time();
         $parked = motors_street($userid, (int)$u['location'], (int)$u['level'], $slot)[$spot] ?? null;

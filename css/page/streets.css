@@ -30,3 +30,4 @@
   @keyframes step{50%{transform:skewX(14deg)}}
   @keyframes turnup{from{opacity:0;transform:translateX(26px)}}
 }
+.who-is-here{margin:0;line-height:1.6}.who-is-here a{font-weight:600}
