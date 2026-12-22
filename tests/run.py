@@ -4,7 +4,7 @@
     python3 tests/run.py [--only name,name] [--host 127.0.0.1 --user mcc --password mccpass] [--jobs 3]
 
 The checks do not depend on each other, so running them side by side makes the whole set take as long as the slowest.
-The databases are named mcct_<check> and are WIPED; the database user must be allowed to create them.
+The databases are named mcct_<tag><check> and are WIPED; the database user must be allowed to create them.
 Your own config.php and game database are not touched.
 """
 import argparse
@@ -30,7 +30,7 @@ def checks():
 
 
 def run(name, command, port, a, base):
-    started, copy, db = time.time(), os.path.join(base, name), f"mcct_{name}"
+    started, copy, db = time.time(), os.path.join(base, name), f"mcct_{a.tag}{name}"
     shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "config.php", "__pycache__", ".smoke-server.log"))
     client = shutil.which("mariadb") or shutil.which("mysql")
     steps = [[client, "-h", a.host, "-u", a.user, f"-p{a.password}", "-e", f"CREATE DATABASE IF NOT EXISTS `{db}`"],
@@ -54,11 +54,13 @@ def main():
     ap.add_argument("--user", default="mcc")
     ap.add_argument("--password", default="mccpass")
     ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--tag", default=os.environ.get("MCC_TEST_TAG", ""), help="added to the database names, so two runs can share a server")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("MCC_TEST_PORTS", 18100)), help="the first of the ports used")
     a = ap.parse_args()
     want = {k: v for k, v in checks().items() if not a.only or k in a.only.split(",") or k.rstrip("1234") in a.only.split(",")}
     bad = 0
     with tempfile.TemporaryDirectory(prefix="mcc-tests-") as base, cf.ThreadPoolExecutor(a.jobs) as pool:
-        for job in cf.as_completed([pool.submit(run, n, c, 18100 + i, a, base) for i, (n, c) in enumerate(want.items())]):
+        for job in cf.as_completed([pool.submit(run, n, c, a.port + i, a, base) for i, (n, c) in enumerate(want.items())]):
             name, code, said, took = job.result()
             lines = [x for x in said.splitlines() if x.strip()]
             good = sum(x.startswith("ok") for x in lines)
