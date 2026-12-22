@@ -338,7 +338,7 @@ def races(srv, a, b, c):
         sql(f"UPDATE v4_heist_players SET heist = {i}, report = 0 WHERE userid IN (2, 3)")
         sql("UPDATE users SET jail = 0, hospital = 0")
     paid = int(one(f"SELECT SUM(paid) FROM v4_heist_crew WHERE heist = {i}"))
-    check(heist()["state"] == "won" and money(2) + money(3) == before + paid + FEE and paid > 0 and int(one("SELECT COUNT(*) FROM events")) == 2, "six logins driving away at once: one payout, one event each", (heist(), before, paid, money(2) + money(3)))
+    check(heist()["state"] == "won" and money(2) + money(3) == before + paid + FEE and paid > 0 and sql("SELECT evUSER, COUNT(*) FROM events WHERE evTEXT LIKE 'You got away with%' GROUP BY evUSER ORDER BY evUSER") == [["2", "1"], ["3", "1"]], "six logins driving away at once: one payout, one event each", (heist(), before, paid, money(2) + money(3)))
 
     clean()
     i = crew_up(a, b)
