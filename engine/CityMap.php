@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * The map of a city: where every place in the game stands, and the drawing it stands on.
  *
- * Every city has the same six districts with the same places in them, so a player who knows one knows them all. What
+ * Every city has the same nine districts with the same places in them, so a player who knows one knows them all. What
  * differs is worked out from the city's number: which side the water is on, whether it is a river or the coast, where
  * in its district each place stands, and what is built around it. Nothing is stored.
  *
@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 /** The page a player holds the map at: units of the drawing, and pixels on a phone (where it is panned sideways). */
 const MCC_MAP_W = 960;
-const MCC_MAP_H = 620;
+const MCC_MAP_H = 924;
 const MCC_MAP_CELL = [276, 288];           // a district
 const MCC_MAP_SLOT = [92, 87];             // one of the nine lots in it
 
@@ -75,69 +75,93 @@ function city_places(array $ir): array
     $out = [
         'docks' => ['The Docks', [
             'trade.php' => ['crate', 'Trading Post', 'Buy here, fly, sell there. Lots by the hour.', 'crane'],
+            'port.php' => ['anchor', 'The Port', 'Ships in and out. Some of what is on them is for sale.', 'crane'],
             'vehicles.php' => ['key', 'Garage and Hangar', 'Your own car or plane: no ticket, quicker journeys.', 'garage'],
             'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
-            'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
-            'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
+            'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
             'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
             'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
-            'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
-            'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
+            'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
         ]],
         'downtown' => ['Downtown', [
             'bank.php' => ['bank', 'City Bank', 'Keep your money safe from muggers.', 'bank'],
             'stocks.php' => ['chart', 'Stock Market', 'Prices move every 15 minutes.', 'exchange'],
             'invest.php' => ['vault', 'Investment Bank', 'Lock money away for interest.', 'vault'],
             'business.php' => ['briefcase', 'Your Company', 'From a newsstand to an oil rig. Build it, staff it, run it.', 'shop'],
+            'firms.php' => ['users', 'Companies', 'Every company in the city, and who is hiring.', 'exchange'],
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
             'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
-            'cityhall.php' => ['hall', 'City Hall', 'Vote for the Don, or stand yourself.', 'fortress'],
             'cyberbank.php' => $cyber ? ['bank', 'Cyber Bank', 'An offshore account.', 'tower'] : null,
+        ]],
+        'strip' => ['The Strip', [
+            "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
+            "roulette.php?tresde={$turn}" => ['dice', 'Roulette', 'Pick a number from 0 to 36.', 'dome'],
+            'cardroom.php' => ['cards', 'The Card Rooms', 'Poker against other players, for real stakes.', 'casino'],
+            'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
+            'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
+            'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
+            'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
+            'crystalshop.php' => ['gem', 'Crystal Shop', 'Refills, name colours, badges.', 'gemhouse'],
+            'slotsmachine3.php' => $cyber ? ['dice', 'Super Slots', 'Higher stakes.', 'casino'] : null,
+        ]],
+        'yard' => ['The Yard', [
+            'gym.php' => ['dumbbell', 'Gym', 'Turn energy into strength, agility and guard.', 'gym'],
+            'arms.php' => ['hammer', "Grist's", 'Papers, parts and opinions on your weapon.', 'factory'],
+            'corner.php' => ['fist', 'The Corner', 'Run a stable of fighters. Fight nights.', 'gym'],
+            'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
+            'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
+            'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
+            'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
+            'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
+            'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
         ]],
         'market' => ['The Market', [
             'shops.php' => ['cart', 'Shops', 'Weapons, armour and supplies.', 'shop'],
             'itemmarket.php' => ['bag', 'Item Market', 'Buy from and sell to other players.', 'warehouse'],
             'cmarket.php' => ['gem', 'Crystal Market', 'Crystals for cash, player to player.', 'gemhouse'],
             'stall.php' => ['crate', 'Market Stalls', 'Players selling from their own shop fronts.', 'stalls'],
+            'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
+            'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
             'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
             'missions.php' => ['target', 'Missions', 'Three jobs a day.', 'billboard'],
-            'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
-            'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
-            'museum.php' => ['medal', 'Museum', 'What came up from under the city.', 'dome'],
-        ]],
-        'strip' => ['The Strip', [
-            "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
-            "roulette.php?tresde={$turn}" => ['dice', 'Roulette', 'Pick a number from 0 to 36.', 'dome'],
-            'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
-            'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
-            'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
-            'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
-            'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
-            'crystalshop.php' => ['gem', 'Crystal Shop', 'Refills, name colours, badges.', 'gemhouse'],
-            'slotsmachine3.php' => $cyber ? ['dice', 'Super Slots', 'Higher stakes.', 'casino'] : null,
-        ]],
-        'yard' => ['The Yard', [
-            'gym.php' => ['dumbbell', 'Gym', 'Turn energy into strength, agility and guard.', 'gym'],
-            'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
-            'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
-            'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
-            'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
-            'arms.php' => ['hammer', "Grist's", 'Papers, parts and opinions on your weapon.', 'factory'],
-            'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
-            'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
-            'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
         ]],
         'back' => ['Back Streets', [
             'criminal.php' => ['mask', 'Crimes', 'Spend brave, earn cash and experience.', 'tenement'],
             'heist.php' => ['vault', 'Heists', 'Get a crew together for a bigger job.', 'hideout'],
+            'score.php' => ['vault', 'The Big Scores', 'Jobs that take a week to plan.', 'office'],
             'bounties.php' => ['crosshair', 'Hitlist', 'Players with a price on their head.', 'billboard'],
+            'hunter.php' => ['eye', 'The Agency', 'Find people who do not want finding.', 'office'],
             'wanted.php' => ['crosshair', 'Most Wanted', 'The ones the whole city is after.', 'billboard'],
             'loanshark.php' => ['bank', 'Loan Shark', 'Cash now, more back later.', 'hideout'],
-            'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
             'gangcentral.php' => ['users', 'Gangs', 'Join one, or start your own.', 'club'],
             'gangwars.php' => ['swords', 'Gang Wars', 'Who is fighting whom.', 'warehouse'],
+        ]],
+        'old' => ['Old Town', [
+            'museum.php' => ['medal', 'Museum', 'What came up from under the city.', 'dome'],
+            'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
+            'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
+            'souls.php' => ['chat', 'People You Know', 'Who is about, and what they think of you.', 'club'],
+            'residents.php' => ['users', 'Residents', 'The ones who live here, and what they want.', 'tenement'],
+            'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
+            'secrets.php' => ['book', 'Your Notebook', 'Things you have noticed.', 'tenement'],
+            'mastery.php' => ['medal', 'Book of Masters', 'What you have done enough of to be known for.', 'school'],
+            'works.php' => ['hammer', 'Great Works', 'What the city is building together.', 'factory'],
+        ]],
+        'square' => ['Courthouse Square', [
+            'cityhall.php' => ['hall', 'City Hall', 'Vote for the Don, or stand yourself.', 'fortress'],
+            'court.php' => ['hall', 'The Court', 'Your case, your lawyer, your jury.', 'fortress'],
+            'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
+            'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
             'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
+            'crisis.php' => ['alert', 'Control Room', 'When something is coming for the whole city.', 'tower'],
+        ]],
+        'fields' => ['The Fields', [
+            'track.php' => ['trophy', 'The Races', 'Dogs and horses. Own one, or back one.', 'stalls'],
+            'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
+            'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
+            'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
+            'weather.php' => ['leaf', 'Weather Station', 'What tomorrow will bring, and what it changes.', 'tower'],
         ]],
     ];
     foreach ($out as $id => [$name, $places]) {
@@ -216,11 +240,11 @@ function city_layout(int $city): array
     $flip_y = $city % 3 === 2;
     [$w, $h] = MCC_MAP_CELL;
     $cols = $river ? [8, 386, 676] : [96, 386, 676];
-    $rows = [14, 318];
-    $at = ['docks' => [0, 0], 'yard' => [0, 1], 'downtown' => [1, 0], 'market' => [1, 1], 'strip' => [2, 0], 'back' => [2, 1]];
+    $rows = [14, 318, 622];
+    $at = ['docks' => [0, 0], 'downtown' => [1, 0], 'strip' => [2, 0], 'yard' => [0, 1], 'market' => [1, 1], 'back' => [2, 1], 'old' => [0, 2], 'square' => [1, 2], 'fields' => [2, 2]];
     $out = [];
     foreach ($at as $id => [$c, $r]) {
-        $out[$id] = [$flip_x ? MCC_MAP_W - $cols[$c] - $w : $cols[$c], $rows[$flip_y ? 1 - $r : $r]];
+        $out[$id] = [$flip_x ? MCC_MAP_W - $cols[$c] - $w : $cols[$c], $rows[$flip_y ? 2 - $r : $r]];
     }
     return ['river' => $river, 'flip' => $flip_x, 'at' => $out];
 }
@@ -262,7 +286,7 @@ function city_ground(int $city, array $taken, string $phase): string
 
     // the water: a coast along one side with piers, or a river with bridges
     $edge = [];
-    for ($y = 0; $y <= $H; $y += 62) {
+    for ($y = 0; $y < $H + 62; $y += 62) {
         $edge[] = [$r(-9, 9), $y];
     }
     $curve = function (int $base, int $sign) use ($edge, $x): string {
@@ -279,8 +303,8 @@ function city_ground(int $city, array $taken, string $phase): string
             $back .= 'L' . $x(368 + $dx) . " {$y}";
         }
         $o .= "<path d='M" . $curve(302, 1) . "{$back}z' fill='{$water}' stroke='{$shore}' stroke-width='6' stroke-linejoin='round'/>";
-        foreach ([160 + $r(-30, 30), 309, 470 + $r(-30, 30)] as $k => $y) {
-            $t = $k === 1 ? 14 : 8;
+        foreach ([160 + $r(-30, 30), 309, 464 + $r(-30, 30), 613, 770 + $r(-30, 30)] as $k => $y) {
+            $t = $k % 2 === 1 ? 14 : 8;
             $o .= "<path d='M" . $x(284) . ' ' . $y . 'H' . $x(388) . "' stroke='{$shore}' stroke-width='" . ($t + 6) . "'/><path d='M" . $x(282) . ' ' . $y . 'H' . $x(390) . "' stroke='{$street}' stroke-width='{$t}'/>";
         }
         $wet = [316, 352];
@@ -297,13 +321,13 @@ function city_ground(int $city, array $taken, string $phase): string
         $wet = [10, 60];
     }
     $waves = '';
-    for ($i = 0; $i < 26; $i++) {
+    for ($i = 0; $i < 39; $i++) {
         $waves .= 'M' . $x($r($wet[0], $wet[1])) . ' ' . $r(8, $H - 8) . 'q4 -3 8 0t8 0';
     }
     $o .= "<path d='{$waves}' fill='none' stroke='#fff' stroke-opacity='.16' stroke-width='1.6' stroke-linecap='round'/>";
 
     // the avenues, with their dashes
-    $o .= "<path d='M" . $x($L['river'] ? 0 : 92) . ' 310H' . $x($W) . ($L['river'] ? '' : 'M' . $x(379) . " 0V{$H}") . 'M' . $x(669) . " 0V{$H}' stroke='{$line}' stroke-width='1.500' stroke-dasharray='9 9' fill='none'/>";
+    $o .= "<path d='M" . $x($L['river'] ? 0 : 92) . ' 310H' . $x($W) . 'M' . $x($L['river'] ? 0 : 92) . ' 614H' . $x($W) . ($L['river'] ? '' : 'M' . $x(379) . " 0V{$H}") . 'M' . $x(669) . " 0V{$H}' stroke='{$line}' stroke-width='1.500' stroke-dasharray='9 9' fill='none'/>";
     // the monorail: in along the middle avenue, round the corner, and out of town
     [$dir, $bend] = [$L['flip'] ? -1 : 1, $r(0, 1) === 1 ? 1 : -1];
     $rail = 'M' . $x(-4) . ' 310H' . $x(637) . 'Q' . $x(669) . ' 310 ' . $x(669) . ' ' . (310 + 32 * $bend) . 'V' . ($bend > 0 ? $H + 4 : -4);

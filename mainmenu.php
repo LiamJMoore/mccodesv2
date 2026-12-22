@@ -30,84 +30,68 @@ echo ui_group('You', [
     $in_jail && !$in_hosp ? ui_link('jail.php', 'bars', 'Jail', $jc, true) : '',
     $free ? ui_link('explore.php', 'compass', 'Explore') : '',
     ui_if('story.php', fn () => ui_link('story.php', 'book', 'Story')),
+    ui_if('saga.php', fn () => ui_link('saga.php', 'book', 'The Long Story')),
     ui_if('skills.php', fn () => ui_link('skills.php', 'tree', 'Skills')),
     ui_link('events.php', 'bell', 'Events', (int) $ir['new_events'], $ir['new_events'] > 0),
     ui_link('mailbox.php', 'mail', 'Mailbox', (int) $ir['new_mail'], $ir['new_mail'] > 0),
     ui_link('phone.php', 'phone', 'Phone', heat_facts((int) $ir['userid'])['unread'], heat_facts((int) $ir['userid'])['unread'] > 0),
     !$in_jail || $in_hosp ? ui_link('inventory.php', 'bag', 'Inventory') : '',
 ]);
-if (!$in_hosp) {
-    echo ui_group('The city', [
-        ui_link('gym.php', 'dumbbell', $in_jail ? 'Jail Gym' : 'Gym'),
-        $free ? ui_link('criminal.php', 'mask', 'Crimes') : '',
-        $free ? ui_link('streets.php', 'lamp', 'Hit the Streets') : '',
-        $free ? ui_if('heist.php', fn () => ui_link('heist.php', 'vault', 'Heists')) : '',
-        ui_if('wanted.php', fn () => ui_link('wanted.php', 'crosshair', 'Most Wanted')),
-        ui_if('contests.php', fn () => ui_link('contests.php', 'trophy', 'Contests')),
-        $free ? ui_link('job.php', 'briefcase', 'Your Job') : '',
-        $free ? ui_link('education.php', 'cap', 'Local School') : '',
-        ui_if('under.php', fn () => ui_link('under.php', 'pick', 'The Underground')),
-        ui_if('cases.php', fn () => ui_link('cases.php', 'eye', 'The Case File')),
-        ui_if('backroom.php', fn () => ui_link('backroom.php', 'cards', 'The Back Room')),
-        ui_if('cityhall.php', fn () => ui_link('cityhall.php', 'hall', 'City Hall')),
-        $in_jail ? ui_if('inside.php', fn () => ui_link('inside.php', 'bars', 'Inside', '', true)) : '',
-        ui_link('hospital.php', 'cross', 'Hospital', $hc),
-        $free ? ui_link('jail.php', 'bars', 'Jail', $jc) : '',
-    ]);
-} else {
-    echo ui_group('The city', [ui_link('jail.php', 'bars', 'Jail', $jc)]);
-}
-echo ui_group('Rewards', [
+$here = ui_here();
+$shown = ['hospital.php', 'jail.php', 'gym.php', 'criminal.php', 'streets.php', 'job.php', 'daily.php', 'missions.php', 'season.php', 'yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'home.php', 'pet.php', 'family.php'];
+echo ui_group('Every day', [
+    $in_jail && !$in_hosp ? ui_if('inside.php', fn () => ui_link('inside.php', 'bars', 'Inside', '', true)) : '',
+    !$in_hosp ? ui_link('gym.php', 'dumbbell', $in_jail ? 'Jail Gym' : 'Gym') : '',
+    $free ? ui_link('criminal.php', 'mask', 'Crimes') : '',
+    $free ? ui_link('streets.php', 'lamp', 'Hit the Streets') : '',
+    $free ? ui_link('job.php', 'briefcase', 'Your Job') : '',
     ui_link('daily.php', 'gift', 'Daily Reward', $mcc_daily['claimed'] ? '' : 'claim', !$mcc_daily['claimed']),
     ui_link('missions.php', 'target', 'Missions'),
     ui_link('season.php', 'star', 'Season Pass', $mcc_season, $mcc_season > 0),
+    !$in_hosp ? ui_link('hospital.php', 'cross', 'Hospital', $hc) : '',
+    !$in_jail || $in_hosp ? ui_link('jail.php', 'bars', 'Jail', $jc) : '',
+]);
+echo ui_fold('Yours', [
+    $ir['gang'] ? ui_link('yourgang.php', 'users', 'Your Gang') : ui_link('gangcentral.php', 'users', 'Find a Gang'),
+    ui_link('business.php', 'briefcase', 'Your Company'),
+    ui_if('club.php', fn () => ui_link('club.php', 'star', 'Your Club')),
+    ui_if('outfit.php', fn () => ui_link('outfit.php', 'users', 'Your Outfit')),
+    ui_link('island.php', 'anchor', 'Private Island'),
+    ui_if('home.php', fn () => ui_link('home.php', 'home', 'Your Place')),
+    ui_link('pet.php', 'paw', 'Your Pet'),
+    ui_if('family.php', fn () => ui_link('family.php', 'tree', 'Your Family')),
+], in_array($here, ['yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'home.php', 'pet.php', 'family.php'], true));
+// the districts of the map (engine/CityMap.php), folded: a new place on the map is in the menu too
+foreach (city_places($ir) as $mcc_d) {
+    $mcc_links = $mcc_open = [];
+    foreach (array_filter($mcc_d['places']) as $mcc_href => $mcc_p) {
+        $mcc_links[] = ui_link(e($mcc_href), $mcc_p['icon'], e($mcc_p['name']));
+        $mcc_open[] = strtok($mcc_href, '?');
+    }
+    echo ui_fold($mcc_d['name'], $mcc_links, in_array($here, $mcc_open, true) && !in_array($here, $shown, true));
+}
+echo ui_fold('Standing', [
     ui_link('achievements.php', 'medal', 'Achievements'),
     ui_link('merits.php', 'star', 'Merits'),
     ui_link('fame.php', 'trophy', 'Fame'),
     ui_link('ladders.php', 'trophy', 'Ladders'),
-    ui_link('year.php', 'star', 'The Year'),
-]);
-echo ui_group('Money', [
-    ui_link('trade.php', 'crate', 'Trading Post'),
-    ui_link('island.php', 'anchor', 'Private Island'),
-    ui_link('stocks.php', 'chart', 'Stock Market'),
-    ui_link('invest.php', 'vault', 'Investment Bank'),
-    ui_if('still.php', fn () => ui_link('still.php', 'barrel', 'The Still')),
-    ui_link('loanshark.php', 'bank', 'Loan Shark'),
-    ui_link('lottery.php', 'ticket', 'Lottery'),
-    ui_link('craft.php', 'hammer', 'Workshop'),
-    ui_link('auction.php', 'ticket', 'Auction House'),
-    ui_link('stall.php', 'crate', 'Market Stalls'),
-    ui_link('business.php', 'briefcase', 'Your Company'),
-    ui_link('firms.php', 'users', 'Companies'),
-]);
-echo ui_group('Rivals', [
-    ui_link('bounties.php', 'crosshair', 'Hitlist'),
-    ui_link('turf.php', 'flag', 'Territory'),
-    ui_link('dossier.php', 'eye', 'The Dossier'),
-    !$in_jail && $ir['gang'] ? ui_link('yourgang.php', 'users', 'Your Gang') : '',
-    ui_if('arms.php', fn () => ui_link('arms.php', 'hammer', "Grist's Gunsmith")),
-    ui_if('motors.php', fn () => ui_link('motors.php', 'car', 'The Lock-up')),
-    ui_if('outfit.php', fn () => ui_link('outfit.php', 'users', 'Your Outfit')),
-    ui_link('pet.php', 'paw', 'Your Pet'),
-    ui_if('home.php', fn () => ui_link('home.php', 'home', 'Your Place')),
-    ui_link('marriage.php', 'heart', 'Marriage'),
     ui_link('record.php', 'trophy', 'Record &amp; Leaderboards'),
-]);
-echo ui_group('Shop', [
-    ui_link('store.php', 'cart', 'Store'),
-    ui_link('crystalshop.php', 'gem', 'Crystal Shop'),
-]);
+    ui_link('dossier.php', 'eye', 'The Dossier'),
+    ui_link('year.php', 'star', 'The Year'),
+], in_array($here, ['achievements.php', 'merits.php', 'fame.php', 'ladders.php', 'record.php', 'dossier.php', 'year.php'], true));
 echo ui_group('Community', [
     ui_if('chat.php', fn () => ui_link('chat.php', 'chat', 'Chat')),
-    ui_if('wire.php', fn () => ui_link('wire.php', 'news', 'The Wire')),
     ui_link('forums.php', 'chat', 'Forums'),
     ui_link('announcements.php', 'megaphone', 'Announcements', (int) $ir['new_announcements'], $ir['new_announcements'] > 0),
+    ui_link('store.php', 'cart', 'Store'),
+]);
+echo ui_fold('News and people', [
+    ui_if('wire.php', fn () => ui_link('wire.php', 'news', 'The Wire')),
     ui_link('newspaper.php', 'news', 'Newspaper'),
     ui_link('press.php', 'book', 'The City Writes'),
     ui_link('welcome.php', 'users', 'Newcomers &amp; Mentors'),
     ui_link('search.php', 'search', 'Search'),
-]);
+], in_array($here, ['wire.php', 'newspaper.php', 'press.php', 'welcome.php', 'search.php'], true));
 if (once('is_staff', fn () => is_staff())) {
     echo "<div class='nav-group'><b>Staff</b>" . ui_link('staff.php', 'shield', 'Staff Panel') . "<div class='nav-online'>";
     foreach (get_online_staff() as $r) {
