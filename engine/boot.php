@@ -135,6 +135,7 @@ if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
 if (($set['engine_staff_week'] ?? '') !== staff_week() || ($set['engine_staff_month'] ?? '') !== date('Y-m')) {
     backstage(staff_settle(...));            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
 }
+backstage(owed_again(...));     // money owed for a week that is over, if paying it broke half way (engine/mods/Owed.php)
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {

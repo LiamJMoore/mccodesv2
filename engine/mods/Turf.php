@@ -125,38 +125,45 @@ function turf_settle(?int $now = null): int
     if ($last === $this_week) {
         return 0;
     }
-    if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_turf_week' AND `conf_value` = ?", [$this_week, $last]) !== 1) {
+    // the first week the game has this feature there is nothing to pay yet
+    if (!owed_close('engine_turf_week', $last, $this_week, 'turf', $last === '' ? null : $last) || $last === '') {
         return 0;
     }
-    if ($last === '') {
-        return 0;                      // the first week the game has this feature: nothing to pay yet
-    }
-    $paid = 0;
+    owed_pay('turf', $last);
+    return (int)$db->value('SELECT COUNT(*) FROM `v3_turf_wins` WHERE `week` = ?', [$last], 0);
+}
+
+/** Pay everybody who held something in a week that is over, and has not been paid. True when nobody is left out (engine/mods/Owed.php). */
+function turf_pay(string $last): bool
+{
+    global $db;
+    $all = true;
     foreach (turf_standings($last, 1) as $city => $c) {
         if ($c['holder'] === null) {
             continue;
         }
-        $db->transaction(function () use ($db, $city, $c, $last, &$paid) {
+        $all = backstage(fn () => $db->transaction(function () use ($db, $city, $c, $last): bool {
             if ($db->exec('INSERT IGNORE INTO `v3_turf_wins` (`week`, `city`, `gang`, `points`, `money`, `crystals`) VALUES (?, ?, ?, ?, ?, ?)',
                     [$last, $city, $c['holder']['gang'], $c['holder']['points'], $c['payout']['money'], $c['payout']['crystals']]) !== 1) {
-                return;
+                return true;                 // there is a receipt: they have been paid
             }
             vault_give($c['holder']['gang'], $c['payout']['money'], $c['payout']['crystals']);
             $db->insert('gangevents', ['gevGANG' => $c['holder']['gang'], 'gevTIME' => time(),
                 'gevTEXT' => 'The gang held ' . e($c['name']) . ' last week. ' . money_formatter($c['payout']['money']) . " and {$c['payout']['crystals']} crystals have been paid into the vault."]);
-            $paid++;
-        });
+            return true;
+        }), false) && $all;
     }
-    foreach (turf_streets($now) as $gang => $s) {
-        $db->transaction(function () use ($db, $gang, $s, $last) {
+    foreach (turf_streets(time()) as $gang => $s) {
+        $all = backstage(fn () => $db->transaction(function () use ($db, $gang, $s, $last): bool {
             if ($db->exec('INSERT IGNORE INTO `v4_block_pay` (`week`, `gang`, `blocks`, `money`) VALUES (?, ?, ?, ?)', [$last, $gang, $s['blocks'], $s['money']]) === 1) {
                 vault_give($gang, $s['money']);
                 $db->insert('gangevents', ['gevGANG' => $gang, 'gevTIME' => time(), 'gevTEXT' => "The streets paid their share: {$s['blocks']} " . ($s['blocks'] === 1 ? 'block' : 'blocks') . ' in the hands of the gang, and ' . money_formatter($s['money']) . ' into the vault.']);
             }
-        });
+            return true;
+        }), false) && $all;
     }
     $db->exec('DELETE FROM `v3_turf` WHERE `week` < ?', [date('o-\WW', strtotime('-8 weeks'))]);
-    return $paid;
+    return $all;
 }
 
 progress_listen('turf_progress');
