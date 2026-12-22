@@ -4,7 +4,7 @@ declare(strict_types=1);
  * LMCodes: the Drafting Room. Jobs on paper that players draw for each other. One page with five faces: the board, one job (?job=), the night
  * you are in (?see=play), your own table (?see=table, ?edit=) and the hall (?see=hall). Rules: engine/mods/Drafts.php and DraftsNight.php.
  *
- * js/page/vaults.js sends moves and drawings with js=1 and is answered in JSON; without it a night is played with the buttons, a page at a time.
+ * js/page/vaults-play.js and vaults-table.js (fetched by vaults.js) send moves and drawings with js=1 and are answered in JSON; without it a night is played with the buttons, a page at a time.
  */
 global $db, $ir, $userid, $h;
 $nohdr = isset($_POST['js']) || isset($_GET['watch']);

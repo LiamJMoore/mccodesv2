@@ -115,7 +115,7 @@ function drafts_night_html(array $n, int $userid): string
         'says' => 'The plan. You are at ' . draft_square($v['at']) . '. ' . implode(' ', array_map(fn (array $w): string => ($w['k'] === 'g' ? 'Guard' : 'Camera') . ' at ' . draft_square($w['at']) . ' looking ' . MCC_DRAFT_SIDES[$w['dir']] . '.', $v['watch']))]);
     $back = $mine && $d['state'] === 'draft' ? "vaults.php?edit={$d['id']}" : "vaults.php?job={$d['id']}";
     $out = "<div class='v-top'><h3><a href='{$back}' aria-label='Back to the plan'>" . ui_icon('list', 20) . '</a> ' . drafts_name($d) . "</h3><p>Drawn by " . drafts_by($d) . '</p></div>'
-        . "<div class='v-night' data-night='" . e((string)json_encode($v)) . "' data-map='" . e(draft_floor($plan)) . "'><div class='v-stage'>{$svg}</div><div class='v-hand'>"
+        . "<div class='v-night' data-part='" . ui_file('js/page/vaults-play.js') . "' data-night='" . e((string)json_encode($v)) . "' data-map='" . e(draft_floor($plan)) . "'><div class='v-stage'>{$svg}</div><div class='v-hand'>"
         . "<dl class='v-have'><div class='v-turn'><dt>Turn</dt><dd data-h='t'>{$v['t']}</dd></div>"
         . drafts_have('nerve', 'eye', $v['nerve'] ? 'Not seen' : 'Seen once', $v['nerve'] ? 'ok' : 'bad')
         . drafts_have('loot', 'gem', $v['loot'] ? 'You have it' : 'Vault shut', $v['loot'] ? 'ok' : '')
@@ -241,7 +241,7 @@ function drafts_job_html(array $d, int $userid): string
             $out .= "<p class='quiet'>Quickest by the clock: <a href='viewuser.php?u={$d['secs_by']}'>" . people_name((int)$d['secs_by'], $d['secs_name']) . '</a>, ' . drafts_secs((int)$d['best_secs']) . '.</p>';
         }
         if ($did || $mine) {
-            $out .= "<p><button type='button' class='ghost' data-watch='{$id}'>Watch the best run</button></p>";
+            $out .= "<p><button type='button' class='ghost' data-part='" . ui_file('js/page/vaults-play.js') . "' data-watch='{$id}'>Watch the best run</button></p>";
         }
     }
     if (!$mine && (int)$m['counts'] > 0 && $d['state'] === 'out') {
@@ -362,7 +362,7 @@ function drafts_editor_html(array $d): string
     }
     $first = drafts_check($plan, $d['proof']);
     $rules = ['cost' => MCC_DRAFT_COST, 'cam' => MCC_DRAFT_COST_CAM, 'guard' => MCC_DRAFT_COST_GUARD, 'budget' => MCC_DRAFT_BUDGET, 'most' => MCC_DRAFT_MOST];
-    return "<div class='v-edit' data-edit='{$id}' data-plan='" . e(draft_write($plan)) . "' data-rules='" . e((string)json_encode($rules)) . "' data-check='" . e((string)json_encode($first)) . "' data-tk='" . link_token() . "'><div class='v-stage'><div class='v-paper' tabindex='0' role='application' aria-label='The plan. Arrow keys move a pencil, space uses the tool you hold.' aria-describedby='v-how'>"
+    return "<div class='v-edit' data-part='" . ui_file('js/page/vaults-table.js') . "' data-edit='{$id}' data-plan='" . e(draft_write($plan)) . "' data-rules='" . e((string)json_encode($rules)) . "' data-check='" . e((string)json_encode($first)) . "' data-tk='" . link_token() . "'><div class='v-stage'><div class='v-paper' tabindex='0' role='application' aria-label='The plan. Arrow keys move a pencil, space uses the tool you hold.' aria-describedby='v-how'>"
         . draft_svg($plan['map'], ['says' => 'The plan you are drawing']) . "</div><p class='sr' role='status' aria-live='polite' data-where></p>"
         . "<div class='v-bar'><button type='button' class='ghost' data-act='undo' disabled>Undo</button><button type='button' class='ghost' data-act='redo' disabled>Redo</button><button type='button' class='ghost' data-act='film'>Watch them walk</button><button type='button' class='ghost' data-act='wipe'>Clear</button></div></div>"
         . "<div class='v-side'><div class='v-budget'><span><b data-points>{$first['points']}</b> of " . MCC_DRAFT_BUDGET . " points</span><span class='bar' style='--v:" . min(100, (int)round($first['points'] * 100 / MCC_DRAFT_BUDGET)) . "%'><i></i></span></div>"
