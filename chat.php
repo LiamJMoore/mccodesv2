@@ -42,6 +42,9 @@ if (isset($_GET['after']) || isset($_GET['json'])) {
     if ((int)$ir['fedjail'] > 0) {
         $chat_say(403, ['ok' => false, 'why' => 'You are in federal jail.']);
     }
+    if (((string)($set['city_closed'] ?? '') === '1' || city_shut_page('chat.php') !== '') && staff_member($userid) === null) {
+        $chat_say(403, ['ok' => false, 'why' => 'Staff have closed the chat for now.']);
+    }
     $which = in_choice('room', ['all', 'city', 'gang', 'staff'], 'all', $_GET);
     $room = chat_rooms($ir)[$which] ?? null;
     if (isset($_GET['json'])) {

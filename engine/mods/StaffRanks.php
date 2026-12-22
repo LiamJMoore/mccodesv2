@@ -365,7 +365,7 @@ function staff_name_taken(string $name): string
     }
     // [StaffTony]: "staff" run into a name, but not Stafford, Falstaff or a flagstaff
     foreach ($looks as $l) {
-        if (preg_match('/^staf(?!or|s?$)|staf$/', $l) && !preg_match('/(fal|flag|pike|quarter|half)staf$/', $l)) {
+        if (preg_match('/^staf(?!or|s?$)|staf$/', $l) && !preg_match('/(fa[li]|f[li]ag|pike|quarter|ha[li]f)staf$/', $l)) {
             return $why;
         }
     }

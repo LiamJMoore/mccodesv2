@@ -479,7 +479,8 @@ function staff_claim(string $kind, int $ref, bool $over = false): bool
 {
     global $db, $userid;
     $now = time();
-    $db->exec('INSERT INTO `v4_staff_claims` (`kind`, `ref`, `by`, `at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `at` = IF(`by` = VALUES(`by`) OR `at` < ? OR ?, VALUES(`at`), `at`), `by` = IF(`by` = VALUES(`by`) OR `at` = VALUES(`at`), VALUES(`by`), `by`)',
+    // set from left to right: first whose it is, by the old time, and then the new time if it is theirs
+    $db->exec('INSERT INTO `v4_staff_claims` (`kind`, `ref`, `by`, `at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `by` = IF(`at` < ? OR ?, VALUES(`by`), `by`), `at` = IF(`by` = VALUES(`by`), VALUES(`at`), `at`)',
         [$kind, $ref, $userid, $now, $now - MCC_STAFF_HOLD, $over ? 1 : 0]);
     return (int)$db->value('SELECT `by` FROM `v4_staff_claims` WHERE `kind` = ? AND `ref` = ?', [$kind, $ref]) === (int)$userid;
 }
@@ -630,6 +631,17 @@ function staff_case_do(string $kind, int $ref, string $do, array $post): string
     global $db, $userid;
     $needs = ['report' => 'manage_player_reports', 'ticket' => '', 'ask' => ['manage_punishments', 'credit_user'], 'appeal' => 'manage_punishments', 'apply' => 'manage_staff'][$kind] ?? null;
     if ($needs === null || $ref < 1 || ($needs !== '' && !check_access($needs))) {
+        return staff_error('That is not yours to answer.');
+    }
+    // nobody holds up a case they could not answer: their own report or ticket, their own asking, an appeal against them
+    $yours = match ($kind) {
+        'report' => $ref !== (int)$userid,
+        'ask' => ($r = $db->row('SELECT * FROM `v4_staff_asks` WHERE `id` = ?', [$ref])) !== null && staff_ask_mine($r),
+        'appeal' => ($r = $db->row('SELECT * FROM `v4_staff_acts` WHERE `id` = ?', [$ref])) !== null && staff_appeal_mine($r),
+        'ticket' => (int)$db->value('SELECT `userid` FROM `v3_tickets` WHERE `id` = ?', [$ref], 0) !== (int)$userid,
+        default => true,
+    };
+    if (!$yours) {
         return staff_error('That is not yours to answer.');
     }
     if ($do === 'take' || $do === 'over') {
