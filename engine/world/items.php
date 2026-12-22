@@ -1,28 +1,31 @@
 <?php
 /**
- * The ready-made city, part two: things. key => [type, name, buy price, sell price, description, extras].
+ * The ready-made city, part two: things (the first of them: the rest are in more/). key => [type, name, buy price, sell price, description, extras].
  * A buy price of 0 means it is in no shop: it comes from a crime or the workshop. Extras: 'weapon' and 'armor' are
  * their strength; 'does' is up to three effects, [what, how much], where "50%" is a share of the player's maximum.
  *
  * Prices follow what a player has by then (tools/dev/economy.php prints it). A weapon hits for about 1.5 times its
  * strength between equals and armour takes its own strength off that, so armour is kept to about half the weapon of
  * the same price.
+ *
+ * Nothing in a shop gives brave, however good the drink: the later crimes would turn it straight back into money.
  */
 return [
-    'types' => ['food' => 'Food and Drink', 'melee' => 'Blades and Clubs', 'gun' => 'Firearms', 'armour' => 'Armour', 'medical' => 'Medical', 'part' => 'Parts', 'keep' => 'Collectibles'],
+    'types' => ['food' => 'Food and Drink', 'melee' => 'Blades and Clubs', 'gun' => 'Firearms', 'armour' => 'Armour', 'medical' => 'Medical', 'part' => 'Parts', 'keep' => 'Collectibles',
+        'tonic' => 'Favours and Learning', 'gift' => 'Gifts', 'heirloom' => 'Heirlooms'],
     'items' => [
-        'doughnut' => ['food', 'Jam Doughnut', 60, 20, 'Yesterdays, but only just.', ['does' => [['hp', 15], ['energy', 1]]]],
+        'doughnut' => ['food', 'Jam Doughnut', 60, 20, 'Baked yesterday, but only just.', ['does' => [['hp', 15], ['energy', 1]]]],
         'coffee' => ['food', 'Black Coffee', 180, 60, 'Two of these and the wallpaper starts taking sides.', ['does' => [['energy', 2]]]],
         'sandwich' => ['food', 'Egg Sandwich', 400, 150, 'It keeps you going, chiefly by reputation.', ['does' => [['energy', 4]]]],
         'cigarettes' => ['food', 'Packet of Cigarettes', 250, 90, 'Something to do with your hands while you wait.', ['does' => [['will', 15]]]],
-        'whisky' => ['food', 'Nip of Whisky', 450, 170, 'Everything seems like a better idea. Some of it is.', ['does' => [['brave', 2], ['hp', -5]]]],
+        'whisky' => ['food', 'Nip of Whisky', 450, 170, 'Everything seems like a better idea. Some of it is.', ['does' => [['will', 32], ['hp', -5]]]],
         'pie' => ['food', 'Steak and Kidney Pie', 750, 300, 'The steak is a matter of opinion.', ['does' => [['energy', 6], ['hp', 20]]]],
         'chocolates' => ['food', 'Box of Chocolates', 900, 350, 'For somebody else. That was the plan.', ['does' => [['will', 60]]]],
-        'rum' => ['food', 'Dock Rum', 1300, 500, 'Strong enough to clean an anchor with. It has been.', ['does' => [['brave', 5], ['hp', -20]]]],
+        'rum' => ['food', 'Dock Rum', 1300, 500, 'Strong enough to clean an anchor with. It has been.', ['does' => [['hospital', -18], ['hp', -20]]]],
         'steak' => ['food', 'Steak Dinner', 1600, 650, 'With a napkin, and a knife you are asked to give back.', ['does' => [['energy', 12], ['hp', 60]]]],
         'cake' => ['food', 'Cake With a File in It', 1800, 700, 'A light sponge. The middle is a little firm.', ['does' => [['jail', -20]]]],
         'oysters' => ['food', 'Dozen Oysters', 3000, 1200, 'Best not to think about the thirteenth.', ['does' => [['energy', 18], ['will', 40]]]],
-        'fizz' => ['food', 'Bottle of Fizz', 5000, 2000, 'It makes a small noise and you make a large decision.', ['does' => [['brave', 12], ['will', 60]]]],
+        'fizz' => ['food', 'Bottle of Fizz', 5000, 2000, 'It makes a small noise and you make a large decision.', ['does' => [['will', 220], ['energy', 6]]]],
 
         'plasters' => ['medical', 'Tin of Plasters', 80, 30, 'For small mistakes.', ['does' => [['hp', 30]]]],
         'bandage' => ['medical', 'Roll of Bandage', 300, 110, 'Clean, or near enough.', ['does' => [['hp', '25%']]]],
@@ -53,7 +56,7 @@ return [
         'trench' => ['gun', 'Trench Gun', 360000, 160000, 'For clearing a room, a corridor, or a schedule.', ['weapon' => 64]],
         'rifle' => ['gun', 'Hunting Rifle', 800000, 360000, 'The stag never knew. That was the point of the stag.', ['weapon' => 82]],
         'typewriter' => ['gun', 'Chicago Typewriter', 1800000, 800000, 'Ninety words a minute, all of them the same.', ['weapon' => 105]],
-        'browning' => ['gun', 'Belt-fed Browning', 4500000, 2000000, 'It comes with its own table.', ['weapon' => 135]],
+        'browning' => ['gun', 'Belt-fed Machine Gun', 4500000, 2000000, 'It comes with its own table.', ['weapon' => 135]],
         'elephant' => ['gun', 'Elephant Gun', 11000000, 5000000, 'There is a bruise in the shape of the last owner.', ['weapon' => 170]],
 
         'donkey' => ['armour', 'Donkey Jacket', 280, 110, 'Thick, damp and hard to stab in a hurry.', ['armor' => 2]],
@@ -71,7 +74,7 @@ return [
         'nails' => ['part', 'Bag of Nails', 120, 40, 'Three inch. Always one more than you need, and then one less.', []],
         'cloth' => ['part', 'Bolt of Cloth', 300, 110, 'Good wool. Hides a great deal.', []],
         'spirits' => ['part', 'Surgical Spirit', 350, 130, 'Not for drinking, says the label. The label has met people.', []],
-        'spring' => ['part', 'Steel Spring', 1200, 480, 'Small, strong and always under something else.', []],
+        'spring' => ['part', 'Steel Spring', 1200, 300, 'Small, strong and always under something else.', []],
         'tube' => ['part', 'Threaded Tube', 4000, 1700, 'A plumber would not recognise the thread.', []],
         'plate' => ['part', 'Steel Plate', 6000, 2600, 'Cut to a size that happens to be yours.', []],
         'gunparts' => ['part', 'Crate of Gun Parts', 18000, 8000, 'Everything but the instructions.', []],
@@ -83,7 +86,7 @@ return [
         'carton' => ['keep', 'Carton of Export Cigarettes', 0, 350, 'Not to be sold in this country. Quite.', []],
         'seal' => ['keep', 'Notary Seal', 0, 420, 'Press firmly and it becomes true.', []],
         'silvercase' => ['keep', 'Silver Cigarette Case', 0, 900, 'There is a dent in it the size of a lucky escape.', []],
-        'miniature' => ['keep', 'Painted Miniature', 0, 1500, 'Somebodys great aunt, disapproving in oils.', []],
+        'miniature' => ['keep', 'Painted Miniature', 0, 1500, 'A great aunt, disapproving in oils.', []],
         'pearl' => ['keep', 'Single Black Pearl', 0, 2400, 'The rest of the string is looking for it.', []],
         'chip' => ['keep', 'Thousand Dollar Chip', 0, 1000, 'From the Meridian. They will want to know how you came by it.', []],
     ],
