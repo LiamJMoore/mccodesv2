@@ -301,7 +301,7 @@ class CronHandler
     }
 }
 
-if ($is_cli && (int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if ($is_cli && schema_behind()) {
     schema_upgrade();       // the crontab may be the first to call after an upgrade, before any page has
 }
 if ($cron !== null && $is_cli && CronHandler::claim($db, $cron)) {

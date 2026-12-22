@@ -208,6 +208,9 @@ trait DbPrepared
     private function prepared_failed(string $sql, ?string $why = null): never
     {
         $why = $why ?? (mysqli_errno($this->connection_id) . ': ' . mysqli_error($this->connection_id));
+        if ($GLOBALS['mcc_db_throw'] ?? false) {             // work nobody asked for (engine/mods/Residents.php): the page goes on without it
+            throw new RuntimeException($why);
+        }
         if (function_exists('error_critical')) {
             error_critical($why, 'Attempted to execute query: ' . nl2br($sql), debug_backtrace());
         }

@@ -445,12 +445,12 @@ function api_game(): array
 {
     global $db, $set;
     $u = $db->row('SELECT COUNT(*) AS `players`, COALESCE(SUM(`money`), 0) AS `money`, COALESCE(SUM(`crystals`), 0) AS `crystals`, COALESCE(MAX(`level`), 0) AS `top_level`,
-                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today` FROM `users`', [time() - 900, time() - 86400]);
+                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today` FROM `users` WHERE `user_level` <> 0', [time() - 900, time() - 86400]);
     return [
         'name' => $set['game_name'] ?? '', 'engine' => MCC_ENGINE_VERSION, 'time' => time(),
         'players' => (int)$u['players'], 'online_now' => (int)$u['online'], 'active_today' => (int)$u['today'], 'highest_level' => (int)$u['top_level'],
         'money_in_pockets' => (int)$u['money'], 'crystals_in_pockets' => (int)$u['crystals'],
-        'gangs' => (int)$db->value('SELECT COUNT(*) FROM `gangs`'),
+        'gangs' => (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)'),
         'open_bounties' => (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'"),
     ];
 }

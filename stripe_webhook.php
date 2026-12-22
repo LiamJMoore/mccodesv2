@@ -23,7 +23,7 @@ if (!is_array($event)) {
     http_response_code(400);
     exit('refused');
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 // Any answer in the 200s tells Stripe not to send the event again; an error here makes it retry later, which is safe

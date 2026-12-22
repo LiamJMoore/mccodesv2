@@ -71,7 +71,7 @@ echo "<h3>City Hall</h3>{$said}<nav class='tabs' aria-label='Cities'>";
 foreach ($cities as $id => $x) {
     echo "<a href='cityhall.php?city={$id}'" . ($id === $city ? " class='on' aria-current='page'" : '') . '>' . e($x['name']) . ($id === $here ? ' <small>(you are here)</small>' : '') . '</a>';
 }
-echo "</nav><figure class='hall-front'>" . hall_building($city, $c['don'], $cast, in_array('lamps', $c['works'], true)) . '</figure>';
+echo "</nav><figure class='hall-front'>" . hall_building($city, $c['don'], $cast, in_array('lamps', $c['works'], true)) . "</figure><p class='quiet'>What the rich have put up for the city: <a href='works.php?city={$city}'>great works</a>.</p>";
 
 // ---- who runs it
 $policy = hall_policy($c['policy']);

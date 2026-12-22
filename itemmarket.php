@@ -36,7 +36,7 @@ $link = function (array $change) use ($sort, $type, $q, $page): string {
 };
 $to = fn (array $change): string => e('itemmarket.php' . preg_replace('/^&/', '?', $link($change)));
 $token = request_csrf_code('market');
-echo "<h3>Item market</h3><p class='lede'>Players selling to players. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>{$said}";
+echo "<h3>Item market</h3><p class='lede'>Players, and the city's <a href='residents.php'>residents</a>, selling what they have. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>{$said}";
 
 /* one listing on its own: following a link to it, or giving it away */
 $one = $id > 0 && in_array($action, ['buy', 'gift1', 'gift2'], true) ? market_listing($id) : null;

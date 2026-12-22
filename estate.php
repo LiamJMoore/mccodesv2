@@ -48,6 +48,10 @@ function estate_buy(int $userid, int $house): string
 function estate_sell(int $userid): string
 {
     global $db;
+    if (($entail = family_entail($userid)) !== null)
+    {
+        return play_outcome('info', 'Not yours to sell yet', $entail);
+    }
     $live = (int) $db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
     $mp = $live > MCC_SHED_WILL ? $db->row('SELECT `hPRICE`, `hNAME` FROM `houses` WHERE `hWILL` = ? LIMIT 1', [$live]) : null;
     if ($mp === null)
