@@ -99,7 +99,7 @@ if ($find !== '') {
     } else {
         echo "<h4>Cheapest first</h4><ul class='hits'>";
         foreach ($hits as $k) {
-            echo '<li>' . item_art($k, 48) . '<span><b>' . e($k['itmname']) . "</b><small>{$k['qty']} left, " . stall_compare((int)$k['price'], (int)$k['itmbuyprice']) . "</small></span><a href='stall.php?u={$k['userid']}'>" . e($k['name']) . '</a><strong>' . money_formatter((int)$k['price']) . '</strong></li>';
+            echo '<li>' . item_art($k, 48) . '<span><b>' . e($k['itmname']) . "</b><small>{$k['qty']} left, " . lcfirst(stall_compare((int)$k['price'], (int)$k['itmbuyprice'])) . "</small></span><a href='stall.php?u={$k['userid']}'>" . e($k['name']) . '</a><strong>' . money_formatter((int)$k['price']) . '</strong></li>';
         }
         echo '</ul>';
     }
