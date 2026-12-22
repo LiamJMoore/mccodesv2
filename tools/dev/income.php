@@ -5,7 +5,8 @@
  * For somebody who does all of it, every day, sensibly: nobody does. It is here because each part of the game was
  * weighed by itself, and a dozen things that each pay "a tenth of a day" are a day. Where a part has a function that says
  * what it pays, that is what is used; the others are the figures from the head of their own file, which came from playing
- * them (see MEASURED). No database. Exits 1 if the total runs away from the table in engine/mods/Payday.php, and
+ * them (see MEASURED). Left out: companies, which have costs and a yard of their own (firms.php), and the streets, which take
+ * the energy the gym would have had (roam_money.php). No database. Exits 1 if the total runs away from the table in engine/mods/Payday.php, and
  * tests/engine.php runs it. Add a line here with anything new that pays money.
  */
 declare(strict_types=1);
