@@ -48,7 +48,7 @@ foreach (HOF_WHO as $k => [$label]) {
 echo '</p>';
 // $by and the filter are the fixed SQL above
 $from = 'FROM `users` AS `u` ' . ($open ? '' : 'INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` ');
-$where = 'WHERE `u`.`user_level` <> 0 ' . HOF_WHO[$who][1];
+$where = 'WHERE `u`.`user_level` <> 0 ' . HOF_WHO[$who][1] . staff_off_boards('u');
 $list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `g`.`gangPREF`, {$by} AS `score` {$from} LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 {$where} ORDER BY `score` DESC, `u`.`userid` LIMIT " . HOF_PLACES);
 if (!$list) {
     echo talk_empty('trophy', 'Nobody qualifies', "Try <a href='halloffame.php?action={$board}'>everybody</a>.");

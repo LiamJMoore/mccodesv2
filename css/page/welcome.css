@@ -1,0 +1,26 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* Three doors down one street: the drawing on the left is the place, what is inside is on the right. */
+.lede{max-width:66ch}
+.way{display:grid;grid-template-columns:180px minmax(0,1fr);gap:32px;padding:26px 0;border-top:1px solid var(--line)}
+.way h4{margin:0 0 6px;font-size:30px}
+.way p{max-width:66ch;margin:0 0 12px}
+.door{display:block;width:100%;height:auto;border-radius:var(--r2)}
+.way .people{margin:0 0 12px}
+.way q{color:var(--ink)}
+.crews{list-style:none;margin:0 0 12px;padding:0}
+.crews li{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid var(--line)}
+.crews li>div{min-width:0;overflow-wrap:anywhere}
+.crews b{font-size:17px}.crews p{margin:2px 0}.crews small{color:var(--mute);font-size:13.5px}
+.crews .btn{flex:none}
+.said{list-style:none;margin:0 0 14px;padding:12px 16px;border-radius:var(--r2);background:var(--card2)}
+.said li{padding:3px 0;overflow-wrap:anywhere}.said small{color:var(--mute)}
+@media (max-width:700px){
+  .way{grid-template-columns:84px minmax(0,1fr);gap:4px 14px;padding:20px 0}
+  .door{align-self:start}
+  .way>div{display:contents}
+  .way h4{align-self:center;margin:0}
+  .way>div>:not(h4){grid-column:1/-1;margin-top:8px}
+  .crews li{align-items:flex-start;flex-wrap:wrap;gap:8px}
+  .way .people li{flex-wrap:wrap}.way .pp-who{flex:1 1 200px}.way .pp-right{margin-left:58px}
+}

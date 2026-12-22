@@ -1,0 +1,33 @@
+@charset "ISO-8859-1";
+/* A manual: keys and the rules side by side, then one long list of questions with the answer opening under each. */
+.lede{max-width:66ch}
+.page h5{margin:0;color:var(--ink);font:900 21px/1.1 var(--disp)}
+.page code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.page pre{margin:0 0 12px;padding:14px 16px;overflow:auto;border-radius:var(--r2);background:#0B0B0D;border:1px solid var(--line)}
+.page pre code{padding:0;background:none}
+.page pre i{color:var(--acc3);font-style:normal}
+.api-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:26px 44px;margin:0 0 34px}
+.api-top h4{margin:0 0 8px}.rules h4:not(:first-child){margin-top:18px}
+.rules ul{margin:0;padding-left:18px}.rules li{padding:3px 0}
+.key-list{list-style:none;margin:0 0 12px;padding:0}
+.key-list li{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.key-list li>div{min-width:0;overflow-wrap:anywhere}.key-list small{display:block;color:var(--mute);font-size:13.5px}.key-list button{white-space:nowrap}
+.keys details{padding:4px 18px 16px;border-radius:var(--r);background:var(--card2)}
+.keys summary{padding:12px 0;cursor:pointer;font-weight:600;font-size:16px}
+.keys form label:not(.tick){display:block;margin:4px 0 6px;font-weight:600}
+.keys input[type=text]{box-sizing:border-box;width:100%;margin:0;min-height:42px;font-size:16px}
+.keys fieldset{margin:14px 0;padding:0;border:0}.keys legend{padding:0;font-weight:600}
+.tick{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.tick input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--acc)}
+.tick small{display:block;color:var(--mute);font-size:13.5px}
+.key-shown{box-sizing:border-box;width:100%;margin-top:10px;font:15px ui-monospace,Menlo,Consolas,monospace}
+.asks{list-style:none;margin:0 0 30px;padding:0}
+.asks>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:6px 36px;padding:18px 0;border-top:1px solid var(--line)}
+.ask h5 code{font-size:18px;color:var(--ink)}.ask p{margin:4px 0 0}.ask .needs{color:var(--mute);font-size:14px}
+.asks form{display:grid;gap:4px;align-content:start}.asks form button{justify-self:start;margin-top:6px}
+.asks form label{font-size:14px}.asks form label span{color:var(--mute)}
+.asks form input[type=text]{box-sizing:border-box;width:100%;margin:0;min-height:40px;font-size:16px}
+.answer{grid-column:1/-1}.answer:empty{display:none}
+.answer p{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:8px 0}.answer p button{margin-left:auto}
+.answer pre{max-height:420px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+@media (max-width:820px){.api-top,.asks>li{grid-template-columns:minmax(0,1fr)}.api-top{gap:30px}}

@@ -172,10 +172,13 @@ function missions_today(int $userid, int $level = 1, ?string $today = null): arr
     mt_srand(crc32($userid . '|' . $today));
     $dealt = missions_deal([0, 1, 2], mission_facts($userid, $level), [], fn (int $n): int => mt_rand(0, $n - 1));
     mt_srand();
+    $new = [];
     foreach ($dealt as $i => $m) {
+        array_push($new, $userid, $today, $i + 1, $m['mission'], MCC_MISSIONS[$m['mission']]['stat'], $m['target'], mission_pay($m['size'], $level));
+    }
+    if ($new) {
         // the primary key (player, day, slot) means two requests creating the day's missions make one set
-        $db->run('INSERT IGNORE INTO `v3_missions` (`userid`, `day`, `slot`, `mission`, `stat`, `target`, `progress`, `reward`, `claimed`) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0)',
-            [$userid, $today, $i + 1, $m['mission'], MCC_MISSIONS[$m['mission']]['stat'], $m['target'], mission_pay($m['size'], $level)]);
+        $db->run('INSERT IGNORE INTO `v3_missions` (`userid`, `day`, `slot`, `mission`, `stat`, `target`, `progress`, `reward`, `claimed`) VALUES ' . implode(', ', array_fill(0, intdiv(count($new), 7), '(?, ?, ?, ?, ?, ?, 0, ?, 0)')), $new);
     }
     return $db->all('SELECT `slot`, `mission`, `target`, `progress`, `reward`, `claimed` FROM `v3_missions` WHERE `userid` = ? AND `day` = ? ORDER BY `slot`', [$userid, $today]);
 }
