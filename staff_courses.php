@@ -22,6 +22,7 @@ staff_records('staff_courses.php', in_str('action', 20, '', $_GET), [
         'crDAYS' => ['Length in days', 'number', 1, 3650],
         'crSTR' => $gain('Strength gained'), 'crAGIL' => $gain('Agility gained'), 'crGUARD' => $gain('Guard gained'), 'crLABOUR' => $gain('Labour gained'), 'crIQ' => $gain('IQ gained'),
     ],
+    'icon' => fn ($r) => ui_icon('cap', 30),
     'heads' => ['Cost', 'Days', 'Gains'],
     'cells' => fn ($r) => [money_formatter($r['crCOST']), number_format($r['crDAYS']), implode(', ', array_filter(array_map(fn ($c, $w) => $r[$c] > 0 ? '+' . number_format($r[$c]) . " {$w}" : '',
         ['crSTR', 'crAGIL', 'crGUARD', 'crLABOUR', 'crIQ'], ['strength', 'agility', 'guard', 'labour', 'IQ']))) ?: 'None'],

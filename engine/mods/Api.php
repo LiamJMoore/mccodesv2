@@ -464,13 +464,13 @@ function api_top(string $by, int $limit = 10): array
         return [];
     }
     if ($by === 'level') {
-        $rows = $db->all("SELECT `userid`, `username`, `level` AS `value` FROM `users` WHERE `user_level` = 1 ORDER BY `level` DESC, `exp` DESC, `userid` LIMIT {$limit}");
+        $rows = $db->all("SELECT `userid`, `username`, `level` AS `value` FROM `users` WHERE `user_level` = 1" . staff_off_boards('users') . " ORDER BY `level` DESC, `exp` DESC, `userid` LIMIT {$limit}");
     } elseif ($by === 'achievements') {
         $rows = $db->all("SELECT `u`.`userid`, `u`.`username`, COUNT(*) AS `value` FROM `v3_achievements` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid`
-                          WHERE `u`.`user_level` = 1 GROUP BY `u`.`userid`, `u`.`username` ORDER BY `value` DESC, `u`.`userid` LIMIT {$limit}");
+                          WHERE `u`.`user_level` = 1" . staff_off_boards('u') . " GROUP BY `u`.`userid`, `u`.`username` ORDER BY `value` DESC, `u`.`userid` LIMIT {$limit}");
     } else {
         $rows = $db->all("SELECT `u`.`userid`, `u`.`username`, `p`.`amount` AS `value` FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
-                          WHERE `p`.`stat` = ? AND `p`.`amount` > 0 AND `u`.`user_level` = 1 ORDER BY `p`.`amount` DESC, `u`.`userid` LIMIT {$limit}", [$by]);
+                          WHERE `p`.`stat` = ? AND `p`.`amount` > 0 AND `u`.`user_level` = 1" . staff_off_boards('u') . " ORDER BY `p`.`amount` DESC, `u`.`userid` LIMIT {$limit}", [$by]);
     }
     $out = [];
     foreach ($rows as $i => $r) {

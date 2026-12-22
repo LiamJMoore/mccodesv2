@@ -129,18 +129,18 @@ def face_off(s):
 def turns(srv, s, logins):
     print("Turns")
     fresh(20)
-    sql("UPDATE users SET hp = 9000, maxhp = 9000 WHERE userid IN (2, 3)")      # more than a lucky first punch can take, so nothing ends while we look
     pages = [x.get("/attack.php?ID=3")[2] for x in logins]
     out = together(logins, lambda x, i: post(x, 3, pages[i], "start"))
     check(one("SELECT COUNT(*) FROM v4_fights") == "1" and user(2)["energy"] == "6" and user(2)["attacking"] == "3" and sum("id='mv-strike'" in b for b in out) == len(logins),
           "eight logins starting the same fight at once: one fight, paid for once, and all of them are in it", (user(2), one("SELECT COUNT(*) FROM v4_fights")))
+    sql("UPDATE v4_fights SET pace = 0.05")            # damage follows a fighter's health, so only a slow fight is sure to outlast a run of lucky punches
     pages = [x.get("/attack.php?ID=3")[2] for x in logins]
     together(logins, lambda x, i: post(x, 3, pages[i], "turn", move="strike", slot="primary"))
     r = row()
     check(r["turn"] == "1" and len(json.loads(r["log"])) == 2, "the same turn from eight logins at once is played once", r)
     log = json.loads(r["log"])
     lost = [sum(b["damage"] for b in log if b["side"] == k) for k in "da"]
-    check([int(user(2)["hp"]), int(user(3)["hp"])] == [9000 - lost[0], 9000 - lost[1]] == [int(r["a_hp"]), int(r["d_hp"])], "both players' health is down by exactly what the log says", (lost, r))
+    check([int(user(2)["hp"]), int(user(3)["hp"])] == [1050 - lost[0], 1050 - lost[1]] == [int(r["a_hp"]), int(r["d_hp"])], "both players' health is down by exactly what the log says", (lost, r))
     page = pages[0]
     sess = logins[0]
     fight = field(page, "fight")
@@ -175,8 +175,8 @@ def turns(srv, s, logins):
     check(user(2)["exp"].startswith("5000"), "logging out in a fight costs nothing either")
     sess.login("player1", "playerpass1")
     # healing in the middle does not count
-    sql("UPDATE v4_fights SET a_hp = 900, pace = 0.1")
-    sql("UPDATE users SET hp = 9000 WHERE userid = 2")
+    sql("UPDATE v4_fights SET a_hp = 900")
+    sql("UPDATE users SET hp = 1050 WHERE userid = 2")
     was = 900
     post(sess, 3, sess.get("/attack.php?ID=3")[2], "turn", move="strike", slot="primary")
     check(int(row()["a_hp"]) <= was, "health regained half way through does not count until the fight is over", (was, row()["a_hp"]))
