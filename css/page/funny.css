@@ -1,0 +1,32 @@
+@charset "ISO-8859-1";
+/* Funny money: a green lamp in a cellar, a mauve note on cream, and six counters seen from the door. */
+.page h3+.outcome{margin-bottom:14px}.page form{margin:0}
+.cellar-view{margin:0 0 24px;border-radius:var(--r);overflow:hidden;background:#14181A}.cellar{display:block;width:100%;height:auto;min-height:210px}
+.wheel{transform-box:fill-box;transform-origin:center}.cellar:has(.wet) .wheel{animation:turn 9s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}.note{display:block;width:100%;height:auto}
+.press{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px 44px;margin:0 0 30px}
+.press h4,.town h4,.change h4,.begin h4{margin:0}.grade{margin:4px 0 12px;font:900 23px/1.15 var(--disp);color:var(--acc)}
+.about{margin:0}.about div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.about dt{color:var(--mute)}.about dd{margin:0;text-align:right;font-weight:600}
+.runs{border:0;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.runs.two{grid-template-columns:1fr 1fr}.runs legend{padding:0 0 6px;color:var(--mute)}
+.runs label,.tells label{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:center;min-height:44px;margin:0;padding:6px 12px;border-radius:var(--r2);background:var(--card2);color:var(--ink);font-weight:500;cursor:pointer}
+.runs input,.tells input{width:18px;height:18px;margin:0;accent-color:var(--acc)}.runs label:has(:checked),.tells label:has(:checked){box-shadow:inset 0 0 0 2px var(--acc)}
+.runs b{display:block}.runs small{display:block;color:var(--mute);font-size:14px;font-weight:400;line-height:1.3}.runs .shut{background:none;box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed}.runs .shut b{color:var(--mute)}.runs~button{margin-top:14px}
+/* two notes on a table, one of them wrong */
+.proof,.change{margin:0 0 32px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:26px 22px 16px;border-radius:var(--r);background:#24413A}
+.compare figure{margin:0}.compare figcaption{margin-top:10px;color:#DCE9DF;font-weight:600}.compare .note{border-radius:3px}
+.zones{position:relative}.zones label{position:absolute;margin:0;cursor:pointer;border-radius:4px}.zones label:hover{box-shadow:inset 0 0 0 2px #9C2F2A}
+form:has([value=founder]:checked) .z-founder,form:has([value=buttons]:checked) .z-buttons,form:has([value=bird]:checked) .z-bird,form:has([value=number]:checked) .z-number,form:has([value=moon]:checked) .z-moon,form:has([value=bridge]:checked) .z-bridge,form:has([value=lamps]:checked) .z-lamps,form:has([value=boat]:checked) .z-boat,form:has([value=clock]:checked) .z-clock,form:has([value=motto]:checked) .z-motto,form:has([value=seal]:checked) .z-seal,form:has([value=sign]:checked) .z-sign{box-shadow:0 0 0 3px #C2322B;border-radius:12px}
+.tells{border:0;margin:18px 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tells legend{padding:0 0 8px;font:900 21px var(--disp)}
+.stray{margin-top:16px}.stray+.stray{padding-top:20px;border-top:1px solid var(--line)}.stray>.note{max-width:520px}
+.begin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px 44px;margin:0 0 32px}
+.hands{list-style:none;margin:0;padding:0}.hands li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.hands b{font:900 21px/1.1 var(--disp)}.hands p{margin:3px 0;line-height:1.4}.hands small{color:var(--mute);font-size:14px}
+/* the street */
+.town>p{margin:6px 0 0;max-width:78ch}.tills{list-style:none;margin:18px 0 30px;padding:0}
+.tills li{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.till{display:block;width:100%;height:auto;border-radius:3px}.tills b{font:900 22px/1.1 var(--disp)}.tills .sign{margin:3px 0;font-size:17px;line-height:1.4}.tills small{color:var(--mute);font-size:14px}
+.sizes{display:grid;grid-template-columns:repeat(3,118px);gap:8px}.sizes button{display:block;padding:7px 12px;min-height:52px;text-align:left;line-height:1.2}.sizes small{display:block;font-weight:500}.been{margin:0;color:var(--mute);font-weight:600}
+.more{margin:0 0 20px}.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+@media(max-width:1100px){.tills li{grid-template-columns:120px minmax(0,1fr)}.sizes,.been{grid-column:2}}
+@media(max-width:800px){.press,.begin{grid-template-columns:minmax(0,1fr)}.compare{grid-template-columns:minmax(0,1fr);overflow-x:auto;padding:16px 14px 12px}.compare figure{width:560px}.compare figcaption{position:sticky;left:0;display:inline-block}.tells{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.tills li{grid-template-columns:84px minmax(0,1fr);gap:10px 14px;align-items:start}.sizes,.been{grid-column:1/-1}.sizes{grid-template-columns:repeat(3,minmax(0,1fr))}.runs{grid-template-columns:1fr}.runs.two{grid-template-columns:1fr}.cellar{height:210px}.acts>form{flex:1 1 auto}.acts button{width:100%}}
+@media(prefers-reduced-motion:reduce){.wheel{animation:none!important}}
