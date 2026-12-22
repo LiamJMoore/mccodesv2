@@ -28,7 +28,7 @@ def part(page, name):
 
 
 def main():
-    with Server() as srv:
+    with Server(int(os.environ.get("MCC_TEST_PORT", 18125))) as srv:
         def page():
             return Session(srv.base).get("/login.php")[2]
 

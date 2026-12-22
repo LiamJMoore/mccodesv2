@@ -414,7 +414,7 @@
         }
         timer = requestAnimationFrame(frame);
     }
-    function wake() { if (still) { draw(); } else if (!timer && !stopped) { timer = requestAnimationFrame(frame); } }
+    function wake() { if (!T) { return; } if (still) { draw(); } else if (!timer && !stopped) { timer = requestAnimationFrame(frame); } }
     function begin() {
         pictures();
         if (still) { t = 12; }
