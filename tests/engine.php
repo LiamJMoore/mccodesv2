@@ -1091,6 +1091,16 @@ foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . 
 $twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
 check($twice === [], 'no page declares a function the engine already has', array_map('array_keys', $twice));
 
+$seeds = [];               // two parts that make the same table, or start the same setting, quietly undo each other's work
+foreach (glob(dirname(__DIR__) . '/engine/schema/*.php') as $f) {
+    preg_match_all("/CREATE TABLE (?:IF NOT EXISTS )?`(\\w+)`|'(engine_\\w+?)\\\\?'/", file_get_contents($f), $m);
+    foreach (array_unique(array_filter(array_merge($m[1], $m[2]))) as $name) {
+        $seeds[$name][] = basename($f);
+    }
+}
+$twice = array_filter($seeds, fn (array $files): bool => count($files) > 1);
+check(count($seeds) > 60 && $twice === [], 'no two database steps make the same table or setting', $twice);
+
 $full = [];                // the map has nine plots in a district; the fifth city has the most places
 foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
     if (count($d['places']) > 9) {

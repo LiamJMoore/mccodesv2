@@ -50,7 +50,7 @@ return [
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
     'ALTER TABLE `users` ADD INDEX IF NOT EXISTS `v4_joined` (`signedup`)',
     $setting('engine_middle'),             // the level and stats of the middle active player, and when it was worked out
-    $setting('engine_ladder_week', date('o-\WW')),
+    $setting('engine_week_ladder', date('o-\WW')),
     $setting('engine_paper_week', date('o-\WW')),     // the first edition is next Monday's
     $setting('engine_year'),               // '' follows the calendar, 'off' stops it, 'lanterns:1790000000' runs one until that moment
     $setting('engine_year_said'),

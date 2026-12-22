@@ -199,8 +199,8 @@ function ladder_week_tick(array $ir): string
 {
     global $db, $set;
     $week = turf_week();
-    $was = (string)($set['engine_ladder_week'] ?? $week);
-    if ($was !== $week && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_ladder_week' AND `conf_value` = ?", [$week, $was]) === 1) {
+    $was = (string)($set['engine_week_ladder'] ?? $week);
+    if ($was !== $week && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_week_ladder' AND `conf_value` = ?", [$week, $was]) === 1) {
         foreach ($was === '' ? [] : ladder_winners($was) as $band => $r) {
             wire_post('level', (int)$r['userid'], 'had the best week in town among ' . lcfirst(ladder_band_name($band)));
         }

@@ -197,7 +197,7 @@ def ladders(srv, s):
     sql("UPDATE users SET level = 1 WHERE userid = 2")
     # a new week
     sql("UPDATE v4_week_ladder SET week = '2020-W01'")
-    sql("UPDATE settings SET conf_value = '2020-W01' WHERE conf_name = 'engine_ladder_week'")
+    sql("UPDATE settings SET conf_value = '2020-W01' WHERE conf_name = 'engine_week_ladder'")
     threads = [threading.Thread(target=lambda: Session.get(x, "/ladders.php")) for x in [login(srv, 1), login(srv, 2), login(srv, 3)]]
     [t.start() for t in threads]
     [t.join() for t in threads]
