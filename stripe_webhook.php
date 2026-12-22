@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: where Stripe tells the game a payment has gone through. Not a page for people.
+ * LMCodes: where Stripe tells the game a payment has gone through. Not a page for people.
  * Only a request signed with the webhook secret does anything. See engine/mods/Store.php.
  */
 $MCC_BOOT = 'public';

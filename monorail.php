@@ -60,7 +60,7 @@ if ($trip !== null) {
         echo "<p class='radio' role='status'>" . ui_icon('megaphone', 18) . '<span>' . e($trip['note']) . '</span></p>';
     }
     echo "<p>Nobody can touch you on the way, and the city waits until you get there. You can still <a href='trade.php?v=plan'>plan a run</a>, or read your <a href='mailbox.php'>mail</a>, your <a href='events.php'>events</a> and the <a href='forums.php'>forums</a>.</p>
-    <a class='btn ghost' href='monorail.php'>Check again</a></section>";
+    " . rush_button('travel', 0, $trip['left']) . "<a class='btn ghost' href='monorail.php'>Check again</a></section>";
     $h->endpage();
     exit;
 }

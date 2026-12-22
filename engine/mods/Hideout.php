@@ -366,7 +366,7 @@ function hide_stash(int $userid, int $amount, bool $in): ?string
         if ($f === null) {
             return 'You need a safe in the wall first.';
         }
-        $holds = MCC_HIDE_SAFE_HOLDS[min((int)$f['level'], hide_max_level($at['will']))];
+        $holds = intdiv(MCC_HIDE_SAFE_HOLDS[min((int)$f['level'], hide_max_level($at['will']))] * (100 + patron_extra($userid, 'safe')), 100);
         if ((int)$at['home']['stash'] + $amount > $holds) {
             return 'It holds ' . money_formatter($holds) . ' and no more.';
         }

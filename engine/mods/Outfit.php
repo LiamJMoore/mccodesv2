@@ -232,7 +232,7 @@ function outfit_hire(int $userid, int $place, ?int $now = null): array|string
         if ((int)$u['jail'] > 0 || (int)$u['hospital'] > 0) {
             return 'You cannot hire anyone from in here.';
         }
-        if (count($people) >= outfit_places((int)$u['level'])) {
+        if (count($people) >= outfit_places((int)$u['level']) + (outfit_places((int)$u['level']) > 0 ? patron_extra($userid, 'place') : 0)) {
             return $people ? 'You cannot keep more than ' . count($people) . ' at your level.' : 'Nobody will work for you before level ' . MCC_OUTFIT_LEVEL . '.';
         }
         // whoever has been hired today is remembered even if they have since left, so nobody is hired twice

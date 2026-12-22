@@ -95,7 +95,7 @@ if ($mine && $p['packed']) {
 }
 
 // ---- the garden, the safe and the bar have something to do in them
-$inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): string {
+$inside = function (string $k, array $f) use ($userid, $mine, $home, $p, $now, $form): string {
     if (!$mine) {
         return '';
     }
@@ -112,7 +112,7 @@ $inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): st
         $c = MCC_HIDE_CROPS[$g['crop']];
         if ($g['left'] > 0) {
             $h = intdiv($g['left'], 3600);
-            return "<p><b>{$c['name']}</b>, ready in <time data-left='{$g['left']}' data-reload>" . ($h > 0 ? $h . ':' : '') . sprintf($h > 0 ? '%02d:%02d' : '%d:%02d', intdiv($g['left'] % 3600, 60), $g['left'] % 60) . '</time></p>';
+            return "<p><b>{$c['name']}</b>, ready in <time data-left='{$g['left']}' data-reload>" . ($h > 0 ? $h . ':' : '') . sprintf($h > 0 ? '%02d:%02d' : '%d:%02d', intdiv($g['left'] % 3600, 60), $g['left'] % 60) . '</time></p>' . rush_button('garden', 0, $g['left']);
         }
         return $form('pick', '<button>Pick the ' . strtolower($c['name']) . ($g['cash'] > 0 ? ', ' . money_formatter($g['cash']) : ", +{$g['will']}% will") . '</button>')
             . '<small>' . ($g['wilted'] ? 'It has gone over, and is worth half.' : ($g['cash'] > 0 ? 'Today\'s price is ' . hide_market($g['crop'], $now) . '%. ' : '') . 'It keeps for three days.') . '</small>';
@@ -122,7 +122,7 @@ $inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): st
         return $wait > 0 ? "<p>Next drink in " . max(1, (int)ceil($wait / 3600)) . ' h</p>' : $form('pour', '<button>Pour one</button>');
     }
     if ($k === 'safe') {
-        $holds = MCC_HIDE_SAFE_HOLDS[$f['works']];
+        $holds = intdiv(MCC_HIDE_SAFE_HOLDS[$f['works']] * (100 + patron_extra($userid, 'safe')), 100);
         return '<p><b>' . money_formatter((int)$home['stash']) . '</b> of ' . money_formatter($holds) . "</p><span class='bar'><i style='--v:" . min(100, round((int)$home['stash'] / $holds * 100)) . "%'></i></span>"
             . $form('stash', "<label class='sr' for='stash'>Amount</label><input type='number' id='stash' name='amount' min='1' inputmode='numeric' placeholder='Amount' required /><button class='ghost' name='way' value='in'>Put in</button><button class='ghost' name='way' value='out'>Take out</button>", [], 'stash');
     }

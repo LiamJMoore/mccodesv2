@@ -100,7 +100,7 @@ if (once('is_staff', fn () => is_staff())) {
     echo '</div></div>';
 }
 if ($ir['donatordays']) {
-    echo ui_group('Donators', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
+    echo ui_group('Members', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
 }
 echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),

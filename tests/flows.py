@@ -406,6 +406,10 @@ def temple(srv):
           "ten logins buying a refill with crystals for one: one refill, and crystals never go below zero", (sum(out), balances(2)["crystals"]))
 
     sql("UPDATE users SET crystals = 10, money = 0 WHERE userid = 2")
+    s.get("/crystaltemple.php?spend=IQ2", {"crystals": "10", "verf": token(s, "/crystaltemple.php")})
+    check(balances(2)["crystals"] == 10, "crystals do not buy IQ unless the owner has set a rate")
+    sql("UPDATE settings SET conf_value = '5' WHERE conf_name = 'ct_iqpercrys'")
+    iq = 5
 
     def swap_iq(sess, prepare=False, prepared=None):
         if prepare:
@@ -1043,14 +1047,25 @@ def season(srv):
 def store(srv):
     print("Store (Stripe: Apple Pay, Google Pay, cards)")
     import hashlib, hmac, json, time
-    sql("DELETE FROM v3_payments")
+    for t in ("v4_orders", "v4_order_log", "v4_first_buys", "v4_store_calls", "v3_perks"):
+        sql(f"DELETE FROM {t}")
     sql("DELETE FROM events")
     sql("UPDATE users SET crystals = 0, donatordays = 0, new_events = 0")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/store.php")
-    check(body.count("class='store-pack'") == 4 and "Apple Pay" in body and "&pound;2.99" in body, "the store lists four packs with their prices")
-    s.get("/store.php?paid=1")
+    check(len(re.findall(r"href='store.php\?buy=\d+'", body)) >= 16 and all(f"&pound;{x}" in body for x in ("1.99", "49.99", "2.99", "24.99")), "the store lists its packs with their prices")
+
+    def order(good):
+        """press Pay: with keys Stripe does not take, the order is made and nothing is charged"""
+        _, _, page = s.get(f"/store.php?buy={good}")
+        till = page.split("class='till'")[-1]
+        post = {k: re.search(rf"name=['\"]{k}['\"] value=['\"]([^'\"]+)", till).group(1) for k in ("verf", "pence")}
+        got = s.get("/store.php", dict(post, do="order", buy=good, adult="1", now="1", pay="once"))
+        return got, sql("SELECT ref, pence FROM v4_orders ORDER BY id DESC LIMIT 1")[0]
+    (code, _, body), (ref, pence) = order(11)
+    check(code == 200 and "could not be opened" in body and "Nothing has been charged" in body, "with keys Stripe does not accept, the player is told nothing was charged")
+    s.get(f"/purchases.php?o={ref}")
     check(balances(2)["crystals"] == 0, "opening the thank-you address credits nothing")
 
     def hook(payload, secret="whsec_devonly", t=None, sign=True):
@@ -1064,29 +1079,29 @@ def store(srv):
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
 
-    event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_1", "payment_status": "paid", "payment_intent": "pi_1", "amount_total": 299, "currency": "gbp",
-                                                                      "metadata": {"userid": "2", "pack": "starter"}}}}
+    event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_1", "payment_status": "paid", "payment_intent": "pi_1", "amount_total": int(pence), "currency": "gbp",
+                                                                      "metadata": {"order": ref}}}}
     check(hook(event, sign=False)[0] == 400 and hook(event, secret="whsec_wrong")[0] == 400 and hook(event, t=int(time.time()) - 4000)[0] == 400 and balances(2)["crystals"] == 0,
           "a payment message that is unsigned, signed with the wrong secret, or old is refused and credits nothing")
     cheap = json.loads(json.dumps(event))
-    cheap["data"]["object"].update({"id": "cs_test_cheap", "metadata": {"userid": "2", "pack": "huge"}})
+    dear = order(5)[1][0]
+    cheap["data"]["object"].update({"id": "cs_test_cheap", "metadata": {"order": dear}})
     check(hook(cheap) == (200, "mismatch") and balances(2)["crystals"] == 0, "paying the small price for the big pack credits nothing")
     results = []
     threads = [threading.Thread(target=lambda: results.append(hook(event))) for _ in range(8)]
     [t.start() for t in threads]
     [t.join() for t in threads]
     answers = sorted(r[1] for r in results)
-    check(answers.count("credited") == 1 and answers.count("already") == 7 and balances(2)["crystals"] == 100 and one("SELECT donatordays FROM users WHERE userid = 2") == "30",
+    check(answers.count("credited") == 1 and answers.count("already") == 7 and balances(2)["crystals"] == 50 + 30 and one("SELECT donatordays FROM users WHERE userid = 2") == "30",
           "the same payment delivered eight times at once is credited once", answers)
-    _, _, body = s.get("/store.php")
-    check("Your purchases" in body and "Starter pack" in body and "Delivered" in body, "the purchase shows in the player's history")
-    (code, _, body), _ = s.form("/store.php", {"pack": "starter"})
-    check(code == 200 and "could not be opened" in body and "Nothing has been charged" in body, "with keys Stripe does not accept, the player is told nothing was charged")
+    _, _, body = s.get("/purchases.php")
+    check("Your purchases" in body and "Insider" in body and "Delivered" in body, "the purchase shows in the player's history")
     staff = Session(srv.base)
     staff.login("admin", "adminpass1")
     _, _, body = staff.get("/staff_dashboard.php")
-    check("Store, 30 days" in body and "2.99" in body, "the staff dashboard shows the takings")
-    sql("DELETE FROM v3_payments")
+    check("Store, 30 days" in body and "5.99" in body, "the staff dashboard shows the takings")
+    for t in ("v4_orders", "v4_order_log", "v4_first_buys", "v4_store_calls", "v3_perks"):
+        sql(f"DELETE FROM {t}")
     sql("DELETE FROM events")
     sql("UPDATE users SET crystals = 10, donatordays = 0, new_events = 0")
 
@@ -1096,20 +1111,22 @@ def crystalshop(srv):
     for t in ("v3_perks", "v3_perk_uses", "v3_missions"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET crystals = 8, brave = 0, maxbrave = 5 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php")
+    # the shop's own form: a player who is short is offered crystals too, and closing that has a token of another kind
+    mine = r"action='crystalshop\.php'.*?name='verf' value='([^']+)'"
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php", token_re=mine)
     check(sum("<b>Done.</b>" in x for x in out) == 1 and balances(2)["crystals"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "eight logins buying one refill at once: bought once", balances(2)["crystals"])
     sql("UPDATE users SET crystals = 60 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0 and one("SELECT value FROM v3_perks WHERE userid = 2 AND perk = 'name_colour'") == "#FBBF24", "eight logins buying a name colour at once: paid for once", balances(2)["crystals"])
     sql("UPDATE users SET crystals = 50 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "badge", "what": "shark"}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "badge", "what": "shark"}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0, "eight logins buying a badge at once: paid for once", balances(2)["crystals"])
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/viewuser.php?u=2")
     check("color:#FBBF24" in body and ">Shark</span>" in body, "the profile shows the name in its colour with the badge")
     sql("UPDATE users SET crystals = 15 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "mission", "what": ""}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "mission", "what": ""}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0 and one("SELECT COUNT(*) FROM v3_missions WHERE userid = 2") == "4", "eight logins adding an extra mission at once: one is added and paid for")
     for t in ("v3_perks", "v3_perk_uses", "v3_missions"):
         sql(f"DELETE FROM {t}")
@@ -1436,7 +1453,7 @@ def lists(srv):
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/friendslist.php")
-    check("donators only" in body, "the friends list is still a donator feature")
+    check("members only" in body, "the friends list is still a member feature")
     sql("UPDATE users SET donatordays = 10 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "add", "who": "3", "comment": "<i>pal</i>"}, token_path="/friendslist.php")
     check(sum("<b>Added.</b>" in x for x in out) == 1 and one("SELECT COUNT(*) FROM friendslist") == "1" and one("SELECT friend_count FROM users WHERE userid = 3") == "1", "six logins adding the same friend at once: listed once, counted once")

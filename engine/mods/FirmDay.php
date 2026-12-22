@@ -92,7 +92,7 @@ function firm_store_room(array $f, bool $makes = false): int
     if ($good === null) {
         return 0;
     }
-    return max(10, firm_goods_for($good, firm_gross($f) * ($makes ? 1 : $k['uses'][1]) * MCC_FIRM_STORE_DAYS * (1 + 0.5 * firm_fit($f, 'store'))));
+    return max(10, firm_goods_for($good, firm_gross($f) * ($makes ? 1 : $k['uses'][1]) * MCC_FIRM_STORE_DAYS * (1 + 0.5 * firm_fit($f, 'store')) * (100 + ($makes ? 0 : patron_extra((int)($f['owner'] ?? 0), 'till'))) / 100));
 }
 
 /** Take a cost from the till, as far as it goes. */

@@ -109,7 +109,7 @@ function contact_page(string $list, array $ir): void
     $page = $L['page'];
     echo '<h3>' . e($L['title']) . "</h3><p class='lede'>{$W['lede']}</p>";
     if ($L['donator'] && (int)$ir['donatordays'] === 0) {
-        echo talk_empty('lock', 'For donators only', "This list is for donators only. <a href='contactlist.php'>Mail contacts</a> are open to everybody.");
+        echo talk_empty('lock', 'For members only', "This list is for members only. <a href='store.php#members'>The club</a> has the terms. <a href='contactlist.php'>Mail contacts</a> are open to everybody.");
         return;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {

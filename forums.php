@@ -218,7 +218,7 @@ function fm_post(array $p, int $n, array $t, array $f, bool $may_post): string
         $own = (string)$p['forums_avatar'] !== '' ? safe_url((string)$p['forums_avatar']) : '';
         $face = str_starts_with($own, 'https://') ? "<img class='face' src='{$own}' width='64' height='64' alt='' loading='lazy' referrerpolicy='no-referrer' />" : art_face_img((int)$p['userid'], 64);
         $who = "<aside>{$face}<div><b><a href='viewuser.php?u={$p['userid']}'>" . e($p['username']) . '</a></b><small>Level ' . (int)$p['level'] . '</small><small>' . forum_rank_name((int)$p['posts']) . '</small>'
-            . ((int)$p['donatordays'] > 0 ? "<span class='tag gold'>Donator</span>" : '') . ((int)$p['laston'] >= time() - 900 ? "<span class='fm-on'>Here now</span>" : '') . '</div></aside>';
+            . ((int)$p['donatordays'] > 0 ? "<span class='tag gold'>Member</span>" : '') . ((int)$p['laston'] >= time() - 900 ? "<span class='fm-on'>Here now</span>" : '') . '</div></aside>';
     } else {
         $who = "<aside><div><b>" . forum_text($p['fp_poster_name']) . '</b><small>Left the city</small></div></aside>';
     }

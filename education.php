@@ -38,7 +38,7 @@ if ($now !== null) {
             echo '<i' . ($i <= $total - $left ? " class='gone'" : '') . "><span>{$i}</span></i>";
         }
     }
-    echo '</div></section>';
+    echo '</div>' . rush_button('course', 0, $left * MCC_RUSH_COURSE_DAY) . '</section>';
 } elseif ((int)$ir['course'] > 0) {
     echo "<p class='lede'>The course you were on has been withdrawn. You will be free to start another within " . $days(max(1, (int)$ir['cdays'])) . '.</p>';
 }

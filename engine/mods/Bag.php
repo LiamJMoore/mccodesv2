@@ -20,7 +20,7 @@ const MCC_EFFECT_BARS = ['energy' => 'energy', 'will' => 'will', 'brave' => 'bra
 const MCC_EFFECT_STATS = ['strength' => 'strength', 'agility' => 'agility', 'guard' => 'guard', 'labour' => 'labour', 'IQ' => 'IQ'];
 const MCC_EFFECT_OTHERS = ['money' => 'money', 'crystals' => 'crystals', 'cybermoney' => 'cyber bank money', 'bankmoney' => 'bank money', 'exp' => 'EXP', 'crimexp' => 'crime EXP',
     'hospital' => 'minutes in hospital', 'jail' => 'minutes in jail', 'maxenergy' => 'top energy', 'maxwill' => 'top will', 'maxbrave' => 'top brave', 'maxhp' => 'top health',
-    'donatordays' => 'donator days', 'cdays' => 'days of your course', 'mailban' => 'days of mail ban', 'fedjail' => 'federal jail'];
+    'donatordays' => 'days of membership', 'cdays' => 'days of your course', 'mailban' => 'days of mail ban', 'fedjail' => 'federal jail'];
 /** Which of them the outcome card has a chip for. */
 const MCC_EFFECT_CHIPS = ['energy' => 'energy', 'will' => 'will', 'brave' => 'brave', 'hp' => 'hp', 'strength' => 'strength', 'agility' => 'agility', 'guard' => 'guard',
     'labour' => 'labour', 'IQ' => 'iq', 'money' => 'money', 'crystals' => 'crystals', 'exp' => 'exp', 'hospital' => 'hospital', 'jail' => 'jail'];
@@ -142,6 +142,8 @@ function item_use(int $userid, int $inv_id): string
                 $db->run("UPDATE `{$table}` SET `{$stat}` = GREATEST(`{$stat}` - ?, LEAST(`{$stat}`, 0)) WHERE `userid` = ?", [$by, $userid]);
             } elseif ($bar) {
                 $db->run("UPDATE `users` SET `{$stat}` = LEAST(GREATEST(`{$stat}`, `max{$stat}`), `{$stat}` + ?) WHERE `userid` = ?", [$by, $userid]);
+            } elseif ($stat === 'donatordays') {
+                member_add($userid, 1, (int)$by);          // days as a Regular, changed into the tier the player holds
             } else {
                 $db->run("UPDATE `{$table}` SET `{$stat}` = `{$stat}` + ? WHERE `userid` = ?" . (in_array($stat, ['bankmoney', 'cybermoney'], true) ? " AND `{$stat}` >= 0" : ''), [$by, $userid]);
             }

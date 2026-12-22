@@ -146,7 +146,7 @@ function people_row(array $r, string $under, string $right = '', string $before 
 {
     $id = (int)$r['userid'];
     $tag = trim((string)($r['gangPREF'] ?? '')) !== '' ? "<small class='pp-gang'>" . gang_show($r['gangPREF']) . '</small> ' : '';
-    $don = (int)($r['donatordays'] ?? 0) > 0 ? " <span class='tag gold'>Donator</span>" : '';
+    $don = (int)($r['donatordays'] ?? 0) > 0 ? " <span class='tag gold'>Member</span>" : '';
     return '<li' . ($me ? " class='me'" : '') . ">{$before}<a class='pp-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 44) . "</a><div class='pp-who'>{$tag}<a href='viewuser.php?u={$id}'>"
         . people_name($id, (string)$r['username']) . '</a>' . ($me ? " <span class='tag'>You</span>" : '') . "{$don}<small>{$under}</small></div>" . ($right !== '' ? "<div class='pp-right'>{$right}</div>" : '') . '</li>';
 }

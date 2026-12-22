@@ -7,6 +7,6 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-// PayPal calls this page when somebody pays for will potions. See engine/mods/Paypal.php.
+// The address will potions once used. PayPal may still send news of an old payment here. See engine/mods/Paypal.php.
 require_once('globals_nonauth.php');
-paypal_answer('WP');
+paypal_answer();
