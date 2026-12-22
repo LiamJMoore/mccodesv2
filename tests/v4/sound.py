@@ -65,7 +65,7 @@ def pages(srv):
 
 def server_side():
     out = php("""
-        $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $n = $db->num_queries; $wet = 0; $odd = [];
+        $set['engine_weather'] = ''; $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $n = $db->num_queries; $wet = 0; $odd = [];
         for ($i = 0; $i < 800; $i++) { $f = sound_facts($ir, 1800000000 + $i * 10800); $wet += $f['rain'] > 0 ? 1 : 0; }
         $same = sound_facts($ir, 1800000100) == ['secs' => sound_facts($ir, 1800000100)['secs']] + sound_facts(['userid' => 3] + $ir, 1800000000);
         $q = $db->num_queries - $n;
@@ -86,7 +86,7 @@ def server_side():
 
 def sky_agrees():
     return php("""
-        $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $bad = 0;
+        $set['engine_weather'] = ''; $ir = $db->row('SELECT * FROM users WHERE userid = 2'); $bad = 0;
         for ($i = 0; $i < 200; $i++) { $t = 1800000000 + $i * 10800; $as = weather_at((int)$ir['location'], $t)['as']; $bad += (sound_facts($ir, $t)['rain'] > 0) === in_array($as, ['rain', 'storm'], true) ? 0 : 1; }
         echo $bad;""").splitlines()[-1] == "0"
 
