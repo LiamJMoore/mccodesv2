@@ -150,6 +150,7 @@ def tabs(srv):
     print("Every room, and what it costs to look")
     boss, member = login(srv, "player1"), login(srv, "player2")
     boss.get(GANG + "log")                          # the first look of the week, by anybody in the city, also draws the ladder
+    member.get("/index.php")                        # and somebody's first page ever tells the city they have arrived
     for who, s in (("president", boss), ("vice-president", member)):
         for t in TABS:
             code, _, body = s.get(GANG + t)

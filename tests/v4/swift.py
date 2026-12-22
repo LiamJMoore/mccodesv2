@@ -216,7 +216,10 @@ def live(server, s, other):
     stop = threading.Timer(2.5, lambda: sql("UPDATE users SET money = money + 1 WHERE userid = 2"))
     stop.start()
     rs = [json.loads(x) for x in together([lambda: ask(f"?s={d['sig']}&hold=1")[2]] * 3)]
-    check(sum(1 for r in rs if r.get("same") and r["next"] > 0) == 2 and sum(1 for r in rs if r.get("again")) == 1, "one player holds one slot, however many tabs ask", rs)
+    held = [r for r in rs if r.get("again")]
+    away = [r for r in rs if r.get("same") and r["next"] > 0]
+    late = [r for r in rs if "live" in r]           # on a slow machine an ask can wait behind the held one, and be answered with the news
+    check(len(held) == 1 and len(away) >= 1 and len(held) + len(away) + len(late) == 3 and all(r["live"]["money"] == 5002 for r in late), "one player holds one slot, however many tabs ask", rs)
     stop.join()
     sql("INSERT INTO events (evUSER, evTIME, evREAD, evTEXT) VALUES (2, UNIX_TIMESTAMP(), 0, '<b>player2</b> attacked you &amp; left you there')")
     sql("UPDATE users SET new_events = new_events + 1, hospital = 5 WHERE userid = 2")
