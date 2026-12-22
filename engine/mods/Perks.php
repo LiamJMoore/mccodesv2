@@ -53,6 +53,9 @@ function perks_of(int $userid, array $also = []): array
 /** A player's name as it should be shown: in their colour if they have one, with their badge if they show one. */
 function perk_name(int $userid, string $username): string
 {
+    if (($worn = staff_name($userid, e($username))) !== null) {
+        return $worn;                      // staff wear their rank's colour and tag, which no perk can copy (engine/mods/StaffRanks.php)
+    }
     $p = perks_of($userid);
     $name = e($username);
     $colour = $p['name_colour'] ?? '';

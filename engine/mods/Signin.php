@@ -70,7 +70,10 @@ function account_name_problem(string $name): string
     if (strlen($name) < 3 || strlen($name) > 31) {
         return 'A name is 3 to 31 characters long.';
     }
-    return preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name) ? '' : 'A name holds letters, numbers, underscores and single spaces.';
+    if (!preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name)) {
+        return 'A name holds letters, numbers, underscores and single spaces.';
+    }
+    return staff_name_taken($name);          // nobody signs up as "Adm1n" (engine/mods/StaffRanks.php)
 }
 
 /**
@@ -83,7 +86,7 @@ function account_create(string $name, string $password, string $email, string $g
     global $db;
     $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 255);
     $hash = encode_password($password);
-    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return 'The desk is busy. Try again in a moment.';
     }
     try {
@@ -117,6 +120,6 @@ function account_create(string $name, string $password, string $email, string $g
             return $id;
         });
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }

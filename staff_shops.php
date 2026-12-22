@@ -82,6 +82,7 @@ staff_records('staff_shops.php', $action, [
     'one' => 'shop', 'title' => 'Shops', 'table' => 'shops', 'key' => 'shopID', 'name' => 'shopNAME', 'order' => '`shopLOCATION`, `shopNAME`',
     'add' => 'newshop', 'edit' => 'editshop', 'delete' => 'delshop',
     'fields' => ['shopNAME' => ['Name', 'text'], 'shopDESCRIPTION' => ['Description', 'textarea'], 'shopLOCATION' => ['City', 'select', $cities]],
+    'icon' => fn ($r) => ui_icon('cart', 30),
     'heads' => ['City', 'Description'],
     'cells' => fn ($r) => [e($cities[$r['shopLOCATION']] ?? 'Nowhere'), e($r['shopDESCRIPTION'])],
     'below' => fn ($r) => "<p><a href='staff_shops.php?action=newstock&amp;shop={$r['shopID']}'>What it sells</a></p>",

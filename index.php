@@ -47,8 +47,16 @@ if ($todo) {
     }
     echo '</nav>';
 }
-foreach ([$slot('guide_home', [$ir]), $slot('living_home', [$ir]), $slot('happening_html'), $slot('story_home', [$ir]), $slot('wanted_home')] as $block) {
-    echo $block !== '' ? "<div class='home-slot'>{$block}</div>" : '';
+$shown = 0;
+foreach (['guide_home' => [$ir], 'story_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+    if ($shown === 3) {
+        break;                              // three things to look at are plenty; what is left does not even ask the database
+    }
+    $block = $slot($fn, $with);
+    if ($block !== '') {
+        $shown++;
+        echo "<div class='home-slot'>{$block}</div>";
+    }
 }
 
 // ---- today

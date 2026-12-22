@@ -459,7 +459,7 @@ function rig_chart(int $firm): array
         FROM `v4_firm_plots` AS `p` LEFT JOIN `v4_firm_bids` AS `b` ON `b`.`plot` = `p`.`id` AND `b`.`firm` = ? LEFT JOIN `v4_firm_surveys` AS `s` ON `s`.`plot` = `p`.`id` AND `s`.`firm` = ?
         WHERE `p`.`state` = 'open' OR (`p`.`firm` = ? AND `p`.`state` = 'leased') ORDER BY `p`.`spot`, `p`.`id`", [$firm, $firm, $firm]);
     $rows = $ask();
-    if (count(array_filter($rows, fn (array $r): bool => $r['state'] === 'open')) < MCC_RIG_PLOTS && (int)$db->value("SELECT GET_LOCK('mcc_firm_sea', 5)") === 1) {
+    if (count(array_filter($rows, fn (array $r): bool => $r['state'] === 'open')) < MCC_RIG_PLOTS && (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_firm_sea', '_', LEFT(MD5(DATABASE()), 16)), 5)") === 1) {
         $open = array_column($db->all("SELECT `spot` FROM `v4_firm_plots` WHERE `state` IN ('open', 'leased')"), 'spot');
         $free = array_diff(range(0, 27), array_map('intval', $open));
         shuffle($free);
@@ -472,7 +472,7 @@ function rig_chart(int $firm): array
         if ($new) {
             $db->run('INSERT INTO `v4_firm_plots` (`spot`, `name`, `size`, `pressure`, `depth`, `word`) VALUES ' . implode(', ', array_fill(0, $missing, '(?, ?, ?, ?, ?, ?)')), $new);
         }
-        $db->value("SELECT RELEASE_LOCK('mcc_firm_sea')");
+        $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_firm_sea', '_', LEFT(MD5(DATABASE()), 16)))");
         $rows = $ask();
     }
     return $rows;
@@ -667,6 +667,7 @@ function rig_tell(array $f, array $wire): void
         wire_post($kind, (int)$f['owner'], $text, $f['city']);
         if (str_contains($text, 'struck oil') || str_contains($text, 'gusher')) {
             progress_add((int)$f['owner'], 'wells');
+            living_deed((int)$f['owner'], 'drill', 3);
         }
     }
 }

@@ -235,7 +235,7 @@ def prices(p1, srv):
     sql("DELETE FROM v4_market")
     sql("INSERT INTO v4_market (city, good, push, at) VALUES (1, 'food', 0.25, UNIX_TIMESTAMP()), (1, 'medicine', 0.25, UNIX_TIMESTAMP()), (1, 'arms', 0.25, UNIX_TIMESTAMP())")
     _, _, page = p1.get("/shops.php?shop=1")
-    offers = re.findall(r"itembuy\.php\?ID=(\d+)' method='post'>\s*<input type='hidden' name='verf' value='([^']+)' />\s*<input type='hidden' name='quoted' value='(\d+)'", page)
+    offers = re.findall(r"itembuy\.php\?ID=(\d+)' method='post'[^>]*>\s*<input type='hidden' name='verf' value='([^']+)' />\s*<input type='hidden' name='quoted' value='(\d+)'", page)
     moved = [(i, t, int(q)) for i, t, q in offers if int(q) > num(f"SELECT itmbuyprice FROM items JOIN shopitems ON sitemITEMID = itmid WHERE sitemID = {i}")]
     check(bool(moved) and "dearer</a>" in page and "#why" in page, "a shop charges what the city makes of it, with the reason one tap away", offers)
     if moved:

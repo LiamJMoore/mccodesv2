@@ -387,10 +387,10 @@ check(str_contains($bell, ">2</b>") && !str_contains($bell, '<script>') && !str_
 check(notify_ago(100, 130) === 'just now' && notify_ago(0, 3600 * 5) === '5h' && notify_ago(0, 86400 * 3) === '3d' && strlen(notify_plain(str_repeat('word ', 100))) <= 110, 'times and long texts are shortened');
 
 // the player API
-$db->exec('DELETE FROM `v3_api_keys`');
+$db->exec('DELETE FROM `v4_api_keys`');
 $key = api_key_create(2);
-check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v3_api_keys` WHERE `key_hash` = ?', [$key]) === 0
-    && $db->value('SELECT `key_hash` FROM `v3_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
+check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v4_api_keys` WHERE `key_hash` = ?', [$key]) === 0
+    && $db->value('SELECT `key_hash` FROM `v4_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
 check(api_key_use($key, 6000) === 2 && api_key_use('nope') === 0 && api_key_use(str_repeat('a', 40)) === 0 && (int)api_key_info(2)['calls'] === 1, 'a key identifies its player; anything else identifies nobody');
 $used = 1;
 for ($i = 0; $i < MCC_API_PER_MINUTE + 5; $i++) {
@@ -1090,6 +1090,26 @@ foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . 
 }
 $twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
 check($twice === [], 'no page declares a function the engine already has', array_map('array_keys', $twice));
+
+$seeds = [];               // two parts that make the same table, or start the same setting, quietly undo each other's work
+foreach (glob(dirname(__DIR__) . '/engine/schema/*.php') as $f) {
+    preg_match_all("/CREATE TABLE (?:IF NOT EXISTS )?`(\\w+)`|'(engine_\\w+?)\\\\?'/", file_get_contents($f), $m);
+    foreach (array_unique(array_filter(array_merge($m[1], $m[2]))) as $name) {
+        $seeds[$name][] = basename($f);
+    }
+}
+$twice = array_filter($seeds, fn (array $files): bool => count($files) > 1);
+check(count($seeds) > 60 && $twice === [], 'no two database steps make the same table or setting', $twice);
+
+$bare = [];                // MySQL's named locks are shared by the whole server: without the database in the name, two games on one server hold each other up
+foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/{engine,engine/mods,engine/world,crons,lib,class}/*.php', GLOB_BRACE)) as $f) {
+    foreach (preg_grep('/(GET|RELEASE)_LOCK\(/', file($f)) as $n => $line) {
+        if (!str_contains($line, 'MD5(DATABASE())')) {
+            $bare[] = basename($f) . ':' . ($n + 1);
+        }
+    }
+}
+check($bare === [], 'every named lock belongs to this game alone', $bare);
 
 $full = [];                // the map has nine plots in a district; the fifth city has the most places
 foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
