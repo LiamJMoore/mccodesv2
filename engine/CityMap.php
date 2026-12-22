@@ -129,7 +129,7 @@ function city_places(array $ir): array
         'back' => ['Back Streets', [
             'criminal.php' => ['mask', 'Crimes', 'Spend brave, earn cash and experience.', 'tenement'],
             'heist.php' => ['vault', 'Heists', 'Get a crew together for a bigger job.', 'hideout'],
-            'score.php' => ['vault', 'The Big Scores', 'Jobs that take a week to plan.', 'office'],
+            'score.php' => ['vault', 'Big Scores', 'One place, one night, days of planning.', 'office'],
             'bounties.php' => ['crosshair', 'Hitlist', 'Players with a price on their head.', 'billboard'],
             'hunter.php' => ['eye', 'The Agency', 'Find people who do not want finding.', 'office'],
             'wanted.php' => ['crosshair', 'Most Wanted', 'The ones the whole city is after.', 'billboard'],
@@ -142,10 +142,10 @@ function city_places(array $ir): array
             'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
             'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
             'souls.php' => ['chat', 'People You Know', 'Who is about, and what they think of you.', 'club'],
-            'residents.php' => ['users', 'The Lodging House', 'See who is up, and who has work.', 'tenement'],
+            'residents.php' => ['users', 'Lodging House', 'See who is up, and who has work.', 'tenement'],
             'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
             'secrets.php' => ['book', 'Your Notebook', 'Things you have noticed.', 'tenement'],
-            'mastery.php' => ['medal', 'Book of Masters', 'What you have done enough of to be known for.', 'school'],
+            'mastery.php' => ['medal', 'The Masters', 'What you have done enough of to be known for.', 'school'],
             'works.php' => ['hammer', 'Great Works', 'What the city is building together.', 'factory'],
         ]],
         'square' => ['Courthouse Square', [
@@ -154,7 +154,7 @@ function city_places(array $ir): array
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
             'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
-            'crisis.php' => ['alert', 'Control Room', 'When something is coming for the whole city.', 'tower'],
+            'crisis.php' => ['alert', 'Control Room', 'When the whole city is in trouble.', 'tower'],
         ]],
         'fields' => ['The Fields', [
             'track.php' => ['trophy', 'The Races', 'Dogs and horses. Own one, or back one.', 'stalls'],

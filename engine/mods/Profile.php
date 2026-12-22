@@ -54,7 +54,7 @@ function profile_card(array $r): string
         $out .= count($earned) > 8 ? "<a href='achievements.php?u={$id}'>all " . count($earned) . '</a>' : '';
         $out .= '</div>';
     }
-    return $out;
+    return $out . (function_exists('saga_profile') ? saga_profile($id) : '');
 }
 
 /** Leave a comment on a profile. Null when left, or why not. Stored as plain text. */

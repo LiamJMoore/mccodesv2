@@ -1357,10 +1357,11 @@ fight_listen(function (array $winner, array $loser): ?string {
 });
 
 /** The skyline asks this on every page; the jobs run when they are due. It never has a line of its own to add. */
-$GLOBALS['mcc_scene_notes'][] = function (array $ir): string {
+$GLOBALS['mcc_scene_notes'] ??= [];
+array_unshift($GLOBALS['mcc_scene_notes'], function (array $ir): string {
     global $set;
     if (isset($set['engine_rackets_due']) && time() >= (int)$set['engine_rackets_due']) {
         racket_tick();
     }
     return '';
-};
+});

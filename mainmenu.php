@@ -30,7 +30,7 @@ echo ui_group('You', [
     $in_jail && !$in_hosp ? ui_link('jail.php', 'bars', 'Jail', $jc, true) : '',
     $free ? ui_link('explore.php', 'compass', 'Explore') : '',
     ui_if('story.php', fn () => ui_link('story.php', 'book', 'Story')),
-    ui_if('saga.php', fn () => ui_link('saga.php', 'book', 'The Long Story')),
+    ui_if('saga.php', fn () => ui_link('saga.php', 'book', 'The Fourth Column')),
     ui_if('skills.php', fn () => ui_link('skills.php', 'tree', 'Skills')),
     ui_link('events.php', 'bell', 'Events', (int) $ir['new_events'], $ir['new_events'] > 0),
     ui_link('mailbox.php', 'mail', 'Mailbox', (int) $ir['new_mail'], $ir['new_mail'] > 0),
