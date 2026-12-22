@@ -163,7 +163,7 @@ def people(srv, s):
 
     if r:
         check(r["m"][0] == 1000000 and r["h"] == 45 and r["m"][1] == r["m"][2], "a target loses 45 minutes and not a cent, and the killer gets the price", r)
-        check("player3" not in r["ev"] and "player1" not in r["ev"] and "player3" not in json.dumps(r["wire"]) and r["found"] == 1, "neither the target nor the news learns who, and the target has the first clue", (r["ev"], r["wire"]))
+        check("player3" not in r["ev"] and "player1" not in r["ev"] and "player3" not in json.dumps(r["wire"]) and r["found"] == 2, "neither the target nor the news learns who, and the target has the first clue of both jobs", (r["ev"], r["wire"]))
         check(r["week"], "nobody can be sent after them again this week")
 
     r = php("$o=[];$db->exec('DELETE FROM v4_nw_jobs');$db->exec('UPDATE users SET money=1000000,hospital=0');$be(2);nw_hire(2,3,'plain');$h=(int)$db->value('SELECT held FROM v4_nw_jobs');nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$db->exec('UPDATE v4_nw_players SET work_at=0');$be(4);nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$be(3);$o['buy']=nw_care(3,'buy');$o['twice']=nw_care(3,'buy');"
@@ -177,7 +177,7 @@ def people(srv, s):
 
 def wall(srv, s):
     fresh()
-    r = php("$db->exec('UPDATE users SET level=level');$ids=array_column($db->all('SELECT userid FROM users WHERE user_level=0 ORDER BY userid LIMIT 14'),'userid');foreach($ids as $i)$db->exec('INSERT IGNORE INTO v4_residents (userid,state,due) VALUES (?,1,4000000000)',[$i]);for($i=0;$i<4;$i++)nw_tick();$bad=[];$left=[];foreach($db->all('SELECT id FROM v4_nw_names') as $x){$n=nw_name((int)$x['id']);$f=array_map('nw_face',$n['lineup']);$me=array_values(array_filter($f,fn($p)=>$p['id']===$n['userid']))[0];"
+    r = php("for($i=0;$i<4;$i++)nw_tick();$bad=[];$left=[];foreach($db->all('SELECT id FROM v4_nw_names') as $x){$n=nw_name((int)$x['id']);$f=array_map('nw_face',$n['lineup']);$me=array_values(array_filter($f,fn($p)=>$p['id']===$n['userid']))[0];"
             "$c=$db->all('SELECT kind,val,COUNT(*) AS n FROM v4_nw_clues WHERE name_id=? GROUP BY kind,val',[$n['id']]);foreach($c as $k){if(!nw_fits($k['kind'],$k['val'],$me)||(int)$k['n']>1)$bad[]=$k;}for($i=0;$i<9;$i++)nw_leave($n,1,2,'road',time());$c=$db->all('SELECT kind,val FROM v4_nw_clues WHERE name_id=?',[$n['id']]);$left[]=count(array_filter($f,function($p)use($c){foreach($c as $k)if(!nw_fits($k['kind'],$k['val'],$p))return false;return true;}));}return [$bad,$left];")
     check(r[0] == [] and len(r[1]) == 4, "residents wear four names, and everything they leave behind is true and new", r)
     check(max(r[1]) <= 2, "with enough jobs behind it a name comes down to one face, or two", r[1])
@@ -312,7 +312,8 @@ def films(srv, s):
 
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8905))) as srv:
-        php("return 1;")
+        check("too few people" in str(php("$ir['level']=20;return count(nw_lineup(2))<MCC_NW_WALL_MIN?nw_put_on(2,nw_deal(2,0)[0],1,1,0):'too few people';")), "nobody goes by a name in a city with nobody to hide among")
+        php("for($i=(int)$db->value('SELECT COUNT(*) FROM v4_residents WHERE state=1');$i<30;$i++)resident_arrive($i);$db->exec('UPDATE v4_residents SET due=4000000000');return 1;")
         sql("UPDATE users SET jail = 0, hospital = 0")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
         sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'use_timestamps_over_crons'")

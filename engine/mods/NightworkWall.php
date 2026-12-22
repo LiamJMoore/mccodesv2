@@ -12,6 +12,7 @@ declare(strict_types=1);
  * Saying a name costs a stake that is lost if it is wrong, and then a day's wait. Said right, the name is finished for good.
  */
 const MCC_NW_WALL = 24;                    // faces on a wall
+const MCC_NW_WALL_MIN = 12;                // with fewer than this in the whole city there is nobody to hide among, and no names
 const MCC_NW_STAKE = 2;                    // percent of the speaker's day, lost if they are wrong
 const MCC_NW_SAY_AGAIN = 86400;            // after a wrong name
 const MCC_NW_REWARD = 6;                   // percent of the speaker's day for the right name...

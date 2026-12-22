@@ -129,6 +129,9 @@ function nw_put_on(int $userid, string $name, int $card, int $mark, int $deal): 
         return 'Somebody else goes by that already. Pick again.';
     }
     $lineup = nw_lineup($userid);
+    if (count($lineup) < MCC_NW_WALL_MIN) {
+        return 'There are too few people in this city to hide among. Come back when more have moved in.';
+    }
     return $db->transaction(function () use ($db, $userid, $name, $card, $mark, $lineup): ?string {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $me = nw_me($userid, true);
@@ -764,8 +767,7 @@ function nw_tick(?int $now = null): void
 {
     global $db;
     $now ??= time();
-    $lock = "CONCAT('mcc_nw_', LEFT(MD5(DATABASE()), 16))";
-    if ((int)$db->value("SELECT GET_LOCK({$lock}, 0)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_nw_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
         return;
     }
     $was = $GLOBALS['mcc_ledger_page'] ?? null;
@@ -794,7 +796,7 @@ function nw_tick(?int $now = null): void
         nw_rivals($now) && setting_put('engine_nightwork_due', (string)($now + 60));
     } finally {
         $GLOBALS['mcc_ledger_page'] = $was;
-        $db->value("SELECT RELEASE_LOCK({$lock})");
+        $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_nw_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 
@@ -837,8 +839,9 @@ function nw_rivals(int $now): bool
             $left = array_values(array_diff(range(0, $all - 1), array_map('intval', array_column($db->all("SELECT `{$what}` FROM `v4_nw_names` WHERE `state` = 'on'"), $what)))) ?: range(0, $all - 1);
             return $left[random_int(0, count($left) - 1)];
         };
-        if ($names) {
-            $id = $db->insert('v4_nw_names', ['userid' => $who, 'resident' => 1, 'name' => $names[0], 'card' => $free('card', count(MCC_NW_CARDS)), 'mark' => $free('mark', count(MCC_NW_MARKS)), 'rep' => random_int(0, 60), 'made' => $now - 5 * 86400, 'next_at' => $now + random_int(1, 24) * 3600, 'lineup' => json_encode(nw_lineup($who))]);
+        $lineup = $names ? nw_lineup($who) : [];
+        if (count($lineup) >= MCC_NW_WALL_MIN) {
+            $id = $db->insert('v4_nw_names', ['userid' => $who, 'resident' => 1, 'name' => $names[0], 'card' => $free('card', count(MCC_NW_CARDS)), 'mark' => $free('mark', count(MCC_NW_MARKS)), 'rep' => random_int(0, 60), 'made' => $now - 5 * 86400, 'next_at' => $now + random_int(1, 24) * 3600, 'lineup' => json_encode($lineup)]);
             foreach ([4, 2, 1] as $days) {                                       // nobody has heard of a name that has done nothing
                 nw_rival_works($id, $now - $days * 86400 + random_int(1, 16) * 3600);
             }
