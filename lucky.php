@@ -2,70 +2,27 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-global $db, $ir, $userid, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-echo '<h3>Lucky Boxes</h3><hr />';
-$box_cost = 1000;
-$bc_format = money_formatter($box_cost);
-if (isset($_GET['open']) && $_GET['open'])
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
-    // engine v3: the box is paid for and counted in one statement, which refuses a sixth box or an empty pocket
-    if ($db->exec('UPDATE `users` SET `boxes_opened` = `boxes_opened` + 1, `money` = `money` - ? WHERE `userid` = ? AND `boxes_opened` < 5 AND `money` >= ?',
-            [$box_cost, $userid, $box_cost]) !== 1)
-    {
-        die($ir['boxes_opened'] >= 5
-                ? 'Sorry, you have already opened 5 boxes today. Come back tomorrow.'
-                : "Sorry, it costs {$bc_format} to open a box. Come back when you have enough.");
-    }
-    ledger_add($userid, 'money', -$box_cost, 'a box');
-    $num = rand(1, 5);
-    $ir['money'] -= $box_cost;
-    switch ($num)
-    {
-    case 1:
-        $tokens = rand(1, 5);
-        echo "First outcome here (gained {$tokens} crystals)";
-        $db->query(
-                "UPDATE `users`
-                 SET `crystals` = `crystals` + {$tokens}
-                 WHERE `userid` = {$userid}");
-        break;
-    case 2:
-        $money = rand(330, 3300);
-        echo 'Second outcome here (gained ' . money_formatter($money) . ')';
-        $db->query(
-                "UPDATE `users`
-                 SET `money` = `money` + {$money}
-                 WHERE `userid` = {$userid}");
-        break;
-    case 3:
-        $stole = min(rand((int)($ir['money'] / 10), (int)($ir['money'] / 5)), 5000);
-        echo 'Third outcome here (lost ' . money_formatter($stole) . ')';
-        $db->query(
-                "UPDATE `users`
-                 SET `money` = `money` - LEAST(`money`, {$stole})
-                 WHERE `userid` = {$userid}");
-        break;
-    case 4:
-        echo 'Fourth outcome here (nothing)';
-        break;
-    case 5:
-        echo 'Fifth outcome here (nothing)';
-        break;
-    }
-    echo "<hr />
-	<a href='lucky.php?open=1'>Open Another</a><br />
-	<a href='explore.php'>Back to Town</a>";
+    $said = verify_csrf_code('lucky', in_str('verf', 64, '', $_POST)) ? box_open($userid) : play_expired();
 }
-else
+$me = $db->row('SELECT `money`, `boxes_opened` FROM `users` WHERE `userid` = ?', [$userid]);
+$left = max(0, MCC_BOXES_A_DAY - (int) $me['boxes_opened']);
+echo "<h3>Lucky boxes</h3><p class='lede'>A man with a cart full of taped-up boxes. &ldquo;" . money_formatter(MCC_BOX_COST) . ' each. ' . MCC_BOXES_A_DAY . " a day. I do not know what is in them either.&rdquo;</p>{$said}<div class='cart' role='img' aria-label='{$left} boxes left today'>";
+for ($n = 1; $n <= MCC_BOXES_A_DAY; $n++)
 {
-    echo "A man comes up to you and whispers, \"I have magical boxes, I let you open one for {$bc_format}. You can open a maximum of 5 a day. Deal or no deal?<hr />
-	<a href='lucky.php?open=1'>Okay, open one.</a><br />
-	<a href='explore.php'>No thanks.</a>";
+    echo "<svg class='" . ($n > $left ? 'gone' : 'shut') . "' viewBox='0 0 80 70' aria-hidden='true'>" . ($n > $left
+        ? "<path d='M12 30h56v36H12z' fill='none' stroke='#4A4A52' stroke-width='2'/><path d='M12 30L2 18M68 30l10-12' stroke='#4A4A52' stroke-width='2'/>"
+        : "<path d='M8 16h64v50H8z' fill='#8A6A43'/><path d='M8 16h64v12H8z' fill='#A17F54'/><path d='M34 16h12v50H34z' fill='#D8C9A3'/>") . '</svg>';
 }
+echo '</div>' . ($left > 0 ? play_form('lucky.php', 'lucky', "<button class='big" . ($me['money'] < MCC_BOX_COST ? ' ghost' : '') . "'>Open one</button>") . '<p>' . $left . ' left for you today.</p>' : '<p>That was the last one he will sell you today. Come back tomorrow.</p>')
+    . "<p class='quiet'>One in five holds crystals, one in five holds money, one in five costs you more, and two hold nothing.</p>";
 $h->endpage();

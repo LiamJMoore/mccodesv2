@@ -2,103 +2,66 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
 global $db, $set;
 require_once('globals_nonauth.php');
-// Check CSRF input
-if (!isset($_POST['verf'])
-        || !verify_csrf_code('login', stripslashes($_POST['verf'])))
+if (!verify_csrf_code('login', in_str('verf', 64, '', $_POST)))
 {
-    die(
-            "<h3>{$set['game_name']} Error</h3>
-Your request has expired for security reasons! Please try again.<br />
-<a href='login.php'>&gt; Back</a>");
+    auth_page_stop('That took too long', 'Your request has expired for security reasons! Please try again.');
 }
-// Check username and password input
-$username =
-        (array_key_exists('username', $_POST) && is_string($_POST['username']))
-                ? $_POST['username'] : '';
-$password =
-        (array_key_exists('password', $_POST) && is_string($_POST['password']))
-                ? $_POST['password'] : '';
-if (empty($username) || empty($password))
+if (auth_ip_banned())
 {
-    die(
-            "<h3>{$set['game_name']} Error</h3>
-	You did not fill in the login form!<br />
-	<a href='login.php'>&gt; Back</a>");
+    auth_page_stop('Not here', 'Your IP has been banned, there is no way around this.');
 }
-if (mcc_login_blocked($db, (string)$_SERVER['REMOTE_ADDR']))
+$username = is_string($_POST['username'] ?? null) ? $_POST['username'] : '';
+$password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+if ($username === '' || $password === '')
 {
-    die(
-            "<h3>{$set['game_name']} Error</h3>
-	Too many failed logins from your connection. Please wait 15 minutes and try again.<br />
-	<a href='login.php'>&gt; Back</a>");
+    auth_page_stop('Something missing', 'You did not fill in the login form!');
 }
-$form_username = $db->escape(stripslashes($username));
-$raw_password = stripslashes($password);
-$uq =
-        $db->query(
-                "SELECT `userid`, `userpass`, `pass_salt`
-                 FROM `users`
-                 WHERE `login_name` = '$form_username'");
-if ($db->num_rows($uq) == 0)
+$ip = (string) $_SERVER['REMOTE_ADDR'];
+// The try is counted before the password is looked at, so a burst of guesses sent together is counted too.
+$try = mcc_login_try($db, $ip);
+if ($try === 0)
 {
-    $db->free_result($uq);
-    mcc_login_failed($db, (string)$_SERVER['REMOTE_ADDR']);
-    die(
-            "<h3>{$set['game_name']} Error</h3>
-	Invalid username or password!<br />
-	<a href='login.php'>&gt; Back</a>");
+    auth_page_stop('Door is shut', 'Too many failed logins from your connection. Please wait 15 minutes and try again.');
 }
-else
+$mem = $db->row('SELECT `userid`, `userpass`, `pass_salt` FROM `users` WHERE `login_name` = ? LIMIT 1', [$username]);
+$stored = (string) ($mem['userpass'] ?? '');
+$salt = (string) ($mem['pass_salt'] ?? '');
+$right = $mem !== null && $stored !== '' && verify_user_password($password, $salt, $stored);
+if (!$right && $mem !== null && $stored !== '' && str_contains($password, '\\'))
 {
-    $mem = $db->fetch_row($uq);
-    $db->free_result($uq);
-    $login_failed = !verify_user_password($raw_password,
-            (string)$mem['pass_salt'], (string)$mem['userpass']);
-    // Upgrade legacy MD5 (and outdated) hashes to password_hash() the moment
-    // the player proves they know the password. No reset needed.
-    if (!$login_failed && password_needs_upgrade((string)$mem['userpass']))
+    // v2 stripped backslashes from passwords when they were set, so an old password holding one matches without it
+    $right = verify_user_password(stripslashes($password), $salt, $stored);
+}
+if (!$right)
+{
+    if ($mem === null)
     {
-        $e_encpsw = $db->escape(encode_password($raw_password));
-        $db->query(
-                "UPDATE `users`
-                 SET `userpass` = '{$e_encpsw}'
-                 WHERE `userid` = {$mem['userid']}");
+        password_hash($password, PASSWORD_DEFAULT);   // as slow as a wrong password, so the answer's timing does not say which names exist
     }
-    if ($login_failed)
-    {
-        mcc_login_failed($db, (string)$_SERVER['REMOTE_ADDR']);
-        die(
-                "<h3>{$set['game_name']} Error</h3>
-		Invalid username or password!<br />
-		<a href='login.php'>&gt; Back</a>");
-    }
-    mcc_login_succeeded($db, (string)$_SERVER['REMOTE_ADDR']);
-    session_regenerate_id(true);
-    $_SESSION['loggedin'] = 1;
-    $_SESSION['userid'] = $mem['userid'];
-    $IP = $db->escape($_SERVER['REMOTE_ADDR']);
-    $db->query(
-            "UPDATE `users`
-             SET `lastip_login` = '$IP', `last_login` = "
-                    . $_SERVER['REQUEST_TIME']
-                    . "
-             WHERE `userid` = {$mem['userid']}");
-    if ($set['validate_period'] == 'login' && $set['validate_on'])
-    {
-        $db->query(
-                "UPDATE `users`
-                 SET `verified` = 0
-                 WHERE `userid` = {$mem['userid']}");
-    }
-    // Relative, so it follows whatever scheme the game is served on (a
-    // hard-coded https:// broke logins on plain-http installs).
-    header('Location: loggedin.php');
-    exit;
+    auth_page_stop('No entry', 'Invalid username or password!');
 }
+mcc_login_right($db, $try);
+// Upgrade legacy MD5 (and outdated) hashes to password_hash() the moment
+// the player proves they know the password. No reset needed.
+if (password_needs_upgrade($stored))
+{
+    $db->run('UPDATE `users` SET `userpass` = ? WHERE `userid` = ?', [encode_password($password), $mem['userid']]);
+}
+session_regenerate_id(true);
+$_SESSION['loggedin'] = 1;
+$_SESSION['userid'] = $mem['userid'];
+$db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [$ip, (int) $_SERVER['REQUEST_TIME'], $mem['userid']]);
+if ($set['validate_period'] == 'login' && $set['validate_on'])
+{
+    $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$mem['userid']]);
+}
+// Relative, so it follows whatever scheme the game is served on (a
+// hard-coded https:// broke logins on plain-http installs).
+header('Location: loggedin.php');

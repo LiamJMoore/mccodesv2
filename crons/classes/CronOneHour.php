@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use ParagonIE\EasyDB\EasyPlaceholder;
-
 if (!defined('CRON_FILE_INC')) {
     exit;
 }
@@ -34,9 +32,7 @@ final class CronOneHour extends CronHandler
      */
     public function doFullRun(int $increments): void
     {
-        if (!empty($increments) && empty($this->pendingIncrements)) {
-            $this->pendingIncrements = $increments;
-        }
+        $this->pendingIncrements = max(1, $increments);
         parent::doFullRunActual([
             'processGangCrimes',
             'resetVerifiedStatus',
@@ -48,74 +44,44 @@ final class CronOneHour extends CronHandler
      */
     public function processGangCrimes(): void
     {
-        $this->db->query(
-            'UPDATE gangs SET gangCHOURS = GREATEST(gangCHOURS - ' . $this->pendingIncrements . ', 0) WHERE gangCRIME > 0',
-        );
+        $this->db->run('UPDATE gangs SET gangCHOURS = GREATEST(gangCHOURS - ?, 0) WHERE gangCRIME > 0', [$this->pendingIncrements]);
         $this->updateAffectedRowCnt();
-        $q = $this->db->query(
-            'SELECT gangID,ocSTARTTEXT, ocSUCCTEXT, ocFAILTEXT, ocMINMONEY, ocMAXMONEY, ocID, ocNAME
+        $due = $this->db->all(
+            'SELECT gangID, ocSTARTTEXT, ocSUCCTEXT, ocFAILTEXT, ocMINMONEY, ocMAXMONEY, ocID, ocNAME
             FROM gangs AS g
             INNER JOIN orgcrimes AS oc ON g.gangCRIME = oc.ocID
             WHERE g.gangCRIME > 0 AND g.gangCHOURS <= 0'
         );
-        while ($r = $this->db->fetch_row($q)) {
-            $suc = rand(0, 1);
-            if ($suc) {
-                $log  = $r['ocSTARTTEXT'] . $r['ocSUCCTEXT'];
-                $muny = rand($r['ocMINMONEY'], $r['ocMAXMONEY']);
-                $log  = $this->db->escape(str_replace('{muny}', (string)$muny, $log));
-                $this->db->query(
-                    'UPDATE gangs SET gangMONEY = gangMONEY + ' . $muny . ', gangCRIME = 0 WHERE gangID = ' . $r['gangID'],
-                );
-                $this->updateAffectedRowCnt();
-                $this->db->query(sprintf(
-                    'INSERT INTO oclogs (oclOC, oclGANG, oclLOG, oclRESULT, oclMONEY, ocCRIMEN, ocTIME)
-                    VALUES (%u, %u, \'%s\', \'success\', %u, \'%s\', %u)',
-                    $r['ocID'], $r['gangID'], $log, $muny, $r['ocNAME'], time(),
-                ));
-                $i = $this->db->insert_id();
-                $this->updateAffectedRowCnt();
-                $qm = $this->db->query(
-                    'SELECT userid FROM users WHERE gang = ' . $r['gangID'],
-                );
-                while ($rm = $this->db->fetch_row($qm)) {
-                    event_add($rm['userid'], 'Your Gang\'s Organised Crime Succeeded. Go <a href="oclog.php?ID=' . $i . '">here</a> to view the details.');
-                    $this->updateAffectedRowCnt();
+        foreach ($due as $r) {
+            $suc  = random_int(0, 1) === 1;
+            $muny = $suc ? random_int(min($r['ocMINMONEY'], $r['ocMAXMONEY']), max($r['ocMINMONEY'], $r['ocMAXMONEY'])) : 0;
+            $log  = str_replace('{muny}', (string)$muny, $r['ocSTARTTEXT'] . ($suc ? $r['ocSUCCTEXT'] : $r['ocFAILTEXT']));
+            // One gang at a time: the crime is over, the money is paid and the members are told, or none of it is.
+            $this->db->attempt(function () use ($r, $suc, $muny, $log): bool {
+                if ($this->db->exec(
+                    'UPDATE gangs SET gangMONEY = gangMONEY + ?, gangCRIME = 0 WHERE gangID = ? AND gangCRIME = ? AND gangCHOURS <= 0',
+                    [$muny, $r['gangID'], $r['ocID']]) !== 1) {
+                    return false;
                 }
-            } else {
-                $log  = $r['ocSTARTTEXT'] . $r['ocFAILTEXT'];
-                $muny = 0;
-                $log  = $this->db->escape(str_replace('{muny}', (string)$muny, $log));
-                $this->db->query(
-                    'UPDATE gangs SET gangCRIME = 0 WHERE gangID = ' . $r['gangID']
-                );
                 $this->updateAffectedRowCnt();
-                $this->db->query(sprintf(
-                    'INSERT INTO oclogs (oclOC, oclGANG, oclLOG, oclRESULT, oclMONEY, ocCRIMEN, ocTIME)
-                    VALUES (%u, %u, \'%s\', \'failure\', %u, \'%s\', %u)',
-                    $r['ocID'], $r['gangID'], $log, $muny, $r['ocNAME'], time(),
-                ));
-                $i = $this->db->insert_id();
+                $i = $this->db->insert('oclogs', [
+                    'oclOC' => $r['ocID'], 'oclGANG' => $r['gangID'], 'oclLOG' => $log, 'oclRESULT' => $suc ? 'success' : 'failure',
+                    'oclMONEY' => $muny, 'ocCRIMEN' => $r['ocNAME'], 'ocTIME' => time(),
+                ]);
                 $this->updateAffectedRowCnt();
-                $qm = $this->db->query(
-                    'SELECT userid FROM users WHERE gang = ' . $r['gangID'],
-                );
-                while ($rm = $this->db->fetch_row($qm)) {
-                    event_add($rm['userid'], 'Your Gang\'s Organised Crime Failed. Go <a href="oclog.php?ID=' . $i . '">here</a> to view the details.');
-                    $this->updateAffectedRowCnt();
-                }
-            }
-            $this->db->free_result($qm);
+                $this->db->run(
+                    'INSERT INTO events (evUSER, evTIME, evREAD, evTEXT) SELECT userid, ?, 0, ? FROM users WHERE gang = ?',
+                    [time(), 'Your Gang\'s Organised Crime ' . ($suc ? 'Succeeded' : 'Failed') . '. Go <a href="oclog.php?ID=' . $i . '">here</a> to view the details.', $r['gangID']]);
+                $this->updateAffectedRowCnt();
+                $this->db->run('UPDATE users SET new_events = new_events + 1 WHERE gang = ?', [$r['gangID']]);
+                return true;
+            });
         }
-        $this->db->free_result($q);
     }
 
     public function resetVerifiedStatus(): void
     {
-        $this->db->query(
-            'UPDATE users SET verified = 0 WHERE verified > 0',
-        );
-        $this->updateAffectedRowCnt();
+        $this->updateInBatches('UPDATE users SET verified = 0 WHERE verified > 0 AND {range}');
     }
 
     public function getClassName(): string

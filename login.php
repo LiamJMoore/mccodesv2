@@ -20,7 +20,7 @@ print
 <title>{$set['game_name']}</title>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<script type="text/javascript" src="js/login.js"></script>
+<script type="text/javascript" src="js/login.js?4"></script>
 {$css}<link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
@@ -49,7 +49,7 @@ echo <<<EOF
 <form action='authenticate.php' method='POST' name='login' onsubmit='return saveme();'>
 <label>Username<input type='text' name='username' autocomplete='username' /></label>
 <label>Password<input type='password' name='password' autocomplete='current-password' /></label>
-<div class='auth-remember'><span>Remember me?</span>
+<div class='auth-remember'><span>Remember my name?</span>
 <label class='pill'><input type='radio' value='ON' name='save' /> Yes</label>
 <label class='pill'><input type='radio' value='OFF' name='save' /> No</label></div>
 <input type='hidden' name='verf' value='{$login_csrf}' />

@@ -40,6 +40,33 @@ function money_formatter(int|float|string $muny, string $symb = '$'): string
 }
 
 /**
+ * The list box every *_dropdown() below returns. The statement gives two columns: the value to send and the name to show.
+ * @param string $ddname The "name" attribute of the list box
+ * @param int $selected The value chosen at first; -1 chooses the first row
+ * @param string $sql A fixed statement, never one built from input
+ * @param bool $none Whether "None" (value 0) comes first, chosen when $selected is below 1
+ * @return string The HTML code for the listbox, to be inserted in a form.
+ */
+function dropdown_html(string $ddname, int $selected, string $sql, bool $none = false): string
+{
+    global $db;
+    $ret = "<select name='$ddname' type='dropdown'>";
+    if ($none)
+    {
+        $ret .= "<option value='0'" . ($selected < 1 ? " selected='selected'" : '') . '>-- None --</option>';
+    }
+    $choose_first = $selected == -1 && !$none;
+    foreach ($db->all($sql) as $r)
+    {
+        [$value, $name] = array_values($r);
+        $chosen = $choose_first || ($selected == $value && !($none && $selected < 1));
+        $choose_first = false;
+        $ret .= "\n<option value='" . e((string) $value) . "'" . ($chosen ? " selected='selected'" : '') . '>' . e((string) $name) . '</option>';
+    }
+    return $ret . "\n</select>";
+}
+
+/**
  * Constructs a drop-down listbox of all the item types in the game to let the user select one.
  * @param string $ddname The "name" attribute the &lt;select&gt; attribute should have
  * @param int $selected [optional] The <i>ID number</i> of the item type which should be selected by default.<br />
@@ -48,34 +75,8 @@ function money_formatter(int|float|string $muny, string $symb = '$'): string
  */
 function itemtype_dropdown(string $ddname = 'item_type', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `itmtypeid`, `itmtypename`
-    				 FROM `itemtypes`
-    				 ORDER BY `itmtypename` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['itmtypeid']}'";
-        if ($selected == $r['itmtypeid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['itmtypename']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `itmtypeid`, `itmtypename` FROM `itemtypes` ORDER BY `itmtypename`');
 }
 
 /**
@@ -87,34 +88,8 @@ function itemtype_dropdown(string $ddname = 'item_type', int $selected = -1): st
  */
 function item_dropdown(string $ddname = 'item', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `itmid`, `itmname`
-    				 FROM `items`
-    				 ORDER BY `itmname` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['itmid']}'";
-        if ($selected == $r['itmid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['itmname']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `itmid`, `itmname` FROM `items` ORDER BY `itmname`');
 }
 
 /**
@@ -126,33 +101,8 @@ function item_dropdown(string $ddname = 'item', int $selected = -1): string
  */
 function item2_dropdown(string $ddname = 'item', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `itmid`, `itmname`
-    				 FROM `items`
-    				 ORDER BY `itmname` ASC');
-    if ($selected < 1)
-    {
-        $ret .= "<option value='0' selected='selected'>-- None --</option>";
-    }
-    else
-    {
-        $ret .= "<option value='0'>-- None --</option>";
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['itmid']}'";
-        if ($selected == $r['itmid'])
-        {
-            $ret .= " selected='selected'";
-        }
-        $ret .= ">{$r['itmname']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `itmid`, `itmname` FROM `items` ORDER BY `itmname`', true);
 }
 
 /**
@@ -164,34 +114,8 @@ function item2_dropdown(string $ddname = 'item', int $selected = -1): string
  */
 function location_dropdown(string $ddname = 'location', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `cityid`, `cityname`
-    				 FROM `cities`
-    				 ORDER BY `cityname` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['cityid']}'";
-        if ($selected == $r['cityid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['cityname']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityname`');
 }
 
 /**
@@ -203,34 +127,8 @@ function location_dropdown(string $ddname = 'location', int $selected = -1): str
  */
 function shop_dropdown(string $ddname = 'shop', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `shopID`, `shopNAME`
-    				 FROM `shops`
-    				 ORDER BY `shopNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['shopID']}'";
-        if ($selected == $r['shopID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['shopNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `shopID`, `shopNAME` FROM `shops` ORDER BY `shopNAME`');
 }
 
 /**
@@ -242,34 +140,8 @@ function shop_dropdown(string $ddname = 'shop', int $selected = -1): string
  */
 function user_dropdown(string $ddname = 'user', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `userid`, `username`
-    				 FROM `users`
-    				 ORDER BY `username` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['userid']}'";
-        if ($selected == $r['userid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['username']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `userid`, `username` FROM `users` ORDER BY `username`');
 }
 
 /**
@@ -281,36 +153,8 @@ function user_dropdown(string $ddname = 'user', int $selected = -1): string
  */
 function challengebot_dropdown(string $ddname = 'bot', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `u`.`userid`, `u`.`username`
-                     FROM `challengebots` AS `cb`
-                     INNER JOIN `users` AS `u`
-                     ON `cb`.`cb_npcid` = `u`.`userid`
-                     ORDER BY `u`.`username` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['userid']}'";
-        if ($selected == $r['userid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['username']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT u.`userid`, u.`username` FROM `challengebots` AS cb INNER JOIN `users` AS u ON cb.`cb_npcid` = u.`userid` ORDER BY u.`username`');
 }
 
 /**
@@ -322,35 +166,8 @@ function challengebot_dropdown(string $ddname = 'bot', int $selected = -1): stri
  */
 function fed_user_dropdown(string $ddname = 'user', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `userid`, `username`
-                     FROM `users`
-                     WHERE `fedjail` = 1
-                     ORDER BY `username` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['userid']}'";
-        if ($selected == $r['userid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['username']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `userid`, `username` FROM `users` WHERE `fedjail` = 1 ORDER BY `username`');
 }
 
 /**
@@ -362,35 +179,8 @@ function fed_user_dropdown(string $ddname = 'user', int $selected = -1): string
  */
 function mailb_user_dropdown(string $ddname = 'user', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `userid`, `username`
-                     FROM `users`
-                     WHERE `mailban` > 0
-                     ORDER BY `username` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['userid']}'";
-        if ($selected == $r['userid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['username']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `userid`, `username` FROM `users` WHERE `mailban` > 0 ORDER BY `username`');
 }
 
 /**
@@ -402,35 +192,8 @@ function mailb_user_dropdown(string $ddname = 'user', int $selected = -1): strin
  */
 function forumb_user_dropdown(string $ddname = 'user', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `userid`, `username`
-                     FROM `users`
-                     WHERE `forumban` > 0
-                     ORDER BY `username` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['userid']}'";
-        if ($selected == $r['userid'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['username']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `userid`, `username` FROM `users` WHERE `forumban` > 0 ORDER BY `username`');
 }
 
 /**
@@ -442,34 +205,8 @@ function forumb_user_dropdown(string $ddname = 'user', int $selected = -1): stri
  */
 function job_dropdown(string $ddname = 'job', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `jID`, `jNAME`
-    				 FROM `jobs`
-    				 ORDER BY `jNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['jID']}'";
-        if ($selected == $r['jID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['jNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `jID`, `jNAME` FROM `jobs` ORDER BY `jNAME`');
 }
 
 /**
@@ -481,36 +218,8 @@ function job_dropdown(string $ddname = 'job', int $selected = -1): string
  */
 function jobrank_dropdown(string $ddname = 'jobrank', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `jrID`, `jNAME`, `jrNAME`
-                     FROM `jobranks` AS `jr`
-                     INNER JOIN `jobs` AS `j`
-                     ON `jr`.`jrJOB` = `j`.`jID`
-                     ORDER BY `j`.`jNAME` ASC, `jr`.`jrNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['jrID']}'";
-        if ($selected == $r['jrID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['jNAME']} - {$r['jrNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        "SELECT `jrID`, CONCAT(`jNAME`, ' - ', `jrNAME`) FROM `jobranks` INNER JOIN `jobs` ON `jrJOB` = `jID` ORDER BY `jNAME`, `jrNAME`");
 }
 
 /**
@@ -522,34 +231,8 @@ function jobrank_dropdown(string $ddname = 'jobrank', int $selected = -1): strin
  */
 function house_dropdown(string $ddname = 'house', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `hID`, `hNAME`
-    				 FROM houses
-    				 ORDER BY `hNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['hID']}'";
-        if ($selected == $r['hID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['hNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `hID`, `hNAME` FROM `houses` ORDER BY `hNAME`');
 }
 
 /**
@@ -562,34 +245,8 @@ function house_dropdown(string $ddname = 'house', int $selected = -1): string
  */
 function house2_dropdown(string $ddname = 'house', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `hWILL`, `hNAME`
-    				 FROM houses
-    				 ORDER BY `hNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['hWILL']}'";
-        if ($selected == $r['hWILL'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['hNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `hWILL`, `hNAME` FROM `houses` ORDER BY `hNAME`');
 }
 
 /**
@@ -601,34 +258,8 @@ function house2_dropdown(string $ddname = 'house', int $selected = -1): string
  */
 function course_dropdown(string $ddname = 'course', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `crID`, `crNAME`
-    				 FROM `courses`
-    				 ORDER BY `crNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['crID']}'";
-        if ($selected == $r['crID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['crNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `crID`, `crNAME` FROM `courses` ORDER BY `crNAME`');
 }
 
 /**
@@ -640,34 +271,8 @@ function course_dropdown(string $ddname = 'course', int $selected = -1): string
  */
 function crime_dropdown(string $ddname = 'crime', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `crimeID`, `crimeNAME`
-    				 FROM `crimes`
-    				 ORDER BY `crimeNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['crimeID']}'";
-        if ($selected == $r['crimeID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['crimeNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `crimeID`, `crimeNAME` FROM `crimes` ORDER BY `crimeNAME`');
 }
 
 /**
@@ -680,34 +285,8 @@ function crime_dropdown(string $ddname = 'crime', int $selected = -1): string
 function crimegroup_dropdown(string $ddname = 'crimegroup',
                              int    $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `cgID`, `cgNAME`
-    				 FROM `crimegroups`
-    				 ORDER BY `cgNAME` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['cgID']}'";
-        if ($selected == $r['cgID'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['cgNAME']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `cgID`, `cgNAME` FROM `crimegroups` ORDER BY `cgNAME`');
 }
 
 /**
@@ -719,14 +298,8 @@ function crimegroup_dropdown(string $ddname = 'crimegroup',
 function event_add(int $userid, string $text): int
 {
     global $db;
-    $text = $db->escape($text);
-    $db->query(
-            "INSERT INTO `events`
-             VALUES(NULL, $userid, " . time() . ", 0, '$text')");
-    $db->query(
-            "UPDATE `users`
-             SET `new_events` = `new_events` + 1
-             WHERE `userid` = {$userid}");
+    $db->insert('events', ['evUSER' => $userid, 'evTIME' => time(), 'evREAD' => 0, 'evTEXT' => $text]);
+    $db->run('UPDATE `users` SET `new_events` = `new_events` + 1 WHERE `userid` = ?', [$userid]);
     return 1;
 }
 
@@ -783,17 +356,21 @@ function check_level(): void
 function get_rank(int|float $stat, string $mykey): int
 {
     global $db, $userid;
-    $q =
-            $db->query(
-                    "SELECT count(`u`.`userid`)
-                    FROM `userstats` AS `us`
-                    LEFT JOIN `users` AS `u`
-                    ON `us`.`userid` = `u`.`userid`
-                    WHERE {$mykey} > {$stat}
-                    AND `us`.`userid` != {$userid} AND `u`.`user_level` != 0");
-    $result = $db->fetch_single($q) + 1;
-    $db->free_result($q);
-    return $result;
+    // $mykey goes into the statement as it is, so only the stats themselves (one, or several added up) are accepted.
+    $columns = array_map('trim', explode('+', str_replace('`', '', $mykey)));
+    foreach ($columns as $column)
+    {
+        if (!in_array(strtolower($column), ['strength', 'agility', 'guard', 'labour', 'iq'], true))
+        {
+            throw new InvalidArgumentException('get_rank: not a stat: ' . $mykey);
+        }
+    }
+    $sum = 'us.`' . implode('` + us.`', $columns) . '`';
+    return 1 + (int) $db->value(
+        "SELECT COUNT(*)
+         FROM `userstats` AS us
+         INNER JOIN `users` AS u ON us.`userid` = u.`userid`
+         WHERE {$sum} > ? AND us.`userid` != ? AND u.`user_level` != 0", [$stat, (int) $userid]);
 }
 
 /**
@@ -807,43 +384,21 @@ function get_rank(int|float $stat, string $mykey): int
 function item_add(int $user, int $itemid, int $qty, int $notid = 0): void
 {
     global $db;
-    if ($notid > 0)
+    if ($qty < 1)
     {
-        $q =
-                $db->query(
-                        "SELECT `inv_id`
-                         FROM `inventory`
-                         WHERE `inv_userid` = {$user}
-                         AND `inv_itemid` = {$itemid}
-                         AND `inv_id` != {$notid}
-                         LIMIT 1");
+        return;
     }
-    else
+    // The pile is looked up without a lock, then added to only if it is still there: when the last of it is sold
+    // or used in between, the items start a new pile instead of vanishing with the old one.
+    $pile = (int) $db->value(
+        'SELECT `inv_id` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? AND `inv_id` != ? ORDER BY `inv_id` LIMIT 1',
+        [$user, $itemid, max(0, $notid)], 0);
+    if ($pile > 0
+        && $db->exec('UPDATE `inventory` SET `inv_qty` = `inv_qty` + ? WHERE `inv_id` = ? AND `inv_userid` = ?', [$qty, $pile, $user]) === 1)
     {
-        $q =
-                $db->query(
-                        "SELECT `inv_id`
-                         FROM `inventory`
-                         WHERE `inv_userid` = {$user}
-                         AND `inv_itemid` = {$itemid}
-                         LIMIT 1");
+        return;
     }
-    if ($db->num_rows($q) > 0)
-    {
-        $r = $db->fetch_row($q);
-        $db->query(
-                "UPDATE `inventory`
-                SET `inv_qty` = `inv_qty` + {$qty}
-                WHERE `inv_id` = {$r['inv_id']}");
-    }
-    else
-    {
-        $db->query(
-                "INSERT INTO `inventory`
-                 (`inv_itemid`, `inv_userid`, `inv_qty`)
-                 VALUES ({$itemid}, {$user}, {$qty})");
-    }
-    $db->free_result($q);
+    $db->insert('inventory', ['inv_itemid' => $itemid, 'inv_userid' => $user, 'inv_qty' => $qty]);
 }
 
 /**
@@ -856,31 +411,27 @@ function item_add(int $user, int $itemid, int $qty, int $notid = 0): void
 function item_remove(int $user, int $itemid, int $qty): void
 {
     global $db;
-    $q =
-            $db->query(
-                    "SELECT `inv_id`, `inv_qty`
-                     FROM `inventory`
-                     WHERE `inv_userid` = {$user}
-                     AND `inv_itemid` = {$itemid}
-                     LIMIT 1");
-    if ($db->num_rows($q) > 0)
+    if ($qty < 1)
     {
-        $r = $db->fetch_row($q);
-        if ($r['inv_qty'] > $qty)
+        return;
+    }
+    $db->transaction(function () use ($db, $user, $itemid, $qty): void {
+        $pile = $db->row(
+            'SELECT `inv_id`, `inv_qty` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? ORDER BY `inv_id` LIMIT 1 FOR UPDATE',
+            [$user, $itemid]);
+        if ($pile === null)
         {
-            $db->query(
-                    "UPDATE `inventory`
-                     SET `inv_qty` = `inv_qty` - {$qty}
-                     WHERE `inv_id` = {$r['inv_id']}");
+            return;
+        }
+        if ($pile['inv_qty'] > $qty)
+        {
+            $db->run('UPDATE `inventory` SET `inv_qty` = `inv_qty` - ? WHERE `inv_id` = ?', [$qty, $pile['inv_id']]);
         }
         else
         {
-            $db->query(
-                    "DELETE FROM `inventory`
-            		 WHERE `inv_id` = {$r['inv_id']}");
+            $db->run('DELETE FROM `inventory` WHERE `inv_id` = ?', [$pile['inv_id']]);
         }
-    }
-    $db->free_result($q);
+    });
 }
 
 /**
@@ -892,34 +443,8 @@ function item_remove(int $user, int $itemid, int $qty): void
  */
 function forum_dropdown(string $ddname = 'forum', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                'SELECT `ff_id`, `ff_name`
-    				 FROM `forum_forums`
-    				 ORDER BY `ff_name` ASC');
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['ff_id']}'";
-        if ($selected == $r['ff_id'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['ff_name']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        'SELECT `ff_id`, `ff_name` FROM `forum_forums` ORDER BY `ff_name`');
 }
 
 /**
@@ -931,35 +456,8 @@ function forum_dropdown(string $ddname = 'forum', int $selected = -1): string
  */
 function forum2_dropdown(string $ddname = 'forum', int $selected = -1): string
 {
-    global $db;
-    $ret = "<select name='$ddname' type='dropdown'>";
-    $q =
-            $db->query(
-                    "SELECT `ff_id`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_auth` != 'gang'
-                     ORDER BY `ff_name` ASC");
-    if ($selected == -1)
-    {
-        $first = 0;
-    }
-    else
-    {
-        $first = 1;
-    }
-    while ($r = $db->fetch_row($q))
-    {
-        $ret .= "\n<option value='{$r['ff_id']}'";
-        if ($selected == $r['ff_id'] || $first == 0)
-        {
-            $ret .= " selected='selected'";
-            $first = 1;
-        }
-        $ret .= ">{$r['ff_name']}</option>";
-    }
-    $db->free_result($q);
-    $ret .= "\n</select>";
-    return $ret;
+    return dropdown_html($ddname, $selected,
+        "SELECT `ff_id`, `ff_name` FROM `forum_forums` WHERE `ff_auth` != 'gang' ORDER BY `ff_name`");
 }
 
 /**
@@ -969,11 +467,9 @@ function forum2_dropdown(string $ddname = 'forum', int $selected = -1): string
 function stafflog_add(string $text): void
 {
     global $db, $ir;
-    $IP = $db->escape($_SERVER['REMOTE_ADDR']);
-    $text = $db->escape($text);
-    $db->query(
-            "INSERT INTO `stafflog`
-             VALUES(NULL, {$ir['userid']}, " . time() . ", '$text', '$IP')");
+    // the column holds 255 characters; the address column 15, so a long IPv6 address is cut
+    $db->insert('stafflog', ['user' => (int) $ir['userid'], 'time' => time(), 'action' => substr($text, 0, 255),
+        'ip' => substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 15)]);
 }
 
 /**
@@ -1286,9 +782,11 @@ function get_filesize_remote(string $url): int
 function set_userdata_data_types(array &$ir): void
 {
     global $db, $_CONFIG;
-    $types_query = $db->query('SELECT COLUMN_NAME AS colName, DATA_TYPE AS dataType FROM information_schema.COLUMNS WHERE COLUMNS.TABLE_SCHEMA = \''.$_CONFIG['database'].'\' AND COLUMNS.TABLE_NAME IN (\'users\', \'userstats\', \'houses\', \'jobs\', \'jobranks\')');
+    $types = $db->all(
+        "SELECT COLUMN_NAME AS colName, DATA_TYPE AS dataType FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('users', 'userstats', 'houses', 'jobs', 'jobranks')", [$_CONFIG['database']]);
     $data = [];
-    while ($row = $db->fetch_row($types_query)) {
+    foreach ($types as $row) {
         $data[$row['colName']] = match ($row['dataType']) {
             'tinyint', 'bool' => 'bool',
             'smallint', 'int', 'bigint' => 'int',
@@ -1308,8 +806,7 @@ function get_site_settings(): array
 {
     global $db;
     $set = [];
-    $settq = $db->query('SELECT * FROM `settings`');
-    while ($r = $db->fetch_row($settq)) {
+    foreach ($db->all('SELECT `conf_name`, `conf_value`, `data_type` FROM `settings`') as $r) {
         $set[$r['conf_name']] = $r['conf_value'];
         settype($set[$r['conf_name']], $r['data_type']);
     }
@@ -1339,24 +836,10 @@ function check_access(string|array $permissions, ?int $target_id = null): bool
     }, $permissions);
     // If target_id isn't provided, use the current user
     $target_id ??= (int)$userid;
-    // Get the target's roles
-    $get_user_roles = $db->query(
-        'SELECT staff_role FROM users_roles WHERE userid = '.$target_id,
-    );
-    $target_roles = [];
-    while ($role = $db->fetch_row($get_user_roles)) {
-        $target_roles[] = $role['staff_role'];
-    }
-    // They don't have any
-    if (!$target_roles) {
-        return false;
-    }
-    // Get the corresponding role data
-    $get_staff_roles = $db->query(
-        'SELECT * FROM staff_roles WHERE id IN ('.implode(',', $target_roles).')',
-    );
+    // Get what the target's roles allow
+    $roles = $db->all('SELECT sr.* FROM `users_roles` AS ur INNER JOIN `staff_roles` AS sr ON sr.`id` = ur.`staff_role` WHERE ur.`userid` = ?', [$target_id]);
     $role_permissions = [];
-    while ($row = $db->fetch_row($get_staff_roles)) {
+    foreach ($roles as $row) {
         foreach ($row as $key => $value) {
             // id and name aren't permissions
             if (in_array($key, ['id', 'name'])) {
@@ -1394,19 +877,11 @@ function is_staff(): bool
 function get_online_staff(?int $online_cutoff = null): array
 {
     global $db;
-    $online_cutoff ??= time() - 900;
-    $q = $db->query(
+    return $db->all(
         'SELECT u.userid, u.username, u.laston
-        FROM users AS u
-        INNER JOIN users_roles AS ur ON ur.userid = u.userid
-        WHERE ur.staff_role > 0 AND u.laston > ' .$online_cutoff. '
-        GROUP BY u.userid
-        ORDER BY userid'
-    );
-    $rows = [];
-    while ($r = $db->fetch_row($q)) {
-        $rows[] = $r;
-    }
-    $db->free_result($q);
-    return $rows;
+         FROM users AS u
+         INNER JOIN users_roles AS ur ON ur.userid = u.userid
+         WHERE ur.staff_role > 0 AND u.laston > ?
+         GROUP BY u.userid
+         ORDER BY u.userid', [$online_cutoff ?? time() - 900]);
 }

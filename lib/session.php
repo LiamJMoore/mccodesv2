@@ -45,7 +45,7 @@ const MCC_LOGIN_WINDOW = 900;
 
 function mcc_login_table($db): void
 {
-    $db->query(
+    $db->run(
         "CREATE TABLE IF NOT EXISTS `login_attempts` (
             `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `ip` VARCHAR(45) NOT NULL,
@@ -54,26 +54,26 @@ function mcc_login_table($db): void
         ) ENGINE=InnoDB");
 }
 
-function mcc_login_blocked($db, string $ip): bool
+/** Count one login try from an address. Returns the try's number, or 0 when the address has used up its tries. */
+function mcc_login_try($db, string $ip): int
 {
     mcc_login_table($db);
-    $e_ip = $db->escape($ip);
+    $ip = substr($ip, 0, 45);
     $since = time() - MCC_LOGIN_WINDOW;
-    $db->query("DELETE FROM `login_attempts` WHERE `at` < {$since}");
-    $q = $db->query(
-        "SELECT COUNT(*) FROM `login_attempts`
-         WHERE `ip` = '{$e_ip}' AND `at` >= {$since}");
-    return (int)$db->fetch_single($q) >= MCC_LOGIN_MAX;
+    $db->run('DELETE FROM `login_attempts` WHERE `at` < ?', [$since]);
+    $try = $db->insert('login_attempts', ['ip' => $ip, 'at' => time()]);
+    if ((int)$db->value('SELECT COUNT(*) FROM `login_attempts` WHERE `ip` = ? AND `id` <= ? AND `at` >= ?', [$ip, $try, $since]) > MCC_LOGIN_MAX) {
+        mcc_login_right($db, $try);      // a refused try does not make the wait longer
+        return 0;
+    }
+    return $try;
 }
 
-function mcc_login_failed($db, string $ip): void
+/**
+ * Take back a try that turned out right. Only that one: v2.1 forgot every wrong guess from the address, so somebody
+ * guessing another player's password could log in to their own account now and then and never be stopped.
+ */
+function mcc_login_right($db, int $try): void
 {
-    $e_ip = $db->escape($ip);
-    $db->query("INSERT INTO `login_attempts` (`ip`, `at`) VALUES ('{$e_ip}', " . time() . ")");
-}
-
-function mcc_login_succeeded($db, string $ip): void
-{
-    $e_ip = $db->escape($ip);
-    $db->query("DELETE FROM `login_attempts` WHERE `ip` = '{$e_ip}'");
+    $db->run('DELETE FROM `login_attempts` WHERE `id` = ?', [$try]);
 }

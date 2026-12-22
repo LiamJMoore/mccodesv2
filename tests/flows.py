@@ -254,32 +254,36 @@ def markets(srv):
     sql("UPDATE users SET crystals = 50, money = 0 WHERE userid = 2")
     sql("UPDATE users SET crystals = 0, money = 10000 WHERE userid = 3")
     seller.get("/cmarket.php?action=add", {"amnt": "40", "price": "100"})
+    check(balances(2)["crystals"] == 50 and one("SELECT COUNT(*) FROM crystalmarket") == "0", "crystal market: a listing sent without the page's token is refused")
+    seller.form("/cmarket.php?action=add", {"amnt": "40", "price": "100"}, token_from="/cmarket.php")
     listing = sql("SELECT cmID, cmQTY, cmPRICE FROM crystalmarket WHERE cmADDER = 2")
     check(len(listing) == 1 and listing[0][1:] == ["40", "100"] and balances(2)["crystals"] == 10, "crystal market: listing 40 crystals takes them from the seller", listing)
-    seller.get("/cmarket.php?action=add", {"amnt": "11", "price": "100"})
+    seller.form("/cmarket.php?action=add", {"amnt": "11", "price": "100"}, token_from="/cmarket.php")
     check(balances(2)["crystals"] == 10 and sql("SELECT SUM(cmQTY) FROM crystalmarket") == [["40"]], "listing more crystals than you hold is refused")
     cid = listing[0][0]
     buyer.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "10"})
+    check(balances(3)["money"] == 10000, "crystal market: a purchase sent without the page's token is refused")
+    buyer.form(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "10"}, token_from="/cmarket.php")
     check(balances(3) == dict(balances(3), money=9000, crystals=10) and balances(2)["money"] == 1000 and sql(f"SELECT cmQTY FROM crystalmarket WHERE cmID = {cid}") == [["30"]],
           "buying 10 at $100: $1,000 moves to the seller, 10 crystals arrive, 30 stay listed", (balances(3), balances(2)))
 
     def cbuy(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "30"})
+            return re.search(r"name='verf' value='([^']+)'", sess.get("/cmarket.php")[2]).group(1)
+        _, _, body = sess.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "30", "verf": prepared})
         return "You bought" in body
     out = at_once(srv.base, "player2", "playerpass2", 10, cbuy)
     total_crystals = balances(2)["crystals"] + balances(3)["crystals"] + int(sql("SELECT COALESCE(SUM(cmQTY), 0) FROM crystalmarket")[0][0])
     check(balances(3)["crystals"] == 40 and balances(3)["money"] == 6000 and balances(2)["money"] == 4000 and total_crystals == 50,
           "ten logins buying the last 30 crystals at once: bought once, and no crystals are made or lost", (sum(out), balances(3), balances(2), total_crystals))
     sql("UPDATE users SET crystals = 20 WHERE userid = 2")
-    seller.get("/cmarket.php?action=add", {"amnt": "20", "price": "5"})
+    seller.form("/cmarket.php?action=add", {"amnt": "20", "price": "5"}, token_from="/cmarket.php")
     cid2 = sql("SELECT cmID FROM crystalmarket WHERE cmADDER = 2")[0][0]
 
     def cremove(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get(f"/cmarket.php?action=remove&ID={cid2}")
+            return re.search(r"name='verf' value='([^']+)'", sess.get("/cmarket.php")[2]).group(1)
+        _, _, body = sess.get(f"/cmarket.php?action=remove&ID={cid2}", {"verf": prepared})
         return "removed from market" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, cremove)
     check(balances(2)["crystals"] == 20 and sql("SELECT COUNT(*) FROM crystalmarket") == [["0"]], "ten logins taking the same listing back at once: the 20 crystals come back once", (sum(out), balances(2)["crystals"]))
@@ -651,8 +655,7 @@ def town(srv):
     # (a win can pay for another play, so the test is that every play was paid for and the money adds up exactly)
     for page, extra, stake in (("slotsmachine.php", {}, 250), ("roulette.php", {"number": "7"}, 150)):
         sql(f"UPDATE users SET money = {stake}, level = 1 WHERE userid = 2")
-        n = iter(range(100, 999))
-        out = many(srv, "player1", "playerpass1", 10, lambda: f"/{page}?tresde={next(n)}", dict({"bet": str(stake)}, **extra))
+        out = many(srv, "player1", "playerpass1", 10, f"/{page}", dict({"bet": str(stake)}, **extra), token_path=f"/{page}")
         played = sum("You bet" in b for b in out)
         refused = sum("more than you have" in b for b in out)
         won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 26 + sum("matching the number" in b for b in out) * stake * 37
@@ -661,30 +664,30 @@ def town(srv):
               f"{page}: ten plays at once on one stake: every play is paid for, and with no win there is exactly one play", (played, refused, won, m))
     # lucky boxes
     sql("UPDATE users SET money = 1000, boxes_opened = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/lucky.php?open=1")
+    out = many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     opened = one("SELECT boxes_opened FROM users WHERE userid = 2")
     check(int(opened) >= 1 and balances(2)["money"] >= 0, "lucky boxes: ten opened at once with money for one: the pocket never goes below zero (a box can pay for the next)", (opened, balances(2)["money"]))
     sql("UPDATE users SET money = 100000, boxes_opened = 0 WHERE userid = 2")
-    many(srv, "player1", "playerpass1", 10, "/lucky.php?open=1")
+    many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     check(one("SELECT boxes_opened FROM users WHERE userid = 2") == "5", "lucky boxes: ten opened at once with plenty of money: the daily limit of five holds")
     # housing
     sql("UPDATE users SET money = 20000, maxwill = 100, will = 100 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/estate.php?property=2")
+    out = many(srv, "player1", "playerpass1", 10, "/estate.php?property=2", {}, token_path="/estate.php")
     b = sql("SELECT money, maxwill FROM users WHERE userid = 2")[0]
     check(sum("Congrats" in x for x in out) == 1 and b == ["0", "150"], "estate agent: ten purchases of the same house at once: bought and paid for once", b)
-    out = many(srv, "player1", "playerpass1", 10, "/estate.php?sellhouse")
+    out = many(srv, "player1", "playerpass1", 10, "/estate.php?sellhouse", {}, token_path="/estate.php")
     b = sql("SELECT money, maxwill FROM users WHERE userid = 2")[0]
     check(sum("You sold your" in x for x in out) == 1 and b == ["20000", "100"], "estate agent: ten sales of the same house at once: sold once (v2 paid ten times)", b)
     # bail: player3 bails player2 out
     sql("UPDATE users SET jail = 30, level = 1 WHERE userid = 3")
     sql("UPDATE users SET money = 5000, jail = 0 WHERE userid = 4")
-    out = many(srv, "player3", "playerpass3", 6, "/jailbail.php?ID=3")
+    out = many(srv, "player3", "playerpass3", 6, "/jailbail.php?ID=3", {}, token_path="/jail.php")
     check(sum("You successfully bailed" in x for x in out) == 1 and balances(4)["money"] == 3000 and one("SELECT jail FROM users WHERE userid = 3") == "0",
           "bail: six logins bailing the same prisoner at once: one bail is paid", balances(4)["money"])
     # bust
     sql("UPDATE users SET jail = 30 WHERE userid = 3")
     sql("UPDATE users SET energy = 10, crimexp = 1000000, jail = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 6, "/jailbust.php?ID=3")
+    out = many(srv, "player1", "playerpass1", 6, "/jailbust.php?ID=3", {}, token_path="/jail.php")
     e = sql("SELECT energy, crimexp FROM users WHERE userid = 2")[0]
     check(sum("You successfully busted" in x for x in out) <= 1 and e[0] == "0" and int(float(e[1])) <= 1000005,
           "bust: six attempts at once on 10 energy: one attempt, and at most one reward", (e, [x[-120:] for x in out][:2]))
@@ -725,7 +728,7 @@ def items(srv):
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (1, 2, 1)")
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2")
     sql("UPDATE users SET energy = 0, maxenergy = 12 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, f"/itemuse.php?ID={inv_id}")
+    out = many(srv, "player1", "playerpass1", 10, f"/itemuse.php?ID={inv_id}", {}, token_path="/inventory.php")
     e = one("SELECT energy FROM users WHERE userid = 2")
     check(sum("used successfully" in x for x in out) == 1 and e == "5" and one("SELECT COUNT(*) FROM inventory WHERE inv_userid = 2") == "0",
           "one sandwich eaten from ten logins at once: eaten once, energy rises once (v2: ten times)", (sum("used successfully" in x for x in out), e))
@@ -735,6 +738,8 @@ def items(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     s.get(f"/itemuse.php?ID={inv_id}")
+    check(inv(2, 1) == 3, "a link cannot use up a player's things")
+    s.form(f"/itemuse.php?ID={inv_id}", {}, token_from="/inventory.php")
     check(one("SELECT energy FROM users WHERE userid = 2") == "12", "an item cannot fill a bar past its maximum")
     out = many(srv, "player1", "playerpass1", 10, f"/itemsend.php?ID={inv_id}", {"user": "3", "qty": "2"}, token_path=f"/itemsend.php?ID={inv_id}")
     mine, theirs = inv(2, 1), inv(3, 1)
@@ -978,7 +983,7 @@ def equipping(srv):
     print("Equipping")
     sql("DELETE FROM inventory")
     sql("UPDATE users SET equip_primary = 2, equip_secondary = 0, equip_armor = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/unequip.php?type=equip_primary")
+    out = many(srv, "player1", "playerpass1", 10, "/unequip.php?type=equip_primary", {}, token_path="/inventory.php")
     check(sum("successfully unequipped" in x for x in out) == 1 and inv(2, 2) == 1 and one("SELECT equip_primary FROM users WHERE userid = 2") == "0",
           "ten logins unequipping one weapon at once: one weapon comes back (v2: ten)", (sum("successfully unequipped" in x for x in out), inv(2, 2)))
     sql("UPDATE users SET equip_armor = 3 WHERE userid = 2")
@@ -987,15 +992,15 @@ def equipping(srv):
     sql("UPDATE items SET armor = 10 WHERE itmid = 4")
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (4, 2, 1)")
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2 AND inv_itemid = 4")
-    out = many(srv, "player1", "playerpass1", 10, f"/equip_armor.php?ID={inv_id}", {"type": "equip_armor"})
+    out = many(srv, "player1", "playerpass1", 10, f"/equip_armor.php?ID={inv_id}", {"type": "equip_armor"}, token_path="/inventory.php")
     got = (one("SELECT equip_armor FROM users WHERE userid = 2"), inv(2, 3), inv(2, 4))
     check(sum("equipped successfully" in x for x in out) == 1 and got == ("4", 2, 0), "ten logins swapping armour at once: the old piece comes back once and the new one is used once", (sum("equipped successfully" in x for x in out), got))
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2 AND inv_itemid = 2")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get(f"/equip_weapon.php?ID={inv_id}", {"type": "equip_secondary"})
+    (_, _, body), _ = s.form(f"/equip_weapon.php?ID={inv_id}", {"type": "equip_secondary"}, token_from="/inventory.php")
     check("equipped successfully" in body and one("SELECT equip_secondary FROM users WHERE userid = 2") == "2" and inv(2, 2) == 0, "a weapon can be equipped to the second slot")
-    _, _, body = s.get(f"/equip_weapon.php?ID={inv_id}", {"type": "userpass"})
+    (_, _, body), _ = s.form(f"/equip_weapon.php?ID={inv_id}", {"type": "userpass"}, token_from="/inventory.php")
     check("equipped successfully" not in body, "a slot that is not a slot is refused")
     sql("DELETE FROM inventory")
     sql("UPDATE items SET armor = 0 WHERE itmid = 4")
@@ -1335,9 +1340,10 @@ def couples(srv):
     # the house: player1 moves in with player2 (will 150), then tries to sell it
     a.form("/marriage.php", {"do": "movein"})
     check(one("SELECT maxwill FROM users WHERE userid = 2") == "150", "the spouse with the lesser house moves in and takes on the better will bar")
-    _, _, body = a.get("/estate.php?sellhouse")
+    a.get("/estate.php?sellhouse")
+    (_, _, body), _ = a.form("/estate.php?sellhouse", {}, token_from="/estate.php")
     check("living at your spouse" in body and balances(2)["money"] == 0 and one("SELECT maxwill FROM users WHERE userid = 2") == "150", "a guest cannot sell their spouse's house")
-    b.get("/estate.php?sellhouse")
+    b.form("/estate.php?sellhouse", {}, token_from="/estate.php")
     check(one("SELECT maxwill FROM users WHERE userid = 2") == "100" and one("SELECT maxwill FROM users WHERE userid = 3") == "100" and balances(3)["money"] == 25000,
           "when the owner sells, they are paid once and the guest is back in their own house", balances(3)["money"])
     _, _, body = a.get("/viewuser.php?u=3")

@@ -1,0 +1,28 @@
+.look{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 18px}
+.look label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.look label:first-child{flex:1 1 200px}
+.look input,.look select{border:1px solid var(--line2);border-radius:var(--r2);background:#0E0E10;color:var(--ink);padding:8px 11px;font:15px var(--body);width:100%;min-height:40px;box-sizing:border-box}
+.offers{width:100%}
+.offers td{vertical-align:middle}.offers small{display:block;color:var(--mute);font-size:13.5px}
+.offers b a{color:var(--ink)!important}.offers i{font:900 17px/1 var(--disp);color:var(--acc3)}
+.offers .each b{font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.offers th a{display:inline-block;padding:4px 0;color:var(--mute)!important}.offers th:not([aria-sort=none]) a{color:var(--ink)!important}
+.offers form{display:flex;gap:8px;margin:0}.offers input{width:70px;min-height:40px;box-sizing:border-box}
+.offers .gift{display:inline-block;padding:6px 0 0;font-size:13.5px}
+.offers .mine td{background:#211C10}
+.one{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:start;margin:0 0 22px;padding:18px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2)}
+.one>.ic{color:var(--acc)}.one h4{margin:0;font-size:27px}.one p{margin:4px 0 0;color:var(--mute)}.one p b{color:var(--ink)}
+.one form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:14px 0 0}
+.one label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.one input{min-height:40px;box-sizing:border-box;max-width:200px}
+.pages{display:flex;align-items:center;gap:12px;justify-content:center;margin:18px 0 0}
+@media (max-width:640px){
+  .offers thead{display:none}
+  .offers,.offers tbody{display:block}
+  .offers tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .offers td{display:block;padding:0!important;border:0!important;background:none!important}
+  .offers td:nth-child(1){grid-column:1}.offers .each{grid-column:2;grid-row:1;text-align:right}
+  .offers .who{grid-column:1;align-self:center;color:var(--mute)}.offers .who::before{content:"From "}.offers td:nth-child(4){grid-column:2;grid-row:2}
+  .offers td:nth-child(4) .gift{display:block;text-align:right}
+  .offers .mine .who::before{content:""}
+  .one{grid-template-columns:auto minmax(0,1fr);padding:14px}.one>.btn{grid-column:1/-1}
+  .look label{flex:1 1 40%}
+}

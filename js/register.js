@@ -20,49 +20,45 @@
  */
 
 /**
- * Functions for Register Page (mostly just simple AJAX calls)
+ * The register page says whether a name, password or email will do while it is being typed.
+ * v2's version never worked: it left out the header the check pages ask for, and read their answer as JSON.
  */
+(() => {
+    const pages = {username: 'checkun.php', password: 'check.php', email: 'checkem.php'};
+    const waiting = {};
 
-const doCheck = (opts) => {
-    const fd = new FormData();
-    fd.set(opts.key, encodeURIComponent(opts.value));
-    fetch(opts.location, {
-        method: "post",
-        body: fd
-    }).then(r => r.json()).then(response => {
-        document.getElementById(opts.responseElem).innerHTML = response;
-    }).catch(err => console.error(err));
-}
-const CheckPasswords = (password) => {
-    doCheck({
-        location: "check.php",
-        key: "password",
-        value: password,
-        responseElem: "passwordresult"
+    const check = (field) => {
+        const what = field.dataset.check, out = document.getElementById(what + 'result');
+        clearTimeout(waiting[what]);
+        if (field.value === '') {
+            out.textContent = '';
+            return;
+        }
+        waiting[what] = setTimeout(() => {
+            const asked = field.value;
+            fetch(pages[what], {
+                method: 'post',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: new URLSearchParams({[what]: asked})
+            }).then(r => r.ok ? r.text() : '').then(answer => {
+                if (field.value === asked) {
+                    out.innerHTML = answer;         // our own server's words, and never the player's
+                }
+            }).catch(() => { out.textContent = ''; });
+        }, 300);
+    };
+
+    const match = () => {
+        const one = document.getElementById('pw1').value, two = document.getElementById('pw2').value;
+        document.getElementById('cpasswordresult').textContent = two === '' ? '' : (one === two ? 'They match' : 'Not the same yet');
+    };
+
+    document.addEventListener('input', ev => {
+        if (ev.target.dataset && ev.target.dataset.check) {
+            check(ev.target);
+        }
+        if (ev.target.type === 'password') {
+            match();
+        }
     });
-}
-
-const CheckUsername = (name) => {
-    doCheck({
-        location: "checkun.php",
-        key: "username",
-        value: name,
-        responseElem: "usernameresult"
-    });
-}
-
-function CheckEmail(email) {
-    doCheck({
-        location: "checkem.php",
-        key: "email",
-        value: email,
-        responseElem: "emailresult"
-    });
-}
-
-const PasswordMatch = () => {
-    const pwt1 = document.getElementById("pw1").value;
-    const pwt2 = document.getElementById("pw2").value;
-    const resultElem = document.getElementById("cpasswordresult");
-    resultElem.innerHTML = (pwt1.length > 0 && pwt1 === pwt2) ? `<span style="color: #008800;">OK</span>` : `<span style="color: #FF0000;">Not Matching</span>`;
-}
+})();

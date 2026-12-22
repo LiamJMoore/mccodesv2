@@ -1,0 +1,11 @@
+.mine{padding:12px 16px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2)}
+.ward{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 36px;margin:0;padding:0}
+.ward li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+/* a bed from the side: the head on a pillow, a blanket over the rest */
+.bed{position:relative;height:62px;border-bottom:5px solid #77777F;border-left:4px solid #77777F}
+.bed img{position:absolute;left:4px;bottom:6px;width:46px;height:46px;border-radius:50%;z-index:1}
+.bed::before{content:"";position:absolute;left:2px;right:0;bottom:0;height:16px;background:#D9D5CA}
+.bed i{position:absolute;left:46px;right:0;bottom:4px;height:27px;background:#3E6E79;border-radius:14px 4px 0 0}
+.chart b{font-size:16.5px}.chart a{color:var(--ink)}.chart>b a{color:var(--ink)!important}.chart small{display:block;color:var(--mute)}.chart p{margin:3px 0 0;font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
+.left{font:900 25px/1 var(--disp);white-space:nowrap}
+@media (max-width:560px){.ward{grid-template-columns:minmax(0,1fr)}.ward li{grid-template-columns:84px minmax(0,1fr) auto;gap:12px}.bed i{left:40px}}

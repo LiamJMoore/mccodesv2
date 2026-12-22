@@ -1,0 +1,14 @@
+.exchange{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr);gap:34px;align-items:start}
+.exchange h4{margin-top:0}.exchange p{margin:0 0 12px;color:var(--mute)}
+.book{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.book li{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.at{font:900 25px/1 var(--disp);font-variant-numeric:tabular-nums}
+.book .bar{margin-top:6px;height:5px;--c:#5AA9D6}
+.book form{display:flex;gap:8px;margin:0}.book input{width:88px;min-height:40px;box-sizing:border-box}
+.book .mine{background:#211C10}
+.exchange section+section form{display:grid;gap:12px;margin:0 0 14px}
+.exchange label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.exchange label input{width:100%;min-height:40px;box-sizing:border-box}
+@media (max-width:760px){
+  .exchange{grid-template-columns:minmax(0,1fr)}
+  .book li{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}.at{grid-column:1;font-size:23px}.book li>span{grid-column:1}.book form{grid-column:2;grid-row:1/3}.book input{width:70px}
+}
