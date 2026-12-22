@@ -88,6 +88,7 @@ function code_redeem(int $userid, string $code): array|string
     }
     $why = '';
     $got = [];
+    pass_item();
     $ok = $db->attempt(function () use ($db, $userid, $code, &$why, &$got): bool {
         $c = $db->row("SELECT * FROM `v4_codes` WHERE `code` = ? AND `kind` = 'gift' FOR UPDATE", [$code]);
         if ($c === null || (int)$c['live'] !== 1 || ((int)$c['until_at'] > 0 && (int)$c['until_at'] < time())) {

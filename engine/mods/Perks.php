@@ -75,6 +75,13 @@ function perk_used_today(int $userid, string $perk, ?string $today = null): int
     return (int)$db->value('SELECT `uses` FROM `v3_perk_uses` WHERE `userid` = ? AND `day` = ? AND `perk` = ?', [$userid, $today ?? date('Y-m-d'), $perk], 0);
 }
 
+/** The same for every perk used today: perk => uses. */
+function perks_used_today(int $userid): array
+{
+    global $db;
+    return array_map('intval', array_column($db->all('SELECT `perk`, `uses` FROM `v3_perk_uses` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d')]), 'uses', 'perk'));
+}
+
 /** Count one use against a daily limit. True if there was one left. Call inside $db->attempt(). */
 function perk_use(int $userid, string $perk, int $limit, ?string $today = null, int $n = 1): bool
 {

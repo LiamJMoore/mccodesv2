@@ -261,7 +261,7 @@ def payments():
     print(r.stdout, end="")
     check(r.returncode == 0, "the payment checks ran to the end", r.stdout[-300:] + r.stderr[-300:])
     sql("UPDATE users SET crystals = 0 WHERE userid = 2")
-    out = together([lambda: subprocess.run(["php", "tests/v4/eng3_engine.php", "pay"], cwd=ROOT, capture_output=True, text=True).stdout for _ in range(5)])
+    out = together([lambda: subprocess.run(["php", "tests/v4/eng3_engine.php", "pay", re.search(r"order (\d+)", r.stdout).group(1)], cwd=ROOT, capture_output=True, text=True).stdout for _ in range(5)])
     check(sorted(out) == ["already credited"] * 4 + ["credited"] and one("SELECT COUNT(*) FROM v4_paypal WHERE txn = 'ATONCE'") == "1", "paypal: one message delivered five times at once is credited once", out)
 
 

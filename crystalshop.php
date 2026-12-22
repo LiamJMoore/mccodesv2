@@ -34,6 +34,7 @@ $token = request_csrf_code('crystalshop');
 $form = fn (string $do, string $what, string $inner, string $class = ''): string => play_form('crystalshop.php', 'crystalshop', $inner, ['do' => $do, 'what' => $what], $class, $token);
 $price = fn (int $n): string => $n . ' ' . ui_icon('gem', 15) . "<span class='sr'>crystals</span>";
 $limits = patron_limits();
+$used_today = perks_used_today($userid);
 $hand = tokens_of($userid);
 $holds = array_filter([$hand['refill'] > 0 ? $hand['refill'] . ($hand['refill'] === 1 ? ' refill' : ' refills') : '', $hand['hours'] > 0 ? $hand['hours'] . ($hand['hours'] === 1 ? ' hour' : ' hours') . ' of finishing now' : '']);
 $about = store_about(10);
@@ -43,9 +44,9 @@ foreach (array_merge(array_map(fn (string $b): int => refill_price($b), array_ke
 }
 
 echo "<h3>Crystal Shop</h3>{$said}<div class='purse'><b>" . number_format($gems) . "</b><span>crystals. <a href='store.php'>Get more</a></span></div>" . ($holds ? "<p class='hand'><b>In hand:</b> " . implode(' and ', $holds) . '. They are used before your crystals are.</p>' : '')
-    . ($about !== '' ? "<p class='quiet'>Ten crystals are {$about} in real money. Everything here can be earned by playing, too.</p>" : '') . $offer . "<section class='flasks'>";
+    . ($about !== '' ? "<p class='quiet'>Ten crystals are {$about} in real money. Everything here can be earned by playing, too.</p>" : '') . "<section class='flasks'>";
 foreach (MCC_PERK_REFILLS as $bar => $r) {
-    $used = perk_used_today($userid, 'refill:' . $bar);
+    $used = $used_today['refill:' . $bar] ?? 0;
     $full = (int)$me[$bar] >= (int)$me['max' . $bar];
     $dots = '';
     for ($i = 0; $i < $limits[$bar]; $i++) {
@@ -55,7 +56,7 @@ foreach (MCC_PERK_REFILLS as $bar => $r) {
         . ($used >= $limits[$bar] ? "<p class='quiet'>More tomorrow.</p>" : ($full ? "<p class='quiet'>You are full.</p>" : $form('refill', $bar, $hand['refill'] > 0 ? '<button>Drink one you have</button>' : '<button' . ($gems < refill_price($bar) ? ' disabled' : '') . '>Drink it for ' . $price(refill_price($bar)) . '</button>'))) . '</div></div>';
 }
 $has = isset($own['name_colour']);
-echo "</section><h4 id='keep'>Things that last</h4><p class='quiet'>Bought once and yours for good. Some come with a <a href='store.php#members'>membership</a> while it lasts; having one both ways gives nothing extra.</p><ul class='keep'>";
+echo "</section>{$offer}<h4 id='keep'>Things that last</h4><p class='quiet'>Bought once and yours for good. Some come with a <a href='store.php#members'>membership</a> while it lasts; having one both ways gives nothing extra.</p><ul class='keep'>";
 foreach (MCC_UPGRADES as $key => $up) {
     $with = patron_has($userid, $key);
     echo '<li>' . ui_icon($up['icon'], 26) . '<div><b>' . e($up['name']) . '</b><p>' . e($up['what']) . '</p></div>' . ($with === 'own' ? "<span class='tag good'>Yours for good</span>"

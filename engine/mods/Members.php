@@ -135,7 +135,11 @@ function pass_item(): int
     if ($id > 0 && $db->value('SELECT `itmid` FROM `items` WHERE `itmid` = ?', [$id]) !== null) {
         return $id;
     }
-    return (int)names_locked(function () use ($db): int {
+    // asked for before any transaction starts (store_credit, code_redeem), so two at once cannot each make one
+    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+        throw new RuntimeException('The membership pass could not be made: the database is busy.');
+    }
+    try {
         $id = (int)$db->value("SELECT `itmid` FROM `items` WHERE `itmname` = 'Membership Pass' LIMIT 1", [], 0);
         if ($id === 0) {
             $type = (int)$db->value("SELECT `itmtypeid` FROM `itemtypes` ORDER BY (`itmtypename` IN ('Special', 'Misc', 'Other', 'Miscellaneous')) DESC, `itmtypeid` DESC LIMIT 1", [], 0);
@@ -144,7 +148,9 @@ function pass_item(): int
         }
         store_opt_save('pass_item', (string)$id);
         return $id;
-    });
+    } finally {
+        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+    }
 }
 
 // ---- things in hand: refills and hours of finishing now
