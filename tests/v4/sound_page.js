@@ -31,7 +31,7 @@ async function login(ctx, errors) {
     const names = await p.$$eval('.snd input', (l) => l.map((i) => i.id)); say(names.join() === 'snd-vol,snd-city,snd-music,snd-fx', 'it has a volume and a switch each for the city, music and effects', names);
     await p.keyboard.press('Enter');
     say(await until(p, () => MCC.sound.state().playing && MCC.sound.state().context === 'running'), 'one press and it plays', await state(p));
-    say(await until(p, () => /You can hear/.test(document.getElementById('snd-hear').textContent)), 'what there is to hear is written out too', await p.textContent('.snd'));
+    say(await until(p, () => { const w = MCC.sound.words(), t = document.getElementById('snd-hear').textContent; return w.length ? /You can hear/.test(t) && w.every((x) => t.includes(x)) : t === 'It is quiet here.'; }), 'what there is to hear is written out too', await p.textContent('.snd'));
     await p.evaluate(() => { const v = document.getElementById('snd-vol'); v.value = 40; v.dispatchEvent(new Event('input')); v.dispatchEvent(new Event('change')); });
     await p.keyboard.press('Escape');
 
