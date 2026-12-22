@@ -83,6 +83,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | The Drafting Room | `vaults.php` | `Drafts*.php`, `js/page/vaults*.js` | The server replays every move. A job goes up only after its own designer has done it |
 | Night Work | `nightwork.php` | `Nightwork*.php` | Working names. Nothing that says who wears one leaves the server until they are unmasked |
 | Films | `films.php`, `replay.php` | `Replay*.php` | `replay.php` is public. Another part adds its own kind with `replay_offer()` |
+| Your rooms | `loft.php` | `Loft*.php`, `engine/loft/`, `js/loft/` | A room in WebGL 2, and a drawn one where there is none; the lists do everything the room does. Furniture is worth nothing in play |
 | Weather | `weather.php` | `Weather*.php` | `weather_at($city)`. The setting `engine_weather` is empty (runs), `off`, or `fog:<until>` |
 | The store | `store.php`, `purchases.php`, `rush.php`, `staff_store.php` | `Store*.php`, `Members.php`, `Codes.php`, `Rush.php` | `patron_extra($userid, 'place')` is how much more of a thing a player may have |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |

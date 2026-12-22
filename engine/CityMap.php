@@ -168,6 +168,7 @@ function city_places(array $ir): array
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'nightwork.php' => ['moon', 'Night Work', 'A name that is not yours, and envelopes on the bar.', 'hideout'],
             'films.php' => ['eye', 'Projection Room', 'Films of what you did, for anybody you send them to.', 'tent'],
+            'loft.php' => ['home', 'Your Rooms', 'Furnish it, light the fire, ask people up.', 'house'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
             'weather.php' => ['cloud', 'Weather Station', 'What tomorrow will bring, and what it changes.', 'tower'],
         ]],
