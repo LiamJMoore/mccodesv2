@@ -56,7 +56,7 @@
         silk(c, h.silk);
         c.strokeStyle = h.silk[0]; c.lineWidth = 7; c.beginPath(); c.moveTo(126, 14); c.lineTo(136 + stretch * 4, 27); c.stroke();
         c.fillStyle = '#C99A78'; c.beginPath(); c.arc(139, 1, 7, 0, TAU); c.fill();
-        c.fillStyle = h.silk[1]; c.beginPath(); c.arc(138, -2, 8.5, Math.PI, TAU); c.fill(); c.fillRect(138, -4, 16, 3);
+        c.fillStyle = h.silk[3] || h.silk[1]; c.beginPath(); c.arc(138, -2, 8.5, Math.PI, TAU); c.fill(); c.fillRect(138, -4, 16, 3);
         c.restore();
     }
 
@@ -71,13 +71,13 @@
         function size() {
             var box = canvas.getBoundingClientRect(), q = Math.min(2, window.devicePixelRatio || 1);
             W = Math.max(300, box.width); H = Math.max(200, box.height); canvas.width = W * q; canvas.height = H * q; c.setTransform(q, 0, 0, q, 0, 0);
-            k = Math.min(.62, W / 1050 + .1); L = 150 * k;              // a length on the screen
+            k = Math.min(.62, W / 1050 + .1); L = 104 * k;              // a length on the screen
         }
         size();
         return {
             size: size,
             draw: function (t, at, ms) {
-                var span = d.secs * 560 * (.6 + k), run = t * span, front = W * .7, h = H * .42;
+                var span = d.secs * 560 * (.6 + k), run = t * span, front = W * .76, h = H * .42;
                 c.fillStyle = sky[0]; c.fillRect(0, 0, W, H); c.fillStyle = sky[1]; c.fillRect(0, h * .42, W, H); c.fillStyle = sky[2]; c.fillRect(0, h * .78, W, H);
                 c.fillStyle = dark ? '#E9DFC0' : '#F5E9C2'; c.beginPath(); c.arc(W * .16, h * .3, 15, 0, TAU); c.fill();
                 if (dark) { c.fillStyle = sky[0]; c.beginPath(); c.arc(W * .16 + 7, h * .3 - 4, 13, 0, TAU); c.fill(); }

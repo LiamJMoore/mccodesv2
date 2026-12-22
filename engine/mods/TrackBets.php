@@ -117,7 +117,7 @@ function track_settle_bets(): void
 {
     global $db;
     $open = $db->all("SELECT `b`.*, `r`.`name` AS `race_name`, `r`.`off`, `r`.`city`, `h`.`name`, `u`.`level`, EXISTS (SELECT 1 FROM `v4_track_plots` AS `p` WHERE `p`.`race` = `b`.`race` AND `p`.`userid` = `b`.`userid` AND `p`.`state` IN ('caught', 'done') AND `p`.`kind` IN ('nobble', 'ringer')) AS `void`
-                      FROM `v4_track_bets` AS `b` INNER JOIN `v4_track_races` AS `r` ON `r`.`id` = `b`.`race` INNER JOIN `v4_track_horses` AS `h` ON `h`.`id` = `b`.`horse` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid` WHERE `b`.`state` = 'open' AND `r`.`state` = 'paid' ORDER BY `b`.`id` LIMIT 200");
+                      FROM `v4_track_bets` AS `b` INNER JOIN `v4_track_races` AS `r` ON `r`.`id` = `b`.`race` INNER JOIN `v4_track_horses` AS `h` ON `h`.`id` = `b`.`horse` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid` WHERE `b`.`state` = 'open' AND `r`.`state` = 'paid' ORDER BY `b`.`id` LIMIT 2000");
     $by = [];
     if ($open) {
         $ids = array_values(array_unique(array_column($open, 'race')));

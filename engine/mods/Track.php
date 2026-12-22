@@ -153,8 +153,20 @@ function track_course(int $city): array
 /** How much it rained in a city on a day, 0 (dry) to 1 (nobody went out). */
 function track_rain(int $city, int $day): float
 {
-    if (function_exists('weather_rain')) {             // the city's own weather, where there is any
-        return max(0.0, min(1.0, (float)weather_rain($city, $day * 86400 + 43200)));
+    static $kept = [];
+    if (function_exists('weather_at')) {              // the city's own weather (engine/mods/Weather.php): how much of the day it fell
+        $sum = $kept[$city][$day] ?? 0.0;
+        for ($h = 0; $h < 24 && !isset($kept[$city][$day]); $h += 3) {
+            $w = weather_at($city, $day * 86400 + $h * 3600);
+            if (!empty($w['off'])) {
+                $sum = null;                          // the staff have stopped the weather: the ground keeps its own
+                break;
+            }
+            $sum += empty($w['wet']) ? 0 : (['storm' => 0.36, 'snow' => 0.16][$w['as'] ?? ''] ?? 0.27);
+        }
+        if ($sum !== null) {
+            return $kept[$city][$day] = min(1.0, $sum);
+        }
     }
     $x = track_dice("rain {$city} {$day}");
     return $x < 0.45 ? 0.0 : ($x - 0.45) / 0.55;
@@ -376,7 +388,7 @@ function track_odds(int $price): string
 /** The price for something with a true chance of $p that the bookmaker puts at $q. */
 function track_price(float $p, float $q, string $kind): int
 {
-    return track_rung(min(MCC_TRACK_BEST / max($p, 1e-6), (MCC_TRACK_BOOK[$kind] - MCC_TRACK_CROWD[$kind] * $q) / max($q, 1e-6)));
+    return track_rung(min(MCC_TRACK_BEST / max($p, 1e-6), (MCC_TRACK_BOOK[$kind] - MCC_TRACK_CROWD[$kind] * ($kind === 'place' ? $q : min($q, 0.4))) / max($q, 1e-6)));
 }
 
 /** The price of $a first and $b second, from what is kept of the two of them. */

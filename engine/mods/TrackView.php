@@ -95,7 +95,7 @@ function track_strike(array $s, int $i): string
 function track_field(int $race): array
 {
     global $db;
-    $out = [];
+    $out = $seen = [];
     foreach ($db->all('SELECT `x`.*, `h`.`name`, `h`.`sex`, `h`.`foaled`, `h`.`coat`, `h`.`looks`, `h`.`form`, `h`.`line`, `h`.`mark`, `h`.`runs`, `h`.`wins`, `h`.`trip`, `h`.`ground`, `h`.`temper`, `h`.`style`, `u`.`username`, `p`.`silks` FROM `v4_track_runners` AS `x` INNER JOIN `v4_track_horses` AS `h` ON `h`.`id` = `x`.`horse`
                        LEFT JOIN `users` AS `u` ON `u`.`userid` = `x`.`owner` AND `x`.`owner` > 0 LEFT JOIN `v4_track_people` AS `p` ON `p`.`userid` = `x`.`owner` WHERE `x`.`race` = ? ORDER BY `x`.`no`', [$race]) as $x) {
         $x['form'] = json_decode((string)$x['form'], true) ?: [];
@@ -103,6 +103,10 @@ function track_field(int $race): array
         foreach (['runs', 'line', 'temper', 'mark'] as $k) {
             $x[$k] = (int)$x[$k];
         }
+        // two from one yard wear the same coat and different caps
+        $twin = implode(',', $x['silk']);
+        $seen[$twin] = ($seen[$twin] ?? -1) + 1;
+        $x['silk'][3] = $seen[$twin] === 0 ? $x['silk'][1] : ['#B8413B', '#F1EDE2', '#4C9BC7'][($seen[$twin] - 1) % 3];
         $x['trip'] = (int)$x['trip'] / 10;
         $x['ground'] = (int)$x['ground'] / 10;
         $out[(int)$x['horse']] = $x;

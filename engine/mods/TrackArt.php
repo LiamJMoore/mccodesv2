@@ -81,6 +81,7 @@ function track_trunk(string $body, string $dark, string $mane, int $face, string
 function track_silk(array $c, int $size = 34): string
 {
     [$a, $b, $kind] = $c;
+    $cap = $c[3] ?? $b;
     $j = 'M11 14L4 20L8 28L12 25V40H28V25L32 28L36 20L29 14C26 17 14 17 11 14z';
     static $n = 0;
     $id = 'ts' . ++$n;
@@ -89,7 +90,7 @@ function track_silk(array $c, int $size = 34): string
         'cross' => "<path d='M10 13h5L31 40h-5zM30 13h-5L9 40h5z' fill='{$b}'/>", 'spots' => "<g fill='{$b}'><circle cx='16' cy='21' r='2.500'/><circle cx='24' cy='21' r='2.500'/><circle cx='20' cy='28' r='2.500'/><circle cx='15' cy='35' r='2.500'/><circle cx='25' cy='35' r='2.500'/><circle cx='8' cy='22' r='2'/><circle cx='32' cy='22' r='2'/></g>",
         'stars' => "<path d='M20 19l2.400 5 5.600 .700-4 3.900 1 5.400-5-2.700-5 2.700 1-5.400-4-3.900 5.600-.700z' fill='{$b}'/>", default => "<path d='M4 20L8 28L12 25L10 15zM36 20L32 28L28 25L30 15z' fill='{$b}'/>",
     };
-    return "<svg class='tk-silk' viewBox='0 0 40 42' width='{$size}' height='" . (int)round($size * 1.05) . "' aria-hidden='true' focusable='false'><clipPath id='{$id}'><path d='{$j}'/></clipPath><path d='{$j}' fill='{$a}'/><g clip-path='url(#{$id})'>{$on}</g><path d='{$j}' fill='none' stroke='#F1EDE2' stroke-opacity='.28'/><path d='M13 9a7 6.500 0 0114 0h4v2H13z' fill='{$b}'/></svg>";
+    return "<svg class='tk-silk' viewBox='0 0 40 42' width='{$size}' height='" . (int)round($size * 1.05) . "' aria-hidden='true' focusable='false'><clipPath id='{$id}'><path d='{$j}'/></clipPath><path d='{$j}' fill='{$a}'/><g clip-path='url(#{$id})'>{$on}</g><path d='{$j}' fill='none' stroke='#F1EDE2' stroke-opacity='.28'/><path d='M13 9a7 6.500 0 0114 0h4v2H13z' fill='{$cap}'/></svg>";
 }
 
 /** The course from above, with the start of this trip marked and the way they go. */
@@ -136,7 +137,7 @@ function track_replay(array $r, array $run): array
         $field[] = ['no' => (int)$x['no'], 'name' => $x['name'], 'silk' => $x['silk'], 'coat' => array_slice(MCC_TRACK_PAINT[$x['coat']], 0, 4), 'marks' => track_marks((int)$x['looks']),
             'mine' => (bool)($x['mine'] ?? false), 'pos' => (int)$x['pos'], 'path' => track_path((int)$r['id'], (int)$x['no'], (string)$x['orders'], (int)$x['behind'] / 10, count($run))];
     }
-    return ['id' => (int)$r['id'], 'dist' => (int)$r['dist'], 'ground' => (int)$r['ground'], 'wet' => track_rain((int)$r['city'], intdiv((int)$r['off'], 86400)) > 0.35, 'night' => art_phase((int)$r['off']), 'secs' => MCC_TRACK_SHOW - 5, 'off' => (int)$r['off'], 'now' => time(), 'field' => $field,
+    return ['id' => (int)$r['id'], 'dist' => (int)$r['dist'], 'ground' => (int)$r['ground'], 'wet' => function_exists('weather_at') ? !empty(weather_at((int)$r['city'], (int)$r['off'])['wet']) : track_rain((int)$r['city'], intdiv((int)$r['off'], 86400)) > 0.35, 'night' => art_phase((int)$r['off']), 'secs' => MCC_TRACK_SHOW - 5, 'off' => (int)$r['off'], 'now' => time(), 'field' => $field,
         'talk' => track_commentary($r, $run)];
 }
 

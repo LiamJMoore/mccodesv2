@@ -173,7 +173,7 @@ function track_programme(int $slot): array
     $w = track_words()['races'];
     $r = art_random($slot * 7 + 3);
     $r(0, 1);
-    $name = fn (string $kind, int $n): string => $w[$kind][($slot * 5 + $n * 3) % count($w[$kind])];
+    $name = fn (string $kind, int $n): string => $w[$kind][($slot * 5 + $n * 3 + ($n > 3 ? 1 : 0)) % count($w[$kind])];
     $trips = [5, 6, 6, 7, 8, 8, 10, 10, 12, 14];
     $first = [0 => ['maiden', 5], 3 => ['juvenile', 4]][$slot % 6] ?? ['handicap', $slot % 6 % 2 === 0 ? 5 : 4];
     $feature = [2, 1, 2, 3, 2, 1][($slot + intdiv($slot, 6)) % 6];
@@ -594,7 +594,7 @@ function track_tick(?int $now = null): bool
     track_foals($now);
     track_talk($now);
     $next = $db->row("SELECT (SELECT MIN(`starts`) - ? FROM `v4_track_meetings` WHERE `state` = 'card') AS `a`, (SELECT MIN(`off`) FROM `v4_track_races` WHERE `state` = 'open') AS `b`, (SELECT MIN(`off`) + ? FROM `v4_track_races` WHERE `state` = 'run') AS `c`", [MCC_TRACK_OPEN, MCC_TRACK_PAY]);
-    $next = max($now + 1, min(strtotime('tomorrow', $now), ...array_map('intval', array_filter($next, fn ($v): bool => $v !== null))));
+    $next = max($now + 1, min(strtotime('tomorrow', $now), ...array_values(array_map('intval', array_filter($next, fn ($v): bool => $v !== null)))));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_track_due'", [(string)$next]);
     $set['engine_track_due'] = (string)$next;
     return true;

@@ -212,8 +212,9 @@ if ($t === 'card') {
     $course = track_course((int)$r['city']);
     $there = (int)$ir['location'] === (int)$r['city'];
     $strikes = $done ? [[], []] : track_strikes($now);
-    echo "<section class='tk-head'><div>" . track_course_svg($course[4], (int)$r['dist'], 'The course: ' . $course[0]) . "</div><div><p>" . $city((int)$r['city']) . ', ' . date('D j M, H:i', $off) . "</p><h4>{$r['name']}</h4><p class='tk-cond'>" . track_kind_name($r) . '. ' . ucfirst(track_dist_name((int)$r['dist'])) . '. ' . money_formatter((int)$r['purse']) . " in prizes.</p>
+    $head = "<section class='tk-head'><div>" . track_course_svg($course[4], (int)$r['dist'], 'The course: ' . $course[0]) . "</div><div><p>" . $city((int)$r['city']) . ', ' . date('D j M, H:i', $off) . "</p><h4>{$r['name']}</h4><p class='tk-cond'>" . track_kind_name($r) . '. ' . ucfirst(track_dist_name((int)$r['dist'])) . '. ' . money_formatter((int)$r['purse']) . " in prizes.</p>
     <p>Ground: <b>" . ((int)$r['ground'] >= 0 ? MCC_TRACK_GOING[(int)$r['ground']] : track_forecast((int)$r['slot'], (int)$r['city'])) . '</b>. ' . $course[3] . '</p>' . ($off > $now ? "<p class='tk-clock'><small>Off in</small> " . city_clock($off - $now, true) . '</p>' : '') . '</div></section>';
+    echo $done ? "<h4 class='tk-title'>{$r['name']} <small>" . $city((int)$r['city']) . ', ' . date('D j M, H:i', $off) . '</small></h4>' : $head;
     if ($done) {
         $order = $run;
         uasort($order, fn (array $a, array $b): int => $a['pos'] <=> $b['pos']);
@@ -249,7 +250,7 @@ if ($t === 'card') {
         foreach ($talk as [, $words]) {
             echo "<li>{$words}</li>";
         }
-        echo '</ol></details>';
+        echo '</ol></details>' . $head;
     } elseif ($r['state'] === 'card') {
         $closes = $off - ((int)$r['no'] - 1) * MCC_TRACK_GAP - MCC_TRACK_OPEN;
         echo "<section class='tk-early'><h4>The field is not known yet</h4><p>Entries close at " . date('H:i', $closes) . '. The trainers fill what is left, the ground is walked, and the bookmakers open their windows.</p>';
@@ -257,6 +258,8 @@ if ($t === 'card') {
             echo '<p>Entered by their owners so far: ' . implode(', ', array_map(fn (array $x): string => "<a href='track.php?t=horse&amp;h={$x['horse']}'>" . e($x['name']) . '</a>, for ' . e((string)$x['username']), $run)) . '.</p>';
         }
         echo "<p><a class='btn ghost' href='track.php?t=stable'>Enter one of yours</a></p></section>";
+    } elseif (!$open) {
+        echo "<section class='tk-early'><h4>They are going into the gate</h4><p>One of them would rather not. " . city_clock(2, true) . '</p></section>';
     } else {
         $today = backroom_today($userid, $level);
         $slips = track_slips($userid, 10, $id);
@@ -389,7 +392,7 @@ if ($t === 'card') {
                     $rs .= "<li><label><input type='radio' name='race' value='{$r['id']}'" . ($i === 0 ? ' checked' : '') . ' /><span><b>' . date('D H:i', (int)$r['off']) . ' ' . $city((int)$r['city']) . "</b> {$r['name']}<small>" . track_kind_name($r) . ', ' . track_dist_name((int)$r['dist']) . '. Likely ground ' . lcfirst($r['say']) . '. ' . money_formatter((int)$r['purse']) . '. ' . ((int)$r['field'] > 0 ? "{$r['field']} entered. " : '') . ($fits ? '' : 'Not its trip.') . '</small></span></label></li>';
                 }
                 foreach ($w['jockeys'] as $i => [$name, $skill, $good]) {
-                    $js .= "<option value='{$i}'" . ($i === 7 ? ' selected' : '') . ">{$name}, " . ['learning', 'steady', 'good', 'very good', 'the best'][$skill] . '. ' . MCC_TRACK_GOOD[$good] . '</option>';
+                    $js .= "<option value='{$i}'" . ($i === 7 ? ' selected' : '') . ">{$name}, " . ['learning', 'steady', 'good', 'very good', 'the best'][$skill] . ', for ' . MCC_TRACK_GOOD[$good] . '</option>';
                 }
                 foreach (MCC_TRACK_STYLES as $k => $name) {
                     $os .= "<option value='{$k}'" . ($k === $x['style'] ? ' selected' : '') . '>' . ['f' => 'Go to the front', 's' => 'Sit handy', 'h' => 'Wait, and come late'][$k] . ($k === $x['style'] ? ' (its own way)' : '') . '</option>';
@@ -436,7 +439,7 @@ if ($t === 'card') {
     echo ($held < 10 ? '<li><i></i>' . $w['trainers'][$x['trainer']][0] . '<b>' . (10 - $held) . ' of 10</b></li>' : '') . '</ul>';
     $share = track_share_price($x);
     if ($x['state'] === 'in') {
-        echo '<p>Worth ' . money_formatter($value) . " whole, by its mark and age. A share is " . money_formatter($share) . '. The house buys one back for ' . money_formatter(track_back_price($x, 1)) . '.</p>';
+        echo '<p>Worth ' . money_formatter($value) . " whole, by its mark and age. A share is " . money_formatter($share) . '. The house buys one back for ' . money_formatter(track_back_price($x, 1)) . ($x['runs'] === 0 ? ', which is little, because it has never run' : '') . '.</p>';
         $free = $x['owner'] === 0 ? min(MCC_TRACK_SHARES - (int)$me['n'], 8 - $held) : ($mine ? 10 - $held : 0);
         if ($x['entered'] > 0) {
             echo "<p class='quiet'>It is down to run. Shares change hands when it is home.</p>";
@@ -548,7 +551,7 @@ if ($t === 'card') {
     echo "<h4>Shares, in trainers&#39; horses that are earning their hay</h4><p class='quiet'>A tenth at a time, up to " . MCC_TRACK_SHARES . " of one horse and " . MCC_TRACK_SHARES_ALL . " in all. The trainer does the work.</p><ul class='tk-list'>";
     foreach ($top as $x) {
         $x = track_horse($x, $now);
-        echo "<li><a href='track.php?t=horse&amp;h={$x['id']}' tabindex='-1' aria-hidden='true'>" . track_horse_svg($x['coat'], $x['looks'], 84) . "</a><span><a href='track.php?t=horse&amp;h={$x['id']}'>" . e($x['name']) . '</a><small>' . track_describe($x) . ". Mark {$x['mark']}. " . money_formatter($x['yr_won']) . ' this racing year. ' . track_figures($x['form']) . '</small></span><span>' . money_formatter(track_share_price($x)) . '<small>a share</small></span></li>';
+        echo "<li><a href='track.php?t=horse&amp;h={$x['id']}' tabindex='-1' aria-hidden='true'>" . track_horse_svg($x['coat'], $x['looks'], 84) . "</a><span><a href='track.php?t=horse&amp;h={$x['id']}'>" . e($x['name']) . '</a><small>' . track_describe($x) . ". Mark {$x['mark']}. " . ($x['yr_won'] > 0 ? money_formatter($x['yr_won']) . ' this racing year. ' : '') . track_figures($x['form']) . '</small></span><span>' . money_formatter(track_share_price($x)) . '<small>a share</small></span></li>';
     }
     echo '</ul>';
 } elseif ($t === 'stud') {
@@ -570,7 +573,7 @@ if ($t === 'card') {
     foreach ($studs as $s) {
         $fee = track_stud_fee($s, $userid);
         $l = $w['lines'][$s['line']];
-        echo '<li>' . track_horse_svg($s['coat'], $s['looks'], 132) . "<div><h4><a href='track.php?t=horse&amp;h={$s['id']}'>" . e($s['name']) . '</a></h4><p>' . ($l[0] !== $s['name'] ? 'Of the family of ' . $l[0] . '. ' : 'The head of the family. ') . $l[1] . "</p><p class='quiet'>{$s['wins']} wins from {$s['runs']}, best mark {$s['mark']}. " . track_dist_name((int)round($s['trip'])) . '. ' . MCC_TRACK_COATS[$s['coat']] . '.</p></div><div><b>' . ($fee === 0 ? 'Yours' : money_formatter($fee)) . '</b>'
+        echo '<li>' . track_horse_svg($s['coat'], $s['looks'], 132) . "<div><h4><a href='track.php?t=horse&amp;h={$s['id']}'>" . e($s['name']) . '</a></h4><p>' . ($l[0] !== $s['name'] ? 'Of the family of ' . $l[0] . '. ' : 'The head of the family. ') . $l[1] . "</p><p class='quiet'>{$s['wins']} wins from {$s['runs']}, best mark {$s['mark']}. " . ucfirst(track_dist_name((int)round($s['trip']))) . '. ' . MCC_TRACK_COATS[$s['coat']] . '.</p></div><div><b>' . ($fee === 0 ? 'Yours' : money_formatter($fee)) . '</b>'
             . ($opts !== '' && !$busy ? $form('breed', "<label class='vh' for='m{$s['id']}'>Mare</label><select id='m{$s['id']}' name='horse'>{$opts}</select><button class='ghost'>Send her</button>", ['stud' => $s['id'], 'seen' => $fee]) : '') . '</div></li>';
     }
     echo '</ul>';
@@ -583,10 +586,10 @@ if ($t === 'card') {
     $who = fn (array $c): string => (int)$c['owner'] > 0 && $c['username'] !== null ? "<a href='viewuser.php?u={$c['owner']}'>" . e($c['username']) . '</a>' : 'a trainer';
     echo "<section class='tk-roll'><p class='tk-lamps' aria-hidden='true'>" . str_repeat('<i></i>', 24) . '</p><h4>' . MCC_TRACK_CLASSIC . '</h4>';
     if (!$classics) {
-        echo '<p>Nobody has won it yet. The board has been painted and left empty. The ' . track_year_name($year) . ' is run on ' . date('l j F, H:i', track_classic_off($year)) . '.</p>';
+        echo '<p>Nobody has won it yet. The board has been painted and left empty. The ' . track_year_name($year) . ' running is on ' . date('l j F, H:i', track_classic_off($year)) . '.</p>';
     } else {
         $c = $classics[0];
-        echo "<div class='tk-champ'>" . ($c['coat'] !== null ? track_horse_svg($c['coat'], (int)$c['looks'], 280, ['#E3B53A', '#101013']) : '') . '<p><b>' . e((string)$c['horse_name']) . '</b>won the ' . track_year_name((int)$c['yr']) . ', for ' . $who($c) . ', with ' . $w['jockeys'][(int)$c['jockey']][0] . ' up.</p></div><ol class=\'tk-names\'>';
+        echo "<div class='tk-champ'>" . ($c['coat'] !== null ? track_horse_svg($c['coat'], (int)$c['looks'], 280, ['#E3B53A', '#101013']) : '') . '<p><b>' . e((string)$c['horse_name']) . '</b>won the ' . track_year_name((int)$c['yr']) . ' running, for ' . $who($c) . ', with ' . $w['jockeys'][(int)$c['jockey']][0] . ' up.</p></div><ol class=\'tk-names\'>';
         foreach (array_slice($classics, 1) as $c) {
             echo '<li>' . track_year_name((int)$c['yr']) . ' <b>' . e((string)$c['horse_name']) . '</b> <small>for ' . $who($c) . '</small></li>';
         }
