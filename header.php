@@ -24,6 +24,8 @@ declare(strict_types=1);
 
 class headers
 {
+    /** @var array [the fight waiting for this player, one that has just timed out] */
+    private array $fight = [null, null];
 
     /**
      * @return void
@@ -71,16 +73,10 @@ EOF;
             die(
             "<body>Your account may be broken. Please mail help@{$domain} stating your username and player ID.");
         }
-        if (!isset($_SESSION['attacking'])) {
-            $_SESSION['attacking'] = 0;
-        }
-        if ($dosessh && ($_SESSION['attacking'] || $ir['attacking'])) {
-            echo 'You lost all your EXP for running from the fight.';
-            $db->query(
-                "UPDATE `users`
-                     SET `exp` = 0, `attacking` = 0
-                     WHERE `userid` = $userid");
-            $_SESSION['attacking'] = 0;
+        // engine v4: a fight under way waits for the player; left too long, it ends as walking away (engine/mods/Fight.php)
+        unset($_SESSION['attacking'], $_SESSION['attackwon'], $_SESSION['attacklost'], $_SESSION['attacklog'], $_SESSION['attackdmg']);
+        if ($dosessh && $ir['attacking']) {
+            $this->fight = fight_waiting((int)$userid);
         }
         $enperc = min((int)($ir['energy'] / $ir['maxenergy'] * 100), 100);
         $wiperc = min((int)($ir['will'] / $ir['maxwill'] * 100), 100);
@@ -184,6 +180,7 @@ OUT;
         if ($ir['jail']) {
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
+        echo fight_notice($this->fight);
         echo function_exists('store_ready') && store_ready()
             ? "<a class='notice n-donate' href='store.php'><b>Store</b>: crystal packs with Apple Pay, Google Pay or card &rarr;</a>"
             : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b> and unlock donator perks &rarr;</a>";

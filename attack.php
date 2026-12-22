@@ -1,444 +1,111 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: a fight, from the face-off to what you do with the loser, on one page.
+ * The rules and the state are in engine/mods/Fight.php, the drawing in engine/mods/FightView.php.
  */
-
-$menuhide = 1;
-$atkpage = 1;
+$atkpage = 1;                  // the header leaves the "your fight is waiting" line out here
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+[$open, $over] = $ir['attacking'] ? fight_waiting($userid) : [null, null];
+$target = in_int('ID', 0, $_GET);
+if ($target === 0 && $open !== null) {
+    $target = $open['defender'];
+}
+$said = $over !== null ? play_outcome('info', 'You left it too long', fight_over_words($over)) : '';
+$fight = $open;
+$played = false;
+$won = null;
 
-$_GET['ID'] =
-        (isset($_GET['ID']) && is_numeric($_GET['ID']))
-                ? abs(intval($_GET['ID'])) : '';
-if (!$_GET['ID'])
-{
-    echo 'Invalid ID<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($_GET['ID'] == $userid)
-{
-    echo 'you can\'t attack yourself.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($ir['hp'] <= 1)
-{
-    echo 'You\'re unconcious therefore you can\'t attack.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif (isset($_SESSION['attacklost']) && $_SESSION['attacklost'] == 1)
-{
-    $_SESSION['attacklost'] = 0;
-    echo 'Only the losers of all their EXP attack when they\'ve already lost.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-$youdata = $ir;
-$odata_sql =
-        <<<SQL
-	SELECT `u`.`userid`, `hp`, `hospital`, `jail`, `equip_armor`, `username`,
-	       `equip_primary`, `equip_secondary`, `gang`, `location`, `maxhp`,
-	       `guard`, `agility`, `strength`, `gender`
-	FROM `users` AS `u`
-	INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
-	WHERE `u`.`userid` = {$_GET['ID']}
-	LIMIT 1
-SQL;
-$q = $db->query($odata_sql);
-if ($db->num_rows($q) == 0)
-{
-    echo 'That user doesn&#39;t exist<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-$odata = $db->fetch_row($q);
-$db->free_result($q);
-$myabbr = ($ir['gender'] == 'Male') ? 'his' : 'her';
-$oabbr = ($odata['gender'] == 'Male') ? 'his' : 'her';
-if ($ir['attacking'] && $ir['attacking'] != $_GET['ID'])
-{
-    $_SESSION['attacklost'] = 0;
-    echo 'Something went wrong.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-$endattk_sql =
-        <<<SQL
-	UPDATE `users`
-	SET `attacking` = 0
-	WHERE `userid` = {$userid}
-SQL;
-if ($odata['hp'] == 1)
-{
-    $_SESSION['attacking'] = 0;
-    $ir['attacking'] = 0;
-    $db->query($endattk_sql);
-    echo 'This player is unconscious.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($odata['hospital'])
-{
-    $_SESSION['attacking'] = 0;
-    $ir['attacking'] = 0;
-    $db->query($endattk_sql);
-    echo 'This player is in hospital.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($ir['hospital'])
-{
-    $_SESSION['attacking'] = 0;
-    $ir['attacking'] = 0;
-    $db->query($endattk_sql);
-    echo 'While in hospital you can\'t attack.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($odata['jail'])
-{
-    $_SESSION['attacking'] = 0;
-    $ir['attacking'] = 0;
-    $db->query($endattk_sql);
-    echo 'This player is in jail.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($ir['jail'])
-{
-    $_SESSION['attacking'] = 0;
-    $ir['attacking'] = 0;
-    $db->query($endattk_sql);
-    echo 'While in jail you can\'t attack.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-echo '
-<table width="100%">
-		<tr>
-	<td colspan="2" align="center">
-   ';
-$_GET['wepid'] =
-        (isset($_GET['wepid']) && is_numeric($_GET['wepid']))
-                ? abs(intval($_GET['wepid'])) : '';
-if ($_GET['wepid'])
-{
-    $_GET['nextstep'] =
-            (isset($_GET['nextstep']) && is_numeric($_GET['nextstep']))
-                    ? abs(intval($_GET['nextstep'])) : 1;
-    if (!$_GET['nextstep'])
-    {
-        $_GET['nextstep'] = 1;
-    }
-    if ($_SESSION['attacking'] == 0 && $ir['attacking'] == 0)
-    {
-        $cost = (int) floor($youdata['maxenergy'] / 2);
-        // engine v3: the energy is taken in one statement that refuses if it is not there
-        if ($youdata['energy'] >= $youdata['maxenergy'] / 2 && bar_spend($userid, 'energy', $cost))
-        {
-            $youdata['energy'] -= $cost;
-            $_SESSION['attacklog'] = '';
-            $_SESSION['attackdmg'] = 0;
+if (isset($_POST['do'])) {
+    if (!verify_csrf_code('fight', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } elseif (in_str('do', 10, '', $_POST) === 'start') {
+        $got = fight_start($userid, $target);
+        if (is_array($got)) {
+            $fight = $got;
+        } else {
+            $said = play_outcome('info', 'No fight', $got);
         }
-        else
-        {
-            echo 'You can only attack someone when you have 50% energy.<br />&gt; <a href="index.php">Go Home</a>';
-            $h->endpage();
-            exit;
+    } else {
+        $id = in_int('fight', 0, $_POST);
+        switch (in_choice('do', ['turn', 'walk', 'finish'], '', $_POST)) {
+            case 'turn':
+                ['fight' => $fight, 'played' => $played] = fight_turn($userid, $id, in_int('turn', -1, $_POST), in_str('move', 10, '', $_POST), in_str('slot', 10, '', $_POST));
+                break;
+            case 'walk':
+                $seen = fight_get($userid, $id);
+                $fight = $seen === null ? null : fight_walk($seen) ?? fight_get($userid, $id);
+                break;
+            case 'finish':
+                $done = fight_finish($ir, $id, in_str('how', 12, '', $_POST));
+                [$fight, $won] = $done === null ? [fight_get($userid, $id), null] : [$done['fight'], $done['won']];
+                break;
+        }
+        if ($fight === null) {
+            $said = play_outcome('info', 'There is no such fight', 'It is over, or it was never yours.');
         }
     }
-    $_SESSION['attacking'] = 1;
-    $ir['attacking'] = $odata['userid'];
-    $attackstatus_sql =
-            <<<SQL
-   		UPDATE `users`
-    	SET `attacking` = {$ir['attacking']}
-    	WHERE `userid` = {$userid}
-SQL;
-    $db->query($attackstatus_sql);
-    if ($_GET['wepid'] != $ir['equip_primary']
-            && $_GET['wepid'] != $ir['equip_secondary'])
-    {
-        $abuse_sql =
-                <<<SQL
-        	UPDATE `users`
-        	SET `exp` = 0
-        	WHERE `userid` = {$userid}
-SQL;
-        $db->query($abuse_sql);
-        echo 'Stop trying to abuse a game bug. You can lose all your EXP for that.<br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    $winfo_sql =
-            <<<SQL
-    	SELECT `itmname`, `weapon`
-    	FROM `items`
-    	WHERE `itmid` = {$_GET['wepid']}
-    	LIMIT 1
-SQL;
-    $qo = $db->query($winfo_sql);
-    if ($db->num_rows($qo) == 0)
-    {
-        echo 'That weapon doesn&#39;t exist...';
-        $h->endpage();
-        exit;
-    }
-    $r1 = $db->fetch_row($qo);
-    $db->free_result($qo);
-    $mydamage =
-            (int) (($r1['weapon'] * $youdata['strength']
-                    / ($odata['guard'] / 1.5)) * (rand(8000, 12000) / 10000));
-    $hitratio = max(10, min(60 * $ir['agility'] / $odata['agility'], 95));
-    if (rand(1, 100) <= $hitratio)
-    {
-        if ($odata['equip_armor'] > 0)
-        {
-            $armorinfo_sql =
-                    <<<SQL
-            	SELECT `armor`
-            	FROM `items`
-            	WHERE `itmid` = {$odata['equip_armor']}
-            	LIMIT 1
-SQL;
-            $q3 = $db->query($armorinfo_sql);
-            if ($db->num_rows($q3) > 0)
-            {
-                $mydamage -= $db->fetch_single($q3);
-            }
-            $db->free_result($q3);
-        }
-        if ($mydamage < -100000)
-        {
-            $mydamage = abs($mydamage);
-        }
-        elseif ($mydamage < 1)
-        {
-            $mydamage = 1;
-        }
-        $crit = rand(1, 40);
-        if ($crit == 17)
-        {
-            $mydamage *= rand(20, 40) / 10;
-        }
-        elseif ($crit == 25 OR $crit == 8)
-        {
-            $mydamage /= (rand(20, 40) / 10);
-        }
-        $mydamage = round($mydamage);
-        $odata['hp'] -= $mydamage;
-        if ($odata['hp'] == 1)
-        {
-            $odata['hp'] = 0;
-            $mydamage += 1;
-        }
-        $db->query(
-                "UPDATE `users` SET `hp` = `hp` - $mydamage WHERE `userid` = {$_GET['ID']}");
-        echo "<font color=red>{$_GET['nextstep']}. Using your {$r1['itmname']} you hit {$odata['username']} doing $mydamage damage ({$odata['hp']})</font><br />\n";
-        $_SESSION['attackdmg'] += $mydamage;
-        $_SESSION['attacklog'] .=
-                "<font color=red>{$_GET['nextstep']}. Using {$myabbr} {$r1['itmname']} {$ir['username']} hit {$odata['username']} doing $mydamage damage ({$odata['hp']})</font><br />\n";
-    }
-    else
-    {
-        echo "<font color=red>{$_GET['nextstep']}. You tried to hit {$odata['username']} but missed ({$odata['hp']})</font><br />\n";
-        $_SESSION['attacklog'] .=
-                "<font color=red>{$_GET['nextstep']}. {$ir['username']} tried to hit {$odata['username']} but missed ({$odata['hp']})</font><br />\n";
-    }
-    if ($odata['hp'] <= 0)
-    {
-        $odata['hp'] = 0;
-        $_SESSION['attackwon'] = $_GET['ID'];
-        $db->query(
-                "UPDATE `users` SET `hp` = 0 WHERE `userid` = {$_GET['ID']}");
-        echo "
-<br />
-<b>What do you want to do with {$odata['username']} now?</b><br />
-<form action='attackwon.php?ID={$_GET['ID']}' method='post'><input type='submit' value='Mug Them' /></form>
-<form action='attackbeat.php?ID={$_GET['ID']}' method='post'><input type='submit' value='Hospitalize Them' /></form>
-<form action='attacktake.php?ID={$_GET['ID']}' method='post'><input type='submit' value='Leave Them' /></form>
-   ";
-    }
-    else
-    {
-        $enweps = [];
+}
+if ($fight !== null && in_array($fight['state'], ['on', 'won'], true) && $target !== $fight['defender']) {
+    page_stop('One fight at a time', 'You still have business with ' . e(fight_name($fight['defender'])) . '.', 'swords', "attack.php?ID={$fight['defender']}", 'Back to it');
+}
+// a request that lost the race for a finished fight has nothing to add to what the other one said
+if ($fight !== null && $fight['state'] === 'done' && $won === null) {
+    $said = play_outcome('info', 'That fight is finished', 'You have already dealt with ' . e(fight_name($fight['defender'])) . '.');
+}
 
-        $eq =
-                $db->query(
-                        "SELECT `itmname`,`weapon` FROM  `items` WHERE `itmid` IN({$odata['equip_primary']}, {$odata['equip_secondary']})");
-        if ($db->num_rows($eq) == 0)
-        {
-            $wep = 'Fists';
-            $dam =
-                    (int) ((((int) ($odata['strength'] / $ir['guard'] / 100))
-                            + 1) * (rand(8000, 12000) / 10000));
-        }
-        else
-        {
-            $cnt = 0;
-            while ($r = $db->fetch_row($eq))
-            {
-                $enweps[] = $r;
-                $cnt++;
-            }
-            $db->free_result($eq);
-            $weptouse = rand(0, $cnt - 1);
-            $wep = $enweps[$weptouse]['itmname'];
-            $dam =
-                    (int) (($enweps[$weptouse]['weapon'] * $odata['strength']
-                            / ($youdata['guard'] / 1.5))
-                            * (rand(8000, 12000) / 10000));
-        }
-        $hitratio =
-                max(10, min(60 * $odata['agility'] / $ir['agility'], 95));
-        if (rand(1, 100) <= $hitratio)
-        {
-            if ($ir['equip_armor'] > 0)
-            {
-                $q3 =
-                        $db->query(
-                                "SELECT `armor` FROM `items` WHERE `itmid` = {$ir['equip_armor']} LIMIT 1");
-                if ($db->num_rows($q3) > 0)
-                {
-                    $dam -= $db->fetch_single($q3);
-                }
-                $db->free_result($q3);
-            }
-            if ($dam < -100000)
-            {
-                $dam = abs($dam);
-            }
-            elseif ($dam < 1)
-            {
-                $dam = 1;
-            }
-            $crit = rand(1, 40);
-            if ($crit == 17)
-            {
-                $dam *= rand(20, 40) / 10;
-            }
-            elseif ($crit == 25 OR $crit == 8)
-            {
-                $dam /= (rand(20, 40) / 10);
-            }
-            $dam = round($dam);
-            $youdata['hp'] -= $dam;
-            if ($youdata['hp'] == 1)
-            {
-                $dam += 1;
-                $youdata['hp'] = 0;
-            }
-            $db->query(
-                    "UPDATE `users` SET `hp` = `hp` - $dam WHERE `userid` = $userid");
-            $ns = $_GET['nextstep'] + 1;
-            echo "<font color=blue>{$ns}. Using $oabbr $wep {$odata['username']} hit you doing $dam damage ({$youdata['hp']})</font><br />\n";
-            $_SESSION['attacklog'] .=
-                    "<font color=blue>{$ns}. Using $oabbr $wep {$odata['username']} hit {$ir['username']} doing $dam damage ({$youdata['hp']})</font><br />\n";
-        }
-        else
-        {
-            $ns = $_GET['nextstep'] + 1;
-            echo "<font color=red>{$ns}. {$odata['username']} tried to hit you but missed ({$youdata['hp']})</font><br />\n";
-            $_SESSION['attacklog'] .=
-                    "<font color=blue>{$ns}. {$odata['username']} tried to hit {$ir['username']} but missed ({$youdata['hp']})</font><br />\n";
-        }
-        if ($youdata['hp'] <= 0)
-        {
-            $youdata['hp'] = 0;
-            $_SESSION['attacklost'] = 1;
-            $db->query("UPDATE `users` SET `hp` = 0 WHERE `userid` = $userid");
-            echo "<form action='attacklost.php?ID={$_GET['ID']}' method='post'><input type='submit' value='Continue' />";
-        }
+if ($target === $userid) {
+    page_stop('You cannot fight yourself', 'Take it out on the bags instead.', 'dumbbell', 'gym.php', 'The gym');
+}
+$both = $target > 0 ? fight_fighters([$userid, $target]) : [];
+if (!isset($both[$target])) {
+    page_stop('Nobody there', 'Pick somebody to fight. The Battle Tent always has takers.', 'swords', 'battletent.php', 'Battle Tent');
+}
+$me = $both[$userid];
+$them = $both[$target];
+$name = (string)$them['username'];
+
+if ($fight === null) {
+    if ($said === '') {
+        page_needs_freedom();
     }
-}
-elseif ($odata['hp'] < 5)
-{
-    echo 'You can only attack those who have health.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($ir['gang'] == $odata['gang'] && $ir['gang'] > 0)
-{
-    echo 'You are in the same gang as ' . $odata['username']
-            . '! What are you smoking today dude!<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($youdata['energy'] < $youdata['maxenergy'] / 2)
-{
-    echo 'You can only attack someone when you have 50% energy.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif (travel_of((int)$odata['userid']) !== null)
-{
-    echo 'They are travelling and out of reach. Try again when they arrive.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($youdata['location'] != $odata['location'])
-{
-    echo 'You can only attack someone in the same location!<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-echo '
-	</td>
-		</tr>
-   ';
-if ($youdata['hp'] <= 0 OR $odata['hp'] <= 0)
-{
-    echo '</table>';
-}
-else
-{
-    $vars['hpperc'] = round($youdata['hp'] / $youdata['maxhp'] * 100);
-    $vars['hpopp'] = 100 - $vars['hpperc'];
-    $vars2['hpperc'] = round($odata['hp'] / $odata['maxhp'] * 100);
-    $vars2['hpopp'] = 100 - $vars2['hpperc'];
-    $mw =
-            $db->query(
-                    "SELECT `itmid`,`itmname` FROM  `items`  WHERE `itmid` IN({$ir['equip_primary']}, {$ir['equip_secondary']})");
-    echo '
-		<tr>
-	<td colspan="2" align="center">Attack with:<br />
-   ';
-    if ($db->num_rows($mw) > 0)
-    {
-        while ($r = $db->fetch_row($mw))
-        {
-            if (!isset($_GET['nextstep']))
-            {
-                $ns = 1;
-            }
-            else
-            {
-                $ns = $_GET['nextstep'] + 2;
-            }
-            if ($r['itmid'] == $ir['equip_primary'])
-            {
-                echo '<b>Primary Weapon:</b> ';
-            }
-            if ($r['itmid'] == $ir['equip_secondary'])
-            {
-                echo '<b>Secondary Weapon:</b> ';
-            }
-            echo "<a href='attack.php?nextstep=$ns&amp;ID={$_GET['ID']}&amp;wepid={$r['itmid']}'>{$r['itmname']}</a><br />";
-        }
+    // the face-off
+    $why = fight_refusal($me, $them);
+    $shape = ['attacker' => $userid, 'defender' => $target, 'state' => 'face', 'turn' => 0, 'tell' => '', 'slot' => '', 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0,
+        'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0, 'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => []];
+    [$words, $tone, $detail] = fight_read($me['kit'], $them['kit'], (int)$me['hp'], (int)$them['hp']);
+    echo "<div class='bout'>{$said}<h3 class='sr'>You against " . e($name) . '</h3>' . fight_ring($shape, (string)$me['username'], $name) . "<div class='faceoff'>" . fight_tape($me['kit'], $them['kit']);
+    if ($why !== null) {
+        echo "<div class='verdict v-no'><h4>Not now</h4><p>{$why}</p><a class='btn ghost' href='viewuser.php?u={$target}'>Their profile</a></div>";
+    } else {
+        echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>'
+            . play_form("attack.php?ID={$target}", 'fight', "<button type='submit' class='big'>Start the fight</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
     }
-    else
-    {
-        echo 'You have nothing to fight with.';
+    echo '</div></div>';
+} else {
+    $n = $fight['turn'];
+    echo "<div class='bout'>{$said}<h3 class='sr'>Your fight with " . e($name) . '</h3>' . fight_ring($fight, (string)$me['username'], $name, $played);
+    if ($won !== null) {
+        echo fight_won_words($won, $fight['ending']);
+    } elseif ($fight['state'] === 'on') {
+        echo fight_controls($fight, $name);
+    } elseif ($fight['state'] === 'won') {
+        echo fight_endings($fight, $name, $me, $them);
+    } elseif ($fight['state'] === 'lost') {
+        echo play_outcome('lose', e($name) . ' put you down', 'You wake up on the pavement with a headache. ' . e($name) . ' will hear that you tried.'
+            . (($fight['respect'] ?? 0) < 0 ? ' Your gang loses 1 respect to theirs.' : ''), ['exp' => -(int)($fight['exp'] ?? 0)]);
+    } elseif ($fight['state'] !== 'done') {
+        echo play_outcome('info', ['walked' => 'You walked away', 'lapsed' => 'They are gone'][$fight['state']] ?? 'The fight is off', fight_over_words($fight), ['exp' => -(int)($fight['exp'] ?? 0)]);
     }
-    $db->free_result($mw);
-    echo '</table>';
-    echo "<table width='50%' align='center'><tr><td align=right>Your Health: </td><td><img src=greenbar.png width={$vars['hpperc']} height=10><img src=redbar.png width={$vars['hpopp']} height=10></td><tr><td align=right>Opponents Health:  </td><td><img src=greenbar.png width={$vars2['hpperc']} height=10><img src=redbar.png width={$vars2['hpopp']} height=10></td></tr></table>";
+    if (!in_array($fight['state'], ['on', 'won'], true)) {
+        echo "<p class='onward'><a class='btn ghost' href='" . ((int)$them['user_level'] === 0 ? "battletent.php'>Battle Tent" : "viewuser.php?u={$target}'>Their profile") . "</a> <a class='btn ghost' href='index.php'>Home</a></p>";
+    }
+    echo fight_rounds($fight, e($name)) . '</div>';
+}
+if (isset($_POST['do'])) {     // the header was printed before the turn was played: give js/live.js the numbers as they are now
+    $live = api_live($userid);
+    unset($live['notifications']);
+    echo "<span id='fight-live' hidden data-live-now='" . e((string)json_encode($live)) . "'></span>";
 }
 $h->endpage();

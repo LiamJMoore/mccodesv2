@@ -1,0 +1,529 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * A fight, turn by turn.
+ *
+ * The attacker picks a move and a weapon; the defender, who is not there, acts on a policy worked out from their own
+ * numbers, and gives their next move away beforehand (the "tell"), so there is something to answer. The state is one
+ * row in v4_fights. A turn names the turn it was meant for and is played under a lock on both players and the fight,
+ * always taken in that order, so the same turn sent ten times is played once.
+ *
+ * What both fighters bring (stats, weapons, armour, bonuses) is written down when the fight starts: training, healing
+ * or changing weapon half way through changes nothing. A won fight is finished by fight_win() in engine/Combat.php.
+ */
+const MCC_FIGHT_MOVES = [                  // damage; points on the chance to land; what the other side's hits do to you this turn
+    'strike' => ['name' => 'Strike', 'damage' => 1.0, 'hit' => 0, 'taken' => 1.0, 'icon' => 'fist'],
+    'heavy' => ['name' => 'Heavy', 'damage' => 1.8, 'hit' => -20, 'taken' => 1.4, 'icon' => 'hammer'],
+    'aim' => ['name' => 'Weak spot', 'damage' => 0.85, 'hit' => -5, 'taken' => 1.0, 'icon' => 'crosshair'],
+    'guard' => ['name' => 'Guard', 'damage' => 0.0, 'hit' => 0, 'taken' => 0.5, 'icon' => 'shield'],
+];
+// guarding earns an edge on your next attack: [damage, points on the chance to land]. Guarding against a heavy, the second
+const MCC_FIGHT_EDGE = [[1.0, 0], [1.25, 5], [2.2, 25]];
+const MCC_FIGHT_SECOND_DAMAGE = 0.9;       // the secondary weapon is lighter...
+const MCC_FIGHT_SECOND_HIT = 7;            // ...and quicker
+const MCC_FIGHT_FISTS = 3;                 // bare hands, on the scale weapons use (the first bat in the shop is 10)
+const MCC_FIGHT_CRIT = 5;                  // percent, for any move but the weak spot
+const MCC_FIGHT_CRIT_DAMAGE = 2.0;
+const MCC_FIGHT_GRAZE = 0.15;              // however good the armour, this share of a hit gets through
+const MCC_FIGHT_TURNS = 6.0;               // the turns the quicker of two equals should need; sets the pace of the fight
+const MCC_FIGHT_ENERGY = 0.5;              // share of the energy bar a fight costs
+const MCC_FIGHT_IDLE = 600;                // seconds without a turn before it counts as walking away
+const MCC_FIGHT_WALK_EXP = 1;              // percent of the next level's experience that walking away costs (at least 1 EXP)
+const MCC_FIGHT_LOSS_EXP = 3;              // a lost fight costs this much EXP, and 1 more for each level between the two
+const MCC_FIGHT_WIRE_MUG = 25000;          // a mugging worth at least this makes the news
+const MCC_FIGHT_KEEP_DAYS = 7;             // how long finished fights stay in the table
+
+// ---- the rules: no database below this line until "the state"
+
+/** Chance in percent that $a lands an ordinary hit on $d: agility against agility. */
+function fight_hit(array $a, array $d): float
+{
+    return max(10.0, min(95.0, 60 * max(0.01, $a['agility']) / max(0.01, $d['agility'])));
+}
+
+/** Everything a move is worth: ['hit' => percent, 'crit' => percent, 'raw' => damage before luck and
+ * armour, 'armour', 'after' => what the move, an edge, the other side's stance and bonuses multiply the rest by]. */
+function fight_odds(array $a, array $d, string $move, string $slot, int $edge, string $answer): array
+{
+    $m = MCC_FIGHT_MOVES[$move];
+    $second = $slot === 'secondary';
+    $crit = $move === 'aim' ? max(15.0, min(55.0, 15 + 15 * max(0.01, $a['agility']) / max(0.01, $d['agility']))) : (float)MCC_FIGHT_CRIT;
+    return [
+        'hit' => max(5.0, min(97.0, fight_hit($a, $d) + $m['hit'] + ($second ? MCC_FIGHT_SECOND_HIT : 0) + MCC_FIGHT_EDGE[$edge][1])),
+        'crit' => $crit,
+        'raw' => $a['weapons'][$slot][1] * ($second ? MCC_FIGHT_SECOND_DAMAGE : 1) * max(0.01, $a['strength']) / (max(0.01, $d['guard']) / 1.5),
+        'armour' => (float)$d['armour'],
+        'after' => $m['damage'] * MCC_FIGHT_EDGE[$edge][0] * MCC_FIGHT_MOVES[$answer]['taken'] * (100 + $a['damage_bonus']) / (100 + $d['guard_bonus']),
+    ];
+}
+
+/** The damage a hit does. $luck is 0.8 to 1.2. A critical weak spot goes round a guard. */
+function fight_damage(array $odds, float $luck, bool $crit, string $move, string $answer, float $pace): int
+{
+    $raw = $odds['raw'] * $luck;
+    $after = $odds['after'] * ($crit ? MCC_FIGHT_CRIT_DAMAGE : 1) / ($crit && $move === 'aim' && $answer === 'guard' ? MCC_FIGHT_MOVES['guard']['taken'] : 1);
+    return (int)max(1, min(999999999, round(max($raw - $odds['armour'], $raw * MCC_FIGHT_GRAZE, 1) * $after * $pace)));
+}
+
+/** Damage an ordinary turn of strikes is worth on average, with the better of the fighter's weapons. */
+function fight_worth(array $a, array $d, bool $bonuses = true): float
+{
+    $best = 0.0;
+    foreach (array_keys($a['weapons']) as $slot) {
+        $o = fight_odds($a, $d, 'strike', $slot, 0, 'strike');
+        $best = max($best, max($o['raw'] - $o['armour'], $o['raw'] * MCC_FIGHT_GRAZE, 1) * ($bonuses ? $o['after'] : 1) * $o['hit'] / 100);
+    }
+    return $best;
+}
+
+/**
+ * One multiplier on both sides' damage, fixed at the start, so that a fight between equals takes a handful of turns
+ * whatever weapons and levels they have. It treats both the same, so it changes how long a fight is, not who wins it.
+ * A mismatch is never slowed down: somebody far stronger still ends it in a blow or two.
+ */
+function fight_pace(array $a, array $d): float
+{
+    $ta = $d['max'] / fight_worth($a, $d, false);
+    $td = $a['max'] / fight_worth($d, $a, false);
+    $quick = min($ta, $td) / MCC_FIGHT_TURNS;
+    return $quick >= 1 ? $quick : $quick ** (min($ta, $td) / max($ta, $td));
+}
+
+/** How it looks, honestly: the turns each needs to put the other down, as [words, tone, detail]. */
+function fight_read(array $a, array $d, int $a_hp, int $d_hp): array
+{
+    $for = $d_hp / fight_worth($a, $d);
+    $against = $a_hp / fight_worth($d, $a);
+    $r = $against / max(0.0001, $for);
+    [$words, $tone] = match (true) {
+        $r >= 2.2 => ['This should be short work', 'good'],
+        $r >= 1.3 => ['You have the better of it', 'good'],
+        $r >= 0.8 => ['It could go either way', 'even'],
+        $r >= 0.5 => ['They have the edge', 'bad'],
+        default => ['You will probably lose', 'bad'],
+    };
+    $say = [];
+    $hits = fight_hit($a, $d) - fight_hit($d, $a);
+    $say[] = $hits > 12 ? 'You are quicker than they are' : ($hits < -12 ? 'They are quicker than you' : 'You are about as quick as each other');
+    $force = (fight_worth($a, $d) / fight_hit($a, $d) / $d['max']) / (fight_worth($d, $a) / fight_hit($d, $a) / $a['max']);
+    $say[] = $force > 1.25 ? 'your hits cost them more than theirs cost you' : ($force < 0.8 ? 'their hits cost you more than yours cost them' : 'and hit about as hard');
+    return [$words, $tone, implode(str_starts_with($say[1], 'and') ? ' ' : ', and ', $say) . '.'];
+}
+
+/** The defender's next move, chosen from what suits them: this is what the tell gives away. */
+function fight_policy(array $f): string
+{
+    $me = $f['kit']['d'];
+    $you = $f['kit']['a'];
+    $hit = fight_hit($me, $you);
+    $hurt = $f['d_hp'] / max(1, $f['d_max']);
+    $want = [
+        'strike' => 45,
+        'heavy' => 18 + ($hit > 70 ? 14 : 0) + ($f['d_edge'] ? 14 : 0),
+        'aim' => (int)max(4, min(40, 14 + 30 * ($me['agility'] / max(0.01, $you['agility']) - 1))),
+        'guard' => $f['tell'] === 'guard' || $f['d_edge'] ? 0 : 14 + ($hurt < 0.4 ? 16 : 0),
+    ];
+    $n = random_int(1, array_sum($want));
+    foreach ($want as $move => $w) {
+        if (($n -= $w) <= 0) {
+            return $move;
+        }
+    }
+    return 'strike';
+}
+
+/** The weapon that does most for a fighter against this opponent, luck and armour considered. */
+function fight_best_slot(array $a, array $d): string
+{
+    $best = '';
+    $most = -1.0;
+    foreach (array_keys($a['weapons']) as $slot) {
+        $one = fight_worth(['weapons' => [$slot => $a['weapons'][$slot]]] + $a, $d);
+        if ($one > $most) {
+            [$best, $most] = [$slot, $one];
+        }
+    }
+    return $best;
+}
+
+/**
+ * One swing, answered by what the other side is doing this turn. $spoiled: a strike has just landed on this fighter, and
+ * nobody finds a weak spot with their head ringing. Returns ['side', 'move', 'slot', 'result' => hit, crit, miss or guard, 'damage', 'left' => the other's
+ * health after it].
+ */
+function fight_swing(array &$f, string $side, string $move, string $slot, string $answer, bool $spoiled = false): array
+{
+    $other = $side === 'a' ? 'd' : 'a';
+    $blow = ['turn' => (int)$f['turn'], 'side' => $side, 'move' => $move, 'slot' => $slot, 'result' => 'guard', 'damage' => 0, 'left' => (int)$f["{$other}_hp"]];
+    if ($move === 'guard') {
+        $f["{$side}_edge"] = max($f["{$side}_edge"], $answer === 'heavy' ? 2 : 1);
+        return $blow;
+    }
+    $o = fight_odds($f['kit'][$side], $f['kit'][$other], $move, $slot, $f["{$side}_edge"], $answer);
+    $f["{$side}_edge"] = 0;
+    if (random_int(1, 10000) > $o['hit'] * 100) {
+        $blow['result'] = 'miss';
+        return $blow;
+    }
+    $crit = !($spoiled && $move === 'aim') && random_int(1, 10000) <= $o['crit'] * 100;
+    $blow['result'] = $crit ? 'crit' : 'hit';
+    $blow['damage'] = fight_damage($o, random_int(8000, 12000) / 10000, $crit, $move, $answer, (float)$f['pace']);
+    $left = max(0, $f["{$other}_hp"] - $blow['damage']);
+    $f["{$other}_hp"] = $blow['left'] = $left === 1 ? 0 : $left;        // 1 health means "already dealt with" elsewhere in the game
+    return $blow;
+}
+
+/** Play one turn on a fight: the attacker swings, the defender answers if they are still up, and the next tell is set. */
+function fight_round(array $f, string $move, string $slot): array
+{
+    $f['turn']++;
+    $answer = $f['tell'];
+    $f['log'][] = $first = fight_swing($f, 'a', $move, $slot, $answer);
+    if ($f['d_hp'] > 0) {
+        $f['log'][] = fight_swing($f, 'd', $answer, fight_best_slot($f['kit']['d'], $f['kit']['a']), $move, $move === 'strike' && $first['damage'] > 0);
+    }
+    $f['state'] = $f['d_hp'] <= 0 ? 'won' : ($f['a_hp'] <= 0 ? 'lost' : 'on');
+    $f['tell'] = fight_policy($f);
+    return $f;
+}
+
+// ---- the state
+
+/** What each of these players would bring to a fight, by player number, with the columns the rules about starting one need. */
+function fight_fighters(array $ids, bool $lock = false): array
+{
+    global $db;
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    if (!$ids) {
+        return [];
+    }
+    sort($ids);                 // locks are always taken in this order, so two fights cannot wait for each other
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $out = [];
+    foreach ($db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`hp`, `u`.`maxhp`, `u`.`energy`, `u`.`maxenergy`, `u`.`exp`, `u`.`gang`, `u`.`location`, `u`.`hospital`, `u`.`jail`, `u`.`user_level`,
+                              `u`.`equip_primary`, `u`.`equip_secondary`, `u`.`equip_armor`, `s`.`strength`, `s`.`agility`, `s`.`guard`
+                       FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` IN ({$in}) ORDER BY `u`.`userid`" . ($lock ? ' FOR UPDATE' : ''), $ids) as $r) {
+        $out[(int)$r['userid']] = $r;
+    }
+    $gear = fight_items(array_merge(array_column($out, 'equip_primary'), array_column($out, 'equip_secondary'), array_column($out, 'equip_armor')));
+    foreach ($out as $id => $r) {
+        $weapons = [];
+        foreach (['primary', 'secondary'] as $slot) {
+            $w = $gear[(int)$r["equip_{$slot}"]] ?? null;
+            if ($w !== null) {
+                $weapons[$slot] = [(int)$r["equip_{$slot}"], max(MCC_FIGHT_FISTS, (int)$w['weapon'])];
+            }
+        }
+        $out[$id]['kit'] = [
+            'level' => (int)$r['level'], 'strength' => (float)$r['strength'], 'agility' => (float)$r['agility'], 'guard' => (float)$r['guard'], 'max' => max(1, (int)$r['maxhp']),
+            'weapons' => $weapons ?: ['fists' => [0, MCC_FIGHT_FISTS]],
+            'armour_id' => (int)$r['equip_armor'], 'armour' => (int)($gear[(int)$r['equip_armor']]['armor'] ?? 0),
+            'damage_bonus' => bonus_percent($id, 'fight_damage'), 'guard_bonus' => bonus_percent($id, 'fight_guard'),
+        ];
+    }
+    return $out;
+}
+
+/** Items by number: name, weapon and armour. Asked for once each in a page load. */
+function fight_items(array $ids): array
+{
+    global $db;
+    static $known = [];
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($i) => $i > 0)));
+    $ask = array_values(array_diff($ids, array_keys($known)));
+    if ($ask) {
+        $known += array_fill_keys($ask, null);
+        foreach ($db->all('SELECT `itmid`, `itmname`, `weapon`, `armor` FROM `items` WHERE `itmid` IN (' . implode(',', array_fill(0, count($ask), '?')) . ')', $ask) as $i) {
+            $known[(int)$i['itmid']] = $i;
+        }
+    }
+    return array_filter(array_intersect_key($known, array_flip($ids)));
+}
+
+/** The energy a fight costs this player. */
+function fight_cost(array $me): int
+{
+    return (int)floor($me['maxenergy'] * MCC_FIGHT_ENERGY);
+}
+
+/** Why $me may not start on $them now, or null. Both are rows from fight_fighters(). */
+function fight_refusal(array $me, array $them): ?string
+{
+    $name = e($them['username']);
+    return match (true) {
+        (int)$me['userid'] === (int)$them['userid'] => 'You cannot fight yourself.',
+        (int)$me['hospital'] > 0 => 'You are in hospital.',
+        (int)$me['jail'] > 0 => 'You are in jail.',
+        (int)$me['hp'] <= 1 => 'You are out cold. Heal first.',
+        (int)$them['hospital'] > 0 => "{$name} is in hospital.",
+        (int)$them['jail'] > 0 => "{$name} is in jail.",
+        (int)$them['hp'] < 5 => "{$name} is already out cold.",
+        (int)$me['gang'] > 0 && (int)$me['gang'] === (int)$them['gang'] => "{$name} is in your gang.",
+        travel_of((int)$me['userid']) !== null => 'You are travelling.',
+        travel_of((int)$them['userid']) !== null => "{$name} is travelling and out of reach. Try again when they arrive.",
+        (int)$me['location'] !== (int)$them['location'] => "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
+        $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '.',
+        default => null,
+    };
+}
+
+/** A row as the rules use it: whole numbers, and the kit and log unpacked. */
+function fight_unpack(?array $row): ?array
+{
+    if ($row === null) {
+        return null;
+    }
+    foreach (['id', 'attacker', 'defender', 'city', 'turn', 'a_hp', 'a_max', 'a_edge', 'd_hp', 'd_max', 'd_edge', 'started', 'acted', 'ended'] as $k) {
+        $row[$k] = (int)$row[$k];
+    }
+    $row['pace'] = (float)$row['pace'];
+    $row['kit'] = json_decode($row['kit'], true);
+    $row['log'] = json_decode($row['log'], true);
+    return $row;
+}
+
+/** This player's fight of that number, or null. */
+function fight_get(int $userid, int $id, bool $lock = false): ?array
+{
+    global $db;
+    return fight_unpack($db->row('SELECT * FROM `v4_fights` WHERE `id` = ? AND `attacker` = ?' . ($lock ? ' FOR UPDATE' : ''), [$id, $userid]));
+}
+
+/** The fight this player has under way, or has won and not finished, or null. */
+function fight_open(int $userid): ?array
+{
+    global $db;
+    return fight_unpack($db->row("SELECT * FROM `v4_fights` WHERE `attacker` = ? AND `state` IN ('on', 'won') ORDER BY `id` DESC LIMIT 1", [$userid]));
+}
+
+/** Start a fight, or find the one already going. Returns the fight, or a string saying why not. */
+function fight_start(int $userid, int $target): array|string
+{
+    global $db;
+    return $db->transaction(function () use ($db, $userid, $target) {
+        $two = fight_fighters([$userid, $target], true);
+        if (!isset($two[$userid], $two[$target])) {
+            return 'There is nobody there to fight.';
+        }
+        // the lock on the player's own row makes any other start wait until this one is written
+        $going = fight_unpack($db->row("SELECT * FROM `v4_fights` WHERE `attacker` = ? AND `state` IN ('on', 'won') ORDER BY `id` DESC LIMIT 1 FOR UPDATE", [$userid]));
+        if ($going !== null) {
+            return $going['defender'] === $target ? $going : 'You already have a fight to finish.';
+        }
+        [$me, $them] = [$two[$userid], $two[$target]];
+        $why = fight_refusal($me, $them);
+        if ($why === null && !bar_spend($userid, 'energy', fight_cost($me))) {
+            $why = 'You do not have the energy.';
+        }
+        if ($why !== null) {
+            return $why;
+        }
+        $now = time();
+        $f = ['attacker' => $userid, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0,
+            'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0, 'tell' => '', 'slot' => (string)array_key_first($me['kit']['weapons']), 'pace' => fight_pace($me['kit'], $them['kit']),
+            'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => [], 'started' => $now, 'acted' => $now];
+        $f['tell'] = fight_policy($f);
+        $id = $db->insert('v4_fights', ['kit' => json_encode($f['kit']), 'log' => '[]'] + $f);
+        $db->exec('UPDATE `users` SET `attacking` = ? WHERE `userid` = ?', [$target, $userid]);
+        if ($id % 50 === 0) {
+            $db->exec('DELETE FROM `v4_fights` WHERE `ended` BETWEEN 1 AND ? LIMIT 500', [$now - MCC_FIGHT_KEEP_DAYS * 86400]);
+        }
+        return fight_get($userid, $id);
+    });
+}
+
+/**
+ * Play a turn. $turn is the number of turns the player had seen played when they chose, so a turn sent again (twice
+ * from one screen, or from ten) is recognised and does nothing. Returns ['fight' => ..., 'played' => bool].
+ */
+function fight_turn(int $userid, int $id, int $turn, string $move, string $slot): array
+{
+    global $db;
+    $seen = fight_get($userid, $id);
+    if ($seen === null || $seen['state'] !== 'on' || $seen['turn'] !== $turn || !isset(MCC_FIGHT_MOVES[$move])) {
+        return ['fight' => $seen, 'played' => false];
+    }
+    $slot = isset($seen['kit']['a']['weapons'][$slot]) ? $slot : (string)array_key_first($seen['kit']['a']['weapons']);
+    return $db->transaction(function () use ($db, $userid, $seen, $id, $turn, $move, $slot) {
+        [$me, $them] = fight_lock($seen);
+        $f = fight_get($userid, $id, true);
+        if ($f['state'] !== 'on' || $f['turn'] !== $turn) {
+            return ['fight' => $f, 'played' => false];
+        }
+        $stop = fight_broken($f, $me, $them);
+        if ($stop !== '') {
+            return ['fight' => $stop === 'walked' ? fight_leave_it($f, $me, $them) : fight_close($f, 'void', $stop), 'played' => false];
+        }
+        $f['a_hp'] = min($f['a_hp'], (int)$me['hp']);          // healing does not count until it is over; being hurt by somebody else does
+        $f['d_hp'] = min($f['d_hp'], (int)$them['hp']);
+        $before = [$f['a_hp'], $f['d_hp']];
+        $f = fight_round($f, $move, $slot);
+        $f['slot'] = $slot;
+        foreach ([[$userid, $before[0], $f['a_hp']], [$f['defender'], $before[1], $f['d_hp']]] as [$who, $was, $is]) {
+            if ($is === 0) {
+                $db->exec('UPDATE `users` SET `hp` = 0 WHERE `userid` = ?', [$who]);
+            } elseif ($is !== $was) {
+                $db->exec('UPDATE `users` SET `hp` = `hp` - ? WHERE `userid` = ?', [$was - $is, $who]);
+            }
+        }
+        $f['acted'] = time();
+        $db->exec('UPDATE `v4_fights` SET `state` = ?, `turn` = ?, `a_hp` = ?, `a_edge` = ?, `d_hp` = ?, `d_edge` = ?, `tell` = ?, `slot` = ?, `log` = ?, `acted` = ? WHERE `id` = ?',
+            [$f['state'], $f['turn'], $f['a_hp'], $f['a_edge'], $f['d_hp'], $f['d_edge'], $f['tell'], $f['slot'], json_encode($f['log']), $f['acted'], $id]);
+        return ['fight' => $f['state'] === 'lost' ? fight_lose($f, $me, $them) : $f, 'played' => true];
+    });
+}
+
+/** Lock both players of a fight. Call inside a transaction, before touching the fight's own row. */
+function fight_lock(array $f): array
+{
+    global $db;
+    $rows = [];
+    foreach ($db->all('SELECT `userid`, `username`, `level`, `exp`, `gang`, `hp`, `hospital`, `jail`, `location` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$f['attacker'], $f['defender']]) as $r) {
+        $rows[(int)$r['userid']] = $r;
+    }
+    return [$rows[$f['attacker']], $rows[$f['defender']] ?? null];
+}
+
+/** Whether something outside the fight has ended it: '' if not, 'walked' if the attacker left, else who it happened to. */
+function fight_broken(array $f, array $me, ?array $them): string
+{
+    return match (true) {
+        (int)$me['hospital'] > 0 || (int)$me['hp'] <= 1 => 'hurt',
+        (int)$me['jail'] > 0 || (int)$me['location'] !== $f['city'] => 'walked',
+        $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null => 'gone',
+        (int)$them['hospital'] > 0 || (int)$them['hp'] <= 1 => 'beaten',
+        default => '',
+    };
+}
+
+/** Mark a fight over. Its row and both players are locked by the caller. */
+function fight_close(array $f, string $state, string $ending = ''): array
+{
+    global $db;
+    $f['state'] = $state;
+    $f['ending'] = $ending;
+    $f['ended'] = time();
+    $db->exec('UPDATE `v4_fights` SET `state` = ?, `ending` = ?, `ended` = ? WHERE `id` = ?', [$state, $ending, $f['ended'], $f['id']]);
+    $db->exec('UPDATE `users` SET `attacking` = 0 WHERE `userid` = ?', [$f['attacker']]);
+    return $f;
+}
+
+/** Take experience, never below none, and say how much went. */
+function fight_take_exp(array $me, int $exp): int
+{
+    global $db;
+    $exp = min($exp, (int)floor((float)$me['exp']));
+    $db->exec('UPDATE `users` SET `exp` = GREATEST(0, `exp` - ?) WHERE `userid` = ?', [$exp, (int)$me['userid']]);
+    return $exp;
+}
+
+/** The attacker was put down: a little experience, a point of respect if their gangs are at war, and the defender hears of it. */
+function fight_lose(array $f, array $me, array $them): array
+{
+    global $db;
+    $f = fight_close($f, 'lost');
+    $f['exp'] = fight_take_exp($me, MCC_FIGHT_LOSS_EXP + abs((int)$me['level'] - (int)$them['level']));
+    event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.');
+    $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
+    $f['respect'] = 0;
+    if (fight_at_war((int)$me['gang'], (int)$them['gang'])) {
+        $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]);
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + 1 WHERE `gangID` = ?', [(int)$them['gang']]);
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - 1 WHERE `gangID` = ?', [(int)$me['gang']]);
+        $f['respect'] = -1;
+    }
+    return $f;
+}
+
+/** What walking away costs at this level: a share of the experience the next one needs, as check_level() has it. */
+function fight_walk_cost(int $level): int
+{
+    return (int)max(1, round(($level + 1) ** 3 * 2.2 * MCC_FIGHT_WALK_EXP / 100));
+}
+
+/** The attacker left, by choice or by staying away. */
+function fight_leave_it(array $f, array $me, ?array $them): array
+{
+    global $db;
+    $f = fight_close($f, 'walked');
+    $f['exp'] = fight_take_exp($me, fight_walk_cost((int)$me['level']));
+    if ($them !== null) {
+        event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> picked a fight with you and walked away from it.');
+        $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0,
+            'attacklog' => fight_log_html($f, $me['username'], $them['username']) . e($me['username']) . " walked away.<br />\n"]);
+    }
+    return $f;
+}
+
+/** Walk away from a fight that is on. With $idle, only if it has been left too long. Null if there was nothing to leave. */
+function fight_walk(array $seen, bool $idle = false): ?array
+{
+    global $db;
+    return $db->transaction(function () use ($db, $seen, $idle) {
+        [$me, $them] = fight_lock($seen);
+        $f = fight_get($seen['attacker'], $seen['id'], true);
+        if (!in_array($f['state'], $idle ? ['on', 'won'] : ['on'], true) || ($idle && $f['acted'] > time() - MCC_FIGHT_IDLE)) {
+            return null;
+        }
+        if ($f['state'] === 'won') {               // they won, and never decided: the loser came round and left
+            $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'won', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], (string)($them['username'] ?? 'someone'))]);
+            event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> knocked you out and left you where you fell.');
+            return fight_close($f, 'lapsed');
+        }
+        $stop = fight_broken($f, $me, $them);
+        return in_array($stop, ['', 'walked'], true) ? fight_leave_it($f, $me, $them) : fight_close($f, 'void', $stop);
+    });
+}
+
+/**
+ * The open fight, after ending it if it has been left too long. Called by the header on every page of a player who has
+ * one. Returns [the fight still open or null, one that has just timed out or null].
+ */
+function fight_waiting(int $userid): array
+{
+    global $db;
+    $f = fight_open($userid);
+    if ($f === null) {                             // marked as fighting, with no fight: from before v4
+        $db->exec("UPDATE `users` SET `attacking` = 0 WHERE `userid` = ? AND NOT EXISTS (SELECT 1 FROM `v4_fights` WHERE `attacker` = ? AND `state` IN ('on', 'won'))", [$userid, $userid]);
+        return [null, null];
+    }
+    if ($f['acted'] > time() - MCC_FIGHT_IDLE) {
+        return [$f, null];
+    }
+    return [null, fight_walk($f, true)];
+}
+
+/**
+ * Finish a won fight: mug, hospitalise or leave. The fight is claimed by one statement, so of any number of requests
+ * one goes on to fight_win(). Null if it was already finished; ['fight', 'won' => fight_win()'s answer or null].
+ */
+function fight_finish(array $me, int $id, string $how): ?array
+{
+    global $db;
+    $f = fight_get((int)$me['userid'], $id);
+    if ($f === null || $f['state'] !== 'won' || !in_array($how, MCC_FIGHT_ENDINGS, true)
+        || $db->exec("UPDATE `v4_fights` SET `state` = 'done', `ending` = ?, `ended` = ? WHERE `id` = ? AND `state` = 'won'", [$how, time(), $id]) !== 1) {
+        return null;
+    }
+    $f = ['state' => 'done', 'ending' => $how] + $f;
+    $them = $db->row('SELECT `username`, `hospital` FROM `users` WHERE `userid` = ?', [$f['defender']]);
+    $won = $them === null || (int)$them['hospital'] > 0 ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
+    if ($won === null) {
+        $db->exec('UPDATE `users` SET `attacking` = 0 WHERE `userid` = ?', [(int)$me['userid']]);
+        $db->exec("UPDATE `v4_fights` SET `state` = 'void', `ending` = 'beaten' WHERE `id` = ?", [$id]);
+        $f = ['state' => 'void', 'ending' => 'beaten'] + $f;
+    }
+    return ['fight' => $f, 'won' => $won];
+}
+
+// the ones worth telling the city about
+fight_listen(function (array $winner, array $loser, string $how, array $result): ?string {
+    if ($result['bot_money'] > 0) {
+        wire_post('fight', (int)$winner['userid'], "beat {$loser['username']} at the Battle Tent for " . money_formatter($result['bot_money']), (int)$loser['location']);
+    }
+    if ($result['stole'] >= MCC_FIGHT_WIRE_MUG) {
+        wire_post('fight', (int)$winner['userid'], "mugged {$loser['username']} for " . money_formatter($result['stole']), (int)$loser['location']);
+    }
+    return null;
+});

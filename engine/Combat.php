@@ -19,6 +19,21 @@ function fight_listen(callable $listener): void
     $GLOBALS['mcc_fight_listeners'][] = $listener;
 }
 
+/** Whether two gangs are at war with each other. */
+function fight_at_war(int $a, int $b): bool
+{
+    global $db;
+    return $a > 0 && $b > 0 && $a !== $b && (int)$db->value(
+        'SELECT COUNT(*) FROM `gangwars` WHERE (`warDECLARER` = ? AND `warDECLARED` = ?) OR (`warDECLARED` = ? AND `warDECLARER` = ?)', [$a, $b, $a, $b]) > 0;
+}
+
+/**
+ * What the endings do: minutes in hospital, before anything for the winner's level is added, and the respect that
+ * changes hands when the two gangs are at war.
+ */
+const MCC_FIGHT_STAY = ['mug' => [20, 40], 'hospitalise' => [50, 150], 'leave' => [10, 20]];
+const MCC_FIGHT_RESPECT = ['mug' => 2, 'hospitalise' => 3, 'leave' => 1];
+
 /**
  * Finish a fight $me (the winner's player row, as in $ir) has won against player $loser_id.
  *
@@ -35,33 +50,37 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
     $userid = (int)$me['userid'];
     $result = null;
     $db->transaction(function () use ($db, $me, $userid, $loser_id, $how, $log, &$result) {
-        // lock the loser: anything else finishing this fight waits here, then sees hp = 1 and stops
+        // lock both, lower number first as everywhere: anything else finishing this fight waits here, then sees hp = 1 and stops
+        $db->all('SELECT `userid` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$userid, $loser_id]);
         $r = $db->row('SELECT * FROM `users` WHERE `userid` = ? FOR UPDATE', [$loser_id]);
         if ($r === null || (int)$r['hp'] === 1 || $loser_id === $userid) {
             return;
         }
         $stole = 0;
         $exp = 0;
-        $link = "<a href='viewuser.php?u={$userid}'>{$me['username']}</a>";
+        $link = "<a href='viewuser.php?u={$userid}'>" . e($me['username']) . '</a>';
         if ($how === 'mug') {
-            $stole = (int)round((int)$r['money'] / (rand(200, 5000) / 10));
-            $hospital = rand(20, 40) + (int)floor($me['level'] / 8);
+            // the winner's bonus is more out of the same pocket: nothing is paid that the loser did not have
+            $pocket = max(0, (int)$r['money']);
+            $stole = min($pocket, bonus_apply((int)round($pocket / (random_int(200, 5000) / 10)), $userid, 'mug_pay'));
+            $hospital = random_int(...MCC_FIGHT_STAY['mug']) + (int)floor($me['level'] / 8);
             $reason = "Mugged by {$link}";
             $event = "{$link} mugged you and stole " . money_formatter($stole) . '.';
             $logged = $stole;
         } elseif ($how === 'hospitalise') {
-            $hospital = rand(50, 150) + (int)floor($me['level'] / 2);
+            $hospital = random_int(...MCC_FIGHT_STAY['hospitalise']) + (int)floor($me['level'] / 2);
             $reason = "Hospitalized by {$link}";
             $event = "{$link} beat you up.";
             $logged = -1;
         } else {
             $qe = (int)$r['level'] ** 3;
-            $exp = rand(intdiv($qe, 2), $qe);
-            $hospital = rand(10, 20);
+            $exp = bonus_apply(random_int(intdiv($qe, 2), $qe), $userid, 'exp_gain');
+            $hospital = random_int(...MCC_FIGHT_STAY['leave']);
             $reason = "Left by {$link}";
             $event = "{$link} attacked you and left you lying outside the hospital.";
             $logged = -2;
         }
+        $hospital = max(1, bonus_apply($hospital, $loser_id, 'hospital_time'));
         $db->exec('UPDATE `users` SET `hp` = 1, `money` = `money` - ?, `hospital` = ?, `hospreason` = ? WHERE `userid` = ?', [$stole, $hospital, $reason, $loser_id]);
         $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `money` = `money` + ?, `attacking` = 0 WHERE `userid` = ?', [$exp, $stole, $userid]);
         ledger_add($loser_id, 'money', -$stole, 'mugged');
@@ -72,13 +91,11 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         // gangs at war: respect moves from the loser's gang to the winner's, and a gang with none left is disbanded
         $respect = 0;
         if ((int)$me['gang'] > 0 && (int)$r['gang'] > 0) {
+            $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$r['gang']]);
             $ga = $db->row('SELECT `gangRESPECT`, `gangID` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [(int)$r['gang']]);
             if ($ga !== null) {
-                $at_war = (int)$db->value(
-                    'SELECT COUNT(*) FROM `gangwars` WHERE (`warDECLARER` = ? AND `warDECLARED` = ?) OR (`warDECLARED` = ? AND `warDECLARER` = ?)',
-                    [(int)$me['gang'], (int)$r['gang'], (int)$me['gang'], (int)$r['gang']]);
-                if ($at_war > 0) {
-                    $respect = ['mug' => 2, 'hospitalise' => 3, 'leave' => 1][$how];
+                if (fight_at_war((int)$me['gang'], (int)$r['gang'])) {
+                    $respect = MCC_FIGHT_RESPECT[$how];
                     $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$respect, (int)$r['gang']]);
                     $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$respect, (int)$me['gang']]);
                     $ga['gangRESPECT'] -= $respect;
@@ -118,20 +135,4 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         }
     }
     return $result;
-}
-
-/** The lines every "you won" page ends with: gang respect, a challenge-bot prize, and anything listeners added. */
-function fight_win_footer(array $result): string
-{
-    $out = '';
-    if ($result['respect'] > 0) {
-        $out .= "<br />You earnt {$result['respect']} respect for your gang!";
-    }
-    if ($result['bot_money'] > 0) {
-        $out .= '<br /> You gained ' . money_formatter($result['bot_money']) . " for beating the challenge bot {$result['loser']['username']}";
-    }
-    foreach ($result['notes'] as $note) {
-        $out .= '<br />' . $note;
-    }
-    return $out;
 }
