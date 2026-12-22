@@ -80,11 +80,11 @@ const MCC_PORT_TEMPERS = [
 const MCC_PORT_CONTRA = [
     'smokes' => ['Unstamped cigarettes', 130, 'Ten thousand to the case, and not one of them has paid its way.'],
     'rum' => ['Untaxed rum', 130, 'It has no label. It has a warning, in chalk.'],
-    'furs' => ['Furs with the names cut out', 145, 'Somebody in a cold country is colder.'],
+    'pelts' => ['Furs with the names cut out', 145, 'Somebody in a cold country is colder.'],
     'rifles' => ['Rifles in grease', 160, 'Packed like fish, head to tail.'],
     'silver' => ['Church silver', 155, 'Wrapped in hymn sheets, which is either respect or cheek.'],
     'papers' => ['Blank passports', 170, 'Eleven countries. Two of them have not existed since the war.'],
-    'plates' => ['Banknote plates', 180, 'Very good work. The King is looking slightly the wrong way.'],
+    'dies' => ['Banknote plates', 180, 'Very good work. The King is looking slightly the wrong way.'],
     'paintings' => ['Rolled canvases', 165, 'You unroll one a little. A pair of eyes. You roll it up again.'],
 ];
 const MCC_PORT_ODD = [
@@ -94,7 +94,7 @@ const MCC_PORT_ODD = [
     'wax' => ['Wax politicians', 60, 'They have travelled badly. It has improved them.'],
     'bell' => ['A bell, cracked', 70, 'It is from somewhere that has noticed by now.'],
     'organ' => ['A fairground organ, in pieces', 150, 'One pipe says a single low note as you lift it, and you all stop breathing.'],
-    'orchids' => ['Orchids, alive', 210, 'Warm wet air, a small stove still going, and a week in hand before they die.'],
+    'blooms' => ['Orchids, alive', 210, 'Warm wet air, a small stove still going, and a week in hand before they die.'],
     'bones' => ['A very large skeleton', 190, 'Numbered, bone by bone, in a professor\'s neat hand.'],
 ];
 /** Two things can be noticed about a container on deck. For each sign: how it is said, and how often in a hundred it goes with goods, contraband and oddities. */
@@ -499,7 +499,7 @@ function port_land(array $call): void
             $roll = random_int(1, 100);
             $risk = port_sent_risk($s, (int)$call['tipster'] > 0 && (int)$call['tipster'] !== (int)$s['userid']);
             $fate = $roll <= $risk ? 'seized' : 'sold';
-            $found = $found || ($fate === 'seized' && $s['kind'] === 'lot' && isset(MCC_PORT_CONTRA[$s['what']]) && (int)$call['tipster'] !== (int)$s['userid']);
+            $found = $found || ($fate === 'seized' && port_hot($s['what']) && (int)$call['tipster'] !== (int)$s['userid']);
             $db->exec("UPDATE `v4_port_sent` SET `state` = 'due', `fate` = ?, `pays` = ? WHERE `id` = ?", [$fate, $fate === 'sold' ? (int)$s['worth'] : 0, $s['id']]);
         }
         if ((int)$call['tipster'] > 0) {
@@ -511,7 +511,16 @@ function port_land(array $call): void
 /** Percent chance that something a player has put on a ship is found at the other end. */
 function port_sent_risk(array $sent, bool $tipped = false): int
 {
-    return $sent['kind'] === 'goods' ? 0 : ($sent['kind'] === 'car' ? 12 : (isset(MCC_PORT_CONTRA[$sent['what']]) ? 20 + ($tipped ? 45 : 0) : 3));
+    if ($sent['kind'] === 'goods') {                       // honest goods arrive; the contraband a trader can buy is contraband here too
+        return port_hot($sent['what']) ? 20 + ($tipped ? 45 : 0) : 0;
+    }
+    return ($sent['kind'] === 'car' ? 12 : (isset(MCC_PORT_CONTRA[$sent['what']]) ? 20 + ($tipped ? 45 : 0) : 3));
+}
+
+/** Contraband, ours or the trading post's. */
+function port_hot(string $what): bool
+{
+    return isset(MCC_PORT_CONTRA[$what]) || (MCC_TRADE_GOODS[$what][4] ?? '') === 'hot';
 }
 
 /** Pay everybody who is owed: each row is taken off the list in the same step as the money, so it is paid once whoever gets here first. */

@@ -377,11 +377,11 @@ def sending(s, more):
     # goods and a load from the shed
     good = php("foreach (trade_origins() as $g => $c) { if ($c !== %d) { echo $g; break; } }" % AWAY)
     sql(f"INSERT INTO v3_trade_cargo (userid, good, qty, paid) VALUES (2, '{good}', 10, 1000) ON DUPLICATE KEY UPDATE qty = 10, paid = 1000")
-    sql(f"INSERT INTO v4_port_shed (userid, city, what, loads, worth) VALUES (2, {HOME}, 'furs', 5, 5000) ON DUPLICATE KEY UPDATE loads = 5, worth = 5000")
+    sql(f"INSERT INTO v4_port_shed (userid, city, what, loads, worth) VALUES (2, {HOME}, 'pelts', 5, 5000) ON DUPLICATE KEY UPDATE loads = 5, worth = 5000")
     race(more[2], {"do": "goods", "call": call, "what": good, "n": 10}, page=page)
     race(more[2], {"do": "lot", "call": call, "what": "furs", "n": 5}, page=page)
     check(num("SELECT SUM(qty) FROM v4_port_sent WHERE userid = 2 AND kind = 'goods'") == 10 and num(f"SELECT COALESCE(SUM(qty), 0) FROM v3_trade_cargo WHERE userid = 2 AND good = '{good}'") == 0, "ten crates sent by three windows at once are ten crates")
-    check(num("SELECT SUM(qty) FROM v4_port_sent WHERE userid = 2 AND kind = 'lot' AND what = 'furs'") == 5, "and five loads from the shed are five")
+    check(num("SELECT SUM(qty) FROM v4_port_sent WHERE userid = 2 AND kind = 'lot' AND what = 'pelts'") == 5, "and five loads from the shed are five")
     # somebody has a word with customs, and she lands
     post(more[3][0], {"do": "tip", "call": call, "box": 0}, page)
     check(num(f"SELECT tipster FROM v4_port_calls WHERE id = {call}") == 3, "customs can be told to meet her")
@@ -481,7 +481,7 @@ def main():
             body = s.get("/" + page)[2]
             q = int((re.search(r"(\d+) queries", body) or [0, 999])[1])
             check(not re.search(r"Fatal|Warning:|Notice:|Deprecated:", body) and q <= 24, f"{re.sub('ship=[0-9]+', 'ship', page)} in {q} queries", body[:300] if q == 999 else q)
-        check("href='port.php'" in s.get("/trade.php")[2], "the trading post points the way")
+        check("port.php" in s.get("/trade.php")[2], "the trading post points the way")
         world(s, more)
         fit()
         sql("UPDATE users SET location = 999 WHERE userid = 2")

@@ -17,16 +17,29 @@ $me = $id === $userid;
 $staff = check_access('manage_punishments');
 $name = e((string)$r['username']);
 $pic = safe_url((string)$r['display_pic']);
-$role = [0 => 'NPC', 1 => 'Member', 2 => 'Owner', 3 => 'Secretary', 5 => 'Assistant'][(int)$r['user_level']] ?? 'Member';
+$role = 'NPC';
 $duties = (int)$r['user_level'] > 1 ? text_from_html($r['duties']) : '';
 
-echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top'>" . art_face_img($id, 148) . "<div class='pf-id'><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p><p>" . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '. <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span></p><p>'
-    . ((int)$r['user_level'] !== 1 ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
+$badge = staff_shown($id);                                // null for a player, and for staff who hide their tag and are not on duty
+$works = $badge !== null && $badge['staff'];
+$style = $works ? " staffed" . (staff_opt('staff_frame') ? ' framed' : '') . "' style='--rk:{$badge['colour']};--rk2:{$badge['colour2']}" : '';
+if ($works) {
+    $best = staff_of_month();
+    $keeps = array_filter(staff_keepsakes($badge), fn (array $k): bool => $k[1] !== 'Member of the month' || $best === null || (int)$best['userid'] !== $id);
+    echo "<section class='pf-badge' style='--rk:{$badge['colour']};--rk2:{$badge['colour2']}'>" . staff_emblem($badge['emblem'], 150) . '<div><p class="pf-rank">' . e($badge['name']) . '</p>'
+        . ($badge['motto'] !== '' ? "<p class='pf-motto'>" . text_show($badge['motto']) . '</p>' : ($badge['about'] !== '' ? "<p class='pf-motto'>" . text_show($badge['about']) . '</p>' : ''))
+        . "<p class='pf-duty" . ($badge['duty'] ? ' lit' : '') . "'><i></i>" . ($badge['duty'] ? 'On duty now' : 'Away from the desk') . ($badge['since'] > 0 ? '<span>' . staff_since($badge['since']) . ' of service</span>' : '') . '</p></div>'
+        . ($keeps || ($best !== null && (int)$best['userid'] === $id) ? "<ul class='pf-keeps'>" . ($best !== null && (int)$best['userid'] === $id ? "<li class='best'>" . staff_emblem('star', 20) . '<b>Member of the month</b></li>' : '')
+            . implode('', array_map(fn (array $k): string => '<li>' . staff_emblem($k[0], 20) . '<b>' . e($k[1]) . '</b><small>' . e($k[2]) . '</small></li>', $keeps)) . '</ul>' : '') . '</section>';
+}
+echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top{$style}'>" . art_face_img($id, 148) . "<div class='pf-id'><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p><p>" . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '. <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span></p><p>'
+    . ((int)$r['user_level'] === 0 ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
     . ($r['gangNAME'] !== null ? "Runs with <a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>.' : 'Runs with nobody.') . '</p>' . ($duties !== '' && $duties !== 'N/A' ? "<p class='quiet'>" . text_show($duties) . '</p>' : '') . "<div class='pf-do'>";
 if ($me) {
     echo "<a class='btn' href='preferences.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
 } else {
-    echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a><a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a><details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
+    // somebody on duty is there to help, so asking them comes before hitting them
+    echo ($works && $badge['duty'] ? "<a class='btn' href='mailbox.php?action=compose&amp;ID={$id}'>Ask for help</a><a class='btn ghost' href='attack.php?ID={$id}'>Attack</a>" : "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>") . "<a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a><details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
     $more = ["home.php?u={$id}" => 'Visit their place', "bounties.php?target={$id}" => 'Put a price on them', "contactlist.php?action=add&amp;ID={$id}" => 'Add to contacts', "marriage.php?to={$id}" => 'Propose'];
     if ((int)$set['sendcrys_on']) {
         $more["sendcrys.php?ID={$id}"] = 'Send crystals';
@@ -50,7 +63,9 @@ echo '</div></div></div>';
 if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
-echo profile_card($r) . museum_plaques($id);
+echo profile_card($r) . museum_plaques($id) . family_profile($id);
+$kept = keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
+echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
 $hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;
 echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Crystals</dt><dd>' . number_format((int)$r['crystals'])
     . '</dd><dt>Lives in</dt><dd>' . ($r['hNAME'] !== null ? text_show(text_from_html($r['hNAME'])) : 'Unknown') . '</dd><dt>Gender</dt><dd>' . e((string)$r['gender']) . '</dd><dt>Friends</dt><dd>' . number_format((int)$r['friend_count']) . '</dd><dt>Enemies</dt><dd>' . number_format((int)$r['enemy_count']) . '</dd><dt>Brought in</dt><dd>' . number_format((int)$r['referals'])
@@ -58,13 +73,6 @@ echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><
     . ($me ? '' : "<p><a href='achievements.php?u={$id}'>Medals</a> &nbsp; <a href='record.php?u={$id}'>Fight record</a></p>") . '</section><section>'
     . ($pic !== '' ? "<img class='pf-pic' src='{$pic}' alt='Picture chosen by {$name}' width='150' height='150' loading='lazy' referrerpolicy='no-referrer' />" : '') . profile_comments_block($id, $userid, check_access('manage_users')) . '</section></div>';
 if ($staff) {
-    $hosts = isset($_GET['hosts']);           // looking a name up can take seconds, so only when asked
-    $host = fn (string $ip): string => !$hosts ? '' : '<br /><small>' . e(filter_var($ip, FILTER_VALIDATE_IP) ? ((string)@gethostbyaddr($ip) ?: 'no name') : 'not an address') . '</small>';
-    $ips = ['Last page' => (string)$r['lastip'], 'Last login' => (string)$r['lastip_login'], 'Sign-up' => (string)$r['lastip_signup']];
-    echo "<section class='pf-staff'><h4>For staff</h4><p class='pf-do'><a class='btn ghost' href='jailuser.php?userid={$id}'>Federal jail</a><a class='btn ghost' href='mailban.php?userid={$id}'>Mail ban</a></p><div><dl class='pf-facts'>";
-    foreach ($ips as $label => $ip) {
-        echo "<dt>{$label}</dt><dd>" . ($ip === '' ? 'None' : e($ip) . $host($ip)) . '</dd>';
-    }
-    echo '</dl>' . ($hosts ? '' : "<p><a href='viewuser.php?u={$id}&amp;hosts=1'>Look up the host names</a></p>") . "</div><form action='staffnotes.php' method='post'><label for='pf-notes'>Staff notes</label><textarea id='pf-notes' rows='6' name='staffnotes'>" . e((string)$r['staffnotes']) . "</textarea><input type='hidden' name='ID' value='{$id}' />" . request_csrf_html('staffnotes') . "<button type='submit' class='ghost'>Save notes</button></form></section>";
+    echo "<section class='pf-staff'><h4>For staff</h4><p class='pf-do'><a class='btn' href='staff_player.php?u={$id}'>Open their file</a><a class='btn ghost' href='jailuser.php?userid={$id}'>Federal jail</a><a class='btn ghost' href='mailban.php?userid={$id}'>Mail ban</a></p><div><p class='quiet'>Their addresses, mail and things are in the file. Reading those is written down.</p></div><form action='staffnotes.php' method='post'><label for='pf-notes'>Staff notes</label><textarea id='pf-notes' rows='6' name='staffnotes'>" . e((string)$r['staffnotes']) . "</textarea><input type='hidden' name='ID' value='{$id}' />" . request_csrf_html('staffnotes') . "<button type='submit' class='ghost'>Save notes</button></form></section>";
 }
 $h->endpage();

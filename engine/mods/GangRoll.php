@@ -259,7 +259,7 @@ function ladder_tick(): ?int
 {
     global $db, $set;
     $week = turf_week();
-    if (($set['engine_ladder_week'] ?? '') === $week || (int)$db->value("SELECT GET_LOCK('mcc_ladder', 0)") !== 1) {
+    if (($set['engine_ladder_week'] ?? '') === $week || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_ladder', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
         return null;
     }
     try {
@@ -318,7 +318,7 @@ function ladder_tick(): ?int
             return count($pairs);
         });
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_ladder')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_ladder', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 

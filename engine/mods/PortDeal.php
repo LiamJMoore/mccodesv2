@@ -517,6 +517,14 @@ function port_sell(int $userid, string $what, int $loads, string $to): array|str
 
 // ---------------------------------------------------------------- sending your own
 
+/** What a crate will fetch at the other end: the trading post's own price there, now. Null where they make it. */
+function port_goods_price(string $good, int $to): ?int
+{
+    static $glut = null;
+    $home = trade_homes()[$good] ?? 0;
+    return $home === $to ? null : trade_sell_price($good, $home, $to, time(), ($glut ??= trade_glut())[$to][$good] ?? 0.0);
+}
+
 /** Put trade goods you are carrying on a ship: an agent sells them where she lands. The freight is paid now. */
 function port_send_goods(int $userid, int $call, string $good, int $qty): array|string
 {
@@ -529,7 +537,8 @@ function port_send_goods(int $userid, int $call, string $good, int $qty): array|
         if ($qty < 1 || !isset(MCC_TRADE_GOODS[$good])) {
             return 'Say what, and how many.';
         }
-        if ((trade_origins()[$good] ?? 0) === (int)$c['next_city']) {
+        $each = port_goods_price($good, (int)$c['next_city']);
+        if ($each === null) {
             return 'They make that at ' . port_name((int)$c['next_city']) . '. You would be sending it home.';
         }
         if ($db->exec('UPDATE `v4_port_calls` SET `room` = `room` - ? WHERE `id` = ? AND `room` >= ?', [$qty, $call, $qty]) !== 1) {
@@ -540,12 +549,14 @@ function port_send_goods(int $userid, int $call, string $good, int $qty): array|
             return 'You are not carrying that many.';
         }
         $cost = (int)round((int)$has['paid'] * $qty / (int)$has['qty']);
-        $worth = trade_sell_price($good) * $qty;
+        $worth = $each * $qty;
         $freight = (int)ceil($worth * MCC_PORT_FREIGHT / 100);
         if (!wallet_take($userid, 'money', $freight)) {
             return 'The freight is ' . money_formatter($freight) . '.';
         }
         $db->exec('UPDATE `v3_trade_cargo` SET `qty` = `qty` - ?, `paid` = `paid` - ? WHERE `userid` = ? AND `good` = ?', [$qty, $cost, $userid, $good]);
+        // sold ahead by wire, at today's price: it presses that price down for the next crate, as selling them there in person does
+        $db->run('INSERT INTO `v4_trade_glut` (`city`, `good`, `crates`, `at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `crates` = `crates` * POW(0.5, GREATEST(0, VALUES(`at`) - `at`) / ' . MCC_TRADE_GLUT_HALF . ') + VALUES(`crates`), `at` = VALUES(`at`)', [(int)$c['next_city'], $good, $qty, time()]);
         $db->insert('v4_port_sent', ['userid' => $userid, 'call_id' => $call, 'kind' => 'goods', 'what' => $good, 'qty' => $qty, 'cost' => $cost + $freight, 'worth' => $worth, 'at' => time()]);
         return ['money' => -$freight, 'worth' => $worth, 'to' => (int)$c['next_city'], 'lands' => (int)$c['lands']];
     });

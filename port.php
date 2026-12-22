@@ -336,9 +336,11 @@ if ($c !== null) {
         $to = e(port_name($c['next_city']));
         $rows = '';
         foreach (trade_cargo($userid) as $good => $g) {
-            if ((trade_origins()[$good] ?? 0) !== $c['next_city']) {
-                $most = min($g['qty'], $c['room']);
-                $rows .= $most < 1 ? '' : "<li><span><b>" . MCC_TRADE_GOODS[$good][0] . "</b><small>You are carrying {$g['qty']}. " . money_formatter(trade_sell_price($good)) . ' each at the other end, less ' . MCC_PORT_FREIGHT . '% freight</small></span>'
+            $each = port_goods_price($good, $c['next_city']);
+            $most = min($g['qty'], $c['room']);
+            if ($each !== null && $most > 0) {
+                $risk = port_sent_risk(['kind' => 'goods', 'what' => $good]);
+                $rows .= '<li><span><b>' . MCC_TRADE_GOODS[$good][0] . "</b><small>You are carrying {$g['qty']}. " . money_formatter($each) . ' each at the other end, less ' . MCC_PORT_FREIGHT . '% freight' . ($risk > 0 ? ", and {$risk} in 100 that they find it" : '') . '</small></span>'
                     . play_form($page, 'port', "<label class='sr' for='g{$good}'>How many</label><input type='number' name='n' id='g{$good}' min='1' max='{$most}' value='{$most}' /><button class='ghost'>Send</button>", ['do' => 'goods', 'call' => $ship, 'what' => $good], 'send', $token) . '</li>';
             }
         }
