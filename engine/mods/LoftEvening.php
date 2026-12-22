@@ -163,7 +163,7 @@ function party_guests(int $party): array
 function party_souls(array $home): array
 {
     $known = souls_known($home['userid']);
-    $here = array_filter(souls_people(), fn (array $p): bool => $p['city'] === $home['city'] && $p['state'] === '' && isset($known[$p['id']]) && $known[$p['id']]['warm'] >= 10 && $known[$p['id']]['grudge'] < MCC_SOULS_COLD);
+    $here = array_filter(souls_people(), fn (array $p): bool => (int)$p['city'] === $home['city'] && $p['state'] === '' && isset($known[$p['id']]) && $known[$p['id']]['warm'] >= 10 && $known[$p['id']]['grudge'] < MCC_SOULS_COLD);
     uksort($here, fn (string $a, string $b): int => $known[$b]['warm'] <=> $known[$a]['warm'] ?: strcmp($a, $b));
     return array_slice(array_keys($here), 0, 3);
 }
