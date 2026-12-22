@@ -1435,7 +1435,7 @@ def lists(srv):
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/friendslist.php")
-    check("donators only" in body, "the friends list is still a donator feature")
+    check("members only" in body, "the friends list is still a member feature")
     sql("UPDATE users SET donatordays = 10 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "add", "who": "3", "comment": "<i>pal</i>"}, token_path="/friendslist.php")
     check(sum("<b>Added.</b>" in x for x in out) == 1 and one("SELECT COUNT(*) FROM friendslist") == "1" and one("SELECT friend_count FROM users WHERE userid = 3") == "1", "six logins adding the same friend at once: listed once, counted once")

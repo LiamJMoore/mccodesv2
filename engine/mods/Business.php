@@ -37,7 +37,8 @@ function business_of(int $userid, ?int $now = null): ?array
     $b['level'] = max(1, min(MCC_BUSINESS_MAX_LEVEL, (int)$b['level']));
     $b['collected'] = (int)$b['collected'];
     $b['hourly'] = business_hourly($b['kind'], $b['level']);
-    $b['hours'] = min(MCC_BUSINESS_TILL_HOURS, intdiv(max(0, $now - $b['collected']), 3600));
+    $b['holds'] = MCC_BUSINESS_TILL_HOURS + patron_extra($userid, 'till');
+    $b['hours'] = min($b['holds'], intdiv(max(0, $now - $b['collected']), 3600));
     $b['pending'] = $b['hours'] * $b['hourly'];
     return $b;
 }
@@ -83,7 +84,7 @@ function business_collect(int $userid, ?int $now = null): int
             return false;
         }
         // a full till starts again from now; otherwise the part-hour already worked is kept
-        $from = $b['hours'] >= MCC_BUSINESS_TILL_HOURS ? $now : $b['collected'] + $b['hours'] * 3600;
+        $from = $b['hours'] >= $b['holds'] ? $now : $b['collected'] + $b['hours'] * 3600;
         $db->exec('UPDATE `v3_business` SET `collected` = ? WHERE `userid` = ?', [$from, $userid]);
         wallet_give($userid, 'money', $b['pending']);
         $paid = $b['pending'];

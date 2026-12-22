@@ -264,7 +264,8 @@ if (!$ageing) {
         $price = still_price($b, $b['now'], $want[$here][$t], $here_sold);
         echo "<li id='b{$b['id']}'><div class='what'><b>" . e(still_label($b)) . '</b><small>' . MCC_STILL_GRAINS[$b['grain']]['name'] . ', ' . strtolower(MCC_STILL_CASKS[$b['cask']]['name']) . ', ' . strtolower(MCC_STILL_PROOFS[$b['proof']]['name']) . "</small></div>" . still_curve($b, $now, $cool)
             . "<div class='how-is'><span class='tag {$tone}'>{$state}, {$b['now']}%</span><small>{$when}</small></div><div class='pays'><b>" . money_formatter($price) . '</b><small>here today</small>' . still_elsewhere($b, $b['now'], $cities, $want, $next, $sold, $here, $price) . '</div>'
-            . $form("<button class='" . ($b['now'] >= 97 || $b['past'] ? '' : 'ghost') . "'" . ($inside !== null ? ' disabled' : '') . '>Bottle it</button>', ['do' => 'bottle', 'id' => $b['id']]) . '</li>';
+            . $form("<button class='" . ($b['now'] >= 97 || $b['past'] ? '' : 'ghost') . "'" . ($inside !== null ? ' disabled' : '') . '>Bottle it</button>', ['do' => 'bottle', 'id' => $b['id']])
+            . ($b['past'] || $b['now'] >= 97 ? '' : rush_button('barrel', (int)$b['id'], (int)$b['laid'] + MCC_STILL_CASKS[$b['cask']]['peak'] * 3600 - $now)) . '</li>';
     }
     echo '</ul>';
 }

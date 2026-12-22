@@ -52,6 +52,7 @@ if ($gone) {
 
 $people = outfit_members($userid);
 $places = outfit_places($level);
+$places += $places > 0 ? patron_extra($userid, 'place') : 0;
 $token = request_csrf_code('outfit');
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form('outfit.php', 'outfit', $inner, $hidden, $class, $token);
 
@@ -112,7 +113,7 @@ if ($who !== null) {
         echo '<p>' . e(MCC_OUTFIT_ERRANDS[$m['errand']]['name']) . ": done, one way or another.</p>" . $form("<button class='big'>Hear it</button>", ['do' => 'collect', 'm' => $id]);
     } elseif ($state === 'out') {
         $odds = outfit_odds($m, $m['errand'], (int)$m['hours'], $level);
-        echo "<p class='away'>" . ui_icon('clock', 22) . '<span><b>' . MCC_OUTFIT_ERRANDS[$m['errand']]['name'] . '</b>. Back at ' . date('H:i', (int)$m['ends']) . ' with ' . money_formatter($odds['lo']) . ' to ' . money_formatter($odds['hi']) . ", unless they are picked up: {$odds['risk']}%.</span></p>";
+        echo "<p class='away'>" . ui_icon('clock', 22) . '<span><b>' . MCC_OUTFIT_ERRANDS[$m['errand']]['name'] . '</b>. Back at ' . date('H:i', (int)$m['ends']) . ' with ' . money_formatter($odds['lo']) . ' to ' . money_formatter($odds['hi']) . ", unless they are picked up: {$odds['risk']}%.</span></p>" . rush_button('errand', $id, (int)$m['ends'] - $now, "outfit.php?m={$id}");
     } elseif ($state === 'cells') {
         echo "<p class='away'>" . ui_icon('bars', 22) . '<span>In a cell until ' . date('H:i', (int)$m['cells_until']) . '. Buy them out and they will not forget it.</span></p>' . $form('<button>Pay ' . money_formatter(outfit_bail_price($m, $level)) . '</button>', ['do' => 'bail', 'm' => $id]);
     } elseif ($state === 'right') {

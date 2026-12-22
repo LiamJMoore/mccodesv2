@@ -45,7 +45,14 @@ final class CronOneDay extends CronHandler
             'payJobWages',
             'updateBankInterests',
             'clearVotes',
+            'patronDay',
         ], $this);
+    }
+
+    /** Members, renewals and orders: engine/mods/Members.php. */
+    public function patronDay(): void
+    {
+        patron_daily();
     }
 
     /**

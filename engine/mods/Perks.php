@@ -3,14 +3,16 @@ declare(strict_types=1);
 
 /**
  * The Crystal Shop: things to spend crystals on. Nothing here makes a player stronger than another in a way money
- * alone could: refills are limited to a few a day, and the rest is how you look and how much there is to do.
+ * alone could: refills are limited to a few a day, and the rest is room, how you look and how much there is to do.
  *
- * Prices and limits are the constants below. To add a name colour or a badge, add a line.
+ * Prices are the constants below. How many refills a day is the owner's to set (staff_store.php?v=balance). To add a
+ * name colour or a badge, add a line. Lasting upgrades are in Members.php.
  */
 const MCC_PERK_REFILLS = [
-    'brave' => ['name' => 'Brave refill', 'price' => 8, 'a_day' => 3, 'what' => 'Fills your brave bar.'],
-    'will' => ['name' => 'Will refill', 'price' => 5, 'a_day' => 3, 'what' => 'Fills your will bar, so gym sessions gain more.'],
-    'hp' => ['name' => 'Patch up', 'price' => 5, 'a_day' => 5, 'what' => 'Fills your health bar.'],
+    'energy' => ['name' => 'Energy refill', 'price' => 12, 'what' => 'Fills your energy bar.'],      // the price is a setting: ct_refillprice
+    'brave' => ['name' => 'Brave refill', 'price' => 8, 'what' => 'Fills your brave bar.'],
+    'will' => ['name' => 'Will refill', 'price' => 5, 'what' => 'Fills your will bar, so gym sessions gain more.'],
+    'hp' => ['name' => 'Patch up', 'price' => 5, 'what' => 'Fills your health bar.'],
 ];
 const MCC_PERK_COLOUR_PRICE = 60;         // once; changing colour afterwards is free
 const MCC_PERK_COLOURS = ['Gold' => '#FBBF24', 'Emerald' => '#34D399', 'Sky' => '#38BDF8', 'Violet' => '#A78BFA', 'Rose' => '#FB7185', 'Orange' => '#FB923C', 'Lime' => '#A3E635', 'White' => '#FFFFFF'];
@@ -63,7 +65,7 @@ function perk_name(int $userid, string $username): string
     if ($badge !== '' && isset(MCC_PERK_BADGES[$badge], $p['badge:' . $badge])) {
         $name .= " <span class='perk-badge'>" . e(MCC_PERK_BADGES[$badge]['name']) . '</span>';
     }
-    return $name;
+    return $name . patron_mark($p);
 }
 
 /** How many of a daily-limited thing the player has used today. */
@@ -82,28 +84,45 @@ function perk_use(int $userid, string $perk, int $limit, ?string $today = null):
     return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + 1 WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` < ?', [$userid, $today, $perk, $limit]) === 1;
 }
 
-/** Buy a refill. Null when done, or why not. The limit, the crystals and the bar change together or not at all. */
-function perk_refill(int $userid, string $bar, ?string $today = null): ?string
+/** What a refill costs in crystals. */
+function refill_price(string $bar): int
+{
+    global $set;
+    return $bar === 'energy' ? max(1, (int)($set['ct_refillprice'] ?? MCC_PERK_REFILLS['energy']['price'])) : MCC_PERK_REFILLS[$bar]['price'];
+}
+
+/**
+ * Buy a refill, or use one in hand from a kit. Null when done, or why not. The limit, the crystals and the bar change together
+ * or not at all. $paid is set to the crystals it cost.
+ */
+function perk_refill(int $userid, string $bar, ?string $today = null, ?int &$paid = null): ?string
 {
     global $db;
+    $paid = 0;
     $r = MCC_PERK_REFILLS[$bar] ?? null;
     if ($r === null) {
         return 'There is no such refill.';
     }
     $why = 'That could not be bought.';
-    $ok = $db->attempt(function () use ($db, $userid, $bar, $r, $today, &$why) {
+    $ok = $db->attempt(function () use ($db, $userid, $bar, $today, &$why, &$paid) {
         if ($db->exec("UPDATE `users` SET `{$bar}` = `max{$bar}` WHERE `userid` = ? AND `{$bar}` < `max{$bar}`", [$userid]) !== 1) {
             $why = 'That bar is already full.';
             return false;
         }
-        if (!perk_use($userid, 'refill:' . $bar, $r['a_day'], $today)) {
-            $why = "You have had today's {$r['a_day']}. More tomorrow.";
+        $limit = patron_limits()[$bar];
+        if (!perk_use($userid, 'refill:' . $bar, $limit, $today)) {
+            $why = "You have had today's {$limit}. More tomorrow.";
             return false;
         }
-        if (!wallet_take($userid, 'crystals', $r['price'])) {
-            $why = "That costs {$r['price']} crystals.";
+        if (token_use($userid, 'refill', 1)) {
+            return true;
+        }
+        $price = refill_price($bar);
+        if (!wallet_take($userid, 'crystals', $price)) {
+            $why = "That costs {$price} crystals.";
             return false;
         }
+        $paid = $price;
         return true;
     });
     return $ok ? null : $why;
@@ -217,7 +236,7 @@ function perk_badge_art(string $key, bool $owned): string
 /** A refill as a flask, filled as far as the bar is now. */
 function perk_flask(string $bar, float $full): string
 {
-    $colour = ['brave' => '#E3B53A', 'will' => '#5AA9D6', 'hp' => '#EF6A62'][$bar] ?? '#A39E92';
+    $colour = ['energy' => '#4CC38A', 'brave' => '#E3B53A', 'will' => '#5AA9D6', 'hp' => '#EF6A62'][$bar] ?? '#A39E92';
     $y = round(134 - 92 * max(0, min(1, $full)), 1);
     return "<svg class='flask' viewBox='0 0 90 150' width='90' height='150' aria-hidden='true'><clipPath id='fl-{$bar}'><path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z'/></clipPath><path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z' fill='#20262C'/><g clip-path='url(#fl-{$bar})'><path d='M0 {$y}q22-7 45 0t45 0v130H0z' fill='{$colour}'/><path d='M18 60v60' stroke='#fff' stroke-width='6' stroke-linecap='round' opacity='.25'/></g>
 <path d='M33 14h24v30q24 14 24 46 0 48-36 48T9 90q0-32 24-46z' fill='none' stroke='#8B9198' stroke-width='3'/><path d='M30 4h30v13H30z' fill='#8F5E3A'/></svg>";

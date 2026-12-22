@@ -88,13 +88,6 @@ EOF;
         $hpopp  = 100 - $hpperc;
         $d      = '';
         $u      = function_exists('perk_name') ? perk_name((int)$ir['userid'], (string)$ir['username']) : $ir['username'];
-        if ($ir['donatordays']) {
-            $u = "<span style='color: red;'>{$ir['username']}</span>";
-            $d =
-                "<img src='donator.gif'
-                     alt='Donator: {$ir['donatordays']} Days Left'
-                     title='Donator: {$ir['donatordays']} Days Left' />";
-        }
 
         $gn = '';
         $bgcolor = 'FFFFFF';
@@ -166,10 +159,8 @@ OUT;
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
         echo fight_notice($this->fight);
-        echo function_exists('store_ready') && store_ready()
-            ? "<a class='notice n-donate' href='store.php'><b>Store</b><span>: crystal packs with Apple Pay, Google Pay or card</span> &rarr;</a>"
-            : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b><span> and unlock donator perks</span> &rarr;</a>";
-        echo '</div><div class="page"><center>';
+        echo patron_notice();
+        echo '</div><div class="page"><center>' . patron_flash();
     }
 
     /**

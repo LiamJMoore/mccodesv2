@@ -194,9 +194,10 @@ function mission_swap(int $userid, int $slot, int $level, ?string $today = null)
 {
     global $db;
     $today ??= date('Y-m-d');
-    $why = 'You can hand back ' . (MCC_MISSION_SWAPS === 1 ? 'one mission' : MCC_MISSION_SWAPS . ' missions') . ' a day, and you have.';
+    $most = MCC_MISSION_SWAPS + patron_extra($userid, 'swap');
+    $why = 'You can hand back ' . ($most === 1 ? 'one mission' : $most . ' missions') . ' a day, and you have.';
     $facts = mission_facts($userid, $level) + ['late' => 1];
-    $db->attempt(function () use ($db, $userid, $slot, $today, $facts, &$why) {
+    $db->attempt(function () use ($db, $userid, $slot, $today, $facts, $most, &$why) {
         // the day's rows are the lock: a claim or another swap arriving now waits for this one
         $all = $db->all('SELECT `slot`, `mission`, `target`, `progress`, `reward`, `claimed` FROM `v3_missions` WHERE `userid` = ? AND `day` = ? ORDER BY `slot` FOR UPDATE', [$userid, $today]);
         $m = array_column($all, null, 'slot')[$slot] ?? null;
@@ -210,7 +211,7 @@ function mission_swap(int $userid, int $slot, int $level, ?string $today = null)
             $why = 'There is nothing else going today.';
             return false;
         }
-        if (!perk_use($userid, 'mission_swap', MCC_MISSION_SWAPS, $today)) {
+        if (!perk_use($userid, 'mission_swap', $most, $today)) {
             return false;
         }
         $db->exec('UPDATE `v3_missions` SET `mission` = ?, `stat` = ?, `target` = ?, `progress` = 0 WHERE `userid` = ? AND `day` = ? AND `slot` = ?',

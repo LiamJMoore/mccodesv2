@@ -37,7 +37,7 @@ if ($trip !== null) {
     </div>
     <div class='ends'><span>From<b>" . e(city_name($from)) . "</b></span><span class='eta'>Arriving in<time data-left='{$trip['left']}' data-reload>" . $clock($trip['left']) . "</time></span><span>To<b>" . e($trip['cityname']) . "</b></span></div>
     <p>Nobody can touch you on the way, and the city waits until you get there. You can still read your <a href='mailbox.php'>mail</a>, your <a href='events.php'>events</a> and the <a href='forums.php'>forums</a>.</p>
-    <a class='btn ghost' href='monorail.php'>Check again</a></section>";
+    " . rush_button('travel', 0, $trip['left']) . "<a class='btn ghost' href='monorail.php'>Check again</a></section>";
     $h->endpage();
     exit;
 }

@@ -1,0 +1,85 @@
+<?php
+// The store: what is sold, at what price in each currency, and every order from the moment it is made (engine/mods/Store.php).
+// An order keeps its own copy of the price and the contents, so changing the catalogue never changes what somebody has agreed to.
+return ["CREATE TABLE IF NOT EXISTS `v4_goods` (
+    `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `kind` ENUM('crystals','member','kit','pass') NOT NULL,
+    `name` VARCHAR(60) NOT NULL,
+    `words` VARCHAR(400) NOT NULL DEFAULT '',
+    `contents` TEXT NOT NULL,
+    `per_player` INT NOT NULL DEFAULT 0,
+    `from_at` INT UNSIGNED NOT NULL DEFAULT 0,
+    `until_at` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sort` INT NOT NULL DEFAULT 0,
+    `live` TINYINT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"CREATE TABLE IF NOT EXISTS `v4_goods_prices` (
+    `good` INT NOT NULL,
+    `currency` CHAR(3) NOT NULL,
+    `pence` INT NOT NULL,
+    PRIMARY KEY (`good`, `currency`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"CREATE TABLE IF NOT EXISTS `v4_orders` (
+    `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `ref` CHAR(24) NOT NULL,
+    `buyer` INT NOT NULL,
+    `receiver` INT NOT NULL,
+    `good` INT NOT NULL,
+    `kind` VARCHAR(10) NOT NULL,
+    `title` VARCHAR(60) NOT NULL,
+    `contents` TEXT NOT NULL,
+    `currency` CHAR(3) NOT NULL,
+    `list_pence` INT NOT NULL,
+    `pence` INT NOT NULL,
+    `off_why` VARCHAR(200) NOT NULL DEFAULT '',
+    `worth` INT NOT NULL,
+    `provider` VARCHAR(10) NOT NULL DEFAULT 'stripe',
+    `session_ref` VARCHAR(120) NULL,
+    `pay_ref` VARCHAR(120) NOT NULL DEFAULT '',
+    `invoice_ref` VARCHAR(120) NULL,
+    `customer_ref` VARCHAR(120) NOT NULL DEFAULT '',
+    `sub_ref` VARCHAR(120) NOT NULL DEFAULT '',
+    `renews` TINYINT NOT NULL DEFAULT 0,
+    `state` ENUM('new','paid','failed','expired','dropped','refunded','disputed') NOT NULL DEFAULT 'new',
+    `code` VARCHAR(24) NOT NULL DEFAULT '',
+    `as_code` TINYINT NOT NULL DEFAULT 0,
+    `note` VARCHAR(200) NOT NULL DEFAULT '',
+    `anon` TINYINT NOT NULL DEFAULT 0,
+    `back` VARCHAR(120) NOT NULL DEFAULT '',
+    `bonus` INT NOT NULL DEFAULT 0,
+    `given` TEXT NULL,
+    `taken` TEXT NULL,
+    `missing` VARCHAR(400) NOT NULL DEFAULT '',
+    `refunded_pence` INT NOT NULL DEFAULT 0,
+    `look` VARCHAR(200) NOT NULL DEFAULT '',
+    `created` INT UNSIGNED NOT NULL,
+    `paid_at` INT UNSIGNED NOT NULL DEFAULT 0,
+    UNIQUE KEY `ref` (`ref`),
+    UNIQUE KEY `session_ref` (`session_ref`),
+    UNIQUE KEY `invoice_ref` (`invoice_ref`),
+    KEY `buyer` (`buyer`, `id`),
+    KEY `receiver` (`receiver`, `id`),
+    KEY `pay_ref` (`pay_ref`),
+    KEY `customer_ref` (`customer_ref`),
+    KEY `code` (`code`),
+    KEY `state` (`state`, `created`),
+    KEY `paid_at` (`paid_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// one order's story, line by line
+"CREATE TABLE IF NOT EXISTS `v4_order_log` (
+    `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `order_id` INT NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `what` VARCHAR(400) NOT NULL,
+    KEY `order_id` (`order_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// what Stripe and PayPal have sent, and what was done about it
+"CREATE TABLE IF NOT EXISTS `v4_store_calls` (
+    `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `at` INT UNSIGNED NOT NULL,
+    `provider` VARCHAR(10) NOT NULL,
+    `ref` VARCHAR(120) NOT NULL,
+    `type` VARCHAR(80) NOT NULL,
+    `said` VARCHAR(40) NOT NULL,
+    KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1"];

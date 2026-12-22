@@ -337,7 +337,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         if ($slot !== motors_slot($now)['key'] || $city !== (int)$u['location'] || $parked === null || $parked['model'] !== $model) {
             return 'That car has driven off. The street has changed since you looked.';
         }
-        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays']) {
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays'] + patron_extra($userid, 'bay')) {
             return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
         }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_jobs` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d', $now)]) >= MCC_MOTORS_JOBS_A_DAY) {

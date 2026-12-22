@@ -39,7 +39,7 @@ if ($b === null) {
 } else {
     $k = MCC_BUSINESSES[$b['kind']];
     echo "<div class='season-head'><div><small>You own</small><b>" . e($k['name']) . "</b></div><div><small>Level</small><b>{$b['level']} / " . MCC_BUSINESS_MAX_LEVEL . '</b></div><div><small>Takings</small><b>' . money_formatter($b['hourly'])
-        . ' an hour</b></div><div><small>In the till</small><b>' . money_formatter($b['pending']) . "</b></div><div><small>Till</small><b>{$b['hours']} of " . MCC_BUSINESS_TILL_HOURS . ' hours</b></div></div><p>'
+        . ' an hour</b></div><div><small>In the till</small><b>' . money_formatter($b['pending']) . "</b></div><div><small>Till</small><b>{$b['hours']} of " . $b['holds'] . ' hours</b></div></div><p>'
         . ($b['hours'] >= 1 ? $form('collect', 'Collect ' . money_formatter($b['pending'])) : 'The till fills by the hour. Come back later.') . '</p>';
     if ($b['level'] < MCC_BUSINESS_MAX_LEVEL) {
         echo '<p>The next level takes ' . money_formatter(business_hourly($b['kind'], $b['level'] + 1)) . ' an hour. ' . $form('upgrade', 'Upgrade for ' . money_formatter(business_upgrade_price($b['kind']))) . '</p>';

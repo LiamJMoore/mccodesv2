@@ -87,7 +87,7 @@ echo ui_group('Rivals', [
     ui_link('record.php', 'trophy', 'Record &amp; Leaderboards'),
 ]);
 echo ui_group('Shop', [
-    ui_link('store.php', 'cart', 'Store'),
+    ui_link('store.php', 'cart', 'Back the game'),
     ui_link('crystalshop.php', 'gem', 'Crystal Shop'),
 ]);
 echo ui_group('Community', [
@@ -106,7 +106,7 @@ if (once('is_staff', fn () => is_staff())) {
     echo '</div></div>';
 }
 if ($ir['donatordays']) {
-    echo ui_group('Donators', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
+    echo ui_group('Members', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
 }
 echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),

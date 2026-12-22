@@ -74,8 +74,9 @@ function stall_add(int $userid, int $inv_id, int $qty, int $price): ?string
             return false;
         }
         $lines = array_map('intval', array_column($db->all('SELECT `item` FROM `v3_stall_stock` WHERE `userid` = ?', [$userid]), 'item'));
-        if (!in_array($item, $lines, true) && count($lines) >= MCC_STALL_LINES) {
-            $why = 'A stall holds ' . MCC_STALL_LINES . ' different items.';
+        $room = MCC_STALL_LINES + patron_extra($userid, 'stall');
+        if (!in_array($item, $lines, true) && count($lines) >= $room) {
+            $why = "Your stall holds {$room} different items.";
             return false;
         }
         if ($item === 0 || !item_take_row($userid, $inv_id, $qty)) {

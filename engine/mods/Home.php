@@ -57,7 +57,7 @@ function home_suggestions(array $ir): array
     }
     $biz = $has['business'] ? business_of($id) : null;
     if ($biz !== null && $biz['hours'] >= 8) {
-        $add($biz['hours'] >= MCC_BUSINESS_TILL_HOURS ? 88 : 60, 'business.php', 'briefcase', $biz['hours'] >= MCC_BUSINESS_TILL_HOURS ? 'Your till is full' : 'Collect your takings', money_formatter($biz['pending']) . ' is waiting at your business.', 'Empty the till', 'collect', $biz['hours'] >= MCC_BUSINESS_TILL_HOURS);
+        $add($biz['hours'] >= $biz['holds'] ? 88 : 60, 'business.php', 'briefcase', $biz['hours'] >= $biz['holds'] ? 'Your till is full' : 'Collect your takings', money_formatter($biz['pending']) . ' is waiting at your business.', 'Empty the till', 'collect', $biz['hours'] >= $biz['holds']);
     }
     $loan = $has['loan'] ? loan_of($id) : null;
     if ($loan !== null && ($loan['overdue'] || $loan['due'] - time() < 2 * 86400)) {

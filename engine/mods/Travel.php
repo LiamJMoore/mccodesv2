@@ -23,7 +23,7 @@ const MCC_VEHICLES = [
 /** Pages a player can use while travelling. Everything else waits until they arrive. */
 const MCC_TRAVEL_PAGES = ['index.php', 'loggedin.php', 'monorail.php', 'vehicles.php', 'events.php', 'mailbox.php', 'chat.php', 'contactlist.php', 'friendslist.php', 'blacklist.php', 'forums.php', 'newspaper.php',
     'announcements.php', 'viewuser.php', 'userlist.php', 'usersonline.php', 'stafflist.php', 'search.php', 'searchname.php', 'searchlocation.php', 'halloffame.php', 'stats.php', 'preferences.php', 'preport.php',
-    'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php',
+    'tickets.php', 'ledger.php', 'merits.php', 'achievements.php', 'record.php', 'apikey.php', 'api.php', 'logout.php', 'helptutorial.php', 'gamerules.php', 'polling.php', 'polls_view.php', 'donator.php', 'store.php', 'purchases.php', 'rush.php', 'crystalshop.php',
     'fame.php', 'inventory.php', 'iteminfo.php', 'season.php', 'explore.php',
     'wire.php', 'contests.php', 'chat.php', 'story.php', 'skills.php', 'museum.php', 'cases.php', 'outfit.php'];
 

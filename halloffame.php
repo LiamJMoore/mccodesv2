@@ -12,7 +12,7 @@ const HOF_BOARDS = [
     'total' => ['All stats', '(`s`.`strength` + `s`.`agility` + `s`.`guard` + `s`.`labour` + `s`.`IQ`)', false], 'strength' => ['Strength', '`s`.`strength`', false], 'agility' => ['Agility', '`s`.`agility`', false],
     'guard' => ['Guard', '`s`.`guard`', false], 'labour' => ['Labour', '`s`.`labour`', false], 'iq' => ['IQ', '`s`.`IQ`', false],
 ];
-const HOF_WHO = ['all' => ['Everybody', ''], 'nodon' => ['Non-donators', 'AND `u`.`donatordays` = 0'], 'don' => ['Donators', 'AND `u`.`donatordays` > 0']];
+const HOF_WHO = ['all' => ['Everybody', ''], 'nodon' => ['Not members', 'AND `u`.`donatordays` = 0'], 'don' => ['Members', 'AND `u`.`donatordays` > 0']];
 $board = in_choice('action', array_keys(HOF_BOARDS), 'level', $_GET);
 $who = in_choice('filter', array_keys(HOF_WHO), 'all', $_GET);
 [$title, $by, $open] = HOF_BOARDS[$board];

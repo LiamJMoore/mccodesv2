@@ -22,7 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $missions = missions_today($userid, $level);
-$swaps = MCC_MISSION_SWAPS - perk_used_today($userid, 'mission_swap');
+$swap_max = MCC_MISSION_SWAPS + patron_extra($userid, 'swap');
+$swaps = $swap_max - perk_used_today($userid, 'mission_swap');
 $more = (int)(MCC_MERITS['missions']['step'] * (merit_levels($userid)['missions'] ?? 0));
 $token = request_csrf_code('mission_claim');
 $paid = count(array_filter($missions, fn (array $m): bool => (int)$m['claimed'] > 0));
@@ -56,7 +57,7 @@ $of = min(MCC_MISSIONS_A_DAY, max(0, $paid));
 echo '</ol>';
 echo "<section class='mis-all" . ($paid >= MCC_MISSIONS_A_DAY ? ' done' : '') . "'>" . ui_icon('gem', 30) . '<div><b>' . ($paid >= MCC_MISSIONS_A_DAY ? 'All done for today' : MCC_MISSION_ALL_CRYSTALS . ' crystals for clearing all three') . '</b><span>'
     . ($paid >= MCC_MISSIONS_A_DAY ? 'The ' . MCC_MISSION_ALL_CRYSTALS . ' crystals are yours. Fresh tickets at midnight.' : ($paid === 0 ? 'None collected yet.' : "{$paid} collected, " . (MCC_MISSIONS_A_DAY - $paid) . ' to go.')
-        . ($swaps > 0 ? ' You can swap one you do not fancy, once a day. What you had done of it is lost.' : ' Today&#39;s swap is used.')) . "</span></div></section>
+        . ($swaps > 0 ? ' You can swap one you do not fancy, ' . ($swap_max === 1 ? 'once' : "{$swap_max} times") . ' a day. What you had done of it is lost.' : ' ' . ($swap_max === 1 ? 'Today&#39;s swap is used.' : 'Today&#39;s swaps are used.'))) . "</span></div></section>
 <p class='mis-foot'><span><b>" . number_format(progress_get($userid, 'missions')) . '</b> missions finished so far' . ($more ? ", paid {$more}% extra for being dependable" : '') . '.</span> '
     . (count($missions) <= MCC_MISSIONS_A_DAY ? "<a href='crystalshop.php'>Buy a fourth for today</a> " : '') . "<a href='season.php'>Season pass</a></p>";
 $h->endpage();
