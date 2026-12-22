@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the skill tree, drawn as a map of three underground lines.
+ * LMCodes: the skill tree, drawn as a map of three underground lines.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

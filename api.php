@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the player API. Read-only JSON. Every question it answers is a line of MCC_API_DOCS (engine/mods/Api.php),
+ * LMCodes: the player API. Read-only JSON. Every question it answers is a line of MCC_API_DOCS (engine/mods/Api.php),
  * and apidocs.php shows that list to players with a button to try each one.
  *
  *   api.php?do=wire&limit=5            facts about the city                       (no key needed)

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: marriage. The proposal, the wedding, and the paperwork.
+ * LMCodes: marriage. The proposal, the wedding, and the paperwork.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

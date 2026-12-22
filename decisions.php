@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: what staff have decided about you, why, and one appeal against each. Open from federal jail too (header.php).
+ * LMCodes: what staff have decided about you, why, and one appeal against each. Open from federal jail too (header.php).
  */
 global $db, $h, $ir, $userid;
 require_once('globals.php');

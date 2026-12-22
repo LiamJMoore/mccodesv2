@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: achievements, as medals in a case. Shows your own, or another player's with ?u=<id>.
+ * LMCodes: achievements, as medals in a case. Shows your own, or another player's with ?u=<id>.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

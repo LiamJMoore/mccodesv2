@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: a fight, from the face-off to what you do with the loser, on one page.
+ * LMCodes: a fight, from the face-off to what you do with the loser, on one page.
  * The rules and the state are in engine/mods/Fight.php, the drawing in engine/mods/FightView.php.
  */
 $atkpage = 1;                  // the header leaves the "your fight is waiting" line out here

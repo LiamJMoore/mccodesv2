@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, the team: who is on it, your own card, and for administrators how each of them is doing.
+ * LMCodes: staff, the team: who is on it, your own card, and for administrators how each of them is doing.
  */
 global $db, $h, $userid;
 require_once('sglobals.php');

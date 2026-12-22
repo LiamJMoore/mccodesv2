@@ -451,7 +451,7 @@ def main():
         fairness()
         srv.log.flush()
         log = open(srv.log.name, encoding="latin-1").read()
-        bad = [x for x in log.splitlines() if re.search(r"PHP (Warning|Notice|Deprecated|Fatal|Parse)|MCCodes fault", x)]
+        bad = [x for x in log.splitlines() if re.search(r"PHP (Warning|Notice|Deprecated|Fatal|Parse)|LMCodes fault", x)]
         check(not bad, "no PHP errors were logged", bad[:3])
     print(f"\n{failed} FAILED" if failed else "\nThe races: all good.")
     return 1 if failed else 0

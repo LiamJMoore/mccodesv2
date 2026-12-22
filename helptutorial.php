@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the guide. ?t=<topic> shows one page of it. The words are in engine/guide/topics.php.
+ * LMCodes: the guide. ?t=<topic> shows one page of it. The words are in engine/guide/topics.php.
  */
 global $ir, $userid, $h, $set;
 require_once('globals.php');

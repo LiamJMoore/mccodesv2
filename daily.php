@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the daily reward. Seven pigeonholes behind a hotel desk, one envelope a day, and the run of days chalked on the wall.
+ * LMCodes: the daily reward. Seven pigeonholes behind a hotel desk, one envelope a day, and the run of days chalked on the wall.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

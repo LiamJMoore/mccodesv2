@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the staff lounge. A back room with a sofa, whoever is in, and the last things said in the staff room of
+ * LMCodes: the staff lounge. A back room with a sofa, whoever is in, and the last things said in the staff room of
  * the chat (engine/mods/Chat.php). It changes nothing in the game.
  */
 global $db, $h, $userid;

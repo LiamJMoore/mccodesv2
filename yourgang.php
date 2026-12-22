@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: your gang. What the gang can do is in engine/mods/Gang.php; this page shows it and takes the orders.
+ * LMCodes: your gang. What the gang can do is in engine/mods/Gang.php; this page shows it and takes the orders.
  * The rooms that came with the headquarters are in engine/mods/GangView.php.
  *
  * The addresses are the ones v2 used (?action=members, ?action=staff&act2=vault), so old links still open the right

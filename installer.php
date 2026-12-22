@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 
 /**
- * Trench Wars, engine v4: sets the game up. Three steps: check the server, ask for the details, build it.
+ * LMCodes: sets the game up. Three steps: check the server, ask for the details, build it.
  *
  *   - It never touches a game that is there already. If config.php exists, or the database holds any table the game
  *     would make, it stops and says so.

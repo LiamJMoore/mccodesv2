@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Lock-up. Take cars off the street, sell or strip them, or fit one out and race it.
+ * LMCodes: the Lock-up. Take cars off the street, sell or strip them, or fit one out and race it.
  * The rules and the numbers are in engine/mods/Motors.php, the drawings in engine/mods/MotorsArt.php.
  */
 global $db, $ir, $userid, $h;

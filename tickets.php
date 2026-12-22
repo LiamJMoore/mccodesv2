@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: a player's support tickets.
+ * LMCodes: a player's support tickets.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

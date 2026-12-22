@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, crafting recipes (engine/mods/Crafting.php). A recipe is one form: what it makes, what goes in,
+ * LMCodes: staff, crafting recipes (engine/mods/Crafting.php). A recipe is one form: what it makes, what goes in,
  * who may make it. The sums beside each one show at once when a recipe would print money.
  */
 global $db, $h;

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the museum. What the tunnels gave up, who finished which set first, and a desk for trading.
+ * LMCodes: the museum. What the tunnels gave up, who finished which set first, and a desk for trading.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

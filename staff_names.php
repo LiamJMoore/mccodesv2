@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, accounts and gangs whose names look like the staff's. New ones are refused; these were here before that.
+ * LMCodes: staff, accounts and gangs whose names look like the staff's. New ones are refused; these were here before that.
  */
 global $h;
 require_once('sglobals.php');

@@ -84,7 +84,7 @@ function error_note(string $what, string $where, string $trace): string
 {
     $page = substr(basename((string)($_SERVER['SCRIPT_NAME'] ?? 'cli')), 0, 60);
     $hash = strtoupper(substr(md5(preg_replace('/\d+/', '#', $what) . '|' . preg_replace('/\d+/', '#', $where) . '|' . strtok($trace, '<')), 0, 8));
-    error_log("MCCodes fault {$hash} on {$page}: {$what} | {$where} | {$trace}");
+    error_log("LMCodes fault {$hash} on {$page}: {$what} | {$where} | {$trace}");
     $c = $GLOBALS['_CONFIG'] ?? null;
     // it broke before the page got as far as the database: then the database may well be up. If it was tried and is down, leave it
     $reach = !isset($GLOBALS['db']) || (is_object($GLOBALS['db']) && ($GLOBALS['db']->connection_id ?? null) instanceof mysqli);
@@ -148,7 +148,7 @@ function error_php($errno, $errstr, string $errfile = '', int $errline = 0,
     // every other warning still stops the page.
     if ($errno == E_WARNING && mcc_is_legacy_notice((string)$errstr))
     {
-        error_log("MCCodes notice: {$errstr} in {$errfile}:{$errline}");
+        error_log("LMCodes notice: {$errstr} in {$errfile}:{$errline}");
         return;
     }
     // If it's a PHP warning or user error/warning, don't go further - indicates bad code, unsafe

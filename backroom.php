@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Back Room. Blackjack, a draw machine, and dice between two players (engine/mods/Backroom.php).
+ * LMCodes: the Back Room. Blackjack, a draw machine, and dice between two players (engine/mods/Backroom.php).
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

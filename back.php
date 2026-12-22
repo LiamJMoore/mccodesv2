@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: what changed while you were away, and three easy ways back in.
+ * LMCodes: what changed while you were away, and three easy ways back in.
  */
 global $h, $ir, $userid;
 require_once('globals.php');

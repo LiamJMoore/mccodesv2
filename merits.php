@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: merits. Four people in this city who owe you, and how much.
+ * LMCodes: merits. Four people in this city who owe you, and how much.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

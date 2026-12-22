@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: company. Three doors for somebody new in town: a gang with room, somebody to ask, and the chat.
+ * LMCodes: company. Three doors for somebody new in town: a gang with room, somebody to ask, and the chat.
  */
 global $db, $h, $ir, $userid;
 require_once('globals.php');

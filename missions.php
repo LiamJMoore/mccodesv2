@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: daily missions. Order tickets clipped to a kitchen rail; the finished ones get stamped.
+ * LMCodes: daily missions. Order tickets clipped to a kitchen rail; the finished ones get stamped.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

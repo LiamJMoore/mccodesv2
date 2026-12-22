@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, how the game itself is doing and what to do about anything that is not right
+ * LMCodes: staff, how the game itself is doing and what to do about anything that is not right
  * (engine/mods/Health.php).
  */
 global $db, $set, $h;

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the season pass, as a tram line. Thirty stops, and your face on the way along it.
+ * LMCodes: the season pass, as a tram line. Thirty stops, and your face on the way along it.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

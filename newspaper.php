@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the paper. The staff write the front page; the city writes the rest by what it does.
+ * LMCodes: the paper. The staff write the front page; the city writes the rest by what it does.
  */
 global $db, $h;
 require_once('globals.php');

@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: founding a gang. The work is gang_found() in engine/mods/Gang.php.
+ * LMCodes: founding a gang. The work is gang_found() in engine/mods/Gang.php.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

@@ -1,4 +1,5 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
  * The gym: pick a stat, press how much. The work is in engine/mods/Gym.php.

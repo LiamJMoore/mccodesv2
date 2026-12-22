@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the ladders. This week's work, the same among players of about your level, and everybody who came to
+ * LMCodes: the ladders. This week's work, the same among players of about your level, and everybody who came to
  * town when you did; and how far you are from the middle of the city, with what that gives you.
  */
 global $h, $ir, $userid;

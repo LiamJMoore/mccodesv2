@@ -1,4 +1,5 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
  * Home: what is going on, and the one thing most worth doing next. The skyline above says where the player is and the

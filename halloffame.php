@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the hall of fame. What a player's stats are stays their own business: the stat boards show the order only.
+ * LMCodes: the hall of fame. What a player's stats are stays their own business: the stat boards show the order only.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

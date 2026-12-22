@@ -204,7 +204,7 @@ def main():
                         wrongs += "Nothing gives" in page and nxt(h).get("mark") is not None
                         look = s.get("/secrets.php?look=" + n["mark"])[2]
                 page = s.get("/secrets.php", {"do": "take", "look": n["mark"], "answer": n["want"], "verf": verf(look)})[2]
-                if "sc-new" not in page or "Warning:" in page or "notice" in page.lower() and "MCCodes notice" in page:
+                if "sc-new" not in page or "Warning:" in page or "notice" in page.lower() and "LMCodes notice" in page:
                     return f"{n} {re.sub('<[^>]+>', ' ', page[page.find('Notebook'):])[:300]}"
             return "too long"
 
@@ -361,7 +361,7 @@ def main():
         for page in ("secrets.php", "secrets.php?at=hunts", "secrets.php?at=night", "secrets.php?at=map", "secrets.php?at=call", "secrets.php?at=kept", "explore.php", "streets.php", "newspaper.php"):
             body = s.get("/" + page)[2]
             q = int(re.search(r"(\d+) queries", body).group(1))
-            check("Fatal" not in body and "Warning:" not in body and "MCCodes notice" not in body and q <= 24, f"{page} in {q} queries")
+            check("Fatal" not in body and "Warning:" not in body and "LMCodes notice" not in body and q <= 24, f"{page} in {q} queries")
     print(f"\n{failed} failed" if failed else "\nall passed")
     return 1 if failed else 0
 

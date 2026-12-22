@@ -1,4 +1,5 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
  * The local school: one course at a time. The work is in engine/mods/Work.php.

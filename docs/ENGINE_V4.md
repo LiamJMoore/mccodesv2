@@ -51,3 +51,41 @@ face from their number (`art_face_img($userid)`, `art_city_url($city)`); nothing
 ## Running the tests
 
 `python3 tests/run.py` runs every set side by side, each on its own copy of the game and its own database.
+
+## What each system is
+
+Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schema/`, and its checks in `tests/v4/`.
+
+| System | Page | Rules | Worth knowing |
+|---|---|---|---|
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
+| Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
+| Masters | `mastery.php` | `Masters.php` | For players past level 100 |
+| Territory | `turf.php` | `Rackets.php` | Gangs hold blocks of a city and earn from them |
+| Big Scores | `score.php` | `Score*.php`, `engine/scores/` | A job for a crew, prepared over days. A new one is a file in `engine/scores/` |
+| The law | `court.php` | `Law.php` | Being caught with heat 3 or more opens a case. The trial is 44 hours later |
+| Secrets | `secrets.php`, `staff_secrets.php` | `Secrets*.php`, `engine/secrets/` | Hidden finds and hunts. `secret_here()` puts a sign on a page |
+| The Fourth Column | `saga.php` | `Saga.php`, `engine/saga/` | The second story. Hidden until the first is finished. `saga_did()` tells it something happened |
+| Crises | `crisis.php`, `staff_crisis.php` | `Crisis.php` | Everybody in a city against one thing, for a few days |
+| The Port | `port.php` | `Port*.php` | Ships keep a timetable that is worked out, not stored |
+| The Agency | `hunter.php` | `Hunter*.php` | Fugitives to find by deduction, from level 8 |
+| Clubs | `club.php` | `Club*.php`, `engine/club/` | A player's own nightclub |
+| The Corner | `corner.php` | `Corner*.php`, `engine/corner/` | Boxers to train and match. Fight nights are worked out from the date |
+| The Races | `track.php` | `Track*.php`, `engine/track/` | `track_tick()` runs whatever is due. No result exists before the off |
+| Card rooms | `cardroom.php`, `crosstown.php`, `staff_tables.php` | `Tables*.php`, `Crosstown.php` | Poker for six and a game for two. Staff can see money moving between pairs |
+| Looks | `looks.php`, `booth.php` | `Looks.php`, `Booth.php`, `engine/Person.php`, `Clothes.php`, `Figure.php` | `look_give()` gives a garment, `face_mark()` leaves a mark |
+| Weather | `weather.php` | `Weather*.php` | `weather_at($city)`. The setting `engine_weather` is empty (runs), `off`, or `fog:<until>` |
+| The store | `store.php`, `purchases.php`, `rush.php`, `staff_store.php` | `Store*.php`, `Members.php`, `Codes.php`, `Rush.php` | `patron_extra($userid, 'place')` is how much more of a thing a player may have |
+| Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
+| Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
+| Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |
+
+A few percent here and there add up: when a system pays money, compare it with a day's income in
+`tools/dev/economy.php` first, and let what it adds go through `bonus_provide()`, where the caps are.
+
+Two more rules that were learned the hard way:
+
+- **A clock on the skyline goes first and says nothing.** `ui_scene()` stops at the first system with something to say,
+  so work that must run is added with `array_unshift()` and returns `''`.
+- **A lock carries the name of the database**, or two games on one server hold each other up.

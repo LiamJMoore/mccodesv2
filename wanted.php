@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Most Wanted. wanted.php?live=1 answers with the health bar and the board only, for js/page/wanted.js.
+ * LMCodes: the Most Wanted. wanted.php?live=1 answers with the health bar and the board only, for js/page/wanted.js.
  */
 global $db, $ir, $userid, $h;
 if (isset($_GET['live'])) {

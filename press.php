@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the pages of the paper that players write. This week's edition and the old ones, a form to send a piece
+ * LMCodes: the pages of the paper that players write. This week's edition and the old ones, a form to send a piece
  * in, your own pieces, and the editors' desk.
  */
 global $db, $h, $ir, $userid;

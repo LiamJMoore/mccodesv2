@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the story, a chapter at a time.
+ * LMCodes: the story, a chapter at a time.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

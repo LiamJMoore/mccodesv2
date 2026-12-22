@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: meet the staff. Who they are, whether they are on duty, and a vote for the member of the month.
+ * LMCodes: meet the staff. Who they are, whether they are on duty, and a vote for the member of the month.
  */
 global $db, $h, $ir, $userid;
 require_once('globals.php');

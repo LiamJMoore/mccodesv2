@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, the look of the game (engine/mods/Look.php). Choose, see it on a scrap of the real thing, then save.
+ * LMCodes: staff, the look of the game (engine/mods/Look.php). Choose, see it on a scrap of the real thing, then save.
  */
 global $db, $set, $h;
 require_once('sglobals.php');

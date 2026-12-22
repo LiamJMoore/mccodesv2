@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, answers worth keeping. They are offered wherever staff write to a player.
+ * LMCodes: staff, answers worth keeping. They are offered wherever staff write to a player.
  */
 global $db, $h, $userid;
 require_once('sglobals.php');

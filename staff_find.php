@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, the one search box. ?part=1 is the list alone, which js/page/staff-ui.js puts under the box.
+ * LMCodes: staff, the one search box. ?part=1 is the list alone, which js/page/staff-ui.js puts under the box.
  */
 global $h;
 $nohdr = isset($_GET['part']);

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, what the staff get and how they show, all on one page (MCC_STAFF_OPTIONS in engine/mods/StaffRanks.php).
+ * LMCodes: staff, what the staff get and how they show, all on one page (MCC_STAFF_OPTIONS in engine/mods/StaffRanks.php).
  */
 global $db, $h;
 require_once('sglobals.php');

@@ -1,4 +1,4 @@
-/* MCCodes engine v4: the mailbox. Opens a conversation at its last message, suggests names while you type one, and fetches a new
+/* LMCodes: the mailbox. Opens a conversation at its last message, suggests names while you type one, and fetches a new
    message when the bell's own request says there is one. The page works without any of it. */
 (function () {
     'use strict';

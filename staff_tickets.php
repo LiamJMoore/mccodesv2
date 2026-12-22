@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, support tickets (engine/mods/Tickets.php). The queue, and one conversation with what is worth
+ * LMCodes: staff, support tickets (engine/mods/Tickets.php). The queue, and one conversation with what is worth
  * knowing about the player beside it.
  */
 global $db, $userid, $h;

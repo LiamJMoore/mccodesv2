@@ -1,4 +1,5 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
  * The city: a map with every place on it, and the same places as a list. The map is drawn by engine/CityMap.php.

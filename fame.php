@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: fame. The front of a theatre: the three best known names over the door, the rest on the bill.
+ * LMCodes: fame. The front of a theatre: the three best known names over the door, the rest on the bill.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

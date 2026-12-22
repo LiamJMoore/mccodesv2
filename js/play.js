@@ -1,4 +1,4 @@
-/* MCCodes engine v4: forms marked data-play act without leaving the page.
+/* LMCodes: forms marked data-play act without leaving the page.
    The form is sent in the background; the server answers with the page as usual; its content and the player card are
    put in place and the outcome is played. If anything goes wrong the form is simply sent the ordinary way. */
 (function () {

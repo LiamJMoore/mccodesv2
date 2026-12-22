@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: a player's record as the police keep it (their counters and where they rank), and the leaderboards.
+ * LMCodes: a player's record as the police keep it (their counters and where they rank), and the leaderboards.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

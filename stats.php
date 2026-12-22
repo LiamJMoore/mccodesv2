@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the city in numbers.
+ * LMCodes: the city in numbers.
  */
 global $db, $h, $set;
 require_once('globals.php');

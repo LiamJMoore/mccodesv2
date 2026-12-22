@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the staff dashboard. What needs somebody first, then the state of the city, then the places cheating
+ * LMCodes: the staff dashboard. What needs somebody first, then the state of the city, then the places cheating
  * shows first (engine/mods/Dashboard.php).
  */
 global $db, $h;

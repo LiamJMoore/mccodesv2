@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: mentors. A newcomer finds one here; somebody who has been around offers to be one, and sees how
+ * LMCodes: mentors. A newcomer finds one here; somebody who has been around offers to be one, and sees how
  * the people they took on are doing.
  */
 global $db, $h, $ir, $userid;

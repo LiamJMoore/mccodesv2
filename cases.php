@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Case File. One case a day, the same for everybody; uncover what you need and accuse once.
+ * LMCodes: the Case File. One case a day, the same for everybody; uncover what you need and accuse once.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

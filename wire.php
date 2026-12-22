@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Wire, the city's live news.
+ * LMCodes: the Wire, the city's live news.
  *
  *   wire.php                 the feed; kind= shows one kind, before= goes back
  *   wire.php?after=120       only the lines newer than 120, as bare list items, for js/shell/wire.js

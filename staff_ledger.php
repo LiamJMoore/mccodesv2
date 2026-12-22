@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, the ledger of every change to money and crystals (ledger_add in engine/Economy.php).
+ * LMCodes: staff, the ledger of every change to money and crystals (ledger_add in engine/Economy.php).
  */
 global $db, $h;
 require_once('sglobals.php');

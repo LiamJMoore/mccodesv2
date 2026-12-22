@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the API, for players who build things. Keys, and everything api.php answers with a button to try it.
+ * LMCodes: the API, for players who build things. Keys, and everything api.php answers with a button to try it.
  */
 global $h, $ir, $userid;
 require_once('globals.php');

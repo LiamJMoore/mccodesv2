@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the rules, as a printed notice. To change one, edit it here.
+ * LMCodes: the rules, as a printed notice. To change one, edit it here.
  */
 global $h, $set;
 require_once('globals.php');

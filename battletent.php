@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Battle Tent, where the game's own fighters take on all comers. Each pays its prize the first
+ * LMCodes: the Battle Tent, where the game's own fighters take on all comers. Each pays its prize the first
  * time a player beats it (fight_win() in engine/Combat.php does the paying).
  */
 global $db, $ir, $userid, $h;

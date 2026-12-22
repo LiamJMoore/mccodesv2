@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the forums. Who may do what, posting and moderating are in engine/mods/Forum.php.
+ * LMCodes: the forums. Who may do what, posting and moderating are in engine/mods/Forum.php.
  *
  * The addresses are v2's, because players have bookmarked them and other pages link to them: ?viewforum=ID,
  * ?viewtopic=ID with &st=20 or &lastpost=1, ?reply=ID, and ?act=newtopicform, newtopic, quote, edit, editsub, and for

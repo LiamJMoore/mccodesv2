@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, a player's file. Without ?u= it finds one. Everything a role may see about somebody and everything it may do
+ * LMCodes: staff, a player's file. Without ?u= it finds one. Everything a role may see about somebody and everything it may do
  * to them is here; staff_do() (engine/mods/StaffDesk.php) decides what is allowed. Reading mail or an address is written in the staff log.
  */
 global $db, $h, $userid;

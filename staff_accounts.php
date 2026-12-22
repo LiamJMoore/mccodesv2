@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, accounts that look as if one person plays them (engine/mods/Accounts.php). It shows its reasons
+ * LMCodes: staff, accounts that look as if one person plays them (engine/mods/Accounts.php). It shows its reasons
  * and leaves the deciding to people.
  */
 global $db, $userid, $h;

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: apply to join the staff. The questions and what is asked of an applicant are the owner's (staff_benefits.php).
+ * LMCodes: apply to join the staff. The questions and what is asked of an applicant are the owner's (staff_benefits.php).
  */
 global $db, $h, $ir, $userid;
 require_once('globals.php');

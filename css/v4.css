@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-/* Trench Wars, engine v4. Loaded after css/game.css. The page is a street at night: a drawn skyline across the top, flat dark
+/* LMCodes. Loaded after css/game.css. The page is a street at night: a drawn skyline across the top, flat dark
    panels below it, one solid gold for the thing to press. Big Shoulders sets headings and figures, Barlow sets the rest.
    Styles for a single page go in css/page/<page>.css, which header.php links by itself. */
 @font-face{font-family:"Big Shoulders";src:url(../fonts/big-shoulders-display-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}

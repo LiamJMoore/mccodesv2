@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the Underground. A descent through the old tunnels: how far do you go before you turn back?
+ * LMCodes: the Underground. A descent through the old tunnels: how far do you go before you turn back?
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

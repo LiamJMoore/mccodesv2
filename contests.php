@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: contests. What is on, who leads, what it pays, and who won the last ones (engine/mods/Contests.php).
+ * LMCodes: contests. What is on, who leads, what it pays, and who won the last ones (engine/mods/Contests.php).
  */
 global $db, $userid, $ir, $h;
 require_once('globals.php');

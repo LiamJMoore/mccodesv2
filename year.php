@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the year. What is on, what is coming, the day you came to town, and what you have kept.
+ * LMCodes: the year. What is on, what is coming, the day you came to town, and what you have kept.
  */
 global $h, $ir, $userid;
 require_once('globals.php');

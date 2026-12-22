@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: puts away a card from the home page, and goes back there.
+ * LMCodes: puts away a card from the home page, and goes back there.
  */
 global $db, $userid;
 require_once('globals.php');

@@ -38,7 +38,7 @@ function paypal_verify(string $raw): ?bool
     } else {
         $ch = curl_init(MCC_PAYPAL_VERIFY);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $ask, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_HTTPHEADER => ['Connection: Close', 'User-Agent: MCCodes-IPN']]);
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_HTTPHEADER => ['Connection: Close', 'User-Agent: LMCodes-IPN']]);
         $answer = curl_exec($ch);
         curl_close($ch);
     }

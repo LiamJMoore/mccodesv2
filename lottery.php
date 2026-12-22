@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: the daily lottery. A book of tickets, a pot, and everybody who got lucky.
+ * LMCodes: the daily lottery. A book of tickets, a pot, and everybody who got lucky.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

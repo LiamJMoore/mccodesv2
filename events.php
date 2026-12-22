@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: what has happened to a player, newest first.
+ * LMCodes: what has happened to a player, newest first.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

@@ -1,4 +1,4 @@
-/* MCCodes engine v4: the chat room. Asks for new messages every few seconds while the page is in front, less often when it is not,
+/* LMCodes: the chat room. Asks for new messages every few seconds while the page is in front, less often when it is not,
    and sends without leaving the page. A message shows at once, greyed, and is only drawn as sent when the server says so. */
 (function () {
     'use strict';

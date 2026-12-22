@@ -1,4 +1,4 @@
-/* MCCodes engine v4: "new" beside the Chat link in the menu when one of the player's rooms has something unread. It listens for the
+/* LMCodes: "new" beside the Chat link in the menu when one of the player's rooms has something unread. It listens for the
    answer js/notify.js already fetches, so it adds no requests; the last answer is kept for the tab so the mark is there on the next page. */
 (function () {
     'use strict';

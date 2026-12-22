@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, contests (engine/mods/Contests.php). Set one up, watch it, call it off.
+ * LMCodes: staff, contests (engine/mods/Contests.php). Set one up, watch it, call it off.
  */
 global $db, $userid, $h;
 require_once('sglobals.php');

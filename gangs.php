@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: one gang, seen from outside.
+ * LMCodes: one gang, seen from outside.
  *   gangs.php?action=view|userlist|apply&ID=ID       (userlist is the same page, at the members)
  */
 global $db, $ir, $userid, $h;

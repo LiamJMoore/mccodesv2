@@ -1,7 +1,8 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes engine v4: every gang in the city, the most respected first.
+ * LMCodes: every gang in the city, the most respected first.
  */
 global $db, $ir, $h;
 require_once('globals.php');

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: City Hall. The election for next week's Don, the office as it is run now, and the city's fund.
+ * LMCodes: City Hall. The election for next week's Don, the office as it is run now, and the city's fund.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

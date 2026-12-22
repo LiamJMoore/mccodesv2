@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: the chat. What a room is and who may do what is in engine/mods/Chat.php.
+ * LMCodes: the chat. What a room is and who may do what is in engine/mods/Chat.php.
  *
  *   chat.php?room=all|city|gang            the page
  *   chat.php?after=ID&room=..&key=..       new messages as JSON, asked for every few seconds by js/page/chat.js

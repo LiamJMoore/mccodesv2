@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: Your Place. The player's house cut open, room by room, and other players' houses to visit (home.php?u=ID).
+ * LMCodes: Your Place. The player's house cut open, room by room, and other players' houses to visit (home.php?u=ID).
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');

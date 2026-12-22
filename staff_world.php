@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Trench Wars, engine v4: staff, the ready-made city. An empty game can have all of it at once; a game with content
+ * LMCodes: staff, the ready-made city. An empty game can have all of it at once; a game with content
  * is shown what it has not got yet, and can take that kind by kind.
  */
 global $db, $ir, $h;

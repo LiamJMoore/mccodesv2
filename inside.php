@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v4: Inside. What there is to do in jail, and the record of a player's time there (engine/mods/Inside.php).
+ * LMCodes: Inside. What there is to do in jail, and the record of a player's time there (engine/mods/Inside.php).
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
