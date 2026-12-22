@@ -621,7 +621,11 @@ function staff_waiting(bool $again = false): array
             (SELECT COUNT(*) FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `by` <> ?) AS `ask`, (SELECT COUNT(*) FROM `v4_staff_appeals` WHERE `state` = 'waiting') AS `appeal`, (SELECT COUNT(*) FROM `v4_staff_apps` WHERE `state` = 'waiting') AS `apply`, (SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0) AS `job`", [$userid, $userid, $userid]) ?? [];
         $r = array_map('intval', $r);
         $p = staff_can(['manage_punishments', 'credit_user']);
-        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $p && (staff_can('administrator') || staff_place((int)$userid) > 25) ? $r['ask'] : 0, 'appeal' => staff_can('manage_punishments') ? $r['appeal'] : 0, 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0];
+        // counted the way the desk shows them: only what is this person's to answer
+        $ours = fn (string $sql, callable $mine): int => count(array_filter($db->all($sql . ' LIMIT 100'), $mine));
+        $r['ask'] = $r['ask'] > 0 && $p ? $ours("SELECT * FROM `v4_staff_asks` WHERE `state` = 'waiting'", staff_ask_mine(...)) : 0;
+        $r['appeal'] = $r['appeal'] > 0 && staff_can('manage_punishments') ? $ours("SELECT `a`.* FROM `v4_staff_appeals` AS `p` INNER JOIN `v4_staff_acts` AS `a` ON `a`.`id` = `p`.`act` WHERE `p`.`state` = 'waiting'", staff_appeal_mine(...)) : 0;
+        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $r['ask'], 'appeal' => $r['appeal'], 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0];
     })();
 }
 

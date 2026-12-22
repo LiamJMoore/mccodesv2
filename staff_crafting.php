@@ -90,7 +90,7 @@ if (staff_sent('staff_crafting', $said)) {
 
 $recipes = craft_recipes(false);
 $items   = [];
-foreach ($db->all('SELECT `itmid`, `itmname`, `itmbuyprice`, `itmsellprice`, `itmbuyable` FROM `items` ORDER BY `itmname`') as $i) {
+foreach ($db->all('SELECT * FROM `items` ORDER BY `itmname`') as $i) {
     $items[(int)$i['itmid']] = $i;
 }
 $token  = request_csrf_code('staff_crafting');
@@ -112,19 +112,42 @@ if ($delete > 0 && isset($recipes[$delete])) {
     exit;
 }
 
-$rows = [];
-foreach ($recipes as $r) {
-    [$cost, $sells, $shops] = recipe_sums($r, $items);
-    $needs = implode('<br />', array_map(fn (array $p): string => (int)$p['qty'] . ' x ' . ($p['itmname'] === null ? "<span class='tag bad'>Deleted item</span>" : staff_text($p['itmname'])), $r['parts']));
-    $sums  = 'Costs ' . money_formatter($cost) . '<br />Sells for ' . money_formatter($sells);
-    if ($sells > $cost && $shops) {
-        $sums .= "<br /><span class='tag bad'>Prints money</span><br /><small>Every part is sold in shops, for less than the result fetches.</small>";
-    }
-    $rows[] = ['<b>' . staff_text($r['name']) . '</b>' . ((int)$r['enabled'] ? '' : "<br /><span class='tag'>Hidden from players</span>"), $needs,
-        (int)$r['result_qty'] . ' x ' . ($r['result_name'] === null ? "<span class='tag bad'>Deleted item</span>" : staff_text($r['result_name'])), $sums, (int)$r['min_level'] > 0 ? 'Level ' . (int)$r['min_level'] : 'Anybody',
-        "<a class='btn ghost' href='staff_crafting.php?edit={$r['id']}'>Edit</a>"];
+$copy = $recipes[in_int('copy', 0, $_GET)] ?? null;
+if ($typed !== null || $copy !== null || isset($_GET['new'])) {
+    echo staff_page_head('A new recipe', $copy !== null && $typed === null ? 'Filled in from ' . typed_back((string)$copy['name']) . '. Give it a name of its own.' : '') . $said
+        . recipe_form($typed ?? ($copy === null ? null : ['id' => 0, 'name' => ''] + $copy), $items, $token) . "<p><a class='btn ghost' href='staff_crafting.php'>All recipes</a></p>";
+    $h->endpage();
+    exit;
 }
-echo staff_page_head('Recipes', 'What players can make in the workshop. The sums take shop prices for the parts, plus the fee.') . $said
-    . staff_table(['Recipe', 'Goes in', 'Comes out', 'Sums', 'Who', ''], $rows, 'There are no recipes yet.')
-    . '<h4>Add a recipe</h4>' . recipe_form($typed, $items, $token);
+
+$q     = in_str('q', 60, '', $_GET);
+$sorts = ['' => 'As players see it', 'name' => 'Name', 'gain' => 'Best paid', 'level' => 'Level'];
+$sort  = in_choice('sort', array_keys($sorts), '', $_GET);
+$list  = [];
+foreach ($recipes as $r) {
+    $holds = strtolower(implode(' ', [typed_back((string)$r['name']), typed_back((string)$r['result_name']), ...array_map(fn (array $p): string => typed_back((string)$p['itmname']), $r['parts'])]));
+    if ($q === '' || str_contains($holds, strtolower($q)) || $q === (string)$r['id']) {
+        $list[] = $r + ['sums' => recipe_sums($r, $items)];
+    }
+}
+$sort !== '' && usort($list, fn (array $a, array $b): int => match ($sort) {
+    'name' => strcasecmp((string)$a['name'], (string)$b['name']), 'level' => (int)$a['min_level'] <=> (int)$b['min_level'], default => $b['sums'][1] - $b['sums'][0] <=> $a['sums'][1] - $a['sums'][0]
+});
+$rows = '';
+foreach ($list as $r) {
+    [$cost, $sells, $shops] = $r['sums'];
+    $gone  = "<span class='tag bad'>Deleted item</span>";
+    $needs = implode(', ', array_map(fn (array $p): string => (int)$p['qty'] . ' x ' . ($p['itmname'] === null ? $gone : staff_text($p['itmname'])), $r['parts']));
+    $cells = ['Goes in' => $needs, 'Comes out' => (int)$r['result_qty'] . ' x ' . ($r['result_name'] === null ? $gone : staff_text($r['result_name'])), 'Costs' => money_formatter($cost), 'Sells for' => money_formatter($sells), 'For' => (int)$r['min_level'] > 0 ? 'Level ' . (int)$r['min_level'] : 'Anybody'];
+    $dl = '';
+    foreach ($cells as $k => $v) {
+        $dl .= "<div><dt>{$k}</dt><dd>{$v}</dd></div>";
+    }
+    $rows .= "<li><span class='shelf-pic'>" . item_icon($items[(int)$r['result_item']] ?? [], 28) . "</span><div class='shelf-is'><a href='staff_crafting.php?edit={$r['id']}'>" . staff_text($r['name']) . "</a> <small>#{$r['id']}</small>" . ((int)$r['enabled'] ? '' : " <span class='tag'>Hidden from players</span>") . "<dl>{$dl}</dl>"
+        . ($sells > $cost && $shops ? "<p><span class='tag bad'>Prints money</span> <small>Every part is sold in shops, for less than the result fetches.</small></p>" : '')
+        . "</div><div class='shelf-do'><a class='btn ghost' href='staff_crafting.php?edit={$r['id']}'>Edit</a><a class='btn ghost' href='staff_crafting.php?copy={$r['id']}'>Copy</a><a class='btn ghost' href='staff_crafting.php?delete={$r['id']}'>Delete</a></div></li>";
+}
+echo staff_page_head('Recipes', 'What players can make in the workshop. The cost takes shop prices for the parts, plus the fee.') . $said
+    . "<div class='shelf-top'><a class='btn' href='staff_crafting.php?new=1'>New recipe</a></div><form class='shelf-find' action='staff_crafting.php' method='get'><input type='search' name='q' value='" . e($q) . "' placeholder='Recipe or item' aria-label='Recipe or item' />" . staff_select('Sort by', 'sort', $sorts, $sort) . '<button>Show</button></form>'
+    . "<p class='shelf-n'>" . (count($list) === count($recipes) ? staff_count(count($recipes), 'recipe') : count($list) . ' of ' . staff_count(count($recipes), 'recipe')) . '</p>' . ($rows === '' ? "<p class='quiet'>" . ($recipes ? 'None like that.' : 'There are no recipes yet.') . '</p>' : "<ul class='shelf'>{$rows}</ul>") . ($recipes ? '' : '<h4>Add the first</h4>' . recipe_form(null, $items, $token));
 $h->endpage();

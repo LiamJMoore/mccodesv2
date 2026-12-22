@@ -174,6 +174,7 @@
 .note p{margin:0 0 4px;color:var(--pen);overflow-wrap:anywhere}.note small{color:var(--pen2);font-weight:600}.page .note a{color:var(--pen)!important;text-decoration:underline}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px}
 .page .chips a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:var(--r2);background:var(--card2);color:var(--mute)!important;font-weight:600}
+.chips i{margin-left:8px;font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
 .page .chips a:hover{color:var(--ink)!important}.page .chips a.on{background:#3A342D;color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--acc)}
 .who-list{margin:0 0 18px;padding:0;list-style:none}
 .page .who-list a{display:flex;align-items:center;gap:14px;padding:9px 6px;border-top:1px solid var(--line);color:var(--ink)!important}.who-list a:hover{background:var(--card)}
@@ -239,6 +240,7 @@
   .folder-in{grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px 14px}.page .folder-id h3{font-size:32px}.folder-stamps{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-start}
   .two,.rs{grid-template-columns:minmax(0,1fr)}
   .page .chips a{min-height:44px}
+  .team>li dl{grid-column:1/-1}.team dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}.team dl div{flex-direction:column-reverse;gap:0}.team dt{font-size:14px}
   .shelf-find input[type=search]{flex-basis:100%;max-width:none}.shelf-find .sf{flex:1 1 120px}
   .shelf li{grid-template-columns:64px minmax(0,1fr);gap:8px 14px;align-items:start}.shelf.plain li{grid-template-columns:minmax(0,1fr)}.shelf-do{grid-column:1/-1}.shelf-do .btn{flex:1;justify-content:center}
   .ladder li{grid-template-columns:minmax(0,1fr);gap:12px}.rung-do{flex-direction:row;flex-wrap:wrap}
@@ -248,3 +250,5 @@
   .who-list .who-end{font-size:13px}
   .rec li{flex-direction:column;gap:6px}
 }
+.shelf-is>b{font-size:18px}.bot-do summary{display:inline-flex;align-items:center;min-height:44px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line2)}.bot-do form{max-width:420px;margin:6px 0 18px}
+.letter h4{margin-top:18px!important}@media (max-width:760px){.letter{margin-top:20px}}

@@ -365,7 +365,8 @@ function staff_where(): array
 function staff_badges(): array
 {
     $w = staff_waiting();
-    return ['Reports' => $w['report'] + $w['ticket'] + $w['ask'] + $w['appeal'], 'Staff' => $w['apply']];
+    $mine = staff_can('manage_staff') ? $w['apply'] : 0;               // whoever decides on them has them on the desk; the rest only vote
+    return ['Reports' => $w['report'] + $w['ticket'] + $w['ask'] + $w['appeal'] + $mine, 'Staff' => $w['apply'] - $mine];
 }
 
 /** The rail: the eight areas, and the way back to the game. */
@@ -409,7 +410,7 @@ function staff_tabs(): string
         return '';
     }
     $n = staff_waiting();
-    $wait = ['staff_queue.php' => $n['report'] + $n['ask'] + $n['appeal'] + $n['ticket'], 'staff_tickets.php' => $n['ticket'], 'staff_apply.php' => $n['apply']];
+    $wait = ['staff_queue.php' => staff_badges()['Reports'], 'staff_tickets.php' => $n['ticket'], 'staff_apply.php' => $n['apply']];
     $out = '';
     foreach ($links as [$href, $words]) {
         $out .= "<a href='" . e($href) . "'" . ($href === $tab ? " class='on' aria-current='page'" : '') . '>' . e($words) . (($wait[$href] ?? 0) > 0 ? " <em>{$wait[$href]}</em>" : '') . '</a>';

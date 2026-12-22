@@ -61,7 +61,7 @@ if (in_array($action, ['newcrimegroup', 'editcrimegroup', 'delcrimegroup'], true
         'add' => 'newcrimegroup', 'edit' => 'editcrimegroup', 'delete' => 'delcrimegroup',
         'fields' => ['cgNAME' => ['Name', 'text'], 'cgORDER' => ['Place in the list', 'number', 0, 1000000, 'value' => count($groups) + 1]],
         'heads' => ['Place', 'Crimes'],
-        'cells' => fn ($r) => [number_format($r['cgORDER']), number_format($crimes($r))],
+        'cells' => fn ($r) => [number_format($r['cgORDER']), number_format((int) (once('crimes_in_groups', fn () => array_column($db->all('SELECT `crimeGROUP`, COUNT(*) AS `n` FROM `crimes` GROUP BY `crimeGROUP`'), 'n', 'crimeGROUP'))[$r['cgID']] ?? 0))],
         'impact' => fn ($r) => $crimes($r) > 0 ? staff_count($crimes($r), 'crime') . ' in it move to the group you choose.' : 'It has no crimes in it.',
         'more_delete' => fn ($r) => staff_select('Move its crimes to', 'crimeGROUP2', array_diff_key($groups, [$r['cgID'] => 1])),
         'deleting' => function (array $r) use ($db, $crimes): ?string {

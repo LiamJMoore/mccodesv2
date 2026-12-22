@@ -326,7 +326,7 @@ function role_grant(): void
     }
     $roles = [];
     foreach ($db->all('SELECT * FROM `staff_roles` ORDER BY `id`') as $r) {
-        if (role_reach($r)) {
+        if (staff_can('administrator') || role_reach($r)) {
             $roles[$r['id']] = $r['name'];
         }
     }
@@ -367,7 +367,7 @@ function role_revoke(): void
     $rows  = [];
     foreach ($db->all('SELECT `ur`.`userid`, `u`.`username`, `u`.`laston`, `r`.* FROM `users_roles` AS `ur` INNER JOIN `staff_roles` AS `r` ON `r`.`id` = `ur`.`staff_role` LEFT JOIN `users` AS `u` ON `u`.`userid` = `ur`.`userid` ORDER BY `u`.`username`, `r`.`id`') as $r) {
         $rows[] = [staff_who($r['userid'], $r['username']), staff_text($r['name']), $r['laston'] ? datetime_parse($r['laston']) : 'Never',
-            role_reach($r) && staff_may_touch((int)$r['userid']) ? staff_button('staff_roles.php?action=revoke', 'staff_role_revoke', 'Revoke', ['user' => $r['userid'], 'role' => $r['id']], 'danger', $token) : 'Not yours to change'];
+            staff_can('administrator') || (role_reach($r) && staff_may_touch((int)$r['userid'])) ? staff_button('staff_roles.php?action=revoke', 'staff_role_revoke', 'Revoke', ['user' => $r['userid'], 'role' => $r['id']], 'danger', $token) : 'Not yours to change'];
     }
     echo staff_page_head('Who holds what', 'Taking a role away works at once.') . $said . staff_table(['Player', 'Role', 'Last seen', ''], $rows, 'Nobody holds a role.');
 }

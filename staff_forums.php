@@ -16,7 +16,7 @@ const MCC_FORUM_AUTH = ['public' => 'Everybody', 'staff' => 'Staff only'];
 
 match ($_GET['action'] ?? '') {
     'addforum' => addforum(),
-    'editforum' => editforum(),
+    '', 'editforum' => editforum(),
     'delforum' => delforum(),
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };

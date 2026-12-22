@@ -35,7 +35,7 @@ match (true) {
     $action === 'grecord' => admin_gang_record(),
     $action === 'gcredit' => admin_gang_credit(),
     $action === 'gwar', $action === 'gwardelete' => admin_gang_wars(),
-    $action === 'gedit' => admin_gang_edit_begin(),
+    $action === '', $action === 'gedit' => admin_gang_edit_begin(),
     isset(MCC_GANG_EDITS[$action]) => admin_gang_edit($action),
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };
