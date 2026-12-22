@@ -123,7 +123,7 @@ function ladder_progress(int $userid, string $stat, int $added, int $total): voi
         return;
     }
     $level = isset($ir['userid'], $ir['level']) && (int)$ir['userid'] === $userid ? (int)$ir['level'] : (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1);
-    $db->run('INSERT INTO `v4_ladder` (`week`, `userid`, `band`, `points`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `points` = `points` + VALUES(`points`)',
+    $db->run('INSERT INTO `v4_week_ladder` (`week`, `userid`, `band`, `points`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `points` = `points` + VALUES(`points`)',
         [turf_week(), $userid, ladder_band($level), MCC_LADDER_POINTS[$stat] * $added]);
 }
 
@@ -131,7 +131,7 @@ function ladder_progress(int $userid, string $stat, int $added, int $total): voi
 function ladder_week(int $limit = 10, ?int $band = null, ?string $week = null): array
 {
     global $db;
-    return $db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level`, `g`.`gangPREF` FROM `v4_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0
+    return $db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level`, `g`.`gangPREF` FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0
                      WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1' . ($band !== null ? ' AND `l`.`band` = ?' : '') . ' ORDER BY `l`.`points` DESC, `l`.`userid` LIMIT ' . max(1, min($limit, 50)),
         $band !== null ? [$week ?? turf_week(), $band] : [$week ?? turf_week()]);
 }
@@ -141,12 +141,12 @@ function ladder_place(int $userid, int $level): array
 {
     global $db;
     $week = turf_week();
-    $mine = $db->row('SELECT `points`, `band` FROM `v4_ladder` WHERE `week` = ? AND `userid` = ?', [$week, $userid]);
+    $mine = $db->row('SELECT `points`, `band` FROM `v4_week_ladder` WHERE `week` = ? AND `userid` = ?', [$week, $userid]);
     $points = (int)($mine['points'] ?? 0);
     $band = (int)($mine['band'] ?? ladder_band($level));
     $r = $db->row('SELECT COUNT(*) AS `of`, COALESCE(SUM(`l`.`points` > ? OR (`l`.`points` = ? AND `l`.`userid` < ?)), 0) AS `over`, COALESCE(SUM(`l`.`band` = ?), 0) AS `band_of`,
                           COALESCE(SUM(`l`.`band` = ? AND (`l`.`points` > ? OR (`l`.`points` = ? AND `l`.`userid` < ?))), 0) AS `band_over`
-                   FROM `v4_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1', [$points, $points, $userid, $band, $band, $points, $points, $userid, $week]);
+                   FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1', [$points, $points, $userid, $band, $band, $points, $points, $userid, $week]);
     return ['points' => $points, 'band' => $band, 'place' => $points > 0 ? (int)$r['over'] + 1 : 0, 'of' => (int)$r['of'], 'band_place' => $points > 0 ? (int)$r['band_over'] + 1 : 0, 'band_of' => (int)$r['band_of']];
 }
 
@@ -182,8 +182,8 @@ function ladder_winners(?string $week = null): array
     global $db;
     $week ??= turf_week(time() - 7 * 86400);
     $out = [];
-    foreach ($db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level` FROM `v4_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid`
-                       INNER JOIN (SELECT `x`.`band`, MAX(`x`.`points`) AS `best` FROM `v4_ladder` AS `x` INNER JOIN `users` AS `y` ON `y`.`userid` = `x`.`userid` WHERE `x`.`week` = ? AND `y`.`user_level` = 1 GROUP BY `x`.`band`) AS `b` ON `b`.`band` = `l`.`band` AND `b`.`best` = `l`.`points`
+    foreach ($db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level` FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid`
+                       INNER JOIN (SELECT `x`.`band`, MAX(`x`.`points`) AS `best` FROM `v4_week_ladder` AS `x` INNER JOIN `users` AS `y` ON `y`.`userid` = `x`.`userid` WHERE `x`.`week` = ? AND `y`.`user_level` = 1 GROUP BY `x`.`band`) AS `b` ON `b`.`band` = `l`.`band` AND `b`.`best` = `l`.`points`
                        WHERE `l`.`week` = ? AND `u`.`user_level` = 1 ORDER BY `l`.`band`, `l`.`userid`', [$week, $week]) as $r) {
         $out[(int)$r['band']] ??= $r;
     }
@@ -204,7 +204,7 @@ function ladder_week_tick(array $ir): string
         foreach ($was === '' ? [] : ladder_winners($was) as $band => $r) {
             wire_post('level', (int)$r['userid'], 'had the best week in town among ' . lcfirst(ladder_band_name($band)));
         }
-        $db->exec('DELETE FROM `v4_ladder` WHERE `week` < ?', [turf_week(time() - MCC_LADDER_KEEP * 7 * 86400)]);
+        $db->exec('DELETE FROM `v4_week_ladder` WHERE `week` < ?', [turf_week(time() - MCC_LADDER_KEEP * 7 * 86400)]);
     }
     $stored = (string)($set['engine_middle'] ?? '-');
     if ($stored !== '-' && (int)(explode(':', $stored)[3] ?? 0) < time() - MCC_CATCH_AGAIN
