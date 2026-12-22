@@ -23,6 +23,8 @@ declare(strict_types=1);
  * everything there is to do here in a day (two lifts, a run, six shares, a pilotage), and does it sensibly, clears about 5.5 loads:
  *     level 5: about $1,400     level 20: about $6,200     level 50: about $18,500
  * which is 6 to 7% of the ordinary day. Shares bought blind lose about 8%. Boats, mending and bribes take some of it back.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
 const MCC_PORT_LOAD = 1.2;                 // percent of an ordinary day
 const MCC_PORT_MAX = 4;                    // harbours in the game: the first so many cities that have the sea

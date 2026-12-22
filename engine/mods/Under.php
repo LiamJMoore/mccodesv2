@@ -19,7 +19,10 @@ declare(strict_types=1);
  * What it pays (tools, oil and sales of spare relics counted, three trips a day played sensibly; measured by
  * tests/v4/under_odds.php): about $1,000 a day for each of the player's levels, up to level 50. That is some $5,000
  * a day at level 5, $20,000 at level 20 and $50,000 at level 50: between a third and a half of a day's missions.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_UNDER_TRIPS = 3;                 // descents a day
 const MCC_UNDER_OIL = 10;                  // in the lamp at the top...
 const MCC_UNDER_CAN = 4;                   // ...and in the spare can, for those who buy one
@@ -135,7 +138,7 @@ function under_energy(int $depth): int
 
 function under_pay_level(int $level): int
 {
-    return max(1, min(MCC_UNDER_SCRAP_CAP, $level));
+    return pay_level($level, MCC_UNDER_SCRAP_CAP);
 }
 
 /** The chance of each danger at a depth, in percent: ['' => 62, 'gas' => 8, ...]. The one place these odds live. */

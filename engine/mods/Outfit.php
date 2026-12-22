@@ -13,7 +13,10 @@ declare(strict_types=1);
  * What it should earn after wages, for a player who gets a full day's work out of everyone:
  *   level 5, 2 people: about $2,100 a day.   Level 20, 3 people: about $10,000.   Level 50, 5 people: about $47,000.
  * The caps are the number of people, the hours one person can work in a day, and the wages.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_OUTFIT_LEVEL = 2;                // to hire anyone
 const MCC_OUTFIT_PLACES = [2 => 2, 10 => 3, 25 => 4, 40 => 5];         // player level => people
 const MCC_OUTFIT_LEVEL_CAP = 50;           // pay and wages stop growing with the player's level here
@@ -76,7 +79,7 @@ const MCC_OUTFIT_LAST = ['Malloy', 'Bracco', 'Quade', 'Finch', 'Delacroix', 'Vos
 
 function outfit_scale(array $n, int $level): int
 {
-    return $n[0] + $n[1] * max(1, min(MCC_OUTFIT_LEVEL_CAP, $level));
+    return $n[0] + $n[1] * pay_level($level, MCC_OUTFIT_LEVEL_CAP);
 }
 
 /** How many people a player of this level can keep. */

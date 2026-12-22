@@ -28,7 +28,7 @@ declare(strict_types=1);
  * where levels are cheap. Brave for a heist is about half a bar, so most of an evening's crimes can still be done beside it. If crimes are
  * retuned, MCC_HEIST_PAY_PERCENT moves every stake together.
  */
-const MCC_HEIST_PAY_PERCENT = 100;
+const MCC_HEIST_PAY_PERCENT = 50;           // of the sums above: four a day at the full rate came to more than everything else put together
 const MCC_HEIST_COOLDOWN = 10800;          // seconds between one player's heists, from the start of the last
 const MCC_HEIST_LOBBY_LIFE = 1800;         // a lobby nobody has touched for this long closes, and the leader is refunded
 const MCC_HEIST_RUN_LIFE = 1800;           // a crew that stops choosing for this long walks away

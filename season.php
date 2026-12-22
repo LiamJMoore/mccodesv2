@@ -25,7 +25,7 @@ $st = season_status($userid);
 $left = season_left();
 $waiting = season_waiting($userid);
 $end = $st['tier'] >= MCC_SEASON_TIERS;
-echo "<header class='sea-top'><div><h3>Season pass: " . date('F Y') . "</h3><p class='lede'>Whatever you do in this city moves you along the line. Each stop pays. The line starts over on the 1st.</p></div>"
+echo "<header class='sea-top'><div><h3>Season pass: " . date('F Y') . "</h3><p class='lede'>Whatever you do in this city moves you along the line. Each stop pays by your level. The line starts over on the 1st.</p></div>"
     . ($waiting > 0 ? play_form('season.php', 'season_claim', "<button class='big'>Collect {$waiting} reward" . ($waiting === 1 ? '' : 's') . '</button>', ['do' => 'claim']) : '') . "</header>{$said}
 <dl class='facts'><div><dt>Stop</dt><dd>{$st['tier']} of " . MCC_SEASON_TIERS . '</dd></div><div><dt>' . ($end ? 'Points' : 'Points to the next') . '</dt><dd>' . number_format($end ? $st['xp'] : MCC_SEASON_POINTS_PER_TIER - $st['into']) . "</dd></div>
 <div><dt>Season ends in</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . 'h</dd></div></dl>';
@@ -41,7 +41,7 @@ for ($t = 1; $t <= MCC_SEASON_TIERS; $t++) {
     $row = intdiv($t - 1, SEASON_STOPS_A_ROW);
     $col = ($t - 1) % SEASON_STOPS_A_ROW;
     $back = $row % 2 === 1;
-    $r = season_reward($t);
+    $r = season_reward($t, (int)$ir['level']);
     $class = 'stop-' . ($t < $st['tier'] ? 'past' : ($t === $st['tier'] ? 'here' : 'ahead')) . ($back ? ' back' : '') . ($t === MCC_SEASON_TIERS ? ' last' : ($col === SEASON_STOPS_A_ROW - 1 ? ' turn' : '')) . ($t === 1 ? ' first' : '') . ($t % 5 === 0 ? ' big' : '');
     echo "<li class='{$class}' style='grid-area:" . ($row + 1) . '/' . ($back ? SEASON_STOPS_A_ROW - $col : $col + 1) . "'" . ($t === $st['tier'] ? " aria-current='step'" : '') . '>' . $slip('free', $t, $r['free']) . "<b class='halt'>{$t}</b>" . $slip('premium', $t, $r['premium'])
         . ($t === max(1, $st['tier']) && !$end ? "<span class='rider" . ($st['tier'] === 0 ? ' off' : '') . "'>" . art_face_img($userid, 34) . '</span>' : '') . '</li>';
@@ -49,8 +49,8 @@ for ($t = 1; $t <= MCC_SEASON_TIERS; $t++) {
 echo "</ol></div><p class='key'><span><i class='k-free'></i>Above the line: free, for everyone</span><span><i class='k-prem'></i>Below it: premium</span></p>";
 
 if (!$st['premium']) {
-    $sum = function (int $to): array {
-        $r = array_map(fn (int $t): array => season_reward($t)['premium'], $to > 0 ? range(1, $to) : []);
+    $sum = function (int $to) use ($ir): array {
+        $r = array_map(fn (int $t): array => season_reward($t, (int)$ir['level'])['premium'], $to > 0 ? range(1, $to) : []);
         return [array_sum(array_column($r, 'money')), array_sum(array_column($r, 'crystals'))];
     };
     [$all, $now] = [$sum(MCC_SEASON_TIERS), $sum($st['tier'])];

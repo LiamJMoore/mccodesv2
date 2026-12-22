@@ -16,6 +16,8 @@ declare(strict_types=1);
  * MONEY is in units of one percent of an ordinary day (phone_day()), so it stays small at every level. A fighter boxes about
  * once in two days. tools/dev/corner_sim.php --life plays a steady manager for sixty days; what it says comes to, after
  * signing, dinners and debts, with everybody busy, is under MCC_CORNER_PURSE.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
 const MCC_CORNER_HOUR = 20;                // when the doors open, by the server's clock
 const MCC_CORNER_WEIGHTS = [1 => ['Bantam', 118], ['Light', 135], ['Welter', 147], ['Middle', 160], ['Heavy', 200]];

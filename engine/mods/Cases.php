@@ -21,7 +21,10 @@ declare(strict_types=1);
  * 400 cases, paying for half of the clues: uncovering them blindly makes about $600 a day for each level, choosing
  * well about $800. So some $3,500 a day at level 5, $14,000 at level 20 and $35,000 at level 50, with half a crystal
  * a day for never missing one. Experience is 2% of a level.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_CASE_SUSPECTS = 5;
 const MCC_CASE_CLUES = 8;
 const MCC_CASE_PAY = [1000, 820, 660, 520, 400, 300];   // times level: at par, then for each clue past it
@@ -420,7 +423,7 @@ function case_named(array $fact): array
 
 function case_level(int $level): int
 {
-    return max(1, min(50, $level));
+    return pay_level($level, 50);
 }
 
 /** What a proof pays now, for a player who has used this many clues. */
