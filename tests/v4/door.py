@@ -28,7 +28,7 @@ def part(page, name):
 
 
 def main():
-    with Server(int(os.environ.get("MCC_TEST_PORT", 18125))) as srv:
+    with Server(int(os.environ.get("MCC_TEST_PORT", 18131))) as srv:
         def page():
             return Session(srv.base).get("/login.php")[2]
 
@@ -45,7 +45,7 @@ def main():
         check(ids[:3] == ["3", "2", "4"], "the best players stand in order of level", ids)
         check("<b>x</b>" not in p and "&lt;b&gt;x&lt;/b&gt;" in best and "<script>alert" not in p, "names and news are shown as typed, never run")
         check("<b>1</b> online now" in p, "who is online is counted", re.findall(r".{40}online now", p))
-        check("level 0" not in best.lower() and not sql("SELECT userid FROM users WHERE user_level = 0 AND userid IN (%s)" % ",".join(ids)).strip(), "nobody the game made up is on the wall")
+        check("level 0" not in best.lower() and not sql("SELECT userid FROM users WHERE user_level = 0 AND userid IN (%s)" % ",".join(ids)), "nobody the game made up is on the wall")
         check(not re.findall(r"href='(?!register\.php|css/|manifest)[^'#]*\.php", p[p.index("class='fd'"):]), "no link leads somebody without an account to a page they cannot open")
 
         sql("UPDATE users SET fedjail = 1 WHERE userid = 3")
