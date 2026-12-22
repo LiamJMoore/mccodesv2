@@ -45,6 +45,11 @@ const MCC_PROGRESS = [
     'phone_jobs' => 'Jobs done for people on the phone',
     'travel' => 'Trips to another city',
     'secrets' => 'Secrets found',
+    'firms' => 'Companies opened',
+    'shifts' => 'Days worked in a company',
+    'firm_tens' => 'Weeks a company stood at ten',
+    'contracts' => 'Contracts settled',
+    'wells' => 'Wells that struck oil',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
