@@ -15,7 +15,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 function live_card_finish(): void
 {
     global $userid;
-    if (ob_get_level() !== 1 || empty($_SESSION['loggedin']) || !$userid) {
+    if (ob_get_level() < 1 || empty($_SESSION['loggedin']) || !$userid) {
         return;
     }
     $page = (string)ob_get_contents();
