@@ -18,6 +18,7 @@ staff_records('staff_cities.php', in_str('action', 20, '', $_GET), [
         'citydesc' => ['Description', 'textarea'],
         'cityminlevel' => ['Lowest level to go there', 'number', 0, 1000000],
     ],
+    'icon' => fn ($r) => "<img src='" . art_city_url((int) $r['cityid'], 'night') . "' alt='' width='120' height='64' loading='lazy' />",
     'heads' => ['Level', 'Description'],
     'cells' => fn ($r) => [number_format($r['cityminlevel']), e($r['citydesc'])],
     'check' => function (array $new, ?array $old) use ($db): ?string {
@@ -40,6 +41,8 @@ staff_records('staff_cities.php', in_str('action', 20, '', $_GET), [
         $db->run('UPDATE `shops` SET `shopLOCATION` = 1 WHERE `shopLOCATION` = ?', [$city]);
         $db->run('DELETE FROM `v3_turf` WHERE `city` = ?', [$city]);
         $db->run('DELETE FROM `v3_trade_stock` WHERE `city` = ?', [$city]);
+        $db->run('DELETE FROM `v4_trade_glut` WHERE `city` = ?', [$city]);
+        $db->run('DELETE FROM `v4_trade_lots` WHERE `city` = ?', [$city]);
         return null;
     },
 ]);

@@ -1,0 +1,27 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* Where you stand, in three large figures; the three boards under them; then the road to the middle. */
+.places{display:flex;flex-wrap:wrap;gap:10px 56px;margin:0 0 26px;padding:18px 0;border:solid var(--line);border-width:1px 0}
+.places div{display:grid}
+.places b{font:900 52px/1 var(--disp);font-variant-numeric:tabular-nums}
+.places span{font-weight:600}.places small{color:var(--mute);font-size:14px}
+.boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 36px}
+.boards h4{margin:0}.boards p{margin:2px 0 10px;color:var(--mute);font-size:14.5px}
+.rung{flex:none;width:26px;text-align:center;color:var(--mute);font:900 22px/1 var(--disp);font-variant-numeric:tabular-nums}
+.rung.top{color:var(--acc3)}
+.boards .people li{gap:10px}.boards .pp-face img{width:36px;height:36px}
+.pp-right small{color:var(--mute);font-size:13px}
+.you-at{font-weight:600;color:var(--ink)!important}
+.last{margin-top:26px}.last ul,.worth{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 28px}
+.last span{color:var(--mute)}.last small{color:var(--mute)}
+.catch{margin-top:30px;padding:22px;border-radius:var(--r);background:var(--card2)}
+.catch h4{margin:0 0 4px}.catch>p{max-width:68ch}
+.road{margin:18px 0 22px}.road p{margin:0}
+.track{position:relative;height:10px;margin:10px 0 8px;border-radius:5px;background:#34343A}
+.track i{display:block;height:100%;border-radius:5px;background:var(--c-exp)}
+.track em{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink)}
+.gets b{font:900 24px/1 var(--disp);color:#CDBBF0}.gets small{margin-left:12px;color:var(--mute);font-size:14px}
+details{margin-top:18px}details summary{padding:10px 0;cursor:pointer;font-weight:600}
+.worth b{display:inline-block;min-width:26px;font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.boards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.boards{grid-template-columns:minmax(0,1fr)}.places{gap:14px 34px}.places b{font-size:40px}.gets small{display:block;margin:4px 0 0}.catch{padding:18px 16px}}

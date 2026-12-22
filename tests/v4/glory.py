@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
 from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
-PAGES = ("daily", "missions", "season", "achievements", "merits", "fame", "record", "pet", "marriage", "lottery", "contactlist", "friendslist", "blacklist", "tickets", "apikey", "gamerules", "helptutorial")
+PAGES = ("daily", "missions", "season", "achievements", "merits", "fame", "record", "pet", "marriage", "lottery", "contactlist", "friendslist", "blacklist", "tickets", "apidocs", "gamerules", "helptutorial")
 QUERIES = 24
 
 

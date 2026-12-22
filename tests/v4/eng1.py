@@ -326,7 +326,7 @@ def forums(srv):
     for a in ("", "?viewforum=6", "?viewforum=7", f"?viewtopic={tid['Private office']}", f"?viewtopic={tid['Private gang']}", f"?act=quote&viewtopic={tid['Hello']}&post={pid['Private office']}", f"?act=quote&viewtopic={tid['Private gang']}&post={pid['Private gang']}",
               f"?act=edit&topic={tid['Hello']}&post={pid['Private gang']}", f"?act=quote&viewtopic={tid['Private office']}&quotename=x&quotetext=y", "?act=newtopicform&forum=6", "?act=newtopicform&forum=7", f"?reply={tid['Private gang']}"):
         _, _, body = p3.get("/forums.php" + a)
-        if "secret" in body or "Private" in body:
+        if "secret" in body or "Private office" in body or "Private gang" in body:  # the menu has a Private Island
             leaks.append(a)
     check(not leaks, "a player outside sees neither the staff forum nor the gang's, by any address", leaks)
     new(p3, 1, "Fake news", "x")
