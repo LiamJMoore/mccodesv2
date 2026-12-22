@@ -1,0 +1,21 @@
+@charset "ISO-8859-1";
+/* Rows of people, page links and empty lists: shared by the pages that list players (engine/mods/Talk.php prints them). */
+.people{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
+.people li{display:flex;align-items:center;gap:14px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.people li:hover{background:#19191C}
+.people li.me{background:#231D0D}
+.pp-face{flex:none}.pp-face img{display:block}
+.pp-who{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.pp-who>a{font-weight:600;font-size:16px}.pp-who>a:not(:hover){color:var(--ink)}
+.pp-who>small:not(.pp-gang){display:block;font-size:13.5px}
+.pp-gang{color:var(--mute);font-weight:600}
+.pp-right{flex:none;text-align:right;line-height:1.35}
+.pp-right b{display:block;font:900 21px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.st{display:inline-flex;align-items:center;gap:6px;color:var(--mute);white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;box-sizing:border-box;border-radius:50%;border:2px solid currentColor}
+.st-on{color:#8FE0B5}.st-on::before{background:currentColor}
+.st-hosp{color:#F9A7A1}.st-jail{color:#F4C47C}
+.pager{display:flex;align-items:center;justify-content:center;gap:16px;margin:16px 0 0;color:var(--mute)}
+.pager-off{min-width:98px;text-align:center;opacity:.45}
+.empty{display:grid;justify-items:center;gap:6px;padding:40px 16px;text-align:center}
+.empty .ic{color:var(--mute)}.page .empty h4{margin:6px 0 0}.empty p{margin:0;color:var(--mute)}

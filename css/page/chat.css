@@ -1,0 +1,87 @@
+@charset "ISO-8859-1";
+/* The chat: one long room. The messages take the height of the window, the box to write in stays under them, and who is here stands
+   to the side. No bubbles: a run of lines under a face, as on a police scanner's printout. */
+.chat-tabs{margin-bottom:0}
+.chat-tabs a{display:flex;align-items:center;gap:8px;min-height:40px;box-sizing:border-box}
+.chat-tabs span{max-width:22ch;overflow:hidden;text-overflow:ellipsis}
+.chat-new{padding:2px 6px;border-radius:4px;background:var(--acc);color:var(--on-gold);font:700 12px/1.3 var(--body)}
+.chat-tabs + .outcome{margin-top:16px}
+.chat{display:grid;grid-template-columns:minmax(0,1fr) 210px;height:clamp(400px,calc(100dvh - 352px),900px)}
+.chat-main{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;padding-right:20px;border-right:1px solid var(--line)}
+.chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:14px 4px 10px 0;list-style:none;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.chat-log li{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) 40px;column-gap:12px;padding:3px 0 3px 8px;margin-top:12px;border-radius:var(--r2)}
+.chat-log li.same{margin-top:0}
+.chat-log li:hover{background:#1A1A1D}
+.chat-face{grid-row:1/3}
+.chat-face img{display:block}
+.same .chat-face,.same .chat-head{display:none}
+.chat .chat-head,.chat .chat-text,.chat-reported .chat-head,.chat-reported .chat-text{margin:0;max-width:none}
+.chat-head{grid-column:2;font-weight:600;line-height:1.3}
+.chat-head a:not([style]){color:var(--ink)}
+.mine .chat-head a:not([style]){color:var(--acc3)}
+.chat-head time{margin-left:6px;font:500 12.5px var(--body);color:var(--mute)}
+.chat-text{grid-column:2;overflow-wrap:anywhere;line-height:1.5}
+.at{font-weight:600}
+.for-you{background:#2A2210}
+.chat-log li.for-you:hover{background:#322912}
+.at-you{padding:0 4px;border-radius:3px;background:var(--acc);color:var(--on-gold)!important}
+.wait .chat-text{color:var(--mute)}
+.chat-log .chat-fate{grid-column:2;margin:0;font-size:13px;color:var(--mute)}
+.failed .chat-text{color:var(--ink)}.failed .chat-fate{color:#F9A7A1}
+.chat-fate button{margin:4px 6px 0 0;min-height:40px;padding:6px 14px}
+
+/* what a message lets you do */
+.chat-more{grid-column:3;grid-row:1/3;position:relative}
+.chat-more summary{display:grid;place-items:center;width:40px;height:26px;border-radius:4px;color:var(--mute);font:900 20px/1 var(--body);letter-spacing:1px;cursor:pointer;list-style:none}
+.chat-more summary::-webkit-details-marker{display:none}
+.chat-more summary::after{content:"";position:absolute;inset:-7px 0}
+.chat-more summary:hover,.chat-more[open] summary{color:var(--ink);background:#2E2E33}
+.chat-more form{position:absolute;z-index:5;right:0;top:30px;display:grid;gap:6px;width:236px;padding:10px;border-radius:var(--r);border:1px solid var(--line2);background:var(--card2);box-shadow:0 16px 30px #000}
+.chat-more form button{width:100%}
+.chat-mute{display:grid;grid-template-columns:1fr;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.chat-mute select,.chat-mute input{box-sizing:border-box;width:100%;min-height:40px;margin:0}
+.chat-log:not(.chat-reported) li:nth-child(n+5):nth-last-child(-n+3) .chat-more form{top:auto;bottom:30px}
+
+.chat-quiet{position:absolute;inset:32% 20px auto 0;margin:0 auto!important;text-align:center;color:var(--mute);font-size:17px}
+.chat-jump{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);min-height:40px}
+.chat-state,.chat-barred{margin:0!important;padding:10px 0;color:var(--mute)}
+.chat-barred{display:flex;gap:10px;align-items:center;color:#F9A7A1;border-top:1px solid var(--line);max-width:none!important}
+.chat-barred .ic{flex:none}
+.chat-say{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 10px;align-items:end;padding-top:12px;border-top:1px solid var(--line)}
+.chat-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.chat-say textarea{box-sizing:border-box;width:100%;min-height:44px;max-height:140px;margin:0;padding:10px 12px;resize:none;line-height:1.45;font-size:16px}
+.chat-say button{min-height:44px}
+.chat-left{align-self:center;color:var(--mute);font-variant-numeric:tabular-nums}.chat-left.over{color:#F9A7A1;font-weight:700}
+
+.chat-side{min-height:0;overflow-y:auto;padding:16px 0 0 20px;font-size:14px}
+.chat-side p{margin:0 0 8px;color:var(--mute)}
+.chat-side h4{margin:18px 0 8px;font-size:20px}.chat-count{color:var(--mute)}
+.chat-here,.chat-help ul{list-style:none;margin:0;padding:0}
+.chat-here a{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;padding:5px 0;color:var(--ink);line-height:1.2}
+.chat-here img{grid-row:1/3}.chat-here span{overflow:hidden;text-overflow:ellipsis;font-weight:600}.chat-here small{font-size:12.5px}
+.chat-help{margin-top:18px;border-top:1px solid var(--line)}
+.chat-help summary{padding:10px 0;cursor:pointer;font-weight:600;color:var(--mute)}
+.chat-help li{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.chat-help button{padding:6px 10px;font-size:13.5px}
+
+.chat-reported{overflow:visible;max-width:760px}
+.chat-reported li.chat-why{display:block;margin-top:22px;padding:0 0 4px 8px;color:var(--mute);font-size:14px}
+.chat-reported li.chat-why:hover{background:none}.chat-reported .chat-why + li{margin-top:0;background:var(--card2);padding:10px 8px}
+.chat-muted{list-style:none;margin:0;padding:0}
+.chat-muted li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.chat-muted span{flex:1;color:var(--mute)}
+
+@media (max-width:900px){
+  .chat{display:flex;flex-direction:column;height:auto}
+  .chat-main{height:calc(100dvh - 418px);min-height:300px;padding:0;border:0}
+  .chat-log li{grid-template-columns:32px minmax(0,1fr) 40px;column-gap:10px;padding-left:2px}
+  .chat-face img{width:32px;height:32px}
+  .chat-quiet{right:0}
+  .chat-side{overflow:visible;margin-top:14px;padding:4px 0 0;border-top:1px solid var(--line)}
+  .chat-side>p{display:none}
+  .chat-here{display:flex;flex-wrap:wrap;gap:4px 16px}
+  .chat-here small{display:none}.chat-here a{align-items:center;padding:6px 0}.chat-here img{grid-row:auto}
+}
+@media (prefers-reduced-motion:no-preference){
+  .chat-log li.wait{animation:land .16s ease-out}
+}
