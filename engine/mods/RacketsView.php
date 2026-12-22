@@ -297,7 +297,7 @@ function racket_panel_other(array $b, array $x, array $me, array $crew, int $min
     if ($my_lean && $lean['opens'] > $now) {
         $o .= "<p class='wait'>" . ui_icon('clock', 20) . '<span>' . ($lean['moves'] === 0 ? 'They know. Your first move' : 'Let that sink in. The next move') . ' in <b>' . city_clock($lean['opens'] - $now, true) . '</b></span></p>';
     } elseif (!$by_mob && !$my_lean) {
-        $o .= $form("<button class='big'>Send word</button><small>Your first move opens at " . date('H:i', $now + MCC_LEAN_GAP) . '</small>', ['do' => 'lean', 'move' => 'word'], 'row');
+        $o .= pact_warning((int)$me['gang'], (int)$x['gang']) . $form("<button class='big'>Send word</button><small>Your first move opens at " . date('H:i', $now + MCC_LEAN_GAP) . '</small>', ['do' => 'lean', 'move' => 'word'], 'row');
     } else {
         $cost = racket_move_cost($me, $unit);
         $price = ['muscle' => "{$cost['muscle']} energy", 'money' => money_formatter($cost['money']), 'whisper' => "{$cost['whisper']} brave"];

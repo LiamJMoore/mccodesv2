@@ -1144,7 +1144,7 @@ function racket_refusal(array $b, array $x, array $me, int $mine, int $now): ?st
         $b['userid'] > 0 && (int)$me['gang'] > 0 && $x['gang'] === (int)$me['gang'] => 'It belongs to one of your own.',
         $b['userid'] > 0 && $b['safe_until'] > $now => 'The street is still sweeping up from the last time. Nobody will move on it before ' . date('l H:i', $b['safe_until']) . '.',
         $b['userid'] > 0 && (int)$me['level'] > (int)floor($x['level'] * MCC_LEAN_REACH[0] + MCC_LEAN_REACH[1]) => "{$x['name']} is a long way below you. People would talk.",
-        default => null,
+        default => $b['userid'] > 0 ? pact_forbids((int)$me['gang'], (int)$x['gang'], (int)$me['userid']) : null,          // a treaty (Pacts.php)
     };
 }
 
@@ -1268,6 +1268,9 @@ function racket_lean(int $userid, int $id, string $move): array|string
     });
     if (is_array($out) && ($out['move'] ?? '') === 'muscle') {
         heat_add($userid, MCC_LEAN_HEAT, 'leaned on ' . racket_block($id)['name']);
+    }
+    if (is_array($out) && isset($out['sent'])) {
+        pact_leaned($userid, $id);                                    // was there a treaty about that? (Pacts.php)
     }
     return $out;
 }

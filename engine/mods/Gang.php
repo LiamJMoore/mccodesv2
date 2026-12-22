@@ -117,6 +117,10 @@ function gang_act(int $gang, int $actor, string $need, callable $do, array $user
             if (!gang_can($powers, $need)) {
                 gang_refuse(gang_no($need));
             }
+            // somebody who is here for another gang can look and not touch; only they are told so (Spies.php)
+            if (in_array($need, ['vault', 'armoury', 'build', 'jobs', 'war', 'kick'], true) && $powers['role'] !== 'president' && spy_hands_off($actor, $gang)) {
+                gang_refuse('You could. And tomorrow everybody would be asking who did it. Keep your hands off what is theirs while you are writing home.');
+            }
             return ['ok' => true] + (array)$do($rows[$gang], $people, $rows, $powers);
         });
     } catch (DomainException $no) {
@@ -800,8 +804,8 @@ function gang_close(array $g): void
         gang_war_finish((int)$w['warID'], 'broken', $gang);
     }
     armoury_empty($g);
-    // what the builders were paid for work that will never be finished belongs with the rest
-    $money = (int)$g['gangMONEY'] + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
+    // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty
+    $money = (int)$g['gangMONEY'] + pact_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
     $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first
