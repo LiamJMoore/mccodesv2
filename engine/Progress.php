@@ -58,6 +58,8 @@ const MCC_PROGRESS = [
     'firm_tens' => 'Weeks a company stood at ten',
     'contracts' => 'Contracts settled',
     'wells' => 'Wells that struck oil',
+    'jobs_beaten' => 'Jobs beaten in the Drafting Room',
+    'jobs_drawn' => 'Jobs of your own put up',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
