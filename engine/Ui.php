@@ -178,5 +178,8 @@ function ui_if(string $page, callable $make): string
 function city_name(int $id): string
 {
     global $db;
-    return once("city_name_{$id}", fn () => (string)$db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
+    return once("city_name_{$id}", function () use ($db, $id): string {
+        $all = once('city_names', fn (): array => array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` LIMIT 200'), 'cityname', 'cityid'));      // a page that names one city often names ten
+        return (string)($all[$id] ?? $db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
+    });
 }
