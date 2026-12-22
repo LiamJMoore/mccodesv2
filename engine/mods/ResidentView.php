@@ -1,0 +1,152 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: what is shown of residents: the panel on their profile, the lodging house on residents.php, and a line for
+ * other pages (resident_strip).
+ */
+
+/** The words for how they feel about you. */
+function resident_feels(int $standing): string
+{
+    return match (true) {
+        $standing <= -6 => 'Would cross the street to hurt you',
+        $standing <= -3 => 'Holds a grudge',
+        $standing < 0 => 'Has their doubts about you',
+        $standing === 0 => 'Has no opinion of you',
+        $standing < 4 => 'Nods when you pass',
+        $standing < 8 => 'Speaks well of you',
+        default => 'Would lie to a judge for you',
+    };
+}
+
+/** Text from words.php, filled in and made safe. */
+function resident_say(string $line, string $name, string $rival, string $city): string
+{
+    return e(strtr($line, ['{name}' => explode(' ', $name)[0], '{rival}' => $rival !== '' ? $rival : 'the one upstairs', '{city}' => $city]));
+}
+
+/** What they say to this player today: it depends on what has been between them, on their temper, and on the day. */
+function resident_line(array $r, array $bond, string $name, string $rival, string $city): string
+{
+    $says = resident_words()['says'];
+    $s = (int)$bond['standing'];
+    $of = match (true) {
+        $bond['note'] === 'gotback' => 'won',
+        $s <= -2 => 'sore',
+        $s >= 3 => 'friend',
+        $bond['note'] === 'sold' || $bond['note'] === 'bought' => 'trade',
+        default => '',
+    };
+    $lines = $of !== '' ? $says[$of] : [...$says['new'], ...$says[$r['temper']] ?? [], ...$says[$r['temper']] ?? []];
+    return resident_say($lines[hexdec(substr(hash('sha256', date('Y-m-d') . $r['userid'] . '/' . $bond['userid']), 0, 6)) % count($lines)], $name, $rival, $city);
+}
+
+function resident_hours(int $starts): string
+{
+    $h = fn (int $n): string => ($n % 12 ?: 12) . ($n < 12 ? ' am' : ' pm');
+    return $h($starts) . ' to ' . $h(($starts + MCC_RESIDENT_AWAKE) % 24);
+}
+
+/** Where they are, in words, from the turn they last took. */
+function resident_doing(array $r): string
+{
+    if ((int)($r['hospital'] ?? 0) > 0) {
+        return 'In hospital';
+    }
+    if ((int)($r['jail'] ?? 0) > 0) {
+        return 'In jail';
+    }
+    $w = resident_words();
+    if (!resident_awake((int)$r['starts'])) {
+        return $w['doing']['rest'];
+    }
+    return $r['doing'] === 'work' ? $w['trades'][$r['trade']][1] ?? 'At work' : ($r['doing'] === 'rest' ? 'Up, and looking for their other shoe' : $w['doing'][$r['doing']] ?? $w['doing']['']);
+}
+
+/** The panel on a resident's profile. $u is the profile's row. Three queries. '' when they are not a resident. */
+function resident_panel(array $u, array $me): string
+{
+    global $db;
+    $id = (int)$u['userid'];
+    $r = $db->row('SELECT `r`.*, `v`.`username` AS `rname`, (SELECT COUNT(*) FROM `v4_motor_cars` AS `c` WHERE `c`.`userid` = `r`.`userid`) AS `cars` FROM `v4_residents` AS `r` LEFT JOIN `users` AS `v` ON `v`.`userid` = `r`.`rival` WHERE `r`.`userid` = ?', [$id]);
+    if ($r === null) {
+        return '';
+    }
+    $w = resident_words();
+    $r += ['hospital' => $u['hospital'], 'jail' => $u['jail'], 'location' => $u['location']];
+    $bond = resident_bond_of($id, (int)$me['userid']);
+    [$name, $rival] = [resident_plain((string)$u['username']), resident_plain((string)$r['rname'])];
+    $want = $w['ambitions'][$r['ambition']];
+    $temper = $w['tempers'][$r['temper']];
+    $far = min(100, (int)round((int)$r['got'] * 100 / max(1, (int)$r['goal'])));
+    $out = "<section class='rp'><p class='rp-what'>A resident: a character played by the computer, not a person. They never write or chat.</p>";
+    if ((int)$r['state'] !== 1) {
+        return $out . '<p>They have left the city, for now. Residents make way as players arrive.</p></section>';
+    }
+    $out .= "<blockquote class='rp-says'>" . resident_line($r, $bond, $name, $rival, text_from_html((string)($u['cityname'] ?? 'this city'))) . "</blockquote><dl class='rp-facts'><div><dt>Trade</dt><dd>" . e($w['trades'][$r['trade']][0]) . '</dd></div><div><dt>Now</dt><dd>' . e(resident_doing($r))
+        . '</dd></div><div><dt>Temper</dt><dd>' . e($temper[0]) . '<small>' . e($temper[1]) . '</small></dd></div><div><dt>About from</dt><dd>' . resident_hours((int)$r['starts']) . "<small>City time. It is " . date('g:i a') . '.</small></dd></div>'
+        . ($rival !== '' ? "<div><dt>Cannot stand</dt><dd><a href='viewuser.php?u={$r['rival']}'>" . e($rival) . '</a></dd></div>' : '')
+        . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div><div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
+        . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
+        . ((int)$bond['revenge'] > 0 && (int)$me['level'] >= MCC_RESIDENT_FAIR_LEVEL ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
+    $offer = resident_offer($r, $u, $me);
+    if ($offer !== null) {
+        $what = $offer['what'];
+        $out .= "<div class='rp-job'><h4>They have a job for somebody</h4><p>" . e(str_replace('{what}', $what, $offer['said'])) . '</p>' . play_form('residents.php', 'residents', '<button>Take it, for ' . money_formatter($offer['pay']) . '</button>', ['do' => 'take', 'who' => $id])
+            . '<small>One job a day, whoever it is for. You have ' . MCC_RESIDENT_JOB_HOURS . ' hours.</small></div>';
+    }
+    if ((int)$r['cars'] > 0) {
+        $out .= "<p class='quiet'>Has a car, and will race it for up to " . money_formatter(resident_race_most((int)$me['level'])) . ", once a day. <a href='motors.php?v=race'>Challenge them</a> by their full name: " . e((string)$u['username']) . '.</p>';
+    }
+    return $out . '</section>';
+}
+
+/** The job this player has on, as a card with its buttons. */
+function resident_job_card(array $j, string $token): string
+{
+    $what = match ($j['kind']) {
+        'fetch' => 'Bring ' . number_format((int)$j['qty']) . ' &times; ' . e((string)$j['itmname']) . '. You have ' . number_format(min((int)$j['has'], (int)$j['qty'])) . '.',
+        'carry' => 'Go to ' . text_show($j['cityname']) . '. Be there when you say it is done.',
+        default => "Win a fight with <a href='viewuser.php?u={$j['ref']}'>" . e(resident_plain((string)$j['target'])) . '</a>.',
+    };
+    $left = max(0, (int)$j['ends'] - time());
+    return "<section class='rs-job'><h4>The job you have on</h4><p><b>{$what}</b></p><p class='quiet'>For <a href='viewuser.php?u={$j['resident']}'>" . e((string)$j['username']) . '</a>. Pays ' . money_formatter((int)$j['pay']) . '. ' . intdiv($left, 3600) . ' hours ' . intdiv($left % 3600, 60) . " minutes left.</p><div class='rs-do'>"
+        . play_form('residents.php', 'residents', '<button>It is done</button>', ['do' => 'done'], '', $token) . play_form('residents.php', 'residents', "<button class='ghost'>Let it go</button>", ['do' => 'drop'], '', $token) . '</div></section>';
+}
+
+/** One lodging house: a lit window for everybody who is up. $people: rows with userid, username, starts, doing, trade, hospital, jail. */
+function resident_house(array $people, string $name): string
+{
+    $out = "<div class='rs-house'><p class='rs-sign'>Rooms, " . text_show($name) . "</p><ul>";
+    foreach ($people as $p) {
+        $up = resident_awake((int)$p['starts']) && (int)$p['hospital'] === 0 && (int)$p['jail'] === 0;
+        $plain = resident_plain((string)$p['username']);
+        $out .= '<li' . ($up ? " class='up'" : '') . "><a href='viewuser.php?u={$p['userid']}' title='" . e($plain . ', ' . resident_words()['trades'][$p['trade']][0] . '. ' . resident_doing($p)) . "'>" . art_face_img((int)$p['userid'], 48) . '<span>' . e($plain) . '</span></a></li>';
+    }
+    return $out . '</ul></div>';
+}
+
+/** One line for another page about what residents are doing there: 'market', 'auction', 'stocks', 'train', 'street', 'race'. One query; '' when there is nobody. */
+function resident_strip(string $what, int $city = 0): string
+{
+    global $db;
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ?' : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - 7200, ...($city > 0 ? [$city] : [])]);
+    if (!$rows) {
+        return '';
+    }
+    $names = array_map(fn (array $r): string => "<a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . '</a>', $rows);
+    $last = array_pop($names);
+    return "<p class='quiet rs-strip'>" . ($names ? implode(', ', $names) . ' and ' : '') . $last . (count($rows) === 1 ? ' was' : ' were') . ' in here lately.</p>';
+}
+
+/** For the staff page: what they have done to the economy in the last $days days, by kind: kind => [n, money]. */
+function resident_figures(int $days): array
+{
+    global $db;
+    $out = [];
+    foreach ($db->all('SELECT `kind`, SUM(`n`) AS `n`, SUM(`money`) AS `money` FROM `v4_resident_book` WHERE `day` > ? GROUP BY `kind`', [date('Y-m-d', time() - $days * 86400)]) as $r) {
+        $out[$r['kind']] = [(int)$r['n'], (int)$r['money']];
+    }
+    return $out;
+}

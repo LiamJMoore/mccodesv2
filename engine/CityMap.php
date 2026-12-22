@@ -114,7 +114,7 @@ function city_places(array $ir): array
             'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
             'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
             'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
-            'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
+            'turf.php' => ['flag', 'Territory', 'Ten blocks, and somebody has every one.', 'flagpole'],
         ]],
         'market' => ['The Market', [
             'shops.php' => ['cart', 'Shops', 'Weapons, armour and supplies.', 'shop'],
@@ -142,7 +142,7 @@ function city_places(array $ir): array
             'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
             'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
             'souls.php' => ['chat', 'People You Know', 'Who is about, and what they think of you.', 'club'],
-            'residents.php' => ['users', 'Residents', 'The ones who live here, and what they want.', 'tenement'],
+            'residents.php' => ['users', 'The Lodging House', 'See who is up, and who has work.', 'tenement'],
             'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
             'secrets.php' => ['book', 'Your Notebook', 'Things you have noticed.', 'tenement'],
             'mastery.php' => ['medal', 'Book of Masters', 'What you have done enough of to be known for.', 'school'],
