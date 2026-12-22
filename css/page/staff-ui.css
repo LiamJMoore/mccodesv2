@@ -31,3 +31,17 @@
   .staff-table td:empty{display:none}
   .sf-go button{width:100%}
 }
+.staff .page>center{text-align:left}
+.staff-pages{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px}
+.staff-pages>*{display:inline-grid;place-items:center;min-width:40px;height:40px;padding:0 6px;border-radius:var(--r2);background:var(--card2)}
+.staff-pages b{background:var(--acc);color:var(--on-gold)}.staff-pages span{background:none;min-width:20px}
+.main.staff .page{margin-top:26px;border-color:var(--line)}
+.staff-side details{border-bottom:1px solid var(--line)}
+.staff-side summary{display:flex;align-items:center;min-height:40px;padding:0 10px;color:var(--ink);font-weight:600;cursor:pointer;list-style:none}
+.staff-side summary::-webkit-details-marker{display:none}
+.staff-side summary::after{content:"";width:7px;height:7px;margin-left:auto;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.staff-side details[open]>summary::after{transform:rotate(-135deg)}
+.staff-side details[open]{padding-bottom:8px}
+.staff-side details .nav-a{padding-left:20px}
+.staff-side small,.staff-side p{color:var(--mute);font-size:12.5px}.staff-side p{margin:12px 10px 0}
+@media (max-width:900px){.main.staff .page{margin-top:12px}.staff .staff-side{display:block}}
