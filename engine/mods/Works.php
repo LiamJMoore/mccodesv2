@@ -101,7 +101,7 @@ function works_mark(int $city): string
 function works_note(): void
 {
     global $db, $set;
-    if ((int)$db->value("SELECT GET_LOCK('mcc_works', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_works', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return;
     }
     try {
@@ -119,7 +119,7 @@ function works_note(): void
             $set[$k] = $v;
         }
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_works')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_works', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 
