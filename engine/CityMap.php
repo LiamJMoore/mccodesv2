@@ -109,6 +109,7 @@ function city_places(array $ir): array
             "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
             "roulette.php?tresde={$turn}" => ['dice', 'Roulette', 'Pick a number from 0 to 36.', 'dome'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
+            'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
             'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
             'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
@@ -129,7 +130,6 @@ function city_places(array $ir): array
             'heist.php' => ['vault', 'Heists', 'Get a crew together for a bigger job.', 'hideout'],
             'bounties.php' => ['crosshair', 'Hitlist', 'Players with a price on their head.', 'billboard'],
             'wanted.php' => ['crosshair', 'Most Wanted', 'The ones the whole city is after.', 'billboard'],
-            'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'loanshark.php' => ['bank', 'Loan Shark', 'Cash now, more back later.', 'hideout'],
             'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
             'gangcentral.php' => ['users', 'Gangs', 'Join one, or start your own.', 'club'],
@@ -232,7 +232,7 @@ function city_lots(int $city, string $district, array $hrefs): array
         [$lots[$i], $lots[$j]] = [$lots[$j], $lots[$i]];
     }
     $out = [];
-    foreach (array_values($hrefs) as $i => $href) {
+    foreach (array_slice(array_values($hrefs), 0, count($lots)) as $i => $href) {      // a full district leaves the rest off the map: tests/engine.php says when
         $out[$href] = $lots[$i];
     }
     asort($out);

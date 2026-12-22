@@ -1084,5 +1084,13 @@ foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . 
 $twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
 check($twice === [], 'no page declares a function the engine already has', array_map('array_keys', $twice));
 
+$full = [];                // the map has nine plots in a district; the fifth city has the most places
+foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
+    if (count($d['places']) > 9) {
+        $full[$id] = count($d['places']);
+    }
+}
+check($full === [], 'every district of the map has a plot for each of its places', $full);
+
 echo $failed ? "\n{$failed} check(s) FAILED\n" : "\nAll engine checks passed.\n";
 exit($failed ? 1 : 0);
