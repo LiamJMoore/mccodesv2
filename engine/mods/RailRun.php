@@ -323,7 +323,7 @@ function rail_orders(array $s): array
     $out = ['hold' => ['Stay where they are', 'Nobody moves']];
     if (!$s['alarm']) {
         foreach (MCC_RAIL_CARS as $c => $name) {
-            $out["look{$c}"] = ['Somebody look in ' . $name, 'If they are in there, or have been, the alarm goes up'];
+            $out["look{$c}"] = ['Look in ' . $name, ''];
         }
         return $out;
     }

@@ -1120,7 +1120,7 @@ function rail_tick(?int $now = null): bool
             return null;
         });
     }
-    $db->exec("DELETE FROM `v4_rail_bands` WHERE `state` = 'off' AND `ended` < ? LIMIT 50", [$now - 7 * 86400]);
+    random_int(1, 20) > 1 || $db->exec("DELETE FROM `v4_rail_bands` WHERE `state` = 'off' AND `ended` < ? LIMIT 50", [$now - 7 * 86400]);
     $next = [$now + 3600, $now < $t['dep'] ? $t['dep'] : rail_times($n + 1)['dep']];
     foreach (rail_trains(array_map('intval', array_column($db->all("SELECT `n` FROM `v4_rail_trains` WHERE `state` = 'open' ORDER BY `n` LIMIT 20"), 'n'))) as $t) {
         $next[] = $t['row']['fate'] ? $t['arr'] + $t['late'] : $t['dep'];
@@ -1178,7 +1178,7 @@ function rail_catch_up(array $t, int $now): void
             break;
         }
     }
-    if ($now >= $t['arr'] + $t['late'] && !array_filter($t['bands'], fn (array $b): bool => in_array($b['state'], ['plan', 'run'], true))) {
+    if ($now >= $t['arr'] + $t['late'] && !array_filter($t['bands'], fn (array $b): bool => in_array($b['state'], ['plan', 'run', 'away'], true))) {        // the books are closed when the last bag is accounted for
         rail_arrived($t, $t['arr'] + $t['late']);
     }
 }

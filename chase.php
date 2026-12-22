@@ -59,7 +59,7 @@ if (!$over) {
     echo play_outcome(['clean' => 'win', 'scrape' => 'info', 'caught' => 'lose'][$last['state']], ['clean' => 'You lost them', 'scrape' => 'You are still out', 'caught' => 'They have you'][$last['state']], $text,
         ['money' => $r['money'], 'exp' => $r['exp'], 'hp' => $r['hp'], 'item' => $r['item'], 'jail' => $r['jail']]);
     echo !empty($r['case']) ? "<p class='just'><b>There will be a trial.</b> They have a file on you, and this time somebody has read it. <a href='court.php'>See what they have</a></p>" : '';
-    echo "<p class='on'>" . ((int)$ir['jail'] > 0 ? "<a class='btn' href='jail.php'>To the cells</a>" : "<a class='btn' href='streets.php'>Back to the streets</a>") . " <a href='heat.php'>How hot are you now</a></p>" . (function_exists('score_after_chase') ? score_after_chase($id) : '');
+    echo "<p class='on'>" . ((int)$ir['jail'] > 0 ? "<a class='btn' href='jail.php'>To the cells</a>" : "<a class='btn' href='streets.php'>Back to the streets</a>") . " <a href='heat.php'>How hot are you now</a></p>" . (function_exists('score_after_chase') ? score_after_chase($id) : '') . (function_exists('rail_after_chase') ? rail_after_chase($id) : '');
 }
 echo '</div>';
 $h->endpage();

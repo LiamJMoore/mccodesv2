@@ -4,6 +4,7 @@ declare(strict_types=1);
  * LMCodes: the one live channel, asked by js/shell/channel.js. Read-only JSON.
  *
  *   live.php?s=SIG&w=WIRE[&hold=1]      has anything changed since SIG?
+ *   ...&k=rail&r=12                     and has that part of the game moved on from 12? (the setting engine_rail_rev; for a page with data-live-key)
  *
  * {"same": true, "next": 12}                                no; ask again in that many seconds
  * {"wire": 120, "next": 1}                                  only the Wire has moved, for a page that shows it (w=)
@@ -62,10 +63,11 @@ if (!@$my->real_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['pa
 }
 
 /** How things stand, in one row: a short sign that changes when anything the shell shows has changed, and whether timed work is due. */
-function live_look(mysqli $my, int $me): ?array
+function live_look(mysqli $my, int $me, string $key): ?array
 {
     $r = $my->query("SELECT CONCAT_WS('.', `money`, `crystals`, `level`, FLOOR(`exp`), `energy`, `maxenergy`, `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `hospital`, `jail`, `new_events`, `new_mail`, `gang`, `location`) AS `sig`,
             `fedjail` + `force_logout` AS `out`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`) AS `wire`,
+            " . ($key === '' ? '0' : "(SELECT CAST(`conf_value` AS UNSIGNED) FROM `settings` WHERE `conf_name` = 'engine_{$key}_rev' LIMIT 1)") . " AS `rev`,
             EXISTS (SELECT 1 FROM `cron_times` WHERE `name` = 'minute-1' AND `last_run` < NOW() - INTERVAL 60 SECOND) AS `due`
         FROM `users` WHERE `userid` = {$me}");
     $row = $r instanceof mysqli_result ? $r->fetch_assoc() : null;
@@ -74,7 +76,9 @@ function live_look(mysqli $my, int $me): ?array
 
 $sent = is_string($_GET['s'] ?? null) ? $_GET['s'] : '';
 $wire = isset($_GET['w']) ? max(0, (int)$_GET['w']) : null;       // only a page that shows the Wire asks about it
-$now  = live_look($my, $me);
+$key  = is_string($_GET['k'] ?? null) && preg_match('/^[a-z]{1,12}$/D', $_GET['k']) === 1 ? $_GET['k'] : '';      // and only a page that follows something, about that
+$rev  = (int)($_GET['r'] ?? 0);
+$now  = live_look($my, $me, $key);
 if ($now === null) {
     live_say(503, ['ok' => false]);          // no such row, or a table still being made: try again later
 }
@@ -91,11 +95,11 @@ while ($r instanceof mysqli_result && $row = $r->fetch_row()) {
 $clock = ($jobs['use_timestamps_over_crons'] ?? 0) > 0;
 $push  = time() >= ($jobs['engine_push_due'] ?? PHP_INT_MAX);
 $work  = fn (array $row): bool => $sign($row) !== $sent || ($clock && (int)$row['due'] === 1);
-$moved = fn (array $row): bool => $wire !== null && (int)$row['wire'] !== $wire;
+$moved = fn (array $row): bool => ($wire !== null && (int)$row['wire'] !== $wire) || ($key !== '' && (int)$row['rev'] !== $rev);
 
 if (!$push && !$work($now)) {
     if ($moved($now)) {
-        live_say(200, ['ok' => true, 'wire' => (int)$now['wire'], 'next' => 1]);
+        live_say(200, ['ok' => true, 'wire' => (int)$now['wire'], 'next' => 1] + ($key !== '' ? ['rev' => (int)$now['rev']] : []));
     }
     // nothing yet. Hold the question if there is a free slot, and this player has not got one already
     $slots = (int)($_CONFIG['live_slots'] ?? LIVE_SLOTS);
@@ -129,7 +133,7 @@ if (!$push && !$work($now)) {
                 ob_end_flush();
             }
             flush();
-            $now = live_look($my, $me);
+            $now = live_look($my, $me, $key);
             if ($now === null || $work($now) || $moved($now)) {
                 live_say(200, ['ok' => true, 'again' => true, 'next' => 0]);        // the engine is not loaded into a process that has waited this long
             }
