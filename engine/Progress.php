@@ -31,6 +31,13 @@ const MCC_PROGRESS = [
     'courses' => 'Courses finished',
     'story' => 'Story chapters finished',
     'chat' => 'Things said in chat',
+    'cars_stolen' => 'Cars stolen',
+    'races_won' => 'Street races won',
+    'barrels' => 'Barrels sold',
+    'errands' => 'Errands run by your outfit',
+    'relics' => 'Relics found',
+    'cases' => 'Cases cracked',
+    'votes_cast' => 'Elections voted in',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
