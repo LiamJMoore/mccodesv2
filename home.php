@@ -95,7 +95,7 @@ if ($mine && $p['packed']) {
 }
 
 // ---- the garden, the safe and the bar have something to do in them
-$inside = function (string $k, array $f) use ($mine, $home, $p, $now, $form): string {
+$inside = function (string $k, array $f) use ($userid, $mine, $home, $p, $now, $form): string {
     if (!$mine) {
         return '';
     }

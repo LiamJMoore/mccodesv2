@@ -1110,14 +1110,14 @@ def crystalshop(srv):
     for t in ("v3_perks", "v3_perk_uses", "v3_missions"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET crystals = 8, brave = 0, maxbrave = 5 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php")
-    check(sum("<b>Done.</b>" in x for x in out) == 1 and balances(2)["crystals"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "eight logins buying one refill at once: bought once", balances(2)["crystals"])
-    sql("UPDATE users SET crystals = 60 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php")
-    check(balances(2)["crystals"] == 0 and one("SELECT value FROM v3_perks WHERE userid = 2 AND perk = 'name_colour'") == "#FBBF24", "eight logins buying a name colour at once: paid for once", balances(2)["crystals"])
-    sql("UPDATE users SET crystals = 50 WHERE userid = 2")
     # the shop's own form: a player who is short is offered crystals too, and closing that has a token of another kind
     mine = r"action='crystalshop\.php'.*?name='verf' value='([^']+)'"
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php", token_re=mine)
+    check(sum("<b>Done.</b>" in x for x in out) == 1 and balances(2)["crystals"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "eight logins buying one refill at once: bought once", balances(2)["crystals"])
+    sql("UPDATE users SET crystals = 60 WHERE userid = 2")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php", token_re=mine)
+    check(balances(2)["crystals"] == 0 and one("SELECT value FROM v3_perks WHERE userid = 2 AND perk = 'name_colour'") == "#FBBF24", "eight logins buying a name colour at once: paid for once", balances(2)["crystals"])
+    sql("UPDATE users SET crystals = 50 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "badge", "what": "shark"}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0, "eight logins buying a badge at once: paid for once", balances(2)["crystals"])
     s = Session(srv.base)

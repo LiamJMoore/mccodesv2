@@ -18,13 +18,19 @@ const MCC_STORE_API = '2024-06-20';
 const MCC_STORE_EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'invoice.paid', 'invoice.payment_failed',
     'customer.subscription.updated', 'customer.subscription.deleted', 'charge.refunded', 'charge.dispute.created', 'charge.dispute.closed'];
 
-/** Send a form to Stripe. Returns [http status, decoded answer]. Tests replace this with $GLOBALS['mcc_store_http']. The made-up key of a development game never leaves the machine. */
+/** Is the key in config.php shaped like one of Stripe's own? */
+function store_key_real(): bool
+{
+    return preg_match('/^(sk|rk)_(test|live)_\w{16,}$/', (string)store_setting('stripe_secret')) === 1;
+}
+
+/** Send a form to Stripe. Returns [http status, decoded answer]. Tests replace this with $GLOBALS['mcc_store_http']. A key that is not shaped like a real one (a development game, a test) never leaves the machine. */
 function store_stripe_post(string $path, array $fields, string $method = 'POST', string $once = ''): array
 {
     if (isset($GLOBALS['mcc_store_http'])) {
         return ($GLOBALS['mcc_store_http'])($path, $fields, $method);
     }
-    if (store_setting('stripe_secret') === 'sk_test_devonly') {
+    if (!store_key_real()) {
         return [0, []];
     }
     $ch = curl_init('https://api.stripe.com/v1/' . $path);

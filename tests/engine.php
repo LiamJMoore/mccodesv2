@@ -530,7 +530,7 @@ $buy = fn (int $good, array $o = []): array|string => store_order(2, $good, $o +
 $paid = fn (array $o, string $id, array $over = []): array => ['type' => 'checkout.session.completed', 'data' => ['object' => array_merge(
     ['id' => $id, 'payment_status' => 'paid', 'payment_intent' => 'pi_' . $id, 'amount_total' => (int)$o['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]], $over)]];
 $o = $buy(11);
-$first = (int)$set['store_first_bonus'];
+$first = (int)store_opt('first_bonus');
 check(store_handle_event($paid($o, 'cs_1')) === 'credited' && $bal(2)['crystals'] === 50 + $first && (int)$user(2)['donatordays'] === 30 && store_handle_event($paid($o, 'cs_1')) === 'already' && $bal(2)['crystals'] === 50 + $first
     && (int)$db->value("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2 AND `evTEXT` LIKE 'Insider is yours%'") === 1, 'a paid checkout credits the pack once, however often Stripe reports it', $bal(2));
 $had = $bal(2)['crystals'];
