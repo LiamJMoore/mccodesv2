@@ -153,7 +153,7 @@ function dirt_deeds(int $me, array $where = [], int $limit = 6): array
         'nobble' => ["SELECT `p`.`kind`, `p`.`race`, `p`.`userid`, `r`.`city`, `p`.`at` FROM `v4_track_plots` AS `p` INNER JOIN `v4_track_races` AS `r` ON `r`.`id` = `p`.`race` WHERE `p`.`kind` IN ('nobble', 'ringer') AND `p`.`at` > ?", [$from]],
         'port' => ["SELECT 'port', `serial`, `userid`, `city`, `touched` FROM `v4_port_jobs` WHERE `state` = 'away' AND `kind` IN ('lift', 'run') AND `touched` > ?", [$from]],
         'still' => ["SELECT 'still', {$week}, `userid`, `city`, `checked` FROM `v4_cellars` WHERE `checked` > ?", [$from]],
-        'wash' => ["SELECT 'wash', {$week}, `owner`, `city`, `tended` FROM `v4_firms` WHERE `wash` > 0 AND `state` = 'open' AND `tended` > ?", [$from]],
+        'wash' => ["SELECT 'wash', {$week}, `owner`, `city`, LEAST({$now}, `tended` * 86400) FROM `v4_firms` WHERE `wash` > 0 AND `state` = 'open' AND `tended` > ?", [firm_today($from)]],      // `tended` is a day's number
         'chase' => ["SELECT 'chase', `id`, `userid`, `city`, `touched` FROM `v4_chases` WHERE `state` = 'clean' AND `touched` > ?", [$from]],
         'quill' => ["SELECT 'quill', `paid_at`, `userid`, `city`, `paid_at` FROM `v4_heat` WHERE `paid_at` > ?", [$from]],
         'car' => ["SELECT 'car', TO_DAYS(`day`), `userid`, `city`, UNIX_TIMESTAMP(`day`) FROM `v4_motor_jobs` WHERE `won` = 1 AND `day` > ?", [date('Y-m-d', $from)]],
