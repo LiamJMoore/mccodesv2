@@ -68,8 +68,9 @@ if ($good !== null) {
     $c = $q['contents'];
     $price = store_price($q['pence'], $cur);
     $limit = spend_limit($userid);
+    $over = store_spent($userid) + $q['pence'] > $limit['pence'];
     $member = $good['kind'] === 'member';
-    $art = match ($good['kind']) { 'crystals' => shop_vessel((int)max(0, min(4, floor(log(max(1, ($c['crystals'] ?? 1) / 30), 2.6))))), 'pass' => shop_ticket($price), 'member' => shop_door(), default => shop_case($c) };
+    $art = match ($good['kind']) { 'crystals' => shop_vessel((int)max(0, min(4, floor(log(max(1, ($c['crystals'] ?? 1) / 30), 2.6))))), 'pass' => shop_ticket($price), 'member' => shop_door(), default => shop_case($c, (int)$good['id']) };
     $link = fn (string $f): string => 'store.php?buy=' . $good['id'] . ($f !== 'me' ? "&amp;for={$f}" : '') . ($code !== '' ? '&amp;code=' . e(rawurlencode($code)) : '') . ($back !== '' ? '&amp;back=' . e(rawurlencode($back)) : '');
     echo "<nav class='way'><a href='" . ($back !== '' ? e($back) : 'store.php') . "'>&larr; " . ($back !== '' ? 'Back to where you were' : 'The window') . "</a></nav>{$said}" . ($open ? '' : $shut) . "<div class='counter'><section class='what'><div class='art k-{$good['kind']}'>{$art}</div><h3>" . e($good['name']) . '</h3><p>' . e($good['words']) . "</p><ul class='holds'>";
     foreach (store_says($c) as $line) {
@@ -124,8 +125,8 @@ if ($good !== null) {
     }
     echo "<label class='tick'><input type='checkbox' name='adult' value='1' required /><span>I am 18 or over, or the person who pays the bill has said yes.</span></label>
     <label class='tick'><input type='checkbox' name='now' value='1' required /><span>I want it to start at once. " . e(shop_terms()) . "</span></label>
-    <button class='big'" . ($open ? '' : ' disabled') . ">Pay {$price}</button>
-    <p class='quiet'>You pay on " . (in_array('stripe', $open, true) || !$open ? "Stripe's" : "PayPal's") . ' own page; the game never sees your card. ' . ($limit['pence'] < PHP_INT_MAX ? 'You have spent ' . store_price(store_spent($userid)) . ' of the ' . store_price($limit['pence']) . ' ' . ($limit['own'] ? 'you allow yourself' : 'anybody can spend here') . " in a month. <a href='purchases.php#limit'>Set your own limit</a>" : "<a href='purchases.php#limit'>Set a monthly limit</a>") . "</p></form>
+    <button class='big'" . ($open && !$over ? '' : ' disabled') . ">Pay {$price}</button>
+    <p class='quiet'>" . ($over ? '<b>That would go over the limit for this month.</b> ' : '') . 'You pay on ' . (in_array('stripe', $open, true) || !$open ? "Stripe's" : "PayPal's") . ' own page; the game never sees your card. ' . ($limit['pence'] < PHP_INT_MAX ? 'You have spent ' . store_price(store_spent($userid)) . ' of the ' . store_price($limit['pence']) . ' ' . ($limit['own'] ? 'you allow yourself' : 'anybody can spend here') . " in a month. <a href='purchases.php#limit'>Set your own limit</a>" : "<a href='purchases.php#limit'>Set a monthly limit</a>") . "</p></form>
     <form class='code' action='store.php' method='get'><input type='hidden' name='buy' value='{$good['id']}' /><input type='hidden' name='for' value='{$for}' /><input type='hidden' name='back' value='" . e($back) . "' /><label>Discount code<input type='text' name='code' maxlength='40' value='" . e($code) . "' /></label><button class='ghost'>Use it</button>" . (is_string($peek) ? "<p class='bad'>" . e($peek) . '</p>' : '') . '</form></div>';
     $h->endpage();
     exit;
@@ -161,7 +162,7 @@ if ($kits) {
     foreach ($kits as $g) {
         $q = store_quote($userid, $g, $cur);
         $apart = is_array($q) ? store_apart($q['contents'], $q['pence'], $ladder) : 0;
-        echo '<li>' . shop_case($g['contents']) . '<div><h5>' . e($g['name']) . '</h5><p>' . e($g['words']) . "</p><p class='in'>" . e(implode(', ', store_says(is_array($q) ? $q['contents'] : $g['contents']))) . '</p>' . (is_array($q) && $q['off'] ? "<p class='own'>" . e($q['off'][0][0]) . ', so ' . store_price($q['off'][0][1], $cur) . ' is off.</p>' : '') . "</div><div class='pay'>"
+        echo '<li>' . shop_case($g['contents'], (int)$g['id']) . '<div><h5>' . e($g['name']) . '</h5><p>' . e($g['words']) . "</p><p class='in'>" . e(implode(', ', store_says(is_array($q) ? $q['contents'] : $g['contents']))) . '</p>' . (is_array($q) && $q['off'] ? "<p class='own'>" . e($q['off'][0][0]) . ', so ' . store_price($q['off'][0][1], $cur) . ' is off.</p>' : '') . "</div><div class='pay'>"
             . (is_string($q) ? "<span class='tag good'>All yours already</span>" : '<b>' . store_price($q['pence'], $cur) . '</b>' . ($apart > $q['pence'] ? '<small>' . store_price($apart, $cur) . ' apart</small>' : '') . ($open ? "<a class='btn' href='store.php?buy={$g['id']}'>Take it<span class='sr'>: " . e($g['name']) . '</span></a>' : '')) . '</div></li>';
     }
     echo '</ul>';
@@ -173,7 +174,7 @@ foreach ($kind('member') as $g) {
 }
 if ($by_tier) {
     $mine = member_tier($userid);
-    echo "<section class='club' id='members'>" . shop_door() . "<div><h4>The club</h4><p>" . ($mine > 0 ? 'You are ' . MCC_TIERS[$mine]['a'] . ", with {$ir['donatordays']} " . ((int)$ir['donatordays'] === 1 ? 'day' : 'days') . " left. <a href='purchases.php#member'>Your membership</a>" : 'Thirty days at a time, or by the month until you stop it. Move up whenever you like: the days you have are changed at what they are worth.') . "</p><table><thead><tr><td></td>";
+    echo "<section class='club' id='members'>" . shop_door(true) . "<div><h4>The club</h4><p>" . ($mine > 0 ? 'You are ' . MCC_TIERS[$mine]['a'] . ", with {$ir['donatordays']} " . ((int)$ir['donatordays'] === 1 ? 'day' : 'days') . " left. <a href='purchases.php#member'>Your membership</a>" : 'Thirty days at a time, or by the month until you stop it. Move up whenever you like: the days you have are changed at what they are worth.') . "</p><table><thead><tr><td></td>";
     foreach (MCC_TIERS as $t => $T) {
         echo "<th scope='col'" . ($t === $mine ? " class='on'" : '') . '>' . $T['name'] . ($t === $mine ? "<small>You</small>" : '') . '</th>';
     }

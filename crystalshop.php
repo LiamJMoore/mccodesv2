@@ -39,8 +39,8 @@ $hand = tokens_of($userid);
 $holds = array_filter([$hand['refill'] > 0 ? $hand['refill'] . ($hand['refill'] === 1 ? ' refill' : ' refills') : '', $hand['hours'] > 0 ? $hand['hours'] . ($hand['hours'] === 1 ? ' hour' : ' hours') . ' of finishing now' : '']);
 $about = store_about(10);
 $offer = '';                       // the cheapest thing they cannot afford yet: one quiet line about it, not one on every button
-foreach (array_merge(array_map(fn (string $b): int => refill_price($b), array_keys(MCC_PERK_REFILLS)), [array_values(MCC_UPGRADES)[0]['price']]) as $n) {
-    $offer = $offer === '' && $gems < $n ? store_short($n, $gems, 'crystalshop.php') : $offer;
+foreach (array_map(fn (string $b): array => [refill_price($b), 'a refill'], array_keys(MCC_PERK_REFILLS)) + array_map(fn (array $u): array => [$u['price'], lcfirst($u['name'])], array_diff_key(MCC_UPGRADES, array_filter(MCC_UPGRADES, fn (string $k): bool => patron_has($userid, $k) !== '', ARRAY_FILTER_USE_KEY))) as [$n, $what]) {
+    $offer = $offer === '' && $gems < $n ? store_short($n, $gems, 'crystalshop.php', $what) : $offer;
 }
 
 echo "<h3>Crystal Shop</h3>{$said}<div class='purse'><b>" . number_format($gems) . "</b><span>crystals. <a href='store.php'>Get more</a></span></div>" . ($holds ? "<p class='hand'><b>In hand:</b> " . implode(' and ', $holds) . '. They are used before your crystals are.</p>' : '')

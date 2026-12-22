@@ -65,7 +65,7 @@ function ss_preview(array|string $g): string
     $n = $g['contents']['crystals'] ?? 0;
     $rates = array_map(fn (array $l): int => $l[0], store_ladder($cur));
     $size = min(4, count(array_filter($rates, fn (int $r): bool => $r < $n)));
-    $art = match ($g['kind']) { 'crystals' => shop_vessel($size), 'pass' => shop_ticket($price), 'member' => shop_door(), default => shop_case($g['contents']) };
+    $art = match ($g['kind']) { 'crystals' => shop_vessel($size), 'pass' => shop_ticket($price), 'member' => shop_door(), default => shop_case($g['contents'], (int)$g['id']) };
     $apart = $g['kind'] === 'kit' && isset($g['prices'][$cur]) ? store_apart($g['contents'], $g['prices'][$cur], store_ladder($cur)) : 0;
     $out = "<div class='ss-shelf k-{$g['kind']}'>{$art}</div><h4>" . e($g['name']) . '</h4><p>' . e($g['words']) . "</p><p class='ss-in'>" . e(implode(', ', store_says($g['contents']))) . "</p><p class='ss-price'><b>{$price}</b> "
         . ($g['kind'] === 'crystals' && isset($g['prices'][$cur]) ? round($n / $g['prices'][$cur] * 100, 1) . ' crystals a ' . MCC_STORE_MONEY[$cur][1] : ($apart > 0 ? store_price($apart, $cur) . ' bought apart' : '')) . '</p>';

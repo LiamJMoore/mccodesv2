@@ -681,9 +681,9 @@ function store_takings(): array
 
 /**
  * A quiet way out when somebody is short: the smallest pack that covers it, and they are brought back to $back after paying.
- * Shown once on a page and not at all for the rest of the day once they have closed it. '' when there is nothing to offer.
+ * $for is what they are short of. Shown once on a page and not at all for the rest of the day once they have closed it. '' when there is nothing to offer.
  */
-function store_short(int $need, int $have, string $back): string
+function store_short(int $need, int $have, string $back, string $for = ''): string
 {
     static $shown = false;
     $short = $need - $have;
@@ -699,6 +699,6 @@ function store_short(int $need, int $have, string $back): string
         return '';
     }
     $shown = true;
-    return "<div class='short'><p>You are " . number_format($short) . ' short. <a href="store.php?buy=' . $pick[2] . '&amp;back=' . e(rawurlencode(store_back($back))) . '">' . number_format($pick[0]) . ' crystals for ' . store_price($pick[1], store_currency()) . '</a> covers it, and brings you back here.</p>'
+    return "<div class='short'><p>You are " . number_format($short) . ' short' . ($for !== '' ? ' of ' . e($for) : '') . '. <a href="store.php?buy=' . $pick[2] . '&amp;back=' . e(rawurlencode(store_back($back))) . '">' . number_format($pick[0]) . ' crystals for ' . store_price($pick[1], store_currency()) . '</a> covers it, and brings you back here.</p>'
         . play_form('rush.php', 'rush', "<button class='ghost' aria-label='Do not offer this again today'>Not today</button>", ['do' => 'hush', 'back' => store_back($back)], '', once('rush_token', fn (): string => request_csrf_code('rush'))) . '</div>';
 }
