@@ -128,11 +128,12 @@ def face_off(s):
 
 def turns(srv, s, logins):
     print("Turns")
-    fresh(20)            # long enough that nothing ends while we look
+    fresh(20)
     pages = [x.get("/attack.php?ID=3")[2] for x in logins]
     out = together(logins, lambda x, i: post(x, 3, pages[i], "start"))
     check(one("SELECT COUNT(*) FROM v4_fights") == "1" and user(2)["energy"] == "6" and user(2)["attacking"] == "3" and sum("id='mv-strike'" in b for b in out) == len(logins),
           "eight logins starting the same fight at once: one fight, paid for once, and all of them are in it", (user(2), one("SELECT COUNT(*) FROM v4_fights")))
+    sql("UPDATE v4_fights SET pace = 0.05")            # damage follows a fighter's health, so only a slow fight is sure to outlast a run of lucky punches
     pages = [x.get("/attack.php?ID=3")[2] for x in logins]
     together(logins, lambda x, i: post(x, 3, pages[i], "turn", move="strike", slot="primary"))
     r = row()
@@ -174,7 +175,7 @@ def turns(srv, s, logins):
     check(user(2)["exp"].startswith("5000"), "logging out in a fight costs nothing either")
     sess.login("player1", "playerpass1")
     # healing in the middle does not count
-    sql("UPDATE v4_fights SET a_hp = 900, pace = 0.1")
+    sql("UPDATE v4_fights SET a_hp = 900")
     sql("UPDATE users SET hp = 1050 WHERE userid = 2")
     was = 900
     post(sess, 3, sess.get("/attack.php?ID=3")[2], "turn", move="strike", slot="primary")

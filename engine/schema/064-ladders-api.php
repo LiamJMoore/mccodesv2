@@ -2,7 +2,7 @@
 // The week's ladder: one line a player a week, in the band of levels they started the week in. And API keys: several to a player,
 // each with a name and a list of what it may read. Keys made before keep working, and may read what they could read before.
 return [
-    'CREATE TABLE IF NOT EXISTS `v4_ladder` (
+    'CREATE TABLE IF NOT EXISTS `v4_week_ladder` (
         `week` CHAR(8) NOT NULL,
         `userid` INT NOT NULL,
         `band` TINYINT UNSIGNED NOT NULL,
