@@ -1,0 +1,104 @@
+@charset "ISO-8859-1";
+/* The Back Room: one felt table under a lamp, with cards and dice drawn on it. */
+.br{--felt:#1B3A30;--felt2:#142C25;--paper:#F4EFE2;--red:#B5342E}
+.br .felt{padding:20px;border:1px solid #2C5446;border-radius:16px;background:var(--felt);color:var(--ink);box-shadow:inset 0 0 0 8px var(--felt2)}
+.br .felt h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:20px}
+.br .felt h4 b{font-size:28px}.br .felt h4 small,.br .felt small{font:500 14px var(--body);color:#C9D6CC}
+.br .outcome{margin-bottom:12px}
+
+.hand{display:flex;min-height:calc(var(--w)*1.4);--w:clamp(76px,11vw,104px)}
+.hand .card{flex:0 1 var(--w);width:var(--w);min-width:0;height:auto}
+.hand .card+.card{margin-left:8px}
+.card{display:block;aspect-ratio:100/140;overflow:visible;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.card .p{fill:var(--paper);stroke:#CFC7B2}
+.card.black{fill:#17171A;--k:#17171A}.card.red{fill:var(--red);--k:var(--red)}
+.card .f{fill:none;stroke:var(--k);stroke-width:1.5}
+.card .l{fill:none;stroke:var(--k);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.card text{font:900 24px var(--disp);text-anchor:middle}.card text.big{font-size:46px}
+.card.back .p{fill:#1C1C20;stroke:#4A4538}.card.back .f{stroke:var(--acc2)}.card.back .l{stroke:var(--acc2);stroke-width:2}
+@media (prefers-reduced-motion:no-preference){
+  .card.new{animation:deal .3s calc(var(--n)*90ms) both cubic-bezier(.2,.8,.3,1)}
+}
+@keyframes deal{from{transform:translate(120px,-110px) rotate(14deg);opacity:0}}
+
+.br .pot{display:flex;align-items:baseline;gap:8px;margin:14px 0;font:900 30px/1 var(--disp);color:var(--acc3)}
+.br-moves{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.br-note{margin:12px 0 0;color:#DCE4DA}.br-shut{margin:18px 0 0;font-weight:600}
+.br-stake{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px;padding-top:18px;border-top:1px solid #2C5446}
+.br-stake label{font-weight:600}.br-stake input{width:120px;min-height:52px;font:900 24px var(--disp)}
+.br-empty p{margin:14px 0 0}
+.br button.ghost{background:#0F201B;box-shadow:inset 0 0 0 1px #4B7565}.br button.ghost:hover{background:#16302A}
+.br-lobby button.ghost,.br-book button.ghost{background:var(--card);box-shadow:inset 0 0 0 1px var(--line2)}
+.br button.ghost:disabled{background:none;color:#9DB3A7!important}
+
+.br-odds{margin-top:26px}.br-odds h4{margin:0 0 6px}.br-odds p{margin:0 0 8px}.br-odds strong{font:900 24px/1 var(--disp);color:var(--acc3)}
+.br-odds ul{margin:0;padding-left:18px;color:var(--mute);max-width:72ch}.br-odds li{margin:4px 0}
+
+/* the machine: a cabinet, its pay card beside it */
+.br-machine{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(230px,1fr);gap:22px;align-items:start}
+.br .felt.cabinet{background:#26262B;border-color:#3F3F46;box-shadow:inset 0 0 0 8px #1A1A1E}
+.cabinet .br-stake{border-color:#3F3F46}.br .cabinet small{color:var(--mute)}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.slot{position:relative;display:block;text-align:center;font-weight:600}
+.slot .card{width:100%;height:auto}
+label.slot{cursor:pointer}
+.slot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.slot span{display:block;margin-top:8px;padding:7px 0;border-radius:var(--r2)}
+.slot .on{display:none;background:var(--acc);color:var(--on-gold)}.slot .off{color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
+.slot input:checked~.on{display:block}.slot input:checked~.off{display:none}
+.slot input:checked~.card{transform:translateY(-6px)}
+.slot input:focus-visible~span{outline:2px solid var(--acc3);outline-offset:2px}
+.br-draw button{margin-top:14px;width:100%}
+.br-pays table{width:100%;border-collapse:collapse}
+.br-pays caption{padding:0 0 8px;text-align:left;font:900 21px var(--disp)}
+.page .br-pays th,.page .br-pays td{padding:7px 8px;border-bottom:1px solid var(--line);background:none;text-align:left;font:500 15px var(--body);color:var(--ink)}
+.page .br-pays td{text-align:right;font:900 19px/1.2 var(--disp);font-variant-numeric:tabular-nums}
+.page .br-pays tr.hit th,.page .br-pays tr.hit td{background:var(--acc)!important;color:var(--on-gold)}
+.page .br-pays tr:last-child td{font:500 15px var(--body);color:var(--mute)}
+
+/* dice */
+.die{width:44px;height:44px}.die rect{fill:var(--paper);stroke:#CFC7B2;stroke-width:3}.die circle{fill:#17171A}
+.die.hid rect{fill:#0F201B;stroke:#4B7565}.die.hid path{fill:none;stroke:#7FA596;stroke-width:7;stroke-linecap:round}
+.die.match rect{stroke:var(--acc);stroke-width:9}
+.dice{display:flex;gap:8px}
+.dice .die{width:clamp(44px,8vw,58px);height:auto}
+.duel{display:grid;grid-template-columns:1fr auto;gap:16px 26px;align-items:center}
+.duel>*{grid-column:1}.duel .pot,.duel .br-note{margin:0}
+.duel .claim{grid-column:2;grid-row:1/3;min-width:190px;padding:18px;border-radius:12px;background:var(--felt2);text-align:center}
+.duel .claim p{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0;font:900 26px/1 var(--disp)}
+.duel .claim b{font-size:58px}.duel .claim .die{width:54px;height:54px}
+.br-clock{margin:0}.br-clock time{font:900 22px var(--disp);color:var(--acc3);font-variant-numeric:tabular-nums}
+.duel>form,.duel>.br-note,.duel>.br-clock,.duel>.said,.duel>.pot{grid-column:1/-1}
+.br-claim{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:16px;border-top:1px solid #2C5446}
+.br-claim select{width:80px;min-height:52px;font:900 26px var(--disp)}
+.br-claim fieldset{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}.br-claim legend{float:left;margin-right:6px}
+.br-claim fieldset label{position:relative;cursor:pointer}.br-claim .die{display:block;width:46px;height:46px;opacity:.55}
+.br-claim fieldset input{position:absolute;inset:0;margin:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.br-claim input:checked+.die{opacity:1;outline:3px solid var(--acc);outline-offset:2px;border-radius:9px}
+.br-claim input:focus-visible+.die{outline-color:#fff}
+.said{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:12px 0 0;border-top:1px solid #2C5446;color:#C9D6CC}
+.said li{display:flex;align-items:center;gap:5px}.said .die{width:20px;height:20px}
+.offer .pot{margin-top:0}.offer form{margin-top:12px}
+.br-lobby,.br-book{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:32px}
+.br-lobby{margin-top:22px}.br-lobby h4,.br-book h4{margin:0 0 10px}
+.offers{list-style:none;margin:0;padding:0}
+.offers li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.offers span{flex:1 1 120px}.offers b{font:900 22px var(--disp)}
+.br-offer,.br-limit{display:grid;gap:8px;justify-items:start}.br-offer input,.br-limit input{width:100%;box-sizing:border-box;min-height:42px}
+.br-past h4{margin-bottom:4px}.br-past ul{list-style:none;margin:0;padding:0}.br-past li{padding:5px 0}
+.br-book .sum{font-size:17px}.br-book .sum b{font:900 26px/1 var(--disp)}
+
+@media (max-width:760px){
+  .br .felt{margin:0 -6px;padding:16px 14px;box-shadow:inset 0 0 0 5px var(--felt2)}
+  .br .felt.cabinet{box-shadow:inset 0 0 0 5px #1A1A1E}
+  .br-machine,.br-lobby,.br-book{grid-template-columns:minmax(0,1fr);gap:22px}
+  .slots{gap:5px}
+  .br-moves form{flex:1}.br-moves button,.br-stake button,.br-claim button,.br-call button{width:100%;padding-inline:8px}
+  .br-stake input{flex:1}
+  .duel{grid-template-columns:minmax(0,1fr);gap:14px}
+  .duel .claim{grid-column:1;grid-row:auto;padding:10px;order:0}.duel .claim b{font-size:44px}
+  .br-claim .die{width:42px;height:42px}
+  .br-claim fieldset{flex-wrap:wrap;width:100%;justify-content:space-between}.br-claim legend{float:none;width:100%}
+  .br .tabs{gap:0}.br .tabs a{padding:10px 11px}
+  .br-book .table th:nth-child(3),.br-book .table td:nth-child(3),.br-book .table th:nth-child(4),.br-book .table td:nth-child(4){display:none}
+}

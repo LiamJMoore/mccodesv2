@@ -1,134 +1,52 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: what has happened to a player, newest first.
  */
-
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-if (!isset($_GET['delete']))
-{
-    $_GET['delete'] = 0;
-}
-$_GET['delete'] = abs((int) $_GET['delete']);
-if ($_GET['delete'] > 0)
-{
-    $d_c =
-            $db->query(
-                    "SELECT COUNT(`evUSER`)
-                     FROM `events`
-                     WHERE `evID` = {$_GET['delete']}
-                     AND `evUSER` = {$userid}");
-    if ($db->fetch_single($d_c) == 0)
-    {
-        echo '<span style="font-weight:bold;">Event doesn\'t exist</span><br />';
+const EVENTS_PAGE = 30;
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $do = in_choice('do', ['delete', 'all'], '', $_POST);
+    if (!link_token_ok() || $do === '') {
+        $said = play_expired();
+    } elseif ($do === 'delete') {
+        $n = $db->exec('DELETE FROM `events` WHERE `evID` = ? AND `evUSER` = ?', [in_int('id', 0, $_POST), $userid]);
+        $said = $n === 1 ? '' : play_outcome('info', 'Already gone', 'That event is not in your list.');
+    } else {
+        $n = $db->exec('DELETE FROM `events` WHERE `evUSER` = ?', [$userid]);
+        $said = play_outcome('info', $n > 0 ? 'Clean slate' : 'Nothing to delete', $n > 0 ? number_format($n) . ($n === 1 ? ' event' : ' events') . ' deleted. What happened still happened.' : '');
     }
-    else
-    {
-        $db->query(
-                "DELETE FROM `events`
-                 WHERE `evID` = {$_GET['delete']}
-                 AND `evUSER` = {$userid}");
-        echo '<span style="font-weight:bold;">Event Deleted</span><br />';
-    }
-    $db->free_result($d_c);
 }
-if (isset($_GET['delall']) && $_GET['delall'])
-{
-    $delall_verf = request_csrf_code('events_delall');
-    echo "
-	This will delete all your events.<br />
-	There is <b>NO</b> undo, so be sure.<br />
-	&gt; <a href='events.php?delall2=1&amp;verf={$delall_verf}'>Yes,
-		delete all my events</a><br />
-	&gt; <a href='events.php'>No, go back</a><br />
-   	";
+$total = (int)$db->value('SELECT COUNT(*) FROM `events` WHERE `evUSER` = ?', [$userid]);
+$pages = max(1, (int)ceil($total / EVENTS_PAGE));
+$page = min($pages, max(1, in_int('p', 1)));
+$list = $db->all('SELECT `evID`, `evTIME`, `evREAD`, `evTEXT` FROM `events` WHERE `evUSER` = ? ORDER BY `evID` DESC LIMIT ' . EVENTS_PAGE . ' OFFSET ' . ($page - 1) * EVENTS_PAGE, [$userid]);
+if ((int)$ir['new_events'] > 0 || in_array(0, array_map('intval', array_column($list, 'evREAD')), true)) {
+    $db->exec('UPDATE `events` SET `evREAD` = 1 WHERE `evUSER` = ? AND `evREAD` = 0', [$userid]);
+    $db->exec('UPDATE `users` SET `new_events` = 0 WHERE `userid` = ?', [$userid]);
+}
+echo "<h3>Events</h3>{$said}";
+if (!$list) {
+    echo talk_empty('bell', 'Nothing has happened to you', "Give it time, or <a href='criminal.php'>go and cause something</a>.");
     $h->endpage();
     exit;
 }
-if (isset($_GET['delall2']) && $_GET['delall2'])
-{
-    if (!isset($_GET['verf'])
-            || !verify_csrf_code('events_delall', stripslashes($_GET['verf'])))
-    {
-        echo '<h3>Error</h3><hr />
-    This action has been blocked for your security.<br />
-    You should submit this action fast,
-    	to ensure that it is really you doing it.<br />
-    &gt; <a href="events.php?delall=1">Try Again</a>';
-        $h->endpage();
-        exit;
+echo "<div class='ev-top'><p class='quiet'>" . number_format($total) . ($total === 1 ? ' event' : ' events') . "</p><details id='ev-all'" . (isset($_GET['delall']) ? ' open' : '') . "><summary>Delete them all</summary>"
+    . talk_form('events.php', "<span>There is no undo.</span><button name='do' value='all' class='danger'>Delete every event</button>") . '</details></div>';
+$day = '';
+foreach ($list as $r) {
+    $on = date('Y-m-d', (int)$r['evTIME']);
+    if ($on !== $day) {
+        echo ($day === '' ? '' : '</ol>') . '<h4>' . ($on === date('Y-m-d') ? 'Today' : ($on === date('Y-m-d', time() - 86400) ? 'Yesterday' : date('l j F' . (substr($on, 0, 4) === date('Y') ? '' : ' Y'), (int)$r['evTIME']))) . "</h4><ol class='events'>";
+        $day = $on;
     }
-    $am =
-            $db->fetch_single(
-                    $db->query(
-                            "SELECT COUNT(`evID`)
-                             FROM `events`
-                             WHERE `evUSER` = $userid"));
-    if ($am == 0)
-    {
-        echo 'You have no events to delete.<br />
-        	  &gt; <a href="events.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->query("DELETE FROM `events`
-    			WHERE `evUSER` = $userid");
-    echo "
-All <b>{$am}</b> events you had were deleted.<br />
-<br />&gt; <a href='events.php'>Go Back</a>
-   ";
-    $h->endpage();
-    exit;
+    // an event names the player it is about with a link to them: put their face beside it. The text is the game's own HTML (see event_add).
+    $who = preg_match('/viewuser\.php\?u=(\d+)/', (string)$r['evTEXT'], $m) && (int)$m[1] !== $userid ? (int)$m[1] : 0;
+    echo '<li' . ((int)$r['evREAD'] === 0 ? " class='new'" : '') . '>' . ($who > 0 ? art_face_img($who, 36) : "<span class='face ev-ic'>" . ui_icon('bell', 18) . '</span>') . "<div>{$r['evTEXT']}<small>" . talk_when((int)$r['evTIME']) . ((int)$r['evREAD'] === 0 ? " <span class='tag gold'>New</span>" : '') . '</small></div>'
+        . talk_form("events.php?p={$page}", "<button name='do' value='delete' class='linkish' aria-label='Delete this event'>Delete</button>", ['id' => $r['evID']]) . '</li>';
 }
-echo "
-<b>Latest 10 events</b>
-<hr />
-&gt; <a href='events.php?delall=1'>Delete All Events</a>
-<hr />
-   ";
-$q =
-        $db->query(
-                "SELECT `evTIME`, `evREAD`, `evTEXT`, `evID`
-                FROM `events`
-                WHERE `evUSER` = $userid
-        		ORDER BY `evTIME` DESC
-        		LIMIT 10");
-echo "
-<table width=75% cellspacing=1 class='table'>
-		<tr style='background:gray;'>
-	<th>Time</th>
-	<th>Event</th>
-	<th>Links</th>
-		</tr>
-   ";
-while ($r = $db->fetch_row($q))
-{
-    echo '<tr>
-			<td>' . date('F j Y, g:i:s a', (int)$r['evTIME']);
-    if (!$r['evREAD'])
-    {
-        echo '<br /><b>New!</b>';
-    }
-    echo "	</td>
-			<td>{$r['evTEXT']}</td>
-			<td><a href='events.php?delete={$r['evID']}'>Delete</a></td>
-		</tr>";
-}
-echo '</table>';
-$db->free_result($q);
-if ($ir['new_events'] > 0)
-{
-    $db->query(
-            "UPDATE `events`
-    		 SET `evREAD` = 1
-    		 WHERE `evUSER` = $userid");
-    $db->query(
-            "UPDATE `users`
-    		 SET `new_events` = 0
-    		 WHERE `userid` = $userid");
-}
+echo '</ol>' . talk_pager($page, $pages, fn (int $n): string => "events.php?p={$n}");
 $h->endpage();

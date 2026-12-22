@@ -1,24 +1,47 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: fame and reputation.
+ * LMCodes: fame. The front of a theatre: the three best known names over the door, the rest on the bill.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 $f = fame_of($userid);
 $next = fame_next($f['total']);
-echo "<h3>Fame</h3><p>Fame is how well known you are. It comes from what you do, cannot be bought or sent, and buys nothing: it is for showing off.</p>
-<div class='season-head'><div><small>Your fame</small><b>" . number_format($f['total']) . '</b></div><div><small>Reputation</small><b>' . e(fame_reputation($f['total'])) . '</b></div><div><small>Next</small><b>'
-    . ($next === null ? 'At the top' : e($next['name']) . ' in ' . number_format($next['need'])) . "</b></div></div>
-<table width='100%' cellspacing='1' class='table'><tr><th>From</th><th>You have</th><th>Fame each</th><th>Fame</th></tr>";
-foreach ($f['parts'] as [$label, $n, $each, $fame]) {
-    echo '<tr><td>' . e($label) . '</td><td>' . number_format($n) . "</td><td>{$each}</td><td>" . number_format($fame) . '</td></tr>';
-}
-echo "</table><h4>The most famous</h4><table width='100%' cellspacing='1' class='table'><tr><th>#</th><th>Player</th><th>Level</th><th>Fame</th><th>Reputation</th></tr>";
+$now = fame_reputation($f['total']);
 $top = fame_top(20);
-foreach ($top as $i => $t) {
-    echo '<tr' . ((int)$t['userid'] === $userid ? " class='me'" : '') . '><td>' . ($i + 1) . "</td><td><a href='viewuser.php?u={$t['userid']}'>" . e((string)$t['username']) . "</a></td><td>{$t['level']}</td><td>" . number_format((int)$t['fame'])
-        . '</td><td>' . e(fame_reputation((int)$t['fame'])) . '</td></tr>';
+people_prime(array_column($top, 'userid'));
+echo "<h3>Fame</h3><p class='lede'>How well known you are. It comes from what you do. It cannot be bought or sent, and it buys nothing.</p>";
+if ($top) {
+    echo "<section class='house'><ol class='stars s" . min(3, count($top)) . "'>";
+    foreach (array_slice($top, 0, 3) as $i => $t) {
+        echo "<li class='p" . ($i + 1) . "'><a href='viewuser.php?u={$t['userid']}'><span class='frame'>" . art_face_img((int)$t['userid'], $i === 0 ? 132 : 100) . "</span><b>" . people_name((int)$t['userid'], (string)$t['username']) . '</b><span>' . e(fame_reputation((int)$t['fame'])) . '</span></a><i class="block"><em>' . ($i + 1) . '</em>' . number_format((int)$t['fame']) . ' fame</i></li>';
+    }
+    echo '</ol></section>';
 }
-echo ($top ? '' : "<tr><td colspan='5'>Nobody is famous yet.</td></tr>") . '</table>';
+// where you stand: every reputation there is, with you marked against it
+echo "<section class='you'><div class='yours'><p>Your fame</p><b>" . number_format($f['total']) . '</b><span>' . e($now) . "</span></div><ol class='rungs'>";
+$names = array_keys(MCC_REPUTATIONS);
+foreach ($names as $i => $at) {
+    $to = $names[$i + 1] ?? null;
+    $part = $to === null ? ($f['total'] >= $at ? 100 : 0) : max(0, min(100, (int)floor(($f['total'] - $at) / ($to - $at) * 100)));
+    echo '<li' . (MCC_REPUTATIONS[$at] === $now ? " class='on' aria-current='true'" : ($f['total'] >= $at ? " class='was'" : '')) . '><b>' . e(MCC_REPUTATIONS[$at]) . "</b><i class='bar'><i style='--v:{$part}%'></i></i><small>" . ($at === 0 ? 'Everybody starts here' : number_format($at)) . '</small></li>';
+}
+echo '</ol><p class="next">' . ($next === null ? 'There is nothing above you.' : e($next['name']) . ' is ' . number_format($next['need']) . ' away.') . "</p></section>
+<div class='bill'><section><h4>Where yours comes from</h4><ul class='from'>";
+usort($f['parts'], fn (array $a, array $b): int => $b[3] <=> $a[3]);
+$most = max(1, $f['parts'][0][3]);
+foreach ($f['parts'] as [$label, $n, $each, $fame]) {
+    echo '<li><span>' . e($label) . ' <small>' . number_format($n) . " at {$each} each</small></span><b>" . number_format($fame) . "</b><i class='bar'><i style='--v:" . (int)round($fame / $most * 100) . "%'></i></i></li>";
+}
+echo '</ul></section><section><h4>The most famous</h4>';
+if (count($top) > 3) {
+    echo "<ol class='people' start='4'>";
+    foreach (array_slice($top, 3) as $i => $t) {
+        echo people_row($t, e(fame_reputation((int)$t['fame'])) . ', level ' . (int)$t['level'], '<b>' . number_format((int)$t['fame']) . '</b>', "<b class='num'>" . ($i + 4) . '</b>', (int)$t['userid'] === $userid);
+    }
+    echo '</ol>';
+} else {
+    echo $top ? "<p class='quiet'>Everybody anybody has heard of is up there already. There is room on the bill.</p>" : talk_empty('star', 'Nobody is famous yet', "A few <a href='criminal.php'>crimes</a> would put you at the top of the bill.");
+}
+echo '</section></div>';
 $h->endpage();

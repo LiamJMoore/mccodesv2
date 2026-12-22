@@ -1,0 +1,560 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: a resident's day. Each turn is one thing done, through the function a player's page would call: a shift at
+ * work, training, a train, a deal, a fight. Also what they remember of players, and the small jobs they hand out.
+ *
+ * Money: they are paid for shifts and spend it on stock and living; what is over resident_pocket() is gone. Jobs pay
+ * players MCC_RESIDENT_JOB_PAY percent of an ordinary day (phone_day), one job a day: about $650 at level 5, $2,800 at
+ * level 20, $8,400 at level 50, plus the shop price of what was fetched. A race with one of them is for at most
+ * resident_race_most(), one a day.
+ */
+const MCC_RESIDENT_FAIR_LEVEL = 5;         // they do not attack anybody below this level...
+const MCC_RESIDENT_FAIR_DAYS = 3;          // ...or who joined less than this many days ago...
+const MCC_RESIDENT_FAIR_SEEN = 7200;       // ...or has not been about for this many seconds...
+const MCC_RESIDENT_FAIR_ODDS = [0.6, 1.5]; // ...or where it is not near an even fight (see fight_read)...
+const MCC_RESIDENT_REST = 48 * 3600;       // ...or whom any resident has attacked in the last two days...
+const MCC_RESIDENT_REST_REVENGE = 24 * 3600;     // ...one if it is somebody they hurt who comes for them
+const MCC_RESIDENT_REVENGE = [86400, 4 * 86400]; // how long a grudge is nursed
+const MCC_RESIDENT_LESSONS = 2;            // wins against residents that teach a player in full in a day; the rest are worth a tenth
+const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
+const MCC_RESIDENT_JOB_HOURS = 24;
+const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next
+
+/**
+ * One turn, as one piece of work: written to the disk once, and undone whole if anything in it goes wrong. It never waits
+ * for a row somebody else holds (resident_quietly), so holding its own to the end cannot leave two requests waiting for
+ * each other. A turn that failed is put off like any other, so it does not come straight back.
+ */
+function resident_turn(int $id): void
+{
+    global $db;
+    try {
+        $db->transaction(fn () => resident_live($id));
+    } catch (Throwable $e) {
+        $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [time() + random_int(...MCC_RESIDENT_TURN), $id]);
+        throw $e;
+    }
+}
+
+function resident_live(int $id): void
+{
+    global $db;
+    $now = time();
+    $r = $db->row('SELECT * FROM `v4_residents` WHERE `userid` = ? AND `state` = 1', [$id]);
+    $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]);
+    if ($r === null || $u === null) {
+        return;
+    }
+    $awake = resident_awake((int)$r['starts'], $now);
+    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + random_int(...MCC_RESIDENT_TURN) * ($awake ? 1 : 2), $id]);
+    resident_as($u, function () use ($db, $r, $u, $id, $now, $awake): void {
+        if ((int)$u['new_events'] > 0) {
+            resident_remember($r, $u);
+        }
+        $trip = $db->row('SELECT `arrives` FROM `v3_travel` WHERE `userid` = ?', [$id]);
+        if ($trip !== null) {
+            travel_arrive($id, $now);
+            return;
+        }
+        if ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0) {
+            return;
+        }
+        if (!$awake) {
+            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 200', [$id, $now - 7 * 86400]);
+            resident_did($id, 'rest');
+            return;
+        }
+        if ((int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
+            resident_level($u);
+        }
+        $marks = resident_settings()['marks'];
+        $gang = (int)$u['gang'] > 0 ? $db->row('SELECT `x`.*, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [(int)$u['gang']]) : null;
+        if ($gang !== null && (int)$gang['gangPRESIDENT'] === $id && random_int(1, 2) === 1 && resident_gang_turn($gang, $u)) {
+            resident_did($id, 'gang');
+            return;
+        }
+        if (resident_grudge($r, $u, $marks) || resident_duels($id, $u)) {
+            return;
+        }
+        $w = resident_words()['trades'][$r['trade']][2] ?? [];
+        $does = ['work' => 1 + ($w['work'] ?? 0), 'train' => 2, 'market' => 2 + ($w['market'] ?? 0), 'auction' => $w['auction'] ?? 0, 'stocks' => $w['stocks'] ?? 0, 'street' => 1 + ($w['street'] ?? 0), 'travel' => $w['travel'] ?? 1];
+        for ($try = 0; $try < 2; $try++) {
+            $n = random_int(1, array_sum($does));
+            foreach ($does as $what => $odds) {
+                if (($n -= $odds) <= 0) {
+                    break;
+                }
+            }
+            $did = match ($what) {
+                'work' => resident_shift($u),
+                'train' => resident_train($r, $u),
+                'market' => resident_market($u, $marks),
+                'auction' => resident_auction($u),
+                'stocks' => resident_stocks($u),
+                'street' => resident_street($r, $u, $marks),
+                'travel' => resident_journey($r, $u),
+            };
+            if ($did) {
+                resident_did($id, $what);
+                return;
+            }
+            $does[$what] = 0;
+        }
+        resident_shift($u);
+        resident_did($id, 'work');
+    });
+}
+
+/** What they were last seen doing, and a step nearer to what they want, if that was it. */
+function resident_did(int $id, string $what): void
+{
+    global $db;
+    $db->exec('UPDATE `v4_residents` SET `doing` = ?, `did_at` = ? WHERE `userid` = ?', [$what, time(), $id]);
+    $for = ['work' => 'job', 'train' => 'iron', 'travel' => 'world', 'auction' => 'lots', 'stocks' => 'fat'][$what] ?? '';
+    if ($for !== '') {
+        resident_got($id, $for);
+    }
+}
+
+/** Count towards an ambition. When it is reached the city hears of it, and they find something else to want. */
+function resident_got(int $id, string $ambition): void
+{
+    global $db;
+    if ($db->exec('UPDATE `v4_residents` SET `got` = `got` + 1 WHERE `userid` = ? AND `ambition` = ?', [$id, $ambition]) !== 1 || $db->value('SELECT 1 FROM `v4_residents` WHERE `userid` = ? AND `got` >= `goal`', [$id]) === null) {
+        return;
+    }
+    $all = resident_words()['ambitions'];
+    $next = array_values(array_diff(array_keys($all), [$ambition]))[random_int(0, count($all) - 2)];
+    $db->exec('UPDATE `v4_residents` SET `ambition` = ?, `goal` = ?, `got` = 0 WHERE `userid` = ?', [$next, random_int($all[$next][2], $all[$next][3]), $id]);
+    $said = ['shop' => 'has their name over a shop at last', 'name' => 'is known for their fists, as they always wanted', 'world' => 'has been to the end of every line and come back', 'fat' => 'says the dividends will do, from now on', 'job' => 'got the foreman\'s job, and the chair',
+        'iron' => 'lifted the anvil outside the smithy', 'lots' => 'was nodded at by the man with the hammer'];
+    wire_post('event', $id, $said[$ambition]);
+}
+
+/** A line on the Wire, if residents have not had one lately: the front page belongs to players. */
+function resident_news(string $kind, int $id, string $text, int $city = 0): void
+{
+    global $db;
+    $s = resident_settings();
+    if (($s['marks']['news'] ?? 0) < time() - MCC_RESIDENT_LINES) {
+        $s['marks']['news'] = time();
+        resident_marks_keep($s['marks']);
+        wire_post($kind, $id, $text, $city);
+    }
+}
+
+function resident_exp_need(int $level): int
+{
+    return (int)(($level + 1) ** 3 * 2.2);
+}
+
+/** Up a level, on the terms check_level() gives players. */
+function resident_level(array $u): void
+{
+    global $db;
+    $need = resident_exp_need((int)$u['level']);
+    $db->exec('UPDATE `users` SET `level` = `level` + 1, `exp` = `exp` - ?, `energy` = `energy` + 2, `brave` = `brave` + 2, `maxenergy` = `maxenergy` + 2, `maxbrave` = `maxbrave` + 2, `hp` = `hp` + 50, `maxhp` = `maxhp` + 50 WHERE `userid` = ? AND `level` = ? AND `exp` >= ?',
+        [$need, (int)$u['userid'], (int)$u['level'], $need]);
+}
+
+/** A shift: the pay, a little experience, and what living costs. */
+function resident_shift(array $u): bool
+{
+    global $db;
+    [$id, $level] = [(int)$u['userid'], (int)$u['level']];
+    $db->transaction(function () use ($db, $id, $level): void {
+        $has = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0);
+        $pay = (int)round(resident_pocket($level) / 6) - max(0, $has - resident_pocket($level));       // over the top of their pocket: spent
+        resident_pay($id, $pay, $pay > 0 ? 'wages' : 'living');
+        $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [round(resident_exp_need($level) / 250, 2), $id]);
+    });
+    return true;
+}
+
+/** At the gym, until they are as strong as people of their level are; after that they only keep warm. */
+function resident_train(array $r, array $u): bool
+{
+    global $db;
+    $id = (int)$u['userid'];
+    $s = $db->row('SELECT `strength`, `agility`, `guard` FROM `userstats` WHERE `userid` = ?', [$id]);
+    $likes = resident_words()['tempers'][$r['temper']][2] ?? 'strength';
+    $stat = random_int(1, 2) === 1 ? $likes : ['strength', 'agility', 'guard'][random_int(0, 2)];
+    $times = min((int)$u['energy'] - fight_cost($u), 12);
+    return $s !== null && $times > 0 && (float)$s[$stat] < resident_stat((int)$u['level']) * ($stat === $likes ? 1.2 : 1) && gym_train($id, $stat, $times) !== null;
+}
+
+/** Off somewhere by the monorail, home again more often than not. */
+function resident_journey(array $r, array $u): bool
+{
+    global $db;
+    [$at, $home] = [(int)$u['location'], (int)$r['home']];
+    $to = $at !== $home && random_int(1, 3) > 1 ? $home : (int)$db->value('SELECT `cityid` FROM `cities` WHERE `cityminlevel` <= ? AND `cityid` <> ? ORDER BY RAND() LIMIT 1', [(int)$u['level'], $at], 0);
+    return $to > 0 && random_int(1, 2) === 1 && travel_start((int)$u['userid'], $to) === null;
+}
+
+/* ---- fights ---- */
+
+/** Out looking for trouble: with their rival, somebody else's, or, now and then, a player who can take it. */
+function resident_street(array $r, array $u, array $marks): bool
+{
+    global $db;
+    $id = (int)$u['userid'];
+    if ((int)$u['hp'] < (int)$u['maxhp'] * 0.6 || (int)$u['energy'] < (int)$u['maxenergy'] * MCC_FIGHT_ENERGY) {
+        return false;
+    }
+    if (random_int(1, 100) <= (resident_words()['tempers'][$r['temper']][3] ?? 0)) {
+        $level = (int)$u['level'];
+        $them = (int)$db->value('SELECT `u`.`userid` FROM `users` AS `u` WHERE ' . MCC_RESIDENT_FAIR_SQL . ' AND `u`.`location` = ? AND `u`.`level` BETWEEN ? AND ?
+            AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`userid` = `u`.`userid` AND `b`.`hit` > ?) AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `f` WHERE `f`.`userid` = `u`.`userid` AND `f`.`resident` = ? AND `f`.`standing` > 0) ORDER BY RAND() LIMIT 1',
+            [...resident_fair_bounds(), (int)$u['location'], (int)floor($level * 0.8), (int)ceil($level * 1.3), time() - MCC_RESIDENT_REST, $id], 0);
+        if ($them > 0) {
+            return resident_fight($id, $them, 'leave') !== '';
+        }
+    }
+    $them = (int)$db->value('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? AND `u`.`userid` <> ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?)
+        ORDER BY `u`.`userid` = ? DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?) LIMIT 1', [(int)$u['location'], $id, (int)$u['gang'], (int)$r['rival'], (int)$u['level']], 0);
+    return $them > 0 && resident_fight($id, $them, ['leave', 'leave', 'hospitalise'][random_int(0, 2)]) !== '';
+}
+
+/** Players a resident may attack at all. The values are resident_fair_bounds(). */
+const MCC_RESIDENT_FAIR_SQL = '`u`.`user_level` <> 0 AND `u`.`laston` > ? AND `u`.`signedup` < ? AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`fedjail` = 0 AND `u`.`hp` >= `u`.`maxhp` * 0.6';
+
+function resident_fair_bounds(): array
+{
+    return [time() - MCC_RESIDENT_FAIR_SEEN, time() - MCC_RESIDENT_FAIR_DAYS * 86400, MCC_RESIDENT_FAIR_LEVEL];
+}
+
+/** Somebody they mean to have a word with, if the time has come and it can be done fairly. */
+function resident_grudge(array $r, array $u, array $marks): bool
+{
+    global $db;
+    $id = (int)$u['userid'];
+    $b = $db->row('SELECT `userid`, `revenge`, `note` FROM `v4_resident_bonds` WHERE `resident` = ? AND `revenge` BETWEEN 1 AND ? ORDER BY `revenge` LIMIT 1', [$id, time()]);
+    if ($b === null || (int)$u['energy'] < (int)$u['maxenergy'] * MCC_FIGHT_ENERGY || (int)$u['hp'] < (int)$u['maxhp'] * 0.6) {
+        return false;
+    }
+    $them = (int)$b['userid'];
+    if ((int)$b['revenge'] < time() - 7 * 86400) {                   // a week of looking is enough
+        $db->exec('UPDATE `v4_resident_bonds` SET `revenge` = 0 WHERE `resident` = ? AND `userid` = ?', [$id, $them]);
+        return false;
+    }
+    $p = $db->row('SELECT `u`.`location` FROM `users` AS `u` WHERE ' . MCC_RESIDENT_FAIR_SQL . ' AND `u`.`userid` = ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`userid` = `u`.`userid` AND `b`.`hit` > ?)',
+        [...resident_fair_bounds(), $them, time() - MCC_RESIDENT_REST_REVENGE]);
+    if ($p === null) {
+        return false;
+    }
+    if ((int)$p['location'] !== (int)$u['location']) {
+        return travel_start($id, (int)$p['location']) === null;
+    }
+    if (resident_fight($id, $them, $b['note'] === 'mugged' ? 'mug' : 'leave') === '') {
+        return false;
+    }
+    resident_did($id, 'street');
+    return true;
+}
+
+/**
+ * A whole fight at once: the attacker is a resident, and nobody is waiting to choose a move. The rules, the locks and
+ * the endings are the ones every fight has (engine/mods/Fight.php, engine/Combat.php). Returns 'won', 'lost', 'drawn', or
+ * '' if it never began.
+ */
+function resident_fight(int $id, int $target, string $how): string
+{
+    global $db;
+    return $db->transaction(function () use ($db, $id, $target, $how): string {
+        $two = fight_fighters([$id, $target], true);
+        [$me, $them] = [$two[$id] ?? null, $two[$target] ?? null];
+        if ($me === null || $them === null || fight_refusal($me, $them) !== null) {
+            return '';
+        }
+        $player = (int)$them['user_level'] !== 0;
+        if ($player) {
+            $odds = ((int)$me['hp'] / fight_worth($them['kit'], $me['kit'])) / max(0.0001, (int)$them['hp'] / fight_worth($me['kit'], $them['kit']));
+            if ($odds < MCC_RESIDENT_FAIR_ODDS[0] || $odds > MCC_RESIDENT_FAIR_ODDS[1] || $db->value("SELECT 1 FROM `v4_fights` WHERE `attacker` = ? AND `state` IN ('on', 'won') LIMIT 1", [$target]) !== null) {
+                return '';                  // not a fair one, or they have their hands full
+            }
+        }
+        if (!bar_spend($id, 'energy', fight_cost($me))) {
+            return '';
+        }
+        $f = ['id' => 0, 'attacker' => $id, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0, 'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0,
+            'tell' => '', 'slot' => '', 'pace' => fight_pace($me['kit'], $them['kit']), 'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => []];
+        $f['tell'] = fight_policy($f);
+        $slot = fight_best_slot($me['kit'], $them['kit']);
+        while ($f['state'] === 'on' && $f['turn'] < 40) {
+            $n = random_int(1, 100);
+            $f = fight_round($f, $f['tell'] === 'heavy' && $n <= 45 ? 'guard' : ($n <= 60 ? 'strike' : ($n <= 80 ? 'heavy' : 'aim')), $slot);
+        }
+        $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['a_hp'], $id]);
+        $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['d_hp'], $target]);
+        $out = $f['state'] === 'on' ? 'drawn' : $f['state'];
+        if ($out === 'won') {
+            $did = fight_win($GLOBALS['ir'], $target, $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
+            if ($did !== null && $did['stole'] > 0) {
+                resident_book('mugged', -$did['stole']);
+            }
+        } else {
+            fight_lose($f, $me, $them);
+        }
+        if ($out === 'won' || $out === 'lost') {
+            [$w, $l] = $out === 'won' ? [$id, $target] : [$target, $id];
+            $db->exec('UPDATE `v4_residents` SET `wins` = `wins` + (`userid` = ?), `losses` = `losses` + (`userid` = ?) WHERE `userid` IN (?, ?)', [$w, $l, $id, $target]);
+            resident_got($w, 'name');
+        }
+        if ($player) {
+            resident_book('attacks');
+            resident_bond($id, $target, $out === 'won' ? 1 : -1, $out === 'won' ? 'gotback' : 'missed', ['hit' => time(), 'revenge' => 0]);
+        } else {
+            resident_book('fights');
+            resident_news('fight', $out === 'won' ? $id : $target, 'got the better of ' . ($out === 'won' ? $them : $me)['username'], (int)$me['location']);
+        }
+        return $out;
+    });
+}
+
+/** Whether another win against this resident is worth less to a player: after a few in a day, or the same one again. For fight_win(). */
+function resident_taught(int $player, int $loser): bool
+{
+    global $db;
+    $r = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`a`.`attacked` = ?), 0) AS `same` FROM `attacklogs` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`attacked` WHERE `a`.`attacker` = ? AND `a`.`result` = 'won' AND `a`.`time` > ?", [$loser, $player, time() - 86400]);
+    return (int)$r['n'] >= MCC_RESIDENT_LESSONS || (int)$r['same'] > 0;
+}
+
+/* ---- memory ---- */
+
+/** Move what a resident thinks of a player, and what they remember it for. $more: other columns to set. */
+function resident_bond(int $id, int $player, int $by, string $note, array $more = []): void
+{
+    global $db;
+    $now = time();
+    $db->run('INSERT INTO `v4_resident_bonds` (`resident`, `userid`, `standing`, `note`, `hit`, `revenge`, `at`) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `standing` = GREATEST(-10, LEAST(10, `standing` + VALUES(`standing`))), `note` = VALUES(`note`), `at` = VALUES(`at`)' . (isset($more['hit']) ? ', `hit` = VALUES(`hit`)' : '') . (isset($more['revenge']) ? ', `revenge` = VALUES(`revenge`)' : ''),
+        [$id, $player, $by, $note, $more['hit'] ?? 0, $more['revenge'] ?? 0, $now]);
+}
+
+/**
+ * Read what has happened to them since their last turn, in the same lines a player reads on the events page, and take it
+ * personally. So nothing else in the game has to tell a resident anything.
+ */
+function resident_remember(array $r, array $u): void
+{
+    global $db;
+    $id = (int)$u['userid'];
+    $rows = $db->all('SELECT `evID`, `evTEXT` FROM `events` WHERE `evUSER` = ? ORDER BY `evID` LIMIT 30', [$id]);
+    $odds = resident_words()['tempers'][$r['temper']][4] ?? 0;
+    foreach ($rows as $e) {
+        $text = (string)$e['evTEXT'];
+        if (!preg_match('/viewuser\.php\?u=(\d+)["\'][^>]*>([^<]*)</', $text, $m) || resident_named(html_entity_decode($m[2], ENT_QUOTES, 'ISO-8859-1'))) {
+            continue;
+        }
+        $who = (int)$m[1];
+        [$by, $note] = match (true) {
+            str_contains($text, 'mugged you') => [-3, 'mugged'],
+            str_contains($text, 'beat you up') => [-3, 'beat'],
+            str_contains($text, 'left you lying') => [-2, 'beat'],
+            str_contains($text, 'attacked you and lost') => [-1, 'held'],
+            str_contains($text, 'bought your') => [0, 'bought'],
+            str_contains($text, 'caught trying') => [1, 'freed'],
+            str_contains($text, 'bust') || str_contains($text, 'bail') => [3, 'freed'],
+            str_contains($text, 'bought you') || str_contains($text, 'You received') => [1, 'gift'],
+            default => [0, ''],
+        };
+        if ($note === '') {
+            continue;
+        }
+        $hurt = in_array($note, ['mugged', 'beat'], true);
+        resident_bond($id, $who, $by, $note, $hurt ? ['revenge' => random_int(1, 100) <= $odds ? time() + random_int(...MCC_RESIDENT_REVENGE) : 0] : []);
+        if ($hurt) {
+            $db->exec('UPDATE `v4_resident_bonds` SET `beaten` = `beaten` + 1 WHERE `resident` = ? AND `userid` = ?', [$id, $who]);
+            $db->exec('UPDATE `v4_residents` SET `losses` = `losses` + 1 WHERE `userid` = ?', [$id]);
+        }
+    }
+    if ($rows) {
+        $db->exec('DELETE FROM `events` WHERE `evUSER` = ? AND `evID` <= ?', [$id, (int)end($rows)['evID']]);
+    }
+    $db->exec('UPDATE `users` SET `new_events` = 0 WHERE `userid` = ?', [$id]);
+}
+
+/** What this resident is to this player: the bond's row, or a blank one. */
+function resident_bond_of(int $id, int $player): array
+{
+    global $db;
+    return $db->row('SELECT * FROM `v4_resident_bonds` WHERE `resident` = ? AND `userid` = ?', [$id, $player]) ?? ['resident' => $id, 'userid' => $player, 'standing' => 0, 'note' => '', 'beaten' => 0, 'revenge' => 0, 'hit' => 0, 'at' => 0];
+}
+
+/* ---- races ---- */
+
+/** One in three has a car. Better ones for higher levels, never one of the best. */
+function resident_car(int $id, int $level): void
+{
+    global $db;
+    $class = 1;
+    foreach (MCC_MOTORS_CLASS_LEVEL as $c => $from) {
+        $class = $level >= $from ? $c : $class;
+    }
+    $class = max(1, $class - random_int(0, 1));
+    $models = array_keys(array_filter(MCC_MOTORS_MODELS, fn (array $m): bool => $m[1] === $class));
+    motors_garage($id);
+    $db->insert('v4_motor_cars', ['userid' => $id, 'model' => $models[random_int(0, count($models) - 1)], 'paint' => array_rand(MCC_MOTORS_PAINTS), 'trim' => array_rand(MCC_MOTORS_TRIMS), 'cond' => random_int(60, 95), 'taken' => time()]);
+}
+
+/** The most they race a player for. */
+function resident_race_most(int $level): int
+{
+    return 150 + 40 * $level;
+}
+
+/** Answer a challenge to race: yes if the stake is small and it is the first from that player today, or else no. */
+function resident_duels(int $id, array $u): bool
+{
+    global $db;
+    $d = $db->row("SELECT `d`.*, `u`.`level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = ? AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 1", [$id]);
+    if ($d === null) {
+        return false;
+    }
+    $car = $db->row('SELECT `id`, `cond` FROM `v4_motor_cars` WHERE `userid` = ? AND `duel` = 0 ORDER BY `cond` DESC LIMIT 1', [$id]);
+    if ($car !== null && (int)$car['cond'] < 50) {
+        $db->exec('UPDATE `v4_motor_cars` SET `cond` = 85 WHERE `id` = ?', [$car['id']]);
+    }
+    $before = (int)$db->value("SELECT COUNT(*) FROM `v4_motor_duels` AS `d` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `d`.`to_user` WHERE `d`.`from_user` = ? AND `d`.`status` = 'done' AND `d`.`closed` > ?", [(int)$d['from_user'], time() - 86400]);
+    $yes = $car !== null && $before === 0 && (int)$d['stake'] <= resident_race_most((int)$d['level']) && (int)$d['stake'] <= (int)$u['money'];
+    if ($yes && is_array($did = motors_accept($id, (int)$d['id'], (int)$car['id'], array_rand(MCC_MOTORS_PLANS)))) {
+        resident_book('races', $did['winner'] === (int)$d['from_user'] ? (int)$d['stake'] : 0);
+        resident_bond($id, (int)$d['from_user'], 1, 'raced');
+    } else {
+        motors_decline($id, (int)$d['id']);
+    }
+    resident_did($id, 'race');
+    return true;
+}
+
+/* ---- a small job for a player ---- */
+
+/** What this resident would ask of this player today, or null. The same answer all day, so asking again changes nothing. */
+function resident_offer(array $r, array $u, array $me): ?array
+{
+    global $db;
+    [$id, $level] = [(int)$r['userid'], (int)$me['level']];
+    $n = hexdec(substr(hash('sha256', date('Y-m-d') . "/{$id}/" . (int)$me['userid']), 0, 7));
+    if ((int)$r['state'] !== 1 || (int)resident_bond_of($id, (int)$me['userid'])['standing'] < -2) {
+        return null;
+    }
+    $pay = (int)round(phone_day($level) * MCC_RESIDENT_JOB_PAY / 100 / 5) * 5;
+    $kind = ['fetch', 'settle', 'carry', 'fetch'][$n % 4];
+    $lines = resident_words()['jobs'];
+    if ($kind === 'settle') {
+        $them = $db->row('SELECT `r`.`userid`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1', [(int)$r['rival']]);
+        if ($them !== null && (int)$them['level'] <= $level * 1.15 + 1) {
+            return ['kind' => 'settle', 'ref' => (int)$them['userid'], 'qty' => 1, 'pay' => $pay, 'what' => resident_plain($them['username']), 'said' => $lines['settle'][$n % 3]];
+        }
+    }
+    if ($kind === 'carry') {
+        $to = $db->all('SELECT `cityid`, `cityname` FROM `cities` WHERE `cityminlevel` <= ? AND `cityid` <> ? ORDER BY `cityid`', [$level, (int)$u['location']]);
+        if ($to) {
+            $c = $to[$n % count($to)];
+            return ['kind' => 'carry', 'ref' => (int)$c['cityid'], 'qty' => 1, 'pay' => $pay + ($level > 2 ? MCC_TRAVEL_FARE : 0), 'what' => text_from_html($c['cityname']), 'said' => $lines['carry'][$n % 3]];
+        }
+    }
+    $goods = $db->all('SELECT `p`.`item`, `p`.`cost`, `i`.`itmname` FROM `v4_resident_prices` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` WHERE `i`.`itmbuyable` = 1 AND `p`.`cost` BETWEEN 1 AND ? ORDER BY `p`.`cost` DESC, `p`.`item` LIMIT 25', [40 + $level * 60]);
+    if (!$goods) {
+        return null;
+    }
+    $g = $goods[$n % count($goods)];
+    $qty = 1 + $n % 3;
+    return ['kind' => 'fetch', 'ref' => (int)$g['item'], 'qty' => $qty, 'pay' => $pay + $qty * (int)$g['cost'], 'what' => $qty === 1 ? "one {$g['itmname']}" : ['', '', 'two', 'three'][$qty] . " of {$g['itmname']}", 'said' => $lines['fetch'][$n % 3]];
+}
+
+/** Say yes. One job a day, whoever it is from: the table's key sees to that however many times it is sent. Null when taken, or why not. */
+function resident_job_take(array $me, int $id): ?string
+{
+    global $db;
+    $r = $db->row('SELECT `r`.*, `u`.`location` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1', [$id]);
+    $o = $r === null ? null : resident_offer($r, $r, $me);
+    if ($o === null) {
+        return 'They have nothing for you.';
+    }
+    $player = (int)$me['userid'];
+    return $db->transaction(function () use ($db, $player, $id, $o): ?string {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$player]);
+        $db->exec("UPDATE `v4_resident_jobs` SET `state` = 'late' WHERE `userid` = ? AND `state` = 'open' AND `ends` < ?", [$player, time()]);
+        if (resident_job($player) !== null) {
+            return 'You have a job on already. Finish that one, or let it go.';
+        }
+        if ($db->exec("INSERT IGNORE INTO `v4_resident_jobs` (`userid`, `day`, `resident`, `kind`, `ref`, `qty`, `pay`, `state`, `taken`, `ends`) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)",
+                [$player, date('Y-m-d'), $id, $o['kind'], $o['ref'], $o['qty'], $o['pay'], time(), time() + MCC_RESIDENT_JOB_HOURS * 3600]) !== 1) {
+            return 'You have had your job for today. Word gets round. Come back tomorrow.';
+        }
+        return null;
+    });
+}
+
+/** The job this player has on, with who it is for and what it is about, or null. */
+function resident_job(int $player): ?array
+{
+    global $db;
+    return $db->row("SELECT `j`.*, `u`.`username`, `i`.`itmname`, `c`.`cityname`, `t`.`username` AS `target`, (SELECT COALESCE(SUM(`v`.`inv_qty`), 0) FROM `inventory` AS `v` WHERE `j`.`kind` = 'fetch' AND `v`.`inv_userid` = `j`.`userid` AND `v`.`inv_itemid` = `j`.`ref`) AS `has`
+        FROM `v4_resident_jobs` AS `j` INNER JOIN `users` AS `u` ON `u`.`userid` = `j`.`resident` LEFT JOIN `items` AS `i` ON `j`.`kind` = 'fetch' AND `i`.`itmid` = `j`.`ref` LEFT JOIN `cities` AS `c` ON `j`.`kind` = 'carry' AND `c`.`cityid` = `j`.`ref`
+        LEFT JOIN `users` AS `t` ON `j`.`kind` = 'settle' AND `t`.`userid` = `j`.`ref` WHERE `j`.`userid` = ? AND `j`.`state` = 'open' AND `j`.`ends` >= ? ORDER BY `j`.`day` DESC LIMIT 1", [$player, time()]);
+}
+
+/** Whether what was asked has been done: '' if so, or what is missing. */
+function resident_job_missing(array $j): string
+{
+    global $db;
+    $player = (int)$j['userid'];
+    return match ($j['kind']) {
+        'fetch' => (int)$j['has'] >= (int)$j['qty'] ? '' : 'You do not have it yet.',
+        'carry' => (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$player], 0) === (int)$j['ref'] && travel_of($player) === null && !island_there($player) ? '' : 'You have to be there.',
+        default => $db->value("SELECT 1 FROM `attacklogs` WHERE `attacker` = ? AND `attacked` = ? AND `result` = 'won' AND `time` >= ? LIMIT 1", [$player, (int)$j['ref'], (int)$j['taken']]) !== null ? '' : 'They are still on their feet.',
+    };
+}
+
+/** Hand it in. The job is claimed by one statement, so it is paid once. Returns what was paid, or why not. */
+function resident_job_done(int $player): int|string
+{
+    global $db;
+    $why = 'You have no job on.';
+    $paid = 0;
+    $db->attempt(function () use ($db, $player, &$why, &$paid): bool {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$player]);
+        $j = resident_job($player);
+        if ($j === null) {
+            return false;
+        }
+        $why = resident_job_missing($j);
+        if ($why !== '') {
+            return false;
+        }
+        $why = 'You have been paid for that.';
+        if ($db->exec("UPDATE `v4_resident_jobs` SET `state` = 'done' WHERE `userid` = ? AND `day` = ? AND `state` = 'open'", [$player, $j['day']]) !== 1) {
+            return false;
+        }
+        if ($j['kind'] === 'fetch' && !item_take($player, (int)$j['ref'], (int)$j['qty'])) {
+            $why = 'You do not have it yet.';
+            return false;
+        }
+        $paid = (int)$j['pay'];
+        wallet_give($player, 'money', $paid);
+        resident_book('jobs', $paid);
+        resident_bond((int)$j['resident'], $player, 2, 'job', ['revenge' => 0]);
+        return true;
+    });
+    return $paid > 0 && $why === 'You have been paid for that.' ? $paid : $why;
+}
+
+/** Let a job go. They think a little less of you for it. */
+function resident_job_drop(int $player): bool
+{
+    global $db;
+    return $db->attempt(function () use ($db, $player): bool {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$player]);
+        $j = resident_job($player);
+        if ($j === null || $db->exec("UPDATE `v4_resident_jobs` SET `state` = 'late' WHERE `userid` = ? AND `day` = ? AND `state` = 'open'", [$player, $j['day']]) !== 1) {
+            return false;
+        }
+        resident_bond((int)$j['resident'], $player, -1, 'late');
+        return true;
+    });
+}

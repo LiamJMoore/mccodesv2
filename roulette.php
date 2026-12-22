@@ -2,110 +2,43 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-global $db, $ir, $userid, $h;
+global $ir, $userid, $h;
 require_once('globals.php');
-$tresder = rand(100, 999);
-$maxbet = $ir['level'] * 150;
-$_GET['tresde'] =
-        (isset($_GET['tresde']) && is_numeric($_GET['tresde']))
-                ? abs(intval($_GET['tresde'])) : 0;
-if (!isset($_SESSION['tresde']))
+$most = (int) $ir['level'] * MCC_ROULETTE_BET;
+$bet = in_int('bet', 0, $_POST);
+$pick = in_int('number', 18, $_POST);
+$said = '';
+$ball = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
-    $_SESSION['tresde'] = 0;
-}
-if (($_SESSION['tresde'] == $_GET['tresde']) || $_GET['tresde'] < 100)
-{
-    die(
-            "Error, you cannot refresh or go back on the slots,
-            	please use a side link to go somewhere else.<br />
-			<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
-}
-$_SESSION['tresde'] = $_GET['tresde'];
-
-echo '<h3>Roulette: Pick a number between 0 - 36</h3>';
-if (isset($_POST['bet']) && is_numeric($_POST['bet']))
-{
-    $_POST['bet'] = abs((int) $_POST['bet']);
-    if (!isset($_POST['number']))
+    if (!verify_csrf_code('roulette', in_str('verf', 64, '', $_POST)))
     {
-        $_POST['number'] = 0;
+        $said = play_expired();
     }
-    $_POST['number'] = abs((int) $_POST['number']);
-    if ($_POST['bet'] > $ir['money'])
+    elseif ($pick > 36)
     {
-        die(
-                "You are trying to bet more than you have.<br />
-		<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    elseif ($_POST['bet'] > $maxbet)
-    {
-        die(
-                "You have gone over the max bet.<br />
-		<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    elseif ($_POST['number'] > 36 or $_POST['number'] < 0
-            or $_POST['bet'] < 0)
-    {
-        die(
-                "The Numbers are only 0 - 36.<br />
-		<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    // engine v3: the stake is taken before the wheel spins, in one statement that refuses if it is not there
-    if (!wallet_take($userid, 'money', $_POST['bet']))
-    {
-        die(
-                "You are trying to bet more than you have.<br />
-		<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    $slot = [];
-    $slot[1] = rand(0, 36);
-    echo 'You place ' . money_formatter($_POST['bet'])
-            . " into the slot and pull the pole.<br />
-	You see the number: <b>$slot[1]</b><br />
-	You bet " . money_formatter($_POST['bet']) . ' ';
-    if ($slot[1] == $_POST['number'])
-    {
-        $won = $_POST['bet'] * 37;
-        $gain = $_POST['bet'] * 36;
-        echo 'and won ' . money_formatter($won)
-                . ' by matching the number you bet pocketing you '
-                . money_formatter($gain) . ' extra.';
+        $said = play_outcome('info', 'Not on the table', 'The Numbers are only 0 - 36.');
     }
     else
     {
-        $won = 0;
-        $gain = -$_POST['bet'];
-        echo 'and lost it.';
+        $said = casino_play($userid, $bet, $most, function (int $bet) use ($pick, &$ball): array {
+            $ball = random_int(0, 36);
+            return $ball === $pick ? [$bet * MCC_ROULETTE_PAY, "{$ball}. Your number", 'and won ' . money_formatter($bet * MCC_ROULETTE_PAY) . ' by matching the number you bet.'] : [0, "The ball lands on {$ball}", "on {$pick} and lost it."];
+        });
     }
-    if ($won > 0)
-    {
-        wallet_give($userid, 'money', $won);
-    }
-    $tresder = rand(100, 999);
-    echo "<br />
-	<form action='roulette.php?tresde={$tresder}' method='post'>
-    	<input type='hidden' name='bet' value='{$_POST['bet']}' />
-    	<input type='hidden' name='number' value='{$_POST['number']}' />
-    	<input type='submit' value='Another time, same bet.' />
-    </form>
-	&gt; <a href='roulette.php?tresde=$tresder'>I'll continue, but I'm changing my bet.</a><br />
-	&gt; <a href='explore.php'>Enough's enough, I'm off.</a>";
 }
-else
+$cells = '';
+for ($n = 0; $n <= 36; $n++)
 {
-    echo 'Ready to try your luck? Play today!<br />
-	The maximum bet for your level is ' . money_formatter($maxbet)
-            . ".<br />
-	<form action='roulette.php?tresde={$tresder}' method='POST'>
-		Bet: \$<input type='text' name='bet' value='5' /><br />
-		Pick (0-36): <input type='text' name='number' value='18' /><br />
-		<input type='submit' value='Play!!' />
-	</form>";
+    $colour = $n === 0 ? 'zero' : (in_array($n, MCC_REDS, true) ? 'red' : 'black');
+    $cells .= "<label class='{$colour}" . ($n === $ball ? ' ball' : '') . "'><input type='radio' name='number' value='{$n}'" . ($n === min($pick, 36) ? ' checked' : '') . " /><span>{$n}</span></label>";
 }
-
+echo "<h3>Roulette</h3><p class='lede'>Pick one number. If the ball agrees, you get " . MCC_ROULETTE_PAY . " times your bet. The zero is the house's: about 3 in every 100.</p>{$said}"
+    . play_form('roulette.php', 'roulette', "<fieldset class='felt'><legend>Your number</legend>{$cells}</fieldset>
+<div class='stake'><label>Your bet<input type='number' name='bet' id='bet' min='1' max='{$most}' value='" . ($bet > 0 ? min($bet, $most) : min(5, $most)) . "' inputmode='numeric' required /></label><button class='big'>Spin</button><p class='quiet'>The most you can bet at your level is " . money_formatter($most) . '.</p></div>');
 $h->endpage();

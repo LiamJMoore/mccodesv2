@@ -7,214 +7,70 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $ir, $h;
+/** Staff: starting and ending polls. */
+global $db, $h;
 require_once('sglobals.php');
-if (check_access('manage_polls')) {
-    echo 'You cannot access this area.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-//This contains shop stuffs
-if (!isset($_GET['action']))
-{
-    $_GET['action'] = '';
-}
-switch ($_GET['action'])
-{
-case 'spoll':
-    startpoll();
-    break;
-case 'startpoll':
-    startpollsub();
-    break;
-case 'endpoll':
-    endpoll();
-    break;
-default:
-    echo 'Error: This script requires an action.';
-    break;
-}
+// v2 had this test the wrong way round: everybody on the staff could run polls except those given the permission
+staff_need('manage_polls');
 
-/**
- * @return void
- */
+match ($_GET['action'] ?? '') {
+    'spoll', 'startpoll' => startpoll(),
+    'endpoll' => endpoll(),
+    default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
+};
+
 function startpoll(): void
 {
-    $csrf = request_csrf_html('staff_startpoll');
-    echo "
-        Fill out question and choices to start a poll.
-        <br />
-        <form action='staff_polls.php?action=startpoll' method='post'>
-        	Question: <input type='text' name='question' />
-        	<br />
-        	Choice 1: <input type='text' name='choice1' value='' />
-        	<br />
-        	Choice 2: <input type='text' name='choice2' value='' />
-        	<br />
-        	Choice 3: <input type='text' name='choice3' value='' />
-        	<br />
-        	Choice 4: <input type='text' name='choice4' value='' />
-        	<br />
-        	Choice 5: <input type='text' name='choice5' value='' />
-        	<br />
-        	Choice 6: <input type='text' name='choice6' value='' />
-        	<br />
-        	Choice 7: <input type='text' name='choice7' value='' />
-        	<br />
-        	Choice 8: <input type='text' name='choice8' value='' />
-        	<br />
-        	Choice 9: <input type='text' name='choice9' value='' />
-        	<br />
-        	Choice 10: <input type='text' name='choice10' value='' />
-        	<br />
-        	Results hidden till end:
-        		<input type='radio' name='hidden' value='1' /> Yes
-        		<input type='radio' name='hidden' value='0' checked='checked'> No
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Submit' />
-        </form>
-           ";
-}
-
-/**
- * @return void
- */
-function startpollsub(): void
-{
-    global $db, $h;
-    echo 'Starting new poll...';
-    staff_csrf_stdverify('staff_startpoll', 'staff_polls.php?action=spoll');
-    $question =
-            (isset($_POST['question']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['question'])))
-                    : '';
-    $choice1 =
-            (isset($_POST['choice1']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice1'])))
-                    : '';
-    $choice2 =
-            (isset($_POST['choice2']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice2'])))
-                    : '';
-    $choice3 =
-            (isset($_POST['choice3']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice3'])))
-                    : '';
-    $choice4 =
-            (isset($_POST['choice4']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice4'])))
-                    : '';
-    $choice5 =
-            (isset($_POST['choice5']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice5'])))
-                    : '';
-    $choice6 =
-            (isset($_POST['choice6']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice6'])))
-                    : '';
-    $choice7 =
-            (isset($_POST['choice7']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice7'])))
-                    : '';
-    $choice8 =
-            (isset($_POST['choice8']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice8'])))
-                    : '';
-    $choice9 =
-            (isset($_POST['choice9']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice9'])))
-                    : '';
-    $choice10 =
-            (isset($_POST['choice10']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['choice10'])))
-                    : '';
-    if (empty($question) || empty($choice1) || empty($choice2))
-    {
-        echo 'You must input a question and atleast two answers.<br />
-        &gt; <a href="staff_polls.php?action=spoll">Go Back</a>';
-        $h->endpage();
-        exit;
+    global $db;
+    $said    = '';
+    $was     = fn (string $k): string => strip_tags(in_str($k, 255, '', $_POST));
+    $fresh   = true;
+    if (staff_sent('staff_startpoll', $said)) {
+        $question = $was('question');
+        $choices  = array_values(array_filter(array_map(fn (int $i): string => $was("choice{$i}"), range(1, 10)), fn (string $c): bool => $c !== ''));
+        $fresh    = false;
+        if ($question === '' || count($choices) < 2) {
+            $said = staff_error('Give a question and at least two answers.');
+        } else {
+            $row = ['active' => '1', 'question' => $question, 'hidden' => in_choice('hidden', ['0', '1'], '0', $_POST) === '1' ? 1 : 0];
+            foreach (range(1, 10) as $i) {
+                $row["choice{$i}"] = $choices[$i - 1] ?? '';
+            }
+            $id = $db->transaction(fn (): int => staff_once('poll:' . serialize($row), 60) ? $db->insert('polls', $row) : 0);
+            if ($id > 0) {
+                staff_log("Started poll ID {$id}: {$question}");
+                $said  = staff_done('The poll is open.');
+                $fresh = true;
+            } else {
+                $said = staff_error('That poll has just been started.');
+            }
+        }
     }
-    $db->query(
-                    "INSERT INTO `polls`
-                     (`active`, `question`, `choice1`, `choice2`, `choice3`,
-                     `choice4`, `choice5`, `choice6`, `choice7`, `choice8`,
-                     `choice9`, `choice10`, `hidden`)
-                     VALUES('1', '$question', '$choice1', '$choice2',
-                     '$choice3', '$choice4', '$choice5', '$choice6',
-                     '$choice7', '$choice8', '$choice9' ,'$choice10',
-                     '{$_POST['hidden']}')");
-    echo 'New Poll Started.<br />
-    &gt; <a href="staff.php">Go Home</a>';
-    $h->endpage();
-    exit;
+    $form = staff_field('Question', 'question', $fresh ? '' : $was('question')) . staff_select('Results', 'hidden', ['0' => 'Shown after voting', '1' => 'Hidden until it ends'], $fresh ? '0' : $was('hidden')) . '<h4>Answers</h4>';
+    foreach (range(1, 10) as $i) {
+        $form .= staff_field("Answer {$i}", "choice{$i}", $fresh ? '' : $was("choice{$i}"));
+    }
+    echo staff_page_head('Start a poll', 'Two to ten answers. Leave the rest empty.') . $said . staff_form('staff_polls.php?action=startpoll', 'staff_startpoll', $form, 'Open the poll');
 }
 
-/**
- * @return void
- */
 function endpoll(): void
 {
-    global $db, $h;
-    $_POST['poll'] =
-            (isset($_POST['poll']) && is_numeric($_POST['poll']))
-                    ? abs(intval($_POST['poll'])) : '';
-    if (empty($_POST['poll']))
-    {
-        $csrf = request_csrf_html('staff_endpoll');
-        echo "
-        Choose a poll to close
-        <br />
-        <form action='staff_polls.php?action=endpoll' method='post'>
-           ";
-        $q =
-                $db->query(
-                        "SELECT `id`, `question`
-                         FROM `polls`
-                         WHERE `active` = '1'");
-        while ($r = $db->fetch_row($q))
-        {
-            echo '
-					<input type="radio" name="poll" value="' . $r['id']
-                    . '" /> Poll ID ' . $r['id'] . ' - ' . $r['question']
-                    . '
-					<br />
-   			';
+    global $db;
+    $said = '';
+    if (staff_sent('staff_endpoll', $said)) {
+        $id = in_int('poll', 0, $_POST);
+        if ($db->exec("UPDATE `polls` SET `active` = '0' WHERE `id` = ? AND `active` = '1'", [$id]) === 1) {
+            staff_log("Ended poll ID {$id}");
+            $said = staff_done('The poll is closed.');
+        } else {
+            $said = staff_error('That poll is not open.');
         }
-        $db->free_result($q);
-        echo $csrf
-                . '
-			<input type="submit" value="Close Selected Poll" />
-		</form>
-   		';
     }
-    else
-    {
-        staff_csrf_stdverify('staff_endpoll', 'staff_polls.php?action=endpoll');
-        $q =
-                $db->query(
-                        'SELECT COUNT(`id`)
-                         FROM `polls`
-                         WHERE `id` = ' . $_POST['poll']);
-        if ($db->fetch_single($q) == 0)
-        {
-            $db->free_result($q);
-            echo 'Invalid poll.<br />
-            &gt; <a href="staff_polls.php?action=endpoll">Go Back</a>';
-            $h->endpage();
-            exit;
-        }
-        $db->free_result($q);
-        $db->query(
-                "UPDATE `polls`
-                 SET `active` = '0'
-                 WHERE `id` = {$_POST['poll']}");
-        echo 'Poll closed.<br />
-        &gt; <a href="staff.php">Go Home</a>';
-        $h->endpage();
-        exit;
+    $token = request_csrf_code('staff_endpoll');
+    $rows  = [];
+    foreach ($db->all("SELECT `id`, `question`, `votes` FROM `polls` WHERE `active` = '1' ORDER BY `id` DESC") as $r) {
+        $rows[] = [staff_text($r['question']), number_format((int)$r['votes']), staff_button('staff_polls.php?action=endpoll', 'staff_endpoll', 'End it', ['poll' => $r['id']], 'danger', $token)];
     }
+    echo staff_page_head('End a poll', 'Nobody can vote once it is closed, and the results are shown.') . $said . staff_table(['Question', 'Votes', ''], $rows, 'No polls are open.');
 }
 $h->endpage();

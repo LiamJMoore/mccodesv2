@@ -1,34 +1,61 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: achievements. Shows your own, or another player's with ?u=<id>.
+ * LMCodes: achievements, as medals in a case. Shows your own, or another player's with ?u=<id>.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 $who = in_int('u', 0, $_GET) ?: $userid;
 $name = $who === $userid ? null : $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$who]);
 if ($who !== $userid && $name === null) {
-    echo 'There is no such player.';
-    $h->endpage();
-    exit;
+    page_stop('No such player', 'Nobody in the city answers to that number.', 'user', 'achievements.php', 'Your own medals');
 }
 if ($who === $userid) {
     progress_max($userid, 'level', (int)$ir['level']);       // players from before v3 get credit for the level they are on
 }
-$earned = achievements_earned($who);
+$earned = array_intersect_key(achievements_earned($who), MCC_ACHIEVEMENTS);
 $totals = progress_all($who);
-echo '<h3>' . ($name === null ? 'Your Achievements' : 'Achievements of ' . e((string)$name)) . '</h3>
-<p><b>' . count(array_intersect_key($earned, MCC_ACHIEVEMENTS)) . '</b> of ' . count(MCC_ACHIEVEMENTS) . " unlocked." . ($name === null ? " Each is worth a merit: <a href='merits.php'>spend your merits</a>." : '') . "</p>
-<table width='90%' cellspacing='1' class='table'><tr><th>Achievement</th><th>How</th><th>Progress</th><th>Reward</th></tr>";
-foreach (MCC_ACHIEVEMENTS as $key => $a) {
-    $have = isset($earned[$key]);
-    $now = min($a['target'], $totals[$a['stat']] ?? 0);
-    $pc = (int)floor($now / $a['target'] * 100);
-    echo '<tr' . ($have ? '' : " style='opacity:0.6;'") . '><td><b>' . e($a['name']) . '</b></td><td>' . e(achievement_goal($a)) . '</td><td>'
-        . ($have ? 'Unlocked ' . date('j M Y', $earned[$key])
-                 : "<div style='background:#555;border-radius:4px;width:100px;height:8px;display:inline-block;vertical-align:middle;'><div style='background:#4caf50;border-radius:4px;height:8px;width:{$pc}%;'></div></div> "
-                   . number_format($now) . ' / ' . number_format($a['target']))
-        . '</td><td>' . money_formatter($a['money']) . ($a['crystals'] ? " + {$a['crystals']} crystals" : '') . '</td></tr>';
+$case = medal_case($earned);
+$metals = medal_metals();
+$of = array_sum(array_map('count', $case));
+$done = fn (array $a): float => min(1, ($totals[$a['stat']] ?? 0) / $a['target']);
+$short = fn (int $n): string => $n >= 1000000 ? rtrim(rtrim(number_format(floor($n / 10000) / 100, 2), '0'), '.') . 'm' : ($n >= 10000 ? number_format(intdiv($n, 1000)) . 'k' : number_format($n));
+
+echo "<header class='case-top'>" . ($name === null ? '' : art_face_img($who, 64)) . '<div><h3>' . ($name === null ? 'Your Achievements' : 'Achievements of ' . e((string)$name)) . "</h3><p class='lede'>" . count($earned) . " of {$of} medals."
+    . ($name === null ? " Each one is worth a merit: <a href='merits.php'>spend your merits</a>." : " <a href='viewuser.php?u={$who}'>Their profile</a>") . '</p></div></header>';
+
+// what is nearly in reach, or, in another player's case, nothing: their near misses are their own business
+if ($name === null) {
+    $near = [];
+    foreach ($case as $keys) {
+        foreach ($keys as $key) {
+            if (!isset($earned[$key]) && $done(MCC_ACHIEVEMENTS[$key]) > 0) {
+                $near[$key] = $done(MCC_ACHIEVEMENTS[$key]);
+            }
+        }
+    }
+    arsort($near);
+    if ($near) {
+        echo "<section class='near'><h4>Nearly yours</h4><ul>";
+        foreach (array_slice($near, 0, 3, true) as $key => $part) {
+            $a = MCC_ACHIEVEMENTS[$key];
+            echo '<li>' . medal_svg($key, false, 44) . '<div><b>' . e($a['name']) . '</b><span>' . e(achievement_goal($a)) . "</span><i class='bar'><i style='--v:" . (int)floor($part * 100) . "%'></i></i></div></li>";
+        }
+        echo '</ul></section>';
+    }
 }
-echo '</table>';
+echo "<div class='case'>";
+foreach ($case as $shelf => $keys) {
+    $here = count(array_intersect($keys, array_keys($earned)));
+    echo "<section><ul>";
+    foreach ($keys as $key) {
+        $a = MCC_ACHIEVEMENTS[$key];
+        $have = isset($earned[$key]);
+        $now = min($a['target'], $totals[$a['stat']] ?? 0);
+        echo '<li class="' . ($have ? 'have' : 'want') . '">' . medal_svg($key, $have) . '<b>' . e($a['name']) . '</b><span>' . e(achievement_goal($a)) . '</span><small>'
+            . ($have ? 'Unlocked ' . date('j M Y', $earned[$key]) . "<em class='vh'>, " . strtolower(MCC_MEDAL_METALS[$metals[$key]][0]) . '</em>' : ($now > 0 && $a['target'] > 1 ? $short($now) . ' of ' . $short($a['target']) . '. ' : '') . 'Pays ' . money_formatter($a['money']) . ($a['crystals'] ? " and {$a['crystals']} crystal" . ($a['crystals'] === 1 ? '' : 's') : '')) . '</small></li>';
+    }
+    echo '</ul><h4><span>' . (MCC_MEDAL_SHELVES[$shelf][0] ?? 'Odds and ends') . "</span> <small>{$here} of " . count($keys) . '</small></h4></section>';
+}
+echo '</div>';
 $h->endpage();

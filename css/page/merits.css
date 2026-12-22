@@ -1,0 +1,19 @@
+@charset "ISO-8859-1";
+/* Merits: four faces and what each of them owes you. */
+.mer-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0 32px;margin-bottom:8px}
+.have{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:0 10px;margin:0 0 14px;font-weight:600}
+.have b{font:900 54px/.9 var(--disp);color:var(--acc)}.page .have small{grid-column:1/-1;font-weight:400;color:var(--mute);font-size:14px}
+.owed{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.owed li{display:grid;grid-template-columns:108px minmax(0,1.5fr) minmax(0,1fr) 190px;gap:22px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.page .owed small{color:var(--mute);font-size:14px}
+.page .owed h4{margin:0 0 6px;font-size:27px;line-height:1.05}
+.owed q{color:#CFC8B8;font-style:italic;quotes:none}
+.does p{margin:0;color:var(--mute);font-size:14.5px;line-height:1.35}.does b{display:block;margin:2px 0 9px;font:900 23px/1.1 var(--disp)}
+.notches{display:flex;gap:5px}.notches i{width:26px;height:9px;border-radius:2px;box-shadow:inset 0 0 0 1px #55555C}.notches .on{background:var(--acc);box-shadow:none}
+.buy{display:grid;justify-items:start;gap:7px}.buy .needs{display:flex;align-items:center;min-height:40px;color:var(--mute)}
+.buy button{white-space:nowrap}
+@media (max-width:900px){
+  .owed li{grid-template-columns:76px minmax(0,1fr);gap:10px 14px}
+  .owed .face{width:76px;height:76px;align-self:start}
+  .does,.buy{grid-column:2}.buy .needs{min-height:0}.buy form,.buy button{width:100%}.buy{justify-items:stretch}
+}

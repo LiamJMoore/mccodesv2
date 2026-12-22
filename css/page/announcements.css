@@ -1,0 +1,8 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* Announcements: the latest one large, the rest under it by date. */
+.notices-board article{display:grid;grid-template-columns:120px minmax(0,72ch);gap:20px;padding:20px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.notices-board .lead{padding:8px 0 28px;border:0;font-size:19px;line-height:1.55}
+.nb-when{display:grid;align-content:start;justify-items:start;gap:4px;margin:0;color:var(--mute);font-size:13.5px}
+.nb-when b{font:900 24px/1 var(--disp);color:var(--ink)}.lead .nb-when b{font-size:34px;color:var(--acc3)}
+@media (max-width:640px){.notices-board article{grid-template-columns:1fr;gap:8px}.nb-when{display:flex;align-items:baseline;gap:10px}}

@@ -7,333 +7,154 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $ir, $h;
+/** Staff: the newspaper, donator packs and mass mail. */
+global $db, $h;
 require_once('sglobals.php');
-if (!isset($_GET['action']))
-{
-    $_GET['action'] = '';
-}
-switch ($_GET['action'])
-{
-case 'editnews':
-    if (!check_access('edit_newspaper')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    newspaper_form();
-    break;
-case 'subnews':
-    if (!check_access('edit_newspaper')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    newspaper_submit();
-    break;
-case 'givedpform':
-    if (!check_access('manage_donator_packs')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    give_dp_form();
-    break;
-case 'givedpsub':
-    if (!check_access('manage_donator_packs')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    give_dp_submit();
-    break;
-case 'massmailer':
-    if (!check_access('mass_mail')) {
-        echo 'You cannot access this area.
-        <br />&gt; <a href="index.php">Go Home</a>';
-        $h->endpage();
-        exit;
-    }
-    massmailer();
-    break;
-default:
-    echo 'Error: This script requires an action.';
-    break;
-}
 
-/**
- * @return void
- */
-function newspaper_form(): void
+/** The same mass mail, or the same pack to one player, is refused for this many seconds. */
+const MCC_MASS_MAIL_AGAIN = 600;
+const MCC_GIVE_PACK_AGAIN = 20;
+
+/** Donator packs: what is in each. */
+const MCC_STAFF_PACKS = [
+    1 => ['Pack 1 (Standard)', 'money' => 5000, 'crystals' => 50, 'IQ' => 50, 'days' => 30],
+    2 => ['Pack 2 (Crystals)', 'money' => 0, 'crystals' => 100, 'IQ' => 0, 'days' => 30],
+    3 => ['Pack 3 (IQ)', 'money' => 0, 'crystals' => 0, 'IQ' => 120, 'days' => 30],
+    4 => ['Pack 4 (5.00)', 'money' => 15000, 'crystals' => 75, 'IQ' => 80, 'days' => 55],
+    5 => ['Pack 5 (10.00)', 'money' => 35000, 'crystals' => 160, 'IQ' => 180, 'days' => 115],
+];
+
+match ($_GET['action'] ?? '') {
+    'editnews', 'subnews' => newspaper(),
+    'givedpform', 'givedpsub' => give_pack(),
+    'massmailer' => massmailer(),
+    default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
+};
+
+function newspaper(): void
 {
     global $db;
-    $q = $db->query('SELECT `content` FROM `papercontent`');
-    $news = $db->fetch_row($q);
-    $csrf = request_csrf_html('staff_editnews');
-    echo "
-    <h3>Editing Newspaper</h3>
-    <form action='staff_special.php?action=subnews' method='post'>
-    	<textarea rows='7' cols='35' name='newspaper'>" . $news['content']
-            . "</textarea>
-    	<br />
-    	{$csrf}
-    	<input type='submit' value='Change' />
-    </form>
-   ";
+    staff_need('edit_newspaper');
+    $now  = (string)$db->value('SELECT `content` FROM `papercontent` LIMIT 1');
+    $said = '';
+    $seen = md5($now);
+    if (staff_sent('staff_editnews', $said)) {
+        $new = strip_tags(in_str('newspaper', 60000, '', $_POST));
+        if (in_str('seen', 32, '', $_POST) !== $seen) {
+            $said = play_outcome('info', 'Somebody else changed the paper first', 'Your version is still in the box. Theirs now reads:<br />' . staff_text($now, true) . '<br />Saving again replaces it.');
+        } else {
+            $db->transaction(function () use ($db, $new): void {
+                if ((int)$db->value('SELECT COUNT(*) FROM `papercontent`') === 0) {
+                    $db->insert('papercontent', ['content' => $new]);
+                } else {
+                    $db->exec('UPDATE `papercontent` SET `content` = ?', [$new]);
+                }
+            });
+            staff_log('Updated game newspaper');
+            $said = staff_done('Newspaper updated.');
+            $seen = md5($new);
+        }
+        $now = $new;
+    }
+    echo staff_page_head('The newspaper', 'What players read on the newspaper page.') . $said
+        . staff_form('staff_special.php?action=subnews', 'staff_editnews', staff_field('The paper', 'newspaper', $now, 'textarea'), 'Print it', ['seen' => $seen]);
 }
 
-/**
- * @return void
- */
-function newspaper_submit(): void
+function give_pack(): void
 {
     global $db;
-    staff_csrf_stdverify('staff_editnews', 'staff_special.php?action=editnews');
-    $news = $db->escape(strip_tags(stripslashes($_POST['newspaper'])));
-    $db->query("UPDATE `papercontent`
-    			SET `content` = '$news'");
-    echo 'Newspaper updated!';
-    stafflog_add('Updated game newspaper');
-}
-
-/**
- * @return void
- */
-function give_dp_form(): void
-{
-    $csrf = request_csrf_html('staff_givedp');
-    echo "
-    <h3>Giving User DP</h3>
-    The user will receive the benefits of one 30-day donator pack.
-    <br />
-    <form action='staff_special.php?action=givedpsub' method='post'>
-    	User: " . user_dropdown()
-            . "
-    	<br />
-    	<input type='radio' name='type' value='1' /> Pack 1 (Standard)
-    	<br />
-    	<input type='radio' name='type' value='2' /> Pack 2 (Crystals)
-    	<br />
-    	<input type='radio' name='type' value='3' /> Pack 3 (IQ)
-    	<br />
-    	<input type='radio' name='type' value='4' /> Pack 4 (5.00)
-    	<br />
-    	<input type='radio' name='type' value='5' /> Pack 5 (10.00)
-    	<br />
-    	{$csrf}
-    	<input type='submit' value='Give User DP' />
-    </form>
-       ";
-}
-
-/**
- * @return void
- */
-function give_dp_submit(): void
-{
-    global $db, $h;
-    staff_csrf_stdverify('staff_givedp', 'staff_special.php?action=givedpform');
-    $_POST['user'] =
-            (isset($_POST['user']) && is_numeric($_POST['user']))
-                    ? abs(intval($_POST['user'])) : '';
-    $_POST['type'] =
-            (isset($_POST['type'])
-                    && in_array($_POST['type'], [1, 2, 3, 4, 5]))
-                    ? abs((int) $_POST['type']) : '';
-    if (empty($_POST['user']) || empty($_POST['type']))
-    {
-        echo 'Something went wrong.<br />
-        &gt; <a href="staff_special.php?action=givedpform">Go Back</a>';
-        $h->endpage();
-        exit;
+    staff_need('manage_donator_packs');
+    $said = '';
+    $type = in_int('type', 0, $_POST);
+    if (staff_sent('staff_givedp', $said)) {
+        $target = staff_user();
+        $pack   = MCC_STAFF_PACKS[$type] ?? null;
+        if ($target === null || $pack === null) {
+            $said = staff_error($target === null ? 'There is no such player.' : 'Choose a pack.');
+        } elseif (($why = staff_limited()) !== '') {
+            $said = staff_error($why);
+        } elseif ((int)$target['userid'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
+            $said = staff_error('You cannot give things to yourself.');
+        } else {
+            $id    = (int)$target['userid'];
+            $given = $db->attempt(function () use ($db, $id, $type, $pack): bool {
+                if (!staff_once("pack:{$id}:{$type}", MCC_GIVE_PACK_AGAIN) || !wallet_give($id, 'money', $pack['money']) || !wallet_give($id, 'crystals', $pack['crystals'])) {
+                    return false;
+                }
+                $db->exec('UPDATE `users` SET `donatordays` = `donatordays` + ? WHERE `userid` = ?', [$pack['days'], $id]);
+                $db->exec('UPDATE `userstats` SET `IQ` = `IQ` + ? WHERE `userid` = ?', [$pack['IQ'], $id]);
+                event_add($id, "You were given one {$pack['days']}-day donator pack (Pack {$type}) from the administration.");
+                return true;
+            });
+            if ($given) {
+                staff_log("Gave {$target['username']} [{$id}] a {$pack['days']}-day donator pack (Pack {$type})");
+                $said = staff_done("{$target['username']} [{$id}] was given {$pack[0]}.");
+            } else {
+                $said = staff_error('That player was given exactly this a moment ago. Wait ' . MCC_GIVE_PACK_AGAIN . ' seconds if you mean to do it twice.');
+            }
+        }
     }
-    $don = 'u.userid = u.userid';
-    $d = 0;
-    if ($_POST['type'] == 1)
-    {
-        $don =
-            '`u`.`money` = `u`.`money` + 5000,
-                 `u`.`crystals` = `u`.`crystals` + 50,
-                 `us`.`IQ` = `us`.`IQ` + 50,
-                 `u`.`donatordays` = `u`.`donatordays` + 30';
-        $d = 30;
-    } elseif ($_POST['type'] == 2) {
-        $don =
-            '`u`.`crystals` = `u`.`crystals` + 100,
-                 `u`.`donatordays` = `u`.`donatordays` + 30';
-        $d   = 30;
-    } elseif ($_POST['type'] == 3) {
-        $don =
-            '`us`.`IQ` = `us`.`IQ` + 120,
-                 `u`.`donatordays` = `u`.`donatordays` + 30';
-        $d   = 30;
-    } elseif ($_POST['type'] == 4) {
-        $don =
-            '`u`.`money` = `u`.`money` + 15000,
-                 `u`.`crystals` = `u`.`crystals` + 75,
-                 `us`.`IQ` = `us`.`IQ` + 80,
-                 `u`.`donatordays` = `u`.`donatordays` + 55';
-        $d   = 55;
-    } elseif ($_POST['type'] == 5) {
-        $don =
-            '`u`.`money` = `u`.`money` + 35000,
-                 `u`.`crystals` = `u`.`crystals` + 160,
-                 `us`.`IQ` = `us`.`IQ` + 180,
-                 `u`.`donatordays` = `u`.`donatordays` + 115';
-        $d   = 115;
+    $options = $rows = [];
+    foreach (MCC_STAFF_PACKS as $n => $p) {
+        $options[$n] = "{$p[0]}, {$p['days']} days";
+        $rows[] = [e($p[0]), $p['days'], money_formatter($p['money']), $p['crystals'], $p['IQ']];
     }
-    $db->query(
-            "UPDATE `users` AS `u`
-             INNER JOIN `userstats` AS `us`
-             ON `u`.`userid` = `us`.`userid`
-             SET {$don}
-             WHERE `u`.`userid` = {$_POST['user']}");
-    event_add($_POST['user'],
-        "You were given one {$d}-day donator pack (Pack {$_POST['type']}) from the administration.");
-    stafflog_add(
-            "Gave ID {$_POST['user']} a {$d}-day donator pack (Pack {$_POST['type']})");
-    echo 'User given a DP.<br />
-    &gt; <a href="staff.php">Go Home</a>';
-    $h->endpage();
-    exit;
+    echo staff_page_head('Give a donator pack', 'They are told, and it goes in the ledger and the staff log.') . $said
+        . staff_form('staff_special.php?action=givedpsub', 'staff_givedp', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_select('Pack', 'type', $options, $type ?: 1), 'Give it') . staff_table(['Pack', 'Days', 'Money', 'Crystals', 'IQ'], $rows);
 }
 
-function populate_recipients(array &$recipients, mysqli_result|false $get_users): void
+/** Who a mass mail goes to: a WHERE clause on users and its values, or null when nobody was chosen. */
+function mail_recipients(string $who, array $roles): ?array
 {
     global $db;
-    while ($row = $db->fetch_row($get_users)) {
-        $recipients[] = $row['userid'];
-    }
+    $holders = fn (string $where): string => "`userid` IN (SELECT `ur`.`userid` FROM `users_roles` AS `ur` INNER JOIN `staff_roles` AS `r` ON `r`.`id` = `ur`.`staff_role` WHERE {$where})";
+    $ids     = array_values(array_unique(array_filter(array_map(fn ($r) => is_string($r) && ctype_digit($r) ? (int)$r : 0, $roles))));
+    return match (true) {
+        $who === 'all' => ['`user_level` > 0', []],
+        $who === 'staff' => [$holders('1 = 1'), []],
+        $who === 'admin' => [$holders('`r`.`administrator` = 1'), []],
+        $ids !== [] => [$holders('`r`.`id` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'), $ids],
+        default => null,
+    };
 }
 
-/**
- * @return void
- */
 function massmailer(): void
 {
-    global $db, $h;
-    $_POST['text']  =
-        (isset($_POST['text']))
-            ? $db->escape(strip_tags(stripslashes($_POST['text'])))
-            : '';
-    $_POST['recipients'] = array_key_exists('recipients', $_POST) ? $_POST['recipients'] : null;
-    $_POST['recipient-roles'] = array_key_exists('recipient-roles', $_POST) && is_array($_POST['recipient-roles']) ? $_POST['recipient-roles'] : null;
-    if (!empty($_POST['text'])) {
-        staff_csrf_stdverify('staff_massmailer',
-                'staff_special.php?action=massmailer');
-        $recipients = [];
-        $subj       = 'Mass mail from Administrator';
-        if ($_POST['recipients'] === 'all') {
-            $get_users = $db->query(
-                'SELECT userid FROM users WHERE user_level > 0',
-            );
-            populate_recipients($recipients, $get_users);
-        } elseif ($_POST['recipients'] === 'staff') {
-            $get_users = $db->query(
-                'SELECT userid FROM users_roles WHERE staff_role > 0',
-            );
-            while ($row = $db->fetch_row($get_users)) {
-                $recipients[] = $row['userid'];
+    global $db;
+    staff_need('mass_mail');
+    $said = '';
+    $text = strip_tags(in_str('text', 10000, '', $_POST));
+    $who  = in_choice('recipients', ['all', 'staff', 'admin'], '', $_POST);
+    if (staff_sent('staff_massmailer', $said)) {
+        $roles = is_array($_POST['recipient-roles'] ?? null) ? $_POST['recipient-roles'] : [];
+        $to    = mail_recipients($who, $roles);
+        if ($text === '' || $to === null) {
+            $said = staff_error($text === '' ? 'Write something first.' : 'Choose who it goes to.');
+        } else {
+            $sent = $db->transaction(function () use ($db, $to, $text): int {
+                if (!staff_once('massmail:' . serialize($to) . $text, MCC_MASS_MAIL_AGAIN)) {
+                    return -1;
+                }
+                $n = $db->exec("INSERT INTO `mail` (`mail_read`, `mail_from`, `mail_to`, `mail_time`, `mail_subject`, `mail_text`) SELECT 0, 0, `userid`, ?, 'Mass mail from Administrator', ? FROM `users` WHERE {$to[0]}",
+                    [time(), str_replace(["\r\n", "\n"], '<br />', $text), ...$to[1]]);
+                $db->exec("UPDATE `users` SET `new_mail` = `new_mail` + 1 WHERE {$to[0]}", $to[1]);
+                return $n;
+            });
+            if ($sent > 0) {
+                staff_log("Sent a mass mail to {$sent} players (" . ($who ?: 'roles ' . implode(', ', $to[1])) . "): {$text}");
+                $said = staff_done("Sent {$sent} mails.");
+                $text = '';
+            } else {
+                $said = staff_error($sent === 0 ? 'Nobody fits that, so nothing was sent.' : 'That mail has already been sent to them.');
             }
-        } elseif ($_POST['recipients'] === 'admin') {
-            $get_roles = $db->query(
-                'SELECT id FROM staff_roles WHERE administrator = true',
-            );
-            $roles     = [];
-            while ($role = $db->fetch_row($get_roles)) {
-                $roles[] = $role['id'];
-            }
-            $get_users = $db->query(
-                'SELECT userid FROM users_roles WHERE staff_role IN (' . implode(',', $roles) . ')',
-            );
-            populate_recipients($recipients, $get_users);
-        } elseif (!empty($_POST['recipient-roles'])) {
-            $recipient_roles = implode(',', array_unique(array_filter(array_map(function ($role) {
-                return abs(intval($role));
-            }, $_POST['recipient-roles']))));
-            if (empty($recipient_roles)) {
-                echo 'Invalid role(s) selected';
-                $h->endpage();
-                exit;
-            }
-            $check_roles = $db->query(
-                'SELECT COUNT(id) FROM staff_roles WHERE id IN (' . $recipient_roles . ')'
-            );
-            if ((int)$db->fetch_single($check_roles) !== count($_POST['recipient-roles'])) {
-                echo 'Invalid role(s) selected';
-                $h->endpage();
-                exit;
-            }
-            $get_users = $db->query(
-                'SELECT userid FROM users_roles WHERE staff_role IN (' . $recipient_roles . ') GROUP BY userid'
-            );
-            populate_recipients($recipients, $get_users);
         }
-        if (empty($recipients)) {
-            echo 'No recipients found';
-            $h->endpage();
-            exit;
-        }
-        $uc        = [];
-        $send_time = time();
-        foreach ($recipients as $recipient) {
-            $db->query(
-                "INSERT INTO `mail`
-                     VALUES(NULL, 0, 0, {$recipient}, {$send_time},
-                     '$subj', '{$_POST['text']}')");
-            $uc[] = $recipient;
-        }
-
-        $us_im = implode(',', $uc);
-        $db->query(
-                'UPDATE `users`
-                 SET `new_mail` = `new_mail` + 1
-                 WHERE `userid` IN(' . $us_im . ')');
-        echo '
-        Sent ' . count($uc)
-                . ' Mails.
-        <br />
-        &gt; <a href="staff.php">Go Home</a>
-           ';
     }
-    else
-    {
-        $csrf = request_csrf_html('staff_massmailer');
-        $get_roles = $db->query(
-            'SELECT id, name FROM staff_roles ORDER BY id',
-        );
-        echo "
-        <b>Mass Mailer</b>
-        <br />
-        <form action='staff_special.php?action=massmailer' method='post'>
-            Text: <br />
-            <textarea name='text' rows='7' cols='40'></textarea>
-            <br />
-            <input type='radio' name='recipients' value='all' /> Send to all members
-            <input type='radio' name='recipients' value='staff' /> Send to staff only
-            <input type='radio' name='recipients' value='admin' /> Send to admins only
-            <br />
-            OR Send to specific staff role(s):
-            <br />
-            ";
-        while ($role = $db->fetch_row($get_roles)) {
-            echo '
-                    <label for="role-' . $role['id'] . '">
-                        <input type="checkbox" name="recipient-roles[]" id="role-' . $role['id'] . '" value="' . $role['id'] . '" />
-                        ' . $role['name'] . '
-                    </label><br>
-                ';
-        }
-        echo "
-            <br />
-            {$csrf}
-            <input type='submit' value='Send' />
-        </form>
-           ";
+    $boxes = '';
+    foreach ($db->all('SELECT `id`, `name` FROM `staff_roles` ORDER BY `id`') as $r) {
+        $boxes .= str_replace("name='recipient-roles[]' value='1'", "name='recipient-roles[]' value='" . (int)$r['id'] . "'", staff_field($r['name'], 'recipient-roles[]', false, 'checkbox'));
     }
+    echo staff_page_head('Mass mail', 'One mail to each, from the administration.') . $said . staff_form('staff_special.php?action=massmailer', 'staff_massmailer',
+        staff_field('Message', 'text', $text, 'textarea') . staff_select('Send it to', 'recipients', ['' => 'The staff roles ticked below', 'all' => 'Every member', 'staff' => 'All staff', 'admin' => 'Administrators'], $who)
+        . "<h4>Staff roles</h4>{$boxes}", 'Send it');
 }
 $h->endpage();

@@ -1,79 +1,41 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: founding a gang. The work is gang_found() in engine/mods/Gang.php.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-$cg_price = 500000;
-if ($ir['money'] < $cg_price)
-{
-    echo "You don't have enough money. You need " . money_formatter($cg_price)
-            . '.';
-    $h->endpage();
-    exit;
-}
-if ($ir['gang'])
-{
-    echo "You're already in a gang!";
-    $h->endpage();
-    exit;
-}
-if (isset($_POST['submit']) && isset($_POST['desc'])
-        && !empty($_POST['name']))
-{
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('creategang', stripslashes($_POST['verf'])))
-    {
-        echo '<h3>Error</h3><hr />
-    This transaction has been blocked for your security.<br />
-    Please create your gang quickly after you open the form - do not leave it open in tabs.<br />
-    &gt; <a href="creategang.php">Try Again</a>';
-        $h->endpage();
-        exit;
+
+$price = money_formatter(MCC_GANG_PRICE);
+$name = in_str('name', 255, '', $_POST);
+$desc = in_str('desc', 65000, '', $_POST);
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verify_csrf_code('creategang', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } else {
+        $made = gang_found($userid, $name, $desc);
+        if ($made['ok']) {
+            echo "<div class='found'>" . play_outcome('jackpot', 'Gang created!', e($name) . ' is yours to run.', ['money' => -MCC_GANG_PRICE])
+                . "<div class='found-done'>" . gang_crest($made['id'], $name, '', 120) . '<h3>' . e($name) . "</h3><p>" . MCC_GANG_START_ROOM . " places, an empty vault, and a crest nobody has learned to fear yet.</p><a class='btn big' href='yourgang.php'>Go in</a></div></div>";
+            $h->endpage();
+            exit;
+        }
+        $said = play_outcome('info', 'No deal', e($made['why']));
     }
-    $name =
-            $db->escape(
-                    htmlentities(stripslashes($_POST['name']), ENT_QUOTES,
-                            'ISO-8859-1'));
-    $desc =
-            $db->escape(
-                    htmlentities(stripslashes($_POST['desc']), ENT_QUOTES,
-                            'ISO-8859-1'));
-    // engine v3: the gang is founded and paid for together, and only by a player who is not in a gang and has the
-    // money at that moment
-    $created = $db->attempt(function () use ($db, $userid, $name, $desc, $cg_price) {
-        $db->query(
-                "INSERT INTO `gangs`
-                    (`gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`)
-                     VALUES('$name', '$desc', 100, $userid, $userid, 5, '')");
-        $i = $db->insert_id();
-        return $db->exec('UPDATE `users` SET `gang` = ?, `money` = `money` - ? WHERE `userid` = ? AND `gang` = 0 AND `money` >= ?', [$i, $cg_price, $userid, $cg_price]) === 1;
-    });
-    if (!$created)
-    {
-        echo "You're already in a gang, or you no longer have " . money_formatter($cg_price) . '.';
-        $h->endpage();
-        exit;
-    }
-    echo 'Gang created!';
 }
-else
-{
-    $code = request_csrf_code('creategang');
-    echo "<h3> Create A Gang </h3>
-    <form action='creategang.php' method='post'>
-    <input type='hidden' name='submit' value='1' />
-    Name:<input type='text' name='name' /><br />
-    Description:<br />
-    <textarea name='desc' cols='40' rows='7'></textarea>
-    <br />
-    <input type='hidden' name='verf' value='{$code}' />
-    <input type='submit' value='Create Gang for " . money_formatter($cg_price)
-            . "' />
-    </form>";
+if ((int)$ir['gang'] > 0) {
+    page_stop('You are in a gang already', 'Nobody runs with two. Leave yours before you start another.', 'users', 'yourgang.php', 'Your gang');
 }
+$short = MCC_GANG_PRICE - (int)$ir['money'];
+echo "<div class='found'>{$said}<h3>Start a gang</h3>
+<p class='lede'>You get a vault, a forum of your own, room for " . MCC_GANG_START_ROOM . " and a place on the map. It costs {$price}, in cash.</p>";
+if ($short > 0) {
+    echo '<p>You are ' . money_formatter($short) . " short. <a href='gangcentral.php'>Join somebody else's</a> until you are not.</p>";
+} else {
+    echo play_form('creategang.php', 'creategang', "<label for='g-name'>Name</label><input type='text' id='g-name' name='name' value='" . e($name) . "' maxlength='" . MCC_GANG_NAME[1] . "' required />
+<label for='g-desc'>What should people know before they ask to join?</label><textarea id='g-desc' name='desc' rows='5' maxlength='" . MCC_GANG_TEXT_MAX . "'>" . e($desc) . "</textarea><button class='big'>Found it for {$price}</button>", ['submit' => 1]);
+}
+echo '</div>';
 $h->endpage();

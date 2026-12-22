@@ -1,67 +1,33 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: who is in a city.
  */
-
-global $db, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-$_POST['location'] =
-        (isset($_POST['location']) && is_numeric($_POST['location']))
-                ? abs(intval($_POST['location'])) : '';
-if (!$_POST['location'])
-{
-    echo 'Invalid use of file';
+const CITY_PAGE = 50;
+$city = in_int('location');
+$name = $city > 0 ? $db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$city]) : null;
+echo '<h3>Find somebody</h3>' . talk_search('', $name === null ? 0 : $city);
+if ($name === null) {
+    echo $city > 0 ? talk_empty('map', 'No such city', 'Pick one from the list above.') : "<p class='quiet'>Pick a city.</p>";
+    $h->endpage();
+    exit;
 }
-else
-{
-    $check_it =
-            $db->query(
-                    'SELECT `cityid`
-                     FROM `cities`
-                     WHERE `cityid` = ' . $_POST['location']);
-    if ($db->num_rows($check_it) == 0)
-    {
-        $db->free_result($check_it);
-        echo 'This location doesn\'t exist.<br />&gt; <a href="search.php">Go Back</a>';
-        $h->endpage();
-        exit;
+$n = array_map('intval', $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`user_level` <> 0), 0) AS `players` FROM `users` WHERE `location` = ?', [$city]));
+$total = $n['all'];
+$pages = max(1, (int)ceil($total / CITY_PAGE));
+$page = min($pages, max(1, in_int('p', 1, $_GET)));
+$list = $db->all('SELECT `userid`, `username`, `level`, `money`, `crystals`, `laston`, `hospital`, `jail`, `donatordays` FROM `users` WHERE `location` = ? ORDER BY `username`, `userid` LIMIT ' . CITY_PAGE . ' OFFSET ' . ($page - 1) * CITY_PAGE, [$city]);
+people_prime(array_column($list, 'userid'));
+if (!$list) {
+    echo talk_empty('map', 'Nobody is in ' . text_show($name), 'Empty streets. Whoever goes first has them to themselves.');
+} else {
+    echo '<h4>' . number_format($n['players']) . ($n['players'] === 1 ? ' player' : ' players') . ' in ' . text_show($name) . "</h4><ul class='people'>";
+    foreach ($list as $r) {
+        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' crystals', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
     }
-    $db->free_result($check_it);
-    $q =
-            $db->query(
-                    "SELECT `userid`, `level`, `money`, `crystals`, `username`
-                     FROM `users`
-                     WHERE `location` = '{$_POST['location']}'
-                     ORDER BY `username`
-                     LIMIT 100");
-    echo $db->num_rows($q)
-            . ' players found. <br />
-	<table width="70%" cellpadding="1" cellspacing="1" class="table">
-		<tr style="background-color:gray;">
-			<th>User</th>
-			<th>Level</th>
-			<th>Money</th>
-			<th>Crystals</th>
-		</tr>
-   	';
-    while ($r = $db->fetch_row($q))
-    {
-        echo '
-		<tr>
-			<td><a href="viewuser.php?u=' . $r['userid'] . '">'
-                . $r['username'] . '</a></td>
-			<td>' . $r['level'] . '</td>
-			<td>' . money_formatter((int)$r['money']) . '</td>
-			<td>' . number_format((int)$r['crystals']) . '</td>
-		</tr>
-   		';
-    }
-    $db->free_result($q);
-    echo '</table>';
+    echo '</ul>' . talk_pager($page, $pages, fn (int $n): string => "searchlocation.php?location={$city}&p={$n}");
 }
-echo '<br />&gt; <a href="search.php">Go Back</a>';
 $h->endpage();

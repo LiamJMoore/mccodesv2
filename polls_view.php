@@ -1,71 +1,22 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- *
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: polls that have closed.
  */
-
-global $db, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-$q =
-        $db->query(
-                "SELECT *
-				 FROM `polls`
-				 WHERE `active` = '0'
-				 ORDER BY `id` DESC");
-if (!$db->num_rows($q))
-{
-    echo '<b>There are no finished polls right now</b>';
+const POLLS_PAGE = 10;
+$pages = max(1, (int)ceil((int)$db->value("SELECT COUNT(*) FROM `polls` WHERE `active` = '0'") / POLLS_PAGE));
+$page = min($pages, max(1, in_int('p', 1, $_GET)));
+$polls = $db->all("SELECT * FROM `polls` WHERE `active` = '0' ORDER BY `id` DESC LIMIT " . POLLS_PAGE . ' OFFSET ' . ($page - 1) * POLLS_PAGE);
+$mine = poll_ballots($userid, $ir['voted']);
+echo "<h3>Polling booth</h3><nav class='tabs'><a href='polling.php'>Open</a><a class='on' aria-current='page' href='polls_view.php'>Finished</a></nav>";
+if (!$polls) {
+    echo talk_empty('poll', 'No poll has closed yet', "<a href='polling.php'>Vote in an open one</a> and come back for the result.");
 }
-else
-{
-    while ($r = $db->fetch_row($q))
-    {
-        echo "<table cellspacing='1' width='75%' class='table'>
-        		<tr>
-        			<th>Choice</th>
-        			<th>Votes</th>
-        			<th width='100'>Bar</th>
-        			<th>Percentage</th>
-        		</tr>
-        		<tr>
-        			<th colspan='4'>{$r['question']}</th>
-        		</tr>";
-        for ($i = 1; $i <= 10; $i++)
-        {
-            if ($r['choice' . $i])
-            {
-                $k = 'choice' . $i;
-                $ke = 'voted' . $i;
-                if ($r['votes'] != 0)
-                {
-                    $perc = $r[$ke] / $r['votes'] * 100;
-                }
-                else
-                {
-                    $perc = 0;
-                }
-                echo "<tr>
-                		<td>{$r[$k]}</td>
-                		<td>{$r[$ke]}</td>
-                		<td>
-                			<img src='bargreen.gif' alt='Bar' width='$perc' height='10' />
-                		</td>
-                		<td>$perc%</td>
-                	  </tr>";
-            }
-        }
-        echo "<tr>
-        		<th colspan='4'>Total Votes: {$r['votes']}</th>
-        	  </tr>
-			  <tr>
-			  	<th colspan='4'>Winner: " . $r['choice' . $r['winner']]
-                . '</th>
-              </tr>
-		</table><br />';
-    }
+foreach ($polls as $p) {
+    echo "<section class='poll'><h4>" . text_show(text_from_html($p['question'])) . '</h4>' . poll_result($p, $mine[(int)$p['id']] ?? 0, true) . "<p class='quiet'>" . number_format((int)$p['votes']) . ((int)$p['votes'] === 1 ? ' vote' : ' votes') . '</p></section>';
 }
-$db->free_result($q);
+echo talk_pager($page, $pages, fn (int $n): string => "polls_view.php?p={$n}");
 $h->endpage();

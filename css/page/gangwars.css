@@ -1,0 +1,18 @@
+/* every war in the city: two crests, face to face, with the score between them */
+.wars{text-align:left}
+.wars ol{list-style:none;margin:0;padding:0}
+.wars li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px 18px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.wars-a,.wars-b{display:flex;align-items:center;gap:14px;min-width:0}
+.wars-b{flex-direction:row-reverse;text-align:right}
+.wars .crest{flex:none}
+.wars li span>a{display:block;font:900 24px/1.05 var(--disp);overflow-wrap:anywhere}
+.wars small{display:block;color:var(--mute);font-size:13.5px}
+.wars-score{display:block;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}
+.wars-vs{text-align:center;color:var(--mute);font-weight:600}
+.wars .bar{grid-column:1/-1;background:#5E3230}
+.wars-none{display:flex;align-items:center;gap:12px;padding:26px 0;color:var(--mute);font-size:17px}
+@media (max-width:640px){
+  .wars li{grid-template-columns:minmax(0,1fr)}
+  .wars-vs{text-align:left;display:flex;gap:10px;align-items:baseline;padding-left:66px}
+  .wars-b{flex-direction:row;text-align:left}
+}

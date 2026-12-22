@@ -1,0 +1,40 @@
+@charset "ISO-8859-1";
+/* Marriage: a chapel wall for the married, a jeweller's counter for the rest. */
+.chapel{position:relative;margin:-26px -26px 22px;padding:26px 26px 20px;background:#3A2B22;border-bottom:10px solid #241912;overflow:hidden;text-align:center;border-radius:var(--r) var(--r) 0 0}
+.window{position:absolute;left:50%;top:0;width:390px;height:auto;transform:translateX(-50%)}
+.pair{position:relative;display:flex;align-items:center;justify-content:center;gap:18px;margin-top:88px}
+.pair figure{margin:0;padding:9px;background:#C9A24A;box-shadow:inset 0 0 0 3px #7D5E1C}.pair .face{border-radius:0;max-width:100%;height:auto}
+.pair figcaption{margin:8px 0 0;font:900 22px/1.15 var(--disp);color:#241912;max-width:148px;overflow-wrap:anywhere}.pair figcaption *{color:#241912!important}
+.rings{flex:none;padding:8px;border-radius:50%;background:#241912}
+.plaque{position:relative;display:inline-block;margin:20px 0 0;padding:7px 18px 8px;background:#8C7434;color:#17120A;font-weight:600;border-radius:2px}
+.rice{position:absolute;inset:0;pointer-events:none}
+.rice i{position:absolute;top:-14px;width:5px;height:11px;border-radius:50%;background:#F6EFDC;opacity:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 44px}
+.sum{margin:0;font:900 44px/1 var(--disp);font-variant-numeric:tabular-nums}.sub{margin:6px 0 14px;color:var(--mute)}
+.cash{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;margin:0 0 12px}.cash label{grid-column:1/-1;color:var(--mute);font-size:14px}.cash input{min-width:0;width:100%;min-height:42px;box-sizing:border-box}.cash button{min-width:112px}
+.homes{display:flex;gap:16px;margin-top:4px}.home{width:130px;text-align:center;color:var(--mute)}.home b{display:block;margin-top:4px;color:var(--ink)}.page .home small{color:var(--mute)}
+.end{margin-top:22px;border-top:1px solid var(--line)}.end summary{display:inline-block;padding:12px 0;cursor:pointer;color:var(--mute);text-decoration:underline;text-underline-offset:3px;list-style:none}.end summary::-webkit-details-marker{display:none}
+.end p{margin:0 0 10px;max-width:62ch}.file{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}.sure{display:flex;align-items:center;gap:8px;min-height:40px}.sure input{width:20px;height:20px}
+.letter{display:grid;grid-template-columns:104px minmax(0,1fr);gap:22px;align-items:center;margin:0 0 20px;padding:20px 22px;background:#F1E9D6;color:#2A2016}
+.letter p{margin:2px 0 14px}.letter a{color:#7A2A16!important}.letter .said{margin:0;font:900 38px/1.05 var(--disp)}
+.answer{display:flex;flex-wrap:wrap;gap:10px}.letter .ghost{min-height:52px;background:none;color:#2A2016!important;box-shadow:inset 0 0 0 2px #2A2016}.letter .ghost:hover{background:#E0D3B4}
+.jeweller{display:grid;grid-template-columns:230px minmax(0,1fr);gap:30px;align-items:center;margin:0 0 14px;padding:22px 26px;background:#1B2430;border-radius:4px}
+.jeweller>svg{width:100%;height:auto}.page .jeweller h4{margin:0 0 4px;font-size:29px}.jeweller p{margin:0 0 14px;color:#B6C0CB}
+.jeweller .cash{grid-template-columns:120px auto;justify-content:start}
+.waiting{display:flex;align-items:center;gap:14px;margin:8px 0 14px}.waiting p{margin:0}
+@media (prefers-reduced-motion:no-preference){
+  .rice i{animation:rice var(--s) var(--d) ease-in 3 both}
+  .today .pair figure{animation:left 1s cubic-bezier(.2,.8,.2,1)}.today .pair figure:last-child{animation-name:right}
+  .today .rings{animation:ring .5s .8s cubic-bezier(.2,.9,.25,1.4) both}
+}
+@keyframes rice{0%{transform:translateY(0) rotate(0);opacity:1}90%{opacity:1}100%{transform:translateY(400px) rotate(300deg);opacity:0}}
+@keyframes left{from{transform:translateX(-120px);opacity:0}}
+@keyframes right{from{transform:translateX(120px);opacity:0}}
+@keyframes ring{from{transform:scale(0) rotate(-90deg)}}
+@media (max-width:760px){
+  .chapel{margin:-14px -14px 16px;padding:14px 10px 16px}.window{width:310px}.pair{gap:6px;margin-top:74px}.pair figure{padding:6px}.pair .face{width:112px;height:112px}.pair figcaption{font-size:18px;max-width:112px}.rings{width:44px;height:30px;padding:6px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .letter{grid-template-columns:64px minmax(0,1fr);gap:14px;padding:16px 14px}.letter .face{width:64px;height:64px;align-self:start}.letter .said{font-size:29px}.answer{margin-left:-78px}.answer form{flex:1}.answer button{width:100%}
+  .jeweller{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 14px}.jeweller>svg{width:150px;margin:0 auto}.jeweller .cash{grid-template-columns:minmax(0,1fr)}.jeweller .cash button,.file button{width:100%}
+}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

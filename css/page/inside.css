@@ -1,0 +1,46 @@
+@charset "ISO-8859-1";
+/* Inside: the prison cut through the middle, then the yard beside the way out. */
+.in-scene{display:block;width:100%;height:auto;margin:0 0 18px;border-radius:var(--r);border:1px solid var(--line)}
+.in-scene path,.in-scene rect,.in-scene circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.in-scene .sky{fill:#1B1D2A}.in-scene .moon{fill:#D9CFA8}.in-scene .far{fill:#131420}
+.in-scene .block{fill:#34343A}.in-scene .room{fill:#5A5444}
+.in-scene .tower,.in-scene .wall{fill:#28282D}.in-scene .wire{stroke:#77736A;stroke-width:1.5}
+.in-scene .beam{fill:#E3B53A;opacity:.2}.in-scene .lit{fill:var(--acc)}.in-scene .dark{fill:#121215}
+.in-scene .window rect{fill:#1B1D2A}.in-scene .window path{stroke:#17171A;stroke-width:3}
+.in-scene .bunk{stroke:#211F19;stroke-width:4}.in-scene .marks path{stroke:#D8CFB6;stroke-width:1.6}
+.in-scene .man circle{fill:#E9DCC0}.in-scene .man path{fill:#17171A;stroke:#17171A;stroke-width:2.5}
+.in-scene .ground{fill:#241C16}.in-scene .drain{stroke:#5B5148;stroke-width:3}
+.in-scene .hole{stroke:#0A0806;stroke-width:17}.in-scene .plan{stroke:#6B5A49;stroke-width:2;stroke-dasharray:3 7}
+.in-scene .grate{stroke:#A39E92;stroke-width:4}
+.in-facts{gap:10px 40px}.pips{display:inline-flex;gap:3px;margin-left:10px;vertical-align:4px}
+.pips i{width:7px;height:16px;border-radius:2px;background:#2E2E33}.pips i.on{background:var(--acc)}
+.in-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:34px;margin-top:8px}
+.inside h4{margin:0 0 6px}
+.inside ul,.inside ol{list-style:none;margin:0;padding:0}
+.yard>ul>li{padding:14px 0;border-top:1px solid var(--line)}
+.yard b,.goods b{font-size:17px}.inside p{margin:6px 0 10px}.yard li p{color:var(--mute)}
+.inside form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.inside input[type=number]{width:74px;min-height:40px}.inside select{min-height:40px}
+.cost{margin-left:10px;color:var(--acc3);font-weight:600;font-size:14px}
+.inside button:disabled{box-shadow:inset 0 0 0 1px var(--line);background:none}
+.way ol{counter-reset:s;margin-left:15px;border-left:2px solid var(--line2)}
+.way ol>li{position:relative;padding:9px 0 9px 28px;counter-increment:s;color:var(--mute)}
+.way ol>li::before{content:counter(s);position:absolute;left:-15px;top:7px;width:28px;height:28px;border-radius:50%;background:#2E2E33;color:var(--ink);font:900 17px/28px var(--disp);text-align:center}
+.way .done::before{background:#2F7E58}.way .now::before{background:var(--acc);color:var(--on-gold)}
+.way .now,.way .done b{color:var(--ink)}.way .tag{margin-left:10px}.way small{flex-basis:100%;color:var(--mute)}
+.night{margin-top:14px;padding:16px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line2)}
+.night .odds{margin:0;font:900 26px/1 var(--disp)}.night .odds b{font-size:54px;color:var(--acc3)}
+.night li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);max-width:260px}
+.night button{width:100%}
+.goods{margin-top:28px}.goods table{width:100%;border-collapse:collapse}
+.page .goods td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);background:none!important;text-align:left}
+.page .goods td:nth-child(2){white-space:nowrap;font:900 19px var(--disp)}.page .goods td:last-child{width:92px;padding-right:0}
+.goods small{display:block;color:var(--mute);font-size:14px}.goods button{width:100%}
+.rec{margin-top:28px}
+@media (max-width:760px){
+  .in-two{grid-template-columns:minmax(0,1fr)}
+  .in-facts{gap:8px 24px}.pips{margin-left:7px}.pips i{width:5px}
+  .in-scene{margin-inline:-6px;width:calc(100% + 12px)}
+  .night li{max-width:none}
+  .page .goods td:nth-child(2){font-size:17px}.page .goods td:last-child{width:74px}
+}

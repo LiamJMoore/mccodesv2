@@ -1,0 +1,11 @@
+@charset "ISO-8859-1";
+/* The city in numbers: two that matter, then the working. */
+.st-top{display:grid;grid-template-columns:auto 1fr;gap:12px 56px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.st-top p{margin:0;font-size:18px}.st-top b{font:900 clamp(42px,8vw,76px)/1 var(--disp);font-variant-numeric:tabular-nums}.st-top small{display:block;margin-top:4px;font-size:14px}
+.st-cols{display:grid;grid-template-columns:1.2fr 1fr;gap:0 48px}
+.st-ranks{list-style:none;margin:0;padding:0}
+.st-ranks li{display:grid;grid-template-columns:104px 1fr 52px;align-items:center;gap:14px;padding:6px 0;line-height:1.25}
+.st-ranks small{display:block;font-size:12.5px}.st-ranks b{text-align:right;font:900 19px/1 var(--disp)}
+.st-list{display:grid;grid-template-columns:1fr auto;margin:0}
+.st-list dt,.st-list dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line)}.st-list dt{color:var(--mute)}.st-list dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.st-top,.st-cols{grid-template-columns:1fr}}

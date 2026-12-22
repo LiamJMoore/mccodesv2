@@ -1,17 +1,14 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: the player API. Read-only JSON.
+ * LMCodes: the player API. Read-only JSON. Every question it answers is a line of MCC_API_DOCS (engine/mods/Api.php),
+ * and apidocs.php shows that list to players with a button to try each one.
  *
- *   api.php?do=game                          the game as a whole              (no key needed)
- *   api.php?do=top&by=level&limit=10         a leaderboard                    (no key needed)
- *   api.php?do=hitlist                       players with a bounty on them    (no key needed)
- *   api.php?do=player&id=12&key=...          what a profile page shows
- *   api.php?do=me&key=...                    everything about yourself
- *   api.php?do=notifications                 your unread events and mail      (logged-in browser only)
- *   api.php?do=live                          the sidebar's figures and the bell (logged-in browser only)
+ *   api.php?do=wire&limit=5            facts about the city                       (no key needed)
+ *   api.php?do=me&key=...              everything about yourself the key may read
+ *   api.php?do=notifications, do=live  the bell and the sidebar's figures         (logged-in browser only)
  *
- * A key comes from apikey.php. It may also be sent as the header  X-Api-Key: ...  which keeps it out of server logs.
+ * A key comes from apidocs.php. It may also be sent as the header  X-Api-Key: ...  which keeps it out of server logs.
  * Every answer is {"ok": true, "data": ...} or {"ok": false, "error": "..."}.
  */
 $MCC_BOOT = 'public';
@@ -36,51 +33,57 @@ function api_send(int $status, array $body): never
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     exit;
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
-$do = in_choice('do', ['game', 'top', 'hitlist', 'player', 'me', 'notifications', 'live'], '', $_GET);
-if ($do === '') {
-    api_send(400, ['ok' => false, 'error' => 'Say what you want with ?do= : game, top, hitlist, player, me or notifications.']);
-}
-// who is asking: a key, or a logged-in browser
+// A tool that runs in a web page may read answers given to a key, or to anybody. The browser's own login never travels with such a request.
 $key = (string)($_SERVER['HTTP_X_API_KEY'] ?? in_str('key', 64, '', $_GET));
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Headers: X-Api-Key');
+    header('Access-Control-Allow-Methods: GET');
+    header('Access-Control-Max-Age: 86400');
+    http_response_code(204);
+    exit;
+}
+$do = in_choice('do', [...array_keys(MCC_API_DOCS), 'notifications', 'live'], '', $_GET);
+if ($do === '') {
+    api_send(400, ['ok' => false, 'error' => 'Say what you want with ?do= : ' . implode(', ', array_keys(MCC_API_DOCS)) . '. apidocs.php explains each.']);
+}
+$needs = MCC_API_DOCS[$do]['needs'] ?? 'login';
+if ($key !== '' || $needs === '') {
+    header('Access-Control-Allow-Origin: *');
+}
+// who is asking: a key, a logged-in browser, or anybody
 $me = 0;
+$scopes = [];
 if ($key !== '') {
-    $me = api_key_use($key);
+    [$me, $scopes] = api_key_open($key);
     if ($me === 0) {
-        api_send(401, ['ok' => false, 'error' => 'That key is not valid. Make one at apikey.php.']);
+        api_send(401, ['ok' => false, 'error' => 'That key is not valid. Make one at apidocs.php.']);
     }
     if ($me === -1) {
-        header('Retry-After: 60');
+        header('Retry-After: ' . (60 - time() % 60));
         api_send(429, ['ok' => false, 'error' => 'Too many requests: a key may make ' . MCC_API_PER_MINUTE . ' a minute.']);
     }
 } elseif (!empty($_SESSION['loggedin']) && !empty($_SESSION['userid'])) {
     $me = (int)$_SESSION['userid'];
+    $scopes = array_keys(MCC_API_SCOPES);
+} elseif (!api_guest_ok((string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+    header('Retry-After: ' . (60 - time() % 60));
+    api_send(429, ['ok' => false, 'error' => 'Too many requests: without a key the limit is ' . MCC_API_GUEST_MINUTE . ' a minute.']);
 }
 session_write_close();          // nothing below changes the session: let the player's other requests through
 if ($me > 0 && (int)$db->value('SELECT `fedjail` FROM `users` WHERE `userid` = ?', [$me], 1) > 0) {
     api_send(403, ['ok' => false, 'error' => 'This account cannot use the API.']);
 }
-switch ($do) {
-    case 'game':
-        api_send(200, ['ok' => true, 'data' => api_game()]);
-    case 'top':
-        $by = in_choice('by', array_keys(MCC_API_TOP), 'level', $_GET);
-        api_send(200, ['ok' => true, 'data' => ['by' => $by, 'title' => MCC_API_TOP[$by], 'top' => api_top($by, in_int('limit', 10, $_GET))]]);
-    case 'hitlist':
-        $list = array_map(fn ($r) => ['id' => (int)$r['target'], 'name' => $r['username'], 'level' => (int)$r['level'], 'total' => (int)$r['total'], 'bounties' => (int)$r['bounties']], bounty_hitlist(50));
-        api_send(200, ['ok' => true, 'data' => $list]);
+if ($me <= 0 && $needs !== '') {
+    api_send(401, ['ok' => false, 'error' => 'This needs a key (apidocs.php), sent as ?key= or as the X-Api-Key header.']);
 }
-if ($me <= 0) {
-    api_send(401, ['ok' => false, 'error' => 'This needs a key (apikey.php), sent as ?key= or as the X-Api-Key header.']);
+if (isset(MCC_API_SCOPES[$needs]) && !in_array($needs, $scopes, true)) {
+    api_send(403, ['ok' => false, 'error' => "This key may not read that. It needs \"{$needs}\", which you choose when you make a key."]);
 }
 switch ($do) {
-    case 'me':
-        api_send(200, ['ok' => true, 'data' => api_me($me)]);
-    case 'player':
-        $p = api_player(in_int('id', 0, $_GET));
-        api_send($p === null ? 404 : 200, $p === null ? ['ok' => false, 'error' => 'There is no such player.'] : ['ok' => true, 'data' => $p]);
     case 'live':
         // what the page's sidebar shows, for js/live.js to keep fresh; logged-in browser only
         if ($key !== '') {
@@ -101,3 +104,5 @@ switch ($do) {
         }
         api_send(200, ['ok' => true, 'data' => notify_summary($me)]);
 }
+$data = api_answer($do, $me, $scopes);
+api_send($data === null ? 404 : 200, $data === null ? ['ok' => false, 'error' => $do === 'player' ? 'There is no such player.' : 'There is nothing by that name.'] : ['ok' => true, 'data' => $data]);

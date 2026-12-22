@@ -12,6 +12,13 @@ require 'lib/basic_error_handler.php';
 const MONO_ON = 1;
 require 'engine/version.php';
 require 'engine/helpers.php';
+require 'engine/Ui.php';
+require 'engine/Art.php';
+require 'engine/ItemArt.php';
+require 'engine/CityMap.php';
+require 'engine/Play.php';
+require 'engine/Bonus.php';
+require 'engine/Wire.php';
 require 'engine/Economy.php';
 require 'engine/Items.php';
 require 'engine/Formula.php';
@@ -47,6 +54,9 @@ require 'engine/mods/Stalls.php';
 require 'engine/mods/Notify.php';
 require 'engine/mods/Api.php';
 require 'engine/mods/Dashboard.php';
+foreach (glob('engine/mods/*.php') as $mod) {
+    require_once $mod;
+}
 require 'global_func.php';
 $set = [];
 include 'config.php';
@@ -65,7 +75,7 @@ function check(bool $ok, string $what, mixed $detail = ''): void
 }
 $bal = fn (int $id): array => array_map('intval', $db->row('SELECT `money`, `crystals`, `bankmoney`, `cybermoney` FROM `users` WHERE `userid` = ?', [$id]));
 
-check(MCC_ENGINE_VERSION === '3.0.0', 'the engine says which version it is');
+check(MCC_ENGINE_VERSION === '4.0.0', 'the engine says which version it is');
 
 // bound parameters
 check($db->row('SELECT `userid`, `username` FROM `users` WHERE `username` = ? AND `userid` > ?', ['player1', 0]) === ['userid' => 2, 'username' => 'player1'], 'row() returns the row, with numbers as numbers');
@@ -150,9 +160,9 @@ $db->exec('DELETE FROM `v3_achievements` WHERE `userid` = 2');
 $db->exec('DELETE FROM `v3_missions` WHERE `userid` = 2');
 $db->exec('DELETE FROM `v3_daily` WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `money` = 0, `crystals` = 0 WHERE `userid` = 2');
-check(daily_reward(1) === ['money' => 500, 'crystals' => 0] && daily_reward(7) === ['money' => 5000, 'crystals' => 5] && daily_reward(8) === ['money' => 500, 'crystals' => 0]
-    && daily_reward(30) === ['money' => 750 + 50000, 'crystals' => 25] && daily_reward(1, 10)['money'] === 5000 && daily_reward(1, 999)['money'] === 25000,
-    'daily_reward() rises through the week, adds crystals on day 7 and a bonus on day 30, and grows with level up to 50');
+check(daily_reward(1) === ['money' => 500, 'crystals' => 0] && daily_reward(7) === ['money' => 2450, 'crystals' => 5] && daily_reward(8) === ['money' => 500, 'crystals' => 0]
+    && daily_reward(30) === ['money' => 700 + 10000, 'crystals' => 25] && daily_reward(1, 10)['money'] === 1900 && daily_reward(1, 999)['money'] === 262000 && daily_reward(1, 100)['money'] === 262000,
+    'daily_reward() rises through the week, adds crystals on day 7 and a bonus on day 30, and grows with level up to 100');
 $st = daily_status(2, 1, '2026-03-01');
 check(!$st['claimed'] && $st['streak'] === 0 && $st['next'] === 1, 'a player who has never claimed is on day 1');
 $p = daily_claim(2, 1, '2026-03-01');
@@ -164,7 +174,7 @@ for ($i = 2; $i <= 7; $i++) {
     $day = date('Y-m-d', strtotime($day . ' +1 day'));
     $p = daily_claim(2, 1, $day);
 }
-check($p === ['day' => 7, 'money' => 5000, 'crystals' => 5] && $bal(2)['crystals'] === 5 + 5 && $bal(2)['money'] === 500 + 750 + 1000 + 1500 + 2000 + 3000 + 5000 + 5000
+check($p === ['day' => 7, 'money' => 2450, 'crystals' => 5] && $bal(2)['crystals'] === 5 + 5 && $bal(2)['money'] === 500 + 700 + 900 + 1100 + 1400 + 1700 + 2450 + 5000
     && isset(achievements_earned(2)['daily_7']), 'seven days in a row reach the weekly bonus, and unlock the Regular achievement with its own reward');
 $p = daily_claim(2, 1, '2026-03-10');
 $st = daily_status(2, 1, '2026-03-10');
@@ -377,10 +387,10 @@ check(str_contains($bell, ">2</b>") && !str_contains($bell, '<script>') && !str_
 check(notify_ago(100, 130) === 'just now' && notify_ago(0, 3600 * 5) === '5h' && notify_ago(0, 86400 * 3) === '3d' && strlen(notify_plain(str_repeat('word ', 100))) <= 110, 'times and long texts are shortened');
 
 // the player API
-$db->exec('DELETE FROM `v3_api_keys`');
+$db->exec('DELETE FROM `v4_api_keys`');
 $key = api_key_create(2);
-check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v3_api_keys` WHERE `key_hash` = ?', [$key]) === 0
-    && $db->value('SELECT `key_hash` FROM `v3_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
+check(preg_match('/^[0-9a-f]{40}$/', $key) === 1 && (int)$db->value('SELECT COUNT(*) FROM `v4_api_keys` WHERE `key_hash` = ?', [$key]) === 0
+    && $db->value('SELECT `key_hash` FROM `v4_api_keys` WHERE `userid` = 2') === hash('sha256', $key), 'a new key is 40 characters, and only its fingerprint is stored');
 check(api_key_use($key, 6000) === 2 && api_key_use('nope') === 0 && api_key_use(str_repeat('a', 40)) === 0 && (int)api_key_info(2)['calls'] === 1, 'a key identifies its player; anything else identifies nobody');
 $used = 1;
 for ($i = 0; $i < MCC_API_PER_MINUTE + 5; $i++) {
@@ -497,7 +507,6 @@ foreach (['v3_season', 'v3_season_claims', 'v3_progress', 'v3_achievements', 'v3
 $db->exec('UPDATE `users` SET `money` = 100, `crystals` = 10, `new_events` = 0');
 
 // the store
-$db->exec('DELETE FROM `v3_payments`');
 $db->exec('DELETE FROM `events`');
 $db->exec('UPDATE `users` SET `crystals` = 0, `donatordays` = 0, `new_events` = 0');
 $body = '{"id":"evt_1","type":"x"}';
@@ -507,35 +516,48 @@ check(store_signature_ok($body, $sig($body, 'whsec_a', 1000), 'whsec_a', 1000) &
     && !store_signature_ok($body, '', 'whsec_a', 1000) && !store_signature_ok($body, $sig($body, '', 1000), '', 1000) && !store_signature_ok($body, 'v1=abc', 'whsec_a', 1000)
     && store_signature_ok($body, 't=1000,v1=bad,v1=' . hash_hmac('sha256', '1000.' . $body, 'whsec_a'), 'whsec_a', 1000),
     'a webhook is accepted only with the right signature, over the exact body, and while fresh');
-$paid = fn (string $id, array $over = []): array => ['type' => 'checkout.session.completed', 'data' => ['object' => array_merge(
-    ['id' => $id, 'payment_status' => 'paid', 'payment_intent' => 'pi_' . $id, 'amount_total' => 799, 'currency' => 'gbp', 'metadata' => ['userid' => '2', 'pack' => 'regular']], $over)]];
-check(store_handle_event($paid('cs_1')) === 'credited' && $bal(2)['crystals'] === 300 && (int)$user(2)['donatordays'] === 30 && store_handle_event($paid('cs_1')) === 'already' && $bal(2)['crystals'] === 300
-    && (int)$db->value("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2 AND `evTEXT` LIKE '%Regular pack%'") === 1, 'a paid checkout credits the pack once, however often Stripe reports it');
-check(store_handle_event($paid('cs_2', ['amount_total' => 1])) === 'mismatch' && store_handle_event($paid('cs_3', ['currency' => 'usd'])) === 'mismatch'
-    && store_handle_event($paid('cs_4', ['metadata' => ['userid' => '2', 'pack' => 'nope']])) === 'unknown' && store_handle_event($paid('cs_5', ['metadata' => ['userid' => '99999', 'pack' => 'regular']])) === 'unknown'
-    && store_handle_event($paid('cs_6', ['payment_status' => 'unpaid'])) === 'unpaid' && store_handle_event(['type' => 'customer.created']) === 'ignored' && $bal(2)['crystals'] === 300
-    && (int)$db->value('SELECT COUNT(*) FROM `v3_payments`') === 1, 'a wrong amount or currency, an unknown pack or player, or an unpaid checkout credits nothing');
-check(store_handle_event(['type' => 'checkout.session.async_payment_succeeded', 'data' => ['object' => $paid('cs_6')['data']['object']]]) === 'credited' && $bal(2)['crystals'] === 600, 'a slow payment is credited when it clears');
-check(store_handle_event(['type' => 'charge.refunded', 'data' => ['object' => ['payment_intent' => 'pi_cs_1']]]) === 'refunded' && $db->value("SELECT `status` FROM `v3_payments` WHERE `ref` = 'cs_1'") === 'refunded'
-    && $bal(2)['crystals'] === 600 && store_takings()['month'] === 799 && store_takings()['refunded_month'] === 1, 'a refund is recorded for staff; crystals are not taken back automatically');
+// an order comes first, and holds the price and the contents; the payment is checked against it (tests/v4/patron_engine.php goes further)
+$forget = function () use ($db): void {
+    foreach (['v4_orders', 'v4_order_log', 'v4_first_buys', 'v4_store_calls', 'v3_perks', 'events'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $GLOBALS['mcc_perks_stale'][2] = true;
+};
+$forget();
 $_CONFIG['stripe_secret'] = 'sk_test_x';
 $_CONFIG['stripe_webhook_secret'] = 'whsec_x';
+$buy = fn (int $good, array $o = []): array|string => store_order(2, $good, $o + ['currency' => 'gbp', 'agreed' => true]);
+$paid = fn (array $o, string $id, array $over = []): array => ['type' => 'checkout.session.completed', 'data' => ['object' => array_merge(
+    ['id' => $id, 'payment_status' => 'paid', 'payment_intent' => 'pi_' . $id, 'amount_total' => (int)$o['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]], $over)]];
+$o = $buy(11);
+$first = (int)store_opt('first_bonus');
+check(store_handle_event($paid($o, 'cs_1')) === 'credited' && $bal(2)['crystals'] === 50 + $first && (int)$user(2)['donatordays'] === 30 && store_handle_event($paid($o, 'cs_1')) === 'already' && $bal(2)['crystals'] === 50 + $first
+    && (int)$db->value("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2 AND `evTEXT` LIKE 'Insider is yours%'") === 1, 'a paid checkout credits the pack once, however often Stripe reports it', $bal(2));
+$had = $bal(2)['crystals'];
+$x = $buy(2);
+check(store_handle_event($paid($x, 'cs_2', ['amount_total' => 1])) === 'mismatch' && store_handle_event($paid($x, 'cs_3', ['currency' => 'usd'])) === 'mismatch'
+    && store_handle_event($paid($x, 'cs_4', ['metadata' => ['order' => 'nope']])) === 'unknown' && $buy(9999) === 'That is not for sale.' && is_string($buy(2, ['receiver' => 99999]))
+    && store_handle_event($paid($x, 'cs_6', ['payment_status' => 'unpaid'])) === 'unpaid' && store_handle_event(['type' => 'customer.created']) === 'ignored' && $bal(2)['crystals'] === $had
+    && (int)$db->value("SELECT COUNT(*) FROM `v4_orders` WHERE `state` = 'paid'") === 1, 'a wrong amount or currency, an unknown pack or player, or an unpaid checkout credits nothing');
+check(store_handle_event(['type' => 'checkout.session.async_payment_succeeded', 'data' => ['object' => $paid($x, 'cs_6')['data']['object']]]) === 'credited' && $bal(2)['crystals'] === $had + 135, 'a slow payment is credited when it clears');
+check(store_handle_event(['type' => 'charge.refunded', 'data' => ['object' => ['payment_intent' => 'pi_cs_6', 'amount' => 499, 'amount_refunded' => 499, 'refunded' => true]]]) === 'refunded' && $db->value("SELECT `state` FROM `v4_orders` WHERE `session_ref` = 'cs_6'") === 'refunded'
+    && $bal(2)['crystals'] === $had && store_takings()['month'] === 599 && store_takings()['refunded_month'] === 1, 'a refund is recorded for staff, and takes back what has not been spent');
 $sent = null;
 $GLOBALS['mcc_store_http'] = function (string $path, array $fields) use (&$sent) {
     $sent = [$path, $fields];
     return [200, ['id' => 'cs_new', 'url' => 'https://checkout.stripe.com/c/pay/cs_new']];
 };
-$url = store_checkout(2, 'big', 'https://game.example');
-check($url === 'https://checkout.stripe.com/c/pay/cs_new' && $sent[0] === 'checkout/sessions' && $sent[1]['line_items'][0]['price_data']['unit_amount'] === 1499 && $sent[1]['metadata'] === ['userid' => '2', 'pack' => 'big']
-    && $sent[1]['line_items'][0]['price_data']['currency'] === 'gbp' && $sent[1]['success_url'] === 'https://game.example/store.php?paid=1' && store_checkout(2, 'nope', 'https://game.example') === null,
-    'starting a purchase asks Stripe for a checkout at the pack\'s own price, tagged with the player and the pack');
+$o = $buy(3);
+$url = store_checkout($o, 'https://game.example');
+check($url === 'https://checkout.stripe.com/c/pay/cs_new' && $sent[0] === 'checkout/sessions' && $sent[1]['line_items'][0]['price_data']['unit_amount'] === 999 && $sent[1]['metadata'] === ['order' => $o['ref']]
+    && $sent[1]['line_items'][0]['price_data']['currency'] === 'gbp' && $sent[1]['success_url'] === 'https://game.example/purchases.php?o=' . $o['ref'] && store_checkout(['state' => 'paid'] + $o, 'https://game.example') === null,
+    'starting a purchase asks Stripe for a checkout at the pack\'s own price, tagged with the order');
 $GLOBALS['mcc_store_http'] = fn () => [401, ['error' => ['message' => 'bad key']]];
-check(store_checkout(2, 'big', 'https://game.example') === null, 'if Stripe refuses, no checkout address is returned');
+check(store_checkout($buy(3), 'https://game.example') === null, 'if Stripe refuses, no checkout address is returned');
 $GLOBALS['mcc_store_http'] = fn () => [200, ['url' => 'javascript:alert(1)']];
-check(store_checkout(2, 'big', 'https://game.example') === null && html_entity_decode(store_price(1499)) === "\u{a3}14.99", 'only an https address is ever followed, and prices print in pounds and pence');
+check(store_checkout($buy(3), 'https://game.example') === null && html_entity_decode(store_price(1499)) === "\u{a3}14.99", 'only an https address is ever followed, and prices print in pounds and pence');
 unset($GLOBALS['mcc_store_http']);
-$db->exec('DELETE FROM `v3_payments`');
-$db->exec('DELETE FROM `events`');
+$forget();
 $db->exec('UPDATE `users` SET `crystals` = 10, `donatordays` = 0, `new_events` = 0');
 
 // the crystal shop
@@ -549,7 +571,8 @@ for ($i = 0; $i < 5; $i++) {
     $db->exec('UPDATE `users` SET `brave` = 0 WHERE `userid` = 2');
     $last = perk_refill(2, 'brave');
 }
-check(perk_used_today(2, 'refill:brave') === 3 && $bal(2)['crystals'] === 100 - 24 && str_contains((string)$last, 'tomorrow') && (int)$user(2)['brave'] === 0
+$most = patron_limits()['brave'];
+check($most > 0 && perk_used_today(2, 'refill:brave') === $most && $bal(2)['crystals'] === 100 - 8 * $most && str_contains((string)$last, 'tomorrow') && (int)$user(2)['brave'] === 0
     && ($db->exec('UPDATE `users` SET `brave` = 0 WHERE `userid` = 2') || true) && perk_refill(2, 'brave', '2031-01-01') === null, 'refills stop at the daily limit, and the limit is per day');
 $db->exec('UPDATE `users` SET `crystals` = 3, `will` = 0 WHERE `userid` = 2');
 check(str_contains((string)perk_refill(2, 'will'), 'costs') && (int)$user(2)['will'] === 0 && perk_used_today(2, 'refill:will') === 0, 'a refill you cannot pay for changes nothing: not the bar, not the day\'s count');
@@ -613,7 +636,7 @@ $db->exec('UPDATE `users` SET `gang` = 1, `location` = 1 WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `gang` = 2, `location` = 1 WHERE `userid` = 3');
 $db->exec('UPDATE `users` SET `gang` = 0, `location` = 1 WHERE `userid` = 4');
 check(turf_week(strtotime('2026-11-09 00:00:00')) === '2026-W46' && turf_week(strtotime('2026-11-15 23:59:59')) === '2026-W46' && turf_week(strtotime('2026-11-16 00:00:00')) === '2026-W47'
-    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 100000, 'crystals' => 10], 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
+    && turf_week_left(strtotime('2026-11-15 23:00:00')) === 3600 && turf_payout(10) === ['money' => 60000, 'crystals' => 10] && turf_payout(10)['money'] + 10 * turf_block_pay(10) === 100000, 'a turf week runs Monday to Sunday, and a city pays more the higher its level');
 $ir = null;
 progress_add(2, 'crimes', 9);
 $st = turf_standings();
@@ -731,22 +754,22 @@ foreach (['v3_trade_stock', 'v3_trade_cargo', 'v3_perk_uses', 'v3_progress', 'v3
 $origins = trade_origins();
 $here = array_keys($origins, 1, true);
 $there = array_keys($origins, 2, true);
-check(count($origins) === 9 && count($here) === 3 && count($there) === 3 && trade_capacity(1) === 11 && trade_capacity(500) === MCC_TRADE_CARRY_MAX && trade_sell_price('cigars') === 810,
-    'each city makes three goods, a player carries more with level, and a good is worth 35% more away from home', $origins);
+check(count($origins) === 9 && count($here) === 3 && count($there) === 3 && trade_capacity(1) === 11 && trade_capacity(500) === MCC_TRADE_CARRY_MAX && trade_sell_price('cigars', 1, 2, time()) > MCC_TRADE_GOODS['cigars'][1],
+    'each city makes three goods, a player carries more with level, and a good is worth more away from home', $origins);
 $g = $here[0];
-$price = MCC_TRADE_GOODS[$g][1];
-$db->exec('UPDATE `users` SET `money` = 1000000, `location` = 1, `level` = 1 WHERE `userid` = 2');
 $t0 = time();
+$price = trade_buy_price($g, $t0);
+$db->exec('UPDATE `users` SET `money` = 1000000, `location` = 1, `level` = 1 WHERE `userid` = 2');
 $full = trade_stock(1, $t0)[$g];
-check($full === MCC_TRADE_GOODS[$g][2] && trade_buy(2, $there[0], 1) !== null && trade_buy(2, $g, 0) !== null && trade_buy(2, $g, 12) !== null && $bal(2)['money'] === 1000000 && trade_buy(2, $g, 11) === null
+check($full === MCC_TRADE_GOODS[$g][2] && trade_buy(2, $there[0], 1) !== null && trade_buy(2, $g, 0) !== null && trade_buy(2, $g, 12) !== null && $bal(2)['money'] === 1000000 && trade_buy(2, $g, 11, null, '', $t0) === null
     && $bal(2)['money'] === 1000000 - 11 * $price && trade_stock(1, $t0)[$g] === $full - 11 && trade_cargo(2)[$g] === ['qty' => 11, 'paid' => 11 * $price] && trade_buy(2, $g, 1) !== null,
     'goods are bought where they are made, up to what the player can carry, and come off the shelf');
-$home = trade_sell(2, $g, 1);
-check($home === ['got' => $price, 'profit' => 0], 'sold where it was made, a good fetches only what it cost', $home);
+$home = trade_sell(2, $g, 1, $t0);
+check($home['got'] === $home['each'] && $home['got'] < $price && $home['profit'] === $home['got'] - $price, 'sold where it was made, a good fetches less than it cost', $home);
 $db->exec('UPDATE `users` SET `location` = 2 WHERE `userid` = 2');
-$away = trade_sell(2, $g, 10);
-check($away['profit'] === 10 * (trade_sell_price($g) - $price) && $bal(2)['money'] === 1000000 + $away['profit'] && trade_cargo(2) === [] && is_string(trade_sell(2, $g, 1)) && progress_get(2, 'trade_profit') === $away['profit'],
-    'carried to another city it sells for the mark-up, and you cannot sell what you are not carrying', $away);
+$away = trade_sell(2, $g, 10, $t0);
+check($away['profit'] === 10 * (trade_sell_price($g, 1, 2, $t0) - $price) && $away['profit'] > 0 && $bal(2)['money'] === 1000000 + $home['profit'] + $away['profit'] && trade_cargo(2) === [] && is_string(trade_sell(2, $g, 1)) && progress_get(2, 'trade_profit') === $away['profit'],
+    'carried to another city it sells for the price there, and you cannot sell what you are not carrying', $away);
 $db->exec('UPDATE `users` SET `location` = 1 WHERE `userid` = 2');
 check(trade_buy(2, $g, 11) === null && trade_sell(2, $g, 11) !== null && trade_buy(2, $g, 11) === null && is_array(trade_sell(2, $g, 11)) && str_contains((string)trade_buy(2, $g, 1), 'Customs'),
     'customs stop a player buying more than three loads in a day');
@@ -1013,23 +1036,29 @@ foreach (['v3_travel', 'v3_vehicles', 'v3_ledger'] as $t) {
 $db->exec('UPDATE `users` SET `money` = 100, `location` = 1');
 
 // businesses
-foreach (['v3_business', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
+foreach (['v4_firms', 'v4_firm_books', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec('UPDATE `users` SET `money` = 200000');
-$bt = 1950000000;
-check(business_buy(2, 'bank', 99, $bt) !== null && business_buy(2, 'shop', 4, $bt) !== null && business_buy(2, 'garage', 15, $bt) !== null && $bal(2)['money'] === 200000 && business_of(2) === null,
-    'a business needs the level and the money; a refusal costs nothing');
-check(business_buy(2, 'shop', 5, $bt) === null && $bal(2)['money'] === 100000 && business_buy(2, 'shop', 5, $bt) !== null && $bal(2)['money'] === 100000, 'one business a player, paid for once');
-check(business_collect(2, $bt + 3599) === 0 && business_of(2, $bt + 3 * 3600 + 900)['pending'] === 375 && business_collect(2, $bt + 3 * 3600 + 900) === 375 && $bal(2)['money'] === 100375
-    && business_collect(2, $bt + 3 * 3600 + 1000) === 0 && business_collect(2, $bt + 4 * 3600) === 125, 'the till fills by the whole hour, pays once, and keeps the part-hour already worked');
-check(business_of(2, $bt + 90 * 3600)['hours'] === 24 && business_collect(2, $bt + 90 * 3600) === 3000 && business_of(2, $bt + 90 * 3600 + 1800)['hours'] === 0, 'the till holds a day and no more');
-$m = $bal(2)['money'];
-check(business_upgrade(2, $bt + 92 * 3600) === null && $bal(2)['money'] === $m + 250 - 50000 && business_of(2, $bt + 92 * 3600)['hourly'] === 150 && business_of(2, $bt + 92 * 3600)['pending'] === 0 && business_upgrade(3) !== null,
-    'an upgrade empties the till at the old rate, costs half the price, and raises the takings by a fifth');
-$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
-check(business_upgrade(2, $bt + 93 * 3600) !== null && business_of(2, $bt + 93 * 3600)['level'] === 2 && business_of(2, $bt + 93 * 3600)['pending'] === 150, 'an upgrade you cannot afford changes nothing, the till included');
-check(business_sell(2, $bt + 93 * 3600) === 50150 && business_sell(2, $bt + 93 * 3600) === 0 && $bal(2)['money'] === 50150 && business_of(2) === null, 'selling pays the till and half the purchase price, once');
+check(is_string(firm_open(2, 'bank', 'No Such Trade')) && is_string(firm_open(2, 'stand', 'Too Young')) && $bal(2)['money'] === 200000 && firm_mine(2) === [], 'a company needs a trade there is and the level; a refusal costs nothing');
+$db->exec('UPDATE `users` SET `level` = 50 WHERE `userid` = 2');
+check(is_string(firm_open(2, 'club', 'Too Dear')) && $bal(2)['money'] === 200000 && firm_mine(2) === [], 'and the money');
+$firm = firm_open(2, 'garage', 'Six Bays')['id'];
+check($bal(2)['money'] === 60000 && is_string(firm_open(2, 'stand', 'Another')) && $bal(2)['money'] === 60000, 'one company a player, paid for once');
+$do = fn (callable $work): array|string => firm_change($firm, 2, 'money', firm_get($firm)['ver'], $work);
+check($do(fn (&$f) => firm_put($f, 2, 50000)) === ['money' => -50000, 'owed' => 0] && firm_get($firm)['till'] === 61200 && is_string($do(fn (&$f) => firm_put($f, 2, 10001))) && $bal(2)['money'] === 10000, 'money goes into the till only if you carry it');
+check(is_string($do(fn (&$f) => firm_draw($f, 2, 61201))) && $do(fn (&$f) => firm_draw($f, 2, 1200)) === ['money' => 1200] && firm_get($firm)['till'] === 60000 && $bal(2)['money'] === 11200, 'and out of it only if it is there');
+check(is_string(firm_change($firm, 3, 'money', firm_get($firm)['ver'], fn (&$f) => firm_draw($f, 3, 100))) && is_string(firm_change($firm, 2, 'money', 0, fn (&$f) => firm_draw($f, 2, 100))) && firm_get($firm)['till'] === 60000, 'nobody else draws from it, and nobody from a page that is out of date');
+$db->exec('UPDATE `v4_firms` SET `day` = `day` - 3 WHERE `id` = ?', [$firm]);
+check(firm_settle($firm) === 3 && firm_settle($firm) === 0 && firm_get($firm)['day'] === firm_today() - 1, 'three nights that are behind are closed once');
+$net = array_sum(array_map('firm_net', $db->all('SELECT * FROM `v4_firm_books` WHERE `firm` = ? AND `day` < ?', [$firm, firm_today()])));
+check(firm_get($firm)['till'] === 60000 + $net, 'and the till moved by exactly what the books say', [firm_get($firm)['till'], $net]);
+$db->exec('UPDATE `v4_firms` SET `till` = 500000 WHERE `id` = ?', [$firm]);
+$cost = firm_build_price(firm_get($firm), 'size');
+check(is_array($do(fn (&$f) => firm_build($f, 'size'))) && firm_get($firm)['size'] === 2 && firm_get($firm)['till'] === 500000 - $cost, 'building is paid from the till');
+$back = 500000 - $cost + firm_close_value(firm_get($firm));
+check(firm_close($firm, 2, firm_get($firm)['ver']) === ['money' => $back] && is_string(firm_close($firm, 2, firm_get($firm)['ver'])) && $bal(2)['money'] === 11200 + $back && firm_mine(2) === [], 'closing pays the till and part of what was built, once');
+$db->exec('UPDATE `users` SET `level` = 1 WHERE `userid` = 2');
 
 // fame
 check(fame_of(2)['total'] === 0 && fame_reputation(0) === 'Unknown' && fame_reputation(99) === 'Unknown' && fame_reputation(100) === 'Talked About' && fame_reputation(999999) === 'Legendary' && fame_next(60000) === null
@@ -1059,10 +1088,67 @@ check(stall_buy(4, $line, 1, 500) !== null && $held(4, 4) === 0 && (int)stall_st
 check(stall_find('troph') === [] && stall_directory() === [] && !stall_close(3) && stall_close(2) && stall_of(2) === null, 'an empty stall is not in the market, and can be closed by its owner');
 $tot = $bal(2)['money'] + $bal(3)['money'] + $bal(4)['money'];
 check($tot === 6500 + 28500 + 100 && $held(2, 4) + $held(3, 4) === 5, 'across the stall, no money or items appeared or vanished', $tot);
-foreach (['v3_business', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
+foreach (['v4_firms', 'v4_firm_books', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec('UPDATE `users` SET `money` = 100, `new_events` = 0');
+
+// a page and an engine file with a function of the same name would stop that page dead
+$named = [];
+foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/engine/*.php'), glob(dirname(__DIR__) . '/engine/mods/*.php'), [dirname(__DIR__) . '/global_func.php']) as $file) {
+    preg_match_all('/^function\s+(\w+)/m', (string)file_get_contents($file), $m);
+    foreach ($m[1] as $f) {
+        $named[$f][basename($file) . (dirname($file) !== dirname(__DIR__) ? ' (engine)' : '')] = 1;
+    }
+}
+$twice = array_filter($named, fn ($files) => count($files) > 1 && array_filter(array_keys($files), fn ($f) => str_contains($f, '(engine)') || $f === 'global_func.php'));
+check($twice === [], 'no page declares a function the engine already has', array_map('array_keys', $twice));
+
+$seeds = [];               // two parts that make the same table, or start the same setting, quietly undo each other's work
+foreach (glob(dirname(__DIR__) . '/engine/schema/*.php') as $f) {
+    preg_match_all("/CREATE TABLE (?:IF NOT EXISTS )?`(\\w+)`|'(engine_\\w+?)\\\\?'/", file_get_contents($f), $m);
+    foreach (array_unique(array_filter(array_merge($m[1], $m[2]))) as $name) {
+        $seeds[$name][] = basename($f);
+    }
+}
+$twice = array_filter($seeds, fn (array $files): bool => count($files) > 1);
+check(count($seeds) > 60 && $twice === [], 'no two database steps make the same table or setting', $twice);
+
+$bare = [];                // MySQL's named locks are shared by the whole server: without the database in the name, two games on one server hold each other up
+foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/{engine,engine/mods,engine/world,crons,lib,class}/*.php', GLOB_BRACE)) as $f) {
+    foreach (preg_grep('/(GET|RELEASE)_LOCK\(/', file($f)) as $n => $line) {
+        if (!str_contains($line, 'MD5(DATABASE())')) {
+            $bare[] = basename($f) . ':' . ($n + 1);
+        }
+    }
+}
+check($bare === [], 'every named lock belongs to this game alone', $bare);
+
+$late = [];                // the skyline stops asking at the first line it is given: work that must be done has to stand in front of everything that speaks
+foreach (glob(dirname(__DIR__) . '/{engine,engine/mods}/*.php', GLOB_BRACE) as $f) {
+    preg_match_all("/mcc_scene_notes'\\]\\[\\]\\s*=\\s*('(\\w+)'|.)/", file_get_contents($f), $m, PREG_SET_ORDER);
+    foreach ($m as $one) {
+        $fn = $one[2] ?? '';
+        $body = '->exec(';
+        if ($fn !== '' && function_exists($fn)) {
+            $r = new ReflectionFunction($fn);
+            $body = implode('', array_slice(file($r->getFileName()), $r->getStartLine() - 1, $r->getEndLine() - $r->getStartLine() + 1));
+        }
+        // gang_clock() only writes a countdown out
+        if (preg_match('/->(exec|insert|transaction|attempt)\(|_tick\(|(?<!gang)_clock\(/', $body)) {
+            $late[] = basename($f) . ':' . ($fn !== '' ? $fn : 'unnamed');
+        }
+    }
+}
+check($late === [], 'no clock waits behind something that speaks on the skyline', $late);
+
+$full = [];                // the map has nine plots in a district; the fifth city has the most places
+foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
+    if (count($d['places']) > 9) {
+        $full[$id] = count($d['places']);
+    }
+}
+check($full === [], 'every district of the map has a plot for each of its places', $full);
 
 echo $failed ? "\n{$failed} check(s) FAILED\n" : "\nAll engine checks passed.\n";
 exit($failed ? 1 : 0);

@@ -1,140 +1,114 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * Home: what is going on, and the one thing most worth doing next. The skyline above says where the player is and the
+ * sidebar what they have, so neither is repeated here. What to suggest is worked out in engine/mods/Home.php.
+ *
+ * Other systems may add a block by having one of these functions, each returning HTML (or '' for nothing to show):
+ * living_home(array $ir), happening_html(), story_home(array $ir), wanted_home(), wire_home(int $limit).
  */
 
 $housequery = 1;
-global $db, $ir, $userid, $h, $cm, $fm;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
 
-// Save the notepad first so the page shows the new text straight away.
-$pn_msg = '';
-$_POST['pn_update'] =
-        (isset($_POST['pn_update']))
-                ? strip_tags(stripslashes($_POST['pn_update'])) : '';
-if (!empty($_POST['pn_update']))
-{
-    if (strlen($_POST['pn_update']) > 500)
-    {
-        $pn_msg = '<p class="dash-msg bad">You may only enter 500 or less characters here.</p>';
+$said = '';
+if (isset($_POST['pn_update'])) {
+    // the raw text is measured, so a note that is too long is refused rather than cut short
+    $note = is_string($_POST['pn_update']) ? str_replace("\0", '', $_POST['pn_update']) : '';
+    if (!verify_csrf_code('notepad', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } elseif (strlen(str_replace("\r\n", "\n", $note)) > 500) {
+        $said = play_outcome('info', 'Too long', 'The notepad holds 500 characters. Nothing was changed.');
+    } else {
+        $db->exec('UPDATE `users` SET `user_notepad` = ? WHERE `userid` = ?', [$note, $userid]);
+        $said = play_outcome('info', 'Noted', 'Only you can read it.');
     }
-    else
-    {
-        $pn_update_db = $db->escape($_POST['pn_update']);
-        $db->query(
-                "UPDATE `users`
-        			SET `user_notepad` = '{$pn_update_db}'
-        			WHERE `userid` = {$userid}");
-        $ir['user_notepad'] = $_POST['pn_update'];
-        $pn_msg = '<p class="dash-msg good">Personal notepad updated.</p>';
+    $ir['user_notepad'] = $note;                         // even when refused, so nothing typed is lost
+}
+
+$slot = fn (string $function, array $with = []): string => function_exists($function) ? (string)$function(...$with) : '';
+$plural = fn (int $n, string $word): string => number_format($n) . " {$word}" . ($n === 1 ? '' : 's');
+$level = (int)$ir['level'];
+$todo = home_suggestions($ir) ?: [['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city', 'urgent' => false]];
+$lead = array_shift($todo);
+
+// ---- the lead, and what else could be done
+echo $said . "<div class='home'>
+<section class='lead'>
+  <span class='lead-ic'>" . ui_icon($lead['icon'], 60) . "</span>
+  <div><h2>{$lead['title']}</h2><p>{$lead['text']}</p></div>
+  <a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>
+</section>";
+if ($todo) {
+    echo "<nav class='next' aria-label='Also worth doing'>";
+    foreach (array_slice($todo, 0, 4) as $t) {
+        echo "<a href='{$t['href']}'>" . ui_icon($t['icon'], 20) . "<span><b>{$t['title']}</b><small>{$t['text']}</small></span></a>";
+    }
+    echo '</nav>';
+}
+$shown = 0;
+foreach (['guide_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+    if ($shown === 3) {
+        break;                              // three things to look at are plenty; what is left does not even ask the database
+    }
+    $block = $slot($fn, $with);
+    if ($block !== '') {
+        $shown++;
+        echo "<div class='home-slot'>{$block}</div>";
     }
 }
 
-// Engine v3: the home page is the command centre. Everything here is read from the player's state as it is now.
-$pc = fn ($now, $max): int => (int) max(0, min(100, $max > 0 ? floor($now / $max * 100) : 0));
-$exp = $pc($ir['exp'], $ir['exp_needed']);
-$name = perk_name((int) $ir['userid'], (string) $ir['username']);
-$house = htmlspecialchars((string) ($ir['hNAME'] ?? 'No fixed address'), ENT_QUOTES, 'ISO-8859-1');
-$where = $db->row('SELECT (SELECT `cityname` FROM `cities` WHERE `cityid` = ?) AS `city`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`', [(int) $ir['location'], (int) $ir['gang']]);
-$gang = (string) ($where['gang'] ?? '');
-$city = (string) ($where['city'] ?? '');
-$daily = once('daily', fn () => daily_status($userid, (int) $ir['level']));
+// ---- today
+$daily = once('daily', fn () => daily_status($userid, $level));
 $season = once('season', fn () => season_status($userid));
-$missions = once('missions', fn () => missions_today($userid, (int) $ir['level']));
-$done = count(array_filter($missions, fn ($m) => (int) $m['progress'] >= (int) $m['target']));
-$worth = home_net_worth($ir);
-$stats = ['Strength' => ['strength', (float) $ir['strength']], 'Agility' => ['agility', (float) $ir['agility']], 'Guard' => ['guard', (float) $ir['guard']],
-          'Labour' => ['labour', (float) $ir['labour']], 'IQ' => ['IQ', (float) $ir['IQ']]];
-$ts = array_sum(array_column($stats, 1));
-$ranks = home_ranks($ir);
-$tsrank = $ranks['total'];
-
-echo "<div class='dash'>
-<section class='dash-hero'>
-  <div>
-    <p class='dash-eyebrow'>" . e(profile_rank((int) $ir['level'])) . ' &middot; ' . e($city) . "</p>
-    <h2>{$name}" . (is_staff() ? "<span class='staff-tag'>Staff</span>" : '') . "</h2>
-    <p class='dash-sub'>Level {$ir['level']} &middot; " . ($gang !== '' ? "<a href='yourgang.php'>{$gang}</a>" : 'no gang') . " &middot; living in {$house}</p>
-  </div>
-  <div class='dash-ring' style='--v:{$exp}'><span>{$exp}%</span><small>to level " . ($ir['level'] + 1) . "</small></div>
+$missions = once('missions', fn () => missions_today($userid, $level));
+echo "<div class='home-cols'><section class='today'><h3>Today</h3><ul class='jobs'>";
+foreach ($missions as $m) {
+    $now = min((int)$m['progress'], (int)$m['target']);
+    $state = (int)$m['claimed'] !== 0 ? 'Paid' : ($now >= (int)$m['target'] ? 'Collect' : number_format($now) . ' of ' . number_format((int)$m['target']));
+    echo "<li" . ($state === 'Paid' ? " class='done'" : '') . "><a href='missions.php'><span>" . ($state === 'Paid' ? ui_icon('check', 16) : '') . mission_text($m) . "</span><b>{$state}</b><i class='bar'><i style='--v:" . (int)floor($now / max(1, (int)$m['target']) * 100) . "%'></i></i></a></li>";
+}
+$pips = $daily['streak'] === 0 ? 0 : ($daily['streak'] - 1) % 7 + 1;
+echo "</ul>
+<a class='streak' href='daily.php'><span>" . ($daily['streak'] > 0 ? $plural($daily['streak'], 'day') . ' in a row' : 'No streak yet') . "</span><i aria-hidden='true'>";
+for ($i = 1; $i <= 7; $i++) {
+    echo '<i' . ($i <= $pips ? " class='on'" : ($i === $pips % 7 + 1 && !$daily['claimed'] ? " class='due'" : '')) . '></i>';
+}
+echo '</i><b>' . ($daily['claimed'] ? 'Claimed' : 'Not claimed') . "</b></a>
+<a class='streak' href='season.php'><span>Season pass, tier {$season['tier']}</span><i class='bar'><i style='--v:" . (int)floor($season['into'] / MCC_SEASON_POINTS_PER_TIER * 100) . "%'></i></i><b>" . number_format($season['xp']) . " points</b></a>
 </section>
 
-<section class='dash-tiles'>
-  <a class='tile' href='bank.php'><span>Cash</span><b>{$fm}</b></a>
-  <a class='tile' href='bank.php'><span>Bank</span><b>" . ((int) $ir['bankmoney'] >= 0 ? money_formatter((int) $ir['bankmoney']) : 'No account') . "</b></a>
-  <a class='tile' href='crystalshop.php'><span>Crystals</span><b>{$cm}</b></a>
-  <a class='tile' href='record.php'><span>Net worth</span><b>" . money_formatter($worth) . "</b></a>
-</section>
-
-<section class='dash-bars'>";
-foreach (['Health' => ['hp', 'm-hp'], 'Energy' => ['energy', 'm-energy'], 'Will' => ['will', 'm-will'], 'Brave' => ['brave', 'm-brave']] as $label => [$col, $class]) {
-    $p = $pc($ir[$col], $ir['max' . $col]);
-    echo "<div class='dash-bar {$class}'><div><span>{$label}</span><b>{$ir[$col]} / {$ir['max' . $col]}</b></div><i style='--v:{$p}%'></i></div>";
-}
-echo "</section>
-
-<div class='dash-cols'>
-<section class='dash-card'>
-  <header><h3>What to do now</h3></header>
-  <div class='dash-todo'>";
-$todo = array_slice(home_suggestions($ir), 0, 6);
-foreach ($todo as $t) {
-    echo "<a href='{$t['href']}'" . ($t['urgent'] ? " class='urgent'" : '') . "><span class='hub-ic'>" . ui_icon($t['icon'], 20) . "</span><span><b>{$t['title']}</b><small>{$t['text']}</small></span></a>";
-}
-if (!$todo) {
-    echo "<p class='dash-quiet'>Nothing pressing. <a href='explore.php'>Explore the city</a>.</p>";
-}
-echo "</div>
-</section>
-
-<section class='dash-card'>
-  <header><h3>Today</h3></header>
-  <div class='dash-today'>
-    <a href='daily.php'><span>Daily reward</span><b>" . ($daily['claimed'] ? 'Claimed' : 'Waiting') . "</b><small>Streak {$daily['streak']} day" . ($daily['streak'] === 1 ? '' : 's') . "</small></a>
-    <a href='missions.php'><span>Missions</span><b>{$done} of " . count($missions) . "</b><small>finished today</small></a>
-    <a href='season.php'><span>Season pass</span><b>Tier {$season['tier']}</b><small>" . number_format($season['xp']) . " points</small></a>
-    <a href='events.php'><span>Unread</span><b>" . ((int) $ir['new_events'] + (int) $ir['new_mail']) . "</b><small>{$ir['new_events']} events, {$ir['new_mail']} mail</small></a>
-  </div>
-  <header style='margin-top:18px'><h3>Recent events</h3><a class='pill' href='events.php'>All events</a></header>
-  <div class='dash-feed'>";
-$feed = home_events($userid);
+<div><section class='feed'><header><h3>What happened to you</h3><a href='events.php'>All events</a></header>";
+$feed = home_events($userid, 5);
 foreach ($feed as $ev) {
-    echo '<div' . ((int) $ev['unread'] ? " class='new'" : '') . '><small>' . notify_ago((int) $ev['time']) . '</small><span>' . $ev['text'] . '</span></div>';
+    echo '<div' . ((int)$ev['unread'] ? " class='new'" : '') . '><small>' . ((int)$ev['unread'] ? 'New, ' : '') . notify_ago((int)$ev['time']) . "</small><p>{$ev['text']}</p></div>";
 }
-if (!$feed) {
-    echo "<p class='dash-quiet'>Nothing has happened to you yet.</p>";
-}
-echo "</div>
-</section>
-</div>
+echo ($feed ? '' : "<p class='quiet'>Nothing yet. Give it time.</p>") . '</section>';
+$wire = $slot('wire_home', [6]);
+echo ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
 
-<section class='dash-card'>
-  <header><h3>Battle stats</h3><span class='pill'>Total " . number_format($ts) . " &middot; rank #{$tsrank}</span></header>
-  <div class='dash-stats'>";
-foreach ($stats as $label => $s)
-{
-    $rank = $ranks[$s[0]];
-    $share = $ts > 0 ? (int) round($s[1] / $ts * 100) : 0;
-    echo "<div class='stat'><div class='stat-top'><span>{$label}</span><b>"
-            . number_format($s[1])
-            . "</b></div><div class='stat-bar'><i style='--v:{$share}%'></i></div><small>Rank #{$rank} &middot; {$share}% of total</small></div>";
+// ---- the player: who they are, and how they measure up
+$gang = home_facts($ir)['gang'];
+$ranks = home_ranks($ir);
+$stats = ['Strength' => 'strength', 'Agility' => 'agility', 'Guard' => 'guard', 'Labour' => 'labour', 'IQ' => 'IQ'];
+$values = array_map(fn ($c) => (float)$ir[$c], $stats);
+$top = max(1.0, ...array_values($values));
+echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_rank($level)) . ', ' . ($gang !== '' ? "running with <a href='yourgang.php'>{$gang}</a>" : 'no gang') . ', living in ' . e((string)($ir['hNAME'] ?? 'no fixed address')) . "</p></header>
+<dl class='facts'>
+  <div><dt>Net worth</dt><dd>" . money_formatter(home_net_worth($ir)) . "</dd></div>
+  <div><dt>In the bank</dt><dd>" . ((int)$ir['bankmoney'] >= 0 ? money_formatter((int)$ir['bankmoney']) : "<a href='bank.php'>No account</a>") . "</dd></div>
+  <div><dt>Battle stats, all five</dt><dd>" . number_format(array_sum($values)) . "</dd></div>
+  <div><dt>Overall rank</dt><dd>#" . number_format($ranks['total']) . "</dd></div>
+</dl>
+<table class='stats'><tr><th>Stat</th><th>Yours</th><th><span class='vh'>Compared with your best</span></th><th>Rank</th></tr>";
+foreach ($stats as $label => $col) {
+    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td><i class='bar'><i style='--v:" . (int)round($values[$label] / $top * 100) . "%'></i></i></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
 }
-echo "</div>
-</section>
+echo "</table></section>
 
-<section class='dash-card'>
-  <header><h3>Personal notepad</h3><span class='pill'>Only you can see this</span></header>
-  {$pn_msg}
-  <form action='index.php' method='post' class='dash-note'>
-    <textarea rows='6' name='pn_update' maxlength='500'>"
-        . htmlentities((string) $ir['user_notepad'], ENT_QUOTES, 'ISO-8859-1')
-        . "</textarea>
-    <input type='submit' value='Update Notes' />
-  </form>
-</section>
-</div>";
+<section class='notes'><h3><label for='pn'>Notepad</label></h3>"
+    . play_form('index.php', 'notepad', "<textarea id='pn' rows='4' name='pn_update' maxlength='500' placeholder='Names, debts, plans. Only you can read it.'>" . e((string)$ir['user_notepad']) . "</textarea><button class='ghost'>Save</button>")
+    . '</section></div>';
 $h->endpage();

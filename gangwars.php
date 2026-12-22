@@ -1,52 +1,31 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: every gang war in the city.
  */
-
-global $db, $h;
+global $ir, $h;
 require_once('globals.php');
-echo "<h3>Gang Wars</h3>
-<table width='75%' cellspacing='1' class='table'>";
-$q =
-        $db->query(
-                "SELECT `w`.*, `g1`.`gangNAME` AS `declarer`,
-                 `g1`.`gangRESPECT` AS `drespect`,
-                 `g2`.`gangNAME` AS `defender`,
-                 `g2`.`gangRESPECT` AS `frespect`
-                 FROM `gangwars` AS `w`
-                 INNER JOIN `gangs` AS `g1`
-                 ON `w`.`warDECLARER` = `g1`.`gangID`
-                 INNER JOIN `gangs` AS `g2`
-                 ON `w`.`warDECLARED` = `g2`.`gangID`
-                 WHERE `g1`.`gangNAME` != ''
-                 AND `g2`.`gangNAME` != ''");
-if ($db->num_rows($q) > 0)
-{
-    while ($r = $db->fetch_row($q))
-    {
-        echo "<tr>
-        		<td width='45%'>
-        			<a href='gangs.php?action=view&amp;ID={$r['warDECLARER']}'>
-                    {$r['declarer']}
-                    </a> [{$r['drespect']} respect]
-                </td>
-                <td width='10%'>vs.</td>
-                <td width='45%'>
-                	<a href='gangs.php?action=view&amp;ID={$r['warDECLARED']}'>
-                    {$r['defender']}
-                    </a> [{$r['frespect']} respect]
-                </td>
-              </tr>";
+
+gang_wars_settle();
+$wars = gang_all_wars();
+$mine = (int)$ir['gang'];
+echo "<div class='wars'><h3>Gang wars</h3><p class='lede'>Seven days, the better score wins, and whatever was staked goes to the winner. A gang that runs out of respect is finished sooner.</p>";
+if (!$wars) {
+    echo "<p class='wars-none'>" . ui_icon('flag', 28) . "<span>There are no gang wars in progress.</span></p>";
+}
+echo '<ol>';
+foreach ($wars as $w) {
+    $sides = [];
+    foreach ([['warDECLARER', 'declarer', 'drespect', 'a_score'], ['warDECLARED', 'defender', 'frespect', 'b_score']] as [$id, $name, $respect, $score]) {
+        $sides[] = ['id' => (int)$w[$id], 'name' => gang_plain($w[$name]), 'respect' => max(0, (int)$w[$respect]), 'score' => (int)$w[$score]];
     }
-    echo '</table>';
+    [$a, $b] = $sides;
+    $share = $a['score'] + $b['score'] > 0 ? (int)round(100 * $a['score'] / ($a['score'] + $b['score'])) : 50;
+    $pot = (int)$w['stake'] * (1 + (int)$w['met']);
+    $side = fn (array $s): string => gang_crest($s['id'], $s['name'], '', 52) . "<span><a href='gangs.php?action=view&amp;ID={$s['id']}'>" . e($s['name'] !== '' ? $s['name'] : "Gang {$s['id']}") . "</a><b class='wars-score'>{$s['score']}</b><small>" . number_format($s['respect']) . ' respect' . ($s['id'] === $mine ? ', your gang' : '') . '</small></span>';
+    echo "<li><div class='wars-a'>" . $side($a) . "</div><span class='wars-vs'>declared war on<small>" . date('j M Y', (int)$w['warTIME']) . '</small><small>' . ((int)$w['ends'] > 0 ? 'ends ' . date('j M, H:i', (int)$w['ends']) : 'no end set') . '</small>' . ($pot > 0 ? '<small>' . money_formatter($pot) . ' staked</small>' : '') . "</span><div class='wars-b'>" . $side($b) . "</div>
+<span class='bar' role='img' aria-label='{$a['score']} points to {$b['score']}'><i style='--v:{$share}%'></i></span></li>";
 }
-else
-{
-    echo '</table>There are currently no gang wars in progress.';
-}
-$db->free_result($q);
+echo '</ol></div>';
 $h->endpage();

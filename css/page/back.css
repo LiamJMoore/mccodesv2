@@ -1,0 +1,16 @@
+@charset "ISO-8859-1";
+/* Three things to do on the left, large; the news beside them, small. */
+.back{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 48px;margin-top:22px}
+.back h4{margin:0 0 10px}
+.easy{list-style:none;counter-reset:n;margin:0;padding:0}
+.easy li{counter-increment:n;border-top:1px solid var(--line)}
+.easy li:last-child{border-bottom:1px solid var(--line)}
+.easy a{display:grid;grid-template-columns:34px 26px minmax(0,1fr);gap:12px;align-items:center;padding:16px 6px;color:var(--ink)!important}
+.easy a::before{content:counter(n);color:var(--acc);font:900 40px/1 var(--disp)}
+.easy a:hover{background:var(--card2)}
+.easy b{display:block;font-size:17px}.easy small{color:var(--mute);font-size:14px}
+.easy .ic{color:var(--mute)}
+.changed{list-style:none;margin:0;padding:0}
+.changed li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;padding:9px 0;overflow-wrap:anywhere}
+.changed .ic{margin-top:2px;color:var(--mute)}
+@media (max-width:800px){.back{grid-template-columns:1fr;gap:28px}}

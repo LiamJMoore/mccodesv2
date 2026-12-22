@@ -13,6 +13,7 @@ const MCC_AUCTION_CUT_PERCENT = 5;         // of the winning bid; it leaves the 
 const MCC_AUCTION_STEP_PERCENT = 5;        // a new bid must beat the last by at least this much (and by at least $1)
 const MCC_AUCTION_EXTEND = 120;            // a bid in the last two minutes pushes the close back to two minutes away
 const MCC_AUCTION_OPEN_LIMIT = 10;         // auctions one player may have running
+const MCC_AUCTION_BIDS_KEEP = 30 * 86400;  // how long the story of who bid what is kept
 
 /** The smallest bid an auction will take now. */
 function auction_min_bid(array $a): int
@@ -76,6 +77,7 @@ function auction_bid(int $bidder, int $auction_id, int $amount, ?int $now = null
             $outbid = (int)$a['bidder'];
         }
         $db->exec('UPDATE `v3_auctions` SET `bid` = ?, `bidder` = ?, `ends` = GREATEST(`ends`, ?) WHERE `id` = ?', [$amount, $bidder, $now + MCC_AUCTION_EXTEND, $auction_id]);
+        $db->insert('v4_auction_bids', ['auction' => $auction_id, 'bidder' => $bidder, 'amount' => $amount, 'at' => $now]);
         return true;
     });
     if ($ok && $outbid > 0) {
@@ -127,14 +129,18 @@ function auction_settle(?int $now = null): int
             $closed++;
         });
     }
+    if ($closed > 0) {
+        $db->exec('DELETE FROM `v4_auction_bids` WHERE `at` < ?', [$now - MCC_AUCTION_BIDS_KEEP]);
+    }
     return $closed;
 }
 
-/** Auctions still running, soonest to close first. */
-function auction_open(int $limit = 60): array
+/** Auctions still running, soonest to close first. 'bids' is how many bids each has had, 'yours' how many of them were $viewer's. */
+function auction_open(int $limit = 60, int $viewer = 0): array
 {
     global $db;
-    return $db->all("SELECT `a`.*, `i`.`itmname`, `s`.`username` AS `sname`, `b`.`username` AS `bname` FROM `v3_auctions` AS `a` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item`
+    return $db->all("SELECT `a`.*, " . MCC_ITEM_ART_COLS . ", `s`.`username` AS `sname`, `b`.`username` AS `bname`, (SELECT COUNT(*) FROM `v4_auction_bids` AS `n` WHERE `n`.`auction` = `a`.`id`) AS `bids`,
+                     (SELECT COUNT(*) FROM `v4_auction_bids` AS `y` WHERE `y`.`auction` = `a`.`id` AND `y`.`bidder` = " . $viewer . ") AS `yours` FROM `v3_auctions` AS `a` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item`
                      LEFT JOIN `users` AS `s` ON `s`.`userid` = `a`.`seller` LEFT JOIN `users` AS `b` ON `b`.`userid` = `a`.`bidder`
                      WHERE `a`.`status` = 'open' ORDER BY `a`.`ends` LIMIT " . max(1, min($limit, 200)));
 }
@@ -143,4 +149,39 @@ function auction_open(int $limit = 60): array
 function auction_cut_permille(int $seller): int
 {
     return function_exists('merit_rate') ? merit_rate($seller, 'auction', MCC_AUCTION_CUT_PERCENT * 10) : MCC_AUCTION_CUT_PERCENT * 10;
+}
+
+/** The last bids on a lot, highest first: [['bidder', 'username', 'amount', 'at'], ...]. */
+function auction_bids(int $auction_id, int $limit = 7): array
+{
+    global $db;
+    return $db->all('SELECT `b`.`bidder`, `u`.`username`, `b`.`amount`, `b`.`at` FROM `v4_auction_bids` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`bidder` WHERE `b`.`auction` = ? ORDER BY `b`.`id` DESC LIMIT ' . max(1, min($limit, 50)), [$auction_id]);
+}
+
+/** What the hammer came down on lately. */
+function auction_sold(int $limit = 8): array
+{
+    global $db;
+    return $db->all('SELECT `a`.`id`, `a`.`qty`, `a`.`bid`, `a`.`bidder`, `a`.`ends`, ' . MCC_ITEM_ART_COLS . ", `u`.`username` AS `bname` FROM `v3_auctions` AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`bidder`
+                     WHERE `a`.`status` = 'sold' ORDER BY `a`.`ends` DESC LIMIT " . max(1, min($limit, 50)));
+}
+
+/** What the page would look different for: a short word that changes when a lot opens, closes or takes a bid. */
+function auction_state(): string
+{
+    global $db;
+    $r = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`bid`), 0) AS `b`, COALESCE(MAX(`id`), 0) AS `m` FROM `v3_auctions` WHERE `status` = 'open'");
+    return "{$r['n']}-{$r['b']}-{$r['m']}";
+}
+
+/** What the man with the hammer says, by the seconds left. */
+function auction_call(int $left): string
+{
+    return $left <= 0 ? 'Gone' : ($left <= 20 ? 'Going twice' : ($left <= 60 ? 'Going once' : ($left <= MCC_AUCTION_EXTEND ? 'Last bids, please' : '')));
+}
+
+/** The rostrum, with nobody bidding. */
+function auction_podium(): string
+{
+    return "<svg viewBox='0 0 240 150' aria-hidden='true'><path d='M0 0h240v150H0z' fill='#241A18'/><path d='M0 0h34q10 60-6 150H0zM240 0h-34q-10 60 6 150h28z' fill='#6B2D2C'/><path d='M12 0h8q6 70-8 150H0zM220 0h8l12 150h-12q-10-80-8-150z' fill='#8A3A36'/><path d='M78 78h84l8 72H70z' fill='#573620'/><path d='M70 68h100v12H70z' fill='#7A4F2E'/><path d='M86 90h68l5 50H81z' fill='#4A2D1A'/><path d='M104 48l22 10-4 9-22-10z' fill='#A8713F'/><path d='M122 58l30 6' stroke='#74492A' stroke-width='5' stroke-linecap='round'/><path d='M112 104h16v4h-16zM118 98h4v16h-4z' fill='#E3B53A'/></svg>";
 }

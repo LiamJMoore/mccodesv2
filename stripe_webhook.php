@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: where Stripe tells the game a payment has gone through. Not a page for people.
+ * LMCodes: where Stripe tells the game a payment has gone through. Not a page for people.
  * Only a request signed with the webhook secret does anything. See engine/mods/Store.php.
  */
 $MCC_BOOT = 'public';
@@ -23,7 +23,7 @@ if (!is_array($event)) {
     http_response_code(400);
     exit('refused');
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 // Any answer in the 200s tells Stripe not to send the event again; an error here makes it retry later, which is safe

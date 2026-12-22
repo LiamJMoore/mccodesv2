@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -89,7 +90,7 @@ def bank(srv):
         if prepare:
             _, _, page = sess.get("/bank.php")
             import re
-            return re.search(r"withdraw' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"withdraw' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/bank.php?action=withdraw", {"withdraw": "1000", "verf": prepared})
         return "hands it over" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, withdraw)
@@ -102,7 +103,7 @@ def bank(srv):
         if prepare:
             _, _, page = sess.get("/bank.php")
             import re
-            return re.search(r"deposit' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"deposit' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/bank.php?action=deposit", {"deposit": "1000", "verf": prepared})
         return "is added to your account" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, deposit)
@@ -131,7 +132,7 @@ def cyberbank(srv):
     def withdraw(sess, prepare=False, prepared=None):
         if prepare:
             _, _, page = sess.get("/cyberbank.php")
-            return re.search(r"withdraw' method='post'><input type='hidden' name='verf' value='([^']+)'", page).group(1)
+            return re.search(r"withdraw' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'", page).group(1)
         _, _, body = sess.get("/cyberbank.php?action=withdraw", {"withdraw": "1000000", "verf": prepared})
         return "hands it over" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, withdraw)
@@ -254,32 +255,36 @@ def markets(srv):
     sql("UPDATE users SET crystals = 50, money = 0 WHERE userid = 2")
     sql("UPDATE users SET crystals = 0, money = 10000 WHERE userid = 3")
     seller.get("/cmarket.php?action=add", {"amnt": "40", "price": "100"})
+    check(balances(2)["crystals"] == 50 and one("SELECT COUNT(*) FROM crystalmarket") == "0", "crystal market: a listing sent without the page's token is refused")
+    seller.form("/cmarket.php?action=add", {"amnt": "40", "price": "100"}, token_from="/cmarket.php")
     listing = sql("SELECT cmID, cmQTY, cmPRICE FROM crystalmarket WHERE cmADDER = 2")
     check(len(listing) == 1 and listing[0][1:] == ["40", "100"] and balances(2)["crystals"] == 10, "crystal market: listing 40 crystals takes them from the seller", listing)
-    seller.get("/cmarket.php?action=add", {"amnt": "11", "price": "100"})
+    seller.form("/cmarket.php?action=add", {"amnt": "11", "price": "100"}, token_from="/cmarket.php")
     check(balances(2)["crystals"] == 10 and sql("SELECT SUM(cmQTY) FROM crystalmarket") == [["40"]], "listing more crystals than you hold is refused")
     cid = listing[0][0]
     buyer.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "10"})
+    check(balances(3)["money"] == 10000, "crystal market: a purchase sent without the page's token is refused")
+    buyer.form(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "10"}, token_from="/cmarket.php")
     check(balances(3) == dict(balances(3), money=9000, crystals=10) and balances(2)["money"] == 1000 and sql(f"SELECT cmQTY FROM crystalmarket WHERE cmID = {cid}") == [["30"]],
           "buying 10 at $100: $1,000 moves to the seller, 10 crystals arrive, 30 stay listed", (balances(3), balances(2)))
 
     def cbuy(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "30"})
+            return re.search(r"name='verf' value='([^']+)'", sess.get("/cmarket.php")[2]).group(1)
+        _, _, body = sess.get(f"/cmarket.php?action=buy&ID={cid}", {"QTY": "30", "verf": prepared})
         return "You bought" in body
     out = at_once(srv.base, "player2", "playerpass2", 10, cbuy)
     total_crystals = balances(2)["crystals"] + balances(3)["crystals"] + int(sql("SELECT COALESCE(SUM(cmQTY), 0) FROM crystalmarket")[0][0])
     check(balances(3)["crystals"] == 40 and balances(3)["money"] == 6000 and balances(2)["money"] == 4000 and total_crystals == 50,
           "ten logins buying the last 30 crystals at once: bought once, and no crystals are made or lost", (sum(out), balances(3), balances(2), total_crystals))
     sql("UPDATE users SET crystals = 20 WHERE userid = 2")
-    seller.get("/cmarket.php?action=add", {"amnt": "20", "price": "5"})
+    seller.form("/cmarket.php?action=add", {"amnt": "20", "price": "5"}, token_from="/cmarket.php")
     cid2 = sql("SELECT cmID FROM crystalmarket WHERE cmADDER = 2")[0][0]
 
     def cremove(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get(f"/cmarket.php?action=remove&ID={cid2}")
+            return re.search(r"name='verf' value='([^']+)'", sess.get("/cmarket.php")[2]).group(1)
+        _, _, body = sess.get(f"/cmarket.php?action=remove&ID={cid2}", {"verf": prepared})
         return "removed from market" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, cremove)
     check(balances(2)["crystals"] == 20 and sql("SELECT COUNT(*) FROM crystalmarket") == [["0"]], "ten logins taking the same listing back at once: the 20 crystals come back once", (sum(out), balances(2)["crystals"]))
@@ -308,7 +313,7 @@ def daily(srv):
     check("Claimed for today" in body and "nav-badge'>claim" not in body, "the page and the menu then show it as claimed")
     sql("UPDATE v3_daily SET last_claim = CURDATE() - INTERVAL 1 DAY WHERE userid = 2")
     (_, _, body), _ = s.form("/daily.php", {})
-    check("Day 2 claimed" in body and balances(2)["money"] == 1250, "the next day continues the streak", balances(2)["money"])
+    check("Day 2 claimed" in body and balances(2)["money"] == 1200, "the next day continues the streak", balances(2)["money"])
     sql("DELETE FROM v3_daily")
     sql("UPDATE users SET money = 100, crystals = 10 WHERE userid = 2")
 
@@ -333,7 +338,7 @@ def gym(srv):
     (_, _, body), _ = s.form("/gym.php", {"stat": "Strength", "amnt": "11"})
     check("do not have enough energy" in body and one("SELECT energy FROM users WHERE userid = 2") == "10", "training more times than you have energy is refused")
     (_, _, body), _ = s.form("/gym.php", {"stat": "Strength", "amnt": "4"})
-    check("You have gained" in body and one("SELECT energy FROM users WHERE userid = 2") == "6" and float(one("SELECT strength FROM userstats WHERE userid = 2")) > 10,
+    check("data-gain='strength'" in body and one("SELECT energy FROM users WHERE userid = 2") == "6" and float(one("SELECT strength FROM userstats WHERE userid = 2")) > 10,
           "training spends the energy and raises the stat")
     sql("UPDATE users SET energy = 10, will = 100 WHERE userid = 2")
     sql("UPDATE userstats SET strength = 10 WHERE userid = 2")
@@ -342,7 +347,7 @@ def gym(srv):
         if prepare:
             return token(sess, "/gym.php")
         _, _, body = sess.get("/gym.php", {"stat": "Strength", "amnt": "10", "verf": prepared})
-        return "You have gained" in body
+        return "data-gain='strength'" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, train)
     check(sum(out) == 1 and one("SELECT energy FROM users WHERE userid = 2") == "0", "ten logins spending the same 10 energy at once: one trains, and energy never goes below zero",
           (sum(out), one("SELECT energy FROM users WHERE userid = 2")))
@@ -354,21 +359,26 @@ def crimes(srv):
     sql("UPDATE users SET brave = 5, money = 0, crystals = 0, exp = 0, crimexp = 0, jail = 0, hospital = 0 WHERE userid = 2")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get("/docrime.php?c=1")
+    sql("DELETE FROM v4_crime_mastery")
+    sql("DELETE FROM v4_crime_streak")
+    code, head, _ = s.get("/docrime.php?c=1")
+    check(code == 302 and head.get("Location") == "criminal.php?c=1#crime-1" and balances(2)["money"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "an old crime link leads to the crime and commits nothing")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "1"})
     b = balances(2)
     check("You find 80 dollars" in body and b["money"] == 80 and b["crystals"] == 1 and one("SELECT brave FROM users WHERE userid = 2") == "4",
           "a crime that always succeeds pays its money and crystals and costs its brave", (b, body[-300:]))
-    _, _, body = s.get("/docrime.php?c=3")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "3"})
     check("not been set up correctly" in body and "uid=" not in body and one("SELECT brave FROM users WHERE userid = 2") == "4",
           "a crime whose formula is PHP code is not run, and costs nothing")
-    _, _, body = s.get("/docrime.php?c=999")
+    (_, _, body), _ = s.form("/criminal.php", {"c": "999"})
     check("Invalid crime" in body, "a crime that does not exist is refused")
     sql("UPDATE users SET brave = 1, money = 0, crystals = 0, exp = 0, level = 1 WHERE userid = 2")
+    sql("DELETE FROM v4_crime_streak")
 
     def crime(sess, prepare=False, prepared=None):
         if prepare:
-            return None
-        _, _, body = sess.get("/docrime.php?c=1")
+            return token(sess, "/criminal.php")
+        _, _, body = sess.get("/criminal.php", {"c": "1", "verf": prepared})
         return "You find 80 dollars" in body
     out = at_once(srv.base, "player1", "playerpass1", 10, crime)
     check(sum(out) == 1 and balances(2)["money"] == 80 and one("SELECT brave FROM users WHERE userid = 2") == "0",
@@ -396,6 +406,10 @@ def temple(srv):
           "ten logins buying a refill with crystals for one: one refill, and crystals never go below zero", (sum(out), balances(2)["crystals"]))
 
     sql("UPDATE users SET crystals = 10, money = 0 WHERE userid = 2")
+    s.get("/crystaltemple.php?spend=IQ2", {"crystals": "10", "verf": token(s, "/crystaltemple.php")})
+    check(balances(2)["crystals"] == 10, "crystals do not buy IQ unless the owner has set a rate")
+    sql("UPDATE settings SET conf_value = '5' WHERE conf_name = 'ct_iqpercrys'")
+    iq = 5
 
     def swap_iq(sess, prepare=False, prepared=None):
         if prepare:
@@ -460,8 +474,8 @@ def missions(srv):
     sql("UPDATE v3_missions SET mission = 'crimes', stat = 'crimes', target = 2, reward = 700 WHERE userid = 2 AND slot = 1")
     sql("UPDATE v3_missions SET mission = 'gym', stat = 'gym', target = 3, reward = 800 WHERE userid = 2 AND slot = 2")
     sql("UPDATE v3_missions SET mission = 'shop', stat = 'shop_buy', target = 1, reward = 900 WHERE userid = 2 AND slot = 3")
-    s.get("/docrime.php?c=1")
-    s.get("/docrime.php?c=1")
+    s.form("/criminal.php", {"c": "1"})
+    s.form("/criminal.php", {"c": "1"})
     s.form("/gym.php", {"stat": "Agility", "amnt": "3"})
     money = balances(2)["money"]
     s.form("/itembuy.php?ID=1", {"qty": "1"}, token_from="/shops.php?shop=1")
@@ -500,9 +514,10 @@ def missions(srv):
 
     sql("UPDATE users SET brave = 50, money = 0, crystals = 0 WHERE userid = 2")
     sql("UPDATE v3_progress SET amount = 9 WHERE userid = 2 AND stat = 'crimes'")
-    out = at_once(srv.base, "player1", "playerpass1", 10, lambda sess, prepare=False, prepared=None: None if prepare else "You find 80" in sess.get("/docrime.php?c=1")[2])
+    out = at_once(srv.base, "player1", "playerpass1", 10, lambda sess, prepare=False, prepared=None:
+                  token(sess, "/criminal.php") if prepare else int((re.findall(r"You find (\d+) dollars", sess.get("/criminal.php", {"c": "1", "verf": prepared})[2]) or [0])[0]))
     got = one("SELECT COUNT(*) FROM v3_achievements WHERE userid = 2 AND ach = 'crimes_10'")
-    check(sum(out) == 10 and got == "1" and balances(2)["money"] == 10 * 80 + 1000, "ten crimes at once crossing an achievement's target: unlocked and paid once", (sum(out), got, balances(2)["money"]))
+    check(80 <= min(out) and max(out) <= 96 and len(out) == 10 and got == "1" and balances(2)["money"] == sum(out) + 1000, "ten crimes at once crossing an achievement's target: unlocked and paid once", (sum(out), got, balances(2)["money"]))
     _, _, body = s.get("/achievements.php")
     check("Petty Thief" in body and "Unlocked" in body and "Your Achievements" in body, "the achievements page shows what is unlocked")
     _, _, body = s.get("/achievements.php?u=3")
@@ -512,6 +527,27 @@ def missions(srv):
     sql("DELETE FROM inventory WHERE inv_userid = 2")
     sql("UPDATE users SET brave = 5, maxbrave = 5, money = 100, crystals = 10, exp = 0, level = 1, energy = 12, maxenergy = 12, crimexp = 0 WHERE userid = 2")
     sql("UPDATE userstats SET strength = 10, agility = 10 WHERE userid = 2")
+
+
+def fight(sess, target, do, **more):
+    """one post on the fight page, with the token and the fight it shows; returns the page that comes back"""
+    page = getattr(sess, "ring", None) or sess.get(f"/attack.php?ID={target}")[2]
+    found = {k: re.search(rf"name='{k}' value='([^']+)'", page) for k in ("verf", "fight", "turn")}
+    sess.ring = sess.get(f"/attack.php?ID={target}", dict({k: m.group(1) for k, m in found.items() if m}, do=do, **more))[2]
+    return sess.ring
+
+
+def beat(sess, target):
+    """fight until the loser is down and waiting to be dealt with. Several logins of one player share the one fight."""
+    sess.ring = None
+    if "Start the fight" in sess.get(f"/attack.php?ID={target}")[2]:
+        fight(sess, target, "start")
+    for _ in range(40):
+        if "value='mug'" in (sess.ring or sess.get(f"/attack.php?ID={target}")[2]):
+            sess.ring = None
+            return True
+        fight(sess, target, "turn", move="strike", slot="primary")
+    return False
 
 
 def fights(srv):
@@ -524,24 +560,19 @@ def fights(srv):
     sql("UPDATE users SET money = 10000, location = 1 WHERE userid = 3")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get("/attacklost.php?ID=3")
-    check("You have not just lost a fight" in body and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "0" and one("SELECT COUNT(*) FROM attacklogs") == "0",
-          "the 'you lost' page does nothing unless you have just lost a fight")
-    _, _, body = s.get("/attackwon.php?ID=3")
-    check("Cheaters" in body and balances(3)["money"] == 10000, "the 'you won' page does nothing unless you have just won that fight")
-
-    def beat(sess):
-        for step in range(1, 40):
-            _, _, body = sess.get(f"/attack.php?ID=3&wepid=2&nextstep={step * 2 - 1}")
-            if "Mug Them" in body:
-                return True
-        return False
+    s.get("/attack.php?ID=3", {"do": "walk", "fight": "1", "verf": "x"})
+    body = fight(s, 3, "walk", fight="1")
+    check("There is no such fight" in body and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "0" and one("SELECT COUNT(*) FROM attacklogs") == "0",
+          "losing or leaving a fight does nothing unless you are in one")
+    s.ring = None
+    body = fight(s, 3, "finish", fight="1", how="mug")
+    check("There is no such fight" in body and balances(3)["money"] == 10000, "mugging somebody does nothing unless you have just won that fight")
 
     def mug(sess, prepare=False, prepared=None):
         if prepare:
-            return beat(sess)
-        _, _, body = sess.get("/attackwon.php?ID=3", {})
-        return "snatch" in body
+            return beat(sess, 3) and sess.get("/attack.php?ID=3")[2]
+        sess.ring = prepared
+        return "Pockets emptied" in fight(sess, 3, "finish", how="mug")
     out = at_once(srv.base, "player1", "playerpass1", 8, mug)
     a, b = balances(2)["money"], balances(3)["money"]
     check(sum(out) == 1 and a + b == 10000 + 500 and 10000 - b >= 20 and one("SELECT hp FROM users WHERE userid = 3") == "1"
@@ -593,12 +624,9 @@ def bounties(srv):
 
     def hunt(sess, prepare=False, prepared=None):
         if prepare:
-            for step in range(1, 40):
-                if "Hospitalize Them" in sess.get(f"/attack.php?ID=3&wepid=2&nextstep={step * 2 - 1}")[2]:
-                    return True
-            return False
-        _, _, body = sess.get("/attackbeat.php?ID=3", {})
-        return "Bounty collected" in body
+            return beat(sess, 3) and sess.get("/attack.php?ID=3")[2]
+        sess.ring = prepared
+        return "Bounty collected" in fight(sess, 3, "finish", how="hospitalise")
     out = at_once(srv.base, "player1", "playerpass1", 6, hunt)
     m = balances(2)["money"]
     check(sum(out) == 1 and m == 5000 + 500 + 1000 and one("SELECT COUNT(*) FROM v3_bounties WHERE status = 'collected' AND collector = 2") == "1",
@@ -632,40 +660,39 @@ def town(srv):
     # (a win can pay for another play, so the test is that every play was paid for and the money adds up exactly)
     for page, extra, stake in (("slotsmachine.php", {}, 250), ("roulette.php", {"number": "7"}, 150)):
         sql(f"UPDATE users SET money = {stake}, level = 1 WHERE userid = 2")
-        n = iter(range(100, 999))
-        out = many(srv, "player1", "playerpass1", 10, lambda: f"/{page}?tresde={next(n)}", dict({"bet": str(stake)}, **extra))
+        out = many(srv, "player1", "playerpass1", 10, f"/{page}", dict({"bet": str(stake)}, **extra), token_path=f"/{page}")
         played = sum("You bet" in b for b in out)
         refused = sum("more than you have" in b for b in out)
-        won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 26 + sum("matching the number" in b for b in out) * stake * 37
+        won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 15 + sum("matching the number" in b for b in out) * stake * 36
         m = balances(2)["money"]
         check(played >= 1 and played + refused == 10 and m == stake - stake * played + won and (won > 0 or played == 1),
               f"{page}: ten plays at once on one stake: every play is paid for, and with no win there is exactly one play", (played, refused, won, m))
     # lucky boxes
     sql("UPDATE users SET money = 1000, boxes_opened = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/lucky.php?open=1")
+    out = many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     opened = one("SELECT boxes_opened FROM users WHERE userid = 2")
     check(int(opened) >= 1 and balances(2)["money"] >= 0, "lucky boxes: ten opened at once with money for one: the pocket never goes below zero (a box can pay for the next)", (opened, balances(2)["money"]))
     sql("UPDATE users SET money = 100000, boxes_opened = 0 WHERE userid = 2")
-    many(srv, "player1", "playerpass1", 10, "/lucky.php?open=1")
+    many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     check(one("SELECT boxes_opened FROM users WHERE userid = 2") == "5", "lucky boxes: ten opened at once with plenty of money: the daily limit of five holds")
     # housing
     sql("UPDATE users SET money = 20000, maxwill = 100, will = 100 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/estate.php?property=2")
+    out = many(srv, "player1", "playerpass1", 10, "/estate.php?property=2", {}, token_path="/estate.php")
     b = sql("SELECT money, maxwill FROM users WHERE userid = 2")[0]
     check(sum("Congrats" in x for x in out) == 1 and b == ["0", "150"], "estate agent: ten purchases of the same house at once: bought and paid for once", b)
-    out = many(srv, "player1", "playerpass1", 10, "/estate.php?sellhouse")
+    out = many(srv, "player1", "playerpass1", 10, "/estate.php?sellhouse", {}, token_path="/estate.php")
     b = sql("SELECT money, maxwill FROM users WHERE userid = 2")[0]
     check(sum("You sold your" in x for x in out) == 1 and b == ["20000", "100"], "estate agent: ten sales of the same house at once: sold once (v2 paid ten times)", b)
     # bail: player3 bails player2 out
     sql("UPDATE users SET jail = 30, level = 1 WHERE userid = 3")
     sql("UPDATE users SET money = 5000, jail = 0 WHERE userid = 4")
-    out = many(srv, "player3", "playerpass3", 6, "/jailbail.php?ID=3")
+    out = many(srv, "player3", "playerpass3", 6, "/jailbail.php?ID=3", {}, token_path="/jail.php")
     check(sum("You successfully bailed" in x for x in out) == 1 and balances(4)["money"] == 3000 and one("SELECT jail FROM users WHERE userid = 3") == "0",
           "bail: six logins bailing the same prisoner at once: one bail is paid", balances(4)["money"])
     # bust
     sql("UPDATE users SET jail = 30 WHERE userid = 3")
     sql("UPDATE users SET energy = 10, crimexp = 1000000, jail = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 6, "/jailbust.php?ID=3")
+    out = many(srv, "player1", "playerpass1", 6, "/jailbust.php?ID=3", {}, token_path="/jail.php")
     e = sql("SELECT energy, crimexp FROM users WHERE userid = 2")[0]
     check(sum("You successfully busted" in x for x in out) <= 1 and e[0] == "0" and int(float(e[1])) <= 1000005,
           "bust: six attempts at once on 10 energy: one attempt, and at most one reward", (e, [x[-120:] for x in out][:2]))
@@ -706,7 +733,7 @@ def items(srv):
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (1, 2, 1)")
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2")
     sql("UPDATE users SET energy = 0, maxenergy = 12 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, f"/itemuse.php?ID={inv_id}")
+    out = many(srv, "player1", "playerpass1", 10, f"/itemuse.php?ID={inv_id}", {}, token_path="/inventory.php")
     e = one("SELECT energy FROM users WHERE userid = 2")
     check(sum("used successfully" in x for x in out) == 1 and e == "5" and one("SELECT COUNT(*) FROM inventory WHERE inv_userid = 2") == "0",
           "one sandwich eaten from ten logins at once: eaten once, energy rises once (v2: ten times)", (sum("used successfully" in x for x in out), e))
@@ -716,6 +743,8 @@ def items(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     s.get(f"/itemuse.php?ID={inv_id}")
+    check(inv(2, 1) == 3, "a link cannot use up a player's things")
+    s.form(f"/itemuse.php?ID={inv_id}", {}, token_from="/inventory.php")
     check(one("SELECT energy FROM users WHERE userid = 2") == "12", "an item cannot fill a bar past its maximum")
     out = many(srv, "player1", "playerpass1", 10, f"/itemsend.php?ID={inv_id}", {"user": "3", "qty": "2"}, token_path=f"/itemsend.php?ID={inv_id}")
     mine, theirs = inv(2, 1), inv(3, 1)
@@ -776,17 +805,17 @@ def gangs(srv):
     v = sql("SELECT gangMONEY, gangCRYSTALS FROM gangs")[0]
     check(sum("You donated" in x for x in out) == 1 and v == ["1000", "5"] and balances(2)["money"] == 0 and balances(2)["crystals"] == 0,
           "six logins donating the same 1,000 and 5 crystals at once: the vault receives it once", (sum("You donated" in x for x in out), v))
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=vault", {"who": "3", "money": "1000", "crystals": "5"}, token_path="/yourgang.php?action=staff&act2=vault")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=vault", {"who": "3", "money": "1000", "crystals": "5"}, token_path="/yourgang.php?action=staff&act2=vault", token_re=r"act2=vault' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     v = sql("SELECT gangMONEY, gangCRYSTALS FROM gangs")[0]
     check(sum("was given" in x for x in out) == 1 and v == ["0", "0"] and balances(3)["money"] == 1000 and balances(3)["crystals"] == 5,
           "six logins paying a member the whole vault at once: paid once, and the vault never goes below zero", (sum("was given" in x for x in out), v, balances(3)))
     sql("UPDATE gangs SET gangMONEY = 300")
     sql("UPDATE users SET money = 0")
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=masspayment", {"amt": "100"}, token_path="/yourgang.php?action=staff&act2=masspayment")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=masspayment", {"amt": "100"}, token_path="/yourgang.php?action=staff&act2=masspayment", token_re=r"act2=masspayment' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     total = int(one("SELECT SUM(money) FROM users")) + int(one("SELECT gangMONEY FROM gangs"))
     check(total == 300 and int(one("SELECT gangMONEY FROM gangs")) >= 0, "six mass payments at once from a vault of 300: no more than 300 is ever paid out", (total, one("SELECT gangMONEY FROM gangs")))
     sql("UPDATE gangs SET gangMONEY = 100000, gangCAPACITY = 5")
-    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=upgrade", {"membs": "1"}, token_path="/yourgang.php?action=staff&act2=upgrade")
+    out = many(srv, "player1", "playerpass1", 6, "/yourgang.php?action=staff&act2=upgrade", {"membs": "1"}, token_path="/yourgang.php?action=staff&act2=upgrade", token_re=r"act2=upgrade' method='post'[^>]*><input type='hidden' name='verf' value='([^']+)'")
     g = sql("SELECT gangMONEY, gangCAPACITY FROM gangs")[0]
     check(g == ["0", "6"], "six capacity upgrades at once with money for one: one slot is added", g)
     for t in ("gangs", "gangwars", "gangevents", "events"):
@@ -846,12 +875,13 @@ def api(srv):
     code, _, j = call("/api.php")
     check(code == 400 and "do=" in j["error"], "a request that asks for nothing is told what it can ask for")
     # make a key through the page
-    (_, _, body), _ = s.form("/apikey.php", {"do": "create"})
+    ask = lambda **post: s.get("/apidocs.php", dict(post, tk=re.search(r"name='tk' value='([^']+)'", s.get("/apidocs.php")[2]).group(1)))[2]
+    body = ask(do="make", name="Everything", **{f"scopes[{i}]": x for i, x in enumerate(("profile", "bars", "stats", "money", "items", "gang"))})
     key = re.search(r"value='([0-9a-f]{40})'", body)
-    check(key is not None and "shown once" in body, "a player can create a key, shown once")
+    check(key is not None and "shown this once" in body, "a player can create a key, shown once")
     key = key.group(1)
-    _, _, body = s.get("/apikey.php")
-    check(key not in body and "Replace with a new key" in body, "the key is not shown again")
+    _, _, body = s.get("/apidocs.php")
+    check(key not in body and "Take it back" in body, "the key is not shown again")
     code, _, j = call("/api.php?do=me", key=key)
     check(code == 200 and j["data"]["name"] == "player1" and j["data"]["money"] == balances(2)["money"], "do=me with the key gives the player's own data", j)
     code, _, j = call(f"/api.php?do=me&key={key}")
@@ -869,12 +899,16 @@ def api(srv):
     anon = Session(srv.base)
     sent = [anon.get(f"{path}{'&' if '?' in path else '?'}key={key}")[0] for path in ("/sendcash.php?ID=3", "/bank.php", "/daily.php")]
     check(balances(2) == before and sent == [302, 302, 302], "a key does not log you in: game pages send it to the login page", sent)
-    codes = [call("/api.php?do=game", key=key)[0] for _ in range(65)]
+    for _ in range(3):                      # the limit is by the minute on the clock, so all 65 have to fall inside one
+        minute = time.time() // 60
+        codes = [call("/api.php?do=game", key=key)[0] for _ in range(65)]
+        if time.time() // 60 == minute:
+            break
     check(codes.count(200) <= 60 and 429 in codes, "after 60 requests in a minute a key is told to slow down", (codes.count(200), codes.count(429)))
-    (_, _, body), _ = s.form("/apikey.php", {"do": "revoke"})
-    sql("UPDATE v3_api_keys SET window_calls = 0")
+    body = ask(do="drop", id=re.search(r"name='id' value='(\d+)'", s.get("/apidocs.php")[2]).group(1))
+    sql("UPDATE v4_api_keys SET window_calls = 0")
     code, _, j = call("/api.php?do=me", key=key)
-    check("Key revoked" in body and code == 401, "a revoked key stops working")
+    check("Key taken back" in body and code == 401, "a revoked key stops working")
     _, _, body = s.get("/record.php")
     check("Your Record" in body and "Leaderboards" in body, "the record page shows your counters and the leaderboards")
     _, _, body = s.get("/record.php?u=3&by=crimes")
@@ -959,7 +993,7 @@ def equipping(srv):
     print("Equipping")
     sql("DELETE FROM inventory")
     sql("UPDATE users SET equip_primary = 2, equip_secondary = 0, equip_armor = 0 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 10, "/unequip.php?type=equip_primary")
+    out = many(srv, "player1", "playerpass1", 10, "/unequip.php?type=equip_primary", {}, token_path="/inventory.php")
     check(sum("successfully unequipped" in x for x in out) == 1 and inv(2, 2) == 1 and one("SELECT equip_primary FROM users WHERE userid = 2") == "0",
           "ten logins unequipping one weapon at once: one weapon comes back (v2: ten)", (sum("successfully unequipped" in x for x in out), inv(2, 2)))
     sql("UPDATE users SET equip_armor = 3 WHERE userid = 2")
@@ -968,15 +1002,15 @@ def equipping(srv):
     sql("UPDATE items SET armor = 10 WHERE itmid = 4")
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (4, 2, 1)")
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2 AND inv_itemid = 4")
-    out = many(srv, "player1", "playerpass1", 10, f"/equip_armor.php?ID={inv_id}", {"type": "equip_armor"})
+    out = many(srv, "player1", "playerpass1", 10, f"/equip_armor.php?ID={inv_id}", {"type": "equip_armor"}, token_path="/inventory.php")
     got = (one("SELECT equip_armor FROM users WHERE userid = 2"), inv(2, 3), inv(2, 4))
     check(sum("equipped successfully" in x for x in out) == 1 and got == ("4", 2, 0), "ten logins swapping armour at once: the old piece comes back once and the new one is used once", (sum("equipped successfully" in x for x in out), got))
     inv_id = one("SELECT inv_id FROM inventory WHERE inv_userid = 2 AND inv_itemid = 2")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
-    _, _, body = s.get(f"/equip_weapon.php?ID={inv_id}", {"type": "equip_secondary"})
+    (_, _, body), _ = s.form(f"/equip_weapon.php?ID={inv_id}", {"type": "equip_secondary"}, token_from="/inventory.php")
     check("equipped successfully" in body and one("SELECT equip_secondary FROM users WHERE userid = 2") == "2" and inv(2, 2) == 0, "a weapon can be equipped to the second slot")
-    _, _, body = s.get(f"/equip_weapon.php?ID={inv_id}", {"type": "userpass"})
+    (_, _, body), _ = s.form(f"/equip_weapon.php?ID={inv_id}", {"type": "userpass"}, token_from="/inventory.php")
     check("equipped successfully" not in body, "a slot that is not a slot is refused")
     sql("DELETE FROM inventory")
     sql("UPDATE items SET armor = 0 WHERE itmid = 4")
@@ -1013,14 +1047,25 @@ def season(srv):
 def store(srv):
     print("Store (Stripe: Apple Pay, Google Pay, cards)")
     import hashlib, hmac, json, time
-    sql("DELETE FROM v3_payments")
+    for t in ("v4_orders", "v4_order_log", "v4_first_buys", "v4_store_calls", "v3_perks"):
+        sql(f"DELETE FROM {t}")
     sql("DELETE FROM events")
     sql("UPDATE users SET crystals = 0, donatordays = 0, new_events = 0")
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/store.php")
-    check(body.count("class='store-pack'") == 4 and "Apple Pay" in body and "&pound;2.99" in body, "the store lists four packs with their prices")
-    s.get("/store.php?paid=1")
+    check(len(re.findall(r"href='store.php\?buy=\d+'", body)) >= 16 and all(f"&pound;{x}" in body for x in ("1.99", "49.99", "2.99", "24.99")), "the store lists its packs with their prices")
+
+    def order(good):
+        """press Pay: with keys Stripe does not take, the order is made and nothing is charged"""
+        _, _, page = s.get(f"/store.php?buy={good}")
+        till = page.split("class='till'")[-1]
+        post = {k: re.search(rf"name=['\"]{k}['\"] value=['\"]([^'\"]+)", till).group(1) for k in ("verf", "pence")}
+        got = s.get("/store.php", dict(post, do="order", buy=good, adult="1", now="1", pay="once"))
+        return got, sql("SELECT ref, pence FROM v4_orders ORDER BY id DESC LIMIT 1")[0]
+    (code, _, body), (ref, pence) = order(11)
+    check(code == 200 and "could not be opened" in body and "Nothing has been charged" in body, "with keys Stripe does not accept, the player is told nothing was charged")
+    s.get(f"/purchases.php?o={ref}")
     check(balances(2)["crystals"] == 0, "opening the thank-you address credits nothing")
 
     def hook(payload, secret="whsec_devonly", t=None, sign=True):
@@ -1034,29 +1079,29 @@ def store(srv):
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
 
-    event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_1", "payment_status": "paid", "payment_intent": "pi_1", "amount_total": 299, "currency": "gbp",
-                                                                      "metadata": {"userid": "2", "pack": "starter"}}}}
+    event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_1", "payment_status": "paid", "payment_intent": "pi_1", "amount_total": int(pence), "currency": "gbp",
+                                                                      "metadata": {"order": ref}}}}
     check(hook(event, sign=False)[0] == 400 and hook(event, secret="whsec_wrong")[0] == 400 and hook(event, t=int(time.time()) - 4000)[0] == 400 and balances(2)["crystals"] == 0,
           "a payment message that is unsigned, signed with the wrong secret, or old is refused and credits nothing")
     cheap = json.loads(json.dumps(event))
-    cheap["data"]["object"].update({"id": "cs_test_cheap", "metadata": {"userid": "2", "pack": "huge"}})
+    dear = order(5)[1][0]
+    cheap["data"]["object"].update({"id": "cs_test_cheap", "metadata": {"order": dear}})
     check(hook(cheap) == (200, "mismatch") and balances(2)["crystals"] == 0, "paying the small price for the big pack credits nothing")
     results = []
     threads = [threading.Thread(target=lambda: results.append(hook(event))) for _ in range(8)]
     [t.start() for t in threads]
     [t.join() for t in threads]
     answers = sorted(r[1] for r in results)
-    check(answers.count("credited") == 1 and answers.count("already") == 7 and balances(2)["crystals"] == 100 and one("SELECT donatordays FROM users WHERE userid = 2") == "30",
+    check(answers.count("credited") == 1 and answers.count("already") == 7 and balances(2)["crystals"] == 50 + 30 and one("SELECT donatordays FROM users WHERE userid = 2") == "30",
           "the same payment delivered eight times at once is credited once", answers)
-    _, _, body = s.get("/store.php")
-    check("Your purchases" in body and "Starter pack" in body and "Delivered" in body, "the purchase shows in the player's history")
-    (code, _, body), _ = s.form("/store.php", {"pack": "starter"})
-    check(code == 200 and "could not be opened" in body and "Nothing has been charged" in body, "with keys Stripe does not accept, the player is told nothing was charged")
+    _, _, body = s.get("/purchases.php")
+    check("Your purchases" in body and "Insider" in body and "Delivered" in body, "the purchase shows in the player's history")
     staff = Session(srv.base)
     staff.login("admin", "adminpass1")
     _, _, body = staff.get("/staff_dashboard.php")
-    check("Store, 30 days" in body and "2.99" in body, "the staff dashboard shows the takings")
-    sql("DELETE FROM v3_payments")
+    check("Store, 30 days" in body and "5.99" in body, "the staff dashboard shows the takings")
+    for t in ("v4_orders", "v4_order_log", "v4_first_buys", "v4_store_calls", "v3_perks"):
+        sql(f"DELETE FROM {t}")
     sql("DELETE FROM events")
     sql("UPDATE users SET crystals = 10, donatordays = 0, new_events = 0")
 
@@ -1066,20 +1111,22 @@ def crystalshop(srv):
     for t in ("v3_perks", "v3_perk_uses", "v3_missions"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET crystals = 8, brave = 0, maxbrave = 5 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php")
+    # the shop's own form: a player who is short is offered crystals too, and closing that has a token of another kind
+    mine = r"action='crystalshop\.php'.*?name='verf' value='([^']+)'"
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "refill", "what": "brave"}, token_path="/crystalshop.php", token_re=mine)
     check(sum("<b>Done.</b>" in x for x in out) == 1 and balances(2)["crystals"] == 0 and one("SELECT brave FROM users WHERE userid = 2") == "5", "eight logins buying one refill at once: bought once", balances(2)["crystals"])
     sql("UPDATE users SET crystals = 60 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "colour", "what": "Gold"}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0 and one("SELECT value FROM v3_perks WHERE userid = 2 AND perk = 'name_colour'") == "#FBBF24", "eight logins buying a name colour at once: paid for once", balances(2)["crystals"])
     sql("UPDATE users SET crystals = 50 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "badge", "what": "shark"}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "badge", "what": "shark"}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0, "eight logins buying a badge at once: paid for once", balances(2)["crystals"])
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/viewuser.php?u=2")
     check("color:#FBBF24" in body and ">Shark</span>" in body, "the profile shows the name in its colour with the badge")
     sql("UPDATE users SET crystals = 15 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "mission", "what": ""}, token_path="/crystalshop.php")
+    out = many(srv, "player1", "playerpass1", 8, "/crystalshop.php", {"do": "mission", "what": ""}, token_path="/crystalshop.php", token_re=mine)
     check(balances(2)["crystals"] == 0 and one("SELECT COUNT(*) FROM v3_missions WHERE userid = 2") == "4", "eight logins adding an extra mission at once: one is added and paid for")
     for t in ("v3_perks", "v3_perk_uses", "v3_missions"):
         sql(f"DELETE FROM {t}")
@@ -1096,7 +1143,7 @@ def stocks(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/stocks.php")
-    check(body.count("name='do' value='buy'") == 8 and "Brixton Scrap" in body, "the market lists eight companies")
+    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 8 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists eight companies")
     out = many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "buy", "stock": sid, "shares": "10"}, token_path="/stocks.php")
     held = one(f"SELECT COALESCE(SUM(shares), 0) FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")
     check(sum("<b>Bought</b>" in x for x in out) == 1 and held == "10" and balances(2)["money"] == 0, "eight logins buying 10 shares at once with money for one lot: one lot is bought", (held, balances(2)["money"]))
@@ -1122,7 +1169,7 @@ def turf(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     for _ in range(12):
-        s.get("/docrime.php?c=1")
+        s.form("/criminal.php", {"c": "1"})
     pts = one("SELECT COALESCE(SUM(points), 0) FROM v3_turf WHERE gang = 1 AND city = 1")
     _, _, body = s.get("/turf.php")
     check(pts == "12" and "<b>Your gang</b>" in body and "1. Reds: 12" in body, "twelve crimes through the real page give the gang 12 influence, and the city shows as theirs", pts)
@@ -1130,7 +1177,7 @@ def turf(srv):
     sql("UPDATE v3_turf SET week = '2026-W01'")
     sql("UPDATE settings SET conf_value = '2026-W01' WHERE conf_name = 'engine_turf_week'")
     many(srv, "player1", "playerpass1", 8, "/explore.php")
-    pay = 50000 + 5000 * max(1, int(one("SELECT cityminlevel FROM cities WHERE cityid = 1")))
+    pay = 30000 + 3000 * max(1, int(one("SELECT cityminlevel FROM cities WHERE cityid = 1")))
     check(one("SELECT gangMONEY FROM gangs WHERE gangID = 1") == str(pay) and one("SELECT COUNT(*) FROM v3_turf_wins") == "1", "eight page loads arriving as the week ends: the vault is paid once", one("SELECT gangMONEY FROM gangs WHERE gangID = 1"))
     _, _, body = s.get("/turf.php")
     check("Recent payouts" in body and "No influence yet" in body, "the page shows the payout, and the new week starts from nothing")
@@ -1196,7 +1243,7 @@ def trading(srv):
     s.login("player1", "playerpass1")
     _, _, body = s.get("/trade.php")
     good = re.search(r"name='do' value='buy' /><input type='hidden' name='good' value='(\w+)'", body).group(1)
-    check(body.count("name='do' value='buy'") == 3 and "What the other cities make" in body, "the trading post lists the three goods made here")
+    check(len(re.findall("class='good[ ']", body)) == 5 and "What the other cities make" in body, "the trading post lists everything made here: three staples, a lot and contraband")
     out = many(srv, "player1", "playerpass1", 8, "/trade.php", {"do": "buy", "good": good, "qty": "6"}, token_path="/trade.php")
     carried = one("SELECT COALESCE(SUM(qty), 0) FROM v3_trade_cargo WHERE userid = 2")
     check(sum("<b>Bought 6.</b>" in x for x in out) == 1 and carried == "6", "eight logins buying 6 at once with room for 11: one lot fits, so one lot is bought", carried)
@@ -1255,7 +1302,7 @@ def home(srv):
     sql("DELETE FROM v3_bounties")
     s.form("/daily.php", {})
     _, _, body = s.get("/index.php")
-    check("You are badly hurt" not in body and "price on your head" not in body and "Claim your daily reward</b>" not in body and "You have brave" not in body and "You have energy" not in body,
+    check("You are badly hurt" not in body and "price on your head" not in body and "Claim your daily reward" not in body and "You have brave" not in body and "You have energy" not in body,
           "when those things are dealt with, the dashboard stops suggesting them")
     _, _, css = s.get("/css/global.css")
     check("--acc:#D4AF37" in css and "css/global.css" in body, "the pages load the design tokens, and the accent is gold")
@@ -1271,7 +1318,9 @@ def ledger(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     s.form("/bank.php?action=deposit", {"deposit": "2000"}, token_from="/bank.php")
-    s.get("/docrime.php?c=1")
+    sql("DELETE FROM v4_crime_streak")
+    sql("DELETE FROM v4_crime_mastery")
+    s.form("/criminal.php", {"c": "1"})
     _, _, body = s.get("/ledger.php")
     check("Your Statement" in body and "Bank</td>" in body and "&minus; $2,000" in body and "Crime: Search the sofa" in body and "+ $80" in body, "a player's statement lists a deposit and a crime's takings")
     total = int(one("SELECT COALESCE(SUM(delta), 0) FROM v3_ledger WHERE userid = 2 AND wallet = 'money'"))
@@ -1279,13 +1328,13 @@ def ledger(srv):
     _, _, body = s.get("/ledger.php?w=crystals")
     check("$2,000" not in body, "the statement can be narrowed to one account")
     _, _, body = s.get("/staff_ledger.php?u=2")
-    check("docrime.php" not in body, "a player cannot open the staff ledger")
+    check("criminal.php" not in body.split("class=\"page\"")[-1], "a player cannot open the staff ledger")
     staff = Session(srv.base)
     staff.login("admin", "adminpass1")
     _, _, body = staff.get("/staff_ledger.php?u=2")
-    check("docrime.php" in body and "bank.php" in body and "This player, last 90 days" in body, "staff can read a player's lines and totals")
+    check("criminal.php" in body.split("class=\"page\"")[-1] and "bank.php" in body and "This player, last 90 days" in body, "staff can read a player's lines and totals")
     _, _, body = staff.get("/staff_ledger.php?min=1000")
-    check("bank.php" in body and "docrime.php" not in body, "staff can filter by size")
+    check("bank.php" in body and "criminal.php" not in body.split("class=\"page\"")[-1], "staff can filter by size")
     _, _, body = s.get("/index.php")
     q = int(re.search(r'class="foot">(\d+) queries', body).group(1))
     check(q <= 24, "the dashboard is drawn in two dozen database queries or fewer (it was 37)", q)
@@ -1314,9 +1363,10 @@ def couples(srv):
     # the house: player1 moves in with player2 (will 150), then tries to sell it
     a.form("/marriage.php", {"do": "movein"})
     check(one("SELECT maxwill FROM users WHERE userid = 2") == "150", "the spouse with the lesser house moves in and takes on the better will bar")
-    _, _, body = a.get("/estate.php?sellhouse")
+    a.get("/estate.php?sellhouse")
+    (_, _, body), _ = a.form("/estate.php?sellhouse", {}, token_from="/estate.php")
     check("living at your spouse" in body and balances(2)["money"] == 0 and one("SELECT maxwill FROM users WHERE userid = 2") == "150", "a guest cannot sell their spouse's house")
-    b.get("/estate.php?sellhouse")
+    b.form("/estate.php?sellhouse", {}, token_from="/estate.php")
     check(one("SELECT maxwill FROM users WHERE userid = 2") == "100" and one("SELECT maxwill FROM users WHERE userid = 3") == "100" and balances(3)["money"] == 25000,
           "when the owner sells, they are paid once and the guest is back in their own house", balances(3)["money"])
     _, _, body = a.get("/viewuser.php?u=3")
@@ -1403,7 +1453,7 @@ def lists(srv):
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/friendslist.php")
-    check("donators only" in body, "the friends list is still a donator feature")
+    check("members only" in body, "the friends list is still a member feature")
     sql("UPDATE users SET donatordays = 10 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "add", "who": "3", "comment": "<i>pal</i>"}, token_path="/friendslist.php")
     check(sum("<b>Added.</b>" in x for x in out) == 1 and one("SELECT COUNT(*) FROM friendslist") == "1" and one("SELECT friend_count FROM users WHERE userid = 3") == "1", "six logins adding the same friend at once: listed once, counted once")
@@ -1456,22 +1506,24 @@ def merits(srv):
 
 def enterprise(srv):
     print("Businesses, market stalls, fame")
-    tables = ("v3_business", "v3_stalls", "v3_stall_stock", "inventory", "events", "v3_ledger", "v3_travel")
+    tables = ("v4_firms", "v4_firm_books", "v3_stalls", "v3_stall_stock", "inventory", "events", "v3_ledger", "v3_travel")
     for t in tables:
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET money = 150000, level = 5, hospital = 0, jail = 0, location = 1")
-    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "buy", "kind": "shop"}, token_path="/business.php")
-    check(sum("It is yours" in x for x in out) == 1 and balances(2)["money"] == 50000 and one("SELECT COUNT(*) FROM v3_business") == "1", "six logins buying a business at once: one, paid for once", balances(2)["money"])
-    sql("UPDATE v3_business SET collected = collected - 5 * 3600 - 60")
-    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "collect"}, token_path="/business.php")
-    check(sum("You collected $625" in x for x in out) == 1 and balances(2)["money"] == 50625, "six logins emptying the till at once: paid once", balances(2)["money"])
-    sql("UPDATE v3_business SET collected = collected - 30 * 3600")
+    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "open", "kind": "stand", "name": "Corner"}, token_path="/business.php?new&k=stand")
+    check(sum("It is yours" in x for x in out) == 1 and balances(2)["money"] == 125000 and one("SELECT COUNT(*) FROM v4_firms") == "1", "six logins opening a company at once: one, paid for once", balances(2)["money"])
+    f = lambda what: one(f"SELECT {what} FROM v4_firms WHERE owner = 2")  # noqa: E731
+    sql("UPDATE v4_firms SET till = 8000")
+    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "draw", "f": f("id"), "v": f("ver"), "n": 5000}, token_path="/business.php")
+    check(sum("Out of the till" in x for x in out) == 1 and balances(2)["money"] == 130000 and f("till") == "3000", "six logins emptying the till at once: paid once", balances(2)["money"])
+    sql("UPDATE v4_firms SET tended = tended - 1")
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/index.php")
-    check("Your till is full" in body, "the dashboard says when the till is full")
-    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "sell"}, token_path="/business.php")
-    check(balances(2)["money"] == 50625 + 3000 + 50000 and one("SELECT COUNT(*) FROM v3_business") == "0", "six logins selling up at once: paid once", balances(2)["money"])
+    check("The books are in at Corner" in body, "the dashboard says when there is something to look at")
+    a.get("/business.php")
+    out = many(srv, "player1", "playerpass1", 6, "/business.php", {"do": "close", "sure": 1, "f": f("id"), "v": f("ver")}, token_path="/business.php")
+    check(balances(2)["money"] == 130000 + 3000 + 12500 and one("SELECT COUNT(*) FROM v4_firms WHERE owner = 2") == "0", "six logins closing it at once: paid once", balances(2)["money"])
     # stalls
     sql("UPDATE users SET money = 30000")
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (4, 2, 3)")
@@ -1507,46 +1559,27 @@ def enterprise(srv):
     sql("UPDATE users SET money = 100, crystals = 10, level = 1, new_events = 0")
 
 
+# In order: a few flows use what an earlier one set up, so parts are cut from this list whole.
+FLOWS = [crons, shop, markets, bank, cyberbank, sending, daily, gym, crimes,
+         temple, missions, fights, bounties, town, items, crafting, gangs, api,
+         dashboard, forums, equipping, season, store, crystalshop, stocks, turf, lottery,
+         pets, trading, home, ledger, couples, lending, lists, merits, enterprise]
+
+
 def main():
-    with Server(8770) as srv:
+    """--part 2/4 runs the second quarter of the flows, so tests/run.py can run the quarters side by side"""
+    part, parts = 0, 1
+    if len(sys.argv) == 3 and sys.argv[1] == "--part":
+        part, parts = (int(x) for x in sys.argv[2].split("/"))
+        part -= 1
+    with Server(int(os.environ.get("MCC_TEST_PORT", 8770))) as srv:
         sql("UPDATE users SET level = 1, exp = 0, maxbrave = 5, brave = 5, maxenergy = 12, energy = 12, will = 100, maxwill = 100, jail = 0, hospital = 0, hp = 100, maxhp = 100, attacking = 0")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")      # no timed update lands in the middle of a flow
-        crons(srv)
-        shop(srv)
-        markets(srv)
-        bank(srv)
-        cyberbank(srv)
-        sending(srv)
-        daily(srv)
-        gym(srv)
-        crimes(srv)
-        temple(srv)
-        missions(srv)
-        fights(srv)
-        bounties(srv)
-        town(srv)
-        items(srv)
-        crafting(srv)
-        gangs(srv)
-        api(srv)
-        dashboard(srv)
-        forums(srv)
-        equipping(srv)
-        season(srv)
-        store(srv)
-        crystalshop(srv)
-        stocks(srv)
-        turf(srv)
-        lottery(srv)
-        pets(srv)
-        trading(srv)
-        home(srv)
-        ledger(srv)
-        couples(srv)
-        lending(srv)
-        lists(srv)
-        merits(srv)
-        enterprise(srv)
+        first = Session(srv.base)                 # the first page a player loads brings the database up to date
+        first.login("player1", "playerpass1")
+        first.get("/index.php")
+        for flow in FLOWS[part * len(FLOWS) // parts:(part + 1) * len(FLOWS) // parts]:
+            flow(srv)
     sql("UPDATE cron_times SET last_run = NOW()")
     print("\nAll flows passed." if not failed else f"\n{failed} flow check(s) FAILED")
     return 1 if failed else 0

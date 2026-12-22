@@ -24,6 +24,8 @@ declare(strict_types=1);
 
 class headers
 {
+    /** @var array [the fight waiting for this player, one that has just timed out] */
+    private array $fight = [null, null];
 
     /**
      * @return void
@@ -31,23 +33,26 @@ class headers
     public function startheaders(): void
     {
         global $set;
+        swift_open();
+        $css = swift_pack(ui_css(), 'css');
+        $class = swift_html_class();
+        $about = swift_body();
         echo <<<EOF
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{$class}">
 <head>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link href="css/global.css" type="text/css" rel="stylesheet" />
-<link href="css/game.css" type="text/css" rel="stylesheet" />
+{$css}
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#09090A" />
+<meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="images/app-icon.svg" />
+<link rel="apple-touch-icon" href="images/app-180.png" />
 <title>{$set['game_name']}</title>
 </head>
-<body class="mc26">
+<body class="mc26" {$about}>
+<a class="skip" href="#main">Skip to the page</a>
+<div id="mcc-say" class="sr" role="status" aria-live="polite"></div>
 <div class="app">
 EOF;
     }
@@ -69,20 +74,12 @@ EOF;
                  SET `laston` = {$_SERVER['REQUEST_TIME']}, `lastip` = '$IP'
                  WHERE `userid` = $userid");
         if (!$ir['email']) {
-            global $domain;
-            die(
-            "<body>Your account may be broken. Please mail help@{$domain} stating your username and player ID.");
+            plain_page(403, 'Something is wrong with your account', '<p>It has no email address on it, so it cannot be used. Tell ' . $set['game_owner'] . ', who runs the game: your name is <b>' . $ir['username'] . "</b> and your player number is <b>{$ir['userid']}</b>.</p>", [['logout.php', 'Log out']]);
         }
-        if (!isset($_SESSION['attacking'])) {
-            $_SESSION['attacking'] = 0;
-        }
-        if ($dosessh && ($_SESSION['attacking'] || $ir['attacking'])) {
-            echo 'You lost all your EXP for running from the fight.';
-            $db->query(
-                "UPDATE `users`
-                     SET `exp` = 0, `attacking` = 0
-                     WHERE `userid` = $userid");
-            $_SESSION['attacking'] = 0;
+        // engine v4: a fight under way waits for the player; left too long, it ends as walking away (engine/mods/Fight.php)
+        unset($_SESSION['attacking'], $_SESSION['attackwon'], $_SESSION['attacklost'], $_SESSION['attacklog'], $_SESSION['attackdmg']);
+        if ($dosessh && $ir['attacking']) {
+            $this->fight = fight_waiting((int)$userid);
         }
         $enperc = min((int)($ir['energy'] / $ir['maxenergy'] * 100), 100);
         $wiperc = min((int)($ir['will'] / $ir['maxwill'] * 100), 100);
@@ -96,33 +93,29 @@ EOF;
         $hpopp  = 100 - $hpperc;
         $d      = '';
         $u      = function_exists('perk_name') ? perk_name((int)$ir['userid'], (string)$ir['username']) : $ir['username'];
-        if ($ir['donatordays']) {
-            $u = "<span style='color: red;'>{$ir['username']}</span>";
-            $d =
-                "<img src='donator.gif'
-                     alt='Donator: {$ir['donatordays']} Days Left'
-                     title='Donator: {$ir['donatordays']} Days Left' />";
-        }
 
         $gn = '';
         $bgcolor = 'FFFFFF';
 
-        $initial = strtoupper(substr((string)$ir['username'], 0, 1));
+        $face = art_face_img((int)$ir['userid']);
+        $mark = look_mark();
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
+        $heat = heat_mark(heat_facts((int)$ir['userid']));
         print
             <<<OUT
 <aside class="side">
-<a class="brand" href="index.php"><span class="brand-mark">{$initial}</span><span class="brand-name">{$set['game_name']}</span></a>
+<a class="brand" href="index.php"><span class="brand-mark">{$mark}</span><span class="brand-name">{$set['game_name']}</span></a>
 <section class="player">
   <div class="player-top">
-    <span class="avatar">{$initial}</span>
+    <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
     <div class="who"><b>$gn{$u}</b> $d<small>ID #{$ir['userid']} &middot; Level <span data-live="level">{$ir['level']}</span></small></div>
     {$bell}
   </div>
   <div class="wallet">
     <div><small>Money</small><b data-live="money">{$fm}</b></div>
     <div><small>Crystals</small><b data-live="crystals">{$ir['crystals']}</b></div>
+    {$heat}
   </div>
   <div class="meters">
     <div class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></div>
@@ -131,33 +124,19 @@ EOF;
     <div class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></div>
     <div class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></div>
   </div>
-  <a class="logout" href="logout.php">Emergency logout</a>
 </section>
-<input type="checkbox" id="navt" class="nav-toggle" hidden />
+<input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
 <label for="navt" class="nav-btn">Menu</label>
 <nav class="side-nav">
 <!-- Links -->
 OUT;
-        if ($ir['fedjail'] > 0) {
-            $q =
-                $db->query(
-                    "SELECT *
-                             FROM `fedjail`
-                             WHERE `fed_userid` = $userid");
-            $r = $db->fetch_row($q);
-            die(
-            "<span style='font-weight: bold; color:red;'>
-                    You have been put in the {$set['game_name']} Federal Jail
-                     for {$r['fed_days']} day(s).<br />
-                    Reason: {$r['fed_reason']}
-                    </span></body></html>");
+        if ($ir['fedjail'] > 0 && ui_here() !== 'decisions.php') {
+            $r = $db->row('SELECT `fed_days`, `fed_reason` FROM `fedjail` WHERE `fed_userid` = ?', [(int)$userid]);
+            $days = max(1, (int)($r['fed_days'] ?? $ir['fedjail']));
+            plain_page(403, 'Federal Jail', '<p>Staff have locked you up for <b>' . $days . ($days === 1 ? ' day' : ' days') . '</b>. You cannot play until you are out.</p>' . (($r['fed_reason'] ?? '') !== '' ? '<p>The reason they gave: ' . staff_text($r['fed_reason'])  . '</p>' : ''), [['decisions.php', 'Read the decision, or appeal'], ['logout.php', 'Log out']]);
         }
         if (file_exists('ipbans/' . $IP)) {
-            die(
-            "<span style='font-weight: bold; color:red;'>
-                    Your IP has been banned from {$set['game_name']},
-                     there is no way around this.
-                    </span></body></html>");
+            plain_page(403, 'You are banned', '<p>Staff have banned the address you are playing from. No account can be used from it.</p>', [['logout.php', 'Log out']]);
         }
     }
 
@@ -171,14 +150,11 @@ OUT;
         include 'mainmenu.php';
         global $ir, $set;
         $bgcolor = 'FFFFFF';
-        // engine v3: on a phone the five places players go most sit in a bar along the bottom
-        $tab = fn (string $href, string $icon, string $label): string =>
-            "<a href='{$href}'" . (ui_here() === $href ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 22) . "<span>{$label}</span></a>";
-        print '</nav></aside><nav class="tabbar" aria-label="Quick links">' . $tab('index.php', 'home', 'Home') . $tab('explore.php', 'compass', 'Explore')
-            . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
-        print '<main class="main"><div class="notices">';
+        // on a phone the places this player goes most sit in a bar along the bottom (engine/mods/Swift.php)
+        print '</nav></aside>' . swift_tabbar();
+        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
-            echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in ' . travel_clock($GLOBALS['MCC_TRIP']['left']) . ". <a href='monorail.php'>Journey</a></div>";
+            echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }
         if ($ir['hospital']) {
             echo "<div class='notice n-hosp'><b>In hospital</b> for {$ir['hospital']} minutes.</div>";
@@ -186,10 +162,9 @@ OUT;
         if ($ir['jail']) {
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
-        echo function_exists('store_ready') && store_ready()
-            ? "<a class='notice n-donate' href='store.php'><b>Store</b>: crystal packs with Apple Pay, Google Pay or card &rarr;</a>"
-            : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b> and unlock donator perks &rarr;</a>";
-        echo '</div><div class="page"><center>';
+        echo heat_call((int)$ir['userid']) . fight_notice($this->fight);
+        echo patron_notice();
+        echo '</div><div class="page"><center>' . patron_flash();
     }
 
     /**
@@ -201,7 +176,7 @@ OUT;
         define('JDSF45TJI', true);
         include 'smenu.php';
         $bgcolor = 'FFFFFF';
-        print '</nav></aside><main class="main staff"><div class="page"><center>';
+        print '</nav></aside><span id="main" tabindex="-1"></span>' . staff_bar() . '<main class="main staff">' . (ui_here() === 'staff.php' && empty($_GET['action']) ? '' : staff_search_box() . staff_tabs()) . '<div class="page"><center>';
     }
 
     /**
@@ -214,15 +189,18 @@ OUT;
         if (isset($_GET['mysqldebug']) && check_access('administrator')) {
             $query_extra = '<br />' . implode('<br />', $db->queries);
         }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            player_refresh();          // the menu was drawn before the page acted: bring its figures up to date
+        }
+        $js = swift_pack(ui_js(), 'js');
+        push_maybe();
         print
             <<<OUT
 </center></div>
 <footer class="foot">{$db->num_queries} queries{$query_extra}</footer>
 </main>
 </div>
-<script src="js/notify.js" defer></script>
-<script src="js/live.js" defer></script>
-<script src="js/app.js" defer></script>
+{$js}
 </body>
 </html>
 OUT;

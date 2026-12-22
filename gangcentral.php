@@ -1,49 +1,29 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: every gang in the city, the most respected first.
  */
-
-global $db, $h;
+global $db, $ir, $h;
 require_once('globals.php');
-echo "<h3>Gang Central</h3>
-<a href='creategang.php'>&gt; Create A Gang Here</a><br />
-<hr /><u>Gang Listings</u><br />
-<table cellspacing=1 class='table'>
-	<tr style='background:gray;'>
-		<th>Gang</th>
-		<th>Members</th>
-		<th>President</th>
-		<th>Respect Level</th>
-	</tr>";
-$gq =
-        $db->query(
-            'SELECT `gangID`, `gangNAME`, `gangRESPECT`,
-                 `userid`, `username`
-                 FROM `gangs` AS `g`
-                 LEFT JOIN `users` AS `u` ON `g`.`gangPRESIDENT` = `u`.`userid`
-                 ORDER BY `g`.`gangID` ASC');
-while ($gangdata = $db->fetch_row($gq))
-{
-    echo "<tr>
-    		<td><a href='gangs.php?action=view&ID={$gangdata['gangID']}'>{$gangdata['gangNAME']}</a></td>
-    		<td>";
-    $cnt =
-            $db->query(
-                    "SELECT COUNT(`userid`)
-                     FROM `users`
-                     WHERE `gang` = {$gangdata['gangID']}");
-    print
-            $db->fetch_single($cnt)
-                    . "</td>
-            <td><a href='viewuser.php?u={$gangdata['userid']}'>{$gangdata['username']}</a></td>
-			<td>{$gangdata['gangRESPECT']}</td>
-		</tr>";
-    $db->free_result($cnt);
+const GANGS_PAGE = 40;
+$pages = max(1, (int)ceil((int)$db->value('SELECT COUNT(*) FROM `gangs`') / GANGS_PAGE));
+$page = min($pages, max(1, in_int('p', 1, $_GET)));
+$list = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `g`.`gangCAPACITY`, `u`.`userid`, `u`.`username`, COALESCE(`m`.`n`, 0) AS `members`
+    FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN (SELECT `gang`, COUNT(*) AS `n` FROM `users` WHERE `gang` > 0 GROUP BY `gang`) AS `m` ON `m`.`gang` = `g`.`gangID`
+    ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . GANGS_PAGE . ' OFFSET ' . ($page - 1) * GANGS_PAGE);
+people_prime(array_column($list, 'userid'));
+echo "<h3>Gangs</h3><p class='gc-do'>" . ((int)$ir['gang'] > 0 ? "<a class='btn' href='yourgang.php'>Your gang</a>" : "<span>Nobody lasts long alone. Pick one and apply, or start your own.</span><a class='btn' href='creategang.php'>Start a gang</a>") . '</p>';
+if (!$list) {
+    echo talk_empty('users', 'No gangs yet', 'The city is up for grabs.');
+    $h->endpage();
+    exit;
 }
-$db->free_result($gq);
-echo '</table>';
+echo "<ol class='people' start='" . (($page - 1) * GANGS_PAGE + 1) . "'>";
+foreach ($list as $r) {
+    $mine = (int)$r['gangID'] === (int)$ir['gang'];
+    echo '<li' . ($mine ? " class='me'" : '') . '>' . ($r['userid'] !== null ? art_face_img((int)$r['userid'], 44) : '') . "<div class='pp-who'><a href='gangs.php?action=view&amp;ID={$r['gangID']}'>" . gang_show($r['gangNAME']) . '</a>' . ($mine ? " <span class='tag'>Yours</span>" : '') . '<small>'
+        . number_format((int)$r['members']) . ' of ' . number_format((int)$r['gangCAPACITY']) . ' members, led by ' . ($r['userid'] !== null ? "<a href='viewuser.php?u={$r['userid']}'>" . people_name((int)$r['userid'], $r['username']) . '</a>' : 'nobody') . "</small></div><div class='pp-right'><b>" . number_format((int)$r['gangRESPECT']) . '</b><small>respect</small></div></li>';
+}
+echo '</ol>' . talk_pager($page, $pages, fn (int $n): string => "gangcentral.php?p={$n}");
 $h->endpage();

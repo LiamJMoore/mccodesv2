@@ -1,52 +1,57 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: a player's support tickets.
+ * LMCodes: a player's support tickets.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-echo '<h3>Support</h3>';
 $id = in_int('id', 0, $_GET);
+$said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $do = in_choice('do', ['open', 'reply', 'close'], '', $_POST);
     if (!verify_csrf_code('ticket', in_str('verf', 64, '', $_POST)) || $do === '') {
-        echo '<p>That form had expired. Please try again.</p>';
+        $said = play_expired();
     } elseif ($do === 'open') {
         $r = ticket_open($userid, in_str('topic', 20, '', $_POST), in_str('subject', 300, '', $_POST), in_str('text', 8000, '', $_POST));
         if (is_int($r)) {
             $id = $r;
-            echo '<p><b>Ticket opened.</b> Staff will reply here, and you will get an event when they do.</p>';
+            $said = play_outcome('win', 'Ticket opened', 'Staff will answer here. You will get an event when they do.');
         } else {
-            echo '<p><b>Not opened.</b> ' . e($r) . '</p>';
+            $said = play_outcome('info', 'Not opened', e($r));
         }
     } elseif ($do === 'reply') {
         $why = ticket_reply($id, $userid, false, in_str('text', 8000, '', $_POST));
-        echo $why === null ? '' : '<p>' . e($why) . '</p>';
+        $said = $why === null ? '' : play_outcome('info', 'Not sent', e($why));
     } else {
-        echo ticket_close($id, $userid, false) ? '<p><b>Ticket closed.</b></p>' : '';
+        $said = ticket_close($id, $userid, false) ? play_outcome('info', 'Ticket closed', 'Glad that is over.') : '';
     }
 }
 $t = $id ? ticket_get($id, $userid, false) : null;
 if ($t !== null) {
-    echo ticket_view($t, $userid, false, 'tickets.php') . "<p>&gt; <a href='tickets.php'>All your tickets</a></p>";
+    echo "<p class='back'><a href='tickets.php'>All your tickets</a></p>{$said}" . ticket_view($t, $userid, false, 'tickets.php');
     $h->endpage();
     exit;
 }
+echo "<h3>Support</h3><p class='lede'>Something broken, missing or unfair? Tell staff. Only you and they can read it.</p>{$said}";
 $mine = ticket_list($userid, true);
+$open = count(array_filter($mine, fn (array $m): bool => $m['status'] !== 'closed'));
 if ($mine) {
-    echo "<table width='100%' cellspacing='1' class='table'><tr><th>#</th><th>Subject</th><th>About</th><th>Status</th><th>Last update</th></tr>";
+    echo "<ul class='tk-list'>";
     foreach ($mine as $m) {
-        echo "<tr><td>{$m['id']}</td><td><a href='tickets.php?id={$m['id']}'>" . e($m['subject']) . '</a></td><td>' . e(MCC_TICKET_TOPICS[$m['topic']] ?? '') . '</td><td>'
-            . ($m['status'] === 'answered' ? '<b>Staff have replied</b>' : ($m['status'] === 'waiting' ? 'Waiting for staff' : 'Closed')) . '</td><td>' . date('j M, H:i', (int)$m['updated']) . '</td></tr>';
+        [$status, $tag] = MCC_TICKET_STATUS[$m['status']] ?? ['', ''];
+        echo "<li" . ($m['status'] === 'closed' ? " class='shut'" : '') . "><a href='tickets.php?id={$m['id']}'><span><b>" . e($m['subject']) . '</b><small>' . e(MCC_TICKET_TOPICS[$m['topic']] ?? '') . ', ' . talk_ago((int)$m['updated']) . "</small></span><span class='tag{$tag}'>{$status}</span></a></li>";
     }
-    echo '</table>';
+    echo '</ul>';
 }
-echo "<h4>Open a ticket</h4><form action='tickets.php' method='post'>" . request_csrf_html('ticket') . "<input type='hidden' name='do' value='open' /><table cellspacing='1' class='table' width='90%'>
-<tr><td>About</td><td><select name='topic'>";
-foreach (MCC_TICKET_TOPICS as $k => $label) {
-    echo "<option value='{$k}'>" . e($label) . '</option>';
+echo '<h4>Open a ticket</h4>';
+if ($open >= MCC_TICKET_OPEN_LIMIT) {
+    echo '<p>You have ' . MCC_TICKET_OPEN_LIMIT . ' open already. Close one that is sorted and you can open another.</p>';
+} else {
+    $topics = '';
+    foreach (MCC_TICKET_TOPICS as $k => $label) {
+        $topics .= "<label><input type='radio' name='topic' value='{$k}' required /><span>" . e($label) . '</span></label>';
+    }
+    echo play_form('tickets.php', 'ticket', "<fieldset><legend>What is it about?</legend>{$topics}</fieldset><label for='subject'>In a few words</label><input type='text' id='subject' name='subject' maxlength='100' required />
+<label for='text'>What happened</label><textarea id='text' name='text' rows='7' maxlength='" . MCC_TICKET_MAX . "' required aria-describedby='never'></textarea><small id='never'>Say what you did, what you expected and what you got. Never put your password in a ticket: staff will not ask for it.</small><button>Open ticket</button>", ['do' => 'open'], 'tk-open');
 }
-echo "</select></td></tr><tr><td>Subject</td><td><input type='text' name='subject' maxlength='100' size='50' /></td></tr>
-<tr><td>What happened</td><td><textarea name='text' rows='6' cols='60' maxlength='" . MCC_TICKET_MAX . "'></textarea><br /><small>Never put your password in a ticket. Staff will not ask for it.</small></td></tr>
-<tr><td colspan='2' align='center'><input type='submit' value='Open ticket' /></td></tr></table></form>";
 $h->endpage();

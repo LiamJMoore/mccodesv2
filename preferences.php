@@ -2,431 +2,276 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-global $h;
+/**
+ * A player's own account: name, password, email, gender, picture, forum profile.
+ * The password and the email are the keys to the account, so changing either asks for the current password.
+ */
+global $db, $h, $ir, $userid;
 require_once('globals.php');
-if (!isset($_GET['action']))
+
+const MCC_PASSWORD_MIN = 6;
+const MCC_PICTURE_MAX  = 1048576;
+
+$at   = in_str('action', 20, '', $_GET);
+$page = preg_replace('/2$/', '', $at);
+match ($page) {
+    'sexchange' => sex_change(),
+    'passchange' => pass_change(),
+    'emailchange' => email_change(),
+    'namechange' => name_change(),
+    'picchange' => pic_change(),
+    'forumchange' => forum_change(),
+    default => prefs_home(),
+};
+
+/** The heading and the tabs every part of this page has. */
+function prefs_head(string $title, string $lede, string $on): string
 {
-    $_GET['action'] = '';
+    $out = "<h3>Preferences</h3><nav class='tabs prefs'>";
+    foreach (['' => 'Your account', 'namechange' => 'Name', 'passchange' => 'Password', 'emailchange' => 'Email', 'picchange' => 'Picture', 'forumchange' => 'Forum profile', 'sexchange' => 'Gender'] as $action => $words) {
+        $out .= "<a href='preferences.php" . ($action !== '' ? "?action={$action}" : '') . "'" . ($action === $on ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
+    }
+    return $out . "<a href='app.php'>This phone</a></nav>" . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
 }
 
-/**
- * @param $goBackTo
- * @return void
- */
-function csrf_error($goBackTo): void
+/** The player's own row, fresh: $ir was read before the change this page has just made. */
+function prefs_me(): array
 {
-    global $h;
-    echo '<h3>Error</h3><hr />
-    Your change has been blocked for your security.<br />
-    Please make profile changes quickly after you open the form - do not leave it open in tabs.<br />
-    &gt; <a href="preferences.php?action=' . $goBackTo . '">Try Again</a>';
-    $h->endpage();
-    exit;
-}
-switch ($_GET['action'])
-{
-case 'sexchange2':
-    do_sex_change();
-    break;
-case 'sexchange':
-    conf_sex_change();
-    break;
-case 'passchange2':
-    do_pass_change();
-    break;
-case 'passchange':
-    pass_change();
-    break;
-case 'namechange2':
-    do_name_change();
-    break;
-case 'namechange':
-    name_change();
-    break;
-case 'picchange2':
-    do_pic_change();
-    break;
-case 'picchange':
-    pic_change();
-    break;
-case 'forumchange2':
-    do_forum_change();
-    break;
-case 'forumchange':
-    forum_change();
-    break;
-default:
-    prefs_home();
-    break;
+    global $db, $userid;
+    return $db->row('SELECT `username`, `login_name`, `email`, `gender`, `display_pic`, `forums_avatar`, `forums_signature`, `userpass`, `pass_salt` FROM `users` WHERE `userid` = ?', [(int)$userid]);
 }
 
-/**
- * @return void
- */
+/** Whether the password typed in this field is the player's. */
+function prefs_password_right(string $field, array $me): bool
+{
+    $typed = is_string($_POST[$field] ?? null) ? $_POST[$field] : '';
+    // v2 stripped backslashes before storing, so an old password holding one matches without it
+    return $typed !== '' && (verify_user_password($typed, (string)$me['pass_salt'], (string)$me['userpass']) || verify_user_password(stripslashes($typed), (string)$me['pass_salt'], (string)$me['userpass']));
+}
+
+/** An email address with the middle hidden, for a screen somebody else may see. */
+function prefs_email(string $email): string
+{
+    [$name, $host] = explode('@', $email, 2) + ['', ''];
+    return e(substr($name, 0, 2)) . '&bull;&bull;&bull;@' . e($host);
+}
+
 function prefs_home(): void
 {
-    echo "
-	<h3>Preferences</h3>
-	<a href='preferences.php?action=sexchange'>Sex Change</a><br />
-	<a href='preferences.php?action=passchange'>Password Change</a><br />
-	<a href='preferences.php?action=namechange'>Name Change</a><br />
-	<a href='preferences.php?action=picchange'>Display Pic Change</a><br />
-	<a href='preferences.php?action=forumchange'>Forum Info Change</a><br />
-   ";
+    $me   = prefs_me();
+    $pic  = safe_url($me['display_pic']);
+    $rows = [
+        ['Name', staff_text($me['username']), 'namechange'], ['Password', 'Hidden', 'passchange'], ['Email', prefs_email($me['email']), 'emailchange'],
+        ['Picture', $pic !== '' ? "<img class='prefs-pic' src='{$pic}' alt='Your picture' width='56' height='56' />" : 'None', 'picchange'],
+        ['Forum profile', $me['forums_signature'] !== '' || $me['forums_avatar'] !== '' ? 'Set' : 'Not set', 'forumchange'], ['Gender', e($me['gender']), 'sexchange'],
+    ];
+    $limit = spend_limit((int)$GLOBALS['userid']);
+    echo prefs_head('', '', '') . "<dl class='prefs-list'><div><dt>Spending</dt><dd>" . ($limit['own'] ? 'At most ' . store_price($limit['pence']) . ' a month' : 'No limit of your own') . "</dd><dd><a class='btn ghost' href='purchases.php#limit'>Change<span class='sr'> spending limit</span></a></dd></div>";
+    foreach ($rows as [$what, $now, $action]) {
+        echo "<div><dt>{$what}</dt><dd>{$now}</dd><dd><a class='btn ghost' href='preferences.php?action={$action}'>Change<span class='sr'> " . strtolower($what) . '</span></a></dd></div>';
+    }
+    echo '</dl>';
 }
 
-/**
- * @return void
- */
-function conf_sex_change(): void
+function sex_change(): void
 {
-    global $ir;
-    $code = request_csrf_code('prefs_sexchange');
-    if ($ir['gender'] == 'Male')
-    {
-        $g = 'Female';
+    global $db, $userid;
+    $said = '';
+    if (staff_sent('prefs_sexchange', $said)) {
+        // the form says which to become, so a form sent twice does not change back
+        $to = in_choice('to', ['Male', 'Female'], '', $_POST);
+        if ($to !== '') {
+            $db->exec('UPDATE `users` SET `gender` = ? WHERE `userid` = ?', [$to, (int)$userid]);
+            $said = staff_done("Success, you are now {$to}.");
+        }
     }
-    else
-    {
-        $g = 'Male';
-    }
-    echo "
-	Are you sure you want to become a $g?
-	<br />
-	<a href='preferences.php?action=sexchange2&amp;verf={$code}'>Yes</a> | <a href='preferences.php'>No</a>
-   	";
+    $now = prefs_me()['gender'];
+    $to  = $now === 'Male' ? 'Female' : 'Male';
+    echo prefs_head("You are {$now}", 'It shows on your profile. You can change it back whenever you like.', 'sexchange') . $said . staff_form('preferences.php?action=sexchange2', 'prefs_sexchange', '', "Become {$to}", ['to' => $to]);
 }
 
-/**
- * @return void
- */
-function do_sex_change(): void
-{
-    global $db, $ir, $userid;
-    if (!isset($_GET['verf'])
-            || !verify_csrf_code('prefs_sexchange',
-                    stripslashes($_GET['verf'])))
-    {
-        csrf_error('sexchange');
-    }
-    $g = ($ir['gender'] == 'Female') ? 'Male' : 'Female';
-    $db->query(
-            "UPDATE `users`
-    		 SET `gender` = '$g'
-    		 WHERE `userid` = $userid");
-    echo "
-	Success, you are now $g!<br />
-	<a href='preferences.php'>Back</a>
-   	";
-}
-
-/**
- * @return void
- */
 function pass_change(): void
 {
-    $code = request_csrf_code('prefs_passchange');
-    echo "
-	<h3>Password Change</h3>
-	<form action='preferences.php?action=passchange2' method='post'>
-    	Current Password: <input type='password' name='oldpw' /><br />
-    	New Password: <input type='password' name='newpw' /><br />
-    	Confirm: <input type='password' name='newpw2' /><br />
-    	<input type='hidden' name='verf' value='{$code}' />
-    	<input type='submit' value='Change PW' />
-	</form>
-   	";
+    global $db, $userid;
+    $said = '';
+    if (staff_sent('prefs_passchange', $said)) {
+        $me  = prefs_me();
+        $new = is_string($_POST['newpw'] ?? null) ? $_POST['newpw'] : '';
+        if (!prefs_password_right('oldpw', $me)) {
+            $said = staff_error('The current password you entered was wrong.');
+        } elseif ($new !== ($_POST['newpw2'] ?? null)) {
+            $said = staff_error('The new passwords you entered did not match.');
+        } elseif (strlen($new) < MCC_PASSWORD_MIN || strlen($new) > 72) {
+            $said = staff_error('Your new password must be ' . MCC_PASSWORD_MIN . ' to 72 characters.');
+        } else {
+            // only while the old password is still the one that was checked
+            $db->exec('UPDATE `users` SET `userpass` = ? WHERE `userid` = ? AND `userpass` = ?', [encode_password($new, $me['pass_salt']), (int)$userid, $me['userpass']]);
+            session_regenerate_id(true);
+            $said = staff_done('Password changed. Use the new one next time you log in.');
+        }
+    }
+    $form = staff_field('Current password', 'oldpw', '', 'password') . staff_field('New password', 'newpw', '', 'password', 'At least ' . MCC_PASSWORD_MIN . ' characters') . staff_field('New password again', 'newpw2', '', 'password');
+    echo prefs_head('Change your password', '', 'passchange') . $said . staff_form('preferences.php?action=passchange2', 'prefs_passchange', prefs_current($form), 'Change it');
 }
 
-/**
- * @return void
- */
-function do_pass_change(): void
+/** Tell the browser which box takes the password it already knows. */
+function prefs_current(string $form): string
 {
-    global $db, $ir;
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('prefs_passchange',
-                    stripslashes($_POST['verf'])))
-    {
-        csrf_error('passchange');
-    }
-    $oldpw = stripslashes($_POST['oldpw']);
-    $newpw = stripslashes($_POST['newpw']);
-    $newpw2 = stripslashes($_POST['newpw2']);
-    if (!verify_user_password($oldpw, $ir['pass_salt'], $ir['userpass']))
-    {
-        echo "
-		The current password you entered was wrong.<br />
-		<a href='preferences.php?action=passchange'>&gt; Back</a>
-   		";
-    }
-    elseif ($newpw !== $newpw2)
-    {
-        echo "The new passwords you entered did not match!<br />
-		<a href='preferences.php?action=passchange'>&gt; Back</a>";
-    }
-    else
-    {
-        // Re-encode password
-        $new_psw = $db->escape(encode_password($newpw, $ir['pass_salt']));
-        $db->query(
-                "UPDATE `users`
-                 SET `userpass` = '{$new_psw}'
-                 WHERE `userid` = {$ir['userid']}");
-        echo "Password changed!<br />
-        &gt; <a href='preferences.php'>Go Back</a>";
-    }
+    return preg_replace("/(name='oldpw'[^>]*autocomplete=')new-password/", '$1current-password', $form);
 }
 
-/**
- * @return void
- */
+function email_change(): void
+{
+    global $db, $userid;
+    $said  = '';
+    $me    = prefs_me();
+    $email = in_str('email', 255, '', $_POST);
+    if (staff_sent('prefs_emailchange', $said)) {
+        if (!prefs_password_right('oldpw', $me)) {
+            $said = staff_error('The current password you entered was wrong.');
+        } elseif (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $said = staff_error('That is not an email address.');
+        } else {
+            $free = names_locked(function () use ($db, $userid, $email): bool {
+                if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `email` = ? AND `userid` != ?', [$email, (int)$userid]) > 0) {
+                    return false;
+                }
+                $db->exec('UPDATE `users` SET `email` = ? WHERE `userid` = ?', [$email, (int)$userid]);
+                return true;
+            });
+            $said = $free ? staff_done('Email changed.') : staff_error('That address is already in use.');
+            $email = $free ? '' : $email;
+        }
+        $me = prefs_me();
+    }
+    echo prefs_head('Change your email', 'Now ' . prefs_email($me['email']) . '. Other players never see it.', 'emailchange') . $said
+        . staff_form('preferences.php?action=emailchange2', 'prefs_emailchange', staff_field('New email', 'email', $email, 'email') . prefs_current(staff_field('Current password', 'oldpw', '', 'password')), 'Change it');
+}
+
 function name_change(): void
 {
-    $code = request_csrf_code('prefs_namechange');
-    echo "
-	<h3>Name Change</h3>
-	Please note that you still use the same name to login, this procedure simply changes the name that is displayed.
-	<form action='preferences.php?action=namechange2' method='post'>
-    	New Name: <input type='text' name='newname' />
-    	<br />
-        <input type='hidden' name='verf' value='{$code}' />
-    	<input type='submit' value='Change Name' />
-	</form>
-   	";
+    global $db, $userid;
+    $said = '';
+    $name = in_str('newname', 64, '', $_POST);
+    if (staff_sent('prefs_namechange', $said)) {
+        if (strlen($name) < 3 || strlen($name) > 32) {
+            $said = staff_error('Usernames are 3 to 32 characters.');
+        } elseif (!preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $name)) {
+            $said = staff_error('Your username can only have numbers, letters, underscores and single spaces.');
+        } elseif (staff_member((int)$userid) === null && ($why = staff_name_taken($name)) !== '') {
+            $said = staff_error($why);
+        } else {
+            // looked up and taken under one lock, so two players cannot take the same name at the same moment
+            $free = names_locked(function () use ($db, $userid, $name): bool {
+                if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$name, (int)$userid]) > 0) {
+                    return false;
+                }
+                $db->exec('UPDATE `users` SET `username` = ? WHERE `userid` = ?', [$name, (int)$userid]);
+                return true;
+            });
+            $said = $free ? staff_done("Username changed! You are now {$name}.") : staff_error('This username is already in use.');
+        }
+    }
+    $me = prefs_me();
+    echo prefs_head('Change your name', 'You still log in with the same login name. This is the one other players see.', 'namechange') . $said
+        . staff_form('preferences.php?action=namechange2', 'prefs_namechange', staff_field('New name', 'newname', $name !== '' ? $name : staff_plain_name($me['username'])), 'Change it');
 }
 
-/**
- * @return void
- */
-function do_name_change(): void
+function staff_plain_name(string $name): string
 {
-    global $db, $userid, $h;
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('prefs_namechange',
-                    stripslashes($_POST['verf'])))
-    {
-        csrf_error('namechange');
-    }
-    $_POST['newname'] =
-            (isset($_POST['newname']) && is_string($_POST['newname']))
-                    ? stripslashes($_POST['newname']) : '';
-    if (empty($_POST['newname']))
-    {
-        echo '
-		You did not enter a new username.<br />
-		&gt; <a href="preferences.php?action=namechange">Back</a>
-   		';
-        $h->endpage();
-        exit;
-    }
-    elseif (((strlen($_POST['newname']) > 32)
-            OR (strlen($_POST['newname']) < 3)))
-    {
-        echo '
-		Usernames can only be a max of 32 characters or a min of 3 characters.<br />
-		&gt; <a href="preferences.php?action=namechange">Back</a>
-   		';
-        $h->endpage();
-        exit;
-    }
-    if (!preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-            $_POST['newname']))
-    {
-        echo '
-		Your username can only consist of Numbers, Letters, underscores and spaces.<br />
-		&gt; <a href="preferences.php?action=namechange">Back</a>
-   		';
-        $h->endpage();
-        exit;
-    }
-    $check_ex =
-            $db->query(
-                    'SELECT `userid`
-                     FROM `users`
-                     WHERE `username` = "' . $db->escape($_POST['newname'])
-                            . '"');
-    if ($db->num_rows($check_ex) > 0)
-    {
-        echo '
-		This username is already in use.<br />
-		&gt; <a href="preferences.php">Back</a>
-   		';
-        $h->endpage();
-        exit;
-    }
-    $_POST['newname'] =
-            $db->escape(
-                    htmlentities($_POST['newname'], ENT_QUOTES, 'ISO-8859-1'));
-    $db->query(
-            "UPDATE `users`
-             SET `username` = '{$_POST['newname']}'
-             WHERE `userid` = $userid");
-    echo 'Username changed!';
+    return html_entity_decode($name, ENT_QUOTES, 'ISO-8859-1');
 }
 
 /**
- * @return void
+ * Check a picture on another website: null when it will do, otherwise why not.
+ *
+ * The server has to fetch it, so the address must not lead back inside: the host has to be a public one, the
+ * connection goes to the very address that was checked, and redirects are not followed.
  */
+function picture_problem(string $url): ?string
+{
+    $url = html_entity_decode(safe_url($url), ENT_QUOTES, 'ISO-8859-1');
+    if (strlen($url) > 255 || !str_starts_with($url, 'https://') || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443) {
+        return 'Invalid image: give an address that starts with https://, up to 255 characters.';
+    }
+    $host = trim((string)parse_url($url, PHP_URL_HOST), '.');
+    $ips  = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : (gethostbynamel($host) ?: []);
+    if (!$ips || !function_exists('curl_init')) {
+        return 'That picture could not be fetched.';
+    }
+    foreach ($ips as $ip) {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE) === false) {
+            return 'That picture could not be fetched.';
+        }
+    }
+    $got = '';
+    $c   = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_RESOLVE => ["{$host}:443:{$ips[0]}"], CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8,
+        CURLOPT_WRITEFUNCTION => function ($c, string $part) use (&$got): int {
+            $got .= $part;
+            return strlen($got) >= MCC_PICTURE_MAX ? 0 : strlen($part);      // 0 stops the download
+        }]);
+    $ok   = curl_exec($c) !== false && (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200;
+    $type = $ok ? (@getimagesizefromstring($got)[2] ?? 0) : 0;
+    if (strlen($got) >= MCC_PICTURE_MAX) {
+        return 'That picture is over 1 MB.';
+    }
+    return in_array($type, [IMAGETYPE_GIF, IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) ? null : 'Invalid image: link straight to a JPEG, PNG, GIF or WebP file.';
+}
+
+/** The address as it is stored: plain text that safe_url() has passed. */
+function picture_clean(string $url): string
+{
+    return html_entity_decode(safe_url($url), ENT_QUOTES, 'ISO-8859-1');
+}
+
 function pic_change(): void
 {
-    global $ir;
-    $code = request_csrf_code('prefs_picchange');
-    echo "
-	<h3>Pic Change</h3>
-	Please note that this must be externally hosted,
-		<a href='https://www.photobucket.com'>Photobucket</a> is our recommendation.
-	<br />
-	Any images that are not 150x150 will be automatically resized
-	<form action='preferences.php?action=picchange2' method='post'>
-    	New Pic: <input type='text' name='newpic' value='{$ir['display_pic']}' />
-    	<input type='hidden' name='verf' value='{$code}' />
-    	<br />
-    	<input type='submit' value='Change Picture' />
-	</form>
-   	";
-}
-
-/**
- * @return void
- */
-function do_pic_change(): void
-{
-    global $db, $userid, $h;
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('prefs_picchange',
-                    stripslashes($_POST['verf'])))
-    {
-        csrf_error('picchange');
-    }
-    $npic =
-            (isset($_POST['newpic']) && is_string($_POST['newpic']))
-                    ? stripslashes($_POST['newpic']) : '';
-    if (!empty($npic))
-    {
-        if (strlen($npic) < 8 || !str_starts_with($npic, 'https://'))
-        {
-            echo 'Invalid Image.<br />
-        	&gt; <a href="preferences.php?action=picchange">Go Back</a>';
-            $h->endpage();
-            exit;
-        }
-        $sz = get_filesize_remote($npic);
-        if ($sz <= 0 || $sz >= 1048576)
-        {
-            echo "Invalid new pic entered.<br />
-            &gt; <a href='preferences.php?action=picchange'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $image = (@getimagesize($npic));
-        if (!is_array($image))
-        {
-            echo 'Invalid Image.<br />
-        	&gt; <a href="preferences.php?action=picchange">Go Back</a>';
-            $h->endpage();
-            exit;
+    global $db, $userid;
+    $said = '';
+    $pic  = in_str('newpic', 1000, '', $_POST);
+    if (staff_sent('prefs_picchange', $said)) {
+        $why = $pic === '' ? null : picture_problem($pic);
+        if ($why === null) {
+            $db->exec('UPDATE `users` SET `display_pic` = ? WHERE `userid` = ?', [picture_clean($pic), (int)$userid]);
+            $said = staff_done($pic === '' ? 'Picture taken down.' : 'Picture changed!');
+        } else {
+            $said = staff_error($why);
         }
     }
-    echo htmlentities($_POST['newpic'], ENT_QUOTES, 'ISO-8859-1') . '<br />';
-    $db->query(
-            'UPDATE `users`
-             SET `display_pic` = "' . $db->escape($npic)
-                    . '"
-             WHERE `userid` = ' . $userid);
-    echo 'Pic changed!<br />
-        &gt; <a href="index.php">Go Home</a>';
+    $now = prefs_me()['display_pic'];
+    $src = safe_url($now);
+    echo prefs_head('Change your picture', 'It shows on your profile at 150 by 150. It has to be on another website already, under 1 MB.', 'picchange') . $said
+        . ($src !== '' ? "<p><img class='prefs-pic' src='{$src}' alt='Your picture now' width='120' height='120' /></p>" : '')
+        . staff_form('preferences.php?action=picchange2', 'prefs_picchange', staff_field('Address of the picture', 'newpic', $pic !== '' ? $pic : $now, 'text', 'Starts with https://. Leave it empty for no picture.'), 'Change it');
 }
 
-/**
- * @return void
- */
 function forum_change(): void
 {
-    global $ir;
-    $code = request_csrf_code('prefs_forumchange');
-    echo "
-	<h3>Forum Info Change</h3>
-	Please note that the avatar must be externally hosted,
-		<a href='https://www.photobucket.com'>Photobucket</a> is our recommendation.
-		<br />
-	Any avatars that are not 150x150 will be automatically resized
-	<form action='preferences.php?action=forumchange2' method='post'>
-    	Avatar: <input type='text' name='forums_avatar' value='{$ir['forums_avatar']}' />
-    	<br />
-    	Signature (you may use BBcode):
-    		<textarea rows='10' cols='50' name='forums_signature'>{$ir['forums_signature']}</textarea>
-    	<br />
-        <input type='hidden' name='verf' value='{$code}' />
-    	<input type='submit' value='Change Info' />
-	</form>
-   ";
-}
-
-/**
- * @return void
- */
-function do_forum_change(): void
-{
-    global $db, $userid, $h;
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code('prefs_forumchange',
-                    stripslashes($_POST['verf'])))
-    {
-        csrf_error('forumchange');
-    }
-    $av =
-            (isset($_POST['forums_avatar'])
-                    && is_string($_POST['forums_avatar']))
-                    ? stripslashes($_POST['forums_avatar']) : '';
-    if (!empty($av))
-    {
-        if (strlen($av) < 8 || !str_starts_with($av, 'https://'))
-        {
-            echo 'Invalid Image.<br />
-        	&gt; <a href="preferences.php?action=forumchange">Go Back</a>';
-            $h->endpage();
-            exit;
+    global $db, $userid;
+    $said = '';
+    $me   = prefs_me();
+    $av   = isset($_POST['forums_avatar']) ? in_str('forums_avatar', 1000, '', $_POST) : $me['forums_avatar'];
+    $sig  = isset($_POST['forums_signature']) ? strip_tags(in_str('forums_signature', 2000, '', $_POST)) : $me['forums_signature'];
+    if (staff_sent('prefs_forumchange', $said)) {
+        // a picture that has not changed is not fetched again
+        $why = $av === '' || $av === $me['forums_avatar'] ? null : picture_problem($av);
+        if (strlen($sig) > 250) {
+            $why = 'Your signature can be 250 characters at most.';
         }
-        $sz = get_filesize_remote($av);
-        if ($sz <= 0 || $sz >= 1048576)
-        {
-            echo "Invalid new pic entered.<br />
-            &gt; <a href='preferences.php?action=picchange'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $image = (@getimagesize($av));
-        if (!is_array($image))
-        {
-            echo 'Invalid Image.<br />
-        	&gt; <a href="preferences.php?action=forumchange">Go Back</a>';
-            $h->endpage();
-            exit;
+        if ($why === null) {
+            $db->exec('UPDATE `users` SET `forums_avatar` = ?, `forums_signature` = ? WHERE `userid` = ?', [picture_clean($av), $sig, (int)$userid]);
+            $said = staff_done('Forum info changed!');
+        } else {
+            $said = staff_error($why);
         }
     }
-
-    $_POST['forums_signature'] =
-            $db->escape(strip_tags(stripslashes($_POST['forums_signature'])));
-    if (strlen($_POST['forums_signature']) > 250)
-    {
-        echo 'You may only have a forums signature consisting of 250 characters or less.
-        <br />&gt; <a href="preferences.php?action=forumchange">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->query(
-            "UPDATE `users`
-             SET `forums_avatar` = '" . $db->escape($av)
-                    . "',
-             `forums_signature` = '{$_POST['forums_signature']}'
-             WHERE `userid` = $userid");
-    echo 'Forum Info changed!<br />
-    &gt; <a href="index.php">Go Home</a>';
+    echo prefs_head('Your forum profile', 'Shown beside and under your posts.', 'forumchange') . $said . staff_form('preferences.php?action=forumchange2', 'prefs_forumchange',
+        staff_field('Address of your forum picture', 'forums_avatar', $av, 'text', 'Starts with https://. Leave it empty for none.') . staff_field('Signature', 'forums_signature', $sig, 'textarea', 'BBcode works. 250 characters at most.'), 'Save it');
 }
 $h->endpage();

@@ -13,12 +13,7 @@ if (str_contains($_SERVER['PHP_SELF'], 'sglobals.php'))
 }
 function staff_csrf_error($goBackTo): void
 {
-    global $h;
-    echo '<h3>Error</h3><hr />
-    Your action has been blocked for security reasons.<br />
-    &gt; <a href="' . $goBackTo . '">Try Again</a>';
-    $h->endpage();
-    exit;
+    page_stop('That took too long', 'The form had expired, or did not come from this page, so nothing was done.', 'clock', (string)$goBackTo, 'Back to the form');
 }
 
 /**

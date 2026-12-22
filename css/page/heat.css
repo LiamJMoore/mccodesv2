@@ -1,0 +1,28 @@
+/* Heat: one big lamp, how far up the scale you are, and four ways down. */
+.page .hot{display:grid;gap:22px;max-width:880px;margin:0 auto;text-align:left}
+.hot .now{display:flex;align-items:center;gap:24px}
+.hot .now h4{margin:0 0 4px;font-size:42px}
+.hot .now p{margin:0;max-width:46ch;font-size:17px}
+.scale{position:relative;height:16px;margin-bottom:24px;border-radius:4px;background:var(--card2);border:1px solid var(--line2)}
+.scale i{display:block;width:var(--v);height:100%;border-radius:3px 0 0 3px;background:#E0533D}
+.scale b{position:absolute;top:-5px;height:24px;padding:22px 0 0 5px;border-left:2px solid var(--line2);font:900 17px/1 var(--disp);color:var(--mute)}
+.scale b.on{border-color:var(--ink);color:var(--ink)}
+.means{display:grid;gap:0;margin:0}
+.means div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.means dd{margin:0;font:900 21px/1.2 var(--disp);text-align:right}
+.hot h4{margin:0 0 8px;font-size:27px}
+.cool ul,.file ul{margin:0;padding:0;list-style:none}
+.cool li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cool li p{margin:2px 0 0;color:var(--mute)}
+.cool li b{font-size:17px}
+.cool form{margin:0}
+.cool button,.cool .btn{display:inline-grid;place-items:center;min-width:116px;min-height:44px}
+.cool .shut{color:var(--mute);font-weight:600;text-align:right}
+.file li{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.file time{color:var(--mute);font-size:14px}.file li b{font:900 18px var(--disp)}
+.tally{margin:12px 0 0}
+@media (max-width:900px){
+  .hot .now{gap:14px}.hot .now .lamp{width:92px;height:82px}.hot .now h4{font-size:30px}.hot .now p{font-size:15.5px}
+  .file li{grid-template-columns:minmax(0,1fr) auto}.file time{grid-column:1/-1}
+  .cool .shut{max-width:104px}
+}

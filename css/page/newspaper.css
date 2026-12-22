@@ -1,0 +1,31 @@
+@charset "ISO-8859-1";
+/* The paper is paper: the one light sheet in the game. */
+.paper{--ink:#1B1812;--mute:#6A6250;--rule:#1B1812;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 28px;padding:clamp(16px,3vw,36px);background:#E9E2CF;color:var(--ink);border-radius:3px;line-height:1.55}
+.paper header,.paper footer,.pp-mugger{grid-column:1/-1}
+.paper header p{display:flex;justify-content:space-between;gap:12px;max-width:none;margin:0;padding-bottom:6px;border-bottom:1px solid var(--rule);font-size:13.5px}
+.page .paper h3{margin:0 0 20px;padding:10px 0 12px;border-bottom:4px double var(--rule);color:var(--ink);font-size:clamp(46px,9vw,104px);line-height:.9;text-align:center}
+.page .paper h4{margin:0 0 10px;color:var(--ink);font-size:24px}
+.page .pp-lead h4{font-size:clamp(30px,4.4vw,46px);line-height:1}
+.page .paper small{color:var(--mute)}
+.paper a:link,.paper a:visited{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.paper a:hover{background:#1B1812;color:#E9E2CF}
+.pp-lead{grid-row:span 2;font-size:17px;overflow-wrap:anywhere}
+.pp-lead div{max-width:62ch}
+.pp-crisis{grid-column:1/-1;margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--rule);font-size:18px}.page .pp-crisis h4{font-size:clamp(36px,6vw,64px);line-height:.95}.pp-crisis div{max-width:68ch}
+.pp-street,.pp-wanted{padding-left:28px;border-left:1px solid #9C927A}
+.pp-wanted{padding-top:22px}
+.pp-players{grid-column:1/-1;margin-top:22px;padding-top:14px;border-top:1px solid #9C927A}.pp-players ul{columns:2;column-gap:28px}.pp-players li{padding:4px 0;break-inside:avoid}.pp-players p{margin:8px 0 0}
+.paper ul{list-style:none;margin:0;padding:0}
+.pp-street li{padding:7px 0;border-bottom:1px solid #BFB59C}.pp-street li:last-child{border:0}
+.pp-wanted li{display:flex;gap:12px;align-items:center;margin-bottom:12px;line-height:1.25}
+.pp-wanted .face{border-radius:0;filter:grayscale(1) contrast(1.05)}
+.page .paper b{color:inherit}
+.pp-wanted b,.pp-wanted small{display:block}.pp-wanted b{font:900 26px/1.1 var(--disp)}
+.page .pp-mugger{max-width:none;margin:22px 0 0;padding:12px 0;border:solid var(--rule);border-width:1px 0;text-align:center;font-size:17px}
+.paper footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0 28px;margin-top:22px}
+.paper footer h4{grid-column:1/-1}.paper footer p{margin:0}
+@media (max-width:760px){.pp-players ul{columns:1}.paper{grid-template-columns:1fr;margin:0 -6px}.pp-street,.pp-wanted{margin-top:22px;padding:16px 0 0;border:0;border-top:1px solid #9C927A}.paper footer{grid-template-columns:1fr;gap:8px}}
+/* the courts (engine/mods/Law.php) */
+.pp-courts{grid-column:1/-1;margin-top:22px;columns:3 240px;column-gap:28px;column-rule:1px solid #9C927A}
+.pp-courts h4{column-span:all}.pp-courts p,.pp-courts div{margin:0 0 12px;break-inside:avoid}.pp-courts a span{text-transform:uppercase}
+.page .pp-courts h5{margin:0 0 6px;font:900 30px/1 var(--disp)}.page .pp-courts h5 a{font-weight:900;text-decoration:none}

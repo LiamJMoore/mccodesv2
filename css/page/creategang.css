@@ -1,0 +1,8 @@
+/* founding a gang */
+.found{text-align:left;max-width:560px;margin-right:auto}
+.found form{display:grid;gap:8px}
+.found label{margin-top:8px;font-weight:600}
+.found input[type=text],.found textarea{width:100%;box-sizing:border-box}
+.found button{margin-top:14px;justify-self:start}
+.found-done{display:grid;justify-items:center;gap:12px;padding:20px 0;text-align:center}
+.found-done h3{margin:0}.found-done p{margin:0 0 8px;color:var(--mute)}

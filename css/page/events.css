@@ -1,0 +1,16 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* Events: a log, day by day. */
+.ev-top{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.ev-top p{margin:9px 0 0}
+.ev-top summary{display:flex;align-items:center;justify-content:flex-end;min-height:40px;color:var(--mute);font-weight:600;cursor:pointer;list-style:none}
+.ev-top summary::-webkit-details-marker{display:none}.ev-top summary:hover{color:var(--ink)}
+.ev-top form{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
+.page .ev-top + h4{margin-top:8px}
+.events{list-style:none;margin:0;padding:0}
+.events li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 8px 12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.events li:last-child{border:0}
+.events .new{background:#211C0F;margin-left:-12px;padding-left:12px;border-radius:var(--r2)}
+.events small{display:block;margin-top:2px;font-size:13px}
+.ev-ic{display:grid;place-items:center;width:36px;height:36px;color:var(--mute)}
+.events .linkish{min-height:40px;text-decoration:none}.events .linkish:hover{background:none!important;text-decoration:underline}

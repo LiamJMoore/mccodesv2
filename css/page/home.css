@@ -1,0 +1,93 @@
+@charset "ISO-8859-1";
+/* Your Place: a house with its front wall taken off. The rooms are the page; everything else stands around them. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.page h5{margin:0;color:var(--ink);font:900 23px/1.05 var(--disp)}
+.fx{list-style:none;display:flex;flex-wrap:wrap;gap:2px 16px;margin:0;padding:0;font-weight:600}
+.fx li{display:flex;align-items:baseline;gap:6px}
+.fx b{font-size:10px}.fx .up b{color:var(--good)}.fx .dn b{color:var(--bad)}
+.deed{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 28px;margin:-4px 0 10px}
+.deed p{margin:0;color:var(--mute)}
+.note{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:12px 14px;border-radius:var(--r2);background:var(--card2)}
+.note .ic{flex:none;margin-top:3px;color:var(--acc3)}
+.row{display:flex;gap:8px}.row input{flex:1;min-width:0}
+
+.house{--wall:#3A3530;margin:14px 0 30px}
+.roof{display:block;width:100%;height:84px}
+.floor{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 10px 10px;background:var(--wall)}
+.floor:first-of-type{padding-top:10px}
+.room{display:flex;flex-direction:column;min-width:0;background:#101013}
+.view{position:relative;background:#000}
+.view svg{display:block;width:100%;height:auto;aspect-ratio:9/5}
+.where{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:4px;background:#0B0B0DD9;font:600 12.5px/1.5 var(--body)}
+.card{display:flex;flex-direction:column;gap:8px;flex:1;padding:14px 16px 12px}
+.card header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.card p{margin:0;color:var(--mute)}
+.lvl{display:flex;gap:4px;flex:none}
+.lvl i{width:9px;height:16px;border-radius:2px;background:#0000;box-shadow:inset 0 0 0 1.500px var(--line2)}
+.lvl i.on{background:var(--acc);box-shadow:none}
+.noisy{display:flex;gap:7px;color:var(--warn)!important}.noisy .ic{flex:none;margin-top:4px}
+.empty .view{filter:brightness(.75)}
+.room.none{justify-content:center;padding:24px;background:repeating-linear-gradient(0deg,#0000 0 17px,#1D1916 17px 19px),repeating-linear-gradient(90deg,#2A2420 0 46px,#1D1916 46px 48px)}
+.room.none p{margin:0 auto;max-width:34ch;padding:10px 14px;background:#1D1916;color:#CFC4AE;text-align:center}
+.fit{display:flex;gap:8px;flex-wrap:wrap}
+.fit select{flex:1 1 170px;min-width:0;min-height:40px}
+.inside{display:grid;gap:8px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.inside p b{font:900 21px/1 var(--disp);color:var(--ink)}
+.inside small{color:var(--mute)}
+.inside form>button:only-of-type{width:100%}
+.crops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.crops button{flex-direction:column;gap:2px;padding:8px 4px}
+.crops small{font-weight:500;font-size:12.5px;line-height:1.3}
+.stash{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.stash button{padding-inline:12px}
+.inside .bar{height:6px}
+.card details{margin-top:auto;border-top:1px solid var(--line)}
+.card summary,.catalogue summary{display:flex;align-items:center;min-height:40px;color:var(--acc3);font-weight:600;cursor:pointer}
+.card summary::before,.catalogue summary::before{content:"+";width:18px;font:900 20px/1 var(--disp)}
+details[open]>summary::before{content:"\2212"}
+.card details>div{display:grid;gap:10px;padding-bottom:6px}
+.card details form>button:first-of-type{white-space:nowrap}
+.card details small{display:block;margin-top:4px;color:var(--mute)}
+.pair{display:flex;gap:8px;flex-wrap:wrap}.pair form{flex:1}.pair button{width:100%;padding-inline:10px}
+.street{height:22px;margin:0 -26px;background:linear-gradient(#26262B 0 4px,#0C0C0F 4px)}
+
+.storage ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 32px;margin:0;padding:0}
+.storage li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.storage li .ic{flex:none;color:#B49A6A}
+.storage li div{flex:1;min-width:0}.storage small{display:block;color:var(--mute)}
+.catalogue{margin:18px 0 0}.catalogue table{width:100%}
+.rules{display:grid;grid-template-columns:3fr 5fr 3fr;gap:18px 32px;margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+.rules p{margin:6px 0 0;color:var(--mute)}
+
+/* the book by the door: ruled paper */
+.book{max-width:640px;margin:32px auto 0;padding:20px 26px 22px;background:#E6DAB9;color:#221C12;box-shadow:0 14px 24px -14px #000}
+.book h4{margin:0 0 10px;color:#221C12;font-size:27px}
+.book label{display:block;margin-bottom:6px;font-weight:600}
+.book form .row button{background:#221C12;color:#E6DAB9!important}
+.book form .row button:hover{background:#3D3322}
+.book a{color:#7A2A1D}
+.book ol{list-style:none;margin:14px 0 0;padding:0}
+.book li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:9px 0;border-top:1px solid #B9A97F}
+.book li p{margin:0;font-size:16.500px;overflow-wrap:anywhere}
+.book li small{grid-row:2;color:#5C513C}
+.book li form{grid-row:1/3;grid-column:2}
+.book .tear{padding:6px 12px;background:none;color:#7A2A1D!important;box-shadow:inset 0 0 0 1px #B9A97F}
+.book .tear:hover{background:#D8C99F}
+
+@media (max-width:700px){
+  .house{margin-inline:-14px}
+  .roof{height:52px}
+  .floor{grid-template-columns:minmax(0,1fr)}
+  .street{margin:0}
+  .room.none{min-height:90px}
+  .rules{grid-template-columns:minmax(0,1fr)}
+  .book{margin-inline:-14px;padding:18px 16px}
+  .crops button{min-height:58px}
+}
+/* prints from the photo booth */
+.photo-wall{margin:26px 0}
+.photo-wall .prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+.photo-wall .print{margin:0}
+.photo-wall .print img{display:block;width:100%;height:auto}
+.photo-wall figcaption{display:flex;gap:10px;justify-content:space-between;padding:6px 2px;overflow-wrap:anywhere}
+.photo-wall small{flex:none;color:var(--mute)}

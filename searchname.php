@@ -1,62 +1,32 @@
 <?php
+// Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * LMCodes: players by any part of their name.
  */
-
-global $db, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-$_POST['name'] =
-        (isset($_POST['name']) && is_string($_POST['name']))
-                ? stripslashes($_POST['name']) : '';
-if (!$_POST['name'])
-{
-    echo 'Invalid use of file';
+const SEARCH_MOST = 50;
+$name = (string)preg_replace('/\s+/', ' ', in_str('name', 32));
+echo '<h3>Find somebody</h3>' . talk_search($name);
+if (strlen($name) < 2) {
+    echo "<p class='quiet'>Give two letters at least.</p>";
+    $h->endpage();
+    exit;
 }
-elseif (!preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-        $_POST['name']))
-{
-    echo 'Usernames can only consist of Numbers, Letters, underscores and spaces.';
-}
-elseif (((strlen($_POST['name']) > 32) OR (strlen($_POST['name']) < 3)))
-{
-    echo 'Usernames can only be a max of 32 characters or a min of 3 characters.';
-}
-else
-{
-    $e_name_check = '%' . $db->escape($_POST['name']) . '%';
-    $q =
-            $db->query(
-                    "SELECT `userid`, `username`, `level`, `money`, `crystals`
-                     FROM `users`
-                     WHERE `username` LIKE ('{$e_name_check}')");
-    echo $db->num_rows($q)
-            . ' players found. <br />
-	<table width="70%" cellpadding="1" cellspacing="1" class="table">
-		<tr style="background-color:gray;">
-			<th>User</th>
-			<th>Level</th>
-			<th>Money</th>
-			<th>Crystals</th>
-		</tr>
-   	';
-    while ($r = $db->fetch_row($q))
-    {
-        echo '
-		<tr>
-			<td><a href="viewuser.php?u=' . $r['userid'] . '">'
-                . $r['username'] . '</a></td>
-			<td>' . $r['level'] . '</td>
-			<td>' . money_formatter((int)$r['money']) . '</td>
-			<td>' . number_format((int)$r['crystals']) . '</td>
-		</tr>
-   		';
+$like = addcslashes($name, '%_\\');          // a name may hold an underscore, which SQL would read as "any letter"
+$list = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`crystals`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`donatordays` FROM `users` AS `u`
+    WHERE `u`.`username` LIKE ? ORDER BY `u`.`username` = ? DESC, `u`.`username` LIKE ? DESC, `u`.`username` LIMIT ' . (SEARCH_MOST + 1), ["%{$like}%", $name, "{$like}%"]);
+$more = count($list) > SEARCH_MOST;
+$list = array_slice($list, 0, SEARCH_MOST);
+people_prime(array_column($list, 'userid'));
+if (!$list) {
+    echo talk_empty('search', 'Nobody by that name', "Try fewer letters. They may also have changed it.");
+} else {
+    echo '<h4>' . ($more ? 'The first ' . SEARCH_MOST : count($list)) . (count($list) === 1 ? ' player' : ' players') . "</h4><ul class='people'>";
+    foreach ($list as $r) {
+        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' crystals', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
     }
-    $db->free_result($q);
-    echo '</table>';
+    echo '</ul>' . ($more ? "<p class='quiet'>There are more. Type a little more of the name.</p>" : '');
 }
-echo '<br />&gt; <a href="search.php">Go Back</a>';
 $h->endpage();

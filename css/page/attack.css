@@ -1,0 +1,172 @@
+/* The fight. A lit alley, two fighters whose arms and bodies turn on their joints, and the moves underneath. */
+.bout .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ring{margin:-10px -10px 16px;border-radius:var(--r2);overflow:hidden;background:#0F0E0F;border:1px solid var(--line)}
+.ring header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:center;padding:14px 16px 12px;background:#101013;text-align:left}
+.plate{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px 12px;align-items:center}
+.plate .face{border-radius:4px}
+.pl-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 26px/1.1 var(--disp)}
+.plate small{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;color:var(--mute);font-size:13px}
+.plate .hp{grid-column:1/-1}
+.pl-d{grid-template-columns:minmax(0,1fr) 54px;text-align:right}
+.pl-d>a{order:2}.pl-d>.hp{order:3}.pl-d small{justify-content:flex-end}
+.hp{position:relative;height:26px;border-radius:3px;background:#2C1716;overflow:hidden}
+.hp i{position:absolute;inset:0 auto 0 0;display:block}
+.pl-d .hp i{inset:0 0 0 auto}
+.hp .lost{background:#F1EDE2}
+.hp .have{background:#B8413B}
+.hp span{position:absolute;inset:0;display:flex;align-items:center;gap:4px;padding:0 9px;font:600 13px/1 var(--body);color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+.hp span b{font:900 19px/1 var(--disp)}
+.pl-d .hp span{justify-content:flex-end}
+.round{min-width:62px;text-align:center}
+.round small{display:block;color:var(--mute);font-size:13px}
+.round b{display:block;font:900 44px/.9 var(--disp);color:var(--acc)}
+
+.alley{position:relative;height:262px;overflow:hidden}
+.alley .wall{position:absolute;inset:0;width:100%;height:100%}
+.corner{position:absolute;bottom:14px;width:248px;left:calc(50% - 240px)}
+.c-d{left:auto;right:calc(50% - 240px);transform:scaleX(-1)}
+.fig{display:block;width:100%;height:auto;overflow:visible}
+.fig .torso{transform-origin:84px 134px}
+.fig .whole{transform-origin:62px 186px}
+.up-f{transform:rotate(55deg)}.lo-f{transform:rotate(-95deg)}
+.up-b{transform:rotate(42deg)}.lo-b{transform:rotate(-88deg)}
+/* the tells: how the other one stands before they move */
+.tell-heavy .up-f{transform:rotate(-128deg)}.tell-heavy .lo-f{transform:rotate(-42deg)}.tell-heavy .torso{transform:rotate(-9deg)}
+.tell-guard .up-f{transform:rotate(12deg)}.tell-guard .lo-f{transform:rotate(-112deg)}.tell-guard .up-b{transform:rotate(4deg)}.tell-guard .lo-b{transform:rotate(-98deg)}.tell-guard .torso{transform:rotate(-4deg) translateY(5px)}
+.tell-aim .up-b{transform:rotate(-6deg)}.tell-aim .lo-b{transform:rotate(4deg)}.tell-aim .up-f{transform:rotate(105deg)}.tell-aim .lo-f{transform:rotate(-105deg)}.tell-aim .torso{transform:rotate(9deg)}
+.fig.down .whole{transform:translate(64px,-6px) rotate(-90deg)}
+.fig.down .up-f{transform:rotate(130deg)}.fig.down .lo-f{transform:rotate(-20deg)}.fig.down .up-b{transform:rotate(80deg)}.fig.down .lo-b{transform:rotate(10deg)}
+.fig.down .shade{transform:translateX(-20px) scaleX(1.25)}
+/* the number that comes off a hit */
+.float{position:absolute;z-index:3;top:24px;width:200px;margin:0;text-align:center;font:900 46px/1 var(--disp);color:#fff;-webkit-text-stroke:6px #0B0B0D;paint-order:stroke fill;pointer-events:none}
+.float small{display:block;font:900 22px/1.1 var(--disp);color:var(--acc3)}
+.float.f-a{left:calc(50% - 230px)}.float.f-d{right:calc(50% - 230px)}
+.float.crit{font-size:66px;color:var(--acc3)}
+.float.soft{font-size:32px;color:#CFCABD}
+
+/* ---- before it starts ---- */
+.faceoff{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:22px;align-items:center;text-align:left}
+.page .tape{width:100%;margin:0;border-collapse:collapse}
+.page .tape td,.page .tape th{padding:11px 4px;border-bottom:1px solid var(--line);background:none!important;vertical-align:middle}
+.page .tape tr:last-child td,.page .tape tr:last-child th{border:0}
+.page .tape th{width:84px;text-align:center;color:var(--mute);font:500 14px var(--body)}
+.page .tape td{font:900 21px/1.15 var(--disp);width:50%;overflow-wrap:anywhere}
+.page .tape td:last-child{text-align:right}
+.verdict h4{margin:0 0 4px;font-size:32px}
+.verdict p{margin:0 0 16px;color:var(--mute)}
+.v-good h4{color:#8FE0B5}.v-bad h4{color:#F9A7A1}
+.start{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.start small{display:inline-flex;gap:5px;align-items:center;color:var(--mute);font-size:14px}
+.start .ic{color:var(--c-energy)}
+
+/* ---- a turn ---- */
+.tell{max-width:none!important;margin:0 0 14px;text-align:left;font-size:16px;color:var(--mute)}
+.tell b{color:var(--ink);font:900 23px/1.2 var(--disp);margin-right:6px}
+.arms{display:flex;gap:8px;margin:0 0 10px;padding:0;border:0}
+.arms legend{float:left;padding:0 6px 0 0;margin:auto 0;color:var(--mute);font-size:14px}
+.arms label{flex:0 1 auto;min-width:0;cursor:pointer}
+.arms input{position:absolute;opacity:0;width:1px;height:1px}
+.arms label span{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline;min-height:40px;align-content:center;padding:6px 14px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--line2)}
+.arms label small{color:var(--mute);font-size:13px}
+.arms input:checked+span{background:var(--acc-tint);box-shadow:inset 0 0 0 2px var(--acc)}
+.arms input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+.arms-one{margin:0 0 10px!important;color:var(--mute);text-align:left}.arms-one b{color:var(--ink)}
+.moves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.page .move{display:grid;grid-template-columns:28px minmax(0,1fr);gap:11px;align-items:start;justify-content:stretch;min-height:104px;padding:13px 12px;text-align:left;background:var(--acc);font:500 14px/1.35 var(--body)}
+.move:nth-child(n+2){background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2)}
+.move:nth-child(n+2):hover{background:#2C2B2E;box-shadow:inset 0 0 0 1px var(--acc)}
+.move:nth-child(n+2) .ic{color:var(--acc)}
+.move b,.ending b{color:inherit}
+.move b{display:block;font:900 23px/1.1 var(--disp)}
+.move .od{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.move small{display:block;margin-top:3px;font-size:13px;color:inherit;opacity:.82}
+.od-secondary{display:none!important}
+form:has(#slot-secondary:checked) .od-secondary,.od-secondary:first-of-type:last-of-type{display:block!important}
+form:has(#slot-secondary:checked) .od-primary{display:none}
+.walk{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:14px 0 0;text-align:left}
+.walk small{flex:1 1 220px;color:var(--mute);font-size:13.5px}
+
+/* ---- after ---- */
+.after h4{margin:4px 0 12px;font-size:32px;text-align:left}
+.endings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.page .ending{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;justify-content:stretch;padding:16px 14px;text-align:left;background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2);font:500 15px/1.4 var(--body)}
+.page .ending:hover{background:#2C2B2E;box-shadow:inset 0 0 0 2px var(--acc)}
+.ending .ic{color:var(--acc)}
+.ending b{display:block;font:900 25px/1.1 var(--disp)}
+.ending span span,.ending small,.ending em{display:block}
+.ending small{margin-top:5px;color:var(--mute);font-size:13.5px}
+.ending em{margin-top:4px;font-style:normal;font-weight:700;color:var(--acc3)}
+.onward{display:flex;gap:8px;margin:0 0 18px}
+.rounds{margin-top:24px;text-align:left}
+.rounds h4{margin:0 0 4px}
+.rounds ol{list-style:none;margin:0;padding:0}
+.rounds li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.rounds li:last-child{border:0}
+.rounds li>b{font:900 25px/1.1 var(--disp);color:var(--mute)}
+.rounds p{max-width:none;margin:0}
+.rounds .rl-d{color:var(--mute)}
+.rounds p b{font:900 19px/1 var(--disp);color:var(--ink)}
+.rounds em{font-style:normal;font-weight:700;color:var(--acc3)}
+/* while js/page/attack.js plays the turn back, what came of it waits */
+.playing~.outcome,.playing~.after,.playing~.onward,.playing~.rounds li:first-child{opacity:0}
+
+@media (prefers-reduced-motion:no-preference){
+  .ring~.outcome,.ring~.after,.ring~.onward,.rounds li:first-child{transition:opacity .2s}
+  .hp .have{transition:width .16s ease-out}
+  .hp .lost{transition:width .6s .22s cubic-bezier(.3,.1,.2,1)}
+  .fig g{transition:transform .22s cubic-bezier(.3,.9,.4,1)}
+  .fig .whole{transition:transform .5s cubic-bezier(.5,0,.8,.6)}
+  .fig:not(.down) .torso{animation:breathe 3.2s ease-in-out infinite}
+  .c-d .fig .torso{animation-delay:-1.3s!important}
+  .fig.go-strike .up-f{animation:sk-u .4s}.fig.go-strike .lo-f{animation:sk-l .4s}.fig.go-strike .whole{animation:lunge .4s}
+  .fig.go-heavy .up-f{animation:hv-u .56s}.fig.go-heavy .lo-f{animation:hv-l .56s}.fig.go-heavy .whole{animation:lunge .56s .06s}
+  .fig.go-aim .up-f{animation:am-u .46s}.fig.go-aim .lo-f{animation:am-l .46s}.fig.go-aim .whole{animation:lunge .46s}
+  .fig.go-guard .up-f,.fig.go-guard .up-b{animation:gd-u .5s}.fig.go-guard .lo-f,.fig.go-guard .lo-b{animation:gd-l .5s}
+  .fig.got-hit .torso{animation:reel .36s!important}.fig.got-hit .whole{animation:shove .36s}
+  .fig.got-miss .torso{animation:duck .4s!important}
+  .float{animation:rise .8s both cubic-bezier(.15,.8,.3,1)}
+  .alley.thud{animation:thud .22s}
+}
+@keyframes breathe{50%{transform:translateY(1.5px) rotate(.8deg)}}
+@keyframes sk-u{25%{transform:rotate(110deg)}55%,70%{transform:rotate(-4deg)}}
+@keyframes sk-l{25%{transform:rotate(-130deg)}55%,70%{transform:rotate(46deg)}}
+@keyframes hv-u{0%,30%{transform:rotate(-132deg)}60%,78%{transform:rotate(14deg)}}
+@keyframes hv-l{0%,30%{transform:rotate(-45deg)}60%,78%{transform:rotate(44deg)}}
+@keyframes am-u{35%{transform:rotate(128deg)}60%,75%{transform:rotate(-14deg)}}
+@keyframes am-l{35%{transform:rotate(-128deg)}60%,75%{transform:rotate(62deg)}}
+@keyframes gd-u{30%,80%{transform:rotate(8deg)}}
+@keyframes gd-l{30%,80%{transform:rotate(-108deg)}}
+@keyframes lunge{25%{transform:translateX(-7px)}58%{transform:translateX(34px) rotate(4deg)}}
+@keyframes reel{35%{transform:rotate(-17deg)}}
+@keyframes shove{35%{transform:translateX(-15px)}}
+@keyframes duck{45%{transform:rotate(-13deg) translate(-4px,6px)}}
+@keyframes rise{0%{transform:translateY(38px) scale(.6);opacity:0}25%{transform:none;opacity:1}75%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
+@keyframes thud{30%{transform:translate(5px,3px)}65%{transform:translate(-4px,-1px)}}
+
+@media (max-width:1100px){.moves{grid-template-columns:repeat(2,minmax(0,1fr))}.page .move{min-height:0}}
+@media (max-width:900px){
+  .ring{margin:-10px -8px 12px}
+  .ring header{gap:9px;padding:9px 10px}
+  .plate{grid-template-columns:minmax(0,1fr);gap:5px}.plate>a{display:none}
+  .pl-name{font-size:21px}.round{min-width:40px}.round b{font-size:32px}.round small{font-size:12px}
+  .hp{height:22px}.hp span{padding:0 7px}.hp span b{font-size:17px}
+  .alley{height:186px}
+  .corner{width:172px;bottom:12px;left:calc(50% - 164px)}.c-d{left:auto;right:calc(50% - 164px)}
+  .float{top:8px;width:150px;font-size:36px}.float.crit{font-size:48px}.float.soft{font-size:25px}.float small{font-size:18px}
+  .float.f-a{left:calc(50% - 158px)}.float.f-d{right:calc(50% - 158px)}
+  .ring[data-state=face] .alley{height:160px}
+  .fig.down .whole{transform:translate(112px,-6px) rotate(-90deg)}.fig.down .shade{transform:translateX(22px) scaleX(1.25)}
+  .faceoff{grid-template-columns:minmax(0,1fr);gap:8px}
+  .page .tape td{font-size:19px}
+  .page .tape td,.page .tape th{padding:5px 2px}
+  .verdict p{margin-bottom:10px}
+  .verdict h4{font-size:29px}
+  .start button{width:100%}.start small{margin:auto}
+  .tell{margin-bottom:10px;font-size:15px}.tell b{display:block;font-size:21px}
+  .arms legend{position:absolute;opacity:0}.arms label{flex:1 1 0}.arms label span{padding:5px 11px}
+  .page .move{grid-template-columns:minmax(0,1fr);gap:0;padding:10px 11px;align-content:start;font-size:13.5px}
+  .move .ic{position:absolute;right:9px;top:9px;width:20px;height:20px}.move{position:relative}
+  .move b{font-size:21px}.move small{font-size:12.5px;line-height:1.3}
+  .endings{grid-template-columns:minmax(0,1fr)}
+  .page .ending{padding:13px 12px}
+}

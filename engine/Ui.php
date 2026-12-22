@@ -53,6 +53,32 @@ const MCC_ICONS = [
     'poll' => 'M5 20V10M12 20V4M19 20v-7',
     'list' => 'M8 6h12M8 12h12M8 18h12M4 6v.5M4 12v.5M4 18v.5',
     'menu' => 'M4 7h16M4 12h16M4 17h16',
+    'bolt' => 'M13 3L5 14h6l-1 7 8-11h-6z',
+    'map' => 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+    'tree' => 'M12 4a2 2 0 100 4 2 2 0 000-4zM5 16a2 2 0 100 4 2 2 0 000-4zM19 16a2 2 0 100 4 2 2 0 000-4zM12 8v4M5 16v-4h14v4',
+    'sound' => 'M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
+    'fist' => 'M6 11V8a1.5 1.5 0 013 0V7a1.5 1.5 0 013 0v0a1.5 1.5 0 013 0v1a1.5 1.5 0 013 0v6c0 4-2 6-6 6s-6-2-6-5zM6 13h6',
+    'clock' => 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 3',
+    'lock' => 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',
+    'check' => 'M5 12l5 5 9-10',
+    'car' => 'M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2M6.5 15.5h1M16.5 15.5h1',
+    'barrel' => 'M7 3h10c2 6 2 12 0 18H7C5 15 5 9 7 3zM5.7 8h12.6M5.7 16h12.6',
+    'pick' => 'M4 7c5-4 11-4 16 0M12 4.5V21',
+    'eye' => 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z',
+    'cards' => 'M4 6l9-2 3 13-9 2zM16 7l4 1-3 12-5-1',
+    'hall' => 'M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
+    'phone' => 'M4 9c0-6 16-6 16 0v2h-4V8.500c-2-1-6-1-8 0V11H4zM8 12h8l3 7H5zM12 14a1.500 1.500 0 100 3 1.500 1.500 0 000-3z',
+    'lamp' => 'M9 21h6M12 21V9M8 9h8l-1.500-5h-5zM12 4V2',
+    'leaf' => 'M6 18C4 9 11 4 20 4c0 9-4 16-13 14M4 21c1-5 4-8 9-10',
+    'anchor' => 'M12 4a2 2 0 100 4 2 2 0 000-4zM12 8v12M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6',
+    'sun' => 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+    'moon' => 'M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z',
+    'cloud' => 'M7 18a4 4 0 01-.500-8 5.500 5.500 0 0110.500-1.500A4.500 4.500 0 0117 18z',
+    'rain' => 'M7 14a3.500 3.500 0 01-.500-7A5 5 0 0116 5.500 4 4 0 0117 14zM8 17l-1 3.500M12.500 17l-1 3.500M17 17l-1 3.500',
+    'storm' => 'M7 13a3.500 3.500 0 01-.500-7A5 5 0 0116 4.500 4 4 0 0117 13zM12.500 13l-3 5h4l-2.500 4',
+    'fog' => 'M7 11a3.500 3.500 0 01-.500-7A5 5 0 0116 3.500 4 4 0 0117 11zM4 15h13M7 18.500h13M5 22h10',
+    'snow' => 'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500',
+    'heat' => 'M10 13.500V5a2 2 0 114 0v8.500a4.500 4.500 0 11-4 0zM12 9v8M18 5h3M18 9h2',
     'key' => 'M14 10a4 4 0 10-3.5 4L4 20v-3h3v-3h3l.5-.5',
 ];
 
@@ -83,8 +109,93 @@ function ui_group(string $title, array $links): string
     return $links ? "<div class='nav-group'><b>" . e($title) . '</b>' . implode('', $links) . '</div>' : '';
 }
 
+/** The same, folded away under its title until it is wanted. $open: it holds the page being shown. */
+function ui_fold(string $title, array $links, bool $open = false): string
+{
+    $links = array_filter($links);
+    return $links ? "<details class='nav-group nav-fold'" . ($open ? ' open' : '') . '><summary><b>' . e($title) . '</b></summary><div>' . implode('', $links) . '</div></details>' : '';
+}
+
 /** A card on the Explore hub. */
 function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
 {
     return "<a class='hub-card {$tone}' href='{$href}'><span class='hub-ic'>" . ui_icon($icon, 22) . "</span><b>" . e($title) . '</b><small>' . e($text) . '</small></a>';
+}
+
+/** An address with the file's date on it, so a browser fetches it again only when it has changed. */
+function ui_file(string $path): string
+{
+    return $path . '?' . (int)@filemtime(dirname(__DIR__) . '/' . $path);
+}
+
+/** The stylesheets for this page. A page called gym.php may have css/page/gym.css; it is linked by itself. */
+function ui_css(): string
+{
+    $out = '';
+    $staff = str_starts_with(ui_here(), 'staff') || in_array(ui_here(), ['preferences.php', 'jailuser.php', 'mailban.php'], true);
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/feel.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+        if (is_file(dirname(__DIR__) . '/' . $f)) {
+            $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
+        }
+    }
+    return $out . look_css();       // the accent colour staff chose, if any (engine/mods/Look.php)
+}
+
+/** The scripts for this page: the shared ones, any in js/shell/, and js/page/<page>.js if there is one. */
+function ui_js(): string
+{
+    $root = dirname(__DIR__) . '/';
+    $files = ['js/play.js', 'js/notify.js', 'js/live.js', 'js/app.js'];
+    foreach (glob($root . 'js/shell/*.js') ?: [] as $f) {
+        $files[] = 'js/shell/' . basename($f);
+    }
+    if (str_starts_with(ui_here(), 'staff')) {
+        $files[] = 'js/page/staff-ui.js';              // the staff area's search box, saved replies and previews
+    }
+    $files[] = 'js/page/' . basename(ui_here(), '.php') . '.js';
+    $out = '';
+    foreach ($files as $f) {
+        if (is_file($root . $f)) {
+            $out .= "<script src='" . ui_file($f) . "' defer></script>\n";
+        }
+    }
+    return $out;
+}
+
+/** The skyline across the top of every page: the city the player is in, by the time of day. */
+function ui_scene(array $ir): string
+{
+    $isle = $GLOBALS['MCC_ISLE'] ?? null;                            // on their own island, the view from its beach
+    if ($isle !== null) {
+        return "<div class='scene' style=\"background-image:url('" . island_beach_url($isle['seed']) . "')\"><p class='scene-where'>" . e($isle['name']) . '<small>Your island</small></p></div>';
+    }
+    $city = city_name((int)$ir['location']);
+    $note = '';
+    foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city. Only the first line is shown and those after it are not asked, so a clock goes in front (array_unshift) and always gives ''
+        $note = $note === '' ? (string)$fn($ir) : $note;
+    }
+    $w = weather_at((int)$ir['location']);
+    return "<div class='scene wx-{$w['key']} as-{$w['as']}' data-weather='{$w['key']}' data-hour='" . art_hour() . "' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\">" . weather_falling($w)
+        . "<p class='scene-where'>" . e($city) . ($note !== '' ? "<small>{$note}</small>" : '') . '<small>' . (weather_said($w, ui_here()) ?: ($note === '' ? weather_hour_name() : '')) . '</small></p>' . weather_chip($w) . (function_exists('year_sky') ? year_sky() : '') . '</div>';
+}
+
+/** A menu link or hub card for a page that may not be installed: nothing at all when the page is missing. */
+function ui_if(string $page, callable $make): string
+{
+    return is_file(dirname(__DIR__) . '/' . $page) ? (string)$make() : '';
+}
+
+/** Every city: number => name. Asked for once a page; a page that has read the cities for itself hands them over with once('city_names', ...). */
+function city_names(): array
+{
+    global $db;
+    return once('city_names', fn (): array => array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` LIMIT 200'), 'cityname', 'cityid'));
+}
+
+function city_name(int $id): string
+{
+    global $db;
+    return once("city_name_{$id}", function () use ($db, $id): string {
+        return (string)(city_names()[$id] ?? $db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
+    });
 }

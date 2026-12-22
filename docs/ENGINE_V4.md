@@ -1,0 +1,91 @@
+# Engine v4
+
+v3 made the game safe. v4 makes it act like a game from this decade: things happen in place, the city has a face, and
+the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input, tokens, schema); this adds to it.
+
+## Rules for a page
+
+1. **Act in place.** Put the action in a `play_form()` and show the result with `play_outcome()` (`engine/Play.php`).
+   `js/play.js` sends it in the background and swaps in the new page content. The page needs no JavaScript of its own
+   and still works with none. Scripts that add behaviour to page content must use delegated events or listen for
+   `mcc:swap`, because the content is replaced after each action.
+2. **Stop politely.** `page_stop()` and `page_needs_freedom()` in place of `die('...')`.
+3. **Bonuses go through one door.** `bonus_apply($pay, $userid, 'crime_pay')` (`engine/Bonus.php`). A system that grants
+   bonuses calls `bonus_provide()`; the page that pays never needs to know about it.
+4. **News goes on the Wire.** `wire_post('heist', $userid, 'pulled off the Harbour job')` (`engine/Wire.php`), for things
+   other players would want to know about, never for routine actions.
+5. **Values never go into the SQL string, money moves through `wallet_*`, changes are a POST with a token** (from v3).
+
+## Where things go
+
+| To add | Put it in |
+|---|---|
+| A feature's code | `engine/mods/Name.php`: loaded by itself |
+| A database change | `engine/schema/NNN-name.php`, returning a list of statements: applied by itself, once |
+| Styles for one page | `css/page/<page>.css`: linked by itself |
+| A script for one page | `js/page/<page>.js`: linked by itself |
+| A script for every page | `js/shell/<name>.js` |
+| Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
+
+## The shell
+
+Links put the next page in place of the last (`js/shell/go.js`); without JavaScript they are links.
+
+- A script in `js/page/` runs afresh each time its page opens. Its listeners on `document` and `window` and the intervals
+  it sets as it starts are taken down when the player leaves. Anything started later stops on `mcc:leave`.
+- `mcc:swap` has `detail.nav` true when it is a new page and not the result of an action. The menu, the bell and the page
+  are new elements then: look them up when needed.
+- Do not poll. `js/shell/channel.js` asks `live.php` for the whole browser and sends `mcc:live` with bars, money, news and clocks.
+- Something a player waits for: `swift_clock(fn (int $userid, int $now) => [['key', 'kind', 'at', 'text', 'url']])` in your
+  file in `engine/mods/`. It is announced on the page, and on the phone of anybody who asked (`Push.php`).
+- A page whose GET changes nothing may be added to `SWIFT_AHEAD` (`engine/mods/Swift.php`), to be fetched a moment early.
+- Something to do from the Go to box: push `{ say, page, form }` to `MCC.doings` (`js/shell/palette.js`).
+- `tests/v4/swift.py` holds the size budgets. Notifications are best sent by a crontab: `push_run.php`.
+
+## The look
+
+`css/v4.css` holds the tokens and the shared pieces: `.grid`, `.box`, `.bar`, `.facts`, `.tag`, `.tabs`, `.lede`,
+`.stop`, `button.ghost`, `button.danger`, `button.big`. `engine/Art.php` draws each city's skyline and each player's
+face from their number (`art_face_img($userid)`, `art_city_url($city)`); nothing is stored or uploaded.
+
+## Running the tests
+
+`python3 tests/run.py` runs every set side by side, each on its own copy of the game and its own database.
+
+## What each system is
+
+Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schema/`, and its checks in `tests/v4/`.
+
+| System | Page | Rules | Worth knowing |
+|---|---|---|---|
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
+| Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
+| Masters | `mastery.php` | `Mastery.php` | For players past level 100 |
+| Territory | `turf.php` | `Rackets.php` | Gangs hold blocks of a city and earn from them |
+| Big Scores | `score.php` | `Score*.php`, `engine/scores/` | A job for a crew, prepared over days. A new one is a file in `engine/scores/` |
+| The law | `court.php` | `Law.php` | Being caught with heat 3 or more opens a case. The trial is 44 hours later |
+| Secrets | `secrets.php`, `staff_secrets.php` | `Secrets*.php`, `engine/secrets/` | Hidden finds and hunts. `secret_here()` puts a sign on a page |
+| The Fourth Column | `saga.php` | `Saga.php`, `engine/saga/` | The second story. Hidden until the first is finished. `saga_did()` tells it something happened |
+| Crises | `crisis.php`, `staff_crisis.php` | `Crisis.php` | Everybody in a city against one thing, for a few days |
+| The Port | `port.php` | `Port*.php` | Ships keep a timetable that is worked out, not stored |
+| The Agency | `hunter.php` | `Hunter*.php` | Fugitives to find by deduction, from level 8 |
+| Clubs | `club.php` | `Club*.php`, `engine/club/` | A player's own nightclub |
+| The Corner | `corner.php` | `Corner*.php`, `engine/corner/` | Boxers to train and match. Fight nights are worked out from the date |
+| The Races | `track.php` | `Track*.php`, `engine/track/` | `track_tick()` runs whatever is due. No result exists before the off |
+| Card rooms | `cardroom.php`, `crosstown.php`, `staff_tables.php` | `Tables*.php`, `Crosstown.php` | Poker for six and a game for two. Staff can see money moving between pairs |
+| Looks | `looks.php`, `booth.php` | `Looks.php`, `Booth.php`, `engine/Person.php`, `Clothes.php`, `Figure.php` | `look_give()` gives a garment, `face_mark()` leaves a mark |
+| Weather | `weather.php` | `Weather*.php` | `weather_at($city)`. The setting `engine_weather` is empty (runs), `off`, or `fog:<until>` |
+| The store | `store.php`, `purchases.php`, `rush.php`, `staff_store.php` | `Store*.php`, `Members.php`, `Codes.php`, `Rush.php` | `patron_extra($userid, 'place')` is how much more of a thing a player may have |
+| Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
+| Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
+| Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |
+
+A few percent here and there add up: when a system pays money, compare it with a day's income in
+`tools/dev/economy.php` first, and let what it adds go through `bonus_provide()`, where the caps are.
+
+Two more rules that were learned the hard way:
+
+- **A clock on the skyline goes first and says nothing.** `ui_scene()` stops at the first system with something to say,
+  so work that must run is added with `array_unshift()` and returns `''`.
+- **A lock carries the name of the database**, or two games on one server hold each other up.

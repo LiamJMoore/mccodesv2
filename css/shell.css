@@ -1,0 +1,125 @@
+@charset "ISO-8859-1";
+/* The parts around every page: the "Go to" box, and the header, tab bar and menu sheet on phones. */
+
+/* ---- Go to (js/shell/palette.js) ---- */
+.goto{width:min(560px,calc(100vw - 24px));max-width:none;max-height:min(560px,76vh);margin:11vh auto auto;padding:0;border:1px solid var(--line2);border-radius:var(--r);background:var(--card);color:var(--ink);box-shadow:0 30px 80px #000;overflow:hidden}
+.goto[open]{display:flex;flex-direction:column}
+.goto::backdrop{background:#000000A6}
+.goto-top{display:flex;align-items:center;gap:10px;padding:0 6px 0 16px;border-bottom:1px solid var(--line);color:var(--mute)}
+.goto input[type=text]{flex:1;min-width:0;height:54px;padding:0;border:0;border-radius:0;background:none;color:var(--ink);font:500 18px var(--body);box-shadow:none;outline:0}
+.goto-top button{min-height:40px;padding:0 12px;background:none;color:var(--mute)!important;font-weight:600}
+.goto-top button:hover{background:var(--card2);color:var(--ink)!important}
+.goto ul{flex:1;margin:0;padding:6px;list-style:none;overflow-y:auto;overscroll-behavior:contain}
+.goto li{scroll-margin:6px}
+.goto li a{display:flex;align-items:center;gap:12px;min-height:42px;padding:6px 12px;border-radius:var(--r2);color:var(--ink)!important;font-weight:500}
+.goto li small{margin-left:auto;color:var(--mute);font-size:13px;text-align:right}
+.goto li em{padding:1px 7px;border-radius:4px;background:var(--acc);color:var(--on-gold);font:600 12px/1.5 var(--body)}
+.goto li mark{background:none;color:var(--acc3)}
+.goto li a:hover{background:var(--card2)}
+.goto li[aria-selected=true] a{background:var(--acc-tint);box-shadow:inset 0 0 0 1px var(--acc2)}
+.goto-foot{margin:0;padding:9px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+
+@media (max-width:900px){
+  /* the header: one line of who and what, and the five bars with their names */
+  .side{padding:7px 12px 8px;border-bottom:1px solid var(--line2)}
+  .player{padding:0;border:0;border-radius:0;background:none;gap:6px 10px}
+  .player-top{gap:9px;min-width:0}
+  .who{flex:1}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .who small{white-space:nowrap}
+  .bell summary{width:40px;height:40px;border-color:transparent;background:none}
+  .bell-n{top:0;right:0}
+  .meters{gap:8px}
+  .meter span{display:block;font:500 11px/1.2 var(--body);white-space:nowrap}
+  .meter i{height:5px;margin-top:2px}
+
+  /* the store's line shrinks to a corner of the skyline, so the page starts higher */
+  .scene{margin-bottom:-74px}
+  .notices{gap:6px}
+  .notice{font-size:13.5px}
+  .n-donate{order:-1;display:flex;align-items:center;gap:.3em;width:auto;min-height:40px;margin:-22px 0 0 auto;padding:4px 12px}
+  .n-donate span{display:none}
+  .notice:not(.n-donate){flex:1 1 100%;background-color:#1D1D21}.notice.n-hosp{background-color:#2B1615}.notice.n-jail{background-color:#2A2010}
+
+  /* the tab bar */
+  .tabbar{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .tabbar a,.tabbar label,.tabbar button{min-height:48px;justify-content:center;gap:3px;padding:4px 0;border-radius:var(--r2)}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;background:none;color:#9A958A!important;font:600 11.5px var(--body)}
+  .tabbar a.on{box-shadow:inset 0 2px var(--acc);border-radius:0}
+  body:has(.nav-toggle:checked) .tabbar label{color:var(--acc3)!important;box-shadow:inset 0 2px var(--acc);border-radius:0}
+  body:has(.nav-toggle:checked) .tabbar a.on{color:#9A958A!important;box-shadow:none}
+
+  /* the menu sheet: the page behind it stays put, and it ends where the tab bar starts */
+  body:has(.nav-toggle:checked){overflow:hidden}
+  .nav-toggle:checked ~ .side-nav{bottom:calc(59px + env(safe-area-inset-bottom));padding:12px 12px 20px;overscroll-behavior:contain;background:var(--bg)}
+  .side-nav .nav-group{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:2px 0 8px}
+  .side-nav .nav-fold{display:block}.nav-fold>summary{min-height:46px;padding:0 11px}
+  .side-nav .nav-group>b{margin:12px 4px 2px;font-size:14px}
+  .side-nav .nav-a{min-height:44px;padding:8px 11px;line-height:1.2}
+  .side-nav .nav-a.on{box-shadow:inset 0 0 0 1px var(--acc2)}
+  .side-nav .find{justify-content:flex-start;min-height:46px;font-size:16px}
+  .side-nav .find kbd{display:none}
+  .goto{margin-top:10px;max-height:calc(100dvh - 20px)}
+  .goto-foot{display:none}
+}
+@media (max-width:340px){.meter span{font-size:10px}.tabbar a,.tabbar label,.tabbar button{font-size:10.500px}}
+@media (prefers-reduced-motion:no-preference) and (max-width:900px){
+  .nav-toggle:checked ~ .side-nav{animation:sheet .16s ease-out}
+  @keyframes sheet{from{transform:translateY(24px);opacity:0}}
+}
+
+/* ---- heat, and the call to run (engine/mods/Heat.php) ---- */
+.wallet{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:start}
+.wallet div:first-child{grid-column:1/-1}      /* a rich player's balance needs the whole line */
+.heat:link,.heat:visited{display:block;min-width:44px;color:var(--ink)}
+.wallet small,.heat small{color:var(--mute);line-height:20px}
+.heat span{display:flex;align-items:center;gap:3px;min-height:25px}
+.heat:hover b{color:var(--acc3)}
+.lamp{flex:none;fill:none;stroke-width:2.6;stroke-linecap:round}
+.lamp .lit{stroke:#F2C14E}.lamp .out{stroke:#4A4A50}
+.lamp .dome{fill:#E0533D}.lamp .foot{fill:#8A857B}
+.lamp.l0 .dome{fill:#4A4A50}
+.chase-call{flex:1 1 100%;display:flex;align-items:center;gap:14px;padding:12px 14px;border:2px solid #E0533D;border-radius:var(--r);background:#241413;color:var(--ink)}
+.chase-call p{flex:1;min-width:0;margin:0;text-align:left}
+.chase-call b{display:block;font:900 24px/1.05 var(--disp)}
+.chase-call .btn{flex:none}
+@media (prefers-reduced-motion:no-preference){
+  .chase-call .dome{animation:beacon .9s steps(1) infinite}
+  @keyframes beacon{50%{fill:#5E8FD8}}
+}
+@media (max-width:900px){
+  .wallet{grid-template-columns:auto auto auto;gap:10px;align-items:center}.wallet div:first-child{grid-column:auto}
+  .heat{min-width:40px;min-height:40px;display:flex!important;align-items:center}
+  .heat .lamp{width:26px;height:23px}
+  .chase-call{gap:10px;padding:10px 12px;background:#241413}
+  .chase-call .lamp{display:none}
+}
+
+/* ---- a street, and what there is to do in it: the streets and the chase (engine/mods/StreetsArt.php) ---- */
+.street-view{position:relative;overflow:hidden;border-radius:var(--r);background:#111}
+.street{display:block;width:100%;height:clamp(190px,34vw,330px)}
+.happens{max-width:68ch}
+.happens h4{margin:0 0 6px;font-size:34px;outline:0}
+.happens p{margin:0;font-size:17px;line-height:1.55}
+.ways{display:grid;gap:8px;margin:0}
+.ways button{display:grid;grid-template-columns:minmax(0,1fr) 74px;align-items:center;gap:14px;width:100%;min-height:58px;padding:9px 14px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2);color:var(--ink)!important;text-align:left;box-shadow:none}
+.ways button:hover:not(:disabled),.ways button:focus-visible{border-color:var(--acc);background:#29261C}
+.ways b{display:block;font:600 16.5px/1.3 var(--body)}
+.ways small{color:var(--mute);font-size:13.5px}
+.ways em{font:900 25px/1 var(--disp);text-align:right;font-variant-numeric:tabular-nums}
+.ways em i{display:block;height:4px;margin-top:5px;border-radius:2px;background:#3B3A3C}
+.ways em i::after{content:"";display:block;width:var(--v);height:100%;border-radius:2px;background:var(--acc)}
+.ways button:disabled{opacity:1;background:none;border-style:dashed;color:var(--mute)!important;cursor:not-allowed}
+.ways button:disabled em{color:var(--mute)}.ways button:disabled em i::after{background:var(--mute)}
+@media (max-width:900px){.happens h4{font-size:29px}.happens p{font-size:16px}.street{height:200px}}
+
+/* a group of the menu folded away under its name */
+.nav-fold{display:block;margin:0}
+.nav-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:38px;padding:0 12px;border-radius:6px;cursor:pointer;list-style:none}
+.nav-fold>summary::-webkit-details-marker{display:none}
+.nav-fold>summary::after{content:'';width:7px;height:7px;margin-right:4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.nav-fold[open]>summary::after{transform:rotate(45deg)}
+.side-nav .nav-fold>summary b{margin:0;font:600 15px var(--body);color:var(--ink)}
+.nav-fold>summary:hover{background:var(--card2)}
+@media (min-width:901px){.nav-fold>div{display:flex;flex-direction:column;gap:2px;margin:0 0 8px 12px;padding-left:4px;border-left:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){.nav-fold>summary::after{transition:none}}

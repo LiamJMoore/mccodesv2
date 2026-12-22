@@ -54,7 +54,7 @@ function profile_card(array $r): string
         $out .= count($earned) > 8 ? "<a href='achievements.php?u={$id}'>all " . count($earned) . '</a>' : '';
         $out .= '</div>';
     }
-    return $out;
+    return $out . (function_exists('saga_profile') ? saga_profile($id) : '');
 }
 
 /** Leave a comment on a profile. Null when left, or why not. Stored as plain text. */
@@ -62,17 +62,28 @@ function profile_comment_add(int $author, int $profile, string $text, ?int $now 
 {
     global $db;
     $now ??= time();
-    $text = trim((string)preg_replace('/\s+/', ' ', $text));
-    if ($text === '' || strlen($text) > MCC_COMMENT_MAX) {
+    $text = text_clean((string)preg_replace('/\s+/', ' ', $text));
+    if ($text === '' || text_length($text) > MCC_COMMENT_MAX) {
         return 'A comment is 1 to ' . MCC_COMMENT_MAX . ' characters.';
     }
     if ($db->value('SELECT `userid` FROM `users` WHERE `userid` = ?', [$profile]) === null) {
         return 'There is no such player.';
     }
-    if ((int)$db->value('SELECT COALESCE(MAX(`at`), 0) FROM `v3_profile_comments` WHERE `author` = ?', [$author]) > $now - MCC_COMMENT_WAIT) {
+    if (talk_ignores($profile, $author)) {
+        return 'They are not taking comments from you.';
+    }
+    // the author's own row is the lock, so the same comment from several logins is left once
+    $left = $db->attempt(function () use ($db, $author, $profile, $now, $text) {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$author]);
+        if ((int)$db->value('SELECT COALESCE(MAX(`at`), 0) FROM `v3_profile_comments` WHERE `author` = ?', [$author]) > $now - MCC_COMMENT_WAIT) {
+            return false;
+        }
+        $db->insert('v3_profile_comments', ['profile' => $profile, 'author' => $author, 'at' => $now, 'text' => $text]);
+        return true;
+    });
+    if (!$left) {
         return 'Wait a minute between comments.';
     }
-    $db->insert('v3_profile_comments', ['profile' => $profile, 'author' => $author, 'at' => $now, 'text' => $text]);
     if ($author !== $profile) {
         event_add($profile, "<a href='viewuser.php?u={$author}'>Someone</a> left a comment on <a href='viewuser.php?u={$profile}'>your profile</a>.");
     }
@@ -98,28 +109,29 @@ function profile_comments(int $profile, int $limit = 15): array
 /** The comments block for the bottom of a profile, handling its own form. */
 function profile_comments_block(int $profile, int $viewer, bool $staff): string
 {
-    $out = '<h4>Comments</h4>';
+    $out = "<h4 id='comments'>Comments</h4>";
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_do'])) {
         if (!verify_csrf_code('profile_comment', in_str('verf', 64, '', $_POST))) {
-            $out .= '<p>That form had expired. Please try again.</p>';
+            $out .= play_expired();
         } elseif ($_POST['profile_do'] === 'add') {
             $why = profile_comment_add($viewer, $profile, in_str('text', 2000, '', $_POST));
-            $out .= $why === null ? '' : '<p>' . e($why) . '</p>';
+            $out .= $why === null ? '' : play_outcome('info', 'Not left', e($why));
         } elseif ($_POST['profile_do'] === 'delete') {
-            profile_comment_delete($viewer, in_int('id', 0, $_POST), $staff);
+            $out .= profile_comment_delete($viewer, in_int('id', 0, $_POST), $staff) ? '' : play_outcome('info', 'Not deleted', 'That comment is gone, or it is not yours to delete.');
         }
     }
     $token = request_csrf_html('profile_comment');
     $list = profile_comments($profile);
+    people_prime(array_column($list, 'author'));
+    $out .= "<form action='viewuser.php?u={$profile}' method='post' class='profile-say' data-play>{$token}<input type='hidden' name='profile_do' value='add' />
+    <input type='text' name='text' maxlength='" . MCC_COMMENT_MAX . "' placeholder='" . ($profile === $viewer ? 'Say something on your own page' : 'Leave a word') . "' aria-label='Your comment' required /> <button type='submit' class='ghost'>Comment</button></form>";
     if (!$list) {
-        $out .= '<p>No comments yet.</p>';
+        $out .= "<p class='quiet'>No comments yet.</p>";
     }
     foreach ($list as $c) {
         $can = $staff || (int)$c['author'] === $viewer || $profile === $viewer;
-        $out .= "<div class='profile-comment'><b><a href='viewuser.php?u={$c['author']}'>" . perk_name((int)$c['author'], (string)$c['username']) . '</a></b> <small>' . notify_ago((int)$c['at']) . '</small>'
-            . ($can ? " <form action='viewuser.php?u={$profile}' method='post' style='display:inline;'>{$token}<input type='hidden' name='profile_do' value='delete' /><input type='hidden' name='id' value='{$c['id']}' /><button type='submit' class='linkish'>delete</button></form>" : '')
-            . '<br />' . e($c['text']) . '</div>';
+        $out .= "<div class='profile-comment'>" . art_face_img((int)$c['author'], 40) . "<div><b><a href='viewuser.php?u={$c['author']}'>" . people_name((int)$c['author'], $c['username']) . '</a></b> <small>' . talk_when((int)$c['at']) . '</small><p>' . text_show($c['text']) . '</p></div>'
+            . ($can ? "<form action='viewuser.php?u={$profile}' method='post' data-play>{$token}<input type='hidden' name='profile_do' value='delete' /><input type='hidden' name='id' value='{$c['id']}' /><button type='submit' class='linkish'>Delete</button></form>" : '') . '</div>';
     }
-    return $out . "<form action='viewuser.php?u={$profile}' method='post'>{$token}<input type='hidden' name='profile_do' value='add' />
-    <input type='text' name='text' maxlength='" . MCC_COMMENT_MAX . "' size='50' aria-label='Your comment' /> <input type='submit' value='Comment' /></form>";
+    return $out;
 }
