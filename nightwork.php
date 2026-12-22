@@ -121,6 +121,7 @@ if ($job !== null && $job['state'] !== 'work') {
 if ($wall > 0) {
     // ---- one name
     $n = nw_name($wall);
+    $n = $n !== null && ($n['state'] === 'gone' || ($n['jobs'] === 0 && $n['userid'] !== $userid && $n['state'] === 'on')) ? null : $n;      // nobody has heard of it, or there is nobody behind it any more
     echo nw_tabs('names', $danger !== null);
     if ($n === null) {
         echo talk_empty('cards', 'Nobody goes by that', "<a href='nightwork.php?v=names'>The names that people do go by</a>") . '</div>';
@@ -223,6 +224,8 @@ if ($wall > 0) {
     echo nw_tabs('', $danger !== null) . "<div class='nw-hero'>" . nw_street('wait') . '<div><h3>Night work</h3><p>There are people in this city who would like other people to have an accident. They do not want to know who you are. They want a name to ask for.</p></div></div>';
     if ((int)$ir['level'] < MCC_NW_LEVEL) {
         echo talk_empty('lock', 'Not yet', 'The broker does not deal with children. Come back at level ' . MCC_NW_LEVEL . ". Until then you can <a href='nightwork.php?v=names'>find out who the others are</a>.");
+    } elseif (nw_staff($userid)) {
+        echo talk_empty('lock', 'Not with your other job', "Whoever looks after the city cannot also hide in it. You can still <a href='nightwork.php?v=names'>find out who the others are</a>.");
     } elseif ($me['name_at'] > time()) {
         echo talk_empty('eye', 'Everybody knows your face', 'You can go by another name in ' . nw_until($me['name_at']) . '. Nobody will connect the two, for a while.');
     } else {

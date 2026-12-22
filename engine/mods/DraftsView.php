@@ -150,9 +150,10 @@ function drafts_ending(array $r, array $d, array $v, bool $mine, int $userid): s
     if ($r['state'] === 'left') {
         return "<div class='v-end'>" . play_outcome('info', 'You walked away', 'What you saw is still on your copy of the plan.') . "<div class='v-go'>{$again}<a class='btn ghost' href='vaults.php'>Back to the board</a></div></div>";
     }
+    $film = $d['state'] === 'out' ? replay_link('draft', (int)$r['no'], 'Make a film') : '';      // it never shows the way through (ReplayDraft.php)
     if ($r['state'] !== 'out') {
         $tip = $t < 12 ? 'Next time, stand in the door for a while and count their steps.' : ($v['loot'] ? 'You had it in your hands. ' : '') . 'What you saw of their rounds is on your copy of the plan now.';
-        return "<div class='v-end'>" . play_outcome('lose', 'Caught at ' . draft_square($v['at']), "After {$t} turns. {$tip}") . "<div class='v-go'>{$again}<a class='btn ghost' href='" . ($mine && $d['state'] === 'draft' ? "vaults.php?edit={$id}'>Back to the table" : "vaults.php?job={$id}'>Leave it") . '</a></div></div>';
+        return "<div class='v-end'>" . play_outcome('lose', 'Caught at ' . draft_square($v['at']), "After {$t} turns. {$tip}") . "<div class='v-go'>{$again}<a class='btn ghost' href='" . ($mine && $d['state'] === 'draft' ? "vaults.php?edit={$id}'>Back to the table" : "vaults.php?job={$id}'>Leave it") . "</a>{$film}</div></div>";
     }
     $say = "{$t} turns, " . drafts_secs((int)$r['secs']) . ($v['nerve'] ? ', and nobody ever knew.' : ', and seen once.');
     $title = isset($news['first']) ? 'The first ever to do it' : (isset($news['moves']) ? 'Out, and nobody has done it in fewer' : (isset($news['secs']) ? 'Out, and nobody has been quicker' : 'Out, clean away'));
@@ -161,7 +162,7 @@ function drafts_ending(array $r, array $d, array $v, bool $mine, int $userid): s
     if ($mine && $d['state'] === 'draft') {
         return $out . "<p>So it can be done, and you have done it. It can go up.</p><div class='v-go'><a class='btn big' href='vaults.php?edit={$id}'>Back to the table</a></div></div>";
     }
-    return $out . ($mine || $d['state'] !== 'out' ? '' : drafts_rating($id, (int)drafts_mark($id, $userid)['stars'])) . "<div class='v-go'><a class='btn big' href='vaults.php?job={$id}'>See how others did</a>{$again}</div></div>";
+    return $out . ($mine || $d['state'] !== 'out' ? '' : drafts_rating($id, (int)drafts_mark($id, $userid)['stars'])) . "<div class='v-go'><a class='btn big' href='vaults.php?job={$id}'>See how others did</a>{$again}{$film}</div></div>";
 }
 
 /** What a player has on a job. */

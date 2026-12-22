@@ -232,12 +232,12 @@ function nw_end_view(array $j, array $name, array $t): string
     [$title, $words] = match ($j['state']) {
         'done' => ['It is done', "{$t['name']} will be found at the kerb in the morning, holding " . MCC_NW_MARKS[$name['mark']][0] . '.'],
         'spared' => ['You let them go', "{$t['name']} runs without a hat. You say it is done, and are paid for the trouble of saying it. In two days there will be an envelope, or there will be talk."],
-        default => (($j['bout']['state'] ?? '') === 'late' ? ['Somebody has called a constable', 'It took too long. You are over a wall before the whistle stops.'] : ['It went badly', 'You wake up in a ward, under a name that is not yours either.']),
+        default => (($j['bout']['state'] ?? '') === 'late' ? ['Somebody has called a constable', 'It took too long. You are over a wall before the whistle stops.'] : ['It went badly', 'A doctor over a fish shop sews you up and asks for cash. The hospital keeps a list, and people read it.']),
     };
     $left = (int)($j['study']['left'] ?? 0);
     $figure = $j['state'] === 'lost' ? '' : ($j['state'] === 'done' ? "<g transform='translate(706 178) scale(.9)'>" . strtr((string)preg_replace(["/^<svg[^>]*>/", '~</svg>$~'], '', fight_drawn(nw_colours_of($j), '', '')), ["class='whole'" => "transform='translate(40 -6) rotate(-90 62 186)'"]) . '</g>' : '');
     return "<section class='nw-end'>" . str_replace("viewBox='0 0 1200 420'", "viewBox='610 0 570 420'", nw_street('kerb', $name['mark'], $figure)) . "<div><h3>{$title}</h3><p>{$words}</p><ul>" . ($j['study']['paid'] > 0 ? "<li><b class='good'>" . money_formatter((int)$j['study']['paid']) . '</b> in the envelope</li>' : '')
-        . '<li>' . ($left === 0 ? 'You left nothing that anybody could use.' : 'You left <b>' . ($left === 1 ? 'one thing' : ['', '', 'two things', 'three things'][$left]) . '</b> besides the card.') . '</li><li>You can work again in ' . nw_until($j['ended'] + MCC_NW_REST) . '.</li></ul><p class="nw-row"><a class="btn" href="nightwork.php">Go home the long way</a> '
+        . (($j['study']['bill'] ?? 0) > 0 ? '<li><b>' . money_formatter((int)$j['study']['bill']) . '</b> to the doctor</li>' : '') . '<li>' . ($left === 0 ? 'You left nothing that anybody could use.' : 'You left <b>' . ($left === 1 ? 'one thing' : ['', '', 'two things', 'three things'][$left]) . '</b> besides the card.') . '</li><li>You can work again in ' . nw_until($j['ended'] + ($j['state'] === 'lost' ? MCC_NW_REST_LOST : MCC_NW_REST)) . '.</li></ul><p class="nw-row"><a class="btn" href="nightwork.php">Go home the long way</a> '
         . (in_array($j['bout']['state'] ?? '', ['won', 'lost'], true) ? replay_link('job', $j['id']) : '') . '</p></div></section>';
 }
 
@@ -300,8 +300,10 @@ function nw_unmasked(array $n, array $who): string
     if ($it === null) {
         return '';
     }
-    $by = (string)fight_name($n['out_by']);
-    return "<section class='nw-out'><div class='nw-turn-card'><div class='front'>" . nw_card($n['name'], $n['card'], $n['mark']) . "</div><div class='back'>" . person_svg($it['look'], 'out') . "</div></div><div><p>" . e($n['name']) . " was</p><h3>" . e(resident_plain($it['name'])) . '</h3><p>' . (str_contains($it['name'], MCC_RESIDENT_MARK) ? 'A resident. ' : '') . 'Said by <a href="viewuser.php?u=' . $n['out_by'] . '">' . e($by) . '</a> on ' . date('j F', $n['out_at']) . ', in front of everybody. The name will not be used again.</p></div></section>';
+    global $db;
+    $by = $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$n['out_by']]);
+    $by = $by === null ? 'somebody who has left town' : '<a href="viewuser.php?u=' . $n['out_by'] . '">' . e((string)$by) . '</a>';
+    return "<section class='nw-out'><div class='nw-turn-card'><div class='front'>" . nw_card($n['name'], $n['card'], $n['mark']) . "</div><div class='back'>" . person_svg($it['look'], 'out') . "</div></div><div><p>" . e($n['name']) . " was</p><h3>" . e(resident_plain($it['name'])) . '</h3><p>' . (str_contains($it['name'], MCC_RESIDENT_MARK) ? 'A resident. ' : '') . 'Said by ' . $by . ' on ' . date('j F', $n['out_at']) . ', in front of everybody. The name will not be used again.</p></div></section>';
 }
 
 // a film of a job, with the working name on it and nobody's own

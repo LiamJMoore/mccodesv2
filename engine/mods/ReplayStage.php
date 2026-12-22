@@ -130,7 +130,7 @@ function replay_stage_fight(array $film): string
     $bar = fn (string $side, int $x, array $c): string => "<g class='bar b-{$side}'><path d='M{$x} 62h460v12h-460z' fill='#000' opacity='.6'/><rect class='was' x='{$x}' y='62' width='" . ($side === $lost ? 120 : 300) . "' height='12' fill='#EF6A62'/><rect class='has' x='" . ($side === 'd' ? $x + ($lost === 'd' ? 460 : 180) : $x) . "' y='62' width='" . ($side === $lost ? 0 : 280) . "' height='12' fill='#F1EDE2'/>"
         . replay_words($side === 'a' ? $x : $x + 460, 50, 34, '#F1EDE2', replay_named($c), $side === 'a' ? '' : " text-anchor='end'") . '</g>';
     return "<g class='cam'>" . replay_place(replay_seed($film)) . "<g class='fd' transform='translate(906 156) scale(-2.15 2.15)'>" . replay_man($film['cast'][1]['look'], $arm('d'), $lost === 'd' ? 'reel' : $last, 'man') . "</g><g class='fa' transform='translate(294 156) scale(2.15)'>" . replay_man($film['cast'][0]['look'], $arm('a'), $lost === 'a' ? 'reel' : $last, 'man') . '</g>'
-        . "<g class='hit' transform='translate(" . ($lost === 'd' ? 768 : 432) . " 318)'>" . replay_burst(0, 0, 50) . '</g></g>' . $bar('a', 60, $film['cast'][0]) . $bar('d', 680, $film['cast'][1]);
+        . "<g class='hit' transform='translate(" . ($lost === 'd' ? 768 : 432) . " 318)'>" . replay_burst(0, 0, 50) . "</g></g><path d='M0 0H1200V92H0z' fill='#0B0B0D' opacity='.78'/>" . $bar('a', 60, $film['cast'][0]) . $bar('d', 680, $film['cast'][1]);
 }
 
 /** One blow, in the third person. */
@@ -281,8 +281,9 @@ replay_offer('score', [
         $people = $names = $who = [];
         foreach ($crew as $slot => $m) {
             $who[$slot] = count($people);
-            $names[$m['name']] ??= '{' . count($people) . '}';
-            $people[] = $m['userid'] > 0 ? ['u' => $m['userid']] : ['name' => $m['name']];
+            $then = (string)($n['men'][$slot]['name'] ?? '');                       // the log was written with the names of that night, whatever they are called now
+            $names[$then !== '' ? $then : $m['name']] ??= '{' . count($people) . '}';
+            $people[] = $m['userid'] > 0 ? ['u' => $m['userid'], 'was' => array_filter([$then])] : ['name' => $m['name']];
         }
         uksort($names, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
         $swap = '/(?<![A-Za-z0-9_])(' . implode('|', array_map(fn (string|int $x): string => preg_quote((string)$x, '/'), array_keys($names))) . ')(?![A-Za-z0-9_])/';
