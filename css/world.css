@@ -1,0 +1,32 @@
+@charset "ISO-8859-1";
+/* The shared city: pieces that show on the dashboard as well as on their own pages (posters, happenings, the short Wire). */
+.mw-poster{display:block;width:100%;height:auto}
+.mw-poster text{font-family:var(--disp);font-weight:900}
+.mw-health{height:22px;border-radius:4px;background:#2E2E33;overflow:hidden}
+.mw-health i{display:block;height:100%;width:var(--v,0%);background:#C8413A;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.mw-left{display:flex;align-items:baseline;gap:6px;margin:6px 0 0!important;color:var(--mute)}
+.mw-left b,.mw-left em{font:900 24px/1 var(--disp);color:var(--ink);font-variant-numeric:tabular-nums}
+.mw-left em{margin-left:auto}
+.mw-home{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:start}
+.mw-home .mw-health{height:12px}.mw-home .mw-left{font-size:13px}
+.mw-home .mw-left b,.mw-home .mw-left em{font-size:19px}
+.mw-home .mw-go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}.mw-go .btn{white-space:nowrap}
+
+.hap{border:1px solid var(--line);border-radius:var(--r);background:var(--card2);overflow:hidden}
+.hap.on{border-color:#6F5320}
+.hap-now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:16px 18px;background:#241C0C}
+.hap-now>.ic{color:var(--acc);margin-top:2px}
+.hap h4{margin:0;font-size:26px}.hap p{margin:2px 0 0}
+.hap-rules{list-style:none;margin:8px 0 0;padding:0;font-weight:600;color:var(--acc3)}
+.hap-clock{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hap-clock b{display:block;font:900 26px/1 var(--disp)}
+.hap-clock small,.hap-next small{color:var(--mute)}
+.hap-next{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 18px}
+.hap-next .ic{margin-top:4px;color:var(--mute)}
+.hap-next small{display:block}.hap-next .hap-clock{font-weight:600}
+.scene-where small a{color:var(--acc3)!important;font-weight:600}
+
+.wire-home h4{margin-top:0}
+.wire a{font-weight:600}
+@media (prefers-reduced-motion:no-preference){.wire li.fresh{animation:wire-in .5s ease-out}}
+@keyframes wire-in{from{opacity:0;transform:translateY(-10px);background:#3A2F12}}

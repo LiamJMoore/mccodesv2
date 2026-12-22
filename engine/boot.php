@@ -120,6 +120,9 @@ if (($set['engine_lotto_day'] ?? '') !== date('Y-m-d')) {
 if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
     dash_snapshot();           // the first page load of the day records the game's totals for the staff dashboard
 }
+if (time() >= (int)($set['engine_city_due'] ?? 0)) {
+    city_tick();               // the Most Wanted and the city's happenings: whatever is due
+}
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {

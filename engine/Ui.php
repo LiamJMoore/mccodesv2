@@ -113,7 +113,7 @@ function ui_file(string $path): string
 function ui_css(): string
 {
     $out = '';
-    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/world.css', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
         if (is_file(dirname(__DIR__) . '/' . $f)) {
             $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
         }

@@ -34,7 +34,9 @@ def run(name, command, port, a, base):
     shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "config.php", "__pycache__", ".smoke-server.log"))
     client = shutil.which("mariadb") or shutil.which("mysql")
     steps = [[client, "-h", a.host, "-u", a.user, f"-p{a.password}", "-e", f"CREATE DATABASE IF NOT EXISTS `{db}`"],
-             ["php", "tools/dev/setup.php", f"--host={a.host}", f"--user={a.user}", f"--pass={a.password}", f"--db={db}", "--force"], command]
+             ["php", "tools/dev/setup.php", f"--host={a.host}", f"--user={a.user}", f"--pass={a.password}", f"--db={db}", "--force"],
+             # no happening may be on while checks compare exact sums; tests/v4/world.py sets the ones it needs
+             [client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-e", "INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_happening', 'off', 'string')"], command]
     env = dict(os.environ, MCC_TEST_PORT=str(port))
     said = ""
     for step in steps:
