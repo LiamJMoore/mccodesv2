@@ -150,7 +150,7 @@ function city_places(array $ir): array
         ]],
         'square' => ['Courthouse Square', [
             'cityhall.php' => ['hall', 'City Hall', 'Vote for the Don, or stand yourself.', 'fortress'],
-            'court.php' => ['hall', 'The Court', 'Your case, your lawyer, your jury.', 'fortress'],
+            'court.php' => ['hall', 'The Courts', 'Your case, the list, and a seat on the jury.', 'fortress'],
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
             'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
