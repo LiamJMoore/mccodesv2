@@ -20,7 +20,7 @@ if (($_GET['k'] ?? '') === 'face') {
     echo art_face($id);
     exit;
 }
-$city = art_city($id, $phase);
+$city = art_city($id, $phase, is_string($_GET['m'] ?? null) ? $_GET['m'] : '');
 $mark = $_GET['w'] ?? '';                                   // the great works that stand there, as works_mark() writes them
 if (is_string($mark) && preg_match('/^[a-z0-4-]{5,60}$/', $mark)) {
     require __DIR__ . '/engine/WorksArt.php';

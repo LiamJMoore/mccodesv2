@@ -440,8 +440,9 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         }
         foreach (array_keys(MCC_SLOTS) as $slot) {
             if ((int)$me[$slot] > 0) {
+                $kept = arms_clear_slot($userid, $slot);             // a piece with papers goes back in the bag as itself
                 $db->exec("UPDATE `users` SET `{$slot}` = 0 WHERE `userid` = ?", [$userid]);
-                item_add($userid, (int)$me[$slot], 1);
+                $kept || item_add($userid, (int)$me[$slot], 1);
             }
         }
         $stats = ['strength' => 10, 'agility' => 10, 'guard' => 10, 'labour' => 10, 'IQ' => 10];

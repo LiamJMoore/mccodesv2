@@ -17,10 +17,10 @@ declare(strict_types=1);
  * to staff_table(). Put e() round anything a player typed before it goes in a cell.
  */
 
-/** The heading of a staff page, with the way back to the panel. $title and $lede are plain text. */
+/** The heading of a staff page. $title and $lede are plain text. */
 function staff_page_head(string $title, string $lede = ''): string
 {
-    return "<nav class='staff-crumb'><a href='staff.php'>Staff panel</a></nav><h3>" . e($title) . '</h3>' . ($lede !== '' ? "<p class='lede'>" . e($lede) . '</p>' : '');
+    return "<h3>" . e($title) . '</h3>' . ($lede !== '' ? "<p class='lede'>" . e($lede) . '</p>' : '');
 }
 
 /**
@@ -82,7 +82,7 @@ function staff_done(string $message, string $back_href = ''): string
 /** It did not happen, and why. $message is plain text. */
 function staff_error(string $message, string $back_href = ''): string
 {
-    return play_outcome('info', 'Nothing changed', e($message) . ($back_href !== '' ? " <a href='" . e($back_href) . "'>Go back</a>" : ''));
+    return play_outcome('info', $message === ($GLOBALS['mcc_staff_asked'] ?? null) ? 'Sent to somebody higher' : 'Nothing changed', e($message) . ($back_href !== '' ? " <a href='" . e($back_href) . "'>Go back</a>" : ''));
 }
 
 /** A table. $headers are plain text; $rows is a list of lists of cells that are ALREADY SAFE HTML. On a phone each row becomes a block. */
@@ -164,16 +164,20 @@ function staff_can(string|array $permission): bool
 }
 
 /**
- * Whether this member of staff may act on another account (edit it, delete it, ban it). Nobody but an administrator may
- * act on an account that holds a permission they do not hold themselves, so a moderator cannot touch an administrator.
+ * Whether this member of staff may act on another account (edit it, delete it, ban it). An administrator may act on any. Nobody else may
+ * act on their own, on somebody who stands level with them or higher, or on somebody who holds a permission they do not hold.
  */
 function staff_may_touch(int $target): bool
 {
     global $userid;
-    if ($target === (int)$userid) {
+    if (staff_can('administrator')) {
         return true;
     }
-    return !array_diff_key(staff_permissions($target), staff_permissions((int)$userid));
+    if ($target === (int)$userid) {
+        return false;
+    }
+    $place = staff_place($target);
+    return $place === 0 || ($place < staff_place((int)$userid) && !array_diff_key(staff_permissions($target), staff_permissions((int)$userid)));
 }
 
 /** Write to the staff log. $text is plain text: it is made safe and cut to fit here. */
@@ -286,110 +290,157 @@ function staff_pages(string $href, int $total, int $per, int $st): string
 
 const MCC_PUNISH_MAX_DAYS = 36500;
 
-/** Put a player in federal jail, or ban them from mail or the forums. Null when it is done, otherwise why it was not. */
+/** Put a player in federal jail, or ban them from mail or the forums. Null when it is done, otherwise why it was not (engine/mods/StaffDesk.php). */
 function staff_punish(string $kind, ?array $target, int $days, string $reason): ?string
 {
-    global $db, $userid;
-    $reason = trim(strip_tags($reason));
-    if ($target === null) {
-        return 'There is no such player.';
-    }
-    if ($days < 1 || $days > MCC_PUNISH_MAX_DAYS || $reason === '') {
-        return 'Give a number of days and a reason.';
-    }
-    $id = (int)$target['userid'];
-    if ($id === (int)$userid) {
-        return 'You cannot do that to yourself.';
-    }
-    if (check_access('administrator', $id) || !staff_may_touch($id)) {
-        return 'That player holds a staff role above yours, or is an administrator. Take the role away first.';
-    }
-    return $db->transaction(function () use ($db, $kind, $id, $target, $days, $reason, $userid): ?string {
-        if ($kind === 'fed') {
-            if ($db->exec('UPDATE `users` SET `fedjail` = 1 WHERE `userid` = ? AND `fedjail` = 0', [$id]) !== 1) {
-                return 'That player is already in federal jail. Edit the sentence instead.';
+    return staff_do($kind, $target, $days, $reason);
+}
+
+/* ---- the eight areas: the rail beside every staff page, the tabs at the top of each, and the search box ---- */
+
+/**
+ * Area => [icon, [[address, words, permission (or a list, any of which will do; '' is every member of staff), words the search
+ * box also finds it by, other pages that count as this one], ...]]. Making, changing and deleting are buttons on the page of the
+ * thing itself, so they are not here; the search box finds them all the same.
+ */
+const MCC_STAFF_MENU = [
+    'Today' => ['home', [['staff.php', 'Today', '', 'home desk front panel notepad switchboard maintenance close open sign-ups double exp bonus happening']]],
+    'Players' => ['users', [['staff_player.php', 'Find a player', '', 'edit credit jail mute ban inventory force logout notes warn account file', 'staff_users.php?action=edituser staff_users.php?action=edituserform staff_users.php?action=editusersub staff_users.php?action=creditform staff_users.php?action=creditsub staff_users.php?action=forcelogout staff_users.php?action=deluser staff_users.php?action=invbeg staff_users.php?action=invuser staff_users.php?action=deleinv staff_items.php?action=giveitem'],
+        ['staff_punit.php?action=under', 'Punished now', 'manage_punishments', 'jail unjail lift pardon mail ban forum ban mute sentence', 'staff_punit.php'], ['staff_accounts.php', 'Shared accounts', 'manage_punishments', 'multi alt same person device address'], ['staff_punit.php?action=ipform', 'Address search', 'manage_punishments', 'ip', 'staff_punit.php?action=ipsub staff_punit.php?action=massjailip'],
+        ['staff_users.php?action=newuser', 'New account', 'manage_users', 'create npc', 'staff_users.php?action=newusersub'], ['staff_legacy.php', 'Families and great works', 'manage_users', 'heir retire undo bridge refund building']]],
+    'Reports' => ['alert', [['staff_queue.php', 'Everything waiting', '', 'queue reports cases appeals requests approve', 'staff_users.php?action=reportsview staff_users.php?action=repclear'], ['staff_tickets.php', 'Tickets', '', 'support help'], ['staff_replies.php', 'Saved replies', '', 'canned answers']]],
+    'World' => ['compass', [['staff_items.php?action=edititem', 'Items', 'manage_items', 'weapon armour new delete type', 'staff_items.php'], ['staff_shops.php?action=editshop', 'Shops', 'manage_shops', 'stock', 'staff_shops.php'], ['staff_crimes.php?action=editcrime', 'Crimes', 'manage_crimes', 'group reorder', 'staff_crimes.php'], ['staff_jobs.php?action=jobedit', 'Jobs', 'manage_jobs', 'rank', 'staff_jobs.php'],
+        ['staff_houses.php?action=edithouse', 'Houses', 'manage_houses', 'estate', 'staff_houses.php'], ['staff_cities.php?action=editcity', 'Cities', 'manage_cities', 'travel', 'staff_cities.php'], ['staff_courses.php?action=editcourse', 'Courses', 'manage_courses', 'school education', 'staff_courses.php'],
+        ['staff_battletent.php?action=editbot', 'Fighters', 'manage_challenge_bots', 'battle tent challenge bot', 'staff_battletent.php'], ['staff_crafting.php', 'Recipes', 'manage_items', 'crafting workshop'], ['staff_gangs.php?action=gedit', 'Gangs', 'manage_gangs', 'war credit record', 'staff_gangs.php'], ['staff_forums.php?action=editforum', 'Forums', 'manage_forums', '', 'staff_forums.php'],
+        ['staff_world.php', 'Ready-made city', 'administrator', 'install content']]],
+    'Economy' => ['chart', [['staff_dashboard.php', 'How it is doing', '', 'dashboard figures statistics chart'], ['staff_ledger.php', 'Ledger', ['administrator', 'manage_users'], 'money history'], ['staff_logs.php?action=cashlogs', 'Transfers', 'view_logs', 'cash crystals bank items sent attacks', 'staff_logs.php'], ['staff_users.php?action=masscredit', 'Pay everybody', 'credit_all_users', 'mass payment', 'staff_users.php?action=masscreditsub'],
+        ['staff_special.php?action=givedpform', 'Donator packs', 'manage_donator_packs', 'give', 'staff_special.php?action=givedpsub']]],
+    'Staff' => ['shield', [['staff_roles.php', 'The ladder', ['manage_roles', 'manage_staff'], 'ranks roles permissions limits grant revoke promote tag colour', 'staff_roles.php'], ['staff_team.php', 'The team', '', 'duty hours cases decisions counts lounge'], ['staff_apply.php', 'Applications', '', 'hire apply vote'], ['staff_benefits.php', 'Benefits', 'administrator', 'wage badge tag keepsake month lounge'],
+        ['staff_logs.php?action=stafflogs', 'What staff did', 'view_logs', 'history log undo'], ['staff_names.php', 'Borrowed names', 'administrator', 'reserved impersonate']]],
+    'Messages' => ['mail', [['staff.php?action=announce', 'Announce', 'administrator', 'announcement'], ['staff_special.php?action=massmailer', 'Mail everybody', 'mass_mail', 'mass mail'], ['staff_special.php?action=editnews', 'Newspaper', 'edit_newspaper', '', 'staff_special.php?action=subnews'], ['staff_polls.php?action=spoll', 'Polls', 'manage_polls', 'vote', 'staff_polls.php'], ['staff_contests.php', 'Contests', 'manage_contests', 'prize'],
+        ['staff_logs.php?action=maillogs', 'Read mail', 'view_logs', 'mail log']]],
+    'Settings' => ['gear', [['staff.php?action=basicset', 'Every setting', 'administrator', 'name paypal registration'], ['staff_look.php', 'Look of the game', 'administrator', 'colour logo'], ['staff_health.php', 'Health', 'administrator', 'server backup'], ['staff.php?action=fire-cron', 'Timed jobs', 'administrator', 'cron run'], ['staff_logs.php?action=cron-fails', 'Failed jobs', 'view_logs', 'cron']]],
+];
+
+/** The areas this member of staff can use, each with only the pages they can use: area => [[address, words], ...]. */
+function staff_menu(): array
+{
+    return once('staff_menu', function (): array {
+        $out = [];
+        foreach (MCC_STAFF_MENU as $area => [, $links]) {
+            foreach ($links as $l) {
+                if ($l[2] === '' || staff_can($l[2])) {
+                    $out[$area][] = [$l[0], $l[1]];
+                }
             }
-            $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
-            $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => (int)$userid, 'fed_reason' => $reason]);
-            $db->insert('jaillogs', ['jaJAILER' => (int)$userid, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
-            staff_log("Fedded {$target['username']} [{$id}] for {$days} days, reason: {$reason}");
-            return null;
         }
-        [$col, $why, $name] = $kind === 'mail' ? ['mailban', 'mb_reason', 'mail'] : ['forumban', 'fb_reason', 'the forums'];
-        if ($db->exec("UPDATE `users` SET `{$col}` = ?, `{$why}` = ? WHERE `userid` = ?", [$days, substr($reason, 0, 255), $id]) !== 1) {
-            return 'That player already has exactly that ban.';
-        }
-        event_add($id, "You were banned from {$name} for {$days} day(s) for the following reason: " . e($reason));
-        staff_log(($kind === 'mail' ? 'Mail' : 'Forum') . " banned {$target['username']} [{$id}] for {$days} days, reason: {$reason}");
-        return null;
+        return $out;
     });
 }
 
-/* ---- the staff menu: the side of every staff page, and the index on staff.php ---- */
-
-/** Group => [address, words, permission (or a list, any of which will do; '' is every member of staff)]. */
-const MCC_STAFF_MENU = [
-    'General' => [['staff.php', 'Staff panel', ''], ['staff_dashboard.php', 'Dashboard', ''], ['staff_ledger.php', 'Ledger', ['administrator', 'manage_users']], ['staff_tickets.php', 'Support tickets', ''],
-        ['staff.php?action=basicset', 'Settings', 'administrator'], ['staff.php?action=announce', 'Announce', 'administrator'], ['staff.php?action=fire-cron', 'Run a timed job', 'administrator'], ['staff_world.php', 'Ready-made city', 'administrator'], ['staff_look.php', 'Look of the game', 'administrator'],
-        ['staff_health.php', 'Health', 'administrator']],
-    'Players' => [['staff_users.php?action=edituser', 'Edit', 'manage_users'], ['staff_users.php?action=newuser', 'New', 'manage_users'], ['staff_users.php?action=deluser', 'Delete', 'manage_users'],
-        ['staff_users.php?action=forcelogout', 'Force logout', 'manage_users'], ['staff_users.php?action=invbeg', 'Inventory', 'view_user_inventory'], ['staff_users.php?action=creditform', 'Credit', 'credit_user'],
-        ['staff_users.php?action=masscredit', 'Mass payment', 'credit_all_users'], ['staff_users.php?action=reportsview', 'Reports', 'manage_player_reports'], ['staff_legacy.php', 'Families and great works', 'manage_users']],
-    'Punishments' => [['staff_punit.php?action=fedform', 'Jail', 'manage_punishments'], ['staff_punit.php?action=fedeform', 'Edit a sentence', 'manage_punishments'], ['staff_punit.php?action=unfedform', 'Unjail', 'manage_punishments'],
-        ['staff_punit.php?action=mailform', 'Mail ban', 'manage_punishments'], ['staff_punit.php?action=unmailform', 'Lift mail ban', 'manage_punishments'], ['staff_punit.php?action=forumform', 'Forum ban', 'manage_punishments'],
-        ['staff_punit.php?action=unforumform', 'Lift forum ban', 'manage_punishments'], ['staff_punit.php?action=ipform', 'IP search', 'manage_punishments'], ['staff_accounts.php', 'Shared accounts', 'manage_punishments']],
-    'Staff roles' => [['staff_roles.php', 'Roles', 'manage_roles'], ['staff_roles.php?action=add', 'New role', 'manage_roles'], ['staff_roles.php?action=grant', 'Grant', 'manage_staff'], ['staff_roles.php?action=revoke', 'Revoke', 'manage_staff']],
-    'Logs' => [['staff_logs.php?action=stafflogs', 'Staff', 'view_logs'], ['staff_logs.php?action=atklogs', 'Attacks', 'view_logs'], ['staff_logs.php?action=cashlogs', 'Cash', 'view_logs'], ['staff_logs.php?action=cryslogs', 'Crystals', 'view_logs'],
-        ['staff_logs.php?action=banklogs', 'Bank', 'view_logs'], ['staff_logs.php?action=itmlogs', 'Items', 'view_logs'], ['staff_logs.php?action=maillogs', 'Mail', 'view_logs'], ['staff_logs.php?action=cron-fails', 'Failed jobs', 'view_logs']],
-    'Messages' => [['staff_special.php?action=massmailer', 'Mass mail', 'mass_mail'], ['staff_special.php?action=editnews', 'Newspaper', 'edit_newspaper'], ['staff_special.php?action=givedpform', 'Give a donator pack', 'manage_donator_packs'],
-        ['staff_polls.php?action=spoll', 'Start a poll', 'manage_polls'], ['staff_polls.php?action=endpoll', 'End a poll', 'manage_polls'], ['staff_contests.php', 'Contests', 'manage_contests']],
-    'Gangs' => [['staff_gangs.php?action=gedit', 'Edit', 'manage_gangs'], ['staff_gangs.php?action=grecord', 'Record', 'manage_gangs'], ['staff_gangs.php?action=gcredit', 'Credit', 'manage_gangs'], ['staff_gangs.php?action=gwar', 'Wars', 'manage_gangs']],
-    'Forums' => [['staff_forums.php?action=addforum', 'New', 'manage_forums'], ['staff_forums.php?action=editforum', 'Edit', 'manage_forums'], ['staff_forums.php?action=delforum', 'Delete', 'manage_forums']],
-    'Items' => [['staff_items.php?action=newitem', 'New', 'manage_items'], ['staff_items.php?action=edititem', 'Edit', 'manage_items'], ['staff_items.php?action=killitem', 'Delete', 'manage_items'],
-        ['staff_items.php?action=newitemtype', 'New type', 'manage_items'], ['staff_crafting.php', 'Recipes', 'manage_items'], ['staff_items.php?action=giveitem', 'Give to a player', ['manage_items', 'credit_item']]],
-    'Shops' => [['staff_shops.php?action=newshop', 'New', 'manage_shops'], ['staff_shops.php?action=newstock', 'Add stock', 'manage_shops'], ['staff_shops.php?action=delshop', 'Delete', 'manage_shops']],
-    'Jobs' => [['staff_jobs.php?action=newjob', 'New', 'manage_jobs'], ['staff_jobs.php?action=jobedit', 'Edit', 'manage_jobs'], ['staff_jobs.php?action=jobdele', 'Delete', 'manage_jobs'],
-        ['staff_jobs.php?action=newjobrank', 'New rank', 'manage_jobs'], ['staff_jobs.php?action=jobrankedit', 'Edit rank', 'manage_jobs'], ['staff_jobs.php?action=jobrankdele', 'Delete rank', 'manage_jobs']],
-    'Houses' => [['staff_houses.php?action=addhouse', 'New', 'manage_houses'], ['staff_houses.php?action=edithouse', 'Edit', 'manage_houses'], ['staff_houses.php?action=delhouse', 'Delete', 'manage_houses']],
-    'Cities' => [['staff_cities.php?action=addcity', 'New', 'manage_cities'], ['staff_cities.php?action=editcity', 'Edit', 'manage_cities'], ['staff_cities.php?action=delcity', 'Delete', 'manage_cities']],
-    'Courses' => [['staff_courses.php?action=addcourse', 'New', 'manage_courses'], ['staff_courses.php?action=editcourse', 'Edit', 'manage_courses'], ['staff_courses.php?action=delcourse', 'Delete', 'manage_courses']],
-    'Crimes' => [['staff_crimes.php?action=newcrime', 'New', 'manage_crimes'], ['staff_crimes.php?action=editcrime', 'Edit', 'manage_crimes'], ['staff_crimes.php?action=delcrime', 'Delete', 'manage_crimes'],
-        ['staff_crimes.php?action=newcrimegroup', 'New group', 'manage_crimes'], ['staff_crimes.php?action=editcrimegroup', 'Edit group', 'manage_crimes'], ['staff_crimes.php?action=delcrimegroup', 'Delete group', 'manage_crimes'],
-        ['staff_crimes.php?action=reorder', 'Reorder groups', 'manage_crimes']],
-    'Battle tent' => [['staff_battletent.php?action=addbot', 'Add a bot', 'manage_challenge_bots'], ['staff_battletent.php?action=editbot', 'Edit a bot', 'manage_challenge_bots'], ['staff_battletent.php?action=delbot', 'Remove a bot', 'manage_challenge_bots']],
-];
-
-/** The groups this member of staff can use, each with only the links they can use: group => [[address, words], ...]. */
-function staff_menu(): array
+/** Where we are: [area, address of the tab]. The page and its ?action= pick it; a page on its own stands for all its actions. */
+function staff_where(): array
 {
-    $out = [];
-    foreach (MCC_STAFF_MENU as $group => $links) {
-        foreach ($links as [$href, $words, $permission]) {
-            if ($permission === '' || staff_can($permission)) {
-                $out[$group][] = [$href, $words];
+    return once('staff_where', function (): array {
+        $here = ui_here();
+        $action = is_string($_GET['action'] ?? null) ? $_GET['action'] : '';
+        $full = $action === '' ? $here : "{$here}?action={$action}";
+        $loose = null;
+        foreach (MCC_STAFF_MENU as $area => [, $links]) {
+            foreach ($links as $l) {
+                $also = array_filter(explode(' ', $l[4] ?? ''));
+                if ($l[0] === $full || in_array($full, $also, true)) {
+                    return [$area, $l[0]];
+                }
+                if ($loose === null && (in_array($here, $also, true) || strtok($l[0], '?') === $here)) {
+                    $loose = [$area, $l[0]];
+                }
             }
         }
+        return $loose ?? [['jailuser.php' => 'Players', 'mailban.php' => 'Players', 'staffnotes.php' => 'Players', 'staff_lounge.php' => ''][$here] ?? 'Today', ''];
+    });
+}
+
+/** How many things wait in each area: area => number. */
+function staff_badges(): array
+{
+    $w = staff_waiting();
+    $mine = staff_can('manage_staff') ? $w['apply'] : 0;               // whoever decides on them has them on the desk; the rest only vote
+    return ['Reports' => $w['report'] + $w['ticket'] + $w['ask'] + $w['appeal'] + $mine, 'Staff' => $w['apply'] - $mine];
+}
+
+/** The rail: the eight areas, and the way back to the game. */
+function staff_side(): string
+{
+    [$now] = staff_where();
+    $n = staff_badges();
+    $out = '';
+    foreach (staff_menu() as $area => $links) {
+        $out .= "<a href='" . e($links[0][0]) . "' class='rail-a" . ($area === $now ? ' on' : '') . "'" . ($area === $now ? " aria-current='page'" : '') . '>' . ui_icon(MCC_STAFF_MENU[$area][0], 22) . "<span>{$area}</span>" . (($n[$area] ?? 0) > 0 ? "<em aria-label='{$n[$area]} waiting'>{$n[$area]}</em>" : '') . '</a>';
     }
     return $out;
 }
 
-/** The staff menu down the side. The group holding the page being shown is open; the rest fold away. */
-function staff_side(): string
+/** The bar along the bottom of a phone: four areas, and the rest behind More. */
+function staff_bar(): string
 {
-    $here   = ui_here();
-    $action = is_string($_GET['action'] ?? null) ? $_GET['action'] : '';
-    $out    = '';
-    foreach (staff_menu() as $group => $links) {
-        $list = '';
-        $open = $group === 'General';
-        foreach ($links as [$href, $words]) {
-            parse_str((string)parse_url($href, PHP_URL_QUERY), $q);
-            $page = strtok($href, '?') === $here;
-            $on   = $page && ($q['action'] ?? '') === $action;
-            $open = $open || $page;
-            $list .= "<a href='" . e($href) . "' class='nav-a" . ($on ? ' on' : '') . "'" . ($on ? " aria-current='page'" : '') . '>' . e($words) . '</a>';
-        }
-        $out .= '<details' . ($open ? ' open' : '') . '><summary>' . e($group) . "</summary>{$list}</details>";
+    [$now] = staff_where();
+    $n = staff_badges();
+    $out = '';
+    $menu = staff_menu();
+    $four = array_slice(array_keys(array_intersect_key($menu, ['Today' => 1, 'Players' => 1, 'Reports' => 1, 'World' => 1]) + $menu), 0, 4);
+    foreach ($four as $area) {
+        $out .= "<a href='" . e($menu[$area][0][0]) . "'" . ($area === $now ? " class='on' aria-current='page'" : '') . '>' . ui_icon(MCC_STAFF_MENU[$area][0], 22) . "<span>{$area}</span>" . (($n[$area] ?? 0) > 0 ? "<em aria-label='{$n[$area]} waiting'>{$n[$area]}</em>" : '') . '</a>';
+    }
+    return "<nav class='tabbar staff-bar' aria-label='Staff areas'>{$out}<label for='navt'" . (in_array($now, $four, true) ? '' : " class='on'") . '>' . ui_icon('menu', 22) . '<span>More</span></label></nav>';
+}
+
+/** The search box that heads every staff page. js/page/staff-ui.js fills the list under it as you type; without a script it opens the results as a page. */
+function staff_search_box(): string
+{
+    return "<form class='desk-find' action='staff_find.php' method='get' role='search'>" . ui_icon('search', 20) . "<input type='search' name='q' value='" . e(ui_here() === 'staff_find.php' ? in_str('q', 60, '', $_GET) : '') . "' placeholder='Find a player, item, crime or setting' aria-label='Find a player, item, crime or setting' autocomplete='off' maxlength='60' /><kbd aria-hidden='true'>/</kbd><div class='desk-found' hidden></div></form>";
+}
+
+/** The pages of the area we are in, as tabs. '' when there is only one. */
+function staff_tabs(): string
+{
+    [$area, $tab] = staff_where();
+    $links = staff_menu()[$area] ?? [];
+    if (count($links) < 2) {
+        return '';
+    }
+    $n = staff_waiting();
+    $wait = ['staff_queue.php' => staff_badges()['Reports'], 'staff_tickets.php' => $n['ticket'], 'staff_apply.php' => $n['apply']];
+    $out = '';
+    foreach ($links as [$href, $words]) {
+        $out .= "<a href='" . e($href) . "'" . ($href === $tab ? " class='on' aria-current='page'" : '') . '>' . e($words) . (($wait[$href] ?? 0) > 0 ? " <em>{$wait[$href]}</em>" : '') . '</a>';
+    }
+    return "<nav class='desk-tabs' aria-label='{$area}'>{$out}</nav>";
+}
+
+/* ---- settings ---- */
+
+/** The settings the game came with: name => [label, kind, choices or null, group, hint]. Nothing outside this list and MCC_STAFF_OPTIONS can be written from a form. */
+const MCC_BASIC_SETTINGS = [
+    'game_name' => ['Game name', 'name', null, 'The game', 'On the menu, the front door and in mail.'], 'game_owner' => ['Game owner', 'name', null, 'The game', 'Who players are told to turn to.'], 'game_description' => ['Description', 'long', null, 'The game', 'On the page people see before they join.'],
+    'paypal' => ['PayPal address', 'email', null, 'Money from players', 'Where donations go.'],
+    'regcap_on' => ['Picture check when registering', 'choice', ['0' => 'Off', '1' => 'On'], 'Keeping bots out', ''],
+    'validate_on' => ['Gym and crime check', 'choice', ['0' => 'Off', '1' => 'On'], 'Keeping bots out', 'Players prove they are at the keyboard before training or doing crimes.'],
+    'validate_period' => ['How often players are checked', 'choice', ['5' => 'Every 5 minutes', '15' => 'Every 15 minutes', '60' => 'Every hour', 'login' => 'Every login'], 'Keeping bots out', ''],
+    'sendcrys_on' => ['Sending crystals', 'choice', ['0' => 'Off', '1' => 'On'], 'Between players', ''], 'sendbank_on' => ['Bank transfers', 'choice', ['0' => 'Off', '1' => 'On'], 'Between players', ''],
+    'ct_refillprice' => ['Energy refill, crystals', 'number', null, 'Prices', ''], 'ct_iqpercrys' => ['IQ per crystal', 'number', null, 'Prices', ''], 'ct_moneypercrys' => ['Money per crystal', 'number', null, 'Prices', ''], 'willp_item' => ['Will potion item', 'item', null, 'Prices', 'What the donator page sells as a will potion.'],
+    'use_timestamps_over_crons' => ['Run timed jobs from page loads', 'choice', ['0' => 'Off (the server runs them)', '1' => 'On'], 'The engine room', 'On if your host has no cron.'],
+];
+
+/** Every setting there is, for the search box: name => [label, kind, choices, group, hint, 'page' => where it is changed]. */
+function staff_settings_all(): array
+{
+    $out = [];
+    foreach (MCC_BASIC_SETTINGS as $name => $s) {
+        $out[$name] = $s + ['page' => 'staff.php?action=basicset'];
+    }
+    foreach (MCC_STAFF_OPTIONS as $name => $s) {
+        $out[$name] = $s + ['page' => 'staff_benefits.php'];
     }
     return $out;
 }
