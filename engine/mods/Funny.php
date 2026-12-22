@@ -67,13 +67,18 @@ const FUNNY_PLACES = [
     'ticket' => ['The station window', 'Two singles to anywhere, and a refund', 'the clerk', 0.95, 0, 7],
     'folk' => ['', 'A thing or two they had been meaning to sell', '', 0.9, 0, 7],
 ];
-/** What can be seen from the door, by how closely they look today, 1 to 5. {w} is who looks. All of it is true. */
+/** What can be seen from the door, by how closely they look today, 1 to 5. {w} is who looks. All of it is true. At least as many of each as there are counters, so that no two need the same. */
 const FUNNY_SIGNS = [
-    1 => ['{w} is telling a story, with both hands.', 'There is a queue out of the door, and {w} is counting change by feel.', '{w} has left a nephew in charge, and the nephew is in love.', 'The lamp over the till has gone, and nobody has gone for another.'],
-    2 => ['{w} is reading the racing page, and looks up between horses.', 'It is busy enough. {w} says "Next" without looking who is.', '{w} is whistling. People who whistle are not counting.', 'The till is open, and has been since you got here.'],
-    3 => ['{w} looks at each note, front and back, as one looks at a baby.', 'It is quiet, and {w} is polishing something that was clean.', '{w} turns notes the same way up before they go in the till.', 'A card by the till says "Large notes by arrangement".'],
-    4 => ['{w} has borrowed a pair of spectacles, and is getting on well with them.', 'There is a second person behind the counter, who does not serve.', 'There is a false note pinned to the wall, with a rude word under it.', '{w} snaps each note by the ear, and listens to it.'],
-    5 => ['{w} has a list of numbers by the till, and is reading it for the second time.', 'A man from the bank is leaning on the counter, eating {w}\'s biscuits.', '{w} has a lens on a string, and yesterday\'s takings under it.', 'A constable is choosing a birthday card. He has been choosing it for an hour.'],
+    1 => ['{w} is telling a story, with both hands.', 'There is a queue out of the door, and {w} is counting change by feel.', '{w} has left a nephew in charge, and the nephew is in love.', 'The lamp over the till has gone, and nobody has gone for another.',
+        '{w} is asleep, sitting up, with one hand out for the money.', '{w} is writing a letter, and it is not to a relation.', 'There is a kitten in the till, and {w} is working round it.'],
+    2 => ['{w} is reading the racing page, and looks up between horses.', 'It is busy enough. {w} says "Next" without looking who is.', '{w} is whistling. People who whistle are not counting.', 'The till is open, and has been since you got here.',
+        '{w} is having a long argument about a football match, and winning.', '{w} is eating a pie, which takes one hand and most of the attention.', '{w} drops the notes in a drawer, and will sort them out tonight.'],
+    3 => ['{w} looks at each note, front and back, as one looks at a baby.', 'It is quiet, and {w} is polishing something that was clean.', '{w} turns notes the same way up before they go in the till.', 'A card by the till says "Large notes by arrangement".',
+        '{w} counts everything twice, and moves the lips both times.', '{w} says good day, and then looks at your shoes.', 'The lamp over the till is new, and somebody has cleaned the glass.'],
+    4 => ['{w} has borrowed a pair of spectacles, and is getting on well with them.', 'There is a second person behind the counter, who does not serve.', 'There is a false note pinned to the wall, with a rude word under it.', '{w} snaps each note by the ear, and listens to it.',
+        '{w} takes each note to the window before saying thank you.', '{w} rubs a corner of every note with a wet thumb, and then looks at the thumb.', 'Somebody ahead of you is being asked, very politely, where they got it.'],
+    5 => ['{w} has a list of numbers by the till, and is reading it for the second time.', 'A man from the bank is leaning on the counter, eating {w}\'s biscuits.', '{w} has a lens on a string, and yesterday\'s takings under it.', 'A constable is choosing a birthday card. He has been choosing it for an hour.',
+        '{w} has a real note in a frame, and holds each of the others up beside it.', '{w} is writing down who paid with what, and asking how it is spelled.', 'There is a bell under the counter, and {w} has one foot on it.'],
 ];
 /** The twelve things to look at on a note: key => [name, what it ought to be]. Where they are is in FunnyArt.php. */
 const FUNNY_TELLS = ['bird' => ['The bird', 'It looks in, towards the money'], 'number' => ['The number, top right', 'The same as the one at the bottom left'], 'founder' => ['The Founder\'s moustache', 'It turns up'], 'buttons' => ['The Founder\'s coat', 'Three buttons'],
@@ -181,6 +186,16 @@ function funny_places(int $city, float $about, ?int $now = null): array
     $now ??= time();
     $busy = (wanted_current()['status'] ?? '') === 'open';                                      // with one of the Most Wanted loose, nobody is thinking about banknotes
     $folk = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? ORDER BY `u`.`userid` LIMIT 60', [$city]);
+    $lines = array_map(function (int $watch) use ($city, $now): array {                          // each watch's lines in the order of the half day...
+        $all = FUNNY_SIGNS[$watch];
+        $dice = souls_dice("sign|{$watch}|{$city}|" . date('Y-m-d A', $now));
+        for ($i = count($all) - 1; $i > 0; $i--) {
+            $j = $dice(0, $i);
+            [$all[$i], $all[$j]] = [$all[$j], $all[$i]];
+        }
+        return $all;
+    }, array_combine(range(1, 5), range(1, 5)));
+    $nth = array_flip(array_keys(FUNNY_PLACES));                                                 // ...and each counter has its own place in it, whatever the others are doing
     $out = [];
     foreach (FUNNY_PLACES as $k => [$name, $buys, $who, $share, , $most]) {
         if (($k === 'docks' && !isset(port_cities()[$city])) || ($k === 'cage' && isset(city_shut()['casino'])) || ($k === 'folk' && !$folk)) {
@@ -192,7 +207,7 @@ function funny_places(int $city, float $about, ?int $now = null): array
             [$r, $name, $who] = [(int)$one['userid'], $one['username'], resident_plain($one['username'])];
         }
         $watch = funny_watch($k, $city, $about, $busy, $now);
-        $sign = FUNNY_SIGNS[$watch][souls_dice("sign|{$k}|{$city}|" . date('Y-m-d A', $now))(0, 3)];
+        $sign = $lines[$watch][$nth[$k] % count($lines[$watch])];
         $out[$k] = ['name' => $name, 'buys' => $buys, 'who' => $who, 'share' => $share, 'most' => $most, 'watch' => $watch, 'sign' => ucfirst(str_replace('{w}', $who, $sign)), 'resident' => $r];
     }
     return $out;
