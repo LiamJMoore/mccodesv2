@@ -398,6 +398,211 @@ with Server(PORT) as srv:
     post(p1, "/funny.php", do="hand", k=77)
     check(money(A) - ma == 390, "a good one is changed for another, once")
 
+    # ---- every answer, with real logins, several at once, and both sides' money and heat
+    many = []
+    for i in range(3):
+        x = Session(srv.base)
+        x.login("player2", "playerpass2")
+        many.append(x)
+    p2 = many[0]
+
+    def rush(*jobs):
+        """these posts, each with its own token, all sent at the same moment"""
+        ready = [(x, dict(d, verf=token(x, "/dirt.php"))) for x, d in jobs]
+        gate, out = threading.Barrier(len(ready)), []
+
+        def go(x, d):
+            gate.wait()
+            out.append(x.get("/dirt.php", d)[2])
+        ts = [threading.Thread(target=go, args=j) for j in ready]
+        [t.start() for t in ts], [t.join() for t in ts]
+        bad = [b for b in out if broken(b)]
+        check(not bad, "no error in a rush", bad[:1])
+
+    def sheet():
+        sql(f"UPDATE users SET energy=100, brave=50, jail=0, hospital=0, location=1, laston=UNIX_TIMESTAMP() WHERE userid IN ({A},{B})")
+        return money(A), money(B)
+
+    def clear_heat(a=0, b=0):
+        sql(f"DELETE FROM v4_heat WHERE userid IN ({A},{B})")
+        sql(f"INSERT INTO v4_heat (userid, points, at, file, boons) VALUES ({A},{a * 100},UNIX_TIMESTAMP(),'',''), ({B},{b * 100},UNIX_TIMESTAMP(),'','')")
+
+    def hot(u):
+        return round(num(f"SELECT points FROM v4_heat WHERE userid={u}") / 100)
+
+    def printed():
+        return num(f"SELECT COUNT(*) FROM events WHERE evUSER={B} AND evTEXT LIKE 'You are in the paper%'")
+
+    rested()
+    sql("UPDATE v4_dirt_asks SET state='lapsed' WHERE state IN ('open','doing','wait')")
+    sql("DELETE FROM v4_dirt WHERE target > 0")
+    d, ma, mb = print_of(B, A), *sheet()
+    rush(*[(p1, dict(do="send", p=d, want="money2", line=1, hide=3))] * 3)
+    if not num(f"SELECT COUNT(*) FROM v4_dirt_asks WHERE dirt={d}"):
+        post(p1, "/dirt.php", do="send", p=d, want="money2", line=1, hide=3)
+    check(num(f"SELECT COUNT(*) FROM v4_dirt_asks WHERE dirt={d}") == 1 and (money(A), money(B)) == (ma, mb), "one envelope, however often it is sent, and asking moves no money")
+
+    # pay
+    a = num(f"SELECT MAX(id) FROM v4_dirt_asks WHERE dirt={d}")
+    s = num(f"SELECT sum FROM v4_dirt_asks WHERE id={a}")
+    rush(*[(x, dict(do="yes", a=a)) for x in many])
+    check(state(a) == "paid" and (money(A) - ma, mb - money(B)) == (s - -(-s // 10), s), "pay, from three logins at once: one leaves, nine tenths arrive", (state(a), money(A) - ma, mb - money(B), s))
+    d, a, _ = demand("money1")
+    sql(f"UPDATE users SET money=1 WHERE userid={B}")
+    check("do not have that on you" in post(p2, "/dirt.php", do="yes", a=a) and state(a) == "open" and money(B) == 1, "and with an empty pocket, nothing")
+    sql(f"UPDATE users SET money=1000000 WHERE userid={B}")
+
+    # everything at once: whichever comes first, only that one
+    for i in range(3):
+        d, a, _ = demand("money2", hide=2)
+        ma, mb = sheet()
+        clear_heat()
+        n, s = printed(), num(f"SELECT sum FROM v4_dirt_asks WHERE id={a}")
+        rush((many[0], dict(do="yes", a=a)), (many[1], dict(do="no", a=a)), (many[2], dict(do="steal", a=a, hide=2)))
+        st, moved = state(a), (money(A) - ma, mb - money(B))
+        want = {"paid": ((s - -(-s // 10), s), 0, 0), "refused": ((0, 0), 1, 13), "taken": ((0, 0), 0, 0)}.get(st)
+        check(want is not None and (moved, printed() - n, hot(B)) == want, f"yes, no and a window, at once: only one of them happened ({st})", (st, moved, printed() - n, hot(B)))
+
+    # the favours
+    d, a, _ = demand("blame")
+    ma, mb = sheet()
+    clear_heat(60, 10)
+    rush(*[(x, dict(do="yes", a=a)) for x in many])
+    check(state(a) == "done" and (hot(A), hot(B)) == (44, 18) and (money(A), money(B)) == (ma, mb), "the blame: once, eight on and sixteen off, and no money", (hot(A), hot(B)))
+    d, a, _ = demand("noise")
+    ma, mb = sheet()
+    clear_heat(60, 0)
+    post(p2, "/dirt.php", do="yes", a=a)
+    crime = one("SELECT crimeID FROM crimes ORDER BY crimeBRAVE, crimeID LIMIT 1")
+    n0 = num(f"SELECT from_n FROM v4_dirt_asks WHERE id={a}")
+    c = many[1]
+    for i in range(12):
+        sql(f"UPDATE users SET brave=50, jail=0, hospital=0 WHERE userid={B}")
+        c.form("/criminal.php", {"c": crime}, "/criminal.php")
+        sql(f"UPDATE v4_chases SET state='scrape' WHERE userid={B} AND state='on'")
+    done = num(f"SELECT COALESCE(SUM(amount),0) FROM v3_progress WHERE userid={B} AND stat='crimes'") - n0
+    if done < 12:
+        sql(f"UPDATE v4_dirt_asks SET need={max(done, 1)} WHERE id={a}")
+    clear_heat(60, 0)
+    sql(f"UPDATE users SET jail=0, hospital=0 WHERE userid={B}")
+    ma = money(A)
+    rush(*[(x, dict(do="done", a=a)) for x in many])
+    check(done > 0 and state(a) == "done" and hot(A) == 46 and money(A) == ma, f"the noise: {done} crimes really done and counted, and fourteen points off, once", (done, state(a), hot(A)))
+    d, a, _ = demand("carry")
+    ma, _ = sheet()
+    sql(f"DELETE FROM v4_funny WHERE userid={A}")
+    post(p2, "/dirt.php", do="yes", a=a)
+    check("not done yet" in post(p2, "/dirt.php", do="done", a=a), "a journey not made is not made")
+    page = p2.get("/monorail.php")[2]
+    to = re.search(r"name='to' value='(\d+)'", page)
+    post(p2, "/monorail.php", to=to.group(1) if to else 2, way=(re.search(r"name='way' value='(\w+)'", page) or [0, "own"])[1])
+    sql(f"UPDATE v3_travel SET arrives=UNIX_TIMESTAMP()-1 WHERE userid={B}")
+    p2.get("/index.php")
+    sql(f"UPDATE v4_chases SET state='scrape' WHERE userid={B} AND state='on'")
+    rush(*[(x, dict(do="done", a=a)) for x in many])
+    check(state(a) == "done" and num(f"SELECT paper FROM v4_funny WHERE userid={A}") == 25 and money(A) == ma, "a journey really made: 25 sheets, once", (state(a), num(f"SELECT COALESCE(MAX(paper),0) FROM v4_funny WHERE userid={A}")))
+
+    # a truce, which holds both ways, and is not for ever
+    d, a, _ = demand("truce")
+    ma, mb = sheet()
+    rush(*[(x, dict(do="yes", a=a)) for x in many])
+    check(state(a) == "done" and (money(A), money(B)) == (ma, mb) and "given your word" in p1.get(f"/attack.php?ID={B}")[2] and "given your word" in p2.get(f"/attack.php?ID={A}")[2], "a truce holds both ways", state(a))
+    sql("UPDATE v4_dirt_truces SET until=UNIX_TIMESTAMP()-1")
+    check("given your word" not in p1.get(f"/attack.php?ID={B}")[2], "until it is over")
+
+    # refuse
+    d, a, _ = demand("money3")
+    ma, mb = sheet()
+    clear_heat()
+    n = printed()
+    rush(*[(x, dict(do="no", a=a)) for x in many])
+    check((state(a), printed() - n, hot(B), money(A), money(B)) == ("refused", 1, 13, ma, mb), "refuse: printed once, thirteen points once, no money either way", (state(a), printed() - n, hot(B)))
+
+    # find out who, by asking, and only then
+    names = 0
+    for i in range(25):
+        d, a, _ = demand("money2", hide=5)
+        sheet()
+        for k in range(3):
+            post(p2, "/dirt.php", do="ask", a=a, what="who")
+        body = p2.get("/dirt.php")[2]
+        mat = body[body.find("class='mat'"):body.find("Out with the camera")]
+        known = num(f"SELECT known FROM v4_dirt_asks WHERE id={a}")
+        names += ("player1" in mat) != (known == 2)
+        if known == 2:
+            break
+    e0 = num(f"SELECT energy FROM users WHERE userid={B}")
+    check(known == 2 and names == 0 and num(f"SELECT after FROM v4_dirt_people WHERE userid={B}") == A and e0 < 100, "who it is shows when it has been found out, and never before", (known, names))
+    rush(*[(x, dict(do="report", a=a)) for x in many])
+    check(num(f"SELECT COUNT(*) FROM preports WHERE prREPORTER={B} AND prREPORTED={A} AND prTEXT LIKE '%number {a} %'") == 1 and state(a) == "open", "reported once from three logins, and still to be answered")
+    who = [x[0] for x in sql(f"SELECT evTEXT FROM events WHERE evUSER={A} ORDER BY evID DESC LIMIT 3")]
+    check(not any("report" in x.lower() for x in who), "and whoever sent it is not told")
+
+    # steal it back
+    for i in range(12):
+        d, a, _ = demand("money3", hide=5)
+        ma, mb = sheet()
+        rush(*[(x, dict(do="steal", a=a, hide=5)) for x in many])
+        if state(a) == "taken":
+            break
+    check(state(a) == "taken" and one(f"SELECT state FROM v4_dirt WHERE id={d}") == "back" and (money(A), money(B)) == (ma, mb) and num(f"SELECT brave FROM users WHERE userid={B}") == 42, "stolen back: one try from three logins, paid for once", (state(a), num(f"SELECT brave FROM users WHERE userid={B}")))
+
+    # ---- an odd note, out of a real till
+    sql("DELETE FROM v4_funny")
+    sql("DELETE FROM v4_funny_city")
+    sql("INSERT INTO v4_funny_city (city, about, at) VALUES (1, 9000, UNIX_TIMESTAMP())")
+    sql("DELETE FROM settings WHERE conf_name='engine_funny_odds'")
+    sql("INSERT INTO settings (conf_name, conf_value) VALUES ('engine_funny_odds', '0')")
+    stock = one("SELECT si.sitemID FROM shopitems si INNER JOIN shops s ON s.shopID=si.sitemSHOP INNER JOIN items i ON i.itmid=si.sitemITEMID WHERE s.shopLOCATION=1 AND i.itmbuyable=1 ORDER BY i.itmbuyprice LIMIT 1")
+    shop = one(f"SELECT sitemSHOP FROM shopitems WHERE sitemID={stock}")
+
+    def strays():
+        return json.loads(one(f"SELECT strays FROM v4_funny WHERE userid={A}") or "[]")
+
+    def shopping(odds=100, fresh_day=True):
+        """buy something, then let the hour come round; what it cost beyond the price of it"""
+        sheet()
+        sql(f"UPDATE settings SET conf_value='{odds}' WHERE conf_name='engine_funny_odds'")
+        if fresh_day:
+            sql("UPDATE v4_funny SET stray_day='2000-01-01'")
+        n = num(f"SELECT COUNT(*) FROM itembuylogs WHERE ibUSER={A}")
+        p1.form(f"/itembuy.php?ID={stock}", {"qty": 1}, f"/shops.php?shop={shop}")
+        if num(f"SELECT COUNT(*) FROM itembuylogs WHERE ibUSER={A}") != n + 1:
+            check(False, "something is bought")
+        m = money(A)
+        sql("UPDATE settings SET conf_value='0' WHERE conf_name='engine_dirt_hour'")
+        tick(p3)
+        return m - money(A)
+
+    sql("DELETE FROM itembuylogs")
+    check(shopping(0) == 0 and strays() == [], "shopping by itself does nothing to anybody")
+    cost = shopping()
+    check(len(strays()) == 1 and cost == strays()[0]["v"] > 0, "an odd note comes with the change, in place of a real one", (cost, strays()))
+    check("odd-looking note" in (one(f"SELECT evTEXT FROM events WHERE evUSER={A} ORDER BY evID DESC LIMIT 1") or "") and "In your change" in p1.get("/funny.php?at=change")[2], "it is said, and it is there to be looked at")
+    check(shopping(fresh_day=False) == 0 and len(strays()) == 1, "one a day")
+    shopping(), shopping()
+    check(len(strays()) == 3 and shopping() == 0 and len(strays()) == 3, "three at once, and never a fourth", strays())
+    sql(f"UPDATE v4_funny SET strays='[]' WHERE userid={A}")
+    sql(f"UPDATE users SET level=5 WHERE userid={A}")
+    check(shopping() == 0 and strays() == [], "none for a beginner")
+    sql(f"UPDATE users SET level=20 WHERE userid={A}")
+    sql("DELETE FROM settings WHERE conf_name='engine_funny_odds'")
+
+    # ---- the health page
+    d, a, _ = demand("money1")
+    sql("UPDATE settings SET conf_value=UNIX_TIMESTAMP()+600 WHERE conf_name='engine_dirt_due'")
+    health = lambda: re.sub(r"<[^>]+>", " ", boss.get("/staff_health.php")[2])
+    check("open, and settled when they are due" in health(), "the health page says that demands are being settled")
+    sql(f"UPDATE v4_dirt_asks SET due=UNIX_TIMESTAMP()-20000 WHERE id={a}")
+    check("clock has stood still" in health(), "and says so when they are not")
+    sql(f"UPDATE v4_dirt_asks SET due=UNIX_TIMESTAMP()+20000 WHERE id={a}")
+    sql("UPDATE settings SET conf_value=UNIX_TIMESTAMP()-20000 WHERE conf_name='engine_dirt_due'")
+    check("clock has stood still" in health(), "or when its clock has stopped")
+    sql("UPDATE users SET laston=UNIX_TIMESTAMP()-20000 WHERE user_level=1")
+    check("clock has stood still" not in health(), "but not because nobody has been playing")
+    sheet()
+    sql(f"UPDATE users SET laston=UNIX_TIMESTAMP() WHERE userid={C}")
+
     # ---- the switch
     d, a, _ = demand("money1")
     sql(f"UPDATE v4_dirt_asks SET sent=1, due=1, seen=1 WHERE id={a}")
@@ -409,6 +614,11 @@ with Server(PORT) as srv:
     sql("UPDATE settings SET conf_value='' WHERE conf_name='city_off'")
     tick(p1)
     check(state(a) != "open" and "Out with the camera" in p1.get("/dirt.php")[2], "and opens them again")
+
+# ---- every deed of a player, done and looked for
+out = subprocess.run(["php", os.path.join(ROOT, "tests/v4/dirt_deeds.php"), str(B), str(A), str(C)], capture_output=True, text=True)
+print(out.stdout.rstrip())
+check(out.returncode == 0 and out.stdout.count("ok  ") == 13, "all twelve deeds can be seen, by the right people", (out.stdout + out.stderr)[-400:])
 
 print("\n" + ("All good." if not failed else f"{failed} failed."))
 sys.exit(1 if failed else 0)

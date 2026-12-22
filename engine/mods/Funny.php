@@ -462,12 +462,13 @@ function funny_sign_key(array $p): string
  */
 function funny_change(int $now): int
 {
-    global $db;
+    global $db, $set;
     $n = 0;
+    $odds = (int)($set['engine_funny_odds'] ?? FUNNY_STRAY_ODDS);            // a row in settings, for the tests: no page writes it
     $top = (int)$db->value('SELECT MAX(`ibID`) FROM `itembuylogs`', [], 0);
     foreach ($db->all('SELECT DISTINCT `u`.`userid` FROM `itembuylogs` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`ibUSER` WHERE `l`.`ibID` > ? AND `l`.`ibTIME` > ? AND `u`.`laston` > ? AND `u`.`level` >= ? AND `u`.`user_level` = 1
             AND `u`.`signedup` < ? LIMIT 20', [$top - 400, $now - 7200, $now - 3600, FUNNY_STRAY_LEVEL, $now - DIRT_NEW_DAYS * 86400]) as $r) {
-        $n += random_int(1, 100) <= FUNNY_STRAY_ODDS && funny_stray((int)$r['userid']) ? 1 : 0;
+        $n += random_int(1, 100) <= $odds && funny_stray((int)$r['userid']) ? 1 : 0;
     }
     return $n;
 }
