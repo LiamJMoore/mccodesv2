@@ -17,6 +17,7 @@
 .promises,.far,.said{margin:0;padding:0;list-style:none}
 .promises li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
 .promises b{display:block;font-size:16px;line-height:1.35}.promises small{color:var(--mute);font-size:14px}
+.promises li>div{flex:1 1 0;min-width:0}
 .promises form{margin:0;flex:none}
 .go-to{flex:none;display:inline-flex;align-items:center;min-height:40px;font-weight:600;color:var(--mute)}
 a.go-to{color:var(--acc3)!important;text-decoration:underline}
@@ -54,7 +55,9 @@ a.go-to{color:var(--acc3)!important;text-decoration:underline}
 .part{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .part>p{margin:0 0 10px;max-width:66ch;line-height:1.5}
 .part form{margin:0}.part label{display:block;margin-bottom:5px;color:var(--mute);font-size:14px}
-.part button{min-height:44px}.part button small{margin-left:8px;font-weight:500}
+.page .part button:not(.gold){min-height:44px;padding:9px 18px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2);color:var(--ink)!important;font-weight:600}
+.page .part button:not(.gold):hover{border-color:var(--acc)}
+.page .part button small{margin-left:9px;color:var(--mute);font-weight:500}
 .part .row{display:flex;flex-wrap:wrap;gap:8px}
 .part select{flex:1 1 220px;min-width:0;min-height:44px;max-width:100%}
 .part .still{margin:8px 0 0}
@@ -79,7 +82,7 @@ a.go-to{color:var(--acc3)!important;text-decoration:underline}
   .page .sit button{width:100%}
   .tables a{gap:14px;align-items:flex-start}.tables .portrait{width:84px;height:84px}.tables .off .portrait{width:48px;height:48px}
   .tables b{font-size:22px}
-  .offer,.promises li{flex-wrap:wrap}
+  .offer{flex-wrap:wrap}
   .part .row button{flex:1 1 auto}
   .known li{grid-template-columns:minmax(0,1fr);gap:0}
 }

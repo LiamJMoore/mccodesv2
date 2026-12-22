@@ -127,7 +127,7 @@ if ($who !== '') {
         echo '<p class="mood">' . $mood . '.' . ($p['spouse'] !== '' ? ' Married to ' . souls_e($all[$p['spouse']]['short']) . '.' : '') . '</p>';
     }
     echo "</aside><div class='soul-talk'>";
-    echo "<p class='at'><b>" . souls_e($where['place']) . '</b>' . ($district !== '' ? ', ' . souls_e($district) : '') . ($here ? '' : ', ' . souls_e(city_name($p['city']))) . '. ' . souls_e(ucfirst($where['doing'])) . ($k !== null ? souls_until($where['to']) : '') . '.</p>';
+    echo "<p class='at'><b>" . souls_e($where['place']) . '</b>' . ($district !== '' && strcasecmp($district, $where['place']) !== 0 ? ', ' . souls_e($district) : '') . ($here ? '' : ', ' . souls_e(city_name($p['city']))) . '. ' . souls_e(ucfirst($where['doing'])) . ($k !== null ? souls_until($where['to']) : '') . '.</p>';
     echo $said;
     if ($open !== null) {
         echo "<section class='scene-now'>" . ($open['hello'] !== '' ? "<p class='hello'>" . souls_e($open['hello']) . '</p>' : '') . "<h4 tabindex='-1' data-now>" . souls_e($open['title']) . '</h4>';
@@ -208,7 +208,13 @@ if ($who !== '') {
         // what there is to know about them, as far as they have let the player in
         echo "<section class='part known'><h4>What you know</h4><ul>";
         if ($k['trust'] >= 6) {
-            $lines = array_values(array_filter($p['day'], fn (array $d): bool => $d['at'] !== '-'));
+            $lines = [];
+            foreach ($p['day'] as $d) {                                     // the last line for a place is the plainest, so it stands for the others
+                if ($d['at'] !== '-') {
+                    unset($lines[$d['place']]);
+                    $lines[$d['place']] = $d;
+                }
+            }
             foreach (array_slice($lines, 0, $k['trust'] >= 18 ? 9 : 2) as $d) {
                 [$from, $to] = $d['hours'];
                 $when = ($from === 0 && $to === 24 ? ($d['wx'] === '*' ? 'Otherwise' : 'Any time') : sprintf('%02d to %02d', $from, $to)) . (['1-5' => ', weekdays', '1-6' => ', but Sunday', '67' => ', weekends', '6' => ', Saturdays', '7' => ', Sundays', '1' => ', Mondays', '5' => ', Fridays'][$d['days']] ?? '') . ($d['wx'] === '*' ? '' : ['rain' => ', in the rain', 'fog' => ', in fog', 'cold' => ', in the cold', 'clear' => ', on a clear day'][$d['wx']]);
@@ -273,7 +279,7 @@ foreach ($out as $p) {
     $w = souls_where($p);
     $k = $known[$p['id']] ?? null;
     $done = $k !== null && $k['talk_day'] === date('Y-m-d');
-    echo "<li><a href='souls.php?who={$p['id']}'>" . $face($p, 116) . '<span><b>' . ($k !== null ? souls_e($p['name']) : souls_e($p['stranger'])) . '</b><span>' . souls_e($w['place']) . ', ' . souls_e(strtolower(MCC_STREETS_DISTRICTS[$w['at']][0] ?? '')) . ($k !== null ? '. ' . souls_e(ucfirst($w['doing'])) : '') . '.</span><small>' . souls_e(souls_terms($k)) . ($done ? '. You have talked today' : '') . '</small></span></a></li>';
+    echo "<li><a href='souls.php?who={$p['id']}'>" . $face($p, 116) . '<span><b>' . ($k !== null ? souls_e($p['name']) : souls_e($p['stranger'])) . '</b><span>' . souls_e($w['place']) . (strcasecmp($w['place'], MCC_STREETS_DISTRICTS[$w['at']][0] ?? '') === 0 ? '' : ', ' . souls_e(strtolower(MCC_STREETS_DISTRICTS[$w['at']][0] ?? ''))) . ($k !== null ? '. ' . souls_e(ucfirst($w['doing'])) : '') . '.</span><small>' . souls_e(souls_terms($k)) . ($done ? '. You have talked today' : '') . '</small></span></a></li>';
 }
 foreach ($sleeping as $p) {
     echo "<li class='off'><a href='souls.php?who={$p['id']}'>" . $face($p, 56) . '<span><b>' . souls_e($p['name']) . '</b><small>' . souls_e(souls_where($p)['place']) . ', ' . souls_e(souls_where($p)['doing']) . '</small></span></a></li>';

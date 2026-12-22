@@ -59,7 +59,7 @@ Late. The chairs are on the tables. Mags has poured two, and that is new. "There
 is: Meets everybody in the end, and is seldom surprised by how they got there.
 stranger: A tall woman washing her hands at a public tap, up to the elbow
 taste: fights-2 mug-2 heists-1 gym+1 cases+2 chases-1 cars-1 bosses+1
-loves: Pair of Kid Gloves, Ground Lens, Flask of Night Coffee
+loves: Pair of Kid Gloves, Ground Lens, Flask of Night Coffee, Smelling Salts
 hates: Morphine, Broken Bottle
 ties: mags+25 nib+20 vesper-20 tobit+10 lazar+10
 day: 1-8 * * - | A flat with no pictures in it | asleep, on her back, with her arms folded
