@@ -41,7 +41,7 @@ $tabs  = '<nav class="tabs">';
 foreach (['groups' => 'To look at', 'households' => 'Households'] as $k => $words) {
     $tabs .= "<a href='staff_accounts.php" . ($k === 'groups' ? '' : "?tab={$k}") . "'" . ($tab === $k ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
 }
-$tabs .= '</nav>';
+$tabs .= "<a href='staff_tables.php'>Card tables</a></nav>";
 
 if ($tab === 'households') {
     $rows = [];

@@ -4,7 +4,8 @@ declare(strict_types=1);
  * LMCodes: a table at the card rooms, on its own, for js/page/cardroom.js.
  *
  *   cardroom_live.php?table=5&step=120     the table if anything has happened since step 120; otherwise 204 and nothing
- *   the same address by POST               a move, with the token from the page; answers with the table
+ *   cardroom_live.php?cross=9&step=4       nothing but whether that game of Crosstown has moved on
+ *   the first address by POST               a move, with the token from the page; answers with the table
  *
  * A table asks for this every second or two, so it leaves out the header, the menu and the player's row: two queries when
  * nothing has changed. It shows one player's own cards and the public table, as cardroom.php does (engine/mods/TablesView.php).
@@ -17,6 +18,13 @@ header('Cache-Control: no-store');
 $userid = (int)($_SESSION['userid'] ?? 0);
 if (empty($_SESSION['loggedin']) || $userid <= 0) {
     http_response_code(401);
+    exit;
+}
+if (isset($_GET['cross'])) {
+    // js/page/crosstown.js, waiting for the other player: 200 when they have moved, 204 while they have not
+    session_write_close();
+    $g = crosstown_get(in_int('cross', 0, $_GET), $userid);
+    http_response_code($g === null || (int)$g['step'] !== in_int('step', 0, $_GET) ? 200 : 204);
     exit;
 }
 $id = in_int('table', 0, $_GET);

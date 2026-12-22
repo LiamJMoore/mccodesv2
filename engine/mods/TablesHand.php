@@ -112,11 +112,11 @@ function tables_hand_name(int $rank): string
     $a = MCC_TABLE_WORDS[($rank >> 16) & 15] ?? ['', ''];
     $b = MCC_TABLE_WORDS[($rank >> 12) & 15] ?? ['', ''];
     return match ($k) {
-        8 => $a[0] === 'ace' ? 'royal flush' : "straight flush to the {$a[0]}",
+        8 => $a[0] === 'ace' ? 'a royal flush' : "a straight flush to the {$a[0]}",
         7 => "four {$a[1]}",
-        6 => "full house, {$a[1]} over {$b[1]}",
-        5 => "flush, {$a[0]} high",
-        4 => "straight to the {$a[0]}",
+        6 => "a full house, {$a[1]} over {$b[1]}",
+        5 => "a flush, {$a[0]} high",
+        4 => "a straight to the {$a[0]}",
         3 => "three {$a[1]}",
         2 => "two pair, {$a[1]} and {$b[1]}",
         1 => "a pair of {$a[1]}",

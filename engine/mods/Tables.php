@@ -788,6 +788,7 @@ function tables_sweep(): void
     }
     tables_cup_tick();
     tables_markers_due();
+    crosstown_sweep();
     if (random_int(1, 700) === 1) {
         tables_clean();                                        // about twice a day
     }

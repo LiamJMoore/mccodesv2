@@ -193,7 +193,7 @@ if ($tab === 'rooms') {
     if ($best) {
         echo "<ol class='cr-names'>";
         foreach ($best as $b) {
-            echo '<li>' . art_face_img((int)$b['userid'], 40) . "<span><a href='viewuser.php?u={$b['userid']}'>" . e($b['username']) . '</a><small>' . tables_rep_title((int)$b['rep']) . ((int)$b['cups'] > 0 ? ", {$b['cups']} Sunday" . ((int)$b['cups'] === 1 ? '' : 's') : '') . ((int)$b['nights'] > 0 ? ", {$b['nights']} Nightly" : '') . "</small></span><b>{$b['rep']}</b></li>";
+            echo '<li>' . art_face_img((int)$b['userid'], 40) . "<span><a href='viewuser.php?u={$b['userid']}'>" . e($b['username']) . '</a><small>' . tables_rep_title((int)$b['rep']) . ((int)$b['cups'] > 0 ? ", {$b['cups']} Sunday" . ((int)$b['cups'] === 1 ? '' : 's') : '') . ((int)$b['nights'] > 0 ? ", {$b['nights']} " . ((int)$b['nights'] === 1 ? 'Nightly' : 'Nightlies') : '') . "</small></span><b>{$b['rep']}</b></li>";
         }
         echo '</ol>';
     } else {

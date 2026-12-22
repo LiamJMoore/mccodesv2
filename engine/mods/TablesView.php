@@ -143,8 +143,8 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
                 $raise = "<input type='hidden' name='to' value='{$l['max']}' />";
             }
         }
-        $o .= $form('', $raise . "<div class='tb-moves'>" . ($l['to_call'] > 0 ? "<button class='big ghost' name='do' value='fold'>Fold</button><button class='big" . ($l['max'] > 0 ? ' ghost' : '') . "' name='do' value='call'>" . ($l['call'] === $me['chips'] ? 'All in' : 'Call') . ' <span>' . tables_sum($s, $l['call']) . '</span></button>' : "<button class='big ghost' name='do' value='check'>Check</button>")
-            . ($l['max'] > 0 ? "<button class='big' name='do' value='raise' data-raise='" . ($s['to'] > 0 ? 'Raise' : 'Bet') . "'>" . ($l['min'] === $l['max'] ? 'All in <span>' . tables_sum($s, $l['max']) . '</span>' : ($s['to'] > 0 ? 'Raise' : 'Bet')) . '</button>' : '') . '</div>', ['tn' => $s['tn']], 'tb-act');
+        $o .= $form('', $raise . "<div class='tb-moves'>" . ($l['to_call'] > 0 ? "<button class='big ghost' name='do' value='fold'>Fold</button><button class='big' name='do' value='call'>" . ($l['call'] === $me['chips'] ? 'All in' : 'Call') . ' <span>' . tables_sum($s, $l['call']) . '</span></button>' : "<button class='big' name='do' value='check'>Check</button>")
+            . ($l['max'] > 0 ? "<button class='big ghost' name='do' value='raise' data-raise='" . ($s['to'] > 0 ? 'Raise to' : 'Bet') . "' data-in='" . (isset($s['cup']) ? '' : '$') . "'>" . ($l['min'] === $l['max'] ? 'All in <span>' . tables_sum($s, $l['max']) . '</span>' : ($s['to'] > 0 ? 'Raise' : 'Bet')) . '</button>' : '') . '</div>', ['tn' => $s['tn']], 'tb-act');
     } elseif ($me !== null) {
         $on = $s['turn'] >= 0 ? $s['seats'][$s['turn']]['name'] : '';
         $text = $me['away'] ? 'You are being dealt round.' : ($over ? (isset($s['end']['won'][$seat]) ? 'Yours. ' . tables_sum($s, $s['end']['won'][$seat]) . '.' : ($me['in'] ? ($me['fold'] ? 'You folded.' : 'Not this time.') : 'Next hand, you are in.'))

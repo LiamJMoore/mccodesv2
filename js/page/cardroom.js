@@ -18,7 +18,7 @@
         var form = input.form, slide = form.querySelector('.tb-slide'), go = form.querySelector('[data-raise]');
         var n = Math.max(+input.min, Math.min(+input.max, parseInt(input.value, 10) || 0));
         if (slide) { slide.value = n; }
-        if (go) { go.innerHTML = ''; go.append(go.getAttribute('data-raise') + ' ', Object.assign(document.createElement('span'), { textContent: n.toLocaleString('en-US') })); }
+        if (go) { go.innerHTML = ''; go.append(go.getAttribute('data-raise') + ' ', Object.assign(document.createElement('span'), { textContent: (go.getAttribute('data-in') || '') + n.toLocaleString('en-US') })); }
         form.querySelectorAll('[data-to]').forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-to') === n ? 'true' : 'false'); });
     }
 
@@ -103,7 +103,12 @@
         if (e.target.id === 'tb-to') { e.target.value = Math.max(+e.target.min, Math.min(+e.target.max, parseInt(e.target.value, 10) || 0)); size(e.target); }
     });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { ask(); } else { clearTimeout(timer); } });
-    document.addEventListener('mcc:swap', function () { if (table()) { dress(table()); } wait(); });
-    if (table()) { dress(table()); }
+    // a phone has just room for the felt and the buttons: bring them together
+    function frame() {
+        var felt = document.querySelector('#tb .tb-felt'), seen = document.querySelector('.outcome,.cr-marker');
+        if (felt && !seen && window.innerWidth < 761) { felt.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); }
+    }
+    document.addEventListener('mcc:swap', function () { if (table()) { dress(table()); setTimeout(frame, 60); } wait(); });
+    if (table()) { dress(table()); frame(); }
     wait();
 })();
