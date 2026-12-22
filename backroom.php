@@ -309,5 +309,5 @@ if ($t === 'jack') {
         . $form('limit', "<label for='limit'>The most I will lose in a day</label><input id='limit' type='text' inputmode='numeric' pattern='[0-9]*' maxlength='9' name='limit' value='" . ($today['own'] ?? '') . "' placeholder='No limit of my own' /><button>Set it</button>", [], 'br-limit')
         . "<p class='quiet'>A lower limit starts now. A higher one, or none, starts tomorrow. Set it to 0 to keep yourself out.</p></section></div>";
 }
-echo '</div>';
+echo "<p class='quiet'>Rather have a house than play against one? <a href='club.php'>Open a club</a>.</p></div>";
 $h->endpage();

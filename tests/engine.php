@@ -1121,7 +1121,8 @@ foreach (glob(dirname(__DIR__) . '/{engine,engine/mods}/*.php', GLOB_BRACE) as $
             $r = new ReflectionFunction($fn);
             $body = implode('', array_slice(file($r->getFileName()), $r->getStartLine() - 1, $r->getEndLine() - $r->getStartLine() + 1));
         }
-        if (preg_match('/->(exec|insert|transaction|attempt)\(|_(tick|clock)\(/', $body)) {
+        // gang_clock() only writes a countdown out
+        if (preg_match('/->(exec|insert|transaction|attempt)\(|_tick\(|(?<!gang)_clock\(/', $body)) {
             $late[] = basename($f) . ':' . ($fn !== '' ? $fn : 'unnamed');
         }
     }

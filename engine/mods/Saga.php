@@ -880,6 +880,7 @@ function saga_home(array $ir): string
     if ($r === null || (int)$r['ready'] === 0) {
         return '';
     }
+    $_SESSION['saga'] = 1;                                     // from now on it has a place in the menu
     if ((int)$r['ring'] > 0) {
         saga_ring($id);
     }
