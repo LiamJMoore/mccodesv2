@@ -70,10 +70,10 @@ $last = travel_landed($userid);
 $to = in_int('to', -1, $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET);
 if (!isset($open[$to]) && !($to === MCC_TRAVEL_ISLAND && $me['isle'] !== null && !$me['there'])) {
     $back = (int)($last['origin'] ?? -1);                                     // where they came from is the likeliest way out
-    $to = $me['there'] && isset($open[$here]) ? $here : (isset($open[$back]) ? $back : array_key_first($open));
+    $to = $me['there'] && isset($open[$here]) ? $here : (isset($open[$back]) ? $back : (array_key_first($open) ?? ($me['isle'] !== null && !$me['there'] ? MCC_TRAVEL_ISLAND : null)));
 }
 $stuck = (int)$ir['jail'] > 0 ? 'jail' : ((int)$ir['hospital'] > 0 ? 'hospital' : '');
-if ($last !== null && $said === '' && (int)$last['landed'] > time() - 90) {
+if ($last !== null && $said === '' && (int)$last['landed'] > time() - 90 && (int)$last['city'] === ($me['there'] ? MCC_TRAVEL_ISLAND : $here)) {
     $said = play_outcome((int)$last['bad'] > 0 ? 'lose' : 'info', 'You are in ' . e(travel_name((int)$last['city'], $me['isle'])),
         trim(e($last['news']) . ((int)$last['city'] === MCC_TRAVEL_ISLAND ? " <a href='island.php'>Go ashore</a>" : ($me['crates'] > 0 ? " You are carrying {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ". <a href='trade.php'>Trading post</a>" : ''))));
 }

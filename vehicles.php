@@ -56,7 +56,7 @@ foreach (['On the road' => false, 'In the air' => true] as $title => $air) {
         $net = $v['price'] - $credit;
         $short = $net - $me['money'];
         echo "<li>" . $draw($key) . '<div><h5>' . e($v['name']) . '</h5><p>' . e($v['line']) . '</p>' . $facts($v) . "</div><div class='price'><b>" . money_formatter($v['price']) . '</b>'
-            . ($key === $mine ? "<span class='tag gold'>Yours</span>" : play_form('vehicles.php', 'garage', '<button' . ($short > 0 ? ' disabled' : '') . '>' . ($net >= 0 ? ($credit > 0 ? 'Swap for ' : 'Buy for ') . money_formatter($net) : 'Swap, ' . money_formatter(-$net) . ' back') . '</button>', ['do' => 'buy', 'vehicle' => $key], '', $token)
+            . ($key === $mine ? "<span class='tag gold'>Yours</span>" : play_form('vehicles.php', 'garage', '<button' . ($short > 0 ? ' disabled' : '') . '>' . ($net === 0 ? 'Swap, even' : ($net > 0 ? ($credit > 0 ? 'Swap for ' : 'Buy for ') . money_formatter($net) : 'Swap, ' . money_formatter(-$net) . ' back')) . '</button>', ['do' => 'buy', 'vehicle' => $key], '', $token)
                 . ($short > 0 ? '<small>You are ' . money_formatter($short) . ' short.</small>' : '')) . '</div></li>';
     }
     echo '</ul>';

@@ -106,7 +106,7 @@ if ($view === 'market') {
             $about = match (true) {
                 $me['level'] < $need => "Opens at level {$need}",
                 $lot !== null => "{$stock} left of {$lot['size']}, gone in <time data-left='" . ($lot['ends'] - $now) . "'>" . travel_clock($lot['ends'] - $now) . '</time>. ' . trade_lot_share($cap) . ' each',
-                $kind === 'lot' => $next === null ? 'Nothing due' : 'Next lot in ' . travel_clock(max(60, $next['at'] - $now)) . ", {$next['size']} crates",
+                $kind === 'lot' => $next === null ? 'Nothing due' : 'Next lot at ' . date('H:i', $next['at']) . ", {$next['size']} crates",
                 default => "{$stock} of {$full} on the shelf",
             };
             echo "<li class='good" . ($me['level'] < $need ? ' shut' : '') . "'><div class='g-what'><b>" . e($what) . '</b><small>' . $about . ($kind === 'hot' ? ' <span class="tag bad">Contraband</span>' : ($kind === 'lot' ? ' <span class="tag gold">By the lot</span>' : '')) . "</small></div>
@@ -181,25 +181,33 @@ if ($view === 'market') {
     echo '<p class="quiet">Worked out from today&rsquo;s prices for a full load, the money on you, and what is on the shelves at this minute. Somebody may get there first. Contraband is left out: that is a gamble, not a plan. Your allowance is ' . number_format($most) . ' crates a day, ' . number_format(max(0, $most - $bought)) . ' left.</p>';
 } elseif ($view === 'lots') {
     $by = $me['vehicle'] !== null ? 'own' : 'rail';
+    $long = fn (int $s): string => $s < 3600 ? max(1, (int)round($s / 60)) . ' min' : intdiv($s, 3600) . ' h ' . intdiv($s % 3600, 60) . ' min';
+    $shut = $told = [];
     echo '<p>Each city has one thing that only comes in by the lot, every three hours or so. A lot is there for an hour, or until it is gone. Nobody gets more than their share: ' . trade_lot_share(trade_room($me)) . " crates of each for you, by what you can carry.</p><ul class='due'>";
     foreach ($m['schedule'] as $l) {
-        $lvl = $cities[$l['city']]['level'];
+        if (!$l['open'] && isset($told[$l['city']])) {
+            continue;                                     // the next one from each city is enough to plan by
+        }
+        $told[$l['city']] = !$l['open'] ?: null;
+        if ($cities[$l['city']]['level'] > $me['level']) {
+            $shut[$l['city']] = true;
+            continue;
+        }
         $at_home = $l['city'] === $city && !$me['there'];
         $fly = $at_home ? 0 : travel_quote(['money' => PHP_INT_MAX] + $me, $by, travel_miles($me['place'], $cities[$l['city']]['place']))['seconds'];
         $sell = $markets($l['good'])[0] ?? null;
-        $when = $l['open'] ? "<b>In now</b><small>gone in <time data-left='" . ($l['ends'] - $now) . "'>" . travel_clock($l['ends'] - $now) . '</time></small>' : '<b>' . date('H:i', $l['at']) . "</b><small>in <time data-left='" . ($l['at'] - $now) . "'>" . travel_clock($l['at'] - $now) . '</time></small>';
+        $when = $l['open'] ? "<b>In now</b><small>gone in <time data-left='" . ($l['ends'] - $now) . "'>" . travel_clock($l['ends'] - $now) . '</time></small>' : '<b>' . date('H:i', $l['at']) . '</b><small>in ' . $long($l['at'] - $now) . '</small>';
         $leave = $l['at'] - $now - $fly;
         $hint = match (true) {
-            $lvl > $me['level'] => "You cannot go there before level {$lvl}.",
             $at_home => $l['open'] ? "<a href='trade.php'>Buy</a>" : 'You are here.',
-            $l['open'] => $l['ends'] - $now > $fly ? 'You can still make it: ' . travel_clock($fly) . ' away.' : 'You would not get there in time.',
-            $leave > 0 => 'Leave in ' . travel_clock(max(60, $leave)) . ' to be there when it opens.',
+            $l['open'] => $l['ends'] - $now > $fly ? 'You can still make it: ' . $long($fly) . ' away.' : 'You would not get there in time.',
+            $leave > 0 => 'Leave in ' . $long($leave) . ' to be there when it opens.',
             default => 'Leave now.',
         };
         echo '<li' . ($l['open'] ? " class='in'" : '') . "><div class='when'>{$when}</div><div><b>" . e(MCC_TRADE_GOODS[$l['good']][0]) . '</b>, ' . $name($l['city']) . '<small>' . ($l['open'] ? ($l['left'] > 0 ? "{$l['left']} of {$l['size']} left" : 'Sold out') . ($l['had'] > 0 ? ", you had {$l['had']}" : '') : "About {$l['size']} crates") . '. ' . money_formatter(trade_buy_price($l['good'], max($now, $l['at'])))
             . ($sell !== null ? ', sells for ' . money_formatter($sell[1]) . ' in ' . $name($sell[0]) . ' now' : '') . "</small></div><p>{$hint}</p></li>";
     }
-    echo '</ul>';
+    echo '</ul>' . ($shut ? '<p class="quiet">' . (count($shut) === 1 ? 'One more city has' : count($shut) . ' more cities have') . ' lots too. You will see them when you can go there.</p>' : '');
 } else {
     $board = trade_board();
     echo '<h4>Best runs this week</h4>' . ($board ? '' : '<p>Nobody has landed a paying run since Monday.</p>');

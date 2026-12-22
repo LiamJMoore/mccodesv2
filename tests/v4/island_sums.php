@@ -1,7 +1,7 @@
 <?php
 /**
  * What trading is worth, played out from the game's own sums: no database. A best player starts a day at the first of
- * fourteen cities with a whole customs allowance and money enough, reads every price, and always takes the leg that
+ * fourteen cities, of which their level opens some, with a whole customs allowance and money enough, reads every price, and always takes the leg that
  * makes the most for its time (looking one leg further). Everything they sell presses its price down, everything they buy leaves
  * its shelf, lots come in on the published times. Run by tests/v4/island.py.
  */
@@ -17,12 +17,13 @@ function crimes_an_hour(int $level): float
 }
 
 /** One day's allowance, flown as well as it can be. [profit after fares, seconds, legs]. */
-function play(int $level, string $way, int $t0, array $cities, bool $hot = false): array
+function play(int $level, string $way, int $t0, array $cities, bool $hot = false, ?array $open = null): array
 {
     $vehicle = isset(MCC_VEHICLES[$way]) ? $way : null;
     $me = ['level' => $level, 'money' => PHP_INT_MAX >> 1, 'vehicle' => $vehicle, 'by_hand' => trade_capacity($level), 'isle' => null, 'fitted' => $vehicle !== null, 'crates' => 0, 'there' => false];
     $for = $vehicle !== null ? 'own' : $way;
     $homes = trade_deal($cities);
+    $cities = $open ?? $cities;                                               // what they make does not depend on who may go there
     $left = trade_allowance($me);
     $room = trade_room($me, $for);
     $stock = $glut = $had = [];
@@ -113,6 +114,8 @@ function play(int $level, string $way, int $t0, array $cities, bool $hot = false
 }
 
 $out = [];
+// the ready-made world's cities, by the level each opens at; a new player's second city opens at 3
+$opens = [1, 3, 8, 14, 22, 35, 28, 42, 50, 58, 67, 76, 86, 97];
 $cities = range(1, 14);
 $ways = ['rail', 'seat', 'charter', ...array_keys(MCC_VEHICLES)];
 foreach ([1, 10, 25, 50, 100] as $level) {
@@ -121,7 +124,7 @@ foreach ([1, 10, 25, 50, 100] as $level) {
             [$made, $took, $legs] = [0, 0, 0];
             $days = 4;
             for ($d = 0; $d < $days; $d++) {
-                [$m, $s, $l] = play($level, $way, 1800000000 + $d * 93700, $cities, $hot);
+                [$m, $s, $l] = play($level, $way, 1800000000 + $d * 93700, $cities, $hot, array_values(array_filter($cities, fn ($c) => $opens[$c - 1] <= max(3, $level))));
                 $made += $m;
                 $took += $s;
                 $legs += $l;

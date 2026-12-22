@@ -740,22 +740,22 @@ foreach (['v3_trade_stock', 'v3_trade_cargo', 'v3_perk_uses', 'v3_progress', 'v3
 $origins = trade_origins();
 $here = array_keys($origins, 1, true);
 $there = array_keys($origins, 2, true);
-check(count($origins) === 9 && count($here) === 3 && count($there) === 3 && trade_capacity(1) === 11 && trade_capacity(500) === MCC_TRADE_CARRY_MAX && trade_sell_price('cigars') === 810,
-    'each city makes three goods, a player carries more with level, and a good is worth 35% more away from home', $origins);
+check(count($origins) === 9 && count($here) === 3 && count($there) === 3 && trade_capacity(1) === 11 && trade_capacity(500) === MCC_TRADE_CARRY_MAX && trade_sell_price('cigars', 1, 2, time()) > MCC_TRADE_GOODS['cigars'][1],
+    'each city makes three goods, a player carries more with level, and a good is worth more away from home', $origins);
 $g = $here[0];
-$price = MCC_TRADE_GOODS[$g][1];
-$db->exec('UPDATE `users` SET `money` = 1000000, `location` = 1, `level` = 1 WHERE `userid` = 2');
 $t0 = time();
+$price = trade_buy_price($g, $t0);
+$db->exec('UPDATE `users` SET `money` = 1000000, `location` = 1, `level` = 1 WHERE `userid` = 2');
 $full = trade_stock(1, $t0)[$g];
-check($full === MCC_TRADE_GOODS[$g][2] && trade_buy(2, $there[0], 1) !== null && trade_buy(2, $g, 0) !== null && trade_buy(2, $g, 12) !== null && $bal(2)['money'] === 1000000 && trade_buy(2, $g, 11) === null
+check($full === MCC_TRADE_GOODS[$g][2] && trade_buy(2, $there[0], 1) !== null && trade_buy(2, $g, 0) !== null && trade_buy(2, $g, 12) !== null && $bal(2)['money'] === 1000000 && trade_buy(2, $g, 11, null, '', $t0) === null
     && $bal(2)['money'] === 1000000 - 11 * $price && trade_stock(1, $t0)[$g] === $full - 11 && trade_cargo(2)[$g] === ['qty' => 11, 'paid' => 11 * $price] && trade_buy(2, $g, 1) !== null,
     'goods are bought where they are made, up to what the player can carry, and come off the shelf');
-$home = trade_sell(2, $g, 1);
-check($home === ['got' => $price, 'profit' => 0], 'sold where it was made, a good fetches only what it cost', $home);
+$home = trade_sell(2, $g, 1, $t0);
+check($home['got'] === $home['each'] && $home['got'] < $price && $home['profit'] === $home['got'] - $price, 'sold where it was made, a good fetches less than it cost', $home);
 $db->exec('UPDATE `users` SET `location` = 2 WHERE `userid` = 2');
-$away = trade_sell(2, $g, 10);
-check($away['profit'] === 10 * (trade_sell_price($g) - $price) && $bal(2)['money'] === 1000000 + $away['profit'] && trade_cargo(2) === [] && is_string(trade_sell(2, $g, 1)) && progress_get(2, 'trade_profit') === $away['profit'],
-    'carried to another city it sells for the mark-up, and you cannot sell what you are not carrying', $away);
+$away = trade_sell(2, $g, 10, $t0);
+check($away['profit'] === 10 * (trade_sell_price($g, 1, 2, $t0) - $price) && $away['profit'] > 0 && $bal(2)['money'] === 1000000 + $home['profit'] + $away['profit'] && trade_cargo(2) === [] && is_string(trade_sell(2, $g, 1)) && progress_get(2, 'trade_profit') === $away['profit'],
+    'carried to another city it sells for the price there, and you cannot sell what you are not carrying', $away);
 $db->exec('UPDATE `users` SET `location` = 1 WHERE `userid` = 2');
 check(trade_buy(2, $g, 11) === null && trade_sell(2, $g, 11) !== null && trade_buy(2, $g, 11) === null && is_array(trade_sell(2, $g, 11)) && str_contains((string)trade_buy(2, $g, 1), 'Customs'),
     'customs stop a player buying more than three loads in a day');

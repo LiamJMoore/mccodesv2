@@ -90,11 +90,11 @@ function travel_chart(array $cities, array $me, int $here, ?int $to): string
         $shut = $c['level'] > $me['level'];
         $side = $c['place'][0] > 760 ? ' west' : '';
         $o .= $pin($c['place'], e($c['name']), ($at_home ? 'here' : ($shut ? 'shut' : '')) . ($id === $to ? ' to' : '') . $side, $at_home || $shut ? '' : "monorail.php?to={$id}#go",
-            $at_home ? 'You are here' : ($shut ? "Level {$c['level']}" : number_format(travel_miles($me['place'], $c['place'])) . ' miles'));
+            $at_home ? 'Here' : ($shut ? "Level {$c['level']}" : number_format(travel_miles($me['place'], $c['place'])) . ' miles'));
     }
     if ($me['isle'] !== null) {
         $p = $me['isle']['place'];
-        $o .= $pin($p, e($me['isle']['name']), 'isle' . ($me['there'] ? ' here' : '') . ($to === MCC_TRAVEL_ISLAND ? ' to' : '') . ($p[0] > 760 ? ' west' : ''), $me['there'] ? '' : 'monorail.php?to=0#go', $me['there'] ? 'You are here' : 'Your island');
+        $o .= $pin($p, e($me['isle']['name']), 'isle' . ($me['there'] ? ' here' : '') . ($to === MCC_TRAVEL_ISLAND ? ' to' : '') . ($p[0] > 760 ? ' west' : ''), $me['there'] ? '' : 'monorail.php?to=0#go', $me['there'] ? 'Here' : 'Your island');
     }
     return $o . '</div></div>';
 }

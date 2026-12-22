@@ -29,15 +29,15 @@ declare(strict_types=1);
  */
 const MCC_TRADE_GOODS = [
     // the everyday ones
-    'cigars' => ['Hand-rolled cigars', 600, 120, 1, 'staple', 185], 'coffee' => ['Coffee beans', 400, 150, 1, 'staple', 255], 'tea' => ['Tea chests', 500, 140, 1, 'staple', 210], 'vinyl' => ['Rare records', 800, 100, 1, 'staple', 135],
-    'lamps' => ['Storm lamps', 450, 140, 1, 'staple', 230], 'boots' => ['Work boots', 550, 130, 1, 'staple', 195], 'sardines' => ['Tinned sardines', 380, 150, 1, 'staple', 270], 'soap' => ['Green soap', 420, 150, 1, 'staple', 250],
-    'cards' => ['Playing cards', 480, 140, 1, 'staple', 220], 'rope' => ['Harbour rope', 430, 150, 1, 'staple', 245], 'honey' => ['Heather honey', 560, 130, 1, 'staple', 190], 'ink' => ['Printer\'s ink', 520, 130, 1, 'staple', 205],
-    'hats' => ['Felt hats', 620, 120, 1, 'staple', 175], 'salt' => ['Smoked salt', 390, 150, 1, 'staple', 265],
+    'cigars' => ['Hand-rolled cigars', 600, 120, 1, 'staple', 232], 'coffee' => ['Coffee beans', 400, 150, 1, 'staple', 318], 'tea' => ['Tea chests', 500, 140, 1, 'staple', 262], 'vinyl' => ['Rare records', 800, 100, 1, 'staple', 168],
+    'lamps' => ['Storm lamps', 450, 140, 1, 'staple', 288], 'boots' => ['Work boots', 550, 130, 1, 'staple', 244], 'sardines' => ['Tinned sardines', 380, 150, 1, 'staple', 338], 'soap' => ['Green soap', 420, 150, 1, 'staple', 312],
+    'cards' => ['Playing cards', 480, 140, 1, 'staple', 276], 'rope' => ['Harbour rope', 430, 150, 1, 'staple', 306], 'honey' => ['Heather honey', 560, 130, 1, 'staple', 238], 'ink' => ['Printer\'s ink', 520, 130, 1, 'staple', 256],
+    'hats' => ['Felt hats', 620, 120, 1, 'staple', 218], 'salt' => ['Smoked salt', 390, 150, 1, 'staple', 332],
     // the better ones
-    'silk' => ['Bolts of silk', 900, 100, 20, 'staple', 125], 'whisky' => ['Single malt whisky', 1500, 80, 20, 'staple', 78], 'leather' => ['Leather jackets', 1200, 90, 20, 'staple', 95], 'perfume' => ['Perfume', 2000, 80, 20, 'staple', 60],
-    'radios' => ['Valve radios', 1100, 90, 20, 'staple', 105], 'cameras' => ['Folding cameras', 1400, 80, 20, 'staple', 82], 'fiddles' => ['Fiddles', 1300, 80, 20, 'staple', 88], 'cutlery' => ['Silver cutlery', 1600, 80, 20, 'staple', 73],
-    'rugs' => ['Knotted rugs', 1700, 80, 20, 'staple', 70], 'typewriters' => ['Typewriters', 1000, 90, 20, 'staple', 115], 'brandy' => ['Plum brandy', 1250, 90, 20, 'staple', 91], 'lenses' => ['Ground lenses', 1450, 80, 20, 'staple', 80],
-    'cheese' => ['Cave-aged cheese', 950, 100, 20, 'staple', 120], 'clocks' => ['Mantel clocks', 1550, 80, 20, 'staple', 76],
+    'silk' => ['Bolts of silk', 900, 100, 20, 'staple', 144], 'whisky' => ['Single malt whisky', 1500, 80, 20, 'staple', 90], 'leather' => ['Leather jackets', 1200, 90, 20, 'staple', 110], 'perfume' => ['Perfume', 2000, 80, 20, 'staple', 68],
+    'radios' => ['Valve radios', 1100, 90, 20, 'staple', 120], 'cameras' => ['Folding cameras', 1400, 80, 20, 'staple', 94], 'fiddles' => ['Fiddles', 1300, 80, 20, 'staple', 102], 'cutlery' => ['Silver cutlery', 1600, 80, 20, 'staple', 84],
+    'rugs' => ['Knotted rugs', 1700, 80, 20, 'staple', 80], 'typewriters' => ['Typewriters', 1000, 90, 20, 'staple', 132], 'brandy' => ['Plum brandy', 1250, 90, 20, 'staple', 104], 'lenses' => ['Ground lenses', 1450, 80, 20, 'staple', 92],
+    'cheese' => ['Cave-aged cheese', 950, 100, 20, 'staple', 138], 'clocks' => ['Mantel clocks', 1550, 80, 20, 'staple', 88],
     // the fine ones
     'watches' => ['Imitation watches', 2500, 60, 75, 'staple', 105], 'jade' => ['Carved jade', 5000, 50, 75, 'staple', 53], 'spice' => ['Saffron', 3500, 60, 75, 'staple', 74], 'caviar' => ['Caviar', 4200, 50, 75, 'staple', 63],
     'truffles' => ['White truffles', 3800, 50, 75, 'staple', 69], 'furs' => ['Winter furs', 3000, 60, 75, 'staple', 87], 'opals' => ['Black opals', 4500, 50, 75, 'staple', 59], 'scripts' => ['Signed manuscripts', 2800, 60, 75, 'staple', 92],
