@@ -110,19 +110,12 @@ function fight_weapon_shape(array $kit, string $slot): string
 }
 
 /**
- * A fighter, standing side on and facing right, in the hat and coat of their portrait: the colours come from the same
- * first draws as art_face(). Arms and body turn on their joints, which css/page/attack.css moves.
+ * A fighter, standing side on and facing right, in the hat and coat of their portrait: the colours come from
+ * look_colours(). Arms and body turn on their joints, which css/page/attack.css moves.
  */
 function fight_figure(int $userid, array $kit, string $slot, string $class): string
 {
-    $r = art_random($userid * 131 + 17);
-    $band = ['#D4AF37', '#5FA8A0', '#C4574F', '#7C97CC', '#A98AC4', '#98AF62'][$r(0, 5)];
-    $skin = ['#F0C8A0', '#D9A679', '#B97F55', '#8E5B3A', '#64402A', '#E8B78F'][$r(0, 5)];
-    $hair = ['#17130F', '#3A2517', '#6B4423', '#A9793B', '#8C8880', '#7A2E1D'][$r(0, 5)];
-    $coat = ['#2C2C31', '#5A472B', '#33414F', '#5B2A2F', '#6B6050'][$r(0, 4)];
-    $dark = ['#1D1D21', '#3E311D', '#232D38', '#401C20', '#4C4438'][array_search($coat, ['#2C2C31', '#5A472B', '#33414F', '#5B2A2F', '#6B6050'], true)];
-    $hat = ['#141416', '#3D3120', '#4A4B50', '#2B1B1D'][$r(0, 3)];
-    $head = $r(0, 5);
+    ['band' => $band, 'skin' => $skin, 'hair' => $hair, 'coat' => $coat, 'dark' => $dark, 'hat' => $hat, 'kind' => $head] = look_colours($userid);
     $top = in_array($head, [0, 1, 5], true)
         ? "<path d='M-17 -9q17 -5 35 1l-1 3q-18 -4 -34 -1z' fill='{$hat}'/><path d='M-11 -9l1 -11q9 -7 19 -1l3 12q-12 -3 -23 0z' fill='{$hat}'/><path d='M-11 -12q11 -3 22 0l.6 3.500q-12 -3 -23 0z' fill='{$band}'/>"
         : ($head === 2 ? "<path d='M-13 -7q1 -12 13 -12q10 0 12 9q8 1 9 4q-16 -4 -34 -1z' fill='{$hat}'/>"

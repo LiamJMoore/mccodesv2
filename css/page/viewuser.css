@@ -29,3 +29,6 @@
 .pf-staff form{display:grid;gap:8px;align-content:start}.pf-staff textarea{box-sizing:border-box;width:100%;margin:0}.pf-staff button{justify-self:start}
 @media (max-width:760px){.pf-body,.pf-staff{grid-template-columns:1fr}}
 @media (max-width:560px){.pf-top{grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:start}.pf-top>.face{width:84px;height:84px}.pf-do{margin-left:-100px;margin-top:16px}.pf-do{position:relative}.pf-more{position:static}.pf-more ul{left:0;top:calc(100% + 6px)}.pf-staff>.pf-do{margin-left:0}}
+/* the figure, beside what they have chosen to say about themselves */
+.look-figure{float:right;height:auto;margin:0 0 18px 24px;border-radius:var(--r)}
+@media(max-width:700px){.look-figure{float:none;display:block;width:min(70vw,260px);margin:0 auto 18px}}

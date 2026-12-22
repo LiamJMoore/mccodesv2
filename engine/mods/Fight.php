@@ -429,6 +429,7 @@ function fight_lose(array $f, array $me, array $them): array
     $f['exp'] = fight_take_exp($me, MCC_FIGHT_LOSS_EXP + abs((int)$me['level'] - (int)$them['level']));
     event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.');
     $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
+    look_beaten($f['attacker'], $them['username']);
     $f['respect'] = 0;
     if (fight_at_war((int)$me['gang'], (int)$them['gang'])) {
         $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]);
