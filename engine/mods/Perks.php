@@ -76,12 +76,12 @@ function perk_used_today(int $userid, string $perk, ?string $today = null): int
 }
 
 /** Count one use against a daily limit. True if there was one left. Call inside $db->attempt(). */
-function perk_use(int $userid, string $perk, int $limit, ?string $today = null): bool
+function perk_use(int $userid, string $perk, int $limit, ?string $today = null, int $n = 1): bool
 {
     global $db;
     $today ??= date('Y-m-d');
     $db->run('INSERT IGNORE INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0)', [$userid, $today, $perk]);
-    return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + 1 WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` < ?', [$userid, $today, $perk, $limit]) === 1;
+    return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` + ? <= ?', [$n, $userid, $today, $perk, $n, $limit]) === 1;
 }
 
 /** What a refill costs in crystals. */

@@ -44,9 +44,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $spend !== '')
     {
         $said = play_outcome('info', 'Not any more', 'Crystals no longer buy IQ. The school and the library still teach it.');
     }
+    elseif ($spend === 'money2' && $n > ($most = patron_limits()['temple']) - perk_used_today($userid, 'temple'))
+    {
+        $said = play_outcome('info', 'They have had enough for today', "The temple takes {$most} crystals a day from anybody. The <a href='cmarket.php'>crystal market</a> takes as many as people will buy.");
+    }
     elseif ($n < 1 || $n > MCC_TEMPLE_MOST || !($spend === 'IQ2'
         ? $db->attempt(fn () => wallet_take($userid, 'crystals', $n) && $db->exec('UPDATE `userstats` SET `IQ` = `IQ` + ? WHERE `userid` = ?', [$n * $per_iq, $userid]) === 1)
-        : wallet_move($userid, 'crystals', 'money', $n, $n * $per_money)))
+        : $db->attempt(fn () => perk_use($userid, 'temple', $most, null, $n) && wallet_move($userid, 'crystals', 'money', $n, $n * $per_money))))
     {
         $said = play_outcome('info', 'Not enough crystals', 'You do not have enough crystals for that.');
     }
@@ -62,5 +66,5 @@ echo "<h3>Crystal temple</h3><p class='lede'>They take crystals here and ask not
 <ul class='altar'>
 <li>" . ui_icon('bolt', 34) . "<div><h4>Energy</h4><p>Fills the bar. It is at {$me['energy']} of {$me['maxenergy']}.</p></div>" . play_form('crystaltemple.php?spend=refill2', 'ctemple', '<button' . ($me['crystals'] < $price || $me['energy'] >= $me['maxenergy'] ? " class='ghost'" : '') . ">Refill, {$price} crystals</button>", [], '', $token) . '</li>' . ($per_iq < 1 ? '' : "
 <li>" . ui_icon('cap', 34) . "<div><h4>IQ</h4><p>{$per_iq} IQ for each crystal.</p></div>" . play_form('crystaltemple.php?spend=IQ2', 'ctemple', $many('c-iq') . "<button class='ghost'>Swap for IQ</button>", [], '', $token) . '</li>') . "
-<li>" . ui_icon('bank', 34) . "<div><h4>Money</h4><p>" . money_formatter($per_money) . ' for each crystal. The <a href="cmarket.php">crystal market</a> may pay more.</p></div>' . play_form('crystaltemple.php?spend=money2', 'ctemple', $many('c-money') . "<button class='ghost'>Swap for money</button>", [], '', $token) . '</li></ul>';
+<li>" . ui_icon('bank', 34) . "<div><h4>Money</h4><p>" . money_formatter($per_money) . ' for each crystal, up to ' . patron_limits()['temple'] . ' a day. The <a href="cmarket.php">crystal market</a> may pay more.</p></div>' . play_form('crystaltemple.php?spend=money2', 'ctemple', $many('c-money') . "<button class='ghost'>Swap for money</button>", [], '', $token) . '</li></ul>';
 $h->endpage();

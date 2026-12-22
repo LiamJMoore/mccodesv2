@@ -67,6 +67,7 @@ function member_add(int $userid, int $tier, int $days): int
     $r = member_would(member_tier($userid), $now, $tier, $days);
     $db->run('UPDATE `users` SET `donatordays` = ? WHERE `userid` = ?', [$r['days'], $userid]);
     perk_set($userid, 'member', (string)$r['tier']);
+    unset($GLOBALS['mcc_tier'][$userid]);
     return $r['added'];
 }
 
@@ -78,12 +79,13 @@ function member_take(int $userid, int $days): void
         $db->run("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'member'", [$userid]);
     }
     $GLOBALS['mcc_perks_stale'][$userid] = true;
+    unset($GLOBALS['mcc_tier'][$userid]);
 }
 
 /** Does this player have an upgrade: 'own' for good, 'lent' with their membership, or ''. */
 function patron_has(int $userid, string $key): string
 {
-    return isset(perks_of($userid)['up:' . $key]) ? 'own' : (once("member_tier_{$userid}", fn (): int => member_tier($userid)) >= MCC_UPGRADES[$key]['tier'] ? 'lent' : '');
+    return isset(perks_of($userid)['up:' . $key]) ? 'own' : (($GLOBALS['mcc_tier'][$userid] ??= member_tier($userid)) >= MCC_UPGRADES[$key]['tier'] ? 'lent' : '');
 }
 
 /** How much more of a thing they may have, or 0. */
@@ -355,9 +357,11 @@ const MCC_AHEAD_WILL = 3;                 // percent of a day a will refill is w
 const MCC_AHEAD_HOURS = 25;               // percent of a day that comes from things with a clock (outfit, still, garden, courses), over a day of three clocks at once
 const MCC_AHEAD_MEMBER = 5;               // percent of a day from quicker energy, when it can be used
 const MCC_AHEAD_ROOM = 2;                 // percent of a day from one more pair of hands and an emptied till
+const MCC_AHEAD_DAY = 87000;              // what a steady day pays at level 20, to turn money into days
 
 function patron_ahead(array $limits): array
 {
+    global $set;
     $of = [
         'Brave refills' => $limits['brave'] * MCC_AHEAD_CRIME / MCC_AHEAD_BARS,
         'Energy refills' => $limits['energy'] * MCC_AHEAD_ENERGY / MCC_AHEAD_BARS,
@@ -365,9 +369,10 @@ function patron_ahead(array $limits): array
         'Finishing now' => min(72, $limits['hours']) / 72 * MCC_AHEAD_HOURS,
         'Quicker energy for members' => MCC_AHEAD_MEMBER,
         'Lasting upgrades' => MCC_AHEAD_ROOM,
+        'Crystals sold to the temple' => $limits['temple'] * (int)($set['ct_moneypercrys'] ?? 0) / MCC_AHEAD_DAY * 100,
     ];
     $rows = array_map(fn (float|int $p): float => round($p * 30 / 100, 1), $of);
-    $gems = $limits['brave'] * refill_price('brave') + $limits['energy'] * refill_price('energy') + $limits['will'] * refill_price('will') + ($limits['hours'] > 0 ? rush_price($limits['hours'] * 3600) : 0);
+    $gems = $limits['brave'] * refill_price('brave') + $limits['energy'] * refill_price('energy') + $limits['will'] * refill_price('will') + ($limits['hours'] > 0 ? rush_price($limits['hours'] * 3600) : 0) + $limits['temple'];
     return ['days' => round(array_sum($of) * 30 / 100, 1), 'of' => $rows, 'crystals' => $gems * 30];
 }
 
@@ -378,5 +383,6 @@ function patron_limits(): array
     foreach (['brave' => 2, 'energy' => 2, 'will' => 2, 'hp' => 3, 'hours' => 12] as $k => $default) {
         $out[$k] = max(0, min(24, (int)store_opt('a_day_' . $k, (string)$default)));
     }
-    return $out;
+    // the temple makes money out of nothing, so a purse full of crystals must not become a purse full of money in one go
+    return $out + ['temple' => max(0, min(1000, (int)store_opt('a_day_temple', '25')))];
 }

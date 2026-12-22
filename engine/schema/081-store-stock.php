@@ -27,7 +27,7 @@ foreach ($goods as [$id, $kind, $name, $words, $contents, $limit, $sort, $prices
     }
 }
 foreach (['store_currencies' => 'gbp', 'store_paypal' => '0', 'store_ceiling' => '10000', 'store_first_bonus' => '30', 'store_terms' => '', 'store_pass_item' => '0',
-    'store_a_day_brave' => '2', 'store_a_day_energy' => '2', 'store_a_day_will' => '2', 'store_a_day_hp' => '3', 'store_a_day_hours' => '12',
+    'store_a_day_brave' => '2', 'store_a_day_energy' => '2', 'store_a_day_will' => '2', 'store_a_day_hp' => '3', 'store_a_day_hours' => '12', 'store_a_day_temple' => '25',
     'store_goal' => '0', 'store_goal_kind' => 'crime_pay', 'store_goal_percent' => '10', 'store_goal_hours' => '72', 'store_goal_met' => '', 'store_goal_until' => '0', 'store_goal_now' => ''] as $name => $value) {
     $out[] = "INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT '{$name}', '{$value}', 'string' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = '{$name}')";
 }

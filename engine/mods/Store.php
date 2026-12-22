@@ -433,7 +433,8 @@ function store_credit(int $order, array $refs = []): string
         }
         $refs = array_filter(array_intersect_key($refs, array_flip(['session_ref', 'pay_ref', 'invoice_ref', 'customer_ref', 'sub_ref'])), fn ($v): bool => is_string($v) && $v !== '');
         foreach ($refs as $k => $v) {
-            $db->run("UPDATE `v4_orders` SET `{$k}` = ? WHERE `id` = ?", [substr($v, 0, 120), $order]);
+            // only where there is none yet: a second payment for the same order must not hide the first
+            $db->run("UPDATE `v4_orders` SET `{$k}` = ? WHERE `id` = ? AND COALESCE(`{$k}`, '') = ''", [substr($v, 0, 120), $order]);
         }
         if (in_array($o['state'], ['paid', 'refunded', 'disputed'], true)) {
             $result = $o['state'] === 'paid' ? 'already' : 'refunded';
