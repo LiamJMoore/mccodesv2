@@ -57,3 +57,6 @@
 .rp-facts .bar{display:block;margin:6px 0 4px;max-width:340px}
 .rp-job{margin:0 0 16px;padding:14px 16px;background:var(--card2);border:1px solid var(--acc-edge)}
 .rp-job h4{margin:0 0 6px}.rp-job p{margin:0 0 12px;max-width:62ch}.rp-job form{margin:0 0 8px}.rp-job button{min-height:44px}.rp-job small{color:var(--mute)}
+/* the figure, beside what they have chosen to say about themselves */
+.look-figure{float:right;height:auto;margin:0 0 18px 24px;border-radius:var(--r)}
+@media(max-width:700px){.look-figure{float:none;display:block;width:min(70vw,260px);margin:0 auto 18px}}

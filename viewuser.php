@@ -37,7 +37,7 @@ echo "<h3 class='pf-h'>{$name}</h3><div class='pf-top{$style}'>" . art_face_img(
     . ((int)$r['user_level'] === 0 && !$resident ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
     . ($r['gangNAME'] !== null ? "Runs with <a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>.' : 'Runs with nobody.') . '</p>' . ($duties !== '' && $duties !== 'N/A' ? "<p class='quiet'>" . text_show($duties) . '</p>' : '') . "<div class='pf-do'>";
 if ($me) {
-    echo "<a class='btn' href='preferences.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
+    echo "<a class='btn' href='looks.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
 } elseif ($resident) {                     // nobody is there to read a letter or be married
     echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='bounties.php?target={$id}'>Put a price on them</a><a class='btn ghost' href='residents.php'>Residents</a>";
 } else {
@@ -67,7 +67,7 @@ if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
 echo $resident ? resident_panel($r, $ir) : '';
-echo profile_card($r) . ($resident ? '' : secret_worn($id) . museum_plaques($id) . family_profile($id));
+echo look_figure($id, (string)$r['username']) . profile_card($r) . ($resident ? '' : secret_worn($id) . museum_plaques($id) . family_profile($id));
 $kept = $resident ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
 $kept = $resident ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)

@@ -84,3 +84,10 @@ details[open]>summary::before{content:"\2212"}
   .book{margin-inline:-14px;padding:18px 16px}
   .crops button{min-height:58px}
 }
+/* prints from the photo booth */
+.photo-wall{margin:26px 0}
+.photo-wall .prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+.photo-wall .print{margin:0}
+.photo-wall .print img{display:block;width:100%;height:auto}
+.photo-wall figcaption{display:flex;gap:10px;justify-content:space-between;padding:6px 2px;overflow-wrap:anywhere}
+.photo-wall small{flex:none;color:var(--mute)}
