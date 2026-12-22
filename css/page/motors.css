@@ -109,7 +109,7 @@
 .car-opt:first-of-type{border-radius:var(--r2) var(--r2) 0 0}.car-opt:last-of-type{border-radius:0 0 var(--r2) var(--r2)}
 .car-opt:only-of-type{border-radius:var(--r2)}
 .car-opt:hover{background:var(--card2)}
-.car-opt:has(:checked),.pick-plan label:has(:checked){background:#2C240F;border-color:var(--acc);z-index:1}
+.car-opt:has(:checked),.pick-plan label:has(:checked){background:var(--acc-dim);border-color:var(--acc);z-index:1}
 .car-opt:has(:checked)>span b::after,.pick-plan label:has(:checked) b::after{content:" \2713";color:var(--acc3)}
 .car-opt.off{opacity:.55;cursor:not-allowed}
 .car-opt>span b{display:block;font:900 20px/1.1 var(--disp)}.car-opt small{color:var(--mute);font-size:13.5px}

@@ -9,6 +9,7 @@ const GAME_RULES = [
     'Your account' => [
         ['One account each', 'Two or more accounts get all of them jailed. If you share a connection with another player, mail staff and tell them.'],
         ['It is yours to look after', 'You answer for whatever happens on it. Give your password to nobody. Staff will never ask for it.'],
+        ['We remember the device', 'To spot people playing several accounts, the game keeps a cookie on your device for 90 days. Staff can see which accounts have used the same device.'],
     ],
     'Other people' => [
         ['Threaten the character, not the person', 'Everybody here plays a crook. Behind the crook is somebody. If you cannot tell whether you have crossed from the game into harassment, you have.'],

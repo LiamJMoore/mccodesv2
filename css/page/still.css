@@ -35,7 +35,7 @@
 .how-is .tag{margin-bottom:3px}
 .curve{width:150px;height:42px;overflow:visible}
 .curve .line{fill:none;stroke:#A39E92;stroke-width:2.5}.curve .base{stroke:var(--line2);stroke-width:1.5}
-.curve .when{fill:#3A2F12}.curve circle{fill:var(--acc);stroke:var(--card);stroke-width:2.5}
+.curve .when{fill:var(--acc-tint)}.curve circle{fill:var(--acc);stroke:var(--card);stroke-width:2.5}
 .lay fieldset{margin:0 0 16px;padding:0;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .lay legend{margin:0 0 6px;font-weight:600;color:var(--mute)}
 .pick{position:relative;display:block;cursor:pointer}

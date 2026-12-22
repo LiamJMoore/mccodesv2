@@ -6,11 +6,7 @@ declare(strict_types=1);
  */
 global $db, $ir, $h;
 require_once('sglobals.php');
-if (!check_access('administrator')) {
-    echo 'You cannot access this area.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
+staff_need('administrator');
 require_once('engine/world/World.php');
 echo '<h3>Ready-made City</h3>';
 $words = fn (array $made): string => implode(', ', array_map(fn ($k, $n) => number_format($n) . ' ' . ($k === 'stock' ? 'lines of shop stock' : strtolower(MCC_WORLD_KINDS[$k][0])), array_keys($made), $made));

@@ -16,7 +16,7 @@
 .goto li em{padding:1px 7px;border-radius:4px;background:var(--acc);color:var(--on-gold);font:600 12px/1.5 var(--body)}
 .goto li mark{background:none;color:var(--acc3)}
 .goto li a:hover{background:var(--card2)}
-.goto li[aria-selected=true] a{background:#33301F;box-shadow:inset 0 0 0 1px var(--acc2)}
+.goto li[aria-selected=true] a{background:var(--acc-tint);box-shadow:inset 0 0 0 1px var(--acc2)}
 .goto-foot{margin:0;padding:9px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
 
 @media (max-width:900px){

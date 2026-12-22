@@ -272,6 +272,7 @@ def empty(c, db):
     gamelib.ROOT = was
     for f in ("installer.php", "installer_head.php", "installer_foot.php"):
         shutil.copy(os.path.join(HERE, f), was)
+    os.remove(os.path.join(was, "config.php"))         # with one there, the installer refuses: there is a game already
 
 
 def install(srv, c, db, world_too):
