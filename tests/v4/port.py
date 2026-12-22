@@ -425,7 +425,7 @@ def world(s, more):
     sql(f"UPDATE v4_port_calls SET eta = UNIX_TIMESTAMP() - 5, leaves = UNIX_TIMESTAMP() + 9000 WHERE id = {call}")
     sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_port_due'")
     together([lambda x=x: x.get("/port.php") for x in more[2] + more[3]])
-    check(num("SELECT SUM(money) FROM users WHERE userid IN (2, 3)") == int(php("echo port_price(20, MCC_PORT_PILOT[0]);")), "and is paid once, when she is tied up")
+    check(num("SELECT SUM(money) FROM users WHERE userid IN (2, 3)") == int(php("echo port_price(20, MCC_PORT_PILOT[0]);")), "and is paid once, when she is tied up", sql("SELECT userid, money FROM users WHERE userid IN (2, 3)"))
     # days later: a crew comes round
     fit()
     sql("DELETE FROM v4_port_grudges")

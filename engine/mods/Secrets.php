@@ -235,7 +235,9 @@ function secret_seen(array $ir, string $type, callable $fits, int $most, string 
     $id = (int)$ir['userid'];
     $city = (int)$ir['location'];
     $out = [];
-    foreach (secret_reach(secret_open($ir), $ir) as $c) {
+    $open = secret_reach(secret_open($ir), $ir);
+    usort($open, fn (array $a, array $b): int => ($b['k'] === 'f:first') <=> ($a['k'] === 'f:first'));      // the first anybody finds is never crowded out
+    foreach ($open as $c) {
         if (count($out) < $most && $c['t'] === $type && $fits($c['w']) && secret_there($c, $city, $now, $id)) {
             // the words of the owner's hunts are in the database: only a hunt of theirs has to go and get them
             $hunt = explode(':', $c['k'])[1] ?? '';
