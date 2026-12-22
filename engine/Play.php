@@ -41,6 +41,9 @@ function play_outcome(string $tone, string $title, string $html = '', array $gai
             continue;
         }
         [$icon, $word] = MCC_PLAY_GAINS[$what];
+        if ($what === 'crystals' && !is_string($n) && abs($n) === 1) {
+            $word = 'crystal';
+        }
         if (is_string($n)) {
             $text = e($n);
             $down = false;

@@ -212,6 +212,9 @@ OUT;
         if (isset($_GET['mysqldebug']) && check_access('administrator')) {
             $query_extra = '<br />' . implode('<br />', $db->queries);
         }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            player_refresh();          // the menu was drawn before the page acted: bring its figures up to date
+        }
         $js = ui_js();
         print
             <<<OUT

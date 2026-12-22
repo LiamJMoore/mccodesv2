@@ -73,7 +73,7 @@ $players = (int)($o['players'] ?? 3);
 for ($i = 1; $i <= $players; $i++) {
     make_user($my, "player{$i}", "playerpass{$i}", 1);
 }
-foreach (['game_name' => 'MCCodes v3 dev', 'game_owner' => 'Dev', 'paypal' => 'dev@example.test', 'game_description' => 'A development game.'] as $k => $v) {
+foreach (['game_name' => 'Trench Wars', 'game_owner' => 'Dev', 'paypal' => 'dev@example.test', 'game_description' => 'A development game.'] as $k => $v) {
     $st = $my->prepare("INSERT INTO `settings` VALUES (NULL, ?, ?, 'string')");
     $st->bind_param('ss', $k, $v);
     $st->execute();
