@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The blueprint of a place for the big scores, drawn from its map. score_blueprint() shows only what it is told is known:
+ * LMCodes: the blueprint of a place for the big scores, drawn from its map. score_blueprint() shows only what it is told is known:
  * the rest of the paper is hatched, with a question mark on it. Colours and movement are in css/page/score.css.
  *
  * $show: 'known' (what score_known returns, or null for everything), 'men' => [number => ['at', 'from', 'st', 'you' => bool]],

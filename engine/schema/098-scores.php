@@ -1,5 +1,5 @@
 <?php
-// The big scores: the job a crew is working on, who is on it, and what each player keeps between them.
+// LMCodes: the big scores: the job a crew is working on, who is on it, and what each player keeps between them.
 return [
     // `looks`, `prep` and `night` are JSON: what has been seen of the place, what has been got ready, and the night as it stands (engine/mods/ScoreNight.php)
     "CREATE TABLE IF NOT EXISTS `v4_scores` (

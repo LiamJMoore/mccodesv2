@@ -1,6 +1,6 @@
 <?php
 /**
- * The specialists. Each is one person, and the same person for every player, but remembers each player separately.
+ * LMCodes: the specialists. Each is one person, and the same person for every player, but remembers each player separately.
  * points: locks, nerve, hands, feet. cut: percent of the whole haul. from: the player's level at which they will talk to you.
  * quirk: what it does is in engine/mods/ScoreNight.php; the words here are what the player is told.
  * says: when they first join, when they were done right by, when they were not, and when they were left in a cell.

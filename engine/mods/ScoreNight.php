@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The big scores: the night itself, as a sum with no database behind it. engine/mods/Score.php keeps what these
+ * LMCodes: the big scores: the night itself, as a sum with no database behind it. engine/mods/Score.php keeps what these
  * functions return, and holds the row while they work.
  *
  * The night goes in beats of about a quarter of an hour. In one beat everybody does one thing: goes through a door,

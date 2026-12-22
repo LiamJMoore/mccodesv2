@@ -1,5 +1,5 @@
 <?php
-// Things that can go wrong on any big score, whoever's place it is. Written as in the place files: see engine/mods/ScorePlaces.php.
+// LMCodes: Things that can go wrong on any big score, whoever's place it is. Written as in the place files: see engine/mods/ScorePlaces.php.
 return <<<'TXT'
 # lamp | The lamp goes | beat=4
 Your lamp dies. There is that smell, and then there is only the dark, and somebody breathing, and you work out that it is you.

@@ -1,6 +1,6 @@
 <?php
 /**
- * What the big scores come to, played a great many times:  php tools/dev/score_odds.php [--n=300]
+ * LMCodes: what the big scores come to, played a great many times:  php tools/dev/score_odds.php [--n=300]
  *
  * Every place, with the crew's own suggested plan and every question answered by the best odds on the table (a careful
  * player, not a perfect one). Three crews: one player with three specialists, one player alone, and four players. It

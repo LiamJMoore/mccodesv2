@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The big scores: the places. Each is one file in engine/scores/, written as a drawing and a list:
+ * LMCodes: the big scores, the places. Each is one file in engine/scores/, written as a drawing and a list:
  *
  *     name, level, seat (one line about it), text, night (beats until morning), trophy (Name | about it), at (the room it is in)
  *     map: rows of 24 letters, 14 of them, up to "end". Each letter is a room, a full stop is outside.

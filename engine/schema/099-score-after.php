@@ -1,5 +1,5 @@
 <?php
-// The big scores, afterwards: what the specialists remember, what is under the bed or on the wall, the crew sheet, and what is still to come of it.
+// LMCodes: the big scores, afterwards: what the specialists remember, what is under the bed or on the wall, the crew sheet, and what is still to come of it.
 return [
     "CREATE TABLE IF NOT EXISTS `v4_score_people` (
         `userid` INT NOT NULL,

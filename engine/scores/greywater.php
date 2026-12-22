@@ -1,5 +1,5 @@
 <?php
-// A place for the big scores. How these files are written is explained at the top of engine/mods/ScorePlaces.php.
+// LMCodes: A place for the big scores. How these files are written is explained at the top of engine/mods/ScorePlaces.php.
 return <<<'TXT'
 name: Greywater Gaol
 level: 42

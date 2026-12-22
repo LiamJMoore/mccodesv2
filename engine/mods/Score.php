@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The big scores: nine legendary jobs, each a place with a blueprint, and days of getting ready for one night.
+ * LMCodes: the big scores: nine legendary jobs, each a place with a blueprint, and days of getting ready for one night.
  *
  *   1. THE PLAN. A player takes a job on, alone or open to the city or their gang (four at the most, hired specialists
  *      included). The blueprint starts almost empty. Looking the place over at dawn, by day, at dusk and at night each

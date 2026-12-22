@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Engine v4: the big scores. One page with as many faces as a job has: the board, the plan on its blueprint, the night,
+ * LMCodes: the big scores. One page with as many faces as a job has: the board, the plan on its blueprint, the night,
  * getting away, the count, and how it went. Three more are always there: the take, the people, and the crew sheet. The
  * rules are in engine/mods/Score.php, the night in ScoreNight.php and the drawing in ScoreArt.php.
  *

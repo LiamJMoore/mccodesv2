@@ -1,5 +1,5 @@
 <?php
-// What comes of it, days after: a choice in the night with l:key in it sends this later. [days, heat (or less of it), money in percent of an ordinary cut, the words].
+// LMCodes: What comes of it, days after: a choice in the night with l:key in it sends this later. [days, heat (or less of it), money in percent of an ordinary cut, the words].
 return [
     'contessa' => [3, -8, 4, 'A postcard, from a long way off, with a banknote folded into it. "For your discretion. The hat was his." It is signed by the Contessa, in a different name.'],
     'contessa_cross' => [2, 10, 0, 'A lady with a bandaged hand has been to the precinct. She gave a very good description of you, and a false one of herself.'],
