@@ -1,0 +1,23 @@
+@charset "ISO-8859-1";
+/* The garage: your own on the floor under the lamp, the rest in a row of bays. */
+.r-body{fill:#D9D3C3}.r-lit{fill:#F2C14E}.r-dark{fill:#6A655A}
+.bay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 28px;align-items:center;border-radius:var(--r2);background:var(--card2);overflow:hidden}
+.bay .ride{align-self:stretch;width:100%;min-height:240px;padding:0 26px;box-sizing:border-box;background:linear-gradient(#232327 0 66%,#2E2B26 66% 67%,#131315 67%)}
+.bay.strip .ride{background:repeating-linear-gradient(90deg,#8A8577 0 34px,transparent 34px 70px) 0 82%/100% 4px no-repeat,linear-gradient(#17232E 0 64%,#262629 64%)}
+.bay>div{padding:18px 20px 18px 0}
+.page .bay h4{margin:0 0 8px;font-size:32px}
+dl{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0}
+dl div{display:flex;flex-direction:column-reverse}dl dt{font-size:13px;color:var(--mute)}dl dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.does,.fit{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0}
+.fit{border-top:1px solid var(--line2);padding-top:12px}.fit p{margin:0;flex:1 1 220px;color:var(--mute)}
+.lot{list-style:none;margin:0;padding:0}
+.lot li{display:grid;grid-template-columns:170px minmax(0,1fr) 190px;gap:0 24px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+.lot .ride{width:170px}
+.page h5{margin:0;color:var(--ink);font:900 25px/1.05 var(--disp)}.lot p{margin:2px 0 8px;color:#CFCABD}
+.price{display:grid;gap:6px;text-align:right;justify-items:end}.price b{font:900 24px/1 var(--disp);font-variant-numeric:tabular-nums}
+.price small{color:var(--mute)}.price form,.price button{width:100%}
+@media (max-width:900px){
+  .bay{grid-template-columns:1fr}.bay .ride{min-height:0;height:150px}.bay>div{padding:14px}
+  .lot li{grid-template-columns:104px minmax(0,1fr);gap:8px 14px;align-items:start}.lot .ride{width:104px;padding-top:4px}
+  .price{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;gap:4px 16px}.price b{grid-row:1}.price small{grid-column:1/-1;text-align:right}
+}

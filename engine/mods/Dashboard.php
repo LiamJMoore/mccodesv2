@@ -24,8 +24,9 @@ function dash_totals(): array
          FROM `users` WHERE `user_level` > 0', [$now - 900, $now - 86400, $now - 7 * 86400, $midnight, $now - 7 * 86400]);
     $out = array_map('intval', $u);
     $out['vaults'] = (int)$db->value('SELECT COALESCE(SUM(`gangMONEY`), 0) FROM `gangs`');
+    $out['islands'] = (int)$db->value('SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands`');
     $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'");
-    $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['bounty_pot'];
+    $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['islands'] + $out['bounty_pot'];
     $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports`');
     $out['gangs'] = (int)$db->value('SELECT COUNT(*) FROM `gangs`');
     $out['negative_inventory'] = (int)$db->value('SELECT COUNT(*) FROM `inventory` WHERE `inv_qty` < 0');

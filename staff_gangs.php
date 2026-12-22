@@ -35,7 +35,7 @@ match (true) {
     $action === 'grecord' => admin_gang_record(),
     $action === 'gcredit' => admin_gang_credit(),
     $action === 'gwar', $action === 'gwardelete' => admin_gang_wars(),
-    $action === 'gedit' => admin_gang_edit_begin(),
+    $action === '', $action === 'gedit' => admin_gang_edit_begin(),
     isset(MCC_GANG_EDITS[$action]) => admin_gang_edit($action),
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };
@@ -96,6 +96,8 @@ function admin_gang_credit(): void
         $reason   = gang_reason();
         if (($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX || $reason === '') {
             $said = staff_error($reason === '' ? 'Say why.' : 'Give an amount of money or crystals.');
+        } elseif (($why = staff_limited()) !== '') {
+            $said = staff_error($why);
         } else {
             $said = $db->transaction(function () use ($db, $id, $money, $crystals, $reason): string {
                 $g = $db->row('SELECT `gangNAME`, `gangMONEY`, `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
@@ -162,8 +164,15 @@ function admin_gang_edit_begin(string $said = ''): void
         echo staff_page_head('Editing ' . html_entity_decode((string)$g['gangNAME'], ENT_QUOTES, 'ISO-8859-1'), 'Choose what to change.') . gang_tabs((int)$g['gangID']) . "<p><a href='staff_gangs.php?action=gedit'>Edit another gang</a></p>";
         return;
     }
-    // choosing a gang changes nothing, so it is an ordinary link-like form with no token
-    echo staff_page_head('Edit a gang') . $said . "<form action='staff_gangs.php' method='get' class='staff-form'><input type='hidden' name='action' value='gedit' /><div class='sf-grid'>" . gang_field() . "</div><div class='sf-go'><button>Open the gang</button></div></form>";
+    $q = in_str('q', 60, '', $_GET);
+    $rows = '';
+    foreach ($GLOBALS['db']->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangMONEY`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT`, `u`.`username`, (SELECT COUNT(*) FROM `users` AS `m` WHERE `m`.`gang` = `g`.`gangID`) AS `n` FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangNAME` LIKE ? ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT 200',
+        ['%' . addcslashes($q, '%_\\') . '%']) as $r) {
+        $rows .= "<li><span class='shelf-pic'>" . ui_icon('flag', 30) . "</span><div class='shelf-is'><a href='staff_gangs.php?action=gedit&amp;gang={$r['gangID']}'>" . text_show(typed_back($r['gangNAME'])) . "</a> <small>#{$r['gangID']}</small><dl><div><dt>Tag</dt><dd>" . text_show(typed_back($r['gangPREF'])) . '</dd></div><div><dt>Boss</dt><dd>' . staff_who($r['gangPRESIDENT'], $r['username'])
+            . '</dd></div><div><dt>Members</dt><dd>' . number_format((int)$r['n']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$r['gangRESPECT']) . '</dd></div><div><dt>Vault</dt><dd>' . money_formatter((int)$r['gangMONEY']) . "</dd></div></dl></div><div class='shelf-do'><a class='btn ghost' href='staff_gangs.php?action=gedit&amp;gang={$r['gangID']}'>Edit</a><a class='btn ghost' href='staff_gangs.php?action=grecord&amp;gang={$r['gangID']}'>Record</a><a class='btn ghost' href='staff_gangs.php?action=gcredit&amp;gang={$r['gangID']}'>Credit</a></div></li>";
+    }
+    // choosing a gang changes nothing, so finding one is an ordinary form with no token
+    echo staff_page_head('Gangs') . $said . "<div class='shelf-top'><a href='staff_gangs.php?action=gwar'>Wars</a></div><form action='staff_gangs.php' method='get' class='shelf-find'><input type='hidden' name='action' value='gedit' /><input type='search' name='q' value='" . e($q) . "' placeholder='Name' aria-label='Name' /><button>Find</button></form>" . ($rows === '' ? "<p class='quiet'>No gangs.</p>" : "<ul class='shelf'>{$rows}</ul>");
 }
 
 /** What a posted value becomes, or null when it will not do. */
@@ -195,6 +204,9 @@ function gang_save(string $action, int $id): string
     $reason = gang_reason();
     if ($needs && $reason === '') {
         return staff_error('Say why you are changing it.');
+    }
+    if ($action === 'gedit_finances' && ($why = staff_limited()) !== '') {
+        return staff_error($why);
     }
     return $db->transaction(function () use ($db, $id, $title, $needs, $fields, $reason): string {
         $now = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
