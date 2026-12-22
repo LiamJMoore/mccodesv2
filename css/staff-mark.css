@@ -1,0 +1,12 @@
+@charset "ISO-8859-1";
+/* How staff names look wherever a name is shown (engine/mods/StaffRanks.php): --sc is the rank's colour, --sd its second. No perk uses a tag or these colours. */
+.sn{color:var(--sc)!important;font-weight:600}
+.fx-two{background:linear-gradient(90deg,var(--sc) 45%,var(--sd));-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.fx-sheen{background:linear-gradient(100deg,var(--sc) 40%,var(--sd) 50%,var(--sc) 60%) 100% 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.fx-glow{text-shadow:0 0 9px color-mix(in srgb,var(--sc) 55%,transparent)}
+.sg{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px 0 5px;border-radius:3px;background:var(--sc);color:#0B0B0D!important;font:700 11.5px/18px Barlow,"Segoe UI",sans-serif;white-space:nowrap;vertical-align:1px;-webkit-text-fill-color:currentColor;text-shadow:none}
+.sg .em{flex:none;width:11px;height:11px}
+.sg.quiet{background:none;color:var(--sc)!important;box-shadow:inset 0 0 0 1px var(--sc)}
+.sg.was{background:none;color:#A39E92!important;box-shadow:inset 0 0 0 1px #55524C}
+@media (prefers-reduced-motion:no-preference){.fx-sheen{animation:sheen 9s linear infinite}@keyframes sheen{0%,55%{background-position:100% 0}100%{background-position:0 0}}}
+@media (forced-colors:active){.sn{background:none!important;color:LinkText!important}}

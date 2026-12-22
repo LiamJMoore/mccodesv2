@@ -161,7 +161,7 @@ function city_offices(array $ir): array
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
         'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
             $ir['donatordays'] > 0 ? ['friendslist.php', 'heart', 'Friends List'] : null, $ir['donatordays'] > 0 ? ['blacklist.php', 'ban', 'Black List'] : null],
-        'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'],
+        'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'], ['apply.php', 'shield', 'Join the staff'], ['decisions.php', 'list', 'Decisions about you'],
             once('is_staff', fn () => is_staff()) ? ['staff.php', 'shield', 'Staff Panel'] : null],
     ];
     return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]))), $groups);

@@ -114,8 +114,14 @@ def permissions(srv, admin, player, clerk):
             admin.get("/" + page, dict(post, verf="wrong"))
             admin.get("/" + page, post)
     check(count() == before, "without the page's own token nothing happens, even for an administrator", (before, count()))
-    links = admin.get("/staff.php")[2]
-    check(all(p in links for p in pages) and not any(p in clerk.get("/staff.php")[2] for p in pages if p != "staff_tickets.php"), "the staff menu shows each link to those who may use it, and to nobody else")
+
+    def menu(s):
+        """the areas in the rail, and the pages in each: every link of the staff menu"""
+        rail = re.search(r"<div class='staff-side rail'>.*?</div>", s.get("/staff.php")[2], re.S).group(0)
+        areas = re.findall(r"href='(staff[^']*)'", rail)
+        return " ".join([rail] + ["".join(re.findall(r"<nav class='desk-tabs'.*?</nav>", s.get("/" + html.unescape(a))[2], re.S)) for a in areas])
+    links, theirs = menu(admin), menu(clerk)
+    check(all(p in links for p in pages) and not any(p in theirs for p in pages if p != "staff_tickets.php"), "the staff menu shows each link to those who may use it, and to nobody else")
     guest = Session(srv.base)
     check(all(guest.get("/" + p)[0] in (301, 302) for p in list(pages) + ["contests.php"]), "somebody who is not logged in is sent to the login page")
 
@@ -375,8 +381,8 @@ def installer(c):
                 check("Harbour Nights" in front and "It&#039;s late." in front, "the front page has the name and the welcome text")
                 boss = Session(srv.base)
                 ok, why = boss.login("Boss", "long enough")
-                pages = {p: boss.get("/" + p) for p in ("index.php", "criminal.php", "explore.php", "staff.php", "staff_health.php")}
-                check(ok and all(x[0] == 200 and "Critical Error" not in x[2] for x in pages.values()) and "Look of the game" in pages["staff.php"][2], "the owner logs in, plays, and has the staff panel", (why, {k: v[0] for k, v in pages.items()}))
+                pages = {p: boss.get("/" + p) for p in ("index.php", "criminal.php", "explore.php", "staff.php", "staff_look.php", "staff_health.php")}
+                check(ok and all(x[0] == 200 and "Critical Error" not in x[2] for x in pages.values()) and "Switchboard" in pages["staff.php"][2] and "Look of the game" in pages["staff_look.php"][2], "the owner logs in, plays, and has the staff panel", (why, {k: v[0] for k, v in pages.items()}))
                 check(run(f"SELECT conf_value FROM `{db}`.settings WHERE conf_name = 'use_timestamps_over_crons'") == "1", "the clock is wound by visitors, as chosen")
         finally:
             gamelib.ROOT = cwd
