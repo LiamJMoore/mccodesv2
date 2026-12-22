@@ -36,3 +36,4 @@
   .sheet{padding:14px}.sheet header{grid-template-columns:auto minmax(0,1fr)}.sheet header .btn{grid-column:1/-1}
   .sheet-trade{grid-template-columns:minmax(0,1fr);gap:18px}
 }
+.pieces{margin:-8px 0 20px;color:var(--mute)}
