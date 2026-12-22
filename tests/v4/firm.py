@@ -483,6 +483,7 @@ def main():
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
         a, b, c = [Session(srv.base) for _ in range(3)]
         check(all(s.login(f"player{i + 1}", f"playerpass{i + 1}")[0] for i, s in enumerate((a, b, c))), "three players log in")
+        a.get("/index.php")                       # the first page a new game shows brings its tables up to date
         six = [a] + [Session(srv.base) for _ in range(5)]
         for s in six[1:]:
             s.login("player1", "playerpass1")
