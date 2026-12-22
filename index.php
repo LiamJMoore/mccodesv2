@@ -5,7 +5,7 @@ declare(strict_types=1);
  * sidebar what they have, so neither is repeated here. What to suggest is worked out in engine/mods/Home.php.
  *
  * Other systems may add a block by having one of these functions, each returning HTML (or '' for nothing to show):
- * happening_now(), story_home(array $ir), wanted_home(), wire_home(int $limit).
+ * happening_html(), story_home(array $ir), wanted_home(), wire_home(int $limit).
  */
 
 $housequery = 1;
@@ -47,7 +47,7 @@ if ($todo) {
     }
     echo '</nav>';
 }
-foreach ([$slot('happening_now'), $slot('story_home', [$ir]), $slot('wanted_home')] as $block) {
+foreach ([$slot('happening_html'), $slot('story_home', [$ir]), $slot('wanted_home')] as $block) {
     echo $block !== '' ? "<div class='home-slot'>{$block}</div>" : '';
 }
 

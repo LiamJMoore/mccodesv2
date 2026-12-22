@@ -79,6 +79,9 @@ function city_places(array $ir): array
             'monorail.php' => ['plane', 'Travel Agency', 'Take the monorail to another city.', 'station'],
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
             'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
+            'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
+            'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
+            'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
         ]],
         'downtown' => ['Downtown', [
             'bank.php' => ['bank', 'City Bank', 'Keep your money safe from muggers.', 'bank'],
@@ -88,7 +91,7 @@ function city_places(array $ir): array
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
             'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
-            'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
+            'cityhall.php' => ['hall', 'City Hall', 'Vote for the Don, or stand yourself.', 'fortress'],
             'cyberbank.php' => $cyber ? ['bank', 'Cyber Bank', 'An offshore account.', 'tower'] : null,
         ]],
         'market' => ['The Market', [
@@ -99,6 +102,8 @@ function city_places(array $ir): array
             'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
             'missions.php' => ['target', 'Missions', 'Three jobs a day.', 'billboard'],
             'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
+            'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
+            'museum.php' => ['medal', 'Museum', 'What came up from under the city.', 'dome'],
         ]],
         'strip' => ['The Strip', [
             "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
@@ -106,6 +111,7 @@ function city_places(array $ir): array
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
             'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
             'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
+            'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
             'crystalshop.php' => ['gem', 'Crystal Shop', 'Refills, name colours, badges.', 'gemhouse'],
             'slotsmachine3.php' => $cyber ? ['dice', 'Super Slots', 'Higher stakes.', 'casino'] : null,
         ]],
@@ -113,6 +119,8 @@ function city_places(array $ir): array
             'gym.php' => ['dumbbell', 'Gym', 'Turn energy into strength, agility and guard.', 'gym'],
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
+            'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
+            'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
         ]],
@@ -125,6 +133,7 @@ function city_places(array $ir): array
             'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
             'gangcentral.php' => ['users', 'Gangs', 'Join one, or start your own.', 'club'],
             'gangwars.php' => ['swords', 'Gang Wars', 'Who is fighting whom.', 'warehouse'],
+            'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
         ]],
     ];
     foreach ($out as $id => [$name, $places]) {
