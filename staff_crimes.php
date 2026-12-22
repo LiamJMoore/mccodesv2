@@ -61,7 +61,7 @@ if (in_array($action, ['newcrimegroup', 'editcrimegroup', 'delcrimegroup'], true
         'add' => 'newcrimegroup', 'edit' => 'editcrimegroup', 'delete' => 'delcrimegroup',
         'fields' => ['cgNAME' => ['Name', 'text'], 'cgORDER' => ['Place in the list', 'number', 0, 1000000, 'value' => count($groups) + 1]],
         'heads' => ['Place', 'Crimes'],
-        'cells' => fn ($r) => [number_format($r['cgORDER']), number_format($crimes($r))],
+        'cells' => fn ($r) => [number_format($r['cgORDER']), number_format((int) (once('crimes_in_groups', fn () => array_column($db->all('SELECT `crimeGROUP`, COUNT(*) AS `n` FROM `crimes` GROUP BY `crimeGROUP`'), 'n', 'crimeGROUP'))[$r['cgID']] ?? 0))],
         'impact' => fn ($r) => $crimes($r) > 0 ? staff_count($crimes($r), 'crime') . ' in it move to the group you choose.' : 'It has no crimes in it.',
         'more_delete' => fn ($r) => staff_select('Move its crimes to', 'crimeGROUP2', array_diff_key($groups, [$r['cgID'] => 1])),
         'deleting' => function (array $r) use ($db, $crimes): ?string {
@@ -100,6 +100,39 @@ staff_records('staff_crimes.php', $action, [
         'crimeFTEXT' => ['When it fails', 'textarea'],
         'crimeJTEXT' => ['When they are caught', 'textarea'],
     ],
+    'icon' => fn ($r) => ui_icon('mask', 30),
+    'preview' => function (array $v, int $id) use ($db): string {
+        $n = fn (string $k): int => (int) ($v[$k] ?? 0);
+        $sum = (string) ($v['crimePERCFORM'] ?? '');
+        $why = $sum === '' ? 'Give a sum for the chance.' : formula_check($sum, MCC_CRIME_NAMES);
+        $odd = $why === null ? [] : [$why];
+        $chances = '';
+        $will = [1 => 100, 10 => 200, 25 => 500, 50 => 1500];
+        $at = [];
+        foreach ($why === null ? $will : [] as $level => $w) {
+            $at[$level] = crime_odds($sum, ['level' => $level, 'crimexp' => $level * 20, 'exp' => 0, 'will' => $w, 'IQ' => 10 + $level * 10])['chance'];
+            $chances .= "<li><span>Level {$level}</span><i style='--w:{$at[$level]}%'></i><b>{$at[$level]}%</b></li>";
+        }
+        if ($at && max($at) === 0) {
+            $odd[] = 'Nobody at any of these levels can do it.';
+        } elseif ($at && min($at) === 100) {
+            $odd[] = 'It never fails, for anybody.';
+        }
+        // money for each point of brave, against the other crimes that take about as much
+        $brave = max(1, $n('crimeBRAVE'));
+        $rate = $n('crimeSUCCESSMUNY') / $brave;
+        $like = array_map(floatval(...), array_column($db->all('SELECT `crimeSUCCESSMUNY` / GREATEST(1, `crimeBRAVE`) AS `r` FROM `crimes` WHERE `crimeID` <> ? AND `crimeSUCCESSMUNY` > 0 AND `crimeBRAVE` BETWEEN ? AND ? ORDER BY `r`', [$id, (int) floor($brave * 0.6), (int) ceil($brave * 1.6)]), 'r'));
+        $mid = $like ? $like[intdiv(count($like), 2)] : 0;
+        if ($mid > 0 && $rate > 2.5 * $mid) {
+            $odd[] = 'It pays ' . money_formatter((int) $rate) . ' for each point of brave. Crimes like it pay about ' . money_formatter((int) $mid) . '.';
+        } elseif ($mid > 0 && $rate > 0 && $rate < $mid / 4 && !$n('crimeSUCCESSITEM') && !$n('crimeSUCCESSCRYS')) {
+            $odd[] = 'It pays far less for its brave than crimes like it, so nobody will do it twice.';
+        }
+        if ($n('crimeJAILTIME') > 600) {
+            $odd[] = 'More than ten hours in jail for one mistake. Most would leave rather than wait.';
+        }
+        return "<p class='pv-h'>What players see</p><div class='pv-card'><span class='shelf-pic'>" . ui_icon('mask', 34) . '</span><div><b>' . e((string) (($v['crimeNAME'] ?? '') !== '' ? $v['crimeNAME'] : 'No name yet')) . '</b><small>' . number_format($n('crimeBRAVE')) . ' brave</small><p>' . e((string) ($v['crimeITEXT'] ?? '')) . '</p><p>When it works: ' . e(str_replace('{money}', number_format($n('crimeSUCCESSMUNY')), (string) ($v['crimeSTEXT'] ?? ''))) . "</p></div></div><ol class='pv-odds'>{$chances}</ol><p class='quiet'>The chance for somebody of ordinary will and IQ at that level.</p>" . staff_odd($odd);
+    },
     'heads' => ['Group', 'Brave', 'Pays', 'Chance'],
     'cells' => fn ($r) => [e($groups[$r['crimeGROUP']] ?? 'None'), number_format($r['crimeBRAVE']), money_formatter($r['crimeSUCCESSMUNY']) . ($r['crimeSUCCESSCRYS'] > 0 ? ' and ' . number_format($r['crimeSUCCESSCRYS']) . ' crystals' : ''), e($r['crimePERCFORM'])],
     'check' => function (array $new): ?string {

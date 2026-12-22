@@ -176,13 +176,13 @@ def company(srv, s):
 
 
 def ladders(srv, s):
-    sql("DELETE FROM v4_ladder")
+    sql("DELETE FROM v4_week_ladder")
     sql("UPDATE users SET energy = 50, level = 4 WHERE userid = 2")
     s.form("/gym.php", {"stat": "Agility", "amnt": "3"})
-    check(sql("SELECT band, points FROM v4_ladder WHERE userid = 2") == [["0", "3"]], "three sessions in the gym are three points", sql("SELECT * FROM v4_ladder"))
+    check(sql("SELECT band, points FROM v4_week_ladder WHERE userid = 2") == [["0", "3"]], "three sessions in the gym are three points", sql("SELECT * FROM v4_week_ladder"))
     sql("UPDATE users SET level = 5, energy = 50 WHERE userid = 2")
     s.form("/gym.php", {"stat": "Agility", "amnt": "1"})
-    check(sql("SELECT band, points FROM v4_ladder WHERE userid = 2") == [["0", "4"]], "and a player stays in the band they started the week in")
+    check(sql("SELECT band, points FROM v4_week_ladder WHERE userid = 2") == [["0", "4"]], "and a player stays in the band they started the week in")
     body = s.get("/ladders.php")[2]
     check("1st" in body and "Levels 1 to 4" in body, "the page says where they stand")
     # catching up: the middle of the city is far above player1
@@ -196,8 +196,8 @@ def ladders(srv, s):
     check("No boost" in login(srv, 2).get("/ladders.php")[2], "one who is there gets none")
     sql("UPDATE users SET level = 1 WHERE userid = 2")
     # a new week
-    sql("UPDATE v4_ladder SET week = '2020-W01'")
-    sql("UPDATE settings SET conf_value = '2020-W01' WHERE conf_name = 'engine_ladder_week'")
+    sql("UPDATE v4_week_ladder SET week = '2020-W01'")
+    sql("UPDATE settings SET conf_value = '2020-W01' WHERE conf_name = 'engine_week_ladder'")
     threads = [threading.Thread(target=lambda: Session.get(x, "/ladders.php")) for x in [login(srv, 1), login(srv, 2), login(srv, 3)]]
     [t.start() for t in threads]
     [t.join() for t in threads]
