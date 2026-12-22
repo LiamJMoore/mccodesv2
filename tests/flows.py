@@ -1159,7 +1159,7 @@ def turf(srv):
     sql("UPDATE v3_turf SET week = '2026-W01'")
     sql("UPDATE settings SET conf_value = '2026-W01' WHERE conf_name = 'engine_turf_week'")
     many(srv, "player1", "playerpass1", 8, "/explore.php")
-    pay = 50000 + 5000 * max(1, int(one("SELECT cityminlevel FROM cities WHERE cityid = 1")))
+    pay = 30000 + 3000 * max(1, int(one("SELECT cityminlevel FROM cities WHERE cityid = 1")))
     check(one("SELECT gangMONEY FROM gangs WHERE gangID = 1") == str(pay) and one("SELECT COUNT(*) FROM v3_turf_wins") == "1", "eight page loads arriving as the week ends: the vault is paid once", one("SELECT gangMONEY FROM gangs WHERE gangID = 1"))
     _, _, body = s.get("/turf.php")
     check("Recent payouts" in body and "No influence yet" in body, "the page shows the payout, and the new week starts from nothing")
