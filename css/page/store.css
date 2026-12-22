@@ -1,0 +1,14 @@
+@charset "ISO-8859-1";
+/* The store: four heaps on one shelf, each as big as what is in it. No clocks, no crossed-out prices, nothing that hurries anyone. */
+.page .store-packs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:22px -26px 20px;border:solid var(--line);border-width:1px 0;background:#121518}
+.page .store-pack{display:flex;flex-direction:column;gap:3px;padding:20px 22px 22px;border:0;border-radius:0;background:none;text-align:left}
+.page .store-pack:hover{border-color:var(--line)}
+.page .store-pack+.store-pack{border-left:1px solid var(--line)}
+.store-pack svg{display:block;width:100%;height:auto;margin-bottom:8px}
+.page .store-pack small{font:600 15px var(--body);color:var(--mute)}
+.page .store-pack b{font:900 27px/1.1 var(--disp)}
+.page .store-pack span{font-size:14px;color:var(--ink)}.page .store-pack em{font-size:14px;color:var(--mute)}
+.page .store-pack input[type=submit]{margin-top:12px;width:100%}
+.page .store-note{border-radius:var(--r2)}
+@media (max-width:1000px){.page .store-packs{grid-template-columns:repeat(2,minmax(0,1fr))}.page .store-pack:nth-child(n+3){border-top:1px solid var(--line)}.page .store-pack:nth-child(3){border-left:0}}
+@media (max-width:760px){.page .store-packs{margin:18px -14px;grid-template-columns:minmax(0,1fr)}.page .store-pack{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 14px;padding:16px 14px}.page .store-pack+.store-pack{border-left:0;border-top:1px solid var(--line)}.store-pack svg{grid-row:1/5;align-self:center;margin:0}.page .store-pack input[type=submit]{grid-column:1/-1}}

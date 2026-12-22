@@ -7,7 +7,7 @@
 .half>svg{display:block;width:100%;height:190px}
 .half-n{padding:14px 26px 16px}
 .half-n h4{margin:0;font:600 15px var(--body);color:var(--mute)}
-.half-n b{display:block;font:900 clamp(26px,4.4vw,52px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.half-n b{display:block;margin-top:5px;font:900 clamp(26px,4.4vw,52px)/1 var(--disp);font-variant-numeric:tabular-nums}
 .half-n p{margin:5px 0 0}
 .street .half-n p{color:#F9A7A1}.vault .half-n p{color:#8FE0B5}
 .counters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}

@@ -1,7 +1,7 @@
 @charset "ISO-8859-1";
 @import url(parts-money.css);
 /* The market: cloth over a counter, goods on it, a price on a card. */
-.awning{display:block;width:100%;height:46px}
+.awning{position:relative;z-index:1;display:block;width:100%;height:46px}
 .street{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,268px),1fr));gap:28px 22px}
 .street a{display:block;color:var(--ink);text-decoration:none}
 .street a:hover .counter-top{background:#8A5C37}

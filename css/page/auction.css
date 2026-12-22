@@ -11,7 +11,7 @@
 .lot>p.from{margin:4px 0 16px;color:var(--mute)}
 .fight{display:flex;flex-wrap:wrap;gap:12px 36px;margin:0 0 18px}
 .fight span{display:block;color:var(--mute)}.fight span b{color:var(--ink)}
-.fight strong{display:block;font:900 46px/1 var(--disp);font-variant-numeric:tabular-nums}
+.fight strong{display:block;margin-top:4px;font:900 46px/1 var(--disp);font-variant-numeric:tabular-nums}
 .hot .clock span,.hot .clock strong{color:#F9A7A1}
 .bid-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.bid-form .amount label{font-size:20px}
 .lot>p{margin:12px 0 0;font-size:14px}.lot .standing{color:#8FE0B5;font-size:16px}.lot .beaten{margin:0 0 12px;color:#F9A7A1;font-size:16px}
