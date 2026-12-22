@@ -224,7 +224,7 @@ function travel_quote(array $me, string $way, int $miles, bool $isle = false, in
     }
     $flies = isset($w['pace']) && $w['pace'] > 0;
     $q = ['way' => $own ?? $way, 'name' => $w['name'], 'seconds' => (int)round($w['seconds'] + ($w['pace'] ?? 0) * $miles / 100), 'hold' => $w['hold'], 'flies' => $flies, 'why' => null];
-    $from = $me['there'] ? 0 : (int)$me['location'];
+    $from = ($me['there'] ?? false) ? 0 : (int)($me['location'] ?? 0);
     if ($own !== null && !$flies && $from > 0) {
         $q['seconds'] = (int)round($q['seconds'] * (100 + weather_at($from)['roads']) / 100);
     }
@@ -243,7 +243,7 @@ function travel_quote(array $me, string $way, int $miles, bool $isle = false, in
         $isle !== ($way === 'boat') && !$flies => $isle ? 'It cannot cross water.' : 'The launch only goes to the island.',
         $isle && $flies && $way === 'seat' => 'No airline flies there.',
         $isle && $flies && $strip < ($w['strip'] ?? 1) => $strip === 0 ? 'The island has no airstrip.' : 'The strip is too short for it.',
-        $flies && ($down = weather_grounds($from, $dest)) !== null => $down,
+        $flies && $from + $dest > 0 && ($down = weather_grounds($from, $dest)) !== null => $down,
         ($w['range'] ?? 0) > 0 && $miles > $w['range'] => 'Too far for it: ' . number_format($w['range']) . ' miles at most.',
         $me['crates'] > $q['room'] => "You have {$me['crates']} crates and it takes {$q['room']}.",
         $me['money'] < $q['cost'] => 'You are ' . money_formatter($q['cost'] - $me['money']) . ' short.',

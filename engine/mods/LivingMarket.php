@@ -61,7 +61,7 @@ const MCC_MARKET_HAPPENING = [             // engine/mods/Happenings.php
 function market_weather(int $city, ?int $day = null): string
 {
     $day ??= living_day();
-    $w = weather_at($city, (int)strtotime(living_date($day, 'Y-m-d') . ' 12:00'));      // the city's own weather, at noon; the rest is for a game whose staff have stopped it
+    $w = function_exists('weather_at') ? weather_at($city, (int)strtotime(living_date($day, 'Y-m-d') . ' 12:00')) : ['off' => true];      // the city's own weather, at noon; the rest is for a game whose staff have stopped it
     if (!$w['off']) {
         return ['rain' => 'rain', 'snow' => 'frost', 'heat' => 'heat', 'storm' => 'gale', 'fog' => 'fog'][$w['as']] ?? 'clear';
     }
