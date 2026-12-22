@@ -17,7 +17,7 @@
     'use strict';
 
     // ---- numbers to tune. The levels were set by measuring (tests/v4/sound_measure.js), not by ear.
-    var TRIM = 0.8;                 // after the limiter
+    var TRIM = 0.72;                // after the limiter
     var CITY = 1.0, MUSIC = 0.85, FX = 0.9;
     var SLOW = 56, HOT = 18, CHASE = 112;       // beats a minute: calm, what full heat adds, and a chase
     var REST = 0.16;                // share of calm phrases in which the band sits out

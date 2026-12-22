@@ -55,12 +55,15 @@ function sound_facts(array $ir, ?int $now = null): array
     $r(0, 1);
     $wet = $r(1, 100) <= MCC_SOUND_RAIN;
     [$sky, $rain, $wind] = $wet ? ['rain', $r(35, 100) / 100, 0.4] : ['clear', 0, $r(5, 60) / 100];
+    $on = (string)(happening_now($now)['key'] ?? '');
+    if ($on === 'fog' && !$wet) {
+        $sky = 'fog';
+    }
     if (function_exists('weather_at')) {
         $sky = (string)(weather_at($city, $now)['as'] ?? 'clear');
         [$rain, $wind] = MCC_SOUND_SKIES[$sky] ?? [0, 0.2];
     }
-    $on = (string)(happening_now($now)['key'] ?? '');
-    $facts = ['city' => $city, 'area' => $area, 'room' => $room, 'secs' => $now - (int)strtotime(date('Y-m-d 00:00:00', $now)), 'sky' => $on === 'fog' && $rain === 0 ? 'fog' : $sky, 'rain' => $rain, 'wind' => $wind,
+    $facts = ['city' => $city, 'area' => $area, 'room' => $room, 'secs' => $now - (int)strtotime(date('Y-m-d 00:00:00', $now)), 'sky' => $sky, 'rain' => $rain, 'wind' => $wind,
         'river' => city_layout($city)['river'], 'on' => $on];
     foreach ($GLOBALS['mcc_sound_facts'] ?? [] as $fn) {
         $facts = $fn($facts, $ir);
