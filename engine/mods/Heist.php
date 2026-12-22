@@ -836,7 +836,7 @@ function heist_plan(string $job, int $at = -1, array $failed = []): string
     $rooms = $marks = '';
     $route = $walked = 'M' . implode(' ', $p['stops'][0]);
     foreach ($p['stops'] as $i => [$x, $y]) {
-        $is = $i === $at ? 'now' : (in_array($i, $failed, true) ? 'bad' : ($i < $at ? 'done' : 'next'));
+        $is = in_array($i, $failed, true) ? 'bad' : ($i === $at ? 'now' : ($i < $at ? 'done' : 'next'));
         $rooms .= "<g class='hp-{$is}'>{$p['rooms'][$i]}</g>";
         $marks .= "<g class='hp-mark hp-{$is}'><circle cx='{$x}' cy='{$y}' r='16'/>" . match ($is) {
             'done' => "<path d='M" . ($x - 7) . " {$y}l5 6 9-11'/>",

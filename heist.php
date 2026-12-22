@@ -101,6 +101,12 @@ function heist_signed(int $n): string
     return $n === 0 ? '0' : ($n < 0 ? '&minus;' : '+') . abs($n);
 }
 
+/** A roll that worked and still ended the job, because it took the heat to the top. */
+function heist_too_hot(array $c, array $l): bool
+{
+    return $c['state'] === 'busted' && $l['ok'] && $l === $c['log'][count($c['log']) - 1];
+}
+
 /** What happened in each phase played so far. */
 function heist_log_html(array $c): string
 {
@@ -112,7 +118,7 @@ function heist_log_html(array $c): string
         if ($w === null) {
             continue;
         }
-        $out .= "<li class='" . ($l['ok'] ? 'ok' : 'bad') . "'>" . ui_icon($l['ok'] ? 'check' : 'alert', 18) . "<div><b>{$p['name']}</b> " . e($names[$l['by']] ?? 'Somebody') . " chose &ldquo;{$w[0]}&rdquo; at {$l['chance']}%. " . ($l['ok'] ? 'It worked.' : 'It went wrong.') . '</div><small>'
+        $out .= "<li class='" . ($l['ok'] && !heist_too_hot($c, $l) ? 'ok' : 'bad') . "'>" . ui_icon($l['ok'] && !heist_too_hot($c, $l) ? 'check' : 'alert', 18) . "<div><b>{$p['name']}</b> " . e($names[$l['by']] ?? 'Somebody') . " chose &ldquo;{$w[0]}&rdquo; at {$l['chance']}%. " . (!$l['ok'] ? 'It went wrong.' : (heist_too_hot($c, $l) ? 'It worked, but the heat was too much.' : 'It worked.')) . '</div><small>'
             . ($l['take'] !== 0 ? ($l['take'] < 0 ? '&minus;' : '+') . money_formatter(abs($l['take'])) : '') . ($l['heat'] > 0 ? ($l['take'] !== 0 ? ', ' : '') . "heat +{$l['heat']}" : '') . '</small></li>';
     }
     return $out === '' ? '' : "<ol class='h-log'>{$out}</ol>";
@@ -120,7 +126,7 @@ function heist_log_html(array $c): string
 
 function heist_failed(array $c): array
 {
-    return array_column(array_filter($c['log'], fn ($l) => !$l['ok']), 'phase');
+    return array_column(array_filter($c['log'], fn ($l) => !$l['ok'] || heist_too_hot($c, $l)), 'phase');
 }
 
 /** The card for the last roll, shown to each member once, whoever made the choice. */
@@ -227,7 +233,7 @@ if ($c !== null && $c['state'] === 'running') {
             $means = ($w[5] < 100 ? "You keep {$w[5]}%: " . money_formatter(intdiv($c['take'] * $w[5], 100)) : 'You keep all of it') . '. If it fails you lose the lot, and somebody is caught.';
         } else {
             $pot = heist_stake($c['job']) * $phase['part'] / 100;
-            $means = 'Works: ' . money_formatter((int)floor($pot * $w[5] / 100)) . ", heat +{$w[3]}. Fails: " . money_formatter((int)floor($pot * MCC_HEIST_FAIL_KEEP / 100)) . ", heat +{$w[4]}" . ($c['heat'] + $w[4] >= 100 ? ', and that ends the job.' : '.');
+            $means = 'Works: ' . money_formatter((int)floor($pot * $w[5] / 100)) . ", heat +{$w[3]}" . ($c['heat'] + $w[3] >= 100 ? ', and that ends the job' : '') . '. Fails: ' . money_formatter((int)floor($pot * MCC_HEIST_FAIL_KEEP / 100)) . ", heat +{$w[4]}" . ($c['heat'] + $w[4] >= 100 ? ', and that ends the job.' : '.');
         }
         $inner = "<span class='h-odds'>{$chance}%</span><span class='h-way'><b>{$w[0]}</b><span>{$w[1]}</span><small>{$means}</small></span>";
         $ways .= $mine ? "<button name='way' value='{$key}' id='way-{$key}'>{$inner}</button>" : "<div class='h-shut'>{$inner}</div>";
@@ -280,7 +286,7 @@ if ($c !== null) {
     foreach (MCC_HEIST_PREP as $key => $p) {
         $has = in_array($key, $c['prep'], true);
         $price = money_formatter(heist_prep_price($c['job'], $key));
-        $on = ['first' => $job['phases'][0]['name'], 'last' => end($job['phases'])['name'], 'middle' => implode(' and ', array_column(array_slice($job['phases'], 1, -1), 'name'))][$p['where']];
+        $on = ['first' => $job['phases'][0]['name'], 'last' => end($job['phases'])['name'], 'middle' => implode(' and ', array_map(fn ($x) => lcfirst($x['name']), array_slice($job['phases'], 1, -1)))][$p['where']];
         echo '<li' . ($has ? " class='has'" : '') . '>' . ui_icon($has ? 'check' : $p['icon'], 22) . "<div><b>{$p['name']}</b><small>{$p['text']} +{$p['points']} points on: " . lcfirst($on) . '.</small></div>'
             . ($leads ? heist_form($has ? 'return' : 'buy', "<button class='ghost'>" . ($has ? 'Hand back' : $price) . '</button>', $hid + ['prep' => $key]) : "<span class='tag" . ($has ? " good'>Bought" : "'>{$price}") . '</span>') . '</li>';
     }
