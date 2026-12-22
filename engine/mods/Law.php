@@ -164,7 +164,7 @@ function law_do(int $userid, ?int $seq, callable $work): string
         }
         $p['seq']++;
         $p['next'] = law_next($p, $c);
-        if ($c0 !== null) {
+        if ($c0 !== null && $c0['id'] === ($c['id'] ?? 0)) {         // a case that was opened just now is written already
             law_keep('v4_law_cases', 'id', $c, $c0, MCC_LAW_CASE_JSON);
         }
         law_keep('v4_law', 'userid', $p, $p0, MCC_LAW_JSON);
