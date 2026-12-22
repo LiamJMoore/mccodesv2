@@ -44,6 +44,9 @@ final class CronOneMinute extends CronHandler
         if (function_exists('backroom_duel_sweep')) {
             backroom_duel_sweep();             // dice games whose clock has run out, engine/mods/Backroom.php
         }
+        if (function_exists('tables_sweep')) {
+            tables_sweep();                    // card tables nobody is watching, engine/mods/Tables.php
+        }
     }
 
     /**

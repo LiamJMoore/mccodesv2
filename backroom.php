@@ -115,7 +115,7 @@ echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's
 foreach (['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'book' => 'Your limits'] as $k => $name) {
     echo "<a href='backroom.php?t={$k}'" . ($k === $t ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
-echo "</nav>{$said}";
+echo "<a href='cardroom.php'>Card rooms</a></nav>{$said}";
 
 if ($t === 'jack') {
     $open = $jack !== null && (int)$jack['open'] === 1;

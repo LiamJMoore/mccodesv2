@@ -18,7 +18,7 @@ declare(strict_types=1);
  * Dice move money between players and the house keeps 2% of the pot. Nothing here earns money over time, so winnings need
  * no cap. Crystals and real money never come into it.
  */
-const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice'];
+const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'hold' => 'Card rooms', 'mate' => 'Crosstown'];
 const MCC_BACK_STAKE_MIN = 100;
 const MCC_BACK_STAKE_STEP = 10;            // stakes are whole tens, so three-to-two never rounds
 const MCC_BACK_STAKE_PER_LEVEL = 250;      // the biggest stake against the house, for each level...
@@ -565,6 +565,9 @@ function backroom_duel_take(int $userid, int $level, int $id): ?string
         $p = backroom_lock($userid, $level);
         if (backroom_duel_of($userid) !== null) {
             return 'You already have dice on the table.';
+        }
+        if (accounts_shared([(int)$d['a'], $userid])) {
+            return 'They play from the same place as you. The house does not hold money between you.';
         }
         $why = backroom_stake($p, 'dice', (int)$d['stake'], backroom_max_stake($level, 'dice'));
         if ($why !== null) {
