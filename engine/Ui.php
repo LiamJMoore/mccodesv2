@@ -53,6 +53,14 @@ const MCC_ICONS = [
     'poll' => 'M5 20V10M12 20V4M19 20v-7',
     'list' => 'M8 6h12M8 12h12M8 18h12M4 6v.5M4 12v.5M4 18v.5',
     'menu' => 'M4 7h16M4 12h16M4 17h16',
+    'bolt' => 'M13 3L5 14h6l-1 7 8-11h-6z',
+    'map' => 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+    'tree' => 'M12 4a2 2 0 100 4 2 2 0 000-4zM5 16a2 2 0 100 4 2 2 0 000-4zM19 16a2 2 0 100 4 2 2 0 000-4zM12 8v4M5 16v-4h14v4',
+    'sound' => 'M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
+    'fist' => 'M6 11V8a1.5 1.5 0 013 0V7a1.5 1.5 0 013 0v0a1.5 1.5 0 013 0v1a1.5 1.5 0 013 0v6c0 4-2 6-6 6s-6-2-6-5zM6 13h6',
+    'clock' => 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 3',
+    'lock' => 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',
+    'check' => 'M5 12l5 5 9-10',
     'key' => 'M14 10a4 4 0 10-3.5 4L4 20v-3h3v-3h3l.5-.5',
 ];
 
@@ -87,4 +95,63 @@ function ui_group(string $title, array $links): string
 function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
 {
     return "<a class='hub-card {$tone}' href='{$href}'><span class='hub-ic'>" . ui_icon($icon, 22) . "</span><b>" . e($title) . '</b><small>' . e($text) . '</small></a>';
+}
+
+/** An address with the file's date on it, so a browser fetches it again only when it has changed. */
+function ui_file(string $path): string
+{
+    return $path . '?' . (int)@filemtime(dirname(__DIR__) . '/' . $path);
+}
+
+/** The stylesheets for this page. A page called gym.php may have css/page/gym.css; it is linked by itself. */
+function ui_css(): string
+{
+    $out = '';
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/shell.css', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+        if (is_file(dirname(__DIR__) . '/' . $f)) {
+            $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
+        }
+    }
+    return $out;
+}
+
+/** The scripts for this page: the shared ones, any in js/shell/, and js/page/<page>.js if there is one. */
+function ui_js(): string
+{
+    $root = dirname(__DIR__) . '/';
+    $files = ['js/play.js', 'js/notify.js', 'js/live.js', 'js/app.js'];
+    foreach (glob($root . 'js/shell/*.js') ?: [] as $f) {
+        $files[] = 'js/shell/' . basename($f);
+    }
+    $files[] = 'js/page/' . basename(ui_here(), '.php') . '.js';
+    $out = '';
+    foreach ($files as $f) {
+        if (is_file($root . $f)) {
+            $out .= "<script src='" . ui_file($f) . "' defer></script>\n";
+        }
+    }
+    return $out;
+}
+
+/** The skyline across the top of every page: the city the player is in, by the time of day. */
+function ui_scene(array $ir): string
+{
+    $city = city_name((int)$ir['location']);
+    $note = '';
+    foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city
+        $note = $note === '' ? (string)$fn($ir) : $note;
+    }
+    return "<div class='scene' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\"><p class='scene-where'>" . e($city) . "<small>" . ($note !== '' ? $note : ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark'][art_phase()]) . '</small></p></div>';
+}
+
+/** A menu link or hub card for a page that may not be installed: nothing at all when the page is missing. */
+function ui_if(string $page, callable $make): string
+{
+    return is_file(dirname(__DIR__) . '/' . $page) ? (string)$make() : '';
+}
+
+function city_name(int $id): string
+{
+    global $db;
+    return once("city_name_{$id}", fn () => (string)$db->value('SELECT `cityname` FROM `cities` WHERE `cityid` = ?', [$id], ''));
 }

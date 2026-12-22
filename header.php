@@ -31,18 +31,16 @@ class headers
     public function startheaders(): void
     {
         global $set;
+        $css = ui_css();
         echo <<<EOF
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link href="css/global.css" type="text/css" rel="stylesheet" />
-<link href="css/game.css" type="text/css" rel="stylesheet" />
+{$css}
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#09090A" />
+<meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="images/app-icon.svg" />
 <title>{$set['game_name']}</title>
@@ -107,6 +105,7 @@ EOF;
         $gn = '';
         $bgcolor = 'FFFFFF';
 
+        $face = art_face_img((int)$ir['userid']);
         $initial = strtoupper(substr((string)$ir['username'], 0, 1));
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
@@ -116,7 +115,7 @@ EOF;
 <a class="brand" href="index.php"><span class="brand-mark">{$initial}</span><span class="brand-name">{$set['game_name']}</span></a>
 <section class="player">
   <div class="player-top">
-    <span class="avatar">{$initial}</span>
+    <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
     <div class="who"><b>$gn{$u}</b> $d<small>ID #{$ir['userid']} &middot; Level <span data-live="level">{$ir['level']}</span></small></div>
     {$bell}
   </div>
@@ -131,7 +130,6 @@ EOF;
     <div class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></div>
     <div class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></div>
   </div>
-  <a class="logout" href="logout.php">Emergency logout</a>
 </section>
 <input type="checkbox" id="navt" class="nav-toggle" hidden />
 <label for="navt" class="nav-btn">Menu</label>
@@ -176,7 +174,7 @@ OUT;
             "<a href='{$href}'" . (ui_here() === $href ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 22) . "<span>{$label}</span></a>";
         print '</nav></aside><nav class="tabbar" aria-label="Quick links">' . $tab('index.php', 'home', 'Home') . $tab('explore.php', 'compass', 'Explore')
             . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
-        print '<main class="main"><div class="notices">';
+        print '<main class="main">' . ui_scene($ir) . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in ' . travel_clock($GLOBALS['MCC_TRIP']['left']) . ". <a href='monorail.php'>Journey</a></div>";
         }
@@ -214,15 +212,14 @@ OUT;
         if (isset($_GET['mysqldebug']) && check_access('administrator')) {
             $query_extra = '<br />' . implode('<br />', $db->queries);
         }
+        $js = ui_js();
         print
             <<<OUT
 </center></div>
 <footer class="foot">{$db->num_queries} queries{$query_extra}</footer>
 </main>
 </div>
-<script src="js/notify.js" defer></script>
-<script src="js/live.js" defer></script>
-<script src="js/app.js" defer></script>
+{$js}
 </body>
 </html>
 OUT;

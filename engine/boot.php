@@ -21,6 +21,10 @@ if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], tru
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/Ui.php';
+require_once __DIR__ . '/Art.php';
+require_once __DIR__ . '/Play.php';
+require_once __DIR__ . '/Bonus.php';
+require_once __DIR__ . '/Wire.php';
 require_once __DIR__ . '/Economy.php';
 require_once __DIR__ . '/Items.php';
 require_once __DIR__ . '/Formula.php';
@@ -56,6 +60,10 @@ require_once __DIR__ . '/mods/Stalls.php';
 require_once __DIR__ . '/mods/Notify.php';
 require_once __DIR__ . '/mods/Api.php';
 require_once __DIR__ . '/mods/Dashboard.php';
+foreach (glob(__DIR__ . '/mods/*.php') as $mcc_mod) {
+    require_once $mcc_mod;         // engine v4: a feature is added by putting its file in engine/mods/
+}
+unset($mcc_mod);
 require_once dirname(__DIR__) . '/lib/session.php';
 mcc_session_start();
 if (!isset($_SESSION['started'])) {

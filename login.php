@@ -10,6 +10,8 @@ declare(strict_types=1);
 global $set;
 require_once('globals_nonauth.php');
 $login_csrf = request_csrf_code('login');
+$css = ui_css();
+$sky = html_entity_decode(art_city_url(1));
 print
         <<<EOF
 <!DOCTYPE html>
@@ -18,15 +20,12 @@ print
 <title>{$set['game_name']}</title>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script type="text/javascript" src="js/login.js"></script>
-<link href="css/global.css" type="text/css" rel="stylesheet" />
-<link href="css/game.css" type="text/css" rel="stylesheet" />
-<link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#09090A" />
+{$css}<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#101013" />
 <link rel="icon" href="images/app-icon.svg" type="image/svg+xml" />
 </head>
-<body class="mc26 auth" onload="getme();">
+<body class="mc26 auth" style="background-image:url('{$sky}')" onload="getme();">
 <div class="auth-wrap">
 EOF;
 $IP = str_replace(['/', '\\', '\0'], '', $_SERVER['REMOTE_ADDR']);

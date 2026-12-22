@@ -19,6 +19,8 @@ function valid_email($email): bool
 {
     return (filter_var($email, FILTER_VALIDATE_EMAIL) === $email);
 }
+$css = ui_css();
+$sky = html_entity_decode(art_city_url(1));
 print
         <<<EOF
 <!DOCTYPE html>
@@ -27,13 +29,10 @@ print
 <title>{$set['game_name']}: Register</title>
 <meta charset="iso-8859-1" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script type="text/javascript" src="{$set['jquery_location']}"></script>
 <script type="text/javascript" src="js/register.js"></script>
-<link href="css/global.css" type="text/css" rel="stylesheet" />
-<link href="css/game.css" type="text/css" rel="stylesheet" />
-</head>
-<body class="mc26 auth">
+{$css}</head>
+<body class="mc26 auth" style="background-image:url('{$sky}')">
 <div class="auth-wrap">
 <section class="auth-hero">
 <div class="brand"><span class="brand-mark">R</span><span class="brand-name">{$set['game_name']}</span></div>

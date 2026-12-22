@@ -1507,46 +1507,27 @@ def enterprise(srv):
     sql("UPDATE users SET money = 100, crystals = 10, level = 1, new_events = 0")
 
 
+# In order: a few flows use what an earlier one set up, so parts are cut from this list whole.
+FLOWS = [crons, shop, markets, bank, cyberbank, sending, daily, gym, crimes,
+         temple, missions, fights, bounties, town, items, crafting, gangs, api,
+         dashboard, forums, equipping, season, store, crystalshop, stocks, turf, lottery,
+         pets, trading, home, ledger, couples, lending, lists, merits, enterprise]
+
+
 def main():
-    with Server(8770) as srv:
+    """--part 2/4 runs the second quarter of the flows, so tests/run.py can run the quarters side by side"""
+    part, parts = 0, 1
+    if len(sys.argv) == 3 and sys.argv[1] == "--part":
+        part, parts = (int(x) for x in sys.argv[2].split("/"))
+        part -= 1
+    with Server(int(os.environ.get("MCC_TEST_PORT", 8770))) as srv:
         sql("UPDATE users SET level = 1, exp = 0, maxbrave = 5, brave = 5, maxenergy = 12, energy = 12, will = 100, maxwill = 100, jail = 0, hospital = 0, hp = 100, maxhp = 100, attacking = 0")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")      # no timed update lands in the middle of a flow
-        crons(srv)
-        shop(srv)
-        markets(srv)
-        bank(srv)
-        cyberbank(srv)
-        sending(srv)
-        daily(srv)
-        gym(srv)
-        crimes(srv)
-        temple(srv)
-        missions(srv)
-        fights(srv)
-        bounties(srv)
-        town(srv)
-        items(srv)
-        crafting(srv)
-        gangs(srv)
-        api(srv)
-        dashboard(srv)
-        forums(srv)
-        equipping(srv)
-        season(srv)
-        store(srv)
-        crystalshop(srv)
-        stocks(srv)
-        turf(srv)
-        lottery(srv)
-        pets(srv)
-        trading(srv)
-        home(srv)
-        ledger(srv)
-        couples(srv)
-        lending(srv)
-        lists(srv)
-        merits(srv)
-        enterprise(srv)
+        first = Session(srv.base)                 # the first page a player loads brings the database up to date
+        first.login("player1", "playerpass1")
+        first.get("/index.php")
+        for flow in FLOWS[part * len(FLOWS) // parts:(part + 1) * len(FLOWS) // parts]:
+            flow(srv)
     sql("UPDATE cron_times SET last_run = NOW()")
     print("\nAll flows passed." if not failed else f"\n{failed} flow check(s) FAILED")
     return 1 if failed else 0

@@ -39,7 +39,8 @@ $pc = fn ($now, $max): int => (int) max(0, min(100, $max > 0 ? floor($now / $max
 $exp = $pc($ir['exp'], $ir['exp_needed']);
 $name = perk_name((int) $ir['userid'], (string) $ir['username']);
 $house = htmlspecialchars((string) ($ir['hNAME'] ?? 'No fixed address'), ENT_QUOTES, 'ISO-8859-1');
-$where = $db->row('SELECT (SELECT `cityname` FROM `cities` WHERE `cityid` = ?) AS `city`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`', [(int) $ir['location'], (int) $ir['gang']]);
+$where = (int) $ir['gang'] === 0 ? [] : $db->row('SELECT (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`', [(int) $ir['gang']]);
+$where['city'] = city_name((int) $ir['location']);
 $gang = (string) ($where['gang'] ?? '');
 $city = (string) ($where['city'] ?? '');
 $daily = once('daily', fn () => daily_status($userid, (int) $ir['level']));

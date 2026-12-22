@@ -4,3 +4,4 @@ config.php
 vendor
 installer.lock
 .smoke-server.log
+__pycache__/

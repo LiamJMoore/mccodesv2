@@ -12,6 +12,11 @@ require 'lib/basic_error_handler.php';
 const MONO_ON = 1;
 require 'engine/version.php';
 require 'engine/helpers.php';
+require 'engine/Ui.php';
+require 'engine/Art.php';
+require 'engine/Play.php';
+require 'engine/Bonus.php';
+require 'engine/Wire.php';
 require 'engine/Economy.php';
 require 'engine/Items.php';
 require 'engine/Formula.php';
@@ -47,6 +52,9 @@ require 'engine/mods/Stalls.php';
 require 'engine/mods/Notify.php';
 require 'engine/mods/Api.php';
 require 'engine/mods/Dashboard.php';
+foreach (glob('engine/mods/*.php') as $mod) {
+    require_once $mod;
+}
 require 'global_func.php';
 $set = [];
 include 'config.php';
@@ -65,7 +73,7 @@ function check(bool $ok, string $what, mixed $detail = ''): void
 }
 $bal = fn (int $id): array => array_map('intval', $db->row('SELECT `money`, `crystals`, `bankmoney`, `cybermoney` FROM `users` WHERE `userid` = ?', [$id]));
 
-check(MCC_ENGINE_VERSION === '3.0.0', 'the engine says which version it is');
+check(MCC_ENGINE_VERSION === '4.0.0', 'the engine says which version it is');
 
 // bound parameters
 check($db->row('SELECT `userid`, `username` FROM `users` WHERE `username` = ? AND `userid` > ?', ['player1', 0]) === ['userid' => 2, 'username' => 'player1'], 'row() returns the row, with numbers as numbers');

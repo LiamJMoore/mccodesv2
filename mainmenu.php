@@ -23,11 +23,14 @@ $free = !$in_hosp && !$in_jail;
 $mcc_daily = once('daily', fn () => daily_status((int) $ir['userid'], (int) $ir['level']));
 $mcc_season = season_waiting((int) $ir['userid'], once('season', fn () => season_status((int) $ir['userid'])));
 
+echo "<button type='button' class='find' data-palette hidden>" . ui_icon('search', 16) . 'Go to&hellip;<kbd>/</kbd></button>';
 echo ui_group('You', [
     $free ? ui_link('index.php', 'home', 'Home') : '',
     $in_hosp ? ui_link('hospital.php', 'cross', 'Hospital', $hc, true) : '',
     $in_jail && !$in_hosp ? ui_link('jail.php', 'bars', 'Jail', $jc, true) : '',
     $free ? ui_link('explore.php', 'compass', 'Explore') : '',
+    ui_if('story.php', fn () => ui_link('story.php', 'book', 'Story')),
+    ui_if('skills.php', fn () => ui_link('skills.php', 'tree', 'Skills')),
     ui_link('events.php', 'bell', 'Events', (int) $ir['new_events'], $ir['new_events'] > 0),
     ui_link('mailbox.php', 'mail', 'Mailbox', (int) $ir['new_mail'], $ir['new_mail'] > 0),
     !$in_jail || $in_hosp ? ui_link('inventory.php', 'bag', 'Inventory') : '',
@@ -36,6 +39,8 @@ if (!$in_hosp) {
     echo ui_group('The city', [
         ui_link('gym.php', 'dumbbell', $in_jail ? 'Jail Gym' : 'Gym'),
         $free ? ui_link('criminal.php', 'mask', 'Crimes') : '',
+        $free ? ui_if('heist.php', fn () => ui_link('heist.php', 'vault', 'Heists')) : '',
+        ui_if('wanted.php', fn () => ui_link('wanted.php', 'crosshair', 'Most Wanted')),
         $free ? ui_link('job.php', 'briefcase', 'Your Job') : '',
         $free ? ui_link('education.php', 'cap', 'Local School') : '',
         ui_link('hospital.php', 'cross', 'Hospital', $hc),
@@ -76,6 +81,8 @@ echo ui_group('Shop', [
     ui_link('crystalshop.php', 'gem', 'Crystal Shop'),
 ]);
 echo ui_group('Community', [
+    ui_if('chat.php', fn () => ui_link('chat.php', 'chat', 'Chat')),
+    ui_if('wire.php', fn () => ui_link('wire.php', 'news', 'The Wire')),
     ui_link('forums.php', 'chat', 'Forums'),
     ui_link('announcements.php', 'megaphone', 'Announcements', (int) $ir['new_announcements'], $ir['new_announcements'] > 0),
     ui_link('newspaper.php', 'news', 'Newspaper'),
@@ -100,6 +107,7 @@ echo ui_group('Account', [
     ui_link('preport.php', 'alert', 'Player Report'),
     ui_link('helptutorial.php', 'help', 'Help Tutorial'),
     ui_link('gamerules.php', 'book', 'Game Rules'),
+    "<button type='button' class='nav-a' data-sound aria-pressed='false'>" . ui_icon('sound') . '<span>Sound off</span></button>',
     ui_link('logout.php', 'logout', 'Logout'),
 ]);
 echo "<div class='nav-clock'>" . date('F j, Y') . ' &middot; ' . date('g:i a') . '</div>';

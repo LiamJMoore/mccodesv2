@@ -389,9 +389,30 @@ const MCC_SCHEMA_STEPS = [
           ) ENGINE=InnoDB'],
 ];
 
+/**
+ * Every step, by number. Steps 1 to 22 are the list above; from engine v4 each is a file, engine/schema/NNN-name.php,
+ * that returns its statements. As before: never edit a released step, add a new one.
+ */
+function schema_steps(): array
+{
+    static $steps = null;
+    if ($steps === null) {
+        $steps = MCC_SCHEMA_STEPS;
+        foreach (glob(__DIR__ . '/schema/[0-9]*.php') as $file) {
+            $n = (int)basename($file);
+            if (isset($steps[$n])) {
+                throw new LogicException("Two schema steps are numbered {$n}.");
+            }
+            $steps[$n] = require $file;
+        }
+        ksort($steps);
+    }
+    return $steps;
+}
+
 function schema_latest(): int
 {
-    return max(array_keys(MCC_SCHEMA_STEPS));
+    return max(array_keys(schema_steps()));
 }
 
 /** Apply every step the game has not had. Returns the steps applied. Safe to call from several requests at once. */
@@ -405,7 +426,7 @@ function schema_upgrade(): array
     }
     try {
         $at = (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema'", [], 0);
-        foreach (MCC_SCHEMA_STEPS as $n => $statements) {
+        foreach (schema_steps() as $n => $statements) {
             if ($n <= $at) {
                 continue;
             }

@@ -24,6 +24,13 @@ const MCC_PROGRESS = [
     'bounties' => 'Bounties collected',
     'crafted' => 'Items crafted',
     'trade_profit' => 'Profit from trading',
+    'heists' => 'Heists pulled off',
+    'heist_money' => 'Money made from heists',
+    'boss_damage' => 'Damage to the Most Wanted',
+    'bosses' => 'Most Wanted taken down',
+    'courses' => 'Courses finished',
+    'story' => 'Story chapters finished',
+    'chat' => 'Things said in chat',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
