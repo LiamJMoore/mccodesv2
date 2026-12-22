@@ -156,6 +156,8 @@ function city_places(array $ir): array
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
             'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
             'dirt.php' => ['eye', 'The Darkroom', 'What you have on people, and what they have on you.', 'office'],
+            'spy.php' => ['eye', 'Ambler, Stationer', 'Double agents. She likes to know what people write.', 'shop'],
+            'pacts.php' => ['news', 'The Treaty Table', 'Every promise between gangs, and who kept it.', 'chapel'],
             'crisis.php' => ['alert', 'Control Room', 'When the whole city is in trouble.', 'tower'],
         ]],
         'fields' => ['The Fields', [
