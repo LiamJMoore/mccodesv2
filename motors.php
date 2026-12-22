@@ -325,6 +325,7 @@ if ($view === 'race') {
         $pot = 2 * (int)$duel['stake'] - intdiv(2 * (int)$duel['stake'] * MCC_MOTORS_CUT_PERCENT, 100);
         $card = $win === 0 ? play_outcome('info', 'A dead heat', 'Both stakes went back.') : ($win === $userid ? play_outcome('win', 'You won', 'You took ' . money_formatter($pot) . ' home.') : play_outcome('lose', e($win === (int)$duel['to_user'] ? $duel['to_name'] : $duel['from_name']) . ' won', 'It cost you ' . money_formatter((int)$duel['stake']) . '.'));
         echo motors_show(json_decode((string)$duel['run'], true), $card, [['key' => $mine ? 'You' : strtoupper(substr((string)$duel['to_name'], 0, 1)), 'me' => $mine], ['key' => $mine ? strtoupper(substr((string)$duel['from_name'], 0, 1)) : 'You', 'me' => !$mine]]);
+        echo '<p>' . replay_link('duel', $did) . '</p>';
     }
     $answer = $duel !== null && $duel['status'] === 'open' && (int)$duel['to_user'] === $userid ? $duel : null;
     if ($duel !== null && $answer === null && $duel['status'] !== 'done' && $duel['status'] !== 'open' && $said === '') {
@@ -380,7 +381,7 @@ if ($view === 'race') {
                 $old = $db->row('SELECT * FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no]);
                 echo motors_show(json_decode($old['run'], true), play_outcome((int)$old['place'] <= 2 ? 'win' : 'lose', 'You came ' . motors_nth((int)$old['place']), (int)$old['paid'] > 0 ? 'It paid ' . money_formatter((int)$old['paid']) . '.' : 'It paid nothing.'));
             }
-            echo "<p class='note'>You have had your start here today. New courses go up at midnight.</p>";
+            echo '<p>' . replay_link('race', (int)$db->value('SELECT `id` FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no])) . "</p><p class='note'>You have had your start here today. New courses go up at midnight.</p>";
         } elseif (($late = weather_course_shut($course, (int)$ir['location'])) !== '') {
             echo "<p class='note'>" . ($late === 'After dark' ? 'They only run this one after dark, from 17:00 to 05:00, or when the weather makes it dark enough.' : 'They only run this one by daylight, from 05:00 to 17:00.') . '</p>';
         } elseif ($able) {

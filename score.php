@@ -267,6 +267,7 @@ if ($done !== null && $done['state'] === 'done' && isset(score_players($done)[$u
         echo '<li><b>' . ($c['who'] === '' ? 'The one inside' : score_people()[$c['who']]['name']) . '</b><span>' . ($c['how'] === 'cell' ? 'in a cell' : money_formatter($c['paid']) . ['more' => ', and more than was agreed', 'fair' => '', 'short' => ', which is half'][$c['how']]) . '</span></li>';
     }
     echo '</ul>' . ($r['dropped'] > 0 ? "<p class='quiet'>{$r['dropped']} bag" . ($r['dropped'] === 1 ? '' : 's') . ' did not make it home.</p>' : '') . '</div></div><h4>The night, as it was</h4>' . $story($n, false);
+    echo empty($n['film']) ? '' : "<p class='s-end'>" . replay_link('score', $done['id']) . '</p>';
     echo $me['report'] === $done['id'] ? score_form('close', '<button>Back to the board</button>', [], 's-end') : "<p class='s-end'><a class='btn ghost' href='score.php?see=sheet'>Back to the sheet</a></p>";
     $h->endpage();
     exit;

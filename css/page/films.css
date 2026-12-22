@@ -1,0 +1,25 @@
+/* LMCodes: the projection room. */
+.films .lede{max-width:60ch}
+.films h4{margin:30px 0 12px;font-size:26px}
+.f-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px 18px}
+.f-list b{display:block;font:900 22px/1.05 var(--disp);color:var(--ink)}.f-list a{text-decoration:none}.f-list small{color:var(--mute)}
+.f-pic{display:block;margin:0 0 8px;background:#0B1824;border-radius:var(--r2);overflow:hidden}.f-pic img{display:block;width:100%;height:auto;aspect-ratio:1200/630}
+.f-pic:hover{outline:2px solid var(--acc)}
+.f-could{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.f-could li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.f-could b{display:block;font-weight:600}.f-could small{color:var(--mute)}.f-could .btn{flex:none;margin:0;min-height:40px}
+.one{max-width:900px}.one h3{margin:16px 0 4px;font-size:clamp(32px,5vw,52px)}
+.f-big{position:relative;display:block;border-radius:var(--r2);overflow:hidden;background:#0B0B0D}.f-big .stage{display:block;width:100%;height:auto}
+.f-go{position:absolute;left:18px;bottom:18px;display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 22px 0 14px;border-radius:var(--r2);background:var(--acc);color:var(--on-gold);font:900 24px var(--disp)}
+.f-big:hover .f-go{background:var(--acc3)}
+.f-line{margin:0 0 16px;color:var(--mute)}
+.f-link{display:grid;grid-template-columns:1fr auto;gap:6px 8px;margin:0 0 12px}.f-link label{grid-column:1/-1;font-weight:600}.f-link input{min-width:0;height:46px;box-sizing:border-box;margin:0;font-size:16px}.f-link button{height:46px;margin:0}
+.f-acts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.f-acts form{margin:0}.f-acts button{min-height:44px;margin:0}
+.f-make{margin:18px 0 0}.f-make fieldset{border:0;margin:0 0 8px;padding:0}.f-make legend{padding:0 0 8px;font:900 24px var(--disp)}
+.f-title{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 14px;margin:0 0 6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r2);cursor:pointer}
+.f-title:has(:checked){border-color:var(--acc);background:var(--acc-tint)}.f-title span{font:900 22px/1.1 var(--disp)}
+.f-check{display:flex;align-items:flex-start;gap:12px;padding:10px 0;min-height:44px;cursor:pointer}.f-check span{font-weight:600}.f-check small{display:block;font-weight:400;color:var(--mute)}
+.films input[type=radio],.films input[type=checkbox]{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--acc)}
+.f-make .big{min-height:52px;margin:8px 0 12px}.f-back{margin:22px 0 0}
+.film-link{min-height:42px}
+@media (max-width:600px){.f-could li{align-items:flex-start;flex-direction:column;gap:8px}.f-could .btn{width:100%;box-sizing:border-box;text-align:center}}
