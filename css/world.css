@@ -30,3 +30,12 @@
 .wire a{font-weight:600}
 @media (prefers-reduced-motion:no-preference){.wire li.fresh{animation:wire-in .5s ease-out}}
 @keyframes wire-in{from{opacity:0;transform:translateY(-10px);background:var(--acc-tint)}}
+
+/* One card on the home page for company, coming back and the year (engine/mods/Kin.php, Year.php). */
+.kin-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;padding:16px 18px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line)}
+.kin-card>.ic{margin-top:2px;color:var(--mute)}
+.page .kin-card h4{margin:0;font-size:24px}.kin-card p{margin:2px 0 0}.kin-card .kin-do{margin-top:10px}
+.prompt-x button{min-height:40px;padding:0 4px;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-weight:400;font-size:14px;text-decoration:underline}
+@media (max-width:600px){.kin-card{grid-template-columns:auto minmax(0,1fr)}.kin-card .prompt-x{grid-column:2}}
+.scene:has(.year-sky) .scene-where{top:54px}      /* under the bunting */
+@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:34px}}

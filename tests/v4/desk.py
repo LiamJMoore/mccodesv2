@@ -114,8 +114,14 @@ def permissions(srv, admin, player, clerk):
             admin.get("/" + page, dict(post, verf="wrong"))
             admin.get("/" + page, post)
     check(count() == before, "without the page's own token nothing happens, even for an administrator", (before, count()))
-    links = admin.get("/staff.php")[2]
-    check(all(p in links for p in pages) and not any(p in clerk.get("/staff.php")[2] for p in pages if p != "staff_tickets.php"), "the staff menu shows each link to those who may use it, and to nobody else")
+
+    def menu(s):
+        """the areas in the rail, and the pages in each: every link of the staff menu"""
+        rail = re.search(r"<div class='staff-side rail'>.*?</div>", s.get("/staff.php")[2], re.S).group(0)
+        areas = re.findall(r"href='(staff[^']*)'", rail)
+        return " ".join([rail] + ["".join(re.findall(r"<nav class='desk-tabs'.*?</nav>", s.get("/" + html.unescape(a))[2], re.S)) for a in areas])
+    links, theirs = menu(admin), menu(clerk)
+    check(all(p in links for p in pages) and not any(p in theirs for p in pages if p != "staff_tickets.php"), "the staff menu shows each link to those who may use it, and to nobody else")
     guest = Session(srv.base)
     check(all(guest.get("/" + p)[0] in (301, 302) for p in list(pages) + ["contests.php"]), "somebody who is not logged in is sent to the login page")
 
@@ -281,7 +287,7 @@ def health(srv, admin, p1):
     sql("INSERT INTO v4_slow VALUES ('gym.php', 2, 5000, 3000, 40, UNIX_TIMESTAMP()); INSERT INTO logs_cron_fails (cron, method, message) VALUES ('day-1', 'x', 'It <i>fell</i> over')")
     page = text(admin.get("/staff_health.php")[2])
     check("Overdue: every day" in page and "crontab" in page and "It fell over" in page and "gym.php" in page and "3.0 s" in page, "a late job, a failed one and a slow page are named, with what to do", [x in page for x in ("Overdue: every day", "crontab", "It fell over", "gym.php", "3.0 s")])
-    check("cannot tell whether anybody backs it up" in page and "MariaDB" in page and re.search(r"Database step 6\d of 6\d", page), "it says what it cannot know about backups, and which versions run")
+    check("cannot tell whether anybody backs it up" in page and "MariaDB" in page and (lambda m: m and m[1] == m[2])(re.search(r"Database step (\d+) of (\d+)", page)), "it says what it cannot know about backups, and which versions run")
     r = php("""$d = sys_get_temp_dir() . '/mcc-desk-' . getmypid(); mkdir($d); $_CONFIG['backup_dir'] = $d; $o = [health_backups()['state']];
         file_put_contents("$d/a.sql", str_repeat('x', 5000)); $o[] = health_backups()['state']; touch("$d/a.sql", time() - 5 * 86400); $o[] = health_backups()['says'];
         file_put_contents("$d/b.sql", ''); $o[] = health_backups()['says']; array_map('unlink', glob("$d/*")); rmdir($d); $o[] = health_backups()['state']; $_CONFIG['backup_dir'] = getcwd() . '/css'; $o[] = health_backups()['says']; echo implode('|', $o);""")
@@ -375,12 +381,27 @@ def installer(c):
                 check("Harbour Nights" in front and "It&#039;s late." in front, "the front page has the name and the welcome text")
                 boss = Session(srv.base)
                 ok, why = boss.login("Boss", "long enough")
-                pages = {p: boss.get("/" + p) for p in ("index.php", "criminal.php", "explore.php", "staff.php", "staff_health.php")}
-                check(ok and all(x[0] == 200 and "Critical Error" not in x[2] for x in pages.values()) and "Look of the game" in pages["staff.php"][2], "the owner logs in, plays, and has the staff panel", (why, {k: v[0] for k, v in pages.items()}))
+                pages = {p: boss.get("/" + p) for p in ("index.php", "criminal.php", "explore.php", "staff.php", "staff_look.php", "staff_health.php")}
+                check(ok and all(x[0] == 200 and "Critical Error" not in x[2] for x in pages.values()) and "Switchboard" in pages["staff.php"][2] and "Look of the game" in pages["staff_look.php"][2], "the owner logs in, plays, and has the staff panel", (why, {k: v[0] for k, v in pages.items()}))
                 check(run(f"SELECT conf_value FROM `{db}`.settings WHERE conf_name = 'use_timestamps_over_crons'") == "1", "the clock is wound by visitors, as chosen")
         finally:
             gamelib.ROOT = cwd
             run(f"DROP DATABASE IF EXISTS `{db}`")
+
+
+def halfway(p1):
+    print("Half way through an update")
+    at = setting("engine_schema")
+    check(num(f"SELECT {at} >= 100") == 1 and num("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'v4_firms'") == 1, "a new game has every table before anybody visits")
+    sql(f"UPDATE settings SET conf_value = '{int(at) - 1}' WHERE conf_name = 'engine_schema'")
+    busy = threading.Thread(target=sql, args=("SELECT GET_LOCK(CONCAT('mcc_schema_', LEFT(MD5(DATABASE()), 16)), 1); SELECT SLEEP(23)",))      # somebody else is doing it, slowly
+    busy.start()
+    time.sleep(1)
+    code, _, page = p1.get("/index.php")[:3]
+    sql(f"UPDATE settings SET conf_value = '{at}' WHERE conf_name = 'engine_schema'")
+    busy.join()
+    check(code == 503 and "Nearly ready" in page, "a visitor who arrives while it is being updated is asked to wait, not let into half a game", (code, text(page)[:200]))
+    check(p1.get("/index.php")[0] == 200, "and is let in when it is done")
 
 
 def main():
@@ -391,6 +412,7 @@ def main():
         p2.get("/index.php")
         admin, twin = login(srv, "admin", "adminpass1"), login(srv, "admin", "adminpass1")
         sql("INSERT INTO staff_roles (name, manage_polls) VALUES ('Clerk', 1); INSERT INTO users_roles (userid, staff_role) VALUES (4, LAST_INSERT_ID())")
+        halfway(p1)
         permissions(srv, admin, p1, p3)
         sql("DELETE FROM users_roles WHERE userid = 4")
         accounts(srv, admin, twin)

@@ -187,8 +187,8 @@ def limits(s):
     act(s, DRAW, do="deal", stake=500, id=game("draw")["id"])
     check(num("SELECT staked FROM v4_backroom_days WHERE userid = 2 AND day > '2020-01-01'") == 500, "limits: tomorrow it can")
     fresh()
+    g = deal(s, 500, "0504", "0809", "08")       # before the limit: a blackjack on the deal would use it up
     act(s, BOOK, do="limit", limit=700)
-    g = deal(s, 500, "0504", "0809", "08")
     sql("UPDATE v4_backroom_days SET staked = 500, returned = 0")
     act(s, JACK, do="double", id=g["id"], step=g["step"])
     check(game("jack")["open"] == "1" and num("SELECT SUM(staked) FROM v4_backroom_days") == 500, "limits: a double counts against it too")
