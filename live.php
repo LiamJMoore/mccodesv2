@@ -106,7 +106,7 @@ if (!$push && !$work($now)) {
     if (isset($_GET['hold']) && $slots > 0) {
         // named locks belong to the connection: if this request dies, however it dies, its slot is free again
         $lock = function (string $name) use ($my): bool {
-            $r = $my->query("SELECT GET_LOCK('" . $my->real_escape_string(substr($GLOBALS['_CONFIG']['database'], 0, 30) . ".live.{$name}") . "', 0)");
+            $r = $my->query("SELECT GET_LOCK(CONCAT('mcc_live_{$name}_', LEFT(MD5(DATABASE()), 16)), 0)");
             return $r instanceof mysqli_result && (int)($r->fetch_row()[0] ?? 0) === 1;
         };
         if ($lock("u{$me}")) {
