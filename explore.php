@@ -28,7 +28,7 @@ echo "<nav class='districts' aria-label='Districts'>";
 foreach ($places as $id => $d) {
     echo "<a href='#d-{$id}' data-district='{$id}'>" . e($d['name']) . '</a>';
 }
-echo "</nav><div class='city-pan' tabindex='-1'>" . city_map($ir, $marks) . '</div>';
+echo "</nav><div class='city-pan' tabindex='-1'>" . secret_on_map(city_map($ir, $marks)) . '</div>' . secret_door();
 
 // every place again as a list, with the pages that are not on any street
 $row = function (string $href, string $icon, string $name) use ($marks): string {
