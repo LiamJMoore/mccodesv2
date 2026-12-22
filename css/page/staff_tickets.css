@@ -1,0 +1,17 @@
+@charset "ISO-8859-1";
+/* Staff, support tickets: the talk down the page, and what to know about the player beside it. */
+.tk{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:34px;align-items:start}
+.tk-talk ol{margin:0 0 24px;padding:0;list-style:none}
+.tk-talk li{display:flex;gap:12px;margin:0 0 12px}
+.tk-talk li>.face{flex:none;border-radius:var(--r2)}
+.tk-talk li>div{min-width:0;max-width:62ch;padding:10px 14px 12px;border-radius:var(--r2);background:var(--card2)}
+.tk-talk li.staff{flex-direction:row-reverse}.tk-talk li.staff>div{background:var(--acc-dim);box-shadow:inset 0 0 0 1px var(--acc-edge)}
+.tk-talk li small{color:var(--mute)}.tk-talk li p{margin:4px 0 0;overflow-wrap:anywhere}
+.tk .sf-grid{max-width:none}.tk .staff-form{margin-bottom:12px}
+.tk-who{padding:16px 18px;border-radius:var(--r2);background:var(--card2)}
+.tk-who h4{margin:0 0 8px;overflow-wrap:anywhere}.tk-who dl{margin:0 0 12px}
+.tk-who dl>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line2)}
+.tk-who dt{color:var(--mute)}.tk-who dd{margin:0;text-align:right}
+.tk-who>a{display:flex;align-items:center;min-height:40px;font-weight:600}
+.tk-open{display:inline-flex;align-items:center;min-height:28px;font-weight:600}
+@media (max-width:900px){.tk{grid-template-columns:minmax(0,1fr)}.tk-who{order:-1}}

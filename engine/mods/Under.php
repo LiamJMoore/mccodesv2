@@ -772,5 +772,5 @@ function museum_plaques(int $userid): string
         }
     }
     // the few rules travel with the list, because the profile page has its own stylesheet
-    return $out === '' ? '' : "<style>.plaques{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0}.plaque a{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 12px 5px 8px;border-radius:4px;background:#2E2E33;color:var(--ink)!important;font-weight:600}.plaque.gilt a{background:#3A2F12;color:var(--acc3)!important;box-shadow:inset 0 0 0 1px var(--acc2)}.plaque small{color:var(--mute);font-weight:500}</style><ul class='plaques'>{$out}</ul>";
+    return $out === '' ? '' : "<style>.plaques{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0}.plaque a{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 12px 5px 8px;border-radius:4px;background:#2E2E33;color:var(--ink)!important;font-weight:600}.plaque.gilt a{background:var(--acc-tint);color:var(--acc3)!important;box-shadow:inset 0 0 0 1px var(--acc2)}.plaque small{color:var(--mute);font-weight:500}</style><ul class='plaques'>{$out}</ul>";
 }

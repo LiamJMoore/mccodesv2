@@ -1,0 +1,20 @@
+@charset "ISO-8859-1";
+/* Staff, shared accounts: one case after another. Who on the left, why on the right, what to do under both. */
+.ac{margin:0 0 30px;padding:0 0 12px;border-bottom:1px solid var(--line2)}
+.ac header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px;margin:0 0 14px}
+.ac header h4{margin:0;overflow-wrap:anywhere}
+.ac-weight{display:flex;align-items:center;gap:4px;margin:0}
+.ac-weight i{width:20px;height:7px;border-radius:2px;background:var(--line2)}.ac-weight b{margin-left:7px;font-weight:600}
+.ac-weight.w1 i:nth-child(1),.ac-weight.w2 i:nth-child(-n+2),.ac-weight.w3 i{background:var(--acc)}
+.ac-in{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px 34px}
+.ac-who{margin:0;padding:0;list-style:none}
+.ac-who li{display:flex;gap:12px;margin:0 0 14px}.ac-who .face{flex:none;border-radius:var(--r2)}
+.ac-who li>div{min-width:0}.ac-who small{display:block;color:var(--mute);font-size:13px}.ac-who a{display:inline-block;padding:3px 0}
+.ac-why ul{margin:0 0 12px;padding-left:18px}.ac-why li{margin:0 0 5px;overflow-wrap:anywhere}.ac-why h5{margin:0 0 4px;font:600 15px/1.4 var(--body)}
+.ac-why .but{color:var(--mute)}
+.ac-note{margin:0 0 10px;padding:10px 14px;border-radius:var(--r2);background:var(--card2);overflow-wrap:anywhere}.ac-note footer{margin-top:4px;color:var(--mute);font-size:13px}
+.ac-do summary,.ac-how summary{display:inline-flex;align-items:center;min-height:42px;cursor:pointer;color:var(--acc3);font-weight:600}
+.ac-do>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 34px;padding-top:8px}
+.ac-do textarea{min-height:88px}
+.ac-how{margin-top:26px;color:var(--mute)}.ac-how li{margin:0 0 6px;max-width:74ch}
+@media (max-width:760px){.ac-in{grid-template-columns:minmax(0,1fr)}}

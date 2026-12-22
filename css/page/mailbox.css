@@ -36,7 +36,7 @@
 .mail-lines .theirs,.mail-lines .mine{display:grid;justify-items:start;margin:0 0 10px}
 .mail-lines .mine{justify-items:end}
 .mail-slip{max-width:min(76%,58ch);padding:10px 14px;border-radius:var(--r) var(--r) var(--r) 2px;background:#26262B;overflow-wrap:anywhere}
-.mine .mail-slip{border-radius:var(--r) var(--r) 2px var(--r);background:#3A2F12}
+.mine .mail-slip{border-radius:var(--r) var(--r) 2px var(--r);background:var(--acc-tint)}
 .mail-slip b{display:block;margin-bottom:4px}.mail-slip p{margin:0}
 .mail-meta{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:12.5px;line-height:1}
 .mail-meta form{display:flex;gap:12px}
