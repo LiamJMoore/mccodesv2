@@ -39,6 +39,7 @@ const DIRT_ASKABOUT = 3;                   // times one can ask about, for each 
 const DIRT_ASKING = 48;                    // percent, that it gives something
 const DIRT_LIFT = 88;                      // percent, that it can be got out of the right place
 const DIRT_BRAVE = 0.15;                   // of the brave bar, for a try at it
+const DIRT_LATE = 2 * 3600;                // seconds behind, while people play, before the health page says so
 const DIRT_EVERY = 6;                      // days between two demands from computer-run people
 /** [where, dry, high, warm, what is found if it is not there] */
 const DIRT_HIDES = [
@@ -573,6 +574,23 @@ function dirt_void(int $id): bool
         $db->exec("UPDATE `v4_dirt_asks` SET `state` = 'void', `ended` = ? WHERE `dirt` = ? AND `state` IN ('open', 'doing', 'wait')", [time(), $id]);
         return $db->exec("UPDATE `v4_dirt` SET `state` = 'void', `ended` = ?, `price` = 0 WHERE `id` = ? AND `state` IN ('held', 'out', 'sale')", [time(), $id]) === 1;
     });
+}
+
+/**
+ * For the health page: [state, what, says, do]. The clock runs from players' pages, so it is late only by the last time a
+ * player was here: a night with nobody about is not a fault.
+ */
+function dirt_health(): array
+{
+    global $db, $set;
+    if (isset(city_shut()['dirt'])) {
+        return ['ok', 'Demands', 'The darkroom is shut, and its clock with it.', ''];
+    }
+    $r = $db->row("SELECT (SELECT COALESCE(MAX(`laston`), 0) FROM `users` WHERE `user_level` = 1) AS `seen`, COUNT(*) AS `n`, COALESCE(MIN(`due`), 0) AS `due` FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait')");
+    $late = max((int)$r['n'] > 0 ? (int)$r['seen'] - (int)$r['due'] : 0, (int)$r['seen'] - (int)($set['engine_dirt_due'] ?? 0));
+    return $late > DIRT_LATE
+        ? ['bad', 'Demands', 'The darkroom\'s clock has stood still for ' . time_left($late) . ' while people were playing: answers are not coming, and nothing overdue is being settled.', 'Look under Broken pages for a fault in DirtAsk.php or Funny.php. If one demand is the cause, take it away on the Darkroom page.']
+        : ['ok', 'Demands', (int)$r['n'] === 0 ? 'None open.' : number_format((int)$r['n']) . ' open, and settled when they are due.', ''];
 }
 
 $GLOBALS['mcc_scene_notes'] ??= [];
