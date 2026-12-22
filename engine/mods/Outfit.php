@@ -142,12 +142,13 @@ function outfit_recruits(int $userid, int $city, ?string $day = null): array
     return $out;
 }
 
-/** Where somebody is: 'back' (from an errand, with something to say), 'out', 'cells', 'right' or 'free'. */
+/** Where somebody is: 'back' (from an errand, with something to say), 'out', 'cells', 'post' (on a block), 'right' or 'free'. */
 function outfit_state(array $m, int $now): string
 {
     return match (true) {
         $m['errand'] !== '' => (int)$m['ends'] <= $now ? 'back' : 'out',
         (int)$m['cells_until'] > $now => 'cells',
+        (int)($m['posted'] ?? 0) > 0 => 'post',              // on a corner of yours: engine/mods/Rackets.php
         (int)$m['right_hand'] === 1 => 'right',
         default => 'free',
     };
