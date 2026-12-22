@@ -210,6 +210,16 @@ function resident_housekeeping(array $s): void
     global $db;
     $now = time();
     $m = $s['marks'];
+    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is half full
+        $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+        $want = resident_want($s['target'], resident_players());
+        for ($n = $here * 2 < $want ? min(10, $want - $here) : 0; $n > 0; $n--) {
+            resident_arrive($here++);
+        }
+        $m['filled'] = $here * 2 >= $want ? 1 : 0;
+        resident_marks_keep($m);
+        return;
+    }
     if (($m['seen'][2] ?? 0) < $now - MCC_RESIDENT_WAIT) {              // listings up to seen[0] have been there long enough for players to have had first pick
         $m['seen'] = [$m['seen'][1] ?? 0, (int)$db->value('SELECT COALESCE(MAX(`imID`), 0) FROM `itemmarket`'), $now];
         $m['players'] = resident_players();
