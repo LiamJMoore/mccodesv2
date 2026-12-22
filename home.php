@@ -236,4 +236,5 @@ echo '</section>';
 if ($said !== '') {
     echo "<span hidden data-live-now='" . e((string)json_encode(array_diff_key((array)api_live($userid), ['notifications' => 1]))) . "'></span>";
 }
+echo $mine ? "<p class='quiet'>Over the fireplace: <a href='family.php'>the family tree</a>.</p>" : '';
 $h->endpage();

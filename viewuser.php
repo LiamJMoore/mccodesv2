@@ -63,7 +63,7 @@ echo '</div></div></div>';
 if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
-echo profile_card($r) . museum_plaques($id);
+echo profile_card($r) . museum_plaques($id) . family_profile($id);
 $kept = keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
 $hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;

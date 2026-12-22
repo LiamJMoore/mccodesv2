@@ -1,0 +1,5 @@
+@charset "ISO-8859-1";
+/* Staff, families and great works */
+.lg-find{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 20px}.lg-find .sf{flex:0 1 320px}
+.staff-row-form{display:inline-flex;gap:6px;margin:0 6px 6px 0}.staff-row-form input{min-height:40px;width:130px;margin:0}
+.sure{display:inline-flex;gap:6px;align-items:center;min-height:40px}.staff-row-form .sure input{width:20px;min-height:20px}
