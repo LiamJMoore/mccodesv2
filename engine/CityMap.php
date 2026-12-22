@@ -129,6 +129,7 @@ function city_places(array $ir): array
             'heist.php' => ['vault', 'Heists', 'Get a crew together for a bigger job.', 'hideout'],
             'bounties.php' => ['crosshair', 'Hitlist', 'Players with a price on their head.', 'billboard'],
             'wanted.php' => ['crosshair', 'Most Wanted', 'The ones the whole city is after.', 'billboard'],
+            'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'loanshark.php' => ['bank', 'Loan Shark', 'Cash now, more back later.', 'hideout'],
             'turf.php' => ['flag', 'Territory', 'Hold a city, get paid every Monday.', 'flagpole'],
             'gangcentral.php' => ['users', 'Gangs', 'Join one, or start your own.', 'club'],
