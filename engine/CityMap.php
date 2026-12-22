@@ -161,7 +161,7 @@ function city_places(array $ir): array
             'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
-            'weather.php' => ['leaf', 'Weather Station', 'What tomorrow will bring, and what it changes.', 'tower'],
+            'weather.php' => ['cloud', 'Weather Station', 'What tomorrow will bring, and what it changes.', 'tower'],
         ]],
     ];
     foreach ($out as $id => [$name, $places]) {
