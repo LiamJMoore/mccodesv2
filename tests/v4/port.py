@@ -379,7 +379,7 @@ def sending(s, more):
     sql(f"INSERT INTO v3_trade_cargo (userid, good, qty, paid) VALUES (2, '{good}', 10, 1000) ON DUPLICATE KEY UPDATE qty = 10, paid = 1000")
     sql(f"INSERT INTO v4_port_shed (userid, city, what, loads, worth) VALUES (2, {HOME}, 'pelts', 5, 5000) ON DUPLICATE KEY UPDATE loads = 5, worth = 5000")
     race(more[2], {"do": "goods", "call": call, "what": good, "n": 10}, page=page)
-    race(more[2], {"do": "lot", "call": call, "what": "furs", "n": 5}, page=page)
+    race(more[2], {"do": "lot", "call": call, "what": "pelts", "n": 5}, page=page)
     check(num("SELECT SUM(qty) FROM v4_port_sent WHERE userid = 2 AND kind = 'goods'") == 10 and num(f"SELECT COALESCE(SUM(qty), 0) FROM v3_trade_cargo WHERE userid = 2 AND good = '{good}'") == 0, "ten crates sent by three windows at once are ten crates")
     check(num("SELECT SUM(qty) FROM v4_port_sent WHERE userid = 2 AND kind = 'lot' AND what = 'pelts'") == 5, "and five loads from the shed are five")
     # somebody has a word with customs, and she lands
@@ -394,6 +394,9 @@ def sending(s, more):
     got = num("SELECT SUM(money) FROM users WHERE userid IN (2, 3, 4)")
     check(got == due + word and num("SELECT COUNT(*) FROM v4_port_sent WHERE state <> 'paid'") == 0, "she lands in front of nine people, and everything aboard is settled once", (got, due, word))
     check(num("SELECT COUNT(*) FROM v4_port_sent WHERE kind = 'goods' AND fate <> 'sold'") == 0, "honest goods always arrive")
+    r = php("$bad = []; foreach (MCC_TRADE_GOODS as $g => $row) { $risk = port_sent_risk(['kind' => 'goods', 'what' => $g]); if (($risk > 0) !== ($row[4] === 'hot') || isset(MCC_PORT_CONTRA[$g]) || isset(MCC_PORT_ODD[$g])) { $bad[] = $g; } }"
+            " $g = array_key_first(trade_homes()); $n = trade_homes()[$g]; echo port_goods_price($g, $n) === null ? implode(' ', $bad) ?: 'fine' : 'home';")
+    check(r == "fine", "contraband from the trading post is contraband at sea, nothing has two names, and nothing is sold where it is made", r)
 
     # tips on a container
     call, boxes = boxed()
