@@ -20,10 +20,8 @@ declare(strict_types=1);
  *
  * What an owner makes a day at size 1, from tools/dev/firms.php (alone in the trade; with eight rivals it is about half):
  *   a newsstand $1,200 left alone, $2,200 run normally, $3,600 run very well; a garage $4,200, $7,700 and $16,000;
- *   a nightclub $15,000, $40,000 and $83,000; an airline $40,000, $231,000 and $371,000; a rig $30,000, $150,000 and $400,000.
+ *   a nightclub $15,000, $40,000 and $83,000; an airline $47,000, $212,000 and $395,000; a rig $56,000, $181,000 and $416,000.
  */
-const MCC_FIRM_CLOSE_PERCENT = 50;         // of what was put into building it, when a company is closed down
-const MCC_FIRM_STOCK_BACK = 60;            // percent of the day's price for goods left in the store
 const MCC_FIRM_STEPS = 8;                  // days closed for one company in one page
 const MCC_FIRM_SWEEP = 3;                  // other companies seen to in one page, the furthest behind first
 const MCC_FIRM_WAGE_MAX = 400;             // percent of a hired hand's wage that can be agreed with a player
@@ -241,7 +239,7 @@ function firm_close_value(array $f): int
     $sum = intdiv(firm_worth($f) * MCC_FIRM_CLOSE_PERCENT, 100);
     $price = firm_prices();
     foreach ($f['st']['stock'] ?? [] as $good => $n) {
-        $sum += (int)($n * ($price[$good] ?? 0) * MCC_FIRM_STOCK_BACK / 100);
+        $sum += (int)($n * min($price[$good] ?? 0, MCC_FIRM_GOODS[$good]['base'] ?? 0) * MCC_FIRM_STOCK_BACK / 100);          // never above the ordinary price: closing is not a way to play the market
     }
     return $sum;
 }

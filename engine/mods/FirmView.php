@@ -337,7 +337,7 @@ function firm_tab_work(array $c): string
         return "<label><b>{$label}</b><small>{$what}</small>" . fv_select($name, $opts, $f[$name], $label, $off ? ' disabled' : '') . '</label>';
     };
     $o .= "<section id='dials'><h4>How it is run</h4>" . $form("<div class='dials'>" . ($k['shop'] ? "<label><b>Your prices</b><small>100 is what everybody asks. Dearer keeps people out and costs you your name; cheaper does the opposite</small><input type='number' name='price' min='" . MCC_FIRM_PRICE[0] . "' max='" . MCC_FIRM_PRICE[1] . "' value='{$f['price']}' inputmode='numeric' /></label>" . $dial('ads', MCC_FIRM_ADS, 'Advertising', 'More people at the door, and a better name') : '')
-        . $dial('upkeep', MCC_FIRM_UPKEEP, 'Upkeep', 'A tidy place earns more and breaks less') . $dial('train', MCC_FIRM_TRAIN, 'Training', 'A crew that is looked after works better. School teaches them twice as fast') . $dial('cover', MCC_FIRM_COVER, 'Insurance', $owner ? 'Pays for most of what breaks, burns or is broken' : 'The owner decides', !$owner)
+        . $dial('upkeep', MCC_FIRM_UPKEEP, 'Upkeep', 'A tidy place earns more and breaks less') . $dial('train', MCC_FIRM_TRAIN, 'Training', 'A crew that is looked after works better. School teaches them twice as fast') . $dial('cover', MCC_FIRM_COVER, 'Insurance', $owner ? 'Pays for most of what breaks, burns or is broken, once the first night&#39;s premium is paid' : 'The owner decides', !$owner)
         . '</div><button>Run it like this</button>', ['do' => 'dials']) . '</section>';
     $mend = firm_mend_price($f);
     $bar = fn (string $what, int $v, string $word): string => "<div><span>{$what}</span><span class='bar' style='--v:{$v}%'><i></i></span><b>{$word}</b></div>";
@@ -525,13 +525,13 @@ function firm_tab_books(array $c): string
     return $o . '</section>';
 }
 
-function firm_tab_trade(array $c): string
+function firm_tab_trade(array $c, array $n): string
 {
     global $db;
     ['f' => $f, 'form' => $form, 'owner' => $owner] = $c;
     $k = MCC_FIRMS[$f['kind']];
     $price = firm_prices();
-    $deals = $db->all("SELECT `d`.*, `f`.`name` FROM `v4_firm_deals` AS `d` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = IF(`d`.`seller` = ?, `d`.`buyer`, `d`.`seller`) WHERE `d`.`state` = 'open' AND (`d`.`seller` = ? OR `d`.`buyer` = ?) ORDER BY `d`.`id`", [$f['id'], $f['id'], $f['id']]);
+    $deals = $n['papers'] < 1 ? [] : $db->all("SELECT `d`.*, `f`.`name` FROM `v4_firm_deals` AS `d` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = IF(`d`.`seller` = ?, `d`.`buyer`, `d`.`seller`) WHERE `d`.`state` = 'open' AND (`d`.`seller` = ? OR `d`.`buyer` = ?) ORDER BY `d`.`id`", [$f['id'], $f['id'], $f['id']]);
     $o = "<section><h4>Contracts</h4><p>Buy from whoever makes what you need, or sell to whoever needs what you make, and skip the city&#39;s cut. Whoever offers puts their side down first: goods or money are held until the other signs.</p>";
     foreach ($deals as $d) {
         $selling = (int)$d['seller'] === $f['id'];
@@ -557,8 +557,8 @@ function firm_tab_trade(array $c): string
                 continue;
             }
             $g = MCC_FIRM_GOODS[$good];
-            $n = $way === 'sell' ? max(1, intdiv((int)($f['st']['stock'][$good] ?? 0), 2)) : max(1, firm_goods_for($good, firm_gross($f) * $k['uses'][1]) * 3);
-            $o .= $form("<label>" . ($way === 'sell' ? 'Sell to ' : 'Buy from ') . fv_select('k', $opts, '', 'Company') . "</label><label>" . ucfirst($g['units']) . " <input type='number' name='n' min='1' value='{$n}' inputmode='numeric' /></label><label>Price for the lot, $<input type='number' name='x' min='1' value='" . (int)round($n * $price[$good]) . "' inputmode='numeric' /></label><button>Send the contract</button><small class='quiet'>Today a {$g['unit']} is $" . number_format($price[$good], 2) . '. A contract can be from ' . MCC_DEAL_BAND[0] . '% to ' . MCC_DEAL_BAND[1] . '% of that.</small>', ['do' => 'deal'], 'inline');
+            $many = $way === 'sell' ? max(1, intdiv((int)($f['st']['stock'][$good] ?? 0), 2)) : max(1, firm_goods_for($good, firm_gross($f) * $k['uses'][1]) * 3);
+            $o .= $form("<label>" . ($way === 'sell' ? 'Sell to ' : 'Buy from ') . fv_select('k', $opts, '', 'Company') . "</label><label>" . ucfirst($g['units']) . " <input type='number' name='n' min='1' value='{$many}' inputmode='numeric' /></label><label>Price for the lot, $<input type='number' name='x' min='1' value='" . (int)round($many * $price[$good]) . "' inputmode='numeric' /></label><button>Send the contract</button><small class='quiet'>Today a {$g['unit']} is $" . number_format($price[$good], 2) . '. A contract can be from ' . MCC_DEAL_BAND[0] . '% to ' . MCC_DEAL_BAND[1] . '% of that.</small>', ['do' => 'deal'], 'inline');
         }
     } elseif (!$with) {
         $o .= "<p class='quiet'>Nobody makes what you need but the city, and nobody needs what you make.</p>";
@@ -572,7 +572,7 @@ function firm_tab_trade(array $c): string
         foreach (array_slice($rivals, 0, 12) as $x) {
             $o .= "<li><div><a href='firms.php?f={$x['id']}'><b>" . e($x['name']) . "</b></a><small>Size {$x['size']}, standing {$x['stars']}" . ($k['shop'] ? ", price {$x['price']}" : '') . ((int)$x['rough'] ? '. Plays rough' : '') . '</small></div>';
             if ($owner && $f['rough'] && (int)$x['rough'] && (int)$x['owner'] !== $f['owner']) {
-                $o .= "<div class='acts'>" . $form("<button class='danger'>Send men round, " . money_formatter((int)round(firm_gross($f) * MCC_HIT_COST / 100)) . '</button>', ['do' => 'hit', 'n' => $x['id']]) . $form("<label>$<input type='number' name='x' min='1' value='" . (int)round(MCC_FIRMS[$x['kind']]['gross'] * firm_scale((int)$x['size']) * 0.25) . "' inputmode='numeric' aria-label='Price of a quiet week' /></label><button class='ghost'>Offer a quiet week</button>", ['do' => 'guard', 'n' => $x['id']]) . '</div>';
+                $o .= "<div class='acts'>" . $form("<button class='danger'>Send men round, " . money_formatter((int)round(firm_gross($f) * MCC_HIT_COST / 100)) . '</button>', ['do' => 'hit', 'n' => $x['id']]) . $form("<label>Price, $<input type='number' name='x' min='1' value='" . (int)round(MCC_FIRMS[$x['kind']]['gross'] * firm_scale((int)$x['size']) * 0.25) . "' inputmode='numeric' /></label><button class='ghost'>Offer a quiet week</button>", ['do' => 'guard', 'n' => $x['id']]) . '</div>';
             }
             $o .= '</li>';
         }
@@ -585,7 +585,7 @@ function firm_tab_trade(array $c): string
         $o .= '</section><section><h4>Playing rough</h4><p>' . ($f['rough'] ? 'You are in it. Your trade is 5% better for the company you keep. Rivals who are in it too can send men round, once in ' . MCC_HIT_DAYS . ' days at most: it costs you up to ' . money_formatter((int)round(firm_gross($f) * MCC_HIT_DAMAGE[0] / 100)) . ' and a thin day or two. Insurance pays its share, and nothing you built is touched.'
             : 'Nobody can touch your company, because you have not asked for trouble. If you do, trade is 5% better, and rivals who have asked too can break your windows as you can break theirs. It is never more than half a day&#39;s takings, and insurance pays its share.') . '</p>'
             . ($guard !== null ? '<p>' . ui_icon('shield', 18) . ' ' . e($guard['name']) . ' is keeping the peace until ' . date('D j M', (int)$guard['until']) . '.</p>' : '') . $form("<button class='ghost'>" . ($f['rough'] ? 'Get out of it' : 'Get into it') . '</button>', ['do' => 'rough', 'n' => $f['rough'] ? 0 : 1]);
-        foreach ($f['rough'] ? $db->all('SELECT `g`.*, `f`.`name` FROM `v4_firm_guards` AS `g` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `g`.`by_firm` WHERE `g`.`on_firm` = ? AND `g`.`until` > ?', [$f['id'], time()]) : [] as $g) {
+        foreach ($f['rough'] && $n['guards'] > 0 ? $db->all('SELECT `g`.*, `f`.`name` FROM `v4_firm_guards` AS `g` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `g`.`by_firm` WHERE `g`.`on_firm` = ? AND `g`.`until` > ?', [$f['id'], time()]) : [] as $g) {
             $o .= "<div class='row'><div><b>" . e($g['name']) . ' offers you a quiet week</b><small>They cannot touch you, and others find it harder.</small></div>' . $form('<button>Pay ' . money_formatter((int)$g['price']) . '</button>', ['do' => 'guard_take', 'n' => $g['by_firm'], 'x' => $g['price']]) . '</div>';
         }
     }

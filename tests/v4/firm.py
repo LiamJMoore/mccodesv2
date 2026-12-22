@@ -462,7 +462,9 @@ def pages(srv, all_, a, b, c):
     for kind, cls in kinds.items():
         sql("DELETE FROM v4_firms")
         fid = make(2, kind, 900000, cls=cls, size=6, rough=1, ask=5000, hiring="'<script>x</script>'")
-        make(3, kind, 900000, cls=cls, size=2, rough=1)
+        r = make(3, kind, 900000, cls=cls, size=2, rough=1)
+        sql(f"INSERT INTO v4_firm_guards (by_firm, on_firm, price, until) VALUES ({r}, {fid}, 100, {NOW} + 999)")
+        sql(f"INSERT INTO v4_firm_deals (seller, buyer, good, qty, total, by_seller, at, until) VALUES ({r}, {fid}, 'oil', 1, 1, 1, {NOW}, {NOW} + 999)")
         look(b, f"/firms.php?f={fid}")
         look(a, f"/business.php?f={fid}" + ("&t=sea" if kind == "rig" else ""))
         for t in ("floor", "work", "crew", "trade") if kind != "rig" else ("floor", "work", "sea", "crew", "books", "trade", "office"):

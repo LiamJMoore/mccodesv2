@@ -177,8 +177,7 @@ function sim_year(string $kind, string $who, int $size, int $days, float $rivals
             sim_tend($f, $who, $d, $env, firm_forecast($d, ['news' => $news[0], 'sky' => $sky[0]]), $crew);
         }
         if ($kind === 'rig') {
-            rig_due($f, firm_midnight($d), $env['sky'], $crew);
-            rig_due($f, firm_midnight($d), $env['sky'], $crew);
+            rig_due_all($f, firm_midnight($d), $env['sky'], $crew);
         }
         $here = $kind === 'rig' && empty($f['st']['oil']) ? [] : $staff;       // nobody signs people on for a rig with no oil
         [$f, $r] = firm_day($f, $here, $env);
@@ -207,14 +206,28 @@ function sim_year(string $kind, string $who, int $size, int $days, float $rivals
 }
 
 if (isset($opt['loops'])) {
-    echo "Ways to make money out of nothing, per \$1,000 put in (all must be under \$1,000):\n";
-    $w = MCC_FIRM_WHOLESALE;
-    printf("  buy goods wholesale, sell them on by contract to a maker's customer:  not possible: only a maker can sell a good\n  buy a good and sell it to the city, if one firm could do both:         \$%d\n", 1000 * MCC_FIRM_CITY_PAYS / $w);
-    foreach (MCC_FIRMS as $key => $k) {
-        $f = ['kind' => $key, 'size' => 1, 'wa' => 0, 'wb' => 0];
-        printf("  open a %-18s and close it the same day: \$%d\n", strtolower($k['name']), 1000 * MCC_FIRM_CLOSE_PERCENT / 100);
+    echo "What two friends get back for every $1,000 they put in between them. All must be under $1,000.\n";
+    $worst = 0;
+    $row = function (string $what, float $back) use (&$worst): void {
+        $worst = max($worst, $back);
+        printf("  %-86s $%s\n", $what, number_format($back));
+    };
+    $row('goods ordered from the city and sold back to it, if any one company could do both', 1000 * MCC_FIRM_CITY_PAYS / MCC_FIRM_WHOLESALE);
+    $row('goods ordered from the city, and the company closed for what its store fetches', 1000 * MCC_FIRM_STOCK_BACK / 100 / MCC_FIRM_WHOLESALE);
+    $row('made goods sold to a friend by contract, who closes with them (the city would pay ' . 1000 * MCC_FIRM_CITY_PAYS . ')', 1000 * MCC_FIRM_STOCK_BACK / 100);
+    foreach (MCC_FIRMS as $key => $k) {                          // the opening float comes out again, and half of the price
+        $row('open a ' . strtolower($k['name']) . ', empty the till and close it', 10 * $k['float'] + 10 * MCC_FIRM_CLOSE_PERCENT);
+        if ($k['uses'] !== null) {                               // filled when goods are as cheap as they ever get, closed when they are back
+            $store = firm_store_room(['kind' => $key, 'size' => 1, 'wa' => 0, 'wb' => 0]) * MCC_FIRM_GOODS[$k['uses'][0]]['base'];
+            $row('  with its store filled at the lowest price there can be', 1000 * ($k['price'] * ($k['float'] + MCC_FIRM_CLOSE_PERCENT) / 100 + $store * MCC_FIRM_STOCK_BACK / 100) / ($k['price'] + $store * 0.4 * MCC_FIRM_WHOLESALE));
+        }
+        $f = ['kind' => $key, 'size' => MCC_FIRM_SIZE_MAX, 'wa' => 3, 'wb' => 3];
+        $paid = $k['price'] + array_sum(MCC_FIRM_SIZE_COST) * $k['price'] / 100 + 2 * array_sum(MCC_FIRM_WORK_COST) * $k['price'] / 100;
+        $row('  the same, built up as far as it goes', 1000 * (firm_worth($f) * MCC_FIRM_CLOSE_PERCENT / 100 + $k['price'] * $k['float'] / 100) / $paid);
     }
-    exit;
+    echo "A contract, a wage, a guard's price and the sale of a company move money from one player to another: what one gets is what the other put down.\n",
+        $worst < 1000 ? "Nothing prints money.\n" : "SOMETHING PRINTS MONEY.\n";
+    exit($worst < 1000 ? 0 : 1);
 }
 printf("%d years of each, size %d, %.0f rivals of the same size. Profit a day over the whole year, in the till after everything; 'back' is the day the opening price has been earned.\n", $runs, $size, $rivals);
 printf("%-17s %5s %11s | %-31s | %-31s | %-31s\n%-35s | %9s %10s %5s %4s | %9s %10s %5s %4s | %9s %10s %5s %4s\n", 'kind', 'level', 'price', 'neglect', 'average', 'excellent', '', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std');

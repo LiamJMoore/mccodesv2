@@ -1022,23 +1022,29 @@ foreach (['v3_travel', 'v3_vehicles', 'v3_ledger'] as $t) {
 $db->exec('UPDATE `users` SET `money` = 100, `location` = 1');
 
 // businesses
-foreach (['v3_business', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
+foreach (['v4_firms', 'v4_firm_books', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec('UPDATE `users` SET `money` = 200000');
-$bt = 1950000000;
-check(business_buy(2, 'bank', 99, $bt) !== null && business_buy(2, 'shop', 4, $bt) !== null && business_buy(2, 'garage', 15, $bt) !== null && $bal(2)['money'] === 200000 && business_of(2) === null,
-    'a business needs the level and the money; a refusal costs nothing');
-check(business_buy(2, 'shop', 5, $bt) === null && $bal(2)['money'] === 100000 && business_buy(2, 'shop', 5, $bt) !== null && $bal(2)['money'] === 100000, 'one business a player, paid for once');
-check(business_collect(2, $bt + 3599) === 0 && business_of(2, $bt + 3 * 3600 + 900)['pending'] === 375 && business_collect(2, $bt + 3 * 3600 + 900) === 375 && $bal(2)['money'] === 100375
-    && business_collect(2, $bt + 3 * 3600 + 1000) === 0 && business_collect(2, $bt + 4 * 3600) === 125, 'the till fills by the whole hour, pays once, and keeps the part-hour already worked');
-check(business_of(2, $bt + 90 * 3600)['hours'] === 24 && business_collect(2, $bt + 90 * 3600) === 3000 && business_of(2, $bt + 90 * 3600 + 1800)['hours'] === 0, 'the till holds a day and no more');
-$m = $bal(2)['money'];
-check(business_upgrade(2, $bt + 92 * 3600) === null && $bal(2)['money'] === $m + 250 - 50000 && business_of(2, $bt + 92 * 3600)['hourly'] === 150 && business_of(2, $bt + 92 * 3600)['pending'] === 0 && business_upgrade(3) !== null,
-    'an upgrade empties the till at the old rate, costs half the price, and raises the takings by a fifth');
-$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
-check(business_upgrade(2, $bt + 93 * 3600) !== null && business_of(2, $bt + 93 * 3600)['level'] === 2 && business_of(2, $bt + 93 * 3600)['pending'] === 150, 'an upgrade you cannot afford changes nothing, the till included');
-check(business_sell(2, $bt + 93 * 3600) === 50150 && business_sell(2, $bt + 93 * 3600) === 0 && $bal(2)['money'] === 50150 && business_of(2) === null, 'selling pays the till and half the purchase price, once');
+check(is_string(firm_open(2, 'bank', 'No Such Trade')) && is_string(firm_open(2, 'stand', 'Too Young')) && $bal(2)['money'] === 200000 && firm_mine(2) === [], 'a company needs a trade there is and the level; a refusal costs nothing');
+$db->exec('UPDATE `users` SET `level` = 50 WHERE `userid` = 2');
+check(is_string(firm_open(2, 'club', 'Too Dear')) && $bal(2)['money'] === 200000 && firm_mine(2) === [], 'and the money');
+$firm = firm_open(2, 'garage', 'Six Bays')['id'];
+check($bal(2)['money'] === 60000 && is_string(firm_open(2, 'stand', 'Another')) && $bal(2)['money'] === 60000, 'one company a player, paid for once');
+$do = fn (callable $work): array|string => firm_change($firm, 2, 'money', firm_get($firm)['ver'], $work);
+check($do(fn (&$f) => firm_put($f, 2, 50000)) === ['money' => -50000, 'owed' => 0] && firm_get($firm)['till'] === 61200 && is_string($do(fn (&$f) => firm_put($f, 2, 10001))) && $bal(2)['money'] === 10000, 'money goes into the till only if you carry it');
+check(is_string($do(fn (&$f) => firm_draw($f, 2, 61201))) && $do(fn (&$f) => firm_draw($f, 2, 1200)) === ['money' => 1200] && firm_get($firm)['till'] === 60000 && $bal(2)['money'] === 11200, 'and out of it only if it is there');
+check(is_string(firm_change($firm, 3, 'money', firm_get($firm)['ver'], fn (&$f) => firm_draw($f, 3, 100))) && is_string(firm_change($firm, 2, 'money', 0, fn (&$f) => firm_draw($f, 2, 100))) && firm_get($firm)['till'] === 60000, 'nobody else draws from it, and nobody from a page that is out of date');
+$db->exec('UPDATE `v4_firms` SET `day` = `day` - 3 WHERE `id` = ?', [$firm]);
+check(firm_settle($firm) === 3 && firm_settle($firm) === 0 && firm_get($firm)['day'] === firm_today() - 1, 'three nights that are behind are closed once');
+$net = array_sum(array_map('firm_net', $db->all('SELECT * FROM `v4_firm_books` WHERE `firm` = ? AND `day` < ?', [$firm, firm_today()])));
+check(firm_get($firm)['till'] === 60000 + $net, 'and the till moved by exactly what the books say', [firm_get($firm)['till'], $net]);
+$db->exec('UPDATE `v4_firms` SET `till` = 500000 WHERE `id` = ?', [$firm]);
+$cost = firm_build_price(firm_get($firm), 'size');
+check(is_array($do(fn (&$f) => firm_build($f, 'size'))) && firm_get($firm)['size'] === 2 && firm_get($firm)['till'] === 500000 - $cost, 'building is paid from the till');
+$back = 500000 - $cost + firm_close_value(firm_get($firm));
+check(firm_close($firm, 2, firm_get($firm)['ver']) === ['money' => $back] && is_string(firm_close($firm, 2, firm_get($firm)['ver'])) && $bal(2)['money'] === 11200 + $back && firm_mine(2) === [], 'closing pays the till and part of what was built, once');
+$db->exec('UPDATE `users` SET `level` = 1 WHERE `userid` = 2');
 
 // fame
 check(fame_of(2)['total'] === 0 && fame_reputation(0) === 'Unknown' && fame_reputation(99) === 'Unknown' && fame_reputation(100) === 'Talked About' && fame_reputation(999999) === 'Legendary' && fame_next(60000) === null
@@ -1068,7 +1074,7 @@ check(stall_buy(4, $line, 1, 500) !== null && $held(4, 4) === 0 && (int)stall_st
 check(stall_find('troph') === [] && stall_directory() === [] && !stall_close(3) && stall_close(2) && stall_of(2) === null, 'an empty stall is not in the market, and can be closed by its owner');
 $tot = $bal(2)['money'] + $bal(3)['money'] + $bal(4)['money'];
 check($tot === 6500 + 28500 + 100 && $held(2, 4) + $held(3, 4) === 5, 'across the stall, no money or items appeared or vanished', $tot);
-foreach (['v3_business', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
+foreach (['v4_firms', 'v4_firm_books', 'v3_stalls', 'v3_stall_stock', 'inventory', 'events', 'v3_ledger', 'v3_progress', 'v3_achievements'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec('UPDATE `users` SET `money` = 100, `new_events` = 0');

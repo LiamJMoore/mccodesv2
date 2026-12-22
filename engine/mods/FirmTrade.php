@@ -377,7 +377,7 @@ function firm_hit(int $id, int $userid, int $ver, int $target): array|string
         $fine = 0;
         if ($won) {
             [$percent, $worn, $trade, $days] = MCC_HIT_DAMAGE;
-            $loss = (int)round(firm_gross($t) * $percent / 100 * (100 - MCC_FIRM_COVER[$t['cover']][2]) / 100);
+            $loss = (int)round(firm_gross($t) * $percent / 100 * (100 - MCC_FIRM_COVER[firm_covered($t)][2]) / 100);
             $loss = min($loss, max(0, $t['till'] - firm_reserve($target)));
             $t['till'] -= $loss;
             $t['cond'] = max(100, $t['cond'] - $worn);

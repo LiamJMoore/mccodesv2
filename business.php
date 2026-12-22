@@ -99,7 +99,8 @@ $staff = firm_staff($id, $f['kind']);
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form("business.php?f={$id}&t={$tab}", 'business', $inner, $hidden + ['f' => $id, 'v' => $f['ver'], 't' => $tab], $class, $token);
 $c = ['f' => $f, 'owner' => $owner, 'staff' => $staff, 'crew' => firm_crew($f, $staff), 'days' => firm_world(), 'form' => $form];
 $n = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v4_firm_owed` WHERE `firm` = ?) AS `owed`, (SELECT COUNT(*) FROM `v4_firm_asks` WHERE `firm` = ? AND `side` = 'asks') AS `asks`, (SELECT COUNT(*) FROM `v4_firm_offers` WHERE `firm` = ? AND `state` = 'open') AS `offers`,
-    (SELECT COUNT(*) FROM `v4_firm_deals` WHERE `state` = 'open' AND ((`buyer` = ? AND `by_seller` = 1) OR (`seller` = ? AND `by_seller` = 0))) AS `deals`", array_fill(0, 5, $id));
+    (SELECT COUNT(*) FROM `v4_firm_deals` WHERE `state` = 'open' AND ((`buyer` = ? AND `by_seller` = 1) OR (`seller` = ? AND `by_seller` = 0))) AS `deals`,
+    (SELECT COUNT(*) FROM `v4_firm_deals` WHERE `state` = 'open' AND (`buyer` = ? OR `seller` = ?)) AS `papers`, (SELECT COUNT(*) FROM `v4_firm_guards` WHERE `on_firm` = ? AND `until` > ?) AS `guards`", [...array_fill(0, 8, $id), $now]);
 $n = array_map('intval', $n);
 
 $k = MCC_FIRMS[$f['kind']];
@@ -121,6 +122,6 @@ foreach ($tabs as $key => $name) {
     echo "<a href='business.php?f={$id}&amp;t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}" . (!empty($marks[$key]) ? " <b class='mark'>{$marks[$key]}</b>" : '') . '</a>';
 }
 echo "</nav><div class='co co-{$tab}'>" . match ($tab) {
-    'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'trade' => firm_tab_trade($c), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
+    'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'trade' => firm_tab_trade($c, $n), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
 } . '</div>';
 $h->endpage();

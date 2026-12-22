@@ -210,6 +210,7 @@ function firm_day(array $f, array $staff, array $env): array
             $r['notes'][] = ['ads' => 'The advertising stopped: there was nothing to pay for it.', 'train' => 'The training stopped: there was nothing to pay for it.', 'cover' => 'The insurance lapsed: the premium was not paid.', 'upkeep' => 'Upkeep was cut: there was nothing to pay for it.'][$dial];
         }
     }
+    $f['st']['covered'] = (int)$f['cover'];                      // what the premium was paid for last night is what holds by day
     if ((int)$f['wash'] > 0 && !$shut) {
         [, $adds, $eyes] = MCC_FIRM_WASH[(int)$f['wash']];
         $clean = $gross * $adds * min(1.1, $pull);
@@ -242,6 +243,12 @@ function firm_day(array $f, array $staff, array $env): array
     $r['other'] += (int)$f['till'] - $opened;                     // an insurer's cheque, which goes straight to the till
     $f['till'] = (int)$f['till'] + $r['in'] - $r['out'];
     return [$f, $r];
+}
+
+/** The insurance that holds in the middle of a day: what last night's premium paid for. Taking it out an hour before the trouble is no use. */
+function firm_covered(array $f): int
+{
+    return min((int)$f['cover'], (int)($f['st']['covered'] ?? 0));
 }
 
 /** Something breaks. A place that is kept up breaks less; insurance pays for most of it. Never more than a few days' takings. */

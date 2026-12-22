@@ -157,10 +157,10 @@ function rig_strike(array &$f, int $i, array &$notes, array &$wire): void
 function rig_blowout(array &$f, int $i, array &$notes, array &$wire): void
 {
     $w = $f['st']['units'][$i];
-    $f['st']['units'][$i] = ['s' => 'blown', 'name' => $w['name'], 'cost' => intdiv(MCC_RIG_REPAIR * (100 - MCC_FIRM_COVER[(int)$f['cover']][2]), 100)];
+    $f['st']['units'][$i] = ['s' => 'blown', 'name' => $w['name'], 'cost' => intdiv(MCC_RIG_REPAIR * (100 - MCC_FIRM_COVER[firm_covered($f)][2]), 100)];
     $f['cond'] = max(150, (int)$f['cond'] - 260);
     $f['rep'] = max(0, (int)$f['rep'] - 70);
-    $back = intdiv((int)$w['sunk'] * MCC_FIRM_COVER[(int)$f['cover']][2], 200);         // half of what was sunk in it can be insured at best
+    $back = intdiv((int)$w['sunk'] * MCC_FIRM_COVER[firm_covered($f)][2], 200);         // half of what was sunk in it can be insured at best
     $f['till'] = (int)$f['till'] + $back;
     $f['st']['insured'] = (int)($f['st']['insured'] ?? 0) + $back;
     $notes[] = "{$w['name']} blew out. The well is lost, the derrick is scorched, and everybody was picked up." . ($back > 0 ? ' The insurance paid $' . number_format($back) . ' towards what you sank in it.' : '');

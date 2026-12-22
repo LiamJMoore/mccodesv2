@@ -46,7 +46,7 @@ if ($see > 0) {
     $works = (int)$me['works'];
     $between = $db->row('SELECT * FROM `v4_firm_asks` WHERE `firm` = ? AND `userid` = ?', [$see, $userid]);
     echo '<h3>' . e($f['name']) . "</h3>{$say}<div class='co-scene'>" . firm_scene($f, firm_world()[firm_today()]['sky'], art_phase()) . "</div><p class='lede under'>{$k['name']} in " . e(city_name($f['city'])) . ", run by <a href='viewuser.php?u={$f['owner']}'>" . e((string)$me['boss']) . '</a>' . ($f['state'] === 'quiet' ? '. The shutters are down.' : '.') . "</p>
-<dl class='facts'><div><dt>size</dt><dd>{$f['size']}</dd></div><div><dt>standing</dt><dd>{$f['stars']}<small> of 10</small></dd></div><div><dt>open for</dt><dd>" . number_format(max(1, intdiv(time() - $f['opened'], 86400))) . '<small> days</small></dd></div>' . ($k['shop'] ? "<div><dt>price</dt><dd>{$f['price']}<small>% of usual</small></dd></div>" : '') . '</dl>';
+<dl class='facts'><div><dt>size</dt><dd>{$f['size']}</dd></div><div><dt>standing</dt><dd>{$f['stars']}<small> of 10</small></dd></div><div><dt>open for</dt><dd>" . number_format($days = max(1, intdiv(time() - $f['opened'], 86400))) . '<small> ' . ($days === 1 ? 'day' : 'days') . '</small></dd></div>' . ($k['shop'] ? "<div><dt>price</dt><dd>{$f['price']}<small>% of usual</small></dd></div>" : '') . '</dl>';
     if ($f['hiring'] !== '') {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
@@ -148,7 +148,7 @@ if (!$rows) {
         $free = max(0, array_sum(firm_places($f['kind'], (int)$f['size'])) - (int)$f['staff']);
         $stats = array_unique(array_map(fn (array $p): string => $p[1] === 'IQ' ? 'IQ' : $p[1], $k['posts']));
         echo "<li><a href='firms.php?f={$f['id']}'><b>" . e($f['name']) . "</b><small>{$k['name']}, size {$f['size']}. " . e($f['username']) . '&#39;s</small></a>' . ($f['hiring'] !== '' && $tab !== 'sale' ? '<q>' . e($f['hiring']) . '</q>' : '<span></span>')
-            . '<div>' . ($tab === 'sale' ? '<strong>' . money_formatter((int)$f['ask']) . '</strong><small>asked</small>' : "<strong>{$free}</strong><small>" . ($free === 1 ? 'place' : 'places') . ' free. Wants ' . implode(', ', $stats) . '</small>') . "</div><div><strong>{$f['stars']}</strong><small>of 10</small></div></li>";
+            . '<div>' . ($tab === 'sale' ? '<strong>' . money_formatter((int)$f['ask']) . '</strong> <small>asked</small>' : "<strong>{$free}</strong> <small>" . ($free === 1 ? 'place' : 'places') . ' free. Wants ' . implode(', ', $stats) . '</small>') . "</div><div><strong>{$f['stars']}</strong><small>of 10</small></div></li>";
     }
     echo '</ul>';
 }

@@ -112,6 +112,8 @@ const MCC_FIRM_SIZE_MAX = 6;
 const MCC_FIRM_SIZE_COST = [2 => 40, 3 => 55, 4 => 75, 5 => 100, 6 => 130];     // percent of the opening price, for each size
 const MCC_FIRM_SIZE_GAIN = 0.28;           // more trade for each size over 1
 const MCC_FIRM_WORK_COST = [1 => 8, 2 => 15, 3 => 26];                         // percent of the opening price, for each step of an improvement
+const MCC_FIRM_CLOSE_PERCENT = 50;         // of what was put into building it, when a company is closed down
+const MCC_FIRM_STOCK_BACK = 60;            // percent of the day's price for goods left in the store
 
 /** What a place can be told to do every day until told otherwise: [name, what it means, trade, goods used, hands' pay, wear, standing a day, attention a day]. */
 const MCC_FIRM_PLANS = [
