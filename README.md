@@ -1,4 +1,10 @@
 
+# LMCodes
+
+LMCodes is the engine behind Trench Wars, a crime RPG played in the browser. Version 4 is a rebuild: a new core, new pages and new things to do. How it works is in `docs/`.
+
+It grew out of [MCCodes v2](https://github.com/davemacaulay/mccodesv2) by Dabomstew, ColdBlooded, Dave Macaulay and others, released under the MIT licence. Their copyright notice stays in `LICENSE` and in the files that came from it. The original manual follows.
+
 # MCCodes 2.0
 
 MCCodes v2 is now Open Source! You may use this under the terms of the MIT `LICENSE`. This is provided without warranty or support, you can open PRs and issues for others to fix if you desire.

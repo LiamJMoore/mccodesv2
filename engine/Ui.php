@@ -121,7 +121,7 @@ function ui_css(): string
             $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
         }
     }
-    return $out;
+    return $out . look_css();       // the accent colour staff chose, if any (engine/mods/Look.php)
 }
 
 /** The scripts for this page: the shared ones, any in js/shell/, and js/page/<page>.js if there is one. */

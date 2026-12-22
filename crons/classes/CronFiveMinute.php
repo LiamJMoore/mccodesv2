@@ -37,9 +37,7 @@ final class CronFiveMinute extends CronHandler
      */
     public function doFullRun(int $increments): void
     {
-        if (!empty($increments) && empty($this->pendingIncrements)) {
-            $this->pendingIncrements = $increments;
-        }
+        $this->pendingIncrements = max(1, $increments);
         parent::doFullRunActual([
             'updateUserStatBars',
         ], $this);
@@ -50,18 +48,19 @@ final class CronFiveMinute extends CronHandler
      */
     public function updateUserStatBars(): void
     {
-        $this->db->query(
+        $n = $this->pendingIncrements;
+        // Players whose bars are already full are left alone, so an idle account costs nothing.
+        $this->updateInBatches(
             'UPDATE users SET
-            brave = LEAST(brave + (((maxbrave / 10) + 0.5) * ' . $this->pendingIncrements . '), maxbrave),
-            hp = LEAST(hp + ((maxhp / 3) * ' . $this->pendingIncrements . '), maxhp),
-            will = LEAST(will + (10 * ' . $this->pendingIncrements . '), maxwill),
+            brave = LEAST(brave + (((maxbrave / 10) + 0.5) * ?), maxbrave),
+            hp = LEAST(hp + ((maxhp / 3) * ?), maxhp),
+            will = LEAST(will + (10 * ?), maxwill),
             energy = IF(donatordays > 0,
-                LEAST(energy + ((maxenergy / 6) * ' . $this->pendingIncrements . '), maxenergy),
-                LEAST(energy + ((maxenergy / 12.5) * ' . $this->pendingIncrements . '), maxenergy)
+                LEAST(energy + ((maxenergy / 6) * ?), maxenergy),
+                LEAST(energy + ((maxenergy / 12.5) * ?), maxenergy)
             ),
-            verified = 0'
-        );
-
-        $this->updateAffectedRowCnt();
+            verified = 0
+            WHERE (brave <> maxbrave OR hp <> maxhp OR will <> maxwill OR energy <> maxenergy OR verified <> 0) AND {range}',
+            [$n, $n, $n, $n, $n]);
     }
 }

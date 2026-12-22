@@ -4,7 +4,7 @@
 .hp .water{fill:#14232B}.hp .earth{fill:#17130F}.hp .felt{fill:#1F4A38}.hp .red{fill:#5A2320}.hp .beam{fill:#F1EDE2;opacity:.14}.hp .glass{fill:#26363E}.hp .tyre{fill:#050506;stroke:#45444A;stroke-width:3}.hp .dk2{fill:#5A2320}
 .hp .ln{fill:none;stroke:#57555A;stroke-width:2}.hp .wide{fill:none;stroke:#57555A;stroke-width:5}.hp .dk{fill:none;stroke:#0A0A0C;stroke-width:2}.hp .lg{fill:none;stroke:var(--acc);stroke-width:2}
 .hp .room{fill:#212127;stroke:#3B3A3C;stroke-width:2}
-.hp .hp-now .room{fill:#3A2F12;stroke:var(--acc);stroke-width:3}
+.hp .hp-now .room{fill:var(--acc-tint);stroke:var(--acc);stroke-width:3}
 .hp .hp-done .room{fill:#16301F}.hp .hp-bad .room{fill:#361918}
 .hp-route,.hp-walked{fill:none;stroke:#F1EDE2;stroke-width:3;stroke-dasharray:3 8;stroke-linecap:round;opacity:.45}
 .hp-walked{stroke:var(--acc3);stroke-dasharray:none;opacity:.9}

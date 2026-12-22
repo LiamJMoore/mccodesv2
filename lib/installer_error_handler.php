@@ -8,91 +8,32 @@ declare(strict_types=1);
  */
 
 /**
- * An error handler used to handle PHP errors encountered during installation.
+ * Errors while installing. The game's own files call error_critical() when the database refuses something; here that is an
+ * exception, so installer.php can undo what it did and say what happened. Whoever sees this is setting the game up, so
+ * they are told what went wrong. They are never shown the database password.
  */
-
-function error_critical($debug_error, $action,
-                        $context = []): void
+function error_critical($error, $action = '', $context = null): void
 {
-    require_once('./installer_head.php'); // in case it hasn't been included
-    // Set up a new error
-    header('HTTP/1.1 500 Internal Server Error');
-    echo '<h1>Installer Error</h1>';
-    echo 'A critical error has occurred, and installation has stopped. '
-            . 'Below are the details:<br />' . $debug_error . '<br /><br />'
-            . '<strong>Action taken:</strong> ' . $action . '<br /><br />';
-    if (is_array($context) && count($context) > 0)
-    {
-        echo '<strong>Context at error time:</strong> ' . '<br /><br />'
-                . nl2br(print_r($context, true));
-    }
-    require_once('./installer_foot.php');
-    exit;
+    throw new RuntimeException(rtrim((string)$error, '. '));
 }
 
-/**
- * @param $errno
- * @param $errstr
- * @param string $errfile
- * @param int $errline
- * @param array $errcontext
- * @return void
- */
-function error_php($errno, $errstr, string $errfile = '', int $errline = 0,
-                   array $errcontext = []): void
-{
-    // What's happened?
-    // If it's a PHP warning or user error/warning, don't go further - indicates bad code, unsafe
-    if ($errno == E_WARNING)
-    {
-        error_critical('<strong>PHP Warning:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
+set_error_handler(static function (int $no, string $text, string $file = '', int $line = 0): bool {
+    if (!(error_reporting() & $no) || !in_array($no, [E_WARNING, E_USER_WARNING, E_USER_ERROR, E_RECOVERABLE_ERROR], true)) {
+        return true;                               // asked to be quiet about it, or only a remark
     }
-    elseif ($errno == E_RECOVERABLE_ERROR)
-    {
-        error_critical('<strong>PHP Recoverable Error:</strong> ' . $errstr . ' ('
-            . $errno . ')',
-            'Line executed: ' . $errfile . ':' . $errline, $errcontext);
+    throw new ErrorException($text, 0, $no, $file, $line);
+});
+
+set_exception_handler(static function (Throwable $e): void {
+    error_log('installer: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+    plain_page(500, 'It stopped', '<p>The installer ran into something it did not expect:</p><pre>' . htmlspecialchars($e->getMessage() . "\n" . basename($e->getFile()) . ', line ' . $e->getLine(), ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1')
+        . '</pre><p>Your host can help with most of these. Then try again.</p>', [['installer.php', 'Start again']]);
+});
+
+register_shutdown_function(static function (): void {
+    $e = error_get_last();
+    if ($e !== null && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        plain_page(500, 'It stopped', '<p>The server gave up half way:</p><pre>' . htmlspecialchars((string)strtok($e['message'], "\n"), ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1')
+            . '</pre><p>Ask your host for more time or memory for PHP. Empty the database before you try again.</p>', [['installer.php', 'Start again']]);
     }
-    elseif ($errno == E_USER_ERROR)
-    {
-        error_critical('<strong>User Error:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
-    }
-    elseif ($errno == E_USER_WARNING)
-    {
-        error_critical('<strong>User Warning:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
-    } elseif (DEBUG) {
-        // Determine the name to display from the error type
-        // Only do anything if DEBUG is on, now
-        $errname = 'Unknown Error';
-        switch ($errno) {
-            case E_NOTICE:
-                $errname = 'PHP Notice';
-                break;
-            case E_USER_NOTICE:
-                $errname = 'User Notice';
-                break;
-            case 8192:
-                $errname = 'PHP Deprecation Notice';
-                break; // E_DEPRECATED [since 5.3]
-            case 16384:
-                $errname = 'User Deprecation Notice';
-                break; // E_USER_DEPRECATED [since 5.3]
-        }
-        require_once('./installer_head.php'); // in case it hasn't been included
-        echo 'A non-critical error has occurred. Page execution will continue. '
-            . 'Below are the details:<br /><strong>' . $errname
-            . '</strong>: ' . $errstr . ' (' . $errno . ')'
-            . '<br /><br />' . '<strong>Line executed</strong>: '
-            . $errfile . ':' . $errline . '<br /><br />';
-        if (is_array($errcontext) && count($errcontext) > 0) {
-            echo '<strong>Context at error time:</strong> '
-                . '<br /><br />' . nl2br(print_r($errcontext, true));
-        }
-    }
-}
+});

@@ -7,335 +7,69 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $ir, $h;
+global $db, $h;
 require_once('sglobals.php');
-if (!check_access('manage_houses')) {
-    echo 'You cannot access this area.
-    <br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-//This contains house stuffs
-if (!isset($_GET['action']))
+staff_need('manage_houses');
+
+/** The players who own a house with this will bar: those living in it on their own account, and those who own it while living at a spouse's. */
+function house_owners(int $will): array
 {
-    $_GET['action'] = '';
-}
-switch ($_GET['action'])
-{
-case 'addhouse':
-    addhouse();
-    break;
-case 'edithouse':
-    edithouse();
-    break;
-case 'delhouse':
-    delhouse();
-    break;
-default:
-    echo 'Error: This script requires an action.';
-    break;
+    global $db;
+    return [
+        array_column($db->all('SELECT u.`userid` FROM `users` AS u LEFT JOIN `v3_spouses` AS s ON s.`userid` = u.`userid` AND s.`own_will` IS NOT NULL WHERE u.`maxwill` = ? AND s.`userid` IS NULL ORDER BY u.`userid`', [$will]), 'userid'),
+        array_column($db->all('SELECT `userid` FROM `v3_spouses` WHERE `own_will` = ? ORDER BY `userid`', [$will]), 'userid'),
+    ];
 }
 
-/**
- * @return void
- */
-function addhouse(): void
-{
-    global $db, $h;
-    $price =
-            (isset($_POST['price']) && is_numeric($_POST['price']))
-                    ? abs(intval($_POST['price'])) : '';
-    $will =
-            (isset($_POST['will']) && is_numeric($_POST['will']))
-                    ? abs(intval($_POST['will'])) : '';
-    $name =
-            (isset($_POST['name'])
-                    && preg_match(
-                            "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                            $_POST['name']))
-                    ? $db->escape(strip_tags(stripslashes($_POST['name'])))
-                    : '';
-    if ($price && $will && $name)
-    {
-        staff_csrf_stdverify('staff_addhouse',
-                'staff_houses.php?action=addhouse');
-        $q =
-                $db->query(
-                        "SELECT COUNT(`hID`)
-                         FROM `houses`
-                         WHERE `hWILL` = {$will}");
-        if ($db->fetch_single($q) > 0)
+staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
+    'one' => 'house', 'title' => 'Houses', 'table' => 'houses', 'key' => 'hID', 'name' => 'hNAME', 'order' => '`hWILL`, `hID`',
+    'add' => 'addhouse', 'edit' => 'edithouse', 'delete' => 'delhouse',
+    'lede' => 'A house is known by its will bar, so no two can have the same one. 100 is the shed everybody starts in.',
+    'fields' => [
+        'hNAME' => ['Name', 'text'],
+        'hPRICE' => ['Price', 'number', 0, 2000000000, 'hint' => 'Whoever lives there can sell it back for this much, so raising it pays them.'],
+        'hWILL' => ['Will bar', 'number', 100, 1000000000],
+    ],
+    'heads' => ['Price', 'Will bar'],
+    'cells' => fn ($r) => [money_formatter($r['hPRICE']), number_format($r['hWILL'])],
+    'check' => function (array $new, ?array $old) use ($db): ?string {
+        if ($old !== null && $old['hWILL'] == 100 && $new['hWILL'] !== 100)
         {
-            $db->free_result($q);
-            echo 'Sorry, you cannot have two houses with the same maximum will.<br />
-            &gt; <a href="staff_houses.php?action=addhouse">Go Back</a>';
-            $h->endpage();
-            exit;
+            return 'The will bar of the first house stays at 100. Every new player starts there.';
         }
-        $db->free_result($q);
-        $db->query(
-                "INSERT INTO `houses`
-                 VALUES(NULL, '$name', '$price', '$will')");
-        stafflog_add('Created House ' . $name);
-        echo 'House ' . $name
-                . ' added to the game.<br />
-                &gt; <a href="staff.php">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_addhouse');
-        echo "
-        <h3>Add House</h3>
-        <hr />
-        <form action='staff_houses.php?action=addhouse' method='post'>
-        	Name: <input type='text' name='name' /><br />
-        	Price: <input type='text' name='price' /><br />
-        	Max Will: <input type='text' name='will' /><br />
-        	{$csrf}
-        	<input type='submit' value='Add House' />
-        </form>
-           ";
-    }
-}
-
-/**
- * @return void
- */
-function edit_house_select(): void
-{
-    $csrf = request_csrf_html('staff_edithouse1');
-    echo "
-        <h3>Editing a House</h3>
-        <hr />
-        <form action='staff_houses.php?action=edithouse' method='post'>
-        	<input type='hidden' name='step' value='1' />
-        	House: " . house_dropdown()
-        . "
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Edit House' />
-        </form>
-           ";
-}
-
-/**
- * @return void
- */
-function edit_house_configure(): void
-{
-    global $db, $h;
-    $_POST['house'] =
-        (isset($_POST['house']) && is_numeric($_POST['house']))
-            ? abs(intval($_POST['house'])) : 0;
-    staff_csrf_stdverify('staff_edithouse1',
-        'staff_houses.php?action=edithouse');
-    $q =
-        $db->query(
-            "SELECT `hWILL`, `hPRICE`, `hNAME`
-                         FROM `houses`
-                         WHERE `hID` = {$_POST['house']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid house.<br />
-            &gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $old = $db->fetch_row($q);
-    $db->free_result($q);
-    $csrf = request_csrf_html('staff_edithouse2');
-    echo "
-        <h3>Editing a House</h3>
-        <hr />
-        <form action='staff_houses.php?action=edithouse' method='post'>
-        	<input type='hidden' name='step' value='2' />
-        	<input type='hidden' name='id' value='{$_POST['house']}' />
-        	Name: <input type='text' name='name' value='{$old['hNAME']}' />
-        	<br />
-        	Price: <input type='text' name='price' value='{$old['hPRICE']}' />
-        	<br />
-        	Max Will: <input type='text' name='will' value='{$old['hWILL']}' />
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Edit House' />
-        </form>
-           ";
-}
-
-/**
- * @return void
- */
-function edit_house_do(): void
-{
-    global $db, $h;
-    $price =
-        (isset($_POST['price']) && is_numeric($_POST['price']))
-            ? abs(intval($_POST['price'])) : 0;
-    $will =
-        (isset($_POST['will']) && is_numeric($_POST['will']))
-            ? abs(intval($_POST['will'])) : 0;
-    $_POST['id'] =
-        (isset($_POST['id']) && is_numeric($_POST['id']))
-            ? abs(intval($_POST['id'])) : 0;
-    if (!$price || !$will || !$_POST['id'])
-    {
-        echo 'Sorry, invalid input.
-            <br />&gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    staff_csrf_stdverify('staff_edithouse2',
-        'staff_houses.php?action=edithouse');
-    $q =
-        $db->query(
-            "SELECT `hID`
-                         FROM `houses`
-                         WHERE `hWILL` = {$will} AND `hID` != {$_POST['id']}");
-    if ($db->num_rows($q))
-    {
-        echo 'Sorry, you cannot have two houses with the same maximum will.
-            <br />&gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-        $db->query(
-            'SELECT `hWILL`
-                         FROM `houses`
-                         WHERE `hID` = ' . $_POST['ID']);
-    if ($db->num_rows($q) == 0)
-    {
-        $db->free_result($q);
-        echo 'Invalid house.<br />
-            &gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $oldwill = $db->fetch_single($q);
-    $name =
-        (isset($_POST['name'])
-            && preg_match(
-                "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i",
-                $_POST['name']))
-            ? $db->escape(strip_tags(stripslashes($_POST['name'])))
-            : '';
-    if ($oldwill == 100 && $oldwill != $will)
-    {
-        echo 'Sorry, this house\'s will bar cannot be edited.<br />
-            &gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $db->query(
-        "UPDATE `houses`
-                 SET `hWILL` = $will, `hPRICE` = $price, `hNAME` = '$name'
-                 WHERE `hID` = {$_POST['id']}");
-    $db->query(
-        "UPDATE `users`
-                 SET `maxwill` = $will, `will` = LEAST(`will`, $will)
-                 WHERE `maxwill` = {$oldwill}");
-    stafflog_add('Edited house ' . $name);
-    echo 'House ' . $name
-        . ' was edited successfully.<br />
-                &gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-    $h->endpage();
-    exit;
-}
-
-/**
- * @return void
- */
-function edithouse(): void
-{
-    global $db, $h;
-    if (!isset($_POST['step']))
-    {
-        $_POST['step'] = '0';
-    }
-    switch ($_POST['step'])
-    {
-    case '2':
-        edit_house_do();
-        break;
-    case '1':
-        edit_house_configure();
-        break;
-    default:
-        edit_house_select();
-        break;
-    }
-}
-
-/**
- * @return void
- */
-function delhouse(): void
-{
-    global $db, $h;
-    $_POST['house'] =
-            (isset($_POST['house']) && is_numeric($_POST['house']))
-                    ? abs(intval($_POST['house'])) : '';
-    if ($_POST['house'])
-    {
-        staff_csrf_stdverify('staff_delhouse',
-                'staff_houses.php?action=delhouse');
-        $q =
-                $db->query(
-                        "SELECT `hWILL`, `hPRICE`, `hID`, `hNAME`
-                         FROM `houses`
-                         WHERE `hID` = {$_POST['house']}");
-        if ($db->num_rows($q) == 0)
+        return $db->value('SELECT `hID` FROM `houses` WHERE `hWILL` = ? AND `hID` <> ? LIMIT 1', [$new['hWILL'], $old['hID'] ?? 0]) === null ? null : 'You cannot have two houses with the same will bar.';
+    },
+    'saved' => function (int $id, array $new, ?array $old) use ($db): void {
+        if ($old !== null && (int) $old['hWILL'] !== $new['hWILL'])
         {
-            $db->free_result($q);
-            echo 'Invalid house.<br />
-            &gt; <a href="staff_houses.php?action=edithouse">Go Back</a>';
-            $h->endpage();
-            exit;
+            $db->run('UPDATE `users` SET `maxwill` = ?, `will` = LEAST(`will`, ?) WHERE `maxwill` = ?', [$new['hWILL'], $new['hWILL'], $old['hWILL']]);
+            $db->run('UPDATE `v3_spouses` SET `own_will` = ? WHERE `own_will` = ?', [$new['hWILL'], $old['hWILL']]);
         }
-        $old = $db->fetch_row($q);
-        $db->free_result($q);
-        if ($old['hWILL'] == 100)
+    },
+    'impact' => function (array $r): string {
+        [$live, $away] = house_owners((int) $r['hWILL']);
+        $n = count($live) + count($away);
+        return $n === 0 ? 'Nobody owns one.' : staff_count($n, 'player') . ' own one. They get ' . money_formatter($r['hPRICE']) . ' back and move to the shed.';
+    },
+    'deleting' => function (array $r) use ($db): ?string {
+        if ($r['hWILL'] == 100)
         {
-            echo 'This house cannot be deleted.<br />
-            &gt; <a href="staff_houses.php?action=delhouse">Go Back</a>';
-            $h->endpage();
-            exit;
+            return 'The first house cannot be deleted. Every new player starts there.';
         }
-        $db->query(
-                "UPDATE `users`
-                 SET `money` = `money` + {$old['hPRICE']},
-                 `maxwill` = 100, `will` = LEAST(100, `will`)
-                 WHERE `maxwill` = {$old['hWILL']}");
-        $db->query(
-                "DELETE FROM `houses`
-         		 WHERE `hID` = {$old['hID']}");
-        stafflog_add('Deleted house ' . $old['hNAME']);
-        echo 'House ' . $old['hNAME']
-                . ' deleted.<br />
-                &gt; <a href="staff_houses.php?action=delhouse">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    else
-    {
-        $csrf = request_csrf_html('staff_delhouse');
-        echo "
-        <h3>Delete House</h3><hr />
-        Deleting a house is permanent - be sure.
-        Any users that are currently living in the house you delete
-        will be returned to the first house,
-        and their money will be refunded.
-        <form action='staff_houses.php?action=delhouse' method='post'>
-        	House: " . house_dropdown()
-                . "
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Delete House' />
-        </form>
-           ";
-    }
-}
+        // a player living at their spouse's house goes back to their own first: the refund is for owners only
+        foreach (array_column($db->all('SELECT s.`userid` FROM `v3_spouses` AS s INNER JOIN `users` AS u ON u.`userid` = s.`userid` WHERE s.`own_will` IS NOT NULL AND u.`maxwill` = ? ORDER BY s.`userid`', [$r['hWILL']]), 'userid') as $guest)
+        {
+            marriage_move_out((int) $guest);
+        }
+        [$live, $away] = house_owners((int) $r['hWILL']);
+        $db->run('UPDATE `v3_spouses` SET `own_will` = 100 WHERE `own_will` = ?', [$r['hWILL']]);
+        $db->run('UPDATE `users` SET `maxwill` = 100, `will` = LEAST(100, `will`) WHERE `maxwill` = ?', [$r['hWILL']]);
+        foreach (array_unique(array_merge($live, $away)) as $owner)
+        {
+            wallet_give((int) $owner, 'money', (int) $r['hPRICE']);
+            event_add((int) $owner, 'The ' . e($r['hNAME']) . ' was torn down. You got ' . money_formatter($r['hPRICE']) . ' for it.');
+        }
+        return null;
+    },
+]);
 $h->endpage();

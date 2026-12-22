@@ -1,0 +1,31 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* A profile: a file on somebody. The face and what you can do to them first, then what is known, then what others say. */
+.pf-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pf-top{display:grid;grid-template-columns:148px minmax(0,1fr);gap:26px;align-items:center;margin-bottom:20px}
+.pf-id p{margin:0 0 6px}
+.pf-name{font:900 clamp(32px,5vw,46px)/1.05 var(--disp);overflow-wrap:anywhere}.pf-name .quiet{font:500 17px var(--body)}
+.pf-do{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pf-more{position:relative}.pf-more summary{list-style:none;cursor:pointer}.pf-more summary::-webkit-details-marker{display:none}
+.pf-more ul{position:absolute;z-index:4;left:0;top:48px;width:210px;margin:0;padding:6px;list-style:none;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2);box-shadow:0 16px 30px #000}
+.pf-more li a{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:var(--r2);color:var(--ink)}.pf-more li a:hover{background:#2E2E33}
+.page .season-head{display:flex;flex-wrap:wrap;gap:0;margin:0;border:solid var(--line);border-width:1px 0}
+.page .season-head div{flex:1 1 110px;padding:12px 16px 12px 0;border:0;background:none}
+.page .profile-spouse{margin:12px 0 0}
+.page .profile-medals{margin:14px 0 0}
+.page .profile-medals span{padding:2px 8px;border:0;border-radius:4px;background:var(--acc-tint);color:var(--acc3);font-size:13px}
+.page .profile-medals span:hover{transform:none}
+.pf-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:0 44px}
+.pf-facts{display:grid;grid-template-columns:auto 1fr;margin:0}
+.pf-facts dt,.pf-facts dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}.pf-facts dt{padding-right:20px;color:var(--mute)}.pf-facts dd{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.pf-facts .bar{display:inline-block;width:90px;margin-right:10px;vertical-align:middle}
+.pf-pic{float:right;margin:22px 0 10px 16px;object-fit:cover;border-radius:var(--r2)}
+.profile-say{display:flex;gap:8px;margin-bottom:10px;clear:both}.profile-say input[type=text]{flex:1;min-width:0;margin:0}
+.page .profile-comment{display:flex;gap:12px;margin:0;padding:12px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.profile-comment>div{flex:1;min-width:0}.profile-comment p{margin:2px 0 0}.profile-comment .face{flex:none}
+.profile-comment .linkish{min-height:40px;text-decoration:none}.profile-comment .linkish:hover{text-decoration:underline}
+.pf-staff{display:grid;grid-template-columns:1fr 1.25fr;gap:0 44px;margin-top:28px;border-top:1px solid var(--line)}
+.pf-staff h4,.pf-staff>.pf-do{grid-column:1/-1}.pf-staff>.pf-do{margin:0 0 12px}
+.pf-staff form{display:grid;gap:8px;align-content:start}.pf-staff textarea{box-sizing:border-box;width:100%;margin:0}.pf-staff button{justify-self:start}
+@media (max-width:760px){.pf-body,.pf-staff{grid-template-columns:1fr}}
+@media (max-width:560px){.pf-top{grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:start}.pf-top>.face{width:84px;height:84px}.pf-do{margin-left:-100px;margin-top:16px}.pf-do{position:relative}.pf-more{position:static}.pf-more ul{left:0;top:calc(100% + 6px)}.pf-staff>.pf-do{margin-left:0}}

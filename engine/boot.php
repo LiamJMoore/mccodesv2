@@ -18,15 +18,16 @@ declare(strict_types=1);
 if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], true)) {
     exit;
 }
+require_once dirname(__DIR__) . '/lib/basic_error_handler.php';       // first, so a broken file in the engine still gets a page
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/Ui.php';
+require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Art.php';
 require_once __DIR__ . '/CityMap.php';
 require_once __DIR__ . '/Play.php';
 require_once __DIR__ . '/Bonus.php';
 require_once __DIR__ . '/Wire.php';
-require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Economy.php';
 require_once __DIR__ . '/Items.php';
 require_once __DIR__ . '/Formula.php';
@@ -73,7 +74,6 @@ if (!isset($_SESSION['started'])) {
     $_SESSION['started'] = true;
 }
 ob_start();
-require_once dirname(__DIR__) . '/lib/basic_error_handler.php';
 set_error_handler('error_php');
 require_once dirname(__DIR__) . '/global_func.php';
 
@@ -89,6 +89,9 @@ if ($MCC_BOOT !== 'public') {
 }
 
 global $_CONFIG;
+if (!is_file(dirname(__DIR__) . '/config.php')) {
+    plain_page(503, 'Not open yet', '<p>This game has not been set up.</p>', is_file(dirname(__DIR__) . '/installer.php') ? [['installer.php', 'Set it up']] : []);
+}
 include dirname(__DIR__) . '/config.php';
 if (!defined('MONO_ON')) {
     define('MONO_ON', 1);
@@ -124,13 +127,15 @@ if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
 if (time() >= (int)($set['engine_city_due'] ?? 0)) {
     city_tick();               // the Most Wanted and the city's happenings: whatever is due
 }
+if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
+    contest_tick();            // a contest is due to start or to be settled (engine/mods/Contests.php)
+}
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {
         require_once dirname(__DIR__) . '/crons/cronless_crons.php';
     } catch (Exception $e) {
-        echo 'An error occurred' . (defined('DEBUG') && DEBUG ? ':<br>' . $e->getMessage() : '');
-        exit;
+        error_critical('Timed jobs: ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), $e->getTrace());
     }
 }
 
@@ -147,7 +152,8 @@ if (isset($jobquery) && $jobquery) {
     $mcc_select = '`u`.*, `us`.*';
 }
 $ir = $db->row(
-    "SELECT {$mcc_select}
+    "SELECT {$mcc_select}, (SELECT `cityname` FROM `cities` WHERE `cityid` = `u`.`location`) AS `here_name`,
+            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`
      FROM `users` AS `u`
      INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
      {$mcc_join}
@@ -162,6 +168,11 @@ if ($ir === null) {
     exit;
 }
 set_userdata_data_types($ir);
+$mcc_here = (string)$ir['here_name'];
+once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
+$mcc_staff = (int)$ir['on_staff'] === 1;
+once("on_staff_{$userid}", fn () => $mcc_staff);
+unset($ir['here_name'], $ir['on_staff'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     session_unset();
@@ -172,8 +183,7 @@ if ($ir['force_logout'] > 0) {
 
 if ($MCC_BOOT === 'staff') {
     if (!is_staff()) {
-        echo 'This page cannot be accessed.<br />&gt; <a href="index.php">Go Home</a>';
-        die;
+        plain_page(403, 'Staff only', '<p>That door is for staff, and you are not on the list.</p>', [['index.php', 'Go home']]);
     }
 } else {
     global $macropage;
@@ -186,6 +196,9 @@ if ($MCC_BOOT === 'staff') {
 check_level();
 if ($MCC_BOOT === 'player' && function_exists('loan_collect')) {
     loan_collect($userid);     // does nothing unless this player has a loan past its term
+}
+if ($MCC_BOOT === 'player') {
+    accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
 $MCC_TRIP = null;
 if ($MCC_BOOT === 'player') {
@@ -228,8 +241,6 @@ if ($MCC_TRIP !== null && !in_array(basename((string)$_SERVER['SCRIPT_NAME']), M
         http_response_code(409);
         exit('You are travelling.');
     }
-    echo '<h3>On the road</h3><p>You are on your way to <b>' . e($MCC_TRIP['cityname']) . '</b> and arrive in ' . travel_clock($MCC_TRIP['left'])
-        . ". This will have to wait until you get there.</p><p>&gt; <a href='monorail.php'>Your journey</a> &middot; <a href='index.php'>Home</a></p>";
-    $h->endpage();
-    exit;
+    page_stop('On the road', 'You are on your way to <b>' . e($MCC_TRIP['cityname']) . "</b> and arrive in <time data-left='{$MCC_TRIP['left']}' data-reload>" . travel_clock($MCC_TRIP['left'])
+        . '</time>. This will have to wait until you get there.', 'plane', 'monorail.php', 'Your journey');
 }

@@ -64,7 +64,7 @@ function basicset_value(string $name, string $typed): ?string
     return match ($f[1]) {
         'name' => strlen($typed) <= 60 && preg_match('/^[a-z0-9_.]+([\\s]{1}[a-z0-9_.]|[a-z0-9_.])+$/i', $typed) ? $typed : null,
         'email' => filter_var($typed, FILTER_VALIDATE_EMAIL) !== false ? $typed : null,
-        'long' => ($text = trim(strip_tags($typed))) !== '' ? $text : null,
+        'long' => ($text = typed_keep(strip_tags($typed))) !== '' ? $text : null,
         'choice' => isset($f[2][$typed]) ? $typed : null,
         'number' => ctype_digit($typed) && (int)$typed > 0 && (int)$typed <= 2147483647 ? (string)(int)$typed : null,
         'item' => $typed === '0' || (ctype_digit($typed) && (int)$db->value('SELECT COUNT(*) FROM `items` WHERE `itmid` = ?', [(int)$typed]) > 0) ? $typed : null,
@@ -112,7 +112,7 @@ function basicsettings(): void
         $form .= match ($f[1]) {
             'choice' => staff_select($f[0], $name, $f[2], $value),
             'item' => staff_select($f[0], $name, [0 => 'None'] + array_column($db->all('SELECT `itmid`, `itmname` FROM `items` ORDER BY `itmname`'), 'itmname', 'itmid'), $value),
-            'long' => staff_field($f[0], $name, $value, 'textarea'),
+            'long' => staff_field($f[0], $name, typed_back($value), 'textarea'),
             'name' => staff_field($f[0], $name, $value),
             default => staff_field($f[0], $name, $value, $f[1]),
         };

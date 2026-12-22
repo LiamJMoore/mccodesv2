@@ -12,6 +12,7 @@ import concurrent.futures as cf
 import glob
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,20 @@ def checks():
         out[f"flows{i}"] = [sys.executable, "tests/flows.py", "--part", f"{i}/4"]
     for f in sorted(glob.glob(os.path.join(ROOT, "tests/v4/*.py"))):
         out[os.path.basename(f)[:-3]] = [sys.executable, os.path.relpath(f, ROOT)]
+    return out
+
+
+def free_ports(first, n):
+    """n ports nobody is listening on. A check that met somebody else's server would be testing somebody else's game."""
+    out, port = [], first
+    while len(out) < n:
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                out.append(port)
+            except OSError:
+                pass
+        port += 1
     return out
 
 
@@ -61,8 +76,9 @@ def main():
     a = ap.parse_args()
     want = {k: v for k, v in checks().items() if not a.only or k in a.only.split(",") or k.rstrip("1234") in a.only.split(",")}
     bad = 0
+    ports = free_ports(a.port, len(want))
     with tempfile.TemporaryDirectory(prefix="mcc-tests-") as base, cf.ThreadPoolExecutor(a.jobs) as pool:
-        for job in cf.as_completed([pool.submit(run, n, c, a.port + i, a, base) for i, (n, c) in enumerate(want.items())]):
+        for job in cf.as_completed([pool.submit(run, n, c, ports[i], a, base) for i, (n, c) in enumerate(want.items())]):
             name, code, said, took = job.result()
             lines = [x for x in said.splitlines() if x.strip()]
             good = sum(x.startswith("ok") for x in lines)

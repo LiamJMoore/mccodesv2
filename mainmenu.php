@@ -43,6 +43,7 @@ if (!$in_hosp) {
         $free ? ui_link('streets.php', 'lamp', 'Hit the Streets') : '',
         $free ? ui_if('heist.php', fn () => ui_link('heist.php', 'vault', 'Heists')) : '',
         ui_if('wanted.php', fn () => ui_link('wanted.php', 'crosshair', 'Most Wanted')),
+        ui_if('contests.php', fn () => ui_link('contests.php', 'trophy', 'Contests')),
         $free ? ui_link('job.php', 'briefcase', 'Your Job') : '',
         $free ? ui_link('education.php', 'cap', 'Local School') : '',
         ui_if('under.php', fn () => ui_link('under.php', 'pick', 'The Underground')),

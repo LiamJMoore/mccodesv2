@@ -2,107 +2,39 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
-global $db, $ir, $userid, $h;
+global $ir, $userid, $h;
 require_once('globals.php');
-$tresder = rand(100, 999);
-$maxbet = $ir['level'] * 250;
-$_GET['tresde'] =
-        (isset($_GET['tresde']) && is_numeric($_GET['tresde']))
-                ? abs(intval($_GET['tresde'])) : 0;
-if (!isset($_SESSION['tresde']))
+$most = (int) $ir['level'] * MCC_SLOTS_BET;
+$bet = in_int('bet', 0, $_POST);
+$said = '';
+$reels = [7, 7, 7];
+if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
-    $_SESSION['tresde'] = 0;
+    $said = !verify_csrf_code('slots', in_str('verf', 64, '', $_POST)) ? play_expired() : casino_play($userid, $bet, $most, function (int $bet) use (&$reels): array {
+        $reels = [random_int(0, 9), random_int(0, 9), random_int(0, 9)];
+        $line = implode(' ', $reels);
+        return match (count(array_unique($reels)))
+        {
+            1 => [$bet * MCC_SLOTS_PAY[3], "{$line}. All three", 'and won ' . money_formatter($bet * MCC_SLOTS_PAY[3]) . ' by lining up 3 numbers.'],
+            2 => [$bet * MCC_SLOTS_PAY[2], "{$line}. A pair", 'and won ' . money_formatter($bet * MCC_SLOTS_PAY[2]) . ' by lining up 2 numbers.'],
+            default => [0, $line, 'and lost it.'],
+        };
+    });
 }
-if (($_SESSION['tresde'] == $_GET['tresde']) || $_GET['tresde'] < 100)
+$spun = str_contains($said, 'You bet');
+echo "<h3>Slots</h3>
+<div class='machine" . ($spun ? ' spun' : '') . "'><div class='reels' aria-hidden='true'>";
+foreach ($reels as $n)
 {
-    die(
-            "Error, you cannot refresh or go back on the slots,
-            	please use a side link to go somewhere else.<br />
-			<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
+    echo "<span><i>{$n}</i></span>";
 }
-$_SESSION['tresde'] = $_GET['tresde'];
-echo '<h3>Slots</h3>';
-if (isset($_POST['bet']) && is_numeric($_POST['bet']))
-{
-    $_POST['bet'] = abs((int) $_POST['bet']);
-    if ($_POST['bet'] > $ir['money'])
-    {
-        die(
-                "You are trying to bet more than you have.<br />
-		<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    elseif ($_POST['bet'] > $maxbet)
-    {
-        die(
-                "You have gone over the max bet.<br />
-		<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
-    }
-
-    // engine v3: the stake leaves the pocket before the reels turn, in one statement that refuses if it is not
-    // there. v2 checked the balance, played, then adjusted it, so many plays sent together all played on one stake.
-    if (!wallet_take($userid, 'money', $_POST['bet']))
-    {
-        die(
-                "You are trying to bet more than you have.<br />
-		<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
-    }
-    $slot[1] = rand(0, 9);
-    $slot[2] = rand(0, 9);
-    $slot[3] = rand(0, 9);
-    echo 'You place ' . money_formatter($_POST['bet'])
-            . " into the slot and pull the pole.<br />
-	You see the numbers: <b>$slot[1] $slot[2] $slot[3]</b><br />
-	You bet " . money_formatter($_POST['bet']) . ' ';
-    if ($slot[1] == $slot[2] && $slot[2] == $slot[3])
-    {
-        $won = $_POST['bet'] * 26;
-        $gain = $_POST['bet'] * 25;
-        echo 'and won ' . money_formatter($won)
-                . ' by lining up 3 numbers pocketing you '
-                . money_formatter($gain) . ' extra.';
-    }
-    elseif ($slot[1] == $slot[2] || $slot[2] == $slot[3]
-            || $slot[1] == $slot[3])
-    {
-        $won = $_POST['bet'] * 3;
-        $gain = $_POST['bet'] * 2;
-        echo 'and won ' . money_formatter($won)
-                . ' by lining up 2 numbers pocketing you '
-                . money_formatter($gain) . ' extra.';
-    }
-    else
-    {
-        $won = 0;
-        $gain = -$_POST['bet'];
-        echo 'and lost it.';
-    }
-    if ($won > 0)
-    {
-        wallet_give($userid, 'money', $won);
-    }
-    $tresder = rand(100, 999);
-    echo "<br />
-    <form action='slotsmachine.php?tresde={$tresder}' method='post'>
-    	<input type='hidden' name='bet' value='{$_POST['bet']}' />
-    	<input type='submit' value='Another time, same bet.' />
-    </form>
-	&gt; <a href='slotsmachine.php?tresde=$tresder'>I'll continue, but I'm changing my bet.</a><br />
-	&gt; <a href='explore.php'>Enough's enough, I'm off.</a>";
-}
-else
-{
-    echo 'Ready to try your luck? Play today!<br />
-	The maximum bet for your level is ' . money_formatter($maxbet)
-            . ".<br />
-	<form action='slotsmachine.php?tresde={$tresder}' method='POST'>
-		Bet: \$<input type='text' name='bet' value='5' /><br />
-		<input type='submit' value='Play!!' />
-	</form>";
-}
-
+echo "</div><div class='play-side'>{$said}"
+    . play_form('slotsmachine.php', 'slots', "<label>Your bet<input type='number' name='bet' id='bet' min='1' max='{$most}' value='" . ($bet > 0 ? min($bet, $most) : min(5, $most)) . "' inputmode='numeric' required /></label><button class='big'>Pull</button>")
+    . "<dl class='facts'><div><dt>Two alike, 27 in 100</dt><dd>&times;" . MCC_SLOTS_PAY[2] . "</dd></div><div><dt>Three alike, 1 in 100</dt><dd>&times;" . MCC_SLOTS_PAY[3] . "</dd></div></dl>
+<p class='quiet'>The machine keeps about 4 in every 100. The most you can bet at your level is " . money_formatter($most) . '.</p></div></div>';
 $h->endpage();

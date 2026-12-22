@@ -1,96 +1,33 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: the city in numbers.
  */
-
 global $db, $h, $set;
 require_once('globals.php');
-// Basic Stats (all users)
-$q =
-        $db->query(
-                "SELECT COUNT(`userid`) AS `c_users`,
-				 SUM(`money`) AS `s_money`,
-				 SUM(`crystals`) AS `s_crystals`,
-                 SUM(IF(`bankmoney` > -1, 1, 0)) AS `c_users_bank`,
-                 SUM(IF(`bankmoney` > -1, `bankmoney`, 0)) AS `s_bank`,
-                 SUM(IF(`gender` = 'Male', 1, 0)) AS `c_male`,
-                 SUM(IF(`gender` = 'Female', 1, 0)) AS `c_female`
-                 FROM `users`");
-$mem_info = $db->fetch_row($q);
-foreach ($mem_info as $col => $value) {
-    $mem_info[$col] = (int)$value;
+$n = array_map('intval', $db->row("SELECT COUNT(*) AS `players`, SUM(`money`) AS `cash`, SUM(`crystals`) AS `crystals`, SUM(`bankmoney` > -1) AS `accounts`, SUM(IF(`bankmoney` > -1, `bankmoney`, 0)) AS `bank`,
+    SUM(`gender` = 'Male') AS `men`, SUM(`gender` = 'Female') AS `women`, SUM(`laston` > ?) AS `today`, SUM(`jail` > 0) AS `jail`, SUM(`hospital` > 0) AS `hospital` FROM `users`", [time() - 86400]));
+$items = (int)$db->value('SELECT SUM(`inv_qty`) FROM `inventory`', [], 0);
+$mail = (int)$db->value('SELECT COUNT(*) FROM `mail`');
+$events = (int)$db->value('SELECT COUNT(*) FROM `events`');
+$gangs = (int)$db->value('SELECT COUNT(*) FROM `gangs`');
+// how far people get: one row per level, folded into the ranks
+$ranks = array_fill_keys(MCC_RANKS, 0);
+foreach ($db->all('SELECT `level`, COUNT(*) AS `n` FROM `users` WHERE `user_level` > 0 GROUP BY `level`') as $r) {
+    $ranks[profile_rank((int)$r['level'])] += (int)$r['n'];
 }
-$membs = $mem_info['c_users'];
-$total = $mem_info['s_money'];
-$avg = (int) ($total / (max($membs, 1)));
-$totalc = $mem_info['s_crystals'];
-$avgc = (int) ($totalc / (max($membs, 1)));
-$banks = $mem_info['c_users_bank'];
-$totalb = $mem_info['s_bank'];
-$avgb = (int) ($totalb / ($banks > 0 ? $banks : 1));
-$male = $mem_info['c_male'];
-$fem = $mem_info['c_female'];
-$db->free_result($q);
-$q = $db->query('SELECT SUM(`inv_qty`)
-				 FROM `inventory`');
-$totali = (int)$db->fetch_single($q);
-$db->free_result($q);
-$q = $db->query('SELECT COUNT(`mail_id`)
-				 FROM `mail`');
-$mail = (int)$db->fetch_single($q);
-$db->free_result($q);
-$q = $db->query('SELECT COUNT(`evID`)
-				 FROM `events`');
-$events = (int)$db->fetch_single($q);
-$db->free_result($q);
-echo "<h3>{$set['game_name']} Statistics</h3>
-You step into the Statistics Department and login to the service. You see some stats that interest you.<br />
-<table width='75%' cellspacing='1' class='table'>
-	<tr>
-		<th>Users</th>
-		<th>Money and Crystals</th>
-	</tr>
-	<tr>
-		<td>
-			There are currently $membs {$set['game_name']} players,
-                $male males and $fem females.
-        </td>
-        <td>
-			Amount of cash in circulation: " . money_formatter($total)
-        . '. <br />
-			The average player has: ' . money_formatter($avg)
-        . '. <br />
-			Amount of cash in banks: ' . money_formatter($totalb)
-        . ". <br />
-			Amount of players with bank accounts: $banks<br />
-			The average player has in their bank accnt: "
-        . money_formatter($avgb)
-        . '. <br />
-			Amount of crystals in circulation: '
-        . money_formatter($totalc, '')
-        . '. <br />
-			The average player has: ' . money_formatter($avgc, '')
-        . ' crystals.
-        </td>
-    </tr>
-	<tr>
-		<th>Mails/Events</th>
-		<th>Items</th>
-	</tr>
-	<tr>
-		<td>
-			' . money_formatter($mail, '') . ' mails and '
-        . money_formatter($events, '')
-        . ' events have been sent.
-        </td>
-        <td>
-			There are currently ' . money_formatter($totali, '')
-        . ' items in circulation.
-        </td>
-    </tr>
- </table>';
+$most = max(1, ...array_values($ranks));
+$each = max(1, $n['players']);
+$num = fn (int $v): string => number_format($v);
+echo '<h3>' . text_show((string)$set['game_name']) . " in numbers</h3><div class='st-top'><p><b>" . $num($n['players']) . '</b> ' . ($n['players'] === 1 ? 'player' : 'players') . '<small>' . $num($n['today']) . " seen in the last day</small></p>
+    <p><b>" . money_formatter($n['cash'] + $n['bank']) . '</b> in the city<small>' . money_formatter($n['cash']) . ' in pockets, ' . money_formatter($n['bank']) . " in the bank</small></p></div>
+<div class='st-cols'><section><h4>How far people get</h4><ol class='st-ranks'>";
+$levels = array_flip(MCC_RANKS);
+foreach ($ranks as $rank => $count) {
+    echo '<li><span>' . e($rank) . "<small>Level {$levels[$rank]}</small></span><span class='bar' style='--v:" . round($count * 100 / $most, 1) . "%'><i></i></span><b>" . $num($count) . '</b></li>';
+}
+echo "</ol></section><section><h4>The small print</h4><dl class='st-list'>"
+    . '<dt>Men and women</dt><dd>' . $num($n['men']) . ' and ' . $num($n['women']) . '</dd><dt>Gangs</dt><dd>' . $num($gangs) . '</dd><dt>In jail</dt><dd>' . $num($n['jail']) . '</dd><dt>In hospital</dt><dd>' . $num($n['hospital']) . '</dd>'
+    . '<dt>Cash each, on average</dt><dd>' . money_formatter(intdiv($n['cash'], $each)) . '</dd><dt>Bank accounts</dt><dd>' . $num($n['accounts']) . '</dd><dt>In each account, on average</dt><dd>' . money_formatter(intdiv($n['bank'], max(1, $n['accounts']))) . '</dd>'
+    . '<dt>Crystals</dt><dd>' . $num($n['crystals']) . '</dd><dt>Crystals each, on average</dt><dd>' . $num(intdiv($n['crystals'], $each)) . '</dd><dt>Items people own</dt><dd>' . $num($items) . '</dd><dt>Messages kept</dt><dd>' . $num($mail) . '</dd><dt>Events kept</dt><dd>' . $num($events) . '</dd></dl></section></div>';
 $h->endpage();

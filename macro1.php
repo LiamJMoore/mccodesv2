@@ -2,49 +2,26 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
+
 global $ir, $h, $set;
 require_once('globals.php');
 if (!$set['validate_on'] || $ir['verified'])
 {
-    echo 'What are you doing on this page? Go somewhere else.';
-    $h->endpage();
-    exit;
+    page_stop('Nothing to check', 'We already know you are not a machine.', 'check');
 }
-if (!isset($_GET['refer']) || !is_string($_GET['refer']))
-{
-    echo 'Invalid usage.';
-    $h->endpage();
-    exit;
-}
-unset($_SESSION['captcha']);
-$chars =
-        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!?\\/%^";
-$len = strlen($chars);
-$_SESSION['captcha'] = '';
-for ($i = 0; $i < 6; $i++)
-{
-    $_SESSION['captcha'] .= $chars[rand(0, $len - 1)];
-}
-$valid_csrf = request_csrf_code('validation');
-echo "<h3>Validation</h3><hr />
-Enter the text you see in the image into the box below.
-<form action='macro2.php' method='post'>";
-if (isset($_GET['code']))
-{
-    echo "<font color='red'><b>Invalid code or blank</b></font><br />";
-}
-$_GET['refer'] =
-        addslashes(
-                htmlentities(stripslashes($_GET['refer']), ENT_QUOTES,
-                        'ISO-8859-1'));
-echo "
-<img src='captcha_verify.php' alt='CAPTCHA - refresh if invisible' /><br />
-Text: <input type='text' name='captcha' /><br />
-<input type='hidden' name='verf' value='{$valid_csrf}' />
-<input type='hidden' name='refer' value='{$_GET['refer']}' />
-<input type='submit' value='Verify' /></form>";
+captcha_new();
+echo "<h3>Are you awake?</h3>
+<p class='lede'>Type what the picture says and carry on.</p>"
+    . (isset($_GET['code']) ? play_outcome('lose', 'That was not it', 'Here is a new one.') : '') . "
+<form action='macro2.php' method='post' class='awake'>
+<img src='captcha_verify.php?bgcolor=C3C3C3&amp;" . time() . "' alt='A picture of six letters and numbers' />
+<label for='code'>What it says</label>
+<input type='text' id='code' name='captcha' autocomplete='off' autocapitalize='off' spellcheck='false' required autofocus />
+" . request_csrf_html('validation') . "
+<input type='hidden' name='refer' value='" . e(in_str('refer', 200, 'index.php', $_GET)) . "' />
+<input type='submit' value='Carry on' /></form>";
 $h->endpage();

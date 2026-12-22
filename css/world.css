@@ -13,7 +13,7 @@
 .mw-home .mw-go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}.mw-go .btn{white-space:nowrap}
 
 .hap{border:1px solid var(--line);border-radius:var(--r);background:var(--card2);overflow:hidden}
-.hap.on{border-color:#6F5320}
+.hap.on{border-color:var(--acc-edge)}
 .hap-now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:16px 18px;background:#241C0C}
 .hap-now>.ic{color:var(--acc);margin-top:2px}
 .hap h4{margin:0;font-size:26px}.hap p{margin:2px 0 0}
@@ -29,4 +29,4 @@
 .wire-home h4{margin-top:0}
 .wire a{font-weight:600}
 @media (prefers-reduced-motion:no-preference){.wire li.fresh{animation:wire-in .5s ease-out}}
-@keyframes wire-in{from{opacity:0;transform:translateY(-10px);background:#3A2F12}}
+@keyframes wire-in{from{opacity:0;transform:translateY(-10px);background:var(--acc-tint)}}

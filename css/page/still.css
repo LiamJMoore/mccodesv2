@@ -1,0 +1,70 @@
+/* The Still: a cellar cut open under a street, and the work around it. */
+.page{text-align:left}
+.cut-wrap{margin:0 -26px 18px;border-block:1px solid var(--line);background:#1C1611}
+.cut{display:block;width:100%;aspect-ratio:760/385}
+.cut text{font:900 25px var(--disp);fill:#fff;paint-order:stroke;stroke:#17130F;stroke-width:5px;stroke-linejoin:round}
+.cut text.sign{font-size:19px;fill:#EDE6D4;stroke:none}
+.cut .gap{fill:none;stroke:#5C4F40;stroke-width:2.5;stroke-dasharray:7 8}
+.cut .unmade rect{fill:#231C16}.cut .unmade path{fill:none;stroke:#372D23;stroke-width:2.5}
+.cut .age{fill:none;stroke:#E8DFC9;stroke-width:6}
+.cut .age.best{stroke:var(--acc)}.cut .age.past{stroke:var(--bad)}
+.cut .cask:hover circle:first-child,.cut .cask:focus-visible circle:first-child{stroke:var(--acc3);stroke-width:4}
+.cut .cask:focus-visible{outline:none}
+.note{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-width:none!important;margin:0 0 18px;padding:12px 14px;border-radius:var(--r2);background:var(--card2)}
+.note>span{flex:1 1 220px}.note .ic{color:var(--acc3);flex:none}
+.how{margin:0 0 20px;padding-left:22px;display:grid;gap:6px;max-width:70ch}
+.still-two{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:36px;align-items:start}
+.still-two section>h4:first-child{margin-top:4px}
+.law-n{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}.law-n b{font:900 52px/.9 var(--disp);font-variant-numeric:tabular-nums}.law-n span{color:var(--mute)}
+.law>p{margin:12px 0 14px}
+.ways{display:grid;gap:12px}.ways form{display:grid;gap:4px}.ways p{margin:0}
+.ways button{justify-content:flex-start;width:100%;text-align:left}
+.page small{color:var(--mute);font-size:13px}
+.page table.still-board{width:100%;margin:0;table-layout:auto}
+.still-board td small{display:block}
+.still-board .pay{font:900 20px/1.1 var(--disp);font-variant-numeric:tabular-nums;color:var(--mute)}
+.still-board .pay small{font:500 12.5px var(--body);color:inherit}
+.still-board .p150{color:var(--acc3)}.still-board .p115{color:var(--ink)}.still-board .p65{color:#7D786E}
+.loads,.barrels{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
+.loads li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.barrels li{display:grid;grid-template-columns:minmax(0,1.2fr) 150px minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px 20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);scroll-margin-top:120px}
+.barrels li:target{background:#1B1A17;box-shadow:0 0 0 8px #1B1A17}
+.loads b,.barrels .what b{display:block;font:900 21px/1.1 var(--disp)}
+.barrels small,.loads small{display:block}
+.pays b{font:900 22px/1 var(--disp);font-variant-numeric:tabular-nums}
+.how-is .tag{margin-bottom:3px}
+.curve{width:150px;height:42px;overflow:visible}
+.curve .line{fill:none;stroke:#A39E92;stroke-width:2.5}.curve .base{stroke:var(--line2);stroke-width:1.5}
+.curve .when{fill:var(--acc-tint)}.curve circle{fill:var(--acc);stroke:var(--card);stroke-width:2.5}
+.lay fieldset{margin:0 0 16px;padding:0;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.lay legend{margin:0 0 6px;font-weight:600;color:var(--mute)}
+.pick{position:relative;display:block;cursor:pointer}
+.pick input{position:absolute;left:12px;top:15px;width:16px;height:16px;margin:0;accent-color:var(--acc)}
+.pick>span{display:block;height:100%;padding:11px 12px 11px 38px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2)}
+.pick b{display:block}.pick small{display:block;line-height:1.35}
+.pick input:checked+span{border-color:var(--acc);background:#241F12}
+.pick input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+.bill{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.bill .facts{flex:1 1 380px;margin:0}.bill button span{font-weight:700;opacity:.75}
+.place{margin-top:28px;border-top:1px solid var(--line)}
+.place summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 0;cursor:pointer;list-style:none}
+.place summary::-webkit-details-marker{display:none}
+.place summary h4{margin:0}.place summary h4::after{content:" +";color:var(--acc)}.place[open] summary h4::after{content:" \2212"}
+.place summary span{color:var(--mute)}
+.work{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.work div{flex:1}.work small{display:block}.work button{min-width:110px}
+@media (max-width:900px){
+  .cut-wrap{margin:0 -14px 16px}
+  .cut{aspect-ratio:auto;height:270px}
+  .still-two{grid-template-columns:minmax(0,1fr);gap:22px}
+  .still-board td,.still-board th{padding:8px 5px!important}
+  .still-board .pay{font-size:18px}
+  .loads li{grid-template-columns:minmax(0,1fr) auto}.loads .else{grid-column:1;grid-row:2}.loads form{grid-row:1/3;grid-column:2}
+  .barrels li{grid-template-columns:minmax(0,1fr) 128px;gap:8px 14px}
+  .curve{width:128px}
+  .barrels .how-is{grid-column:1/-1}
+  .barrels form{justify-self:end}
+  .lay fieldset{grid-template-columns:minmax(0,1fr)}.lay fieldset.grains{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bill button{width:100%}
+  .bill .facts{flex-basis:100%}.bill .facts dd{font-size:22px}
+}

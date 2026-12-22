@@ -1,32 +1,17 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: who has been about in the last quarter of an hour.
  */
-
-global $db, $h;
+global $db, $userid, $h;
 require_once('globals.php');
-echo '<h3>Users Online</h3>';
-$cn = 0;
-$expiry_time = time() - 900;
-$q =
-        $db->query(
-                'SELECT `userid`, `username`, `laston`
-                 FROM `users`
-                 WHERE `laston` > ' . $expiry_time
-                        . '
-                 ORDER BY `laston` DESC');
-while ($r = $db->fetch_row($q))
-{
-    $cn++;
-    echo $cn . '. <a href="viewuser.php?u=' . $r['userid'] . '">'
-            . $r['username'] . '</a> (' . datetime_parse($r['laston'])
-            . ')
-	<br />
-   	';
+$since = time() - MCC_ONLINE_SECONDS;
+$total = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ?', [$since]);
+$list = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `c`.`cityname` FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `u`.`laston` > ? ORDER BY `u`.`laston` DESC LIMIT 200', [$since]);
+people_prime(array_column($list, 'userid'));
+echo '<h3>Online now</h3><p class="lede">' . number_format($total) . ($total === 1 ? ' player' : ' players') . ' in the last ' . intdiv(MCC_ONLINE_SECONDS, 60) . ' minutes' . ($total > 200 ? ', the latest 200 below' : '') . ". <a href='chat.php'>Talk to them</a>.</p><ul class='faces'>";
+foreach ($list as $r) {
+    echo '<li' . ((int)$r['userid'] === $userid ? " class='me'" : '') . "><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 72) . '<b>' . people_name((int)$r['userid'], $r['username']) . "</b><small>Level {$r['level']}, " . text_show($r['cityname']) . '</small><small>' . talk_ago((int)$r['laston']) . '</small></a></li>';
 }
-$db->free_result($q);
+echo '</ul>' . ($total < 3 ? "<p class='quiet'>Quiet streets. A good time for a crime nobody sees.</p>" : '');
 $h->endpage();

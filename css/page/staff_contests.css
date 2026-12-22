@@ -1,0 +1,12 @@
+@charset "ISO-8859-1";
+/* Staff, contests: what is on as a running order, and the form with a row for each prize. */
+.sc{margin:0 0 18px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.sc header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.sc h5{margin:0;color:var(--ink);font:900 26px/1.1 var(--disp)}
+.sc>p{margin:4px 0 10px;color:var(--mute)}
+.sc ol{margin:0;padding:0;list-style:none}.sc li{display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.sc li em{font-style:normal}
+.sc summary{display:inline-flex;align-items:center;min-height:42px;cursor:pointer;color:var(--mute);font-weight:600}
+.sc-prize{display:grid;grid-template-columns:1fr .7fr 1.6fr .6fr;gap:12px;min-width:0;margin:0;padding:12px 16px 16px;border:1px solid var(--line2);border-radius:var(--r2)}
+.sc-prize legend{padding:0 6px;font-weight:600}
+@media (max-width:640px){.sc li{grid-template-columns:62px minmax(0,1fr)}.sc li em{grid-column:2}.sc-prize{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sf input[type=datetime-local]{padding:8px 12px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--bg);color:var(--ink);color-scheme:dark;font:15px var(--body)}
