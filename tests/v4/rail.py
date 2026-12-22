@@ -71,6 +71,7 @@ def clean():
         sql(f"DELETE FROM v4_rail_{t}")
     for t in ("v4_chases", "v4_heat", "v4_marks"):
         sql(f"DELETE FROM {t}")
+    sql("INSERT INTO v4_rail_trains (n, plan, result, fate) SELECT FLOOR((UNIX_TIMESTAMP() - 1767225600) / 7200) + k, '', '', 1 FROM (SELECT 0 AS k UNION SELECT 1) AS x")      # residents leave tonight's alone
     sql("DELETE FROM v4_wire WHERE text LIKE '%has been stopped at%'")
     sql("DELETE FROM v4_score_loot WHERE job = 'rail'")
     sql("UPDATE users SET level = 20, exp = 0, money = 1000000, energy = 500, maxenergy = 500, brave = 100, maxbrave = 100, hp = maxhp, jail = 0, hospital = 0, gang = 0 WHERE userid IN (2, 3, 4)")
@@ -161,6 +162,9 @@ def main():
         for p in (p1, p2, p3, *many[2], *many[3], *many[4]):
             p.get("/index.php")
         sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'use_timestamps_over_crons'")
+        clean()
+        left = 7200 - (int(time.time()) - 1767225600) % 7200
+        time.sleep(left + 1 if left < 30 else 0)       # not across the change of trains
         clean()
         slot = num("SELECT FLOOR((UNIX_TIMESTAMP() - 1767225600) / 7200)")
         n, was = slot + 2, slot - 1
@@ -274,7 +278,7 @@ def main():
         check(num("SELECT JSON_EXTRACT(run, '$.beat') FROM v4_rail_bands") == 1, "when both have spoken the minute is over")
         # leave with whatever there is: make it a loud night with 60 percent in the bags, and then off
         sql("UPDATE v4_rail_bands SET run = JSON_SET(run, '$.bag', 60, '$.left', 40, '$.alarm', 0, '$.at', 3, '$.hands', 4, '$.clock', 5, '$.lost', 0, '$.cargo', 'bullion')")
-        paid = lambda u: num(f"SELECT COALESCE(SUM(delta), 0) FROM v3_ledger WHERE userid = {u} AND wallet = 'money' AND page = 'train.php'")      # and not what a merit pays
+        paid = lambda u: num(f"SELECT COALESCE(SUM(delta), 0) FROM v3_ledger WHERE userid = {u} AND wallet = 'money' AND page = 'train.php' AND note <> ''")      # an achievement's own reward has no note
         cash = {u: paid(u) for u in (2, lead)}
         cargo = php(f"echo rail_times({was})['cargo'];")
         move = dict(beat, beat=1)

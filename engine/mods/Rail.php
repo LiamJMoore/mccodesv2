@@ -1108,6 +1108,7 @@ function rail_tick(?int $now = null): bool
     if ($due === null || (int)$due > $now || $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_rail_due' AND `conf_value` = ?", [(string)($now + 20), (string)$due]) !== 1) {
         return false;
     }
+    $asked = $db->num_queries;
     $n = rail_slot($now);
     $open = array_map('intval', array_column($db->all("SELECT `n` FROM `v4_rail_trains` WHERE `state` = 'open' AND `n` <= ? ORDER BY `n` LIMIT 12", [$n]), 'n'));
     $t = rail_times($n);
@@ -1131,6 +1132,7 @@ function rail_tick(?int $now = null): bool
     $set['engine_rail_due'] = max($now + 1, min($next));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_rail_due'", [(string)$set['engine_rail_due']]);
     rail_touch();
+    $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $db->num_queries - $asked;     // the railway's work, not the page's (header.php)
     return true;
 }
 

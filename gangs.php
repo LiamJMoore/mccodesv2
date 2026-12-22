@@ -57,6 +57,7 @@ echo "<h3>{$name}</h3>{$said}<div class='gang'><section class='gang-about'><p cl
 if ($wars) {
     echo "<p class='gang-war'><b>At war with</b> " . implode(', ', array_map(fn ($w) => "<a href='gangs.php?action=view&amp;ID={$w['gangID']}'>" . gang_show($w['gangNAME']) . '</a>', $wars)) . '</p>';
 }
+echo pact_record_line($id);
 echo "<div class='gang-desc'>" . ($about !== '' ? nl2br(text_show($about)) : "<span class='quiet'>They have not said what they stand for.</span>") . '</div>';
 if ((int)$ir['gang'] === $id) {
     echo "<p><a class='btn' href='yourgang.php'>Your gang</a> <a class='btn ghost' href='chat.php?room=gang'>Gang chat</a></p>";

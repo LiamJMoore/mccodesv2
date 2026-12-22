@@ -22,7 +22,7 @@ const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [220
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 700, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. */
-const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'The Night Mail' => 7, 'Weather, arms, a crisis' => 5];
+const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Night Mail' => 7];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {
