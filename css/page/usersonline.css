@@ -1,0 +1,9 @@
+@charset "ISO-8859-1";
+/* Faces first: who is about, the most recent at the front. */
+.faces{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:0;padding:0}
+.faces a{display:grid;justify-items:center;padding:14px 8px;border-radius:var(--r2);text-align:center;line-height:1.35;color:var(--ink)}
+.faces a:hover{background:var(--card2)}
+.faces b{max-width:100%;margin-top:8px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.faces small{font-size:13px}
+.faces .me .face{outline:2px solid var(--acc);outline-offset:3px}
+@media (max-width:420px){.faces{grid-template-columns:repeat(3,1fr)}.faces .face{width:60px;height:60px}}

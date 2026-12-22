@@ -1,0 +1,3 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+.page .gc-do{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;max-width:none;color:var(--mute)}

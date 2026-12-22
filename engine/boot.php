@@ -21,12 +21,12 @@ if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], tru
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/Ui.php';
+require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Art.php';
 require_once __DIR__ . '/CityMap.php';
 require_once __DIR__ . '/Play.php';
 require_once __DIR__ . '/Bonus.php';
 require_once __DIR__ . '/Wire.php';
-require_once __DIR__ . '/StaffUi.php';
 require_once __DIR__ . '/Economy.php';
 require_once __DIR__ . '/Items.php';
 require_once __DIR__ . '/Formula.php';
@@ -147,7 +147,8 @@ if (isset($jobquery) && $jobquery) {
     $mcc_select = '`u`.*, `us`.*';
 }
 $ir = $db->row(
-    "SELECT {$mcc_select}
+    "SELECT {$mcc_select}, (SELECT `cityname` FROM `cities` WHERE `cityid` = `u`.`location`) AS `here_name`,
+            EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`
      FROM `users` AS `u`
      INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
      {$mcc_join}
@@ -162,6 +163,11 @@ if ($ir === null) {
     exit;
 }
 set_userdata_data_types($ir);
+$mcc_here = (string)$ir['here_name'];
+once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
+$mcc_staff = (int)$ir['on_staff'] === 1;
+once("on_staff_{$userid}", fn () => $mcc_staff);
+unset($ir['here_name'], $ir['on_staff'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0) {
     $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     session_unset();

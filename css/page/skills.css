@@ -1,0 +1,83 @@
+@charset "ISO-8859-1";
+/* The skill tree: three underground lines with a station for each skill, and one card for the station you are looking at. */
+.l-shadow{--l:#8F9FE0}.l-muscle{--l:#E07A5F}.l-money{--l:#58B98A}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sk-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 32px;margin:0 0 18px}
+.page .sk-points{margin:0;font:900 22px/1 var(--disp)}
+.sk-points b{font-size:54px;line-height:.85;color:var(--acc3);margin-right:4px}
+.sk-points small{display:block;margin-top:8px;font:400 14px var(--body);color:var(--mute)}
+.sk-sum{max-width:420px}
+.sk-sum summary,.sk-reset summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;color:var(--acc3);font-weight:600}
+.sk-sum summary::before,.sk-reset summary::before{content:"+";font:900 20px var(--disp);width:12px}
+.sk-sum[open] summary::before,.sk-reset[open] summary::before{content:"\2212"}
+.sk-sum ul{list-style:none;margin:0;padding:0 0 6px;columns:2;column-gap:24px;font-size:14px}
+.sk-sum li{break-inside:avoid;padding:2px 0}
+.sk-tabs{display:none}
+.sk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 288px;align-items:start}
+.sk-line{padding:0 6px}
+.sk-line+.sk-line{border-left:1px solid var(--line)}
+.sk-line header{display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;align-items:center;padding:0 6px;color:var(--l)}
+.page .sk-line h4{margin:0;font-size:26px;color:var(--ink)}
+.sk-have{font:900 18px var(--disp);color:var(--mute)}
+.page .sk-line header p{grid-column:1/-1;margin:4px 0 0;min-height:40px;font-size:13.5px;line-height:1.4;color:var(--mute)}
+.sk-map{--h:114px;position:relative;height:calc(var(--h)*5);margin-top:8px}
+.sk-map>svg{position:absolute;inset:0;width:100%;height:100%}
+/* a station's circle is centred 32px below the top of its row; the drawing puts it at the middle of 100 units */
+.sk-map>svg{top:calc(32px - var(--h)/2)}
+.track{fill:none;stroke:#34343A;stroke-width:7;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.track.lit{stroke:var(--l)}
+.sk-stop{position:absolute;left:var(--x);top:calc(var(--h)*var(--row));width:88px;margin-left:-44px;display:grid;justify-items:center;text-align:center;color:var(--ink)!important;text-decoration:none}
+.sk-stop i{display:grid;place-items:center;width:52px;height:52px;margin-top:6px;border-radius:50%;background:var(--card);border:4px solid #4A4A51;color:var(--mute);transition:transform .12s}
+.sk-stop b{margin-top:5px;padding:0 3px;font:600 13px/1.15 var(--body);background:var(--card)}
+.sk-stop small{padding:0 5px;font:900 14px/1.25 var(--disp);color:var(--mute);background:var(--card)}
+.sk-stop.has i{border-color:var(--l);color:var(--ink)}
+.sk-stop.has small{color:var(--ink)}
+.sk-stop.is-ready i{border-color:var(--acc);color:var(--acc3)}
+.sk-stop.is-full i{background:var(--l);border-color:var(--l);color:#111114}
+.sk-stop.is-shut b{color:var(--mute);font-weight:500}
+.sk-stop.is-shut i{border-style:dashed}
+.sk-stop:hover i{transform:scale(1.07)}
+.sk-stop[aria-current] i{outline:3px solid var(--ink);outline-offset:3px}
+.sk-stop:focus-visible{outline-offset:4px;border-radius:var(--r2)}
+.sk-side{position:sticky;top:16px;margin-left:18px}
+.sk-card{padding:18px;border-radius:var(--r);background:var(--card2);border:1px solid var(--line2)}
+.sk-card header{display:flex;align-items:center;gap:10px;color:var(--l)}
+.page .sk-card h4{margin:0;font-size:28px;color:var(--ink)}
+.page .sk-text{margin:10px 0 14px;color:#CFCABD}
+.sk-ranks{list-style:none;margin:0 0 16px;padding:0}
+.sk-ranks li{display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:9px 0;border-top:1px solid var(--line2);font-size:14.5px;color:var(--mute)}
+.sk-ranks b{font:900 18px/1 var(--disp)}
+.sk-ranks em{display:flex;gap:4px;align-items:center;align-self:start;font-style:normal;font-size:13px}
+.sk-ranks .got{color:var(--ink)}.sk-ranks .got em{color:var(--l)}
+.sk-ranks .next{color:var(--ink)}.sk-ranks .next em{color:var(--acc3);font-weight:600}
+.sk-card button{width:100%}
+.page .sk-why{display:flex;gap:8px;margin:0;color:var(--mute)}
+.sk-why .ic{flex:none;margin-top:2px}
+.sk-reset{margin-top:26px;padding-top:8px;border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:no-preference){.swapped .sk-stop[aria-current].has i{animation:pop .34s cubic-bezier(.2,.9,.25,1.4)}}
+@media (max-width:1180px){
+  .sk{display:block}
+  .sk-tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 14px;border-bottom:1px solid var(--line)}
+  .sk-tabs a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;color:var(--mute)!important;font-weight:600;border-bottom:3px solid transparent}
+  .sk-tabs a[aria-current]{color:var(--ink)!important;border-color:var(--acc)}
+  .sk-line{border:0!important;max-width:420px;margin:0 auto}
+  .sk[data-line=shadow] .sk-line:not(.l-shadow),.sk[data-line=muscle] .sk-line:not(.l-muscle),.sk[data-line=money] .sk-line:not(.l-money){display:none}
+  .page .sk-line header p{min-height:0}
+  .sk-map{--h:104px}
+  .sk-stop{width:118px;margin-left:-59px}
+  .sk-side{position:static;margin:14px 0 0}
+}
+@media (max-width:900px){
+  /* the card stays in view above the tab bar while you look round the map */
+  .page:has(.sk){overflow:visible}          /* a box that scrolls would hold the card inside itself */
+  .sk-side{position:sticky;bottom:66px;z-index:3;margin:14px -6px 0}
+  .sk-card{padding:12px 14px;box-shadow:0 -14px 24px -10px #000}
+  .page .sk-card h4{font-size:23px}
+  .page .sk-text{margin:4px 0 6px;font-size:14px;line-height:1.4}
+  .sk-ranks{margin-bottom:10px}
+  .sk-ranks li{padding:5px 0}
+  .sk-ranks li:not(.next):not(:only-child){display:none}
+  .sk-ranks:not(:has(.next)) li:last-child{display:grid}
+  .sk-card button.big{min-height:46px;font-size:20px}
+  .sk-sum ul{columns:1}
+}

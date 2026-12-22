@@ -1,1934 +1,541 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes v2 by Dabomstew & ColdBlooded
- * 
- * Repository: https://github.com/davemacaulay/mccodesv2
- * License: MIT License
+ * MCCodes engine v4: your gang. What the gang can do is in engine/mods/Gang.php; this page shows it and takes the orders.
+ *
+ * The addresses are the ones v2 used (?action=members, ?action=staff&act2=vault), so old links still open the right
+ * room, and each form posts to the address v2's form did.
  */
-
-global $db, $ir, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
 
-/**
- * @param $goBackTo
- * @return void
- */
-function csrf_error($goBackTo): void
+/** Every order: its key (action, or act2 in the staff room) => [address, token id, who may give it, what carries it out]. */
+const YG_ORDERS = [
+    'donate2' => ['action=donate2', 'yourgang_donate', 'member', 'yg_do_donate'],
+    'leave' => ['action=leave', 'yourgang_leave', 'member', 'yg_do_leave'],
+    'kick' => ['action=kick', 'yourgang_kickuser', 'staff', 'yg_do_kick'],
+    'apps' => ['action=staff&act2=apps', 'yourgang_staff_apps', 'staff', 'yg_do_apps'],
+    'vault' => ['action=staff&act2=vault', 'yourgang_staff_vault', 'staff', 'yg_do_pay'],
+    'masspayment' => ['action=staff&act2=masspayment', 'yourgang_staff_masspayment', 'staff', 'yg_do_pay_all'],
+    'upgrade' => ['action=staff&act2=upgrade', 'yourgang_staff_capacity', 'staff', 'yg_do_room'],
+    'vicepres' => ['action=staff&act2=vicepres', 'gang_staff_vicepres', 'staff', 'yg_do_vice'],
+    'crimes' => ['action=staff&act2=crimes', 'yourgang_staff_orgcrimes', 'staff', 'yg_do_job'],
+    'pres' => ['action=staff&act2=pres', 'yourgang_staff_president', 'president', 'yg_do_president'],
+    'declare' => ['action=staff&act2=declare', 'yourgang_staff_declare', 'president', 'yg_do_declare'],
+    'surrender' => ['action=staff&act2=surrender', 'yourgang_staff_surrender', 'president', 'yg_do_surrender'],
+    'viewsurrenders' => ['action=staff&act2=viewsurrenders', 'yourgang_staff_acceptsurrender', 'president', 'yg_do_answer'],
+    'massmailer' => ['action=staff&act2=massmailer', 'yourgang_staff_massmailer', 'president', 'yg_do_letter'],
+    'desc' => ['action=staff&act2=desc', 'yourgang_staff_desc', 'president', 'yg_do_desc'],
+    'ament' => ['action=staff&act2=ament', 'yourgang_staff_ament', 'president', 'yg_do_ament'],
+    'name' => ['action=staff&act2=name', 'yourgang_staff_name', 'president', 'yg_do_name'],
+    'tag' => ['action=staff&act2=tag', 'yourgang_staff_tag', 'president', 'yg_do_tag'],
+    'disband' => ['action=staff&act2=disband', 'yourgang_staff_disband', 'president', 'yg_do_disband'],
+];
+/** Which room each address opens. */
+const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
+    'warview' => 'war', 'declare' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log',
+    'staff' => 'run', 'idx' => 'run', 'vicepres' => 'run', 'pres' => 'run', 'massmailer' => 'run', 'desc' => 'run', 'ament' => 'run', 'name' => 'run', 'tag' => 'run', 'disband' => 'run'];
+
+$gang = gang_get((int)$ir['gang']);
+if ($gang === null) {
+    yg_none();
+}
+$key = in_str('action', 32, '', $_GET);
+if ($key === 'staff') {
+    $key = in_str('act2', 32, 'idx', $_GET);
+    $key = in_array($key, ['summary', 'members', 'kick', 'leave', 'donate', 'donate2', 'warview', 'log', 'atklogs', 'staff'], true) ? 'idx' : $key;
+}
+if ($key === 'forums') {
+    $forum = gang_forum($gang);
+    ob_end_clean();
+    header("Location: forums.php?viewforum={$forum}");
+    exit;
+}
+
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset(YG_ORDERS[$key])) {
+    [, $token, $need, $do] = YG_ORDERS[$key];
+    if (!gang_may(gang_role($gang, $userid), $need)) {
+        $said = play_outcome('info', 'Not your call', $need === 'president' ? 'Only the president gives that order.' : 'Only the president and the vice-president give that order.');
+    } elseif (!verify_csrf_code($token, in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } else {
+        $said = $do((int)$gang['gangID'], $userid);
+        $gang = gang_get((int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$userid], 0));      // as it is now
+    }
+    if ($gang === null) {
+        echo $said;
+        yg_none(true);
+    }
+}
+
+$room = YG_ROOMS[$key] ?? 'home';
+$role = gang_role($gang, $userid);
+if ($role === 'member' && $said === '' && isset(YG_ORDERS[$key]) && YG_ORDERS[$key][2] !== 'member' || $room === 'run' && $role === 'member') {
+    $said = $said ?: play_outcome('info', 'That door is locked', 'The back room is for the president and the vice-president.');
+    $room = $room === 'run' ? 'home' : $room;
+}
+$wars = gang_wars((int)$gang['gangID']);
+$members = gang_members((int)$gang['gangID']);
+$waiting = gang_may($role, 'staff') ? (int)$db->value('SELECT COUNT(*) FROM `applications` WHERE `appGANG` = ?', [(int)$gang['gangID']], 0) : 0;
+
+echo "<div class='yg'>" . yg_head($gang, $role, $members) . yg_tabs($room, $role, $wars, $waiting) . $said;
+match ($room) {
+    'members' => yg_members($gang, $role, $members, $waiting, $key),
+    'vault' => yg_vault($gang, $role, $members),
+    'war' => yg_war($gang, $role, $wars),
+    'jobs' => yg_jobs($gang, $role, count($members)),
+    'log' => yg_log($gang, $key),
+    'run' => yg_run($gang, $role, $members),
+    default => yg_home($gang, $members, $wars),
+};
+echo '</div>';
+$h->endpage();
+
+/* ---- the frame ---- */
+
+/** The page for a player with no gang: how to get into one. */
+function yg_none(bool $just_left = false): never
 {
     global $h;
-    echo '<h3>Error</h3><hr />
-    Your action has been blocked for your security.<br />
-    Please make gang actions quickly after you open the form
-    	- do not leave it open in tabs.<br />
-    &gt; <a href="yourgang.php?action=' . $goBackTo . '">Try Again</a>';
+    echo "<section class='stop yg-none'>" . ui_icon('users', 44) . '<h3>' . ($just_left ? 'On your own again' : 'You are not in a gang') . "</h3><p>A gang shares a vault, pulls bigger jobs and holds cities. Ask to join one, or start your own.</p>
+<p class='yg-row'><a class='btn' href='gangcentral.php'>Find a gang</a><a class='btn ghost' href='creategang.php'>Start one</a></p></section>";
     $h->endpage();
     exit;
 }
 
-/**
- * @param $formid
- * @param $goBackTo
- * @return void
- */
-function csrf_stdverify($formid, $goBackTo): void
+/** A form for one of the orders in YG_ORDERS. Several forms for the same order share one token. */
+function yg_form(string $order, string $inner, array $hidden = [], string $class = ''): string
 {
-    if (!isset($_POST['verf'])
-            || !verify_csrf_code($formid, stripslashes($_POST['verf'])))
-    {
-        csrf_error($goBackTo);
-    }
+    static $tokens = [];
+    [$address, $id] = YG_ORDERS[$order];
+    $tokens[$id] ??= request_csrf_code($id);
+    return play_form('yourgang.php?' . $address, $id, $inner, $hidden, $class, $tokens[$id]);
 }
 
-if (!$ir['gang'])
+/** What to say about an order: the reason if it was refused, or what happened. */
+function yg_said(array $r, string $title, string $html, string $tone = 'win', array $gains = []): string
 {
-    echo "You're not in a gang.";
-}
-else
-{
-    $gq =
-            $db->query(
-                    "SELECT `g`.*, `oc`.*
-                     FROM `gangs` AS `g`
-                     LEFT JOIN `orgcrimes` AS `oc`
-                     ON `g`.`gangCRIME` = `oc`.`ocID`
-                     WHERE `g`.`gangID` = {$ir['gang']}");
-    if ($db->num_rows($gq) == 0)
-    {
-        echo "Error: Your gang has been deleted.<br />
-        &gt; <a href='index.php'>Home</a>";
-        $h->endpage();
-        exit;
-    }
-    $gangdata = $db->fetch_row($gq);
-    $db->free_result($gq);
-    echo "
-	<h3><u>Your Gang - {$gangdata['gangNAME']}</u></h3>
-   	";
-    $wq =
-            $db->query(
-                    "SELECT COUNT(`warID`)
-                     FROM `gangwars`
-                     WHERE `warDECLARER` = {$ir['gang']}
-                     OR `warDECLARED` = {$ir['gang']}");
-    if ($db->fetch_single($wq) > 0)
-    {
-        echo "
-		<h3>
-			<a href='yourgang.php?action=warview'>
-			<span style='color: red;'>Your gang is currently in "
-                . $db->fetch_single($wq)
-                . ' war(s).</span>
-            </a>
-        </h3>
-   		';
-    }
-    $db->free_result($wq);
-    if (!isset($_GET['action']))
-    {
-        $_GET['action'] = '';
-    }
-    switch ($_GET['action'])
-    {
-    case 'summary':
-        gang_summary();
-        break;
-    case 'members':
-        gang_memberlist();
-        break;
-    case 'kick':
-        gang_staff_kick();
-        break;
-    case 'forums':
-        gang_forums();
-        break;
-    case 'donate':
-        gang_donate();
-        break;
-    case 'donate2':
-        gang_donate2();
-        break;
-    case 'warview':
-        gang_warview();
-        break;
-    case 'staff':
-        gang_staff();
-        break;
-    case 'leave':
-        gang_leave();
-        break;
-    case 'atklogs':
-        gang_atklogs();
-        break;
-    case 'crimes':
-        gang_crimes();
-        break;
-    default:
-        gang_index();
-        break;
-    }
+    return $r['ok'] ? play_outcome($tone, $title, $html, $gains) : play_outcome('info', 'No deal', e($r['why']));
 }
 
-/**
- * @return void
- */
-function gang_index(): void
+function yg_head(array $g, string $role, array $members): string
 {
-    global $db, $ir, $userid, $gangdata;
-    echo "
-    <table cellspacing=1 class='table'>
-    		<tr>
-    			<td><a href='yourgang.php?action=summary'>Summary</a></td>
-    			<td><a href='yourgang.php?action=donate'>Donate</a></td>
-    		</tr>
-    		<tr>
-    			<td><a href='yourgang.php?action=members'>Members</a></td>
-    			<td><a href='yourgang.php?action=crimes'>Crimes</a></td>
-    		</tr>
-    		<tr>
-    			<td><a href='yourgang.php?action=forums'>Forums</a></td>
-    			<td><a href='yourgang.php?action=leave'>Leave</a></td>
-    		</tr>
-    		<tr>
-    			<td><a href='yourgang.php?action=atklogs'>Attack Logs</a></td>
-    			<td>
-       ";
-    if ($gangdata['gangPRESIDENT'] == $userid
-            || $gangdata['gangVICEPRES'] == $userid)
-    {
-        echo "<a href='yourgang.php?action=staff&amp;act2=idx'>Staff Room</a>";
-    }
-    else
-    {
-        echo '&nbsp;';
-    }
-    echo "
-				</td>
-			</tr>
-	</table>
-	<br />
-	<table cellspacing='1' class='table'>
-		<tr>
-			<td align='center' class='h'>Gang Announcement</td>
-		</tr>
-		<tr>
-			<td bgcolor='#DDDDDD'>{$gangdata['gangAMENT']}</td>
-		</tr>
-	</table>
-	<br />
-	<b>Last 10 Gang Events</b>
-	<br />
-   	";
-    $q =
-            $db->query(
-                    "SELECT `gevTIME`, `gevTEXT`
-                     FROM `gangevents`
-                     WHERE `gevGANG` = {$ir['gang']}
-                     ORDER BY `gevTIME` DESC
-                     LIMIT 10");
-    echo "
-	<table width='75%' cellspacing='1' class='table'>
-		<tr>
-			<th>Time</th>
-			<th>Event</th>
-		</tr>
-   	";
-    while ($r = $db->fetch_row($q))
-    {
-        echo '
-		<tr>
-			<td>' . date('F j Y, g:i:s a', (int)$r['gevTIME'])
-                . "</td>
-			<td>{$r['gevTEXT']}</td>
-		</tr>
-   		";
-    }
-    $db->free_result($q);
-    echo '</table>';
+    $name = gang_plain($g['gangNAME']);
+    $tag = gang_plain($g['gangPREF']);
+    $here = count(array_filter($members, 'yg_is_here'));
+    return "<header class='yg-head'>" . gang_crest((int)$g['gangID'], $name, $tag, 84) . '<div><h3>' . e($name) . ($tag !== '' ? " <span class='yg-tag'>" . e($tag) . '</span>' : '') . "</h3>
+<p class='yg-you'>You are " . ['president' => 'the president', 'vice' => 'the vice-president', 'member' => 'a member'][$role] . ". {$here} of " . count($members) . " here now.</p>
+<dl class='facts'><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
+        . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></header>';
 }
 
-/**
- * @return void
- */
-function gang_summary(): void
+function yg_tabs(string $room, string $role, array $wars, int $waiting): string
 {
-    global $db, $gangdata;
-    echo '
-    <b>General</b>
-    <br />
-       ';
-    $pq =
-            $db->query(
-                    "SELECT `username`
-                     FROM `users`
-                     WHERE `userid` = {$gangdata['gangPRESIDENT']}");
-    if ($db->num_rows($pq) > 0)
-    {
-        $ldrnm = $db->fetch_single($pq);
-        echo "President:
-        	<a href='viewuser.php?u={$gangdata['gangPRESIDENT']}'>
-        	{$ldrnm}
-        	</a><br />";
+    $offers = count(array_filter($wars, fn (array $w): bool => $w['offered'] !== null));
+    $tabs = ['home' => ['yourgang.php', 'Home', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
+        'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && $role === 'president' ? 'offer' : (string)(count($wars) ?: '')], 'jobs' => ['yourgang.php?action=crimes', 'Jobs', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
+    if ($role !== 'member') {
+        $tabs['run'] = ['yourgang.php?action=staff', 'Back room', ''];
     }
-    else
-    {
-        echo 'President: None<br />';
+    $out = "<nav class='tabs' aria-label='Gang'>";
+    foreach ($tabs as $key => [$href, $label, $note]) {
+        $out .= "<a href='{$href}'" . ($key === $room ? " class='on' aria-current='page'" : '') . ">{$label}" . ($note !== '' ? " <span class='tag'>{$note}</span>" : '') . '</a>';
     }
-    $db->free_result($pq);
-    $vpq =
-            $db->query(
-                    "SELECT `username`
-                     FROM `users`
-                     WHERE `userid` = {$gangdata['gangVICEPRES']}");
-    if ($db->num_rows($vpq) > 0)
-    {
-        $vldrnm = $db->fetch_single($vpq);
-        echo "Vice-President:
-        	<a href='viewuser.php?u={$gangdata['gangVICEPRES']}'>
-        	{$vldrnm}
-        	</a><br />";
-    }
-    else
-    {
-        echo 'Vice-President: None<br />';
-    }
-    $db->free_result($vpq);
-    $cnt =
-            $db->query(
-                    "SELECT COUNT(`userid`)
-                     FROM `users`
-                     WHERE `gang` = {$gangdata['gangID']}");
-    echo '
-    Members: ' . $db->fetch_single($cnt)
-            . "
-    <br />
-    Capacity: {$gangdata['gangCAPACITY']}
-    <br />
-    Respect Level: {$gangdata['gangRESPECT']}
-    <hr />
-    <b>Financial:</b>
-    <br />
-    Money in vault: " . money_formatter((int)$gangdata['gangMONEY'])
-            . "
-    <br />
-    Crystals in vault: {$gangdata['gangCRYSTALS']}
-       ";
+    return $out . "<a href='yourgang.php?action=forums'>Forum</a></nav>";
 }
 
-/**
- * @return void
- */
-function gang_memberlist(): void
-{
-    global $db, $userid, $gangdata;
-    echo "
-    <table cellspacing='1' class='table'>
-    		<tr>
-    			<th>User</th>
-    			<th>Level</th>
-    			<th>Days In Gang</th>
-    			<th>&nbsp;</th>
-    		</tr>
-       ";
-    $q =
-            $db->query(
-                    "SELECT `userid`, `username`, `daysingang`, `level`
-                     FROM `users`
-                     WHERE `gang` = {$gangdata['gangID']}
-                     ORDER BY `daysingang` DESC, `level` DESC");
-    $csrf = request_csrf_html('yourgang_kickuser');
-    while ($r = $db->fetch_row($q))
-    {
-        echo "
-		<tr>
-        	<td><a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a></td>
-        	<td>{$r['level']}</td>
-        	<td>{$r['daysingang']}</td>
-        	<td>
-           ";
-        if ($gangdata['gangPRESIDENT'] == $userid
-                || $gangdata['gangVICEPRES'] == $userid)
-        {
-            echo "
-            <form action='yourgang.php?action=kick' method='post'>
-            	<input type='hidden' name='ID' value='{$r['userid']}' />
-            	{$csrf}
-            	<input type='submit' value='Kick' />
-            </form>";
-        }
-        else
-        {
-            echo '&nbsp;';
-        }
-        echo '
-			</td>
-		</tr>
-   		';
-    }
-    $db->free_result($q);
-    echo "
-	</table>
-	<br />
-	&gt; <a href='yourgang.php'>Go Back</a>
-   	";
-}
+/* ---- the rooms ---- */
 
-/**
- * @return void
- */
-function gang_staff_kick(): void
+function yg_home(array $g, array $members, array $wars): void
 {
-    global $db, $ir, $userid, $gangdata;
-    if ($gangdata['gangPRESIDENT'] == $userid
-            || $gangdata['gangVICEPRES'] == $userid)
-    {
-        csrf_stdverify('yourgang_kickuser', 'members');
-        $_POST['ID'] =
-                (isset($_POST['ID']) && is_numeric($_POST['ID']))
-                        ? abs(intval($_POST['ID'])) : 0;
-        $who = $_POST['ID'];
-        if ($who == $gangdata['gangPRESIDENT'])
-        {
-            echo 'The gang president cannot be kicked.';
-        } elseif ($who == $userid) {
-            echo 'You cannot kick yourself. If you wish to leave,
-            transfer your powers to someone else and then leave like normal.';
-        } else {
-            $q =
-                $db->query(
-                    "SELECT `username`
-                             FROM `users`
-                             WHERE `userid` = $who
-                             AND `gang` = {$gangdata['gangID']}");
-            if ($db->num_rows($q) > 0) {
-                $kdata = $db->fetch_row($q);
-                $db->query(
-                    "UPDATE `users`
-                         SET `gang` = 0, `daysingang` = 0
-                         WHERE `userid` = $who");
-                $d_username =
-                    htmlentities($kdata['username'], ENT_QUOTES,
-                        'ISO-8859-1');
-                $d_oname    =
-                    htmlentities($ir['username'], ENT_QUOTES, 'ISO-8859-1');
-                echo "<b>{$d_username}</b> was kicked from the Gang.";
-                $their_event =
-                    "You were kicked out of {$gangdata['gangNAME']} by "
-                    . "<a href='viewuser.php?u={$userid}'>"
-                    . $d_oname . '</a>';
-                event_add($who, $their_event);
-                $gang_event =
-                    $db->escape(
-                        "<a href='viewuser.php?u={$who}'>"
-                        . $d_username
-                        . '</a> was kicked out of the gang by '
-                        . "<a href='viewuser.php?u={$userid}'>"
-                        . $d_oname . '</a>');
-                $db->query(
-                    "INSERT INTO `gangevents`
-                         VALUES(NULL, {$gangdata['gangID']}, " . time()
-                    . ", '{$gang_event}');");
-            } else {
-                echo 'Trying to kick non-existent user';
-            }
-            $db->free_result($q);
+    $gid = (int)$g['gangID'];
+    $words = gang_text($g['gangAMENT']);
+    echo "<div class='yg-home'><div><section class='yg-note'><h4>On the wall</h4><p>" . ($words !== '' ? $words : "<span class='quiet'>Nobody has pinned anything up.</span>") . '</p></section>
+<h4>Lately</h4>' . yg_events(gang_events($gid, 10)) . "<p><a href='yourgang.php?action=log'>The whole log</a></p></div><aside><h4>In charge</h4><ul class='yg-boss'>";
+    $by_id = array_column($members, null, 'userid');
+    foreach (['gangPRESIDENT' => 'President', 'gangVICEPRES' => 'Vice-president'] as $column => $word) {
+        $who = $column === 'gangVICEPRES' && (int)$g[$column] === (int)$g['gangPRESIDENT'] ? null : ($by_id[(int)$g[$column]] ?? null);
+        echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
+    }
+    echo '</ul><h4>War</h4>';
+    foreach (array_slice($wars, 0, 4) as $w) {
+        echo "<p class='yg-line'>" . gang_crest((int)$w['them']['gangID'], gang_plain($w['them']['gangNAME']), '', 28) . '<span>With ' . gang_link($w['them']) . '</span></p>';
+    }
+    echo $wars ? "<p><a href='yourgang.php?action=warview'>The war room</a></p>" : "<p class='quiet'>None. Enjoy it.</p>";
+    echo '<h4>The next job</h4>' . ((int)$g['gangCRIME'] > 0 && $g['ocNAME'] !== null ? yg_planning($g) : "<p class='quiet'>Nothing planned.</p>");
+    $held = [];
+    foreach (turf_standings() as $id => $c) {
+        if (($c['holder']['gang'] ?? 0) === $gid) {
+            $held[] = e($c['name']);
         }
     }
-    else
-    {
-        echo 'You do not have permission to perform this action.';
-    }
+    echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
 }
 
-/**
- * @return void
- */
-function gang_forums(): void
+function yg_is_here(array $m): bool
 {
-    global $db, $ir, $gangdata, $domain;
-    $q =
-            $db->query(
-                    "SELECT `ff_id`, `ff_name`
-                     FROM `forum_forums`
-                     WHERE `ff_auth` = 'gang'
-                     AND `ff_owner` = {$ir['gang']}");
-    if ($db->num_rows($q) == 0)
-    {
-        $gangdata['gangNAME'] = $db->escape($gangdata['gangNAME']);
-        $db->query(
-                "INSERT INTO `forum_forums`
-                 VALUES(NULL, '{$gangdata['gangNAME']}', '', 0, 0, 0, 0, 'N/A',
-                 0, 'N/A', 'gang', {$ir['gang']})");
-        $r = [];
-        $r['ff_id'] = $db->insert_id();
+    return (int)$m['laston'] >= time() - 900;
+}
+
+function yg_seen(int $laston): string
+{
+    if ($laston >= time() - 900) {
+        return "<span class='yg-seen on'>Here now</span>";
     }
-    else
-    {
-        $r = $db->fetch_row($q);
-        if ($r['ff_name'] != $gangdata['gangNAME'])
-        {
-            $gangdata['gangNAME'] = $db->escape($gangdata['gangNAME']);
-            $db->query(
-                    "UPDATE `forum_forums`
-                     SET `ff_name` = '{$gangdata['gangNAME']}'
-                     WHERE `ff_id` = {$r['ff_id']}");
+    return "<span class='yg-seen'>" . ($laston > 0 ? 'Seen ' . notify_ago($laston) . ' ago' : 'Never seen') . '</span>';
+}
+
+function yg_members(array $g, string $role, array $members, int $waiting, string $key): void
+{
+    $staff = gang_may($role, 'staff');
+    if ($staff && ($waiting > 0 || $key === 'apps')) {
+        echo '<h4>Asking to join</h4>' . yg_applications($g, count($members));
+    }
+    echo "<ul class='yg-people'>";
+    foreach ($members as $m) {
+        $id = (int)$m['userid'];
+        $their = gang_role($g, $id);
+        $where = (int)$m['hospital'] > 0 ? 'in hospital' : ((int)$m['jail'] > 0 ? 'in jail' : 'in ' . e($m['cityname'] ?? 'the city'));
+        $days = (int)$m['daysingang'];
+        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $m['username']) . '</b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : '')
+            . "<small>Level {$m['level']}, {$where}. " . ($days === 0 ? 'Joined today.' : ($days === 1 ? '1 day' : "{$days} days") . ' in the gang.') . '</small></div>' . yg_seen((int)$m['laston']);
+        if ($staff && $their !== 'president' && $id !== (int)$GLOBALS['userid']) {
+            echo "<details class='yg-kick'><summary>Kick</summary>" . yg_form('kick', '<button class="danger">Throw ' . e($m['username']) . ' out</button>', ['ID' => $id]) . '</details>';
         }
+        echo '</li>';
     }
-    $db->free_result($q);
-    ob_get_clean();
-    $forum_url = "https://{$domain}/forums.php?viewforum={$r['ff_id']}";
-    header("Location: {$forum_url}");
-    exit;
+    echo '</ul>';
+    echo $role === 'member'
+        ? "<details class='yg-leave' id='yg-leave'" . ($key === 'leave' ? ' open' : '') . '><summary>Leave the gang</summary><p>You lose your place and your days in the gang. What you put in the vault stays there.</p>' . yg_form('leave', "<button class='danger' name='submit' value='Yes, leave!'>Leave for good</button>") . '</details>'
+        : ($key === 'leave' ? "<p class='quiet'>You hold office, so you cannot walk out. Hand it over in the <a href='yourgang.php?action=staff'>back room</a> first.</p>" : '');
 }
 
-/**
- * @return void
- */
-function gang_donate(): void
+function yg_applications(array $g, int $count): string
 {
-    global $ir;
-    $csrf = request_csrf_html('yourgang_donate');
-    echo '
-    <b>Enter the amounts you wish to donate.</b>
-    <br />
-    You have ' . money_formatter($ir['money'])
-            . " money and {$ir['crystals']} crystals.
-    <br />
-    <form action='yourgang.php?action=donate2' method='post'>
-    	<table height='300' cellspacing='1' class='table'>
-    		<tr>
-    			<td>
-    				<b>Money:</b><br />
-    				<input type='text' name='money' value='0' />
-    			</td>
-    			<td>
-    				<b>Crystals:</b><br />
-    				<input type='text' name='crystals' value='0' />
-    			</td>
-    		</tr>
-    		<tr>
-    			<td colspan='2' align='center'>
-    			    {$csrf}
-    				<input type='submit' value='Donate' />
-    			</td>
-    		</tr>
-    	</table>
-    </form>
-       ";
+    $out = '';
+    foreach (gang_applications((int)$g['gangID']) as $a) {
+        $id = (int)$a['userid'];
+        $taken = (int)$a['gang'] !== 0;
+        $buttons = ($taken ? '' : "<button name='what' value='accept'" . ($count >= (int)$g['gangCAPACITY'] ? ' disabled' : '') . '>Let them in</button>') . "<button class='ghost' name='what' value='decline'>Turn away</button>";
+        $out .= '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $a['username']) . "</b><small>Level {$a['level']}, " . money_formatter((int)$a['money']) . ' in hand. ' . ($taken ? 'Has joined another gang since.' : '') . "</small>
+<blockquote>" . (gang_text($a['appTEXT']) ?: "<span class='quiet'>Gave no reason.</span>") . '</blockquote></div>' . yg_form('apps', $buttons, ['app' => (int)$a['appID']], 'yg-row') . '</li>';
+    }
+    $full = $count >= (int)$g['gangCAPACITY'] ? "<p>The gang is full. <a href='yourgang.php?action=staff&amp;act2=upgrade'>Buy more room</a> before you let anybody in.</p>" : '';
+    return $out !== '' ? $full . "<ul class='yg-people yg-asking'>{$out}</ul>" : "<p class='quiet'>Nobody is waiting for an answer.</p>";
 }
 
-/**
- * @return void
- */
-function gang_donate2(): void
+function yg_vault(array $g, string $role, array $members): void
 {
-    global $db, $ir, $userid, $gangdata, $h;
-    csrf_stdverify('yourgang_donate', 'donate');
-    $_POST['money'] =
-            (isset($_POST['money']) && is_numeric($_POST['money']))
-                    ? abs(intval($_POST['money'])) : 0;
-    $_POST['crystals'] =
-            (isset($_POST['crystals']) && is_numeric($_POST['crystals']))
-                    ? abs(intval($_POST['crystals'])) : 0;
-    if (empty($_POST['money']) && empty($_POST['crystals']))
-    {
-        echo 'Invalid amount, please go back and try again.<br />
-        &gt; <a href="yourgang.php?action=donate">Back</a>';
-        $h->endpage();
-        exit;
+    global $db, $userid;
+    $me = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ?', [$userid]);
+    $sum = fn (string $id): string => "<label for='{$id}-m'>Money</label><input type='text' inputmode='numeric' id='{$id}-m' name='money' placeholder='0' autocomplete='off' />
+<label for='{$id}-c'>Crystals</label><input type='text' inputmode='numeric' id='{$id}-c' name='crystals' placeholder='0' autocomplete='off' />";
+    echo "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " crystals behind the door</span></p></div>
+<section><h4>Put something in</h4><p>You carry " . money_formatter((int)$me['money']) . ' and ' . number_format((int)$me['crystals']) . ' crystals. What goes in belongs to the gang.</p>' . yg_form('donate2', $sum('give') . '<button>Donate</button>', [], 'yg-fields') . '</section>';
+    if ($role !== 'member') {
+        $list = '';
+        foreach ($members as $m) {
+            $list .= "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
+        }
+        $n = count($members);
+        echo '<section><h4>Pay a member</h4>' . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button class="ghost">Pay them</button>', [], 'yg-fields') . "</section>
+<section><h4>Pay everybody</h4><p>The same to each of the {$n}, you included. If the vault cannot cover all of them, nobody is paid.</p>"
+            . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button class='ghost'>Pay all {$n}</button>", [], 'yg-fields') . "</section>
+<section><h4>More room</h4><p>The gang holds {$g['gangCAPACITY']}. Each extra place costs " . money_formatter(MCC_GANG_ROOM_PRICE) . ' from the vault.</p>'
+            . yg_form('upgrade', "<label for='room-n'>Places</label><input type='number' id='room-n' name='membs' value='1' min='1' max='" . MCC_GANG_ROOM_AT_ONCE . "' /><button class='ghost'>Buy room</button>", [], 'yg-fields') . '</section>';
     }
-    // engine v3: the donation leaves the player in one statement that refuses if either amount is not there, and
-    // reaches the vault only if it left
-    $donated = $db->attempt(function () use ($db, $userid, $gangdata) {
-        return $db->exec('UPDATE `users` SET `money` = `money` - ?, `crystals` = `crystals` - ? WHERE `userid` = ? AND `money` >= ? AND `crystals` >= ? AND `gang` = ?',
-                [$_POST['money'], $_POST['crystals'], $userid, $_POST['money'], $_POST['crystals'], (int) $gangdata['gangID']]) === 1
-            && vault_give((int) $gangdata['gangID'], $_POST['money'], $_POST['crystals']);
-    });
-    if (!$donated)
-    {
-        echo 'You can\'t donate more money or crystals than you have,
-        	please go back and try again.<br />
-        &gt; <a href="yourgang.php?action=donate">Back</a>';
+    echo '</div>';
+}
+
+function yg_vault_door(): string
+{
+    $spokes = '';
+    $bolts = '';
+    for ($i = 0; $i < 12; $i++) {
+        $a = $i * M_PI / 6;
+        $bolts .= sprintf("<circle cx='%.1f' cy='%.1f' r='2.6'/>", 60 + 45 * cos($a), 60 + 45 * sin($a));
+        $spokes .= $i % 4 === 0 ? sprintf("<path d='M60 60L%.1f %.1f'/>", 60 + 24 * cos($a + .5), 60 + 24 * sin($a + .5)) : '';
+    }
+    return "<svg viewBox='0 0 120 120' width='120' height='120' aria-hidden='true'><circle cx='60' cy='60' r='57' fill='#26262B' stroke='#3B3A3C' stroke-width='3'/><circle cx='60' cy='60' r='36' fill='#1B1B1F' stroke='#4A484A' stroke-width='2'/><g fill='#5C5956'>{$bolts}</g>
+<g stroke='#E3B53A' stroke-width='5' stroke-linecap='round'>{$spokes}</g><circle cx='60' cy='60' r='9' fill='#E3B53A'/></svg>";
+}
+
+function yg_war(array $g, string $role, array $wars): void
+{
+    $mine = (int)$g['gangRESPECT'];
+    echo $wars ? '<p class="lede">Every fight your people win against theirs takes respect from them and gives it to you. A gang with none left is finished.</p>' : '';
+    foreach ($wars as $w) {
+        $them = $w['them'];
+        $name = gang_plain($them['gangNAME']);
+        $theirs = (int)$them['gangRESPECT'];
+        $share = (int)round(100 * max(0, $mine) / max(1, max(0, $mine) + max(0, $theirs)));
+        echo "<section class='yg-battle'><div class='yg-sides'><span>" . gang_crest((int)$g['gangID'], gang_plain($g['gangNAME']), gang_plain($g['gangPREF']), 44) . '<b>' . number_format($mine) . '<small>your respect</small></b></span><h4>' . gang_link($them)
+            . '<small>' . ($w['ours'] ? 'You declared it' : 'They declared it') . ', ' . date('j M Y', $w['since']) . '</small></h4><span><b>' . number_format($theirs) . '<small>their respect</small></b>' . gang_crest((int)$them['gangID'], $name, '', 44) . "</span></div>
+<span class='bar' role='img' aria-label='You hold {$share}% of the respect in this war'><i style='--v:{$share}%'></i></span>";
+        if ($w['offered'] !== null) {
+            $words = gang_text($w['offered']['surMSG']);
+            echo "<p class='yg-offer'><b>They want to surrender.</b>" . ($words !== '' ? " &ldquo;{$words}&rdquo;" : '') . '</p>';
+            echo $role === 'president' ? yg_form('viewsurrenders', "<button name='what' value='accept'>Accept, and end the war</button><button class='ghost' name='what' value='refuse'>Fight on</button>", ['sur' => (int)$w['offered']['surID']], 'yg-row') : "<p class='quiet'>The president has to answer.</p>";
+        }
+        if ($w['sent'] !== null) {
+            echo "<p class='quiet'>You have offered to surrender. It is up to them.</p>";
+        } elseif ($role === 'president') {
+            echo "<details class='yg-give'><summary>Offer to surrender</summary>" . yg_form('surrender', "<label for='msg-{$w['id']}'>A word with it</label><input type='text' id='msg-{$w['id']}' name='msg' maxlength='200' /><button class='danger'>Offer to surrender</button>", ['war' => $w['id']], 'yg-fields') . '</details>';
+        }
+        echo '</section>';
+    }
+    if (!$wars) {
+        echo "<p class='yg-peace'>" . ui_icon('flag', 28) . '<span>You are at war with nobody.</span></p>';
+    }
+    if ($role === 'president') {
+        $list = '';
+        foreach (gang_rivals((int)$g['gangID']) as $r) {
+            $list .= "<option value='{$r['gangID']}'>" . e(gang_plain($r['gangNAME'])) . ' (' . number_format((int)$r['gangRESPECT']) . ' respect)</option>';
+        }
+        echo '<h4>Declare war</h4>' . ($list !== '' ? '<p>It lasts until one side surrenders and the other accepts, or one side has no respect left.</p>' . yg_form('declare', "<label for='war-on'>On</label><select id='war-on' name='gang'>{$list}</select><button class='danger'>Declare war</button>", [], 'yg-fields') : "<p class='quiet'>There is nobody left to declare it on.</p>");
+    }
+    echo "<p><a href='gangwars.php'>Every war in the city</a> &middot; <a href='yourgang.php?action=atklogs'>Your gang's fights</a></p>";
+}
+
+function yg_planning(array $g): string
+{
+    $left = (int)$g['gangCHOURS'];
+    $done = max(0, min(100, (int)round(100 * (MCC_GANG_JOB_HOURS - $left) / MCC_GANG_JOB_HOURS)));
+    return '<p><b>' . e(gang_plain($g['ocNAME'])) . '</b>, ' . ($left > 0 ? $left . ($left === 1 ? ' hour' : ' hours') . ' to go' : 'any minute now') . ".</p><span class='bar' role='img' aria-label='{$done}% planned'><i style='--v:{$done}%'></i></span>";
+}
+
+function yg_jobs(array $g, string $role, int $count): void
+{
+    $busy = (int)$g['gangCRIME'] > 0;
+    if ($busy && $g['ocNAME'] !== null) {
+        echo "<section class='yg-plan'>" . yg_planning($g) . '<p>When the time is up it goes one way or the other, and the take lands in the vault.</p></section>';
+    } elseif (!$busy) {
+        echo "<p class='lede'>Pick a job, spend " . MCC_GANG_JOB_HOURS . ' hours planning it, and hope. It comes off about half the time, and the take goes in the vault.</p>';
+    }
+    $rows = '';
+    $any = false;
+    foreach (gang_jobs() as $j) {
+        $can = $count >= (int)$j['ocUSERS'];
+        $any = $any || $can;
+        $line = '<b>' . e(gang_plain($j['ocNAME'])) . '</b><small>' . ($can ? "Takes {$j['ocUSERS']}" : "Takes {$j['ocUSERS']}, you have {$count}") . '</small><em>' . money_formatter((int)$j['ocMINMONEY']) . ' to ' . money_formatter((int)$j['ocMAXMONEY']) . '</em>';
+        $rows .= $role !== 'member' && !$busy ? "<li><label><input type='radio' name='crime' value='{$j['ocID']}' required" . ($can ? '' : ' disabled') . " /><span>{$line}</span></label></li>" : "<li><span>{$line}</span></li>";
+    }
+    if ($rows === '') {
+        echo "<p class='quiet'>Nobody in the city has a job that needs a gang right now.</p>";
+    } elseif ($role !== 'member' && !$busy) {
+        echo yg_form('crimes', "<ul class='yg-jobs'>{$rows}</ul>" . ($any ? '<button>Start planning</button>' : "<p class='quiet'>You need more people for any of these.</p>"));
     } else {
-        $my_name    = htmlentities($ir['username'], ENT_QUOTES, 'ISO-8859-1');
-        $gang_event =
-            $db->escape(
-                "<a href='viewuser.php?u={$userid}'>" . $my_name
-                . '</a>' . ' donated '
-                . money_formatter($_POST['money'])
-                . ' and/or '
-                . number_format($_POST['crystals'])
-                . ' crystals to the Gang.');
-        $db->query(
-            "INSERT INTO `gangevents`
-                 VALUES(NULL, {$gangdata['gangID']}, " . time()
-            . ", '{$gang_event}')");
-        echo 'You donated ' . money_formatter($_POST['money'])
-            . " and/or {$_POST['crystals']} crystals to the Gang.<br />
-              &gt; <a href='index.php'>Go Home</a>";
+        echo "<h4>Jobs going</h4><ul class='yg-jobs'>{$rows}</ul>" . ($role === 'member' && !$busy ? "<p class='quiet'>The president or the vice-president picks one.</p>" : '');
+    }
+    $past = gang_past_jobs((int)$g['gangID']);
+    if ($past) {
+        echo "<h4>Done before</h4><ul class='yg-log'>";
+        foreach ($past as $p) {
+            $won = $p['oclRESULT'] === 'success';
+            echo "<li><span><a href='oclog.php?ID={$p['oclID']}'>" . e(gang_plain($p['ocCRIMEN'])) . "</a> <span class='tag " . ($won ? 'good' : 'bad') . "'>" . ($won ? 'Made ' . money_formatter((int)$p['oclMONEY']) : 'Fell apart') . '</span></span><small>' . yg_when((int)$p['ocTIME']) . '</small></li>';
+        }
+        echo '</ul>';
     }
 }
 
-/**
- * @return void
- */
-function gang_leave(): void
+function yg_when(int $time): string
 {
-    global $db, $ir, $userid, $gangdata, $h;
-    if ($gangdata['gangPRESIDENT'] == $userid
-            || $gangdata['gangVICEPRES'] == $userid)
-    {
-        echo "You cannot leave while you are still president
-        	or vice-president of your gang.<br />
-        &gt; <a href='yourgang.php'>Back</a>";
-        $h->endpage();
-        exit;
-    }
-    if (isset($_POST['submit']) && $_POST['submit'] == 'Yes, leave!')
-    {
-        csrf_stdverify('yourgang_leave', 'leave');
-        $db->query(
-                "UPDATE `users`
-        		 SET `gang` = 0, `daysingang` = 0
-        		 WHERE `userid` = {$userid}");
-        $gang_event =
-                $db->escape(
-                        "<a href='viewuser.php?u={$userid}'>"
-                                . htmlentities($ir['username'], ENT_QUOTES,
-                                        'ISO-8859-1') . '</a> left the Gang.');
-        $db->query(
-                "INSERT INTO `gangevents`
-                                VALUES(NULL, {$ir['gang']}, " . time()
-                        . ", '{$gang_event}')");
-    } elseif (isset($_POST['submit']) && $_POST['submit'] == 'No, stay!') {
-        echo "You stayed in your gang.<br />
-        &gt; <a href='yourgang.php'>Go back</a>";
-    } else {
-        $csrf = request_csrf_html('yourgang_leave');
-        echo "Are you sure you wish to leave your gang?
-        <form action='yourgang.php?action=leave' method='post'>
-            {$csrf}
-        	<input type='submit' name='submit' value='Yes, leave!' />
-        	<br />
-        	<br />
-        	<input type='submit' name='submit' value='No, stay!'
-        	 onclick=\"window.location='yourgang.php';\" />
-        </form>";
-    }
+    $ago = $time < time() - 7 * 86400 ? date('j M Y', $time) : notify_ago($time);
+    return "<time datetime='" . date('c', $time) . "' title='" . date('j F Y, H:i', $time) . "'>{$ago}</time>";
 }
 
-/**
- * @return void
- */
-function gang_warview(): void
+function yg_events(array $events): string
 {
-    global $db, $ir, $gangdata;
-    $wq =
-            $db->query(
-                    "SELECT *
-                     FROM `gangwars`
-                     WHERE `warDECLARER` = {$ir['gang']}
-                     OR `warDECLARED` = {$ir['gang']}");
-    echo "<b>These are the wars your gang is in.</b><br />
-	<table width='75%' cellspacing='1' class='table'>
-		<tr>
-			<th>Time Started</th>
-			<th>Versus</th>
-			<th>Who Declared</th>
-		</tr>";
-    while ($r = $db->fetch_row($wq))
-    {
-        if ($gangdata['gangID'] == $r['warDECLARER'])
-        {
-            $w = 'You';
-            $f = 'warDECLARED';
-        }
-        else
-        {
-            $w = 'Them';
-            $f = 'warDECLARER';
-        }
-        $d = date('F j, Y, g:i:s a', (int)$r['warTIME']);
-        $ggq =
-                $db->query(
-                        'SELECT `gangID`, gangNAME`
-         				 FROM `gangs`
-         				 WHERE `gangID` = ' . $r[$f]);
-        $them = $db->fetch_row($ggq);
-        echo "<tr>
-        		<td>$d</td>
-        		<td>
-        			<a href='gangs.php?action=view&amp;ID={$them['gangID']}'>
-                    {$them['gangNAME']}
-                    </a>
-                </td>
-                <td>$w</td>
-              </tr>";
+    if (!$events) {
+        return "<p class='quiet'>Nothing has happened yet.</p>";
     }
-    echo '</table>';
+    $out = "<ul class='yg-log'>";
+    foreach ($events as $e) {
+        $out .= "<li><span>{$e['gevTEXT']}</span><small>" . yg_when((int)$e['gevTIME']) . '</small></li>';
+    }
+    return $out . '</ul>';
 }
 
-/**
- * @return void
- */
-function gang_atklogs(): void
+function yg_log(array $g, string $key): void
 {
-    global $db, $ir;
-    $atks =
-            $db->query(
-                    "SELECT `a`.*, `u1`.`username` AS `attackern`,
-                     `u1`.`gang` AS `attacker_gang`,
-                     `u2`.`username` AS `attackedn`,
-                     `u2`.`gang` AS `attacked_gang`
-                     FROM `attacklogs` AS `a`
-                     INNER JOIN `users` AS `u1`
-                     ON `a`.`attacker` = `u1`.`userid`
-                     INNER JOIN `users` AS `u2`
-                     ON `a`.`attacked` = `u2`.`userid`
-                     WHERE (`u1`.`gang` = {$ir['gang']}
-                     OR `u2`.`gang` = {$ir['gang']})
-                     AND `result` = 'won'
-                     ORDER BY `time` DESC
-                     LIMIT 50");
-    echo "<b>Attack Logs - The last 50 attacks involving someone in your gang</b><br />
-	<table width='75%' cellspacing='1' class='table'>
-		<tr>
-			<th>Time</th>
-			<th>Attack</th>
-		</tr>";
-    while ($r = $db->fetch_row($atks))
-    {
-        if ($r['attacker_gang'] == $ir['gang'])
-        {
-            $color = 'green';
+    $gid = (int)$g['gangID'];
+    $fights = $key === 'atklogs';
+    echo "<p class='yg-switch'><a href='yourgang.php?action=log'" . ($fights ? '' : " aria-current='page'") . ">What happened</a><a href='yourgang.php?action=atklogs'" . ($fights ? " aria-current='page'" : '') . '>Who fought whom</a></p>';
+    if ($fights) {
+        $rows = '';
+        foreach (gang_fights($gid) as $f) {
+            $won = (int)$f['attacker_gang'] === $gid;
+            $rows .= "<li><span><span class='tag " . ($won ? 'good' : 'bad') . "'>" . ($won ? 'Won' : 'Lost') . '</span> ' . gang_player_link((int)$f['attacker'], $f['attackern']) . ' beat ' . gang_player_link((int)$f['attacked'], $f['attackedn']) . '</span><small>' . yg_when((int)$f['time']) . '</small></li>';
         }
-        else
-        {
-            $color = 'red';
-        }
-        $d = date('F j, Y, g:i:s a', (int)$r['time']);
-        echo "<tr>
-        		<td>$d</td>
-        		<td>
-        			<a href='viewuser.php?u={$r['attacker']}'>{$r['attackern']}</a>
-        			<span style='color: $color;'>attacked</font>
-        			<a href='viewuser.php?u={$r['attacked']}'>{$r['attackedn']}</a>
-        		</td>
-        	  </tr>";
+        echo $rows !== '' ? "<ul class='yg-log'>{$rows}</ul>" : "<p class='quiet'>Nobody in the gang has been in a fight.</p>";
+        return;
     }
-    $db->free_result($atks);
-    echo '</table>';
+    $each = 40;
+    $page = max(1, min(500, in_int('p', 1, $_GET)));
+    $events = gang_events($gid, $each + 1, ($page - 1) * $each);
+    echo yg_events(array_slice($events, 0, $each));
+    echo "<p class='yg-row'>" . ($page > 1 ? "<a class='btn ghost' href='yourgang.php?action=log&amp;p=" . ($page - 1) . "'>Newer</a>" : '') . (count($events) > $each ? "<a class='btn ghost' href='yourgang.php?action=log&amp;p=" . ($page + 1) . "'>Older</a>" : '') . '</p>';
 }
 
-/**
- * @return void
- */
-function gang_crimes(): void
+/** The back room: things done once in a while. */
+function yg_run(array $g, string $role, array $members): void
 {
-    global $gangdata;
-    if ($gangdata['gangCRIME'] > 0)
-    {
-        echo "This is the crime your gang is planning at the moment.<br />
-		<b>Crime:</b> {$gangdata['ocNAME']}<br />
-		<b>Hours Left:</b> {$gangdata['gangCHOURS']}";
+    $people = function (int ...$not) use ($members): string {
+        $out = '';
+        foreach ($members as $m) {
+            $out .= in_array((int)$m['userid'], $not, true) ? '' : "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
+        }
+        return $out;
+    };
+    $names = array_column($members, 'username', 'userid');
+    $item = fn (string $title, string $about, string $form): string => "<section><div><h4>{$title}</h4><p>{$about}</p></div>{$form}</section>";
+    $area = fn (string $order, string $name, string $label, string $words, int $max, string $button, string $class = 'ghost'): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><textarea id='run-{$name}' name='{$name}' rows='4' maxlength='{$max}'>" . e($words) . "</textarea><button class='{$class}'>{$button}</button>");
+    $line = fn (string $order, string $name, string $label, string $words, int $max, string $button): string => yg_form($order, "<label class='yg-hide' for='run-{$name}'>{$label}</label><input type='text' id='run-{$name}' name='{$name}' value='" . e($words) . "' maxlength='{$max}' /><button class='ghost'>{$button}</button>", [], 'yg-row');
+    $pick = fn (string $order, string $name, string $list, string $button, string $class = 'ghost'): string => $list === '' ? "<p class='quiet'>There is nobody else in the gang.</p>"
+        : yg_form($order, "<label class='yg-hide' for='run-{$name}'>Member</label><select id='run-{$name}' name='{$name}'>{$list}</select><button class='{$class}'>{$button}</button>", [], 'yg-row');
+    echo "<div class='yg-run'>";
+    if ($role === 'president') {
+        echo $item('The wall', 'Everybody in the gang sees this first.', $area('ament', 'ament', 'Announcement', gang_plain($g['gangAMENT']), MCC_GANG_TEXT_MAX, 'Pin it up', ''))
+            . $item('A letter to everybody', 'Goes to the mailbox of every other member.', $area('massmailer', 'text', 'Letter', '', MCC_GANG_LETTER_MAX - 1, 'Send it'));
     }
-    else
-    {
-        echo 'Your gang is not currently planning a crime.';
+    // a president who is also vice-president has nobody in the job: that is how a new gang starts, and how a vice-president is dismissed
+    [$boss, $second] = [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']];
+    $vice = $second === $boss ? '' : ($names[$second] ?? '');
+    $choices = $people($boss, $second) . ($vice !== '' ? "<option value='{$boss}'>Nobody</option>" : '');
+    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out and start jobs.', $pick('vicepres', 'vp', $choices, 'Appoint'));
+    if ($role === 'president') {
+        echo $item('What people outside read', 'Shown on the gang&#039;s public page, where they ask to join.', $area('desc', 'desc', 'Description', gang_plain($g['gangDESC']), MCC_GANG_TEXT_MAX, 'Save'))
+            . $item('Name', 'No two gangs can share one.', $line('name', 'name', 'Name', gang_plain($g['gangNAME']), MCC_GANG_NAME[1], 'Rename'))
+            . $item('Tag', 'A few letters, for the crest.', $line('tag', 'tag', 'Tag', gang_plain($g['gangPREF']), MCC_GANG_TAG_MAX, 'Save'))
+            . $item('Hand over the gang', 'The new president takes over at once. You cannot take it back.', $pick('pres', 'pres', $people($boss), 'Hand it over', 'danger'))
+            . $item('Close the gang', count($members) > 1 ? 'Only when you are the last one in it.' : 'The name, the log and the wars all go. The vault has to be empty.',
+                count($members) > 1 ? '' : "<details class='yg-give'><summary>Close it</summary>" . yg_form('disband', "<button class='danger'>Close the gang for good</button>") . '</details>');
     }
+    echo '</div>';
 }
 
-/**
- * @return void
- */
-function gang_staff(): void
+/* ---- the orders: read the form, give the order, say what happened ---- */
+
+function yg_do_donate(int $gang, int $me): string
 {
-    global $userid, $gangdata, $h;
-    if ($gangdata['gangPRESIDENT'] == $userid
-            || $gangdata['gangVICEPRES'] == $userid)
-    {
-        if (!isset($_GET['act2']))
-        {
-            $_GET['act2'] = 'idx';
-        }
-        switch ($_GET['act2'])
-        {
-        case 'apps':
-            gang_staff_apps();
-            break;
-        case 'vault':
-            gang_staff_vault();
-            break;
-        case 'vicepres':
-            gang_staff_vicepres();
-            break;
-        case 'pres':
-            gang_staff_pres();
-            break;
-        case 'upgrade':
-            gang_staff_upgrades();
-            break;
-        case 'declare':
-            gang_staff_wardeclare();
-            break;
-        case 'surrender':
-            gang_staff_surrender();
-            break;
-        case 'viewsurrenders':
-            gang_staff_viewsurrenders();
-            break;
-        case 'crimes':
-            gang_staff_orgcrimes();
-            break;
-        case 'massmailer':
-            gang_staff_massmailer();
-            break;
-        case 'desc':
-            gang_staff_desc();
-            break;
-        case 'ament':
-            gang_staff_ament();
-            break;
-        case 'name':
-            gang_staff_name();
-            break;
-        case 'tag':
-            gang_staff_tag();
-            break;
-        case 'masspayment':
-            gang_staff_masspayment();
-            break;
-        default:
-            gang_staff_idx();
-            break;
-        }
-    }
-    else
-    {
-        echo 'Are you lost?<br />
-        &gt; <a href="yourgang.php">Go back</a>';
-        $h->endpage();
-        exit;
-    }
+    $m = gang_amount(in_str('money', 20, '', $_POST));
+    $c = gang_amount(in_str('crystals', 20, '', $_POST));
+    $r = gang_donate($gang, $me, $m, $c);
+    return yg_said($r, 'In the vault', 'You donated ' . gang_sum($m, $c) . ' to the gang.', 'win', ['money' => -$m, 'crystals' => -$c]);
 }
 
-/**
- * @return void
- */
-function gang_staff_idx(): void
+function yg_do_leave(int $gang, int $me): string
 {
-    global $userid, $gangdata;
-    echo "
-    <b>General</b>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=vault'>Vault Management</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=apps'>Application Management</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=vicepres'>Change Vice-President</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=upgrade'>Upgrade Gang</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=crimes'>Organised Crimes</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=masspayment'>Mass Payment</a>
-    <br />
-    <a href='yourgang.php?action=staff&amp;act2=ament'>Change Gang Announcement</a>
-    <br />
-       ";
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        echo "
-        <hr />
-        <a href='yourgang.php?action=staff&amp;act2=pres'>Change President</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=declare'>Declare War</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=surrender'>Surrender</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=viewsurrenders'>View or Accept Surrenders</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=massmailer'>Mass Mail Gang</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=name'>Change Gang Name</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=desc'>Change Gang Desc.</a>
-        <br />
-        <a href='yourgang.php?action=staff&amp;act2=tag'>Change Gang Tag</a>
-           ";
+    if (in_str('submit', 20, '', $_POST) !== 'Yes, leave!') {
+        return play_outcome('info', 'You stay', 'Nothing has changed.');
     }
+    return yg_said(gang_leave($gang, $me), 'You walk', 'You have left the gang.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_apps(): void
+function yg_do_kick(int $gang, int $me): string
 {
-    global $db, $ir, $userid, $gangdata, $h;
-    $_POST['app'] =
-            (isset($_POST['app']) && is_numeric($_POST['app']))
-                    ? abs(intval($_POST['app'])) : '';
-    $what =
-            (isset($_POST['what'])
-                    && in_array($_POST['what'], ['accept', 'decline'],
-                            true)) ? $_POST['what'] : '';
-    if (!empty($_POST['app']) && !empty($what))
-    {
-        csrf_stdverify('yourgang_staff_apps', 'staff&amp;act2=apps');
-        $aq =
-                $db->query(
-                        "SELECT `appUSER`, `username`
-                         FROM `applications` AS `a`
-                         INNER JOIN `users` AS `u`
-                         ON `a`.`appUSER` = `u`.`userid`
-                         WHERE `a`.`appID` = {$_POST['app']}
-                         AND `a`.`appGANG` = {$gangdata['gangID']}");
-        if ($db->num_rows($aq) > 0)
-        {
-            $appdata = $db->fetch_row($aq);
-            if ($what == 'decline')
-            {
-                $db->query(
-                        "DELETE FROM `applications`
-                         WHERE `appID` = {$_POST['app']}");
-                event_add($appdata['appUSER'],
-                    "Your application to join the {$gangdata['gangNAME']} gang was declined");
-                $gang_event =
-                        $db->escape(
-                                "<a href='viewuser.php?u={$userid}'>"
-                                        . $ir['username']
-                                        . '</a> has declined '
-                                        . "<a href='viewuser.php?u={$appdata['appUSER']}'>"
-                                        . $appdata['username']
-                                        . '</a>\'s application to join the Gang.');
-                $db->query(
-                        "INSERT INTO `gangevents`
-                         VALUES (NULL, {$gangdata['gangID']}, " . time()
-                                . ", '{$gang_event}')");
-                echo "
-                You have declined the application by {$appdata['username']}.
-                <br />
-                <a href='yourgang.php?action=staff&amp;act2=apps'>&gt; Back</a>
-                   ";
-            }
-            else
-            {
-                $cnt =
-                        $db->query(
-                                "SELECT COUNT(`userid`)
-                                 FROM `users`
-                                 WHERE `gang` = {$gangdata['gangID']}");
-                if ($gangdata['gangCAPACITY'] <= $db->fetch_single($cnt))
-                {
-                    $db->free_result($cnt);
-                    echo 'Your gang is full, you must upgrade it to hold more before you can accept another user!';
-                    $h->endpage();
-                    exit;
-                } elseif ($appdata['gang'] != 0) {
-                    $db->free_result($cnt);
-                    echo 'That person is already in a gang.';
-                    $h->endpage();
-                    exit;
-                }
-                $db->free_result($cnt);
-                $db->query(
-                        "DELETE FROM `applications`
-                         WHERE `appID` = {$_POST['app']}");
-                event_add($appdata['appUSER'],
-                    "Your application to join the {$gangdata['gangNAME']} gang was accepted, Congrats!");
-                $gang_event =
-                        $db->escape(
-                                "<a href='viewuser.php?u={$userid}'>"
-                                        . $ir['username']
-                                        . '</a> has accepted '
-                                        . "<a href='viewuser.php?u={$appdata['appUSER']}'>"
-                                        . $appdata['username']
-                                        . '</a>\'s application to join the Gang.');
-                $db->query(
-                        "INSERT INTO `gangevents`
-                         VALUES (NULL, {$gangdata['gangID']}, " . time()
-                                . ", '{$gang_event}')");
-                $db->query(
-                        "UPDATE `users`
-                         SET `gang` = {$gangdata['gangID']},
-                         `daysingang` = 0
-                         WHERE `userid` = {$appdata['appUSER']}");
-                echo "
-                You have accepted the application by {$appdata['username']}.
-                <br />
-                &gt; <a href='yourgang.php?action=staff&amp;act2=apps'>Back</a>
-                   ";
-            }
-        }
-        else
-        {
-            echo "Invalid application.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=apps'>Back</a>";
-        }
-        $db->free_result($aq);
-    }
-    else
-    {
-        echo "
-        <b>Applications</b>
-        <br />
-        <table width='85%' cellspacing='1' class='table'>
-        		<tr>
-        			<th>User</th>
-        			<th>Level</th>
-        			<th>Money</th>
-        			<th>Reason</th>
-        			<th>&nbsp;</th>
-        		</tr>
-   		";
-        $q =
-                $db->query(
-                        "SELECT `appTEXT`, `userid`, `username`, `level`,
-                         `money`, `appID`
-                         FROM `applications` AS `a`
-                         INNER JOIN `users` AS `u`
-                         ON `a`.`appUSER` = `u`.`userid`
-                         WHERE `a`.`appGANG` = {$gangdata['gangID']}");
-        $csrf = request_csrf_html('yourgang_staff_apps');
-        while ($r = $db->fetch_row($q))
-        {
-            $r['appTEXT'] =
-                    htmlentities($r['appTEXT'], ENT_QUOTES, 'ISO-8859-1',
-                            false);
-            echo "
-            <tr>
-            	<td>
-            		<a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a>
-            		[{$r['userid']}]
-            	</td>
-            	<td>{$r['level']}</td>
-            	<td>" . money_formatter((int)$r['money'])
-                    . "</td>
-            	<td>{$r['appTEXT']}</td>
-            	<td>
-            		<form action='yourgang.php?action=staff&amp;act2=apps' method='post'>
-            			<input type='hidden' name='app' value='{$r['appID']}' />
-            			<input type='hidden' name='what' value='accept' />
-            			{$csrf}
-            			<input type='submit' value='Accept' />
-            		</form>
-            		<form action='yourgang.php?action=staff&amp;act2=apps' method='post'>
-            			<input type='hidden' name='app' value='{$r['appID']}' />
-            			<input type='hidden' name='what' value='decline' />
-            			{$csrf}
-            			<input type='submit' value='Decline' />
-            		</form>
-            	</td>
-            </tr>
-               ";
-        }
-        echo '</table>';
-    }
+    $r = gang_kick($gang, $me, in_int('ID', 0, $_POST));
+    return yg_said($r, 'Out', '<b>' . e($r['name'] ?? '') . '</b> was kicked out of the gang.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_vault(): void
+function yg_do_apps(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    $_POST['who'] =
-            (isset($_POST['who']) && is_numeric($_POST['who']))
-                    ? abs(intval($_POST['who'])) : '';
-    if (!empty($_POST['who']))
-    {
-        csrf_stdverify('yourgang_staff_vault', 'staff&amp;act2=vault');
-        $_POST['crystals'] =
-                (isset($_POST['crystals']) && is_numeric($_POST['crystals']))
-                        ? abs(intval($_POST['crystals'])) : 0;
-        $_POST['money'] =
-                (isset($_POST['money']) && is_numeric($_POST['money']))
-                        ? abs(intval($_POST['money'])) : 0;
-        if ($_POST['crystals'] > $gangdata['gangCRYSTALS'])
-        {
-            echo 'The vault does not have that many crystals!';
-        } elseif ($_POST['money'] > $gangdata['gangMONEY']) {
-            echo 'The vault does not have that much money!';
-        } elseif ($_POST['money'] == 0 && $_POST['crystals'] == 0) {
-            echo 'You cannot give nothing away.';
-        } else {
-            $who = $_POST['who'];
-            $md  =
-                $db->query(
-                    "SELECT `username`
-             				 FROM `users`
-             				 WHERE `userid` = $who
-             				 AND `gang` = {$gangdata['gangID']}");
-            if ($db->num_rows($md) == 0) {
-                $db->free_result($md);
-                echo "That user doesn't exist or isn't in this gang.<br />
-                &gt; <a href='yourgang.php?action=staff&amp;act2=vault'>Back</a>";
-                $h->endpage();
-                exit;
-            }
-            $dname =
-                htmlentities($db->fetch_single($md), ENT_QUOTES,
-                    'ISO-8859-1');
-            $db->free_result($md);
-            $money = $_POST['money'];
-            $crys  = $_POST['crystals'];
-            // engine v3: the vault pays out in one statement that refuses if it does not hold both amounts, and the
-            // member is paid only if the vault paid
-            $given = $db->attempt(function () use ($db, $gangdata, $who, $money, $crys) {
-                return vault_take((int) $gangdata['gangID'], $money, $crys)
-                    && $db->exec('UPDATE `users` SET `money` = `money` + ?, `crystals` = `crystals` + ? WHERE `userid` = ? AND `gang` = ?', [$money, $crys, $who, (int) $gangdata['gangID']]) === 1;
-            });
-            if (!$given)
-            {
-                echo "The vault does not have that much.<br />
-                &gt; <a href='yourgang.php?action=staff&amp;act2=vault'>Back</a>";
-                $h->endpage();
-                exit;
-            }
-            event_add($who,
-                'You were given ' . money_formatter($money)
-                . " and/or $crys crystals from your Gang.");
-            $gang_event =
-                $db->escape(
-                    "<a href='viewuser.php?u=$who'>" . $dname
-                    . '</a> was given '
-                    . money_formatter($money) . ' and/or '
-                    . number_format($crys)
-                    . ' crystals from the Gang.');
-            $db->query(
-                "INSERT INTO `gangevents`
-                     VALUES(NULL, {$gangdata['gangID']}, " . time()
-                . ",'{$gang_event}')");
-            echo "<a href='viewuser.php?u=$who'>{$dname}</a> was given "
-                . money_formatter($money) . ' and/or '
-                . number_format($crys) . ' crystals from the Gang.';
-        }
+    $what = in_choice('what', ['accept', 'decline'], '', $_POST);
+    if ($what === '') {
+        return play_outcome('info', 'Yes or no?', 'Let them in or turn them away.');
     }
-    else
-    {
-        $csrf = request_csrf_html('yourgang_staff_vault');
-        echo 'The vault has ' . money_formatter((int)$gangdata['gangMONEY'])
-                . " and {$gangdata['gangCRYSTALS']} crystals.<br />
-        <form action='yourgang.php?action=staff&amp;act2=vault' method='post'>
-        Give
-        	\$<input type='text' name='money' /> and
-        	<input type='text' name='crystals' /> crystals
-        <br />
-        To: <select name='who' type='dropdown'>";
-        $q =
-                $db->query(
-                        "SELECT `userid` , `username`
-                         FROM `users`
-                         WHERE `gang` = {$gangdata['gangID']}");
-        while ($r = $db->fetch_row($q))
-        {
-            echo "\n<option value='{$r['userid']}'>{$r['username']}</option>";
-        }
-        $db->free_result($q);
-        echo "</select><br />
-        {$csrf}
-		<input type='submit' value='Give' /></form>";
-    }
+    $r = gang_answer_application($gang, $me, in_int('app', 0, $_POST), $what === 'accept');
+    $name = e($r['name'] ?? '');
+    return $what === 'accept' ? yg_said($r, 'One more', "{$name} is in the gang.") : yg_said($r, 'Turned away', "{$name} has been told no.", 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_vicepres(): void
+function yg_do_pay(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    if (isset($_POST['subm']))
-    {
-        csrf_stdverify('gang_staff_vicepres', 'staff&amp;act2=vicepres');
-        $_POST['vp'] =
-                (isset($_POST['vp']) && is_numeric($_POST['vp']))
-                        ? abs(intval($_POST['vp'])) : 0;
-        $q =
-                $db->query(
-                        "SELECT `userid`, `username`
-                         FROM `users`
-                         WHERE `userid` = {$_POST['vp']}
-                         AND `gang` = {$gangdata['gangID']}");
-        if ($db->num_rows($q) < 1)
-        {
-            $db->free_result($q);
-            echo "Invalid user or user not in your gang.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=vicepres'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $memb = $db->fetch_row($q);
-        $db->free_result($q);
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangVICEPRES` = {$_POST['vp']}
-                 WHERE `gangID` = {$gangdata['gangID']}");
-        event_add($memb['userid'],
-            "You were transferred vice-presidency of {$gangdata['gangNAME']}.");
-        $m_name = htmlentities($memb['username'], ENT_QUOTES, 'ISO-8859-1');
-        echo "Vice-Presidency was transferred to {$m_name}";
-    }
-    else
-    {
-        $csrf = request_csrf_html('gang_staff_vicepres');
-        $vp = $gangdata['gangVICEPRES'];
-        echo "
-        <form action='yourgang.php?action=staff&amp;act2=vicepres' method='post'>
-			Enter the ID of the new vice-president.<br />
-			<input type='hidden' name='subm' value='submit' />
-			{$csrf}
-			ID: <input type='text' name='vp' value='{$vp}' maxlength='7' size='7' /><br />
-			<input type='submit' value='Change' />
-		</form>";
-    }
+    $r = gang_pay($gang, $me, in_int('who', 0, $_POST), gang_amount(in_str('money', 20, '', $_POST)), gang_amount(in_str('crystals', 20, '', $_POST)));
+    return yg_said($r, 'Paid', e($r['name'] ?? '') . ' was given ' . ($r['sum'] ?? '') . ' from the vault.');
 }
 
-/**
- * @return void
- */
-function gang_staff_wardeclare(): void
+function yg_do_pay_all(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    if (isset($_POST['subm']))
-    {
-        csrf_stdverify('yourgang_staff_declare', 'staff&amp;act2=declare');
-        $_POST['gang'] =
-                (isset($_POST['gang']) && is_numeric($_POST['gang']))
-                        ? abs(intval($_POST['gang'])) : 0;
-        if ($_POST['gang'] == $gangdata['gangID'])
-        {
-            echo "You can't declare war on your own gang.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=declare'>Go back</a>";
-            $h->endpage();
-            exit;
-        }
-        // Check for existence
-        $data_q =
-                $db->query(
-                        "SELECT `gangNAME`
-         				 FROM `gangs`
-         				 WHERE `gangID` = {$_POST['gang']}");
-        if ($db->num_rows($data_q) == 0)
-        {
-            $db->free_result($data_q);
-            echo "Invalid gang to declare on.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=declare'>Go back</a>";
-            $h->endpage();
-            exit;
-        }
-        $them = $db->fetch_single($data_q);
-        $db->free_result($data_q);
-        $db->query(
-                "INSERT INTO `gangwars`
-                 VALUES(NULL, {$gangdata['gangID']}, {$_POST['gang']}, "
-                        . time() . ')');
-        $event =
-                $db->escape(
-                        "<a href='gangs.php?action=view&amp;ID={$gangdata['gangID']}'>"
-                                . $gangdata['gangNAME']
-                                . '</a> declared war on '
-                                . "<a href='gangs.php?action=view&amp;ID={$_POST['gang']}'>"
-                                . $them . '</a>');
-        $ev_time = time();
-        $db->query(
-                "INSERT INTO `gangevents`
-                VALUES(NULL, {$gangdata['gangID']}, {$ev_time}, '$event'),
-                (NULL, {$_POST['gang']}, {$ev_time}, '$event')");
-        echo 'You have declared war!';
-    }
-    else
-    {
-        $csrf = request_csrf_html('yourgang_staff_declare');
-        echo "
-        <form action='yourgang.php?action=staff&amp;act2=declare' method='post'>
-			Choose who to declare war on.<br />
-			<input type='hidden' name='subm' value='submit' />
-			Gang: <select name='gang' type='dropdown'>";
-        $q =
-                $db->query(
-                        "SELECT `gangID`, `gangNAME`
-         				 FROM `gangs`
-         				 WHERE `gangID` != {$gangdata['gangID']}");
-        while ($r = $db->fetch_row($q))
-        {
-            echo "<option value='{$r['gangID']}'>{$r['gangNAME']}</option>\n";
-        }
-        $db->free_result($q);
-        echo "</select><br />
-        	{$csrf}
-			<input type='submit' value='Declare' />
-		</form>";
-    }
+    $each = gang_amount(in_str('amt', 20, '', $_POST));
+    $r = gang_pay_all($gang, $me, $each);
+    return yg_said($r, 'Pay day', (($r['count'] ?? 0) === 1 ? '1 person was' : ($r['count'] ?? 0) . ' people were') . ' paid ' . money_formatter($each) . ' each, ' . money_formatter($r['total'] ?? 0) . ' in all.');
 }
 
-/**
- * @return void
- */
-function gang_staff_surrender(): void
+function yg_do_room(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    if (!isset($_POST['subm']))
-    {
-        $wq =
-                $db->query(
-                        "SELECT *
-                         FROM `gangwars`
-                         WHERE `warDECLARER` = {$gangdata['gangID']}
-                         OR `warDECLARED` = {$gangdata['gangID']}");
-        if ($db->num_rows($wq) > 0)
-        {
-            $csrf = request_csrf_html('yourgang_staff_surrender');
-            echo "
-        	<form action='yourgang.php?action=staff&amp;act2=surrender' method='post'>
-				Choose who to surrender to.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Gang: <select name='war' type='dropdown'>\n";
-            while ($r = $db->fetch_row($wq))
-            {
-                if ($gangdata['gangID'] == $r['warDECLARER'])
-                {
-                    $f = 'warDECLARED';
-                }
-                else
-                {
-                    $f = 'warDECLARER';
-                }
-                $ggq =
-                        $db->query(
-                                "SELECT `gangNAME`
-                                 FROM `gangs`
-                                 WHERE `gangID` = {$r[$f]}");
-                $them = $db->fetch_single($ggq);
-                $db->free_result($ggq);
-                echo "<option value='{$r['warID']}'>{$them}</option>\n";
-            }
-            echo "</select><br />
-				Message: <input type='text' name='msg' /><br />
-				{$csrf}
-				<input type='submit' value='Surrender' />
-			</form>";
-        }
-        else
-        {
-            echo "You aren't in any wars!";
-        }
-        $db->free_result($wq);
-    }
-    else
-    {
-        csrf_stdverify('yourgang_staff_surrender', 'staff&amp;act2=surrender');
-        $_POST['war'] =
-                (isset($_POST['war']) && is_numeric($_POST['war']))
-                        ? abs(intval($_POST['war'])) : 0;
-        $e_msg =
-                $db->escape(
-                        htmlentities(stripslashes($_POST['msg']), ENT_QUOTES,
-                                'ISO-8859-1'));
-        $wq =
-                $db->query(
-                        "SELECT *
-                         FROM gangwars
-                         WHERE `warID` = {$_POST['war']}");
-        if ($db->num_rows($wq) == 0)
-        {
-            $db->free_result($wq);
-            echo "Invalid war.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=surrender'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $r = $db->fetch_row($wq);
-        $db->free_result($wq);
-        if ($gangdata['gangID'] == $r['warDECLARER'])
-        {
-            $f = 'warDECLARED';
-        } elseif ($gangdata['gangID'] == $r['warDECLARED']) {
-            $f = 'warDECLARER';
-        } else {
-            echo "Invalid war.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=surrender'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $db->query(
-                "INSERT INTO `surrenders`
-                 VALUES(NULL, {$_POST['war']}, {$gangdata['gangID']}, {$r[$f]},
-                 '{$e_msg}')");
-        $ggq =
-                $db->query(
-                        "SELECT `gangNAME`
-         				 FROM `gangs`
-        				 WHERE `gangID` = {$r[$f]}");
-        $them = $db->fetch_single($ggq);
-        $db->free_result($ggq);
-        $event =
-                $db->escape(
-                        "<a href='gangs.php?action=view&amp;ID={$gangdata['gangID']}'>"
-                                . $gangdata['gangNAME']
-                                . '</a> have asked to surrender the war against '
-                                . "<a href='gangs.php?action=view&amp;ID={$r[$f]}'>"
-                                . $them . '</a>');
-        $e_time = time();
-        $db->query(
-                "INSERT INTO `gangevents`
-                 VALUES(NULL, {$gangdata['gangID']}, {$e_time}, '$event'),
-                 (NULL, {$r[$f]}, {$e_time}, '$event')");
-        echo 'You have asked to surrender.';
-    }
+    $n = gang_amount(in_str('membs', 12, '', $_POST));
+    $r = gang_buy_room($gang, $me, $n);
+    return yg_said($r, 'More room', 'You paid ' . money_formatter($r['cost'] ?? 0) . ' from the vault. The gang now holds ' . ($r['room'] ?? 0) . '.');
 }
 
-/**
- * @return void
- */
-function gang_staff_viewsurrenders(): void
+function yg_do_vice(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    if (!isset($_POST['subm']))
-    {
-        $wq =
-                $db->query(
-                        "SELECT `surID`, `surMSG`, `w`.*
-                         FROM `surrenders` AS `s`
-                         INNER JOIN `gangwars` AS `w`
-                         ON `s`.`surWAR` = `w`.`warID`
-                         WHERE `surTO` = {$gangdata['gangID']}");
-        if ($db->num_rows($wq) > 0)
-        {
-            $csrf = request_csrf_html('yourgang_staff_acceptsurrender');
-            echo "
-        	<form action='yourgang.php?action=staff&amp;act2=viewsurrenders' method='post'>
-				Choose who to accept the surrender from.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Gang: <select name='sur' type='dropdown'>";
-            while ($r = $db->fetch_row($wq))
-            {
-                if ($gangdata['gangID'] == $r['warDECLARER'])
-                {
-                    $f = 'warDECLARED';
-                }
-                else
-                {
-                    $f = 'warDECLARER';
-                }
-                $ggq =
-                        $db->query(
-                                "SELECT `gangNAME`
-                                 FROM `gangs`
-                                 WHERE `gangID` = {$r[$f]}");
-                $them = $db->fetch_single($ggq);
-                $db->free_result($ggq);
-                echo "<option value='{$r['surID']}'>War vs. {$them} (Msg: {$r['surMSG']})</option>";
-            }
-            echo "</select><br />
-                {$csrf}
-            	<input type='submit' value='Accept Surrender' />
-            </form>";
-        }
-        else
-        {
-            echo 'There are no active surrenders for you to deal with.';
-        }
-        $db->free_result($wq);
-    }
-    else
-    {
-        csrf_stdverify('yourgang_staff_acceptsurrender',
-                'staff&amp;act2=viewsurrenders');
-        $_POST['sur'] =
-                (isset($_POST['sur']) && is_numeric($_POST['sur']))
-                        ? abs(intval($_POST['sur'])) : 0;
-        $q =
-                $db->query(
-                        "SELECT `w`.*
-                         FROM `surrenders` AS `s`
-                         INNER JOIN `gangwars` AS `w`
-                         ON `s`.`surWAR` = `w`.`warID`
-                         WHERE `surID` = {$_POST['sur']}
-                         AND `surTO` = {$gangdata['gangID']}");
-        if ($db->num_rows($q) == 0)
-        {
-            $db->free_result($q);
-            echo "Invalid surrender.<br />
-            &gt; <a href='yourgang.php?action=staff&amp;act2=viewsurrenders'>Back</a>";
-            $h->endpage();
-            exit;
-        }
-        $surr = $db->fetch_row($q);
-        $db->free_result($q);
-        $warID = $surr['warID'];
-        if ($gangdata['gangID'] == $surr['warDECLARER'])
-        {
-            $f = 'warDECLARED';
-        }
-        else
-        {
-            $f = 'warDECLARER';
-        }
-        // Fix: delete all surrenders for the same war at same time
-        $db->query(
-                "DELETE FROM `surrenders`
-         		 WHERE `surWAR` = {$warID}");
-        $db->query(
-                "DELETE FROM `gangwars`
-         		 WHERE `warID` = {$warID}");
-        $ggq =
-                $db->query(
-                        "SELECT `gangNAME`
-         				 FROM `gangs`
-         				 WHERE `gangID` = {$surr[$f]}");
-        $them = $db->fetch_single($ggq);
-        $db->free_result($ggq);
-        $event =
-                $db->escape(
-                        "<a href='gangs.php?action=view&amp;ID={$gangdata['gangID']}'>"
-                                . $gangdata['gangNAME']
-                                . '</a> have accepted the surrender from '
-                                . "<a href='gangs.php?action=view&amp;ID={$surr[$f]}'>"
-                                . $them . '</a>, the war is over!');
-        $ev_time = time();
-        $db->query(
-                "INSERT INTO `gangevents`
-                 VALUES(NULL, {$gangdata['gangID']}, {$ev_time}, '$event'),
-                 (NULL, {$surr[$f]}, {$ev_time}, '$event')");
-        echo "You have accepted the surrender from {$them}, the war is over.";
-    }
+    $r = gang_appoint($gang, $me, in_int('vp', 0, $_POST), 'vice');
+    return yg_said($r, 'A new second', e($r['name'] ?? '') . ' is vice-president.');
 }
 
-/**
- * @return void
- */
-function gang_staff_orgcrimes(): void
+function yg_do_president(int $gang, int $me): string
 {
-    global $db, $gangdata, $h;
-    $_POST['crime'] =
-            (isset($_POST['crime']) && is_numeric($_POST['crime']))
-                    ? abs(intval($_POST['crime'])) : 0;
-    if ($_POST['crime'])
-    {
-        csrf_stdverify('yourgang_staff_orgcrimes', 'staff&amp;act2=crimes');
-        if ($gangdata['gangCRIME'] != 0)
-        {
-            echo 'Your gang is already doing a crime!';
-        }
-        else
-        {
-            // Check Existence
-            $crime_eq =
-                    $db->query(
-                            "SELECT COUNT(`ocID`)
-                             FROM `orgcrimes`
-                             WHERE `ocID` = {$_POST['crime']}");
-            if ($db->fetch_single($crime_eq) == 0)
-            {
-                $db->free_result($crime_eq);
-                echo "Invalid crime.<br />
-            	&gt; <a href='yourgang.php?action=staff&amp;act2=crimes'>Back</a>";
-                $h->endpage();
-                exit;
-            }
-            $db->free_result($crime_eq);
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangCRIME` = {$_POST['crime']}, `gangCHOURS` = 24
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            echo 'You have started to plan this crime. It will take 24 hours.';
-        }
-    }
-    else
-    {
-        $cnt =
-                $db->query(
-                        "SELECT COUNT(`userid`)
-                         FROM `users`
-                         WHERE `gang` = {$gangdata['gangID']}");
-        $membs = $db->fetch_single($cnt);
-        $db->free_result($cnt);
-        $q =
-                $db->query(
-                        "SELECT `ocID`, `ocNAME`, `ocUSERS`
-                         FROM `orgcrimes`
-                         WHERE `ocUSERS` <= $membs");
-        if ($db->num_rows($q) > 0)
-        {
-            $csrf = request_csrf_html('yourgang_staff_orgcrimes');
-            echo "<h3>Organised Crimes</h3>
-			<form action='yourgang.php?action=staff&amp;act2=crimes' method='post'>
-				Choose a crime that your gang should commit.<br />
-				<select name='crime' type='dropdown'>";
-            while ($r = $db->fetch_row($q))
-            {
-                echo "<option value='{$r['ocID']}'>{$r['ocNAME']}
-                		({$r['ocUSERS']} members needed)</option>\n";
-            }
-            echo "</select>
-            	<br />
-            	{$csrf}
-            	<input type='submit' value='Commit' />
-            </form>";
-        }
-        else
-        {
-            echo '<h3>Organised Crimes</h3>
-            There are no crimes that your gang can do.';
-        }
-        $db->free_result($q);
-    }
+    $r = gang_appoint($gang, $me, in_int('pres', 0, $_POST), 'president');
+    return yg_said($r, 'The gang changes hands', e($r['name'] ?? '') . ' is president now.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_pres(): void
+function yg_do_job(int $gang, int $me): string
 {
-    global $db, $userid, $gangdata, $h;
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        if (isset($_POST['subm']))
-        {
-            csrf_stdverify('yourgang_staff_president', 'staff&amp;act2=pres');
-            $_POST['pres'] =
-                    (isset($_POST['pres']) && is_numeric($_POST['pres']))
-                            ? abs(intval($_POST['pres'])) : 0;
-            $q =
-                    $db->query(
-                            "SELECT `userid`, `username`
-                             FROM `users`
-                             WHERE `userid` = {$_POST['pres']}
-                             AND `gang` = {$gangdata['gangID']}");
-            if ($db->num_rows($q) < 1)
-            {
-                $db->free_result($q);
-                echo "Invalid user or user not in your gang.<br />
-            	&gt; <a href='yourgang.php?action=staff&amp;act2=pres'>Back</a>";
-                $h->endpage();
-                exit;
-            }
-            $memb = $db->fetch_row($q);
-            $db->free_result($q);
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangPRESIDENT` = {$_POST['pres']}
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            event_add($memb['userid'],
-                "You were transferred presidency of {$gangdata['gangNAME']}.");
-            echo "Presidency was transferred to {$memb['username']}<br />
-            &gt; <a href='yourgang.php'>Gang home</a>";
-        }
-        else
-        {
-            $currp = $gangdata['gangPRESIDENT'];
-            $csrf = request_csrf_html('yourgang_staff_president');
-            echo "
-            <form action='yourgang.php?action=staff&amp;act2=pres' method='post'>
-				Enter the ID of the new president.<br />
-				<input type='hidden' name='subm' value='submit' />
-				ID: <input type='text' name='pres' value='{$currp}' maxlength='7' size='7' /><br />
-				{$csrf}
-				<input type='submit' value='Change' />
-			</form>";
-        }
-    }
-    else
-    {
-        echo 'This action is only available to the president of the gang.';
-    }
+    $r = gang_start_job($gang, $me, in_int('crime', 0, $_POST));
+    return yg_said($r, 'The planning starts', e($r['name'] ?? '') . ' goes down in ' . MCC_GANG_JOB_HOURS . ' hours.');
 }
 
-/**
- * @return void
- */
-function gang_staff_upgrades(): void
+function yg_do_declare(int $gang, int $me): string
 {
-    global $db, $gangdata;
-    if (isset($_POST['membs']))
-    {
-        csrf_stdverify('yourgang_staff_capacity', 'staff&amp;act2=upgrade');
-        $_POST['membs'] =
-                (is_numeric($_POST['membs']))
-                        ? abs(intval($_POST['membs'])) : 0;
-        if ($_POST['membs'] == 0)
-        {
-            echo "There's no point upgrading 0 capacity.";
-        } elseif ($_POST['membs'] * 100000 > $gangdata['gangMONEY']) {
-            echo 'Your gang does not have enough money to upgrade that much capacity.';
-        } else {
-            $cost = $_POST['membs'] * 100000;
-            // engine v3: paid for and added in one statement, which refuses if the vault cannot cover it
-            if ($db->exec('UPDATE `gangs` SET `gangCAPACITY` = `gangCAPACITY` + ?, `gangMONEY` = `gangMONEY` - ? WHERE `gangID` = ? AND `gangMONEY` >= ?',
-                    [$_POST['membs'], $cost, (int) $gangdata['gangID'], $cost]) !== 1)
-            {
-                echo 'Your gang does not have enough money to upgrade that much capacity.';
-                return;
-            }
-            echo 'You paid ' . money_formatter($cost)
-                . " to add {$_POST['membs']} capacity to your gang.";
-        }
-    }
-    else
-    {
-        $csrf = request_csrf_html('yourgang_staff_capacity');
-        echo "<h3>Capacity</h3>
-		Current Capacity: {$gangdata['gangCAPACITY']}<br />
-		<form action='yourgang.php?action=staff&amp;act2=upgrade' method='post'>
-			Enter the amount of extra capacity you need.
-			Each extra member slot costs " . money_formatter(100000)
-                . ".<br />
-			<input type='text' name='membs' value='1' /><br />
-			{$csrf}
-			<input type='submit' value='Buy' />
-		</form>";
-    }
+    $r = gang_declare($gang, $me, in_int('gang', 0, $_POST));
+    return yg_said($r, 'It is war', 'You have declared war on ' . e($r['name'] ?? '') . '.', 'lose');
 }
 
-/**
- * @return void
- */
-function gang_staff_massmailer(): void
+function yg_do_surrender(int $gang, int $me): string
 {
-    global $db, $ir, $gangdata;
-    $_POST['text'] =
-            (isset($_POST['text']) && strlen($_POST['text']) < 500)
-                    ? $db->escape(
-                            htmlentities(stripslashes($_POST['text']),
-                                    ENT_QUOTES, 'ISO-8859-1')) : '';
-    if (!empty($_POST['text']))
-    {
-        csrf_stdverify('yourgang_staff_massmailer',
-                'staff&amp;act2=massmailer');
-        $subj = 'This is a mass mail from your gang';
-        $mass_time = time();
-        $q =
-                $db->query(
-                        "SELECT `username`, `userid`
-                         FROM `users`
-                         WHERE `gang` = {$gangdata['gangID']}");
-        while ($r = $db->fetch_row($q))
-        {
-            $db->query(
-                    "INSERT INTO `mail`
-                     VALUES(NULL, 0, {$ir['userid']}, {$r['userid']},
-                     {$mass_time}, '$subj', '{$_POST['text']}')");
-            echo "Mass mail sent to {$r['username']}.<br />";
-        }
-        $db->free_result($q);
-        echo "
-		Mass mail sending complete!
-		<br />
-		&gt; <a href='yourgang.php?action=staff'>Go Back</a>
-   		";
-    }
-    else
-    {
-        $csrf = request_csrf_html('yourgang_staff_massmailer');
-        echo "
-        <h3>Mass Mailer</h3>
-        <form action='yourgang.php?action=staff&amp;act2=massmailer' method='post'>
-        	Text: <br />
-        	<textarea name='text' rows='7' cols='40'></textarea>
-        	<br />
-        	{$csrf}
-        	<input type='submit' value='Send' />
-        </form>
-           ";
-    }
+    $r = gang_offer_surrender($gang, $me, in_int('war', 0, $_POST), in_str('msg', 200, '', $_POST));
+    return yg_said($r, 'The white flag', 'You have offered to surrender to ' . e($r['name'] ?? '') . '. The war goes on until they accept.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_masspayment(): void
+function yg_do_answer(int $gang, int $me): string
 {
-    global $db, $gangdata;
-    $_POST['amt'] =
-            (isset($_POST['amt']) && is_numeric($_POST['amt']))
-                    ? abs(intval($_POST['amt'])) : 0;
-    if ($_POST['amt'])
-    {
-        csrf_stdverify('yourgang_staff_masspayment',
-                'staff&amp;act2=masspayment');
-        $q =
-                $db->query(
-                        "SELECT `userid`, `username`
-                         FROM `users`
-                         WHERE `gang` = {$gangdata['gangID']}");
-        while ($r = $db->fetch_row($q))
-        {
-            // engine v3: each payment comes out of the vault in a statement that refuses if it is not there, and
-            // the member is paid only if it came out. v2 worked from a balance read at the top of the page and
-            // wrote that back at the end, so two payments sent together both paid from the same money.
-            $paid = $db->attempt(function () use ($db, $gangdata, $r) {
-                return vault_take((int) $gangdata['gangID'], $_POST['amt'])
-                    && $db->exec('UPDATE `users` SET `money` = `money` + ? WHERE `userid` = ? AND `gang` = ?', [$_POST['amt'], (int) $r['userid'], (int) $gangdata['gangID']]) === 1;
-            });
-            if ($paid)
-            {
-                event_add($r['userid'],
-                    'You were given ' . money_formatter($_POST['amt'])
-                    . ' from your gang.');
-                echo "Money sent to {$r['username']}.<br />";
-            }
-            else
-            {
-                echo "Not enough in the vault to pay {$r['username']}!<br />";
-            }
-        }
-        $credit_evt =
-                $db->escape(
-                        'A mass payment of ' . money_formatter($_POST['amt'])
-                                . ' was sent to the members of the Gang.');
-        $db->query(
-                "INSERT INTO `gangevents`
-                 VALUES(NULL, {$gangdata['gangID']}, " . time()
-                        . ", '{$credit_evt}')");
-        echo "Mass payment sending complete!<br />
-		&gt; <a href='yourgang.php?action=staff'>Back</a>";
-    }
-    else
-    {
-        $csrf = request_csrf_html('yourgang_staff_masspayment');
-        echo "<h3>Mass Payment</h3>
-		<form action='yourgang.php?action=staff&amp;act2=masspayment' method='post'>
-			Amount: <input type='text' name='amt' value='0' /><br />
-			{$csrf}
-			<input type='submit' value='Send' />
-		</form>";
-    }
+    $accept = in_choice('what', ['accept', 'refuse'], 'accept', $_POST) === 'accept';        // v2's form had no other answer
+    $r = gang_answer_surrender($gang, $me, in_int('sur', 0, $_POST), $accept);
+    $name = e($r['name'] ?? '');
+    return $accept ? yg_said($r, 'The war is over', "You have accepted the surrender from {$name}.") : yg_said($r, 'No mercy', "You refused {$name}. The war goes on.", 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_desc(): void
+function yg_do_letter(int $gang, int $me): string
 {
-    global $db, $userid, $gangdata;
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        if (isset($_POST['subm']) && isset($_POST['desc']))
-        {
-            csrf_stdverify('yourgang_staff_desc', 'staff&amp;act2=desc');
-            $desc =
-                    $db->escape(
-                            nl2br(
-                                    htmlentities(
-                                            stripslashes($_POST['desc']),
-                                            ENT_QUOTES, 'ISO-8859-1')));
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangDESC` = '{$desc}'
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            echo "Gang description changed!<br />
-			&gt; <a href='yourgang.php?action=staff'>Back</a>";
-        }
-        else
-        {
-            $desc_for_area = strip_tags($gangdata['gangDESC']);
-            $csrf = request_csrf_html('yourgang_staff_desc');
-            echo "Current Description: <br />
-            {$gangdata['gangDESC']}
-            <form action='yourgang.php?action=staff&amp;act2=desc' method='post'>
-				Enter the new description.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Desc: <br />
-				<textarea name='desc' cols='40' rows='7'>{$desc_for_area}</textarea><br />
-				{$csrf}
-				<input type='submit' value='Change' />
-			</form>";
-        }
-    }
-    else
-    {
-        echo 'This action is only available to the president of the gang.';
-    }
+    $r = gang_write_all($gang, $me, in_str('text', 5000, '', $_POST));
+    return yg_said($r, 'Sent', 'Your letter went to ' . ($r['count'] ?? 0) . (($r['count'] ?? 0) === 1 ? ' mailbox.' : ' mailboxes.'), 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_ament(): void
+function yg_do_desc(int $gang, int $me): string
 {
-    global $db, $userid, $gangdata;
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        if (isset($_POST['subm']) && isset($_POST['ament']))
-        {
-            csrf_stdverify('yourgang_staff_ament', 'staff&amp;act2=ament');
-            $ament =
-                    $db->escape(
-                            nl2br(
-                                    htmlentities(
-                                            stripslashes($_POST['ament']),
-                                            ENT_QUOTES, 'ISO-8859-1')));
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangAMENT` = '{$ament}'
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            echo "Gang announcement changed!<br />
-			&gt; <a href='yourgang.php?action=staff'>Back</a>";
-        }
-        else
-        {
-            $am_for_area = strip_tags($gangdata['gangAMENT']);
-            $csrf = request_csrf_html('yourgang_staff_ament');
-            echo "Current Announcement: <br />
-            {$gangdata['gangAMENT']}
-            <form action='yourgang.php?action=staff&amp;act2=ament' method='post'>
-				Enter the new announcement.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Announcement: <br />
-				<textarea name='ament' cols='40' rows='7'>{$am_for_area}</textarea><br />
-				{$csrf}
-				<input type='submit' value='Change' />
-			</form>";
-        }
-    }
-    else
-    {
-        echo 'This action is only available to the president of the gang.';
-    }
+    return yg_said(gang_write($gang, $me, 'desc', in_str('desc', 65000, '', $_POST)), 'Saved', 'That is what people outside read now.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_name(): void
+function yg_do_ament(int $gang, int $me): string
 {
-    global $db, $userid, $gangdata;
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        if (isset($_POST['subm']) && isset($_POST['name']))
-        {
-            csrf_stdverify('yourgang_staff_name', 'staff&amp;act2=name');
-            $name =
-                    $db->escape(
-                            htmlentities(stripslashes($_POST['name']),
-                                    ENT_QUOTES, 'ISO-8859-1'));
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangNAME` = '{$name}'
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            echo "Gang name changed!<br />
-			&gt; <a href='yourgang.php?action=staff'>Back</a>";
-        }
-        else
-        {
-            $csrf = request_csrf_html('yourgang_staff_name');
-            $gname = $gangdata['gangNAME'];
-            echo "
-            <form action='yourgang.php?action=staff&amp;act2=name' method='post'>
-				Enter the new gang name.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Name: <input type='text' name='name' value='{$gname}' /><br />
-				{$csrf}
-				<input type='submit' value='Change' />
-			</form>";
-        }
-    }
-    else
-    {
-        echo 'This action is only available to the president of the gang.';
-    }
+    return yg_said(gang_write($gang, $me, 'ament', in_str('ament', 65000, '', $_POST)), 'Pinned up', 'Everybody in the gang sees it on the way in.', 'info');
 }
 
-/**
- * @return void
- */
-function gang_staff_tag(): void
+function yg_do_name(int $gang, int $me): string
 {
-    global $db, $userid, $gangdata;
-    if ($gangdata['gangPRESIDENT'] == $userid)
-    {
-        if (isset($_POST['subm']) && isset($_POST['tag']))
-        {
-            csrf_stdverify('yourgang_staff_tag', 'staff&amp;act2=tag');
-            $tag =
-                    $db->escape(
-                            htmlentities(stripslashes($_POST['tag']),
-                                    ENT_QUOTES, 'ISO-8859-1'));
-            $db->query(
-                    "UPDATE `gangs`
-                     SET `gangPREF` = '{$tag}'
-                     WHERE `gangID` = {$gangdata['gangID']}");
-            echo "Gang tag changed!<br />
-			&gt; <a href='yourgang.php?action=staff'>Back</a>";
-        }
-        else
-        {
-            $csrf = request_csrf_html('yourgang_staff_tag');
-            $gtag = $gangdata['gangPREF'];
-            echo "
-            <form action='yourgang.php?action=staff&amp;act2=tag' method='post'>
-				Enter the new gang tag.<br />
-				<input type='hidden' name='subm' value='submit' />
-				Tag: <input type='text' name='tag' value='{$gtag}' /><br />
-				{$csrf}
-				<input type='submit' value='Change' />
-			</form>";
-        }
-    }
-    else
-    {
-        echo 'This action is only available to the president of the gang.';
-    }
+    return yg_said(gang_rename($gang, $me, in_str('name', 255, '', $_POST)), 'Renamed', 'The gang has a new name.', 'info');
 }
 
-$h->endpage();
+function yg_do_tag(int $gang, int $me): string
+{
+    return yg_said(gang_write($gang, $me, 'tag', in_str('tag', 64, '', $_POST)), 'Saved', 'The gang has a new tag.', 'info');
+}
+
+function yg_do_disband(int $gang, int $me): string
+{
+    $r = gang_disband($gang, $me);
+    return yg_said($r, 'Closed', e($r['name'] ?? '') . ' is no more.', 'info');
+}

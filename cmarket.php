@@ -2,320 +2,53 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
-global $h;
+
+// Buying, listing and taking back are in engine/mods/Market.php.
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-echo '
-	<h3>Crystal Market</h3>
-   ';
-if (!isset($_GET['action']))
+$action = in_choice('action', ['buy', 'remove', 'add'], '', $_GET);
+$id = in_int('ID', 0, $_GET);
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '')
 {
-    $_GET['action'] = '';
+    $said = !verify_csrf_code('cmarket', in_str('verf', 64, '', $_POST)) ? play_expired() : match ($action)
+    {
+        'buy' => crystals_buy($userid, $id, in_int('QTY', 0, $_POST)),
+        'remove' => crystals_unlist($userid, $id),
+        'add' => crystals_list($userid, in_int('amnt', 0, $_POST), in_int('price', 0, $_POST)),
+    };
 }
-switch ($_GET['action'])
+$rows = $db->all('SELECT cm.*, u.`username` FROM `crystalmarket` AS cm INNER JOIN `users` AS u ON u.`userid` = cm.`cmADDER` ORDER BY cm.`cmPRICE`, cm.`cmID` LIMIT 100');
+$sum = $db->row('SELECT COALESCE(SUM(`cmQTY`), 0) AS n, MIN(`cmPRICE`) AS low, COALESCE(MAX(`cmQTY`), 1) AS most FROM `crystalmarket`');
+$mine = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ?', [$userid]);
+$token = request_csrf_code('cmarket');
+echo "<h3>Crystal market</h3><p class='lede'>Crystals for cash, cheapest first. The seller gets every dollar.</p>{$said}
+<div class='exchange'><section><h4>For sale</h4>";
+if (!$rows)
 {
-case 'buy':
-    crystal_buy();
-    break;
-case 'remove':
-    crystal_remove();
-    break;
-case 'add':
-    crystal_add();
-    break;
-default:
-    cmarket_index();
-    break;
+    echo '<p>Not a crystal on the table. Put yours up and name the price.</p>';
 }
-
-/**
- * @return void
- */
-function cmarket_index(): void
+else
 {
-    global $db, $userid;
-    echo "
-	<a href='cmarket.php?action=add'>&gt; Add A Listing</a><br /><br />
-	Viewing all listings...
-
-	<table width='95%' align='center' cellspacing='1' cellpadding='1' class='table'>
-	<tr>
-	<td width='25%'>Adder</td>
-	<td width='25%'>Qty</td>
-	<td width='15%'>Price Each</td>
-	<td width='15%'>Price Total</td>
-	<td width='10%'>Links</td>
-	</tr>";
-
-    $sql =
-        'SELECT `cm`.`cmADDER`, `cm`.`cmPRICE`, `cmID`, `cmQTY`,
-              `u`.`userid`, `username`, `level`, `money`, `crystals`,
-              `gender`, `donatordays`
-              FROM `crystalmarket` AS `cm`
-              LEFT JOIN `users` AS `u` ON `u`.`userid` = `cm`.`cmADDER`
-              ORDER BY (`cmPRICE`/`cmQTY`) ASC';
-    $q = $db->query($sql);
-
-    while ($r = $db->fetch_row($q))
+    echo "<ol class='book'>";
+    foreach ($rows as $r)
     {
-
-        if ($r['cmADDER'] == $userid)
-        {
-            $link =
-                    '<a href="cmarket.php?action=remove&ID=' . $r['cmID']
-                            . '">Remove</a>';
-        }
-        else
-        {
-            $link =
-                    "<a href='cmarket.php?action=buy&ID={$r['cmID']}'>Buy</a>";
-        }
-        $each = (float) $r['cmPRICE'] * $r['cmQTY'];
-        $r['money'] = number_format((int)$r['money']);
-
-        echo "
-		<br />
-		<tr>
-		<td>
-		<a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a> [{$r['userid']}]
-		</td>
-		<td>{$r['cmQTY']}</td>
-		<td> " . money_formatter((int)$r['cmPRICE']) . '</td> <td>'
-                . money_formatter((int)$each)
-                . "</td> <td>[{$link}]
-		</td> </tr>";
+        $own = (int) $r['cmADDER'] === $userid;
+        $can = $own ? 0 : max(1, min((int) $r['cmQTY'], $r['cmPRICE'] > 0 ? intdiv(max(0, (int) $mine['money']), (int) $r['cmPRICE']) : (int) $r['cmQTY']));
+        echo '<li' . ($own ? " class='mine'" : '') . "><b class='at'>" . money_formatter($r['cmPRICE']) . '</b><span>' . number_format($r['cmQTY']) . ' from ' . ($own ? 'you' : "<a href='viewuser.php?u={$r['cmADDER']}'>" . e($r['username']) . '</a>')
+            . "<span class='bar' style='--v:" . max(2, (int) round($r['cmQTY'] / max(1, $sum['most']) * 100)) . "%'><i></i></span></span>"
+            . ($own ? play_form("cmarket.php?action=remove&ID={$r['cmID']}", 'cmarket', "<button class='ghost'>Take back</button>", [], '', $token)
+                : play_form("cmarket.php?action=buy&ID={$r['cmID']}", 'cmarket', "<input type='number' name='QTY' id='n{$r['cmID']}' min='1' max='{$r['cmQTY']}' value='{$can}' inputmode='numeric' aria-label='How many crystals' /><button" . ($mine['money'] < $r['cmPRICE'] ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
     }
-    $db->free_result($q);
-    echo '
-	</table>
-	';
+    echo '</ol>';
 }
-
-/**
- * @return void
- */
-function crystal_remove(): void
-{
-    global $db, $userid, $h;
-    $_GET['ID'] =
-            (isset($_GET['ID']) && is_numeric($_GET['ID']))
-                    ? abs(intval($_GET['ID'])) : '';
-    if (empty($_GET['ID']))
-    {
-        echo 'Something went wrong.<br />&gt; <a href="cmarket.php" alt="Go Back" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    'SELECT `cmQTY` FROM `crystalmarket` WHERE `cmID` = '
-                            . $_GET['ID'] . ' AND `cmADDER` = ' . $userid);
-    if (!$db->num_rows($q))
-    {
-        echo "Error, either these crystals do not exist, or you are not the owner.
-	<br />
-	<a href='cmarket.php'>&gt; Back</a>";
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    // engine v3: the listing is claimed first, so its crystals can only come back once
-    if (!listing_claim('crystalmarket', (int)$_GET['ID'], (int)$r['cmQTY']))
-    {
-        echo "Error, this listing has just changed. Nothing was done.
-	<br />
-	<a href='cmarket.php'>&gt; Back</a>";
-        $h->endpage();
-        exit;
-    }
-    wallet_give($userid, 'crystals', (int)$r['cmQTY']);
-    echo "
-	Crystals removed from market!
-	<br />
-	&gt; <a href='cmarket.php'> Back</a>
-	";
-}
-
-/**
- * @return void
- */
-function crystal_buy(): void
-{
-    global $db, $ir, $userid, $h;
-    $_GET['ID'] =
-            (isset($_GET['ID']) && is_numeric($_GET['ID']))
-                    ? abs(intval($_GET['ID'])) : '';
-    if (empty($_GET['ID']))
-    {
-        echo 'Something went wrong.<br />&gt; <a href="cmarket.php" alt="Go Back" title="Go Back">Go Back</a>';
-        $h->endpage();
-        exit;
-    }
-    $q =
-            $db->query(
-                    'SELECT `cmPRICE`, `cmQTY`, `cmADDER` FROM `crystalmarket` WHERE `cmID` = '
-                            . $_GET['ID']);
-    if (!$db->num_rows($q))
-    {
-        echo '
-	Error, either these crystals do not exist, or they have already been bought.
-	<br />
-	<a href="cmarket.php">&gt; Back</a>
-	';
-        $h->endpage();
-        exit;
-    }
-    $r = $db->fetch_row($q);
-    $db->free_result($q);
-    $_POST['QTY'] =
-            (isset($_POST['QTY']) && is_numeric($_POST['QTY']))
-                    ? abs(intval($_POST['QTY'])) : '';
-    if ($_GET['ID'] > 0 && $_POST['QTY'])
-    {
-        $cprice = $r['cmPRICE'] * $_POST['QTY'];
-        if ($cprice > $ir['money'])
-        {
-            echo '
-	Error, you do not have the funds to buy these crystals.
-	<br />
-	<a href="cmarket.php">&gt; Back</a>
-	';
-            $h->endpage();
-            exit;
-        }
-        if ($_POST['QTY'] > $r['cmQTY'])
-        {
-            echo '
-	Error, you selected more crystals than there are available in this listing.
-	<br />
-	<a href="cmarket.php">&gt; Back</a>
-	';
-            $h->endpage();
-            exit;
-        }
-        // engine v3: the listing, the payment and the crystals succeed together, or nothing happens
-        $cm_id = (int)$_GET['ID']; $cm_qty = (int)$_POST['QTY']; $cm_seller = (int)$r['cmADDER']; $cm_price = (int)$cprice;
-        if ($cm_seller === $userid || !$db->attempt(fn () => listing_claim('crystalmarket', $cm_id, $cm_qty)
-                && ($cm_price === 0 || wallet_send($userid, $cm_seller, 'money', $cm_price))
-                && wallet_give($userid, 'crystals', $cm_qty)))
-        {
-            echo '
-	Error, these crystals have just been bought or changed, or you no longer have the funds. Nothing was taken.
-	<br />
-	<a href="cmarket.php">&gt; Back</a>
-	';
-            $h->endpage();
-            exit;
-        }
-
-        event_add($r['cmADDER'],
-            "<a href='viewuser.php?u=$userid'>{$ir['username']}</a> bought of {$_POST['QTY']} your crystals from the market for "
-            . money_formatter((int)$cprice) . '.');
-
-        echo '
-	You bought the ' . $_POST['QTY'] . ' crystals from the market for $'
-                . number_format((int)$cprice)
-                . '.
-	<br />
-	><a href="cmarket.php">Back</a>
-	';
-    }
-    elseif ($_GET['ID'] > 0 AND !$_POST['QTY'])
-    {
-
-        echo "
-There is <b>{$r['cmQTY']}</b> available to buy.
-<br />
-     ";
-        echo '
- <form action="cmarket.php?action=buy&ID=' . $_GET['ID']
-                . '" method="post">
- Quantity: <input type="text" name="QTY" value="" />
- <br />
- <input type="submit"  value="Buy">
- </form>
-      ';
-
-    }
-
-}
-
-/**
- * @return void
- */
-function crystal_add(): void
-{
-    global $db, $ir, $userid, $h;
-    $_POST['amnt'] =
-            (isset($_POST['amnt']) && is_numeric($_POST['amnt']))
-                    ? abs(intval($_POST['amnt'])) : '';
-    $_POST['price'] =
-            (isset($_POST['price']) && is_numeric($_POST['price']))
-                    ? abs(intval($_POST['price'])) : '';
-    if (!empty($_POST['amnt']) && !empty($_POST['price']))
-    {
-        if (!wallet_take($userid, 'crystals', (int)$_POST['amnt']))     // engine v3: taken only if held, before they are listed
-        {
-            echo 'You are trying to add more crystals to the market than you have.';
-            $h->endpage();
-            exit;
-        }
-
-        $ql =
-                $db->query(
-                        'SELECT `cmID` FROM `crystalmarket` WHERE cmADDER = '
-                                . $userid . ' AND cmPRICE = '
-                                . $_POST['price']);
-        if ($db->num_rows($ql))
-        {
-            $gc = $db->fetch_row($ql);
-            $db->free_result($ql);
-            $db->query(
-                    'UPDATE `crystalmarket` SET `cmQTY` = `cmQTY` + '
-                            . $_POST['amnt'] . ' WHERE `cmID` = '
-                            . $gc['cmID']);
-
-        }
-        else
-        {
-            $db->free_result($ql);
-            $tp = $_POST['price'];
-            $db->query(
-                    'INSERT INTO `crystalmarket` VALUES(NULL, '
-                            . $_POST['amnt'] . ', ' . $userid . ', ' . $tp
-                            . ')');
-        }
-        echo '
-	Crystals added to market!
-	<br />
-	<a href="cmarket.php">&gt; Back</a>
-	';
-    }
-    else
-    {
-        echo '
-
-	<form action="cmarket.php?action=add" method="post">
-	<table width="35%" align="center" style="border:0px; border-style:solid; border-color:#262626; padding-bottom: 1px;padding-top: 1px;padding-right: 1px;padding-left: 1px;" cellspacing="1">
-	<tr>
-	<td>Crystals:</td> <td><input type="text" name="amnt" value="'
-                . $ir['crystals']
-                . '" /></td>
-	</tr>
-	<tr>
-	<td>Price Each:</td> <td><input type="text" name="price" value="2000"></td>
-	</tr>
-	<tr>
-	<td colspan="2" align="center">
-	<input type="submit" value="Add To Market">
-	</tr>
-	</table>
-	</form>
-	';
-    }
-}
+echo "</section><section><h4>Sell yours</h4>
+<p>You have " . number_format($mine['crystals']) . ' on you.' . ($sum['low'] !== null ? ' The cheapest on the table is ' . money_formatter($sum['low']) . '.' : '') . '</p>'
+    . ($mine['crystals'] > 0 ? play_form('cmarket.php?action=add', 'cmarket', "<label>How many<input type='number' name='amnt' id='add-n' min='1' max='{$mine['crystals']}' value='{$mine['crystals']}' inputmode='numeric' required /></label>
+<label>Price each<input type='number' name='price' id='add-p' min='1' max='" . MCC_PRICE_MOST . "' value='" . ($sum['low'] ?? 2000) . "' inputmode='numeric' required /></label><button class='ghost'>Put them up</button>", [], '', $token) : '') . "
+<p class='quiet'>They leave your pocket now and wait here until sold. You can take them back whenever you like.</p></section></div>";
 $h->endpage();

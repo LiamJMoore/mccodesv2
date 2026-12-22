@@ -1,0 +1,4 @@
+.thing{display:grid;grid-template-columns:auto minmax(0,1fr);gap:30px;align-items:start}
+.thing>.ic{padding:26px;border-radius:var(--r);background:var(--card2);color:var(--acc);box-sizing:content-box}
+.thing p{margin:0 0 8px}.thing .lede{margin:-6px 0 18px}
+@media (max-width:640px){.thing{grid-template-columns:minmax(0,1fr);gap:14px}.thing>.ic{width:56px;height:56px;padding:16px}}

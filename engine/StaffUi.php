@@ -330,7 +330,7 @@ function staff_punish(string $kind, ?array $target, int $days, string $reason): 
 /** Group => [address, words, permission (or a list, any of which will do; '' is every member of staff)]. */
 const MCC_STAFF_MENU = [
     'General' => [['staff.php', 'Staff panel', ''], ['staff_dashboard.php', 'Dashboard', ''], ['staff_ledger.php', 'Ledger', ''], ['staff_tickets.php', 'Support tickets', ''],
-        ['staff.php?action=basicset', 'Settings', 'administrator'], ['staff.php?action=announce', 'Announce', 'administrator'], ['staff.php?action=fire-cron', 'Run a timed job', 'administrator']],
+        ['staff.php?action=basicset', 'Settings', 'administrator'], ['staff.php?action=announce', 'Announce', 'administrator'], ['staff.php?action=fire-cron', 'Run a timed job', 'administrator'], ['staff_world.php', 'Ready-made city', 'administrator']],
     'Players' => [['staff_users.php?action=edituser', 'Edit', 'manage_users'], ['staff_users.php?action=newuser', 'New', 'manage_users'], ['staff_users.php?action=deluser', 'Delete', 'manage_users'],
         ['staff_users.php?action=forcelogout', 'Force logout', 'manage_users'], ['staff_users.php?action=invbeg', 'Inventory', 'view_user_inventory'], ['staff_users.php?action=creditform', 'Credit', 'credit_user'],
         ['staff_users.php?action=masscredit', 'Mass payment', 'credit_all_users'], ['staff_users.php?action=reportsview', 'Reports', 'manage_player_reports']],

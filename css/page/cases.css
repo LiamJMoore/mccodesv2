@@ -1,0 +1,79 @@
+@charset "ISO-8859-1";
+/* The Case File: a cork board. Paper on it is pinned, string joins what belongs together, and a clue not yet asked for
+   is a blank slip. The string is drawn by js/page/cases.js under the cards, from pin to pin. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.board{position:relative;margin:0 -12px;padding:26px 20px 24px;border-radius:var(--r);border:8px solid #33251A;background:#6E5238}
+.strings{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.strings path{fill:none;stroke:#C0392F;stroke-width:2.2;stroke-linecap:round}
+.strings .thin{stroke:#E9DFC6;stroke-width:1.4;opacity:.75}.strings .slack{stroke-width:1.4;stroke-dasharray:3 5;opacity:.7}
+.card{position:relative;background:#EDE4CD;color:#231E17;border-radius:2px;box-shadow:0 3px 0 rgba(0,0,0,.28)}
+.pin{position:absolute;z-index:2;left:50%;top:-7px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#C0392F;box-shadow:inset -2px -2px 0 #8E231C,0 2px 0 rgba(0,0,0,.35)}
+.page .board h4,.page .board h5{margin:0;color:inherit}.board b,.board strong{color:inherit}
+.brief{max-width:760px;margin:0 auto 58px;padding:20px 24px 16px}
+.brief .pin{top:auto;bottom:-7px}
+.page .brief h4{font-size:32px}.brief p{margin:6px 0 0;max-width:none}.brief .where{margin-top:2px;color:#6B604E;font-weight:600}
+.rule{margin-top:12px;padding-top:11px;border-top:1.5px dashed #B3A588}.rule b{font-weight:700}
+.board ul{list-style:none;margin:0;padding:0}
+.lineup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:46px!important}
+.suspect{display:flex;flex-direction:column;padding:9px 9px 11px;background:#F6F1E3}
+.suspect:nth-child(odd){rotate:-.6deg}.suspect:nth-child(even){rotate:.5deg}
+.photo{overflow:hidden;background:#B9AF97}.mug{display:block;width:100%;height:auto}
+.page .id h5{margin-top:8px;font:500 15px/1.1 var(--body)}.id h5 b{display:block;font:900 25px/1 var(--disp)}
+.job{margin:4px 0 0!important;color:#6B604E;font-size:13px;line-height:1.35}
+.suspect dl{margin:9px 0;font-size:13.5px;line-height:1.3}
+.suspect dl div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #D9CEB4}
+.suspect dt{color:#6B604E}.suspect dd{margin:0;font-weight:700;text-align:right}
+.claim{margin:0 0 10px!important;font-size:14px;line-height:1.35}
+.suspect .strike{width:100%;margin-top:auto;background:#E1D6BC;color:#231E17!important;box-shadow:none}
+.suspect .strike:hover{background:#D3C6A7}.strike[aria-pressed=true]{background:#231E17;color:#F6F1E3!important}
+.struck .photo,.struck .id,.struck dl,.struck .claim{opacity:.42}
+.suspect.struck::after{content:"";position:absolute;left:8px;right:8px;top:9px;aspect-ratio:96/104;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 3px),#C0392F 0 calc(50% + 3px),transparent 0),linear-gradient(to bottom right,transparent calc(50% - 3px),#C0392F 0 calc(50% + 3px),transparent 0)}
+.stamp{margin:auto 0 0!important;padding:6px;border:2.5px solid currentColor;border-radius:4px;font:900 21px/1 var(--disp);text-align:center;color:#4E6A55}.guilty .stamp{color:#B0332A}.stamp small{font:600 12px var(--body)}
+.suspect.guilty{background:#FFF8E2;box-shadow:0 0 0 4px #C0392F}
+.clues{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 14px}
+.clue{padding:15px 14px 13px}
+.page .clue h5{font:900 19px/1.1 var(--disp)}.clue p{margin:6px 0 0;font-size:14.5px;line-height:1.42}
+.clue h5 small{float:right;margin-left:8px;font:600 12px/20px var(--body);color:#6B604E}
+.shut{display:flex;flex-direction:column;background:#C9BB9A}.shut .pin{background:#3E4A55;box-shadow:inset -2px -2px 0 #232B33,0 2px 0 rgba(0,0,0,.35)}
+.shut p{margin-bottom:12px;color:#4E4434}
+.get{display:grid;gap:7px;margin:auto 0 0}.get button{width:100%;padding:8px}
+.get button:not(.ghost){background:#231E17;color:#F6F1E3!important}.get button:not(.ghost):hover{background:#40372B}
+.get .ghost{background:none;color:#231E17!important;box-shadow:inset 0 0 0 1.5px #7D6E51}.get .ghost:hover{background:#B9AA86}
+.never{font-style:italic}
+.board :focus-visible{outline-color:#231E17}
+.page .accuse h4,.page .solved h4{font-size:28px}
+.pointing{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.pointing fieldset{display:flex;gap:10px;margin:0;padding:0;border:0}
+.pointing label{position:relative;width:88px;cursor:pointer;text-align:center;font-weight:600}
+.pointing .mug{border-radius:var(--r2);margin-bottom:4px}
+.pointing input{position:absolute;left:6px;top:6px;width:22px;height:22px;margin:0;accent-color:var(--acc)}
+.pointing label:has(:checked) .mug{box-shadow:0 0 0 3px var(--acc)}.pointing .struck .mug{opacity:.4}.pointing .struck span{text-decoration:line-through;color:var(--mute)}
+.pointing label:focus-within{outline:2px solid var(--acc3);outline-offset:4px;border-radius:var(--r2)}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:12px 0 12px 44px;border-bottom:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:10px;font:900 32px/1 var(--disp);color:var(--acc)}
+.steps b{display:block}.steps q{display:block;color:var(--mute);quotes:none}.steps p{margin:6px 0 0}.steps s{color:var(--mute)}
+.after{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:12px}
+.after table{width:100%}.after .me td{color:var(--acc3)}
+.after summary{min-height:40px;padding:8px 0;cursor:pointer;font-weight:600;color:var(--acc3)}
+.culprit{display:flex;gap:14px;align-items:center}.culprit .mug{width:72px;flex:none;border-radius:var(--r2)}.culprit p{margin:0}
+@media (prefers-reduced-motion:no-preference){.swapped .open{animation:pinned .26s cubic-bezier(.2,.9,.25,1.1)}}
+@keyframes pinned{from{transform:translateY(-8px)}}
+@media (max-width:1180px){.lineup{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 14px}.clues{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){
+  .board{margin:0 -14px;padding:16px 10px 18px 26px;border-width:6px 0}
+  .pin,.brief .pin{left:-13px;top:14px;bottom:auto;margin:0}
+  .brief{margin-bottom:18px;padding:14px}.page .brief h4{font-size:27px}
+  .lineup{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:20px!important}
+  .suspect:nth-child(n){rotate:none;display:grid;grid-template-columns:78px minmax(0,1fr);gap:0 12px;align-items:start}
+  .photo{grid-row:1/3}.page .id h5{margin:0;font-size:14px}.id h5 b{display:inline;font-size:22px}
+  .suspect dl,.suspect .claim,.suspect .strike,.stamp{grid-column:1/-1}
+  .id{min-height:84px}
+  .suspect dl{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:8px 0}
+  .suspect.struck::after{left:9px;right:auto;width:78px}
+  .clues{grid-template-columns:minmax(0,1fr);gap:11px}
+  .clue{padding:12px 13px}.shut p{margin-bottom:9px}.get{grid-template-columns:1fr 1fr}
+  .after{grid-template-columns:minmax(0,1fr)}
+  .pointing fieldset{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;width:100%}.pointing label{width:auto;font-size:12.5px}.pointing input{left:3px;top:3px}
+  .pointing .big{width:100%}
+}

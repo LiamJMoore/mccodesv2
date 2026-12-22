@@ -1,0 +1,5 @@
+.hand{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start;margin:0 0 26px}
+.hand img{border-radius:var(--r)}.hand p{margin:0 0 12px}
+.hand form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 10px}
+.hand label{display:grid;gap:4px;font-size:13px;color:var(--mute);flex:0 1 240px}.hand input{width:100%;min-height:44px;box-sizing:border-box;font:900 22px var(--disp)}
+@media (max-width:560px){.hand{grid-template-columns:minmax(0,1fr);gap:12px}.hand img{width:64px;height:64px}.hand label{flex:1 1 100%}.hand button{flex:1}}
