@@ -194,11 +194,13 @@ function item_equip(int $userid, int $inv_id, string $slot): string
     $done = $db->attempt(function () use ($db, $userid, $inv_id, $slot, $item, &$old): bool {
         players_lock($userid);
         $old = (int)$db->value("SELECT `{$slot}` FROM `users` WHERE `userid` = ? FOR UPDATE", [$userid]);
-        if ($old === (int)$item['itmid'] || !item_take_row($userid, $inv_id, 1)) {
+        $piece = $db->value('SELECT 1 FROM `v4_arms` WHERE `owner` = ? AND `place` = ? LIMIT 1', [$userid, $slot]) !== null;      // one with papers is not "one of those"
+        if (($old === (int)$item['itmid'] && !$piece) || !item_take_row($userid, $inv_id, 1)) {
             return false;
         }
+        $kept = arms_clear_slot($userid, $slot);                  // a thing with papers goes back in the bag as itself (engine/mods/Arms.php)
         $db->run("UPDATE `users` SET `{$slot}` = ? WHERE `userid` = ?", [(int)$item['itmid'], $userid]);
-        if ($old > 0) {
+        if (!$kept && $old > 0) {
             item_add($userid, $old, 1);
         }
         return true;
@@ -223,8 +225,11 @@ function item_unequip(int $userid, string $slot): string
         if ($item <= 0) {
             return false;
         }
+        $kept = arms_clear_slot($userid, $slot);                  // before the slot is emptied: it looks at what is in it
         $db->run("UPDATE `users` SET `{$slot}` = 0 WHERE `userid` = ?", [$userid]);
-        item_add($userid, $item, 1);
+        if (!$kept) {
+            item_add($userid, $item, 1);
+        }
         return true;
     });
     return $done ? play_outcome('win', MCC_SLOTS[$slot][0] . ' successfully unequipped', 'It is back in your bag.')
