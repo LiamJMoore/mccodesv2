@@ -179,6 +179,13 @@ $l = tables_legal($s, $s['turn']); $is($l['to_call'] > 0, 'they must be able to 
 while ($s['turn'] >= 0 && $s['turn'] !== $who) { tables_act($s, $s['turn'], 'call'); }
 $l = tables_legal($s, $who); $is($l['to_call'] === 30 && $l['max'] === 0, 'the first raiser may call 30 more, not raise: ' . json_encode($l));
 
+// a regular is given the public table and two cards; no other card is anywhere in it before it is shown
+$s = tables_blank(5, 10); $x = []; foreach ([0, 1, 2] as $n) { $s['seats'][$n] = tables_chair('r', $n + 1, 'p', 1000); }
+$one = $s; tables_deal($one, $x, [0, 1, 2], range(0, 51)); $s['btn'] = $one['btn'];
+$same = true; $first = null;
+for ($i = 0; $i < 20; $i++) { $a = $s; $x = []; $a['bbs'] = $one['btn']; $a['sbs'] = ($one['btn'] + 2) % 3; $d = range(0, 51); shuffle($d); tables_deal($a, $x, [0, 1, 2], $d); $first ??= json_encode($a); $same = $same && json_encode($a) === $first; }
+$is($same, 'the public table is the same whatever was dealt');
+
 // Crosstown
 $g = fn (int $line, int $n): int => $line * 9 + $n - 1;
 foreach ([[[$g(0, 3), $g(0, 5), $g(0, 4)], 9], [[$g(0, 3), $g(1, 5), $g(2, 4)], 4], [[$g(0, 3), $g(1, 3), $g(2, 3)], 6], [[$g(2, 1), $g(2, 9), $g(2, 4)], 3], [[$g(0, 3), $g(1, 3), $g(2, 9)], 1], [[$g(0, 3), $g(1, 4), $g(2, 9)], 0], [[$g(0, 9), $g(1, 1), $g(2, 2)], 0]] as [$cards, $n]) { $is(crosstown_line($cards)[0] === $n, 'crosstown ' . json_encode($cards)); }
@@ -398,9 +405,13 @@ def tournaments(s, many, s2):
     check(money() == 100000 and num("SELECT COALESCE(SUM(tries), 0) FROM v4_table_entries") == 0, "leaving before it starts gives the entry back", money())
     act(s, CUPS, do="enter", room="night")
     tid = num("SELECT table_id FROM v4_table_chairs WHERE userid = 2")
-    path, right = f"/cardroom.php?table={tid}", True
-    for _ in range(260):
+    path, right, older = f"/cardroom.php?table={tid}", True, False
+    for _ in range(400):
         t = table(tid)
+        if t["status"] == "open" and not older:
+            older = True                                                             # the blinds go up by the clock, which this test has no time for: start a quarter of an hour in
+            t["s"]["began"] -= 900000
+            put(tid, t)
         if t["status"] == "closed" or chair(t, 2) < 0:
             break
         st = t["s"]

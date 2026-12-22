@@ -5,7 +5,7 @@ declare(strict_types=1);
  * LMCodes: the regulars of the card rooms. Twenty named people the computer plays, always marked as such at the table.
  *
  * They play fair. tables_think() is given what any player in that chair could see: the public table and its own two cards.
- * It has no way to ask for more, and tests/v4/tables.py checks that changing every other card changes nothing it does.
+ * It has no way to ask for more, and tests/v4/tables.py checks that the public table is the same whatever was dealt.
  *
  * They are people. Each plays by the six numbers in engine/cards/regulars.php. Losing a big pot puts them on tilt, by their
  * temper, and it wears off in half an hour. They bring money from a purse of their own; when it is empty they stay at home until
