@@ -10,18 +10,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    # Web hosts have one or the other, and they do not agree on everything.
+    strategy:
+      fail-fast: false
+      matrix:
+        db: ['mariadb:10.11', 'mysql:8.0']
     services:
       db:
-        image: mariadb:10.11
+        image: ${{ matrix.db }}
         env:
-          MARIADB_ROOT_PASSWORD: rootpass
-          MARIADB_DATABASE: mcctest
-          MARIADB_USER: mcc
-          MARIADB_PASSWORD: mccpass
+          MYSQL_ROOT_PASSWORD: rootpass
+          MYSQL_DATABASE: mcctest
+          MYSQL_USER: mcc
+          MYSQL_PASSWORD: mccpass
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="(mariadb-admin ping -h 127.0.0.1 -umcc -pmccpass || mysqladmin ping -h 127.0.0.1 -umcc -pmccpass) 2> /dev/null"
           --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4

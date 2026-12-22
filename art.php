@@ -57,6 +57,7 @@ function art_ask(string $sql, array $values): array|null|false
     try {
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         $db = mysqli_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+        mysqli_set_charset($db, 'latin1');                     // as class/class_db_mysqli.php
         return mysqli_fetch_assoc(mysqli_execute_query($db, $sql, $values)) ?: null;
     } catch (mysqli_sql_exception) {
         return false;

@@ -105,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : ($r['money'] > 0 ? play_outcome('win', port_thing($r['what'])[0], 'Three of them, and a crowbar. It belonged to ' . e(MCC_PORT_CREWS[$r['crew']][0]) . ', who will be wondering who to thank.', ['money' => $r['money']])
                     : play_outcome('lose', port_thing($r['what'])[0], 'They opened it in front of everybody. You have wasted their time, and there is a fine for that.', ['money' => $r['money']])),
             'goods', 'lot', 'car' => play_outcome('win', 'Aboard', ($do === 'car' ? 'The ' . e(motors_note($r['car'])) . ' goes up in a sling, turning slowly. ' : '') . 'Your agent at ' . e(port_name($r['to'])) . ' expects ' . money_formatter($r['worth']) . ' for it, ' . port_clock($r['lands']) . '.', ['money' => $r['money'] ?? 0]),
-            'fence' => play_outcome('win', 'Sold', 'The fence on Tallow Stairs counts it out without looking up.', $r),
+            'fence' => play_outcome('win', 'Sold', 'The fence on Tallow Stairs counts it out without looking up.', ['money' => $r['money']]),
             'crew' => play_outcome('win', 'Sold', e(ucfirst(MCC_PORT_CREWS[$r['crew']][0])) . ' pay better than the fence, and say thank you.', ['money' => $r['money']]),
             'pilot' => play_outcome('info', 'You have the rope', 'You are bringing in the ' . e(MCC_PORT_SHIPS[$r['ship']][0]) . ', ' . port_clock($r['eta']) . '. The pay comes when she is tied up.', ['energy' => $r['energy']]),
             'boat' => play_outcome('win', 'The ' . e($r['name']), 'She is yours. Somebody breaks a bottle of something cheap on her, and they all have to stand back.', ['money' => $r['money']]),

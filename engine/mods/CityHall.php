@@ -439,6 +439,7 @@ function hall_settle(?int $now = null): int
     }
     $elected = [];
     $done = $db->attempt(function () use ($db, $week, $last, $now, &$elected, &$set) {
+        $elected = [];
         if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_week' AND `conf_value` = ?", [$week, $last]) !== 1) {
             return false;
         }

@@ -134,7 +134,7 @@ function season_claim_all(int $userid, ?string $season = null): array
                 continue;
             }
             $reward = season_reward($tier, $level)[$track];
-            $db->attempt(function () use ($db, $userid, $season, $tier, $track, $reward, &$got) {
+            $paid = $db->attempt(function () use ($db, $userid, $season, $tier, $track, $reward) {
                 if ($db->exec('INSERT IGNORE INTO `v3_season_claims` (`userid`, `season`, `tier`, `track`) VALUES (?, ?, ?, ?)', [$userid, $season, $tier, $track]) !== 1) {
                     return false;
                 }
@@ -142,11 +142,13 @@ function season_claim_all(int $userid, ?string $season = null): array
                 if ($reward['crystals'] > 0) {
                     wallet_give($userid, 'crystals', $reward['crystals']);
                 }
+                return true;
+            });
+            if ($paid) {
                 $got['tiers']++;
                 $got['money'] += $reward['money'];
                 $got['crystals'] += $reward['crystals'];
-                return true;
-            });
+            }
         }
     }
     return $got;

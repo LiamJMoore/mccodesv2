@@ -62,6 +62,12 @@ def run(name, command, port, a, base):
         said = r.stdout + r.stderr
         if r.returncode:
             break
+    else:
+        # a page can break and the checks still read what they looked for: the game's own list of faults has to be empty
+        r = subprocess.run([client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-NBe", "SELECT ref, page, LEFT(what, 160), LEFT(place, 160) FROM v4_faults"], capture_output=True, text=True, errors="replace")
+        if r.returncode or r.stdout.strip():
+            return name, 1, said + "\nFAIL  no page broke along the way\n      " + (r.stdout or r.stderr).strip().replace("\n", " | "), time.time() - started
+        return name, 0, said, time.time() - started
     return name, r.returncode, said, time.time() - started
 
 

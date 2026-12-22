@@ -102,6 +102,55 @@ try {
 $db->exec('UPDATE `users` SET `money` = 100, `crystals` = 10, `bankmoney` = -1, `cybermoney` = -1 WHERE `userid` IN (2, 3)');
 check($bal(2)['money'] === 100, 'a transaction that fails part-way leaves nothing changed');
 
+// what a player types is ISO-8859-1 (Windows-1252, as browsers have it), and has to come back as it went in
+$typed = "Zo\xEB's caf\xE9, \xA35 or \x80" . "6: it\x92s \x93good\x94";
+foreach (['latin1', 'utf8mb4'] as $kept) {
+    $db->run("CREATE TEMPORARY TABLE `t_text` (`a` VARCHAR(80)) DEFAULT CHARSET={$kept}");
+    $db->run('INSERT INTO `t_text` VALUES (?)', [$typed]);
+    $db->run('UPDATE `t_text` SET `a` = CONCAT(`a`, ?)', ["\xA3"]);
+    $db->query("UPDATE `t_text` SET `a` = CONCAT(`a`, '" . $db->escape("\xE9") . "')");
+    $got = $db->value('SELECT `a` FROM `t_text`');
+    check($got === $typed . "\xA3\xE9", "a pound sign, an accent and a phone's quotes come back as they were typed ({$kept})", bin2hex((string)$got));
+    $db->run('DROP TEMPORARY TABLE `t_text`');
+}
+
+// two requests that wait for each other: the database undoes ours, and it is done again from the start
+$db->exec('CREATE TABLE IF NOT EXISTS `t_knot` (`id` INT PRIMARY KEY, `n` INT NOT NULL) ENGINE=InnoDB');
+foreach (['a bound statement' => false, 'an old-style one' => true] as $how => $old) {
+    $db->exec('REPLACE INTO `t_knot` (`id`, `n`) VALUES (1, 0), (2, 0)');
+    $db->exec('DELETE FROM `t_knot` WHERE `id` > 2');
+    $other = mysqli_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+    mysqli_begin_transaction($other);
+    mysqli_query($other, 'INSERT INTO `t_knot` VALUES ' . implode(',', array_map(fn (int $i): string => "({$i}, 0)", range(3, 400))));   // the bigger piece of work, so ours is the one undone
+    mysqli_query($other, 'UPDATE `t_knot` SET `n` = `n` + 100 WHERE `id` = 2');
+    $tries = 0;
+    $GLOBALS['mcc_knot_later'] = ['before'];
+    $ok = $db->attempt(function () use ($db, $other, $old, &$tries): bool {
+        $tries++;
+        $GLOBALS['mcc_knot_later'][] = 'ours';
+        if ($tries === 2) {
+            mysqli_reap_async_query($other);                 // the other one got what it waited for, and is done
+            mysqli_commit($other);
+        }
+        $db->exec('UPDATE `t_knot` SET `n` = `n` + 1 WHERE `id` = 1');
+        if ($tries === 1) {
+            mysqli_query($other, 'UPDATE `t_knot` SET `n` = `n` + 100 WHERE `id` = 1', MYSQLI_ASYNC);
+            usleep(300000);
+        }
+        return $db->attempt(function () use ($db, $old): bool {       // inside another, as money moving usually is
+            $sql = 'UPDATE `t_knot` SET `n` = `n` + 1 WHERE `id` = 2';
+            $old ? $db->query($sql) : $db->exec($sql);
+            return true;
+        });
+    });
+    $n = array_column($db->all('SELECT `n` FROM `t_knot` WHERE `id` < 3 ORDER BY `id`'), 'n');
+    check($ok && $tries === 2 && array_map('intval', $n) === [101, 101], "two requests that wait for each other both get done, once each ({$how})", [$ok, $tries, $n]);
+    check($GLOBALS['mcc_knot_later'] === ['before', 'ours'], 'and what the undone try had put off is not done twice', $GLOBALS['mcc_knot_later']);
+    mysqli_close($other);
+}
+unset($GLOBALS['mcc_knot_later']);
+$db->exec('DROP TABLE `t_knot`');
+
 // input
 $_GET = ['ID' => '42', 'neg' => '-7', 'bad' => '4 OR 1=1', 'arr' => ['x'], 'name' => "  Bob\0 ", 'pick' => 'deposit'];
 $_POST = ['ID' => '9'];

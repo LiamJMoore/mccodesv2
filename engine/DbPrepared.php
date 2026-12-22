@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+/** The database undid a whole transaction because it and another waited for each other. transaction() does it again. */
+final class DbDeadlock extends RuntimeException
+{
+}
+
 /**
  * Queries with bound parameters, for the game's database class.
  *
@@ -49,6 +54,15 @@ trait DbPrepared
             $result = mysqli_stmt_get_result($stmt);
             mysqli_stmt_close($stmt);
         } catch (mysqli_sql_exception $e) {
+            if ((int)$e->getCode() === 1213 && $this->tx_depth === 0 && $this->alone_again < 3 && !($GLOBALS['mcc_db_throw'] ?? false)) {
+                $this->alone_again++;                        // a statement on its own was undone whole, so it can simply be sent again
+                usleep(random_int(2000, 20000));
+                try {
+                    return $this->run($sql, $params);
+                } finally {
+                    $this->alone_again = 0;
+                }
+            }
             $this->prepared_failed($sql, $e->getCode() . ': ' . $e->getMessage());
         }
         $this->result = $result === false ? true : $result;
@@ -164,8 +178,33 @@ trait DbPrepared
      * (money leaving one player and reaching another). The callback's return value is passed back.
      * One transaction may be started inside another: the inner one becomes a savepoint, so it can be undone
      * by itself without ending the outer one.
+     *
+     * Two requests that wait for each other are a normal thing in a busy database: it undoes one of them whole and says
+     * "try again". So the work may be run more than once. Anything it adds up outside the database (a variable taken
+     * by reference) must start from nothing inside the callback, or be added after it.
      */
     public function transaction(callable $work): mixed
+    {
+        for ($try = 1; ; $try++) {
+            $seen = $this->tx_depth === 0 ? array_filter($GLOBALS, fn ($v, $k): bool => is_array($v) && preg_match('/^mcc_\w+_later$/', (string)$k) === 1, ARRAY_FILTER_USE_BOTH) : [];
+            try {
+                return $this->transaction_once($work);
+            } catch (DbDeadlock $e) {
+                if ($this->tx_depth > 0 || ($GLOBALS['mcc_db_throw'] ?? false)) {
+                    throw $e;                                // the outermost one starts again; the residents' work is simply left for later
+                }
+                if ($try >= 5) {
+                    $this->prepared_failed($this->last_query, $e->getMessage());
+                }
+                foreach (preg_grep('/^mcc_\w+_later$/', array_keys($GLOBALS)) as $k) {
+                    $GLOBALS[$k] = $seen[$k] ?? [];          // what the undone try had put off until afterwards
+                }
+                usleep(random_int(2000, 20000) * $try);
+            }
+        }
+    }
+
+    private function transaction_once(callable $work): mixed
     {
         $depth = $this->tx_depth++;
         $depth === 0 ? mysqli_begin_transaction($this->connection_id) : mysqli_query($this->connection_id, "SAVEPOINT mcc_sp{$depth}");
@@ -173,6 +212,11 @@ trait DbPrepared
             $out = $work($this);
             $depth === 0 ? mysqli_commit($this->connection_id) : mysqli_query($this->connection_id, "RELEASE SAVEPOINT mcc_sp{$depth}");
             return $out;
+        } catch (DbDeadlock $e) {
+            if ($depth === 0) {
+                mysqli_rollback($this->connection_id);       // the savepoints went with the transaction
+            }
+            throw $e;
         } catch (Throwable $e) {
             $depth === 0 ? mysqli_rollback($this->connection_id) : mysqli_query($this->connection_id, "ROLLBACK TO SAVEPOINT mcc_sp{$depth}");
             throw $e;
@@ -201,13 +245,27 @@ trait DbPrepared
         }
     }
 
+    /** query() was picked as the one to undo: inside a transaction the whole of it starts again, alone it is sent once more. */
+    private function undone(string $sql, mysqli_sql_exception $e): mysqli_result|bool
+    {
+        if ($this->tx_depth > 0) {
+            throw new DbDeadlock($e->getCode() . ': ' . $e->getMessage());
+        }
+        usleep(random_int(2000, 20000));
+        return mysqli_query($this->connection_id, $sql);
+    }
+
     private int $tx_depth = 0;
+    private int $alone_again = 0;
     public int|string $prepared_affected = 0;
     public int|string $prepared_insert_id = 0;
 
     private function prepared_failed(string $sql, ?string $why = null): never
     {
         $why = $why ?? (mysqli_errno($this->connection_id) . ': ' . mysqli_error($this->connection_id));
+        if ($this->tx_depth > 0 && str_starts_with($why, '1213')) {
+            throw new DbDeadlock($why);
+        }
         if ($GLOBALS['mcc_db_throw'] ?? false) {             // work nobody asked for (engine/mods/Residents.php): the page goes on without it
             throw new RuntimeException($why);
         }

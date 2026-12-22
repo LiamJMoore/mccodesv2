@@ -134,7 +134,7 @@ def taking(srv, s, two):
     for i in range(3):
         bars("2")
         sql(f"UPDATE v4_blocks SET orders = 'men' WHERE id = {loose[1]}")
-        sql("UPDATE v4_leans SET opens = UNIX_TIMESTAMP() - 5 WHERE live = 1")
+        sql("UPDATE v4_leans SET opens = UNIX_TIMESTAMP() - 5, dmg = LEAST(dmg, 5) WHERE live = 1")      # three lucky throws in a row would win it
         body = do(s, loose[1], do="lean", move="muscle")
         if title(body) in ("They held", ) or title(body).endswith("is yours"):
             break

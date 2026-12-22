@@ -80,10 +80,19 @@ class database
         // rows without filling every TEXT column (registration, mail, forum
         // posts...). Strict mode, the default on MySQL 5.7+/MariaDB 10.2+,
         // rejects those inserts and the page dies. Drop just the two strict
-        // flags for this connection and keep everything else as configured.
+        // flags for this connection, and MySQL's ONLY_FULL_GROUP_BY (MariaDB
+        // does not set it), and keep everything else as configured.
         if ($conn) {
             mysqli_query($conn,
-                "SET SESSION sql_mode = TRIM(BOTH ',' FROM REPLACE(REPLACE(REPLACE(@@SESSION.sql_mode, 'STRICT_TRANS_TABLES', ''), 'STRICT_ALL_TABLES', ''), ',,', ','))");
+                "SET SESSION sql_mode = TRIM(BOTH ',' FROM REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@@SESSION.sql_mode, 'ONLY_FULL_GROUP_BY', ''), 'STRICT_TRANS_TABLES', ''), 'STRICT_ALL_TABLES', ''), ',,', ','), ',,', ','))");
+        }
+        // The pages are ISO-8859-1, so that is what players' text arrives in.
+        // Left alone the connection speaks the server's own utf8mb4: a pound
+        // sign, an accent or a phone's curly quote is then not a letter to it,
+        // and is kept as "?" by MariaDB and refused, page and all, by MySQL.
+        // (To the database "latin1" is Windows-1252, as it is to a browser.)
+        if ($conn) {
+            mysqli_set_charset($conn, 'latin1');
         }
         // @overridecharset mysqli
         $this->connection_id = $conn;
@@ -128,8 +137,16 @@ class database
         $this->last_query = $query;
         $this->queries[]  = $query;
         $this->num_queries++;
-        $this->result =
-            mysqli_query($this->connection_id, $this->last_query);
+        try {
+            $this->result =
+                mysqli_query($this->connection_id, $this->last_query);
+        } catch (mysqli_sql_exception $e) {
+            if ((int)$e->getCode() !== 1213) {
+                throw $e;
+            }
+            // undone because it and another waited for each other: undone() sends it, or its transaction, again
+            $this->result = $this->undone($query, $e);
+        }
         if ($this->result === false) {
             error_critical(mysqli_errno($this->connection_id) . ': '
                 . mysqli_error($this->connection_id),

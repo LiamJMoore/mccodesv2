@@ -328,7 +328,9 @@ function mentor_settle(int $mentor): int
     $sum = 0;
     foreach ($db->all('SELECT `s`.`newcomer`, `s`.`step`, `u`.`username` FROM `v4_mentor_steps` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`newcomer` WHERE `s`.`mentor` = ? AND `s`.`paid` = 0', [$mentor]) as $r) {
         $s = MCC_MENTOR_STEPS[$r['step']] ?? null;
-        $db->attempt(function () use ($db, $mentor, $r, $s, &$sum): bool {
+        $got = 0;
+        $paid = $db->attempt(function () use ($db, $mentor, $r, $s, &$got): bool {
+            $got = 0;
             $db->value('SELECT `userid` FROM `v4_mentors` WHERE `userid` = ? FOR UPDATE', [$mentor]);
             $paid = (int)$db->value('SELECT COUNT(*) FROM `v4_mentor_steps` WHERE `mentor` = ? AND `paid` = 1 AND `at` > ?', [$mentor, time() - 30 * 86400]);
             $pay = $s !== null && $paid < MCC_MENTOR_MONTH && !kin_same_hand($mentor, (int)$r['newcomer']);
@@ -338,11 +340,12 @@ function mentor_settle(int $mentor): int
             if ($pay) {
                 [$money, $crystals] = $s['mentor'];
                 kin_pay($mentor, $money, $crystals, 'mentoring');
-                $sum += $money;
+                $got = $money;
                 event_add($mentor, "<a href='viewuser.php?u={$r['newcomer']}'>" . e((string)$r['username']) . "</a> has reached a milestone: <b>{$s['text']}</b>. " . gang_sum($money, $crystals) . " for your trouble. <a href='mentors.php'>Your newcomers</a>");
             }
             return true;
         });
+        $sum += $paid ? $got : 0;
     }
     return $sum;
 }
