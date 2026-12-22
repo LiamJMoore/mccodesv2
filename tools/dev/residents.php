@@ -1,0 +1,130 @@
+<?php
+/**
+ * LMCodes: are residents safe to trade with, and what do they do all day?
+ *
+ *   php tools/dev/residents.php              every item and recipe of the game in config.php, checked for a way to make money out of residents
+ *   php tools/dev/residents.php --days=3     then let them live that long at once, and print what they did. FOR A DEVELOPMENT GAME ONLY: it moves clocks
+ *
+ * The check, for every item a resident deals in: a shop gives less than a resident bids; a resident bids less than any
+ * way of getting the thing (a shop, a resident's ask, the cheapest recipe at the lower of the two for each part, made
+ * from parts that are themselves made, if that is cheaper); and nothing made from what residents sell is worth more at
+ * a shop than it cost, unless it already was without them.
+ */
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
+chdir(dirname(__DIR__, 2));
+require 'lib/basic_error_handler.php';
+const MONO_ON = 1;
+foreach (['version', 'helpers', 'Ui', 'Art', 'ItemArt', 'CityMap', 'Play', 'Bonus', 'Wire', 'Economy', 'Items', 'Formula', 'Combat', 'Schema', 'Progress'] as $f) {
+    require_once "engine/{$f}.php";
+}
+foreach (glob('engine/mods/*.php') as $mod) {
+    require_once $mod;
+}
+require 'global_func.php';
+require 'class/class_db_mysqli.php';
+require 'config.php';
+$db = new database();
+$db->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$db->connect();
+$set = array_column($db->all('SELECT `conf_name`, `conf_value` FROM `settings`'), 'conf_value', 'conf_name');
+$o = getopt('', ['days::']);
+
+$bad = 0;
+$fail = function (string $why) use (&$bad): void {
+    $bad++;
+    echo "FAIL  {$why}\n";
+};
+$prices = resident_prices();
+$items = array_column($db->all('SELECT `i`.*, EXISTS (SELECT 1 FROM `shopitems` AS `s` WHERE `s`.`sitemITEMID` = `i`.`itmid`) AS `shop` FROM `items` AS `i`'), null, 'itmid');
+$recipes = $db->all('SELECT * FROM `v3_recipes`');
+$parts = [];
+foreach ($db->all('SELECT * FROM `v3_recipe_parts`') as $p) {
+    $parts[$p['recipe']][$p['item']] = (int)$p['qty'];
+}
+// the least money that gets a player one of each thing, with and without residents. INF: cannot be bought or made
+$least = [];
+foreach (['without' => false, 'with' => true] as $k => $with) {
+    foreach ($items as $id => $i) {
+        $shop = (int)$i['itmbuyable'] === 1 && (int)$i['shop'] === 1 ? (int)$i['itmbuyprice'] : INF;
+        $least[$k][$id] = $with && $prices[$id]['ask'] > 0 ? min($shop, $prices[$id]['ask']) : $shop;
+    }
+    for ($n = 0; $n < 6; $n++) {
+        foreach ($recipes as $r) {
+            $cost = (float)$r['cost'];
+            foreach ($parts[$r['id']] ?? [] as $id => $q) {
+                $cost += $q * ($least[$k][$id] ?? INF);
+            }
+            $least[$k][$r['result_item']] = min($least[$k][$r['result_item']] ?? INF, $cost / max(1, (int)$r['result_qty']));
+        }
+    }
+}
+$deals = ['bid' => 0, 'ask' => 0];
+foreach ($prices as $id => $p) {
+    $name = $items[$id]['itmname'];
+    $sell = (int)$items[$id]['itmsellprice'];
+    $deals['bid'] += (int)($p['bid'] > 0);
+    $deals['ask'] += (int)($p['ask'] > 0);
+    if ($p['bid'] > 0 && $p['bid'] <= $sell) {
+        $fail("{$name}: they bid {$p['bid']}, a shop gives {$sell}");
+    }
+    if ($p['bid'] > 0 && $p['bid'] >= $least['with'][$id]) {
+        $fail("{$name}: they bid {$p['bid']}, and it can be had for {$least['with'][$id]}");
+    }
+    if ($p['ask'] > 0 && ($p['ask'] <= $sell || $p['ask'] <= $p['bid'])) {
+        $fail("{$name}: they ask {$p['ask']}, a shop gives {$sell}, they bid {$p['bid']}");
+    }
+    if ($p['ask'] > 0 && (int)$items[$id]['itmbuyable'] === 1 && $p['ask'] > (int)$items[$id]['itmbuyprice']) {
+        $fail("{$name}: they ask {$p['ask']}, a shop asks {$items[$id]['itmbuyprice']}");
+    }
+    if ($least['with'][$id] < $sell && $least['without'][$id] >= $sell) {
+        $fail("{$name}: with residents it costs {$least['with'][$id]} and a shop gives {$sell}");
+    }
+}
+echo ($bad ? '' : 'ok    ') . count($items) . ' items and ' . count($recipes) . " recipes: residents buy {$deals['bid']} and sell {$deals['ask']}" . ($bad ? '' : ', and no way round makes money') . "\n";
+if (!isset($o['days']) || $bad) {
+    exit($bad ? 1 : 0);
+}
+
+$rounds = (int)ceil((float)$o['days'] * 32);              // three quarters of an hour each
+$turns = 0;
+$took = [];
+resident_move_in(MCC_RESIDENT_MOST);
+resident_prices_keep();
+for ($n = 0; $n < $rounds; $n++) {
+    $db->exec('UPDATE `v4_residents` SET `due` = GREATEST(1, `due` - 2700)' . ($n % 4 ? ', `starts` = (`starts` + 23) % 24' : ''));
+    $db->exec('UPDATE `users` SET `energy` = LEAST(`maxenergy`, `energy` + `maxenergy` * 0.6), `will` = LEAST(`maxwill`, `will` + 90), `hp` = LEAST(`maxhp`, `hp` + `maxhp` / 2), `hospital` = GREATEST(0, `hospital` - 45), `jail` = GREATEST(0, `jail` - 45) WHERE `user_level` = 0');
+    $db->exec('UPDATE `v3_travel` SET `arrives` = `arrives` - 2700');
+    $db->exec('UPDATE `v3_auctions` SET `ends` = `ends` - 2700 WHERE `status` = \'open\'');
+    $db->exec('UPDATE `v4_resident_bonds` SET `revenge` = GREATEST(1, `revenge` - 2700) WHERE `revenge` > 0');
+    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = `feud` - 2700');
+    auction_settle();
+    stocks_tick(time() + $n * 2700);
+    $m = resident_settings()['marks'];
+    $m['seen'] = [$m['seen'][1] ?? 0, (int)$db->value('SELECT COALESCE(MAX(`imID`), 0) FROM `itemmarket`'), time()];
+    $m['news'] = 0;
+    resident_marks_keep(['move' => 0] + $m);
+    resident_quietly(fn () => resident_gangs_form((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')));
+    foreach ($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due`', [time()]) as $r) {
+        $at = hrtime(true);
+        resident_quietly(fn () => resident_turn((int)$r['userid']));
+        $what = (string)$db->value('SELECT `doing` FROM `v4_residents` WHERE `userid` = ?', [(int)$r['userid']]);
+        $took[$what][] = (hrtime(true) - $at) / 1e6;
+        $turns++;
+    }
+}
+echo "\n{$turns} turns. Milliseconds a turn:\n";
+foreach ($took as $what => $all) {
+    sort($all);
+    printf("  %-8s %5d   middle %5.1f   one in twenty over %5.1f   worst %6.1f\n", $what ?: '-', count($all), $all[intdiv(count($all), 2)], $all[(int)(count($all) * 0.95)], end($all));
+}
+echo "\nThe book:\n";
+foreach ($db->all('SELECT `kind`, SUM(`n`) AS `n`, SUM(`money`) AS `m` FROM `v4_resident_book` GROUP BY `kind` ORDER BY `kind`') as $r) {
+    printf("  %-10s %6d %14s\n", $r['kind'], $r['n'], number_format((float)$r['m']));
+}
+$one = fn (string $sql): string => (string)$db->value($sql);
+echo "\nOn the market now: ", $one("SELECT COUNT(*) FROM `itemmarket`"), ' listings, ', $one("SELECT COUNT(*) FROM `v3_auctions` WHERE `status` = 'open'"), ' open lots (', $one("SELECT COUNT(*) FROM `v3_auctions` WHERE `status` = 'sold'"), " sold), ",
+    $one('SELECT COUNT(DISTINCT `userid`) FROM `v3_stock_holdings` WHERE `shares` > 0'), ' hold shares, ', $one('SELECT COUNT(*) FROM `v4_resident_gangs`'), ' gangs, ', $one('SELECT COUNT(*) FROM `gangwars`'), " wars.\nLevels ",
+    $one('SELECT CONCAT(MIN(`level`), " to ", MAX(`level`), ", ", ROUND(AVG(`level`), 1), " on average") FROM `users` WHERE `userid` IN (SELECT `userid` FROM `v4_residents`)'), '; cash in all their pockets ', number_format((float)$one('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (SELECT `userid` FROM `v4_residents`)')), ".\n";

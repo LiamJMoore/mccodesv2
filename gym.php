@@ -29,6 +29,7 @@ if (isset($_POST['stat'])) {
 $jail = (int)$ir['jail'] > 0;
 $energy = max(0, (int)$ir['energy']);
 $will = max(0, (int)$ir['will']);
+$worthy = family_will($userid, $will, (int)$ir['level']);            // what counts of it, for an heir in a grand house
 $bonus = bonus_percent((int)$userid, 'gym_gain');
 $ranks = gym_ranks((int)$userid);
 $half = max(1, intdiv($energy, 2));
@@ -49,11 +50,11 @@ $form .= "</fieldset><div class='amounts'>";
 foreach (['1' => 1, '5' => 5, 'Half' => $half, 'All' => $energy] as $label => $n) {
     $label = (string)$label;
     $form .= "<button name='amnt' value='{$n}' id='amnt-" . strtolower($label) . "'" . ($n < 1 || $n > $energy ? ' disabled' : '') . '><span>' . (is_numeric($label) ? $label : "{$label} <i>" . number_format($n) . '</i>') . '</span><small>'
-        . ($n < 1 || $n > $energy ? 'no energy' : 'about +' . stat_text(round(gym_expected($will, $n, $bonus, $jail), 1))) . '</small></button>';
+        . ($n < 1 || $n > $energy ? 'no energy' : 'about +' . stat_text(round(gym_expected($worthy, $n, $bonus, $jail), 1))) . '</small></button>';
 }
 echo play_form('gym.php', 'gym_train', $form . '</div>', [], 'gym');
-$worth = gym_expected($will, 1, $bonus, $jail);
-$best = gym_expected((int)$ir['maxwill'], 1, $bonus, $jail);
+$worth = gym_expected($worthy, 1, $bonus, $jail);
+$best = gym_expected(family_will($userid, (int)$ir['maxwill'], (int)$ir['level']), 1, $bonus, $jail);
 $pc = fn (int $a, int $b): int => (int)min(100, $a / max(1, $b) * 100);
 echo "<div class='shape'><div><p><b>" . number_format($energy) . "</b> of {$ir['maxenergy']} energy</p><span class='bar' style='--v:" . $pc($energy, (int)$ir['maxenergy']) . "%;--c:var(--c-energy)'><i></i></span>
 <small>" . ($energy > 0 ? 'Enough for ' . number_format($energy) . ($energy === 1 ? ' session.' : ' sessions.') : 'Spent. It comes back every five minutes.') . "</small></div>
@@ -61,4 +62,5 @@ echo "<div class='shape'><div><p><b>" . number_format($energy) . "</b> of {$ir['
 <small>A session is worth about " . stat_text($worth) . ' now' . ($will < (int)$ir['maxwill'] ? ', and ' . stat_text($best) . ' at full will' : '') . '. Each one wears off ' . MCC_GYM_WILL_COST[0] . ' to ' . MCC_GYM_WILL_COST[1] . ' will; ten comes back every five minutes.'
     . (!$jail ? " A better <a href='estate.php'>home</a> raises the limit." : '') . ($bonus > 0 ? " Your bonuses add {$bonus}%, already counted." : '') . '</small></div></div>';
 echo "<p class='quiet'>There is a room at the back with a ring in it. <a href='corner.php'>The corner</a></p>";
+echo $jail ? '' : resident_strip('train', (int)$ir['location']);
 $h->endpage();

@@ -33,7 +33,7 @@ function api_send(int $status, array $body): never
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     exit;
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 // A tool that runs in a web page may read answers given to a key, or to anybody. The browser's own login never travels with such a request.

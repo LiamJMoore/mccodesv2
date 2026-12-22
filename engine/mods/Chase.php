@@ -235,6 +235,7 @@ function chase_finish(array $c, array $me, string $state, bool $away = false): a
         if ($state === 'caught') {
             $r['jail'] = max(1, (int)bonus_apply(MCC_CHASE_JAIL[0] + MCC_CHASE_JAIL[1] * $c['heat'], $userid, 'jail_time'));
             $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$r['jail'], 'Caught after a chase', $userid]);
+            $r['case'] = law_arrest($userid, $c['heat'], 'ran from the police, half way across the city');      // while the heat is still on them
         } elseif (!$away) {
             $r['hp'] = -min((int)$me['hp'] - 1, (int)ceil((int)$me['maxhp'] * 0.12));
         }

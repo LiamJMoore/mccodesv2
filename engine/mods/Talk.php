@@ -133,6 +133,7 @@ function people_status(array $r): string
         (int)($r['hospital'] ?? 0) > 0 => "<span class='st st-hosp'>In hospital</span>",
         (int)($r['jail'] ?? 0) > 0 => "<span class='st st-jail'>In jail</span>",
         (int)($r['laston'] ?? 0) > time() - MCC_ONLINE_SECONDS => "<span class='st st-on'>Online</span>",
+        resident_named($r['username'] ?? null) => "<span class='st'>Resident</span>",
         default => "<span class='st'>Offline</span>",
     };
 }

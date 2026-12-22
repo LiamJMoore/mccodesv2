@@ -145,13 +145,13 @@ foreach ($curve as $level => [$w, $a]) {
     }
     $row = [
         duel($plain, $plain, $n),
-        duel(kit($level, $w * 1.18, $a), $plain, $n),
+        duel(kit($level, $w * 1.18, $a), $plain, 4 * $n),
         duel(kit($level, $w, $a, ['primary' => made('hand', 'pell', [], 5), 'armour' => made('coat', 'pell', [], 5)]), $plain, $n),
         duel(kit($level, $w, $a, ['primary' => made('hand', 'oster', ['heron', 'bone'], 90), 'armour' => made('vest', 'hask', ['high'], 90)]), $plain, $n),
         duel(kit($level, $w, $a, ['primary' => made('hand', 'pell', [], 50, 0), 'armour' => made('coat', 'pell', [], 50, 0)]), $plain, $n),
         duel(kit($level, $w, $a, ['primary' => $bestw[1]], $bestw[2]), $plain, $n),
         duel(kit($level, $w, $a, ['armour' => $besta[1]], $besta[2]), $plain, $n),
-        duel(kit($level, $w, $a, ['primary' => $top['weapon']['indoors'][1], 'armour' => $top['armour']['indoors'][1]], $places['indoors']), $plain, $n),
+        duel(kit($level, $w, $a, ['primary' => $top['weapon']['indoors'][1], 'armour' => $top['armour']['indoors'][1]], $places['indoors']), $plain, 4 * $n),        // held against the next weapon below, within two in a hundred: both are measured closely
     ];
     foreach ($row as $i => $v) {
         $sum[$i] += $v / count($curve);
