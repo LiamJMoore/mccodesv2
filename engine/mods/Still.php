@@ -17,7 +17,10 @@ declare(strict_types=1);
  * The daily missions alone pay $16,500, $66,000 and $165,000. The caps are the places in the cellar, the price
  * falling with each barrel sold in a city in a day, and attention: raids shut the cellar, and at 100 nothing more can
  * be laid down. A quicker trade is noticed more, so it does not earn more.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_STILL_LEVEL = 3;                 // to rent a cellar
 const MCC_STILL_WORTH = [900, 110];        // a plain barrel at its best: this, plus this for each level...
 const MCC_STILL_LEVEL_CAP = 50;            // ...up to here
@@ -77,7 +80,7 @@ const MCC_STILL_KEEP_DAYS = 14;            // sold and seized barrels are kept t
 
 function still_scale(array $n, int $level): int
 {
-    return $n[0] + $n[1] * max(1, min(MCC_STILL_LEVEL_CAP, $level));
+    return $n[0] + $n[1] * pay_level($level, MCC_STILL_LEVEL_CAP);
 }
 
 /** What a kind of barrel costs to lay down, and what it is worth at its best, at a player's level. */

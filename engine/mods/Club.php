@@ -30,6 +30,8 @@ declare(strict_types=1);
  * a night. If they stand a round the money leaves the game: none of it reaches the owner.
  *
  * For other parts: club_of($userid), club_lead_give($userid, $kind, $text), club_reviews($limit) for the newspaper.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
 const MCC_CLUB_LEVEL = 5;                  // to open one
 const MCC_CLUB_LEVEL_CAP = 50;             // the size of a unit stops growing here

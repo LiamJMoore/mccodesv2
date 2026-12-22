@@ -10,6 +10,7 @@ declare(strict_types=1);
  * reward is shown before anything is bought, nothing is random, and a pass bought late still gives every premium
  * reward for the tiers already reached.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_SEASON_TIERS = 30;
 const MCC_SEASON_POINTS_PER_TIER = 400;
 const MCC_SEASON_PREMIUM_PRICE = 150;      // crystals
@@ -30,14 +31,16 @@ function season_left(?int $now = null): int
     return max(0, (int)strtotime(date('Y-m-01 00:00:00', strtotime('+1 month', strtotime(date('Y-m-01', $now))))) - $now);
 }
 
-/** What a tier pays on each track: ['free' => ['money' => , 'crystals' => ], 'premium' => [...]]. */
-function season_reward(int $tier): array
+const MCC_SEASON_SHARE = 0.54;             // percent of a day's work for each stop on the line: the free side comes to two and a half days in a month
+
+/** What a tier pays on each track to a player of this level: ['free' => ['money' => , 'crystals' => ], 'premium' => [...]]. */
+function season_reward(int $tier, int $level): array
 {
     $big = $tier % 5 === 0;
     $last = $tier === MCC_SEASON_TIERS;
     return [
-        'free' => ['money' => 2500 * $tier, 'crystals' => $big ? 2 : 0],
-        'premium' => ['money' => 5000 * $tier, 'crystals' => $last ? 50 : ($big ? 15 : 3)],
+        'free' => ['money' => days_share(MCC_SEASON_SHARE * $tier, $level), 'crystals' => $big ? 2 : 0],
+        'premium' => ['money' => days_share(2 * MCC_SEASON_SHARE * $tier, $level), 'crystals' => $last ? 50 : ($big ? 15 : 3)],
     ];
 }
 
@@ -124,12 +127,13 @@ function season_claim_all(int $userid, ?string $season = null): array
     $season ??= season_id();
     $st = season_status($userid, $season);
     $got = ['tiers' => 0, 'money' => 0, 'crystals' => 0];
+    $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid]);
     foreach ($st['premium'] ? ['free', 'premium'] : ['free'] as $track) {
         for ($tier = 1; $tier <= $st['tier']; $tier++) {
             if (in_array($tier, $st['claimed'][$track], true)) {
                 continue;
             }
-            $reward = season_reward($tier)[$track];
+            $reward = season_reward($tier, $level)[$track];
             $db->attempt(function () use ($db, $userid, $season, $tier, $track, $reward, &$got) {
                 if ($db->exec('INSERT IGNORE INTO `v3_season_claims` (`userid`, `season`, `tier`, `track`) VALUES (?, ?, ?, ?)', [$userid, $season, $tier, $track]) !== 1) {
                     return false;

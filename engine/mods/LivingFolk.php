@@ -14,6 +14,7 @@ declare(strict_types=1);
  * (folk_unit()) after costs, so with one visit every day or two it comes to a sixth or less of the daily missions
  * ($16,500, $66,000 and $165,000 a day at levels 5, 20 and 50). tools/dev/living_year.php prints the sum.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_FOLK_UNIT = [140, 60];           // one unit of money: this, plus this for each level up to 50
 const MCC_FOLK_CHANCE = 40;                // percent, that a deed which could bring somebody does, once a day; the first always does
 const MCC_FOLK_DAYS = [2, 9];              // days until they come...
@@ -29,7 +30,7 @@ function folk_scenes(): array
 
 function folk_unit(int $level): int
 {
-    return MCC_FOLK_UNIT[0] + MCC_FOLK_UNIT[1] * max(1, min(50, $level));
+    return MCC_FOLK_UNIT[0] + MCC_FOLK_UNIT[1] * pay_level($level, 50);
 }
 
 /** One of the notes the scenes are written in, taken apart: [kind, about what, how much, second number]. "law+5", "m-3", "jail:20", "next:driver:4-9". */

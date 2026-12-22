@@ -76,11 +76,11 @@ def still(srv, s):
     check(one("SELECT COUNT(*) FROM v4_cellars") == "0" and "before level 3" in body, "a cellar cannot be rented under level 3")
     sql("UPDATE users SET level = 10 WHERE userid IN (2, 3)")
     out = at_once(srv, page, 6, do="open")
-    check(money() == 97000 and one("SELECT COUNT(*) FROM v4_cellars") == "1", "six logins renting at once: one cellar, one week's rent ($3,000)", (out, money()))
+    check(money() == 97600 and one("SELECT COUNT(*) FROM v4_cellars") == "1", "six logins renting at once: one cellar, one week's rent ($2,400)", (out, money()))
 
     out, _ = act(s, page, do="lay", grain="ash", cask="oak", proof="straight")
     b = sql("SELECT state, peak, top, cost FROM v4_barrels WHERE userid = 2")[0]
-    check("Laid down" in out and b[0] == "ageing" and 61200 <= int(b[1]) <= 86400 and money() == 97000 - int(b[3]), "a barrel is laid down, paid for, and has a peak of its own near 20 hours", (out, b))
+    check("Laid down" in out and b[0] == "ageing" and 61200 <= int(b[1]) <= 86400 and money() == 97600 - int(b[3]), "a barrel is laid down, paid for, and has a peak of its own near 20 hours", (out, b))
     check(one("SELECT heat FROM v4_cellars WHERE userid = 2") == "300", "laying it down drew 3 points of attention")
     before = money()
     for bad in ({"grain": "gold", "cask": "oak", "proof": "straight"}, {"grain": "ash", "cask": "", "proof": "over"}, {"grain": "ash", "cask": "oak", "proof": "' OR 1"}, {}):
@@ -137,14 +137,14 @@ def still(srv, s):
     check("changed the lock" in out, "with the rent unpaid, no work", out)
     act(s, page, do="rent")
     left = int(one(f"SELECT CAST(paid_until AS SIGNED) - {NOW} FROM v4_cellars WHERE userid = 2"))
-    check(money() == 997000 and 604700 < left <= 604800, "paying the rent opens it for a week from now", (money(), left))
+    check(money() == 997600 and 604700 < left <= 604800, "paying the rent opens it for a week from now", (money(), left))
     cellar(heat=9000, heat_at=NOW, checked=NOW)
     _, _, body = s.get(page)
     chance = float(re.search(r"raid at midnight: <b>([\d.]+)%", body).group(1))
     check(20 < chance <= 40, "at 90 attention the chance of a raid tonight is on the page, after what fades by then", chance)
     before = money()
     out = at_once(srv, page, 5, do="bribe")
-    check(before - money() == 6000 and 5900 < int(one("SELECT heat FROM v4_cellars WHERE userid = 2")) <= 6000, "five logins paying the captain: one envelope, 30 points off", (before - money(), out))
+    check(before - money() == 4650 and 5900 < int(one("SELECT heat FROM v4_cellars WHERE userid = 2")) <= 6000, "five logins paying the captain: one envelope, 30 points off", (before - money(), out))
     cellar(heat=10500, heat_at=NOW)
     out, _ = act(s, page, do="lay", grain="ash", cask="oak", proof="straight")
     check("Too many eyes" in out, "over 100 attention nothing more is laid down", out)
@@ -162,7 +162,7 @@ def still(srv, s):
     aged = barrel(top=1000)
     before = money()
     act(s, page, do="move")
-    check(sql("SELECT city, heat <= 1000 FROM v4_cellars WHERE userid = 2")[0] == ["2", "1"] and before - money() == 11000 and one(f"SELECT top FROM v4_barrels WHERE id = {aged}") == "900", "moving costs money and a tenth of each barrel, and shakes off the law")
+    check(sql("SELECT city, heat <= 1000 FROM v4_cellars WHERE userid = 2")[0] == ["2", "1"] and before - money() == 8900 and one(f"SELECT top FROM v4_barrels WHERE id = {aged}") == "900", "moving costs money and a tenth of each barrel, and shakes off the law")
     before = money()
     out = at_once(srv, page, 5, do="work", work="racks")
     r, paid = int(one("SELECT racks FROM v4_cellars WHERE userid = 2")), before - money()
@@ -270,7 +270,7 @@ def outfit(srv, s):
     check("busy" in out, "nobody runs errands from a cell", out)
     before = money()
     out = at_once(srv, page, 5, do="bail", m=a)
-    check(before - money() == 585 and sql(f"SELECT cells_until, loyalty FROM v4_outfit WHERE id = {a}")[0] == ["0", "58"], "bail is paid once and remembered", (before - money(), out))
+    check(before - money() == 450 and sql(f"SELECT cells_until, loyalty FROM v4_outfit WHERE id = {a}")[0] == ["0", "58"], "bail is paid once and remembered", (before - money(), out))
 
     # wages and loyalty
     sql(f"UPDATE v4_outfit SET paid_until = {NOW}-43300, docked = 0, loyalty = 50, level = 1 WHERE id = {a}")
@@ -281,13 +281,13 @@ def outfit(srv, s):
     check("paying first" in out, "nobody works unpaid", out)
     before = money()
     out = at_once(srv, page, 5, do="pay", m=0)
-    check(before - money() in (350, 700) and money() >= 0, "pay for everyone, sent five times, never pays more than is due", (before - money(), out))
+    check(before - money() in (270, 540) and money() >= 0, "pay for everyone, sent five times, never pays more than is due", (before - money(), out))
     sql(f"UPDATE v4_outfit SET paid_until = {NOW}-40, docked = 0 WHERE id = {a}")
     [act(s, page, do="pay", m=a) for _ in range(9)]
     check(int(one(f"SELECT CAST(paid_until AS SIGNED) - {NOW} FROM v4_outfit WHERE id = {a}")) <= 7 * 86400, "a week ahead is the most")
     before = money()
     out = at_once(srv, page, 5, do="round")
-    check(before - money() == 262 and one(f"SELECT loyalty FROM v4_outfit WHERE id = {a}") == "50", "one round a day", (before - money(), out))
+    check(before - money() == 202 and one(f"SELECT loyalty FROM v4_outfit WHERE id = {a}") == "50", "one round a day", (before - money(), out))
 
     # the right hand
     b = person(trade="'bookkeeper'", level=10)

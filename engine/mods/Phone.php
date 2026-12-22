@@ -22,7 +22,10 @@ declare(strict_types=1);
  *
  * MONEY. Pay is a share of an ordinary day (phone_day): the missions and four bars of brave by the yardstick in
  * engine/mods/Heist.php. Three jobs from the chains, the daily and a seventh of the weekly come to about a tenth.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
+require_once __DIR__ . '/Payday.php';
 const MCC_PHONE_PAY = ['chain' => 2.6, 'day' => 1.8, 'week' => 7];     // percent of an ordinary day
 const MCC_PHONE_EXP = ['chain' => 1.5, 'day' => 1, 'week' => 4];       // percent of the EXP for the next level
 const MCC_PHONE_CHAINS = 3;                          // jobs from the chains paid in one day; the next one rings tomorrow
@@ -166,10 +169,10 @@ function phone_offer(int $userid, string $who, int $step, int $at): void
     }
 }
 
-/** What an ordinary day comes to at a level: missions, and four bars of brave spent on crimes. */
+/** What an ordinary day comes to at a level (engine/mods/Payday.php). */
 function phone_day(int $level): float
 {
-    return 3300 * min($level, 50) + 4 * (3 + 2 * $level) * (80 + 4 * $level);
+    return ordinary_day($level);
 }
 
 function phone_pay(string $kind, int $level): int

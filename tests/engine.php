@@ -484,21 +484,25 @@ foreach (['v3_season', 'v3_season_claims', 'v3_progress', 'v3_achievements', 'v3
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec('UPDATE `users` SET `money` = 0, `crystals` = 0 WHERE `userid` = 2');
-check(season_id(strtotime('2026-03-15')) === '2026-03' && season_left(strtotime('2026-03-31 23:00:00')) === 3600 && season_reward(5)['free'] === ['money' => 12500, 'crystals' => 2]
-    && season_reward(30)['premium']['crystals'] === 50 && season_reward(7)['premium']['crystals'] === 3, 'a season is a calendar month, and each tier has a fixed reward on each track');
+check(season_id(strtotime('2026-03-15')) === '2026-03' && season_left(strtotime('2026-03-31 23:00:00')) === 3600 && season_reward(5, 10)['free'] === ['money' => days_share(2.7, 10), 'crystals' => 2]
+    && season_reward(30, 1)['premium']['crystals'] === 50 && season_reward(7, 1)['premium']['crystals'] === 3 && season_reward(30, 50)['free']['money'] > 20 * season_reward(30, 5)['free']['money'], 'a season is a calendar month, and each tier has a reward on each track that follows the level');
+exec('php ' . escapeshellarg(dirname(__DIR__) . '/tools/dev/income.php'), $said, $code);
+check($code === 0, 'everything the game pays, added up, keeps within bounds of an ordinary day', implode("\n", array_slice($said, -3)));
 progress_add(2, 'fights_won', 20);          // 600 points, and achievements pay some money
 $st = season_status(2);
 check($st['xp'] === 600 && $st['tier'] === 1 && $st['into'] === 200 && !$st['premium'] && season_waiting(2) === 1, 'doing things earns season points, and points reach tiers', $st);
 progress_add(2, 'gym', 1000);
 check(season_status(2)['xp'] === 600 + MCC_SEASON_GYM_DAILY_CAP && (progress_add(2, 'gym', 50) || true) && season_status(2)['xp'] === 600 + MCC_SEASON_GYM_DAILY_CAP, 'gym points stop at the daily cap', season_status(2)['xp']);
 $db->exec('UPDATE `users` SET `money` = 0, `crystals` = 0 WHERE `userid` = 2');
+$lv = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = 2');
+$two = fn (string $track): int => season_reward(1, $lv)[$track]['money'] + season_reward(2, $lv)[$track]['money'];
 $got = season_claim_all(2);
-check($got === ['tiers' => 2, 'money' => 2500 + 5000, 'crystals' => 0] && $bal(2)['money'] === 7500 && season_claim_all(2)['tiers'] === 0 && $bal(2)['money'] === 7500, 'reached rewards are collected once', $got);
+check($got === ['tiers' => 2, 'money' => $two('free'), 'crystals' => 0] && $bal(2)['money'] === $two('free') && season_claim_all(2)['tiers'] === 0 && $bal(2)['money'] === $two('free'), 'reached rewards are collected once', $got);
 check(str_contains((string)season_buy(2), 'crystals') && !season_status(2)['premium'], 'the premium track cannot be bought without the crystals');
 $db->exec('UPDATE `users` SET `crystals` = ? WHERE `userid` = 2', [MCC_SEASON_PREMIUM_PRICE + 1]);
 check(season_buy(2) === null && $bal(2)['crystals'] === 1 && season_status(2)['premium'] && season_buy(2) !== null && $bal(2)['crystals'] === 1, 'the premium track is bought once, for its price');
 $got = season_claim_all(2);
-check($got === ['tiers' => 2, 'money' => 5000 + 10000, 'crystals' => 6] && $bal(2)['crystals'] === 7, 'a pass bought late pays the premium rewards for tiers already reached', $got);
+check($got === ['tiers' => 2, 'money' => $two('premium'), 'crystals' => 6] && $bal(2)['crystals'] === 7, 'a pass bought late pays the premium rewards for tiers already reached', $got);
 season_add(2, 999999);
 check(season_status(2)['tier'] === MCC_SEASON_TIERS && season_claim_all(2)['tiers'] === 2 * (MCC_SEASON_TIERS - 2) && season_status(2, '2020-01')['xp'] === 0, 'tiers stop at the top, and another season starts from nothing');
 foreach (['v3_season', 'v3_season_claims', 'v3_progress', 'v3_achievements', 'v3_missions', 'events'] as $t) {

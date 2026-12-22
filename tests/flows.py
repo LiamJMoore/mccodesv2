@@ -1034,11 +1034,11 @@ def season(srv):
             return re.search(r"name='verf' value='([^']+)' /><input type='hidden' name='do' value='" + do + "'", page).group(1)
         return sess.get("/season.php", {"do": do, "verf": prepared})[2]
     out = at_once(srv.base, "player1", "playerpass1", 8, grab)
-    check(balances(2)["money"] == 2500 + 5000 + 7500 and one("SELECT COUNT(*) FROM v3_season_claims") == "3", "eight logins collecting at once: each reward is paid once", balances(2)["money"])
+    check(balances(2)["money"] == 30 + 50 + 80 and one("SELECT COUNT(*) FROM v3_season_claims") == "3", "eight logins collecting at once: each reward is paid once", balances(2)["money"])
     out = at_once(srv.base, "player1", "playerpass1", 8, lambda sess, prepare=False, prepared=None: grab(sess, prepare, prepared, "buy"))
     check(sum("Premium unlocked" in x for x in out) == 1 and balances(2)["crystals"] == 0, "eight logins buying the pass at once: bought and paid for once", (sum("Premium unlocked" in x for x in out), balances(2)["crystals"]))
     s.get("/season.php", {"do": "claim", "verf": token(s, "/season.php")})
-    check(balances(2)["crystals"] == 9 and balances(2)["money"] == 15000 + 30000, "the premium rewards for tiers already reached can then be collected", balances(2))
+    check(balances(2)["crystals"] == 9 and balances(2)["money"] == 160 + 50 + 110 + 160, "the premium rewards for tiers already reached can then be collected", balances(2))
     for t in ("v3_season", "v3_season_claims"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET money = 100, crystals = 10")

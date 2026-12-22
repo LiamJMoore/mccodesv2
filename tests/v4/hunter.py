@@ -266,7 +266,7 @@ def folder(srv, s):
     sql(f"UPDATE users SET location = {away} WHERE userid = 2")
     m, e = me("money"), me("energy")
     act(s, c=h["id"], do="ask", lead=f"leg-1-{leg[2]}", token_from=page)
-    check(m - me("money") == 110 and me("energy") == e, "from another city it is a wire, for money", m - me("money"))
+    check(m - me("money") == 105 and me("energy") == e, "from another city it is a wire, for money", m - me("money"))
     sql("UPDATE v4_hunters SET partner = 'bram' WHERE userid = 2")
     left = [i for i in leg if i not in leg[:3]]
     out, body = act(s, c=h["id"], do="ask", lead=f"leg-1-{left[0]}", token_from=page)
@@ -499,7 +499,7 @@ def trails(srv, s):
     m = me("money")
     out = at_once(srv, 5, page, page, do="ask", id=3)
     asked = lambda: sql("SELECT cities FROM v4_tracks ORDER BY id DESC LIMIT 1")[0][0].split(",")  # noqa: E731
-    check(one("SELECT COUNT(*) FROM v4_tracks") == "1" and m - me("money") == 280, "five logins asking at once: one answer, paid for once", (out, m - me("money")))
+    check(one("SELECT COUNT(*) FROM v4_tracks") == "1" and m - me("money") == 260, "five logins asking at once: one answer, paid for once", (out, m - me("money")))
     first = asked()
     check(len(first) == 3 and "3" in first and first == sorted(first, key=int), "three cities, one of them right, in no telling order", first)
     check(one("SELECT COUNT(*) FROM events WHERE evUSER = 3 AND evTEXT LIKE '%which city you are in%'") == "1", "the hunted are told that somebody asked")

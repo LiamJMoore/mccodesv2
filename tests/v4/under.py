@@ -90,7 +90,7 @@ def under(srv, s):
     check(num("SELECT COALESCE(SUM(live), 0) FROM v4_under WHERE userid = 2") == 0, "without the form's token nobody goes down")
     out = together(srv, "/under.php", {"do": "enter", "take_mask": 1, "can": 1})
     row = sql("SELECT live, trips, oil, kit, depth FROM v4_under WHERE userid = 2")[0]
-    check(row == ["1", "1", "14", "mask", "0"] and num("SELECT money FROM users WHERE userid = 2") == 100000 - 10 * (60 + 70 + 110), "six logins go down at once: one trip, one price", row)
+    check(row == ["1", "1", "14", "mask", "0"] and num("SELECT money FROM users WHERE userid = 2") == 100000 - 7 * (60 + 70 + 110), "six logins go down at once: one trip, one price", row)
     ways = one("SELECT ways FROM v4_under WHERE userid = 2")
     a, b = s.get("/under.php")[2], s.get("/under.php")[2]
     strip = lambda p: re.sub(r"value='[0-9a-f]{32}'|<em>\d+%.*?</i>", "", p[p.index("class='ways"):p.index("class='bag'")])
@@ -317,7 +317,7 @@ def cases(srv, s):
     check(num("SELECT money FROM users WHERE userid = 2") == 100000, "no token, no such clue, or an old case: nothing is charged")
     path = case["path"]
     out = together(srv, "/cases.php", {"do": "pay", "clue": path[0], "day": day})
-    check(num("SELECT money FROM users WHERE userid = 2") == 100000 - 400 and num("SELECT used FROM v4_case_files WHERE userid = 2") == 1, "six logins buy one clue at once: paid for once")
+    check(num("SELECT money FROM users WHERE userid = 2") == 100000 - 280 and num("SELECT used FROM v4_case_files WHERE userid = 2") == 1, "six logins buy one clue at once: paid for once")
     page = s.get("/cases.php")[2]
     check(case["clues"][path[0]]["text"] in text(page) and leaks(page, (path[0],)) == [], "that clue is on the board, and no other")
     act(s, "/cases.php", do="walk", clue=path[1], day=day)
@@ -336,7 +336,7 @@ def cases(srv, s):
     sql(f"INSERT INTO v4_case_streaks (userid, last, streak, best, closed) VALUES (2, '{day}' - INTERVAL 1 DAY, 6, 6, 6)")
     out = together(srv, "/cases.php", {"do": "accuse", "suspect": case["culprit"], "day": day})
     r = sql("SELECT status, used, paid FROM v4_case_files WHERE userid = 2")[0]
-    check(r == ["1", str(case["par"]), "10000"] and num("SELECT money FROM users WHERE userid = 2") == money + 10000 and sum("Case closed" in o for o in out) == 1, "proved at par from six logins at once: paid in full, once", r)
+    check(r == ["1", str(case["par"]), "7000"] and num("SELECT money FROM users WHERE userid = 2") == money + 7000 and sum("Case closed" in o for o in out) == 1, "proved at par from six logins at once: paid in full, once", r)
     check(num("SELECT crystals FROM users WHERE userid = 2") == 4 and num("SELECT streak FROM v4_case_streaks WHERE userid = 2") == 7 and num("SELECT ROUND(exp) FROM users WHERE userid = 2") == 59
           and num("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'cases'") == 1, "the seventh day running pays crystals; it is counted, with a little experience")
     page = s.get("/cases.php")[2]
@@ -345,7 +345,7 @@ def cases(srv, s):
     check(num("SELECT used FROM v4_case_files WHERE userid = 2") == case["par"], "a closed case sells no more clues")
 
     act(p2, "/cases.php", do="accuse", suspect=case["culprit"], day=day)
-    check(sql("SELECT status, paid FROM v4_case_files WHERE userid = 3")[0] == ["2", "2000"], "right with nothing to show for it is a hunch, and pays like one")
+    check(sql("SELECT status, paid FROM v4_case_files WHERE userid = 3")[0] == ["2", "1400"], "right with nothing to show for it is a hunch, and pays like one")
     p3 = Session(srv.base)
     p3.login("player3", "playerpass3")
     wrong = (case["culprit"] + 1) % 5
@@ -363,7 +363,7 @@ def odds():
     out = subprocess.run(["php", "tests/v4/under_odds.php", "700"], cwd=ROOT, capture_output=True, text=True).stdout
     rows = [dict(zip(p[::2], map(float, p[1::2]))) for p in (x.split() for x in out.splitlines())]
     each = [r["cash"] / r["level"] for r in rows if r["level"] >= 5]
-    check(len(rows) == 8 and all(600 < e < 1400 for e in each), "three sensible trips make about $1,000 a day for each level", out)
+    check(len(rows) == 8 and all(500 < e < 1400 for e in each), "three sensible trips make about $1,000 a day for each level, and less below twenty", out)
     check(all(1.8 < r["relics"] < 3.4 and 0.02 < r["lost"] < 0.25 for r in rows), "and two or three relics, losing the bag now and then", out)
 
 

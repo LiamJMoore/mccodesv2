@@ -204,7 +204,7 @@ def job(srv, a, b, c):
     act(a, "choose", crew=i, phase=0, way="pry")
     h = heist()
     log = json.loads(one(f"SELECT log FROM v4_heists WHERE id = {i}"))
-    check(h["phase"] == 1 and (h["take"], h["heat"]) in ((4000, 4), (1400, 22)) and log[0]["chance"] == shown, "the leader's choice is rolled at the chance that was shown, and moves the take and the heat", (h, log, shown))
+    check(h["phase"] == 1 and (h["take"], h["heat"]) in ((2000, 4), (700, 22)) and log[0]["chance"] == shown, "the leader's choice is rolled at the chance that was shown, and moves the take and the heat", (h, log, shown))
     page = b.get("/heist.php")[2]
     check(("it works" in page or "it goes wrong" in page) and "That is you" in page, "the other member sees how it went, and that it is their turn")
 
@@ -326,7 +326,7 @@ def races(srv, a, b, c):
     check(heist()["state"] == "running" and sql("SELECT brave FROM users WHERE userid IN (2, 3)") == [["2"], ["2"]], "six logins starting at once: brave is taken once", sql("SELECT brave FROM users"))
     storm(many, "choose", crew=i, phase=0, way="pry")
     log = json.loads(one(f"SELECT log FROM v4_heists WHERE id = {i}"))
-    check(heist()["phase"] == 1 and len(log) == 1 and heist()["take"] in (4000, 1400), "six logins making the same choice: one roll", log)
+    check(heist()["phase"] == 1 and len(log) == 1 and heist()["take"] in (2000, 700), "six logins making the same choice: one roll", log)
     sql(f"UPDATE v4_heists SET phase = 2, take = 20000, heat = 0 WHERE id = {i}")
     for _ in range(6):                                # until the getaway works, so there is a payout to race for
         before = money(2) + money(3)
@@ -413,7 +413,7 @@ def balance():
     r = json.loads(subprocess.run(["php", "-r", BALANCE, "--", ROOT], capture_output=True, text=True).stdout)
     w = r["worth"]
     check(all(1.5 <= x["crew"] <= 2.0 for x in w.values()), "a full crew's evening is worth 1.5 to 2 times the crimes it could have done, on every job", w)
-    check(all(1.1 <= x["solo"] <= 1.35 for x in w.values()), "one player with hired hands makes 1.1 to 1.35 times", w)
+    check(all(0.85 <= x["solo"] <= 1.35 for x in w.values()), "one player with hired hands makes 0.85 to 1.35 times, before the pay percent and after the fees, which it does not touch", w)
     check(r["leak"] == 0, "3,000 random splits never share more than the take, or lose more than the odd dollar")
 
 

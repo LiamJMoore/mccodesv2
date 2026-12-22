@@ -89,3 +89,7 @@ Two more rules that were learned the hard way:
 - **A clock on the skyline goes first and says nothing.** `ui_scene()` stops at the first system with something to say,
   so work that must run is added with `array_unshift()` and returns `''`.
 - **A lock carries the name of the database**, or two games on one server hold each other up.
+
+**What it all pays.** `php tools/dev/income.php` adds up a day of everything, level by level, beside an ordinary day of crime and missions
+(`ordinary_day()` in `engine/mods/Payday.php`). Price anything new as a share of that day, and add its line to the tool: `tests/engine.php`
+fails if the total runs away.

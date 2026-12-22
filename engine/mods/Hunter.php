@@ -20,6 +20,8 @@ declare(strict_types=1);
  * player makes (tools/dev/economy.php). Somebody who loses some and does not play every evening makes about a third of
  * that. Fares are given back when somebody is brought in.
  * Out: the licence, the office, wires, hired men, rooms for people in hiding.
+ * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
+ * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
 const MCC_HUNT_LEVEL = 8;                            // the level at which there are three cities to look in
 const MCC_HUNT_PAY = ['evening' => 2.4, 'nights' => 7.0, 'legend' => 20.0];          // percent of an ordinary day
