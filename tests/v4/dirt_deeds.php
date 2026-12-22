@@ -89,6 +89,7 @@ $do = [
             funny_set($who, ['notes' => 40, 'notes_quality' => 97, 'passes' => []]);
             $r = funny_pass($who, 'grocer', 3, funny_sign_key(funny_places($city, funny_about($city))['grocer']));
             if (is_array($r) && $r['state'] === 'passed') {
+                $db->run('DELETE FROM `v4_dirt`');                               // one time in eight whoever took it remembers, and the picture is theirs already
                 return;
             }
         }
