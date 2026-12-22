@@ -215,6 +215,7 @@ def again(s, p):
     check(where()[2] == 1, "an act that is not there cannot be told again")
     s.get("/saga.php", {"do": "again", "act": 3, "verf": token(s.get("/saga.php?v=journal")[2])})
     check(where() == (10, "start", 2, 14), "the third act begins again", where())
+    check(one("SELECT MAX(chapter) FROM v4_saga_log WHERE userid = 2 AND run = 2") == "9", "and the journal keeps what came before it")
     check(php("echo saga_did(2, 'ending');") == p["ending"], "the city still remembers the first ending")
     s.get("/saga.php", {"do": "again", "act": 3, "verf": token(s.get("/saga.php?v=journal")[2])})
     check(where()[2] == 2, "and not again until it has been played")

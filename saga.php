@@ -92,7 +92,7 @@ if ($view === '') {
             echo '<p>' . saga_words($t) . '</p>';
         }
         $ends = count(array_filter(array_keys(saga_things($uid)), fn (string $k): bool => str_starts_with($k, 'end_')));
-        echo "</div><p class='sg-aside'>It can end in " . count(MCC_SAGA_ENDINGS) . " ways. You have seen " . ($ends === 1 ? 'one' : $ends) . ". The rest of it is in your <a href='saga.php?v=journal'>journal</a>.</p>";
+        echo "</div><p class='sg-aside'>It can end in " . count(MCC_SAGA_ENDINGS) . " ways. You have seen " . ($ends === 1 ? 'one' : $ends) . ". The rest of it is in your <a href='saga.php?v=journal'>journal</a>, and so is the way back, if you would like to take another road.</p>";
     } else {
         echo '<p>' . saga_words($at['town']) . '</p><h3>' . saga_words($at['title']) . '</h3></div>';
         if (!$open) {
@@ -253,7 +253,7 @@ if ($view === '') {
     }
     $left = 15 - count(array_filter(array_keys($have), fn (string $k): bool => !str_starts_with($k, 'end_')));
     echo '</div>' . ($left > 0 ? "<p class='sg-aside'>" . ($have ? "There is room for {$left} more." : 'An empty shelf. Every chapter leaves you with something.') . '</p>' : '');
-    echo "<h3 class='sg-endings'>How it ended</h3><div class='sg-shelf'>";
+    echo "<h3 class='sg-endings'>How it ended</h3><div class='sg-shelf sg-six'>";
     foreach (MCC_SAGA_ENDINGS as $k => $name) {
         $got = isset($have["end_{$k}"]);
         echo '<figure' . ($got ? '' : " class='none'") . '>' . saga_thing_svg($got ? "end_{$k}" : 'none', 104) . '<figcaption><b>' . ($got ? $name : 'Not seen') . '</b>' . ($got ? saga_words(saga_file_things()["end_{$k}"][1]) : '') . '</figcaption></figure>';

@@ -754,6 +754,9 @@ function saga_again(int $userid, int $act): ?string
         $db->exec("UPDATE `v4_saga` SET `run` = `run` + 1, `chapter` = ?, `node` = 'start', `since` = ?, `base` = ?, `marks` = ?, `snaps` = ?, `trail` = '[]', `finished` = 0 WHERE `userid` = ?",
             [MCC_SAGA_ACTS[$act][0], time(), saga_base($userid), json_encode($row['snaps'][$act]), json_encode($snaps), $userid]);
         $db->exec('DELETE FROM `v4_saga_post` WHERE `userid` = ? AND `at` > ?', [$userid, time()]);       // letters on their way from a road not taken
+        // the new telling opens with what still stands from the old one
+        $db->exec('INSERT INTO `v4_saga_log` (`userid`, `run`, `chapter`, `at`, `text`) SELECT `userid`, ?, `chapter`, `at`, `text` FROM `v4_saga_log` WHERE `userid` = ? AND `run` = ? AND `chapter` < ? ORDER BY `id`',
+            [$row['run'] + 1, $userid, $row['run'], MCC_SAGA_ACTS[$act][0]]);
         $why = null;
         return true;
     });
