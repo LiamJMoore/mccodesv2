@@ -46,7 +46,12 @@ function story_row(array $ir): array
 {
     global $db;
     $id = (int)$ir['userid'];
-    $r = $db->row('SELECT * FROM `v4_story` WHERE `userid` = ?', [$id]);
+    $r = $db->row('SELECT *, EXISTS (SELECT 1 FROM `crimes`) AS `any_crimes` FROM `v4_story` WHERE `userid` = ?', [$id]);
+    if ($r !== null) {
+        $any = (int)$r['any_crimes'] === 1;
+        once('any_crimes', fn () => $any);
+        unset($r['any_crimes']);
+    }
     if ($r === null) {
         $db->run('INSERT IGNORE INTO `v4_story` (`userid`, `chapter`, `began`, `base`) VALUES (?, 1, ?, ?)', [$id, time(), story_base($ir)]);
         $r = $db->row('SELECT * FROM `v4_story` WHERE `userid` = ?', [$id]);
@@ -64,7 +69,7 @@ function story_possible(string $code, array $ir): bool
     [$what] = explode(':', $code);
     $id = (int)$ir['userid'];
     return match ($what) {
-        'crimes' => $db->value('SELECT 1 FROM `crimes` LIMIT 1') !== null,
+        'crimes' => once('any_crimes', fn () => $db->value('SELECT 1 FROM `crimes` LIMIT 1') !== null),
         'gear' => $db->value('SELECT 1 FROM `items` AS `i` INNER JOIN `shopitems` AS `s` ON `s`.`sitemITEMID` = `i`.`itmid` WHERE `i`.`weapon` > 0 AND `i`.`itmbuyable` = 1 LIMIT 1') !== null,
         'enrol', 'course' => $db->value('SELECT 1 FROM `courses` LIMIT 1') !== null,
         'travel' => $db->value('SELECT 1 FROM `cities` WHERE `cityid` <> ? AND `cityminlevel` <= ? LIMIT 1', [(int)$ir['location'], (int)$ir['level']]) !== null,

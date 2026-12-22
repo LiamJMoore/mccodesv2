@@ -1388,10 +1388,7 @@ function check_access(string|array $permissions, ?int $target_id = null): bool
 function is_staff(): bool
 {
     global $db, $userid;
-    $preliminary = $db->query(
-        'SELECT COUNT(*) FROM users_roles WHERE staff_role > 0 AND userid = '.$userid,
-    );
-    return $db->fetch_single($preliminary) > 0;
+    return once("on_staff_{$userid}", fn () => $db->value('SELECT 1 FROM `users_roles` WHERE `staff_role` > 0 AND `userid` = ? LIMIT 1', [(int)$userid]) !== null);
 }
 
 function get_online_staff(?int $online_cutoff = null): array
