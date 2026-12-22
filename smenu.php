@@ -24,7 +24,8 @@ if (check_access('administrator')) {
     echo "
 		<a href='staff.php?action=basicset'>Basic Settings</a><br />
 		<a href='staff.php?action=announce'>Add Announcement</a><br />
-		<a href='staff.php?action=fire-cron'>Fire Cron</a><br />";
+		<a href='staff.php?action=fire-cron'>Fire Cron</a><br />
+		<a href='staff_world.php'>Ready-made City</a><br />";
 }
 if (check_access(['manage_roles', 'manage_staff'])) {
     if (check_access('manage_roles')) {

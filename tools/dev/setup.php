@@ -3,7 +3,9 @@
  * A development install from the command line: the same steps as installer.php (write config.php, load dbdata.sql,
  * create the first admin and the game's settings), with nothing to click, so tests can build a fresh game.
  *
- *   php tools/dev/setup.php --host=127.0.0.1 --user=mcc --pass=mccpass --db=mccv3test [--players=3]
+ *   php tools/dev/setup.php --host=127.0.0.1 --user=mcc --pass=mccpass --db=mccv3test [--players=3] [--world]
+ *
+ * With --world the game gets the ready-made city (engine/world/) in place of the few things the tests are written around.
  *
  * It DROPS every table in the named database first. Never point it at a live game: it refuses a database that
  * already has players unless --force is given.
@@ -12,7 +14,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
-$o = getopt('', ['host:', 'user:', 'pass:', 'db:', 'players::', 'force']);
+$o = getopt('', ['host:', 'user:', 'pass:', 'db:', 'players::', 'force', 'world']);
 foreach (['host', 'user', 'pass', 'db'] as $k) {
     if (!isset($o[$k])) {
         fwrite(STDERR, "Missing --{$k}\n");
@@ -79,7 +81,26 @@ foreach (['game_name' => 'MCCodes v3 dev', 'game_owner' => 'Dev', 'paypal' => 'd
     $st->execute();
 }
 // A small world to play in, so a new game is not empty: a shop with a few things in it.
-if ((int)$my->query('SELECT COUNT(*) FROM `items`')->fetch_row()[0] === 0) {
+if (isset($o['world'])) {
+    define('MONO_ON', 1);
+    function error_critical($error, $action, $context = null): never
+    {
+        fwrite(STDERR, "The ready-made city was not installed: {$error}\n");
+        exit(1);
+    }
+    require 'class/class_db_mysqli.php';
+    require 'engine/Schema.php';
+    require 'engine/world/World.php';
+    $db = new database();
+    $db->configure($o['host'], $o['user'], $o['pass'], $o['db']);
+    $db->connect();
+    $made = world_install();
+    if (is_string($made)) {
+        fwrite(STDERR, "The ready-made city was not installed: {$made}\n");
+        exit(1);
+    }
+    echo 'Ready-made city: ' . implode(', ', array_map(fn ($what, $n) => "{$n} {$what}", array_keys($made), $made)) . ".\n";
+} elseif ((int)$my->query('SELECT COUNT(*) FROM `items`')->fetch_row()[0] === 0) {
     $my->query("INSERT INTO `itemtypes` (`itmtypeid`, `itmtypename`) VALUES (1, 'Food'), (2, 'Weapon'), (3, 'Armour')");
     $my->query("INSERT INTO `items` (`itmid`, `itmtype`, `itmname`, `itmdesc`, `itmbuyprice`, `itmsellprice`, `itmbuyable`, `effect1_on`, `effect1`, `effect2_on`, `effect2`, `effect3_on`, `effect3`, `weapon`, `armor`) VALUES
         (1, 1, 'Sandwich', 'Restores a little energy.', 100, 50, 1, 1, '" . $my->real_escape_string(serialize(['stat' => 'energy', 'dir' => 'pos', 'inc_type' => 'figure', 'inc_amount' => 5])) . "', 0, '', 0, '', 0, 0),

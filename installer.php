@@ -253,6 +253,17 @@ function config(): void
     			</td>
     		</tr>
     		<tr>
+    			<th colspan='2'>The World</th>
+    		</tr>
+    		<tr>
+    			<td align='center'><label for='world'>Start with a ready-made city</label></td>
+    			<td>
+    				<input type='checkbox' name='world' id='world' value='1' checked='checked' />
+    				Six cities with crimes, shops, items, houses, jobs, courses and people to fight. You can change all of it later.<br />
+    				Leave it out to build your own world from nothing.
+    			</td>
+    		</tr>
+    		<tr>
     			<td colspan='2' align='center'>
     				<input type='submit' value='Install' />
     			</td>
@@ -491,6 +502,26 @@ EOF;
             "INSERT INTO `settings`
              VALUES(NULL, 'game_description', '{$ins_game_desc}', 'string')");
     echo '... Done.<br />';
+    if (!empty($_POST['world']))
+    {
+        echo 'Building the ready-made city...<br />';
+        // the game itself is installed by now, so a failure here is reported and can be put right from the staff panel
+        try
+        {
+            require_once('engine/Schema.php');
+            require_once('engine/world/World.php');
+            $made = world_install();
+        }
+        catch (Throwable $e)
+        {
+            $made = $e->getMessage();
+        }
+        echo is_array($made)
+                ? '... Done.<br />'
+                : "<span style='color: red;'>... Not built: "
+                        . htmlentities($made, ENT_QUOTES, 'ISO-8859-1')
+                        . '</span><br />You can try again from the staff panel, under Ready-made City.<br />';
+    }
     $path = dirname($_SERVER['SCRIPT_FILENAME']);
     echo "
     <h2>Installation Complete!</h2>

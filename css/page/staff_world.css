@@ -1,0 +1,5 @@
+@charset "ISO-8859-1";
+/* Staff, the ready-made city: the count of what is in it, as one run of figures. */
+.sw-sum{display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0 22px}
+.sw-sum b{font:900 26px/1.2 var(--disp)}
+.sw-sum~.table{width:100%}
