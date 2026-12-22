@@ -372,6 +372,7 @@ def main():
         s = Session(srv.base)
         check(s.login("player1", "playerpass1")[0], "player1 logs in")
         s.get("/index.php")
+        sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'cases_1', 1 FROM users")       # the first one's medal pays too: had already, so the sums below are the page's own
         under(srv, s)
         museum(srv, s)
         cases(srv, s)

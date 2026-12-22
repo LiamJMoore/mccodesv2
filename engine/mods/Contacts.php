@@ -92,58 +92,71 @@ function contact_rows(string $list, int $userid): array
         FROM `{$L['table']}` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`{$L['p']}_ADDED` WHERE `l`.`{$L['p']}_ADDER` = ? ORDER BY `u`.`username`", [$userid]);
 }
 
-/** A whole list page: handles its forms and prints the list. */
+/** What each list says for itself. */
+const MCC_LIST_WORDS = [
+    'friends' => ['lede' => 'People you would cross the street to meet.', 'icon' => 'heart', 'empty' => 'Nobody in the album', 'note' => 'Written on the back', 'liked' => 'Best liked', 'count' => 'in their album'],
+    'enemies' => ['lede' => 'People you would cross the street to hit.', 'icon' => 'ban', 'empty' => 'You are on good terms with everyone', 'note' => 'What they did', 'liked' => 'Most hated', 'count' => 'on their black list'],
+    'contacts' => ['lede' => 'People you write to, so you need not remember a number.', 'icon' => 'mail', 'empty' => 'No addresses yet', 'note' => '', 'liked' => '', 'count' => ''],
+];
+
+/** A whole list page: handles its forms and prints the list. An album of friends, a ledger of enemies, a plain address book. */
 function contact_page(string $list, array $ir): void
 {
     global $db;
     $L = MCC_LISTS[$list];
+    $W = MCC_LIST_WORDS[$list];
     $userid = (int)$ir['userid'];
     $page = $L['page'];
-    echo '<h3>' . e($L['title']) . '</h3>';
+    echo '<h3>' . e($L['title']) . "</h3><p class='lede'>{$W['lede']}</p>";
     if ($L['donator'] && (int)$ir['donatordays'] === 0) {
-        echo '<p>This feature is for donators only.</p>';
+        echo talk_empty('lock', 'For donators only', "This list is for donators only. <a href='contactlist.php'>Mail contacts</a> are open to everybody.");
         return;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $do = in_choice('do', ['add', 'remove', 'note'], '', $_POST);
+        $gone = play_outcome('info', 'Not there', 'That entry is not on your list.');
         if (!verify_csrf_code('list_' . $list, in_str('verf', 64, '', $_POST)) || $do === '') {
-            echo '<p>That form had expired. Please try again.</p>';
+            echo play_expired();
         } elseif ($do === 'add') {
             $why = contact_add($list, $userid, in_int('who', 0, $_POST), in_str('comment', 1000, '', $_POST));
-            echo $why === null ? '<p><b>Added.</b></p>' : '<p><b>Not added.</b> ' . e($why) . '</p>';
+            echo $why === null ? play_outcome('info', 'On the list', '<b>Added.</b>') : play_outcome('info', 'Not added', e($why));
         } elseif ($do === 'remove') {
-            echo contact_remove($list, $userid, in_int('entry', 0, $_POST)) ? '<p><b>Removed.</b></p>' : '<p>That entry is not on your list.</p>';
+            echo contact_remove($list, $userid, in_int('entry', 0, $_POST)) ? play_outcome('info', 'Off the list', '<b>Removed.</b>') : $gone;
         } else {
-            echo contact_note($list, $userid, in_int('entry', 0, $_POST), in_str('comment', 1000, '', $_POST)) ? '<p><b>Comment saved.</b></p>' : '<p>That entry is not on your list.</p>';
+            echo contact_note($list, $userid, in_int('entry', 0, $_POST), in_str('comment', 1000, '', $_POST)) ? play_outcome('info', 'Noted', '<b>Comment saved.</b>') : $gone;
         }
     }
-    $token = request_csrf_html('list_' . $list);
+    $token = request_csrf_code('list_' . $list);
     if ($L['counter'] !== null) {
         $count = (int)$db->value("SELECT `{$L['counter']}` FROM `users` WHERE `userid` = ?", [$userid]);
         $top = $db->all("SELECT `userid`, `username` FROM `users` WHERE `{$L['counter']}` > 0 ORDER BY `{$L['counter']}` DESC, `userid` LIMIT 5");
-        echo '<p>' . number_format($count) . ($count === 1 ? ' player has' : ' players have') . ' you on their ' . ($list === 'friends' ? 'friends list' : 'black list') . '.';
+        echo '<p class="tally"><b>' . number_format($count) . '</b> ' . ($count === 1 ? 'player has' : 'players have') . " you {$W['count']}.";
         if ($top) {
-            echo ' ' . ($list === 'friends' ? 'Most liked' : 'Most hated') . ': ' . implode(', ', array_map(fn ($t) => "<a href='viewuser.php?u={$t['userid']}'>" . e((string)$t['username']) . '</a>', $top)) . '.';
+            echo " <span>{$W['liked']}: " . implode(', ', array_map(fn ($t) => "<a href='viewuser.php?u={$t['userid']}'>" . e((string)$t['username']) . '</a>', $top)) . '.</span>';
         }
         echo '</p>';
     }
     $rows = contact_rows($list, $userid);
-    echo "<table width='100%' cellspacing='1' class='table'><tr><th>Player</th><th>Level</th><th>Status</th>" . ($L['comment'] ? '<th>Comment</th>' : '') . '<th>Do</th><th></th></tr>';
-    $now = time();
+    people_prime(array_column($rows, 'userid'));
+    echo $rows ? "<ul class='of-{$list}'>" : talk_empty($W['icon'], $W['empty'], 'Add somebody below, or from their profile.');
     foreach ($rows as $r) {
-        $status = (int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ((int)$r['laston'] > $now - MCC_ONLINE_SECONDS ? "<b class='up'>Online</b>" : 'Offline'));
-        echo "<tr><td><a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . "</a> [{$r['userid']}]</td><td>{$r['level']}</td><td>{$status}</td>";
+        $id = (int)$r['userid'];
+        $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
+        echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . people_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . '</div>';
         if ($L['comment']) {
-            echo "<td><form action='{$page}' method='post'>{$token}<input type='hidden' name='do' value='note' /><input type='hidden' name='entry' value='{$r['entry']}' /><input type='text' name='comment' maxlength='255' size='24' value='"
-                . e((string)$r['comment']) . "' aria-label='Comment' /> <input type='submit' value='Save' /></form></td>";
+            $note = (string)$r['comment'];
+            echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
         }
-        echo "<td><a href='mailbox.php?action=compose&amp;ID={$r['userid']}'>Mail</a>" . ($list === 'contacts' ? '' : " &middot; <a href='attack.php?ID={$r['userid']}'>Attack</a>") . "</td>
-        <td><form action='{$page}' method='post'>{$token}<input type='hidden' name='do' value='remove' /><input type='hidden' name='entry' value='{$r['entry']}' /><button type='submit' class='linkish'>Remove</button></form></td></tr>";
+        $mail = "<a class='btn" . ($list === 'contacts' ? '' : ' ghost') . "' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>";
+        echo "<div class='acts'>" . match ($list) {
+            'enemies' => "<a class='btn" . ($busy ? ' ghost' : ' danger') . "' href='attack.php?ID={$id}'>Attack</a>" . $mail,
+            default => $mail,
+        } . play_form($page, 'list_' . $list, "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
     }
-    echo ($rows ? '' : "<tr><td colspan='6'>Nobody yet.</td></tr>") . '</table>';
+    echo $rows ? '</ul>' : '';
     $prefill = in_int('ID', 0, $_GET);
-    echo '<h4>Add ' . ($L['one'] === 'enemy' ? 'an' : 'a') . " {$L['one']}</h4><form action='{$page}' method='post'>{$token}<input type='hidden' name='do' value='add' />Player ID: <input type='text' name='who' size='8' value='" . ($prefill ?: '') . "' /> "
-        . ($L['comment'] ? "Comment (optional): <input type='text' name='comment' maxlength='255' size='30' /> " : '') . "<input type='submit' value='Add' /></form>";
+    echo "<section class='add'><h4>Add " . ($L['one'] === 'enemy' ? 'an' : 'a') . " {$L['one']}</h4>" . play_form($page, 'list_' . $list, "<div><label for='who'>Player ID</label><input type='text' inputmode='numeric' id='who' name='who' required autocomplete='off' value='" . ($prefill ?: '') . "' /></div>"
+        . ($L['comment'] ? "<div class='wide'><label for='comment'>{$W['note']} (optional)</label><input type='text' id='comment' name='comment' maxlength='255' /></div>" : '') . '<button>Add</button>', ['do' => 'add'], '', $token) . '</section>';
 }
 
 /**

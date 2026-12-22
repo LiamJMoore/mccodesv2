@@ -21,6 +21,10 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(__DIR__, 2);
 require $root . '/engine/Formula.php';
 require $root . '/engine/world/World.php';
+require $root . '/engine/Progress.php';
+foreach (['Payday', 'Daily', 'Missions'] as $mod) {
+    require $root . "/engine/mods/{$mod}.php";
+}
 $o = getopt('', ['bars::', 'all']);
 $bars = max(1, (int)($o['bars'] ?? 8));
 $w = world_data();
@@ -116,7 +120,7 @@ $fight = function (array $me, array $bot) use ($w): float {
     return $wins / 1.2;
 };
 usort($w['bots'], fn ($a, $b) => $a[2] <=> $b[2]);
-printf("%d bars a day. Bots, by level: %s\n%5s %5s %6s  %-36s %4s %9s %9s %8s %5s %5s %5s  %s\n", $bars, implode(' ', array_column($w['bots'], 2)), 'level', 'days', 'total', 'best crime', 'odds', 'crime/day', 'other/day', 'stat', 'weap', 'arm', 'will', 'chance against the bots around this level');
+printf("%d bars a day. Bots, by level: %s\n%5s %5s %6s  %-36s %4s %9s %9s %5s %8s %5s %5s %5s  %s\n", $bars, implode(' ', array_column($w['bots'], 2)), 'level', 'days', 'total', 'best crime', 'odds', 'crime/day', 'other/day', 'share', 'stat', 'weap', 'arm', 'will', 'chance against the bots around this level');
 $day = 0.0;
 $xp = 0.0;
 $stat = 10.0;
@@ -136,7 +140,8 @@ for ($level = 1; $level <= 100; $level++) {
         }
     }
     $from_crime = $crime['each'] * $brave * $bars;
-    $other = (1960 + 0.6 * 3300) * min($level, 50);           // a week's daily rewards averaged, and three missions finished on six days in ten
+    // thirty daily rewards averaged, and three missions of which six in ten get finished
+    $other = array_sum(array_map(fn ($d) => daily_reward($d, $level)['money'], range(1, 30))) / 30 + 0.6 * array_sum(array_map(fn ($size) => mission_pay($size, $level), [0, 1, 2]));
     $income = $from_crime + $other;
     $days = 2.2 * ($level + 1) ** 3 / ($crime['exp'] * $brave * $bars);
     $weapon = $best('weapon', $level, $earned / 3) ?? 'bottle';
@@ -148,11 +153,12 @@ for ($level = 1; $level <= 100; $level++) {
     $me = ['hp' => 50 + 50 * $level, 'stat' => $stat, 'weapon' => $w['items'][$weapon][5]['weapon'], 'armor' => $armour === null ? 0 : $w['items'][$armour][5]['armor']];
     if (isset($o['all']) || $level < 6 || $level % 5 === 0) {
         $around = array_filter($w['bots'], fn ($b) => $b[2] >= $level * 0.6 - 2 && $b[2] <= $level * 1.3 + 3);
-        printf("%5d %5.1f %6.0f  %-36s %3d%% %9s %9s %8s %5d %5d %5d  %s\n", $level, $days, $day, $crime['name'], $crime['odds'] * 100, $short($from_crime), $short($other), $short($stat), $me['weapon'], $me['armor'], $houses[$home][2],
+        printf("%5d %5.1f %6.0f  %-36s %3d%% %9s %9s %4d%% %8s %5d %5d %5d  %s\n", $level, $days, $day, $crime['name'], $crime['odds'] * 100, $short($from_crime), $short($other), $other / $from_crime * 100, $short($stat), $me['weapon'], $me['armor'], $houses[$home][2],
             implode(' ', array_map(fn ($b) => $b[2] . ':' . round($fight($me, $b)) . '%', $around)));
     }
     $up = isset($houses[$home + 1]) ? [$houses[$home + 1][0], $houses[$home + 1][1] - $houses[$home][1]] : null;
     $soonest = 9999;
+    $soon = 9999;          // the same for what is not on sale yet: it can be saved for while they wait for its city to open
     $line = '';
     foreach (['weapon' => $weapon, 'armor' => $armour, 'house' => $up] as $what => $have) {
         $want = $what === 'house' ? $have : $next($what, $level, $have);
@@ -162,8 +168,12 @@ for ($level = 1; $level <= 100; $level++) {
             continue;
         }
         for ($later = $level + 1; $what !== 'house' && $later <= 100 && $next($what, $later, $have) === null; $later++);
+        if ($what !== 'house' && $later <= 100) {
+            $soon = min($soon, max(($later - $level) * $days, $next($what, $later, $have)[1] / $income));
+        }
         $line .= sprintf('  %-44s', $what === 'house' || $later > 100 ? '(owns the best there is)' : "(the next is sold from level {$later})");
     }
+    $soonest = $soonest === 9999 ? $soon : $soonest;
     $worst = $soonest > $worst[1] ? [$level, $soonest] : $worst;
     if (in_array($level, [1, 5, 10, 20, 35, 50, 75, 100], true) || isset($o['all'])) {
         $wants .= sprintf("%5d %8s%s\n", $level, $short($income), $line);

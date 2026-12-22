@@ -224,6 +224,7 @@ def school(srv, s):
     sql(day)
     page = s.get("/education.php")[2]
     check(user("course, cdays, IQ") == [1, 1, 10] and "Finishes at midnight" in page and "1 of 2 days done" in page, "a day passes")
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'courses_1', 1 FROM users")       # the first one's medal pays too: had already, so the sums below are the page's own
     sql(day)
     together(srv, "/gym.php", {})
     check(user("course, cdays, IQ, guard") == [0, 0, 20, 13] and one("SELECT COUNT(*) FROM coursesdone WHERE userid = 2") == "1" and one("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'courses'") == "1"

@@ -130,13 +130,13 @@ function story_measure(string $code, array $ir, array $row, array $now): array
 }
 
 /** The chapter a player is on, or null when the story is finished: ['n', 'row', 'asks' => [[ways measured]...], 'done' => bool]. */
-function story_now(array $ir): ?array
+function story_now(array $ir, ?array $now = null): ?array
 {
     $row = story_row($ir);
     if ((int)$row['finished'] > 0 || !isset(MCC_STORY[$row['chapter']])) {
         return null;
     }
-    $now = progress_all((int)$ir['userid']);
+    $now ??= progress_all((int)$ir['userid']);
     $asks = [];
     foreach (MCC_STORY[$row['chapter']]['asks'] as $codes) {
         $asks[] = array_map(fn ($c) => story_measure($c, $ir, $row, $now), story_ways($codes, $ir));
@@ -212,7 +212,7 @@ function story_asks_html(array $asks): string
 /** The story on the dashboard: a small card with the chapter and what is next, or nothing once it is finished. */
 function story_home(array $ir): string
 {
-    $at = story_now($ir);
+    $at = story_now($ir, once('progress_home', fn (): array => progress_all((int)$ir['userid'])));
     if ($at === null) {
         return '';
     }

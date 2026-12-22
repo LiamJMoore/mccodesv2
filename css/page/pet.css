@@ -1,0 +1,66 @@
+@charset "ISO-8859-1";
+/* Pets: the room they live in, the pound they come from, and the track. */
+@import url("../people.css?1");
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kennel{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px;align-items:center;margin-bottom:14px}
+.room{position:relative;padding:30px 16px 26px;background:#2B3440;border-bottom:44px solid #54412D;border-radius:4px;overflow:hidden}
+.room::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:8px;background:#3B2D1F}
+.pet-pic{display:block;width:100%;height:auto}
+.room .pet-pic{position:relative;z-index:1;width:86%;margin:0 auto -38px}
+.bowl{position:absolute;z-index:2;right:14px;bottom:-38px;width:74px;height:auto}
+.about h3{margin:0;font-size:42px}.about>p{margin:2px 0 16px;color:var(--mute)}
+.gauge{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin:0 0 12px;font-size:14.5px}.gauge span{color:var(--mute)}.gauge b{font-variant-numeric:tabular-nums}.gauge .bar{grid-column:1/-1}
+.do{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.do form{margin:0}
+.do button{display:grid;gap:1px;width:100%;min-height:62px}.do button b{font:900 24px/1 var(--disp);color:inherit}.page .do button small{color:inherit;opacity:.85;font-size:14px}
+.do button:disabled{opacity:.5}
+.pound{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px;padding:0;border:0}
+.pound input{position:absolute;opacity:0}
+.pound label{position:relative;cursor:pointer}
+.pound span{display:grid;justify-items:center;height:100%;padding:10px 12px 14px;text-align:center;border-radius:4px;background:repeating-linear-gradient(90deg,#3A3D42 0 3px,transparent 3px 34px) 14px 0,#1B1D20;box-shadow:inset 0 0 0 2px #3A3D42;color:#B7B9BC;align-content:start}
+.pound svg{width:80%;padding-bottom:4px}.pound b{font:900 23px/1.1 var(--disp);color:var(--ink)}.page .pound small{margin-top:3px;padding:2px 4px;background:#1B1D20;font-size:14px;line-height:1.35}
+.pound :checked+span{background:#33290F;box-shadow:inset 0 0 0 3px var(--acc)}.page .pound :checked+span small{background:none;color:#E2D4B4}
+.pound :focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+.adopt{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.adopt label{font-weight:600}.adopt input{min-height:52px;width:230px;font-size:18px}
+/* the race */
+.track{margin:0 -26px;padding:12px 26px;background:#4C3A29;border-block:6px solid #E9E2D0;overflow:hidden}
+.track ol{list-style:none;margin:0;padding:0}
+.track li{position:relative;height:52px;border-bottom:1px dashed #7C644B;padding-right:64px}
+.track li:last-child{border:0}
+.track li::after{content:"";position:absolute;right:52px;top:0;bottom:-1px;width:10px;background:repeating-conic-gradient(#EEE 0 25%,#17130F 0 50%) 0 0/10px 10px}
+.nm{position:absolute;left:2px;top:15px;color:#C9B79B;font-size:14px}.mine .nm{color:#fff;font-weight:700}
+.mine{background:#5E472F}
+.run{position:absolute;inset:0 62px 0 0}
+.runner{position:absolute;bottom:2px;left:calc(100% - 78px);width:78px;height:auto}
+.pl{position:absolute;right:0;top:12px;width:44px;text-align:center;font:900 24px/1.1 var(--disp);color:#C9B79B}.mine .pl{color:var(--acc3)}
+.photo{margin:16px 0 0}
+@media (prefers-reduced-motion:no-preference){
+  .swapped .track:not(.done) .runner{animation:run var(--t) linear both}
+  .swapped .track:not(.done) .leg{animation:leg .28s linear infinite alternate}
+  .swapped .track:not(.done) :is(.f1,.b2){animation-delay:-.28s}
+  .swapped .track:not(.done) .wing{animation:wing .22s ease-in-out infinite alternate}
+  .swapped .track:not(.done) .slide{animation:slide .3s ease-in-out infinite alternate}
+  .swapped .track:not(.done) .pl{animation:show .2s var(--t) both}
+  .swapped .track:not(.done)+.photo{animation:show .25s 5s both}
+  .is-glad .tail{animation:wag .5s ease-in-out 6 alternate}
+}
+@keyframes run{0%{left:0}35%{left:calc(var(--a) - 20px)}70%{left:calc(var(--b) - 40px)}100%{left:calc(100% - 78px)}}
+@keyframes leg{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
+@keyframes wing{from{transform:scaleY(1)}to{transform:scaleY(-.55)}}
+@keyframes slide{from{transform:scaleX(.9)}to{transform:scaleX(1.04)}}
+@keyframes wag{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+@keyframes show{from{opacity:0}}
+.champs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.champs li{display:grid;grid-template-columns:26px 78px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.champs .small{width:78px;height:52px}.champs div b{display:block;font-size:17px}.page .champs small{color:var(--mute);font-size:14px}
+.champs>li>span{color:var(--mute)}.champs span b{font:900 22px/1 var(--disp);color:var(--ink)}
+.num{color:var(--mute);text-align:right;font:900 19px/1 var(--disp)}
+@media (max-width:760px){
+  .kennel{grid-template-columns:minmax(0,1fr);gap:14px}.room .pet-pic{width:76%}
+  .do{gap:7px}.do button{padding:8px 4px}.page .do button small{font-size:13px}
+  .pound{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pound span{padding:8px 6px 10px}
+  .adopt>*{width:100%!important}
+  .track{margin:0 -14px;padding:8px 10px}.track li{height:46px;padding-right:44px}.track li::after{right:38px}.run{right:48px}.pl{width:34px;font-size:19px}
+  .runner{width:62px;left:calc(100% - 62px)}
+}
+@media (max-width:760px) and (prefers-reduced-motion:no-preference){.swapped .track:not(.done) .runner{animation-name:run-s}}
+@keyframes run-s{0%{left:0}35%{left:calc(var(--a) - 14px)}70%{left:calc(var(--b) - 30px)}100%{left:calc(100% - 62px)}}

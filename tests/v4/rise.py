@@ -139,7 +139,7 @@ def story(srv, s):
     check("Take the room key" in page, "three crimes later the chapter can be finished")
     together(srv.base, 5, "player1", "playerpass1", "/story.php", {"chapter": 1})
     after = purse()
-    check(where() == 2 and after[0] - before[0] == 300 and after[2] - before[2] == 8, "five requests at once finish it once and pay it once", (where(), before, after))
+    check(where() == 2 and after[0] - before[0] == 300 + 500 and after[1] - before[1] == 1 and after[2] - before[2] == 8, "five requests at once finish it once and pay it once", (where(), before, after))
     check(one("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'story'") == "1", "a finished chapter counts towards progress")
     finish(2)
     s.get("/story.php", {"chapter": 2, "verf": "x"})

@@ -1,0 +1,3 @@
+@charset "ISO-8859-1";
+/* Shares its styles with the other two lists. */
+@import url("contactlist.css?1");

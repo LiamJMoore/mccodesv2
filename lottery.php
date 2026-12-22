@@ -1,41 +1,49 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: the daily lottery.
+ * Trench Wars, engine v4: the daily lottery. A book of tickets, a pot, and everybody who got lucky.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-echo '<h3>Daily Lottery</h3>';
+$said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf_code('lottery', in_str('verf', 64, '', $_POST))) {
-        echo '<p>That form had expired. Please try again.</p>';
+        $said = play_expired();
     } else {
         $n = in_int('tickets', 0, $_POST);
         $why = lotto_buy($userid, $n);
-        echo $why === null ? '<p><b>Bought ' . $n . ' ticket' . ($n === 1 ? '' : 's') . '.</b> Good luck.</p>' : '<p><b>Not bought.</b> ' . e($why) . '</p>';
+        $said = $why === null ? play_outcome('win', 'Bought ' . $n . ' ticket' . ($n === 1 ? '' : 's'), 'Do not lose ' . ($n === 1 ? 'it' : 'them') . '.', ['money' => -$n * MCC_LOTTO_TICKET]) : play_outcome('info', 'Not bought', e(html_entity_decode($why, ENT_QUOTES, 'ISO-8859-1')));
     }
 }
 $t = lotto_today($userid);
 $left = (int)strtotime('tomorrow') - time();
 $can = MCC_LOTTO_MAX_A_DAY - $t['mine'];
-$odds = $t['mine'] > 0 && $t['tickets'] > 0 ? round($t['mine'] / $t['tickets'] * 100, 1) . '%' : '-';
-echo '<p>One ticket is drawn at midnight and its owner takes the pot. A ticket costs ' . money_formatter(MCC_LOTTO_TICKET) . '; you can buy up to ' . MCC_LOTTO_MAX_A_DAY . ' for each draw. '
-    . MCC_LOTTO_POT_PERCENT . "% of ticket money goes into the pot.</p>
-<div class='season-head'><div><small>Tonight's pot</small><b>" . money_formatter(max($t['pot'], MCC_LOTTO_HOUSE_ADDS)) . '</b></div><div><small>Draw in</small><b>' . intdiv($left, 3600) . 'h ' . intdiv($left % 3600, 60) . "m</b></div>
-<div><small>Tickets sold</small><b>" . number_format($t['tickets']) . " <small>to {$t['players']} player" . ($t['players'] === 1 ? '' : 's') . "</small></b></div>
-<div><small>Your tickets</small><b>{$t['mine']}</b></div><div><small>Your chance</small><b>{$odds}</b></div></div>";
+$odds = $t['mine'] > 0 && $t['tickets'] > 0 ? $t['mine'] / $t['tickets'] * 100 : 0;
+echo "<h3>Lottery</h3><p class='lede'>One ticket is drawn at midnight. Whoever holds it takes the pot.</p>{$said}<section class='stall'><div class='pot'><p>Tonight&#39;s pot</p><b>" . money_formatter(max($t['pot'], MCC_LOTTO_HOUSE_ADDS)) . "</b><p>Drawn in <time data-left='{$left}' data-reload>" . gmdate('G:i:s', $left) . '</time>. ' . ($t['tickets'] === 0 ? 'Nobody has bought in yet.' : number_format($t['tickets']) . ' ticket' . ($t['tickets'] === 1 ? '' : 's') . ' sold to ' . number_format($t['players']) . ($t['players'] === 1 ? ' player.' : ' players.')) . "</p></div>
+<div class='book'><p><b>{$t['mine']}</b> of " . MCC_LOTTO_MAX_A_DAY . ' tickets are yours' . ($t['mine'] ? ', a ' . ($odds >= 1 ? rtrim(rtrim(number_format($odds, 1), '0'), '.') : 'under 1') . '% chance as it stands.' : '.') . "</p><div class='leaves' role='img' aria-label='{$t['mine']} of " . MCC_LOTTO_MAX_A_DAY . " tickets bought'>" . str_repeat("<i class='on'></i>", min(MCC_LOTTO_MAX_A_DAY, $t['mine'])) . str_repeat('<i></i>', max(0, $can)) . '</div>';
 if ($can > 0) {
-    echo "<form action='lottery.php' method='post'>" . request_csrf_html('lottery') . "Tickets: <input type='text' name='tickets' value='1' size='4' /> <input type='submit' value='Buy' /> <small>(you can buy {$can} more today)</small></form>";
-} else {
-    echo "<p>You have all " . MCC_LOTTO_MAX_A_DAY . " of today's tickets.</p>";
-}
-$draws = $db->all('SELECT `d`.`day`, `d`.`tickets`, `d`.`players`, `d`.`pot`, `d`.`winner`, `u`.`username` FROM `v3_lotto_draws` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`winner` ORDER BY `d`.`day` DESC LIMIT 10');
-if ($draws) {
-    echo "<h4>Recent draws</h4><table width='80%' cellspacing='1' class='table'><tr><th>Draw</th><th>Winner</th><th>Pot</th><th>Tickets</th></tr>";
-    foreach ($draws as $d) {
-        echo '<tr><td>' . date('j M', strtotime($d['day'])) . "</td><td><a href='viewuser.php?u={$d['winner']}'>" . perk_name((int)$d['winner'], (string)$d['username']) . '</a></td><td>' . money_formatter((int)$d['pot'])
-            . '</td><td>' . number_format((int)$d['tickets']) . " from {$d['players']}</td></tr>";
+    $token = request_csrf_code('lottery');
+    $buy = '';
+    foreach (array_unique([1, min(5, $can), $can]) as $n) {
+        $buy .= "<button name='tickets' value='{$n}'" . ($n === 1 ? '' : " class='ghost'") . '>' . ($n === $can && $n > 1 ? "All {$n}" : $n) . '<small>' . money_formatter($n * MCC_LOTTO_TICKET) . '</small></button>';
     }
-    echo '</table>';
+    echo play_form('lottery.php', 'lottery', $buy, [], 'buy', $token)
+        . play_form('lottery.php', 'lottery', "<label for='some'>Or some other number</label><input type='number' id='some' name='tickets' min='1' max='{$can}' required /><button class='ghost'>Buy</button>", [], 'other', $token);
+} else {
+    echo '<p class="full">That is the whole book. Nothing to do now but wait.</p>';
+}
+echo "</div></section><p class='quiet'>" . MCC_LOTTO_POT_PERCENT . '% of ticket money goes into the pot and the house puts in ' . money_formatter(MCC_LOTTO_HOUSE_ADDS) . '. The rest is how the house stays a house.</p><h4>Recent draws</h4>';
+$draws = $db->all('SELECT `d`.`day`, `d`.`tickets`, `d`.`players`, `d`.`pot`, `d`.`winner`, `u`.`userid`, `u`.`username` FROM `v3_lotto_draws` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`winner` ORDER BY `d`.`day` DESC LIMIT 10');
+people_prime(array_column($draws, 'winner'));
+if ($draws) {
+    echo "<ol class='people'>";
+    foreach ($draws as $d) {
+        $day = strtotime($d['day']);
+        echo people_row(['userid' => (int)$d['winner'], 'username' => $d['username']], number_format((int)$d['tickets']) . ' tickets in the drum, from ' . number_format((int)$d['players']) . ((int)$d['players'] === 1 ? ' player' : ' players'), '<b>' . money_formatter((int)$d['pot']) . '</b>',
+            "<span class='day'><b>" . date('j', $day) . '</b>' . date('M', $day) . '</span>', (int)$d['winner'] === $userid);
+    }
+    echo '</ol>';
+} else {
+    echo talk_empty('ticket', 'No draws yet', 'The first one is at midnight, if anybody buys a ticket.');
 }
 $h->endpage();

@@ -274,6 +274,7 @@ def main():
         s.get("/index.php")
         setting("engine_happening", "'off'")
         setting("engine_city_due", "UNIX_TIMESTAMP() + 9999")
+        sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'bosses_1', 1 FROM users")       # the first one's medal pays too: had already, so the sums below are the page's own
         wanted(srv, s)
         happenings(s)
         wire(srv, s)
