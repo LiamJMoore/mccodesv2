@@ -101,7 +101,7 @@ function firm_days(int $from, int $to): array
 function firm_days_make(int $to): void
 {
     global $db;
-    if ((int)$db->value("SELECT GET_LOCK('mcc_firm_day', 15)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)), 15)") !== 1) {
         return;
     }
     $db->transaction(function () use ($db, $to) {
@@ -125,7 +125,7 @@ function firm_days_make(int $to): void
             $db->run("INSERT IGNORE INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, 0, '')", [$d, firm_throw_sky(), firm_throw_news()]);
         }
     });
-    $db->value("SELECT RELEASE_LOCK('mcc_firm_day')");
+    $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)))");
 }
 
 /** What the forecast says about a day: usually the truth. The same wrong answer for everybody who asks. */

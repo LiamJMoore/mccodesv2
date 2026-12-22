@@ -207,13 +207,13 @@ function staff_once(string $what, int $seconds): bool
 function names_locked(callable $work): mixed
 {
     global $db;
-    if ((int)$db->value("SELECT GET_LOCK('mcc_register', 10)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
         return null;
     }
     try {
         return $work();
     } finally {
-        $db->run("SELECT RELEASE_LOCK('mcc_register')");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 

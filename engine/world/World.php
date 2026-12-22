@@ -168,7 +168,7 @@ function world_locked(callable $do): array|string
 {
     global $db;
     schema_upgrade();               // the workshop's tables belong to the engine, and a brand new game does not have them yet
-    if ((int)$db->value("SELECT GET_LOCK('mcc_world', 20)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_world', '_', LEFT(MD5(DATABASE()), 16)), 20)") !== 1) {
         return 'Somebody else is doing this at the moment.';
     }
     try {
@@ -178,7 +178,7 @@ function world_locked(callable $do): array|string
         }
         return $do();
     } finally {
-        $db->value("SELECT RELEASE_LOCK('mcc_world')");
+        $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_world', '_', LEFT(MD5(DATABASE()), 16)))");
     }
 }
 

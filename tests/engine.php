@@ -1101,6 +1101,16 @@ foreach (glob(dirname(__DIR__) . '/engine/schema/*.php') as $f) {
 $twice = array_filter($seeds, fn (array $files): bool => count($files) > 1);
 check(count($seeds) > 60 && $twice === [], 'no two database steps make the same table or setting', $twice);
 
+$bare = [];                // MySQL's named locks are shared by the whole server: without the database in the name, two games on one server hold each other up
+foreach (array_merge(glob(dirname(__DIR__) . '/*.php'), glob(dirname(__DIR__) . '/{engine,engine/mods,engine/world,crons,lib,class}/*.php', GLOB_BRACE)) as $f) {
+    foreach (preg_grep('/(GET|RELEASE)_LOCK\(/', file($f)) as $n => $line) {
+        if (!str_contains($line, 'MD5(DATABASE())')) {
+            $bare[] = basename($f) . ':' . ($n + 1);
+        }
+    }
+}
+check($bare === [], 'every named lock belongs to this game alone', $bare);
+
 $full = [];                // the map has nine plots in a district; the fifth city has the most places
 foreach (city_places(['location' => 5] + $db->row('SELECT * FROM `users` WHERE `userid` = 1')) as $id => $d) {
     if (count($d['places']) > 9) {

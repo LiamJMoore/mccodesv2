@@ -123,6 +123,7 @@ function city_places(array $ir): array
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
             'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
             'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
+            'arms.php' => ['hammer', "Grist's", 'Papers, parts and opinions on your weapon.', 'factory'],
             'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],

@@ -86,6 +86,7 @@ echo ui_group('Rivals', [
     ui_link('turf.php', 'flag', 'Territory'),
     ui_link('dossier.php', 'eye', 'The Dossier'),
     !$in_jail && $ir['gang'] ? ui_link('yourgang.php', 'users', 'Your Gang') : '',
+    ui_if('arms.php', fn () => ui_link('arms.php', 'hammer', "Grist's Gunsmith")),
     ui_if('motors.php', fn () => ui_link('motors.php', 'car', 'The Lock-up')),
     ui_if('outfit.php', fn () => ui_link('outfit.php', 'users', 'Your Outfit')),
     ui_link('pet.php', 'paw', 'Your Pet'),

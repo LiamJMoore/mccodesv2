@@ -389,6 +389,21 @@ def installer(c):
             run(f"DROP DATABASE IF EXISTS `{db}`")
 
 
+def halfway(p1):
+    print("Half way through an update")
+    at = setting("engine_schema")
+    check(num(f"SELECT {at} >= 100") == 1 and num("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'v4_firms'") == 1, "a new game has every table before anybody visits")
+    sql(f"UPDATE settings SET conf_value = '{int(at) - 1}' WHERE conf_name = 'engine_schema'")
+    busy = threading.Thread(target=sql, args=("SELECT GET_LOCK(CONCAT('mcc_schema_', LEFT(MD5(DATABASE()), 16)), 1); SELECT SLEEP(23)",))      # somebody else is doing it, slowly
+    busy.start()
+    time.sleep(1)
+    code, _, page = p1.get("/index.php")[:3]
+    sql(f"UPDATE settings SET conf_value = '{at}' WHERE conf_name = 'engine_schema'")
+    busy.join()
+    check(code == 503 and "Nearly ready" in page, "a visitor who arrives while it is being updated is asked to wait, not let into half a game", (code, text(page)[:200]))
+    check(p1.get("/index.php")[0] == 200, "and is let in when it is done")
+
+
 def main():
     with Server(PORT) as srv:
         p1 = login(srv, "player1", "playerpass1")
@@ -397,6 +412,7 @@ def main():
         p2.get("/index.php")
         admin, twin = login(srv, "admin", "adminpass1"), login(srv, "admin", "adminpass1")
         sql("INSERT INTO staff_roles (name, manage_polls) VALUES ('Clerk', 1); INSERT INTO users_roles (userid, staff_role) VALUES (4, LAST_INSERT_ID())")
+        halfway(p1)
         permissions(srv, admin, p1, p3)
         sql("DELETE FROM users_roles WHERE userid = 4")
         accounts(srv, admin, twin)
