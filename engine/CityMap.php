@@ -76,6 +76,7 @@ function city_places(array $ir): array
         'docks' => ['The Docks', [
             'trade.php' => ['crate', 'Trading Post', 'Buy here, fly, sell there. Lots by the hour.', 'crane'],
             'port.php' => ['anchor', 'The Port', 'Ships in and out. Some of what is on them is for sale.', 'crane'],
+            'train.php' => ['ticket', 'The Night Mail', 'A train worth robbing, or guarding, every two hours.', 'station'],
             'vehicles.php' => ['key', 'Garage and Hangar', 'Your own car or plane: no ticket, quicker journeys.', 'garage'],
             'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
             'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
@@ -162,6 +163,7 @@ function city_places(array $ir): array
         ]],
         'fields' => ['The Fields', [
             'track.php' => ['trophy', 'The Races', 'Five races, every four hours. Own a horse, or back one.', 'stalls'],
+            'vaults.php' => ['map', 'The Drafting Room', 'Robberies drawn by players. Get in, get out, draw your own.', 'office'],
             'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
