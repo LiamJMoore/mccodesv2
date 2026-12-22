@@ -5,7 +5,7 @@ declare(strict_types=1);
  * how far ahead money can put somebody, and setting up payments. Administrators only. The work is in engine/mods/Store.php.
  */
 global $db, $userid, $h, $set;
-require_once('globals.php');
+require_once('sglobals.php');
 staff_need('administrator');
 $views = ['takings' => 'Takings', 'orders' => 'Orders', 'goods' => 'What is sold', 'codes' => 'Codes', 'balance' => 'How far ahead', 'setup' => 'Setting up'];
 $v = in_choice('v', [...array_keys($views), 'preview'], 'takings', $_GET);

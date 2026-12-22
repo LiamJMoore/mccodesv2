@@ -273,5 +273,5 @@ function staff_options(string $table, string $key, string $name, string $where =
 /** "1 player", "12 players". */
 function staff_count(int $n, string $what): string
 {
-    return number_format($n) . ' ' . $what . ($n === 1 ? '' : 's');
+    return number_format($n) . ' ' . ($n === 1 ? $what : (preg_match('/[^aeiou]y\z/', $what) ? substr($what, 0, -1) . 'ies' : $what . 's'));
 }

@@ -18,6 +18,7 @@
 .buy{display:flex;gap:6px}.buy input[type=text]{width:52px;height:40px;text-align:center}
 .stand.empty .sign{padding-bottom:26px}.stand.empty>.awning+.counter-top{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row input[type=text]{height:44px;min-width:0}.terms{gap:16px 34px}#add-qty{max-width:84px}
+.ask{margin:0 0 18px}
 .ask label,.open-form label{display:block;margin:0 0 6px;font:900 23px/1 var(--disp)}
 .add-form{display:grid;gap:18px;justify-items:start}
 .sign-shop{margin-top:26px;border-top:1px solid var(--line);padding-top:6px}.sign-shop summary{padding:10px 0;cursor:pointer;color:var(--mute)}.sign-shop form{margin:8px 0 16px}

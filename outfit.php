@@ -87,7 +87,7 @@ foreach ($people as $m) {
         . '</small>' . ($unpaid ? "<small class='owed'>Unpaid</small>" : '') . '</a></li>';
 }
 for ($i = count($people); $i < max($places, 2); $i++) {
-    echo "<li class='empty'><svg viewBox='0 0 96 96' aria-hidden='true'><path d='M8 96q2 -24 28 -28h24q26 4 28 28zM31 40q0 -17 17 -17t17 17q0 26 -17 28q-17 -2 -17 -28z'/></svg><b>Nobody</b><small>Room for one</small></li>";
+    echo "<li class='empty'><svg viewBox='0 0 96 96' aria-hidden='true'><path d='M8 96q2 -24 28 -28h24q26 4 28 28zM31 40q0 -17 17 -17t17 17q0 26 -17 28q-17 -2 -17 -28z'/></svg><b>Nobody</b><small>Vacant</small></li>";
 }
 echo '</ol>';
 

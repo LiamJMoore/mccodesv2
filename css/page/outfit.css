@@ -47,7 +47,7 @@
 @media (max-width:900px){
   .lineup{margin:0 -14px;padding:16px 10px 0;gap:0 7px}
   .lineup .face,.lineup svg:not(.ic){border-width:3px}
-  .lineup b{font-size:16px}.lineup small{font-size:12px;gap:2px}
+  .lineup b{font-size:16px}.lineup small{font-size:12px;line-height:1.25;gap:2px}.lineup .empty small{padding-bottom:7px}
   .sheet{grid-template-columns:minmax(0,1fr);margin:0 -14px;padding:16px 14px 20px}
   .sheet header{margin-bottom:4px}.sheet-main{order:2}.sheet-side{order:3;padding-top:16px;border-top:1px solid var(--line)}
   .go{min-width:66px}.go b{font-size:17px}.errands td{padding:6px 3px!important}

@@ -81,6 +81,8 @@ def sql(query):
     """run one statement against the game's database and return its rows as lists of strings"""
     c = config()
     import shutil
+    # MariaDB's seq_1_to_70, written so that MySQL knows it too
+    query = re.sub(r"\bseq_(\d+)_to_(\d+)\b", r"(WITH RECURSIVE n (seq) AS (SELECT \1 UNION ALL SELECT seq + 1 FROM n WHERE seq < \2) SELECT seq FROM n) AS s", query)
     client = shutil.which("mariadb") or shutil.which("mysql")
     out = subprocess.run([client, "-h", c["hostname"], "-u", c["username"], f"-p{c['password']}", c["database"], "-N", "-B", "-e", query],
                          capture_output=True, text=True)

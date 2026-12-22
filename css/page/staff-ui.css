@@ -172,9 +172,10 @@
 .rec p{margin:2px 0}.rec small{color:var(--mute);font-size:14px}.rec form{margin:0;flex:none}.rec .gone b,.rec .gone p{text-decoration:line-through;color:var(--mute)}
 .note{margin:0 0 12px;padding:14px 18px;border:0;border-radius:2px;background:var(--paper);color:var(--pen)}
 .note p{margin:0 0 4px;color:var(--pen);overflow-wrap:anywhere}.note small{color:var(--pen2);font-weight:600}.page .note a{color:var(--pen)!important;text-decoration:underline}
+.main.staff .sf input[type=datetime-local],.main.staff .sf input[type=date]{padding:0 12px;border:1px solid var(--line2);border-radius:var(--r2);background:#101013;color:var(--ink);color-scheme:dark;font:500 16px var(--body)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px}
 .page .chips a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:var(--r2);background:var(--card2);color:var(--mute)!important;font-weight:600}
-.chips i{margin-left:8px;font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+.chips i,.chips em{margin-left:8px;font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
 .page .chips a:hover{color:var(--ink)!important}.page .chips a.on{background:#3A342D;color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--acc)}
 .who-list{margin:0 0 18px;padding:0;list-style:none}
 .page .who-list a{display:flex;align-items:center;gap:14px;padding:9px 6px;border-top:1px solid var(--line);color:var(--ink)!important}.who-list a:hover{background:var(--card)}

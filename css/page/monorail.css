@@ -40,7 +40,7 @@ a.pin:hover span,a.pin:focus-visible span{color:var(--acc3)}
 .ways{list-style:none;margin:0;padding:0}
 .ways li{display:grid;grid-template-columns:minmax(150px,1.1fr) 110px 100px minmax(0,1.8fr) 110px;gap:0 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .ways b{font-size:16px}.ways span{font-variant-numeric:tabular-nums}.ways small{color:var(--mute)}.ways em{font-style:normal;color:var(--ink)}
-.ways button{width:100%}.ways .off b,.ways .off>span{color:var(--mute)}
+.ways button{display:block;width:100%;min-height:44px;text-align:center}.ways .off b,.ways .off>span{color:var(--mute)}
 
 .journey{text-align:left}
 .crossing{position:relative;height:270px;margin:4px 0 0;border-radius:var(--r2);overflow:hidden;background:#0B0B0D}

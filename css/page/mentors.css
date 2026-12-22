@@ -32,7 +32,7 @@
 .offer-form textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
 .offer-form select{justify-self:start;min-height:40px}
 .offer-form button{justify-self:start;margin-top:10px}
-details summary{padding:10px 0;cursor:pointer;font-weight:600}
+.page details summary{padding:10px 0;cursor:pointer;font-weight:600}
 @media (max-width:860px){
   .pair,.offer{grid-template-columns:1fr;padding:18px 16px}
   .kids li:not(.steps li){grid-template-columns:1fr}

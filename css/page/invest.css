@@ -10,7 +10,7 @@
 .term input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
 .term-bar{display:block;height:46px;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/30 - 1px),#26262A calc(100%/30 - 1px) calc(100%/30))}
 .term-bar i{display:flex;align-items:center;width:var(--w);height:100%;padding-left:12px;background:#4A4332;font-style:normal;white-space:nowrap}
-.term:has(:checked) i{background:var(--acc);color:var(--on-gold)}
+.term:has(:checked) i{background:var(--acc);color:var(--on-gold)}.page .term-bar i b{color:inherit}
 .term-pay{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:baseline}
 .term-pay>b{font:900 30px/1 var(--disp)}.term-pay .sum{color:var(--ink);font-weight:600;text-align:right}
 .term-pay small{grid-column:1/-1;color:var(--mute);text-align:right;font-size:13px}
