@@ -71,3 +71,20 @@ function time_ago(int $at): string
     $s = max(0, time() - $at);
     return $s < 90 ? 'just now' : ($s < 5400 ? round($s / 60) . ' min ago' : ($s < 86400 ? round($s / 3600) . 'h ago' : ($s < 7 * 86400 ? date('D H:i', $at) : date('j M', $at))));
 }
+
+/** What a player holds that can be put up for sale, with what a picture needs. */
+function goods_held(int $userid): array
+{
+    global $db;
+    return $db->all('SELECT `iv`.`inv_id`, `iv`.`inv_qty`, ' . MCC_ITEM_ART_COLS . ' FROM `inventory` AS `iv` INNER JOIN `items` AS `i` ON `i`.`itmid` = `iv`.`inv_itemid` WHERE `iv`.`inv_userid` = ? AND `iv`.`inv_qty` > 0 ORDER BY `i`.`itmname`, `iv`.`inv_id` LIMIT 300', [$userid]);
+}
+
+/** Choose one of them by its picture. The field is called `inv`. */
+function goods_picker(array $goods): string
+{
+    $out = "<fieldset class='pick'><legend>What are you selling?</legend><div>";
+    foreach ($goods as $i => $g) {
+        $out .= "<label><input type='radio' name='inv' value='{$g['inv_id']}'" . ($i === 0 ? ' checked' : '') . ' />' . item_art($g, 48) . '<span>' . e($g['itmname']) . '<small>You have ' . number_format((int)$g['inv_qty']) . ((int)$g['itmsellprice'] > 0 ? ', a shop pays ' . money_formatter((int)$g['itmsellprice']) : '') . '</small></span></label>';
+    }
+    return $out . '</div></fieldset>';
+}

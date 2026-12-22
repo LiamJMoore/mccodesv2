@@ -13,13 +13,13 @@ function craft_recipes(bool $only_enabled = true): array
 {
     global $db;
     $recipes = [];
-    foreach ($db->all('SELECT `r`.*, `i`.`itmname` AS `result_name` FROM `v3_recipes` AS `r` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `r`.`result_item`'
+    foreach ($db->all('SELECT `r`.*, `i`.`itmname` AS `result_name`, ' . MCC_ITEM_ART_COLS . ' FROM `v3_recipes` AS `r` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `r`.`result_item`'
         . ($only_enabled ? ' WHERE `r`.`enabled` = 1' : '') . ' ORDER BY `r`.`min_level`, `r`.`name`') as $r) {
         $r['parts'] = [];
         $recipes[(int)$r['id']] = $r;
     }
     if ($recipes) {
-        foreach ($db->all('SELECT `p`.`recipe`, `p`.`item`, `p`.`qty`, `i`.`itmname` FROM `v3_recipe_parts` AS `p` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` ORDER BY `i`.`itmname`') as $p) {
+        foreach ($db->all('SELECT `p`.`recipe`, `p`.`item`, `p`.`qty`, ' . MCC_ITEM_ART_COLS . ' FROM `v3_recipe_parts` AS `p` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` ORDER BY `i`.`itmname`') as $p) {
             if (isset($recipes[(int)$p['recipe']])) {
                 $recipes[(int)$p['recipe']]['parts'][] = $p;
             }
@@ -124,4 +124,42 @@ function craft_delete(int $id): void
         $db->exec('DELETE FROM `v3_recipe_parts` WHERE `recipe` = ?', [$id]);
         $db->exec('DELETE FROM `v3_recipes` WHERE `id` = ?', [$id]);
     });
+}
+
+/** Which shops sell these items: [item id => ['shop' => , 'name' => , 'city' => , 'here' => bool]], one in $city if there is one. */
+function craft_sold_at(array $items, int $city): array
+{
+    global $db;
+    $items = array_values(array_unique(array_map('intval', $items)));
+    if (!$items) {
+        return [];
+    }
+    $out = [];
+    foreach ($db->all('SELECT `k`.`sitemITEMID` AS `item`, `s`.`shopID`, `s`.`shopNAME`, `s`.`shopLOCATION`, `c`.`cityname` FROM `shopitems` AS `k` INNER JOIN `shops` AS `s` ON `s`.`shopID` = `k`.`sitemSHOP` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `s`.`shopLOCATION`
+                       WHERE `k`.`sitemITEMID` IN (' . implode(',', array_fill(0, count($items), '?')) . ') ORDER BY `s`.`shopLOCATION` = ? DESC, `s`.`shopID`', [...$items, $city]) as $r) {
+        $out[(int)$r['item']] ??= ['shop' => (int)$r['shopID'], 'name' => (string)$r['shopNAME'], 'city' => (string)$r['cityname'], 'here' => (int)$r['shopLOCATION'] === $city];
+    }
+    return $out;
+}
+
+/**
+ * How a recipe stands for a player: ['can' => how many could be made now, 'short' => [item id => how many more], 'fee' => money short,
+ * 'locked' => bool, 'near' => the share of the parts already held, 0 to 1].
+ */
+function craft_stand(array $recipe, array $have, int $money, int $level): array
+{
+    $can = (int)$recipe['cost'] > 0 ? intdiv(max(0, $money), (int)$recipe['cost']) : 100;
+    $short = [];
+    $near = 0.0;
+    foreach ($recipe['parts'] as $p) {
+        $held = $have[(int)$p['item']] ?? 0;
+        $need = max(1, (int)$p['qty']);
+        $can = min($can, intdiv($held, $need));
+        $near += min(1, $held / $need) / count($recipe['parts']);
+        if ($held < $need) {
+            $short[(int)$p['item']] = $need - $held;
+        }
+    }
+    $locked = $level < (int)$recipe['min_level'];
+    return ['can' => $locked ? 0 : min(100, $can), 'short' => $short, 'fee' => max(0, (int)$recipe['cost'] - $money), 'locked' => $locked, 'near' => $near];
 }

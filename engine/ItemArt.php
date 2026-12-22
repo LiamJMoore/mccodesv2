@@ -26,6 +26,9 @@ const MCC_ITEM_TINTS = [['#9A4643', '#6B2D2C'], ['#4C6C96', '#30486B'], ['#5C886
 /** What an item is worth sets its edge: [from, colour]. Each step also adds a stud along the foot, so it is not told by colour alone. */
 const MCC_ITEM_EDGES = [[0, '#3B3A3C'], [1000, '#6F7C88'], [15000, '#A8713F'], [150000, '#E3B53A'], [1500000, '#F1EDE2']];
 
+/** The columns item_art() likes to have, for a query where the items table is called `i`. */
+const MCC_ITEM_ART_COLS = '`i`.`itmid`, `i`.`itmname`, `i`.`weapon`, `i`.`armor`, `i`.`itmbuyprice`, `i`.`itmsellprice`';
+
 const MCC_ITEM_SHAPES = [
     // ---- blades
     'knife' => '@45|m M28 0q9 8 8 36h-8z;n M28 0v36h3V5z;k r23,36,18,4,1;w M27 40h10v20q-5 3-10 0z;x o32,46,1.6;x o32,54,1.6',
