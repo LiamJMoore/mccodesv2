@@ -312,7 +312,7 @@ def daily(srv):
     check("Claimed for today" in body and "nav-badge'>claim" not in body, "the page and the menu then show it as claimed")
     sql("UPDATE v3_daily SET last_claim = CURDATE() - INTERVAL 1 DAY WHERE userid = 2")
     (_, _, body), _ = s.form("/daily.php", {})
-    check("Day 2 claimed" in body and balances(2)["money"] == 1250, "the next day continues the streak", balances(2)["money"])
+    check("Day 2 claimed" in body and balances(2)["money"] == 1200, "the next day continues the streak", balances(2)["money"])
     sql("DELETE FROM v3_daily")
     sql("UPDATE users SET money = 100, crystals = 10 WHERE userid = 2")
 

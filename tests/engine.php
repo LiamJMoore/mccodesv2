@@ -159,9 +159,9 @@ $db->exec('DELETE FROM `v3_achievements` WHERE `userid` = 2');
 $db->exec('DELETE FROM `v3_missions` WHERE `userid` = 2');
 $db->exec('DELETE FROM `v3_daily` WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `money` = 0, `crystals` = 0 WHERE `userid` = 2');
-check(daily_reward(1) === ['money' => 500, 'crystals' => 0] && daily_reward(7) === ['money' => 5000, 'crystals' => 5] && daily_reward(8) === ['money' => 500, 'crystals' => 0]
-    && daily_reward(30) === ['money' => 750 + 50000, 'crystals' => 25] && daily_reward(1, 10)['money'] === 5000 && daily_reward(1, 999)['money'] === 25000,
-    'daily_reward() rises through the week, adds crystals on day 7 and a bonus on day 30, and grows with level up to 50');
+check(daily_reward(1) === ['money' => 500, 'crystals' => 0] && daily_reward(7) === ['money' => 2450, 'crystals' => 5] && daily_reward(8) === ['money' => 500, 'crystals' => 0]
+    && daily_reward(30) === ['money' => 700 + 10000, 'crystals' => 25] && daily_reward(1, 10)['money'] === 1900 && daily_reward(1, 999)['money'] === 262000 && daily_reward(1, 100)['money'] === 262000,
+    'daily_reward() rises through the week, adds crystals on day 7 and a bonus on day 30, and grows with level up to 100');
 $st = daily_status(2, 1, '2026-03-01');
 check(!$st['claimed'] && $st['streak'] === 0 && $st['next'] === 1, 'a player who has never claimed is on day 1');
 $p = daily_claim(2, 1, '2026-03-01');
@@ -173,7 +173,7 @@ for ($i = 2; $i <= 7; $i++) {
     $day = date('Y-m-d', strtotime($day . ' +1 day'));
     $p = daily_claim(2, 1, $day);
 }
-check($p === ['day' => 7, 'money' => 5000, 'crystals' => 5] && $bal(2)['crystals'] === 5 + 5 && $bal(2)['money'] === 500 + 750 + 1000 + 1500 + 2000 + 3000 + 5000 + 5000
+check($p === ['day' => 7, 'money' => 2450, 'crystals' => 5] && $bal(2)['crystals'] === 5 + 5 && $bal(2)['money'] === 500 + 700 + 900 + 1100 + 1400 + 1700 + 2450 + 5000
     && isset(achievements_earned(2)['daily_7']), 'seven days in a row reach the weekly bonus, and unlock the Regular achievement with its own reward');
 $p = daily_claim(2, 1, '2026-03-10');
 $st = daily_status(2, 1, '2026-03-10');

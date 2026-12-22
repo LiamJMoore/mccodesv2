@@ -71,7 +71,7 @@ if ($p === null) {
 <div class='gauge'><span>To level " . ($p['level'] + 1) . "</span><b>{$xp} of " . MCC_PET_XP_PER_LEVEL . "</b><i class='bar'><i style='--v:" . (int)round($xp / MCC_PET_XP_PER_LEVEL * 100) . "%'></i></i></div></div></section><div class='do'>"
         . $act('feed', 'Feed', $p['full'] >= 95 ? 'Not hungry' : money_formatter(MCC_PET_FEED_PRICE), $p['full'] < 95, $weak ? '' : 'ghost')
         . $act('train', 'Train', $weak ? 'Too hungry' : ($rest > 0 ? "Resting, <time data-left='{$rest}' data-reload>" . gmdate($rest >= 3600 ? 'G:i:s' : 'i:s', $rest) . '</time>' : MCC_PET_TRAIN_ENERGY . ' energy'), !$weak && $rest === 0)
-        . $act('race', 'Race', $weak ? 'Too hungry' : ($raced >= MCC_PET_RACES_A_DAY ? 'No more today' : 'Entry ' . money_formatter((int)$p['fee'])), !$weak && $raced < MCC_PET_RACES_A_DAY, $weak ? 'ghost' : '')
+        . $act('race', 'Race', $weak ? 'Too hungry' : ($raced >= MCC_PET_RACES_A_DAY ? 'No more today' : money_formatter((int)$p['fee']) . ' to enter'), !$weak && $raced < MCC_PET_RACES_A_DAY, $weak ? 'ghost' : '')
         . "</div><p class='quiet'>Six run. First pays " . money_formatter((int)($p['fee'] * MCC_PET_PRIZES[1])) . ', second ' . money_formatter((int)($p['fee'] * MCC_PET_PRIZES[2])) . ', third ' . money_formatter((int)($p['fee'] * MCC_PET_PRIZES[3])) . ". {$raced} of " . MCC_PET_RACES_A_DAY
         . ' races run today. At 70% fed or better it runs a tenth faster; under 30% it will not run at all.</p>';
 }

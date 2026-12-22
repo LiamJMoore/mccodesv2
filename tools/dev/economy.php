@@ -158,6 +158,7 @@ for ($level = 1; $level <= 100; $level++) {
     }
     $up = isset($houses[$home + 1]) ? [$houses[$home + 1][0], $houses[$home + 1][1] - $houses[$home][1]] : null;
     $soonest = 9999;
+    $soon = 9999;          // the same for what is not on sale yet: it can be saved for while they wait for its city to open
     $line = '';
     foreach (['weapon' => $weapon, 'armor' => $armour, 'house' => $up] as $what => $have) {
         $want = $what === 'house' ? $have : $next($what, $level, $have);
@@ -167,8 +168,12 @@ for ($level = 1; $level <= 100; $level++) {
             continue;
         }
         for ($later = $level + 1; $what !== 'house' && $later <= 100 && $next($what, $later, $have) === null; $later++);
+        if ($what !== 'house' && $later <= 100) {
+            $soon = min($soon, max(($later - $level) * $days, $next($what, $later, $have)[1] / $income));
+        }
         $line .= sprintf('  %-44s', $what === 'house' || $later > 100 ? '(owns the best there is)' : "(the next is sold from level {$later})");
     }
+    $soonest = $soonest === 9999 ? $soon : $soonest;
     $worst = $soonest > $worst[1] ? [$level, $soonest] : $worst;
     if (in_array($level, [1, 5, 10, 20, 35, 50, 75, 100], true) || isset($o['all'])) {
         $wants .= sprintf("%5d %8s%s\n", $level, $short($income), $line);

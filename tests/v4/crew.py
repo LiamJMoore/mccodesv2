@@ -425,6 +425,7 @@ def main():
         a.get("/index.php")                       # brings the database up to date
         b.login("player2", "playerpass2")
         c.login("player3", "playerpass3")
+        sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'heists_1', 1 FROM users")       # the first one's medal pays too: had already, so the sums below are the page's own
         balance()
         for part in (lobby, job, endings, races):
             part(srv, a, b, c)

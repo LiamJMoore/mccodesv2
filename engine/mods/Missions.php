@@ -16,6 +16,8 @@ declare(strict_types=1);
  * where it is done. Add a line to add a mission. It may also have:
  *   'level'  the lowest level it is given at          'page'   a page that has to be installed
  *   'share'  targets are percent of a day's work, and shown as money
+ *   'load'   targets are money for each thing the player can carry (engine/mods/Trade.php)
+ *   'first'  given only in the day's first draw: it has a daily limit of its own, which may be used up later on
  *   'times'  counts how often the thing happened, not how much (one hit, whatever its damage)
  *   'like'   never given on the same day as this other one
  *   'needs'  a fact from mission_facts(): how many of the thing there are today. The target is never more than that.
@@ -30,14 +32,14 @@ const MCC_MISSIONS = [
     'bounties' => ['stat' => 'bounties', 'targets' => [0, 1, 0], 'text' => 'Collect {n} bounties', 'one' => 'Collect a bounty', 'href' => 'bounties.php', 'icon' => 'crosshair', 'needs' => 'bounties'],
     'crafted' => ['stat' => 'crafted', 'targets' => [1, 2, 0], 'text' => 'Craft {n} items', 'one' => 'Craft an item', 'href' => 'craft.php', 'icon' => 'hammer', 'needs' => 'recipes'],
     'heist' => ['stat' => 'heists', 'targets' => [0, 0, 1], 'text' => 'Pull off {n} heists', 'one' => 'Pull off a heist', 'href' => 'heist.php', 'icon' => 'vault', 'page' => 'heist.php', 'level' => 2],
-    'wanted' => ['stat' => 'boss_damage', 'targets' => [1, 3, 6], 'times' => true, 'text' => 'Land {n} hits on the Most Wanted', 'one' => 'Land a hit on the Most Wanted', 'href' => 'wanted.php', 'icon' => 'crosshair', 'page' => 'wanted.php', 'needs' => 'boss'],
-    'trade' => ['stat' => 'trade_profit', 'targets' => [0, 12, 25], 'share' => true, 'text' => 'Clear {n} profit carrying goods between cities', 'one' => 'Clear {n} profit carrying goods between cities', 'href' => 'trade.php', 'icon' => 'crate', 'level' => 5, 'needs' => 'elsewhere'],
+    'wanted' => ['stat' => 'boss_damage', 'targets' => [1, 3, 6], 'times' => true, 'text' => 'Land {n} hits on the Most Wanted', 'one' => 'Land a hit on the Most Wanted', 'href' => 'wanted.php', 'icon' => 'crosshair', 'page' => 'wanted.php', 'first' => true, 'needs' => 'boss'],
+    'trade' => ['stat' => 'trade_profit', 'targets' => [0, 100, 250], 'load' => true, 'text' => 'Clear {n} profit carrying goods between cities', 'one' => 'Clear {n} profit carrying goods between cities', 'href' => 'trade.php', 'icon' => 'crate', 'level' => 5, 'needs' => 'elsewhere'],
     'errands' => ['stat' => 'errands', 'targets' => [1, 3, 0], 'text' => 'Have your outfit run {n} errands', 'one' => 'Have your outfit run an errand', 'href' => 'outfit.php', 'icon' => 'users', 'page' => 'outfit.php', 'needs' => 'outfit'],
     'barrels' => ['stat' => 'barrels', 'targets' => [1, 2, 0], 'text' => 'Sell {n} barrels', 'one' => 'Sell a barrel', 'href' => 'still.php', 'icon' => 'barrel', 'page' => 'still.php', 'needs' => 'barrels'],
     'story' => ['stat' => 'story', 'targets' => [0, 1, 0], 'text' => 'Finish {n} chapters of the story', 'one' => 'Finish a chapter of the story', 'href' => 'story.php', 'icon' => 'book', 'page' => 'story.php', 'needs' => 'chapter'],
-    'cars' => ['stat' => 'cars_stolen', 'targets' => [0, 1, 2], 'text' => 'Steal {n} cars', 'one' => 'Steal a car', 'href' => 'motors.php', 'icon' => 'car', 'page' => 'motors.php', 'level' => 3],
-    'relics' => ['stat' => 'relics', 'targets' => [1, 3, 0], 'text' => 'Bring {n} relics up from the Underground', 'one' => 'Bring a relic up from the Underground', 'href' => 'under.php', 'icon' => 'pick', 'page' => 'under.php', 'level' => 3],
-    'case' => ['stat' => 'cases', 'targets' => [0, 1, 0], 'text' => 'Crack {n} cases', 'one' => 'Crack today\'s case', 'href' => 'cases.php', 'icon' => 'eye', 'page' => 'cases.php', 'level' => 3],
+    'cars' => ['stat' => 'cars_stolen', 'targets' => [0, 1, 2], 'text' => 'Steal {n} cars', 'one' => 'Steal a car', 'href' => 'motors.php', 'icon' => 'car', 'page' => 'motors.php', 'level' => 3, 'first' => true],
+    'relics' => ['stat' => 'relics', 'targets' => [1, 2, 0], 'text' => 'Bring {n} relics up from the Underground', 'one' => 'Bring a relic up from the Underground', 'href' => 'under.php', 'icon' => 'pick', 'page' => 'under.php', 'level' => 3, 'first' => true],
+    'case' => ['stat' => 'cases', 'targets' => [0, 1, 0], 'text' => 'Crack {n} cases', 'one' => 'Crack today\'s case', 'href' => 'cases.php', 'icon' => 'eye', 'page' => 'cases.php', 'level' => 3, 'first' => true],
     'daily' => ['stat' => 'daily', 'targets' => [1, 1, 1], 'text' => 'Claim your daily reward', 'one' => 'Claim your daily reward', 'href' => 'daily.php', 'icon' => 'gift', 'retired' => true],
 ];
 const MCC_MISSION_SHARE = [9, 16, 30];              // easy, medium, hard: percent of a day's work
@@ -58,6 +60,12 @@ function mission_pay(int $size, int $level): int
     return days_share(MCC_MISSION_SHARE[$size], $level);
 }
 
+/** Whether a mission is counted in money. */
+function mission_money(string $key): bool
+{
+    return isset(MCC_MISSIONS[$key]['share']) || isset(MCC_MISSIONS[$key]['load']);
+}
+
 function mission_text(array $m): string
 {
     $def = MCC_MISSIONS[$m['mission']] ?? null;
@@ -65,7 +73,7 @@ function mission_text(array $m): string
         return 'Mission';
     }
     $n = (int)$m['target'];
-    return str_replace('{n}', isset($def['share']) ? '$' . number_format($n) : number_format($n), $n === 1 ? $def['one'] : $def['text']);
+    return str_replace('{n}', mission_money($m['mission']) ? '$' . number_format($n) : number_format($n), $n === 1 ? $def['one'] : $def['text']);
 }
 
 /** What there is for a player to do today, and how much of it: ['level' => , 'rivals' => 3, 'boss' => 1, ...]. */
@@ -103,15 +111,15 @@ function mission_facts(int $userid, int $level): array
 /** The targets a mission can have for this player today, by size: [0 => 3, 1 => 8]. Empty when it is not for them. */
 function mission_targets(array $m, array $facts): array
 {
-    if ($facts['level'] < ($m['level'] ?? 1)) {
+    if ($facts['level'] < ($m['level'] ?? 1) || (isset($m['first']) && isset($facts['late']))) {
         return [];
     }
     $out = [];
     foreach (array_filter($m['targets']) as $size => $n) {
-        if (isset($m['needs']) && $facts[$m['needs']] < $n) {
+        if (isset($m['needs']) && $facts[$m['needs']] < (isset($m['load']) ? 1 : $n)) {
             continue;
         }
-        $out[$size] = isset($m['share']) ? days_share($n, $facts['level']) : $n;
+        $out[$size] = isset($m['share']) ? days_share($n, $facts['level']) : (isset($m['load']) ? $n * trade_capacity($facts['level']) : $n);
     }
     return $out;
 }
@@ -123,8 +131,10 @@ function mission_targets(array $m, array $facts): array
 function missions_deal(array $sizes, array $facts, array $not, callable $roll): array
 {
     $can = array_filter(array_map(fn (array $m): array => mission_targets($m, $facts), missions_pool()));
-    // a bare game may have too little to choose from: what needs nobody else is then given whether or not it is here yet
-    foreach (count($can) > count($sizes) + count($not) ? [] : ['crimes', 'takings', 'gym', 'shop'] as $k) {
+    // a bare game may have too little to choose from: what needs nobody else is then given whether or not it is here yet,
+    // and two of a kind may fall on the same day
+    $bare = count($can) <= count($sizes) + count($not) + 2;
+    foreach (!$bare ? [] : ['crimes', 'takings', 'gym', 'shop'] as $k) {
         $can[$k] ??= mission_targets(['needs' => null] + MCC_MISSIONS[$k], $facts);
     }
     $out = [];
@@ -132,7 +142,7 @@ function missions_deal(array $sizes, array $facts, array $not, callable $roll): 
     foreach (array_reverse($order) as $i) {                     // the hard one first: fewest things come in that size
         foreach ([true, false] as $strict) {
             $keys = array_values(array_filter(array_keys($can), fn (string $k): bool => !in_array($k, $not, true) && (isset($can[$k][$sizes[$i]]) || !$strict)
-                && (!$strict || !in_array(MCC_MISSIONS[$k]['like'] ?? '', $not, true))));
+                && (!$strict || $bare || !in_array(MCC_MISSIONS[$k]['like'] ?? '', $not, true))));
             if ($keys) {
                 $k = $keys[$roll(count($keys))];
                 $size = isset($can[$k][$sizes[$i]]) ? $sizes[$i] : array_key_last($can[$k]);
@@ -185,7 +195,7 @@ function mission_swap(int $userid, int $slot, int $level, ?string $today = null)
     global $db;
     $today ??= date('Y-m-d');
     $why = 'You can hand back ' . (MCC_MISSION_SWAPS === 1 ? 'one mission' : MCC_MISSION_SWAPS . ' missions') . ' a day, and you have.';
-    $facts = mission_facts($userid, $level);
+    $facts = mission_facts($userid, $level) + ['late' => 1];
     $db->attempt(function () use ($db, $userid, $slot, $today, $facts, &$why) {
         // the day's rows are the lock: a claim or another swap arriving now waits for this one
         $all = $db->all('SELECT `slot`, `mission`, `target`, `progress`, `reward`, `claimed` FROM `v3_missions` WHERE `userid` = ? AND `day` = ? ORDER BY `slot` FOR UPDATE', [$userid, $today]);

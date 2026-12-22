@@ -32,7 +32,7 @@ foreach ($missions as $i => $m) {
     $def = MCC_MISSIONS[$m['mission']] ?? ['icon' => 'target', 'href' => 'explore.php'];
     [$slot, $now, $of] = [(int)$m['slot'], min((int)$m['progress'], (int)$m['target']), max(1, (int)$m['target'])];
     $state = (int)$m['claimed'] > 0 ? 'paid' : ($now >= $of ? 'ready' : 'open');
-    $cash = isset($def['share']) ? '$' : '';
+    $cash = mission_money($m['mission']) ? '$' : '';
     $pay = (int)$m['reward'] + intdiv((int)$m['reward'] * $more, 100);
     echo "<li class='slip {$state}'><header>" . ui_icon($def['icon'], 26) . '<small>' . ($slot > MCC_MISSIONS_A_DAY ? 'Extra' : MCC_MISSION_SIZES[mission_size($missions, $slot)]) . '</small></header><h4>' . mission_text($m) . '</h4>';
     // up to fifteen of something are boxes to tick; more than that, a line that fills

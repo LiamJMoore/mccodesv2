@@ -170,7 +170,7 @@ function perk_extra_mission(int $userid, int $level, ?string $today = null): ?st
     if (count($have) > MCC_MISSIONS_A_DAY) {
         return 'You already have an extra mission today.';
     }
-    $m = missions_deal([1], mission_facts($userid, $level), array_column($have, 'mission'), fn (int $n): int => crc32($userid . '|x|' . $today) % $n)[0] ?? null;
+    $m = missions_deal([1], mission_facts($userid, $level) + ['late' => 1], array_column($have, 'mission'), fn (int $n): int => crc32($userid . '|x|' . $today) % $n)[0] ?? null;
     if ($m === null) {
         return 'There is no other mission to give you today.';
     }

@@ -32,7 +32,7 @@ if ($can > 0) {
 } else {
     echo '<p class="full">That is the whole book. Nothing to do now but wait.</p>';
 }
-echo "</div></section><p class='quiet'>" . MCC_LOTTO_POT_PERCENT . '% of ticket money goes into the pot and the house puts in ' . money_formatter(MCC_LOTTO_HOUSE_ADDS) . '. The rest is how the house stays a house.</p><h4>Who got lucky</h4>';
+echo "</div></section><p class='quiet'>" . MCC_LOTTO_POT_PERCENT . '% of ticket money goes into the pot and the house puts in ' . money_formatter(MCC_LOTTO_HOUSE_ADDS) . '. The rest is how the house stays a house.</p><h4>Recent draws</h4>';
 $draws = $db->all('SELECT `d`.`day`, `d`.`tickets`, `d`.`players`, `d`.`pot`, `d`.`winner`, `u`.`userid`, `u`.`username` FROM `v3_lotto_draws` AS `d` LEFT JOIN `users` AS `u` ON `u`.`userid` = `d`.`winner` ORDER BY `d`.`day` DESC LIMIT 10');
 people_prime(array_column($draws, 'winner'));
 if ($draws) {

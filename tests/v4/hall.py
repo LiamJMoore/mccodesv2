@@ -304,6 +304,7 @@ def main():
         p1.get("/index.php")                      # the first page load brings the database up to date
         p2, p3 = login(srv, 2), login(srv, 3)
         same = [p1] + [login(srv, 1) for _ in range(5)]
+        sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'votes_1', 1 FROM users")       # the first one's medal pays too: had already, so the sums below are the page's own
         city_hall(srv, p1, p2, p3, same)
         place(srv, p1, p2, p3, same)
         srv.log.flush()
