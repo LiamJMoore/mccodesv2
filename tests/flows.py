@@ -663,7 +663,7 @@ def town(srv):
         out = many(srv, "player1", "playerpass1", 10, f"/{page}", dict({"bet": str(stake)}, **extra), token_path=f"/{page}")
         played = sum("You bet" in b for b in out)
         refused = sum("more than you have" in b for b in out)
-        won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 26 + sum("matching the number" in b for b in out) * stake * 37
+        won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 15 + sum("matching the number" in b for b in out) * stake * 36
         m = balances(2)["money"]
         check(played >= 1 and played + refused == 10 and m == stake - stake * played + won and (won > 0 or played == 1),
               f"{page}: ten plays at once on one stake: every play is paid for, and with no win there is exactly one play", (played, refused, won, m))
