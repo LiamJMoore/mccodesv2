@@ -88,7 +88,7 @@ echo ui_group('Community', [
     ui_link('newspaper.php', 'news', 'Newspaper'),
     ui_link('search.php', 'search', 'Search'),
 ]);
-if (is_staff()) {
+if (once('is_staff', fn () => is_staff())) {
     echo "<div class='nav-group'><b>Staff</b>" . ui_link('staff.php', 'shield', 'Staff Panel') . "<div class='nav-online'>";
     foreach (get_online_staff() as $r) {
         echo '<a href="viewuser.php?u=' . $r['userid'] . '">' . $r['username'] . '</a> <small>' . datetime_parse($r['laston']) . '</small>';
@@ -111,3 +111,5 @@ echo ui_group('Account', [
     ui_link('logout.php', 'logout', 'Logout'),
 ]);
 echo "<div class='nav-clock'>" . date('F j, Y') . ' &middot; ' . date('g:i a') . '</div>';
+// what the "Go to" box can find besides the links above (js/shell/palette.js)
+echo $free ? city_links_json($ir) : '';

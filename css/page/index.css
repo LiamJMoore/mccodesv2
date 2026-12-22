@@ -1,0 +1,70 @@
+@charset "ISO-8859-1";
+/* Home: the lead first, everything else quieter and quieter below it. Rules and space, not cards. */
+.home{display:grid;gap:30px}
+.home h2,.page .home h3{margin:0}
+.page .home h3{font-size:26px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.lead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:22px;padding:4px 0 2px}
+.lead-ic{display:grid;place-items:center;width:96px;height:96px;border-radius:var(--r2);background:var(--card2);color:var(--acc)}
+.lead h2{font-size:clamp(34px,4vw,50px);line-height:.98}
+.lead p{margin:8px 0 0;color:#CFCABD;font-size:17px;line-height:1.4}
+.next{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:-8px;border-block:1px solid var(--line)}
+.next a{display:flex;gap:11px;padding:14px 16px;color:var(--ink)!important;border-left:1px solid var(--line)}
+.next a:first-child{border-left:0;padding-left:4px}
+.next a:hover{background:var(--card2)}
+.next .ic{margin-top:1px;color:var(--acc3)}
+.next b{display:block;font-weight:600;line-height:1.3}
+.next small{display:-webkit-box;margin-top:3px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;font-size:13.5px;line-height:1.35}
+
+.home-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.home .bar{height:6px}
+.jobs{list-style:none;margin:8px 0 0;padding:0}
+.jobs a,.streak{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line);color:var(--ink)!important}
+.jobs a:hover span,.streak:hover span{color:var(--acc3)}
+.jobs span .ic{display:inline-block;margin-right:6px;vertical-align:-3px;color:var(--good)}
+.jobs b,.streak b{font-weight:600;font-variant-numeric:tabular-nums}
+.jobs .bar{grid-column:1/-1}
+.jobs .done span{color:var(--mute)}.jobs .done .bar{--c:var(--good)}
+.streak{grid-template-columns:minmax(0,1fr) 110px 92px;align-items:center}
+.streak b{text-align:right;font-weight:500;color:var(--mute)}
+.streak>i:not(.bar){display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.streak>i:not(.bar) i{height:12px;border-radius:2px;background:#2E2E33}
+.streak i.on{background:var(--acc)!important}.streak i.due{background:none!important;box-shadow:inset 0 0 0 1.5px var(--acc)}
+
+.feed header,.you header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 18px}
+.feed header{margin-bottom:8px}
+.feed+.home-slot{margin-top:28px}
+.feed div{padding:10px 0;border-bottom:1px solid var(--line)}
+.feed div p{margin:1px 0 0;color:#CFCABD;line-height:1.45;overflow-wrap:anywhere}
+.feed .new p{color:var(--ink)}.feed .new small{color:var(--acc3)}
+
+.you header p{margin:0;color:var(--mute)}
+.you .facts{margin:14px 0 8px;gap:10px 40px}
+.page .stats{width:100%;margin:0;table-layout:fixed}
+.page .stats th,.page .stats td{padding:9px 0;background:none;text-align:left;color:var(--ink);font:500 15px var(--body);font-variant-numeric:tabular-nums}
+.page .stats tr:first-child th{color:var(--mute);font-size:13px}
+.page .stats tr:hover td{background:none!important}
+.page .stats tr:last-child th{border-bottom:0}
+.stats .bar{--c:#8A8577}
+.stats tr>:nth-child(1){width:104px}.stats tr>:nth-child(2){width:110px}.page .stats tr>:nth-child(4){width:84px;text-align:right}
+
+.notes form{display:grid;gap:10px;justify-items:start;margin-top:10px}
+.notes textarea{width:100%;resize:vertical}
+
+@media (max-width:1100px){.next{grid-auto-flow:row;grid-template-columns:1fr 1fr}.next a:nth-child(odd){border-left:0;padding-left:4px}.next a:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:900px){
+  .home{gap:26px}
+  .lead{grid-template-columns:auto minmax(0,1fr);gap:12px 14px}
+  .lead-ic{width:60px;height:60px}.lead-ic .ic{width:38px;height:38px}
+  .lead h2{font-size:31px}.lead p{margin-top:5px;font-size:16px}
+  .lead .btn{grid-column:1/-1}
+  .home-cols{grid-template-columns:minmax(0,1fr);gap:26px}
+}
+@media (max-width:600px){
+  .next{grid-template-columns:1fr}
+  .next a,.next a:first-child{border-left:0;padding:11px 2px}.next a:nth-child(n+2){border-top:1px solid var(--line)}
+  .next small{-webkit-line-clamp:2}
+  .you .facts{display:grid;grid-template-columns:1fr 1fr}
+  .stats tr>:nth-child(1){width:78px}.stats tr>:nth-child(2){width:74px}.page .stats tr>:nth-child(4){width:52px}
+}

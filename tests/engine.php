@@ -14,6 +14,7 @@ require 'engine/version.php';
 require 'engine/helpers.php';
 require 'engine/Ui.php';
 require 'engine/Art.php';
+require 'engine/CityMap.php';
 require 'engine/Play.php';
 require 'engine/Bonus.php';
 require 'engine/Wire.php';

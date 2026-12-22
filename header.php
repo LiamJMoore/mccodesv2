@@ -131,7 +131,7 @@ EOF;
     <div class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></div>
   </div>
 </section>
-<input type="checkbox" id="navt" class="nav-toggle" hidden />
+<input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
 <label for="navt" class="nav-btn">Menu</label>
 <nav class="side-nav">
 <!-- Links -->
@@ -173,10 +173,10 @@ OUT;
         $tab = fn (string $href, string $icon, string $label): string =>
             "<a href='{$href}'" . (ui_here() === $href ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 22) . "<span>{$label}</span></a>";
         print '</nav></aside><nav class="tabbar" aria-label="Quick links">' . $tab('index.php', 'home', 'Home') . $tab('explore.php', 'compass', 'Explore')
-            . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
+            . $tab('criminal.php', 'mask', 'Crimes') . $tab('gym.php', 'dumbbell', 'Gym') . '<button type="button" data-palette hidden>' . ui_icon('search', 22) . '<span>Go to</span></button><label for="navt">' . ui_icon('menu', 22) . '<span>Menu</span></label></nav>';
         print '<main class="main">' . ui_scene($ir) . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
-            echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in ' . travel_clock($GLOBALS['MCC_TRIP']['left']) . ". <a href='monorail.php'>Journey</a></div>";
+            echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }
         if ($ir['hospital']) {
             echo "<div class='notice n-hosp'><b>In hospital</b> for {$ir['hospital']} minutes.</div>";
@@ -185,8 +185,8 @@ OUT;
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
         echo function_exists('store_ready') && store_ready()
-            ? "<a class='notice n-donate' href='store.php'><b>Store</b>: crystal packs with Apple Pay, Google Pay or card &rarr;</a>"
-            : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b> and unlock donator perks &rarr;</a>";
+            ? "<a class='notice n-donate' href='store.php'><b>Store</b><span>: crystal packs with Apple Pay, Google Pay or card</span> &rarr;</a>"
+            : "<a class='notice n-donate' href='donator.php'><b>Support {$set['game_name']}</b><span> and unlock donator perks</span> &rarr;</a>";
         echo '</div><div class="page"><center>';
     }
 

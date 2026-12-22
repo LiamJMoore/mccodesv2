@@ -1261,7 +1261,7 @@ def home(srv):
     sql("DELETE FROM v3_bounties")
     s.form("/daily.php", {})
     _, _, body = s.get("/index.php")
-    check("You are badly hurt" not in body and "price on your head" not in body and "Claim your daily reward</b>" not in body and "You have brave" not in body and "You have energy" not in body,
+    check("You are badly hurt" not in body and "price on your head" not in body and "Claim your daily reward" not in body and "You have brave" not in body and "You have energy" not in body,
           "when those things are dealt with, the dashboard stops suggesting them")
     _, _, css = s.get("/css/global.css")
     check("--acc:#D4AF37" in css and "css/global.css" in body, "the pages load the design tokens, and the accent is gold")

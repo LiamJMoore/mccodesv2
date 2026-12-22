@@ -1,0 +1,25 @@
+@charset "ISO-8859-1";
+/* Territory: one band per city, its skyline flying the holder's flag, then the race for it. */
+.cities{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.cities>li{display:grid;grid-template-columns:250px minmax(0,1fr) 128px;gap:0 24px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.banner{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:128px;padding:10px 12px;border-radius:var(--r2);overflow:hidden;border:1px solid var(--line2);background:#111 center bottom/auto 150%}
+.banner::before{content:"";position:absolute;inset:0;background:#0B0B0D8C}
+.banner>*{position:relative}
+.page .banner h4{margin:0;font-size:27px}
+.banner p{display:flex;align-items:center;gap:7px;margin:3px 0 0;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+.banner small{position:absolute;top:9px;left:12px;color:#EDE6D4}
+.own .banner{border-color:var(--acc)}.own .banner p{color:var(--acc3)}.own .banner b{color:inherit}
+.race ol{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.race ol li span{display:block;margin-bottom:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.race .bar{--c:#8A8577}.race .us .bar{--c:var(--acc)}.race .us span{font-weight:600;color:var(--acc3)}
+.race p{margin:0}.race ol+.take,.race .quiet+.take{margin-top:10px}
+.take{color:#CFCABD}
+.pays{text-align:right}.pays b{display:block;font:900 26px/1.15 var(--disp)}.pays span{color:var(--mute);font-size:14px}
+.page .wins{width:100%}
+@media (max-width:1100px){.cities>li{grid-template-columns:200px minmax(0,1fr) 110px;gap:0 16px}}
+@media (max-width:900px){
+  .cities>li{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0}
+  .banner{min-height:104px}
+  .pays{display:flex;align-items:baseline;gap:7px;text-align:left}.pays b{font-size:21px}
+  .page .wins th:nth-child(4),.page .wins td:nth-child(4){display:none}
+}
