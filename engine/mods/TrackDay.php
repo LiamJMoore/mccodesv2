@@ -263,7 +263,7 @@ function track_declare(int $slot, int $now): bool
         $city = (int)$m['city'];
         $ground = track_ground($slot, $city);
         $free = [];
-        foreach ($db->all("SELECT * FROM `v4_track_horses` WHERE `owner` = 0 AND `state` = 'in' AND `entered` = 0 AND `lot` = 0 AND `last_run` < ?", [(int)$m['starts'] - 64800]) as $h) {
+        foreach ($db->all("SELECT * FROM `v4_track_horses` WHERE `owner` = 0 AND `state` = 'in' AND `entered` = 0 AND `lot` = 0 AND `last_run` < ?", [(int)$m['starts'] - 39600]) as $h) {
             $h = track_horse($h, (int)$m['starts']);
             if ($h['age'] < MCC_TRACK_OLD) {
                 $h['fit'] = 80 + 20 * track_dice("fit {$h['id']} {$slot}");                      // the trainers do their own work

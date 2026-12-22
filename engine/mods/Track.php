@@ -39,7 +39,7 @@ const MCC_TRACK_YEAR = 28;                 // days in a racing year, from a Mond
 const MCC_TRACK_YEAR_ONE = 742;            // the number of the year before the first
 const MCC_TRACK_BREAK = 14;                // days from birth to being a two-year-old
 const MCC_TRACK_OLD = 8;                   // the age at which a horse has to stop
-const MCC_TRACK_HOUSE = 240;               // horses the trainers keep between them
+const MCC_TRACK_HOUSE = 270;               // horses the trainers keep between them
 
 const MCC_TRACK_GOING = ['Firm', 'Good', 'Easy', 'Soft', 'Heavy'];
 /** class => [the highest mark that may enter, the purse, the name] */
