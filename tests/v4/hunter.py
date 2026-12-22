@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
 from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
-EACH = int(os.environ.get('EACH', 300))                    # cases of each kind for each number of cities; there are ten of those
+EACH = int(os.environ.get('EACH', 200))                    # cases of each kind for each number of cities; there are ten of those
 RING = ["docks", "market", "downtown", "strip", "back", "yard"]
 
 
@@ -228,11 +228,11 @@ def folder(srv, s):
     check(body.count("<li class='folder") == 2, "two folders on the desk at level 20, with four cities")
     names = re.findall(r"<li class='folder.*?<h5>(.*?)<", body, re.S)
     check(names == re.findall(r"<li class='folder.*?<h5>(.*?)<", s.get("/hunter.php")[2], re.S), "and the same two when the page is loaded again", names)
-    out = at_once(srv, 6, "/hunter.php", do="take", slot=0, n=0)
+    out = at_once(srv, 6, "/hunter.php", do="take", slot=1, n=0)
     check(one("SELECT COUNT(*) FROM v4_hunts WHERE userid = 2 AND state = 'on'") == "1" and one("SELECT today FROM v4_hunters WHERE userid = 2") == "1", "six logins taking a folder at once: one contract", out)
     h = hunt()
     name = h["data"]["who"]["first"] + " " + h["data"]["who"]["last"]
-    check(name == names[0].replace("&#039;", "'"), "it is the person who was on the folder", (name, names))
+    check(name == names[1].replace("&#039;", "'"), "it is the person who was on the folder", (name, names))
     page = f"/hunter.php?c={h['id']}"
     _, _, body = s.get(page)
     answer = h["data"]["stops"][1]

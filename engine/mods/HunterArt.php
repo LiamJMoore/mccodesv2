@@ -174,7 +174,7 @@ function hunt_office(string $name, int $rank, array $works, string $partner, int
     // whoever is on the other side of it
     $p = MCC_HUNT_PARTNERS[$partner];
     $o .= "<svg x='442' y='78' width='104' height='121' viewBox='0 0 120 140'>" . preg_replace('~^<svg[^>]*>|</svg>$~', '', hunt_bust($p['look'] + ['tall' => 'middling', 'hand' => 'right'], crc32($partner) % 99991, $partner === 'otti' ? 'f' : ($partner === 'wren' ? 'f' : 'm'), 'desk')) . '</svg>';
-    return "<svg class='office' viewBox='0 0 960 300' preserveAspectRatio='xMidYMid slice' role='img' aria-label='" . e(($rank >= 2 ? "Your office. The door says {$name}" : 'A desk in the corridor of the agency') . ". {$p['name']} is behind the desk") . "'>{$o}</svg>";
+    return "<svg class='office' viewBox='0 0 960 300' preserveAspectRatio='xMaxYMid slice' role='img' aria-label='" . e(($rank >= 2 ? "Your office. The door says {$name}" : 'A desk in the corridor of the agency') . ". {$p['name']} is behind the desk") . "'>{$o}</svg>";
 }
 
 /** The run, with you behind: 960 by 320 as the chase is. $gap is 0 to 8, how close. */

@@ -118,7 +118,7 @@ function hunt_cities(int $level, int $here): array
 /**
  * The folders on the desk today. Each is worked out from the player, the day and how many they have taken, so nothing
  * is stored until one is opened, and loading the page again changes nothing.
- * [slot => ['kind', 'seed', 'who' => person, 'pay', 'why' => null or what stops it, 'old' => a row of v4_hunt_people or null]]
+ * [slot => ['kind', 'seed', 'avoid', 'who' => person, 'pay', 'why' => null or what stops it, 'old' => a row of v4_hunt_people or null]]
  */
 function hunt_offers(array $hr, array $me, array $on, ?array $back): array
 {
@@ -132,6 +132,7 @@ function hunt_offers(array $hr, array $me, array $on, ?array $back): array
         }
     }
     $out = [];
+    $avoid = $hr['used'];                            // no two folders on one desk tell the same story
     foreach ($kinds as $slot => $kind) {
         $long = $kind !== 'evening';
         $old = $slot === 0 ? $back : null;
@@ -140,11 +141,12 @@ function hunt_offers(array $hr, array $me, array $on, ?array $back): array
             $kind === 'nights' && $hr['rank'] < 1 => 'For a ' . MCC_HUNT_RANKS[1][1] . ' and up',
             $kind === 'legend' && $hr['rank'] < 3 => 'For a ' . MCC_HUNT_RANKS[3][1] . ' and up',
             $long && $hr['licence'] <= $now => 'You need a licence',
-            $long && $hr['long_next'] > $now => 'The next long one is yours from ' . date('l H:i', $hr['long_next']),
+            $long && $hr['long_next'] > $now => 'The next long one is yours from ' . date('l j F, H:i', $hr['long_next']),
             !$long && $hr['today'] >= MCC_HUNT_EVENINGS => 'That was your ' . ['', 'only one', 'second', 'third'][MCC_HUNT_EVENINGS] . ' today. Tomorrow',
             (bool)array_filter($on, fn (array $h): bool => ($h['kind'] !== 'evening') === $long) => $long ? 'You have a long one open' : 'Finish the evening you have open',
             default => null };
-        $out[$slot] = ['kind' => $kind, 'seed' => $seed, 'who' => hunt_person(new HuntDeck($seed, $hr['used']), $old === null ? null : ['times' => (int)$old['times']] + (json_decode((string)$old['who'], true) ?: [])), 'pay' => hunt_pay($kind, (int)$me['level'], $hr['rank']), 'why' => $why, 'old' => $old];
+        $out[$slot] = ['kind' => $kind, 'seed' => $seed, 'avoid' => $avoid, 'who' => hunt_person($deck = new HuntDeck($seed, $avoid), $old === null ? null : ['times' => (int)$old['times']] + (json_decode((string)$old['who'], true) ?: [])), 'pay' => hunt_pay($kind, (int)$me['level'], $hr['rank']), 'why' => $why, 'old' => $old];
+        $avoid = [...$deck->used, ...$avoid];
     }
     return $out;
 }
@@ -185,7 +187,7 @@ function hunt_take(int $userid, int $slot, int $took): int|string
         }
         $now = time();
         $long = $o['kind'] !== 'evening';
-        $case = hunt_make($o['kind'], hunt_cities((int)$me['level'], (int)$me['location']), $now, $o['seed'], $hr['used'], $o['old'] === null ? null : ['times' => (int)$o['old']['times']] + (json_decode((string)$o['old']['who'], true) ?: []));
+        $case = hunt_make($o['kind'], hunt_cities((int)$me['level'], (int)$me['location']), $now, $o['seed'], $o['avoid'], $o['old'] === null ? null : ['times' => (int)$o['old']['times']] + (json_decode((string)$o['old']['who'], true) ?: []));
         $play = ['known' => 0, 'noise' => 0, 'read' => [], 'cold' => [], 'burned' => 0, 'tried' => [], 'think' => [], 'ahead' => 0, 'face' => 0, 'met' => null];
         // a lead already asked for: from the cabinet, and from anybody who owes you one
         $have = (in_array('files', $hr['works'], true) ? 1 : 0) + ($hr['tips'] > 0 ? 1 : 0);
@@ -194,6 +196,7 @@ function hunt_take(int $userid, int $slot, int $took): int|string
         }
         $used = hunt_marks($case['used'], $hr['used']);
         unset($case['used']);
+        $db->exec("DELETE FROM `v4_hunts` WHERE `userid` = ? AND `state` <> 'on' AND `closed` < ?", [$userid, $now - 14 * 86400]);         // closed files are thrown out after a fortnight; the cards stay
         $id = $db->insert('v4_hunts', ['userid' => $userid, 'kind' => $o['kind'], 'level' => (int)$me['level'], 'pay' => $o['pay'], 'person' => (int)($o['old']['id'] ?? 0), 'opened' => $now, 'until' => $case['until'], 'data' => json_encode($case, JSON_THROW_ON_ERROR), 'play' => json_encode($play), 'board' => '{}']);
         if ($o['old'] !== null) {
             $db->exec("UPDATE `v4_hunt_people` SET `state` = 'hunted' WHERE `id` = ?", [(int)$o['old']['id']]);

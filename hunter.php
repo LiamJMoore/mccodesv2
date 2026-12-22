@@ -360,14 +360,14 @@ if ($view === 'case' && $file['state'] !== 'on') {
             continue;
         }
         $from = $file['data']['stops'][$i - 1];
-        echo '<li><h4>' . e(city_name($from['city'])) . ' to ' . e(city_name($s['city'])) . "</h4><p>The {$s['no']}, at " . date('H:i', $from['dep']) . ', in at ' . date('H:i', $s['arr']) . '. By day in ' . MCC_HUNT_PLACES[$s['day']] . ', after dark in ' . MCC_HUNT_PLACES[$s['night']] . '.</p><ul>';
+        echo '<li><h4>' . e(city_name($from['city'])) . ' to ' . e(city_name($s['city'])) . "</h4><p>The {$s['no']}, at " . date('H:i', $from['dep']) . ', in at ' . date('H:i', $s['arr']) . hunt_tidy('. By day in ' . MCC_HUNT_PLACES[$s['day']] . ', after dark in ' . MCC_HUNT_PLACES[$s['night']]) . '.</p><ul>';
         foreach ([...$s['leg'], ...$s['den']] as $l) {
             echo '<li><b>' . e($l['title']) . '.</b> ' . e(hunt_plain($l)) . '</li>';
         }
         echo '</ul></li>';
     }
     $line = array_column($file['data']['lines'], 1, 0)[$who['why']];
-    echo "</ol><p><b>What would have stopped " . hunt_say('{her}', $who) . ':</b> ' . e(MCC_HUNT_WHYS[$who['why']][0]) . ', and somebody saying ' . e(hunt_say($line, $who)) . ' The name to send in was ' . e($file['data']['friend']) . ".</p><p><a class='btn ghost' href='hunter.php'>The office</a></p>";
+    echo "</ol><p><b>What would have stopped " . hunt_say('{her}', $who) . ':</b> ' . e(MCC_HUNT_WHYS[$who['why']][0]) . ', and somebody saying <q>' . e(hunt_say($line, $who)) . '</q> The name to send in was ' . e($file['data']['friend']) . ".</p><p><a class='btn ghost' href='hunter.php'>The office</a></p>";
 }
 if ($view === 'case' && $file['state'] === 'on') {
     $w = hunt_where($file, $now);
