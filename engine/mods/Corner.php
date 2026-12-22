@@ -1327,7 +1327,7 @@ function corner_enter(int $userid, string $style, int &$bout = 0): ?string
     $why = null;
     $db->attempt(function () use ($db, $userid, $style, &$bout, &$why): bool {
         $me = $db->row('SELECT `u`.`username`, `u`.`level`, `u`.`energy`, `u`.`maxenergy`, `u`.`hp`, `u`.`maxhp`, `u`.`location`, `u`.`jail`, `u`.`hospital`, `s`.`strength`, `s`.`agility`, `s`.`guard`, `s`.`labour` FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? FOR UPDATE', [$userid]);
-        $night = array_values(array_filter(corner_ahead(1), fn (array $c): bool => $c['opens'] <= time() && $c['closes'] > time() + 900 && $c['city'] === (int)$me['location']))[0] ?? null;
+        $night = array_values(array_filter(corner_ahead(1), fn (array $c): bool => $c['opens'] <= time() && $c['closes'] > time() + 120 && $c['city'] === (int)$me['location']))[0] ?? null;
         $cost = max(1, (int)ceil((int)$me['maxenergy'] * MCC_CORNER_SELF['energy'] / 100));
         $row = $db->row("SELECT * FROM `v4_corner_fighters` WHERE `userid` = ? AND `state` = 'self' LIMIT 1", [$userid]);
         $why = match (true) {
