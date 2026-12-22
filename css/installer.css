@@ -6,7 +6,7 @@
 :root{color-scheme:dark;--bg:#0B0B0D;--card:#151518;--line:#3B3A3C;--ink:#F1EDE2;--mute:#A39E92;--acc:#E3B53A;--good:#4CC38A;--bad:#EF6A62;--warn:#F0A63C;--disp:"Big Shoulders","Arial Narrow",Impact,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",system-ui,sans-serif}
-header{display:flex;flex-direction:column;justify-content:space-between;min-height:290px;padding:22px max(20px,calc(50vw - 440px)) 26px;background:#0B0B0D url(../art.php?k=city&id=1&p=night) center bottom/auto 290px repeat-x;border-bottom:1px solid var(--line)}
+header{display:flex;flex-direction:column;justify-content:space-between;min-height:290px;padding:22px max(20px,calc(50vw - 420px)) 26px;background:#0B0B0D url(../art.php?k=city&id=1&p=night) center bottom/auto 290px repeat-x;border-bottom:1px solid var(--line)}
 h1{margin:0;font:900 clamp(48px,9vw,92px)/.9 var(--disp);text-shadow:0 2px 18px #000,0 0 40px #000;text-wrap:balance}
 h2{margin:0 0 4px;font:900 27px/1.1 var(--disp)}
 main{max-width:880px;margin:0 auto;padding:28px 20px 70px;overflow-wrap:break-word}
