@@ -401,7 +401,7 @@ def main():
 
         # ---- residents, by themselves
         clean()
-        k = int(php(f"for ($i = {was}; $i > 1; $i--) {{ if (rail_fate($i, false) !== null) {{ echo $i; break; }} }}"))
+        k = int(php(f"for ($i = {was - 1}; $i > 1; $i--) {{ if (rail_fate($i, false) !== null) {{ echo $i; break; }} }}"))
         sql(f"INSERT INTO v4_rail_trains (n, plan, result) VALUES ({k}, '', '')")
         due()
         p3.get("/train.php")
