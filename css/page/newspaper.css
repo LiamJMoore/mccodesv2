@@ -11,6 +11,7 @@
 .paper a:hover{background:#1B1812;color:#E9E2CF}
 .pp-lead{grid-row:span 2;font-size:17px;overflow-wrap:anywhere}
 .pp-lead div{max-width:62ch}
+.pp-crisis{grid-column:1/-1;margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--rule);font-size:18px}.page .pp-crisis h4{font-size:clamp(36px,6vw,64px);line-height:.95}.pp-crisis div{max-width:68ch}
 .pp-street,.pp-wanted{padding-left:28px;border-left:1px solid #9C927A}
 .pp-wanted{padding-top:22px}
 .pp-players{grid-column:1/-1;margin-top:22px;padding-top:14px;border-top:1px solid #9C927A}.pp-players ul{columns:2;column-gap:28px}.pp-players li{padding:4px 0;break-inside:avoid}.pp-players p{margin:8px 0 0}

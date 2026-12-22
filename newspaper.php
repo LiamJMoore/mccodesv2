@@ -10,6 +10,7 @@ $wire = wire_lines(7);
 $wanted = bounty_hitlist(3);
 $mugger = mugger_of_the_hour();
 echo "<article class='paper'><header><p><span>" . date('l, j F Y') . '</span><span>Price: whatever you can lift</span></p><h3>The MonoPaper</h3></header>';
+echo function_exists('crisis_paper') ? crisis_paper() : '';
 if ($paper !== '') {
     // the first line is the headline, if it is short enough to be one
     [$head, $rest] = explode("\n", $paper, 2) + [1 => ''];
