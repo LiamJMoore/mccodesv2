@@ -344,7 +344,7 @@ if ($tab === 'legends') {
         $l = $all[$k] ?? null;
         $state = $l === null ? '' : ($l['holder'] === $me ? 'You have it' : ($l['holder'] > 0 ? "With <a href='viewuser.php?u={$l['holder']}'>" . e((string)$l['username']) . '</a>' . ($l['claim'] ? '. A claim is on the table' : '') : ($l['piece'] > 0 ? 'Missing again' : 'Nobody living has seen it')));
         echo '<li>' . arms_draw(['shape' => $d['shape'], 'item' => 0], 132) . '<div><h4>' . e($d['name']) . '</h4><p>' . e($d['tale']) . "</p><p class='gives'>" . e($d['gives']) . "</p><p class='with'>{$state}.</p>"
-            . ($ready && $held === null && ($trail['legend'] ?? '') !== $k ? $form('follow', "<button class='ghost'>" . ($trail !== null && $trail['state'] !== 'held' ? 'Drop the other, and ask about this' : 'Ask about it') . '</button>', ['legend' => $k]) : '') . '</div></li>';
+            . ($ready && $held === null && ($trail['legend'] ?? '') !== $k ? $form('follow', "<button class='ghost'>" . ($trail !== null && $trail['state'] !== 'held' ? 'Ask about this instead' : 'Ask about it') . '</button>', ['legend' => $k]) : '') . '</div></li>';
     }
     echo '</ul>';
     $table = legend_table();

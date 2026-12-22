@@ -26,7 +26,7 @@
 .sockets{list-style:none;margin:0;padding:0;border-top:1px solid #35573F;background:#1A3326}
 .sockets>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:0 12px 0 0;border-bottom:1px solid #2B4A37}
 .sockets>li:last-child{border:0}.sockets>li>form{margin:8px 0}
-.sockets details{min-width:0}.sockets details[open]{grid-column:1/-1}
+.sockets details{min-width:0}.sockets details[open]{grid-column:1/-1}.sockets [open]+form{margin:0 0 12px 14px}
 .sockets summary{display:grid;grid-template-columns:20px 64px minmax(0,1fr);gap:0 8px;align-items:center;min-height:56px;padding:6px 0 6px 14px;cursor:pointer;list-style:none}
 .sockets summary::-webkit-details-marker{display:none}
 .sockets summary::before{content:"+";grid-row:1/3;font:900 24px/1 var(--disp);color:var(--acc)}.sockets [open]>summary::before{content:"\2013"}
@@ -82,11 +82,13 @@
 .notyet{display:flex;gap:10px;padding:14px;border-radius:var(--r2);background:var(--card2)}.notyet .ic{flex:none;color:var(--mute)}
 .trail,.table{padding:20px 22px;border-radius:4px;background:#EFE6D0;color:#241C12}
 .trail h4,.table h4{margin:0 0 12px;font-size:32px}.trail a:not(.btn),.table a{color:#6E3B12}
+.page .trail h4,.page .table h4,.trail p b,.table p b,.trail li>div>b,.trail legend,.table legend,.rules b,.lay span{color:#241C12}.page .trail .done b,.page .trail .later b{color:#6D6148}
+.lay b{color:inherit}
 .trail .bar{background:#CFC3A5;max-width:340px;margin:0 0 14px}.trail .bar>i{background:#7A2F27}
 .trail ol:not(.cards){list-style:none;margin:0;padding:0}.trail ol:not(.cards)>li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding:8px 0}
 .trail li>span:first-child{font:900 24px/1 var(--disp)}.trail li p{margin:2px 0 10px}.trail .done{color:#6D6148}.trail .done p{margin:0}.trail .on b{font-size:18px}.trail .later{color:#75694F}
 .count b{font:900 24px/1 var(--disp)!important}
-.fork{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fork form{margin:0}.fork button{display:grid;gap:4px;width:100%;height:100%;align-content:start;text-align:left;justify-items:start}.fork small{font-weight:400}
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fork form{margin:0}.fork button{display:grid;gap:4px;width:100%;height:100%;align-content:start;text-align:left;justify-items:start;justify-content:start}.fork small{font-weight:400}
 .rules summary{color:#6E3B12}.rules ul{padding-left:18px;margin:0 0 10px}
 .lay{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:640px;margin:10px 0 14px}
 .lay fieldset{min-width:0;margin:0;padding:0;border:0;display:grid;gap:5px}.lay legend{font:900 20px/1.2 var(--disp)}
@@ -95,7 +97,7 @@
 .lay b{font-size:14px}.lay input:checked+span{background:#241C12;border-color:#241C12;color:#F2CF6B}.lay input:focus-visible+span{outline:2px solid #7A2F27;outline-offset:2px}
 .cards{list-style:none;display:flex;gap:6px;margin:6px 0 12px;padding:0}
 .cards li{display:grid;justify-items:center;align-content:center;gap:4px;width:70px;height:78px;border-radius:5px;background:#E2D7BB;color:#241C12;font-size:12.5px;font-weight:600}
-.cards .won{background:#E3B53A}.cards .won::after{content:"wins"}.cards .lost{background:#8F8770}.cards li::after{content:"";font-weight:700}
+.cards .won{background:#E3B53A}.cards .won::after{content:"wins"}.cards .lost{background:#8F8770}.cards .lost::after{content:"loses"}
 .turned{list-style:none;margin:0;padding:0}.turned li{list-style:none}.turned>li{padding:12px 0;border-top:1px solid var(--line)}.turned>li>div{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:10px}.turned p{margin:0 0 6px}
 
 /* the wall */
@@ -112,7 +114,7 @@
   .papers{margin-top:18px}
 }
 @media (max-width:620px){
-  .shop-art{height:170px}
+  .shop-art{height:170px}.tabs{gap:0}.tabs a{padding:9px 8px;font-size:14.5px}
   .shop blockquote{position:static;transform:none;width:auto;border-radius:0}.shop blockquote::after{display:none}
   .lineup{grid-template-columns:repeat(4,minmax(0,1fr));padding:16px 6px 0;row-gap:12px}
   .eight li,.eight li:nth-child(even){grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:start}.eight li:nth-child(even) .thing{order:0}.eight .thing{width:72px;height:72px;padding:6px}

@@ -25,9 +25,9 @@ declare(strict_types=1);
  *     arms_past($piece, 'took', $who, $whom, 'words')     write a line in a piece's history
  *     arms_rain($city)                whether it is raining there
  *
- * MONEY goes one way, apart from the few dollars for showing Grist what she asks to see. An active player fights off 30 to
- * 40 points of condition a day: repairs are under 3% of a day at level 20 and about 8% at level 50. Parts are 1.5% to 3% of
- * what the thing cost, papers 3%.
+ * MONEY goes one way, apart from the few dollars for showing Grist what she asks to see. Somebody who fights off 35 points
+ * of condition a day (a guess) pays about 3.5% of an active day at level 20 and 6% at levels 50 and 100 to keep a weapon
+ * and a coat perfect, by the prices of the ready-made city and the days in tools/dev/economy.php.
  */
 const MCC_ARMS_MOST = 30;                  // pieces one player can keep papers for
 const MCC_ARMS_PAPERS = [30, 25];          // thousandths of its worth to have papers written, and the least it costs
@@ -99,10 +99,11 @@ function arms_class(string $shape, string $side): string
     return $of[$side][$shape] ?? ($side === 'weapon' ? 'club' : 'coat');
 }
 
-/** What a thing is worth, for every price here. */
+/** What a thing is worth, for every price here: what a shop asks, eased off above a million. */
 function arms_worth(array $item): int
 {
-    return max(100, (int)$item['itmbuyprice'], 2 * (int)$item['itmsellprice']);
+    $worth = max(100, (int)$item['itmbuyprice'], 2 * (int)$item['itmsellprice']);
+    return $worth <= 1000000 ? $worth : (int)round(1000000 * ($worth / 1000000) ** 0.7);      // the dearest things rise far faster than a day's money does
 }
 
 /** The word for a quality, and what is said of it. */
