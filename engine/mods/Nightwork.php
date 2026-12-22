@@ -14,10 +14,10 @@ declare(strict_types=1);
  * within the week, anybody who may share a household or a device with the client or the killer. A target is always told, at
  * least MCC_NW_NOTICE before anything can happen. What they stand to lose is MCC_NW_STAY minutes in hospital: no money.
  *
- * MONEY, in percent of an ordinary day at the level in question (phone_day()). The city's work pays 3, 4 or 5, up to a fifth
+ * MONEY, in percent of an ordinary day at the level in question (phone_day()). The city's work pays 2, 3 or 4, up to a fifth
  * more for a name with a reputation, and a name works once in MCC_NW_REST. By simulation (tools/dev/nightwork_sim.php) somebody who
- * plans gets 9 jobs in 10 done, 3.7% of a day; somebody who does not, half of them and 2%. Unmasking somebody pays 6 at most once in three days.
- * All in, about $270 a day at level 5 (who can only unmask), $4,900 at level 20 and $16,000 at level 50. A player's contract moves
+ * plans gets 9 jobs in 10 done, 2.8% of a day; somebody who does not, half of them and 1.5%. Unmasking somebody pays 4 at most once in three days.
+ * All in, about $180 a day at level 5 (who can only unmask), $3,500 at level 20 and $11,500 at level 50. A player's contract moves
  * money between players and burns 35 of every 115 paid in: a fee of 15 on top, and the broker's 20 out of the price.
  */
 const MCC_NW_LEVEL = 10;                   // to wear a name, to hire one, and to be a target
@@ -29,7 +29,7 @@ const MCC_NW_REST = 20 * 3600;             // between two jobs for one name
 const MCC_NW_NOTICE = 8 * 3600;            // from the first warning to the first moment anything can happen to a player
 const MCC_NW_OPEN = 12 * 3600;             // a player's contract nobody takes goes to a name that a resident wears
 const MCC_NW_UNTIL = 3 * 86400;            // a contract is over after this, done or not
-const MCC_NW_PAY = [3, 4, 5];              // percent of a day, for the three on the board
+const MCC_NW_PAY = [2, 3, 4];              // percent of a day, for the three on the board
 const MCC_NW_RANK_PAY = 5;                 // percent more for each rank
 const MCC_NW_PRICES = ['plain' => ['A quiet word', 4], 'firm' => ['A proper job', 7], 'loud' => ['Whoever it takes', 10]];      // percent of the target's day
 const MCC_NW_FEE = 15;                     // percent on top of the price, burned
