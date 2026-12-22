@@ -31,7 +31,7 @@ const MCC_RIG_NAMES = ['Tern', 'Gannet', 'Widow', 'Anchor', 'Lantern', 'Candle',
 /** What a new plot really is: barrels under it, pressure 1 to 5, stages to reach it; and what the harbour says. */
 function rig_plot_new(): array
 {
-    $size = random_int(1, 100) <= 17 ? random_int(0, 25000) : (int)max(40000, min(800000, 290000 * exp(0.52 * firm_swing())));
+    $size = random_int(1, 100) <= 17 ? random_int(0, 25000) : (int)max(40000, min(780000, 262000 * exp(0.52 * firm_swing())));
     $heard = $size * exp(0.55 * firm_swing());
     return ['size' => $size, 'pressure' => max(1, min(5, (int)round(2.6 + $size / 400000 + 0.8 * firm_swing()))), 'depth' => random_int(4, 6),
         'word' => $heard < 120000 ? 'poor' : ($heard < 330000 ? 'fair' : 'good')];
@@ -99,6 +99,21 @@ function rig_due(array &$f, int $now, string $sky, float $crew): array
     return [$notes, $wire];
 }
 
+/** rig_due() until nothing more is due: a drill told to keep going can finish several stages in a night. */
+function rig_due_all(array &$f, int $now, string $sky, float $crew): array
+{
+    $notes = $wire = [];
+    for ($i = 0; $i < 30; $i++) {
+        [$n, $w] = rig_due($f, $now, $sky, $crew);
+        if (!$n) {
+            break;
+        }
+        $notes = array_merge($notes, $n);
+        $wire = array_merge($wire, $w);
+    }
+    return [$notes, $wire];
+}
+
 /** Start the next stage. False if the till cannot pay for it. */
 function rig_drill(array &$f, int $i, string $pace, int $now): bool
 {
@@ -124,7 +139,7 @@ function rig_strike(array &$f, int $i, array &$notes, array &$wire): void
     }
     $w['s'] = 'flow';
     $f['st']['gushers'] = (int)($f['st']['gushers'] ?? 0);
-    if ($w['size'] >= 480000) {
+    if ($w['size'] >= 450000) {
         $burst = (int)($w['size'] * 0.03);
         $f['st']['stock']['oil'] = (int)($f['st']['stock']['oil'] ?? 0) + $burst;
         $w['left'] -= $burst;
@@ -133,7 +148,7 @@ function rig_strike(array &$f, int $i, array &$notes, array &$wire): void
         $notes[] = "{$w['name']} is a gusher. " . number_format($burst) . ' barrels came up before anybody could close the valve, and they caught most of it.';
         $wire[] = ['money', "brought in a gusher at {$w['name']}. {$f['name']} is black to the masthead"];
     } else {
-        $notes[] = "{$w['name']} struck oil. " . ($w['size'] > 260000 ? 'A good field.' : 'A modest field.');
+        $notes[] = "{$w['name']} struck oil. " . ($w['size'] > 230000 ? 'A good field.' : 'A modest field.');
         $wire[] = ['money', "struck oil at {$w['name']} for {$f['name']}"];
     }
 }

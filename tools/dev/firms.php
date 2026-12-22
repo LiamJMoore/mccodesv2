@@ -197,7 +197,7 @@ function sim_year(string $kind, string $who, int $size, int $days, float $rivals
             $out['quiet']++;
             $f['state'] = 'open';
         }
-        $price = firm_prices_next($price, []);
+        $price = firm_prices_next($price, [$kind => firm_crowd(1 + $rivals, 20)]);
         array_shift($news); $news[] = firm_throw_news();
         array_shift($sky); $sky[] = firm_throw_sky();
     }

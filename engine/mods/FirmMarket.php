@@ -10,7 +10,7 @@ const MCC_FIRM_SKY = ['clear' => 40, 'cloud' => 25, 'rain' => 20, 'fog' => 8, 's
 const MCC_FIRM_SKY_NAMES = ['clear' => 'Clear', 'cloud' => 'Overcast', 'rain' => 'Rain', 'fog' => 'Fog', 'storm' => 'Storm'];
 const MCC_FIRM_FORECAST = 3;               // days ahead that are already decided
 const MCC_FIRM_FORECAST_TRUE = 80;         // percent of forecasts that are right
-const MCC_FIRM_MARKET = [4, 10, 0.6];      // a market feeds this many companies of a kind, and one more for each so many active players; how sharply more than that bites
+const MCC_FIRM_MARKET = [6, 10, 0.35];      // a market feeds this many companies of a kind, and one more for each so many active players; how sharply more than that bites
 
 /** The day a moment falls in, as a number (days since 1970, by the server's calendar). */
 function firm_today(?int $now = null): int
@@ -89,23 +89,22 @@ function firm_days(int $from, int $to): array
     };
     $days = $read();
     $today = firm_today();
-    $ready = isset($days[$to]);
-    for ($d = max($from, $to - 1); $ready && $d <= min($to, $today); $d++) {
-        $ready = isset($days[$d]) && $days[$d]['price'] !== null;
-    }
-    if (!$ready) {
+    $last = min($to, $today);
+    if (!isset($days[$to]) || ($last >= $from && !isset($days[$last]['price']))) {
         firm_days_make($to);
         $days = $read();
     }
     return $days;
 }
 
-/** Fill in the shared days up to $to. One request does it; whoever else needs them waits for it. */
+/** Fill in the shared days up to $to. One request does it; whoever else needs them waits for it. Never call it inside a transaction. */
 function firm_days_make(int $to): void
 {
     global $db;
+    if ((int)$db->value("SELECT GET_LOCK('mcc_firm_day', 15)") !== 1) {
+        return;
+    }
     $db->transaction(function () use ($db, $to) {
-        $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_firm_day' FOR UPDATE");
         $today = min($to, firm_today());
         $last = $db->row("SELECT `day`, `prices` FROM `v4_firm_days` WHERE `prices` <> '' ORDER BY `day` DESC LIMIT 1");
         $from = $last === null ? $today - 30 : max((int)$last['day'] + 1, $today - 40);     // a new game gets a month of history, so the charts have something to say
@@ -126,6 +125,7 @@ function firm_days_make(int $to): void
             $db->run("INSERT IGNORE INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, 0, '')", [$d, firm_throw_sky(), firm_throw_news()]);
         }
     });
+    $db->value("SELECT RELEASE_LOCK('mcc_firm_day')");
 }
 
 /** What the forecast says about a day: usually the truth. The same wrong answer for everybody who asks. */

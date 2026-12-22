@@ -38,6 +38,11 @@ const MCC_PROGRESS = [
     'relics' => 'Relics found',
     'cases' => 'Cases cracked',
     'votes_cast' => 'Elections voted in',
+    'firms' => 'Companies opened',
+    'shifts' => 'Days worked in a company',
+    'firm_tens' => 'Weeks a company stood at ten',
+    'contracts' => 'Contracts settled',
+    'wells' => 'Wells that struck oil',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */

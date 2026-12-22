@@ -645,7 +645,7 @@ function firm_day_casino(array &$f, array &$r, array $env, float $worth, float $
 {
     $u = &$f['st']['units'];
     $each = $worth / count($u);
-    [$more, $wild] = ['low' => [0.92, 0.6], 'mid' => [1.0, 1.0], 'high' => [1.05, 1.5]][$f['st']['limit'] ?? 'mid'];
+    [$more, $wild] = ['low' => [0.92, 0.6], 'mid' => [1.0, 1.0], 'high' => [1.03, 1.5]][$f['st']['limit'] ?? 'mid'];
     $seen = [];
     $lost = 0;
     foreach ($u as $i => $m) {
