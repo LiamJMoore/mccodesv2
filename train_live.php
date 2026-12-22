@@ -18,6 +18,10 @@ if (empty($_SESSION['loggedin']) || $userid <= 0 || city_shut_page('train.php') 
     http_response_code(empty($_SESSION['loggedin']) ? 401 : 403);
     exit;
 }
+if ((int)$db->value('SELECT `fedjail` + `force_logout` FROM `users` WHERE `userid` = ?', [$userid], 1) > 0) {
+    http_response_code(403);               // staff have locked them up, or the account is gone: as header.php has it
+    exit;
+}
 $stale = !isset($_SESSION['csrf_train']) || $_SESSION['csrf_train']['issued'] <= time() - 600;
 $token = rail_token();
 session_write_close();                     // so that two tabs do not queue behind each other

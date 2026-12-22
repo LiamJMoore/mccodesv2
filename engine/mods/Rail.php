@@ -59,6 +59,8 @@ const MCC_RAIL_RESIDENTS = [65, 25];                 // percent of trains reside
 const MCC_RAIL_WALL = 432000;                        // five days on the wall of the station, once you have been named
 const MCC_RAIL_KNOWN = 5;                            // trains brought in, or robbed, until the railway does you a favour
 
+const MCC_RAIL_AGAIN = 300;                          // seconds until a train whose books would not close is tried again
+
 /** What a scout can do: name, what it tells, right this often in a hundred, only before it leaves. */
 const MCC_RAIL_LOOKS = [
     'yard' => ['Watch the loading', 'Which carriage the heavy thing went into', 60, true],
@@ -358,7 +360,58 @@ function rail_trains(array $ns, bool $lock = false): array
             $out[$c['train']]['bands'][$c['band']]['crew'][$c['userid']] = $c;
         }
     }
-    return $out;
+    return array_map('rail_succeed', $out);
+}
+
+/**
+ * A train as it stands when an account on it has been deleted: the next guard is captain, the next robber leads. With no guard left the
+ * company has its train back, and with no robber left the band is nobody's (rail_nobody()). What is over stays as it was.
+ */
+function rail_succeed(array $t): array
+{
+    if (!$t['done'] && $t['player'] > 0 && !isset($t['guards'][$t['player']])) {
+        $t['player'] = (int)array_key_first($t['guards']);
+        if ($t['player'] === 0) {
+            $t = ['gang' => 0, 'share' => 'none', 'word' => null, 'plan' => rail_company_plan($t['n'])] + $t;
+        }
+    }
+    foreach ($t['bands'] as $id => $b) {
+        if ($b['leader'] > 0 && !isset($b['crew'][$b['leader']]) && $b['crew'] && $b['state'] !== 'done') {
+            $t['bands'][$id]['leader'] = (int)array_key_first(array_filter($b['crew'], fn (array $c): bool => $c['there'] === 1) ?: $b['crew']);
+        }
+    }
+    return $t;
+}
+
+/** Whether a band of players has nobody left in it: every one of them has been deleted, or was not there when it came by. */
+function rail_nobody(array $b): bool
+{
+    return $b['leader'] > 0 && !array_filter($b['crew'], fn (array $c): bool => $c['there'] === 1);
+}
+
+/** Write down what rail_succeed() found, with the train held, and give back the place of a band that is nobody's. */
+function rail_settle(array $t): array
+{
+    global $db;
+    if ($t['done']) {
+        return $t;
+    }
+    if ($t['player'] !== (int)$t['row']['captain']) {
+        $db->exec('UPDATE `v4_rail_trains` SET `captain` = ?, `gang` = ?, `share` = ?, `plan` = ?, `word` = IF(? = 0, \'\', `word`) WHERE `n` = ?', [$t['player'], $t['gang'], $t['share'], $t['player'] > 0 ? json_encode($t['plan']) : '', $t['player'], $t['n']]);
+        $t['row']['captain'] = $t['player'];
+        if ($t['player'] > 0) {
+            event_add($t['player'], 'Your captain is gone. ' . e(ucfirst(rail_name($t))) . " is yours now. <a href='train.php?n={$t['n']}'>The orders</a>");
+        }
+    }
+    foreach ($t['bands'] as $id => $b) {
+        if ($b['leader'] > 0 && $b['state'] === 'plan' && !$b['crew']) {
+            $db->exec("UPDATE `v4_rail_bands` SET `state` = 'off', `spot` = NULL, `ended` = ? WHERE `id` = ?", [time(), $id]);
+            unset($t['bands'][$id]);
+        } elseif ($b['leader'] > 0 && $b['state'] !== 'done' && $b['crew']) {
+            $db->exec('UPDATE `v4_rail_bands` SET `leader` = ? WHERE `id` = ? AND `leader` <> ?', [$b['leader'], $id, $b['leader']]);
+        }
+    }
+    return $t;
 }
 
 function rail_unpack(?string $json): array
@@ -385,7 +438,7 @@ function rail_guards_name(array $t): string
     }
     $c = $t['guards'][$t['player']] ?? null;
     $n = count($t['guards']) - 1;
-    return $c === null ? 'Somebody' : "<a href='viewuser.php?u={$t['player']}'>" . e($c['username']) . '</a>' . ($n > 0 ? " and {$n} other" . ($n === 1 ? '' : 's') : '') . ($t['gang'] > 0 && $t['gang'] === $c['gang_now'] ? ', ' . $c['gangNAME'] : '');
+    return $c === null ? 'Somebody' : "<a href='viewuser.php?u={$t['player']}'>" . e($c['username']) . '</a>' . ($n > 0 ? " and {$n} other" . ($n === 1 ? '' : 's') : '') . ($t['gang'] > 0 && $t['gang'] === $c['gang_now'] && (string)$c['gangNAME'] !== '' ? ', ' . $c['gangNAME'] : '');
 }
 
 /** What to call a band in public, plain text: only those who were named, and residents, who always sign their work. */
@@ -416,7 +469,7 @@ function rail_locked(int $n, callable $work): ?string
     $db->attempt(function () use ($db, $n, $work, &$why): bool {
         $db->exec("INSERT IGNORE INTO `v4_rail_trains` (`n`, `plan`, `result`) VALUES (?, '', '')", [$n]);
         $db->value('SELECT 1 FROM `v4_rail_trains` WHERE `n` = ? FOR UPDATE', [$n]);
-        $why = $work(rail_trains([$n], true)[$n]);
+        $why = $work(rail_settle(rail_trains([$n], true)[$n]));
         return $why === null;
     });
     return $why;
@@ -653,7 +706,7 @@ function rail_band(int $userid, int $n, string $place, string $how, string $shar
         if ($share === 'gang' && (int)$u['gang'] === 0) {
             return 'You have no gang to share it with.';
         }
-        if (($why = rail_sides($u, rail_others($t, 'r'))) !== null) {
+        if (($why = rail_sides($u, [...rail_others($t, 'r'), ...rail_others($t, 'g')])) !== null) {        // and one gang, or one household, waits at one place, not at all four
             return $why;
         }
         if (!bar_spend($userid, 'brave', max(1, intdiv((int)$u['maxbrave'] * MCC_RAIL_BRAVE, 100)))) {
@@ -818,7 +871,7 @@ function rail_do(int $userid, int $n, int $band, int $beat, string $key): ?strin
 /** Whether there is nobody on a side to wait for: the computer has it, or nobody has said anything for two minutes running. */
 function rail_absent(array $t, array $b, string $side): bool
 {
-    return $side === 'r' ? $b['leader'] === 0 || $b['r_miss'] >= 2 : $t['player'] === 0 || $b['g_miss'] >= 2;
+    return $side === 'r' ? $b['leader'] === 0 || rail_nobody($b) || $b['r_miss'] >= 2 : $t['player'] === 0 || $b['g_miss'] >= 2;
 }
 
 /** A band's moment has come. $at is when that was, which may be some time ago if nobody was looking. */
@@ -826,7 +879,9 @@ function rail_begin(array &$t, array &$b, int $at): void
 {
     global $db, $set;
     $n = 5;                                                // a residents' crew
-    if ($b['leader'] > 0) {
+    if ($b['leader'] > 0 && !$b['crew']) {
+        $n = 0;
+    } elseif ($b['leader'] > 0) {
         $ids = array_keys($b['crew']);
         sort($ids);
         $in = implode(', ', array_fill(0, count($ids), '?'));
@@ -882,6 +937,14 @@ function rail_begin(array &$t, array &$b, int $at): void
 function rail_play(array &$t, array &$b, int $at): void
 {
     $s = $b['run'];
+    if (rail_nobody($b)) {                                 // the hired hands were theirs: they put it all back and go
+        $s = ['left' => $s['left'] + $s['bag'], 'bag' => 0, 'over' => 'away'] + $s;
+        $s['log'][] = ['b' => $s['beat'], 'w' => 'gone', 'c' => $s['at'], 'p' => 'Whoever stopped it is gone. What they had carried off is standing beside the track, and is carried back.'];
+        $b['run'] = $s;
+        $b['r_move'] = $b['g_move'] = '';
+        rail_store($t, $b, $at);
+        return;
+    }
     foreach (['r', 'g'] as $side) {
         if ($b["{$side}_move"] === '') {
             $b["{$side}_miss"] = min(9, $b["{$side}_miss"] + 1);
@@ -950,7 +1013,7 @@ function rail_run_ends(array &$t, array &$b, int $at): void
     }
     $b['named'] = $s['over'] === 'caught' ? 1 : $b['named'];
     $driver = $b['leader'];
-    if ($driver > 0 && $s['over'] === 'away' && $s['alarm'] && $s['bag'] > 0 && $b['r_miss'] < 2 && $b['crew'][$driver]['there']) {        // only somebody who is there can drive
+    if ($driver > 0 && $s['over'] === 'away' && $s['alarm'] && $s['bag'] > 0 && $b['r_miss'] < 2 && ($b['crew'][$driver]['there'] ?? 0) === 1) {        // only somebody who is there can drive
         if (heat_boon($driver, 'dot')) {
             $b['lose'] = 0;
         } elseif (chase_get($driver) === null && chase_start($driver, MCC_CHASE_FROM + (in_array('blow', array_column($s['moves'], 2), true) ? 1 : 0), 'were seen leaving ' . rail_name($t))) {
@@ -963,6 +1026,14 @@ function rail_run_ends(array &$t, array &$b, int $at): void
 function rail_chased(array &$t, array &$b, int $now): void
 {
     global $db;
+    if (rail_nobody($b)) {                                 // a car by the road, and nobody in it: the company has it all back
+        $t['left'] = min(100, $t['left'] + $b['run']['bag']);
+        $b['run'] = ['left' => $t['left'], 'bag' => 0] + $b['run'];
+        $db->exec('UPDATE `v4_rail_trains` SET `left_aboard` = ? WHERE `n` = ?', [$t['left'], $t['n']]);
+        $db->exec('UPDATE `v4_rail_bands` SET `run` = ? WHERE `id` = ?', [json_encode($b['run']), $b['id']]);
+        rail_count_out($t, $b, $now);
+        return;
+    }
     $c = $db->row('SELECT `state`, `touched` FROM `v4_chases` WHERE `id` = ?', [$b['chase']]);
     $state = $c === null ? 'scrape' : ($c['state'] === 'on' && (int)$c['touched'] <= $now - MCC_CHASE_WAIT - 300 ? 'scrape' : $c['state']);
     if ($state === 'on') {
@@ -1029,7 +1100,7 @@ function rail_count_out(array &$t, array &$b, int $at): void
     $t['bands'][$b['id']] = $b;
     // the paper, and whoever let something slip to it
     $where = $t['spots'][$b['place']]['name'];
-    $who = $b['leader'] === 0 ? ucfirst($b['name']) : ($b['named'] ? '' : 'Persons unknown');
+    $who = $b['leader'] === 0 ? ucfirst($b['name']) : ($b['named'] && isset($b['crew'][$b['leader']]) ? '' : 'Persons unknown');
     $what = ['wages' => 'the wages', 'bullion' => 'the gold', 'painting' => 'the painting', 'prisoner' => 'the prisoner'][$t['cargo']];
     $said = match (true) {
         $s['over'] === 'caught' => "tried to rob {$name} at {$where}, and did not get off it in time",
@@ -1037,8 +1108,8 @@ function rail_count_out(array &$t, array &$b, int $at): void
         $home > 0 => "stopped {$name} at {$where} and got away with some of {$what}",
         default => "stopped {$name} at {$where} and went home with nothing",
     };
-    wire_post('heist', $who === '' ? $b['leader'] : 0, trim("{$who} {$said}"), $t['to']);
-    if ($home > 0 && $t['cargo'] === 'prisoner' && $b['leader'] > 0) {
+    wire_post('heist', $who === '' && isset($b['crew'][$b['leader']]) ? $b['leader'] : 0, trim("{$who} {$said}"), $t['to']);
+    if ($home > 0 && $t['cargo'] === 'prisoner' && isset($b['crew'][$b['leader']])) {
         phone_say($b['leader'], 'dot', ['Somebody rang and would not give a name. They said the night air agreed with them, and that you would know.', 'A postcard came for you, by way of me. It says: "Third class. Never again. Thank you."'][$b['id'] % 2], $at + 2 * 86400);
     }
 }
@@ -1115,16 +1186,24 @@ function rail_tick(?int $now = null): bool
     if ($now >= $t['dep'] && $now < $t['spots'][array_key_last($t['spots'])]['at'] && !in_array($n, $open, true) && rail_fate($n, false) !== null && $db->value('SELECT 1 FROM `v4_rail_trains` WHERE `n` = ?', [$n]) === null) {
         $open[] = $n;                                      // a train nobody has touched, that somebody is about to
     }
+    $later = [];
     foreach ($open as $k) {
-        rail_locked($k, function (array $t) use ($now): ?string {
+        $wait = rail_quietly($k, fn (): ?string => rail_locked($k, function (array $t) use ($now): ?string {
             rail_catch_up($t, $now);
             return null;
-        });
+        }));
+        if ($wait > 0) {
+            $later[$k] = $now + $wait;
+        }
     }
     random_int(1, 20) > 1 || $db->exec("DELETE FROM `v4_rail_bands` WHERE `state` = 'off' AND `ended` < ? LIMIT 50", [$now - 7 * 86400]);
     $next = [$now + 3600, $now < $t['dep'] ? $t['dep'] : rail_times($n + 1)['dep']];
     foreach (rail_trains(array_map('intval', array_column($db->all("SELECT `n` FROM `v4_rail_trains` WHERE `state` = 'open' ORDER BY `n` LIMIT 20"), 'n'))) as $t) {
-        $next[] = $t['row']['fate'] ? $t['arr'] + $t['late'] : $t['dep'];
+        if (isset($later[$t['n']])) {
+            $next[] = $later[$t['n']];                     // it would not go: the others do not wait for it
+            continue;
+        }
+        $next[] = $t['row']['fate'] ? max($t['arr'] + $t['late'], in_array('away', array_column($t['bands'], 'state'), true) ? $now + 60 : 0) : $t['dep'];
         foreach ($t['bands'] as $b) {
             $next[] = ['plan' => $b['starts'], 'run' => $b['due'], 'away' => $now + 60][$b['state']] ?? $now + 3600;
         }
@@ -1134,6 +1213,25 @@ function rail_tick(?int $now = null): bool
     rail_touch();
     $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $db->num_queries - $asked;     // the railway's work, not the page's (header.php)
     return true;
+}
+
+/** Do the railway's work on one train without its trouble becoming the page's or another train's. Returns the seconds to leave it alone: 0 when all went well. */
+function rail_quietly(int $n, callable $do): int
+{
+    $was = $GLOBALS['mcc_db_throw'] ?? false;
+    $GLOBALS['mcc_db_throw'] = true;                       // a statement refused is thrown here, not made into an error page
+    try {
+        $do();
+        return 0;
+    } catch (Throwable $e) {
+        if (str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213')) {
+            return 2;                                      // somebody else had hold of it. That is ordinary
+        }
+        error_log("The Night Mail, train {$n}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        return MCC_RAIL_AGAIN;
+    } finally {
+        $GLOBALS['mcc_db_throw'] = $was;
+    }
 }
 
 /** One train, brought up to $now: whoever goes for it, each band's moment, each minute of a robbery, the chase, and the end of the line. */
