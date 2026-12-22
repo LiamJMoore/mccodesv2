@@ -277,7 +277,7 @@ $title = $mine ? ($home['name'] !== '' ? e($home['name']) : 'Your rooms') : ($sh
 $tab = fn (string $k, string $t): string => "<a href='loft.php" . ($k === 'room' ? '' : "?see={$k}") . "' data-in" . ($see === $k ? " class='on' aria-current='page'" : '') . ">{$t}</a>";
 echo "<div class='loft'><h3>{$title}</h3>";
 $mark = $home['votes'] > 0 ? number_format($home['stars'] / $home['votes'], 1) . ' out of five, from ' . number_format($home['votes']) . ($home['votes'] === 1 ? ' visitor' : ' visitors') : '';
-echo "<p class='lede'>" . ($mine ? $shape['name'] . ", {$shape['up']} metres over {$city}." : ($show !== '' ? souls_e(souls_person($show)['name']) . ', ' . souls_e(lcfirst(souls_person($show)['trade'])) . ". {$shape['name']}, {$city}." : ($resident !== null ? 'A resident of ' . $city . ", played by the game. {$shape['name']}." : "<a href='viewuser.php?u={$whose}'>" . e($u['username']) . "</a>. {$shape['name']}, {$city}.")))
+echo "<p class='lede'>" . ($mine ? $shape['name'] . ", {$shape['up']} metres over {$city}." : ($show !== '' ? souls_e(souls_person($show)['name']) . '. ' . souls_e(souls_person($show)['trade']) . ". {$shape['name']}, {$city}." : ($resident !== null ? 'A resident of ' . $city . ", played by the game. {$shape['name']}." : "<a href='viewuser.php?u={$whose}'>" . e($u['username']) . "</a>. {$shape['name']}, {$city}.")))
     . ($mark !== '' ? " {$mark}." : '') . '</p>';
 echo "<nav class='tabs' aria-label='Homes'>" . $tab('room', 'The room') . $tab('book', 'Furniture') . $tab('things', 'What you have' . ($mine && $boxed ? ' <small>' . count($boxed) . ' in boxes</small>' : '')) . $tab('address', 'Address') . $tab('people', 'People') . $tab('evening', 'Evenings') . $tab('homes', 'Homes to look at') . '</nav>' . $said;
 
