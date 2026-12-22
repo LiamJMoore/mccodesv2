@@ -67,6 +67,7 @@ echo ui_group('Rewards', [
 ]);
 echo ui_group('Money', [
     ui_link('trade.php', 'crate', 'Trading Post'),
+    ui_link('island.php', 'anchor', 'Private Island'),
     ui_link('stocks.php', 'chart', 'Stock Market'),
     ui_link('invest.php', 'vault', 'Investment Bank'),
     ui_if('still.php', fn () => ui_link('still.php', 'barrel', 'The Still')),

@@ -1225,7 +1225,7 @@ def trading(srv):
     s.login("player1", "playerpass1")
     _, _, body = s.get("/trade.php")
     good = re.search(r"name='do' value='buy' /><input type='hidden' name='good' value='(\w+)'", body).group(1)
-    check(body.count("name='do' value='buy'") == 3 and "What the other cities make" in body, "the trading post lists the three goods made here")
+    check(len(re.findall("class='good[ ']", body)) == 5 and "What the other cities make" in body, "the trading post lists everything made here: three staples, a lot and contraband")
     out = many(srv, "player1", "playerpass1", 8, "/trade.php", {"do": "buy", "good": good, "qty": "6"}, token_path="/trade.php")
     carried = one("SELECT COALESCE(SUM(qty), 0) FROM v3_trade_cargo WHERE userid = 2")
     check(sum("<b>Bought 6.</b>" in x for x in out) == 1 and carried == "6", "eight logins buying 6 at once with room for 11: one lot fits, so one lot is bought", carried)

@@ -41,7 +41,7 @@ foreach ($sheet as $title => $stats) {
             continue;
         }
         $rank = $ranks[$stat] ?? null;
-        echo '<li' . ($totals[$stat] === 0 ? " class='nil'" : '') . '><span>' . e(MCC_PROGRESS[$stat]) . '</span><b>' . (in_array($stat, ['crime_money', 'heist_money', 'trade_profit'], true) ? money_formatter($totals[$stat]) : number_format($totals[$stat]))
+        echo '<li' . ($totals[$stat] === 0 ? " class='nil'" : '') . '><span>' . e(MCC_PROGRESS[$stat]) . '</span><b>' . (in_array($stat, ['crime_money', 'heist_money', 'trade_profit', 'run_profit'], true) ? money_formatter($totals[$stat]) : number_format($totals[$stat]))
             . '</b><small' . ($rank !== null && $rank <= 3 ? " class='high'" : '') . '>' . ($rank === null ? '' : '#' . number_format($rank)) . '</small></li>';
     }
     echo '</ul></section>';

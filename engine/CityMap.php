@@ -74,14 +74,15 @@ function city_places(array $ir): array
     $cyber = (int)$ir['location'] === 5;                                     // two places are only in the fifth city
     $out = [
         'docks' => ['The Docks', [
-            'trade.php' => ['crate', 'Trading Post', 'Buy local goods, sell them in another city.', 'crane'],
-            'vehicles.php' => ['key', 'Garage', 'Your own vehicle: no ticket, quicker journeys.', 'garage'],
-            'monorail.php' => ['plane', 'Travel Agency', 'Take the monorail to another city.', 'station'],
+            'trade.php' => ['crate', 'Trading Post', 'Buy here, fly, sell there. Lots by the hour.', 'crane'],
+            'vehicles.php' => ['key', 'Garage and Hangar', 'Your own car or plane: no ticket, quicker journeys.', 'garage'],
+            'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
             'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
             'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
             'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
             'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
+            'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
         ]],
         'downtown' => ['Downtown', [
             'bank.php' => ['bank', 'City Bank', 'Keep your money safe from muggers.', 'bank'],

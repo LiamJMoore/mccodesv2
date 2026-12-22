@@ -40,6 +40,8 @@ staff_records('staff_cities.php', in_str('action', 20, '', $_GET), [
         $db->run('UPDATE `shops` SET `shopLOCATION` = 1 WHERE `shopLOCATION` = ?', [$city]);
         $db->run('DELETE FROM `v3_turf` WHERE `city` = ?', [$city]);
         $db->run('DELETE FROM `v3_trade_stock` WHERE `city` = ?', [$city]);
+        $db->run('DELETE FROM `v4_trade_glut` WHERE `city` = ?', [$city]);
+        $db->run('DELETE FROM `v4_trade_lots` WHERE `city` = ?', [$city]);
         return null;
     },
 ]);

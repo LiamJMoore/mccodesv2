@@ -202,15 +202,16 @@ if ($MCC_BOOT === 'player' && $mcc_loan) {
 if ($MCC_BOOT === 'player') {
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
-$MCC_TRIP = null;
+$MCC_TRIP = $MCC_ISLE = null;
 if ($MCC_BOOT === 'player') {
-    $MCC_TRIP = travel_of($userid, 0);                   // whatever journey there is, finished or not
-    if ($MCC_TRIP !== null) {
-        $MCC_TRIP['left'] = $MCC_TRIP['arrives'] - time();
-        if ($MCC_TRIP['left'] <= 0) {
-            $ir['location'] = travel_arrive($userid) ?? $MCC_TRIP['dest'];
-            $MCC_TRIP = null;
-        }
+    [$MCC_TRIP, $MCC_ISLE] = travel_state($userid);      // whatever journey there is, finished or not; and whether they are on their island
+    if ($MCC_TRIP !== null && $MCC_TRIP['left'] <= 0) {
+        travel_arrive($userid);
+        [$MCC_TRIP, $MCC_ISLE] = travel_state($userid);
+        $mcc_now = $db->row('SELECT `location`, `money` FROM `users` WHERE `userid` = ?', [$userid]);       // customs may have been waiting
+        $ir['location'] = (int)$mcc_now['location'];
+        $ir['money'] = (int)$mcc_now['money'];
+        unset($mcc_now);
     }
 }
 $h = new headers();
@@ -245,4 +246,12 @@ if ($MCC_TRIP !== null && !in_array(basename((string)$_SERVER['SCRIPT_NAME']), M
     }
     page_stop('On the road', 'You are on your way to <b>' . e($MCC_TRIP['cityname']) . "</b> and arrive in <time data-left='{$MCC_TRIP['left']}' data-reload>" . travel_clock($MCC_TRIP['left'])
         . '</time>. This will have to wait until you get there.', 'plane', 'monorail.php', 'Your journey');
+}
+// on their own island: those pages, and what is there
+if ($MCC_ISLE !== null && !in_array(basename((string)$_SERVER['SCRIPT_NAME']), array_merge(MCC_TRAVEL_PAGES, MCC_ISLAND_PAGES), true)) {
+    if (isset($nohdr) && $nohdr) {
+        http_response_code(409);
+        exit('You are on your island.');
+    }
+    page_stop('That is back in the city', 'You are on <b>' . e($MCC_ISLE['name']) . '</b>, and nobody here can help you with it.', 'anchor', 'island.php', 'Your island');
 }

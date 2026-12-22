@@ -10,6 +10,7 @@ $page = max(1, in_int('p', 1, $_GET));
 $lines = ledger_lines(['userid' => $userid, 'wallet' => $wallet], 51, ($page - 1) * 50);
 $more = count($lines) > 50;
 $names = ['money' => 'Cash', 'crystals' => 'Crystals', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
+$where = $names + ['vault' => 'Island vault'];
 $me = my_money((int)$userid);
 $write = fn (string $w, int $n): string => $w === 'crystals' ? number_format(abs($n)) . ' crystals' : money_formatter(abs($n));
 
@@ -58,7 +59,7 @@ foreach (array_slice($lines, 0, 50) as $l) {
         $day = $now;
         echo "<tr class='day'><th colspan='4'>" . ($day === date('Y-m-d') ? 'Today' : ($day === date('Y-m-d', time() - 86400) ? 'Yesterday' : date('l j F', (int)$l['at']))) . '</th></tr>';
     }
-    echo '<tr><td>' . date('H:i', (int)$l['at']) . '</td><td>' . e(ledger_label($l['page'], $l['note'])) . '</td><td>' . $names[$l['wallet']] . '</td><td>'
+    echo '<tr><td>' . date('H:i', (int)$l['at']) . '</td><td>' . e(ledger_label($l['page'], $l['note'])) . '</td><td>' . $where[$l['wallet']] . '</td><td>'
         . ($d > 0 ? "<span class='amt-in'>+ {$write($l['wallet'], $d)}</span>" : "<span class='amt-out'>&minus; {$write($l['wallet'], $d)}</span>") . '</td></tr>';
 }
 if (!$lines) {

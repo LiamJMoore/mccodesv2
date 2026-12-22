@@ -69,6 +69,8 @@ const MCC_ICONS = [
     'hall' => 'M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',
     'phone' => 'M4 9c0-6 16-6 16 0v2h-4V8.500c-2-1-6-1-8 0V11H4zM8 12h8l3 7H5zM12 14a1.500 1.500 0 100 3 1.500 1.500 0 000-3z',
     'lamp' => 'M9 21h6M12 21V9M8 9h8l-1.500-5h-5zM12 4V2',
+    'leaf' => 'M6 18C4 9 11 4 20 4c0 9-4 16-13 14M4 21c1-5 4-8 9-10',
+    'anchor' => 'M12 4a2 2 0 100 4 2 2 0 000-4zM12 8v12M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6',
     'key' => 'M14 10a4 4 0 10-3.5 4L4 20v-3h3v-3h3l.5-.5',
 ];
 
@@ -145,6 +147,10 @@ function ui_js(): string
 /** The skyline across the top of every page: the city the player is in, by the time of day. */
 function ui_scene(array $ir): string
 {
+    $isle = $GLOBALS['MCC_ISLE'] ?? null;                            // on their own island, the view from its beach
+    if ($isle !== null) {
+        return "<div class='scene' style=\"background-image:url('" . island_beach_url($isle['seed']) . "')\"><p class='scene-where'>" . e($isle['name']) . '<small>Your island</small></p></div>';
+    }
     $city = city_name((int)$ir['location']);
     $note = '';
     foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city
