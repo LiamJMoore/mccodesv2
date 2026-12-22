@@ -189,13 +189,13 @@ function crisis_alone(callable $work): mixed
 {
     global $db;
     $name = 'mcc_crisis_' . $db->value('SELECT DATABASE()');
-    if ((int)$db->value('SELECT GET_LOCK(?, 5)', [$name]) !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)), 5)", [$name]) !== 1) {
         return null;
     }
     try {
         return $work();
     } finally {
-        $db->run('SELECT RELEASE_LOCK(?)', [$name]);
+        $db->run("SELECT RELEASE_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)))", [$name]);
     }
 }
 
