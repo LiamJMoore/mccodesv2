@@ -8,7 +8,7 @@
  */
 return [
     'someone' => ['a man with a pie', 'the timekeeper\'s wife', 'a docker on somebody else\'s shoulders', 'a priest who had told people he was elsewhere', 'an old woman in a fur', 'the boy selling peanuts', 'a bookmaker with two pencils', 'a sailor', 'the whole of row C',
-        'a dentist, taking an interest', 'somebody\'s mother', 'a man asleep since the second bout', 'two nuns', 'a tram conductor in uniform', 'the hatcheck girl', 'a very small man with a very large voice', 'a judge, the other kind', 'an ex-fighter in a good coat', 'the pianist from upstairs', 'an undertaker who came every week'],
+        'a dentist with an interest', 'somebody\'s mother', 'a man asleep since the second bout', 'two nuns', 'a tram conductor in uniform', 'the hatcheck girl', 'a very small man with a very large voice', 'a judge, the other kind', 'an ex-fighter in a good coat', 'the pianist from upstairs', 'an undertaker who came every week'],
 
     // ---- how a round began, by what the corner had asked for
     'open.box' => ['{A} came out on [the toes|the balls of the feet] and put a jab where {B} had been hoping to stand.', '{A} circled left, away from the good hand, like somebody walking round a wet dog.', 'The jab went out first, and {A} followed it only as far as was sensible.', '{A} used all of the ring and most of the ropes.', '{A} kept {b\'s} chest on the end of a long left arm.', 'You could have drawn the round with a compass: {A} on the outside, {B} in the middle, turning.', '{A} touched gloves and then touched nearly everything else.'],

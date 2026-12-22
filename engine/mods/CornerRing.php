@@ -38,7 +38,17 @@ const MCC_RING_EDGE = [
 ];
 const MCC_RING_EDGE_POINTS = 4.0;          // what one step of the above is worth, on the scale the qualities are on
 const MCC_RING_NOISE = 13;                 // and luck, on the same scale: about two exchanges in three fall within this
-/** fits: points for each plan. leans: how often it is what they do when nobody tells them otherwise. */
+/**
+ * fits: points for each plan. leans: how often it is what they do when nobody tells them otherwise.
+ *
+ * Wins in a hundred for the row, equals of class 50 over eight rounds, from tools/dev/corner_sim.php --n=400 (give or take three):
+ *             boxer  swarmer  slugger  counter  mauler
+ *   boxer        50       40       70       55      35
+ *   swarmer      57       49       35       36      45
+ *   slugger      32       67       46       26      60
+ *   counter      46       68       74       51      39
+ *   mauler       65       51       42       64      46
+ */
 const MCC_RING_STYLES = [
     'boxer' => ['name' => 'Boxer', 'line' => 'Fast hands and somewhere else to be.', 'fits' => ['box' => 6, 'counter' => 3, 'press' => -4, 'bomb' => -5], 'leans' => ['box' => 9, 'counter' => 3, 'body' => 1, 'press' => 1, 'hold' => 1]],
     'swarmer' => ['name' => 'Swarmer', 'line' => 'Comes forward. Has no other direction.', 'fits' => ['press' => 7, 'body' => 3, 'counter' => -5, 'box' => -3], 'leans' => ['press' => 9, 'body' => 4, 'bomb' => 2]],

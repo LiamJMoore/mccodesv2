@@ -319,7 +319,7 @@ if ($bid > 0 && ($b = corner_bout($bid)) !== null) {
         echo $b['purse'] > 0 && $me !== '' ? "<dl class='facts'><div><dt>if you win</dt><dd>" . money_formatter($me === 'a' ? $b['purse'] : $b['b_purse']) . '</dd></div><div><dt>if you lose</dt><dd>' . money_formatter(intdiv(($me === 'a' ? $b['purse'] : $b['b_purse']) * MCC_CORNER_LOSER, 100)) . '</dd></div></dl>' : '';
         if ($b['state'] === 'booked' && $b['b_user'] === 0 && in_array($b['a_user'], [0, $uid], true) && corner_no_bet($b, $uid, $b['a']) === null) {
             $ticket = $db->row('SELECT * FROM `v4_corner_bets` WHERE `userid` = ? AND `bout` = ?', [$uid, $bid]);
-            $cap = corner_units($level, MCC_CORNER_BET['cap']);
+            $cap = corner_units($level, MCC_CORNER_BET[$b['a_user'] === $uid ? 'own' : 'cap']);
             if ($ticket !== null) {
                 echo '<p>You have ' . money_formatter((int)$ticket['stake']) . ' on ' . $call((int)$ticket['fighter'] === $b['a'] ? 'a' : 'b') . ', to come back as ' . money_formatter(intdiv((int)$ticket['stake'] * (int)$ticket['pays'], 100)) . '.</p>';
             } else {

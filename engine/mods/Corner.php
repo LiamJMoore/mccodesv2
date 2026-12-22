@@ -25,7 +25,9 @@ const MCC_CORNER_PLACES = [2 => 2, 4 => 3, 6 => 4];         // rooms in the play
  * Units for a win, by rounds, and the percent of it for a loss.
  * Simulated with --life, for a manager with every place filled (2, 3 and 4), a fight whenever somebody is fit, even matches and two reads in
  * three right: about $920 a day at level 5, $5,600 at level 20 and $22,800 at level 50. Beside the active day in
- * tools/dev/economy.php that is 7%, 6% and 4%. Belts, grudges, tickets, fixes and callers are not in it.
+ * tools/dev/economy.php that is 7%, 6% and 4%. Belts, grudges, tickets, fixes and callers are not in it. Sixty days played through the real
+ * functions, with four fighters, callers, belts and some fixes, came to $1,300, $5,900 and $17,200. The undercard and a ticket on your own
+ * would add about two and a half units a day between them: that part is reckoned, not simulated.
  */
 const MCC_CORNER_PURSE = [4 => 5.0, 6 => 7.0, 8 => 9.0, 10 => 12.0, 12 => 15.0];
 const MCC_CORNER_LOSER = 40;
@@ -49,7 +51,11 @@ const MCC_CORNER_PADS = [10, 26];          // percent of the energy bar to hold 
 const MCC_CORNER_SUPPER = 0.5;             // units
 const MCC_CORNER_BOIL = 3;                 // pounds that can be sweated off on the day. Any more, and they have missed the weight
 const MCC_CORNER_MISSED = 20;              // percent off the purse for that
-const MCC_CORNER_BET = ['cap' => 2.0, 'day' => 3, 'house' => 7, 'most' => 800];     // units on one bout, bets in a day, the house's percent, and the longest price
+/**
+ * The house: units on one bout, on your own fighter, bets in a day, the house's percent, and the longest price. The price does not know
+ * who is in the corner. Somebody who reads it well beats the price on their own fighter, so that ticket is the smaller one.
+ */
+const MCC_CORNER_BET = ['cap' => 2.0, 'own' => 1.0, 'day' => 3, 'house' => 7, 'most' => 800];
 const MCC_CORNER_FIX = ['level' => 4, 'chance' => 14, 'cards' => 32, 'pays' => 1.9];  // from which level, how often in a hundred, the same for somebody who plays cards, and times the purse
 const MCC_CORNER_READ = [66, 82];          // how often in a hundred the trainer reads the other corner right: the one who comes with the place, and the best there is
 const MCC_CORNER_HURT = ['hand' => ['A bad hand', 4], 'eye' => ['A stitched eye', 3], 'ribs' => ['Cracked ribs', 5]];
@@ -828,7 +834,7 @@ function corner_bet(int $userid, int $id, int $on, int $stake, int &$pays = 0): 
     $db->attempt(function () use ($db, $userid, $id, $on, $stake, &$pays, &$why): bool {
         $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $b = $db->row('SELECT * FROM `v4_corner_bouts` WHERE `id` = ? FOR UPDATE', [$id]);
-        $cap = corner_units($level, MCC_CORNER_BET['cap']);
+        $cap = corner_units($level, MCC_CORNER_BET[$b !== null && (int)$b['a_user'] === $userid ? 'own' : 'cap']);
         $mine = $db->row('SELECT COUNT(*) AS `n`, SUM(`bout` = ?) AS `this` FROM `v4_corner_bets` WHERE `userid` = ? AND `at` >= ?', [$id, $userid, time() - 86400]);
         $why = $b === null ? 'There is no such bout.' : corner_no_bet($b, $userid, $on) ?? match (true) {
             $stake < 10 || $stake > $cap => 'The house takes from $10 to ' . money_formatter($cap) . ' of yours on one bout.',
@@ -1043,7 +1049,7 @@ function corner_finish(array $b, array $d, array $log, bool $there): array
         $y = $x === 'a' ? 'b' : 'a';
         $won = $win === $x;
         $lost = $win === $y;
-        $f['booked'] = 0;
+        $f['booked'] = $f['state'] === 'self' ? (int)$f['booked'] : 0;     // a player keeps the date: once a night
         $f['won'] += $won ? 1 : 0;
         $f['lost'] += $lost ? 1 : 0;
         $f['drawn'] += $win === '' ? 1 : 0;
@@ -1112,6 +1118,9 @@ function corner_finish(array $b, array $d, array $log, bool $there): array
         if (($d['late'][$x] ?? 0) > 0) {
             $u['notes'][] = "Came in {$d['late'][$x]} pounds over what could be sweated off, and was fined " . money_formatter(intdiv($pay * MCC_CORNER_MISSED, 100)) . '.';
             $pay -= intdiv($pay * MCC_CORNER_MISSED, 100);
+        }
+        if ($b['belt'] !== '' && $won && $after['belt'] === '') {
+            $u['notes'][] = 'You cannot win a belt over the weight. It stayed where it was.';
         }
         $honour = $won ? 1 : 0;
         $mob = 0;

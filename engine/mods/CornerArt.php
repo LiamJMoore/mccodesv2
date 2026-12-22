@@ -177,6 +177,9 @@ function corner_ring(array $a, array $b, array $silks, int $seed, string $tier, 
     }
     // the front row, close enough to touch
     for ($x = 30; $x < 1000; $x += 96) {
+        if ($sign !== '' && abs($x - 500) < 40 + 7 * strlen($sign)) {
+            continue;                                     // nobody sits in front of the name
+        }
         $o .= "<g class='hc h" . $r(1, 4) . "' transform='translate(" . ($x + $r(-14, 14)) . " 458)'><g>" . corner_onlooker($r(0, 9), 1.5, '#08080A') . '</g></g>';
     }
     return $o . '</svg>';
