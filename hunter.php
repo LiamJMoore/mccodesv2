@@ -170,7 +170,7 @@ function hunter_notebook(array $h, array $w, int $here, int $now): string
         foreach (['day' => 'Day', 'night' => 'Night'] as $k => $label) {
             $key = "d{$w['i']}-{$k}-{$p}";
             $never = $k === 'night' && !in_array($p, MCC_HUNT_VICES[$vice][1], true);
-            $o .= "<span class='cell" . ($never ? ' never' : (isset($out[$key]) ? ' struck' : '')) . "'><em>{$label}</em>" . ($never ? "<small>never: it is " . MCC_HUNT_VICES[$vice][0] . '</small>' : $strike($key, MCC_HUNT_PLACES[$p] . ($k === 'day' ? ' by day' : ' by night'))) . '</span>';
+            $o .= "<span class='cell" . ($never ? ' never' : (isset($out[$key]) ? ' struck' : '')) . "'><em>{$label}</em>" . ($never ? '<small>never</small>' : $strike($key, MCC_HUNT_PLACES[$p] . ($k === 'day' ? ' by day' : ' by night'))) . '</span>';
         }
         $o .= '</li>';
     }
@@ -238,7 +238,7 @@ function hunter_meeting(array $h, array $hr, int $id, string $token): string
     }
     $room = meet_room($id, $h['pay'], $hr['works']);
     $fares = MCC_HUNT_FARE * $h['play']['known'];
-    $choice = fn (string $how, string $title, string $text, string $button, string $class): string => "<li><h5>{$title}</h5><p>" . hunt_say($text, $who) . '</p>' . $form('decide', "<button class='{$class}'>{$button}</button>", ['how' => $how]) . '</li>';
+    $choice = fn (string $how, string $title, string $text, string $button, string $class): string => '<li><h5>' . hunt_say($title, $who) . '</h5><p>' . hunt_say($text, $who) . '</p>' . $form('decide', "<button class='{$class}'>{$button}</button>", ['how' => $how]) . '</li>';
     return $o . "<div class='table'>" . hunt_bust($d['now'], $who['face'], $who['sex'], 'room') . "<section class='happens'><h4 tabindex='-1' data-now>It is up to you</h4><p>" . e(hunt_say('{She} sits with {hers} hands where you can see them. ' . $who['crime'][3] . ' Nobody else knows that you are here.', $who)) . "</p></section></div><ul class='choices'>"
         . $choice('brought', 'Bring {her} in', money_formatter($h['pay']) . ($fares > 0 ? ', your fares of ' . money_formatter($fares) : '') . ', ' . (MCC_HUNT_CRYSTALS[$h['kind']] ? MCC_HUNT_CRYSTALS[$h['kind']] . ' crystals, ' : '') . 'experience, and ' . MCC_HUNT_STAND[$h['kind']] . ' standing with the agency. {She} will be out one day, and will remember.', 'Bring them in', '')
         . $choice('let', 'Let {her} go, for a price', money_formatter(intdiv($h['pay'] * MCC_HUNT_PRICE, 100)) . ', now, out of the lining of a coat. It costs you ' . MCC_HUNT_FALL['let'] . ' standing and some heat, and one day somebody may tell the agency.', 'Look at the pigeons', 'ghost')
@@ -431,7 +431,7 @@ if ($view === 'case' && $file['state'] === 'on') {
         foreach ($read as $key => $l) {
             echo hunter_card($key, $l);
         }
-        echo ($read ? '</ul>' : '') . "<p class='quiet how' hidden>Drag a card, or press Move and use the arrow keys. Tie one card and then another to run a string between them, and again to cut it. The board is kept as you leave it.</p></section><section class='notebook'>";
+        echo ($read ? '</ul>' : '') . "<p class='quiet how' hidden><span>Drag a card, or press Move and use the arrow keys. </span>Tie one card and then another to run a string between them, and again to cut it. The board is kept as you leave it.</p></section><section class='notebook'>";
         if (!$w['due']) {
             $facts = array_filter($read, fn (array $l): bool => $l['now'] && isset($l['c']));
             $thought = in_array("{$w['q']}-{$w['i']}", $file['play']['think'], true) && !in_array('map', $hr['works'], true);

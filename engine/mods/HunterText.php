@@ -306,52 +306,75 @@ const MCC_HUNT_DEN_TEXT = [
         'cheap' => [['A receipt for a bed', 'paper', '{By}, one bed, by the night, no questions, no sheets. They only let them like that in certain parts of town.'], ['The man at the soup kitchen', 'talk', '"{By} {she} is somewhere they rent the beds by the night. {She} asked me which of the blankets walked."']],
     ],
     'no' => [
-        'tar' => [['The boots outside {hers} door', 'ground', 'Clean soles. Wherever {she} is {by}, there is no tar on the ground.']],
-        'lights' => [['The candle ends', 'ground', 'Eleven, burned to nothing. {By} {she} is somewhere with no signs lit.']],
-        'cobbles' => [['A pair of dancing shoes', 'ground', 'Thin as paper and not a mark on them. {By} {she} has not set foot on a cobble.']],
-        'trains' => [['The piano tuner', 'talk', '"{By} {she} is somewhere quiet. Not a train in earshot. I would have noticed: I notice for a living."']],
-        'stairs' => [['The dog-walker', 'talk', '"{By}, {she} says, it is all low roofs round {her}. Nothing over two floors. You can see weather."']],
-        'early' => [['The paper round', 'talk', '"Nobody is up before eight where {she} is {by}. I get chased by nothing at all."']],
-        'bells' => [['The watchmaker', 'talk', '"{She} is late for everything {by}. No church near {her}, {she} says, to tell {her} the time."']],
-        'cheap' => [['A laundry list', 'paper', 'Linen sheets, two. {By} {she} is nowhere that lets beds by the night.']],
+        'tar' => [['The boots outside {hers} door', 'ground', 'Clean soles. Wherever {she} is {by}, there is no tar on the ground.'], ['A white dog', 'ground', '{She} walks it {by}, and it is still white. There is no tar where that dog goes.']],
+        'lights' => [['The candle ends', 'ground', 'Eleven, burned to nothing. {By} {she} is somewhere with no signs lit.'], ['A torch, nearly flat', 'ground', '{She} needs it {by} to find the keyhole. No signs where {she} is.']],
+        'cobbles' => [['A pair of dancing shoes', 'ground', 'Thin as paper and not a mark on them. {By} {she} has not set foot on a cobble.'], ['The pram man', 'talk', '"Sold {her} a trolley with little wheels. I asked about cobbles. {By}, {she} said, there is not one."']],
+        'trains' => [['The piano tuner', 'talk', '"{By} {she} is somewhere quiet. Not a train in earshot. I would have noticed: I notice for a living."'], ['A borrowed violin', 'talk', '"{She} practises {by}," says the owner, "because there is no train to drown it. I wish there were."']],
+        'stairs' => [['The dog-walker', 'talk', '"{By}, {she} says, it is all low roofs round {her}. Nothing over two floors. You can see weather."'], ['The window cleaner', 'talk', '"Short ladder, that is all I take where {she} is {by}. There is nothing tall to put a long one against."']],
+        'early' => [['The paper round', 'talk', '"Nobody is up before eight where {she} is {by}. I get chased by nothing at all."'], ['A note to the milkman', 'paper', '"Not before nine, please. It is a quiet street and we are proud of it." It is from where {she} is {by}.']],
+        'bells' => [['The watchmaker', 'talk', '"{She} is late for everything {by}. No church near {her}, {she} says, to tell {her} the time."'], ['A broken alarm clock', 'talk', '"{She} had to buy another," says the ironmonger. "{By} {she} cannot hear a church from where {she} is, not one."']],
+        'cheap' => [['A laundry list', 'paper', 'Linen sheets, two. {By} {she} is nowhere that lets beds by the night.'], ['A visiting card', 'paper', 'Engraved. On the back: "{By}, ask the porter." Nobody lets a bed by the night where there is a porter.']],
     ],
     'drunk' => [
         ['{W}, at a corner table', 'talk', '"I know where {she} is {by}," says {W}. "{Fact}."', '{W} starts at breakfast, and has day and night the wrong way round. Is right about everything else.'],
         ['{W}, asleep on a bench', 'talk', '"{By}, yes. {Fact}. I have seen it with this eye."', '{W} works nights and drinks days, and calls each by the other\'s name. Otherwise reliable.'],
+        ['{W}, holding up a lamp post', 'talk', '"Ask me about {her}. {By}, it is like this: {Fact}. That is for nothing."', '{W} has the days and the nights mixed up, and has had since the spring. The rest is sound.'],
+        ['{W}, singing', 'talk', '"{Fact}," sings {W}, "{by}, {by}, {by}."', '{W} says day for night and night for day. Everything else in the song is true.'],
     ],
     'notin' => [
         ['The constable for {D}', 'talk', '"I walk {D} {by}, every door of it. {She} is not on my beat."'],
         ['The caretaker', 'talk', '"I have keys to half of {D}. {By}? Not a soul I do not know."'],
         ['The knocker-up', 'talk', '"{D} is mine, every window. {She} is not in it {by}."'],
         ['A gang of small boys', 'talk', '"We looked. All over {D}, {by}, for a dollar. Not there. Can we keep the dollar?"'],
+        ['The rent collector', 'talk', '"{D} is my round, and I go {by}. There is nobody new, and nobody who can pay."'],
+        ['The cat woman', 'talk', '"I feed every cat in {D}, {by}. They would have told me."'],
+        ['The postwoman', 'talk', '"New name on a door? Not {by}, not in {D}. I should have had to bend down."'],
     ],
     'notin:liar' => [
         ['{W}', 'talk', '"{D}. That is where {she} is {by}. I would hurry."', '{W} is in love with {her}, and says whatever will send you the wrong way.'],
         ['{W}, at the stage door', 'talk', '"Oh, {by}? {D}, darling. Everybody knows that."', '{W} is paid by {her} by the week to say so. It is not so.'],
+        ['{W}, in a hurry', 'talk', '"{D}, {by}. Must run. Good luck."', '{W} still owes {her} money and does not want {her} found. It is anywhere but there.'],
+        ['{W}, at the florist\'s', 'talk', '"Sent flowers to {her}, {by}, in {D}. Lilies."', 'There were no lilies. {W} was asked to say so, and it is not true.'],
+        ['{W}, very sure', 'talk', '"I would swear to it in church. {By} it is {D}."', '{W} has sworn to a great many things in church. This one is false.'],
     ],
     'tram' => [
         ['A tram ticket', 'paper', 'From where {she} spends the day to where {she} spends the night, {N} on the ring, whichever way round you go shortest.'],
         ['The conductor', 'talk', '"Same fare each evening. Gets on by where {she} has been all day, and off for the night {N} along, by the short way round."'],
         ['A season ticket', 'paper', 'They sell them by the distance. This one covers {hers} days and {hers} nights, and they are {N} apart on the tram ring.'],
         ['A transfer, chewed', 'ground', 'It is punched for {N}. That is all there is between {hers} day bed and {hers} evenings, by the ring.'],
+        ['The lost property window', 'talk', '"One umbrella, between {hers} day place and {hers} night place, going the short way. That is {N}. {She} had it back."'],
+        ['A map with thumb marks', 'paper', 'One thumb on where {she} is by day, one on where {she} is at night. Between them it is {N} on the ring, by the short side.'],
+        ['The lamp boy on the trams', 'talk', '"I ride with {her} every night. We get {N} for a chat, from {hers} day place to {hers} night one. It goes the short way."'],
     ],
     'friend' => [
         ['{W}, who does not mind saying', 'talk', '"I live in {D}. {By} {she} is no more than one stop from me on the tram. {She} comes for the bath."'],
         ['The pie shop in {D}', 'talk', '"I send a pie round {by}. The boy walks it: here, or the next stop on the ring either way. It is hot when it gets there."'],
         ['A borrowed ladder', 'talk', '"Mine," says {W}, of {D}. "{She} carried it back {by}. It is a heavy ladder. {She} is here or one stop along, not more."'],
+        ['The fishwife from {D}', 'talk', '"I can shout to where {she} is {by}. I can shout one stop on the tram, dear, and no further. Or {she} is right here."'],
+        ['{W}\'s little brother', 'talk', '"{She} gave me a ride home to {D}, {by}. One stop, or it was none. I was asleep for some of it."'],
+        ['A bucket of hot coals', 'talk', '"I lent it from {D}, {by}," says {W}. "It was still red when {she} got it in, so call it one stop at the outside. Or next door."'],
     ],
     'two' => [
         ['The twins from the bakery', 'talk', '"{By}? {D}," says one. "{D2}," says the other.', 'One of them always has it right, and they take turns.'],
         ['A bill with two addresses', 'paper', 'Two rooms, one in {D} and one in {D2}. One is where {she} is {by}. The other is for people like you.'],
         ['The locksmith', 'talk', '"I fitted a new lock for {her}, where {she} is {by}. I did two that morning, one in {D} and one in {D2}. One of them was {hers}."'],
+        ['A coin with two addresses', 'talk', '"We tossed for it," say the two delivery boys. "One of us went to {D} {by}, and one to {D2}. One of us found {her}. We have fallen out about which."'],
+        ['Two sets of keys', 'paper', 'One says {D}, one says {D2}. {By} {she} uses one of them. The other opens a cupboard.'],
+        ['The debt collector', 'talk', '"{By}? It is {D} or it is {D2}. I have it down to a door in each, and one of them bit me."'],
     ],
     'near' => [
         ['{W}', 'talk', '"{She} never sets foot in {D}. Not by day, not by night. Cross it off."', '{W} is {hers} old driver, and still on {hers} side. It is a lie: {she} is there for one or the other.'],
         ['A very helpful stranger', 'talk', '"I should not bother with {D} at all, day or night, if I were you."', 'The stranger was seen taking an envelope from {her}. What you were told is the opposite of true.'],
+        ['{W}, who was not asked', 'talk', '"Funny thing, {she} hates {D}. Would not go there by day or by night."', '{W} was told to say it. {She} is in fact there, for the day or for the night.'],
+        ['A letter to the paper', 'paper', '"I have it for certain that the person you want is never in {D}, morning or evening. Signed, A Friend."', 'It is in {hers} own handwriting, and it is a lie.'],
+        ['The clerk with the new watch', 'talk', '"{D}? No. Not for bed, not for breakfast."', 'The watch is from {her}. The truth is the other way about: it is there for one of the two.'],
     ],
     'half' => [
         ['{W}, who knows everything', 'talk', '"Two things. {S1}. And {S2}."', 'Everybody knows {W}: two things at a time, and exactly one of them is ever true.'],
         ['A fortune teller', 'talk', '"I see two things. {S1}. {S2}. The cards are never wrong twice."', 'She is right once in every pair. Never both, never neither.'],
+        ['The parrot at the tobacconist\'s', 'talk', '"{S1}," says the parrot. "{S2}," says the parrot.', 'It had one of them from {her} and one from the wireless. It is never both.'],
+        ['{W}, by candlelight', 'talk', '"I will tell you two things, for a drink. {S1}. {S2}."', '{W} makes one up each time, out of pride. The other is always so.'],
+        ['A page torn from a diary', 'paper', '"{S1}. {S2}."', '{She} writes one lie on each line, in case. One of the two is true.'],
     ],
 ];
 
@@ -365,10 +388,10 @@ const MCC_HUNT_TRAITS = [
 
 /** What they have changed about themselves, by what it is. {V} is the new state of it. */
 const MCC_HUNT_LOOK_TEXT = [
-    'hair' => [['The barber on {S} Street', 'talk', '"Went in one colour and came out another: {V}, now. I did it myself and I would do it better today."'], ['A bottle under a basin', 'paper', 'Hair dye, empty. The shade on the label: {V}. There are two fingerprints on it and a good deal of regret.'], ['The bath, still wet', 'ground', 'A ring round it the colour of the dye. Whoever got out of this bath has {V} hair.']],
-    'hat' => [['The hatter', 'talk', '"Part exchange. Walked out of here in a {V}, and has not been seen without it since."'], ['A hat box', 'paper', 'Empty, new, and labelled: one {V}.'], ['The cloakroom', 'talk', '"Hung up the same hat every night this week. A {V}. I steamed it for {her}."']],
-    'coat' => [['A pawn ticket', 'paper', 'One coat left. One coat taken in its place: {V}.'], ['The dressmaker\'s dummy', 'talk', '"{She} bought the coat off the dummy," says the tailor. "{V}. I have had to put the dummy in a sheet."'], ['A thread on a nail', 'ground', '{V}, good wool, caught on the way out. That is the new coat.']],
-    'specs' => [['The optician', 'talk', '"{V} now. I did not ask why. I put it down as vanity."'], ['A spectacle case', 'paper', '{V} these days, by the prescription pad beside it.'], ['The hotel photographer', 'paper', 'He takes everybody. In this week\'s picture: {V}.']],
+    'hair' => [['The barber on {S} Street', 'talk', '"Went in one colour and came out another: {V}, now. I did it myself and I would do it better today."'], ['A bottle under a basin', 'paper', 'Hair dye, empty. The shade on the label: {V}. There are two fingerprints on it and a good deal of regret.'], ['The bath, still wet', 'ground', 'A ring round it the colour of the dye. Whoever got out of this bath has {V} hair.'], ['The chemist\'s girl', 'talk', '"One bottle of dye and one bad fringe. It is {V} now. Everybody makes the same mistake at the back."'], ['A comb', 'ground', 'Two hairs in it, both {V}, and both from this week.']],
+    'hat' => [['The hatter', 'talk', '"Part exchange. Walked out of here in a {V}, and has not been seen without it since."'], ['A hat box', 'paper', 'Empty, new, and labelled: one {V}.'], ['The cloakroom', 'talk', '"Hung up the same hat every night this week. A {V}. I steamed it for {her}."'], ['A photograph in a window', 'paper', 'A crowd at a launching, last Thursday. Third from the left, under a {V}, looking away.'], ['The parking boy', 'talk', '"Tipped me and tipped it. A {V}, brand new, with the ticket still in."']],
+    'coat' => [['A pawn ticket', 'paper', 'One coat left. One coat taken in its place: {V}.'], ['The dressmaker\'s dummy', 'talk', '"{She} bought the coat off the dummy," says the tailor. "{V}. I have had to put the dummy in a sheet."'], ['A thread on a nail', 'ground', '{V}, good wool, caught on the way out. That is the new coat.'], ['The bus stop', 'talk', '"New coat, you could smell the shop. It was {V}."'], ['A tailor\'s bill', 'paper', 'To one coat, {V}, ready made, worn out of the shop.']],
+    'specs' => [['The optician', 'talk', '"{V} now. I did not ask why. I put it down as vanity."'], ['A spectacle case', 'paper', '{V} these days, by the prescription pad beside it.'], ['The hotel photographer', 'paper', 'He takes everybody. In this week\'s picture: {V}.'], ['The waiter at the station', 'talk', '"{V}, this time. The other times I am not sure of. I would know that menu squint anywhere."'], ['A new identity card', 'paper', 'It fell out of a new coat. The picture on it: {V}.']],
 ];
 const MCC_HUNT_BLIND = [['The tram conductor', 'talk', '"A {V} coat. New. I looked at it all the way to the terminus."', 'He cannot tell red from green. To him they are one colour, and he picks a word.'], ['The boy from the grocer\'s', 'talk', '"{V} coat. Saw it go round the corner by itself, near enough."', 'The boy is colour-blind, red and green. It is one of the two.']];
 const MCC_HUNT_LOOKS = [

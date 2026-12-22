@@ -22,8 +22,9 @@ const MCC_MEET_MEN = 0.5;                            // percent of an ordinary d
 const MCC_MEET_CLOSE = 8;                            // how close is a hand on the collar
 const MCC_MEET_START = ['near' => 4, 'face' => 2];   // how close you begin: from their table, or having walked up to the wrong one
 const MCC_MEET_STEPS = [3, 6];
-const MCC_MEET_HELD = 5;                             // still going after the last turning: this close is close enough
+const MCC_MEET_HELD = 6;                             // still going after the last turning: this close is close enough
 const MCC_MEET_PARTNER = 10;                         // points from Wren on a run and from Bram in a fight
+const MCC_MEET_HARD = 18;                            // points off the odds written down for a turning: somebody with nothing to lose is quicker than you
 const MCC_MEET_HURT = 7;                             // percent of full health, each time a fight goes against you
 const MCC_MEET_FLOOR = [6, 14];                      // minutes in hospital for losing one
 const MCC_MEET_HEAT = ['let' => 10, 'hid' => 14];
@@ -112,7 +113,7 @@ function meet_odds(array $h, array $way, array $me, string $partner): array
 {
     $m = $h['play']['met'];
     $o = chase_odds(['heat' => 2 + ['evening' => 0, 'nights' => 1, 'legend' => 3][$h['kind']], 'ride' => $m['ride'], 'userid' => $h['userid']], $way, $me);
-    $o['chance'] = min(94, $o['chance'] + ($partner === ($m['step'] === 'brawl' ? 'bram' : 'wren') ? MCC_MEET_PARTNER : 0));
+    $o['chance'] = min(94, max(8, $o['chance'] - MCC_MEET_HARD) + ($partner === ($m['step'] === 'brawl' ? 'bram' : 'wren') ? MCC_MEET_PARTNER : 0));
     return $o;
 }
 

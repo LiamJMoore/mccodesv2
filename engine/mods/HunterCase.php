@@ -191,7 +191,7 @@ final class HuntDeck
     public function __construct(string $seed, private array $avoid = [])
     {
         $this->rng = new Random\Randomizer(new Random\Engine\Xoshiro256StarStar(hash('sha256', $seed, true)));
-        $this->avoid = array_flip($avoid);
+        $this->avoid = array_flip(array_reverse($avoid));           // newest first as it comes; the higher, the more lately used
     }
 
     public function n(int $lo, int $hi): int
@@ -215,7 +215,11 @@ final class HuntDeck
     {
         $keys = array_keys($list);
         $new = array_filter($keys, fn ($k): bool => !isset($this->avoid["{$mark}{$k}"]) && !in_array("{$mark}{$k}", $this->used, true));
-        $new = $new ?: (array_filter($keys, fn ($k): bool => !in_array("{$mark}{$k}", $this->used, true)) ?: $keys);
+        if (!$new) {                                 // all of them have been: one of those that were longest ago
+            $new = array_filter($keys, fn ($k): bool => !in_array("{$mark}{$k}", $this->used, true)) ?: $keys;
+            usort($new, fn ($a, $b): int => ($this->avoid["{$mark}{$a}"] ?? -1) <=> ($this->avoid["{$mark}{$b}"] ?? -1));
+            $new = array_slice($new, 0, max(1, intdiv(count($new), 3)));
+        }
         $k = $this->one($new);
         $this->used[] = "{$mark}{$k}";
         return $list[$k];
@@ -502,7 +506,7 @@ function hunt_fact(string $what, array $c, HuntDeck $d, array $who): array
         default => [...array_slice($x = $d->fresh('F', MCC_HUNT_FRIENDS), 0, 1), 'paper', $x[1]],
     };
     $s = hunt_props($d, implode(' ', $t)) + ['{F}' => $c['friend'] ?? '', '{V}' => isset($c['said']) ? ($c['attr'] === 'coat' || $c['attr'] === 'specs' ? ucfirst($c['said']) : $c['said']) : ''];
-    $text = $what === 'look' && $c['attr'] === 'coat' ? preg_replace('/(?<=[a-z] )\{V\}|(?<=: )\{V\}/', $c['said'], $t[2]) : $t[2];
+    $text = $what === 'look' && in_array($c['attr'], ['coat', 'specs'], true) ? preg_replace('/(?<=[A-Za-z] )\{V\}|(?<=: )\{V\}/', $c['said'], $t[2]) : $t[2];
     return ['title' => hunt_say(strtr($t[0], $s), $who), 'how' => str_contains($t[2], '" says') || $t[2][0] === '"' && str_starts_with($t[0], 'The ') ? 'talk' : $t[1], 'text' => hunt_tidy(hunt_say(strtr($text, $s), $who)), 'note' => $t[3] ?? '', 'fact' => $what] + ($what === 'look' ? ['look' => ['attr' => $c['attr'], 'v' => $c['v']]] : []);
 }
 
@@ -604,7 +608,7 @@ function hunt_make(string $kind, array $cities, int $now, string $seed, array $a
         $facts = null;
         for ($try = 0; $facts === null; $try++) {
             if ($try > 400) {
-                throw new RuntimeException('No case could be made of this.');       // tests/v4/hunter_cases.php: it takes 4 tries on average, and 60 at the very worst
+                throw new RuntimeException('No case could be made of this.');       // never yet: tests/v4/hunter_cases.php makes thousands
             }
             // the first train went this morning, or last night; the others go when they have stayed long enough
             [$lo, $hi] = $i === 1 ? [$now - 12 * 3600, $now - 1800] : [$at + $k['stay'][0] * 3600, $at + $k['stay'][1] * 3600];

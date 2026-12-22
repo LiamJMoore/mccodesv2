@@ -14,14 +14,15 @@ declare(strict_types=1);
  * What is wrong costs noise, never luck: a city they never came to, a door with nobody behind it. Too much and they
  * hear about it, and that is the end of the case. Nothing that is proved from the leads can go wrong here.
  *
- * MONEY (tests/v4/hunter_sums.php works it out again, and fails if it drifts). Pay is a share of an ordinary day,
- * phone_day(). Two evenings a day and one long contract at a time, a legend a week: played perfectly, with nothing
- * lost and the best rank, 5% of the agency's rate for each rank, that is about $2,900 a day at level 8, $10,000 at 20 and $31,000 at 50,
- * between a twelfth and a twentieth of what an active player makes (tools/dev/economy.php). Fares are given back when somebody is brought in.
+ * MONEY (tests/v4/hunter_cases.php sums works it out again, and tests/v4/hunter.py fails if it goes over a tenth). Pay is a
+ * share of an ordinary day, phone_day(). Two evenings a day and one long contract at a time, nothing lost, with the rank
+ * people have by then: $1,700 a day at level 8, $5,200 at 20 and $26,000 at 50, which is 7%, 6% and 4% of what an active
+ * player makes (tools/dev/economy.php). Somebody who loses some and does not play every evening makes about a third of
+ * that. Fares are given back when somebody is brought in.
  * Out: the licence, the office, wires, hired men, rooms for people in hiding.
  */
 const MCC_HUNT_LEVEL = 8;                            // the level at which there are three cities to look in
-const MCC_HUNT_PAY = ['evening' => 3.0, 'nights' => 9.0, 'legend' => 26.0];          // percent of an ordinary day
+const MCC_HUNT_PAY = ['evening' => 2.4, 'nights' => 7.0, 'legend' => 20.0];          // percent of an ordinary day
 const MCC_HUNT_EXP = ['evening' => 1.5, 'nights' => 5.0, 'legend' => 15.0];          // percent of the EXP for the next level
 const MCC_HUNT_CRYSTALS = ['evening' => 0, 'nights' => 2, 'legend' => 8];
 const MCC_HUNT_STAND = ['evening' => 10, 'nights' => 30, 'legend' => 90];            // standing with the agency, for bringing somebody in
@@ -43,7 +44,7 @@ const MCC_HUNT_THANKS = 170;                         // percent of the pay, that
 const MCC_HUNT_LATER = ['cells' => [3, 9], 'paid' => [2, 4], 'hidden' => [2, 6], 'away' => [1, 4]];       // days until something comes of it
 const MCC_HUNT_FATES = [                             // ...if this is what comes, in percent
     'cells' => ['back' => 45, 'straight' => 55], 'paid' => ['tip' => 45, 'told' => 30, 'back' => 25], 'hidden' => ['money' => 50, 'tip' => 35, 'found' => 15], 'away' => ['back' => 100]];
-const MCC_HUNT_MARKS = 220;                          // words remembered as used, so that the next cases keep off them
+const MCC_HUNT_MARKS = 700;                          // words remembered as used, newest first, so that the next cases keep off them
 const MCC_HUNT_FARE = 1000;                          // given back for each city they were followed to
 /** What can be bought for the office: name, times the level, what it does. */
 const MCC_HUNT_WORKS = [
@@ -143,9 +144,15 @@ function hunt_offers(array $hr, array $me, array $on, ?array $back): array
             !$long && $hr['today'] >= MCC_HUNT_EVENINGS => 'That was your ' . ['', 'only one', 'second', 'third'][MCC_HUNT_EVENINGS] . ' today. Tomorrow',
             (bool)array_filter($on, fn (array $h): bool => ($h['kind'] !== 'evening') === $long) => $long ? 'You have a long one open' : 'Finish the evening you have open',
             default => null };
-        $out[$slot] = ['kind' => $kind, 'seed' => $seed, 'who' => hunt_person(new HuntDeck($seed, $hr['used']), $old === null ? null : json_decode((string)$old['who'], true)), 'pay' => hunt_pay($kind, (int)$me['level'], $hr['rank']), 'why' => $why, 'old' => $old];
+        $out[$slot] = ['kind' => $kind, 'seed' => $seed, 'who' => hunt_person(new HuntDeck($seed, $hr['used']), $old === null ? null : ['times' => (int)$old['times']] + (json_decode((string)$old['who'], true) ?: [])), 'pay' => hunt_pay($kind, (int)$me['level'], $hr['rank']), 'why' => $why, 'old' => $old];
     }
     return $out;
+}
+
+/** What has been used, newest first, each mark once. Passers-by, public houses and streets may come round as they like: a city has the same ones every week. */
+function hunt_marks(array $new, array $old): array
+{
+    return array_slice(array_values(array_unique([...array_filter(array_reverse($new), fn (string $m): bool => !preg_match('/^[WPS]\d/', $m)), ...$old])), 0, MCC_HUNT_MARKS);
 }
 
 /** Somebody who can be hunted again, if there is one: the longest waiting. */
@@ -185,7 +192,7 @@ function hunt_take(int $userid, int $slot, int $took): int|string
         foreach (array_slice(array_keys($case['stops'][1]['leg']), 0, $have) as $i) {
             $play['read']["leg-1-{$i}"] = $now;
         }
-        $used = array_slice([...array_values(array_filter($case['used'], fn (string $m): bool => !preg_match('/^[WPSfl]\d/', $m))), ...$hr['used']], 0, MCC_HUNT_MARKS);
+        $used = hunt_marks($case['used'], $hr['used']);
         unset($case['used']);
         $id = $db->insert('v4_hunts', ['userid' => $userid, 'kind' => $o['kind'], 'level' => (int)$me['level'], 'pay' => $o['pay'], 'person' => (int)($o['old']['id'] ?? 0), 'opened' => $now, 'until' => $case['until'], 'data' => json_encode($case, JSON_THROW_ON_ERROR), 'play' => json_encode($play), 'board' => '{}']);
         if ($o['old'] !== null) {
