@@ -124,6 +124,7 @@ function city_places(array $ir): array
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
             'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
             'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
+            'funny.php' => ['news', 'Funny Money', 'A press in a cellar, and notes that are nearly right.', 'factory'],
             'missions.php' => ['target', 'Missions', 'Three jobs a day.', 'billboard'],
         ]],
         'back' => ['Back Streets', [
@@ -154,6 +155,7 @@ function city_places(array $ir): array
             'jail.php' => ['bars', 'Jail', 'Bail someone out, or bust them out.', 'prison'],
             'fedjail.php' => ['bars', 'Federal Jail', 'Where the cheats end up.', 'fortress'],
             'cases.php' => ['eye', 'The Case File', 'One mystery a day. One accusation.', 'office'],
+            'dirt.php' => ['eye', 'The Darkroom', 'What you have on people, and what they have on you.', 'office'],
             'crisis.php' => ['alert', 'Control Room', 'When the whole city is in trouble.', 'tower'],
         ]],
         'fields' => ['The Fields', [
