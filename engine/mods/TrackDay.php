@@ -622,17 +622,25 @@ function track_talk(int $now): void
     }
 }
 
-/** Hangs on the skyline's list, which every page asks: nearly always one comparison. In the last hours before the Classic it says so. */
-function track_scene(array $ir): string
+/** Hangs on the skyline's list, which every page asks: nearly always one comparison. It never says anything, so nothing behind it is kept waiting. */
+function track_clock(array $ir): string
 {
     global $set;
     $due = (int)($set['engine_track_due'] ?? 0);
     if ($due > 0 && time() >= $due && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'track.php') {
         track_tick();
     }
+    return '';
+}
+
+/** In the last hours before the Classic the skyline says so. */
+function track_scene(array $ir): string
+{
+    global $set;
     $left = track_classic_off(track_year()) - time();
-    return $due > 0 && $left > 0 && $left <= MCC_TRACK_OPEN ? "<a href='track.php'>" . MCC_TRACK_CLASSIC . '</a> is run at ' . date('H:i', time() + $left) : '';
+    return (int)($set['engine_track_due'] ?? 0) > 0 && $left > 0 && $left <= MCC_TRACK_OPEN ? "<a href='track.php'>" . MCC_TRACK_CLASSIC . '</a> is run at ' . date('H:i', time() + $left) : '';
 }
 
 $GLOBALS['mcc_scene_notes'] ??= [];
-array_unshift($GLOBALS['mcc_scene_notes'], 'track_scene');
+array_unshift($GLOBALS['mcc_scene_notes'], 'track_clock');
+$GLOBALS['mcc_scene_notes'][] = 'track_scene';
