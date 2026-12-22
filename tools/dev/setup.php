@@ -81,19 +81,19 @@ foreach (['game_name' => 'Trench Wars', 'game_owner' => 'Dev', 'paypal' => 'dev@
     $st->execute();
 }
 // A small world to play in, so a new game is not empty: a shop with a few things in it.
+define('MONO_ON', 1);
+function error_critical($error, $action, $context = null): never
+{
+    fwrite(STDERR, "The game was not installed: {$error}\n");
+    exit(1);
+}
+require 'class/class_db_mysqli.php';
+require 'engine/Schema.php';
+$db = new database();
+$db->configure($o['host'], $o['user'], $o['pass'], $o['db']);
+$db->connect();
 if (isset($o['world'])) {
-    define('MONO_ON', 1);
-    function error_critical($error, $action, $context = null): never
-    {
-        fwrite(STDERR, "The ready-made city was not installed: {$error}\n");
-        exit(1);
-    }
-    require 'class/class_db_mysqli.php';
-    require 'engine/Schema.php';
     require 'engine/world/World.php';
-    $db = new database();
-    $db->configure($o['host'], $o['user'], $o['pass'], $o['db']);
-    $db->connect();
     $made = world_install();
     if (is_string($made)) {
         fwrite(STDERR, "The ready-made city was not installed: {$made}\n");
@@ -117,5 +117,6 @@ if (isset($o['world'])) {
         (2, 'Pick a pocket', 2, '((WILL*0.8)/2.5)+(LEVEL/4)', 200, 0, 0, 1, 'You pick your mark. ', 'You lift a wallet with {money} dollars in it.', 'Empty pockets.', 'Caught red-handed.', 10, 'Pickpocketing', 4),
         (3, 'Left over from v2', 1, 'system(\\'id\\')', 10, 0, 0, 1, 'x', 'x', 'x', 'x', 1, 'x', 1)");
 }
+schema_upgrade();              // every table the engine adds, as installer.php does
 echo "Installed a fresh game in {$o['db']}: admin (password adminpass1) and {$players} players (player1 / playerpass1, ...).\n";
 echo "config.php written. Cron code: {$code}\n";

@@ -36,7 +36,7 @@ function gym_train(int $userid, string $stat, int $times): ?float
         if ($me === null || !bar_spend($userid, 'energy', $times)) {
             return null;
         }
-        $will = (int)$me['will'];
+        $will = family_will($userid, (int)$me['will']);     // an heir's grand house counts for no more than their level
         $worn = 0;
         $gain = 0.0;
         for ($i = 0; $i < $times; $i++) {

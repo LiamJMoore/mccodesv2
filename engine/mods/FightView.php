@@ -19,6 +19,9 @@ const MCC_FIGHT_TELLS = [
 function fight_weapon(array $kit, string $slot): string
 {
     $id = $kit['weapons'][$slot][0] ?? 0;
+    if (($kit['weapons'][$slot][2]['name'] ?? '') !== '') {
+        return text_show($kit['weapons'][$slot][2]['name']);           // it has papers, and a name on them
+    }
     return $id > 0 ? e((string)(fight_items([$id])[$id]['itmname'] ?? 'Weapon')) : 'Fists';
 }
 
@@ -38,6 +41,9 @@ function fight_line(array $b, array $kits, string $attacker, string $defender): 
         return "{$who} cover{$s} up and wait{$s} for an opening.";
     }
     $how = ['strike' => "hit{$s} {$whom} with {$weapon}", 'heavy' => "bring{$s} {$weapon} down hard on {$whom}", 'aim' => "pick{$s} a spot and put{$s} {$weapon} into {$whom}"][$b['move']];
+    if (isset($b['fails'])) {
+        return ucfirst($weapon) . ($b['fails'] === 'jams' ? ' jams, and ' . lcfirst($who) . " lose{$s} the moment." : ' slips, and ' . lcfirst($who) . " lose{$s} the moment.");
+    }
     if ($b['result'] === 'miss') {
         return "{$who} " . ['strike' => "swing{$s} {$weapon} and miss" . ($you ? '' : 'es'), 'heavy' => "throw{$s} everything into {$weapon} and hit{$s} air", 'aim' => "go" . ($you ? '' : 'es') . " for a weak spot and find{$s} none"][$b['move']] . '.';
     }
@@ -100,7 +106,7 @@ function fight_name(int $userid): string
 /** What a weapon is shaped like, from its name: something to swing, something with an edge, or something that fires. */
 function fight_weapon_shape(array $kit, string $slot): string
 {
-    $name = strtolower(html_entity_decode(fight_weapon($kit, $slot)));
+    $name = strtolower(html_entity_decode($kit['weapons'][$slot][2]['base'] ?? fight_weapon($kit, $slot)));
     return match (true) {
         ($kit['weapons'][$slot][0] ?? 0) === 0 => '',
         preg_match('/gun|pistol|revolver|rifle|uzi|magnum|glock|colt|luger|ak-?47|m16|musket|launcher/', $name) === 1 => "<path d='M-3 5v-8h26v5h-17l-2 9h-6z' fill='#24262B'/>",
@@ -210,6 +216,7 @@ function fight_controls(array $f, string $name): string
         $weapons = "<p class='arms-one'>Fighting with <b>" . fight_weapon($a, $slot) . '</b>' . ($slot === 'fists' ? ". <a href='inventory.php'>A weapon</a> would help next time." : '.') . "</p><input type='hidden' name='slot' value='{$slot}' />";
     }
     $moves = '';
+    $half = fight_taken($a, 'guard') === MCC_FIGHT_MOVES['guard']['taken'] ? 'half' : round(100 * fight_taken($a, 'guard')) . '%';
     foreach (MCC_FIGHT_MOVES as $move => $m) {
         $odds = '';
         foreach ($move === 'guard' ? [] : array_keys($a['weapons']) as $slot) {
@@ -217,7 +224,7 @@ function fight_controls(array $f, string $name): string
             $odds .= "<span class='od od-{$slot}'>" . round($o['hit']) . '% to land, about ' . number_format(fight_damage($o, 1.0, false, $move, $f['tell'], $f['pace'])) . '</span>';
             $crit = round($o['crit']);
         }
-        $words = ['strike' => 'Steady and quick.', 'heavy' => 'Leaves you open: you take 40% more.', 'aim' => $move === 'aim' ? "{$crit}% of those find it, for double." : '', 'guard' => $f['tell'] === 'heavy' ? 'You take half, and your next hit does more than double.' : 'You take half, and your next hit is a little better.'][$move];
+        $words = ['strike' => 'Steady and quick.', 'heavy' => 'Leaves you open: you take ' . round(100 * fight_taken($a, 'heavy') - 100) . '% more.', 'aim' => $move === 'aim' ? "{$crit}% of those find it, for double." : '', 'guard' => ($f['tell'] === 'heavy' ? 'You take ' . $half . ', and your next hit does more than double.' : 'You take ' . $half . ', and your next hit is a little better.')][$move];
         $moves .= "<button type='submit' name='move' value='{$move}' id='mv-{$move}' class='move'>" . ui_icon($m['icon'], 26) . "<span><b>{$m['name']}</b>{$odds}<small>{$words}</small></span></button>";
     }
     $tell = MCC_FIGHT_TELLS[$f['tell']];
@@ -261,8 +268,8 @@ function fight_tape(array $a, array $d): string
 {
     $rows = '';
     $arms = fn (array $k): string => implode('<br />', array_map(fn ($s) => fight_weapon($k, $s), array_keys($k['weapons'])));
-    $wears = fn (array $k): string => $k['armour_id'] > 0 ? e((string)(fight_items([$k['armour_id']])[$k['armour_id']]['itmname'] ?? 'Armour')) : 'None';
-    foreach (['Level' => [$a['level'], $d['level']], 'Weapon' => [$arms($a), $arms($d)], 'Armour' => [$wears($a), $wears($d)]] as $what => [$x, $y]) {
+    $wears = fn (array $k): string => ($k['coat']['name'] ?? '') !== '' ? text_show($k['coat']['name']) : ($k['armour_id'] > 0 ? e((string)(fight_items([$k['armour_id']])[$k['armour_id']]['itmname'] ?? 'Armour')) : 'None');
+    foreach (['Level' => [$a['level'], $d['level']], 'Weapon' => [$arms($a), $arms($d)], 'Armour' => [$wears($a), $wears($d)]] + (($a['who'] ?? '') . ($d['who'] ?? '') !== '' ? ['Dressed as' => [arms_who($a), arms_who($d)]] : []) as $what => [$x, $y]) {
         $rows .= "<tr><td>{$x}</td><th scope='row'>{$what}</th><td>{$y}</td></tr>";
     }
     return "<table class='tape'><tbody>{$rows}</tbody></table>";

@@ -101,6 +101,13 @@ function ui_group(string $title, array $links): string
     return $links ? "<div class='nav-group'><b>" . e($title) . '</b>' . implode('', $links) . '</div>' : '';
 }
 
+/** The same, folded away under its title until it is wanted. $open: it holds the page being shown. */
+function ui_fold(string $title, array $links, bool $open = false): string
+{
+    $links = array_filter($links);
+    return $links ? "<details class='nav-group nav-fold'" . ($open ? ' open' : '') . '><summary><b>' . e($title) . '</b></summary><div>' . implode('', $links) . '</div></details>' : '';
+}
+
 /** A card on the Explore hub. */
 function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
 {
