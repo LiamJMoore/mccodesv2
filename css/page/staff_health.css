@@ -1,0 +1,18 @@
+@charset "ISO-8859-1";
+/* Staff, health: the verdict in one line, the reasons under it, then the figures for whoever wants them. */
+.page .hh-sum{margin:0 0 12px;font:900 30px/1.05 var(--disp)}
+.hh-list{margin:0 0 30px;padding:0;list-style:none}
+.hh-list li{display:flex;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.hh-list .ic{flex:none;margin-top:2px;color:var(--mute)}.hh-list .bad .ic{color:var(--bad)}.hh-list .warn .ic{color:var(--warn)}.hh-list .ok .ic{color:var(--good)}
+.hh-list p{margin:1px 0 0;color:var(--mute);overflow-wrap:anywhere}.hh-list .bad p,.hh-list .warn p{color:var(--ink)}
+.hh-word{margin-left:8px;color:var(--mute);font-size:14px}.hh-list .bad .hh-word{color:var(--bad)}.hh-list .warn .hh-word{color:var(--warn)}
+.page .hh-do{margin-top:5px;padding:8px 12px;border-radius:var(--r2);background:var(--card2)}
+.hh-faults{margin:0 0 14px;border-top:1px solid var(--line)}.hh-faults details{border-bottom:1px solid var(--line)}
+.hh-faults summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;min-height:44px;cursor:pointer}.hh-faults summary b{font-family:ui-monospace,Consolas,monospace}
+.hh-faults small{color:var(--mute)}.hh-faults p{margin:0 0 6px;overflow-wrap:anywhere}
+.hh-faults pre{overflow:auto;max-height:260px;margin:0 0 14px;padding:12px;border-radius:var(--r2);background:var(--bg);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hh-size{margin:0 0 16px}.hh-size div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:6px 0}
+.hh-size dt{overflow-wrap:anywhere}.hh-size dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}.hh-size small{color:var(--mute)}
+.hh-size i{grid-column:1/-1;width:var(--v);height:4px;border-radius:2px;background:var(--line2)}
+.hh-ver{margin:0;max-width:480px}.hh-ver div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}.hh-ver dt{color:var(--mute)}.hh-ver dd{margin:0;text-align:right}
+.page h5{margin:18px 0 8px;font:600 16px/1.3 var(--body)}

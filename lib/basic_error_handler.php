@@ -2,22 +2,25 @@
 declare(strict_types=1);
 /**
  * MCCodes v2 by Dabomstew & ColdBlooded
- * 
+ *
  * Repository: https://github.com/davemacaulay/mccodesv2
  * License: MIT License
  */
 
 /**
- * A very basic error handler, essentially just killing execution whenever
- * something goes wrong, or telling us more info if debug mode is on.
- * Can easily be replaced by a more robust one,
- * which e.g. logs raw error data somewhere for admin assessment
+ * When something goes wrong the page stops here. The player is told so in plain words, with a short reference they can
+ * give to staff, and never a file name, a query or a database message. The detail goes to the server's error log and,
+ * when the database still answers, to a list staff can read (staff_health.php).
  */
 
 // Change to true to show the user more information (for development)
 const DEBUG = false;
 
+require_once __DIR__ . '/plain_page.php';
+
 /**
+ * Stop the page. $human_error and $debug_error both hold technical detail (the database class puts the database's own
+ * message in the first), so neither is shown to a player.
  * @param $human_error
  * @param $debug_error
  * @param $action
@@ -25,56 +28,84 @@ const DEBUG = false;
  */
 function error_critical($human_error, $debug_error, $action): void
 {
-    // Clear anything that was going to be shown
-    ob_get_clean();
-    // Setup a new error
-    header('HTTP/1.1 500 Internal Server Error');
-    // If we can, gracefully show them an error message
-    // including the game's name. If not, just say
-    // "Internal Server Error"
-    global $set;
-    if (isset($set) && is_array($set) && array_key_exists('game_name', $set))
-    {
-        echo '<h1>' . $set['game_name'] . ' - Critical Error</h1>';
+    static $stopping = false;
+    if ($stopping) {
+        exit(1);                    // something broke while showing that something broke
     }
-    else
-    {
-        echo '<h1>Internal Server Error</h1>';
+    $stopping = true;
+    set_error_handler(static fn (): bool => true);
+    $what  = error_plain((string)$human_error);
+    $where = error_plain((string)$debug_error);
+    $trace = error_trace(is_array($action) && isset($action[0]['function']) ? $action : debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
+    $ref   = error_note($what, $where, $trace);
+    if (DEBUG || PHP_SAPI === 'cli') {
+        $h = static fn (string $t): string => nl2br(htmlspecialchars($t, ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1'));
+        plain_page(500, 'Something broke', "<pre>{$h($what)}\n{$h($where)}\n{$h($trace)}</pre><p class='quiet'>You see this because DEBUG is on in lib/basic_error_handler.php. Players must never see it. Reference {$ref}.</p>", [['index.php', 'Go home']], 'Critical Error', 1);
     }
-    if (DEBUG)
-    {
-        echo 'A critical error has occurred, and page execution has stopped. '
-                . 'Below are the details:<br />' . $debug_error
-                . '<br /><br />' . '<strong>Action taken:</strong> ' . $action
-                . '<br /><br />';
-        // Only uncomment the below if you know what you're doing,
-        // for debug purposes.
-        //if (is_array($context) && count($context) > 0)
-        //{
-        //    echo '<strong>Context at error time:</strong> ' . '<br /><br />'
-        //            . nl2br(print_r($context, true));
-        //}
+    plain_page(500, 'The lights went out', "<p>Something broke on our side and this page stopped half way. If you were in the middle of something, look at how things stand before you do it again.</p>
+<p class='quiet'>Staff can see what happened. If you tell them about it, give them this: <b>{$ref}</b></p>", error_links(), 'Critical Error', 1);
+}
+
+/** Home, and the page again. After a POST that is the page itself, never the same form sent a second time. */
+function error_links(): array
+{
+    $uri = (string)($_SERVER['REQUEST_URI'] ?? '');
+    $get = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
+    if (!preg_match('~^/(?![/\\\\])[^\s\'"<>]*$~', $uri)) {
+        return [['index.php', 'Go home']];
     }
-    else
-    {
-        echo 'A critical error has occurred, and this page cannot be displayed. '
-                . 'Please try again later.';
-        if (!empty($human_error))
-        {
-            echo '<br />' . $human_error;
+    return [['index.php', 'Go home'], [$get ? $uri : strtok($uri, '?'), $get ? 'Try again' : 'Back to the page']];
+}
+
+/** Text out of an error message: no markup, and short enough to keep. */
+function error_plain(string $text): string
+{
+    return substr(trim(html_entity_decode(strip_tags(preg_replace('~<br\s*/?>~i', "\n", $text)), ENT_QUOTES, 'ISO-8859-1')), 0, 1500);
+}
+
+/** Which function called which, without the values they were given: those can be passwords. */
+function error_trace(array $steps): string
+{
+    $out = [];
+    foreach (array_slice($steps, 0, 12) as $s) {
+        if (isset($s['file']) && $s['file'] !== __FILE__) {
+            $out[] = str_replace(dirname(__DIR__) . '/', '', $s['file']) . ':' . ($s['line'] ?? 0);
         }
     }
-    exit;
+    return implode(' < ', $out);
 }
 
 /**
- * @param $errno
- * @param $errstr
- * @param string $errfile
- * @param int $errline
- * @param array $errcontext
- * @return void
+ * Write the fault down for staff and return its reference. The same fault always has the same reference and one line,
+ * with a count. It is written over a connection of its own: the page's own may be broken, or half way through a change
+ * that is about to be undone.
  */
+function error_note(string $what, string $where, string $trace): string
+{
+    $page = substr(basename((string)($_SERVER['SCRIPT_NAME'] ?? 'cli')), 0, 60);
+    $hash = strtoupper(substr(md5(preg_replace('/\d+/', '#', $what) . '|' . preg_replace('/\d+/', '#', $where) . '|' . strtok($trace, '<')), 0, 8));
+    error_log("MCCodes fault {$hash} on {$page}: {$what} | {$where} | {$trace}");
+    $c = $GLOBALS['_CONFIG'] ?? null;
+    $connected = isset($GLOBALS['db']) && is_object($GLOBALS['db']) && ($GLOBALS['db']->connection_id ?? null) instanceof mysqli;
+    if (is_array($c) && $connected) {
+        try {
+            $my = mysqli_init();
+            $my->options(MYSQLI_OPT_CONNECT_TIMEOUT, 2);
+            $my->real_connect($c['hostname'], $c['username'], $c['password'], $c['database']);
+            $st = $my->prepare('INSERT INTO `v4_faults` (`ref`, `what`, `place`, `trace`, `page`, `userid`, `times`, `first_at`, `last_at`) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                ON DUPLICATE KEY UPDATE `times` = `times` + 1, `last_at` = VALUES(`last_at`), `what` = VALUES(`what`), `place` = VALUES(`place`), `trace` = VALUES(`trace`), `page` = VALUES(`page`), `userid` = VALUES(`userid`)');
+            $who = (int)($_SESSION['userid'] ?? 0);
+            $now = time();
+            $st->bind_param('sssssiii', $hash, $what, $where, $trace, $page, $who, $now, $now);
+            $st->execute();
+            $my->close();
+        } catch (Throwable) {
+            // the error log has it
+        }
+    }
+    return $hash;
+}
+
 /**
  * Warnings that were notices before PHP 8.
  */
@@ -93,10 +124,17 @@ function mcc_is_legacy_notice(string $errstr): bool
     return false;
 }
 
+/**
+ * @param $errno
+ * @param $errstr
+ * @param string $errfile
+ * @param int $errline
+ * @param array $errcontext
+ * @return void
+ */
 function error_php($errno, $errstr, string $errfile = '', int $errline = 0,
                    array $errcontext = []): void
 {
-    // What's happened?
     // PHP 8 promoted several PHP 7 *notices* to warnings ("Undefined array
     // key", "Undefined variable"...). This engine was written to ignore
     // notices, so treating these as fatal killed whole pages over a missing
@@ -108,58 +146,30 @@ function error_php($errno, $errstr, string $errfile = '', int $errline = 0,
         return;
     }
     // If it's a PHP warning or user error/warning, don't go further - indicates bad code, unsafe
-    if ($errno == E_WARNING)
+    $stops = [E_WARNING => 'PHP Warning', E_RECOVERABLE_ERROR => 'PHP Recoverable Error', E_USER_ERROR => 'Engine Error', E_USER_WARNING => 'Engine Warning'];
+    if (isset($stops[$errno]))
     {
-        error_critical('<strong>PHP Warning:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
+        error_critical("{$stops[$errno]}: {$errstr} ({$errno})", 'Line executed: ' . $errfile . ':' . $errline, []);
     }
-    elseif ($errno == E_RECOVERABLE_ERROR)
+    elseif (DEBUG)
     {
-        error_critical('<strong>PHP Recoverable Error:</strong> ' . $errstr . ' ('
-            . $errno . ')',
-            'Line executed: ' . $errfile . ':' . $errline, $errcontext);
-    }
-    elseif ($errno == E_USER_ERROR)
-    {
-        error_critical('<strong>Engine Error:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
-    }
-    elseif ($errno == E_USER_WARNING)
-    {
-        error_critical('<strong>Engine Warning:</strong> ' . $errstr . ' (' . $errno
-            . ')', 'Line executed: ' . $errfile . ':' . $errline,
-            $errcontext);
-    } elseif (DEBUG) {
-        // Determine the name to display from the error type
         // Only do anything if DEBUG is on, now
-        $errname = 'Unknown Error';
-        switch ($errno) {
-            case E_NOTICE:
-                $errname = 'PHP Notice';
-                break;
-            case E_USER_NOTICE:
-                $errname = 'User Notice';
-                break;
-            case 8192:
-                $errname = 'PHP Deprecation Notice';
-                break; // E_DEPRECATED [since 5.3]
-            case 16384:
-                $errname = 'User Deprecation Notice';
-                break; // E_USER_DEPRECATED [since 5.3]
-        }
-        echo 'A non-critical error has occurred. Page execution will continue. '
-            . 'Below are the details:<br /><strong>' . $errname
-            . '</strong>: ' . $errstr . ' (' . $errno . ')'
-            . '<br /><br />' . '<strong>Line executed</strong>: '
-            . $errfile . ':' . $errline . '<br /><br />';
-        // Only uncomment the below if you know what you're doing,
-        // for debug purposes.
-        //if (is_array($errcontext) && count($errcontext) > 0)
-        //{
-        //    echo '<strong>Context at error time:</strong> '
-        //            . '<br /><br />' . nl2br(print_r($errcontext, true));
-        //}
+        $names = [E_NOTICE => 'PHP Notice', E_USER_NOTICE => 'User Notice', E_DEPRECATED => 'PHP Deprecation Notice', E_USER_DEPRECATED => 'User Deprecation Notice'];
+        echo '<p><b>' . ($names[$errno] ?? 'Unknown Error') . '</b>: ' . htmlspecialchars((string)$errstr, ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1') . ' (' . $errno . ') in '
+            . htmlspecialchars($errfile, ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1') . ':' . $errline . '. The page carries on.</p>';
     }
 }
+
+/** An exception nobody caught: before this, PHP printed it to the player, database host and all. */
+set_exception_handler(static function (Throwable $e): void {
+    error_critical(get_class($e) . ': ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), $e->getTrace());
+});
+
+/** The errors PHP does not let anything handle (out of memory, out of time, a file that will not parse). */
+register_shutdown_function(static function (): void {
+    $e = error_get_last();
+    if ($e !== null && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        ini_set('memory_limit', (string)(memory_get_usage(true) + 16 * 1048576));
+        error_critical('PHP Fatal Error: ' . strtok($e['message'], "\n"), 'Line executed: ' . $e['file'] . ':' . $e['line'], []);
+    }
+});

@@ -68,7 +68,7 @@
 .arms input{position:absolute;opacity:0;width:1px;height:1px}
 .arms label span{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline;min-height:40px;align-content:center;padding:6px 14px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--line2)}
 .arms label small{color:var(--mute);font-size:13px}
-.arms input:checked+span{background:#3A2F12;box-shadow:inset 0 0 0 2px var(--acc)}
+.arms input:checked+span{background:var(--acc-tint);box-shadow:inset 0 0 0 2px var(--acc)}
 .arms input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
 .arms-one{margin:0 0 10px!important;color:var(--mute);text-align:left}.arms-one b{color:var(--ink)}
 .moves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}

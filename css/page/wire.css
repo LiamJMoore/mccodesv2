@@ -12,7 +12,7 @@
 .wire.long .ic{position:relative;grid-column:2;grid-row:1;margin:0;width:34px;height:34px;padding:5px;border-radius:50%;background:var(--card2);border:3px solid var(--card)}
 .wire.long li span{grid-column:3;padding-top:4px}
 .wire.long .w-boss .ic{background:#6E211D;color:#FFE1DC}
-.wire.long .w-event .ic{background:#3A2F12;color:var(--acc3)}
+.wire.long .w-event .ic{background:var(--acc-tint);color:var(--acc3)}
 .wire.long .w-heist .ic{background:#16301F;color:#8FE0B5}
 .wire.long li.day{display:block;position:relative;margin:14px 0 4px;padding:6px 0;background:var(--card);font:900 22px/1.1 var(--disp)}
 #wire-new{position:sticky;top:14px;z-index:3;display:flex;margin:0 auto 10px}

@@ -1,0 +1,25 @@
+@charset "ISO-8859-1";
+/* Contests: the clock is the headline, the board fills the width, and the prizes stand beside it. */
+.ct{margin:0 0 40px}
+.ct header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 30px;margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid var(--line2)}
+.ct header h4{margin:0;font-size:clamp(30px,5vw,46px);line-height:.95}.ct header p{margin:6px 0 0;color:var(--mute)}
+.page .ct-left{margin:0;color:var(--ink)}.ct-left time,.ct-left b{display:block;font:900 40px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--acc3)}.ct-left small{color:var(--mute);font-size:14px}
+.ct-in{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:34px;align-items:start}
+.ct-board{margin:0;padding:0;list-style:none}
+.ct-board li{display:grid;grid-template-columns:30px 40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}
+.ct-board li>b{font:900 23px/1 var(--disp);text-align:right;color:var(--mute)}.ct-board li.won>b{color:var(--acc3)}
+.ct-board .face{border-radius:var(--r2)}
+.ct-board span{min-width:0;overflow-wrap:anywhere}.ct-board span a{font-weight:600;color:var(--ink)}.ct-board small{color:var(--mute)}
+.ct-board span i{display:block;height:4px;margin-top:5px;width:var(--v);border-radius:2px;background:var(--line2)}.ct-board .won span i{background:var(--acc)}
+.ct-board em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.ct-board li.me{background:var(--card2);border-radius:var(--r2)}
+.ct-you{margin:14px 0 0;font-size:17px}.ct-none{color:var(--mute);margin:8px 0}
+.ct aside h5{margin:0 0 6px;font:600 15px/1.4 var(--body);color:var(--mute)}
+.ct-prizes{margin:0 0 16px;padding:0;list-style:none}.ct-prizes li{padding:7px 0;border-bottom:1px solid var(--line)}.ct-prizes small{display:block;color:var(--mute)}.ct-prizes b{font-weight:600}
+.ct-prizes li:first-child b{font:900 23px/1.1 var(--disp)}
+.ct-soon,.ct-past{margin:0 0 26px;padding:0;list-style:none}
+.ct-soon>li{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:10px 34px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ct-soon>li>div>b{font:900 25px/1.1 var(--disp)}.ct-soon p{margin:4px 0 0}
+.ct-past li{padding:10px 0;border-bottom:1px solid var(--line)}.ct-past small{margin-left:10px;color:var(--mute)}.ct-past p{margin:2px 0 0}
+.ct-rules{font-size:14px}
+@media (max-width:760px){.ct-in,.ct-soon>li{grid-template-columns:minmax(0,1fr);gap:20px}.ct-board li{grid-template-columns:22px 40px minmax(0,1fr) auto;gap:10px}.ct aside .btn{width:100%}}

@@ -38,7 +38,7 @@
 .streak .notches{display:flex;gap:3px;margin-top:8px}.notches i{flex:1;height:6px;border-radius:1px;background:#34343A}.notches i.on{background:var(--acc)}
 .stage-said{height:268px;overflow-y:auto}
 .stage .outcome{margin:0;min-height:100%;border:0;border-radius:0;background:none;border-top:4px solid var(--t)}
-.stage .o-win{background:#13251C}.stage .o-lose{background:#291514}.stage .o-jackpot{background:#2C240F}
+.stage .o-win{background:#13251C}.stage .o-lose{background:#291514}.stage .o-jackpot{background:var(--acc-dim)}
 .stage .idle,.stage .cell{margin:0;padding:18px;color:var(--mute)}
 .stage-said:has(.cell) .outcome{min-height:0}
 

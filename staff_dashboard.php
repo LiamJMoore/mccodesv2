@@ -1,89 +1,91 @@
 <?php
 declare(strict_types=1);
 /**
- * MCCodes engine v3: the staff dashboard.
+ * Trench Wars, engine v4: the staff dashboard. What needs somebody first, then the state of the city, then the places cheating
+ * shows first (engine/mods/Dashboard.php).
  */
-global $db, $ir, $h, $set;
+global $db, $h;
 require_once('sglobals.php');
-$admin = check_access('administrator');
-$t = dash_totals();
-$tile = fn (string $label, string $value, string $note = '', string $state = ''): string =>
-    "<div class='dash-tile {$state}'><small>" . e($label) . '</small><b>' . e($value) . '</b>' . ($note !== '' ? '<span>' . e($note) . '</span>' : '') . '</div>';
-echo '<h3>Dashboard</h3><div class="dash-tiles">'
-    . $tile('Players', number_format($t['players']), '+' . number_format($t['new_today']) . ' today, +' . number_format($t['new_week']) . ' this week')
-    . $tile('Online now', number_format($t['online']), 'in the last 15 minutes')
-    . $tile('Active today', number_format($t['active_day']), number_format($t['active_week']) . ' this week')
-    . $tile('Player reports', number_format($t['reports']), $t['reports'] > 0 ? 'waiting to be read' : 'none waiting', $t['reports'] > 0 ? 'warn' : '')
-    . $tile('Money in the game', '$' . dash_short($t['all_money']), 'pockets, banks, vaults, bounties')
-    . $tile('Crystals', dash_short($t['crystals']), 'in pockets')
-    . $tile('In hospital / jail', $t['hospital'] . ' / ' . $t['jail'], $t['fedjailed'] . ' in federal jail')
-    . $tile('Gangs', number_format($t['gangs']), '$' . dash_short($t['vaults']) . ' in vaults');
+
+$admin = staff_can('administrator');
+$t     = dash_totals();
+$wait  = ticket_waiting();
+$count = fn (int $n, string $one, string $many): string => $n === 1 ? "One {$one}" : number_format($n) . " {$many}";
+
+// what needs somebody
+$todo = [];
+if ($wait > 0) {
+    $todo[] = ['staff_tickets.php', 'mail', $count($wait, 'player is waiting for an answer', 'players are waiting for an answer'), 'Support tickets'];
+}
+if ($t['reports'] > 0) {
+    $todo[] = [staff_can('manage_player_reports') ? 'staff_users.php?action=reportsview' : '', 'flag', $count((int)$t['reports'], 'player report has not been read', 'player reports have not been read'), 'Player reports'];
+}
+$jobs = $admin ? health_jobs() : [];
+$late = array_filter($jobs, fn (array $j): bool => $j['late']);
+if ($late) {
+    $todo[] = ['staff_health.php', 'clock', $count(count($late), 'timed job is overdue', 'timed jobs are overdue'), 'Health'];
+}
+$fails = $admin ? (int)$db->value('SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0') : 0;
+if ($fails > 0) {
+    $todo[] = ['staff_health.php', 'alert', $count($fails, 'failed job is waiting to be dealt with', 'failed jobs are waiting to be dealt with'), 'Health'];
+}
+// figures that can only be wrong if something has gone wrong
+$problems = (int)$t['broken'] + (int)$t['negative_inventory'] + (int)$t['negative_vaults'];
+
+echo staff_page_head('Dashboard', 'What needs somebody, and how the city is doing.') . "<div class='db-top'><section><h4>Needs somebody</h4>";
+if ($todo) {
+    echo "<ul class='db-todo'>";
+    foreach ($todo as [$href, $icon, $words, $where]) {
+        $in = ui_icon($icon, 20) . '<span><b>' . e($words) . '</b><small>' . e($where) . '</small></span>';
+        echo '<li>' . ($href !== '' ? "<a href='" . e($href) . "'>{$in}</a>" : "<div>{$in}</div>") . '</li>';
+    }
+    echo '</ul>';
+} else {
+    echo "<p class='quiet'>Nothing. Put the kettle on.</p>";
+}
+echo "</section><section class='db-books " . ($problems === 0 ? 'ok' : 'bad') . "'><h4>" . ui_icon($problems === 0 ? 'check' : 'alert', 20) . ($problems === 0 ? 'Books balance' : $count($problems, 'thing in the books is wrong', 'things in the books are wrong')) . '</h4><p>'
+    . ($problems === 0 ? 'No player has a balance or bar below zero, no stack of items is below zero, and no gang vault is overdrawn.'
+        : 'Below zero, which should never happen: ' . (int)$t['broken'] . ' players\' balances or bars, ' . (int)$t['negative_inventory'] . ' stacks of items, ' . (int)$t['negative_vaults'] . ' gang vaults. Look them up in the ledger before you correct them.') . '</p></section></div>';
+
+$line = fn (string $what, string $value, string $note = ''): string => '<div><dt>' . e($what) . '</dt><dd>' . $value . ($note !== '' ? ' <small>' . e($note) . '</small>' : '') . '</dd></div>';
+echo "<div class='db-state'><section><h4>People</h4><dl>" . $line('Players', number_format($t['players']), number_format($t['new_today']) . ' new today, ' . number_format($t['new_week']) . ' this week')
+    . $line('Online now', number_format($t['online']), 'in the last 15 minutes') . $line('Active today', number_format($t['active_day']), number_format($t['active_week']) . ' this week')
+    . $line('In hospital', number_format($t['hospital'])) . $line('In jail', number_format($t['jail']), number_format($t['fedjailed']) . ' in federal jail') . '</dl></section>'
+    . "<section><h4>Money</h4><dl>" . $line('In the game', '$' . dash_short($t['all_money']), 'pockets, banks, vaults, bounties') . $line('In gang vaults', '$' . dash_short($t['vaults']), number_format($t['gangs']) . ((int)$t['gangs'] === 1 ? ' gang' : ' gangs'))
+    . $line('Crystals', dash_short($t['crystals']), 'in pockets');
 if ($admin) {
     $tk = store_takings();
-    echo $tile('Store, today', html_entity_decode(store_price($tk['today']), ENT_QUOTES, 'ISO-8859-1'), store_ready() ? 'payments are switched on' : 'payments are not set up', store_ready() ? '' : 'warn')
-        . $tile('Store, 30 days', html_entity_decode(store_price($tk['month']), ENT_QUOTES, 'ISO-8859-1'), $tk['count_month'] . ' purchases, ' . $tk['refunded_month'] . ' refunded');
+    echo $line('Store, today', store_price($tk['today']), store_ready() ? '' : 'payments are not set up') . $line('Store, 30 days', store_price($tk['month']), "{$tk['count_month']} bought, {$tk['refunded_month']} refunded");
 }
-echo '</div>';
-// integrity: figures that can only be wrong if something has gone wrong
-$problems = $t['broken'] + $t['negative_inventory'] + $t['negative_vaults'];
-echo "<div class='dash-check " . ($problems === 0 ? 'ok' : 'bad') . "'>" . ($problems === 0
-        ? '<b>Books balance.</b> No player has a negative balance or bar, no inventory stack is below zero, no gang vault is overdrawn.'
-        : "<b>{$problems} thing(s) need looking at:</b> {$t['broken']} player(s) with a negative balance or bar, {$t['negative_inventory']} inventory stack(s) below zero, {$t['negative_vaults']} overdrawn vault(s).") . '</div>';
-$hist = dash_history(30);
-$series = fn (string $col): array => array_map(fn ($r) => ['label' => date('j M', strtotime($r['day'])), 'value' => (float)$r[$col]], $hist);
-echo "<h4>The last 30 days</h4><div class='dash-charts'>"
-    . dash_chart('Money in the game', $series('money'), '#D4AF37', '$')
-    . dash_chart('Players active each day', $series('active'), '#CFCABD')
-    . dash_chart('Crystals in the game', $series('crystals'), '#D4AF37')
-    . dash_chart('New players each day', $series('signups'), '#CFCABD')
-    . '</div>';
-if ($hist) {
-    echo "<details class='dash-table'><summary>The same figures as a table</summary><table width='90%' cellspacing='1' class='table'><tr><th>Day</th><th>Players</th><th>Active</th><th>New</th><th>Money</th><th>Crystals</th></tr>";
-    foreach (array_reverse($hist) as $r) {
-        echo '<tr><td>' . date('j M Y', strtotime($r['day'])) . '</td><td>' . number_format((int)$r['players']) . '</td><td>' . number_format((int)$r['active']) . '</td><td>' . number_format((int)$r['signups'])
-            . '</td><td>' . money_formatter((int)$r['money']) . '</td><td>' . number_format((int)$r['crystals']) . '</td></tr>';
-    }
-    echo '</table></details>';
-}
-echo "<h4>Today</h4><table width='70%' cellspacing='1' class='table'>";
+echo '</dl></section><section><h4>Around the city</h4><dl>';
 foreach (dash_mods() as $label => $value) {
-    echo '<tr><td>' . e($label) . '</td><td>' . number_format($value) . '</td></tr>';
+    echo $line($label, number_format($value));
 }
-echo '</table>';
+echo '</dl></section></div>';
+
+$hist   = dash_history(30);
+$series = fn (string $col): array => array_map(fn ($r) => ['label' => date('j M', strtotime($r['day'])), 'value' => (float)$r[$col]], $hist);
+echo "<h4>The last 30 days</h4><div class='db-charts'>" . dash_chart('Money in the game', $series('money'), look_accent(), '$') . dash_chart('Players active each day', $series('active'), '#CFCABD')
+    . dash_chart('Crystals in the game', $series('crystals'), look_accent()) . dash_chart('New players each day', $series('signups'), '#CFCABD') . '</div>';
+if ($hist) {
+    echo "<details class='db-more'><summary>The same figures as a table</summary>" . staff_table(['Day', 'Players', 'Active', 'New', 'Money', 'Crystals'], array_map(fn (array $r): array => [date('j M Y', strtotime($r['day'])),
+        number_format((int)$r['players']), number_format((int)$r['active']), number_format((int)$r['signups']), money_formatter((int)$r['money']), number_format((int)$r['crystals'])], array_reverse($hist))) . '</details>';
+}
+
 if ($admin) {
     $w = dash_watch();
-    echo "<h4>Worth a look</h4><p>Nothing here is proof of anything; these are the places cheating usually shows first.</p>
-    <h5>Largest cash transfers in the last 24 hours</h5><table width='90%' cellspacing='1' class='table'><tr><th>From</th><th>To</th><th>Amount</th><th>When</th><th></th></tr>";
-    foreach ($w['transfers'] as $x) {
-        echo "<tr><td><a href='viewuser.php?u={$x['cxFROM']}'>" . e((string)$x['fname']) . "</a></td><td><a href='viewuser.php?u={$x['cxTO']}'>" . e((string)$x['tname']) . '</a></td><td>' . money_formatter((int)$x['cxAMOUNT'])
-            . '</td><td>' . date('j M, H:i', (int)$x['cxTIME']) . '</td><td>' . ((int)$x['same_ip'] ? "<b class='dash-flag'>Same IP address</b>" : '') . '</td></tr>';
-    }
-    echo ($w['transfers'] ? '' : "<tr><td colspan='5'>None.</td></tr>") . "</table>
-    <h5>Accounts active this week from the same IP address</h5><table width='90%' cellspacing='1' class='table'><tr><th>IP address</th><th>Accounts</th><th>Who</th></tr>";
-    foreach ($w['shared_ips'] as $x) {
-        echo '<tr><td>' . e($x['lastip']) . "</td><td>{$x['accounts']}</td><td>" . e((string)$x['who']) . '</td></tr>';
-    }
-    echo ($w['shared_ips'] ? '' : "<tr><td colspan='3'>None.</td></tr>") . "</table>
-    <h5>Richest players</h5><table width='90%' cellspacing='1' class='table'><tr><th>Player</th><th>Level</th><th>Pocket and banks</th><th>Share of all money</th></tr>";
-    foreach ($w['richest'] as $x) {
-        $share = $t['all_money'] > 0 ? round((int)$x['worth'] / $t['all_money'] * 100, 1) : 0;
-        echo "<tr><td><a href='viewuser.php?u={$x['userid']}'>" . e($x['username']) . "</a> [{$x['userid']}]</td><td>{$x['level']}</td><td>" . money_formatter((int)$x['worth']) . '</td><td>' . ($share >= 25 ? "<b class='dash-flag'>{$share}%</b>" : "{$share}%") . '</td></tr>';
-    }
-    echo "</table>
-    <h5>Five or more failed logins in the last hour</h5><table width='60%' cellspacing='1' class='table'><tr><th>IP address</th><th>Failed tries</th></tr>";
-    foreach ($w['failed_logins'] as $x) {
-        echo '<tr><td>' . e($x['ip']) . "</td><td>{$x['tries']}</td></tr>";
-    }
-    echo ($w['failed_logins'] ? '' : "<tr><td colspan='2'>None.</td></tr>") . '</table>';
-    $hl = dash_health();
-    echo "<h4>System</h4><table width='90%' cellspacing='1' class='table'><tr><th>Timed job</th><th>Last ran</th><th></th></tr>";
-    foreach ($hl['crons'] as $c) {
-        echo '<tr><td>' . e($c['name']) . '</td><td>' . e((string)$c['last_run']) . '</td><td>' . ($c['late'] ? "<b class='dash-flag'>Overdue</b>" : 'On time') . '</td></tr>';
-    }
-    echo "</table><br /><table width='70%' cellspacing='1' class='table'>
-    <tr><th>Timed jobs that failed in the last 24 hours</th><td>" . ($hl['cron_fails'] > 0 ? "<b class='dash-flag'>{$hl['cron_fails']}</b>" : '0') . "</td></tr>
-    <tr><th>Engine</th><td>v{$hl['engine']}</td></tr>
-    <tr><th>Database schema</th><td>step {$hl['schema']} of {$hl['schema_latest']}" . ($hl['schema'] < $hl['schema_latest'] ? " <b class='dash-flag'>behind</b>" : '') . "</td></tr>
-    <tr><th>PHP</th><td>" . e($hl['php']) . '</td></tr><tr><th>Database</th><td>' . e($hl['database']) . '</td></tr></table>';
+    echo "<h4>Worth a look</h4><p class='quiet'>Nothing here proves anything. These are the places cheating usually shows first.</p><h5>Largest cash transfers in the last 24 hours</h5>"
+        . staff_table(['From', 'To', 'Amount', 'When', ''], array_map(fn (array $x): array => [staff_who($x['cxFROM'], $x['fname']), staff_who($x['cxTO'], $x['tname']), money_formatter((int)$x['cxAMOUNT']), date('j M, H:i', (int)$x['cxTIME']),
+            (int)$x['same_ip'] ? "<span class='tag gold'>Same address</span>" : ''], $w['transfers']), 'None.')
+        . '<h5>Accounts active this week from the same address</h5>'
+        . staff_table(['Address', 'Accounts', 'Who'], array_map(fn (array $x): array => [e($x['lastip']), (string)(int)$x['accounts'], staff_text($x['who'])], $w['shared_ips']), 'None.')
+        . "<p><a href='staff_accounts.php'>Shared accounts</a> weighs these against devices and gifts.</p><h5>Richest players</h5>"
+        . staff_table(['Player', 'Level', 'Pocket and banks', 'Share of all money'], array_map(function (array $x) use ($t): array {
+            $share = $t['all_money'] > 0 ? round((int)$x['worth'] / $t['all_money'] * 100, 1) : 0;
+            return [staff_who($x['userid'], $x['username']), (string)(int)$x['level'], money_formatter((int)$x['worth']), $share . '%' . ($share >= 25 ? " <span class='tag gold'>A lot for one player</span>" : '')];
+        }, $w['richest']), 'Nobody.')
+        . '<h5>Five or more failed logins in the last hour</h5>' . staff_table(['Address', 'Failed tries'], array_map(fn (array $x): array => [e($x['ip']), (string)(int)$x['tries']], $w['failed_logins']), 'None.')
+        . '<h4>Timed jobs</h4>' . staff_table(['Timed job', 'Last ran', ''], array_map(fn (array $j): array => [e($j['words']), $j['ago'] === null ? 'Never' : health_ago($j['ago']), $j['late'] ? "<span class='tag bad'>Overdue</span>" : 'On time'], array_values($jobs)))
+        . "<p>Everything else about the machine is under <a href='staff_health.php'>Health</a>.</p>";
 }
 $h->endpage();

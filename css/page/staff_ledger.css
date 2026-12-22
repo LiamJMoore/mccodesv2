@@ -1,0 +1,11 @@
+@charset "ISO-8859-1";
+/* Staff, the ledger: one row to search with, the player's totals, then the lines. */
+.lg-find{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:14px;align-items:start;margin:0 0 24px;padding:0 0 22px;border-bottom:1px solid var(--line);text-align:left}
+.lg-find>button{margin-top:26px;min-height:42px}
+.lg-who h4{margin:0}.lg-who .quiet{margin:2px 0 10px}
+.lg-who dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px 34px;margin:0 0 26px}
+.lg-who dt{font-weight:600}.lg-who dt small{color:var(--mute);font-weight:400}.lg-who dd{margin:0 0 10px;font-variant-numeric:tabular-nums}
+.lg-bal{display:block;height:6px;margin-top:7px;border-radius:3px;background:linear-gradient(90deg,var(--good) var(--v),var(--bad) 0)}
+.amt-in,.amt-out{white-space:nowrap}.lg-at{white-space:nowrap}
+.lg-nav{display:flex;align-items:center;gap:12px}.lg-nav span{color:var(--mute)}
+@media (max-width:900px){.lg-find{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lg-find>button{grid-column:1/-1;margin:0}}

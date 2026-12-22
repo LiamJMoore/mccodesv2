@@ -16,6 +16,7 @@
   --line:#2A2A2E;--line2:#3B3A3C;
   --ink:#F1EDE2;--mute:#A39E92;
   --acc:#E3B53A;--acc2:#B98A22;--acc3:#F2CF6B;--gold:#E3B53A;
+  --acc-tint:#3A2F12;--acc-dim:#2C240F;--acc-edge:#6F5320;   /* the accent, faint: tags, wins, notices */
   --good:#4CC38A;--warn:#F0A63C;--bad:#EF6A62;
   --c-energy:#4CC38A;--c-will:#5AA9D6;--c-brave:#E3B53A;--c-exp:#B39AE0;--c-hp:#EF6A62;
   --on-gold:#181204;--grad:var(--acc);
@@ -73,7 +74,7 @@ button.nav-a{justify-content:flex-start;color:#CFCABD!important;width:100%;text-
 .scene-where small{display:block;margin-top:4px;font:500 13px var(--body);color:#EDE6D4}
 .notices{position:relative;z-index:2;justify-content:flex-end;min-height:0;margin:0 0 12px}
 .notice{padding:8px 12px;border-radius:var(--r2);background:#1D1D21;backdrop-filter:none;-webkit-backdrop-filter:none}
-.n-hosp{border-color:#7A3431;background:#2B1615}.n-jail{border-color:#6F5320;background:#2A2010}
+.n-hosp{border-color:#7A3431;background:#2B1615}.n-jail{border-color:var(--acc-edge);background:#2A2010}
 .n-donate{background:#1D1D21;border-color:var(--line2);animation:none;box-shadow:none}
 .n-donate:hover{transform:none;border-color:var(--acc)}
 .page{position:relative;z-index:1;padding:26px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);box-shadow:0 24px 50px -30px #000;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}
@@ -98,7 +99,7 @@ button.big,.btn.big{min-height:52px;padding:12px 26px;font:900 23px/1 var(--disp
 button:disabled,input[type=submit]:disabled{background:var(--card2);color:var(--mute)!important;opacity:1;cursor:not-allowed}
 .linkish{min-height:0}
 input[type=text],input[type=password],input[type=number],input[type=email],input:not([type]),select,textarea{border-radius:var(--r2);border-color:var(--line2);background:#0E0E10}
-input:focus,select:focus,textarea:focus{border-color:var(--acc);background:#0E0E10;box-shadow:0 0 0 3px rgba(227,181,58,.25)}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);background:#0E0E10;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
 form.sending{opacity:.65;pointer-events:none}
 
 /* ---- tables ---- */
@@ -116,7 +117,7 @@ form.sending{opacity:.65;pointer-events:none}
 .facts div{display:flex;flex-direction:column-reverse}
 .facts dt{color:var(--mute);font-size:13px}.facts dd{margin:0;font:900 26px/1.1 var(--disp);font-variant-numeric:tabular-nums}
 .tag{display:inline-block;padding:2px 8px;border-radius:4px;background:#2E2E33;color:var(--ink);font:600 12.5px/1.5 var(--body)}
-.tag.gold{background:#3A2F12;color:var(--acc3)}.tag.good{background:#16301F;color:#8FE0B5}.tag.bad{background:#361918;color:#F9A7A1}
+.tag.gold{background:var(--acc-tint);color:var(--acc3)}.tag.good{background:#16301F;color:#8FE0B5}.tag.bad{background:#361918;color:#F9A7A1}
 .tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs a{padding:9px 14px;color:var(--mute)!important;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
 .tabs a:hover{color:var(--ink)!important}.tabs a.on{color:var(--ink)!important;border-color:var(--acc)}
@@ -131,7 +132,7 @@ form.sending{opacity:.65;pointer-events:none}
 /* ---- what just happened ---- */
 .outcome{--t:var(--line2);position:relative;overflow:hidden;margin:0 0 18px;padding:16px 18px;border-radius:var(--r);border:1px solid var(--t);background:var(--card2);text-align:left}
 .outcome h4{margin:0;font-size:27px}.outcome p{margin:4px 0 0}
-.o-win{--t:#2F7E58;background:#13251C}.o-lose{--t:#8A3A36;background:#291514}.o-jackpot{--t:var(--acc);background:#2C240F}
+.o-win{--t:#2F7E58;background:#13251C}.o-lose{--t:#8A3A36;background:#291514}.o-jackpot{--t:var(--acc);background:var(--acc-dim)}
 .o-jackpot h4{color:var(--acc3)}
 .gains{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0}
 .gain{display:flex;align-items:center;gap:6px;font:900 21px/1 var(--disp);color:#A5E8C6;font-variant-numeric:tabular-nums}
@@ -174,6 +175,7 @@ body.auth.mc26{background-color:#0B0B0D}
 .auth-card{border-radius:var(--r);background:#151518F2;border-color:var(--line2);backdrop-filter:none;-webkit-backdrop-filter:none}
 .auth-foot{color:#EDE6D4;text-shadow:0 0 6px #000,0 0 6px #000}
 .auth-card h2{font-size:34px}
+.auth-notice{display:flex;gap:10px;margin:0 0 18px;padding:11px 14px;border-radius:var(--r2);background:var(--acc-dim);box-shadow:inset 0 0 0 1px var(--acc-edge);color:var(--ink);line-height:1.45}.auth-notice .ic{flex:none;margin-top:2px;color:var(--acc3)}
 
 /* ---- phones ---- */
 @media (max-width:900px){

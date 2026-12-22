@@ -1,5 +1,32 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Offline</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#09090A;color:#E7ECF7;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
-h1{font-size:22px;margin:0 0 8px}p{color:#8D99B5;margin:0 0 18px}a{display:inline-block;padding:10px 18px;border-radius:10px;background:#D4AF37;color:#1A1405;font-weight:700;text-decoration:none}</style></head>
-<body><div><h1>You are offline</h1><p>The game needs a connection. Nothing has been lost.</p><a href="loggedin.php">Try again</a></div></body></html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>No connection</title>
+<style>
+@font-face{font-family:'Big Shoulders';src:url(fonts/big-shoulders-display-latin-900-normal.woff2) format('woff2');font-weight:900;font-display:swap}
+@font-face{font-family:Barlow;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;align-items:center;padding:28px clamp(20px,8vw,120px) 34vh;background:#0B0B0D;color:#F1EDE2;font:17px/1.55 Barlow,'Segoe UI',system-ui,sans-serif}
+.pp-sky{position:fixed;z-index:-1;left:0;right:0;bottom:0;width:100%;height:38vh}
+.page{max-width:620px}
+.page h3{margin:0 0 12px;font:900 clamp(42px,8vw,76px)/.95 'Big Shoulders','Arial Narrow',Impact,sans-serif;text-wrap:balance}
+.page p{margin:0 0 12px;max-width:56ch}.page a{color:#F1EDE2}.page small,.page .quiet{color:#A39E92;font-size:15px}
+.page pre{overflow:auto;padding:12px;border-radius:6px;background:#17171A;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.stop>.ic{display:none}
+.page .btn{display:inline-flex;align-items:center;min-height:46px;margin:12px 8px 0 0;padding:8px 20px;border-radius:6px;background:#E3B53A;color:#181204!important;font-weight:600;text-decoration:none}
+.page .btn.ghost{background:#1D1D21;color:#F1EDE2!important;box-shadow:inset 0 0 0 1px #3B3A3C}
+:focus-visible{outline:2px solid #F1EDE2;outline-offset:3px}
+.live{min-height:1.5em}
+</style></head>
+<body><svg class='pp-sky' viewBox='0 0 1200 300' preserveAspectRatio='xMidYMax slice' aria-hidden='true'><path d='M0 300V150h44V112h60V168h36V92h50V134h70V70h42V150h52V108h64V84h30V140h58V102h72V160h34V76h54V124h66V94h40V148h70V60h36V130h62V104h54V156h44V88h66V138h56V110h42V300z' fill='#14151B'/><path d='M0 300V190h70V160h64V210h40V120h92V176h30V96h74V150h22l34-34 34 34V205h48V130h18V104h10V130h52V182h44V88h16V66h40V88h16V170h36V140h88V200h30V112h70V158h58V126h46V188h62V148h84V206h36V118h76V172h60V300z' fill='#1D1E25'/><path d='M196 142h9v12h-9z' fill='#F2C14E'/><path d='M318 118h9v12h-9z' fill='#F2C14E'/><path d='M716 108h9v12h-9z' fill='#121318'/><path d='M508 152h9v12h-9z' fill='#121318'/><path d='M1010 170h9v12h-9z' fill='#121318'/><path d='M842 162h9v12h-9z' fill='#121318'/><path d='M100 182h9v12h-9z' fill='#121318'/><path d='M1128 140h9v12h-9z' fill='#121318'/><path d='M300 160h9v12h-9z' fill='#121318'/><path d='M690 200h9v12h-9z' fill='#121318'/><path d='M912 146h9v12h-9z' fill='#121318'/><path d='M530 214h9v12h-9z' fill='#121318'/><path d='M220 200h9v12h-9z' fill='#121318'/><path d='M1040 210h9v12h-9z' fill='#121318'/><path d='M386 176h9v12h-9z' fill='#121318'/></svg>
+<main class="page"><section class="stop"><h3>The line is dead</h3>
+<p>You are offline. The game only runs on a connection, and the city goes on without you. Everything you had is where you left it.</p>
+<p class="quiet live" id="line" role="status"></p>
+<div><a class="btn" href="index.php">Try again</a></div></section></main>
+<script>
+/* the moment the connection is back, load the page that was asked for */
+(function () {
+    var line = document.getElementById('line'), again = document.querySelector('.btn');
+    if (!/offline\.html$/.test(location.pathname)) { line.textContent = 'This page loads by itself when the connection is back.'; addEventListener('online', function () { location.reload(); });
+        again.addEventListener('click', function (e) { e.preventDefault(); location.reload(); }); }
+}());
+</script></body></html>
