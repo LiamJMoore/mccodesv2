@@ -2,7 +2,7 @@
    Everything here can also be done from the lists on the page. */
 (function () {
     'use strict';
-    var MCC = window.MCC || {}, R = null, canvas = null, stage = null, scene = null, files = null, arranging = false, sel = 0, ghost = null, timer = 0, queue = Promise.resolve(), tags = {}, full = false, thumbs = {}, eye = null, gone = false;
+    var MCC = window.MCC || {}, R = null, canvas = null, stage = null, scene = null, files = null, arranging = false, sel = 0, ghost = null, timer = 0, queue = Promise.resolve(), tags = {}, full = false, thumbs = {}, eye = null, gone = false, lost = 0;
     var $ = function (q, el) { return (el || document).querySelector(q); }, all = function (q, el) { return Array.from((el || document).querySelectorAll(q)); };
     function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
     function button(text, fn, label) { var b = el('button', 'ghost', text); b.type = 'button'; if (label) { b.setAttribute('aria-label', label); b.title = label; } b.addEventListener('click', fn); return b; }
@@ -20,7 +20,7 @@
         load().then(function () {
             if (gone || stage !== mine || R) { return; }
             var small = Math.min(screen.width, innerWidth) < 700; canvas = el('canvas', 'loft-canvas'); canvas.tabIndex = 0; canvas.setAttribute('role', 'application');
-            try { R = window.MCCLoft.make(canvas, { small: small, detail: small ? .72 : 1, still: !!MCC.calm }); if (!R) { return; } put(); R.onlost = function () { shut(); }; R.onready = function () { if (stage) { stage.classList.add('live'); } }; R.onframe = follow; R.set(scene); window.MCCLoftRoom = R; } catch (e) { if (window.console) { console.warn(e); } shut(); return; }
+            try { R = window.MCCLoft.make(canvas, { small: small, detail: small ? .72 : 1, still: !!MCC.calm }); if (!R) { return; } put(); R.onlost = function () { shut(); if (++lost < 4) { setTimeout(function () { if (!gone && stage && !R) { open(); } }, 900 * lost); } }; R.onready = function () { if (stage) { stage.classList.add('live'); } }; R.onframe = follow; R.set(scene); window.MCCLoftRoom = R; } catch (e) { if (window.console) { console.warn(e); } shut(); return; }
             hands(); eye = new IntersectionObserver(function (s) { R && R.show(s[s.length - 1].isIntersecting && !document.hidden); }); eye.observe(canvas); dress();
         }).catch(function () {});
     }
