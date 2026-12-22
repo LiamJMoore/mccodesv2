@@ -56,7 +56,8 @@
 .wx-chip.rare{color:var(--acc3)!important}
 .scene-where small{width:fit-content;padding:2px 7px;margin-left:-7px;border-radius:4px;background:rgba(16,17,20,.58);line-height:1.35}
 .wx-chip:hover>span:last-child{text-decoration:underline}
-@media (max-width:900px){.wx-chip{right:19px;top:9px;display:flex;flex-direction:row-reverse;align-items:center;gap:8px;min-height:0;padding:3px 8px}.wx-chip::after{content:"";position:absolute;inset:-9px 0 -4px}.wx-now b{font-size:22px}.wx-chip>span:last-child{font-size:13px}.scene-where small{max-width:calc(100vw - 112px);font-size:12px}}
+@media (min-width:901px){.scene:has(+.sound-btn) .wx-chip{right:calc(clamp(14px,3vw,40px) + 134px)}}      /* the sound switch has the corner (css/feel.css) */
+@media (max-width:900px){.wx-chip{right:19px;top:9px;display:flex;flex-direction:row-reverse;align-items:center;gap:8px;min-height:0;padding:3px 8px}.wx-chip::after{content:"";position:absolute;inset:-9px 0 -4px}.scene:has(+.sound-btn) .wx-chip{right:58px}.wx-now b{font-size:22px}.wx-chip>span:last-child{font-size:13px}.scene-where small{max-width:calc(100vw - 112px);font-size:12px}}
 .wx-word{display:flex;align-items:center;gap:6px;margin:-2px 0 4px;font:600 14px/1.3 var(--body);color:var(--acc3)}
 /* the same air over the city map: a flat tint, and what falls, standing still */
 .city .wx-air{position:absolute;inset:0;pointer-events:none;background:var(--air,none)}
@@ -71,4 +72,4 @@
 .prompt-x button{min-height:40px;padding:0 4px;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-weight:400;font-size:14px;text-decoration:underline}
 @media (max-width:600px){.kin-card{grid-template-columns:auto minmax(0,1fr)}.kin-card .prompt-x{grid-column:2}}
 .scene:has(.year-sky) .scene-where{top:54px}      /* under the bunting */
-@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:34px}}
+@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:22px}}
