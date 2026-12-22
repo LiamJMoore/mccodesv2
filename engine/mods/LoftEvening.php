@@ -29,12 +29,25 @@ const MCC_PARTY_MOOD = ['somewhere to sit' => [['sofa2', 'chester', 'curve', 'ch
     'something to play' => [['billiards', 'cardtable', 'chess', 'fortune'], 5, 2], 'somewhere to pour' => [['barcounter', 'drinksglobe', 'decanter', 'icebox'], 5, 2], 'low light' => [['chandelier', 'neon', 'candelabra', 'glasslamp', 'torchere', 'arc'], 3, 3],
     'a floor to dance on' => [['fanrug', 'persian', 'roundrug', 'hide'], 4, 1]];
 
-/** The evening that is on, or to come, at a home; or null. */
-function party_of(int $host): ?array
+/**
+ * A home and the evenings in it that have not been added up, in one query: [the home or null, [evenings, newest first]].
+ * The top of the page and the page itself both ask, so it is kept, until $again.
+ */
+function party_home(int $host, bool $again = false): array
 {
     global $db;
-    $p = $db->row('SELECT * FROM `v4_loft_parties` WHERE `host` = ? AND `told` = 0 AND `ends` > ? ORDER BY `id` DESC LIMIT 1', [$host, time()]);
-    return $p === null ? null : party_read($p);
+    static $kept = [];
+    if ($again || !isset($kept[$host])) {
+        $rows = $db->all('SELECT `l`.*, `p`.* FROM `v4_lofts` AS `l` LEFT JOIN `v4_loft_parties` AS `p` ON `p`.`host` = `l`.`userid` AND `p`.`told` = 0 WHERE `l`.`userid` = ? ORDER BY `p`.`id` DESC LIMIT 4', [$host]);
+        $kept[$host] = [$rows ? loft_read($rows[0]) : null, array_map(fn (array $r): array => party_read($r), array_filter($rows, fn (array $r): bool => $r['id'] !== null))];
+    }
+    return $kept[$host];
+}
+
+/** Of those, the one that is on or to come. */
+function party_next(array $evenings): ?array
+{
+    return array_values(array_filter($evenings, fn (array $p): bool => $p['ends'] > time()))[0] ?? null;
 }
 
 function party_read(array $p): array
@@ -163,6 +176,9 @@ function party_guests(int $party): array
 function party_souls(array $home): array
 {
     $known = souls_known($home['userid']);
+    if (!array_filter($known, fn (array $k): bool => $k['warm'] >= 10)) {
+        return [];
+    }
     $here = array_filter(souls_people(), fn (array $p): bool => (int)$p['city'] === $home['city'] && $p['state'] === '' && isset($known[$p['id']]) && $known[$p['id']]['warm'] >= 10 && $known[$p['id']]['grudge'] < MCC_SOULS_COLD);
     uksort($here, fn (string $a, string $b): int => $known[$b]['warm'] <=> $known[$a]['warm'] ?: strcmp($a, $b));
     return array_slice(array_keys($here), 0, 3);
@@ -176,15 +192,14 @@ function party_mood(array $party, array $guests, array $things, int $souls): int
 }
 
 /** Add up an evening that is over, once, whoever looks first. Returns the row it added up, or null. */
-function party_settle(array $home): ?array
+function party_settle(array $home, array $evenings): ?array
 {
     global $db;
     $host = $home['userid'];
-    $p = $db->row('SELECT * FROM `v4_loft_parties` WHERE `host` = ? AND `told` = 0 AND `ends` <= ? ORDER BY `id` LIMIT 1', [$host, time()]);
+    $p = array_values(array_filter($evenings, fn (array $p): bool => $p['ends'] <= time()))[0] ?? null;
     if ($p === null) {
         return null;
     }
-    $p = party_read($p);
     $guests = party_guests($p['id']);
     $souls = party_souls($home);
     $mood = party_mood($p, $guests, loft_out(loft_things($host)), count($souls));
@@ -226,11 +241,10 @@ function party_open(int $limit = 6): array
         WHERE `p`.`list` = 'latch' AND `p`.`told` = 0 AND `p`.`ends` > ? AND `p`.`starts` < ? AND `u`.`fedjail` = 0 ORDER BY `p`.`starts` LIMIT {$limit}", [$now, $now + 86400]));
 }
 
-// an evening sounds like one: the rooms are as loud as a bar while it lasts (engine/mods/Sound.php). One query, on that page only
+// an evening sounds like one: the rooms are as loud as a bar while it lasts (engine/mods/Sound.php). It asks what the page asks anyway
 $GLOBALS['mcc_sound_facts'][] = function (array $facts, array $ir): array {
     if (ui_here() !== 'loft.php' || $facts['room'] !== 'room' || in_str('show', 14) !== '') {
         return $facts;
     }
-    $now = time();
-    return $GLOBALS['db']->value('SELECT 1 FROM `v4_loft_parties` WHERE `host` = ? AND `starts` <= ? AND `ends` > ? LIMIT 1', [in_int('u', 0, $_GET) ?: (int)$ir['userid'], $now, $now]) === null ? $facts : ['room' => 'bar'] + $facts;
+    return (party_next(party_home(in_int('u', 0, $_GET) ?: (int)$ir['userid'])[1])['on'] ?? false) ? ['room' => 'bar'] + $facts : $facts;
 };

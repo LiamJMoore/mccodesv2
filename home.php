@@ -85,7 +85,7 @@ foreach ($p['fittings'] as $k => $f) {
     }
 }
 echo "<div class='deed'><p>" . e($p['house']) . ', ' . $used . ' of ' . $p['rooms'] . ' rooms fitted.' . ($mine ? ' It takes fittings up to level ' . $p['max'] . '.' : '') . '</p>'
-    . (array_filter($sum) ? hall_effects_html(array_filter($sum)) : '') . "<p><a href='arms.php?wall={$whose}'>" . ($mine ? 'The wall over the fireplace' : 'Look at the wall over the fireplace') . '</a></p></div>';
+    . (array_filter($sum) ? hall_effects_html(array_filter($sum)) : '') . "<p><a href='arms.php?wall={$whose}'>" . ($mine ? 'The wall over the fireplace' : 'Look at the wall over the fireplace') . '</a></p>' . (($up = loft_link($whose, $mine)) !== '' ? "<p>{$up}</p>" : '') . '</div>';
 if ($p['guest_of'] > 0) {
     $sp = $p['guest_of'];
     echo "<p class='note'>" . ui_icon('key', 18) . ' <span>' . ($mine ? "You are living at <a href='home.php?u={$sp}'>your spouse's place</a>, so it is their fittings that work for you. Yours are here for when you come back." : e($p['name']) . " is living at <a href='home.php?u={$sp}'>their spouse's place</a> for now.") . '</span></p>';

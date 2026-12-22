@@ -31,7 +31,7 @@ if ($show !== '') {
     }
     $things = loft_parse(loft_shows()[$show][5]);
 } elseif ($mine) {
-    $home = loft_of($me) ?? loft_open($me);
+    $home = party_home($me)[0] ?? loft_open($me);
 } else {
     $u = $db->row('SELECT `userid`, `username`, `location`, `user_level` FROM `users` WHERE `userid` = ?', [$whose]) ?? page_stop('Nobody lives there', 'The street has no such number.', 'home', 'loft.php', 'Your rooms');
     $name = e($u['username']);
@@ -39,8 +39,8 @@ if ($show !== '') {
         [$home, $things] = loft_resident($u);
         $resident = $u;
     } else {
-        $home = loft_of($whose) ?? page_stop('Nobody has been up there', "{$name} has rooms somewhere, and has never opened the door of them.", 'home', 'viewuser.php?u=' . $whose, $name);
-        $party = party_of($whose);
+        $home = party_home($whose)[0] ?? page_stop('Nobody has been up there', "{$name} has rooms somewhere, and has never opened the door of them.", 'home', 'viewuser.php?u=' . $whose, $name);
+        $party = party_next(party_home($whose)[1]);
         $why = loft_may_enter($home, $me, $party !== null && $party['on'] ? $party : null);
         if ($why !== null) {
             page_stop("{$name}&rsquo;s door", e($why), 'lock', 'viewuser.php?u=' . $whose, $name);
@@ -64,7 +64,7 @@ if ($do !== '') {
     } elseif ($mine) {
         switch ($do) {
             case 'put':
-                $why = loft_put($me, $thing, in_int('x', 99, $_POST), in_int('y', 99, $_POST), in_int('turn', 0, $_POST) % 4);
+                $why = loft_put($me, $thing, isset($_POST['across']) ? in_int('across', 99, $_POST) - 1 : in_int('x', 99, $_POST), isset($_POST['down']) ? in_int('down', 99, $_POST) - 1 : in_int('y', 99, $_POST), in_int('turn', 0, $_POST) % 4);
                 $said = $why === null ? play_outcome('info', 'Moved') : $no($why);
                 break;
             case 'step':
@@ -188,7 +188,7 @@ if ($do !== '') {
             default:
                 $said = $no('You cannot do that here.');
         }
-        $home = loft_of($whose) ?? $home;
+        $home = party_home($whose, true)[0] ?? $home;
     }
 }
 
@@ -196,7 +196,7 @@ if ($do !== '') {
 $now = time();
 if ($mine) {
     if (!$quiet) {
-        party_settle($home);
+        party_settle($home, party_home($me)[1]);
         loft_calls_settle($home);
         if ($home['seen'] < $now - 3600) {
             $db->exec('UPDATE `v4_lofts` SET `seen` = ? WHERE `userid` = ?', [$now, $me]);
@@ -211,7 +211,7 @@ if ($quiet) {                                    // the room asked, and is told 
 }
 if (!$mine && $resident === null && $show === '') {
     if ($do === '') {
-        party_settle($home);
+        party_settle($home, party_home($whose)[1]);
     }
     loft_visit($whose, $me);
     $things = loft_things($whose);
@@ -233,10 +233,10 @@ $guests = [];
 $visitors = [];
 $souls = [];
 if ($mine) {
-    $party = party_of($me);
-    $calls = loft_calls($me);
+    $party = party_next(party_home($me)[1]);
+    $calls = $see === 'room' ? loft_calls($me) : [];
 }
-if ($show === '' && $resident === null) {
+if ($show === '' && $resident === null && (!$mine || in_array($see, ['room', 'people', 'evening'], true))) {
     $visitors = array_filter(loft_visitors($home['userid']), fn (array $v): bool => $v['userid'] !== $home['userid']);
     if ($party !== null && $party['on']) {
         $guests = party_guests($party['id']);
@@ -387,7 +387,7 @@ if (!$mine) {
     $wish = explode(':', $home['wish']);
     if (isset(loft_book()[$wish[1] ?? '']) && (int)$wish[2] > $now) {
         $b = loft_book()[$wish[1]];
-        echo "<p class='note'>" . ui_icon('eye', 18) . ' <span>' . e($db->value('SELECT `name` FROM `v4_loft_calls` WHERE `userid` = ? AND `who` = ? ORDER BY `id` DESC LIMIT 1', [$me, $wish[0]], 'Somebody')) . ' would like to see ' . e(preg_replace('/^the /', 'a ', loft_the($wish[1]))) . " here. <a href='loft.php?see=book&amp;g={$b['group']}#p-{$wish[1]}'>" . money_formatter($b['price']) . '</a>, and they will be back to look before ' . date('l', (int)$wish[2]) . '.</span></p>';
+        echo "<p class='note'>" . ui_icon('eye', 18) . ' <span>' . e(array_column($calls, 'name', 'who')[$wish[0]] ?? $db->value('SELECT `name` FROM `v4_loft_calls` WHERE `userid` = ? AND `who` = ? ORDER BY `id` DESC LIMIT 1', [$me, $wish[0]], 'Somebody')) . ' would like to see ' . e(preg_replace('/^the /', 'a ', loft_the($wish[1]))) . " here. <a href='loft.php?see=book&amp;g={$b['group']}#p-{$wish[1]}'>" . money_formatter($b['price']) . '</a>, and they will be back to look before ' . date('l', (int)$wish[2]) . '.</span></p>';
     }
     echo $look();
     if (!$c) {
@@ -431,10 +431,10 @@ if (!$mine) {
             $turns .= "<option value='{$i}'" . ($t['turn'] === $i ? ' selected' : '') . ">{$label}</option>";
         }
         $back = loft_resale($t);
-        echo "<section class='loft-one' id='one'>" . loft_draw_piece($t['kind'], $t['col'], 132) . '<div><h4>' . e($b['name']) . '</h4><p>' . e($b['line']) . "</p><p class='quiet'>" . $where($t) . '.' . ($t['how'] === 'gift' ? ' ' . ($t['by_who'] !== '' ? souls_e(souls_person($t['by_who'])['short'] ?? 'Somebody') : e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$t['by_id']], 'Somebody'))) . ' brought it, ' . date('j F', $t['got']) . '.' : '') . '</p>'
+        echo "<section class='loft-one' id='one'><span class='loft-pic' data-piece='{$t['kind']}' data-col='{$t['col']}' data-layer='{$b['layer']}' data-cols='" . implode(' ', array_map(fn (string $c): string => MCC_LOFT_COLOURS[$c], $b['cols'])) . "'>" . loft_draw_piece($t['kind'], $t['col'], 132) . '</span><div><h4>' . e($b['name']) . '</h4><p>' . e($b['line']) . "</p><p class='quiet'>" . $where($t) . '.' . ($t['how'] === 'gift' ? ' ' . ($t['by_who'] !== '' ? souls_e(souls_person($t['by_who'])['short'] ?? 'Somebody') : e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$t['by_id']], 'Somebody'))) . ' brought it, ' . date('j F', $t['got']) . '.' : '') . '</p>'
             . $free('step', $steps, ['thing' => $t['id']], 'loft-row')
-            . $free('put', "<label>Across <input type='number' name='x' min='0' max='" . ($shape['w'] - 1) . "' value='{$t['x']}' /></label><label>Down <input type='number' name='y' min='0' max='" . ($shape['d'] - 1) . "' value='{$t['y']}' /></label><label>Facing <select name='turn'>{$turns}</select></label><button>Put it there</button>", ['thing' => $t['id']], 'loft-put')
-            . "<p class='quiet'>Both count from 0, at the left end of the windows.</p>" . ($cols !== '' ? '<h5>Done over in ' . ($b['price'] >= 10 ? 'another colour, ' . money_formatter(intdiv($b['price'], 10)) : 'another colour, for nothing') . '</h5>' . $form('paint', $cols, ['thing' => $t['id']], 'loft-row') : '')
+            . $free('put', "<label>Across <input type='number' name='across' min='1' max='{$shape['w']}' value='" . ($t['x'] + 1) . "' /></label><label>Down <input type='number' name='down' min='1' max='{$shape['d']}' value='" . ($t['y'] + 1) . "' /></label><label>Facing <select name='turn'>{$turns}</select></label><button>Put it there</button>", ['thing' => $t['id']], 'loft-put')
+            . "<p class='quiet'>Both count from the left end of the windows.</p>" . ($cols !== '' ? '<h5>Done over in ' . ($b['price'] >= 10 ? 'another colour, ' . money_formatter(intdiv($b['price'], 10)) : 'another colour, for nothing') . '</h5>' . $form('paint', $cols, ['thing' => $t['id']], 'loft-row') : '')
             . "<div class='loft-row'>" . ($t['placed'] ? $free('box', "<button class='ghost'>Put it in a box</button>", ['thing' => $t['id']]) : '') . ($b['yours'] || $t['how'] === 'won' ? '' : $form('sell', "<button class='ghost danger'>" . ($back > 0 ? 'Sell it for ' . money_formatter($back) : 'Throw it out') . '</button>', ['thing' => $t['id']])) . '</div></div></section>';
     }
     foreach (['In the room' => $out, 'In boxes' => $boxed] as $label => $list) {
