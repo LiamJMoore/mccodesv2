@@ -316,7 +316,9 @@ function secret_on_map(string $map): string
         $marks .= "<a class='sc-sign' href='secrets.php?look={$s['mark']}' title='" . e(MCC_SECRET_SIGNS[$s['sign']] ?? 'Something') . "' style='left:" . round($x / MCC_MAP_W * 100, 2) . '%;top:' . round($y / MCC_MAP_H * 100, 2) . "%'>" . secret_sign($s['sign'])
             . "<span class='sr'>" . e(MCC_SECRET_SIGNS[$s['sign']] ?? 'Something') . '</span></a>';
     }
-    return $marks === '' ? $map : substr($map, 0, -6) . $marks . '<style>.sc-sign{position:absolute;z-index:2;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;opacity:.82}.sc-sign:hover,.sc-sign:focus-visible{opacity:1;background:#0009}.sc-sign .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style></div>';
+    // the marks lie over the map, in a frame of the same size, and are not part of it: a list of the places on the map has none of them
+    return $marks === '' ? $map : "<div class='sc-over'>{$marks}{$map}</div>"
+        . '<style>.sc-over{position:relative;width:fit-content;min-width:min(100%,1180px);max-width:1180px;margin:0 auto}.sc-sign{position:absolute;z-index:2;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;opacity:.82}.sc-sign:hover,.sc-sign:focus-visible{opacity:1;background:#0009}.sc-sign .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style>';
 }
 
 /** Free ground on the map: the strips beside the names of the districts, in an order of the player's own. */
