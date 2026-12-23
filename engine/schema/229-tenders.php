@@ -1,0 +1,66 @@
+<?php
+// Tenders: what the city wants done, the sealed offers for it, whose money is behind each, and what a client remembers of a company
+return ["CREATE TABLE IF NOT EXISTS `v4_tenders` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `grp` TINYINT UNSIGNED NOT NULL,
+    `work` VARCHAR(12) NOT NULL,
+    `title` VARCHAR(80) NOT NULL,
+    `client` VARCHAR(8) NOT NULL,
+    `city` INT NOT NULL,
+    `worth` BIGINT NOT NULL,
+    `opened` INT UNSIGNED NOT NULL,
+    `closes` INT UNSIGNED NOT NULL,
+    `state` VARCHAR(8) NOT NULL DEFAULT 'open',
+    `bid` INT UNSIGNED NOT NULL DEFAULT 0,
+    `winner` VARCHAR(80) NOT NULL DEFAULT '',
+    `firm` INT UNSIGNED NOT NULL DEFAULT 0,
+    `due` INT UNSIGNED NOT NULL DEFAULT 0,
+    `ends` INT UNSIGNED NOT NULL DEFAULT 0,
+    `grade` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `result` VARCHAR(255) NOT NULL DEFAULT '',
+    `st` TEXT NOT NULL,
+    KEY `by_state` (`state`, `closes`),
+    KEY `by_due` (`state`, `due`),
+    KEY `by_city` (`city`, `state`, `ends`),
+    KEY `by_firm` (`firm`, `state`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"CREATE TABLE IF NOT EXISTS `v4_tender_bids` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `tender` INT UNSIGNED NOT NULL,
+    `firm` INT UNSIGNED NOT NULL DEFAULT 0,
+    `house` VARCHAR(12) NOT NULL DEFAULT '',
+    `name` VARCHAR(80) NOT NULL DEFAULT '',
+    `price` BIGINT NOT NULL,
+    `pace` VARCHAR(8) NOT NULL,
+    `promise` VARCHAR(8) NOT NULL,
+    `stake` BIGINT NOT NULL DEFAULT 0,
+    `lean` TINYINT NOT NULL DEFAULT 0,
+    `state` VARCHAR(8) NOT NULL DEFAULT 'sealed',
+    `score` SMALLINT NOT NULL DEFAULT 0,
+    `at` INT UNSIGNED NOT NULL,
+    KEY `of_tender` (`tender`, `state`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// one row for every company behind an offer: a company can stand behind one offer only
+"CREATE TABLE IF NOT EXISTS `v4_tender_sides` (
+    `tender` INT UNSIGNED NOT NULL,
+    `firm` INT UNSIGNED NOT NULL,
+    `bid` INT UNSIGNED NOT NULL,
+    `userid` INT NOT NULL,
+    `paid` BIGINT NOT NULL DEFAULT 0,
+    `said` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`tender`, `firm`),
+    KEY `of_bid` (`bid`),
+    KEY `of_firm` (`firm`),
+    KEY `of_user` (`userid`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"CREATE TABLE IF NOT EXISTS `v4_tender_marks` (
+    `firm` INT UNSIGNED NOT NULL,
+    `client` VARCHAR(8) NOT NULL,
+    `trust` SMALLINT NOT NULL DEFAULT 0,
+    `clerk` SMALLINT NOT NULL DEFAULT 0,
+    `done` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `lost` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `knows` VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`firm`, `client`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_tenders_due', '0', 'string' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_tenders_due')"];

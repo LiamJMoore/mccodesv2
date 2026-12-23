@@ -171,3 +171,22 @@ form.play+.row{margin-top:18px}.row+form.play{margin-top:8px}
 .says li,.saw{display:flex;align-items:center;gap:12px;padding:6px 0}.saw{max-width:none!important}.saw .ic{flex:none;color:var(--acc3)}
 .wall{list-style:none;margin:0;padding:0;columns:2 260px;column-gap:34px}.wall li{break-inside:avoid;padding:8px 0}.wall b,.wall small{display:block}
 @media (max-width:900px){.works-photo{margin-inline:-6px;padding:8px 8px 0}.bench>li{grid-template-columns:56px minmax(0,1fr)}.bench .hand-face{width:56px;height:56px}.bench .acts{grid-column:1/-1}.so-far li{grid-template-columns:1fr;gap:0}}
+/* a line of its own */
+.line-art{display:block;width:100%;height:auto;border:1px solid var(--line2)}.line-art text{font-family:var(--disp);font-weight:900}
+.line-art.sketch{filter:saturate(.25)}
+.on-sale,.workbench{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px 28px;align-items:center;margin:0 0 22px}
+.on-sale h4,.on-sale h5{font:900 36px/1 var(--disp);color:var(--ink);margin:0 0 6px}.line-says p{margin:0 0 12px}.line-says .facts{margin:14px 0 0;gap:10px 24px}
+.fame{display:grid;gap:7px;font-weight:600}.fame .bar{display:block}
+.line-says blockquote{margin:0 0 12px;font-style:italic;color:#D8D0BC;font-size:17px}
+.sketches{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.sketches li{display:grid;grid-template-rows:auto auto 1fr auto;gap:7px}.sketches b{font:900 20px/1.15 var(--disp)}
+.stages{list-style:none;margin:0 0 12px;padding:0}.stages li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line);color:var(--mute)}
+.stages .done span,.stages .now span{color:var(--ink);font-weight:600}.stages .now small{color:var(--acc3);font-weight:700}
+.workbench+.ask{margin-bottom:14px}.ask fieldset{margin-top:12px}
+.night .room{color:var(--acc3)}.night .was{color:var(--mute);font-size:15.5px;margin:0 0 8px}.night h4{max-width:26em;margin:14px 0}
+.shelf,.kept{list-style:none;margin:0;padding:0}.shelf li{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.shelf b{font:900 21px/1.1 var(--disp)}.shelf small{display:block}.shelf strong{font:900 21px/1 var(--disp)}
+.kept{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 20px}.kept li{flex:0 1 180px}.kept b{display:block;margin-top:6px;font:900 19px/1.1 var(--disp)}
+@media (max-width:900px){.on-sale,.workbench,.sketches{grid-template-columns:minmax(0,1fr)}.sketches li{grid-template-columns:128px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:start;gap:4px 14px}.sketches svg{grid-row:1/4}.shelf li{grid-template-columns:84px minmax(0,1fr)}.shelf strong{grid-column:2}}
+/* finished tenders: brass by the door (firms.php) */
+.plaques{list-style:none;margin:0 0 22px;padding:0}.plaques li{display:flex;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.plaques .brass-plate{flex:none}.plaques a{display:block;padding:4px 0;color:var(--ink)}.plaques b,.plaques small{display:block}

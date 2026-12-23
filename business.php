@@ -12,6 +12,7 @@ $do = in_str('do', 12, '', $_POST);
 $fresh = $do !== '' && verify_csrf_code('business', in_str('verf', 64, '', $_POST));
 $say = $do !== '' && !$fresh ? play_expired() : '';
 firm_sweep();
+tenders_sweep();
 if ($fresh && $do === 'open') {
     $kind = in_str('kind', 10, '', $_POST);
     $r = firm_open($userid, $kind, in_str('name', 40, '', $_POST));
@@ -93,7 +94,7 @@ $changed = $f['state'] === 'open' && $f['day'] < firm_today() - 1 && firm_settle
 $f = $changed ? firm_get($id) : $f;
 $f = rig_catch_up($f);
 if ($fresh && $do !== 'open') {
-    $say = firm_do($id, $userid, $do, $_POST);
+    $say = str_starts_with($do, 'l-') ? line_do($id, $userid, $do, $_POST) : firm_do($id, $userid, $do, $_POST);
     $mine = firm_mine($userid);
     $f = array_values(array_filter($mine, fn (array $x): bool => $x['id'] === $id))[0] ?? null;
     if ($f === null) {
@@ -130,12 +131,12 @@ echo $say . ($tab === 'floor' ? "<div class='co-scene'>" . firm_scene($f, $c['da
 if ($f['was'] !== null && $owner && $tab === 'floor' && $f['ver'] < 12) {
     echo "<p class='note'>" . ui_icon('briefcase') . '<span>Your old business is a company now. Everything you paid for it is here, as size or as money in the till, and it can do a great deal more than fill up.</span></p>';
 }
-$marks = ['floor' => ($f['st']['event'] ?? null) || (!empty($f['st']['thread']) && empty($f['st']['thread']['done'])) ? 1 : 0, 'crew' => $n['asks'], 'trade' => $owner ? $n['deals'] : 0, 'office' => $owner ? $n['offers'] : 0];
+$marks = ['floor' => ($f['st']['event'] ?? null) || (!empty($f['st']['thread']) && empty($f['st']['thread']['done'])) ? 1 : 0, 'crew' => $n['asks'], 'trade' => $owner ? $n['deals'] : 0, 'office' => $owner ? $n['offers'] : 0, 'line' => $owner ? line_waits($f) : 0];
 echo "<nav class='tabs' aria-label='Company'>";
 foreach ($tabs as $key => $name) {
     echo "<a href='business.php?f={$id}&amp;t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}" . (!empty($marks[$key]) ? " <b class='mark'>{$marks[$key]}</b>" : '') . '</a>';
 }
-echo "</nav><div class='co co-{$tab}'>" . match ($tab) {
-    'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'trade' => firm_tab_trade($c, $n), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
+echo "</nav>" . ($owner && in_array($tab, ['trade', 'line'], true) ? "<p class='note'>" . ui_icon('hammer') . "<span>The city wants things done, and asks for sealed offers. <a href='tenders.php'>See the tenders</a>.</span></p>" : '') . "<div class='co co-{$tab}'>" . match ($tab) {
+    'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'line' => line_tab($c), 'trade' => firm_tab_trade($c, $n), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
 } . '</div>';
 $h->endpage();
