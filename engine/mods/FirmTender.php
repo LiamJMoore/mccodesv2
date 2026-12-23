@@ -203,13 +203,20 @@ function tenders_sweep(): void
     foreach ($db->all("SELECT `id` FROM `v4_tenders` WHERE `state` = 'work' AND `due` <= ? ORDER BY `due`, `id` LIMIT 8", [$now]) as $t) {
         tender_tick((int)$t['id']);
     }
-    // a company that has been sold takes its work with it
+    // a company that has been sold takes its work with it: tender_follow() does it at the signature, this sees to one that was sold while it was being asked
     $db->exec("UPDATE `v4_tender_sides` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` SET `s`.`userid` = `f`.`owner` WHERE `t`.`state` <> 'done' AND `f`.`state` <> 'closed' AND `f`.`owner` > 0 AND `f`.`owner` <> `s`.`userid`");
     tender_fill();
     $next = (int)$db->value("SELECT LEAST(COALESCE((SELECT MIN(`closes`) FROM `v4_tenders` WHERE `state` = 'open'), 4000000000), COALESCE((SELECT MIN(`due`) FROM `v4_tenders` WHERE `state` = 'work'), 4000000000))");
     $set['engine_tenders_due'] = (string)max($now + 5, min($now + 21600, $next));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_tenders_due'", [$set['engine_tenders_due']]);
     $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_tenders', '_', LEFT(MD5(DATABASE()), 16)))");
+}
+
+/** A company has been sold: its offers, what it put down for them and its say on the site are the new owner's from the signature. */
+function tender_follow(int $firm, int $owner): void
+{
+    global $db;
+    $db->exec("UPDATE `v4_tender_sides` AS `s` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` SET `s`.`userid` = ? WHERE `s`.`firm` = ? AND `t`.`state` <> 'done'", [$owner, $firm]);
 }
 
 /** One notice up in every group at least, and one more for every six companies that could answer it. */
@@ -409,8 +416,15 @@ function tender_stake(int $worth, int $hands): int
     return (int)ceil($worth * MCC_TENDER_STAKE / 100 / $hands);
 }
 
-/** Why a company cannot stand behind this tender, or null. $lead: it would be the one to sign. */
-function tender_unfit(array $f, array $t, bool $lead): ?string
+/** How many tenders a company has said yes to. Being asked binds nobody. */
+function tender_hands(int $firm): int
+{
+    global $db;
+    return (int)$db->value("SELECT COUNT(*) FROM `v4_tender_sides` AS `s` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` WHERE `s`.`firm` = ? AND `s`.`said` = 1 AND `t`.`state` <> 'done' AND (`t`.`state` = 'open' OR `s`.`bid` = `t`.`bid`)", [$firm], 0);
+}
+
+/** Why a company cannot stand behind this tender, or null. $lead: it would be the one to sign. $but: offers it has been asked to share, and is about to say no to. */
+function tender_unfit(array $f, array $t, bool $lead, array $but = []): ?string
 {
     global $db;
     $g = tender_group($f['kind']);
@@ -424,16 +438,17 @@ function tender_unfit(array $f, array $t, bool $lead): ?string
     if (!$lead && (abs($g - (int)$t['grp']) > 1 && !in_array($f['kind'], $words['help'], true))) {
         return 'Its trade is no use here.';
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v4_tender_sides` WHERE `tender` = ? AND (`firm` = ? OR `userid` = ?)", [$t['id'], $f['id'], (int)$f['owner']], 0) > 0) {
+    if ((int)$db->value("SELECT COUNT(*) FROM `v4_tender_sides` WHERE `tender` = ? AND (`firm` = ? OR `userid` = ?) AND NOT (`said` = 0 AND `bid` IN (" . implode(', ', array_map('intval', $but ?: [0])) . '))', [$t['id'], $f['id'], (int)$f['owner']], 0) > 0) {
         return 'It is behind an offer for this already.';
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v4_tender_sides` AS `s` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` WHERE `s`.`firm` = ? AND `t`.`state` <> 'done' AND (`t`.`state` = 'open' OR `s`.`bid` = `t`.`bid`)", [$f['id']], 0) >= MCC_TENDER_HANDS) {
+    if (tender_hands($f['id']) >= MCC_TENDER_HANDS) {
         return 'It has its hands full: two at a time is all.';
     }
     return null;
 }
 
-/** Put an envelope in the box. $mates are the ids of companies asked to share it; it is not sealed until each has said yes and paid. */
+/** Put an envelope in the box. $mates are the ids of companies asked to share it; it is not sealed until each has said yes and paid.
+ * An offer of one's own is a no to whoever had asked this owner to share theirs. */
 function tender_bid(int $userid, int $firm, int $tender, int $price, string $pace, string $promise, array $mates): array|string
 {
     global $db;
@@ -445,7 +460,12 @@ function tender_bid(int $userid, int $firm, int $tender, int $price, string $pac
     if (count($mates) > 2) {
         return 'Three names on one envelope is the most there is room for.';
     }
-    $db->attempt(function () use ($db, $userid, $firm, $tender, $price, $pace, $promise, $mates, &$out): bool {
+    $asked = array_map('intval', array_column($db->all('SELECT `bid`, `firm` FROM `v4_tender_sides` WHERE `tender` = ? AND `userid` = ? AND `said` = 0', [$tender, $userid]), 'firm', 'bid'));
+    $lock = $asked ? array_map('intval', array_column($db->all('SELECT `firm` FROM `v4_tender_sides` WHERE `bid` IN (' . implode(', ', array_keys($asked)) . ') UNION SELECT ? ORDER BY 1', [$firm]), 'firm')) : [];
+    $db->attempt(function () use ($db, $userid, $firm, $tender, $price, $pace, $promise, $mates, $asked, $lock, &$out): bool {
+        foreach ($lock as $id) {                                   // whoever is about to be told no has a stake coming back: all of them now, lowest id first
+            firm_get($id, true);
+        }
         $f = firm_get($firm, true);
         if ($f === null || $f['owner'] !== $userid) {
             return false;
@@ -455,12 +475,16 @@ function tender_bid(int $userid, int $firm, int $tender, int $price, string $pac
             $out = 'The box has been taken away.';
             return false;
         }
+        if (firm_owed_total($firm) > 0) {
+            $out = 'You owe wages. They are paid first.';
+            return false;
+        }
         $worth = (int)$t['worth'];
         if ($price < intdiv($worth * MCC_TENDER_PRICE[0], 100) || $price > intdiv($worth * MCC_TENDER_PRICE[1], 100)) {
             $out = 'They will only open offers between ' . money_formatter(intdiv($worth * MCC_TENDER_PRICE[0], 100)) . ' and ' . money_formatter(intdiv($worth * MCC_TENDER_PRICE[1], 100)) . '.';
             return false;
         }
-        $why = tender_unfit($f, $t, true);
+        $why = tender_unfit($f, $t, true, array_keys($asked));
         if ($why !== null) {
             $out = $why;
             return false;
@@ -486,6 +510,9 @@ function tender_bid(int $userid, int $firm, int $tender, int $price, string $pac
         if ($f['till'] < $stake + $fee) {
             $out = 'The till has to hold ' . money_formatter($stake + $fee) . ': the stake, and ' . money_formatter($fee) . ' for drawing it up.';
             return false;
+        }
+        foreach ($asked as $bid => $x) {
+            tender_pull($userid, $tender, $bid, $x);               // one that has gone by itself in the meantime is no matter
         }
         $f['till'] -= $stake + $fee;
         firm_book($firm, ['drawn' => $stake, 'running' => $fee]);
@@ -515,7 +542,7 @@ function tender_lock_firms(int $tender, int $bid = 0): array
     return $out;
 }
 
-/** Money back to one side: into the till, or to whoever paid it if the company is no more. */
+/** Money back to one side: into the till. If the company is no more: to those it still owes wages, and then to whoever paid it. */
 function tender_give(?array &$f, array $side, int $n, array $book): void
 {
     global $db;
@@ -523,7 +550,12 @@ function tender_give(?array &$f, array $side, int $n, array $book): void
         return;
     }
     if ($f === null || $f['state'] === 'closed') {
-        wallet_give((int)$side['userid'], 'money', $n);
+        if ($f !== null) {
+            $last = ['till' => $n] + $f;
+            firm_pay_owed($last);
+            $n = $last['till'];
+        }
+        $n > 0 && wallet_give((int)$side['userid'], 'money', $n);
         return;
     }
     $f['till'] += $n;
@@ -551,6 +583,14 @@ function tender_answer(int $userid, int $firm, int $tender, bool $yes): array|st
         }
         if ($f === null || $f['owner'] !== $userid || $f['state'] !== 'open') {
             $out = 'That company is not yours to pledge.';
+            return false;
+        }
+        if (firm_owed_total($firm) > 0) {
+            $out = 'You owe wages. They are paid first.';
+            return false;
+        }
+        if (tender_hands($firm) >= MCC_TENDER_HANDS) {
+            $out = 'It has its hands full: two at a time is all.';
             return false;
         }
         if ($f['till'] < (int)$s['stake']) {

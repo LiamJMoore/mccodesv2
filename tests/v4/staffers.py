@@ -207,6 +207,75 @@ def say(a, b, c):
     check(num(f"SELECT COUNT(*) FROM v4_firm_log WHERE firm = {fid} AND text LIKE 'player2 had told you the truth%'") == 1, "and when it is settled, whether it was true is in the diary")
 
 
+def stripped(a, b):
+    """what a buyer was looking at has to be there when the owner signs"""
+    line = {"id": 0, "n": "Kestrel", "p": "0.0.0.plain", "q": 60, "fame": 900, "flaw": 0, "lie": 0, "took": 0, "age": 5, "stale": 5, "run": "steady", "sum": 0, "cop": 0, "ask": None, "askd": 0, "cls": 0, "was": []}
+
+    def round_(spoil):
+        wipe()
+        sql("UPDATE users SET money = 1000000 WHERE userid = 3")
+        fid, hs = staffed(2, "garage", 4, line=line)
+        do(a, fid, "office", do="forsale", n=300000)
+        act(b, f"/firms.php?f={fid}", do="offer", n=fid, x=300000)
+        spoil(fid, hs)
+        out = do(a, fid, "office", do="offer_take", n=num("SELECT id FROM v4_firm_offers"), x=300000)
+        return num(f"SELECT owner FROM v4_firms WHERE id = {fid}"), out
+
+    def raises(fid, hs):
+        for h in hs:
+            do(a, fid, do="hand", k="raise", n=h["id"], x=int(h["w"] * 1.3))
+    for spoil, what in ((lambda fid, hs: do(a, fid, do="hand", k="sack", n=hs[0]["id"]), "somebody is let go"), (lambda fid, hs: do(a, fid, "line", do="l-off"), "the line is off sale"), (raises, "everybody's wage has gone up by a third")):
+        owner, out = round_(spoil)
+        check(owner == 2 and "would have to offer again" in out, f"an offer does not hold once {what}", out)
+    owner, out = round_(lambda fid, hs: do(a, fid, do="hand", k="raise", n=hs[0]["id"], x=int(hs[0]["w"] * 1.05)))
+    check(owner == 3, "a small raise for one of them does not spoil it", out)
+
+
+def broke(a):
+    """an empty till does not make an answer free"""
+    wipe()
+    fid, hs = staffed(2, "garage", 4, till=0)
+    mood = lambda: [h["m"] for h in firm(fid)["st"]["hands"]]  # noqa: E731
+    state(fid, thread=matter("party", who=hs[0]["id"], yule=0))
+    was = mood()
+    out = do(a, fid, "floor", do="matter", k="big", n=77)
+    check("till cannot pay" in out and mood() == was and firm(fid)["st"]["thread"]["step"] == 1 and not firm(fid)["st"]["thread"].get("done"), "nobody hires the hall with an empty till", out)
+    do(a, fid, "floor", do="matter", k="none", n=77)
+    check(firm(fid)["st"]["thread"] is None, "what costs nothing can still be said")
+    state(fid, thread=matter("inspector", score=60, trouble=0, step=3), insp={"n": "Miss Quill", "like": 0, "met": 1})
+    out = do(a, fid, "floor", do="matter", k="argue", n=77)
+    check("till cannot pay" in out and firm(fid)["st"]["thread"], "nor gambles with a fine that could not be paid", out)
+    state(fid, thread=None, event={"key": "copper", "until": num("SELECT " + DAY) + 2})
+    out = do(a, fid, "floor", do="answer", k="copper", n=0)
+    check("till cannot pay" in out and firm(fid)["st"]["event"], "the same goes for the sergeant's present", out)
+    out = do(a, fid, do="hand", k="sack", n=hs[0]["id"])
+    check(len(firm(fid)["st"]["hands"]) == 4, "and for two days' pay at the door", out)
+
+
+def manager(a, b):
+    """a manager answers, but the door, a strike and crime are the owner's"""
+    wipe()
+    fid, hs = staffed(2, "brewery", 5, size=3)
+    sql(f"INSERT INTO v4_firm_staff (userid, firm, post, wage, since) VALUES (3, {fid}, '{hs[0]['p']}', 1000, {NOW} - 864000)")
+    sql(f"UPDATE v4_firms SET manager = 3 WHERE id = {fid}")
+    union = dict(who=hs[0]["id"], ask=6, floor=4, left=3, last=-1, used=[])
+    out, shown = [], []
+    for key, picks, more in (("union", ["no"], union), ("strike", ["scab", "heavy"], {"floor": 4, "will": 50, "nights": 1}), ("inspector", ["pay"], {"score": 60, "trouble": 0}), ("caught", ["sack", "law"], {"who": hs[1]["id"]}), ("theft", ["police"], {"thief": hs[2]["id"], "what": "barrels", "got": {}})):
+        for k in picks:
+            state(fid, thread=matter(key, **more), strike=1 if key == "strike" else 0, insp={"n": "Miss Quill", "like": 0, "met": 1})
+            before = firm(fid)["ver"]
+            shown.append(f"name='k' value='{k}'" in look(b, f"/business.php?f={fid}"))
+            out.append(do(b, fid, "floor", do="matter", k=k, n=77))
+            if firm(fid)["ver"] != before:
+                out[-1] = "DONE " + out[-1]
+    check(all("for the owner to decide" in x for x in out) and not any(shown) and num("SELECT COUNT(*) FROM v4_heat WHERE userid = 2") == 0 and num("SELECT COUNT(*) FROM v4_wire") == 0, "a manager starts no strike, breaks none, bribes nobody and shows nobody the door", (out, shown))
+    state(fid, thread=matter("theft", thief=hs[2]["id"], what="barrels", got={}), strike=0)
+    do(b, fid, "floor", do="matter", k="count", n=77)
+    check(len(firm(fid)["st"]["thread"]["log"]) == 1, "but can look into things")
+    state(fid, thread=matter("union", **union))
+    check("name='k' value='no'" in look(a, f"/business.php?f={fid}"), "the owner has every answer there is")
+
+
 def letters(a, b):
     wipe()
     mine, _ = staffed(2, "garage", 2)
@@ -276,7 +345,7 @@ def main():
         six = [a] + [Session(srv.base) for _ in range(5)]
         for s in six[1:]:
             s.login("player1", "playerpass1")
-        for part, args in ((plain, (a, b)), (bench, (a, six)), (cards, (a, b)), (matters, (a, six)), (strike, (a, b)), (say, (a, b, c)), (letters, (a, b)), (ends, (a, b)), (pages, (srv, a, b))):
+        for part, args in ((plain, (a, b)), (bench, (a, six)), (cards, (a, b)), (matters, (a, six)), (strike, (a, b)), (say, (a, b, c)), (stripped, (a, b)), (broke, (a,)), (manager, (a, b)), (letters, (a, b)), (ends, (a, b)), (pages, (srv, a, b))):
             if sys.argv[1:] and part.__name__ not in sys.argv[1:]:
                 continue
             try:

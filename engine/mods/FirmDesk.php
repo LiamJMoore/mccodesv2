@@ -101,6 +101,9 @@ function firm_answer(array &$f, string $key, int $pick): array|string
     if ($ev === null || $ev['key'] !== $key || !isset(MCC_FIRM_EVENTS[$key]['picks'][$pick])) {
         return 'They have gone.';
     }
+    if (firm_event_most(MCC_FIRM_EVENTS[$key]['picks'][$pick][1], firm_gross($f)) > max(0, $f['till'])) {
+        return 'The till cannot pay for that.';
+    }
     $was = $f['till'];
     $said = firm_event_apply($f, MCC_FIRM_EVENTS[$key]['picks'][$pick][1]);
     unset($f['moved']);
@@ -163,7 +166,7 @@ function firm_do(int $id, int $userid, string $do, array $post): string
         'sit' => [$change('staff', fn (&$f) => firm_bench_ask($f, $key, $n)), fn ($r) => $done($r['name'], '<b>' . e($r['ask']) . '</b> ' . e($r['say']), [], 'info')],
         'sign' => [$change('staff', fn (&$f) => firm_sign($f, $key, $n === 1)), fn ($r) => $r['no'] ? $done('They have gone', e($r['name']) . ' says that they will think about it, in the way of somebody who has.', [], 'lose') : $done(e($r['name']) . ' starts now', 'At ' . money_formatter($r['wage']) . ' a day. They have asked where to hang their coat.')],
         'hand' => [$change($key === 'talk' || $key === 'rest' ? 'staff' : 'crew', fn (&$f) => firm_hand_do($f, $n, $key, $x)), fn ($r) => $done(e($r['title']), e($r['say']), [], isset($r['bad']) ? 'lose' : 'info')],
-        'matter' => [$change('answer', fn (&$f) => firm_matter($f, $key, $n, $x)), fn ($r) => $done(e($r['title']), e($r['say']) . ($r['over'] ? '' : ' There is more tomorrow.'), [], 'info')],
+        'matter' => [$change('answer', fn (&$f) => firm_matter($f, $key, $n, $x, $f['owner'] === $userid)), fn ($r) => $done(e($r['title']), e($r['say']) . ($r['over'] ? '' : ' There is more tomorrow.'), [], 'info')],
         'write' => [firm_write_to($id, $userid, $ver, $n, $x), fn ($r) => $done('Posted', e($r['name']) . ' will have it in the morning. If they come, they will be on your bench. If they do not, somebody over there now knows your handwriting.', [], 'info')],
         'manager' => [$change('crew', fn (&$f) => firm_crew_change($f, 'manager', $n)), fn ($r) => $done($r['name'] === '' ? 'No manager' : 'A manager', $r['name'] === '' ? 'You look after it yourself.' : e($r['name']) . ' can give the orders. The money stays yours.')],
         'advert' => [$change('crew', function (&$f) use ($post) {

@@ -17,4 +17,6 @@ return [
     KEY `kind_firm` (`kind`, `firm`, `at`),
     KEY `promised` (`promised`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// who worked there and what was on sale when an offer for a company was made, as JSON. NULL: the offer is older than this
+'ALTER TABLE `v4_firm_offers` ADD COLUMN `crew` TEXT NULL',
 ];

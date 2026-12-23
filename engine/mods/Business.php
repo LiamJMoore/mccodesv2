@@ -34,6 +34,28 @@ const MCC_FIRM_STALE = 'Something has changed at the company since this page was
 
 /* ---- reading and writing ---- */
 
+/** What a company keeps in `st`, as JSON. The game's text is ISO-8859-1 and JSON's is not: a name a player typed has to come back as it was. */
+function firm_pack(array $st): string
+{
+    array_walk_recursive($st, function (mixed &$v): void {
+        if (is_string($v) && preg_match('/[\x80-\xff]/', $v) === 1) {
+            $v = mb_convert_encoding($v, 'UTF-8', 'ISO-8859-1');
+        }
+    });
+    return json_encode($st, JSON_THROW_ON_ERROR);
+}
+
+function firm_unpack_st(string $text): array
+{
+    $st = json_decode($text, true) ?: [];
+    if (str_contains($text, '\u')) {
+        array_walk_recursive($st, function (mixed &$v): void {
+            $v = is_string($v) ? mb_convert_encoding($v, 'ISO-8859-1', 'UTF-8') : $v;
+        });
+    }
+    return $st;
+}
+
 /** A row as the rules want it: numbers as numbers, `st` unpacked, a machine for every place. */
 function firm_unpack(array $f): array
 {
@@ -42,7 +64,7 @@ function firm_unpack(array $f): array
             $f[$k] = (int)$v;
         }
     }
-    $f['st'] = $f['st'] !== '' ? (json_decode($f['st'], true) ?: []) : [];
+    $f['st'] = $f['st'] !== '' ? firm_unpack_st($f['st']) : [];
     if (!isset($f['st']['units'])) {
         $f['st'] += firm_state_new($f['kind'], $f['size']);
     }
@@ -68,7 +90,7 @@ function firm_save(array $f): void
         $set[] = "`{$col}` = ?";
         $values[] = $f[$col];
     }
-    $db->run('UPDATE `v4_firms` SET ' . implode(', ', $set) . ', `st` = ?, `ver` = `ver` + 1 WHERE `id` = ?', [...$values, json_encode($f['st'], JSON_INVALID_UTF8_SUBSTITUTE), $f['id']]);
+    $db->run('UPDATE `v4_firms` SET ' . implode(', ', $set) . ', `st` = ?, `ver` = `ver` + 1 WHERE `id` = ?', [...$values, firm_pack($f['st']), $f['id']]);
 }
 
 /** The companies a player owns or manages, their own first. */

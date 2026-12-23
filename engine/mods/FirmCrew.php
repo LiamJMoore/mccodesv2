@@ -272,7 +272,10 @@ function firm_hand_do(array &$f, int $id, string $what, int $x): array|string
             if (($f['st']['thread']['who'] ?? 0) === $id && $f['st']['thread']['key'] === 'accident') {
                 return 'They are in hospital. Even you could not.';
             }
-            $pay = min($f['till'], $h['w'] * 2);
+            $pay = $h['w'] * 2;
+            if ($f['till'] < $pay) {
+                return "{$first} goes with two days' pay. That is " . money_formatter($pay) . ', and the till holds ' . money_formatter($f['till']) . '.';
+            }
             $f['till'] -= $pay;
             firm_book($f['id'], ['hands' => $pay]);
             firm_hand_goes($f, $id, 'sacked', $day);
@@ -283,14 +286,22 @@ function firm_hand_do(array &$f, int $id, string $what, int $x): array|string
     return 'Nobody here knows how to do that.';
 }
 
-/** Answer today's part of a matter. $n is the one the page showed: another is not answered by accident. */
-function firm_matter(array &$f, string $key, int $n, int $who): array|string
+/** Answer today's part of a matter. $n is the one the page showed: another is not answered by accident. $owner: it is the owner who answers, not the manager. */
+function firm_matter(array &$f, string $key, int $n, int $who, bool $owner): array|string
 {
     $t = $f['st']['thread'] ?? null;
     if ($t === null || (int)$t['n'] !== $n) {
         return 'That is settled.';
     }
-    $title = firm_thread_view($f)['title'] ?? '';
+    $view = firm_thread_view($f);
+    $title = $view['title'] ?? '';
+    $pick = $view['picks'][$key] ?? [];
+    if (!$owner && isset($pick['boss'])) {
+        return 'That is for the owner to decide.';
+    }
+    if (firm_event_most($pick['does'] ?? [], firm_gross($f)) > max(0, $f['till'])) {
+        return 'The till cannot pay for that.';
+    }
     $day = firm_today();
     $was = $f['till'];
     $say = firm_thread_do($f, $key, $who, $day);

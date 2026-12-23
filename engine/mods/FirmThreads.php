@@ -206,7 +206,7 @@ function thread_rise(array $f, int $percent): int
 
 /**
  * The matter as the page shows it: ['title', 'text', 'log' => [[day, text]], 'note', 'quiet' => what silence does, 'picks' => key => ['say', 'does' => effects, 'hint' => more in words,
- * 'who' => a list to choose from, 'danger']]. Null when there is none, or when it is about somebody who has gone.
+ * 'who' => a list to choose from, 'danger', 'boss' => the owner's to say and not a manager's: the door, a strike, and crime]]. Null when there is none, or when it is about somebody who has gone.
  */
 function firm_thread_view(array $f): ?array
 {
@@ -230,13 +230,13 @@ function firm_thread_view(array $f): ?array
                 $o['picks'] += ['ask' => ['say' => 'Ask one of them', 'hint' => 'they will tell you about somebody', 'who' => thread_names($f, array_map('intval', array_column($t['got'], 'by')))]];
             }
             $o['picks'] += ['accuse' => ['say' => 'Say who it was', 'hint' => 'if you are right you decide what happens to them. If you are wrong, they and everybody else will remember it', 'who' => thread_names($f, [], true), 'danger' => true],
-                'notice' => ['say' => 'Put up a notice: no questions asked', 'does' => [['odds', 45, [['till', 14]], []]], 'hint' => 'the matter is closed either way'], 'police' => ['say' => 'Send for the police', 'does' => [['rep', -20], ['heat', -60], ['all', -4]], 'hint' => 'one time in two they take whoever it was']];
+                'notice' => ['say' => 'Put up a notice: no questions asked', 'does' => [['odds', 45, [['till', 14]], []]], 'hint' => 'the matter is closed either way'], 'police' => ['say' => 'Send for the police', 'does' => [['rep', -20], ['heat', -60], ['all', -4]], 'hint' => 'one time in two they take whoever it was', 'boss' => true]];
             break;
         case 'caught':
             $o['title'] = $say('It was {a}');
             $o['text'] = $say($w['caught']);
             $o['quiet'] = 'they will be gone in the morning';
-            $o['picks'] = ['keep' => ['say' => 'Take it out of their wages, and keep them', 'does' => [['till', 8], ['mood', 10, 'forgave'], ['all', 2]]], 'sack' => ['say' => 'Out', 'does' => [['till', 5]], 'hint' => 'they leave today'], 'law' => ['say' => 'Give them to the police', 'does' => [['till', 5], ['heat', -90], ['all', -5]], 'hint' => 'they leave with a sergeant']];
+            $o['picks'] = ['keep' => ['say' => 'Take it out of their wages, and keep them', 'does' => [['till', 8], ['mood', 10, 'forgave'], ['all', 2]]], 'sack' => ['say' => 'Out', 'does' => [['till', 5]], 'hint' => 'they leave today', 'boss' => true], 'law' => ['say' => 'Give them to the police', 'does' => [['till', 5], ['heat', -90], ['all', -5]], 'hint' => 'they leave with a sergeant', 'boss' => true]];
             break;
         case 'union':
             $o['title'] = 'A delegation';
@@ -252,7 +252,7 @@ function firm_thread_view(array $f): ?array
                 $o['picks']['offer'] = ['say' => 'Offer this', 'hint' => 'if it is enough they shake on it now', 'who' => $nums];
                 $o['picks'] += in_array('tea', $t['used'], true) ? [] : ['tea' => ['say' => 'A proper room to eat in', 'does' => [['till', -9], ['all', 4]], 'hint' => 'they will settle for a little less']];
                 $o['picks'] += in_array('books', $t['used'], true) ? [] : ['books' => ['say' => 'Open the books to them', 'hint' => 'helps if last night was a poor one, and does the opposite if it was not']];
-                $o['picks']['no'] = ['say' => 'Nothing. Not a penny', 'hint' => 'they will walk out', 'danger' => true];
+                $o['picks']['no'] = ['say' => 'Nothing. Not a penny', 'hint' => 'they will walk out', 'danger' => true, 'boss' => true];
             }
             break;
         case 'strike':
@@ -263,8 +263,8 @@ function firm_thread_view(array $f): ?array
             $o['picks'] = ['settle' => ['say' => "Give them {$t['floor']}%", 'does' => [['all', 6]], 'hint' => 'they come in tomorrow']];
             if (!$done) {
                 $o['picks'] += ['wait' => ['say' => 'Wait', 'hint' => 'each night it is a little harder for them']];
-                $o['picks'] += (int)$f['st']['strike'] === 2 ? [] : ['scab' => ['say' => 'Bring strangers in', 'does' => [['rep', -35]], 'hint' => 'half as dear again as hired hands, and not as good. Everybody outside will remember it', 'danger' => true]];
-                $o['picks'] += empty($t['heavy']) ? ['heavy' => ['say' => 'Send men to the gate', 'does' => [['till', -12], ['odds', 50, [['all', -6]], [['rep', -60]]], ['heat', 140]], 'hint' => 'it may end tonight, badly. The law will have a word with you yourself', 'danger' => true]] : [];
+                $o['picks'] += (int)$f['st']['strike'] === 2 ? [] : ['scab' => ['say' => 'Bring strangers in', 'does' => [['rep', -35]], 'hint' => 'half as dear again as hired hands, and not as good. Everybody outside will remember it', 'danger' => true, 'boss' => true]];
+                $o['picks'] += empty($t['heavy']) ? ['heavy' => ['say' => 'Send men to the gate', 'does' => [['till', -12], ['odds', 50, [['all', -6]], [['rep', -60]]], ['heat', 140]], 'hint' => 'it may end tonight, badly. The law will have a word with you yourself', 'danger' => true, 'boss' => true]] : [];
             }
             break;
         case 'accident':
@@ -290,7 +290,7 @@ function firm_thread_view(array $f): ?array
             if (!$done && $t['step'] === 1) {
                 $o['picks'] = ['show' => ['say' => 'Show them everything', 'hint' => 'they like that, up to a point'], 'tidy' => ['say' => 'Tidy up in the night', 'does' => [['till', -8], ['cond', 60]], 'hint' => 'looks a good deal better'],
                     'help' => ['say' => 'Ask what the matter is', 'hint' => 'something is. You could send somebody to see to it. It would be remembered for years', 'who' => thread_names($f)],
-                    'pay' => ['say' => 'Leave an envelope on the case', 'does' => [['till', -18], ['odds', 70, [['heat', 30]], [['heat', 230], ['rep', -35]]]], 'hint' => 'either way, they do not stay', 'danger' => true]];
+                    'pay' => ['say' => 'Leave an envelope on the case', 'does' => [['till', -18], ['odds', 70, [['heat', 30]], [['heat', 230], ['rep', -35]]]], 'hint' => 'either way, they do not stay', 'danger' => true, 'boss' => true]];
             } elseif (!$done && $t['step'] === 2) {
                 $o['note'] .= ' Today they want to talk to somebody who works here, alone.';
                 $o['picks'] = ['send' => ['say' => 'Send this one in', 'hint' => 'they will say how it is to work for you', 'who' => thread_names($f) ?: thread_names($f, [], true)], 'none' => ['say' => 'Say that nobody is free', 'hint' => 'they will write that down']];
