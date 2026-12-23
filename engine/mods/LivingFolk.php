@@ -314,7 +314,7 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
                     $stand[$f] = ($stand[$f] ?? 0) + $n;
                     break;
                 case 'jail':
-                    $min = max(1, (int)bonus_apply($n, $userid, 'jail_time'));
+                    $min = arrest_minutes($n, $userid);
                     $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$min, 'Somebody from before', $userid]);
                     $add('jail', $min);
                     break;

@@ -288,7 +288,7 @@ function break_settle(array &$j, array &$x, array $me, int $now): array
     }
     $x['part'] = $part;
     if ($how === 'jail') {
-        $minutes = 15 + intdiv((int)$me['level'], 4);
+        $minutes = arrest_first($userid, 15 + intdiv((int)$me['level'], 4));
         $x['minutes'] = $minutes;
         $db->exec("UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = 'Found in somebody else\\'s house' WHERE `userid` = ?", [$minutes, $userid]);
         $x['traces'] = 100;

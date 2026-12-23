@@ -10,3 +10,13 @@
 .chart .pp-gang{display:block;font-size:13.5px;color:var(--mute)}
 .left{font:900 25px/1 var(--disp);white-space:nowrap}
 @media (max-width:560px){.ward{grid-template-columns:minmax(0,1fr)}.ward li{grid-template-columns:84px minmax(0,1fr) auto;gap:12px}.bed i{left:40px}}
+/* your own bed, and what is on the tray beside it */
+.bedside{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:center;margin:6px 0 24px}
+.big-bed{position:relative;height:150px;border-left:9px solid #77777F;border-bottom:11px solid #77777F}.big-bed::before{content:"";position:absolute;left:4px;right:0;bottom:0;height:34px;background:#D9D5CA}
+.big-bed img{position:absolute;left:10px;bottom:22px;z-index:1;border-radius:50%}.big-bed i{position:absolute;left:92px;right:0;bottom:8px;height:58px;background:#3E6E79;border-radius:30px 6px 0 0}
+.clip{position:absolute;right:14px;bottom:12px;z-index:2;width:92px;padding:16px 6px 8px;background:#EDE6D3;color:#1B1A18;text-align:center;border-radius:4px}.clip::before{content:"";position:absolute;left:29px;top:-5px;width:34px;height:13px;border-radius:3px;background:#55555C}
+.page .clip b{display:block;color:#1B1A18;font:900 42px/1 var(--disp);font-variant-numeric:tabular-nums}.page .clip small{color:#45413A}
+.told h4{margin:0}.told p{margin:8px 0 0;overflow-wrap:anywhere}.told .who{display:flex;gap:14px;align-items:center;color:var(--ink)!important}.told .who b{display:block;font:900 24px/1.1 var(--disp)}.told .who small{color:var(--mute)}
+.tray{margin:0 0 26px}.tray h4{margin:0 0 4px}.tray ul{list-style:none;margin:0;padding:0}.tray li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.tray b{display:block;font-size:17px}.tray small{display:block;color:var(--mute);font-size:14.5px}.tray strong{font:900 21px var(--disp)}.tray form{margin:0}.tray small a{display:inline-block;padding:4px 0}
+@media (max-width:640px){.bedside{grid-template-columns:minmax(0,1fr);gap:18px}.tray li{gap:12px}}
+.page .held-open{max-width:none}

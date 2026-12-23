@@ -1068,7 +1068,7 @@ function rail_count_out(array &$t, array &$b, int $at): void
     foreach ($crew as $uid => $c) {
         $pay = $takes[$uid];
         $exp = (int)bonus_apply(max(2, intdiv($pay, 8)), $uid, 'exp_gain');
-        $jail = $s['over'] === 'caught' ? max(1, (int)bonus_apply(10 + intdiv($c['level'], 3), $uid, 'jail_time')) : 0;
+        $jail = $s['over'] === 'caught' ? arrest_minutes(10 + intdiv($c['level'], 3), $uid) : 0;
         $piece = '';
         if ($hot && $pay > 0) {
             $piece = $t['cargo'] === 'bullion' ? 'Bars off ' . $name . ', filed smooth' : ['A small panel: saint with dog', 'A small panel: a table, a lemon, a knife', 'A small panel: somebody\'s sister', 'A small panel: the sea, disapproving'][$uid % 4];

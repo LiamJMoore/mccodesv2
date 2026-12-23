@@ -267,7 +267,7 @@ function law_fine(int $userid, int $sum): array
 function law_jail(int $userid, int $minutes, string $why): int
 {
     global $db;
-    $minutes = max(1, (int)bonus_apply($minutes, $userid, 'jail_time'));
+    $minutes = arrest_minutes($minutes, $userid);
     $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$minutes, $why, $userid]);
     return $minutes;
 }

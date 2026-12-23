@@ -895,7 +895,7 @@ function score_count(int $userid, int $id, array $treat): ?string
             $man = $n['men'][$slots[$uid]];
             $cash = (int)bonus_apply(max(0, $sum['each'] - $has[$uid]), $uid, 'heist_pay');
             $exp = (int)bonus_apply((int)round(score_stake($s['job']) / 8 * max(0.08, min(1, $sum['haul']['worth'] / 100))), $uid, 'exp_gain');
-            $jail = $man['st'] === 'caught' ? max(1, (int)bonus_apply(12 + intdiv($p['level'], 2), $uid, 'jail_time')) : 0;
+            $jail = $man['st'] === 'caught' ? arrest_minutes(12 + intdiv($p['level'], 2), $uid) : 0;
             $hurt = $man['hurt'] && $jail === 0 ? max(1, (int)bonus_apply(8 + intdiv($p['level'], 4), $uid, 'hospital_time')) : 0;
             heist_money($uid, $cash, $p['name'] . ', your share');
             $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `jail` = GREATEST(`jail`, ?), `jail_reason` = IF(? > 0, ?, `jail_reason`), `hospital` = GREATEST(`hospital`, ?), `hospreason` = IF(? > 0, ?, `hospreason`) WHERE `userid` = ?',

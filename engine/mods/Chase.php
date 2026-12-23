@@ -236,7 +236,7 @@ function chase_finish(array $c, array $me, string $state, bool $away = false): a
         $r['money'] = -min(intdiv((int)$me['money'] * $share[0], 100), $share[1]);
         wallet_take($userid, 'money', -$r['money']);
         if ($state === 'caught') {
-            $r['jail'] = max(1, (int)bonus_apply(MCC_CHASE_JAIL[0] + MCC_CHASE_JAIL[1] * $c['heat'], $userid, 'jail_time'));
+            $r['jail'] = arrest_minutes(MCC_CHASE_JAIL[0] + MCC_CHASE_JAIL[1] * $c['heat'], $userid);
             $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$r['jail'], 'Caught after a chase', $userid]);
             $r['case'] = law_arrest($userid, $c['heat'], 'ran from the police, half way across the city');      // while the heat is still on them
         } elseif (!$away) {

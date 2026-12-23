@@ -173,7 +173,7 @@ def main():
 
         # ---- places that are shut, and jail and hospital
         sql("UPDATE users SET jail = 20, jail_reason = 'x' WHERE userid = 2")
-        body = s.get("/jail.php")[2]
+        body = s.get("/inside.php")[2]
         check(group(body, "Yours") and group(body, "Going on") and "inside.php" in group(body, "Every day"), "it is there in jail, with the jail's own links")
         sql("UPDATE users SET jail = 0, hospital = 20, hospreason = 'x' WHERE userid = 2")
         body = s.get("/hospital.php")[2]

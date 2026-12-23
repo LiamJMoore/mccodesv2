@@ -196,7 +196,7 @@ function crime_tally(int $userid, int $crime, int $done): int
 function crime_jail(int $userid, array $c): int
 {
     global $db;
-    $minutes = (int)$c['crimeJAILTIME'] > 0 ? max(1, bonus_apply((int)$c['crimeJAILTIME'], $userid, 'jail_time')) : 0;
+    $minutes = (int)$c['crimeJAILTIME'] > 0 ? arrest_minutes((int)$c['crimeJAILTIME'], $userid) : 0;
     $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$minutes, $c['crimeJREASON'], $userid]);
     return $minutes;
 }

@@ -592,7 +592,7 @@ function port_finish(int $userid, array $j, array $me, string $state, bool $late
             $r['hospital'] = max(1, (int)bonus_apply(MCC_PORT_WARD, $userid, 'hospital_time'));
             $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hospreason` = 'Fished out of the harbour, blue' WHERE `userid` = ?", [$r['hospital'], $userid]);
         } else {
-            $r['jail'] = max(1, (int)bonus_apply(random_int(...MCC_PORT_JAIL), $userid, 'jail_time'));
+            $r['jail'] = arrest_minutes(random_int(...MCC_PORT_JAIL), $userid);
             $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$r['jail'], $j['kind'] === 'lift' ? 'Found inside a container that was not theirs' : 'Stopped by the patrol boat', $userid]);
         }
         if ($j['kind'] === 'run' && $boat !== null) {

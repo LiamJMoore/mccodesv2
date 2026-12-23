@@ -71,7 +71,7 @@ function yard_wing_html(array $p, array $y): string
     return $out . yard_dinner_html($p, $y);
 }
 
-function yard_trouble_html(array $p, array $y): string
+function yard_trouble_html(array $p, array $y, string $tab = 'wing'): string
 {
     $c = $y['trouble'];
     $faces = '';
@@ -79,11 +79,11 @@ function yard_trouble_html(array $p, array $y): string
         $faces .= $f['crowd'] === $c && !yard_out($y, $who) ? yard_face($who, 56) : '';
     }
     return "<section class='trouble'><div>{$faces}</div><h4>" . MCC_YARD_CROWDS[$c][0] . ' ' . ($c === 'window' ? 'has' : 'have') . ' something to say to you</h4><p>A smoke every time that you go anywhere, until it is settled. Somebody else can settle it for you, if they will stand there.</p><div class=\'row\'>'
-        . yard_form($p, 'wing', 'answer', "<button name='how' value='stand'" . ((int)$p['nerve'] < 2 ? ' disabled' : '') . '>Stand up to them, 2 nerve <small>' . yard_stand_odds($y) . " in 100</small></button><button class='ghost' name='how' value='pay'" . ((int)$p['smokes'] < MCC_YARD_LEAN[2] ? ' disabled' : '') . '>Give them ' . MCC_YARD_LEAN[2] . ' smokes</button>') . '</div></section>';
+        . yard_form($p, $tab, 'answer', "<button name='how' value='stand'" . ((int)$p['nerve'] < 2 ? ' disabled' : '') . '>Stand up to them, 2 nerve <small>' . yard_stand_odds($y) . " in 100</small></button><button class='ghost' name='how' value='pay'" . ((int)$p['smokes'] < MCC_YARD_LEAN[2] ? ' disabled' : '') . '>Give them ' . MCC_YARD_LEAN[2] . ' smokes</button>') . '</div></section>';
 }
 
 /** The scene a player has walked into, and the ways to take it. */
-function yard_scene_html(array $p, array $y): string
+function yard_scene_html(array $p, array $y, string $tab = 'wing'): string
 {
     $key = $y['scene'];
     [$place, $who, $text, $ways] = yard_words('scenes')[$key] ?? [null, [], '', []];
@@ -98,7 +98,7 @@ function yard_scene_html(array $p, array $y): string
         $do .= "<button name='way' value='{$i}'" . ($no !== null ? ' disabled' : ($i === 0 ? '' : " class='ghost'")) . '><b>' . e($w[0]) . '</b><small>' . ($no !== null ? e($no) : ($w[1] === 0 ? 'That will be that' . yard_cost_words($w[4]) : "{$odds} in 100" . ($why !== '' ? ", {$why}" : ''))) . '</small></button>';
     }
     return "<section class='moment' id='here'><div class='stage'>" . yard_place_art($place) . "<div class='cast'>{$faces}</div></div><h4>" . MCC_YARD_PLACES[$place] . "</h4><p class='tell'>" . e($text) . '</p>'
-        . yard_form($p, 'wing', 'take', "<div class='takes'>{$do}</div>", ['scene' => $key]) . '</section>';
+        . yard_form($p, $tab, 'take', "<div class='takes'>{$do}</div>", ['scene' => $key]) . '</section>';
 }
 
 /** What a certain way takes, said beside it: ", for 3 smokes". */
@@ -215,8 +215,8 @@ function yard_cell_html(array $p, array $y, bool $in): string
     $keeps = '';
     foreach (array_keys($y['cell']) as $k) {
         $who = substr($k, 2);
-        if (str_starts_with($k, 'k_')) {
-            [$name, $words] = yard_person($who)['keep'];
+        if (str_starts_with($k, 'k_') || str_starts_with($k, 'f_')) {      // finished with somebody; or from the first time (Arrest.php)
+            [$name, $words] = $k[0] === 'k' ? yard_person($who)['keep'] : (yard_words('first')['who'][$who]['ways'][0][3] ?? ['Something small', '']);
             $keeps .= '<li><b>' . e($name) . '</b><p>' . e($words) . '</p></li>';
         } elseif (str_starts_with($k, 'o_')) {
             $keeps .= '<li><b>A photograph of ' . e(yard_person($who)['name']) . '</b><p>' . 'Outside, in daylight, squinting.' . '</p></li>';

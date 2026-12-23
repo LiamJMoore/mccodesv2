@@ -148,7 +148,7 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
     $shown = 0;
     $led = $brief ? guide_begin($ir)['step'] : '';              // what leads the page is not said twice
     foreach ($st['steps'] as $key => $s) {
-        if ($brief && ($s['done'] || $shown >= 3 || $key === $led)) {
+        if ($brief && ($s['done'] || $shown >= 3 || $key === $led || !guide_reach($key, $ir, $st['steps']['crime']['done']))) {
             continue;
         }
         $shown++;
@@ -166,7 +166,7 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
 const MCC_GUIDE_CSS = '.guide-card{margin:0 0 20px;padding:18px 20px;background:var(--card2);border:1px solid var(--line);border-radius:var(--r)}.guide-card header{display:flex;justify-content:space-between;align-items:baseline}.guide-card h4{margin:0 0 8px;font-size:26px}.guide-card header span{color:var(--mute)}'
     . '.guide-card ul{list-style:none;margin:10px 0 0;padding:0}.guide-card li>*{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink)}.guide-card a:hover b{text-decoration:underline}'
     . '.guide-card li b{display:block;font-weight:600;color:inherit}.guide-card li small{color:var(--mute);font-size:14px;line-height:1.35}.gd-ic{color:var(--acc)}.guide-card .done{color:var(--mute)}.guide-card .done>*{color:inherit}.guide-card .done .gd-ic{color:var(--good)}'
-    . '.guide-card footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}.guide-card footer p{flex:1;min-width:200px;margin:0;color:var(--mute);font-size:14.5px}.guide-card .gd-off{padding-inline:4px;background:none;color:var(--mute)!important;font-weight:500;text-decoration:underline;text-underline-offset:3px}';
+    . '.guide-card footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}.guide-card footer p{flex:1;min-width:200px;margin:0;color:var(--mute);font-size:14.5px}.gd-out{margin:12px 0 0!important;color:var(--mute)}.guide-card .gd-off{padding-inline:4px;background:none;color:var(--mute)!important;font-weight:500;text-decoration:underline;text-underline-offset:3px}';
 
 /**
  * What the home page needs to know before it draws anything, its own form handled first:
@@ -205,6 +205,14 @@ function guide_begin(array $ir): array
         }
         return $out;                       // nothing on the list can be done this minute: what else is worth doing leads instead
     });
+}
+
+/** What of the list can be done by somebody who is held: the gym only from a cell, and the story only once the crimes that pay for it are done ($crimes). */
+function guide_reach(string $key, array $ir, bool $crimes = true): bool
+{
+    $cell = (int)$ir['jail'] > 0;
+    $bed = (int)$ir['hospital'] > 0;
+    return !$cell && !$bed || in_array($key, ['shop', 'daily'], true) || $key === 'story' && $crimes || $key === 'gym' && !$bed;
 }
 
 /** Has the player what a step costs at this moment? */
@@ -252,9 +260,15 @@ function guide_counted(int $userid, string $stat, int $added, int $total): void
 function guide_strip(array $ir): string
 {
     $at = $_SESSION['first_hour'] ?? null;
-    if (!is_array($at) || (int)$ir['level'] > MCC_GUIDE_BEGIN || (int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 || in_array(ui_here(), ['index.php', 'loggedin.php', 'helptutorial.php', 'attack.php'], true)) {
+    if (!is_array($at) || (int)$ir['level'] > MCC_GUIDE_BEGIN || in_array(ui_here(), ['index.php', 'loggedin.php', 'helptutorial.php', 'attack.php'], true)) {
         return '';
     }
+    $cell = (int)$ir['jail'] > 0;
+    $held = $cell || (int)$ir['hospital'] > 0;
+    if ($held && ui_here() === ((int)$ir['hospital'] > 0 ? 'hospital.php' : 'inside.php') && in_array(in_str('t', 6, '', $_GET), ['', 'now'], true)) {
+        return '';                         // the list itself is on that page: guide_held()
+    }
+    $later = '';
     $say = '';
     $due = 0;
     foreach (MCC_GUIDE_STEPS as $key => $s) {
@@ -265,16 +279,48 @@ function guide_strip(array $ir): string
         }
         if ($have >= $s['need']) {
             $due += $s['pay'];
+        } elseif (!guide_reach($key, $ir, ($at['crime'][0] ?? 0) >= MCC_GUIDE_STEPS['crime']['need'])) {
+            $later = $later !== '' ? $later : "Next, when you are out: <b>{$s['text']}</b>" . ($s['need'] > 1 ? ", {$have} of {$s['need']}" : '');
         } elseif ($say === '' && guide_ready($key, $ir)) {
             $arm = $key === 'fight' && !empty($at['bare']) && (int)$ir['equip_primary'] === 0 && (int)$ir['equip_secondary'] === 0;
             [$href, $text] = $arm ? ['inventory.php', 'Put your weapon on'] : [$s['href'], $s['text']];
-            $say = 'Next: ' . (ui_here() === $href ? "<b>{$text}</b>" : "<a href='{$href}'>{$text}</a>") . ($s['need'] > 1 ? ", {$have} of {$s['need']}" : '');
+            $say = ($held ? 'From here: ' : 'Next: ') . (ui_here() === $href ? "<b>{$text}</b>" : "<a href='{$href}'>{$text}</a>") . ($s['need'] > 1 ? ", {$have} of {$s['need']}" : '');
         }
     }
     if ($due > 0) {
-        $say = "Done. <a href='index.php'>Collect " . money_formatter($due) . '</a> at home.';
+        $say = "Done. <a href='" . ($held ? ($cell && (int)$ir['hospital'] <= 0 ? 'inside.php' : 'hospital.php') : 'index.php') . "'>Collect " . money_formatter($due) . '</a>' . ($held ? '.' : ' at home.');
     }
+    $say = $say !== '' ? $say : $later;
     return $say === '' ? '' : '<style>' . MCC_GUIDE_STRIP . "</style><div class='notice n-first" . ($due > 0 ? ' due' : '') . "' role='status'>{$say}</div>";
+}
+
+/** For inside.php and hospital.php: what is next on the list, what of it can be done from there, and the button that pays for what is done. '' when there is no list. */
+function guide_held(array $ir, string $page): string
+{
+    if ((int)$ir['level'] > MCC_GUIDE_LEVEL) {
+        return '';
+    }
+    $st = guide_status($ir);
+    if ($st['finished'] || $st['hidden']) {
+        return '';
+    }
+    $crimes = $st['steps']['crime']['done'];
+    $here = $out = '';
+    foreach ($st['steps'] as $key => $s) {
+        if ($s['done']) {
+            continue;
+        }
+        if (guide_reach($key, $ir, $crimes) && guide_ready($key, $ir)) {
+            $here .= "<li><a href='{$s['href']}'><span class='gd-ic'>" . ui_icon($s['icon'], 20) . "</span><span><b>{$s['text']}</b><small>{$s['why']}</small></span><small>" . ($s['need'] > 1 && $s['have'] > 0 ? "{$s['have']} of {$s['need']}" : money_formatter($s['pay'])) . '</small></a></li>';
+        } elseif ($out === '') {
+            $out = $s['text'] . ($s['need'] > 1 && $s['have'] > 0 ? ", {$s['have']} of {$s['need']}" : '');
+        }
+    }
+    $done = count(array_filter($st['steps'], fn (array $s): bool => $s['done']));
+    $all = $done === count(MCC_GUIDE_STEPS);
+    return "<section class='guide-card'><style>" . MCC_GUIDE_CSS . "</style><header><h4>Your first hour</h4><span>{$done} of " . count(MCC_GUIDE_STEPS) . '</span></header>'
+        . ($st['due'] > 0 || $all ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', guide_token()) : '')
+        . ($here !== '' ? "<ul>{$here}</ul>" : '') . ($out !== '' ? "<p class='gd-out'>" . ($here !== '' ? 'Then, when you are out: ' : 'Next, when you are out: ') . "<b>{$out}</b>.</p>" : '') . '</section>';
 }
 
 /** The page so far, drawn before the player acted, with the line brought up to date. */

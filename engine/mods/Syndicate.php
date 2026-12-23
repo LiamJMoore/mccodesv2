@@ -637,7 +637,7 @@ function syn_finish(array $g, array $op, array $plan, array $crew, int $by = 0):
             $there = $c['turns'] + $c['votes'] > 0;
             $was['pay'] = $there ? min($share, max(0, MCC_GANG_MAX - (int)($now[$uid] ?? 0))) : 0;
             $was['exp'] = $there ? (int)bonus_apply((int)round((int)$c['level'] ** 2 * 3 * $plan['hours'] / 24 * MCC_SYN_ENDS[$end][1] / 100), $uid, 'exp_gain') : 0;
-            $was['jail'] = in_array($uid, $caught, true) ? max(1, (int)bonus_apply($plan['jail'], $uid, 'jail_time')) : 0;
+            $was['jail'] = in_array($uid, $caught, true) ? arrest_minutes($plan['jail'], $uid) : 0;
             $GLOBALS['mcc_ledger_page'] = 'operation';
             wallet_give($uid, 'money', $was['pay']);
             unset($GLOBALS['mcc_ledger_page']);

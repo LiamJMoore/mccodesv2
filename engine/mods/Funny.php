@@ -449,7 +449,7 @@ function funny_pass(int $userid, string $place, int $n, string $sign): array|str
             global $db;
             $heat = heat_add($userid, FUNNY_HEAT[1], 'were caught at a till with a note that smelled of glue');
             if ($heat >= MCC_LAW_HEAT) {                                     // they knew the face already
-                $jail = max(2, (int)bonus_apply(4 + intdiv($level, 5), $userid, 'jail_time'));
+                $jail = arrest_minutes(4 + intdiv($level, 5), $userid, 2);
                 $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$jail, 'Funny money', $userid]);
                 law_arrest($userid, $heat, 'paid for something small with something false', false);
                 heat_cool($userid, MCC_HEAT_JAIL);

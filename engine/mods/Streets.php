@@ -404,7 +404,7 @@ function streets_happen(array $me, array $s, array $f, bool $ok, string $title):
         if ($level < MCC_CHASE_LEVEL) {
             $heat += 5;                              // a newcomer is let off with a talking-to
         } else {
-            $gains['jail'] = max(1, (int)bonus_apply((int)$f['j'], $userid, 'jail_time'));
+            $gains['jail'] = arrest_minutes((int)$f['j'], $userid);
         }
     }
     $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `energy` = `energy` + ?, `brave` = `brave` + ?, `hp` = `hp` + ?, `jail` = GREATEST(`jail`, ?)' . ($gains['jail'] > 0 ? ', `jail_reason` = \'Picked up in the street\'' : '') . ' WHERE `userid` = ?',
