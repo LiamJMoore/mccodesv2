@@ -35,14 +35,14 @@ function profile_card(array $r, ?array $ranks = null): string
 {
     $id = (int)$r['userid'];
     $days = max(0, intdiv(time() - (int)$r['signedup'], 86400));
-    $earned = function_exists('achievements_earned') ? achievements_earned($id) : [];
+    $earned = $ranks['earned'] ?? achievements_earned($id);
     $out = '';
     if ((int)($r['hospital'] ?? 0) > 0) {
         $out .= "<div class='profile-status hosp'><b>In hospital</b> for {$r['hospital']} minutes" . (($r['hospreason'] ?? '') !== '' ? '<br /><small>' . $r['hospreason'] . '</small>' : '') . '</div>';
     } elseif ((int)($r['jail'] ?? 0) > 0) {
         $out .= "<div class='profile-status jail'><b>In jail</b> for {$r['jail']} minutes" . (($r['jail_reason'] ?? '') !== '' ? '<br /><small>' . e((string)$r['jail_reason']) . '</small>' : '') . '</div>';
     }
-    $fame = fame_of($id);
+    $fame = $ranks['fame'] ?? fame_of($id, $earned);
     $out .= "<div class='season-head'><div><small>Days in the game</small><b>" . number_format($days)
         . "</b></div><div><small>Medals</small><b>" . count($earned) . '</b></div><div><small>Fights won</small><b>' . number_format($fame['parts'][0][1]) . '</b></div><div><small>Crimes</small><b>' . number_format($fame['parts'][3][1]) . '</b></div><div><small>Reputation</small><b>' . e(fame_reputation($fame['total'])) . '</b></div>' . '</div>';
     $sp = function_exists('marriage_spouse') ? marriage_spouse($id) : null;

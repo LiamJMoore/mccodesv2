@@ -47,14 +47,18 @@ function showcase_facts(int $userid): array
             `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
             `gr`.`name` AS `g_rank`, `gh`.`xp` AS `g_xp`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
+            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
+            (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
+            `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
             (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`
         FROM (SELECT ? AS `id`) AS `me` INNER JOIN `users` AS `u` ON `u`.`userid` = `me`.`id`
             LEFT JOIN `v4_showcase` AS `s` ON `s`.`userid` = `me`.`id` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `me`.`id` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `me`.`id`
             LEFT JOIN `v4_lofts` AS `l` ON `l`.`userid` = `me`.`id` LEFT JOIN `v4_motor_garage` AS `m` ON `m`.`userid` = `me`.`id` LEFT JOIN `v4_hunters` AS `h` ON `h`.`userid` = `me`.`id`
             LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `me`.`id` LEFT JOIN `v4_port_boats` AS `b` ON `b`.`userid` = `me`.`id` LEFT JOIN `v4_draft_people` AS `d` ON `d`.`userid` = `me`.`id`
             LEFT JOIN `v4_table_people` AS `t` ON `t`.`userid` = `me`.`id` LEFT JOIN `v3_stalls` AS `st` ON `st`.`userid` = `me`.`id` LEFT JOIN `v4_rail_players` AS `r` ON `r`.`userid` = `me`.`id`
+            LEFT JOIN `v4_track_horses` AS `ho` ON `ho`.`id` = (SELECT `id` FROM `v4_track_horses` WHERE `owner` = `me`.`id` ORDER BY `won` DESC, `id` LIMIT 1)
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
-            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [$userid]) ?? [];
+            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [time(), $userid]) ?? [];
 }
 
 /** One card: what it is called, a line under it, where it leads, and its picture. */
@@ -85,7 +89,7 @@ function showcase(array $r): array
             "<div class='sc-crest' style='--f:{$field};--m:{$mark}'>" . gang_crest((int)$r['gang'], (string)$r['gangNAME'], (string)$x['g_tag'], 96) . '</div>');
     }
     $sky = null;
-    foreach (array_map('firm_unpack', $db->all("SELECT * FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' UNION SELECT * FROM `v4_firms` WHERE `manager` = ? AND `state` <> 'closed'
+    foreach ($n('f_any') === 0 ? [] : array_map('firm_unpack', $db->all("SELECT * FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' UNION SELECT * FROM `v4_firms` WHERE `manager` = ? AND `state` <> 'closed'
                        UNION SELECT `f`.* FROM `v4_firm_staff` AS `p` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `p`.`firm` AND `f`.`state` <> 'closed' WHERE `p`.`userid` = ? ORDER BY `class` DESC, `id`", [$id, $id, $id])) as $f) {
         $sky ??= firm_world()[firm_today()]['sky'] ?? 'clear';
         $owns = (int)$f['owner'] === $id;
@@ -115,16 +119,15 @@ function showcase(array $r): array
         $cards[] = showcase_card('loft', 'Lives high up', $x['l_name'] !== '' ? e((string)$x['l_name']) : e($s['name']), "{$s['up']} metres over " . e(city_name($n('l_city'))) . ($n('l_votes') > 0 ? ', ' . round($n('l_stars') / $n('l_votes'), 1) . ' stars' : ''), "loft.php?u={$id}", showcase_tower($s['up'], $id));
     }
     if ($n('m_races') > 0) {                    // somebody who races has shown the car already. One the police are still looking for stays under its sheet
-        $cars = $db->all('SELECT `model`, `paint`, `trim`, `cond` FROM `v4_motor_cars` WHERE `userid` = ? AND `hot_until` <= ? ORDER BY `cond` DESC, `id`', [$id, time()]);
+        $cars = array_map(fn (string $c): array => array_combine(['model', 'paint', 'trim', 'cond'], explode('|', $c)), array_filter(explode(',', (string)$x['m_cars'])));
         usort($cars, fn (array $a, array $b): int => MCC_MOTORS_MODELS[$b['model']][3] <=> MCC_MOTORS_MODELS[$a['model']][3]);
         $car = $cars[0] ?? null;
         $cards[] = showcase_card('car', 'Street racer', $car !== null ? e(MCC_MOTORS_MODELS[$car['model']][0]) : 'Between cars', $many($n('m_wins'), 'win') . ' in ' . $many($n('m_races'), 'race') . ', rated ' . number_format($n('m_rating')), '',
             "<div class='sc-road'>" . ($car !== null ? motors_car_svg($car) : ui_icon('car', 72)) . '</div>');
     }
-    $horse = $db->row("SELECT `name`, `coat`, `looks`, `runs`, `wins`, `won`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `h`.`owner`) AS `yard` FROM `v4_track_horses` AS `h` WHERE `owner` = ? ORDER BY `won` DESC, `id` LIMIT 1", [$id]);
-    if ($horse !== null) {
-        $cards[] = showcase_card('horse', (int)$horse['yard'] > 1 ? 'Best of ' . (int)$horse['yard'] . ' horses' : 'Owns a racehorse', e((string)$horse['name']), $many((int)$horse['wins'], 'win') . ' in ' . $many((int)$horse['runs'], 'run')
-            . ($n('k_cups') > 0 ? ', ' . $many($n('k_cups'), 'cup') : ''), 'track.php', "<div class='sc-turf'>" . track_horse_svg((string)$horse['coat'], (int)$horse['looks'], 200) . '</div>');
+    if (isset($x['ho_name'])) {
+        $cards[] = showcase_card('horse', $n('ho_yard') > 1 ? 'Best of ' . $n('ho_yard') . ' horses' : 'Owns a racehorse', e((string)$x['ho_name']), $many($n('ho_wins'), 'win') . ' in ' . $many($n('ho_runs'), 'run')
+            . ($n('k_cups') > 0 ? ', ' . $many($n('k_cups'), 'cup') : ''), 'track.php', "<div class='sc-turf'>" . track_horse_svg((string)$x['ho_coat'], $n('ho_looks'), 200) . '</div>');
     }
     if (isset($x['p_name'], MCC_PET_TYPES[$x['p_type']])) {
         $cards[] = showcase_card('pet', 'Goes nowhere without', e((string)$x['p_name']), MCC_PET_TYPES[$x['p_type']] . ', level ' . $n('p_level') . ($n('p_races') > 0 ? ', ' . $many($n('p_wins'), 'win') : ''), '',
@@ -166,7 +169,7 @@ const MCC_SHOWCASE_RANKED = 600;
 
 /**
  * Where a player stands: ['of' => how many are counted, 'at' => [board => [place, how many are behind them]], 'up' => the next one above them by level,
- * 'rare' => [medal => how many hold it], rarest first]. It means reading everybody, so it is kept for ten minutes.
+ * 'rare' => [medal => how many hold it], rarest first]. It means reading everybody, so that is kept for ten minutes. 'earned' and 'fame' are read now.
  */
 function showcase_ranks(array $r, array $case): array
 {
@@ -174,8 +177,9 @@ function showcase_ranks(array $r, array $case): array
     $id = (int)$r['userid'];
     $kept = json_decode($case['choice']['ranks'], true);
     $earned = array_intersect_key(achievements_earned($id), MCC_ACHIEVEMENTS);
+    $now = ['earned' => $earned, 'fame' => fame_of($id, $earned)];
     if (is_array($kept) && $case['choice']['ranked'] > time() - MCC_SHOWCASE_RANKED && count($kept['rare']) === count($earned)) {
-        return $kept;
+        return $kept + $now;
     }
     $mine = $db->row('SELECT ' . implode(', ', array_map(fn (string $k, array $b): string => "{$b[0]} AS `{$k}`", array_keys(MCC_SHOWCASE_RANKS), MCC_SHOWCASE_RANKS)) . ' FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$id]);
     $out = ['of' => 0, 'at' => [], 'up' => null, 'rare' => []];
@@ -200,7 +204,7 @@ function showcase_ranks(array $r, array $case): array
         $out['rare'] = array_map('intval', array_column($db->all('SELECT `ach`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN (' . implode(', ', array_fill(0, count($keys), '?')) . ') GROUP BY `ach` ORDER BY `n`, `ach`', $keys), 'n', 'ach'));
     }
     $db->run('INSERT INTO `v4_showcase` (`userid`, `ranks`, `ranked`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `ranks` = VALUES(`ranks`), `ranked` = VALUES(`ranked`)', [$id, json_encode($out), time()]);
-    return $out;
+    return $out + $now;
 }
 
 /** What they can say about themselves, best first: [[place, words, link], ...]. A place counts only near the top of a wall, and only ahead of three quarters of the city. */
@@ -239,7 +243,7 @@ function showcase_title(array $case, array $ranks): string
 }
 
 /** For their own eyes: who is next above them, and what the city would call them after that. */
-function showcase_next(int $userid, array $r, array $ranks): string
+function showcase_next(array $r, array $ranks): string
 {
     global $db;
     $o = '';
@@ -248,7 +252,7 @@ function showcase_next(int $userid, array $r, array $ranks): string
         $who = $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$ranks['up'][0]]);
         $o .= $who === null ? '' : "<li>" . art_face_img($ranks['up'][0], 40) . "<span><a href='viewuser.php?u={$ranks['up'][0]}'>" . e((string)$who) . "</a> is the next one above you, by {$more} level" . ($more === 1 ? '' : 's') . '.</span></li>';
     }
-    $next = fame_next(fame_of($userid)['total']);
+    $next = fame_next($ranks['fame']['total']);
     $o .= $next === null ? '' : '<li>' . ui_icon('star', 24) . '<span>' . number_format($next['need']) . " more fame and the city calls you <a href='fame.php'>{$next['name']}</a>.</span></li>";
     return $o === '' ? '' : "<ul class='sc-next'>{$o}</ul>";
 }
