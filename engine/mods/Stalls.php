@@ -67,6 +67,9 @@ function stall_add(int $userid, int $inv_id, int $qty, int $price): ?string
         return 'Give a quantity and a price of at least $1.';
     }
     $item = (int)$db->value('SELECT `inv_itemid` FROM `inventory` WHERE `inv_id` = ? AND `inv_userid` = ?', [$inv_id, $userid], 0);
+    if (($kept = kit_starred($userid, $item)) !== null) {
+        return $kept;
+    }
     $why = 'You do not have that many of that item.';
     $db->attempt(function () use ($db, $userid, $inv_id, $qty, $price, $item, &$why) {
         if ($db->value('SELECT `userid` FROM `v3_stalls` WHERE `userid` = ? FOR UPDATE', [$userid]) === null) {
