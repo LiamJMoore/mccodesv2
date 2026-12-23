@@ -162,7 +162,9 @@ function contest_mark(int $id, int $userid, int $mark, ?int $now = null): bool
         if ($c === null || $db->value('SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`userid` = ? AND `s`.`score` >= `c`.`mark`', [$id, $userid]) === null) {
             return false;
         }
-        foreach ($db->all('SELECT DISTINCT `s`.`userid` FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` AND `b`.`userid` <> `a`.`userid` INNER JOIN `v4_contest_scores` AS `s` ON `s`.`userid` = `b`.`userid` AND `s`.`contest` = ? AND `s`.`marked` > 0 WHERE `a`.`userid` = ?', [$id, $userid]) as $r) {
+        $others = array_map('intval', array_column($db->all('SELECT DISTINCT `b`.`userid` FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` AND `b`.`userid` <> `a`.`userid` WHERE `a`.`userid` = ?', [$userid]), 'userid'));
+        // read with a lock, so that it is what is true now: the page this is a part of may have begun its reading before the other one was paid
+        foreach ($others ? $db->all('SELECT `userid` FROM `v4_contest_scores` WHERE `contest` = ? AND `marked` > 0 AND `userid` IN (' . implode(', ', $others) . ') LOCK IN SHARE MODE', [$id]) : [] as $r) {
             if (!household_same([$userid, (int)$r['userid']])) {
                 return false;                      // another account from the same browser has had it, and staff have not said they are two people
             }
@@ -238,12 +240,12 @@ function contest_gangs(int $id, int $limit = 200): array
 function contest_mine(int $id, int $userid): ?array
 {
     global $db;
-    $me = $db->row('SELECT `score`, `reached`, `band`, `gang`, `given`, `marked` FROM `v4_contest_scores` WHERE `contest` = ? AND `userid` = ?', [$id, $userid]);
+    $me = $db->row('SELECT `me`.`score`, `me`.`reached`, `me`.`band`, `me`.`gang`, `me`.`given`, `me`.`marked`, EXISTS (SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
+        WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`userid` = `me`.`userid`) AS `fair` FROM `v4_contest_scores` AS `me` WHERE `me`.`contest` = ? AND `me`.`userid` = ?', [$id, $id, $userid]);
     if ($me === null) {
         return null;
     }
-    $fair = $db->value('SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`userid` = ?', [$id, $userid]) !== null;
-    $ahead = !$fair ? -1 : (int)$db->value('SELECT COUNT(*) FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
+    $ahead = (int)$me['fair'] === 0 ? -1 : (int)$db->value('SELECT COUNT(*) FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
         WHERE ' . MCC_CONTEST_FAIR . ((int)$me['band'] > 0 ? ' AND `s`.`band` = ' . (int)$me['band'] : '') . ' AND (`s`.`score`, -`s`.`reached`, -`s`.`userid`) > (?, ?, ?)', [$id, (int)$me['score'], -(int)$me['reached'], -$userid]);
     return ['score' => (int)$me['score'], 'place' => $ahead + 1, 'band' => (int)$me['band'], 'gang' => (int)$me['gang'], 'given' => (int)$me['given'], 'marked' => (int)$me['marked']];
 }
@@ -489,12 +491,12 @@ function contest_cancel(int $id): string
 {
     global $db;
     return contest_alone(fn (): string => (string)$db->transaction(function () use ($db, $id): string {
-        $c = $db->row("SELECT `name`, `ends` FROM `v4_contests` WHERE `id` = ? AND `status` = 'open' FOR UPDATE", [$id]);
+        $c = $db->row("SELECT `name`, `ends`, `mark_paid` FROM `v4_contests` WHERE `id` = ? AND `status` = 'open' FOR UPDATE", [$id]);
         if ($c === null || (int)$c['ends'] <= time()) {
             return 'That contest is over, or was already called off.';
         }
         $db->exec("UPDATE `v4_contests` SET `status` = 'cancelled', `closed_at` = ? WHERE `id` = ?", [time(), $id]);
-        wire_post('event', 0, "The contest {$c['name']} has been called off. No prizes are given.");
+        wire_post('event', 0, "The contest {$c['name']}" . ' has been called off. ' . ((int)$c['mark_paid'] > 0 ? 'Whoever got to the mark keeps what they had, and there are no other prizes.' : 'No prizes are given.'));
         contest_keep();
         return '';
     })) ?? 'Somebody else is changing the contests. Try again.';
@@ -625,7 +627,8 @@ function contest_board_html(array $c, int $userid): string
         return contest_gangs_html($c, $mine, $over, $userid) . $mark;
     }
     $band = $c['kind'] === 'band' ? ($mine['band'] ?? contest_band((int)$ir['level'])) : 0;
-    $rows = contest_board($id, MCC_CONTEST_BOARD, $band);
+    $all  = $band > 0 ? contest_bands($id, MCC_CONTEST_BOARD) : [];
+    $rows = $band > 0 ? $all[$band] : contest_board($id);
     $out  = $band > 0 ? "<h5 class='ct-band'>" . contest_band_name($band) . '<small>' . ($mine === null ? 'Where you are now' : 'You stay on this board to the end') . '</small></h5>' : '';
     $out .= $rows ? contest_players($rows, $c['stat'], count($c['prizes']), $userid) : sprintf($none, $band > 0 ? 'Nobody your size has started.' : 'The board is empty.');
     $say  = '';
@@ -646,7 +649,7 @@ function contest_board_html(array $c, int $userid): string
     $out .= $say !== '' ? "<p class='ct-you'>{$say}</p>" : '';
     if ($band > 0) {
         $out .= "<ul class='ct-others'>";
-        foreach (contest_bands($id) as $b => $top) {
+        foreach ($all as $b => $top) {
             $out .= $b === $band ? '' : '<li><b>' . contest_band_name($b) . '</b><span>' . ($top ? "<a href='viewuser.php?u=" . (int)$top[0]['userid'] . "'>" . e($top[0]['username']) . '</a> leads with ' . e(contest_score($c['stat'], (int)$top[0]['score'])) : 'Nobody yet') . '</span></li>';
         }
         $out .= '</ul>';
@@ -674,7 +677,8 @@ function contest_gangs_html(array $c, ?array $mine, bool $over, int $userid): st
     }
     $out = $rows ? $out . '</ol>' : "<p class='ct-none'>No gang has scored. The first to lift a finger leads.</p>";
     if ($here === 0) {
-        return $out . "<p class='ct-you'>You are in no gang, so what you do counts for " . ((int)$c['mark'] > 0 ? 'the mark alone.' : 'nobody.') . ($over ? '' : " <a href='gangcentral.php'>Find a gang</a>, and what you do from then on counts for it.") . '</p>';
+        return $out . "<p class='ct-you'>You are in no gang, so what you do counts for " . ((int)$c['mark'] > 0 ? 'the mark alone.' : 'nobody.') . ($over ? '' : (($mine['gang'] ?? 0) > 0 ? ' What you scored stays with the gang you scored it for, and no other can have you this time.'
+            : " <a href='gangcentral.php'>Find a gang</a>, and what you do from then on counts for it.")) . '</p>';
     }
     if ($ours !== null) {
         $say = 'Your gang is ' . ($ours['place'] === 1 ? '<b>out in front</b>' : '<b>number ' . number_format($ours['place']) . '</b>') . '. ';
@@ -683,6 +687,8 @@ function contest_gangs_html(array $c, ?array $mine, bool $over, int $userid): st
     }
     if ($mine === null) {
         $say .= $over ? '' : 'You have not scored.';
+    } elseif ($mine['gang'] === 0) {
+        $say .= $over ? '' : 'What you did before you joined is your own. What you do from now on counts for it.';
     } elseif ($mine['gang'] !== $here) {
         $say .= 'You scored for another gang first, so what you do counts for no gang this time.';
     } else {

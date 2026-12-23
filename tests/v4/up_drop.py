@@ -6,6 +6,7 @@ can be done at once with a thing just bought.
 
 Needs a fresh game from tools/dev/setup.php.
 """
+import base64
 import html
 import json
 import os
@@ -225,11 +226,27 @@ def contests(srv, admin, twin, p1, p2, crowd):
     sql(f"DELETE FROM v4_marks WHERE mark = '{'e' * 32}'")
     php("progress_add(3, 'crimes', 1);")
     check(num("SELECT COUNT(*) FROM v3_ledger WHERE userid = 3 AND note = 'the mark in Mark' AND wallet = 'money' AND delta = 700") == 1 and "Yours." in p2.get("/contests.php")[2], "somebody who is on their own is", (sql(f"SELECT userid, score, marked, barred FROM v4_contest_scores WHERE contest = {cid}"), sql("SELECT mark, userid FROM v4_marks"), one("SELECT money FROM users WHERE userid = 3")))
+    # the page the second account is on had begun its reading before the first was paid: what it read is old, and it must not go by it
+    sql(f"UPDATE users SET money = 0 WHERE userid IN (2, 3); DELETE FROM v4_contest_scores WHERE contest = {cid} AND userid IN (2, 3); INSERT INTO v4_marks (mark, userid, first_at, last_at) VALUES ('{'f' * 32}', 2, {now}, {now}), ('{'f' * 32}', 3, {now}, {now})")
+    other = base64.b64encode((BOOT + "progress_add(2, 'crimes', 3);").encode()).decode()
+    out = php(f"$db->transaction(function () use ($db, $argv) {{ $db->all('SELECT COUNT(*) FROM v4_contest_scores'); shell_exec('php -r ' . escapeshellarg(base64_decode('{other}')) . ' ' . escapeshellarg($argv[1])); progress_add(3, 'crimes', 3); }});")
+    check(sql("SELECT userid, money FROM users WHERE userid IN (2, 3) ORDER BY userid") == [["2", "700"], ["3", "0"]], "nor when both get there in the same moment", (out, sql(f"SELECT userid, score, marked FROM v4_contest_scores WHERE contest = {cid} AND userid IN (2, 3)")))
+    sql(f"DELETE FROM v4_marks WHERE mark = '{'f' * 32}'")
+    php(f"contest_cancel({cid});")
+    check("Whoever got to the mark keeps what they had" in (one("SELECT text FROM v4_wire WHERE text LIKE '%Mark has been called off%' ORDER BY id DESC LIMIT 1") or ""), "called off after some were paid, the Wire does not say that nobody was")
+    quiet()
     # bounds
     make = lambda more, prizes="[1 => ['money' => 100]]": php(f"echo contest_make('Bounds', '', 'gym', time(), time() + 7200, {prizes}, 1, null, {more});")
     wrong = [make(*x) for x in (("['mark' => 3, 'mark_prize' => ['money' => 50001], 'mark_cap' => 100]",), ("['mark' => 3, 'mark_prize' => ['money' => 5], 'mark_cap' => 201]",), ("['mark' => 3, 'mark_cap' => 5]",), ("['mark_prize' => ['money' => 5], 'mark_cap' => 5]",),
              ("['mark' => 3, 'mark_prize' => ['money' => -5], 'mark_cap' => 5]",), ("['kind' => 'x']",), ("['kind' => 'band']", "[1 => ['money' => 1250001]]"), ("['kind' => 'gang']", "[1 => ['item' => 1, 'qty' => 1]]"))]
     check(not any(w.isdigit() for w in wrong) and num("SELECT COUNT(*) FROM v4_contests WHERE name = 'Bounds'") == 0, "eight ways past the bounds are refused", wrong)
+
+    # as many contests as there can be, all of the dearest kind to draw, with a score in each
+    for n, stat in enumerate(("crimes", "gym", "missions")):
+        php(f"contest_make('Full {n}', '', '{stat}', time(), time() + 7200, [1 => ['money' => 100]], 1, null, ['kind' => 'band', 'mark' => 3, 'mark_prize' => ['money' => 1], 'mark_cap' => 5]); progress_add(2, '{stat}', 1); progress_add(3, '{stat}', 1);")
+    p1.get("/contests.php")
+    page = p1.get("/contests.php")[2]
+    check(page.count("data-contest=") == 3 and queries(page) <= 24, "three boards on one page stay within what a page may ask the database", queries(page))
 
     # one that was running before this version: the short form of the setting, and nothing in the new columns
     quiet()
@@ -264,6 +281,13 @@ def gangs(admin, twin, p1, p2, crowd):
     php(f"progress_add({small[0]}, 'crimes', 30);")
     mine = sql(f"SELECT score, gang, given FROM v4_contest_scores WHERE contest = {cid} AND userid = {small[0]}")
     check(mine == [["50", "802", "20"]], "whoever changes gang takes nothing with them", mine)
+    # what is said to somebody whose gang is not the one they scored for
+    sql(f"UPDATE users SET gang = 0 WHERE userid = 2")
+    left = text(p1.get("/contests.php")[2])
+    sql(f"UPDATE v4_contest_scores SET gang = 0, given = 0 WHERE contest = {cid} AND userid = 2; UPDATE users SET gang = 802 WHERE userid = 2")
+    joined = text(p1.get("/contests.php")[2])
+    sql(f"UPDATE v4_contest_scores SET gang = 802, given = 11 WHERE contest = {cid} AND userid = 2")
+    check("no other can have you this time" in left and "Find a gang , and" not in left and "What you do from now on counts for it" in joined and "another gang first" not in joined, "whoever left is not told to find another gang, and whoever joined after scoring is told that it counts from now on", (left[-900:-300], joined[-900:-300]))
     page = p1.get("/contests.php")[2]
     check("The Pair" in page and "out in front" in page and "You have given it 11 crimes" in text(page) and queries(page) <= 24, "a player sees how their gang does, and what they have given", queries(page))
     over(cid)
@@ -290,6 +314,8 @@ def doors(p1):
     sql("UPDATE users SET level = 20, money = 60000 WHERE userid = 2")
     s = start()
     check(s["island.php"] == "$350K" and s["club.php"] == s["vehicles.php"] == s["pet.php"] == "", "a badge goes when it can be paid for", s)
+    sql("UPDATE users SET money = 0 WHERE userid = 2")
+    check(start()["hunter.php"] == "", "work that costs nothing to begin has no price on it", start())
     sql("UPDATE users SET money = 5000000 WHERE userid = 2")
     check(not [k for k, v in start().items() if v], "with enough of both there are none", start())
     low = json.loads(php("$o = []; foreach (['business.php', 'club.php', 'outfit.php', 'island.php', 'bodyguards.php', 'family.php', 'hunter.php'] as $p) { $o[$p] = menu_wants($p, 1, PHP_INT_MAX); } echo json_encode($o);"))

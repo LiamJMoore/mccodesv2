@@ -221,7 +221,7 @@ function menu_wants(string $page, int $level, int $money): string
         'vehicles.php' => [0, min(array_column(MCC_VEHICLES, 'price'))],
         'pet.php' => [0, MCC_PET_PRICE],
         'family.php' => [MCC_FAMILY_FOUND_LEVEL, MCC_FAMILY_FOUND_PRICE],
-        'hunter.php' => [MCC_HUNT_LEVEL, MCC_HUNT_LICENCE[0] * $level],
+        'hunter.php' => [MCC_HUNT_LEVEL, 0],                                   // the licence is for later, once they know you; the first job costs nothing
         'stall.php' => [0, MCC_STALL_FEE],
         'port.php' => [0, min(array_column(MCC_PORT_BOATS, 1))],
         default => [0, 0],
