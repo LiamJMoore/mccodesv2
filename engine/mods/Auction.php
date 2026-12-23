@@ -124,6 +124,7 @@ function auction_settle(?int $now = null): int
                 wallet_give((int)$a['seller'], 'money', (int)$a['bid'] - $cut);
                 event_add((int)$a['bidder'], 'You won the auction for ' . e($what) . ' at ' . money_formatter((int)$a['bid']) . '. It is in your inventory.');
                 event_add((int)$a['seller'], 'Your auction of ' . e($what) . ' sold for ' . money_formatter((int)$a['bid']) . '. After the house\'s ' . ($rate / 10) . '% you received ' . money_formatter((int)$a['bid'] - $cut) . '.');
+                sold_note((int)$a['item'], (int)$a['seller'], (int)$a['bidder'], (int)$a['qty'], max(1, (int)round((int)$a['bid'] / max(1, (int)$a['qty']))));
             } else {
                 $db->exec("UPDATE `v3_auctions` SET `status` = 'expired' WHERE `id` = ?", [(int)$a['id']]);
                 item_add((int)$a['seller'], (int)$a['item'], (int)$a['qty']);

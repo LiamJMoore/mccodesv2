@@ -51,6 +51,7 @@ if ($block === null) {                                       // nothing asked fo
     }
     $block ??= $open[0] ?? null;
 }
+sold_usual([(int)($block['item'] ?? 0), ...array_column($goods, 'itmid')]);          // the block's and the bag's, asked for together
 $name = fn (array $a): string => ((int)$a['qty'] > 1 ? number_format((int)$a['qty']) . ' &times; ' : '') . e((string)$a['itmname']);
 
 echo "<h3>Auction House</h3>{$said}<div data-auction='" . auction_state() . "'></div>";
@@ -65,8 +66,7 @@ if ($block === null) {
     $bids = auction_bids($id);
     $call = auction_call($left);
     echo "<section class='block" . ($left <= MCC_AUCTION_EXTEND ? ' hot' : '') . "'><div class='stage'>" . item_art($block, 176) . "<svg viewBox='0 0 300 60' preserveAspectRatio='none' aria-hidden='true'><path d='M20 0h260l14 14H6z' fill='#7A4F2E'/><path d='M6 14h288v46H6z' fill='#573620'/><path d='M22 22h256v30H22z' fill='#4A2D1A'/></svg><p class='lot-no'>Lot {$id}</p></div>
-<div class='lot'><h4><a href='iteminfo.php?ID={$block['item']}'>" . $name($block) . "</a></h4><p class='from'>Sold by <a href='viewuser.php?u={$block['seller']}'>" . ($mine ? 'you' : perk_name((int)$block['seller'], (string)$block['sname'])) . '</a>' . ((int)$block['itmbuyprice'] > 0 ? '. The shops ask ' . money_formatter((int)$block['itmbuyprice'] * (int)$block['qty']) : '') . "</p>
-<div class='fight'><div><span>" . ($top > 0 ? 'The bid is with ' . ($top === $userid ? '<b>you</b>' : '<b>' . perk_name($top, (string)$block['bname']) . '</b>') : 'Nobody has bid. It starts at') . '</span><strong>' . money_formatter($top > 0 ? (int)$block['bid'] : (int)$block['start_bid']) . "</strong></div><div class='clock'><span data-call>" . ($call !== '' ? $call : 'Closes in') . '</span><strong>' . clock_left($left) . '</strong></div></div>';
+<div class='lot'><h4><a href='iteminfo.php?ID={$block['item']}'>" . $name($block) . "</a></h4><p class='from'>Sold by <a href='viewuser.php?u={$block['seller']}'>" . ($mine ? 'you' : perk_name((int)$block['seller'], (string)$block['sname'])) . '</a>' . ((int)$block['itmbuyprice'] > 0 ? '. The shops ask ' . money_formatter((int)$block['itmbuyprice'] * (int)$block['qty']) : '') . '</p>' . sold_hint(sold_of((int)$block['item'])) . "<div class='fight'><div><span>" . ($top > 0 ? 'The bid is with ' . ($top === $userid ? '<b>you</b>' : '<b>' . perk_name($top, (string)$block['bname']) . '</b>') : 'Nobody has bid. It starts at') . '</span><strong>' . money_formatter($top > 0 ? (int)$block['bid'] : (int)$block['start_bid']) . "</strong></div><div class='clock'><span data-call>" . ($call !== '' ? $call : 'Closes in') . '</span><strong>' . clock_left($left) . '</strong></div></div>';
     if ($mine) {
         echo $top === 0 ? "<p>Your lot. Nobody has bid, so you can still change your mind.</p>" . play_form("auction.php?lot={$id}", 'auction', "<button class='ghost'>Take it down</button>", ['do' => 'cancel', 'id' => $id], '', $token) : '<p>Your lot. It cannot come down now that somebody has bid.</p>';
     } elseif ($top === $userid) {

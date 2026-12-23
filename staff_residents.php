@@ -42,7 +42,7 @@ if ((int)$n['here'] !== $want) {
     echo staff_button('staff_residents.php', 'staff_residents', 'Move ' . min(RESIDENT_AT_ONCE, abs($want - (int)$n['here'])) . ((int)$n['here'] < $want ? ' in now' : ' out now'), ['do' => 'move'], 'ghost', $token);
 }
 $names = ['wages' => 'Wages made for them', 'living' => 'Spent on living', 'stock' => 'Paid to shops and finders for stock', 'bought' => 'Bought from players at the market', 'bids' => 'Bid on players\' lots', 'jobs' => 'Paid to players for jobs', 'races' => 'Lost to players in races', 'mugged' => 'Taken from players',
-    'shares' => 'Made or lost on shares', 'listed' => 'Things put on the market', 'lots' => 'Lots put up', 'between' => 'Deals among themselves', 'fights' => 'Fights among themselves', 'attacks' => 'Attacks on players', 'arrived' => 'Arrived', 'left' => 'Left'];
+    'shares' => 'Made or lost on shares', 'listed' => 'Things put on the market', 'brought' => 'Things brought for players\' buying orders', 'asked' => 'Things they asked for on buying orders', 'lots' => 'Lots put up', 'between' => 'Deals among themselves', 'fights' => 'Fights among themselves', 'attacks' => 'Attacks on players', 'arrived' => 'Arrived', 'left' => 'Left'];
 $to = ['bought', 'bids', 'jobs', 'races'];
 [$day, $week] = [resident_figures(1), resident_figures(7)];
 $given = fn (array $f): int => array_sum(array_map(fn (string $k): int => $f[$k][1] ?? 0, $to));

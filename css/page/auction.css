@@ -1,5 +1,6 @@
 @charset "ISO-8859-1";
 @import url(parts-money.css);
+@import url(parts-sold.css);
 /* The auction house: the lot on its block, the money and the clock, and who has been fighting over it. */
 .empty-block{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;align-items:center}.empty-block svg{width:100%;height:auto;border-radius:var(--r2)}.empty-block h4{margin:0 0 6px;font-size:30px}
 .block{display:grid;grid-template-columns:250px minmax(0,1fr) 230px;margin:0 -26px;border:solid var(--line);border-width:1px 0;background:#1B1514}

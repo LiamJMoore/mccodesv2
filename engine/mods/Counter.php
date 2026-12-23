@@ -82,9 +82,10 @@ function goods_held(int $userid): array
 /** Choose one of them by its picture. The field is called `inv`. */
 function goods_picker(array $goods): string
 {
+    $usual = sold_usual(array_column($goods, 'itmid'));
     $out = "<fieldset class='pick'><legend>What are you selling?</legend><div>";
     foreach ($goods as $i => $g) {
-        $out .= "<label><input type='radio' name='inv' value='{$g['inv_id']}'" . ($i === 0 ? ' checked' : '') . ' />' . item_art($g, 48) . '<span>' . e($g['itmname']) . '<small>You have ' . number_format((int)$g['inv_qty']) . ((int)$g['itmsellprice'] > 0 ? ', a shop pays ' . money_formatter((int)$g['itmsellprice']) : '') . '</small></span></label>';
+        $out .= "<label><input type='radio' name='inv' value='{$g['inv_id']}'" . ($i === 0 ? ' checked' : '') . ' />' . item_art($g, 48) . '<span>' . e($g['itmname']) . '<small>You have ' . number_format((int)$g['inv_qty']) . ((int)$g['itmsellprice'] > 0 ? ', a shop pays ' . money_formatter((int)$g['itmsellprice']) : '') . (($u = sold_small($usual[(int)$g['itmid']] ?? sold_sum([]))) !== '' ? ', ' . lcfirst($u) : '') . '</small></span></label>';
     }
     return $out . '</div></fieldset>';
 }

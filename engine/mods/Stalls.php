@@ -142,6 +142,7 @@ function stall_buy(int $buyer, int $line, int $qty, int $seen_price): ?string
         item_add($buyer, (int)$k['item'], $qty);
         $buyer_name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$buyer]);
         event_add((int)$k['userid'], "<a href='viewuser.php?u={$buyer}'>" . e($buyer_name) . "</a> bought {$qty} x " . e((string)$k['itmname']) . ' from your stall for ' . money_formatter($total) . '.');
+        sold_note((int)$k['item'], (int)$k['userid'], $buyer, $qty, (int)$k['price']);
         $why = null;
         return true;
     });
