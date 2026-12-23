@@ -6,7 +6,7 @@ declare(strict_types=1);
  * f (the company), owner (true for its owner, false for a manager), staff, crew (as one number), days (the shared days,
  * a month back and three ahead) and form($inner, $hidden, $class), which makes a form that belongs to this company.
  */
-const MCC_FIRM_TABS = ['floor' => 'Today', 'work' => 'Work', 'sea' => 'The sea', 'crew' => 'Crew', 'books' => 'Books', 'trade' => 'Dealings', 'office' => 'Office'];
+const MCC_FIRM_TABS = ['floor' => 'Today', 'work' => 'Work', 'sea' => 'The sea', 'line' => 'Your line', 'crew' => 'Crew', 'books' => 'Books', 'trade' => 'Dealings', 'office' => 'Office'];
 const MCC_FIRM_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MCC_FIRM_NEWS_NAMES = ['a dull front page', 'an ordinary front page', 'a big headline'];
 /** What a perk does, as the end of "4% ...". */

@@ -105,7 +105,7 @@ function showcase(array $r): array
         $owns = (int)$f['owner'] === $id;
         $art = firm_scene($f, $sky, $phase);
         $cards[] = showcase_card($owns ? 'firm' : 'post', $owns ? 'Owner' : ((int)$f['manager'] === $id ? 'Manager' : 'Works at'), e((string)$f['name']),
-            e(MCC_FIRMS[$f['kind']]['name']) . ' in ' . e(city_name((int)$f['city'])) . ', standing ' . (int)$f['stars'] . ' of 10', "firms.php?f={$f['id']}", $art, 'wide');
+            e(MCC_FIRMS[$f['kind']]['name']) . ' in ' . e(city_name((int)$f['city'])) . ', standing ' . (int)$f['stars'] . ' of 10' . e($owns ? line_card($f) : ''), "firms.php?f={$f['id']}", $art, 'wide');
         if ($owns) {
             $backs['firm'] ??= [e((string)$f['name']), $art];
         }

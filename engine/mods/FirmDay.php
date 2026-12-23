@@ -218,6 +218,9 @@ function firm_day(array $f, array $staff, array $env): array
         $f['st']['dirty'] = (int)($f['st']['dirty'] ?? 0) + (int)$clean;
         $f['heat'] = (int)$f['heat'] + (int)round($eyes * 10 * (1 - 0.2 * firm_fit($f, 'quiet')));
     }
+    if ((isset($f['st']['line']) || isset($f['st']['kept'])) && function_exists('line_day')) {     // the thing it makes its own: engine/mods/FirmLine.php
+        line_day($f, $r, $env, $shut);
+    }
     // how it stands tomorrow
     $f['heat'] = max(0, min(1000, (int)$f['heat'] - (int)(MCC_FIRM_CALM * 10)));
     $target = MCC_FIRM_UPKEEP[(int)$f['upkeep']][2];

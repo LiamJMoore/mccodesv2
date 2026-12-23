@@ -22,6 +22,12 @@ if (!function_exists('money_formatter')) {
         return $s . number_format((float)$n);
     }
 }
+if (!function_exists('patron_extra')) {                              // no database here, so nobody has bought anything
+    function patron_extra(int $userid, string $key): int
+    {
+        return 0;
+    }
+}
 $opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops']);
 [$runs, $days, $size, $rivals] = [(int)($opt['runs'] ?? 20), (int)($opt['days'] ?? 365), (int)($opt['size'] ?? 1), (float)($opt['rivals'] ?? 0)];
 

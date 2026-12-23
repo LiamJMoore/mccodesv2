@@ -50,6 +50,7 @@ if ($see > 0) {
     if ($f['hiring'] !== '') {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
+    echo line_front($f);
     $places = firm_places($f['kind'], $f['size']);
     echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ". <a href='firms.php?t=trades&amp;k={$f['kind']}'>All about the trade</a></p><ul class='posts'>";
     $opts = [];
