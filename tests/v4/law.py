@@ -183,9 +183,10 @@ def errands(s, more):
     check("cannot be bought" in page and len(json.loads(case("evidence"))) == 4, "an honest judge has the envelope entered as evidence")
     sql("UPDATE v4_law_cases SET judge = 'mott', prep = JSON_REMOVE(prep, '$.envelope')")
     check("flowers" in send(s, "errand", way="envelope", e=0), "and another one says nothing about it")
-    out = php("""$n = 0; for ($i = 0; $i < 40; $i++) { $db->run("UPDATE v4_law_cases SET prep = JSON_SET(prep, '$.used', 0), evidence = ?", ['[%s]']); $db->run('UPDATE users SET energy = 100 WHERE userid = 2');
+    out = php("""$n = 0; for ($i = 0; $i < 200; $i++) { $db->run("UPDATE v4_law_cases SET prep = JSON_SET(prep, '$.used', 0), evidence = ?", ['[%s]']); $db->run('UPDATE users SET energy = 100 WHERE userid = 2');
         law_errand(2, law_row(2)['seq'], 'lean', 0); $n += law_case(law_row(2)['case_id'])['evidence'][0]['st'] === 'gone' ? 1 : 0; } echo $n;""" % SEEN.replace('"found":0', '"found":1'))
-    check(out.isdigit() and 24 <= int(out) <= 40, "somebody afraid gives way to being leaned on, most of the time", out)
+    # 78 in a hundred for this player: five standard deviations either way, so luck alone does not fail it
+    check(out.isdigit() and 127 <= int(out) <= 184, "somebody afraid gives way to being leaned on, most of the time", out)
 
 
 def lawyers(s, more):
