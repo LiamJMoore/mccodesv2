@@ -181,7 +181,7 @@ def fair(srv):
     sql(f"UPDATE users SET level = 22, gang = {A} WHERE userid = 9012")
     sql("DELETE FROM v4_gang_left")
     sql("UPDATE users SET laston = UNIX_TIMESTAMP() - 15 * 86400 WHERE userid = 9042")
-    check(php(f"echo war_strengths()[{STRONG}];") == "180" and php(f"echo war_strengths()[{RES}];") == "35", "nobody counts who has not been seen for two weeks, and residents always do")
+    check(php(f"$b = war_bars({A}); echo $b[{STRONG}]['strength'], ' ', $b[{RES}]['strength'];") == "180 35", "nobody counts who has not been seen for two weeks, and residents always do")
     sql(f"UPDATE users SET gang = 0 WHERE userid IN ({P2}, 9011, 9012)")
     out = php(f"foreach (war_bars({A}) as $b) echo $b['id'], $b['why'] === null ? '+' : '-', ' ';")
     check(f"{WEAK}+" in out and f"{STRONG}-" in out, "the smallest gangs can still fight each other", out)
@@ -297,6 +297,12 @@ def beside(srv, w):
     check("a block" in best and "a lorry" not in best and " 4" in best, "the other side is not told who had it: only the points", best)
     ours = words(s.get(ROOM)[2])
     check("a lorry, a block 8" in ours and "Lorries 4 0" in ours and "That is 2 lorries or blocks in a day" in ours, "the robber's own gang is, and is told that is all for today", ours[ours.find("What each"):][:500])
+    # somebody who has fought for both of them
+    sql(f"INSERT INTO v4_war_hits (war, at, side, winner, loser, city, points) VALUES ({w}, UNIX_TIMESTAMP(), 'b', 9012, 2, 1, 3), ({w}, UNIX_TIMESTAMP(), 'a', 9012, 4, 1, 2)")
+    b = words(s.get(ROOM)[2])
+    ours, best = b[b.index("What each"):b.index("Their best")], b[b.index("Their best"):b.index("Points from")]
+    check("Man9012 1 win 2" in ours and "Man9012 1 win 3" in best, "somebody who changed sides has, on each, what they did for it", (ours, best))
+    sql("DELETE FROM v4_war_hits WHERE winner = 9012")
     # caps
     check(php(side("block", A, B, 3, 9021)) == "0" and score() == (8, 0), "a third in a day scores nothing")
     check(php(side("lorry", B, A, 4, 2)) == "4" and score() == (8, 4), "the other gang has its own count")
@@ -395,7 +401,7 @@ def asked(srv):
     check("Asked" in words(s.get(ROOM)[2]), "and the list says so")
     t = login(srv, "player3")
     body = t.get(ROOM)[2]
-    check("Lanterns ask for a war" in words(body) and "Nothing would be staked on it" in words(body), "they see it in their war room")
+    check("Lanterns ask for a war" in words(body) and "Their strength is 80, and yours is 90. Nothing would be staked on it" in words(body), "they see it in their war room")
     logins = [login(srv, "player3", n) for n in range(4)]
     at_once([(x, STAFF + "war_answer", {"ask": q, "what": "yes", "verf": token(x, STAFF + "war_answer")}) for x in logins])
     w = war()
@@ -407,6 +413,18 @@ def asked(srv):
     out = php(f"echo war_ask({A}, 2, {YOUNG})['why'];")
     check(war() == 0 and "said no" in out, "a no is a no, for a week", out)
     sql("DELETE FROM v4_war_asks")
+    # a treaty signed since they asked: a yes would have cost whoever asked their bond
+    php(f"war_ask({A}, 2, {YOUNG});")
+    q = num("SELECT MAX(id) FROM v4_war_asks")
+    sql(f"SET SESSION sql_mode = ''; INSERT INTO v4_pacts (a, b, a_name, b_name, state, terms, length, bond, held_a, held_b, signed, ends, respect_a, respect_b) VALUES ({A}, {YOUNG}, 'Lanterns', 'New Broom', 'on', '{{\"war\":1}}', 14, 40000, 40000, 40000, UNIX_TIMESTAMP(), 4000000000, 1000, 1000)")
+    out = said(post(t, "war_answer", {"ask": q, "what": "yes"}))
+    check("There is a treaty between you" in out and war() == 0 and one("SELECT state FROM v4_pacts") == "on" and num(f"SELECT gangMONEY FROM gangs WHERE gangID = {YOUNG}") == 400000, "an old question cannot be used to break a new treaty for them", out)
+    sql("DELETE FROM v4_war_asks")
+    check("treaty between you" in php(f"echo war_ask({A}, 2, {YOUNG})['why'];"), "nor is a gang asked that there is a treaty with")
+    sql(f"UPDATE v4_pacts SET b = {B}")
+    b = words(s.get(ROOM)[2])
+    check("Ninth Street Strength" in b and "You have a treaty with them: this breaks it, and costs your bond" in b, "the list says what declaring on an ally costs")
+    sql("DELETE FROM v4_pacts")
     php(f"war_ask({A}, 2, {YOUNG});")
     q = num("SELECT MAX(id) FROM v4_war_asks")
     sql("UPDATE v4_war_asks SET until = UNIX_TIMESTAMP() - 1")
@@ -451,6 +469,10 @@ def tonight(srv):
     check(all(x in text for x in ("War with Ninth Street", "Level at 0", "Whom to hit", "A night against Ninth Street", "14 places left Stand with them", "Organised crime: The Test Job", f"{seats} places left.", "Take a place")), "the war, the night and the operation are on one list, with places and a button", text)
     mine = words(login(srv, "player2").get("/yourgang.php")[2])
     check("You are standing. 14 places left The plan" in mine, "somebody who is in it already is told so")
+    sql(f"UPDATE v4_sieges SET state = 'on', starts = UNIX_TIMESTAMP() - 60, next_at = 4000000000 WHERE id = {n}")
+    late = words(s.get("/yourgang.php")[2])
+    check("It is being fought now. 1 of yours is there Go there" in late and "14 places left" not in late, "once it has begun it offers no places", late[late.index("On tonight"):][:500])
+    sql(f"UPDATE v4_sieges SET state = 'called', starts = UNIX_TIMESTAMP() + 30000, next_at = UNIX_TIMESTAMP() + 30000 WHERE id = {n}")
     body = s.get("/yourgang.php")[2]
     check("The next operation" not in body and "<h4>War</h4>" not in body, "and nothing on it is said twice")
 
@@ -458,6 +480,11 @@ def tonight(srv):
 def pages(srv):
     print("The pages")
     most, big = 0, 0
+    # as much as there can be: four wars, somebody scored who is in neither gang any more, wars before
+    for g in (WEAK, STRONG, RES):
+        php(f"gang_declare({A}, 2, {g}, 0, true);")
+    for w in sql("SELECT id FROM v4_wars WHERE state = 'on'"):
+        sql(f"INSERT INTO v4_war_hits (war, at, side, winner, loser, city, points) VALUES ({w[0]}, UNIX_TIMESTAMP(), 'a', 1, 4, 1, 3)")
     for who in ("player1", "player2", "player3"):
         for page in ("/yourgang.php", ROOM, "/gangwars.php"):
             for _ in range(3):                         # a load may also have done the city's timed work

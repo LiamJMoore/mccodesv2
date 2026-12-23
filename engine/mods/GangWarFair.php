@@ -12,6 +12,8 @@ declare(strict_types=1);
  *   The same one  Whoever declared the last war on a gang waits two weeks before the next on the same one. The other side can answer sooner.
  *   Unless asked  All three give way if the other gang says yes (v4_war_asks). Nothing is staked on a war like that.
  *   Residents     A gang of the city's residents can be declared on at any age, however strong, and down to a quarter.
+ *   Treaties      A gang there is a treaty of peace or of arms with is not asked, and cannot agree: that war would break the treaty, and the bond of
+ *                 whoever asked would go to whoever said yes. It can still be declared on, which is for the declarer to weigh.
  *   Allies        Somebody who comes because they are called (Pacts.php) is held only by a truce.
  */
 const MCC_WAR_ABOUT = 14 * 86400;            // not seen for this long: no part of a gang's strength
@@ -24,32 +26,34 @@ const MCC_WAR_AGAIN = 14 * 86400;            // from the end of the last war on 
 const MCC_WAR_ASK_DAYS = 3;                  // to answer
 const MCC_WAR_ASK_AGAIN = 7 * 86400;         // after a no
 const MCC_WAR_ASKS = 3;                      // open at once, by one gang
+const MCC_WAR_SIGNED = 'There is a treaty between you. It has to end before there can be a war you both agree to.';
 
 /**
  * Whether $gang may declare on others: every gang, or only $ids. For each: ['id', 'name', 'row' => id, name, tag and respect, and `ask`, `asker` and `until` of a question between the two that nobody has answered, 'strength', 'mine' => our own, 'why' => null
- * or a sentence, 'yields' => that would not matter if they agreed to it or we were called, 'ask' => they can be asked, 'residents']. A gang at war with ours is not in it. Two queries, however many gangs.
+ * or a sentence, 'yields' => that would not matter if they agreed to it or we were called, 'ask' => they can be asked, 'residents', 'pact' => a treaty with them would be broken]. A gang at war with ours is not in it. One query, however many gangs.
  */
 function war_bars(int $gang, array $ids = []): array
 {
     global $db;
     $now = time();
+    $since = $now - MCC_WAR_ABOUT;
     $in = $ids ? implode(', ', array_map('intval', $ids)) : '';
-    $rows = $db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, COALESCE(`h`.`founded`, 0) AS `founded`, `x`.`gang` IS NOT NULL AS `residents`, COALESCE(`p`.`any_at`, 0) AS `any_at`, COALESCE(`p`.`ours_at`, 0) AS `ours_at`, `q`.`id` AS `ask`, `q`.`gang` AS `asker`, `q`.`until` FROM `gangs` AS `g`
+    $rows = $db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, COALESCE(`h`.`founded`, 0) AS `founded`, `x`.`gang` IS NOT NULL AS `residents`, COALESCE(`p`.`any_at`, 0) AS `any_at`, COALESCE(`p`.`ours_at`, 0) AS `ours_at`, `q`.`id` AS `ask`, `q`.`gang` AS `asker`, `q`.`until`, COALESCE(`f`.`n`, 0) AS `strength`,
+            (SELECT COALESCE(SUM(`level`), 0) FROM `users` WHERE `gang` = ? AND (`user_level` = 0 OR `laston` > ?)) + (SELECT COALESCE(SUM(`u`.`level`), 0) FROM `v4_gang_left` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`gang` <> `l`.`gang` WHERE `l`.`gang` = ? AND `l`.`at` > ? AND `u`.`laston` > ?) AS `mine`,
+            EXISTS (SELECT 1 FROM `v4_pacts` AS `k` WHERE `k`.`state` = 'on' AND ((`k`.`a` = ? AND `k`.`b` = `g`.`gangID`) OR (`k`.`b` = ? AND `k`.`a` = `g`.`gangID`)) AND (`k`.`terms` LIKE '%\"war\"%' OR `k`.`terms` LIKE '%\"arms\"%')) AS `pact`
+        FROM `gangs` AS `g`
+        LEFT JOIN (SELECT `gang`, SUM(`level`) AS `n` FROM `users` WHERE " . ($in !== '' ? "`gang` IN ({$in})" : '`gang` > 0') . " AND (`user_level` = 0 OR `laston` > ?) GROUP BY `gang`) AS `f` ON `f`.`gang` = `g`.`gangID`
         LEFT JOIN `v4_gang_house` AS `h` ON `h`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID`
         LEFT JOIN (SELECT IF(`a` = ?, `b`, `a`) AS `them`, MAX(`ended`) AS `any_at`, MAX(IF(`a` = ? AND `how` <> 'off', `ended`, 0)) AS `ours_at` FROM `v4_wars` WHERE (`a` = ? OR `b` = ?) AND `ended` > ? GROUP BY `them`) AS `p` ON `p`.`them` = `g`.`gangID`
         LEFT JOIN `v4_war_asks` AS `q` ON `q`.`state` = 'open' AND `q`.`until` > ? AND ((`q`.`gang` = ? AND `q`.`on_gang` = `g`.`gangID`) OR (`q`.`on_gang` = ? AND `q`.`gang` = `g`.`gangID`))
         WHERE `g`.`gangID` <> ?" . ($in !== '' ? " AND `g`.`gangID` IN ({$in})" : '') . " AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE (`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = `g`.`gangID`) OR (`w`.`warDECLARED` = ? AND `w`.`warDECLARER` = `g`.`gangID`))
-        ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT 500", [$gang, $gang, $gang, $gang, $now - MCC_WAR_AGAIN, $now, $gang, $gang, $gang, $gang, $gang]);
-    if (!$rows) {
-        return [];
-    }
-    $strength = war_strengths($in !== '' ? [$gang, ...array_map('intval', $ids)] : [], $gang);
-    $mine = max(MCC_WAR_FLOOR, ($strength[$gang] ?? 0) + ($strength[0] ?? 0));
+        ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT 500", [$gang, $since, $gang, $since, $since, $gang, $gang, $since, $gang, $gang, $gang, $gang, $now - MCC_WAR_AGAIN, $now, $gang, $gang, $gang, $gang, $gang]);
     $out = [];
     foreach ($rows as $r) {
         $id = (int)$r['gangID'];
         $name = gang_plain($r['gangNAME']);
-        $has = max(MCC_WAR_FLOOR, $strength[$id] ?? 0);
+        [$has, $mine] = [max(MCC_WAR_FLOOR, (int)$r['strength']), max(MCC_WAR_FLOOR, (int)$r['mine'])];
+        $pact = (int)$r['pact'] === 1;
         $npc = (int)$r['residents'] === 1;
         [$any, $last] = [(int)$r['any_at'], (int)$r['ours_at']];
         $young = (int)$r['founded'] > 0 ? (int)$r['founded'] + MCC_WAR_YOUNG : 0;
@@ -61,7 +65,7 @@ function war_bars(int $gang, array $ids = []): array
             !$npc && $has > $mine * MCC_WAR_MOST => ["{$name} are too strong for you: " . number_format($has) . ', and you are ' . number_format($mine) . '.', true],
             default => [null, true],
         };
-        $out[$id] = ['id' => $id, 'name' => $name, 'row' => $r, 'strength' => $has, 'mine' => $mine, 'why' => $why, 'yields' => $yields, 'ask' => $why !== null && $yields && !$npc, 'residents' => $npc];
+        $out[$id] = ['id' => $id, 'name' => $name, 'row' => $r, 'strength' => $has, 'mine' => $mine, 'why' => $why, 'yields' => $yields, 'ask' => $why !== null && $yields && !$npc && !$pact, 'residents' => $npc, 'pact' => $pact];
     }
     return $out;
 }
@@ -69,17 +73,7 @@ function war_bars(int $gang, array $ids = []): array
 /** The same for one gang, read again under the locks of an order. A gang there is a war with already, or that is not there, is refused as such by whoever asks. */
 function war_bar(int $gang, int $on): array
 {
-    return war_bars($gang, [$on])[$on] ?? ['why' => 'You cannot declare on them.', 'yields' => false, 'ask' => false, 'mine' => 0, 'strength' => 0];
-}
-
-/** What every gang is worth in a fight, or only these: gang => strength. Residents are always about. Under 0: whoever has left $of in that time. */
-function war_strengths(array $ids = [], int $of = 0): array
-{
-    global $db;
-    $since = time() - MCC_WAR_ABOUT;
-    $which = $ids ? '`gang` IN (' . implode(', ', array_map('intval', $ids)) . ')' : '`gang` > 0';
-    return array_map('intval', array_column($db->all("SELECT `gang`, SUM(`level`) AS `n` FROM `users` WHERE {$which} AND (`user_level` = 0 OR `laston` > ?) GROUP BY `gang`
-        UNION ALL SELECT 0, COALESCE(SUM(`u`.`level`), 0) FROM `v4_gang_left` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`gang` <> `l`.`gang` WHERE `l`.`gang` = ? AND `l`.`at` > ? AND `u`.`laston` > ?", [$since, $of, $since, $since]), 'n', 'gang'));
+    return war_bars($gang, [$on])[$on] ?? ['why' => 'You cannot declare on them.', 'yields' => false, 'ask' => false, 'pact' => false, 'mine' => 0, 'strength' => 0];
 }
 
 /* ---- asking ---- */
@@ -107,6 +101,9 @@ function war_ask(int $gang, int $by, int $on): array
         $bar = war_bar($gang, $on);
         if ($bar['why'] === null) {
             gang_refuse('There is no need to ask. You can declare it.');
+        }
+        if ($bar['pact']) {
+            gang_refuse(MCC_WAR_SIGNED);
         }
         if (!$bar['ask']) {
             gang_refuse($bar['why']);
@@ -149,8 +146,12 @@ function war_answer(int $gang, int $by, int $ask, bool $yes): array
         if ($yes && gang_war_between($gang, $from)) {
             gang_refuse('You are at war with them already.');
         }
-        if ($yes && war_bar($from, $gang)['why'] !== null && !war_bar($from, $gang)['yields']) {
-            gang_refuse(war_bar($from, $gang)['why']);                     // a truce holds, whatever two presidents say
+        $bar = $yes ? war_bar($from, $gang) : null;
+        if ($yes && $bar['pact']) {
+            gang_refuse(MCC_WAR_SIGNED);                                    // signed since they asked: a yes now would cost them their bond
+        }
+        if ($yes && $bar['why'] !== null && !$bar['yields']) {
+            gang_refuse($bar['why']);                                       // a truce holds, whatever two presidents say
         }
         $db->exec('UPDATE `v4_war_asks` SET `state` = ?, `answered` = ? WHERE `id` = ?', [$yes ? 'yes' : 'no', $now, $ask]);
         if ($yes) {

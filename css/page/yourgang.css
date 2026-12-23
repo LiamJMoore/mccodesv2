@@ -172,6 +172,7 @@
 .yg-pair i.them{background:linear-gradient(#B8534D 0 0) left/var(--v) 100% no-repeat}
 .yg-fighters li,.yg-ladder li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
 .yg-fighters small{display:block;color:var(--mute)}.yg-fighters b{font:900 24px/1 var(--disp)}
+.yg-fighters+.quiet{margin-top:10px}
 .yg-ladder li span{flex:1;min-width:0;overflow-wrap:anywhere}.yg-ladder small{color:var(--mute)}
 .yg-ladder li.div{padding:16px 0 4px;font:900 19px/1.1 var(--disp);color:var(--acc3)}
 .yg-ladder li.us{background:var(--card2);margin:0 -10px;padding:7px 10px;border-radius:var(--r2);font-weight:600}

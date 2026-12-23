@@ -38,6 +38,9 @@ function war_foes(array $gangs, array $ir, array $done): array
             $out['me'] = (int)$r['away'] === 1;
             continue;
         }
+        if (!isset($out[(int)$r['gang']])) {                 // they left between the two questions
+            continue;
+        }
         $no = match (true) {
             (int)$r['fedjail'] > 0, (int)$r['jail'] > 0 => 'In jail',
             (int)$r['hospital'] > 0 => 'In hospital',
@@ -116,14 +119,15 @@ function war_people(array $story, array $members, array $names): string
     $list = function (array $people) use ($row, $by, $names): string {
         $o = '';
         foreach ($people as $id => $p) {
+            $id = abs((int)$id);
             $name = $by[$id] ?? $names[$id] ?? null;
-            $o .= $name !== null ? $row((int)$id, $name, $p) : "<li><span>Somebody who is gone<small>" . war_did($p) . "</small></span><b>{$p['points']}</b></li>";
+            $o .= $name !== null ? $row($id, $name, $p) : "<li><span>Somebody who is gone<small>" . war_did($p) . "</small></span><b>{$p['points']}</b></li>";
         }
         return $o;
     };
     $first = $list(array_slice($ours, 0, MCC_WAR_SHOWN, true));
     $more = $list(array_slice($ours, MCC_WAR_SHOWN, null, true));
-    $idle = array_filter($by, fn (string $n, int $id): bool => !isset($ours[$id]), ARRAY_FILTER_USE_BOTH);
+    $idle = array_filter($by, fn (string $n, int $id): bool => !isset($ours[$id]) && !isset($ours[-$id]), ARRAY_FILTER_USE_BOTH);
     $o = "<div class='yg-war-cols'><div><h4 class='yw-h'>What each of you has done</h4>" . ($first !== '' ? "<ol class='yg-fighters'>{$first}</ol>" : "<p class='quiet'>Nobody has scored yet. The first point is there for the taking.</p>")
         . ($more !== '' ? "<details><summary>The rest</summary><ol class='yg-fighters'>{$more}</ol></details>" : '');
     if ($idle && $ours) {
@@ -179,7 +183,7 @@ function yg_war(array $y): void
         $stories[$w['id']] = $s = gang_war_story($hits[$w['id']] ?? [], $w['ours'], true);
         $ours = array_keys(array_filter($s['people'], fn (array $p): bool => $p['ours']));
         $theirs = array_slice(array_keys(array_filter($s['people'], fn (array $p): bool => !$p['ours'])), 0, MCC_WAR_SHOWN);
-        array_push($ids, ...$ours, ...$theirs, ...array_map(fn (array $d): int => (int)($d['best'][0] ?? 0), array_values($s['days'])));
+        array_push($ids, ...array_map('abs', [...$ours, ...$theirs]), ...array_map(fn (array $d): int => (int)($d['best'][0] ?? 0), array_values($s['days'])));
         foreach ($hits[$w['id']] ?? [] as $h) {
             if ((int)$h['winner'] === (int)$userid && $h['kind'] === 'fight' && (int)$h['points'] > 0 && (int)$h['at'] > time() - 86400) {
                 $done[(int)$h['loser']] = ($done[(int)$h['loser']] ?? 0) + 1;
@@ -192,9 +196,13 @@ function yg_war(array $y): void
         $names += $key === 'me' ? [] : array_column([...$f['now'], ...$f['not']], 'username', 'userid');
     }
     $ids = array_diff(array_unique($ids), array_keys($names), [0]);                     // whoever has left since
-    $names += ($ids ? array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(', ', array_map('intval', $ids)) . ')'), 'username', 'userid') : []);
+    $cities = [];
+    if ($hits) {                                                                        // and what the cities are called, in the same question
+        foreach ($db->all('SELECT 0 AS `who`, `cityid` AS `id`, `cityname` AS `name`, `cityminlevel` AS `n` FROM `cities` UNION ALL SELECT 1, `userid`, `username`, 0 FROM `users` WHERE `userid` IN (' . implode(', ', array_map('intval', $ids ?: [0])) . ') ORDER BY `who`, `n`, `id`') as $r) {
+            (int)$r['who'] === 1 ? $names[(int)$r['id']] = $r['name'] : $cities[(int)$r['id']] = $r['name'];
+        }
+    }
     $unfit = $told ? war_unfit($ir, $foes['me']) : '';
-    $cities = $hits ? array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityminlevel`, `cityid`'), 'cityname', 'cityid') : [];
     foreach ($wars as $w) {
         $them = $w['them'];
         $name = gang_plain($them['gangNAME']);
@@ -267,7 +275,7 @@ function yg_war_start(array $y, bool $may): void
     $gid = (int)$y['gang']['gangID'];
     $bars = $may ? war_bars($gid) : [];
     foreach ($may ? array_filter(array_column($bars, 'row'), fn (array $r): bool => $r['ask'] !== null && (int)$r['asker'] !== $gid) : war_asked($gid) as $q) {
-        echo "<section class='yw-ask'>" . gang_crest((int)$q['gangID'], gang_plain($q['gangNAME']), gang_plain($q['gangPREF']), 44) . '<div><h4>' . gang_link($q) . ' ask for a war</h4><p>Nothing would be staked on it. ' . ($may ? 'Leave it' : 'If nobody answers') . ', and it lapses ' . date('l, H:i', (int)$q['until']) . '.</p>'
+        echo "<section class='yw-ask'>" . gang_crest((int)$q['gangID'], gang_plain($q['gangNAME']), gang_plain($q['gangPREF']), 44) . '<div><h4>' . gang_link($q) . ' ask for a war</h4><p>' . ($may ? 'Their strength is ' . number_format(max(MCC_WAR_FLOOR, (int)$q['strength'])) . ', and yours is ' . number_format(max(MCC_WAR_FLOOR, (int)$q['mine'])) . '. ' : '') . 'Nothing would be staked on it. ' . ($may ? 'Leave it' : 'If nobody answers') . ', and it lapses ' . date('l, H:i', (int)$q['until']) . '.</p>'
             . ($may ? yg_form('war_answer', "<button name='what' value='yes'>Agree to it</button><button class='ghost' name='what' value='no'>Say no</button>", ['ask' => (int)$q['ask']], 'yg-row') : "<p class='quiet'>Whoever may declare a war has to answer.</p>") . '</div></section>';
     }
     if (!$may) {
@@ -285,7 +293,7 @@ function yg_war_start(array $y, bool $may): void
     usort($not, $near);
     echo "<section class='yw-start' id='declare'><h4>Declare war</h4><p>Your strength is <b>" . number_format($mine) . '</b>: the levels of everybody seen in the last two weeks, added up. You can declare on a gang from ' . number_format(max(MCC_WAR_FLOOR, (int)ceil($mine * MCC_WAR_LEAST))) . ' to ' . number_format((int)floor($mine * MCC_WAR_MOST))
         . ' that is more than two weeks old, and on the same one again two weeks after the last. Residents have to be at least ' . number_format(max(MCC_WAR_FLOOR, (int)ceil($mine * MCC_WAR_LEAST_RESIDENT))) . '.</p>';
-    $line = fn (array $b, string $under = ''): string => gang_crest($b['id'], $b['name'], gang_plain($b['row']['gangPREF']), 32) . '<span><b>' . e($b['name']) . '</b><small>' . ($under !== '' ? $under : 'Strength ' . number_format($b['strength']) . ', ' . number_format((int)$b['row']['gangRESPECT']) . ' respect') . '</small></span>';
+    $line = fn (array $b, string $under = ''): string => gang_crest($b['id'], $b['name'], gang_plain($b['row']['gangPREF']), 32) . '<span><b>' . e($b['name']) . '</b><small>' . ($under !== '' ? $under : 'Strength ' . number_format($b['strength']) . ', ' . number_format((int)$b['row']['gangRESPECT']) . ' respect') . ($b['pact'] ? '. You have a treaty with them: this breaks it, and costs your bond' : '') . '</small></span>';
     if ($free) {
         $list = '';
         foreach (array_slice($free, 0, MCC_WAR_LIST) as $b) {
@@ -361,9 +369,9 @@ function tonight_rows(array $y): array
         $left = max(0, MCC_SIEGE_FIELD - (int)$op['s_n']);
         $in = (int)$op['s_me'] === 1;
         $name = e(gang_plain($op[$side === 'a' ? 's_bn' : 's_an']));
-        $on = $op['s_state'] === 'on';
-        $out[] = ['icon' => 'shield', 'title' => ($name !== '' ? "A night against {$name}" : 'A night over a precinct'), 'line' => ($on ? 'It is being fought now' : date('l, H:i', (int)$op['s_starts'])) . '. ' . ($in ? 'You are standing. ' : '') . ($left > 0 ? yg_plural($left, 'place', 'places') . ' left' : 'No places left'),
-            'to' => "siege.php?night={$op['s_id']}", 'button' => $on ? 'Go there' : ($in || $left === 0 ? 'The plan' : 'Stand with them'), 'hot' => !$in && $left > 0];
+        $on = $op['s_state'] === 'on' || (int)$op['s_starts'] <= time();                 // whoever is there is there: nobody signs on now
+        $out[] = ['icon' => 'shield', 'title' => ($name !== '' ? "A night against {$name}" : 'A night over a precinct'), 'line' => ($on ? 'It is being fought now' : date('l, H:i', (int)$op['s_starts'])) . '. ' . ($in ? 'You are standing. ' : '') . ($on ? yg_plural((int)$op['s_n'], 'of yours is', 'of yours are') . ' there' : ($left > 0 ? yg_plural($left, 'place', 'places') . ' left' : 'No places left')),
+            'to' => "siege.php?night={$op['s_id']}", 'button' => $on ? 'Go there' : ($in || $left === 0 ? 'The plan' : 'Stand with them'), 'hot' => $on ? $in : !$in && $left > 0];
     }
     if ($op['r_id'] !== null) {
         $left = max(0, convoy_room_for((json_decode((string)$op['r_plan'], true) ?: [])['cars'] ?? []) - (int)$op['r_n']);

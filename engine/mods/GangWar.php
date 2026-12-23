@@ -82,7 +82,7 @@ function gang_war_hits(array $wars): array
 /**
  * How a war has gone, from its rows in gang_war_hits(): ['days' => [date => ['us', 'them', 'best' => [player, points]]], 'cities' => [id => ['us', 'them']],
  * 'people' => [player => ['ours', 'points', 'wins', 'run', 'best', 'night', 'lorry', 'block']], 'streak' => [side, how many in a row now], 'from' => [side => points by kind]].
- * 'run' is a fighter's wins since they last lost. Only a fight is a win, or a loss.
+ * 'run' is a fighter's wins since they last lost. Only a fight is a win, or a loss. Somebody who has changed sides is there twice: what they did for the second one is under minus their number.
  * Whoever robs a lorry may not have been known: their name is left out of it, but for their own gang ($own).
  */
 function gang_war_story(array $hits, bool $ours, bool $own = false): array
@@ -104,16 +104,19 @@ function gang_war_story(array $hits, bool $ours, bool $own = false): array
             continue;
         }
         $day[$date][$w] = ($day[$date][$w] ?? 0) + $n;
-        $out['people'][$w] ??= ['ours' => $us, 'points' => 0, 'wins' => 0, 'run' => 0, 'best' => 0, 'night' => 0, 'lorry' => 0, 'block' => 0];
-        $out['people'][$w]['points'] += $n;
+        $k = ($out['people'][$w]['ours'] ?? $us) === $us ? $w : -$w;
+        $out['people'][$k] ??= ['ours' => $us, 'points' => 0, 'wins' => 0, 'run' => 0, 'best' => 0, 'night' => 0, 'lorry' => 0, 'block' => 0];
+        $out['people'][$k]['points'] += $n;
         if ($kind !== 'fight') {
-            $out['people'][$w][$kind] = ($out['people'][$w][$kind] ?? 0) + 1;
+            $out['people'][$k][$kind] = ($out['people'][$k][$kind] ?? 0) + 1;
             continue;
         }
-        $out['people'][$w]['wins']++;
-        $out['people'][$w]['best'] = max($out['people'][$w]['best'], ++$out['people'][$w]['run']);
-        if (isset($out['people'][$l])) {
-            $out['people'][$l]['run'] = 0;
+        $out['people'][$k]['wins']++;
+        $out['people'][$k]['best'] = max($out['people'][$k]['best'], ++$out['people'][$k]['run']);
+        foreach ([$l, -$l] as $beaten) {
+            if (isset($out['people'][$beaten])) {
+                $out['people'][$beaten]['run'] = 0;
+            }
         }
         $out['streak'] = $out['streak'][0] === $side ? [$side, $out['streak'][1] + 1] : [$side, 1];
     }

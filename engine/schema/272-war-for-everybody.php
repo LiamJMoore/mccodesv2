@@ -8,6 +8,8 @@ return [
     "ALTER TABLE `v4_wars` ADD COLUMN `lead_at` INT NOT NULL DEFAULT 0",
     // fight, night, lorry or block
     "ALTER TABLE `v4_war_hits` ADD COLUMN `kind` VARCHAR(8) NOT NULL DEFAULT 'fight'",
+    // ten points at once were always a night (MCC_SIEGE_WAR): no fight has ever scored more than three
+    "UPDATE `v4_war_hits` SET `kind` = 'night' WHERE `points` = 10 AND `kind` = 'fight'",
     // what one gang is still to be told: an event for each member if there is `html`, a line in its chat if there is `text`. `who` names them when the gang itself is gone by then
     "CREATE TABLE IF NOT EXISTS `v4_war_news` (
         `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
