@@ -84,6 +84,11 @@ You have seen that hand before. A page of it was pushed under the union's door o
 "There is a word," says Perpetua, "for the noise a stamp makes when there is no paper under it. I have been through as far as S." She has the dictionary open under the counter, where some people would have gin.
 > "Thwartle." | w+5 t+2 | She looks. It is not there. "It ought to be," she says, and writes it in, in ink, in the margin, in a public dictionary. You are now accomplices.
 > "There is no word for it." | w+3 t+3 | "Then how would one report it?" says Perpetua Shaw. She is really asking. You both think about that for some time.
+# colleague | Window two | once did=pell=covered,friend,burned
+"I had a colleague," says Perpetua Shaw. "At the next window but one. Nineteen years. A Miss Pell. She ruled her margins with a hair." She looks at you across the long room. It is not a warm look, but it is a very thorough one. "I believe that you were the last member of the public to be served by her before the business with the bag."
+> "She was very correct." | w+4 t+3 | "She was *perfect*," says Perpetua. She has gone pink. "I have never told anybody. I used to go in early, to look at her ledgers." She stamps something that did not want stamping.
+> "What do they say about it here?" | w+2 t+3 | "They say it was the damp," she says. "In this building everything is the damp. I have filed it under D."
+> "I would sooner not discuss it." | w+3 t+4 | "Thank you," says Perpetua, with real relief. "Nor would I." It is the first thing that you have had in common.
 
 @ duke | Ambrose Tull, "the Duke" | Duke | Middleweight, retired | he | city=2 temper=gruff door=train sweet=
 is: Ninety-one fights, two hundred and six stitches, and lost on points to a door.
@@ -167,6 +172,11 @@ A man has come in, and he wants a thing for his wife. Not a nice thing. A dear t
 There is a box of masks open on the counter. "Everyone in this town had one," says Lazar. "You wore it for a month, and you could say what you liked to whom you liked. They did away with it. They said that it led to trouble." He holds up two of them. "Which are you?"
 > The one that is laughing | w+4 t+2 | "Yes," he says. "I had thought so. People do take that one, when they have had a bad week." He lets you wear it as far as the corner.
 > The one with no face on it | w+3 t+4 | "That was the policeman's," says Lazar. You put it back rather quickly. "Oh, and he was the worst of the lot," he says, fondly.
+# amsel | Another trade | once did=amsel=safe,robbed
+"I hear you know Josef Amsel," says Lazar. "The clocks. People confuse us. He mends a thing so that it is what it was. I mend it so that it is what it ought to have been." He holds a spoon to the light. "He has a new bell on his door. It is not in keeping. I offered him a much older one. I had only just finished it."
+> "He likes a loud one." | w+4 t+2 | "It is a *fire* bell," says Lazar, in pain. "I hear it from here. I have started to set my clocks by it, and that is not a thing that one says of a fire bell."
+> "Is he all right?" | w+4 t+4 | Lazar takes off his glass. "He sings," he says. "He never used to. It is dreadful. I have left my window open so that he will not think anybody minds."
+> "What would you say that spoon is?" | w+3 t+1 | "Georgian," says Lazar at once. He turns it over. "By Thursday," he adds, because it is you.
 
 @ delphine | Delphine Arrow | Delphine | Tunes pianos | she | city=3 temper=dry door=alibi sweet=lazar
 is: Cannot see a thing, and is very hard to hide from.
@@ -248,6 +258,11 @@ There is a glove, on a spike, by the furnace door. A thumb is all that is left o
 She has a pencil behind each ear, and she is drawing on the table, under the beer. "If you put the weight THERE," says Ruth, "it could lift itself. It could pick itself up, and walk to the next job." It has long legs in the drawing. It seems to be enjoying itself.
 > Give it a hat | w+5 t+1 | She stares. Slowly she puts a feather in it. The landlord wants to wipe the table, and is told what will happen to him.
 > "What is it for?" | w+4 t+3 | "For?" says Ruth. She has a drink. "I am forty-four. I have made eleven hundred hooks. It is for looking at."
+# ida | Ida's fire | once did=ida=told,lied,silent,late,freed
+"You were in town," says Ruth Gannet. "The night of Grice's." She does not say it as a question. "I have known Ida Marsh since we were both nine. She bit me. She has got a list of who was on that pavement, and I have read it." She folds her arms, and it is like watching a door shut. "I want to hear what you say that you were doing there."
+> "The wrong thing, for some of it." | w+4 t+6 | She lets that stand in the heat for a bit. "Well," says Ruth. "That is what she says about you. I wanted to see if you would." She gives you half of her sandwich. It has a thumb print on it, in soot.
+> "Carrying water." | w+3 t+2 | "Everybody was carrying water," says Ruth. "If everybody had been that says so, we would have been washed into the river." But she nearly smiles.
+> "Ask Ida." | w+4 t+4 | "I did," says Ruth. "She said to ask you." She looks at you for a while longer. "You are both as bad," she says.
 
 @ pip | Pip Arkwright | Pip | Night watchman, and poet | he | city=4 temper=shy door=mark sweet=ruth
 is: Has guarded the works for nine years against anybody who might interrupt.
@@ -330,6 +345,11 @@ It is a big house and there is one light in it. He has laid a place for one, at 
 He is holding an umbrella over a man who is getting out of a car. He is quite wet himself, in a straight line down the middle. "It is a matter of angle," Cosimo tells you, when the man has gone inside. "The rain should never be allowed to feel that it is welcome."
 > Hold yours over him | w+6 t+3 | He stands there. He plainly has not got the least idea of what to do with his hands. "This is most irregular," says Cosimo Wray, and he does not go in, though the bell has rung twice.
 > Stand in the rain as well, straight | w+4 t+3 | You get the angle, in the end. "Chin," he says out of the side of his mouth. Two wet people on a step, like lions.
+# lawn | The affair of the hoops | once did=lisle=kept,held,opened,released
+"I was not present at the croquet," says Cosimo Wray, polishing a fork. "I happened to be standing behind a hedge, with a tray. I should not dream of saying what I saw of your conduct on that lawn." He looks at himself in the fork. "The third hoop," says Cosimo, very quietly, "was *magnificent*."
+> "I do not know what you mean." | w+5 t+4 | "Naturally not," he says, delighted. "Naturally not." You have never been approved of by so much waistcoat.
+> "What became of your own box?" | w+2 t+5 | The fork stops. "I never had one," says Cosimo. "I was *asked* whether I would care for one. I found that I had done nothing. I was sixty-one. It was a very great shock."
+> "Is Mrs Lisle well?" | w+4 t+2 | "Mrs Lisle has taken up the trombone," says Cosimo. "I understand that it is a form of happiness. One hears it in the soup."
 
 @ imogen | Lady Imogen Sallow | Imogen | Of good family, and no money | she | city=5 temper=grand door=alibi sweet=
 is: Has sold everything in the house but the view, and has had an offer for that.

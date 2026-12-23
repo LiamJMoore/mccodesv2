@@ -33,7 +33,7 @@ const MCC_STORY = [
 ];
 const MCC_STORY_ACTS = [1 => 'Act one: Other people\'s change', 6 => 'Act two: Crane\'s city'];
 /** The people in it: name, and the number their face is drawn from (engine/Art.php). */
-const MCC_STORY_CAST = ['mags' => ['Mags Dunmore', 9004], 'finch' => ['Tobias "Twice" Finch', 9023], 'crane' => ['Aldous Crane', 9045], 'calloway' => ['Inspector Calloway', 9044]];
+const MCC_STORY_CAST = ['mags' => ['Mags Dunmore', 'soul:mags'], 'finch' => ['Tobias "Twice" Finch', 9023], 'crane' => ['Aldous Crane', 9045], 'calloway' => ['Inspector Calloway', 9067]];
 
 /** What a counter reads now, kept beside a chapter so progress is measured from its start. */
 function story_base(array $ir): string
@@ -186,12 +186,20 @@ function story_finish(array $ir, int $n, string $pick): array|string
         return true;
     });
     if (is_array($paid)) {
+        echoes_forget($id);
         progress_add($id, 'story');
         if ($n === count(MCC_STORY)) {
             wire_post('crime', $id, 'walked out of the harbour office with Aldous Crane\'s books');
         }
     }
     return $paid;
+}
+
+/** Somebody in the story: a face of the city's own, or the one they have when they are met in it. */
+function story_face(string $who, int $size): string
+{
+    $face = MCC_STORY_CAST[$who][1];
+    return is_int($face) ? art_face_img($face, $size) : souls_face(substr($face, 5), $size);
 }
 
 /** One demand on the slip: its ways, joined by "or", each with a tick or a count. */
@@ -217,7 +225,6 @@ function story_home(array $ir): string
         return '';
     }
     $ch = MCC_STORY[$at['n']];
-    [$who, $face] = MCC_STORY_CAST[$ch['who']];
     $lines = '';
     foreach ($at['asks'] as $ways) {
         $best = $ways[0];
@@ -228,6 +235,6 @@ function story_home(array $ir): string
         $lines .= "<div style='margin-top:10px'><div style='display:flex;justify-content:space-between;gap:12px;margin-bottom:5px'>" . ($best['done'] ? "<span>{$best['text']}</span>" : "<a href='{$best['href']}'>{$best['text']}</a>")
             . "<small>" . ($best['done'] ? 'Done' : "{$best['have']} of {$best['need']}") . "</small></div><span class='bar'><i style='--v:{$pc}%'></i></span></div>";
     }
-    return "<section class='box story-card'><div style='display:flex;gap:14px;align-items:center'>" . art_face_img($face, 52) . '<div><small>Story, chapter ' . $at['n'] . ' of ' . count(MCC_STORY) . "</small><h4 style='margin:2px 0 0'>{$ch['title']}</h4></div></div>{$lines}"
+    return "<section class='box story-card'><div style='display:flex;gap:14px;align-items:center'>" . story_face($ch['who'], 52) . '<div><small>Story, chapter ' . $at['n'] . ' of ' . count(MCC_STORY) . "</small><h4 style='margin:2px 0 0'>{$ch['title']}</h4></div></div>{$lines}"
         . "<a class='btn" . ($at['done'] ? '' : ' ghost') . "' style='margin-top:14px' href='story.php'>" . ($at['done'] ? (isset($ch['picks']) ? 'Make your choice' : 'Finish the chapter') : 'Read the scene') . '</a></section>';
 }

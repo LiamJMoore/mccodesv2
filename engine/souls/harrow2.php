@@ -53,6 +53,16 @@ There is writing on her cuff, and down her wrist, and it goes on up the sleeve. 
 "I never reveal a source," says Nib Osgood. "I have been fined for it, and locked up for it, and once I was sat on. It is the only thing that I am any good at. So. Whatever you were going to say."
 > Give her something small that is going round | w+4 t+4 | She tests it, like a coin, between her teeth. It is good. Your name is not in either of the notebooks. You look.
 > "I was going to say good evening." | w+4 t+2 | "Was it?" says Nib. "A good one? In what way?" It takes you a quarter of an hour to get away.
+# burnt | No comment | once did=end=burn
+"I have a story," says Nib, "with a hole in it. An old man wakes up one Monday and nobody is afraid of him. I have the Monday. I have the old man. I have forty people who slept well." She puts her pencil down on the bar where you can see it is not in her hand. "All I am short of is a fire."
+> "It was a cold night. People light fires." | w+4 t+3 | "I can use that," she says. "Resident says it was cold." She does use it. It is on page nine, by itself, in a box, and you have never seen anybody look so pleased with six words.
+> "He might have lost his books. People do." | w+3 t+4 | She writes nothing. "I was in them," says Nib. "I never knew what under." She finishes your drink for you. It is how she says thank you.
+> "No comment." | w+4 t+1 | "That is what guilty people say," says Nib with great affection. "And bishops."
+# halt | The big one | once did=ending=ashes,morning,coats,ferry,register,chair
+Nib has not touched her glass. "It is the biggest thing that has ever happened," she says. "I know what it is, and I know where it was, and I know that somebody went up there and did something. I wrote it. Four thousand words." She turns her cuffs over. There is nothing on them. "I did not hand it in."
+> "Why not?" | w+4 t+5 | "I got to the end," says Nib, "and I had put your name. I took it out, and the whole thing fell down. So I thought, it can stay down." She drinks it off, all in one.
+> "Hand it in." | w+3 t+3 | "I would be a liar in every paper on the line by the weekend," she says. "I will hand it in when I am ninety. They have to believe you then. It is the hat."
+> Buy her another, and say nothing | w+5 t+3 cost:0.2 | "That is a yes, then," says Nib. You had not known it was a question. She never asks you again.
 
 @ hob | Hob Tarrant | Hob | Mechanic, under the arches | he | city=1 temper=gruff door=car sweet=
 is: Mends cars and does not discuss it.

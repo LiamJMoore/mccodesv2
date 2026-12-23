@@ -64,7 +64,7 @@ def told(page):
 BOOKS = r"""
 $bad = []; $n = 0;
 $b = souls_books();
-$tags = ['first', 'once', 't', 'after', 'secret', 'by', 'wx', 'deed', 'like', 'hate', 'mood', 'state', 'grudge', 'heat', 'lv', 'gang', 'cash', 'hurt', 'gone'];
+$tags = ['first', 'once', 't', 'after', 'secret', 'by', 'wx', 'deed', 'like', 'hate', 'mood', 'state', 'grudge', 'heat', 'lv', 'gang', 'cash', 'hurt', 'gone', 'did'];
 $scene = function (string $k, array $s, array $p) use (&$bad, &$n, $tags, $b): void {
     $n++;
     if ($s['text'] === '' || $s['title'] === '' || count($s['ways']) < 2 || count($s['ways']) > 3 || array_diff(array_keys($s['tags']), $tags)) { $bad[] = "$k: shape"; }

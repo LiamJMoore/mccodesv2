@@ -23,7 +23,7 @@ if ($safe < 0) {
 }
 $night = bank_interest('bankmoney', $safe);
 $share = $cash + $safe > 0 ? (int)round($cash * 100 / ($cash + $safe)) : 0;
-echo "<h3>Bank</h3>{$said}<div class='halves' style='--on:" . max(40, min(60, $share ?: 40)) . "fr;--in:" . (100 - max(40, min(60, $share ?: 40))) . "fr'>
+echo "<h3>Bank</h3>" . ($said !== '' ? $said : echoes('bank', (int)$userid)) . "<div class='halves' style='--on:" . max(40, min(60, $share ?: 40)) . "fr;--in:" . (100 - max(40, min(60, $share ?: 40))) . "fr'>
 <section class='half street'>" . bank_street() . "<div class='half-n'><h4>On you</h4><b>" . money_formatter($cash) . '</b><p>' . ($cash < 1 ? 'Nothing to take. That is one way to be safe.' : 'A mugger can walk off with ' . money_formatter((int)max(1, floor($cash * MCC_BANK_MUG_PERCENT / 100))) . ' of it, each time.') . "</p></div></section>
 <section class='half vault'>" . bank_vault($safe) . "<div class='half-n'><h4>In the vault</h4><b>" . money_formatter($safe) . '</b><p>' . ($safe < 1 ? 'An empty shelf with your name on it.' : 'No mugger can touch this.') . "</p></div></section>
 </div><div class='counters'><div class='counter in'>" . play_form('bank.php?action=deposit', 'bank_deposit',

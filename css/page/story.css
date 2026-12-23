@@ -14,7 +14,7 @@
 .st-text figure img{margin:0 auto}
 .st-text figcaption{margin-top:6px;font-size:13px;line-height:1.25;color:var(--mute)}
 .st-after{margin-top:22px;padding-top:18px;border-top:1px solid var(--line2);color:var(--ink)}
-.page .st-after p{margin:0}
+.page .st-after p:last-child{margin-bottom:0}
 /* the slip: cream paper, the only light thing on the page */
 .st-slip{position:relative;margin-top:-58px;padding:30px 20px 20px;background:#EDE4CE;color:#1B1812;border-radius:2px;transform:rotate(-.8deg);box-shadow:0 12px 26px -12px #000}
 .st-slip::before{content:"";position:absolute;left:50%;top:9px;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:#B8413B;box-shadow:0 2px 0 #7C2824}
@@ -38,7 +38,7 @@
 .st-pick small{font:500 13px var(--body);opacity:.85}
 .st-went{margin:0;padding:0 0 0 18px;font-weight:600}
 .st-went li{padding:4px 0}
-.st-list{margin-top:38px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:auto 1fr;gap:0 40px}
+.st-list{margin-top:38px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:auto auto 1fr;gap:0 40px}
 .page .st-list h4{margin:22px 0 4px}
 .st-list ol{list-style:none;margin:0;padding:0}
 .st-list li,.st-list summary{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:baseline;min-height:44px;padding:8px 0;color:#928D82}
@@ -70,3 +70,28 @@
   .st-list{display:block}
 }
 .st-slip .st-on{display:flex;justify-content:center;background:#1B1812;color:#F6EFDC!important}.st-slip .st-on:hover{background:#3A3222}
+/* the moments: what was said is a line of its own in the text, and what can be said is ruled off under it, the odds at the end of the line */
+.page .st-said{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:20px 0 18px;padding:0;color:var(--acc3);font-weight:600}
+.st-said span::before{content:"";display:inline-block;width:8px;height:8px;margin:0 12px 2px 0;border:solid var(--acc);border-width:3px 3px 0 0;transform:rotate(45deg)}
+.st-said small{font-weight:400;font-size:13.5px;color:var(--mute)}
+.st-text .outcome{max-width:60ch;margin:0 0 20px}
+.st-ways{clear:both;max-width:640px;margin:24px 0 6px;border-top:1px solid var(--line2)}
+.st-way{margin:0;border-bottom:1px solid var(--line2)}
+.st-way button{display:flex;align-items:center;gap:16px;width:100%;min-height:62px;margin:0;padding:12px 12px 12px 6px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:600 17px/1.35 var(--body);letter-spacing:0;text-transform:none;color:var(--ink)!important}
+.st-way button::before{content:"";flex:none;width:9px;height:9px;border:solid var(--acc);border-width:3px 3px 0 0;transform:rotate(45deg)}
+.st-way button:hover,.st-way button:focus-visible{background:var(--card2)}
+.st-way button>span:first-of-type{flex:1;min-width:0}
+.st-way small{display:block;margin-top:3px;font-weight:400;font-size:13.5px;color:var(--mute)}
+.st-odds{flex:none;text-align:right}
+.st-odds b{display:block;font:900 30px/.9 var(--disp);color:var(--acc)}
+.st-text .sg-card{display:table;margin:4px 0 20px;padding:14px 22px;background:#D9DAD4;color:#26282B;transform:rotate(-.6deg);font:16px/1.7 "Courier New",monospace}
+.page .st-text .sg-card p{margin:0}
+.st-back{display:flex;align-items:center;min-height:44px;margin:-6px 0 0 30px;font-size:14.5px}
+.page .st-never{grid-column:1/-1;margin:22px 0 0;max-width:60ch}
+.page .st-text h4{margin:30px 0 6px}
+.st-small{margin:0;padding:0;list-style:none;max-width:60ch;font-size:15.5px;color:#B9B4A7}
+.st-small li{padding:9px 0;border-top:1px solid var(--line)}
+.st-slip summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:no-preference){.swapped .st-moment>p:last-child{animation:st-in .35s ease-out}}
+@keyframes st-in{from{opacity:0;transform:translateY(8px)}}
+@media (max-width:900px){.st-way button{padding-left:2px;gap:12px}.st-list .st-text .sg-card{padding:12px 14px}}
