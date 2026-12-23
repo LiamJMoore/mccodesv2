@@ -23,23 +23,27 @@ function echoes_marks(int $userid): array
     if (isset($GLOBALS['mcc_echoes'][$userid])) {
         return $GLOBALS['mcc_echoes'][$userid];
     }
-    $long = $first = $own = [];
+    $long = $first = $own = $rows = [];
     foreach ($db->all("SELECT 1 AS `k`, `mark`, `value`, 0 AS `n` FROM `v4_saga_marks` WHERE `userid` = ?
         UNION ALL SELECT 2, '', `marks`, `chapter` FROM `v4_story_moments` WHERE `userid` = ?
         UNION ALL SELECT 3, '', `choices`, IF(`finished` > 0, `chapter`, `chapter` - 1) FROM `v4_story` WHERE `userid` = ?", [$userid, $userid, $userid]) as $r) {
         if ((int)$r['k'] === 1) {
             $long[$r['mark']] = $r['value'];
         } elseif ((int)$r['k'] === 2) {
-            $first += json_decode((string)$r['value'], true) ?: [];
+            $rows[(int)$r['n']] = json_decode((string)$r['value'], true) ?: [];
         } else {
             $own = (json_decode((string)$r['value'], true) ?: []) + ['ch' => max(0, (int)$r['n'])];
         }
+    }
+    krsort($rows);                                             // where two chapters settle the same thing, the later one did
+    foreach ($rows as $marks) {
+        $first += $marks;
     }
     return $GLOBALS['mcc_echoes'][$userid] = $own + $first + $long;
 }
 
 /** Two columns for a query of the page's own, for a page with no room for another: what the boxing hall goes by. Takes the player's id twice. */
-const MCC_ECHOES_RING = "(SELECT GROUP_CONCAT(`mark`, '=', `value` SEPARATOR ';') FROM `v4_saga_marks` WHERE `userid` = ? AND `mark` IN ('bout', 'wren')) AS `long_story`,
+const MCC_ECHOES_RING = "(SELECT GROUP_CONCAT(`mark`, '=', `value` SEPARATOR ';') FROM `v4_saga_marks` WHERE `userid` = ? AND `mark` IN ('bout', 'wren', 'grieve')) AS `long_story`,
     (SELECT GROUP_CONCAT(`marks` SEPARATOR '|') FROM `v4_story_moments` WHERE `userid` = ? AND `chapter` IN (2, 4)) AS `first_story`";
 
 /** Those two columns as marks. */

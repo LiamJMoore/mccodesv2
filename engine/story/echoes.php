@@ -7,15 +7,16 @@
  *     [bout=won] wren | A sentence.    the condition, whose face goes with it (- for nobody's), and the words
  *
  * The conditions are those of the long story (engine/mods/Saga.php), over the choices of both stories and the moments of the first.
+ * Where one thing in a story undoes another the line says so: nobody who is dead leans on the ropes, and Mags is not warm to somebody who left.
  * Every line needs one that only somebody who did the thing can meet, so that nobody is told about a chapter they have not read.
  */
 return <<<'T'
 @ court
-[end=give] calloway | Inspector Calloway is at the back, where the police sit. He nods to you. He does not do that for the other accused.
-[end=burn] calloway | Inspector Calloway is at the back, with his hat on his knee. "I hear it was a cold night," he says, "the night you had that fire." He leaves it at that.
-[end=keep] calloway | Inspector Calloway is at the back. He looks at you as he would look at a bank with the door open.
-[page=june] calloway | "June," says Inspector Calloway, going past you in the corridor with a file. It is as near as he comes to wishing anybody luck.
-[page=coffee] calloway | Inspector Calloway is at the machine in the corridor. He puts in a nickel. He looks at you, and he puts in another, and hands you the cup.
+[end=give;cal!=free] calloway | Inspector Calloway is at the back, where the police sit. He nods to you. He does not do that for the other accused.
+[end=burn;cal!=free] calloway | Inspector Calloway is at the back, with his hat on his knee. "I hear it was a cold night," he says, "the night you had that fire." He leaves it at that.
+[end=keep;cal!=free] calloway | Inspector Calloway is at the back. He looks at you as he would look at a bank with the door open.
+[page=june;cal!=free,broken] calloway | "June," says Inspector Calloway, going past you in the corridor with a file. It is as near as he comes to wishing anybody luck.
+[page=coffee;cal!=free,broken] calloway | Inspector Calloway is at the machine in the corridor. He puts in a nickel. He looks at you, and he puts in another, and hands you the cup.
 [cal=promised] calloway | "I can't sit with you," says Inspector Calloway. "You know why." He sits exactly one row behind.
 [cal=bought] calloway | Inspector Calloway sees you, and feels for his wallet, and sees you see it. He goes and stands in the corridor.
 [cal=free] calloway | There is a man in the public seats without a warrant card. It is Calloway. He has brought sandwiches, and one of them is for you.
@@ -32,8 +33,8 @@ return <<<'T'
 [bout=own] wren | Two old men by the ropes are arguing about the ninth. "It was her own idea," says one. "It's never their own idea," says the other. You could settle it.
 [bout=thrown] wren | "Sixth round," says the man who takes the money, to nobody, when you come in. "I had a dollar on that girl." He gives you your change one coin at a time.
 [bout=thrown] wren | There is a pale square on the boards where a photograph of Wren Tarn used to be. Nobody is standing near it.
-[alley=stood] grieve | A man with a big coat and mended gloves is leaning by the ropes. He looks at the middle button of your coat, and he touches his hat.
-[bag=held] wren | Somebody has chalked a line on the boards, about a yard in front of the wall. It is how far you slid, they say, the first time that you held a bag for the Tarn girl. New people have to stand on it.
+[alley=stood;grieve!=dead] grieve | A man with a big coat and mended gloves is leaning by the ropes. He looks at the middle button of your coat, and he touches his hat.
+[bag=held] wren | Somebody has chalked a line on the boards, about a yard in front of the wall. It is how far you slid, they say, the first time that you held a bag for the girl with the plaster. New people have to stand on it.
 [bag=hit] mags | There is a chalk mark on the floor by the practice bag, an inch long, with your name on it. "She came in and measured it out," says the man with the towels. He means Mags.
 [bag=sat] wren | "Mind," says the man with the towels, when you go near the practice bag. He tells that story to everybody. In it you go a good deal further.
 [bag=ducked] wren | Two boys are taking it in turns to stand still in front of the practice bag and move at the last moment. It has a name now. It is your name.
@@ -55,12 +56,12 @@ return <<<'T'
 [mags=forgiven] mags | There is a white pencil behind the bar. Mags uses it to do the crossword. She lets you see her do it.
 [mags=cool] mags | Mags puts a plate at the end of the bar, where you will have to pass it. She goes and finds something to do in the cellar until you have.
 [mags=left] mags | Every light in the Lantern is on. "It's a waste," says Mags. She has your old key on the hook behind her, and she has not let the room.
-[drink=coat] mags | "I saw a coat today," says Mags. "It had a lining. I thought, no. The other one was better."
-[drink=quiet] mags | Mags fills your glass and does not ask you anything. She does it as other people would shake your hand.
-[drink=nothing] mags | "Anything follow you in?" says Mags. She says it whenever you come through the door. It has become a sort of joke.
-[stairs=sneeze] mags | There is a clean handkerchief beside your glass. "For the cold," says Mags. It has been a long time, and she has never let go of it.
-[stairs=cap] finch | There is a flat cap on the hook, and it would fit a boy of nine. "Yours, I think," says Mags. She has not smiled. You have to put it on before you get a drink.
-[stairs=landing] mags | "I was going to say something to you once, on those stairs," Mags tells you. "About three towels. And then you asked me about the gas."
+[drink=coat;mags!=cool,left] mags | "I saw a coat today," says Mags. "It had a lining. I thought, no. The other one was better."
+[drink=quiet;mags!=cool,left] mags | Mags fills your glass and does not ask you anything. She does it as other people would shake your hand.
+[drink=nothing;mags!=cool,left] mags | "Anything follow you in?" says Mags. She says it whenever you come through the door. It has become a sort of joke.
+[stairs=sneeze;ch>=5;mags!=cool,left] mags | There is a clean handkerchief beside your glass. "For the cold," says Mags. It has been a long time, and she has never let go of it.
+[stairs=cap;mags!=cool,left] finch | There is a flat cap on the hook, and it would fit a boy of nine. "Yours, I think," says Mags. She has not smiled. You have to put it on before you get a drink.
+[stairs=landing;ch>=5;mags!=cool,left] mags | "I was going to say something to you once, on those stairs," Mags tells you. "About three towels. And then you asked me about the gas."
 [ending=morning,ashes,ferry] lark | There is a plate being kept warm on the end of the bar, with a white card propped against it. "He'll have it when he's answered," says Mags. You are not meant to read the card. It wants to know about the vicar.
 [ending=register] - | There is a leaflet from the National Register on the bar. Mags is using it under a table leg. "It's the right thickness," she says. "I'll say that for it."
 [ending=chair] mags | Mags wipes the bar in front of you, and stops. "You knew I was going to say that," she says. She had not said anything.

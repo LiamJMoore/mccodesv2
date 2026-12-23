@@ -55,7 +55,7 @@ Late. The chairs are on the tables. Mags has poured two, and that is new. "There
 > "Nothing. He wants the telephone." | w+4 t+3 | He wants the telephone. Mags looks at you for a while. "You can do Thursdays," she says.
 > "The same as he did last week." | w+4 t+1 | "He has never been in here in his life," says Mags loudly, and the priest looks at you both with real love.
 # known | The lodger comes down | once did=ch>=1
-You know every stair in this house by its creak, and you have never once sat at this end of the bar. Mags looks at the stool, and then at you. "I wondered when you would," she says. She does not ask what you drink. "Rent is Friday. This is not that. This is the other thing."
+You know every stair in this house by its creak, and you have never once sat at this end of the bar. Mags looks at the stool, and then at you. "I wondered when you would," she says. She does not ask what you drink. "This is not about the rent," she says. "This is the other thing."
 > "What is the other thing?" | w+5 t+3 | "Company," says Mags, as if it were a brand of soap. She pours one for you, and after looking round to see who is there, one for herself.
 > "Is it because of my shoes?" | w+5 t+3 | "Your shoes tell me nothing," she says. "I have got used to it. Your hands are all right." She puts the glass exactly where they will find it.
 > Sit down, and pay for the glass | w+3 t+5 cost:0.2 | She rings it up, and leaves the drawer open for a moment. "The others put it on the bill," says Mags. "I had to go up and ask them for it, afterwards, through the door."
@@ -64,12 +64,12 @@ You know every stair in this house by its creak, and you have never once sat at 
 > Put it on | w+6 t+3 | It is too long in the arms. The lining is very good. "There," says Mags. She goes round behind you and does the collar.
 > "You remembered the lining." | w+5 t+4 | "I remember all of them," she says. "I do not always go through a fire sale."
 > "I left it behind me on purpose." | w+3 t+4 | "Yes," says Mags. "People do." She hangs it on the peg behind the bar. It is there every time you look, after that, in case.
-# towel | One towel short | once did=stairs=towel,sill,cap,landing,sneeze
+# towel | One towel short | once did=finch=kept;stairs=towel,sill,cap,landing,sneeze
 "I did a count of the towels," says Mags. "It comes out one over. It has done ever since that night." She has put a towel on the bar between you, folded, like evidence. "I would like to know whose this is. I am not asking. I would just like to know."
 > "Finch's." | w+4 t+5 | "Finch's," she says. She puts it with the others at last, and shuts the cupboard. "I knew it was Finch's. He writes his name in things. It was only that you had not said."
 > "Mine. I have got two." | w+4 t+2 | "Two," says Mags. "Well. You do wash." She lets you have it. You have the feeling that you have been let have a good deal more than that.
 > Look at the towel, and say nothing | w+3 t+3 | It goes on for some time. "I would have done the same," says Mags finally, to the towel.
-# five | Five chairs | once did=chairs=owned,hid,honest,home,speech,mumble
+# five | Five chairs | once did=chairs=owned,hid,late,honest,home,speech,mumble
 It is early, and the bar is empty. Mags is moving chairs. She has put five of them round the table at the back, and she is standing there looking at them. "I do it now and again," she says. "To see if they still go round."
 > Sit down in yours | w+6 t+2 | She sits down in hers. Nobody says anything. It takes about as long as a cigarette, and then she gets up and puts them all back against the wall.
 > "Who is the fifth one for?" | w+4 t+4 | "I never did find out," says Mags. "It was only ever a round table with four at it that made me nervous."

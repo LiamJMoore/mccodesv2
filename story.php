@@ -8,6 +8,7 @@ require_once('globals.php');
 require_once('engine/story/scenes.php');
 require_once('engine/story/pictures.php');
 $said = $fresh = '';
+$at = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf_code('story', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
@@ -15,8 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $told = story_say($ir, in_int('chapter', 0, $_POST), in_str('node', 20, '', $_POST), in_int('way', -1, $_POST));
         if (is_string($told)) {
             $said = play_outcome('info', 'The moment has gone', e($told));
-        } elseif ($told['won'] !== null) {
-            $fresh = play_outcome($told['won'] ? 'win' : 'lose', $told['won'] ? 'It came off' : 'It did not come off', "You had {$told['chance']} in 100." . ($told['won'] ? '' : ' It costs you nothing.'));
+        } else {
+            $at = $told['at'];
+            $fresh = $told['won'] === null ? '' : play_outcome($told['won'] ? 'win' : 'lose', $told['won'] ? 'It came off' : 'It did not come off', "You had {$told['chance']} in 100." . ($told['won'] ? '' : ' It costs you nothing.'));
         }
     } else {
         $n = in_int('chapter', 0, $_POST);
@@ -32,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-$at = story_now($ir);
+$at ??= story_now($ir);
 $row = $at['row'] ?? story_row($ir);
 $choices = $row['choices'];
 $played = story_played((int)$ir['userid']);
