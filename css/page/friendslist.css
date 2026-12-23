@@ -11,18 +11,18 @@
 .fr-asks form{margin:0}.fr-asks button{min-height:44px;min-width:64px}.fr-asks .ghost{background:none;color:#221C10!important;box-shadow:inset 0 0 0 1.5px #A89C80}
 .page .fr-asks p{margin:8px 0 0;color:var(--mute);font-size:14px}
 /* the bar */
-.fr-bar{position:relative;margin:0 0 30px;padding:18px 22px 0;border-radius:var(--r);background:#1D1714;overflow:hidden}
-.fr-bar::before{content:"";position:absolute;inset:0 0 auto;height:100%;background:repeating-linear-gradient(90deg,#241C18 0 118px,#1D1714 118px 121px);z-index:0}
+.fr-bar{position:relative;isolation:isolate;margin:0 0 30px;padding:18px 22px 0;border-radius:var(--r);background:#1D1714;overflow:hidden}
+.fr-bar::before{content:"";position:absolute;inset:0 0 auto;height:100%;background:repeating-linear-gradient(90deg,#241C18 0 118px,#1D1714 118px 121px);z-index:-1}
 .fr-bar>*{position:relative}.fr-bar header{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline}.page .fr-bar header p{margin:0;color:#B9AC97}.page .fr-bar h4{font-size:30px}
 .fr-bar ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:0 14px;margin:0 -22px;padding:0 22px;list-style:none}
 .fr-bar li{position:relative;display:flex;flex-direction:column;align-items:center;padding:0 0 20px;text-align:center}
 .fr-lamp{display:block;width:200px;height:128px;margin-bottom:-74px}
 .fr-face{position:relative;z-index:1}.fr-face .face{display:block;width:104px;height:104px;border-radius:8px 8px 0 0}
 /* the counter runs behind everybody, whatever the width */
-.fr-who{position:relative;width:100%;padding:9px 0 8px}.fr-who::before{content:"";position:absolute;z-index:0;inset:0 -30px;border-top:5px solid #A8742F;background:#4A2F1C}
+.fr-who{position:relative;width:100%;padding:9px 0 8px}.fr-who::before{content:"";position:absolute;z-index:-1;inset:0 -30px;border-top:5px solid #A8742F;background:#4A2F1C}.fr-bar li:last-child .fr-who::before{right:-1400px}
 .fr-who>*{position:relative}.fr-who b{display:block;font:900 24px/1.1 var(--disp);overflow-wrap:anywhere}.fr-who b a:not(:hover){color:var(--ink)}.page .fr-who small{color:#E2CDA9;font-size:14px}
 .fr-do{display:grid;gap:6px;width:100%;max-width:300px;margin-top:12px}.fr-do form{margin:0;display:grid}.fr-do .btn,.fr-do button{width:100%;min-height:44px;box-sizing:border-box;justify-content:center;text-align:center;white-space:normal;line-height:1.2}
-.fr-do .ghost{background:#2C231E}
+.fr-do .ghost{background:#2C231E}.page .fr-more{margin:0;padding:12px 0;border-top:1px solid #4A2F1C;color:#E2CDA9}
 .fr-bar.shut ul{grid-template-columns:repeat(3,1fr);margin-top:6px}.fr-bar .none{padding-bottom:26px}.fr-bar .none .fr-lamp{width:150px;height:96px;margin:0 0 6px}
 .fr-stool{width:58px;height:13px;border-radius:7px 7px 3px 3px;background:#5C2A25}.fr-stool::after{content:"";display:block;width:6px;height:40px;margin:13px auto 0;background:#4B4137;box-shadow:0 34px 0 -1px #4B4137,-14px 38px 0 -1px #4B4137,14px 38px 0 -1px #4B4137}
 .fr-bar.shut::after{content:"";position:absolute;inset:auto 0 0;height:8px;background:#120E0C}
@@ -34,7 +34,8 @@
 .fr-album>li:nth-child(3n+1){transform:rotate(-.8deg)}.fr-album>li:nth-child(3n){transform:rotate(.7deg)}
 .fr-album .face{display:block;width:100%;height:auto;border-radius:0}
 .fr-album .who{margin:10px 0 6px}.fr-album .who b{font:900 23px/1.1 var(--disp);overflow-wrap:anywhere}.fr-album .who a{color:#221C10!important}.page .fr-album .who small{color:#574D38;white-space:normal;overflow-wrap:anywhere}
-.fr-album .st-on{color:#14583A;font-weight:600}
+.fr-album .st-on{margin-left:5px;color:#14583A;font-weight:600}
+.fr-album .who b,.fr-album .who b *{white-space:normal;overflow-wrap:anywhere}
 .fr-album .note{margin:0 0 8px;color:#221C10;font-style:italic;overflow-wrap:anywhere}.fr-album .none{color:#574D38}.fr-album summary{display:flex;align-items:center;min-height:44px}
 .fr-album .note form{display:grid;gap:8px;font-style:normal}.fr-album .note label{color:#221C10;font-size:14px}.fr-album .note input[type=text]{display:block;width:100%;min-height:42px;margin-top:3px;box-sizing:border-box;background:#fff;color:#221C10;border-color:#8A7E62}
 .fr-album fieldset{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0;padding:0;border:0}.fr-album legend{padding:0 0 3px;font-size:14px}

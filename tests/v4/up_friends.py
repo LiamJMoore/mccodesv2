@@ -76,6 +76,10 @@ def clean():
     sql(f"UPDATE users SET friend_count = 0, enemy_count = 0, donatordays = 0, gang = 0, jail = 0, hospital = 0, hp = maxhp, energy = maxenergy, attacking = 0, location = 1, laston = {NOW}, level = 10 WHERE userid IN (2, 3, 4)")
 
 
+def crowd():
+    sql(f"SET sql_mode = ''; REPLACE INTO users (userid, username, login_name, user_level, level, display_pic, staffnotes, hospreason, jail_reason, signedup, laston) SELECT 7100 + seq, CONCAT('Crowd ', seq), CONCAT('crowd', seq), 1, 5, '', '', '', '', 1, {NOW} FROM seq_1_to_40")
+
+
 def counts():
     return [int(r[0]) for r in sql("SELECT friend_count FROM users WHERE userid IN (2, 3, 4) ORDER BY userid")]
 
@@ -206,12 +210,46 @@ def old_and_members(a, b, c):
     check("not in your album" in act(a, do="dress", entry=one("SELECT fl_ID FROM friendslist WHERE fl_ADDER = 3"), comment="x"), "and nobody writes in somebody else's album")
 
     clean()
+    sql("INSERT INTO friendslist (fl_ADDER, fl_ADDED, fl_COMMENT) VALUES (2, 3, 'one'), (2, 3, 'two')")
+    sql("UPDATE users SET friend_count = 2 WHERE userid = 3")
+    act(b, do="add", who=2)
+    act(a, do="yes", who=3)
+    act(b, do="remove", entry=one("SELECT fl_ID FROM friendslist WHERE fl_ADDER = 3"))
+    check(pairs() == [] and counts() == [0, 0, 0], "somebody who was on an old list twice is counted down twice", (pairs(), counts()))
+
     sql("INSERT INTO friendslist (fl_ADDER, fl_ADDED, fl_COMMENT) SELECT 2, 500000 + seq, '' FROM seq_1_to_40")
+    check(act(a, do="add", who=3).startswith("Asked"), "accounts that are gone take up no room in an old album")
+    clean()
+    crowd()
+    sql("INSERT INTO friendslist (fl_ADDER, fl_ADDED, fl_COMMENT) SELECT 2, 7100 + seq, '' FROM seq_1_to_40")
     check("full, at 40" in act(a, do="add", who=3), "forty friends for everybody")
     sql("UPDATE users SET donatordays = 5 WHERE userid = 2")
     check(act(a, do="add", who=3).startswith("Asked"), "and more for a member")
     sql("UPDATE users SET donatordays = 0 WHERE userid = 2")
     check("album is full" in act(b, do="yes", who=2) and num("SELECT COUNT(*) FROM v4_friend_asks WHERE state = 'open'") == 1 and num("SELECT COUNT(*) FROM friendslist WHERE fl_ADDER = 2") == 40, "no yes past a full album; the ask waits, and nobody is thrown out of a long one")
+    page = a.get(PAGE)[2]
+    q = re.search(r"(\d+) queries", page)
+    check(page.count("class='fr-face'") == 24 and "And 16 more" in page and page.count("class='pic'") == 40 and int(q[1]) <= 24, "with forty about, the bar has the first of them and says how many more, in 24 queries or fewer", q and q[0])
+    sql("DELETE FROM users WHERE userid BETWEEN 7101 AND 7140")
+
+
+def deleted(srv, a, b):
+    print("An account that is deleted")
+    clean()
+    sql("SET sql_mode = ''; INSERT INTO users (userid, username, login_name, user_level, level, display_pic, staffnotes, hospreason, jail_reason, signedup) VALUES (7002, 'Going Soon', 'gs', 1, 5, '', '', '', '', 1)")
+    sql(f"INSERT INTO friendslist (fl_ADDER, fl_ADDED, fl_COMMENT) VALUES (2, 7002, ''), (7002, 2, ''), (7002, 3, '')")
+    sql(f"INSERT INTO v4_friends (a, b, at) VALUES (2, 7002, {NOW})")
+    sql(f"INSERT INTO v4_friend_asks (asker, target, at) VALUES (7002, 3, {NOW})")
+    sql(f"INSERT INTO v4_peace (a, b, state, `by`, at) VALUES (2, 7002, 'ask', 7002, {NOW})")
+    sql("UPDATE users SET friend_count = 1 WHERE userid IN (2, 3)")
+    yes = {"do": "yes", "who": 7002, "verf": token(b, PAGE)}
+    boss = Session(srv.base)
+    boss.login("admin", "adminpass1")
+    page = boss.get("/staff_users.php?action=deluser&step=2", {"user": "7002", "verf": re.search(r"step=2.*?name='verf' value='([^']+)'", boss.get("/staff_users.php?action=deluser")[2], re.S)[1]})[2]
+    boss.get("/staff_users.php?action=deluser&step=3", {"userid": "7002", "yesorno": "Yes", "verf": re.search(r"step=3.*?name='verf' value='([^']+)'", page, re.S)[1]})
+    left = [num(f"SELECT COUNT(*) FROM {t}") for t in ("friendslist", "v4_friends", "v4_friend_asks", "v4_peace")]
+    check(num("SELECT COUNT(*) FROM users WHERE userid = 7002") == 0 and left == [0, 0, 0, 0] and counts() == [0, 0, 0], "is out of every album, with what it asked and offered, and the counts come down", (left, counts()))
+    check("not there any more" in said(b.get(PAGE, yes)[2]) and pairs() == [], "and a yes that comes too late makes no friend of nobody")
 
 
 def about(a, b, c):
@@ -242,9 +280,14 @@ def about(a, b, c):
     check("no crew" in act(a, do="call", who=3), "nobody is called to nothing")
     sql(f"INSERT INTO v4_heists (id, job, leader, city, share, state, log, created, touched) VALUES (901, 'pawn', 2, 1, 'none', 'lobby', '[]', {NOW}, {NOW})")
     sql(f"INSERT INTO v4_heist_crew (heist, role, userid, joined) VALUES (901, 'mastermind', 2, {NOW})")
-    check("not open to them" in act(a, do="call", who=3), "nor to a crew they could not join")
+    x = bar()
+    check("not open to them" in act(a, do="call", who=3) and "Call them" not in x and "Open your crew to them" in x, "nor to a crew they could not join, and the page does not offer it", x)
     sql("UPDATE v4_heists SET share = 'city'")
     sql("DELETE FROM events")
+    sql("UPDATE users SET jail = 5 WHERE userid = 3")
+    x = bar()
+    check("Get them out of jail" in x and "Call them" not in x, "somebody in jail is got out first", x)
+    sql("UPDATE users SET jail = 0 WHERE userid = 3")
     check("Call them to your crew" in bar() and act(a, do="call", who=3).startswith("Called") and "Lucky Star" in events(3) and "this hour" in act(a, do="call", who=3) and events(3).count("crew") >= 1 and num("SELECT COUNT(*) FROM events WHERE evUSER = 3") == 1, "a friend is called to a crew, once an hour", events(3))
     check("Only a friend" in act(a, do="call", who=4) and events(4) == "", "and only a friend")
     check("Join their crew" in b.get(PAGE)[2], "who sees the crew on their own page")
@@ -282,6 +325,10 @@ def record(a, b, c):
     q = re.search(r"(\d+) queries", page)
     check(not re.search(BAD, page) and (q is None or int(q[1]) <= 24), "the profile is whole, in 24 queries or fewer", (re.findall(BAD, page), q and q[0]))
     check("bt-" not in a.get("/viewuser.php?u=2")[2], "your own profile has no such part")
+    quiet = a.get("/viewuser.php?u=7001")[2]
+    fought(2, 7001)
+    part = a.get("/viewuser.php?u=7001")[2]
+    check("Between you two" not in quiet and "bt-slate" in part and "name='between'" not in part, "somebody computer-run has a score, and is not asked to be friends or for peace")
 
 
 def peace(srv, a, b, c, more_a, more_b):
@@ -365,6 +412,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     asking(srv, a, b, c, more_a, more_b)
     told(srv, a, b, c)
     old_and_members(a, b, c)
+    deleted(srv, a, b)
     about(a, b, c)
     record(a, b, c)
     peace(srv, a, b, c, more_a, more_b)

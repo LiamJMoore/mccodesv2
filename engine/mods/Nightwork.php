@@ -334,7 +334,7 @@ function nw_take(int $userid, int $slot, int $id): ?string
 {
     global $db;
     $job = $id > 0 ? nw_job($db->row("SELECT * FROM `v4_nw_jobs` WHERE `id` = ? AND `state` = 'open'", [$id])) : null;
-    if ($id > 0 && ($job === null || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']) || dirt_truce($userid, $job['target']) > 0)) {
+    if ($id > 0 && ($job === null || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']) || dirt_truce($userid, $job['target']) > 0 || peace_until($userid, $job['target']) > 0)) {
         return 'That one is not for you.';
     }
     $truth = $job !== null ? nw_truth_player($job['target']) : null;

@@ -123,7 +123,9 @@ function friends_bar(array $ir, array $on, array $all, ?array $do, callable $for
     if (!$on) {
         return $out . str_repeat("<li class='none' aria-hidden='true'>" . friends_lamp(false) . "<i class='fr-stool'></i></li>", 3) . '</ul></section>';
     }
-    foreach ($on as $r) {
+    $more = count($on) - MCC_FRIENDS_BAR;
+    usort($on, fn (array $a, array $b): int => $b['agreed'] <=> $a['agreed']);       // by name otherwise, as they came
+    foreach (array_slice($on, 0, MCC_FRIENDS_BAR) as $r) {
         $id = $r['userid'];
         $acts = [];
         if (isset($do['part'][$id])) {
@@ -135,11 +137,18 @@ function friends_bar(array $ir, array $on, array $all, ?array $do, callable $for
         if ($r['jail'] > 0 && (int)$ir['jail'] === 0) {
             $acts[] = "<a class='btn' href='jail.php'>Get them out of jail</a>";
         }
+        $free = $r['jail'] === 0 && $r['hospital'] === 0;          // to come along to something
         if (isset($do['crew'][$id])) {
             $acts[] = "<a class='btn' href='heist.php'>Join their crew: " . e($do['crew'][$id]) . '</a>';
-        } elseif ($r['agreed'] && $do['mine'] !== null) {
-            $acts[] = $form('call', '<button>Call them to your crew</button>', ['who' => $id]);
-        } elseif ($r['agreed'] && (int)$ir['jail'] === 0) {
+        } elseif ($r['agreed'] && $free && $do['mine'] !== null) {
+            // a crew that is not open to them is no use to them
+            $open = $do['mine']['share'] === 'city' || $do['mine']['share'] === 'gang' && (int)$do['mine']['gang'] === $r['gang'];
+            if ($open) {
+                $acts[] = $form('call', '<button>Call them to your crew</button>', ['who' => $id]);
+            } elseif ((int)$do['mine']['leader'] === (int)$ir['userid']) {
+                $acts[] = "<a class='btn ghost' href='heist.php'>Open your crew to them</a>";
+            }
+        } elseif ($r['agreed'] && $free && (int)$ir['jail'] === 0) {
             $acts[] = "<a class='btn ghost' href='heist.php'>Get a crew together</a>";
         }
         if ($do['con'] && $r['agreed'] && $r['level'] >= MCC_CON_LEVEL) {
@@ -152,7 +161,7 @@ function friends_bar(array $ir, array $on, array $all, ?array $do, callable $for
         $where = $r['hospital'] > 0 ? 'In hospital' : ($r['jail'] > 0 ? 'In jail' : ($r['place'] === '' ? 'Nobody will say where' : text_show($r['place'])));
         $out .= '<li>' . friends_lamp(true) . "<a class='fr-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 120) . "</a><div class='fr-who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}. {$where}</small></div><div class='fr-do'>" . implode('', $acts) . '</div></li>';
     }
-    return $out . '</ul></section>';
+    return $out . '</ul>' . ($more > 0 ? "<p class='fr-more'>And {$more} more, with a light on their picture in the album.</p>" : '') . '</section>';
 }
 
 /** One picture in the album. */

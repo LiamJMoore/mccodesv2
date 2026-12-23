@@ -21,6 +21,7 @@ const MCC_FRIEND_ASKS_DAY = 10;            // asks one player may send in a day
 const MCC_FRIEND_ASK_DAYS = 14;            // how long an ask waits
 const MCC_FRIEND_NO_DAYS = 90;             // after a no, asks from the same person are not passed on for this long
 const MCC_FRIEND_CALL = 3600;              // seconds between two calls to the same friend
+const MCC_FRIENDS_BAR = 24;                // of the friends who are about, how many the page has at the bar; the rest are in the album
 const MCC_FRIEND_TINTS = ['Cream', 'Rose', 'Sage', 'Sky', 'Lilac', 'Amber'];
 
 /** How many friends this player's list takes. $u: a row of users with donatordays. */
@@ -43,11 +44,11 @@ function friends_agreed(int $one, int $other): bool
     return $db->value('SELECT 1 FROM `v4_friends` WHERE `a` = ? AND `b` = ?', [min($one, $other), max($one, $other)]) !== null;
 }
 
-/** Whether there is no room on this player's list for $who. Somebody who is on it already takes no more. */
+/** Whether there is no room on this player's list for $who. Somebody who is on it already takes no more, and an old entry for an account that is gone takes none. */
 function friend_full(array $u, int $who): bool
 {
     global $db;
-    $r = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`fl_ADDED` = ?), 0) AS `has` FROM `friendslist` WHERE `fl_ADDER` = ?', [$who, $u['userid']]);
+    $r = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`fl_ADDED` = ?), 0) AS `has` FROM `friendslist` INNER JOIN `users` ON `userid` = `fl_ADDED` WHERE `fl_ADDER` = ?', [$who, $u['userid']]);
     return (int)$r['has'] === 0 && (int)$r['n'] >= friend_room($u);
 }
 
@@ -73,8 +74,9 @@ function friend_part(int $one, int $other): bool
         return false;
     }
     foreach ([[$one, $other], [$other, $one]] as [$whose, $who]) {
-        if ($db->exec('DELETE FROM `friendslist` WHERE `fl_ADDER` = ? AND `fl_ADDED` = ?', [$whose, $who]) > 0) {
-            $db->exec('UPDATE `users` SET `friend_count` = GREATEST(`friend_count` - 1, 0) WHERE `userid` = ?', [$who]);
+        $n = $db->exec('DELETE FROM `friendslist` WHERE `fl_ADDER` = ? AND `fl_ADDED` = ?', [$whose, $who]);          // an old list can have somebody on it twice
+        if ($n > 0) {
+            $db->exec('UPDATE `users` SET `friend_count` = GREATEST(`friend_count` - ?, 0) WHERE `userid` = ?', [$n, $who]);
         }
     }
     return true;
@@ -296,7 +298,7 @@ function friend_doings(array $ir, array $rows): array
             $out['rooms'][(int)$r['userid']] = (int)$r['party'] > 0 ? 'now' : 'up';
         }
     }
-    foreach ($db->all("SELECT `c`.`userid`, `h`.`id`, `h`.`job`, `h`.`share`, `h`.`city`, `h`.`gang`, (SELECT COUNT(*) FROM `v4_heist_crew` WHERE `heist` = `h`.`id`) AS `n` FROM `v4_heist_crew` AS `c` INNER JOIN `v4_heists` AS `h` ON `h`.`id` = `c`.`heist`
+    foreach ($db->all("SELECT `c`.`userid`, `h`.`id`, `h`.`job`, `h`.`leader`, `h`.`share`, `h`.`city`, `h`.`gang`, (SELECT COUNT(*) FROM `v4_heist_crew` WHERE `heist` = `h`.`id`) AS `n` FROM `v4_heist_crew` AS `c` INNER JOIN `v4_heists` AS `h` ON `h`.`id` = `c`.`heist`
         WHERE `h`.`state` = 'lobby' AND `h`.`touched` > ? AND `c`.`userid` IN ({$in}, {$me})", [$now - MCC_HEIST_LOBBY_LIFE]) as $r) {
         $job = MCC_HEIST_JOBS[$r['job']] ?? null;
         if ($job === null || (int)$r['n'] >= count($job['phases'])) {

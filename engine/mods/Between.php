@@ -279,6 +279,9 @@ function between_section(array $ir, array $r, string $said): string
     } elseif (!$fought) {
         $out .= "<p class='quiet'>Nothing yet. You have never fought, traded or worked together.</p>";
     }
+    if ((int)$r['user_level'] === 0) {
+        return $fought || $lines ? $out . '</section>' : '';     // computer-run: nobody to ask, and nobody to shake hands with
+    }
     // friends, and peace
     $out .= "<div class='bt-do'>";
     $out .= '<div>' . match (true) {
