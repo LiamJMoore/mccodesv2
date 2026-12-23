@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  * A page that lists people prints plate_name($id, $username) inside its link, and calls people_prime($ids) first.
  */
-/** key => [name, how it is come by, what is said of it]. How: honour:counter:level, level:n, patron:standing, gold:price. */
+/** key => [name, how it is come by, what is said of it]. How: honour:counter:level, count:counter:how many, level:n, patron:standing, gold:price. */
 const MCC_PLATES = [
     'bricks' => ['Back Alley', 'honour:crimes:8', 'Somebody has written on it. It might have been you.'],
     'ring' => ['Ringside', 'honour:fights_won:8', 'Close enough to be bled on.'],
@@ -25,6 +25,7 @@ const MCC_PLATES = [
     'cards' => ['House Rules', 'honour:pots:7', 'They count the deck when you leave.'],
     'dug' => ['Six Feet Down', 'honour:relics:7', 'It belongs in a museum, for a price.'],
     'file' => ['Case Closed', 'honour:cases:5', 'Stamped, tied up and put away.'],
+    'postmarks' => ['Every Stop', 'count:landmarks:14', 'Fourteen cities, and something done in each that could not be done in the others.'],
     'rooftops' => ['Rooftops', 'level:15', 'You can see your old street from here.'],
     'gilt' => ['Gilt', 'level:40', 'Real gold leaf. Real enough.'],
     'crown' => ['The Whole Town', 'level:75', 'Nobody voted. Nobody complained.'],
@@ -73,8 +74,8 @@ function plate_or(int $userid, string $dressed): string
 function plate_state(string $key, array $totals, int $level, array $own): array
 {
     [$kind, $what, $n] = explode(':', MCC_PLATES[$key][1]) + [2 => ''];
-    if ($kind === 'honour') {
-        $need = honour_needs($what, (int)$n);
+    if ($kind === 'honour' || $kind === 'count') {
+        $need = $kind === 'count' ? (int)$n : honour_needs($what, (int)$n);
         $done = (int)($totals[$what] ?? 0);
         return ['have' => $done >= $need, 'done' => $done, 'need' => $need, 'how' => MCC_PROGRESS[$what], 'price' => 0];
     }
@@ -89,7 +90,7 @@ function plate_state(string $key, array $totals, int $level, array $own): array
 function plate_here(string $key): bool
 {
     [$kind, $what] = explode(':', MCC_PLATES[$key][1]);
-    return $kind !== 'honour' || counter_here($what);
+    return !in_array($kind, ['honour', 'count'], true) || counter_here($what);
 }
 
 /** Wear a plate, or none with ''. Null when done, or why not. */
@@ -118,7 +119,7 @@ function plate_counted(int $userid, string $stat, int $added, int $total): void
 {
     foreach (MCC_PLATES as $key => $p) {
         [$kind, $what, $n] = explode(':', $p[1]) + [2 => ''];
-        $need = $kind === 'honour' && $what === $stat ? honour_needs($what, (int)$n) : ($kind === 'level' && $stat === 'level' ? (int)$what : 0);
+        $need = $kind === 'honour' && $what === $stat ? honour_needs($what, (int)$n) : ($kind === 'count' && $what === $stat ? (int)$n : ($kind === 'level' && $stat === 'level' ? (int)$what : 0));
         if ($need > 0 && $total >= $need && $total - $added < $need) {
             event_add($userid, "A nameplate is yours: <b>{$p[0]}</b>. <a href='plates.php'>Put it behind your name</a>");
         }

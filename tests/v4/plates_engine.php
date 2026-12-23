@@ -33,7 +33,7 @@ $news = fn (int $u): string => implode("\n", array_column($db->all('SELECT `evTE
 $wrong = [];
 foreach (MCC_PLATES as $key => [$name, $how, $line]) {
     [$kind, $what, $n] = explode(':', $how) + [2 => ''];
-    if (!is_file("images/plates/{$key}.svg") || !in_array($kind, ['honour', 'level', 'patron', 'gold'], true) || ($kind === 'honour' && (!isset(MCC_HONOURS[$what]) || (int)$n < 1)) || ($kind !== 'honour' && (int)$what < 1)) {
+    if (!is_file("images/plates/{$key}.svg") || !in_array($kind, ['honour', 'count', 'level', 'patron', 'gold'], true) || ($kind === 'count' && (!isset(MCC_PROGRESS[$what]) || (int)$n < 1)) || ($kind === 'honour' && (!isset(MCC_HONOURS[$what]) || (int)$n < 1)) || (!in_array($kind, ['honour', 'count'], true) && (int)$what < 1)) {
         $wrong[] = $key;
     }
 }
