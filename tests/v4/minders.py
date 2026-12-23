@@ -273,8 +273,9 @@ def bought(s, windows):
     together(windows, "?buy=3", "bribe")
     check(money(2) == 1000000 - 4000 and num("SELECT COUNT(*) FROM v4_guard_words") == 1, "asked five times at once, they are asked once, and keep a fifth", money(2))
     check(num("SELECT COUNT(*) FROM events WHERE evUSER = 3 AND evTEXT LIKE '%was offered money by%'") == 1 and num("SELECT MAX(bought_by) FROM v4_guard_men") == 0, "somebody well kept says no, and says who asked")
-    took = 0
-    for _ in range(12):
+    took = asked = 0
+    while asked < 12 or (took in (0, asked) and asked < 80):       # on until there has been a yes and a no
+        asked += 1
         sql("DELETE FROM v4_guard_words")
         sql("UPDATE v4_guard_men SET loyal = 0, bought_by = 0, bought_until = 0")
         sql("UPDATE users SET money = 1000000 WHERE userid = 2")
@@ -287,7 +288,7 @@ def bought(s, windows):
                 check("name='move'" in page and "c-m" not in page, "and then they are not there")
                 sql("DELETE FROM v4_fights")
                 sql("UPDATE users SET attacking = 0, energy = 100 WHERE userid = 2")
-    check(0 < took < 12, "it is never certain", took)
+    check(0 < took < asked, "it is never certain", (took, asked))
     check("nobody beside them" in s.get("/bodyguards.php?buy=1")[2] and "nobody beside them" in s.get("/bodyguards.php?buy=2")[2], "there has to be somebody to ask")
     sql("UPDATE users SET location = 2 WHERE userid = 3")
     sql("DELETE FROM v4_guard_words")
