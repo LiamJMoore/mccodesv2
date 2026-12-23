@@ -160,6 +160,11 @@ function firm_do(int $id, int $userid, string $do, array $post): string
         'invite' => [$change('staff', fn (&$f) => firm_invite($f, $userid, in_str('who', 25, '', $post), in_str('post', 10, '', $post), $x)), fn ($r) => $done('Asked', e($r['name']) . ' has your terms. It is up to them.')],
         'fire' => [$change('crew', fn (&$f) => firm_crew_change($f, 'fire', $n)), fn ($r) => $done('Gone', e($r['name']) . ' was paid ' . money_formatter($r['paid']) . ' for today.', [], 'info')],
         'raise' => [$change('crew', fn (&$f) => firm_crew_change($f, 'raise', $n, $x)), fn ($r) => $done('A raise', e($r['name']) . ' now gets ' . money_formatter($r['wage']) . ' a day.')],
+        'sit' => [$change('staff', fn (&$f) => firm_bench_ask($f, $key, $n)), fn ($r) => $done($r['name'], '<b>' . e($r['ask']) . '</b> ' . e($r['say']), [], 'info')],
+        'sign' => [$change('staff', fn (&$f) => firm_sign($f, $key, $n === 1)), fn ($r) => $r['no'] ? $done('They have gone', e($r['name']) . ' says that they will think about it, in the way of somebody who has.', [], 'lose') : $done(e($r['name']) . ' starts now', 'At ' . money_formatter($r['wage']) . ' a day. They have asked where to hang their coat.')],
+        'hand' => [$change($key === 'talk' || $key === 'rest' ? 'staff' : 'crew', fn (&$f) => firm_hand_do($f, $n, $key, $x)), fn ($r) => $done(e($r['title']), e($r['say']), [], isset($r['bad']) ? 'lose' : 'info')],
+        'matter' => [$change('answer', fn (&$f) => firm_matter($f, $key, $n, $x)), fn ($r) => $done(e($r['title']), e($r['say']) . ($r['over'] ? '' : ' There is more tomorrow.'), [], 'info')],
+        'write' => [firm_write_to($id, $userid, $ver, $n, $x), fn ($r) => $done('Posted', e($r['name']) . ' will have it in the morning. If they come, they will be on your bench. If they do not, somebody over there now knows your handwriting.', [], 'info')],
         'manager' => [$change('crew', fn (&$f) => firm_crew_change($f, 'manager', $n)), fn ($r) => $done($r['name'] === '' ? 'No manager' : 'A manager', $r['name'] === '' ? 'You look after it yourself.' : e($r['name']) . ' can give the orders. The money stays yours.')],
         'advert' => [$change('crew', function (&$f) use ($post) {
             $f['hiring'] = substr(trim((string)preg_replace('/\s+/', ' ', strip_tags(in_str('text', 160, '', $post)))), 0, 160);

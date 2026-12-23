@@ -62,6 +62,7 @@ function firm_get(int $id, bool $lock = false): ?array
 function firm_save(array $f): void
 {
     global $db;
+    $f = empty($f['st']['gone']) && empty($f['st']['tell']) ? $f : firm_people_pass($f);          // who has left, and what the city hears of it
     $set = $values = [];
     foreach (MCC_FIRM_SAVE as $col) {
         $set[] = "`{$col}` = ?";
@@ -249,6 +250,7 @@ function firm_close(int $id, int $userid, int $ver): array|string
 {
     return firm_change($id, $userid, 'close', $ver, function (array &$f) use ($userid): array|string {
         firm_clear_out($f, "{$f['name']} has closed down");
+        firm_hands_out($f);
         $back = firm_close_value($f);
         $owed = firm_owed_total($f['id']);
         $total = $f['till'] + $back;
@@ -444,6 +446,7 @@ function firm_wake(array &$f): array|string
     $f['st']['arrears'] = 0;
     $f['st']['short'] = 0;
     $f['state'] = 'open';
+    firm_hands_wait($f, true);
     $f['day'] = max($f['day'], firm_today() - 1);
     firm_book($f['id'], ['fees' => $due]);
     firm_note($f['id'], ['The shutters went up again.']);
@@ -493,6 +496,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             }
             if ($d - $f['tended'] >= MCC_FIRM_SHUTTERS || !isset($world[$d])) {      // nobody has been here for a month
                 firm_clear_out($f, "{$f['name']} has closed its shutters");
+                firm_hands_wait($f);
                 $f['state'] = 'quiet';
                 $f['day'] = $today - 1;
                 firm_note($id, ['Nobody had looked in for a month. The shutters are down. Nothing is owed and nothing is lost.']);
@@ -504,7 +508,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $env['sky'] = $d === $today - 1 ? firm_sky_now($env['sky'], $f['city']) : $env['sky'];
             $env['crowd'] = firm_market($d, $f['kind'], $env['active']);
             $end = firm_midnight($d);
-            $staff = firm_staff($id, $f['kind']);
+            $staff = firm_not_out($f, firm_staff($id, $f['kind']));
             firm_pay_owed($f);
             $notes = $wire = [];
             if ($f['kind'] === 'rig') {
@@ -869,6 +873,8 @@ function firm_waiting(int $userid): ?array
             $say = ['weight' => 97, 'title' => 'A well is kicking', 'text' => 'Somebody at ' . e($f['name']) . ' has to decide.', 'do' => 'Decide'];
         } elseif (!empty($f['st']['event'])) {
             $say = ['weight' => 82, 'title' => MCC_FIRM_EVENTS[$f['st']['event']['key']]['who'] . ' is waiting at ' . e($f['name']), 'text' => 'It wants a decision before ' . firm_date($f['st']['event']['until'], 'l') . '.', 'do' => 'Decide'];
+        } elseif (($matter = firm_thread_view($f)) !== null && $matter['picks'] && empty($f['st']['thread']['done'])) {
+            $say = ['weight' => 81, 'title' => e($matter['title']) . ', at ' . e($f['name']), 'text' => $f['st']['thread']['key'] === 'strike' ? 'Nothing moves until it is settled.' : 'It wants you before ' . firm_date($f['st']['thread']['until'], 'l') . '.', 'do' => 'See to it'];
         } elseif ($f['tended'] < firm_today()) {
             $say = ['weight' => 58, 'title' => 'The books are in at ' . e($f['name']), 'text' => money_formatter($f['till']) . ' in the till.', 'do' => 'Look in'];
         }

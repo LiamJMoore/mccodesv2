@@ -98,6 +98,7 @@ function fv_waiting(array $c, array $n): string
                 . $form("<button class='danger'>Drill through it</button><small>" . round(100 - 34 * $safe) . '% it holds, and nothing is lost. If not, the well is</small>', ['do' => 'kick', 'n' => $i, 'k' => 'push']) . '</div></section>';
         }
     }
+    $o .= firm_matter_html($c);
     if (!empty($f['st']['event'])) {
         $ev = $f['st']['event'];
         $e = MCC_FIRM_EVENTS[$ev['key']];
@@ -438,7 +439,10 @@ function firm_tab_crew(array $c): string
     $places = firm_places($f['kind'], $f['size']);
     $asks = $db->all("SELECT `a`.*, `u`.`username`, `u`.`level`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill` FROM `v4_firm_asks` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `a`.`userid`
         LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `a`.`userid` AND `k`.`kind` = ? WHERE `a`.`firm` = ? ORDER BY `a`.`at` LIMIT 40", [$f['kind'], $f['id']]);
-    $o = '<p>Every post is worked by somebody. Hired hands turn up without being asked and are paid the going rate, but a player who knows the trade is worth up to ' . number_format(1.21 / MCC_FIRM_HAND, 1) . ' of them.</p>';
+    $named = firm_hands($f);
+    $today = firm_hands_today($f, array_count_values(array_column($staff, 'post')));
+    $o = $named ? "<svg class='defs' aria-hidden='true'>" . hand_faces($f) . '</svg>' . firm_photograph($f) . hands_heard_html($f) . (($going = firm_thread_view($f)) === null ? '' : "<p class='note'>" . ui_icon('alert') . '<span><b>' . e($going['title']) . ".</b> <a href='business.php?f={$f['id']}#matter'>See to it</a></span></p>") : '';
+    $o .= '<p>Every post is worked by somebody. Hired hands turn up without being asked and are paid the going rate. ' . ($named ? 'Somebody with a name can be worth a little more, and stays. A' : 'You can also hire people by name, from the bench below: they learn, they quarrel, and they stay. A') . ' player who knows the trade is worth up to ' . number_format(1.21 / MCC_FIRM_HAND, 1) . ' hired hands.</p>';
     $in = array_filter($asks, fn (array $a): bool => $a['side'] === 'asks');
     if ($in) {
         $o .= "<section><h4>Asking for a post</h4><ul class='people'>";
@@ -451,26 +455,30 @@ function firm_tab_crew(array $c): string
     $o .= "<section><h4>Posts</h4><ul class='posts'>";
     foreach ($k['posts'] as $key => $p) {
         $here = array_filter($staff, fn (array $s): bool => $s['post'] === $key);
-        $hands = max(0, $places[$key] - count($here));
-        $o .= "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it; ' . number_format($p[2]) . ' is plenty. ' . ($hands ? ($hands === 1 ? 'One hired hand' : "{$hands} hired hands") . ' at ' . money_formatter($p[4]) . ' a day' . ($here ? ' beside:' : '.') : 'No hired hands needed.') . '</small></div>';
-        if ($here) {
+        $hands = $today['free'][$key];
+        $ours = array_filter($named, fn (array $h): bool => $h['p'] === $key);
+        $o .= "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it; ' . number_format($p[2]) . ' is plenty. ' . ($hands ? ($hands === 1 ? 'One hired hand' : "{$hands} hired hands") . ' at ' . money_formatter($p[4]) . ' a day' . ($here || $ours ? ' beside:' : '.') : 'No hired hands needed.') . '</small></div>';
+        if ($here || $ours) {
             $o .= "<ul class='people'>";
             foreach ($here as $s) {
                 $o .= '<li>' . art_face_img($s['userid'], 44) . "<div><a href='viewuser.php?u={$s['userid']}'><b>" . e($s['username']) . '</b></a>' . ($f['manager'] === $s['userid'] ? " <span class='tag gold'>Manager</span>" : '') . '<small>Worth ' . fv_quality($s['q']) . ". Knows {$s['skill']}% of the trade. " . money_formatter($s['wage']) . ' a day</small></div>'
                     . ($owner ? "<details id='s{$s['userid']}'><summary>Change</summary><div class='acts'>" . $form("<label>Raise to $<input type='number' name='x' min='" . ($s['wage'] + 1) . "' max='" . intdiv($p[4] * MCC_FIRM_WAGE_MAX, 100) . "' inputmode='numeric' /></label><button class='ghost'>Raise</button>", ['do' => 'raise', 'n' => $s['userid']])
                         . $form("<button class='ghost'>" . ($f['manager'] === $s['userid'] ? 'No longer manager' : 'Make them manager') . '</button>', ['do' => 'manager', 'n' => $f['manager'] === $s['userid'] ? 0 : $s['userid']]) . $form("<button class='danger'>Let them go</button>", ['do' => 'fire', 'n' => $s['userid']]) . '</div></details>' : '') . '</li>';
             }
+            foreach ($ours as $h) {
+                $o .= firm_hand_card($c, $h, in_array($h['id'], $today['learn'], true) ? 'learn' : 'work');
+            }
             $o .= '</ul>';
         }
         $o .= '</li>';
     }
-    $o .= '</ul></section>';
+    $o .= '</ul></section>' . ($f['state'] === 'open' ? firm_bench_html($c, count($staff)) : '') . firm_crew_rest($c);
     $opts = [];
     foreach ($k['posts'] as $key => $p) {
         $opts[] = [$key, "{$p[0]}, a hand gets " . money_formatter($p[4]), false];
     }
     $first = array_values($k['posts'])[0];
-    $o .= "<section><h4>Ask somebody</h4><p class='quiet'>They see the post and the wage and say yes or no. Send new terms to somebody who works here to change theirs.</p>" . $form("<label>Name <input type='text' name='who' maxlength='25' autocomplete='off' /></label><label>Post " . fv_select('post', $opts, '', 'Post') . "</label><label>A day $<input type='number' name='x' min='1' value='" . (int)round($first[4] * 1.2) . "' inputmode='numeric' /></label><button>Send the terms</button>", ['do' => 'invite'], 'inline');
+    $o .= "<section><h4>Ask a player</h4><p class='quiet'>They see the post and the wage and say yes or no. Send new terms to somebody who works here to change theirs.</p>" . $form("<label>Name <input type='text' name='who' maxlength='25' autocomplete='off' /></label><label>Post " . fv_select('post', $opts, '', 'Post') . "</label><label>A day $<input type='number' name='x' min='1' value='" . (int)round($first[4] * 1.2) . "' inputmode='numeric' /></label><button>Send the terms</button>", ['do' => 'invite'], 'inline');
     foreach (array_filter($asks, fn (array $a): bool => $a['side'] === 'invited') as $a) {
         $o .= "<div class='row'><div><b>" . e($a['username']) . "</b><small>Has your terms: {$k['posts'][$a['post']][0]}, " . money_formatter((int)$a['wage']) . ' a day</small></div>' . $form("<button class='ghost'>Take them back</button>", ['do' => 'drop', 'n' => $a['id']]) . '</div>';
     }
