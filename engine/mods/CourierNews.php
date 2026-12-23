@@ -35,6 +35,7 @@ const MCC_COURIER_KNOWS = [
     ['~^(?<what>.+) has been seen in (?<city>.+)\. There is (?<sum>\$[\d,]+) in it~', 'bossin', 42],
     ['~^(?<what>.+) slipped out of town ~', 'bossout', 40],
     ['~^broke out of jail with (?<what>\d+ minutes?) still to serve$~', 'jailbreak', 54],
+    ['~^(?<what>.+?) has gone home early, ~', 'conned', 47],
     ['~^was chased across the city, and is not there any more$~', 'chase', 42],
     ['~^is wanted on every street in the city$~', 'hot', 43],
     ['~^ran the (?<what>.+?) into (?<city>.+) under the nose of the patrol$~', 'smug', 44],

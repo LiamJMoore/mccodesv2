@@ -1,0 +1,100 @@
+/* The Long Con: a lobby, a table, a shirt cuff and an afternoon. */
+.page .con{text-align:left}
+.page .con h4{margin:26px 0 10px;font-size:27px;outline:0}
+.con p{line-height:1.55}
+.con .lead{max-width:62ch;margin:0 0 18px;font-size:18px}
+.con-small{margin:8px 0;color:var(--mute);font-size:14.500px}
+.con-face{display:block;flex:none;border-radius:var(--r2)}
+.con ul{margin:0;padding:0;list-style:none}
+.con form{margin:0}
+.con .back-to{margin:0 0 6px}.back-to a,.con-link{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.back-to a::before{content:"\2190";margin-right:7px}
+.con a b,.con button b{color:var(--ink)}
+
+.con-asked{display:flex;align-items:center;gap:14px;margin:0 0 10px;padding:10px;border:1px solid var(--acc);border-radius:var(--r);background:var(--card2)}
+.con-asked b,.con-asked small{display:block}.con-asked small,.con-hand small,.con-ends small{color:var(--mute)}
+.con-hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.con-hand a{display:flex;align-items:center;gap:18px;padding-right:14px;border-radius:var(--r);background:var(--card2);overflow:hidden}
+.con-hand a>span{display:grid;gap:3px}.con-hand b{font:900 26px/1.05 var(--disp)}.con-hand em{color:var(--acc3);font-style:normal;font-weight:600}
+.con-marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px 18px}
+.con-marks a,.con-marks li>div{display:block;color:var(--ink)!important}
+.con-marks .con-face{width:100%;height:auto;aspect-ratio:1}
+.con-marks a>span,.con-marks div>span{display:grid;gap:6px;margin-top:11px;line-height:1.45}
+.con-marks b{font:900 25px/1.05 var(--disp)}.con-marks small{color:var(--mute);font-size:14.500px}
+.con-marks a:hover b,.con-hand a:hover b{color:var(--acc3)}
+.con-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 38px;margin-top:14px;border-top:1px solid var(--line)}
+.con-ends li{display:flex;align-items:center;gap:12px;padding:6px 0}.con-ends b,.con-ends small{display:block}
+.con-ends .letter{padding:2px 0 12px 56px;font-style:italic;line-height:1.5}
+
+.con-stage{position:relative;overflow:hidden;margin-bottom:18px;border-radius:var(--r);background:#17171A}
+.con-room{display:block;width:100%;height:clamp(210px,27vw,310px)}
+.con-title{position:absolute;left:0;bottom:0;max-width:44%;padding:12px 20px 14px;border-radius:0 var(--r) 0 0;background:#121214E8}
+.page .con-title h3{margin:0;font-size:32px;line-height:1.02;text-align:left}
+.con-title p{margin:3px 0 0;font-size:15px;line-height:1.35}
+.con-two{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:0 34px;align-items:start}
+.con-after{margin:0 0 16px;padding:0 0 16px;border-bottom:1px solid var(--line);font-size:17px}
+.con-after p{max-width:64ch;margin:0 0 6px}.con-after .you{color:var(--mute);font-size:15.500px}
+.con-after small{font-weight:600}.con-after.good small{color:var(--good)}.con-after.bad small{color:var(--bad)}
+.con-after .got{display:block;font:900 40px/1 var(--disp);color:var(--acc3)}
+.con-now .said{max-width:60ch;margin:0;font-size:20px;line-height:1.5}
+.page .con-now h4{margin:16px 0 8px}
+.con-ways{display:grid;gap:8px}
+.page .con-ways button,.page .con-people button,.page .con-stairs button{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:52px;padding:11px 16px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card);color:var(--ink)!important;font:500 16.500px/1.4 var(--body);text-align:left}
+.page .con-ways button:hover,.page .con-people button:hover,.page .con-stairs button:hover{border-color:var(--acc);background:#232328}
+.con-ways small{flex:none;color:var(--acc3);font-weight:600}
+.con-stands{display:grid;gap:9px}.con .con-stands{margin-bottom:18px}
+.con-stands li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:0 10px;align-items:baseline}
+.con-stands small{color:var(--mute);font-size:14px}.con-stands b{font-weight:600;line-height:1.3}
+.con-pips{grid-column:2;display:flex;gap:4px;margin-top:5px}.con-pips i{width:22px;height:5px;border-radius:3px;background:#3A3A42}.con-pips .on{background:var(--ink)}
+.con-cuff{position:relative;padding:14px 16px 20px;border-radius:5px 5px 14px 14px;background:#F1EDE2;box-shadow:inset 0 -7px 0 #DDD6C4,inset 0 -9px 0 #C4BCA6;color:#1D2A4A}
+.con-cuff::after{content:"";position:absolute;right:16px;bottom:22px;width:15px;height:15px;border-radius:50%;background:#C99A2E;box-shadow:inset -3px -3px 0 #9A7218}
+.con-cuff label{color:#5C5646;font-size:14px;font-weight:600}
+.page .con-cuff textarea{display:block;width:100%;min-height:150px;margin:4px 0 8px;padding:0;border:0;background:repeating-linear-gradient(#0000 0 24px,#D8D1BE 24px 25px);color:#1D2A4A!important;font:500 16px/25px "Segoe Print","Bradley Hand",cursive;resize:vertical}
+.con-cuff textarea::placeholder{color:#7C7565}
+.con-cuff textarea:focus-visible{outline:2px solid #1D2A4A;outline-offset:4px}
+.page .con-cuff button{min-height:44px;padding:8px 14px;border:1px solid #A89F86;border-radius:var(--r2);background:#E4DDC8;color:#1D2A4A!important;font-weight:600}
+.con-card{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.con-card small{color:var(--mute)}.con-card b{display:block;font:900 23px/1.1 var(--disp)}.con-card p{margin:5px 0 0}
+.page .con button.gold{min-height:50px;padding:10px 26px;border:0;border-radius:var(--r2);background:var(--acc);color:var(--on-gold)!important;font:900 23px/1.2 var(--disp)}
+.page .con button.plain,.page .con-walk button,.page .con-know button,.page .con-pick button,.page .con-prep button,.page .con-plays button{min-height:44px;padding:9px 16px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2);color:var(--ink)!important;font-weight:600}
+.page .con button:not(.gold):hover{border-color:var(--acc)}
+.con-drop{padding-top:16px}
+.con-walk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}.con-walk p{margin:0}
+.con-know{margin-top:20px;border-top:1px solid var(--line)}.con-know summary{min-height:44px;padding:11px 0;font-weight:600;cursor:pointer}
+.con select{min-height:44px;max-width:100%}
+.con-go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}.con-go small{color:var(--mute);font-size:14.500px}
+.page .con-talk>section:first-child h4{margin-top:0}
+.con-next{padding-bottom:18px}
+.con-plays li{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;padding:16px 0;border-top:1px solid var(--line)}
+.con-plays svg{display:block;width:100%;height:132px;border-radius:var(--r2)}
+.con-plays b,.con-company li>b{font:900 23px/1.1 var(--disp)}.con-plays p{margin:5px 0}.con-plays .for{color:var(--mute)}
+.con-plays .off svg{height:64px;filter:brightness(.4)}
+.con-company li{padding:14px 0;border-top:1px solid var(--line)}.con-company p{margin:3px 0 9px}
+.con-pick{display:grid;grid-template-columns:52px minmax(0,1fr) 78px;gap:8px;align-items:center;margin-top:7px!important}.con-pick select{width:100%}
+.con .note{margin:4px 0 10px;padding:10px 14px;border-radius:var(--r2);background:var(--card2)}
+.con-prep li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:11px 0;border-top:1px solid var(--line)}
+.con-prep li>div{flex:1 1 230px}.con-prep b,.con-prep small{display:block}.con-prep small{color:var(--mute);font-size:14.500px;line-height:1.4}.con-prep form{display:flex;gap:8px;min-width:0}.con-prep em{color:var(--good);font-style:normal;font-weight:600}
+.con-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.con-people li,.con-people form{display:grid}
+.page .con-people button,.con-people .off div{display:grid;align-content:start;justify-content:stretch;gap:5px;padding:15px 18px}
+.con-people .off div{border:1px dashed var(--line2);border-radius:var(--r2);color:var(--mute)}
+.con-people b{font:900 24px/1.05 var(--disp)}.con-people small{color:var(--acc3);font-weight:600;font-size:14.500px}.con-people .off small{color:var(--mute)}
+.con-stairs ul{display:grid;gap:8px}.con-stairs small{color:var(--mute);font-size:14.500px;text-align:right}
+.con .outcome{max-width:none;margin:0 0 16px}
+.con-yes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.con fieldset{margin:18px 0 0;padding:0;border:0}.con legend{padding:0 0 6px;color:var(--mute)}
+.con-look{display:flex;flex-wrap:wrap;gap:4px 22px}.con-look label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+@media (max-width:900px){
+.con-two{grid-template-columns:minmax(0,1fr)}.con-two aside{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+.con-title{position:static;max-width:none;padding:10px 14px 12px}
+}
+@media (max-width:560px){
+.con-marks{grid-template-columns:minmax(0,1fr);gap:0}
+.con-marks a,.con-marks li>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.con-marks a>span,.con-marks div>span{margin:0;align-content:start}
+.con-hand{grid-template-columns:minmax(0,1fr)}
+.con-plays li{grid-template-columns:minmax(0,1fr);gap:8px}
+.con-people{grid-template-columns:minmax(0,1fr)}
+.con-now .said{font-size:18px}
+.page .con-stairs button{display:grid;gap:3px}.con-stairs small{text-align:left}
+.con-room{height:200px}
+}

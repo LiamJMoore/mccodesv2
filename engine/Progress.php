@@ -63,6 +63,7 @@ const MCC_PROGRESS = [
     'jobs_drawn' => 'Jobs of your own put up',
     'unmasked' => 'Working names unmasked',
     'landmarks' => 'Landmarks used, one in each city',
+    'cons' => 'Long cons brought off',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
