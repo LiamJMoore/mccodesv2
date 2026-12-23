@@ -432,7 +432,7 @@ function kin_changes(array $ir, int $since): array
     }
     $don = hall_state()[(int)$ir['location']] ?? null;
     if ($don !== null) {
-        $out[] = ['hall', ($don['don'] > 0 ? "<a href='viewuser.php?u={$don['don']}'>" . e($don['don_name']) . '</a> runs ' : 'Nobody runs ') . e($don['name']) . ($don['don'] > 0 ? '' : ' at the moment') . '.'];
+        $out[] = ['hall', ($don['don'] > 0 ? "<a href='viewuser.php?u={$don['don']}'>" . e($don['don_name']) . '</a> runs ' : ($don['runs'] !== '' ? e($don['runs']) . ' runs ' : 'Nobody runs ')) . e($don['name']) . ($don['runs'] !== '' ? '' : ' at the moment') . '.'];
     }
     $next = year_ahead(1)[0] ?? null;
     if ($next !== null) {

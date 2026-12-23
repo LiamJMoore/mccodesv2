@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-/* Great works: the city's four plots across the page, then a sheet for each. */
+/* Great works: the city's plots across the page, then a sheet for each. */
 .stage{margin:0 -26px 22px;overflow-x:auto;border-block:1px solid var(--line2);background:#121015}
 .front{display:block;width:100%;min-width:860px;height:auto}.front a{outline:0}.front a:hover g,.front a:focus-visible g{filter:brightness(1.3)}
 .tabs .n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--acc-tint);color:var(--acc3);font-size:12px;text-align:center;box-sizing:border-box}
@@ -9,12 +9,15 @@
 .body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:34px;align-items:start}.now>p{margin:0 0 10px}.fig{font:900 28px var(--disp)}
 .stages{display:flex;gap:4px;margin:0 0 16px;padding:0;list-style:none}.stages li{flex:1;display:flex;gap:6px;align-items:center;padding:7px 0;border-top:4px solid var(--line2);color:var(--mute)}.stages .on{border-color:var(--acc);color:var(--ink);font-weight:700}.stages .done{border-color:var(--acc-edge)}
 .give{display:flex;gap:10px;align-items:center;margin:14px 0}.give label{color:var(--mute)}.give input{flex:1;min-width:0;min-height:44px;margin:0;box-sizing:border-box}
+.lend{display:grid;gap:0;margin:16px 0 4px;border-bottom:1px solid var(--line)}.lend section{display:grid;grid-template-columns:110px minmax(0,1fr);gap:0 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.page .lend h5{grid-row:1/3;align-self:start;margin:0;padding-top:4px;font:900 22px var(--disp);color:var(--ink)}.lend p{margin:0;color:var(--mute)}.lend section>*{grid-column:2}.page .lend h5{grid-column:1}.lend form{margin:8px 0 0}.lend form:only-of-type.give{margin:0}.lend button{min-height:44px;flex:none}.lend select{flex:1 1 200px;min-width:0;min-height:44px;margin:0}.lend input[name=qty]{flex:0 1 90px}
+.plans.one{grid-template-columns:minmax(0,460px)}
 .trouble{margin:12px 0;padding:16px 18px;border:1px solid #7A4B1E;border-radius:var(--r);background:#2A1C10}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .page .trouble h5{color:var(--ink);display:flex;gap:8px;align-items:center;margin:0 0 4px;font:900 22px var(--disp)}.trouble .ic{color:var(--warn)}.trouble p{margin:0 0 12px}.trouble form{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.trouble small{color:#CFCABD}
 .keep{display:flex;flex-wrap:wrap;gap:8px}
 .fx{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;padding:0}.fx li{display:flex;gap:6px;align-items:center;color:#8FE0B5;font-weight:600}.fx .dn{color:var(--bad)}.fx b{font-size:10px}
 .brass{padding:18px 20px;border-radius:3px;background:#B98F35;color:#1E1504;box-shadow:inset 0 0 0 3px #B98F35,inset 0 0 0 4px #7A5B18}.page .brass h5{margin:0 0 8px;font:900 19px var(--disp);color:#1E1504}
-.brass ol{margin:0;padding:0;list-style:none}.brass li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #8F6C21;font-variant-numeric:tabular-nums}.brass li a{color:#1E1504!important;text-decoration:underline;text-underline-offset:3px}.brass .me span{font-weight:700}.brass p{margin:8px 0 0}
+.brass ol{margin:0;padding:0;list-style:none}.brass li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #8F6C21;font-variant-numeric:tabular-nums}.brass li a{color:#1E1504!important;text-decoration:underline;text-underline-offset:3px}.brass b{color:#1E1504}.brass .me span{font-weight:700}.brass p{margin:8px 0 0}
 .diary summary,.work>details>summary{min-height:42px;line-height:42px;cursor:pointer;font-weight:600;color:var(--acc3)}.diary summary{color:var(--mute)}.diary ul{margin:0;padding:0;list-style:none}.diary li{padding:5px 0;color:#CFCABD}.diary time{display:inline-block;width:62px;color:var(--mute)}
 .could{display:flex;flex-wrap:wrap;gap:4px 26px;margin:0;padding:0;list-style:none;color:var(--mute)}.could b{color:var(--ink)}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}.plan,.builder{position:relative;display:grid}.plan input,.builder input{position:absolute;opacity:0}
@@ -22,7 +25,7 @@
 .plan b,.builder b{display:block;font:900 23px var(--disp)}.plan small,.builder small{display:block;color:var(--mute)}.plan em{display:block;font:900 26px var(--disp);color:var(--acc3)}.plan .fx{margin:8px 0 2px}.plan .fx b{display:inline;font-size:10px}
 .plan :checked+span,.builder :checked+span{border-color:var(--acc);background:var(--acc-dim)}.plan :focus-visible+span,.builder :focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
 .start{display:grid;gap:16px;margin:6px 0 0}.start .line{display:grid;gap:4px;max-width:420px;color:var(--mute)}.start select{min-height:44px;margin:0}.start fieldset{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border:0;margin:0;padding:0}.start legend{padding:0 0 8px;color:var(--mute)}.start .big{justify-self:start}
-@media (max-width:900px){.stage{margin:0 -14px 18px}.body{grid-template-columns:1fr;gap:18px}.plans,.start fieldset{grid-template-columns:1fr}.start .big,.keep form,.keep button,.trouble button{width:100%}.trouble button{white-space:normal}.give{flex-wrap:wrap}.give input{flex:1 1 60%}}
+@media (max-width:900px){.stage{margin:0 -14px 18px}.body{grid-template-columns:1fr;gap:18px}.plans,.start fieldset{grid-template-columns:1fr}.start .big,.keep form,.keep button,.trouble button{width:100%}.trouble button{white-space:normal}.give{flex-wrap:wrap}.give input{flex:1 1 60%}.lend section{grid-template-columns:minmax(0,1fr)}.lend section>*,.page .lend h5{grid-column:1;grid-row:auto}.lend form button{width:100%}.lend .give{margin:8px 0 0!important}.lend select{flex-basis:60%}.lend input[name=qty]{flex:1 1 70px}}
 /* put up by tender (FirmTenderView.php) */
 .by-tender{margin:34px 0 10px}.by-tender ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px}.by-tender .tender-art{display:block;width:100%;height:auto}.by-tender li b{display:block;margin:7px 0 2px;font:900 19px/1.15 var(--disp);color:var(--ink)}
 @media (max-width:700px){.by-tender ul{grid-template-columns:repeat(2,minmax(0,1fr))}}

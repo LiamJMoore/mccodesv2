@@ -9,7 +9,7 @@ declare(strict_types=1);
  * there is: 0 a plot with a hut on it, 1 to 3 the stages under scaffolding, 4 finished.
  */
 /** kind => [half its width, its height, where it stands across the 1600 of a city's picture, how big it is drawn there] */
-const MCC_WORKS_SHAPE = ['bridge' => [300, 190, 1300, .9], 'light' => [60, 210, 1290, 1.0], 'hospital' => [120, 170, 540, .95], 'court' => [115, 150, 540, 1.05], 'theatre' => [110, 160, 790, 1.05], 'library' => [115, 160, 790, 1.05], 'statue' => [40, 170, 975, .95], 'park' => [130, 100, 985, .8]];
+const MCC_WORKS_SHAPE = ['bridge' => [300, 190, 1300, .9], 'light' => [60, 210, 1290, 1.0], 'hospital' => [120, 170, 540, .95], 'court' => [115, 150, 540, 1.05], 'theatre' => [110, 160, 790, 1.05], 'library' => [115, 160, 790, 1.05], 'statue' => [40, 170, 975, .95], 'park' => [130, 100, 985, .8], 'fountain' => [34, 74, 890, .9]];
 /** What they are built of, by the light of each part of the day. */
 const MCC_WORKS_TONE = ['dawn' => '#6A5560', 'day' => '#7F8580', 'dusk' => '#5C4146', 'night' => '#3C4351'];
 
@@ -61,6 +61,9 @@ function works_shape(string $kind, string $body, string $dark, string $lamp): st
             return "<path d='M-115 0V-14H-108V-80H-52V-92H52V-80H108V-14H115V0z' fill='{$body}'/><path d='M-50 -92Q-46 -146 0 -148Q46 -146 50 -92z' fill='{$body}'/><path d='M-6 -148V-160H6V-148zM-104 -14V-68H-48V-14zM48 -14V-68H104V-14zM-54 -92H54V-97H-54z' fill='{$dark}'/><path d='M0 -146V-97M-24 -138Q-32 -120 -32 -97M24 -138Q32 -120 32 -97' stroke='{$dark}' stroke-width='2' fill='none'/><path d='{$col}' fill='{$body}'/>" . $lit('M-36 -30V-66Q-28 -78 -20 -66V-30zM-8 -14V-66Q0 -80 8 -66V-14zM20 -30V-66Q28 -78 36 -66V-30z');
         case 'statue':
             return "<path d='M-40 0V-10H-30V-20H30V-10H40V0zM-24 -20L-20 -66H20L24 -20zM-26 -66H26V-73H-26z' fill='{$body}'/><path d='M-14 -73L-10 -112Q-16 -132 -4 -138H4Q16 -132 12 -112L16 -73H5L1 -100L-3 -73z' fill='{$body}'/><path d='M8 -130L30 -156L34 -152L13 -118zM-10 -130L-20 -102L-15 -100L-6 -118z' fill='{$body}'/><path d='M0 -156A8.500 9 0 100 -138.100A8.500 9 0 100 -156zM-15 -150Q0 -157 15 -150Q8 -146 0 -146T-15 -150zM-8 -153L-6 -163Q0 -167 6 -163L8 -153z' fill='{$body}'/>" . $lit('M-9 -52H9V-38H-9z');
+        case 'fountain':                                    // a basin, a stem, a brass cup on a chain
+            return "<path d='M-34 0V-7H-27V-12H27V-7H34V0zM-8 -12L-6 -36H6L8 -12zM-28 -36Q-22 -47 -20 -47H20Q22 -47 28 -36zM-6 -47L-4 -60H4L6 -47zM0 -74A7 7 0 100 -60A7 7 0 100 -74z' fill='{$body}'/><path d='M-20 -47H20V-44H-20zM15 -36V-24M12 -24h6v6h-6z' fill='{$dark}' stroke='{$dark}' stroke-width='1.500'/>"
+                . "<path d='M-6 -57Q-19 -62 -17 -48M6 -57Q19 -62 17 -48M-22 -36V-14M-16 -36V-14' stroke='#8FB6C4' stroke-width='2' fill='none'/>" . $lit('M-3 -70h6v6h-6z');
         default:
             $trees = '';
             foreach ([[-112, 58], [-86, 74], [-62, 54], [64, 60], [90, 78], [114, 56]] as [$x, $t]) {
@@ -93,16 +96,20 @@ function works_picture(string $kind, int $far, string $key, string $body = '#4A4
         }
     }
     $crane = $tall + 26;
+    $lift = "<path d='M{$hut} 0V-{$crane}M" . ($hut + 14) . " 0V-{$crane}M" . ($hut - 90) . " -{$crane}H" . ($hut + 50) . 'M' . ($hut + 7) . ' -' . ($crane + 24) . 'L' . ($hut - 86) . " -{$crane}M" . ($hut + 7) . ' -' . ($crane + 24) . 'L' . ($hut + 46) . " -{$crane}M" . ($hut - 70) . " -{$crane}v44M{$hut} -20l14 -20l-14 -20l14 -20l-14 -20l14 -20l-14 -20' stroke='{$body}' stroke-width='3' fill='none'/><circle cx='" . ($hut + 7) . "' cy='-" . ($crane + 26) . "' r='3' fill='#E5484D'/>";
+    if ($half < 38) {                                      // a small job has a barrow and a man's coat on a post, not a crane
+        $lift = "<path d='M{$hut} -5l-4 -15h22l-4 15zM" . ($hut + 14) . " -16l14 -5' fill='{$body}' stroke='{$body}' stroke-width='2'/><circle cx='" . ($hut + 3) . "' cy='-4' r='4' fill='{$dark}' stroke='#8A6A3C' stroke-width='2'/>";
+    }
     return ($far > 0 ? "<clipPath id='w{$key}'><path d='M-" . ($half + 200) . " -{$up}H" . ($half + 200) . "V6H-" . ($half + 200) . "z'/></clipPath><g clip-path='url(#w{$key})'>{$shape}</g>" : "<path d='M-{$half} 0V-9H{$half}V0z' fill='{$dark}'/>")
-        . "<path d='{$poles}' stroke='#8A6A3C' stroke-width='1.800' fill='none' opacity='.85'/><path d='M{$hut} 0V-{$crane}M" . ($hut + 14) . " 0V-{$crane}M" . ($hut - 90) . " -{$crane}H" . ($hut + 50) . 'M' . ($hut + 7) . ' -' . ($crane + 24) . 'L' . ($hut - 86) . " -{$crane}M" . ($hut + 7) . ' -' . ($crane + 24) . 'L' . ($hut + 46) . " -{$crane}M" . ($hut - 70) . " -{$crane}v44M{$hut} -20l14 -20l-14 -20l14 -20l-14 -20l14 -20l-14 -20' stroke='{$body}' stroke-width='3' fill='none'/>"
-        . "<path d='M-" . ($half + 34) . ' 0v-18l13 -8l13 8V0z' . "' fill='#8A6A3C'/><path d='M-" . ($half + 25) . " -14h8v7h-8z' fill='{$lamp}'/><circle cx='" . ($hut + 7) . "' cy='-" . ($crane + 26) . "' r='3' fill='#E5484D'/>";
+        . "<path d='{$poles}' stroke='#8A6A3C' stroke-width='1.800' fill='none' opacity='.85'/>{$lift}"
+        . "<path d='M-" . ($half + 34) . ' 0v-18l13 -8l13 8V0z' . "' fill='#8A6A3C'/><path d='M-" . ($half + 25) . " -14h8v7h-8z' fill='{$lamp}'/>";
 }
 
 /** The works of a city, for its picture, from the word works_mark() makes: "bridge4-park2". Anything else is left out. */
 function works_skyline(string $mark, string $body, string $dark, string $lamp): string
 {
     $out = '';
-    foreach (array_slice(explode('-', $mark), 0, 4) as $i => $one) {
+    foreach (array_slice(explode('-', $mark), 0, 5) as $i => $one) {
         if (preg_match('/^([a-z]{4,8})([0-4])$/', $one, $m) && isset(MCC_WORKS_SHAPE[$m[1]])) {
             [, , $x, $size] = MCC_WORKS_SHAPE[$m[1]];
             $out .= "<g transform='translate({$x} 318) scale({$size})'>" . works_picture($m[1], (int)$m[2], "s{$i}", $body, $dark, $lamp) . '</g>';

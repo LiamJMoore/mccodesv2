@@ -236,6 +236,8 @@ def undoing(a, admin, admin2):
 
 def works(crowd, a, b, admin, admin2):
     print("Great works")
+    # a full city, where a work costs its full price and takes level 40 (up_ballot.py has the small one)
+    sql("SET sql_mode = ''; INSERT INTO users (username, login_name, user_level, level, signedup, laston) SELECT CONCAT('crowd', seq), CONCAT('crowd', seq), 1, 1, 1, UNIX_TIMESTAMP() FROM seq_1_to_100")
     user(level=85, money=100000000, location=1, jail=0, hospital=0)
     user(3, level=39, money=100000000, location=1, jail=0, hospital=0)
     start = {"do": "found", "kind": "statue", "as": "me", "builder": "firm"}

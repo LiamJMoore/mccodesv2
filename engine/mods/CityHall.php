@@ -8,7 +8,8 @@ declare(strict_types=1);
  * the city they are standing in. On Monday the poster with the most votes takes the office and its policy starts. The
  * Don may change the policy once (and is on record as having broken their word), sets the city's cut of street crime,
  * and spends the city fund on public works, which serve everyone standing in the city and never the Don alone.
- * If nobody stands, or nobody votes, a caretaker minds the office: no policy, no cut.
+ * The city's own characters stand too, and its crowds have a say in the count: HallCampaign.php. If nobody has anybody
+ * behind them, a caretaker minds the office: no policy, no cut.
  *
  * Money. The Hall is a sink, not an income: nobody can take cash out of a city fund. What it is worth to a player in $
  * a day is $0 at level 5, 20 and 50; what they get is a few percent on what they do anyway. The fund takes in a small
@@ -103,8 +104,8 @@ function hall_effects_html(array $does): string
 }
 
 /**
- * Every city as it stands now, in one query kept for the request: [city => ['name', 'min_level', 'don' (0 for a caretaker), 'don_name',
- * 'policy', 'tax', 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
+ * Every city as it stands now, in one query kept for the request: [city => ['name', 'min_level', 'don' (0 for a caretaker or a character), 'don_name',
+ * 'soul' (the character in the office, or ''), 'runs' (whoever it is, by name, or ''), 'policy', 'tax', 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
  */
 function hall_state(bool $fresh = false): array
 {
@@ -115,13 +116,14 @@ function hall_state(bool $fresh = false): array
     }
     $kept = [];
     foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`cityminlevel`, `t`.`userid`, `t`.`promise`, `t`.`policy`, `t`.`tax`, `t`.`tax_at`, `t`.`votes`, `t`.`turnout`, `t`.`ousted`, `u`.`username`,
-                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`,
+                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`backed`,
                               (SELECT GROUP_CONCAT(`w`.`work`) FROM `v4_hall_works` AS `w` WHERE `w`.`city` = `c`.`cityid` AND `w`.`until` > ?) AS `running`
                        FROM `cities` AS `c` LEFT JOIN `v4_hall_terms` AS `t` ON `t`.`city` = `c`.`cityid` AND `t`.`week` = ? LEFT JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid`
                        LEFT JOIN `v4_hall_fund` AS `f` ON `f`.`city` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', [time(), turf_week()]) as $r) {
         $sits = (int)$r['userid'] > 0 && (int)$r['ousted'] === 0 && $r['username'] !== null;
+        $soul = !$sits && (int)$r['ousted'] === 0 ? hall_folk((string)$r['soul']) : null;
         $kept[(int)$r['cityid']] = ['name' => (string)$r['cityname'], 'min_level' => (int)$r['cityminlevel'], 'don' => $sits ? (int)$r['userid'] : 0, 'don_name' => $sits ? (string)$r['username'] : '',
-            'policy' => $sits ? (string)$r['policy'] : 'steady', 'tax' => $sits ? (int)$r['tax'] : 0, 'fund' => (int)$r['balance'],
+            'soul' => $soul['id'] ?? '', 'runs' => $sits ? (string)$r['username'] : ($soul['name'] ?? ''), 'policy' => $sits || $soul ? (string)$r['policy'] : 'steady', 'tax' => $sits ? (int)$r['tax'] : 0, 'fund' => (int)$r['balance'],
             'works' => array_values(array_filter(explode(',', (string)$r['running']), fn ($w) => isset(MCC_HALL_WORKS[$w]))), 'term' => $r];
     }
     once('city_names', fn (): array => array_column($kept, 'name') ? array_combine(array_keys($kept), array_column($kept, 'name')) : []);      // city_name() need not ask again
@@ -250,6 +252,13 @@ function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
         progress_add($userid, 'votes_cast');
         return null;
     }
+    return hall_vote_no($userid, $week);
+}
+
+/** Why a vote was not counted. */
+function hall_vote_no(int $userid, string $week): string
+{
+    global $db;
     if ($db->value('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `voter` = ?', [$week, $userid]) !== null) {
         return 'You have used your vote this week.';
     }
@@ -386,13 +395,15 @@ function hall_recall(int $userid, int $city): array
     $why = 'There is no Don here to throw out.';
     $out = false;
     $don = 0;
-    $ok = $db->attempt(function () use ($db, $userid, $city, &$why, &$out, &$don) {
+    $soul = '';
+    $ok = $db->attempt(function () use ($db, $userid, $city, &$why, &$out, &$don, &$soul) {
         $week = turf_week();
-        $t = $db->row('SELECT `userid`, `votes` FROM `v4_hall_terms` WHERE `city` = ? AND `week` = ? AND `userid` > 0 AND `ousted` = 0 FOR UPDATE', [$city, $week]);
+        $t = $db->row("SELECT `userid`, `votes`, `soul` FROM `v4_hall_terms` WHERE `city` = ? AND `week` = ? AND (`userid` > 0 OR `soul` <> '') AND `ousted` = 0 FOR UPDATE", [$city, $week]);
         if ($t === null) {
             return false;
         }
         $don = (int)$t['userid'];
+        $soul = $don > 0 ? '' : (string)$t['soul'];
         $me = $db->row('SELECT `level`, `signedup`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
         $why = $don === $userid ? 'You cannot sign against yourself.' : ((int)$me['location'] !== $city ? 'You have to be in the city to sign.' : hall_vote_bar($me));
         if ($why !== null) {
@@ -407,7 +418,9 @@ function hall_recall(int $userid, int $city): array
         }
         return true;
     });
-    if ($out) {
+    if ($out && $soul !== '') {
+        wire_post('event', 0, (hall_folk($soul)['name'] ?? 'The Don') . ' has been thrown out of City Hall in ' . city_name($city) . ', by petition', $city);
+    } elseif ($out) {
         event_add($don, 'The people of ' . e(city_name($city)) . " have had enough. You are no longer their Don. <a href='cityhall.php?city={$city}'>City Hall</a>");
         wire_post('event', $don, 'was thrown out of City Hall in ' . city_name($city), $city);
     }
@@ -437,9 +450,9 @@ function hall_settle(?int $now = null): int
     if ($last === $week) {
         return 0;
     }
-    $elected = [];
-    $done = $db->attempt(function () use ($db, $week, $last, $now, &$elected, &$set) {
-        $elected = [];
+    $elected = $folk = [];
+    $done = $db->attempt(function () use ($db, $week, $last, $now, &$elected, &$folk, &$set) {
+        $elected = $folk = [];
         if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_week' AND `conf_value` = ?", [$week, $last]) !== 1) {
             return false;
         }
@@ -470,7 +483,11 @@ function hall_settle(?int $now = null): int
             wallet_give((int)$c['userid'], 'money', (int)$c['deposit']);
             event_add((int)$c['userid'], 'The election you stood in never got counted. Your deposit of ' . money_formatter((int)$c['deposit']) . ' is back in your pocket.');
         }
-        foreach ($by_city as $city => $posters) {
+        if (hall_is_new($week)) {
+            $folk = hall_settle_new($week, $by_city, $elected, $now);
+            $by_city = [];
+        }
+        foreach ($by_city as $city => $posters) {                 // an election that was begun before the city's own people could stand
             $turnout = array_sum(array_map(intval(...), array_column($posters, 'votes')));
             foreach ($posters as $i => $c) {
                 $votes = (int)$c['votes'];
@@ -496,7 +513,7 @@ function hall_settle(?int $now = null): int
         $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_dons'", [$set['engine_hall_dons']]);
         // old ballots are of no use once counted; the terms are the record and are kept
         $old = turf_week($now - 28 * 86400);
-        foreach (['votes', 'recall', 'gifts', 'candidates'] as $t) {
+        foreach (['votes', 'recall', 'gifts', 'candidates', 'favour'] as $t) {
             $db->exec("DELETE FROM `v4_hall_{$t}` WHERE `week` < ?", [$old]);
         }
         $db->exec('DELETE FROM `v4_hall_works` WHERE `until` < ?', [$now - 28 * 86400]);
@@ -508,7 +525,72 @@ function hall_settle(?int $now = null): int
     foreach ($elected as [$who, $city, $name, $votes, $policy]) {
         wire_post('event', $who, "is the new Don of {$name}, on {$votes} " . ($votes === 1 ? 'vote' : 'votes') . ". The policy: {$policy}", $city);
     }
+    if ($folk) {
+        wire_post('event', 0, 'The count is in. The city\'s own people have City Hall in ' . count($folk) . (count($folk) === 1 ? ' city' : ' cities') . ': ' . implode(', ', array_map(fn (int $c, string $who): string => $who . ' in ' . city_name($c), array_keys(array_slice($folk, 0, 4, true)), array_slice($folk, 0, 4)))
+            . (count($folk) > 4 ? ' and others' : ''));
+    }
     return count($elected);
+}
+
+/**
+ * The count in every city under the rules of HallCampaign.php, inside the changeover. $by_city has the players' posters with their votes. Adds the players who won to
+ * $elected and returns [city => name] of the characters who did.
+ */
+function hall_settle_new(string $week, array $by_city, array &$elected, int $now): array
+{
+    global $db;
+    $votes = hall_folk_votes($week);
+    $favour = hall_favours($week);
+    $funds = array_column($db->all('SELECT `city`, `balance` FROM `v4_hall_fund`'), 'balance', 'city');
+    $folk = [];
+    foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityid`') as $row) {
+        $city = (int)$row['cityid'];
+        $posters = $by_city[$city] ?? [];
+        usort($posters, fn (array $a, array $b): int => [(int)$a['at'], (int)$a['userid']] <=> [(int)$b['at'], (int)$b['userid']]);
+        $race = hall_count($city, $week, $posters, $votes[$city] ?? [], $favour[$city] ?? [], 7);
+        $won = $race['won'];
+        if ($won !== null) {
+            $db->run('INSERT IGNORE INTO `v4_hall_terms` (`city`, `week`, `userid`, `soul`, `promise`, `policy`, `votes`, `turnout`, `score`, `outof`, `backed`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$city, $week, (int)$won['userid'], $won['soul'], $won['policy'], $won['policy'], $won['votes'], $race['voters'], $won['score'], $race['total'], implode(',', $won['crowds'])]);
+        }
+        if ($won !== null && $won['soul'] !== '') {
+            $folk[$city] = $won['username'];
+            $work = hall_folk($won['soul'])['signs'];
+            $w = MCC_HALL_WORKS[$work];
+            // the one public work they sign for, if the fund has it
+            if ((int)($funds[$city] ?? 0) >= $w['cost'] && $db->exec('UPDATE `v4_hall_fund` SET `balance` = `balance` - ?, `spent` = `spent` + ?, `works` = `works` + 1 WHERE `city` = ? AND `balance` >= ?', [$w['cost'], $w['cost'], $city, $w['cost']]) === 1) {
+                $db->insert('v4_hall_works', ['city' => $city, 'work' => $work, 'userid' => 0, 'cost' => $w['cost'], 'at' => $now, 'until' => $now + $w['hours'] * 3600]);
+            }
+        }
+        foreach ($race['posters'] as $c) {
+            if ($c['soul'] !== '') {
+                continue;
+            }
+            $id = (int)$c['userid'];
+            $in = $won !== null && $won['key'] === $c['key'];
+            $back = $c['score'] > 0 && $c['score'] * 100 >= $race['total'] * MCC_HALL_KEEP_PERCENT;
+            if ($in) {
+                $elected[] = [$id, $city, (string)$row['cityname'], $c['votes'], MCC_HALL_POLICIES[$c['policy']]['name']];
+            }
+            if ($back) {
+                wallet_give($id, 'money', (int)$c['deposit']);
+            } else {
+                $db->exec('UPDATE `v4_hall_fund` SET `balance` = `balance` + ? WHERE `city` = ?', [(int)$c['deposit'], $city]);
+            }
+            $said = "{$c['score']} of {$race['total']} at the count in " . e((string)$row['cityname']) . ', from ' . hall_backers($c['votes'], count($c['crowds']));
+            event_add($id, ($in ? "You won. {$said}: you are Don for the week. <a href='cityhall.php?city={$city}'>Your desk is waiting</a>."
+                : "You lost. {$said}. " . ($won !== null ? e($won['username']) . " has the office, with {$won['score']}." : 'Nobody had two people behind them, so the caretaker keeps the keys.'))
+                . ($back ? ' Your deposit is back in your pocket.' : ' Your deposit went to the city fund.'));
+        }
+    }
+    return $folk;
+}
+
+/** "2 voters and 3 crowds" */
+function hall_backers(int $votes, int $crowds): string
+{
+    $n = array_filter([$votes > 0 ? $votes . ($votes === 1 ? ' voter' : ' voters') : '', $crowds > 0 ? $crowds . ($crowds === 1 ? ' crowd' : ' crowds') : '']);
+    return $n ? implode(' and ', $n) : 'nobody at all';
 }
 
 /** Runs as each page draws its skyline. Settings are already loaded, so on every day but Monday it is one comparison. */
@@ -522,7 +604,7 @@ function hall_tick(array $ir): string
     return '';
 }
 
-/** Under the skyline, when nothing louder is going on: who runs this city, and how. No query in a city without a Don. */
+/** Under the skyline, when nothing louder is going on: who runs this city, and how. No query in a city without a Don; nothing about a character, who is there every week and would keep other news out. */
 function hall_scene(array $ir): string
 {
     global $set;
@@ -538,12 +620,13 @@ array_unshift($GLOBALS['mcc_scene_notes'], 'hall_tick');       // first, and it 
 $GLOBALS['mcc_scene_notes'][] = 'hall_scene';
 bonus_provide('hall_bonus', 'City Hall', 'cityhall.php');
 progress_listen('hall_progress');
+require_once __DIR__ . '/HallCampaign.php';
 
 /**
  * The building, drawn from the city's number: its own width, columns, roof, clock and stone. $don hangs from the
  * balcony; the crowd on the steps is the number who have voted; lamps are lit while the city pays for them.
  */
-function hall_building(int $city, int $don, int $votes, bool $lamps, ?int $now = null): string
+function hall_building(int $city, int $don, int $votes, bool $lamps, ?int $now = null, string $soul = ''): string
 {
     $now ??= time();
     $r = art_random($city * 389 + 71);
@@ -602,8 +685,8 @@ function hall_building(int $city, int $don, int $votes, bool $lamps, ?int $now =
     }
     $o .= "<path d='M450 {$flag}V" . ($roof === 3 ? 124 : $flag + 6) . "' stroke='{$dark}' stroke-width='3'/>";
     // the Don, hung from the front, or an empty hook
-    if ($don > 0) {
-        $o .= "<path d='M414 196h72v96l-36 -14l-36 14z' fill='#7E2420'/><path d='M414 196h72v5h-72z' fill='#D9A93A'/>" . str_replace('<svg ', "<svg x='424' y='206' width='52' height='52' ", art_face($don))
+    if ($don > 0 || $soul !== '') {
+        $o .= "<path d='M414 196h72v96l-36 -14l-36 14z' fill='#7E2420'/><path d='M414 196h72v5h-72z' fill='#D9A93A'/>" . str_replace('<svg ', "<svg x='424' y='206' " . ($don > 0 ? "width='52' height='52' " : ''), $don > 0 ? art_face($don) : souls_face($soul, 52))
             . "<path d='M424 206h52v52h-52z' fill='none' stroke='#D9A93A' stroke-width='3'/>";
     }
     // steps, street, lamps
