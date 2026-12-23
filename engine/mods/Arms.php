@@ -702,7 +702,7 @@ function arms_wear_it(int $userid, int $id, string $slot): ?string
         if (($big = family_too_big($userid, $p)) !== null) {
             return $big;
         }
-        if ($p['place'] !== 'bag') {                       // from the other hand
+        if (in_array($p['place'], MCC_ARMS_SLOTS, true)) {                       // from the other hand
             $db->exec("UPDATE `users` SET `{$p['place']}` = 0 WHERE `userid` = ?", [$userid]);
         }
         $old = (int)$db->value("SELECT `{$slot}` FROM `users` WHERE `userid` = ?", [$userid]);
@@ -848,6 +848,9 @@ function arms_name(int $userid, int $id, string $name): ?string
     if (text_length($name) > MCC_ARMS_NAME) {
         return 'A name is up to ' . MCC_ARMS_NAME . ' characters. It has to fit on the brass.';
     }
+    if (strlen($name) > 160) {                    // what the column holds: an emoji takes nine of it
+        return 'That many emoji and accents will not fit on the brass. Use fewer.';
+    }
     return arms_do($userid, function () use ($userid, $id, $name): ?string {
         global $db;
         $p = arms_get($userid, $id, true, true);
@@ -963,7 +966,7 @@ function arms_down(int $userid, int $id): ?string
         if ($p === null || $p['place'] === 'bag') {
             return $p === null ? 'It is not there.' : 'It is in your bag already.';
         }
-        if ($p['place'] !== 'wall') {
+        if (in_array($p['place'], MCC_ARMS_SLOTS, true)) {                      // not off the wall, nor out of the pocket: staff can make a weapon of a keepsake
             $db->exec("UPDATE `users` SET `{$p['place']}` = 0 WHERE `userid` = ?", [$userid]);
         }
         $db->exec("UPDATE `v4_arms` SET `place` = 'bag', `spot` = 0, " . arms_age_sql('bag') . ' WHERE `id` = ?', [$id]);

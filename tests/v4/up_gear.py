@@ -157,6 +157,9 @@ def marking(s, s2, more, boss):
     check("x" * 61 not in s.get(f"/iteminfo.php?piece={p}")[2] and cash() == 100000 - price, "sixty letters and no more")
     do(s, p, "engrave", text=dirty)
     check(cash() == 100000 - price, "the same words again cost nothing")
+    no = [do(s, p, "engrave", text="&#128512;" * 40), do(s, p, "name", name="&#128512;" * 20)]
+    r = sql(f"SELECT engraved, name FROM v4_arms WHERE id = {p}")[0]
+    check("Neil" in r[0] and not r[1] and cash() == 100000 - price and all("will not fit" in x for x in no), "more emoji than there is room to keep are refused, not cut in half and paid for", (r, cash()))
     s2.get(f"/iteminfo.php?piece={p}&do=engrave", {"do": "engrave", "text": "mine now", "verf": token(s2, f"/iteminfo.php?piece={made(3, TOOTH)}")})
     check("Neil" in one(f"SELECT engraved FROM v4_arms WHERE id = {p}"), "nobody engraves what is not theirs")
     t = [token(x, f"/iteminfo.php?piece={p}") for x in more]
@@ -340,6 +343,21 @@ def remarks(srv, s):
     sql("DELETE FROM v4_arms; DELETE FROM v4_arms_log")
 
 
+def deleted(boss):
+    """what happens to kept things when staff change or delete what they are"""
+    a, b = made(2, TOOTH, "pocket"), made(2, TOOTH)
+    keep = made(2, LIGHTER)
+    sql(f"INSERT INTO v4_arms_log (piece, at, what, who, whom) VALUES ({a}, 5, 'kept', 2, 0), ({keep}, 5, 'kept', 2, 0); UPDATE items SET weapon = 3 WHERE itmid = {TOOTH}")
+    out = php(f"echo json_encode([arms_down(2, {a}), arms_wear_it(2, {a}, 'equip_primary'), arms_down(2, {a})]);")
+    check(out == [None, None, None] and one(f"SELECT place FROM v4_arms WHERE id = {a}") == "bag" and one("SELECT equip_primary FROM users WHERE userid = 2") == "0", "a keepsake that staff made a weapon of comes out of the pocket and can be worn", out)
+    page = f"/staff_items.php?action=killitem&ID={TOOTH}"
+    html = boss.get(page)[2]
+    check("2 that people have kept" in html, "staff are told how many are kept before they delete a thing", words(html)[-600:])
+    boss.get(page, {"verf": token(boss, page)})
+    check(num(f"SELECT COUNT(*) FROM items WHERE itmid = {TOOTH}") == 0 and num("SELECT COUNT(*) FROM v4_arms WHERE owner = 2") == 1 and num("SELECT COUNT(*) FROM v4_arms_log") == 1, "a deleted thing leaves no papers behind to take up room that nobody can see, and the others stay", sql("SELECT id, item, place FROM v4_arms"))
+    sql("DELETE FROM v4_arms; DELETE FROM v4_arms_log")
+
+
 def upgraded():
     """a database from before: the columns, the table and the keys are not there, pieces and their log are"""
     p = made(2, BAT, "equip_primary")
@@ -374,6 +392,7 @@ def main():
         passing(s, s2, many)
         clothes(s, many)
         remarks(srv, s)
+        deleted(boss)
         upgraded()
         log = open(os.path.join(ROOT, ".smoke-server.log"), errors="replace").read()
         bad = [x for x in log.splitlines() if re.search(r"PHP (Warning|Notice|Fatal|Deprecated)", x)]

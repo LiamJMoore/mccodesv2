@@ -328,6 +328,9 @@ function look_keep(int $userid, int $n, string $name): ?string
     if (text_length($name) > 24) {
         return 'A name of 24 letters at most. It is only a hanger.';
     }
+    if (strlen($name) > 160) {                    // what the column holds: an emoji takes nine of it
+        return 'That many emoji and accents will not fit on a hanger. Use fewer.';
+    }
     if (!look_made($userid)) {
         return 'Make a face first.';
     }
