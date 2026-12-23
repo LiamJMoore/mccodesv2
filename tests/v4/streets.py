@@ -79,8 +79,8 @@ def crimes(srv, s):
         s.get(path, post)
     check(user("money, brave") == [0, 50], "links, posts to the old page, and posts with no token or a made-up one commit nothing")
     s.get("/criminal.php")
-    (_, _, body), tk = s.form("/criminal.php", {"c": "1"})
-    check(stage(body) == ("win", "It came off") and "You lift the cushions.  You find 80 dollars." in body and 'data-live="money">$80<' in body and "<em>49/50</em>" in body and user("money, crystals, exp, crimexp, brave") == [80, 1, 10, 2, 49],
+    (_, _, body), tk = s.form("/criminal.php", {"c": "1"})          # a jackpot is a find, which one clean job in two hundred turns up
+    check(stage(body) in (("win", "It came off"), ("jackpot", "It came off")) and "You lift the cushions.  You find 80 dollars." in body and 'data-live="money">$80<' in body and "<em>49/50</em>" in body and user("money, crystals, exp, crimexp, brave") == [80, 1, 10, 2, 49],
           "a crime plays out in place in staff's own words, and the menu shows the new money and brave", stage(body))
     s.get("/criminal.php", {"c": "1", "verf": tk[0]})
     check(user("brave") == [49], "the same token does not work twice")
