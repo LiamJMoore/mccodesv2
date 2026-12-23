@@ -35,7 +35,7 @@ if (!$board) {
     $h->endpage();
     exit;
 }
-echo "<div class='beat'><div class='jobs'>";
+echo pace_line($ir) . "<div class='beat'><div class='jobs'>";
 // with many kinds, only the ones worth this player's brave start open: the two hardest they could try with a full bar
 $within = array_filter($board, fn ($g) => min(array_map(fn ($c) => (int)$c['crimeBRAVE'], $g['crimes']) ?: [0]) <= (int)$ir['maxbrave']);
 uasort($within, fn ($a, $b) => min(array_column($b['crimes'], 'crimeBRAVE') ?: [0]) <=> min(array_column($a['crimes'], 'crimeBRAVE') ?: [0]));
@@ -78,7 +78,7 @@ foreach ($board as $i => $g) {
             (int)$c['crimeSUCCESSMUNY'] > 0 ? '<strong>' . money_formatter((int)round((int)$c['crimeSUCCESSMUNY'] * (100 + $extra['pay']) / 100)) . '</strong>' : '',
             (int)$c['crimeSUCCESSCRYS'] > 0 ? number_format((int)$c['crimeSUCCESSCRYS']) . ((int)$c['crimeSUCCESSCRYS'] === 1 ? ' crystal' : ' crystals') : '',
             $c['itmname'] !== null ? e($c['itmname']) : '',
-            (int)((int)$c['crimeSUCCESSMUNY'] / 8) > 0 ? number_format((int)round((int)((int)$c['crimeSUCCESSMUNY'] / 8) * (100 + $bonus['exp']) / 100)) . ' EXP' : '']);
+            (int)((int)$c['crimeSUCCESSMUNY'] / 8) > 0 ? number_format((int)pace_apply((int)round((int)((int)$c['crimeSUCCESSMUNY'] / 8) * (100 + $bonus['exp']) / 100), (int)$userid)) . ' EXP' : '']);
         $short = $jail > 0 ? 'In jail' : ($shut !== '' ? $shut : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : ''));
         echo "<div class='dial' style='--v:{$chance}'><span>{$chance}<i>%</i></span><small>" . ($about !== '' ? 'about' : 'chance') . "</small></div>
 <div class='crime-what'><b>" . e($c['crimeNAME']) . "</b><p class='pays'>" . ($pays ? implode(', ', $pays) : 'Pays nothing') . "</p>

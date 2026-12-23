@@ -41,5 +41,6 @@ function bonus_apply(int|float $amount, int $userid, string $kind): int|float
 {
     $p = bonus_percent($userid, $kind);
     $r = in_array($kind, ['jail_time', 'hospital_time'], true) ? $amount * (100 - $p) / 100 : $amount * (100 + $p) / 100;
-    return is_int($amount) ? (int)round($r) : $r;
+    $r = is_int($amount) ? (int)round($r) : $r;
+    return $kind === 'exp_gain' && function_exists('pace_apply') ? pace_apply($r, $userid) : $r;       // and what a day can teach (engine/mods/Pace.php)
 }

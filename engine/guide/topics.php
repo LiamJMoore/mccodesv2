@@ -28,6 +28,7 @@ return [
         'facts' => ['Energy back in' => 'about an hour', 'Brave back in' => 'under an hour', 'Will, each five minutes' => '10 points'], 'go' => ['gym.php' => 'Gym', 'criminal.php' => 'Crimes', 'estate.php' => 'Houses']],
     'levels' => ['group' => 'Start here', 'title' => 'Levels and skills', 'icon' => 'star',
         'text' => ['Crimes and fights give experience. Enough of it and you go up a level on the spot.',
+            'A day can only teach so much. The first part of it counts in full; after a long day each thing you do counts for less experience, until midnight. Money, stats and skills never slow down.',
             'Each level adds to your energy, brave and health, opens better crimes and more cities, and gives you one skill point. Points go into three lines: Shadow for crime, Muscle for fighting, Money for everything you sell.',
             'Changed your mind? The first time you take your points back is free.'],
         'facts' => ['Each level' => '+2 energy, +2 brave, +50 health, 1 skill point'], 'go' => ['skills.php' => 'Skills']],

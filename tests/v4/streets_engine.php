@@ -47,6 +47,7 @@ $sum = 0;
 $minutes = [];
 for ($i = 0; $i < 300; $i++) {
     $db->exec('DELETE FROM `v4_crime_mastery`');
+    $db->exec('UPDATE `users` SET `exp` = 0, `pace_seen` = 0, `pace_had` = 0 WHERE `userid` = 3');      // a fresh day each time: Pace.php has its own set
     $r = crime_commit(3, 900);
     $tally[$r['result']]++;
     $sum += $r['money'];
