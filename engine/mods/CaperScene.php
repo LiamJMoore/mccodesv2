@@ -206,6 +206,7 @@ function caper_choose(int $userid, int $seq, string $key): array
         $jailed = 0;
         $text = '';
         $hp = 0;
+        $slip = '';
         if ($key === 'leave') {
             if ($job['step'] === 0) {
                 $row['job'] = null;
@@ -257,6 +258,7 @@ function caper_choose(int $userid, int $seq, string $key): array
             if ($ok) {
                 $job['pot'] += $way['pay'];
             } elseif ($luck <= 2) {
+                $slip = $way['risk'];
                 if ($way['risk'] === 'drop') {
                     $job['pot'] = max(10, $job['pot'] - ($level >= 10 ? (int)round(MCC_SCENE_DROP * 0.6) : MCC_SCENE_DROP));
                 } elseif ($way['risk'] === 'seen') {
@@ -276,7 +278,7 @@ function caper_choose(int $userid, int $seq, string $key): array
                     $job['said'] = '';
                     $row['job'] = $job;
                     caper_save($userid, $row);
-                    return ['on' => true, 'ok' => $ok, 'text' => $text, 'risk' => $ok ? '' : $way['risk'], 'hurt' => $hp];
+                    return ['on' => true, 'ok' => $ok, 'text' => $text, 'risk' => $slip, 'hurt' => $hp];
                 }
                 $end = 'win';
             }
@@ -285,7 +287,7 @@ function caper_choose(int $userid, int $seq, string $key): array
         // it is over
         $share = $end === 'win' || $end === 'leave' ? caper_hand($job) : 0;
         $clean = $end === 'win';
-        $out = ['end' => $end, 'text' => $text, 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'hurt' => $job['hurt'], 'seen' => $job['seen'], 'rank_up' => 0, 'share' => $share];
+        $out = ['end' => $end, 'text' => $text, 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'hurt' => $job['hurt'], 'seen' => $job['seen'], 'risk' => $slip, 'rank_up' => 0, 'share' => $share];
         $streak = crime_streak($userid);
         $done ??= (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $job['crime']], 0);
         if ($share > 0) {
@@ -324,16 +326,17 @@ function caper_said(array $r, int $level = 0): string
     }
     $c = $r['crime'] ?? [];
     $line = e($r['text']);
+    $slip = $r['risk'] ?? '';
     if (isset($r['on'])) {
-        $cost = ['drop' => 'You have dropped some of it.', 'seen' => 'Somebody has seen your face. It gets harder from here.', 'hurt' => 'That hurt. It gets harder from here.'][$r['risk'] ?? ''] ?? '';
+        $cost = ['drop' => 'You have dropped some of it.', 'seen' => 'Somebody has seen your face. It gets harder from here.', 'hurt' => 'That hurt. It gets harder from here.'][$slip] ?? '';
         return play_outcome($r['ok'] ? 'win' : 'lose', $r['title'] ?? ($r['ok'] ? 'So far, so good' : 'It costs you, but you are still in it'), $line . ($cost !== '' ? " <b>{$cost}</b>" : ''), ['hp' => -($r['hurt'] ?? 0)]);
     }
     $more = ($level > 0 ? " <b>You are now level {$level}.</b>" : '') . (isset($r['learned']) ? caper_after($r['learned']) : '');
     $gains = ['money' => $r['money'] ?? 0, 'crystals' => $r['crystals'] ?? 0, 'exp' => $r['exp'] ?? 0, 'item' => $r['item'] ?? ''];
     return match ($r['end']) {
         'off' => play_outcome('info', 'Another night', $line),
-        'win' => play_outcome($r['rank_up'] > 0 || $r['learned']['find'] !== '' ? 'jackpot' : 'win', $r['rank_up'] > 0 ? 'Done properly, and you are now ' . crime_rank_a($r['rank_up']) : 'Done properly',
-            "{$line} " . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . $more, $gains),
+        'win' => play_outcome($r['rank_up'] > 0 || $r['learned']['find'] !== '' ? 'jackpot' : 'win', $r['rank_up'] > 0 ? 'Done properly, and you are now ' . crime_rank_a($r['rank_up']) : ($slip === '' ? 'Done properly' : 'Done, but not cleanly'),
+            $line . (['drop' => ' <b>You drop some of it on the way out.</b>', 'seen' => ' <b>And somebody saw your face.</b>', 'hurt' => ' <b>That hurt.</b>'][$slip] ?? '') . ' ' . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . $more, $gains),
         'leave' => play_outcome('win', 'You know when to leave', "Out the way you came, with {$r['share']}% of what there was. Nobody has ever been arrested for the rest." . $more, $gains),
         'jail' => play_outcome('lose', 'Caught', "{$line} {$c['crimeJTEXT']}" . $more, ['jail' => $r['jail']]),
         default => play_outcome('lose', 'You run', "{$line} You leave with nothing but your hat. {$c['crimeFTEXT']}" . $more),

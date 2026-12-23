@@ -119,7 +119,7 @@ def jobs(srv, s):
                 break
         h = re.search(r"data-outcome='\w+'.*?<h4>(.*?)</h4>", b, re.S)
         if h:
-            title = h.group(1).split(",")[0]
+            title = h.group(1).split(",")[0].replace("Done", "Done properly") if h.group(1).startswith("Done, but") else h.group(1).split(",")[0]
             if title in ("Done properly", "You know when to leave") and title not in ends:
                 money = int(one("SELECT money FROM users WHERE userid = 2"))
                 check(money > 0 and f"{money:,}" in b, f"{title.lower()}: the money is what the card says", (money, h.group(0)))
