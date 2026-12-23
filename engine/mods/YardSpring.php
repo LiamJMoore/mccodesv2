@@ -96,12 +96,13 @@ function spring_row(int $id, bool $lock = false): ?array
     return $r;
 }
 
-/** Everybody in on it, and asked: userid => ['part', 'next_at', 'errands', 'username', 'level', 'jail', 'hospital']. */
-function spring_crew(int $id): array
+/** $lock reads them as they are now, not as they were when the transaction began to wait for its turn.
+ * Everybody in on it, and asked: userid => ['part', 'next_at', 'errands', 'username', 'level', 'jail', 'hospital']. */
+function spring_crew(int $id, bool $lock = false): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `c`.*, `u`.`username`, `u`.`level`, `u`.`jail`, `u`.`hospital` FROM `v4_spring_crew` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`spring` = ? ORDER BY `c`.`userid`', [$id]) as $r) {
+    foreach ($db->all('SELECT `c`.*, `u`.`username`, `u`.`level`, `u`.`jail`, `u`.`hospital` FROM `v4_spring_crew` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`spring` = ? ORDER BY `c`.`userid`' . ($lock ? ' FOR UPDATE' : ''), [$id]) as $r) {
         $out[(int)$r['userid']] = ['part' => (string)$r['part'], 'username' => (string)$r['username']] + array_map('intval', $r);
     }
     return $out;
@@ -164,7 +165,7 @@ function spring_do(int $userid, int $id, callable $work): string
             $no = 'There is no such plan.';
             return false;
         }
-        $said = $work($s, spring_crew($id), $after);
+        $said = $work($s, spring_crew($id, true), $after);
         if (!str_starts_with($said, '<section')) {
             $no = $said;
             return false;

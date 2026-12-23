@@ -39,7 +39,7 @@
 .rec{margin-top:28px}
 @media (max-width:760px){
   .in-two{grid-template-columns:minmax(0,1fr)}
-  .in-facts{gap:8px 24px}.pips{margin-left:7px}.pips i{width:5px}
+  .in-facts{gap:8px 15px}.pips{margin-left:7px}.pips i{width:5px}
   .in-scene{margin-inline:-6px;width:calc(100% + 12px)}
   .night li{max-width:none}
   .page .goods td:nth-child(2){font-size:17px}.page .goods td:last-child{width:74px}
@@ -130,7 +130,7 @@
 .inside .job{display:block}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
 .pick label{position:relative;display:block;cursor:pointer}.pick input{position:absolute;opacity:0}.pick label>span{display:block;height:100%;padding:12px 14px;border:2px solid var(--line);border-radius:var(--r);color:var(--mute);font-size:15px}
 .pick b{display:block;color:var(--ink);font-size:17px}.pick input:checked+span{border-color:var(--acc);background:var(--card2)}.pick em{float:right;margin-top:-24px;font:900 19px var(--disp);color:var(--acc3)}.pick u{color:#E79A8E;text-decoration:none}
-.two{display:flex;flex-wrap:wrap;gap:10px 22px}.two select{max-width:100%}
+.two{display:flex;flex-wrap:wrap;gap:10px 22px}.two label{min-width:0;max-width:100%}.two select{max-width:100%}
 .who-on,.for{display:flex;align-items:center;gap:14px;font-size:17px}.for img{border-radius:6px}.mind{margin-top:22px}
 .pick-one{display:flex;flex-wrap:wrap;gap:8px 26px}.pick-one li{display:flex;align-items:center;gap:10px}.pick-one a{padding:10px 0}.pick-one img{border-radius:6px}
 @media (max-width:760px){

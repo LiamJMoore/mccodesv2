@@ -40,7 +40,12 @@ if ($in) {
     }
     echo '</nav>';
 }
-echo $tab === 'gate' ? '' : $said, $in && $tab !== 'wall' ? '' : inside_scene($p);
+if (!$in && $tab === 'gate') {                                     // somebody at the hatch, who did not come to look at their own record
+    echo yard_gate_html($ir, $to, $said) . "<p class='row'><a class='btn ghost' href='inside.php'>Your record</a><a class='btn ghost' href='jail.php'>See who is in the cells</a></p></div>";
+    $h->endpage();
+    exit;
+}
+echo $said, $in && $tab !== 'wall' ? '' : inside_scene($p);
 
 if ($in) {
     $pips = '';
@@ -121,7 +126,7 @@ if (!$in) {
     if ($y['sentence'] > 0) {
         echo "<section class='rec'><h4>Your cell</h4>" . yard_cell_html($p, $y, false) . '</section>';
     }
-    echo yard_gate_html($ir, $to, $tab === 'gate' ? $said : '') . "<p class='row'><a class='btn ghost' href='breakout.php'>Get somebody out for good</a><a class='btn ghost' href='jail.php'>See who is in the cells</a></p>";
+    echo yard_gate_html($ir, 0, '') . "<p class='row'><a class='btn ghost' href='breakout.php'>Get somebody out for good</a><a class='btn ghost' href='jail.php'>See who is in the cells</a></p>";
 }
 echo '</div>';
 $h->endpage();

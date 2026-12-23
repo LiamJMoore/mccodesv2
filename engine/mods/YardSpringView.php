@@ -99,7 +99,7 @@ function spring_crew_html(array $s, array $crew): string
         $has = array_filter($crew, fn (array $c): bool => $c['part'] === $k);
         if ($has) {
             $id = array_key_first($has);
-            $rows .= '<li>' . art_face_img($id, 52) . "<div><b><a href='viewuser.php?u={$id}'>" . e($has[$id]['username']) . "</a></b><small>{$name}" . ($has[$id]['jail'] > 0 ? ', and in there now' : '') . '</small></div></li>';
+            $rows .= '<li>' . art_face_img($id, 52) . "<div><b><a href='viewuser.php?u={$id}'>" . e($has[$id]['username']) . "</a></b><small>{$name}" . ($has[$id]['jail'] > 0 && $s['state'] !== 'done' ? ', and in there now' : '') . '</small></div></li>';
         } elseif (in_array($k, $hired, true)) {
             $rows .= "<li class='hand'><i aria-hidden='true'>?</i><div><b>{$hand}</b><small>{$name}. " . ($s['state'] === 'plan' ? 'Hired, unless somebody takes it.' : 'Hired.') . "</small></div></li>";
         }
