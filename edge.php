@@ -28,7 +28,7 @@ foreach ($kinds as $group => $list) {
         if ($parts) {
             $html .= '<ul>';
             foreach ($parts as [$from, $page, $n]) {
-                $html .= '<li' . ($n < 0 ? " class='bad'" : '') . '><b>' . $sign($n) . '</b> ' . ($page !== '' && is_file($page) ? "<a href='{$page}'>" . e($from) . '</a>' : e($from)) . '</li>';
+                $html .= '<li' . ($n < 0 ? " class='bad'" : '') . '><b>' . $sign($n) . '</b> ' . ($page !== '' && is_file(strtok($page, '?')) ? "<a href='{$page}'>" . e($from) . '</a>' : e($from)) . '</li>';
             }
             $html .= '</ul>' . ($all > $cap ? "<small>It would be {$all}, but {$cap} is the most anybody can have.</small>" : '');
         }

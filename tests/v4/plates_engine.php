@@ -80,8 +80,9 @@ school_mark(2);
 check(school_bonus(2, 'exp_gain') === 3 && (int)$db->value('SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2') === $told, 'a course added later takes nothing away, and it is said once');
 
 // ---- where a bonus comes from
-$nameless = array_filter($GLOBALS['mcc_bonus_from'], fn (array $f): bool => $f[0] === 'Something else' || ($f[1] !== '' && !is_file($f[1])));
+$nameless = array_filter($GLOBALS['mcc_bonus_from'], fn (array $f): bool => $f[0] === 'Something else' || ($f[1] !== '' && !is_file(strtok($f[1], '?'))));
 check(count($GLOBALS['mcc_bonus_from']) === count($GLOBALS['mcc_bonus_providers']) && !$nameless, 'everything that gives a bonus has a name, and its page is there', $nameless);
+check(!str_contains((string)file_get_contents('edge.php'), 'is_file($page)'), 'a door to a tab of a page is still a door on the page of bonuses');
 $GLOBALS['mcc_bonus_providers'] = $GLOBALS['mcc_bonus_from'] = [];
 bonus_provide(fn (int $u, string $k): int => 2, 'Small', 'gym.php');
 bonus_provide(fn (int $u, string $k): int => 0, 'None');
