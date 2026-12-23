@@ -115,6 +115,8 @@ const MCC_DEEDS = [
     'hushed' => ['say' => 'Paying people to forget', 'most' => 2, 'who' => ['old' => 0.5, 'law' => 0.3, 'press' => -0.8]],
     'conned' => ['say' => 'Long cons', 'most' => 1, 'who' => ['money' => -1.5, 'old' => 1, 'street' => 0.6, 'law' => -0.5], 'seed' => 'robbed'],
     'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
+    'lamps' => ['say' => 'Keeping the lamps lit', 'most' => 3, 'who' => ['law' => 0.4, 'union' => 0.4, 'street' => -0.3]],
+    'dark' => ['say' => 'A night in the dark', 'most' => 3, 'who' => ['street' => 0.4, 'old' => 0.4, 'law' => -0.3]],
 ];
 
 // ---------------------------------------------------------------- the calendar

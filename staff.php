@@ -208,12 +208,14 @@ function desk_board(string $sure, string $token): string
             <textarea id='say' name='say' rows='3' maxlength='300' placeholder='We are working on the city. Your account is safe, and nothing runs out while you wait.'>" . text_show(typed_back((string)($set['city_closed_say'] ?? ''))) . "</textarea><div><button name='lever' value='closed=on'>Shut the game</button> <button name='lever' value='' class='ghost'>Leave it open</button></div></form>";
     } elseif ($sure === 'signups=off') {
         $ask = "<form class='board-sure' action='staff.php' method='post' data-play>{$hidden}<input type='hidden' name='sure' value='1' /><b>Close the door to new players?</b><p>Players who already have an account can still log in.</p><div><button name='lever' value='signups=off'>Close the door</button> <button name='lever' value='' class='ghost'>Leave it open</button></div></form>";
+    } elseif ($sure === 'night:call=off') {
+        $ask = "<form class='board-sure' action='staff.php' method='post' data-play>{$hidden}<input type='hidden' name='sure' value='1' /><b>Stop the Big Blackout?</b><p>If it has begun it ends now, as it stands, and everybody is paid for the turns they took. If it has not, it is called off, both nights.</p><div><button name='lever' value='night:call=off'>Stop it</button> <button name='lever' value='' class='ghost'>Let it be</button></div></form>";
     }
     $hours = '';
     foreach (MCC_CITY_BONUS_HOURS as $n => $w) {
         $hours .= "<option value='{$n}'>{$w}</option>";
     }
-    return "<section class='board' id='board'><h4>Switchboard</h4>{$ask}<form action='staff.php' method='post' data-play>{$hidden}<ul>{$top}</ul><p class='board-for'><label for='hours'>A bonus you switch on lasts</label><select id='hours' name='hours'>{$hours}</select></p><details><summary>More switches</summary><ul>{$more}</ul></details></form></section>";
+    return "<section class='board' id='board'><h4>Switchboard</h4>{$ask}<form action='staff.php' method='post' data-play>{$hidden}<ul>{$top}</ul><p class='board-for'><label for='hours'>A bonus lasts, or a night starts in</label><select id='hours' name='hours'>{$hours}</select></p><details><summary>More switches</summary><ul>{$more}</ul></details></form></section>";
 }
 
 /** Who is on duty, in the colour of their rank, and what they have in hand. */
@@ -313,7 +315,7 @@ function index(): void
         staff_need('administrator');
         $pull = in_str('lever', 40, '', $_POST);
         if ($pull !== '' && staff_sent('staff_board', $said)) {
-            if (in_array($pull, ['closed=on', 'signups=off'], true) && !isset($_POST['sure'])) {
+            if (in_array($pull, ['closed=on', 'signups=off', 'night:call=off'], true) && !isset($_POST['sure'])) {
                 $sure = $pull;
             } else {
                 [$key, $want] = explode('=', $pull . '=');
