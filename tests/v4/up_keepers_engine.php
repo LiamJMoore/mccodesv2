@@ -354,6 +354,14 @@ $news = keepers_news_of('of', $ir, $who(2), keepers_quarrels(1, $days($n)), $day
 check(count(array_filter($news, fn (array $x): bool => str_contains($x[0][0], 'Enoch Pike gave me'))) === 0 && count(array_filter(keepers_news_of('of', $ir, $who(2), keepers_quarrels(1, $days($n + 20)), $days($n + 20)), fn (array $x): bool => str_contains($x[0][0], 'Enoch Pike gave me'))) === 1, 'and what they say of one another goes by how things stand');
 $run(2, 'none', $days($n + 20));
 check($q(1, $days($n + 20))['val'] === -40, 'a message lost in the post changes nothing between them');
+keepers_carry(2, $who(1), $q(1, $days($n + 21)), $days($n + 21));
+$has = fn (int $n): string => keepers_today(2, keepers_day($days($n)))['word'];
+check($has($n + 40) === 'pike>lamb', 'a message is carried for as long as it takes', $has($n + 40));
+$db->exec('UPDATE `shops` SET `shopLOCATION` = 2 WHERE `shopID` = 2');
+keepers_shops(true);
+check($has($n + 40) === '', 'but not to somebody whose shop staff have closed or moved: the player is free to take another');
+$db->exec('UPDATE `shops` SET `shopLOCATION` = 1 WHERE `shopID` = 2');
+keepers_shops(true);
 
 // ---- the news is true
 $fresh();
