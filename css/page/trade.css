@@ -3,6 +3,11 @@
 .goods,.due,.board,.legs ul,.g-else ul{list-style:none;margin:0;padding:0}
 .good{display:grid;grid-template-columns:minmax(0,1.35fr) 104px minmax(0,1fr) 170px;gap:0 20px;align-items:start;padding:13px 0;border-top:1px solid var(--line)}
 .good small,.due small,.board small{display:block;color:var(--mute);font-size:13.5px}
+/* the hold: a picture for each crate */
+.hold{margin:14px 0 18px;padding:12px;border:1px solid var(--line2);border-radius:var(--r2);background:linear-gradient(#1B1917,#141416)}
+.hold-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;justify-items:center}.hold-in i{display:block;width:100%;max-width:56px;line-height:0}.hold-in svg{width:100%;height:auto}
+.hold ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;padding:0}.hold .quiet{margin:6px 0 0;font-size:13.5px}
+.g-what{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 12px;align-content:start}.g-what>svg{grid-row:1/3}.shut .g-what>svg{filter:grayscale(1);opacity:.6}
 .g-what>b{font:900 22px/1.1 var(--disp)}.g-what small{margin-top:3px}
 .g-price>b{font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}
 .trend{display:block}.trend svg{display:block;margin:1px 0}.trend path{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round}.trend small{font-size:12.5px}
