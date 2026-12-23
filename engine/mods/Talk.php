@@ -124,10 +124,10 @@ function people_name(int $userid, ?string $username): string
         people_prime([$userid]);
     }
     if (($worn = staff_name($userid, e($username))) !== null) {
-        return $worn;
+        return $worn . founder_mark($userid);
     }
     $c = $GLOBALS['mcc_people'][$userid] ?? '';
-    return $c === '' ? e($username) : "<span style='color:{$c}'>" . e($username) . '</span>';
+    return ($c === '' ? e($username) : "<span style='color:{$c}'>" . e($username) . '</span>') . founder_mark($userid);
 }
 
 /** Where someone is, in a word, with a dot beside it. */
