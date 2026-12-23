@@ -4,7 +4,8 @@ declare(strict_types=1);
 /**
  * LMCodes: the Drafting Room (vaults.php). Players draw a job on squared paper and dare the city to do it. This file is everything round
  * the drawing: what a good plan is, putting one up, nights in progress, records, ratings, the job of the day, what it pays, and staff.
- * The rules of a night are in DraftsNight.php, the drawing in DraftsArt.php and the pieces of the page in DraftsView.php.
+ * The rules of a night are in DraftsNight.php, the drawing in DraftsArt.php, the same in words in DraftsEar.php, the pieces of the page in DraftsView.php,
+ * and the link for a friend who has no account in DraftsDare.php.
  *
  * What makes it fair:
  *   - Nobody can put a job up that they have not done themselves. The proof is their own moves, and the server plays them again when they press the button.
@@ -34,6 +35,8 @@ const MCC_DRAFT_PAY = ['first' => 0.4, 'day' => 0.8, 'try' => 0.1];        // pe
 const MCC_DRAFT_PAY_FIRSTS = 3;           // first times paid in a day
 const MCC_DRAFT_PAY_TRIES = 10;           // strangers paid for in a day
 const MCC_DRAFT_PURSE = 14;               // days of that the table will hold until it is collected
+const MCC_DRAFT_SEND = 8;                 // moves the page may send at once...
+const MCC_DRAFT_WALK_SEND = 60;           // ...and along a route that was drawn, which stops at the first thing that happens
 const MCC_DRAFT_REAL = 8;                 // turns before a night counts as having tried
 const MCC_DRAFT_REP = ['try' => 2, 'liked' => 5, 'day' => 25];
 const MCC_DRAFT_TITLES = [0 => 'Doodler', 10 => 'Tracer', 40 => 'Drafter', 120 => 'Planner', 300 => 'Master of the board', 800 => 'The Architect'];
@@ -376,7 +379,9 @@ function drafts_traps(string $map, string $stored): array
 function drafts_see(array $run, array $plan, ?array $s = null): array
 {
     $s ??= draft_replay($plan, $run['moves']) ?? draft_begin($plan);
-    return draft_view($plan, $s, (int)$run['known'], drafts_traps($plan['map'], $run['traps'])) + ['no' => (int)$run['no'], 'words' => drafts_tell($s)];
+    $v = draft_view($plan, $s, (int)$run['known'], drafts_traps($plan['map'], $run['traps']));
+    $ear = draft_ear(draft_floor($plan), $v);
+    return $v + ['no' => (int)$run['no'], 'words' => drafts_tell($s), 'ear' => $ear, 'label' => draft_ear_label($ear)];
 }
 
 /** The last turn in words, for the line under the drawing and for people who cannot see it. */
@@ -405,15 +410,67 @@ function drafts_tell(array $s): string
     return implode(' ', $say) ?: ($s['t'] === 0 ? 'You are in the doorway. Nobody can see you here. Watch them for as long as you like.' : ($s['dark'] > 0 ? "The cameras come back in {$s['dark']}." : 'You are at ' . draft_square($s['at']) . '.'));
 }
 
+/** Plates and boards that were come across just now, in words. $new: [square => letter]. */
+function drafts_tell_found(array $new): string
+{
+    return implode(' ', array_map(fn (int $c, string $t): string => ($t === 't' ? 'You notice a plate in the floor at ' : 'You notice a loose board at ') . draft_square($c) . '.', array_keys($new), $new));
+}
+
+/**
+ * Play moves on from $s, which is the night of $run as it stands. $walk: they are a route drawn on the plan, so it is walked as somebody with their
+ * eyes open would: it goes past locks and keys, and stops at whatever else happens, at anything new in the floor, and before a step
+ * that somebody would probably see; with $sure the first is taken all the same. What it stops for is only ever what the player could see (draft_wary()).
+ * Returns ['steps' => what happened at each, 'film' => the view after each but the last, 'words' => what to say]. $s and $run['moves'] go on.
+ */
+function drafts_walk(array $plan, array &$s, array &$run, string $moves, bool $walk, bool $sure = false): array
+{
+    $steps = $film = $told = [];
+    $known = (int)$run['known'];
+    $traps = drafts_traps($plan['map'], $run['traps']);
+    foreach ($moves === '' ? [] : str_split(substr($moves, 0, $walk ? MCC_DRAFT_WALK_SEND : MCC_DRAFT_SEND)) as $i => $m) {
+        if ($walk && ($i > 0 || !$sure) && ($k = draft_wary($plan, $s, $known, $m)) >= 0) {
+            $told[] = ($i === 0 ? 'Not yet: ' : 'You stop: ') . ($s['watch'][$k][0] === 'g' ? 'a guard' : 'a camera') . ' would probably see you on the next step.' . ($i === 0 ? ' Wait a turn, or press Go again to risk it.' : '');
+            break;
+        }
+        $had = $s['found'] + $traps;
+        $was = $walk && $i > 0 ? draft_view($plan, $s, $known, $traps) + ['words' => drafts_tell($s)] : null;
+        if (!draft_move($plan, $s, $m)) {
+            break;
+        }
+        if ($was !== null) {
+            $film[] = $was;
+        }
+        $run['moves'] .= $m;
+        $steps[] = $s['say'];
+        $new = array_diff_key($s['found'], $had);
+        $said = array_diff(array_column($s['say'], 0), ['pick', 'crack', 'open']);
+        $what = array_diff($said, ['key']);                                    // you walked over it to pick it up
+        if ($said) {
+            $told[] = drafts_tell($s);
+        }
+        if ($new) {
+            $told[] = drafts_tell_found($new);
+        }
+        if ($walk && ($what || $new)) {
+            break;
+        }
+    }
+    $last = drafts_tell($s);
+    if ($steps && !in_array($last, $told, true) && $s['st'] === 'on') {
+        $told = $s['say'] ? [...$told, $last] : [$last, ...$told];
+    }
+    return ['steps' => $steps, 'film' => $film] + ($told ? ['words' => implode(' ', $told)] : []);
+}
+
 /**
  * Moves from a player: $moves, to be made after the first $after of night $no. Whatever does not fit there any more (a page that was behind, the
  * same press twice) changes nothing, and the answer is always how things stand now. Null when there is no such night.
  */
-function drafts_send(int $userid, int $no, int $after, string $moves, ?int $now = null): ?array
+function drafts_send(int $userid, int $no, int $after, string $moves, ?int $now = null, bool $walk = false, bool $sure = false): ?array
 {
     global $db;
     $now ??= time();
-    return $db->transaction(function () use ($db, $userid, $no, $after, $moves, $now): ?array {
+    return $db->transaction(function () use ($db, $userid, $no, $after, $moves, $now, $walk, $sure): ?array {
         $run = $db->row('SELECT * FROM `v4_draft_runs` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $d = $run === null ? null : $db->row('SELECT * FROM `v4_drafts` WHERE `id` = ?', [$run['design']]);
         if ($d === null || (int)$run['no'] !== $no || (int)$d['rev'] !== (int)$run['rev']) {
@@ -421,20 +478,13 @@ function drafts_send(int $userid, int $no, int $after, string $moves, ?int $now 
         }
         $plan = drafts_plan($d);
         $s = draft_replay($plan, $run['moves']) ?? draft_begin($plan);
-        $steps = [];
         if ($run['state'] !== 'on' || strlen($run['moves']) !== $after || !drafts_may($d, $userid)) {
             return drafts_see($run, $plan, $s) + ['steps' => []];
         }
         $was = strlen($run['moves']);
-        foreach (str_split(substr($moves, 0, 8)) as $m) {
-            if (!draft_move($plan, $s, $m)) {
-                break;
-            }
-            $run['moves'] .= $m;
-            $steps[] = $s['say'];
-        }
-        if (!$steps) {
-            return drafts_see($run, $plan, $s) + ['steps' => []];
+        $did = drafts_walk($plan, $s, $run, $moves, $walk, $sure);
+        if (!$did['steps']) {
+            return $did + drafts_see($run, $plan, $s);
         }
         $mine = (int)$d['userid'] === $userid;
         if ($was === 0) {
@@ -452,7 +502,7 @@ function drafts_send(int $userid, int $no, int $after, string $moves, ?int $now 
         $run['news'] = $s['st'] === 'on' ? '' : (string)json_encode(drafts_settle($userid, $d, $plan, $s, $run, $now));
         $db->exec('UPDATE `v4_draft_runs` SET `moves` = ?, `state` = ?, `known` = ?, `traps` = ?, `began` = ?, `secs` = ?, `news` = ? WHERE `userid` = ?',
             [$run['moves'], $run['state'], $run['known'], $run['traps'], $run['began'], $run['secs'], $run['news'], $userid]);
-        return drafts_see($run, $plan, $s) + ['steps' => $steps];
+        return $did + drafts_see($run, $plan, $s);
     });
 }
 
@@ -642,6 +692,9 @@ function drafts_crowd(?int $now = null): bool
 {
     global $db;
     $now ??= time();
+    if (random_int(1, 50) === 1) {
+        dares_sweep($now);
+    }
     $id = (int)$db->value('SELECT `id` FROM `v4_drafts` WHERE `crowd_due` BETWEEN 1 AND ? ORDER BY `crowd_due` LIMIT 1', [$now], 0);
     if ($id === 0) {
         return false;

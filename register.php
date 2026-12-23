@@ -81,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     }
     if (is_int($made))
     {
+        dares_follow($made);                 // whatever they did in the Drafting Room on a friend's link (engine/mods/DraftsDare.php)
         auth_sign_in($made);                 // they chose the password a moment ago: nobody is asked for it twice in a minute
         header('Location: index.php');
         exit;
