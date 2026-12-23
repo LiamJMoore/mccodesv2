@@ -203,6 +203,8 @@ function tenders_sweep(): void
     foreach ($db->all("SELECT `id` FROM `v4_tenders` WHERE `state` = 'work' AND `due` <= ? ORDER BY `due`, `id` LIMIT 8", [$now]) as $t) {
         tender_tick((int)$t['id']);
     }
+    // a company that has been sold takes its work with it
+    $db->exec("UPDATE `v4_tender_sides` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` SET `s`.`userid` = `f`.`owner` WHERE `t`.`state` <> 'done' AND `f`.`state` <> 'closed' AND `f`.`owner` > 0 AND `f`.`owner` <> `s`.`userid`");
     tender_fill();
     $next = (int)$db->value("SELECT LEAST(COALESCE((SELECT MIN(`closes`) FROM `v4_tenders` WHERE `state` = 'open'), 4000000000), COALESCE((SELECT MIN(`due`) FROM `v4_tenders` WHERE `state` = 'work'), 4000000000))");
     $set['engine_tenders_due'] = (string)max($now + 5, min($now + 21600, $next));
@@ -579,8 +581,8 @@ function tender_pull(int $userid, int $tender, int $bid, int $refused = 0): arra
     $db->attempt(function () use ($db, $userid, $tender, $bid, $refused, &$out): bool {
         $firms = tender_lock_firms($tender, $bid);
         $t = $db->row('SELECT * FROM `v4_tenders` WHERE `id` = ? FOR UPDATE', [$tender]);
-        $b = $db->row('SELECT * FROM `v4_tender_bids` WHERE `id` = ? AND `tender` = ?', [$bid, $tender]);
-        $sides = $db->all('SELECT * FROM `v4_tender_sides` WHERE `bid` = ? ORDER BY `firm`', [$bid]);
+        $b = $db->row('SELECT * FROM `v4_tender_bids` WHERE `id` = ? AND `tender` = ? FOR UPDATE', [$bid, $tender]);   // FOR UPDATE: the list of companies was read before the wait
+        $sides = $db->all('SELECT * FROM `v4_tender_sides` WHERE `tender` = ? AND `bid` = ? ORDER BY `firm` FOR UPDATE', [$tender, $bid]);
         $mine = array_filter($sides, fn (array $s): bool => (int)$s['userid'] === $userid && (int)$s['firm'] === ($refused ?: (int)($b['firm'] ?? 0)));
         if ($t === null || $b === null || !$mine || $t['state'] !== 'open' || (int)$t['closes'] <= time() || !in_array($b['state'], $refused ? ['waiting'] : ['waiting', 'sealed'], true)) {
             return false;
@@ -619,13 +621,13 @@ function tender_decide(int $id): void
         $now = time();
         $wants = tender_wants($t['client'], firm_today((int)$t['closes']));
         $sides = [];
-        foreach ($db->all('SELECT * FROM `v4_tender_sides` WHERE `tender` = ? ORDER BY `firm`', [$id]) as $s) {
+        foreach ($db->all('SELECT * FROM `v4_tender_sides` WHERE `tender` = ? ORDER BY `firm` FOR UPDATE', [$id]) as $s) {
             if (!array_key_exists((int)$s['firm'], $firms)) {
                 return;                                            // somebody came in between looking and locking; the next look finds them
             }
             $sides[(int)$s['bid']][] = $s;
         }
-        $bids = $db->all("SELECT * FROM `v4_tender_bids` WHERE `tender` = ? AND `state` IN ('sealed', 'waiting') ORDER BY `id`", [$id]);
+        $bids = $db->all("SELECT * FROM `v4_tender_bids` WHERE `tender` = ? AND `state` IN ('sealed', 'waiting') ORDER BY `id` FOR UPDATE", [$id]);
         $marks = [];
         $best = null;
         foreach ($bids as &$b) {
@@ -776,7 +778,7 @@ function tender_end(array $t, array $b, array $st, array $firms): array
     $price = (int)$b['price'];
     $rest = (int)round(($price - intdiv($price * MCC_TENDER_ADVANCE, 100)) * $share * max(0.7, 1 - 0.03 * $st['late']));
     $total = max(0, (int)$st['pot']) + $rest;
-    $sides = $db->all('SELECT * FROM `v4_tender_sides` WHERE `bid` = ? ORDER BY `firm`', [$b['id']]);
+    $sides = $db->all('SELECT * FROM `v4_tender_sides` WHERE `tender` = ? AND `bid` = ? ORDER BY `firm` FOR UPDATE', [$t['id'], $b['id']]);
     $each = intdiv($total, max(1, count($sides)));
     $lines = tender_words()['ends'][$grade];
     $result = $lines[random_int(0, count($lines) - 1)] . ($st['late'] > 0 ? ' It was ' . ($st['late'] === 1 ? 'a day' : "{$st['late']} days") . ' late.' : '') . ($st['kept'] === 0 ? ' What had been promised was not done, and people know.' : ($st['kept'] === 1 ? ' The promise was kept.' : ''));

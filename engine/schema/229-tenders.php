@@ -50,7 +50,8 @@ return ["CREATE TABLE IF NOT EXISTS `v4_tenders` (
     `said` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`tender`, `firm`),
     KEY `of_bid` (`bid`),
-    KEY `of_firm` (`firm`)
+    KEY `of_firm` (`firm`),
+    KEY `of_user` (`userid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 "CREATE TABLE IF NOT EXISTS `v4_tender_marks` (
     `firm` INT UNSIGNED NOT NULL,
