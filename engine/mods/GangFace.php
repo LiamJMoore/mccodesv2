@@ -94,7 +94,7 @@ function face_old_wars(array $old): string
 /** The roll a gang is on, for people outside it, and the longest it has had, as gang_roll_seen() gives them. */
 function face_roll(?array $roll, ?array $best): string
 {
-    $record = $best === null ? '' : ((int)$best['id'] === ($roll['id'] ?? 0) ? 'It is the longest they have had.' : 'Their longest is <b>' . intdiv((int)$best['quarters'], MCC_ROLL_FULL) . '</b>, on ' . date('j M Y', (int)$best['last']) . ', with ' . yg_plural((int)$best['people'], 'person', 'people') . ' in it.');
+    $record = $best === null ? '' : ((int)$best['id'] === ($roll['id'] ?? 0) ? 'It is the longest they have had.' : 'Their longest is <b>' . intdiv((int)$best['quarters'], MCC_ROLL_FULL) . '</b>, on ' . date('j M Y', (int)$best['last']) . ((int)$best['people'] > 0 ? ', with ' . yg_plural((int)$best['people'], 'person', 'people') . ' in it.' : '.'));
     if ($roll !== null && $roll['count'] >= 2) {
         return "<section class='face-roll on'><h4>On a roll</h4><p><b class='face-n'>{$roll['count']}</b><span>wins in a row, and " . gang_clock($roll['until']) . " before it goes cold.</span></p>" . ($record !== '' ? "<p>{$record}</p>" : '') . '</section>';
     }
