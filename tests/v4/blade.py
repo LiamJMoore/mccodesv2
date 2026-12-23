@@ -203,6 +203,7 @@ def wall(srv, s):
     sql("UPDATE v4_nw_players SET say_at = 0")
     check("Point at somebody on the wall" in act(s, f"nightwork.php?n={n}", do="say", n=n, who=999999), "only a face on the wall can be named")
     tk = re.search(r"name='tk' value='([^']+)'", s.get(f"/nightwork.php?n={n}")[2]).group(1)
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) VALUES (2, 'unmasked_1', 1)")          # the medal for the first pays too
     before = money()
     out = many(s, "nightwork.php", {"tk": tk, "do": "say", "n": n, "who": who})
     prize = php("return nw_price(20,MCC_NW_REWARD);")

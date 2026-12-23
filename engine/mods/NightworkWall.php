@@ -298,7 +298,7 @@ function nw_say(int $userid, int $name_id, int $who): array|string
                 $j['client'] > 0 && $clients[] = $j;
             }
         }
-        return ['right' => true, 'who' => $who, 'paid' => $paid - $stake, 'stake' => $stake];
+        return ['right' => true, 'who' => $who, 'paid' => $paid - $stake, 'stake' => $stake, 'clean' => $clean];
     });
     if (is_string($r)) {
         return $r;
@@ -312,7 +312,9 @@ function nw_say(int $userid, int $name_id, int $who): array|string
         return $r;
     }
     wire_post('crime', 0, "{$name['name']} has a face. It is " . resident_plain($them) . ', said ' . ($names[$userid]['username'] ?? 'somebody') . ', in front of everybody', 0);
-    progress_add($userid, 'unmasked');
+    if ($r['clean']) {                                          // somebody on your own address is no catch: no money, and no medal
+        progress_add($userid, 'unmasked');
+    }
     if ($real) {
         event_add($who, "{$me} said your name out loud, and they had it right. " . e($name['name']) . " is finished. <a href='nightwork.php?n={$name_id}'>See how it looked</a>");
         heat_add($who, 15, 'were unmasked');

@@ -54,7 +54,7 @@ const MCC_OUTFIT_ERRANDS = [
 const MCC_OUTFIT_HOURS = [1 => 110, 4 => 100, 8 => 85];                 // length => percent of the rate: being about pays
 const MCC_OUTFIT_FIT = ['best' => 100, 'ok' => 75, 'poor' => 45];
 const MCC_OUTFIT_FIT_RISK = ['best' => 0, 'ok' => 2, 'poor' => 5];
-const MCC_OUTFIT_RATE = [60, 14];          // the going rate for an hour: this, plus this for each level the player has
+const MCC_OUTFIT_RATE = [57, 13.3];         // the going rate for an hour: this, plus this for each level the player has
 const MCC_OUTFIT_SPREAD = 20;              // give or take this percent
 const MCC_OUTFIT_WAGE = [150, 40];         // a day's wage, the same way
 const MCC_OUTFIT_MEMBER_PAY = 8;           // percent more brought in for each level of theirs above 1...
