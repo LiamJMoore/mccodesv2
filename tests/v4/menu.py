@@ -70,6 +70,8 @@ def everything(u=2):
     put("v4_hunters", userid=u, licence=f"{NOW} + 432000 + 60")
     put("v4_corner_fighters", userid=u, state="'own'", first="'Kid'")
     put("v4_blocks", id=901, city=1, userid=u)
+    put("v3_stock_holdings", userid=u, stock=1, shares=5)
+    put("v4_coin_held", userid=u, coin=1, cold=5)
     put("v4_track_horses", id=901, name="'Grey <b>Day</b>'", owner=u, state="'in'")
 
 
@@ -119,7 +121,7 @@ def main():
         yours, start = group(body, "Yours"), group(body, "Start something")
         check(group(body, "Going on") is None, "a new player has nothing going on, and no empty heading for it")
         check(yours is not None and set(yours) == {"home.php"}, "they have a place to live, and the menu claims nothing else for them", yours)
-        check(start is not None and {"gangcentral.php", "business.php", "firms.php", "club.php", "outfit.php", "island.php", "loft.php", "vehicles.php", "motors.php", "pet.php", "family.php", "track.php", "corner.php", "hunter.php", "stall.php", "port.php"} == set(start),
+        check(start is not None and {"gangcentral.php", "business.php", "firms.php", "club.php", "outfit.php", "island.php", "loft.php", "vehicles.php", "motors.php", "pet.php", "family.php", "track.php", "corner.php", "hunter.php", "stall.php", "port.php", "stocks.php", "crypto.php"} == set(start),
               "everything they could start is in one fold", start)
         check("<details class='nav-group nav-fold'><summary><b>Start something" in body, "which is folded")
         pages = ["index.php", "explore.php", "gym.php", "criminal.php", "events.php", "inventory.php", "missions.php", "season.php", "home.php", "pet.php", "train.php", "wire.php", "viewuser.php?u=2"]
@@ -134,7 +136,7 @@ def main():
         yours, start = group(body, "Yours"), group(body, "Start something")
         want = {"yourgang.php": "The Red Hand", "club.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "business.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "firms.php?see=902": "Someone Else Ltd", "outfit.php": "Your Outfit",
                 "turf.php": "Your Blocks", "island.php": "A Very Long Name For An Island", "home.php": "Your Place", "loft.php": "&lt;u&gt;Top&lt;/u&gt; Floor", "vehicles.php": "Your Saloon", "motors.php": "The Lock-up", "pet.php": "&lt;s&gt;Rex&lt;/s&gt;",
-                "family.php": "The O&#039;Hara family", "track.php": "Grey &lt;b&gt;Day&lt;/b&gt;", "corner.php": "Your Fighters", "hunter.php": "Hunter&rsquo;s Licence", "stall.php?mine": "Odds &lt;b&gt;&amp;&lt;/b&gt; Ends", "port.php": "The Little &lt;b&gt;Nell&lt;/b&gt;"}
+                "family.php": "The O&#039;Hara family", "track.php": "Grey &lt;b&gt;Day&lt;/b&gt;", "corner.php": "Your Fighters", "hunter.php": "Hunter&rsquo;s Licence", "stall.php?mine": "Odds &lt;b&gt;&amp;&lt;/b&gt; Ends", "port.php": "The Little &lt;b&gt;Nell&lt;/b&gt;", "stocks.php?v=own": "Your Shares", "crypto.php": "Your Coins"}
         got = {k: v[0] for k, v in (yours or {}).items()}
         check(set(got) == set(want), "all of it is under Yours", set(got) ^ set(want))
         wrong = {k: (got.get(k), v) for k, v in want.items() if k != "yourgang.php" and got.get(k) != v}
