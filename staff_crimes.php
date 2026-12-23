@@ -59,7 +59,8 @@ if (in_array($action, ['newcrimegroup', 'editcrimegroup', 'delcrimegroup'], true
     staff_records('staff_crimes.php', $action, [
         'one' => 'crime group', 'title' => 'Crime groups', 'table' => 'crimegroups', 'key' => 'cgID', 'name' => 'cgNAME', 'order' => '`cgORDER`, `cgID`',
         'add' => 'newcrimegroup', 'edit' => 'editcrimegroup', 'delete' => 'delcrimegroup',
-        'fields' => ['cgNAME' => ['Name', 'text'], 'cgORDER' => ['Place in the list', 'number', 0, 1000000, 'value' => count($groups) + 1]],
+        'fields' => ['cgNAME' => ['Name', 'text'], 'cgORDER' => ['Place in the list', 'number', 0, 1000000, 'value' => count($groups) + 1],
+            'craft' => ['Trade', 'select', ['' => 'Go by its name'] + array_column(array_map(fn ($k, $t) => [$k, $t['name']], array_keys(MCC_CAPER_TRADES), MCC_CAPER_TRADES), 1, 0), 'value' => '']],
         'heads' => ['Place', 'Crimes'],
         'cells' => fn ($r) => [number_format($r['cgORDER']), number_format((int) (once('crimes_in_groups', fn () => array_column($db->all('SELECT `crimeGROUP`, COUNT(*) AS `n` FROM `crimes` GROUP BY `crimeGROUP`'), 'n', 'crimeGROUP'))[$r['cgID']] ?? 0))],
         'impact' => fn ($r) => $crimes($r) > 0 ? staff_count($crimes($r), 'crime') . ' in it move to the group you choose.' : 'It has no crimes in it.',

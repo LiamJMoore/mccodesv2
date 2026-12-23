@@ -13,6 +13,8 @@ const MCC_ACHIEVEMENTS = [
     'crimes_100' => ['name' => 'Career Criminal', 'stat' => 'crimes', 'target' => 100, 'money' => 10000, 'crystals' => 5],
     'crimes_1000' => ['name' => 'Crime Lord', 'stat' => 'crimes', 'target' => 1000, 'money' => 100000, 'crystals' => 25],
     'crimes_10000' => ['name' => 'Public Enemy', 'stat' => 'crimes', 'target' => 10000, 'money' => 1000000, 'crystals' => 100],
+    'capers_10' => ['name' => 'Took Your Time', 'stat' => 'capers', 'target' => 10, 'money' => 3000, 'crystals' => 2],
+    'capers_250' => ['name' => 'Craftsmanship', 'stat' => 'capers', 'target' => 250, 'money' => 60000, 'crystals' => 15],
     'crime_money_100k' => ['name' => 'Ill-Gotten Gains', 'stat' => 'crime_money', 'target' => 100000, 'money' => 10000, 'crystals' => 5],
     'crime_money_10m' => ['name' => 'Crime Pays', 'stat' => 'crime_money', 'target' => 10000000, 'money' => 500000, 'crystals' => 50],
     'gym_100' => ['name' => 'Gym Member', 'stat' => 'gym', 'target' => 100, 'money' => 1000, 'crystals' => 0],
@@ -80,6 +82,7 @@ function achievement_goal(array $a): string
     $n = number_format($a['target']);
     return match ($a['stat']) {
         'crimes' => "Commit {$n} successful crimes",
+        'capers' => "Do {$n} crimes properly, to the end",
         'crime_money' => 'Make ' . money_formatter($a['target']) . ' from crimes',
         'gym' => "Train {$n} times in the gym",
         'fights_won' => $a['target'] === 1 ? 'Win a fight' : "Win {$n} fights",

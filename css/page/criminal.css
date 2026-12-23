@@ -35,6 +35,43 @@
 .crime button:disabled{font-size:14px}
 .how{margin-top:18px;color:var(--mute)}.how summary{padding:9px 0;cursor:pointer;font-weight:600;color:var(--ink)}
 
+/* the trade a kind of crime belongs to: how good you are, and what moves your chance now */
+.trade{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.trade p{margin:0}
+.trade-how{display:flex;align-items:center;gap:9px}.trade-how span:not(.bar){color:var(--mute)}
+.trade .bar{width:64px;height:4px}
+.moves{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;color:var(--mute)}
+.moves b{color:var(--acc3);font-variant-numeric:tabular-nums}.moves .down b{color:var(--bad,#E58B82)}
+.trade .kit{margin-left:auto;color:var(--mute)}
+.page .kit-buy{display:inline-block;min-height:40px;padding:6px 12px;border:1px solid var(--line2);border-radius:var(--r2);background:none;color:var(--ink)!important;font-size:14px;box-shadow:none}
+.kit-buy:hover:not(:disabled){border-color:var(--acc)}.kit-buy small{margin-left:7px;color:var(--mute);font-size:13px}
+.does{display:grid;gap:6px}
+.page .does .ghost{height:auto;min-height:40px;padding:4px;border:1px solid var(--line2);background:none;color:var(--ink)!important;font-size:14px;line-height:1.15;box-shadow:none}
+.does .ghost:hover{border-color:var(--acc)}
+.shelf{margin-top:4px}
+.trades,.finds{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:4px 0 14px;padding:0;list-style:none}
+.trades li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+.trades b,.finds b{color:var(--ink)}.trades .lv{font:900 20px/1 var(--disp);color:var(--ink)}
+.trades .bar,.trades small{grid-column:1/-1}.trades .bar{height:4px;margin:3px 0}
+.trades small,.finds small{display:block;font-size:13.5px;line-height:1.4}
+/* a job done properly */
+.caper{display:grid;gap:14px;max-width:880px;margin:0 auto}
+.street-name{position:absolute;left:14px;top:10px;margin:0;padding:3px 10px;border-radius:4px;background:#0B0B0DD9;font:900 21px/1.25 var(--disp)}
+.page .caper-at{display:flex;max-width:none;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;color:var(--mute)}
+.caper .steps{display:flex;gap:4px}.steps i{width:26px;height:6px;border-radius:1px;background:#34343A}.steps i.on{background:var(--acc)}.steps i.now{background:var(--ink)}
+.hand{margin-left:auto}.hand b{color:var(--acc3);font:900 21px/1 var(--disp);font-variant-numeric:tabular-nums}
+.caper .outcome{margin:0}
+.ways .leave{background:none}
+.before form{display:flex;flex-wrap:wrap;gap:8px}
+.page .before button{display:inline-flex;align-items:baseline;gap:8px;min-height:46px;padding:9px 16px;border:1px solid var(--line2);background:none;color:var(--ink)!important;box-shadow:none}
+.before button:hover:not(:disabled){border-color:var(--acc)}.before small{color:var(--mute)}
+.seen-it{margin:0}
+.fine{margin:0;color:var(--mute);font-size:14px;max-width:68ch}
+@media (prefers-reduced-motion:no-preference){
+  .street .walking{animation:stroll 1.1s ease-out both}.street .walking .legs{animation:step .22s steps(2) 5}.street .them{animation:turnup .4s .2s ease-out both}
+  @keyframes stroll{from{transform:translateX(-260px)}}@keyframes step{50%{transform:skewX(14deg)}}@keyframes turnup{from{opacity:0;transform:translateX(26px)}}
+}
+
 .stage{position:sticky;top:20px;border-radius:var(--r);border:1px solid var(--line2);background:#0E0E10;overflow:hidden}
 .stage-top{display:flex;gap:26px;padding:16px 18px;border-bottom:1px solid var(--line)}
 .stage-top b{display:block;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}.stage-top b small{font:inherit;font-size:20px}
@@ -61,8 +98,15 @@
   .nerve{display:flex;align-items:baseline;gap:5px}
   .stage-top b{display:inline;font-size:22px}.stage-top b small{font-size:15px}
   .streak{display:flex;align-items:center;gap:6px}.streak .notches{flex:1;margin:0 0 0 4px}
-  .stage-said{height:126px}
+  .stage-said{height:126px}.stage-said.long{height:auto;max-height:230px}
   .stage .outcome{padding:9px 14px;border-top-width:3px}.stage .outcome h4{font-size:21px}.stage .outcome p{margin-top:2px;font-size:14px;line-height:1.4}
   .stage .gains{margin-top:6px}.stage .gain{font-size:18px}
   .stage .idle,.stage .cell{padding:12px 14px}
+  .crime{align-items:start}
+  .trade{gap:4px 14px;font-size:13.5px}.trade .kit{margin-left:0}
+  .page .does .ghost{font-size:13px}
+  .trades,.finds{grid-template-columns:1fr}
+  .caper{gap:11px}.caper svg.street{height:150px}
+  .hand{margin-left:0;flex-basis:100%}
+  .before form{display:grid}.page .before button{justify-content:center;flex-wrap:wrap;gap:0 8px}
 }
