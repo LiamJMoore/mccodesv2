@@ -49,7 +49,7 @@ function caper_stage(int $userid, array $who, array $row, string $said, string $
     $base = caper_step_chance($chance, $job['base'] ?? $job['steps']);
     $heat = heat_facts($userid)['level'];
     $money = fn (int $percent): string => money_formatter((int)round((int)round((int)$c['crimeSUCCESSMUNY'] * (100 + $extra['pay']) / 100) * $percent / 100));
-    $first = $job['step'] === 0;
+    $first = $job['step'] === 0 && !isset($job['snag']);                       // the way in can go wrong as well, and then there is no going home
     $m = $first ? ['title' => (string)$c['crimeNAME'], 'text' => 'You have all the time you want. How do you go in?', 'fig' => ''] : caper_moment($job['ahead'][$job['step'] - 1] ?? '');
     $m ??= ['title' => 'Nearly out', 'text' => '', 'fig' => ''];
     $snag = isset($job['snag']);

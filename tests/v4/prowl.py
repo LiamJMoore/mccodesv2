@@ -76,7 +76,12 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     check("The milkman" in page and num("SELECT used FROM v4_prowl WHERE userid = 2") == 2 and "The milkman would know" not in page, "the milkman tells")
     for bad in (0, 13, 99, -4):
         check("Fatal" not in s.get(f"/prowl.php?d={bad}")[2] and s.get(f"/prowl.php?d={bad}")[0] == 200, f"door {bad} is only the street")
-    out = together(srv, f"/prowl.php?d={door}", {"do": "start", "hour": 3, "tools[]": "picks"})
+    page = s.get(f"/prowl.php?d={door}")[2]
+    hour = re.findall(r"name='hour' value='(\d+)'", page)[3]
+    page = s.get(f"/prowl.php?d={door}", {"do": "start", "hour": int(hour) - 5 * 3600, "verf": key(page)})[2]
+    check("That hour has gone by" in page and num("SELECT COUNT(*) FROM v4_prowl_jobs") == 0 and num("SELECT brave FROM users WHERE userid = 2") == 60, "an hour that has gone by costs nothing", re.findall(r"data-outcome.{0,200}", page))
+    out = together(srv, f"/prowl.php?d={door}", {"do": "start", "hour": hour, "tools[]": "picks"})
+    check(sql("SELECT JSON_VALUE(scene, '$.at') FROM v4_prowl_jobs")[0][0] == hour, "and it is the hour that was on the button")
     check(num("SELECT COUNT(*) FROM v4_prowl_jobs") == 1 and num("SELECT brave FROM users WHERE userid = 2") == 48, "one night from four browsers", num("SELECT COUNT(*) FROM v4_prowl_jobs"))
     page = s.get("/prowl.php")[2]
     check("Their own way in" in page and "Go home" in page and "Round the back" in page, "on the step")

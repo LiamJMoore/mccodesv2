@@ -136,7 +136,7 @@ function caper_open(int $userid, int $crime): ?string
             return 'No crimes from a cell or a hospital bed.';
         }
         $row = caper_row($userid, true);
-        if ($row['job'] !== null && $row['job']['step'] > 0) {
+        if ($row['job'] !== null && ($row['job']['step'] > 0 || isset($row['job']['snag']))) {
             return null;
         }
         $trade = caper_of($c);

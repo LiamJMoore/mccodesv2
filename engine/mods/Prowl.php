@@ -457,7 +457,7 @@ function prowl_open(int $userid, ?int $now = null): ?array
     if ($j !== null && ($j['scene']['last'] ?? 0) < $now - MCC_PROWL_IDLE) {
         prowl_do($userid, $j['id'], $j['scene']['step'] ?? 0, function (array &$x): ?string {
             $x['bag'] = [];
-            $x['end'] = 'away';
+            $x['end'] = in_array($x['stage'], ['met', 'law'], true) ? 'seen' : 'away';      // whoever was looking at them has still seen them
             prowl_say($x, 'info', 'Your nerve went. You were home before you noticed that you had left the bag.');
             return null;
         }, $now);
@@ -478,7 +478,7 @@ function prowl_hour(int $n, int $now): int
     return $n <= 0 ? $now : (int)(floor($now / 3600) + min(23, $n)) * 3600;
 }
 
-/** Set out for a door at an hour with two tools. The number of the night, or why not. */
+/** Set out for a door at an hour with two tools. $hour is the moment as the page had it, or 0 for now. The number of the night, or why not. */
 function prowl_start(int $userid, int $door, int $hour, array $tools, ?int $now = null): int|string
 {
     global $db;
@@ -505,8 +505,12 @@ function prowl_start(int $userid, int $door, int $hour, array $tools, ?int $now 
             $out = 'One night in a day is plenty. ' . time_left(prowl_rest($r, $now)) . ' yet.';
             return false;
         }
-        $at = prowl_hour($hour, $now);
-        if ($door < 0 || $door >= MCC_PROWL_DOORS || ($h = prowl_home($city, $door, $at))['event'] === 'let') {
+        $at = $hour <= 0 ? $now : $hour;
+        if ($hour > 0 && ($hour % 3600 !== 0 || $hour < prowl_hour(1, $now) - 3600 || $hour > prowl_hour(23, $now))) {      // the hour that has just struck will do
+            $out = 'That hour has gone by. Choose another.';
+            return false;
+        }
+        if ($door < 0 || $door >= MCC_PROWL_DOORS || ($h = prowl_home($city, $door, $at))['event'] === 'let' || prowl_home($city, $door, $now)['event'] === 'let') {      // nor for people who only come on Monday
             $out = 'There is nothing in there but nails.';
             return false;
         }

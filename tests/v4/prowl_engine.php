@@ -126,6 +126,47 @@ $late = $x;
 prowl_wait($late, MCC_PROWL_LONG - $late['m']);
 check($late['police'] !== null || $late['stage'] !== 'in', 'nobody lives there for ever');
 
+// ---- hours on the step do not make a house safe
+$slow = [];
+for ($i = 0; $i < 24 * 7 && !$slow; $i++) {
+    foreach (range(1, 14) as $c) {
+        foreach (range(0, 11) as $d) {
+            $t = $now - $now % 3600 + $i * 3600;
+            $h = prowl_home($c, $d, $t);
+            $all = array_filter(prowl_changes($h, $t, $t + 8 * 3600), fn (array $z): bool => $z[0] > $t + 315 * 60);
+            if ($h['event'] !== 'let' && $all && prowl_house($h, $t + 240 * 60) === 'e' && prowl_house($h, $t + 315 * 60) === 'e' && reset($all)[3] !== '.') {
+                $slow = [$h, $t, intdiv(reset($all)[0] - $t, 60)];
+                break 2;
+            }
+        }
+    }
+}
+[$h, $t, $due] = $slow;
+$x = prowl_begin($h, $t, $with);
+for ($i = 0; $i < 30 && prowl_act($x, 'wait', '') === null; $i++) {
+    $x['step']++;
+}
+check($i === MCC_PROWL_LONG / 15 && !str_contains(prowl_step_html($x, fn (string $do): string => "[{$do}]"), '[wait]') && prowl_act($x, 'home', '') === null, 'nobody waits in a doorway all night, and the button goes when it does nothing', [$i, $x['m']]);
+unset($x['end']);
+prowl_act($x, 'enter', 'back');
+$x['people'] = array_map(fn (array $p): array => ['kn' => false] + $p, $x['people']);
+while ($x['stage'] === 'in' && $x['m'] < $due) {
+    prowl_act($x, 'still', '');
+}
+check($x['stage'] === 'met' || array_filter($x['people'], fn (array $p): bool => $p['s'] !== '.'), 'whoever is due home comes home, however long the burglar stood outside', [$x['stage'], $x['m'], $due]);
+$x = prowl_begin($h, $t, $with);
+for ($i = 0; $i < MCC_PROWL_LONG / 15; $i++) {
+    prowl_act($x, 'wait', '');
+}
+$x['people'] = [];
+prowl_act($x, 'enter', 'back');
+prowl_wait($x, 60);
+$early = $x['police'];
+for ($i = 0; $i < 60 && $x['stage'] === 'in'; $i++) {
+    prowl_act($x, 'still', '');
+}
+check($early === null && $x['stage'] === 'law' && $x['why'] === 'late' && $x['m'] - $x['in'] < MCC_PROWL_LONG + 20, 'and the street wonders about four hours in a house, whenever they began', [$early, $x['stage'], $x['m']]);
+
 // ---- the notebook
 $note = ['stay' => 1, 'squares' => 1 << prowl_square($now), 'facts' => 0, 'visits' => 0, 'last' => 0, 'face' => 0, 'soft' => 0, 'taken' => []];
 check(prowl_sure($note, $now) === 2 && prowl_sure($note, $now + 86400) === 1 && prowl_sure($note, $now + 6 * 3600) === 0 && prowl_sure($note, $now + 3 * 86400) === 0, 'what was watched is known, the same hours on another weekday are a guess, a Saturday is not');
@@ -235,6 +276,51 @@ $wipe();
 $id = prowl_start(2, $d, 0, []);
 $set_scene(['last' => $t - MCC_PROWL_IDLE - 5, 'stage' => 'in', 'way' => 'back', 'room' => $exit, 'bag' => [[$first, 0, 'tiara', 2]]]);
 check(prowl_open(2) === null && (string)$db->value('SELECT `state` FROM `v4_prowl_jobs` WHERE `id` = ?', [$id]) === 'away' && (int)$db->value('SELECT COUNT(*) FROM `v4_prowl_things`') === 0, 'a night that is left lying about is over, with nothing');
+foreach (['met', 'law'] as $stage) {
+    $wipe();
+    $id = prowl_start(2, $d, 0, []);
+    $set_scene(['last' => $t - MCC_PROWL_IDLE - 5, 'stage' => $stage, 'way' => 'back', 'room' => $exit, 'why' => 'sent', 'by' => 0, 'bag' => [[$first, 0, 'tiara', 2]]]);
+    prowl_open(2);
+    $left = [(string)$db->value('SELECT `state` FROM `v4_prowl_jobs` WHERE `id` = ?', [$id]), prowl_notes(2, $city, $t)[$d]['face'], heat_facts(2)['points'], (int)$db->value('SELECT COUNT(*) FROM `v4_prowl_things`')];
+    $wipe();
+    $id = prowl_start(2, $d, 0, []);
+    $set_scene(['stage' => $stage, 'way' => 'back', 'room' => $exit, 'why' => 'sent', 'by' => 0, 'bag' => [[$first, 0, 'tiara', 2]]]);
+    prowl_press(2, $id, 0, 'drop', '');
+    check($left === ['seen', 1, heat_facts(2)['points'], 0], "to shut the page on them is no better than to drop the bag and run: {$stage}", [$left, heat_facts(2)['points']]);
+}
+
+// ---- the hour on the button is the hour that is meant, and nobody is robbed before they have moved in
+$base = (int)strtotime('2027-03-10 13:59:50');
+$door = 0;
+while (prowl_home(1, $door, $base)['event'] === 'let') {
+    $door++;
+}
+$note = prowl_notes(2, 1, $base)[$door];
+preg_match_all("/value='(\\d+)' id='h\\d+'( checked)?[^>]*><label[^>]*><b>([^<]+)/", prowl_hours_html(prowl_home(1, $door, $base), $note, 1, $base, 0), $m);
+$at = (int)$m[1][6];
+$begins = [];
+foreach ([0, 20, 1800] as $later) {
+    $wipe();
+    $id = prowl_start(2, $door, $at, [], $base + $later);
+    $begins[] = date('H:i', (int)json_decode((string)$db->value('SELECT `scene` FROM `v4_prowl_jobs` WHERE `id` = ?', [$id]), true)['at']);
+}
+check($begins === [$m[3][6], $m[3][6], $m[3][6]] && $m[2] === [' checked', ...array_fill(0, 23, '')], 'the clock may strike while they choose', [$begins, $m[3][6]]);
+$wipe();
+check(is_int(prowl_start(2, $door, (int)$m[1][1], [], $base + 20)), 'and the hour that has just struck will still do');
+$wipe();
+check(is_string(prowl_start(2, $door, (int)$m[1][1], [], $base + 4000)) && is_string(prowl_start(2, $door, $at + 60, [], $base)) && is_string(prowl_start(2, $door, $at + 86400, [], $base)) && $me('energy') === 200, 'one that is over, or was never on the page, will not, and costs nothing');
+preg_match_all("/value='(\\d+)' id='h\\d+' checked/", prowl_hours_html(prowl_home(1, $door, $base), $note, 1, $base + 20, $at), $m);
+check($m[1] === [(string)$at], 'and it is still the one chosen when the page comes back', $m[1]);
+$move = [];
+for ($w = 0; $w < 20 && !$move; $w++) {
+    $sunday = (int)strtotime('2027-03-14 20:30') + $w * 7 * 86400;
+    for ($k = 0; $k < 12 && !$move; $k++) {
+        $move = prowl_home(1, $k, $sunday)['event'] === 'let' ? [$k, $sunday] : [];
+    }
+}
+[$k, $sunday] = $move;
+$one = (int)strtotime(date('Y-m-d', $sunday + 86400) . ' 01:00');
+check(is_string(prowl_start(2, $k, $one, [], $sunday)) && $me('energy') === 200 && is_int(prowl_start(2, $k, 0, [], $one)), 'a house to let is empty until Monday comes, whatever hour is asked for');
 $wipe();
 $db->exec("INSERT INTO `v4_prowl` (`userid`, `day`, `memo`) VALUES (2, '2020-01-01', '')");
 $db->exec("INSERT INTO `v4_prowl_doors` (`userid`, `city`, `door`, `stay`, `taken`) VALUES (2, 1, 0, ?, '')", [prowl_home(1, 0, $t)['stay']]);
