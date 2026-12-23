@@ -110,6 +110,9 @@ const MCC_DEEDS = [
     'returned' => ['say' => 'Something put back where it came from', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5]],
     'night' => ['say' => 'Nights fought over a precinct', 'most' => 1, 'who' => ['law' => -1.5, 'press' => 1, 'street' => -0.5, 'old' => 0.8], 'push' => ['medicine', 0.012], 'seed' => 'beat'],
     'stood' => ['say' => 'Settling things at work', 'most' => 1, 'who' => ['union' => 2, 'street' => 1, 'money' => -0.5]],
+    'gave_back' => ['say' => 'Putting something right', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5, 'old' => -0.5]],
+    'leaned' => ['say' => 'Leaning on somebody who saw', 'most' => 2, 'who' => ['old' => 0.8, 'street' => -1.2, 'law' => -0.5]],
+    'hushed' => ['say' => 'Paying people to forget', 'most' => 2, 'who' => ['old' => 0.5, 'law' => 0.3, 'press' => -0.8]],
     'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
 ];
 

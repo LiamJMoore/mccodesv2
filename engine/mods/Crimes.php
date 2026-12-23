@@ -110,7 +110,9 @@ function crime_commit(int $userid, int $crime): array
         return ['result' => 'hours', 'crime' => $c];
     }
     $bonus = ['pay' => bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), 'chance' => bonus_percent($userid, 'crime_success')];
-    $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus): array {
+    $later = [];
+    $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus, &$later): array {
+        $later = [];
         // the player's row is held until the end, so crimes from several logins happen one after another
         $me = caper_player($userid, true);
         if ($me === null || $me['jail'] > 0 || $me['hospital'] > 0) {
@@ -123,7 +125,7 @@ function crime_commit(int $userid, int $crime): array
         $trade = caper_of($c);
         $bar = (int)$c['crimeBRAVE'] / max(1, (int)$me['maxbrave']);
         try {
-            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance'], array_sum(caper_points($trade, $me, $row)));
+            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance'], array_sum(caper_points($trade, $me, $row)) + (wake_mark($row, $crime)[0] ?? 0));
         } catch (FormulaError) {
             return ['result' => 'broken'];
         }
@@ -150,12 +152,14 @@ function crime_commit(int $userid, int $crime): array
             $out['rank_up'] = crime_tally($userid, $crime, $done);
         }
         $out['learned'] = caper_learn($row, $trade, $bar, $out['result'] === 'win' ? 'win' : ($out['part'] !== '' ? 'part' : 'fail'), $out['result'] === 'win' ? MCC_CAPER_FIND['press'] : 0);
+        $out['learned']['more'] = wake_saw($userid, $row, $trade, ['end' => $out['result'], 'last' => $row['last'], 'seen' => $out['part'] === 'seen', 'hurt' => $out['part'] === 'hurt', 'drop' => $out['part'] === 'drop'], $c, $bar, $later);
         $row['last'] = $crime;
         caper_save($userid, $row);
         return $out;
     });
     if (isset($out['part'])) {
         crime_after($userid, $c, $out['result'], $out, $out['result'] === 'win', $out['part'] === 'seen' ? 1 : 0);
+        wake_after($userid, $later);
     }
     return $out;
 }
@@ -208,6 +212,9 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     }
     if ($out['rank_up'] === count(MCC_MASTERY)) {
         wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
+    }
+    if (!empty($out['tidy'])) {                  // left as it was found (Elders.php): nobody knows there is anything to look for
+        return;
     }
     heat_crime($userid, $c, $result);
     if ($seen > 0 && $result !== 'jail') {
