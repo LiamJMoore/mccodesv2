@@ -16,6 +16,12 @@ declare(strict_types=1);
  * regulars do, their run takes a regular's place on the start line (motors_real). It pays what it always paid. The
  * best times are up for everybody, and a driver hears once if a time of theirs is beaten.
  *
+ * There are two kinds of car. The classics are the ones the city always had. The modern ones (ModernCars.php, drawn in
+ * MotorsModern.php) come out more as it gets later, add up to what the classics of their class do, and go to the fence for
+ * as much: what the showroom asks for one has nothing to do with what a man in a yard gives without papers. One that was
+ * bought has papers, and goes back for about a third. Each kind has its own fittings; only modern cars are wrapped and
+ * dressed up, which is for looks and costs money. The classics have collectors instead: MotorsClassics.php.
+ *
  * One car may be kept for running in (motors_getaway): engine/mods/Chase.php says what it does there.
  *
  * What it is worth: four cars and four races a day, for a player who fits out a car or two and chooses sensibly (half
@@ -33,7 +39,7 @@ const MCC_MOTORS_JAIL = 6;                 // minutes, plus 4 for each class
 const MCC_MOTORS_HOT_HOURS = 12;           // a car is hot this long after it is taken...
 const MCC_MOTORS_HOT_PERCENT = 25;         // ...and the fence takes this much off
 const MCC_MOTORS_FENCE_PERCENT = 55;       // of the book price, for a car in perfect order on an ordinary day
-const MCC_MOTORS_WANT_PERCENT = 30;        // on top, for the two bodies he is after this week
+const MCC_MOTORS_WANT_PERCENT = 30;        // on top, for the bodies he is after this week: two old, two new
 const MCC_MOTORS_BAYS = 2;                 // everybody starts with two
 const MCC_MOTORS_BAY_PRICE = [3 => 15000, 4 => 50000, 5 => 150000, 6 => 400000];
 const MCC_MOTORS_REPAIR = 0.007;           // of the book price, for each point of condition (more than the fence gives back for it)
