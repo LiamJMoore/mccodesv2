@@ -225,7 +225,8 @@ function hunter_meeting(array $h, array $hr, int $id, string $token): string
         $brawl = $m['step'] === 'brawl';
         $t = meet_here($m);
         $me = streets_player($id);
-        $o .= "<div class='street-view'>" . hunt_run($m, $who, $d['now'], $brawl ? '' : ($t['set'] ?? ''), $h['id'] + $m['turn']) . "</div><div class='gap' role='img' aria-label='" . ($brawl ? 'How it is going' : 'How close you are') . ": {$m['gap']} of " . MCC_MEET_CLOSE . "'><span>" . ($brawl ? 'Down' : 'Lost') . '</span><ol>';
+        $car = meet_car($m, $id);
+        $o .= "<div class='street-view'>" . hunt_run($m, $who, $d['now'], $brawl ? '' : ($t['set'] ?? ''), $h['id'] + $m['turn'], $car) . "</div><div class='gap' role='img' aria-label='" . ($brawl ? 'How it is going' : 'How close you are') . ": {$m['gap']} of " . MCC_MEET_CLOSE . "'><span>" . ($brawl ? 'Down' : 'Lost') . '</span><ol>';
         for ($i = 1; $i <= MCC_MEET_CLOSE; $i++) {
             $o .= '<li' . ($i <= $m['gap'] ? " class='have'" : '') . '></li>';
         }
@@ -233,8 +234,8 @@ function hunter_meeting(array $h, array $hr, int $id, string $token): string
         if ($m['last'] !== null && ($w = meet_turns()[$m['last'][0]]['ways'][$m['last'][1]] ?? null) !== null) {
             $o .= "<p class='just " . ($m['last'][2] ? 'came-off' : 'did-not') . "'><b>" . ($m['last'][2] ? 'It worked.' : 'It did not.') . '</b> ' . e($w[$m['last'][2] ? 'win' : 'lose']) . '</p>';
         }
-        return $o . "<section class='happens'><h4 tabindex='-1' data-now>" . e($t['title']) . '</h4><p>' . e($t['text']) . '</p></section>' . $form('way', street_ways($t['ways'], fn (array $w): array => meet_odds($h, $w, $me, $hr['partner'])), ['step' => $m['step']], 'ways')
-            . "<p class='count'>" . ($brawl ? 'Round ' : 'Turning ') . ($m['turn'] + 1) . ' of ' . MCC_MEET_STEPS[1] . ' at the most. After the last one, ' . MCC_MEET_HELD . ' of ' . MCC_MEET_CLOSE . ' is near enough. ' . ($brawl ? 'Every one that goes wrong costs you ' . MCC_MEET_HURT . '% of your health.' : ($m['ride'] === '' ? 'You are on foot.' : 'You are at the wheel.')) . '</p></div>';
+        return $o . "<section class='happens'><h4 tabindex='-1' data-now>" . e($t['title']) . '</h4><p>' . e($t['text']) . '</p></section>' . $form('way', street_ways($t['ways'], fn (array $w): array => meet_odds($h, $w, $me, $hr['partner'], $car)), ['step' => $m['step']], 'ways')
+            . "<p class='count'>" . ($brawl ? 'Round ' : 'Turning ') . ($m['turn'] + 1) . ' of ' . MCC_MEET_STEPS[1] . ' at the most. After the last one, ' . MCC_MEET_HELD . ' of ' . MCC_MEET_CLOSE . ' is near enough. ' . ($brawl ? 'Every one that goes wrong costs you ' . MCC_MEET_HURT . '% of your health.' : ($m['ride'] === '' ? 'You are on foot.' : ($car === null ? 'You are at the wheel.' : 'You are in the ' . e(motors_note($car)) . ", at {$car['cond']}%" . (($m['dents'] ?? 0) > 0 ? ', and this has cost it ' . $m['dents'] : '') . '.'))) . '</p></div>';
     }
     $room = meet_room($id, $h['pay'], $hr['works']);
     $fares = MCC_HUNT_FARE * $h['play']['known'];

@@ -475,7 +475,7 @@ if ($s['state'] === 'plan') {
         }
         if ($x === null && count($s['prep']) < MCC_SCORE_PREPS) {
             if ($k === 'van') {
-                $act .= $cars ? score_form('prep', "<select name='with' aria-label='Which car'>" . implode('', array_map(fn ($c) => "<option value='{$c['id']}'>" . e(MCC_MOTORS_MODELS[$c['model']][0] ?? 'A car') . ', ' . (MCC_SCORE_CARS[MCC_MOTORS_MODELS[$c['model']][2] ?? ''] ?? 6) . ' bags</option>', $cars)) . '</select><button class="ghost">Use it</button>', $one) : "<a href='motors.php'>Your lock-up is empty</a>";
+                $act .= $cars ? score_form('prep', "<select name='with' aria-label='Which car'>" . implode('', array_map(fn ($c) => "<option value='{$c['id']}'>" . e(MCC_MOTORS_MODELS[$c['model']][0] ?? 'A car') . ', ' . (MCC_SCORE_CARS[MCC_MOTORS_MODELS[$c['model']][2] ?? ''] ?? 6) . ' bags, ' . $c['cond'] . '%' . (($run = motors_run_words($c)) !== '' ? ', ' . $run : '') . '</option>', $cars)) . '</select><button class="ghost">Use it</button>', $one) : "<a href='motors.php'>Your lock-up is empty</a>";
             } elseif ($k === 'insider') {
                 $act .= $friends ? score_form('prep', "<select name='with' aria-label='Whose cousin'>" . implode('', array_map(fn ($w) => "<option value='{$w}'>" . e(phone_book()[$w]['name']) . '</option>', array_keys($friends))) . '</select><button class="ghost">Ask</button>', $one) : "<a href='phone.php'>Nobody owes you one yet</a>";
             } else {

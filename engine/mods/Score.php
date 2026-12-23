@@ -57,7 +57,7 @@ const MCC_SCORE_LOOKS = ['dawn' => ['Dawn', 'The back of the house, and where th
  * a counter from engine/Progress.php, how many, where, and what you are doing it for.
  */
 const MCC_SCORE_PREP = [
-    'van' => ['A car', 'car', 'Holds more than your pockets do, and somebody can wait at the wheel.', 3.0, null, 'One from your own lock-up. It will come home a little worse.'],
+    'van' => ['A car', 'car', 'Holds more than your pockets do, and somebody can wait at the wheel.', 3.0, null, 'One from your own lock-up. It will come home a little worse. If they chase you, this is what you are in.'],
     'uniform' => ['Uniforms', 'user', 'The front door opens, talking works better, and cameras in the public rooms do not look twice.', 2.5, ['encounters', 4, 'streets.php', 'Walk the streets on washing day'], 'Four encounters on the streets. Somebody will have left their line out.'],
     'key' => ['A copied key', 'key', 'Every ordinary lock in the place opens without a sound.', 3.0, ['crimes', 6, 'criminal.php', 'Get the porter\'s key out of his coat, and back in it'], 'Six crimes that come off. The sixth coat is his.'],
     'insider' => ['Somebody inside', 'eye', 'The back door is on the latch, and for the first hours the cameras see nothing. Wants paying after.', 1.5, null, 'Somebody on your phone has a cousin there. It costs you some of their trust.'],
@@ -778,6 +778,17 @@ function score_whisper(int $userid, int $id, int $beat, int $slot, string $order
     });
 }
 
+/** What the night is driven away in: the car that was brought for it. Null when there was none, and then the driver has whatever they usually have. */
+function score_wheels(array $s, array $n, int $driver): ?array
+{
+    if (!in_array('van', $n['preps'], true)) {
+        return null;
+    }
+    $van = $s['prep']['van'] ?? [];
+    $car = isset($van['car']) ? chase_car((int)$van['car'], (int)$van['by']) : null;
+    return $car !== null ? ['ride' => 'car', 'car' => (int)$car['id'], 'of' => (int)$van['by']] : ['ride' => chase_ride($driver) ?: 'car', 'car' => 0, 'of' => 0];
+}
+
 /** The night is over, whoever is out of it. Somebody has to drive. */
 function score_home(array $s): void
 {
@@ -792,7 +803,7 @@ function score_home(array $s): void
         if ($driver > 0) {
             if (heat_boon($driver, 'dot')) {
                 $set['lose'] = 0;                    // every call about you goes to the fire brigade
-            } elseif (($on = chase_get($driver)) !== null || chase_start($driver, min(5, MCC_CHASE_FROM + ($n['bells'] ? 1 : 0) + ($n['hit'] ? 1 : 0)), 'were seen leaving ' . score_place($s['job'])['name'])) {
+            } elseif (($on = chase_get($driver)) !== null || chase_start($driver, min(5, MCC_CHASE_FROM + ($n['bells'] ? 1 : 0) + ($n['hit'] ? 1 : 0)), 'were seen leaving ' . score_place($s['job'])['name'], score_wheels($s, $n, $driver))) {
                 $set = ['state' => 'away', 'chase' => ($on ?? chase_get($driver))['id'], 'lose' => 0] + $set;
             }
         }
@@ -944,7 +955,9 @@ function score_count(int $userid, int $id, array $treat): ?string
             }
         }
         if (isset($s['prep']['van']['car'])) {
-            $db->exec('UPDATE `v4_motor_cars` SET `cond` = GREATEST(5, CAST(`cond` AS SIGNED) - ?) WHERE `id` = ? AND `userid` = ?', [$n['bells'] ? 12 : 4, $s['prep']['van']['car'], $s['prep']['van']['by']]);
+            // a car that was chased home has its dents already: it is only the night itself that is left to come off
+            $chased = $s['chase'] > 0 && (int)$db->value('SELECT `car` FROM `v4_chases` WHERE `id` = ?', [$s['chase']], 0) === (int)$s['prep']['van']['car'];
+            $db->exec('UPDATE `v4_motor_cars` SET `cond` = GREATEST(5, CAST(`cond` AS SIGNED) - ?) WHERE `id` = ? AND `userid` = ?', [$n['bells'] && !$chased ? 12 : 4, $s['prep']['van']['car'], $s['prep']['van']['by']]);
         }
         $result['first'] = $sum['haul']['crown'] && $db->exec('INSERT IGNORE INTO `v4_score_first` (`job`, `userid`, `at`) VALUES (?, ?, ?)', [$s['job'], $s['leader'], $now]) === 1;
         score_save($s['id'], ['state' => 'done', 'result' => $result, 'ended' => $now]);

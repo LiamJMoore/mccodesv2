@@ -178,7 +178,7 @@ function hunt_office(string $name, int $rank, array $works, string $partner, int
 }
 
 /** The run, with you behind: 960 by 320 as the chase is. $gap is 0 to 8, how close. */
-function hunt_run(array $m, array $who, array $look, string $set, int $seed): string
+function hunt_run(array $m, array $who, array $look, string $set, int $seed, ?array $mine = null): string
 {
     $brawl = $m['step'] === 'brawl';
     $them = MCC_HUNT_CLOTH[$look['coat']];
@@ -198,7 +198,7 @@ function hunt_run(array $m, array $who, array $look, string $set, int $seed): st
         $x = 210;
         $tx = $x + 120 + (MCC_MEET_CLOSE - $m['gap']) * 56;
         $car = fn (string $c): string => "<path d='M-72-20q2-14 16-16l18-20h48l18 20h26q12 2 13 18v9H-72z' fill='{$c}'/><path d='M-30-52h18v15h-31zM-7-52h15l12 15H-7z' fill='#9DB4BC'/><circle cx='-42' cy='-8' r='12' fill='#0C0C0E'/><circle cx='-42' cy='-8' r='5' fill='#C9CDD2'/><circle cx='40' cy='-8' r='12' fill='#0C0C0E'/><circle cx='40' cy='-8' r='5' fill='#C9CDD2'/><path d='M66-28L150-44v36z' fill='#FFE9A8' opacity='.3'/>";
-        $o .= "<g class='you' transform='translate({$x} 298)'><g class='bob'>" . ($m['ride'] !== '' ? $car('#8A6A2E') : "<g transform='skewX(-12)'>" . street_person('#C39A56') . '</g>') . "</g></g><g class='them' transform='translate({$tx} 298)'><g class='bob'>" . ($m['ride'] !== '' ? $car($them) : "<g transform='skewX(-14)'>" . street_person($them, $hat) . '</g>') . '</g></g>';
+        $o .= "<g class='you' transform='translate({$x} 298)'><g class='bob'>" . ($m['ride'] !== '' ? ($mine !== null ? street_motor($mine) : $car('#8A6A2E')) : "<g transform='skewX(-12)'>" . street_person('#C39A56') . '</g>') . "</g></g><g class='them' transform='translate({$tx} 298)'><g class='bob'>" . ($m['ride'] !== '' ? $car($them) : "<g transform='skewX(-14)'>" . street_person($them, $hat) . '</g>') . '</g></g>';
     }
     return "<svg class='street' viewBox='0 0 960 320' preserveAspectRatio='xMidYMax slice' role='img' aria-label='" . e($brawl ? "You and {$who['last']}, across what is left of a table" : "{$who['last']}, with you behind") . "'>{$o}</svg>";
 }

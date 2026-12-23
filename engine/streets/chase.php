@@ -3,10 +3,10 @@
 return <<<'TXT'
 # c_lights | The lights at the crossing | mode=car set=junction
 Red ahead, a milk float to the left, and a siren behind you that has just found its second note.
-> Go through on the red | agility 58 | 2 -2
+> Go through on the red | agility 58 | 2 -2 | car:pull
 + Four horns, one hat in the road, and a very clean gap between two lorries. The siren has to stop and apologise its way across.
 - The gap was one lorry wide. You come out of it backwards, with them looking at you through the windscreen.
-> Take the left, round the float | agility 74 | 1 -1
+> Take the left, round the float | agility 74 | 1 -1 | car:corner
 + You leave him a wing mirror, and he leaves you a pint. The next street is empty.
 - He pulls out as you pull in. Sixty bottles go under your wheels, and you waltz.
 > Stop, and let them come past you | IQ 55 | 2 -2
@@ -15,22 +15,22 @@ Red ahead, a milk float to the left, and a siren behind you that has just found 
 
 # c_market | Straight through the market | mode=car set=market
 Wednesday. You had forgotten about Wednesday. There are ninety stalls between you and the river, and most of them are fruit.
-> Down the middle, hand on the horn | agility 60 | 2 -1
+> Down the middle, hand on the horn | agility 60 | 2 -1 | car:corner
 + They have all done this before. The stalls fold back like a curtain, and come together again behind you, in front of them.
 - You are now wearing an awning. You drive by the light that comes through the stripes.
-> Ram the fish cart into their path | strength 57 | 2 -2
+> Ram the fish cart into their path | strength 57 | 2 -2 | car:tough
 + Nobody has ever driven well on haddock.
 - It is bolted down. You find out what else is, going round the end of it on two wheels.
-> Turn off before the first stall | agility 78 | 1 -1
+> Turn off before the first stall | agility 78 | 1 -1 | car:stop
 + An archway, a yard, a gate that somebody has very kindly left open. You shut it after you, like a good neighbour.
 - It is a yard. It has one way in. You use it twice.
 
 # c_bridge | The lifting bridge | mode=car set=bridge
 The bell is going, the barrier is coming down, and the bridge has begun to go up, for a very small boat with a very tall mast.
-> Go for it | guard 49 | 3 -2
+> Go for it | guard 49 | 3 -2 | car:speed
 + There is a second when nobody is holding the car, and you do not enjoy it. Then there is the other side. On theirs, somebody has thrown down his cap.
 - You stop with the front wheels on the river. You back off it carefully, with a constable waving you on.
-> Swing down on to the towpath | agility 65 | 2 -1
+> Swing down on to the towpath | agility 65 | 2 -1 | car:corner
 + It is one inch wider than you are. They try it. They are two inches wider than you are.
 - There is a horse on it, who was there first. You both back up for some distance.
 > Pay the bridgeman to bring it down behind you | IQ 80 | 1 -1 | cost:1
@@ -39,7 +39,7 @@ The bell is going, the barrier is coming down, and the bridge has begun to go up
 
 # c_tram | Between two trams | mode=car set=tram
 One tram coming, one tram going, and between them, for about as long as it takes to say so, a car's width of daylight.
-> Take the daylight | agility 54 | 2 -2
+> Take the daylight | agility 54 | 2 -2 | car:pull
 + Sparks down both doors. On either side, for a moment, you see a row of faces with their mouths open, like a choir.
 - You are not between them for long. You get out of the end like a pip.
 > Tuck in behind the slow one | IQ 71 | 1 -1
@@ -51,7 +51,7 @@ One tram coming, one tram going, and between them, for about as long as it takes
 
 # c_docks | The quay | mode=car set=docks
 The road runs out and the quay starts. Cranes, wet cobbles, a ship being loaded, and, now you look, no road at the other end of it either.
-> Up the planks and through the warehouse | agility 63 | 2 -1
+> Up the planks and through the warehouse | agility 63 | 2 -1 | car:tough
 + In at one door and out at the other, with a bale of cotton on the roof. They stop to ask the foreman, and he takes his time.
 - The other door is a wall. You turn round in there, by touch, among a great deal of china.
 > Lights off, in behind the crates | IQ 68 | 1 -1
@@ -63,34 +63,34 @@ The road runs out and the quay starts. Cranes, wet cobbles, a ship being loaded,
 
 # c_hill | Gallows Hill, going down | mode=car set=hill
 It is the steepest street in {city}, it has a bend at the bottom, and your brakes have started to smell like a blacksmith's.
-> Take your foot off everything | guard 56 | 2 -2
+> Take your foot off everything | guard 56 | 2 -2 | car:speed
 + You go round the bend with your eyes shut. When you open them, you seem to be on a different road, and by yourself.
 - You take the bend, then a fence, then the washing. You come out dressed as a family of five.
-> Nudge the coal lorry's tailgate | strength 62 | 2 -1
+> Nudge the coal lorry's tailgate | strength 62 | 2 -1 | car:tough
 + A ton and a half of best nutty slack goes down the hill behind you, making a noise like applause.
 - It nudges you back.
-> Turn off into the convent drive | agility 73 | 1 -1
+> Turn off into the convent drive | agility 73 | 1 -1 | car:stop
 + A nun closes the gates after you. She does not say one word about it. You find out later that they have taken a vow.
 - The drive goes round a fountain and out again. You wave to the sisters, twice.
 
 # c_lane | One car wide | mode=car set=alley
 An alley, dustbins on both sides, and a square of street lamp at the end of it. Behind you, the square is filling up with police car.
-> Flat out, and mind the bins | agility 66 | 1 -1
+> Flat out, and mind the bins | agility 66 | 1 -1 | car:speed
 + You hit nine out of ten. They go bouncing back up the alley, like a brass band falling downstairs.
 - You hit the tenth. It was the one with something in it.
-> Jam the car across it and leg it | strength 76 | 2 -1 | foot
+> Jam the car across it and leg it | strength 76 | 2 -1 | foot car:tough
 + You leave by the window. The car fits that alley like a cork. They will have to go round by the cathedral.
 - It goes in at a slant, and they squeeze by with their stomachs held in. You are already running.
-> Reverse at them | guard 48 | 3 -2
+> Reverse at them | guard 48 | 3 -2 | car:tough
 + There is a rule in this town that nobody reverses at the police. They have never had to think about it before. They get out of your way while they do.
 - They have thought about it before.
 
 # c_level | The level crossing | mode=car set=rail
 Gates shut, lamp swinging, and the night goods coming down the line, sixty wagons, in no hurry at all.
-> Round the gates | guard 52 | 3 -2
+> Round the gates | guard 52 | 3 -2 | car:pull
 + You feel it go by in your teeth. Then there are sixty wagons between you, and you count every one.
 - The first gate, yes. You sit on the line and look at the lamp getting bigger, and then you go back.
-> Run alongside and cross at the next one | agility 62 | 2 -1
+> Run alongside and cross at the next one | agility 62 | 2 -1 | car:speed
 + You and the engine driver look at each other for half a mile. He touches his cap, and lets you have it by a yard.
 - The next one is shut as well. It is the same railway.
 > Bribe the crossing keeper to say you turned off | IQ 77 | 1 -1 | cost:1

@@ -37,6 +37,40 @@ function motors_plan_choice(string $picked): string
     return $out . '</fieldset>';
 }
 
+/** The players' runs waiting on the start line: one line for each class of car they could turn up in, with whose place it is. */
+function motors_line_up(array $course, array $real, array $cars): string
+{
+    $out = '';
+    foreach ($real as $class => $r) {
+        $mine = array_values(array_filter($cars, fn (array $c): bool => MCC_MOTORS_MODELS[$c['model']][1] === $class));
+        $out .= '<li>' . motors_car_svg($r['run'][5]) . '<p>' . art_face_img($r['userid'], 40) . "<span><b><a href='viewuser.php?u={$r['userid']}'>" . e($r['username']) . '</a></b><small>in a ' . e(motors_note($r['run'][5])) . '. On the line if you bring ' . (count($mine) > 1 ? 'a class ' . $class . ' car' : 'the ' . e(motors_note($mine[0])))
+            . ', in place of ' . e($course['rivals'][$r['spot']][0]) . ".</small></span></p><strong>" . motors_time($r['total']) . '</strong></li>';
+    }
+    return $out === '' ? '' : "<h5>Ran it today, and waiting</h5><ul class='waits'>{$out}</ul>";
+}
+
+/** The best time today in each class, and the player's own beside it. */
+function motors_clock_board(array $course, array $best, ?array $mine, int $userid, bool $hush, string $token): string
+{
+    $out = "<section class='clock'><header><h5>Best times today, in the " . ($course['rain'] ? 'wet' : 'dry') . '</h5>'
+        . play_form("motors.php?v=race&no={$course['no']}", 'motors', "<button class='ghost'>" . ($hush ? 'Tell me when mine is beaten' : 'Do not tell me when mine is beaten') . '</button>', ['do' => 'hush', 'hush' => $hush ? 0 : 1], '', $token) . '</header>';
+    if (!$best) {
+        $out .= "<p class='quiet'>Nobody has a time here yet. The first one up is the one to beat.</p>";
+    } else {
+        $out .= '<ol>';
+        foreach ($best as $class => $r) {
+            $out .= '<li' . ($r['userid'] === $userid ? " class='me'" : '') . "><i>Class {$class}</i>" . motors_car_svg($r['run'][5]) . "<span><a href='viewuser.php?u={$r['userid']}'>" . e($r['username']) . '</a><small>' . e(motors_note($r['run'][5])) . '</small></span><strong>' . motors_time($r['total']) . '</strong></li>';
+        }
+        $out .= '</ol>';
+    }
+    if ($mine !== null && (int)$mine['class'] > 0) {
+        $met = (int)$mine['met'];
+        $out .= '<p><b>Yours: ' . motors_time((int)$mine['total']) . "</b>, class {$mine['class']}" . ((int)$mine['rain'] !== (int)$course['rain'] ? ', in the ' . ((int)$mine['rain'] ? 'wet' : 'dry') : '') . '. '
+            . ($met === 0 ? 'Nobody has lined up against it yet.' : 'It has been on ' . ($met === 1 ? 'one start line' : "{$met} start lines") . ' since, and finished in front ' . ([0 => 'not once', 1 => 'once', 2 => 'twice'][(int)$mine['held']] ?? "{$mine['held']} times") . '.') . '</p>';
+    }
+    return $out . '</section>';
+}
+
 /** What a driver should know about a course before picking a car and a plan. */
 function motors_briefing(array $course): string
 {
@@ -63,6 +97,7 @@ function motors_show(array $run, string $outcome, array $names = []): string
         $rows[$i]['key'] = $names[$i]['key'] ?? ($d[4] ? 'You' : implode('', array_map(fn ($w) => $w[0], explode(' ', $rows[$i]['name']))));
         $rows[$i]['i'] = $i;
         $rows[$i]['me'] = $names ? $names[$i]['me'] : (bool)$d[4];
+        $rows[$i]['user'] = (int)($d[6] ?? 0);
     }
     foreach (array_reverse($rows) as $d) {
         [$x, $y] = $track['ends'][5];
@@ -72,7 +107,7 @@ function motors_show(array $run, string $outcome, array $names = []): string
     $data = ['share' => $track['share'], 'times' => array_column($run['rows'], 1)];
     $out = "<section class='run' data-run='" . e((string)json_encode($data)) . "'><header><h4>" . e($course['name']) . "</h4><button type='button' class='ghost' data-run-again hidden>Watch again</button></header>" . motors_track_svg($course, true, $dots) . "<ol class='times'>";
     foreach ($rows as $place => $d) {
-        $out .= "<li class='d{$d['i']}" . ($d['me'] ? ' me' : '') . "' data-row='{$d['i']}'><b class='key'>" . e($d['key']) . "</b><span class='name'>" . e($d['name']) . '<small>' . ['hard' => 'Started hard', 'save' => 'Saved the tyres', 'cut' => 'Took the shortcut'][$d[3]]
+        $out .= "<li class='d{$d['i']}" . ($d['me'] ? ' me' : '') . "' data-row='{$d['i']}'><b class='key'>" . e($d['key']) . "</b><span class='name'>" . ($d['user'] > 0 ? "<a href='viewuser.php?u={$d['user']}'>" . e($d['name']) . '</a>' : e($d['name'])) . '<small>' . ($d['user'] > 0 ? 'Ran it earlier today. ' : '') . ['hard' => 'Started hard', 'save' => 'Saved the tyres', 'cut' => 'Took the shortcut'][$d[3]]
             . ($d[2] === 'made' ? ', and it opened up' : ($d[2] === 'missed' ? ', and lost by it' : '')) . "</small></span><span class='secs'>";
         foreach ($d[1] as $k => $t) {
             $best = $t === min(array_map(fn ($r) => $r[1][$k], $rows));
@@ -89,7 +124,10 @@ function motors_race_card(array $r): string
 {
     $c = $r['course'];
     $chips = ['money' => $r['paid'] - $r['fee'], 'exp' => $r['exp']];
-    $tail = ($r['points'] > 0 ? "{$r['points']} point" . ($r['points'] === 1 ? '' : 's') . " on this week's board. " : '') . 'Rating ' . ($r['rate'] >= 0 ? '+' : '&minus;') . abs($r['rate']) . ". The car lost {$r['wear']}% of its condition.";
+    $mine = $r['ran'][0]['total'];
+    $about = $r['real'] === null ? '' : ($r['real']['total'] > $mine ? 'You beat ' . e($r['real']['username']) . ' by ' . number_format(($r['real']['total'] - $mine) / 100, 2) . ' seconds. ' : ($r['real']['total'] < $mine ? e($r['real']['username']) . ' was ' . number_format(($mine - $r['real']['total']) / 100, 2) . ' seconds too good. ' : 'You and ' . e($r['real']['username']) . ' could not be separated. '));
+    $about .= $r['best'] === null || $r['best']['total'] > $mine ? "That is the best time in class {$r['class']} today. " : '';
+    $tail = $about . ($r['points'] > 0 ? "{$r['points']} point" . ($r['points'] === 1 ? '' : 's') . " on this week's board. " : '') . 'Rating ' . ($r['rate'] >= 0 ? '+' : '&minus;') . abs($r['rate']) . ". The car lost {$r['wear']}% of its condition.";
     return match ($r['place']) {
         1 => play_outcome($c['grade'] === 3 ? 'jackpot' : 'win', 'You won', 'The purse was ' . money_formatter($r['paid']) . ', less ' . money_formatter($r['fee']) . " to enter. {$tail}", $chips),
         2 => play_outcome('win', 'Second', 'Second takes twice the entry. ' . $tail, $chips),
@@ -100,7 +138,7 @@ function motors_race_card(array $r): string
 $view = in_choice('v', ['street', 'garage', 'race', 'board'], 'street', $_GET);
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['lift', 'sell', 'strip', 'fit', 'paint', 'repair', 'bay', 'race', 'challenge', 'accept', 'decline'], '', $_POST);
+    $do = in_choice('do', ['lift', 'sell', 'strip', 'fit', 'paint', 'repair', 'bay', 'race', 'challenge', 'accept', 'decline', 'getaway', 'hush'], '', $_POST);
     $car = in_int('car', 0, $_POST);
     $plan = in_choice('plan', array_keys(MCC_MOTORS_PLANS), '', $_POST);
     if (!verify_csrf_code('motors', in_str('verf', 64, '', $_POST)) || $do === '') {
@@ -145,13 +183,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'bay') {
         $r = motors_bay($userid, in_int('have', 0, $_POST));
         $said = is_array($r) ? play_outcome('win', 'Another bay', "You have {$r['bays']} now. The landlord did not ask what for.", ['money' => -$r['money']]) : play_outcome('info', 'No new bay', e($r));
+    } elseif ($do === 'getaway') {
+        $r = motors_getaway($userid, in_int('car', 0, $_POST) * in_int('keep', 0, $_POST));
+        $said = is_string($r) ? play_outcome('info', 'Not that one', e($r)) : ($r['car'] === null ? play_outcome('info', 'Back in its bay', 'If it comes to running, you will take whatever is nearest.')
+            : play_outcome('info', 'The ' . e(motors_note($r['car'])) . ' stands by the door', 'If they come after you, this is what you are in. What it is good at will help you, what it is bad at will not, and it will have the dents to show for it.'));
+    } elseif ($do === 'hush') {
+        $r = motors_hush($userid, in_int('hush', 0, $_POST) === 1);
+        $said = is_string($r) ? play_outcome('info', 'Nothing changed', e($r)) : play_outcome('info', $r['hush'] ? 'Not a word' : 'You will hear', $r['hush'] ? 'Nobody will tell you when a time of yours is beaten. It is on the page, if you look.' : 'Once for each time you set, when somebody beats it.');
     } elseif ($do === 'race') {
         $r = motors_race($userid, in_str('day', 10, '', $_POST), in_int('no', 0, $_POST), $car, $plan);
         unset($_GET['no']);            // after a race the next course that has not been run comes up
         $said = is_array($r) ? motors_show(json_decode(motors_keep($r['course'], $r['ran'], 0), true), motors_race_card($r)) : play_outcome('info', 'You did not start', e($r));
     } elseif ($do === 'challenge') {
-        $r = motors_challenge($userid, in_str('name', 40, '', $_POST), in_str('day', 10, '', $_POST), in_int('no', 0, $_POST), $car, $plan, in_int('stake', 0, $_POST));
-        $said = is_array($r) ? play_outcome('info', 'Challenge sent', 'Your stake is held until ' . e($r['to']) . ' answers. If they refuse, or say nothing for ' . MCC_MOTORS_DUEL_HOURS . ' hours, you get it all back.', ['money' => -$r['stake']]) : play_outcome('info', 'No challenge', e($r));
+        $name = trim(in_str('name', 40, '', $_POST));
+        $any = in_int('any', 0, $_POST) === 1;
+        $r = $name === '' && !$any ? 'Say who, or put it up for anybody.' : motors_challenge($userid, $any ? '' : $name, in_str('day', 10, '', $_POST), in_int('no', 0, $_POST), $car, $plan, in_int('stake', 0, $_POST));
+        $said = is_array($r) ? play_outcome('info', $any ? 'It is up on the wall' : 'Challenge sent', 'Your stake is held until ' . ($any ? 'somebody takes it. If nobody does for ' : e($r['to']) . ' answers. If they refuse, or say nothing for ') . MCC_MOTORS_DUEL_HOURS . ' hours, you get it all back.', ['money' => -$r['stake']]) : play_outcome('info', 'No challenge', e($r));
     } elseif ($do === 'accept') {
         $id = in_int('duel', 0, $_POST);
         $r = motors_accept($userid, $id, $car, $plan);
@@ -237,7 +284,7 @@ if ($view === 'garage') {
             echo "<li class='bay empty'><a href='motors.php?v=street'><span>Empty</span><small>Find something to put in it</small></a></li>";
             continue;
         }
-        echo "<li class='bay" . ($on !== null && $on['id'] === $c['id'] ? ' on' : '') . "'><a href='motors.php?v=garage&amp;car={$c['id']}#bench'" . ($on !== null && $on['id'] === $c['id'] ? " aria-current='true'" : '') . '>' . motors_car_svg($c) . '<span>' . e(motors_note($c)) . "</span><small>{$c['cond']}%" . ((int)$c['duel'] > 0 ? ', entered in a race' : ((int)$c['hot_until'] > $now ? ', hot' : '')) . '</small></a></li>';
+        echo "<li class='bay" . ($on !== null && $on['id'] === $c['id'] ? ' on' : '') . "'><a href='motors.php?v=garage&amp;car={$c['id']}#bench'" . ($on !== null && $on['id'] === $c['id'] ? " aria-current='true'" : '') . '>' . ((int)$garage['getaway'] === (int)$c['id'] ? "<em class='tag gold'>Getaway car</em>" : '') . motors_car_svg($c) . '<span>' . e(motors_note($c)) . "</span><small>{$c['cond']}%" . ((int)$c['duel'] > 0 ? ', entered in a race' : ((int)$c['hot_until'] > $now ? ', hot' : '')) . '</small></a></li>';
     }
     $next = (int)$garage['bays'] + 1;
     if (isset(MCC_MOTORS_BAY_PRICE[$next])) {
@@ -267,6 +314,7 @@ if ($view === 'garage') {
             echo (($why = array_filter($why)) ? '<p class="sub">' . implode('. ', $why) . '.</p>' : '') . rush_button('car', (int)$on['id'], (int)$on['hot_until'] - $now, "motors.php?v=garage&car={$on['id']}") . '</div>';
         }
         $cost = motors_fit_cost($on);
+        $flight = chase_points($on);
         $stock = motors_stats(['engine' => 'stock', 'tyres' => 'stock', 'brakes' => 'stock', 'frame' => 'stock'] + $on)['stats'];
         echo "<dl class='gauges'>";
         foreach ($s['stats'] as $k => $n) {
@@ -275,6 +323,16 @@ if ($view === 'garage') {
             echo '<div><dt>' . MCC_MOTORS_STATS[$k] . "<small>" . strtolower(array_values(MCC_MOTORS_ROADS)[$road][0]) . "</small></dt><dd><span class='bar' style='--v:" . max(2, min(100, $n)) . "%'><i></i></span><b>{$n}</b><small>" . ($d === 0 ? '' : ($d > 0 ? "+{$d}" : "&minus;" . abs($d))) . '</small></dd></div>';
         }
         echo '</dl></section>';
+        $kept = (int)$garage['getaway'] === $id;
+        $bought = MCC_CHASE_RIDES[vehicle_of($userid) ?? ''] ?? 0;
+        echo "<section class='flee" . ($kept ? ' on' : '') . "'><div><h4>With the law behind you</h4><p>" . ($kept
+            ? ((int)$on['cond'] < MCC_MOTORS_MIN_COND ? 'This is your getaway car, and it will not start. Until it is mended you take whatever is nearest.' : ($locked ? 'This is your getaway car, and it is entered in a race. Until that is run you take whatever is nearest.' : 'This is your getaway car. When they come after you, you are in it.'))
+            : ($garage['getaway'] > 0 && isset($cars[(int)$garage['getaway']]) ? 'You keep the ' . e(motors_note($cars[(int)$garage['getaway']])) . ' for running in. This one would do it like this.' : 'You have not picked out a car to run in, so you take whatever is nearest: no better, no worse, and no dents. This one would do it like this.'))
+            . ' Every turning that goes wrong costs it a few points of condition.' . (!$kept && $bought > 0 ? " Your own ride gives +{$bought} on agility, and would stay at home." : '') . "</p></div><dl>";
+        foreach ($flight as $k => $n) {
+            echo "<div class='" . ($n > 0 ? 'up' : ($n < 0 ? 'dn' : '')) . "'><dt>" . MCC_MOTORS_STATS[$k] . '</dt><dd>' . ($n < 0 ? '&minus;' : ($n > 0 ? '+' : '')) . abs($n) . '</dd></div>';
+        }
+        echo '</dl>' . $form("<button class='ghost'>" . ($kept ? 'Leave it at home' : 'Make it your getaway car') . '</button>', ['do' => 'getaway', 'keep' => $kept ? 0 : 1]) . '</section>';
         if (!$locked) {
             echo '<h4>Fit it out</h4><p class="lede">Every fitting gives to one kind of road and takes from another. Each takes <b>' . $cost['parts'] . ' parts</b> and <b>' . money_formatter($cost['money']) . '</b> on this car. Putting it back as built is free.</p>';
             $short = (int)$me['money'] < $cost['money'] || (int)$garage['parts'] < $cost['parts'];
@@ -317,7 +375,7 @@ if ($view === 'race') {
     $did = in_int('duel', 0, $_GET);
     if ($did > 0) {
         $duel = $db->row('SELECT `d`.*, `a`.`username` AS `from_name`, `b`.`username` AS `to_name` FROM `v4_motor_duels` AS `d` LEFT JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` LEFT JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user`
-            WHERE `d`.`id` = ? AND (`d`.`to_user` = ? OR `d`.`from_user` = ?)', [$did, $userid, $userid]);
+            WHERE `d`.`id` = ? AND (`d`.`to_user` = ? OR `d`.`from_user` = ? OR (`d`.`to_user` = 0 AND `d`.`status` = \'open\'))', [$did, $userid, $userid]);
     }
     if ($duel !== null && $duel['status'] === 'done' && !isset($_POST['do'])) {
         // the rows are kept with the one who accepted first
@@ -328,7 +386,7 @@ if ($view === 'race') {
         echo motors_show(json_decode((string)$duel['run'], true), $card, [['key' => $mine ? 'You' : strtoupper(substr((string)$duel['to_name'], 0, 1)), 'me' => $mine], ['key' => $mine ? strtoupper(substr((string)$duel['from_name'], 0, 1)) : 'You', 'me' => !$mine]]);
         echo '<p>' . replay_link('duel', $did) . '</p>';
     }
-    $answer = $duel !== null && $duel['status'] === 'open' && (int)$duel['to_user'] === $userid ? $duel : null;
+    $answer = $duel !== null && $duel['status'] === 'open' && ((int)$duel['to_user'] === $userid || ((int)$duel['to_user'] === 0 && (int)$duel['from_user'] !== $userid)) ? $duel : null;
     if ($duel !== null && $answer === null && $duel['status'] !== 'done' && $duel['status'] !== 'open' && $said === '') {
         echo "<p class='note'>That challenge is over: it was " . ($duel['status'] === 'expired' ? 'not answered in time' : ($duel['status'] === 'refused' ? 'refused' : 'called off')) . '.</p>';
     }
@@ -337,7 +395,8 @@ if ($view === 'race') {
         foreach ($duels as $d) {
             $in = (int)$d['to_user'] === $userid;
             $where = e(motors_courses($d['day'])[(int)$d['course']]['name']);
-            echo '<li' . ($answer !== null && $answer['id'] === $d['id'] ? " class='on'" : '') . '>' . art_face_img($in ? (int)$d['from_user'] : (int)$d['to_user'], 44) . '<p>' . ($in ? '<b>' . e((string)$d['from_name']) . '</b> wants to race you at ' . $where : 'You challenged <b>' . e((string)$d['to_name']) . "</b> at {$where}")
+            $any = !$in && (int)$d['to_user'] === 0;
+            echo '<li' . ($answer !== null && $answer['id'] === $d['id'] ? " class='on'" : '') . '>' . art_face_img($any ? $userid : ($in ? (int)$d['from_user'] : (int)$d['to_user']), 44) . '<p>' . ($any ? "You will race <b>anybody</b> at {$where}" : ($in ? '<b>' . e((string)$d['from_name']) . '</b> wants to race you at ' . $where : 'You challenged <b>' . e((string)$d['to_name']) . "</b> at {$where}"))
                 . ' for <b>' . money_formatter((int)$d['stake']) . "</b>.<small>Runs out in <time data-left='" . max(0, (int)$d['expires'] - $now) . "'>" . motors_clock((int)$d['expires'] - $now) . "</time></small></p><div class='two'>"
                 . ($in && ($answer === null || $answer['id'] !== $d['id']) ? "<a class='btn' href='motors.php?v=race&amp;duel={$d['id']}'>Look at it</a>" : '')
                 . play_form('motors.php?v=race', 'motors', "<button class='ghost'>" . ($in ? 'Refuse' : 'Call it off') . '</button>', ['do' => 'decline', 'duel' => $d['id']], '', $token) . '</div></li>';
@@ -356,6 +415,13 @@ if ($view === 'race') {
             echo "<a href='motors.php?v=race&amp;no={$n}'" . ($n === $no ? " class='on' aria-current='true'" : '') . '>' . motors_track_svg($c) . '<b>' . e($c['name']) . '</b><small>' . (isset($ran[$n]) ? 'You came ' . motors_nth((int)$ran[$n]) : (($late = weather_course_shut($c, (int)$ir['location'])) !== '' ? $late . ', pays ' : 'Pays ') . MCC_MOTORS_PURSE[$c['grade']] . ' to 1') . '</small></a>';
         }
         echo '</nav>';
+        if ($open = motors_open($userid, (int)$me['level'])) {
+            echo "<section class='wall-of'><h5>Will race anybody</h5><ul class='duels'>";
+            foreach ($open as $d) {
+                echo '<li>' . art_face_img((int)$d['from_user'], 44) . "<p><b><a href='viewuser.php?u={$d['from_user']}'>" . e($d['from_name']) . '</a></b>, level ' . $d['level'] . ', at ' . e(motors_courses($d['day'])[(int)$d['course']]['name']) . ', for <b>' . money_formatter((int)$d['stake']) . "</b>.<small>Up for another <time data-left='" . max(0, (int)$d['expires'] - $now) . "'>" . motors_clock((int)$d['expires'] - $now) . "</time></small></p><a class='btn ghost' href='motors.php?v=race&amp;duel={$d['id']}'>Look at it</a></li>";
+            }
+            echo '</ul></section>';
+        }
     }
     $asks = [];
     foreach ($course['roads'] as $r) {
@@ -376,21 +442,26 @@ if ($view === 'race') {
         foreach ($course['rivals'] as [$rname, $rplan, $good]) {
             $who[] = '<li><b>' . e($rname) . '</b><small>' . ['hard' => 'Starts hard', 'save' => 'Saves the tyres', 'cut' => 'Takes shortcuts'][$rplan] . '. Good ' . ['speed' => 'on the straights', 'pull' => 'on a climb', 'corner' => 'in the bends', 'stop' => 'at the hairpins', 'tough' => 'over cobbles'][$good] . '.</small></li>';
         }
-        echo "<div class='against'><h5>Against you</h5><ul>" . implode('', $who) . '</ul></div>';
+        echo isset($ran[$no]) ? '' : "<div class='against'><h5>Against you</h5><ul>" . implode('', $who) . '</ul></div>';
+        $mine = isset($ran[$no]) ? $db->row('SELECT * FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no]) : null;
+        $clock = motors_clock_board($course, motors_best($course), $mine, $userid, (int)$garage['hush'] === 1, $token);
+        if ($mine === null && $able && weather_course_shut($course, (int)$ir['location']) === '') {
+            echo motors_line_up($course, motors_real($userid, $course, array_values(array_unique(array_map(fn (array $c): int => MCC_MOTORS_MODELS[$c['model']][1], $able)))), $able);
+        }
         if (isset($ran[$no])) {
             if ($said === '') {
-                $old = $db->row('SELECT * FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no]);
-                echo motors_show(json_decode($old['run'], true), play_outcome((int)$old['place'] <= 2 ? 'win' : 'lose', 'You came ' . motors_nth((int)$old['place']), (int)$old['paid'] > 0 ? 'It paid ' . money_formatter((int)$old['paid']) . '.' : 'It paid nothing.'));
+                echo motors_show(json_decode($mine['run'], true), play_outcome((int)$mine['place'] <= 2 ? 'win' : 'lose', 'You came ' . motors_nth((int)$mine['place']), (int)$mine['paid'] > 0 ? 'It paid ' . money_formatter((int)$mine['paid']) . '.' : 'It paid nothing.'));
             }
-            echo '<p>' . replay_link('race', (int)$db->value('SELECT `id` FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no])) . "</p><p class='note'>You have had your start here today. New courses go up at midnight.</p>";
+            echo '<p>' . replay_link('race', (int)$mine['id']) . "</p><p class='note'>You have had your start here today. New courses go up at midnight.</p>";
         } elseif (($late = weather_course_shut($course, (int)$ir['location'])) !== '') {
             echo "<p class='note'>" . ($late === 'After dark' ? 'They only run this one after dark, from 17:00 to 05:00, or when the weather makes it dark enough.' : 'They only run this one by daylight, from 05:00 to 17:00.') . '</p>';
         } elseif ($able) {
             echo play_form("motors.php?v=race&no={$no}", 'motors', motors_car_choice($cars, $asks, $picked, true) . motors_plan_choice('') . "<button class='big'>To the start line</button><p class='quiet'>Winning pays " . MCC_MOTORS_PURSE[$course['grade']] . ' times the entry, second place twice. The class of your car sets the entry and how quick the regulars are.</p>', ['do' => 'race', 'day' => $day, 'no' => $no], 'entry', $token);
         }
         if (!$able) {
-            echo "<p class='note'>You have no car fit to race. <a href='motors.php?v=" . ($cars ? "garage'>Your bays" : "street'>See what is parked outside") . '</a></p>';
+            echo "<p class='note'>You have no car fit to race. <a href='motors.php?v=" . ($cars ? "garage'>Your bays" : "street'>See what is parked outside") . '</a></p>' . $clock;
         } else {
+            echo $clock;
             $opts = '';
             foreach ($able as $c) {
                 $opts .= "<option value='{$c['id']}'>" . e(motors_note($c)) . ", {$c['cond']}%</option>";
@@ -400,8 +471,8 @@ if ($view === 'race') {
                 $plans .= "<option value='{$k}'>{$pname}</option>";
             }
             $top = motors_stake_max((int)$me['level'], PHP_INT_MAX);
-            echo "<details class='dare' id='dare'><summary>Challenge a driver on this course</summary><p class='sub'>You both put up the same stake. It is held until they answer. They see the course and the stake, not your car or your plan. The winner takes the pot, less " . MCC_MOTORS_CUT_PERCENT . '%.</p>'
-                . play_form("motors.php?v=race&no={$no}", 'motors', "<label>Driver<input type='text' name='name' maxlength='40' required autocomplete='off' /></label><label>Stake, up to " . money_formatter($top) . "<input type='number' name='stake' min='" . MCC_MOTORS_STAKE_MIN . "' max='{$top}' required inputmode='numeric' /></label><label>Car<select name='car'>{$opts}</select></label><label>Plan<select name='plan'>{$plans}</select></label><button>Send the challenge</button>", ['do' => 'challenge', 'day' => $day, 'no' => $no], '', $token) . '</details>';
+            echo "<details class='dare' id='dare'><summary>Challenge a driver on this course</summary><p class='sub'>You both put up the same stake. It is held until they answer. They see the course and the stake, not your car or your plan. Leave the name out and tick the box, and whoever comes along may take it. The winner takes the pot, less " . MCC_MOTORS_CUT_PERCENT . '%.</p>'
+                . play_form("motors.php?v=race&no={$no}", 'motors', "<div class='whom'><label>Driver<input type='text' name='name' maxlength='40' autocomplete='off' /></label><label class='any'><input type='checkbox' name='any' value='1' /> Anybody who dares</label></div><label>Stake, up to " . money_formatter($top) . "<input type='number' name='stake' min='" . MCC_MOTORS_STAKE_MIN . "' max='{$top}' required inputmode='numeric' /></label><label>Car<select name='car'>{$opts}</select></label><label>Plan<select name='plan'>{$plans}</select></label><button>Send the challenge</button>", ['do' => 'challenge', 'day' => $day, 'no' => $no], '', $token) . '</details>';
         }
     }
 }
