@@ -248,6 +248,6 @@ with Server(PORT) as srv:
 r = subprocess.run(["php", "tests/v4/courier_engine.php"], cwd=ROOT, capture_output=True, text=True, errors="replace")
 print(r.stdout, end="")
 failed += r.stdout.count("FAIL  ")
-check(r.returncode == 0 and r.stdout.count("ok    ") == 14, "every question about the engine was asked", r.stdout[-300:] + r.stderr[-500:])
+check(r.returncode == 0 and r.stdout.count("ok    ") == 15, "every question about the engine was asked", r.stdout[-300:] + r.stderr[-500:])
 print(f"{failed} failed" if failed else "all good")
 sys.exit(1 if failed else 0)

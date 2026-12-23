@@ -88,6 +88,22 @@ function courier_hush(): array
     return $out;
 }
 
+/** Is somebody who is not to be named in a line? A question to ask of each line; $hush is courier_hush(). The paper and Earwig both ask it. */
+function courier_hushed(array $hush): Closure
+{
+    // whole words only, and somebody who is called "the" or "with" does not silence every line there is
+    $plain = implode(' ', array_column(MCC_COURIER_KNOWS, 0)) . ' ' . require dirname(__DIR__) . '/feed/events.php';
+    $hidden = array_filter($hush, fn (string $n): bool => $n !== '' && !(preg_match('/^[a-z]+$/', $n) && preg_match("/(?<![A-Za-z0-9_]){$n}(?![A-Za-z0-9_])/", $plain)));
+    return function (string $text) use ($hidden): bool {
+        foreach ($hidden as $name) {
+            if (str_contains($text, $name) && preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', $text)) {
+                return true;
+            }
+        }
+        return false;
+    };
+}
+
 /** A sum in words the Wire prints, as a number. */
 function courier_sum(string $money): int
 {
@@ -136,14 +152,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
         return "[[p:{$id}]]";
     };
     $quiet = fn (int $id): bool => isset($hush[$id]);
-    $said = function (string $text) use ($hush): bool {                      // is somebody who is not to be named in it?
-        foreach ($hush as $name) {
-            if ($name !== '' && str_contains($text, $name)) {
-                return true;
-            }
-        }
-        return false;
-    };
+    $said = courier_hushed($hush);
     $add = function (string $kind, float $w, array $f, int $by = 0, int $at = 0, int $city = 0, array $pic = []) use (&$stories, &$people): void {
         $stories[] = ['t' => $kind, 'w' => $w - (($people[$by][1] ?? false) ? MCC_COURIER_RESIDENT : 0), 'f' => $f, 'by' => $by, 'at' => $at, 'city' => $city, 'pic' => $pic];
     };

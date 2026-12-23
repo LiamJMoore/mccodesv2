@@ -192,17 +192,7 @@ function feed_news(int $from, int $now, array &$s): array
     global $db;
     $out = [];
     $hush = courier_hush();
-    // whole words only, and somebody who is called "the" or "with" does not silence every line there is
-    $plain = implode(' ', array_column(MCC_COURIER_KNOWS, 0)) . ' ' . require dirname(__DIR__) . '/feed/events.php';
-    $hidden = array_filter($hush, fn (string $n): bool => $n !== '' && !(preg_match('/^[a-z]+$/', $n) && preg_match("/(?<![A-Za-z0-9_]){$n}(?![A-Za-z0-9_])/", $plain)));
-    $said = function (string $text) use ($hidden): bool {
-        foreach ($hidden as $name) {
-            if (str_contains($text, $name) && preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', $text)) {
-                return true;
-            }
-        }
-        return false;
-    };
+    $said = courier_hushed($hush);
     $p = fn (int $id): string => "[[p:{$id}]]";
     $add = function (string $kind, float $w, array $f, int $at, int $by = 0, array $not = []) use (&$out): void {
         $out[] = ['kind' => $kind, 'w' => $w, 'f' => $f, 'by' => $by, 'at' => $at, 'not' => $not];
@@ -922,10 +912,12 @@ function feed_rank(int $ears): ?array
     return $out;
 }
 
+const MCC_FEED_ANSWERS = 'SELECT COUNT(*) FROM `v4_feed_posts` AS `a` INNER JOIN `v4_feed_posts` AS `p` ON `p`.`id` = `a`.`parent` AND `p`.`gone` = 0 WHERE `p`.`userid` = ? AND `a`.`userid` <> ? AND `a`.`gone` = 0 AND `a`.`at` <= ?
+        AND `a`.`at` > COALESCE((SELECT `seen` FROM `v4_feed_me` WHERE `userid` = ?), 0) AND `a`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?)';
+
 /** Answers to a player that they have not looked at. */
 function feed_unread(int $userid): int
 {
     global $db;
-    return (int)$db->value('SELECT COUNT(*) FROM `v4_feed_posts` AS `a` INNER JOIN `v4_feed_posts` AS `p` ON `p`.`id` = `a`.`parent` AND `p`.`gone` = 0 WHERE `p`.`userid` = ? AND `a`.`userid` <> ? AND `a`.`gone` = 0 AND `a`.`at` <= ?
-        AND `a`.`at` > COALESCE((SELECT `seen` FROM `v4_feed_me` WHERE `userid` = ?), 0) AND `a`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?)', [$userid, $userid, time(), $userid, $userid], 0);
+    return (int)$db->value(MCC_FEED_ANSWERS, [$userid, $userid, time(), $userid, $userid], 0);
 }

@@ -337,10 +337,13 @@ function feed_door(int $userid): string
     if (city_shut_page('feed.php') !== '') {
         return '';
     }
-    $new = feed_unread($userid);
-    $p = $db->row("SELECT `voice`, `text` FROM `v4_feed_posts` WHERE `parent` = 0 AND `userid` = 0 AND `gone` = 0 AND `at` <= ? AND `kind` IN ('idle', 'row') ORDER BY `at` DESC, `id` DESC LIMIT 1", [time()]);
-    $v = $p === null ? null : (feed_cast()[$p['voice']] ?? null);
-    $line = $v === null ? 'What the city says when it thinks nobody is listening.' : e($v['name']) . ' (computer-run): ' . text_show(text_cut((string)$p['text'], 90));
+    $cast = require dirname(__DIR__) . '/feed/cast.php';
+    $shops = implode(', ', array_map(fn (string $k): string => "'" . $db->escape($k) . "'", array_keys(array_filter($cast, fn (array $c): bool => ($c[7] ?? 0) > 0))));       // a shop's name would be one more question
+    $p = $db->row('SELECT (' . MCC_FEED_ANSWERS . ") AS `new`, `l`.`voice`, `l`.`text` FROM (SELECT 1 AS `one`) AS `o` LEFT JOIN (SELECT `voice`, `text` FROM `v4_feed_posts`
+        WHERE `parent` = 0 AND `userid` = 0 AND `gone` = 0 AND `at` <= ? AND `kind` IN ('idle', 'row') AND `voice` NOT IN ({$shops}) ORDER BY `at` DESC, `id` DESC LIMIT 1) AS `l` ON 1 = 1", [$userid, $userid, time(), $userid, $userid, time()]);
+    $new = (int)$p['new'];
+    $v = $p['voice'] === null ? null : ($cast[$p['voice']] ?? null);
+    $line = $v === null ? 'What the city says when it thinks nobody is listening.' : e($v[0]) . ' (computer-run): ' . text_show(text_cut((string)$p['text'], 90));
     return "<p style='margin:0 0 16px'><a class='btn ghost' style='display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;white-space:normal;font-weight:500' href='feed.php" . ($new > 0 ? '?see=you' : '') . "'>" . ui_icon('sound', 22) . '<span><b>' . MCC_FEED_NAME . '</b>. ' . ($new > 0 ? ($new === 1 ? 'Somebody has answered you.' : "{$new} answers for you.") : $line) . '</span></a></p>';
 }
 

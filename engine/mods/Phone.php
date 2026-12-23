@@ -100,14 +100,22 @@ function phone_book(): array
     });
 }
 
+/** The jobs that ought to be lined up: today's, tomorrow's and the week's: slot => when it rings. */
+function phone_slots(): array
+{
+    return [date('\dymd', strtotime('today')) => time(), date('\dymd', strtotime('tomorrow')) => strtotime('tomorrow') + 7 * 3600, date('\woW', strtotime('today')) => time() + 1800];
+}
+
 /** Who the player knows: [id => ['trust' => 3, 'met' => when, 'done' => jobs of theirs finished, of the chain]]. */
 function phone_contacts(int $userid): array
 {
     global $db;
     if (!isset($GLOBALS['mcc_phone'][$userid])) {
         $GLOBALS['mcc_phone'][$userid] = [];
-        foreach ($db->all("SELECT `c`.`who`, `c`.`trust`, `c`.`met`, (SELECT COUNT(*) FROM `v4_phone_jobs` AS `j` WHERE `j`.`userid` = `c`.`userid` AND `j`.`who` = `c`.`who` AND `j`.`kind` = 'chain' AND `j`.`state` = 'paid') AS `done`
-                           FROM `v4_phone_contacts` AS `c` WHERE `c`.`userid` = ? ORDER BY `c`.`met`, `c`.`who`", [$userid]) as $r) {
+        foreach ($db->all("SELECT `c`.`who`, `c`.`trust`, `c`.`met`, (SELECT COUNT(*) FROM `v4_phone_jobs` AS `j` WHERE `j`.`userid` = `c`.`userid` AND `j`.`who` = `c`.`who` AND `j`.`kind` = 'chain' AND `j`.`state` = 'paid') AS `done`,
+                           (SELECT COUNT(*) FROM `v4_phone_jobs` AS `n` WHERE `n`.`userid` = `c`.`userid` AND `n`.`slot` IN (?, ?, ?)) AS `lined`
+                           FROM `v4_phone_contacts` AS `c` WHERE `c`.`userid` = ? ORDER BY `c`.`met`, `c`.`who`", [...array_keys(phone_slots()), $userid]) as $r) {
+            $GLOBALS['mcc_phone_lined'][$userid] = (int)$r['lined'];           // of today's, tomorrow's and the week's jobs, how many are lined up: phone_tend()
             $GLOBALS['mcc_phone'][$userid][$r['who']] = ['trust' => (int)$r['trust'], 'met' => (int)$r['met'], 'done' => (int)$r['done']];
         }
     }
@@ -191,20 +199,18 @@ function phone_tend(int $userid): void
         phone_meet($userid, 'dot', false);           // several pages at once may get here
     }
     $here = array_keys(phone_contacts($userid));
-    $today = strtotime('today');
-    $days = [date('\dymd', $today) => time(), date('\dymd', strtotime('tomorrow')) => strtotime('tomorrow') + 7 * 3600];
-    $week = date('\woW', $today);
-    $have = array_column($db->all("SELECT `slot` FROM `v4_phone_jobs` WHERE `userid` = ? AND `slot` IN (?, ?, ?)", [$userid, ...array_keys($days), $week]), 'slot');
-    if (count($have) === 3) {
+    if (($GLOBALS['mcc_phone_lined'][$userid] ?? 0) === 3) {
         return;
     }
+    $days = phone_slots();
+    $week = array_key_last($days);
     $db->transaction(function () use ($db, $userid, $here, $days, $week): void {
         // held, and looked at again: of several requests at once, one lines them up
-        $now = $db->all('SELECT `u`.`level`, `j`.`slot` FROM `users` AS `u` LEFT JOIN `v4_phone_jobs` AS `j` ON `j`.`userid` = `u`.`userid` AND `j`.`slot` IN (?, ?, ?) WHERE `u`.`userid` = ? FOR UPDATE', [...array_keys($days), $week, $userid]);
+        $now = $db->all('SELECT `u`.`level`, `j`.`slot` FROM `users` AS `u` LEFT JOIN `v4_phone_jobs` AS `j` ON `j`.`userid` = `u`.`userid` AND `j`.`slot` IN (?, ?, ?) WHERE `u`.`userid` = ? FOR UPDATE', [...array_keys($days), $userid]);
         $level = (int)($now[0]['level'] ?? 1);
         $have = array_column($now, 'slot');
         $jobs = $says = [];
-        foreach ($days + [$week => time() + 1800] as $slot => $at) {
+        foreach ($days as $slot => $at) {
             if (in_array($slot, $have, true)) {
                 continue;
             }
@@ -430,8 +436,12 @@ function phone_thread(int $userid, string $who, bool $read = true, int $limit = 
 function phone_unread(int $userid): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `who`, COUNT(*) AS `n` FROM `v4_phone_msgs` WHERE `userid` = ? AND `seen` = 0 AND `at` <= ? GROUP BY `who`
-        UNION ALL SELECT \'paper\', 1 FROM `v4_courier_calls` WHERE `userid` = ? AND `day` = ?', [$userid, time(), $userid, date('Y-m-d', (int)strtotime('tomorrow'))]), 'n', 'who'));
+    $rows = $db->all('SELECT `who`, SUM(`seen` = 0) AS `n`, MAX(`at`) AS `last` FROM `v4_phone_msgs` WHERE `userid` = ? AND `at` <= ? GROUP BY `who`
+        UNION ALL SELECT \'paper\', 1, 0 FROM `v4_courier_calls` WHERE `userid` = ? AND `day` = ?', [$userid, time(), $userid, date('Y-m-d', (int)strtotime('tomorrow'))]);
+    $last = array_map('intval', array_column($rows, 'last', 'who'));
+    arsort($last);
+    $GLOBALS['mcc_phone_rang'][$userid] = array_keys($last);        // whoever has rung, latest first, for souls_lines_on()
+    return array_filter(array_map('intval', array_column($rows, 'n', 'who')));
 }
 
 /** "4 successful crimes". */
