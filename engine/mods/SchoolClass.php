@@ -199,7 +199,7 @@ function school_shut(array $me, int $now): string
 function school_attend(int $userid, int $seq, int $course, int $way, ?int $now = null): array|string|null
 {
     $now ??= time();
-    return school_act($userid, $seq, function (array &$me, array $u) use ($userid, $course, $way, $now): array|string {
+    $out = school_act($userid, $seq, function (array &$me, array $u) use ($userid, $course, $way, $now): array|string {
         global $db;
         $day = living_day($now);
         if (($why = school_shut($me, $now)) !== '') {
@@ -228,6 +228,8 @@ function school_attend(int $userid, int $seq, int $course, int $way, ?int $now =
         $me['book']['last'] = $l;
         return ['did' => $did, 'came' => school_say($came, $l['teacher'], $l['mate']), 'notes' => $worth, 'told' => school_told($before, $after), 'teacher' => $l['teacher']];
     });
+    is_array($out) && progress_add($userid, 'lessons');
+    return $out;
 }
 
 /** Which piece of a teacher's past has just come out: 0 to 2, or null. */

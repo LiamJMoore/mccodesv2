@@ -377,6 +377,9 @@ function insider_end(array &$me, string $how, int $keep, array &$later): array
         heist_money($id, $money, 'the inside job at ' . $p['firm']);
         $out['exp'] = (int)bonus_apply(insider_exp($money, $me['level']), $id, 'exp_gain');
         $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$out['exp'], $id]);
+        if ($how === 'stay' || $how === 'gone') {
+            $later[] = fn () => progress_add($id, 'inside_jobs');
+        }
     }
     $firm = $p['firm'];
     $city = $me['location'];

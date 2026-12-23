@@ -88,6 +88,7 @@ if ((int)$r['fedjail'] > 0) {
 }
 echo $resident ? resident_panel($r, $ir) : '';
 echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . museum_plaques($id) . family_profile($id));
+echo $resident ? '' : season_profile($id);               // the months and the weeks they saw through to the end (engine/mods/Season.php)
 $kept = $resident ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
 $kept = $resident ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)

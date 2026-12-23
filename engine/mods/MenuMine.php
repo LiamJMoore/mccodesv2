@@ -26,7 +26,7 @@ function menu_facts(int $me, ?int $now = null): ?array
     $free = MCC_TRACK_MENU_STATES;
     // every value put into the text is a whole number; single rows that need sorting out first are small tables of their own
     return $db->row("SELECT `u`.`gang`, `u`.`level`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `ge`.`emblem`, `gr`.`can`, `gr`.`id` AS `rank`, `gr`.`money` AS `rank_money`, `gr`.`crystals` AS `rank_crystals`,
-        `day`.`last_claim`, `day`.`streak`, `day`.`best`, `day`.`claims`,
+        `day`.`last_claim`, `day`.`streak`, `day`.`best`, `day`.`claims`, `day`.`spares`,
         `f`.`name` AS `firm`, `f`.`state` AS `firm_state`, `wf`.`id` AS `work`, `wf`.`name` AS `work_name`,
         `cl`.`name` AS `club`, `isle`.`name` AS `island`, `lo`.`name` AS `rooms`, `pet`.`name` AS `pet`, `pet`.`last_fed`, `fam`.`name` AS `family`, `st`.`name` AS `stall`, `boat`.`name` AS `boat`, `car`.`vehicle`, `hu`.`licence`,
         `crew`.`n` AS `crew`, `crew`.`back` AS `crew_back`, `ho`.`n` AS `horses`, `ho`.`name` AS `horse`, `ho`.`off` AS `race`,

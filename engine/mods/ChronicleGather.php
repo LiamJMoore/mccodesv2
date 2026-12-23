@@ -277,6 +277,16 @@ function chronicle_gather(?int $now = null): void
         return chronicle_cut($list, 'at');
     });
 
+    chronicle_source('weeks', $now, function (int $since) use ($db, $now): ?int {       // the weekly ladder's best
+        ladder_keep($now);
+        $list = $db->all('SELECT `w`.`week`, `w`.`userid`, `w`.`points`, `w`.`kept`, (SELECT COUNT(*) FROM `v4_ladder_wins` AS `b` WHERE `b`.`userid` = `w`.`userid` AND `b`.`top` = 1 AND `b`.`week` <= `w`.`week`) AS `times`
+            FROM `v4_ladder_wins` AS `w` WHERE `w`.`top` = 1 AND `w`.`kept` > ? ORDER BY `w`.`kept`, `w`.`week` LIMIT ' . MCC_HISTORY_READ, [$since]);
+        foreach ($list as $w) {
+            chronicle_add((int)$w['times'] > 1 ? 'weekagain' : 'week', (int)$w['userid'], ['week' => $w['week'], 'points' => (int)$w['points'], 'times' => (int)$w['times']], ladder_week_ends((string)$w['week'])[1] - 1);
+        }
+        return chronicle_cut($list, 'kept');
+    });
+
     chronicle_source('works', $now, function (int $since) use ($db): ?int {
         foreach ($db->all('SELECT `id`, `kind`, `name`, `city`, `founder`, `opened` FROM `v4_works` WHERE `opened` > ? ORDER BY `opened` LIMIT 100', [$since]) as $w) {
             $facts = ['id' => (int)$w['id'], 'name' => 'The ' . $w['name'] . ' ' . (MCC_WORKS[$w['kind']]['name'] ?? ''), 'city' => (int)$w['city']];

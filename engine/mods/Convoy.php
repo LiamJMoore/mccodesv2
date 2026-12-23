@@ -1463,6 +1463,7 @@ function convoy_arrive(array &$r, int $at): void
         $db->exec('UPDATE `v4_convoy_crew` SET `paid` = ? WHERE `run` = ? AND `userid` = ?', [$p['won'], $r['id'], $uid]);
         $vault += $p['vault'];
         living_deed($uid, 'ship', 1, convoy_town($r['dest']));
+        $kept < 1 || progress_add($uid, 'roads');
         if ($g) {
             turf_add($where, $r['gang'], 3);
         }
