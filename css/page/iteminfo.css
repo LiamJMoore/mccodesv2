@@ -38,3 +38,40 @@
 .page .tape .ends{display:flex;justify-content:space-between;gap:10px;margin:6px 0 12px;padding-top:5px;border-top:1px solid #3A3128;font-size:13.5px}.ends span:nth-child(2){color:var(--ink);font-weight:600}
 .ways{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 24px;background:#241F1A}.page .ways p{margin:0}.page .ways .offer{padding:0 0 14px}.ways .offer{flex-direction:column;align-items:stretch;gap:6px;border-bottom:1px solid #3F362C}.ways .offer>span,.ways .offer small{flex:none}
 @media (max-width:760px){.going{grid-template-columns:minmax(0,1fr)}.tape{padding:16px 16px 12px}.trail.tall{height:116px}.fig b{font-size:40px}.ways{padding:16px}}
+/* one of a kind: the thing on its cloth with the plate under it, and everything that happened to it */
+.kept{display:grid;grid-template-columns:360px minmax(0,1fr);margin:0 0 30px;border-radius:var(--r);background:#1A1715;overflow:hidden}
+.cloth{display:grid;justify-items:center;align-content:center;box-sizing:border-box;background:#3A2226;border:10px solid #4A3524}
+.kept .cloth{min-height:340px;padding:18px 14px 20px}.cloth .thing{display:block;background:none;margin:0;border-radius:0}
+.page .brass{box-sizing:border-box;max-width:min(100%,280px);min-width:170px;margin:4px 0 0;padding:10px 18px;border-radius:3px;background:#B9923F;color:#22190A;text-align:center;font:700 19px/1.25 var(--disp);overflow-wrap:anywhere}
+.brass q,.shelf q{quotes:none}.page .brass.bare{background:#6F5A30;color:#17110A;font:400 14px/1.3 var(--body)}
+.kept-is{padding:26px 30px}.kept-is h3{margin:0;font-size:42px;line-height:1.02;overflow-wrap:anywhere}.kept-is .kind{margin:4px 0 14px}.page .kept-is .lede{margin:0 0 18px;font:700 25px/1.25 var(--disp);max-width:26em;color:var(--ink)}
+.bits-of{margin:0}.bits-of div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid #322B25}.bits-of dt{font:900 21px/1.15 var(--disp)}.bits-of dd{margin:0;color:var(--mute)}
+.kept-is .have{margin:16px 0 0}
+/* luggage tags along a cord, one for everybody who had it */
+.cord{margin:0 0 30px}.life h4{margin-bottom:12px}.cord h4,.yours h4,.keep h4{margin:0 0 10px;font-size:27px}
+.cord ol{list-style:none;display:flex;flex-wrap:wrap;gap:36px 14px;margin:0;padding:18px 0 0}
+.cord li{position:relative;z-index:0;box-sizing:border-box;width:196px;padding:42px 14px 12px;color:#2A2013}
+/* the tag, the cord they all hang from, and the loop between the two */
+.cord li::before{content:"";position:absolute;z-index:-1;inset:10px 0 0;background:#CDB78B;clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%,0 18px)}
+.cord li::after{content:"";position:absolute;left:-14px;right:0;top:-10px;height:2px;background:#8A7345}.cord li:first-child::after{left:0}
+.cord li>i{position:absolute;left:50%;top:19px;width:13px;height:13px;margin-left:-7px;border-radius:50%;background:#17130F;box-shadow:0 0 0 3px #8A7345}.cord li>i::before{content:"";position:absolute;left:6px;bottom:6px;width:2px;height:34px;background:#D9C9A0}
+.cord li.now::before{background:#EFE0B8}
+.cord b,.cord span,.cord em{display:block}.cord b{font:900 20px/1.1 var(--disp);overflow-wrap:anywhere}.page .cord a *{color:#2A2013!important;background:none!important}.page .cord a{display:inline-block;padding:6px 0;color:#2A2013;text-decoration:underline;text-decoration-color:#8A7345}.cord span{font-size:14px;line-height:1.35;color:#4A3B22}.cord em{margin-top:6px;padding-top:6px;border-top:1px solid #A8925F;font-style:normal;font-size:14px;font-weight:600}
+.cord .gap{width:auto;align-self:center;padding:14px 0}.cord .gap::before{display:none}.cord .gap span{color:var(--mute)}
+.life .tale{font-size:17px}.events{list-style:none;margin:0;padding:0}.events li{padding:9px 0;border-top:1px solid var(--line)}.events small{display:block;color:var(--mute);font-size:14px}
+.stickers{list-style:none;display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 16px;padding:0}
+.stickers li{padding:9px 15px;border-radius:4px;outline:2px solid currentColor;outline-offset:-6px;background:#2F5A63;color:#EFE6D0;font:900 18px/1.2 var(--disp)}
+.stickers .st1{background:#8C3B2E;border-radius:99px}.stickers .st2{background:#C9A24B;color:#2A2013;transform:rotate(-3deg)}.stickers .st3{background:#EFE6D0;color:#7A2F26;transform:rotate(2deg)}.stickers .st4{background:#3D4F33;border-radius:16px 4px}.stickers .st5{background:#22384F;border-radius:99px;transform:rotate(-2deg)}
+.yours-do{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 44px}.yours-do>div{padding:14px 0 18px;border-top:1px solid var(--line)}.yours h5{margin:0 0 6px;font:900 21px/1.1 var(--disp);color:var(--ink)}.page .yours p{margin:0 0 12px;color:var(--mute)}
+.yours form{margin:0 0 12px}.yours label{display:block;margin:0 0 8px;color:var(--mute)}.yours input[type=text]{box-sizing:border-box;width:100%;max-width:430px;min-height:44px;margin:0 0 10px}.yours button{min-height:44px}.yours summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mute)}.yours details p{padding-top:4px}
+.report{margin:22px 0 0}.keepwipe{margin:16px 0}
+.keep{display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;justify-content:space-between;margin:0 0 26px;padding:18px 22px;border-radius:var(--r);background:#2A1C1F}.keep>div{flex:1 1 340px}.page .keep p{margin:0;max-width:60ch;color:#CBBFB4}.keep h4{margin:0 0 4px}.keep form{margin:0}.keep button{min-height:44px}
+/* the shelf with all of yours */
+.shelf-top h3{margin:0 0 6px;font-size:42px;line-height:1.02}.page .shelf-top .lede{max-width:62ch;margin:0 0 20px;font-size:17px;color:var(--mute)}
+.shelf{list-style:none;margin:0 0 10px;padding:0;border-bottom:9px solid #4A3524}.shelf a{display:grid;grid-template-columns:118px minmax(0,1fr);gap:20px;align-items:center;padding:10px 0;color:var(--ink)!important;text-decoration:none}.shelf li+li{border-top:1px solid var(--line)}
+.shelf .cloth{border-width:5px;height:104px}.shelf .say{display:grid;gap:3px}.shelf b{font:900 25px/1.1 var(--disp);overflow-wrap:anywhere}.shelf a:hover b{color:var(--acc3)}.shelf small{color:var(--mute);font-size:14.5px}.shelf q{font:700 17px/1.3 var(--disp);color:#D9B45E;overflow-wrap:anywhere}
+.page .bare-shelf{margin:0 0 26px;padding:44px 20px 14px;border-bottom:9px solid #4A3524;font:700 23px/1.3 var(--disp);color:var(--mute);text-align:center}.goes h4{margin-top:26px}
+@media (max-width:760px){
+  .kept{grid-template-columns:minmax(0,1fr)}.kept .cloth{min-height:270px;border-width:7px}.kept .cloth .thing{width:180px;height:180px}.kept-is{padding:18px 16px 20px}.kept-is h3,.shelf-top h3{font-size:34px}.page .kept-is .lede{font-size:21px}.bits-of div{grid-template-columns:112px minmax(0,1fr)}
+  .cord li{width:calc(50% - 7px)}.yours-do{grid-template-columns:minmax(0,1fr)}.shelf a{grid-template-columns:88px minmax(0,1fr);gap:14px}.shelf .cloth{height:84px}.shelf .cloth .thing{width:68px;height:68px}.shelf b{font-size:22px}
+}

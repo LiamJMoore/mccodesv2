@@ -230,7 +230,7 @@ function legend_hand_over(array $l, int $to, int $from, string $what): ?string
         if ($from > 0 && in_array($slot, MCC_ARMS_SLOTS, true)) {
             $db->exec("UPDATE `users` SET `{$slot}` = 0 WHERE `userid` = ?", [$from]);
         }
-        $db->exec("UPDATE `v4_arms` SET `item` = ?, `owner` = ?, `place` = 'bag', `spot` = 0, `cond` = 100 WHERE `id` = ?", [$base, $to, $id]);
+        $db->exec("UPDATE `v4_arms` SET `item` = ?, `owner` = ?, `place` = 'bag', `spot` = 0, `cond` = 100, `owners` = `owners` + 1, " . arms_age_sql('bag') . ' WHERE `id` = ?', [$base, $to, $id]);
     }
     $db->exec("UPDATE `v4_arms_legends` SET `piece` = ?, `holder` = ?, `since` = ?, `safe` = ?, `hand` = '' WHERE `legend` = ?", [$id, $to, $now, $now + MCC_ARMS_SAFE, $l['legend']]);
     $db->exec("UPDATE `v4_arms_trails` SET `state` = 'held' WHERE `userid` = ? AND `legend` = ?", [$to, $l['legend']]);
@@ -395,7 +395,7 @@ function legend_let_go(int $holder, string $legend, bool $away = false): ?string
         if (in_array($slot, MCC_ARMS_SLOTS, true)) {
             $db->exec("UPDATE `users` SET `{$slot}` = 0 WHERE `userid` = ?", [$holder]);
         }
-        $db->exec("UPDATE `v4_arms` SET `owner` = 0, `place` = 'gone', `spot` = 0 WHERE `id` = ?", [(int)$l['piece']]);
+        $db->exec("UPDATE `v4_arms` SET `owner` = 0, `place` = 'gone', `spot` = 0, " . arms_age_sql('gone') . ' WHERE `id` = ?', [(int)$l['piece']]);
         $db->exec("UPDATE `v4_arms_legends` SET `holder` = 0, `since` = ?, `hand` = '' WHERE `legend` = ?", [time(), $legend]);
         $db->exec('DELETE FROM `v4_arms_trails` WHERE `userid` = ? AND `legend` = ?', [$holder, $legend]);
         arms_past((int)$l['piece'], 'lost', $holder);
@@ -455,7 +455,7 @@ function arms_tick(bool $force = false): bool
         if ($l['userid'] === null || (int)$l['laston'] < $now - MCC_ARMS_GONE) {
             legend_let_go((int)$l['holder'], $l['legend'], $l['userid'] !== null);
         } elseif ($l['itmid'] === null) {                   // staff have deleted the thing it passed for
-            $db->exec("UPDATE `v4_arms` SET `item` = ?, `place` = IF(`place` LIKE 'equip%', 'bag', `place`) WHERE `id` = ?", [legend_base($l['legend'], 1), (int)$l['piece']]);
+            $db->exec("UPDATE `v4_arms` SET `item` = ?, " . arms_age_sql('bag') . ", `place` = IF(`place` LIKE 'equip%', 'bag', `place`) WHERE `id` = ?", [legend_base($l['legend'], 1), (int)$l['piece']]);
         }
     }
     $next = $db->value("SELECT MIN(`at`) FROM (SELECT MIN(`due`) AS `at` FROM `v4_arms_claims` WHERE `state` = 'open' UNION ALL SELECT MIN(`opens`) FROM `v4_arms_trails` WHERE `told` = 0 UNION ALL SELECT MIN(`debt_at`) FROM `v4_arms_trails` WHERE `debt` <> '') AS `t`");

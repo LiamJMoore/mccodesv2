@@ -252,7 +252,7 @@ function deal_yes(int $me, int $id, int $ver, bool &$done = false): ?string
             return $no;
         }
         foreach ([$me => $them, $them => $me] as $from => $to) {
-            deal_move($from, $to, $sides[$from], $people);
+            deal_move($from, $to, $sides[$from], $people, $sides[$to]);
         }
         $db->exec("UPDATE `v4_deals` SET `state` = 'done', `yes_a` = 1, `yes_b` = 1, `touched` = ?, `ip_a` = ?, `ip_b` = ? WHERE `id` = ?", [time(), $people[(int)$d['a']]['lastip'], $people[(int)$d['b']]['lastip'], $id]);
         event_add($them, "<a href='viewuser.php?u={$me}'>" . e((string)$people[$me]['username']) . "</a> said yes. You gave " . e(deal_side_said($sides[$them])) . ' and got ' . e(deal_side_said($sides[$me])) . ". <a href='deal.php?id={$id}'>The deal</a>");
@@ -268,18 +268,19 @@ function deal_yes(int $me, int $id, int $ver, bool &$done = false): ?string
 }
 
 /** One side across the table. Anything that will not go undoes all of it. */
-function deal_move(int $from, int $to, array $lines, array $people): void
+function deal_move(int $from, int $to, array $lines, array $people, array $back = []): void
 {
     global $db;
     $now = time();
     $ips = [$people[$from]['lastip'], $people[$to]['lastip']];
+    $price = count($lines) === 1 && count($back) === 1 && $back[array_key_first($back)]['kind'] === 'money' ? (int)$back[array_key_first($back)]['qty'] : 0;      // one thing for cash, so everybody can say what it went for
     foreach ($lines as $l) {
         $qty = (int)$l['qty'];
         $ref = (int)$l['ref'];
         $ok = match ($l['kind']) {
             'money', 'crystals' => wallet_send($from, $to, $l['kind'], $qty),
             'item' => item_take($from, $ref, $qty),
-            'piece' => $db->exec("UPDATE `v4_arms` SET `owner` = ? WHERE `id` = ? AND `owner` = ? AND `place` = 'bag' AND `legend` IS NULL", [$to, $ref, $from]) === 1,
+            'piece' => $db->exec("UPDATE `v4_arms` SET `owner` = ?, `owners` = `owners` + 1, `best` = GREATEST(`best`, ?) WHERE `id` = ? AND `owner` = ? AND `place` = 'bag' AND `legend` IS NULL", [$to, $price, $ref, $from]) === 1,
             default => false,
         };
         if (!$ok) {
@@ -288,7 +289,7 @@ function deal_move(int $from, int $to, array $lines, array $people): void
         if ($l['kind'] === 'item') {
             item_add($to, $ref, $qty);
         } elseif ($l['kind'] === 'piece') {
-            arms_past($ref, 'given', $from, $to);
+            arms_past($ref, 'given', $from, $to, $price > 0 ? (string)$price : 'deal');
         }
         if ($l['kind'] === 'money' || $l['kind'] === 'crystals') {
             trade_log($l['kind'] === 'money' ? 'cashxferlogs' : 'crystalxferlogs', [$from, $to, $qty, $now, ...$ips]);
@@ -422,7 +423,7 @@ function deal_tray(array $d, int $side, array $lines, bool $can, bool $own): str
         if (!$money && isset($l['itmid'])) {
             $alike = deal_alike((int)$l['itmid'], (string)$l['itmname']);
             $under = ($l['kind'] === 'piece' ? 'With papers, in ' . (int)$l['cond'] . '% condition' . ($l['called'] !== '' ? '. Its owner calls it &ldquo;' . text_show((string)$l['called']) . '&rdquo;' : '') : (item_does($l) ?: e((string)($l['itmtypename'] ?? 'It does nothing by itself'))))
-                . ((int)$l['itmbuyprice'] > 0 ? '. A shop asks ' . money_formatter((int)$l['itmbuyprice']) : '') . ". <a href='iteminfo.php?ID={$l['itmid']}'>About it</a>"
+                . ((int)$l['itmbuyprice'] > 0 ? '. A shop asks ' . money_formatter((int)$l['itmbuyprice']) : '') . ". <a href='iteminfo.php?" . ($l['kind'] === 'piece' ? "piece={$l['ref']}'>Its history" : "ID={$l['itmid']}'>About it") . '</a>'
                 . ($alike !== '' ? "<em>Not the same thing as " . e($alike) . '.</em>' : '');
         }
         $asked = (int)$l['asked'] > 0 && $d['state'] === 'open' ? "<i class='dl-asked'>" . ($own ? e($d['name']) . ' asks for this' : 'You ask for this') . '</i>' : '';
@@ -459,7 +460,7 @@ function deal_forms(array $d, int $side, array $lines, bool $own, array $ir): st
         $pick .= "<option value='item-{$i['itmid']}'>" . e((string)$i['itmname']) . ' (' . number_format((int)$i['inv_qty']) . ')</option>';
     }
     $papers = '';
-    foreach (arms_list($side) as $p) {
+    foreach (arms_list($side, true) as $p) {
         $papers .= $p['place'] === 'bag' && $p['legend'] === null && kit_starred($side, (int)$p['item']) === null ? "<option value='piece-{$p['id']}'>" . e((string)$p['itmname']) . ($p['name'] !== '' ? ', &ldquo;' . text_show((string)$p['name']) . '&rdquo;' : '') . '</option>' : '';
     }
     return ($pick . $papers === '' ? "<p class='quiet'>Your bag has nothing in it that could go on the table.</p>" : talk_form($url . 'mine', "<label for='my-what' class='wide'>From your bag<select id='my-what' name='what' required><option value=''>Pick something</option>{$pick}" . ($papers !== '' ? "<optgroup label='With papers'>{$papers}</optgroup>" : '') . "</select></label><label for='my-n' class='few'>How many<input type='number' id='my-n' name='qty' min='1' max='" . MCC_ITEM_MOST . "' value='1' inputmode='numeric' required /></label><button class='ghost'>Put in</button>")) . $cash
