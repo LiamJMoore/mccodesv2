@@ -10,3 +10,5 @@
 .chart .pp-gang{display:block;font-size:13.5px;color:var(--mute)}
 .left{font:900 25px/1 var(--disp);white-space:nowrap}
 @media (max-width:560px){.ward{grid-template-columns:minmax(0,1fr)}.ward li{grid-template-columns:84px minmax(0,1fr) auto;gap:12px}.bed i{left:40px}}
+/* the while they have afterwards (engine/mods/Fair.php) */
+.fair{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;margin:0 0 18px;padding:14px 16px;border-radius:var(--r2);background:#1B2F2A;color:#CFE5DC}.fair .ic{color:#7FD0AE}.fair b{font:900 23px/1.1 var(--disp);color:#fff}.fair p{margin:3px 0 4px}.fair small{display:block;font-size:14px;line-height:1.4}

@@ -86,7 +86,7 @@ def man(i, cols="loyal"):
 
 
 def fresh():
-    for t in ("v4_guard_men", "v4_guard_halls", "v4_guard_words", "v4_fights", "attacklogs", "events", "v3_travel"):
+    for t in ("v4_guard_men", "v4_guard_halls", "v4_guard_words", "v4_fair", "v4_fights", "attacklogs", "events", "v3_travel"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = 30, exp = 0, maxhp = 1000, hp = 1000, energy = 100, maxenergy = 100, location = 1, money = 1000000, equip_primary = 0, equip_secondary = 0, "
         "equip_armor = 0 WHERE userid IN (1, 2, 3)")
@@ -233,12 +233,14 @@ def street(s, other):
                            'preg_match("~^function replay_blow.*?^}~ms", $s, $m); eval($m[0]); foreach (json_decode($argv[2], true) as $b) { if (isset($b["man"])) { echo replay_blow($b, ["man" => "Marlo Voss"]), "\n"; } }', ROOT, json.dumps(log)], capture_output=True, text=True).stdout
     check(film.count("Marlo Voss gets in the way of most of it.") == 2, "the film says so too", film)
     sql("UPDATE users SET hp = 1000, energy = 100, hospital = 0, attacking = 0 WHERE userid IN (2, 3)")
+    sql("DELETE FROM v4_fair")         # and not resting after the last beating
     face, page = start(s)
     check("c-m" not in face and "c-m" not in page and "name='move'" in page, "the second attacker finds them alone")
     sql("DELETE FROM v4_fights")
 
     # hurt, and carried off
     sql("UPDATE users SET hp = 1000, energy = 100, hospital = 0, attacking = 0 WHERE userid IN (2, 3)")
+    sql("DELETE FROM v4_fair")         # and not resting after the last beating
     sql("UPDATE v4_guard_men SET busy_until = 0, blows = 0")
     face, page = start(s)
     rig(block=100, most=1, away=100, hurt=100)
@@ -258,6 +260,7 @@ def street(s, other):
     sql("DELETE FROM v4_fights")
     sql("DELETE FROM v4_guard_men")
     sql("UPDATE users SET hp = 1000, energy = 100, hospital = 0, attacking = 0 WHERE userid IN (2, 3)")
+    sql("DELETE FROM v4_fair")         # and not resting after the last beating
     for sh in ("day", "night"):
         guard(2, post="street", shift=sh, grade=5)
     face, page = start(s)

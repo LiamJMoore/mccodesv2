@@ -51,8 +51,11 @@ return [
     'fights' => ['group' => 'Trouble', 'title' => 'Fighting', 'icon' => 'fist',
         'text' => ['You go turn by turn: choose a move and a weapon. The other side shows what they are about to do, so there is always something to answer.',
             'You can walk away from a fight at any point. It costs a little experience, less than losing does. Whatever you brought to the fight is what you have until it ends; healing half way through changes nothing.',
-            'Win, and it is your choice. <b>Mug</b> them for cash, put them in <b>hospital</b> for hours, or <b>leave</b> them on the steps. Leaving them teaches you the most: it is the one that pays experience.'],
-        'facts' => ['Costs' => $pc($c('MCC_FIGHT_ENERGY', .5)) . ' of your energy bar', 'Both of you' => 'in the same city', 'Walking away' => $c('MCC_FIGHT_WALK_EXP', 1) . '% of the next level&#39;s experience'],
+            'Win, and it is your choice. <b>Mug</b> them for cash, put them in <b>hospital</b> for hours, or <b>leave</b> them on the steps. Leaving them teaches you the most: it is the one that pays experience.',
+            'Nobody can start on somebody new in town, or on somebody who was just beaten and is getting back on their feet. Start on another player yourself and that is over at once. A gang war, a real price on their head or a score to settle cuts a rest to a third.',
+            'Beating the same person again is worth less each time, and after ' . $c('MCC_FAIR_SAME', 3) . ' times you leave them alone for a few days, unless they come for you.'],
+        'facts' => ['Costs' => $pc($c('MCC_FIGHT_ENERGY', .5)) . ' of your energy bar', 'Both of you' => 'in the same city', 'Walking away' => $c('MCC_FIGHT_WALK_EXP', 1) . '% of the next level&#39;s experience',
+            'New in town' => $c('MCC_FAIR_NEW_DAYS', 5) . ' days, below level ' . $c('MCC_FAIR_NEW_LEVEL', 8), 'Rest after a beating' => 'half an hour, and up to four if it keeps happening'],
         'go' => ['battletent.php' => 'Battle tent', 'usersonline.php' => 'Who is about']],
     'safe' => ['group' => 'Trouble', 'title' => 'Not getting robbed', 'icon' => 'shield',
         'text' => ['Only the money in your pocket can be mugged. Money in the bank cannot, nor can a joint account.',
@@ -68,7 +71,8 @@ return [
             'From outside you can send a parcel in to a friend. If one of the eight trusts you, you can plan to get them out, with up to three others. The price of being caught is on the page.'], 'go' => ['inside.php' => 'Inside', 'breakout.php' => 'Over the wall']],
     'bounties' => ['group' => 'Trouble', 'title' => 'Bounties', 'icon' => 'crosshair',
         'text' => ['Put money on somebody&#39;s head and wait. Whoever beats them and mugs or hospitalises them collects it.',
-            'You can take a bounty back if nobody has earned it. You do not get the fee back.'],
+            'You can take a bounty back if nobody has earned it. You do not get the fee back. If the game knows what they did to you, you can have it on the poster.',
+            'If the price is on you, see the hunters off: each one who comes and loses pays you part of the fee, and after ' . $c('MCC_BOUNTY_SEEN', [5, 3])[0] . ' it comes down. Dare them, and fewer will do. Or pay it off. A price nobody collects comes down by itself.'],
         'facts' => ['Smallest' => $m($c('MCC_BOUNTY_MIN', 1000)), 'Fee' => $c('MCC_BOUNTY_FEE_PERCENT', 10) . '%'], 'go' => ['bounties.php' => 'Bounties']],
 
     // ---- bigger jobs

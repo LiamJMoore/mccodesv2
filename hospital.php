@@ -40,6 +40,7 @@ if ($ir['hospital'] > 0)
 {
     echo "<p class='mine'>You are in here for {$ir['hospital']} more minutes. Something from your <a href='inventory.php'>bag</a> may shorten it.</p>";
 }
+echo fair_own($ir);          // engine/mods/Fair.php
 if ($rows)
 {
     people_prime(array_column($rows, 'userid'));

@@ -291,6 +291,7 @@ function fight_refusal(array $me, array $them): ?string
         travel_of((int)$them['userid']) !== null => "{$name} is travelling and out of reach. Try again when they arrive.",
         island_there((int)$me['userid']) => 'You are on your island.',
         island_there((int)$them['userid']) => "{$name} is on their island and out of reach.",
+        ($fair = fair_refusal($me, $them)) !== null => $fair,
         (int)$me['location'] !== (int)$them['location'] => seek_unseen((int)$them['userid']) ? "{$name} is not in this city, and nobody will say where." : "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         dirt_truce((int)$me['userid'], (int)$them['userid']) > 0 => "You and {$name} have given your word to leave each other alone. It has a few days to run.",
         $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '. It comes back a little every five minutes: about ' . fight_rest($me) . ' minutes more.',
@@ -363,6 +364,9 @@ function fight_start(int $userid, int $target): array|string
         $f['tell'] = fight_policy($f);
         $id = $db->insert('v4_fights', ['kit' => json_encode($f['kit']), 'log' => '[]'] + $f);
         $db->exec('UPDATE `users` SET `attacking` = ? WHERE `userid` = ?', [$target, $userid]);
+        if ((int)$them['user_level'] !== 0) {
+            fair_broke($userid);                 // whoever starts on a player is fair game themselves
+        }
         arms_use($userid, $two);                 // using a thing wears it: only for whoever started this
         if ($id % 50 === 0) {
             $db->exec('DELETE FROM `v4_fights` WHERE `ended` BETWEEN 1 AND ? LIMIT 500', [$now - MCC_FIGHT_KEEP_DAYS * 86400]);
@@ -417,7 +421,7 @@ function fight_lock(array $f): array
 {
     global $db;
     $rows = [];
-    foreach ($db->all('SELECT `userid`, `username`, `level`, `exp`, `gang`, `hp`, `hospital`, `jail`, `location` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$f['attacker'], $f['defender']]) as $r) {
+    foreach ($db->all('SELECT `userid`, `username`, `level`, `exp`, `gang`, `hp`, `hospital`, `jail`, `location`, `user_level` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$f['attacker'], $f['defender']]) as $r) {
         $rows[(int)$r['userid']] = $r;
     }
     return [$rows[$f['attacker']], $rows[$f['defender']] ?? null];
@@ -430,7 +434,7 @@ function fight_broken(array $f, array $me, ?array $them): string
         (int)$me['hospital'] > 0 || (int)$me['hp'] <= 1 => 'hurt',
         (int)$me['jail'] > 0 || (int)$me['location'] !== $f['city'] => 'walked',
         $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null || island_there($f['defender']) => 'gone',
-        (int)$them['hospital'] > 0 || (int)$them['hp'] <= 1 => 'beaten',
+        (int)$them['hospital'] > 0 || (int)$them['hp'] <= 1 || fair_beaten_since($f['defender'], $f['started']) => 'beaten',
         default => '',
     };
 }
@@ -472,7 +476,7 @@ function fight_lose(array $f, array $me, array $them): array
     global $db;
     $f = fight_close($f, 'lost');
     $f['exp'] = fight_take_exp($me, MCC_FIGHT_LOSS_EXP + abs((int)$me['level'] - (int)$them['level']));
-    event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.');
+    event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.' . bounty_seen_off($me, $them));
     $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
     look_beaten($f['attacker'], $them['username']);
     $f['respect'] = 0;
@@ -518,6 +522,7 @@ function fight_walk(array $seen, bool $idle = false): ?array
         }
         if ($f['state'] === 'won') {               // they won, and never decided: the loser came round and left
             $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'won', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], (string)($them['username'] ?? 'someone'))]);
+            $them === null || fair_beaten($me, $them, 0);
             event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> knocked you out and left you where you fell.');
             return fight_close($f, 'lapsed');
         }

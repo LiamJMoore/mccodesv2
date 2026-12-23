@@ -290,7 +290,7 @@ def targets(srv, a, b, adm, more):
 def hidden(a):
     """Somebody lying low, or hunted, is not given away by the pages that name everybody else's city."""
     city = sql("SELECT cityname FROM cities WHERE cityid = 1")[0][0]
-    sql("UPDATE users SET location = 1, laston = UNIX_TIMESTAMP(), jail = 0, hospital = 0 WHERE userid IN (2, 3)")
+    sql("UPDATE users SET location = 1, laston = UNIX_TIMESTAMP(), jail = 0, hospital = 0, signedup = signedup - 40 * 86400 WHERE userid IN (2, 3)")          # long enough here to be fair game (engine/mods/Fair.php)
     sql("DELETE FROM v4_heat WHERE userid = 3")
     line = lambda: re.search(r"<li[^>]*><a href='viewuser.php\?u=3'>.*?</li>", a.get("/usersonline.php")[2], re.S)[0]      # noqa: E731
     seen = lambda: re.search(r"class='pf-name'>.*", a.get("/viewuser.php?u=3")[2], re.S)[0].split("</section>")[0]             # noqa: E731

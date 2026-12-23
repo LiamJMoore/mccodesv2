@@ -1192,6 +1192,7 @@ function racket_lean(int $userid, int $id, string $move): array|string
             $lean = ['id' => $db->insert('v4_leans', $lean), 'moves' => 0, 'dmg' => 0, 'log' => []] + $lean;
             $x[$id]['lean'] = $lean;
             if ($b['userid'] > 0) {
+                fair_broke($userid);             // they can be started on again: engine/mods/Fair.php
                 racket_tell($b['userid'], $id, "{$me['username']} has sent word that they are taking {$about['name']}. The first move comes after " . date('H:i', $lean['opens']) . ', and it will be over in a day.');
                 return ['sent' => true, 'opens' => $lean['opens']];
             }

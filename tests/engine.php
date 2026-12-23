@@ -313,6 +313,7 @@ check($w !== null && $w['stole'] >= 2 && $w['stole'] <= 50 && $bal(2)['money'] =
 check(fight_win($user(2), 3, 'mug') === null && fight_win($user(2), 3, 'hospitalise') === null && $bal(3)['money'] === 1000 - $w['stole'], 'a fight that is already finished cannot be finished again');
 check(fight_win($user(2), 2, 'mug') === null && fight_win($user(2), 99999, 'leave') === null, 'you cannot win against yourself or against nobody');
 $db->exec('UPDATE `users` SET `hp` = 0, `hospital` = 0 WHERE `userid` = 3');
+$db->exec('DELETE FROM `attacklogs`');            // the first win over somebody is worth the whole of it (engine/mods/Fair.php)
 $w = fight_win($user(2), 3, 'leave');
 check($w['exp'] >= 13 && $w['exp'] <= 27 && (float)$user(2)['exp'] == $w['exp'] && $w['stole'] === 0, 'leaving them gives experience from the loser\'s level and takes no money', $w['exp']);
 // a challenge bot pays its prize the first time only
@@ -355,6 +356,7 @@ $db->exec('UPDATE `users` SET `money` = 100, `crystals` = 10, `hp` = 100, `maxhp
 
 // bounties
 $db->exec('DELETE FROM `v3_bounties`');
+$db->exec('UPDATE `users` SET `signedup` = `signedup` - 40 * 86400 WHERE `userid` IN (2, 3, 4)');        // nobody can put a price on somebody new in town
 $db->exec('UPDATE `users` SET `money` = 5000 WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` IN (3, 4)');
 check(bounty_place(2, 2, 1000) !== null && bounty_place(2, 3, 999) !== null && bounty_place(2, 99999, 1000) !== null && bounty_place(2, 3, 5000) !== null && $bal(2)['money'] === 5000
@@ -380,6 +382,7 @@ for ($i = 0; $i < MCC_BOUNTY_OPEN_LIMIT; $i++) {
     $db->insert('v3_bounties', ['target' => 3, 'placer' => 2, 'amount' => 1000, 'anonymous' => 0, 'placed' => time(), 'status' => 'open']);
 }
 check(str_contains((string)bounty_place(2, 3, 1000), 'already have'), 'a player can have only so many bounties out at once');
+$db->exec('UPDATE `users` SET `signedup` = `signedup` + 40 * 86400 WHERE `userid` IN (2, 3, 4)');
 $db->exec('DELETE FROM `v3_bounties`');
 $db->exec('DELETE FROM `attacklogs`');
 $db->exec('DELETE FROM `events`');

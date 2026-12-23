@@ -32,10 +32,10 @@ def user(uid, cols="hp, energy, exp, money, attacking"):
 
 def fresh(level=1):
     """players 2 and 3 as equals with a bat each, nothing going on"""
-    for t in ("v4_fights", "v4_wire", "attacklogs", "events", "gangs", "gangwars", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten"):
+    for t in ("v4_fair", "v4_fights", "v4_wire", "attacklogs", "events", "gangs", "gangwars", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten"):
         sql(f"DELETE FROM {t}")
     hp = 50 + 50 * level
-    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 12, maxenergy = 12, location = 1, money = 10000, new_events = 0, equip_primary = 2, equip_secondary = 0, equip_armor = 0, user_level = IF(userid = 1, 2, 1)")
+    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 12, maxenergy = 12, location = 1, money = 10000, new_events = 0, signedup = 1700000000, equip_primary = 2, equip_secondary = 0, equip_armor = 0, user_level = IF(userid = 1, 2, 1)")
     sql("UPDATE userstats SET strength = 10, agility = 10, guard = 10")
 
 

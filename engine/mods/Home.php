@@ -51,6 +51,9 @@ function home_suggestions(array $ir): array
     if ($bounty > 0) {
         $add(95, 'bounties.php', 'crosshair', 'There is a price on your head', money_formatter($bounty) . ' to whoever puts you in hospital.', 'See who wants you', 'you', true);
     }
+    if ($has['rest'] > time() && (int)$ir['hospital'] === 0) {
+        $add(88, (int)$ir['money'] > 0 ? 'bank.php' : 'hospital.php', 'shield', 'Nobody can start on you for ' . fair_left($has['rest'] - time()), 'You were beaten, and that buys you a while. It is over if you start on another player.' . ((int)$ir['money'] > 0 ? ' Time to put your ' . money_formatter((int)$ir['money']) . ' somewhere safe.' : ''), (int)$ir['money'] > 0 ? 'Go to the bank' : 'How it works');
+    }
     $daily = once('daily', fn () => daily_status($id, $level));
     if (!$daily['claimed']) {
         $add(90, 'daily.php', 'gift', 'Claim your daily reward', 'Day ' . $daily['next'] . ' pays ' . money_formatter($daily['reward']['money']) . ($daily['reward']['crystals'] ? " and {$daily['reward']['crystals']} gold" : '') . '.', 'Claim it', 'claim', true);
@@ -115,8 +118,10 @@ function home_facts(array $ir): array
         $id = (int)$ir['userid'];
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
-            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`", [$id, (int)$ir['gang'], $id, $id, $id, $id, $id]);
-        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => (bool)$r['pet']];
+            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`, (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`", [$id, (int)$ir['gang'], $id, $id, $id, $id, $id, $id, time()]);
+        [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
+        $rest = fair_rest_until(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
+        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => (bool)$r['pet'], 'rest' => $rest];
     });
 }
 

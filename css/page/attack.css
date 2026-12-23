@@ -176,3 +176,4 @@ form:has(#slot-secondary:checked) .od-primary{display:none}
   .endings{grid-template-columns:minmax(0,1fr)}
   .page .ending{padding:13px 12px}
 }
+.after .less{margin:-4px 0 12px;text-align:left;color:var(--mute)}
