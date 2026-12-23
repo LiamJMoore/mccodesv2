@@ -119,11 +119,13 @@ function firm_change(int $id, int $who, string $may, int $ver, callable $work): 
             $out = MCC_FIRM_STALE;
             return false;
         }
+        $minded = $f['tended'];                    // a model may have the chair for days to come (lab_mind()): looking in does not send it home
         $f['tended'] = firm_today();
         $out = $work($f);
         if (is_string($out)) {
             return false;
         }
+        $f['tended'] = max($minded, $f['tended']);
         firm_save($f);
         return true;
     });

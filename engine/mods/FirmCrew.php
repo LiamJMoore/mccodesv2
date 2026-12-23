@@ -352,7 +352,7 @@ function firm_write_to(int $id, int $userid, int $ver, int $person, int $wage): 
         if ($out !== null) {
             return false;
         }
-        $f['tended'] = $day;
+        $f['tended'] = max($f['tended'], $day);
         $f['st']['wrote'] = $day;
         firm_thread_open($t, 'poach', $day, ['who' => $person, 'house' => $f['name'], 'wage' => $wage, 'to' => $id]);
         firm_save($f);

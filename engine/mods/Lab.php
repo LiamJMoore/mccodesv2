@@ -30,7 +30,8 @@ declare(strict_types=1);
  * MONEY, from tools/dev/lab_sim.php, after power, rent, people, wear and what the racks lose in value. A hall full of
  * racks, looked after every day, brings $1,084 a day at level 12, $3,725 at 20, $8,795 at 30 and $14,973 at 50: 1.1 to 1.4% of
  * what was put in, and a twentieth of what the player makes in a day anyway. Taking only customers it is 0.6 to 0.9%; left
- * alone it loses a little. It opens at level 12: the first levels are full.
+ * alone it loses a little. The best that is known, the whole hall on one model for ten days and then the next, is about 2.7%, $41,000 at 50:
+ * less than an ordinary day in a company of that price. It opens at level 12: the first levels are full.
  *
  * For other parts of the game:  lab_power()  what every hall in the city draws now, in megawatts. No query.
  */
@@ -138,6 +139,17 @@ function lab_rack_price(int $gen, int $day): int
 function lab_rack_resale(int $gen, int $worn, int $day): int
 {
     return (int)round(lab_rack_price($gen, $day) * MCC_LAB_RESALE * (1 - $worn / 20000));
+}
+
+/** What everything in a hall would fetch today, from the column as it is kept. For the player's books (Worth.php). */
+function lab_racks_value(string $racks, int $day): int
+{
+    $sum = 0;
+    $all = json_decode($racks, true);
+    foreach (is_array($all) ? $all : [] as $g => $lot) {
+        $sum += is_array($lot) ? max(0, (int)($lot[0] ?? 0)) * lab_rack_resale((int)$g, max(0, min(10000, (int)($lot[1] ?? 0))), $day) : 0;
+    }
+    return $sum;
 }
 
 /** The kinds that can be bought today: [generation, how worn it comes]. */
@@ -718,7 +730,7 @@ function lab_act(int $userid, string $do, array $p, int $ver, ?int $now = null):
             return $f === null ? 'That company is not yours, or its shutters are down.' : lab_do($userid, $ver, fn (array &$L, array $u, int $today) => lab_mind($L, $n('id'), $f, $today), $now);
         });
     }
-    return lab_do($userid, $ver, function (array &$L, array $u, int $today, array &$after) use ($db, $userid, $do, $p, $n): array|string {
+    $act = fn (): array|string => lab_do($userid, $ver, function (array &$L, array $u, int $today, array &$after) use ($db, $userid, $do, $p, $n): array|string {
         $place = MCC_LAB_PLACES[$L['place']];
         $pay = fn (int $sum): bool => $sum <= 0 || wallet_take($userid, 'money', $sum);
         $short = fn (int $sum): string => 'That comes to ' . money_formatter($sum) . ', and you do not have it on you.';
@@ -820,8 +832,12 @@ function lab_act(int $userid, string $do, array $p, int $ver, ?int $now = null):
                     return 'Nobody like that is looking for work.';
                 }
                 $had = $L[$post];
+                if ($had > 0 && $L['till'] < $place['wage']) {
+                    return 'They want paying for today first, and there is not ' . money_formatter($place['wage']) . ' in the till.';
+                }
+                $L['till'] -= $had > 0 ? $place['wage'] : 0;          // or they would sell, teach or sit up for nothing, and be gone by midnight
                 $L[$post] = $who;
-                return ['done' => $who === 0 ? lab_words($post)[($had - 1) % 3][0] . ' has handed in the keys, and shaken hands with a rack.' : lab_words($post)[$who - 1][0] . ' starts tonight.'];
+                return ['done' => $who === 0 ? lab_words($post)[($had - 1) % 3][0] . ' has been paid for today, handed in the keys, and shaken hands with a rack.' : lab_words($post)[$who - 1][0] . ' starts tonight.'];
             case 'let':
                 $o = lab_offers($L, $today, $lets = lab_lets($userid))[$n('slot')] ?? null;
                 if ($o === null || !isset($p['slot'])) {
@@ -876,6 +892,10 @@ function lab_act(int $userid, string $do, array $p, int $ver, ?int $now = null):
                     return 'It is not at work.';
                 }
                 lab_model_save(['state' => 'shelf', 'client' => '', 'fee' => 0, 'days_left' => 0, 'strikes' => 0] + $m);
+                if ($m['client'] === 'own') {
+                    $db->exec('UPDATE `v4_firms` SET `tended` = ? WHERE `owner` = ? AND `tended` > ?', [$today, $userid, $today]);
+                    return ['done' => "{$m['name']} has handed back the keys. From tomorrow the place will notice again whether you are in."];
+                }
                 return ['done' => "{$m['name']} has been called back. Nobody is offended, and nobody pays for today."];
             case 'claim':
                 $m = lab_mine($userid, $n('id'), 'claimed');
@@ -910,6 +930,13 @@ function lab_act(int $userid, string $do, array $p, int $ver, ?int $now = null):
         }
         return 'Nobody knows how to do that.';
     }, $now);
+    if ($do !== 'back') {
+        return $act();
+    }
+    return $db->transaction(function () use ($db, $userid, $act): array|string {          // one called back may have had the keys of a company: those first, as above
+        $db->all('SELECT `id` FROM `v4_firms` WHERE `owner` = ? ORDER BY `id` FOR UPDATE', [$userid]);
+        return $act();
+    });
 }
 
 function lab_mine(int $userid, int $id, string $state): ?array
