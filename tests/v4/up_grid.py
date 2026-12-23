@@ -6,6 +6,7 @@ buying, telling, taking and selling, the same thing asked for from several brows
 
 Needs a fresh game from tools/dev/setup.php.
 """
+import gzip
 import html
 import os
 import re
@@ -287,6 +288,8 @@ def pages(s):
         code, _, body = s.get("/grid.php" + t.replace("<", "%3C").replace(">", "%3E"))
         q = re.search(r'class="foot">(\d+) queries', body) or re.search(r"(\d+) queries", body)
         check(code == 200 and all(n in body for n in needs) and "<b>Warning" not in body and "Critical Error" not in body and q is not None and int(q.group(1)) <= 24, f"grid.php{t}: whole, and within 24 questions", (code, q and q.group(1), [n for n in needs if n not in body]))
+        size = len(gzip.compress(body.encode("latin-1", "replace"), 6))
+        check(size <= 24000, "and no heavier than a page may be", size)
         if t == "":
             check("<i>Volt" not in body and "&lt;i&gt;Volt" in body, "a name with markup in it is a name")
     sql("UPDATE users SET username = 'player2' WHERE userid = 3")

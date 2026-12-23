@@ -175,32 +175,32 @@ function grid_day(array $rows, array $ahead, int $now): string
     foreach (['wide' => [900, 260, 150, 58], 'narrow' => [350, 210, 130, 44]] as $class => [$w, $h1, $h2, $l]) {
         $x = fn (float $i): float => round($l + ($w - $l - 6) * $i / $n, 1);
         $y = fn (float $v): float => round(16 + ($h1 - 20) * (1 - $v / $top), 1);
+        $ground = round($y(0));
         $p0 = $h1 + 34;
         $z = fn (float $v): float => round($p0 + $h2 * (1 - ($v - $plow) / ($ptop - $plow)), 1);
         $g = '';
         foreach (range(0, (int)floor($top / 5000)) as $k) {
             $g .= "<path class='rule' d='M{$l} {$y($k * 5000)}H" . ($w - 6) . "'/><text x='" . ($l - 6) . "' y='" . ($y($k * 5000) + 4) . "' text-anchor='end'>" . ($k * 5) . ($k ? ' GW' : '') . '</text>';
         }
-        $under = array_fill(0, $n, 0.0);
-        foreach ($order as $f) {
-            $over = array_map(fn (int $i): float => $under[$i] + max(0, $all[$i]['mix'][$f] ?? 0), range(0, $n - 1));
-            if ($over !== $under) {
+        // from the top layer down, each filled to the ground and the next painted over it: half the figures a stack of closed bands would take
+        foreach ([[0, $here, 'was'], [$here, $n, 'may']] as [$a, $b, $c]) {
+            $stack = '';
+            $under = array_fill(0, $n, 0.0);
+            foreach ($order as $f) {
+                $has = false;
                 $d = '';
-                foreach ([[0, $here, 'was'], [$here, $n, 'may']] as [$a, $b, $c]) {
-                    if ($b <= $a || max(array_map(fn (int $i): float => $over[$i] - $under[$i], range($a, $b - 1))) < 1) {
-                        continue;
-                    }
-                    $d = 'M' . $x($a) . ' ' . $y($over[$a]);
-                    for ($i = $a; $i < $b; $i++) {
-                        $d .= ($i > $a ? 'V' . $y($over[$i]) : '') . 'H' . $x($i + 1);
-                    }
-                    for ($i = $b - 1; $i >= $a; $i--) {
-                        $d .= 'V' . $y($under[$i]) . 'H' . $x($i);
-                    }
-                    $g .= "<path class='{$c}' fill='" . MCC_GRID_FUELS[$f][1] . "' d='{$d}Z'/>";
+                $was = null;
+                for ($i = $a; $i < $b; $i++) {
+                    $mw = max(0, $all[$i]['mix'][$f] ?? 0);
+                    $has = $has || $mw > 0;
+                    $under[$i] += $mw;
+                    $v = round($y($under[$i]));
+                    $d .= $v === $was ? '' : ($was === null ? 'M' . $x($a) . " {$ground}" : 'H' . $x($i)) . "V{$v}";
+                    $was = $v;
                 }
+                $stack = $has ? "<path fill='" . MCC_GRID_FUELS[$f][1] . "' d='{$d}H{$x($b)}V{$ground}Z'/>{$stack}" : $stack;
             }
-            $under = $over;
+            $g .= $stack === '' ? '' : "<g class='{$c}'>{$stack}</g>";
         }
         $line = function (int $a, int $b, callable $v, callable $to) use ($x, $all): string {
             $d = '';
