@@ -75,6 +75,16 @@ $new = ['jNAME' => 'New firm', 'jID' => 9, 'jTRADE' => ''];
 check(career_trade($new, [$mk(['jrIQN' => 60, 'jrIQG' => 2])]) === 'office' && career_trade($new, [$mk(['jrSTRN' => 400, 'jrSTRG' => 9])]) === 'docks' && career_trade(['jTRADE' => 'pit'] + $new, []) === 'pit', 'a job staff made up gets a trade from its ranks, or the one they chose');
 
 // ---- the first day
+$days = 0.0;                                     // one day can be an unlucky one: what a first day teaches is judged over sixty
+for ($d = 0; $d < 60; $d++) {
+    fresh();
+    job_join(2, $yard);
+    for ($i = 0; $i < 3; $i++) {
+        career_start(2);
+        $days += career_act(2, 0, 1)['gain'] + career_act(2, 1, 1)['gain'];
+    }
+}
+$days /= 60;
 fresh();
 check(job_join(2, $yard) !== null && job_join(2, $yard) === null && (int)$row()['standing'] === 30, 'taken on once, with thirty standing');
 $gym = 0.0;
@@ -91,7 +101,7 @@ for ($i = 0; $i < 5; $i++) {
         }
     }
 }
-check($done === 3 && $got > $gym, 'three shifts on the first day and no more, worth more than a bar of energy in the gym', [$done, $got, $gym]);
+check($done === 3 && $days > 1.2 * $gym, 'three shifts on the first day and no more, worth more than a bar of energy in the gym', [$done, $days, $gym]);
 check((int)$row()['here'] === 3 && (int)$row()['total'] === 3 && (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = 2') > 0
     && abs((float)$db->value('SELECT `strength` + `agility` + `guard` + `labour` + `IQ` FROM `userstats` WHERE `userid` = 2') - 50 - $got) < .01, 'shifts are counted and paid, and the stats said are the stats given');
 check(career_learn(10, 'strength', 1, true, 0) > 15 * career_learn(5000, 'strength', 1, true, 0), 'what a shift teaches fades');
