@@ -45,7 +45,7 @@ if ($row['job'] !== null && (int)$ir['jail'] === 0) {
 $jail = (int)$ir['jail'];
 $brave = (int)$ir['brave'];
 $bonus = ['pay' => bonus_percent((int)$userid, 'crime_pay'), 'chance' => bonus_percent((int)$userid, 'crime_success'), 'exp' => bonus_percent((int)$userid, 'exp_gain'), 'jail' => bonus_percent((int)$userid, 'jail_time')];
-$streak = crime_streak((int)$userid);
+$streak = ['streak' => $row['streak']];
 $board = crime_board((int)$userid);
 $token = request_csrf_code('crime');
 

@@ -102,8 +102,10 @@ function caper_row(int $userid, bool $lock = false): array
     if ($lock) {
         $db->run("INSERT IGNORE INTO `v4_craft` (`userid`, `skill`, `kit`, `finds`, `seen`, `job`) VALUES (?, '{}', '{}', '{}', '[]', '')", [$userid]);
     }
-    $r = $db->row('SELECT * FROM `v4_craft` WHERE `userid` = ?' . ($lock ? ' FOR UPDATE' : ''), [$userid]) ?? [];
-    $out = ['seq' => (int)($r['seq'] ?? 0)];
+    // to look at, the streak comes with it: a page of crimes shows both
+    $r = $db->row($lock ? 'SELECT * FROM `v4_craft` WHERE `userid` = ? FOR UPDATE'
+        : 'SELECT `c`.*, `s`.`streak`, `s`.`best` FROM (SELECT ? AS `who`) AS `w` LEFT JOIN `v4_craft` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_crime_streak` AS `s` ON `s`.`userid` = `w`.`who`', [$userid]) ?? [];
+    $out = ['seq' => (int)($r['seq'] ?? 0), 'streak' => (int)($r['streak'] ?? 0)];
     foreach (['skill', 'kit', 'finds', 'seen'] as $k) {
         $out[$k] = json_decode((string)($r[$k] ?? ''), true) ?: [];
     }
