@@ -9,7 +9,7 @@ require_once('globals.php');
 $said = '';
 $owner = in_int('u', 0, $_GET);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['deed', 'build', 'in', 'out', 'store', 'take', 'rest', 'pay', 'name', 'ask', 'drop', 'swim'], '', $_POST);
+    $do = in_choice('do', ['deed', 'build', 'in', 'out', 'store', 'take', 'rest', 'pay', 'name', 'ask', 'drop', 'swim', 'hire', 'fire', 'wages', 'door'], '', $_POST);
     $no = fn (?string $why, string $title = 'Not done'): string => play_outcome('lose', $title, e((string)$why));
     $bars = fn (string $bar, int $n): string => $n > 0 ? play_outcome('win', 'That was worth the trip', '', [$bar => $n]) : play_outcome('info', 'Very nice', 'You were full already.');
     if (!verify_csrf_code('island', in_str('verf', 64, '', $_POST)) || $do === '') {
@@ -17,11 +17,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'deed') {
         $why = island_buy($userid, in_str('name', 60, '', $_POST));
         $said = $why === null ? play_outcome('jackpot', 'It is yours', 'Sand, trees and nobody&rsquo;s opinion. Build a jetty first: everything else has to be landed.', ['money' => -MCC_ISLAND_PRICE]) : $no($why, 'No deed');
+    } elseif ($do === 'hire' || $do === 'fire') {
+        $who = in_str('who', 10, '', $_POST);
+        $why = $do === 'hire' ? island_hire($userid, $who) : (island_dismiss($userid, $who) ? null : 'They do not work here.');
+        $said = $why !== null ? $no($why) : ($do === 'hire' ? play_outcome('win', MCC_ISLAND_STAFF[$who][0] . ' has started', e(MCC_ISLAND_STAFF[$who][4]), ['money' => -MCC_ISLAND_STAFF[$who][2]]) : play_outcome('info', 'Gone on the evening boat', 'What they have been paid is theirs.'));
+    } elseif ($do === 'wages') {
+        $said = island_wages($userid) && (int)$db->value('SELECT `unpaid_since` FROM `v4_islands` WHERE `userid` = ? AND `wages_until` > UNIX_TIMESTAMP()', [$userid], 1) === 0 ? play_outcome('win', 'Paid', 'Everybody is back at work.') : $no('There is not enough in the vault or in your pocket, or they have been paid.', 'Not paid');
+    } elseif ($do === 'door') {
+        $shut = in_int('shut', 0, $_POST) === 1;
+        $db->exec('UPDATE `v4_islands` SET `closed` = ? WHERE `userid` = ?', [$shut ? 1 : 0, $userid]);
+        $said = play_outcome('info', $shut ? 'Nobody rows past now' : 'Let them look', $shut ? 'Only the friends on your list can see it.' : 'Anybody can see it from the water. They cannot land.');
     } elseif ($do === 'build') {
         $part = in_str('part', 12, '', $_POST);
         $from = in_int('from', -1, $_POST);
         $why = island_build($userid, $part, $from);
-        $said = $why === null ? play_outcome('jackpot', MCC_ISLAND_PARTS[$part][0] . ' built', e(MCC_ISLAND_PARTS[$part][2][$from][2]), ['money' => -MCC_ISLAND_PARTS[$part][2][$from][0]]) : $no($why, 'Not built');
+        $said = $why === null ? play_outcome('jackpot', ($all = MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES)[$part][0] . ' built', e($all[$part][2][$from][2]), ['money' => -$all[$part][2][$from][0]]) : $no($why, 'Not built');
     } elseif ($do === 'in' || $do === 'out') {
         $n = max(0, in_int('amount', 0, $_POST));
         $why = island_money($userid, $do === 'in' ? $n : -$n);
@@ -33,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $said = $why === null ? play_outcome('info', $do === 'store' ? 'In the warehouse' : 'Loaded', "{$n} of " . e(strtolower(MCC_TRADE_GOODS[$good][0])) . '.') : $no($why, 'Not moved');
     } elseif ($do === 'rest') {
         $r = island_rest($userid, in_str('which', 10, '', $_POST));
-        $said = is_string($r) ? $no($r) : $bars($r['bar'], $r['n']);
+        $said = is_string($r) ? $no($r) : ($r['brave'] > 0 ? play_outcome('win', 'That was worth the trip', '', array_filter([$r['bar'] => $r['n'], 'brave' => $r['brave']])) : $bars($r['bar'], $r['n']));
     } elseif ($do === 'pay') {
         $said = island_settle($userid) ? play_outcome('win', 'Paid', 'Everybody is back at work for a week.') : $no('There is not enough in the vault or in your pocket, or it has been paid.', 'Not paid');
     } elseif ($do === 'name') {
@@ -54,16 +64,48 @@ $token = request_csrf_code('island');
 $phase = art_phase();
 $stage = fn (string $art): string => "<div class='stage' id='stage'>{$art}</div>";
 
-if ($owner > 0 && $owner !== $userid) {
-    $isle = island_invited($owner, $userid) ? island_of($owner) : null;
-    if ($isle === null) {
-        page_stop('Private', 'You are not on the list for this island.', 'anchor', 'island.php', 'Islands');
+$pips = function (int $at, int $of): string {
+    $o = '';
+    for ($i = 0; $i < $of; $i++) {
+        $o .= '<i' . ($i < $at ? " class='on'" : '') . '></i>';
     }
-    $host = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$owner], '');
-    $done = perk_used_today($userid, 'island_swim') > 0;
-    echo "{$said}<div class='head'><h3>" . e($isle['name']) . "</h3><p><a href='viewuser.php?u={$owner}'>" . e($host) . '</a>&rsquo;s island. ' . ($isle['on'] ? 'They are here.' : 'They are not here, but you are welcome.') . '</p></div>' . $stage(island_scene($isle, $phase, $isle['on'] && $isle['airstrip'] > 0 ? 'charter' : ''))
-        . "<section class='today'><div><h4>Go for a swim</h4><p>Their launch fetches you and brings you back. It puts back " . MCC_ISLAND_GUEST_SWIM . '% of your will, once a day, whichever friend you call on.</p></div>'
-        . play_form("island.php?u={$owner}", 'island', '<button' . ($done ? ' disabled' : '') . '>' . ($done ? 'Back tomorrow' : 'Swim') . '</button>', ['do' => 'swim'], '', $token) . "</section><p><a href='island.php'>All islands</a></p>";
+    return "<span class='pips' role='img' aria-label='{$at} of {$of} built'>{$o}</span>";
+};
+/** The ones worth a detour. */
+$row_past = function (int $here) use ($userid): string {
+    $top = island_grandest();
+    $o = '';
+    foreach ($top as $i => $t) {
+        $id = (int)$t['userid'];
+        $o .= '<li' . ($id === $here ? " class='on'" : '') . '><span><i>' . ($i + 1) . "</i><a href='island.php" . ($id === $userid ? '' : "?u={$id}") . "'>" . e($t['name']) . '</a></span><small>' . plate_name($id, (string)$t['username']) . ', ' . money_formatter((int)$t['shown']) . '</small></li>';
+    }
+    return $o === '' ? '' : "<h4 id='grandest'>Worth rowing past</h4><p class='quiet'>By what can be seen from the water.</p><ol class='calls'>{$o}</ol>";
+};
+
+if ($owner > 0 && $owner !== $userid) {
+    $isle = island_seen($owner, $userid);
+    if ($isle === null) {
+        page_stop('Private', 'There is no island there that you may look at.', 'anchor', 'island.php', 'Islands');
+    }
+    $guest = $isle['guest'];
+    foreach ($guest ? [] : MCC_ISLAND_HIDDEN as $part) {           // from the water nobody can tell
+        $isle[$part] = 0;
+    }
+    echo "{$said}<div class='head'><h3>" . e($isle['name']) . "</h3><p><a href='viewuser.php?u={$owner}'>" . e($isle['username']) . '</a>&rsquo;s island. ' . ($guest ? ($isle['on'] ? 'They are here.' : 'They are not here, but you are welcome.') : 'This is as near as you get without being asked.') . '</p></div>' . $stage(island_scene($isle, $phase, $guest && $isle['on'] && $isle['airstrip'] > 0 ? 'charter' : ''));
+    if ($guest) {
+        $done = perk_used_today($userid, 'island_swim') > 0;
+        echo "<section class='today'><div><h4>Go for a swim</h4><p>Their launch fetches you and brings you back. It puts back " . island_swim($isle['pool']) . '% of your will, once a day, whichever friend you call on.</p></div>'
+            . play_form("island.php?u={$owner}", 'island', '<button' . ($done ? ' disabled' : '') . '>' . ($done ? 'Back tomorrow' : 'Swim') . '</button>', ['do' => 'swim'], '', $token) . '</section>';
+    }
+    echo "<dl class='facts'><div><dt>What you can see cost</dt><dd>" . money_formatter($isle['shown']) . '</dd></div><div><dt>Theirs since</dt><dd>' . date('j M Y', $isle['bought']) . '</dd></div><div><dt>People working there</dt><dd>' . count($isle['crew']) . '</dd></div></dl>';
+    $stands = '';
+    foreach (MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES as $key => [$name, $icon, $steps]) {
+        if ($isle[$key] > 0 && !in_array($key, MCC_ISLAND_HIDDEN, true)) {
+            $stands .= '<li>' . ui_icon($icon, 26) . "<div><b>{$name}</b>" . $pips($isle[$key], count($steps)) . '</div></li>';
+        }
+    }
+    echo $stands !== '' ? "<h4>What stands on it</h4><ul class='stands'>{$stands}</ul>" : "<p class='quiet'>Sand and trees so far.</p>";
+    echo "<p class='quiet'>What is in the vault and the warehouse, and who guards them, is nobody&rsquo;s business but theirs.</p>" . $row_past($owner) . "<p><a href='island.php'>Your island</a></p>";
     $h->endpage();
     exit;
 }
@@ -87,7 +129,7 @@ if ($isle === null) {
         . "<div class='deed'><div><p>Train there and the work goes in deeper. Keep money in a vault that no mugger can reach, and goods in a warehouse until the price is right. Sleep in. Ask friends over.</p>
         <p>You start with sand and trees, and build: a jetty, then a training ground, a house, a vault, a warehouse, an airstrip, guards, a garden. Each has its price. None of it can be sold again, and there is a week&rsquo;s upkeep to pay, " . money_formatter(MCC_ISLAND_UPKEEP) . ' to begin with. If you miss it the work stops until you pay. You never lose the island, or what is in the vault.</p></div>'
         . "<div class='buy'><b>" . money_formatter(MCC_ISLAND_PRICE) . '</b>' . play_form('island.php', 'island', "<label>What will you call it?<input type='text' name='name' maxlength='24' required" . ($low ? ' disabled' : '') . ' /></label><button class="big"' . ($low || $short > 0 ? ' disabled' : '') . '>Buy the deed</button>', ['do' => 'deed'], '', $token)
-        . ($low ? '<small>Opens at level ' . MCC_ISLAND_LEVEL . '. You are level ' . $me['level'] . '.</small>' : ($short > 0 ? '<small>You are ' . money_formatter($short) . ' short.</small>' : '')) . '</div></div>' . $calls;
+        . ($low ? '<small>Opens at level ' . MCC_ISLAND_LEVEL . '. You are level ' . $me['level'] . '.</small>' : ($short > 0 ? '<small>You are ' . money_formatter($short) . ' short.</small>' : '')) . '</div></div>' . $calls . $row_past(0);
     $h->endpage();
     exit;
 }
@@ -109,6 +151,23 @@ foreach ($rested ? [] : island_rests($isle) as $k => $r) {
     echo play_form('island.php', 'island', "<button class='ghost'" . (!$on || !$isle['paid'] ? ' disabled' : '') . ">{$r['name']}, +{$r['percent']}% {$r['bar']}</button><small>{$r['line']}</small>", ['do' => 'rest', 'which' => $k], '', $token);
 }
 echo '</section>';
+
+// the people
+$days = $isle['unpaid_since'] > 0 ? max(1, (int)ceil(($isle['unpaid_since'] + MCC_ISLAND_NOTICE - time()) / 86400)) : 0;
+echo "<section id='crew'><h4>Who works here</h4><p class='quiet'>" . ($isle['crew'] ? count($isle['crew']) . ' on the books, ' . money_formatter(island_wage($isle['crew'])) . ' a day' . ($isle['working'] ? ', next on ' . date('D H:i', $isle['wages_until']) : '') . '. ' : '') . 'Wages come out of the vault, or your pocket if it is short, and only on days you are about.</p>';
+if ($isle['unpaid_since'] > 0) {
+    echo "<div class='owed'><div><h4>Nobody has been paid</h4><p>So nobody is working. In " . ($days === 1 ? 'a day' : "{$days} days") . ' they go home.</p></div>' . play_form('island.php', 'island', '<button>Pay ' . money_formatter(island_wage($isle['crew'])) . '</button>', ['do' => 'wages'], '', $token) . '</div>';
+}
+echo "<ul class='parts crew'>";
+$saves = island_upkeep($isle['spent']) - island_upkeep($isle['spent'], true);
+foreach (MCC_ISLAND_STAFF as $key => [$name, $icon, $wage, [$part, $level], $line]) {
+    $here = $isle[$key] > 0;
+    $why = $isle[$part] < $level ? island_needs($key) . '.' : (!$isle['paid'] ? 'Pay the upkeep first.' : ($isle['unpaid_since'] > 0 ? 'Pay the others first.' : ($me['money'] < $wage ? 'You are ' . money_formatter($wage - $me['money']) . ' short.' : null)));
+    echo '<li' . ($here ? " class='here'" : '') . '>' . ui_icon($icon, 26) . "<div><b>{$name}</b><p>" . e($line) . ($key === 'keeper' ? ' Today that is ' . money_formatter($saves) . ' a week, and she costs ' . money_formatter(7 * $wage) . '.' : '') . "</p></div><div class='ask'>"
+        . ($here ? play_form('island.php', 'island', "<button class='ghost'>Let them go</button>", ['do' => 'fire', 'who' => $key], '', $token) . '<small>' . ($isle['working'] ? 'Working, ' . money_formatter($wage) . ' a day' : 'Not working') . '</small>'
+            : play_form('island.php', 'island', '<button' . ($why !== null ? ' disabled' : '') . '>Hire, ' . money_formatter($wage) . ' a day</button>', ['do' => 'hire', 'who' => $key], '', $token) . '<small>' . ($why ?? 'The first day is paid now.') . '</small>') . '</div></li>';
+}
+echo '</ul></section>';
 
 // the vault and the warehouse
 $holds = MCC_ISLAND_VAULT[$isle['safe']];
@@ -152,27 +211,26 @@ echo '</section></div>';
 $built = array_sum(array_map(fn ($k) => $isle[$k], array_keys(MCC_ISLAND_PARTS)));
 $all = array_sum(array_map(fn ($p) => count($p[2]), MCC_ISLAND_PARTS));
 echo '<h4>' . ($built === $all ? 'Finished' : 'Build') . '</h4><p class="quiet">' . ($built === $all ? 'All of it, and paid for: ' . money_formatter($isle['spent']) . '.' : "{$built} of {$all} built. Paid up front from your pocket, and half of one percent is added to the week&rsquo;s upkeep. None of it can be sold again.") . "</p><ul class='parts'>";
-foreach (MCC_ISLAND_PARTS as $key => [$name, $icon, $steps]) {
+foreach (MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES as $key => [$name, $icon, $steps]) {
+    if ($key === 'pool') {
+        echo "</ul><h4 id='pleasure'>For pleasure</h4><p class='quiet'>Nobody needs any of this. Everybody who rows past will see it.</p><ul class='parts'>";
+    }
     $at = $isle[$key];
     $next = $steps[$at] ?? null;
     $why = island_blocked($isle, $key, $me['level']) ?? (!$isle['paid'] ? 'Pay the upkeep first.' : ($me['money'] < $next[0] ? 'You are ' . money_formatter($next[0] - $me['money']) . ' short.' : null));
-    $pips = '';
-    for ($i = 0; $i < count($steps); $i++) {
-        $pips .= '<i' . ($i < $at ? " class='on'" : '') . '></i>';
-    }
     $gives = match ($key) {
         'ground' => ' Gym gains go up 3 points, 5 on the island.',
         'house' => ' The day&rsquo;s rest gives ' . ($at + 1) * MCC_ISLAND_REST . '% of your will.',
         'garden' => ' The day&rsquo;s rest gives ' . ($at + 1) * MCC_ISLAND_REST . '% of your energy.',
         default => '',
     };
-    echo "<li id='p-{$key}'>" . ui_icon($icon, 26) . "<div><b>{$name}</b><span class='pips' role='img' aria-label='{$at} of " . count($steps) . " built'>{$pips}</span>" . ($at > 0 ? '<p>' . e($steps[$at - 1][2]) . '</p>' : '') . ($next !== null ? '<p class="next">' . ($at > 0 ? 'Next: ' : '') . e($next[2]) . $gives . '</p>' : '') . '</div>'
+    echo "<li id='p-{$key}'>" . ui_icon($icon, 26) . "<div><b>{$name}</b>" . $pips($at, count($steps)) . ($at > 0 ? '<p>' . e($steps[$at - 1][2]) . '</p>' : '') . ($next !== null ? '<p class="next">' . ($at > 0 ? 'Next: ' : '') . e($next[2]) . $gives . '</p>' : '') . '</div>'
         . ($next === null ? "<span class='done'>" . ui_icon('check', 18) . 'Done</span>' : "<div class='ask'>" . play_form('island.php', 'island', '<button' . ($why !== null ? ' disabled' : '') . '>Build, ' . money_formatter($next[0]) . '</button>', ['do' => 'build', 'part' => $key, 'from' => $at], '', $token) . ($why !== null ? "<small>{$why}</small>" : '') . '</div>') . '</li>';
 }
 echo '</ul>';
 
 // guests
-echo "<h4>Guests</h4><p class='quiet'>A friend on the list can see the place and swim once a day, which puts back " . MCC_ISLAND_GUEST_SWIM . '% of their will. They cannot open anything.</p>'
+echo "<h4>Guests</h4><p class='quiet'>A friend on the list can see the place and swim once a day, which puts back " . island_swim($isle['pool']) . '% of their will. They cannot open anything. The list takes ' . island_list($isle) . '.</p>'
     . play_form('island.php', 'island', "<label>Name or number<input type='text' name='who' maxlength='40' required /></label><button class='ghost'>Ask them over</button>", ['do' => 'ask'], 'row', $token);
 $guests = island_guests($userid);
 if ($guests) {
@@ -182,5 +240,7 @@ if ($guests) {
     }
     echo '</ul>';
 }
+echo "<section class='today door'><div><h4>Rowing past</h4><p>" . ($isle['closed'] ? 'Closed. Only the friends on your list can see it.' : 'Anybody can look at it from the water, and it is on your profile. They are not told what is in the vault or the warehouse, who guards them, or whether you are here.') . '</p></div>'
+    . play_form('island.php', 'island', "<button class='ghost'>" . ($isle['closed'] ? 'Let people look' : 'Close it to strangers') . '</button>', ['do' => 'door', 'shut' => $isle['closed'] ? 0 : 1], '', $token) . '</section>' . $row_past($userid);
 echo $calls . "<details class='rename' id='rename'><summary>Rename the island</summary>" . play_form('island.php', 'island', "<label>New name<input type='text' name='name' maxlength='24' value='" . e($isle['name']) . "' required /></label><button class='ghost'>Rename</button>", ['do' => 'name'], 'row', $token) . '</details>';
 $h->endpage();

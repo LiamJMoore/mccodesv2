@@ -185,11 +185,14 @@ function travel_me(int $userid, ?int $now = null): array
 {
     global $db;
     $now ??= time();
-    $u = $db->row('SELECT `u`.`level`, `u`.`money`, `u`.`location`, `v`.`vehicle`, `v`.`fitted`, `i`.`seed`, `i`.`name`, `i`.`there`, `i`.`jetty`, `i`.`airstrip`, `i`.`guards`, `i`.`paid_until`, (`t`.`userid` IS NOT NULL) AS `trip`
+    $u = $db->row('SELECT `u`.`level`, `u`.`money`, `u`.`location`, `v`.`vehicle`, `v`.`fitted`, `i`.`seed`, `i`.`name`, `i`.`there`, `i`.`jetty`, `i`.`airstrip`, `i`.`guards`, `i`.`paid_until`, `i`.`yacht`, `i`.`pilot`, `i`.`wages_until`, (`t`.`userid` IS NOT NULL) AS `trip`
                    FROM `users` AS `u` LEFT JOIN `v3_vehicles` AS `v` ON `v`.`userid` = `u`.`userid` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid`
                    WHERE `u`.`userid` = ?', [$userid]);
+    if ((int)$u['pilot'] > 0 && (int)$u['wages_until'] <= $now && island_wages($userid, $now)) {               // the pilot is paid by the day
+        $u = ['wages_until' => (int)$db->value('SELECT `wages_until` FROM `v4_islands` WHERE `userid` = ? AND `pilot` > 0', [$userid], 0), 'money' => $db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid])] + $u;
+    }
     $isle = $u['seed'] === null ? null : ['seed' => (int)$u['seed'], 'name' => (string)$u['name'], 'jetty' => (int)$u['jetty'], 'airstrip' => (int)$u['airstrip'],
-        'guards' => (int)$u['paid_until'] > $now ? (int)$u['guards'] : 0, 'place' => travel_island_place((int)$u['seed'])];
+        'guards' => (int)$u['paid_until'] > $now ? (int)$u['guards'] : 0, 'yacht' => (int)$u['yacht'], 'pilot' => (int)$u['pilot'] > 0 && min((int)$u['paid_until'], (int)$u['wages_until']) > $now, 'place' => travel_island_place((int)$u['seed'])];
     $there = $isle !== null && island_is_there((int)$u['there'], $now);
     $me = ['level' => (int)$u['level'], 'money' => (int)$u['money'], 'location' => (int)$u['location'], 'there' => $there, 'place' => $there ? $isle['place'] : travel_place((int)$u['location']),
         'vehicle' => isset(MCC_VEHICLES[$u['vehicle'] ?? '']) ? $u['vehicle'] : null, 'fitted' => (int)$u['fitted'] > 0, 'isle' => $isle, 'crates' => 0, 'hot' => 0, 'hot_paid' => 0,
@@ -228,9 +231,13 @@ function travel_quote(array $me, string $way, int $miles, bool $isle = false, in
     if ($own !== null && !$flies && $from > 0) {
         $q['seconds'] = (int)round($q['seconds'] * (100 + weather_at($from)['roads']) / 100);
     }
+    if ($flies && $way !== 'seat' && ($me['isle']['pilot'] ?? false)) {
+        $q['seconds'] = (int)ceil($q['seconds'] * (100 - MCC_ISLAND_PILOT) / 100);
+    }
     $jetty = $me['isle']['jetty'] ?? 0;
     if ($way === 'boat') {
         [$q['seconds'], $q['cost'], $q['hold']] = MCC_ISLAND_LAUNCH[$jetty];
+        $q['seconds'] = MCC_ISLAND_YACHT[$me['isle']['yacht'] ?? 0] ?: $q['seconds'];
     } elseif ($own !== null) {
         $light = $own === 'jet' && $me['crates'] <= $me['by_hand'];
         $q['cost'] = $light ? 0 : (int)round(($w['fuel'] ?? 0) * $miles);

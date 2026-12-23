@@ -36,7 +36,7 @@ function showcase_facts(int $userid): array
     global $db;
     return $db->row("SELECT `s`.`back` AS `s_back`, `s`.`lead` AS `s_lead`, `s`.`hide` AS `s_hide`, `s`.`title` AS `s_title`, `s`.`ranks` AS `s_ranks`, `s`.`ranked` AS `s_ranked`,
             `cl`.`name` AS `cl_name`, `cl`.`sign` AS `cl_sign`, `cl`.`city` AS `cl_city`, `cl`.`tier` AS `cl_tier`, `cl`.`nights` AS `cl_nights`, `cl`.`best` AS `cl_best`,
-            `i`.`name` AS `i_name`, `i`.`seed` AS `i_seed`, `i`.`jetty` AS `i_jetty`, `i`.`airstrip` AS `i_airstrip`, `i`.`ground` AS `i_ground`, `i`.`house` AS `i_house`, `i`.`safe` AS `i_safe`, `i`.`store` AS `i_store`, `i`.`guards` AS `i_guards`, `i`.`garden` AS `i_garden`,
+            `i`.`name` AS `i_name`, `i`.`seed` AS `i_seed`, `i`.`jetty` AS `i_jetty`, `i`.`airstrip` AS `i_airstrip`, `i`.`ground` AS `i_ground`, `i`.`house` AS `i_house`, `i`.`safe` AS `i_safe`, `i`.`store` AS `i_store`, `i`.`guards` AS `i_guards`, `i`.`garden` AS `i_garden`, `i`.`pool` AS `i_pool`, `i`.`bar` AS `i_bar`, `i`.`shoot` AS `i_shoot`, `i`.`yacht` AS `i_yacht`, `i`.`closed` AS `i_closed`,
             `l`.`shape` AS `l_shape`, `l`.`name` AS `l_name`, `l`.`city` AS `l_city`, `l`.`stars` AS `l_stars`, `l`.`votes` AS `l_votes`,
             `m`.`races` AS `m_races`, `m`.`wins` AS `m_wins`, `m`.`rating` AS `m_rating`,
             `h`.`standing` AS `h_standing`, `h`.`brought` AS `h_brought`,
@@ -120,11 +120,11 @@ function showcase(array $r): array
     }
     if (isset($x['i_name'])) {
         $isle = ['seed' => $n('i_seed'), 'name' => (string)$x['i_name']];
-        foreach (['jetty', 'airstrip', 'ground', 'house', 'safe', 'store', 'guards', 'garden'] as $part) {
+        foreach (['jetty', 'airstrip', 'ground', 'house', 'safe', 'store', 'guards', 'garden', 'pool', 'bar', 'shoot', 'yacht'] as $part) {
             $isle[$part] = in_array($part, ['safe', 'store', 'guards'], true) ? 0 : $n("i_{$part}");           // the vault, the stores and the guards are not on the postcard
         }
         $art = island_scene($isle, $phase);
-        $cards[] = showcase_card('island', 'Private island', e((string)$x['i_name']), $isle['house'] > 0 ? 'A house, a beach, and nobody else' : 'Sand, trees and nobody&rsquo;s opinion', '', $art, 'wide');
+        $cards[] = showcase_card('island', 'Private island', e((string)$x['i_name']), $isle['house'] > 0 ? 'A house, a beach, and nobody else' : 'Sand, trees and nobody&rsquo;s opinion', $n('i_closed') ? '' : "island.php?u={$id}", $art, 'wide');
         $backs['island'] = [e((string)$x['i_name']), $art];
     }
     if (isset($x['l_shape'], MCC_LOFT_SHAPES[$x['l_shape']])) {

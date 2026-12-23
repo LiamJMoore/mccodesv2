@@ -179,7 +179,13 @@ def island(crowd, a, b):
     [t.join() for t in ts]
     check(one("SELECT vault FROM v4_islands") == str(300000 - 5000 - 390000 * 5 // 1000), "the week's upkeep comes out of the vault once, whoever looks", one("SELECT vault FROM v4_islands"))
     # guests
-    check("not on the list" in b.get("/island.php?u=2")[2], "a stranger cannot look")
+    body = b.get("/island.php?u=2")[2]
+    check("What you can see cost" in body and "Low Rock" in body and "value='swim'" not in body and "They are here" not in body and "Warehouse" not in body and "id='gang" not in body and "/island.php?u=2" not in re.findall(r"action='([^']+)'", body),
+          "a stranger can look from the water, and is told nothing of the vault, the warehouse or who is in")
+    (_, _, body), _ = b.form("/island.php?u=2", {"do": "swim"}, token_from="/island.php")
+    check("not on the list" in body and one("SELECT COUNT(*) FROM v3_perk_uses WHERE perk = 'island_swim'") == "0", "but not land")
+    a.form("/island.php", {"do": "door", "shut": "1"})
+    check("may look at" in b.get("/island.php?u=2")[2] and "Low Rock" not in b.get("/island.php")[2], "a closed island is on nobody's list")
     a.form("/island.php", {"do": "ask", "who": "player2"})
     sql("UPDATE users SET will = 0 WHERE userid = 3")
     body = b.get("/island.php?u=2")[2]
@@ -188,6 +194,31 @@ def island(crowd, a, b):
     [s.login("player2", "playerpass2") for s in friends]
     press(friends, "/island.php?u=2", {"do": "swim"})
     check(int(one("SELECT will FROM users WHERE userid = 3")) == -(-int(one("SELECT maxwill FROM users WHERE userid = 3")) // 10), "four swims at once: one a day")
+    a.form("/island.php", {"do": "door", "shut": "0"})
+    sql("UPDATE v4_islands SET jetty = 2, house = 2, garden = 1, airstrip = 1, vault = 50000 WHERE userid = 2")
+    sql("UPDATE users SET money = 100000000, level = 85 WHERE userid = 2")
+    had = money()
+    press(crowd, "/island.php", {"do": "hire", "who": "doctor"})
+    check(had - money() == 12000 and one("SELECT doctor FROM v4_islands WHERE userid = 2") == "1", "six times taken on, one doctor and one day's wages", had - money())
+    had = money()
+    press(crowd, "/island.php", {"do": "build", "part": "yacht", "from": "0"})
+    check(had - money() == 6000000 and one("SELECT yacht FROM v4_islands WHERE userid = 2") == "1" and "One mast" in a.get("/island.php")[2], "one yacht, however often she is ordered")
+    sql("UPDATE v4_islands SET wages_until = 1 WHERE userid = 2")
+    ts = [threading.Thread(target=s.get, args=("/island.php",)) for s in crowd]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    check(one("SELECT vault FROM v4_islands WHERE userid = 2") == "38000", "a day's wages leave the vault once, however many pages ask", one("SELECT vault FROM v4_islands WHERE userid = 2"))
+    sql("UPDATE v4_islands SET there = 0 WHERE userid = 2")             # nobody on their island can be hurt
+    sql("UPDATE users SET hospital = 60 WHERE userid = 2")
+    check("Send for your doctor" in a.get("/hospital.php")[2], "from a hospital bed there is somebody to send for")
+    press(crowd, "/hospital.php", {"doctor": "1"})
+    left = int(one("SELECT hospital FROM users WHERE userid = 2"))
+    check(left == 30 and "Send for your doctor" not in a.get("/hospital.php")[2], "who comes once, and halves it", left)
+    sql("UPDATE users SET hospital = 0 WHERE userid = 2")
+    sql("UPDATE v4_islands SET there = UNIX_TIMESTAMP() WHERE userid = 2")
+    page = a.get("/island.php")[2]
+    check("Who works here" in page and "For pleasure" in page and "Worth rowing past" in page and "Let them go" in page, "the people, the pleasures and the grandest are on the page")
+    check("href='island.php?u=2'" in b.get("/viewuser.php?u=2")[2], "and the postcard on the profile leads there")
     (_, _, body), _ = a.form("/island.php", {"do": "name", "name": "<script>alert(1)</script>"})
     check("<script>alert" not in body and one("SELECT name FROM v4_islands") == "scriptalert1script", "a name is only a name", one("SELECT name FROM v4_islands"))
     (_, _, body), _ = a.form("/monorail.php", {"to": "2", "way": "boat"})

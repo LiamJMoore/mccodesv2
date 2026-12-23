@@ -134,7 +134,8 @@ function island_scene(array $isle, string $phase = 'night', string $plane = '', 
     }
 
     // each part has its own plot. A plot with nothing on it is pegged out
-    $plots = ['safe' => [$hx + 28, 268, 92, 72], 'airstrip' => [212, 330, 300, 46], 'guards' => [150, 372, 92, 62], 'house' => [588, 268, 170, 92], 'garden' => [540, 380, 150, 52], 'ground' => [262, 398, 236, 74], 'store' => [706, 356, 112, 62], 'jetty' => [770, 430, 190, 84]];
+    $plots = ['safe' => [$hx + 28, 268, 92, 72], 'airstrip' => [212, 330, 300, 46], 'guards' => [150, 372, 92, 62], 'house' => [588, 268, 170, 92], 'garden' => [540, 380, 150, 52], 'ground' => [262, 398, 236, 74], 'store' => [706, 356, 112, 62], 'jetty' => [770, 430, 190, 84],
+        'pool' => [522, 332, 64, 42], 'shoot' => [560, 446, 156, 46], 'bar' => [424, 474, 104, 52], 'yacht' => [560, 492, 214, 100]];
     $draw = [];
     if (($n = $has('airstrip')) > 0) {
         $strip = 'M222 366L262 338H520L500 366z';
@@ -228,21 +229,76 @@ function island_scene(array $isle, string $phase = 'night', string $plane = '', 
                 . $shade(796, 432, 30, 5) . $box(768, 402, 42, 28, $wall) . $path('M762 405l27-20 27 20z', $roof) . $box(780, 412, 18, 18, '#1A2A34');
         $draw['jetty'] = $s;
     }
+    if (($n = $has('pool')) > 0) {
+        $water = $dark ? '#2F6C7C' : '#79C3C9';
+        $s = $n === 1 ? "<ellipse cx='554' cy='354' rx='25' ry='11' fill='{$wall}'/><ellipse cx='554' cy='354' rx='21' ry='8' fill='{$water}'/>" . $line('M543 352q5 -3 10 0t10 0', $wall, 1.2, "opacity='.7'")
+            : $path('M534 340h48l6 30h-62z', $wall) . $path('M537 343h42l5 24h-54z', $water) . $line('M541 351q6 -3 12 0t12 0 12 0M538 359q6 -3 12 0t12 0 12 0', $wall, 1.2, "opacity='.7'") . $line('M576 372v-13h-13', $wall2, 3) . $line('M530 366v-9h6v9M530 361h6', $trunk, 1.6);
+        $draw['pool'] = $s . $line('M528 340v-15', $trunk, 1.8) . $path('M516 328q12 -13 24 0z', '#C9563F') . $path('M524 328q4 -13 8 0z', $wall);
+    }
+    if (($n = $has('shoot')) > 0) {
+        $s = $path('M694 484l5 -26q7 -8 13 0l4 26z', $sand2) . $path('M704 484l2 -29q4 -1 6 3l4 26z', '#0002');
+        foreach ([[674, 459], [693, 466], [676, 478]] as [$x, $y]) {
+            $s .= $line("M{$x} " . ($y + 7) . 'v5', $trunk, 2) . "<circle cx='{$x}' cy='{$y}' r='6' fill='#F1EADA'/><circle cx='{$x}' cy='{$y}' r='3.6' fill='#C9563F'/><circle cx='{$x}' cy='{$y}' r='1.3' fill='#F1EADA'/>";
+        }
+        $s .= $n === 2 ? $line('M664 470h22M666 489h22', $trunk, 1.4) : '';
+        $s .= $line('M592 466h90M588 484h92', $foam, 1.2, "stroke-dasharray='3 6' opacity='.55'") . $box(566, 470, 26, 10, '#6B4A30') . $line('M568 480v9M590 480v9', $trunk, 2.5) . ($n === 2 ? $line('M564 470v-20M594 470v-20', $trunk, 2.5) . $path('M558 452l21 -12 21 12z', $roof) : '') . $line('M574 468h14', '#1A1B1F', 2.4);
+        $draw['shoot'] = $s;
+    }
+    if (($n = $has('bar')) > 0) {
+        $wide = $n === 2 ? 34 : 24;
+        $x = 474;
+        $s = $shade($x, 517, $wide + 8, 5) . $line('M' . ($x - $wide + 3) . ' 516v-25M' . ($x + $wide - 3) . ' 516v-25', $trunk, 3) . $box($x - $wide + 6, 494, 2 * $wide - 12, 12, '#2A2320');
+        for ($b = $x - $wide + 10; $b < $x + $wide - 10; $b += 7) {
+            $s .= $box($b, 497, 3, 8, ($b & 1) ? '#7FA06A' : '#D9A93A');
+        }
+        $s .= $box($x - $wide, 505, 2 * $wide, 12, '#8A5A36') . $box($x - $wide - 2, 503, 2 * $wide + 4, 3, '#C08A54') . $path('M' . ($x - $wide - 9) . ' 494q' . ($wide + 9) . ' -34 ' . (2 * $wide + 18) . ' 0l-5 3 -5 -3 -5 3 -5 -3 -5 3H' . ($x - $wide + 6) . 'l-5 -3 -5 3z', '#C7A25A') . $line('M' . ($x - $wide + 2) . ' 490l' . ($wide - 4) . ' -11M' . ($x + $wide - 2) . ' 490l' . (4 - $wide) . ' -11', '#8E6C34', 1.4);
+        for ($b = 0; $b < 3 + $n; $b++) {
+            $q = $x - $wide + 6 + $b * intdiv(2 * $wide - 12, 2 + $n);
+            $s .= $line("M{$q} 523v-7", $trunk, 1.8) . $box($q - 4, 514, 8, 3, $roof);
+        }
+        if ($n === 2) {
+            $s .= $line('M426 524v-34q48 14 96 0v34', $trunk, 1.6);
+            foreach ([436, 512] as $q) {
+                $s .= "<circle cx='{$q}' cy='496' r='3.6' fill='{$lit}'/>" . ($dark ? "<circle cx='{$q}' cy='496' r='11' fill='{$lit}' opacity='.2'/>" : '');
+            }
+        }
+        $draw['bar'] = $s;
+    }
+    if (($n = $has('yacht')) > 0) {
+        [$x0, $x1] = [[620, 730], [596, 748], [566, 772]][$n - 1];
+        $s = $path('M' . ($x0 + 6) . ' 584h' . ($x1 - $x0 - 4) . 'l-8 5H' . ($x0 + 16) . 'z', '#0003') . $path("M{$x0} 566H{$x1}q-6 18 -24 18H" . ($x0 + 18) . "q-14 -3 -18 -18z", $n === 3 ? '#20303E' : $wall) . $path("M{$x0} 566H{$x1}l-2 4H" . ($x0 + 1) . 'z', '#D9A93A')
+            . $path('M' . ($x0 + 24) . ' 566l5 -9h' . ($x1 - $x0 - 66) . 'l12 9z', $wall);
+        for ($q = $x0 + 34; $q < $x1 - 44; $q += 13) {
+            $s .= $win($q, 559, 7, 4);
+        }
+        $sails = $dark ? '#B9A99A' : '#FBF6E8';
+        foreach (array_slice([[0.52, 74], [0.27, 58], [0.76, 54]], 0, $n) as [$at, $tall]) {
+            $mx = (int)round($x0 + ($x1 - $x0) * $at);
+            $reach = $n === 1 ? 40 : 28;
+            $s .= $line("M{$mx} 558v-{$tall}", $trunk, 2.6) . $path('M' . ($mx + 3) . ' ' . (562 - $tall) . "q{$reach} " . intdiv($tall, 3) . ' ' . ($reach - 4) . ' ' . ($tall - 14) . "h-" . ($reach - 4) . 'z', $sails) . $path('M' . ($mx - 3) . ' ' . (568 - $tall) . 'q-18 ' . intdiv($tall, 2) . ' -' . ($reach - 9) . ' ' . ($tall - 22) . 'h' . ($reach - 9) . 'z', $wall2);
+        }
+        $draw['yacht'] = $s . $path('M' . $x1 . ' 566v-14l14 4 -14 5z', '#C9563F');
+    }
     // paths between what stands, under it all
     if ($has('jetty') > 0) {
         $o .= $line('M786 436Q720 420 690 372' . ($has('ground') > 0 ? 'M700 420Q600 446 500 440' : '') . ($has('guards') > 0 ? 'M262 440Q240 444 214 432' : ''), $sand2, 7, "stroke-linecap='round' opacity='.75'");
     }
     foreach ($plots as $part => [$x, $y, $w, $h]) {
         $in = $draw[$part] ?? '';
+        $extra = isset(MCC_ISLAND_LUXURIES[$part]);
+        if ($in === '' && $extra) {
+            continue;                              // what is only for pleasure is not pegged out: the plan shows what the place needs
+        }
         if ($in === '' && $links) {
             $in = $part === 'jetty' ? $line('M784 442l140 52', $foam, 2.5, "stroke-dasharray='5 8' opacity='.7'") : $line('M' . ($x + 14) . ' ' . ($y + 8) . 'H' . ($x + $w - 10) . 'L' . ($x + $w - 22) . ' ' . ($y + $h - 8) . "H{$x}z", $foam, 1.8, "stroke-dasharray='4 7' opacity='.55'");
         }
-        $o .= $links ? "<a href='#p-{$part}' aria-label='" . MCC_ISLAND_PARTS[$part][0] . "'><title>" . MCC_ISLAND_PARTS[$part][0] . "</title>{$in}<rect class='plot' x='{$x}' y='{$y}' width='{$w}' height='{$h}' rx='6'/></a>" : $in;
+        $o .= $links ? "<a href='#p-{$part}' aria-label='" . (MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES)[$part][0] . "'><title>" . (MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES)[$part][0] . "</title>{$in}<rect class='plot' x='{$x}' y='{$y}' width='{$w}' height='{$h}' rx='6'/></a>" : $in;
     }
     // palms along the front, where nothing is built
     foreach ([[232, 476], [300, 497], [458, 505], [520, 492], [610, 494], [702, 472], [180, 452], [846, 402]] as $i => [$x, $y]) {
         if ($i < 3 || $r(0, 3) > 0) {
-            $o .= $palm($x + $r(-14, 14), $y + $r(-5, 5), $r(80, 125) / 100);
+            $p = $palm($x + $r(-14, 14), $y + $r(-5, 5), $r(80, 125) / 100);
+            $o .= ($i === 2 || $i === 3) && $has('bar') > 0 || $i === 4 && $has('shoot') > 0 || $i === 5 && $has('shoot') > 0 ? '' : $p;       // drawn first all the same, so the rest of the picture stays where it was
         }
     }
     $o .= '</g>';

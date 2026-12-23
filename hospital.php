@@ -14,6 +14,18 @@ $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`h
 echo "<h3>Hospital</h3><p class='lede'>" . ($n === 0 ? 'Every bed is made. A slow night.' : ($n === 1 ? 'One bed taken.' : number_format($n) . ' beds taken.')) . '</p>';
 if ($ir['hospital'] > 0)
 {
+    // the doctor from their island, if there is one on wages (engine/mods/Island.php)
+    if (isset($_POST['doctor'])) {
+        $r = verify_csrf_code('island_doctor', in_str('verf', 64, '', $_POST)) ? island_doctor($userid) : null;
+        echo $r === null ? play_expired() : (is_string($r) ? play_outcome('info', 'Not today', e($r)) : play_outcome('win', 'The doctor has been', "{$r} " . ($r === 1 ? 'minute' : 'minutes') . ' sooner than the ward said.'));
+        player_refresh();
+    }
+    if ($ir['hospital'] > 1 && $db->value('SELECT 1 FROM `v4_islands` WHERE `userid` = ? AND `doctor` > 0', [$userid]) !== null && perk_used_today($userid, 'island_doctor') === 0) {
+        echo play_form('hospital.php', 'island_doctor', '<button>Send for your doctor</button> <small>Half of what is left, once a day.</small>', ['doctor' => 1]);
+    }
+}
+if ($ir['hospital'] > 0)
+{
     echo "<p class='mine'>You are in here for {$ir['hospital']} more minutes. Something from your <a href='inventory.php'>bag</a> may shorten it.</p>";
 }
 if ($rows)

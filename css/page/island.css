@@ -29,6 +29,11 @@
 .rename{margin-top:22px}.rename summary{min-height:40px;line-height:40px;cursor:pointer;color:var(--mute)}
 .deed{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:10px 40px;align-items:start}.deed p:first-child{margin-top:0;font-size:17px}
 .buy{display:grid;gap:10px}.buy>b{font:900 40px/1 var(--disp)}.buy form,.buy label{display:grid;gap:8px}.buy label{color:var(--mute)}.buy input,.buy button{width:100%}.buy small{color:var(--mute)}
+.crew .here .ic{color:var(--acc)}#crew .owed{margin:10px 0}
+.stands{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 30px}
+.stands li{display:flex;gap:12px;align-items:center;min-height:48px;border-top:1px solid var(--line)}.stands .ic{color:var(--mute)}.stands b{font:900 19px/1.1 var(--disp)}
+ol.calls i{display:inline-block;width:28px;color:var(--mute);font-style:normal;font-variant-numeric:tabular-nums}ol.calls .on{background:var(--card2);box-shadow:0 0 0 8px var(--card2)}ol.calls small{text-align:right}
+.door{margin-top:22px}
 @media (max-width:900px){
   .page .head h3{font-size:36px}.stage{margin:0 -14px 16px}
   .pair,.deed{grid-template-columns:1fr}
