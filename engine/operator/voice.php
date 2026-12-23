@@ -111,6 +111,16 @@ return [
 'cut' => ['It is their turn. It will be somebody else\'s, and then it will be yours, and I shall be just as sorry.', 'Three hours. They have been told that it will be three hours. I have never yet been late.', 'By the list, from the top, as instructed. Whose list it is I leave to you.', 'You can see it from the hill: a piece of the city with the light taken out, very neatly. I would rather it were less neat.', 'I hope somebody has thought to check on the lady at the end of the row. I have rung her. It was a short call. She is having soup.', 'If I were you I would not go round there with a sack. I am only saying what the camera on the corner will be saying.', 'It is on a circuit of its own. So, tonight, are they.', 'They will be back at the hour. I have told the fridges.'],
 'coins' => ['They dig all night for a thing that is not there, and send me the bill for the shovel. No, I send it to them. That does make it better.', 'It is a great deal of heat for a number.', 'I am asked if it is real. I say that the electricity was.', 'It went up while they slept. So did the load. Only one of the two will be there in the morning.', 'A whole cellar, guessing. I have always thought that somebody should tell them the answer.', 'I do not hold any myself. I have nowhere to put it, and I have seen how it is made.', 'He says that it is the future. I have the future here, half an hour at a time, and he is not in it before eleven.', 'It is the only gold rush I know that can be stopped by a toaster.'],
 ],
+'both' => [
+    'ward' => 'We never let one person count the morphine either.',
+    'water' => 'A pump has two valves for a reason, and the reason was in 1931.',
+    'homes' => 'Let it do the sums. Let somebody who has had a power cut do the choosing.',
+    'docks' => 'One to lift and one to shout. It works for crates.',
+    'works' => 'We have a machine and a person on every loom. The person is there for the bad days.',
+    'lights' => 'It may keep the signs on. Somebody ought to be there when it asks about them.',
+    'halls' => 'We have thought about it, and we think that it should not think alone.',
+    'hill' => 'Two keys. It is how we do the safe, and nobody up here trusts anybody.',
+],
 'block' => [
     'ward' => ['It has never once been late with us.', 'It asked how many beds. It did not ask who was in them.'],
     'water' => ['The pumps have not missed since it came.', 'The pumps are ours. It has started calling them "mine".'],

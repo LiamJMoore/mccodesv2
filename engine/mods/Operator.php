@@ -23,7 +23,7 @@ declare(strict_types=1);
  *
  * TWO FIGURES, both from 0 to 100. Reach is how much it may do without asking, moved by the answers, and upwards by itself on days when
  * nobody reads a sheet. Candour is how straight it is with people. It goes up when faults are found and down when it is accused of
- * what it has not done, or left alone. The ending is the last answer and whether candour is a half or more (operator_ending()).
+ * what it has not done, or left alone. The ending is the last answer and how straight it was with people when it was given (operator_ending()).
  *
  * WHAT IT DOES TO THE CITY. A few percent, for a few hours, where the lights are out (MCC_OP_BLOCKS); one percent while its reach is very
  * long or very short; and what the last ending left behind, for three weeks. All of it is on the page, and engine/Bonus.php has it.
@@ -55,6 +55,12 @@ const MCC_OP_NIGHT = 60;                   // percent of the voices that must ke
 const MCC_OP_CUT_AT = '17:30';             // when somebody goes dark, if somebody must...
 const MCC_OP_CUT_FOR = 3 * 3600;           // ...for how long, which is what a turn on a real list is
 const MCC_OP_CUT_EVERY = 3;                // days from one to the next
+/** How straight it has to be for the better of the two endings that each last answer has. It takes more to be handed the key than to be said good night to. */
+const MCC_OP_STRAIGHT = ['a' => 56, 'c' => 48, 'b' => 44];
+/** What a commission begins with, by how the last one ended: [reach, candour]. Whoever let it have the key finds it used to having one, and so on. */
+const MCC_OP_BEGINS = ['' => [45, 50], 'warm' => [60, 56], 'locked' => [66, 38], 'two' => [46, 60], 'chair' => [54, 42], 'night' => [30, 58], 'gone' => [38, 40]];
+/** What the night alone in the fifth chapter does to the two figures. */
+const MCC_OP_TRIAL = ['kept' => [6, 10], 'used' => [12, -8], 'pulled' => [-14, 3]];
 /** key => [name, in a sentence, how it leans to begin with (up is for the machine), what the dark there does (engine/Bonus.php), the same in words, picture] */
 const MCC_OP_BLOCKS = [
     'ward' => ['The Hospital', 'the hospital', 2, ['hospital_time' => -4], 'hospital keeps you 4% longer', 'cross'],
@@ -123,7 +129,7 @@ function operator_faults(): array
         }
     }
     foreach (array_keys(MCC_OP_BLOCKS) as $k) {
-        if (count($v['block'][$k] ?? []) !== 2) {
+        if (count($v['block'][$k] ?? []) !== 2 || ($v['both'][$k] ?? '') === '') {
             $out[] = "{$k} has nothing to say";
         }
     }
@@ -169,6 +175,16 @@ function operator_does(): array
 {
     $out = [];
     $on = operator_on();
+    if (count($on['cut'] ?? []) > 2) {                         // the lever
+        $sum = [];
+        foreach ($on['cut'] as $b) {
+            foreach (MCC_OP_BLOCKS[$b][3] as $k => $n) {
+                $sum[$k] = ($sum[$k] ?? 0) + $n;
+            }
+        }
+        $out[] = ['The whole city is dark until ' . date('H:i', $on['cut_ends']) . ': slower at the gym, at work and on the ward, and easier for thieves', $sum];
+        $on['cut'] = [];
+    }
     foreach ($on['cut'] ?? [] as $b) {
         $out[] = [MCC_OP_BLOCKS[$b][0] . ' dark until ' . date('H:i', $on['cut_ends']) . ': ' . MCC_OP_BLOCKS[$b][4], MCC_OP_BLOCKS[$b][3]];
     }
@@ -179,9 +195,16 @@ function operator_does(): array
     }
     if (($left = operator_left()) !== null) {
         $end = operator_book('story')['ends'][$left['ending']];
-        $out[] = [$end[0] . ', until ' . date('j F', $left['until']) . ': ' . lcfirst($end[3]), $end[2]];
+        $out[] = [$end[0] . ', until ' . date('j F', $left['until']) . ': ' . (ctype_upper(substr($end[3], 0, 2)) ? $end[3] : lcfirst($end[3])), $end[2]];
     }
     return $out;
+}
+
+/** "The Docks and the Hill are", or "The Hospital is". */
+function operator_are(array $blocks): string
+{
+    $names = array_map(fn (string $k): string => MCC_OP_BLOCKS[$k][1], $blocks);
+    return ucfirst(implode(' and ', $names)) . (count($names) > 1 || in_array($blocks[0] ?? '', ['homes', 'docks', 'works', 'halls'], true) ? ' are' : ' is');
 }
 
 function operator_bonus(int $userid, string $kind): int
@@ -332,6 +355,13 @@ function operator_between(int $n): int
     return max(2, min(98, $n));
 }
 
+/** What a day's sheets do to its candour: 2 up if most were read rightly, 2 down if most were not, and less for fewer than four of them; 1 down if nobody read
+ *  one; and 1 less than that while its reach is long, since whoever may do as they like stops explaining themselves. */
+function operator_swing(int $sheets, int $right, int $reach): int
+{
+    return ($sheets === 0 ? -1 : max(-2, min(2, (int)round(4 * (2 * $right - $sheets) / max(4, $sheets))))) - ($reach >= 60 ? 1 : 0);
+}
+
 /** Sheets that have to be read before a chapter can end early: three in four of the days, from as many as can be expected to turn up. */
 function operator_need(int $players, int $chapter): int
 {
@@ -435,7 +465,7 @@ function operator_blocks_say(array $c, int $votes): array
         $r = art_random($c['id'] * 7919 + $c['chapter'] * 97 + 13 * ++$i);
         $r(0, 9);
         $lean = 2 * $b[2] + ($c['candour'] - 50) / 12 - ($c['reach'] > 70 ? 2 : 0) + ($c['reach'] < 25 ? 1 : 0) - 2 * min(3, (int)($c['cuts']['n'][$k] ?? 0)) + ($r(0, 40) - 20) / 10;
-        $out[$k] = ['pick' => $c['chapter'] === 6 ? ($lean >= 3 ? 'a' : ($lean <= -3 ? 'b' : 'c')) : ($lean >= 0 ? 'a' : 'b'), 'voices' => $each];
+        $out[$k] = ['pick' => $c['chapter'] === 6 ? ($lean >= 2 ? 'a' : ($lean <= -2 ? 'b' : 'c')) : ($lean >= 0 ? 'a' : 'b'), 'voices' => $each];
     }
     return $out;
 }
@@ -480,7 +510,7 @@ function operator_decide(int $chapter, array $all): array
 /** The ending: the last answer, and whether it was straight with people when it was given. */
 function operator_ending(string $pick, int $candour): string
 {
-    return ['a' => ['locked', 'warm'], 'c' => ['chair', 'two'], 'b' => ['gone', 'night']][$pick][$candour >= 50 ? 1 : 0];
+    return ['a' => ['locked', 'warm'], 'c' => ['chair', 'two'], 'b' => ['gone', 'night']][$pick][$candour >= MCC_OP_STRAIGHT[$pick] ? 1 : 0];
 }
 
 /** Say something to the question. It can be changed until it is counted. Null when it is down, or why not. */
@@ -579,7 +609,7 @@ function operator_read(int $userid, int $season, int $day, string $pick, ?int $n
             operator_note($c, $now);
         }
         if ($ok && $s['answer'] !== MCC_OP_SOUND) {
-            operator_log($c['id'], 'good', 'found it: ' . lcfirst(MCC_OP_ROWS[$s['answer']][0]) . ", on the {$s['hour']} sheet", $userid, $now);
+            operator_log($c['id'], 'good', "read the {$s['hour']} sheet, and found " . MCC_OP_FOUND[$s['answer']], $userid, $now);
         }
         return ['error' => '', 'ok' => $ok, 'answer' => $s['answer'], 'why' => $s['why'], 'money' => $money, 'energy' => $cost];
     });
@@ -695,8 +725,7 @@ function operator_begin(?array $last, int $now, string $story = ''): array
     global $db;
     $before = (string)($last['ending'] ?? '');
     $players = crisis_players($now, 5);
-    // whoever let it have the key finds it used to having one, and so on
-    [$reach, $candour] = ['warm' => [60, 56], 'locked' => [66, 38], 'two' => [46, 60], 'chair' => [54, 42], 'night' => [30, 58], 'gone' => [38, 40]][$before] ?? [45, 50];
+    [$reach, $candour] = MCC_OP_BEGINS[$before] ?? MCC_OP_BEGINS[''];
     $id = $db->insert('v4_operator', ['story' => $story !== '' ? $story : operator_pick_story(), 'before' => $before, 'began' => $now, 'chapter_began' => $now, 'chapter_ends' => $now + MCC_OP_MOST[1] * 86400,
         'need' => operator_need($players, 1), 'players' => $players, 'reach' => $reach, 'candour' => $candour, 'day' => living_day($now), 'picks' => '{}', 'cuts' => '{}']);
     $db->exec("UPDATE `v4_operator` SET `state` = 'over' WHERE `id` < ? AND `state` <> 'over'", [$id]);
@@ -720,7 +749,7 @@ function operator_turn_page(array $c, int $now): array
     }
     if ($c['chapter'] === 5) {
         $d['how'] = $d['pick'] === 'b' ? 'pulled' : ($c['candour'] >= 50 ? 'kept' : 'used');
-        [$r, $k] = ['kept' => [6, 10], 'used' => [12, -8], 'pulled' => [-14, 3]][$d['how']];
+        [$r, $k] = MCC_OP_TRIAL[$d['how']];
         $say = ['kept' => 'Margin had its night alone, and kept it', 'used' => 'Margin had its night alone. The log is very tidy', 'pulled' => 'Somebody pulled the lever on Margin, and the whole city went dark for an hour'][$d['how']];
     } else {
         [$r, $k] = [$pick[2], $pick[3]];
@@ -775,10 +804,8 @@ function operator_day(array $c, int $now): array
     $n = (int)$r['n'];
     if ($n === 0) {
         $c['reach'] = operator_between($c['reach'] + 1);          // attention is the only thing that holds it, and there was none
-        $c['candour'] = operator_between($c['candour'] - 1);
-    } else {
-        $c['candour'] = operator_between($c['candour'] + max(-3, min(3, (int)round(6 * (2 * (int)$r['ok'] - $n) / max(4, $n)))));
     }
+    $c['candour'] = operator_between($c['candour'] + operator_swing($n, (int)$r['ok'], $c['reach']));
     // residents read some as well: a third of what is needed at the most, over the days a chapter can have
     $some = max(1, (int)floor($c['need'] / 3 / MCC_OP_MOST[$c['chapter']]));
     if (intdiv($c['need'], 3) >= $some * ($today - living_day($c['chapter_began']))) {
@@ -817,9 +844,9 @@ function operator_lights(array $c, int $now, array &$tell): array
     foreach ($cut as $k) {
         $c['cuts']['n'][$k] = (int)($c['cuts']['n'][$k] ?? 0) + 1;
     }
-    $names = implode(' and ', array_map(fn (string $k): string => MCC_OP_BLOCKS[$k][0], $cut));
-    operator_log($c['id'], 'bad', $names . ($most > 1 ? ' are' : ' is') . ' dark until ' . date('H:i', $c['cut_ends']) . ', by the list', 0, $now);
-    $tell[] = ['wire', $names . ($most > 1 ? ' are' : ' is') . ' dark until ' . date('H:i', $c['cut_ends']) . ', by the city\'s own list. Margin is very sorry'];
+    $names = operator_are($cut);
+    operator_log($c['id'], 'bad', $names . ' dark until ' . date('H:i', $c['cut_ends']) . ', by the list', 0, $now);
+    $tell[] = ['wire', $names . ' dark until ' . date('H:i', $c['cut_ends']) . ', by the city\'s own list. Margin is very sorry'];
     return $c;
 }
 
@@ -920,7 +947,7 @@ function operator_scene(array $ir): string
         return '';
     }
     if ($on['cut'] !== []) {
-        return "<a href='operator.php'>" . (count($on['cut']) > 2 ? 'The whole city' : e(implode(' and ', array_map(fn (string $k): string => MCC_OP_BLOCKS[$k][0], $on['cut'])))) . (count($on['cut']) === 2 ? ' are' : ' is') . ' dark</a> until ' . date('H:i', $on['cut_ends']) . '. Margin is sorry';
+        return "<a href='operator.php'>" . (count($on['cut']) > 2 ? 'The whole city is' : e(operator_are($on['cut']))) . ' dark</a> until ' . date('H:i', $on['cut_ends']) . '. Margin is sorry';
     }
     if (intdiv(time(), 900) % 6 !== 4) {
         return '';

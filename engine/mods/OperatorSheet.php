@@ -29,6 +29,9 @@ const MCC_OP_RULES = [
     ['A battery is only a bucket', 'so many megawatts for half an hour takes half that many megawatt-hours out of it.'],
     ['Enough is held back to lose the biggest thing', 'since one day it will be the biggest thing that goes.'],
 ];
+/** What the log says somebody found, by the row that was wrong. */
+const MCC_OP_FOUND = ['sun' => 'sun on the roofs after dark', 'dear' => 'the oil lit before its turn', 'cheap' => 'Marsh Lane down for more than it can do', 'link' => 'the link down for more than it can carry', 'store' => 'more coming out of a battery than was in it',
+    'total' => 'electricity that nobody had asked for', 'reserve' => 'too little held back'];
 const MCC_OP_HOURS = [['17:30', true, 'teatime, after dark'], ['12:00', false, 'the middle of the day'], ['22:30', true, 'late evening'], ['08:00', false, 'breakfast, in daylight'], ['03:30', true, 'the small hours']];
 
 /**

@@ -74,7 +74,7 @@ function operator_front(array $ir, ?array $c, array $mine, ?array $order, string
         $out .= '</nav>';
     }
     if ($on !== null && $on['state'] === 'on') {
-        $out .= "<dl class='op-dials'><div><dt>The left dial: what it may do without asking</dt><dd>" . operator_reach_words($on['reach']) . " <i>{$on['reach']}</i></dd></div><div><dt>The right dial: how straight it is with you</dt><dd>" . operator_candour_words($on['candour']) . " <i>{$on['candour']}</i></dd></div></dl>";
+        $out .= "<dl class='op-dials'><div><dt>The left dial: what it may do without asking</dt><dd>" . operator_reach_words($on['reach']) . " <i>{$on['reach']}</i></dd></div><div><dt>The right dial: how straight it is with you</dt><dd>" . operator_candour_words($on['candour']) . " <i>{$on['candour']}</i></dd></div></dl><p class='op-rule op-how'>Your answers turn the left dial. Sheets read rightly turn the right one up, and wrong ones, or none at all, turn it down. Both have a say in how this ends.</p>";
     }
     $does = '';
     foreach (operator_does() as [$words]) {
@@ -158,7 +158,7 @@ function operator_question_html(array $c, array $mine, string $voted): string
     $folk = '';
     foreach ($count['blocks'] ?? [] as $k => $b) {
         $for = $b['pick'] === 'a';
-        $line = $b['pick'] === 'c' ? 'Both, we say. One to do it and one to look.' : operator_book('voice')['block'][$k][$for ? 0 : 1];
+        $line = $b['pick'] === 'c' ? operator_book('voice')['both'][$k] : operator_book('voice')['block'][$k][$for ? 0 : 1];
         $folk .= "<li class='k-{$b['pick']}'>" . ui_icon(MCC_OP_BLOCKS[$k][5], 20) . '<div><b>' . MCC_OP_BLOCKS[$k][0] . '</b> <span>' . ['a' => 'for the machine', 'b' => 'for the streets', 'c' => 'for both'][$b['pick']] . '</span><p>' . e($line) . '</p></div></li>';
     }
     $rule = $c['chapter'] === 5 ? 'It is counted when the page turns.' : 'It is counted when the page turns. One answer has to be ' . MCC_OP_AHEAD . ' voices ahead, or it goes the careful way: ' . ($c['chapter'] === 6 ? 'two hands' : 'to the streets') . '.';
