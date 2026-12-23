@@ -191,7 +191,7 @@ function debt_answer(int $gang, int $by, int $id, bool $yes): array
         if (!vault_take($gang, $sum)) {
             gang_refuse('The vault does not hold that much.');
         }
-        wallet_give($who, 'money', $sum);
+        ledger_as('loan', fn () => wallet_give($who, 'money', $sum));
         $now = time();
         $due = $now + (int)$d['days'] * 86400;
         // what they made before the money was theirs is not part of it: only what comes after this line of their ledger counts
@@ -237,7 +237,7 @@ function debt_pay(int $me, int $sum): array
                 gang_refuse('Say how much, as a plain whole number.');
             }
             $sum = min($sum, debt_left($d));
-            if (!wallet_take($me, 'money', $sum)) {
+            if (!ledger_as('loan', fn () => wallet_take($me, 'money', $sum))) {
                 gang_refuse('You do not have that much on you.');
             }
             return ['ok' => true, 'sum' => $sum, 'left' => debt_paid($d, $sum)];

@@ -80,6 +80,43 @@ function bank_slip(int $userid, string $wallet): string
     return $out . '</ul>';
 }
 
+/** What the interest comes to if nobody touches it. */
+function bank_leaving(int $safe): string
+{
+    if ($safe < 1) {
+        return '';
+    }
+    $o = '';
+    foreach ([7 => 'In a week', 30 => 'In a month', 365 => 'In a year'] as $nights => $when) {
+        $o .= "<li><span>{$when}</span><b>+" . money_formatter(bank_interest('bankmoney', $safe, $nights)) . '</b></li>';
+    }
+    return "<ul class='slip'>{$o}</ul>";
+}
+
+/** The account over the last month, from the books (Worth.php), and what the nights have added to it. */
+function bank_month(int $userid, string $wallet, int $now): string
+{
+    global $db;
+    $days = $db->all('SELECT `at`, `line`, `parts` FROM `v4_worth_days` WHERE `userid` = ? AND `day` >= ? ORDER BY `day`', [$userid, worth_day() - 30]);
+    $part = $wallet === 'bankmoney' ? 'bank' : 'cyber';
+    $points = array_map(fn (array $r): array => [(int)$r['at'], (int)((json_decode((string)$r['parts'], true) ?: [])[$part] ?? 0)], $days);
+    if (count($points) < 2) {
+        return "<section class='paper'><h4>This account, lately</h4><p class='note'>Every day you play puts a line in <a href='books.php'>the books</a>. After two of them, your balance is drawn here.</p></section>";
+    }
+    // whatever the balance did that no slip explains is what the bank itself added overnight
+    $slips = (int)$db->value('SELECT COALESCE(SUM(`delta`), 0) FROM `v3_ledger` WHERE `userid` = ? AND `wallet` = ? AND `id` > ?', [$userid, $wallet, (int)$days[0]['line']]);
+    $interest = $now - $points[0][1] - $slips;
+    $points[] = [max(time(), $points[count($points) - 1][0] + 1), $now];
+    $sums = array_column($points, 1);
+    $rows = [];
+    foreach (array_reverse($points) as $i => [$at, $n]) {
+        $rows[] = [$i === 0 ? 'Now' : date('D j M', $at), money_formatter($n)];
+    }
+    return "<section class='paper'><h4>This account, lately</h4>" . worth_chart([['points' => $points]], ['low' => 0, 'x' => fn (float|int $at): string => date('j M', (int)$at), 'dots' => count($points) < 10,
+        'say' => 'Your balance from ' . money_formatter($sums[0]) . ' on ' . date('j F', $points[0][0]) . ' to ' . money_formatter($now) . ' now. Lowest ' . money_formatter(min($sums)) . ', highest ' . money_formatter(max($sums)) . '.'])
+        . "<p class='note'>" . ($interest > 0 && $interest <= 2 + bank_interest($wallet, max($sums), 32) ? 'The nights since ' . date('j F', $points[0][0]) . ' have added <b>' . money_formatter($interest) . '</b> to it. ' : '') . "<a href='books.php?r=month'>All your money, not only this</a></p>" . worth_table('The same in figures', ['Day', 'In the vault'], $rows) . '</section>';
+}
+
 /** Do what was asked of one of the banks. Returns the outcome card, or '' if nothing was asked. */
 function bank_act(int $userid, string $wallet): string
 {

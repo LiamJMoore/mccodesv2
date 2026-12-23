@@ -37,7 +37,7 @@ function stocks_clock(): int
     if (!isset($set['engine_share_state'])) {
         shares_past();
     }
-    return stocks_tick();
+    return (int)ledger_as('stocks.php', stocks_tick(...));         // an order may be filled on anybody's page
 }
 
 /**

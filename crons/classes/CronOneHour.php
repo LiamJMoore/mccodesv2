@@ -43,8 +43,8 @@ final class CronOneHour extends CronHandler
     /** Rents and mortgages that have come due: engine/mods/EstateDeeds.php and EstateMortgage.php. */
     public function collectRents(): void
     {
-        deeds_tick();
-        mortgages_tick();
+        ledger_as('deeds.php', deeds_tick(...));
+        ledger_as('deeds.php', mortgages_tick(...));
     }
 
     /**
