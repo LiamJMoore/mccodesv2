@@ -1,6 +1,7 @@
 /* Hit the Streets: a wide drawing of the pavement you are on, and under it whatever is happening. */
 .page .roam{display:grid;gap:16px;max-width:880px;margin:0 auto;text-align:left}
 .street-name{position:absolute;left:14px;top:10px;margin:0;padding:3px 10px;border-radius:4px;background:#0B0B0DD9;font:900 21px/1.25 var(--disp)}
+.street-name small{display:block;color:var(--mute);font:600 13px/1.3 var(--body)}
 .parts{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid var(--line2)}
 .parts a{display:grid;place-items:center;min-height:46px;padding:4px 6px;color:var(--mute)!important;font-weight:600;text-align:center}
 .parts a:hover{color:var(--ink)!important}
@@ -16,7 +17,21 @@
 .purse div{display:flex;gap:8px;align-items:baseline}
 .purse dt{color:var(--mute);font-size:14px}.purse dd{margin:0;font:900 19px var(--disp);font-variant-numeric:tabular-nums}
 .outcome{margin:0}
+/* the city's own people: those you have not met are only a shape */
+.page .faces h4{margin:8px 0 0}.faces p{margin:0 0 10px;color:var(--mute)}
+.page .faces ul{display:grid;grid-template-columns:repeat(5,1fr);gap:0 14px;list-style:none;margin:0;padding:0}
+.faces li{display:flex;flex-direction:column;margin:0;padding:12px 0;text-align:center;align-items:center;gap:8px}
+.faces svg{display:block;width:100%;height:112px;border-radius:var(--r2);background:#33353D}
+.faces .not svg{background:var(--card2)}
+.faces .not g,.faces .not svg>*{filter:brightness(0) invert(.27)}
+.faces b,.faces small,.faces em{display:block}
+.faces b{font:900 18px/1.15 var(--disp)}.faces small{margin-top:3px;color:var(--mute);font-size:14px;line-height:1.35}
+.faces .not b{color:var(--mute)}
+.faces em{margin-top:5px;color:var(--acc3);font:600 14px/1.3 var(--body)}
 @media (max-width:900px){
+  .page .faces ul{grid-template-columns:1fr}
+  .faces li{flex-direction:row;gap:14px;padding:8px 2px;text-align:left;border-bottom:1px solid var(--line)}
+  .faces svg{flex:none;width:66px;height:66px}
   .parts{grid-template-columns:repeat(3,1fr)}
   .go{flex-direction:column;align-items:stretch}
   .page button.gold{width:100%;justify-content:center}

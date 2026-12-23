@@ -14,6 +14,8 @@
 .page .stop-what h4{margin:0;font-size:29px}
 .stop-what{padding:10px 0}.stop-what p{margin:2px 0 4px;color:#CFCABD;line-height:1.4}
 .page .stop-what .stop-mark{display:block;font-size:15px;color:var(--mute)}.stop-mark b{color:var(--ink);font-weight:600}.stop-mark em{font-style:normal;color:var(--acc3)}
+.page .on-today{margin:4px 0 5px;padding:0;list-style:none}
+.line .on-today li{position:relative;display:block;min-height:0;margin:0;padding:0 0 2px 15px;font-weight:600;line-height:1.4}.on-today li::before{content:'';position:absolute;left:1px;top:.5em;width:6px;height:6px;background:var(--acc)}
 .stop-go{display:grid;gap:5px;justify-items:stretch;text-align:center}
 .stop-go button{width:100%}
 .you-are{color:var(--acc3)}
