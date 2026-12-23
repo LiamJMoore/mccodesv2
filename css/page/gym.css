@@ -13,6 +13,7 @@
 .station-name{font-weight:600;font-size:16px}.station-name small{display:block;font-weight:400;font-size:13px;line-height:1.3}
 .station>b{font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}
 .place{grid-column:1/-1;margin-top:6px;font-size:13px}
+.station>b.long{grid-column:1/-1;margin-top:6px;font-size:clamp(20px,2.1vw,26px)}
 .station:hover{background:#141417}
 .station:has(input:checked){background:var(--card2)}
 .station:has(input:checked) svg{stroke:var(--acc)}
@@ -75,7 +76,7 @@
   .kit{grid-template-columns:1fr 1fr}
   .station{padding:8px 12px}.station svg{width:70px;height:49px;margin-bottom:4px}
   .station:nth-of-type(odd){border-left:0}.station:nth-of-type(n+3){border-top:1px solid var(--line)}
-  .station>b{font-size:25px}.place{margin-top:3px}
+  .station>b{font-size:25px}.station>b.long{font-size:22px;margin-top:2px}.place{margin-top:3px}
   .station:has(input:checked)::after{right:8px;top:8px}
   .amounts button{min-height:58px}
   .amounts span{font-size:21px}

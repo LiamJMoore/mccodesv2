@@ -101,7 +101,7 @@ $each = function (callable $say) use ($bonus, $adds): string {
 $form = "<fieldset class='kit'><legend class='sr'>What to train</legend>";
 foreach (MCC_GYM_STATS as $name => [$stat, $what]) {
     $form .= "<label class='station'><input type='radio' name='stat' value='{$name}'" . ($name === $pick ? ' checked' : '') . "><svg viewBox='0 0 80 56' aria-hidden='true'><path d='{$kit[$stat]}'/></svg><span class='station-name'>{$name}<small>{$what}</small></span>
-<b>" . stat_text((float)$ir[$stat]) . "</b><small class='place'>" . ($ranks[$stat] === 1 ? 'Best in the city' : 'Ranked ' . number_format($ranks[$stat])) . ($adds($stat) ? "<em>" . $signed($adds($stat)) . ' here</em>' : '') . '</small></label>';
+<b" . ((float)$ir[$stat] >= 1000000 ? " class='long'" : '') . '>' . stat_text((float)$ir[$stat]) . "</b><small class='place'>" . ($ranks[$stat] === 1 ? 'Best in the city' : 'Ranked ' . number_format($ranks[$stat])) . ($adds($stat) ? "<em>" . $signed($adds($stat)) . ' here</em>' : '') . '</small></label>';
 }
 $form .= "</fieldset><div class='amounts'>";
 foreach (['1' => 1, '5' => 5, 'Half' => $half, 'All' => $energy] as $label => $n) {
