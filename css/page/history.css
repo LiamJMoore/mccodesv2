@@ -1,0 +1,49 @@
+@charset "ISO-8859-1";
+/* The book: ruled paper in a cloth cover, and one hand all through it. Every line sits on a rule, so all heights are whole rules. */
+.book{--ink:#1D2436;--mute:#5F5B50;--red:#A8433A;--rule:32px;--hand:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;position:relative;margin:0 0 24px;padding:0 12px 14px;background:#3E1F1E;border-radius:4px 10px 10px 4px;box-shadow:inset 0 0 0 2px #552C29,inset 0 0 0 5px #3E1F1E,inset 0 0 0 6px #7A5240}
+.bk-years{display:flex;flex-wrap:wrap;gap:0 4px;padding:10px 6px 0}
+.bk-years a{min-width:62px;padding:12px 10px 9px;box-sizing:border-box;text-align:center;border-radius:4px 4px 0 0;background:#BFB391;color:#2A2118!important;font:600 17px/23px var(--hand);text-decoration:none}
+.bk-years a:hover{background:#D5CAAA}
+.bk-years a[aria-current]{background:#EFE8D3;font-weight:700}
+.bk-open{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);background:#EFE8D3;color:var(--ink);box-shadow:3px 3px 0 #D8CDAF,6px 6px 0 #C4B894}
+.leaf{padding:0 26px 18px 86px;min-width:0;font:19px/var(--rule) var(--hand);background:repeating-linear-gradient(#0000 0 31px,#B9C3C7 31px 32px) 0 -6px;position:relative;overflow-wrap:anywhere}
+.leaf:not(.right)::before{content:"";position:absolute;inset:0 auto 0 68px;width:2px;border:solid #C98A80;border-width:0 1px}
+.right{padding:0 24px 18px;border-left:1px solid #C6BB9B}
+.page .book p{max-width:none;margin:0;color:inherit;font:inherit;line-height:var(--rule)}
+.page .book h4,.page .book h5{margin:0;color:inherit;font:700 30px/64px var(--hand);letter-spacing:0}
+.page .book h5{font-size:22px;line-height:var(--rule);padding-top:var(--rule)}
+.leaf header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.leaf header p{font-style:italic;color:var(--mute)!important;font-size:17px!important}
+.book a:link,.book a:visited{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:#7F88A0}
+.book a:hover{color:var(--red);text-decoration-color:var(--red)}
+.book a:focus-visible,.book button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.page .book .month{color:var(--red);font-style:italic;font-weight:400;font-size:25px}
+.day{position:relative;padding-bottom:0}
+.day time{position:absolute;left:-82px;width:56px;text-align:right;color:var(--red);font-size:25px;font-variant-numeric:oldstyle-nums}
+.day time small{color:inherit;font-size:13px;vertical-align:7px;line-height:0}
+.page .book p:has(.sk){min-height:64px}
+.page .book .b3{font-size:23px;font-style:italic}
+.sk{float:right;height:64px;width:72px;margin:0 0 0 14px;color:#2E3B5E}
+.day p:nth-of-type(even) .sk{transform:rotate(3deg)}.day p:nth-of-type(odd) .sk{transform:rotate(-4deg)}
+.ink{display:inline-block;width:78%;height:17px;vertical-align:-2px;background:var(--ink);border-radius:9px 4px 11px 3px;transform:rotate(-.5deg)}
+.page .book .none{padding:var(--rule) 0;font-style:italic}
+.page .book .pen{padding-top:var(--rule);color:var(--mute)!important;font-style:italic}.pen .ic{display:inline-block;vertical-align:-4px}
+.day p{font-style:italic!important}
+.book form{display:inline}
+.book .linkish{min-height:0;padding:0 6px;font:italic 15px/24px var(--hand);color:var(--red);background:none;border:0;text-decoration:underline;cursor:pointer}
+.turn{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 18px;padding-top:var(--rule)}
+.turn a{padding:6px 0;line-height:var(--rule)}
+.chap{padding:var(--rule) 0 16px;columns:2;column-gap:22px}
+.chap a{display:flex;justify-content:space-between;break-inside:avoid;padding:6px 0;line-height:var(--rule);text-decoration:none!important}
+.chap b{color:var(--mute);font-weight:400;font-variant-numeric:tabular-nums}
+.chap a[aria-current]{font-weight:700;color:var(--red)!important}
+.marks dl,.blanks ul{margin:0;padding:0;list-style:none}
+.marks dt{color:var(--mute);font-size:17px;font-style:italic}.marks dd{margin:0}.marks dd b{color:var(--ink);font-size:22px}
+.blanks li{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;padding-bottom:var(--rule)}
+.blanks li a{flex:1 1 150px;display:flex;align-items:baseline;gap:8px;min-height:44px;margin-bottom:-12px;font-style:italic;text-decoration:none!important;color:var(--red)!important}
+.blanks li i{flex:1;border-bottom:2px dotted var(--ink);transform:translateY(-3px)}
+.blanks li a:hover i{border-color:var(--red)}
+.page .book .see{padding-top:var(--rule);font-style:italic}
+@container (max-width:820px){.bk-open{grid-template-columns:minmax(0,1fr)}.right{border-left:0;border-top:2px solid #C6BB9B}}
+@media(max-width:860px){.bk-open{grid-template-columns:minmax(0,1fr)}.right{border-left:0;border-top:2px solid #C6BB9B}}
+@media(max-width:560px){.bk-years{gap:0 3px;padding:8px 2px 0}.bk-years a{min-width:0;width:calc((100% - 15px)/6);padding:11px 0 10px;font-size:16px}.book{padding:0 5px 9px}.leaf{padding:0 14px 14px 56px;font-size:18px}.leaf:not(.right)::before{left:44px}.day time{left:-54px;width:38px;font-size:22px}.day time small{display:none}.right{padding:0 16px 14px}.sk{width:58px}.page .book h4{font-size:26px}}

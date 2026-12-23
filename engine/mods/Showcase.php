@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 /** Every kind of card: its icon, and what it is called where a player chooses what to show. */
 const MCC_SHOWCASE = [
+    'founder' => ['star', 'Your stone in the founders&rsquo; wall'],
     'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
@@ -83,6 +84,11 @@ function showcase(array $r): array
     $many = fn (int $c, string $one, string $more = ''): string => number_format($c) . ' ' . ($c === 1 ? $one : ($more !== '' ? $more : $one . 's'));
     $phase = art_phase();
     $cards = $backs = [];
+
+    if (isset(founders_worn()[$id])) {
+        $stone = founders_worn()[$id];
+        $cards[] = showcase_card('founder', 'Here first', "Founder, number {$stone}", 'Of ' . MCC_FOUNDERS . ', and there will be no more', 'founders.php', "<div class='sc-plain'>" . founder_stone($stone, 76) . '</div>');
+    }
 
     if (isset($x['o_city'])) {
         $city = $n('o_city');

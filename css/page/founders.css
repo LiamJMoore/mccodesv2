@@ -1,0 +1,33 @@
+@charset "ISO-8859-1";
+/* The wall: dressed stone, coursed, with the names cut in. */
+.fw{--stone:#A79C86;--cut:#C9BEA6;--dark:#2B261F;margin-bottom:22px}
+.fw-top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.page .fw-say{max-width:30ch;margin:0 0 18px;font:700 25px/1.25 var(--disp);color:var(--ink);text-wrap:balance}
+.fw-say b{color:var(--acc)}
+.fw-mason{flex:none;width:min(240px,42%);height:auto;margin-right:4%}
+.wall,.wall ol,.how{list-style:none;margin:0;padding:0}
+.wall{display:flex;flex-wrap:wrap;gap:3px 0;padding:3px;background:var(--dark);border-top:14px solid #C3B89F;box-shadow:0 -4px 0 #8C826E}
+.course ol{display:flex;gap:3px}
+.course{min-width:0;width:46%;box-sizing:border-box}
+.course:nth-child(4n+2),.course:nth-child(4n+3){width:54%}.course:nth-child(even){padding-left:3px}
+.st{flex:var(--g) 1 0;min-width:0;height:66px;background:#5E5749}
+.course:nth-child(3n) .st:not(.cut):nth-child(2n),.course:nth-child(4n+1) .st:not(.cut):nth-child(3n+1){background:#655E50}
+.course:nth-child(5n+2) .st:not(.cut):nth-child(2n+1){background:#565043}
+.st.shut{background:#4C463B}
+.st small{display:block;padding:5px 8px 0;font:700 14px/1.2 var(--disp);color:#D9CFB8}
+.st.cut{background:var(--cut);box-shadow:inset 0 -4px #A3967A}
+.course:nth-child(2n) .st.cut:nth-child(2n){background:#D2C8B2}
+.st.cut small{color:#5A5140}
+.st a{display:block;height:100%;color:#1B1812!important;text-decoration:none}
+.st span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin:1px 7px 0;overflow:hidden;overflow-wrap:anywhere;font:900 17px/1 var(--disp);color:#1B1812;text-shadow:0 1px #F1E9D6}
+.st a:hover{background:#E6DDC8}.st a:focus-visible{outline:3px solid #7E2A20;outline-offset:-3px}
+.st.own,.course:nth-child(2n) .st.own:nth-child(2n){background:var(--acc);box-shadow:inset 0 -4px var(--acc2)}
+.st.own a:hover{background:var(--acc3)}.st.own span{text-shadow:0 1px #F2CF6B}
+.ground{height:12px;background:#3A342A}
+.fw-under{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px}
+.fw-under h4{margin:0 0 8px;font-size:27px}
+.fw-under p .fm{margin-right:8px;vertical-align:-14px!important}
+.how li{position:relative;padding:0 0 10px 26px;counter-increment:how}
+.how li::before{content:counter(how);position:absolute;left:0;font:900 19px/1.25 var(--disp);color:var(--acc)}
+@media(max-width:760px){.wall .course{width:100%;padding:0}.fw-under{grid-template-columns:1fr}}
+@media(max-width:560px){.st{flex-grow:calc(var(--g) + 22)}.st small{padding:5px 5px 0}.st span{margin:1px 3px 0 5px;font-size:15px}.page .fw-say{font-size:21px}}

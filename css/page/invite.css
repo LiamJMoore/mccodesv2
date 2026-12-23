@@ -1,0 +1,45 @@
+@charset "ISO-8859-1";
+/* The ticket: also on the register page, for whoever was sent it. */
+.tk{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;align-items:center;margin:0;padding:20px 20px 0 46px;background:#E3B53A;color:#1B1405;border-radius:3px;overflow:hidden}
+.tk-edge{position:absolute;inset:0 auto 0 0;width:28px;height:100%}
+.tk-face{width:92px;height:92px;background:#1B1405;border-radius:2px;overflow:hidden}.tk-face img{display:block}
+.tk figcaption{grid-column:2;min-width:0;margin:0}
+.tk figcaption:first-of-type:nth-child(2){grid-column:1/-1}
+.tk figcaption span{display:block;font-size:15px;line-height:1.4;color:#3B2D08}
+.tk strong{display:block;font:900 clamp(30px,8cqw,42px)/.95 var(--disp);color:#1B1405;overflow-wrap:anywhere}
+.tk q{display:block;margin:9px 0;font:600 18px/1.3 var(--body);quotes:none;text-wrap:balance}
+.tk-code{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin:16px -20px 0 -18px;padding:10px 20px 10px 18px;border-top:2px dashed #7C5E14;font:900 30px/1 var(--disp);letter-spacing:.08em}
+.tk b{color:#1B1405}
+.tk-code small{font:500 15px var(--body);letter-spacing:0;color:#3B2D08}
+.reg-card{margin:0 0 20px}
+.iv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px 38px;margin-bottom:30px}
+.iv h4,.iv-by h4,.iv-line h4{margin:0 0 12px;font-size:28px}
+.iv-send{margin-top:18px}
+.iv-send label{display:block;margin-bottom:6px;font-weight:600}
+.iv-send input{width:100%;height:48px;box-sizing:border-box;font-size:16px}
+.iv-do{display:flex;gap:10px;margin:10px 0}.iv-do button{flex:1;min-height:48px}.iv-do [hidden]{display:none}
+.iv details,.iv-by details{margin-top:6px}
+.iv summary,.iv-by summary{padding:12px 0;cursor:pointer;color:var(--acc3)}
+.pick{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.pick input{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.iv-table table{width:100%;border-collapse:collapse;border-top:3px solid var(--acc)}
+.iv-table th,.iv-table td{padding:12px 10px 12px 0;text-align:left;vertical-align:top;background:none;border:0;border-bottom:1px solid var(--line2);font-size:16px}
+.iv-table tbody tr:last-child td,.iv-table tbody tr:last-child th{border-bottom:1px solid var(--line2)}
+.iv-table thead th{padding:8px 10px 8px 0;font:500 14.5px var(--body);color:var(--mute)}
+.iv-table th b{display:block;font:900 24px/1 var(--disp);color:var(--ink)}
+.iv-table th small{font:400 14.5px var(--body);color:var(--mute)}
+.iv-table p{margin:14px 0 0}
+.iv-by{margin-bottom:26px}
+.iv-line ul{list-style:none;margin:0;padding:0}
+.iv-line li{display:grid;grid-template-columns:52px minmax(120px,1fr) minmax(0,2fr);gap:6px 16px;align-items:center;padding:16px 0;border-top:1px solid var(--line2)}
+.iv-who a{font:700 18px/1.3 var(--body)}.iv-who span{display:block;color:var(--mute)}.iv-who span[style]{display:inline}
+.page .iv-now{display:flex;gap:14px;align-items:center;max-width:none;margin:0 0 14px;padding:14px 16px;background:var(--card2)}.iv-now .ic{flex:none;color:var(--acc)}
+/* the line they are travelling: stops at 5, 10 and 25 */
+.rail{position:relative;height:44px;margin:0 16px 0 8px}
+.rail::before,.rail::after{content:"";position:absolute;left:0;top:13px;height:4px;width:100%;background:var(--line2)}
+.rail::after{width:var(--at);background:var(--acc)}
+.rail i{position:absolute;top:8px;z-index:1;width:10px;height:10px;margin-left:-7px;border:2px solid var(--line2);border-radius:50%;background:var(--bg)}
+.rail i.past{border-color:var(--acc);background:var(--acc)}
+.rail small{position:absolute;top:13px;left:50%;transform:translateX(-50%);font:500 14px var(--body);color:var(--mute)}
+.rail b{position:absolute;z-index:2;left:var(--at);top:3px;width:26px;height:16px;margin-left:-13px;border-radius:3px 7px 3px 3px;background:var(--acc3);box-shadow:inset 0 -5px #7C5E14,inset 6px 0 #F2CF6B,inset 0 5px #F2CF6B}
+@media(max-width:860px){.iv{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.iv-line li{grid-template-columns:52px minmax(0,1fr)}.rail{grid-column:1/-1}.tk{padding:16px 16px 0 40px;gap:0 14px}.tk-code{margin:14px -16px 0 -14px}.tk-face,.tk-face img{width:76px;height:76px}}

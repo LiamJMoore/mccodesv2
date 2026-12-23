@@ -56,7 +56,7 @@ function perks_of(int $userid, array $also = []): array
 function perk_name(int $userid, string $username): string
 {
     if (($worn = staff_name($userid, e($username))) !== null) {
-        return $worn;                      // staff wear their rank's colour and tag, which no perk can copy (engine/mods/StaffRanks.php)
+        return $worn . founder_mark($userid);                      // staff wear their rank's colour and tag, which no perk can copy (engine/mods/StaffRanks.php)
     }
     $p = perks_of($userid);
     $name = e($username);
@@ -68,7 +68,7 @@ function perk_name(int $userid, string $username): string
     if ($badge !== '' && isset(MCC_PERK_BADGES[$badge], $p['badge:' . $badge])) {
         $name .= " <span class='perk-badge'>" . e(MCC_PERK_BADGES[$badge]['name']) . '</span>';
     }
-    return $name . patron_mark($p);
+    return $name . founder_mark($userid) . patron_mark($p);
 }
 
 /** How many of a daily-limited thing the player has used today. */
