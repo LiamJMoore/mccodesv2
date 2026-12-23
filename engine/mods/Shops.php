@@ -45,7 +45,7 @@ function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
     market_traded($i, $city, $qty);
     $kit = (int)$i['weapon'] > 0 || (int)$i['armor'] > 0;
     $now = backstage(fn (): string => shop_at_once($userid, (int)$i['itmid'])) ?? '';
-    return "<div class='bought'>" . play_outcome('win', "You bought {$qty} " . e($i['itmname']), $kit ? "It does nothing in your <a href='inventory.php'>bag</a>." . ($now === '' ? " <a href='inventory.php'>Put it on</a>." : '') : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]) . $now . '</div>';
+    return "<div class='bought'>" . play_outcome('win', "You bought {$qty} " . e($i['itmname']), $kit ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]) . $now . '</div>';
 }
 
 /** What can be done at once with something just bought: wear it, with how it compares with what is worn, or use one. '' when there is nothing. */
