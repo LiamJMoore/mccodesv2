@@ -705,6 +705,18 @@ function convoy_join(int $userid, string $key): ?string
     });
 }
 
+/** Whether a run with these people in it is on the board: not with anybody on a first run, or robbed not long before they put their money on it. */
+function convoy_heard_of(array $crew): int
+{
+    foreach ($crew as $uid => $c) {
+        $me = convoy_me($uid);
+        if ($me['runs'] === 0 || $me['quiet_until'] > (int)$c['joined']) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /** Take one's money off again before it leaves. Without whoever sends it there is no run. */
 function convoy_unload(int $userid, string $key): ?string
 {
@@ -714,6 +726,9 @@ function convoy_unload(int $userid, string $key): ?string
             return isset($r['crew'][$userid]) ? 'It has gone. You can see the lamp from here.' : 'You have nothing on that run.';
         }
         $all = $userid === $r['leader'];
+        foreach ($all ? $r['waits'] : [] as $w) {                // nothing will come by, and nobody is to lie there for it
+            convoy_go_home($r, $w, $w['crew'], 'off', time());
+        }
         $out = $all ? $r['crew'] : [$userid => $r['crew'][$userid]];
         ksort($out);
         foreach ($out as $uid => $c) {
@@ -726,7 +741,9 @@ function convoy_unload(int $userid, string $key): ?string
             }
             unset($r['crew'][$uid]);
         }
-        if ($all) {
+        if (!$all) {
+            $r['listed'] = convoy_heard_of($r['crew']);         // whoever kept it off the board may have gone
+        } else {
             convoy_release($r, time(), false);
             $r = ['state' => 'off', 'due' => 0, 'ended' => time()] + $r;
         }
@@ -994,27 +1011,29 @@ function convoy_wait_leave(int $userid, string $key): ?string
     });
 }
 
-/** People who waited for nothing get up again. $why: 'left', 'vain' or 'decoy'. $by: who needs no letter about it. */
+/** People who waited for nothing get up again. $why: 'left', 'off' (the run was called off), 'vain' or 'decoy'. $by: who needs no letter about it. */
 function convoy_go_home(array &$r, array $w, array $who, string $why, int $at, int $by = 0): void
 {
     global $db;
+    $never = in_array($why, ['left', 'off'], true);            // it was no night at all, and they may have another at once
     ksort($who);
     foreach ($who as $uid => $c) {
         $db->exec('UPDATE `users` SET `brave` = LEAST(`maxbrave`, `brave` + ?) WHERE `userid` = ?', [intdiv($c['bar'], 2), $uid]);
-        $db->exec('UPDATE `v4_convoy_players` SET `wait` = 0, `free_at` = ? WHERE `userid` = ? AND `wait` = ?', [$at + ($why === 'left' ? 0 : 7200), $uid, $w['id']]);
-        if ($why === 'left') {
+        $db->exec('UPDATE `v4_convoy_players` SET `wait` = 0, `free_at` = ? WHERE `userid` = ? AND `wait` = ?', [$at + ($never ? 0 : 7200), $uid, $w['id']]);
+        if ($never) {
             $db->exec('DELETE FROM `v4_convoy_crew` WHERE `run` = ? AND `userid` = ?', [$r['id'], $uid]);
         }
         if ($uid !== $by) {
             event_add($uid, match ($why) {
                 'left' => 'Nobody is waiting at ' . e(convoy_place($w['road'])) . ' any more. You have gone home, and are drying out.',
+                'off' => 'Nothing will be coming by ' . e(convoy_place($w['road'])) . '. The run has been called off, and you have gone home.',
                 'decoy' => 'A lorry came by ' . e(convoy_place($w['road'])) . ' by itself, and you stopped it. It was empty. The driver had been told to thank you.',
                 default => 'It got light at ' . e(convoy_place($w['road'])) . ', and nothing had come by but a milk float. They went another way.',
             } . " <a href='convoy.php?r=" . convoy_key($r) . "'>The run</a>");
         }
     }
     if (count($who) >= count($w['crew'])) {
-        $db->exec('UPDATE `v4_convoy_waits` SET `state` = ?, `spot` = NULL, `result` = ?, `ended` = ? WHERE `id` = ?', [$why === 'left' ? 'off' : 'done', convoy_json(['over' => $why]), $at, $w['id']]);
+        $db->exec('UPDATE `v4_convoy_waits` SET `state` = ?, `spot` = NULL, `result` = ?, `ended` = ? WHERE `id` = ?', [$never ? 'off' : 'done', convoy_json(['over' => $why]), $at, $w['id']]);
         unset($r['waits'][$w['id']]);
     }
 }

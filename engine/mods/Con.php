@@ -716,7 +716,7 @@ function con_tidy(int $userid, array $open, ?int $now = null): bool
         if ($c['state'] === 'on' && strtotime($c['last_day']) < $now - MCC_CON_STAY * 86400) {
             $any = con_drop($userid, $c['id'], $c['seq']) === null || $any;
         } elseif ($c['state'] === 'sting' && $c['data']['s']['at'] < $now - MCC_CON_LATE) {
-            $any = con_play($userid, $c['id'], $c['seq'], 0) === null || $any;          // they got tired of standing there
+            $any = con_play($userid, $c['id'], $c['seq'], 0) === null || $any;          // they got tired of standing there, or, with nothing left to say but goodbye, found their own cab
         }
     }
     return $any;

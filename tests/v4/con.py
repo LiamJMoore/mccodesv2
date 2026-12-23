@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
@@ -287,7 +288,56 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     together(srv, f"/con.php?m={con}", {"do": "stairs", "m": con, "seq": the("seq", con), "how": "pay"})
     check(money() == had - 4000 and the("state", con) == "done", "paid off once, for what was said", had - money())
 
+    con, _ = begin(s, nth=1)
+    after = json.dumps({"after": {"said": "", "text": "x", "tone": "bad", "take": 10000, "exp": 0, "shares": 0}, "heavy": "A man on the stairs."})
+    sql(f"UPDATE v4_con SET state = 'visit', end = 'sent', take = 10000, data = '{after}' WHERE id = {con}")
+    sql("UPDATE users SET money = 1000, bankmoney = 2999 WHERE userid = 2")
+    page = do(s, con, "stairs", how="pay")
+    check(the("state", con) == "visit" and money() == 1000 and "You have not got that" in page, "nobody on the stairs is paid off with less than was said", (the("state", con), money()))
+    sql("UPDATE users SET bankmoney = 3000 WHERE userid = 2")
+    do(s, con, "stairs", how="pay")
+    check(the("state", con) == "done" and money() == 0 and num("SELECT bankmoney FROM users WHERE userid = 2") == 0, "but the bank will do")
+
+    # left standing in the middle of it
+    for k, end, got in (("close", "cold", 0), ("after", "never", 5000)):
+        reset()
+        con, _ = begin(s)
+        data = {"facts": best(con)["facts"], "i": 1, "now": {"k": k, "s": k, "text": "Well.", "ways": [["Go down with them.", "kind" if k == "after" else "ask"]]},
+                "s": {"pull": 90, "mult": 100, "crew": {}, "beats": ["close", "after"], "at": int(time.time()) - 6 * 3600 - 60, "got": got}}
+        sql(f"UPDATE v4_con SET state = 'sting', play = 'wire', trust = 90, doubt = 5, data = '{json.dumps(data)}' WHERE id = {con}")
+        had = money()
+        s.get("/con.php")
+        s.get("/con.php")
+        check(the("state", con) == "done" and the("end", con) == end and money() == had + got, "money that has been handed over is not taken back for being slow to say goodbye" if got else "they do not wait for ever for somebody to ask for it", (the("end", con), money() - had))
+
+    # a part in something that goes on and on
+    reset()
+    con, _ = begin(s)
+    sql(f"UPDATE v4_con SET play = 'wire' WHERE id = {con}")
+    sql(f"INSERT INTO v4_con (userid, mark, persona, met, last_day, days, play, data) SELECT 4, mark, persona, met, last_day, days, play, data FROM v4_con WHERE id = {con}")
+    other = num("SELECT MAX(id) FROM v4_con")
+
+    def yes(first, at=0, day=0, state="on"):
+        """whether player 3 can say yes to player 4, being in something of player 2's"""
+        sql(f"UPDATE v4_con SET state = '{state}', last_day = DATE(NOW() - INTERVAL {day} DAY) WHERE id = {con}")
+        sql(f"REPLACE INTO v4_con_parts (con, role, boss, userid, state, at, said) VALUES ({con}, 'inside', 2, 3, '{first}', UNIX_TIMESTAMP() - {at} * 86400, ''), ({other}, 'inside', 4, 3, 'asked', UNIX_TIMESTAMP(), '')")
+        post(two, {"do": "part", "part": other, "say": "yes"})
+        return sql(f"SELECT state FROM v4_con_parts WHERE con = {other}")[0][0] == "in"
+    sql(f"INSERT INTO v4_con_parts (con, role, boss, userid, state, at, said) VALUES ({con}, 'inside', 2, 3, 'in', UNIX_TIMESTAMP(), '')")
+    check("value='no'" in two.get(f"/con.php?part={con}")[2], "a part that has not been played can be given back")
+    check(not yes("in") and not yes("done", 11), "one part at a time")
+    post(two, {"do": "part", "part": con, "say": "no"})
+    check(sql(f"SELECT state FROM v4_con_parts WHERE con = {con}")[0][0] == "done", "but not one that has")
+    yes("in")
+    post(two, {"do": "part", "part": con, "say": "no"})
+    post(two, {"do": "part", "part": other, "say": "yes"})
+    check([x[0] for x in sql("SELECT state FROM v4_con_parts ORDER BY con")] == ["no", "in"], "and then there is time for another", sql("SELECT con, state FROM v4_con_parts"))
+    check(yes("done", 13), "nor does one that is done hold anybody for ever")
+    check(yes("in", 1, 13) and f"part={con}'" not in two.get("/con.php")[2], "nor one for somebody who has stopped coming, and it is off the page")
+    check(yes("done", 1, 3, "sting"), "nor an afternoon that was left in the middle, days ago")
+
     # those who are not there
+    reset()
     con, _ = begin(s, nth=1)
     sql(f"UPDATE v4_con SET last_day = '2026-01-01' WHERE id = {con}")
     had = money()
