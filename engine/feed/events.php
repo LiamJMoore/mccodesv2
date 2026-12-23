@@ -450,7 +450,7 @@ gaz: fog in {city}. delivered a wardrobe. not sure who to
 # snow
 sunny: Snow for {city}. I've got my best jumper on. You'll all pretend that you're cross.
 
-ruth: Snow in {city} and forty grown men went out at dinner to "check the yard". There's a snowman of me by the gate. It's got its arms folded. It's very good.
+ruth: Snow in {city}. Give it an hour to get here. Forty grown men have been out to "check the yard" since breakfast. Last time there was a snowman of me by the gate. It had its arms folded. It was very good.
 
 cuthbert: Snow has fallen in {city}. A professor was hit on the hat from an upper window. It was a remarkable shot, at that range. We are looking for the marksman, in order to congratulate him.
 

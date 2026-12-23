@@ -385,17 +385,18 @@ function feed_say(array $t, int $at, string $kind, int $about = 0, bool $use = t
 {
     global $db;
     $seed = $t['id'] . $at;
+    $loud = fn (string $voice, string $text): string => $voice === 'bea' ? str_replace('[[P:', '[[p:', strtoupper($text)) : $text;      // nobody has shown her where the small letters are
     $others = array_values(array_diff(array_keys(feed_cast()), [$t['voice']]));
     $heard = [];
     for ($i = feed_dice("{$seed}h", 7); $i > 0; $i--) {
         $heard[] = $others[feed_dice("{$seed}h{$i}", count($others))];
     }
     $tag = preg_match('/#([A-Za-z0-9]{2,24})/', $t['text'], $m) ? strtolower($m[1]) : '';
-    $row = ['parent' => 0, 'voice' => $t['voice'], 'at' => $at, 'kind' => $kind, 'tag' => $tag, 'text' => $t['text'], 'piece' => $t['id'], 'about' => $about, 'cast' => implode(',', array_unique($heard))];
+    $row = ['parent' => 0, 'voice' => $t['voice'], 'at' => $at, 'kind' => $kind, 'tag' => $tag, 'text' => $loud($t['voice'], $t['text']), 'piece' => $t['id'], 'about' => $about, 'cast' => implode(',', array_unique($heard))];
     $id = $db->insert('v4_feed_posts', $row);
     foreach ($t['then'] as $i => $r) {
         $at += 70 + feed_dice("{$seed}r{$i}", 560) + ($r[1] ? 5 * 3600 : 0);
-        $db->insert('v4_feed_posts', ['parent' => $id, 'voice' => $r[0], 'at' => $at, 'kind' => $kind, 'text' => $r[2]]);
+        $db->insert('v4_feed_posts', ['parent' => $id, 'voice' => $r[0], 'at' => $at, 'kind' => $kind, 'text' => $loud($r[0], $r[2])]);
     }
     if ($use) {
         feed_use($t['id'], $row['at']);
@@ -449,12 +450,8 @@ function feed_turn(int $now): int
                 $s['row_rest'] = $t + 5 * 3600;
                 $row = null;
             } elseif ($row === null && $t >= ($s['row_rest'] ?? 0) && (int)date('G', $t) >= 9 && (int)date('G', $t) < 21) {
-                $done = $s['rows'] ?? [];                   // none comes back until all have been
+                $done = array_slice($s['rows'] ?? [], 1 - count(feed_rows()));       // none comes back until all the others have been
                 $left = array_values(array_diff(array_keys(feed_rows()), $done));
-                if (!$left) {
-                    $left = array_values(array_diff(array_keys(feed_rows()), [end($done)]));
-                    $done = [];
-                }
                 $key = $left[feed_dice("row{$t}", count($left))];
                 $s['rows'] = [...$done, $key];
                 $count = count(feed_cast());                // the city's own have their say as well, and it is close, so five players can settle it
@@ -697,7 +694,9 @@ function feed_answer(int $userid, int $post, string $text, ?array $root, int $no
     if ($root !== null && $voice === '') {
         return null;                                        // two players talking are left alone
     }
-    return $db->attempt(function () use ($db, $userid, $post, $topic, $a, $voice, $root, $now): ?int {
+    $id = null;
+    $db->transaction(function () use ($db, $userid, $post, $topic, $a, $voice, $root, $now, &$id): void {
+        $id = null;
         $db->value('SELECT `id` FROM `v4_feed_state` WHERE `id` = 1 FOR UPDATE');        // one at a time, so no line is used twice
         $first = $root === null && (int)$db->value('SELECT COUNT(*) FROM `v4_feed_posts` WHERE `userid` = ? AND `parent` = 0', [$userid], 0) === 1;
         $had = $db->row("SELECT MAX(CASE WHEN `kind` = 'answer' THEN `at` ELSE 0 END) AS `answer`, MAX(CASE WHEN `kind` = 'back' THEN `at` ELSE 0 END) AS `back` FROM `v4_feed_posts` WHERE `about` = ? AND `kind` IN ('answer', 'back') AND `at` > ?", [$userid, $now - 86400]);
@@ -706,21 +705,22 @@ function feed_answer(int $userid, int $post, string $text, ?array $root, int $no
             $db->exec('UPDATE `v4_feed_posts` SET `cast` = ? WHERE `id` = ?', [implode(',', $heard), $post]);
         }
         if (!$first && (int)($had[$root === null ? 'answer' : 'back'] ?? 0) > $now - ($root === null ? 8 * 3600 : 86400)) {
-            return null;
+            return;
         }
         $lines = $root !== null ? array_merge($a["back:{$voice}"] ?? [], $a['back']) : ($first ? $a['first'] : ($a[$topic] ?? (feed_dice("any{$post}", 10) < 5 ? $a['any'] : [])));
         $used = array_column($db->all("SELECT `piece`, `at` FROM `v4_feed_used` WHERE `piece` LIKE 'ans:%' AND `at` > ?", [$now - MCC_FEED_AGAIN * 86400]), 'at', 'piece');
         $lines = array_filter($lines, fn (array $l): bool => ($l[0] === '' || isset(feed_cast()[$l[0]])) && ($first || !isset($used[$l[2]])));
         if (!$lines) {
-            return null;
+            return;
         }
         usort($lines, fn (array $x, array $y): int => [$used[$x[2]] ?? 0, $x[0] === '', feed_dice($x[2] . $post, 9999)] <=> [$used[$y[2]] ?? 0, $y[0] === '', feed_dice($y[2] . $post, 9999)]);
         [$by, $line, $piece] = array_values($lines)[0];
         $line = $voice === 'bea' && $by === '' ? strtoupper(rtrim($line, '.')) . '. LOVE, BEA' : $line;
         $at = $now + 45 + feed_dice("wait{$post}", 260);
         feed_use($piece, $now);
-        return $db->insert('v4_feed_posts', ['parent' => (int)($root['id'] ?? $post), 'voice' => $by === '' ? $voice : $by, 'at' => $at, 'kind' => $root === null ? 'answer' : 'back', 'text' => $line, 'piece' => $piece, 'about' => $userid]);
+        $id = $db->insert('v4_feed_posts', ['parent' => (int)($root['id'] ?? $post), 'voice' => $by === '' ? $voice : $by, 'at' => $at, 'kind' => $root === null ? 'answer' : 'back', 'text' => $line, 'piece' => $piece, 'about' => $userid]);
     });
+    return $id;
 }
 
 /** Say that a post was heard, or take it back. null or why not. */

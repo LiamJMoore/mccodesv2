@@ -689,4 +689,140 @@ moira [m10]: Halloween. A child came to the door dressed as me. Torch, clipboard
 
 bram [m11]: Dark when I go down. Dark when I come up. They tell me there's a bit in the middle.
 > clock: There is. I'll save you some.
+
+gaz: found a mattress. selling a mattress. its the same mattress
+
+gaz: someones left a one star review on my van. not me. the van
+
+jaz: tonight a man paid for a curry with a poem. it was about curry. it was better than the curry
+
+jaz: a dog has chased me down tallow street every night for a year. tonight he wasn't there. i went back and knocked. he's got a cold
+> doc: He is on the mend. I will tell him you called.
+
+lexi: Tried the thing where you put your phone in another room. I'm posting this from the other room.
+
+lexi: People keep asking about my skin. It came with me.
+> ottilie: They usually do.
+
+kev: New strategy. I do the opposite of what I think. The problem is I've now thought of that
+
+kev: Sold too early. Bought too late. In between was the best nine minutes of my life
+
+terry: First rule of a wedding disco: never look at the bride's uncle. He takes it as a request.
+
+terry: I've been asked to play "something with no words in". I've put the fridge on.
+> fridge: I had no idea. I was in the zone.
+
+sunny: Had a letter thanking me for the sunshine. I've kept it next to the eleven hundred about the bank holiday.
+
+sunny: I'm asked if I could "do something" about the wind. I wrote to it. It has gone round the houses.
+
+moira: There's a new couple at number 22. They have waved. I've waved back. I've put "wavers" in the book and left a line for later.
+
+moira: It has come to my attention that somebody on Tallow Street has been leaving kind notes. I want to be clear that this isn't us.
+
+hatch: I've been asked to declare my interests. Trains, soups, and a bit of light jazz.
+> nib: And the paving company, Councillor?
+> hatch: Mostly the soups.
+
+hatch: Great turnout at my surgery this morning. Eleven people. Nine of them thought I was a doctor.
+> doc: You sent me the other two.
+
+bea: SOMEBODY HAS SENT ME A YELLOW FACE CRYING. IS HE ALL RIGHT. LOVE, BEA
+> dinah: He's laughing, love.
+> bea: THAT IS WHAT ARTHUR USED TO SAY. LOVE, BEA
+
+bea: WHAT IS THE PASSWORD FOR THE INTERNET. LOVE, BEA
+> bea: NEVER MIND. IT WAS UNDER THE CLOCK. LOVE, BEA
+
+nettie: Lad says he doesn't like gravy. I've sat with him. We've talked. He was frightened of a jug when he was small.
+
+bram: Been asked what I think about down there. Same as you. Only it's darker, so you get further.
+
+edda: Somebody asked how long I've been doing this. Since the second person came.
+
+edda: Lost a spoon, found a spoon. It isn't the same spoon. It's settling in.
+
+ruth: Bell's gone. Forty men out of a door in nine seconds. If I could cast that I'd be rich.
+
+pip [night]: Eleven pages written, ten in the brazier. The eleventh is this. It's good to be warm.
+
+cuthbert: Lost property, this term: nine scarves, a cello, and a gentleman reading classics, who says that he's quite comfortable.
+
+cosimo: Lady S. has come down to breakfast in the good tiara and a coat. One said "Good morning, my lady." It was all that was needed.
+> imogen: The heating's off, Wray.
+> cosimo: Just so, my lady.
+
+lazar: They say you can't put a price on memories. Madam, watch me.
+
+lazar: Found, in the bottom of a trunk: a smaller trunk. In the bottom of that, a key. I'm not a young man. I've gone to lie down before I look.
+
+delphine: There's a loose slab on Mercer Street that plays an F. I go a little out of my way for it.
+
+perpetua: Item 40, "miscellaneous". There's no such thing. There's only a person who has given up.
+
+con: A member has asked if he may bring his emotional support seagull to branch. It has been resolved that the seagull may speak, but not vote.
+> oyster: He's had two of my chips, your seagull.
+> con: That's an allegation.
+
+solly: You want to know what fear is? A fella with new boots. He ain't got nothing to lose yet, he only thinks he has.
+
+duke: met a man in the shop says you hit me in the harker hall in the winter. i said did i win. he said we both had soup after. i remember the soup
+
+dinah: I can deal eighty hands an hour and I couldn't tell you what's in my own fridge.
+> fridge: I could ask around.
+
+mags: I've put a sign up that says "No politics, no religion, no trombones". Two of those were just in case.
+
+ottilie: I've been told I should "get out more". I'm out all the time. It's other people who have usually stopped.
+
+quill: A lady has reported a prowler. Description: tall, dark, didn't stay. She'd like to know if he's been reported elsewhere.
+
+tobit: I have been asked to teach an evening class. I said that I'd rather let myself in.
+
+vesper: The gentleman in the attic pays in coins and has asked me to stop calling it the attic. It's the attic dear
+
+noor [night]: The 03:15 says good morning to me with its lamp. One long. It isn't in the rules. I've never put it in the log.
+> clock: I saw.
+> noor: Please don't.
+
+emil: I have eaten my sandwich at the top and at the bottom. The top is better. It is the same sandwich.
+
+allhours: Somebody bought one candle, a cake and a card that says "To Me". We put another candle in the bag.
+
+pike: Somebody's pawned a metal detector. We had to use it to find where we'd put it.
+
+oyster: Sign fell down. It says "OYSTERS" on the front. We're finding out what it says on the back.
+
+books: We have a first edition of a cookery book, in which someone has written "no" beside everything but the trifle.
+
+cafe: Someone has drawn a face in their foam and left it. We've not been able to pour it away. He is on the counter. He's called Francis.
+
+room: Ding.
+
+windowb: Correction. Yesterday's correction was correct.
+
+lift3: They've put a mirror in me. I've been looking at the backs of people's heads for thirty years. You've all got lovely faces. Why do you look at the floor?
+
+bus9: A small boy waved at me from a window. I flashed all my lights. I'm not meant to. I would do it again.
+
+vend: B4 has fallen. Nobody was here. It didn't make a sound. I'm going to need a minute.
+
+cam: Happy to announce that somebody has gone past me at exactly thirty. I've had it framed.
+
+till: "Please take your items." You always do. Nobody ever leaves me one.
+
+press: Today's crossword had no answer to eleven down. Nor do we. We're looking into who knew.
+
+law: The Department's new motto, "We're Behind You", is to be reviewed.
+
+union: There's a kettle missing from the hall. It isn't theft. It's a kettle on leave.
+
+money: Dinner on The Hill last night. Nine courses. Nobody can say which one was lunch.
+> street: We could.
+
+old: We don't "have staff". There are simply people who have always been there. As have we. As has the damp.
+
+street: To whoever keeps fixing the light outside the hall at night, and going off before we can thank you. Thank you. There's a coat on the hook, it's about your size.
+> tobit: Oh. I was only passing.
 TXT;
