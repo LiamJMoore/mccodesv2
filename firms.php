@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * Engine v4: the city's companies, from the outside: who is hiring, any one of them up close, and the post you hold.
- * The rules are in engine/mods/Business.php and FirmTrade.php.
+ * The rules are in engine/mods/Business.php and FirmTrade.php; the trades one by one are in FirmBoard.php, and what a post teaches in FirmLearn.php.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
@@ -27,7 +27,7 @@ if ($do !== '') {
 }
 firm_sweep();
 $see = in_int('f', 0, $_GET) ?: in_int('f', 0, $_POST);
-$tab = in_choice('t', ['hiring', 'all', 'sale', 'post'], 'hiring', $_GET);
+$tab = in_choice('t', ['hiring', 'all', 'trades', 'sale', 'post'], 'hiring', $_GET);
 $token = request_csrf_code('firms');
 $at = $see > 0 ? "firms.php?f={$see}" : "firms.php?t={$tab}";
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form($at, 'firms', $inner, $hidden, $class, $token);
@@ -51,13 +51,13 @@ if ($see > 0) {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
     $places = firm_places($f['kind'], $f['size']);
-    echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ".</p><ul class='posts'>";
+    echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ". <a href='firms.php?t=trades&amp;k={$f['kind']}'>All about the trade</a></p><ul class='posts'>";
     $opts = [];
     foreach ($k['posts'] as $key => $p) {
         $here = array_filter($staff, fn (array $s): bool => $s['post'] === $key);
         $free = max(0, $places[$key] - count($here));
         $q = firm_quality((float)$me[$p[1]], $p[2], (int)$me['skill'], 0, false);
-        echo "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it. You would be worth ' . fv_quality($q) . '. ' . ($free ? ($free === 1 ? 'One place' : "{$free} places") . ' free; a hired hand gets ' . money_formatter($p[4]) . ' a day.' : 'Full.') . '</small></div>';
+        echo "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it. You would be worth ' . fv_quality($q) . '. ' . ($free ? ($free === 1 ? 'One place' : "{$free} places") . ' free; a hired hand gets ' . money_formatter($p[4]) . ' a day.' : 'Full.') . ' A whole day here teaches you about ' . firm_lesson_words(firm_lesson_for(['IQ' => $me['IQ']] + $ir, $f['kind'], $key, (int)$me['skill']), $p[1]) . '.</small></div>';
         if ($here) {
             echo "<p class='faces'>";
             foreach ($here as $s) {
@@ -94,10 +94,18 @@ if ($see > 0) {
 }
 
 echo "<h3>Companies</h3>{$say}<p class='lede'>Every one of them belongs to somebody like you. Work in one and be paid each midnight, or <a href='business.php'>run your own</a>.</p><nav class='tabs' aria-label='Companies'>";
-foreach (['hiring' => 'Hiring', 'all' => 'All of them', 'sale' => 'For sale', 'post' => 'Your post'] as $key => $name) {
+foreach (['hiring' => 'Hiring', 'all' => 'All of them', 'trades' => 'The trades', 'sale' => 'For sale', 'post' => 'Your post'] as $key => $name) {
     echo "<a href='firms.php?t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
 echo '</nav>';
+
+if ($tab === 'trades') {
+    $kind = in_choice('k', array_keys(MCC_FIRMS), '', $_GET);
+    $me = $db->row('SELECT `u`.`userid`, `u`.`level`, `u`.`maxenergy`, `u`.`maxwill`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ` FROM `users` AS `u` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid]);
+    echo $kind === '' ? firm_trades_html($me) : "<p class='tr-back'><a href='firms.php?t=trades'>Every trade</a></p>" . firm_trade_html($kind, $me, max(1, in_int('p', 1, $_GET)));
+    $h->endpage();
+    exit;
+}
 
 if ($tab === 'post') {
     $p = firm_post_of($userid);
@@ -113,7 +121,7 @@ if ($tab === 'post') {
         echo "<div class='co-scene'>" . firm_scene($f, firm_world()[firm_today()]['sky'], art_phase()) . "</div><div class='co-title'><h4>{$k['posts'][$p['post']][0]} at <a href='firms.php?f={$p['firm']}'>" . e($p['name']) . '</a></h4><p>' . ($p['state'] === 'open' ? 'Paid at midnight, with nothing for you to do. The longer you serve, the better you are at it.' : 'The shutters are down. Nobody is paid until they open; you may prefer to leave.') . "</p></div>
 <dl class='facts'><div><dt>a day</dt><dd>" . money_formatter((int)$p['wage']) . '</dd></div><div><dt>earned here</dt><dd>' . money_formatter((int)$p['earned']) . "</dd></div><div><dt>of the trade</dt><dd>{$skill}<small>%</small></dd></div><div><dt>your perk</dt><dd class='word'>" . firm_perk($p['kind'], $skill) . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . '</dd></div></dl>'
             . '<p>What you learn stays with you: go to another ' . strtolower($k['name']) . ' and you start as good as you left. The perk starts after your first day and grows to ' . $k['perk'][1] . '%.</p>'
-            . ((int)$p['manager'] === $userid ? "<p><a class='btn' href='business.php?f={$p['firm']}'>You are the manager: to the floor</a></p>" : '') . $form("<button class='ghost'>Walk out</button><small class='quiet'>Paid to the hour. They cannot stop you.</small>", ['do' => 'leave'], 'inline');
+            . firm_lesson_html($p, $ir) . ((int)$p['manager'] === $userid ? "<p><a class='btn' href='business.php?f={$p['firm']}'>You are the manager: to the floor</a></p>" : '') . $form("<button class='ghost'>Walk out</button><small class='quiet'>Paid to the hour. They cannot stop you.</small>", ['do' => 'leave'], 'inline');
     }
     $owed = $db->all('SELECT `o`.`amount`, `f`.`name` FROM `v4_firm_owed` AS `o` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `o`.`firm` WHERE `o`.`userid` = ?', [$userid]);
     foreach ($owed as $o) {
