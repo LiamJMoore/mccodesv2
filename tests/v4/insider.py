@@ -193,6 +193,25 @@ def big(srv, s):
     got = num("SELECT money FROM users WHERE userid = 2") - was
     check(sum("Rich, and gone" in titles(b) for b in out) == 1 and got == round(53000 * 4 * .8, -1) and one("SELECT job FROM users WHERE userid = 2") == "0", "eight logins leaving with it: paid once, and out of a job", (got, [titles(b) for b in out]))
     check(num("SELECT COUNT(*) FROM v4_insider_jobs WHERE userid = 2") == 1 and "Rich, and gone" in s.get(PAGE + "?see=big")[2], "and it is remembered")
+    # an old tab, with one more shift done since: the button says no, and the page says how it ended
+    yard = one("SELECT jID FROM jobs WHERE jNAME = 'Harbour Yard'")
+    ends = []
+    for _ in range(8):
+        sql("UPDATE v4_insider SET rest = 0, talk = 0, plan = '' WHERE userid = 2")
+        sql(f"UPDATE users SET job = {yard}, jobrank = (SELECT jFIRST FROM jobs WHERE jID = {yard}), jail = 0, hospital = 0 WHERE userid = 2")
+        s.get("/job.php")
+        sql("UPDATE v4_career SET here = 9, standing = 100, barred = 0 WHERE userid = 2")
+        s.get(PAGE)
+        s.form(PAGE, {"do": "begin", "seq": seq(), "see": "big"}, PAGE + "?see=big")
+        alter(step="after", took=100, left=0, last=True, you=55, night_at=int(num("SELECT UNIX_TIMESTAMP()")))
+        t = token(s)
+        sql("UPDATE v4_career SET total = total + 1 WHERE userid = 2")
+        jobs = num("SELECT COUNT(*) FROM v4_insider_jobs WHERE userid = 2")
+        page = s.get(PAGE, {"do": "spot", "n": 1, "verf": t})[2]
+        how = one("SELECT how FROM v4_insider_jobs WHERE userid = 2 ORDER BY id DESC LIMIT 1")
+        want = {"stay": "Rich, and still employed", "sacked": "Shown the door", "court": "A hand on your shoulder"}[how]
+        ends.append((num("SELECT COUNT(*) FROM v4_insider_jobs WHERE userid = 2") - jobs == 1 and plan() == {} and titles(page).count(want) == 1 and ("Not now" in titles(page)) == (how != "stay") and fine(page), how, titles(page)))
+    check(all(x[0] for x in ends), "an old tab pressed after the last shift: one verdict, and the page tells it", ends)
     for t in ("seq", "n", "k", "do", "how"):
         (code, _, page), _ = s.form(PAGE, {"do": "ready", t: "'\"><b>x"})
         if code != 200 or not fine(page) or "<b>x" in page:

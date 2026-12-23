@@ -34,7 +34,7 @@ return [
         `userid` INT NOT NULL,
         `job` INT NOT NULL,
         `trade` VARCHAR(8) NOT NULL,
-        `how` VARCHAR(5) NOT NULL,
+        `how` VARCHAR(6) NOT NULL,
         `took` BIGINT NOT NULL DEFAULT 0,
         `at` INT UNSIGNED NOT NULL,
         KEY `mine` (`userid`, `at`)

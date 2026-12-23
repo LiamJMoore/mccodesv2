@@ -5,6 +5,9 @@ return [
     "ALTER TABLE `v4_career` ADD COLUMN `way` CHAR(1) NOT NULL DEFAULT ''",
     "ALTER TABLE `v4_career` ADD COLUMN `told` VARCHAR(700) NOT NULL DEFAULT ''",
     "ALTER TABLE `v4_career` ADD INDEX `together` (`job`, `seen`)",
+    // out of a job that was never ended: retired, or the firm was deleted. The trade goes on lending half, as career_end() has it; set left to right
+    "UPDATE `v4_career` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` SET `c`.`left_trade` = IF(`c`.`perk` > 0, `c`.`trade`, `c`.`left_trade`), `c`.`left_perk` = IF(`c`.`perk` > 0, `c`.`perk`, `c`.`left_perk`),
+        `c`.`job` = 0, `c`.`post` = 0, `c`.`trade` = '', `c`.`perk` = 0, `c`.`standing` = 0, `c`.`here` = 0, `c`.`shift` = '' WHERE `u`.`job` = 0 AND `c`.`job` <> 0",
     // one row for each firm somebody has worked at. It stays when they leave, so the people there remember them. `folk` is what each of the five makes of them;
     // `shifts` and `since` are of this time there; `piece` and `quality` what they are making to show; `good` and `bad` what the boss remembers; days count from 1970
     "CREATE TABLE IF NOT EXISTS `v4_career_life` (

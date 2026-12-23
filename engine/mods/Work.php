@@ -89,6 +89,8 @@ function job_quit(int $userid, ?array &$bye = null): bool
         $me = career_of($userid, true);
         if ($me !== null) {
             $bye = career_end($me, career_leaving($me));
+        } else {
+            career_drop($userid);              // the firm or the rung is not there any more
         }
         return $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ? AND `job` > 0', [$userid]) === 1;
     });

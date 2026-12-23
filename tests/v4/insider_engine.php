@@ -304,6 +304,45 @@ for ($i = 0; $i < 80 && insider_me(ME)['plan']; $i++) {
 }
 check(($r['end']['how'] ?? '') === 'court' && $r['end']['money'] === 0, 'two slips are a hand on the shoulder, with nothing to keep', $r);
 
+// what is settled stays settled, whatever is pressed in an old tab
+$undone = $kept = $told = 0;
+for ($i = 0; $i < 40; $i++) {
+    $after(50, ['last' => true]);
+    $db->run('UPDATE `v4_career` SET `total` = `total` + 1 WHERE `userid` = ?', [ME]);
+    $GLOBALS['mcc_insider_news'] = [];
+    $r = insider_look_at(ME, 1);
+    $undone += insider_me(ME)['plan'] ? 1 : 0;
+    $told += ($GLOBALS['mcc_insider_news']['end']['how'] ?? '') === $db->value('SELECT `how` FROM `v4_insider_jobs` WHERE `userid` = 2') ? 1 : 0;
+    $kept += is_array($r) ? 1 : 0;
+}
+check($undone === 0 && $told === 40 && $kept < 40, 'a verdict is rolled once: a button that says no does not undo it, and the page is told', [$undone, $told, $kept]);
+$night(0);
+$db->run('UPDATE `v4_career` SET `total` = `total` + 1 WHERE `userid` = ?', [ME]);
+$q = seq();
+$r = insider_hour(ME, $q, 'plant', 9, false);
+check(is_string($r) && insider_me(ME)['plan']['hours'] === 2 && seq() === $q + 1 && is_string(insider_hour(ME, seq(), 'plant', 9, false)) && seq() === $q + 1, 'and a shift is counted, once, by a button that did nothing else', $r);
+
+// one thing from the locker for each big job, wherever it came from
+$night(0, ['pips' => [0, 0, 0]]);
+$one = give($find('key'));
+$two = give($find('tip', 'press'), ME, 1);
+$at = insider_chances(ME, 0);
+$before = insider_uses(insider_held(ME)[$two], insider_me(ME), $at)['mine'];
+$r = insider_use(ME, $one, 'mine', '0');
+$no = insider_use(ME, $two, 'mine', '1');
+check($before === null && is_array($r) && is_string($no) && insider_me(ME)['plan']['pips'] === [2, 0, 0] && isset(insider_held(ME)[$two]) && insider_uses(insider_held(ME)[$two], insider_me(ME), $at)['mine'] !== null,
+    'one piece goes into the big job, and a second is kept for something else', [$r, $no]);
+
+// a firm with an accent in its name
+fresh();
+$name = "Caf\xe9 du Port";
+$db->run('UPDATE `jobs` SET `jNAME` = ?, `jTRADE` = ? WHERE `jID` = ?', [$name, 'docks', $yard]);
+$r = insider_begin(ME, seq());
+$p = insider_me(ME)['plan'];
+$e = insider_stop(ME, seq());
+$db->run('UPDATE `jobs` SET `jNAME` = ?, `jTRADE` = ? WHERE `jID` = ?', ['Harbour Yard', '', $yard]);
+check(is_array($r) && ($p['firm'] ?? '') === $name && ($p['step'] ?? '') === 'prep' && ($e['end']['firm'] ?? '') === $name, 'the big job can be begun at a firm with an accent in its name', [is_array($r), array_keys($p)]);
+
 // the way in from the job page
 $_SERVER['SCRIPT_NAME'] = '/job.php';
 check(str_contains(insider_sign(['job' => 1]), 'insider.php') && insider_sign(['job' => 0]) === '', 'the job page points here, for people in work');

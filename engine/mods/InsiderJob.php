@@ -7,7 +7,8 @@ declare(strict_types=1);
  *
  * It is kept as JSON in v4_insider.plan: 'job' and 'trade' it is about, 'step' (prep, night, after), 'pips' how ready each of the three things is, 'hours'
  * in hand, 'you' what the detective has on the player, 'men' the others ([number in folk.php, what is on them, taken]), 'ask' the one who is about to be
- * taken for it, 'owes' whether somebody was spoken up for, 'log' what has been written down, and what the night brought.
+ * taken for it, 'owes' whether somebody was spoken up for, 'log' what has been written down,
+ * 'inside' whether a piece from the locker has gone into it (one does, and no more), and what the night brought.
  */
 
 /** Why they cannot begin, or null. */
@@ -115,7 +116,7 @@ function insider_begin(int $userid, int $seq): array|string
         $men = (array)array_rand(insider_folk('men'), 4);
         shuffle($men);
         $me['plan'] = ['job' => $me['j'], 'trade' => $me['trade'], 'firm' => $me['firm'], 'step' => 'prep', 'pips' => [0, 0, 0], 'hours' => 1, 'you' => min(30, intdiv($me['talk'], 2) + 8 * $before), 'before' => $before,
-            'men' => array_map(fn (int $m): array => [$m, random_int(0, 10), 0], $men), 'ask' => null, 'owes' => false, 'log' => [], 'moment' => 0, 'slips' => 0, 'took' => 0, 'night' => [], 'night_at' => 0, 'left' => 0];
+            'men' => array_map(fn (int $m): array => [$m, random_int(0, 10), 0], $men), 'ask' => null, 'owes' => false, 'inside' => false, 'log' => [], 'moment' => 0, 'slips' => 0, 'took' => 0, 'night' => [], 'night_at' => 0, 'left' => 0];
         return ['eye' => insider_book()[$me['trade']]['eye'][0]];
     });
 }

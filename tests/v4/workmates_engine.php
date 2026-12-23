@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
 chdir(dirname(__DIR__, 2));
 require 'lib/basic_error_handler.php';
 const MONO_ON = 1;
-foreach (['version', 'helpers', 'Ui', 'Art', 'Play', 'Bonus', 'Wire', 'Economy', 'Items', 'Formula', 'Combat', 'Schema', 'Progress'] as $f) {
+foreach (['version', 'helpers', 'Ui', 'StaffUi', 'Art', 'Play', 'Bonus', 'Wire', 'Economy', 'Items', 'Formula', 'Combat', 'Schema', 'Progress'] as $f) {
     require "engine/{$f}.php";
 }
 foreach (glob('engine/mods/*.php') as $f) {
@@ -36,6 +36,19 @@ function fresh(int $stat = 10): void
     $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0, `jail` = 0, `hospital` = 0, `money` = 0 WHERE `userid` IN (2, 3, 4)');
     $db->run('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` IN (2, 3, 4)', array_fill(0, 5, $stat));
     $GLOBALS['mcc_career_perks'] = $GLOBALS['mcc_career_given'] = [];
+}
+/** Papers ready, and carried out. */
+function retire(int $id): ?string
+{
+    global $db;
+    $db->run('UPDATE `users` SET `level` = 85, `jail` = 0, `hospital` = 0 WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_families` WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_family_traits` WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_family_elders` WHERE `userid` = ?', [$id]);
+    $papers = ['trait' => array_key_first(MCC_FAMILY_TRAITS), 'start' => [array_key_first(MCC_FAMILY_STARTS)], 'place' => 'x', 'wish' => array_key_first(MCC_FAMILY_WISHES), 'name' => '', 'words' => ''];
+    $db->insert('v4_families', ['userid' => $id, 'name' => 'Test', 'crest' => 'x', 'founded' => 1, 'born' => 1, 'papers' => json_encode($papers), 'signed' => time() - MCC_FAMILY_COOL - 60]);
+    family_forget($id);
+    return family_retire($id, 1, html_entity_decode((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]), ENT_QUOTES, 'ISO-8859-1'));
 }
 $put = fn (int $id, array $c) => $db->run('UPDATE `v4_career` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($c))) . ' WHERE `userid` = ?', [...array_values($c), $id]);
 $life = function (int $id, array $c): void {
@@ -374,5 +387,34 @@ fresh(9000);
 $db->run('UPDATE `users` SET `job` = ?, `jobrank` = ? WHERE `userid` = 2', [$yard, (int)$rungs[3]['jrID']]);
 $me = career_of(2);
 check((int)$me['c']['standing'] === 55 && $me['life']['folk'] === MCC_CAREER_FOLK_START && $me['tale'] === null && (int)$me['life']['since'] === 0 && !str_contains(career_record_page(2, $me), '1970'), 'somebody who was here before keeps their post, and starts level with everybody');
+
+// ---- an heir has not got the job, and staff can put it all back
+fresh(9000);
+$pit = (int)$jobs['Slagworth Colliery']['jID'];
+$top = career_rungs($pit);
+$db->run('UPDATE `users` SET `job` = ?, `jobrank` = ? WHERE `userid` = 2', [$pit, (int)end($top)['jrID']]);
+career_of(2);
+$put(2, ['way' => 'a', 'standing' => 77]);
+$life(2, ['shifts' => 9]);
+$GLOBALS['mcc_career_perks'] = [];
+$full = career_bonus(2, 'gym_gain');
+$why = retire(2);
+$c = $db->row('SELECT * FROM `v4_career` WHERE `userid` = 2');
+check($why === null && $full === 5 && career_bonus(2, 'gym_gain') === 2 && (int)$c['job'] === 0 && $c['way'] === '' && (career_reference(2)['firm'] ?? '') === 'Slagworth Colliery', 'the heir has half of what the trade lent, as anybody who left it, and the old job is in the record', [$why, $full, career_bonus(2, 'gym_gain'), $c]);
+$db->exec('UPDATE `userstats` SET `strength` = 9000, `labour` = 9000, `IQ` = 9000 WHERE `userid` = 2');
+job_join(2, $yard);
+$why = family_undo((int)$db->value('SELECT MAX(`id`) FROM `v4_family_elders` WHERE `userid` = 2'));
+$c = career_of(2)['c'];
+check($why === null && (int)$c['job'] === $pit && (int)$c['standing'] === 77 && $c['way'] === 'a' && career_bonus(2, 'gym_gain') === 5, 'put back, they are where they were at work', [$why, $c]);
+// what a schema step does for those who retired before this
+$db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = 2');
+foreach (array_filter((require 'engine/schema/232-working-life.php'), fn (string $q): bool => str_starts_with($q, 'UPDATE')) as $q) {
+    $db->exec($q);
+}
+$GLOBALS['mcc_career_perks'] = [];
+check(career_bonus(2, 'gym_gain') === 2, 'and whoever retired before this was put right has half from now on');
+foreach (['v4_families', 'v4_family_traits', 'v4_family_elders'] as $t) {
+    $db->exec("DELETE FROM `{$t}` WHERE `userid` = 2");
+}
 fresh();
 exit($bad ? 1 : 0);

@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
 chdir(dirname(__DIR__, 2));
 require 'lib/basic_error_handler.php';
 const MONO_ON = 1;
-foreach (['version', 'helpers', 'Ui', 'Art', 'Play', 'Bonus', 'Wire', 'Economy', 'Items', 'Formula', 'Combat', 'Schema', 'Progress'] as $f) {
+foreach (['version', 'helpers', 'Ui', 'StaffUi', 'Art', 'Play', 'Bonus', 'Wire', 'Economy', 'Items', 'Formula', 'Combat', 'Schema', 'Progress'] as $f) {
     require "engine/{$f}.php";
 }
 foreach (glob('engine/mods/*.php') as $f) {
@@ -56,6 +56,20 @@ $book = function (callable $do) use ($db): void {         // change what is in t
     $do($me['book']);
     $db->exec('UPDATE `v4_scholars` SET `book` = ? WHERE `userid` = 2', [json_encode($me['book'])]);
 };
+
+/** Papers ready, and carried out. */
+function retire(int $id): ?string
+{
+    global $db;
+    $db->run('UPDATE `users` SET `level` = 85, `jail` = 0, `hospital` = 0 WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_families` WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_family_traits` WHERE `userid` = ?', [$id]);
+    $db->run('DELETE FROM `v4_family_elders` WHERE `userid` = ?', [$id]);
+    $papers = ['trait' => array_key_first(MCC_FAMILY_TRAITS), 'start' => [array_key_first(MCC_FAMILY_STARTS)], 'place' => 'x', 'wish' => array_key_first(MCC_FAMILY_WISHES), 'name' => '', 'words' => ''];
+    $db->insert('v4_families', ['userid' => $id, 'name' => 'Test', 'crest' => 'x', 'founded' => 1, 'born' => 1, 'papers' => json_encode($papers), 'signed' => time() - MCC_FAMILY_COOL - 60]);
+    family_forget($id);
+    return family_retire($id, 1, html_entity_decode((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]), ENT_QUOTES, 'ISO-8859-1'));
+}
 
 // ---- the words
 $people = school_words('people');
@@ -282,6 +296,36 @@ check(school_copy(2, $seq(), $judo, 0, (int)$r['id'], $now + 40 * $day) === ['no
 degree_begin(2, $seq(), 'works', $now + 41 * $day);
 $GLOBALS['mcc_perks_stale'][2] = true;
 check(school_degree(2) === '' && school_me(2)['degree'] === '', 'another one costs the one you have');
+
+// ---- an heir starts school again
+$wipe();
+$c = $course('Bricklaying');
+$id = (int)$c['crID'];
+$paper = fn (): ?array => $db->row('SELECT `notes`, `grade`, `paid` FROM `v4_school_papers` WHERE `userid` = 2 AND `course` = ?', [$id]);
+$first = function () use ($db, $id): array {                 // sit it, and take a first
+    $db->exec('UPDATE `v4_school_papers` SET `sat` = 0 WHERE `userid` = 2');
+    $out = [];
+    $db->attempt(function () use ($db, $id, &$out): bool {
+        $me = school_me(2, true);
+        $out = school_marked($me, $db->row('SELECT * FROM `users` WHERE `userid` = 2'), ['course' => $id, 'teacher' => 'stroud', 'looks' => 0], 95);
+        return $db->exec('UPDATE `v4_scholars` SET `firsts` = ?, `merits` = ?, `passes` = ? WHERE `userid` = 2', [$me['firsts'], $me['merits'], $me['passes']]) === 1;
+    });
+    return $out;
+};
+$db->insert('coursesdone', ['userid' => 2, 'courseid' => $id]);
+$db->exec("INSERT INTO `v4_scholars` (`userid`, `book`) VALUES (2, '')");
+$old = $first();
+$db->exec('UPDATE `v4_school_papers` SET `notes` = 5 WHERE `userid` = 2');
+$why = retire(2);
+check($why === null && $old['extra'] && $paper() === null && school_me(2)['firsts'] === 0, 'the certificates stay behind, and the marks on them', [$why, $old, $paper()]);
+$db->insert('coursesdone', ['userid' => 2, 'courseid' => $id]);
+check($first()['extra'] === $old['extra'] && school_me(2)['firsts'] === 1, 'an heir who takes the course again is paid for a first of their own');
+$db->exec('DELETE FROM `v4_school_papers` WHERE `userid` = 2');
+$why = family_undo((int)$v('SELECT MAX(`id`) FROM `v4_family_elders` WHERE `userid` = 2'));
+check($why === null && array_map('intval', $paper() ?? []) === ['notes' => 5, 'grade' => 3, 'paid' => 3] && school_me(2)['firsts'] === 1 && !$first()['extra'], 'and when staff put it back, the old marks are there and are not paid again', [$why, $paper()]);
+foreach (['v4_families', 'v4_family_traits', 'v4_family_elders'] as $t) {
+    $db->exec("DELETE FROM `{$t}` WHERE `userid` = 2");
+}
 $wipe();
 echo "school done\n";
 exit($bad > 0 ? 1 : 0);
