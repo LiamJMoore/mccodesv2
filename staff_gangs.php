@@ -170,7 +170,7 @@ function admin_gang_ops(): void
     }
     [$move, $off] = [request_csrf_code('staff_gangs_opmove'), request_csrf_code('staff_gangs_opoff')];
     $rows = [];
-    foreach ($db->all('SELECT `o`.*, `g`.`gangNAME`, (SELECT COUNT(*) FROM `v4_gang_op_crew` AS `c` WHERE `c`.`op` = `o`.`id` AND `c`.`userid` > 0) AS `n` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`live` = 1 ORDER BY `o`.`at` LIMIT 200') as $o) {
+    foreach ($db->all('SELECT `o`.*, `g`.`gangNAME`, (SELECT COUNT(*) FROM `v4_op_crew` AS `c` WHERE `c`.`op` = `o`.`id` AND `c`.`userid` > 0) AS `n` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`live` = 1 ORDER BY `o`.`at` LIMIT 200') as $o) {
         $rows[] = ["<a href='staff_gangs.php?action=gedit&amp;gang={$o['gang']}'>" . staff_text($o['gangNAME']) . '</a>', e($o['name']) . '<br /><small>' . ['crew' => 'Finding a crew', 'prep' => 'Getting ready', 'night' => 'On the night, moment ' . ((int)$o['beat'] + 1) . ' of 3'][$o['state']] . ', ' . (int)$o['n'] . ' members</small>', date('j M, H:i', (int)$o['at']),
             "<form method='post' action='staff_gangs.php?action=gops'><input type='hidden' name='verf' value='{$move}' /><input type='hidden' name='what' value='move' /><input type='hidden' name='op' value='{$o['id']}' /><input type='number' name='hours' value='0' min='0' max='240' aria-label='Hours from now' style='width:80px' /> <button class='ghost'>Hours from now</button></form>",
             staff_button('staff_gangs.php?action=gops', 'staff_gangs_opoff', 'Call it off', ['op' => $o['id'], 'what' => 'off'], 'danger', $off)];

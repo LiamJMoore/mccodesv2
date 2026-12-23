@@ -316,13 +316,13 @@ ORDERS = {
 
 def state():
     return (sql("SELECT gangMONEY, gangCRYSTALS, gangCRIME, gangAMENT, gangPRESIDENT, gangVICEPRES FROM gangs WHERE gangID = 1"), sql("SELECT userid, gang FROM users ORDER BY userid"), sql("SELECT * FROM gangwars"), sql("SELECT * FROM v4_gang_works"), sql("SELECT * FROM v4_gang_stock"),
-            sql("SELECT * FROM v4_gang_ranks"), sql("SELECT * FROM v4_gang_posts"), sql("SELECT * FROM applications"))
+            sql("SELECT * FROM v4_gang_ranks"), sql("SELECT * FROM v4_gang_posts"), sql("SELECT * FROM applications"), sql("SELECT gang, plan, cut FROM v4_gang_ops"))
 
 
 def ranks(srv):
     print("Ranks")
     funcs = {
-        "invite": "gang_answer_application(1, 3, 1, true)", "kick": "gang_kick(1, 3, 1)", "vault": "gang_pay(1, 3, 3, 100, 0)", "armoury": f"armoury_give(1, 3, 3, {KNIFE})", "jobs": "gang_start_job(1, 3, 1)", "war": "gang_declare(1, 3, 2)",
+        "invite": "gang_answer_application(1, 3, 1, true)", "kick": "gang_kick(1, 3, 1)", "vault": "gang_pay(1, 3, 3, 100, 0)", "armoury": f"armoury_give(1, 3, 3, {KNIFE})", "jobs": "syn_start(1, 3, 'oc1', 40)", "war": "gang_declare(1, 3, 2)",
         "board": "gang_write(1, 3, 'ament', 'Mine')", "build": "hq_start(1, 3, 'bar')",
     }
 

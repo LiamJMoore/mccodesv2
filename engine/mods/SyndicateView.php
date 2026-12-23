@@ -159,7 +159,7 @@ function yg_op_night(array $y, array $op, array $plan): string
     $strands = syn_strands($op, $plan, $crew);
     $beat = (int)$op['beat'];
     [$title, $shot, $strand, $roles, $sees, $ways] = $plan['beats'][$beat];
-    $votes = array_map('intval', array_column($db->all('SELECT `userid`, `way` FROM `v4_gang_op_votes` WHERE `op` = ? AND `beat` = ?', [(int)$op['id'], $beat]), 'way', 'userid'));
+    $votes = array_map('intval', array_column($db->all('SELECT `userid`, `way` FROM `v4_op_votes` WHERE `op` = ? AND `beat` = ?', [(int)$op['id'], $beat]), 'way', 'userid'));
     $mine = in_array($userid, syn_members($crew), true);
     $log = json_decode((string)$op['log'], true) ?: [];
     $o = "<section class='syn-now syn-night'>";
@@ -250,7 +250,7 @@ function yg_op_line(array $g): string
         return yg_planning($g);
     }
     global $db;
-    $op = $db->row('SELECT `o`.`name`, `o`.`state`, `o`.`at`, (SELECT COUNT(*) FROM `v4_gang_op_crew` AS `c` WHERE `c`.`op` = `o`.`id`) AS `n` FROM `v4_gang_ops` AS `o` WHERE `o`.`gang` = ? AND `o`.`live` = 1', [(int)$g['gangID']]);
+    $op = $db->row('SELECT `o`.`name`, `o`.`state`, `o`.`at`, (SELECT COUNT(*) FROM `v4_op_crew` AS `c` WHERE `c`.`op` = `o`.`id`) AS `n` FROM `v4_gang_ops` AS `o` WHERE `o`.`gang` = ? AND `o`.`live` = 1', [(int)$g['gangID']]);
     if ($op === null) {
         return "<p class='quiet'>Nothing planned. <a href='yourgang.php?action=crimes'>Look at the plans</a></p>";
     }

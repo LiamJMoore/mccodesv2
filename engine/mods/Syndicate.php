@@ -135,13 +135,13 @@ function syn_fits(array $ids, int $par): array
         return [];
     }
     $in = implode(', ', array_fill(0, count($ids), '?'));
-    $did = [];
-    $stats = array_column(MCC_SYN_ROLES, 2);
-    foreach ($db->all("SELECT `userid`, `stat`, `amount` FROM `v3_progress` WHERE `userid` IN ({$in}) AND `stat` IN ('" . implode("', '", $stats) . "')", $ids) as $r) {
-        $did[(int)$r['userid']][$r['stat']] = (int)$r['amount'];
+    $did = $rows = $out = [];
+    $stats = implode("', '", array_unique(array_column(MCC_SYN_ROLES, 2)));
+    foreach ($db->all("SELECT `s`.*, `p`.`stat`, `p`.`amount` FROM `userstats` AS `s` LEFT JOIN `v3_progress` AS `p` ON `p`.`userid` = `s`.`userid` AND `p`.`stat` IN ('{$stats}') WHERE `s`.`userid` IN ({$in})", $ids) as $r) {
+        $rows[(int)$r['userid']] = $r;
+        $did[(int)$r['userid']][(string)$r['stat']] = (int)$r['amount'];
     }
-    $out = [];
-    foreach ($db->all("SELECT * FROM `userstats` WHERE `userid` IN ({$in})", $ids) as $s) {
+    foreach ($rows as $s) {
         foreach (MCC_SYN_ROLES as $role => [, $stat, $counter]) {
             $out[(int)$s['userid']][$role] = syn_fit((float)$s[$stat], $par, $did[(int)$s['userid']][$counter] ?? 0);
         }
@@ -153,7 +153,7 @@ function syn_fits(array $ids, int $par): array
 function syn_crew(array $op, array $plan): array
 {
     global $db;
-    $rows = $db->all('SELECT `c`.*, `u`.`username`, `u`.`level`, `u`.`laston` FROM `v4_gang_op_crew` AS `c` LEFT JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` AND `c`.`userid` > 0 WHERE `c`.`op` = ? ORDER BY `c`.`seat`', [(int)$op['id']]);
+    $rows = $db->all('SELECT `c`.*, `u`.`username`, `u`.`level`, `u`.`laston` FROM `v4_op_crew` AS `c` LEFT JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` AND `c`.`userid` > 0 WHERE `c`.`op` = ? ORDER BY `c`.`seat`', [(int)$op['id']]);
     $fits = syn_fits(array_column($rows, 'userid'), $plan['par']);
     $out = [];
     foreach ($rows as $r) {
@@ -264,7 +264,7 @@ function syn_act(int $gang, int $by, string $need, callable $do): array
 {
     global $db;
     $op = syn_now($gang);
-    $ids = $op === null ? [] : array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_gang_op_crew` WHERE `op` = ? AND `userid` > 0', [(int)$op['id']]), 'userid'));
+    $ids = $op === null ? [] : array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_op_crew` WHERE `op` = ? AND `userid` > 0', [(int)$op['id']]), 'userid'));
     return gang_act($gang, $by, $need, function (array $g, array $people) use ($gang, $do) {
         $op = syn_now($gang, true) ?? gang_refuse('There is nothing planned any more.');
         $plan = syn_plan($op['plan']) ?? gang_refuse('Nobody remembers what the plan was. Call it off.');
@@ -326,10 +326,10 @@ function syn_join(int $gang, int $me, int $seat): array
         if (in_array($me, syn_members($crew), true)) {
             gang_refuse('You are in it already. Step out first if you want another place.');
         }
-        if ($db->value('SELECT 1 FROM `v4_gang_op_crew` WHERE `userid` = ? AND `live` = 1', [$me]) !== null) {
+        if ($db->value('SELECT 1 FROM `v4_op_crew` WHERE `userid` = ? AND `live` = 1', [$me]) !== null) {
             gang_refuse('You are in the middle of something with somebody else.');
         }
-        $db->insert('v4_gang_op_crew', ['op' => (int)$op['id'], 'seat' => $seat, 'userid' => $me, 'since' => time()]);
+        $db->insert('v4_op_crew', ['op' => (int)$op['id'], 'seat' => $seat, 'userid' => $me, 'since' => time()]);
         $role = MCC_SYN_ROLES[$plan['crew'][$seat]][0];
         gang_log($gang, gang_player_link($me, $people[$me]['username']) . ' is in on ' . e($op['name']) . ', as the ' . lcfirst($role) . '.');
         $full = count($crew) + 1 === count($plan['crew']);
@@ -348,7 +348,7 @@ function syn_step_out(int $gang, int $me): array
         if ($op['state'] !== 'crew') {
             gang_refuse('It has begun. They are counting on you.');
         }
-        if ($db->exec('DELETE FROM `v4_gang_op_crew` WHERE `op` = ? AND `userid` = ?', [(int)$op['id'], $me]) !== 1) {
+        if ($db->exec('DELETE FROM `v4_op_crew` WHERE `op` = ? AND `userid` = ?', [(int)$op['id'], $me]) !== 1) {
             gang_refuse('You are not in it.');
         }
         gang_log($gang, gang_player_link($me, $people[$me]['username']) . ' stepped out of ' . e($op['name']) . '.');
@@ -396,7 +396,7 @@ function syn_begin(array $g, array $op, array $plan, array $crew, int $by = 0): 
     }
     foreach (array_keys($plan['crew']) as $seat) {
         if (!isset($crew[$seat])) {
-            $db->insert('v4_gang_op_crew', ['op' => $id, 'seat' => $seat, 'userid' => 0, 'live' => null, 'name' => MCC_SYN_HIRED[($id * 5 + $seat) % count(MCC_SYN_HIRED)], 'since' => $now]);
+            $db->insert('v4_op_crew', ['op' => $id, 'seat' => $seat, 'userid' => 0, 'live' => null, 'name' => MCC_SYN_HIRED[($id * 5 + $seat) % count(MCC_SYN_HIRED)], 'since' => $now]);
         }
     }
     $at = $now + $plan['hours'] * 3600;
@@ -438,7 +438,7 @@ function syn_turn(int $gang, int $me, string $strand): array
         }
         $good = MCC_SYN_ROLES[$mine['role']][4] === $strand;
         $db->exec("UPDATE `v4_gang_ops` SET `{$strand}` = `{$strand}` + ? WHERE `id` = ?", [$good ? 20 : 10, (int)$op['id']]);
-        $db->exec('UPDATE `v4_gang_op_crew` SET `turns` = `turns` + 1, `last` = ? WHERE `op` = ? AND `seat` = ?', [time(), (int)$op['id'], $mine['seat']]);
+        $db->exec('UPDATE `v4_op_crew` SET `turns` = `turns` + 1, `last` = ? WHERE `op` = ? AND `seat` = ?', [time(), (int)$op['id'], $mine['seat']]);
         gang_deed($gang, $me, 'shift', 1);
         $op[$strand] += $good ? 20 : 10;
         return ['good' => $good, 'now' => syn_strands($op, $plan, $crew)[$strand]];
@@ -469,7 +469,7 @@ function syn_drop(int $gang, int $by, int $seat): array
         }
         $fee = $forming ? 0 : syn_swap($g, $op, $plan, $crew, $seat, $by);
         if ($forming) {
-            $db->exec('DELETE FROM `v4_gang_op_crew` WHERE `op` = ? AND `seat` = ?', [(int)$op['id'], $seat]);
+            $db->exec('DELETE FROM `v4_op_crew` WHERE `op` = ? AND `seat` = ?', [(int)$op['id'], $seat]);
         }
         event_add($c['userid'], 'You are not in on ' . e($op['name']) . ' any more. ' . gang_player_link($by, $people[$by]['username']) . ' gave your place away.');
         gang_log($gang, gang_player_link($by, $people[$by]['username']) . ' gave away the place ' . gang_player_link($c['userid'], $c['who']) . ' had in ' . e($op['name']) . '.');
@@ -485,7 +485,7 @@ function syn_swap(array $g, array $op, array $plan, array $crew, int $seat, int 
     $fee = $op['state'] === 'prep' ? syn_fee(min($days, $plan['hours'] / 24), (int)(syn_pot($plan, $crew) / count($plan['crew']) / ($plan['hours'] / 24))) : 0;
     vault_why('hire', $by);
     $paid = vault_take((int)$g['gangID'], $fee);
-    $db->exec('UPDATE `v4_gang_op_crew` SET `userid` = 0, `live` = NULL, `name` = ?, `weak` = ?, `since` = ? WHERE `op` = ? AND `seat` = ?', [$paid ? MCC_SYN_HIRED[((int)$op['id'] * 5 + $seat) % count(MCC_SYN_HIRED)] : 'A cousin of somebody', $paid ? 0 : 1, time(), (int)$op['id'], $seat]);
+    $db->exec('UPDATE `v4_op_crew` SET `userid` = 0, `live` = NULL, `name` = ?, `weak` = ?, `since` = ? WHERE `op` = ? AND `seat` = ?', [$paid ? MCC_SYN_HIRED[((int)$op['id'] * 5 + $seat) % count(MCC_SYN_HIRED)] : 'A cousin of somebody', $paid ? 0 : 1, time(), (int)$op['id'], $seat]);
     return $paid ? $fee : 0;
 }
 
@@ -493,14 +493,14 @@ function syn_swap(array $g, array $op, array $plan, array $crew, int $seat, int 
 function syn_gone(array $g, int $who): void
 {
     global $db;
-    $seat = $db->row('SELECT `c`.`seat`, `c`.`op` FROM `v4_gang_op_crew` AS `c` WHERE `c`.`userid` = ? AND `c`.`live` = 1', [$who]);
+    $seat = $db->row('SELECT `c`.`seat`, `c`.`op` FROM `v4_op_crew` AS `c` WHERE `c`.`userid` = ? AND `c`.`live` = 1', [$who]);
     $op = $seat === null ? null : syn_now((int)$g['gangID'], true);
     if ($op === null || (int)$op['id'] !== (int)$seat['op']) {
         return;
     }
     $plan = syn_plan($op['plan']);
     if ($op['state'] === 'crew' || $plan === null) {
-        $db->exec('DELETE FROM `v4_gang_op_crew` WHERE `op` = ? AND `seat` = ?', [(int)$op['id'], (int)$seat['seat']]);
+        $db->exec('DELETE FROM `v4_op_crew` WHERE `op` = ? AND `seat` = ?', [(int)$op['id'], (int)$seat['seat']]);
         return;
     }
     syn_swap($g, $op, $plan, syn_crew($op, $plan), (int)$seat['seat']);
@@ -527,11 +527,11 @@ function syn_end_off(array $g, array $op, int $by = 0): int
     $back = $op['state'] === 'crew' ? (int)$op['cost'] : ($op['state'] === 'prep' ? intdiv((int)$op['cost'], 2) : 0);
     vault_why('op', $by);
     vault_give((int)$g['gangID'], $back);
-    foreach ($db->all('SELECT `userid` FROM `v4_gang_op_crew` WHERE `op` = ? AND `userid` > 0 AND `userid` <> ?', [(int)$op['id'], $by]) as $c) {
+    foreach ($db->all('SELECT `userid` FROM `v4_op_crew` WHERE `op` = ? AND `userid` > 0 AND `userid` <> ?', [(int)$op['id'], $by]) as $c) {
         event_add((int)$c['userid'], e($op['name']) . ' is off.');
     }
     $db->exec("UPDATE `v4_gang_ops` SET `state` = 'off', `live` = NULL, `ended` = ? WHERE `id` = ?", [time(), (int)$op['id']]);
-    $db->exec('UPDATE `v4_gang_op_crew` SET `live` = NULL WHERE `op` = ?', [(int)$op['id']]);
+    $db->exec('UPDATE `v4_op_crew` SET `live` = NULL WHERE `op` = ?', [(int)$op['id']]);
     armoury_kit_over((int)$g['gangID'], 'op');
     return $back;
 }
@@ -551,13 +551,13 @@ function syn_vote(int $gang, int $me, int $beat, int $way): array
             gang_refuse('That is not one of the ways.');
         }
         $id = (int)$op['id'];
-        if ($db->value('SELECT 1 FROM `v4_gang_op_votes` WHERE `op` = ? AND `beat` = ? AND `userid` = ?', [$id, $beat, $me]) === null) {
-            $db->insert('v4_gang_op_votes', ['op' => $id, 'beat' => $beat, 'userid' => $me, 'way' => $way]);
-            $db->exec('UPDATE `v4_gang_op_crew` SET `votes` = `votes` + 1 WHERE `op` = ? AND `seat` = ?', [$id, $mine['seat']]);
+        if ($db->value('SELECT 1 FROM `v4_op_votes` WHERE `op` = ? AND `beat` = ? AND `userid` = ?', [$id, $beat, $me]) === null) {
+            $db->insert('v4_op_votes', ['op' => $id, 'beat' => $beat, 'userid' => $me, 'way' => $way]);
+            $db->exec('UPDATE `v4_op_crew` SET `votes` = `votes` + 1 WHERE `op` = ? AND `seat` = ?', [$id, $mine['seat']]);
         } else {
-            $db->exec('UPDATE `v4_gang_op_votes` SET `way` = ? WHERE `op` = ? AND `beat` = ? AND `userid` = ?', [$way, $id, $beat, $me]);
+            $db->exec('UPDATE `v4_op_votes` SET `way` = ? WHERE `op` = ? AND `beat` = ? AND `userid` = ?', [$way, $id, $beat, $me]);
         }
-        $spoken = (int)$db->value('SELECT COUNT(*) FROM `v4_gang_op_votes` AS `v` INNER JOIN `v4_gang_op_crew` AS `c` ON `c`.`op` = `v`.`op` AND `c`.`userid` = `v`.`userid` WHERE `v`.`op` = ? AND `v`.`beat` = ?', [$id, $beat], 0);
+        $spoken = (int)$db->value('SELECT COUNT(*) FROM `v4_op_votes` AS `v` INNER JOIN `v4_op_crew` AS `c` ON `c`.`op` = `v`.`op` AND `c`.`userid` = `v`.`userid` WHERE `v`.`op` = ? AND `v`.`beat` = ?', [$id, $beat], 0);
         $all = count(syn_members($crew));
         return ['way' => $plan['beats'][$beat][5][$way], 'waiting' => $all - $spoken, 'went' => $spoken >= $all ? syn_moment($g, $op, $plan, syn_crew($op, $plan), $me) : null];
     });
@@ -579,7 +579,7 @@ function syn_moment(array $g, array $op, array $plan, array $crew, int $by = 0):
 {
     global $db;
     [$id, $beat] = [(int)$op['id'], (int)$op['beat']];
-    $votes = array_map('intval', array_column($db->all('SELECT `userid`, `way` FROM `v4_gang_op_votes` WHERE `op` = ? AND `beat` = ?', [$id, $beat]), 'way', 'userid'));
+    $votes = array_map('intval', array_column($db->all('SELECT `userid`, `way` FROM `v4_op_votes` WHERE `op` = ? AND `beat` = ?', [$id, $beat]), 'way', 'userid'));
     $in = array_flip(syn_members($crew));
     $votes = array_intersect_key($votes, $in);
     $planner = array_values(array_filter($crew, fn (array $c): bool => $c['role'] === 'brains'))[0]['userid'] ?? 0;
@@ -661,8 +661,8 @@ function syn_finish(array $g, array $op, array $plan, array $crew, int $by = 0):
     $db->run('INSERT INTO `v4_gang` (`gang`, `xp`, `week`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `xp` = `xp` + VALUES(`xp`)', [$gang, $did['xp'], turf_week()]);
     $log = ['beats' => json_decode((string)$op['log'], true) ?: [], 'did' => $did];
     $db->exec('UPDATE `v4_gang_ops` SET `state` = ?, `live` = NULL, `beat` = ?, `part` = ?, `trouble` = ?, `log` = ?, `ended` = ? WHERE `id` = ?', [$end, (int)$op['beat'], (int)$op['part'], $trouble, json_encode($log, JSON_INVALID_UTF8_SUBSTITUTE), time(), $id]);
-    $db->exec('UPDATE `v4_gang_op_crew` SET `live` = NULL WHERE `op` = ?', [$id]);
-    $db->exec('DELETE FROM `v4_gang_op_votes` WHERE `op` = ?', [$id]);
+    $db->exec('UPDATE `v4_op_crew` SET `live` = NULL WHERE `op` = ?', [$id]);
+    $db->exec('DELETE FROM `v4_op_votes` WHERE `op` = ?', [$id]);
     armoury_kit_over($gang, 'op');
     gang_log($gang, e($op['name']) . ': ' . ['clean' => 'clean, start to finish.', 'rough' => 'rough, but everybody came home.', 'thin' => 'they got out with very little.', 'bust' => 'a disaster.'][$end] . ($did['vault'] > 0 ? ' ' . money_formatter($did['vault']) . ' went in the vault.' : '') . " {$link}");
     if ($end === 'clean' || $end === 'bust') {
@@ -734,7 +734,7 @@ function syn_tick(): bool
 function syn_due(int $gang, int $id): bool
 {
     global $db;
-    $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_gang_op_crew` WHERE `op` = ? AND `userid` > 0', [$id]), 'userid'));
+    $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_op_crew` WHERE `op` = ? AND `userid` > 0', [$id]), 'userid'));
     return (bool)$db->transaction(function () use ($db, $gang, $id, $ids): bool {
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $ids ?: [0]);
         $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);
@@ -781,7 +781,7 @@ function syn_fold(array $g): int
         event_add((int)$d['userid'], "{$g['gangNAME']} is no more. " . ($d['state'] === 'owed' ? 'Nobody is left to pay, so you owe nothing.' : 'So much for that loan.'));
     }
     $db->exec("UPDATE `v4_gang_debts` SET `live` = NULL, `state` = IF(`state` = 'owed', 'gone', 'no'), `ended` = ? WHERE `gang` = ? AND `live` = 1", [time(), $gang]);
-    foreach (['v4_gang_op_crew', 'v4_gang_op_votes'] as $t) {
+    foreach (['v4_op_crew', 'v4_op_votes'] as $t) {
         $db->exec("DELETE `t` FROM `{$t}` AS `t` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `t`.`op` WHERE `o`.`gang` = ?", [$gang]);
     }
     return $back;
@@ -803,7 +803,7 @@ function syn_staff_off(int $id): bool
 {
     global $db;
     $gang = (int)$db->value('SELECT `gang` FROM `v4_gang_ops` WHERE `id` = ? AND `live` = 1', [$id], 0);
-    $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_gang_op_crew` WHERE `op` = ? AND `userid` > 0', [$id]), 'userid'));
+    $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_op_crew` WHERE `op` = ? AND `userid` > 0', [$id]), 'userid'));
     return $gang > 0 && $db->transaction(function () use ($db, $gang, $id, $ids): bool {
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $ids ?: [0]);
         $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);

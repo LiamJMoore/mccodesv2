@@ -169,7 +169,7 @@ function yg_armoury(array $y): void
             $waits[(int)$w['item']][(int)$w['userid']] = (int)$w['held'];
         }
     }
-    $crewed = $runs ? array_map('intval', array_column($db->all('SELECT `c`.`userid` FROM `v4_gang_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `o`.`gang` = ? AND `c`.`live` = 1', [$gid]), 'userid')) : [];
+    $crewed = $runs ? array_map('intval', array_column($db->all('SELECT `c`.`userid` FROM `v4_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `o`.`gang` = ? AND `c`.`live` = 1', [$gid]), 'userid')) : [];
     $whys = ($y['wars'] ? ['war' => MCC_ARMOURY_KIT['war']] : []) + ($crewed ? ['op' => MCC_ARMOURY_KIT['op']] : []);
     $why = implode('', array_map(fn (string $k): string => "<option value='{$k}'>" . ucfirst($whys[$k]) . '</option>', array_keys($whys)));
     $mine = array_column(array_filter($loans, fn (array $l): bool => (int)$l['userid'] === $userid), null, 'kind');

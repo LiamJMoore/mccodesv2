@@ -225,7 +225,7 @@ function armoury_issue(int $gang, int $by, int $to, int $item, string $why): arr
         if ($why === 'war' && $db->value('SELECT 1 FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ? LIMIT 1', [$gang, $gang]) === null) {
             gang_refuse('You are at war with nobody.');
         }
-        if ($why === 'op' && $db->value('SELECT 1 FROM `v4_gang_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `c`.`userid` = ? AND `c`.`live` = 1 AND `o`.`gang` = ?', [$to, $gang]) === null) {
+        if ($why === 'op' && $db->value('SELECT 1 FROM `v4_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `c`.`userid` = ? AND `c`.`live` = 1 AND `o`.`gang` = ?', [$to, $gang]) === null) {
             gang_refuse('They are not in the crew.');
         }
         if ($db->value('SELECT 1 FROM `v4_gang_loans` WHERE `gang` = ? AND `userid` = ? AND `back` = 0 AND `kind` = ? LIMIT 1', [$gang, $to, $i['kind']]) !== null) {

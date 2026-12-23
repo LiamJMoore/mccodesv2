@@ -100,7 +100,7 @@ return [
     KEY `due` (`live`, `at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 // a place in the crew. userid 0 is somebody hired, by name. weak: whoever could be found when a member vanished and nobody could pay
-"CREATE TABLE IF NOT EXISTS `v4_gang_op_crew` (
+"CREATE TABLE IF NOT EXISTS `v4_op_crew` (
     `op` INT UNSIGNED NOT NULL,
     `seat` TINYINT UNSIGNED NOT NULL,
     `userid` INT NOT NULL,
@@ -114,7 +114,7 @@ return [
     PRIMARY KEY (`op`, `seat`),
     UNIQUE KEY `one` (`userid`, `live`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
-"CREATE TABLE IF NOT EXISTS `v4_gang_op_votes` (
+"CREATE TABLE IF NOT EXISTS `v4_op_votes` (
     `op` INT UNSIGNED NOT NULL,
     `beat` TINYINT UNSIGNED NOT NULL,
     `userid` INT NOT NULL,
