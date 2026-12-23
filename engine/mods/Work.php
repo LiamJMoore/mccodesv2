@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Jobs and school. Staff write the careers and courses. Wages and finished courses are settled by the daily timed
+ * Jobs and school. Staff write the jobs and courses; what goes on at work is in Careers.php. Wages and finished courses are settled by the daily timed
  * job (crons/classes/CronOneDay.php), which calls work_pay_wages() and course_finish_due().
  */
 const MCC_JOB_NEEDS = ['jrSTRN' => ['strength', 'strength'], 'jrLABOURN' => ['labour', 'labour'], 'jrIQN' => ['IQ', 'IQ']];
@@ -53,42 +53,50 @@ function job_ladder(int $job): array
     return $db->all('SELECT * FROM `jobranks` WHERE `jrJOB` = ? ORDER BY `jrPAY` DESC, `jrID` DESC', [$job]);
 }
 
-/** Take a job at its first rank. The statement itself checks you are out of work and good enough. */
-function job_join(int $userid, int $job): bool
+/** Take a job. The first rank, or for somebody the firm knows the one below the best they reached there. Returns the rank, or null: not good enough, in work already, or barred. */
+function job_join(int $userid, int $job): ?array
 {
     global $db;
-    return $db->exec('UPDATE `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `jobs` AS `j` ON `j`.`jID` = ? INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `j`.`jFIRST`
-                      SET `u`.`job` = `j`.`jID`, `u`.`jobrank` = `jr`.`jrID`
-                      WHERE `u`.`userid` = ? AND `u`.`job` = 0 AND `s`.`strength` >= `jr`.`jrSTRN` AND `s`.`labour` >= `jr`.`jrLABOURN` AND `s`.`IQ` >= `jr`.`jrIQN`', [$job, $userid]) === 1;
-}
-
-/** Move up to the best-paid rank the player qualifies for. Returns that rank, or null if there is none above theirs. */
-function job_promote(int $userid): ?array
-{
-    global $db;
-    return $db->transaction(function () use ($db, $userid): ?array {
-        $me = $db->row('SELECT `u`.`job`, `u`.`jobrank`, `s`.`strength`, `s`.`labour`, `s`.`IQ`, COALESCE(`jr`.`jrPAY`, -1) AS `pay` FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid`
-                        LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` WHERE `u`.`userid` = ? FOR UPDATE', [$userid]);
-        if ($me === null || (int)$me['job'] === 0) {
-            return null;
+    $got = null;
+    $db->attempt(function () use ($db, $userid, $job, &$got): bool {
+        $got = null;
+        $me = $db->row('SELECT `u`.`job`, `s`.`strength`, `s`.`labour`, `s`.`IQ`, `c`.`barred`, `c`.`barred_till`, COALESCE(`c`.`total`, 0) AS `total`, COALESCE(`k`.`best`, 0) AS `best` FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid`
+                        LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` LEFT JOIN `v4_career_known` AS `k` ON `k`.`userid` = `u`.`userid` AND `k`.`job` = ? WHERE `u`.`userid` = ? FOR UPDATE', [$job, $userid]);
+        $j = $db->row('SELECT * FROM `jobs` WHERE `jID` = ?', [$job]);
+        $rungs = $j === null ? [] : job_ladder($job);
+        if ($me === null || !$rungs || (int)$me['job'] !== 0 || ((int)$me['barred'] === $job && (int)$me['barred_till'] > career_day())) {
+            return false;
         }
-        foreach (job_ladder((int)$me['job']) as $rank) {
-            if ((int)$rank['jrPAY'] > (int)$me['pay'] && job_qualified($rank, $me)) {
-                $db->exec('UPDATE `users` SET `jobrank` = ? WHERE `userid` = ?', [(int)$rank['jrID'], $userid]);
-                return $rank;
-            }
+        $rungs = array_reverse($rungs);
+        $at = career_entry($rungs, (int)$j['jFIRST'], $me, (int)$me['best']);
+        if (!job_qualified($rungs[$at], $me)) {
+            return false;
         }
-        return null;
+        $db->exec('UPDATE `users` SET `job` = ?, `jobrank` = ? WHERE `userid` = ?', [$job, (int)$rungs[$at]['jrID'], $userid]);
+        career_begin($userid, $job, (int)$rungs[$at]['jrID'], career_trade($j, $rungs), career_perk_at($at, count($rungs)), MCC_CAREER_START + min(20, intdiv((int)$me['total'], 2)), 0);
+        $got = $rungs[$at];
+        return true;
     });
+    return $got;
 }
 
 function job_quit(int $userid): bool
 {
     global $db;
-    return $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ? AND `job` > 0', [$userid]) === 1;
+    return $db->attempt(function () use ($db, $userid): bool {
+        $me = career_of($userid, true);
+        if ($me !== null) {
+            career_end($me);
+        }
+        return $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ? AND `job` > 0', [$userid]) === 1;
+    });
 }
 
-/** Pay everybody in work for $days days: the wage (with their job_pay bonus), experience and stats. Returns how many were paid. */
+/**
+ * Pay everybody in work for $days days: the wage (with their job_pay bonus), experience and stats. Whole for people who
+ * have been in lately, less for people who have not (career_share()), and those days cost them standing. Somebody with no
+ * row of their own yet is paid in full. Returns how many were paid.
+ */
 function work_pay_wages(int $days): int
 {
     global $db;
@@ -96,21 +104,40 @@ function work_pay_wages(int $days): int
         return 0;
     }
     return $db->transaction(function () use ($db, $days): int {
-        $groups = [];                      // workers by the size of their bonus, so each size is one statement
-        foreach ($db->all('SELECT `u`.`userid` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` WHERE `u`.`job` > 0 FOR UPDATE') as $w) {
-            $groups[bonus_percent((int)$w['userid'], 'job_pay')][] = (int)$w['userid'];
+        $groups = $gone = [];              // workers by the size of their bonus and their share of the wage, so each pair is one statement
+        $today = career_day();
+        foreach ($db->all('SELECT `u`.`userid`, `c`.`seen`, COALESCE(`c`.`standing`, 0) AS `standing` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+                           LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job` WHERE `u`.`job` > 0 FOR UPDATE') as $w) {
+            $id = (int)$w['userid'];
+            $away = $w['seen'] === null ? 0 : max(0, $today - (int)$w['seen'] - $days + 1);
+            $share = career_share($away, (int)$w['standing']);
+            if ($share > 0) {
+                $groups[bonus_percent($id, 'job_pay') . ':' . $share][] = $id;
+            }
+            if ($away > MCC_CAREER_AWAY[0]) {
+                $gone[] = $id;
+                if ($away - $days <= MCC_CAREER_AWAY[0]) {
+                    event_add($id, "You have not been to work for a while. Your wage is halved until you <a href='job.php'>do a shift</a>.");
+                }
+            }
+        }
+        foreach (array_chunk($gone, 500) as $ids) {
+            $db->run('UPDATE `v4_career` SET `standing` = `standing` - LEAST(`standing`, ?) WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', [2 * $days, ...$ids]);
         }
         $paid = 0;
-        foreach ($groups as $percent => $all) {
+        $pay = 'ROUND((`jr`.`jrPAY` + ROUND(`jr`.`jrPAY` * ? / 100)) * ? / 100) * ?';
+        foreach ($groups as $key => $all) {
+            [$percent, $share] = array_map('intval', explode(':', (string)$key));
+            $worked = $days * min(100, $share) / 100;             // standing pays in money, not in muscle
             foreach (array_chunk($all, 500) as $ids) {
                 $in = implode(', ', array_fill(0, count($ids), '?'));
                 $db->run("INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`)
-                          SELECT `u`.`userid`, 'money', (`jr`.`jrPAY` + ROUND(`jr`.`jrPAY` * ? / 100)) * ?, ?, 'job.php', 'wages' FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
-                          WHERE `jr`.`jrPAY` > 0 AND `u`.`userid` IN ({$in})", [$percent, $days, time(), ...$ids]);
+                          SELECT `u`.`userid`, 'money', {$pay}, ?, 'job.php', 'wages' FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+                          WHERE `jr`.`jrPAY` > 0 AND `u`.`userid` IN ({$in})", [$percent, $share, $days, time(), ...$ids]);
                 $db->run("UPDATE `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
-                          SET `u`.`money` = `u`.`money` + (`jr`.`jrPAY` + ROUND(`jr`.`jrPAY` * ? / 100)) * ?, `u`.`exp` = `u`.`exp` + `jr`.`jrPAY` / 20 * ?,
+                          SET `u`.`money` = `u`.`money` + {$pay}, `u`.`exp` = `u`.`exp` + `jr`.`jrPAY` / 20 * ?,
                           `s`.`strength` = `s`.`strength` + `jr`.`jrSTRG` * ?, `s`.`labour` = `s`.`labour` + `jr`.`jrLABOURG` * ?, `s`.`IQ` = `s`.`IQ` + `jr`.`jrIQG` * ?
-                          WHERE `u`.`userid` IN ({$in})", [$percent, $days, $days, $days, $days, $days, ...$ids]);
+                          WHERE `u`.`userid` IN ({$in})", [$percent, $share, $days, $worked, $worked, $worked, $worked, ...$ids]);
                 $paid += count($ids);
             }
         }

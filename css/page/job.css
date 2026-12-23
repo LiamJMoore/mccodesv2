@@ -1,10 +1,10 @@
 @charset "ISO-8859-1";
-/* The job: a name badge and a ladder, top rung first. */
+/* The job: where you work and for whom, today's shift, a name badge, the way up, and a ladder with the top rung first. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .needs{list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;font-size:14px}
 .needs li{display:flex;align-items:center;gap:6px}.needs .met{color:#8FE0B5}.needs .unmet{color:var(--ink)}.needs em{font-style:normal;color:var(--mute)}
 .openings{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.openings>li{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+.openings>li{display:grid;grid-template-columns:210px minmax(0,1fr) 180px;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
 .openings h4{margin:0 0 4px;font-size:27px}.openings p{margin:0 0 6px}.openings .start{margin-bottom:10px;color:var(--mute)}.start b{color:var(--ink);font-weight:600}
 .offer{text-align:right}.offer>b{display:block;font:900 34px/1 var(--disp);color:var(--acc3)}.offer button{width:100%;margin-top:12px}
 .post{display:flex;flex-wrap:wrap;align-items:center;gap:20px 36px}
@@ -20,10 +20,34 @@
 .ladder .below{opacity:.78}
 .rung{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.rung b{font:900 23px/1.1 var(--disp)}.rung small{font-size:14px}
 .ladder .needs{margin-top:5px}
-.climb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin:20px 0 6px}.climb p{margin:0;color:var(--mute)}
+.climb{margin:30px 0 6px;padding:18px 20px 20px;border-radius:var(--r);background:var(--card2)}.climb h4{margin:0 0 2px;font-size:25px}.climb p{margin:0 0 10px;color:var(--mute)}
+.climb .needs+.needs{margin-top:4px}.climb .ghost{margin-top:14px}.climb p.quiet{margin:10px 0 0}
+/* the place, and the boss on the right of it */
+.work{position:relative;margin:0 0 18px;border-radius:var(--r);overflow:hidden;background:#17171A}
+.work-view{display:block;width:100%;height:300px}
+.boss{position:absolute;right:0;bottom:0;top:0;width:272px;display:flex;flex-direction:column;justify-content:flex-end;padding:16px 18px;background:#111113}
+.boss img{width:132px;height:132px;border-radius:var(--r2);margin:0 0 10px}.boss p{margin:0}.boss b{display:block;font:900 23px/1.1 var(--disp)}.boss small{display:block;margin-top:4px;font-size:14px;line-height:1.4;color:var(--mute)}
+.shop{border-radius:var(--r2);overflow:hidden;align-self:start}.shop .work-view{height:124px}
+/* a shift: what is going on, and three things to do about it */
+.shift{margin:18px 0 28px}.shift>small{color:var(--mute);font-size:14px}
+.page .what{margin:2px 0 16px!important;max-width:34em;font:900 27px/1.15 var(--disp);text-wrap:balance}
+.big{min-width:220px;min-height:50px;font-size:18px}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ways.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ways form{display:flex;margin:0}
+.page .ways .way{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;height:100%;padding:16px;text-align:left;white-space:normal;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card);color:var(--ink);font:400 14px/1.4 var(--body)}
+.page .climb .way{background:var(--card)}.page .ways .way:hover{border-color:var(--acc);background:#1F1F23}
+.way b{flex:1;font:600 17px/1.3 var(--body)}.way>span{color:var(--mute)}
+.page .way .odds{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;color:var(--ink);font:900 20px/1 var(--disp);font-variant-numeric:tabular-nums}
+.odds i,.gauge i{display:block;height:6px;border-radius:3px;background:linear-gradient(var(--acc),var(--acc)) 0/var(--v) 100% no-repeat var(--line2)}
+.stand{flex:1 1 230px;max-width:340px}.stand p{display:flex;justify-content:space-between;margin:0 0 8px}.stand small{display:block;margin-top:9px;color:var(--mute);font-size:14px}
+.gauge{position:relative;display:block}.gauge i{height:10px}.gauge em{position:absolute;top:-3px;width:2px;height:16px;background:var(--ink)}
+.quiet{color:var(--mute)}.warn{color:var(--warn)}
+.rung .perk{color:var(--acc3)}
 .leave{margin-top:18px}.leave summary{padding:9px 0;cursor:pointer;color:var(--mute);font-weight:600}
 @media (max-width:640px){
   .openings>li{grid-template-columns:1fr;gap:14px}.offer{text-align:left}
   .badge{width:100%}
-  .climb button{width:100%}.climb form{width:100%}
+  .climb button{width:100%}.shop .work-view{height:110px}
+  .work-view{height:150px}.boss{position:static;width:auto;display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;padding:14px}.boss img{width:84px;height:84px;margin:0}
+  .ways,.ways.two{grid-template-columns:1fr}.page .what{font-size:24px}.big{width:100%}.climb{padding:16px}
 }
