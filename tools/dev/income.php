@@ -22,7 +22,7 @@ const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [220
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 700, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. */
-const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'Night work' => 4.1];
+const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'Night work' => 4.1, 'Landmarks' => 4.7];
 /** The day on which tools/dev/economy.php has a steady player reach each level. What shares bring depends on what has been put by, so on time. */
 const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 154, 50 => 218, 75 => 389, 100 => 577];
 /** One share of each of the twenty companies, at the prices the board was put up with (engine/schema/). */
@@ -34,7 +34,7 @@ const ONE_OF_EACH = 8595;
  */
 const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
 /** The first level at which there is any of it. */
-const FROM_LEVEL = ['Breaking in' => 12];
+const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {

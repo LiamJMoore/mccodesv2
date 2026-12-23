@@ -188,9 +188,17 @@ def lamp():
     return r(0, 0, 240, 40, "#2A2135") + r(0, 35, 240, 5, "#15111B") + both(post)
 
 
+def postmarks():
+    o = r(0, 0, 240, 40, "#3A2C1E") + "".join(r(x, (x * 11) % 37, 17, 1, "#5C4730") for x in range(0, 240, 9))
+    for x, y, q, f in ((15, 14, 17, "#D98A5C"), (47, 29, 15, "#7FB4C4"), (225, 27, 17, "#C9A0D8"), (194, 11, 14, "#8FC48E"), (72, 5, 11, "#E3C27A")):
+        o += c(x, y, q, "none", f"stroke='{f}' stroke-width='2.200'") + c(x, y, q * .64, "none", f"stroke='{f}' stroke-width='1.300'") + p(f"M{x-q*.4:g} {y}h{q*.8:g}M{x} {y-q*.4:g}v{q*.8:g}", s=f, w=2)
+    return o + "".join(p(f"M150 {y}q7-5 14 0t14 0 14 0 14 0", s="#C9B28C", w=1.300, more="opacity='.55'") for y in (22, 28, 34))
+
+
 PLATES = {
     "bricks": bricks, "ring": ring, "iron": iron, "quay": quay, "rails": rails, "flag": flag, "vault": vault, "wanted": wanted, "sights": sights, "proof": proof,
     "cards": cards, "dug": dug, "file": file, "rooftops": rooftops, "gilt": gilt, "crown": crown, "rain": rain, "neon": neon, "marble": marble, "velvet": velvet, "aurora": aurora, "lamp": lamp,
+    "postmarks": postmarks,
 }
 os.makedirs(OUT, exist_ok=True)
 for k, f in PLATES.items():

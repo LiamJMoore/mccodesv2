@@ -73,6 +73,8 @@ const MCC_ACHIEVEMENTS = [
     'cases_1' => ['name' => 'Elementary', 'stat' => 'cases', 'target' => 1, 'money' => 2000, 'crystals' => 2, 'page' => 'cases.php'],
     'cases_30' => ['name' => 'Nobody Lies to You', 'stat' => 'cases', 'target' => 30, 'money' => 100000, 'crystals' => 25, 'page' => 'cases.php'],
     'votes_1' => ['name' => 'Upstanding Citizen', 'stat' => 'votes_cast', 'target' => 1, 'money' => 1000, 'crystals' => 1, 'page' => 'cityhall.php'],
+    'landmarks_3' => ['name' => 'Seen the Sights', 'stat' => 'landmarks', 'target' => 3, 'money' => 2500, 'crystals' => 2, 'page' => 'landmark.php'],
+    'landmarks_14' => ['name' => 'End of the Line', 'stat' => 'landmarks', 'target' => 14, 'money' => 100000, 'crystals' => 25, 'page' => 'landmark.php'],
     'votes_10' => ['name' => 'Kingmaker', 'stat' => 'votes_cast', 'target' => 10, 'money' => 25000, 'crystals' => 10, 'page' => 'cityhall.php'],
 ];
 
@@ -106,6 +108,7 @@ function achievement_goal(array $a): string
         'relics' => "Bring up {$n} relics",
         'cases' => $a['target'] === 1 ? 'Crack a case' : "Crack {$n} cases",
         'votes_cast' => $a['target'] === 1 ? 'Vote in an election' : "Vote in {$n} elections",
+        'landmarks' => "Use the landmarks of {$n} cities",
         default => MCC_PROGRESS[$a['stat']] . ": {$n}",
     };
 }
