@@ -415,11 +415,13 @@ function resident_race_most(int $level): int
     return 150 + 40 * $level;
 }
 
-/** Answer a challenge to race: yes if the stake is small and it is the first from that player today, or else no. */
+/** Answer a challenge to race: yes if the stake is small and it is the first from that player today, or else no. One put up for anybody is theirs to take once it has stood for an hour. */
 function resident_duels(int $id, array $u): bool
 {
     global $db;
     $d = $db->row("SELECT `d`.*, `u`.`level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = ? AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 1", [$id]);
+    $d ??= $db->row("SELECT `d`.*, `u`.`level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`expires` BETWEEN ? AND ? AND `d`.`stake` <= 150 + 40 * `u`.`level` ORDER BY `d`.`id` LIMIT 1",
+        [time() + 60, time() + (MCC_MOTORS_DUEL_HOURS - 1) * 3600]);
     if ($d === null) {
         return false;
     }
@@ -432,6 +434,8 @@ function resident_duels(int $id, array $u): bool
     if ($yes && is_array($did = motors_accept($id, (int)$d['id'], (int)$car['id'], array_rand(MCC_MOTORS_PLANS)))) {
         resident_book('races', $did['winner'] === (int)$d['from_user'] ? (int)$d['stake'] : 0);
         resident_bond($id, (int)$d['from_user'], 1, 'raced');
+    } elseif ((int)$d['to_user'] === 0) {
+        return false;                                        // it was not put to them in particular
     } else {
         motors_decline($id, (int)$d['id']);
     }

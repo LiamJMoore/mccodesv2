@@ -454,7 +454,7 @@ replay_offer('race', [
         }
         $rows = $run['rows'];
         usort($rows, fn (array $a, array $b): int => $b[4] <=> $a[4]);
-        return ['people' => array_map(fn (array $d): array => $d[4] ? ['u' => $userid] : ['name' => $d[0]], $rows), 'where' => $course['name'], 'at' => (int)$r['at'], 'data' => replay_race_data($course, $rows, (bool)$course['rain']), 'titles' => replay_race_titles($course, $rows)];
+        return ['people' => array_map(fn (array $d): array => $d[4] ? ['u' => $userid] : (($d[6] ?? 0) > 0 ? ['u' => (int)$d[6]] : ['name' => $d[0]]), $rows), 'where' => $course['name'], 'at' => (int)$r['at'], 'data' => replay_race_data($course, $rows, (bool)$course['rain']), 'titles' => replay_race_titles($course, $rows)];
     },
     'recent' => function (int $userid): array {
         global $db;

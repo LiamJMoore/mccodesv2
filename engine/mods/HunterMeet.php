@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   near     you are at their table, and may talk, send in a name they trust, close every way out, or take hold of them.
  *            The right thing to say and the right name are in the leads. Knowing them all but settles it; not knowing
  *            is a poor bet. The other two are for people who have not done the reading, and rest on stats.
- *   run      they are off, and you are behind: the chase from engine/mods/Chase.php turned round. Same odds, same car,
+ *   run      they are off, and you are behind: the chase from engine/mods/Chase.php turned round. Same odds, same car, same dents,
  *   brawl    or they stand and swing. The turnings for both are in engine/streets/pursuit.php.
  *   theirs   it is over, and it is up to you what becomes of them.
  *
@@ -72,7 +72,7 @@ function meet_face(int $userid, int $id, int $n, int $who): array|string
 /** They are off, or they have put their fists up. */
 function meet_off(array &$h, int $userid, string $how, int $gap): void
 {
-    $ride = $how === 'run' ? chase_ride($userid) : '';
+    $in = $how === 'run' ? chase_wheels($userid) : ['ride' => '', 'car' => 0];
     $turns = ['car' => [], 'foot' => [], 'brawl' => []];
     foreach (meet_turns() as $id => $t) {
         $turns[$t['mode']][] = $id;
@@ -84,7 +84,7 @@ function meet_off(array &$h, int $userid, string $how, int $gap): void
         }
         $turns[$mode] = $ids;
     }
-    $h['play']['met'] = ['step' => $how, 'gap' => $gap, 'ride' => $ride, 'turns' => $turns, 'turn' => 0, 'last' => null] + $h['play']['met'];
+    $h['play']['met'] = ['step' => $how, 'gap' => $gap, 'ride' => $in['ride'], 'car' => $in['car'], 'dents' => 0, 'turns' => $turns, 'turn' => 0, 'last' => null] + $h['play']['met'];
 }
 
 /** The turnings, as chase_turns() reads its own: 'gain' closer if it works, 'loss' further if not. */
@@ -95,7 +95,7 @@ function meet_turns(): array
         foreach ($out as $id => $t) {
             foreach ($t['ways'] as $k => $w) {
                 [$gain, $loss] = array_map('intval', explode(' ', $w['f2']));
-                $out[$id]['ways'][$k] += ['gain' => $gain, 'loss' => -$loss, 'foot' => str_contains($w['f3'], 'foot')];
+                $out[$id]['ways'][$k] += ['gain' => $gain, 'loss' => -$loss, 'foot' => str_contains($w['f3'], 'foot'), 'car' => chase_asks($w['f3'])];
             }
         }
         return $out;
@@ -108,11 +108,17 @@ function meet_here(array $m): array
     return ['id' => $id] + (meet_turns()[$id] ?? array_values(meet_turns())[0]);
 }
 
-/** Odds on a way, for street_ways(). A legend is as hard to hold as three levels of heat are to lose. */
-function meet_odds(array $h, array $way, array $me, string $partner): array
+/** The car this one is being run down in, as chase_car() has it, or null. */
+function meet_car(array $m, int $userid, bool $lock = false): ?array
+{
+    return $m['step'] !== 'run' || $m['ride'] === '' ? null : chase_car((int)($m['car'] ?? 0), $userid, $lock);
+}
+
+/** Odds on a way, for street_ways(). A legend is as hard to hold as three levels of heat are to lose. $car: meet_car(). */
+function meet_odds(array $h, array $way, array $me, string $partner, ?array $car = null): array
 {
     $m = $h['play']['met'];
-    $o = chase_odds(['heat' => 2 + ['evening' => 0, 'nights' => 1, 'legend' => 3][$h['kind']], 'ride' => $m['ride'], 'city' => $m['step'] === 'brawl' ? 0 : (int)$h['data']['stops'][$h['play']['known']]['city'], 'userid' => $h['userid']], $way, $me);
+    $o = chase_odds(['heat' => 2 + ['evening' => 0, 'nights' => 1, 'legend' => 3][$h['kind']], 'ride' => $m['ride'], 'city' => $m['step'] === 'brawl' ? 0 : (int)$h['data']['stops'][$h['play']['known']]['city'], 'userid' => $h['userid'], 'wheels' => $car], $way, $me);
     $o['chance'] = min(94, max(8, $o['chance'] - MCC_MEET_HARD) + ($partner === ($m['step'] === 'brawl' ? 'bram' : 'wren') ? MCC_MEET_PARTNER : 0));
     return $o;
 }
@@ -176,7 +182,11 @@ function meet_way(int $userid, int $id, int $n, string $step, string $key): arra
         if ($way === null) {
             return 'There is no such way.';
         }
-        $ok = random_int(1, 100) <= meet_odds($h, $way, $me, $hr['partner'])['chance'];
+        $car = meet_car($m, $userid, true);
+        $ok = random_int(1, 100) <= meet_odds($h, $way, $me, $hr['partner'], $car)['chance'];
+        if ($car !== null) {
+            $m['dents'] = ($m['dents'] ?? 0) + chase_dent($car, $way, $ok);
+        }
         $m['turn']++;
         $m['gap'] = max($m['turn'] < MCC_MEET_STEPS[0] ? 1 : 0, min(MCC_MEET_CLOSE, $m['gap'] + ($ok ? $way['gain'] : -$way['loss'])));
         $m['last'] = [$t['id'], $key, $ok ? 1 : 0];

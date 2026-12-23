@@ -282,7 +282,7 @@ function street_weather(string $weather, int $wide): string
  */
 function street_scene(string $says, array $opt): string
 {
-    $opt += ['city' => 0, 'face' => '', 'weather' => '', 'district' => 'downtown', 'phase' => art_phase(), 'seed' => 1, 'figure' => '', 'gap' => null, 'ride' => '', 'set' => ''];
+    $opt += ['city' => 0, 'face' => '', 'weather' => '', 'district' => 'downtown', 'phase' => art_phase(), 'seed' => 1, 'figure' => '', 'gap' => null, 'ride' => '', 'set' => '', 'car' => null];
     $sky = art_sky($opt['phase'], $opt['weather']);
     $road = MCC_STREET_ROAD;
     $W = MCC_STREET_W;
@@ -319,10 +319,10 @@ function street_scene(string $says, array $opt): string
         $o .= "<g class='law' transform='translate({$law} 298)'><g class='bob'>" . ($opt['ride'] === ''
             ? "<g transform='translate(-22 -6) skewX(-9)'>" . street_person('#24364F', 'helmet') . "</g><g transform='translate(22 2) skewX(-9)'>" . street_person('#24364F', 'helmet') . '</g>'
             : "<path d='M-72-20q2-14 16-16l18-20h48l18 20h26q12 2 13 18v9H-72z' fill='#1C2A40'/><path d='M-30-52h18v15h-31zM-7-52h15l12 15H-7z' fill='#9DB4BC'/><path d='M-44-30h84v5h-84z' fill='#C9CDD2'/><path class='beacon' d='M-10-68h16v11h-16z' fill='#E0533D'/><circle cx='-42' cy='-8' r='12' fill='#0C0C0E'/><circle cx='-42' cy='-8' r='5' fill='#8A857B'/><circle cx='40' cy='-8' r='12' fill='#0C0C0E'/><circle cx='40' cy='-8' r='5' fill='#8A857B'/><path d='M66-28L150-44v36z' fill='#FFE9A8' opacity='.3'/>") . '</g></g>';
-        $o .= "<g class='you' transform='translate({$you} 298)'><g class='bob'>" . match ($opt['ride']) {
+        $o .= "<g class='you' transform='translate({$you} 298)'><g class='bob'>" . ($opt['car'] !== null && $opt['ride'] === 'car' ? street_motor($opt['car']) : match ($opt['ride']) {
             '' => "<g transform='skewX(-12)'>" . street_person('#C39A56') . '</g>',
             'bike' => "<g transform='translate(-4 -14) skewX(-14) scale(.86)'>" . street_person('#C39A56') . "</g><path d='M-34-24h50l12-16 5 3-14 28h-50z' fill='#7A3A2E'/><circle cx='-30' cy='-10' r='13' fill='none' stroke='#0C0C0E' stroke-width='6'/><circle cx='34' cy='-10' r='13' fill='none' stroke='#0C0C0E' stroke-width='6'/>",
-            default => "<g transform='translate(-2 -28) scale(.62)'>" . street_person('#C39A56') . "</g><path d='M-72-20q2-14 16-16h96q26 0 28 18v9H-72z' fill='" . ($opt['ride'] === 'sports' ? '#B23A2E' : '#8A6A2E') . "'/><path d='M14-36l12-18 4 2-8 16z' fill='#9DB4BC'/><circle cx='-42' cy='-8' r='12' fill='#0C0C0E'/><circle cx='-42' cy='-8' r='5' fill='#C9CDD2'/><circle cx='40' cy='-8' r='12' fill='#0C0C0E'/><circle cx='40' cy='-8' r='5' fill='#C9CDD2'/>" } . '</g></g>';
+            default => "<g transform='translate(-2 -28) scale(.62)'>" . street_person('#C39A56') . "</g><path d='M-72-20q2-14 16-16h96q26 0 28 18v9H-72z' fill='" . ($opt['ride'] === 'sports' ? '#B23A2E' : '#8A6A2E') . "'/><path d='M14-36l12-18 4 2-8 16z' fill='#9DB4BC'/><circle cx='-42' cy='-8' r='12' fill='#0C0C0E'/><circle cx='-42' cy='-8' r='5' fill='#C9CDD2'/><circle cx='40' cy='-8' r='12' fill='#0C0C0E'/><circle cx='40' cy='-8' r='5' fill='#C9CDD2'/>" }) . '</g></g>';
     } else {
         $o .= $opt['figure'] !== '' && $opt['figure'] !== 'nobody' ? "<g transform='translate(548 " . (in_array($opt['figure'], ['door', 'window'], true) ? $road : 290) . ")'><g class='them'>" . street_face($opt['city'], $opt['face'], $opt['figure']) . '</g></g>' : '';
         $o .= "<g transform='translate(418 292)'><g class='you" . (empty($opt['walk']) ? '' : ' walking') . "'>" . street_person('#C39A56') . '</g></g>';
@@ -331,7 +331,13 @@ function street_scene(string $says, array $opt): string
     return "<svg class='street p-{$opt['phase']}' viewBox='0 0 {$W} 320' preserveAspectRatio='xMidYMax slice' role='img' aria-label='" . e($says) . "'>{$o}</svg>";
 }
 
-/** What there is to do about it: one button for each way, with its odds. $odds is given a way and returns ['chance', 'cost', 'why']. */
+/** A car out of somebody's lock-up, as it is, with its wheels on the line a street's traffic runs on. */
+function street_motor(array $car): string
+{
+    return str_replace("<svg class='car'", "<svg class='car' x='-104' y='-74' width='200' height='79.3'", motors_car_svg($car));
+}
+
+/** What there is to do about it: one button for each way, with its odds. $odds is given a way and returns ['chance', 'cost', 'why'], and 'also' if there is more to say (HTML). */
 function street_ways(array $ways, callable $odds): string
 {
     $out = '';
@@ -340,7 +346,7 @@ function street_ways(array $ways, callable $odds): string
         $sure = $w['odds'] >= 100;
         $stat = ['IQ' => 'IQ', '' => 'luck'][$w['stat']] ?? $w['stat'];
         $under = $o['why'] !== '' ? "<small class='shut'>" . e($o['why']) . '</small>'
-            : "<small>" . implode(', ', array_filter([$sure ? '' : "on your {$stat}", $o['cost'] > 0 ? 'costs ' . money_formatter($o['cost']) : '', !$sure || $o['cost'] > 0 ? '' : 'nothing to it'])) . '</small>';
+            : "<small>" . implode(', ', array_filter([$sure ? '' : "on your {$stat}", $o['cost'] > 0 ? 'costs ' . money_formatter($o['cost']) : '', !$sure || $o['cost'] > 0 ? '' : 'nothing to it', $o['also'] ?? ''])) . '</small>';
         $out .= "<button name='way' value='{$k}'" . ($o['why'] !== '' ? ' disabled' : '') . "><span><b>" . e($w['label']) . "</b>{$under}</span><em>" . ($sure ? 'Sure' : "{$o['chance']}%") . "<i style='--v:{$o['chance']}%'></i></em></button>";
     }
     return $out;
