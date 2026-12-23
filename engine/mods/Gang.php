@@ -412,7 +412,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
     }, $who > 0 ? [$who] : []);
 }
 
-/** Take somebody out of the gang, out of the vice-president's chair or the rank they held, and out of the operation that is on, and take back what the armoury lent them. What they owe goes with them. */
+/** Take somebody out of the gang, out of the vice-president's chair or the rank they held, and out of the operation that is on, take their name off a night that is coming, and take back what the armoury lent them. What they owe goes with them. */
 function gang_remove(array $g, int $who): void
 {
     global $db;
@@ -422,6 +422,7 @@ function gang_remove(array $g, int $who): void
     $db->exec('DELETE FROM `v4_gang_posts` WHERE `userid` = ?', [$who]);
     $db->run('INSERT INTO `v4_gang_left` (`userid`, `gang`, `at`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)', [$who, (int)$g['gangID'], time()]);
     syn_gone($g, $who);
+    siege_gone($who);
     debt_gone((int)$g['gangID'], $who);
     armoury_sweep((int)$g['gangID']);
 }

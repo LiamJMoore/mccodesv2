@@ -57,7 +57,8 @@ $leads = siege_leads($g, $id);
 if ($row !== null) {
     $ground = siege_ground((int)$row['precinct']);
     $men = siege_men((int)$row['id']);
-    $mine = isset($men[$id]) ? $men[$id]['side'] : siege_may_join($row, $mygang);
+    // a plan is for whoever could stand in it now; once it has begun, for whoever is standing in it
+    $mine = isset($men[$id]) && $row['state'] !== 'called' ? $men[$id]['side'] : siege_may_join($row, $mygang);
     $s = $row['night'] !== '' ? json_decode((string)$row['night'], true) : null;
     $marks = siege_marks((int)$row['precinct']);
     $at = isset($ground['places'][$at]) ? $at : (($s['men'][$id]['post'] ?? '') ?: (($men[$id]['post'] ?? '') ?: ($mine !== '' ? siege_plan_of($row, $mine)['ground'][0] ?? '' : '')));
@@ -87,7 +88,8 @@ if ($row !== null) {
     if ($mine !== '' && in_array($row['state'], ['called', 'on'], true)) {
         echo siege_mine($v);
     } elseif ($row['state'] === 'called') {
-        echo "<p class='quiet'>Not your quarrel. What either side is up to is their own business until it begins; you can come and watch when it does.</p>";
+        echo "<p class='quiet'>Not your quarrel. What either side is up to is their own business until it begins; you can come and watch when it does.</p>"
+            . (isset($men[$id]) && (int)$row['starts'] - 3600 > time() ? siege_form('leave', "<button class='ghost'>Take my name off</button>", ['night' => (int)$row['id']]) : '');       // an ally whose treaty has ended
     }
     echo '</div></div>';
     if ($row['state'] === 'called' && $mine !== '') {
@@ -147,7 +149,7 @@ if ($g === null) {
     } else {
         $foes['0'] = $held['mob']['name'] . ', whose streets they are';
     }
-    foreach ($db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, COUNT(*) AS `n` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND (`u`.`user_level` = 0 OR (`u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`signedup` < ?)) GROUP BY `g`.`gangID`, `g`.`gangNAME` HAVING COUNT(*) >= ? ORDER BY MAX(`g`.`gangRESPECT`) DESC, `g`.`gangID` LIMIT 60', [$mygang, MCC_SIEGE_GROWN, time() - MCC_SIEGE_AWAY, time() - MCC_SIEGE_DAYS * 86400, MCC_SIEGE_ABLE]) as $x) {
+    foreach ($held['gang'] > 0 ? [] : $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, COUNT(*) AS `n` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND (`u`.`user_level` = 0 OR (`u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`signedup` < ?)) GROUP BY `g`.`gangID`, `g`.`gangNAME` HAVING COUNT(*) >= ? ORDER BY MAX(`g`.`gangRESPECT`) DESC, `g`.`gangID` LIMIT 60', [$mygang, MCC_SIEGE_GROWN, time() - MCC_SIEGE_AWAY, time() - MCC_SIEGE_DAYS * 86400, MCC_SIEGE_ABLE]) as $x) {
         $foes[(string)$x['gangID']] ??= gang_plain($x['gangNAME']) . ", {$x['n']} who could turn out";
     }
     $hours = [];
