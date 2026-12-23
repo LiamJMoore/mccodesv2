@@ -119,7 +119,9 @@ with Server(port) as srv:
     check(p1.get("/art.php?k=city&id=1&p=day&x=%3Cscript%3E&v=3") == p1.get("/art.php?k=city&id=1&p=day&v=2"), "an unknown weather draws a plain one")
 
     # ---- the sums
-    r = ask("$now=time();$w=true;$e=weather_eye(0);foreach(range(1,3) as $h){$f=weather_forecast(1,$now+$h*3600-1800,$e,$now);$w=$w&&$f['sure']===100&&$f['key']===weather_at(1,$now+$h*3600-1800)['key'];}"
+    # a sure hour is right, but for rare weather still to come: an eye with no warning of it is told the ordinary sky, as the page says
+    r = ask("$w=true;$e=weather_eye(0);foreach(range(0,399) as $q){$now=time()+$q*3600;foreach(range(1,3) as $h){$t=$now+$h*3600-1800;$f=weather_forecast(1,$t,$e,$now);$a=weather_at(1,$t);"
+            "$k=$a['rare']!==null&&$a['rare']['from']>$now?weather_sky(1,intdiv($t,3600))[0]:$a['key'];$w=$w&&$f['sure']===100&&$f['key']===$k;}}"
             "$n=$ok=0;foreach(range(0,199) as $d){$t=$now+$d*86400;foreach([10,20,30] as $a){$f=weather_forecast(2,$t+$a*3600,$e,$t);if($f['sure']<100){$n++;$ok+=$f['key']===weather_sky(2,intdiv($t+$a*3600,3600))[0];}}}echo $w?'true':'false',' ',(int)(100*$ok/$n);")
     check(re.fullmatch(r"true (4[5-9]|5\d|6[0-5])", r) is not None, "certain hours are certain, and a 55% guess is right about that often", r)
     r = ask("$k=[];foreach(range(0,300) as $n){$x=weather_rare_of(12000+$n);$k[]=$x['key'];}$same=0;foreach($k as $i=>$v)$same+=$i>0&&$k[$i-1]===$v;echo count(array_unique($k)),' ',$same;")
