@@ -10,8 +10,15 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 
-/** The will bar of the shed everybody starts in. */
+/** The will bar of the room everybody starts in. */
 const MCC_SHED_WILL = 100;
+
+/** What the room everybody starts in is called. */
+function estate_first(): string
+{
+    global $db;
+    return (string) $db->value('SELECT `hNAME` FROM `houses` WHERE `hWILL` <= ? ORDER BY `hWILL` LIMIT 1', [MCC_SHED_WILL], 'the room you started in');
+}
 
 /** Buy a house and move in. Returns the outcome to show. */
 function estate_buy(int $userid, int $house): string
@@ -86,7 +93,7 @@ function estate_sell(int $userid): string
     {
         return play_outcome('info', 'Too late', 'You have already sold that house.');
     }
-    return play_outcome('win', 'You sold your ' . e($mp['hNAME']), 'You are back in the shed.', ['money' => $price]);
+    return play_outcome('win', 'You sold your ' . e($mp['hNAME']), 'You are back in ' . e(estate_first()) . '.', ['money' => $price]);
 }
 
 $guest = marriage_is_guest($userid);
@@ -116,8 +123,8 @@ foreach ($houses as $n => $r)
     }
 }
 $token = request_csrf_code('estate');
-echo '<h3>Estate agent</h3>' . estate_tabs('estate.php') . "<p class='lede'>A better address holds more will, and will is what you train on. It has more rooms to fit out, too, and a deeper cellar.</p>{$said}
-<section class='home'>" . estate_picture((string) ($home['hNAME'] ?? 'Shed'), $rank, [], art_phase()) . "<div><p>You live in</p><h4>" . e($home['hNAME'] ?? 'Shed') . '</h4><p>Will bar ' . number_format($me['maxwill']) . '.</p>';
+echo '<h3>Estate agent</h3>' . estate_tabs('estate.php') . "<p class='lede'>A better address holds more will, and will is what you train on. It has more rooms to fit out, too, and a deeper cellar. Moving in uses up the will you have, so train before you buy.</p>{$said}
+<section class='home'>" . estate_picture((string) ($home['hNAME'] ?? ($houses[0]['hNAME'] ?? 'Shed')), $rank, [], art_phase()) . "<div><p>You live in</p><h4>" . e($home['hNAME'] ?? 'No fixed address') . '</h4><p>Will bar ' . number_format($me['maxwill']) . '.</p>';
 if ($guest)
 {
     echo "<p>You are living at your spouse's house. <a href='marriage.php'>Move back to your own place</a> before buying or selling.</p>";
@@ -128,7 +135,7 @@ elseif ($lease !== null)
 }
 elseif ($home !== null && $me['maxwill'] > MCC_SHED_WILL)
 {
-    echo play_form('estate.php?sellhouse', 'estate', "<button class='ghost'>Sell it for " . money_formatter($home['hPRICE']) . '</button>', [], '', $token) . "<p class='quiet'>You go back to the shed and lose the will you have saved.</p>";
+    echo play_form('estate.php?sellhouse', 'estate', "<button class='ghost'>Sell it for " . money_formatter($home['hPRICE']) . '</button>', [], '', $token) . "<p class='quiet'>You go back to " . e((string) ($houses[0]['hNAME'] ?? 'the room you started in')) . " and lose the will you have saved.</p>";
 }
 echo "</div></section><p class='es-more'>Not enough for the one you want? <a href='deeds.php?at=board'>Rent a house</a>, or ask <a href='deeds.php?at=bank'>what the bank will lend</a>.</p>";
 $up = array_filter($houses, fn ($r) => $r['hWILL'] > $me['maxwill']);

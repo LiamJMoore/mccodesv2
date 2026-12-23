@@ -67,6 +67,7 @@ auction stall estate monorail vehicles lottery slotsmachine roulette lucky daily
 def explore(s, other):
     print("The map")
     sql("UPDATE users SET location = 1, energy = 12, brave = 5, gang = 0, jail = 0, hospital = 0")
+    sql("UPDATE users SET signedup = signedup - 40 * 86400 WHERE userid = 2")      # the first days have a shorter page: tests/v4/first.py
     _, _, body = s.get("/explore.php")
     part = main_part(body)
     city, rest = part.split("<div class='all-places'>")

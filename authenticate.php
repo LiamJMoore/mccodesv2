@@ -54,14 +54,7 @@ if (password_needs_upgrade($stored))
 {
     $db->run('UPDATE `users` SET `userpass` = ? WHERE `userid` = ?', [encode_password($password), $mem['userid']]);
 }
-session_regenerate_id(true);
-$_SESSION['loggedin'] = 1;
-$_SESSION['userid'] = $mem['userid'];
-$db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [$ip, (int) $_SERVER['REQUEST_TIME'], $mem['userid']]);
-if ($set['validate_period'] == 'login' && $set['validate_on'])
-{
-    $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$mem['userid']]);
-}
+auth_sign_in((int) $mem['userid']);
 // Relative, so it follows whatever scheme the game is served on (a
 // hard-coded https:// broke logins on plain-http installs).
 header('Location: loggedin.php');

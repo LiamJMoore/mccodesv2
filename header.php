@@ -163,7 +163,7 @@ OUT;
         if ($ir['jail']) {
             echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
         }
-        echo heat_call((int)$ir['userid']) . fight_notice($this->fight);
+        echo guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo patron_notice();
         echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash();
     }

@@ -8,20 +8,20 @@ declare(strict_types=1);
  */
 
 $housequery = 1;
-global $db, $ir, $userid, $h, $set, $lv, $cm, $fm;
+global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
 if (file_exists(__DIR__ . '/installer.php') && check_access('administrator'))
 {
     echo play_outcome('lose', 'installer.php is still on the server', 'Anybody who finds it can wipe the game. Delete the file now.');
 }
-$rows = '';
-$total = 0;
-foreach (['strength' => 'Strength', 'agility' => 'Agility', 'guard' => 'Guard', 'labour' => 'Labour', 'IQ' => 'IQ'] as $stat => $name)
+// somebody who came in today has nothing to come back to: straight home, where the first hour starts
+if ((int) $ir['level'] <= MCC_GUIDE_BEGIN && (int) $ir['signedup'] > time() - 86400 && !headers_sent())
 {
-    $rows .= "<tr><th scope='row'>{$name}</th><td>" . number_format($ir[$stat]) . '</td><td>' . number_format(get_rank($ir[$stat], $stat)) . '</td></tr>';
-    $total += $ir[$stat];
+    header('Location: index.php');
+    exit;
 }
-$rows .= "<tr class='all'><th scope='row'>All five</th><td>" . number_format($total) . '</td><td>' . number_format(get_rank($total, 'strength+agility+guard+labour+IQ')) . '</td></tr>';
+$seen = (int) $ir['laston'];                       // still what it was before this page
+$away = $seen > 0 ? time() - $seen : 0;
 $held = '';
 if ($ir['hospital'] > 0)
 {
@@ -35,24 +35,54 @@ $waiting = array_filter([
     $ir['new_events'] > 0 ? "<a href='events.php'>" . number_format($ir['new_events']) . ($ir['new_events'] == 1 ? ' event' : ' events') . '</a>' : '',
     $ir['new_mail'] > 0 ? "<a href='mailbox.php'>" . number_format($ir['new_mail']) . ($ir['new_mail'] == 1 ? ' letter' : ' letters') . '</a>' : '',
 ]);
+$when = match (true)
+{
+    $away < 3600 => 'You were here a moment ago.',
+    $away < 86400 => 'You were last here ' . intdiv($away, 3600) . ($away < 7200 ? ' hour ago.' : ' hours ago.'),
+    default => 'You have been away ' . kin_span($away) . '.',
+};
 echo "<h3>Back again, " . e($ir['username']) . "</h3>
-<p class='lede'>You were last seen {$lv}." . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ' It has been quiet since.') . "</p>
-{$held}
-<div class='back'>
-<section>
-<dl class='facts'>
-<div><dt>Money</dt><dd>{$fm}</dd></div>
-<div><dt>Gold</dt><dd>{$cm}</dd></div>
-<div><dt>Level</dt><dd>{$ir['level']}</dd></div>
-<div><dt>Next level</dt><dd>" . (int) ($ir['exp'] / $ir['exp_needed'] * 100) . "%</dd></div>
-<div><dt>Health</dt><dd>{$ir['hp']}/{$ir['maxhp']}</dd></div>
-<div><dt>Days here</dt><dd>" . number_format($ir['daysold']) . "</dd></div>
-</dl>
-<p>Home is " . e($ir['hNAME'] ?? '' ?: 'the street') . ". <a href='index.php'>Go there</a> or <a href='explore.php'>head into the city</a>.</p>
-<h4>The paper says</h4>
-<div class='paper'>" . nl2br((string) $db->value('SELECT `content` FROM `papercontent`', [], 'Nothing in it today.')) . "</div>
-</section>
-<section><h4>Where you stand</h4>
+<p class='lede'>{$when}" . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ($away < 86400 ? ' It has been quiet since.' : ' Everything is where you left it.')) . "</p>
+{$held}";
+// the one thing most worth doing, as the home page sees it; the rest of the list is there
+$todo = home_suggestions($ir);
+$lead = $todo[0] ?? null;
+if ($lead !== null)
+{
+    echo "<section class='first'>" . ui_icon($lead['icon'], 40) . "<div><h4>{$lead['title']}</h4><p>{$lead['text']}</p></div><a class='btn' href='{$lead['href']}'>{$lead['do']}</a></section>";
+}
+echo "<p class='on'><a class='btn ghost' href='index.php'>Home</a> <a class='btn ghost' href='explore.php'>The city</a></p><div class='back'><section>";
+$feed = array_filter(home_events($userid, 6), fn (array $ev): bool => (int) $ev['unread'] === 1);
+if ($feed)
+{
+    echo "<h4>What happened to you</h4><ul class='news'>";
+    foreach ($feed as $ev)
+    {
+        echo '<li><small>' . notify_ago((int) $ev['time']) . "</small><p>{$ev['text']}</p></li>";
+    }
+    echo "</ul><p><a href='events.php'>All events</a></p>";
+}
+if ($away >= 86400)
+{
+    echo "<h4>And in the city</h4><ul class='changes'>";
+    foreach (kin_changes($ir, $seen) as [$icon, $line])
+    {
+        echo '<li>' . ui_icon($icon, 20) . "<span>{$line}</span></li>";
+    }
+    echo '</ul>';
+}
+echo "<h4>The paper says</h4>
+<div class='paper'>" . nl2br((string) $db->value('SELECT `content` FROM `papercontent`', [], 'Nothing in it today.')) . "</div></section>";
+$ranks = home_ranks($ir);
+$rows = '';
+$total = 0;
+foreach (['strength' => 'Strength', 'agility' => 'Agility', 'guard' => 'Guard', 'labour' => 'Labour', 'IQ' => 'IQ'] as $stat => $name)
+{
+    $rows .= "<tr><th scope='row'>{$name}</th><td>" . number_format($ir[$stat]) . '</td><td>' . number_format($ranks[$stat]) . '</td></tr>';
+    $total += $ir[$stat];
+}
+$rows .= "<tr class='all'><th scope='row'>All five</th><td>" . number_format($total) . '</td><td>' . number_format($ranks['total']) . '</td></tr>';
+echo "<section><h4>Where you stand</h4>
 <table class='table'><thead><tr><th>Stat</th><th>You</th><th>Rank</th></tr></thead><tbody>{$rows}</tbody></table></section>
 </div>";
 $h->endpage();

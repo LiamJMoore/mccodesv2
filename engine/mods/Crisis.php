@@ -487,7 +487,7 @@ function crisis_kit(int $userid): array
         COALESCE((SELECT `amount` FROM `v3_progress` WHERE `userid` = `u`.`userid` AND `stat` = 'crimes'), 0) AS `crimes`
         FROM `users` AS `u` WHERE `u`.`userid` = ?", [$userid]);
     return [
-        'fight' => [['armed and armoured', $r['armed'] > 0 && $r['equip_armor'] > 0, 'inventory.php'], ['a gang behind you', $r['gang'] > 0, 'gangs.php']],
+        'fight' => [['armed and armoured', $r['armed'] > 0 && $r['equip_armor'] > 0, 'inventory.php'], ['a gang behind you', $r['gang'] > 0, 'gangcentral.php']],
         'drive' => [['a car in the lock-up', (bool)$r['car'], 'motors.php'], ['a race won', $r['races'] > 0, 'motors.php']],
         'run' => [['wheels of your own', (bool)$r['ride'], 'vehicles.php'], ['nobody looking for you', heat_facts($userid)['level'] < 2, 'heat.php']],
         'build' => [['a trade', $r['job'] > 0, 'job.php'], ['a house, so a ladder', $r['maxwill'] > 100, 'estate.php']],
