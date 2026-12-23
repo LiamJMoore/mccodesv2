@@ -441,6 +441,8 @@ def endings(srv, s):
     check(h["data"]["kind"] == "nights" and len(h["data"]["stops"]) == 4, "three nights: three cities to follow them through")
     # the trail moves by the clock
     s2 = h["data"]["stops"][2]
+    # they came up to twelve hours ago, so they may have gone on already: here they have not, yet
+    sql(f"UPDATE v4_hunts SET data = JSON_SET(data, '$.stops[1].dep', {int(time.time()) + 3600}, '$.stops[2].arr', {int(time.time()) + 7200}) WHERE id = {h['id']}")
     play(h, known=1)
     _, _, body = s.get(f"/hunter.php?c={h['id']}")
     check("they are at the" in body and "Trains out of" not in body, "while they are there, the question is where in the city")
