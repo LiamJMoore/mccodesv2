@@ -501,7 +501,7 @@ def main():
     ini = tempfile.mkdtemp(prefix="mcc-ini-")
     with open(os.path.join(ini, "host.ini"), "w") as out:
         out.write("serialize_precision = 100\nprecision = 17\n")
-    os.environ["PHP_INI_SCAN_DIR"] = ":" + ini
+    os.environ["PHP_INI_SCAN_DIR"] = os.environ.get("PHP_INI_SCAN_DIR", "") + ":" + ini
     with Server(int(os.environ.get("MCC_TEST_PORT", 8834))) as srv:
         sql("UPDATE users SET jail = 0, hospital = 0")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")

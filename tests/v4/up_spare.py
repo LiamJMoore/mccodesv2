@@ -285,9 +285,11 @@ def main():
             f.write("<?php if (is_file(__DIR__ . '/now')) { $GLOBALS['mcc_season_now'] = strtotime(file_get_contents(__DIR__ . '/now')); }")
         with open(os.path.join(d, "clock.ini"), "w") as f:
             f.write(f"auto_prepend_file={d}/clock.php\n")
-        os.environ["PHP_INI_SCAN_DIR"] = ":" + d
+        ini = os.environ.get("PHP_INI_SCAN_DIR")
+        os.environ["PHP_INI_SCAN_DIR"] = (ini or "") + ":" + d
         with Server(port) as srv:
             del os.environ["PHP_INI_SCAN_DIR"]
+            os.environ.update({"PHP_INI_SCAN_DIR": ini} if ini else {})
             login(srv.base, "player1").get("/explore.php")           # the first visit brings the database up to date
             check(num("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND ((table_name = 'v3_daily' AND column_name = 'spares') OR (table_name = 'v3_season' AND column_name = 'done') OR (table_name = 'v4_ladder_wins' AND column_name = 'kept'))") == 3, "the tables are there")
             r = php("foreach ([281, 282, 283] as $n) { foreach (schema_steps()[$n] as $q) { preg_match('/^\\s*(ALTER|CREATE)/', $q) ? $db->change_table($q) : $db->run($q); } } return true;")

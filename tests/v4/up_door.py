@@ -110,7 +110,7 @@ def main():
     os.chmod(box + "/post.sh", 0o755)
     with open(box + "/ini/mail.ini", "w") as f:
         f.write(f'sendmail_path = "{box}/post.sh"\n')
-    os.environ["PHP_INI_SCAN_DIR"] = ":" + box + "/ini"          # nothing this test sends leaves the folder
+    os.environ["PHP_INI_SCAN_DIR"] = os.environ.get("PHP_INI_SCAN_DIR", "") + ":" + box + "/ini"          # nothing this test sends leaves the folder
 
     with Server(int(os.environ.get("MCC_TEST_PORT", 18131))) as srv:
         who = lambda: Session(srv.base)

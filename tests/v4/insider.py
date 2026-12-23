@@ -188,6 +188,7 @@ def big(srv, s):
     page = s.get(PAGE + "?see=big")[2]
     light("looking surprised", s, 2, "?see=big")
     check("in 100</b> that the name is yours" in page and "Leave now" in page, "it says how likely they are to be named")
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) VALUES (2, 'inside_jobs_1', 1)")          # the medal for the first pays too
     was = num("SELECT money FROM users WHERE userid = 2")
     out = together(srv, {"do": "leave", "seq": seq(), "see": "big"}, "?see=big")
     got = num("SELECT money FROM users WHERE userid = 2") - was

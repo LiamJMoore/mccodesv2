@@ -81,7 +81,7 @@ const MCC_OUTFIT_LAST = ['Malloy', 'Bracco', 'Quade', 'Finch', 'Delacroix', 'Vos
 
 function outfit_scale(array $n, int $level): int
 {
-    return $n[0] + $n[1] * pay_level($level, MCC_OUTFIT_LEVEL_CAP);
+    return (int)round($n[0] + $n[1] * pay_level($level, MCC_OUTFIT_LEVEL_CAP));
 }
 
 /** How many people a player of this level can keep. */
