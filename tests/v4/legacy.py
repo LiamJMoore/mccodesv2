@@ -226,7 +226,7 @@ def undoing(a, admin, admin2):
     row = [str(x).split(".")[0] for x in sql("SELECT u.username, u.level, u.maxenergy, u.maxhp, u.job, s.strength, s.guard FROM users u JOIN userstats s USING (userid) WHERE userid = 2")[0]]
     check(row == ["player1", "85", "100", "4000", "1", "5000", "7000"], "the name, level, bars, job and stats are back", row)
     total = money() - was + n("SELECT bankmoney FROM users WHERE userid = 2")
-    check(total == 80000000 - (30000000 - trust), "and the money, less what the trust had paid out, once for two staff at once", total)
+    check(total == 84000000 - (30000000 - trust), "and the money, what was in the vault with it, less what the trust had paid out, once for two staff at once", total)
     check(n("SELECT COUNT(*) FROM v4_skills WHERE userid = 2") == 1 and n("SELECT COUNT(*) FROM v4_family_traits") == 0 and one("SELECT CONCAT(generation, '/', trust) FROM v4_families WHERE userid = 2") == "1/0", "skills back, the trait and the trust gone")
     user(money=1000000, bankmoney=0)
     ready(a)
