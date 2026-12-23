@@ -70,7 +70,7 @@ function order_set(int $gang, int $by, int $who, string $stat, int $target, int 
         gang_log_once($gang, gang_player_link($by, $people[$by]['username']) . " asked {$to} to {$what}" . ($money > 0 ? ', for ' . money_formatter($money) . ($places > 1 ? " each, the first {$places}" : '') : '') . '.');
         $until = time() + $days * 86400;
         $id = $db->insert('v4_gang_orders', ['gang' => $gang, 'by' => $by, 'who' => $who, 'stat' => $stat, 'target' => $target, 'money' => $money, 'places' => $places, 'words' => $words, 'made' => time(), 'until' => $until]);
-        $db->run('INSERT INTO `v4_gang_order_in` (`order`, `userid`, `base`) SELECT ?, `u`.`userid`, COALESCE(`p`.`amount`, 0) FROM `users` AS `u` LEFT JOIN `v3_progress` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`stat` = ? WHERE `u`.`gang` = ? AND `u`.`user_level` > 0' . ($who > 0 ? ' AND `u`.`userid` = ?' : ''),
+        $db->run('INSERT INTO `v4_gang_order_in` (`order`, `gang`, `userid`, `base`) SELECT ?, `u`.`gang`, `u`.`userid`, COALESCE(`p`.`amount`, 0) FROM `users` AS `u` LEFT JOIN `v3_progress` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`stat` = ? WHERE `u`.`gang` = ? AND `u`.`user_level` > 0' . ($who > 0 ? ' AND `u`.`userid` = ?' : ''),
             $who > 0 ? [$id, $stat, $gang, $who] : [$id, $stat, $gang]);
         house_book($until);
         return ['id' => $id, 'what' => $what, 'total' => $total, 'name' => $people[$who]['username'] ?? '', 'by_name' => $people[$by]['username'], 'until' => $until];

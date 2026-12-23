@@ -14,7 +14,7 @@ declare(strict_types=1);
  * MONEY. Sums are percent of table_day(): a day's work of everybody about, MCC_HOUSE_MOST of them at most. All of it moves the vault
  * and nobody's pocket. A cost is never more than a tenth of what is in the vault, and what comes of it is cut down by the same share, so
  * an empty vault buys nothing. A loss is never more than a twentieth. tools/dev/made_sim.php plays a year of it: on average it brings
- * about four tenths of a percent of a day's work a day for each member, whichever way they lean.
+ * about a quarter of a percent of a day's work a day for each member; knowing every answer by heart makes that six tenths.
  */
 const MCC_GTABLE_VOTE = 40 * 3600;          // how long a matter is open
 const MCC_GTABLE_GAP = [40, 84];            // hours from one closing to the next coming up: with the vote, about once every four days
@@ -170,7 +170,7 @@ function table_open(int $gang, string $key = '', int $seed = 0): bool
         // in a house that residents run, theirs is a voice like any other
         foreach ($db->all("SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `username` LIKE '%(resident)' ORDER BY `userid` = ? DESC, `userid` LIMIT 3", [$gang, (int)$g['gangPRESIDENT']]) as $r) {
             $ways = array_keys($book[$key][7]);
-            $db->insert('v4_gang_says', ['matter' => $id, 'userid' => (int)$r['userid'], 'way' => $ways[random_int(0, count($ways) - 1)], 'why' => random_int(0, 2), 'at' => $now]);
+            $db->insert('v4_gang_says', ['matter' => $id, 'gang' => $gang, 'userid' => (int)$r['userid'], 'way' => $ways[random_int(0, count($ways) - 1)], 'why' => random_int(0, 2), 'at' => $now]);
         }
         house_book($until);
         $told = $book[$key][0];
@@ -195,7 +195,7 @@ function table_say(int $gang, int $me, int $id, string $way, int $why): array
         if (!isset($ways[$way], $ways[$way][2][$why])) {
             gang_refuse('Nobody caught that. Say one of the things there are to say.');
         }
-        $db->run('INSERT INTO `v4_gang_says` (`matter`, `userid`, `way`, `why`, `at`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `way` = VALUES(`way`), `why` = VALUES(`why`), `at` = VALUES(`at`)', [$id, $me, $way, $why, time()]);
+        $db->run('INSERT INTO `v4_gang_says` (`matter`, `gang`, `userid`, `way`, `why`, `at`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `way` = VALUES(`way`), `why` = VALUES(`why`), `at` = VALUES(`at`)', [$id, $gang, $me, $way, $why, time()]);
         $left = (int)$db->value('SELECT COUNT(*) FROM `users` AS `u` LEFT JOIN `v4_gang_says` AS `s` ON `s`.`matter` = ? AND `s`.`userid` = `u`.`userid` WHERE `u`.`gang` = ? AND `u`.`user_level` > 0 AND `u`.`laston` > ? AND `s`.`userid` IS NULL', [$id, $gang, time() - MCC_GTABLE_TELL * 86400], 0);
         return ['left' => $left, 'words' => $ways[$way][2][$why], 'seed' => (int)$t['seed']];
     });

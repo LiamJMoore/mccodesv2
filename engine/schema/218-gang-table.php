@@ -21,11 +21,13 @@ return [
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 "CREATE TABLE IF NOT EXISTS `v4_gang_says` (
     `matter` INT UNSIGNED NOT NULL,
+    `gang` INT NOT NULL,
     `userid` INT NOT NULL,
     `way` CHAR(1) NOT NULL,
     `why` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `at` INT UNSIGNED NOT NULL,
-    PRIMARY KEY (`matter`, `userid`)
+    PRIMARY KEY (`matter`, `userid`),
+    KEY `gang` (`gang`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 // what is on its way: 'word' is what came of a decision, 'next' the next chapter. share: how much of what was asked for was really paid, in percent
 "CREATE TABLE IF NOT EXISTS `v4_gang_later` (

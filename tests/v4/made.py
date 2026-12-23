@@ -343,7 +343,7 @@ def the_end(srv):
     do(a, "order_set", "orders", {"who": 0, "stat": "gym", "target": "50", "money": "700", "places": 3, "days": 7, "words": 0})
     check(vault() == v - 2100, "(money is put aside)")
     php(f"$db->transaction(function () use ($db) {{ gang_close($db->row('SELECT * FROM gangs WHERE gangID = {G} FOR UPDATE')); }});")
-    left = [t for t in ("house", "made", "stood", "orders", "slate", "table", "later", "folk", "past", "tally", "frames") if num(f"SELECT COUNT(*) FROM v4_gang_{t} WHERE gang = {G}")]
+    left = [t for t in ("house", "made", "stood", "orders", "order_in", "slate", "table", "says", "later", "folk", "past", "tally", "frames") if num(f"SELECT COUNT(*) FROM v4_gang_{t} WHERE gang = {G}")]
     check(not left and num(f"SELECT COUNT(*) FROM gangs WHERE gangID = {G}") == 0, "a gang that closes takes its house with it", left)
     check(num(f"SELECT money FROM users WHERE userid = {P1}") == MONEY + v, "and what was put aside is shared out with the vault", (num(f"SELECT money FROM users WHERE userid = {P1}"), MONEY, v))
 

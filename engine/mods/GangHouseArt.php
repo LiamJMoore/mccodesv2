@@ -91,7 +91,7 @@ function house_scene(array $h, string $prop, array $seats, string $say): string
         $seat = $seats[$i] ?? null;
         $chairs .= sprintf("<path d='M%.1f %.1fq0 -30 21 -30t21 30v32h-42Z' fill='#241C17' stroke='#4A3A2C' stroke-width='3'/>", $x - 21, $y);
         if ($seat !== null && $seat[1]) {
-            $faces .= sprintf("<circle cx='%.1f' cy='%.1f' r='24' fill='%s'/><image href='%s' x='%.1f' y='%.1f' width='44' height='44' clip-path='inset(0 round 22px)'/>", $x, $y - 14, $mark, art_face_url((int)$seat[0]), $x - 22, $y - 36);
+            $faces .= sprintf("<path d='M%.1f %.1fq2 -24 28 -24t28 24v24h-56Z' fill='%s'/>", $x - 28, $y + 24, ['#2B2A31', '#2A2F33', '#332A26'][$i % 3]) . sprintf("<circle cx='%.1f' cy='%.1f' r='24' fill='%s'/><image href='%s' x='%.1f' y='%.1f' width='44' height='44' clip-path='inset(0 round 22px)'/>", $x, $y - 14, $mark, art_face_url((int)$seat[0]), $x - 22, $y - 36);
         }
     }
     $flag = "<path d='M330 0H390V8H330Z' fill='#2B2622'/>";

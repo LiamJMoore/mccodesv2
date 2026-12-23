@@ -53,7 +53,7 @@ function yh_strip(array $y): string
     if ((int)$h['open'] > 0) {
         $list[] = ['orders', 'target', '<b>' . yg_plural((int)$h['open'], 'order', 'orders') . '</b> with your name on, or everybody&#039;s.', false];
     }
-    $path = ['ask' => 'You have asked to be made, and are waiting for a word.', 'path' => 'You are on your way to being made.', 'call' => '<b>They are waiting for you.</b> Say it.'][(string)$h['m_state']] ?? '';
+    $path = ['ask' => 'You have asked to be made, and are waiting for a word.', 'path' => 'You are on your way to being made.', 'call' => '<b>Everybody has been called in for you.</b> Go and see who has come.'][(string)$h['m_state']] ?? '';
     if ($h['m_state'] === null) {
         $path = 'You are in the gang. You are not yet <b>made</b>. Somebody has to stand up for you.';
     }
@@ -331,7 +331,7 @@ function yh_made(array $y): void
         }
         $bar = made_bar_may($g, $members, $userid, $row);
         echo "<section class='yh-self'>" . ui_icon('key', 34) . "<div><h3>You are in it. You are not made.</h3><p>Anybody can be let in. To be <b>made</b>, somebody has to stand up for you. There are three things to do, and then an evening when everybody stands in one room and you say the words. After that it is on your profile, and your word at the table counts double.</p></div></section><h4>Ask somebody to stand up for you</h4>"
-            . ($list !== '' ? "<ul class='yh-folk'>{$list}</ul>" : '') . ($bar ? yh_says($h, 'bar', $row !== null ? 'They are thinking about it. They have been thinking about it for two days. I will do it.' : 'There is nobody else about to ask, so ask me. I have stood up for worse.', yg_form('made_ask', '<button>Ask ' . $h['barman'] . '</button>', ['who' => 0])) : "<p class='quiet'>If nobody answers in two days, {$h['barman']} will do it.</p>");
+            . ($list !== '' ? "<ul class='yh-folk'>{$list}</ul>" : '') . ($bar ? yh_says($h, 'bar', $row !== null ? 'They are thinking about it. They have been thinking about it for two days. I will do it.' : ($y['role'] !== 'member' ? 'You run the place, so everybody is a little shy of being asked. I am not. I have stood up for worse.' : 'There is nobody else about to ask, so ask me. I have stood up for worse.'), yg_form('made_ask', '<button>Ask ' . $h['barman'] . '</button>', ['who' => 0])) : "<p class='quiet'>If nobody answers in two days, {$h['barman']} will do it.</p>");
     } elseif ($row['state'] === 'path') {
         $days = (int)$me['daysingang'];
         $p = made_path($row, $userid, $days);

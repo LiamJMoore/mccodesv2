@@ -429,9 +429,7 @@ function house_fold(int $gang): int
 {
     global $db;
     $back = (int)$db->value('SELECT COALESCE(SUM(`money` * (`places` - `paid`)), 0) FROM `v4_gang_orders` WHERE `gang` = ? AND `live` = 1', [$gang], 0);
-    $db->exec('DELETE `i` FROM `v4_gang_order_in` AS `i` INNER JOIN `v4_gang_orders` AS `o` ON `o`.`id` = `i`.`order` WHERE `o`.`gang` = ?', [$gang]);
-    $db->exec('DELETE `s` FROM `v4_gang_says` AS `s` INNER JOIN `v4_gang_table` AS `t` ON `t`.`id` = `s`.`matter` WHERE `t`.`gang` = ?', [$gang]);
-    foreach (['v4_gang_house', 'v4_gang_made', 'v4_gang_stood', 'v4_gang_orders', 'v4_gang_slate', 'v4_gang_table', 'v4_gang_later', 'v4_gang_folk', 'v4_gang_past', 'v4_gang_tally', 'v4_gang_frames'] as $table) {
+    foreach (['v4_gang_house', 'v4_gang_made', 'v4_gang_stood', 'v4_gang_orders', 'v4_gang_order_in', 'v4_gang_slate', 'v4_gang_table', 'v4_gang_says', 'v4_gang_later', 'v4_gang_folk', 'v4_gang_past', 'v4_gang_tally', 'v4_gang_frames'] as $table) {
         $db->exec("DELETE FROM `{$table}` WHERE `gang` = ?", [$gang]);
     }
     return $back;

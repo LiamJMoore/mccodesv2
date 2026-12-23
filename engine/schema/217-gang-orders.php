@@ -23,11 +23,13 @@ return [
 // base: what their counter stood at when it was set
 "CREATE TABLE IF NOT EXISTS `v4_gang_order_in` (
     `order` INT UNSIGNED NOT NULL,
+    `gang` INT NOT NULL,
     `userid` INT NOT NULL,
     `base` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `done` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`order`, `userid`),
-    KEY `mine` (`userid`, `done`)
+    KEY `mine` (`userid`, `done`),
+    KEY `gang` (`gang`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 "CREATE TABLE IF NOT EXISTS `v4_gang_slate` (
     `userid` INT NOT NULL PRIMARY KEY,
