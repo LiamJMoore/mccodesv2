@@ -173,7 +173,7 @@ function prowl_dash_html(array $x): string
     $w = prowl_weight($x);
     return "<div class='pw-dash'><div><small>The time</small><b>" . date('H:i', $x['at'] + $x['m'] * 60) . "</b></div><div><small>In the bag</small><b>{$w} <i>of {$x['cap']}</i></b></div><div><small>The constable</small><b>" . ($c === 0 ? 'Outside' : ($knows ? "{$c} min <i>off</i>" : '<i>who knows</i>')) . '</b></div>'
         . ($x['police'] !== null && $x['stage'] === 'in' ? "<div class='bad'><small>The police</small><b>" . max(0, $x['police'] - $x['m']) . ' min</b></div>' : '')
-        . ($x['stage'] === 'step' ? '' : "<div class='pw-noise'><small>Noise <b>{$x['noise']}</b>, and it fades by one a minute</small><span class='pw-bar' role='img' aria-label='Noise {$x['noise']} of 100'><i style='width:{$x['noise']}%'></i>{$marks}</span><p>" . ($say !== '' ? $say : (in_array('sleep', $x['know'], true) ? (isset($x['heard']) || in_array('in', $x['know'], true) ? '' : '<span>You do not know who is in. You could listen</span>') : '<span>You never asked how they sleep</span>')) . '</p></div>') . '</div>';
+        . ($x['stage'] === 'step' ? '' : "<div class='pw-noise'><small>Noise <b>{$x['noise']}</b>, and it fades by one a minute</small><span class='pw-bar' role='img' aria-label='Noise {$x['noise']} of 100'><i style='width:{$x['noise']}%'></i>{$marks}</span><p>" . ($say !== '' ? $say : (in_array('sleep', $x['know'], true) ? ($x['stage'] !== 'in' || isset($x['heard']) || in_array('in', $x['know'], true) ? '' : '<span>You do not know who is in. You could listen</span>') : '<span>You never asked how they sleep</span>')) . '</p></div>') . '</div>';
 }
 
 /** The last few things that happened, the newest first. */
@@ -194,6 +194,7 @@ function prowl_rooms_html(array $x, callable $press): string
     foreach ($rooms as $id => [$name, , [$a, $b, $w, $h]]) {
         $pos = sprintf('left:%.2f%%;top:%.2f%%;width:%.2f%%;height:%.2f%%', ($a + 4) / 3.58, ($b + 6) / 2.22, $w / 3.58, $h / 2.22);
         $short = ucfirst((string)preg_replace('/^The (front |back |big |second )?/', '', $name));
+        $short = $short === 'Room' ? 'Back room' : $short;
         $here = $x['room'] === $id;
         if ($x['stage'] === 'in' && $x['room'] !== '' && in_array($id, $rooms[$x['room']][3], true)) {
             if (prowl_lit($x, $id) !== null) {
@@ -319,7 +320,7 @@ function prowl_caught_html(array $x, callable $press): string
     } elseif (!in_array('bluff', $x['know'], true)) {
         $out .= "<div class='pw-do off'><b>Say something</b><small>You do not know one thing about them. They would have told you, at the Drowned Rat</small></div>";
     }
-    $out .= $btn('run', $w > 0 ? 'Run, with the bag' : 'Run', $w <= $can ? 'It weighs ' . $w . '. You are away, and they have seen your face' : ($p['grip'] ? "It weighs {$w}, and you could outrun them with {$can}. They will have you by the collar" : "It weighs {$w}, and you could outrun them with {$can}. You would be throwing things at them"), $w <= $can ? '' : 'risk');
+    $out .= $btn('run', $w > 0 ? 'Run, with the bag' : 'Run', $w <= $can ? ($w > 0 ? "It weighs {$w}. " : '') . 'You are away, and they have seen your face' : ($p['grip'] ? "It weighs {$w}, and you could outrun them with {$can}. They will have you by the collar" : "It weighs {$w}, and you could outrun them with {$can}. You would be throwing things at them"), $w <= $can ? '' : 'risk');
     if ($w > 0) {
         $out .= $btn('drop', 'Drop the bag and run', 'Nothing in your hands. They have seen your face');
     }

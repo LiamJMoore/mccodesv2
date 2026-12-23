@@ -248,13 +248,14 @@ function prowl_plan_art(array $x): string
             }
         }
     }
+    $spot = fn (string $r, int $by): array => [$mid($r)[0] + ($plan['rooms'][$r][2][2] > 50 ? $by : 0), $plan['rooms'][$r][2][1] + $plan['rooms'][$r][2][3] * 0.32];      // clear of the name, and of whoever else is in there
     foreach ($x['people'] as $p) {
         if ($p['s'] === '.' || (!$p['kn'] && !($p['s'] === 'h' && $p['mv'] === null))) {
             continue;
         }
-        [$cx, $cy] = $mid($p['room']);
+        [$cx, $cy] = $spot($p['room'], 14);
         if ($p['mv'] !== null) {
-            $line = array_map(fn (string $r): string => implode(' ', $mid($r)), $p['mv']['path']);
+            $line = array_map(fn (string $r): string => implode(' ', $spot($r, 14)), $p['mv']['path']);
             $over .= "<path class='way' d='M" . implode('L', $line) . "'/><g class='who up'><circle cx='{$cx}' cy='{$cy}' r='8'/><path d='M" . ($cx - 3) . " {$cy}h6M{$cx} " . ($cy - 3) . "v6'/></g>";
         } else {
             $over .= $p['s'] === 'z' ? "<text class='zz' x='" . ($cx + 10) . "' y='" . ($cy + 2) . "'>z z</text>" : "<g class='who'><circle cx='{$cx}' cy='{$cy}' r='7'/></g>";
@@ -264,7 +265,7 @@ function prowl_plan_art(array $x): string
         [$cx, $cy] = $mid($x['dog']['room']);
         $over .= "<path class='dog' d='M" . ($cx - 22) . ' ' . ($cy + 16) . "q-2-8 6-8h9l4-5 2 4 4 1-1 4h-5v5h-3v-4h-8v4h-3z'/>";
     }
-    [$cx, $cy] = $x['room'] === '' ? [0, 0] : $mid($x['room']);
+    [$cx, $cy] = $x['room'] === '' ? [0, 0] : $spot($x['room'], -9);
     $me = $x['room'] === '' ? '' : "<g class='me'><ellipse cx='{$cx}' cy='" . ($cy + 1) . "' rx='13' ry='7'/><circle cx='{$cx}' cy='{$cy}' r='7.500'/><circle cx='{$cx}' cy='{$cy}' r='4.500'/></g>";
     $out = $plan['rooms'][$plan['exit']][2];
     $in = $plan['rooms'][prowl_front($x)][2];
