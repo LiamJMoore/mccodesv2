@@ -209,7 +209,7 @@ function nature_kind(array $v, string $lead = '', string $beside = ''): array
         }
     }
     arsort($left);
-    return [...array_slice(array_map(strval(...), array_keys($left)), 0, 2), '', ''];
+    return array_pad(array_slice(array_map(strval(...), array_keys($left)), 0, 2), 2, '');
 }
 
 /** The habits after some days: [the counts, [habit => since], picked up, dropped]. $did as for nature_step(). */
@@ -268,8 +268,8 @@ function nature_open(array $r): array
         }
     }
     $s += $blank;
-    $s['v'] = array_intersect_key($s['v'], $blank['v']) + $blank['v'];
-    $s['a'] = array_intersect_key($s['a'], $blank['a']) + $blank['a'];
+    $s['v'] = array_filter(array_intersect_key($s['v'], $blank['v']), is_numeric(...)) + $blank['v'];
+    $s['a'] = array_filter(array_intersect_key($s['a'], $blank['a']), fn (mixed $x): bool => is_array($x) && count(array_filter($x, is_numeric(...))) === 3) + $blank['a'];
     $words = nature_words('habits');
     return ['state' => $s, 'habits' => array_intersect_key($list($r['habits'] ?? ''), $words), 'named' => array_intersect_key($list($r['named'] ?? ''), nature_words('said')['names']), 'said' => $list($r['said'] ?? '')] + $r;
 }
