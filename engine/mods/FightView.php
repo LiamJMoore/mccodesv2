@@ -47,7 +47,7 @@ function fight_line(array $b, array $kits, string $attacker, string $defender): 
     if ($b['result'] === 'miss') {
         return "{$who} " . ['strike' => "swing{$s} {$weapon} and miss" . ($you ? '' : 'es'), 'heavy' => "throw{$s} everything into {$weapon} and hit{$s} air", 'aim' => "go" . ($you ? '' : 'es') . " for a weak spot and find{$s} none"][$b['move']] . '.';
     }
-    return "{$who} {$how}: <b>" . number_format($b['damage']) . '</b>' . ($b['result'] === 'crit' ? ' <em>critical</em>' : '') . '.';
+    return "{$who} {$how}: <b>" . number_format($b['damage']) . '</b>' . ($b['result'] === 'crit' ? ' <em>critical</em>' : '') . '.' . minder_line($b, $kits, $defender);
 }
 
 /** The whole fight as staff see it in the attack logs. */
@@ -174,7 +174,9 @@ function fight_ring(array $f, string $mine, string $theirs, bool $played = false
     }
     $slot = ['a' => $f['slot'] !== '' ? $f['slot'] : (string)array_key_first($f['kit']['a']['weapons']), 'd' => fight_best_slot($f['kit']['d'], $f['kit']['a'])];
     $pose = ['a' => $f['a_hp'] <= 0 ? 'down' : '', 'd' => $f['d_hp'] <= 0 ? 'down' : ($f['state'] === 'on' && $f['tell'] !== '' ? "tell-{$f['tell']}" : '')];
-    $blows = array_map(fn ($b) => ['s' => $b['side'], 'm' => $b['move'], 'r' => $b['result'], 'd' => (int)$b['damage'], 'hp' => (int)$b['left']], $last);
+    $blows = array_map(fn ($b) => ['s' => $b['side'], 'm' => $b['move'], 'r' => $b['result'], 'd' => (int)$b['damage'], 'hp' => (int)$b['left']] + (isset($b['man']) ? ['k' => (int)$b['man']] : []) + (isset($b['man_hurt']) ? ['kh' => 1] : []) + (isset($b['man_away']) ? ['away' => 1] : []), $last);
+    $man = $f['kit']['d']['man'] ?? null;
+    $guard = $man === null ? '' : "<div class='corner c-m'" . (($gone = minder_did($f))[2] ? " data-away='1'" : '') . '>' . fight_drawn(look_inks(minder_look($man['seed'], $man['trade'])), '', $gone[1] ? 'down' : '') . '</div>';
     $mid = match ($f['state']) {
         'face' => '<b>vs</b>',
         'on' => '<small>Round</small><b>' . ($f['turn'] + 1) . '</b>',
@@ -184,7 +186,7 @@ function fight_ring(array $f, string $mine, string $theirs, bool $played = false
 <header>" . fight_plate('a', $f['attacker'], $mine, $f['kit']['a'], $f['a_hp'], $f['a_max'], $from['a'], $f['state'] === 'on' ? $f['a_edge'] : 0) . "<div class='round'>{$mid}</div>"
         . fight_plate('d', $f['defender'], $theirs, $f['kit']['d'], $f['d_hp'], $f['d_max'], $from['d'], $f['state'] === 'on' ? $f['d_edge'] : 0) . "</header>
 <div class='alley'><svg class='wall' viewBox='0 0 900 300' preserveAspectRatio='xMidYMax slice' aria-hidden='true'>" . fight_alley() . '</svg>'
-        . "<div class='corner c-a'>" . fight_figure($f['attacker'], $f['kit']['a'], $slot['a'], $pose['a']) . "</div><div class='corner c-d'>" . fight_figure($f['defender'], $f['kit']['d'], $slot['d'], $pose['d']) . '</div></div></section>';
+        . "<div class='corner c-a'>" . fight_figure($f['attacker'], $f['kit']['a'], $slot['a'], $pose['a']) . "</div>{$guard}<div class='corner c-d'>" . fight_figure($f['defender'], $f['kit']['d'], $slot['d'], $pose['d']) . '</div></div></section>';
 }
 
 /** Where fights happen: a brick wall, a lamp, wet ground. */
@@ -283,6 +285,7 @@ function fight_over_words(array $f): string
         $f['state'] === 'walked' => "{$name} will tell everyone about it.",
         $f['state'] === 'lapsed' => "{$name} came round and left before you decided what to do with them.",
         $f['ending'] === 'hurt' => 'Somebody else put you down while you were busy with ' . $name . '.',
+        $f['ending'] === 'away' => '<b>' . e((string)($f['kit']['d']['man']['name'] ?? 'Somebody')) . "</b> had {$name} out of there before you could finish it. You have kept your health, and lost the energy.",
         $f['ending'] === 'beaten' => "Somebody else got to {$name} first.",
         default => "{$name} got away.",
     };

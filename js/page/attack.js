@@ -29,7 +29,9 @@
         if (!blows.length || !window.MCC) { return; }
         if (MCC.calm) { if (blows.some(function (b) { return b.d > 0; })) { MCC.play('hit'); } return; }
         var fig = { a: ring.querySelector('.c-a .fig'), d: ring.querySelector('.c-d .fig') };
+        var man = ring.querySelector('.c-m .fig');
         var end = { a: fig.a.getAttribute('class'), d: fig.d.getAttribute('class') };
+        if (man && blows.some(function (b) { return b.kh; })) { man.classList.remove('down'); }
         // stand everybody back up, and put the bars back to where they were, before the first frame is painted
         ring.classList.add('playing');
         ring.querySelectorAll('.hp i').forEach(function (i) { i.style.transition = 'none'; });
@@ -49,6 +51,12 @@
                 if (b.m === 'guard') { float(ring, b.s, 'Guard', '', 'soft'); return; }
                 if (b.r === 'miss') { act(fig[foe], 'got-miss', 420); float(ring, foe, 'Miss', '', 'soft'); return; }
                 MCC.play('hit');
+                if (b.k && man) {            // the guard is in front for a moment, and has most of it
+                    act(man.parentNode, 'step', 620);
+                    act(man, 'got-hit', 380);
+                    float(ring, 'm', b.k.toLocaleString('en-US'), 'Taken', 'soft');
+                    if (b.kh) { later(200, function () { man.classList.add('down'); }); }
+                }
                 act(fig[foe], 'got-hit', 380);
                 float(ring, foe, b.d.toLocaleString('en-US'), b.r === 'crit' ? 'Critical' : '', b.r);
                 bar(ring, foe, b.hp);
