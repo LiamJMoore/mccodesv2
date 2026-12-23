@@ -201,7 +201,7 @@ function gang_log_once(int $gang, string $html): void
 function gang_get(int $gang): ?array
 {
     global $db;
-    return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`want_level`, `h`.`want_hours`, `h`.`want_lang`, `h`.`rung`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
+    return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`want_level`, `h`.`want_hours`, `h`.`want_lang`, `h`.`rung`, COALESCE(`h`.`grade`, 0) AS `grade`, COALESCE(`h`.`grade_best`, 0) AS `grade_best`, `h`.`banner`, `h`.`motto`, `h`.`motto_by`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
         `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
         FROM `gangs` AS `g` LEFT JOIN `orgcrimes` AS `oc` ON `g`.`gangCRIME` = `oc`.`ocID` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID`
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;

@@ -1,0 +1,14 @@
+/* The banner over a gang's door (engine/mods/GangBanner.php): the picture, and under it the crest, the name and the words. --f is the gang's darker colour, --m the lighter. */
+.ban{margin:0 0 24px;border-radius:var(--r);overflow:hidden;background:#0F0F12;border-bottom:4px solid var(--m)}
+.ban-art{display:block;width:100%;height:210px}
+.ban-in{position:relative;display:flex;gap:20px;align-items:flex-start;padding:16px 22px 18px;border-top:4px solid var(--m)}
+.ban-in>.crest{flex:none;margin-top:-66px}
+.ban-in>div{flex:1;min-width:0}
+.page .ban h3{margin:0;font-size:46px;line-height:.98;overflow-wrap:anywhere;color:#FFF8E8}
+.ban-tag{display:inline-block;vertical-align:middle;padding:3px 8px;border:1px solid var(--line2);border-radius:4px;font:600 14px/1.3 var(--body);color:var(--mute)}
+.ban p{margin:6px 0 0;line-height:1.45;max-width:none}.ban .grade{margin-right:6px}
+.ban .ban-motto{font:600 20px/1.3 var(--body);font-style:italic;color:var(--m);overflow-wrap:anywhere}
+.grade{display:inline-flex;align-items:center;gap:9px}
+.grade b,.front header p .grade b{font:900 21px/1 var(--disp);padding:0;margin:0;background:none}
+.grade-pips{display:inline-flex;gap:3px}.grade-pips i{width:7px;height:15px;border-radius:1px;background:#2E2E33;transform:skewX(-14deg)}.grade-pips i.on{background:var(--m,var(--acc))}
+@media (max-width:640px){.ban-art{height:150px}.ban-in{padding:12px 14px 14px;gap:12px}.ban-in>.crest{margin-top:-42px;width:88px;height:auto}.page .ban h3{font-size:32px}.ban .ban-motto{font-size:17px}}

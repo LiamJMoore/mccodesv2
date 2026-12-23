@@ -63,6 +63,7 @@ const YG_ORDERS = [
     'rank_drop' => ['action=staff&act2=rank_drop', 'yourgang_staff_rank_drop', 'president', 'yg_do_rank_drop'],
     'rank_give' => ['action=staff&act2=rank_give', 'yourgang_staff_rank_give', 'president', 'yg_do_rank_give'],
     'emblem' => ['action=staff&act2=emblem', 'yourgang_staff_emblem', 'president', 'yg_do_emblem'],
+    'banner' => ['action=staff&act2=banner', 'yourgang_staff_banner', 'president', 'yg_do_banner'],
     'open' => ['action=staff&act2=open', 'yourgang_staff_open', 'invite', 'yg_do_open'],
 ];
 /** Which room each address opens. */
@@ -72,7 +73,7 @@ const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'member
     'armoury' => 'armoury', 'arm_put' => 'armoury', 'borrow' => 'armoury', 'loan_end' => 'armoury', 'dose' => 'armoury', 'arm_give' => 'armoury', 'arm_issue' => 'armoury', 'arm_want' => 'armoury', 'arm_unwant' => 'armoury',
     'op_join' => 'jobs', 'op_out' => 'jobs', 'op_go' => 'jobs', 'op_off' => 'jobs', 'op_drop' => 'jobs', 'op_turn' => 'jobs', 'op_vote' => 'jobs',
     'loans' => 'loans', 'loan_ask' => 'loans', 'loan_unask' => 'loans', 'loan_answer' => 'loans', 'loan_strike' => 'loans', 'loan_terms' => 'loans', 'repay' => 'loans', 'book' => 'book',
-    'rank_save' => 'run', 'rank_drop' => 'run', 'rank_give' => 'run', 'emblem' => 'run', 'open' => 'run',
+    'rank_save' => 'run', 'rank_drop' => 'run', 'rank_give' => 'run', 'emblem' => 'run', 'banner' => 'run', 'open' => 'run',
     'staff' => 'run', 'idx' => 'run', 'vicepres' => 'run', 'pres' => 'run', 'massmailer' => 'run', 'desc' => 'run', 'ament' => 'run', 'name' => 'run', 'tag' => 'run', 'disband' => 'run'];
 
 syn_watch($ir);
@@ -119,6 +120,9 @@ if (array_filter($wars, fn (array $w): bool => $w['ends'] > 0 && $w['ends'] <= t
     gang_wars_settle([$gid]);
     [$wars, $gang] = [gang_wars($gid), gang_get($gid)];
 }
+$won = (int)$db->value("SELECT (SELECT COUNT(*) FROM `v4_wars` WHERE `a` = ? AND `state` = 'a') + (SELECT COUNT(*) FROM `v4_wars` WHERE `b` = ? AND `state` = 'b')", [$gid, $gid], 0);
+$gang['won'] = $won;
+$gang['grade'] = gang_grade_turn($gid, [(int)$gang['gangRESPECT'], $won, (int)$gang['grade']]);
 $members = gang_members($gid);
 $me = array_column($members, null, 'userid')[$userid] ?? null;
 $powers = gang_powers($gang, $userid, $me === null || $me['rank'] === null ? null : ['id' => $me['rank'], 'name' => $me['rank_name'], 'can' => $me['can'], 'money' => $me['rank_money'], 'crystals' => $me['rank_crystals']]);
@@ -191,13 +195,12 @@ function yg_said(array $r, string $title, string $html, string $tone = 'win', ar
 function yg_head(array $y): string
 {
     [$g, $role, $members, [$level, $into, $takes]] = [$y['gang'], $y['role'], $y['members'], $y['level']];
-    $name = gang_plain($g['gangNAME']);
-    $tag = gang_plain($g['gangPREF']);
+    $rank = gang_grade_words((int)$g['grade'], (int)$g['gangRESPECT'], (int)$g['won']);
     $here = count(array_filter($members, 'yg_is_here'));
-    return "<header class='yg-head'>" . gang_crest((int)$g['gangID'], $name, $tag, 84) . '<div><h3>' . e($name) . ($tag !== '' ? " <span class='yg-tag'>" . e($tag) . '</span>' : '') . "</h3>
+    return gang_banner($g + ['charter' => null], '<p>' . gang_grade_show((int)$g['grade']) . " <span class='quiet'>{$rank['says']}." . ($rank['next'] !== '' ? " Next, {$rank['next']}." : '') . '</span></p>') . "<div class='yg-head'><div>
 <p class='yg-you'>You are " . ['president' => 'the president', 'vice' => 'the vice-president', 'member' => $y['powers']['rank'] !== null ? 'in it as ' . e($y['powers']['rank']['name']) : 'a member'][$role] . ". {$here} of " . count($members) . " here now.</p>
 <dl class='facts'><div title='" . number_format($into) . ' of ' . number_format($takes) . " points to the next'><dt>Gang level</dt><dd>{$level}</dd></div><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Gold</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
-        . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></header>';
+        . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></div>';
 }
 
 function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back): string
@@ -394,6 +397,7 @@ function yg_run(array $y): void
         echo $item('Ranks', 'Give people a title and only as much say as you mean them to have.', yg_ranks($y))
             . $item('Newcomers', "The card on your door. Everybody without a gang reads it. <a href='gangcentral.php?view=desk'>See how it looks</a>", yg_form('open', crew_card_fields($g, 'run'), [], 'yg-fields'))
             . $item('Emblem', 'Shown wherever the gang is. The headquarters takes its colours.', yg_emblem($g))
+            . $item('Banner', 'Over the door, here and on your public page. The game draws it: you choose.', yg_banner($g))
             . $item('A letter to everybody', 'Goes to the mailbox of every other member.', $area('massmailer', 'text', 'Letter', '', MCC_GANG_LETTER_MAX - 1, 'Send it'));
     }
     // a president who is also vice-president has nobody in the job: that is how a new gang starts, and how a vice-president is dismissed
@@ -732,6 +736,11 @@ function yg_do_rank_give(int $gang, int $me): string
 {
     $r = gang_give_rank($gang, $me, in_int('who', 0, $_POST), in_int('rank', 0, $_POST));
     return yg_said($r, ($r['rank'] ?? '') !== '' ? 'A step up' : 'A step down', e($r['name'] ?? '') . (($r['rank'] ?? '') !== '' ? ' is ' . e($r['rank']) . ' now.' : ' is an ordinary member again.'), 'info');
+}
+
+function yg_do_banner(int $gang, int $me): string
+{
+    return yg_said(gang_set_banner($gang, $me, in_str('scene', 12, '', $_POST), in_str('light', 12, '', $_POST), in_str('motto', 400, '', $_POST)), 'Over the door', 'The new banner is up. Everybody who looks you up sees it.');
 }
 
 function yg_do_emblem(int $gang, int $me): string

@@ -1,12 +1,30 @@
 @charset "ISO-8859-1";
 @import url("../people.css?1");
 @import url("parts-doors.css?1");
+@import url("parts-banner.css?1");
 /* A gang from outside: its front and the way in on the left, what they say and who they are on the right. */
 .gang{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 44px;align-items:start}
 .gang h4{margin-top:0}.gang section+section{margin-top:28px}
 .gang-back{margin:0 0 14px}.gang-back a{display:inline-flex;align-items:center;min-height:44px}
 .gang-side>.front{margin:0 5px 26px}
-.gang-war{padding:10px 14px;border-radius:var(--r2);background:#361918;color:#F9A7A1}.gang-war a{color:#FFD9D6}
+.front-big>header{min-height:0}.front-big header p{margin:0;font-size:16px}
+/* the scoreboard of a war: the two gangs' own colours, and who is doing the work */
+.war-card{margin:0 0 16px;padding:18px;border-radius:var(--r);background:var(--card2)}.war-card p{margin:0}
+.war-top{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center}
+.war-top>span{display:flex;align-items:center;gap:12px}.war-top>span:last-child{justify-content:flex-end}
+.war-top>span b{font:900 52px/1 var(--disp);font-variant-numeric:tabular-nums}
+.war-top p b{display:block;font-weight:600;overflow-wrap:anywhere}.war-top small{color:var(--mute);font-size:14px}
+.war-bar{display:block;height:14px;margin:14px 0 6px;border-radius:3px;overflow:hidden;background:var(--f2);box-shadow:inset 0 0 0 2px var(--m2)}
+.war-bar i{display:block;height:100%;box-sizing:border-box;background:var(--m1);border-right:3px solid #0C0C0E}
+.war-names{display:flex;justify-content:space-between;gap:20px;font-weight:600;overflow-wrap:anywhere}.war-names a{text-align:right}
+.war-best{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:12px 0}
+.war-best ol{list-style:none;margin:0;padding:0;min-width:0}.war-best li{display:flex;gap:10px;align-items:center;min-height:44px;min-width:0}.war-best span{min-width:0;overflow-wrap:anywhere}
+.war-best small{display:block;color:var(--mute);font-size:13px}.war-best>:last-child li{flex-direction:row-reverse;text-align:right}.war-best>p:last-child{text-align:right}
+.war-more,.war-old ul{list-style:none;margin:0;padding:0}.war-more li{padding:8px 0}
+.war-old li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.war-old li:last-child{border:0}
+.war-old .tag{justify-self:start}.war-old small{display:block;color:var(--mute)}.war-old b{font:900 24px/1 var(--disp);font-variant-numeric:tabular-nums}.war-old b i{margin:0 7px;font:400 14px var(--body);color:var(--mute)}
+.face-roll p{margin:0 0 6px}.face-roll.on{padding:16px 18px;border-radius:var(--r);background:#2A2314}.face-roll.on>p:first-of-type{display:flex;gap:14px;align-items:center}.face-n{font:900 52px/1 var(--disp)}.clock{font-weight:700;font-variant-numeric:tabular-nums;color:var(--acc3)}
+@media (max-width:480px){.war-card{padding:14px 12px}.war-top>span{gap:8px}.war-top .crest{width:46px;height:auto}.war-top>span b{font-size:38px}.war-best{gap:0 10px}.war-best .pp-face,.war-best img{width:28px;height:28px}}
 .gang-desc{margin:0 0 18px;overflow-wrap:anywhere;font-size:16px}
 .gang-apply{display:grid;gap:8px;margin-bottom:22px}.gang-apply label{font-weight:600}.gang-apply button{justify-self:start;min-height:44px}.gang-apply p{margin:0}
 .gang-apply textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}

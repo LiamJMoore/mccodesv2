@@ -49,7 +49,7 @@ function showcase_facts(int $userid): array
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
-            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
+            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
@@ -88,13 +88,15 @@ function showcase(array $r): array
         $cards[] = showcase_card('office', 'In office', 'The Don of ' . e(city_name($city)), 'Sets the tax and signs the works', "cityhall.php?city={$city}", hall_building($city, 0, 0, $phase !== 'day'), 'wide');
     }
     if ((int)$r['gang'] > 0 && ($r['gangNAME'] ?? null) !== null) {
-        $known = $GLOBALS['mcc_emblems'] ?? null;             // drawing a crest reads every gang's emblem, and one is enough here
-        $GLOBALS['mcc_emblems'] ??= [(int)$r['gang'] => (string)$x['g_emblem']];
+        $known = [$GLOBALS['mcc_emblems'] ?? null, $GLOBALS['mcc_grades'] ?? null];             // drawing a crest reads every gang's emblem, and one is enough here
+        if ($known[0] === null) {
+            [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = [[(int)$r['gang'] => (string)$x['g_emblem']], [(int)$r['gang'] => $n('g_grade')]];
+        }
         [$field, $mark] = gang_colours((int)$r['gang']);
         $role = $n('g_boss') === $id ? 'President' : ($n('g_vice') === $id ? 'Vice president' : ($x['g_rank'] !== null ? e((string)$x['g_rank']) : 'Member'));
-        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
+        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
             "<div class='sc-crest' style='--f:{$field};--m:{$mark}'>" . gang_crest((int)$r['gang'], (string)$r['gangNAME'], (string)$x['g_tag'], 96) . '</div>');
-        $GLOBALS['mcc_emblems'] = $known;
+        [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = $known;
     }
     $sky = null;
     foreach ($n('f_any') === 0 ? [] : array_map('firm_unpack', $db->all("SELECT * FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' UNION SELECT * FROM `v4_firms` WHERE `manager` = ? AND `state` <> 'closed'
