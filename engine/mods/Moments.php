@@ -17,7 +17,7 @@ declare(strict_types=1);
  */
 const MCC_MOMENT_LINES = 600;              // seconds a line may wait for a page to be said on
 const MCC_MOMENT_KEEP = 14 * 86400;        // a medal nobody has been shown for this long is old news
-const MCC_MOMENT_NOT = ['attack.php', 'chase.php', 'authenticate.php'];      // no place for a card about something else
+const MCC_MOMENT_NOT = ['attack.php', 'chase.php', 'authenticate.php', 'phone.php'];      // no place for a card about something else: on the phone the paper may be ringing
 
 /** Something to show the player who is at the keyboard. For anybody else it is dropped: a medal of theirs waits in its own row. */
 function moment_note(int $userid, string $kind, string $what, array $facts = []): void
@@ -48,11 +48,19 @@ function moment_waiting(int $userid): array
         UNION ALL SELECT 'front', '', `day` + 0 FROM `v4_courier_cuts` WHERE `userid` = ? AND `told` = 0", [$userid, $userid]));
 }
 
-/** Take these medals to show them. Of two pages at once, one gets each. */
+/** Take these medals to show them. Of two pages at once, one gets each. Two queries, however many there are. */
 function moment_claim(int $userid, array $keys): array
 {
     global $db;
-    return array_values(array_filter($keys, fn (string $k): bool => $db->exec('UPDATE `v3_achievements` SET `told` = 1 WHERE `userid` = ? AND `ach` = ? AND `told` = 0', [$userid, $k]) === 1));
+    if (!$keys) {
+        return [];
+    }
+    return $db->transaction(function () use ($db, $userid, $keys): array {
+        $in = implode(', ', array_fill(0, count($keys), '?'));
+        $got = array_column($db->all("SELECT `ach` FROM `v3_achievements` WHERE `userid` = ? AND `ach` IN ({$in}) AND `told` = 0 FOR UPDATE", [$userid, ...$keys]), 'ach');
+        $got ? $db->exec("UPDATE `v3_achievements` SET `told` = 1 WHERE `userid` = ? AND `ach` IN ({$in}) AND `told` = 0", [$userid, ...$keys]) : null;
+        return $got;
+    });
 }
 
 /** The last thing done to a page before it is sent. */

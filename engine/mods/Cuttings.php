@@ -201,15 +201,15 @@ function press_answer(int $userid, string $day, string $say): string
     return play_outcome('info', 'She writes it down', e(courier_words('quotes')['thanks'][$say]));
 }
 
-/** At the top of phone.php: the call, what was answered, or, once, that she rang and went to print. $missed: a message of hers is unread. */
-function press_line(int $userid, bool $missed): string
+/** At the top of phone.php: the call, what was answered, or, once, that she rang and went to print. $missed: a message of hers is unread. $rang: there is a call for the next paper. */
+function press_line(int $userid, bool $missed, bool $rang): string
 {
     global $db;
     if ($missed) {
         $db->exec("UPDATE `v4_phone_msgs` SET `seen` = 1 WHERE `userid` = ? AND `who` = 'press' AND `seen` = 0 AND `at` <= ?", [$userid, time()]);
         phone_forget($userid);
     }
-    $c = press_call($userid);
+    $c = $rang ? press_call($userid) : null;
     if (isset(perks_of($userid)['unnamed']) || ($c === null && !$missed)) {
         return '';
     }
@@ -219,7 +219,7 @@ function press_line(int $userid, bool $missed): string
         return "{$css}<section class='press done'>{$face}<div><h4>You missed the night desk</h4><p>Nell Osgood rang about something you had done, and could not wait. The paper has gone to print without a word from you.</p></div></section>";
     }
     $w = press_words($c);
-    $name = resident_plain((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], ''));
+    $name = resident_plain((string)($GLOBALS['ir']['username'] ?? ''));
     $line = '&ldquo;' . text_show($name) . ' ' . text_show(rtrim($c['text'], '.')) . '.&rdquo;';
     if ($c['said'] !== '') {
         return "{$css}<section class='press done'>{$face}<div><h4>For tomorrow&rsquo;s paper</h4><p>{$line}</p><p>" . ($c['said'] === 'none' ? 'You had no comment. She will say so.' : 'You said: &ldquo;' . e($w[$c['said']]) . '&rdquo;') . ' It is printed at midnight, if there is room for it.</p></div></section>';

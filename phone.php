@@ -53,8 +53,8 @@ phone_tend($id);
 $book = phone_book();
 $mine = phone_contacts($id);
 $unread = phone_unread($id);
-$press = press_line($id, isset($unread['press']));      // the night desk of the paper (engine/mods/Cuttings.php)
-unset($unread['press']);
+$press = press_line($id, isset($unread['press']), isset($unread['paper']));      // the night desk of the paper (engine/mods/Cuttings.php)
+unset($unread['press'], $unread['paper']);
 $jobs = phone_jobs($id);
 $by = [];
 foreach ($jobs as $j) {
