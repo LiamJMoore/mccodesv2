@@ -147,8 +147,8 @@ function streets_town(int $city): array
                 $out['faces'][$p[0]] = ['name' => $p[1], 'fig' => $p[2], 'is' => $p[3], 'at' => [], 'mem' => ''];
             }
         }
-        foreach (streets_book() as $e) {
-            if (($e['city'] ?? '') === (string)$city && isset($e['face'])) {
+        foreach (streets_own($city) as $e) {
+            if (isset($e['face'])) {
                 if (isset($e['mem'])) {
                     $out['faces'][$e['face']]['mem'] = strtok($e['mem'], ':');
                 } else {
@@ -160,6 +160,12 @@ function streets_town(int $city): array
     });
 }
 
+/** The encounters of one city's own file: [id => entry]. For pages that want only these, and not the whole book. */
+function streets_own(int $city): array
+{
+    return once("streets_own_{$city}", fn (): array => $city >= 1 && $city <= MCC_STREETS_CITIES ? streets_parse("city-{$city}") : []);
+}
+
 /** Which of a city's faces a player has dealt with: [face => when]. */
 function streets_met(int $userid, int $city): array
 {
@@ -167,15 +173,17 @@ function streets_met(int $userid, int $city): array
     return array_map('intval', array_column($db->all('SELECT `face`, `at` FROM `v4_street_faces` WHERE `userid` = ? AND `city` = ?', [$userid, $city]), 'at', 'face'));
 }
 
-/** Who has something more to say to a player: [city => [face, ...]], from what the streets remember. */
+/** Who has something more to say to a player: [city => [face, ...]], from what the streets remember. What a city's own remember begins with c and its number. */
 function streets_waiting(array $memory): array
 {
     $out = [];
-    foreach (streets_book() as $e) {
-        if (isset($e['mem'], $e['face'])) {
-            [$what, $value] = explode(':', $e['mem']);
-            if ($value !== 'friend' && ($memory[$what][0] ?? '') === $value) {
-                $out[(int)$e['city']][] = $e['face'];
+    foreach ($memory as $key => $kept) {
+        if (!is_array($kept) || in_array($kept[0] ?? '', ['', 'done', 'friend'], true) || !preg_match('/^c(\d{1,3})[a-z]/', (string)$key, $m)) {
+            continue;
+        }
+        foreach (streets_own((int)$m[1]) as $e) {
+            if (isset($e['face']) && ($e['mem'] ?? '') === "{$key}:{$kept[0]}") {
+                $out[(int)$m[1]][] = $e['face'];
             }
         }
     }
@@ -284,8 +292,8 @@ function streets_fits(array $enc, string $district, array $about): bool
     if (isset($enc['mem'])) {
         [$what, $value] = explode(':', $enc['mem']);
         $kept = $about['memory'][$what] ?? null;
-        if (isset($kept[2]) && !in_array((string)$kept[2], $about['city'], true)) {
-            return false;                            // they live in the city where you met them
+        if (isset($kept[2]) && !in_array((string)$kept[2], $about['city'], true) && isset(city_names()[(int)$kept[2]])) {
+            return false;                            // they live in the city where you met them, for as long as there is one
         }
         return $kept !== null && $kept[0] === $value && $about['steps'] >= $kept[1] + MCC_STREETS_LATER;
     }

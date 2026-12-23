@@ -9,7 +9,7 @@
 .today{display:flex;align-items:baseline;gap:2px 22px;margin:0 0 12px;border-top:1px solid var(--line2)}
 .page .today h4{flex:none;margin:0;font-size:22px;line-height:44px}
 .today ul{display:flex;flex-wrap:wrap;gap:0 26px;list-style:none;margin:0;padding:0}
-.today li{margin:0}.today a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.today li{margin:0}.today a{display:inline-flex;align-items:center;overflow-wrap:anywhere;min-height:44px;font-weight:600}
 
 /* the map keeps its size and is panned where the page is narrower than it */
 .city-pan{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;margin:0 auto;border:1px solid var(--line2);border-radius:var(--r2);scrollbar-width:thin}

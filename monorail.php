@@ -132,7 +132,7 @@ foreach ($ids as $i => $id) {
     }
     echo "<li class='" . ($at_home ? 'here' : ($far ? 'far' : '')) . "'><div class='track' style='--x:{$mid}px'><svg viewBox='0 0 64 100' preserveAspectRatio='none' aria-hidden='true'><path d='{$path}'/></svg><i></i></div>
     <div class='stop-art' style=\"background-image:url('" . art_city_url($id) . "')\"></div>
-    <div class='stop-what'><h4>" . e($c['name']) . '</h4>' . weather_word($id) . '<p>' . e($c['desc']) . "</p><p class='stop-mark'>" . landmark_line($id) . (isset($marks[$id]) && ($w = landmark_waiting($id, $marks[$id])) !== '' ? " <em>{$w}.</em>" : '') . '</p>' . ($far || empty($today[$id]) ? '' : "<ul class='on-today' aria-label='On today'><li>" . implode('</li><li>', array_column($today[$id], 't')) . '</li></ul>') . '<small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>
+    <div class='stop-what'><h4>" . e($c['name']) . '</h4>' . weather_word($id) . '<p>' . e($c['desc']) . "</p><p class='stop-mark'>" . landmark_line($id) . (isset($marks[$id]) && ($w = landmark_waiting($id, $marks[$id])) !== '' ? " <em>{$w}.</em>" : '') . '</p><small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>" . ($far || empty($today[$id]) ? '' : "<ul class='on-today' aria-label='On today'><li>" . implode('</li><li>', array_column($today[$id], 't')) . '</li></ul>') . "
     <div class='stop-go'>{$go}</div></li>";
 }
 echo '</ol>';

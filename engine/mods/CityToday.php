@@ -9,7 +9,8 @@ declare(strict_types=1);
  * asked for them alone: friends who are in town, and somebody in the streets who has more to say to them (engine/mods/Streets.php).
  *
  * A FRIEND IS NAMED only when each has the other on their list, neither has blocked the other, and any page may say where they are:
- * seek_unseen_sql() and seek_away_sql() in engine/mods/Seek.php decide that, as they do for the search and for a profile.
+ * seek_unseen_sql() and seek_away_sql() in engine/mods/Seek.php decide that, as they do for the search and for a profile. Whoever has
+ * said that friends are not to be told when they are about (engine/mods/Friends.php) is not named either.
  *
  * A line is ['c' => city, 't' => ready to print, 'h' => page, 'w' => how much it matters, 'from', 'until', 'lv' => level it means anything to].
  * It is shown between 'from' and 'until' whatever happens to the row it is kept in, so an old row never says that something is on when it is over.
@@ -97,14 +98,16 @@ function today_gather(int $now): array
         }
     }
     // the lots that come in for an hour, and where something fetches more than anywhere else
-    foreach (trade_schedule(0, $now, 1) as $l) {
+    $in = [];
+    foreach (trade_schedule(0, $now, 1) as $l) {                               // the open ones come first
         $what = today_text(MCC_TRADE_GOODS[$l['good']][0]);
         $level = MCC_TRADE_GOODS[$l['good']][3];
         if ($l['open']) {
             if ($l['left'] > 0) {
+                $in[$l['city'] . $l['good']] = true;
                 $add($l['city'], 55, "{$what} at the trading post until " . today_clock($l['ends'], $now), 'trade.php?v=lots', $now, $l['ends'], $level);
             }
-        } else {
+        } elseif (!isset($in[$l['city'] . $l['good']])) {                      // more of what is on the shelves already is no news
             $add($l['city'], 38, "{$what} due in at " . today_clock($l['at'], $now), 'trade.php?v=lots', $now, $l['at'], $level);
         }
     }
@@ -161,9 +164,10 @@ function today_mine(int $userid, int $now): array
     global $db;
     $out = [];
     $by = [];
+    $quiet = function_exists('friend_prefs') ? ' AND NOT EXISTS (SELECT 1 FROM `v4_friend_prefs` AS `q` WHERE `q`.`userid` = `u`.`userid` AND `q`.`about` = 0)' : '';
     foreach ($db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`location` FROM `friendslist` AS `f` INNER JOIN `friendslist` AS `m` ON `m`.`fl_ADDER` = `f`.`fl_ADDED` AND `m`.`fl_ADDED` = `f`.`fl_ADDER`
                        INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`fl_ADDED`
-                       WHERE `f`.`fl_ADDER` = ? AND `u`.`userid` <> `f`.`fl_ADDER` AND `u`.`laston` > ? AND `u`.`user_level` <> 0 AND NOT ' . seek_unseen_sql('u', $now) . ' AND NOT ' . seek_away_sql('u', $now) . '
+                       WHERE `f`.`fl_ADDER` = ? AND `u`.`userid` <> `f`.`fl_ADDER` AND `u`.`laston` > ? AND `u`.`user_level` <> 0 AND NOT ' . seek_unseen_sql('u', $now) . ' AND NOT ' . seek_away_sql('u', $now) . $quiet . '
                        AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = `f`.`fl_ADDER`) OR (`b`.`bl_ADDER` = `f`.`fl_ADDER` AND `b`.`bl_ADDED` = `u`.`userid`))
                        GROUP BY `u`.`userid`, `u`.`username`, `u`.`location`, `u`.`laston` ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT 60', [$userid, $now - MCC_TODAY_ABOUT]) as $u) {
         $by[(int)$u['location']][] = $u;
