@@ -1,8 +1,11 @@
 <?php
 // The people behind the counters (engine/mods/Keepers.php): who keeps which shop, what they think of each player, and what they have against one another.
 return [
-    // the key of somebody in engine/keepers/, so that a shop keeps its person when staff rename it; '' until the first look, and for shops nobody wrote about
-    "ALTER TABLE `shops` ADD COLUMN `shopKEEPER` VARCHAR(12) NOT NULL DEFAULT ''",
+    // who took a shop when it was first looked into: the key of somebody in engine/keepers/, so that it stays theirs when staff rename it. A table of its own, as a column in `shops` would break whatever writes whole rows there
+    "CREATE TABLE IF NOT EXISTS `v4_keepers_shops` (
+        `shop` INT NOT NULL PRIMARY KEY,
+        `who` VARCHAR(12) NOT NULL DEFAULT ''
+    ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
     // likes: -100 to 100. days: days on which something was bought. *_day: the day (keepers_day()) something was last done. heard: {scene: day}. hag: the haggle of hag_day.
     // stole: the day something last went up a sleeve and was not missed. mem: [[kind, day, what, day it was brought up]]. slips: what was bought lately, for bringing back: [[item, how many, price of one, time]]. barred: they do not speak to the player until then
     "CREATE TABLE IF NOT EXISTS `v4_keepers_known` (

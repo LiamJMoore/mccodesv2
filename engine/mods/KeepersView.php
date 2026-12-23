@@ -11,9 +11,10 @@ function keepers_at(array $ir, array $shop, array $goods, ?int $now = null): arr
 {
     global $db;
     $now ??= time();
+    $shop = keepers_shops()[(int)$shop['shopID']] ?? $shop;
     $p = keepers_of($shop, keepers_kind(array_column($goods, 'itmtypename')));
-    if ($shop['shopKEEPER'] === '' && isset(keepers_books()['people'][$p['id']])) {     // from now on this is their shop, whatever anybody calls it
-        backstage(fn () => $db->exec("UPDATE `shops` SET `shopKEEPER` = ? WHERE `shopID` = ? AND `shopKEEPER` = ''", [$p['id'], $p['shop']]));
+    if (($shop['who'] ?? '') === '' && isset(keepers_books()['people'][$p['id']])) {     // from now on this is their shop, whatever anybody calls it
+        backstage(fn () => $db->exec('INSERT IGNORE INTO `v4_keepers_shops` (`shop`, `who`) VALUES (?, ?)', [$p['shop'], $p['id']]));
     }
     $quarrels = keepers_quarrels($p['city'], $now);
     return ['p' => $p, 'k' => keepers_known((int)$ir['userid'], $p['shop']), 't' => keepers_today((int)$ir['userid'], keepers_day($now)), 'quarrels' => $quarrels, 'q' => keepers_quarrel_of($p, $quarrels), 'in' => keepers_in($p, $now), 'goods' => $goods, 'now' => $now, 'day' => keepers_day($now)];

@@ -108,12 +108,13 @@ for ($i = 100; $i < 160; $i++) {
 }
 check(count(array_unique($seen)) > 40, 'a shop that staff open gets somebody made up, always the same one, and not the one from next door', count(array_unique($seen)));
 check([keepers_kind(['Food and Drink', 'Food and Drink', 'Medical']), keepers_kind([]), keepers_kind([null, 'Gibberish'])] === ['grocer', 'any', 'any'], 'who keeps it follows from what is on the shelves');
-$p = keepers_of(['shopID' => 7, 'shopNAME' => ' pike AND daughter pawnbrokers ', 'shopLOCATION' => 1, 'shopKEEPER' => '']);
-check($p['id'] === 'pike' && keepers_of(['shopID' => 7, 'shopNAME' => 'Renamed <b>', 'shopLOCATION' => 1, 'shopKEEPER' => 'pike'])['id'] === 'pike' && keepers_of(['shopID' => 7, 'shopNAME' => 'Renamed', 'shopLOCATION' => 1, 'shopKEEPER' => 'gone'])['id'] === 'x7', 'a keeper goes with the name, stays when the name is changed, and one that is no longer written about is replaced');
+$p = keepers_of(['shopID' => 7, 'shopNAME' => ' pike AND daughter pawnbrokers ', 'shopLOCATION' => 1, 'who' => '']);
+check($p['id'] === 'pike' && keepers_of(['shopID' => 7, 'shopNAME' => 'Renamed <b>', 'shopLOCATION' => 1, 'who' => 'pike'])['id'] === 'pike' && keepers_of(['shopID' => 7, 'shopNAME' => 'Renamed', 'shopLOCATION' => 1, 'who' => 'gone'])['id'] === 'x7', 'a keeper goes with the name, stays when the name is changed, and one that is no longer written about is replaced');
 
 // ---- a street to work in: two shops with a quarrel, one that staff made up, and one elsewhere
 $db->exec("DELETE FROM `shopitems`");
 $db->exec("DELETE FROM `shops`");
+$db->exec("DELETE FROM `v4_keepers_shops`");
 foreach ([[1, 1, 'Pike and Daughter Pawnbrokers'], [2, 1, 'Lamb the Chemist'], [3, 1, 'All Hours Corner Shop'], [4, 1, "<b>Nobody's</b> & Sons"], [5, 2, 'Far Shop']] as [$id, $city, $name]) {
     $db->run('INSERT INTO `shops` (`shopID`, `shopLOCATION`, `shopNAME`, `shopDESCRIPTION`) VALUES (?, ?, ?, ?)', [$id, $city, $name, 'A shop.']);
 }
@@ -399,14 +400,13 @@ keepers_kept_buy($ir, $who(1), 900, $days(8));
 check($held($far) === 2, 'and one the week after');
 
 // ---- a game from before all this
-foreach (['v4_keepers_known', 'v4_keepers_day', 'v4_keepers_ties'] as $table) {
+foreach (['v4_keepers_known', 'v4_keepers_day', 'v4_keepers_ties', 'v4_keepers_shops'] as $table) {
     $db->run("DROP TABLE `{$table}`");
 }
-$db->run('ALTER TABLE `shops` DROP COLUMN `shopKEEPER`');
 $steps = array_map(intval(...), explode(',', (string)$one("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema_steps'")));
 $less = implode(',', array_diff($steps, [400]));
 $db->run("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema_steps'", [$less]);
-check(in_array(400, $steps, true) && schema_upgrade() === [400] && $row(1)['new'] && count(keepers_shops(true)) === 5 && keepers_shops()[1]['shopKEEPER'] === '', 'an older game is brought up to date, and its shops have somebody in them');
+check(in_array(400, $steps, true) && schema_upgrade() === [400] && $row(1)['new'] && count(keepers_shops(true)) === 5 && keepers_shops()[1]['who'] === '', 'an older game is brought up to date, and its shops have somebody in them');
 $db->run("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema_steps'", [$less]);
 keepers_change(2, 1, fn (array $k): array => ['likes' => 12]);
 check(schema_upgrade() === [400] && $row(1)['likes'] === 12, 'and a step that is started twice does no harm, and loses nothing');

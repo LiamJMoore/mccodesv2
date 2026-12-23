@@ -87,13 +87,13 @@ def held(item, uid=2):
 
 def pages(srv, s):
     fresh()
-    sql("UPDATE shops SET shopKEEPER = ''")
+    sql("DELETE FROM v4_keepers_shops")
     street = s.get("/shops.php")[2]
     check(street.count("class='minds'") == 4 and "Mr. Enoch Pike" in street and "Miss Constance Lamb" in street and "Miss Lamb and Mr. Pike" in street, "the street shows who is behind each counter, and what is between them")
-    check(rows() == 0 and num("SELECT COUNT(*) FROM shops WHERE shopKEEPER <> ''") == 0, "looking at the street changes nothing")
+    check(rows() == 0 and num("SELECT COUNT(*) FROM v4_keepers_shops") == 0, "looking at the street changes nothing")
     page = s.get("/shops.php?shop=1")[2]
     check("class='counter'" in page and "Mr. Enoch Pike" in page and "Has never seen you before" in page and "itembuy.php?ID=" in page, "inside there is somebody behind the counter, and the shelves are where they were")
-    check(one("SELECT shopKEEPER FROM shops WHERE shopID = 1") == "pike", "from then on it is his shop")
+    check(one("SELECT who FROM v4_keepers_shops WHERE shop = 1") == "pike", "from then on it is his shop")
     sql("UPDATE shops SET shopNAME = 'The Renamed Shop' WHERE shopID = 1")
     check("Mr. Enoch Pike" in s.get("/shops.php?shop=1")[2], "whatever staff call it")
     sql("UPDATE shops SET shopNAME = 'Pike and Daughter Pawnbrokers' WHERE shopID = 1")
@@ -245,7 +245,6 @@ def off(s):
     act_from(s, "/shops.php?shop=1", "/shops.php?shop=1&do=talk", scene="1", way=0)
     check("class='counter'" not in page and "class='minds'" not in street and "You bought 1 Mug" in out and rows() == 0, "staff can send them all home, and the shops are as they were")
     setting("engine_keepers", "")
-    sql("UPDATE shops SET shopKEEPER = 'lamb' WHERE shopID = 2")
     # whatever day it is, Miss Lamb and Mr. Pike are not both off
     pages_ = [s.get(f"/shops.php?shop={n}")[2] for n in (1, 2, 3)]
     check(all("class='counter'" in p for p in pages_) and any("class='doings'" in p for p in pages_), "on an ordinary day some are in, and somebody is always behind the counter")

@@ -172,7 +172,7 @@ function keepers_shops(bool $fresh = false): array
 {
     global $db;
     if ($fresh || !isset($GLOBALS['mcc_keepers_shops'])) {
-        $GLOBALS['mcc_keepers_shops'] = array_column($db->all('SELECT `shopID`, `shopNAME`, `shopLOCATION`, `shopKEEPER` FROM `shops` ORDER BY `shopID`'), null, 'shopID');
+        $GLOBALS['mcc_keepers_shops'] = array_column($db->all('SELECT s.`shopID`, s.`shopNAME`, s.`shopLOCATION`, COALESCE(k.`who`, \'\') AS `who` FROM `shops` AS s LEFT JOIN `v4_keepers_shops` AS k ON k.`shop` = s.`shopID` ORDER BY s.`shopID`'), null, 'shopID');
     }
     return $GLOBALS['mcc_keepers_shops'];
 }
@@ -220,7 +220,7 @@ function keepers_stranger(int $shop, string $kind = 'any'): array
 function keepers_of(array $shop, string $kind = 'any'): array
 {
     $books = keepers_books();
-    $id = (string)($shop['shopKEEPER'] ?? '');
+    $id = (string)($shop['who'] ?? '');
     if (!isset($books['people'][$id])) {
         $id = $books['shops'][strtolower(trim(html_entity_decode((string)$shop['shopNAME'], ENT_QUOTES, 'ISO-8859-1')))] ?? '';
     }
