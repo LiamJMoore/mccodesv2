@@ -97,14 +97,21 @@ function staff_do(string $kind, ?array $target, int $amount, string $reason, str
         return staff_carry($kind, $target, $amount, $reason, (int)$userid);
     }
     // the day's giving is added up and the act done under one lock, so two windows cannot both have the last of it
+    return staff_alone(fn (): ?string => $amount <= ($give ? staff_left_today($kind) : $most) ? staff_carry($kind, $target, $amount, $reason, (int)$userid) : staff_ask($kind, $target, $amount, $reason, $evidence));
+}
+
+/**
+ * One thing at a time for whoever is on duty, however many windows they have open. Somebody who calls staff_do() inside a transaction takes this first,
+ * outside it: the next window may not add up the day before this one's gift is written down. It can be taken again by whoever has it.
+ */
+function staff_alone(callable $work): ?string
+{
+    global $db, $userid;
     if ((int)$db->value("SELECT GET_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)), 10)", ["mcc_staff_{$userid}"]) !== 1) {
         return 'The game is busy. Try again.';
     }
     try {
-        if ($amount <= ($give ? staff_left_today($kind) : $most)) {
-            return staff_carry($kind, $target, $amount, $reason, (int)$userid);
-        }
-        return staff_ask($kind, $target, $amount, $reason, $evidence);
+        return $work();
     } finally {
         $db->run("SELECT RELEASE_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)))", ["mcc_staff_{$userid}"]);
     }

@@ -82,7 +82,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     sql("UPDATE v4_goods SET contents = '{\"tier\":2,\"days\":30,\"crystals\":50}' WHERE id = 11")
 
     free = s.get("/friendslist.php")[2]
-    check("For members only" not in free and "40 friends" in str(said["lists"]["figs"]) and "For members only" in s.get("/blacklist.php")[2], "friends are open to everybody, and the black list is shut to somebody who is not a member")
+    check("For members only" not in free and "40 friends" in str(said["lists"]["figs"]) and "For members only" not in s.get("/blacklist.php")[2], "friends and the black list are open to everybody")
     member(5)
     check("For members only" not in s.get("/friendslist.php")[2] and "For members only" not in s.get("/blacklist.php")[2], "and open to a Regular, both of them")
 

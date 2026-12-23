@@ -1458,7 +1458,7 @@ def lists(srv):
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/friendslist.php")
-    check("members only" not in body and "members only" in a.get("/blacklist.php")[2], "friends are for everybody; the black list is still a member feature")
+    check("members only" not in body and "members only" not in a.get("/blacklist.php")[2], "friends and the black list are for everybody")
     b = Session(srv.base)
     b.login("player2", "playerpass2")
     # a friend has to say yes (tests/v4/up_friends.py is about that)

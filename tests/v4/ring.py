@@ -184,8 +184,8 @@ def turns(srv, s, logins):
     sql("UPDATE v4_fights SET acted = acted - 601")
     together(logins, lambda x, i: x.get("/index.php"))
     exp = float(user(2)["exp"])
-    check(row()["state"] == "walked" and exp == 5000 - round(21 ** 3 * 2.2 / 100) and user(2)["attacking"] == "0" and one("SELECT COUNT(*) FROM attacklogs") == "1" and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "1",
-          "ten minutes without a turn is walking away: one percent of a level, taken once by eight pages at once", (exp, row()["state"]))
+    check(row()["state"] == "walked" and exp == 5000 - round(21 ** 3 * 2.2 / 100) and user(2)["attacking"] == "0" and one("SELECT COUNT(*) FROM attacklogs") == "1" and one("SELECT COUNT(*) FROM events WHERE evUSER = 3 AND evTEXT LIKE '%walked away%'") == "1",
+          "ten minutes without a turn is walking away: one percent of a level, taken once by eight pages at once", (exp, row()["state"], user(2)["attacking"], one("SELECT COUNT(*) FROM attacklogs"), sql("SELECT evTEXT FROM events WHERE evUSER = 3")))
     fresh()
     sql("UPDATE users SET attacking = 3, exp = 10 WHERE userid = 2")
     home = sess.get("/index.php")[2]

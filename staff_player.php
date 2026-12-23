@@ -27,17 +27,21 @@ if (staff_sent('staff_file', $said)) {
         $upto = in_int('reports', 0, $_POST);                             // the open reports this is for, up to the newest on the page
         $why = 'Pick something to do.';
         if ($kind !== '') {
-            $db->attempt(function () use ($db, $userid, $f, $id, $kind, $n, $upto, &$why): bool {
-                unset($GLOBALS['mcc_staff_ask']);
-                $why = staff_do($kind, $f, $n, in_str('reason', 1000, '', $_POST));
-                if ($upto > 0 && $id !== (int)$userid && in_array($kind, MCC_STAFF_AGAINST, true) && check_access('manage_player_reports')) {
-                    if ($why === null) {
-                        proof_close($id, $upto, 'acted', (int)$GLOBALS['mcc_staff_act']);
-                    } elseif (isset($GLOBALS['mcc_staff_ask'])) {
-                        $db->exec("UPDATE `preports` SET `prASK` = ? WHERE `prREPORTED` = ? AND `prSTATE` = 'open' AND `prID` <= ?", [$GLOBALS['mcc_staff_ask'], $id, $upto]);
+            $why = staff_alone(function () use ($db, $userid, $f, $id, $kind, $n, $upto): ?string {
+                $why = null;
+                $db->attempt(function () use ($db, $userid, $f, $id, $kind, $n, $upto, &$why): bool {
+                    unset($GLOBALS['mcc_staff_ask']);
+                    $why = staff_do($kind, $f, $n, in_str('reason', 1000, '', $_POST));
+                    if ($upto > 0 && $id !== (int)$userid && in_array($kind, MCC_STAFF_AGAINST, true) && check_access('manage_player_reports')) {
+                        if ($why === null) {
+                            proof_close($id, $upto, 'acted', (int)$GLOBALS['mcc_staff_act']);
+                        } elseif (isset($GLOBALS['mcc_staff_ask'])) {
+                            $db->exec("UPDATE `preports` SET `prASK` = ? WHERE `prREPORTED` = ? AND `prSTATE` = 'open' AND `prID` <= ?", [$GLOBALS['mcc_staff_ask'], $id, $upto]);
+                        }
                     }
-                }
-                return $why === null || isset($GLOBALS['mcc_staff_ask']);
+                    return $why === null || isset($GLOBALS['mcc_staff_ask']);
+                });
+                return $why;
             });
         }
         $said = $why === null ? staff_done(match ($kind) {
