@@ -41,6 +41,11 @@ They are all laid out on the desk, like a hand of patience. Eleven, and it is he
 "Hazel," says Augusta. "They all put hazel. I have got nine thousand hazels in here, and I never saw a pair in my life." She has pulled your lamp round. "What would you call those?"
 > "Tired." | w+5 t+4 | She writes it down. She writes it down in the box. "It is the first honest one in the building," she says, "and they will have to let you in anywhere."
 > "Hazel." | w+4 t+2 | She lays down her pen. She looks into them for so long that the queue starts to cough. "Well, I am damned," says Augusta Penn.
+# committee | Form ninety | once did=pardon=signed,left,torn
+"I had to type it," says Augusta Penn. "Your pardon. It came down from the Undersecretary with a cross where the name goes. I said, there is no form for that. He said, then make one." She lays it in front of you, blank. It has a number in the corner. "I made it," says Augusta. "Form ninety. It has only been used the once, and I was never told how it came out."
+> "How does it file?" | w+5 t+3 | "Badly," she says. "It is the only paper in this building that says a thing did not happen. I have put it between Lighthouses and Livestock, and I look the other way."
+> "How do you think it came out?" | w+3 t+4 | She takes her time. "You stand like someone who has not got it in their pocket," says Augusta, "or like someone who has, and can feel it. I am seldom at a loss." She stamps your hand. It says SEEN.
+> "Give me one for a friend." | w+3 t+2 | "Forty people have asked me that since breakfast," she says. "You are the first who has not said what the friend did." She does not give you one. She does let you see that the drawer is not locked.
 
 @ barnaby | Barnaby Stile | Barnaby | Tailor, by appointment | he | city=11 temper=grand door=counter:armour sweet=augusta
 is: Has measured four governments, and says that they were all of them shorter than you would think.
@@ -81,6 +86,11 @@ There is a rail at the back with a sheet over it. He has let you see. There are 
 Nine hundred men go by in step. "Oh," says Barnaby Stile, as if somebody had trodden on him. "Oh, no. Look at the SEAT of them." He has turned up his collar. "I could weep. How can they be expected to go and die in that?"
 > Salute | w+4 t+2 | Nine hundred heads go left. In the fourth rank there is a tall one, with a good straight back. Her coat fits. He does not see it, he has got his hands over his eyes. You wonder what you ought to say.
 > "What would you put them in?" | w+5 t+2 | "Grey flannel," he says instantly. "Turn-ups. They would all of them sit down under a tree, and be sensible."
+# oranges | A suit for a witness | once did=witness=spoke,vague,forced
+"I dressed Aldous Crane for the committee," says Barnaby Stile, with pins in his mouth. "I made him a coat for a man who has nothing to be ashamed of. It is a matter of the shoulders." He takes the pins out, one at a time. "He put it on, and he looked in the glass. He said, take it in a little, Stile, I have got smaller. And I had, you know. I had measured him that morning."
+> "It was a very good coat." | w+5 t+2 | "It was the best that I ever made," says Barnaby. "He sent it back, afterwards, brushed. There was orange peel in the pocket. I have left it there."
+> "What would you make for me?" | w+4 t+3 | He walks all the way round you. "Something that does up," says Barnaby finally. "You go about as though you were expecting to be searched."
+> "What did he say about me?" | w+3 t+4 | "That you never asked him the price," says Barnaby. "Or that you did. He said it twice, and I had my mouth full. He seemed to feel that it settled something."
 
 @ jory | Lieutenant Jory Cadmus | Jory | Quartermaster, the Grey Fleet | he | city=12 temper=shy door=counter:gun sweet=
 is: Has signed for eleven battleships, and can account for nine.
@@ -122,6 +132,11 @@ He holds up the lamp. You had expected that it would be loud. It is as big as a 
 He is up in the tower, with the big lamp. Click, he goes, click, click. Far off somebody clicks back. "I ask them where they are," says Jory, "and they always say, 'Here.'" He is laughing. "It is Halberd. It is my friend Potts. He has been saying it for four years."
 > Send something for him | w+5 t+2 | You give him a word to send. There is a pause. There is a very long string of clicks. "I had better not say that one out loud," says Jory, red to the ears. "He would like to know who you are."
 > "Send, 'So am I.'" | w+6 t+4 | Click. Click, click. The answer is slow in coming. Then, one after another, right out to the edge of the dark, there are eleven little lights saying it.
+# tide | On the tide | once did=fleet=sails,chose,stays
+"I was on the signal deck," says Lieutenant Cadmus. "That night. I wrote down everything that was said, that is one of my duties. And then I looked at it, and there was a," he goes red, "there was a civilian in it." He has the log with him, wrapped in oilcloth. He has it open at the page. "I have put you down as weather," says Jory. "I hope that is all right."
+> "What sort of weather?" | w+5 t+3 | "Fresh," he says. "Fresh, backing north." He is scarlet. "I could make it stronger. I did think about stronger."
+> "Put my name in." | w+4 t+4 | He unscrews his pen. He writes it very small and very clear, and blots it, and looks at it with his head on one side. "They will shoot me for that," says Jory happily. "It looks *much* better."
+> "Did they do right?" | w+4 t+5 | He thinks for so long that the tide turns. "I only do the stores," says Jory Cadmus. "But we have used a great deal more soap since. I do not think that people wash if they think it does not matter."
 
 @ bill | Wilhelmina Treadgold | Bill | Tattooist | she | city=12 temper=dry door=fight sweet=
 is: Has drawn on more of the Navy than the Admiralty has.
@@ -203,6 +218,11 @@ msg broke: There was a meeting this morning, with the Valmont boy. He had one of
 She has bent the fork at the Honour Satisfied, just by looking at it. "Tin," says Isaura. "They put this in people's mouths." She has got out a small hammer; it seems that she has one on her. The waiter goes for the manager.
 > Hold it still for her | w+5 t+2 | She does the whole canteen. It is two in the morning when they have the last one off you. The manager eats a pea with his, and has to go outside.
 > "It is only a fork." | w+3 t+2 | "It is only a FORK," says Isaura Monk to the room. She goes on saying it all the way up the hill, stopping now and then to say it to a wall.
+# valcourt | Two hundred gilt chairs | once did=duel=won,lost,stood
+"I made both of those swords," says Isaura Monk. "Yours, and the Maestro's. People do not think of that. I sit at the back, and whatever happens it is me that has done it." She has got your blade across her knees. You had not seen her take it. "I know what this one did," she says. "I have been over it with a glass. I want to know what it was like."
+> "Heavy." | w+5 t+4 | "Good," says Isaura. "It should be. I put that in. They come to me and they say, make it so I will not notice. I throw them out in the street."
+> "It was the best thing in the room." | w+6 t+2 | She says nothing whatever. She goes on with the stone, long strokes, away from her. It is about a minute before you see that she has gone red to the ears.
+> "I would sooner that I had never held it." | w+3 t+6 | "Then you can keep it," says Isaura. She gives it back to you by the handle. "It is the other sort that I worry about."
 
 @ fabian | Fabian Crewe | Fabian | Professional second | he | city=13 temper=dry door=train sweet=isaura
 is: Has attended two hundred and eleven duels, and has persuaded a hundred and fifty of them to have lunch.
@@ -244,6 +264,11 @@ msg colonels: The two colonels have dined. There was a coolness over the fish. B
 It is ten past five, and the grass is wet. There is a case there with two pistols in it, there are two chairs for the surgeons, and there is Fabian. And nobody else has come. "Neither of them," he says. "Not one." He has got a look on him that you cannot at first put a name to. "It is my favourite kind," says Fabian Crewe.
 > Watch the sun come up with him | w+6 t+4 | You have one chair and he has the other. A hare comes out. It sits down exactly where a man would have stood. "Honour," says Fabian, very softly, "is satisfied."
 > Do the paces | w+4 t+2 | You walk ten; you turn; you point your finger. He takes a long time to die. He does it beautifully, all over the wet grass, and then has to go home and change.
+# folio | A second's opinion | once did=folio=forged,stolen,given
+"I was asked to be second to Madame Beatrix," says Fabian Crewe, "in the matter of lot one hundred. There was no duel. I was to stand beside her and look as if there might be one." He taps his ash into his own hat. "I had an excellent view of your Mr Finch. I have seen men go to be shot who walked better. And do you know, I would have given anything to be him."
+> "Why?" | w+4 t+4 | "She *laughed*," says Fabian. "When he had gone. I had stood beside that woman for six hours. She has a very nice laugh. It has a sort of a hinge in it."
+> "He practises that walk." | w+5 t+2 | "Does he?" says Fabian. He tries it, to the corner and back. It is alarmingly good. He says that he will use it for the next one.
+> "You do not miss much." | w+3 t+4 | "I am paid to count," says Fabian. "Paces, mostly. I counted the folio in, and I counted it out." He looks at the end of his cigar. "I have not been asked what I made it come to. I thought that I would mention that I had not been asked."
 
 @ noor | Noor Ashby | Noor | Signal operator, box zero | she | city=14 temper=dry door=raid sweet=wendell
 is: Knows where every train on the line is, and one or two that are not on it.
@@ -284,6 +309,11 @@ There is a moth going round the lamp. "He is on the 21.10," says Noor. "He comes
 She hits the rail with the hammer, and puts her head on one side. Ting. "Good," says Noor. Ting. "Good." Tock. She stops there. She does it again. Tock. "That one is thinking about something," she says, and chalks a cross on it.
 > Try the next one | w+4 t+3 | Ting. You are ridiculously happy. You do about half a mile. When you look up it is getting dark, there is a hammer in your hand, and you cannot see Noor or the station.
 > "What does a person sound like?" | w+6 t+3 | She taps you on the forehead, quite gently, with one knuckle. She listens. She gets out the chalk.
+# last | The ten to four | once did=ending=ashes,morning,coats,ferry,register,chair
+"I put you through," says Noor Ashby. "That night. Zero Halt, one up, no lights. There is no train in the book at that hour. I pulled the lever, and the bell rang back once." It is dark in the box, except for the lamps on the frame. "I have worked here for eleven years," she says. "I never saw anybody come back down that line until you. I had to look up which light it was."
+> "Which light was it?" | w+5 t+3 | "That one," says Noor. It is a small green one at the very end, and it is on. "I leave it," she says. "It uses next to nothing."
+> "What did you think was up there?" | w+3 t+5 | "I thought that it was where they kept the end," says Noor. She sees your face. "Of the line," she says.
+> "Thank you for the signal." | w+6 t+4 | "You saw it?" she says. You say that you did. She turns round to the frame and polishes a lever for a while. "Nobody ever says if they saw it," says Noor.
 
 @ wendell | Wendell Oake | Wendell | Caretaker of a building that is not on the plan | he | city=14 temper=warm door=learn sweet=noor
 is: Has the keys to everything here, and has been asked not to look, and does not, and says so rather often.
@@ -325,4 +355,9 @@ There is a street here with nine little houses, and a green, and a swing. The cu
 "That will be the fourth table from the window," says Wendell. "It has been eleven months. I did think of asking you. Do you suppose that it is too fast?" He has put water on his hair. Noor Ashby is over there, with her back very straight, not looking round, and you can see that she has moved her handbag off the other chair.
 > "I would go two tables, Wendell." | w+6 t+3 tie:noor+6 | "TWO?" he says. He gets up. He sits down. He gets up again, and goes over there with his cup rattling like a tram. "Is anybody," you hear him say. "No," says Noor. "Nobody has. Not for years."
 > "It is just right." | w+5 t+4 tie:noor+3 | "I thought so," says Wendell. "You do not want to go startling people. It will be July." He looks into his tea, and he smiles at it, all the way to the bottom.
+# rooms | A building on the plan | once did=ending=ashes,morning,coats,ferry,register,chair
+"It is not my building, that one up the hill," says Wendell Oake. "I had the key to its coal hole, that is all. I used to go in, Christmas, and see to the boiler. All those people at all those desks, and not one of them ever looked up. I left them a mince pie each." He counts on his fingers. "And next day there would be a card for me. *Oake, W. Brings pies.*"
+> "What did you do with the cards?" | w+5 t+3 | "Kept them," says Wendell. He has them on a shelf, in a row, eleven of them, like invitations. "They were very well observed," he says. "One year it was mutton, and they had put that."
+> "You knew what it was?" | w+2 t+6 | He takes off his cap. "I knew that they were cold," says Wendell. "I thought, somebody ought to see to that first, and then see about the other. I never did get on to the other. I am glad that somebody did."
+> "Will you be going up this year?" | w+6 t+3 | "I shall see if there is anybody there," says Wendell. "If there is not I shall leave them on the step. You never know who will be passing."
 TXT;

@@ -60,6 +60,8 @@ foreach ($tabs as $k => $name) {
     echo "<a href='court.php?v={$k}'" . ($k === $view ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
 echo "</nav><div class='law'>";
+$back = $view === 'case' && $c !== null ? echoes('court', $id) : '';          // who else is in the building
+echo $trial ? '' : $back;
 $tastes = function (array $likes): string {
     $good = $bad = [];
     foreach ($likes as $way => $n) {
@@ -391,5 +393,5 @@ if ($view === 'record') {
     }
     echo "<p class='tally'>" . ($p['cases'] ? "Charged {$p['cases']} " . ($p['cases'] === 1 ? 'time' : 'times') . ". Walked free {$p['walked']}, convicted {$p['guilty']}, bail skipped {$p['skipped']}." : 'You have never been charged with anything.') . '</p></div>';
 }
-echo '</div>';
+echo $trial ? $back : '', '</div>';
 $h->endpage();

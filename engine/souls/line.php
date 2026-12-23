@@ -41,6 +41,11 @@ Her hands are going, on the bar. She cuts, she riffles, she deals. There is noth
 "Never look at their faces," Dinah is saying to the class. "Look at the hands. The face will tell you what he would like to have. The hands will tell you." Nineteen pairs of hands go under nineteen bits of table.
 > Put yours on the table | w+5 t+4 | They all look. "Well?" says Dinah. A small girl at the back puts her own hand up. "Been hungry," she says. "Not now, though. Lost something, off that finger." Dinah gives her the first white jacket of the year.
 > Sit in, and deal a hand | w+4 t+2 | You turn over your own. It has got two aces of spades in it. Nobody knows how, least of all you. "You will go a long way," says Dinah, "and I should start now."
+# round | The odds on the sixth | once did=bout=won,thrown,own
+"I do not bet," says Dinah Marchbanks. She is dealing to an empty table. "I keep a book of what I would have done. The night of the Tarn fight I had her down for the sixth." She turns over a card. "Everybody in this town had her down for the sixth. There were only two people who could have known any different, and she was one."
+> "Were you right?" | w+3 t+3 | "I am always right about the money," says Dinah. "I am never right about people. It is why I do not bet." She squares up the pack. "I wrote down your face, that night, though. In case it was ever worth something."
+> "It was up to her." | w+4 t+4 | "It never is," says Dinah. "In this town?" She looks at the card that she has turned over. She puts it back without showing you. "I should like to think so," she says.
+> "What have you got me down for?" | w+4 t+2 | She gets out the book, and finds the page, and looks from it to you. "I would have lost," says Dinah. It seems to have cheered her up.
 
 @ solly | Solly Brandt | Solly | Cut man, and corner of last resort | he | city=6 temper=warm door=fight sweet=dinah
 is: Has stopped more blood than the infirmary, with a good deal more talking.
@@ -82,6 +87,16 @@ msg bag: Here, your lad with the bad eye, he is in the infirmary, and he can see
 A pigeon has got a bad wing. It is on the back of the bench, breathing, with its beak open. "You are doing lovely," says Solly to it, out of the side of his mouth. "It is nothing. Do not look down."
 > Hold the bird | w+5 t+3 | He does it up with a match and a bit of tape. You can feel its heart going like a watch. It comes back every day until June, he says, and never brings him a thing.
 > Fan it with the paper bag | w+4 t+2 | It gets up. It has a look round for the other one. "Seconds OUT!" shouts Solly, and it goes off over the sea wall in one long wobble.
+# belt | Cut man | once did=bout=won,own
+"I have done eyes for six champions," says Solly Brandt. "Six, and I never saw a kid do what that kid did. I was in the other corner. I should have been working." He has got you by the sleeve. "I stood there with the sponge. My fighter says, Solly, I am bleeding. I say, shush. I am watching."
+> "What did you see?" | w+5 t+3 | "She was *listening* to somebody," he says. "In the middle of all that noise. And I look over at her corner, and it is you, and your mouth is shut." He shakes his head. "I have been telling it for months. Nobody believes the part about your mouth."
+> "How is your fighter?" | w+4 t+4 | "He has got a fish shop. He was never so happy," says Solly. "He sends me a haddock. You did him a favour. I have not told him who to thank."
+> "She did it. I held the towel." | w+5 t+4 | "That is all there is," says Solly. "That is the whole of the job. You would be amazed how many cannot hold the towel."
+# sixth | The sixth round | once did=bout=thrown
+"I have seen a thousand of them go down," says Solly Brandt. He is wringing out a sponge, and he goes on wringing it after it is dry. "I know what it looks like when a kid is hit. I know what it looks like when a kid has been told." He does not look round. "I do not say anything. I am a cut man. There was not any cut."
+> "It was me that told her." | w+3 t+7 | The sponge stops. "I know that," says Solly. "I wanted to see what sort you were." He thinks it over. "You are the sort that is sorry," he says. "I have worked for worse. I have worked for the ones that slept."
+> "What happens to them, after?" | w+3 t+4 | "They get up," says Solly. "That is what nobody tells you. They get up, and they are ever so polite to you, for the rest of their lives."
+> Hold the bucket for him | w+4 t+3 | You do four fights with him, up and down the steps, and he does not mention it again. At the end he gives you the good towel to dry your hands.
 
 @ ansel | Ansel Tidy | Ansel | Salvage diver | he | city=7 temper=dry door=counter:keep sweet=morag
 is: Has been to the bottom four hundred times, and says it wants a sweep.
@@ -123,6 +138,11 @@ There is a blanket with a day's work on it: a boot, a plate, a brass tap, half a
 "Why is it always the left?" says Ansel. He has got eleven boots in a row. "I ask myself. There is a sea bed full of ships, and I have never come up with a right. Somewhere there is a man like me, who has got nothing else."
 > "Write to him." | w+5 t+2 | He puts it in a bottle. It is a very civil note. In the spring there is a parcel from a place that neither of you can say, and eleven rights in it, and none of them are a pair.
 > Take one, and put it on | w+4 t+2 | It fits. You both feel a bit of a chill. "Well," says Ansel. "That is one accounted for," and he strikes it off the list.
+# intent | What is down there | once did=ship=people,box,both,late
+"I went down to that ship of yours," says Ansel Tidy. He is eating an apple. "The *Good Intent*. She is sitting quite straight. There is a cup on the table in the master's cabin, and it has not fallen over." He looks at the apple. "It is generally the cup that I go home and think about. Not this one. This one I thought, well. They got out."
+> "What else is in the cabin?" | w+3 t+3 | "Paper," says Ansel. "It was paper. It is more of a soup." He finishes the core as well. "If it was wanted, it is not wanted now. I do not dive for soup."
+> "I think about it as well." | w+5 t+4 | "You were up top," he says. "That is the bad end. Down there it is quiet, and it is all over. It is up top that you have got to choose." He gives you an apple. He has polished it on his boot.
+> "Bring up the cup." | w+4 t+2 | "I did," says Ansel. It is in his pocket. It has a blue line round it. He would not mind, he says, if it was you that had a drink out of it. So you do.
 
 @ morag | Morag Eddy | Morag | Harbour pilot | she | city=7 temper=gruff door=room sweet=ansel
 is: Brings in the ships that will be told.
@@ -164,6 +184,11 @@ She has a chart on the table, that she has inked herself. There is a small cross
 You cannot see her. You hear the bell, and when you are close to it you hear that there is somebody in there talking. "Come on," she says. "Come on, my lamb. A bit over. That is it. Mind the wall." There is no ship. Not that anyone has seen.
 > Take the rope from her for an hour | w+6 t+5 | You do not say anything about it, and she does not. "My arm was tired," says Morag. She sits down by you on the stones, and you ring.
 > Go away again, softly | w+4 t+5 | "I know that was you," she says to you the next day. "You put your heels down." She gives you a herring, in a page of newspaper. It is a very good herring.
+# lamp | The lamp | once did=keeper=stays,gone
+"I bring them in past Skerrin in the dark," says Morag Eddy. "Twenty years. There were nine nights in the year when I would put my own hand over my eyes. I knew. We all knew." She has not turned her head from the water. "And then a stranger gets off a boat and says it out loud, in front of the minister."
+> "Somebody had to go first." | w+4 t+5 | "Aye," says Morag. "It had to be somebody who could go home after." It is not quite an insult. She thinks about it. "Thank you," she says. She says it like somebody getting a splinter out.
+> "Is it bright enough for you now?" | w+4 t+3 | "I can read my own watch by it," says Morag. "At four miles. I tell it, all right, man, I can *see* you."
+> "You could have said." | w-2 t+5 | "I could," she says. The pilot boat goes up, and it goes down. "I have a boy who works the ferry," says Morag. "That was on my card." She stays angry with you until the harbour mouth, and there she stops.
 
 @ cuthbert | Cuthbert Lyle | Cuthbert | Head porter, Saint Orrin's | he | city=8 temper=grand door=learn sweet=ilse
 is: Has let nine thousand clever people in at the gate, and could tell you which of them wiped their feet.
@@ -205,6 +230,11 @@ The shelf goes back a long way. "Umbrellas," says Cuthbert Lyle. "Gowns. A leg. 
 "I had one at eleven last night," says Cuthbert. "He knocked. He was as white as a sheet. He said, 'Lyle, what if none of it is about anything?'" He pours the milk in. "He is a great man. He has a statue."
 > "What did you tell him?" | w+5 t+4 | "I told him that it was sausages tomorrow," says Cuthbert Lyle, "and he thanked me, and went to bed."
 > "Well? What if it is not?" | w+5 t+3 | He stirs, for a good while. "Then somebody," he says, "will still have to see to the gate."
+# lecture | A matter of the Doctor | once did=quire=forgiven,public,broken
+"I have been asked to keep a chair for Dr Quire," says Cuthbert Lyle, "since before you were born. By the fire. He would sit in it and ask me if I was cold. Every night. I used to say, no, Doctor, thank you." He straightens a key on its hook. "I read about it, you know. What they made out of that. It began with me."
+> "What would you have said to him?" | w+5 t+5 | "I would have said yes," says Cuthbert. "It is a stone lodge. I was *perished*. I thought it would be a liberty." He puts another shovel on the fire. He does it with great dignity, and stands in front of it.
+> "How is he?" | w+4 t+3 | "He asked me something new on Sunday," says Cuthbert. "He asked me my name. I have been here for thirty-four years. I told him, and he wrote it on his cuff."
+> "Are you cold?" | w+7 t+4 | It takes him a moment. He looks behind him, in case it was meant for somebody else. "Yes," says Cuthbert Lyle. "Thank you. I am, rather."
 
 @ ilse | Professor Ilse Hartnoll | Ilse | Grinds lenses, teaches light | she | city=8 temper=shy door=key sweet=cuthbert
 is: Can see the rings of a planet, and not the step.
@@ -327,6 +357,11 @@ It is one in the morning, and she has got the big pan on. "I might as well show 
 "There was a pony got loose," says Nettie. "He came up in the cage, all on his own, stood there like a lord. Ten years he had been down. He had never seen a Wednesday. I had this pan warm." She shows you how big he was. "I washed him. He was WHITE, underneath. Nobody ever knew."
 > "Where is he now?" | w+5 t+3 | She takes you out the back. He is in the yard, with a hat on, for the sun. He is eating what looks like somebody's leek.
 > "What did Bram say?" | w+5 t+3 | "He said, 'That makes four hundred and two,'" says Nettie. "I do not know what he meant by that. He had to go and sit down."
+# two12 | Two hundred and twelve breakfasts | once did=pit=men,books,both
+"Nora Finch had this canteen the week that they came up," says Nettie Sugg. "I had gone to my sister's. I come back, and there is a list on the wall of who has an egg and who does not. Clerks! At my tables!" She points with the ladle. There is a mark on the door frame at the height of a man's shoulder. "That is as far as the queue went," she says. "Out there. As far as the wheel."
+> "What did they want, when they came up?" | w+5 t+3 | "Marmalade," says Nettie. "Nora says that you could not have got a knife between them for the marmalade. Nine years some of them had been thinking about it."
+> "I remember the queue." | w+4 t+5 | "She said that you would not come in and sit down," says Nettie. "She said you stood out by the wheel and counted them." She has put an egg in front of you. You had not asked for an egg.
+> "Did they all get one?" | w+5 t+4 | "All that came," says Nettie. She is wiping the same bit of table. "We lay a few over. You always lay a few over."
 
 @ blaise | Sister Blaise | Blaise | Night nurse, the Sanatorium | she | city=10 temper=sharp door=patch sweet=emil
 is: Has sat up with nine hundred people who were not ill, and four who were.
@@ -367,6 +402,11 @@ There is a goat in the corridor. It has an air of having been sent for. "Every e
 "Left leg," says Blaise. A man is coming down out of the sky with his arms going round and round. "I say it will be the left. I have a bag here, and a brandy, and a card with my address." There is a soft sort of thud. "There. Now I am going to go over, and be an angel."
 > Bet on the right | w+5 t+2 | It is both. You split it. The man says that he saw a light, and a face. "That was me," says Blaise. "Hold still. Is there a Mrs Skier?"
 > "Why do they do it?" | w+4 t+3 | "There is a bit in the middle where nobody can ring for them," she says. She does not take her eye off the next. "I should go tomorrow. I would do it in the cap."
+# bed | The bed by the window | once did=edith=asked,taken,left
+"You are the one who came for Miss Calloway," says Sister Blaise. She has not looked up from the chart. "Room forty. Nine years I did her pillows. There was nothing the matter with her chest. I wrote down that there was, every night, at ten, and I underlined it." The pen goes on. "I should like you to know that I underlined it."
+> "Who told you to?" | w+3 t+4 | "Nobody told me," says Sister Blaise. "It was on the chart when I came on. One does not like to be the person who changes a chart." She caps her pen. "I do, now," she says. "I change them all the time. I have sent home eleven."
+> "She does not blame you." | w+4 t+3 | "No, she would not," says Sister Blaise. "I would sooner that she did. It is a very inconvenient virtue, in a patient." She blows her nose like a trumpet, and gives you a pill for yours.
+> "What is on my chart?" | w+5 t+2 | She does look up. It takes her about a second and a half. "Interferes," says Sister Blaise. "Prognosis good."
 
 @ emil | Emil Fauch | Emil | Cable car man, and trapper | he | city=10 temper=dry door=room sweet=blaise
 is: Has gone up and down one mountain sixty thousand times, and has not yet arrived.

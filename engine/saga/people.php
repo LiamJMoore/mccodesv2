@@ -9,7 +9,7 @@
  * met is shown, so put the oldest first. 'ch>=5' means: from the closing of chapter 5.
  */
 return <<<'T'
-@ mags | Mags Dunmore | Keeps the Lantern | 9004
+@ mags | Mags Dunmore | Keeps the Lantern | soul:mags
 [ch>=0] Lets you the room upstairs. Rent is Friday.
 [suspects=yes] Knows more about grey cards than she wants to. Told you not to write back.
 [box=opened] Sent in a card on every lodger for twenty-two years. The one that she sent on you was a lie.
@@ -36,7 +36,7 @@ return <<<'T'
 [witness=forced] Told the committee everything, because you leaned on him. He was very good at being leaned on. He had only ever seen it from the other end.
 [witness=spoke] Told the committee everything, of his own accord, beginning with the oranges.
 
-@ calloway | Inspector Calloway | Police, more or less | 9044
+@ calloway | Inspector Calloway | Police, more or less | 9067
 [ch>=0] Drinks one coffee a night and pays for it. Unusual among policemen.
 [suspects_cal=yes] You asked him what his own card had said. He told you to mind how you go, and meant it.
 [pulled=cal] Mislaid eleven drawers of evidence to pay for his sister's lungs. You read it in a book.

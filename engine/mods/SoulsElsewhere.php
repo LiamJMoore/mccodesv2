@@ -63,7 +63,7 @@ function souls_street(int $userid, int $city, string $district): string
         }
         $p = souls_whole($p, $r);
         if ($p['city'] === $city && ($w = souls_where($p))['at'] === $district) {
-            $out[] = "<a href='souls.php?who={$p['id']}'>" . ($r['met'] !== null ? souls_e($p['name']) : souls_e($p['stranger'])) . '</a>, ' . souls_e(lcfirst($w['place']));
+            $out[] = "<a href='souls.php?who={$p['id']}'>" . ($r['met'] !== null || echoes_known($userid, $p['id']) ? souls_e($p['name']) : souls_e($p['stranger'])) . '</a>, ' . souls_e(lcfirst($w['place']));
         }
     }
     return "<p class='who-is-here'>" . ($out ? 'Here now: ' . implode('. ', $out) . '. ' : 'Nobody here that you would know. ') . "<a href='souls.php'>People you know</a></p>";

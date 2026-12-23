@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * The words of the story. A blank line starts a paragraph; one that opens with [finch=kept] is shown only to players
- * who made that choice. Straight quotes are turned into curly ones on the page. 'after' is what the player reads once
+ * who made that choice, or who did that in a moment they played (moments.php): the conditions are those of engine/mods/Saga.php. A line
+ * with only ~ on it is where the moment of the chapter comes; without one it comes after the last line. Straight quotes are turned into curly ones on the page. 'after' is what the player reads once
  * the work is done; 'end' scenes are the three ways it finishes.
  */
 const MCC_STORY_SCENES = [
@@ -45,6 +46,8 @@ const MCC_STORY_SCENES = [
         It is not your trouble. It is, however, in your chair.
         T, 'after' => <<<'T'
         You come back with something under your coat. Finch sees the shape of it and breathes out. From the foot of the stairs Mags calls up, wanting to know who has been in the house.
+
+        [stairs=towel,sneeze,cap]She wants to know, she says, because she is a towel short.
         T],
     4 => ['scene' => <<<'T'
         [finch=kept]Somebody followed Finch. Since Finch is asleep on your floor, what they have found is you.
@@ -53,11 +56,15 @@ const MCC_STORY_SCENES = [
 
         He is waiting where the streetlamp is broken. A big coat, good gloves, a voice like a drawer closing. "There is a page," he says. "Mr Crane is sentimental about his stationery."
 
+        ~
+
         You think of Mags and the hat. You think about running and find, to your surprise, that you don't care to. He looks at you for a long moment and goes, which is worse.
 
         Across the road a policeman in a brown hat has seen all of it. "They ask you once in this town whether you'll stand up for yourself," says Inspector Calloway. "Everybody listens to the answer. Find somebody worth beating, and answer loudly."
         T, 'after' => <<<'T'
         By morning the story has three men in it. By noon, four. Calloway finishes his coffee and does not write any of it down.
+
+        [alley=button]Mags sews your button back on. She does not ask how it came to be in your pocket. She uses black thread, doubled, and bites it off.
         T],
     5 => ['scene' => <<<'T'
         The invitation is on thick paper. The restaurant has no prices on the menu and only one customer.
@@ -68,6 +75,14 @@ const MCC_STORY_SCENES = [
 
         [finch=told]"You gave up Mr Finch for five hundred dollars. I would have paid a thousand. Learn to haggle."
 
+        [alley=stairs]"I was given your message, about the stairs," he adds. "I did not laugh."
+
+        [alley=columns]"And you have never seen anything with columns in it," he adds. "It has been a great comfort to me."
+
+        [alley=page]"My man has begun to ask me what it says," he adds. "He never used to ask me things."
+
+        ~
+
         He lays an envelope beside your plate and keeps two fingers on it.
 
         "Make a little more of a name first," he says. "I don't hire beginners. Then come back and tell me whether you would rather be paid by me, or noticed by me."
@@ -76,6 +91,10 @@ const MCC_STORY_SCENES = [
         T],
     6 => ['scene' => <<<'T'
         Somebody has been through your room. Nothing is broken. Everything is an inch to the left.
+
+        ~
+
+        [plate=toast]There is a clean plate on the table that was not there this morning. It has a piece of toast on it. It is burnt.
 
         [crane=took]"Crane counts what he's bought," says Mags. She does not mention the envelope. She has a way of not mentioning things that you can hear from the street.
 
@@ -96,9 +115,13 @@ const MCC_STORY_SCENES = [
 
         "Crane has never been arrested with a gun in his hand. He does it with paper. Shipping weights, companies with no doors, a signature here and there. If you want to hurt him, learn to read what he writes."
 
+        ~
+
         He leaves a school prospectus beside the saucer, and the exact change.
         T, 'after' => <<<'T'
         The third column is not a weight. It is a price, and the fourth is a person. You read the page again from the top, and this time it reads back.
+
+        [page=june]Ninety is what it cost M.B. to be married. She has been paying it every June since.
         T],
     8 => ['scene' => <<<'T'
         The telephone in the hall rings once, stops, and rings again. That is how you know it is Finch.
@@ -111,7 +134,9 @@ const MCC_STORY_SCENES = [
 
         There is a noise behind him: a door, or something being used as one. "Go and look. Don't write it down." The line goes quiet. This time he does not ring twice.
         T, 'after' => <<<'T'
-        The address is a shipping office with the blinds down. You count the men on the door, then the minutes between them, and you write nothing down.
+        [blind=bench,way,ticket,sky,cabbage]You come home on the last train, with four other people and no conversation. You have not written anything down.
+
+        [blind!=bench,way,ticket,sky,cabbage]The address is a shipping office with the blinds down. You count the men on the door, then the minutes between them, and you write nothing down.
         T],
     9 => ['scene' => <<<'T'
         Nobody robs Aldous Crane alone. Several people have tried, and Mags can point to where each of them used to sit.
@@ -171,8 +196,8 @@ function story_text(string $text, array $choices): string
 {
     $out = '';
     foreach (preg_split('/\n\s*\n/', trim($text)) as $p) {
-        if (preg_match('/^\[(\w+)=(\w+)\]/', $p, $m)) {
-            if (($choices[$m[1]] ?? '') !== $m[2]) {
+        if (preg_match('/^\[([^\]]+)\]/', $p, $m)) {
+            if (!saga_holds(saga_condition($m[1]), $choices)) {
                 continue;
             }
             $p = substr($p, strlen($m[0]));

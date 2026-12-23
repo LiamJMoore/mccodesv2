@@ -8,9 +8,10 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 const MCC_TENT_SHOWN = 8;
-$bots = $db->all('SELECT `cb`.`cb_npcid` AS `id`, MAX(`cb`.`cb_money`) AS `prize`, COALESCE(MAX(`b`.`beaten`), 0) AS `beaten`, COALESCE(MAX(`b`.`mine`), 0) AS `mine`
+$bots = $db->all('SELECT `cb`.`cb_npcid` AS `id`, MAX(`cb`.`cb_money`) AS `prize`, COALESCE(MAX(`b`.`beaten`), 0) AS `beaten`, COALESCE(MAX(`b`.`mine`), 0) AS `mine`, ' . MCC_ECHOES_RING . '
                   FROM `challengebots` AS `cb` LEFT JOIN (SELECT `npcid`, COUNT(*) AS `beaten`, SUM(`userid` = ?) AS `mine` FROM `challengesbeaten` GROUP BY `npcid`) AS `b` ON `b`.`npcid` = `cb`.`cb_npcid`
-                  INNER JOIN `users` AS `u` ON `u`.`userid` = `cb`.`cb_npcid` GROUP BY `cb`.`cb_npcid`, `u`.`level` ORDER BY `u`.`level`, `prize`, `id`', [$userid]);
+                  INNER JOIN `users` AS `u` ON `u`.`userid` = `cb`.`cb_npcid` GROUP BY `cb`.`cb_npcid`, `u`.`level` ORDER BY `u`.`level`, `prize`, `id`', [$userid, $userid, $userid]);
+$past = $bots ? echoes_ring($bots[0]) : [];
 $house = array_values(array_diff(array_map('intval', array_column($bots, 'id')), [$userid]));
 $who = fight_fighters([$userid, ...$house], false, $house);          // the house's own fighters own nothing that could help them, so nobody asks
 $me = $who[$userid];
@@ -26,6 +27,7 @@ $won = array_filter($bots, fn ($b) => (int)$b['mine'] > 0);
 $left = array_sum(array_column($bots, 'prize')) - array_sum(array_column($won, 'prize'));
 echo "<h3>Battle Tent</h3><p class='lede'>House fighters, no questions asked. Beat one for the first time and the tent pays the prize.</p>
 <dl class='facts'><div><dt>Beaten by you</dt><dd>" . count($won) . ' of ' . count($bots) . '</dd></div><div><dt>Prizes still to win</dt><dd>' . money_formatter($left) . '</dd></div><div><dt>A fight costs</dt><dd>' . number_format(fight_cost($me)) . ' energy</dd></div></dl>';
+echo echoes('ring', $userid, $past);
 $next = true;                  // the first one standing gets the gold button; the rest can be challenged too
 $bill = [];
 foreach ($bots as $b) {
