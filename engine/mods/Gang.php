@@ -211,8 +211,9 @@ function gang_get(int $gang): ?array
 function gang_members(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`
+    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`
                      FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`gang` = `u`.`gang` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `u`.`gang`
+                     LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\'
                      WHERE `u`.`gang` = ? ORDER BY `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
 }
 
@@ -406,6 +407,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         crew_settled($who);        // they have a gang now; other gangs need not answer
         event_add($who, "Your application to join the {$g['gangNAME']} gang was accepted, Congrats! <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
+        house_joined($gang, $who);
         return ['name' => $people[$who]['username']];
     }, $who > 0 ? [$who] : []);
 }
@@ -414,6 +416,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
 function gang_remove(array $g, int $who): void
 {
     global $db;
+    house_left((int)$g['gangID'], $who);                     // first, while they are still in it
     $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `userid` = ? AND `gang` = ?', [$who, (int)$g['gangID']]);
     $db->exec('UPDATE `gangs` SET `gangVICEPRES` = 0 WHERE `gangID` = ? AND `gangVICEPRES` = ?', [(int)$g['gangID'], $who]);
     $db->exec('DELETE FROM `v4_gang_posts` WHERE `userid` = ?', [$who]);
@@ -442,6 +445,7 @@ function gang_kick(int $gang, int $by, int $who): array
             }
         }
         gang_remove($g, $who);
+        house_shown_out($gang, $who);
         $by_link = gang_player_link($by, $people[$by]['username']);
         event_add($who, "You were kicked out of {$g['gangNAME']} by {$by_link}");
         gang_log($gang, gang_player_link($who, $people[$who]['username']) . " was kicked out by {$by_link}.");
@@ -475,6 +479,9 @@ function gang_appoint(int $gang, int $by, int $who, string $office): array
         }
         $db->exec("UPDATE `gangs` SET `{$column}` = ? WHERE `gangID` = ?", [$who, $gang]);
         $db->exec('DELETE FROM `v4_gang_posts` WHERE `userid` = ?', [$who]);          // an office is more than any rank
+        if ($column === 'gangPRESIDENT') {
+            house_note($gang, 'boss', $who, $people[$who]['username'], 0, $people[$by]['username']);
+        }
         event_add($who, "You were transferred {$word} of {$g['gangNAME']}.");
         gang_log($gang, gang_player_link($by, $people[$by]['username']) . " gave the {$word} to " . gang_player_link($who, $people[$who]['username']) . '.');
         return ['name' => $people[$who]['username']];
@@ -754,6 +761,7 @@ function gang_found(int $userid, string $name, string $desc): array
                 $db->insert('v4_gang', ['gang' => $id, 'week' => turf_week()]);
                 $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$id, $userid]);
                 crew_settled($userid);
+                house_open($id, time(), $userid, (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], ''));
                 wire_post('gang', $userid, "founded a gang: {$name}");
                 return ['ok' => true, 'id' => $id];
             });
@@ -819,7 +827,7 @@ function gang_close(array $g): void
     }
     armoury_empty($g);
     // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty, or a purse nobody earned
-    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
+    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + house_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
     $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first

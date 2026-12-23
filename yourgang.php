@@ -65,6 +65,21 @@ const YG_ORDERS = [
     'emblem' => ['action=staff&act2=emblem', 'yourgang_staff_emblem', 'president', 'yg_do_emblem'],
     'banner' => ['action=staff&act2=banner', 'yourgang_staff_banner', 'president', 'yg_do_banner'],
     'open' => ['action=staff&act2=open', 'yourgang_staff_open', 'invite', 'yg_do_open'],
+    // the house (engine/mods/GangHouseView.php)
+    'say' => ['action=say', 'yourgang_say', 'member', 'yh_do_say'],
+    'slate' => ['action=slate', 'yourgang_slate', 'member', 'yh_do_slate'],
+    'order_set' => ['action=order_set', 'yourgang_order_set', 'vault', 'yh_do_order'],
+    'order_done' => ['action=order_done', 'yourgang_order_done', 'member', 'yh_do_order_done'],
+    'order_drop' => ['action=order_drop', 'yourgang_order_drop', 'member', 'yh_do_order_drop'],
+    'made_ask' => ['action=made_ask', 'yourgang_made_ask', 'member', 'yh_do_ask'],
+    'made_vouch' => ['action=made_vouch', 'yourgang_made_vouch', 'member', 'yh_do_vouch'],
+    'made_no' => ['action=made_no', 'yourgang_made_no', 'member', 'yh_do_no'],
+    'made_answer' => ['action=made_answer', 'yourgang_made_answer', 'member', 'yh_do_answer'],
+    'made_call' => ['action=made_call', 'yourgang_made_call', 'member', 'yh_do_call'],
+    'made_stand' => ['action=made_stand', 'yourgang_made_stand', 'member', 'yh_do_stand'],
+    'made_swear' => ['action=made_swear', 'yourgang_made_swear', 'member', 'yh_do_swear'],
+    'oath' => ['action=oath', 'yourgang_oath', 'president', 'yh_do_oath'],
+    'frame' => ['action=frame', 'yourgang_frame', 'president', 'yh_do_frame'],
 ];
 /** Which room each address opens. */
 const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
@@ -74,6 +89,8 @@ const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'member
     'op_join' => 'jobs', 'op_out' => 'jobs', 'op_go' => 'jobs', 'op_off' => 'jobs', 'op_drop' => 'jobs', 'op_turn' => 'jobs', 'op_vote' => 'jobs',
     'loans' => 'loans', 'loan_ask' => 'loans', 'loan_unask' => 'loans', 'loan_answer' => 'loans', 'loan_strike' => 'loans', 'loan_terms' => 'loans', 'repay' => 'loans', 'book' => 'book',
     'rank_save' => 'run', 'rank_drop' => 'run', 'rank_give' => 'run', 'emblem' => 'run', 'banner' => 'run', 'open' => 'run',
+    'table' => 'table', 'say' => 'table', 'orders' => 'orders', 'slate' => 'orders', 'order_set' => 'orders', 'order_done' => 'orders', 'order_drop' => 'orders', 'made' => 'made', 'made_ask' => 'made', 'made_vouch' => 'made', 'made_no' => 'made', 'made_answer' => 'made', 'made_call' => 'made', 'made_stand' => 'made', 'made_swear' => 'made', 'oath' => 'made',
+    'black' => 'black', 'past' => 'past', 'frame' => 'past',
     'staff' => 'run', 'idx' => 'run', 'vicepres' => 'run', 'pres' => 'run', 'massmailer' => 'run', 'desc' => 'run', 'ament' => 'run', 'name' => 'run', 'tag' => 'run', 'disband' => 'run'];
 
 syn_watch($ir);
@@ -120,7 +137,8 @@ if (array_filter($wars, fn (array $w): bool => $w['ends'] > 0 && $w['ends'] <= t
     gang_wars_settle([$gid]);
     [$wars, $gang] = [gang_wars($gid), gang_get($gid)];
 }
-$won = (int)$db->value("SELECT (SELECT COUNT(*) FROM `v4_wars` WHERE `a` = ? AND `state` = 'a') + (SELECT COUNT(*) FROM `v4_wars` WHERE `b` = ? AND `state` = 'b')", [$gid, $gid], 0);
+$house = house_glance($gid, $userid);                  // and the wars it has won, while it is asking
+$won = (int)$house['won'];
 $gang['won'] = $won;
 $gang['grade'] = gang_grade_turn($gid, [(int)$gang['gangRESPECT'], $won, (int)$gang['grade']]);
 $members = gang_members($gid);
@@ -138,9 +156,10 @@ if ($room === 'run' && !$back) {
 }
 $board = gang_board($gid);
 $y = ['gang' => $gang, 'role' => $role, 'powers' => $powers, 'members' => $members, 'wars' => $wars, 'board' => $board, 'level' => gang_level((int)$gang['xp'] + array_sum(array_column($board, 'points')))];
+$y['house'] = $house;
 $waiting = gang_can($powers, 'invite') ? (int)$gang['asking'] : 0;
 
-echo "<div class='yg'>" . yg_head($y) . yg_tabs($room, $powers, $wars, $waiting, $back) . $said;
+echo "<div class='yg'>" . yg_head($y) . yg_tabs($room, $powers, $wars, $waiting, $back, house_waiting($y['house'])) . $said;
 match ($room) {
     'building' => yg_building($y, in_choice('room', array_keys(MCC_HQ_ROOMS), '', $_GET)),
     'armoury' => yg_armoury($y),
@@ -153,6 +172,11 @@ match ($room) {
     'jobs' => yg_ops($y),
     'log' => yg_log($gang, $key),
     'run' => yg_run($y),
+    'table' => yh_table($y),
+    'orders' => yh_orders($y),
+    'made' => yh_made($y),
+    'black' => yh_black($y),
+    'past' => yh_past($y),
     default => yg_home($y),
 };
 echo '</div>';
@@ -203,13 +227,15 @@ function yg_head(array $y): string
         . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></div>';
 }
 
-function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back): string
+function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back, int $house = 0): string
 {
     $offers = count(array_filter($wars, fn (array $w): bool => $w['offered'] !== null));
-    $tabs = ['home' => ['yourgang.php', 'Home', ''], 'building' => ['yourgang.php?action=building', 'Building', ''], 'armoury' => ['yourgang.php?action=armoury', 'Armoury', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
+    $tabs = ['home' => ['yourgang.php', 'Home', ''], 'table' => ['yourgang.php?action=table', 'The house', $house > 0 ? (string)$house : ''], 'building' => ['yourgang.php?action=building', 'Building', ''], 'armoury' => ['yourgang.php?action=armoury', 'Armoury', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
         'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && gang_can($powers, 'war') ? 'offer' : (string)(count($wars) ?: '')], 'ladder' => ['yourgang.php?action=ladder', 'Ladder', ''], 'jobs' => ['yourgang.php?action=crimes', 'Operations', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
     if ($room === 'loans' || $room === 'book') {
         $room = 'vault';
+    } elseif (isset(YH_ROOMS[$room])) {
+        $room = 'table';
     }
     if ($back) {
         $tabs['run'] = ['yourgang.php?action=staff', 'Back room', ''];

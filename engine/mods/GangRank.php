@@ -102,6 +102,9 @@ function gang_grade_turn(int $gang, ?array $seen = null): int
         $db->exec('UPDATE `v4_gang` SET `grade` = ?, `grade_best` = ? WHERE `gang` = ?', [$to, max($best, $to), $gang]);
         $name = MCC_GANG_GRADES[$to][0];
         gang_log($gang, $to > $had ? 'The city has a new name for you: ' . $name . '. ' . MCC_GANG_GRADES[$to][3] . '.' : 'The city has gone back to calling you ' . $name . '.');
+        if ($to > $best) {
+            house_note($gang, 'grade', 0, '', $to, $name);
+        }
         $told = [$to, $best, (int)$r['gangPRESIDENT'], gang_plain($r['gangNAME']), $to > $had];
         return $to;
     });

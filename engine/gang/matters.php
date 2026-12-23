@@ -1,0 +1,226 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: what turns up on a gang's table, one at a time. The long stories are in arcs.php; both files are read by engine/mods/GangTable.php:
+ *
+ *   key => [title, who brings it ('bar', 'books' or 'both'), what lies on the table (MCC_TABLE_PROPS), when it may come,
+ *           [the text], what the one behind the bar says, what the bookkeeper says, [the ways it can go]]
+ *   a way:  letter => [label, what it takes from the vault, [three reasons somebody can give], what happens at once, effects, what comes of it]
+ *   what comes of it: a list of [weight, days later, text, effects]: one of them happens, by its weight
+ *
+ * Money is percent of a day's work of everybody in the gang who is about (table_day()): 2.5 is two and a half percent.
+ * When: men=2 that many about; day=14 the house has kept its book that long; never only as the next chapter of something.
+ * Effects: v+3 vault, r+2 respect, bar+1 books-1 what they think of you, heat+5 for everybody who voted for it, deed:honest (MCC_DEEDS),
+ *          folk+kid folk-kid folk=kid (comes to live here, goes, is one of the house), firebar firebooks, next:key:days the next chapter.
+ * Words: {barman} {books} {boss} {street} {rival} {cousin} {kid} {n1} {n2} {m1} are the same people all through one story. A capital inside
+ *        the brackets gives a capital. {n1}, {n2}, {cousin}, {kid} and the barman may be anybody: no he or she for them. The bookkeeper is a she.
+ */
+return [
+'wake' => ['A wake with no family', 'bar', 'glass', '',
+    ['{n1} from the second floor back has died, at a good age, owing nobody. There is no family. The parish will do it on Thursday at nine, in nine minutes.', '{Barman} wonders aloud what the bar would be doing on Thursday otherwise.'],
+    'They always wiped the glass before handing it back.', 'I find no mention of {n1} in the book. That is a compliment.',
+    [
+        'a' => ['Hold it here, and hold it properly', 1.5, ['We are what they had.', 'Nobody goes in nine minutes from this house.', 'The street will remember who came.'], 'The stairs were full by eight. Nobody knew that {n1} had danced for a living.', 'r+3 bar+1', [[1, 16, 'A solicitor has written. {n1} left "the people downstairs" a tin. It was a heavier tin than anybody would have guessed.', 'v+5']]],
+        'b' => ['Send flowers, and go to work', .3, ['It is kind and it is quick.', 'We did not really know them.', 'Thursday is a good night for us.'], 'They were nice flowers. They were the only ones.', '', [[1, 14, 'The new people on the second floor back have asked {barman} what the last tenant was like. {Barman} did not know what to say.', 'bar-1']]],
+    ]],
+'piano' => ['The piano', 'both', 'music', '',
+    ['There is a piano on the pavement outside with a card on it: "To whoever has room." It has been raining for twenty minutes.', 'It is a very good piano. It is also four flights up.'],
+    'A house with a piano has fewer fights. More singing. I am not sure which is worse.', 'It will want tuning twice a year for ever. People never think of for ever.',
+    [
+        'a' => ['Everybody lift', .5, ['I can play. A bit.', 'It is raining on it.', 'It is the only free thing we will ever be offered.'], 'It takes three hours, one banister and a good deal of language. It is in tune all the same.', 'bar+1 r+1 folk+piano', [[6, 12, 'Somebody comes in on Sundays and plays it, and goes, and nobody knows who they are. Sunday takings are double.', 'v+4'], [4, 12, 'The tuner found a roll of papers under the strings and has gone very quiet. {Books} says it is a map of somebody&#039;s cellar.', 'v+5 heat+2']]],
+        'b' => ['Sell it from the pavement', 0, ['It is ten steps to the dealer.', 'I am not lifting that.', 'Somebody with a parlour will cry over it.'], 'It goes to a dentist, who cries over it.', 'v+1.5', [[1, 10, 'You can hear it from the dentist&#039;s, when the wind is right.', 'bar-1']]],
+        'c' => ['Put a cover over it and leave it', .1, ['Somebody left it for a reason.', 'It said whoever has room.', 'We are not the only people on this street.'], 'By morning it is gone. The cover has been folded, and put on your step.', 'r+1', []],
+    ]],
+'sergeant' => ['The sergeant is retiring', 'bar', 'hat', '',
+    ['Sergeant {n1} hands in the whistle on Friday, after twenty-six years of not seeing your front door. There is a collection. There is a sort of understanding about the collection.', 'The new one starts on Monday, and is said to read things.'],
+    'A clock is usual.', 'A clock is a clock. An envelope is a letter to the next one.',
+    [
+        'a' => ['A gold clock, with a line on it', 1.5, ['Twenty-six years is worth a clock.', 'Pay the last bill and pay it well.', 'The new one will hear about it by lunch.'], 'It says: "For looking the other way. It suited you." {n1} laughed until somebody fetched a chair.', 'bar+1', [[7, 9, 'The new sergeant called, looked at your front door for a while, and asked what the usual clock was.', 'v+4'], [3, 9, 'The new sergeant has seen the clock, and has read the line on it out loud in court.', 'heat+4']]],
+        'b' => ['Go to the party', .3, ['I want to see what they say with a drink in them.', 'Go in by the front. For once.', 'Nobody gets arrested at a party.'], 'You sang. So did they. There is a photograph and nobody will admit to having it.', 'r+1', [[1, 8, 'One of the constables from the party waited on the corner on Tuesday, to say that Wednesday would be a bad night for it.', 'v+2.5']]],
+        'c' => ['Give nothing', 0, ['They were paid every week for twenty-six years.', 'Let the new one learn we do not queue.', 'I would sooner buy a horse.'], 'The plate goes round the whole street, and past your door, and it is noticed.', 'books+1', [[1, 7, 'The new sergeant came on Monday and read things. It took all day.', 'heat+3 v-1']]],
+    ]],
+'paper' => ['A young person from the paper', 'both', 'note', 'men=2',
+    ['There is somebody from the Courier in the bar with a notebook and a glass of water, writing a piece about "how people like you live". They have already been told that you are plumbers.', '"I know about the pipes," says the reporter. "I would like to know about the suppers."'],
+    'They tipped. On water.', 'Anything they print, somebody will read slowly.',
+    [
+        'a' => ['Give them supper and talk', 0, ['Better our words than somebody else&#039;s.', 'My mother reads the Courier.', 'Say nothing true and say it nicely.'], 'They stayed until two. {Barman} told the one about the bishop.', 'r+1', [[6, 6, 'The piece is out. It is mostly about the soup. People you have never met say good evening.', 'r+4 deed:courses'], [4, 6, 'The piece is out. It has the soup in it, and the address.', 'r+2 heat+5']]],
+        'b' => ['Give them somebody else&#039;s story', 0, ['Send them to {rival}.', 'They want a story. We know some.', 'There is a man on {street} who deserves a front page.'], 'The reporter writes for an hour without looking up, and thanks you, and pays for the water.', 'books+1', [[1, 6, '{Rival} are on page three. They have not worked out how. {Barman} has framed it, in the cupboard.', 'r+1 v+3']]],
+        'c' => ['Show them the door', 0, ['We are plumbers.', 'I do not have my picture taken.', 'No.'], 'They go. They leave a card, and a coin under the water glass.', '', [[1, 9, 'There is a piece in the Courier about plumbers. It is not kind and it is very well informed.', 'r-1 heat+2']]],
+    ]],
+'flood' => ['Water in the cellar', 'books', 'pail', '',
+    ['The river has come to visit. There is a foot of it in the cellar, rising, and in it a number of things that should not be wet and some that should not be there.', '"Two hours," says {books}, with her skirt pinned up and a pencil in her teeth. "What do we carry first?"'],
+    'The good barrels are on the left. I mention it as a citizen.', 'The book is upstairs already. I am not a fool.',
+    [
+        'a' => ['The stock', 0, ['It is worth money. That is the point of it.', 'Barrels float. Push.', 'We can be sorry about the rest tomorrow.'], 'You get all of it, and stand on the stairs with blue hands, very pleased.', 'v+3 bar+1', [[1, 8, 'What you left was papers. One was the lease on the yard. It dried illegible, and the yard belongs to a man with a goat now.', 'v-1']]],
+        'b' => ['The neighbours', .5, ['There are people down there at the front.', 'Barrels do not have grandchildren.', 'Go through the wall if you have to.'], 'Two families, a canary, and somebody nobody can account for. The barrels go out to sea.', 'r+4', [[1, 12, 'A great many people have been carrying things down your cellar steps when they thought you were out. It is all stock. None of it matches.', 'v+4 bar+1']]],
+        'c' => ['The papers', 0, ['We can buy more drink.', 'I know what is in that box and so does the river.', 'She has never been wrong yet.'], '{Books} irons them dry, one at a time, on the bar.', 'books+2', [[1, 10, 'Between two wet pages {books} has found a third: money owed to you, by a good name, since before the war.', 'v+4']]],
+    ]],
+'wedding' => ['An invitation', 'bar', 'ring', 'men=2',
+    ['{n1}&#039;s eldest is marrying {n2}&#039;s eldest, on Saturday, and both families have asked you, separately, to sit on their side.', 'The two families have not spoken since a business about a cart.'],
+    'I will be there anyway. I am doing the drinks.', 'It was my understanding that the cart was ours.',
+    [
+        'a' => ['Sit in the middle', .8, ['We are nobody&#039;s side.', 'Bring a big present and a loud coat.', 'If it goes wrong we will be nearest the door.'], 'There was no middle. You moved the chairs and made one.', 'r+3', [[1, 11, 'The two families have gone into business together. The first cart went by this morning, and stopped, and left you a crate.', 'v+4']]],
+        'b' => ['Give the couple the cart', .4, ['It is time somebody did.', 'It was ours. I remember now.', 'It is a good cart. It only started a war.'], 'There is a silence that lasts as long as it takes two old enemies to walk round a cart. Then somebody kicks the wheel, and somebody else says it needs oil.', 'r+2 bar+1', [[1, 20, 'The couple have called the first one after the cart. It is not the worst name on that street.', 'r+1']]],
+        'c' => ['Send regrets', 0, ['I have been to a wedding with a cart in it.', 'Saturday is a working night.', 'Whichever side we sit on, the other has brothers.'], 'It rained, and there was a fight, and by all accounts it was the best wedding in years.', '', [[1, 9, 'You are asked about the wedding everywhere you go.', 'r-1']]],
+    ]],
+'cat' => ['The cat', 'bar', 'paw', '',
+    ['A cat has walked in, looked at everybody, and gone to sleep on the ledger.', '{Books} has been standing beside the ledger for an hour.'],
+    'It has one ear. It will want feeding for the other.', 'It is on page sixty-one. I need page sixty-one.',
+    [
+        'a' => ['The cat stays', .1, ['It chose us.', 'We have mice with names.', 'Look at {books}. She has not moved it.'], 'It is agreed that the cat does not have a name. It is called the auditor.', 'bar+1 books+1 folk+cat', [[1, 15, 'The auditor knocked a tin off a shelf nobody could reach. In the tin was somebody&#039;s rainy day.', 'v+3']]],
+        'b' => ['Put it on the street, gently', 0, ['I sneeze.', 'It has a home. Look at the belly on it.', 'There is one animal in this house and it is on the door.'], 'It goes. It is on the ledger again in the morning. No window was open.', 'folk+cat', [[1, 11, 'You have all stopped mentioning the cat to visitors, because the visitors cannot see it. That was a joke of {barman}&#039;s. It got about.', 'r+1']]],
+    ]],
+'safe' => ['A safe with nobody&#039;s name on it', 'both', 'vault', 'men=2',
+    ['Four men sold you a safe off the back of a cart, locked, by weight. It is a Harkness Seven. Nobody has opened a Harkness Seven without the numbers since they were made.', '{Barman} has put a cloth on it and a vase on the cloth.'],
+    'I would leave it. It is a good height for the vase.', 'By weight it is thirty pounds heavier than the maker says. I looked it up.',
+    [
+        'a' => ['Pay somebody who can', 2, ['Thirty pounds of something.', 'There is a woman on {street} who hears the numbers.', 'I will not sleep with that in the room.'], 'She puts her ear to it for two hours and asks you all to stop breathing.', '', [[6, 2, 'It opened at ten past four. It was bank paper, thirty pounds of it, and the ink was dry.', 'v+9 heat+3'], [4, 2, 'It opened at ten past four. It was thirty pounds of lead, and a note: "I had to stop them somehow." It is signed Harkness.', 'r+2']]],
+        'b' => ['Sell it on, by weight', 0, ['Four more men will believe it.', 'Never open a thing you bought for the shape.', 'Let it be somebody else&#039;s vase stand.'], 'It goes to {rival}, for a third more. They took the vase as well.', 'v+1.5', [[5, 9, '{Rival} have opened it. They will not say what was in it. They have all bought new shoes.', 'r-1'], [5, 9, '{Rival} have opened it. They will not say what was in it, but they have stopped speaking to you.', 'r+2']]],
+        'c' => ['Keep the vase on it', 0, ['A house should have one thing in it that nobody understands.', 'Tell people it is full. They will do the rest.', 'It is a very good height.'], 'You let it be known, by refusing to discuss it, that it is full.', 'bar+1', [[1, 13, 'Two sensible people have offered to lend you money, on the strength of what must be in there.', 'r+2 v+1']]],
+    ]],
+'saw' => ['Somebody who saw', 'bar', 'eye', '',
+    ['{n1}, who washes up at the hotel, was looking out of the right window on the wrong night. It was not one of yours that did it. But the police would like it to be.', '{n1} is sitting in the yard with a paper bag, and wants to know whether it is better to say or not to say.'],
+    'They have not touched the tea.', 'I would put it down as an asset. I am ashamed of the thought.',
+    [
+        'a' => ['Say it, and we will stand behind you', .5, ['It is true. That is rare enough.', 'Then let everyone see who walked them in.', 'If they can do it to a dishwasher they can do it to us.'], 'You walk {n1} up the front steps of the police station, all of you, in good coats, in daylight.', 'r+3 deed:honest', [[1, 14, 'It is over. The right man has been taken. {n1} has a better job, at the hotel&#039;s front door, and knows which rooms the rich forget to lock.', 'v+4']]],
+        'b' => ['A ticket and a coat, tonight', 1.2, ['Nobody can lean on somebody who is not here.', 'There is a cousin of mine by the sea.', 'It is not their fight. It is not ours either.'], '{n1} has never seen the sea. The paper bag turns out to be everything.', 'bar+1 deed:hid', [[1, 22, 'A parcel of salt fish, enough for forty. There is no letter. There is a drawing of a window.', 'v+1.5 r+1']]],
+        'c' => ['Say nothing, go home, forget it', 0, ['People who see things should learn not to.', 'It will be somebody else&#039;s window next week.', 'I do not walk into police stations.'], '{n1} thanks you, and leaves the tea.', '', [[1, 10, 'They picked up one of your drivers for it, for lack of anybody better. It cost a good deal to have it looked at again.', 'v-2 r-1']]],
+    ]],
+'strike' => ['Tomorrow nobody works', 'both', 'megaphone', '',
+    ['The Ropewalk have called everybody out for a day, all along the water. Somebody has chalked a line across {street} and gone up and down the stairs asking which side of it you will be on.', 'You have a load coming in at noon.'],
+    'My father walked out in the wet year. He never said it was a mistake. He never said it was dry.', 'The load is fish. I will say only that it is fish, and that it is July in there.',
+    [
+        'a' => ['Stay behind the line', .6, ['They would do it for us. They have.', 'It is one day.', 'I am not explaining fish to my father.'], 'The load goes back out with the tide. {Barman} takes soup down to the gate, twice.', 'r+2 bar+2 deed:payroll', [[1, 9, 'A crate from the water gate has been let through without anybody looking in it. Then another one.', 'v+4']]],
+        'b' => ['Fetch it over the roofs', 0, ['Nobody chalked a line up there.', 'It is not work if nobody sees it.', 'I like fish.'], 'It is the slowest three hundred yards of your lives. Everybody smells of it for days.', 'v+2', [[4, 7, 'They smelt it. Nobody has said anything. Nobody has said anything at all.', 'r-2'], [6, 7, 'They smelt it, and thought it was the funniest thing anybody had ever done.', 'r+2 bar+1']]],
+        'c' => ['Walk through the front gate', 0, ['Nobody tells us which side of a street.', 'Fish waits for no one.', 'We pay for that gate.'], 'They let you through. They do it by standing quite still.', 'v+3 bar-2', [[1, 6, 'All your crates have started arriving upside down.', 'v-1.5 r-2']]],
+    ]],
+'roof' => ['Father {n1} and the roof', 'books', 'hat', '',
+    ['The priest from {street} does not want to know where it comes from. The priest wants that understood first. Then the priest would like to talk about lead.', 'It rains on the choir.'],
+    'I was in that choir.', 'Lead has gone up. I cannot think why everyone looks at us when I say so.',
+    [
+        'a' => ['Pay for the roof', 2.2, ['It rains on children.', 'I want to be on good terms with somebody.', 'Put no name on it.'], 'No name was put on it. Everybody knows. It is the driest church on the east side.', 'r+4 bar+1', [[1, 25, 'You were prayed for by name. People looked round to see. A baker you have never met will not take your money.', 'r+2 v+1']]],
+        'b' => ['Find the lead ourselves', 0, ['I know where there is a roof nobody is using.', 'It is a kind of giving.', 'He said he did not want to know.'], 'It is beautiful work, done in one night. Several other roofs are a little lighter.', 'heat+4 r+2', [[6, 12, 'The bishop came to see the roof, and admired it, and looked up at it for a long time. It has the bishop&#039;s own mark on it.', 'r+3'], [4, 12, 'The bank on the corner has a leak. The police have been up a good many ladders.', 'heat+3 v-1']]],
+        'c' => ['Not this year', 0, ['He should ask upstairs.', 'We have a roof of our own.', 'If you mend one you mend them all.'], 'Father {n1} says that is quite all right, and that you are welcome to come in out of the wet. Then hears it, and laughs.', '', [[1, 14, 'They held a sale of cakes for it. {Barman} bought nine.', 'bar+1']]],
+    ]],
+'false' => ['Bad notes in the till', 'books', 'note', '',
+    ['Eleven of last night&#039;s twenties are false. They are good. They are better, {books} says, than the real ones, which is how she knew.', 'They came over your own bar, from one hand, and whoever it was tipped with a real one.'],
+    'Grey gloves. Drank like somebody waiting for a train.', 'The portrait looks kinder. That was the mistake.',
+    [
+        'a' => ['Pass them on', 0, ['They came in. They can go out.', 'Better than the real ones, she says.', 'Somebody did it to us.'], 'They are gone by noon, one at a time, all over town.', 'v+2 books-1 heat+3', [[1, 9, 'Three of them have come back. You know them by the smile.', 'v-1']]],
+        'b' => ['Hand them in at the bank', 0, ['It costs us a night. It buys us a name.', 'I want the bank to say thank you, out loud.', 'I will not lie awake over eleven twenties.'], 'The manager calls {books} "madam" and shows her a list. She remembers all of it.', 'deed:honest books+1', [[1, 10, '{Books} wrote out the manager&#039;s list from memory. It is of everybody the bank is worried about, and by how much.', 'v+4']]],
+        'c' => ['Find the grey gloves', .8, ['Anyone that good should be working for us.', 'I would like to see how it is done.', 'And I would like our twenties back.'], '{Barman} sits up three nights at the station with a newspaper, reading the same page.', '', [[6, 6, 'The gloves belong to an old engraver who only wanted to know whether anybody could still tell. {Books} could. They have become friends. The debt is paid, in real ones, with something over.', 'v+4 books+2'], [4, 6, 'You found the gloves. They were on a peg at the station, with a real twenty in each finger.', 'v+2 r+1']]],
+    ]],
+'horse' => ['A certainty', 'bar', 'horse', '',
+    ['{n1} has a horse in the four o&#039;clock on Saturday that cannot lose. {n1} has had other horses that could not lose. But this time there is a detail: the jockey told his mother to bet the house.', 'You have met the mother. It is a very nice house.'],
+    'I have been wrong about horses all my life, and never about mothers.', 'I shall be in the other room with the door shut.',
+    [
+        'a' => ['Bet like the mother', 3, ['It is a detail. I like a detail.', 'We will only talk about it otherwise.', 'It is a very nice house.'], 'It is all down by three. Nobody eats.', 'books-1', [[45, 1, 'First, by a neck. It looked round at the others as if to ask what had kept them. The mother has bought the house next door.', 'v+6.5 bar+1'], [55, 1, 'Fourth. The mother has moved in with her sister.', 'bar-1']]],
+        'b' => ['A small one, for the noise', .4, ['Enough to shout about.', 'I only want a reason to stand at the rail.', 'She cannot be cross about a small one.'], 'You all go. You wear hats.', 'bar+1', [[45, 1, 'First, by a neck. You were heard in the next county.', 'v+1 r+1'], [55, 1, 'Fourth. You were heard in the next county.', '']]],
+        'c' => ['Tell the bookmakers about the mother', 0, ['Then it cannot win, and they will thank us.', 'There is always money in the other side of a certainty.', 'It is the only sure thing on the course.'], 'They thank you, and the price falls like a dropped plate.', 'v+2', [[1, 5, 'It won by a street. Everybody on the course knows who spoiled the price.', 'r-2']]],
+    ]],
+'coats' => ['The tailor has an idea', 'both', 'hat', 'men=2',
+    ['{n1} the tailor thinks you should all have the same coat. There is a sample. It has a lining like the inside of a jewel box, and a pocket for something long.', '"People should see one of you," says the tailor, "and count the others."'],
+    'I would look like a cinema.', 'A coat each. Every one of them will want it altered.',
+    [
+        'a' => ['Coats for everybody', 2.5, ['I want to walk in and hear it go quiet.', 'We look like a bus queue.', 'The lining. Did you see the lining?'], 'You go out in them together on the Saturday. A child asks if you are a band.', 'r+3', [[6, 14, 'People have begun to cross the road, and then to cross back and ask for the name of the tailor. He has sent you a share.', 'v+3 r+1'], [4, 14, 'The police now have a description that fits all of you.', 'heat+3 r+1']]],
+        'b' => ['Buttons', .3, ['Something only we would look for.', 'A coat is a target. A button is a joke.', 'I have one coat. I like it.'], 'One button each, second from the top, not quite matching. Nobody outside has noticed. You have all noticed everybody&#039;s.', 'bar+1 books+1 folk+button', [[1, 24, 'Two of you met in a strange town, on opposite sides of a card table, and saw the button, and did not play that hand.', 'r+2 v+1.5']]],
+        'c' => ['No coats', 0, ['The best coat is one nobody remembers.', 'I have seen what happens to bands.', 'He only wants to sell us the pocket.'], 'The tailor sighs, and puts the sample in the window with a card: "As refused by."', '', [[1, 8, 'Everybody wants the coat that was refused by you.', 'r+1']]],
+    ]],
+'chess' => ['The chess player', 'bar', 'eye', 'day=7',
+    ['Somebody has sat in the corner of the bar every night for three weeks, playing chess against nobody, and has not once asked for anything. {Barman} has begun to know the moves.', '"Black always wins," says {barman}. "I did not notice until last night. And they always let me see it."'],
+    'It might be the police. It might be lonely. From behind a bar they look much alike.', 'They pay with exact change. I have nothing else against them.',
+    [
+        'a' => ['Sit down opposite', 0, ['Somebody should play white.', 'If it is the police, I want to see how they lose.', 'Three weeks is long enough to be alone.'], 'You lose in nineteen moves. "Better," says the stranger. "The last house did not sit down at all."', 'bar+1', [[1, 12, 'The stranger is gone, and has left the board set up. It is not a game. It is a plan of the bank on {street}, and black goes in by the rook&#039;s side.', 'v+5 heat+3']]],
+        'b' => ['Follow them home', 0, ['Exact change is a kind of lie.', 'Nobody loses to themselves on purpose.', 'Quietly. Two of us, and a dog.'], 'They go home by five streets and two trams, and on the step turn round and raise a hat to the doorway you are standing in.', 'books+1', [[1, 8, 'A new card from the stranger, with the name of a department that does not exist: "You would be surprised how few houses check."', 'r+2']]],
+        'c' => ['Close the corner table', 0, ['It is a bar, not a library.', 'I do not like being let see something.', 'Put the piano there.'], 'They pay, exactly, and take the black king with them. The white one is still on the shelf.', 'bar-1', [[1, 14, 'There is a chess player in {rival}&#039;s bar now. {Rival} have come into some luck.', 'r-1']]],
+    ]],
+'crate' => ['Delivered in error', 'both', 'crate', '',
+    ['There is a crate in the hall addressed to number 14. You are number 41. Something in it is ticking.', '"It has been ticking since eleven," says {books}. "I have been standing further away from it since a quarter past."'],
+    'I put a cushion on it. That made it worse.', 'The label was typed by somebody who does not type.',
+    [
+        'a' => ['Open it', 0, ['If it was going to, it would have.', 'It is addressed to our stairs now.', 'Hold my coat.'], 'It is clocks. Forty of them, wrapped in shirts, all right, and all stolen.', 'v+3', [[1, 7, 'Number 14 came to ask about clocks. All of you were asked the time at once, and nobody had a watch.', 'heat+2 r+1']]],
+        'b' => ['Carry it to number 14', 0, ['It is theirs. Whatever it is.', 'If it goes off, let it go off there.', 'Do it nicely. Knock first.'], 'Number 14 opens the door in a dressing gown, goes white, listens, and then kisses the person who carried it.', 'r+2', [[1, 11, 'A clock has come, a good one, with "41" where the maker&#039;s name should be.', 'v+2 r+1']]],
+        'c' => ['Put it in the river', 0, ['I am not proud of being careful.', 'Nobody ever got hurt by a splash.', 'Walk. Do not run.'], 'It goes down ticking. You all stand there until it stops, and it does not stop.', 'books+1', [[1, 9, 'There is a place by the bridge where, at low water, on the hour, you can hear it. People go there to be proposed to.', 'r+1']]],
+    ]],
+'year' => ['Whether to have a party', 'bar', 'glass', 'day=60',
+    ['{Barman} has been counting on the calendar. It is some time now since you all began to be a house and not just some people on the same stairs, and nobody has ever marked it.', 'There is a list. It has a pig on it.'],
+    'It is a small pig.', 'I have costed the pig.',
+    [
+        'a' => ['The whole street', 2.5, ['They put up with us.', 'I want to see {books} dance.', 'There are people out there who have never seen the good room.'], 'It goes on until the milk. {Books} danced. It was with the constable.', 'r+4 bar+2 books+1', [[1, 13, 'Your bill at the baker&#039;s, the coal man&#039;s and the laundry has come. All of them say the same: "Settled, Saturday."', 'v+3']]],
+        'b' => ['Only us, with the door shut', .8, ['It is ours.', 'I do not want speeches from strangers.', 'Set a place for the ones who are not here.'], 'There was a place set for everybody who had ever left. Nobody asked who did it.', 'bar+2 books+1', [[1, 9, 'Somebody who left you a long time ago was seen across the street that night, looking up at the lit windows. {Barman} had taken a plate down.', 'r+2']]],
+        'c' => ['No party', 0, ['We will celebrate when we have won something.', 'It is bad luck to count.', 'I do not dance.'], '{Barman} folds up the list, and the pig goes on living.', 'bar-1', [[1, 12, 'The pig has been seen in the yard. It seems to have been bought before you were asked.', 'bar+1']]],
+    ]],
+'fortune' => ['Madame {n1} on the ground floor', 'bar', 'moon', '',
+    ['A fortune teller wants to rent the front room. She will pay in advance, in cash, and in advice. She has told {barman} something, and {barman} has gone the colour of milk and will not say.', 'She looks at each of you in turn, and at one of you for too long.'],
+    'I would rent to her. I would not play cards with her.', 'People tell a woman like that where they keep things.',
+    [
+        'a' => ['Rent it, and share what she hears', 0, ['Everybody goes to them in the end.', 'She will know who is worried before the police do.', 'Cash in advance.'], 'There is a queue by Thursday. A judge comes in a false moustache.', 'v+1.5 books+1', [[7, 17, 'She sent up a note: a house on {street}, empty from Friday, and a wife who will not be told. It was all exactly so.', 'v+5 heat+3'], [3, 17, 'She has gone, with the furniture. On the wall she left a list of everything any of you ever asked her.', 'r-2']]],
+        'b' => ['Rent it, and leave her be', 0, ['What is said in there is hers.', 'I do not want to know what is coming.', 'A good tenant is one with a trade.'], 'She pays on the first of the month, before anybody has thought of asking.', 'v+1 bar+1', [[1, 21, 'She stopped you on the stairs. "Not the usual way home on Tuesday," she said. On Tuesday a wall came down on {street}.', 'r+2 v+1.5']]],
+        'c' => ['Turn her away', 0, ['She looked at me.', 'I like my future where I cannot see it.', 'It brings in a type.'], '"I knew you would," she says, and she had her coat on.', 'bar-1', [[1, 12, 'She has taken a room across the road. All your people go. They think nobody has seen.', '']]],
+    ]],
+'census' => ['The man with the form', 'books', 'note', '',
+    ['The city would like to know how many people live in this building, what they do, and what they earn. The man with the form has a cold, and has been up a hundred and six staircases this week.', 'Nobody has ever filled in the form for this house. Last time it was recorded as a chimney.'],
+    'He asked whether the auditor was a person. I said it was a title.', 'I should like very much to fill in that form.',
+    [
+        'a' => ['Let {books} fill it in', 0, ['Let her have it. Look at her face.', 'She will tell the truth in a way that helps.', 'I want to see what she calls me.'], 'You are, according to the city of record, a choir. It is eleven pages, and it all adds up.', 'books+2', [[1, 19, 'The city has sent the choir a grant. It is not a large one. They would like to hear you at Christmas.', 'v+3 r+1']]],
+        'b' => ['Tell him the truth', 0, ['A hundred and six staircases. Somebody should.', 'Nobody will believe it.', 'I have never said it out loud.'], 'He writes it all down, carefully, and thanks you, and at the bottom he puts: "Occupants facetious."', 'r+1 bar+1', [[1, 15, 'The man with the cold has come back, off duty. He wanted to sit in the bar of the only house that told him anything.', 'r+1 v+1']]],
+        'c' => ['A chimney was good enough', 0, ['Nobody ever raided a chimney.', 'It is the best thing the city ever did for us.', 'Give him a scarf and send him on.'], 'He goes on to a hundred and eight in a very good scarf.', 'books-1', [[1, 23, 'The city plans to have the chimney swept.', '']]],
+    ]],
+'fire' => ['Fire next door', 'both', 'pail', 'men=2',
+    ['It is four in the morning and the paint warehouse next door is alight. The wind is the wrong way. The engine is twenty minutes off and there is one ladder.', 'The warehouse belongs to {rival}.'],
+    'There is a watchman. He is seventy.', 'Our side wall will stand for fifteen minutes. I have just been to put my hand on it.',
+    [
+        'a' => ['Go in for the watchman', 0, ['He is seventy.', 'It does not matter whose paint it is.', 'Wet a blanket. Come on.'], 'Two of you went in and three came out. The third had gone back for his sandwiches.', 'r+4 bar+1', [[1, 10, '{Rival} have not said anything. A plasterer came, and a painter, and did your side wall, and would not be paid.', 'v+3 r+1']]],
+        'b' => ['Save our wall', .3, ['Buckets. Everybody. Now.', 'We have our own old people upstairs.', 'It is paint. It wants to burn.'], 'The wall holds. The watchman got out by himself, and sat on your step, and watched you work.', 'books+1', [[1, 12, '{Rival}&#039;s warehouse is a hole with a view. For the first time there is sun in your kitchen.', 'v+1.5']]],
+        'c' => ['Help the paint out first', 0, ['It would only burn.', 'A ladder reaches the top floor and the top shelf.', 'He is out. I saw him. I think I saw him.'], 'You save forty tins and a watchman, in that order.', 'v+4 bar-2', [[1, 9, 'The watchman has told it exactly as it happened, to everybody, without any anger.', 'r-3']]],
+    ]],
+'debt' => ['An old debt of the house', 'books', 'ledger', 'day=10',
+    ['{n1} has a paper, forty years old, with the name of this building on it. It says that whoever holds the house owes whoever holds the paper one favour, "of any size, once".', '{n1} would like to see it honoured. {n1} has not said what the favour is.'],
+    'Never agree to a thing that will not say its name.', 'It is a real signature. I hoped that it would not be.',
+    [
+        'a' => ['Honour it', 0, ['If our paper is good then everybody&#039;s paper to us is good.', 'I want to know what it is.', 'It said any size. It might be a small one.'], '{n1} puts the paper in the fire and asks for a dance. Then asks which of you can play that piano, or hum.', 'r+3 bar+1', [[1, 16, '{n1} told the story of the favour in four houses that had never trusted you. All four have paid what they owed.', 'v+4']]],
+        'b' => ['Buy the paper', 1.8, ['Everything has a price, and I want this one today.', 'I do not dance with blank cheques.', 'Then nobody else can hold it.'], '{n1} takes the money, a little sadly, and says it was only going to be a small thing.', 'books+1', [[1, 20, 'You have a paper that says the holder of this house owes you one favour. {Books} has filed it under Jokes. It has cheered her up for days.', 'books+1']]],
+        'c' => ['It is not our name on it', 0, ['Forty years. It is a museum.', 'We hold the house. We did not hold the pen.', 'Everybody has a paper.'], '{n1} folds it along the old lines and wishes you a long lease.', 'r-1', [[5, 14, 'Two people who owe you money have asked, politely, whether it is your name on the paper.', 'v-1.5'], [5, 14, 'It got about that you are not a soft touch. The people with papers have stopped coming.', 'r+1']]],
+    ]],
+'boxer' => ['The kid with the left hand', 'bar', 'glove', '',
+    ['{n1} is nineteen, fights on Fridays, and has never been knocked down. {n1} has no manager, one pair of boots, and the kind of left hand that makes a whole hall breathe in.', 'It would cost something to do it right. {n1} would like it known that nobody is going to be told to fall over.'],
+    'I have seen the left. I did not see it, really. I saw the other fellow sit down.', 'Boots are cheap. Dentists are not.',
+    [
+        'a' => ['Back {n1} and do it right', 2.4, ['Nobody falls over. I like that.', 'We will have the best seats for ten years.', 'I want my name on the dressing gown.'], 'The dressing gown has the house&#039;s name on it. It drags on the floor.', 'r+1', [[6, 21, 'Won, in the sixth, at the big hall, with your name going up the aisle on a dressing gown.', 'v+8 r+3'], [4, 21, 'Lost, on points, to a better one. {n1} came in afterwards with an eye like a plum, and was cheered up both flights.', 'v+1 r+2 bar+1']]],
+        'b' => ['Back {n1}, and bet', 2.6, ['The boots are an investment. The bet is the reason.', 'Before anybody else has seen the left.', 'The odds will never be this good again.'], 'You get four to one from a man who has not seen the left.', 'books-1', [[5, 21, 'He has seen it now.', 'v+10'], [5, 21, 'The left broke in the third. {n1} finished on the right. The man at four to one came round to say it was the best thing he had seen in years.', 'r+2']]],
+        'c' => ['Tell {n1} to learn a trade', 0, ['I have met old boxers.', 'Nineteen is a good age to stop.', 'Give them a job carrying things.'], '{n1} thinks about it, and fights on Friday.', '', [[1, 16, '{n1} won again, for {rival}.', 'r-1']]],
+    ]],
+'glass' => ['The mirror behind the bar', 'bar', 'glass', '',
+    ['Somebody threw a stool through the mirror last night. It was a hundred and ten years old, and had a ship cut into it. Nobody knows who threw it, because everybody was ducking.', 'Whoever it was could say so now. There is a silence with a good deal of room in it.'],
+    'I have shaved in that mirror every morning for years.', 'It is not in the inventory. It should have been in the inventory.',
+    [
+        'a' => ['We all pay, and nobody asks', 1.4, ['Then it was all of us.', 'I threw one once. Different mirror.', 'I would like it to have been me, now.'], 'The new one has a ship too. If you look closely the ship has a very small stool in the rigging.', 'bar+2 books+1', [[1, 13, 'An envelope under the bar mat, with the price of a mirror in it and no name. {Barman} has never found out, and says so in a voice that means the opposite.', 'v+1.5']]],
+        'b' => ['Find out who', 0, ['It was a hundred and ten years old.', 'I ducked. I saw boots.', 'Somebody will carry it about for years if we do not.'], 'It takes one evening. It was somebody from {rival}, who had come in for a quiet drink and been told a joke about a bakery.', 'r+1', [[1, 8, '{Rival} have paid for the mirror, and have asked to hear the joke.', 'v+2 r+1']]],
+        'c' => ['Leave the frame empty', 0, ['Let people look at that and think.', 'We have looked at ourselves enough.', 'There is a nice bit of wall behind it.'], '{Barman} pours with a back to an empty frame. People sit up straighter.', 'bar-1', [[1, 17, 'Somebody has hung a photograph of all of you in the empty frame. It is not a good likeness of anybody. It fits.', 'bar+2 r+1']]],
+    ]],
+'quiet' => ['The lawyer who drinks alone', 'books', 'letter', '',
+    ['There is a lawyer, {n1}, who has lost a case that ought not to have been lost, and has been in your bar since, in a very good suit, for four days.', '{Books} says there was not a better one in the city. She says "was" with a pencil.'],
+    'Has drunk nothing since Tuesday. Just holds it.', 'Everybody in this house will need one some day. All of you should think about which day.',
+    [
+        'a' => ['A clean shirt and a small case', .7, ['Something they can win.', 'It costs us a shirt.', 'I was in worse shape than that when you took me.'], 'It is a matter of a parking fine. {n1} wins it so thoroughly that the officer apologises.', 'books+2', [[1, 13, '{n1} is back on the steps of the court, and has sent word that your name is on a list. It is a short list, and it means that somebody picks up at night.', 'r+2 v+3']]],
+        'b' => ['Listen to all of it', 0, ['Sometimes that is the whole job.', 'I want to know who bought that jury.', 'Four days. Nobody has asked.'], 'It takes until the birds. There was a juror with a new car.', 'bar+1', [[1, 12, 'The juror with the new car had a visit, and has remembered something. {n1}&#039;s man is home. A box of cigars has come, for the house, and a promise.', 'r+3 heat+2']]],
+        'c' => ['Call a cab', .1, ['It is a bar. People go home from it.', 'Another person&#039;s trouble in a good suit.', 'Let them keep some of it private.'], '{n1} folds the cab fare into the hand of whoever opened the door, and walks.', '', [[1, 11, 'The other side have hired {n1}. The other side, this week, is suing you.', 'v-1.5']]],
+    ]],
+'thin' => ['The wall by the bank', 'both', 'key', 'men=3',
+    ['It has been noticed, by leaning on it, that the wall between your coal hole and the back of the savings bank is one brick thick.', 'Nobody has said anything about it for two days. Several people have gone down for coal.'],
+    'It is summer coal. That is what I tell people who ask.', 'I bank there.',
+    [
+        'a' => ['One night, one brick at a time', .8, ['It is one brick.', 'We will never lean on a better wall.', 'I have already bought the chisel.'], 'It takes from Friday night until Sunday. Someone sings upstairs the whole time, badly, on purpose.', 'heat+8', [[55, 2, 'You are the only house on the street that did not hear a thing. The bank has a new wall. You have a great deal of coal.', 'v+9'], [45, 2, 'It was one brick thick because there was another wall behind it. You put the brick back. You all still have the coughs.', 'r+1']]],
+        'b' => ['Tell the bank', 0, ['{Books} banks there.', 'They will want to know who found it, and be very polite for years.', 'I like the clerk with the ears.'], 'The manager comes down and looks at it with his own hat in the coal. He leans on it, and goes pale.', 'books+2 deed:honest', [[1, 9, 'The bank has given the house an account with no charges, for ever, and a letter saying why. It is the best forgery anybody has ever seen, and it is real.', 'v+3.5']]],
+        'c' => ['Keep it for a rainy day', 0, ['It will still be one brick next year.', 'I sleep better knowing.', 'You do not spend a thing like that on a whim.'], '{Barman} stacks the coal up against it, very neatly.', 'bar+1', [[1, 26, 'The bank has moved, for unrelated reasons, to a better address. The wall is now between you and a hat shop.', 'r+1 v+.5']]],
+    ]],
+'song' => ['A song about you', 'bar', 'music', 'day=20 men=2',
+    ['Somebody has made up a song about the house. It is going round the markets. It has seven verses, a good tune, and is accurate as far as the fourth.', 'The fifth verse is about {boss}. {Barman} hums that one, and says nothing.'],
+    'It is a very good tune. That is the trouble.', 'The fourth verse has a figure in it. It is out by nine.',
+    [
+        'a' => ['Buy the singer a drink', .3, ['When did anybody ever sing about us?', 'Get them to fix the fifth.', 'I want to hear the seventh.'], 'It is a girl with an accordion larger than she is. The fifth verse is changed. The new one is worse, and everybody loves it.', 'r+3 bar+1', [[1, 14, 'They are singing it across town, in places where nobody has met you. A stranger stood you all a round on the strength of verse two.', 'r+2 v+1']]],
+        'b' => ['Correct the figure', 0, ['If it is going round, let it go round right.', 'It is out by nine.', 'And have her say who the boat really belonged to.'], '{Books} writes a note to the singer. The singer puts {books} in verse eight.', 'books+2', [[1, 12, 'Everyone who comes to the bar now looks round for the one in verse eight. She has bought a hat.', 'r+2']]],
+        'c' => ['Have it stopped', 0, ['A song is a statement with a tune.', 'I am not in anybody&#039;s fifth verse.', 'The police go to markets.'], 'The accordion is bought, at a fair price, and put in the cellar.', 'bar-2', [[1, 10, 'They whistle it now. You cannot buy a whistle.', 'r-1']]],
+    ]],
+];
