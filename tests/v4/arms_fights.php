@@ -13,7 +13,7 @@ declare(strict_types=1);
 function bonus_provide(callable $f): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/';
-foreach (['Bag', 'Talk', 'Fight', 'ArmsText', 'Arms'] as $mod) {
+foreach (['Bag', 'Talk', 'Fight', 'Minders', 'ArmsText', 'Arms'] as $mod) {
     require $dir . "mods/{$mod}.php";
 }
 require $dir . 'ItemArt.php';

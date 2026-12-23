@@ -1,0 +1,58 @@
+@charset "ISO-8859-1";
+/* Bodyguards: people standing against a wall under a lamp, the day and the night of who is on, and a sheet about the one you are looking at. */
+.page{text-align:left}
+.page h5{margin:0 0 6px;color:var(--ink);font:900 21px/1.1 var(--disp)}
+.page .t-good{color:#8FE0B5}.page .t-bad{color:#F9A7A1}
+.minder-fig svg{display:block;width:100%;height:auto}
+.wall{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0 -26px;padding:24px 26px 0;background:#2A2521 repeating-linear-gradient(#0000 0 38px,#1F1B18 38px 41px)}
+.wall li{min-width:0;border-bottom:4px solid #17130F}
+.wall a{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:end;height:100%;padding:0 4px 12px;color:var(--ink)!important;text-align:center}
+.wall .minder-fig{margin-bottom:8px}
+.wall b{font:900 24px/1 var(--disp)}.wall a>span:not(.minder-fig){color:#CFC8B8;font-size:14px}
+.wall small{min-height:36px;margin-top:3px;font-size:13.5px;line-height:1.35;font-variant-numeric:tabular-nums}.page .wall .t-even{color:#CFC8B8}
+.wall .room a{align-content:center;gap:4px;margin:14px 10px 18px;height:auto;min-height:200px;border:2px dashed #5C564B;border-radius:var(--r2);color:#CFC8B8!important}.wall .room a:hover{border-color:var(--acc)}.wall .room{border:0}
+.wall .faded .minder-fig{filter:grayscale(.8) brightness(.55)}
+.wall a:hover .minder-fig{filter:brightness(1.15)}
+.wall .on{background:linear-gradient(#E3B53A00,#E3B53A38);border-color:var(--acc)}
+/* the sheet about one of them */
+.sheet{display:grid;grid-template-columns:230px minmax(0,1fr);gap:0 34px;margin:0 -26px 18px;padding:24px 26px;background:var(--card2)}
+.stand{align-self:start;position:sticky;top:12px;padding-top:6px;background:radial-gradient(60% 42% at 50% 40%,#5A4522,#0000)}
+.sheet h4{margin:0;font-size:36px;line-height:1}.sheet header p{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:6px 0 14px;color:var(--mute)}
+.pips{display:inline-flex;gap:3px}.pips i{width:9px;height:16px;border-radius:2px;background:#36363B}.pips .on{background:var(--acc)}.pips .may{box-shadow:inset 0 0 0 2px var(--acc-edge)}
+.gauge{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin:0 0 18px}.gauge b{font-variant-numeric:tabular-nums}.gauge .bar{grid-column:1/-1}
+.line{max-width:62ch;margin:0 0 14px;color:var(--mute);line-height:1.5}
+.traits,.use,.talk{margin:0 0 16px}.traits{display:grid;gap:8px}.traits dt{font-weight:600}.traits dd{margin:0;color:var(--mute);line-height:1.4}.traits .flaw dt{color:#F9A7A1}
+.use div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line2)}.use dt{color:var(--mute)}.use dd{margin:0;font-weight:600;text-align:right}
+.talk dt{color:var(--mute)}.talk dd{margin:2px 0 14px;padding-left:14px;border-left:0;font-size:17.5px;line-height:1.45;max-width:58ch}
+.asks p{margin:0 0 10px;color:var(--mute)}.asks form{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.deal,.deal form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.deal small,.desk small{color:var(--mute)}
+.postform{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 18px}
+.postform button{display:grid;gap:1px;min-height:54px;padding:6px 4px}.postform b{font-weight:600}.postform small{color:var(--mute);font-weight:500}
+.page .postform .on{background:var(--acc)!important;color:var(--on-gold)!important;box-shadow:none}.postform .on small{color:var(--on-gold)}
+.desk{display:grid;grid-template-rows:auto 1fr;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 30px;margin-top:20px}.desk p{margin:0 0 10px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.row form{margin:0}
+.desk section:nth-child(2){grid-row:span 2}
+.past{margin:14px 0 0;padding:0;list-style:none}.past li{padding:9px 0;border-top:1px solid var(--line2);line-height:1.45}
+.turn a{position:relative;z-index:1}
+.mend{margin:0 0 18px;padding:14px 16px;border-radius:var(--r2);background:#361918}.mend p{margin:0 0 10px}.mend.soon{background:var(--acc-dim)}.mend small{display:block;margin-top:6px;color:#E9C9C5}
+.leave{margin-top:18px}.leave summary{display:inline-block;padding:10px 0;cursor:pointer;color:var(--mute);text-decoration:underline;text-underline-offset:3px;list-style:none}.leave summary::-webkit-details-marker{display:none}.leave p{margin:0 0 10px}
+.bill{color:var(--mute)}.bill b{color:var(--ink)}
+/* the day and the night, from eight to eight */
+.rota{--side:112px;position:relative;margin:0 0 20px}
+.rota-row,.rota-hours{display:grid;grid-template-columns:var(--side) minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.rota-row{margin-top:3px}.rota-row>b{align-self:center;font-weight:600}
+.rota-hours{color:var(--mute);font-size:13.5px;font-variant-numeric:tabular-nums}
+.turn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;min-height:44px;padding:4px 14px}
+.turn.day{background:#4A4433;border-radius:var(--r2) 0 0 var(--r2)}.turn.night{background:#1E2738;border-radius:0 var(--r2) var(--r2) 0}
+.turn a{display:inline-flex;align-items:center;min-height:36px;color:var(--ink)!important;font-weight:600}
+.turn .st-hurt,.turn .st-unpaid,.turn .st-training{text-decoration:line-through;color:#F9A7A1!important}
+.turn.none{color:#F9A7A1;background-image:repeating-linear-gradient(135deg,#0000 0 9px,#00000038 9px 18px)}
+.rota-now{position:absolute;inset:20px 0 -4px var(--side);pointer-events:none}.rota-now i{position:absolute;top:0;bottom:0;left:var(--at);width:3px;margin-left:-1px;background:#F2CF6B59}.rota-now i::before{content:"";position:absolute;top:-6px;left:-4px;width:11px;height:11px;border-radius:50%;background:var(--acc3)}
+@media (max-width:900px){
+  .wall{margin:0 -14px;padding:16px 6px 0}.wall .room a{margin:10px 4px;min-height:150px}.wall a{padding:0 2px 10px}.wall b{font-size:19px}.wall small{font-size:12.5px}.wall a>span:not(.minder-fig){font-size:12.5px}
+  .sheet{grid-template-columns:minmax(0,1fr);margin:0 -14px 16px;padding:18px 14px}
+  .stand{display:none}.sheet h4{font-size:31px}
+  .desk{grid-template-columns:minmax(0,1fr)}.postform{grid-template-columns:repeat(2,minmax(0,1fr))}.postform button:last-child{grid-column:1/-1}
+  .asks button,.deal button,.deal .btn{width:100%}.deal form{width:100%}
+  .rota{--side:82px}.rota-row>b{font-size:14px;line-height:1.2;padding-right:6px}.turn{padding:4px 9px}
+}

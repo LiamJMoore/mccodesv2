@@ -171,4 +171,5 @@ if ($places > 0) {
     }
     echo '</ul>';
 }
+echo "<p class='quiet'>If it is somebody to stand beside you that you want, that is another room: <a href='bodyguards.php'>bodyguards</a>.</p>";
 $h->endpage();

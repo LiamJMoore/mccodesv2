@@ -143,6 +143,10 @@ form:has(#slot-secondary:checked) .od-primary{display:none}
 @keyframes rise{0%{transform:translateY(38px) scale(.6);opacity:0}25%{transform:none;opacity:1}75%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
 @keyframes thud{30%{transform:translate(5px,3px)}65%{transform:translate(-4px,-1px)}}
 
+.c-m{left:auto;right:calc(50% - 372px);bottom:22px;width:226px;transform:scaleX(-1);filter:brightness(.72);transition:transform .16s,filter .16s}
+.c-m.step{transform:scaleX(-1) translateX(212px);filter:none;z-index:2}
+.float.f-m{right:calc(50% - 120px);top:70px}
+.page .minder-note{display:flex;align-items:center;gap:14px;max-width:none;margin:14px 0 0;padding:12px 16px;border-radius:var(--r2);background:var(--card2);line-height:1.45}.minder-note .ic{flex:none;color:var(--acc3)}.minder-note span{flex:1}.minder-note .btn{flex:none}
 @media (max-width:1100px){.moves{grid-template-columns:repeat(2,minmax(0,1fr))}.page .move{min-height:0}}
 @media (max-width:900px){
   .ring{margin:-10px -8px 12px}
@@ -155,6 +159,8 @@ form:has(#slot-secondary:checked) .od-primary{display:none}
   .float{top:8px;width:150px;font-size:36px}.float.crit{font-size:48px}.float.soft{font-size:25px}.float small{font-size:18px}
   .float.f-a{left:calc(50% - 158px)}.float.f-d{right:calc(50% - 158px)}
   .ring[data-state=face] .alley{height:160px}
+  .c-m{left:auto;right:calc(50% - 206px);width:150px;bottom:20px}.c-m.step{transform:scaleX(-1) translateX(112px)}.float.f-m{right:calc(50% - 90px);top:44px}
+  .page .minder-note{flex-wrap:wrap}.minder-note .ic{display:none}.minder-note span{flex:1 1 100%}.minder-note .btn{width:100%}
   .fig.down .whole{transform:translate(112px,-6px) rotate(-90deg)}.fig.down .shade{transform:translateX(22px) scaleX(1.25)}
   .faceoff{grid-template-columns:minmax(0,1fr);gap:8px}
   .page .tape td{font-size:19px}

@@ -617,7 +617,12 @@ function look_figure(int $userid, string $name, int $width = 260): string
 /** The colours of the portrait, for drawings that dress a figure to match: ['band', 'skin', 'hair', 'coat', 'dark', 'hat', 'kind' (0 hat, 2 cap, 3 long hair, 4 short hair)]. */
 function look_colours(int $userid): array
 {
-    $p = look_of($userid);
+    return look_inks(look_of($userid));
+}
+
+/** The same from the person themselves. */
+function look_inks(array $p): array
+{
     $hat = clothes_piece($p['wear']['hat'] ?? '');
     $coat = clothes_piece($p['wear']['coat'] ?? 'braces') ?? clothes_piece('braces');
     $c = px_mix($coat['col'][0], '#FFFFFF', .07);

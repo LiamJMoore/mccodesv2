@@ -71,6 +71,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | The Port | `port.php` | `Port*.php` | Ships keep a timetable that is worked out, not stored |
 | The Agency | `hunter.php` | `Hunter*.php` | Fugitives to find by deduction, from level 8 |
 | Clubs | `club.php` | `Club*.php`, `engine/club/` | A player's own nightclub |
+| Bodyguards | `bodyguards.php` | `Minders*.php` | A guard only helps when somebody attacks their player. What one is worth is in `minder_worth()`, under caps; `tests/v4/minders_odds.php` plays it. `minders_at_house($userid)`, `minders_house_hit()`, `minders_with($userid)` |
 | The Corner | `corner.php` | `Corner*.php`, `engine/corner/` | Boxers to train and match. Fight nights are worked out from the date |
 | The Races | `track.php` | `Track*.php`, `engine/track/` | `track_tick()` runs whatever is due. No result exists before the off |
 | Card rooms | `cardroom.php`, `crosstown.php`, `staff_tables.php` | `Tables*.php`, `Crosstown.php` | Poker for six and a game for two. Staff can see money moving between pairs |

@@ -136,6 +136,10 @@ function replay_stage_fight(array $film): string
 /** One blow, in the third person. */
 function replay_blow(array $b, array $arms): string
 {
+    if (isset($b['man'])) {                        // whoever was paid to be in the way of it
+        $by = $arms['man'] ?? 'the guard';
+        return (string)preg_replace('/ \{1\} goes down\.$/', '', replay_blow(array_diff_key($b, ['man' => 1]), $arms)) . " {$by} gets in the way of most of it" . (isset($b['man_hurt']) ? ', and stays down.' : '.') . ((int)$b['left'] === 0 ? ' {1} goes down all the same.' : '');
+    }
     [$a, $d] = $b['side'] === 'a' ? ['{0}', '{1}'] : ['{1}', '{0}'];
     $with = $arms[$b['side']][$b['slot']] ?? '';
     $w = $with === '' ? 'both fists' : "the {$with}";
@@ -181,6 +185,7 @@ function replay_fight_data(array $f): array
         }
     }
     $share = fn (string $side, int $n): int => (int)round(1000 * max(0, min(1, $n / max(1, $hp[$side]))));
+    $names['man'] = $f['kit']['d']['man']['name'] ?? null;
     $blows = [];
     foreach ($f['log'] as $b) {
         $blows[] = ['s' => $b['side'], 'm' => $b['move'], 'r' => isset($b['fails']) ? 'miss' : $b['result'], 'hp' => $share($b['side'] === 'a' ? 'd' : 'a', (int)$b['left']), 't' => (int)$b['turn'], 'say' => replay_blow($b, $names)];
