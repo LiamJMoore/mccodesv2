@@ -2,32 +2,23 @@
 declare(strict_types=1);
 
 /**
- * The stock market. Eight made-up companies whose prices move every quarter of an hour. Buy low, sell high.
+ * The stock market: twenty made-up companies whose prices move every quarter of an hour, whether anybody looks or not. This
+ * file moves the board and does the buying and selling; how a price moves is in SharesModel.php, what players leave with the
+ * broker (orders, dividends, big holdings) in Shares.php, and the page's chart and paper in StockFloor.php.
  *
- * Prices move by themselves: a random step each tick, with a gentle pull back towards each company's long-run
- * price, so a share that has crashed tends to recover and one that has soared tends to cool. Players' trades do not
- * move prices, so nobody can push a price around with a second account.
+ * Players' trades do not move prices, so nobody can push a price around with a second account, and nothing about a price
+ * gives away the next one: see the head of SharesModel.php, and tools/dev/shares_sim.php, which tries.
  *
- * Two things keep it from printing unlimited money: a fee on every trade, and a cap on how many shares of one
- * company a player can hold, which rises with their level.
+ * MONEY. Holding is worth MCC_SHARE_GAIN a day, a tenth of a percent, most of it as dividends, and each trade costs 1.5%. A
+ * player can hold only so many shares of a company, which rises with their level: about $430,000 worth of the whole board
+ * for each level at the first prices, so $430 a day for each level at the very most.
  */
 const MCC_STOCK_TICK = 900;                 // seconds between price moves
 const MCC_STOCK_FEE_PERMILLE = 15;          // 1.5% of every trade, each way; it leaves the game
 const MCC_STOCK_SHARES_PER_LEVEL = 50;      // most shares of one company a player may hold, per level
-const MCC_STOCK_PULL_PERMILLE = 20;         // each tick closes 2% of the gap to the long-run price
-const MCC_STOCK_CATCHUP = 96;               // if nobody has been on for a while, replay at most this many ticks (a day)
-const MCC_STOCK_KEEP = 7 * 86400;           // price history kept
-/** Seeded once. symbol => [name, long-run price, how far it swings each tick in thousandths]. */
-const MCC_STOCK_SEED = [
-    'BRIX' => ['Brixton Scrap & Salvage', 120, 25],
-    'NEON' => ['Neon Row Casinos', 850, 45],
-    'DOCK' => ['Eastdock Freight', 310, 20],
-    'PAWN' => ['Golden Pawn Holdings', 65, 35],
-    'VLT' => ['Vault Street Security', 1400, 15],
-    'RUSH' => ['Rush Courier Co', 40, 60],
-    'IRON' => ['Ironworks Gym Group', 520, 30],
-    'SMOK' => ['Smokestack Brewing', 215, 40],
-];
+const MCC_STOCK_CATCHUP = 672;              // if nobody has been on for a while, replay at most this many ticks (a week)
+const MCC_STOCK_KEEP = 7 * 86400;           // price history kept move by move; the days after that (v4_share_days)...
+const MCC_STOCK_KEEP_DAYS = 400;            // ...for this many
 
 function stock_cap(int $level): int
 {
@@ -39,12 +30,14 @@ function stock_fee(int $amount): int
     return (int)ceil($amount * MCC_STOCK_FEE_PERMILLE / 1000);
 }
 
-/** One step of one price. */
-function stock_step(int $price, int $base, int $swing): int
+/** Called on the first page after each quarter of an hour (engine/boot.php). */
+function stocks_clock(): int
 {
-    $move = random_int(-$swing * 10, $swing * 10) / 10000;                         // the random part
-    $pull = MCC_STOCK_PULL_PERMILLE / 1000 * ($base - $price) / max(1, $base);  // the pull towards the long-run price
-    return max(1, (int)round($price * (1 + $move + $pull)));
+    global $set;
+    if (!isset($set['engine_share_state'])) {
+        shares_past();
+    }
+    return stocks_tick();
 }
 
 /**
@@ -64,27 +57,67 @@ function stocks_tick(?int $now = null): int
     }
     $ticks = $last === 0 ? 1 : min($slot - $last, MCC_STOCK_CATCHUP);
     $db->transaction(function () use ($db, $slot, $ticks) {
-        foreach ($db->all('SELECT `id`, `price`, `base`, `swing` FROM `v3_stocks` FOR UPDATE') as $s) {
-            $price = (int)$s['price'];
-            $prev = $price;
-            for ($i = $ticks - 1; $i >= 0; $i--) {
-                $prev = $price;
-                $price = stock_step($price, (int)$s['base'], (int)$s['swing']);
-                $db->run('INSERT IGNORE INTO `v3_stock_history` (`stock`, `at`, `price`) VALUES (?, ?, ?)', [(int)$s['id'], ($slot - $i) * MCC_STOCK_TICK, $price]);
+        $stocks = stocks_board(true);            // locked: a tick still at work, and anybody trading, is waited for
+        $st = share_state($db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_share_state'"));
+        $points = $days = [];
+        for ($i = $ticks - 1; $i >= 0; $i--) {
+            $at = ($slot - $i) * MCC_STOCK_TICK;
+            foreach (share_tick($stocks, $st, $at) as $e) {
+                // what holders are owed is worked out while the shares are as they were; and a split changes the past
+                shares_happened($e, $at);
+                if (($e['kind'] === 'split' || $e['kind'] === 'merge')) {
+                    foreach ($points as $k => $p) {
+                        $points[$k][2] = $p[0] === $e['stock'] ? shares_cut($p[2], $e['kind']) : $p[2];
+                    }
+                    foreach ($days as $k => $d) {
+                        $days[$k] = $d[0] === $e['stock'] ? [$d[0], $d[1], ...array_map(fn (int $x): int => shares_cut($x, $e['kind']), array_slice($d, 2, 4)), $d[6]] : $d;
+                    }
+                }
             }
-            $db->exec('UPDATE `v3_stocks` SET `price` = ?, `prev` = ? WHERE `id` = ?', [$price, $prev, (int)$s['id']]);
+            $rows = [[0, (int)round($st['index']), 0, null]];
+            foreach ($stocks as $id => $s) {
+                // the city trades too, more on a day when prices go far. Players' own trades are on top, in the tick they are counted
+                $rows[] = [$id, $s['price'], (int)(2000000 / $s['base'] * random_int(50, 130) / 100 * (0.4 + 60 * abs($s['price'] / max(1, $s['prev']) - 1))) + ($i === $ticks - 1 ? $s['traded'] : 0), $s['prev']];
+            }
+            foreach ($rows as [$id, $price, $vol, $prev]) {
+                $points[] = [$id, $at, $price, $vol];
+                $day = intdiv($at, 86400);
+                $d = $days["{$id}:{$day}"] ?? [$id, $day, $prev ?? $price, $prev ?? $price, $prev ?? $price, $price, 0];
+                $days["{$id}:{$day}"] = [$id, $day, $d[2], max($d[3], $price), min($d[4], $price), $price, $d[6] + $vol];
+            }
         }
+        shares_write($points, $days);
+        foreach ($stocks as $id => $s) {
+            $db->exec('UPDATE `v3_stocks` SET `price` = ?, `prev` = ?, `yield` = ?, `traded` = 0 WHERE `id` = ?', [$s['price'], $s['prev'], $s['yield'], $id]);
+        }
+        shares_keep($st);
         $db->exec('DELETE FROM `v3_stock_history` WHERE `at` < ?', [$slot * MCC_STOCK_TICK - MCC_STOCK_KEEP]);
+        $db->exec('DELETE FROM `v4_share_days` WHERE `day` < ?', [intdiv($slot * MCC_STOCK_TICK, 86400) - MCC_STOCK_KEEP_DAYS]);
     });
+    shares_orders_run($now);
     return $ticks;
 }
 
-/** Every company with the player's holding: [..., 'shares' => , 'cost' => what they paid for those shares]. */
+/** The companies as the model wants them: id => numbers and the trade. */
+function stocks_board(bool $lock = false): array
+{
+    global $db;
+    $out = [];
+    foreach ($db->all('SELECT `id`, `price`, `prev`, `base`, `swing`, `trade`, `yield`, `traded` FROM `v3_stocks` ORDER BY `id`' . ($lock ? ' FOR UPDATE' : '')) as $s) {
+        $out[(int)$s['id']] = ['trade' => (string)$s['trade']] + array_map('intval', $s);
+        $out[(int)$s['id']]['trade'] = (string)$s['trade'];
+    }
+    return $out;
+}
+
+/** Every company with the player's holding: [..., 'shares' => , 'cost' => what they paid for those shares, 'open' => its price as the day began]. */
 function stocks_list(int $userid): array
 {
     global $db;
-    return $db->all('SELECT `s`.*, COALESCE(`h`.`shares`, 0) AS `shares`, COALESCE(`h`.`cost`, 0) AS `cost`
-                     FROM `v3_stocks` AS `s` LEFT JOIN `v3_stock_holdings` AS `h` ON `h`.`stock` = `s`.`id` AND `h`.`userid` = ? ORDER BY `s`.`symbol`', [$userid]);
+    return $db->all('SELECT `s`.*, COALESCE(`h`.`shares`, 0) AS `shares`, COALESCE(`h`.`cost`, 0) AS `cost`, COALESCE(`h`.`due`, 0) AS `due`, COALESCE(`h`.`got`, 0) AS `got`,
+                            COALESCE(`h`.`made`, 0) AS `made`, COALESCE(`h`.`big_since`, 0) AS `big_since`, COALESCE(`d`.`open`, `s`.`prev`) AS `open`, `d`.`high`, `d`.`low`, `d`.`vol`
+                     FROM `v3_stocks` AS `s` LEFT JOIN `v3_stock_holdings` AS `h` ON `h`.`stock` = `s`.`id` AND `h`.`userid` = ?
+                     LEFT JOIN `v4_share_days` AS `d` ON `d`.`stock` = `s`.`id` AND `d`.`day` = ? ORDER BY `s`.`symbol`', [$userid, intdiv(time(), 86400)]);
 }
 
 /** Prices for the last $hours, oldest first: [stock id => [price, ...]]. */
@@ -100,16 +133,16 @@ function stocks_history(int $hours = 24): array
 
 /**
  * Buy shares at the current price. Returns ['shares' => , 'price' => , 'paid' => , 'fee' => ] or a string saying
- * why not. The price is read, the money taken and the shares added in one locked step.
+ * why not. $purse is the wallet it comes from. The price is read, the money taken and the shares added in one locked step.
  */
-function stock_buy(int $userid, int $stock_id, int $shares, int $level): array|string
+function stock_buy(int $userid, int $stock_id, int $shares, int $level, string $purse = 'money'): array|string
 {
     global $db;
     if ($shares < 1) {
         return 'Say how many shares.';
     }
     $out = 'That could not be bought.';
-    $db->attempt(function () use ($db, $userid, $stock_id, $shares, $level, &$out) {
+    $db->attempt(function () use ($db, $userid, $stock_id, $shares, $level, $purse, &$out) {
         $s = $db->row('SELECT `price`, `symbol` FROM `v3_stocks` WHERE `id` = ? FOR UPDATE', [$stock_id]);
         if ($s === null) {
             $out = 'There is no such company.';
@@ -119,15 +152,16 @@ function stock_buy(int $userid, int $stock_id, int $shares, int $level): array|s
         $fee = stock_fee($cost);
         $db->run('INSERT IGNORE INTO `v3_stock_holdings` (`userid`, `stock`, `shares`, `cost`) VALUES (?, ?, 0, 0)', [$userid, $stock_id]);
         // the cap is part of the statement, so buying from several places at once cannot go past it
-        if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` + ?, `cost` = `cost` + ? WHERE `userid` = ? AND `stock` = ? AND `shares` + ? <= ?',
-                [$shares, $cost, $userid, $stock_id, $shares, stock_cap($level)]) !== 1) {
+        if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` + ?, `cost` = `cost` + ?, `big_since` = IF(`big_since` = 0 AND `shares` >= ?, ?, `big_since`) WHERE `userid` = ? AND `stock` = ? AND `shares` + ? <= ?',
+                [$shares, $cost, share_big($level), time(), $userid, $stock_id, $shares, stock_cap($level)]) !== 1) {
             $out = 'At your level you can hold ' . number_format(stock_cap($level)) . " shares of {$s['symbol']}.";
             return false;
         }
-        if (!wallet_take($userid, 'money', $cost + $fee)) {
-            $out = 'You need ' . money_formatter($cost + $fee) . ' in your pocket (the shares plus the fee).';
+        if (!wallet_take($userid, $purse, $cost + $fee)) {
+            $out = 'You need ' . money_formatter($cost + $fee) . ($purse === 'money' ? ' in your pocket' : ' in the bank') . ' (the shares plus the fee).';
             return false;
         }
+        $db->exec('UPDATE `v3_stocks` SET `traded` = `traded` + ? WHERE `id` = ?', [$shares, $stock_id]);
         $out = ['shares' => $shares, 'price' => (int)$s['price'], 'paid' => $cost + $fee, 'fee' => $fee];
         return true;
     });
@@ -149,11 +183,14 @@ function stock_sell(int $userid, int $stock_id, int $shares): array|string
             return false;
         }
         $part = (int)round((int)$h['cost'] * $shares / (int)$h['shares']);      // what those shares cost to buy
-        if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` - ?, `cost` = `cost` - ? WHERE `userid` = ? AND `stock` = ? AND `shares` >= ?', [$shares, $part, $userid, $stock_id, $shares]) !== 1) {
-            return false;
-        }
         $value = (int)$s['price'] * $shares;
         $fee = stock_fee($value);
+        $big = share_big((int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1));
+        if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` - ?, `cost` = `cost` - ?, `made` = `made` + ?, `big_since` = IF(`shares` >= ?, `big_since`, 0) WHERE `userid` = ? AND `stock` = ? AND `shares` >= ?',
+                [$shares, $part, $value - $fee - $part, $big, $userid, $stock_id, $shares]) !== 1) {
+            return false;
+        }
+        $db->exec('UPDATE `v3_stocks` SET `traded` = `traded` + ? WHERE `id` = ?', [$shares, $stock_id]);
         wallet_give($userid, 'money', $value - $fee);
         $out = ['shares' => $shares, 'price' => (int)$s['price'], 'got' => $value - $fee, 'fee' => $fee, 'profit' => $value - $fee - $part];
         return true;
