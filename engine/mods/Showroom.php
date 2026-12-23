@@ -25,7 +25,7 @@ declare(strict_types=1);
  * ROUND THE BACK. Norris takes orders both ways. He will have one stolen for you: MCC_SHOWROOM_JOB percent of the price in two halves, and
  * going for it is one of the four car jobs of the day (v4_motor_jobs), with its nerve and its risk. It comes used and hot. And he has two
  * cars on his slate each week, for which he gives MCC_SHOWROOM_SLATE percent more than the fence: they still have to be taken off the
- * street, by the same four jobs, so all he adds is that much of two cars a week. tools/dev/dealer_sim.php works it out: about 2% of a day at level 5, and less after.
+ * street, by the same four jobs, so all he adds is that much of two cars a week. tools/dev/dealer_sim.php works it out: under 1% of a day.
  *
  * THE MEET. On Sundays, owners' cars side by side. A nod is a nod: it is counted and it is worth nothing.
  *
