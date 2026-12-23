@@ -45,7 +45,7 @@ function showcase_facts(int $userid): array
             `d`.`rep` AS `d_rep`, `d`.`beaten` AS `d_beaten`, `d`.`firsts` AS `d_firsts`, (SELECT COUNT(*) FROM `v4_drafts` WHERE `userid` = `me`.`id` AND `state` = 'out') AS `d_out`,
             (SELECT COUNT(*) FROM `houses` WHERE `hWILL` < `u`.`maxwill`) AS `x_rank`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `x_house`,
             (SELECT COUNT(*) FROM `v4_deeds` WHERE `owner` = `me`.`id`) AS `x_deeds`, (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = `me`.`id` AND `gone` = 0 AND `post` = 'street') AS `x_guards`,
-            (SELECT `skill` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_craft`,
+            (SELECT `skill` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_craft`, (SELECT `life` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_life`,
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
@@ -178,7 +178,7 @@ function showcase(array $r): array
         $cards[] = showcase_card('minder', 'Never walks alone', e($g['name']), e(minder_title($g)) . ', ' . $many((int)$g['days'], 'day') . ' beside them', '', "<div class='sc-man'>" . minder_figure($g, 170) . '</div>');
     }
     if (($x['x_craft'] ?? '') !== '' && ($craft = caper_best(json_decode((string)$x['x_craft'], true) ?: [])) !== null) {
-        $cards[] = showcase_card('craft', 'Criminal trade', e($craft['name']), "Level {$craft['level']} of 100", 'criminal.php', $plain('mask'));
+        $cards[] = showcase_card('craft', 'Criminal trade', e($craft['name']), "Level {$craft['level']} of 100" . (($called = wake_called(['life' => json_decode((string)($x['x_life'] ?? ''), true) ?: []])) !== null ? ". Known as {$called['name']}" : ''), 'criminal.php', $plain('mask'));
     }
     if ($n('x_coins') > 0) {                                  // only what the exchange's own list shows; a wallet of their own is never mentioned
         $cards[] = showcase_card('coins', 'Trades coins', money_formatter($n('x_coins')), 'Held at the exchange', 'crypto.php', $plain('chart'));
