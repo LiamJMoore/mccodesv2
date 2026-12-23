@@ -522,7 +522,7 @@ function crew_reply(int $userid, int $id, bool $yes): array
 /* ---- what a player sees of all this ---- */
 
 /** ['asks' => applications waiting, 'bids' => invitations to answer, 'past' => what came of the last ones, 'look' => their own line on the list or null]. */
-function crew_letters(int $userid): array
+function crew_letters(int $userid, bool $look = true): array
 {
     global $db;
     $now = time();
@@ -531,7 +531,8 @@ function crew_letters(int $userid): array
         'asks' => $db->all('SELECT `a`.*, `g`.`gangNAME`, `g`.`gangPREF`, `p`.`laston` FROM `applications` AS `a` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `a`.`appGANG` LEFT JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` WHERE `a`.`appUSER` = ? ORDER BY `a`.`appID` DESC LIMIT 50', [$userid]),
         'bids' => array_values(array_filter($rows, fn (array $l): bool => $l['kind'] === 'bid' && $l['state'] === 'open' && (int)$l['until'] > $now && $l['gangID'] !== null)),
         'past' => array_slice(array_values(array_filter($rows, fn (array $l): bool => $l['state'] !== 'open' || ($l['kind'] === 'bid' && (int)$l['until'] <= $now))), 0, 8),
-        'look' => $db->row('SELECT * FROM `v4_seekers` WHERE `userid` = ? AND `until` > ?', [$userid, $now]),
+        'walked' => count(array_filter($rows, fn (array $l): bool => $l['kind'] === 'walk' && (int)$l['at'] > $now - 86400)),       // for the page; crew_walk() counts again under the lock
+        'look' => !$look ? null : $db->row('SELECT * FROM `v4_seekers` WHERE `userid` = ? AND `until` > ?', [$userid, $now]),
     ];
 }
 

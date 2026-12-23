@@ -121,6 +121,18 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8903))) as srv:
     page = one.get(DOOR)[2]
     check("Residents</b>" in page and "Level 8, and a strong stomach." in page, "a residents' gang is labelled, and its charter is its card")
 
+    reset()
+    week, city = php("echo turf_week();"), sql("SELECT cityid, cityname FROM cities ORDER BY cityid LIMIT 1")[0]
+    sql("DELETE FROM v3_turf"); sql("DELETE FROM v4_blocks WHERE id > 900000")
+    sql(f"INSERT INTO v3_turf (city, gang, week, points) VALUES ({city[0]}, 1, '{week}', 500), ({city[0]}, 2, '{week}', 9)")
+    for i in range(3):
+        sql(f"INSERT INTO v4_blocks (id, city, userid, racket, memory) VALUES ({900001 + i}, {city[0]}, 3, 'numbers', '')")
+    sql("INSERT INTO v4_gang_ops (gang, live, plan, name, state, cut, `by`, made, at) VALUES (2, NULL, 'x', 'x', 'clean', 0, 1, 1, 1), (2, NULL, 'x', 'x', 'flop', 0, 1, 1, 1)")
+    got = php("$k = crew_known([['gangID' => 1, 'won' => 0, 'lost' => 0, 'rung' => 0], ['gangID' => 2, 'won' => 0, 'lost' => 0, 'rung' => 0]]); echo json_encode($k);")
+    check(f'"known":["Holding {city[1]} this week.","3 blocks in {city[1]}, mostly the numbers."]' in got and '"blocks":3' in got and '"known":["Pulled off a big job together."]' in got, "turf, blocks and big jobs are what a gang is known for, and failed jobs are not", got)
+    check(f"Holding {city[1]} this week." in one.get(DOOR)[2], "and the door says it")
+    sql("DELETE FROM v3_turf"); sql("DELETE FROM v4_blocks WHERE id > 900000")
+
     print("The card")
     reset()
     before = sql("SELECT open, pitch FROM v4_gang ORDER BY gang")

@@ -45,9 +45,9 @@ $wars = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME` FROM `gangwars` AS `w` INN
 $mine = (int)$ir['gang'];
 $free = $mine === 0;
 $open = $free && crew_door($g) === 'open';
-$letters = $free ? crew_letters($userid) : null;
+$letters = $free ? crew_letters($userid, false) : null;
 $me = ['userid' => $userid, 'level' => (int)$ir['level'], 'gang' => $mine, 'powers' => $mine === $id ? gang_powers($g, $userid) : null, 'apps' => array_column($letters['asks'] ?? [], null, 'appGANG'), 'bids' => array_column($letters['bids'] ?? [], null, 'gangID'),
-    'left' => $open ? array_column($db->all('SELECT `gang`, `at` FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?', [$userid, $id]), 'at', 'gang') : [], 'walked' => $open ? (int)$db->value("SELECT COUNT(*) FROM `v4_gang_letters` WHERE `userid` = ? AND `kind` = 'walk' AND `at` > ?", [$userid, time() - 86400]) : 0];
+    'left' => $open ? array_column($db->all('SELECT `gang`, `at` FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?', [$userid, $id]), 'at', 'gang') : [], 'walked' => $letters['walked'] ?? 0];
 people_prime([(int)$g['gangPRESIDENT'], ...array_column($members, 'userid')]);
 $about = text_from_html($g['gangDESC']);
 $door = crew_door($g);

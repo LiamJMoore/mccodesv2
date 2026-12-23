@@ -80,7 +80,7 @@ $keep = array_filter(['taking' => (int)$f['taking'], 'fit' => (int)$f['fit'], 's
 $filtered = $f['taking'] || $f['fit'] || $f['size'] !== '';
 if ($letters !== null && array_filter($rows, fn (array $g): bool => crew_door($g) === 'open')) {
     $me['left'] = array_column($db->all('SELECT `gang`, `at` FROM `v4_gang_left` WHERE `userid` = ?', [$userid]), 'at', 'gang');
-    $me['walked'] = (int)$db->value("SELECT COUNT(*) FROM `v4_gang_letters` WHERE `userid` = ? AND `kind` = 'walk' AND `at` > ?", [$userid, time() - 86400]);
+    $me['walked'] = $letters['walked'];
 }
 people_prime(array_column($rows, 'gangPRESIDENT'));
 $known = crew_known($rows);
