@@ -538,6 +538,11 @@ function verify_csrf_code(string $formid, string $code): bool
         } // don't need an else case - verified = false
         // Remove the token before finishing
         unset($_SESSION["csrf_{$formid}"]);
+        if ($verified)
+        {
+            // remembered, so that pressing the same button again is told the truth (play_expired())
+            $_SESSION['csrf_used'] = array_slice([...($_SESSION['csrf_used'] ?? []), $code], -8);
+        }
         return $verified;
     }
 }

@@ -56,6 +56,10 @@ function play_outcome(string $tone, string $title, string $html = '', array $gai
 
 function play_expired(): string
 {
+    $code = $_POST['verf'] ?? '';
+    if (is_string($code) && $code !== '' && in_array($code, (array)($_SESSION['csrf_used'] ?? []), true)) {
+        return play_outcome('info', 'You had pressed that already', 'The first press counted, and nothing has been done twice. This is how things stand now.');
+    }
     return play_outcome('info', 'That took too long', 'The page had expired, so nothing happened. Try again.');
 }
 

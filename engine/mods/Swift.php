@@ -110,7 +110,7 @@ function swift_pack_version(array $files): string
 /** What js/shell/go.js needs to know, as attributes for <body>. */
 function swift_body(): string
 {
-    return "data-ahead='" . implode(' ', SWIFT_AHEAD) . "' data-whole='" . implode(' ', SWIFT_WHOLE) . "'";
+    return "data-ahead='" . implode(' ', SWIFT_AHEAD) . "' data-whole='" . implode(' ', SWIFT_WHOLE) . "' " . press_script();
 }
 
 // ---- the tab bar

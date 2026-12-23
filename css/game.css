@@ -57,10 +57,10 @@ h3{font-size:22px}
 .wallet small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
 .wallet b{font:700 15px var(--disp)}
 .meters{display:flex;flex-direction:column;gap:9px}
-.meter{display:grid;grid-template-columns:1fr auto;row-gap:4px;font-size:12px}
+.meter{display:grid;grid-template-columns:1fr auto;row-gap:4px;font-size:12px;text-decoration:none}
 .meter span{color:var(--mute);font-weight:600}.meter em{font-style:normal;color:#fff;font-weight:600}
 .meter i{grid-column:1/-1;height:7px;border-radius:99px;background:rgba(255,255,255,.07);position:relative;overflow:hidden}
-.meter i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);border-radius:inherit;background:var(--c);box-shadow:0 0 12px var(--c)}
+.meter i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);border-radius:inherit;background:var(--c);transition:width .7s cubic-bezier(.2,.8,.2,1)}
 .m-energy{--c:#34D399}.m-will{--c:#38BDF8}.m-brave{--c:#FBBF24}.m-exp{--c:#A78BFA}.m-hp{--c:#F87171}
 .logout{display:block;margin-top:12px;font-size:12px;text-align:center;padding:7px;border-radius:9px;border:1px solid var(--line);color:var(--mute)!important}
 .logout:hover{color:#fff!important;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.1)}
@@ -352,12 +352,6 @@ a:hover{color:#fff}
 .meters{gap:11px}
 .meter{font-size:12px}
 .meter em{font-variant-numeric:tabular-nums}
-.meter i{height:8px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
-.meter i::after{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,#000),var(--c));box-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent);transition:width .7s cubic-bezier(.2,.8,.2,1)}
-/* a slow shine passing along each bar */
-.meter i::before{content:"";position:absolute;z-index:1;inset:0;width:var(--v);border-radius:inherit;
-  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%) -150% 0/60% 100% no-repeat;animation:shine 3.6s ease-in-out infinite}
-@keyframes shine{0%,35%{background-position:-150% 0}100%{background-position:250% 0}}
 .m-energy{--c:#34D399}.m-will{--c:#38BDF8}.m-brave{--c:#FBBF24}.m-exp{--c:#A78BFA}.m-hp{--c:#FB7185}
 .logout{margin-top:14px;border-radius:11px}
 
@@ -486,7 +480,6 @@ button:disabled,input[type=submit]:disabled{background:rgba(205,195,165,.16);box
   .wallet b{font-size:13px}
   .meters{grid-column:1/-1;flex-direction:row;gap:6px}
   .meter{flex:1;display:block}
-  .meter span,.meter em{display:none}
   .meter i{display:block;height:5px}
   .logout,.nav-btn{display:none!important}
   .bell-list{position:fixed;top:64px;left:10px;right:10px}
