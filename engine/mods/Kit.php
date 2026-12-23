@@ -191,8 +191,9 @@ function kit_stage(int $userid, array $me, string $open, string $token): string
         $what = $item === null ? '' : ($slot === 'equip_armor' ? 'Defence ' . number_format((float)$item['armor']) : 'Power ' . number_format((float)$item['weapon']));
         $hooks .= "<li class='" . ($item ? 'has' : 'bare') . ($slot === $open ? ' open' : '') . "'><a class='hook' href='inventory.php?slot={$slot}#slot'" . ($slot === $open ? " aria-current='true'" : '') . '>'
             . ($item ? item_icon($item, 72) : "<span class='gap'>" . ui_icon($icon, 34) . '</span>') . "<span><small>{$words}</small><b>" . ($piece ? arms_title($piece) : ($item ? e($item['itmname']) : 'Nothing')) . '</b><em>'
-            . ($item ? $what . ($piece ? ", condition {$piece['cond']}" : '') . "</em><u>Change</u>" : "</em><u>Put something here</u>") . '</span></a>'
-            . ($item ? play_form("unequip.php?type={$slot}", 'bag', "<button class='ghost' aria-label='Take off " . e($item['itmname']) . "'>Take off</button>", [], '', $token) : '') . '</li>';
+            . ($item ? $what . "</em><u>Change</u>" : "</em><u>Put something here</u>") . '</span></a>'
+            . ($item ? play_form("unequip.php?type={$slot}", 'bag', "<button class='ghost' aria-label='Take off " . e($item['itmname']) . "'>Take off</button>", [], '', $token) : '')
+            . ($piece ? "<a class='papers' href='arms.php?piece={$piece['id']}' aria-label='Condition {$piece['cond']}. See the papers'>Condition {$piece['cond']}</a>" : '') . '</li>';
     }
     $hand = fight_best_slot($me['now'], $me['now']);
     [$hit, $lands] = kit_hit($me['now'], $me['now'], $hand, $me['pace']);
