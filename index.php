@@ -31,31 +31,29 @@ if (isset($_POST['pn_update'])) {
 $slot = fn (string $function, array $with = []): string => function_exists($function) ? (string)$function(...$with) : '';
 $plural = fn (int $n, string $word): string => number_format($n) . " {$word}" . ($n === 1 ? '' : 's');
 $level = (int)$ir['level'];
-$todo = home_suggestions($ir) ?: [['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city', 'urgent' => false]];
 $start = guide_begin($ir);                              // the first hour: its form, and for somebody at the very start what leads the page
 $said .= $start['said'];
-$lead = $start['lead'] ?? array_shift($todo);
+$todo = $start['begin'] ? ['lead' => home_suggestions($ir)[0] ?? null, 'now' => [], 'next' => []] : ready_home($ir);        // what is ready and what comes next: engine/mods/Ready.php
+if ($start['lead'] !== null && $todo['lead'] !== null) {
+    array_unshift($todo['now'], $todo['lead']);         // the guide leads, and what would have led stands first below it
+}
+$lead = $start['lead'] ?? $todo['lead'] ?? ['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city'];
 
-// ---- the lead, and what else could be done
+// ---- the lead, and what else is ready
 echo $said . "<div class='home'>
 <section class='lead'>
   <span class='lead-ic'>" . ui_icon($lead['icon'], 60) . "</span>
   <div><h2>{$lead['title']}</h2><p>{$lead['text']}</p></div>
   " . ($lead['form'] ?? "<a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>") . "
 </section>";
-if ($start['begin']) {
-    echo guide_bars($ir);
-} elseif ($todo) {
-    echo "<nav class='next' aria-label='Also worth doing'>";
-    foreach (array_slice($todo, 0, 4) as $t) {
-        echo "<a href='{$t['href']}'>" . ui_icon($t['icon'], 20) . "<span><b>{$t['title']}</b><small>{$t['text']}</small></span></a>";
-    }
-    echo '</nav>';
-}
+echo $start['begin'] ? guide_bars($ir) : ready_html($todo);
 $shown = 0;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
 foreach (['guide_home' => [$ir], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+    if ($fn === 'blackout_home' && !$start['begin']) {
+        continue;                           // it is on the list above
+    }
     if ($shown === 3) {
         break;                              // three things to look at are plenty; what is left does not even ask the database
     }

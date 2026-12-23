@@ -9,7 +9,8 @@ declare(strict_types=1);
  * who has not been back for two weeks hears nothing more: this is a tap on the shoulder, not a leash.
  *
  * No other system has to do anything to be heard. This reads what they already write: events, mail, and the clocks in
- * engine/mods/Swift.php (swift_clock() adds one). swift_kind() decides which kind an event is.
+ * engine/mods/Swift.php (swift_clock() adds one) and engine/mods/Ready.php (what comes round, each with a switch of its
+ * own; `rounds` holds those, `kinds` the rest). swift_kind() decides which kind an event is.
  *
  * How it is sent. A phone's browser gives the game an address at its maker's push service and a key. The message is
  * encrypted for that key (RFC 8291) and signed with the game's own (RFC 8292), with nothing but PHP's openssl, and posted
@@ -188,13 +189,19 @@ function push_send(int $userid, array $words, int $only = 0): int
 
 // ---- what each player asked for
 
+/** Everything a row of v4_push asks for, as a list. */
+function push_kinds(array $p): array
+{
+    return array_values(array_filter(explode(',', $p['kinds'] . ',' . ($p['rounds'] ?? ''))));
+}
+
 /** A player's choices, or null if they have never made any. 'kinds' is a list. */
 function push_prefs(int $userid): ?array
 {
     global $db;
     $p = $db->row('SELECT * FROM `v4_push` WHERE `userid` = ?', [$userid]);
     if ($p !== null) {
-        $p['kinds'] = array_values(array_intersect(explode(',', (string)$p['kinds']), array_keys(SWIFT_KINDS)));
+        $p['kinds'] = array_values(array_intersect(push_kinds($p), array_keys(swift_kinds())));
     }
     return $p;
 }
@@ -212,12 +219,13 @@ function push_zone(string $name): string
 function push_choose(int $userid, array $kinds, int $from, int $to, int $per_day, string $zone): void
 {
     global $db;
+    $rounds = implode(',', array_values(array_intersect(array_keys(ready_kinds()), $kinds)));
     $kinds = implode(',', array_values(array_intersect(array_keys(SWIFT_KINDS), $kinds)));
-    $db->run("INSERT INTO `v4_push` (`userid`, `kinds`, `quiet_from`, `quiet_to`, `per_day`, `zone`, `clocks`, `last_event`, `last_mail`)
-        VALUES (?, ?, ?, ?, ?, ?, '[]', (SELECT COALESCE(MAX(`evID`), 0) FROM `events` WHERE `evUSER` = ?), (SELECT COALESCE(MAX(`mail_id`), 0) FROM `mail` WHERE `mail_to` = ?))
-        ON DUPLICATE KEY UPDATE `kinds` = VALUES(`kinds`), `quiet_from` = VALUES(`quiet_from`), `quiet_to` = VALUES(`quiet_to`), `per_day` = VALUES(`per_day`), `zone` = VALUES(`zone`),
+    $db->run("INSERT INTO `v4_push` (`userid`, `kinds`, `rounds`, `quiet_from`, `quiet_to`, `per_day`, `zone`, `clocks`, `last_event`, `last_mail`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '[]', (SELECT COALESCE(MAX(`evID`), 0) FROM `events` WHERE `evUSER` = ?), (SELECT COALESCE(MAX(`mail_id`), 0) FROM `mail` WHERE `mail_to` = ?))
+        ON DUPLICATE KEY UPDATE `kinds` = VALUES(`kinds`), `rounds` = VALUES(`rounds`), `quiet_from` = VALUES(`quiet_from`), `quiet_to` = VALUES(`quiet_to`), `per_day` = VALUES(`per_day`), `zone` = VALUES(`zone`),
             `clocks_for` = 0, `clock_at` = 0, `clocks` = '[]', `look_at` = 0",
-        [$userid, $kinds, min(23, $from), min(23, $to), in_array($per_day, PUSH_PER_DAY, true) ? $per_day : 3, push_zone($zone), $userid, $userid]);
+        [$userid, $kinds, $rounds, min(23, $from), min(23, $to), in_array($per_day, PUSH_PER_DAY, true) ? $per_day : 3, push_zone($zone), $userid, $userid]);
 }
 
 /** Remember a phone. One phone has one owner: when somebody else logs in on it and asks, it is theirs. Gives why not, or null. */
@@ -303,7 +311,7 @@ function push_round(?int $now = null): int
     $told = 0;
     // those with nothing new are left out here, by the index, so a thousand quiet phones cost one query
     $rows = $db->all('SELECT `p`.*, `u`.`laston`, `u`.`hospital`, `u`.`jail` FROM `v4_push` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
-        WHERE `p`.`look_at` <= ? AND `p`.`kinds` <> \'\' AND `u`.`laston` < ? AND `u`.`laston` > ? AND `u`.`fedjail` = 0
+        WHERE `p`.`look_at` <= ? AND (`p`.`kinds` <> \'\' OR `p`.`rounds` <> \'\') AND `u`.`laston` < ? AND `u`.`laston` > ? AND `u`.`fedjail` = 0
           AND EXISTS (SELECT 1 FROM `v4_push_devices` WHERE `userid` = `p`.`userid`)
           AND (`p`.`clocks_for` <> `u`.`laston` OR (`p`.`clock_at` > 0 AND `p`.`clock_at` <= ?)
             OR (`u`.`new_events` > 0 AND EXISTS (SELECT 1 FROM `events` WHERE `evUSER` = `p`.`userid` AND `evID` > `p`.`last_event` AND `evREAD` = 0))
@@ -320,12 +328,14 @@ function push_player(array $p, int $now): bool
 {
     global $db;
     $id    = (int)$p['userid'];
-    $kinds = explode(',', (string)$p['kinds']);
+    $kinds = push_kinds($p);
     $set   = [];
     $news  = [];
     if ((int)$p['clocks_for'] !== (int)$p['laston']) {
         // they have left since the last look: note down what they are waiting for
         $clocks = array_values(array_filter(swift_clocks($id, $now), fn (array $c): bool => in_array($c['kind'], $kinds, true)));
+        $have   = array_column($clocks, 'key');
+        $clocks = [...$clocks, ...array_filter(ready_clocks($id, $kinds, $now), fn (array $c): bool => !in_array($c['key'], $have, true))];
         $set    = ['clocks_for' => (int)$p['laston']];
     } else {
         $clocks = json_decode((string)$p['clocks'], true) ?: [];
@@ -352,15 +362,21 @@ function push_player(array $p, int $now): bool
                 $news["m{$r['mail_from']}"] = ['kind' => 'mail', 'text' => "A letter from {$from}.", 'url' => 'mailbox.php?with=' . (int)$r['mail_from']];
             }
         }
+        $round = [];
         foreach ($clocks as $i => $c) {
             if ($c['at'] <= $now) {
                 unset($clocks[$i]);
+                if (isset($c['ready'])) {
+                    $round[] = $c;
+                    continue;
+                }
                 if (!in_array($c['key'], ['hospital', 'jail'], true) || (int)$p[$c['key']] <= 0) {         // unless they have been put back in since
                     $news[] = $c;
                 }
             }
         }
-        $order = array_flip(array_keys(SWIFT_KINDS));
+        array_push($news, ...ready_still($id, $round, $now));            // a great deal can happen to a plan while nobody is looking
+        $order = array_flip(array_keys(swift_kinds()));
         $news  = array_values($news);
         usort($news, fn (array $a, array $b): int => $order[$a['kind']] <=> $order[$b['kind']]);
     }

@@ -42,8 +42,8 @@ function home_suggestions(array $ir): array
         $add(38, 'streets.php', 'lamp', 'Hit the streets', 'A walk costs ' . streets_cost((int)$ir['maxenergy']) . ' energy. Somebody is always up to something.', 'Go for a walk', 'walk');
     }
     if ((int)$ir['job'] === 0) {
-        $db->value('SELECT 1 FROM `jobs` LIMIT 1') === null || $add($level < 10 ? 80 : 20, 'job.php', 'briefcase', 'Get a job', 'Your first three shifts can be worked straight away, and they build your stats.', 'See who is hiring', 'hiring');
-    } elseif (career_waiting($id)) {
+        !home_facts($ir)['jobs'] || $add($level < 10 ? 80 : 20, 'job.php', 'briefcase', 'Get a job', 'Your first three shifts can be worked straight away, and they build your stats.', 'See who is hiring', 'hiring');
+    } elseif (home_facts($ir)['shift']) {
         $add(65, 'job.php', 'briefcase', 'Your shift is waiting', 'Two things will happen. You choose what you learn.', 'Go to work', 'shift');
     }
     $has = home_facts($ir);
@@ -80,7 +80,7 @@ function home_suggestions(array $ir): array
     if ($inv !== null && $inv['ready']) {
         $add(83, 'invest.php', 'vault', 'Your investment has matured', money_formatter($inv['amount'] + $inv['interest']) . ' is ready to collect.', 'Collect it', 'collect', true);
     }
-    $pet = $has['pet'] ? pet_of($id) : null;
+    $pet = $has['pet'];
     if ($pet !== null && $pet['full'] < 30) {
         $add(70, 'pet.php', 'paw', e($pet['name']) . ' is hungry', 'Fed ' . $pet['full'] . '%. It will not train or race until it eats.', 'Feed it', 'hungry', true);
     } elseif ($pet !== null && $pet['can_train_in'] === 0 && (int)$ir['energy'] >= MCC_PET_TRAIN_ENERGY) {
@@ -115,8 +115,10 @@ function home_facts(array $ir): array
         $id = (int)$ir['userid'];
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
-            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`", [$id, (int)$ir['gang'], $id, $id, $id, $id, $id]);
-        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => (bool)$r['pet']];
+            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
+            " . MCC_CAREER_WAITING . ' AS `shift`, `p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained` FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id`',
+            [$id, (int)$ir['gang'], $id, $id, $id, $id, $id, career_day(), MCC_CAREER_FREE, $id]);
+        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift']];
     });
 }
 

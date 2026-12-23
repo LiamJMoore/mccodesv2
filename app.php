@@ -97,8 +97,10 @@ $hours = function (string $name, int $now): string {
     return $out . '</select>';
 };
 $ticks = '';
-foreach (SWIFT_KINDS as $key => [$title, $words]) {
-    $ticks .= "<label class='app-tick'><input type='checkbox' name='kind[]' value='{$key}'" . (in_array($key, $on, true) ? ' checked' : '') . " /><span><b>{$title}</b><small>{$words}</small></span></label>";
+$rounds = '';
+foreach (swift_kinds() as $key => [$title, $words]) {
+    $tick = "<label class='app-tick'><input type='checkbox' name='kind[]' value='{$key}'" . (in_array($key, $on, true) ? ' checked' : '') . " /><span><b>{$title}</b><small>{$words}</small></span></label>";
+    isset(SWIFT_KINDS[$key]) ? $ticks .= $tick : $rounds .= $tick;
 }
 $many = '';
 foreach (PUSH_PER_DAY as $n) {
@@ -109,6 +111,7 @@ echo "<section class='card app-part' id='tell'><h4>When the game is closed</h4>
 <p class='quiet'>A notification when something happens to you. Off until you turn it on. What happens close together comes as one, and never while you are playing.</p>
 <div class='app-push' data-push><p data-push-now>Turning this on needs JavaScript.</p><div class='row'><button type='button' data-push-on hidden>Turn on for this device</button><button type='button' class='ghost' data-push-test hidden>Send one now</button><button type='button' class='ghost' data-push-off hidden>Turn off</button></div></div>"
     . $form('tell', "<fieldset><legend>Tell me when</legend>{$ticks}</fieldset>
+<fieldset class='app-rounds'><legend>And when it is time again for</legend>{$rounds}</fieldset>
 <fieldset><legend>At most, in a day</legend><div class='app-picks'>{$many}</div></fieldset>
 <label class='app-tick'><input type='checkbox' name='quiet' value='1'" . ($quiet ? ' checked' : '') . " /><span><b>Quiet hours</b><small>What happens then waits until they are over.</small></span></label>
 <div class='app-hours'><label>From" . $hours('from', $quiet ? (int)($p['quiet_from'] ?? 22) : 22) . '</label><label>Until' . $hours('to', $quiet ? (int)($p['quiet_to'] ?? 8) : 8) . "</label></div>
