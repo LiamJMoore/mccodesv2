@@ -827,7 +827,7 @@ function gang_close(array $g): void
     }
     armoury_empty($g);
     // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty, or a purse nobody earned
-    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + house_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
+    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + house_fold($gang) + siege_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
     $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first

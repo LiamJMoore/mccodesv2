@@ -276,6 +276,29 @@ function gang_war_hit(int $won, int $lost, int $winner, int $loser, int $city, i
     $db->exec("UPDATE `v4_wars` SET `{$side}_score` = `{$side}_score` + ? WHERE `id` = ?", [$points, $war]);
 }
 
+/**
+ * A night over a precinct (Siege.php) has been won by one of two gangs. If they are at war it counts: $best stood best for the winners, $foe is
+ * somebody from the other side. Respect moves too, and never the last of it, so no gang is finished by a night. Both gangs are locked. Returns the points.
+ */
+function gang_war_night(int $won, int $lost, int $best, int $foe, int $city): int
+{
+    global $db;
+    $war = (int)$db->value('SELECT `w`.`warID` FROM `gangwars` AS `w` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID` WHERE ((`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = ?) OR (`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = ?)) AND ' . MCC_WAR_LIVE . ' ORDER BY `w`.`warID` DESC LIMIT 1', [$won, $lost, $lost, $won], 0);
+    $w = $war > 0 ? gang_war_row($war) : null;
+    if ($w === null || $w['state'] !== 'on') {
+        return 0;
+    }
+    $side = (int)$w['a'] === $won ? 'a' : 'b';
+    $db->insert('v4_war_hits', ['war' => $war, 'at' => time(), 'side' => $side, 'winner' => $best, 'loser' => $foe, 'city' => $city, 'points' => MCC_SIEGE_WAR]);
+    $db->exec("UPDATE `v4_wars` SET `{$side}_score` = `{$side}_score` + ? WHERE `id` = ?", [MCC_SIEGE_WAR, $war]);
+    $move = min(MCC_SIEGE_RESPECT, max(0, (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$lost], 0) - 20));
+    if ($move > 0) {
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$move, $lost]);
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$move, $won]);
+    }
+    return MCC_SIEGE_WAR;
+}
+
 /* ---- the end ---- */
 
 /**

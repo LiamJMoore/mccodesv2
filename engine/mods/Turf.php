@@ -87,17 +87,20 @@ function turf_progress(int $userid, string $stat, int $added, int $total): void
  * 'top' => [['gang', 'name', 'points'], ...]]]. The holder is the top gang if it has enough influence; a tie goes to
  * the gang with the lower id (the older gang), so the answer is always the same.
  */
-function turf_standings(?string $week = null, int $top = 3): array
+function turf_standings(?string $week = null, int $top = 3, ?array &$points = null): array
 {
     global $db;
     $week ??= turf_week();
     $out = [];
-    foreach ($db->all('SELECT `cityid`, `cityname`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid`') as $c) {
-        $out[(int)$c['cityid']] = ['name' => $c['cityname'], 'min_level' => (int)$c['cityminlevel'], 'payout' => turf_payout((int)$c['cityminlevel']), 'holder' => null, 'top' => []];
+    foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`cityminlevel`, `p`.`gang` AS `g0`, `p`.`name` AS `n0`, `p`.`since` AS `s0`, `q`.`gang` AS `g1`, `q`.`name` AS `n1`, `q`.`since` AS `s1` FROM `cities` AS `c`
+                       LEFT JOIN `v4_precincts` AS `p` ON `p`.`id` = `c`.`cityid` * 10 LEFT JOIN `v4_precincts` AS `q` ON `q`.`id` = `c`.`cityid` * 10 + 1 ORDER BY `c`.`cityminlevel`, `c`.`cityid`') as $c) {
+        $out[(int)$c['cityid']] = ['name' => $c['cityname'], 'min_level' => (int)$c['cityminlevel'], 'payout' => turf_payout((int)$c['cityminlevel']), 'holder' => null, 'top' => [],
+            'precincts' => [['gang' => (int)$c['g0'], 'name' => (string)$c['n0'], 'since' => (int)$c['s0']], ['gang' => (int)$c['g1'], 'name' => (string)$c['n1'], 'since' => (int)$c['s1']]]];           // who took them from the mob (Siege.php), 0 for nobody
     }
     foreach ($db->all('SELECT `t`.`city`, `t`.`gang`, `t`.`points`, `g`.`gangNAME` FROM `v3_turf` AS `t` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `t`.`gang`
                        WHERE `t`.`week` = ? ORDER BY `t`.`city`, `t`.`points` DESC, `t`.`gang`', [$week]) as $r) {
         $city = (int)$r['city'];
+        $points[(int)$r['gang']][$city] = (int)$r['points'];              // everybody's, for whoever asks
         if (!isset($out[$city])) {
             continue;
         }

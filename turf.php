@@ -53,7 +53,7 @@ if (racket_look($mine_blocks, $id)) {
 }
 $here = (int)$ir['location'];
 $at = $pick > 0 ? intdiv($pick, 100) : in_int('city', $here, $_GET);
-$cities = turf_standings();
+$cities = turf_standings(null, 3, $points);
 $at = isset($cities[$at]) ? $at : $here;
 $rows = racket_rows($at);
 $x = racket_context($rows + $mine_blocks, array_column(array_map(fn (int $k, array $c): array => [$k, $c['min_level']], array_keys($cities), $cities), 1, 0), $id, $busy);
@@ -74,12 +74,7 @@ $form = fn (string $inner, array $hidden, string $class = ''): string => play_fo
 $mine = (int)$ir['gang'];
 $streets = $mine > 0 ? turf_streets()[$mine] ?? ['blocks' => 0, 'money' => 0] : null;
 $left = turf_week_left();
-$ours = [];
-if ($mine > 0) {
-    foreach ($db->all('SELECT `city`, `points` FROM `v3_turf` WHERE `gang` = ? AND `week` = ?', [$mine, turf_week()]) as $r) {
-        $ours[(int)$r['city']] = (int)$r['points'];
-    }
-}
+$ours = $mine > 0 ? $points[$mine] ?? [] : [];
 $held = count(array_filter($cities, fn ($c) => $c['holder'] !== null && $c['holder']['gang'] === $mine));
 [$crime, $fight] = [MCC_TURF_POINTS['crimes'], MCC_TURF_POINTS['fights_won']];
 /** "4 crimes, or 1 fight won" */
@@ -121,7 +116,7 @@ if ($news) {
     echo '</ol></section>';
 }
 
-echo "</div><section class='whole' id='cities'><h4>Whole cities</h4>
+echo '</div>' . siege_precincts($at, $cities[$at]['precincts']) . "<section class='whole' id='cities'><h4>Whole cities</h4>
 <p class='lede'>Every crime you pull off in a city earns your gang {$crime} influence there, every fight you win {$fight}, and every till you empty after four hours or more " . MCC_RACKET_INFLUENCE . ". The gang with the most holds the city, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
 <dl class='facts'><div><dt>Until it pays</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . "h</dd></div>
 <div><dt>Your gang holds</dt><dd>" . ($mine > 0 ? $held . ' of ' . count($cities) : 'No gang') . '</dd></div>' . ($streets !== null ? "<div><dt>From " . $streets['blocks'] . ($streets['blocks'] === 1 ? ' block' : ' blocks') . ' on Monday</dt><dd>' . money_formatter($streets['money']) . '</dd></div>' : '') . '</dl>';
