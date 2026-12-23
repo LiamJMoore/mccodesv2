@@ -9,7 +9,8 @@ require_once('globals.php');
 $id = in_int('u', 0, $_GET);
 $r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`,
         `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`,
-        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`, ' . seek_unseen_sql('u', time()) . ' AS `unseen`
+        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`,
+        EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, ' . seek_unseen_sql('u', time()) . ' AS `unseen`
     FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP()
         LEFT JOIN `v4_notes` AS `n` ON `n`.`userid` = ? AND `n`.`about` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid, $userid, $id]);
 if ($r === null) {
@@ -18,13 +19,14 @@ if ($r === null) {
     exit;
 }
 $me = $id === $userid;
+$resident = resident_named((string)$r['username']);
 if ((int)$r['unseen'] === 1 && !$me && !is_staff()) {
     $r = ['cityname' => null, 'going' => null, 'location' => 1] + $r;      // hunted, or lying low: neither the words nor the skyline say where
 }
+$met = $me || $resident ? '' : between_act($userid, $r);                       // before anything is read that it may change
 $staff = is_staff() && check_access('manage_punishments');
 $name = e((string)$r['username']);
 $pic = safe_url((string)$r['display_pic']);
-$resident = resident_named((string)$r['username']);
 $role = 'NPC';
 $duties = (int)$r['user_level'] > 1 ? text_from_html($r['duties']) : '';
 
@@ -72,7 +74,7 @@ if ($me) {
         $more["sendcyber.php?ID={$id}"] = 'Cyber bank transfer';
     }
     if ((int)$ir['donatordays'] > 0) {
-        $more += ["friendslist.php?action=add&amp;ID={$id}" => 'Add as a friend', "blacklist.php?action=add&amp;ID={$id}" => 'Add as an enemy'];
+        $more += ["blacklist.php?action=add&amp;ID={$id}" => 'Add as an enemy'];
     }
     $more["preport.php?ID={$id}"] = 'Report to staff';
     foreach ($more as $to => $label) {
@@ -82,15 +84,15 @@ if ($me) {
 }
 echo '</div>';
 $words = (string)ob_get_clean();
-echo "<h3 class='pf-h'>{$name}</h3>{$said}" . showcase_hero($r, $case, $words) . ($me ? '' : note_slip($r));         // the viewer's own note, read with the row above
+echo "<h3 class='pf-h'>{$name}</h3>{$said}" . showcase_hero($r, $case, $words) . ($me ? '' : note_slip($r)) . ($me || $resident ? '' : between_section($ir, $r, $met));         // the viewer's own note, read with the row above
 if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
 echo $resident ? resident_panel($r, $ir) : '';
-echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . museum_plaques($id) . family_profile($id));
-$kept = $resident ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
+echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . ((int)$r['has_sets'] === 1 ? museum_plaques($id) : '') . family_profile($id));
+$kept = $resident || (int)$r['has_kept'] === 0 ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
-$kept = $resident ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)
+$kept = $resident || (int)$r['has_helped'] === 0 ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>There when it counted</h4>{$kept}</section>" : '';
 $hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;
 echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Gold</dt><dd>' . number_format((int)$r['crystals'])

@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * The lists a player keeps of other players: friends, enemies (the black list), mail contacts, and targets: people they
- * mean to come back to. The first three use the tables the game has always had. One piece of code serves all the pages.
+ * mean to come back to. The first three use the tables the game has always had. One piece of code serves them all but friends, who
+ * have to say yes first and have a page of their own: engine/mods/Friends.php.
  *
  * A target is not an enemy: it costs nothing to keep, changes nothing between the two (no mail is stopped), and they are
  * never told or counted. It says who can be found now, by the rules of engine/mods/Seek.php about whereabouts, and sends no word of it.
@@ -11,7 +12,7 @@ declare(strict_types=1);
  * Also here: the mugger of the hour.
  */
 const MCC_LISTS = [
-    'friends' => ['table' => 'friendslist', 'p' => 'fl', 'counter' => 'friend_count', 'comment' => true, 'page' => 'friendslist.php', 'title' => 'Friends List', 'one' => 'friend', 'donator' => true],
+    'friends' => ['table' => 'friendslist', 'p' => 'fl', 'counter' => 'friend_count', 'comment' => true, 'page' => 'friendslist.php', 'title' => 'Friends', 'one' => 'friend', 'donator' => true],
     'enemies' => ['table' => 'blacklist', 'p' => 'bl', 'counter' => 'enemy_count', 'comment' => true, 'page' => 'blacklist.php', 'title' => 'Black List', 'one' => 'enemy', 'donator' => true],
     'contacts' => ['table' => 'contactlist', 'p' => 'cl', 'counter' => null, 'comment' => false, 'page' => 'contactlist.php', 'title' => 'Mail Contacts', 'one' => 'contact', 'donator' => false],
     'targets' => ['table' => 'v4_targets', 'p' => 'tg', 'counter' => null, 'comment' => false, 'page' => 'targets.php', 'title' => 'Targets', 'one' => 'target', 'donator' => false, 'max' => 40],
@@ -34,8 +35,8 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
     }
     $why = 'There is no such player.';
     $db->attempt(function () use ($db, $L, $userid, $who, $comment, &$why) {
-        // the player's own row is the lock: two adds at once take turns, so nobody is listed twice
-        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        // the player's own row is the lock: two adds at once take turns, so nobody is listed twice. The other's is locked too, since a black list ends a friendship
+        friend_lock($userid, $who);
         if ($db->value('SELECT `userid` FROM `users` WHERE `userid` = ?', [$who]) === null) {
             return false;
         }
@@ -55,6 +56,9 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
         $db->insert($L['table'], $row);
         if ($L['counter'] !== null) {
             $db->exec("UPDATE `users` SET `{$L['counter']}` = `{$L['counter']}` + 1 WHERE `userid` = ?", [$who]);
+        }
+        if ($L['table'] === 'blacklist') {
+            friend_fell_out($userid, $who);
         }
         $why = null;
         return true;
@@ -98,13 +102,12 @@ function contact_rows(string $list, int $userid): array
 
 /** What each list says for itself. */
 const MCC_LIST_WORDS = [
-    'friends' => ['lede' => 'People you would cross the street to meet.', 'icon' => 'heart', 'empty' => 'Nobody in the album', 'note' => 'Written on the back', 'liked' => 'Best liked', 'count' => 'in their album'],
     'enemies' => ['lede' => 'People you would cross the street to hit.', 'icon' => 'ban', 'empty' => 'You are on good terms with everyone', 'note' => 'What they did', 'liked' => 'Most hated', 'count' => 'on their black list'],
     'contacts' => ['lede' => 'People you write to, so you need not remember a number.', 'icon' => 'mail', 'empty' => 'No addresses yet', 'note' => '', 'liked' => '', 'count' => ''],
     'targets' => ['lede' => 'People you mean to come back to. They are not told, and neither are you: look when you feel like it.', 'icon' => 'crosshair', 'empty' => 'Nobody in mind', 'note' => '', 'liked' => '', 'count' => ''],
 ];
 
-/** A whole list page: handles its forms and prints the list. An album of friends, a ledger of enemies, a plain address book. */
+/** A whole list page: handles its forms and prints the list. A ledger of enemies, a plain address book, a board of targets. */
 function contact_page(string $list, array $ir): void
 {
     global $db;
@@ -114,7 +117,7 @@ function contact_page(string $list, array $ir): void
     $page = $L['page'];
     echo '<h3>' . e($L['title']) . '</h3>' . people_tabs($page) . "<p class='lede'>{$W['lede']}</p>";
     if ($L['donator'] && (int)$ir['donatordays'] === 0) {
-        echo talk_empty('lock', 'For members only', "This list is for members only. <a href='store.php#members'>The club</a> has the terms. <a href='contactlist.php'>Mail contacts</a> are open to everybody.");
+        echo talk_empty('lock', 'For members only', "This list is for members only. <a href='store.php#members'>The club</a> has the terms. <a href='friendslist.php'>Friends</a> and <a href='contactlist.php'>mail contacts</a> are open to everybody.");
         return;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -157,7 +160,7 @@ function contact_page(string $list, array $ir): void
         foreach ($rows as $r) {
             $id = (int)$r['userid'];
             $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
-            echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
+            echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
             if ($L['comment']) {
                 $note = (string)$r['comment'];
                 echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';

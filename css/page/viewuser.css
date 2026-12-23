@@ -118,3 +118,14 @@
 .pf-slip{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin:0 0 18px;padding:8px 16px;border-radius:2px;background:#EDE5D0;color:#5F553D}
 .page .pf-slip p{flex:1 1 100%;max-width:none;margin:6px 0 0}.pf-slip .my-note{margin:0;font-size:17px;color:#1F1A10}.page .pf-slip a{display:flex;align-items:center;min-height:44px;color:#1F1A10;font-weight:600;text-decoration:underline;text-underline-offset:3px}.page .pf-slip small{margin-left:auto;color:inherit}
 .pf-slip.none{padding:0;background:none;color:var(--mute)}.page .pf-slip.none a{color:var(--mute);font-weight:500}
+/* ---- between you two (engine/mods/Between.php): the score in chalk, then what else has passed, then friends and peace ---- */
+.between{margin:0 0 26px}.between>header{display:flex;align-items:center;gap:12px;margin:0 0 10px}.page .between>header h4{margin:0}
+.bt-tag{padding:3px 11px;border-radius:4px;background:#1F4A3E;color:#D6F0E2;font:900 18px/1.2 var(--disp)}.bt-tag.hot{background:#7A2C27;color:#FFE3DC}
+.bt-slate{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;padding:14px 20px 12px;border:7px solid #5B4028;border-radius:4px;background:#1F2523;color:#ECE8DC}
+.bt-slate span{display:block;color:#C3C7BD}.bt-slate b{display:inline-block;min-width:44px;font:900 46px/1 var(--disp);vertical-align:middle}
+.bt-tally{max-width:100%;vertical-align:middle;fill:none;stroke:#ECE8DC;stroke-width:3;stroke-linecap:round;opacity:.85}
+.page .bt-slate p{grid-column:1/-1;max-width:none;margin:10px 0 0;padding-top:8px;border-top:1px dashed #56605B;color:#C3C7BD}
+.bt-lines{margin:6px 0 0;padding:0;list-style:none}.bt-lines li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding:5px 0;box-sizing:border-box;border-bottom:1px solid var(--line)}.bt-lines svg{color:var(--mute)}.bt-lines span{overflow-wrap:anywhere}.bt-lines small{color:var(--mute)}
+.bt-do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 30px;margin-top:14px}.page .bt-do p{margin:0 0 10px}.bt-do form{margin:0}.bt-do button,.bt-do .btn{min-height:44px}
+.bt-do .on{padding:12px 16px;border-radius:var(--r2);background:#1C3129}.bt-two{display:flex;gap:10px}.bt-two button{min-width:84px}
+@media (max-width:560px){.bt-slate{gap:0 16px;padding:12px 14px 10px}.bt-slate b{display:block;margin-bottom:4px}}

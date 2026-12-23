@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("contactlist.css?2");
+@import url("contactlist.css?3");
 /* A contact sheet: strips of film. A red pencil has been round the ones within reach, and through the ones who are laid up. */
 .strip{margin:0 0 26px}.strip header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;margin:0 0 8px}.page .strip header h4{margin:0;font-size:28px}.strip header p{margin:0;color:var(--mute)}
 .strip ul{--hole:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14'%3E%3Crect x='7' y='2' width='12' height='9' rx='2' fill='%23DAD3C1'/%3E%3C/svg%3E");

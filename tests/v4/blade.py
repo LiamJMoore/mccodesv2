@@ -144,9 +144,9 @@ def people(srv, s):
     held, price = int(r["job"]["held"]), int(r["job"]["price"])
     check(r["ok"] is None and r["paid"] == held + -(-held * 15 // 100) and price == held - held * 20 // 100, "a contract takes the price and the fee, and the broker's cut comes out of what it pays", (r["paid"], held, price))
 
-    r = php("$o=[];$be(3);" + NAME + "$o['target']=nw_take(3,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$be(2);$n=nw_deal(2,0)[0];nw_put_on(2,$n,1,1,0);$o['client']=nw_take(2,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$be(4);$n=nw_deal(4,0)[0];nw_put_on(4,$n,1,1,0);$o['ok']=nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));"
+    r = php("$o=[];$be(3);" + NAME + "$o['target']=nw_take(3,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$be(2);$n=nw_deal(2,0)[0];nw_put_on(2,$n,1,1,0);$o['client']=nw_take(2,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$be(4);$n=nw_deal(4,0)[0];nw_put_on(4,$n,1,1,0);$db->exec('REPLACE INTO v4_peace (a, b, state, `by`, at, until) VALUES (3, 4, ?, 3, ?, ?)',['on',time(),time()+99]);$o['peace']=nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));$db->exec('DELETE FROM v4_peace');$o['ok']=nw_take(4,-1,(int)$db->value('SELECT id FROM v4_nw_jobs'));"
             "$j=nw_working(4);$o['wait']=$j['ready_at']-time();$o['soon']=nw_strike(4,$j['id'],'close');$o['told']=array_column($db->all('SELECT evTEXT FROM events WHERE evUSER=3'),'evTEXT');$o['name']=$n;return $o;")
-    check(r["target"] and r["client"] and r["ok"] is None, "neither the target nor the client can take it, and somebody else can", r)
+    check(r["target"] and r["client"] and r["peace"] and r["ok"] is None, "neither the target nor the client can take it, nor anybody at peace with the target, and somebody else can", r)
     check(r["wait"] > 28000 and "Too soon" in r["soon"], "nothing can happen for eight hours", r)
     check(len(r["told"]) == 1 and r["name"] not in r["told"][0] and "player" not in r["told"][0], "the target is told at once, and not who", r["told"])
 
