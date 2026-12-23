@@ -80,8 +80,8 @@ const MCC_SHOWROOM_PLATE = [1 => 5000000, 1500000, 500000, 180000, 75000, 35000,
 const MCC_SHOWROOM_PLATES = 6;             // plates a player may have
 const MCC_SHOWROOM_NODS = 5;               // nods a player has each Sunday
 /** What a plate may not say, however it is spelt: rot13, so that this file can be read aloud. The second list only counts as the whole plate. */
-const MCC_SHOWROOM_RUDE = ['shpx', 'shx', 'phag', 'xhag', 'jnax', 'fuvg', 'gjng', 'ovgpu', 'juber', 'avtt', 'snttbg', 'cnxv', 'ergneq', 'fcnfgvp', 'genaal', 'anmv', 'uvgyre', 'encvfg', 'cnrqb', 'cravf', 'intvan', 'cbea', 'phzfubg', 'xxx', 'jbt', 'lvq', 'puvax', 'ornare', 'gvgf', 'fyhg', 'chffl', 'qvyqb', 'wvmm'];
-const MCC_SHOWROOM_RUDE_WHOLE = ['encr', 'nany', 'fcvp', 'qlxr', 'snt', 'sntf', 'snaal', 'gvg', 'nff', 'nefr', 'phz', 'frk', 'qvpx', 'pbpx', 'cevpx', 'tbbx', 'wnc', 'xvxr', 'fynt', 'cvff', 'pbba', 'qntb', 'ff', 'vfvf', 'urvy', 'nqzva', 'fgnss', 'zbq', 'bjare', 'cbbs', 'ubzb', 'gneq', 'fcnm', 'ulzvr', 'tvzc', 'abapr', 'crqb', 'obyybk', 'gbffre', 'zvatr'];
+const MCC_SHOWROOM_RUDE = ['shpx', 'shx', 'phag', 'xhag', 'jnax', 'fuvg', 'gjng', 'ovgpu', 'juber', 'avtt', 'snttbg', 'cnxv', 'ergneq', 'fcnfgvp', 'genaal', 'anmv', 'uvgyre', 'encvfg', 'cnrqb', 'cravf', 'intvan', 'cbea', 'phzfubg', 'xxx', 'jbt', 'lvq', 'puvax', 'wrjf', 'ornare', 'gvgf', 'fyhg', 'chffl', 'qvyqb', 'wvmm'];
+const MCC_SHOWROOM_RUDE_WHOLE = ['encr', 'nany', 'fcvp', 'qlxr', 'snt', 'sntf', 'snaal', 'gvg', 'nff', 'nefr', 'phz', 'frk', 'qvpx', 'pbpx', 'cevpx', 'tbbx', 'wnc', 'xvxr', 'fynt', 'cvff', 'pbba', 'qntb', 'ff', 'vfvf', 'urvy', 'nqzva', 'fgnss', 'zbq', 'bjare', 'cbbs', 'ubzb', 'gneq', 'fcnm', 'ulzvr', 'tvzc', 'abapr', 'crqb', 'obyybk', 'gbffre', 'zvatr', 'arteb', 'avt', 'avtn', 'avte', 'nqbys', 'tlccb', 'encre'];
 
 // ---------------------------------------------------------------- the cars and what they cost
 
@@ -435,9 +435,14 @@ function showroom_week(int $car, int $userid, int $now, string &$tell): bool
         $tell = showroom_letter('miss' . ((int)$s['missed'] + 1), ['car' => $name, 'sum' => money_formatter($sum)]) . $link;
         return true;
     }
-    if ($c !== null && ((int)$c['duel'] > 0 || chase_has($car))) {
-        $db->exec('UPDATE `v4_showroom_cars` SET `due` = ? WHERE `car` = ?', [$now + 86400, $car]);      // it is out; tomorrow, then
+    if ($c !== null && chase_has($car)) {
+        $db->exec('UPDATE `v4_showroom_cars` SET `due` = ? WHERE `car` = ?', [$now + 3600, $car]);       // it is out with the police behind it; in an hour, then
         return true;
+    }
+    $race = '';
+    if ($c !== null && (int)$c['duel'] > 0) {                  // putting it up for a race does not keep it: the race is off, and the stake comes back
+        $duel = $db->row('SELECT * FROM `v4_motor_duels` WHERE `id` = ? FOR UPDATE', [$c['duel']]);
+        $race = $duel !== null && motors_return($duel, 'cancelled') ? ' The race it was down for is off, and your stake is in your pocket.' : '';
     }
     // it goes back, or it had gone already, and the debt goes with it either way
     $back = $c === null ? 0 : max(0, (int)(showroom_spec($c['model'])['price'] * MCC_SHOWROOM_BACK / 100 * (int)$c['cond'] / 100) - showroom_off($s));
@@ -446,7 +451,7 @@ function showroom_week(int $car, int $userid, int $now, string &$tell): bool
     showroom_person($userid);
     $db->exec('UPDATE `v4_showroom_people` SET `shut` = ?, `shown` = IF(`shown` = ?, 0, `shown`) WHERE `userid` = ?', [$now + MCC_SHOWROOM_SHUT, $car, $userid]);
     motors_give($userid, $back, 'left over from a car that went back');
-    $tell = showroom_letter('back', ['car' => $name, 'back' => $back > 0 ? ' There was ' . money_formatter($back) . ' over, and it is in your pocket.' : '']) . $link;
+    $tell = showroom_letter('back', ['car' => $name, 'back' => ($back > 0 ? ' There was ' . money_formatter($back) . ' over, and it is in your pocket.' : '') . $race]) . $link;
     return true;
 }
 
@@ -580,10 +585,11 @@ function showroom_plate_bars(string $plate): ?string
         return 'One to seven letters and figures, and nothing else. The machine only has those.';
     }
     $read = [];
+    $bare = trim($plate, '0123456789');                        // a figure or two after a word does not hide it
     foreach (['1' => ['I', 'L'], 'V' => ['V', 'U']] as $c => $ways) {
         foreach ($ways as $w) {
             $t = strtr(str_replace((string)$c, $w, $plate), ['0' => 'O', '1' => 'I', '2' => 'Z', '3' => 'E', '4' => 'A', '5' => 'S', '6' => 'G', '7' => 'T', '8' => 'B', '9' => 'G']);
-            array_push($read, $t, (string)preg_replace('/(.)\1+/', '$1', $t), str_replace('PH', 'F', $t));
+            array_push($read, $t, $bare, (string)preg_replace('/(.)\1+/', '$1', $t), str_replace('PH', 'F', $t));
         }
     }
     foreach ($read as $t) {
@@ -593,7 +599,7 @@ function showroom_plate_bars(string $plate): ?string
             }
         }
         foreach (MCC_SHOWROOM_RUDE_WHOLE as $word) {
-            if ($t === strtoupper(str_rot13($word))) {
+            if ($t === strtoupper(str_rot13($word)) || $t === strtoupper(str_rot13($word)) . 'S') {
                 return 'The woman at the plate office has read it aloud, slowly, twice, and says no.';
             }
         }
@@ -855,6 +861,9 @@ function showroom_job_go(int $userid, ?int $roll = null, ?int $now = null): arra
         }
         if ($db->exec('INSERT IGNORE INTO `v4_motor_jobs` (`userid`, `slot`, `city`, `spot`, `day`, `won`) VALUES (?, ?, 0, 9, ?, ?)', [$userid, "{$day} order", $day, 0]) !== 1) {
             return 'You have been for it once today. "Tomorrow," says Norris. "Cars sleep as well."';
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= (int)$g['bays'] + patron_extra($userid, 'bay')) {
+            return 'Your lock-up is full, and he is not leaving it in the road. Sell a car, strip one, or rent another bay.';     // said before the risk, not after it
         }
         if ((int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid]) < $rest) {
             return 'Norris wants the other ' . money_formatter($rest) . ' in your hand before anybody goes anywhere.';

@@ -334,6 +334,21 @@ def terms(a, many, floor_now):
     r = js("(function () { $o = []; foreach (MCC_MODERN_CARS as $k => $c) { for ($w = 0; $w < 8; $w++) { $t = showroom_terms($c[4]); $o[] = max(0, intdiv($c[4] * MCC_SHOWROOM_BACK, 100) - showroom_off(['owed' => $t['owed'] - $w * $t['weekly']])) - $t['down'] - $w * $t['weekly']; } } return max($o); })()")
     check(r < 0, "and no car handed back at any week gives back what was paid on it", r)
     clean()
+    buy(a, model, bill, how="terms")
+    cid = newest()
+    w = js("worth_of($db->row('SELECT * FROM users WHERE userid = 2'))['parts']['cars'] ?? 0")
+    worth = js(f"motors_price($db->row('SELECT * FROM v4_motor_cars WHERE id = {cid}'))")
+    check(w == max(0, worth - t["loan"]), "in the books it is worth what it would fetch, less what is owed on it", (w, worth))
+    sql(f"UPDATE v4_showroom_cars SET missed = 2 WHERE car = {cid}")
+    rich(pocket=100)
+    r = js(f"motors_challenge(2, '', date('Y-m-d'), 1, {cid}, 'hard', 100)")
+    php(f"showroom_tick({num(f'SELECT due FROM v4_showroom_cars WHERE car = {cid}')}, 2);")
+    check(isinstance(r, dict) and cars() == 0 and money() == 100 and one(f"SELECT status FROM v4_motor_duels WHERE id = {r['id']}") == "cancelled", "putting it up for a race does not keep it from going back, and the stake is returned", (r, cars(), money()))
+    clean()
+    buy(a, model, bill)
+    w = js("worth_of($db->row('SELECT * FROM users WHERE userid = 2'))['parts']['cars'] ?? 0")
+    check(w == js(f"motors_price($db->row('SELECT * FROM v4_motor_cars WHERE id = {newest()}'))"), "and one that is paid for counts for what its papers are worth", w)
+    clean()
     rich(level=5)
     r = js(f"showroom_bars(2, 5, ordinary_day(5) * 15)")
     check(isinstance(r, str) and "lends" in r and isinstance(js("showroom_bars(2, 4, 1)"), str), "nobody is lent more than two weeks of days, and nobody new is lent anything", r)
@@ -386,10 +401,10 @@ def queue(a, b, many):
 def plates(a, b, many, many_b, staff):
     print("\n# plates")
     clean()
-    bad = ["FUCK", "FVCK", "PHUCK1", "C0CK", "N1GGA", "N1GG3R", "H1TLER", "KKK", "1488", "SH1T", "5H1TE", "CVNT", "WANK3R", "RAP3", "ADM1N", "ST4FF", "NAZ1", "TW4T", "AR5E", "FUUCK", "SSHIT"]
+    bad = ["FUCK", "FVCK", "PHUCK1", "C0CK", "N1GGA", "N1GG3R", "H1TLER", "KKK", "1488", "SH1T", "5H1TE", "CVNT", "WANK3R", "RAP3", "ADM1N", "ST4FF", "NAZ1", "TW4T", "AR5E", "FUUCK", "SSHIT", "KIKES", "PEDOS", "RAPE99", "1SLAG", "N1G", "NEGRO", "H8JEWS"]
     r = js(f"array_values(array_filter({json.dumps(bad)}, fn (string $p): bool => showroom_plate_bars($p) === null))")
     check(r == [], "rude ones are refused, however they are spelt", r)
-    good = ["BOSS", "A", "GR1N", "LUCKY7", "CLASS", "MR JAY", "SUNDAY", "GRAPE1", "SHIP5", "N1GHT", "PASS1", "COCOA", "TITAN", "DICKENS", "ESSEX", "SK8", "MASSIVE", "KNIGHT"]
+    good = ["BOSS", "A", "GR1N", "LUCKY7", "CLASS", "MR JAY", "SUNDAY", "GRAPE1", "SHIP5", "N1GHT", "PASS1", "COCOA", "TITAN", "DICKENS", "ESSEX", "SK8", "MASSIVE", "KNIGHT", "DICKSON", "NEGRONI", "NIGEL", "JEWEL", "DRAPER"]
     r = js(f"array_values(array_filter({json.dumps(good)}, fn (string $p): bool => showroom_plate_bars(showroom_stamp($p)) !== null))")
     check(r == [], "and harmless ones are not", r)
     forms = ["", "ABCDEFGH", "A-B", "<b>", "\u0410\u0412", "A\nB", "%41", "\u00c9T\u00c9", "A'B"]
@@ -487,7 +502,12 @@ def norris(a, many):
     r = js("showroom_job_go(2, 1)")
     check(isinstance(r, str) and "too many cars" in r and cars() == 0, "and not after four in the street", r)
     sql("DELETE FROM v4_motor_jobs WHERE userid = 2")
+    bays = js("motors_garage(2)['bays'] + patron_extra(2, 'bay')")
+    ids = [old_car() for _ in range(bays)]
     was, brave = money(), num("SELECT brave FROM users WHERE userid = 2")
+    r = js("showroom_job_go(2, 100)")
+    check(isinstance(r, str) and "full" in r and num("SELECT brave FROM users WHERE userid = 2") == brave and num("SELECT COUNT(*) FROM v4_motor_jobs WHERE userid = 2") == 0, "with nowhere to put it nobody is sent to be caught for it", r)
+    sql("DELETE FROM v4_motor_cars WHERE userid = 2")
     together([lambda: php("showroom_job_go(2, 1);") for _ in range(5)])
     cid = newest()
     check(cars() == 1 and was - money() == rest and one("SELECT job FROM v4_showroom_people WHERE userid = 2") == "", "five goes at the same moment bring one car, and the other half is paid once", (cars(), was - money()))

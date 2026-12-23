@@ -96,7 +96,7 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'rent', `held`, '' FROM `v4_deeds` WHERE `tenant` = ?
         UNION ALL SELECT 'mortgage', `owed`, CONCAT(`borrowed`, '|', `since`, '|', `due`) FROM `v4_mortgages` WHERE `userid` = ? AND `state` = 'on'
         UNION ALL SELECT 'loft', `paid`, `how` FROM `v4_loft_things` WHERE `userid` = ? AND `paid` > 0
-        UNION ALL SELECT 'cars', `cond`, CONCAT(`model`, '|', `hot_until`) FROM `v4_motor_cars` WHERE `userid` = ?
+        UNION ALL SELECT 'cars', `m`.`cond`, CONCAT(`m`.`model`, '|', `m`.`hot_until`, '|', `m`.`papers`, '|', COALESCE(`s`.`owed`, 0), '|', COALESCE(`s`.`source`, '')) FROM `v4_motor_cars` AS `m` LEFT JOIN `v4_showroom_cars` AS `s` ON `s`.`car` = `m`.`id` WHERE `m`.`userid` = ?
         UNION ALL SELECT 'ride', 0, `vehicle` FROM `v3_vehicles` WHERE `userid` = ?
         UNION ALL SELECT 'firms', CAST(`f`.`till` AS SIGNED) - (SELECT COALESCE(SUM(CAST(`amount` AS SIGNED)), 0) FROM `v4_firm_owed` WHERE `firm` = `f`.`id`), CONCAT(`f`.`kind`, '|', `f`.`size`, '|', `f`.`wa`, '|', `f`.`wb`, '|', `f`.`st`) FROM `v4_firms` AS `f` WHERE `f`.`owner` = ? AND `f`.`state` <> 'closed'
         UNION ALL SELECT 'offers', SUM(CAST(`amount` AS SIGNED)), '' FROM `v4_firm_offers` WHERE `buyer` = ? AND `state` = 'open'
@@ -131,7 +131,8 @@ function worth_of(array $u, ?int $now = null): array
                     continue 2;
                 }
                 $names['cars'][] = MCC_MOTORS_MODELS[$t[0]][0];
-                $n = motors_price(['model' => $t[0], 'cond' => $n, 'hot_until' => (int)$t[1]], $now);
+                // what it takes to be done with the showroom comes off, and nobody buys one that Norris found
+                $n = $t[4] === 'order' ? 0 : max(0, motors_price(['model' => $t[0], 'cond' => $n, 'hot_until' => (int)$t[1], 'papers' => (int)$t[2]], $now) - showroom_off(['owed' => (int)$t[3]]));
                 break;
             case 'ride':
                 $n = isset(MCC_VEHICLES[$t[0]]) ? vehicle_resale($t[0]) : 0;
