@@ -72,7 +72,7 @@ if ($picked) {
 $total = array_sum($unread);
 $token = request_csrf_code('phone');
 
-echo "<h3>Phone</h3>{$said}{$press}<div class='exchange" . ($picked ? ' talking' : '') . "'>";
+echo "<h3>Phone</h3>{$said}{$press}" . feed_door($id) . "<div class='exchange" . ($picked ? ' talking' : '') . "'>";
 echo "<section class='people'><div class='table-top'>" . phone_drawing($total > 0) . '<p>' . ($total === 0 ? 'Quiet.' : ($total === 1 ? 'One message.' : "{$total} messages.")) . "</p></div><ul>";
 $order = array_keys($mine);
 usort($order, fn (string $a, string $b): int => [$unread[$b] ?? 0, count($by[$b] ?? [])] <=> [$unread[$a] ?? 0, count($by[$a] ?? [])]);
