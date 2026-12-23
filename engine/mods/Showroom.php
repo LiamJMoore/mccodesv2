@@ -25,7 +25,7 @@ declare(strict_types=1);
  * ROUND THE BACK. Norris takes orders both ways. He will have one stolen for you: MCC_SHOWROOM_JOB percent of the price in two halves, and
  * going for it is one of the four car jobs of the day (v4_motor_jobs), with its nerve and its risk. It comes used and hot. And he has two
  * cars on his slate each week, for which he gives MCC_SHOWROOM_SLATE percent more than the fence: they still have to be taken off the
- * street, by the same four jobs, so all he adds is that much of two cars a week. tools/dev/dealer_sim.php works it out: under 2% of a day.
+ * street, by the same four jobs, so all he adds is that much of two cars a week. tools/dev/dealer_sim.php works it out: about 2% of a day at level 5, and less after.
  *
  * THE MEET. On Sundays, owners' cars side by side. A nod is a nod: it is counted and it is worth nothing.
  *
@@ -300,8 +300,9 @@ function showroom_hand_over(int $userid, string $model, array $p, array $more): 
 /**
  * Buy a car. $quoted is the bill the player was shown, $trade a car of theirs that goes against it, worth $worth when they looked.
  * $how is 'cash', or 'terms' for a quarter down. The array has 'car', 'bill', 'paid' (today), 'terms' and 'trade'; a string says why not.
+ * $have is how many cars they had when they looked, so that one press sent twice buys one car.
  */
-function showroom_buy(int $userid, string $model, array $from, string $how, int $quoted, int $trade = 0, int $worth = 0, ?int $now = null): array|string
+function showroom_buy(int $userid, string $model, array $from, string $how, int $quoted, int $trade = 0, int $worth = 0, ?int $now = null, ?int $have = null): array|string
 {
     global $db;
     $now ??= time();
@@ -310,7 +311,10 @@ function showroom_buy(int $userid, string $model, array $from, string $how, int 
     }
     $p = showroom_picks($model, $from);
     $spec = showroom_spec($model);
-    $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $model, $p, $spec, $how, $quoted, $trade, $worth, $now): array|string {
+    $out = motors_do($userid, function (array $g, array $u) use ($db, $userid, $model, $p, $spec, $how, $quoted, $trade, $worth, $now, $have): array|string {
+        if ($have !== null && $have !== (int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid])) {
+            return 'Your lock-up has changed since you looked. See what is in it, and then say so again.';
+        }
         $floor = showroom_floor(turf_week($now));
         $me = showroom_person($userid);
         $place = null;
@@ -377,18 +381,18 @@ function showroom_buy(int $userid, string $model, array $from, string $how, int 
     return $out;
 }
 
-/** Pay a week early, or all of it. */
-function showroom_pay(int $userid, int $car, bool $all, int $quoted, ?int $now = null): array|string
+/** Pay a week early, or all of it. $owed is what was owing when they looked, so that one press sent twice pays once. */
+function showroom_pay(int $userid, int $car, bool $all, int $quoted, int $owed, ?int $now = null): array|string
 {
     global $db;
     $now ??= time();
-    return motors_do($userid, function () use ($db, $userid, $car, $all, $quoted, $now): array|string {
+    return motors_do($userid, function () use ($db, $userid, $car, $all, $quoted, $owed, $now): array|string {
         $s = $db->row('SELECT * FROM `v4_showroom_cars` WHERE `car` = ? AND `userid` = ? AND `owed` > 0 FOR UPDATE', [$car, $userid]);
         if ($s === null) {
             return 'There is nothing owing on that.';
         }
         $sum = $all ? showroom_off($s) : min((int)$s['weekly'], (int)$s['owed']);
-        if ($sum !== $quoted) {                                // the same press from two windows pays one week
+        if ($sum !== $quoted || $owed !== (int)$s['owed']) {
             return 'That has changed since you looked. It is ' . money_formatter($sum) . ' now.';
         }
         if ((int)$s['due'] > $now + 7 * 86400 && !$all) {
@@ -918,9 +922,9 @@ function showroom_slate(int $userid, int $class, string $kept, ?string $week = n
 }
 
 /** What he gives for one of them. */
-function showroom_slate_price(array $car): int
+function showroom_slate_price(array $car, ?int $now = null): int
 {
-    return intdiv(motors_price($car) * MCC_SHOWROOM_SLATE, 100);
+    return intdiv(motors_price($car, $now) * MCC_SHOWROOM_SLATE, 100);
 }
 
 /** Take him one off his slate. It has to be one that was taken, and he has each once a week. */
@@ -944,7 +948,7 @@ function showroom_slate_sell(int $userid, int $id, int $quoted, ?int $now = null
         if (($why = showroom_ties($id)) !== null) {
             return $why;
         }
-        $price = showroom_slate_price($car);
+        $price = showroom_slate_price($car, $now);
         if ($price < $quoted) {
             return 'Norris has thought about it. It is ' . money_formatter($price) . ' now.';
         }

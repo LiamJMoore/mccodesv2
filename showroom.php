@@ -29,7 +29,7 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'buy') {
         $trade = in_int('trade', 0, $_POST);
         $worth = in_int("worth_{$trade}", 0, $_POST);
-        $r = showroom_buy($userid, $m, $_POST, in_choice('how', ['cash', 'terms'], '', $_POST), in_int('total', 0, $_POST), $trade, $worth);
+        $r = showroom_buy($userid, $m, $_POST, in_choice('how', ['cash', 'terms'], '', $_POST), in_int('total', 0, $_POST), $trade, $worth, null, in_int('have', -1, $_POST));
         if (is_array($r)) {
             $v = 'papers';
             $said = play_outcome('jackpot', 'The ' . $the($m) . ' is yours' . ($r['terms'] !== null ? ', nearly' : ''), '"Mind the step," says ' . e(explode(' ', MCC_SHOWROOM_STAFF[showroom_who($now)][0])[0]) . '. There is no step. They open the glass wall, and you drive out through where the window was.'
@@ -38,7 +38,7 @@ if (isset($_POST['verf'])) {
             $said = $no('Not sold', $r);
         }
     } elseif ($do === 'pay') {
-        $r = showroom_pay($userid, $car, in_int('all', 0, $_POST) === 1, in_int('sum', 0, $_POST));
+        $r = showroom_pay($userid, $car, in_int('all', 0, $_POST) === 1, in_int('sum', 0, $_POST), in_int('owed', 0, $_POST));
         $said = is_array($r) ? play_outcome('win', $r['left'] === 0 ? 'Paid off' : 'A week paid', $r['left'] === 0 ? 'Mrs Tench stamps it, blows on the stamp, and gives you a mint. The car is yours.' : money_formatter($r['left']) . ' to go. She waters the plant while you count.', ['money' => -$r['sum']]) : $no('Nothing paid', $r);
     } elseif ($do === 'drive') {
         $r = showroom_drive($userid, $m);
@@ -195,7 +195,7 @@ if ($v === 'floor') {
     echo "<section class='sr-pay' data-pay data-level='{$level}' data-down='{$down}' data-purse='{$purse}' data-pc='" . MCC_SHOWROOM_DOWN . '|' . MCC_SHOWROOM_CHARGE . '|' . MCC_SHOWROOM_WEEKS . "'><div class='sr-bill'><h4>The bill</h4><ul data-lines>{$lines}</ul><p class='sr-total'><span>Altogether</span><b data-total>" . money_formatter($bill['total']) . '</b></p>' . ($down > 0 ? '<p class="sub">' . money_formatter($down) . ' of it you left with your name.</p>' : '') . '</div>';
     if ($why === '') {
         $old = array_filter($mine, fn (array $c): bool => (int)$c['duel'] === 0 && (int)$c['hot_until'] <= $now && (int)($c['owed'] ?? 0) === 0 && ($c['source'] ?? '') !== 'order');
-        $hidden = "<input type='hidden' name='do' value='buy' /><input type='hidden' name='total' value='{$bill['total']}' />";
+        $hidden = "<input type='hidden' name='do' value='buy' /><input type='hidden' name='total' value='{$bill['total']}' /><input type='hidden' name='have' value='" . count($mine) . "' />";
         foreach (['coat', 'rims', 'seats'] as $k) {
             $hidden .= "<input type='hidden' name='{$k}' value='{$p[$k]}' />";
         }
@@ -273,7 +273,7 @@ if ($v === 'floor') {
                 $week = min($owed, (int)$c['weekly']);
                 $of = (int)$c['loan'] + (int)ceil((int)$c['loan'] * MCC_SHOWROOM_CHARGE / 100);
                 echo "<div class='sr-owe" . ((int)$c['missed'] > 0 ? ' late' : '') . "'><span class='sr-face' aria-hidden='true'>" . person_svg(MCC_SHOWROOM_FACES['tench']) . '</span><div><b>' . money_formatter($owed) . " to go</b><span class='bar' style='--v:" . round(100 - $owed * 100 / max(1, $of)) . "%'><i></i></span><p>" . ((int)$c['missed'] > 0 ? 'Mrs Tench has written ' . ((int)$c['missed'] === 1 ? 'once' : 'twice') . '. ' . ((int)$c['missed'] > 1 ? 'The next time she sends the lads. ' : '') : '') . money_formatter($week) . ' is taken ' . ((int)$c['due'] > $now ? 'in ' . time_left(max(60, (int)$c['due'] - $now)) : 'within the hour') . ", from your pocket and then your bank.</p><div class='sr-acts'>"
-                    . $form('papers', 'pay', '<button class="ghost">Pay a week now, ' . money_formatter($week) . '</button>', ['car' => $id, 'sum' => $week]) . $form('papers', 'pay', '<button class="ghost">Be done with it, ' . money_formatter($off) . '</button>', ['car' => $id, 'sum' => $off, 'all' => 1]) . '</div></div></div>';
+                    . $form('papers', 'pay', '<button class="ghost">Pay a week now, ' . money_formatter($week) . '</button>', ['car' => $id, 'sum' => $week, 'owed' => $owed]) . $form('papers', 'pay', '<button class="ghost">Be done with it, ' . money_formatter($off) . '</button>', ['car' => $id, 'sum' => $off, 'owed' => $owed, 'all' => 1]) . '</div></div></div>';
             }
             echo '</div></article>';
         }
