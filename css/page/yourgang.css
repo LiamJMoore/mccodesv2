@@ -1,9 +1,9 @@
+@charset "ISO-8859-1";
+@import url("parts-banner.css?1");
 /* the gang's own rooms: a crest and the vault over the door, then a room for each thing the gang does */
 .yg{text-align:left}
 .yg h4:first-child{margin-top:0}
 .yg-head{display:flex;gap:22px;align-items:flex-start;margin:0 0 18px}
-.yg-head .crest{flex:none}
-.yg-head h3{margin:0;overflow-wrap:anywhere}
 .yg-tag{display:inline-block;vertical-align:middle;padding:3px 8px;border:1px solid var(--line2);border-radius:4px;font:600 14px/1.3 var(--body);color:var(--mute)}
 .yg-you{margin:4px 0 12px;color:var(--mute)}
 .yg .facts{margin:0}.yg .facts small{color:var(--mute);font-size:17px}
@@ -211,7 +211,7 @@
 .syn-book b{font-variant-numeric:tabular-nums;white-space:nowrap}.syn-book b.in{color:#8FE0B5}.syn-book small{display:block}
 
 @media (max-width:760px){
-  .yg-head{gap:14px}.yg-head .crest{width:56px;height:63px}
+  .yg-head{gap:14px}
   .yg .facts{gap:8px 20px}.yg .facts dd{font-size:21px}
   .yg-home,.yg-vault,.yg-run section{grid-template-columns:minmax(0,1fr)}
   .yg-home{gap:8px}.yg-home aside{padding:0;border:0}
@@ -237,3 +237,6 @@
   .syn-owed>li>details,.yg-asking>li>form{grid-column:2/-1!important}
   .syn-shares li{grid-template-columns:40px minmax(0,1fr)}.syn-shares .syn-pair,.syn-shares small{grid-column:2}
 }
+.yg-banner{display:grid;gap:10px}.yg-banner button{justify-self:start}.yg-banner input[type=text]{width:100%}
+.yg-scenes label>span{width:125px;height:auto;padding:4px;box-sizing:content-box}.yg-scenes svg{display:block;border-radius:3px}.yg-scenes small{padding:4px 0 2px;font-size:13px}
+@media (max-width:640px){.yg-scenes{display:grid!important;grid-template-columns:1fr 1fr}.yg-scenes label>span{width:auto}.yg-scenes svg{width:100%;height:auto}}

@@ -147,7 +147,7 @@ function crew_gangs(array $f, int $level, int $page = 1): array
     $all = (int)($f['id'] ?? 0) > 0 ? 1 : (int)$db->value("SELECT COUNT(*) {$from} WHERE {$where}", $wp, 0);
     $sort = ['lively' => '`active` DESC, ', 'wars' => '`won` DESC, ', 'room' => 'CAST(`g`.`gangCAPACITY` AS SIGNED) - `members` DESC, ', 'new' => '`g`.`gangID` DESC, '][$f['sort'] ?? ''] ?? '';
     $page = max(1, min($page, max(1, (int)ceil($all / MCC_CREW_PAGE))));
-    $rows = $all === 0 ? [] : $db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangDESC`, `g`.`gangRESPECT`, `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `p`.`username` AS `boss`, `h`.`xp`, `h`.`rung`, `h`.`open`, `h`.`pitch`, `h`.`want_hours`, `h`.`want_lang`, `h`.`card_by`,
+    $rows = $all === 0 ? [] : $db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangDESC`, `g`.`gangRESPECT`, `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `p`.`username` AS `boss`, `h`.`xp`, `h`.`rung`, `h`.`open`, `h`.`pitch`, `h`.`want_hours`, `h`.`want_lang`, `h`.`card_by`, COALESCE(`h`.`grade`, 0) AS `grade`, COALESCE(`h`.`grade_best`, 0) AS `grade_best`, `h`.`banner`, `h`.`motto`, `h`.`motto_by`,
         `x`.`charter`, `c`.`cityname` AS `home`, {$least} AS `level`, {$n} AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`, {$won} AS `won`, {$lost} AS `lost`
         {$from} LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` LEFT JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` WHERE {$where} ORDER BY {$sort}`g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT " . MCC_CREW_PAGE . ' OFFSET ' . ($page - 1) * MCC_CREW_PAGE,
         [...$lp, time() - 7 * 86400, ...$wp]);

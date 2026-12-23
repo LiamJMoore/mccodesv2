@@ -84,6 +84,23 @@ function gang_roll_records(int $gang, int $limit = 5): array
     return $out;
 }
 
+/** For the gang's public page, in one question: [the roll it is on, as gang_roll() gives it, or null, the longest it has had: ['quarters', 'last', 'people'] or null]. */
+function gang_roll_seen(int $gang): array
+{
+    global $db;
+    $best = null;
+    $GLOBALS['mcc_rolls'][$gang] = [null];
+    foreach ($db->all('(SELECT 1 AS `now`, `r`.*, 0 AS `people` FROM `v4_rolls` AS `r` WHERE `r`.`gang` = ? AND `r`.`until` > ? ORDER BY `r`.`id` DESC LIMIT 1)
+        UNION ALL (SELECT 0, `r`.*, (SELECT COUNT(DISTINCT `h`.`winner`) FROM `v4_roll_hits` AS `h` WHERE `h`.`roll` = `r`.`id`) FROM `v4_rolls` AS `r` WHERE `r`.`gang` = ? AND `r`.`quarters` >= ' . 2 * MCC_ROLL_FULL . ' ORDER BY `r`.`quarters` DESC, `r`.`id` LIMIT 1)', [$gang, time(), $gang]) as $r) {
+        if ((int)$r['now'] === 1) {
+            $GLOBALS['mcc_rolls'][$gang] = [$r];
+        } else {
+            $best = $r;
+        }
+    }
+    return [gang_roll($gang), $best];
+}
+
 /** What beating this player is worth to the gang, in quarters: [0 to 4, why it is not the full four]. $winner and $loser are player rows. */
 function gang_roll_worth(array $winner, array $loser, int $gang, int $roll): array
 {
@@ -166,6 +183,7 @@ function gang_roll_win(array $winner, array $loser): ?string
                 }
             }
             gang_log($gang, "The roll reached {$count}, on a win by " . gang_player_link($me, $rows[$me]['username']) . ". Everybody who took part ({$paid}) was paid " . gang_sum($money, $crystals) . '.');
+            chat_notice("g{$gang}", "The roll is at {$count}, on a win by " . text_from_html($rows[$me]['username']) . '. ' . MCC_ROLL_HOURS . ' hours for the next one.');
             $note .= " A milestone: everybody who took part gets " . gang_sum($money, $crystals) . '.';
             if ($count >= 25) {
                 wire_post('gang', $me, 'took ' . gang_plain($g['gangNAME']) . " to {$count} on a roll");
@@ -175,8 +193,13 @@ function gang_roll_win(array $winner, array $loser): ?string
     });
 }
 
-fight_listen(function (array $winner, array $loser): ?string {
-    return gang_roll_win($winner, $loser);
+fight_listen(function (array $winner, array $loser, string $how, array $result): ?string {
+    $line = gang_roll_win($winner, $loser);
+    gang_grade_turn((int)$winner['gang']);              // respect may have come in, from the roll or from a war
+    if ((int)$result['respect'] > 0) {
+        gang_grade_turn((int)$loser['gang']);
+    }
+    return $line;
 });
 
 /** The line on the skyline while the player's gang is on a roll, with the clock (js/shell/roll.js runs it). */
