@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 /**
  * Careers: what goes on at work. Work.php has the jobs, the ladder and the payday; this has the shifts, the boss, and how
- * somebody gets from one rung to the next.
+ * somebody gets from one rung to the next. The people there, the story, the two directions and the record are in CareerFolk.php.
  *
  * Every job belongs to one of nine trades (staff choose, or it is worked out). A trade has its own happenings
- * (engine/careers/shifts.php), leans on its own stats and lends its own perk.
+ * (engine/careers/shifts.php and trades/), leans on its own stats and lends its own perk.
  *
  * A shift is two things that happen, and what you do about them. Each way of dealing with one leans on a stat, says its
  * chance, and teaches that stat, so what is chosen is also what is learned. One shift a day; the first three anybody
@@ -57,6 +57,7 @@ const MCC_CAREER_ASKS = [
 ];
 const MCC_CAREER_START = 30;               // standing on the first day; what was done elsewhere adds up to 20
 const MCC_CAREER_ASK_FROM = 40;            // standing under which there is no point in asking
+const MCC_CAREER_ASK_BASE = 34;            // the chance of a yes with fifty standing, before anything else counts
 const MCC_CAREER_SHIFTS = [2, 4, 6, 9, 12, 15];        // shifts worked at a rung before the next can be asked for
 const MCC_CAREER_FREE = 3;                 // the first shifts of all, which need no night between them
 const MCC_CAREER_LEVELS = [['easy', 14, 1, 0, 5.0], ['fair', 0, 2, 0, 8.0], ['bold', -16, 3, -1, 12.0]];   // the three ways: word, points on the chance, worth if it comes off, and if not, what it teaches
@@ -67,6 +68,7 @@ const MCC_CAREER_MARKS = [5 => ['A shift they will talk about', 35, 6], 3 => ['A
 const MCC_CAREER_OFFER = 6;                // one shift in this many ends with an offer
 const MCC_CAREER_OFFER_PAY = 60;           // percent of a day's wage
 const MCC_CAREER_OFFER_COST = 25;          // standing, if it comes out; anybody with less is sacked
+const MCC_CAREER_OFFER_HEAT = 3;           // and what the police make of it
 const MCC_CAREER_AWAY = [2, 10];           // days away with a whole wage, then with half
 const MCC_CAREER_LIKED = 80;               // standing from which the wage is...
 const MCC_CAREER_LIKED_PAY = 10;           // ...this much more, in percent
@@ -145,12 +147,12 @@ function career_bonus(int $userid, string $kind): int
 {
     global $db;
     static $kinds = null;
-    $kinds ??= array_column(array_column(MCC_CAREERS, 'perk'), 0);
+    $kinds ??= [...array_column(array_column(MCC_CAREERS, 'perk'), 0), ...array_column(array_merge(...array_map('array_values', array_values(MCC_CAREER_FORKS))), 1)];
     if (!in_array($kind, $kinds, true)) {
         return 0;
     }
     if (!isset($GLOBALS['mcc_career_perks'][$userid])) {   // the club's tip comes with it: a page which counts bonuses asks for both
-        $r = $db->row('SELECT `c`.`trade`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk`, `l`.`lead`, `l`.`lead_until` FROM (SELECT ? AS `who`) AS `w`
+        $r = $db->row('SELECT `c`.`trade`, `c`.`way`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk`, `l`.`lead`, `l`.`lead_until` FROM (SELECT ? AS `who`) AS `w`
             LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_clubs` AS `l` ON `l`.`userid` = `w`.`who`', [$userid]);
         $GLOBALS['mcc_club_lead'][$userid] ??= ['lead' => (string)$r['lead'], 'lead_until' => (int)$r['lead_until']];
         $GLOBALS['mcc_career_perks'][$userid] = $r;
@@ -162,24 +164,25 @@ function career_bonus(int $userid, string $kind): int
             $sum += career_perk_size($c[$t], (int)$c[$p], $left);
         }
     }
-    return $sum;
+    $fork = (int)($c['perk'] ?? 0) > 0 ? MCC_CAREER_FORKS[$c['trade']][$c['way']] ?? null : null;         // and what the direction they took does, while they are in it
+    return $sum + ($fork !== null && $fork[1] === $kind ? $fork[2] : 0);
 }
 bonus_provide('career_bonus', 'Your trade', 'job.php');
 
 /**
  * Somebody and their work, or null if they have none (or it no longer exists): their stats, 'j' the job, 'rungs', 'at' the
- * rung they are on, 'trade', and 'c' their row of v4_career. A row that is missing, or about another job, is started here:
+ * rung they are on, 'trade', 'c' their row of v4_career, 'life' and 'tale' (CareerFolk.php). A row that is missing, or about another job, is started here:
  * somebody who has held the post since before there were shifts is taken to have worked them.
  */
 function career_of(int $userid, bool $lock = false): ?array
 {
     global $db;
-    $u = $db->row('SELECT `u`.`userid`, `u`.`job`, `u`.`jobrank`, `u`.`jail`, `u`.`hospital`, `s`.`strength`, `s`.`agility`, `s`.`guard`, `s`.`labour`, `s`.`IQ` FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid`
-                   WHERE `u`.`userid` = ?' . ($lock ? ' FOR UPDATE' : ''), [$userid]);
+    $u = $db->row('SELECT `u`.`userid`, `u`.`job`, `u`.`jobrank`, `u`.`jail`, `u`.`hospital`, `s`.`strength`, `s`.`agility`, `s`.`guard`, `s`.`labour`, `s`.`IQ`' . ($lock ? '' : ', `j`.*') . ' FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid`'
+        . ($lock ? '' : ' LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job`') . ' WHERE `u`.`userid` = ?' . ($lock ? ' FOR UPDATE' : ''), [$userid]);       // the firm is never locked: others work there
     if ($u === null || (int)$u['job'] === 0) {
         return null;
     }
-    $j = $db->row('SELECT * FROM `jobs` WHERE `jID` = ?', [(int)$u['job']]);
+    $j = $lock ? $db->row('SELECT * FROM `jobs` WHERE `jID` = ?', [(int)$u['job']]) : ($u['jID'] === null ? null : array_filter($u, fn (string $k): bool => $k[0] === 'j' && ctype_upper($k[1]), ARRAY_FILTER_USE_KEY));
     $rungs = $j === null ? [] : career_rungs((int)$j['jID']);
     $at = array_search((int)$u['jobrank'], array_map('intval', array_column($rungs, 'jrID')), true);
     if ($j === null || $at === false) {
@@ -196,7 +199,7 @@ function career_of(int $userid, bool $lock = false): ?array
         $c = $db->row('SELECT * FROM `v4_career` WHERE `userid` = ?', [$userid]);
     }
     $c['shift'] = $c['shift'] !== '' ? json_decode((string)$c['shift'], true) : null;
-    return $u + ['j' => $j, 'rungs' => $rungs, 'at' => $at, 'trade' => $trade, 'c' => $c];
+    return $u + ['j' => $j, 'rungs' => $rungs, 'at' => $at, 'trade' => $trade, 'c' => $c, 'life' => career_life($userid, (int)$u['job'], (int)$c['here'], $trade, $tale), 'tale' => $tale];
 }
 
 /** A new row for a new job. What was left behind (shifts worked, the last trade, who has barred them) stays. */
@@ -204,21 +207,23 @@ function career_begin(int $userid, int $job, int $post, string $trade, int $perk
 {
     global $db;
     $db->run("INSERT INTO `v4_career` (`userid`, `job`, `post`, `trade`, `perk`, `standing`, `here`, `seen`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-              ON DUPLICATE KEY UPDATE `job` = VALUES(`job`), `post` = VALUES(`post`), `trade` = VALUES(`trade`), `perk` = VALUES(`perk`), `standing` = VALUES(`standing`), `here` = VALUES(`here`), `seen` = VALUES(`seen`), `asked` = 0, `shift` = ''",
+              ON DUPLICATE KEY UPDATE `job` = VALUES(`job`), `post` = VALUES(`post`), `trade` = VALUES(`trade`), `perk` = VALUES(`perk`), `standing` = VALUES(`standing`), `here` = VALUES(`here`), `seen` = VALUES(`seen`), `asked` = 0, `shift` = '', `way` = ''",
         [$userid, $job, $post, $trade, $perk, $standing, $here, career_day()]);
     unset($GLOBALS['mcc_career_perks'][$userid]);
     return $db->row('SELECT * FROM `v4_career` WHERE `userid` = ?', [$userid]);
 }
 
-/** Out of the job, inside a transaction: what they knew is written down, and the trade goes on lending half. */
-function career_end(array $me): void
+/** Out of the job, inside a transaction: what they knew is written down, and the trade goes on lending half. $how is a key of MCC_CAREER_LEFT; returns what career_goodbye() does. */
+function career_end(array $me, string $how = 'plain'): array
 {
     global $db;
+    $bye = career_goodbye($me, $how);
     $db->run('INSERT INTO `v4_career_known` (`userid`, `job`, `best`, `shifts`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `best` = GREATEST(`best`, VALUES(`best`)), `shifts` = `shifts` + VALUES(`shifts`)',
         [$me['userid'], $me['job'], $me['at'], min(99, (int)$me['c']['here'])]);
     // set left to right: the old trade is kept only if it taught them something
-    $db->run("UPDATE `v4_career` SET `left_trade` = IF(`perk` > 0, `trade`, `left_trade`), `left_perk` = IF(`perk` > 0, `perk`, `left_perk`), `job` = 0, `post` = 0, `trade` = '', `perk` = 0, `standing` = 0, `here` = 0, `shift` = '' WHERE `userid` = ?", [$me['userid']]);
+    $db->run("UPDATE `v4_career` SET `left_trade` = IF(`perk` > 0, `trade`, `left_trade`), `left_perk` = IF(`perk` > 0, `perk`, `left_perk`), `job` = 0, `post` = 0, `trade` = '', `perk` = 0, `standing` = 0, `here` = 0, `shift` = '', `way` = '' WHERE `userid` = ?", [$me['userid']]);
     unset($GLOBALS['mcc_career_perks'][(int)$me['userid']]);
+    return $bye;
 }
 
 /** Which rung a firm would take somebody on at: the first, or for somebody it knows, the one below the best they reached, if they are still up to it. */
@@ -287,52 +292,73 @@ function career_start(int $userid): array|string
         if (($why = career_shut($me)) !== null) {
             return $why;
         }
-        $book = career_book()[$me['trade']];
-        $two = (array)array_rand($book['happens'], 2);
-        shuffle($two);
-        $shift = ['step' => 0, 'what' => $two, 'offer' => random_int(1, MCC_CAREER_OFFER) === 1 && (int)$me['c']['total'] >= MCC_CAREER_FREE ? array_rand($book['offers']) : -1, 'sum' => 0, 'learned' => []];
-        $db->run('UPDATE `v4_career` SET `shift` = ?, `shift_day` = ?, `seen` = ?, `total` = `total` + 1 WHERE `userid` = ?', [json_encode($shift), career_day(), career_day(), $userid]);
+        $plan = career_plan($me);
+        if ($plan['what'][1] === 's0' && $me['tale'] === null) {
+            career_tale_begin($me);
+        }
+        $offer = random_int(1, MCC_CAREER_OFFER) === 1 && (int)$me['c']['total'] >= MCC_CAREER_FREE ? career_offer_pick($me, $plan['told']) : -1;
+        $shift = ['step' => 0, 'what' => $plan['what'], 'offer' => $offer, 'sum' => 0, 'learned' => []] + ($plan['mate'] > 0 ? ['mate' => $plan['mate']] : []);
+        $db->run('UPDATE `v4_career` SET `shift` = ?, `told` = ?, `shift_day` = ?, `seen` = ?, `total` = `total` + 1 WHERE `userid` = ?', [json_encode($shift), implode(',', array_slice($plan['told'], -MCC_CAREER_TOLD)), career_day(), career_day(), $userid]);
         return ['shift' => $shift];
     });
 }
 
-/** What is in front of somebody on a shift: ['text', 'ways' => [[words, stat, chance, word], ...]], or the offer: ['offer' => text, 'take' => words, 'pay', 'risk']. */
+/**
+ * What is in front of somebody on a shift: ['text', 'who' => the part of whoever it is about or '', 'key', 'ways' => [['do', 'stat', 'chance', 'word', 'likes' => [part => points], ...], ...]],
+ * or the offer: ['offer' => text, 'take' => words, 'pay', 'risk'], or a card from another firm: ['poach' => ['job', 'rank', 'firm', 'post', 'pay'], 'text'].
+ */
 function career_scene(array $me): ?array
 {
+    global $db;
     $s = $me['c']['shift'];
     if ($s === null) {
         return null;
     }
-    $book = career_book()[$me['trade']];
+    $book = career_trade_book($me['trade']);
     $rank = $me['rungs'][$me['at']];
     if ($s['step'] >= 2) {
-        $o = $book['offers'][$s['offer']] ?? $book['offers'][0];
-        return ['offer' => $o[0], 'take' => $o[1], 'went' => $o[2], 'caught' => $o[3], 'pay' => intdiv((int)$rank['jrPAY'] * MCC_CAREER_OFFER_PAY, 100), 'risk' => career_risk($me)];
+        $p = isset($s['poach']) ? $db->row('SELECT `r`.`jrID`, `r`.`jrNAME`, `r`.`jrPAY`, `j`.`jID`, `j`.`jNAME` FROM `jobranks` AS `r` INNER JOIN `jobs` AS `j` ON `j`.`jID` = `r`.`jrJOB` WHERE `r`.`jrID` = ?', [$s['poach']]) : null;
+        if ($p !== null) {
+            $texts = career_shared()['poach'];
+            return ['poach' => ['job' => (int)$p['jID'], 'rank' => (int)$p['jrID'], 'firm' => (string)$p['jNAME'], 'post' => (string)$p['jrNAME'], 'pay' => (int)$p['jrPAY']],
+                'text' => career_words($texts[(int)$me['c']['total'] % count($texts)], $me['j'], ['other' => $p['jNAME'], 'post' => $p['jrNAME']])];
+        }
+        $o = (is_string($s['offer']) && $s['offer'][0] === 'x' ? career_shared()['offers'][(int)substr($s['offer'], 1)] ?? null : $book['offers'][$s['offer']] ?? null) ?? $book['offers'][0];
+        [$offer, $take, $went, $caught] = array_map(fn (string $t): string => career_words($t, $me['j']), array_slice($o, 0, 4));
+        return ['offer' => $offer, 'take' => $take, 'went' => $went, 'caught' => $caught, 'pay' => intdiv((int)$rank['jrPAY'] * MCC_CAREER_OFFER_PAY, 100), 'risk' => career_risk($me), 'likes' => career_effects($o[4] ?? '')[0]];
     }
-    $h = $book['happens'][$s['what'][$s['step']]] ?? $book['happens'][0];     // the book may have been edited since
+    $key = $s['what'][$s['step']];
+    $h = career_told($me, $key);
+    $mate = (int)($s['mate'] ?? 0) > 0 && $s['step'] === 0 ? (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$s['mate']], 'somebody') : 'somebody';
+    $tell = fn (string $t): string => career_words($t, $me['j'], ['mate' => $mate]);
     $ways = [];
     foreach ($h[1] as $i => $w) {
-        $ways[] = ['do' => $w[0], 'stat' => $w[1], 'chance' => career_chance($me, $rank, $w[1], $i), 'word' => MCC_CAREER_LEVELS[$i][0], 'good' => $w[2], 'bad' => $w[3]];
+        [$likes, $lean] = career_effects($w[4] ?? '');
+        $ways[] = ['do' => $tell($w[0]), 'stat' => $w[1], 'chance' => career_chance($me, $rank, $w[1], $i), 'word' => MCC_CAREER_LEVELS[$i][0], 'good' => $tell($w[2]), 'bad' => $tell($w[3]), 'likes' => $likes, 'lean' => $lean];
     }
-    return ['text' => $h[0], 'ways' => $ways];
+    $part = is_string($key) && $key[0] === 's' ? (int)substr($key, 1) : null;
+    return ['text' => $part !== null ? career_tale_text($me, $part, $me['tale']) : $tell($h[0]), 'who' => $h[2] ?? '', 'key' => $key, 'ways' => $ways];
 }
 
-/** The chance that an offer comes out. The better they think of you, the closer they look. */
+/** The chance that an offer comes out. The better they think of you, the closer they look; somebody who does it for a living can see to it that they look elsewhere. */
 function career_risk(array $me): int
 {
-    return 25 + intdiv((int)$me['c']['standing'], 5) + (career_boss($me['j'])['temper'] === 'strict' ? 10 : 0);
+    return 25 + intdiv((int)$me['c']['standing'], 5) + (career_head($me)['temper'] === 'strict' ? 10 : 0) - (career_has($me, 'thief') ? 8 : 0);
 }
 
 /** Deal with what is in front of you. $step is the one the page was showing, so pressing twice does it once. */
 function career_act(int $userid, int $step, int $way): array|string
 {
-    return career_do($userid, function (array $me) use ($userid, $step, $way): array|string {
+    $me = [];
+    $out = career_do($userid, function (array $locked) use ($userid, $step, $way, &$me): array|string {
         global $db;
+        $me = $locked;
         $s = $me['c']['shift'];
         if ($s === null || $s['step'] !== $step || $step > 1 || !isset(MCC_CAREER_LEVELS[$way])) {
             return 'That has been dealt with.';
         }
-        $w = career_scene($me)['ways'][$way];
+        $scene = career_scene($me);
+        $w = $scene['ways'][$way];
         $won = random_int(1, 100) <= $w['chance'];
         $gain = career_learn((float)$me[$w['stat']], $w['stat'], $way, $won, $me['at']);
         // the column is one of five names from the book, not anything that was sent
@@ -340,41 +366,72 @@ function career_act(int $userid, int $step, int $way): array|string
         $s['learned'][$w['stat']] = round(($s['learned'][$w['stat']] ?? 0) + $gain, 2);
         $s['sum'] += MCC_CAREER_LEVELS[$way][$won ? 2 : 3];
         $s['step']++;
-        $out = ['won' => $won, 'text' => $won ? $w['good'] : $w['bad'], 'stat' => $w['stat'], 'gain' => $gain, 'over' => false];
+        $out = ['won' => $won, 'text' => $won ? $w['good'] : $w['bad'], 'stat' => $w['stat'], 'gain' => $gain, 'over' => false, 'likes' => [], 'cast' => career_cast($me['j'])];
+        foreach ($w['likes'] as $part => $n) {             // it is the thought that counts, but only for half
+            $was = $me['life']['folk'][$part];
+            $me['life']['folk'][$part] = max(0, min(100, $was + ($won || $n < 0 ? $n : intdiv($n + 1, 2))));
+            $out['likes'][$part] = $me['life']['folk'][$part] - $was;
+        }
+        if ($way === 2) {
+            $me['life'][$won ? 'good' : 'bad'] = substr($w['do'], 0, 90);
+        }
+        if (is_string($scene['key']) && $scene['key'][0] === 's' && $me['tale'] !== null && (int)$me['tale']['part'] === (int)substr($scene['key'], 1)) {
+            $out['end'] = career_tale_step($me, $way, $w['lean'], $won);
+        }
         if ($s['step'] >= 2) {
             $out = career_marked($me, $s) + $out;
             $out['over'] = true;
-            if ($s['offer'] < 0) {
-                $db->run("UPDATE `v4_career` SET `shift` = '' WHERE `userid` = ?", [$userid]);
-                return $out;
-            }
         }
-        $db->run('UPDATE `v4_career` SET `shift` = ? WHERE `userid` = ?', [json_encode($s), $userid]);
+        career_life_save($me['life']);
+        $db->run('UPDATE `v4_career` SET `shift` = ? WHERE `userid` = ?', [$s['step'] >= 2 && $s['offer'] === -1 && !isset($s['poach']) ? '' : json_encode($s), $userid]);
         return $out;
     });
+    if (is_array($out) && ($out['beside'] ?? 0) > 0) {
+        career_beside($userid, $out['beside'], $me);
+    }
+    return $out;
 }
 
-/** The end of a shift, inside the lock: the money, and what the boss makes of it. */
-function career_marked(array $me, array $s): array
+/** The end of a shift, inside the lock: the money, what the boss makes of it, and what it added to the piece of work. Changes $me['life'] and may add a card from another firm to $s. */
+function career_marked(array &$me, array &$s): array
 {
     global $db;
-    foreach (MCC_CAREER_MARKS as $from => [$word, $percent, $standing]) {
-        if ($s['sum'] >= $from) {
-            break;
-        }
+    $marks = array_keys(MCC_CAREER_MARKS);
+    $i = 0;
+    while ($s['sum'] < $marks[$i] && isset($marks[$i + 1])) {
+        $i++;
     }
+    $l = &$me['life'];
+    $covered = $i === count($marks) - 1 && career_has($me, 'pal') && (int)$l['covered'] <= career_day() - 7;
+    if ($covered) {
+        $l['covered'] = career_day();
+        $i--;
+    }
+    [$word, $percent, $standing] = MCC_CAREER_MARKS[$marks[$i]];
     $id = (int)$me['userid'];
     $pay = max(1, (int)bonus_apply(intdiv((int)$me['rungs'][$me['at']]['jrPAY'] * $percent, 100), $id, 'job_pay'));
     wallet_give($id, 'money', $pay);
-    $now = max(0, min(100, (int)$me['c']['standing'] + $standing));
+    $beside = (int)($s['mate'] ?? 0) > 0 && $standing > 0 ? (int)$s['mate'] : 0;
+    $now = max(0, min(100, (int)$me['c']['standing'] + $standing + ($beside > 0 ? 1 : 0)));
     $db->run('UPDATE `v4_career` SET `standing` = ?, `here` = `here` + 1 WHERE `userid` = ?', [$now, $id]);
-    return ['mark' => $word, 'pay' => $pay, 'standing' => $now - (int)$me['c']['standing'], 'learned' => $s['learned']];
+    $grew = 0;
+    if ((int)$l['piece'] > 0) {
+        $grew = min(100 - (int)$l['quality'], MCC_CAREER_PIECE[$marks[$i]] + (career_has($me, 'kid') ? 5 : 0));
+        $l['quality'] += $grew;
+    }
+    $l['shifts']++;
+    [$from, $liked, $days, $one] = MCC_CAREER_POACH;
+    if ($s['offer'] === -1 && (int)$l['shifts'] >= $from && $now >= $liked && (int)$l['poach'] <= career_day() - $days && random_int(1, $one) === 1 && ($rank = career_poacher($me)) > 0) {
+        $s['poach'] = $rank;
+        $l['poach'] = career_day();
+    }
+    return ['mark' => $word, 'pay' => $pay, 'standing' => $now - (int)$me['c']['standing'], 'learned' => $s['learned'], 'covered' => $covered, 'beside' => $beside, 'grew' => $grew];
 }
 
 /** Take what the stranger offers, or do not. */
 function career_offered(int $userid, bool $take): array|string
 {
-    return career_do($userid, function (array $me) use ($userid, $take): array|string {
+    $out = career_do($userid, function (array $me) use ($userid, $take): array|string {
         global $db;
         $o = career_scene($me);
         if ($o === null || !isset($o['offer'])) {
@@ -386,36 +443,46 @@ function career_offered(int $userid, bool $take): array|string
         }
         if (random_int(1, 100) > $o['risk']) {
             wallet_give($userid, 'money', max(1, $o['pay']));
+            foreach ($o['likes'] as $part => $n) {
+                $me['life']['folk'][$part] = max(0, min(100, $me['life']['folk'][$part] + $n));
+            }
+            $o['likes'] && career_life_save($me['life']);
             return ['how' => 'paid', 'text' => $o['went'], 'pay' => max(1, $o['pay'])];
         }
         if ((int)$me['c']['standing'] >= MCC_CAREER_OFFER_COST) {
             $db->run('UPDATE `v4_career` SET `standing` = `standing` - ? WHERE `userid` = ?', [MCC_CAREER_OFFER_COST, $userid]);
             return ['how' => 'caught', 'text' => $o['caught']];
         }
-        career_end($me);
+        $bye = career_end($me, 'sacked');
         $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ?', [$userid]);
         $db->run('UPDATE `v4_career` SET `barred` = ?, `barred_till` = ? WHERE `userid` = ?', [$me['job'], career_day() + MCC_CAREER_BARRED, $userid]);
-        return ['how' => 'sacked', 'text' => $o['caught']];
+        return ['how' => 'sacked', 'text' => $o['caught'], 'bye' => $bye];
     });
+    if (is_array($out) && in_array($out['how'], ['caught', 'sacked'], true)) {
+        heat_add($userid, MCC_CAREER_OFFER_HEAT, 'took something home from work that was not wages');
+    }
+    return $out;
 }
 
-/** What stands between somebody and the next rung: ['rank' => it or null, 'shifts', 'worked', 'why' => null or what is missing, 'ways' => [way => chance]]. */
+/** What stands between somebody and the next rung: ['rank' => it or null, 'shifts', 'worked', 'why' => null or what is missing, 'ways' => [way => chance], 'counts' => career_counts()]. */
 function career_next(array $me): array
 {
     $next = $me['rungs'][$me['at'] + 1] ?? null;
     if ($next === null) {
-        return ['rank' => null, 'shifts' => 0, 'worked' => 0, 'why' => 'top', 'ways' => []];
+        return ['rank' => null, 'shifts' => 0, 'worked' => 0, 'why' => 'top', 'ways' => [], 'counts' => []];
     }
     $need = MCC_CAREER_SHIFTS[min($me['at'], count(MCC_CAREER_SHIFTS) - 1)];
     $worked = (int)$me['c']['here'];
     $standing = (int)$me['c']['standing'];
     $why = !job_qualified($next, $me) ? 'stats' : ($worked < $need ? 'shifts' : ($standing < MCC_CAREER_ASK_FROM ? 'standing' : ((int)$me['c']['asked'] >= career_day() ? 'asked' : null)));
-    $boss = MCC_CAREER_TEMPERS[career_boss($me['j'])['temper']];
+    $boss = MCC_CAREER_TEMPERS[career_head($me)['temper']];
+    $counts = career_counts($me);
+    $more = array_sum(array_column($counts, 1));
     $ways = [];
     foreach (MCC_CAREER_ASKS as $k => $a) {
-        $ways[$k] = (int)max(10, min(95, round(40 + ($me['at'] === 0 ? 25 : 0) + ($standing - 50) * .8 + min(20, max(0, $worked - $need) * 4) + $a[2] + ($boss[2] === $k ? 12 : 0) - ($boss[3] === $k ? 12 : 0))));
+        $ways[$k] = (int)max(10, min(95, round(MCC_CAREER_ASK_BASE + $more + ($me['at'] === 0 ? 25 : 0) + ($standing - 50) * .8 + min(20, max(0, $worked - $need) * 4) + $a[2] + ($boss[2] === $k ? 12 : 0) - ($boss[3] === $k ? 12 : 0))));
     }
-    return ['rank' => $next, 'shifts' => $need, 'worked' => $worked, 'why' => $why, 'ways' => $ways];
+    return ['rank' => $next, 'shifts' => $need, 'worked' => $worked, 'why' => $why, 'ways' => $ways, 'counts' => $counts];
 }
 
 /** Ask to go up. One rung at a time, one ask a day. */
@@ -423,6 +490,7 @@ function career_ask(int $userid, string $way): array|string
 {
     return career_do($userid, function (array $me) use ($userid, $way): array|string {
         global $db;
+        unset($GLOBALS['mcc_career_given'][$userid]);
         $n = career_next($me);
         if ($n['why'] !== null || !isset($n['ways'][$way])) {
             return match ($n['why']) {
@@ -430,10 +498,18 @@ function career_ask(int $userid, string $way): array|string
                 'standing' => 'They would not hear you out. Turn up, do it well, and try again.', 'asked' => 'You asked today. Ask again after midnight.', default => 'That is not a way of asking.',
             };
         }
-        if (random_int(1, 100) > $n['ways'][$way]) {
+        $up = random_int(1, 100) <= $n['ways'][$way];
+        $book = career_shared();
+        $one = fn (array $of): string => career_words($of[random_int(0, count($of) - 1)], $me['j']);
+        $l = $me['life'];
+        $scene = $one($book['day'][career_head($me)['temper']][$up ? 'yes' : 'no']) . ((int)$l['piece'] === 0 ? '' : ' ' . $one($book[$up ? 'beat' : 'lost']));
+        $db->run("UPDATE `v4_career_mates` SET `used` = 1 WHERE `mate` = ? AND `kind` = 'word' AND `used` = 0", [$userid]);         // said once, and heard
+        unset($GLOBALS['mcc_career_given'][$userid]);
+        career_life_save(['bad' => ''] + ($up ? ['good' => '', 'piece' => 0, 'quality' => 0] : []) + $l);
+        if (!$up) {
             $lost = min((int)$me['c']['standing'], MCC_CAREER_ASKS[$way][3]);
             $db->run('UPDATE `v4_career` SET `asked` = ?, `standing` = `standing` - ? WHERE `userid` = ?', [career_day(), $lost, $userid]);
-            return ['up' => false, 'lost' => $lost];
+            return ['up' => false, 'lost' => $lost, 'scene' => $scene];
         }
         $rank = $n['rank'];
         $db->exec('UPDATE `users` SET `jobrank` = ? WHERE `userid` = ?', [(int)$rank['jrID'], $userid]);
@@ -445,7 +521,10 @@ function career_ask(int $userid, string $way): array|string
             $bonus = (int)$rank['jrPAY'];
             wallet_give($userid, 'money', $bonus);
         }
-        return ['up' => true, 'rank' => $rank, 'bonus' => $bonus, 'perk' => $perk > (int)$me['c']['perk'] ? career_perk_text($me['trade'], $perk) : ''];
+        if (!isset($me['rungs'][$me['at'] + 2]) && count($me['rungs']) > 2) {
+            wire_post('event', $userid, "is now {$rank['jrNAME']} at {$me['j']['jNAME']}, which is as high as it goes");
+        }
+        return ['up' => true, 'scene' => $scene, 'fork' => $perk > 0 && (int)$me['c']['perk'] === 0 && $me['c']['way'] === '', 'rank' => $rank, 'bonus' => $bonus, 'perk' => $perk > (int)$me['c']['perk'] ? career_perk_text($me['trade'], $perk) : ''];
     });
 }
 
