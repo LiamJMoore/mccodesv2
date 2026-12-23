@@ -1,0 +1,75 @@
+<?php
+// Treaties between gangs, the calls made under them, and the book of every promise kept and broken, which is never cleared
+return [
+// a offered it, b was asked. held_a, held_b and held_d are what the city holds: each side's bond, and the dowry
+"CREATE TABLE IF NOT EXISTS `v4_pacts` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `a` INT NOT NULL,
+    `b` INT NOT NULL,
+    `a_name` VARCHAR(255) NOT NULL,
+    `b_name` VARCHAR(255) NOT NULL,
+    `by_a` INT NOT NULL,
+    `by_b` INT NOT NULL DEFAULT 0,
+    `state` VARCHAR(5) NOT NULL DEFAULT 'offer',
+    `how` VARCHAR(8) NOT NULL DEFAULT '',
+    `terms` VARCHAR(255) NOT NULL,
+    `hidden` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `length` TINYINT UNSIGNED NOT NULL,
+    `bond` INT UNSIGNED NOT NULL DEFAULT 0,
+    `penalty` TINYINT UNSIGNED NOT NULL DEFAULT 100,
+    `dowry` INT UNSIGNED NOT NULL DEFAULT 0,
+    `payer` CHAR(1) NOT NULL DEFAULT '',
+    `held_a` INT UNSIGNED NOT NULL DEFAULT 0,
+    `held_b` INT UNSIGNED NOT NULL DEFAULT 0,
+    `held_d` INT UNSIGNED NOT NULL DEFAULT 0,
+    `offered` INT UNSIGNED NOT NULL,
+    `signed` INT UNSIGNED NOT NULL DEFAULT 0,
+    `ends` INT UNSIGNED NOT NULL DEFAULT 0,
+    `notice` CHAR(1) NOT NULL DEFAULT '',
+    `ended` INT UNSIGNED NOT NULL DEFAULT 0,
+    `broke` CHAR(1) NOT NULL DEFAULT '',
+    `broke_term` VARCHAR(8) NOT NULL DEFAULT '',
+    `paid` INT UNSIGNED NOT NULL DEFAULT 0,
+    `week` CHAR(8) NOT NULL DEFAULT '',
+    `respect_a` INT NOT NULL DEFAULT 0,
+    `respect_b` INT NOT NULL DEFAULT 0,
+    KEY `of_a` (`a`, `state`),
+    KEY `of_b` (`b`, `state`),
+    KEY `due` (`state`, `ends`),
+    KEY `lately` (`ended`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// the call a gang makes on its ally when it is at war
+"CREATE TABLE IF NOT EXISTS `v4_pact_calls` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `pact` INT UNSIGNED NOT NULL,
+    `war` INT NOT NULL,
+    `caller` INT NOT NULL,
+    `called` INT NOT NULL,
+    `enemy` INT NOT NULL,
+    `enemy_name` VARCHAR(255) NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `due` INT UNSIGNED NOT NULL,
+    `state` VARCHAR(6) NOT NULL DEFAULT 'open',
+    UNIQUE KEY `once` (`pact`, `war`, `caller`),
+    KEY `of_war` (`war`, `state`),
+    KEY `waiting` (`state`, `due`),
+    KEY `answers` (`called`, `state`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+// one line for each promise, once it is known what became of it. Names are kept with it: a gang that is gone still did what it did
+"CREATE TABLE IF NOT EXISTS `v4_pact_book` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `gang` INT NOT NULL,
+    `gang_name` VARCHAR(255) NOT NULL,
+    `other` INT NOT NULL,
+    `other_name` VARCHAR(255) NOT NULL,
+    `pact` INT UNSIGNED NOT NULL,
+    `term` VARCHAR(8) NOT NULL,
+    `kept` TINYINT NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `note` VARCHAR(255) NOT NULL DEFAULT '',
+    KEY `of_gang` (`gang`, `kept`, `at`),
+    KEY `of_pact` (`pact`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+"INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT 'engine_pacts_due', '0', 'int' FROM DUAL
+    WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = 'engine_pacts_due')",
+];

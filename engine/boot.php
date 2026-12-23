@@ -118,23 +118,24 @@ if (schema_behind()) {
 }
 $MCC_CLOCK_QUERIES = $db->num_queries;           // what the city's clock asks of the database is counted apart from what the page asks (header.php)
 if (($set['engine_turf_week'] ?? '') !== turf_week()) {
-    turf_settle();             // a new week: pay the gangs that held each city last week
+    backstage(turf_settle(...));             // a new week: pay the gangs that held each city last week
 }
 if (($set['engine_lotto_day'] ?? '') !== date('Y-m-d')) {
-    lotto_settle();            // a new day: draw yesterday's lottery
+    backstage(lotto_settle(...));            // a new day: draw yesterday's lottery
 }
 if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
-    dash_snapshot();           // the first page load of the day records the game's totals for the staff dashboard
+    backstage(dash_snapshot(...));           // the first page load of the day records the game's totals for the staff dashboard
 }
 if (time() >= (int)($set['engine_city_due'] ?? 0)) {
-    city_tick();               // the Most Wanted and the city's happenings: whatever is due
+    backstage(city_tick(...));               // the Most Wanted and the city's happenings: whatever is due
 }
 if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
-    contest_tick();            // a contest is due to start or to be settled (engine/mods/Contests.php)
+    backstage(contest_tick(...));            // a contest is due to start or to be settled (engine/mods/Contests.php)
 }
 if (($set['engine_staff_week'] ?? '') !== staff_week() || ($set['engine_staff_month'] ?? '') !== date('Y-m')) {
-    staff_settle();            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
+    backstage(staff_settle(...));            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
 }
+backstage(owed_again(...));     // money owed for a week that is over, if paying it broke half way (engine/mods/Owed.php)
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {

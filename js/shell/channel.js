@@ -12,7 +12,7 @@
     var root = document.getElementById('mcc-bell');
     if (!root || !window.fetch) { return; }
     var IDLE = 180000, GONE = 3600000;           // ms without a touch before the channel slows down, and stops
-    var sig = '', wire = -1, touched = Date.now(), timer = 0, asking = null, leading = false, misses = 0, over = false;
+    var sig = '', wire = -1, rev = -1, touched = Date.now(), timer = 0, asking = null, leading = false, misses = 0, over = false;
     var me = Math.random().toString(36).slice(2), air = null;
 
     function idle() { return Date.now() - touched > IDLE; }
@@ -27,8 +27,8 @@
     function ask() {
         if (!leading || over) { return; }
         if (asking) { asking.abort(); }
-        var mine = asking = new AbortController(), next = 12;
-        fetch('live.php?s=' + sig + (document.querySelector('ol[data-wire]') ? '&w=' + wire : '') + (document.hidden || idle() ? '' : '&hold=1'), { credentials: 'same-origin', signal: mine.signal, headers: { 'Accept': 'application/json' } })
+        var mine = asking = new AbortController(), next = 12, follows = document.querySelector('[data-live-key]');      // a page that follows one part of the game
+        fetch('live.php?s=' + sig + (document.querySelector('ol[data-wire]') ? '&w=' + wire : '') + (follows ? '&k=' + follows.getAttribute('data-live-key') + '&r=' + rev : '') + (document.hidden || idle() ? '' : '&hold=1'), { credentials: 'same-origin', signal: mine.signal, headers: { 'Accept': 'application/json' } })
             .then(function (r) {
                 if (r.status === 401 || r.status === 403) { over = true; }
                 return r.ok ? r.json() : Promise.reject(new Error('no answer'));
@@ -45,6 +45,7 @@
         wire = d.wire;
         if (d.sig) { sig = d.sig; }
         if (more) { document.dispatchEvent(new CustomEvent('mcc:wire', { detail: wire })); }
+        if (d.rev !== undefined && d.rev !== rev) { rev = d.rev; document.dispatchEvent(new CustomEvent('mcc:key', { detail: rev })); }
         if (d.live) { document.dispatchEvent(new CustomEvent('mcc:live', { detail: d.live })); }
     }
     function send(m) { m.from = me; if (air) { air.postMessage(m); } }

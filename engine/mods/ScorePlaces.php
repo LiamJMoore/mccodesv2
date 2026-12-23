@@ -79,6 +79,9 @@ function score_effects(string $short): array
 /** One place, read from its file once for each page that wants it. */
 function score_place(string $job): array
 {
+    if ($job === 'rail') {                                  // hot goods off the Night Mail (engine/mods/Rail.php) go to the same fence
+        return ['key' => 'rail', 'name' => 'The Night Mail', 'level' => 5];
+    }
     return once('score_place_' . $job, function () use ($job): array {
         [$head, $tail] = explode("\n#", (string)require dirname(__DIR__) . "/scores/{$job}.php", 2);
         $p = ['key' => $job, 'map' => [], 'rooms' => [], 'doors' => [], 'ways' => [], 'guards' => [], 'loot' => []];

@@ -44,7 +44,14 @@ def free_ports(first, n):
     return out
 
 
+def day_ahead(now=None):
+    """Seconds to wait before starting a set of checks: they count in days, and must not have one turn under them."""
+    left = 86400 - (time.time() if now is None else now) % 86400
+    return left + 2 if left < 240 else 0
+
+
 def run(name, command, port, a, base):
+    time.sleep(day_ahead())
     started, copy, db = time.time(), os.path.join(base, name), f"mcct_{a.tag}{name}"
     shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "config.php", "__pycache__", ".smoke-server.log"))
     client = shutil.which("mariadb") or shutil.which("mysql")

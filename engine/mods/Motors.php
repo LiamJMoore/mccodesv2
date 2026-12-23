@@ -570,7 +570,7 @@ function motors_cut_chance(array $course, array $stats): int
 function motors_entrant(string $name, array $car, string $plan): array
 {
     $s = motors_stats($car);
-    return ['name' => $name, 'stats' => $s['stats'], 'wear' => $s['wear'], 'tyres' => $car['tyres'], 'cond' => (int)$car['cond'], 'plan' => $plan];
+    return ['name' => $name, 'stats' => $s['stats'], 'wear' => $s['wear'], 'tyres' => $car['tyres'], 'cond' => (int)$car['cond'], 'plan' => $plan, 'car' => array_intersect_key($car, array_flip(['model', 'paint', 'trim', 'tyres', 'cond']))];
 }
 
 function motors_rivals(array $course, int $class): array
@@ -640,7 +640,7 @@ function motors_keep(array $course, array $ran, int $you): string
 {
     $rows = [];
     foreach ($ran as $i => $d) {
-        $rows[] = [mb_convert_encoding($d['name'], 'UTF-8', 'ISO-8859-1'), $d['times'], $d['cut'], $d['plan'], $i === $you ? 1 : 0];
+        $rows[] = [mb_convert_encoding($d['name'], 'UTF-8', 'ISO-8859-1'), $d['times'], $d['cut'], $d['plan'], $i === $you ? 1 : 0, $d['car'] ?? null];
     }
     return (string)json_encode(['day' => $course['day'], 'no' => $course['no'], 'rows' => $rows]);
 }

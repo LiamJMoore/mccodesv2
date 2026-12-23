@@ -100,7 +100,7 @@ if ($fight === null) {
         echo play_outcome('info', ['walked' => 'You walked away', 'lapsed' => 'They are gone'][$fight['state']] ?? 'The fight is off', fight_over_words($fight), ['exp' => -(int)($fight['exp'] ?? 0)]);
     }
     if (!in_array($fight['state'], ['on', 'won'], true)) {
-        echo "<p class='onward'><a class='btn ghost' href='" . ((int)$them['user_level'] === 0 ? "battletent.php'>Battle Tent" : "viewuser.php?u={$target}'>Their profile") . "</a> <a class='btn ghost' href='index.php'>Home</a></p>";
+        echo "<p class='onward'><a class='btn ghost' href='" . ((int)$them['user_level'] === 0 ? "battletent.php'>Battle Tent" : "viewuser.php?u={$target}'>Their profile") . '</a> ' . (in_array($fight['state'], ['done', 'lost'], true) ? replay_link('fight', $fight['id']) . ' ' : '') . "<a class='btn ghost' href='index.php'>Home</a></p>";
     }
     echo fight_rounds($fight, e($name)) . '</div>';
 }

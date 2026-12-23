@@ -252,26 +252,13 @@ function staff_settle(?int $now = null): void
     $now ??= time();
     $week = staff_week($now);
     $month = date('Y-m', $now);
-    if (($set['engine_staff_week'] ?? '') !== $week && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_staff_week' AND `conf_value` <> ?", [$week, $week]) === 1) {
-        $first = ($set['engine_staff_week'] ?? '') === '';
-        $set['engine_staff_week'] = $week;
-        if (!$first && staff_opt('staff_wage')) {
-            $from = strtotime("{$week} -7 days");
-            foreach (staff_tally($from, strtotime($week)) as $id => $w) {
-                $pay = staff_member($id) === null ? 0 : staff_wage_for($w);
-                if ($pay > 0) {
-                    $db->attempt(function () use ($db, $id, $w, $pay, $from): bool {
-                        if ($db->exec('INSERT IGNORE INTO `v4_staff_wages` (`week`, `userid`, `amount`, `work`) VALUES (?, ?, ?, ?)', [date('Y-m-d', $from), $id, $pay,
-                            staff_count($w['cases'], 'case') . ', ' . staff_count($w['tickets'], 'ticket') . ', ' . staff_count(intdiv($w['seconds'], 3600), 'hour')]) !== 1) {
-                            return false;
-                        }
-                        event_add($id, 'Your staff wage for last week: <b>' . money_formatter($pay) . '</b>. Thank you.');
-                        return wallet_give($id, 'money', $pay);
-                    });
-                }
-            }
-            $db->exec('DELETE FROM `v4_staff_claims` WHERE `at` < ?', [$now - 7 * 86400]);
+    $had = (string)($set['engine_staff_week'] ?? '');
+    if ($had !== $week) {
+        $owed = $had !== '' && staff_opt('staff_wage');
+        if (owed_close('engine_staff_week', $had, $week, 'staff', $owed ? $week : null) && $owed) {
+            owed_pay('staff', $week);
         }
+        $set['engine_staff_week'] = $week;
     }
     if (($set['engine_staff_month'] ?? '') !== $month && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_staff_month' AND `conf_value` <> ?", [$month, $month]) === 1) {
         $was = date('Y-m', strtotime("{$month}-01 -1 day"));
@@ -281,6 +268,32 @@ function staff_settle(?int $now = null): void
             event_add((int)$best['userid'], 'The players chose you as staff member of the month for ' . date('F', strtotime("{$was}-01")) . ". <a href='stafflist.php'>Take a bow</a>.");
         }
     }
+}
+
+/** Pay the wages of the week before the Monday $week to whoever has no receipt for it. True when nobody is left out (engine/mods/Owed.php). */
+function staff_pay(string $week): bool
+{
+    global $db;
+    $from = strtotime("{$week} -7 days");
+    $all = true;
+    foreach (staff_tally($from, strtotime($week)) as $id => $w) {
+        $pay = staff_member($id) === null ? 0 : staff_wage_for($w);
+        if ($pay <= 0) {
+            continue;
+        }
+        $all = backstage(fn () => $db->transaction(function () use ($db, $id, $w, $pay, $from): bool {
+            if ($db->exec('INSERT IGNORE INTO `v4_staff_wages` (`week`, `userid`, `amount`, `work`) VALUES (?, ?, ?, ?)', [date('Y-m-d', $from), $id, $pay,
+                staff_count($w['cases'], 'case') . ', ' . staff_count($w['tickets'], 'ticket') . ', ' . staff_count(intdiv($w['seconds'], 3600), 'hour')]) !== 1) {
+                return true;                     // there is a receipt: they have been paid
+            }
+            event_add($id, 'Your staff wage for last week: <b>' . money_formatter($pay) . '</b>. Thank you.');
+            return wallet_give($id, 'money', $pay) ?: throw new RuntimeException("The staff wage of {$id} could not be paid");
+        }), false) && $all;
+    }
+    if ($all) {
+        $db->exec('DELETE FROM `v4_staff_claims` WHERE `at` < ?', [$from]);
+    }
+    return $all;
 }
 
 /** The month's member: the award for last month, or null. */

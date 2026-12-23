@@ -283,6 +283,7 @@ function score_step(array &$n): void
     if ($n['alarm'] < MCC_SCORE_LOOKING && !$n['asks']) {
         score_noise($n, -1);
     }
+    $n['film'][] = [$n['beat'], $n['alarm'], round($n['vault'], 2), array_map(fn (array $m): array => [$m['st'], $m['at'], count($m['bags'])], $n['men']), array_map(fn (array $g): array => [$g['at'], $g['down'] === '' ? 0 : 1], $n['guards'])];       // for engine/mods/Replay.php
     score_after($n);
 }
 

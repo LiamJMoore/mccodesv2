@@ -75,6 +75,15 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | The Races | `track.php` | `Track*.php`, `engine/track/` | `track_tick()` runs whatever is due. No result exists before the off |
 | Card rooms | `cardroom.php`, `crosstown.php`, `staff_tables.php` | `Tables*.php`, `Crosstown.php` | Poker for six and a game for two. Staff can see money moving between pairs |
 | Looks | `looks.php`, `booth.php` | `Looks.php`, `Booth.php`, `engine/Person.php`, `Clothes.php`, `Figure.php` | `look_give()` gives a garment, `face_mark()` leaves a mark |
+| Darkroom | `dirt.php`, `staff_dirt.php` | `Dirt*.php`, `engine/dirt/` | Pictures of deeds the game already recorded (`DIRT_DEEDS`). Nothing can be typed. `dirt_truce($a, $b)` |
+| Funny money | `funny.php` | `Funny*.php` | False notes are a stock, never money in a wallet, and never pass between players |
+| Double agents | `spy.php` | `Spies*.php` | The spy really is a member. Bad news for them comes from traces, a planted story, or a hearing |
+| Treaties | `pacts.php` | `Pacts*.php` | The game holds the bond and knows who broke what. The book is never cleared |
+| The Night Mail | `train.php` | `Rail*.php` | The timetable is worked out from the clock. `tools/dev/rail_odds.php` plays it and fails if one player gains by taking both sides |
+| The Drafting Room | `vaults.php` | `Drafts*.php`, `js/page/vaults*.js` | The server replays every move. A job goes up only after its own designer has done it |
+| Night Work | `nightwork.php` | `Nightwork*.php` | Working names. Nothing that says who wears one leaves the server until they are unmasked |
+| Films | `films.php`, `replay.php` | `Replay*.php` | `replay.php` is public. Another part adds its own kind with `replay_offer()` |
+| Your rooms | `loft.php` | `Loft*.php`, `engine/loft/`, `js/loft/` | A room in WebGL 2, and a drawn one where there is none; the lists do everything the room does. Furniture is worth nothing in play |
 | Weather | `weather.php` | `Weather*.php` | `weather_at($city)`. The setting `engine_weather` is empty (runs), `off`, or `fog:<until>` |
 | The store | `store.php`, `purchases.php`, `rush.php`, `staff_store.php` | `Store*.php`, `Members.php`, `Codes.php`, `Rush.php` | `patron_extra($userid, 'place')` is how much more of a thing a player may have |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |

@@ -1056,21 +1056,24 @@ function score_tick(?int $now = null, int $userid = 0): void
     $mine = $userid > 0 ? ' AND `userid` = ' . $userid : '';
     $later = null;
     foreach ($db->all("SELECT * FROM `v4_score_later` WHERE `at` <= ?{$mine} ORDER BY `at` LIMIT 40", [$now]) as $r) {
-        if ($db->exec('DELETE FROM `v4_score_later` WHERE `id` = ?', [$r['id']]) !== 1) {
-            continue;                                    // somebody else is delivering this one
-        }
         $later ??= require dirname(__DIR__) . '/scores/later.php';
         $l = $later[$r['what']] ?? null;
-        if ($l === null) {
-            continue;
+        $did = backstage(fn () => $db->transaction(function () use ($db, $r, $l): bool {      // all of it or none, and one that breaks does not hold up the rest
+            if ($db->exec('DELETE FROM `v4_score_later` WHERE `id` = ?', [$r['id']]) !== 1 || $l === null) {
+                return true;                                 // somebody else is delivering this one
+            }
+            $uid = (int)$r['userid'];
+            $who = score_people()[$r['who']]['name'] ?? '';
+            if ((int)$r['money'] > 0) {
+                heist_money($uid, (int)$r['money'], 'something from the old days');
+            }
+            $l[1] > 0 ? heat_add($uid, $l[1], 'were talked about') : heat_cool($uid, -$l[1]);
+            event_add($uid, e(str_replace('{who}', $who, $l[3])) . ((int)$r['money'] > 0 ? ' <b>' . money_formatter((int)$r['money']) . '</b>.' : ''));
+            return true;
+        }), false);
+        if (!$did) {
+            $db->exec('UPDATE `v4_score_later` SET `at` = ? WHERE `id` = ?', [$now + 3600, $r['id']]);
         }
-        $uid = (int)$r['userid'];
-        $who = score_people()[$r['who']]['name'] ?? '';
-        if ((int)$r['money'] > 0) {
-            heist_money($uid, (int)$r['money'], 'something from the old days');
-        }
-        $l[1] > 0 ? heat_add($uid, $l[1], 'were talked about') : heat_cool($uid, -$l[1]);
-        event_add($uid, e(str_replace('{who}', $who, $l[3])) . ((int)$r['money'] > 0 ? ' <b>' . money_formatter((int)$r['money']) . '</b>.' : ''));
     }
     foreach ($db->all("SELECT `userid`, `who` FROM `v4_score_people` WHERE `cells` BETWEEN 1 AND ?{$mine} LIMIT 40", [$now]) as $r) {
         if ($db->exec("UPDATE `v4_score_people` SET `cells` = 0, `regard` = GREATEST(-10, `regard` - 4), `last` = 'left' WHERE `userid` = ? AND `who` = ? AND `cells` BETWEEN 1 AND ?", [$r['userid'], $r['who'], $now]) === 1 && (score_people()[$r['who']]['quirk'] ?? '') !== 'loyal') {

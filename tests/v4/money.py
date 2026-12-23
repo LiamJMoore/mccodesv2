@@ -113,6 +113,7 @@ def invest_loan(s):
 
 def stocks(s):
     print("Stocks")
+    sql("UPDATE settings SET conf_value = UNIX_TIMESTAMP() DIV 60 WHERE conf_name = 'engine_stock_tick'")       # a tick far ahead: no price moves between reading it and paying it
     sid, price = sql("SELECT id, price FROM v3_stocks WHERE symbol = 'PAWN'")[0]
     before = money()
     text, body = act(s, f"/stocks.php?s={sid}", do="buy", stock=sid, shares="10")

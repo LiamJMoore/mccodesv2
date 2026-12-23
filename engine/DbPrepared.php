@@ -266,7 +266,7 @@ trait DbPrepared
         if ($this->tx_depth > 0 && str_starts_with($why, '1213')) {
             throw new DbDeadlock($why);
         }
-        if ($GLOBALS['mcc_db_throw'] ?? false) {             // work nobody asked for (engine/mods/Residents.php): the page goes on without it
+        if (($GLOBALS['mcc_db_throw'] ?? false) || ($GLOBALS['mcc_db_contain'] ?? false)) {             // work nobody asked for (backstage() in helpers.php, and the residents): the page goes on without it
             throw new RuntimeException($why);
         }
         if (function_exists('error_critical')) {

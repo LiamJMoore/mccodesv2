@@ -162,6 +162,9 @@ function ui_js(): string
     return $out;
 }
 
+/** A line for the skyline may ask this much of the database and still be part of the page. */
+const MCC_NOTE_ASKS = 2;
+
 /** The skyline across the top of every page: the city the player is in, by the time of day. */
 function ui_scene(array $ir): string
 {
@@ -169,10 +172,19 @@ function ui_scene(array $ir): string
     if ($isle !== null) {
         return "<div class='scene' style=\"background-image:url('" . island_beach_url($isle['seed']) . "')\"><p class='scene-where'>" . e($isle['name']) . '<small>Your island</small></p></div>';
     }
+    global $db;
     $city = city_name((int)$ir['location']);
     $note = '';
     foreach ($GLOBALS['mcc_scene_notes'] ?? [] as $fn) {           // a system may add a line, such as an event running in the city. Only the first line is shown and those after it are not asked, so a clock goes in front (array_unshift) and always gives ''
-        $note = $note === '' ? (string)$fn($ir) : $note;
+        if ($note !== '') {
+            break;
+        }
+        $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);
+        $note = (string)backstage(fn () => $fn($ir), '');
+        $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) - $asked;
+        if ($note === '' && $asked > MCC_NOTE_ASKS) {
+            $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $asked;      // it said nothing and asked a lot: that was the city's timed work, not this page's (header.php)
+        }
     }
     $w = weather_at((int)$ir['location']);
     return "<div class='scene wx-{$w['key']} as-{$w['as']}' data-weather='{$w['key']}' data-hour='" . art_hour() . "' style=\"background-image:url('" . art_city_url((int)$ir['location']) . "')\">" . weather_falling($w)
