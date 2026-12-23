@@ -67,8 +67,8 @@ final class CronFiveMinute extends CronHandler
             hp = LEAST(hp + ((maxhp / 3) * ?), maxhp),
             will = LEAST(will + (10 * ?), maxwill),
             energy = IF(donatordays > 0,
-                LEAST(energy + ((maxenergy / 6) * ?), maxenergy),
-                LEAST(energy + ((maxenergy / 12.5) * ?), maxenergy)
+                LEAST(energy + ((maxenergy / ' . MCC_ENERGY_TURNS_MEMBER . ') * ?), maxenergy),
+                LEAST(energy + ((maxenergy / ' . MCC_ENERGY_TURNS . ') * ?), maxenergy)
             ),
             verified = 0
             WHERE (brave <> maxbrave OR hp <> maxhp OR will <> maxwill OR energy <> maxenergy OR verified <> 0) AND {range}',
