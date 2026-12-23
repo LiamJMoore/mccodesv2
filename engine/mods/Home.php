@@ -40,6 +40,11 @@ function home_suggestions(array $ir): array
     if ($free && (int)$ir['energy'] >= streets_cost((int)$ir['maxenergy'])) {
         $add(38, 'streets.php', 'lamp', 'Hit the streets', 'A walk costs ' . streets_cost((int)$ir['maxenergy']) . ' energy. Somebody is always up to something.', 'Go for a walk', 'walk');
     }
+    if ((int)$ir['job'] === 0) {
+        $add($level < 10 ? 80 : 20, 'job.php', 'briefcase', 'Get a job', 'Your first three shifts can be worked straight away, and they build your stats.', 'See who is hiring', 'hiring');
+    } elseif (career_waiting($id)) {
+        $add(65, 'job.php', 'briefcase', 'Your shift is waiting', 'Two things will happen. You choose what you learn.', 'Go to work', 'shift');
+    }
     $has = home_facts($ir);
     $bounty = $has['bounty'];
     if ($bounty > 0) {

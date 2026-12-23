@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 /** Every kind of card: its icon, and what it is called where a player chooses what to show. */
 const MCC_SHOWCASE = [
-    'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'],
+    'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
     'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'],
@@ -44,7 +44,7 @@ function showcase_facts(int $userid): array
             `b`.`type` AS `b_type`, `b`.`name` AS `b_name`, `b`.`paint` AS `b_paint`, `b`.`hull` AS `b_hull`, `b`.`trips` AS `b_trips`,
             `d`.`rep` AS `d_rep`, `d`.`beaten` AS `d_beaten`, `d`.`firsts` AS `d_firsts`, (SELECT COUNT(*) FROM `v4_drafts` WHERE `userid` = `me`.`id` AND `state` = 'out') AS `d_out`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
-            `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
+            `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
             `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
@@ -57,6 +57,7 @@ function showcase_facts(int $userid): array
             LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `me`.`id` LEFT JOIN `v4_port_boats` AS `b` ON `b`.`userid` = `me`.`id` LEFT JOIN `v4_draft_people` AS `d` ON `d`.`userid` = `me`.`id`
             LEFT JOIN `v4_table_people` AS `t` ON `t`.`userid` = `me`.`id` LEFT JOIN `v3_stalls` AS `st` ON `st`.`userid` = `me`.`id` LEFT JOIN `v4_rail_players` AS `r` ON `r`.`userid` = `me`.`id`
             LEFT JOIN `v4_track_horses` AS `ho` ON `ho`.`id` = (SELECT `id` FROM `v4_track_horses` WHERE `owner` = `me`.`id` ORDER BY `won` DESC, `id` LIMIT 1)
+            LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job` LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` AND `jr`.`jrJOB` = `j`.`jID`
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
             LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [time(), $userid]) ?? [];
 }
@@ -102,6 +103,11 @@ function showcase(array $r): array
         if ($owns) {
             $backs['firm'] ??= [e((string)$f['name']), $art];
         }
+    }
+    if (isset($x['j_rank'])) {
+        $job = ['jTRADE' => $x['j_trade'], 'jNAME' => $x['j_name']];
+        $trade = career_trade($job, isset(MCC_CAREERS[$x['j_trade']]) || isset(MCC_CAREER_FIRMS[$x['j_name']]) ? [] : career_rungs($n('j_id')));
+        $cards[] = showcase_card('job', 'Works for a living', e((string)$x['j_rank']), 'At ' . e((string)$x['j_name']) . ', ' . money_formatter($n('j_pay')) . ' a day', '', career_view($trade));
     }
     if (isset($x['cl_name'])) {
         $sign = json_decode((string)$x['cl_sign'], true) ?: [];
