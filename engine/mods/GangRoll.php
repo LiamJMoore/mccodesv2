@@ -292,6 +292,7 @@ function ladder_tick(): ?int
                     $db->exec('UPDATE `v4_gang` SET `rung` = ? WHERE `gang` = ?', [$rungs[$id], $id]);
                 }
                 if ($money > 0) {
+                    vault_why('ladder');
                     vault_give($id, $money, MCC_LADDER_CRYSTALS);
                 }
                 if ($result !== 'none') {

@@ -143,6 +143,7 @@ function gang_declare(int $gang, int $by, int $on, int $stake = 0): array
         if ($over > time() - MCC_WAR_TRUCE_HOURS * 3600) {
             gang_refuse('There is a truce between you for ' . MCC_WAR_TRUCE_HOURS . ' hours after a war. Let them bury their dead.');
         }
+        vault_why('war', $by);
         if (!vault_take($gang, $stake)) {
             gang_refuse('The stake comes out of the vault, and the vault does not hold that much.');
         }
@@ -176,6 +177,7 @@ function gang_meet_stake(int $gang, int $by, int $war): array
         if ((int)$w['started'] < time() - MCC_WAR_MEET_HOURS * 3600) {
             gang_refuse('You had ' . MCC_WAR_MEET_HOURS . ' hours to meet it, and they are gone.');
         }
+        vault_why('war', $by);
         if (!vault_take($gang, (int)$w['stake'])) {
             gang_refuse('The vault does not hold that much.');
         }
@@ -298,14 +300,19 @@ function gang_war_finish(int $war, string $how, int $loser = 0): array
     };
     $pot = $stake * (1 + (int)$w['met']);
     if ($state === 'draw') {
+        vault_why('war');
         vault_give($a, $stake);
+        vault_why('war');
         vault_give($b, (int)$w['met'] === 1 ? $stake : 0);
     } else {
+        vault_why('war');
         vault_give($state === 'a' ? $a : $b, $pot);
     }
     $db->exec('UPDATE `v4_wars` SET `state` = ?, `how` = ?, `ended` = ? WHERE `id` = ?', [$state, $how, time(), $war]);
     $db->exec('DELETE FROM `surrenders` WHERE `surWAR` = ?', [$war]);
     $db->exec('DELETE FROM `gangwars` WHERE `warID` = ?', [$war]);
+    armoury_war_over($a);
+    armoury_war_over($b);
     $names = [$a => "<a href='gangs.php?action=view&amp;ID={$a}'>" . e(gang_plain($w['a_name'])) . '</a>', $b => "<a href='gangs.php?action=view&amp;ID={$b}'>" . e(gang_plain($w['b_name'])) . '</a>'];
     [$win, $lose] = $state === 'b' ? [$b, $a] : [$a, $b];
     $score = max((int)$w['a_score'], (int)$w['b_score']) . ' to ' . min((int)$w['a_score'], (int)$w['b_score']);
