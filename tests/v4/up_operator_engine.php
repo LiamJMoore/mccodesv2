@@ -83,7 +83,7 @@ $clean = function () use ($db): void {
 };
 $clean();
 $db->exec("DELETE FROM `v4_residents`");
-$db->exec('UPDATE `users` SET `energy` = 100, `maxenergy` = 100, `level` = 10, `money` = 1000, `crystals` = 0, `jail` = 0, `hospital` = 0 WHERE `userid` IN (2, 3, 4)');
+$db->exec('UPDATE `users` SET `energy` = 100, `maxenergy` = 100, `level` = 12, `money` = 1000, `crystals` = 0, `jail` = 0, `hospital` = 0 WHERE `userid` IN (2, 3, 4)');
 $ok(operator_on() === null && operator_say('jail') === '' && operator_say() === '' && operator_does() === [] && operator_bonus(2, 'job_pay') === 0 && operator_scene(['jail' => 0, 'hospital' => 0]) === '' && operator_home([]) === '', 'with empty tables it has nothing to say, does nothing and breaks nothing');
 $t = (int)strtotime('2027-03-01 12:00:00');
 $ok(!operator_tick(0) && operator_row() === null, 'nothing begins before it is due');

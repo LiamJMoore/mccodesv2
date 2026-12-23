@@ -205,8 +205,8 @@ function mate_today(array $ir, array $mate, ?int $now = null): array
 
 /** On home, for whoever has one and has spoken to it lately: it has noticed something, once a day and below everything that matters. */
 $GLOBALS['mcc_ready']['mate'] = [
-    'cols' => ['mate_name' => '`mt`.`name`', 'mate_day' => '`mt`.`day`', 'mate_last' => '`mt`.`last_day`'],
-    'join' => 'LEFT JOIN `v4_mate` AS `mt` ON `mt`.`userid` = `u`.`userid`',
+    'cols' => ['mate_name' => '`mh`.`name`', 'mate_day' => '`mh`.`day`', 'mate_last' => '`mh`.`last_day`'],
+    'join' => 'LEFT JOIN `v4_mate` AS `mh` ON `mh`.`userid` = `u`.`userid`',
     'lines' => function (array $r, int $now): array {
         if ($r['mate_name'] === null || (int)$r['mate_day'] === (int)date('Ymd', $now) || (int)$r['mate_last'] < (int)date('Ymd', $now - 14 * 86400)) {
             return [];

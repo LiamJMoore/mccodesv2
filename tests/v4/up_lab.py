@@ -259,7 +259,7 @@ def midnight(srv, s):
     [t.start() for t in ts]
     [t.join() for t in ts]
     book = json.loads(one("SELECT diary FROM v4_labs WHERE userid = 2"))
-    keep = 5000 + sum(b["let"] + b["spill"] + b["hire"] - b["rent"] - b["staff"] - (0 if b.get("meter") else b["power"]) for b in book)
+    keep = 5000 + sum(b["let"] + b["spill"] + b["hire"] - b["rent"] - b["staff"] - b["power"] for b in book)
     check(len(book) == 2 and book[1]["let"] == 660 and book[0]["let"] == 0 and num("SELECT till FROM v4_labs WHERE userid = 2") == keep and num("SELECT COUNT(*) FROM v4_lab_lets WHERE userid = 2") == 0, "two midnights, closed once each, and the till agrees with the book", (book, keep))
     old = fields(page(s))
     sql(f"UPDATE v4_labs SET day = {d - 2} WHERE userid = 2")
@@ -267,16 +267,14 @@ def midnight(srv, s):
     out = s.get(LAB, dict(old, do="buy", gen=int(php("echo lab_gen(firm_today());")), n=1))[2]
     check(cash() == at and "The day turned" in out, "a page from before midnight buys nothing at the new day's price", said(out))
 
-    # with a grid and a meter in the city, power has their price, and the meter is told once a day
+    # power has the Grid's price, it is paid from the till and never from the meter at home, and the Grid hears of a model that is ready
     lab(day=d - 3, seen=d - 2, till=5000)
     model(state="'training'", thrums=20, days_left=1, made=0, done=380)
-    out = php("function grid_now(?int $now = null): array { global $at; $at[firm_today($now)] = 1; return ['hz' => 50.0, 'price' => 321, 'demand' => 1, 'supply' => 1, 'state' => 'ok', 'why' => '']; } "
-              "function meter_use(int $u, string $w, float $m): int { global $used; $used[] = $u . $w . ($m > 0 ? 'y' : 'n'); return 77; } "
-              "function grid_deed(int $u, string $w, int $n): void { global $deeds; $deeds[] = $u . $w . ($n > 0 ? 'y' : 'n'); } "
-              "lab_do(2, null, null); lab_do(2, null, null); $t = firm_today(); echo json_encode([lab_price($t), isset($at[$t]), $used, $deeds]);")
+    sql("DELETE FROM v4_grid_deeds; DELETE FROM v4_meter_use")
+    out = php("lab_do(2, null, null); lab_do(2, null, null); $t = firm_today(); echo json_encode([lab_price($t) === min(400, (int)grid_now(firm_midnight($t) - 43200)['price']), (int)$db->value('SELECT COUNT(*) FROM v4_meter_use')]);")
     book = json.loads(one("SELECT diary FROM v4_labs WHERE userid = 2"))
-    keep = 5000 + sum(b["let"] + b["spill"] + b["hire"] - b["rent"] - b["staff"] for b in book)
-    check(out == '[321,true,["2laby","2laby"],["2trainedy"]]' and [b["power"] for b in book] == [77, 77] and num("SELECT till FROM v4_labs WHERE userid = 2") == keep, "with a grid and a meter in the city, power has their price, the meter is told once for each day, and the till does not pay it twice", (out, book, keep))
+    keep = 5000 + sum(b["let"] + b["spill"] + b["hire"] - b["rent"] - b["staff"] - b["power"] for b in book)
+    check(out == "[true,0]" and all(b["power"] > 0 for b in book) and num("SELECT till FROM v4_labs WHERE userid = 2") == keep and sql("SELECT userid, what FROM v4_grid_deeds") == [["2", "trained"]], "power has the Grid's price and is paid from the till once, never on the meter at home, and the Grid hears that a model is ready", (out, book, keep))
 
     # the bench is marked once a week, whoever comes first
     sql("DELETE FROM v4_lab_bench")

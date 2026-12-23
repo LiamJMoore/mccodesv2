@@ -310,9 +310,9 @@ function lab_patience(array $m): int
 /* ---- a day ---- */
 /**
  * Close one day. $L, $models and $lets are changed: a let with no days left has 'over', a model that changed has 'dirty'. $r is a
- * dice: $r($from, $to). $meter: the power goes on the player's own meter and not on the till. Returns the day's book.
+ * dice: $r($from, $to). The power is paid from the till at the grid's price: a hall is a business, and nobody's home meter has anything to do with it. Returns the day's book.
  */
-function lab_close(array &$L, array &$models, array &$lets, int $day, float $temp, int $price, callable $r, bool $meter = false): array
+function lab_close(array &$L, array &$models, array &$lets, int $day, float $temp, int $price, callable $r): array
 {
     $b = ['d' => $day, 'let' => 0, 'spill' => 0, 'hire' => 0, 'power' => 0, 'mwh' => 0.0, 'rent' => 0, 'staff' => 0, 't' => (int)round($temp), 'notes' => [], 'heat' => 0, 'wire' => ''];
     if ($L['till'] < 0) {
@@ -459,10 +459,7 @@ function lab_close(array &$L, array &$models, array &$lets, int $day, float $tem
     }
     unset($lot);
     $L['racks'] = array_filter($L['racks'], fn (array $x): bool => $x[0] > 0);
-    $L['till'] += $b['let'] + $b['spill'] + $b['hire'] - $b['rent'] - $b['staff'] - ($meter ? 0 : $b['power']);
-    if ($meter) {
-        $b['meter'] = 1;
-    }
+    $L['till'] += $b['let'] + $b['spill'] + $b['hire'] - $b['rent'] - $b['staff'] - $b['power'];
     if ($L['till'] < 0) {
         $note('The till could not pay for the day. The lights are off until you have put in the $' . number_format(-$L['till']) . ' that is owing.');
     }
@@ -587,16 +584,12 @@ function lab_settle(array &$L, int $today, array &$after): void
         $uid = $L['userid'];
         $lets = lab_lets($uid);
         $models = lab_models($uid);
-        $meter = function_exists('meter_use');
         for ($d = $L['day'] + 1; $d <= $until; $d++) {
             if ($d - $L['seen'] > MCC_LAB_AWAY) {
                 array_unshift($L['diary'], ['d' => $d, 'dark' => 2, 'notes' => ['Nobody had looked in for a week, so everything was switched off and left as it was. It has cost you nothing.']]);
                 break;
             }
-            $b = lab_close($L, $models, $lets, $d, lab_temp($L['city'], $d), lab_price($d), fn (int $a, int $z): int => random_int($a, $z), $meter);
-            if ($meter && $b['mwh'] > 0) {
-                $b['power'] = (int)meter_use($uid, 'lab', $b['mwh']);
-            }
+            $b = lab_close($L, $models, $lets, $d, lab_temp($L['city'], $d), lab_price($d), fn (int $a, int $z): int => random_int($a, $z));
             foreach ($lets as $i => $l) {
                 if (!empty($l['over'])) {
                     $db->exec('DELETE FROM `v4_lab_lets` WHERE `id` = ?', [$l['id']]);

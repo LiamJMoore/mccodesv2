@@ -50,7 +50,7 @@ function lab_floor_view(array $L, array $models, array $lets, array $x): string
 
     // the till
     $o .= "<section class='till'><h4>The till</h4><b class='sum'>" . lab_money($L['till']) . '</b>' . $form("<label for='lab-sum'>Dollars</label><input id='lab-sum' type='number' name='sum' min='1' inputmode='numeric' required /><button name='do' value='take' class='ghost'>Take out</button><button name='do' value='put' class='ghost'>Put in</button>", [], 'inline')
-        . "<p class='quiet'>Days are paid from here at midnight: rent " . lab_money($place['rent']) . ', people ' . lab_money($place['wage'] * ((int)($L['night'] > 0) + (int)($L['lead'] > 0) + (int)($L['sales'] > 0))) . (function_exists('meter_use') ? '. The power goes on your meter' : ', and the power') . '. If it runs dry the lights go off until you put more in.</p></section></div>';
+        . "<p class='quiet'>Days are paid from here at midnight: rent " . lab_money($place['rent']) . ', people ' . lab_money($place['wage'] * ((int)($L['night'] > 0) + (int)($L['lead'] > 0) + (int)($L['sales'] > 0))) . ', and the power at the Grid\'s price' . '. If it runs dry the lights go off until you put more in.</p></section></div>';
 
     // customers
     $o .= '<h4>At the door today</h4>';
@@ -128,7 +128,7 @@ function lab_diary(array $L): string
         $out = $n('rent') + $n('staff') + $n('power');
         $o .= '<li><time>' . firm_date($n('d'), 'D j M') . '</time><div>';
         if (empty($b['dark'])) {
-            $o .= "<p class='sums'><b class='" . ($in >= $out ? 'up' : 'down') . "'>" . ($in >= $out ? '+' : '') . lab_money($in - $out) . '</b><small>' . implode(', ', array_filter([$n('let') ? 'let ' . lab_money($n('let')) : '', $n('hire') ? 'models ' . lab_money($n('hire')) : '', $n('spill') ? 'odds and ends ' . lab_money($n('spill')) : '', 'power ' . lab_money(-$n('power')) . (!empty($b['meter']) ? ' on your meter' : ''), 'rent and people ' . lab_money(-$n('rent') - $n('staff')), $n('t') . '&deg; at three'])) . '</small></p>';
+            $o .= "<p class='sums'><b class='" . ($in >= $out ? 'up' : 'down') . "'>" . ($in >= $out ? '+' : '') . lab_money($in - $out) . '</b><small>' . implode(', ', array_filter([$n('let') ? 'let ' . lab_money($n('let')) : '', $n('hire') ? 'models ' . lab_money($n('hire')) : '', $n('spill') ? 'odds and ends ' . lab_money($n('spill')) : '', 'power ' . lab_money(-$n('power')), 'rent and people ' . lab_money(-$n('rent') - $n('staff')), $n('t') . '&deg; at three'])) . '</small></p>';
         } elseif ($n('dark') === 1) {
             $o .= "<p class='sums'><b>Dark</b><small>The lights were off. Nothing earned, nothing owed.</small></p>";
         }

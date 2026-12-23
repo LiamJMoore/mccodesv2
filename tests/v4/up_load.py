@@ -120,9 +120,10 @@ def sums():
         for ($i = 0; $i < 48; $i++) { $db->exec('INSERT INTO v4_meter_prices (slot, price) VALUES (?, ?)', [$s + $i, 200]); } $is = meter_week($m); return [$is[$s], $is[$s + 100] / $was[$s + 100], count($is) === count($was)];""")
     check(isinstance(r, list) and r[0] == 200 and 1 < r[1] <= 2.5 and r[2], "a price that was written down is the price, and the half hours nobody looked in follow it", r)
     sql("DELETE FROM v4_meter_prices")
-    r = js("""eval('function grid_now(?int $now = null): array { return ["hz" => 49.97, "price" => 144, "demand" => 1, "supply" => 1, "state" => "tight", "why" => ""]; } function grid_deed(int $u, string $w, int $n): void { $GLOBALS["deeds"][] = [$u, $w, $n]; }');
-        meter_note_price($T); meter_note_price($T); cable_grid(2, 'restored'); return [meter_wholesale($T), (int)$db->value('SELECT COUNT(*) FROM v4_meter_prices'), $GLOBALS['deeds']];""")
-    check(r == [144, 1, [[2, "restored", 1]]], "where there is a grid, its price is the one that counts, and it hears about the cable", r)
+    sql("DELETE FROM v4_grid_deeds")
+    r = js("""meter_note_price($T); meter_note_price($T); cable_grid(2, 'restored');
+        return [meter_wholesale($T) == max(-50, min(1500, grid_now($T)['price'])), (int)$db->value('SELECT COUNT(*) FROM v4_meter_prices'), $db->all('SELECT userid, what, n FROM v4_grid_deeds')];""")
+    check(r == [True, 1, [{"userid": 2, "what": "restored", "n": 1}]], "the Grid's price is the one that counts, and it hears about the cable", r)
     sql("DELETE FROM v4_meter_prices")
 
 
