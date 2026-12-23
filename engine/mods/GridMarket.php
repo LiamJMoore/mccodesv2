@@ -31,7 +31,7 @@ const MCC_GRID_ALIKE = 2;                  // ...and of one kind
 const MCC_GRID_CAP = 350;                  // percent of an ordinary day (Payday.php): the most a player can have in plant, at what they paid
 const MCC_GRID_BACK = 80;                  // percent of its price a perfect plant fetches when it is sold
 const MCC_GRID_OWES = 3;                   // percent of its price a plant can owe before it stops itself
-const MCC_GRID_TURN = 48;                  // half hours before panels can be turned again: it is a day's work for a crew
+const MCC_GRID_TURN = 48;                  // half hours before panels can be turned again, and a battery, a peaker or a cable be told something else: set afresh each half hour, a cable made three times what the bank does
 const MCC_GRID_AHEAD = 336;                // half hours in a week sold ahead
 /** sizes: [what it is called, kW, dollars]. cities: where, and how much of it the money buys there, in percent: where the sky is poorer the ground is cheaper. works: [half hours it is out, dollars for each point put back, in millionths of its price]. */
 const MCC_GRID_KINDS = [
@@ -456,60 +456,79 @@ function grid_works(int $userid, int $id, string $when): ?string
 /** Tell one how to run. $post is what the form sent: nothing in it is believed until it has been looked at. */
 function grid_set(int $userid, int $id, array $post): ?string
 {
-    global $db;
-    return grid_change($userid, $id, function (array $p) use ($db, $post): array|string {
-        $mode = in_str('mode', 8, '', $post);
-        switch ($p['kind']) {
-            case 'solar':
-                if (!in_array($mode, ['noon', 'split'], true) || $mode === $p['mode']) {
-                    return 'They face that way already.';
-                }
-                if ($p['settled'] - $p['turned'] < MCC_GRID_TURN) {
-                    return 'The crew who turned them are still having a sit down. Once a day is enough.';
-                }
-                return ['mode' => $mode, 'turned' => $p['settled']];
-            case 'wind':
-                return in_array($mode, ['early', 'late'], true) ? ['mode' => $mode] : 'The blades know two ways to behave.';
-            case 'peak':
-                $bid = in_int('bid', 0, $post);
-                if (!in_array($mode, ['run', 'reserve'], true) || ($mode === 'run' && ($bid < 1 || $bid > MCC_GRID_TOP))) {
-                    return 'Name a price from $1 to $' . number_format(MCC_GRID_TOP) . '.';
-                }
-                return ['mode' => $mode, 'hot' => 0] + ($mode === 'run' ? ['bid' => $bid] : []);
-            case 'batt':
-                if ($mode === 'reserve') {
-                    return ['mode' => $mode];
-                }
-                $rounds = [[in_int('in1', -1, $post), in_int('out1', -1, $post)]];
-                in_int('in2', -1, $post) >= 0 ? $rounds[] = [in_int('in2', -1, $post), in_int('out2', -1, $post)] : null;
-                $busy = [];
-                foreach ($rounds as [$in, $out]) {
-                    if ($mode !== 'trade' || $in < 0 || $in > 47 || $out < 0 || $out > 47) {
-                        return 'Pick an hour to fill it and an hour to empty it.';
-                    }
-                    array_push($busy, ...array_map(fn (int $i): int => ($in + $i) % 48, range(0, 4)), ...array_map(fn (int $i): int => ($out + $i) % 48, range(0, 3)));
-                }
-                if (count(array_unique($busy)) < count($busy)) {
-                    return 'It cannot fill and empty at once. Filling takes two and a half hours, emptying two.';
-                }
-                return ['mode' => 'trade', 'plan' => implode(',', array_map(fn (array $r): string => sprintf('%02d-%02d', ...$r), $rounds))];
-            case 'nuke':
-                if ($p['mode'] === 'ahead') {
-                    return 'Its week is sold already, until ' . date('l H:i', $p['fix_to'] * MCC_GRID_SLOT) . '.';
-                }
-                if ($mode !== 'ahead') {
-                    return 'It takes each half hour as it comes. That is how it is set.';
-                }
-                $fix = grid_ahead_now($p['settled']);
-                return $fix < 1 ? 'Nobody is buying weeks today.' : ['mode' => 'ahead', 'fix' => $fix, 'fix_to' => $p['settled'] + 1 + MCC_GRID_AHEAD];
-            default:
-                $plan = '';
-                for ($i = 0; $i < 4; $i++) {
-                    $plan .= in_choice("q{$i}", ['i', 'o', '-'], '?', $post);
-                }
-                return str_contains($plan, '?') ? 'Say in, out or neither for each quarter of the day.' : ['plan' => $plan];
+    return grid_change($userid, $id, function (array $p) use ($post): array|string {
+        $set = grid_told($p, $post);
+        if (is_string($set) || !in_array($p['kind'], MCC_GRID_DAILY, true)) {
+            return $set;
         }
+        if (!array_diff_assoc(array_diff_key($set, ['hot' => 1]), $p)) {
+            return [];                                                // as it was: that is not a change
+        }
+        return grid_wait($p) > 0 ? 'The control room has its plans for the day already. One change a day is all they will write down: ask again after ' . date('l H:i', ($p['settled'] + grid_wait($p)) * MCC_GRID_SLOT) . '.' : $set + ['turned' => $p['settled']];
     });
+}
+const MCC_GRID_DAILY = ['batt', 'peak', 'cable'];
+
+/** Half hours before a plant that is told once a day can be told again. */
+function grid_wait(array $p): int
+{
+    return $p['turned'] > 0 ? max(0, MCC_GRID_TURN - ($p['settled'] - $p['turned'])) : 0;
+}
+
+/** What the form asks for, as the columns to write, or why not. */
+function grid_told(array $p, array $post): array|string
+{
+    $mode = in_str('mode', 8, '', $post);
+    switch ($p['kind']) {
+        case 'solar':
+            if (!in_array($mode, ['noon', 'split'], true) || $mode === $p['mode']) {
+                return 'They face that way already.';
+            }
+            if ($p['settled'] - $p['turned'] < MCC_GRID_TURN) {
+                return 'The crew who turned them are still having a sit down. Once a day is enough.';
+            }
+            return ['mode' => $mode, 'turned' => $p['settled']];
+        case 'wind':
+            return in_array($mode, ['early', 'late'], true) ? ['mode' => $mode] : 'The blades know two ways to behave.';
+        case 'peak':
+            $bid = in_int('bid', 0, $post);
+            if (!in_array($mode, ['run', 'reserve'], true) || ($mode === 'run' && ($bid < 1 || $bid > MCC_GRID_TOP))) {
+                return 'Name a price from $1 to $' . number_format(MCC_GRID_TOP) . '.';
+            }
+            return ['mode' => $mode, 'hot' => 0] + ($mode === 'run' ? ['bid' => $bid] : []);
+        case 'batt':
+            if ($mode === 'reserve') {
+                return ['mode' => $mode];
+            }
+            $rounds = [[in_int('in1', -1, $post), in_int('out1', -1, $post)]];
+            in_int('in2', -1, $post) >= 0 ? $rounds[] = [in_int('in2', -1, $post), in_int('out2', -1, $post)] : null;
+            $busy = [];
+            foreach ($rounds as [$in, $out]) {
+                if ($mode !== 'trade' || $in < 0 || $in > 47 || $out < 0 || $out > 47) {
+                    return 'Pick an hour to fill it and an hour to empty it.';
+                }
+                array_push($busy, ...array_map(fn (int $i): int => ($in + $i) % 48, range(0, 4)), ...array_map(fn (int $i): int => ($out + $i) % 48, range(0, 3)));
+            }
+            if (count(array_unique($busy)) < count($busy)) {
+                return 'It cannot fill and empty at once. Filling takes two and a half hours, emptying two.';
+            }
+            return ['mode' => 'trade', 'plan' => implode(',', array_map(fn (array $r): string => sprintf('%02d-%02d', ...$r), $rounds))];
+        case 'nuke':
+            if ($p['mode'] === 'ahead') {
+                return 'Its week is sold already, until ' . date('l H:i', $p['fix_to'] * MCC_GRID_SLOT) . '.';
+            }
+            if ($mode !== 'ahead') {
+                return 'It takes each half hour as it comes. That is how it is set.';
+            }
+            $fix = grid_ahead_now($p['settled']);
+            return $fix < 1 ? 'Nobody is buying weeks today.' : ['mode' => 'ahead', 'fix' => $fix, 'fix_to' => $p['settled'] + 1 + MCC_GRID_AHEAD];
+        default:
+            $plan = '';
+            for ($i = 0; $i < 4; $i++) {
+                $plan .= in_choice("q{$i}", ['i', 'o', '-'], '?', $post);
+            }
+            return str_contains($plan, '?') ? 'Say in, out or neither for each quarter of the day.' : ['plan' => $plan];
+    }
 }
 
 /** What a week ahead fetches at the desk now. */
