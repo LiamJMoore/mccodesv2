@@ -460,7 +460,7 @@ function kin_home(array $ir): string
     $r = $db->row('SELECT (SELECT GROUP_CONCAT(`prompt`) FROM `v4_prompts` WHERE `userid` = ?) AS `put`, `a`.`left_at`, `a`.`back_at`, `a`.`closed`,
                           EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = ?) AS `mentor`,
                           (SELECT MAX(`year`) FROM `v4_keepsakes` WHERE `userid` = ? AND `kind` = \'anniversary\') AS `watch`,
-                          (SELECT GROUP_CONCAT(CONCAT_WS(\':\', `event`, `a`, `b`, `taken`)) FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($open), '?')) . ')) AS `year`
+                          (SELECT GROUP_CONCAT(CONCAT_WS(\':\', `event`, `a`, `b`, `taken`, `acts`, `acted`)) FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($open), '?')) . ')) AS `year`
                    FROM (SELECT 1) AS `one` LEFT JOIN `v4_away` AS `a` ON `a`.`userid` = ?', [$id, $id, $id, $id, ...$open, $id]);
     $put = explode(',', (string)$r['put']);
     if ($r['back_at'] !== null && (int)$r['closed'] === 0 && (int)$r['back_at'] > time() - MCC_KIN_BACK_SHOWN && !in_array('away-off', $put, true)) {
@@ -476,8 +476,8 @@ function kin_home(array $ir): string
     }
     $rows = [];
     foreach (array_filter(explode(',', (string)$r['year'])) as $line) {
-        [$event, $a, $b, $taken] = explode(':', $line);
-        $rows[$event] = ['a' => $a, 'b' => $b, 'taken' => $taken];
+        [$event, $a, $b, $taken, $acts, $acted] = explode(':', $line);
+        $rows[$event] = ['a' => $a, 'b' => $b, 'taken' => $taken, 'acts' => $acts, 'acted' => $acted];
     }
     return year_home($ir, $rows, (int)$r['watch']);
 }

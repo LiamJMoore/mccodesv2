@@ -32,3 +32,18 @@
   .wire.long::before{left:62px}.wire.long li{grid-template-columns:38px 34px minmax(0,1fr)}
   #wire-new{top:100px}
 }
+/* the place to go to while something is over the city */
+.tn{max-width:900px}.tn-top{position:relative;height:220px;overflow:hidden;border-radius:var(--r) var(--r) 0 0;margin-bottom:18px}
+.tn-art{display:block;width:100%;height:100%}
+.tn-head{position:absolute;left:20px;top:16px;padding:8px 14px 10px;background:#0B0B0DD9;max-width:70%}.tn-head h3{margin:0;font-size:34px}.tn-head p{margin:0}
+.tn-clock{position:absolute;right:16px;top:16px;margin:0;padding:6px 12px;background:#0B0B0DD9;font-variant-numeric:tabular-nums}.tn-clock b{font:900 22px/1 var(--disp)}
+.tn-open{margin:0 0 6px;font-size:19px;line-height:1.5;max-width:62ch}
+.tn-turn{margin:0 0 14px;padding:16px 20px 18px;background:#EFE6CF;color:#1B1A17}.tn-turn h4{margin:0;font-size:32px;color:inherit}.tn-turn p{margin:4px 0 6px;font-size:18px;line-height:1.5;max-width:64ch}.tn-turn small{color:#57503F}
+.tn-did{display:flex;gap:10px;margin:0 0 8px}.tn-did .ic{flex:none;margin-top:2px;color:var(--acc3)}
+.tn h4+.quiet{margin-top:0}
+.tn-ways,.tn-lean ul,.tn-seen{list-style:none;margin:0 0 22px;padding:0}.tn-ways{border-top:1px solid var(--line)}
+.tn-ways form{display:flex;gap:18px;align-items:center;margin:0;padding:14px 0;border-bottom:1px solid var(--line)}.tn-ways div{flex:1;min-width:0}
+.tn-ways b{font-size:18px}.tn-ways p{margin:2px 0}.tn-ways small{color:var(--mute);font-size:14.5px}
+.tn-lean li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:7px 0}.tn-lean .bar{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:#34343A;overflow:hidden}.tn-lean .bar i{display:block;height:100%;width:var(--v,0%);background:var(--acc)}
+.tn-seen li{padding:6px 0}.tn-seen small{color:var(--mute)}
+@media (max-width:640px){.tn-top{height:170px}.tn-head h3{font-size:27px}.tn-head{left:0;top:auto;bottom:0;max-width:86%}.tn-clock{right:0;top:0}.tn-open{font-size:17.5px}.tn-turn p{font-size:17px}}

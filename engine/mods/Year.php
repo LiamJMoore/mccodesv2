@@ -7,7 +7,8 @@ declare(strict_types=1);
  * Nobody has to start one, end one or remember one. While an event is on, two kinds of work count towards it; any mix of the
  * two will do, and nothing has to be bought. Whoever does enough collects something towards the rent, and a keepsake with the
  * year on it, for up to MCC_YEAR_LATE after it ends. A keepsake is only ever earned: there is no way to sell one, and no
- * way to buy one. Missing an event costs nothing, and it is back next year.
+ * way to buy one. Missing an event costs nothing, and it is back next year. What there is to do at an event that cannot be done
+ * in any other week is in YearActs.php: a day of it counts towards the keepsake as well.
  *
  * To add one, add a line. 'on' is month-day and must leave room for its days before 31 December. 'goals' are counters from
  * engine/Progress.php with how many alone would be enough. 'bonus' uses the kinds in engine/Bonus.php and is kept small.
@@ -126,11 +127,11 @@ function year_progress(int $userid, string $stat, int $added, int $total): void
     $db->run("INSERT INTO `v4_year` (`event`, `userid`, `{$c}`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `{$c}` = `{$c}` + VALUES(`{$c}`)", [$e['id'], $userid, $added]);
 }
 
-/** How far along somebody is, in percent up to 100: the two kinds of work added together. */
-function year_share(array $event, int $a, int $b): int
+/** How far along somebody is, in percent up to 100: the two kinds of work, and the days on which they took part, added together. */
+function year_share(array $event, int $a, int $b, int $acts = 0): int
 {
     [$x, $y] = array_values($event['goals']);
-    return (int)min(100, floor(100 * ($a / $x + $b / $y) + 1e-9));
+    return (int)min(100, floor(100 * ($a / $x + $b / $y) + $acts * year_act_share((int)$event['days']) + 1e-9));
 }
 
 /** The events a player could be working on or collecting for: [id => event], the one that is on first. No query. */
@@ -151,8 +152,8 @@ function year_open(?int $now = null): array
 }
 
 /**
- * The event to show a player: the one that is on, or one just over with something left to collect. With 'a', 'b', 'share', 'taken',
- * 'due' and 'on'. One query, or none if $rows ([id => ['a', 'b', 'taken']]) has been read already.
+ * The event to show a player: the one that is on, or one just over with something left to collect. With 'a', 'b', 'acts', 'acted', 'share', 'taken',
+ * 'due' and 'on'. One query, or none if $rows ([id => ['a', 'b', 'taken', 'acts', 'acted']]) has been read already.
  */
 function year_mine(int $userid, ?int $now = null, ?array $rows = null): ?array
 {
@@ -162,11 +163,11 @@ function year_mine(int $userid, ?int $now = null, ?array $rows = null): ?array
         return null;
     }
     $on = year_now($now);
-    $rows ??= array_column($db->all('SELECT `event`, `a`, `b`, `taken` FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [$userid, ...array_keys($ids)]), null, 'event');
+    $rows ??= array_column($db->all('SELECT `event`, `a`, `b`, `taken`, `acts`, `acted` FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [$userid, ...array_keys($ids)]), null, 'event');
     $show = null;
     foreach ($ids as $id => $e) {
-        $r = $rows[$id] ?? ['a' => 0, 'b' => 0, 'taken' => 0];
-        $e += ['a' => (int)$r['a'], 'b' => (int)$r['b'], 'taken' => (int)$r['taken'] > 0, 'share' => year_share($e, (int)$r['a'], (int)$r['b']), 'on' => false];
+        $r = ($rows[$id] ?? []) + ['a' => 0, 'b' => 0, 'taken' => 0, 'acts' => 0, 'acted' => 0];
+        $e += ['a' => (int)$r['a'], 'b' => (int)$r['b'], 'taken' => (int)$r['taken'] > 0, 'acts' => (int)$r['acts'], 'acted' => (int)$r['acted'], 'share' => year_share($e, (int)$r['a'], (int)$r['b'], (int)$r['acts']), 'on' => false];
         $e['on'] = $on !== null && $id === $on['id'];
         $e['due'] = $e['share'] >= 100 && !$e['taken'];
         if ($show === null ? ($e['on'] || $e['due']) : ($e['due'] && !$show['due'])) {         // something to collect goes before anything else
@@ -401,8 +402,9 @@ function year_home(array $ir, array $rows, int $watch): string
     if ($e === null || $e['taken']) {
         return '';
     }
-    return "<section class='kin-card'>" . keepsake_svg($e['key'], 40) . "<div><h4>{$e['name']}</h4><p>" . ($e['due'] ? 'You have done enough. Come and collect.' : "{$e['rule']}. On until " . date('j F', $e['to'] - 1) . '.'
-        . ($e['share'] > 0 ? " You are {$e['share']}% of the way to a keepsake." : ' There is a keepsake in it.')) . "</p><p class='kin-do'><a class='btn ghost' href='year.php'>" . ($e['due'] ? 'Collect' : 'What to do') . '</a></p></div>' . prompt_close('year-off') . '</section>';
+    $act = $e['on'] && $e['acted'] !== year_day(time()) ? year_act_of($e['key']) : null;                 // today's thing is still to do
+    return "<section class='kin-card'>" . keepsake_svg($e['key'], 40) . "<div><h4>{$e['name']}</h4><p>" . ($e['due'] ? 'You have done enough. Come and collect.' : ($act !== null ? e($act['short']) . ' ' : '') . "{$e['rule']}. On until " . date('j F', $e['to'] - 1) . '.'
+        . ($e['share'] > 0 ? " You are {$e['share']}% of the way to a keepsake." : ' There is a keepsake in it.')) . "</p><p class='kin-do'><a class='btn ghost' href='year.php" . ($e['due'] || $act === null ? '' : '#today') . "'>" . ($e['due'] ? 'Collect' : ($act !== null ? 'Go and do it' : 'What to do')) . '</a></p></div>' . prompt_close('year-off') . '</section>';
 }
 
 bonus_provide('year_bonus', 'The time of year', 'year.php');
