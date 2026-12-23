@@ -189,6 +189,9 @@ function fv_prices(array $c): string
                 $line[$d] = $t['price'][$key];
             }
         }
+        if (!$line) {
+            continue;
+        }
         $now = end($line);
         $good = MCC_FIRM_GOODS[$key] ?? null;
         $was = array_values($line)[max(0, count($line) - 8)];

@@ -47,7 +47,6 @@ $purse = my_money((int)$userid);
 $cash = $purse['money'];
 $list = stocks_list($userid);
 $token = request_csrf_code('stocks');
-$cap = stock_cap($level);
 $worth = $paid = $due = $day = 0;
 $sel = null;
 foreach ($list as $s) {
@@ -104,7 +103,7 @@ $ranges = '';
 foreach (MCC_STOCK_RANGES as $d => $word) {
     $ranges .= "<a href='stocks.php?s={$id}&amp;d={$d}' data-floor" . ($d === $days ? " aria-current='true'" : '') . ">{$word}</a>";
 }
-$can = max(0, min($cap - $held, shares_for($cash, $price)));
+$can = shares_for($cash, $price);
 $began = (float)($shown[0][1] ?? $sel['open']);
 echo "<div class='floor'><section class='company'><header><div><h4>" . e($sel['name']) . '</h4><p>' . (MCC_STOCK_STORIES[$sel['symbol']][0] ?? '') . "</p></div><div class='price'><b>" . money_formatter($price) . '</b>' . stock_moved($began, $price) . '<small>' . strtolower(MCC_STOCK_RANGES[$days]) . "</small></div></header>
 <nav class='ranges' aria-label='How far back'>{$ranges}</nav>" . stock_chart($sel, $shown, $avg, $news, $days, $days > 7 ? stock_prices(0, $days) : array_values(array_filter($week, fn (array $p): bool => $p[0] >= $from)))
@@ -119,9 +118,9 @@ echo "<div class='deal'><div>" . play_form("stocks.php?s={$id}&d={$days}", 'stoc
     . "<details class='more'><summary>Leave an order</summary>" . play_form("stocks.php?s={$id}&d={$days}", 'stocks', "<label>What<select name='kind'>" . implode('', array_map(fn (string $k): string => "<option value='{$k}'>" . MCC_SHARE_ORDERS[$k][0] . '</option>', array_keys(MCC_SHARE_ORDERS)))
     . "</select></label><label>Price<input type='text' inputmode='numeric' name='at' value='" . (int)round($price * .95) . "' /></label><label>Shares<input type='text' inputmode='numeric' name='many' value='{$first}' /></label><label>Pay from<select name='purse'><option value='money'>Your pocket</option>" . ($purse['bankmoney'] >= 0 ? "<option value='bankmoney'>The bank</option>" : '')
     . "</select></label><p class='quiet'>Carried out at the price of the moment, once it gets there. No money is put by.</p><div class='deal-go'><button name='do' value='order'>Leave it</button></div>", ['stock' => $id], 'note', $token) . '</details>' . shares_view_orders(array_filter($orders, fn (array $o): bool => (int)$o['stock'] === $id), $token, "stocks.php?s={$id}&d={$days}") . '</div>'
-    . "<dl class='mine'>" . ($held > 0 ? '<div><dt>You hold</dt><dd>' . number_format($held) . ' of ' . number_format($cap) . '</dd></div><div><dt>Worth</dt><dd>' . money_formatter($held * $price) . '</dd></div><div><dt>You paid</dt><dd>' . money_formatter((int)$sel['cost']) . '</dd></div><div><dt>Each, on average</dt><dd>$' . number_format($avg, 2) . '</dd></div><div><dt>If you sold now</dt><dd>'
+    . "<dl class='mine'>" . ($held > 0 ? '<div><dt>You hold</dt><dd>' . number_format($held) . '</dd></div><div><dt>Worth</dt><dd>' . money_formatter($held * $price) . '</dd></div><div><dt>You paid</dt><dd>' . money_formatter((int)$sel['cost']) . '</dd></div><div><dt>Each, on average</dt><dd>$' . number_format($avg, 2) . '</dd></div><div><dt>If you sold now</dt><dd>'
         . $signed($held * $price - stock_fee($held * $price) - (int)$sel['cost']) . '</dd></div>'
-        : '<div><dt>You hold</dt><dd>None</dd></div><div><dt>Most at your level</dt><dd>' . number_format($cap) . '</dd></div><div><dt>In your pocket</dt><dd>' . money_formatter($cash) . '</dd></div>') . '</dl></div>' . shares_view_perk($sel, $list, $level);
+        : '<div><dt>You hold</dt><dd>None</dd></div><div><dt>In your pocket</dt><dd>' . money_formatter($cash) . '</dd></div>') . '</dl></div>' . shares_view_perk($sel, $list, $level);
 echo "<div class='paper'><h4>In the paper</h4>";
 if (!$news) {
     echo "<p class='quiet'>Nothing worth printing yet. The paper only writes about a price after it has moved.</p>";

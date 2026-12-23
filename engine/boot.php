@@ -18,6 +18,9 @@ declare(strict_types=1);
 if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], true)) {
     exit;
 }
+// Hosts differ here, and some write 56.98 into JSON as 56.97999999999999687...: what is kept is then cut short by its column and cannot be read again.
+ini_set('serialize_precision', '-1');
+ini_set('precision', '14');
 require_once dirname(__DIR__) . '/lib/basic_error_handler.php';       // first, so a broken file in the engine still gets a page
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/helpers.php';

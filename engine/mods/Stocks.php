@@ -9,21 +9,17 @@ declare(strict_types=1);
  * Players' trades do not move prices, so nobody can push a price around with a second account, and nothing about a price
  * gives away the next one: see the head of SharesModel.php, and tools/dev/shares_sim.php, which tries.
  *
- * MONEY. Holding is worth MCC_SHARE_GAIN a day, a tenth of a percent, most of it as dividends, and each trade costs 1.5%. A
- * player can hold only so many shares of a company, which rises with their level: about $430,000 worth of the whole board
- * for each level at the first prices, so $430 a day for each level at the very most.
+ * MONEY. Holding is worth MCC_SHARE_GAIN a day, a tenth of a percent, most of it as dividends, and each trade costs 1.5%.
+ * There is no limit on what a player may hold: it is their money, and it grows by that tenth of a percent like anybody's.
+ * What counts as a big holding (share_big() in Shares.php) goes by level.
  */
 const MCC_STOCK_TICK = 900;                 // seconds between price moves
 const MCC_STOCK_FEE_PERMILLE = 15;          // 1.5% of every trade, each way; it leaves the game
-const MCC_STOCK_SHARES_PER_LEVEL = 50;      // most shares of one company a player may hold, per level
+const MCC_STOCK_DEAL = 2000000000;          // most shares in one deal or one order: what the order book has room to write down
+const MCC_STOCK_PURSE = 2147483647;         // what a money column holds: more would be cut off, and lost
 const MCC_STOCK_CATCHUP = 672;              // if nobody has been on for a while, replay at most this many ticks (a week)
 const MCC_STOCK_KEEP = 7 * 86400;           // price history kept move by move; the days after that (v4_share_days)...
 const MCC_STOCK_KEEP_DAYS = 400;            // ...for this many
-
-function stock_cap(int $level): int
-{
-    return MCC_STOCK_SHARES_PER_LEVEL * max(1, $level);
-}
 
 function stock_fee(int $amount): int
 {
@@ -138,7 +134,7 @@ function stocks_history(int $hours = 24): array
 function stock_buy(int $userid, int $stock_id, int $shares, int $level, string $purse = 'money'): array|string
 {
     global $db;
-    if ($shares < 1) {
+    if ($shares < 1 || $shares > MCC_STOCK_DEAL) {
         return 'Say how many shares.';
     }
     $out = 'That could not be bought.';
@@ -151,12 +147,8 @@ function stock_buy(int $userid, int $stock_id, int $shares, int $level, string $
         $cost = (int)$s['price'] * $shares;
         $fee = stock_fee($cost);
         $db->run('INSERT IGNORE INTO `v3_stock_holdings` (`userid`, `stock`, `shares`, `cost`) VALUES (?, ?, 0, 0)', [$userid, $stock_id]);
-        // the cap is part of the statement, so buying from several places at once cannot go past it
-        if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` + ?, `cost` = `cost` + ?, `big_since` = IF(`big_since` = 0 AND `shares` >= ?, ?, `big_since`) WHERE `userid` = ? AND `stock` = ? AND `shares` + ? <= ?',
-                [$shares, $cost, share_big($level), time(), $userid, $stock_id, $shares, stock_cap($level)]) !== 1) {
-            $out = 'At your level you can hold ' . number_format(stock_cap($level)) . " shares of {$s['symbol']}.";
-            return false;
-        }
+        $db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` + ?, `cost` = `cost` + ?, `big_since` = IF(`big_since` = 0 AND `shares` >= ?, ?, `big_since`) WHERE `userid` = ? AND `stock` = ?',
+            [$shares, $cost, share_big($level), time(), $userid, $stock_id]);
         if (!wallet_take($userid, $purse, $cost + $fee)) {
             $out = 'You need ' . money_formatter($cost + $fee) . ($purse === 'money' ? ' in your pocket' : ' in the bank') . ' (the shares plus the fee).';
             return false;
@@ -185,6 +177,10 @@ function stock_sell(int $userid, int $stock_id, int $shares): array|string
         $part = (int)round((int)$h['cost'] * $shares / (int)$h['shares']);      // what those shares cost to buy
         $value = (int)$s['price'] * $shares;
         $fee = stock_fee($value);
+        if ((int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0) + $value - $fee > MCC_STOCK_PURSE) {
+            $out = 'That is more than your pocket holds: ' . money_formatter(MCC_STOCK_PURSE) . ' is the most. Sell fewer, or put some money away first.';
+            return false;
+        }
         $big = share_big((int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1));
         if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` - ?, `cost` = `cost` - ?, `made` = `made` + ?, `big_since` = IF(`shares` >= ?, `big_since`, 0) WHERE `userid` = ? AND `stock` = ? AND `shares` >= ?',
                 [$shares, $part, $value - $fee - $part, $big, $userid, $stock_id, $shares]) !== 1) {

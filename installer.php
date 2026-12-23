@@ -28,6 +28,7 @@ chdir(__DIR__);
 if (!defined('MONO_ON')) {
     define('MONO_ON', 1);
 }
+ini_set('serialize_precision', '-1');             // as engine/boot.php does, and for the same reason
 require_once __DIR__ . '/lib/plain_page.php';
 require_once __DIR__ . '/lib/installer_error_handler.php';
 require_once __DIR__ . '/installer_head.php';
