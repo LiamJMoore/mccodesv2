@@ -9,17 +9,17 @@ declare(strict_types=1);
  */
 /** shelf => [what it says on the brass plate, the counters on it, ribbon (edge, middle)] */
 const MCC_MEDAL_SHELVES = [
-    'crime' => ['Crime', ['crimes', 'capers', 'crime_money', 'encounters', 'cons'], ['#6E1F24', '#D9CDB0']],
+    'crime' => ['Crime', ['crimes', 'capers', 'crime_money', 'encounters', 'sittings', 'cons'], ['#6E1F24', '#D9CDB0']],
     'jobs' => ['Heists', ['heists', 'heist_money', 'jobs_beaten', 'jobs_drawn'], ['#22252B', '#E3B53A']],
     'fists' => ['Fighting', ['fights_won', 'bounties'], ['#8C2B26', '#17171A']],
     'wanted' => ['The hunt', ['bosses', 'boss_damage', 'hunts'], ['#D9CDB0', '#A3322C']],
     'gym' => ['The gym', ['gym'], ['#1F5B47', '#D9CDB0']],
     'rank' => ['Standing', ['level', 'story'], ['#3B2E6B', '#E3B53A']],
-    'roads' => ['The road', ['landmarks', 'travel', 'runs', 'run_profit', 'chases'], ['#1F5B6B', '#E9D9A8']],
+    'roads' => ['The road', ['landmarks', 'travel', 'runs', 'run_profit', 'roads', 'chases'], ['#1F5B6B', '#E9D9A8']],
     'habit' => ['Turning up', ['streak', 'missions'], ['#23486B', '#C9D6DE']],
     'motors' => ['Motors', ['cars_stolen', 'races_won'], ['#17171A', '#F1EDE2']],
     'trade' => ['Trade', ['trade_profit', 'barrels', 'errands', 'shop_buy'], ['#6B4A1F', '#E9D9A8']],
-    'head' => ['Brains', ['courses', 'cases', 'crafted', 'relics', 'votes_cast'], ['#27555C', '#E0A070']],
+    'head' => ['Brains', ['courses', 'lessons', 'cases', 'crafted', 'relics', 'votes_cast'], ['#27555C', '#E0A070']],
     'sky' => ['Weather', ['forecasts', 'wonders'], ['#4A6B82', '#E6E2D6']],
     'friends' => ['Friends in need', ['phone_jobs', 'nights', 'sprung'], ['#7A3B5C', '#E9D9A8']],
     'firms' => ['Business', ['firms', 'shifts', 'contracts', 'firm_tens', 'wells'], ['#2E4A2B', '#D9CDB0']],
@@ -31,7 +31,8 @@ const MCC_MEDAL_ICONS = ['crimes' => 'mask', 'crime_money' => 'bank', 'heists' =
     'courses' => 'cap', 'cases' => 'eye', 'crafted' => 'hammer', 'relics' => 'pick', 'votes_cast' => 'hall', 'landmarks' => 'map',
     'capers' => 'check', 'encounters' => 'eye', 'cons' => 'chat', 'jobs_beaten' => 'key', 'jobs_drawn' => 'list', 'hunts' => 'ticket', 'travel' => 'plane', 'runs' => 'cart', 'run_profit' => 'chart', 'chases' => 'car',
     'forecasts' => 'compass', 'wonders' => 'storm', 'phone_jobs' => 'phone', 'nights' => 'shield', 'sprung' => 'lock', 'firms' => 'briefcase', 'shifts' => 'clock', 'contracts' => 'check', 'firm_tens' => 'trophy', 'wells' => 'barrel',
-    'pots' => 'cards', 'tourneys' => 'trophy', 'horses_won' => 'flag', 'bouts' => 'bell', 'club_nights' => 'moon', 'prowls' => 'moon', 'unmasked' => 'user', 'secrets' => 'lamp'];
+    'pots' => 'cards', 'tourneys' => 'trophy', 'horses_won' => 'flag', 'bouts' => 'bell', 'club_nights' => 'moon', 'prowls' => 'moon', 'unmasked' => 'user', 'secrets' => 'lamp',
+    'roads' => 'crate', 'sittings' => 'cards', 'lessons' => 'book', 'insides' => 'briefcase', 'inside_jobs' => 'vault'];
 /** metal => [its name, face, edge, the mark struck in it] */
 const MCC_MEDAL_METALS = [['Bronze', '#B5753F', '#7C4A22', '#3A1F0B'], ['Silver', '#B9BEC4', '#7C828A', '#2B2F35'], ['Gold', '#E3B53A', '#A67A17', '#3B2904'], ['Black', '#2B2B31', '#E3B53A', '#F2CF6B']];
 

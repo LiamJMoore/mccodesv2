@@ -125,10 +125,20 @@ const MCC_ACHIEVEMENTS = [
     'unmasked_1' => ['name' => 'Never Forgets a Face', 'stat' => 'unmasked', 'target' => 1, 'money' => 2000, 'crystals' => 0, 'page' => 'nightwork.php', 'merit' => false],
     'unmasked_10' => ['name' => 'Everybody Has a Name', 'stat' => 'unmasked', 'target' => 10, 'money' => 10000, 'crystals' => 0, 'page' => 'nightwork.php', 'merit' => false],
     'secrets_3' => ['name' => 'What Was That', 'stat' => 'secrets', 'target' => 3, 'money' => 500, 'crystals' => 0, 'page' => 'secrets.php', 'merit' => false, 'hidden' => true],
+    'roads_5' => ['name' => 'Before It Got Light', 'stat' => 'roads', 'target' => 5, 'money' => 1500, 'crystals' => 0, 'page' => 'convoy.php', 'merit' => false],
+    'roads_60' => ['name' => 'Every Milestone by Name', 'stat' => 'roads', 'target' => 60, 'money' => 10000, 'crystals' => 0, 'page' => 'convoy.php', 'merit' => false],
+    'sittings_5' => ['name' => 'Who Did You Say You Were', 'stat' => 'sittings', 'target' => 5, 'money' => 500, 'crystals' => 0, 'page' => 'con.php', 'merit' => false],
+    'sittings_100' => ['name' => 'A Face for Every Occasion', 'stat' => 'sittings', 'target' => 100, 'money' => 6000, 'crystals' => 0, 'page' => 'con.php', 'merit' => false],
+    'lessons_10' => ['name' => 'Sat at the Front', 'stat' => 'lessons', 'target' => 10, 'money' => 500, 'crystals' => 0, 'page' => 'education.php', 'merit' => false],
+    'lessons_150' => ['name' => 'They Kept Your Desk', 'stat' => 'lessons', 'target' => 150, 'money' => 6000, 'crystals' => 0, 'page' => 'education.php', 'merit' => false],
+    'insides_10' => ['name' => 'Perks of the Job', 'stat' => 'insides', 'target' => 10, 'money' => 500, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
+    'insides_100' => ['name' => 'Nobody Counts the Spoons', 'stat' => 'insides', 'target' => 100, 'money' => 6000, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
+    'inside_jobs_1' => ['name' => 'It Was Like That When I Came In', 'stat' => 'inside_jobs', 'target' => 1, 'money' => 1500, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
+    'inside_jobs_10' => ['name' => 'Employee of the Month', 'stat' => 'inside_jobs', 'target' => 10, 'money' => 10000, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
     'secrets_60' => ['name' => 'Pays Attention', 'stat' => 'secrets', 'target' => 60, 'money' => 7500, 'crystals' => 0, 'page' => 'secrets.php', 'merit' => false, 'hidden' => true],
 ];
 /** Counters nobody else is shown: their medals are left off what others see, and off a profile. The owner sees everything. */
-const MCC_QUIET_COUNTERS = ['prowls', 'unmasked', 'secrets'];
+const MCC_QUIET_COUNTERS = ['prowls', 'unmasked', 'secrets', 'insides', 'inside_jobs'];
 
 /** "Commit 100 successful crimes" and so on: what an achievement asks for, in words. */
 function achievement_goal(array $a): string
@@ -185,6 +195,11 @@ function achievement_goal(array $a): string
         'contracts' => "Settle {$n} contracts with other companies",
         'firm_tens' => $a['target'] === 1 ? 'Have a company stand at ten for a week' : "Have a company stand at ten for {$n} weeks",
         'wells' => 'Strike oil',
+        'roads' => "Bring in {$n} loads by the night roads",
+        'sittings' => "Keep {$n} appointments as somebody else",
+        'lessons' => "Go to {$n} lessons at the school",
+        'insides' => "Put {$n} things from work to use",
+        'inside_jobs' => $a['target'] === 1 ? 'Walk away from an inside job' : "Walk away from {$n} inside jobs",
         'prowls' => "Do {$n} houses with nobody woken",
         'unmasked' => $a['target'] === 1 ? 'Unmask a working name' : "Unmask {$n} working names",
         'secrets' => "Find {$n} things nobody mentioned",

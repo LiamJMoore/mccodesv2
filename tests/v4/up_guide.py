@@ -17,7 +17,7 @@ from gamelib import Server, Session, sql  # noqa: E402
 
 HIDDEN = {"saga.php", "secrets.php"}              # found by looking: the guide says nothing of them, and the button on them is the plain one
 UNCOUNTED = {"daily", "chat"}                     # the streak has the medals for daily rewards; chat is never counted
-MOST_MONEY = 260000                               # all the new medals together, over a whole life in the game
+MOST_MONEY = 305000                               # all the new medals together, over a whole life in the game
 failed = 0
 
 
@@ -117,7 +117,7 @@ def the_medals():
     plain = [k for k, g in m["goals"].items() if g.startswith(m["labels"][m["all"][k]["stat"]] + ":")]
     check(plain == [] and all(m["drawn"].values()) and not m["icons"] and len(set(a["name"] for a in m["all"].values())) == len(m["all"]), "each says what it asks, has a shelf and a picture that exists, and a name of its own", (plain, [k for k, v in m["drawn"].items() if not v], m["icons"]))
     new = {k: a for k, a in m["all"].items() if a.get("merit") is False}
-    check(len(new) == 47 and len(m["merit"]) == len(m["all"]) - 47 == 66 and all(a["crystals"] == 0 for a in new.values()) and sum(a["money"] for a in new.values()) <= MOST_MONEY,
+    check(len(new) == 57 and len(m["merit"]) == len(m["all"]) - 57 == 66 and all(a["crystals"] == 0 for a in new.values()) and sum(a["money"] for a in new.values()) <= MOST_MONEY,
           "the new ones pay a little money, no gold and no merit, and merits are as many as they were", sum(a["money"] for a in new.values()))
     past = {k: (st, int(n)) for k, st, n in re.findall(r"`userid`, '(\w+)', UNIX.*?`stat` = '(\w+)' AND `p`\.`amount` >= (\d+)", "\n".join(m["steps"]))}
     check(past == {k: (a["stat"], a["target"]) for k, a in new.items()}, "what is given for the past is what the medals ask for", set(past) ^ set(new))

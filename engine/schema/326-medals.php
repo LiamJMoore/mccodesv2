@@ -52,6 +52,16 @@ $medals = [
     'unmasked_10' => ['unmasked', 10],
     'secrets_3' => ['secrets', 3],
     'secrets_60' => ['secrets', 60],
+    'roads_5' => ['roads', 5],
+    'roads_60' => ['roads', 60],
+    'sittings_5' => ['sittings', 5],
+    'sittings_100' => ['sittings', 100],
+    'lessons_10' => ['lessons', 10],
+    'lessons_150' => ['lessons', 150],
+    'insides_10' => ['insides', 10],
+    'insides_100' => ['insides', 100],
+    'inside_jobs_1' => ['inside_jobs', 1],
+    'inside_jobs_10' => ['inside_jobs', 10],
 ];
 $note = "Medals are given for everything now, and what you had already done counts. Yours are on the wall, with a little money waiting. Fame counts all of it too, so places on that board have moved. <a href=\\'achievements.php\\'>See your medals</a>";
 $out = ['ALTER TABLE `v3_achievements` ADD COLUMN `past` TINYINT NOT NULL DEFAULT 0', 'ALTER TABLE `v3_achievements` ADD KEY `by_ach` (`ach`)'];
