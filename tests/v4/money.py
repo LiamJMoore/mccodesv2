@@ -120,12 +120,12 @@ def stocks(s):
     cost = int(price) * 10
     fee = -(-cost * 15 // 1000)
     check("Bought 10" in text and money() == before - cost - fee, "ten shares cost ten prices and the fee", (text, before - money()))
-    check("Golden Pawn Holdings" in body and "10 of 500" in body, "the page stays on the company that was traded")
-    for bad in ("-501", "0", "501", "9999999999999"):
+    check("Golden Pawn Holdings" in body and "<dt>You hold</dt><dd>10</dd>" in body, "the page stays on the company that was traded")
+    for bad in ("-501", "0", "9999999", "2000000001", "9999999999999"):
         act(s, "/stocks.php", do="buy", stock=sid, shares=bad)
     act(s, "/stocks.php", do="sell", stock=sid, shares="11")
     act(s, "/stocks.php", do="buy", stock="99999", shares="1")
-    check(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "10" and money() == before - cost - fee, "no negative lots, nothing past the cap, nothing sold that is not held")
+    check(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "10" and money() == before - cost - fee, "no negative lots, nothing that cannot be paid for, nothing sold that is not held")
     code, _, body = s.get("/stocks.php?s=99999&d=55")
     check(code == 200 and "class='company'" in body, "a company or range that does not exist shows one that does")
     said_twice = php("""require "engine/mods/Stocks.php"; require "engine/mods/StockFloor.php"; $s = ["symbol" => "NEON", "swing" => 45]; mt_srand(3); $p = []; $x = 850; $t0 = 1700000000 - 1700000000 % 900;
