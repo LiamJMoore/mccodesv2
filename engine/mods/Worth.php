@@ -32,7 +32,7 @@ const MCC_WORTH_PARTS = [
     'home' => ['Houses, at the agent\'s price', 'deeds.php', 'property'], 'safe' => ['Vault at home', 'house.php', 'property'], 'loft' => ['What the loft would fetch', 'loft.php', 'property'], 'rent' => ['Rent paid ahead', 'deeds.php', 'property'], 'isle' => ['Island vault', 'island.php', 'property'],
     'firms' => ['Companies, if closed today', 'business.php', 'firms'], 'offers' => ['Offers for a company', 'firms.php', 'firms'], 'club' => ['The club\'s till', 'club.php', 'firms'],
     'cars' => ['Cars, at the fence\'s price', 'motors.php', 'cars'], 'ride' => ['What you travel in', 'vehicles.php', 'cars'],
-    'cargo' => ['Trade goods, at cost', 'trade.php', 'goods'], 'store' => ['Island warehouse, at cost', 'island.php', 'goods'], 'bids' => ['Bids you lead with', 'auction.php', 'goods'],
+    'cargo' => ['Trade goods, at cost', 'trade.php', 'goods'], 'store' => ['Island warehouse, at cost', 'island.php', 'goods'], 'bids' => ['Bids you lead with', 'auction.php', 'goods'], 'wants' => ['Set aside for what you want to buy', 'itemmarket.php?see=wanted', 'goods'],
     'loan' => ['The loan shark', 'loanshark.php', 'owed'], 'debt' => ['Your gang\'s loan', 'yourgang.php', 'owed'], 'mortgage' => ['Mortgages', 'deeds.php', 'owed'],
 ];
 /** The shelf the parts stand on: [name, colour]. The colours follow the kind, always in this order. */
@@ -52,6 +52,7 @@ const MCC_WORTH_PLACES = [
     'cars' => ['Cars and races', ['motors.php', 'vehicles.php'], ['cars', 'ride']],
     'joint' => ['Marriage', ['marriage.php'], ['joint']],
     'auction' => ['Auction house', ['auction.php'], ['bids']],
+    'wants' => ['Buying orders', ['want'], ['wants']],
     'loans' => ['Interest on loans', ['loanshark.php', 'loan'], ['loan', 'debt']],
 ];
 
@@ -99,10 +100,11 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'offers', SUM(CAST(`amount` AS SIGNED)), '' FROM `v4_firm_offers` WHERE `buyer` = ? AND `state` = 'open'
         UNION ALL SELECT 'club', CAST(`till` AS SIGNED), `name` FROM `v4_clubs` WHERE `userid` = ?
         UNION ALL SELECT 'bids', SUM(`bid`), '' FROM `v3_auctions` WHERE `status` = 'open' AND `bidder` = ?
+        UNION ALL SELECT 'wants', SUM(`left_n` * `price`), '' FROM `v4_wants` WHERE `userid` = ? AND `state` = 'open'
         UNION ALL SELECT 'joint', `j`.`balance`, '' FROM `v3_spouses` AS `m` INNER JOIN `v3_joint` AS `j` ON `j`.`a` = LEAST(`m`.`userid`, `m`.`spouse`) AND `j`.`b` = GREATEST(`m`.`userid`, `m`.`spouse`) WHERE `m`.`userid` = ?
         UNION ALL SELECT 'loan', `principal`, CONCAT(`repaid`, '|', `taken`) FROM `v3_loans` WHERE `userid` = ?
         UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'",
-        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 13, $id)]);
+        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 14, $id)]);
     foreach ($rows as $r) {
         $n = (int)$r['n'];
         $t = explode('|', (string)$r['t'], 5);

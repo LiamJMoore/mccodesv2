@@ -1,3 +1,5 @@
+@charset "ISO-8859-1";
+@import url(parts-sold.css);
 /* inventory.php: you, with your kit on, in a back room with one lamp and a board with hooks (engine/mods/Kit.php). Then the bag. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .kit{display:grid;grid-template-columns:minmax(0,37%) minmax(0,1fr);grid-template-rows:auto auto;margin:0 0 14px;border-radius:var(--r);background:#1C1917 left bottom/auto 100% no-repeat;overflow:hidden}
@@ -100,3 +102,4 @@
   .kinds{gap:0 16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px 6px;padding:0 14px}.kinds a{flex:none;margin:0}.chg small:not(.lands){display:none}.bagfind select{max-width:128px}
   .picking .several{bottom:calc(62px + env(safe-area-inset-bottom));padding:10px 12px}.several p span{display:none}.several p{flex-basis:100%}.several label{flex:1 1 40%}
 }
+.sheet-know{display:flex;flex-wrap:wrap;gap:0 40px;margin:0 0 6px}.sheet-know>*{flex:1 1 280px}

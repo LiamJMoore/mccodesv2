@@ -1,3 +1,5 @@
+@charset "ISO-8859-1";
+@import url(parts-sold.css);
 /* iteminfo.php: one thing, on a stand under a lamp, and everything known about it */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .thing{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0 32px;align-items:center;margin:0 0 26px;border-radius:var(--r);background:#1A1715;overflow:hidden}
@@ -30,3 +32,9 @@
   .stand::before{clip-path:polygon(45% 0,55% 0,80% 100%,20% 100%)}.stand::after{left:24%;right:24%}
   .halves{grid-template-columns:minmax(0,1fr)}.prices div{grid-template-columns:112px minmax(0,1fr)}
 }
+/* what it goes for: a tape along the wall of the sale room, and the two things to do about it */
+.going{display:grid;grid-template-columns:minmax(0,1fr) 270px;margin:0 0 26px;border-radius:var(--r);background:#1A1715;overflow:hidden}
+.tape{padding:20px 24px 14px}.page .tape p{max-width:none;margin:0;color:var(--mute);font-size:14.5px}.page .tape .fig{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px;font-size:17px}.fig b{font:900 46px/1 var(--disp);color:var(--ink)}
+.page .tape .ends{display:flex;justify-content:space-between;gap:10px;margin:6px 0 12px;padding-top:5px;border-top:1px solid #3A3128;font-size:13.5px}.ends span:nth-child(2){color:var(--ink);font-weight:600}
+.ways{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 24px;background:#241F1A}.page .ways p{margin:0}.page .ways .offer{padding:0 0 14px}.ways .offer{flex-direction:column;align-items:stretch;gap:6px;border-bottom:1px solid #3F362C}.ways .offer>span,.ways .offer small{flex:none}
+@media (max-width:760px){.going{grid-template-columns:minmax(0,1fr)}.tape{padding:16px 16px 12px}.trail.tall{height:116px}.fig b{font-size:40px}.ways{padding:16px}}

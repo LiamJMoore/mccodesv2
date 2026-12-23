@@ -56,12 +56,13 @@ if ($owner > 0) {
     $cash = my_money((int)$userid)['money'];
     echo "<div class='stand" . ($stock ? '' : ' empty') . "'>" . stall_awning($owner) . "<div class='sign'><b>" . e($s['name']) . '</b></div>';
     if ($stock) {
+        $usual = sold_usual(array_column($stock, 'itmid'));
         echo "<ul class='shelf'>";
         foreach ($stock as $k) {
             $price = (int)$k['price'];
             $many = (int)$k['qty'];
             $can = min($many, intdiv(max(0, $cash), max(1, $price)));
-            echo '<li>' . item_art($k, 88) . "<span class='ticket'>" . money_formatter($price) . "</span><b><a href='iteminfo.php?ID={$k['item']}'>" . e($k['itmname']) . "</a></b><small>{$many} left<br />" . stall_compare($price, (int)$k['itmbuyprice']) . '</small>'
+            echo '<li>' . item_art($k, 88) . "<span class='ticket'>" . money_formatter($price) . "</span><b><a href='iteminfo.php?ID={$k['item']}'>" . e($k['itmname']) . "</a></b><small>{$many} left<br />" . stall_compare($price, (int)$k['itmbuyprice']) . (($vs = sold_small($usual[(int)$k['itmid']])) !== '' ? "<br />{$vs}" : '') . '</small>'
                 . ($own ? play_form('stall.php?mine', 'stall', "<button class='ghost'>Take off</button>", ['do' => 'remove', 'line' => (int)$k['id']], '', $token)
                     : play_form("stall.php?u={$owner}", 'stall', "<input type='text' inputmode='numeric' name='qty' value='1' size='3' aria-label='How many' /><button" . ($can < 1 ? ' disabled' : '') . '>Buy</button>', ['do' => 'buy', 'line' => (int)$k['id'], 'price' => $price], 'buy', $token)) . '</li>';
         }
@@ -89,9 +90,9 @@ if ($owner > 0) {
     exit;
 }
 
-// the street
+// the street. The box asks the whole city (itemmarket.php); ?find is for addresses people have kept, and asks the stalls alone
 $find = in_str('find', 60, '', $_GET);
-echo "<form class='ask' action='stall.php' method='get'><label for='find'>Looking for something?</label><div class='row'><input type='text' id='find' name='find' maxlength='60' value='" . e($find) . "' /><button class='ghost'>Ask around</button></div></form>";
+echo "<form class='ask' action='itemmarket.php' method='get'><label for='find'>Looking for something?</label><div class='row'><input type='text' id='find' name='q' maxlength='60' value='" . e($find) . "' /><button class='ghost'>Ask around</button></div></form>";
 if ($find !== '') {
     $hits = stall_find($find);
     if (!$hits) {

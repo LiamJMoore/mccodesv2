@@ -10,13 +10,13 @@ declare(strict_types=1);
 
 /** Listings shown on one page of the item market. */
 const MCC_MARKET_PAGE = 40;
-/** How the item market can be sorted: name in the address => [words, order]. Only these reach the SQL. */
+/** How the item market can be sorted: name in the address => [words, order]. Only these reach the SQL. The columns are market_everywhere()'s (WantView.php). */
 const MCC_MARKET_SORTS = [
-    'item' => ['Item', 'i.`itmname` ASC, im.`imCURRENCY` ASC, im.`imPRICE` ASC'],
-    'price' => ['Price, low first', 'im.`imCURRENCY` ASC, im.`imPRICE` ASC'],
-    'dear' => ['Price, high first', 'im.`imCURRENCY` ASC, im.`imPRICE` DESC'],
+    'item' => ['Item', 'i.`itmname` ASC, im.`imCUR` ASC, im.`imPRICE` ASC'],
+    'price' => ['Price, low first', 'im.`imCUR` ASC, im.`imPRICE` ASC'],
+    'dear' => ['Price, high first', 'im.`imCUR` ASC, im.`imPRICE` DESC'],
     'seller' => ['Seller', 'u.`username` ASC, i.`itmname` ASC'],
-    'new' => ['Newest', 'im.`imID` DESC'],
+    'new' => ['Newest listings', 'im.`at` = \'m\' DESC, im.`imID` DESC'],
 ];
 
 /** A price in the currency it is asked in. */
@@ -102,6 +102,9 @@ function market_buy(int $buyer, int $listing, int $qty, ?string $gift_to = null)
         }
         trade_log('imbuylogs', [$r['imITEM'], $seller, $buyer, $cost, $r['imID'], 0, time(), "{$ir['username']} bought {$r['itmname']} x{$qty} from the item market for " . market_price($cost, $r['imCURRENCY']) . " from user ID {$seller}"
             . ($gift_to !== null ? " as a gift for {$to['username']} [{$receiver}]" : '')]);
+        if ($r['imCURRENCY'] === 'money') {
+            sold_note((int)$r['imITEM'], $seller, $buyer, $qty, (int)$r['imPRICE']);
+        }
         return true;
     })) {
         return play_outcome('info', 'No deal', 'Either you do not have the funds to buy this, or the listing has just changed. Nothing was taken.');

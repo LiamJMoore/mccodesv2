@@ -48,6 +48,13 @@ if (($i['weapon'] > 0 || $i['armor'] > 0) && !$worn)
     echo '</ul><p>A plain hit between you and somebody exactly like you.</p></section>';
 }
 
+// what people really pay for it, and who wants one now
+$usual = sold_of($id);
+$offer = want_offer($id, $userid, 'See the order');
+echo "<section class='going'><div class='tape'>" . ($usual['each'] > 0 ? '<p class="fig"><b>' . money_formatter($usual['each']) . '</b><span>is what one usually sells for</span></p>' . sold_line($usual, true) . "<p class='ends'><span>Four weeks ago</span><span>" . (sold_moved($usual) ?: 'How many sold, day by day') . '</span><span>Today</span></p><p>' . number_format($usual['n']) . ' sold between people in that time' . ($usual['low'] < $usual['high'] ? ', most from ' . money_formatter($usual['low']) . ' to ' . money_formatter($usual['high']) : '') . '. One odd price does not move it.</p>'
+    : ($usual['sales'] > 0 ? '<p class="fig"><b>' . money_formatter($usual['last']) . '</b><span>is what the last one sold for</span></p><p>Too few have changed hands in four weeks to call any price the usual one.</p>' : '<p class="fig"><span>Nobody has sold one to anybody in four weeks.</span></p>'))
+    . "</div><div class='ways'>" . ($offer !== '' ? $offer : "<p>Nobody has an order up for one.</p>") . "<a class='btn' href='itemmarket.php?see=wanted&amp;item={$id}'>Say what you would pay</a></div></section>";
+
 // what it is worth
 $sell = market_sell_price($i, $here);
 $best = [$sell, $here];
