@@ -38,8 +38,9 @@ function chronicle_find(string $what, callable $find): void
     }
     $f = $find();
     if ($f !== null) {
-        chronicle_add('first', $f[0], ['what' => $what] + ($f[2] ?? []), $f[1]);
-        $GLOBALS['mcc_firsts_taken'][] = $what;
+        if (chronicle_add('first', $f[0], ['what' => $what] + ($f[2] ?? []), $f[1])) {
+            $GLOBALS['mcc_firsts_taken'][] = $what;             // if not, it was somebody the book does not count, and the next one to do it is the first
+        }
     }
 }
 
@@ -63,7 +64,7 @@ function chronicle_gather(?int $now = null): void
     $votes = fn (int $n): string => number_format($n) . ($n === 1 ? ' vote' : ' votes');
     $a = fn (string $thing): string => (preg_match('/^[aeiou]/i', $thing) ? 'an ' : 'a ') . strtolower($thing);
     chronicle_firsts_taken(true);
-    $mine = "`u`.`user_level` > 0";                                // people, not residents
+    $mine = '`u`.`user_level` > 0' . staff_off_boards('u');         // people, not residents
 
     chronicle_source('opened', $now, function (int $since) use ($db, $now): ?int {
         [$who, $at] = chronicle_opened();
@@ -123,7 +124,7 @@ function chronicle_gather(?int $now = null): void
             $facts = ['city' => (int)$t['city'], 'votes' => $votes((int)$t['votes'])];
             chronicle_find('don', fn (): array => [(int)$t['userid'], $t['at'], $facts]);
             chronicle_add($terms > 1 ? 'donagain' : 'don', (int)$t['userid'], $facts + ['week' => $t['week'], 'terms' => $terms], $t['at']);
-            chronicle_best('votes', (int)$t['votes'], (int)$t['userid'], $facts, $t['at']);
+            (int)$t['votes'] < 5 || chronicle_best('votes', (int)$t['votes'], (int)$t['userid'], $facts, $t['at']);
             if ((int)$t['ousted'] > 0) {
                 chronicle_add('ousted', (int)$t['userid'], ['city' => (int)$t['city'], 'week' => $t['week']], (int)$t['ousted']);
             }
@@ -181,7 +182,7 @@ function chronicle_gather(?int $now = null): void
             if ($led > 0) {
                 chronicle_find('crisis', fn (): array => [$led, (int)$c['closed_at'], ['name' => $book['name']]]);
             }
-            chronicle_best('crisis', $people, 0, ['name' => $book['name']], (int)$c['closed_at']);
+            $people < 5 || chronicle_best('crisis', $people, 0, ['name' => $book['name']], (int)$c['closed_at']);
         }
         return chronicle_cut($list, 'closed_at');
     });
@@ -234,9 +235,9 @@ function chronicle_gather(?int $now = null): void
     chronicle_source('heists', $now, function (int $since) use ($db): ?int {
         $list = $db->all("SELECT `h`.`id`, `h`.`job`, `h`.`leader`, `h`.`take`, `h`.`ended`, (SELECT COUNT(*) FROM `v4_heist_crew` WHERE `heist` = `h`.`id` AND `userid` > 0) AS `n` FROM `v4_heists` AS `h` WHERE `h`.`state` = 'won' AND `h`.`touched` > ? AND `h`.`ended` > ? ORDER BY `h`.`ended`, `h`.`id` LIMIT " . MCC_HISTORY_READ, [$since, $since]);
         foreach ($list as $j) {
-            $name = MCC_HEIST_JOBS[$j['job']]['name'] ?? 'last';
+            $name = MCC_HEIST_JOBS[$j['job']]['name'] ?? 'one last place';
             chronicle_add('heist', (int)$j['leader'], ['id' => (int)$j['id'], 'job' => $name, 'total' => (int)$j['take'], 'with' => chronicle_with((int)$j['n'] - 1)], (int)$j['ended']);
-            chronicle_best('job', (int)$j['take'], (int)$j['leader'], ['place' => "the {$name} job"], (int)$j['ended']);
+            chronicle_best('job', (int)$j['take'], (int)$j['leader'], ['place' => $name], (int)$j['ended']);
         }
         return chronicle_cut($list, 'ended');
     });
@@ -270,9 +271,9 @@ function chronicle_gather(?int $now = null): void
     });
 
     chronicle_source('works', $now, function (int $since) use ($db): ?int {
-        foreach ($db->all('SELECT `id`, `name`, `city`, `founder`, `opened` FROM `v4_works` WHERE `opened` > ? ORDER BY `opened` LIMIT 100', [$since]) as $w) {
-            $facts = ['id' => (int)$w['id'], 'name' => 'the ' . $w['name'], 'city' => (int)$w['city']];
-            chronicle_find('work', fn (): array => [(int)$w['founder'], (int)$w['opened'], ['name' => 'The ' . $w['name']] + $facts]);
+        foreach ($db->all('SELECT `id`, `kind`, `name`, `city`, `founder`, `opened` FROM `v4_works` WHERE `opened` > ? ORDER BY `opened` LIMIT 100', [$since]) as $w) {
+            $facts = ['id' => (int)$w['id'], 'name' => 'The ' . $w['name'] . ' ' . (MCC_WORKS[$w['kind']]['name'] ?? ''), 'city' => (int)$w['city']];
+            chronicle_find('work', fn (): array => [(int)$w['founder'], (int)$w['opened'], $facts]);
             chronicle_add('work', (int)$w['founder'], $facts, (int)$w['opened']);
         }
         return null;
@@ -287,8 +288,8 @@ function chronicle_gather(?int $now = null): void
 
     // ---- the firsts that are found by looking
     backstage(function () use ($db, $now, $mine, $a): void {
-        chronicle_find('gang', function () use ($db, $now): ?array {
-            $g = $db->row('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `gangs` AS `g` WHERE `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangID` LIMIT 1');
+        chronicle_find('gang', function () use ($db, $now, $mine): ?array {
+            $g = $db->row("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE {$mine} AND `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangID` LIMIT 1");
             if ($g === null) {
                 return null;
             }
