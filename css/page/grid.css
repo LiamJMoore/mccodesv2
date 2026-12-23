@@ -102,6 +102,7 @@ ul.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;padding:0;list-s
 .pick input:focus-visible+span,.sizes input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .bid{display:flex;align-items:center;gap:8px;margin:0 0 12px}.bid input{width:92px;min-height:44px}
 .ask button,details button{min-height:44px}
+.ask button+small{display:block;margin:6px 0 0}
 .clock,.quarters{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0 0 12px}
 .clock label{font-size:14.5px;color:var(--mute)}.clock select{display:block;width:100%;min-height:44px;margin-top:3px}
 .quarters{grid-template-columns:1fr}

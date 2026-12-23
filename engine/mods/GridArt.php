@@ -440,6 +440,8 @@ function grid_plant_card(array $p, array $r, array $day, int $last, callable $fo
         }
         return "<select name='{$name}'>{$o}</select>";
     };
+    $wait = in_array($p['kind'], MCC_GRID_DAILY, true) ? grid_wait($p) : 0;
+    $tell = "<button class='ghost'" . ($wait > 0 ? ' disabled' : '') . '>Set it</button><small>' . ($wait > 0 ? 'It can be told again at ' . $when($last + $wait) : 'Once a day') . '.</small>';
     switch ($p['kind']) {
         case 'solar':
             $wait = MCC_GRID_TURN - ($last - $p['turned']);
@@ -453,14 +455,14 @@ function grid_plant_card(array $p, array $r, array $day, int $last, callable $fo
         case 'peak':
             $fuel = (int)round($r['gas'] * 1.4);
             $o .= $form("<fieldset class='pick'><legend>When it runs</legend>" . $radio('mode', 'run', $p['mode'], 'When the price is right', "Its fuel costs \${$fuel} a megawatt hour today. Starting it cold costs too") . $radio('mode', 'reserve', $p['mode'], 'Stand by', "{$res} a megawatt for each hour of waiting, and extra when the frequency drops")
-                . "</fieldset><label class='bid'>Start at <span>\$</span><input type='number' name='bid' value='{$p['bid']}' min='1' max='" . MCC_GRID_TOP . "' inputmode='numeric' /> a megawatt hour</label><button class='ghost'>Set it</button>", ['do' => 'set'] + $key, 'ask');
+                . "</fieldset><label class='bid'>Start at <span>\$</span><input type='number' name='bid' value='{$p['bid']}' min='1' max='" . MCC_GRID_TOP . "' inputmode='numeric' /> a megawatt hour</label>{$tell}", ['do' => 'set'] + $key, 'ask');
             break;
         case 'batt':
             [$one, $two] = array_pad(explode(',', $p['plan']), 2, '');
             [$i1, $o1] = array_map('intval', explode('-', $one . '-0'));
             [$i2, $o2] = $two === '' ? [-1, 34] : array_map('intval', explode('-', $two));
             $o .= $form(grid_plan_art($p, $day) . "<fieldset class='pick'><legend>What it does</legend>" . $radio('mode', 'trade', $p['mode'], 'Buy and sell', 'By the clock, below') . $radio('mode', 'reserve', $p['mode'], 'Stand by', "{$res} a megawatt for each hour of waiting, and extra when the frequency drops")
-                . "</fieldset><div class='clock'><label>Fill from " . $hours('in1', $i1) . '</label><label>Empty from ' . $hours('out1', $o1) . "</label><label>Fill again from " . $hours('in2', $i2, true) . '</label><label>and empty from ' . $hours('out2', $o2) . "</label></div><button class='ghost'>Set it</button><p class='quiet'>Filling takes two and a half hours, emptying two. A second round wears it twice as fast.</p>", ['do' => 'set'] + $key, 'ask');
+                . "</fieldset><div class='clock'><label>Fill from " . $hours('in1', $i1) . '</label><label>Empty from ' . $hours('out1', $o1) . "</label><label>Fill again from " . $hours('in2', $i2, true) . '</label><label>and empty from ' . $hours('out2', $o2) . "</label></div>{$tell}<p class='quiet'>Filling takes two and a half hours, emptying two. A second round wears it twice as fast.</p>", ['do' => 'set'] + $key, 'ask');
             break;
         case 'nuke':
             $fix = $p['mode'] === 'ahead' ? 0 : grid_ahead_now($last);
@@ -482,7 +484,7 @@ function grid_plant_card(array $p, array $r, array $day, int $last, callable $fo
                 }
                 $q .= '</select></label>';
             }
-            $o .= $form("<div class='quarters'>{$q}</div><button class='ghost'>Set it</button><p class='quiet'>The prices are what each quarter averaged over the last day.</p>", ['do' => 'set'] + $key, 'ask');
+            $o .= $form("<div class='quarters'>{$q}</div>{$tell}<p class='quiet'>The prices are what each quarter averaged over the last day.</p>", ['do' => 'set'] + $key, 'ask');
     }
     if ($p['kind'] !== 'nuke') {
         $opts = '';
