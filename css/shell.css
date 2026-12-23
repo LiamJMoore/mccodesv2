@@ -22,8 +22,10 @@
 @media (max-width:900px){
   /* the header: one line of who and what, and the five bars with their names */
   .side{padding:7px 12px 8px;border-bottom:1px solid var(--line2)}
-  .player{padding:0;border:0;border-radius:0;background:none;gap:6px 10px}
-  .player-top{gap:9px;min-width:0}
+  .player{display:flex;flex-wrap:wrap;align-items:center;padding:0;border:0;border-radius:0;background:none;gap:6px 10px}
+  .player-top{flex:1 1 145px;gap:9px;min-width:0}.meters{flex:0 0 100%}
+  .wallet{flex:0 1 auto;margin-left:auto}      /* a fortune too long for the line takes the next one */
+  .who-id{display:none}
   .who{flex:1}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .who small{white-space:nowrap}
   .bell summary{width:40px;height:40px;border-color:transparent;background:none}
@@ -34,9 +36,10 @@
 
   /* the store's line shrinks to a corner of the skyline, so the page starts higher */
   .scene{margin-bottom:-74px}
-  .notices{gap:6px}
+  .notices{gap:6px;margin-bottom:6px}
   .notice{font-size:13.5px}
-  .n-donate{order:-1;display:flex;align-items:center;gap:.3em;width:auto;min-height:40px;margin:-22px 0 0 auto;padding:4px 12px}
+  .n-donate{order:-1;display:flex;align-items:center;gap:.3em;width:auto;position:relative;min-height:32px;margin:-22px 0 0 auto;padding:2px 12px}
+  .n-donate::after{content:"";position:absolute;inset:-1px 0 -7px}      /* it looks shorter than the finger's worth it takes */
   .n-donate span{display:none}
   .notice:not(.n-donate){flex:1 1 100%;background-color:#1D1D21}.notice.n-hosp{background-color:#2B1615}.notice.n-jail{background-color:#2A2010}
 
@@ -94,6 +97,7 @@
   .chase-call{gap:10px;padding:10px 12px;background:#241413}
   .chase-call .lamp{display:none}
 }
+@media (max-width:379px){.player .avatar{display:none}.player-top{flex-basis:105px}}      /* the name matters more than the face */
 
 /* ---- a street, and what there is to do in it: the streets and the chase (engine/mods/StreetsArt.php) ---- */
 .street-view{position:relative;overflow:hidden;border-radius:var(--r);background:#111}

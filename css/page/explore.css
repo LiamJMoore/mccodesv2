@@ -55,6 +55,7 @@
   .city-head{margin-bottom:8px}
   .city-pan{margin:0 -14px;border-width:1px 0;border-radius:0}
   .city{width:930px;min-width:930px}
+  .place span{max-width:96px;white-space:normal;text-wrap:balance}      /* a long name takes two lines, and stays off its neighbours */
   .districts{display:flex;gap:2px;margin:0 -14px;padding:0 8px;overflow-x:auto;scrollbar-width:none}
   .districts a{display:flex;align-items:center;min-height:42px;padding:0 13px;color:#CFCABD!important;font-weight:600;white-space:nowrap}
   .districts a.on{color:var(--acc3)!important;box-shadow:inset 0 -3px var(--acc)}
