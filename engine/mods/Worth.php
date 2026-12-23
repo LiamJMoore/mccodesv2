@@ -227,10 +227,13 @@ function worth_mark(int $userid, int $total, int $day, bool $before = false): ar
 /** The skyline's clock: the first page of the day opens the day. One question for each sign-in and day, then none. */
 function worth_clock(array $ir): string
 {
+    global $db;
     $today = date('Y-m-d');
     if (($_SESSION['mcc_books'] ?? '') !== $today) {
         $_SESSION['mcc_books'] = $today;                    // before the work, so that a fault is met once and not on every page
+        $asked = $db->num_queries;
         worth_open_day((int)$ir['userid']);
+        $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $db->num_queries - $asked;      // once a day: timed work, not this page's
     }
     return '';
 }

@@ -106,6 +106,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Gangs with room | `gangcentral.php` | | A gang pins a card to its door; players apply, walk in or put their name up |
 | Club room | `store.php` | `ClubRoom.php` | The club's panel, and a member's monthly keepsake |
 | First hour | `index.php` | | New players are signed in at once and led through eight steps; the full home page opens afterwards |
+| Cabs | `taxi.php` | `Cab*.php` | Drivers remember a player and sometimes pass on a true tip; two shifts a day |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
 | Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
 | Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |

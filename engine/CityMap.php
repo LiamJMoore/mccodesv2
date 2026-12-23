@@ -101,6 +101,7 @@ function city_places(array $ir): array
             'cardroom.php' => ['cards', 'The Card Rooms', 'Poker against other players, for real stakes.', 'casino'],
             'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
             'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
+            'taxi.php' => ['car', 'Cab Rank', 'Three cabs, and drivers who talk. Or drive a shift yourself.', 'garage'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
             'cinema.php' => ['ticket', 'The Picture House', 'The week\'s real deeds on the screen, and a vote for the best.', 'dome'],
             'landmark.php' => [$mark['icon'], $mark['name'], $mark['line'], 'dome'],
