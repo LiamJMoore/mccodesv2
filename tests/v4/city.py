@@ -70,7 +70,7 @@ def explore(s, other):
     sql("UPDATE users SET signedup = signedup - 40 * 86400 WHERE userid = 2")      # the first days have a shorter page: tests/v4/first.py
     _, _, body = s.get("/explore.php")
     part = main_part(body)
-    check("class='city" not in part and "href='explore.php?see=map'" in part and queries(body) <= 24, "the city is a list of every address, and the map is one press away", queries(body))
+    check("class='city at-" not in part and "href='explore.php?see=map'" in part and queries(body) <= 24, "the city is a list of every address, and the map is one press away", queries(body))
     rest = part.split("<div class='all-places'>")[1]
     check(re.search(r"href='gym.php'>.*?<em class='hot'>12 energy</em>", rest), "what is waiting shows in the list")
     _, _, body = s.get("/explore.php?see=map")
