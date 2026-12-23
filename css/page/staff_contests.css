@@ -8,5 +8,14 @@
 .sc summary{display:inline-flex;align-items:center;min-height:42px;cursor:pointer;color:var(--mute);font-weight:600}
 .sc-prize{display:grid;grid-template-columns:1fr .7fr 1.6fr .6fr;gap:12px;min-width:0;margin:0;padding:12px 16px 16px;border:1px solid var(--line2);border-radius:var(--r2)}
 .sc-prize legend{padding:0 6px;font-weight:600}
+.sc li.sc-band{border-top:2px solid var(--line2);grid-template-columns:1fr}
+/* the ready ones: a card index to run a finger down */
+.sc-ready{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 34px;margin:0 0 26px;padding:0;list-style:none}
+.sc-ready>li{display:flex;flex-direction:column;padding:16px 0 10px;border-top:3px solid var(--line2)}
+.sc-ready h5{margin:0;color:var(--ink);font:900 26px/1.05 var(--disp)}.sc-ready header small{color:var(--acc3);font-size:14px}.sc-ready p{margin:6px 0}
+.sc-ready ol{margin:4px 0;padding:0;list-style:none}.sc-ready ol li{padding:3px 0}.sc-ready ol b{font-weight:600}
+.sc-go{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:auto;padding-top:8px}.sc-go label{display:grid;gap:3px;flex:1 1 110px;color:var(--mute);font-size:14px}.sc-go select{width:100%;min-height:44px}.sc-go button{flex:1 1 100px;min-height:44px}
+.sc-ready>li>a,.sc-chg{display:inline-flex;align-items:center;min-height:44px}.page .sc-busy{margin-top:auto;padding-top:14px;color:var(--mute)}
+.sc-mark{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}.sf-grid h4{scroll-margin-top:90px}
 @media (max-width:640px){.sc li{grid-template-columns:62px minmax(0,1fr)}.sc li em{grid-column:2}.sc-prize{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .sf input[type=datetime-local]{padding:8px 12px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--bg);color:var(--ink);color-scheme:dark;font:15px var(--body)}

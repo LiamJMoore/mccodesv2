@@ -390,6 +390,7 @@ function yg_vault_book(array $y): void
             'op' => 'An operation' . ($who !== '' ? ", {$who}" : ''),
             'hire' => 'Hired hands',
             'take' => 'The take from an operation',
+            'prize' => 'The prize from a contest',
             default => ucfirst(e(MCC_VAULT_KINDS[$l['kind']] ?? 'something else')),
         };
         [$m, $c] = [(int)$l['money'], (int)$l['crystals']];

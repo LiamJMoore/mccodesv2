@@ -28,11 +28,14 @@ $prizes = function (array $c): string {
     foreach ($c['prizes'] as $p => $prize) {
         $out .= '<li><small>' . ucfirst(contest_place((int)$p)) . '</small><b>' . e(contest_prize($prize)) . '</b></li>';
     }
-    return $out . '</ol>';
+    return $out . '</ol>' . ['one' => '', 'band' => "<p class='quiet'>The same in every band of levels.</p>", 'gang' => "<p class='quiet'>Into the gang&rsquo;s vault. The five who score the most in a gang count for it.</p>"][$c['kind']];
 };
 $on   = array_values(array_filter($open, fn (array $c): bool => (int)$c['starts'] <= $now));
 $soon = array_values(array_filter($open, fn (array $c): bool => (int)$c['starts'] > $now));
 
+// a contest to come has its mark said in a line; one that is on has it drawn under the board
+$mark = fn (array $c): string => (int)$c['mark'] === 0 ? '' : ' ' . ucfirst(e(contest_prize($c['mark_prize']))) . ' for each of the first ' . number_format((int)$c['mark_cap']) . ' to get to ' . e(contest_score($c['stat'], (int)$c['mark'])) . '.';
+$sort = ['one' => '', 'band' => 'A board for each band of levels', 'gang' => 'Gang against gang'];
 echo '<h3>Contests</h3>';
 if (!$on) {
     echo "<p class='lede'>Nothing is running" . ($soon ? ' yet.' : '. When something is, it will be on the Wire.') . '</p>';
@@ -41,7 +44,7 @@ foreach ($on as $c) {
     $go   = MCC_CONTEST_WORDS[$c['stat']][2] ?? '';
     $go   = $go !== '' && is_file(__DIR__ . '/' . $go) ? $go : 'explore.php';
     $left = (int)$c['ends'] - $now;
-    echo "<section class='ct'><header><div><h4>" . e($c['name']) . '</h4><p>' . e(MCC_PROGRESS[$c['stat']] ?? '') . ' count.' . ($c['words'] !== '' ? ' ' . typed_show($c['words']) : '') . "</p></div><p class='ct-left'>"
+    echo "<section class='ct'><header><div><h4>" . e($c['name']) . '</h4><p>' . ($sort[$c['kind']] !== '' ? "<b class='ct-sort'>{$sort[$c['kind']]}</b> " : '') . e(MCC_PROGRESS[$c['stat']] ?? '') . ' count.' . ($c['words'] !== '' ? ' ' . typed_show($c['words']) : '') . "</p></div><p class='ct-left'>"
         . ($left > 0 ? "" . city_clock($left, true) . '<small>left, until ' . date('l H:i', (int)$c['ends']) . '</small>' : '<b>Time is up</b><small>Counting it up. Give it a moment.</small>')
         . "</p></header><div class='ct-in'><div class='ct-live' data-contest='" . (int)$c['id'] . "' aria-label='The board'>" . contest_board_html($c, (int)$userid) . "</div><aside><h5>What it pays</h5>" . $prizes($c)
         . ($left > 0 ? "<a class='btn' href='{$go}'>Get to work</a>" : '') . '</aside></div></section>';
@@ -50,8 +53,8 @@ if ($soon) {
     echo "<h4>To come</h4><ul class='ct-soon'>";
     foreach ($soon as $c) {
         $left = (int)$c['starts'] - $now;
-        echo '<li><div><b>' . e($c['name']) . '</b><p>' . e(MCC_PROGRESS[$c['stat']] ?? '') . ' will count, from ' . date('l j F, H:i', (int)$c['starts']) . ' to ' . date('l j F, H:i', (int)$c['ends']) . '.' . ($c['words'] !== '' ? ' ' . typed_show($c['words']) : '')
-            . "</p><p class='quiet'>Starts in " . city_clock($left, true) . '</p></div>' . $prizes($c) . '</li>';
+        echo '<li><div><b>' . e($c['name']) . '</b><p>' . e(MCC_PROGRESS[$c['stat']] ?? '') . ' will count, from ' . date('l j F, H:i', (int)$c['starts']) . ' to ' . date('l j F, H:i', (int)$c['ends']) . '.' . ($sort[$c['kind']] !== '' ? " {$sort[$c['kind']]}." : '') . ($c['words'] !== '' ? ' ' . typed_show($c['words']) : '') . $mark($c)
+            . "</p><p class='quiet'>Starts in " . city_clock($left, true) . '</p></div><div>' . $prizes($c) . '</div></li>';
     }
     echo '</ul>';
 }
@@ -64,13 +67,10 @@ if ($past) {
     echo "<h4>Won before</h4><ul class='ct-past'>";
     foreach ($past as $c) {
         echo '<li><b>' . e($c['name']) . '</b><small>' . date('j F Y', (int)$c['closed_at']) . '</small><p>';
-        $say = [];
-        foreach ($wins[(int)$c['id']] ?? [] as $w) {
-            $say[] = ucfirst(contest_place((int)$w['place'])) . ', ' . ($w['username'] === null ? 'somebody who has left' : "<a href='viewuser.php?u=" . (int)$w['userid'] . "'>" . e($w['username']) . '</a>') . ' with ' . e(contest_score($c['stat'], (int)$w['score']));
-        }
-        echo ($say ? implode('. ', $say) : 'Nobody scored') . '.</p></li>';
+        $say = contest_won_words($c, $wins[(int)$c['id']] ?? [], fn (array $w): string => $w['username'] === null ? 'somebody who has left' : "<a href='viewuser.php?u=" . (int)$w['userid'] . "'>" . e($w['username']) . '</a>');
+        echo ($say !== '' ? $say : 'Nobody scored') . '.' . ((int)$c['mark_paid'] > 0 ? ' ' . ((int)$c['mark_paid'] === 1 ? 'One player' : number_format((int)$c['mark_paid']) . ' players') . ' got to ' . e(contest_score($c['stat'], (int)$c['mark'])) . ' and had ' . e(contest_prize($c['mark_prize'])) . '.' : '') . '</p></li>';
     }
     echo '</ul>';
 }
-echo "<p class='quiet ct-rules'>Only what you do while a contest runs counts, wherever you do it. On a tie, whoever got there first is ahead. The prizes are put aside before it starts and paid the moment it is over. Staff cannot win.</p>";
+echo "<p class='quiet ct-rules'>Only what you do while a contest runs counts, wherever you do it. On a tie, whoever got there first is ahead. The prizes are put aside before it starts and paid the moment it is over. What everybody can reach is paid when you reach it, once to a person and not once to an account. Staff cannot win.</p>";
 $h->endpage();

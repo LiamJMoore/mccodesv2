@@ -206,8 +206,31 @@ function menu_going(array $m, array $law, int $me, int $now): array
     return menu_open_only($out);
 }
 
-/** What they have, by its own name, and what they could start: [yours, start], in the same form. */
-function menu_yours(array $m, int $now): array
+/**
+ * What stands between a player and something they could start, for the badge beside it: "level 5", or else the least it costs when that is
+ * more than they carry, or '' when nothing does. The figures are those the pages themselves go by. What has no fixed price has no badge.
+ */
+function menu_wants(string $page, int $level, int $money): string
+{
+    [$from, $price] = match ($page) {
+        'business.php' => [min(array_column(MCC_FIRMS, 'level')), min(array_column(MCC_FIRMS, 'price'))],
+        'club.php' => [MCC_CLUB_LEVEL, MCC_CLUB_TIERS[1]['price']],
+        'outfit.php' => [MCC_OUTFIT_LEVEL, 0],
+        'island.php' => [MCC_ISLAND_LEVEL, MCC_ISLAND_PRICE],
+        'bodyguards.php' => [MCC_MINDER_LEVEL, MCC_MINDER_WAGES[1]],
+        'vehicles.php' => [0, min(array_column(MCC_VEHICLES, 'price'))],
+        'pet.php' => [0, MCC_PET_PRICE],
+        'family.php' => [MCC_FAMILY_FOUND_LEVEL, MCC_FAMILY_FOUND_PRICE],
+        'hunter.php' => [MCC_HUNT_LEVEL, MCC_HUNT_LICENCE[0] * $level],
+        'stall.php' => [0, MCC_STALL_FEE],
+        'port.php' => [0, min(array_column(MCC_PORT_BOATS, 1))],
+        default => [0, 0],
+    };
+    return $level < $from ? "level {$from}" : ($money < $price ? '$' . dash_short($price) : '');
+}
+
+/** What they have, by its own name, and what they could start: [yours, start], in the same form. $money: what they carry. */
+function menu_yours(array $m, int $now, int $money = PHP_INT_MAX): array
 {
     $named = fn (mixed $name, string $or): string => trim((string)$name) === '' ? $or : e($name);
     $all = [
@@ -239,7 +262,8 @@ function menu_yours(array $m, int $now): array
         if ($has) {
             $yours[] = $it;
         } elseif ($begin !== null) {
-            $start[] = $begin;
+            $begin[3] = menu_wants($begin[0], (int)$m['level'], $money);
+            $start[] = $begin + [4 => false];
         }
     }
     return [menu_open_only($yours), menu_open_only($start)];
@@ -257,14 +281,16 @@ function menu_open_only(array $links): array
 /** The three parts of the menu as ui_link() strings, ['going', 'yours', 'start', 'pages' => pages they lead to], or null if it could not be worked out. */
 function menu_mine(int $me): ?array
 {
-    return backstage(function () use ($me): ?array {
+    global $ir;
+    $money = (int)($ir['money'] ?? 0);
+    return backstage(function () use ($me, $money): ?array {
         $m = once('menu_facts', fn (): ?array => menu_facts($me));
         if ($m === null) {
             return null;
         }
         $now = time();
         $going = menu_going($m, heat_facts($me)['law'], $me, $now);
-        [$yours, $start] = menu_yours($m, $now);
+        [$yours, $start] = menu_yours($m, $now, $money);
         $busy = array_column($going, 0);
         $yours = array_filter($yours, fn (array $l): bool => !in_array($l[0], $busy, true));        // once each: what is going on there says more
         $start = array_filter($start, fn (array $l): bool => !in_array($l[0], $busy, true));

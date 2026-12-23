@@ -19,7 +19,13 @@
 .ct-prizes li:first-child b{font:900 23px/1.1 var(--disp)}
 .ct-soon,.ct-past{margin:0 0 26px;padding:0;list-style:none}
 .ct-soon>li{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:10px 34px;padding:14px 0;border-bottom:1px solid var(--line)}
-.ct-soon>li>div>b{font:900 25px/1.1 var(--disp)}.ct-soon p{margin:4px 0 0}
+.ct-soon>li>div:first-child>b{font:900 25px/1.1 var(--disp)}.ct-soon p{margin:4px 0 0}
 .ct-past li{padding:10px 0;border-bottom:1px solid var(--line)}.ct-past small{margin-left:10px;color:var(--mute)}.ct-past p{margin:2px 0 0}
 .ct-rules{font-size:14px}
+.ct-sort{color:var(--acc3);font-weight:600}.ct-sort::after{content:"."}
+.page .ct-band{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 6px;font:900 25px/1.1 var(--disp);color:var(--ink)}.page .ct-band small{font:14px var(--body);color:var(--mute)}
+.ct-others{margin:18px 0 0;padding:0;list-style:none}.ct-others li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;min-height:42px;border-top:1px solid var(--line)}.ct-others b{font-weight:600}.ct-others span{color:var(--mute);overflow-wrap:anywhere}
+.ct-crest{display:grid;place-items:center;width:40px;height:40px}.ct-crest svg{width:32px;height:36px}
+/* the mark: a tape across the road, and how far there is to go */
+.ct-mark{margin:26px 0 0;padding:16px 18px;border-radius:var(--r2);background:var(--card2)}.ct-mark h5{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:600 17px/1.35 var(--body);color:var(--ink)}.ct-mark .ic{flex:none;color:var(--acc)}.ct-mark.got .ic{color:var(--good)}.ct-mark .bar{display:block}.ct-mark p{margin:10px 0 0;color:var(--mute)}.ct-mark p b{color:var(--good)}
 @media (max-width:760px){.ct-in,.ct-soon>li{grid-template-columns:minmax(0,1fr);gap:20px}.ct-board li{grid-template-columns:22px 40px minmax(0,1fr) auto;gap:10px}.ct aside .btn{width:100%}}

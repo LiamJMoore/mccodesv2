@@ -63,6 +63,9 @@ foreach (dash_mods() as $label => $value) {
 }
 echo '</dl></section></div>';
 
+if ($admin) {
+    echo newcomers_part();                   // where new players stop (engine/mods/Newcomers.php)
+}
 $hist   = dash_history(30);
 $series = fn (string $col): array => array_map(fn ($r) => ['label' => date('j M', strtotime($r['day'])), 'value' => (float)$r[$col]], $hist);
 if (count($hist) < 2) {
