@@ -105,7 +105,10 @@ def jobs(srv, s):
     check(one("SELECT brave FROM users WHERE userid = 2") == "24" and sum("That moment has passed" in x for x in out) == 7, "and eight ways in at once are one, paid for once", [one("SELECT brave FROM users WHERE userid = 2"), sum("That moment has passed" in x for x in out)])
 
     ends = set()
-    for _ in range(60):
+    for go in range(60):
+        if go == 15:          # practice makes them good, and then being caught is rare: from here it is a harder crime, and no gift for it
+            sql("UPDATE userstats SET strength = 1, agility = 1, guard = 1, labour = 1, IQ = 1 WHERE userid = 2")
+            sql("UPDATE crimes SET crimePERCFORM = '35' WHERE crimeID = 911")
         sql("UPDATE users SET brave = 50, jail = 0, money = 0, hp = 600 WHERE userid = 2")
         for t in ("v4_heat", "v4_chases", "v4_crime_streak", "v3_progress"):
             sql(f"DELETE FROM {t} WHERE userid = 2")
@@ -127,6 +130,8 @@ def jobs(srv, s):
         if len(ends) == 4:
             break
     check(ends == {"Done properly", "You know when to leave", "You run", "Caught"}, "played through the page it can end four ways", ends)
+    sql("UPDATE crimes SET crimePERCFORM = '70' WHERE crimeID = 911")
+    sql("UPDATE userstats SET strength = 230, agility = 2300, guard = 230, labour = 150, IQ = 45 WHERE userid = 2")
 
     sql("UPDATE users SET jail = 0, money = 5000, brave = 50 WHERE userid = 2")
     sql("UPDATE v4_craft SET job = '', kit = '{}' WHERE userid = 2")
