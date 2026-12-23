@@ -29,6 +29,8 @@ declare(strict_types=1);
  * A player's turn touches their own rows and one of sixteen counters for the place they are in. No row is everybody's.
  *
  * With engine_happening on 'off' none of this exists: nothing is planned, told, played or paid, and no bonus is given.
+ * Shut on the switchboard (blackout_shut()) it stands still: no page speaks of it, and nothing is planned, begun or added up until it is opened.
+ * Only what is owed for a night that is over is still paid.
  *
  * Settings: engine_blackout "id:state:starts:ends:part" of the night that is on or next, engine_blackout_due the next moment there is anything
  * to do, engine_blackout_next "first:second" when the next two are planned but not told, engine_blackout_left "ending:until:id:lights" what the last one
@@ -140,6 +142,12 @@ function blackout_off(): bool
 {
     global $set;
     return ($set['engine_happening'] ?? '') === 'off' || !isset($set['engine_blackout_due']);
+}
+
+/** Whether the owner has closed it to players (city_shut(), engine/mods/StaffDesk.php). */
+function blackout_shut(): bool
+{
+    return isset(city_shut()['blackout']);
 }
 
 /** The night that is on or has been told: ['id', 'state' => told or on, 'starts', 'ends', 'part'], or null. No query. */
@@ -909,6 +917,12 @@ function blackout_tick(?int $now = null): bool
             return true;                                   // a big crowd: the next page in a minute carries on
         }
     }
+    if (blackout_shut()) {
+        if ($db->exec("UPDATE `v4_blackouts` SET `state` = 'off' WHERE `state` = 'told' AND `ends` <= ?", [$now]) > 0) {
+            blackout_mark();                               // it came and went behind a closed door: nobody could play it, so it has no ending
+        }
+        return true;
+    }
     $n = blackout_mark();
     if ($n !== null) {
         if ((int)$n['starts'] <= $now) {
@@ -1303,6 +1317,9 @@ function blackout_levers(): array
 function blackout_lever(string $what, bool $on, int $hours, int $by): array
 {
     $n = blackout_next();
+    if ($on && $what !== 'auto' && blackout_shut()) {
+        return [false, 'The Big Blackout is closed to players. Open it first.'];
+    }
     if ($what === 'call' && $on) {
         $r = blackout_call($hours * 3600, $by);
         return is_int($r) ? [true, 'The Big Blackout is told for ' . date('l, H:i', time() + $hours * 3600) . '.'] : [false, $r];
@@ -1357,7 +1374,7 @@ function blackout_clock(array $ir): string
 function blackout_scene(array $ir): string
 {
     $n = blackout_next();
-    if ($n === null) {
+    if ($n === null || blackout_shut()) {
         return '';
     }
     $now = time();
@@ -1371,7 +1388,7 @@ function blackout_scene(array $ir): string
 function blackout_waits(int $userid, int $now): array
 {
     $n = blackout_next();
-    if ($n === null || $n['state'] !== 'told' || $n['starts'] <= $now || $n['starts'] - $now > 3600 || blackout_mine($n['id'], $userid) === null) {
+    if ($n === null || blackout_shut() || $n['state'] !== 'told' || $n['starts'] <= $now || $n['starts'] - $now > 3600 || blackout_mine($n['id'], $userid) === null) {
         return [];
     }
     return [['key' => 'blackout', 'kind' => 'done', 'at' => $n['starts'], 'text' => 'The power has gone. They are waiting for you.', 'url' => 'blackout.php']];

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * LMCodes: the first hundred. A numbered stone in the founders' wall (founders.php) and beside the name.
  *
  * THE RULE, which the page states too. The city opened when its first player signed up. Whoever reaches level MCC_FOUNDER_LEVEL
- * within MCC_FOUNDER_DAYS of that moment, while there are stones left, gets the next number. There are MCC_FOUNDERS. A number is
+ * within MCC_FOUNDER_DAYS of that moment (or, in a city that was older than that already when the wall went up, of the day it did), while there are stones left, gets the next number. There are MCC_FOUNDERS. A number is
  * never given twice, not even when its owner goes. Residents and staff get none (somebody who joins the staff later keeps theirs).
  *
  * One person, one number: an account that has been played on the same device as a founder gets none, unless staff have written the
@@ -17,7 +17,7 @@ const MCC_FOUNDERS = 100;
 const MCC_FOUNDER_DAYS = 60;
 const MCC_FOUNDER_LEVEL = 5;
 
-/** How it stands, without a query: ['from' the moment the city opened or 0, 'until', 'given', 'open']. */
+/** How it stands, without a query: ['from' the moment the days are counted from or 0, 'until', 'given', 'open']. */
 function founders_state(?int $now = null): array
 {
     [$from, $given] = array_map('intval', explode(':', (string)($GLOBALS['set']['engine_founders'] ?? '')) + [0, 0]);
@@ -115,7 +115,7 @@ function founder_grew(int $userid, string $stat, int $added, int $total): void
 }
 progress_listen('founder_grew');
 
-/** The half-hourly round: sets the day the city opened, once; finds whoever was missed; and shuts the wall when it is over. */
+/** The half-hourly round: sets the day the days are counted from, once; finds whoever was missed; and shuts the wall when it is over. */
 function founders_round(int $now): void
 {
     global $db;
@@ -124,6 +124,9 @@ function founders_round(int $now): void
         [, $from] = chronicle_opened();
         if ($from === 0) {
             return;
+        }
+        if ($now >= $from + MCC_FOUNDER_DAYS * 86400) {
+            $from = $now;                                 // the city is older than its wall: the days begin with the wall, or it would open shut
         }
         setting_put('engine_founders', "{$from}:0");
         $s = founders_state($now);

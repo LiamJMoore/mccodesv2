@@ -448,6 +448,11 @@ def board(srv, admin, p1, p2, adm):
     check("closed this for now" in p1.get("/roulette.php")[2] and p2.get("/roulette.php")[0] == 200 and "name=" in p2.get("/roulette.php")[2], "one feature is shut for players and still opens for staff")
     check(num("SELECT COUNT(*) FROM stafflog WHERE action LIKE 'Switchboard%'") == n + 1, "pulled in four windows at once, written down once", sql("SELECT action FROM stafflog WHERE action LIKE 'Switchboard%'"))
     send(admin, "/staff.php", "name='lever'", {"lever": "page:casino=on"})
+    for name in ("prowl", "convoy", "insider", "tenders"):
+        send(admin, "/staff.php", "name='lever'", {"lever": f"page:{name}=off"})
+        shut = p1.get(f"/{name}.php")
+        send(admin, "/staff.php", "name='lever'", {"lever": f"page:{name}=on"})
+        check(shut[0] == 503 and "closed this for now" in shut[2] and p1.get(f"/{name}.php")[0] == 200, f"{name}.php can be shut by itself, and opened", shut[0])
     send(admin, "/staff.php", "name='lever'", {"lever": "closed=on"})
     check(p1.get("/index.php")[0] == 200, "closing the game asks first")
     send(admin, "/staff.php", "name='lever'", {"lever": "closed=on", "sure": 1, "say": "Back at <b>nine</b>"})

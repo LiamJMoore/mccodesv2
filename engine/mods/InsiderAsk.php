@@ -202,7 +202,7 @@ function insider_clock(array $ir): string
 
 function insider_sign(array $ir): string
 {
-    return ui_here() === 'job.php' && (int)$ir['job'] > 0 ? "<a href='insider.php'>What do you know about this place that nobody else does?</a>" : '';
+    return ui_here() === 'job.php' && (int)$ir['job'] > 0 && !isset(city_shut()['insider']) ? "<a href='insider.php'>What do you know about this place that nobody else does?</a>" : '';
 }
 
 /** Answer what nobody has answered, and send whoever is due to the door. One request takes the job. */

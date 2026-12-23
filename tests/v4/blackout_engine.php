@@ -137,6 +137,21 @@ switch ($do) {
         blackout_put('engine_happening', '');
         break;
 
+    case 'shut':
+        // the night $n(2) told, and the page closed on the switchboard
+        $set['city_off'] = 'blackout';
+        $has = fn (): array => [$db->value('SELECT state FROM v4_blackouts WHERE id = ?', [$n(2)]), $one('SELECT COUNT(*) FROM v4_blackout_bells WHERE night = ?', [$n(2)])];
+        $left = $set['engine_blackout_left'] ?? '';
+        $starts = $one('SELECT starts FROM v4_blackouts WHERE id = ?', [$n(2)]);
+        blackout_put('engine_blackout_due', 0);
+        blackout_tick($starts + 600);
+        $is($has() === ['told', 0], 'while it is shut no night begins', $has());
+        blackout_put('engine_blackout_due', 0);
+        blackout_tick($starts + 86400);
+        $is($has() === ['off', 0] && blackout_next() === null && ($set['engine_blackout_left'] ?? '') === $left, 'one that has gone by meanwhile has no ending, and leaves nothing behind', $has());
+        blackout_put('engine_blackout_due', 0);
+        break;
+
     case 'crowd':
         // $n(2) players who exist only here, half of them on each side of the night $n(3)
         $have = $one('SELECT MAX(userid) FROM users');

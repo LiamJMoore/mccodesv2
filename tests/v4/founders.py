@@ -101,6 +101,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     check(num(f"SELECT struck FROM v4_chronicle WHERE id = {line}") == 1 and "Cup 899" not in page and "inked out" in page, "staff can, and the page keeps the stroke")
 
     # ---- the wall
+    sql(f"UPDATE settings SET conf_value = '{first + 5000000}:0' WHERE conf_name = 'engine_founders'")
+    check("The wall went up on" in s.get("/founders.php")[2], "in an older city the page says when the wall went up")
+    sql(f"UPDATE settings SET conf_value = '{first}:0' WHERE conf_name = 'engine_founders'")
+    check("The city opened on" in s.get("/founders.php")[2], "and otherwise when the city opened")
     page = s.get("/founders.php")[2]
     check("<b>100</b> stones are left" in page and "Four levels to go" in page and not broken(page), "a hundred stones, and what to do for one")
     sql("UPDATE users SET level = 5 WHERE userid IN (2, 3)")
@@ -134,6 +138,14 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     page = door.get(f"/register.php?i={code}")[2]
     check("class='tk'" in page and "player1" in page and "og:title" in page, "the link shows whose it is to somebody without an account")
     check("player1" not in door.get("/register.php?REF=2")[2] and "player1" not in door.get("/register.php?i=ZZZZZZ")[2], "the old link, and a wrong code, name nobody")
+
+    # the files of an update are there before its tables, and the first to come is somebody with a link
+    had = sql("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'")[0][0]
+    codes = sql("SELECT userid, code, words, made FROM v4_invite_codes")
+    sql("DROP TABLE v4_invite_codes; UPDATE settings SET conf_value = '" + ",".join(x for x in had.split(",") if x != "246") + "' WHERE conf_name = 'engine_schema_steps'")
+    status, _, page = Session(srv.base).get(f"/register.php?i={code}")
+    check(status == 200 and "Create account" in page and not broken(page) and sql("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'")[0][0] == had, "a link followed before the update's tables are there makes them, and opens", (status, page[-300:]))
+    sql("REPLACE INTO v4_invite_codes (userid, code, words, made) VALUES " + ",".join("(%s, '%s', %s, %s)" % tuple(r) for r in codes))
 
     def join(name, post, path="/register.php"):
         b = Session(srv.base)
