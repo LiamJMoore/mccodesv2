@@ -26,7 +26,7 @@
 /* who is behind the counter: the room, what they say, and what can be done about it */
 .counter{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin:0 0 30px;background:var(--card);border-radius:var(--r);overflow:hidden}
 .behind{background:#17140F}.room{display:block;width:100%;height:100%;object-fit:cover}.room{aspect-ratio:640/300}
-.who{padding:18px 20px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.counter .who{padding:18px 20px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .counter h4{margin:0;font:900 27px/1.05 var(--disp)}.counter p{margin:0;overflow-wrap:anywhere}.counter .says{margin:0;padding:0;border:0;background:none;font:inherit;font-size:18px;line-height:1.45;color:var(--ink)}
 .slate{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:15px}.slate svg{flex:none}.slate path{fill:none;stroke:#4C4A47;stroke-width:3.5;stroke-linecap:round}.slate .on{stroke:#E9E2CF}
 .doings{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
@@ -49,4 +49,4 @@
 .minds{display:flex;align-items:center;gap:10px;margin:8px 0 6px;line-height:1.2}.minds img,.minds svg{flex:none;width:44px;height:44px;border-radius:50%}.minds small{display:block;margin-top:2px;color:var(--mute);font-size:14px}.minds .due{color:var(--acc3)}
 .between{margin:34px 0 0;max-width:66ch}.between h4{margin:0 0 6px;font:900 24px/1.1 var(--disp)}.between p{margin:0}
 @media (max-width:900px){.counter{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.who{padding:14px 16px 16px}.doing{padding:18px 16px 20px}.doings a{flex:1 1 auto;justify-content:center;padding:0 11px}.small,.picks{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.small label{padding:6px 9px}.picks button{padding:7px 9px;gap:8px}.minds{align-items:flex-start}}
+@media (max-width:560px){.counter .who{padding:14px 16px 16px}.doing{padding:18px 16px 20px}.doings a{flex:1 1 auto;justify-content:center;padding:0 11px}.small,.picks{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.small label{padding:6px 9px}.picks button{padding:7px 9px;gap:8px}.minds{align-items:flex-start}}
