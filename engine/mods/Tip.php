@@ -62,6 +62,17 @@ function tip_odds(int $depth): array
     return ['find' => MCC_TIP_FIND[0] + MCC_TIP_FIND[1] * $depth, 'cut' => MCC_TIP_CUT * $depth, 'thrown' => MCC_TIP_THROWN * $depth];
 }
 
+/** The heap that has this of its own, or null. */
+function tip_heap_of(string $name): ?int
+{
+    foreach (MCC_TIP_LOCAL as $heap => $names) {
+        if (in_array($name, $names, true)) {
+            return $heap;
+        }
+    }
+    return null;
+}
+
 /** How many digs a player has left today. */
 function tip_left(int $userid): int
 {

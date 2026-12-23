@@ -32,13 +32,13 @@ const MCC_KIT_STANDS = ['machinegun', 'watergun', 'cannon', 'pompom'];
 const MCC_KIT_SMALL = ['cosh', 'spanner', 'hammer', 'knuckles', 'glove', 'gloves', 'belt', 'chain', 'cranehook', 'knife', 'flick', 'razor', 'scalpel', 'brokenbottle', 'cleaver', 'revolver', 'silenced', 'pistol', 'derringer', 'zipgun', 'flare', 'machinepistol', 'nailgun', 'pan', 'lambleg', 'boulder'];
 /** Armour that is clothes: the piece of engine/Clothes.php it is most like. */
 const MCC_KIT_CLOTHES = ['jacket' => ['coat', 'work_blue'], 'leather' => ['coat', 'jacket_leather'], 'donkey' => ['coat', 'work_ash'], 'overcoat' => ['coat', 'over_grey'], 'raincoat' => ['coat', 'oilskin'], 'furcoat' => ['coat', 'fur_silver'], 'waistcoat' => ['coat', 'vest_brown'],
-    'jersey' => ['coat', 'roll_cream'], 'dinnerjacket' => ['coat', 'dinner_black'], 'suit' => ['coat', 'suit_grey'], 'platecoat' => ['coat', 'over_black'], 'boots' => ['shoes', 'boots_brown'], 'shoes' => ['shoes', 'twotone'], 'hat' => ['hat', 'fedora_brown'], 'cap' => ['hat', 'cap_tweed'], 'trenchcoat' => ['coat', 'trench_sand']];
+    'jersey' => ['coat', 'roll_cream'], 'dinnerjacket' => ['coat', 'dinner_black'], 'suit' => ['coat', 'suit_grey'], 'platecoat' => ['coat', 'over_black'], 'boots' => ['shoes', 'boots_brown'], 'shoes' => ['shoes', 'twotone'], 'hat' => ['hat', 'fedora_brown'], 'cap' => ['hat', 'cap_tweed'], 'trenchcoat' => ['coat', 'trench_sand'], 'leathers' => ['coat', 'gang_coat']];
 /** Armour that goes on over them: where the middle of its top edge is on its tile, and its size for somebody of ordinary build. */
 const MCC_KIT_OVER = ['padded' => [32, 10, 3.1], 'lifejacket' => [32, 11, 3.1], 'apron' => [32, 13, 3.4], 'corset' => [32, 13, 2.6], 'fencing' => [32, 13, 2.9], 'vest' => [32, 10, 3.1], 'flak' => [32, 10, 3.1], 'ballistic' => [32, 10, 3.1], 'boilervest' => [32, 10, 3.1],
     'mailapron' => [32, 14, 3.3], 'breastplate' => [32, 10, 2.8], 'turret' => [32, 20, 2.7], 'scarf' => [32, 12, 1.9],
-    'puffer' => [32, 6, 3.2], 'leathers' => [32, 4, 3.4], 'stabvest' => [32, 10, 3.1], 'undervest' => [32, 7, 3.1], 'softvest' => [32, 10, 3.1], 'platecarrier' => [32, 8, 3], 'ceramicplates' => [32, 6, 2.4]];
+    'puffer' => [32, 6, 3.2], 'stabvest' => [32, 10, 3.1], 'undervest' => [32, 7, 3.1], 'softvest' => [32, 10, 3.1], 'platecarrier' => [32, 8, 3], 'ceramicplates' => [32, 6, 2.4]];
 /** On the head: the middle of the chin or the brim, its size, and how far up it sits. */
-const MCC_KIT_HEAD = ['balaclava' => [32, 42, 2.15, 138], 'helmet' => [32, 34, 2, 82], 'diving' => [32, 46, 2.6, 160], 'platesuit' => [32, 13, 3.8, 84], 'bombsuit' => [32, 17, 4, 88], 'rescuesuit' => [32, 19, 4, 88], 'knitmask' => [32, 50, 2.15, 142], 'bikehelmet' => [32, 38, 2, 84], 'visorhelmet' => [32, 50, 2.3, 148], 'fullkit' => [32, 14, 4, 96]];
+const MCC_KIT_HEAD = ['balaclava' => [32, 42, 2.15, 138], 'helmet' => [32, 34, 2, 82], 'diving' => [32, 46, 2.6, 160], 'platesuit' => [32, 13, 3.8, 84], 'bombsuit' => [32, 17, 4, 88], 'rescuesuit' => [32, 19, 4, 88], 'knitmask' => [32, 50, 2.15, 142], 'bikehelmet' => [32, 38, 2, 84], 'visorhelmet' => [32, 50, 2.3, 148], 'fullkit' => [32, 13, 4.6, 96]];
 const MCC_KIT_SHIELDS = ['shield' => 3, 'roundshield' => 2.6, 'manhole' => 2.8];
 
 /** One thing, turned about the point $from of its tile, which is put at $to. $flip draws it the other way round. */
