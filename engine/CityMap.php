@@ -70,6 +70,7 @@ const MCC_MAP_BUILDINGS = [
  */
 function city_places(array $ir): array
 {
+    $mark = landmark_of((int)$ir['location']);                               // the one place no other city has
     $cyber = (int)$ir['location'] === 5;                                     // two places are only in the fifth city
     $out = [
         'docks' => ['The Docks', [
@@ -102,6 +103,7 @@ function city_places(array $ir): array
             'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
             'cinema.php' => ['ticket', 'The Picture House', 'The week\'s real deeds on the screen, and a vote for the best.', 'dome'],
+            'landmark.php' => [$mark['icon'], $mark['name'], $mark['line'], 'dome'],
             'crystalshop.php' => ['gold', 'Gold Shop', 'Refills, name colours, badges.', 'gemhouse'],
         ]],
         'yard' => ['The Yard', [
