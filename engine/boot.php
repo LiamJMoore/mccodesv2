@@ -198,7 +198,9 @@ looks_boot($userid, (string)$ir['look_faces'], (string)$ir['look_air']);      //
 $mcc_on_staff = $mcc_staff;
 unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $ir['look_faces'], $ir['look_air'], $mcc_here, $mcc_staff);
 if ($ir['force_logout'] > 0 || (int)($ir['door_no'] ?? 0) !== (int)($_SESSION['door_no'] ?? 0)) {        // staff said so, or the password has changed since (engine/mods/Door.php)
-    $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+    if ((int)($ir['door_no'] ?? 0) === (int)($_SESSION['door_no'] ?? 0)) {       // a login that was over already does not use up what staff meant for another
+        $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+    }
     session_unset();
     session_destroy();
     header('Location: login.php');              // the address they came by, whether or not the host has https

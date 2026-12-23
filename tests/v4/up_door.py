@@ -185,6 +185,38 @@ def main():
         p = send(s, "/preferences.php?action=passchange", {"oldpw": "brandnew2", "newpw": PW[2][1], "newpw2": PW[2][1]}, "newpw2")[2]
         check("Password changed" in p and s.get("/events.php")[0] == 200 and t.get("/events.php")[0] == 302, "changing it in the preferences puts the others out too", words(p)[:200])
         reset(2)
+        tidy()
+        thief = login(2)
+        his = tag(send(thief, "/preferences.php?action=recover", {"oldpw": PW[2][1]}, "oldpw")[2])
+        check(num("SELECT COUNT(*) FROM events WHERE evUSER = 2 AND evTEXT LIKE 'A new recovery code was made%'") > 0, "a code that is made is an event")
+        s = login(2)
+        p = send(s, "/preferences.php?action=passchange", {"oldpw": PW[2][1], "newpw": "fresh123", "newpw2": "fresh123"}, "newpw2")[2]
+        check(his and no in use("player1", his, "thief123") and tag(p) not in ("", his) and "You are in" in use("player1", tag(p), "fresh124"), "a code made by whoever knew the old password goes with it, and the player is shown the next", words(p)[-500:])
+        reset(2)
+        s = login(2)
+        r = send(s, "/preferences.php?action=passchange", {"oldpw": PW[2][1], "newpw": "abc\0defg", "newpw2": "abc\0defg"}, "newpw2")
+        q = send(who(), "/recover.php?way=code", dict(new("abc\0defg"), name="player1", code="x"))
+        t = [send(who(), "/login.php", {"username": n, "password": "abc\0defg", "save": "OFF"}, to="/authenticate.php")[0] for n in ("player1", "nobodyhere")]
+        check(r[0] == q[0] == 200 and "no keyboard" in r[2] and "no keyboard" in q[2] and t == [200, 200], "a password with a nought in it breaks no page", (r[0], q[0], t))
+        tidy()
+        # the password is changed elsewhere just after this login has been found right: that is when its try is taken back
+        sql("CREATE TRIGGER up_door_race AFTER DELETE ON login_attempts FOR EACH ROW UPDATE users SET door_no = door_no + 1 WHERE userid = 2")
+        s = login(2)
+        sql("DROP TRIGGER up_door_race")
+        check(s.get("/events.php")[0] == 302, "a login with the old password, sent as it is being changed, does not outlive it")
+        s = login(2)
+        sql("UPDATE users SET door_no = door_no + 1, force_logout = 1 WHERE userid = 2")
+        s.get("/events.php")
+        check(num("SELECT force_logout FROM users WHERE userid = 2") == 1, "a login that was over does not use up staff's order to log somebody out")
+        sql("UPDATE users SET force_logout = 0 WHERE userid = 2")
+        s = login(2)
+        s.get("/index.php")
+        sql("INSERT INTO v4_door_links (userid, hash, how, at, until) VALUES (2, 'x', 'mail', UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 900)")
+        send(s, "/preferences.php?action=emailchange", {"email": "player1.secret@example.test", "oldpw": PW[2][1]}, "email")
+        check(num("SELECT COUNT(*) FROM v4_door_links") == 1, "saving the same email address again changes nothing")
+        send(s, "/preferences.php?action=emailchange", {"email": "other@example.test", "oldpw": PW[2][1]}, "email")
+        check(num("SELECT COUNT(*) FROM v4_door_links") == 0 and num("SELECT COUNT(*) FROM events WHERE evUSER = 2 AND evTEXT LIKE 'The email address of your account%'") == 1, "a new one ends a link sent to the old one, and the account is told")
+        sql("UPDATE users SET email = 'player1.secret@example.test' WHERE userid = 2")
 
         print("--- the same answer whoever they ask about")
         tidy()
@@ -213,6 +245,11 @@ def main():
                 sql(f"INSERT INTO v4_door_tries (who, at) VALUES (MD5('code|name|{name}'), UNIX_TIMESTAMP())")
             r = send(who(), "/recover.php?way=code", dict(new("whatever1"), name=name.upper(), code="x"))
             check(r[0] == 429 and "Too many tries" in r[2], f"ten tries at {name} from other places, and the eleventh is refused", r[0])
+        sql("INSERT INTO v4_door_tries (who, at) VALUES " + ", ".join(["(MD5('code|name|player1'), UNIX_TIMESTAMP())"] * 10))
+        s = login(2)
+        s.get("/index.php")
+        r = send(s, "/recover.php?way=code", dict(new("whatever1"), name="player1", code="x"))
+        check(r[0] == 200 and no in r[2] and send(who(), "/recover.php?way=code", dict(new("whatever1"), name="player1", code="x"))[0] == 429, "a rival who uses up the tries does not shut out the browser the account is played on", r[0])
         tidy()
         out = together([lambda i=i: send(who(), "/recover.php?way=code", dict(new("whatever1"), name=f"some{i}", code="x"))[0] for i in range(14)])
         check(out.count(429) == 4 and out.count(200) == 10, "fourteen names at once from one address: ten are looked at", out)
@@ -274,6 +311,22 @@ def main():
         own, _, k = ask("player3", s=mod)
         r = send(mod, f"/staff_door.php?id={k}", {"do": "slip", "of": 4}, "name='do'")[2]
         check("a device you play on yourself" in r, "nobody answers a letter sent from their own machine", words(r)[-300:])
+
+        print("--- a yes can be taken back, once")
+        other, _, k = ask("player1")
+        send(admin, f"/staff_door.php?id={k}", {"do": "link", "of": 2}, "value='link'")
+        mine = login(2)
+        p = mine.get("/preferences.php?action=recover")[2]
+        check("Staff have said yes" in p and num("SELECT COUNT(*) FROM events WHERE evUSER = 2 AND evTEXT LIKE 'Staff have said yes%'") == 1, "the account hears that staff have said yes", words(p)[-500:])
+        send(mine, "/preferences.php?action=recover", {"deny": 1}, "deny")
+        check(sql(f"SELECT state, `by`, denied > 0 FROM v4_door_asks WHERE id = {k}")[0] == ["waiting", "0", "1"] and num("SELECT COUNT(*) FROM v4_door_links") == 0 and "Still on the desk" in other.get("/recover.php?way=slip")[2], "and can take it back, link and all")
+        send(admin, f"/staff_door.php?id={k}", {"do": "slip", "of": 2}, "value='slip'")
+        p = mine.get("/preferences.php?action=recover")[2]
+        r = mine.get("/preferences.php?action=recover", {"deny": 1, "verf": token(p, "oldpw")})[2]
+        check("said yes all the same" in p and "deny" not in p and "nothing waiting" in r and one(f"SELECT state FROM v4_door_asks WHERE id = {k}") == "given", "but not a second time: a thief in the account cannot keep its owner out", words(p)[-500:])
+        _, _, k = ask("player1")
+        check("another request was not them" in admin.get(f"/staff_door.php?id={k}")[2], "the next letter carries that it was denied")
+        sql("DELETE FROM v4_door_asks WHERE userid = 2 AND id <> %d" % n)
 
         print("--- yes, no, and the link")
         logs = num("SELECT COUNT(*) FROM stafflog WHERE action LIKE '%player1 [2], request%'")

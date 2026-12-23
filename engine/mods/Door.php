@@ -81,6 +81,19 @@ function door_address(): string
     return $raw !== false && strlen($raw) === 16 ? bin2hex(substr($raw, 0, 8)) : $ip;
 }
 
+/** Whether this browser has been used to play the account of that name. */
+function door_own_browser(string $name): bool
+{
+    global $db;
+    $mark = accounts_device(is_string($_COOKIE['mccdevice'] ?? null) ? $_COOKIE['mccdevice'] : '');
+    foreach ($mark === '' ? [] : door_find($name) as $id) {
+        if ($db->value('SELECT 1 FROM `v4_marks` WHERE `mark` = ? AND `userid` = ?', [$mark, $id]) !== null) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Whether this visitor may still try. Each try is counted before anything is looked at, so ten sent together are ten. */
 function door_try(string $way, string $name = ''): bool
 {
@@ -88,7 +101,9 @@ function door_try(string $way, string $name = ''): bool
     [$by_ip, $by_name] = MCC_DOOR_TRIES[$way];
     $now = time();
     $db->run('DELETE FROM `v4_door_tries` WHERE `at` < ?', [$now - 86400]);
-    foreach ([[$by_ip, 'ip|' . door_address()], [$by_name, 'name|' . strtolower(trim($name))]] as [$most, $who]) {
+    // a browser the account is played on is counted apart: a rival who uses up the tries for a name must not shut out whoever it belongs to
+    $own = $by_name !== null && door_own_browser($name) ? 'own|' : '';
+    foreach ([[$by_ip, 'ip|' . door_address()], [$by_name, "{$own}name|" . strtolower(trim($name))]] as [$most, $who]) {
         if ($most === null) {
             continue;
         }
@@ -132,6 +147,7 @@ function door_password_problem(string $new, string $again): string
     return match (true) {
         $new !== $again => 'The two passwords are not the same.',
         strlen($new) < MCC_PASSWORD_MIN || strlen($new) > MCC_PASSWORD_MAX => 'A password is ' . MCC_PASSWORD_MIN . ' to ' . MCC_PASSWORD_MAX . ' characters.',
+        str_contains($new, "\0") => 'That password holds something no keyboard types.',
         default => '',
     };
 }
@@ -151,6 +167,7 @@ function door_still_in(): bool
 /**
  * End every login of an account and everything that would still open it. Call it in the transaction that changes the password,
  * with the row in users locked. The caller's own session goes on once it has the new number, which is returned.
+ * A recovery code is the caller's to replace: whoever knew the old password could have made the one there is.
  */
 function door_change_locks(int $userid): int
 {
@@ -398,11 +415,22 @@ function door_slip_open(array $ask): ?string
     });
 }
 
-/** Whoever is logged in to an account says that a request about it was not theirs. */
+/**
+ * Whoever is logged in to an account says that a request about it was not theirs. A yes already given is taken back, and staff
+ * decide again. Only once for each request: somebody who has stolen the account could otherwise keep its owner out for ever.
+ */
 function door_deny(int $userid): bool
 {
     global $db;
-    return $db->exec("UPDATE `v4_door_asks` SET `denied` = ? WHERE `userid` = ? AND `state` = 'waiting' AND `denied` = 0", [time(), $userid]) > 0;
+    return $db->transaction(function () use ($db, $userid): bool {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $asks = array_column($db->all("SELECT `id` FROM `v4_door_asks` WHERE `userid` = ? AND `state` IN ('waiting', 'given') AND `denied` = 0 FOR UPDATE", [$userid]), 'id');
+        foreach ($asks as $id) {
+            $db->exec("UPDATE `v4_door_asks` SET `state` = 'waiting', `by` = 0, `decided` = 0, `denied` = ? WHERE `id` = ?", [time(), $id]);
+            $db->exec("DELETE FROM `v4_door_links` WHERE `userid` = ? AND `how` = 'staff' AND `ask` = ?", [$userid, $id]);
+        }
+        return $asks !== [];
+    });
 }
 
 /* ---- the staff's side ---- */
@@ -460,8 +488,10 @@ function door_give(int $ask, int $target, bool $link): array
         if (door_own_device($a, $by) && !check_access('administrator')) {
             return 'That was sent from a device you play on yourself. Somebody else has to answer it.';
         }
-        $db->exec("UPDATE `v4_door_asks` SET `state` = 'given', `userid` = ?, `by` = ?, `decided` = ? WHERE `id` = ?", [$target, $by, time(), $ask]);
+        $db->exec("UPDATE `v4_door_asks` SET `state` = 'given', `denied` = IF(`userid` = ?, `denied`, 0), `userid` = ?, `by` = ?, `decided` = ? WHERE `id` = ?", [$target, $target, $by, time(), $ask]);
         $key = $link ? door_link_make($target, 'staff', $by, $ask) : '';
+        event_add($target, 'Staff have said yes to somebody who says they are you: they can choose a new password for your account. '
+            . ((int)$a['denied'] > 0 && (int)$a['userid'] === $target ? "If that is wrong, <a href='tickets.php'>tell staff</a> now." : "If that was not you, <a href='preferences.php?action=recover'>say so</a> and it is taken back."));
         staff_log(($link ? 'Made a one-time password link for ' : 'Let back in with a new password: ') . text_from_html((string)$name) . " [{$target}], request #{$ask}");
         staff_worked('case', "door:{$ask}");
         return '';
@@ -544,6 +574,10 @@ function door_compare(array $ask, int $target): array
     $before = (int)$db->value("SELECT COUNT(*) FROM `v4_door_asks` WHERE `userid` = ? AND `id` <> ? AND `state` = 'refused'", [$target, (int)$ask['id']]);
     if ($before > 0) {
         $signs[] = ['bad', $before === 1 ? 'Another request for this account was refused this month.' : "{$before} other requests for this account were refused this month."];
+    }
+    $not = $db->value('SELECT MAX(`denied`) FROM `v4_door_asks` WHERE `userid` = ? AND `id` <> ?', [$target, (int)$ask['id']]);
+    if ((int)$not > 0) {
+        $signs[] = ['bad', 'Somebody logged in to the account said that another request was not them, ' . talk_when((int)$not) . '.'];
     }
     return ['facts' => $facts, 'signs' => $signs, 'user' => $u];
 }

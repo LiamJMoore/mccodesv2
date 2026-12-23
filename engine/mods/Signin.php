@@ -54,19 +54,19 @@ function auth_page_stop(string $title, string $html, string $href = 'login.php',
     exit;
 }
 
-/** The door opens: from here this session is that player's. Call it only when the password has been proved, or the account just made. */
-function auth_sign_in(int $userid): void
+/** The door opens: from here this session is that player's. Call it only when the password has been proved, or the account just made. $door is users.door_no as it was when the password was looked at. */
+function auth_sign_in(int $userid, ?int $door = null): void
 {
     global $db, $set;
     session_regenerate_id(true);
     $_SESSION['loggedin'] = 1;
     $_SESSION['userid'] = $userid;
     $me = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$userid]);
-    $_SESSION['door_no'] = (int)($me['door_no'] ?? 0);         // a new password ends the logins with an older number (engine/mods/Door.php)
-    unset($_SESSION['first_hour'], $_SESSION['door_told']);
+    $_SESSION['door_no'] = $door ?? (int)($me['door_no'] ?? 0);         // a new password ends the logins with an older number (engine/mods/Door.php)
+    unset($_SESSION['first_hour'], $_SESSION['door_told']);                 // the last player's place in the guide, on a shared phone
     if (isset($me['door_no'])) {
         backstage(fn () => door_remind($userid, (int)$me['signedup']));       // here, so that the page they land on is not slower for it
-    }                 // the last player's place in the guide, on a shared phone
+    }
     $db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [(string)$_SERVER['REMOTE_ADDR'], (int)$_SERVER['REQUEST_TIME'], $userid]);
     if ($set['validate_period'] == 'login' && $set['validate_on']) {
         $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$userid]);
