@@ -40,6 +40,11 @@ function marriage_propose(int $from, int $to): ?string
     }
     $why = 'You already have a proposal waiting for an answer.';
     $ok = $db->attempt(function () use ($db, $from, $to, &$why) {
+        players_lock($from, $to);
+        if (($no = talk_blocks($from, $to)) !== null) {
+            $why = $no;
+            return false;
+        }
         if ($db->exec('INSERT IGNORE INTO `v3_proposals` (`proposer`, `target`, `at`) VALUES (?, ?, ?)', [$from, $to, time()]) !== 1) {
             return false;
         }

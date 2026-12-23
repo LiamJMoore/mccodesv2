@@ -380,7 +380,8 @@ function heist_open_crews(int $userid, int $city, int $gang, int $level): array
     $rows = $db->all("SELECT `h`.`id`, `h`.`job`, `h`.`share`, `h`.`deal`, `h`.`leader`, `u`.`username`, `u`.`level`, COALESCE(`p`.`fair`, 0) AS `fair`, COALESCE(`p`.`ran`, 0) AS `ran`, (SELECT GROUP_CONCAT(`role`) FROM `v4_heist_crew` WHERE `heist` = `h`.`id`) AS `taken`
                       FROM `v4_heists` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`leader` LEFT JOIN `v4_heist_players` AS `p` ON `p`.`userid` = `h`.`leader`
                       WHERE `h`.`state` = 'lobby' AND `h`.`touched` + `h`.`life` > ? AND ((`h`.`share` = 'city' AND `h`.`city` = ?) OR (`h`.`share` = 'gang' AND `h`.`gang` = ? AND `h`.`gang` > 0))
-                      ORDER BY `h`.`touched` DESC LIMIT 30", [time(), $city, $gang]);
+                          AND `h`.`leader` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `h`.`leader` AND `bl_ADDED` = ?)
+                      ORDER BY `h`.`touched` DESC LIMIT 30", [time(), $city, $gang, $userid, $userid]);
     $out = [];
     foreach ($rows as $r) {
         if (!isset(MCC_HEIST_JOBS[$r['job']])) {

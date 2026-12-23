@@ -473,6 +473,9 @@ function backroom_duel_offer(int $userid, int $level, int $stake, int $to, int $
         if ($them !== null && (int)$them['user_level'] === 0) {
             return e($them['username']) . ' does not play dice. The regulars at the bar do.';
         }
+        if ($them !== null && ($no = talk_blocks($userid, $to)) !== null) {
+            return $no;
+        }
         if ($them !== null && $stake > backroom_max_stake((int)$them['level'], 'dice')) {
             return 'Their level lets them stake no more than ' . money_formatter(backroom_max_stake((int)$them['level'], 'dice')) . '.';
         }

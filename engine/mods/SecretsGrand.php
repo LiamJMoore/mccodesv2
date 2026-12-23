@@ -129,6 +129,9 @@ function secret_show_to(int $userid, string $name, string $id): ?string
         if (!isset(secret_night_finds()[$id], $mine['found']["f:{$id}"])) {
             return 'That is not in your notebook.';
         }
+        if (($no = talk_blocks($userid, $to)) !== null) {
+            return $no;
+        }
         if ((int)$who[$userid]['location'] !== (int)$who[$to]['location'] || $who[$userid]['jail'] + $who[$to]['jail'] + $who[$userid]['hospital'] + $who[$to]['hospital'] > 0) {
             return 'You have to be in the same city, and both of you at large.';
         }

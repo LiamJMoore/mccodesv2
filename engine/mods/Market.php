@@ -88,8 +88,12 @@ function market_buy(int $buyer, int $listing, int $qty, ?string $gift_to = null)
     }
     $cost = (int)$r['imPRICE'] * $qty;
     $receiver = (int)$to['userid'];
-    if (!$db->attempt(function () use ($buyer, $seller, $receiver, $r, $qty, $cost, $gift_to, $to, $ir): bool {
+    $no = null;
+    if (!$db->attempt(function () use ($buyer, $seller, $receiver, $r, $qty, $cost, $gift_to, $to, $ir, &$no): bool {
         players_lock($buyer, $seller, $receiver);
+        if ($receiver !== $buyer && ($no = talk_blocks($buyer, $receiver)) !== null) {       // a present is something sent
+            return false;
+        }
         if (!listing_claim('itemmarket', (int)$r['imID'], $qty) || ($cost > 0 && !wallet_send($buyer, $seller, $r['imCURRENCY'], $cost))) {
             return false;
         }
@@ -107,7 +111,7 @@ function market_buy(int $buyer, int $listing, int $qty, ?string $gift_to = null)
         }
         return true;
     })) {
-        return play_outcome('info', 'No deal', 'Either you do not have the funds to buy this, or the listing has just changed. Nothing was taken.');
+        return $no !== null ? play_outcome('info', 'Not sent', $no) : play_outcome('info', 'No deal', 'Either you do not have the funds to buy this, or the listing has just changed. Nothing was taken.');
     }
     return play_outcome('win', "You bought {$qty} " . e($r['itmname']), $gift_to !== null && $receiver !== $buyer ? 'Sent to ' . e($to['username']) . ' as a gift.' : 'From ' . e($r['username']) . ". It is in your <a href='inventory.php'>bag</a>.",
         [$r['imCURRENCY'] === 'crystals' ? 'crystals' : 'money' => -$cost]);

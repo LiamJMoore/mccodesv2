@@ -45,6 +45,8 @@ function accounts_mark(int $userid): void
     $db->run('INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `last_at` = VALUES(`last_at`)',
         [accounts_device($number), $userid, $now, $now]);
     accounts_forget($now);
+    proof_forget($now);
+    deals_forget($now);
 }
 
 /** The fingerprint of a device's number, or '' when it is not one. */
