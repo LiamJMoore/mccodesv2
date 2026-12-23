@@ -306,7 +306,7 @@ function nw_hire(int $client, int $target, string $tier): ?string
         if ((int)$me['gang'] > 0 && (int)$me['gang'] === (int)$them['gang']) {
             return 'They are in your gang. Talk to them.';
         }
-        if (dirt_truce($client, $target) > 0) {
+        if (dirt_truce($client, $target) > 0 || peace_until($client, $target) > 0) {
             return 'You have given your word to leave each other alone.';
         }
         if (($why = nw_out_of_reach($them, $now)) !== null) {

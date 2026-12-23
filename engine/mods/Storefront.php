@@ -97,7 +97,7 @@ function shop_door(): string
 function shop_tier_rows(array $members): array
 {
     $of = fn (int $t, string $k): int => ($members[$t]['contents'][$k] ?? 0);
-    $rows = [['Energy comes back twice as fast', true, true, true], ['A friends list and a black list, with notes', true, true, true], ['A mark beside your name, if you want one', true, true, true], ['A keepsake to collect in each calendar month', true, true, true]];
+    $rows = [['Energy comes back twice as fast', true, true, true], ['Room for ' . MCC_LIST_MAX . ' friends, with notes and coloured mounts, and a black list', true, true, true], ['A mark beside your name, if you want one', true, true, true], ['A keepsake to collect in each calendar month', true, true, true]];
     foreach (MCC_UPGRADES as $u) {
         $rows[] = [rtrim($u['what'], '.'), $u['tier'] <= 1, $u['tier'] <= 2, true];
     }
