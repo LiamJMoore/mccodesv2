@@ -18,9 +18,9 @@ staff_need('view_logs');
 const MCC_LOG_PAGE = 100;
 
 /** The three kinds of transfer share a table shape: table, title, words for the log line. */
-const MCC_XFER_LOGS = ['cashlogs' => ['cashxferlogs', 'Cash sent', 'Cash Xfer Logs'], 'cryslogs' => ['crystalxferlogs', 'Crystals sent', 'Crystal Xfer Logs'], 'banklogs' => ['bankxferlogs', 'Bank transfers', 'Bank Xfer Logs']];
+const MCC_XFER_LOGS = ['cashlogs' => ['cashxferlogs', 'Cash sent', 'Cash Xfer Logs'], 'cryslogs' => ['crystalxferlogs', 'Gold sent', 'Gold Xfer Logs'], 'banklogs' => ['bankxferlogs', 'Bank transfers', 'Bank Xfer Logs']];
 
-const MCC_LOG_TABS = ['staff_logs.php?action=cashlogs' => 'Cash', 'staff_logs.php?action=cryslogs' => 'Crystals', 'staff_logs.php?action=banklogs' => 'Banks', 'staff_logs.php?action=itmlogs' => 'Items', 'staff_logs.php?action=atklogs' => 'Attacks'];
+const MCC_LOG_TABS = ['staff_logs.php?action=cashlogs' => 'Cash', 'staff_logs.php?action=cryslogs' => 'Gold', 'staff_logs.php?action=banklogs' => 'Banks', 'staff_logs.php?action=itmlogs' => 'Items', 'staff_logs.php?action=atklogs' => 'Attacks'];
 
 match ($action = (string)in_str('action', 20, '', $_GET)) {
     'atklogs' => view_attack_logs(),
@@ -99,7 +99,7 @@ function view_xfer_logs(string $which): void
         'SELECT `cxAMOUNT`, `cxTO`, `cxFROM`, `cxTIME`, `cxID`, `cxTOIP`, `cxFROMIP`, ' . ($bank ? '`cxBANK`, ' : '') . "`u1`.`username` AS `sender`, `u2`.`username` AS `sent` FROM `{$table}` AS `cx`
          LEFT JOIN `users` AS `u1` ON `cx`.`cxFROM` = `u1`.`userid` LEFT JOIN `users` AS `u2` ON `cx`.`cxTO` = `u2`.`userid` ORDER BY `cx`.`cxTIME` DESC, `cx`.`cxID` DESC",
         ['When', 'From', 'To', 'Same IP', $bank ? 'Amount and bank' : 'Amount', 'Punish'], function (array $r) use ($which, $bank): array {
-            $amount = $which === 'cryslogs' ? number_format((int)$r['cxAMOUNT']) . ' crystals' : money_formatter((int)$r['cxAMOUNT']);
+            $amount = $which === 'cryslogs' ? number_format((int)$r['cxAMOUNT']) . ' gold' : money_formatter((int)$r['cxAMOUNT']);
             return [log_time($r['cxTIME']) . '<br /><small>#' . (int)$r['cxID'] . '</small>', staff_who($r['cxFROM'], $r['sender']) . '<br /><small>' . e($r['cxFROMIP']) . '</small>',
                 staff_who($r['cxTO'], $r['sent']) . '<br /><small>' . e($r['cxTOIP']) . '</small>', $r['cxFROMIP'] === $r['cxTOIP'] ? "<span class='tag bad'>Same IP</span>" : 'No',
                 $amount . ($bank ? '<br /><small>' . ($r['cxBANK'] === 'cyber' ? 'Cyber Bank' : 'City Bank') . '</small>' : ''), log_punish('fedform', 'Jail', $r['cxFROM'], $r['cxTO'])];

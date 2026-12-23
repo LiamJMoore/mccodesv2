@@ -17,7 +17,7 @@ The same game, on a new core. Players see no difference; the code underneath is 
 In v2 a player with $1,000 in the bank, logged in on ten devices and withdrawing on all of them at the same moment,
 was paid $5,000 and left the bank at -$4,000. The page checked the balance it had read when it started, and by the
 time each request took the money the others had passed the same check. `tests/flows.py` sends exactly that and now
-sees one payment. The same applied to the Cyber Bank and to sending cash, crystals and bank money between players.
+sees one payment. The same applied to the Cyber Bank and to sending cash, gold and bank money between players.
 
 ## Writing a page on v3
 
@@ -92,7 +92,7 @@ Each lives in `engine/mods/`, has its own page, and is linked from the menu.
 
 | Feature | Page | File | In short |
 |---|---|---|---|
-| Daily reward | `daily.php` | `Daily.php` | Once a day; grows over a week; crystals on day 7; a bonus on day 30; resets if a day is missed |
+| Daily reward | `daily.php` | `Daily.php` | Once a day; grows over a week; gold on day 7; a bonus on day 30; resets if a day is missed |
 | Achievements | `achievements.php` | `Achievements.php` | 30 badges, each unlocked and paid once. Add one by adding a line |
 | Daily missions | `missions.php` | `Missions.php` | Three a day per player, a bonus for all three |
 | Bounties | `bounties.php` | `Bounties.php` | Money on a player's head, paid to whoever mugs or hospitalises them. 10% fee leaves the game |
@@ -101,18 +101,18 @@ Each lives in `engine/mods/`, has its own page, and is linked from the menu.
 | Player API | `api.php`, `apikey.php` | `Api.php` | Read-only JSON. Keys are stored as fingerprints and limited to 60 requests a minute |
 | Record | `record.php` | `Api.php` | A player's counters with ranks, fight record, nine leaderboards |
 | Staff dashboard | `staff_dashboard.php` | `Dashboard.php` | Totals, a books-balance check, 30-day trends, a watchlist, system health |
-| Season Pass | `season.php` | `Season.php` | A season a month; 30 tiers; a free track and a premium one bought with crystals; nothing random |
+| Season Pass | `season.php` | `Season.php` | A season a month; 30 tiers; a free track and a premium one bought with gold; nothing random |
 | Installable app | `manifest.webmanifest`, `sw.js` | | The game installs to a phone's home screen and shows a friendly page when offline. Game pages are never stored |
-| Crystal shop | `crystalshop.php` | `Perks.php` | Refills with a daily limit, a name colour, profile badges, a fourth mission |
-| Stock market | `stocks.php` | `Stocks.php` | Eight companies, prices move every 15 minutes; a fee on every trade and a cap on shares by level |
+| Gold shop | `crystalshop.php` | `Perks.php` | Refills with a daily limit, a name colour, profile badges, a fourth mission |
+| Stock market | `stocks.php` | `Stocks.php` | Twenty companies and an index, prices move every 15 minutes; dividends, limit orders and alerts; a fee on every trade and a cap on shares by level |
 | Territory | `turf.php` | `Turf.php` | Gangs earn influence in the city they are in; each Monday every city pays its holder's vault |
-| Live sidebar | the sidebar | `js/live.js`, `api.php?do=live` | Money, crystals, level and bars refresh every 20 seconds with no reload |
+| Live sidebar | the sidebar | `js/live.js`, `api.php?do=live` | Money, gold, level and bars refresh every 20 seconds with no reload |
 | Lottery | `lottery.php` | `Lottery.php` | A daily draw for game money; 80% of ticket money is the pot; a cap on tickets |
 | Pets and races | `pet.php` | `Pets.php` | Adopt, feed and train one animal, and race it against five rivals of its level |
 | Travel trading | `trade.php` | `Trade.php` | Each city makes three goods worth 35% more elsewhere; limited shelves, a carry limit and a daily customs allowance |
 | Investments | `invest.php` | `Invest.php` | Lock money away for 7, 14 or 30 days for interest; out early pays no interest; one at a time, capped by level |
 | Profiles | `viewuser.php` | `Profile.php` | Rank title, days in the game, medals, a hospital or jail banner, and comments |
-| Ledger | `ledger.php`, `staff_ledger.php` | `Economy.php` | Every money and crystal change, with the page it came from; a statement for players, an audit view for staff |
+| Ledger | `ledger.php`, `staff_ledger.php` | `Economy.php` | Every money and gold change, with the page it came from; a statement for players, an audit view for staff |
 | Marriage | `marriage.php` | `Marriage.php` | Propose with a ring, a joint account, live together in the better house (only its owner can sell it) |
 | Auction house | `auction.php` | `Auction.php` | Bids are paid when made and returned when beaten; 5% of each sale leaves the game |
 | Loan shark | `loanshark.php` | `Loan.php` | One loan at a time, 5% a day on the amount borrowed, a week to pay; overdue debts are collected from pocket and bank |
@@ -123,7 +123,7 @@ Each lives in `engine/mods/`, has its own page, and is linked from the menu.
 | Businesses | `business.php` | `Business.php` | One per player; earns by the hour into a till that holds a day; five levels; set to pay back in a month or more |
 | Market stalls | `stall.php` | `Stalls.php` | A player's own named shop front, stocked from their inventory at their prices; $25,000 to open |
 | Fame | `fame.php` | `Fame.php` | One number worked out from deeds and achievements, with a reputation; shown on profiles; cannot be bought |
-| Store | `store.php`, `stripe_webhook.php` | `Store.php` | Crystal packs paid through Stripe Checkout (Apple Pay, Google Pay, cards). A signed message from Stripe credits the player, once |
+| Store | `store.php`, `stripe_webhook.php` | `Store.php` | Gold packs paid through Stripe Checkout (Apple Pay, Google Pay, cards). A signed message from Stripe credits the player, once |
 
 Two small systems sit under these:
 
@@ -152,7 +152,7 @@ $_CONFIG['stripe_webhook_secret'] = 'whsec_...';    // Stripe dashboard > Develo
 
 Packs and prices are the `MCC_STORE_PACKS` constant in `engine/mods/Store.php`. The player is credited only by the
 signed message from Stripe, never by the page they come back to, and the amount paid is checked against the pack.
-A refund is recorded and shown on the staff dashboard; crystals are not taken back automatically.
+A refund is recorded and shown on the staff dashboard; gold is not taken back automatically.
 
 The old PayPal page (`donator.php`) is still there and unchanged. Once the store is open the banner points to the
 store instead.
@@ -171,7 +171,7 @@ Black and charcoal surfaces with one accent, gold.
 
 ## The dashboard
 
-`index.php` is the command centre: identity, rank and city, cash, bank, crystals and net worth, the four bars,
+`index.php` is the command centre: identity, rank and city, cash, bank, gold and net worth, the four bars,
 "what to do now", today's progress, recent events, battle stats and the notepad. "What to do now" comes from
 `home_suggestions()` in `engine/mods/Home.php`, which reads the player's state (hurt, a bounty on them, an
 unclaimed reward, brave or energy to spend, a matured investment, a hungry pet) and lists the most pressing first.

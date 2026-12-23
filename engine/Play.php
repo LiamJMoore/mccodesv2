@@ -19,7 +19,7 @@ declare(strict_types=1);
  */
 const MCC_PLAY_TONES = ['win', 'lose', 'jackpot', 'info'];
 /** What an outcome can list, with the icon and words for each. */
-const MCC_PLAY_GAINS = ['money' => ['bank', 'cash'], 'crystals' => ['gem', 'crystals'], 'exp' => ['star', 'EXP'], 'energy' => ['bolt', 'energy'], 'brave' => ['mask', 'brave'],
+const MCC_PLAY_GAINS = ['money' => ['bank', 'cash'], 'crystals' => ['gold', 'gold'], 'exp' => ['star', 'EXP'], 'energy' => ['bolt', 'energy'], 'brave' => ['mask', 'brave'],
     'will' => ['heart', 'will'], 'hp' => ['cross', 'health'], 'strength' => ['dumbbell', 'strength'], 'agility' => ['plane', 'agility'], 'guard' => ['shield', 'guard'],
     'labour' => ['hammer', 'labour'], 'iq' => ['cap', 'IQ'], 'item' => ['bag', ''], 'mastery' => ['medal', 'mastery'], 'respect' => ['flag', 'respect'], 'jail' => ['bars', 'min in jail'], 'hospital' => ['cross', 'min in hospital']];
 
@@ -41,9 +41,6 @@ function play_outcome(string $tone, string $title, string $html = '', array $gai
             continue;
         }
         [$icon, $word] = MCC_PLAY_GAINS[$what];
-        if ($what === 'crystals' && !is_string($n) && abs($n) === 1) {
-            $word = 'crystal';
-        }
         if (is_string($n)) {
             $text = e($n);
             $down = false;

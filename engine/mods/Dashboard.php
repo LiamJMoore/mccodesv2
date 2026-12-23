@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Figures for the staff dashboard, and the daily snapshot that gives it a history.
  *
  * Once a day (on the first page load after midnight) the game writes one row of totals to v3_snapshots: players,
- * how many were active, and how much money and how many crystals exist. The dashboard draws its trends from those
+ * how many were active, and how much money and how much gold exists. The dashboard draws its trends from those
  * rows, so an owner can see inflation, or a sudden jump that means something was duplicated, without any tooling.
  */
 
@@ -25,6 +25,7 @@ function dash_totals(): array
     $out = array_map('intval', $u);
     $out['vaults'] = (int)$db->value('SELECT COALESCE(SUM(`gangMONEY`), 0) FROM `gangs`');
     $out['islands'] = (int)$db->value('SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands`');
+    $out['islands'] += (int)$db->value('SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate`');            // and the vaults under players' houses
     $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'");
     $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['islands'] + $out['bounty_pot'];
     $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports`');

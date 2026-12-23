@@ -27,11 +27,11 @@ const MCC_STAFF_ACTS = [
     'forum' => [['manage_punishments'], 'max_ban', 'Ban from the forums', 'were banned from the forums', 'days', true],
     'fed' => [['manage_punishments'], 'max_jail', 'Federal jail', 'were put in federal jail', 'days', true],
     'money' => [['credit_user'], 'day_money', 'Give money', 'were given money', 'dollars', true],
-    'crystals' => [['credit_user'], 'day_crystals', 'Give crystals', 'were given crystals', 'crystals', true],
+    'crystals' => [['credit_user'], 'day_crystals', 'Give gold', 'were given gold', 'gold', true],
 ];
 const MCC_STAFF_AGAINST = ['warn', 'mute', 'mail', 'forum', 'fed'];
 /** The words for an act in lists: the past, then the amount. */
-const MCC_STAFF_DID = ['warn' => 'Warned', 'mute' => 'Muted', 'mail' => 'Banned from mail', 'forum' => 'Banned from the forums', 'fed' => 'Federal jail', 'money' => 'Gave money', 'crystals' => 'Gave crystals', 'item' => 'Gave things',
+const MCC_STAFF_DID = ['warn' => 'Warned', 'mute' => 'Muted', 'mail' => 'Banned from mail', 'forum' => 'Banned from the forums', 'fed' => 'Federal jail', 'money' => 'Gave money', 'crystals' => 'Gave gold', 'item' => 'Gave things',
     'setting' => 'Changed a setting', 'switch' => 'Used the switchboard'];
 
 /** Why somebody whose rank has a daily limit cannot do this, or '' for those without one. Paying everybody at once, or editing money by hand, would be a way round it. */
@@ -55,7 +55,7 @@ function staff_amount(string $kind, int $n): string
         'mute' => staff_minutes($n),
         'mail', 'forum', 'fed' => staff_count($n, 'day'),
         'money' => money_formatter($n),
-        'crystals' => staff_count($n, 'crystal'),
+        'crystals' => number_format($n) . ' gold',
         default => '',
     };
 }
@@ -845,8 +845,8 @@ const MCC_CITY_BONUS_HOURS = [1 => '1 hour', 3 => '3 hours', 12 => '12 hours', 2
 /** Bonuses the owner can hand the whole city: name => [words, what it does, kind in engine/Bonus.php, percent]. */
 const MCC_CITY_BONUSES = ['exp' => ['Double EXP', 'For everybody, everywhere', 'exp_gain', 100], 'crime' => ['Crimes pay half as much again', 'Every crime, in every city', 'crime_pay', 50], 'gym' => ['Gym gains up by half', 'Strength, agility, guard and labour', 'gym_gain', 50], 'job' => ['Jobs pay half as much again', 'Every job', 'job_pay', 50]];
 /** Features that can be shut on their own: name => [words, the pages it covers]. */
-const MCC_CITY_FEATURES = ['casino' => ['The casino', ['slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Crystal market', ['cmarket.php']],
-    'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and crystals', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'drafts' => ['The Drafting Room', ['vaults.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']]];
+const MCC_CITY_FEATURES = ['casino' => ['The casino', ['slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
+    'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'drafts' => ['The Drafting Room', ['vaults.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']]];
 
 /** The city's bonuses that have not run out: name => moment they end. */
 function city_bonuses(?int $now = null): array

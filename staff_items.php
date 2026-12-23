@@ -14,7 +14,7 @@ staff_need($action === 'giveitem' ? 'credit_item' : 'manage_items');
 
 /** What an item can change, in the words staff know it by. */
 const MCC_ITEM_STATS = ['energy' => 'Energy', 'will' => 'Will', 'brave' => 'Brave', 'hp' => 'Health', 'strength' => 'Strength', 'agility' => 'Agility', 'guard' => 'Guard', 'labour' => 'Labour', 'IQ' => 'IQ',
-    'hospital' => 'Hospital time', 'jail' => 'Jail time', 'money' => 'Money', 'crystals' => 'Crystals', 'cdays' => 'Course days left', 'bankmoney' => 'Bank money', 'cybermoney' => 'Cyber bank money', 'crimexp' => 'Crime EXP'];
+    'hospital' => 'Hospital time', 'jail' => 'Jail time', 'money' => 'Money', 'crystals' => 'Gold', 'cdays' => 'Course days left', 'bankmoney' => 'Bank money', 'cybermoney' => 'Cyber bank money', 'crimexp' => 'Crime EXP'];
 
 if ($action === 'giveitem')
 {

@@ -354,7 +354,7 @@ function trade_buy(int $userid, string $good, int $qty, ?string $today = null, s
 function trade_take_shelf(string $good, int $city, int $qty, int $now): ?string
 {
     global $db;
-    $db->run('INSERT IGNORE INTO `v3_trade_stock` (`city`, `good`, `stock`, `at`) VALUES (?, ?, ?, ?)', [$city, $good, MCC_TRADE_GOODS[$good][2], $now]);
+    $db->run('INSERT INTO `v3_trade_stock` (`city`, `good`, `stock`, `at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `city` = `city`', [$city, $good, MCC_TRADE_GOODS[$good][2], $now]);
     [$stock, $at] = trade_shelf($good, $db->row('SELECT `stock`, `at` FROM `v3_trade_stock` WHERE `city` = ? AND `good` = ? FOR UPDATE', [$city, $good]), $now);
     if ($stock < $qty) {
         return 'There are not that many left. More arrive through the day.';

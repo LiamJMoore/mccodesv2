@@ -320,6 +320,9 @@ def everything():
     # the administrator is the one logging in and loading pages, which moves when and where they were last seen; the rest of their row must stand still
     mine = ", ".join(f"`{x[0]}`" for x in sql("SHOW COLUMNS FROM users") if x[0] not in ("laston", "lastip", "last_login", "lastip_login"))
     out["users"] = set(map(tuple, sql("SELECT * FROM users WHERE userid <> 1") + sql(f"SELECT {mine} FROM users WHERE userid = 1")))
+    # the city keeps its own clocks among the settings (engine_..._due and the like), and they tick whenever a page is opened: their names must stay, their times may move
+    held = lambda n: not n.startswith("engine_") or n.endswith("_key") or n.startswith("engine_schema")
+    out["settings"] = {tuple(r) if held(r[0]) else r[0] for r in sql("SELECT conf_name, conf_value, data_type FROM settings") if not r[0].startswith("engine_owed|")}
     return out
 
 

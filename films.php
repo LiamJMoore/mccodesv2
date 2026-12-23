@@ -161,7 +161,7 @@ if ($could) {
 if ($others) {
     echo "<h4>With you in them</h4><ul class='f-list'>" . implode('', array_map(fn (array $f): string => $tile($f, false), array_slice($films, count($rows)))) . '</ul>';
 }
-$now = replay_faces([$userid])[$userid];
+$now = $GLOBALS['mcc_replay_shown'][$userid] ?? replay_faces([$userid])[$userid];
 $opts = '';
 foreach (['stand' => ['A stand-in', 'Somebody in borrowed clothes, with no name.'], 'name' => ['Me, by name', 'Your name and your face, for anybody with the link.'], 'none' => ['Not at all', 'Nobody can make new films with you in them.']] as $k => [$name, $words]) {
     $opts .= "<label class='f-check'><input type='radio' name='shown' value='{$k}'" . ($now === $k ? ' checked' : '') . " /><span>{$name}<small>{$words}</small></span></label>";

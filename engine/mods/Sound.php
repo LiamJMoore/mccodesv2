@@ -21,11 +21,11 @@ const MCC_SOUND_ROOMS = [
     'gym.php' => 'gym', 'battletent.php' => 'gym', 'newspaper.php' => 'press', 'announcements.php' => 'press', 'wire.php' => 'press',
     'slotsmachine.php' => 'casino', 'roulette.php' => 'casino', 'lucky.php' => 'casino', 'lottery.php' => 'casino',
     'backroom.php' => 'bar', 'gangcentral.php' => 'bar', 'yourgang.php' => 'bar', 'outfit.php' => 'bar', 'heist.php' => 'bar', 'loanshark.php' => 'bar', 'chat.php' => 'bar',
-    'stocks.php' => 'floor', 'auction.php' => 'crowd', 'shops.php' => 'crowd', 'itemmarket.php' => 'crowd', 'stall.php' => 'crowd',
+    'stocks.php' => 'floor', 'crypto.php' => 'floor', 'auction.php' => 'crowd', 'shops.php' => 'crowd', 'itemmarket.php' => 'crowd', 'stall.php' => 'crowd',
     'bank.php' => 'hall', 'invest.php' => 'hall', 'cityhall.php' => 'hall', 'museum.php' => 'hall', 'education.php' => 'hall', 'marriage.php' => 'hall', 'crystaltemple.php' => 'hall',
     'jail.php' => 'cells', 'inside.php' => 'cells', 'fedjail.php' => 'cells', 'hospital.php' => 'ward',
     'monorail.php' => 'station', 'under.php' => 'tunnel', 'still.php' => 'still', 'craft.php' => 'works', 'motors.php' => 'works', 'vehicles.php' => 'works',
-    'job.php' => 'room', 'business.php' => 'room', 'cases.php' => 'room', 'home.php' => 'room', 'estate.php' => 'room',
+    'job.php' => 'room', 'business.php' => 'room', 'cases.php' => 'room', 'home.php' => 'room', 'house.php' => 'room', 'estate.php' => 'room',
 ];
 /** Pages that are nowhere on the map but are still out of doors. Everything else off the map is a room at home. */
 const MCC_SOUND_OUTSIDE = ['explore.php', 'chase.php', 'attack.php', 'turf.php', 'heat.php', 'season.php', 'missions.php'];

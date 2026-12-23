@@ -16,7 +16,7 @@ declare(strict_types=1);
  * to lose, on average, about $1.20 of each $100 put on blackjack and $2.50 of each $100 in the machine; 100 hands a
  * day at the biggest stake costs, on average, about -$1,500 a day at level 5, -$6,000 at level 20 and -$15,000 at level 50.
  * Dice move money between players and the house keeps 2% of the pot. Nothing here earns money over time, so winnings need
- * no cap. Crystals and real money never come into it.
+ * no cap. Gold and real money never come into it.
  */
 const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'race' => 'The races', 'hold' => 'Card rooms', 'mate' => 'Crosstown'];
 const MCC_BACK_STAKE_MIN = 100;

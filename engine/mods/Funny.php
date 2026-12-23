@@ -122,7 +122,7 @@ function funny_left(float $about, int $seconds): float
 function funny_about_add(int $city, int $n, int $now): void
 {
     global $db;
-    $db->exec('INSERT IGNORE INTO `v4_funny_city` (`city`, `about`, `at`) VALUES (?, 0, ?)', [$city, $now]);
+    $db->exec('INSERT INTO `v4_funny_city` (`city`, `about`, `at`) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE `city` = `city`', [$city, $now]);
     $r = $db->row('SELECT `about`, `at` FROM `v4_funny_city` WHERE `city` = ? FOR UPDATE', [$city]);
     $db->exec('UPDATE `v4_funny_city` SET `about` = ?, `at` = ? WHERE `city` = ?', [(int)round(100 * (funny_left((int)$r['about'] / 100, $now - (int)$r['at']) + $n)), $now, $city]);
 }

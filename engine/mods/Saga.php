@@ -41,7 +41,7 @@ declare(strict_types=1);
  * (signed left torn), fleet (sails chose stays), folio (forged stolen given), ending (ashes morning coats ferry register chair).
  *
  * MONEY. Each chapter pays once, ever: MCC_SAGA_PAY percent of an ordinary day (phone_day). All fourteen together come to under
- * a third of one such day at level 97, and 46 crystals. Telling an act again pays in endings.
+ * a third of one such day at level 97, and 46 gold. Telling an act again pays in endings.
  */
 const MCC_SAGA_LAST = 14;
 const MCC_SAGA_ACTS = [1 => [1, 4, 'The Price of Everybody'], 2 => [5, 9, 'The Reading Room'], 3 => [10, 14, 'The Fourth Column']];

@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * The daily reward. Claim once a day; claim on consecutive days and the reward grows.
  *
- * Day 1 to 6 of a week pay cash that rises each day. Every 7th day in a row pays cash and crystals. Every 30th day
+ * Day 1 to 6 of a week pay cash that rises each day. Every 7th day in a row pays cash and gold. Every 30th day
  * in a row pays a large bonus on top. Miss a day and the streak starts again at day 1. "A day" is the server's date.
  *
  * The cash is a share of a day's work (engine/mods/Payday.php): a quarter of one, averaged over a week, and a third
@@ -32,13 +32,14 @@ function daily_reward(int $streak, int $level = 1): array
  * Where the player stands today:
  * ['claimed' => claimed today?, 'streak' => their streak as it counts today, 'next' => the day number a claim now
  *  would be, 'best' => longest ever, 'claims' => total, 'reward' => what claiming now pays]
+ * $row: their v3_daily row, or null for none, if it has been read already.
  */
-function daily_status(int $userid, int $level = 1, ?string $today = null): array
+function daily_status(int $userid, int $level = 1, ?string $today = null, array|null|false $row = false): array
 {
     global $db;
     $today ??= date('Y-m-d');
     $yesterday = date('Y-m-d', strtotime($today . ' -1 day'));
-    $r = $db->row('SELECT `last_claim`, `streak`, `best`, `claims` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
+    $r = $row !== false ? $row : $db->row('SELECT `last_claim`, `streak`, `best`, `claims` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
     $claimed = $r !== null && $r['last_claim'] === $today;
     $alive = $r !== null && ($r['last_claim'] === $today || $r['last_claim'] === $yesterday);
     $streak = $alive ? (int)$r['streak'] : 0;

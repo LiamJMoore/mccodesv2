@@ -635,7 +635,7 @@ function spy_facts(int $gang, string $kind, int $ref, int $userid, int $now): ar
     $points = MCC_SPY_KINDS[$kind]['points'];
     if ($kind === 'vault') {
         $g = $db->row('SELECT `g`.`gangMONEY`, `g`.`gangCRYSTALS`, `k`.`room` FROM `gangs` AS `g` LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` WHERE `g`.`gangID` = ?', [$gang]);
-        return ['text' => 'The vault is ' . spy_rough((int)$g['gangMONEY']) . '. ' . ((int)$g['gangCRYSTALS'] >= 100 ? 'There is a drawer of crystals, and it sticks.' : 'Hardly a crystal in the place.') . ($g['room'] !== null ? ' The builders are in, and paid.' : ''), 'points' => $points, 'ref' => 0];
+        return ['text' => 'The vault is ' . spy_rough((int)$g['gangMONEY']) . '. ' . ((int)$g['gangCRYSTALS'] >= 100 ? 'There is a drawer of gold, and it sticks.' : 'Hardly any gold in the place.') . ($g['room'] !== null ? ' The builders are in, and paid.' : ''), 'points' => $points, 'ref' => 0];
     }
     if ($kind === 'roster') {
         $about = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`laston` > ? OR `user_level` = 0), 0) AS `up`, MAX(`level`) AS `top` FROM `users` WHERE `gang` = ?', [$now - 86400, $gang]);
@@ -652,6 +652,14 @@ function spy_facts(int $gang, string $kind, int $ref, int $userid, int $now): ar
         $g = $db->row('SELECT `g`.`gangCHOURS`, `oc`.`ocNAME` FROM `gangs` AS `g` INNER JOIN `orgcrimes` AS `oc` ON `oc`.`ocID` = `g`.`gangCRIME` WHERE `g`.`gangID` = ?', [$gang]);
         if ($g !== null) {
             $said[] = 'They have a job on: ' . gang_plain($g['ocNAME']) . ", in about {$g['gangCHOURS']} hours.";
+        }
+        $op = $db->row('SELECT `name`, `state`, `at` FROM `v4_gang_ops` WHERE `gang` = ? AND `live` = 1', [$gang]);
+        if ($op !== null) {
+            $said[] = 'They are getting up something they call "' . gang_plain($op['name']) . '". ' . match ($op['state']) {
+                'crew' => 'They are still looking for people.',
+                'night' => 'It is happening now.',
+                default => 'It goes off ' . date('l H:i', max($now, (int)$op['at'])) . '.',
+            };
         }
         foreach ($db->all('SELECT `l`.`block`, `l`.`opens`, `l`.`moves`, `u`.`username` FROM `v4_leans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`by_user` WHERE `l`.`live` = 1 AND `u`.`gang` = ? ORDER BY `l`.`opens` LIMIT 3', [$gang]) as $l) {
             $said[] = "{$l['username']} is after " . racket_block((int)$l['block'])['name'] . ' in ' . city_name(intdiv((int)$l['block'], 100)) . ": {$l['moves']} of three moves made, the next from " . date('l H:i', max($now, (int)$l['opens'])) . '.';

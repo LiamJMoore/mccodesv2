@@ -47,6 +47,7 @@ $sum = 0;
 $minutes = [];
 for ($i = 0; $i < 300; $i++) {
     $db->exec('DELETE FROM `v4_crime_mastery`');
+    $db->exec('UPDATE `users` SET `exp` = 0, `pace_seen` = 0, `pace_had` = 0 WHERE `userid` = 3');      // a fresh day each time: Pace.php has its own set
     $r = crime_commit(3, 900);
     $tally[$r['result']]++;
     $sum += $r['money'];
@@ -75,7 +76,7 @@ check(abs($plain / gym_expected(1000, 200) - 1) < .15 && abs($more / $plain - 1.
 check(stat_text(10.0) === '10' && stat_text(11.6200008) === '11.62' && stat_text(1284.7) === '1,284', 'stats are written without noise');
 
 // wages
-$db->run("INSERT INTO `jobs` VALUES (90, 'Test firm', 90, '', '')");
+$db->run("INSERT INTO `jobs` (`jID`, `jNAME`, `jFIRST`, `jDESC`, `jOWNER`) VALUES (90, 'Test firm', 90, '', '')");
 $db->run("INSERT INTO `jobranks` (`jrID`, `jrNAME`, `jrJOB`, `jrPAY`, `jrIQG`, `jrLABOURG`, `jrSTRG`) VALUES (90, 'Clerk', 90, 205, 2, 0, 1)");
 $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0');
 $db->exec('UPDATE `users` SET `job` = 90, `jobrank` = 90, `money` = 0, `exp` = 0 WHERE `userid` IN (2, 3)');

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * can be answered in one of two ways, and the answer arrives days later with something in the envelope.
  *
  * The post is brought by the daily reward and by opening the family page, so no other page pays for it. Each letter comes
- * once to a generation. The gifts are small: a year of answering everything comes to about 100 crystals and half a day's crime.
+ * once to a generation. The gifts are small: a year of answering everything comes to about 100 gold and half a day's crime.
  */
 
 function family_letters_book(): array

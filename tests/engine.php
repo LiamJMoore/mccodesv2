@@ -33,7 +33,9 @@ require 'engine/mods/Crafting.php';
 require 'engine/mods/Season.php';
 require 'engine/mods/Store.php';
 require 'engine/mods/Perks.php';
+require 'engine/mods/SharesModel.php';
 require 'engine/mods/Stocks.php';
+require 'engine/mods/Shares.php';
 require 'engine/mods/Turf.php';
 require 'engine/mods/Lottery.php';
 require 'engine/mods/Pets.php';
@@ -547,7 +549,7 @@ $lv = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = 2');
 $two = fn (string $track): int => season_reward(1, $lv)[$track]['money'] + season_reward(2, $lv)[$track]['money'];
 $got = season_claim_all(2);
 check($got === ['tiers' => 2, 'money' => $two('free'), 'crystals' => 0] && $bal(2)['money'] === $two('free') && season_claim_all(2)['tiers'] === 0 && $bal(2)['money'] === $two('free'), 'reached rewards are collected once', $got);
-check(str_contains((string)season_buy(2), 'crystals') && !season_status(2)['premium'], 'the premium track cannot be bought without the crystals');
+check(str_contains((string)season_buy(2), 'gold') && !season_status(2)['premium'], 'the premium track cannot be bought without the crystals');
 $db->exec('UPDATE `users` SET `crystals` = ? WHERE `userid` = 2', [MCC_SEASON_PREMIUM_PRICE + 1]);
 check(season_buy(2) === null && $bal(2)['crystals'] === 1 && season_status(2)['premium'] && season_buy(2) !== null && $bal(2)['crystals'] === 1, 'the premium track is bought once, for its price');
 $got = season_claim_all(2);
@@ -650,17 +652,17 @@ $db->exec('UPDATE `v3_stocks` SET `price` = `base`, `prev` = `base`');
 $sid = (int)$db->value("SELECT `id` FROM `v3_stocks` WHERE `symbol` = 'BRIX'");
 $lo = PHP_INT_MAX;
 $hi = 0;
-$p = 120;
 for ($i = 0; $i < 20000; $i++) {
-    $p = stock_step($p, 120, 25);
+    $sum = ($sum ?? 0) + stock_step(100, ($i % 2 ? 1 : -1) * 0.0123);
+    $p = stock_step(100, share_shock(50, 5) * .1);
     $lo = min($lo, $p);
     $hi = max($hi, $p);
 }
-check($lo >= 60 && $hi <= 240 && $lo < 110 && $hi > 130 && stock_step(1, 100000, 0) >= 1, 'a price wanders, but the pull towards its long-run level keeps it within reach of it', [$lo, $hi]);
+check($lo >= 1 && $lo < 97 && $hi > 103 && abs($sum / 20000 - 100) < 0.05 && stock_step(1, -5.0) === 1, 'a price goes up as far as down, rounding takes no side, and it never reaches nothing', [$lo, $hi, $sum / 20000]);
 $db->exec("UPDATE `settings` SET `conf_value` = '1000' WHERE `conf_name` = 'engine_stock_tick'");
 $t = 1003 * MCC_STOCK_TICK + 5;
 check(stocks_tick($t) === 3 && stocks_tick($t) === 0 && (int)$db->value('SELECT COUNT(*) FROM `v3_stock_history` WHERE `stock` = ?', [$sid]) === 3 && stocks_tick($t + MCC_STOCK_TICK) === 1
-    && stocks_tick($t + 5000 * MCC_STOCK_TICK) === MCC_STOCK_CATCHUP, 'prices move once per tick, missed ticks are replayed (up to a day), and each leaves a point of history');
+    && stocks_tick($t + 5000 * MCC_STOCK_TICK) === MCC_STOCK_CATCHUP, 'prices move once per tick, missed ticks are replayed (up to a week), and each leaves a point of history');
 $db->exec('UPDATE `v3_stocks` SET `price` = 100, `prev` = 100 WHERE `id` = ?', [$sid]);
 $db->exec('UPDATE `users` SET `money` = 10000 WHERE `userid` = 2');
 $b = stock_buy(2, $sid, 20, 1);
@@ -879,7 +881,8 @@ $db->exec('DELETE FROM `v3_profile_comments`');
 $db->exec('DELETE FROM `events`');
 check(profile_rank(1) === 'Nobody' && profile_rank(12) === 'Hustler' && profile_rank(9999) === 'Legend', 'a level has a rank title');
 $card = profile_card(['userid' => 2, 'level' => 12, 'signedup' => time() - 40 * 86400, 'hospital' => 5, 'hospreason' => 'Mugged', 'jail' => 0, 'jail_reason' => '', 'laston' => time()]);
-check(str_contains($card, 'In hospital') && str_contains($card, 'Hustler') && str_contains($card, '<b>40</b>') && str_contains($card, 'Online'), 'the profile card shows rank, age, and a banner when in hospital');
+check(str_contains($card, 'In hospital') && str_contains($card, '<b>40</b>') && str_contains($card, 'Reputation'), 'the profile card shows age, reputation, and a banner when in hospital');
+check(profile_rarity(1, 500) === '<small>Nobody else has it</small>' && profile_rarity(4, 1000) === '<small>1 in 250</small>' && profile_rarity(5, 100) === '<small>5% have it</small>' && profile_rarity(60, 100) === '' && profile_rarity(1, 5) === '', 'a medal says how rare it is, once there are enough people for that to mean anything');
 check(profile_comment_add(3, 2, '', 5000) !== null && profile_comment_add(3, 2, str_repeat('x', 241), 5000) !== null && profile_comment_add(3, 99999, 'hi', 5000) !== null
     && profile_comment_add(3, 2, "  <script>alert(1)</script>  nice\n profile ", 5000) === null && profile_comment_add(3, 2, 'again', 5030) !== null && profile_comment_add(3, 2, 'again', 5061) === null
     && count(profile_comments(2)) === 2 && profile_comments(2)[1]['text'] === '<script>alert(1)</script> nice profile', 'a comment is short plain text, and a player must wait between comments');

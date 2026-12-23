@@ -1,4 +1,4 @@
-/* Trench Wars v4: the health bar and the board move as the rest of the city hits. The rest of the page is left alone
+/* Harrow Cross v4: the health bar and the board move as the rest of the city hits. The rest of the page is left alone
    (its form token too) unless the target has fallen, gone, or been replaced: then the page is drawn afresh. */
 (function () {
     'use strict';

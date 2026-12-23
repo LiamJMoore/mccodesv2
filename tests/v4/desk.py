@@ -187,7 +187,7 @@ def contests(srv, admin, twin, p1, p2):
     check(num("SELECT COUNT(*) FROM v4_contests") == 1 and sum("The contest is set" in x for x in out) == 1, "two staff setting the same contest at once make one", [said(x) for x in out])
     cid = one("SELECT id FROM v4_contests")
     page = p1.get("/contests.php")[2]
-    check("The long weekend" in page and "$5,000, 7 crystals and 2 x" in page and "The board is empty" in page and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE 'Contest on: The long weekend%'") == 1, "it is on the player page and on the Wire", text(page)[-700:])
+    check("The long weekend" in page and "$5,000, 7 gold and 2 x" in page and "The board is empty" in page and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE 'Contest on: The long weekend%'") == 1, "it is on the player page and on the Wire", text(page)[-700:])
     # scoring: only this counter, only now, and staff not at all. player2 gets to 5 first, player1 equals it later
     php("progress_add(3, 'crimes', 5); progress_add(3, 'gym', 50); progress_add(4, 'crimes', 1);")
     time.sleep(0.02)

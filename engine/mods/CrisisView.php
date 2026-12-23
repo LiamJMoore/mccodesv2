@@ -188,9 +188,9 @@ function crisis_terms(array $mine, int $level): string
     $lost = crisis_share(MCC_CRISIS_FULL, $level, 'lost');
     $now = crisis_share((int)$mine['effort'], $level, 'a');
     return "<section class='cr-terms'><h4>What you get</h4><ul>
-        <li><b>" . MCC_CRISIS_FULL . ' effort</b> is a whole share: ' . money_formatter($full['money']) . " and {$full['crystals']} crystals at your level if the city wins, " . money_formatter($lost['money']) . ' if it does not.</li>
-        <li><b>' . MCC_CRISIS_REAL . ' effort</b> gets you ' . (int)(MCC_CRISIS_EVEN * 100) . '% of a share at once, all the crystals, and something to keep that says you were there.</li>
-        <li><b>You have ' . number_format((int)$mine['effort']) . '</b>, worth ' . money_formatter($now['money']) . ($now['crystals'] ? " and {$now['crystals']} crystals" : '') . ' if it is won.</li></ul>
+        <li><b>" . MCC_CRISIS_FULL . ' effort</b> is a whole share: ' . money_formatter($full['money']) . " and {$full['crystals']} gold at your level if the city wins, " . money_formatter($lost['money']) . ' if it does not.</li>
+        <li><b>' . MCC_CRISIS_REAL . ' effort</b> gets you ' . (int)(MCC_CRISIS_EVEN * 100) . '% of a share at once, all the gold, and something to keep that says you were there.</li>
+        <li><b>You have ' . number_format((int)$mine['effort']) . '</b>, worth ' . money_formatter($now['money']) . ($now['crystals'] ? " and {$now['crystals']} gold" : '') . ' if it is won.</li></ul>
         <p class="quiet">Paid by itself when it is over. What you do elsewhere counts too, up to ' . MCC_CRISIS_OWN_DAY . ' effort a day: fights won, cars stolen, runs, crafting, cases, crimes.</p></section>';
 }
 

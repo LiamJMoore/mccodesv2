@@ -60,7 +60,7 @@ function box_open(int $userid): string
         if ($n === 1) {
             $crystals = random_int(1, 5);
             wallet_give($userid, 'crystals', $crystals);
-            $said = play_outcome('win', 'Something glitters', 'Crystals, wrapped in newspaper.', ['crystals' => $crystals, 'money' => -MCC_BOX_COST]);
+            $said = play_outcome('win', 'Something glitters', 'Gold, wrapped in newspaper.', ['crystals' => $crystals, 'money' => -MCC_BOX_COST]);
         } elseif ($n === 2) {
             $money = random_int(330, 3300);
             wallet_give($userid, 'money', $money);

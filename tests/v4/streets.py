@@ -168,7 +168,7 @@ def jobs(srv, s):
     sql("DELETE FROM jobranks")
     code, _, page = s.get("/job.php")
     check(code == 200 and "Nobody is hiring" in page and "criminal.php" in page.split('class="page"')[1], "a game with no jobs says so and points somewhere useful")
-    sql("INSERT INTO jobs VALUES (1, 'Dock & yard', 1, 'Crates.', 'Mr Voss'), (2, 'Morgue', 4, 'Quiet.', 'Dr Lind')")
+    sql("INSERT INTO jobs (jID, jNAME, jFIRST, jDESC, jOWNER) VALUES (1, 'Dock & yard', 1, 'Crates.', 'Mr Voss'), (2, 'Morgue', 4, 'Quiet.', 'Dr Lind')")
     sql("INSERT INTO jobranks (jrID, jrNAME, jrJOB, jrPAY, jrIQG, jrLABOURG, jrSTRG, jrIQN, jrLABOURN, jrSTRN) VALUES (1, 'Loader', 1, 250, 0, 2, 1, 0, 0, 0), (2, 'Driver', 1, 700, 1, 3, 1, 10, 12, 0), (3, 'Master', 1, 2500, 4, 3, 1, 80, 60, 0), (4, 'Porter', 2, 500, 2, 0, 0, 40, 0, 0)")
     page = s.get("/job.php")[2]
     check("Dock &amp; yard" in page and "$250" in page and "30 to go" in page and "Take the job" in page, "openings show the wage and what is missing")
@@ -182,10 +182,19 @@ def jobs(srv, s):
     s.get("/job.php?action=promote")
     s.get("/job.php?action=quit")
     check(user("job, jobrank") == [1, 1], "the old promote and quit links do nothing")
-    (_, _, body), _ = s.form("/job.php", {"do": "promote"})
+    (_, _, body), _ = s.form("/job.php", {"do": "promote", "way": "record"})
     check(stage(body)[1] == "Not yet" and user("jobrank") == [1] and "2 to go" in body, "a promotion needs the stats, and the ladder says which", stage(body))
     sql("UPDATE userstats SET labour = 12.5 WHERE userid = 2")
-    out = together(srv, "/job.php", {"do": "promote"})
+    out = together(srv, "/job.php", {"do": "promote", "way": "record"})
+    check(user("jobrank") == [1], "the stats alone are not enough: there are shifts to work first")
+    sql("UPDATE v4_career SET here = 30, standing = 100 WHERE userid = 2")
+    for _ in range(12):                         # the best chance there is still fails one time in twenty
+        sql("UPDATE v4_career SET asked = 0, standing = 100 WHERE userid = 2")
+        out = together(srv, "/job.php", {"do": "promote", "way": "record"})
+        if any(stage(b)[0] == "jackpot" for b in out):
+            break
+    sql("UPDATE users SET money = 0 WHERE userid = 2")
+    sql("UPDATE v4_career SET standing = 50 WHERE userid = 2")
     check(sum(stage(b)[0] == "jackpot" for b in out) == 1 and user("jobrank") == [2], "eight logins asking for one promotion: promoted once, to the rank you qualify for", [stage(b) for b in out])
 
     # the day turns while eight pages load at once

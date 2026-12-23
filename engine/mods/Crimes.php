@@ -7,6 +7,8 @@ declare(strict_types=1);
  * Mastery: each time a crime comes off it counts towards five ranks in that crime. A rank adds a little to its pay
  * and its chance, so an old favourite stays worth doing.
  * The streak: clean crimes in a row, of any kind. Each adds a little to the next one's pay; one failure ends it.
+ *
+ * What the player is good at, near things, and doing one properly: engine/mods/Caper.php.
  */
 const MCC_MASTERY = [10 => 'Rookie', 50 => 'Regular', 150 => 'Old hand', 400 => 'Professional', 1000 => 'Master'];   // successes needed => the rank's name
 const MCC_MASTERY_PAY = 2;                 // percent added to the crime's pay by each rank...
@@ -44,23 +46,28 @@ function crime_extra(int $bonus_pay, int $bonus_chance, int $done, int $streak):
 
 /**
  * The chance of success as a whole percentage, exactly as crime_commit() rolls it. $who is a row with level, crimexp,
- * exp, will and IQ. Throws FormulaError if staff's sum cannot be worked out.
+ * exp, will and IQ. $points is what their trade adds (caper_points()): it lifts nothing past MCC_CAPER_TOP, and a crime that
+ * cannot fail stays one. Throws FormulaError if staff's sum cannot be worked out.
  */
-function crime_chance(string $formula, array $who, int $extra = 0): int
+function crime_chance(string $formula, array $who, int $extra = 0, int $points = 0): int
 {
     $v = formula_value($formula, ['LEVEL' => $who['level'], 'CRIMEXP' => $who['crimexp'], 'EXP' => $who['exp'], 'WILL' => $who['will'], 'IQ' => $who['IQ']]);
-    return (int)floor(max(0.0, min(100.0, $v + $extra)));
+    $v += $extra;
+    if ($points !== 0 && $v < MCC_CAPER_TOP) {
+        $v = min(MCC_CAPER_TOP, $v + $points);
+    }
+    return (int)floor(max(0.0, min(100.0, $v)));
 }
 
 /** The chance to show: ['chance', 'about']. A sum that uses rand() changes every time, so its average is shown and marked. */
-function crime_odds(string $formula, array $who, int $extra = 0): array
+function crime_odds(string $formula, array $who, int $extra = 0, int $points = 0): array
 {
     if (!preg_match('/\brand\s*\(/i', $formula)) {
-        return ['chance' => crime_chance($formula, $who, $extra), 'about' => false];
+        return ['chance' => crime_chance($formula, $who, $extra, $points), 'about' => false];
     }
     $sum = 0;
     for ($i = 0; $i < 60; $i++) {
-        $sum += crime_chance($formula, $who, $extra);
+        $sum += crime_chance($formula, $who, $extra, $points);
     }
     return ['chance' => (int)round($sum / 60), 'about' => true];
 }
@@ -72,16 +79,17 @@ function crime_streak(int $userid): array
     return ['streak' => (int)($r['streak'] ?? 0), 'best' => (int)($r['best'] ?? 0)];
 }
 
-/** Every crime by group, in the order staff set, each with the player's own tally: [['name' => , 'crimes' => [rows]], ...]. */
+/** Every crime by group, in the order staff set, each with the player's own tally: [['name' => , 'trade' => , 'crimes' => [rows]], ...]. */
 function crime_board(int $userid): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `c`.*, `g`.`cgNAME`, `i`.`itmname`, COALESCE(`m`.`done`, 0) AS `done` FROM `crimes` AS `c`
+    foreach ($db->all('SELECT `c`.*, `g`.`cgNAME`, `g`.`craft`, `i`.`itmname`, COALESCE(`m`.`done`, 0) AS `done` FROM `crimes` AS `c`
                        LEFT JOIN `crimegroups` AS `g` ON `g`.`cgID` = `c`.`crimeGROUP` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `c`.`crimeSUCCESSITEM`
                        LEFT JOIN `v4_crime_mastery` AS `m` ON `m`.`userid` = ? AND `m`.`crime` = `c`.`crimeID`
                        ORDER BY `g`.`cgID` IS NULL, `g`.`cgORDER`, `g`.`cgID`, `c`.`crimeBRAVE`, `c`.`crimeID`', [$userid]) as $c) {
         $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['name'] = $c['cgNAME'] ?? 'Odd jobs';
+        $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['trade'] = caper_of($c);
         $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['crimes'][] = $c;
     }
     return array_values($out);
@@ -89,12 +97,12 @@ function crime_board(int $userid): array
 
 /**
  * Commit a crime. Returns ['result' => 'win', 'fail' or 'jail', 'crime' => row, 'money', 'crystals', 'exp', 'item', 'jail', 'streak' (after),
- * 'rank_up' => the new rank or 0], or ['result' => 'missing', 'broken', 'locked', 'hours' or 'brave'] when nothing happened and nothing was spent.
+ * 'rank_up' => the new rank or 0, 'learned' => from caper_learn(), 'hurt', 'part' => how a near thing went, or ''], or ['result' => 'missing', 'broken', 'locked', 'hours' or 'brave'] when nothing happened and nothing was spent.
  */
 function crime_commit(int $userid, int $crime): array
 {
     global $db;
-    $c = $db->row('SELECT `c`.*, `i`.`itmname` FROM `crimes` AS `c` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `c`.`crimeSUCCESSITEM` WHERE `c`.`crimeID` = ?', [$crime]);
+    $c = caper_crime($crime);
     if ($c === null) {
         return ['result' => 'missing'];
     }
@@ -104,68 +112,119 @@ function crime_commit(int $userid, int $crime): array
     $bonus = ['pay' => bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), 'chance' => bonus_percent($userid, 'crime_success')];
     $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus): array {
         // the player's row is held until the end, so crimes from several logins happen one after another
-        $me = $db->row('SELECT `u`.`level`, `u`.`crimexp`, `u`.`exp`, `u`.`will`, `u`.`jail`, `u`.`hospital`, `s`.`IQ` FROM `users` AS `u`
-                        INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? FOR UPDATE', [$userid]);
+        $me = caper_player($userid, true);
         if ($me === null || $me['jail'] > 0 || $me['hospital'] > 0) {
             return ['result' => 'locked'];
         }
         $streak = crime_streak($userid);
         $done = (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $crime], 0);
         $extra = crime_extra($bonus['pay'], $bonus['chance'], $done, $streak['streak']);
+        $row = caper_row($userid, true);
+        $trade = caper_of($c);
+        $bar = (int)$c['crimeBRAVE'] / max(1, (int)$me['maxbrave']);
         try {
-            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance']);
+            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance'], array_sum(caper_points($trade, $me, $row)));
         } catch (FormulaError) {
             return ['result' => 'broken'];
         }
         if (!bar_spend($userid, 'brave', (int)$c['crimeBRAVE'])) {
             return ['result' => 'brave'];
         }
-        $out = ['result' => 'fail', 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'streak' => 0, 'rank_up' => 0];
-        if (random_int(1, 100) > $chance) {
+        $out = ['result' => 'fail', 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'streak' => 0, 'rank_up' => 0, 'part' => '', 'hurt' => 0];
+        $roll = random_int(1, 100);
+        if ($roll > $chance) {
             $db->exec('UPDATE `v4_crime_streak` SET `streak` = 0 WHERE `userid` = ?', [$userid]);
             if (random_int(1, 2) === 2) {
                 $out['result'] = 'jail';
-                $out['jail'] = (int)$c['crimeJAILTIME'] > 0 ? max(1, bonus_apply((int)$c['crimeJAILTIME'], $userid, 'jail_time')) : 0;
-                $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$out['jail'], $c['crimeJREASON'], $userid]);
+                $out['jail'] = crime_jail($userid, $c);
+            } elseif ($chance > 0 && $roll <= $chance + MCC_CAPER_NEAR) {          // so near that you come away with part of it
+                $out['part'] = caper_mishap($trade);
+                $level = caper_level((int)($row['skill'][$trade] ?? 0));
+                $out = array_merge($out, crime_pay($userid, $c, $extra['pay'], MCC_CAPER_KEEP[$out['part']] + ($out['part'] === 'drop' && $level >= 10 ? 15 : 0), false));
+                $out['hurt'] = $out['part'] === 'hurt' ? caper_hurt($userid, $me, $level) : 0;
             }
-            return $out;
+        } else {
+            $out['result'] = 'win';
+            $out = array_merge($out, crime_pay($userid, $c, $extra['pay'], 100, true));
+            $out['streak'] = $streak['streak'] + 1;
+            $out['rank_up'] = crime_tally($userid, $crime, $done);
         }
-        $base = (int)$c['crimeSUCCESSMUNY'];
-        $out['result'] = 'win';
-        $out['money'] = (int)round($base * (100 + $extra['pay']) / 100);
-        $out['crystals'] = (int)$c['crimeSUCCESSCRYS'];
-        $out['exp'] = bonus_apply((int)($base / 8), $userid, 'exp_gain');
-        $out['streak'] = $streak['streak'] + 1;
-        $db->exec('UPDATE `users` SET `money` = `money` + ?, `crystals` = `crystals` + ?, `exp` = `exp` + ?, `crimexp` = `crimexp` + ? WHERE `userid` = ?',
-            [$out['money'], $out['crystals'], $out['exp'], (int)$c['crimeXP'], $userid]);
-        ledger_add($userid, 'money', $out['money'], (string)$c['crimeNAME']);
-        ledger_add($userid, 'crystals', $out['crystals'], (string)$c['crimeNAME']);
-        if ((int)$c['crimeSUCCESSITEM'] > 0) {
-            item_add($userid, (int)$c['crimeSUCCESSITEM'], 1);
-            $out['item'] = (string)($c['itmname'] ?? '');
-        }
-        $db->run('INSERT INTO `v4_crime_mastery` (`userid`, `crime`, `done`) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE `done` = `done` + 1', [$userid, $crime]);
-        $db->run('INSERT INTO `v4_crime_streak` (`userid`, `streak`, `best`) VALUES (?, 1, 1) ON DUPLICATE KEY UPDATE `streak` = `streak` + 1, `best` = GREATEST(`best`, `streak`)', [$userid]);
-        if (crime_rank($done + 1) > crime_rank($done)) {
-            $out['rank_up'] = crime_rank($done + 1);
-        }
+        $out['learned'] = caper_learn($row, $trade, $bar, $out['result'] === 'win' ? 'win' : ($out['part'] !== '' ? 'part' : 'fail'), $out['result'] === 'win' ? MCC_CAPER_FIND['press'] : 0);
+        caper_save($userid, $row);
         return $out;
     });
-    if ($out['result'] === 'win') {
-        progress_add($userid, 'crimes');
-        progress_add($userid, 'crime_money', $out['money']);
-        if ($out['rank_up'] === count(MCC_MASTERY)) {
-            wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
-        }
+    if (isset($out['part'])) {
+        crime_after($userid, $c, $out['result'], $out, $out['result'] === 'win', $out['part'] === 'seen' ? 1 : 0);
     }
-    heat_crime($userid, $c, $out['result']);
     return $out;
+}
+
+// ---- the parts a crime is made of, for one press and for a job done properly (engine/mods/CaperScene.php). The first three want the player's row held.
+
+/** Pay $share percent of a crime: money and experience, and for all of it the gold and the item too. $extra is percent more money. */
+function crime_pay(int $userid, array $c, int $extra, int $share, bool $whole): array
+{
+    global $db;
+    $base = (int)$c['crimeSUCCESSMUNY'];
+    $out = ['money' => (int)round($base * (100 + $extra) / 100 * $share / 100), 'crystals' => $whole ? (int)$c['crimeSUCCESSCRYS'] : 0, 'exp' => bonus_apply((int)((int)($base / 8) * $share / 100), $userid, 'exp_gain'), 'item' => ''];
+    $db->exec('UPDATE `users` SET `money` = `money` + ?, `crystals` = `crystals` + ?, `exp` = `exp` + ?, `crimexp` = `crimexp` + ? WHERE `userid` = ?',
+        [$out['money'], $out['crystals'], $out['exp'], $whole ? (int)$c['crimeXP'] : 0, $userid]);
+    ledger_add($userid, 'money', $out['money'], (string)$c['crimeNAME']);
+    ledger_add($userid, 'crystals', $out['crystals'], (string)$c['crimeNAME']);
+    if ($whole && (int)$c['crimeSUCCESSITEM'] > 0) {
+        item_add($userid, (int)$c['crimeSUCCESSITEM'], 1);
+        $out['item'] = (string)($c['itmname'] ?? '');
+    }
+    return $out;
+}
+
+/** One more clean one on the streak and on the crime's own tally. Returns the rank just reached, or 0. */
+function crime_tally(int $userid, int $crime, int $done): int
+{
+    global $db;
+    $db->run('INSERT INTO `v4_crime_mastery` (`userid`, `crime`, `done`) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE `done` = `done` + 1', [$userid, $crime]);
+    $db->run('INSERT INTO `v4_crime_streak` (`userid`, `streak`, `best`) VALUES (?, 1, 1) ON DUPLICATE KEY UPDATE `streak` = `streak` + 1, `best` = GREATEST(`best`, `streak`)', [$userid]);
+    return crime_rank($done + 1) > crime_rank($done) ? crime_rank($done + 1) : 0;
+}
+
+/** To a cell, for as long as the crime says. Returns the minutes. */
+function crime_jail(int $userid, array $c): int
+{
+    global $db;
+    $minutes = (int)$c['crimeJAILTIME'] > 0 ? max(1, bonus_apply((int)$c['crimeJAILTIME'], $userid, 'jail_time')) : 0;
+    $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$minutes, $c['crimeJREASON'], $userid]);
+    return $minutes;
+}
+
+/** When it is over and nothing is locked: the counters, the news and the heat. $counts: whether it is a crime that came off; $seen: witnesses. */
+function crime_after(int $userid, array $c, string $result, array $out, bool $counts, int $seen): void
+{
+    if ($counts) {
+        progress_add($userid, 'crimes');
+    }
+    if ($out['money'] > 0) {
+        progress_add($userid, 'crime_money', $out['money']);
+    }
+    if ($out['rank_up'] === count(MCC_MASTERY)) {
+        wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
+    }
+    heat_crime($userid, $c, $result);
+    if ($seen > 0 && $result !== 'jail') {
+        heat_add($userid, MCC_CAPER_SEEN * $seen, 'were seen at it: ' . $c['crimeNAME']);
+    }
+}
+
+/** 'a regular', 'an old hand'. */
+function crime_rank_a(int $rank): string
+{
+    return ($rank === 3 ? 'an ' : 'a ') . strtolower(crime_rank_name($rank));
 }
 
 /** What crime_commit() returned, as the card the player sees. The words of a crime are staff's own and may hold HTML. $level: a level just reached. */
 function crime_said(array $r, int $level = 0): string
 {
     $c = $r['crime'] ?? null;
+    $more = ($level > 0 ? " <b>You are now level {$level}.</b>" : '') . (isset($r['learned']) ? caper_after($r['learned']) : '');
     switch ($r['result']) {
         case 'missing':
             return play_outcome('info', 'No such crime', 'Invalid crime. Whoever told you about it was having you on.');
@@ -178,14 +237,16 @@ function crime_said(array $r, int $level = 0): string
         case 'brave':
             return play_outcome('info', 'Not enough brave', 'You do not have enough brave for this one. It comes back every five minutes.');
         case 'win':
-            $text = $c['crimeITEXT'] . ' ' . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . ($level > 0 ? " <b>You are now level {$level}.</b>" : '');
+            $text = $c['crimeITEXT'] . ' ' . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . $more;
             $gains = ['money' => $r['money'], 'crystals' => $r['crystals'], 'exp' => $r['exp'], 'item' => $r['item']];
             return $r['rank_up'] > 0
-                ? play_outcome('jackpot', 'You are now ' . ($r['rank_up'] === 3 ? 'an ' : 'a ') . strtolower(crime_rank_name($r['rank_up'])), $text, $gains + ['mastery' => "Rank {$r['rank_up']} of " . count(MCC_MASTERY)])
-                : play_outcome('win', 'It came off', $text, $gains);
+                ? play_outcome('jackpot', 'You are now ' . crime_rank_a($r['rank_up']), $text, $gains + ['mastery' => "Rank {$r['rank_up']} of " . count(MCC_MASTERY)])
+                : play_outcome($r['learned']['find'] !== '' ? 'jackpot' : 'win', 'It came off', $text, $gains);
         case 'jail':
-            return play_outcome('lose', 'Caught', $c['crimeITEXT'] . ' ' . $c['crimeJTEXT'], ['jail' => $r['jail']]);
+            return play_outcome('lose', 'Caught', $c['crimeITEXT'] . ' ' . $c['crimeJTEXT'] . $more, ['jail' => $r['jail']]);
         default:
-            return play_outcome('lose', 'It went wrong', $c['crimeITEXT'] . ' ' . $c['crimeFTEXT']);
+            [$title, $text] = ['drop' => ['You dropped the bag', 'You are three streets away before you feel how light it is.'], 'seen' => ['Somebody saw you', 'You got away with part of it. So did they, with your description.'],
+                'hurt' => ['It cost you some skin', 'There was a fence. You have part of it, and part of the money.']][$r['part']] ?? ['It went wrong', $c['crimeFTEXT']];
+            return play_outcome('lose', $title, $c['crimeITEXT'] . ' ' . $text . $more, ['money' => $r['money'], 'exp' => $r['exp'], 'hp' => -$r['hurt']]);
     }
 }

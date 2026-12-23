@@ -46,7 +46,14 @@ final class CronOneDay extends CronHandler
             'updateBankInterests',
             'clearVotes',
             'patronDay',
+            'minderDay',
         ], $this);
+    }
+
+    /** Wages and tempers of everybody's guards: engine/mods/Minders.php. */
+    public function minderDay(): void
+    {
+        minders_daily();
     }
 
     /** Members, renewals and orders: engine/mods/Members.php. */

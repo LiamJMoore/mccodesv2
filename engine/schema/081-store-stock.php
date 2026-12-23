@@ -31,6 +31,6 @@ foreach (['store_currencies' => 'gbp', 'store_paypal' => '0', 'store_ceiling' =>
     'store_goal' => '0', 'store_goal_kind' => 'crime_pay', 'store_goal_percent' => '10', 'store_goal_hours' => '72', 'store_goal_met' => '', 'store_goal_until' => '0', 'store_goal_now' => ''] as $name => $value) {
     $out[] = "INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) SELECT '{$name}', '{$value}', 'string' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `settings` WHERE `conf_name` = '{$name}')";
 }
-// Crystals can be bought with money, and stats are not for sale: the temple stops trading crystals for IQ.
+// Gold can be bought with money, and stats are not for sale: the temple stops trading gold for IQ.
 $out[] = "UPDATE `settings` SET `conf_value` = '0' WHERE `conf_name` = 'ct_iqpercrys'";
 return $out;

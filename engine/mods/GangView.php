@@ -65,7 +65,7 @@ function yg_home(array $y): void
         echo "<p class='yg-line'>" . gang_crest((int)$w['them']['gangID'], gang_plain($w['them']['gangNAME']), '', 28) . '<span>With ' . gang_link($w['them']) . ", {$w['score']} to {$w['against']}</span></p>";
     }
     echo $wars ? "<p><a href='yourgang.php?action=warview'>The war room</a></p>" : "<p class='quiet'>None. Enjoy it.</p>";
-    echo '<h4>The next job</h4>' . ((int)$g['gangCRIME'] > 0 && $g['ocNAME'] !== null ? yg_planning($g) : "<p class='quiet'>Nothing planned.</p>");
+    echo '<h4>The next operation</h4>' . yg_op_line($g);
     $held = array_map(fn (array $c): string => e($c['cityname']), $db->all('SELECT `c`.`cityname` FROM `v3_turf` AS `t` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `t`.`city` WHERE `t`.`week` = ? AND `t`.`gang` = ? AND `t`.`points` >= ?
         AND NOT EXISTS (SELECT 1 FROM `v3_turf` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`week` = `t`.`week` AND `x`.`city` = `t`.`city` AND (`x`.`points` > `t`.`points` OR `x`.`points` = `t`.`points` AND `x`.`gang` < `t`.`gang`)) ORDER BY `c`.`cityminlevel`', [turf_week(), $gid, MCC_TURF_MIN_POINTS]));
     echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
@@ -163,6 +163,15 @@ function yg_armoury(array $y): void
     $stock = armoury_stock($gid);
     $out = array_count_values(array_column($loans, 'item'));
     $held = array_sum(array_column($stock, 'qty'));
+    $waits = [];                                       // item => who is waiting for it, or has it kept for them
+    foreach ($db->all('SELECT `item`, `userid`, `held` FROM `v4_gang_wants` WHERE `gang` = ? ORDER BY `at`', [$gid]) as $w) {
+        if ((int)$w['held'] === 0 || (int)$w['held'] >= $now) {
+            $waits[(int)$w['item']][(int)$w['userid']] = (int)$w['held'];
+        }
+    }
+    $crewed = $runs ? array_map('intval', array_column($db->all('SELECT `c`.`userid` FROM `v4_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `o`.`gang` = ? AND `c`.`live` = 1', [$gid]), 'userid')) : [];
+    $whys = ($y['wars'] ? ['war' => MCC_ARMOURY_KIT['war']] : []) + ($crewed ? ['op' => MCC_ARMOURY_KIT['op']] : []);
+    $why = implode('', array_map(fn (string $k): string => "<option value='{$k}'>" . ucfirst($whys[$k]) . '</option>', array_keys($whys)));
     $mine = array_column(array_filter($loans, fn (array $l): bool => (int)$l['userid'] === $userid), null, 'kind');
     echo "<p class='lede'>{$held} of " . armoury_room($rooms['armoury']) . ' places taken. What is lent stays the gang\'s: it is in your hands for a fight, and it cannot be sold, sent or lost.</p>';
     $clock = fn (int $until): string => $until - $now > 3600 ? yg_plural((int)round(($until - $now) / 3600), 'hour', 'hours') : yg_plural(max(1, (int)round(($until - $now) / 60)), 'minute', 'minutes');
@@ -170,7 +179,7 @@ function yg_armoury(array $y): void
         echo "<h4>Out on loan</h4><ul class='yg-people yg-loans'>";
         foreach ($loans as $l) {
             $own = (int)$l['userid'] === $userid;
-            echo '<li>' . art_face_img((int)$l['userid'], 48) . "<div class='yg-who'><b>" . e(gang_plain($l['itmname'])) . '</b><small>' . ($own ? 'You have it' : 'With ' . gang_player_link((int)$l['userid'], $l['username'])) . ', ' . $clock((int)$l['until']) . ' left</small></div>'
+            echo '<li>' . art_face_img((int)$l['userid'], 48) . "<div class='yg-who'><b>" . e(gang_plain($l['itmname'])) . '</b><small>' . ($own ? 'You have it' : 'With ' . gang_player_link((int)$l['userid'], $l['username'])) . ', ' . ($l['why'] !== null ? MCC_ARMOURY_KIT[$l['why']] ?? '' : $clock((int)$l['until']) . ' left') . (($n = count(array_filter($waits[(int)$l['item']] ?? [], fn (int $h): bool => $h === 0))) > 0 ? '. ' . yg_plural($n, 'person is', 'people are') . ' waiting for it' : '') . '</small></div>'
                 . ($own || $runs ? yg_form('loan_end', "<button class='ghost'>" . ($own ? 'Bring it back' : 'Call it back') . "<span class='vh'>: " . e(gang_plain($l['itmname'])) . '</span></button>', ['loan' => (int)$l['id']]) : '') . '</li>';
         }
         echo '</ul>';
@@ -194,9 +203,12 @@ function yg_armoury(array $y): void
             $free = (int)$i['qty'] - ($out[$id] ?? 0);
             $what = $kind === 'weapon' ? "{$i['weapon']} power" : ($kind === 'armour' ? "{$i['armor']} protection" : yg_heals($i));
             $act = $kind === 'medical' ? ($doses > 0 && $free > 0 ? yg_form('dose', "<button class='ghost'>Take one<span class='vh'>: " . e(gang_plain($i['itmname'])) . '</span></button>', ['item' => $id]) : '')
-                : (isset($mine[$kind]) || $free < 1 ? '' : yg_form('borrow', "<label class='yg-hide' for='for-{$id}'>For how long</label><select id='for-{$id}' name='hours'>{$hours}</select><button class='ghost'>Borrow<span class='vh'>: " . e(gang_plain($i['itmname'])) . '</span></button>', ['item' => $id], 'yg-row'));
-            $rows .= "<li><div class='yg-who'><b>" . e(gang_plain($i['itmname'])) . "</b><small>{$what}</small></div><span class='yg-count'>{$free} on the shelf" . ($free < (int)$i['qty'] ? ", " . ((int)$i['qty'] - $free) . ' out' : '') . "</span>{$act}"
-                . ($runs && $free > 0 ? "<details class='yg-give' id='give-{$id}'><summary>Give away</summary>" . yg_form('arm_give', "<label class='yg-hide' for='to-{$id}'>To</label><select id='to-{$id}' name='who'>{$people}</select><button class='danger'>For good</button>", ['item' => $id], 'yg-row') . '</details>' : '') . '</li>';
+                : (isset($waits[$id][$userid]) && $waits[$id][$userid] === 0 ? yg_form('arm_unwant', "<button class='ghost'>Stop waiting<span class='vh'>: " . e(gang_plain($i['itmname'])) . '</span></button>', ['item' => $id])
+                : ($free - count(array_filter($waits[$id] ?? [], fn (int $h, int $u): bool => $h > 0 && $u !== $userid, ARRAY_FILTER_USE_BOTH)) < 1 ? yg_form('arm_want', "<button class='ghost'>Ask for it<span class='vh'>: " . e(gang_plain($i['itmname'])) . '</span></button>', ['item' => $id])
+                : (isset($mine[$kind]) ? '' : yg_form('borrow', "<label class='yg-hide' for='for-{$id}'>For how long</label><select id='for-{$id}' name='hours'>{$hours}</select><button class='ghost'>Borrow<span class='vh'>: " . e(gang_plain($i['itmname'])) . '</span></button>', ['item' => $id], 'yg-row'))));
+            $rows .= "<li><div class='yg-who'><b>" . e(gang_plain($i['itmname'])) . "</b><small>{$what}</small></div><span class='yg-count'>{$free} on the shelf" . ($free < (int)$i['qty'] ? ", " . ((int)$i['qty'] - $free) . ' out' : '') . (($waits[$id][$userid] ?? 0) > 0 ? '. One is kept for you' : '') . "</span>{$act}"
+                . ($runs && $free > 0 ? "<div class='yg-acts'>" : '') . ($runs && $free > 0 && $why !== '' && $kind !== 'medical' ? "<details class='yg-give' id='issue-{$id}'><summary>Issue it</summary>" . yg_form('arm_issue', "<label class='yg-hide' for='is-{$id}'>To</label><select id='is-{$id}' name='who'>{$people}</select><label class='yg-hide' for='why-{$id}'>For</label><select id='why-{$id}' name='why'>{$why}</select><button>Issue it</button>", ['item' => $id], 'yg-row') . '</details>' : '')
+                . ($runs && $free > 0 ? "<details class='yg-give' id='give-{$id}'><summary>Give away</summary>" . yg_form('arm_give', "<label class='yg-hide' for='to-{$id}'>To</label><select id='to-{$id}' name='who'>{$people}</select><button class='danger'>For good</button>", ['item' => $id], 'yg-row') . '</details></div>' : '') . '</li>';
         }
         if ($rows !== '') {
             echo "<h4>{$title}</h4>" . ($kind === 'medical' ? "<p class='quiet'>" . ($doses > 0 ? 'Used on the spot. ' . yg_plural($doses, 'dose', 'doses') . ' a day for each of you.' : 'Nobody here to give it: that takes an infirmary.') . '</p>' : (isset($mine[$kind]) ? "<p class='quiet'>You have one of these out already. Bring it back to borrow another.</p>" : '')) . "<ul class='yg-shelf'>{$rows}</ul>";
@@ -215,7 +227,7 @@ function yg_armoury(array $y): void
     if ($book) {
         echo "<h4>The book</h4><ul class='yg-log'>";
         foreach ($book as $m) {
-            $who = $m['username'] === null ? 'Somebody who is gone' : gang_player_link((int)$m['userid'], $m['username']);
+            $who = (int)$m['userid'] === 0 ? 'The crew' : ($m['username'] === null ? 'Somebody who is gone' : gang_player_link((int)$m['userid'], $m['username']));
             echo "<li><span>{$who} " . MCC_ARMOURY_MOVES[$m['what']] . ' ' . ((int)$m['qty'] > 1 ? "{$m['qty']} x " : '') . e(gang_plain($m['itmname'] ?? 'something')) . ($m['what'] === 'called' ? ' back' : '') . ((int)$m['other'] > 0 && $m['other_name'] !== null ? ', by ' . gang_player_link((int)$m['other'], $m['other_name']) : '') . '</span><small>' . yg_when((int)$m['at']) . '</small></li>';
         }
         echo '</ul>';
@@ -409,8 +421,8 @@ function yg_ranks(array $y): string
         return $o;
     };
     $form = fn (int $id, string $name, array $can, int $money, int $crystals, string $button): string => yg_form('rank_save', "<label for='rank-{$id}'>Name</label><input type='text' id='rank-{$id}' name='name' value='" . e($name) . "' maxlength='" . MCC_GANG_RANK_NAME . "' required />
-<fieldset><legend>May</legend>" . $boxes("r{$id}", $can) . "</fieldset><label for='rank-m-{$id}'>Vault, a day</label><input type='text' inputmode='numeric' id='rank-m-{$id}' name='money' value='" . ($money ?: '') . "' placeholder='0' autocomplete='off' />
-<label for='rank-c-{$id}'>Crystals, a day</label><input type='text' inputmode='numeric' id='rank-c-{$id}' name='crystals' value='" . ($crystals ?: '') . "' placeholder='0' autocomplete='off' /><button" . ($id > 0 ? " class='ghost'" : '') . ">{$button}</button>", ['rank' => $id], 'yg-fields');
+<fieldset><legend>May</legend>" . $boxes("r{$id}", $can) . "</fieldset><label for='rank-m-{$id}'>Paid or lent, a day</label><input type='text' inputmode='numeric' id='rank-m-{$id}' name='money' value='" . ($money ?: '') . "' placeholder='0' autocomplete='off' />
+<label for='rank-c-{$id}'>Gold, a day</label><input type='text' inputmode='numeric' id='rank-c-{$id}' name='crystals' value='" . ($crystals ?: '') . "' placeholder='0' autocomplete='off' /><button" . ($id > 0 ? " class='ghost'" : '') . ">{$button}</button>", ['rank' => $id], 'yg-fields');
     $o = '';
     foreach ($ranks as $id => $r) {
         $can = array_filter(explode(',', $r['can']));

@@ -142,7 +142,7 @@ $ladder = store_ladder($cur);
 $first = (int)store_opt('first_bonus');
 $first = $first > 0 && $db->value('SELECT 1 FROM `v4_first_buys` WHERE `userid` = ?', [$userid]) === null ? $first : 0;
 $waiting = $db->row("SELECT `ref`, `title` FROM `v4_orders` WHERE `buyer` = ? AND `state` = 'new' AND `created` >= ? ORDER BY `id` DESC LIMIT 1", [$userid, time() - MCC_STORE_OPEN_FOR]);
-echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight for you, and all of it can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend crystals</a>";
+echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight for you, and all of it can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend gold</a>";
 foreach (count(store_currencies()) > 1 ? store_currencies() : [] as $x) {
     echo "<a href='store.php?cur={$x}'" . ($x === $cur ? " class='on' aria-current='true'" : '') . '>' . strtoupper($x) . '</a>';
 }
@@ -153,7 +153,7 @@ if ($waiting !== null) {
 $packs = $kind('crystals');
 uasort($packs, fn (array $a, array $b): int => $a['prices'][$cur] <=> $b['prices'][$cur]);
 if ($packs) {
-    echo shop_window($packs, $cur, (bool)$open) . "<p class='under'>The bigger the box, the more crystals to the " . MCC_STORE_MONEY[$cur][1] . '.' . ($first > 0 ? " <b>Your first purchase brings {$first} crystals more</b>, whatever it is. Once." : '') . '</p>';
+    echo shop_window($packs, $cur, (bool)$open) . "<p class='under'>The bigger the box, the more gold to the " . MCC_STORE_MONEY[$cur][1] . '.' . ($first > 0 ? " <b>Your first purchase brings {$first} gold more</b>, whatever it is. Once." : '') . '</p>';
 }
 
 $kits = $kind('kit');

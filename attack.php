@@ -75,6 +75,10 @@ if ($fight === null) {
     $why = fight_refusal($me, $them);
     $shape = ['attacker' => $userid, 'defender' => $target, 'state' => 'face', 'turn' => 0, 'tell' => '', 'slot' => '', 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0,
         'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0, 'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => []];
+    $man = $why === null ? minder_beside($target, time()) : null;
+    if ($man !== null) {
+        $shape['kit']['d']['man'] = minder_kit($man);
+    }
     [$words, $tone, $detail] = fight_read($me['kit'], $them['kit'], (int)$me['hp'], (int)$them['hp']);
     echo "<div class='bout'>{$said}<h3 class='sr'>You against " . e($name) . '</h3>' . fight_ring($shape, (string)$me['username'], $name) . "<div class='faceoff'>" . fight_tape($me['kit'], $them['kit']);
     if ($why !== null) {
@@ -83,7 +87,7 @@ if ($fight === null) {
         echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>'
             . play_form("attack.php?ID={$target}", 'fight', "<button type='submit' class='big'>Start the fight</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
     }
-    echo '</div></div>';
+    echo '</div>' . ($man !== null ? minder_warning($man, $target, $name) : '') . '</div>';
 } else {
     $n = $fight['turn'];
     echo "<div class='bout'>{$said}<h3 class='sr'>Your fight with " . e($name) . '</h3>' . fight_ring($fight, (string)$me['username'], $name, $played);

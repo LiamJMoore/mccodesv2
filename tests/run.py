@@ -57,9 +57,10 @@ def run(name, command, port, a, base):
     client = shutil.which("mariadb") or shutil.which("mysql")
     steps = [[client, "-h", a.host, "-u", a.user, f"-p{a.password}", "-e", f"CREATE DATABASE IF NOT EXISTS `{db}`"],
              ["php", "tools/dev/setup.php", f"--host={a.host}", f"--user={a.user}", f"--pass={a.password}", f"--db={db}", "--force"],
+             # nothing refills in the middle of a sum (a set that is about the timed updates sets the clock itself);
              # no happening or weather may be on, and the living city may not touch prices or pay, while checks compare exact sums;
              # tests/v4/world.py sets the happenings it needs, tests/v4/weather.py the weather, and tests/v4/living.py turns the city back on
-             [client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-e", "DELETE FROM settings WHERE conf_name IN ('engine_happening', 'engine_living', 'engine_weather'); INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_happening', 'off', 'string'), ('engine_living', 'off', 'string'), ('engine_weather', 'off', 'string')"], command]
+             [client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-e", "UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY; DELETE FROM settings WHERE conf_name IN ('engine_happening', 'engine_living', 'engine_weather'); INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_happening', 'off', 'string'), ('engine_living', 'off', 'string'), ('engine_weather', 'off', 'string')"], command]
     env = dict(os.environ, MCC_TEST_PORT=str(port))
     said = ""
     for step in steps:
@@ -69,13 +70,14 @@ def run(name, command, port, a, base):
         said = r.stdout + r.stderr
         if r.returncode:
             break
-    else:
-        # a page can break and the checks still read what they looked for: the game's own list of faults has to be empty
+    broken = r.returncode
+    if not broken or step is command:
+        # a page can break and the checks still read what they looked for: the game's own list of faults has to be empty.
+        # After a failure it says why.
         r = subprocess.run([client, "-h", a.host, "-u", a.user, f"-p{a.password}", db, "-NBe", "SELECT ref, page, LEFT(what, 160), LEFT(place, 160) FROM v4_faults"], capture_output=True, text=True, errors="replace")
         if r.returncode or r.stdout.strip():
-            return name, 1, said + "\nFAIL  no page broke along the way\n      " + (r.stdout or r.stderr).strip().replace("\n", " | "), time.time() - started
-        return name, 0, said, time.time() - started
-    return name, r.returncode, said, time.time() - started
+            return name, broken or 1, said + "\nFAIL  no page broke along the way\n      " + (r.stdout or r.stderr).strip().replace("\n", " | "), time.time() - started
+    return name, broken, said, time.time() - started
 
 
 def main():

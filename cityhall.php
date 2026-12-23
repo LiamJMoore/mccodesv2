@@ -98,7 +98,7 @@ if ($is_don) {
         . ($wait > 0 ? 'You can change it again in ' . max(1, (int)ceil($wait / 3600)) . ' h.' : 'Once a day. It feeds the fund, up to ' . money_formatter(MCC_HALL_TAX_WEEK_CAP) . ' a week, and nobody will thank you.') . '</small>')
         . ($broke ? "<div><b>The policy</b><small>You have changed it once. That is all a week allows.</small></div>"
             : $form('decree', "<label for='decree'>Change the policy</label><span class='row'><select id='decree' name='policy'>{$opts}</select><button class='ghost'>Break your word</button></span><small>Once, and it goes on your record.</small>"))
-        . "</div><p class='quiet'>Public works are further down: only you can sign for them. Finish the week with at least one built and the city gives you " . MCC_HALL_STIPEND . ' crystals.</p></section>';
+        . "</div><p class='quiet'>Public works are further down: only you can sign for them. Finish the week with at least one built and the city gives you " . MCC_HALL_STIPEND . ' gold.</p></section>';
 }
 
 // ---- the election

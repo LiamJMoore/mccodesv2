@@ -54,7 +54,8 @@ if (in_array($action, ['newjobrank', 'jobrankedit', 'jobrankdele'], true))
     $h->endpage();
     exit;
 }
-$fields = ['jNAME' => ['Name', 'text'], 'jDESC' => ['Description', 'text', 255], 'jOWNER' => ['Who runs it', 'text']];
+$fields = ['jNAME' => ['Name', 'text'], 'jDESC' => ['Description', 'text', 255], 'jOWNER' => ['Who runs it', 'text'],
+    'jTRADE' => ['Kind of work', 'select', ['' => 'Work it out from its ranks'] + array_column(array_map(fn (string $k, array $t): array => [$k, $t['name']], array_keys(MCC_CAREERS), MCC_CAREERS), 1, 0), 'value' => '', 'hint' => 'Decides what happens on a shift and what the job lends whoever climbs it.']];
 if ($action === 'newjob')
 {
     // a job is no use without a rank to start at, so both are made together

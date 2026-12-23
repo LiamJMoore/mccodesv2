@@ -104,7 +104,7 @@ function accounts_pairs(int $now): array
     }
     foreach (accounts_gifts($since) as $g) {
         $sent = [];
-        foreach (['money' => fn ($n) => money_formatter($n), 'crystals' => fn ($n) => number_format($n) . ($n === 1 ? ' crystal' : ' crystals'), 'items' => fn ($n) => number_format($n) . ($n === 1 ? ' item' : ' items')] as $what => $say) {
+        foreach (['money' => fn ($n) => money_formatter($n), 'crystals' => fn ($n) => number_format($n) . ' gold', 'items' => fn ($n) => number_format($n) . ($n === 1 ? ' item' : ' items')] as $what => $say) {
             if ($g[$what] > 0) {
                 $sent[] = $say($g[$what]);
             }
@@ -117,7 +117,7 @@ function accounts_pairs(int $now): array
     return $pairs;
 }
 
-/** Gifts that run one way between two players since a time: from, to, n, money, crystals, items, same (address), back. */
+/** Gifts that run one way between two players since a time: from, to, n, money, gold, items, same (address), back. */
 function accounts_gifts(int $since): array
 {
     global $db;

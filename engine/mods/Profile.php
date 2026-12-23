@@ -21,34 +21,42 @@ function profile_rank(int $level): string
     return $title;
 }
 
-/** The card shown at the top of a profile. $r is the player's row (userid, level, signedup, hospital, hospreason, jail, jail_reason, laston). */
-function profile_card(array $r): string
+/** How few people hold a medal, when it is few enough to be worth saying. */
+function profile_rarity(int $n, int $of): string
+{
+    return match (true) {
+        $n < 1 || $of < 10 => '', $n === 1 => '<small>Nobody else has it</small>', $n * 100 <= $of => '<small>1 in ' . number_format(intdiv($of, $n)) . '</small>',
+        $n * 4 <= $of => '<small>' . max(1, intdiv($n * 100, $of)) . '% have it</small>', default => '',
+    };
+}
+
+/** The card shown at the top of a profile. $r is the player's row (userid, level, signedup, hospital, hospreason, jail, jail_reason, laston); $ranks from showcase_ranks(), which puts the medals fewest people hold first. */
+function profile_card(array $r, ?array $ranks = null): string
 {
     $id = (int)$r['userid'];
     $days = max(0, intdiv(time() - (int)$r['signedup'], 86400));
-    $earned = function_exists('achievements_earned') ? achievements_earned($id) : [];
+    $earned = $ranks['earned'] ?? achievements_earned($id);
     $out = '';
     if ((int)($r['hospital'] ?? 0) > 0) {
         $out .= "<div class='profile-status hosp'><b>In hospital</b> for {$r['hospital']} minutes" . (($r['hospreason'] ?? '') !== '' ? '<br /><small>' . $r['hospreason'] . '</small>' : '') . '</div>';
     } elseif ((int)($r['jail'] ?? 0) > 0) {
         $out .= "<div class='profile-status jail'><b>In jail</b> for {$r['jail']} minutes" . (($r['jail_reason'] ?? '') !== '' ? '<br /><small>' . e((string)$r['jail_reason']) . '</small>' : '') . '</div>';
     }
-    $out .= "<div class='season-head'><div><small>Level</small><b>{$r['level']}</b></div><div><small>Rank</small><b>" . e(profile_rank((int)$r['level'])) . "</b></div><div><small>Days in the game</small><b>" . number_format($days)
-        . "</b></div><div><small>Medals</small><b>" . count($earned) . '</b></div>' . (function_exists('fame_of') ? '<div><small>Reputation</small><b>' . e(fame_reputation(fame_of($id)['total'])) . '</b></div>' : '') . '<div><small>Status</small><b>' . ((int)$r['laston'] >= time() - 900 ? 'Online' : 'Offline') . '</b></div></div>';
+    $fame = $ranks['fame'] ?? fame_of($id, $earned);
+    $out .= "<div class='season-head'><div><small>Days in the game</small><b>" . number_format($days)
+        . "</b></div><div><small>Medals</small><b>" . count($earned) . '</b></div><div><small>Fights won</small><b>' . number_format($fame['parts'][0][1]) . '</b></div><div><small>Crimes</small><b>' . number_format($fame['parts'][3][1]) . '</b></div><div><small>Reputation</small><b>' . e(fame_reputation($fame['total'])) . '</b></div>' . '</div>';
     $sp = function_exists('marriage_spouse') ? marriage_spouse($id) : null;
     if ($sp !== null) {
         $out .= "<p class='profile-spouse'>Married to <a href='viewuser.php?u={$sp['spouse']}'>" . e((string)$sp['username']) . '</a> for ' . number_format(intdiv(time() - (int)$sp['since'], 86400)) . ' days.</p>';
     }
-    $st = function_exists('stall_of') ? stall_of($id) : null;
-    if ($st !== null) {
-        $out .= "<p class='profile-spouse'>Runs the stall <a href='stall.php?u={$id}'>" . e($st['name']) . '</a>.</p>';
-    }
     if ($earned) {
         arsort($earned);
+        $rare = $ranks['rare'] ?? [];
+        $held = $rare ? array_intersect_key(array_replace($rare, $earned), $earned) : $earned;
         $out .= "<div class='profile-medals'>";
-        foreach (array_slice(array_keys($earned), 0, 8) as $key) {
+        foreach (array_slice(array_keys($held), 0, 8) as $key) {
             if (isset(MCC_ACHIEVEMENTS[$key])) {
-                $out .= "<span title='" . e(achievement_goal(MCC_ACHIEVEMENTS[$key])) . "'>" . e(MCC_ACHIEVEMENTS[$key]['name']) . '</span>';
+                $out .= "<span title='" . e(achievement_goal(MCC_ACHIEVEMENTS[$key])) . "'>" . medal_svg($key, true, 52) . e(MCC_ACHIEVEMENTS[$key]['name']) . profile_rarity($rare[$key] ?? 0, $ranks['of'] ?? 0) . '</span>';
             }
         }
         $out .= count($earned) > 8 ? "<a href='achievements.php?u={$id}'>all " . count($earned) . '</a>' : '';

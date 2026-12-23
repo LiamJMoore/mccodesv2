@@ -116,6 +116,7 @@ function hq_start(int $gang, int $by, string $room): array
             gang_refuse('There is no floor space left. A higher gang level brings more, or knock something down.');
         }
         [$cost, $shifts, $goods] = MCC_HQ_LEVELS[$to];
+        vault_why('build', $by);
         if (!vault_take($gang, $cost)) {
             gang_refuse('The builders want ' . money_formatter($cost) . ' and the vault holds ' . money_formatter((int)$g['gangMONEY']) . '.');
         }
@@ -133,6 +134,7 @@ function hq_stop(int $gang, int $by): array
     return gang_act($gang, $by, 'build', function (array $g, array $people) use ($db, $gang, $by) {
         $w = hq_works($gang, true) ?? gang_refuse('The builders are not in.');
         $db->exec('DELETE FROM `v4_gang_works` WHERE `gang` = ?', [$gang]);
+        vault_why('build', $by);
         vault_give($gang, (int)$w['cost']);
         gang_log($gang, gang_player_link($by, $people[$by]['username']) . ' called off the work on the ' . MCC_HQ_ROOMS[$w['room']][0] . '. ' . money_formatter((int)$w['cost']) . ' went back in the vault.');
         return ['cost' => (int)$w['cost'], 'name' => MCC_HQ_ROOMS[$w['room']][0]];
@@ -357,7 +359,7 @@ function gang_week_turn(array $g): bool
         if ($db->value('SELECT `gangID` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]) === null) {
             return false;
         }
-        $db->run('INSERT IGNORE INTO `v4_gang` (`gang`) VALUES (?)', [$gang]);
+        $db->run('INSERT INTO `v4_gang` (`gang`) VALUES (?) ON DUPLICATE KEY UPDATE `gang` = `gang`', [$gang]);
         $was = (string)$db->value('SELECT `week` FROM `v4_gang` WHERE `gang` = ? FOR UPDATE', [$gang], '');
         if ($was === $now) {
             return false;
@@ -411,6 +413,7 @@ function gang_goal_pay(int $gang, string $week): bool
         return false;
     }
     $db->exec('UPDATE `v4_gang_goals` SET `paid` = 1 WHERE `gang` = ? AND `week` = ?', [$gang, $week]);
+    vault_why('goal');
     vault_give($gang, (int)$o['money']);
     $db->exec('UPDATE `v4_gang` SET `xp` = `xp` + ? WHERE `gang` = ?', [MCC_GANG_GOAL_XP, $gang]);
     gang_log($gang, 'The week&#039;s goal was met: ' . lcfirst(sprintf(MCC_GANG_GOALS[$o['stat']][1], number_format((int)$o['target']))) . '. ' . money_formatter((int)$o['money']) . ' went in the vault.');

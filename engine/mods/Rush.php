@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * LMCodes: finish now. Any clock in the game can be cut short for crystals, up to a number of hours a day that the owner
+ * LMCodes: finish now. Any clock in the game can be cut short for gold, up to a number of hours a day that the owner
  * sets. The last couple of minutes are always free. Never hospital, jail or cells: those are not for sale here.
  *
  * A clock kept as "a column that says when" is one line, at the foot of its mod:
@@ -18,11 +18,11 @@ declare(strict_types=1);
  * the player's row locked, so the same press from several places happens once.
  */
 const MCC_RUSH_FREE = 120;                // with this many seconds left, or fewer, it costs nothing
-const MCC_RUSH_PRICE = 3;                 // crystals for one hour
-const MCC_RUSH_BEND = 0.72;               // and longer waits cost less by the hour: 8 hours are 14 crystals, 24 are 30
+const MCC_RUSH_PRICE = 3;                 // gold for one hour
+const MCC_RUSH_BEND = 0.72;               // and longer waits cost less by the hour: 8 hours are 14 gold, 24 are 30
 const MCC_RUSH_COURSE_DAY = 43200;        // a day at school counts as twelve hours: they are not open all night
 
-/** The price in crystals of so many seconds: smooth, never less than one, nothing at the very end. */
+/** The price in gold of so many seconds: smooth, never less than one, nothing at the very end. */
 function rush_price(int $seconds): int
 {
     return $seconds <= MCC_RUSH_FREE ? 0 : max(1, (int)ceil(MCC_RUSH_PRICE * ($seconds / 3600) ** MCC_RUSH_BEND));
@@ -105,7 +105,7 @@ function rush_finish(int $userid, string $kind, int $id, ?int $seen = null): arr
                 $out = 'The price is not what you were shown. Look again.';
                 return false;
             } elseif (!wallet_take($userid, 'crystals', $price)) {
-                $out = "That takes {$price} crystals.";
+                $out = "That takes {$price} gold.";
                 return false;
             }
         }
@@ -149,7 +149,7 @@ function rush_button(string $kind, int $id, int $left, string $back = ''): strin
     } else {
         $have = once('rush_crystals', fn (): int => (int)$db->value('SELECT `crystals` FROM `users` WHERE `userid` = ?', [(int)$userid], 0));
         $about = store_about($price);
-        $inner = "<button class='ghost'" . ($have < $price ? ' disabled' : '') . ">{$words} " . ui_icon('gem', 15) . " {$price}<span class='sr'> crystals</span></button><small>" . ($about !== '' ? ucfirst($about) . '. ' : '') . rush_span($today) . ' left today</small>';
+        $inner = "<button class='ghost'" . ($have < $price ? ' disabled' : '') . ">{$words} " . ui_icon('gold', 15) . " {$price}<span class='sr'> gold</span></button><small>" . ($about !== '' ? ucfirst($about) . '. ' : '') . rush_span($today) . ' left today</small>';
         if ($have < $price) {
             return "<div class='rush'><div class='play'>{$inner}</div>" . store_short($price, $have, $back) . '</div>';
         }

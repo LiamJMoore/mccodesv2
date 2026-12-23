@@ -10,13 +10,13 @@ declare(strict_types=1);
  *
  * To add an upgrade: a line in MCC_UPGRADES, and patron_extra() wherever the limit is checked.
  */
-/** The tiers. 'worth' is what thirty days are worth in crystals: days are changed from one tier to another at this rate. */
+/** The tiers. 'worth' is what thirty days are worth in gold: days are changed from one tier to another at this rate. */
 const MCC_TIERS = [
     1 => ['name' => 'Regular', 'a' => 'a Regular', 'worth' => 75],
     2 => ['name' => 'Insider', 'a' => 'an Insider', 'worth' => 150],
     3 => ['name' => 'High Table', 'a' => 'one of the High Table', 'worth' => 300],
 ];
-/** Things that last. 'n' is how much more of it there is, 'tier' the membership that lends it, 'price' in crystals to keep it. */
+/** Things that last. 'n' is how much more of it there is, 'tier' the membership that lends it, 'price' in gold to keep it. */
 const MCC_UPGRADES = [
     'stall' => ['name' => 'A longer stall', 'what' => 'Ten more kinds of item on your market stall.', 'n' => 10, 'price' => 60, 'tier' => 1, 'icon' => 'cart', 'href' => 'stall.php'],
     'swap' => ['name' => 'A second swap', 'what' => 'Hand back two missions a day instead of one.', 'n' => 1, 'price' => 80, 'tier' => 1, 'icon' => 'target', 'href' => 'missions.php'],
@@ -95,7 +95,7 @@ function patron_extra(int $userid, string $key): int
     return patron_has($userid, $key) !== '' ? MCC_UPGRADES[$key]['n'] : 0;
 }
 
-/** Buy an upgrade for good, in crystals. Null when bought, or why not. */
+/** Buy an upgrade for good, in gold. Null when bought, or why not. */
 function upgrade_buy(int $userid, string $key): ?string
 {
     return isset(MCC_UPGRADES[$key]) ? perk_buy_once($userid, 'up:' . $key, '1', MCC_UPGRADES[$key]['price']) : 'There is no such upgrade.';
@@ -298,7 +298,7 @@ function patron_notice(): string
     [$b, $rest] = match (true) {
         $g !== null && $g['on'] => ['The lights are paid for', ': ' . $g['says'] . ' for everybody until ' . date('j M, H:i', $g['until'])],
         $g !== null => ['Back the game', ": {$g['percent']}% of this month's costs are met"],
-        default => ['Store', ': crystals, memberships and packs'],
+        default => ['Store', ': gold, memberships and packs'],
     };
     return "<a class='notice n-donate' href='store.php'><b>{$b}</b><span>{$rest}</span> &rarr;</a>";
 }
@@ -407,7 +407,7 @@ function patron_ahead(array $limits): array
         'Finishing now' => min(72, $limits['hours']) / 72 * MCC_AHEAD_HOURS,
         'Quicker energy for members' => MCC_AHEAD_MEMBER,
         'Lasting upgrades' => MCC_AHEAD_ROOM,
-        'Crystals sold to the temple' => $limits['temple'] * (int)($set['ct_moneypercrys'] ?? 0) / MCC_AHEAD_DAY * 100,
+        'Gold sold to the Assay Office' => $limits['temple'] * (int)($set['ct_moneypercrys'] ?? 0) / MCC_AHEAD_DAY * 100,
     ];
     $rows = array_map(fn (float|int $p): float => round($p * 30 / 100, 1), $of);
     $gems = $limits['brave'] * refill_price('brave') + $limits['energy'] * refill_price('energy') + $limits['will'] * refill_price('will') + ($limits['hours'] > 0 ? rush_price($limits['hours'] * 3600) : 0) + $limits['temple'];
@@ -421,6 +421,6 @@ function patron_limits(): array
     foreach (['brave' => 2, 'energy' => 2, 'will' => 2, 'hp' => 3, 'hours' => 12] as $k => $default) {
         $out[$k] = max(0, min(24, (int)store_opt('a_day_' . $k, (string)$default)));
     }
-    // the temple makes money out of nothing, so a purse full of crystals must not become a purse full of money in one go
+    // the temple makes money out of nothing, so a purse full of gold must not become a purse full of money in one go
     return $out + ['temple' => max(0, min(1000, (int)store_opt('a_day_temple', '25')))];
 }

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Handing cash, crystals or bank money to another player. The four send pages are this one page. */
+/** Handing cash, gold or bank money to another player. The four send pages are this one page. */
 
 /** wallet => [page, its form field, words for what is sent, log table, the setting that can turn it off] */
 const MCC_SENDS = [
@@ -32,7 +32,7 @@ function send_page(string $wallet): void
     }
     $said = '';
     $name = e($to['username']);
-    $say = fn (int $n): string => $wallet === 'crystals' ? number_format($n) . ($n === 1 ? ' crystal' : ' crystals') : money_formatter($n);
+    $say = fn (int $n): string => $wallet === 'crystals' ? number_format($n) . ' gold' : money_formatter($n);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $amount = in_int($field, 0, $_POST);
         if (!verify_csrf_code("send_{$wallet}_{$id}", in_str('verf', 64, '', $_POST))) {

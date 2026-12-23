@@ -24,5 +24,5 @@ for ($n = 1; $n <= MCC_BOXES_A_DAY; $n++)
         : "<path d='M8 16h64v50H8z' fill='#8A6A43'/><path d='M8 16h64v12H8z' fill='#A17F54'/><path d='M34 16h12v50H34z' fill='#D8C9A3'/>") . '</svg>';
 }
 echo '</div>' . ($left > 0 ? play_form('lucky.php', 'lucky', "<button class='big" . ($me['money'] < MCC_BOX_COST ? ' ghost' : '') . "'>Open one</button>") . '<p>' . $left . ' left for you today.</p>' : '<p>That was the last one he will sell you today. Come back tomorrow.</p>')
-    . "<p class='quiet'>One in five holds crystals, one in five holds money, one in five costs you more, and two hold nothing.</p>";
+    . "<p class='quiet'>One in five holds gold, one in five holds money, one in five costs you more, and two hold nothing.</p>";
 $h->endpage();

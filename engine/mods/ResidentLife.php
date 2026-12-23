@@ -279,6 +279,10 @@ function resident_fight(int $id, int $target, string $how): string
         if (!bar_spend($id, 'energy', fight_cost($me))) {
             return '';
         }
+        $man = $player ? minder_claim($target, $id, time(), false) : null;
+        if ($man !== null) {
+            $them['kit']['man'] = $man;
+        }
         $f = ['id' => 0, 'attacker' => $id, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0, 'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0,
             'tell' => '', 'slot' => '', 'pace' => fight_pace($me['kit'], $them['kit']), 'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => []];
         $f['tell'] = fight_policy($f);
@@ -289,8 +293,9 @@ function resident_fight(int $id, int $target, string $how): string
         }
         $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['a_hp'], $id]);
         $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['d_hp'], $target]);
-        $out = $f['state'] === 'on' ? 'drawn' : $f['state'];
+        $out = in_array($f['state'], ['on', 'away'], true) ? 'drawn' : $f['state'];
         if ($out === 'won') {
+            minder_after($f);                // the other endings go through fight_close(), which sees to it
             $did = fight_win($GLOBALS['ir'], $target, $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
             if ($did !== null && $did['stole'] > 0) {
                 resident_book('mugged', -$did['stole']);

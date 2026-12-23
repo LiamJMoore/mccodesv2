@@ -481,7 +481,7 @@ function secret_give(int $userid, array $me, string $gives, array $state): array
                 $said[] = secret_piece_give($userid, $state);
                 break;
             case 'exp':
-                $gains['exp'] = (int)max(1, ($level + 1) ** 3 * 2.2 * $by / 100);
+                $gains['exp'] = (int)pace_apply((int)max(1, ($level + 1) ** 3 * 2.2 * $by / 100), $userid);
                 $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$gains['exp'], $userid]);
                 break;
             case 'crystals':

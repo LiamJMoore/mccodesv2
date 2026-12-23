@@ -130,7 +130,7 @@ function account_create(string $name, string $password, string $email, string $g
             $db->insert('userstats', ['userid' => $id, 'strength' => 10, 'agility' => 10, 'guard' => 10, 'labour' => 10, 'IQ' => 10]);
             if ($referrer > 0) {
                 wallet_give($referrer, 'crystals', MCC_REFERRAL_CRYSTALS);
-                event_add($referrer, 'For referring ' . e($name) . ' to the game, you have earned ' . MCC_REFERRAL_CRYSTALS . ' valuable crystals!');
+                event_add($referrer, 'For referring ' . e($name) . ' to the game, you have earned ' . MCC_REFERRAL_CRYSTALS . ' gold!');
                 $db->run('INSERT INTO `referals` VALUES (NULL, ?, ?, ?, ?, ?)', [$referrer, $id, time(), substr($ref_ip, 0, 15), substr($ip, 0, 15)]);
             }
             return $id;

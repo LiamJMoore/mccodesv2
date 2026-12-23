@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers', 'mods/SyndicatePlans', 'mods/Syndicate'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
@@ -22,7 +22,19 @@ const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [220
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 700, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. */
-const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'The Night Mail' => 7, 'Night work' => 4.1];
+const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'Big scores' => 7, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'Night work' => 4.1];
+/** The day on which tools/dev/economy.php has a steady player reach each level. What shares bring depends on what has been put by, so on time. */
+const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 154, 50 => 218, 75 => 389, 100 => 577];
+/** One share of each of the twenty companies, at the prices the board was put up with (engine/schema/). */
+const ONE_OF_EACH = 8595;
+
+/**
+ * A day's wage in the city by level: from tools/dev/careers_sim.php, the career that pays best at about that time. The wage itself is as old as
+ * crime and asks for no more, so it counts as part of the ordinary day; what shifts add to it is a line of its own.
+ */
+const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
+/** The first level at which there is any of it. */
+const FROM_LEVEL = ['Breaking in' => 12];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {
@@ -30,12 +42,22 @@ $measured = function (array $m, int $level): float {
     }
     return $level <= 20 ? $m[0] + ($m[1] - $m[0]) * ($level - 5) / 15 : $m[1] + ($m[2] - $m[1]) * (min(50, $level) - 20) / 30;
 };
+function city_wage(int $level): int
+{
+    $wage = 0;
+    foreach (CITY_JOB as $from => $pay) {
+        $wage = $level >= $from ? $pay : $wage;
+    }
+    return $wage;
+}
 $levels = [1, 5, 10, 15, 20, 30, 40, 50, 75, 100];
 $rows = [];
 foreach ($levels as $l) {
     $brave = 3 * (2.4 * $l + 9.6) * (80 + 4 * $l);                     // the yardstick at the head of engine/mods/Heist.php
     $rows['Heists, four a day'][$l] = 4 * 1.22 * $brave * MCC_HEIST_PAY_PERCENT / 100;
+    $rows['Gang operations'][$l] = syn_day($l);
     $rows['Season pass, the free side'][$l] = array_sum(array_map(fn (int $t): int => season_reward($t, $l)['free']['money'], range(1, MCC_SEASON_TIERS))) / 30;
+    $rows['A good shift, well liked'][$l] = city_wage($l) * (MCC_CAREER_LIKED_PAY + MCC_CAREER_MARKS[3][1]) / 100;
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
     }
@@ -43,15 +65,24 @@ foreach ($levels as $l) {
         $rows[$name][$l] = $each * pay_level($l, 50);
     }
     foreach (BY_DAY as $name => $percent) {
-        $rows[$name][$l] = ordinary_day($l) * $percent / 100;
+        $rows[$name][$l] = $l < (FROM_LEVEL[$name] ?? 1) ? 0 : ordinary_day($l) * $percent / 100;
     }
+}
+// Shares: somebody who keeps half of all they ever earned in them, and spends the other half, up to what their level may hold. Nobody keeps so much
+$put = $was = 0.0;
+$before = 1;
+foreach ($levels as $l) {
+    $all = days_work($l) * 1.63 + array_sum(array_column($rows, $l));
+    $put += (REACHED[$l] - REACHED[$before]) * ($was + $all) / 2 / 2;
+    $rows['Shares, held'][$l] = MCC_SHARE_GAIN * min($put, stock_cap($l) * ONE_OF_EACH);
+    [$was, $before] = [$all, $l];
 }
 $print = function (string $name, array $r) use ($levels): void {
     printf("%-28s%s\n", $name, implode('', array_map(fn (int $l): string => str_pad(number_format($r[$l]), 12, ' ', STR_PAD_LEFT), $levels)));
 };
 $print('Level', array_combine($levels, $levels));
-$day = array_combine($levels, array_map(fn (int $l): float => days_work($l) * 1.63, $levels));
-$print('Crime, missions, the daily', $day);
+$day = array_combine($levels, array_map(fn (int $l): float => days_work($l) * 1.63 + city_wage($l), $levels));
+$print('Crime, missions, daily, wage', $day);
 $sum = array_fill_keys($levels, 0.0);
 $bad = [];
 foreach ($rows as $name => $r) {

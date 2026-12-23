@@ -144,7 +144,7 @@ function bar_spend(int $userid, string $bar, int $amount): bool
 }
 
 /**
- * A gang's vault. Take money and crystals out together: true if the vault held both and they were taken; false,
+ * A gang's vault. Take money and gold out together: true if the vault held both and they were taken; false,
  * with nothing changed, if not.
  */
 function vault_take(int $gang, int $money, int $crystals = 0): bool
@@ -154,25 +154,35 @@ function vault_take(int $gang, int $money, int $crystals = 0): bool
         throw new InvalidArgumentException('A negative amount.');
     }
     if ($money === 0 && $crystals === 0) {
+        unset($GLOBALS['mcc_vault_why']);
         return true;
     }
-    return $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` - ?, `gangCRYSTALS` = `gangCRYSTALS` - ? WHERE `gangID` = ? AND `gangMONEY` >= ? AND `gangCRYSTALS` >= ?',
+    $ok = $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` - ?, `gangCRYSTALS` = `gangCRYSTALS` - ? WHERE `gangID` = ? AND `gangMONEY` >= ? AND `gangCRYSTALS` >= ?',
         [$money, $crystals, $gang, $money, $crystals]) === 1;
+    if ($ok) {
+        vault_note($gang, -$money, -$crystals);          // the vault's own book (engine/mods/SyndicateLoans.php)
+    }
+    unset($GLOBALS['mcc_vault_why']);
+    return $ok;
 }
 
-/** Put money and crystals into a gang's vault. False if there is no such gang. */
+/** Put money and gold into a gang's vault. False if there is no such gang. */
 function vault_give(int $gang, int $money, int $crystals = 0): bool
 {
     global $db;
     if ($money < 0 || $crystals < 0) {
         throw new InvalidArgumentException('A negative amount.');
     }
-    return $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` + ?, `gangCRYSTALS` = `gangCRYSTALS` + ? WHERE `gangID` = ?', [$money, $crystals, $gang]) === 1
-        || (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$gang]) === 1;
+    if ($db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` + ?, `gangCRYSTALS` = `gangCRYSTALS` + ? WHERE `gangID` = ?', [$money, $crystals, $gang]) === 1) {
+        vault_note($gang, $money, $crystals);
+        return true;
+    }
+    unset($GLOBALS['mcc_vault_why']);
+    return (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$gang]) === 1;
 }
 
 /**
- * The ledger: one line for every change to a player's money or crystals, with the page it happened on. It is
+ * The ledger: one line for every change to a player's money or gold, with the page it happened on. It is
  * written inside the same transaction as the change, so a change that is undone leaves no line.
  *
  * The wallet functions above write to it themselves. A page that changes a balance with its own SQL calls
@@ -221,11 +231,11 @@ function ledger_lines(array $filter = [], int $limit = 50, int $offset = 0): arr
 function ledger_label(string $page, string $note = ''): string
 {
     static $names = ['track.php' => 'The races', 'dirt.php' => 'The darkroom', 'funny.php' => 'Funny money',
-        'residents' => 'Residents', 'dossier.php' => 'The Dossier', 'firms.php' => 'Companies', 'year.php' => 'The year', 'press.php' => 'The paper', 'bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received crystals', 'sendbank.php' => 'Bank transfer',
-        'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Crystal market', 'docrime.php' => 'Crime', 'criminal.php' => 'Crime',
+        'residents' => 'Residents', 'dossier.php' => 'The Dossier', 'firms.php' => 'Companies', 'year.php' => 'The year', 'press.php' => 'The paper', 'bank.php' => 'Bank', 'cyberbank.php' => 'Cyber Bank', 'sendcash.php' => 'Sent or received cash', 'sendcrys.php' => 'Sent or received gold', 'sendbank.php' => 'Bank transfer',
+        'sendcyber.php' => 'Cyber Bank transfer', 'itembuy.php' => 'Shop', 'itemsell.php' => 'Sold an item', 'itemmarket.php' => 'Item market', 'cmarket.php' => 'Gold market', 'docrime.php' => 'Crime', 'criminal.php' => 'Crime',
         'daily.php' => 'Daily reward', 'missions.php' => 'Mission', 'season.php' => 'Season pass', 'bounties.php' => 'Bounty', 'nightwork.php' => 'Night work', 'still.php' => 'The Still', 'outfit.php' => 'Your Outfit', 'cityhall.php' => 'City Hall', 'backroom.php' => 'The Back Room', 'cardroom.php' => 'The card rooms', 'cardroom_live.php' => 'The card rooms', 'crosstown.php' => 'Crosstown', 'inside.php' => 'Inside', 'motors.php' => 'The Lock-up', 'under.php' => 'Underground', 'museum.php' => 'The Museum', 'cases.php' => 'Case File', 'hunter.php' => 'The agency', 'contests.php' => 'Contest', 'home.php' => 'Your Place', 'attackwon.php' => 'Fight', 'attackbeat.php' => 'Fight', 'attacktake.php' => 'Fight',
-        'stocks.php' => 'Stock market', 'trade.php' => 'Trading post', 'invest.php' => 'Investment bank', 'lottery.php' => 'Lottery', 'pet.php' => 'Pet', 'craft.php' => 'Workshop', 'crystalshop.php' => 'Crystal shop',
-        'crystaltemple.php' => 'Crystal temple', 'slotsmachine.php' => 'Slots', 'roulette.php' => 'Roulette', 'lucky.php' => 'Lucky boxes', 'estate.php' => 'Estate agent', 'monorail.php' => 'Travel',
+        'stocks.php' => 'Stock market', 'crypto.php' => 'Coin exchange', 'trade.php' => 'Trading post', 'invest.php' => 'Investment bank', 'lottery.php' => 'Lottery', 'pet.php' => 'Pet', 'craft.php' => 'Workshop', 'crystalshop.php' => 'Gold shop',
+        'crystaltemple.php' => 'The Assay Office', 'slotsmachine.php' => 'Slots', 'roulette.php' => 'Roulette', 'lucky.php' => 'Lucky boxes', 'estate.php' => 'Estate agent', 'house.php' => 'Your house', 'breakin.php' => 'Breaking in', 'deeds.php' => 'Property', 'monorail.php' => 'Travel',
         'jailbail.php' => 'Bail', 'yourgang.php' => 'Gang', 'creategang.php' => 'Founded a gang', 'stripe_webhook.php' => 'Store purchase', 'store.php' => 'Gift code', 'rush.php' => 'Finished early', 'staff_store.php' => 'From the staff', 'marriage.php' => 'Marriage', 'auction.php' => 'Auction house', 'loanshark.php' => 'Loan shark', 'vehicles.php' => 'Garage', 'island.php' => 'Private island', 'business.php' => 'Your company', 'stall.php' => 'Market stall', 'ipn_donator.php' => 'Store purchase', 'register.php' => 'Referral'];
     $name = $names[$page] ?? ucfirst(str_replace(['.php', '_'], ['', ' '], $page));
     return $note !== '' ? "{$name}: {$note}" : $name;

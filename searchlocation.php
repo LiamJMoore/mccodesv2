@@ -26,7 +26,7 @@ if (!$list) {
 } else {
     echo '<h4>' . number_format($n['players']) . ($n['players'] === 1 ? ' player' : ' players') . ' in ' . text_show($name) . "</h4><ul class='people'>";
     foreach ($list as $r) {
-        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' crystals', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
+        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' gold', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
     }
     echo '</ul>' . talk_pager($page, $pages, fn (int $n): string => "searchlocation.php?location={$city}&p={$n}");
 }

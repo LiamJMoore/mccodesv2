@@ -431,7 +431,7 @@ def temple(srv):
     b = balances(2)
     check(sum(out) == 1 and b["crystals"] == 0 and b["money"] == 10 * cash, "ten logins swapping the same 10 crystals for money at once: the money is given once", (sum(out), b))
     (_, _, body), _ = s.form("/crystaltemple.php?spend=money2", {"crystals": "1"}, token_from="/crystaltemple.php?spend=money")
-    check("do not have enough crystals" in body and balances(2)["money"] == 10 * cash, "swapping crystals you do not have is refused")
+    check("do not have enough gold" in body and balances(2)["money"] == 10 * cash, "swapping crystals you do not have is refused")
     sql("UPDATE users SET crystals = 10, money = 100, energy = 12 WHERE userid = 2")
     sql("UPDATE userstats SET IQ = 10 WHERE userid = 2")
 
@@ -1026,7 +1026,7 @@ def season(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/season.php")
-    check("<span>Season Pass</span><em class='nav-badge'>3</em>" in body and "Collect 3 rewards" in body and "Unlock premium for 150 crystals" in body, "the page and the menu show three rewards waiting and the premium offer")
+    check("<span>Season Pass</span><em class='nav-badge'>3</em>" in body and "Collect 3 rewards" in body and "Unlock premium for 150 gold" in body, "the page and the menu show three rewards waiting and the premium offer")
 
     def grab(sess, prepare=False, prepared=None, do="claim"):
         if prepare:
@@ -1143,7 +1143,7 @@ def stocks(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/stocks.php")
-    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 8 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists eight companies")
+    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 20 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists twenty companies")
     out = many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "buy", "stock": sid, "shares": "10"}, token_path="/stocks.php")
     held = one(f"SELECT COALESCE(SUM(shares), 0) FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")
     check(sum("<b>Bought</b>" in x for x in out) == 1 and held == "10" and balances(2)["money"] == 0, "eight logins buying 10 shares at once with money for one lot: one lot is bought", (held, balances(2)["money"]))
@@ -1553,7 +1553,7 @@ def enterprise(srv):
     check(sold == 2 and left == 1 and balances(2)["money"] == 5000 + 4000 and balances(3)["money"] + balances(4)["money"] == 60000 - 4000, "twelve purchases of two from a line of three: one sale, paid for once", (sold, left, balances(2)["money"]))
     _, _, body = a.get("/viewuser.php?u=2")
     _, _, fame = a.get("/fame.php")
-    check("Runs the stall" in body and "Reputation" in body and "Your fame" in fame, "the profile shows the stall and reputation; the fame page loads")
+    check("Runs a stall" in body and "Reputation" in body and "Your fame" in fame, "the profile shows the stall and reputation; the fame page loads")
     for t in tables:
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET money = 100, crystals = 10, level = 1, new_events = 0")

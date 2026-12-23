@@ -9,7 +9,7 @@ require_once('globals.php');
 const HOF_PLACES = 20;
 /** board => [its name, the SQL it is ordered by, whether the number may be shown]. $_GET only ever picks a key. */
 const HOF_BOARDS = [
-    'level' => ['Level', '`u`.`level`', true], 'money' => ['Cash', '`u`.`money`', true], 'crystals' => ['Crystals', '`u`.`crystals`', true], 'respect' => ['Gang respect', '', true],
+    'level' => ['Level', '`u`.`level`', true], 'money' => ['Cash', '`u`.`money`', true], 'crystals' => ['Gold', '`u`.`crystals`', true], 'respect' => ['Gang respect', '', true],
     'total' => ['All stats', '(`s`.`strength` + `s`.`agility` + `s`.`guard` + `s`.`labour` + `s`.`IQ`)', false], 'strength' => ['Strength', '`s`.`strength`', false], 'agility' => ['Agility', '`s`.`agility`', false],
     'guard' => ['Guard', '`s`.`guard`', false], 'labour' => ['Labour', '`s`.`labour`', false], 'iq' => ['IQ', '`s`.`IQ`', false],
 ];
@@ -23,7 +23,7 @@ foreach (HOF_BOARDS as $k => [$label]) {
 }
 echo '</nav>';
 $show = fn (array $r): string => match ($board) {
-    'money' => money_formatter((int)$r['score']), 'level' => 'Level ' . number_format((int)$r['score']), 'crystals' => number_format((int)$r['score']) . ' crystals', default => number_format((int)$r['score']) . ' respect',
+    'money' => money_formatter((int)$r['score']), 'level' => 'Level ' . number_format((int)$r['score']), 'crystals' => number_format((int)$r['score']) . ' gold', default => number_format((int)$r['score']) . ' respect',
 };
 if ($board === 'respect') {
     $list = $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangRESPECT` AS `score`, `u`.`userid`, `u`.`username` FROM `gangs` AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT ' . HOF_PLACES);

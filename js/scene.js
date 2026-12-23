@@ -6,7 +6,7 @@
  * It holds still for people who ask for less movement, lowers its own resolution on slow machines, and stops when
  * nobody is looking.
  *
- * <canvas id='scene' data-name='Trench Wars' data-sky='rain' data-dark='0'></canvas>
+ * <canvas id='scene' data-name='Harrow Cross' data-sky='rain' data-dark='0'></canvas>
  */
 (function () {
     'use strict';

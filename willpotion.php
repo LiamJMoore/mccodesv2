@@ -7,7 +7,7 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-// Will potions are no longer sold for money: the crystal shop has will refills.
+// Will potions are no longer sold for money: the gold shop has will refills.
 require_once('globals.php');
 while (ob_get_level() > 0) {
     ob_end_clean();

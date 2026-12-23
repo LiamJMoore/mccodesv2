@@ -11,11 +11,19 @@ declare(strict_types=1);
  * are deleted: the claim is simply no longer good. The books always balance, because lending does not change them.
  *
  * The stock is kept by who gave it. When a gang closes, what is left goes back to them.
+ *
+ * Whoever runs it can also issue something for as long as a war or an operation lasts (v4_gang_kit): a loan with no hours on it, that
+ * ends when the thing it was for does. And when something is out, a member can ask for it (v4_gang_wants): whoever has it is told, and
+ * when it comes back it is kept for them for half a day.
  */
 const MCC_ARMOURY_ROOM = 8;                // things it holds for each level of the room
 const MCC_ARMOURY_HOURS = [1 => 12, 2 => 24, 3 => 36, 4 => 48, 5 => 72];            // the longest loan, by level
 const MCC_ARMOURY_KINDS = ['weapon' => 'Weapons', 'armour' => 'Armour', 'medical' => 'Medicine'];
-const MCC_ARMOURY_MOVES = ['in' => 'put in', 'out' => 'was given for good', 'loan' => 'borrowed', 'back' => 'brought back', 'called' => 'was asked for', 'late' => 'ran out of time with', 'gone' => 'left, and so did the loan of', 'used' => 'used'];
+const MCC_ARMOURY_MOVES = ['in' => 'put in', 'out' => 'was given for good', 'loan' => 'borrowed', 'back' => 'brought back', 'called' => 'was asked for', 'late' => 'ran out of time with', 'gone' => 'left, and so did the loan of', 'used' => 'used', 'issue' => 'was issued', 'over' => 'handed in', 'loot' => 'brought home'];
+const MCC_ARMOURY_KIT = ['war' => 'for the war', 'op' => 'for the operation'];      // why something can be out for as long as it takes
+const MCC_ARMOURY_KIT_DAYS = 21;           // and the longest that can be
+const MCC_ARMOURY_HOLD = 12 * 3600;        // how long something is kept for whoever was waiting for it
+const MCC_ARMOURY_WANTS = 3;               // things one person can wait for
 
 function armoury_room(int $level): int
 {
@@ -83,7 +91,7 @@ function armoury_count(int $gang): int
 function armoury_loans(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `l`.*, `u`.`username`, `i`.`itmname` FROM `v4_gang_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` INNER JOIN `items` AS `i` ON `i`.`itmid` = `l`.`item` WHERE `l`.`gang` = ? AND `l`.`back` = 0 ORDER BY `l`.`until`', [$gang]);
+    return $db->all('SELECT `l`.*, `u`.`username`, `i`.`itmname`, `k`.`why` FROM `v4_gang_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` INNER JOIN `items` AS `i` ON `i`.`itmid` = `l`.`item` LEFT JOIN `v4_gang_kit` AS `k` ON `k`.`loan` = `l`.`id` WHERE `l`.`gang` = ? AND `l`.`back` = 0 ORDER BY `l`.`until`', [$gang]);
 }
 
 /** Who took what: the latest entries in the book. */
@@ -111,7 +119,12 @@ function armoury_sweep(int $gang): void
                        WHERE `l`.`gang` = ? AND `l`.`back` = 0 AND (`l`.`until` <= ? OR `u`.`gang` IS NULL OR `u`.`gang` <> `l`.`gang`)', [$gang, time()]) as $l) {
         if ($db->exec('UPDATE `v4_gang_loans` SET `back` = ? WHERE `id` = ? AND `back` = 0', [time(), (int)$l['id']]) === 1) {
             armoury_write($gang, (int)$l['userid'], (int)($l['gang'] ?? 0) === $gang ? 'late' : 'gone', (int)$l['item']);
+            armoury_next($gang, (int)$l['item']);
         }
+    }
+    foreach ($db->all('SELECT `item`, `userid` FROM `v4_gang_wants` WHERE `gang` = ? AND `held` > 0 AND `held` < ?', [$gang, time()]) as $w) {
+        $db->exec('DELETE FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$gang, (int)$w['item'], (int)$w['userid']]);
+        armoury_next($gang, (int)$w['item']);                  // they never came for it: the next one's turn
     }
 }
 
@@ -132,6 +145,125 @@ function armoury_free(int $gang, int $item): int
     global $db;
     return (int)$db->value('SELECT COALESCE(SUM(`qty`), 0) FROM `v4_gang_stock` WHERE `gang` = ? AND `item` = ?', [$gang, $item], 0)
         - (int)$db->value('SELECT COUNT(*) FROM `v4_gang_loans` WHERE `gang` = ? AND `item` = ? AND `back` = 0', [$gang, $item], 0);
+}
+
+/** Something is on the shelf again: keep it for whoever has waited longest, and tell them. Call with the gang locked. */
+function armoury_next(int $gang, int $item): void
+{
+    global $db;
+    if (armoury_free($gang, $item) - armoury_held($gang, $item) < 1) {
+        return;
+    }
+    $w = $db->row('SELECT `w`.`userid`, `i`.`itmname` FROM `v4_gang_wants` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` AND `u`.`gang` = `w`.`gang` INNER JOIN `items` AS `i` ON `i`.`itmid` = `w`.`item` WHERE `w`.`gang` = ? AND `w`.`item` = ? AND `w`.`held` = 0 ORDER BY `w`.`at`, `w`.`userid` LIMIT 1', [$gang, $item]);
+    if ($w !== null) {
+        $until = time() + MCC_ARMOURY_HOLD;
+        $db->exec('UPDATE `v4_gang_wants` SET `held` = ? WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$until, $gang, $item, (int)$w['userid']]);
+        event_add((int)$w['userid'], 'The armoury has ' . e(gang_plain($w['itmname'])) . ' back, and keeps it for you until ' . date('H:i', $until) . ". <a href='yourgang.php?action=armoury'>Go and get it</a>.");
+    }
+}
+
+/** How many on the shelf are being kept for somebody; $not is not counted, being the one who has come for it. */
+function armoury_held(int $gang, int $item, int $not = 0): int
+{
+    global $db;
+    return (int)$db->value('SELECT COUNT(*) FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `held` >= ? AND `userid` <> ?', [$gang, $item, time(), $not], 0);
+}
+
+/** Ask for something that is out. Whoever has it hears that somebody is waiting. */
+function armoury_want(int $gang, int $userid, int $item): array
+{
+    global $db;
+    return armoury_act($gang, $userid, 'member', $item, function (array $i, array $rooms, array $people) use ($db, $gang, $userid, $item) {
+        if (!in_array($i['kind'], ['weapon', 'armour'], true) || (int)$db->value('SELECT COALESCE(SUM(`qty`), 0) FROM `v4_gang_stock` WHERE `gang` = ? AND `item` = ?', [$gang, $item], 0) < 1) {
+            gang_refuse('The armoury does not have one of those.');
+        }
+        if (armoury_free($gang, $item) - armoury_held($gang, $item, $userid) > 0) {
+            gang_refuse('There is one on the shelf. Take it.');
+        }
+        if ($db->value('SELECT 1 FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$gang, $item, $userid]) !== null) {
+            gang_refuse('You have asked for that already.');
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_gang_wants` WHERE `gang` = ? AND `userid` = ?', [$gang, $userid], 0) >= MCC_ARMOURY_WANTS) {
+            gang_refuse('You are waiting for ' . MCC_ARMOURY_WANTS . ' things already.');
+        }
+        $db->insert('v4_gang_wants', ['gang' => $gang, 'item' => $item, 'userid' => $userid, 'at' => time()]);
+        // the one who has had it longest is asked; the rest are left in peace
+        $has = (int)$db->value('SELECT `userid` FROM `v4_gang_loans` WHERE `gang` = ? AND `item` = ? AND `back` = 0 AND `userid` <> ? ORDER BY `taken` LIMIT 1', [$gang, $item, $userid], 0);
+        if ($has > 0) {
+            event_add($has, gang_player_link($userid, $people[$userid]['username']) . " would like {$i['name']} when you have done with it. <a href='yourgang.php?action=armoury'>Bring it back</a>.");
+        }
+        return ['name' => $i['name']];
+    });
+}
+
+function armoury_unwant(int $gang, int $userid, int $item): array
+{
+    global $db;
+    return armoury_act($gang, $userid, 'member', $item, function (array $i) use ($db, $gang, $userid, $item) {
+        if ($db->exec('DELETE FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$gang, $item, $userid]) !== 1) {
+            gang_refuse('You had not asked for that.');
+        }
+        armoury_next($gang, $item);
+        return ['name' => $i['name']];
+    });
+}
+
+/** Issue something to a member for as long as a war, or the operation they are in, lasts. */
+function armoury_issue(int $gang, int $by, int $to, int $item, string $why): array
+{
+    global $db;
+    return armoury_act($gang, $by, 'armoury', $item, function (array $i, array $rooms, array $people) use ($db, $gang, $by, $to, $item, $why) {
+        if ((int)($people[$to]['gang'] ?? 0) !== $gang) {
+            gang_refuse('That player is not in your gang.');
+        }
+        if (!in_array($i['kind'], ['weapon', 'armour'], true)) {
+            gang_refuse('Only weapons and armour can be issued.');
+        }
+        if (!isset(MCC_ARMOURY_KIT[$why])) {
+            gang_refuse('Issue it for a war or for an operation.');
+        }
+        if ($why === 'war' && $db->value('SELECT 1 FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ? LIMIT 1', [$gang, $gang]) === null) {
+            gang_refuse('You are at war with nobody.');
+        }
+        if ($why === 'op' && $db->value('SELECT 1 FROM `v4_op_crew` AS `c` INNER JOIN `v4_gang_ops` AS `o` ON `o`.`id` = `c`.`op` WHERE `c`.`userid` = ? AND `c`.`live` = 1 AND `o`.`gang` = ?', [$to, $gang]) === null) {
+            gang_refuse('They are not in the crew.');
+        }
+        if ($db->value('SELECT 1 FROM `v4_gang_loans` WHERE `gang` = ? AND `userid` = ? AND `back` = 0 AND `kind` = ? LIMIT 1', [$gang, $to, $i['kind']]) !== null) {
+            gang_refuse($i['kind'] === 'weapon' ? 'They have a weapon of yours already.' : 'They have armour of yours already.');
+        }
+        if (armoury_free($gang, $item) - armoury_held($gang, $item, $to) < 1) {
+            gang_refuse('There is not one on the shelf.');
+        }
+        $loan = $db->insert('v4_gang_loans', ['gang' => $gang, 'item' => $item, 'userid' => $to, 'kind' => $i['kind'], 'taken' => time(), 'until' => time() + MCC_ARMOURY_KIT_DAYS * 86400]);
+        $db->insert('v4_gang_kit', ['loan' => $loan, 'gang' => $gang, 'why' => $why, 'by' => $by]);
+        $db->exec('DELETE FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$gang, $item, $to]);
+        armoury_write($gang, $to, 'issue', $item, 1, $by);
+        if ($to !== $by) {
+            event_add($to, "You have been issued {$i['name']} " . MCC_ARMOURY_KIT[$why] . '. It is in your hands in every fight until then.');
+        }
+        return ['name' => $i['name'], 'who' => $people[$to]['username']];
+    }, [$to]);
+}
+
+/** What was issued for this is handed in: the operation is over, or the last war. Call with the gang locked. */
+function armoury_kit_over(int $gang, string $why): void
+{
+    global $db;
+    foreach ($db->all('SELECT `k`.`loan`, `l`.`item`, `l`.`userid`, `l`.`back` FROM `v4_gang_kit` AS `k` INNER JOIN `v4_gang_loans` AS `l` ON `l`.`id` = `k`.`loan` WHERE `k`.`gang` = ? AND `k`.`why` = ?', [$gang, $why]) as $k) {
+        if ((int)$k['back'] === 0 && $db->exec('UPDATE `v4_gang_loans` SET `back` = ? WHERE `id` = ? AND `back` = 0', [time(), (int)$k['loan']]) === 1) {
+            armoury_write($gang, (int)$k['userid'], 'over', (int)$k['item']);
+            armoury_next($gang, (int)$k['item']);
+        }
+    }
+    $db->exec('DELETE FROM `v4_gang_kit` WHERE `gang` = ? AND `why` = ?', [$gang, $why]);
+}
+
+function armoury_war_over(int $gang): void
+{
+    global $db;
+    if ($db->value('SELECT 1 FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ? LIMIT 1', [$gang, $gang]) === null) {
+        armoury_kit_over($gang, 'war');
+    }
 }
 
 /** Put something of yours in. It is the gang's from then on. */
@@ -155,6 +287,7 @@ function armoury_put(int $gang, int $userid, int $item, int $qty): array
         gang_log_once($gang, gang_player_link($userid, $people[$userid]['username']) . ' put ' . ($qty > 1 ? "{$qty} x " : '') . $i['name'] . ' in the armoury.');
         $db->run('INSERT INTO `v4_gang_stock` (`gang`, `item`, `giver`, `qty`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `qty` = `qty` + VALUES(`qty`)', [$gang, $item, $userid, $qty]);
         armoury_write($gang, $userid, 'in', $item, $qty);
+        armoury_next($gang, $item);
         gang_deed($gang, $userid, 'armoury', $qty * (int)$i['itmsellprice']);
         return ['name' => $i['name'], 'qty' => $qty];
     });
@@ -196,9 +329,13 @@ function armoury_borrow(int $gang, int $userid, int $item, int $hours): array
         if ($db->value('SELECT 1 FROM `v4_gang_loans` WHERE `gang` = ? AND `userid` = ? AND `back` = 0 AND `kind` = ? LIMIT 1', [$gang, $userid, $i['kind']]) !== null) {
             gang_refuse($i['kind'] === 'weapon' ? 'You have a weapon of theirs already. Bring it back first.' : 'You have armour of theirs already. Bring it back first.');
         }
-        if (armoury_free($gang, $item) < 1) {
-            gang_refuse('There is not one on the shelf.');
+        if (debt_late($gang, $userid)) {
+            gang_refuse('You are late with money you owe the gang. Settle that first.');
         }
+        if (armoury_free($gang, $item) - armoury_held($gang, $item, $userid) < 1) {
+            gang_refuse(armoury_free($gang, $item) < 1 ? 'There is not one on the shelf.' : 'It is being kept for somebody who asked for it.');
+        }
+        $db->exec('DELETE FROM `v4_gang_wants` WHERE `gang` = ? AND `item` = ? AND `userid` = ?', [$gang, $item, $userid]);
         $until = time() + $hours * 3600;
         $db->insert('v4_gang_loans', ['gang' => $gang, 'item' => $item, 'userid' => $userid, 'kind' => $i['kind'], 'taken' => time(), 'until' => $until]);
         armoury_write($gang, $userid, 'loan', $item);
@@ -216,7 +353,9 @@ function armoury_return(int $gang, int $by, int $loan): array
         if ($db->exec('UPDATE `v4_gang_loans` SET `back` = ? WHERE `id` = ? AND `gang` = ? AND `back` = 0', [time(), $loan, $gang]) !== 1) {
             gang_refuse('That is back on the shelf already.');
         }
+        $db->exec('DELETE FROM `v4_gang_kit` WHERE `loan` = ?', [$loan]);
         armoury_write($gang, $who, $who === $by ? 'back' : 'called', (int)$i['itmid'], 1, $who === $by ? 0 : $by);
+        armoury_next($gang, (int)$i['itmid']);
         if ($who !== $by) {
             event_add($who, "The armoury wanted its {$i['name']} back. You no longer have it.");
         }

@@ -184,6 +184,7 @@ function fight_swing(array &$f, string $side, string $move, string $slot, string
     $crit = !($spoiled && $move === 'aim' && empty($f['kit'][$side]['steady'])) && random_int(1, 10000) <= $o['crit'] * 100;
     $blow['result'] = $crit ? 'crit' : 'hit';
     $blow['damage'] = fight_damage($o, random_int(8000, 12000) / 10000, $crit, $move, $answer, (float)$f['pace']);
+    $blow = minder_step_in($f, $blow, (int)$f["{$other}_hp"]);        // whoever is paid to be in the way
     $left = max(0, $f["{$other}_hp"] - $blow['damage']);
     $f["{$other}_hp"] = $blow['left'] = $left === 1 ? 0 : $left;        // 1 health means "already dealt with" elsewhere in the game
     return $blow;
@@ -195,6 +196,10 @@ function fight_round(array $f, string $move, string $slot): array
     $f['turn']++;
     $answer = $f['tell'];
     $f['log'][] = $first = fight_swing($f, 'a', $move, $slot, $answer);
+    if (isset($first['man_away'])) {              // they have been got out of there: nobody swings at a car
+        $f['state'] = 'away';
+        return $f;
+    }
     if ($f['d_hp'] > 0) {
         $f['log'][] = fight_swing($f, 'd', $answer, fight_best_slot($f['kit']['d'], $f['kit']['a']), $move, $move === 'strike' && $first['damage'] > 0);
     }
@@ -332,13 +337,20 @@ function fight_start(int $userid, int $target): array|string
         }
         [$me, $them] = [$two[$userid], $two[$target]];
         $why = fight_refusal($me, $them);
-        if ($why === null && !bar_spend($userid, 'energy', fight_cost($me))) {
-            $why = 'You do not have the energy.';
-        }
         if ($why !== null) {
             return $why;
         }
         $now = time();
+        $man = minder_claim($target, $userid, $now);
+        if (is_string($man)) {
+            return $man;
+        }
+        if (!bar_spend($userid, 'energy', fight_cost($me))) {
+            return 'You do not have the energy.';
+        }
+        if ($man !== null) {
+            $them['kit']['man'] = $man;
+        }
         $f = ['attacker' => $userid, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => (int)($me['kit']['open'] ?? 0),
             'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => (int)($them['kit']['open'] ?? 0), 'tell' => '', 'slot' => (string)array_key_first($me['kit']['weapons']), 'pace' => fight_pace($me['kit'], $them['kit']),
             'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => [], 'started' => $now, 'acted' => $now];
@@ -389,8 +401,8 @@ function fight_turn(int $userid, int $id, int $turn, string $move, string $slot)
         }
         $f['acted'] = time();
         $db->exec('UPDATE `v4_fights` SET `state` = ?, `turn` = ?, `a_hp` = ?, `a_edge` = ?, `d_hp` = ?, `d_edge` = ?, `tell` = ?, `slot` = ?, `log` = ?, `acted` = ? WHERE `id` = ?',
-            [$f['state'], $f['turn'], $f['a_hp'], $f['a_edge'], $f['d_hp'], $f['d_edge'], $f['tell'], $f['slot'], json_encode($f['log']), $f['acted'], $id]);
-        return ['fight' => $f['state'] === 'lost' ? fight_lose($f, $me, $them) : $f, 'played' => true];
+            [$f['state'] === 'away' ? 'on' : $f['state'], $f['turn'], $f['a_hp'], $f['a_edge'], $f['d_hp'], $f['d_edge'], $f['tell'], $f['slot'], json_encode($f['log']), $f['acted'], $id]);
+        return ['fight' => match ($f['state']) { 'lost' => fight_lose($f, $me, $them), 'away' => fight_slip($f, $me, $them), default => $f }, 'played' => true];
     });
 }
 
@@ -426,6 +438,16 @@ function fight_close(array $f, string $state, string $ending = ''): array
     $f['ended'] = time();
     $db->exec('UPDATE `v4_fights` SET `state` = ?, `ending` = ?, `ended` = ? WHERE `id` = ?', [$state, $ending, $f['ended'], $f['id']]);
     $db->exec('UPDATE `users` SET `attacking` = 0 WHERE `userid` = ?', [$f['attacker']]);
+    minder_after($f);
+    return $f;
+}
+
+/** The defender's guard got them out. Nobody won: the attacker has spent the energy, and has a face to be annoyed with. */
+function fight_slip(array $f, array $me, array $them): array
+{
+    global $db;
+    $f = fight_close($f, 'void', 'away');
+    $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
     return $f;
 }
 
@@ -529,6 +551,7 @@ function fight_finish(array $me, int $id, string $how): ?array
         return null;
     }
     $f = ['state' => 'done', 'ending' => $how] + $f;
+    minder_after($f);
     $them = $db->row('SELECT `username`, `hospital` FROM `users` WHERE `userid` = ?', [$f['defender']]);
     $won = $them === null || (int)$them['hospital'] > 0 ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
     if ($won === null) {

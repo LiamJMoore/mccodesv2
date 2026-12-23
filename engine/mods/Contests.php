@@ -118,7 +118,7 @@ function contest_open_up(array $c): array
     return $c;
 }
 
-/** A prize in words: "$50,000, 20 crystals and 2 x Crowbar". Plain text. */
+/** A prize in words: "$50,000, 20 gold and 2 x Crowbar". Plain text. */
 function contest_prize(array $p): string
 {
     $out = [];
@@ -126,7 +126,7 @@ function contest_prize(array $p): string
         $out[] = '$' . number_format($p['money']);
     }
     if ($p['crystals'] > 0) {
-        $out[] = number_format($p['crystals']) . ($p['crystals'] === 1 ? ' crystal' : ' crystals');
+        $out[] = number_format($p['crystals']) . ' gold';
     }
     if ($p['item'] > 0) {
         $out[] = ($p['qty'] > 1 ? "{$p['qty']} x " : '') . typed_back($p['name']);
@@ -194,7 +194,7 @@ function contest_make(string $name, string $words, string $stat, int $starts, in
     for ($place = 1; $place <= MCC_CONTEST_PLACES; $place++) {
         $p = array_map('intval', ($prizes[$place] ?? []) + ['money' => 0, 'crystals' => 0, 'item' => 0, 'qty' => 0]);
         if ($p['money'] < 0 || $p['money'] > MCC_CONTEST_MAX_MONEY || $p['crystals'] < 0 || $p['crystals'] > MCC_CONTEST_MAX_CRYSTALS) {
-            return 'One prize holds at most $' . number_format(MCC_CONTEST_MAX_MONEY) . ' and ' . number_format(MCC_CONTEST_MAX_CRYSTALS) . ' crystals.';
+            return 'One prize holds at most $' . number_format(MCC_CONTEST_MAX_MONEY) . ' and ' . number_format(MCC_CONTEST_MAX_CRYSTALS) . ' gold.';
         }
         $item = null;
         if ($p['item'] > 0) {

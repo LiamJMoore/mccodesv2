@@ -9,10 +9,10 @@ $wallet = in_choice('w', MCC_WALLETS, '', $_GET);
 $page = max(1, in_int('p', 1, $_GET));
 $lines = ledger_lines(['userid' => $userid, 'wallet' => $wallet], 51, ($page - 1) * 50);
 $more = count($lines) > 50;
-$names = ['money' => 'Cash', 'crystals' => 'Crystals', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
+$names = ['money' => 'Cash', 'crystals' => 'Gold', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
 $where = $names + ['vault' => 'Island vault'];
 $me = my_money((int)$userid);
-$write = fn (string $w, int $n): string => $w === 'crystals' ? number_format(abs($n)) . ' crystals' : money_formatter(abs($n));
+$write = fn (string $w, int $n): string => $w === 'crystals' ? number_format(abs($n)) . ' gold' : money_formatter(abs($n));
 
 $tabs = "<a href='ledger.php'" . ($wallet === '' ? " class='on' aria-current='page'" : '') . '><b>Everything</b><small>&nbsp;</small></a>';
 foreach ($names as $k => $label) {

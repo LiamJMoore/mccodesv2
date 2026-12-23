@@ -111,7 +111,7 @@ def ordering(s, base):
     clean()
     _, _, body = s.get("/store.php")
     text = part(body)
-    prices = re.findall(r"<b>([\d,]+)</b><span>crystals</span><strong>&pound;([\d.]+)</strong>", body)
+    prices = re.findall(r"<b>([\d,]+)</b><span>gold</span><strong>&pound;([\d.]+)</strong>", body)
     rates = [int(n.replace(",", "")) / float(p) for n, p in prices]
     check([p for _, p in prices] == ["1.99", "4.99", "9.99", "19.99", "49.99"] and rates == sorted(rates), "five crystal packs, and the bigger the pack the more crystals to the pound", prices)
     check("data-left" not in body.split('class="page"')[-1] and "onation" not in text and "only" not in text.lower().split("cannot be turned")[0].replace("it is only", ""), "no clock, no 'only a few left', and nothing sold is called a donation")
@@ -140,13 +140,13 @@ def ordering(s, base):
     sql("UPDATE v4_goods SET contents = '{\"crystals\":135}' WHERE id = 2")
     sql("UPDATE v4_goods_prices SET pence = CASE currency WHEN 'gbp' THEN 499 WHEN 'usd' THEN 649 ELSE 599 END WHERE good = 2")
     text = part(s.get(f"/purchases.php?o={o['ref']}")[2])
-    check("4.99" in text and "Delivered" in text and "135 crystals" in text and "A matchbox" in part(s.get("/purchases.php")[2]), "there is a receipt", text)
+    check("4.99" in text and "Delivered" in text and "135 gold" in text and "A matchbox" in part(s.get("/purchases.php")[2]), "there is a receipt", text)
     other = Session(base)
     other.login("player2", "playerpass2")
     check("not one of yours" in part(other.get(f"/purchases.php?o={o['ref']}")[2]), "somebody else's receipt is not shown")
     sql("UPDATE users SET crystals = 100 WHERE userid = 2")
     out = [b for _, b in at_once([lambda: hook(base, refund(o)) for _ in range(5)])]
-    check(out.count("refunded") == 1 and bal() == 0 and one("SELECT missing FROM v4_orders") == "35 crystals, 30 crystals of the first-purchase bonus", "a refund takes back what is left, once, and never below nothing", (out, bal(), one("SELECT missing FROM v4_orders")))
+    check(out.count("refunded") == 1 and bal() == 0 and one("SELECT missing FROM v4_orders") == "35 gold, 30 gold of the first-purchase bonus", "a refund takes back what is left, once, and never below nothing", (out, bal(), one("SELECT missing FROM v4_orders")))
     check(hook(base, e)[1] == "refunded" and bal() == 0, "and the payment cannot be played again afterwards")
     # back to where they were
     sql("UPDATE users SET crystals = 0")

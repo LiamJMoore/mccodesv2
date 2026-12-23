@@ -547,7 +547,7 @@ function nw_strike(int $userid, int $job, string $way): ?string
             return 'You need a quarter of your energy for that.';
         }
         $safe = $j['study']['safe'];
-        $j['truth']['guard'] = (int)($j['truth']['guard'] || !empty($safe['guard']));
+        $j['truth']['guard'] = (int)($j['truth']['guard'] || !empty($safe['guard']) || ($j['target'] > 0 && minder_beside($j['target'], $now) !== null));        // one of their own counts as one they paid for the night
         $trap = ($safe['trap'] ?? '') === $way;
         $bout = nw_bout($me['kit'], $j['target'] > 0 ? $two[$j['target']]['kit'] : null, $j['truth'], nw_known($j), nw_suits($way, $j['truth']), $trap);
         $j['study']['way'] = $way;
@@ -945,7 +945,7 @@ function nw_rival_strikes(int $id, int $target, int $client, int $now): void
         }
         $safe = $j['study']['safe'];
         $j['city'] = (int)$them['location'];
-        $j['truth']['guard'] = empty($safe['guard']) ? 0 : 1;
+        $j['truth']['guard'] = empty($safe['guard']) && minder_beside($target, $now) === null ? 0 : 1;
         $ways = array_keys(MCC_NW_WAYS);
         shuffle($ways);
         usort($ways, fn (string $a, string $b): int => nw_suits($b, $j['truth']) <=> nw_suits($a, $j['truth']));

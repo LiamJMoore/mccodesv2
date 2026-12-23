@@ -19,7 +19,7 @@ global $db, $h, $userid;
 require_once('sglobals.php');
 
 /** Each permission in plain words. One added later shows its own name until it is added here. */
-const ROLE_WORDS = ['administrator' => 'Everything', 'credit_all_users' => 'Pay everybody at once', 'credit_item' => 'Give things to players', 'credit_user' => 'Give money and crystals', 'edit_newspaper' => 'Write the newspaper', 'manage_challenge_bots' => 'Change the fighters', 'manage_cities' => 'Change cities',
+const ROLE_WORDS = ['administrator' => 'Everything', 'credit_all_users' => 'Pay everybody at once', 'credit_item' => 'Give things to players', 'credit_user' => 'Give money and gold', 'edit_newspaper' => 'Write the newspaper', 'manage_challenge_bots' => 'Change the fighters', 'manage_cities' => 'Change cities',
     'manage_contests' => 'Run contests', 'manage_courses' => 'Change courses', 'manage_crimes' => 'Change crimes', 'manage_donator_packs' => 'Give donator packs', 'manage_forums' => 'Run the forums', 'manage_gangs' => 'Change gangs', 'manage_houses' => 'Change houses', 'manage_items' => 'Change items and recipes', 'manage_jobs' => 'Change jobs',
     'manage_player_reports' => 'Answer reports', 'manage_polls' => 'Run polls', 'manage_punishments' => 'Punish players', 'manage_roles' => 'Change ranks below their own', 'manage_shops' => 'Change shops', 'manage_staff' => 'Take people on and let them go', 'manage_users' => 'Change player accounts', 'mass_mail' => 'Write to everybody',
     'use_staff_forums' => 'Read the staff forum', 'view_logs' => 'Read the logs and private mail', 'view_user_inventory' => 'Look in a player\'s bag'];

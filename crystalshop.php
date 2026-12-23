@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * The Crystal Shop: flasks filled as far as your own bars are, the things that last, your name in the colours you could
+ * The Gold Shop: flasks filled as far as your own bars are, the things that last, your name in the colours you could
  * have, and a tray of pins. The work is in engine/mods/Perks.php and engine/mods/Members.php.
  */
 global $db, $ir, $userid, $h;
@@ -32,7 +32,7 @@ $own = perks_of($userid);
 $gems = (int)$me['crystals'];
 $token = request_csrf_code('crystalshop');
 $form = fn (string $do, string $what, string $inner, string $class = ''): string => play_form('crystalshop.php', 'crystalshop', $inner, ['do' => $do, 'what' => $what], $class, $token);
-$price = fn (int $n): string => $n . ' ' . ui_icon('gem', 15) . "<span class='sr'>crystals</span>";
+$price = fn (int $n): string => $n . ' ' . ui_icon('gold', 15) . "<span class='sr'>gold</span>";
 $limits = patron_limits();
 $used_today = perks_used_today($userid);
 $hand = tokens_of($userid);
@@ -43,8 +43,8 @@ foreach (array_map(fn (string $b): array => [refill_price($b), 'a refill'], arra
     $offer = $offer === '' && $gems < $n ? store_short($n, $gems, 'crystalshop.php', $what) : $offer;
 }
 
-echo "<h3>Crystal Shop</h3>{$said}<div class='purse'><b>" . number_format($gems) . "</b><span>crystals. <a href='store.php'>Get more</a></span></div>" . ($holds ? "<p class='hand'><b>In hand:</b> " . implode(' and ', $holds) . '. They are used before your crystals are.</p>' : '')
-    . ($about !== '' ? "<p class='quiet'>Ten crystals are {$about} in real money. Everything here can be earned by playing, too.</p>" : '') . "<section class='flasks'>";
+echo "<h3>Gold Shop</h3>{$said}<div class='purse'><b>" . number_format($gems) . "</b><span>gold. <a href='store.php'>Get more</a></span></div>" . ($holds ? "<p class='hand'><b>In hand:</b> " . implode(' and ', $holds) . '. They are used before your gold is.</p>' : '')
+    . ($about !== '' ? "<p class='quiet'>Ten gold is {$about} in real money. Everything here can be earned by playing, too.</p>" : '') . "<section class='flasks'>";
 foreach (MCC_PERK_REFILLS as $bar => $r) {
     $used = $used_today['refill:' . $bar] ?? 0;
     $full = (int)$me[$bar] >= (int)$me['max' . $bar];
@@ -62,7 +62,7 @@ foreach (MCC_UPGRADES as $key => $up) {
     echo '<li>' . ui_icon($up['icon'], 26) . '<div><b>' . e($up['name']) . '</b><p>' . e($up['what']) . '</p></div>' . ($with === 'own' ? "<span class='tag good'>Yours for good</span>"
         : '<div>' . $form('keep', $key, "<button class='ghost'" . ($gems < $up['price'] ? ' disabled' : '') . '>' . $price($up['price']) . '</button>') . ($with === 'lent' ? '<small>Lent to you as a member</small>' : '<small>Or as ' . MCC_TIERS[$up['tier']]['a'] . '</small>') . '</div>') . '</li>';
 }
-echo "</ul><section class='mirror'><div class='glass'><p>" . perk_name($userid, (string)$me['username']) . '</p><small>how everybody sees you</small></div><div><h4>Your name in colour</h4><p>' . ($has ? 'You own a colour. Changing it is free, as often as you like.' : 'Shown on your profile, the hitlist and the leaderboards. ' . MCC_PERK_COLOUR_PRICE . ' crystals, once. Changing it afterwards is free.') . "</p><div class='inks'>";
+echo "</ul><section class='mirror'><div class='glass'><p>" . perk_name($userid, (string)$me['username']) . '</p><small>how everybody sees you</small></div><div><h4>Your name in colour</h4><p>' . ($has ? 'You own a colour. Changing it is free, as often as you like.' : 'Shown on your profile, the hitlist and the leaderboards. ' . MCC_PERK_COLOUR_PRICE . ' gold, once. Changing it afterwards is free.') . "</p><div class='inks'>";
 foreach (MCC_PERK_COLOURS as $name => $hex) {
     $on = ($own['name_colour'] ?? '') === $hex;
     echo $form('colour', $name, "<button class='ink' style='--ink-c:{$hex}'" . ($on || (!$has && $gems < MCC_PERK_COLOUR_PRICE) ? ' disabled' : '') . '><b>' . e((string)$me['username']) . '</b><small>' . e($name) . ($on ? ', worn' : '') . '</small></button>');

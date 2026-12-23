@@ -46,7 +46,7 @@ const MCC_MAP_BUILDINGS = [
     'hospital' => ['M6 48V22h14V8h24v14h14v26z', 'M27 38h10v10H27z', 'M10 27h6v5h-6zM10 37h6v5h-6zM48 27h6v5h-6zM48 37h6v5h-6zM22 28h20v4H22z', 'M29.500 11h5v4h4v5h-4v4h-5v-4h-4v-5h4z'],
     'house' => ['M10 48V26h34v22zM6 27L27 9l21 18zM46 48V32h12v16z', 'M23 36h8v12h-8zM36 10h5v9l-5-4z', 'M14 31h6v6h-6zM34 31h6v6h-6zM49 37h5v5h-5z', ''],
     'stalls' => ['M6 48V28h3v20zM28 48V28h3v20zM34 48V32h3v16zM55 48V32h3v16zM8 40h20v8H8zM36 42h20v6H36z', 'M4 28l4-10h22l4 10z', 'M33 32l3-9h20l4 9z', 'M8 18h5l-3 10H4zM19 18h5l1 10h-6zM40 23h5l-1 9h-6zM51 23h5l4 9h-6z'],
-    'gemhouse' => ['M12 48V24h40v24zM8 24h48v-4H8z', 'M26 34h12v14H26z', 'M16 29h7v8h-7zM41 29h7v8h-7z', 'M26 4h12l5 6-11 9-11-9z'],
+    'gemhouse' => ['M12 48V24h40v24zM8 24h48v-4H8z', 'M26 34h12v14H26z', 'M16 29h7v8h-7zM41 29h7v8h-7z', 'M22 17l4-12h12l4 12z'],
     'chapel' => ['M24 48V28l15-9 15 9v20zM10 48V20l7-13 7 13v28z', 'M35 37h8v11h-8z', 'M15 24h4v7h-4zM39 25a3 3 0 100 6 3 3 0 000-6z', 'M16.200 0h1.600v3H20v1.600h-2.200V9h-1.600V4.600H14V3h2.200z'],
     'booth' => ['M16 48V24h32v24z', 'M20 30h24v9H20z', 'M22 32h20v5H22z', 'M12 24l4-10h32l4 10zM31 6h2v8h-2z'],
     'casino' => ['M4 48V26h42v22zM46 48V4h12v44z', 'M18 36h12v12H18z', 'M7 29h4v3H7zM14 29h4v3h-4zM21 29h4v3h-4zM28 29h4v3h-4zM35 29h4v3h-4zM8 37h6v7H8zM34 37h6v7h-6z', 'M49 8h6v6h-6zM49 17h6v6h-6zM49 26h6v6h-6zM4 23h42v3H4z'],
@@ -93,7 +93,8 @@ function city_places(array $ir): array
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
             'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
-            'cyberbank.php' => $cyber ? ['bank', 'Cyber Bank', 'An offshore account.', 'tower'] : null,
+            // one lot for the two of them: where the Cyber Bank stands, the coin exchange is in the list below the map
+            ...($cyber ? ['cyberbank.php' => ['bank', 'Cyber Bank', 'An offshore account.', 'tower']] : ['crypto.php' => ['chart', 'Crypto Exchange', 'Coins that never sleep, and a wallet nobody can see into.', 'tower']]),
         ]],
         'strip' => ['The Strip', [
             "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
@@ -103,7 +104,7 @@ function city_places(array $ir): array
             'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
             'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
-            'crystalshop.php' => ['gem', 'Crystal Shop', 'Refills, name colours, badges.', 'gemhouse'],
+            'crystalshop.php' => ['gold', 'Gold Shop', 'Refills, name colours, badges.', 'gemhouse'],
             'slotsmachine3.php' => $cyber ? ['dice', 'Super Slots', 'Higher stakes.', 'casino'] : null,
         ]],
         'yard' => ['The Yard', [
@@ -113,14 +114,14 @@ function city_places(array $ir): array
             'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
             'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
             'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
-            'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
+            'house.php' => ['home', 'Your House', 'Rooms, furniture, a vault, and who is on the door.', 'house'],
             'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
             'turf.php' => ['flag', 'Territory', 'Ten blocks, and somebody has every one.', 'flagpole'],
         ]],
         'market' => ['The Market', [
             'shops.php' => ['cart', 'Shops', 'Weapons, armour and supplies.', 'shop'],
             'itemmarket.php' => ['bag', 'Item Market', 'Buy from and sell to other players.', 'warehouse'],
-            'cmarket.php' => ['gem', 'Crystal Market', 'Crystals for cash, player to player.', 'gemhouse'],
+            'cmarket.php' => ['gold', 'Gold Market', 'Gold for cash, player to player.', 'gemhouse'],
             'stall.php' => ['crate', 'Market Stalls', 'Players selling from their own shop fronts.', 'stalls'],
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
             'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
@@ -142,7 +143,7 @@ function city_places(array $ir): array
         'old' => ['Old Town', [
             'museum.php' => ['medal', 'Museum', 'What came up from under the city.', 'dome'],
             'marriage.php' => ['heart', 'Marriage', 'A joint account and a shared house.', 'chapel'],
-            'crystaltemple.php' => ['gem', 'Crystal Temple', 'Trade crystals for energy, IQ or cash.', 'temple'],
+            'crystaltemple.php' => ['gold', 'The Assay Office', 'Trade gold for energy, IQ or cash.', 'temple'],
             'souls.php' => ['chat', 'People You Know', 'Who is about, and what they think of you.', 'club'],
             'residents.php' => ['users', 'Lodging House', 'See who is up, and who has work.', 'tenement'],
             'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
@@ -188,8 +189,8 @@ function city_offices(array $ir): array
     global $set;
     $id = (int)$ir['userid'];
     $groups = [
-        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
-            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement']],
+        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
+            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
         'Rewards' => [['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],

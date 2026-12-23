@@ -1,4 +1,4 @@
-/* Trench Wars v4: a contest's board moves while you watch it. Only the board is fetched, never while the page is in the background. */
+/* Harrow Cross v4: a contest's board moves while you watch it. Only the board is fetched, never while the page is in the background. */
 (function () {
     'use strict';
     function check() {

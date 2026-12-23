@@ -309,9 +309,8 @@ function event_add(int $userid, string $text): int
 function check_level(): void
 {
     global $db, $ir, $userid;
-    $ir['exp_needed'] =
-            (int) (($ir['level'] + 1) * ($ir['level'] + 1)
-                    * ($ir['level'] + 1) * 2.2);
+    pace_mark($ir);                        // what a day can teach (engine/mods/Pace.php)
+    $ir['exp_needed'] = level_need((int) $ir['level']);
     if ($ir['exp'] >= $ir['exp_needed'])
     {
         // Engine v3: the level goes up only if the player is still on the level this request read, and the
@@ -319,17 +318,18 @@ function check_level(): void
         // levelled the player up, and each gave the extra energy, brave and health.
         $levelled = $db->exec(
                 'UPDATE `users`
-                 SET `level` = `level` + 1, `exp` = `exp` - ?,
+                 SET `level` = `level` + 1, `exp` = `exp` - ?, `pace_seen` = `pace_seen` - ?,
                  `energy` = `energy` + 2, `brave` = `brave` + 2,
                  `maxenergy` = `maxenergy` + 2, `maxbrave` = `maxbrave` + 2,
                  `hp` = `hp` + 50, `maxhp` = `maxhp` + 50
                  WHERE `userid` = ? AND `level` = ? AND `exp` >= ?',
-                [$ir['exp_needed'], $userid, $ir['level'], $ir['exp_needed']]);
+                [$ir['exp_needed'], $ir['exp_needed'], $userid, $ir['level'], $ir['exp_needed']]);
         if ($levelled !== 1)
         {
             return;
         }
         $ir['exp'] -= $ir['exp_needed'];
+        $ir['pace_seen'] = (float) ($ir['pace_seen'] ?? 0) - $ir['exp_needed'];
         $ir['level'] += 1;
         $ir['energy'] += 2;
         $ir['brave'] += 2;
@@ -341,9 +341,7 @@ function check_level(): void
         {
             progress_max((int) $userid, 'level', (int) $ir['level']);
         }
-        $ir['exp_needed'] =
-                (int) (($ir['level'] + 1) * ($ir['level'] + 1)
-                        * ($ir['level'] + 1) * 2.2);
+        $ir['exp_needed'] = level_need((int) $ir['level']);
     }
 }
 

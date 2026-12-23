@@ -385,7 +385,7 @@ function bag_sheet(array $i, string $token): string
         . "<div class='sheet-trade'><div><h5>Sell</h5>{$sell}</div><div><h5>Send</h5><p>It arrives at once.</p>"
         . play_form("itemsend.php?ID={$id}", 'bag', "<label>Name or ID<input type='text' name='user' id='send-to' maxlength='40' required /></label>" . $qty('qty', 'send-n') . "<button class='ghost'>Send</button>", [], '', $token)
         . "</div><div><h5>List on the <a href='itemmarket.php'>item market</a></h5><p>Your price. It waits there until somebody pays it.</p>"
-        . play_form("imadd.php?ID={$id}", 'bag', $qty('QTY', 'list-n') . "<label>Price each<input type='number' name='price' id='list-p' min='1' max='" . MCC_PRICE_MOST . "' inputmode='numeric' required /></label><label>In<select name='currency' id='list-c'><option value='money'>Money</option><option value='crystals'>Crystals</option></select></label><button class='ghost'>List</button>", [], '', $token)
+        . play_form("imadd.php?ID={$id}", 'bag', $qty('QTY', 'list-n') . "<label>Price each<input type='number' name='price' id='list-p' min='1' max='" . MCC_PRICE_MOST . "' inputmode='numeric' required /></label><label>In<select name='currency' id='list-c'><option value='money'>Money</option><option value='crystals'>Gold</option></select></label><button class='ghost'>List</button>", [], '', $token)
         . '</div></div></section>';
 }
 

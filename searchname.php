@@ -25,7 +25,7 @@ if (!$list) {
 } else {
     echo '<h4>' . ($more ? 'The first ' . SEARCH_MOST : count($list)) . (count($list) === 1 ? ' player' : ' players') . "</h4><ul class='people'>";
     foreach ($list as $r) {
-        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' crystals', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
+        echo people_row($r, "Level {$r['level']}, " . number_format((int)$r['crystals']) . ' gold', '<b>' . money_formatter((int)$r['money']) . '</b>' . people_status($r), '', (int)$r['userid'] === $userid);
     }
     echo '</ul>' . ($more ? "<p class='quiet'>There are more. Type a little more of the name.</p>" : '');
 }

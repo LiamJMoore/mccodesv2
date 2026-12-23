@@ -42,7 +42,7 @@ echo "<h3>Back again, " . e($ir['username']) . "</h3>
 <section>
 <dl class='facts'>
 <div><dt>Money</dt><dd>{$fm}</dd></div>
-<div><dt>Crystals</dt><dd>{$cm}</dd></div>
+<div><dt>Gold</dt><dd>{$cm}</dd></div>
 <div><dt>Level</dt><dd>{$ir['level']}</dd></div>
 <div><dt>Next level</dt><dd>" . (int) ($ir['exp'] / $ir['exp_needed'] * 100) . "%</dd></div>
 <div><dt>Health</dt><dd>{$ir['hp']}/{$ir['maxhp']}</dd></div>

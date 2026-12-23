@@ -176,7 +176,7 @@ function year_mine(int $userid, ?int $now = null, ?array $rows = null): ?array
     return $show;
 }
 
-/** What an event pays somebody of this level: [money, crystals]. */
+/** What an event pays somebody of this level: [money, gold]. */
 function year_pay(int $level): array
 {
     return [MCC_YEAR_PAY * max(1, min($level, MCC_YEAR_LEVEL)), MCC_YEAR_CRYSTALS];
@@ -220,7 +220,7 @@ function anniversary_last(int $joined, ?int $now = null): ?array
     return null;
 }
 
-/** What a day of your own pays: [money, crystals]. */
+/** What a day of your own pays: [money, gold]. */
 function anniversary_pay(int $level, int $years): array
 {
     return [MCC_ANNIVERSARY_PAY * max(1, min($level, MCC_YEAR_LEVEL)), min(MCC_ANNIVERSARY_CRYSTALS * $years, MCC_ANNIVERSARY_CRYSTALS_MOST)];

@@ -289,7 +289,7 @@ function desk_week(): string
     $w = staff_tally(strtotime(staff_week()))[(int)$userid] ?? ['cases' => 0, 'tickets' => 0, 'seconds' => 0];
     $me = staff_member((int)$userid);
     $can = '';
-    foreach (['max_mute' => ['manage_punishments', 'Mute for'], 'max_ban' => ['manage_punishments', 'Ban from mail or forums for'], 'max_jail' => ['manage_punishments', 'Jail for'], 'day_money' => ['credit_user', 'Give money'], 'day_crystals' => ['credit_user', 'Give crystals']] as $k => [$perm, $words]) {
+    foreach (['max_mute' => ['manage_punishments', 'Mute for'], 'max_ban' => ['manage_punishments', 'Ban from mail or forums for'], 'max_jail' => ['manage_punishments', 'Jail for'], 'day_money' => ['credit_user', 'Give money'], 'day_crystals' => ['credit_user', 'Give gold']] as $k => [$perm, $words]) {
         $can .= staff_can($perm) ? '<div><dt>' . $words . '</dt><dd>' . staff_limit_words($k, staff_limit($k)) . '</dd></div>' : '';
     }
     return "<section class='week' style='--rk:{$me['colour']}'><h4>Your week</h4><p class='week-n'><b>" . number_format($w['cases']) . '</b> ' . ($w['cases'] === 1 ? 'case' : 'cases') . ', <b>' . number_format($w['tickets']) . '</b> ' . ($w['tickets'] === 1 ? 'ticket' : 'tickets') . ', <b>' . number_format(intdiv($w['seconds'], 3600)) . '</b> '

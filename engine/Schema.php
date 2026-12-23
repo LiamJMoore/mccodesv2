@@ -140,7 +140,7 @@ const MCC_SCHEMA_STEPS = [
               KEY `by_intent` (`intent`),
               KEY `by_time` (`created`)
           ) ENGINE=InnoDB"],
-    // 10: what players have bought in the crystal shop, and what they have used of each day's limits
+    // 10: what players have bought in the gold shop, and what they have used of each day's limits
     10 => ["CREATE TABLE IF NOT EXISTS `v3_perks` (
               `userid` INT NOT NULL,
               `perk` VARCHAR(40) NOT NULL,
@@ -264,7 +264,7 @@ const MCC_SCHEMA_STEPS = [
               KEY `on_profile` (`profile`, `id`),
               KEY `by_author` (`author`, `at`)
           ) ENGINE=InnoDB"],
-    // 16: the ledger of every change to money and crystals
+    // 16: the ledger of every change to money and gold
     16 => ["CREATE TABLE IF NOT EXISTS `v3_ledger` (
               `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
               `userid` INT NOT NULL,

@@ -74,7 +74,7 @@ if ($tab === 'about') {
     $n = $db->row("SELECT (SELECT COUNT(*) FROM `preports` WHERE `prREPORTED` = ?) AS `reports`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `userid` = ?) AS `tickets`, (SELECT COUNT(*) FROM `v4_staff_acts` WHERE `target` = ? AND `undone` = 0 AND `kind` IN ('warn', 'mute', 'mail', 'forum', 'fed')) AS `acts`", [$id, $id, $id]);
     $facts = ['Punished' => (int)$n['acts'] === 0 ? 'Never' : ((int)$n['acts'] === 1 ? 'Once' : "{$n['acts']} times"), 'Reports waiting' => staff_can('manage_player_reports') ? number_format((int)$n['reports']) : null, 'Tickets' => number_format((int)$n['tickets'])];
     if (staff_can('manage_users')) {
-        $facts += ['Cash' => money_formatter((int)$f['money']), 'Bank' => (int)$f['bankmoney'] < 0 ? 'No account' : money_formatter((int)$f['bankmoney']), 'Cyber Bank' => (int)$f['cybermoney'] < 0 ? 'No account' : money_formatter((int)$f['cybermoney']), 'Crystals' => number_format((int)$f['crystals']), 'Donator' => (int)$f['donatordays'] > 0 ? staff_count((int)$f['donatordays'], 'day') . ' left' : 'No'];
+        $facts += ['Cash' => money_formatter((int)$f['money']), 'Bank' => (int)$f['bankmoney'] < 0 ? 'No account' : money_formatter((int)$f['bankmoney']), 'Cyber Bank' => (int)$f['cybermoney'] < 0 ? 'No account' : money_formatter((int)$f['cybermoney']), 'Gold' => number_format((int)$f['crystals']), 'Donator' => (int)$f['donatordays'] > 0 ? staff_count((int)$f['donatordays'], 'day') . ' left' : 'No'];
     }
     echo "<dl class='file-facts'>";
     foreach (array_filter($facts, fn ($v): bool => $v !== null) as $k => $v) {
@@ -106,7 +106,7 @@ if ($tab === 'about') {
     $rows = [];
     foreach (ledger_lines(['userid' => $id, 'wallet' => '', 'min' => 0, 'page' => ''], 25) as $l) {
         $size = ($l['wallet'] === 'crystals' ? '' : '$') . number_format(abs((int)$l['delta']));
-        $rows[] = [talk_when((int)$l['at']), e(['money' => 'Cash', 'crystals' => 'Crystals', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'][$l['wallet']] ?? $l['wallet']), (int)$l['delta'] > 0 ? "<b class='amt-in'>+ {$size}</b>" : "<b class='amt-out'>&minus; {$size}</b>", e(ledger_label((string)$l['page'], (string)$l['note']))];
+        $rows[] = [talk_when((int)$l['at']), e(['money' => 'Cash', 'crystals' => 'Gold', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'][$l['wallet']] ?? $l['wallet']), (int)$l['delta'] > 0 ? "<b class='amt-in'>+ {$size}</b>" : "<b class='amt-out'>&minus; {$size}</b>", e(ledger_label((string)$l['page'], (string)$l['note']))];
     }
     echo '<h4>The last 25 changes</h4>' . staff_table(['When', 'Where it is', 'Change', 'What for'], $rows, 'Nothing has moved.') . "<p><a href='staff_ledger.php?u={$id}'>The whole ledger</a></p>";
 } elseif ($tab === 'things') {

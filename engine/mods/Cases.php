@@ -19,7 +19,7 @@ declare(strict_types=1);
  *
  * Pay is per level (up to 50), less for each clue past par, and only in full if the clues uncovered prove it. Tried on
  * 400 cases, paying for half of the clues: uncovering them blindly makes about $600 a day for each level, choosing
- * well about $800. So some $3,500 a day at level 5, $14,000 at level 20 and $35,000 at level 50, with half a crystal
+ * well about $800. So some $3,500 a day at level 5, $14,000 at level 20 and $35,000 at level 50, with half a gold piece
  * a day for never missing one. Experience is 2% of a level.
  * Any dollars quoted above were measured before the pay below level 25 came down (ordinary_day() in Payday.php): there it is less
  * now, by up to two fifths. tools/dev/income.php adds up the whole game.

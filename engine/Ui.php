@@ -31,6 +31,7 @@ const MCC_ICONS = [
     'vault' => 'M4 5h16v14H4zM12 9a3 3 0 100 6 3 3 0 000-6zM12 12h3M7 19v2M17 19v2',
     'trophy' => 'M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8',
     'cart' => 'M3 4h2l2.5 11h10L20 7H6.5M9 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z',
+    'gold' => 'M3 18l2.5-7h10L18 18zM5.5 11L9 7h9l-2.5 4M18 7l3 6-3 5',
     'gem' => 'M6 4h12l3 5-9 11L3 9zM3 9h18M9 4l-2 5 5 11 5-11-2-5',
     'chat' => 'M4 5h16v11H9l-5 4z',
     'megaphone' => 'M4 10v4l10 4V6zM14 9a3 3 0 010 6M6 14l1 5h3l-1-4',
@@ -94,12 +95,16 @@ function ui_here(): string
     return basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
 }
 
-/** One menu link: icon, words, and a small count or word beside it when there is something waiting. */
-function ui_link(string $href, string $icon, string $label, string|int $badge = '', bool $hot = false): string
+/**
+ * One menu link: icon (its name, or an <svg> of its own), words, and a small count or word beside it when there is something waiting.
+ * $place: what the place is called, when the words are something else ("Your Gang" for a link that says "Red Hand"). HTML, as $label is.
+ */
+function ui_link(string $href, string $icon, string $label, string|int $badge = '', bool $hot = false, string $place = ''): string
 {
     $on = ui_here() === basename((string)parse_url($href, PHP_URL_PATH));
     $b = $badge !== '' && $badge !== 0 && $badge !== '0' ? "<em class='nav-badge'>" . e((string)$badge) . '</em>' : '';
-    return "<a href='{$href}' class='nav-a" . ($on ? ' on' : '') . ($hot ? ' hot' : '') . "'" . ($on ? " aria-current='page'" : '') . '>' . ui_icon($icon) . "<span>{$label}</span>{$b}</a>";
+    $title = $place !== '' && $place !== $label ? " title='{$place}: {$label}'" : '';
+    return "<a href='{$href}' class='nav-a" . ($on ? ' on' : '') . ($hot ? ' hot' : '') . "'{$title}" . ($on ? " aria-current='page'" : '') . '>' . ($icon[0] === '<' ? $icon : ui_icon($icon)) . "<span>{$label}</span>{$b}</a>";
 }
 
 /** A titled group of menu links. $links is a list of ui_link() strings. */
@@ -180,10 +185,11 @@ function ui_scene(array $ir): string
             break;
         }
         $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);
+        $from = count($db->queries);
         $note = (string)backstage(fn () => $fn($ir), '');
         $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) - $asked;
-        if ($note === '' && $asked > MCC_NOTE_ASKS) {
-            $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $asked;      // it said nothing and asked a lot: that was the city's timed work, not this page's (header.php)
+        if ($note === '' && $asked > 0 && ($asked > MCC_NOTE_ASKS || preg_grep('/^\s*(UPDATE|INSERT|DELETE|REPLACE)/i', array_slice($db->queries, $from)))) {
+            $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $asked;      // it said nothing, and wrote something down or asked a lot: that was the city's timed work, not this page's (header.php)
         }
     }
     $w = weather_at((int)$ir['location']);

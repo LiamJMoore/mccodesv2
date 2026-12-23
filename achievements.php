@@ -53,7 +53,7 @@ foreach ($case as $shelf => $keys) {
         $have = isset($earned[$key]);
         $now = min($a['target'], $totals[$a['stat']] ?? 0);
         echo '<li class="' . ($have ? 'have' : 'want') . '">' . medal_svg($key, $have) . '<b>' . e($a['name']) . '</b><span>' . e(achievement_goal($a)) . '</span><small>'
-            . ($have ? 'Unlocked ' . date('j M Y', $earned[$key]) . "<em class='vh'>, " . strtolower(MCC_MEDAL_METALS[$metals[$key]][0]) . '</em>' : ($now > 0 && $a['target'] > 1 ? $short($now) . ' of ' . $short($a['target']) . '. ' : '') . 'Pays ' . money_formatter($a['money']) . ($a['crystals'] ? " and {$a['crystals']} crystal" . ($a['crystals'] === 1 ? '' : 's') : '')) . '</small></li>';
+            . ($have ? 'Unlocked ' . date('j M Y', $earned[$key]) . "<em class='vh'>, " . strtolower(MCC_MEDAL_METALS[$metals[$key]][0]) . '</em>' : ($now > 0 && $a['target'] > 1 ? $short($now) . ' of ' . $short($a['target']) . '. ' : '') . 'Pays ' . money_formatter($a['money']) . ($a['crystals'] ? " and {$a['crystals']} gold" : '')) . '</small></li>';
     }
     echo '</ul><h4><span>' . (MCC_MEDAL_SHELVES[$shelf][0] ?? 'Odds and ends') . "</span> <small>{$here} of " . count($keys) . '</small></h4></section>';
 }

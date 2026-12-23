@@ -15,7 +15,7 @@ declare(strict_types=1);
 const MCC_RELIC_INK = ['G' => '#DDAE42', 'B' => '#8F6A26', 'S' => '#A3ACB2', 'D' => '#1C1C20', 'C' => '#EADFC4', 'W' => '#CFC3A3', 'R' => '#B5483F', 'N' => '#427C60', 'U' => '#54799A', 'K' => '#7A4B2C'];
 const MCC_RELIC_GRADES = [1 => 'Common', 2 => 'Scarce', 3 => 'Rare'];
 
-/** set => [name, what the plaque says it is, money for completing it, crystals for completing it] */
+/** set => [name, what the plaque says it is, money for completing it, gold for completing it] */
 const MCC_RELIC_SETS = [
     'line' => ['The Last Train', 'A railway that opened on a Monday and was denied by the Thursday.', 40000, 10],
     'dry' => ['The Dry Years', 'From the back rooms, when nobody in this city drank and everybody was drunk.', 40000, 10],

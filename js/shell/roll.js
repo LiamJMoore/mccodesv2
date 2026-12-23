@@ -1,4 +1,4 @@
-/* Trench Wars v4: any clock marked data-until runs down (a gang's roll, on the skyline and on the gang's page). It goes by
+/* Harrow Cross v4: any clock marked data-until runs down (a gang's roll, on the skyline and on the gang's page). It goes by
    the server's time, sent with it, not the player's own watch. */
 (function () {
     'use strict';

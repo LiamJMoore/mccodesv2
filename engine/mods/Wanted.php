@@ -274,7 +274,7 @@ function wanted_pay(int $id, int $rounds = 20): int
                 $db->run("INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`) SELECT `h`.`userid`, '{$wallet}', `h`.`{$wallet}`, ?, 'wanted.php', ? {$from} AND `h`.`{$wallet}` > 0",
                     [time(), substr(html_entity_decode($name, ENT_QUOTES, 'ISO-8859-1'), 0, 80), $id, ...$ids]);
             }
-            $db->run("INSERT INTO `events` (`evUSER`, `evTIME`, `evREAD`, `evTEXT`) SELECT `h`.`userid`, ?, 0, CONCAT(?, FORMAT(`h`.`money`, 0), IF(`h`.`crystals` > 0, CONCAT(' and ', `h`.`crystals`, IF(`h`.`crystals` = 1, ' crystal', ' crystals')), ''), '. <a href=\\'wanted.php\\'>Most Wanted</a>') {$from}",
+            $db->run("INSERT INTO `events` (`evUSER`, `evTIME`, `evREAD`, `evTEXT`) SELECT `h`.`userid`, ?, 0, CONCAT(?, FORMAT(`h`.`money`, 0), IF(`h`.`crystals` > 0, CONCAT(' and ', `h`.`crystals`, ' gold'), ''), '. <a href=\\'wanted.php\\'>Most Wanted</a>') {$from}",
                 [time(), $said, $id, ...$ids]);
             $db->exec("UPDATE `v4_wanted_hits` SET `paid` = 1 WHERE `boss` = ? AND `userid` IN {$in}", [$id, ...$ids]);
             return count($ids);

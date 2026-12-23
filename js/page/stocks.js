@@ -27,7 +27,7 @@
         g.querySelector('path').setAttribute('transform', 'translate(' + x + ' 0)');
         g.querySelector('circle').setAttribute('cx', x);
         g.querySelector('circle').setAttribute('cy', y);
-        o.textContent = '$' + near[1].toLocaleString('en') + ', ' + new Date(near[0] * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+        o.textContent = '$' + near[1].toLocaleString('en') + ', ' + new Date(near[0] * 1000).toLocaleString('en-GB', +c.dataset.days > 7 ? { day: 'numeric', month: 'short' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' });
         o.style.left = Math.max(0, Math.min(r.width - o.offsetWidth, x / k - o.offsetWidth / 2)) + 'px';
         c.classList.add('reading');
     }

@@ -1,4 +1,4 @@
-/* Keeps the sidebar (money, crystals, level, bars) fresh without reloading the page. It listens for mcc:live, which
+/* Keeps the sidebar (money, gold, level, bars) fresh without reloading the page. It listens for mcc:live, which
    js/shell/channel.js sends round, so it adds no requests of its own. */
 (function () {
     'use strict';

@@ -20,7 +20,9 @@ $jc = (int) $set['jail_count'];
 $in_hosp = $ir['hospital'] > 0;
 $in_jail = $ir['jail'] > 0;
 $free = !$in_hosp && !$in_jail;
-$mcc_daily = once('daily', fn () => daily_status((int) $ir['userid'], (int) $ir['level']));
+$mcc_mine = menu_mine((int) $ir['userid']);        // what this player has, and what is waiting for them (engine/mods/MenuMine.php)
+$mcc_day = $mcc_mine === null ? false : once('menu_facts', fn () => null);
+$mcc_daily = once('daily', fn () => daily_status((int) $ir['userid'], (int) $ir['level'], null, $mcc_day === false || $mcc_day['last_claim'] !== null ? $mcc_day : null));
 $mcc_season = season_waiting((int) $ir['userid'], once('season', fn () => season_status((int) $ir['userid'])));
 
 echo "<button type='button' class='find' data-palette hidden>" . ui_icon('search', 16) . 'Go to&hellip;<kbd>/</kbd></button>';
@@ -37,13 +39,19 @@ echo ui_group('You', [
     ui_link('phone.php', 'phone', 'Phone', heat_facts((int) $ir['userid'])['unread'], heat_facts((int) $ir['userid'])['unread'] > 0),
     !$in_jail || $in_hosp ? ui_link('inventory.php', 'bag', 'Inventory') : '',
 ]);
+if ($mcc_mine !== null) {
+    echo ui_group('Going on', $mcc_mine['going']) . ui_group('Yours', $mcc_mine['yours']);
+}
 $here = ui_here();
-$shown = ['hospital.php', 'jail.php', 'gym.php', 'criminal.php', 'streets.php', 'job.php', 'daily.php', 'missions.php', 'season.php', 'yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'home.php', 'pet.php', 'family.php'];
+$shown = ['hospital.php', 'jail.php', 'gym.php', 'criminal.php', 'streets.php', 'job.php', 'daily.php', 'missions.php', 'season.php', 'yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'house.php', 'home.php', 'breakin.php', 'pet.php', 'family.php'];
+$mcc_begin = array_intersect($shown, $mcc_mine['begin'] ?? []);              // what is started here opens this fold, and not the district as well
+$shown = [...$shown, ...($mcc_mine['pages'] ?? [])];
 echo ui_group('Every day', [
     $in_jail && !$in_hosp ? ui_if('inside.php', fn () => ui_link('inside.php', 'bars', 'Inside', '', true)) : '',
     !$in_hosp ? ui_link('gym.php', 'dumbbell', $in_jail ? 'Jail Gym' : 'Gym') : '',
     $free ? ui_link('criminal.php', 'mask', 'Crimes') : '',
     $free ? ui_link('streets.php', 'lamp', 'Hit the Streets') : '',
+    $free ? ui_link('breakin.php', 'moon', 'After Dark') : '',
     $free ? ui_link('job.php', 'briefcase', 'Your Job') : '',
     ui_link('daily.php', 'gift', 'Daily Reward', $mcc_daily['claimed'] ? '' : 'claim', !$mcc_daily['claimed']),
     ui_link('missions.php', 'target', 'Missions'),
@@ -51,16 +59,17 @@ echo ui_group('Every day', [
     !$in_hosp ? ui_link('hospital.php', 'cross', 'Hospital', $hc) : '',
     !$in_jail || $in_hosp ? ui_link('jail.php', 'bars', 'Jail', $jc) : '',
 ]);
-echo ui_fold('Yours', [
+// the plain list, for when that could not be worked out
+echo $mcc_mine !== null ? ui_fold('Start something', $mcc_mine['start'], in_array($here, $mcc_begin, true)) : ui_fold('Yours', [
     $ir['gang'] ? ui_link('yourgang.php', 'users', 'Your Gang') : ui_link('gangcentral.php', 'users', 'Find a Gang'),
     ui_link('business.php', 'briefcase', 'Your Company'),
     ui_if('club.php', fn () => ui_link('club.php', 'star', 'Your Club')),
     ui_if('outfit.php', fn () => ui_link('outfit.php', 'users', 'Your Outfit')),
     ui_link('island.php', 'anchor', 'Private Island'),
-    ui_if('home.php', fn () => ui_link('home.php', 'home', 'Your Place')),
+    ui_link('house.php', 'home', 'Your House'),
     ui_link('pet.php', 'paw', 'Your Pet'),
     ui_if('family.php', fn () => ui_link('family.php', 'tree', 'Your Family')),
-], in_array($here, ['yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'home.php', 'pet.php', 'family.php'], true));
+], in_array($here, ['yourgang.php', 'business.php', 'club.php', 'outfit.php', 'island.php', 'house.php', 'home.php', 'breakin.php', 'pet.php', 'family.php'], true));
 // the districts of the map (engine/CityMap.php), folded: a new place on the map is in the menu too
 foreach (city_places($ir) as $mcc_d) {
     $mcc_links = $mcc_open = [];

@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: staff, the ledger of every change to money and crystals (ledger_add in engine/Economy.php).
+ * LMCodes: staff, the ledger of every change to money and gold (ledger_add in engine/Economy.php).
  */
 global $db, $h;
 require_once('sglobals.php');
 staff_need(['administrator', 'manage_users']);
 
 const LEDGER_PAGE = 100;
-const LEDGER_NAMES = ['money' => 'Cash', 'crystals' => 'Crystals', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
+const LEDGER_NAMES = ['money' => 'Cash', 'crystals' => 'Gold', 'bankmoney' => 'Bank', 'cybermoney' => 'Cyber Bank'];
 
 /** A change, with its sign in words of colour and in the sign itself. */
 function ledger_change(string $wallet, int $n): string
@@ -26,7 +26,7 @@ $lines  = $nobody ? [] : ledger_lines($f, LEDGER_PAGE + 1, ($page - 1) * LEDGER_
 $more   = count($lines) > LEDGER_PAGE;
 $to     = fn (array $change): string => 'staff_ledger.php?' . http_build_query(array_filter($change + ['u' => $f['userid'], 'w' => $f['wallet'], 'min' => $f['min'], 'pg' => $f['page']]));
 
-echo staff_page_head('Ledger', 'Every change to a player\'s cash, bank and crystals for the last ' . MCC_LEDGER_DAYS . ' days, newest first.')
+echo staff_page_head('Ledger', 'Every change to a player\'s cash, bank and gold for the last ' . MCC_LEDGER_DAYS . ' days, newest first.')
     . "<form action='staff_ledger.php' method='get' class='lg-find'>" . staff_user_field('Player', 'u', $f['userid'])
     . staff_select('Account', 'w', ['' => 'Any'] + LEDGER_NAMES, $f['wallet']) . staff_field('At least', 'min', $f['min'] ?: '', 'number') . staff_field('Page', 'pg', $f['page'], 'text', 'Such as bank.php') . '<button>Find</button></form>';
 if ($nobody) {
