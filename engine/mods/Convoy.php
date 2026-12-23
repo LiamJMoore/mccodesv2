@@ -880,7 +880,10 @@ function convoy_wait(int $userid, string $key, string $road, array $plan, string
         if (!in_array($r['state'], ['plan', 'road', 'ask'], true) || !$r['listed']) {
             return $r['state'] === 'hold' ? 'Somebody has stopped it already. You can hear them arguing.' : 'It is too late for that one.';
         }
-        if (convoy_gone_by($r, $road)) {
+        $asked = convoy_signs($r, $userid);
+        if (convoy_gone_by($r, $road) && (isset($asked["watch_{$road}"]) || count(array_diff_key($asked, ['spy' => 1])) < MCC_CONVOY_SIGNS)) {
+            // tracks are a sign like any other, and count as one: whoever has asked their fill lies down there all the same, and gets wet
+            isset($asked["watch_{$road}"]) || $db->insert('v4_convoy_signs', ['run' => $r['id'], 'userid' => $userid, 'what' => "watch_{$road}", 'said' => 'Yes. Fresh tracks at ' . convoy_place($road) . ': it has been by.', 'at' => time()]);
             return 'There are fresh tracks at ' . convoy_place($road) . '. It has been by.';
         }
         if ($r['luck']['hit'] ?? 0) {
@@ -1042,7 +1045,7 @@ function convoy_catch_up(array &$r, int $now): void
             'hold' => convoy_moment($r, $at),
             default => convoy_reach($r, $at),
         };
-        $i === 59 || convoy_save($r);
+        convoy_save($r);
     }
 }
 
@@ -1099,7 +1102,7 @@ function convoy_next(array &$r): void
 /** The lorries have come to one of those places. */
 function convoy_reach(array &$r, int $at): void
 {
-    $part = min(1000, ...($r['mid'] ? [] : [500]), ...($r['ev'] ? [(int)$r['ev']['part']] : []));
+    $part = min([1000, ...($r['mid'] ? [] : [500]), ...($r['ev'] ? [(int)$r['ev']['part']] : [])]);
     $r['part0'] = $part;
     $r['time0'] = $at;
     if ($r['ev'] && $part === (int)$r['ev']['part']) {

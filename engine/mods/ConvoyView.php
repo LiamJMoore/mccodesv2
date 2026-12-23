@@ -346,7 +346,7 @@ function convoy_target_html(array $r, array $ir, array $me, array $signs, string
     $brave = max(1, intdiv((int)$ir['maxbrave'] * MCC_CONVOY_BRAVE, 100));
     return $o . '<section><h4>Wait for it</h4>' . play_form('convoy.php', 'convoy', convoy_party_html(MCC_CONVOY_PARTY_AT, $r, true, $signs)
         . ((int)$ir['gang'] > 0 ? "<label class='cv-check'><input type='checkbox' name='share' value='gang'><span><b>Two of your gang may join you</b><small>More nerve between you, and a smaller share each.</small></span></label>" : '')
-        . "<p class='on'><button class='btn big'>Go and lie down</button></p><p class='quiet'>It takes {$brave} brave. The whole load would be worth " . money_formatter(convoy_haul($level)) . ' to you' . ($r['crew'] ? ', or less if there is less in it' : '') . '. If they go another way you have half the brave back, and wet knees.</p>', ['do' => 'wait', 'r' => $key], 'cv-plan', $token) . '</section>';
+        . "<p class='on'><button class='btn big'>Go and lie down</button></p><p class='quiet'>It takes {$brave} brave. The whole load would be worth " . ($r['crew'] ? 'half of what they paid for it, and never more than ' : '') . money_formatter(convoy_haul($level)) . ' to you. If they go another way you have half the brave back, and wet knees.</p>', ['do' => 'wait', 'r' => $key], 'cv-plan', $token) . '</section>';
 }
 
 /** Lying behind a hedge. */

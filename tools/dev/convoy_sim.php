@@ -160,6 +160,12 @@ foreach ($parties as $name => $p) {
 }
 printf("If two nights in three are spent on the right stretch, that is %.1f%% of a day, for a fifth of the brave each night.\n", $sum * MCC_CONVOY_HAUL / 150);
 
+echo "\nBESIDE IT, a day of crimes (the brave emptied eight times) and of the missions with the daily reward, from tools/dev/economy.php\n";
+$exp = [5 => 680, 20 => 4160, 50 => 44900];                                    // what crime teaches in such a day, by the same table
+foreach ($levels as $lv) {
+    printf("level %-3d crimes $%s and %s exp   missions $%s   a good night on the road $%s and %s exp\n", $lv, number_format(days_work($lv)), number_format($exp[$lv]), number_format(days_work($lv) * .63), number_format(ordinary_day($lv) * .061), number_format(ordinary_day($lv) * .061 / 8));
+}
+
 echo "\nTWO ACCOUNTS, ONE PERSON: the lorries are left open for a friend. Against simply bringing it in, all of the load, the best of any crews\n";
 $bad = false;
 foreach ($levels as $lv) {
