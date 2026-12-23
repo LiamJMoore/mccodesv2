@@ -84,7 +84,7 @@ if ($fight === null) {
     if ($why !== null) {
         echo "<div class='verdict v-no'><h4>Not now</h4><p>{$why}</p><a class='btn ghost' href='viewuser.php?u={$target}'>Their profile</a></div>";
     } else {
-        echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>' . school_turns($userid, $me, $them, $shape['kit'])
+        echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>' . fair_warning($me, $them) . school_turns($userid, $me, $them, $shape['kit'])
             . play_form("attack.php?ID={$target}", 'fight', "<button type='submit' class='big'>Start the fight</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
     }
     echo '</div>' . ($man !== null ? minder_warning($man, $target, $name) : '') . '</div>';

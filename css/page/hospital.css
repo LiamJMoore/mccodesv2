@@ -20,3 +20,5 @@
 .tray{margin:0 0 26px}.tray h4{margin:0 0 4px}.tray ul{list-style:none;margin:0;padding:0}.tray li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.tray b{display:block;font-size:17px}.tray small{display:block;color:var(--mute);font-size:14.5px}.tray strong{font:900 21px var(--disp)}.tray form{margin:0}.tray small a{display:inline-block;padding:4px 0}
 @media (max-width:640px){.bedside{grid-template-columns:minmax(0,1fr);gap:18px}.tray li{gap:12px}}
 .page .held-open{max-width:none}
+/* the while they have afterwards (engine/mods/Fair.php) */
+.fair{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;margin:0 0 18px;padding:14px 16px;border-radius:var(--r2);background:#1B2F2A;color:#CFE5DC}.fair .ic{color:#7FD0AE}.fair b{font:900 23px/1.1 var(--disp);color:#fff}.fair p{margin:3px 0 4px}.fair small{display:block;font-size:14px;line-height:1.4}

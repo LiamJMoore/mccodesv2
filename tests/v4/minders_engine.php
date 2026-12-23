@@ -156,6 +156,7 @@ $db->exec('UPDATE `userstats` SET `strength` = 100, `agility` = 100, `guard` = 1
 $got = ['won' => 0, 'lost' => 0, 'drawn' => 0, '' => 0];
 $blows = 0;
 for ($i = 0; $i < 60; $i++) {
+    $db->exec('DELETE FROM `v4_fair`');            // sixty fights in a row: nobody gets the rest a beating buys (engine/mods/Fair.php)
     $db->exec('UPDATE `users` SET `hp` = 100, `maxhp` = 100, `energy` = 100, `hospital` = 0, `equip_primary` = 0, `equip_secondary` = 0, `equip_armor` = 0 WHERE `userid` IN (2, ?)', [$r]);
     $db->exec('UPDATE `v4_guard_men` SET `busy_until` = 0, `hurt_until` = 0, `loyal` = 100, `blows` = 0 WHERE `id` = ?', [$s]);
     $GLOBALS['ir'] = $user($r);

@@ -61,6 +61,7 @@ if ($ir['hospital'] > 0)
     $rows = array_filter($rows, fn (array $r): bool => (int) $r['userid'] !== $userid);        // their own bed is drawn above, larger
     echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide) . ($rows ? '<h4>Who else is in</h4>' : '');
 }
+echo fair_own($ir);          // engine/mods/Fair.php
 if ($rows)
 {
     people_prime(array_column($rows, 'userid'));

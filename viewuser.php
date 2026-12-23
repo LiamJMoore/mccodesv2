@@ -84,7 +84,7 @@ if ($me) {
     echo '</ul></details>';
 }
 echo '</div>';
-$words = (string)ob_get_clean();
+$words = (string)ob_get_clean() . ($me ? '' : ((int)$r['unseen'] === 1 ? bounty_note($id) : '') . fair_note($ir, $r));      // a price on them (nobody says where they are, then), and why they cannot be started on now
 echo "<h3 class='pf-h'>{$name}</h3>{$said}" . showcase_hero($r, $case, $words) . ($me ? '' : note_slip($r)) . ($me || $resident ? '' : between_section($ir, $r, $met));         // the viewer's own note, read with the row above
 if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';

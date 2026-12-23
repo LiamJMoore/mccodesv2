@@ -240,23 +240,25 @@ function fight_endings(array $f, string $name, array $me, array $them): string
 {
     $name = e($name);
     $war = fight_at_war((int)$me['gang'], (int)$them['gang']);
-    $stay = function (string $how) use ($me): string {
+    $share = fair_share($me, $them);
+    $less = fair_share_words($share, $name, (int)$me['level'], (int)$them['level']);
+    $stay = function (string $how) use ($me, $share): string {
         $more = ['mug' => intdiv((int)$me['level'], 8), 'hospitalise' => intdiv((int)$me['level'], 2), 'leave' => 0][$how];
-        return (MCC_FIGHT_STAY[$how][0] + $more) . ' to ' . (MCC_FIGHT_STAY[$how][1] + $more) . ' minutes in hospital';
+        return fair_stay(MCC_FIGHT_STAY[$how][0] + $more, $share) . ' to ' . fair_stay(MCC_FIGHT_STAY[$how][1] + $more, $share) . ' minutes in hospital';
     };
-    $exp = (int)$them['level'] ** 3;
+    $exp = (int)round($share * (int)$them['level'] ** 3);
     $head = function_exists('bounty_on') ? bounty_on($f['defender']) : 0;
     $price = $head > 0 ? "<em>Collects the " . money_formatter($head) . ' on their head</em>' : '';
     $respect = fn (string $how): string => $war ? '<em>' . MCC_FIGHT_RESPECT[$how] . ' respect for your gang</em>' : '';
     $choices = '';
     foreach ([
-        'mug' => ['bank', 'Mug them', 'Up to a twentieth of the cash in their pocket.', $price],
-        'hospitalise' => ['cross', 'Hospitalise them', 'Nothing for you. They will feel it for hours.', $price],
+        'mug' => ['bank', 'Mug them', 'Up to a ' . ($share >= 1 ? 'twentieth' : ($share >= .5 ? 'fortieth' : 'small part')) . ' of the cash in their pocket.', $price],
+        'hospitalise' => ['cross', 'Hospitalise them', 'Nothing for you. They will feel it for ' . ($share >= .5 ? 'hours' : 'a while') . '.', $price],
         'leave' => ['star', 'Leave them', 'You learn from it: ' . number_format(max(1, intdiv($exp, 2))) . ($exp > 1 ? ' to ' . number_format($exp) : '') . ' EXP.', ''],
     ] as $how => [$icon, $title, $gives, $extra]) {
         $choices .= "<button type='submit' name='how' value='{$how}' id='end-{$how}' class='ending'>" . ui_icon($icon, 28) . "<span><b>{$title}</b><span>{$gives}</span>{$extra}{$respect($how)}<small>" . ucfirst($stay($how)) . '</small></span></button>';
     }
-    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
+    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . ($less !== '' ? "<p class='less'>{$less}</p>" : '') . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
 }
 
 /** One token for whichever forms this page shows. */

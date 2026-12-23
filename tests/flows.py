@@ -552,9 +552,9 @@ def beat(sess, target):
 
 def fights(srv):
     print("Fights")
-    for t in ("v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events"):
+    for t in ("v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events", "v4_fair"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0")
+    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, signedup = signedup - 40 * 86400")      # nobody can start on somebody new in town: tests/v4/up_fair.py
     sql("UPDATE users SET money = 0, energy = 12, maxenergy = 12, equip_primary = 2, location = 1 WHERE userid = 2")
     sql("UPDATE userstats SET strength = 100000, agility = 100000, guard = 100000 WHERE userid = 2")
     sql("UPDATE users SET money = 10000, location = 1 WHERE userid = 3")
@@ -587,9 +587,9 @@ def fights(srv):
 
 def bounties(srv):
     print("Bounties")
-    for t in ("v3_bounties", "v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events"):
+    for t in ("v3_bounties", "v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events", "v4_fair"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, money = 0, location = 1")
+    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, money = 0, location = 1, signedup = signedup - 40 * 86400")
     sql("UPDATE users SET money = 11000 WHERE userid = 4")
     placer = Session(srv.base)
     placer.login("player3", "playerpass3")

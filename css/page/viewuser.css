@@ -130,3 +130,4 @@
 .bt-do .on{padding:12px 16px;border-radius:var(--r2);background:#1C3129}.bt-two{display:flex;gap:10px}.bt-two button{min-width:84px}
 @media (max-width:560px){.bt-slate{gap:0 16px;padding:12px 14px 10px}.bt-slate b{display:block;margin-bottom:4px}}
 .pf-long{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}.pf-long span{flex:1 1 240px;max-width:76ch}
+.sc-words .pf-fair{display:flex;gap:9px;align-items:flex-start;margin:12px 0 0;max-width:62ch;font-size:15px;line-height:1.4}.pf-fair .ic{flex:none;margin-top:2px;color:var(--acc)}

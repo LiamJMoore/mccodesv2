@@ -74,11 +74,12 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         }
         $stole = 0;
         $exp = 0;
+        $share = fair_share($me, $r);          // the same person again, or somebody far weaker, is worth less (engine/mods/Fair.php)
         $link = "<a href='viewuser.php?u={$userid}'>" . e($me['username']) . '</a>';
         if ($how === 'mug') {
             // the winner's bonus is more out of the same pocket: nothing is paid that the loser did not have
             $pocket = max(0, (int)$r['money']);
-            $stole = min($pocket, bonus_apply((int)round($pocket / (random_int(200, 5000) / 10)), $userid, 'mug_pay'));
+            $stole = min($pocket, bonus_apply((int)round($share * $pocket / (random_int(200, 5000) / 10)), $userid, 'mug_pay'));
             $hospital = random_int(...MCC_FIGHT_STAY['mug']) + (int)floor($me['level'] / 8);
             $reason = "Mugged by {$link}";
             $event = "{$link} mugged you and stole " . money_formatter($stole) . '.';
@@ -93,13 +94,13 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
             if ((int)$r['user_level'] === 0 && (resident_named($r['username']) ? !resident_named($me['username']) && resident_taught($userid, $loser_id) : $db->value('SELECT 1 FROM `challengesbeaten` WHERE `userid` = ? AND `npcid` = ? LIMIT 1', [$userid, $loser_id]) !== null)) {
                 $qe = intdiv($qe, MCC_FIGHT_AGAIN);      // a house fighter teaches most of it the first time
             }
-            $exp = bonus_apply(random_int(intdiv($qe, 2), $qe), $userid, 'exp_gain');
+            $exp = bonus_apply((int)round($share * random_int(intdiv($qe, 2), $qe)), $userid, 'exp_gain');
             $hospital = random_int(...MCC_FIGHT_STAY['leave']);
             $reason = "Left by {$link}";
             $event = "{$link} attacked you and left you lying outside the hospital.";
             $logged = -2;
         }
-        $hospital = max(1, bonus_apply($hospital, $loser_id, 'hospital_time'));
+        $hospital = fair_stay(max(1, bonus_apply($hospital, $loser_id, 'hospital_time')), $share);
         if ((int)$r['user_level'] === 0 && (int)$r['level'] <= MCC_FIGHT_NURSE[0] && $db->value('SELECT 1 FROM `challengebots` WHERE `cb_npcid` = ? LIMIT 1', [$loser_id]) !== null) {
             $hospital = min($hospital, MCC_FIGHT_NURSE[1]);
         }
@@ -107,7 +108,8 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `money` = `money` + ?, `attacking` = 0 WHERE `userid` = ?', [$exp, $stole, $userid]);
         ledger_add($loser_id, 'money', -$stole, 'mugged');
         ledger_add($userid, 'money', $stole, 'mugging');
-        event_add($loser_id, $event);
+        $rest = fair_beaten($me, $r, $hospital);
+        event_add($loser_id, $event . ($rest > 0 ? ' When you are back on your feet, nobody can start on you for ' . fair_left($rest * 60) . ', unless you start on somebody.' : ''));
         $db->insert('attacklogs', ['attacker' => $userid, 'attacked' => $loser_id, 'result' => 'won', 'time' => time(), 'stole' => $logged, 'attacklog' => $log]);
 
         // gangs at war: respect moves from the loser's gang to the winner's, the war's score goes up, and a gang with none
