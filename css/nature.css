@@ -14,5 +14,5 @@
 .page .na-motto{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:8px 0 10px;padding:7px 26px 8px 16px;background:#7A2F27;color:#F7E9D2;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%)}.na-motto b{font:900 20px/1.15 var(--disp)}.na-motto span{font-size:14px;color:#F0D2B8}
 .page .na-more{margin:6px 0 0}.na-more a{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px}
 .page .na-hint{display:flex;align-items:center;gap:12px;max-width:none;margin:18px 0;padding:10px 14px;border-radius:var(--r2);background:#1F1913}.na-hint .na-an{color:#CDA55A}
-.mo-nature>a{display:grid;place-items:center;flex:none;width:44px;min-height:44px;color:#CDA55A!important}.mo-nature .na-an,.mo-nature .ic{fill:#CDA55A}.mo-nature .na-an{--lit:#1D1D21;color:#CDA55A;fill:currentColor}
+.mo-nature>a{display:grid;place-items:center;flex:none;width:44px;min-height:44px;color:#CDA55A!important}.mo-nature .na-an{--lit:#1D1D21;color:#CDA55A}
 @media (max-width:640px){.na-card{grid-template-columns:1fr}.na-card .na-wall{min-height:176px;overflow:hidden}.na-card .na-lamp{left:calc(50% - 140px);top:-40px}.na-card .na-an{left:calc(50% - 92px);top:14px;width:184px;height:147px}.na-is{padding:16px 18px}}

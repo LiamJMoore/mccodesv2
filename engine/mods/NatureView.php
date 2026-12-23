@@ -18,7 +18,7 @@ function nature_line_html(string $key): string
 {
     $line = nature_line($key);
     $pole = explode('.', $key)[0];
-    return $line === '' ? '' : "<p class='mo-line mo-nature'><a href='nature.php' aria-label='What the city makes of you'>" . ($pole === 'habit' ? ui_icon(nature_words('habits')[explode('.', $key)[1]][1], 26) : nature_animal($pole, 38)) . "</a><span>{$line}</span></p>";
+    return $line === '' ? '' : "<link href='" . ui_file('css/nature.css') . "' rel='stylesheet' /><p class='mo-line mo-nature'><a href='nature.php' aria-label='What the city makes of you'>" . ($pole === 'habit' ? ui_icon(nature_words('habits')[explode('.', $key)[1]][1], 26) : nature_animal($pole, 38)) . "</a><span>{$line}</span></p>";
 }
 
 /** On the wall, in the light: the shadow, and with $id the person who casts it. */
