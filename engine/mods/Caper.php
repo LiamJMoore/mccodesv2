@@ -95,7 +95,7 @@ function caper_of(array $c): string
     return 'odd';
 }
 
-/** The player's row, its lists read: ['skill' => [trade => points], 'kit' => [trade => wear left], 'finds' => [name => when], 'job' => array or null, 'seq', 'seen' => scenes met lately]. */
+/** The player's row, its lists read: ['skill' => [trade => points], 'kit' => [trade => wear left], 'finds' => [name => when], 'job' => array or null, 'seq', 'seen' => scenes met lately, 'last' => the crime last tried]. */
 function caper_row(int $userid, bool $lock = false): array
 {
     global $db;
@@ -105,7 +105,7 @@ function caper_row(int $userid, bool $lock = false): array
     // to look at, the streak comes with it: a page of crimes shows both
     $r = $db->row($lock ? 'SELECT * FROM `v4_craft` WHERE `userid` = ? FOR UPDATE'
         : 'SELECT `c`.*, `s`.`streak`, `s`.`best` FROM (SELECT ? AS `who`) AS `w` LEFT JOIN `v4_craft` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_crime_streak` AS `s` ON `s`.`userid` = `w`.`who`', [$userid]) ?? [];
-    $out = ['seq' => (int)($r['seq'] ?? 0), 'streak' => (int)($r['streak'] ?? 0)];
+    $out = ['seq' => (int)($r['seq'] ?? 0), 'streak' => (int)($r['streak'] ?? 0), 'last' => (int)($r['last'] ?? 0)];
     foreach (['skill', 'kit', 'finds', 'seen'] as $k) {
         $out[$k] = json_decode((string)($r[$k] ?? ''), true) ?: [];
     }
@@ -117,8 +117,8 @@ function caper_row(int $userid, bool $lock = false): array
 function caper_save(int $userid, array $row): void
 {
     global $db;
-    $db->run('UPDATE `v4_craft` SET `skill` = ?, `kit` = ?, `finds` = ?, `seen` = ?, `job` = ?, `seq` = `seq` + 1 WHERE `userid` = ?',
-        [json_encode((object)$row['skill']), json_encode((object)$row['kit']), json_encode((object)$row['finds']), json_encode(array_values($row['seen'])), $row['job'] === null ? '' : json_encode($row['job']), $userid]);
+    $db->run('UPDATE `v4_craft` SET `skill` = ?, `kit` = ?, `finds` = ?, `seen` = ?, `job` = ?, `last` = ?, `seq` = `seq` + 1 WHERE `userid` = ?',
+        [json_encode((object)$row['skill']), json_encode((object)$row['kit']), json_encode((object)$row['finds']), json_encode(array_values($row['seen'])), $row['job'] === null ? '' : json_encode($row['job']), (int)($row['last'] ?? 0), $userid]);
 }
 
 // ---- skill. Counted in hundredths of a bar of brave, so an hour's practice is worth the same to anybody.
