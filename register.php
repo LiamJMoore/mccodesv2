@@ -65,7 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     }
     if (is_int($made))
     {
-        auth_page_stop('You are in', 'You have signed up, enjoy the game.', 'login.php', 'Log in');
+        auth_sign_in($made);                 // they chose the password a moment ago: nobody is asked for it twice in a minute
+        header('Location: index.php');
+        exit;
     }
 }
 echo auth_page_head('Register', "<h1>Put your name in lights.</h1>

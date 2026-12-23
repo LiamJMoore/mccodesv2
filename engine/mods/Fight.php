@@ -268,6 +268,12 @@ function fight_cost(array $me): int
     return (int)floor($me['maxenergy'] * MCC_FIGHT_ENERGY);
 }
 
+/** Minutes until there is energy for a fight, at the pace the bar fills for everybody (crons/classes/CronFiveMinute.php; members are quicker). */
+function fight_rest(array $me): int
+{
+    return 5 * (int)max(1, ceil(($me['maxenergy'] * MCC_FIGHT_ENERGY - $me['energy']) / max(0.1, $me['maxenergy'] / 12.5)));
+}
+
 /** Why $me may not start on $them now, or null. Both are rows from fight_fighters(). */
 function fight_refusal(array $me, array $them): ?string
 {
@@ -287,7 +293,7 @@ function fight_refusal(array $me, array $them): ?string
         island_there((int)$them['userid']) => "{$name} is on their island and out of reach.",
         (int)$me['location'] !== (int)$them['location'] => "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         dirt_truce((int)$me['userid'], (int)$them['userid']) > 0 => "You and {$name} have given your word to leave each other alone. It has a few days to run.",
-        $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '.',
+        $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '. It comes back a little every five minutes: about ' . fight_rest($me) . ' minutes more.',
         default => null,
     };
 }

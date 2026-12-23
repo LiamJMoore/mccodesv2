@@ -32,6 +32,8 @@ function fight_at_war(int $a, int $b): bool
  * changes hands when the two gangs are at war.
  */
 const MCC_FIGHT_STAY = ['mug' => [20, 40], 'hospitalise' => [50, 150], 'leave' => [10, 20]];
+/** The tent's easiest fighters are the only ones a newcomer can beat, so they are on their feet again in minutes: [up to this level, minutes]. */
+const MCC_FIGHT_NURSE = [3, 2];
 const MCC_FIGHT_RESPECT = ['mug' => 2, 'hospitalise' => 3, 'leave' => 1];
 
 /** Beating the same house fighter again is worth one part in this many of the experience. */
@@ -98,6 +100,9 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
             $logged = -2;
         }
         $hospital = max(1, bonus_apply($hospital, $loser_id, 'hospital_time'));
+        if ((int)$r['user_level'] === 0 && (int)$r['level'] <= MCC_FIGHT_NURSE[0] && $db->value('SELECT 1 FROM `challengebots` WHERE `cb_npcid` = ? LIMIT 1', [$loser_id]) !== null) {
+            $hospital = min($hospital, MCC_FIGHT_NURSE[1]);
+        }
         $db->exec('UPDATE `users` SET `hp` = 1, `money` = `money` - ?, `hospital` = ?, `hospreason` = ? WHERE `userid` = ?', [$stole, $hospital, $reason, $loser_id]);
         $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `money` = `money` + ?, `attacking` = 0 WHERE `userid` = ?', [$exp, $stole, $userid]);
         ledger_add($loser_id, 'money', -$stole, 'mugged');

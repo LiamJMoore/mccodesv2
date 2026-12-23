@@ -66,8 +66,16 @@ foreach ($ready as $r) {
 }
 if ($wait) {
     echo '<h4>Not yet</h4>';
-    foreach ($wait as $r) {
+    // the nearest to being done first; a few are a plan, forty are a wall
+    foreach (array_slice($wait, 0, 5) as $r) {
         echo $bench($r);
+    }
+    if (count($wait) > 5) {
+        echo "<details id='more'><summary class='btn ghost'>" . number_format(count($wait) - 5) . ' more that you could make</summary>';
+        foreach (array_slice($wait, 5) as $r) {
+            echo $bench($r);
+        }
+        echo '</details>';
     }
 }
 if ($locked) {

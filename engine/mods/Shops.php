@@ -10,7 +10,7 @@ const MCC_AWNINGS = ['#A8443D', '#2F6F5E', '#3F5F8C', '#8A6A24', '#6B4A7E', '#8C
 function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
 {
     global $db, $ir;
-    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmsellprice`, i.`itmbuyable`, t.`itmtypename`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
+    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmsellprice`, i.`itmbuyable`, i.`weapon`, i.`armor`, t.`itmtypename`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
         INNER JOIN `items` AS i ON si.`sitemITEMID` = i.`itmid` LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` WHERE si.`sitemID` = ?', [$stock_id]);
     if ($i === null) {
         return play_outcome('info', 'Not on the shelf', 'Invalid item ID. They may have stopped selling it.');
@@ -43,7 +43,7 @@ function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
     }
     progress_add($userid, 'shop_buy', $qty);
     market_traded($i, $city, $qty);
-    return play_outcome('win', "You bought {$qty} " . e($i['itmname']), "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]);
+    return play_outcome('win', "You bought {$qty} " . e($i['itmname']), (int)$i['weapon'] > 0 || (int)$i['armor'] > 0 ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]);
 }
 
 /** The shop a line of stock belongs to, or 0. */

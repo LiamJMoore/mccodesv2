@@ -55,6 +55,20 @@ function auth_page_stop(string $title, string $html, string $href = 'login.php',
     exit;
 }
 
+/** The door opens: from here this session is that player's. Call it only when the password has been proved, or the account just made. */
+function auth_sign_in(int $userid): void
+{
+    global $db, $set;
+    session_regenerate_id(true);
+    $_SESSION['loggedin'] = 1;
+    $_SESSION['userid'] = $userid;
+    unset($_SESSION['first_hour']);                 // the last player's place in the guide, on a shared phone
+    $db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [(string)$_SERVER['REMOTE_ADDR'], (int)$_SERVER['REQUEST_TIME'], $userid]);
+    if ($set['validate_period'] == 'login' && $set['validate_on']) {
+        $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$userid]);
+    }
+}
+
 /** Whether staff have banned the address this visitor comes from. */
 function auth_ip_banned(): bool
 {

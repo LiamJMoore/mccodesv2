@@ -9,20 +9,25 @@ declare(strict_types=1);
  * this file. Steps pay when the player presses Collect. Each payment has a row of its own in v4_guide as its receipt, so
  * it is made once. The story (engine/mods/Story.php) is a separate thing and pays separately.
  *
- * To add a step, add a line. Never change a key once live.
+ * While somebody is at the very start the home page leads with the first step they can do now (guide_begin()), and a line under
+ * the skyline of every other page says what it is (guide_strip()). That line costs no query: where the player stands is
+ * kept in the session when the home page has worked it out, and guide_counted() moves it on as the counters move.
+ *
+ * To add a step, add a line, in the order they are best done. Never change a key once live.
  */
 const MCC_GUIDE_STEPS = [
-    'crime' => ['stat' => 'crimes', 'need' => 3, 'pay' => 250, 'text' => 'Get away with three crimes', 'why' => 'Start at the top of the list. The easy ones come off.', 'href' => 'criminal.php', 'icon' => 'mask'],
-    'gym' => ['stat' => 'gym', 'need' => 10, 'pay' => 250, 'text' => 'Train ten times in the gym', 'why' => 'Any stat. Strength hits harder, agility lands more, guard hurts less.', 'href' => 'gym.php', 'icon' => 'dumbbell'],
-    'shop' => ['stat' => 'shop_buy', 'need' => 1, 'pay' => 250, 'text' => 'Buy something in a shop', 'why' => 'A weapon, for choice. Then put it on in your inventory.', 'href' => 'shops.php', 'icon' => 'bag'],
-    'daily' => ['stat' => 'daily', 'need' => 1, 'pay' => 250, 'text' => 'Take the day&#39;s envelope', 'why' => 'It gets fatter every day in a row you come.', 'href' => 'daily.php', 'icon' => 'gift'],
-    'fight' => ['stat' => 'fights_won', 'need' => 1, 'pay' => 500, 'text' => 'Win a fight', 'why' => 'The regulars in the battle tent are there to be hit.', 'href' => 'battletent.php', 'icon' => 'fist'],
-    'mission' => ['stat' => 'missions', 'need' => 1, 'pay' => 500, 'text' => 'Finish a mission', 'why' => 'Three a day, picked for what you can do.', 'href' => 'missions.php', 'icon' => 'target'],
-    'story' => ['stat' => 'story', 'need' => 1, 'pay' => 500, 'text' => 'Finish the first chapter of the story', 'why' => 'Somebody met your train. Find out why.', 'href' => 'story.php', 'icon' => 'book'],
-    'level' => ['stat' => 'level', 'need' => 3, 'pay' => 500, 'text' => 'Reach level 3', 'why' => 'Crimes and fights do it. Each level is a bigger bar of everything, and a skill point.', 'href' => 'skills.php', 'icon' => 'star'],
+    'crime' => ['stat' => 'crimes', 'need' => 3, 'pay' => 250, 'text' => 'Get away with three crimes', 'why' => 'Each one costs a little brave and pays on the spot. Start with the smallest.', 'do' => 'Find a crime', 'href' => 'criminal.php', 'icon' => 'mask'],
+    'story' => ['stat' => 'story', 'need' => 1, 'pay' => 500, 'text' => 'Finish the first chapter of the story', 'why' => 'Mags at the Lantern wants her rent. Your first three crimes cover it.', 'do' => 'Go to the Lantern', 'href' => 'story.php', 'icon' => 'book'],
+    'shop' => ['stat' => 'shop_buy', 'need' => 1, 'pay' => 250, 'text' => 'Buy something in a shop', 'why' => 'A weapon, for choice. The pawnbroker has blades and clubs. Then put it on.', 'do' => 'See the shops', 'href' => 'shops.php', 'icon' => 'bag'],
+    'fight' => ['stat' => 'fights_won', 'need' => 1, 'pay' => 500, 'text' => 'Win a fight', 'why' => 'The regulars in the battle tent are there to be hit. It takes half your energy.', 'do' => 'Go to the tent', 'href' => 'battletent.php', 'icon' => 'fist'],
+    'gym' => ['stat' => 'gym', 'need' => 5, 'pay' => 250, 'text' => 'Train five times in the gym', 'why' => 'One energy each. Strength hits harder, agility lands more, guard hurts less.', 'do' => 'Go and train', 'href' => 'gym.php', 'icon' => 'dumbbell'],
+    'daily' => ['stat' => 'daily', 'need' => 1, 'pay' => 250, 'text' => 'Take the day&#39;s envelope', 'why' => 'It gets fatter every day in a row you come.', 'do' => 'Take it', 'href' => 'daily.php', 'icon' => 'gift'],
+    'mission' => ['stat' => 'missions', 'need' => 1, 'pay' => 500, 'text' => 'Finish a mission', 'why' => 'Three a day, picked for what you can do. Collect when one is done.', 'do' => 'See the missions', 'href' => 'missions.php', 'icon' => 'target'],
+    'level' => ['stat' => 'level', 'need' => 3, 'pay' => 500, 'text' => 'Reach level 3', 'why' => 'Crimes and fights do it. Each level is a bigger bar of everything, and a skill point.', 'do' => 'Find a crime', 'href' => 'criminal.php', 'icon' => 'star'],
 ];
 const MCC_GUIDE_CRYSTALS = 5;             // for the whole list
 const MCC_GUIDE_LEVEL = 10;               // above this the card is not shown on the home page
+const MCC_GUIDE_BEGIN = 3;                // up to this level the home page is kept to the list and little else, until it is done or put away
 
 /** Every topic in the guide whose page this game has: key => ['title', 'icon', 'group', 'text', 'go']. */
 function guide_topics(): array
@@ -50,6 +55,7 @@ function guide_status(array $ir): array
     once('progress_home', fn (): array => $counters);
     $out = ['steps' => [], 'hidden' => isset($rows['hidden']), 'finished' => isset($rows['all']), 'due' => 0];
     if ($out['finished']) {
+        unset($_SESSION['first_hour']);
         return $out;
     }
     $counters['level'] = max($counters['level'] ?? 0, (int)$ir['level']);
@@ -58,6 +64,11 @@ function guide_status(array $ir): array
         $s += ['have' => $have, 'done' => isset($rows[$key]) || $have >= $s['need'], 'paid' => isset($rows[$key])];
         $out['steps'][$key] = $s;
         $out['due'] += $s['done'] && !$s['paid'] ? $s['pay'] : 0;
+    }
+    if ($out['hidden'] || (int)$ir['level'] > MCC_GUIDE_LEVEL) {
+        unset($_SESSION['first_hour']);
+    } else {
+        $_SESSION['first_hour'] = array_map(fn (array $s): array => [$s['have'], $s['paid']], $out['steps']) + ['bare' => $_SESSION['first_hour']['bare'] ?? false];
     }
     return $out;
 }
@@ -118,6 +129,12 @@ function guide_act(array $ir): string
     return $got['crystals'] > 0 ? play_outcome('jackpot', 'You know your way around', 'That is the first hour done. The city is yours to find out about now.', $got) : play_outcome('win', 'Getting the hang of it', '', $got);
 }
 
+/** One token for the list's forms: a second one asked for on the same page would spoil the first. */
+function guide_token(): string
+{
+    return once('guide_token', fn (): string => request_csrf_code('guide'));
+}
+
 /** The checklist. $page is the page it is on, which its form comes back to. $brief shows only what is next. */
 function guide_card(array $ir, string $page, bool $brief, ?array $st = null): string
 {
@@ -126,11 +143,12 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
         return '';
     }
     $done = count(array_filter($st['steps'], fn (array $s): bool => $s['done']));
-    $token = request_csrf_code('guide');
+    $token = guide_token();
     $rows = '';
     $shown = 0;
-    foreach ($st['steps'] as $s) {
-        if ($brief && ($s['done'] || $shown >= 3)) {
+    $led = $brief ? guide_begin($ir)['step'] : '';              // what leads the page is not said twice
+    foreach ($st['steps'] as $key => $s) {
+        if ($brief && ($s['done'] || $shown >= 3 || $key === $led)) {
             continue;
         }
         $shown++;
@@ -139,7 +157,7 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
         $rows .= $s['done'] ? "<li class='done'><div>{$line}</div></li>" : "<li><a href='{$s['href']}'>{$line}</a></li>";
     }
     return "<section class='guide-card'><style>" . MCC_GUIDE_CSS . "</style><header><h4>Your first hour</h4><span>{$done} of " . count(MCC_GUIDE_STEPS) . "</span></header><i class='bar'><i style='--v:" . (int)round($done / count(MCC_GUIDE_STEPS) * 100) . "%'></i></i>"
-        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS) ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', $token) : '')
+        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($led !== 'collect' && ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS)) ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', $token) : '')
         . '<p>' . MCC_GUIDE_CRYSTALS . ' gold when the whole list is done.' . ($brief ? " <a href='helptutorial.php'>All of it, and the guide</a>" : '') . '</p>'
         . ($brief ? play_form($page, 'guide', "<button class='gd-off'>Put this away</button>", ['guide' => 'hide'], '', $token) : '') . '</footer></section>';
 }
@@ -150,13 +168,149 @@ const MCC_GUIDE_CSS = '.guide-card{margin:0 0 20px;padding:18px 20px;background:
     . '.guide-card li b{display:block;font-weight:600;color:inherit}.guide-card li small{color:var(--mute);font-size:14px;line-height:1.35}.gd-ic{color:var(--acc)}.guide-card .done{color:var(--mute)}.guide-card .done>*{color:inherit}.guide-card .done .gd-ic{color:var(--good)}'
     . '.guide-card footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}.guide-card footer p{flex:1;min-width:200px;margin:0;color:var(--mute);font-size:14.5px}.guide-card .gd-off{padding-inline:4px;background:none;color:var(--mute)!important;font-weight:500;text-decoration:underline;text-underline-offset:3px}';
 
-/** For the home page: the checklist while a new player is at it, and '' once it is finished, put away, or outgrown. Handles its own form. */
-function guide_home(array $ir): string
+/**
+ * What the home page needs to know before it draws anything, its own form handled first:
+ * ['said' => HTML, 'st' => guide_status() or null, 'begin' => keep the page short, 'step' => the key of what leads ('collect', or ''), 'lead' => as home_suggestions(), or null].
+ */
+function guide_begin(array $ir): array
 {
-    if ((int)$ir['level'] > MCC_GUIDE_LEVEL) {
+    return once('guide_begin', function () use ($ir): array {
+        $out = ['said' => '', 'st' => null, 'begin' => false, 'step' => '', 'lead' => null];
+        if ((int)$ir['level'] > MCC_GUIDE_LEVEL) {
+            return $out;
+        }
+        $out['said'] = guide_act($ir);
+        $out['st'] = $st = guide_status($ir);
+        if ($st['hidden'] || $st['finished'] || (int)$ir['level'] > MCC_GUIDE_BEGIN || !kin_is_new($ir)) {
+            return $out;
+        }
+        $out['begin'] = true;
+        if ((int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 || (int)$ir['hp'] < (int)$ir['maxhp'] / 3 || ($GLOBALS['MCC_TRIP'] ?? null) !== null) {
+            return $out;                   // that comes first, and home_suggestions() says so
+        }
+        $done = array_filter($st['steps'], fn (array $s): bool => $s['done'] && !$s['paid']);
+        if ($st['due'] > 0) {
+            $out['step'] = 'collect';
+            $what = array_map(fn (array $s): string => $s['text'], $done);
+            $out['lead'] = ['icon' => 'check', 'title' => count($what) === 1 ? 'That is one done' : count($what) . ' things done', 'text' => implode('. ', $what) . '.',
+                'form' => play_form('index.php', 'guide', "<button class='btn big'>Collect " . money_formatter($st['due']) . '</button>', ['guide' => 'collect'], '', guide_token())];
+            return $out;
+        }
+        foreach ($st['steps'] as $key => $s) {
+            if (!$s['done'] && guide_ready($key, $ir)) {
+                $out['step'] = $key;
+                $out['lead'] = guide_door($key, $s, $ir) + ['title' => $s['text'], 'text' => $s['why'] . ($s['have'] > 0 && $s['need'] > 1 ? " You are at {$s['have']} of {$s['need']}." : '')];
+                return $out;
+            }
+        }
+        return $out;                       // nothing on the list can be done this minute: what else is worth doing leads instead
+    });
+}
+
+/** Has the player what a step costs at this moment? */
+function guide_ready(string $key, array $ir): bool
+{
+    return match ($key) {
+        'crime', 'level' => (int)$ir['brave'] > 0,
+        'gym' => (int)$ir['energy'] > 0,
+        'fight' => $ir['energy'] >= $ir['maxenergy'] * MCC_FIGHT_ENERGY && (int)$ir['hp'] > (int)$ir['maxhp'] / 3,
+        default => true,
+    };
+}
+
+/** Where a step begins: ['icon', 'href', 'do'], and new words where there is something better to say. Asks the database once at most. */
+function guide_door(string $key, array $s, array $ir): array
+{
+    global $db;
+    $door = ['icon' => $s['icon'], 'href' => $s['href'], 'do' => $s['do']];
+    if ($key === 'crime') {
+        $c = $db->row('SELECT `crimeID`, `crimeNAME` FROM `crimes` WHERE `crimeBRAVE` > 0 ORDER BY `crimeBRAVE`, `crimeID` LIMIT 1');
+        return $c === null ? $door : ['href' => 'criminal.php?c=' . (int)$c['crimeID'] . '#crime-' . (int)$c['crimeID']] + $door;
+    }
+    if ($key === 'fight' && (int)$ir['equip_primary'] === 0 && (int)$ir['equip_secondary'] === 0) {
+        $has = $db->value('SELECT 1 FROM `inventory` AS `v` INNER JOIN `items` AS `i` ON `i`.`itmid` = `v`.`inv_itemid` WHERE `v`.`inv_userid` = ? AND `i`.`weapon` > 0 LIMIT 1', [(int)$ir['userid']]) !== null;
+        $_SESSION['first_hour']['bare'] = $has;
+        return $has ? ['icon' => 'bag', 'href' => 'inventory.php', 'do' => 'Open your bag', 'title' => 'Put your weapon on', 'text' => 'It does nothing in your bag. After that, win a fight.'] + $door : $door;
+    }
+    return $door;
+}
+
+/** A counter moved (engine/Progress.php): keep what the session knows of the list in step. */
+function guide_counted(int $userid, string $stat, int $added, int $total): void
+{
+    if (!isset($_SESSION['first_hour']) || (int)($_SESSION['userid'] ?? 0) !== $userid) {
+        return;
+    }
+    foreach (MCC_GUIDE_STEPS as $key => $s) {
+        if ($s['stat'] === $stat && isset($_SESSION['first_hour'][$key])) {
+            $_SESSION['first_hour'][$key][0] = min($s['need'], $total);
+        }
+    }
+}
+
+/** One line for the top of every page but home while somebody is at the start: the step they are on, or what there is to collect. No query. */
+function guide_strip(array $ir): string
+{
+    $at = $_SESSION['first_hour'] ?? null;
+    if (!is_array($at) || (int)$ir['level'] > MCC_GUIDE_BEGIN || (int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 || in_array(ui_here(), ['index.php', 'loggedin.php', 'helptutorial.php', 'attack.php'], true)) {
         return '';
     }
-    $said = guide_act($ir);
-    $st = guide_status($ir);
-    return $said . ($st['hidden'] || $st['finished'] ? '' : guide_card($ir, 'index.php', true, $st));
+    $say = '';
+    $due = 0;
+    foreach (MCC_GUIDE_STEPS as $key => $s) {
+        [$have, $paid] = $at[$key] ?? [0, true];
+        $have = $key === 'level' ? min($s['need'], max($have, (int)$ir['level'])) : $have;
+        if ($paid) {
+            continue;
+        }
+        if ($have >= $s['need']) {
+            $due += $s['pay'];
+        } elseif ($say === '' && guide_ready($key, $ir)) {
+            $arm = $key === 'fight' && !empty($at['bare']) && (int)$ir['equip_primary'] === 0 && (int)$ir['equip_secondary'] === 0;
+            [$href, $text] = $arm ? ['inventory.php', 'Put your weapon on'] : [$s['href'], $s['text']];
+            $say = 'Next: ' . (ui_here() === $href ? "<b>{$text}</b>" : "<a href='{$href}'>{$text}</a>") . ($s['need'] > 1 ? ", {$have} of {$s['need']}" : '');
+        }
+    }
+    if ($due > 0) {
+        $say = "Done. <a href='index.php'>Collect " . money_formatter($due) . '</a> at home.';
+    }
+    return $say === '' ? '' : '<style>' . MCC_GUIDE_STRIP . "</style><div class='notice n-first" . ($due > 0 ? ' due' : '') . "' role='status'>{$say}</div>";
 }
+
+/** The page so far, drawn before the player acted, with the line brought up to date. */
+function guide_into(string $page, array $ir): string
+{
+    if (!str_contains($page, MCC_GUIDE_MARK[0])) {
+        return $page;
+    }
+    [$before, $rest] = explode(MCC_GUIDE_MARK[0], $page, 2);
+    return $before . MCC_GUIDE_MARK[0] . guide_strip($ir) . MCC_GUIDE_MARK[1] . (explode(MCC_GUIDE_MARK[1], $rest, 2)[1] ?? '');
+}
+
+/** The line with its marks, for the header. Somebody who is not at the start gets neither. */
+function guide_notice(array $ir): string
+{
+    return isset($_SESSION['first_hour']) && (int)$ir['level'] <= MCC_GUIDE_BEGIN ? MCC_GUIDE_MARK[0] . guide_strip($ir) . MCC_GUIDE_MARK[1] : '';
+}
+/** What there is to collect stays in sight however far down the page they are. The line is on every page, so its look comes with it. */
+const MCC_GUIDE_STRIP = '.n-first{font-size:15px!important}.n-first a{display:inline-block;padding:4px 0;font-weight:600}.notices:has(.n-first.due){position:sticky;top:8px;z-index:30}.notices:has(.n-first) .n-donate{display:none}.n-first.due{border-color:var(--acc);background:#2A2110!important}@media (max-width:900px){.notices:has(.n-first.due){top:88px}}';
+const MCC_GUIDE_MARK = ['<!--first-->', '<!--/first-->'];
+
+/** What the three bars are for, beside where they stand. For the first few visits home. */
+function guide_bars(array $ir): string
+{
+    $out = '';
+    foreach (['energy' => ['Energy', 'for the gym and for fights'], 'brave' => ['Brave', 'for crimes'], 'will' => ['Will', 'makes each session in the gym worth more']] as $k => [$name, $what]) {
+        $out .= "<li class='m-{$k}'><i class='bar'><i style='--v:" . (int)min(100, $ir[$k] / max(1, $ir["max{$k}"]) * 100) . "%'></i></i><span><b>{$name}</b> " . number_format((int)$ir[$k]) . ' of ' . number_format((int)$ir["max{$k}"]) . "<small>{$what}</small></span></li>";
+    }
+    return "<section class='bars' aria-label='Your bars'><ul>{$out}</ul><p>They fill up again by themselves, a little every five minutes. <a href='helptutorial.php?t=bars'>More about them</a></p></section>";
+}
+
+/** For the home page: the checklist while a new player is at it, and '' once it is finished, put away, or outgrown. index.php says what its form did. */
+function guide_home(array $ir): string
+{
+    $st = guide_begin($ir)['st'];
+    return $st === null || $st['hidden'] || $st['finished'] ? '' : guide_card($ir, 'index.php', true, $st);
+}
+
+$GLOBALS['mcc_progress_listeners'][] = 'guide_counted';       // as progress_listen()
