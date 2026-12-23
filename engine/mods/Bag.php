@@ -351,7 +351,7 @@ function bag_page(string $said = '', int $open = 0, ?callable $act = null): void
     if (ui_here() !== 'inventory.php') {
         echo "<link href='" . ui_file('css/page/inventory.css') . "' rel='stylesheet' />";
     }
-    echo "<h3>Inventory</h3>{$said}" . kit_stage($userid, $me, $slot, $token);
+    echo "<h3>Inventory</h3>{$said}" . kit_stage($userid, $me, $slot, $token) . kit_hangers($userid, $token);
     if ($slot !== '') {
         echo kit_choice($me, $slot, $stacks, in_int('all', 0, $_GET) === 1, $token);
     }

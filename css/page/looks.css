@@ -76,12 +76,13 @@
 .wanted b,.wanted small{display:block}
 .wanted small{color:var(--mute)}
 .window{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:26px 28px;margin:18px 0 0;padding:0;list-style:none}
+.rail{margin:38px 0 6px;padding-top:20px;border-top:6px solid #4A3A26;font-size:30px}
 .window li{display:flex;gap:16px;align-items:flex-start}
 .window img{flex:none;width:130px;height:auto;border-radius:var(--r2)}
 .window li>div{min-width:0;flex:1}
 .window h4{margin:0 0 4px;font-size:22px}
 .window p{margin:0 0 8px}
-.window .have{color:var(--good)}
+.window .have{display:flex;gap:6px;align-items:center;color:var(--good)}
 .gift summary{min-height:40px;padding:9px 0;cursor:pointer;color:var(--acc3)}
 .gift .row{flex-direction:column}
 .gift input{min-height:42px}

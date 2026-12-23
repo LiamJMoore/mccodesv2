@@ -17,10 +17,13 @@ declare(strict_types=1);
  *     gear_public($id)        any piece at all, for everybody to look at, with its owner's name
  *     gear_fame($piece)       what it is known for: one line, plain text, always the same for the same facts
  *     gear_days($piece)       whole days it has been carried
+ *     gear_remark($userid, 's')   what somebody in a shop ('s') or a street ('t') says about them, or '' most of the time
  *     gear_known($userid)     one line for a profile: the thing they carry that has the most to say for itself. One query
  */
 const MCC_GEAR_TEXT = 60;                       // letters that fit on the plate
 const MCC_GEAR_CUT = [100, 40];                 // what the engraver takes: this, and this much a level
+const MCC_GEAR_HUSH = 2 * 3600;                 // between two remarks about how somebody looks
+const MCC_GEAR_SAME = 8 * 86400;                // before the same one is heard again: a little over a week
 const MCC_GEAR_LOG = 40;                        // fights a thing remembers
 
 /** Whole days a piece has been carried or worn, over everybody who has had it. */
@@ -214,9 +217,66 @@ function gear_known(int $userid): string
     return "<p class='pf-carries'>" . ($p['side'] === 'armour' ? 'Wears ' : 'Carries ') . "<a href='iteminfo.php?piece={$p['id']}'>" . arms_title($p) . '</a>. <span class="quiet">' . e(gear_fame($p)) . '</span></p>';
 }
 
+// ---- what people say when they see you
+
+/** Every remark that fits somebody dressed like this, by its key. $wear is [slot => piece], $class the class of the weapon on show or ''. */
+function gear_remarks(array $wear, string $where, string $class = '', bool $keeps = false): array
+{
+    $style = array_map(fn (string $p): string => (string)(MCC_CLOTHES[$p][2] ?? ''), $wear);
+    $air = look_sum($wear)['air'];
+    $fits = fn (string $see): bool => match ($see[0]) {
+        'y' => in_array(substr($see, 2), $style, true), 'p' => in_array(substr($see, 2), $wear, true), 'a' => $air !== '' && substr($see, 2) === $air, 'c' => $class !== '' && substr($see, 2) === $class, 'k' => $keeps, default => false
+    };
+    $here = array_filter(MCC_GEAR_SAID, fn (array $l): bool => in_array($l[0], [$where, 'b'], true));
+    return array_filter($here, fn (array $l): bool => $fits($l[1])) ?: array_filter($here, fn (array $l): bool => $l[1] === 'n');
+}
+
+/**
+ * Somebody in a shop ('s') or in the street ('t') says something about how a player looks: one line of HTML, or '' most of the time.
+ * One in MCC_GEAR_HUSH seconds at the most, and nobody hears the same one again within MCC_GEAR_SAME. For a page that wants to show it itself, too.
+ */
+function gear_remark(int $userid, string $where): string
+{
+    global $db;
+    $now = time();
+    if ($now < (int)($_SESSION['gear_hush'] ?? 0) || !look_made($userid)) {
+        return '';
+    }
+    $heard = array_column($db->all('SELECT `line`, `at` FROM `v4_gear_heard` WHERE `userid` = ?', [$userid]), 'at', 'line');
+    $_SESSION['gear_hush'] = ($heard ? max(array_map('intval', $heard)) : 0) + MCC_GEAR_HUSH;
+    if ($_SESSION['gear_hush'] > $now) {
+        return '';
+    }
+    $on = arms_on([$userid], true)[$userid] ?? [];
+    $can = array_keys(array_filter(gear_remarks((array)(look_of($userid)['wear'] ?? []), $where, (string)($on['equip_primary']['class'] ?? ''), isset($on['pocket'])), fn (array $l, string $k): bool => (int)($heard[$k] ?? 0) <= $now - MCC_GEAR_SAME, ARRAY_FILTER_USE_BOTH));
+    $_SESSION['gear_hush'] = $now + MCC_GEAR_HUSH;
+    if (!$can) {
+        return '';
+    }
+    $say = $can[random_int(0, count($can) - 1)];
+    gear_heard($userid, $say, $now);
+    return str_replace('{thing}', e(strtolower((string)($on['pocket']['itmname'] ?? ''))), MCC_GEAR_SAID[$say][2]);
+}
+
+/** Written down as said, and what was said more than a week ago is forgotten. */
+function gear_heard(int $userid, string $line, int $now): void
+{
+    global $db;
+    $db->run('INSERT INTO `v4_gear_heard` (`userid`, `line`, `at`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)', [$userid, $line, $now]);
+    $db->exec('DELETE FROM `v4_gear_heard` WHERE `userid` = ? AND `at` < ?', [$userid, $now - MCC_GEAR_SAME]);
+}
+
+/** On the skyline of the shops and the streets, when nothing in the city has more to say. */
+function gear_scene(array $ir): string
+{
+    $where = ['shops.php' => 's', 'streets.php' => 't'][ui_here()] ?? '';
+    return $where === '' || (int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 ? '' : gear_remark((int)$ir['userid'], $where);
+}
+
 progress_listen(function (int $userid, string $stat, int $added, int $total): void {
     if ($stat === 'travel') {
         gear_seen($userid);
     }
 });
 fight_listen('gear_beat');
+$GLOBALS['mcc_scene_notes'][] = 'gear_scene';

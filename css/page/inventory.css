@@ -19,6 +19,7 @@
 .kit-sum{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:end;padding:8px 24px 20px 26px}
 .kit-sum div{display:grid}.kit-sum div b{font:900 34px/1 var(--disp);color:var(--acc3)}.kit-sum div small{font-size:20px}
 .kit-sum span{font-size:14px;color:var(--mute)}.kit-sum p{flex:1 1 100%;margin:4px 0 0;font-size:14px;color:var(--mute)}
+.hang{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 12px}.hang h4{margin:0;font-size:21px}.hang form{display:flex;flex-wrap:wrap;gap:8px;margin:0}.hang button{min-height:44px}.hang>a{display:inline-flex;align-items:center;min-height:44px}
 .pieces{margin:0 0 22px;color:var(--mute)}
 /* what fits a slot */
 .choice{margin:0 0 22px;padding:18px 20px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2)}
