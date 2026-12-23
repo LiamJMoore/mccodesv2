@@ -30,4 +30,4 @@
 .how li{position:relative;padding:0 0 10px 26px;counter-increment:how}
 .how li::before{content:counter(how);position:absolute;left:0;font:900 19px/1.25 var(--disp);color:var(--acc)}
 @media(max-width:760px){.wall .course{width:100%;padding:0}.fw-under{grid-template-columns:1fr}}
-@media(max-width:560px){.st{flex-grow:calc(var(--g) + 22)}.st small{padding:5px 5px 0}.st span{margin:1px 3px 0 5px;font-size:15px}.page .fw-say{font-size:21px}}
+@media(max-width:560px){.st{flex-grow:calc(var(--g) + 60)}.st small{padding:5px 5px 0}.st span{margin:1px 2px 0 5px;font-size:clamp(10.500px,calc(108px / var(--w,7)),15px)}.page .fw-say{font-size:21px}}

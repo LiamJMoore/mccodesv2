@@ -54,7 +54,7 @@ for ($c = 0; $c < MCC_FOUNDERS / 5; $c++) {
         } elseif ($r['username'] === null || (int)$r['fedjail'] > 0) {
             echo "<li class='st cut' style='--g:{$g}'><small>{$n}</small><span>Somebody</span></li>";
         } else {
-            echo "<li class='st cut" . ($own ? ' own' : '') . "' style='--g:{$g}'><a href='viewuser.php?u={$r['userid']}' title='" . e((string)$r['username']) . ', ' . date('j F Y', (int)$r['at']) . "'><small>{$n}</small><span>" . e((string)$r['username']) . '</span></a></li>';
+            echo "<li class='st cut" . ($own ? ' own' : '') . "' style='--g:{$g};--w:" . max(array_map('strlen', explode(' ', (string)$r['username']))) . "'><a href='viewuser.php?u={$r['userid']}' title='" . e((string)$r['username']) . ', ' . date('j F Y', (int)$r['at']) . "'><small>{$n}</small><span>" . e((string)$r['username']) . '</span></a></li>';
         }
     }
     echo '</ol></li>';
