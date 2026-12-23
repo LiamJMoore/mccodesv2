@@ -26,8 +26,8 @@ function fight_weapon(array $kit, string $slot): string
 }
 
 /**
- * One blow in words, as HTML. $attacker and $defender are names already made safe; pass 'you' as the attacker for the
- * player's own screen, or a name for the log staff read.
+ * One blow in plain words, as HTML, for the log staff read. $attacker and $defender are names already made safe. What players
+ * read is told by fight_told() in FightText.php.
  */
 function fight_line(array $b, array $kits, string $attacker, string $defender): string
 {
@@ -60,18 +60,19 @@ function fight_log_html(array $f, string $attacker, string $defender): string
     return $out;
 }
 
-/** The fight round by round, newest first, for the player who is in it. */
-function fight_rounds(array $f, string $defender): string
+/** The fight round by round, newest first, for the player who is in it. The names are made safe already; 'you' is whoever is reading. $first: from the first round down instead. */
+function fight_rounds(array $f, string $defender, string $attacker = 'you', bool $first = false): string
 {
     $rounds = [];
-    foreach ($f['log'] as $b) {
-        $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>" . fight_line($b, $f['kit'], 'you', $defender) . '</p>';
+    $told = fight_told($f, $attacker, $defender);
+    foreach ($f['log'] as $i => $b) {
+        $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>{$told[$i]}</p>";
     }
     if (!$rounds) {
         return '';
     }
     $out = '';
-    foreach (array_reverse($rounds, true) as $n => $lines) {
+    foreach ($first ? $rounds : array_reverse($rounds, true) as $n => $lines) {
         $out .= "<li><b>{$n}</b><div>" . implode('', $lines) . '</div></li>';
     }
     return "<section class='rounds'><h4>Round by round</h4><ol>{$out}</ol></section>";
@@ -152,14 +153,15 @@ function fight_plate(string $side, int $userid, string $name, array $kit, int $h
 
 /**
  * The scene: both plates, and both fighters under the lamp. $f is a fight; before one starts, pass its shape with a
- * turn of 0. $played adds what js/page/attack.js needs to play the last turn back.
+ * turn of 0. $played adds what js/page/attack.js needs to play the last turn back; pass what both had at the start, ['a' => health,
+ * 'd' => health], and it is the whole fight (stance.php).
  */
-function fight_ring(array $f, string $mine, string $theirs, bool $played = false): string
+function fight_ring(array $f, string $mine, string $theirs, bool|array $played = false): string
 {
     looks_prime([$f['attacker'], $f['defender']]);
-    $last = $played ? array_values(array_filter($f['log'], fn ($b) => $b['turn'] === $f['turn'])) : [];
-    $from = ['a' => null, 'd' => null];
-    foreach ($last as $b) {
+    $last = is_array($played) ? $f['log'] : ($played ? array_values(array_filter($f['log'], fn ($b) => $b['turn'] === $f['turn'])) : []);
+    $from = is_array($played) ? $played : ['a' => null, 'd' => null];
+    foreach (is_array($played) ? [] : $last as $b) {
         $hurt = $b['side'] === 'a' ? 'd' : 'a';
         $from[$hurt] = (int)$b['left'] + ($b['left'] === 0 ? 0 : (int)$b['damage']);
         if ($b['left'] === 0) {                       // the last blow may do far more than was left: take what was left from the blow before
@@ -182,7 +184,7 @@ function fight_ring(array $f, string $mine, string $theirs, bool $played = false
         'on' => '<small>Round</small><b>' . ($f['turn'] + 1) . '</b>',
         default => '<small>Over in</small><b>' . $f['turn'] . '</b>',
     };
-    return "<section class='ring' id='ring' data-state='{$f['state']}' data-blows='" . e((string)json_encode($blows)) . "'>
+    return "<section class='ring' id='" . (is_array($played) ? 'film' : 'ring') . "' data-state='{$f['state']}' data-blows='" . e((string)json_encode($blows)) . "'>
 <header>" . fight_plate('a', $f['attacker'], $mine, $f['kit']['a'], $f['a_hp'], $f['a_max'], $from['a'], $f['state'] === 'on' ? $f['a_edge'] : 0) . "<div class='round'>{$mid}</div>"
         . fight_plate('d', $f['defender'], $theirs, $f['kit']['d'], $f['d_hp'], $f['d_max'], $from['d'], $f['state'] === 'on' ? $f['d_edge'] : 0) . "</header>
 <div class='alley'><svg class='wall' viewBox='0 0 900 300' preserveAspectRatio='xMidYMax slice' aria-hidden='true'>" . fight_alley() . '</svg>'

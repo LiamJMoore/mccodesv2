@@ -42,11 +42,11 @@ const MCC_FIGHT_AGAIN = 10;
 /**
  * Finish a fight $me (the winner's player row, as in $ir) has won against player $loser_id.
  *
- * Returns null if there is nothing to finish (no such player, or they have already been dealt with). Otherwise:
+ * $also is said at the end of the loser's message, as HTML with a space before it. Returns null if there is nothing to finish (no such player, or they have already been dealt with). Otherwise:
  * ['loser' => their row, 'stole' => money taken, 'exp' => experience gained, 'hospital' => minutes,
  *  'respect' => gang respect gained, 'bot_money' => challenge-bot prize, 'notes' => lines from listeners]
  */
-function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?array
+function fight_win(array $me, int $loser_id, string $how, string $log = '', string $also = ''): ?array
 {
     global $db;
     if (!in_array($how, MCC_FIGHT_ENDINGS, true)) {
@@ -65,7 +65,7 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
             array_push($gangs, ...gang_close_gangs((int)$theirs['gangID']));
         }
     }
-    $db->transaction(function () use ($db, $me, $userid, $loser_id, $how, $log, $people, $gangs, &$result) {
+    $db->transaction(function () use ($db, $me, $userid, $loser_id, $how, $log, $also, $people, $gangs, &$result) {
         // lock both, lower number first as everywhere: anything else finishing this fight waits here, then sees hp = 1 and stops
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $people);
         $r = $db->row('SELECT * FROM `users` WHERE `userid` = ? FOR UPDATE', [$loser_id]);
@@ -109,7 +109,7 @@ function fight_win(array $me, int $loser_id, string $how, string $log = ''): ?ar
         ledger_add($loser_id, 'money', -$stole, 'mugged');
         ledger_add($userid, 'money', $stole, 'mugging');
         $rest = fair_beaten($me, $r, $hospital);
-        event_add($loser_id, $event . ($rest > 0 ? ' When you are back on your feet, nobody can start on you for ' . fair_left($rest * 60) . ', unless you start on somebody.' : ''));
+        event_add($loser_id, $event . $also . ($rest > 0 ? ' When you are back on your feet, nobody can start on you for ' . fair_left($rest * 60) . ', unless you start on somebody.' : ''));
         $db->insert('attacklogs', ['attacker' => $userid, 'attacked' => $loser_id, 'result' => 'won', 'time' => time(), 'stole' => $logged, 'attacklog' => $log]);
 
         // gangs at war: respect moves from the loser's gang to the winner's, the war's score goes up, and a gang with none
