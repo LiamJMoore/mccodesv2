@@ -2,7 +2,7 @@
 // Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * The local school: one course at a time. The work is in engine/mods/Work.php.
+ * The local school: one course at a time, by subject. The work is in engine/mods/Work.php and School.php.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
@@ -22,7 +22,6 @@ foreach ($courses as $c) {
     $now = (int)$c['crID'] === (int)$ir['course'] ? $c : $now;
 }
 $days = fn (int $n): string => number_format($n) . ($n === 1 ? ' day' : ' days');
-$done = array_filter($courses, fn (array $c) => (int)$c['done'] === 1);
 $open = array_filter($courses, fn (array $c) => (int)$c['done'] === 0 && $c !== $now);
 
 echo '<h3>Local school</h3>' . $said;
@@ -49,26 +48,34 @@ if (!$courses) {
     $h->endpage();
     exit;
 }
-if ($open) {
-    $token = request_csrf_code('course');
-    echo (int)$ir['course'] > 0 ? "<h4>What else they teach</h4><p class='quiet'>One course at a time. These will wait.</p>" : "<p class='lede'>Pay once, then get on with your life. The course finishes by itself and what it teaches is yours for good.</p>";
-    echo "<ul class='courses'>";
-    foreach ($open as $c) {
-        $gains = work_gains($c, MCC_COURSE_GAINS);
-        $why = (int)$ir['course'] > 0 ? 'Busy' : ((int)$ir['money'] < (int)$c['crCOST'] ? 'Too dear' : '');
-        echo '<li><div><b>' . e($c['crNAME']) . '</b><p>' . e($c['crDESC']) . "</p><p class='teach'>" . ($gains !== '' ? "+{$gains}" : 'A certificate, and nothing else') . "</p></div>
-<div class='terms'><b>" . money_formatter((int)$c['crCOST']) . '</b><small>' . $days((int)$c['crDAYS']) . '</small></div>'
-            . play_form('education.php', 'course', '<button' . ($why !== '' ? ' disabled' : '') . " aria-label='" . e(($why !== '' ? "{$why}: " : 'Enrol: ') . $c['crNAME']) . "'>" . ($why !== '' ? $why : 'Enrol') . '</button>', ['course' => (int)$c['crID']], '', $token) . '</li>';
-    }
-    echo '</ul>';
-} elseif ($now === null) {
+$subjects = school_subjects($courses);
+school_mark((int)$userid, $subjects);
+$own = perks_of((int)$userid);
+$busy = (int)$ir['course'] > 0;
+if (!$open && $now === null) {
     echo "<p class='lede'>You have done every course they teach.</p>";
+} elseif ($busy) {
+    echo "<h4>What else they teach</h4><p class='quiet'>One course at a time. The rest will wait.</p>";
+} else {
+    echo "<p class='lede'>Pay once, then get on with your life. The course finishes by itself and what it teaches is yours for good. Finish a whole subject and something stays with you.</p>";
 }
-if ($done) {
-    echo "<h4>On your wall</h4><ul class='wall'>";
-    foreach ($done as $c) {
-        echo '<li>' . ui_icon('medal', 20) . '<b>' . e($c['crNAME']) . '</b><small>' . (work_gains($c, MCC_COURSE_GAINS) ?: 'Certificate') . '</small></li>';
+// the subject that is open to begin with: the one being studied, or the one with the cheapest course left
+$first = $now !== null ? course_subject($now) : ($open ? course_subject(reset($open)) : '');
+$token = request_csrf_code('course');
+foreach ($subjects as $key => $list) {
+    [$title, , $line, , $gift] = MCC_SUBJECTS[$key];
+    $n = count(array_filter($list, fn (array $c): bool => (int)$c['done'] === 1));
+    $all = isset($own["school:{$key}"]);
+    echo "<details class='subject" . ($all ? ' finished' : '') . "'" . ($key === $first ? ' open' : '') . '><summary>' . school_svg($key) . '<span><b>' . e($title) . '</b><small>' . e($line) . "</small><span class='sofar'><span class='bar' style='--v:" . (int)floor($n * 100 / count($list)) . "%'><i></i></span><em>{$n} of " . count($list) . "</em></span><small class='gift'>" . ($all ? 'Finished: ' : 'Finish them all for ') . e($gift) . "</small></span></summary><ol class='courses'>";
+    foreach ($list as $c) {
+        $gains = work_gains($c, MCC_COURSE_GAINS);
+        $on = (int)$c['crID'] === (int)$ir['course'];
+        $why = $busy ? 'Busy' : ((int)$ir['money'] < (int)$c['crCOST'] ? 'Too dear' : '');
+        echo '<li class="' . ((int)$c['done'] === 1 ? 'done' : ($on ? 'on' : '')) . '"><div><b>' . e($c['crNAME']) . '</b><p>' . e($c['crDESC']) . "</p><p class='teach'>" . ($gains !== '' ? "+{$gains}" : 'A certificate, and nothing else') . '</p></div>'
+            . ((int)$c['done'] === 1 ? "<span class='had'>" . ui_icon('check', 18) . ' Done</span>' : ($on ? "<span class='had'>You are on this now</span>"
+                : "<div class='terms'><b>" . money_formatter((int)$c['crCOST']) . '</b><small>' . $days((int)$c['crDAYS']) . '</small></div>'
+                . play_form('education.php', 'course', '<button' . ($why !== '' ? ' disabled' : '') . " aria-label='" . e(($why !== '' ? "{$why}: " : 'Enrol: ') . $c['crNAME']) . "'>" . ($why !== '' ? $why : 'Enrol') . '</button>', ['course' => (int)$c['crID']], '', $token))) . '</li>';
     }
-    echo '</ul>';
+    echo '</ol></details>';
 }
 $h->endpage();

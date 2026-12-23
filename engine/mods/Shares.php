@@ -278,7 +278,7 @@ function shares_bonus(int $userid, string $kind): int
     return $kept[$userid][$kind] ?? 0;
 }
 
-bonus_provide('shares_bonus');
+bonus_provide('shares_bonus', 'Shares you hold', 'stocks.php');
 
 // ---- the record
 

@@ -138,7 +138,7 @@ function ui_css(): string
 {
     $out = '';
     $staff = str_starts_with(ui_here(), 'staff') || in_array(ui_here(), ['preferences.php', 'jailuser.php', 'mailban.php'], true);
-    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/feel.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
+    foreach (['css/global.css', 'css/game.css', 'css/v4.css', 'css/feel.css', 'css/shell.css', 'css/world.css', 'css/staff-mark.css', 'css/plates.css', $staff ? 'css/page/staff-ui.css' : '', 'css/page/' . basename(ui_here(), '.php') . '.css'] as $f) {
         if (is_file(dirname(__DIR__) . '/' . $f)) {
             $out .= "<link href='" . ui_file($f) . "' rel='stylesheet' />\n";
         }

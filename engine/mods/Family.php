@@ -681,4 +681,4 @@ function family_profile(int $userid): string
     return $out === '' ? '' : "<style>.pf-line{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0 0 18px}.pf-line a{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)!important;font-weight:600}.pf-line small{display:block;color:var(--mute);font-weight:400}.pf-line .ic{color:var(--acc)}</style><div class='pf-line'>{$out}</div>";
 }
 
-bonus_provide('family_bonus');
+bonus_provide('family_bonus', 'Your family', 'family.php');

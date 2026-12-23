@@ -851,7 +851,7 @@ function firm_bonus(int $userid, string $kind): int
     $p = firm_post_of($userid);
     return $p === null || $p['state'] !== 'open' || !isset(MCC_FIRMS[$p['kind']]) || MCC_FIRMS[$p['kind']]['perk'][0] !== $kind || (int)$p['since'] > time() - 86400 ? 0 : firm_perk($p['kind'], (int)$p['skill']);
 }
-bonus_provide('firm_bonus');
+bonus_provide('firm_bonus', 'Your companies', 'firms.php');
 
 /** What wants its owner's or manager's attention, for the dashboard: ['firm' => id, 'title', 'text', 'urgent'], or null. One query. */
 function firm_waiting(int $userid): ?array

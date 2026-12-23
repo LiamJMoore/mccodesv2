@@ -1,0 +1,9 @@
+@charset "ISO-8859-1";
+/* A new level (engine/mods/LevelUp.php): the lift goes up a floor and its doors open on the number. */
+.lvup{display:grid;grid-template-columns:260px minmax(0,1fr);gap:30px;align-items:center;margin:0 0 26px;padding:22px 26px;text-align:left;border:1px solid #7E6126;border-radius:var(--r2);background:#1C1710}
+.lvup svg{display:block;width:100%;height:auto}.lvup .lvup-up{margin:0;color:var(--acc);font-weight:600}.page .lvup h3{margin:0 0 10px;font-size:clamp(38px,5vw,56px);line-height:1}
+.lvup ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 26px;margin:0 0 12px;padding:0}.lvup li b{margin-right:6px;font:900 25px/1 var(--disp);color:#8FE0B5}.lvup p{margin:0 0 12px}.lvup .lvup-do{margin:0}
+.lvup-hand{transform-origin:140px 114px;animation:lvup-hand 1.1s .25s cubic-bezier(.5,0,.2,1.25) backwards}@keyframes lvup-hand{from{transform:rotate(var(--from))}}
+.lvup-door{transform:scaleX(.09);transform-origin:62px 0;animation:lvup-door .7s 1.25s cubic-bezier(.6,0,.3,1) backwards}.lvup-door.r{transform-origin:218px 0}@keyframes lvup-door{from{transform:none}}
+@media (prefers-reduced-motion:reduce){.lvup-hand,.lvup-door{animation:none}}
+@media (max-width:640px){.lvup{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}.lvup-lift{max-width:230px;margin:0 auto}.lvup ul{gap:6px 18px}}

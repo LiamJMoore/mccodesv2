@@ -405,7 +405,7 @@ function year_home(array $ir, array $rows, int $watch): string
         . ($e['share'] > 0 ? " You are {$e['share']}% of the way to a keepsake." : ' There is a keepsake in it.')) . "</p><p class='kin-do'><a class='btn ghost' href='year.php'>" . ($e['due'] ? 'Collect' : 'What to do') . '</a></p></div>' . prompt_close('year-off') . '</section>';
 }
 
-bonus_provide('year_bonus');
+bonus_provide('year_bonus', 'The time of year', 'year.php');
 progress_listen('year_progress');
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'year_tick');

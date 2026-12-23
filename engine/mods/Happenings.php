@@ -192,5 +192,5 @@ function city_tick(?int $now = null): bool
     return true;
 }
 
-bonus_provide('happening_bonus');
+bonus_provide('happening_bonus', 'What is happening in town', 'wire.php');
 $GLOBALS['mcc_scene_notes'][] = 'happening_scene';

@@ -67,7 +67,7 @@ foreach (MCC_PERK_COLOURS as $name => $hex) {
     $on = ($own['name_colour'] ?? '') === $hex;
     echo $form('colour', $name, "<button class='ink' style='--ink-c:{$hex}'" . ($on || (!$has && $gems < MCC_PERK_COLOUR_PRICE) ? ' disabled' : '') . '><b>' . e((string)$me['username']) . '</b><small>' . e($name) . ($on ? ', worn' : '') . '</small></button>');
 }
-echo "</div></div></section><h4>Pins</h4><p class='quiet'>Worn beside your name. They do nothing at all, and everybody knows what they cost.</p><ul class='tray'>";
+echo "</div><p class='quiet'>Or put a picture behind it: <a href='plates.php'>nameplates</a>, most of them earned.</p></div></section><h4>Pins</h4><p class='quiet'>Worn beside your name. They do nothing at all, and everybody knows what they cost.</p><ul class='tray'>";
 foreach (MCC_PERK_BADGES as $key => $b) {
     $owned = isset($own['badge:' . $key]);
     $shown = ($own['badge_shown'] ?? '') === $key;

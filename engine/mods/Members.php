@@ -289,7 +289,7 @@ function goal_percent(): int
     return max(1, min(25, (int)store_opt('goal_percent', '10')));
 }
 
-bonus_provide(fn (int $userid, string $kind): int => (int)store_opt('goal_until') > time() && (int)store_opt('goal') > 0 && $kind === store_opt('goal_kind', 'crime_pay') && isset(MCC_GOAL_KINDS[$kind]) ? goal_percent() : 0);
+bonus_provide(fn (int $userid, string $kind): int => (int)store_opt('goal_until') > time() && (int)store_opt('goal') > 0 && $kind === store_opt('goal_kind', 'crime_pay') && isset(MCC_GOAL_KINDS[$kind]) ? goal_percent() : 0, 'Everybody who backed the game', 'store.php');
 
 /** The line at the top of every page: the goal when there is one, or a quiet way to the store. header.php prints it. */
 function patron_notice(): string

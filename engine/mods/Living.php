@@ -1071,6 +1071,6 @@ function living_fight(array $winner, array $loser, string $how, array $result): 
 
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'living_tick');
-bonus_provide('living_bonus');
+bonus_provide('living_bonus', 'Who runs this town', 'residents.php');
 progress_listen('living_progress');
 fight_listen('living_fight');

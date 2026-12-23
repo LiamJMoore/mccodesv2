@@ -493,4 +493,4 @@ function weather_hour_name(?int $now = null): string
     return ['dawn' => 'First light', 'day' => 'Broad daylight', 'dusk' => 'Getting dark', 'night' => 'After dark', 'deep' => 'The small hours'][art_hour($now)];
 }
 
-bonus_provide('weather_bonus');
+bonus_provide('weather_bonus', 'The weather', 'weather.php');

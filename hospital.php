@@ -18,11 +18,12 @@ if ($ir['hospital'] > 0)
 }
 if ($rows)
 {
+    people_prime(array_column($rows, 'userid'));
     echo "<ul class='ward'>";
     foreach ($rows as $r)
     {
         $hp = (int) round(100 * $r['hp'] / max(1, $r['maxhp']));
-        echo "<li><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . e($r['gangPREF']) . " <a href='viewuser.php?u={$r['userid']}'>" . e($r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($r['hospreason']) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
+        echo "<li><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($r['hospreason']) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
     }
     echo '</ul>';
 }

@@ -272,7 +272,7 @@ function hq_bonus(int $userid, string $kind): int
     }
     return $level * $per;
 }
-bonus_provide('hq_bonus');
+bonus_provide('hq_bonus', 'Your gang\'s house', 'yourgang.php');
 
 /* ---- what members do ---- */
 

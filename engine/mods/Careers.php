@@ -164,7 +164,7 @@ function career_bonus(int $userid, string $kind): int
     }
     return $sum;
 }
-bonus_provide('career_bonus');
+bonus_provide('career_bonus', 'Your trade', 'job.php');
 
 /**
  * Somebody and their work, or null if they have none (or it no longer exists): their stats, 'j' the job, 'rungs', 'at' the

@@ -1,0 +1,7 @@
+@charset "ISO-8859-1";
+/* Nameplates: the picture somebody wears behind their name (engine/mods/Plates.php). The pictures are images/plates, drawn by tools/dev/plates.py; a page asks only for those it shows. */
+.plate{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:11.5em;max-width:100%;height:1.95em;padding:0 .7em;vertical-align:middle;border-radius:4px;background:#1D1D21 center/cover;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.plate>span{min-width:0;max-width:100%;padding:.08em .5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:3px;background:rgba(9,9,12,.72);color:#F7F3E8;font-weight:700;line-height:1.35}
+a:hover>.plate{box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+.pf-name .plate{width:auto;min-width:min(100%,7.5em);height:auto;padding:.3em 1.15em;border-radius:8px}.pf-name .plate>span{white-space:normal;padding:.1em .35em;font-weight:900;text-shadow:none}
+@media (forced-colors:active){.plate{background:none!important}.plate>span{background:none;color:LinkText}}

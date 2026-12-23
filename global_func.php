@@ -328,6 +328,10 @@ function check_level(): void
         {
             return;
         }
+        if (function_exists('levelup_note'))
+        {
+            levelup_note((int) $ir['level'], (int) $ir['maxbrave']);
+        }
         $ir['exp'] -= $ir['exp_needed'];
         $ir['pace_seen'] = (float) ($ir['pace_seen'] ?? 0) - $ir['exp_needed'];
         $ir['level'] += 1;

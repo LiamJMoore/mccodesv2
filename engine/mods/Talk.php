@@ -93,7 +93,7 @@ function talk_when(int $time): string
     return $time <= 0 ? '<span>never</span>' : "<time datetime='" . date('c', $time) . "' title='" . date('j F Y, g:i a', $time) . "'>" . talk_ago($time) . '</time>';
 }
 
-/** Fetch the bought name colours for a list of players in one query, so a page of a hundred names does not ask a hundred times. */
+/** Fetch the bought name colours and the nameplates for a list of players in one query, so a page of a hundred names does not ask a hundred times. */
 function people_prime(array $ids): void
 {
     global $db;
@@ -105,7 +105,11 @@ function people_prime(array $ids): void
     foreach ($ids as $id) {
         $GLOBALS['mcc_people'][$id] = '';
     }
-    foreach ($db->all("SELECT `userid`, `value` FROM `v3_perks` WHERE `perk` = 'name_colour' AND `userid` IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+    foreach ($db->all("SELECT `userid`, `perk`, `value` FROM `v3_perks` WHERE `perk` IN ('name_colour', 'plate') AND `userid` IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+        if ($r['perk'] === 'plate') {
+            $GLOBALS['mcc_plates'][(int)$r['userid']] = isset(MCC_PLATES[$r['value']]) ? $r['value'] : '';
+            continue;
+        }
         $GLOBALS['mcc_people'][(int)$r['userid']] = in_array($r['value'], MCC_PERK_COLOURS, true) ? $r['value'] : '';
     }
 }
@@ -148,7 +152,7 @@ function people_row(array $r, string $under, string $right = '', string $before 
     $tag = trim((string)($r['gangPREF'] ?? '')) !== '' ? "<small class='pp-gang'>" . gang_show($r['gangPREF']) . '</small> ' : '';
     $don = (int)($r['donatordays'] ?? 0) > 0 ? " <span class='tag gold'>Member</span>" : '';
     return '<li' . ($me ? " class='me'" : '') . ">{$before}<a class='pp-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 44) . "</a><div class='pp-who'>{$tag}<a href='viewuser.php?u={$id}'>"
-        . people_name($id, (string)$r['username']) . '</a>' . ($me ? " <span class='tag'>You</span>" : '') . "{$don}<small>{$under}</small></div>" . ($right !== '' ? "<div class='pp-right'>{$right}</div>" : '') . '</li>';
+        . plate_name($id, (string)$r['username']) . '</a>' . ($me ? " <span class='tag'>You</span>" : '') . "{$don}<small>{$under}</small></div>" . ($right !== '' ? "<div class='pp-right'>{$right}</div>" : '') . '</li>';
 }
 
 /** Page links: "Earlier", "2 of 9", "Later" plus the ends. $url is given the page number. */

@@ -1011,5 +1011,5 @@ function arms_beat(array $winner, array $loser, string $how, array $result): ?st
     return $said;
 }
 
-bonus_provide('arms_bonus');
+bonus_provide('arms_bonus', 'Your weapons and armour', 'arms.php');
 fight_listen('arms_beat');

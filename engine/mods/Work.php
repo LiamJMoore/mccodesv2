@@ -204,6 +204,7 @@ function course_finish_due(): int
         });
         if ($done) {
             progress_add($uid, 'courses');
+            school_mark($uid);
             $n++;
         }
     }

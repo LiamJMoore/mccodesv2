@@ -165,7 +165,7 @@ OUT;
         }
         echo heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo patron_notice();
-        echo '</div><div class="page"><center>' . patron_flash();
+        echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash();
     }
 
     /**

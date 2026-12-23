@@ -452,7 +452,7 @@ function corner_bonus(int $userid, string $kind): int
     return $kind === 'fight_guard' ? (int)outfit_beside($userid)['door'] : 0;
 }
 
-bonus_provide('corner_bonus');
+bonus_provide('corner_bonus', 'Whoever is on your door', 'outfit.php');
 
 // ---- the calendar
 

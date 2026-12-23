@@ -14,7 +14,7 @@ echo "<h3>Fame</h3><p class='lede'>How well known you are. It comes from what yo
 if ($top) {
     echo "<section class='house'><ol class='stars s" . min(3, count($top)) . "'>";
     foreach (array_slice($top, 0, 3) as $i => $t) {
-        echo "<li class='p" . ($i + 1) . "'><a href='viewuser.php?u={$t['userid']}'><span class='frame'>" . art_face_img((int)$t['userid'], $i === 0 ? 132 : 100) . "</span><b>" . people_name((int)$t['userid'], (string)$t['username']) . '</b><span>' . e(fame_reputation((int)$t['fame'])) . '</span></a><i class="block"><em>' . ($i + 1) . '</em>' . number_format((int)$t['fame']) . ' fame</i></li>';
+        echo "<li class='p" . ($i + 1) . "'><a href='viewuser.php?u={$t['userid']}'><span class='frame'>" . art_face_img((int)$t['userid'], $i === 0 ? 132 : 100) . "</span><b>" . plate_name((int)$t['userid'], (string)$t['username']) . '</b><span>' . e(fame_reputation((int)$t['fame'])) . '</span></a><i class="block"><em>' . ($i + 1) . '</em>' . number_format((int)$t['fame']) . ' fame</i></li>';
     }
     echo '</ol></section>';
 }

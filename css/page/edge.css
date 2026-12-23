@@ -1,0 +1,8 @@
+@charset "ISO-8859-1";
+/* Your edge: each bonus with its bar, and its parts beneath. */
+.edge{list-style:none;margin:8px 0 26px;padding:0;border-top:1px solid var(--line)}.edge>li{display:grid;grid-template-columns:30px minmax(0,1fr) 110px;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.edge .ic{margin-top:2px;color:var(--acc)}.edge>li>div>b{font-size:17px}.edge>li>div>.bar{display:block;max-width:340px;margin:7px 0 0}
+.edge strong{text-align:right;font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}.edge strong small{font:500 14px var(--body);color:var(--mute)}.edge .bad{color:#F9A7A1}
+.edge ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 20px;margin:9px 0 0;padding:0}.edge ul li{color:var(--mute)}.edge ul b{color:#8FE0B5;font-variant-numeric:tabular-nums}.edge ul .bad b{color:#F9A7A1}.edge div>small{display:block;margin-top:5px;color:var(--mute)}
+.edge .none{opacity:.55}
+@media (max-width:560px){.edge>li{grid-template-columns:24px minmax(0,1fr) auto;gap:12px}.edge strong{font-size:25px}}

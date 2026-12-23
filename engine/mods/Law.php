@@ -1138,7 +1138,7 @@ function law_front(array $r): string
     return str_replace('{who}', '<span>' . e((string)$r['username']) . '</span>', e($fronts[(int)($result['front'] ?? 0) % count($fronts)]));
 }
 
-bonus_provide('law_bonus');
+bonus_provide('law_bonus', 'Your record with the law', 'court.php');
 $GLOBALS['mcc_progress_listeners'][] = function (int $userid, string $stat, int $added, int $total): void {
     if ($stat === 'travel') {
         law_breach($userid, 'town');

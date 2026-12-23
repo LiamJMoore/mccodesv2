@@ -1061,7 +1061,7 @@ function crisis_scene(array $ir): string
     return $s === null ? '' : "<a href='crisis.php'>" . e($s['mark']) . '</a>';
 }
 
-bonus_provide('crisis_bonus');
+bonus_provide('crisis_bonus', 'Trouble in the city', 'crisis.php');
 $GLOBALS['mcc_progress_listeners'][] = 'crisis_count';       // as progress_listen()
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'crisis_clock');

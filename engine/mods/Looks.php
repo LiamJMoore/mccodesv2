@@ -631,7 +631,7 @@ function look_inks(array $p): array
         'kind' => $hat === null ? ($long ? 3 : 4) : (in_array($hat['style'], ['cap', 'baker', 'beret', 'watch', 'peak', 'kippah', 'turban', 'cloche', 'fur'], true) ? 2 : 0)];
 }
 
-bonus_provide('look_bonus');
+bonus_provide('look_bonus', 'What you are wearing', 'looks.php');
 fight_listen('look_fight');
 progress_listen('look_counted');
 $GLOBALS['mcc_scene_notes'] ??= [];

@@ -80,14 +80,16 @@ foreach (city_places($ir) as $mcc_d) {
     echo ui_fold($mcc_d['name'], $mcc_links, in_array($here, $mcc_open, true) && !in_array($here, $shown, true));
 }
 echo ui_fold('Standing', [
+    ui_link('edge.php', 'chart', 'Your Edge'),
     ui_link('achievements.php', 'medal', 'Achievements'),
+    ui_link('plates.php', 'user', 'Nameplates'),
     ui_link('merits.php', 'star', 'Merits'),
     ui_link('fame.php', 'trophy', 'Fame'),
     ui_link('ladders.php', 'trophy', 'Ladders'),
     ui_link('record.php', 'trophy', 'Record &amp; Leaderboards'),
     ui_link('dossier.php', 'eye', 'The Dossier'),
     ui_link('year.php', 'star', 'The Year'),
-], in_array($here, ['achievements.php', 'merits.php', 'fame.php', 'ladders.php', 'record.php', 'dossier.php', 'year.php'], true));
+], in_array($here, ['edge.php', 'achievements.php', 'plates.php', 'merits.php', 'fame.php', 'ladders.php', 'record.php', 'dossier.php', 'year.php'], true));
 echo ui_group('Community', [
     ui_if('chat.php', fn () => ui_link('chat.php', 'chat', 'Chat')),
     ui_link('forums.php', 'chat', 'Forums'),

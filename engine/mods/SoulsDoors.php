@@ -304,4 +304,4 @@ function souls_done(int $userid, string $who, int $id): array
     return is_string($r) ? ['why' => $r] : $r;
 }
 
-bonus_provide('souls_bonus');
+bonus_provide('souls_bonus', 'People who owe you', 'phone.php');
