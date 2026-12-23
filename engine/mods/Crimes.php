@@ -138,6 +138,7 @@ function crime_commit(int $userid, int $crime): array
         $out = ['result' => 'fail', 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'streak' => 0, 'rank_up' => 0, 'part' => '', 'hurt' => 0];
         $roll = random_int(1, 100);
         if ($roll > $chance) {
+            $out['ran'] = $streak['streak'];
             $db->exec('UPDATE `v4_crime_streak` SET `streak` = 0 WHERE `userid` = ?', [$userid]);
             if (random_int(1, 2) === 2) {
                 $out['result'] = 'jail';
@@ -212,6 +213,10 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     }
     if ($out['money'] > 0) {
         progress_add($userid, 'crime_money', $out['money']);
+        $counts ? best_try($userid, 'crime', $out['money']) : null;
+    }
+    if (($out['ran'] ?? 0) > 0) {                // the clean ones in a row that this has put an end to (Bests.php)
+        best_try($userid, 'clean', $out['ran']);
     }
     if ($out['rank_up'] === count(MCC_MASTERY)) {
         wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);

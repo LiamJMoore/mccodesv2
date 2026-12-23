@@ -270,8 +270,8 @@
     // anything the player does may change what those pages say, and uses up the tokens in them
     document.addEventListener('mcc:swap', function (e) {
         if (!e.detail.nav) { ahead = {}; }
-        var card = !e.detail.nav && e.detail.root.querySelector('[data-outcome]');
-        if (card) { tell(Array.from(card.querySelectorAll('h4,p,.gain')).map(function (n) { return n.textContent.trim(); }).join('. ')); }
+        var card = e.detail.nav ? [] : e.detail.root.querySelectorAll('[data-outcome] :is(h4,p,.gain)');
+        if (card.length) { tell(Array.from(card).map(function (n) { return n.textContent.trim(); }).join('. ')); }
         if (e.detail.nav) { here = (history.state || {}).k; }
     });
     var purse = '';

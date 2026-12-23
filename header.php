@@ -187,6 +187,7 @@ OUT;
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             player_refresh();          // the menu was drawn before the page acted: bring its figures up to date
         }
+        moment_page();                 // a medal, an honour, a best: said with the result that won it (engine/mods/Moments.php)
         $js = swift_pack(ui_js(), 'js');
         push_maybe();
         $clock   = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);           // timed work this load happened to do for everybody

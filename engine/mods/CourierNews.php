@@ -164,6 +164,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
     }
 
     // the Wire
+    $told = press_said(date('Y-m-d', $to));
     $new = [];
     $deeds = array_column(DIRT_DEEDS, 6);
     foreach ($db->all("SELECT `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
@@ -207,7 +208,12 @@ function courier_gather(int $from, int $to, array $prev = []): array
         if ($city > 0 && !isset($f['city'])) {
             $f['city'] = city_name($city);
         }
-        $add($s['t'], $s['w'], $f, $id, (int)$w['at'], $city);
+        $q = ($told[$id]['text'] ?? '') === $text ? $told[$id]['q'] : null;                                 // they had something to say about this one
+        $add($s['t'], $s['w'] + ($q !== null ? MCC_PRESS_VOICE : 0), $f, $id, (int)$w['at'], $city);
+        if ($q !== null) {
+            $stories[count($stories) - 1] += ['q' => $q, 'line' => $f['who'] . ' ' . courier_plain(rtrim($text, '.')) . '.'];
+            unset($told[$id]);
+        }
     }
     if (count($new) >= 2) {
         $add('arrivals', 14 + min(20, count($new)), ['n' => (string)count($new), 'who' => $who(...$new[0])], 0);

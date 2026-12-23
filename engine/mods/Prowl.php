@@ -674,6 +674,7 @@ function prowl_settle(array $j, array &$x, array $me, int $now, string &$named):
     }
     if ($bag) {
         $after[] = fn () => living_deed($userid, 'prowl');
+        $after[] = fn () => best_try($userid, 'prowl', $cash);
     }
     if ($named !== '' && $same && $db->value("SELECT 1 FROM `v4_prowl_jobs` WHERE `city` = ? AND `ended` > ? AND `named` <> '' LIMIT 1", [$city, $now - 6 * 3600]) === null) {
         $say = 'Taken in the night from No. ' . ($door + 1) . ', ' . prowl_street($city) . ', ' . city_name($city) . ': ' . lcfirst(prowl_thing($named, $x['kind'])['name']) . '. Nobody saw anything, and three people described it';

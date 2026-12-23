@@ -832,6 +832,7 @@ function heist_finish(array $h, string $state, int $take): void
             [$exp, ...($jail > 0 ? [$jail, "Caught on the {$job['name']} job"] : []), ...($hospital > 0 ? [$hospital, "Hurt on the {$job['name']} job"] : []), $uid]);
         $db->exec('UPDATE `v4_heist_crew` SET `paid` = ?, `exp` = ?, `jail` = ?, `hospital` = ? WHERE `heist` = ? AND `userid` = ?', [$pay, $exp, $jail, $hospital, $h['id'], $uid]);
         $db->exec('UPDATE `v4_heist_players` SET `heist` = 0, `report` = ?, `best` = GREATEST(`best`, ?) WHERE `userid` = ? AND `heist` = ?', [$h['id'], $pay, $uid, $h['id']]);
+        $state === 'won' ? best_try($uid, 'heist', $pay, true) : null;      // said on the report each of them opens
         missions_today($uid, $m['level']);               // made here at the member's own level, before a counter makes them for a stranger
         if ($state === 'won') {
             progress_add($uid, 'heists');

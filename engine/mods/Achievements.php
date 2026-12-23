@@ -143,8 +143,8 @@ function achievements_check(int $userid, string $stat, int $added, int $total): 
     }
     $have = achievements_earned($userid);
     foreach (array_diff_key($due, $have) as $key => $a) {
-        $db->attempt(function () use ($db, $userid, $key, $a) {
-            if ($db->exec('INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`) VALUES (?, ?, ?)', [$userid, $key, time()]) !== 1) {
+        $won = $db->attempt(function () use ($db, $userid, $key, $a) {
+            if ($db->exec('INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`, `told`) VALUES (?, ?, ?, 0)', [$userid, $key, time()]) !== 1) {
                 return false;
             }
             if ($a['money'] > 0) {
@@ -157,6 +157,7 @@ function achievements_check(int $userid, string $stat, int $added, int $total): 
                 . ($a['crystals'] ? " and {$a['crystals']} gold" : '') . ". <a href='achievements.php'>See your achievements</a>");
             return true;
         });
+        $won ? moment_note($userid, 'medal', $key) : null;       // it is pinned on under the result (engine/mods/Moments.php)
     }
 }
 

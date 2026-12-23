@@ -103,7 +103,7 @@ def measured(proc):
     out, err = proc.communicate(timeout=240)
     got = {r["name"]: r for r in map(json.loads, out.splitlines())}
     fx = {k: v for k, v in got.items() if k.startswith("fx_")}
-    if "carry" not in got or len(fx) != 10 or "worst" not in got:
+    if "carry" not in got or len(fx) != 12 or "worst" not in got:
         check(False, "the audio was rendered and measured", (out + err)[-600:])
         return
     long = {k: got[k] for k in ("all_rain", "music_calm", "music_chase", "city_yard", "press", "worst")}

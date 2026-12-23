@@ -395,6 +395,7 @@ function caper_choose(int $userid, int $seq, string $key): array
         if ($clean) {
             $out['rank_up'] = crime_tally($userid, (int)$job['crime'], $done);
         } elseif ($end !== 'leave') {
+            $out['ran'] = $streak['streak'];
             $db->exec('UPDATE `v4_crime_streak` SET `streak` = 0 WHERE `userid` = ?', [$userid]);
             if ($end === 'jail') {
                 $out['jail'] = crime_jail($userid, $c);

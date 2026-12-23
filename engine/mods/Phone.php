@@ -426,11 +426,12 @@ function phone_thread(int $userid, string $who, bool $read = true, int $limit = 
     return array_reverse($all);
 }
 
-/** How many have not been read, by person. */
+/** How many have not been read, by person. 'paper' is not a person: it is there when the night desk has a question for tomorrow (Cuttings.php). */
 function phone_unread(int $userid): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `who`, COUNT(*) AS `n` FROM `v4_phone_msgs` WHERE `userid` = ? AND `seen` = 0 AND `at` <= ? GROUP BY `who`', [$userid, time()]), 'n', 'who'));
+    return array_map('intval', array_column($db->all('SELECT `who`, COUNT(*) AS `n` FROM `v4_phone_msgs` WHERE `userid` = ? AND `seen` = 0 AND `at` <= ? GROUP BY `who`
+        UNION ALL SELECT \'paper\', 1 FROM `v4_courier_calls` WHERE `userid` = ? AND `day` = ?', [$userid, time(), $userid, date('Y-m-d', (int)strtotime('tomorrow'))]), 'n', 'who'));
 }
 
 /** "4 successful crimes". */
