@@ -42,7 +42,7 @@ $mind = [
             return $p;
         }],
     'peak' => ['starts at fuel and a fifth' => fn ($p, $y) => ['bid' => (int)($y[47]['gas'] * 1.4 * 1.2)] + $p, 'starts at 60' => fn ($p, $y) => ['bid' => 60] + $p, 'standing by' => fn ($p, $y) => ['mode' => 'reserve'] + $p],
-    'nuke' => ['always a week ahead' => function ($p, $y, $week) { if ($p['mode'] !== 'ahead') { [$p['mode'], $p['fix'], $p['fix_to']] = ['ahead', grid_ahead_price($week), $p['settled'] + 1 + MCC_GRID_AHEAD]; } return $p; }],
+    'nuke' => ['always a week ahead' => function ($p, $y, $week) { if ($p['mode'] !== 'ahead') { [$p['mode'], $p['fix'], $p['fix_to']] = ['ahead', grid_ahead_price(array_sum(array_column($week, 'price')) / count($week), end($week)['gas']), $p['settled'] + 1 + MCC_GRID_AHEAD]; } return $p; }],
     'cable' => ['whichever way paid yesterday' => function ($p, $y) {
         $p['plan'] = '';
         foreach (array_chunk($y, 12) as $q) {
@@ -62,10 +62,11 @@ for ($seed = 1; $seed <= $seeds; $seed++) {
     }
     foreach (MCC_GRID_KINDS as $kind => $k) {
         foreach (['left alone' => null] + $mind[$kind] as $how => $do) {
-            foreach ($k['cities'] as $n => $city) {
+            foreach ($k['cities'] as $city => $more) {
                 [$mode, $bid, $plan] = grid_starts_as($kind);
                 [, $kw, $price] = $k['sizes'][2];
-                $p = ['id' => $n + 3, 'kind' => $kind, 'city' => $city, 'kw' => $kw, 'paid' => $price, 'mode' => $mode, 'bid' => $bid, 'plan' => $plan, 'fix' => 0, 'fix_to' => 0, 'cond' => 100000, 'soc' => 0, 'hot' => 0,
+                $kw = intdiv($kw * $more, 100);
+                $p = ['id' => $city + 3, 'kind' => $kind, 'city' => $city, 'kw' => $kw, 'paid' => $price, 'mode' => $mode, 'bid' => $bid, 'plan' => $plan, 'fix' => 0, 'fix_to' => 0, 'cond' => 100000, 'soc' => 0, 'hot' => 0,
                     'out_from' => 0, 'out_to' => 0, 'out_why' => '', 'due' => 0, 'earned' => 0, 'mwh' => 0, 'book' => '', 'settled' => $from + 47];
                 $works = 0;
                 $worst = [];
@@ -101,10 +102,22 @@ foreach ($sum as $kind => $hows) {
 }
 rsort($best);
 $top = $avg(array_slice($best, 0, 3));                                    // two each of the three best kinds: six plants
+// somebody who sells everything twice a year and buys what suits the season: the three best kinds of each half, less what selling costs
+$half = 0;
+foreach ([[0, 3], [1, 2]] as $qs) {
+    $each = [];
+    foreach ($season as $kind => $hows) {
+        $each[] = max(array_map(fn (array $q): float => $avg(array_map(fn (int $i): float => $avg($q[$i]), $qs)), $hows));
+    }
+    rsort($each);
+    $half += array_sum(array_slice($each, 0, 3)) / 6;
+}
+$half -= 2 * (100 - MCC_GRID_BACK) / 365;
+printf("\nSelling up twice a year for what suits the season: %.3f.", $half);
 printf("\nThe Investment Bank's best term: %.3f. The three best kinds, best placed and minded: %.3f. Everything left as bought: %.3f.\n\n", $bank, $top, $avg($lazy));
 foreach ([5, 20, 50, 100] as $l) {
     printf("Level %-4d ceiling $%s: $%s a day well minded (%.1f%% of an ordinary day), $%s left alone; the bank on the same money $%s\n", $l, number_format(grid_cap($l)), number_format(grid_cap($l) * $top / 100), grid_cap($l) * $top / ordinary_day($l), number_format(grid_cap($l) * $avg($lazy) / 100), number_format(grid_cap($l) * $bank / 100));
 }
-$bad = $top > $bank * 1.1 || max($best) > $bank * 1.25;
+$bad = $top > $bank * 1.1 || $half > $bank * 1.1 || max($best) > $bank * 1.25;
 echo $bad ? "TOO MUCH.\n" : "Within bounds.\n";
 exit($bad ? 1 : 0);

@@ -25,7 +25,7 @@ const MCC_GRID_SLOT = 1800;                // half an hour
 const MCC_GRID_KEEP = 40;                  // days of half hours that are kept
 const MCC_GRID_FIRST = 96;                 // half hours a new system opens with behind it
 const MCC_GRID_BATCH = 336;                // the most worked out in one go: nobody has been about for a week
-const MCC_GRID_TOP = 3000;                 // dollars for a MWh, when some of the city is dark
+const MCC_GRID_TOP = 900;                  // dollars for a MWh, when some of the city is dark
 const MCC_GRID_LOW = -60;                  // and when nobody wants it
 const MCC_GRID_STATES = ['easy', 'tight', 'short'];
 /** Fuels: [name, colour, one line]. In the order they are drawn, from the bottom. */
@@ -238,7 +238,10 @@ function grid_clear(float $wants, array $offers, array $bids = []): array
             continue;
         }
         $left -= $run;
-        [$price, $last] = [$ask + abs($ask) * 0.09 * $run / max(1, $mw), $key];         // the last few megawatts of a station are its worst
+        $of = $ask + abs($ask) * 0.09 * $run / max(1, $mw);                             // the last few megawatts of a station are its worst
+        if ($of >= $price) {                                                          // and may ask more than the next one's first: wanting more never makes it cheaper
+            [$price, $last] = [$of, $key];
+        }
         if ($bid) {
             $taken[$fuel] -= $run;
         } else {
@@ -248,7 +251,7 @@ function grid_clear(float $wants, array $offers, array $bids = []): array
     }
     $thin = $room / max(1, $wants);
     if ($thin < 0.075) {
-        $price += 1500 * ((0.075 - max(0, $thin)) / 0.075) ** 2.6;             // little to spare: whoever is left can name a figure
+        $price += 450 * ((0.075 - max(0, $thin)) / 0.075) ** 2.6;             // little to spare: whoever is left can name a figure
     }
     if ($left > 0.5) {
         $price = MCC_GRID_TOP;

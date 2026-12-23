@@ -28,7 +28,7 @@ const MCC_WORTH_MARKS = [100000, 500000, 1000000, 5000000, 10000000, 50000000, 1
 /** What it is made of: part => [name, page, shelf]. What is owed is the last three, and always below nought. */
 const MCC_WORTH_PARTS = [
     'cash' => ['On you', 'bank.php', 'cash'], 'bank' => ['City Bank', 'bank.php', 'banks'], 'cyber' => ['Cyber Bank', 'cyberbank.php', 'banks'], 'joint' => ['Your half of the joint account', 'marriage.php', 'banks'],
-    'invest' => ['Investment Bank', 'invest.php', 'work'], 'shares' => ['Shares, and dividends due', 'stocks.php', 'work'], 'coins' => ['Coins on the exchange', 'crypto.php', 'work'],
+    'invest' => ['Investment Bank', 'invest.php', 'work'], 'shares' => ['Shares, and dividends due', 'stocks.php', 'work'], 'coins' => ['Coins on the exchange', 'crypto.php', 'work'], 'grid' => ['Plant on the Grid, if sold', 'grid.php', 'work'],
     'home' => ['Houses, at the agent\'s price', 'deeds.php', 'property'], 'safe' => ['Vault at home', 'house.php', 'property'], 'loft' => ['What the loft would fetch', 'loft.php', 'property'], 'rent' => ['Rent paid ahead', 'deeds.php', 'property'], 'isle' => ['Island vault', 'island.php', 'property'],
     'firms' => ['Companies, if closed today', 'business.php', 'firms'], 'offers' => ['Offers for a company', 'firms.php', 'firms'], 'stakes' => ['Put down on tenders', 'tenders.php', 'firms'], 'club' => ['The club\'s till', 'club.php', 'firms'],
     'cars' => ['Cars, at the fence\'s price', 'motors.php', 'cars'], 'ride' => ['What you travel in', 'vehicles.php', 'cars'],
@@ -44,6 +44,7 @@ const MCC_WORTH_PLACES = [
     'invest' => ['Investment Bank', ['invest.php'], ['invest']],
     'shares' => ['Shares', ['stocks.php'], ['shares']],
     'coins' => ['Coins', ['crypto.php'], ['coins']],
+    'grid' => ['The Grid', ['grid.php'], ['grid']],
     'property' => ['Property', ['estate.php', 'house.php', 'deeds.php', 'breakin.php', 'loft.php'], ['home', 'safe', 'loft', 'rent', 'mortgage']],
     'island' => ['Your island', ['island.php'], ['isle', 'store']],
     'trade' => ['The trading post', ['trade.php'], ['cargo']],
@@ -104,8 +105,9 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'wants', SUM(`left_n` * `price`), '' FROM `v4_wants` WHERE `userid` = ? AND `state` = 'open'
         UNION ALL SELECT 'joint', `j`.`balance`, '' FROM `v3_spouses` AS `m` INNER JOIN `v3_joint` AS `j` ON `j`.`a` = LEAST(`m`.`userid`, `m`.`spouse`) AND `j`.`b` = GREATEST(`m`.`userid`, `m`.`spouse`) WHERE `m`.`userid` = ?
         UNION ALL SELECT 'loan', `principal`, CONCAT_WS('|', `repaid`, `taken`, `extra`, `off`, `stops`) FROM `v3_loans` WHERE `userid` = ?
-        UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'",
-        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 15, $id)]);
+        UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'
+        UNION ALL SELECT 'grid', SUM(FLOOR(`paid` * " . MCC_GRID_BACK . " / 100 * (100000 + `cond`) / 200000) + FLOOR(`due` / 100)), '' FROM `v4_grid_plants` WHERE `userid` = ?",
+        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 16, $id)]);
     foreach ($rows as $r) {
         $n = (int)$r['n'];
         $t = explode('|', (string)$r['t'], 5);
