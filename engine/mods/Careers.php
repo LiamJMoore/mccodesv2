@@ -546,12 +546,15 @@ function career_share(int $away, int $standing): int
     return $away <= MCC_CAREER_AWAY[0] ? 100 + ($standing >= MCC_CAREER_LIKED ? MCC_CAREER_LIKED_PAY : 0) : ($away <= MCC_CAREER_AWAY[1] ? 50 : 0);
 }
 
-/** For the home page and the menu: whether a shift is waiting for them. One query on primary keys. */
+/** Whether a shift is waiting for a player, as a condition for a query: their number, career_day() and MCC_CAREER_FREE go with it. home_facts() asks it among other things. */
+const MCC_CAREER_WAITING = "EXISTS (SELECT 1 FROM `users` AS `u` LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job`
+                       WHERE `u`.`userid` = ? AND `u`.`job` > 0 AND `u`.`jail` = 0 AND `u`.`hospital` = 0 AND (`c`.`userid` IS NULL OR `c`.`shift` <> '' OR `c`.`shift_day` < ? OR `c`.`total` < ?))";
+
+/** Whether a shift is waiting for them. One query on primary keys. */
 function career_waiting(int $userid): bool
 {
     global $db;
-    return $db->value("SELECT 1 FROM `users` AS `u` LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job`
-                       WHERE `u`.`userid` = ? AND `u`.`job` > 0 AND `u`.`jail` = 0 AND `u`.`hospital` = 0 AND (`c`.`userid` IS NULL OR `c`.`shift` <> '' OR `c`.`shift_day` < ? OR `c`.`total` < ?)", [$userid, career_day(), MCC_CAREER_FREE]) !== null;
+    return (int)$db->value('SELECT ' . MCC_CAREER_WAITING, [$userid, career_day(), MCC_CAREER_FREE], 0) === 1;
 }
 
 /** For a profile card: ['rank', 'firm', 'trade', 'at', 'of', 'boss'] of anybody in work, as plain text, or null. Reads only; three short queries. */

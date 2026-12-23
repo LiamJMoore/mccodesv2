@@ -25,3 +25,18 @@
   .rich li{grid-template-columns:34px minmax(0,1fr) 46px;gap:6px 12px}.rich li.first{grid-template-columns:34px minmax(0,1fr) 46px}
   .r-at{grid-row:1/4;align-self:start}.r-made{grid-column:2}.r-st{grid-area:1/3;text-align:right}.r-made{grid-column:2/-1}.r-free{grid-column:2/-1;display:flex;gap:10px;align-items:center}
 }
+/* today at the post */
+.page .turn{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px 34px;align-items:start;margin:26px 0 30px}
+.turn-when{margin:0 0 6px;color:var(--acc3);font-weight:600}.page .turn h4{margin:0;font-size:32px;line-height:1.05}
+.turn-who{display:flex;align-items:center;gap:14px}.turn-who .hand-face{width:64px;height:64px}
+.turn-text{margin:10px 0 18px;font-size:18px;line-height:1.5}
+.ways{display:grid;gap:10px;margin:0 0 16px}.page .ways form.play{margin:0}
+.page button.way{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;width:100%;min-height:60px;padding:11px 14px;text-align:left;background:var(--card2);border:1px solid var(--line2);border-radius:var(--r2);color:var(--ink);white-space:normal}
+.way b{font:900 21px/1.15 var(--disp)}.way>span:not(.way-odds){grid-column:1/-1}.way-why{font-weight:500;color:#CFC8B8;font-size:15.5px;line-height:1.4}.way>.does{margin-top:6px}
+.way-odds{color:var(--mute);font-size:14px;font-weight:500}.page button.way:hover,.page button.way:focus-visible{border-color:var(--acc);background:#241F12}
+.if-not{display:flex;flex-wrap:wrap;gap:2px 8px;color:var(--mute);font-size:14.5px;font-weight:500}
+.turn-card p{margin:10px 0 0;color:var(--mute);font-size:14.5px}
+.turn-tonight{padding:12px 0;margin:0 0 10px;border-block:1px solid var(--line)}.turn-tonight>span:first-child{display:block;color:var(--mute);margin-bottom:4px}
+.turn-past ul{list-style:none;margin:0 0 26px;padding:0}.turn-past li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.turn-past time{color:var(--mute)}.turn-past p{margin:2px 0}.turn-past small{display:block}.turn-past .star{color:var(--acc3)}.turn-past .ic{display:inline-block;vertical-align:-3px}
+@media (max-width:900px){.page .turn{grid-template-columns:minmax(0,1fr);margin-top:18px}.turn-card{max-width:340px}.turn-text{font-size:17px}.turn-past li{grid-template-columns:minmax(0,1fr);gap:0}}

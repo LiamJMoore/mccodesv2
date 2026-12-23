@@ -81,7 +81,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     check(now["figs"][1] == "65 gold" and "Insider has 3 refills in it too" in now["text"], "when the owner changes what comes with a membership, the panel changes with it", now)
     sql("UPDATE v4_goods SET contents = '{\"tier\":2,\"days\":30,\"crystals\":50}' WHERE id = 11")
 
-    check("For members only" in s.get("/friendslist.php")[2], "the lists are shut to somebody who is not a member")
+    free = s.get("/friendslist.php")[2]
+    check("For members only" not in free and "40 friends" in str(said["lists"]["figs"]) and "For members only" not in s.get("/blacklist.php")[2], "friends and the black list are open to everybody")
     member(5)
     check("For members only" not in s.get("/friendslist.php")[2] and "For members only" not in s.get("/blacklist.php")[2], "and open to a Regular, both of them")
 

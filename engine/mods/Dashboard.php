@@ -28,7 +28,7 @@ function dash_totals(): array
     $out['islands'] += (int)$db->value('SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate`');            // and the vaults under players' houses
     $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'");
     $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['islands'] + $out['bounty_pot'];
-    $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports`');
+    $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports` WHERE `prSTATE` = \'open\'');
     $out['gangs'] = (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)');
     $out['negative_inventory'] = (int)$db->value('SELECT COUNT(*) FROM `inventory` WHERE `inv_qty` < 0');
     $out['negative_vaults'] = (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangMONEY` < 0 OR `gangCRYSTALS` < 0');
@@ -40,11 +40,13 @@ function dash_snapshot(?string $today = null): bool
 {
     global $db, $set;
     $today ??= date('Y-m-d');
+    $before = (string)($set['engine_snapshot_day'] ?? '');
     if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_snapshot_day' AND `conf_value` <> ?", [$today, $today]) !== 1) {
         $set['engine_snapshot_day'] = $today;
         return false;
     }
     $set['engine_snapshot_day'] = $today;
+    newcomers_day($before, $today);           // first, while everybody's last visit still says yesterday (engine/mods/Newcomers.php)
     $t = dash_totals();
     $db->exec('DELETE FROM `v3_ledger` WHERE `at` < ?', [time() - MCC_LEDGER_DAYS * 86400]);      // the ledger keeps its last 90 days
     $db->run('INSERT IGNORE INTO `v3_snapshots` (`day`, `players`, `active`, `signups`, `money`, `crystals`) VALUES (?, ?, ?, ?, ?, ?)',

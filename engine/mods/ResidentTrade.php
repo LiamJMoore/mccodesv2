@@ -160,6 +160,9 @@ function resident_market(array $u, array $marks): bool
     }
     $mine = $db->all('SELECT `imID` FROM `itemmarket` WHERE `imADDER` = ? ORDER BY `imID`', [$id]);
     $n = random_int(1, 10);
+    if (want_resident_brings($u) || ($n === 10 && want_resident_asks($u))) {      // what players have asked for, and now and then an order of their own (engine/mods/Want.php)
+        return true;
+    }
     if ($n <= 3 && ($r = $db->row('SELECT `m`.`imID`, `m`.`imITEM`, `m`.`imPRICE`, `m`.`imQTY`, `m`.`imADDER` FROM `itemmarket` AS `m` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `m`.`imADDER`
             WHERE `m`.`imADDER` <> ? AND `m`.`imCURRENCY` = \'money\' AND `m`.`imPRICE` <= ? ORDER BY `m`.`imID` LIMIT 1', [$id, (int)$u['money']])) !== null) {
         if (!str_contains(market_buy($id, (int)$r['imID'], 1), 'You bought')) {

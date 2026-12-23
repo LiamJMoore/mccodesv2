@@ -20,6 +20,7 @@ function wire_post(string $kind, int $userid, string $text, int $city = 0): void
     if ($id % 200 === 0) {
         $db->exec('DELETE FROM `v4_wire` WHERE `id` < ?', [$id - MCC_WIRE_KEEP]);
     }
+    press_ring($userid, $text);             // is it big enough for the paper to want a word with them? (engine/mods/Cuttings.php)
 }
 
 /** What each kind is called where players choose one. */

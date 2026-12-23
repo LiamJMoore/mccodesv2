@@ -198,6 +198,7 @@ staff_records('staff_items.php', $action, [
         }
         $db->run('DELETE FROM `shopitems` WHERE `sitemITEMID` = ?', [$id]);
         $db->run('DELETE FROM `itemmarket` WHERE `imITEM` = ?', [$id]);
+        want_drop(0, $id);                  // whoever wanted some gets the rest of their money back
         $db->run('DELETE FROM `inventory` WHERE `inv_itemid` = ?', [$id]);
         $db->run('DELETE FROM `v3_stall_stock` WHERE `item` = ?', [$id]);
         $db->run('UPDATE `crimes` SET `crimeSUCCESSITEM` = 0 WHERE `crimeSUCCESSITEM` = ?', [$id]);

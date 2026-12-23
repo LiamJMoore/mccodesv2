@@ -107,6 +107,7 @@ function courier_picture(array $s): string
         'warwon', 'racket' => syn_scene('plain', 'away', 4, ''),
         'treaty', 'gang', 'bought', 'opened', 'launch', 'classic', 'recall', 'tender', 'ribbon', 'botch' => story_picture(5),
         'heist', 'first', 'score' => syn_scene($job, $n % 2 ? 'away' : 'inside', $crew, ''),
+        'heistrun' => syn_scene($job, 'away', 1, ''),
         'heistbad', 'scorebad' => syn_scene($job, 'street', $crew, ''),
         'rail' => story_picture(8),
         'boss', 'bossin', 'bossout' => $wanted((string)($s['f']['what'] ?? '')),

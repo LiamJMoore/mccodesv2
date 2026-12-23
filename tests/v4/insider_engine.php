@@ -284,9 +284,12 @@ $after(30, ['left' => 2]);
 $m = n('SELECT `money` FROM `users` WHERE `userid` = 2');
 check(is_string(insider_sit(ME, seq())), 'the detective is not ready before the shifts are done');
 $q = seq();
+$jobs = progress_get(ME, 'inside_jobs');
+$db->run("INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`) VALUES (?, 'inside_jobs_1', 1)", [ME]);          // the medal for the first pays too
 $e = insider_leave(ME, $q);
 $again = insider_leave(ME, $q);
 check(is_array($e) && is_string($again) && n('SELECT `money` FROM `users` WHERE `userid` = 2') - $m === (int)round($haul * .8, -1) && n('SELECT `job` FROM `users` WHERE `userid` = 2') === 0, 'gone: four fifths of it, once', $e);
+check(progress_get(ME, 'inside_jobs') === $jobs + 1, 'and it counts for the season once');
 check(is_string(insider_begin(ME, seq())), 'and no other for a while');
 $after(30, ['left' => 2]);
 job_quit(ME);

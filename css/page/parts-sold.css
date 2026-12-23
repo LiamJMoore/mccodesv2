@@ -1,0 +1,8 @@
+@charset "ISO-8859-1";
+/* What things sell for (engine/mods/Sold.php): a line of four weeks with its last price as a dot, and the words beside it. */
+.trail{position:relative;display:block;flex:none;width:96px;height:34px;margin-right:4px}.trail svg{display:block;width:100%;height:100%;overflow:visible}
+.trail .l{fill:none;stroke:var(--acc3);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.trail i{position:absolute;right:-4px;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--acc3)}
+.trail.tall{width:auto;height:150px;margin:0 6px 0 0}.trail .n{fill:#4A4030}
+.page .usual{display:flex;align-items:center;gap:16px;margin:10px 0;color:var(--ink)}.usual b{font:900 21px/1 var(--disp)}.usual small{display:block;color:var(--mute);font-size:13.5px}
+.page .offer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:10px 0}.offer>span{flex:0 1 auto}.offer b{font:900 23px/1 var(--disp);color:#8FE0B5}.offer small{flex:1 1 90px;color:var(--mute);font-size:14px}

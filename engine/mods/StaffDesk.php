@@ -8,7 +8,7 @@ declare(strict_types=1);
  *                   it is not refused but asked: a line in v4_staff_asks that somebody higher approves.
  *   staff_carry()   carries an act out, in one transaction with its line in v4_staff_acts and in the staff log.
  *   staff_undo()    takes one back, where that is safe.
- *   staff_cases()   what waits on this member of staff: reports, tickets, things to approve, appeals, applications, failed jobs.
+ *   staff_cases()   what waits on this member of staff: reports, tickets, people who are locked out, things to approve, appeals, applications, failed jobs.
  *
  * A player can read every act against them on decisions.php, with the reason, and appeal once. Somebody else hears it.
  */
@@ -97,14 +97,21 @@ function staff_do(string $kind, ?array $target, int $amount, string $reason, str
         return staff_carry($kind, $target, $amount, $reason, (int)$userid);
     }
     // the day's giving is added up and the act done under one lock, so two windows cannot both have the last of it
+    return staff_alone(fn (): ?string => $amount <= ($give ? staff_left_today($kind) : $most) ? staff_carry($kind, $target, $amount, $reason, (int)$userid) : staff_ask($kind, $target, $amount, $reason, $evidence));
+}
+
+/**
+ * One thing at a time for whoever is on duty, however many windows they have open. Somebody who calls staff_do() inside a transaction takes this first,
+ * outside it: the next window may not add up the day before this one's gift is written down. It can be taken again by whoever has it.
+ */
+function staff_alone(callable $work): ?string
+{
+    global $db, $userid;
     if ((int)$db->value("SELECT GET_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)), 10)", ["mcc_staff_{$userid}"]) !== 1) {
         return 'The game is busy. Try again.';
     }
     try {
-        if ($amount <= ($give ? staff_left_today($kind) : $most)) {
-            return staff_carry($kind, $target, $amount, $reason, (int)$userid);
-        }
-        return staff_ask($kind, $target, $amount, $reason, $evidence);
+        return $work();
     } finally {
         $db->run("SELECT RELEASE_LOCK(CONCAT(?, '_', LEFT(MD5(DATABASE()), 16)))", ["mcc_staff_{$userid}"]);
     }
@@ -119,7 +126,7 @@ function staff_ask(string $kind, array $target, int $amount, string $reason, str
     if ($db->value("SELECT 1 FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `kind` = ? AND `target` = ? AND `by` = ? LIMIT 1", [$kind, $id, $userid]) !== null) {
         return 'You have already asked for that. Somebody higher still has to look at it.';
     }
-    $db->insert('v4_staff_asks', ['by' => (int)$userid, 'target' => $id, 'kind' => $kind, 'amount' => $amount, 'reason' => $reason, 'data' => $evidence === '' ? null : text_cut($evidence, 1500), 'at' => time()]);
+    $GLOBALS['mcc_staff_ask'] = $db->insert('v4_staff_asks', ['by' => (int)$userid, 'target' => $id, 'kind' => $kind, 'amount' => $amount, 'reason' => $reason, 'data' => $evidence === '' ? null : text_cut($evidence, 1500), 'at' => time()]);
     staff_log("Asked for {$target['username']} [{$id}]: " . strtolower(MCC_STAFF_ACTS[$kind][2]) . ", {$what}, reason: {$reason}");
     return $GLOBALS['mcc_staff_asked'] = "That is more than your rank can do alone, so it has gone to somebody higher: {$what} for {$target['username']}. Nothing has happened to them yet.";
 }
@@ -145,7 +152,7 @@ function staff_carry(string $kind, array $target, int $amount, string $reason, i
         };
         if ($why === null) {
             $line = (int)$db->value('SELECT LAST_INSERT_ID()');
-            $act = $db->insert('v4_staff_acts', ['by' => $by, 'ok' => $ok, 'target' => $id, 'kind' => $kind, 'amount' => $amount, 'reason' => $reason, 'at' => time(), 'took' => $took, 'log' => $line]);
+            $act = $GLOBALS['mcc_staff_act'] = $db->insert('v4_staff_acts', ['by' => $by, 'ok' => $ok, 'target' => $id, 'kind' => $kind, 'amount' => $amount, 'reason' => $reason, 'at' => time(), 'took' => $took, 'log' => $line]);
             if (in_array($kind, MCC_STAFF_AGAINST, true)) {
                 event_add($id, 'Staff made a decision about you. You ' . MCC_STAFF_ACTS[$kind][3] . ($amount > 0 ? ' for ' . staff_amount($kind, $amount) : '') . '. Reason: ' . text_show($reason) . ". <a href='decisions.php?id={$act}'>Read it, or appeal</a>");
             }
@@ -376,7 +383,12 @@ function staff_ask_answer(int $id, int $amount): ?string
             if (($no = staff_carry($a['kind'], $target, $amount, (string)$a['reason'], (int)$a['by'], (int)$userid)) !== null) {
                 return false;
             }
+            $upto = (int)$db->value("SELECT MAX(`prID`) FROM `preports` WHERE `prASK` = ? AND `prREPORTED` = ? AND `prSTATE` = 'open'", [$id, (int)$a['target']], 0);
+            if ($upto > 0) {
+                proof_close((int)$a['target'], $upto, 'acted', (int)$GLOBALS['mcc_staff_act']);      // the reports it was asked for
+            }
         } else {
+            $db->exec('UPDATE `preports` SET `prASK` = 0 WHERE `prASK` = ?', [$id]);
             staff_log("Refused what [{$a['by']}] asked for {$target['username']} [{$target['userid']}]: " . staff_amount($a['kind'], (int)$a['amount']));
         }
         $db->exec('UPDATE `v4_staff_asks` SET `state` = ?, `decided_by` = ?, `decided` = ?, `given` = ? WHERE `id` = ?', [$amount > 0 ? 'given' : 'refused', $userid, time(), $amount, $id]);
@@ -526,9 +538,14 @@ function staff_cases(int $limit = 40): array
     $wait = staff_waiting($_SERVER['REQUEST_METHOD'] === 'POST');                       // a kind with nothing waiting is not asked for
     if ($wait['report'] > 0) {
         $since = time() - MCC_STAFF_REPEAT * 86400;
-        foreach ($db->all("SELECT `r`.`prREPORTED` AS `ref`, COUNT(*) AS `n`, COUNT(DISTINCT `r`.`prREPORTER`) AS `people`, MAX(`r`.`prID`) AS `upto`, UNIX_TIMESTAMP(MIN(`r`.`prAT`)) AS `at`, SUBSTRING(GROUP_CONCAT(`r`.`prTEXT` ORDER BY `r`.`prID` DESC SEPARATOR '\\0'), 1, 600) AS `said`,
+        $open = $db->all("SELECT `r`.`prREPORTED` AS `ref`, COUNT(*) AS `n`, COUNT(DISTINCT `r`.`prREPORTER`) AS `people`, MAX(`r`.`prID`) AS `upto`, UNIX_TIMESTAMP(MIN(`r`.`prAT`)) AS `at`,
                 MIN(`r`.`prREPORTER`) AS `reporter`, `u`.`username`, `u`.`level`, `f`.`username` AS `from`, (SELECT COUNT(*) FROM `v4_staff_acts` AS `a` WHERE `a`.`target` = `r`.`prREPORTED` AND `a`.`undone` = 0 AND `a`.`at` > ? AND `a`.`kind` IN ('warn', 'mute', 'mail', 'forum', 'fed')) AS `before`
-                FROM `preports` AS `r` LEFT JOIN `users` AS `u` ON `u`.`userid` = `r`.`prREPORTED` LEFT JOIN `users` AS `f` ON `f`.`userid` = `r`.`prREPORTER` GROUP BY `r`.`prREPORTED` ORDER BY `upto` LIMIT {$limit}", [$since]) as $r) {
+                FROM `preports` AS `r` LEFT JOIN `users` AS `u` ON `u`.`userid` = `r`.`prREPORTED` LEFT JOIN `users` AS `f` ON `f`.`userid` = `r`.`prREPORTER` WHERE `r`.`prSTATE` = 'open' GROUP BY `r`.`prREPORTED` ORDER BY `upto` LIMIT {$limit}", [$since]);
+        // the newest of each with its lines, and what became of the earlier reports by whoever sent it
+        $last = $open ? array_column($db->all("SELECT `p`.`prID`, `p`.`prTEXT`, `p`.`prAROUND`, (SELECT COUNT(*) FROM `preports` AS `x` WHERE `x`.`prREPORTER` = `p`.`prREPORTER` AND `x`.`prSTATE` = 'acted') AS `acted`, (SELECT COUNT(*) FROM `preports` AS `x` WHERE `x`.`prREPORTER` = `p`.`prREPORTER` AND `x`.`prSTATE` = 'closed') AS `closed`
+                FROM `preports` AS `p` WHERE `p`.`prID` IN (" . implode(',', array_map('intval', array_column($open, 'upto'))) . ')'), null, 'prID') : [];
+        $names = proof_names($last);
+        foreach ($open as $r) {
             $ref = (int)$r['ref'];
             if ($ref === (int)$userid) {
                 continue;                          // nobody judges a report about themselves
@@ -537,11 +554,11 @@ function staff_cases(int $limit = 40): array
             $most = staff_limit('max_mute');
             $mute = $most === null ? 1440 : min(1440, $most);
             $touch = $r['username'] !== null && $punish && staff_member($ref) === null;
-            $said = explode("\0", (string)$r['said'])[0];
+            $said = $last[(int)$r['upto']] ?? ['prTEXT' => '', 'acted' => 0, 'closed' => 0];
             $people = (int)$r['people'];
             $out[] = ['kind' => 'report', 'ref' => $ref, 'tab' => 'Report', 'at' => (int)$r['at'], 'face' => $ref,
                 'from' => $people === 1 ? 'from ' . staff_text($r['from'] ?? 'somebody who has left') : "from {$people} players",
-                'head' => "{$name} was reported" . ((int)$r['n'] > 1 ? ((int)$r['n'] === 2 ? ' twice' : " {$r['n']} times") : ''), 'text' => '&ldquo;' . text_show(text_cut(typed_back($said), 240)) . '&rdquo;',
+                'head' => "{$name} was reported" . ((int)$r['n'] > 1 ? ((int)$r['n'] === 2 ? ' twice' : " {$r['n']} times") : ''), 'text' => '', 'proof' => proof_html($said, $names) . ($people === 1 && (int)$said['acted'] + (int)$said['closed'] > 0 ? '<p>' . staff_text($r['from'] ?? 'Whoever sent it') . ' has sent ' . staff_count((int)$said['acted'] + (int)$said['closed'], 'report') . ' before: ' . ((int)$said['acted'] === 0 ? 'nothing came of ' . ((int)$said['closed'] === 1 ? 'it.' : 'any of them.') : (int)$said['acted'] . ' led to something.') . '</p>' : ''),
                 'stamp' => (int)$r['before'] > 0 ? ([1 => 'Second time', 2 => 'Third time'][(int)$r['before']] ?? 'Again') : '', 'hidden' => ['upto' => (int)$r['upto']],
                 'acts' => ($touch && $mute > 0 ? ["mute{$mute}" => 'Mute for ' . ($mute === 1440 ? 'a day' : ($mute === 60 ? 'an hour' : staff_minutes($mute)))] : []) + ($touch ? ['warn' => 'Warn'] : []) + ['dismiss' => $touch ? 'Dismiss' : 'Close it'],
                 'links' => ["staff_player.php?u={$ref}&tab=reports" => $r['n'] > 1 ? 'Read them all' : 'Open the file']];
@@ -554,7 +571,10 @@ function staff_cases(int $limit = 40): array
             'acts' => ['reply' => 'Send the answer'], 'links' => ["staff_tickets.php?id={$r['id']}" => 'Read it all']];
     }
     if ($wait['ask'] > 0) {
-        foreach ($db->all("SELECT `s`.*, `u`.`username`, `b`.`username` AS `from` FROM `v4_staff_asks` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`target` LEFT JOIN `users` AS `b` ON `b`.`userid` = `s`.`by` WHERE `s`.`state` = 'waiting' ORDER BY `s`.`at` LIMIT {$limit}") as $r) {
+        $asked = $db->all("SELECT `s`.*, `u`.`username`, `b`.`username` AS `from` FROM `v4_staff_asks` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`target` LEFT JOIN `users` AS `b` ON `b`.`userid` = `s`.`by` WHERE `s`.`state` = 'waiting' ORDER BY `s`.`at` LIMIT {$limit}");
+        $proof = proof_of('prASK', array_column($asked, 'id'));
+        $names = proof_names(array_merge(...array_values($proof)));
+        foreach ($asked as $r) {
             if (!staff_ask_mine($r)) {
                 continue;
             }
@@ -568,20 +588,23 @@ function staff_cases(int $limit = 40): array
                 'head' => "{$who} wants to " . match ($r['kind']) {
                     'fed' => "jail {$name} for {$size}", 'mute' => "mute {$name} for {$size}", 'mail' => "ban {$name} from mail for {$size}", 'forum' => "ban {$name} from the forums for {$size}", default => "give {$name} {$size}"
                 },
-                'text' => ($rank ? 'A ' . e($rank['name']) . ' ' . ($most === 0 ? 'cannot do this alone. ' : 'can ' . (in_array($r['kind'], ['money', 'crystals'], true) ? 'give ' : 'go to ') . lcfirst(staff_limit_words(MCC_STAFF_ACTS[$r['kind']][1], $most)) . '. ') : '') . 'The reason given: ' . text_show($r['reason']),
+                'text' => ($rank ? 'A ' . e($rank['name']) . ' ' . ($most === 0 ? 'cannot do this alone. ' : 'can ' . (in_array($r['kind'], ['money', 'crystals'], true) ? 'give ' : 'go to ') . lcfirst(staff_limit_words(MCC_STAFF_ACTS[$r['kind']][1], $most)) . '. ') : '') . 'The reason given: ' . text_show($r['reason']), 'proof' => isset($proof[(int)$r['id']]) ? proof_folder($proof[(int)$r['id']], $names, true) : '',
                 'stamp' => '', 'hidden' => ['amount' => (int)$r['amount'], 'less' => (int)$most], 'acts' => ['approve' => 'Approve'] + ($less ? ['less' => 'Make it ' . staff_amount($r['kind'], (int)$most)] : []) + ['refuse' => 'Refuse'], 'links' => ["staff_player.php?u={$r['target']}" => 'Open the file']];
         }
     }
     if ($wait['appeal'] > 0) {
-        foreach ($db->all("SELECT `p`.`act`, `p`.`text`, `p`.`at`, `a`.`by`, `a`.`ok`, `a`.`target`, `a`.`kind`, `a`.`amount`, `a`.`reason`, `a`.`at` AS `done`, `u`.`username`, `b`.`username` AS `from` FROM `v4_staff_appeals` AS `p` INNER JOIN `v4_staff_acts` AS `a` ON `a`.`id` = `p`.`act`
-                LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`target` LEFT JOIN `users` AS `b` ON `b`.`userid` = `a`.`by` WHERE `p`.`state` = 'waiting' ORDER BY `p`.`at` LIMIT {$limit}") as $r) {
+        $heard = $db->all("SELECT `p`.`act`, `p`.`text`, `p`.`at`, `a`.`by`, `a`.`ok`, `a`.`target`, `a`.`kind`, `a`.`amount`, `a`.`reason`, `a`.`at` AS `done`, `u`.`username`, `b`.`username` AS `from` FROM `v4_staff_appeals` AS `p` INNER JOIN `v4_staff_acts` AS `a` ON `a`.`id` = `p`.`act`
+                LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`target` LEFT JOIN `users` AS `b` ON `b`.`userid` = `a`.`by` WHERE `p`.`state` = 'waiting' ORDER BY `p`.`at` LIMIT {$limit}");
+        $proof = proof_of('prACT', array_column($heard, 'act'));
+        $names = proof_names(array_merge(...array_values($proof)));
+        foreach ($heard as $r) {
             if (!staff_appeal_mine($r)) {
                 continue;
             }
             $own = in_array((int)$userid, [(int)$r['by'], (int)$r['ok']], true);
             $out[] = ['kind' => 'appeal', 'ref' => (int)$r['act'], 'tab' => 'Appeal', 'at' => (int)$r['at'], 'face' => (int)$r['target'], 'from' => 'from ' . staff_text($r['username'] ?? 'somebody who has left'),
                 'head' => staff_text($r['username'] ?? 'Somebody') . ' says it was wrong', 'text' => e(MCC_STAFF_DID[$r['kind']]) . ((int)$r['amount'] > 0 ? ', ' . staff_amount($r['kind'], (int)$r['amount']) : '') . ', by ' . ($own ? 'you' : staff_text($r['from'] ?? 'somebody who has left')) . '. The reason given: ' . text_show($r['reason'])
-                    . '<br />&ldquo;' . text_show(text_cut((string)$r['text'], 400)) . '&rdquo;' . ($own ? '<br /><b>You made this decision. Nobody else here could hear it, so look at it as if somebody else had.</b>' : ''),
+                    . '<br />&ldquo;' . text_show(text_cut((string)$r['text'], 400)) . '&rdquo;' . ($own ? '<br /><b>You made this decision. Nobody else here could hear it, so look at it as if somebody else had.</b>' : ''), 'proof' => proof_folder($proof[(int)$r['act']] ?? [], $names, true),
                 'stamp' => '', 'hidden' => [], 'write' => ['answer' => 'What you tell them'], 'acts' => ['stands' => 'It stands', 'overturn' => 'Overturn it'], 'links' => ["staff_player.php?u={$r['target']}&tab=record" => 'Open the file']];
         }
     }
@@ -591,6 +614,9 @@ function staff_cases(int $limit = 40): array
                 'text' => "Level {$r['level']}, here for " . staff_since((int)$r['signedup']) . ', ' . ((int)$r['before'] === 0 ? 'never in trouble' : 'punished ' . ((int)$r['before'] === 1 ? 'once' : "{$r['before']} times")) . '. '
                     . ((int)$r['yes'] + (int)$r['no'] === 0 ? 'Your team has not voted yet.' : "Your team voted {$r['yes']} to {$r['no']}."), 'stamp' => '', 'hidden' => [], 'acts' => [], 'links' => ["staff_apply.php?id={$r['id']}" => 'Read the answers and decide']];
         }
+    }
+    if ($wait['door'] > 0) {
+        array_push($out, ...door_cases($limit));
     }
     if ($wait['job'] > 0) {
         $fails = $db->all('SELECT `id`, `cron`, `message`, UNIX_TIMESTAMP(`time_logged`) AS `at` FROM `logs_cron_fails` WHERE `handled` = 0 ORDER BY `id` DESC LIMIT 5');
@@ -602,7 +628,7 @@ function staff_cases(int $limit = 40): array
     }
     $held = staff_claims(true);
     foreach ($out as &$c) {
-        $c += ['write' => [], 'by' => $held["{$c['kind']}:{$c['ref']}"] ?? 0];
+        $c += ['proof' => '', 'write' => [], 'by' => $held["{$c['kind']}:{$c['ref']}"] ?? 0];
     }
     unset($c);
     usort($out, fn (array $a, array $b): int => $a['at'] <=> $b['at']);
@@ -617,15 +643,15 @@ function staff_waiting(bool $again = false): array
         return $GLOBALS['mcc_staff_waiting'];
     }
     return $GLOBALS['mcc_staff_waiting'] = (function () use ($db, $userid): array {
-        $r = $db->row("SELECT (SELECT COUNT(DISTINCT `prREPORTED`) FROM `preports` WHERE `prREPORTED` <> ?) AS `report`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `status` = 'waiting' AND `userid` <> ?) AS `ticket`,
-            (SELECT COUNT(*) FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `by` <> ?) AS `ask`, (SELECT COUNT(*) FROM `v4_staff_appeals` WHERE `state` = 'waiting') AS `appeal`, (SELECT COUNT(*) FROM `v4_staff_apps` WHERE `state` = 'waiting') AS `apply`, (SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0) AS `job`", [$userid, $userid, $userid]) ?? [];
+        $r = $db->row("SELECT (SELECT COUNT(DISTINCT `prREPORTED`) FROM `preports` WHERE `prSTATE` = 'open' AND `prREPORTED` <> ?) AS `report`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `status` = 'waiting' AND `userid` <> ?) AS `ticket`,
+            (SELECT COUNT(*) FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `by` <> ?) AS `ask`, (SELECT COUNT(*) FROM `v4_staff_appeals` WHERE `state` = 'waiting') AS `appeal`, (SELECT COUNT(*) FROM `v4_staff_apps` WHERE `state` = 'waiting') AS `apply`, (SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0) AS `job`, (SELECT COUNT(*) FROM `v4_door_asks` WHERE `state` = 'waiting') AS `door`", [$userid, $userid, $userid]) ?? [];
         $r = array_map('intval', $r);
         $p = staff_can(['manage_punishments', 'credit_user']);
         // counted the way the desk shows them: only what is this person's to answer
         $ours = fn (string $sql, callable $mine): int => count(array_filter($db->all($sql . ' LIMIT 100'), $mine));
         $r['ask'] = $r['ask'] > 0 && $p ? $ours("SELECT * FROM `v4_staff_asks` WHERE `state` = 'waiting'", staff_ask_mine(...)) : 0;
         $r['appeal'] = $r['appeal'] > 0 && staff_can('manage_punishments') ? $ours("SELECT `a`.* FROM `v4_staff_appeals` AS `p` INNER JOIN `v4_staff_acts` AS `a` ON `a`.`id` = `p`.`act` WHERE `p`.`state` = 'waiting'", staff_appeal_mine(...)) : 0;
-        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $r['ask'], 'appeal' => $r['appeal'], 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0];
+        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $r['ask'], 'appeal' => $r['appeal'], 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0, 'door' => staff_can('manage_users') ? $r['door'] : 0];
     })();
 }
 
@@ -703,7 +729,7 @@ function staff_report_do(int $ref, string $do, array $post): string
     $target = $db->row('SELECT `userid`, `username` FROM `users` WHERE `userid` = ?', [$ref]);
     $no = 'Somebody has dealt with that already.';
     $done = $db->attempt(function () use ($db, $ref, $upto, $do, $minutes, $target, $post, &$no): bool {
-        $rows = $db->all('SELECT `prID`, `prREPORTER`, UNIX_TIMESTAMP(`prAT`) AS `at` FROM `preports` WHERE `prREPORTED` = ? AND `prID` <= ? FOR UPDATE', [$ref, $upto]);
+        $rows = $db->all("SELECT `prID`, UNIX_TIMESTAMP(`prAT`) AS `at` FROM `preports` WHERE `prREPORTED` = ? AND `prSTATE` = 'open' AND `prID` <= ? ORDER BY `prID` FOR UPDATE", [$ref, $upto]);
         if (!$rows) {
             return false;
         }
@@ -715,10 +741,7 @@ function staff_report_do(int $ref, string $do, array $post): string
                 return false;
             }
         }
-        $db->exec('DELETE FROM `preports` WHERE `prREPORTED` = ? AND `prID` <= ?', [$ref, $upto]);
-        foreach (array_unique(array_column($rows, 'prREPORTER')) as $who) {
-            event_add((int)$who, 'Staff have read your report about ' . e((string)($target['username'] ?? 'a player')) . '. Thank you for telling us.');
-        }
+        proof_close($ref, $upto, $do === 'dismiss' ? 'closed' : 'acted', $do === 'dismiss' ? 0 : (int)$GLOBALS['mcc_staff_act']);       // kept with the decision (engine/mods/Proof.php)
         staff_log(($do === 'dismiss' ? 'Closed ' : 'Acted on ') . staff_count(count($rows), 'report') . ' about ' . ($target['username'] ?? 'a deleted player') . " [{$ref}]");
         staff_worked('case', "report:{$ref}:{$upto}");
         return true;
@@ -727,7 +750,7 @@ function staff_report_do(int $ref, string $do, array $post): string
     if ($done) {
         staff_unclaim('report', $ref);
     }
-    return $done ? staff_done($do === 'dismiss' ? 'Closed. Whoever reported it has been told it was read.' : ($target['username'] ?? '') . ($do === 'warn' ? ' has been warned.' : ' is muted.') . ' The report is closed.') : staff_error($no);
+    return $done ? staff_done($do === 'dismiss' ? 'Closed. Whoever reported it has been told that nothing was done.' : ($target['username'] ?? '') . ($do === 'warn' ? ' has been warned.' : ' is muted.') . ' The report is closed, and kept with the decision.') : staff_error($no);
 }
 
 /** "8 months", "3 days": how long since a moment. */
@@ -761,14 +784,14 @@ function staff_case_html(array $c, string $page, string $token, int $n = 0, arra
     if (!$other && $c['kind'] === 'report' && count($c['acts']) > 1) {
         $write .= "<label for='{$id}-w'>What you tell them, if you act</label><input type='text' id='{$id}-w' name='reason' maxlength='" . MCC_STAFF_REASON . "' placeholder='Reported by other players' />";
     }
-    $hold = !isset(['job' => 1, 'apply' => 1][$c['kind']]) ? ($other ? "<p class='case-by'>" . ui_icon('lock', 16) . '<span>' . e($names[$c['by']]['username'] ?? 'Somebody') . ' has this one.</span>' . (staff_can('administrator') ? "<button name='do' value='over' class='line'>Take it over</button>" : '') . '</p>'
+    $hold = !isset(['job' => 1, 'apply' => 1, 'door' => 1][$c['kind']]) ? ($other ? "<p class='case-by'>" . ui_icon('lock', 16) . '<span>' . e($names[$c['by']]['username'] ?? 'Somebody') . ' has this one.</span>' . (staff_can('administrator') ? "<button name='do' value='over' class='line'>Take it over</button>" : '') . '</p>'
         : "<p class='case-by'>" . ($c['by'] === 0 ? "<button name='do' value='take' class='line'>I have this one</button>" : "<span>You have this one.</span><button name='do' value='drop' class='line'>Put it back</button>") . '</p>') : '';
     $hidden = "<input type='hidden' name='verf' value='{$token}' /><input type='hidden' name='case' value='{$c['kind']}' /><input type='hidden' name='ref' value='{$c['ref']}' />";
     foreach ($c['hidden'] as $k => $v) {
         $hidden .= "<input type='hidden' name='{$k}' value='" . e((string)$v) . "' />";
     }
     return "<article class='case t" . ($n % 3) . ($other ? ' held' : '') . "' id='{$id}'><i class='case-tab'>" . e($c['tab']) . "</i><div class='case-pic'>" . ($c['face'] > 0 ? art_face_img($c['face'], 98) : ui_icon('gear', 60)) . "</div><form class='case-file' action='{$page}' method='post' data-play>{$hidden}<small>"
-        . ($c['at'] > 0 ? talk_when($c['at']) : 'Some time ago') . ($c['from'] !== '' ? ", {$c['from']}" : '') . "</small><h4>{$c['head']}</h4><p>{$c['text']}</p>" . ($write !== '' ? "<div class='case-write'>{$write}</div>" : '') . "<div class='case-go'>{$act}</div>{$hold}</form>"
+        . ($c['at'] > 0 ? talk_when($c['at']) : 'Some time ago') . ($c['from'] !== '' ? ", {$c['from']}" : '') . "</small><h4>{$c['head']}</h4>" . ($c['text'] !== '' ? "<p>{$c['text']}</p>" : '') . $c['proof'] . ($write !== '' ? "<div class='case-write'>{$write}</div>" : '') . "<div class='case-go'>{$act}</div>{$hold}</form>"
         . ($c['stamp'] !== '' ? "<span class='stamp'>" . e($c['stamp']) . '</span>' : '') . '</article>';
 }
 
@@ -846,7 +869,7 @@ const MCC_CITY_BONUS_HOURS = [1 => '1 hour', 3 => '3 hours', 12 => '12 hours', 2
 const MCC_CITY_BONUSES = ['exp' => ['Double EXP', 'For everybody, everywhere', 'exp_gain', 100], 'crime' => ['Crimes pay half as much again', 'Every crime, in every city', 'crime_pay', 50], 'gym' => ['Gym gains up by half', 'Strength, agility, guard and labour', 'gym_gain', 50], 'job' => ['Jobs pay half as much again', 'Every job', 'job_pay', 50]];
 /** Features that can be shut on their own: name => [words, the pages it covers]. */
 const MCC_CITY_FEATURES = ['casino' => ['The casino', ['casino.php', 'slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'blackout' => ['The Big Blackout', ['blackout.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
-    'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'siege' => ['Nights between gangs', ['siege.php']], 'drafts' => ['The Drafting Room', ['vaults.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']], 'con' => ['The long con', ['con.php']],
+    'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php', 'deal.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'siege' => ['Nights between gangs', ['siege.php']], 'drafts' => ['The Drafting Room', ['vaults.php', 'dare.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']], 'con' => ['The long con', ['con.php']],
     'prowl' => ['Housebreaking', ['prowl.php']], 'convoy' => ['The Night Roads', ['convoy.php']], 'insider' => ['The insider', ['insider.php']], 'tenders' => ['Tenders', ['tenders.php']]];
 
 /** The city's bonuses that have not run out: name => moment they end. */
@@ -906,6 +929,7 @@ function city_levers(): array
     $shut = (string)($set['city_closed'] ?? '') === '1';
     $out[] = ['key' => 'signups', 'name' => 'New sign-ups', 'text' => $door ? 'The door is open' : 'Nobody new can come in', 'on' => $door, 'left' => 0, 'sure' => $door ? 'Close the door to new players?' : '', 'hours' => false, 'top' => true];
     $out[] = ['key' => 'closed', 'name' => 'Maintenance', 'text' => $shut ? 'Only staff can come in' : 'Shuts the game to everybody but staff', 'on' => $shut, 'left' => 0, 'sure' => $shut ? '' : 'Shut the game to everybody but staff?', 'hours' => false, 'top' => true];
+    $out[] = ['key' => 'doormail', 'name' => 'Password links by email', 'text' => door_mail_words(), 'on' => door_mail_on(), 'left' => 0, 'sure' => '', 'hours' => false, 'top' => door_mail_on()];
     $off = city_shut();
     foreach (MCC_CITY_FEATURES as $k => [$name]) {
         $out[] = ['key' => "page:{$k}", 'name' => $name, 'text' => isset($off[$k]) ? 'Closed to players' : 'Open', 'on' => !isset($off[$k]), 'left' => 0, 'sure' => '', 'hours' => false, 'top' => isset($off[$k])];
@@ -945,6 +969,9 @@ function city_lever(string $key, string $want, array $post): string
         $hours = in_int('hours', 1, $post);
         [$done, $said] = blackout_lever($what, $on, isset(MCC_CITY_BONUS_HOURS[$hours]) ? $hours : 1, (int)($GLOBALS['ir']['userid'] ?? 0));
         $done && staff_log('Switchboard: ' . $said);
+        return $done ? staff_done($said) : staff_error($said);
+    } elseif ($kind === 'doormail') {
+        [$done, $said] = door_mail_lever($on);
         return $done ? staff_done($said) : staff_error($said);
     } elseif ($kind === 'signups') {
         $new['city_nosignup'] = $on ? '' : '1';

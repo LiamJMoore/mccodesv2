@@ -24,7 +24,26 @@ if (staff_sent('staff_file', $said)) {
     if (isset($_POST['act'])) {
         $kind = in_choice('act', array_keys(MCC_STAFF_ACTS), '', $_POST);
         $n = in_int('other', 0, $_POST) ?: in_int('amount', 0, $_POST);
-        $why = $kind === '' ? 'Pick something to do.' : staff_do($kind, $f, $n, in_str('reason', 1000, '', $_POST));
+        $upto = in_int('reports', 0, $_POST);                             // the open reports this is for, up to the newest on the page
+        $why = 'Pick something to do.';
+        if ($kind !== '') {
+            $why = staff_alone(function () use ($db, $userid, $f, $id, $kind, $n, $upto): ?string {
+                $why = null;
+                $db->attempt(function () use ($db, $userid, $f, $id, $kind, $n, $upto, &$why): bool {
+                    unset($GLOBALS['mcc_staff_ask']);
+                    $why = staff_do($kind, $f, $n, in_str('reason', 1000, '', $_POST));
+                    if ($upto > 0 && $id !== (int)$userid && in_array($kind, MCC_STAFF_AGAINST, true) && check_access('manage_player_reports')) {
+                        if ($why === null) {
+                            proof_close($id, $upto, 'acted', (int)$GLOBALS['mcc_staff_act']);
+                        } elseif (isset($GLOBALS['mcc_staff_ask'])) {
+                            $db->exec("UPDATE `preports` SET `prASK` = ? WHERE `prREPORTED` = ? AND `prSTATE` = 'open' AND `prID` <= ?", [$GLOBALS['mcc_staff_ask'], $id, $upto]);
+                        }
+                    }
+                    return $why === null || isset($GLOBALS['mcc_staff_ask']);
+                });
+                return $why;
+            });
+        }
         $said = $why === null ? staff_done(match ($kind) {
             'warn' => "{$f['username']} has been warned.", 'money', 'crystals' => "{$f['username']} was given " . staff_amount($kind, $n) . '.',
             default => MCC_STAFF_DID[$kind] . " for " . staff_amount($kind, $n) . '. They have been told why.'
@@ -69,9 +88,11 @@ $token = request_csrf_code('staff_file');
 $touch = staff_may_touch($id) && !($id === (int)$userid && !staff_can('administrator'));
 $ask = fn (string $what, string $words, string $lede): string => "<p>{$lede}</p><form action='staff_player.php?u={$id}&amp;tab={$tab}' method='post' data-play><input type='hidden' name='verf' value='{$token}' /><button name='read' value='{$what}'>{$words}</button></form>";
 
+$open_reports = $id !== (int)$userid && staff_can('manage_player_reports') ? $db->row("SELECT COUNT(*) AS `n`, MAX(`prID`) AS `upto` FROM `preports` WHERE `prREPORTED` = ? AND `prSTATE` = 'open' HAVING COUNT(*) > 0", [$id]) ?? [] : [];
+
 echo staff_file_head($f, $tab) . $said . "<div class='file-body'><section class='file-main'>";
 if ($tab === 'about') {
-    $n = $db->row("SELECT (SELECT COUNT(*) FROM `preports` WHERE `prREPORTED` = ?) AS `reports`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `userid` = ?) AS `tickets`, (SELECT COUNT(*) FROM `v4_staff_acts` WHERE `target` = ? AND `undone` = 0 AND `kind` IN ('warn', 'mute', 'mail', 'forum', 'fed')) AS `acts`", [$id, $id, $id]);
+    $n = $db->row("SELECT (SELECT COUNT(*) FROM `preports` WHERE `prREPORTED` = ? AND `prSTATE` = 'open') AS `reports`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `userid` = ?) AS `tickets`, (SELECT COUNT(*) FROM `v4_staff_acts` WHERE `target` = ? AND `undone` = 0 AND `kind` IN ('warn', 'mute', 'mail', 'forum', 'fed')) AS `acts`", [$id, $id, $id]);
     $facts = ['Punished' => (int)$n['acts'] === 0 ? 'Never' : ((int)$n['acts'] === 1 ? 'Once' : "{$n['acts']} times"), 'Reports waiting' => staff_can('manage_player_reports') ? number_format((int)$n['reports']) : null, 'Tickets' => number_format((int)$n['tickets'])];
     if (staff_can('manage_users')) {
         $facts += ['Cash' => money_formatter((int)$f['money']), 'Bank' => (int)$f['bankmoney'] < 0 ? 'No account' : money_formatter((int)$f['bankmoney']), 'Cyber Bank' => (int)$f['cybermoney'] < 0 ? 'No account' : money_formatter((int)$f['cybermoney']), 'Gold' => number_format((int)$f['crystals']), 'Donator' => (int)$f['donatordays'] > 0 ? staff_count((int)$f['donatordays'], 'day') . ' left' : 'No'];
@@ -91,11 +112,15 @@ if ($tab === 'about') {
 } elseif ($tab === 'record') {
     echo '<h4>Every decision</h4>' . staff_file_record($id, $token);
 } elseif ($tab === 'reports') {
-    $rows = '';
-    foreach ($db->all('SELECT `r`.`prTEXT`, UNIX_TIMESTAMP(`r`.`prAT`) AS `at`, `r`.`prREPORTER`, `u`.`username` FROM `preports` AS `r` LEFT JOIN `users` AS `u` ON `u`.`userid` = `r`.`prREPORTER` WHERE `r`.`prREPORTED` = ? ORDER BY `r`.`prID` DESC LIMIT 60', [$id]) as $r) {
-        $rows .= "<blockquote class='note'><p>" . text_show(typed_back($r['prTEXT'])) . "</p><small><a href='staff_player.php?u={$r['prREPORTER']}'>" . e((string)($r['username'] ?? 'Somebody who has left')) . '</a>, ' . ((int)$r['at'] > 0 ? talk_when((int)$r['at']) : 'some time ago') . '</small></blockquote>';
+    if ($id === (int)$userid) {
+        echo "<h4>Reports about you</h4><p class='quiet'>Somebody else reads those.</p>";
+    } else {
+        $rows = proof_file($id, false);
+        echo '<h4>Reports about them</h4>' . ($rows === '' ? "<p class='quiet'>Nobody has reported them.</p>" : $rows . ($open_reports ? "<p><a class='btn' href='staff_queue.php?kind=report#case-report-{$id}'>Decide</a></p>" : ''));
     }
-    echo '<h4>Waiting reports</h4>' . ($rows === '' ? "<p class='quiet'>Nobody has reported them, or it has been dealt with.</p>" : $rows . "<p><a class='btn' href='staff_queue.php?kind=report#case-report-{$id}'>Decide</a></p>");
+    $sum = proof_sender($id);
+    echo '<h4>Reports they sent</h4>' . ($sum['sent'] === 0 ? "<p class='quiet'>They have never reported anybody.</p>" : '<p>' . staff_count($sum['sent'], 'report') . ": {$sum['acted']} led to something, {$sum['closed']} did not" . ($sum['sent'] > $sum['acted'] + $sum['closed'] ? ', ' . ($sum['sent'] - $sum['acted'] - $sum['closed']) . ' still waiting' : '') . '.</p>' . proof_file($id, true))
+        . "<p class='quiet'>A report is deleted " . MCC_PROOF_DAYS . ' days after it was answered.</p>';
 } elseif ($tab === 'notes') {
     echo '<h4>Notes between staff</h4>' . staff_form("staff_player.php?u={$id}&tab=notes", 'staff_file', staff_field('Add a note', 'note', '', 'textarea', 'Only staff read these. Facts age better than opinions.'), 'Put it in the file', [], '', $token);
     foreach (staff_notes($id) as $x) {
@@ -148,7 +173,7 @@ if (!$touch) {
     echo "<p class='quiet'>" . ($id === (int)$userid ? 'This is you. Somebody else has to.' : 'They stand level with you or higher, so this is not yours to do.') . '</p>';
 } else {
     foreach (array_keys(MCC_STAFF_ACTS) as $kind) {
-        echo in_array($kind, MCC_STAFF_AGAINST, true) && staff_place($id) >= 100 ? '' : staff_file_act($kind, $f, $token);
+        echo in_array($kind, MCC_STAFF_AGAINST, true) && staff_place($id) >= 100 ? '' : staff_file_act($kind, $f, $token, $open_reports);
     }
     echo "<datalist id='why'>" . implode('', array_map(fn (string $r): string => '<option value="' . e($r) . '"></option>', MCC_FILE_REASONS)) . '</datalist>';
     echo staff_can('credit_item') ? "<p class='act-link'><a href='staff_items.php?action=giveitem&amp;XID={$id}'>Give them an item</a></p>" : '';

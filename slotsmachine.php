@@ -40,6 +40,7 @@ $line = $last === null ? null : casino_line($which, $shown);
 if ($spun)
 {
     $paid = (int)$last['paid'];
+    best_try($userid, 'pull', $line === null ? 0 : (int)$m['lines'][$line][0]);      // times the stake, whatever the stake was
     $said = play_outcome(casino_tone($bet, $paid), $line === null ? 'Nothing on the line' : casino_line_name($m['lines'][$line]),
         'You bet ' . money_formatter($bet) . ($line === null ? ' and lost it.' : '. It pays ' . $m['lines'][$line][0] . ' times that: ' . money_formatter($paid) . '.'), ['money' => $paid - $bet]);
 }

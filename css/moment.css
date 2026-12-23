@@ -1,0 +1,54 @@
+@charset "ISO-8859-1";
+/* What has just been won (engine/mods/Moments.php), and what is cut out of the paper (engine/mods/Cuttings.php). */
+/* a line in the result */
+.mo-lines{clear:both;display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #4A4A52}
+.page .mo-line{display:flex;align-items:center;gap:10px;max-width:none;margin:0;font-size:16.5px;line-height:1.35;text-align:left}
+.mo-line svg{flex:none}.mo-line>.ic{width:34px;color:var(--acc)}.mo-line a{color:inherit!important;text-decoration:underline;text-underline-offset:3px}
+.mo-small{margin:0 0 18px;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2);text-align:left}.mo-small .mo-lines{margin:0;padding:0;border:0}
+/* under a box of a fixed size: the stage of a crime, the room of a gym */
+.stage+link+.moment{margin-top:14px}.moment .mo-line+.mo-line{margin-top:8px}
+/* medals: pinned on the breast of a dark coat */
+.mo-medal{grid-column:1/-1;display:grid;grid-template-columns:270px minmax(0,1fr);gap:0 28px;margin:0 0 22px;overflow:hidden;border:1px solid #7E6126;border-radius:var(--r2);background:#1C1710;text-align:left}
+.mo-coat{position:relative;display:flex;flex-wrap:wrap;place-content:center;align-items:center;gap:8px 14px;min-height:196px;padding:18px;background:#23262E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' stroke='%23303440' stroke-width='1.500'%3E%3Cpath d='M-2 8L8-2M4 14L14 4'/%3E%3C/svg%3E")}
+.mo-coat::before{content:"";position:absolute;inset:0;background:#181A20;clip-path:polygon(0 0,30px 0,64px 62%,20px 100%,0 100%)}
+.mo-coat.n1,.mo-coat.n2{padding-left:52px}.mo-coat.n3,.mo-coat.n4{padding:14px 34px 14px 80px}
+.mo-pin{position:relative;display:block}.mo-pin svg{display:block}
+.mo-say{align-self:center;padding:20px 24px 20px 0}.page .mo-say p{max-width:60ch;margin:0 0 10px}
+.page .mo-say .mo-over{margin:0 0 4px;color:var(--acc);font-weight:600}.page .mo-say h4{margin:0 0 8px;font-size:clamp(29px,4vw,40px);line-height:1}
+.mo-names{list-style:none;margin:0 0 10px;padding:0}.mo-names li{padding:5px 0;border-bottom:1px solid #3B3223;line-height:1.35}.mo-names b{margin-right:6px}.mo-names span{color:var(--mute)}
+.page .mo-prize b{color:#8FE0B5}
+.page .mo-say .mo-do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin:14px 0 0}.mo-do a{display:inline-flex;align-items:center;min-height:44px}
+@media (prefers-reduced-motion:no-preference){
+  .mo-pin{animation:mo-pin .34s calc(.45s + var(--i)*.16s) cubic-bezier(.3,.9,.4,1.1) backwards}
+  .mo-front .cut{animation:mo-cut .5s .1s cubic-bezier(.2,.8,.3,1) backwards}
+}
+@keyframes mo-pin{from{transform:translateY(-26px) rotate(-9deg) scale(1.18);opacity:0}}
+@keyframes mo-cut{from{transform:translateY(-18px) rotate(1.5deg);opacity:0}}
+.spun .moment{animation:mo-late .01s 2.7s both}@keyframes mo-late{from{visibility:hidden}}
+.playing~.mo-medal,.playing~.mo-medal *{visibility:hidden;animation:none}
+/* a piece cut out of the paper: the scissors did not go straight */
+.cut{padding:18px 20px 22px;background:#EDE6D3;color:#1B1812;clip-path:polygon(0 5px,34% 0,71% 4px,100% 1px,99.300% 38%,100% 71%,99.500% 100%,58% calc(100% - 4px),22% 100%,.5% calc(100% - 3px),0 60%,.7% 31%);font:16.5px/1.5 Georgia,"Iowan Old Style","Times New Roman",serif;text-align:left}
+.page .cut p{max-width:none;margin:0;color:inherit;line-height:inherit}.page .cut b,.page .cut i,.cut .sn{color:inherit!important}
+.page .cut .cut-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid #1B1812;font-size:14.5px}
+.page .cut h4{margin:0 0 10px;color:#1B1812;font:900 30px/1 var(--disp);text-wrap:balance}
+.cut a:link,.cut a:visited{color:#1B1812!important;text-decoration:underline;text-decoration-color:#8D8269;text-underline-offset:3px}.cut h4 a:link,.cut h4 a:visited{text-decoration:none}.cut h4 a:hover{text-decoration:underline}
+.cut a:focus-visible,.cut button:focus-visible{outline:3px solid #7E2A20;outline-offset:2px}
+.cut figure{margin:0 0 12px}.cut figure svg{display:block;width:100%;height:auto;border:1px solid #1B1812}
+.mo-front{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 30px;margin:0 0 24px;padding:22px 0 22px 22px;border:1px solid var(--line2);border-radius:var(--r2);background:#2B2420;text-align:left}
+.mo-front .cut{rotate:-.8deg}.mo-front figure svg{max-height:180px}
+.cut-pinned{max-width:640px;margin:24px 0}
+.np-cuts{padding-top:20px}.np-cuts>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start;gap:22px;margin:18px 0}
+.np-cuts .cut{background:#F8F3E6}.np-cuts .cut.gone{color:#665E4C;font-style:italic}
+.page .paper .cut h4{font-size:25px}.page .cut form{margin:12px 0 0}.page .paper .cut button{min-height:44px;padding:8px 14px;border:1px solid #1B1812;border-radius:2px;background:none;color:#1B1812!important;font:600 15px/1.2 var(--body,Barlow,sans-serif)}.page .paper .cut button:hover{background:#1B1812;color:#F8F3E6!important}
+.page .cut .cut-on{margin-top:12px;color:#7E2A20;font:600 15px/1.3 var(--body,Barlow,sans-serif)}
+/* the night desk rings */
+.press{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 20px;margin:0 0 22px;padding:20px 22px;border:1px solid #7E6126;border-radius:var(--r2);background:#1C1710;text-align:left}
+.press.done{border-color:var(--line2);background:var(--card2)}.press>svg,.press>img{border-radius:var(--r2)}
+.page .press h4{margin:0 0 6px;font-size:27px}.page .press p{max-width:66ch;margin:0 0 10px}.page .press .press-ask{font-size:18.5px;color:var(--ink)}.page .press .press-foot{margin:12px 0 0;color:var(--mute);font-size:14.5px}
+.press fieldset{display:grid;gap:8px;margin:0;padding:0;border:0}.press legend{margin-bottom:8px;padding:0;font-weight:600}
+.page .press button{display:grid;grid-template-columns:112px minmax(0,1fr);gap:2px 14px;align-items:baseline;width:100%;min-height:52px;margin:0;padding:12px 16px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card);color:var(--ink)!important;text-align:left;font:400 16.5px/1.4 var(--body)}
+.page .press button:hover{border-color:var(--acc)}.press button small{color:var(--acc);font-weight:600;font-size:15px}
+@media (max-width:720px){
+  .mo-medal,.mo-front{grid-template-columns:minmax(0,1fr)}.mo-coat{min-height:150px}.mo-say{padding:16px}.mo-front{gap:0;padding:14px}.mo-front .mo-say{padding:16px 2px 2px}
+  .press{grid-template-columns:minmax(0,1fr);padding:16px 14px}.press>svg,.press>img{width:56px;height:56px;margin-bottom:10px}.page .press button{grid-template-columns:minmax(0,1fr)}
+}

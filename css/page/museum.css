@@ -25,6 +25,25 @@
 .answers{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:190px}.answers form{margin:0}.answers small{color:var(--mute)}
 .bid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end}
 .bid label{display:grid;gap:4px;color:var(--mute);font-size:13.5px}.bid input,.bid select{width:100%;min-height:42px;color:var(--ink)}
+.case{scroll-margin-top:70px}
+.lead-to{display:flex;gap:10px;align-items:center;max-width:none!important;margin:0;padding:10px 18px;border-top:1px solid var(--line);font-size:15px;line-height:1.45}.lead-to>svg{flex:none}.lead-to .ic{color:var(--acc3)}
+.lead-to strong{font-weight:700;color:var(--acc3)}.board-has{background:#221F18}
+.lent{padding:10px 18px;border-top:1px solid var(--line);font-size:14px}.case .lent ul{display:block;margin:4px 0 0;padding:0}.case .lent li{display:block;padding:0;text-align:left;color:var(--mute);line-height:1.55}
+.asks{display:flex;gap:14px;align-items:center;padding:10px 18px;border-top:1px solid var(--line);background:#221F18}.asks p{flex:1;max-width:none;margin:0}.asks form{margin:0}.asks small{color:var(--mute)}
+.visiting{display:flex;gap:20px;align-items:center;margin:0 0 22px;padding:0 0 18px;border-bottom:1px solid var(--line)}.visiting svg{flex:none;width:120px}.page .visiting h4{margin:0 0 4px;font-size:24px}.visiting p{margin:0;max-width:64ch}
+.walked{display:flex;flex-wrap:wrap;gap:8px}
+/* the swap board is a cork board: each offer is a card pinned to it */
+.cork{margin:0 0 20px;padding:16px 18px 18px;border-radius:var(--r);background:#4F3C26;box-shadow:inset 0 0 0 8px #33261A;scroll-margin-top:70px}
+.cork header{padding:6px 6px 12px}.page .cork h4{margin:0;font-size:28px}.cork header p{margin:2px 0 0;color:#E6D9BD}.cork header a{color:#F2CF6B!important}
+.cork .empty{margin:0;padding:14px 6px 10px;color:#E6D9BD}
+.pins{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px 14px;margin:0;padding:6px}
+.pin{position:relative;display:flex;flex-direction:column;gap:10px;padding:20px 14px 12px;border-radius:3px;background:#1D1D21}
+.pin::before{content:"";position:absolute;left:50%;top:-6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#A3ACB2;box-shadow:0 3px 0 #1a120a}.pin.need::before{background:var(--acc)}
+.pin .halves{justify-content:space-between;gap:6px}.pin .by{margin:0;color:var(--mute);font-size:13.5px}
+.pin .answers{min-width:0;margin-top:auto;justify-content:flex-start}.pin .answers form{flex:none}.pin .answers button{min-width:96px;min-height:44px}
+.up{list-style:none;margin:14px 0 0;padding:0}.up li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.up p{flex:1;max-width:none;margin:0}.up small{display:block;color:var(--mute)}.up form{margin:0}
+.bid.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.page h3.desk{margin:34px 0 6px;padding-top:22px;border-top:1px solid var(--line);font-size:28px;scroll-margin-top:60px}
 @media (max-width:1100px){.bid{grid-template-columns:repeat(2,minmax(0,1fr))}.bid button{grid-column:1/-1}}
 @media (max-width:700px){
   .case header{flex-direction:column;align-items:flex-start;padding:14px}.prize{text-align:left}
@@ -34,9 +53,12 @@
   .case li:not(.gap) .plinth{grid-row:1/9;width:84px;height:100%;min-height:80px;margin:0;padding:4px 0;border:0;border-radius:0!important;place-items:center}
   .plinth .relic-pic{width:60px;height:60px}
   .case .gap{order:1;padding:0 3px 10px}.gap .plinth{width:calc(100% + 6px);height:70px;margin-bottom:6px;padding:0;place-items:end center;border-radius:0!important}
-  .case .gap b{font-size:10.5px;line-height:1.2;overflow-wrap:break-word}.gap .grade{font-size:11px}.case .gap small{display:none}
+  .case .gap b{font-size:10.5px;line-height:1.2;overflow-wrap:break-word}.gap .grade{font-size:11px}.case .gap small{font-size:10.5px;line-height:1.2}
   .case li:not(.gap)>b{padding-top:9px}.case li:not(.gap)>*:last-child{margin-bottom:11px}.case li:not(.gap)>.plinth{margin:0}
   .case li form{max-width:190px}
   .swap{grid-template-columns:1fr}.halves{justify-content:space-between}.answers{justify-content:stretch}.answers form,.answers button{flex:1;width:100%}
-  .bid{grid-template-columns:1fr}
+  .bid,.bid.two{grid-template-columns:1fr}
+  .lead-to,.lent,.asks{padding:11px 14px}.asks{flex-wrap:wrap}.asks form,.asks button{width:100%}.asks p{min-width:60%}
+  .case .lent li:not(.gap){display:block;padding:0;border:0;text-align:left}.visiting svg{width:84px}.visiting{align-items:flex-start;gap:14px}
+  .cork{margin:0 -6px 20px;padding:12px}.pins{grid-template-columns:minmax(0,1fr)}.pin .answers{flex-wrap:wrap}.pin .answers form{flex:1 0 100%}
 }

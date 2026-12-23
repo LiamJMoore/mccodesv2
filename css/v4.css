@@ -51,7 +51,6 @@ a:link,a:visited,a:active{color:var(--acc3)}
 .wallet b,.wallet div:first-child b,.wallet div:last-child b{font:900 23px/1.1 var(--disp);color:var(--ink);font-variant-numeric:tabular-nums}
 .meter i{height:6px;border-radius:3px;background:#2A2A2E;box-shadow:none}
 .meter i::after{border-radius:3px;background:var(--c);box-shadow:none}
-.meter i::before{display:none}
 .m-energy{--c:var(--c-energy)}.m-will{--c:var(--c-will)}.m-brave{--c:var(--c-brave)}.m-exp{--c:var(--c-exp)}.m-hp{--c:var(--c-hp)}
 .side-nav b,.nav-group>b{font:600 12.5px var(--body);letter-spacing:0;text-transform:none;color:var(--mute)}
 .nav-a,.side-nav a{padding:7px 10px;border-radius:var(--r2)}
@@ -203,6 +202,7 @@ body.auth.mc26{background-color:#0B0B0D}
   .tabbar a.on .ic{filter:none}
   .tabbar a,.tabbar label{font:600 11.5px var(--body)}
   .side-nav .nav-a{background:var(--card2)}
+  .nav-fold .nav-a{flex-wrap:wrap;gap:4px 11px}.nav-fold .nav-a span{flex:1 0 65%}.nav-fold .nav-badge{margin-left:29px}
   .side-nav .find{display:flex;margin:0 0 6px}
   input,select,textarea{font-size:16px!important}        /* smaller, and an iPhone zooms the page on focus */
 }

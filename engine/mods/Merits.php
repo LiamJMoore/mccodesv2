@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Merits. Every achievement unlocked is worth one merit. Merits are spent on small permanent upgrades.
+ * Merits. An achievement unlocked is worth one merit, but for those marked 'merit' => false. Merits are spent on small permanent upgrades.
  *
- * Nothing is kept as a balance: merits earned is the number of achievements a player holds, merits spent is worked
+ * Nothing is kept as a balance: merits earned is the number of such achievements a player holds, merits spent is worked
  * out from the upgrades they have, so the two can never drift apart. Level n of an upgrade costs n merits.
  */
 const MCC_MERIT_MAX_LEVEL = 5;
@@ -41,7 +41,7 @@ function merit_spent(array $levels): int
 
 function merit_earned(int $userid): int
 {
-    return count(array_intersect_key(achievements_earned($userid), MCC_ACHIEVEMENTS));
+    return count(array_filter(array_keys(achievements_earned($userid)), 'achievement_merit'));
 }
 
 /** Raise an upgrade by one level. Null when done, or a string saying why not. */

@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  * Balance: a whole line comes to between a quarter and a half of the caps in engine/Bonus.php, which leaves room for
  * mastery and events on top. A line costs 19 points, so level 19 completes one and level 57 the lot: until then
- * choosing one thing means not having another.
+ * choosing one thing means not having another. What stands at the end of a line, and what points buy after that, is in Ability.php.
  */
 const MCC_SKILL_RESET_STEP = 10;           // crystals: the first reset is free, then 10, 20, 30...
 const MCC_SKILL_RESET_CAP = 50;            // ...and never more than this
@@ -125,7 +125,7 @@ function skill_buy(int $userid, string $key): ?string
         // seeing the ranks the last one bought
         $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $ranks = skill_ranks($userid);
-        $why = skill_blocked($key, $ranks, $level - array_sum($ranks));
+        $why = skill_blocked($key, $ranks, $level - skill_spent(ability_rows($userid)));
         if ($why !== null) {
             return false;
         }

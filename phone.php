@@ -8,7 +8,9 @@ global $db, $ir, $userid, $h;
 require_once('globals.php');
 $id = (int)$userid;
 $said = '';
-if (isset($_POST['do'])) {
+if (($_GET['do'] ?? '') === 'press' && isset($_POST['say'])) {
+    $said = verify_csrf_code('press', in_str('verf', 64, '', $_POST)) ? press_answer($id, in_str('day', 10, '', $_POST), in_str('say', 5, '', $_POST)) : play_expired();
+} elseif (isset($_POST['do'])) {
     if (!verify_csrf_code('phone', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } else {
@@ -51,6 +53,8 @@ phone_tend($id);
 $book = phone_book();
 $mine = phone_contacts($id);
 $unread = phone_unread($id);
+$press = press_line($id, isset($unread['press']), isset($unread['paper']));      // the night desk of the paper (engine/mods/Cuttings.php)
+unset($unread['press'], $unread['paper']);
 $jobs = phone_jobs($id);
 $by = [];
 foreach ($jobs as $j) {
@@ -68,7 +72,7 @@ if ($picked) {
 $total = array_sum($unread);
 $token = request_csrf_code('phone');
 
-echo "<h3>Phone</h3>{$said}<div class='exchange" . ($picked ? ' talking' : '') . "'>";
+echo "<h3>Phone</h3>{$said}{$press}<div class='exchange" . ($picked ? ' talking' : '') . "'>";
 echo "<section class='people'><div class='table-top'>" . phone_drawing($total > 0) . '<p>' . ($total === 0 ? 'Quiet.' : ($total === 1 ? 'One message.' : "{$total} messages.")) . "</p></div><ul>";
 $order = array_keys($mine);
 usort($order, fn (string $a, string $b): int => [$unread[$b] ?? 0, count($by[$b] ?? [])] <=> [$unread[$a] ?? 0, count($by[$a] ?? [])]);

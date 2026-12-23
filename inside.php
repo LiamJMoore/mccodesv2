@@ -3,6 +3,7 @@ declare(strict_types=1);
 /**
  * LMCodes: Inside. What there is to do in jail, and the record of a player's time there (engine/mods/Inside.php). The wing, its people,
  * the cell, the trade and what prisoners do together are in engine/mods/Yard*.php; ?t=gate&u=<player> is the hatch for people outside.
+ * The first arrest of all, and the plain page for a first or a short stay, are in engine/mods/Arrest.php: ?t=wing is the wing with its tabs.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
@@ -12,9 +13,15 @@ if ((int)$ir['jail'] > 0) {
 $said = '';
 $tab = in_str('t', 6);
 $to = in_int('u');
+$freed = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($tab === 'gate') {
         $said = !verify_csrf_code('gate', in_str('verf', 64, '', $_POST)) ? play_expired() : (in_str('do', 12, '', $_POST) === 'mind' ? yard_mind($ir, $to) : yard_send($ir, $to, in_str('kind', 8, '', $_POST), in_str('note', 8, '', $_POST)));
+    } elseif (isset($_POST['guide'])) {
+        $said = guide_act($ir);                                   // the list of the first hour, which comes in here with them
+    } elseif (in_str('do', 12, '', $_POST) === 'first') {
+        $said = verify_csrf_code('inside', in_str('verf', 64, '', $_POST)) ? arrest_answer($userid, in_int('way', -1, $_POST)) : play_expired();
+        $freed = str_contains($said, "data-outcome='win'");
     } else {
         $said = verify_csrf_code('inside', in_str('verf', 64, '', $_POST))
             ? yard_post($userid) ?? inside_do($userid, in_int('turn', 0, $_POST), in_str('do', 12, '', $_POST), in_str('pick', 12, '', $_POST), in_int('n', 0, $_POST))
@@ -24,6 +31,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 yard_settle($userid);
 [$p, $y] = yard_look($userid);
 $in = (int)$p['jail'] > 0;
+$ir['jail'] = (int)$p['jail'];
+$said .= $in && !$freed ? ability_card($userid, $ir, null, 'jail.php') : '';           // somebody known for talking may still talk their way out (Ability.php)
+if ($freed) {
+    echo "<div class='inside'><h3>Inside</h3>{$said}" . arrest_after_html($ir) . '</div>';
+    $h->endpage();
+    exit;
+}
+// a first stay, a very short one, or somebody still at the start: one plain page, and the wing with its six tabs a link away
+$short = $in && ($tab === 'now' || $tab === '' && ((int)$p['sentences'] <= 1 || (int)$p['jail'] <= MCC_HELD_SHORT || (int)$ir['level'] <= MCC_GUIDE_BEGIN));
+$first = in_array($tab, ['', 'now'], true) && (int)$p['sentences'] <= 1 ? arrest_of($userid, (int)$p['jail']) : null;
+$guide = $in ? guide_held($ir, 'inside.php') : '';
+if ($first !== null) {
+    echo "<div class='inside'><h3>Inside</h3><p class='lede'>" . ($in ? 'A cell for two, on the second landing. You have never been here before.' : 'You were in and out before anybody had finished a sentence.') . "</p>{$said}" . arrest_html($p) . ($in ? $guide . held_places_html($ir, 'Also open from in here', 'inside.php', $guide) . held_more(false) : '') . '</div>';
+    $h->endpage();
+    exit;
+}
+if ($short) {
+    echo "<div class='inside'><h3>Inside</h3>{$said}" . held_short_html($p, $y, $ir) . $guide . held_places_html($ir, 'Also open from in here', 'inside.php', $guide) . held_more(true) . '</div>';
+    $h->endpage();
+    exit;
+}
 if ($in && !isset(MCC_YARD_TABS[$tab])) {
     $tab = 'wing';
 }
@@ -32,7 +60,7 @@ $form = fn (string $do, string $inner, array $hidden = [], string $class = ''): 
 $nerve = fn (int $n): string => "<span class='cost'>{$n} nerve</span>";
 $off = fn (int $need, int $smokes = 0): string => (int)$p['nerve'] < $need || (int)$p['smokes'] < $smokes ? ' disabled' : '';
 
-echo "<div class='inside'><h3>Inside</h3><p class='lede'>" . ($in ? 'A small room, a long night, and people who know people.' : 'You are out. Keep it that way: the yard is closed to you until you are back in it.') . '</p>';
+echo "<div class='inside'><h3>Inside</h3><p class='lede'>" . ($in ? held_waits($p, $y) : 'You are out. Keep it that way: the yard is closed to you until you are back in it.') . '</p>';
 if ($in) {
     echo "<nav class='tabs' aria-label='Inside'>";
     foreach (MCC_YARD_TABS as $k => $name) {
@@ -59,7 +87,7 @@ if ($in) {
         echo "<p class='quiet'>Your nerve is gone. It comes back with another sentence, but not within half an hour of the last time. Better not to need it.</p>";
     }
     if ($tab !== 'wall') {
-        echo match ($tab) { 'people' => yard_people_html($p, $y), 'cell' => yard_cell_html($p, $y, true), 'trade' => yard_trade_html($p, $y), 'with' => yard_with_html($p, $y), default => yard_wing_html($p, $y) } . '</div>';
+        echo match ($tab) { 'people' => yard_people_html($p, $y), 'cell' => yard_cell_html($p, $y, true), 'trade' => yard_trade_html($p, $y), 'with' => yard_with_html($p, $y), default => yard_wing_html($p, $y) . held_more(false) } . '</div>';
         $h->endpage();
         exit;
     }

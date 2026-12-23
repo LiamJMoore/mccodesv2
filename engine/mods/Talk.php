@@ -173,16 +173,17 @@ function talk_empty(string $icon, string $title, string $html): string
 
 /**
  * Pass something a player wrote to staff: it joins the player reports staff already read. $kind and $ref name the thing
- * reported, so one player reports it once. False if they already had. $text is plain (staff's page escapes it).
+ * reported, so one player reports it once. False if they already had. $text is plain (staff's page escapes it); $around is from
+ * proof_around(), for a line that means little without those beside it.
  */
-function talk_report(string $kind, int $ref, int $by, int $about, string $text): bool
+function talk_report(string $kind, int $ref, int $by, int $about, string $text, ?string $around = null): bool
 {
     global $db;
-    return $db->attempt(function () use ($db, $kind, $ref, $by, $about, $text) {
+    return $db->attempt(function () use ($db, $kind, $ref, $by, $about, $text, $around) {
         if ($db->exec('INSERT IGNORE INTO `v4_talk_reports` (`kind`, `ref`, `userid`, `at`) VALUES (?, ?, ?, ?)', [$kind, $ref, $by, time()]) !== 1) {
             return false;
         }
-        $db->insert('preports', ['prREPORTER' => $by, 'prREPORTED' => $about, 'prTEXT' => $text]);
+        $db->insert('preports', ['prREPORTER' => $by, 'prREPORTED' => $about, 'prTEXT' => $text, 'prKIND' => $kind, 'prAROUND' => $around]);
         return true;
     });
 }
@@ -192,6 +193,19 @@ function talk_ignores(int $userid, int $who): bool
 {
     global $db;
     return $db->value('SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = ? LIMIT 1', [$userid, $who]) !== null;
+}
+
+/** What somebody hears when the one they aim something at has blocked them. It is true, and it does not say why. */
+const MCC_NOT_TAKING = 'They are not taking this. Nothing has left your hands.';
+
+/**
+ * The one rule for everything a player can aim at another: a letter, money, a thing, a proposal, a challenge. Null when it may go, or
+ * what to tell whoever tried. Ask it inside the transaction, once the rows of both are locked, and a block made at the same moment counts.
+ * It is never asked by an attack, a bounty or a war: a black list is no armour. What a room full of people reads is hidden, not refused.
+ */
+function talk_blocks(int $from, int $to): ?string
+{
+    return talk_ignores($to, $from) ? MCC_NOT_TAKING : null;
 }
 
 /**

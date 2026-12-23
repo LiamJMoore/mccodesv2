@@ -243,20 +243,6 @@ function yg_op_past(int $gang): string
     return "<h4>Done before</h4><ul class='yg-log'>" . implode('', array_map(fn (array $r): string => "<li><span>{$r[1]}</span><small>" . yg_when($r[0]) . '</small></li>', array_slice($rows, 0, 12))) . '</ul>';
 }
 
-/** A line about what is on, for the front room. */
-function yg_op_line(array $g): string
-{
-    if ((int)$g['gangCRIME'] > 0 && $g['ocNAME'] !== null) {
-        return yg_planning($g);
-    }
-    global $db;
-    $op = $db->row('SELECT `o`.`name`, `o`.`state`, `o`.`at`, (SELECT COUNT(*) FROM `v4_op_crew` AS `c` WHERE `c`.`op` = `o`.`id`) AS `n` FROM `v4_gang_ops` AS `o` WHERE `o`.`gang` = ? AND `o`.`live` = 1', [(int)$g['gangID']]);
-    if ($op === null) {
-        return "<p class='quiet'>Nothing planned. <a href='yourgang.php?action=crimes'>Look at the plans</a></p>";
-    }
-    return "<p><a href='yourgang.php?action=crimes'>" . e($op['name']) . '</a><br />' . ['crew' => yg_plural((int)$op['n'], 'place', 'places') . ' taken. They close in ', 'prep' => 'Getting ready. It happens in ', 'night' => 'Happening now. The crew decides in '][$op['state']] . gang_clock((int)$op['at']) . '</p>';
-}
-
 /* ---- loans ---- */
 
 function yg_debt_terms(int $days, int $rate, int $late): string
@@ -390,6 +376,7 @@ function yg_vault_book(array $y): void
             'op' => 'An operation' . ($who !== '' ? ", {$who}" : ''),
             'hire' => 'Hired hands',
             'take' => 'The take from an operation',
+            'prize' => 'The prize from a contest',
             default => ucfirst(e(MCC_VAULT_KINDS[$l['kind']] ?? 'something else')),
         };
         [$m, $c] = [(int)$l['money'], (int)$l['crystals']];

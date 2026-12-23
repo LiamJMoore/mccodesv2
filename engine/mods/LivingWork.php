@@ -122,7 +122,7 @@ function living_work(int $userid, string $f): string
             $who = [$f => MCC_LIVING_JOB['own'], $job['foe'] => MCC_LIVING_JOB['foe']];
         } else {
             [$where, $min] = $job['risk'];
-            $min = max(1, (int)bonus_apply($min, $userid, $where === 'jail' ? 'jail_time' : 'hospital_time'));
+            $min = $where === 'jail' ? arrest_minutes($min, $userid) : max(1, (int)bonus_apply($min, $userid, 'hospital_time'));
             $db->exec($where === 'jail' ? 'UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?' : 'UPDATE `users` SET `hospital` = ?, `hospreason` = ? WHERE `userid` = ?', [$min, 'Work for ' . MCC_POWERS[$f]['name'], $userid]);
             $gains[$where === 'jail' ? 'jail' : 'hospital'] = $min;
             $who = [$f => MCC_LIVING_JOB['fail'], $job['foe'] => MCC_LIVING_JOB['foe'] / 2];

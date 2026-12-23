@@ -29,3 +29,30 @@
   .db-state h4{margin:0 0 4px;font-size:24px}.db-state dl{margin:0 0 18px}.db-state dl>div{grid-template-columns:auto minmax(0,1fr);padding:5px 0}.db-state dd{text-align:right}.db-state small{display:inline}.db-state small::before{content:" \B7  "}
   .db-charts{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.dash-chart figcaption b{font-size:19px}
 }
+/* where new players stop: a flight of stairs, each as long as the share of them who got that far, with whoever stopped standing on it */
+.nc{margin:8px 0 34px;padding-top:4px;border-top:1px solid var(--line);scroll-margin-top:90px}
+.nc-by{display:flex;flex-wrap:wrap;gap:4px 22px}.nc-by a{display:inline-flex;align-items:center;min-height:44px;color:var(--mute)!important;font-weight:600;border-bottom:3px solid transparent}.nc-by a:hover{color:var(--ink)!important}.nc-by [aria-current]{color:var(--ink)!important;border-color:var(--acc)}
+.nc-say{max-width:64ch;margin:14px 0 18px;font-size:18px;line-height:1.45}
+.nc-stairs{margin:0;padding:0;list-style:none}
+.nc-stairs li{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:0 22px;align-items:end;padding-top:9px}
+.nc-what{grid-row:1/3;display:flex;gap:11px;align-items:flex-end;line-height:1.25;font-weight:600}.nc-what .ic{flex:none;color:var(--mute)}
+.nc-stop{display:flex;align-items:flex-end;gap:10px;min-height:27px;padding-left:8px;color:var(--ink);font-size:14.5px;line-height:1}.nc-stop svg{flex:none;fill:var(--bad);color:var(--bad)}.nc-stop span,.nc-stop small{padding-bottom:5px}.nc-stop small{color:var(--mute);font-size:13.5px}.nc-stop.none{color:var(--mute)}
+.nc-tread{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:12px;align-items:center}.nc-tread i{display:block;width:max(3px,var(--v));height:16px;background:var(--acc);border-bottom:5px solid #6E5418;box-sizing:border-box}.nc-tread span{white-space:nowrap;font-variant-numeric:tabular-nums}.nc-tread b{font:900 23px/1 var(--disp)}.nc-tread small{color:var(--mute);font-size:14px}
+.page .nc-key{margin:10px 0 0;font-size:14px}
+.nc-weeks{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:0 34px;margin-top:22px}
+.nc-t{width:100%;border-collapse:separate;border-spacing:2px;font-variant-numeric:tabular-nums;table-layout:fixed}
+.page .nc-t th,.page .nc-t td{padding:4px 2px;border:0;background:none;text-align:center;font-weight:400;font-size:13.5px;color:var(--mute);text-transform:none;letter-spacing:0;white-space:nowrap;vertical-align:middle}
+.page .nc-t thead th{vertical-align:bottom;line-height:1.2;white-space:normal}.nc-t thead .ic{display:block;margin:0 auto 3px;color:var(--mute)}
+.page .nc-t th:first-child{width:66px;text-align:left}.page .nc-t .nc-n{width:38px}
+.nc-t tbody th a{display:flex;align-items:center;min-height:44px;color:var(--ink)!important;font-weight:600}.nc-t tbody [aria-current]{color:var(--acc3)!important;text-decoration:underline;text-underline-offset:4px}
+.page .nc-t td[style]{background:color-mix(in srgb,var(--acc) var(--h),var(--card2))!important;color:var(--ink)}
+.nc-t td b{display:block;color:var(--ink);font-weight:600;font-size:16px;line-height:1.15}.nc-t td small{font-size:12.5px;color:inherit}
+.nc-two{margin:0 0 14px}.nc-two>div{display:grid;grid-template-columns:minmax(0,1.3fr) .6fr 1fr 1fr;gap:4px 18px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}.nc-two dt{font-weight:600}.nc-two dd{margin:0;font-variant-numeric:tabular-nums}.nc-two dd>span{display:block;color:var(--mute);font-size:13.5px}.nc-two dd b{font:900 21px/1.1 var(--disp)}.nc-two small,.nc-two i{color:var(--mute);font-style:normal}
+.nc-how summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--acc3);font-weight:600}.nc-how p{max-width:74ch}
+.nc-out{margin:0 0 14px;padding:0;list-style:none}.nc-out li{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:430px;min-height:48px;border-top:1px solid var(--line)}
+@media (max-width:900px){.nc-weeks{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .nc-stairs li{grid-template-columns:minmax(0,1fr);padding-top:16px}.nc-what{grid-row:auto}.nc-stop{padding-left:2px;margin-top:6px}.nc-tread{grid-template-columns:minmax(0,1fr) 76px;gap:8px}
+  .page .nc-t:not(.nc-back) thead th span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.page .nc-t th:first-child{width:50px}.page .nc-t .nc-n{width:26px}.nc-t:not(.nc-back) td small{font-size:11px}.nc-t:not(.nc-back) td b{font-size:15px}
+  .nc-two>div{grid-template-columns:.6fr 1fr 1fr}.nc-two dt{grid-column:1/-1}
+}

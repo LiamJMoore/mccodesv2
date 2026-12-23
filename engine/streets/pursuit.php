@@ -3,7 +3,7 @@
 return <<<'TXT'
 # u_bridge | They have gone for the bridge | mode=car set=bridge
 A taxi, their hat in the back window, and the bridge bell already ringing.
-> Stay on their bumper | agility 60 | 2 -2
+> Stay on their bumper | agility 60 | 2 -2 | car:speed
 + You go over the join together, near enough to read the licence plate. It is a rude one.
 - The barrier drops between you like a full stop.
 > Take the lower road and meet them | IQ 63 | 2 -1
@@ -15,7 +15,7 @@ A taxi, their hat in the back window, and the bridge bell already ringing.
 
 # u_market | Straight through the stalls | mode=car set=market
 Their car goes into the market at one end, and there is a noise like a kitchen falling downstairs.
-> Follow the damage | agility 62 | 2 -2
+> Follow the damage | agility 62 | 2 -2 | car:corner
 + They have cleared a lovely road for you. There are only the oranges.
 - Oranges, it turns out, are a kind of ice.
 > Go round by the fish end | IQ 66 | 2 -1
@@ -27,7 +27,7 @@ Their car goes into the market at one end, and there is a noise like a kitchen f
 
 # u_level | The level crossing | mode=car set=rail
 The lights are red, the gates are moving, and they have decided that it does not apply to them.
-> It does not apply to you either | guard 56 | 3 -2
+> It does not apply to you either | guard 56 | 3 -2 | car:pull
 + You leave some paint on the gate. You leave rather more of your nerve.
 - You stop. Seventy-one wagons go past. You count them. You have the time.
 > Get out and go over the footbridge | agility 64 | 2 -1 | foot
@@ -39,22 +39,22 @@ The lights are red, the gates are moving, and they have decided that it does not
 
 # u_tram | On the wrong side of a tram | mode=car set=tram
 They have put a tram between you and them. You can see their feet, more or less, under it.
-> Pass it on the inside | agility 58 | 2 -2
+> Pass it on the inside | agility 58 | 2 -2 | car:pull
 + There is a lamp post, and there is you, and there is room for both of you.
 - There is a lamp post.
 > Sit behind it and watch the mirrors | IQ 70 | 1 -1
 + They break left too early. You were waiting for early.
 - They go right. The mirror was somebody else's.
-> Jump the points | strength 63 | 2 -1
+> Jump the points | strength 63 | 2 -1 | car:tough
 + You kick the lever going past. The tram goes left. They were going left.
 - The lever has not moved since the war, and has no plans.
 
 # u_hill | They are going up | mode=car set=hill
 The road goes up the hill in hairpins. Their engine is not enjoying it.
-> Keep your foot down and wait for the steam | guard 66 | 2 -1
+> Keep your foot down and wait for the steam | guard 66 | 2 -1 | car:pull
 + It comes in the fourth bend, white and beautiful, out of the front of their car.
 - It comes in the fourth bend, out of the front of yours.
-> Cut across the grass | agility 57 | 3 -2
+> Cut across the grass | agility 57 | 3 -2 | car:tough
 + You arrive on the road above them, sideways, with some of a hedge.
 - It was not grass. It was a pond with ideas.
 > Drop back until they relax | IQ 72 | 1 -1
@@ -63,7 +63,7 @@ The road goes up the hill in hairpins. Their engine is not enjoying it.
 
 # u_quay | The end of the quay | mode=car set=docks
 There is no more road. They have not noticed. Then they have.
-> Box them against the crane | agility 63 | 2 -2
+> Box them against the crane | agility 63 | 2 -2 | car:stop
 + Bumper, crane, bumper. Nobody is going anywhere without a tin opener.
 - They reverse better than anybody you have ever met.
 > Out, and after them over the crates | agility 68 | 2 -1 | foot

@@ -620,7 +620,7 @@ function pact_come(int $gang, int $by, int $call): array
 {
     global $db;
     $enemy = (int)$db->value("SELECT `enemy` FROM `v4_pact_calls` WHERE `id` = ? AND `called` = ? AND `state` = 'open'", [$call, $gang], 0);
-    return $enemy > 0 ? gang_declare($gang, $by, $enemy, 0) : ['ok' => false, 'why' => 'Nobody is calling you.'];
+    return $enemy > 0 ? gang_declare($gang, $by, $enemy, 0, true) : ['ok' => false, 'why' => 'Nobody is calling you.'];
 }
 
 /* ---- the clock ---- */

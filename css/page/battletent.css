@@ -22,3 +22,18 @@
 }
 @media (max-width:480px){.bot-who{grid-column:2/-1}.bot-prize{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}.facts{gap:8px 20px}}
 .rest summary{padding:14px 0;cursor:pointer;font-weight:600}
+.habit{display:flex;gap:8px;align-items:flex-start;font-size:14.5px}.habit .ic{flex:none;margin-top:2px;color:var(--acc)}.habit b{color:var(--ink)}
+.bill .habit{display:block}.bill .habit .ic{display:inline-block;margin:0 5px 0 0;vertical-align:-4px}
+/* the marks beside a name: chalk strokes, one for each return match won */
+.marks{display:inline-flex;gap:4px;vertical-align:4px;margin-left:6px}.marks i{width:4px;height:19px;border-radius:2px;background:var(--acc3);transform:rotate(9deg)}
+.marks span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* those who want another go: a poster pasted over the bill */
+.returns{margin:0 0 26px;padding:18px 20px 8px;border-radius:var(--r);background:var(--acc-dim);text-align:left}
+.returns h4{margin:0;font-size:32px}.returns header p{max-width:none;margin:4px 0 8px;color:#CFC4A6}
+.returns ul{list-style:none;margin:0;padding:0}
+.returns li{display:grid;grid-template-columns:64px minmax(0,1fr) 168px;gap:6px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--acc-edge)}
+.returns img{width:64px;height:64px;border-radius:4px}
+.returns h5{margin:0;color:var(--ink);font:900 24px/1.1 var(--disp);overflow-wrap:anywhere}.returns li p{max-width:none;margin:2px 0 0;color:#CFC4A6;font-size:14.5px}
+.rm-go{display:grid;text-align:center}.rm-go b{font:900 23px/1.1 var(--disp)}.rm-go b .ic{display:inline-block;vertical-align:-1px}.page .rm-go .btn{min-height:44px}.rm-go small{color:#CFC4A6;font-size:13px}.rm-go .tag{padding:9px 10px;font-size:14px}
+.rm-lost img{filter:grayscale(1) brightness(.75)}
+@media (max-width:900px){.returns{margin:0 -4px 20px;padding:14px 12px 4px}.returns h4{font-size:27px}.returns li{grid-template-columns:48px minmax(0,1fr);gap:8px 12px}.returns img{width:48px;height:48px}.rm-go{grid-column:1/-1}}

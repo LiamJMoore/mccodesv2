@@ -85,7 +85,7 @@ function jail_bust(int $userid, int $who): string
             event_add($who, "{$me} busted you out of jail.");
             return play_outcome('win', "You successfully busted {$name} out of jail", 'Crime EXP up by ' . $level * 5 . '.', ['energy' => -MCC_BUST_ENERGY]);
         }
-        $time = min($level * $level, 100);
+        $time = arrest_first($userid, min($level * $level, 100));
         $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$time, "Caught trying to bust out {$r['username']}", $userid]);
         event_add($who, "{$me} was caught trying to bust you out of jail.");
         return play_outcome('lose', 'A guard spotted you', "You went in for {$name}. Now you have the cell next door.", ['energy' => -MCC_BUST_ENERGY, 'jail' => $time]);
@@ -118,21 +118,22 @@ function jail_page(string $said = ''): void
     echo "<h3>Jail</h3><p class='lede'>" . ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.')
         . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.') . "</p>{$said}";
     if ($me['jail'] > 0) {
-        echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>";
+        echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>" . ability_card($userid, ['jail' => $me['jail'], 'level' => $GLOBALS['ir']['level']], null, 'jail.php');
     }
     if (!$rows) {
         return;
     }
     $token = request_csrf_code('jail');
     people_prime(array_column($rows, 'userid'));
-    echo "<ul class='cells'>";
+    $clerk = year_clerk_at_jail($userid, (int)$me['jail'] > 0);          // Midwinter: one prisoner a day goes home for a signature (engine/mods/YearView.php)
+    echo $clerk['note'] . "<ul class='cells'>";
     foreach ($rows as $r) {
         $id = (int)$r['userid'];
         $bail = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
         $chance = bust_chance((float)$me['crimexp'], (int)$r['level']);
         echo "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . (trim((string)$r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$id}'>" . plate_name($id, $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
             . ($me['jail'] > 0 || $id === $userid ? '' : "<div class='out'>" . play_form("jailbust.php?ID={$id}", 'jail', "<button class='" . ($me['energy'] < MCC_BUST_ENERGY ? 'ghost' : '') . "'>Bust, {$chance}%</button>", [], '', $token)
-                . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'>Bail " . money_formatter($bail) . '</button>', [], '', $token) . "<a class='btn ghost' href='inside.php?t=gate&amp;u={$id}'>Send something in</a></div>") . '</li>';
+                . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'>Bail " . money_formatter($bail) . '</button>', [], '', $token) . "<a class='btn ghost' href='inside.php?t=gate&amp;u={$id}'>Send something in</a>" . ($clerk['sign'])($id) . '</div>') . '</li>';
     }
     echo '</ul>';
 }

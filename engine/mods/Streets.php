@@ -15,13 +15,24 @@ declare(strict_types=1);
  *
  * When it can happen: `at` a district or any; `by` dawn, day, dusk or night; `lv` and `heat` a range (3-, -4, 2-5);
  * `wx` a sky (engine/mods/Weather.php): clear, cloud, rain, storm, fog, snow, heat, or a rare one by name;
- * `city` a kind of city (streets_traits); `mem` something you did before; `meet` a contact not met yet; `need` something
+ * `city` a kind of city (streets_traits), or one city by its number; `mem` something you did before; `meet` a contact not met yet; `need` something
  * you have. `fig` is what stands in the street in the drawing.
  * What a choice asks: a battle stat and the odds, need: car, weapon, armour, food (which is used up), gang, or a
  * contact with their trust (need:quill:2), and cost in units of money.
  * What it does: m money, in units (see streets_unit); x extra EXP; h heat; hp percent of health; e, b percent of
  * energy or brave; j minutes in jail; i:weapon, i:armour, i:food, i:any an item; c:doc meets a contact; f:cat=knew
  * remembers something for later; go:heist.php a link, shown only if that page is installed.
+ *
+ * A CITY'S OWN. engine/streets/city-9.php is the street life of city 9 and of nowhere else: every encounter in it has city=9 without
+ * saying so. Above them it has the city's own words for its districts, and its faces, who stay where they are:
+ *
+ *     = docks | The Staithes | Coal down the chute, into the boats, and into everything else.
+ *     @ canary | Dilys Pugh | cage | Looks after the canaries. Has never lost one
+ *
+ * and an encounter says whose it is with face=canary. Whoever you have dealt with is written down (v4_street_faces) and shown on the page.
+ * What you did is remembered with the city it was in, so nobody you helped in one place turns up in another; a memory from before that
+ * was kept has no city, and holds anywhere. No line may name its city: the owner may have renamed it. A city the owner has added has no
+ * file, and has the encounters that suit anywhere.
  *
  * MONEY. One unit is what a walk is meant to be worth: MCC_STREETS_SHARE percent of what the same share of a bar of
  * brave earns in crimes, by the yardstick in engine/mods/Heist.php ($80 + $4 a level for a point of brave). A full
@@ -34,6 +45,8 @@ const MCC_STREETS_LUCK = [80, 120];                  // percent, on every sum of
 const MCC_STREETS_RECENT = 70;                       // encounters remembered as recent: none of these comes back while there is another
 const MCC_STREETS_LATER = 4;                         // walks before somebody you dealt with can turn up again
 const MCC_STREETS_KESTREL = 6;                       // points on agility while Kestrel's chalk marks last
+const MCC_STREETS_CITIES = 14;                       // cities with a street life of their own: engine/streets/city-1.php and on
+const MCC_STREETS_LOCAL = [16, 24];                  // how likely one of the city's own is beside an ordinary 2, and one who has met you before
 const MCC_STREETS_FILES = ['docks', 'downtown', 'market', 'strip', 'yard', 'back', 'anywhere', 'weather'];
 const MCC_STREETS_DISTRICTS = ['docks' => ['The Docks', 'Ships, crates, and men paid not to look in them.'], 'downtown' => ['Downtown', 'Good suits. Better locks.'], 'market' => ['The Market', 'Everything is for sale, some of it twice.'],
     'strip' => ['The Strip', 'Lights, cards, and people who will be sorry tomorrow.'], 'yard' => ['The Yard', 'Hard people, getting harder.'], 'back' => ['Back Streets', 'Nobody saw anything. Ask anybody.']];
@@ -46,13 +59,14 @@ function streets_parse(string $file): array
 {
     $out = [];
     $id = '';
+    $own = str_starts_with($file, 'city-') ? ['city' => substr($file, 5)] : [];
     foreach (preg_split('/\R/', (string)require dirname(__DIR__) . "/streets/{$file}.php") as $line) {
-        if ($line === '') {
+        if ($line === '' || ($own && ($line[0] === '=' || $line[0] === '@'))) {      // the districts and the faces: streets_town()
             continue;
         }
         if ($line[0] === '#') {
             [$id, $title, $tags] = array_map('trim', explode('|', substr($line, 1))) + ['', '', ''];
-            $out[$id] = ['title' => $title, 'text' => '', 'ways' => []];
+            $out[$id] = ['title' => $title, 'text' => '', 'ways' => []] + $own;
             foreach (array_filter(explode(' ', $tags)) as $t) {
                 [$k, $v] = explode('=', $t, 2);
                 $out[$id][$k] = in_array($k, ['at', 'by', 'wx'], true) ? explode(',', $v) : (in_array($k, ['lv', 'heat'], true) ? streets_range($v) : $v);
@@ -111,7 +125,69 @@ function streets_effects(string $short): array
 /** Every encounter: [id => entry]. Read from the files once for each page that wants them. */
 function streets_book(): array
 {
-    return once('streets_book', fn (): array => array_merge(...array_map('streets_parse', MCC_STREETS_FILES)));
+    return once('streets_book', fn (): array => array_merge(...array_map('streets_parse', [...MCC_STREETS_FILES, ...array_map(fn (int $n): string => "city-{$n}", range(1, MCC_STREETS_CITIES))])));
+}
+
+/**
+ * What a city calls its districts, and who is to be met in them: ['places' => [district => [name, line]], 'faces' => [id => ['name', 'fig',
+ * 'is', 'at' => districts, 'mem' => what they remember a player by]]]. Every district is there; a city without a file has the usual words and no faces.
+ */
+function streets_town(int $city): array
+{
+    return once("streets_town_{$city}", function () use ($city): array {
+        $out = ['places' => MCC_STREETS_DISTRICTS, 'faces' => []];
+        if ($city < 1 || $city > MCC_STREETS_CITIES) {
+            return $out;
+        }
+        foreach (preg_split('/\R/', (string)require dirname(__DIR__) . "/streets/city-{$city}.php") as $line) {
+            $p = array_map('trim', explode('|', substr($line, 1)));
+            if ($line !== '' && $line[0] === '=') {
+                $out['places'][$p[0]] = [$p[1], $p[2]];
+            } elseif ($line !== '' && $line[0] === '@') {
+                $out['faces'][$p[0]] = ['name' => $p[1], 'fig' => $p[2], 'is' => $p[3], 'at' => [], 'mem' => ''];
+            }
+        }
+        foreach (streets_own($city) as $e) {
+            if (isset($e['face'])) {
+                if (isset($e['mem'])) {
+                    $out['faces'][$e['face']]['mem'] = strtok($e['mem'], ':');
+                } else {
+                    $out['faces'][$e['face']]['at'] = $e['at'];
+                }
+            }
+        }
+        return $out;
+    });
+}
+
+/** The encounters of one city's own file: [id => entry]. For pages that want only these, and not the whole book. */
+function streets_own(int $city): array
+{
+    return once("streets_own_{$city}", fn (): array => $city >= 1 && $city <= MCC_STREETS_CITIES ? streets_parse("city-{$city}") : []);
+}
+
+/** Which of a city's faces a player has dealt with: [face => when]. */
+function streets_met(int $userid, int $city): array
+{
+    global $db;
+    return array_map('intval', array_column($db->all('SELECT `face`, `at` FROM `v4_street_faces` WHERE `userid` = ? AND `city` = ?', [$userid, $city]), 'at', 'face'));
+}
+
+/** Who has something more to say to a player: [city => [face, ...]], from what the streets remember. What a city's own remember begins with c and its number. */
+function streets_waiting(array $memory): array
+{
+    $out = [];
+    foreach ($memory as $key => $kept) {
+        if (!is_array($kept) || in_array($kept[0] ?? '', ['', 'done', 'friend'], true) || !preg_match('/^c(\d{1,3})[a-z]/', (string)$key, $m)) {
+            continue;
+        }
+        foreach (streets_own((int)$m[1]) as $e) {
+            if (isset($e['face']) && ($e['mem'] ?? '') === "{$key}:{$kept[0]}") {
+                $out[(int)$m[1]][] = $e['face'];
+            }
+        }
+    }
+    return $out;
 }
 
 // ---- the sums
@@ -195,7 +271,7 @@ function streets_about(array $me, array $state): array
 {
     global $db;
     $id = (int)$me['userid'];
-    return ['level' => (int)$me['level'], 'heat' => heat_facts($id)['level'], 'phase' => art_phase(), 'wx' => array_values(array_intersect_key(weather_at((int)$me['location']), ['key' => 1, 'as' => 1])), 'city' => streets_traits((int)$me['location']), 'memory' => $state['memory'], 'steps' => $state['steps'],
+    return ['level' => (int)$me['level'], 'heat' => heat_facts($id)['level'], 'phase' => art_phase(), 'wx' => array_values(array_intersect_key(weather_at((int)$me['location']), ['key' => 1, 'as' => 1])), 'city' => [...streets_traits((int)$me['location']), (string)$me['location']], 'memory' => $state['memory'], 'steps' => $state['steps'],
         'contacts' => phone_contacts($id),
         'has' => ['car' => chase_ride($id) !== '', 'weapon' => $me['equip_primary'] > 0 || $me['equip_secondary'] > 0, 'armour' => $me['equip_armor'] > 0, 'gang' => $me['gang'] > 0,
             'food' => $db->row('SELECT `i`.`itmid`, `i`.`itmname` FROM `inventory` AS `v` INNER JOIN `items` AS `i` ON `i`.`itmid` = `v`.`inv_itemid` INNER JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`
@@ -216,6 +292,9 @@ function streets_fits(array $enc, string $district, array $about): bool
     if (isset($enc['mem'])) {
         [$what, $value] = explode(':', $enc['mem']);
         $kept = $about['memory'][$what] ?? null;
+        if (isset($kept[2]) && !in_array((string)$kept[2], $about['city'], true) && isset(city_names()[(int)$kept[2]])) {
+            return false;                            // they live in the city where you met them, for as long as there is one
+        }
         return $kept !== null && $kept[0] === $value && $about['steps'] >= $kept[1] + MCC_STREETS_LATER;
     }
     foreach ($enc['ways'] as $w) {                   // nobody is met for the first time twice while there is unfinished business
@@ -228,9 +307,15 @@ function streets_fits(array $enc, string $district, array $about): bool
     return true;
 }
 
+/** How likely one encounter is beside another that fits. */
+function streets_weight(array $e): int
+{
+    return isset($e['city'], $e['face']) ? MCC_STREETS_LOCAL[isset($e['mem']) ? 1 : 0] : (isset($e['mem']) ? 6 : (isset($e['meet']) || isset($e['wx']) ? 4 : ($e['at'] === ['any'] ? 1 : 2)));
+}
+
 /**
  * Which encounter comes next. Nothing seen lately is drawn while anything else fits; if everything has been, the one
- * seen longest ago comes round again. Unfinished business and new faces are likelier than a stranger.
+ * seen longest ago comes round again. Unfinished business and new faces are likelier than a stranger, and the city's own are likeliest.
  */
 function streets_draw(string $district, array $about, array $seen): string
 {
@@ -247,8 +332,7 @@ function streets_draw(string $district, array $about, array $seen): string
     $bag = [];
     foreach ($fresh as $id) {
         $e = $book[$id];
-        $n = isset($e['mem']) ? 6 : (isset($e['meet']) || isset($e['wx']) ? 4 : ($e['at'] === ['any'] ? 1 : 2));
-        array_push($bag, ...array_fill(0, $n, $id));
+        array_push($bag, ...array_fill(0, streets_weight($e), $id));
     }
     return $bag ? $bag[random_int(0, count($bag) - 1)] : '';
 }
@@ -313,7 +397,8 @@ function streets_odds(array $way, array $me, array $about): array
 
 /**
  * Do something about it. Returns ['why' => reason nothing happened] or what happened: 'enc', 'way', 'ok', 'chance',
- * 'text', 'gains' (for play_outcome), 'go' (pages), 'met' (a contact), 'full' (no more money today), 'heat'.
+ * 'text', 'gains' (for play_outcome), 'go' (pages), 'met' (a contact), 'full' (no more money today), 'heat', and 'face',
+ * one of the city's own if this was the first time they had anything to do with each other.
  * $seq is the encounter the player was looking at: it is answered once, whatever arrives.
  */
 function streets_choose(int $userid, int $seq, string $key): array
@@ -342,7 +427,8 @@ function streets_choose(int $userid, int $seq, string $key): array
             throw new RuntimeException('The street changed its mind.');      // the player's row is locked, so this cannot happen
         }
         $ok = random_int(1, 100) <= $odds['chance'];
-        return ['why' => '', 'enc' => $s['enc'], 'way' => $key, 'ok' => $ok, 'chance' => $odds['chance'], 'cost' => $odds['cost'], 'text' => $ok ? $way['win'] : $way['lose']]
+        $face = isset($enc['face']) && $db->exec('INSERT IGNORE INTO `v4_street_faces` (`userid`, `city`, `face`, `at`) VALUES (?, ?, ?, ?)', [$userid, (int)$enc['city'], $enc['face'], time()]) === 1 ? $enc['face'] : '';
+        return ['why' => '', 'face' => $face, 'enc' => $s['enc'], 'way' => $key, 'ok' => $ok, 'chance' => $odds['chance'], 'cost' => $odds['cost'], 'text' => $ok ? $way['win'] : $way['lose']]
             + streets_happen($me, $s, streets_effects($ok ? $way['f2'] : $way['f3']), $ok, $enc['title']);
     });
     if ($out['why'] === '') {
@@ -404,14 +490,14 @@ function streets_happen(array $me, array $s, array $f, bool $ok, string $title):
         if ($level < MCC_CHASE_LEVEL) {
             $heat += 5;                              // a newcomer is let off with a talking-to
         } else {
-            $gains['jail'] = max(1, (int)bonus_apply((int)$f['j'], $userid, 'jail_time'));
+            $gains['jail'] = arrest_minutes((int)$f['j'], $userid);
         }
     }
     $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `energy` = `energy` + ?, `brave` = `brave` + ?, `hp` = `hp` + ?, `jail` = GREATEST(`jail`, ?)' . ($gains['jail'] > 0 ? ', `jail_reason` = \'Picked up in the street\'' : '') . ' WHERE `userid` = ?',
         [$gains['exp'], $gains['energy'], $gains['brave'], $gains['hp'], $gains['jail'], $userid]);
     $memory = $s['memory'];
     if (isset($f['f'])) {
-        $memory[$f['f'][0]] = [$f['f'][1], $s['steps']];
+        $memory[$f['f'][0]] = [$f['f'][1], $s['steps'], (int)$me['location']];
     }
     $db->exec("UPDATE `v4_streets` SET `enc` = '', `day` = ?, `took` = ?, `memory` = ? WHERE `userid` = ?", [date('Y-m-d'), $took, json_encode((object)$memory), $userid]);
     return ['gains' => $gains, 'go' => array_values(array_filter($f['go'], 'city_page_exists')), 'met' => $f['c'] ?? '', 'full' => $full, 'heat' => $heat, 'district' => $s['district'], 'title' => $title];

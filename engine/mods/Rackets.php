@@ -906,7 +906,7 @@ function racket_collect(int $userid, array $ids): array|string
         }
         wallet_give($userid, 'money', $out['money']);
         foreach ($out['influence'] as $city => $points) {
-            turf_add($city, (int)$me['gang'], $points);
+            turf_add($city, (int)$me['gang'], $points, null, $userid);
         }
         return $out;
     });
@@ -1192,6 +1192,7 @@ function racket_lean(int $userid, int $id, string $move): array|string
             $lean = ['id' => $db->insert('v4_leans', $lean), 'moves' => 0, 'dmg' => 0, 'log' => []] + $lean;
             $x[$id]['lean'] = $lean;
             if ($b['userid'] > 0) {
+                fair_broke($userid);             // they can be started on again: engine/mods/Fair.php
                 racket_tell($b['userid'], $id, "{$me['username']} has sent word that they are taking {$about['name']}. The first move comes after " . date('H:i', $lean['opens']) . ', and it will be over in a day.');
                 return ['sent' => true, 'opens' => $lean['opens']];
             }
@@ -1241,7 +1242,8 @@ function racket_lean(int $userid, int $id, string $move): array|string
             $b['good'] = 4500 - 500 * ($used['muscle'] ?? 0) + 400 * ($used['money'] ?? 0);      // how you came is how they see you
             $b['eyes'] = 1000 + 600 * ($used['whisper'] ?? 0);
             $blocks[$id] = $b;
-            return ['won' => true, 'over' => true] + $out;
+            $war = $was > 0 ? gang_war_side('block', (int)$me['gang'], $x1['gang'], $userid, $was, $b['city']) : 0;      // in a war between their gangs it scores (GangWar.php)
+            return ['won' => true, 'over' => true, 'war' => $war] + $out;
         }
         if ($lean['moves'] >= 3) {
             racket_lean_over($lean, 'lost', $now);

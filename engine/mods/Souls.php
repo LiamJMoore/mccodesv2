@@ -20,7 +20,9 @@ declare(strict_types=1);
  *   > What the player says | w+4 t+2 g-3 | what happens          one way to answer it
  *
  * Tags: first, once, t=20 (trust it takes), after=key, secret (they tell theirs), by=dusk,night, wx=rain, deed=crimes with
- * like or hate, mood=low, state=hurt|away|wed|split, grudge=25, heat=2-, lv=-5, gang=1, cash=40, hurt=1, gone=6.
+ * like or hate, mood=low, state=hurt|away|wed|split, grudge=25, heat=2-, lv=-5, gang=1, cash=40, hurt=1, gone=6,
+ * did=bout=won,own;ch>=3 (what was done in either story: Remembered.php). A scene called 'known' is the first meeting of
+ * somebody whom the player knows from a story already, in place of the one marked first.
  * Effects: w, t and g are warmth, trust and grudge; cost:1 is a quarter of a percent of an ordinary day (phone_day);
  * heat+2; hp+10 percent; tie:id+4; msg:key:48 sends a message that many hours later.
  *

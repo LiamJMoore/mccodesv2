@@ -277,6 +277,7 @@ with Server(PORT) as srv:
 
     # ---- it is counted
     sql("UPDATE users SET maxwill = 850 WHERE userid = 1")
+    admin.get("/index.php")                                     # what is only asked once, on the first page of a day
     for u in ("/house.php", V, G, B, "/estate.php"):
         q = int((re.search(r"(\d+) queries", admin.get(u)[2]) or [0, 99])[1])
         check(q <= 24, f"{u} is drawn in two dozen queries or fewer", q)

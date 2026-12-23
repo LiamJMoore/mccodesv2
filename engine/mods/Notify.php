@@ -36,13 +36,12 @@ function notify_summary(int $userid, int $limit = 6): array
     global $db;
     $limit = max(1, min($limit, 20));
     $items = [];
-    foreach ($db->all("SELECT `evTIME`, `evTEXT` FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0 ORDER BY `evTIME` DESC, `evID` DESC LIMIT {$limit}", [$userid]) as $r) {
-        $items[] = ['type' => 'event', 'text' => notify_plain((string)$r['evTEXT']), 'time' => (int)$r['evTIME'], 'ago' => notify_ago((int)$r['evTIME']), 'url' => 'events.php'];
-    }
-    foreach ($db->all("SELECT `m`.`mail_time`, `m`.`mail_subject`, `u`.`username` FROM `mail` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`mail_from`
-                       WHERE `m`.`mail_to` = ? AND `m`.`mail_read` = 0 ORDER BY `m`.`mail_time` DESC, `m`.`mail_id` DESC LIMIT {$limit}", [$userid]) as $r) {
-        $items[] = ['type' => 'mail', 'text' => notify_plain('Mail from ' . ($r['username'] ?? 'the system') . ': ' . $r['mail_subject']), 'time' => (int)$r['mail_time'],
-                    'ago' => notify_ago((int)$r['mail_time']), 'url' => 'mailbox.php'];
+    foreach ($db->all("(SELECT 'event' AS `what`, `evTIME` AS `at`, `evTEXT` AS `said`, NULL AS `by_name` FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0 ORDER BY `evTIME` DESC, `evID` DESC LIMIT {$limit})
+                       UNION ALL (SELECT 'mail', `m`.`mail_time`, `m`.`mail_subject`, `u`.`username` FROM `mail` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`mail_from`
+                       WHERE `m`.`mail_to` = ? AND `m`.`mail_read` = 0 ORDER BY `m`.`mail_time` DESC, `m`.`mail_id` DESC LIMIT {$limit})", [$userid, $userid]) as $r) {
+        $mail = $r['what'] === 'mail';
+        $items[] = ['type' => (string)$r['what'], 'text' => notify_plain($mail ? 'Mail from ' . ($r['by_name'] ?? 'the system') . ': ' . $r['said'] : (string)$r['said']), 'time' => (int)$r['at'], 'ago' => notify_ago((int)$r['at']),
+                    'url' => $mail ? 'mailbox.php' : 'events.php'];
     }
     $n = array_count_values(array_column($items, 'type')) + ['event' => 0, 'mail' => 0];
     usort($items, fn ($a, $b) => $b['time'] <=> $a['time']);
@@ -55,7 +54,7 @@ function notify_summary(int $userid, int $limit = 6): array
 /** The bell, as HTML for the page header. Works with no JavaScript (it is a <details> element); the script only keeps it fresh. */
 function notify_bell(int $userid, int $waiting): string
 {
-    // the list costs two queries, so it is only fetched when the player row says something is waiting
+    // the list costs a query, so it is only fetched when the player row says something is waiting
     $sum = $waiting > 0 ? notify_summary($userid) : ['total' => 0, 'items' => []];
     $list = '';
     foreach ($sum['items'] as $i) {

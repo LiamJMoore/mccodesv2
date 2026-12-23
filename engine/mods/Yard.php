@@ -234,6 +234,7 @@ function yard_memory(array $f): string
     $m = explode('.', (string)($f['m'] ?? ''));
     return match ($m[0]) {
         's' => (string)(yard_words('scenes')[$m[1] ?? ''][3][(int)($m[2] ?? 0)][7] ?? ''),
+        'f' => (string)(yard_words('first')['who'][$m[1] ?? '']['ways'][(int)($m[2] ?? 0)][2] ?? ''),
         'a' => (string)(yard_person($m[1] ?? '')['arc'][(int)($m[2] ?? 0)][1 + (int)($m[3] ?? 0)][4] ?? ''),
         'b' => ['clean' => 'got them out over the wall', 'loud' => 'got them out with every bell ringing', 'door' => 'were in it when somebody held the door', 'left' => 'left them sitting on a bucket', 'stayed' => 'had the gate open for them', 'wrong' => 'came for them and took somebody else', 'caught' => 'came for them, and were caught'][$m[1] ?? ''] ?? '',
         default => '',

@@ -62,6 +62,12 @@ require_once __DIR__ . '/mods/Auction.php';
 require_once __DIR__ . '/mods/Loan.php';
 require_once __DIR__ . '/mods/Tickets.php';
 require_once __DIR__ . '/mods/Contacts.php';
+require_once __DIR__ . '/mods/Friends.php';
+require_once __DIR__ . '/mods/FriendsView.php';
+require_once __DIR__ . '/mods/Between.php';
+require_once __DIR__ . '/mods/Blocks.php';
+require_once __DIR__ . '/mods/Proof.php';
+require_once __DIR__ . '/mods/Deals.php';
 require_once __DIR__ . '/mods/Merits.php';
 require_once __DIR__ . '/mods/Travel.php';
 require_once __DIR__ . '/mods/Business.php';
@@ -114,6 +120,9 @@ if ($MCC_BOOT === 'public') {
     $set = [];
     foreach ($db->all('SELECT `conf_name`, `conf_value` FROM `settings`') as $r) {
         $set[$r['conf_name']] = $r['conf_value'];
+    }
+    if (!door_still_in()) {
+        unset($_SESSION['loggedin'], $_SESSION['userid']);       // the password has changed since
     }
     return;
 }
@@ -175,6 +184,7 @@ $ir = $db->typed_row(
     "SELECT {$mcc_select}, (SELECT `cityname` FROM `cities` WHERE `cityid` = `u`.`location`) AS `here_name`,
             EXISTS (SELECT 1 FROM `users_roles` WHERE `userid` = `u`.`userid` AND `staff_role` > 0) AS `on_staff`,
             EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = `u`.`userid` AND `due` < ? AND `chased` <= ?) AS `loan_due`,
+            EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = `u`.`userid` AND `share` > 0) AS `loan_share`,
             (" . looks_recent_sql() . ") AS `look_faces`, (SELECT `air` FROM `v4_looks` WHERE `userid` = `u`.`userid`) AS `look_air`
      FROM `users` AS `u`
      INNER JOIN `userstats` AS `us` ON `u`.`userid` = `us`.`userid`
@@ -193,12 +203,15 @@ $mcc_here = (string)$ir['here_name'];
 once('city_name_' . (int)$ir['location'], fn () => $mcc_here);
 $mcc_staff = (int)$ir['on_staff'] === 1;
 $mcc_loan = (int)$ir['loan_due'] === 1;
+$GLOBALS['mcc_loan_share'] = (int)$ir['loan_share'] === 1 ? $userid : 0;         // the loan shark has a share of what they make (engine/mods/Loan.php)
 once("on_staff_{$userid}", fn () => $mcc_staff);
 looks_boot($userid, (string)$ir['look_faces'], (string)$ir['look_air']);      // whose face has changed lately, for every portrait on the page
 $mcc_on_staff = $mcc_staff;
-unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $ir['look_faces'], $ir['look_air'], $mcc_here, $mcc_staff);
-if ($ir['force_logout'] > 0) {
-    $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $ir['loan_share'], $ir['look_faces'], $ir['look_air'], $mcc_here, $mcc_staff);
+if ($ir['force_logout'] > 0 || (int)($ir['door_no'] ?? 0) !== (int)($_SESSION['door_no'] ?? 0)) {        // staff said so, or the password has changed since (engine/mods/Door.php)
+    if ((int)($ir['door_no'] ?? 0) === (int)($_SESSION['door_no'] ?? 0)) {       // a login that was over already does not use up what staff meant for another
+        $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+    }
     session_unset();
     session_destroy();
     header('Location: login.php');              // the address they came by, whether or not the host has https
@@ -233,9 +246,12 @@ if ($mcc_on_staff) {
 }
 check_level();
 if ($MCC_BOOT === 'player' && $mcc_loan) {
-    ledger_as('loan', fn () => loan_collect($userid));     // a loan past its term: the collectors call
+    if (ledger_as('loan', fn () => loan_collect($userid)) !== null) {     // a loan past its term: the collectors call, and the page shows what they left
+        $ir = array_replace($ir, $db->typed_row('SELECT `money`, `bankmoney`, `hp`, `hospital`, `hospreason`, `new_events` FROM `users` WHERE `userid` = ?', [$userid]) ?? []);
+    }
 }
 if ($MCC_BOOT === 'player') {
+    backstage(fn () => door_remind($userid, (int)$ir['signedup']));       // for somebody who has stayed logged in since they signed up: once, make a recovery code
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
 $MCC_TRIP = $MCC_ISLE = null;
@@ -250,6 +266,7 @@ if ($MCC_BOOT === 'player') {
         unset($mcc_now);
     }
 }
+press_open($userid);           // this press of a button has a number: note that it arrived, and never do it twice (engine/mods/Press.php)
 $h = new headers();
 if (!isset($nohdr) || !$nohdr) {
     $h->startheaders();

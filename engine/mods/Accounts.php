@@ -29,7 +29,7 @@ const MCC_ACCT_NOT_ADDRESSES = ['', '127.0.0.1', '::1', '0.0.0.0'];      // what
 /** Remember which device this account was used from. engine/boot.php calls it on every page; it does something once a day. */
 function accounts_mark(int $userid): void
 {
-    global $db, $_CONFIG;
+    global $db;
     $today = date('Y-m-d');
     if (($_SESSION['mcc_marked'] ?? '') === $today || headers_sent()) {
         return;
@@ -43,8 +43,17 @@ function accounts_mark(int $userid): void
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
     $now = time();
     $db->run('INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `last_at` = VALUES(`last_at`)',
-        [substr(hash_hmac('sha256', $number, 'device' . ($_CONFIG['code'] ?? '')), 0, 32), $userid, $now, $now]);
+        [accounts_device($number), $userid, $now, $now]);
     accounts_forget($now);
+    proof_forget($now);
+    deals_forget($now);
+}
+
+/** The fingerprint of a device's number, or '' when it is not one. */
+function accounts_device(string $number): string
+{
+    global $_CONFIG;
+    return preg_match('/^[0-9a-f]{32}$/D', $number) === 1 ? substr(hash_hmac('sha256', $number, 'device' . ($_CONFIG['code'] ?? '')), 0, 32) : '';
 }
 
 /** Clear the marks nobody has used for 90 days. */

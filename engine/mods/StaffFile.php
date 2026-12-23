@@ -73,7 +73,7 @@ function staff_file_head(array $f, string $tab): string
 }
 
 /** One act as a drawer that opens: a reason, then a button for each size. Sizes beyond your limit say they have to be asked for. */
-function staff_file_act(string $kind, array $f, string $token): string
+function staff_file_act(string $kind, array $f, string $token, array $reports = []): string
 {
     $id = (int)$f['userid'];
     [$perms, $limit, $words, , $unit] = MCC_STAFF_ACTS[$kind];
@@ -89,7 +89,8 @@ function staff_file_act(string $kind, array $f, string $token): string
     $open = is_string($_POST['act'] ?? null) && $_POST['act'] === $kind;
     $other = $kind === 'warn' ? "<button name='amount' value='0'>Warn them</button>" : "<span class='act-other'><label for='a-{$kind}-n'>" . ($give ? ($kind === 'money' ? 'Dollars' : 'Gold') : 'Or ' . $unit) . "</label><input type='number' min='1' id='a-{$kind}-n' name='other' inputmode='numeric' /><button" . ($give ? '' : " class='ghost'") . '>' . ($give ? 'Give it' : 'Do it') . '</button></span>';
     return "<details class='act' name='act'" . ($open ? ' open' : '') . '><summary>' . e($words) . ($most !== null ? '<small>' . staff_limit_words($limit, $most) . '</small>' : '') . "</summary><form action='staff_player.php?u={$id}' method='post' data-play><input type='hidden' name='verf' value='{$token}' /><input type='hidden' name='act' value='{$kind}' />
-        <label for='a-{$kind}-r'>Why" . ($give ? '' : ' <small>They read this</small>') . "</label><input type='text' id='a-{$kind}-r' name='reason' maxlength='" . MCC_STAFF_REASON . "' required list='why' value='" . ($open ? e(in_str('reason', 1000, '', $_POST)) : '') . "' /><div class='act-go'>{$go}{$other}</div></form></details>";
+        <label for='a-{$kind}-r'>Why" . ($give ? '' : ' <small>They read this</small>') . "</label><input type='text' id='a-{$kind}-r' name='reason' maxlength='" . MCC_STAFF_REASON . "' required list='why' value='" . ($open ? e(in_str('reason', 1000, '', $_POST)) : '') . "' />"
+        . ($reports && in_array($kind, MCC_STAFF_AGAINST, true) ? "<label class='act-why'><input type='checkbox' name='reports' value='{$reports['upto']}'" . ($open && !isset($_POST['reports']) ? '' : ' checked') . ' /> ' . ((int)$reports['n'] === 1 ? 'The report that waits is why' : "The {$reports['n']} reports that wait are why") . ' <small>Kept with the decision</small></label>' : '') . "<div class='act-go'>{$go}{$other}</div></form></details>";
 }
 
 /** The decisions about a player as rows, with a way to take each back for whoever may. */

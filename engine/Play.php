@@ -51,11 +51,15 @@ function play_outcome(string $tone, string $title, string $html = '', array $gai
         }
         $chips .= "<li class='gain g-{$what}" . ($down ? ' down' : '') . "' data-gain='{$what}'>" . ui_icon($icon, 16) . "<span>{$text}</span></li>";
     }
-    return "<section class='outcome o-{$tone}' data-outcome='{$tone}' role='status'><h4>{$title}</h4>" . ($html !== '' ? "<p>{$html}</p>" : '') . ($chips !== '' ? "<ul class='gains'>{$chips}</ul>" : '') . '</section>';
+    return "<section class='outcome o-{$tone}' data-outcome='{$tone}' role='status'><h4>{$title}</h4>" . ($html !== '' ? "<p>{$html}</p>" : '') . ($chips !== '' ? "<ul class='gains'>{$chips}</ul>" : '') . (($gains['jail'] ?? 0) > 0 && function_exists('arrest_word') ? arrest_word() : '') . '</section>';
 }
 
 function play_expired(): string
 {
+    $code = $_POST['verf'] ?? '';
+    if (is_string($code) && $code !== '' && in_array($code, (array)($_SESSION['csrf_used'] ?? []), true)) {
+        return play_outcome('info', 'You had pressed that already', 'The first press counted, and nothing has been done twice. This is how things stand now.');
+    }
     return play_outcome('info', 'That took too long', 'The page had expired, so nothing happened. Try again.');
 }
 
@@ -69,23 +73,23 @@ function play_form(string $action, string $form_id, string $inner, array $hidden
     return $out . $inner . '</form>';
 }
 
-/** Close the page early with a message in place of its content (in jail, in hospital, not found), menu and footer included. */
-function page_stop(string $title, string $html, string $icon = 'alert', string $href = 'index.php', string $link = 'Go home'): never
+/** Close the page early with a message in place of its content (in jail, in hospital, not found), menu and footer included. $more is HTML to go under it. */
+function page_stop(string $title, string $html, string $icon = 'alert', string $href = 'index.php', string $link = 'Go home', string $more = ''): never
 {
     global $h;
-    echo "<section class='stop'>" . ui_icon($icon, 44) . "<h3>{$title}</h3><p>{$html}</p><a class='btn' href='" . e($href) . "'>{$link}</a></section>";
+    echo "<section class='stop'>" . ui_icon($icon, 44) . "<h3>{$title}</h3><p>{$html}</p><a class='btn' href='" . e($href) . "'>{$link}</a></section>{$more}";
     $h->endpage();
     exit;
 }
 
-/** Stop the page if the player is locked up or hurt. $what may leave out 'jail' or 'hospital' where a page allows one. */
+/** Stop the page if the player is locked up or hurt, and say what is open to them meanwhile. $what may leave out 'jail' or 'hospital' where a page allows one. */
 function page_needs_freedom(array $what = ['hospital', 'jail']): void
 {
     global $ir;
     if (in_array('hospital', $what, true) && $ir['hospital'] > 0) {
-        page_stop('You are in hospital', "Nothing to do but heal. You are out in {$ir['hospital']} minutes.", 'cross', 'hospital.php', 'The ward');
+        page_stop('You are in hospital', 'This wants somebody on their feet. You are out in ' . $ir['hospital'] . ((int)$ir['hospital'] === 1 ? ' minute.' : ' minutes.'), 'cross', 'hospital.php', 'Back to your bed', held_places_html($ir, 'What you can do from there', 'hospital.php'));
     }
     if (in_array('jail', $what, true) && $ir['jail'] > 0) {
-        page_stop('You are in jail', "You are out in {$ir['jail']} minutes, unless somebody busts you or pays your bail.", 'bars', 'jail.php', 'The cells');
+        page_stop('You are in jail', 'This is on the other side of the wall. You are out in ' . $ir['jail'] . ((int)$ir['jail'] === 1 ? ' minute' : ' minutes') . ', unless somebody busts you or pays your bail.', 'bars', 'inside.php', 'What there is to do inside', held_places_html($ir, 'What you can do from there', 'inside.php'));
     }
 }

@@ -5,7 +5,11 @@ declare(strict_types=1);
  * The daily reward. Claim once a day; claim on consecutive days and the reward grows.
  *
  * Day 1 to 6 of a week pay cash that rises each day. Every 7th day in a row pays cash and gold. Every 30th day
- * in a row pays a large bonus on top. Miss a day and the streak starts again at day 1. "A day" is the server's date.
+ * in a row pays a large bonus on top. "A day" is the server's date.
+ *
+ * Spare days. Every 30 days in a row earn one, and MCC_DAILY_SPARES can be held. Each day that is missed uses one up by itself
+ * and the run goes on; the missed day is not counted and pays nothing. Miss more days than there are spares and the run
+ * starts again at day 1, and the spares stay where they are. They are earned and nothing else: never sold, given or won.
  *
  * The cash is a share of a day's work (engine/mods/Payday.php): a quarter of one, averaged over a week, and a third
  * with the monthly bonus spread out. It is there to be glad of, not to live on.
@@ -14,6 +18,8 @@ const MCC_DAILY_SHARE = [1 => 10, 2 => 14, 3 => 18, 4 => 22, 5 => 28, 6 => 34, 7
 const MCC_DAILY_WEEK_CRYSTALS = 5;       // on every 7th day in a row
 const MCC_DAILY_MONTH_SHARE = 200;       // extra, on every 30th day in a row: two days' work
 const MCC_DAILY_MONTH_CRYSTALS = 25;
+const MCC_DAILY_SPARE_EVERY = 30;        // days in a row that earn a spare day
+const MCC_DAILY_SPARES = 2;              // held at most
 
 /** What day $streak of a streak pays: ['money' => , 'crystals' => ]. */
 function daily_reward(int $streak, int $level = 1): array
@@ -29,55 +35,69 @@ function daily_reward(int $streak, int $level = 1): array
 }
 
 /**
+ * What the days since the last claim come to: ['alive' => is there a run to carry on, 'missed' => days it was not claimed, that spares stand in for,
+ * 'spares' => held once those are used]. $r is a v3_daily row.
+ */
+function daily_run(array $r, string $today): array
+{
+    $gap = max(0, (int)round((strtotime($today . ' 12:00') - strtotime($r['last_claim'] . ' 12:00')) / 86400) - 1);      // from noon to noon: a night the clocks change is still one night
+    $known = $r['spares'] ?? null;
+    $held = min(MCC_DAILY_SPARES, $known !== null ? (int)$known : intdiv((int)$r['streak'], MCC_DAILY_SPARE_EVERY));        // a run from before there were spares has earned them
+    $alive = (int)$r['streak'] > 0 && $gap <= $held;
+    return ['alive' => $alive, 'missed' => $alive ? $gap : 0, 'spares' => $alive ? $held - $gap : ($known === null ? 0 : $held)];
+}
+
+/**
  * Where the player stands today:
  * ['claimed' => claimed today?, 'streak' => their streak as it counts today, 'next' => the day number a claim now
- *  would be, 'best' => longest ever, 'claims' => total, 'reward' => what claiming now pays]
+ *  would be, 'best' => longest ever, 'claims' => total, 'reward' => what claiming now pays,
+ *  'spares' => spare days left, 'missed' => days just missed that a spare has stood in for]
  * $row: their v3_daily row, or null for none, if it has been read already.
  */
 function daily_status(int $userid, int $level = 1, ?string $today = null, array|null|false $row = false): array
 {
     global $db;
     $today ??= date('Y-m-d');
-    $yesterday = date('Y-m-d', strtotime($today . ' -1 day'));
-    $r = $row !== false ? $row : $db->row('SELECT `last_claim`, `streak`, `best`, `claims` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
+    $r = $row !== false ? $row : $db->row('SELECT `last_claim`, `streak`, `best`, `claims`, `spares` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
     $claimed = $r !== null && $r['last_claim'] === $today;
-    $alive = $r !== null && ($r['last_claim'] === $today || $r['last_claim'] === $yesterday);
-    $streak = $alive ? (int)$r['streak'] : 0;
+    $run = $r === null ? ['alive' => false, 'missed' => 0, 'spares' => 0] : daily_run($r, $today);
+    $streak = $run['alive'] ? (int)$r['streak'] : 0;
     $next = $claimed ? $streak : $streak + 1;
     return ['claimed' => $claimed, 'streak' => $streak, 'next' => $next, 'best' => (int)($r['best'] ?? 0), 'claims' => (int)($r['claims'] ?? 0),
-            'reward' => daily_reward($claimed ? $streak + 1 : $next, $level)];
+            'reward' => daily_reward($claimed ? $streak + 1 : $next, $level), 'spares' => $run['spares'], 'missed' => $run['missed']];
 }
 
 /**
- * Claim today's reward. Returns what was paid (['day' => , 'money' => , 'crystals' => ]) or null if today's was
- * already claimed. The claim is recorded in one guarded statement, so it cannot be taken twice however many
- * requests arrive together.
+ * Claim today's reward. Returns what was paid (['day' => , 'money' => , 'crystals' => ], and when a spare day came or went
+ * 'spare' => ['missed' => days they stood in for, 'earned' => a new one?, 'left' => in hand now]) or null if today's was already claimed. The row is locked
+ * before it is read, and a second request finds today's date in it, so neither the money nor a spare can go twice.
  */
 function daily_claim(int $userid, int $level = 1, ?string $today = null): ?array
 {
     global $db;
     $today ??= date('Y-m-d');
-    $yesterday = date('Y-m-d', strtotime($today . ' -1 day'));
     $paid = null;
-    $db->attempt(function () use ($db, $userid, $level, $today, $yesterday, &$paid) {
+    $db->attempt(function () use ($db, $userid, $level, $today, &$paid) {
+        $paid = null;
         // a first-ever claim creates the row; the primary key lets only one request do that
-        $db->run('INSERT IGNORE INTO `v3_daily` (`userid`, `last_claim`, `streak`, `best`, `claims`) VALUES (?, ?, 0, 0, 0)', [$userid, '2000-01-01']);
-        $changed = $db->exec(
-            'UPDATE `v3_daily`
-             SET `streak` = IF(`last_claim` = ?, `streak` + 1, 1), `best` = GREATEST(`best`, `streak`),   /* MySQL sets left to right: `streak` here is already the new value */
-                 `claims` = `claims` + 1, `last_claim` = ?
-             WHERE `userid` = ? AND `last_claim` < ?', [$yesterday, $today, $userid, $today]);
-        if ($changed !== 1) {
+        $db->run('INSERT IGNORE INTO `v3_daily` (`userid`, `last_claim`, `streak`, `best`, `claims`, `spares`) VALUES (?, ?, 0, 0, 0, 0)', [$userid, '2000-01-01']);
+        $r = $db->row('SELECT `last_claim`, `streak`, `spares` FROM `v3_daily` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if ($r === null || $r['last_claim'] >= $today) {
             return false;
         }
-        $day = (int)$db->value('SELECT `streak` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
+        $run = daily_run($r, $today);
+        $day = $run['alive'] ? (int)$r['streak'] + 1 : 1;
+        $spares = min(MCC_DAILY_SPARES, $run['spares'] + ($day % MCC_DAILY_SPARE_EVERY === 0 ? 1 : 0));
+        if ($db->exec('UPDATE `v3_daily` SET `streak` = ?, `best` = GREATEST(`best`, ?), `claims` = `claims` + 1, `spares` = ?, `last_claim` = ? WHERE `userid` = ? AND `last_claim` < ?', [$day, $day, $spares, $today, $userid, $today]) !== 1) {
+            return false;
+        }
         $reward = daily_reward($day, $level);
         $reward['money'] = function_exists('merit_boost') ? merit_boost($userid, 'daily', $reward['money']) : $reward['money'];
         wallet_give($userid, 'money', $reward['money']);
         if ($reward['crystals'] > 0) {
             wallet_give($userid, 'crystals', $reward['crystals']);
         }
-        $paid = ['day' => $day] + $reward;
+        $paid = ['day' => $day] + $reward + ($run['missed'] > 0 || $spares > $run['spares'] ? ['spare' => ['missed' => $run['missed'], 'earned' => $spares > $run['spares'], 'left' => $spares]] : []);
         return true;
     });
     if ($paid !== null && function_exists('progress_add')) {
@@ -85,4 +105,19 @@ function daily_claim(int $userid, int $level = 1, ?string $today = null): ?array
         progress_max($userid, 'streak', $paid['day']);
     }
     return $paid;
+}
+
+/** What became of the spare days in a claim, in a line, or ''. $spare is the 'spare' of daily_claim(). */
+function daily_spare_line(array $spare): string
+{
+    $left = ['There are none left', 'There is one left', 'There are two left'][$spare['left']] ?? "There are {$spare['left']} left";
+    return trim(($spare['missed'] > 0 ? 'You missed ' . daily_missed($spare['missed']) . ', and ' . ($spare['missed'] === 1 ? 'a spare day' : 'your spare days') . ' stood in for you.' . ($spare['earned'] ? '' : " {$left}.") : '')
+        . ($spare['earned'] ? ' Thirty days have earned you a spare one' . ($spare['left'] > 1 ? ', and that makes two.' : '.') : ''));
+}
+
+/** The days a spare has just stood in for, as they are said: "yesterday" or "Monday and Tuesday". $today: the day after the last of them. */
+function daily_missed(int $missed, ?string $today = null): string
+{
+    $today ??= date('Y-m-d');
+    return $missed === 1 && $today === date('Y-m-d') ? 'yesterday' : implode(' and ', array_map(fn (int $i): string => date('l', (int)strtotime("{$today} 12:00 -{$i} day")), range($missed, 1)));
 }

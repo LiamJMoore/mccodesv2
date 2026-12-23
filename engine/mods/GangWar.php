@@ -8,6 +8,9 @@ declare(strict_types=1);
  * `v4_wars` holds the terms and the score of each, and is kept when the war is over. A war ends when its time is up
  * (the better score wins), when one side's surrender is accepted, or when a gang is out of respect. Whoever wins takes
  * what was staked. Wars from before this had no end and no stake, and keep it that way.
+ *
+ * Who may be declared on is in GangWarFair.php, and what everybody is told in GangWarNews.php. A war keeps the rules it began
+ * with (`rules` in v4_wars): in one from before MCC_WAR_RULES only fights and nights score.
  */
 const MCC_WAR_DAYS = 7;                    // how long a war lasts
 const MCC_WAR_MEET_HOURS = 24;             // how long the other side has to match the stake: later would be betting on a known result
@@ -15,23 +18,29 @@ const MCC_WAR_STAKE_MAX = 50000000;
 const MCC_WAR_TRUCE_HOURS = 48;            // after a war, before either can declare on the other again
 const MCC_WAR_SAME = 3;                    // wins by one player over one other that score in a day: a war is not one unlucky person's
 const MCC_WAR_HELD = 1;                    // points for beating off an attack
+const MCC_WAR_RULES = 2;                   // the rules a war begins with today
+// what scores beside a fight, in a war with rules 2: points each. A lorry of theirs robbed of at least MCC_WAR_LORRY percent, or a block taken from one of theirs
+const MCC_WAR_SIDE = ['lorry' => 4, 'block' => 4];
+const MCC_WAR_LORRY = 25;
+const MCC_WAR_SIDE_DAY = 2;                // of the two together, how many score for one gang in 24 hours
+const MCC_WAR_SIDE_MOST = 5;               // and in the whole war: 20 points, and no more to be had from a friend on the other side
 
 /* ---- reading ---- */
 
 /** SQL: the war `w` is still being fought (`t` is its v4_wars row, if it has one). */
 const MCC_WAR_LIVE = '(`t`.`id` IS NULL OR `t`.`ends` = 0 OR `t`.`ends` > UNIX_TIMESTAMP())';
 
-/** A gang's wars: each with 'them' (the other gang), 'ours' (we declared it), the terms and score, and the surrender offers from each side. */
+/** A gang's wars: each with 'them' (the other gang), 'ours' (we declared it), the terms and score, the rules it goes by, and the surrender offers from each side. */
 function gang_wars(int $gang): array
 {
     global $db;
     $wars = [];
-    foreach ($db->all('SELECT `w`.*, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `t`.`ends`, `t`.`stake`, `t`.`met`, `t`.`a_score`, `t`.`b_score`, `o`.`surID`, `o`.`surMSG`, `s`.`surID` AS `sent`
+    foreach ($db->all('SELECT `w`.*, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `t`.`ends`, `t`.`stake`, `t`.`met`, `t`.`a_score`, `t`.`b_score`, `t`.`rules`, `o`.`surID`, `o`.`surMSG`, `s`.`surID` AS `sent`
                        FROM `gangwars` AS `w` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = IF(`w`.`warDECLARER` = ?, `w`.`warDECLARED`, `w`.`warDECLARER`) LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID`
                        LEFT JOIN `surrenders` AS `o` ON `o`.`surWAR` = `w`.`warID` AND `o`.`surTO` = ? LEFT JOIN `surrenders` AS `s` ON `s`.`surWAR` = `w`.`warID` AND `s`.`surWHO` = ?
                        WHERE `w`.`warDECLARER` = ? OR `w`.`warDECLARED` = ? ORDER BY `w`.`warTIME` DESC', [$gang, $gang, $gang, $gang, $gang]) as $w) {
         $ours = (int)$w['warDECLARER'] === $gang;
-        $wars[(int)$w['warID']] = ['id' => (int)$w['warID'], 'since' => (int)$w['warTIME'], 'ours' => $ours, 'them' => $w, 'offered' => $w['surID'] !== null ? ['surID' => (int)$w['surID'], 'surMSG' => $w['surMSG']] : null, 'sent' => $w['sent'] !== null, 'ends' => (int)$w['ends'], 'stake' => (int)$w['stake'], 'met' => (int)$w['met'] === 1,
+        $wars[(int)$w['warID']] = ['id' => (int)$w['warID'], 'since' => (int)$w['warTIME'], 'ours' => $ours, 'them' => $w, 'offered' => $w['surID'] !== null ? ['surID' => (int)$w['surID'], 'surMSG' => $w['surMSG']] : null, 'sent' => $w['sent'] !== null, 'ends' => (int)$w['ends'], 'stake' => (int)$w['stake'], 'met' => (int)$w['met'] === 1, 'rules' => (int)$w['rules'],
             'score' => (int)$w[$ours ? 'a_score' : 'b_score'], 'against' => (int)$w[$ours ? 'b_score' : 'a_score']];
     }
     return array_values($wars);
@@ -44,14 +53,6 @@ function gang_all_wars(): array
     return $db->all('SELECT `w`.*, `g1`.`gangNAME` AS `declarer`, `g1`.`gangPREF` AS `dtag`, `g1`.`gangRESPECT` AS `drespect`, `g2`.`gangNAME` AS `defender`, `g2`.`gangPREF` AS `ftag`, `g2`.`gangRESPECT` AS `frespect`, `t`.`ends`, `t`.`stake`, `t`.`met`, `t`.`a_score`, `t`.`b_score`
                      FROM `gangwars` AS `w` INNER JOIN `gangs` AS `g1` ON `w`.`warDECLARER` = `g1`.`gangID` INNER JOIN `gangs` AS `g2` ON `w`.`warDECLARED` = `g2`.`gangID` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID`
                      WHERE ' . MCC_WAR_LIVE . ' ORDER BY `g1`.`gangRESPECT` + `g2`.`gangRESPECT` DESC, `w`.`warID` LIMIT 100');
-}
-
-/** Gangs a war can be declared on: every other one there is no war with. */
-function gang_rivals(int $gang): array
-{
-    global $db;
-    return $db->all("SELECT `gangID`, `gangNAME`, `gangRESPECT` FROM `gangs` AS `g` WHERE `gangID` <> ? AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE (`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = `g`.`gangID`)
-                     OR (`w`.`warDECLARED` = ? AND `w`.`warDECLARER` = `g`.`gangID`)) ORDER BY `gangRESPECT` DESC LIMIT 500", [$gang, $gang, $gang]);
 }
 
 /** Wars that are over, latest first: ['them' => name as HTML, 'won' => true, false or null for a draw, 'how', 'score', 'against', 'pot', 'ended']. */
@@ -72,7 +73,7 @@ function gang_war_hits(array $wars): array
 {
     global $db;
     $out = [];
-    foreach ($wars ? array_reverse($db->all('SELECT `war`, `at`, `side`, `winner`, `loser`, `city`, `points` FROM `v4_war_hits` WHERE `war` IN (' . implode(', ', array_map('intval', $wars)) . ') ORDER BY `at` DESC, `id` DESC LIMIT 3000')) : [] as $h) {
+    foreach ($wars ? array_reverse($db->all('SELECT `war`, `at`, `side`, `winner`, `loser`, `city`, `points`, `kind` FROM `v4_war_hits` WHERE `war` IN (' . implode(', ', array_map('intval', $wars)) . ') ORDER BY `at` DESC, `id` DESC LIMIT 3000')) : [] as $h) {
         $out[(int)$h['war']][] = $h;
     }
     return $out;
@@ -80,12 +81,13 @@ function gang_war_hits(array $wars): array
 
 /**
  * How a war has gone, from its rows in gang_war_hits(): ['days' => [date => ['us', 'them', 'best' => [player, points]]], 'cities' => [id => ['us', 'them']],
- * 'people' => [player => ['ours', 'points', 'wins', 'run', 'best']], 'streak' => [side, how many in a row now]].
- * 'run' is a fighter's wins since they last lost.
+ * 'people' => [player => ['ours', 'points', 'wins', 'run', 'best', 'night', 'lorry', 'block']], 'streak' => [side, how many in a row now], 'from' => [side => points by kind]].
+ * 'run' is a fighter's wins since they last lost. Only a fight is a win, or a loss. Somebody who has changed sides is there twice: what they did for the second one is under minus their number.
+ * Whoever robs a lorry may not have been known: their name is left out of it, but for their own gang ($own).
  */
-function gang_war_story(array $hits, bool $ours): array
+function gang_war_story(array $hits, bool $ours, bool $own = false): array
 {
-    $out = ['days' => [], 'cities' => [], 'people' => [], 'streak' => ['', 0]];
+    $out = ['days' => [], 'cities' => [], 'people' => [], 'streak' => ['', 0], 'from' => ['us' => [], 'them' => []]];
     $day = [];
     foreach ($hits as $h) {
         $us = ($h['side'] === 'a') === $ours;
@@ -94,15 +96,27 @@ function gang_war_story(array $hits, bool $ours): array
         [$w, $l, $n] = [(int)$h['winner'], (int)$h['loser'], (int)$h['points']];
         $out['days'][$date] ??= ['us' => 0, 'them' => 0, 'best' => null];
         $out['days'][$date][$side] += $n;
-        $day[$date][$w] = ($day[$date][$w] ?? 0) + $n;
         $out['cities'][(int)$h['city']] ??= ['us' => 0, 'them' => 0];
         $out['cities'][(int)$h['city']][$side] += $n;
-        $out['people'][$w] ??= ['ours' => $us, 'points' => 0, 'wins' => 0, 'run' => 0, 'best' => 0];
-        $out['people'][$w]['points'] += $n;
-        $out['people'][$w]['wins']++;
-        $out['people'][$w]['best'] = max($out['people'][$w]['best'], ++$out['people'][$w]['run']);
-        if (isset($out['people'][$l])) {
-            $out['people'][$l]['run'] = 0;
+        $kind = (string)($h['kind'] ?? 'fight');
+        $out['from'][$side][$kind] = ($out['from'][$side][$kind] ?? 0) + $n;
+        if ($kind === 'lorry' && !($us && $own)) {
+            continue;
+        }
+        $day[$date][$w] = ($day[$date][$w] ?? 0) + $n;
+        $k = ($out['people'][$w]['ours'] ?? $us) === $us ? $w : -$w;
+        $out['people'][$k] ??= ['ours' => $us, 'points' => 0, 'wins' => 0, 'run' => 0, 'best' => 0, 'night' => 0, 'lorry' => 0, 'block' => 0];
+        $out['people'][$k]['points'] += $n;
+        if ($kind !== 'fight') {
+            $out['people'][$k][$kind] = ($out['people'][$k][$kind] ?? 0) + 1;
+            continue;
+        }
+        $out['people'][$k]['wins']++;
+        $out['people'][$k]['best'] = max($out['people'][$k]['best'], ++$out['people'][$k]['run']);
+        foreach ([$l, -$l] as $beaten) {
+            if (isset($out['people'][$beaten])) {
+                $out['people'][$beaten]['run'] = 0;
+            }
         }
         $out['streak'] = $out['streak'][0] === $side ? [$side, $out['streak'][1] + 1] : [$side, 1];
     }
@@ -122,11 +136,12 @@ function gang_war_between(int $a, int $b): bool
     return $db->value('SELECT 1 FROM `gangwars` WHERE (`warDECLARER` = ? AND `warDECLARED` = ?) OR (`warDECLARER` = ? AND `warDECLARED` = ?) LIMIT 1', [$a, $b, $b, $a]) !== null;
 }
 
-function gang_declare(int $gang, int $by, int $on, int $stake = 0): array
+/** $called is an ally answering a call to a war that is on already (Pacts.php): they keep their word, whoever it is against. */
+function gang_declare(int $gang, int $by, int $on, int $stake = 0, bool $called = false): array
 {
     global $db;
     gang_wars_settle([$gang, $on]);
-    return gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $on, $stake) {
+    $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $on, $stake, $called) {
         if ($on === $gang) {
             gang_refuse('You cannot declare war on your own gang.');
         }
@@ -139,26 +154,39 @@ function gang_declare(int $gang, int $by, int $on, int $stake = 0): array
         if ($stake < 0 || $stake > MCC_WAR_STAKE_MAX) {
             gang_refuse('A stake is a plain amount, up to ' . money_formatter(MCC_WAR_STAKE_MAX) . '.');
         }
-        $over = (int)$db->value('SELECT MAX(`ended`) FROM `v4_wars` WHERE (`a` = ? AND `b` = ?) OR (`a` = ? AND `b` = ?)', [$gang, $on, $on, $gang], 0);
-        if ($over > time() - MCC_WAR_TRUCE_HOURS * 3600) {
-            gang_refuse('There is a truce between you for ' . MCC_WAR_TRUCE_HOURS . ' hours after a war. Let them bury their dead.');
+        $bar = war_bar($gang, $on);
+        if ($bar['why'] !== null && !($called && $bar['yields'])) {
+            gang_refuse($bar['why']);
         }
         vault_why('war', $by);
         if (!vault_take($gang, $stake)) {
             gang_refuse('The stake comes out of the vault, and the vault does not hold that much.');
         }
-        $now = time();
-        $war = $db->insert('gangwars', ['warDECLARER' => $gang, 'warDECLARED' => $on, 'warTIME' => $now]);
-        $db->run('REPLACE INTO `v4_wars` (`id`, `a`, `b`, `a_name`, `b_name`, `started`, `ends`, `stake`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$war, $gang, $on, $g['gangNAME'], $gangs[$on]['gangNAME'], $now, $now + MCC_WAR_DAYS * 86400, $stake]);
-        $line = gang_link($g) . ' declared war on ' . gang_link($gangs[$on]) . ($stake > 0 ? ', with ' . money_formatter($stake) . ' on it' : '');
-        gang_log($gang, $line);
-        gang_log($on, $line);
-        $them = gang_plain($gangs[$on]['gangNAME']);
-        pact_declared($gang, $on);
-        event_add((int)$gangs[$on]['gangPRESIDENT'], gang_link($g) . " have declared war on your gang. <a href='yourgang.php?action=warview'>The war room</a>");
-        wire_post('gang', $by, 'led ' . gang_plain($g['gangNAME']) . ' to war with ' . $them);
-        return ['name' => $them, 'stake' => $stake];
-    }, array_filter([(int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$on], 0)]), [$on]);
+        gang_war_begin($g, $gangs[$on], $by, $stake);
+        return ['name' => gang_plain($gangs[$on]['gangNAME']), 'stake' => $stake];
+    }, [], [$on]);
+    if ($out['ok']) {
+        war_news_out();
+    }
+    return $out;
+}
+
+/** A war begins, with today's rules. Both gangs are locked, there is none between them, and the stake has left the vault of $g. $agreed: the other side was asked, and said yes. */
+function gang_war_begin(array $g, array $on, int $by, int $stake, bool $agreed = false): int
+{
+    global $db;
+    [$a, $b] = [(int)$g['gangID'], (int)$on['gangID']];
+    $now = time();
+    $war = $db->insert('gangwars', ['warDECLARER' => $a, 'warDECLARED' => $b, 'warTIME' => $now]);
+    $db->run('REPLACE INTO `v4_wars` (`id`, `a`, `b`, `a_name`, `b_name`, `started`, `ends`, `stake`, `rules`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$war, $a, $b, $g['gangNAME'], $on['gangNAME'], $now, $now + MCC_WAR_DAYS * 86400, $stake, MCC_WAR_RULES]);
+    $line = gang_link($g) . ($agreed ? ' and ' . gang_link($on) . ' agreed on a war' : ' declared war on ' . gang_link($on)) . ($stake > 0 ? ', with ' . money_formatter($stake) . ' on it' : '');
+    gang_log($a, $line);
+    gang_log($b, $line);
+    $db->exec("UPDATE `v4_war_asks` SET `state` = 'gone', `answered` = ? WHERE `state` = 'open' AND ((`gang` = ? AND `on_gang` = ?) OR (`gang` = ? AND `on_gang` = ?))", [$now, $a, $b, $b, $a]);
+    pact_declared($a, $b);
+    war_begun(['id' => $war, 'a' => $a, 'b' => $b, 'a_name' => $g['gangNAME'], 'b_name' => $on['gangNAME'], 'stake' => $stake, 'ends' => $now + MCC_WAR_DAYS * 86400], $agreed);
+    wire_post('gang', $by, 'led ' . gang_plain($g['gangNAME']) . ' to war with ' . gang_plain($on['gangNAME']));
+    return $war;
 }
 
 /** The side that was declared on puts up as much as the side that declared: now the winner takes both. */
@@ -221,7 +249,7 @@ function gang_answer_surrender(int $gang, int $by, int $offer, bool $accept): ar
 {
     global $db;
     $them = (int)$db->value('SELECT `surWHO` FROM `surrenders` WHERE `surID` = ? AND `surTO` = ?', [$offer, $gang], 0);
-    return gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $offer, $accept, $them) {
+    $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $offer, $accept, $them) {
         $s = $db->row('SELECT `surWAR` FROM `surrenders` WHERE `surID` = ? AND `surTO` = ? AND `surWHO` = ? FOR UPDATE', [$offer, $gang, $them]);
         if ($s === null || !isset($gangs[$them]) || gang_war_against($gang, (int)$s['surWAR']) !== $them) {
             gang_refuse('That offer is not there any more.');
@@ -237,6 +265,10 @@ function gang_answer_surrender(int $gang, int $by, int $offer, bool $accept): ar
         }
         return ['name' => gang_plain($gangs[$them]['gangNAME']), 'pot' => $pot];
     }, [], $them > 0 ? [$them] : []);
+    if ($out['ok'] && $accept) {
+        war_news_out();
+    }
+    return $out;
 }
 
 /* ---- the score ---- */
@@ -274,6 +306,40 @@ function gang_war_hit(int $won, int $lost, int $winner, int $loser, int $city, i
     $side = (int)$w['a'] === $won ? 'a' : 'b';
     $db->insert('v4_war_hits', ['war' => $war, 'at' => time(), 'side' => $side, 'winner' => $winner, 'loser' => $loser, 'city' => $city, 'points' => $points]);
     $db->exec("UPDATE `v4_wars` SET `{$side}_score` = `{$side}_score` + ? WHERE `id` = ?", [$points, $war]);
+    war_scored($w, $side, $points);
+}
+
+/**
+ * Something else one gang has done to another: a 'lorry' of theirs robbed, or a 'block' taken from one of theirs. $winner did it, $loser had it.
+ * It scores in a war with today's rules, once for each kind and loser in a war, and only so many in a day and in the whole of it. Nothing at all
+ * between two accounts that look like one person's. Call inside a transaction, as the last thing in it that locks. Returns the points.
+ */
+function gang_war_side(string $kind, int $won, int $lost, int $winner, int $loser, int $city): int
+{
+    global $db;
+    if ($won <= 0 || $lost <= 0 || $won === $lost || $winner <= 0 || $loser <= 0) {
+        return 0;
+    }
+    $war = (int)$db->value("SELECT `t`.`id` FROM `v4_wars` AS `t` INNER JOIN `gangwars` AS `w` ON `w`.`warID` = `t`.`id` WHERE `t`.`state` = 'on' AND `t`.`rules` >= 2 AND `t`.`ends` > ? AND ((`t`.`a` = ? AND `t`.`b` = ?) OR (`t`.`a` = ? AND `t`.`b` = ?)) ORDER BY `t`.`id` DESC LIMIT 1", [time(), $won, $lost, $lost, $won], 0);
+    if ($war === 0 || kin_same_hand($winner, $loser)) {
+        return 0;
+    }
+    $w = $db->row("SELECT * FROM `v4_wars` WHERE `id` = ? AND `state` = 'on' FOR UPDATE", [$war]);         // everybody who scores waits here, so the counts below are true
+    if ($w === null) {
+        return 0;
+    }
+    $side = (int)$w['a'] === $won ? 'a' : 'b';
+    $had = $db->all("SELECT `at`, `kind`, `loser` FROM `v4_war_hits` WHERE `war` = ? AND `side` = ? AND `kind` IN ('lorry', 'block') LOCK IN SHARE MODE", [$war, $side]);
+    if (count($had) >= MCC_WAR_SIDE_MOST || count(array_filter($had, fn (array $h): bool => (int)$h['at'] > time() - 86400)) >= MCC_WAR_SIDE_DAY || array_filter($had, fn (array $h): bool => $h['kind'] === $kind && (int)$h['loser'] === $loser)) {
+        return 0;
+    }
+    $points = MCC_WAR_SIDE[$kind];
+    $db->insert('v4_war_hits', ['war' => $war, 'at' => time(), 'side' => $side, 'winner' => $winner, 'loser' => $loser, 'city' => $city, 'points' => $points, 'kind' => $kind]);
+    $db->exec("UPDATE `v4_wars` SET `{$side}_score` = `{$side}_score` + ? WHERE `id` = ?", [$points, $war]);
+    $name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$winner], '');
+    chat_notice("g{$won}", "{$name} " . ['lorry' => 'has had a lorry off ', 'block' => 'has taken a block from '][$kind] . gang_plain($w[$side === 'a' ? 'b_name' : 'a_name']) . ". {$points} points in the war.", 'war');
+    war_scored($w, $side, $points);
+    return $points;
 }
 
 /**
@@ -289,8 +355,9 @@ function gang_war_night(int $won, int $lost, int $best, int $foe, int $city): in
         return 0;
     }
     $side = (int)$w['a'] === $won ? 'a' : 'b';
-    $db->insert('v4_war_hits', ['war' => $war, 'at' => time(), 'side' => $side, 'winner' => $best, 'loser' => $foe, 'city' => $city, 'points' => MCC_SIEGE_WAR]);
+    $db->insert('v4_war_hits', ['war' => $war, 'at' => time(), 'side' => $side, 'winner' => $best, 'loser' => $foe, 'city' => $city, 'points' => MCC_SIEGE_WAR, 'kind' => 'night']);
     $db->exec("UPDATE `v4_wars` SET `{$side}_score` = `{$side}_score` + ? WHERE `id` = ?", [MCC_SIEGE_WAR, $war]);
+    war_scored($w, $side, MCC_SIEGE_WAR);
     $move = min(MCC_SIEGE_RESPECT, max(0, (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$lost], 0) - 20));
     if ($move > 0) {
         $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$move, $lost]);
@@ -336,6 +403,7 @@ function gang_war_finish(int $war, string $how, int $loser = 0): array
     $db->exec('DELETE FROM `gangwars` WHERE `warID` = ?', [$war]);
     armoury_war_over($a);
     armoury_war_over($b);
+    war_ended($w, $state, $how, $state === 'draw' ? 0 : $pot);
     $names = [$a => "<a href='gangs.php?action=view&amp;ID={$a}'>" . e(gang_plain($w['a_name'])) . '</a>', $b => "<a href='gangs.php?action=view&amp;ID={$b}'>" . e(gang_plain($w['b_name'])) . '</a>'];
     [$win, $lose] = $state === 'b' ? [$b, $a] : [$a, $b];
     $score = max((int)$w['a_score'], (int)$w['b_score']) . ' to ' . min((int)$w['a_score'], (int)$w['b_score']);

@@ -78,13 +78,14 @@ def balance():
     check(all(0.6 <= got[str(x)][0] <= 0.9 and got[str(x)][1] <= 0.95 for x in levels), "at levels 5 to 100 the daily reward and three missions in five come to 60-90% of a day's crime, and every mission to no more than 95%", got)
     r = php("""$bad = []; $seen = [];
         foreach ([1, 3, 5, 12, 40, 100] as $l) { foreach ([0, 1] as $some) {
-            $f = ['level' => $l, 'rivals' => 3 * $some, 'boss' => 99 * $some, 'shops' => 99, 'bounties' => $some, 'recipes' => 99 * $some, 'elsewhere' => 3 * $some, 'outfit' => 3 * $some, 'barrels' => $some, 'chapter' => $some];
+            $f = ['level' => $l, 'rivals' => 3 * $some, 'boss' => 99 * $some, 'shops' => 99, 'bounties' => $some, 'recipes' => 99 * $some, 'elsewhere' => 3 * $some, 'outfit' => 3 * $some, 'barrels' => $some, 'chapter' => $some,
+                'prowl' => $some, 'hunts' => 2 * $some, 'night' => $some, 'road' => $some, 'spring' => $some, 'marks' => 2 * $some, 'lesson' => $some, 'inside' => $some];
             for ($i = 0; $i < 60; $i++) {
                 $d = missions_deal([0, 1, 2], $f, [], fn ($n) => random_int(0, $n - 1));
                 $k = array_column($d, 'mission');
                 if (count($d) !== 3 || count(array_unique($k)) !== 3) { $bad[] = [$l, $some, $k]; }
                 foreach ($d as $m) { $def = MCC_MISSIONS[$m['mission']]; $seen[$m['mission']] = 1;
-                    if (isset($def['retired']) || $l < ($def['level'] ?? 1) || $m['target'] < 1 || (isset($def['needs']) && $f[$def['needs']] < 1)) { $bad[] = [$l, $some, $m]; } }
+                    if (isset($def['retired']) || $l < max($def['level'] ?? 1, counter_level($def['stat'])) || $m['target'] < 1 || (isset($def['needs']) && $f[$def['needs']] < 1)) { $bad[] = [$l, $some, $m]; } }
             } } }
         echo '@@' . json_encode([$bad, array_keys($seen), array_keys(missions_pool()), trade_capacity(100)]);""")
     check(r[0] == [] and set(r[1]) == set(r[2]), "every deal is three different missions the player can do at that level and with what there is, and every kind turns up", (r[0][:3], set(r[2]) - set(r[1])))

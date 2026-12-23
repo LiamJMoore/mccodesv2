@@ -4,6 +4,7 @@ declare(strict_types=1);
  * LMCodes: the Wire, the city's live news.
  *
  *   wire.php                 the feed; kind= shows one kind, before= goes back
+ *   wire.php?go=1            the place to go to while something is over the city (engine/mods/Tonight.php)
  *   wire.php?after=120       only the lines newer than 120, as bare list items, for js/shell/wire.js
  */
 global $db, $ir, $userid, $h;
@@ -17,6 +18,15 @@ if (isset($_GET['after'])) {
     header('Content-Type: text/html; charset=iso-8859-1');
     header('Cache-Control: no-store');
     exit(wire_items(wire_lines(50, in_int('after', 0, $_GET), $kind), isset($_GET['days'])));
+}
+if (isset($_GET['go'])) {
+    $said = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $said = link_token_ok() ? tonight_act($userid, in_str('mark', 24, '', $_POST), in_int('part', 0, $_POST), in_int('way', -1, $_POST)) : play_expired();
+    }
+    echo tonight_page($ir, $said);
+    $h->endpage();
+    exit;
 }
 $before = in_int('before', 0, $_GET);
 $lines = wire_lines(WIRE_PAGE + 1, 0, $kind, $before);

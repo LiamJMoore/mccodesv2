@@ -114,3 +114,18 @@ button.linkish{min-height:40px;padding:0;background:none;color:var(--acc3)!impor
 
 /* the city's precincts and the nights over them (engine/mods/SiegeView.php) */
 .nights{list-style:none;margin:0;padding:0}.nights li{border-bottom:1px solid var(--line)}.nights a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:10px 0;color:var(--ink)}.nights b{font:900 21px/1.2 var(--disp)}.nights span{grid-row:2;color:var(--mute)}.nights a:hover b{color:var(--acc3)}.precincts{margin:0 0 26px}
+
+/* the city the gang goes for this week, and who has been at it (engine/mods/TurfPlan.php) */
+.counts{list-style:none;margin:0 0 20px;padding:0;columns:2;column-gap:40px;max-width:900px}.counts li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:baseline;padding:5px 0;break-inside:avoid}.counts b{font:900 21px/1.1 var(--disp);color:var(--acc3);text-align:right}
+.aim{margin:0 0 30px;scroll-margin-top:80px}.aim>h4{margin-top:0}.aim>p{max-width:68ch}
+.aim:has(.aim-top){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);border-radius:var(--r);overflow:hidden;background:var(--card2)}
+.aim-top{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:230px;padding:20px;background:#111 center bottom/cover}
+.aim-top::before{content:"";position:absolute;inset:0;background:linear-gradient(#0B0B0D10 20%,#0B0B0DD8 80%)}.aim-top>*{position:relative}
+.aim-top small{color:#EDE6D4;font-size:15px}.page .aim-top h4{margin:0;font-size:42px;line-height:1.05;color:#fff;overflow-wrap:anywhere}.aim-top p{margin:6px 0 0;font-size:18px;color:#EDE6D4}.aim-top p b{color:var(--acc3)}
+.aim-how{padding:20px 22px}.aim-how ol{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}.aim-how ol span{display:block;margin-bottom:4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.aim-how .bar{--c:#8A8577}.aim-how .us .bar{--c:var(--acc)}.aim-how .us span{color:var(--acc3)}
+.aim-how h5{margin:0 0 6px;font:900 19px/1.2 var(--disp)}
+.hands{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}.hands li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:44px}.hands a{color:var(--ink);display:block;padding:11px 0;overflow-wrap:anywhere}.hands b{font-variant-numeric:tabular-nums}
+.aim-how .quiet{margin:0 0 12px}
+.aim-pick{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0}.aim-pick label{flex:1 0 100%;color:var(--mute)}.aim-pick select{flex:1 1 180px;min-width:0;max-width:340px;min-height:44px;margin:0}.aim-pick button{min-height:44px}
+@media (max-width:900px){.aim:has(.aim-top){grid-template-columns:minmax(0,1fr);margin:0 -14px 26px;border-radius:0}.aim-top{min-height:170px;padding:16px 14px}.aim-how{padding:16px 14px}.hands{grid-template-columns:minmax(0,1fr)}.counts{columns:1}.aim-pick button{flex:1 1 auto}}

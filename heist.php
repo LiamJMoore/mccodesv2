@@ -2,7 +2,8 @@
 declare(strict_types=1);
 /**
  * Engine v4: heists. One page with four faces: the board (pick a job, or a crew that wants hands), the lobby, the job
- * itself and how it went. Which one shows depends on where the player's crew is. The rules are in engine/mods/Heist.php.
+ * itself and how it went. Which one shows depends on where the player's crew is. The rules are in
+ * engine/mods/Heist.php; who is asked, the same crew again and crews without promises in HeistCrew.php, and what they look like in HeistView.php.
  *
  * An action sends the player back here with a redirect, so the header and the sidebar show the money and brave as they
  * are afterwards. heist.php?peek=1 answers with the crew's revision number; js/page/heist.js asks for it every few
@@ -32,12 +33,6 @@ function heist_form(string $do, string $inner, array $hidden = [], string $class
     return play_form('heist.php', 'heist', $inner, ['do' => $do] + $hidden, $class, heist_token());
 }
 
-function heist_clock(int $left, bool $reload = false): string
-{
-    $left = max(0, $left);
-    return "<time data-left='{$left}'" . ($reload ? ' data-reload' : '') . '>' . ($left >= 3600 ? intdiv($left, 3600) . ':' . sprintf('%02d', intdiv($left % 3600, 60)) : intdiv($left, 60)) . ':' . sprintf('%02d', $left % 60) . '</time>';
-}
-
 if (isset($_POST['do'])) {
     $crew = in_int('crew', 0, $_POST);
     $do = in_str('do', 12, '', $_POST);
@@ -48,8 +43,12 @@ if (isset($_POST['do'])) {
         $_SESSION['heist_said'] = play_outcome('info', 'Not your crew', 'You are not in that crew any more.');
     } else {
         $why = match ($do) {
-            'open' => heist_open($userid, in_str('job', 16, '', $_POST), $role, in_choice('share', ['city', 'gang', 'none'], 'none', $_POST)),
-            'join' => heist_join($userid, $crew, $role),
+            'open' => heist_open($userid, in_str('job', 16, '', $_POST), $role, in_choice('share', ['city', 'gang', 'none'], 'none', $_POST), in_choice('deal', ['even', 'open'], 'even', $_POST)),
+            'join' => heist_join($userid, $crew, $role, in_choice('deal', ['even', 'open'], 'even', $_POST)),
+            'ask' => heist_ask($userid, $crew, in_int('who', 0, $_POST)),
+            'refuse' => crewask_refuse('heist', $userid, in_int('old', 0, $_POST)),
+            'again' => heist_again($userid, in_int('old', 0, $_POST), $asked),
+            'quietly' => heist_quietly($userid, $crew, in_str('quiet', 6, '', $_POST)),
             'hire' => heist_hire($userid, $crew, $role),
             'kick' => heist_kick($userid, $crew, $role),
             'buy', 'return' => heist_prepare($userid, $crew, in_str('prep', 12, '', $_POST), $do === 'buy'),
@@ -65,6 +64,10 @@ if (isset($_POST['do'])) {
         };
         if ($why !== null) {
             $_SESSION['heist_said'] = play_outcome('info', 'No go', $why);
+        } elseif ($do === 'ask') {
+            $_SESSION['heist_said'] = play_outcome('info', 'Asked', 'They have been told, and the crew waits for them until ' . heist_when(time() + MCC_HEIST_KEEP) . '. You need not sit here.');
+        } elseif ($do === 'again' && $asked !== null) {
+            $_SESSION['heist_said'] = play_outcome('info', 'The same crew again', $asked ? 'Asked: ' . e(implode(', ', $asked)) . '. The crew waits for them until ' . heist_when(time() + MCC_HEIST_KEEP) . '.' : 'None of them can be asked just now. Look below for who can.');
         }
     }
     while (ob_get_level() > 0) {
@@ -74,8 +77,8 @@ if (isset($_POST['do'])) {
     exit;
 }
 
-/** The faces of a crew, one place after another. $side is what stands at the end of each line. */
-function heist_crew_html(array $c, int $userid, callable $side): string
+/** The faces of a crew, one place after another. $side is what stands at the end of each line; $past, where it is known, how many jobs each has done with this player. */
+function heist_crew_html(array $c, int $userid, callable $side, array $past = []): string
 {
     $out = "<ol class='h-crew'>";
     foreach ($c['crew'] as $role => $m) {
@@ -89,7 +92,8 @@ function heist_crew_html(array $c, int $userid, callable $side): string
             $who = "<b>Hired hand</b><small>{$r['name']}. " . heist_signed(MCC_HEIST_HAND_SKILL) . ' points, and ' . MCC_HEIST_HAND_CUT[count($c['crew'])] . '% of the split</small>';
         } else {
             $face = art_face_img($m['userid'], 48);
-            $who = "<b><a href='viewuser.php?u={$m['userid']}'>" . e($m['name']) . '</a>' . ($m['userid'] === $c['leader'] ? " <span class='tag'>Leader</span>" : '') . "</b><small>{$r['name']}. " . ucfirst($r['word']) . ' ' . number_format((int)$m['stat']) . ' against ' . $par . ': ' . heist_signed($m['skill']) . ' points</small>';
+            $who = "<b><a href='viewuser.php?u={$m['userid']}'>" . e($m['name']) . '</a>' . ($m['userid'] === $c['leader'] ? " <span class='tag'>Leader</span>" : '') . "</b><small>{$r['name']}. " . ucfirst($r['word']) . ' ' . number_format((int)$m['stat']) . ' against ' . $par . ': ' . heist_signed($m['skill']) . ' points</small>'
+                . ($c['deal'] === 'open' ? "<small class='h-rec'>" . heist_record($m['fair'], $m['ran']) . '</small>' : '') . (($past[$m['userid']] ?? 0) > 0 ? "<small>You have worked together {$past[$m['userid']]} time" . ($past[$m['userid']] === 1 ? '' : 's') . '</small>' : '');
         }
         $out .= '<li' . ($m !== null && $m['userid'] === $userid ? " class='you'" : '') . ">{$face}<div>{$who}</div><div class='h-side'>" . $side($role, $m) . '</div></li>';
     }
@@ -147,6 +151,21 @@ function heist_news(array $c): string
     return $l['ok'] ? play_outcome('win', "{$w[0]}: it works", $bag . "Heat is at {$c['heat']}.") : play_outcome('lose', "{$w[0]}: it goes wrong", ($bag !== '' ? "You grab what you can. {$bag}" : '') . "Heat is up {$l['heat']}, to {$c['heat']}.");
 }
 
+/** The way to call the same people together, or to join whoever has. */
+function heist_again_html(array $c, int $userid): string
+{
+    $others = array_diff_key(heist_players($c), [$userid => 1]);
+    if (!$others || $c['ended'] < time() - MCC_HEIST_AGAIN * 86400) {
+        return '';
+    }
+    $have = heist_again_open($c['id']);
+    if ($have !== null && heist_player($userid)['heist'] === (int)$have['id']) {
+        return "<p class='h-again'><a class='btn' href='heist.php'>To your crew</a></p>";
+    }
+    $names = e(implode(', ', array_column($others, 'name')));
+    return heist_form('again', "<button class='big'>" . ($have === null ? 'Same crew again' : 'Join them again') . '</button><small>' . ($have === null ? "Asks {$names} by name. The crew waits a day, so you can all rest first." : e((string)$have['username']) . ' has called the crew back together.') . '</small>', ['old' => $c['id']], 'h-again');
+}
+
 /** How it went: for a member, after the end. */
 function heist_report(array $c, int $userid, bool $fresh): void
 {
@@ -160,22 +179,22 @@ function heist_report(array $c, int $userid, bool $fresh): void
         default => play_outcome('lose', 'It went wrong', ($last !== null && $last['phase'] < count($job['phases']) - 1 ? 'Too much heat. The street filled with blue lights before you reached the door.' : 'You did not get clear. The money is in an evidence locker.')
             . ($mine['jail'] + $mine['hospital'] === 0 ? ' You slipped away on foot.' : ''), $gains),
     };
-    echo "<h3>{$job['name']}</h3>" . ($fresh ? $card : str_replace(' data-outcome=', ' data-was=', $card)) . "<div class='h-two'><div>" . heist_plan($c['job'], $c['state'] === 'won' ? count($job['phases']) : ($last['phase'] ?? 0) + ($c['state'] === 'bailed' ? 1 : 0), heist_failed($c)) . heist_log_html($c) . '</div><div>';
+    echo "<div class='h-run'><h3>{$job['name']}</h3>" . ($fresh ? heist_breath($c) . $card : str_replace(' data-outcome=', ' data-was=', $card)) . "<div class='h-two'><div>" . heist_plan($c['job'], $c['state'] === 'won' ? count($job['phases']) : ($last['phase'] ?? 0) + ($c['state'] === 'bailed' ? 1 : 0), heist_failed($c)) . heist_log_html($c) . '</div><div>';
     $places = count($c['crew']);
     $split = heist_split($c['take'], $c['outlay'], $places, count(heist_players($c)));
-    echo '<h4>The split</h4>';
+    echo heist_deeds_html($c, $userid) . '<h4>The split</h4>';
     if ($c['take'] > 0) {
         echo "<dl class='h-sum'><div><dt>The take</dt><dd>" . money_formatter($c['take']) . '</dd></div>'
             . ($split['back'] > 0 ? '<div><dt>Costs back to the leader</dt><dd>' . money_formatter($split['back']) . '</dd></div>' : '')
             . ($split['hands'] > 0 ? '<div><dt>Hired hands</dt><dd>' . money_formatter($split['hands']) . '</dd></div>' : '')
-            . '<div><dt>Each player, before bonuses</dt><dd>' . money_formatter($split['each']) . '</dd></div></dl>';
+            . '<div><dt>' . (heist_deal_on($c) && $c['state'] === 'won' ? 'An even share, had everybody shared' : 'Each player, before bonuses') . '</dt><dd>' . money_formatter($split['each']) . '</dd></div></dl>';
     } elseif ($c['outlay'] > 0) {
         echo '<p class="quiet">Nothing to share. The ' . money_formatter($c['outlay']) . ' spent on the job is gone too.</p>';
     } else {
         echo '<p class="quiet">Nothing to share.</p>';
     }
     echo heist_crew_html($c, $userid, fn ($role, $m) => $m['userid'] === 0 ? '' : ($m['jail'] > 0 ? "<span class='tag bad'>Jail, {$m['jail']} min</span>" : ($m['hospital'] > 0 ? "<span class='tag bad'>Hospital, {$m['hospital']} min</span>" : ($m['paid'] > 0 ? '<b class="h-money">' . money_formatter($m['paid']) . '</b>' : '<span class="tag">Got clear</span>'))));
-    echo heist_form('close', '<button>Back to the board</button>') . '</div></div>';
+    echo heist_again_html($c, $userid) . heist_form('close', '<button class="ghost">Back to the board</button>') . '</div></div></div>';
 }
 
 $view = in_int('view', 0, $_GET);
@@ -197,6 +216,7 @@ if ($c === null && $me['report'] > 0 && ($r = heist_load($me['report'])) !== nul
     $fresh = ($_SESSION['heist_seen'] ?? '') !== "{$r['id']}:" . count($r['log']) . ":{$r['state']}";
     heist_news($r);
     echo $said;
+    $fresh ? best_tell($userid, 'heist') : null;
     heist_report($r, $userid, $fresh);
     $h->endpage();
     exit;
@@ -212,16 +232,21 @@ if ($c !== null && $c['state'] === 'running') {
     $may = heist_deciders($c);
     $mine = in_array($userid, $may, true);
     $lead = $c['crew'][$phase['role']];
-    $age = time() - $c['touched'];
+    $age = time() - heist_since($c);
+    $quiet = heist_quiet_left($c);
+    $mine = $mine && $quiet === 0;
     $bonus = heist_bonus($c, $n);
     $mood = $c['heat'] < 25 ? 'Nobody has noticed' : ($c['heat'] < 50 ? 'Somebody made a call' : ($c['heat'] < 75 ? 'Sirens, some way off' : 'They are outside'));
-    echo "<div class='h-run' data-heist-live='{$c['id']}:{$c['rev']}'><h3>{$job['name']}</h3>{$said}" . heist_news($c)
+    $news = heist_news($c);
+    echo "<div class='h-run' data-heist-live='{$c['id']}:{$c['rev']}'><h3>{$job['name']}</h3>" . ($news === '' ? '' : heist_breath($c)) . $said . $news
         . "<div class='h-stage'>" . heist_plan($c['job'], $n, heist_failed($c)) . "<div class='h-gauges'><div class='h-heat' style='--v:{$c['heat']}%'><span>Heat <b>{$c['heat']}</b></span><i role='img' aria-label='Heat {$c['heat']} of 100'></i><small>{$mood}</small></div>"
-        . "<div class='h-take'><span>In the bags</span><b>" . money_formatter($c['take']) . "</b></div></div></div><div class='h-two'><div><h4>" . ($n + 1) . ". {$phase['name']}</h4>";
+        . "<div class='h-take'><span>In the bags</span><b>" . money_formatter($c['take']) . "</b></div></div></div><div class='h-two'><div>" . ($quiet > 0 ? heist_quiet_html($c, $userid, 'heist_form') : '') . '<h4>' . ($n + 1) . ". {$phase['name']}</h4>";
     $role = MCC_HEIST_ROLES[$phase['role']]['name'];
     $wait = $age < MCC_HEIST_WAIT ? MCC_HEIST_WAIT - $age : MCC_HEIST_WAIT_ALL - $age;
     $name = fn (int $id): string => e($players[$id]['name'] ?? 'Somebody');
-    if ($mine) {
+    if ($quiet > 0) {
+        echo "<p class='h-call'>The door waits until everybody has made up their mind. Then " . ($may === [$userid] ? 'you choose' : $name($may[0]) . ' chooses') . ' one of these.</p>';
+    } elseif ($mine) {
         echo "<p class='h-call'>" . ($lead['userid'] === $userid ? "{$role} leads here. That is you." : ($lead['userid'] === 0 ? 'A hired hand does this part, so you make the call.' : $name($lead['userid']) . ' leads here but has not chosen. You can.')) . '</p>';
     } else {
         echo "<p class='h-call'><b>" . $name($may[0]) . '</b> is making the call.' . ($wait > 0 ? ' If they do not, it passes on in ' . heist_clock($wait, true) . '.' : '') . '</p>';
@@ -245,7 +270,7 @@ if ($c !== null && $c['state'] === 'running') {
     if (heist_can_bail($c, $userid)) {
         echo heist_form('bail', "<button class='ghost'>Walk away with " . money_formatter(intdiv($c['take'] * MCC_HEIST_BAIL_KEEP, 100)) . '</button><small>Half of what is in the bags, for the whole crew. No roll.</small>', ['crew' => $c['id'], 'phase' => $n], 'h-bail');
     }
-    echo '</div><div>' . heist_crew_html($c, $userid, fn ($role, $m) => $role === $phase['role'] ? "<span class='tag gold'>On now</span>" : ($m['userid'] > 0 && !$m['free'] ? "<span class='tag bad'>Locked up</span>" : '')) . heist_log_html($c) . '</div></div></div>';
+    echo '</div><div>' . heist_crew_html($c, $userid, fn ($role, $m) => $quiet > 0 && $m['userid'] > 0 ? ($m['quiet'] !== '' ? "<span class='tag good'>Has decided</span>" : "<span class='tag'>Thinking</span>") : ($role === $phase['role'] ? "<span class='tag gold'>On now</span>" : ($m['userid'] > 0 && !$m['free'] ? "<span class='tag bad'>Locked up</span>" : ''))) . heist_log_html($c) . '</div></div></div>';
     $h->endpage();
     exit;
 }
@@ -258,8 +283,10 @@ if ($c !== null) {
     $ready = $players[$userid]['ready'] === 1;
     $all = count(array_filter($c['crew'], fn ($m) => $m !== null && $m['ready'] === 1)) === count($c['crew']);
     $hid = ['crew' => $c['id']];
-    $where = ['city' => 'Open to anyone in ' . e(city_name($c['city'])), 'gang' => 'Open to the gang', 'none' => 'Closed: nobody else can see it'];
-    echo "<div data-heist-live='{$c['id']}:{$c['rev']}'><h3>{$job['name']}</h3><p class='lede'>{$job['text']}</p>{$said}<div class='h-two h-lobby'><div>" . heist_plan($c['job'])
+    $where = ['city' => 'Open to anyone in ' . e(city_name($c['city'])), 'gang' => 'Open to the gang', 'none' => 'Closed to strangers'];
+    $past = heist_together($userid, array_keys($players));
+    $waits = $c['life'] > MCC_HEIST_LOBBY_LIFE;
+    echo "<div data-heist-live='{$c['id']}:{$c['rev']}'><h3>{$job['name']}</h3><p class='lede'>{$job['text']}</p>{$said}" . heist_asked_html(heist_asked($userid), false, 'heist_form') . "<div class='h-two h-lobby'><div>" . heist_plan($c['job'])
         . '<div class="h-stand"><h4>The odds as you stand</h4><ol class="h-phases">';
     foreach ($job['phases'] as $i => $p) {
         $odds = array_map(fn ($k) => heist_odds($c, $i, $k), array_keys($p['ways']));
@@ -267,14 +294,20 @@ if ($c !== null) {
         echo "<li><b>{$p['name']}</b><small>" . MCC_HEIST_ROLES[$p['role']]['name'] . ($p['part'] > 0 ? ', up to ' . money_formatter(intdiv(heist_stake($c['job']) * $p['part'] * max(array_column($p['ways'], 5)), 10000)) : ', the getaway') . ($plus > 0 ? ", preparation +{$plus}" : '') . '</small><span>' . min($odds) . '&ndash;' . max($odds) . '%</span></li>';
     }
     echo '</ol><p class="quiet">Before any heat. The louder the job goes, the lower these fall, the getaway most of all.</p></div></div><div>';
-    echo "<div class='h-row'><h4>The crew</h4><span class='quiet'>{$where[$c['share']]}</span></div>";
+    echo "<div class='h-row'><h4>The crew</h4><span class='quiet'>{$where[$c['share']]}</span></div>" . ($c['deal'] === 'open' ? heist_warning() : '');
     echo heist_crew_html($c, $userid, function ($role, $m) use ($c, $job, $leads, $userid, $hid) {
         if ($m === null) {
             return $leads ? heist_form('hire', "<button class='ghost'>Hire, " . money_formatter($job['fee']) . '</button>', $hid + ['role' => $role]) : "<span class='tag'>Empty</span>";
         }
         $state = $m['userid'] > 0 && !$m['free'] ? "<span class='tag bad'>" . ($m['in_jail'] > 0 ? 'In jail' : 'In hospital') . '</span>' : ($m['ready'] ? "<span class='tag good'>Ready</span>" : "<span class='tag'>Not ready</span>");
+        if ($m['free_at'] > time()) {
+            $state = "<span class='tag'>Resting " . heist_clock($m['free_at'] - time()) . '</span>';
+        }
         return $state . ($leads && $m['userid'] !== $userid ? heist_form('kick', "<button class='ghost' aria-label='Send " . e($m['name']) . ' (' . MCC_HEIST_ROLES[$role]['name'] . ") away'>" . ($m['userid'] === 0 ? 'Send back' : 'Drop') . '</button>', $hid + ['role' => $role]) : '');
-    });
+    }, $past);
+    if ($leads && in_array(null, $c['crew'], true)) {
+        echo '<h4>Ask somebody by name</h4>' . crewask_html(array_diff_key(heist_company($c), $players), $c['deal'] === 'open', fn (string $do, string $inner, array $x, string $class): string => heist_form($do, $inner, $hid, $class));
+    }
     if ($leads) {
         $opts = '';
         foreach (['city' => 'Anyone in the city', 'gang' => 'My gang', 'none' => 'Nobody'] as $k => $t) {
@@ -292,6 +325,7 @@ if ($c !== null) {
     }
     echo '</ul>' . ($c['outlay'] > 0 ? '<p class="quiet">' . ($leads ? 'You have' : 'The leader has') . ' put in ' . money_formatter($c['outlay']) . '. It comes off the top if the job pays, and is lost if it fails.</p>' : '');
     $hands = count(array_filter($c['crew'], fn ($m) => $m !== null && $m['userid'] === 0));
+    echo $waits ? "<p class='h-rest'>" . ui_icon('clock', 20) . '<span>This crew has asked somebody, so it waits until ' . heist_when($c['touched'] + $c['life']) . '. Go and do something else. You will be told when anything changes. &ldquo;Ready&rdquo; holds for ' . intdiv(MCC_HEIST_READY, 60) . ' minutes.</span></p>' : '';
     echo "<div class='h-go'><p>Starting takes <b>{$job['brave']} brave</b> from each player. Then you lie low for " . intdiv(MCC_HEIST_COOLDOWN, 3600) . ' hours, however it goes.</p>';
     if ($leads) {
         echo heist_form('start', "<button class='big'" . ($all ? '' : ' disabled') . '>Start the job</button>', $hid) . ($all ? '' : "<p class='quiet'>" . (in_array(null, $c['crew'], true) ? 'Fill every place first.' : 'Somebody is not ready.') . '</p>');
@@ -314,8 +348,9 @@ if (!isset(MCC_HEIST_JOBS[$pick])) {
 }
 $job = MCC_HEIST_JOBS[$pick];
 $resting = $me['free_at'] - time();
+$bar = heist_open_bar($userid);
 $history = heist_history($userid);
-echo "<h3>Heists</h3><p class='lede'>Big money, a few hours' planning, and people you have to trust. Take a crew, or hire one. For the famous places, and days of planning, see <a href='score.php'>Big Scores</a>.</p>{$said}";
+echo "<h3>Heists</h3><p class='lede'>Big money, a few hours' planning, and people you have to trust. Take a crew, or hire one. For the famous places, and days of planning, see <a href='score.php'>Big Scores</a>.</p>{$said}" . heist_asked_html(heist_asked($userid), true, 'heist_form') . heist_buried_html($userid);
 if ($resting > 0) {
     echo "<p class='h-rest'>" . ui_icon('clock', 20) . '<span>You are lying low for another ' . heist_clock($resting, true) . '. Look the next one over while you wait.</span></p>';
 }
@@ -332,8 +367,10 @@ $roles = preg_replace('/\{CHECK-\w+\}/', '', str_replace('{CHECK-' . $best . '}'
 if ($level < $job['level']) {
     echo "<p class='h-rest'>" . ui_icon('lock', 20) . "Nobody will take you on this before level {$job['level']}.</p>";
 } elseif ($resting <= 0) {
-    echo heist_form('open', "<fieldset class='h-roles'><legend>Your part in it</legend>{$roles}</fieldset><div class='h-line'><label for='h-open'>Who can join</label><select name='share' id='h-open'><option value='city'>Anyone in " . e(city_name((int)$ir['location'])) . '</option>'
-        . ((int)$ir['gang'] > 0 ? "<option value='gang'>My gang</option>" : '') . "<option value='none'>Nobody, I will hire hands</option></select><button class='big'>Open a crew</button></div>", ['job' => $pick]);
+    echo heist_form('open', "<fieldset class='h-roles'><legend>Your part in it</legend>{$roles}</fieldset><fieldset class='h-deal'><legend>How it is shared</legend><label><input type='radio' name='deal' value='even' checked /><span><b>Evenly</b><small>As always. Nobody can take more.</small></span></label>"
+        . "<label><input type='radio' name='deal' value='open'" . ($bar === null ? '' : ' disabled') . ' /><span><b>No promises</b><small>' . ($bar === null ? 'At the last door anybody may run with the bags. Whoever joins is told so.' : 'From level ' . MCC_HEIST_OPEN_LEVEL . ', with a week in the city behind you.') . '</small></span></label></fieldset>'
+        . ($bar === null ? "<details class='h-means'><summary>What no promises means</summary>" . heist_terms() . '</details>' : '') . "<div class='h-line'><label for='h-open'>Who can join</label><select name='share' id='h-open'><option value='city'>Anyone in " . e(city_name((int)$ir['location'])) . '</option>'
+        . ((int)$ir['gang'] > 0 ? "<option value='gang'>My gang</option>" : '') . "<option value='none'>Nobody, unless I ask them or hire them</option></select><button class='big'>Open a crew</button></div><small>You can ask people by name once it is open.</small>", ['job' => $pick]);
 } else {
     echo "<p class='quiet'>It takes " . implode(', ', array_map(fn ($r) => 'a ' . strtolower(MCC_HEIST_ROLES[$r]['name']), heist_places($pick))) . '.</p>';
 }
@@ -349,9 +386,9 @@ if (!$open) {
     echo "<ul class='h-open'>";
     foreach ($open as $o) {
         $j = MCC_HEIST_JOBS[$o['job']];
-        $opts = implode('', array_map(fn ($r) => "<button name='role' value='{$r}'" . ($resting > 0 ? ' disabled' : '') . " class='ghost'>" . ui_icon(MCC_HEIST_ROLES[$r]['icon'], 18) . 'Join as ' . strtolower(MCC_HEIST_ROLES[$r]['name']) . '</button>', $o['free']));
-        echo '<li>' . art_face_img((int)$o['leader'], 48) . "<div><b>{$j['name']}</b><small>Led by <a href='viewuser.php?u={$o['leader']}'>" . e($o['username']) . "</a>, level {$o['level']}. Stake " . money_formatter(heist_stake($o['job'])) . ($o['share'] === 'gang' ? '. Your gang only' : '') . '</small></div>'
-            . ($o['can'] ? heist_form('join', $opts, ['crew' => $o['id']]) : "<span class='tag'>From level {$j['level']}</span>") . '</li>';
+        $opts = implode('', array_map(fn ($r) => "<button name='role' value='{$r}'" . ($resting > 0 ? ' disabled' : '') . " class='ghost'>" . ui_icon(MCC_HEIST_ROLES[$r]['icon'], 18) . ($o['deal'] === 'open' ? 'No promises: ' : 'Join as ') . strtolower(MCC_HEIST_ROLES[$r]['name']) . '</button>', $o['free']));
+        echo '<li>' . art_face_img((int)$o['leader'], 48) . "<div><b>{$j['name']}</b><small>Led by <a href='viewuser.php?u={$o['leader']}'>" . e($o['username']) . "</a>, level {$o['level']}. Stake " . money_formatter(heist_stake($o['job'])) . ($o['share'] === 'gang' ? '. Your gang only' : '') . ($o['deal'] === 'open' ? '. ' . heist_record((int)$o['fair'], (int)$o['ran']) : '') . '</small></div>' . ($o['deal'] === 'open' ? heist_warning() : '')
+            . ($o['can'] && ($o['deal'] === 'even' || $bar === null) ? heist_form('join', $opts, ['crew' => $o['id'], 'deal' => $o['deal']]) : "<span class='tag'>From level " . max($j['level'], $o['deal'] === 'open' ? MCC_HEIST_OPEN_LEVEL : 1) . '</span>') . '</li>';
     }
     echo '</ul>';
 }

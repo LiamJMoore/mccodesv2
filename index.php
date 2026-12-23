@@ -31,31 +31,29 @@ if (isset($_POST['pn_update'])) {
 $slot = fn (string $function, array $with = []): string => function_exists($function) ? (string)$function(...$with) : '';
 $plural = fn (int $n, string $word): string => number_format($n) . " {$word}" . ($n === 1 ? '' : 's');
 $level = (int)$ir['level'];
-$todo = home_suggestions($ir) ?: [['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city', 'urgent' => false]];
 $start = guide_begin($ir);                              // the first hour: its form, and for somebody at the very start what leads the page
 $said .= $start['said'];
-$lead = $start['lead'] ?? array_shift($todo);
+$todo = $start['begin'] ? ['lead' => home_suggestions($ir)[0] ?? null, 'now' => [], 'next' => []] : ready_home($ir);        // what is ready and what comes next: engine/mods/Ready.php
+if ($start['lead'] !== null && $todo['lead'] !== null) {
+    array_unshift($todo['now'], $todo['lead']);         // the guide leads, and what would have led stands first below it
+}
+$lead = $start['lead'] ?? $todo['lead'] ?? ['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city'];
 
-// ---- the lead, and what else could be done
+// ---- the lead, and what else is ready
 echo $said . "<div class='home'>
 <section class='lead'>
   <span class='lead-ic'>" . ui_icon($lead['icon'], 60) . "</span>
   <div><h2>{$lead['title']}</h2><p>{$lead['text']}</p></div>
   " . ($lead['form'] ?? "<a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>") . "
 </section>";
-if ($start['begin']) {
-    echo guide_bars($ir);
-} elseif ($todo) {
-    echo "<nav class='next' aria-label='Also worth doing'>";
-    foreach (array_slice($todo, 0, 4) as $t) {
-        echo "<a href='{$t['href']}'>" . ui_icon($t['icon'], 20) . "<span><b>{$t['title']}</b><small>{$t['text']}</small></span></a>";
-    }
-    echo '</nav>';
-}
+echo $start['begin'] ? guide_bars($ir) : ready_html($todo);
 $shown = 0;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
 foreach (['guide_home' => [$ir], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+    if ($fn === 'blackout_home' && !$start['begin']) {
+        continue;                           // it is on the list above
+    }
     if ($shown === 3) {
         break;                              // three things to look at are plenty; what is left does not even ask the database
     }
@@ -106,7 +104,6 @@ $gang = home_facts($ir)['gang'];
 $ranks = home_ranks($ir);
 $stats = ['Strength' => 'strength', 'Agility' => 'agility', 'Guard' => 'guard', 'Labour' => 'labour', 'IQ' => 'IQ'];
 $values = array_map(fn ($c) => (float)$ir[$c], $stats);
-$top = max(1.0, ...array_values($values));
 echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_rank($level)) . ', ' . ($gang !== '' ? "running with <a href='yourgang.php'>{$gang}</a>" : 'no gang') . ', living in ' . e((string)($ir['hNAME'] ?? 'no fixed address')) . "</p></header>
 <dl class='facts'>
   <div><dt>Net worth</dt><dd>" . money_formatter(home_net_worth($ir)) . "</dd></div>
@@ -114,11 +111,11 @@ echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_r
   <div><dt>Battle stats, all five</dt><dd>" . number_format(array_sum($values)) . "</dd></div>
   <div><dt>Overall rank</dt><dd>#" . number_format($ranks['total']) . "</dd></div>
 </dl>
-<table class='stats'><tr><th>Stat</th><th>Yours</th><th><span class='vh'>Compared with your best</span></th><th>Rank</th></tr>";
+<table class='stats'><tr><th>Stat</th><th>Yours</th><th>For your level</th><th>Rank</th></tr>";
 foreach ($stats as $label => $col) {
-    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td><i class='bar'><i style='--v:" . (int)round($values[$label] / $top * 100) . "%'></i></i></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
+    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td>" . stat_line($is = stat_stands($col, $values[$label], $level)) . "<small>{$is['word']}</small></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
 }
-echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from.</p></section>
+echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from. The <a href='gym.php#does'>gym</a> says what each stat does for you, and school is where IQ comes from.</p></section>
 
 <section class='notes'><h3><label for='pn'>Notepad</label></h3>"
     . play_form('index.php', 'notepad', "<textarea id='pn' rows='4' name='pn_update' maxlength='500' placeholder='Names, debts, plans. Only you can read it.'>" . e((string)$ir['user_notepad']) . "</textarea><button class='ghost'>Save</button>")

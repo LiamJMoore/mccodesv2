@@ -36,7 +36,7 @@ There are nine pans on the floor of the Lantern, and each has its own note. "The
 > Leave it shut | w+4 t+5 | "That is what I think, too," she says. "If it is his, it is his. If it is a body, it has been very quiet." She steps up on it, to reach the gin.
 > "Ten minutes is not up yet." | w+5 t+3 | She laughs, which you had been told does not happen. It is short, and she looks round to see who did it.
 # name | Mr Dunmore | once t=24 after=finch secret
-Late. The chairs are on the tables. Mags has poured two, and that is new. "There was a Dunmore," she says. "On paper. The deeds were in a drawer, when I came in here to get out of the rain, nineteen years ago. A bar with nobody in it, and a man's name, and no man. I thought, somebody ought to open up. So I put a D in front of what I had."
+Late. The chairs are on the tables. Mags has poured two, and that is new. "There was a Dunmore," she says. "On paper. The deeds were in a drawer, when I came in here to get out of the rain, twenty-eight years ago. A bar with nobody in it, and a man's name, and no man. I thought, somebody ought to open up. So I put a D in front of what I had."
 > "What was it before?" | w+4 t+6 | "Wet," she says. "It was wet, and it was a Tuesday." She clinks your glass. You will not get nearer than that, and nor will anyone.
 > "It is your bar. Ask anybody." | w+7 t+5 | "That is why I never ask anybody," she says. But she goes round and touches the lamps, one at a time, as she puts them out.
 > "That is a very good secret. What is it worth?" | w-9 t-8 g+20 | "It is worth what you just spent," says Mags. She takes your glass away. It was not empty.
@@ -54,6 +54,51 @@ Late. The chairs are on the tables. Mags has poured two, and that is new. "There
 > "Whisky. No water. Then another." | w+3 t+2 | He asks for milk. Then he looks at the milk, and at her, and asks if she would put something in it. "Half marks," says Mags.
 > "Nothing. He wants the telephone." | w+4 t+3 | He wants the telephone. Mags looks at you for a while. "You can do Thursdays," she says.
 > "The same as he did last week." | w+4 t+1 | "He has never been in here in his life," says Mags loudly, and the priest looks at you both with real love.
+# known | The lodger comes down | once did=ch>=1
+You know every stair in this house by its creak, and you have never once sat at this end of the bar. Mags looks at the stool, and then at you. "I wondered when you would," she says. She does not ask what you drink. "This is not about the rent," she says. "This is the other thing."
+> "What is the other thing?" | w+5 t+3 | "Company," says Mags, as if it were a brand of soap. She pours one for you, and after looking round to see who is there, one for herself.
+> "Is it because of my shoes?" | w+5 t+3 | "Your shoes tell me nothing," she says. "I have got used to it. Your hands are all right." She puts the glass exactly where they will find it.
+> Sit down, and pay for the glass | w+3 t+5 cost:0.2 | She rings it up, and leaves the drawer open for a moment. "The others put it on the bill," says Mags. "I had to go up and ask them for it, afterwards, through the door."
+# coat | The good one | once did=drink=coat
+"There was a fire sale on Tallow Street," says Mags. "Coats. I went through the lot." She has something over her arm. "It is not the one that you left. I do not suppose there are two. But I looked at the lining, and I thought, well. That is how it was described to me."
+> Put it on | w+6 t+3 | It is too long in the arms. The lining is very good. "There," says Mags. She goes round behind you and does the collar.
+> "You remembered the lining." | w+5 t+4 | "I remember all of them," she says. "I do not always go through a fire sale."
+> "I left it behind me on purpose." | w+3 t+4 | "Yes," says Mags. "People do." She hangs it on the peg behind the bar. It is there every time you look, after that, in case.
+# towel | One towel short | once did=finch=kept;stairs=towel,sill,cap,landing,sneeze
+"I did a count of the towels," says Mags. "It comes out one over. It has done ever since that night." She has put a towel on the bar between you, folded, like evidence. "I would like to know whose this is. I am not asking. I would just like to know."
+> "Finch's." | w+4 t+5 | "Finch's," she says. She puts it with the others at last, and shuts the cupboard. "I knew it was Finch's. He writes his name in things. It was only that you had not said."
+> "Mine. I have got two." | w+4 t+2 | "Two," says Mags. "Well. You do wash." She lets you have it. You have the feeling that you have been let have a good deal more than that.
+> Look at the towel, and say nothing | w+3 t+3 | It goes on for some time. "I would have done the same," says Mags finally, to the towel.
+# five | Five chairs | once did=chairs=owned,hid,late,honest,home,speech,mumble
+It is early, and the bar is empty. Mags is moving chairs. She has put five of them round the table at the back, and she is standing there looking at them. "I do it now and again," she says. "To see if they still go round."
+> Sit down in yours | w+6 t+2 | She sits down in hers. Nobody says anything. It takes about as long as a cigarette, and then she gets up and puts them all back against the wall.
+> "Who is the fifth one for?" | w+4 t+4 | "I never did find out," says Mags. "It was only ever a round table with four at it that made me nervous."
+> Help her put them away | w+4 t+3 | "Not that one," she says, when you get to the last. You leave that one where it is.
+# lamp | Hairpins | once did=up=mags
+"If anybody were to ask you," says Mags, "about a night in the rain, and a pair of shoes on the seat of a van." She is doing her hair in the back of a spoon. She has a hairpin in her teeth. It is slightly bent. "Not that anybody would."
+> "I was at home in bed." | w+5 t+5 | "So was I," says Mags. "I looked in on you. You were asleep." She puts in the pin.
+> "Where did you learn to do that?" | w+4 t+2 | "Do what?" says Mags. And then, when she has gone all the way down to the other end of the bar and come back, "Convent."
+> "You left your good shoes there." | w+5 t+3 | "I did not," she says, and looks down at them, and laughs. She is so annoyed with herself for looking that you get a drink out of it.
+# white | A white card | once did=mags=forgiven
+Mags has a card in front of her. It is white, and she has the pencil. She turns it round, so that you can read it. It is about you. It says: Takes the end stool. Will not be told about the draught. Laughs at the wrong part. "I missed doing it," says Mags. "It does not go anywhere. It goes in the drawer."
+> "Put that I have a good singing voice." | w+7 t+3 | "It has to be true," says Mags. She thinks about it, and writes something, and puts her hand over it. "Believes it, anyway," says Mags.
+> Ask for the pencil | w+6 t+6 | You do one of her. It takes you a long time, because she will not stop looking. She reads it, and turns it over, and reads the back, where there is nothing. She keeps that one somewhere else.
+> "Shoes tell you nothing." | w+7 t+4 | "They still do not," she says. "I have stopped looking at them. I look to see if you have eaten."
+# plate | The plate | once did=mags=cool
+There is a plate at the end of the bar with a cloth over it. There always is. This time Mags has not gone down to the cellar. She is standing beside it. "It is getting cold," she says. "It does, if people wait for me to go."
+> Sit down and eat it | w+7 t+4 | She does not say anything until you have finished. Then she takes the plate, and she says that there was too much salt in it. There was not. It is the longest talk that you have had since.
+> "You could leave me a card with it." | w-3 t+2 | It goes in, all the way. She nods. She does not go away, though. "I could," says Mags. "I thought that you might sooner I burnt the gravy."
+> "I am not ready." | w+4 t+5 | "No," she says. "I will be here. I will be here Thursday, as well." She puts the cloth back over it, and tucks it in at the corners.
+# key | A key on a hook | once did=mags=left
+"I have not let it," says Mags. She does not say what. It is behind her on the hook, with the number on it, and the hook has been polished. "There have been people asking. I told them that there is a damp patch."
+> "Is there a damp patch?" | w+5 t+4 | "I threw a bucket of water at the wall," says Mags. "I am not a liar." It is out before she has thought. You look at each other, and one of you begins to laugh.
+> Take the key down, and look at it, and hang it up again | w+6 t+5 | She watches your hand the whole way there and the whole way back. "Well," says Mags. "It knows you, now."
+> "You ought to let it." | w+2 t+4 | "I ought to do a lot of things," she says. She turns on another light. It is the middle of the day.
+# lodger | Breakfast for two | once did=ending=ashes,morning,ferry,coats
+"He eats like a bird," says Mags. "He eats like one of those big ones, on a beach." There is a tray, and she has done the toast twice. On the tray is a white card with a question on it, in pencil. She sees you look. "It is only until we get the hang of it," she says.
+> Take the tray up for her | w+6 t+4 | He is sitting on the settee in his hat. He reads the card for a while. He writes something on the back. When you get down Mags reads that for a good deal longer. She puts it in her sleeve.
+> "You could just ask him." | w+4 t+5 | "I could," says Mags. "I have got twenty-two years of not asking to get through first. Mind your back."
+> "What is the question?" | w+4 t+2 | "Whether he likes marmalade." She squares the card on the tray. "It is a start," says Mags. "I had to know the marmalade before I could go on to the rest."
 
 @ ottilie | Ottilie Crewe | Ottilie | City coroner | she | city=1 temper=sharp door=patch sweet=
 is: Meets everybody in the end, and is seldom surprised by how they got there.

@@ -382,7 +382,9 @@ function deluser(): void
                 foreach (['userstats' => 'userid', 'inventory' => 'inv_userid', 'fedjail' => 'fed_userid', 'users_roles' => 'userid'] as $table => $col) {
                     $db->run("DELETE FROM `{$table}` WHERE `{$col}` = ?", [$id]);
                 }
+                tables_call_forget($id);
                 notebook_forget($id);
+                door_forget($id);
                 return true;
             });
             if ($gone) {
@@ -546,11 +548,11 @@ function reports_view(string $said = ''): void
     $token = request_csrf_code('staff_clear_preport');
     $rows  = [];
     foreach ($db->all('SELECT `prID`, `prTEXT`, `prREPORTED`, `prREPORTER`, `u1`.`username` AS `reporter`, `u2`.`username` AS `offender` FROM `preports` AS `pr`
-                       LEFT JOIN `users` AS `u1` ON `u1`.`userid` = `pr`.`prREPORTER` LEFT JOIN `users` AS `u2` ON `u2`.`userid` = `pr`.`prREPORTED` ORDER BY `pr`.`prID` DESC LIMIT 200') as $r) {
+                       LEFT JOIN `users` AS `u1` ON `u1`.`userid` = `pr`.`prREPORTER` LEFT JOIN `users` AS `u2` ON `u2`.`userid` = `pr`.`prREPORTED` WHERE `pr`.`prSTATE` = \'open\' AND `pr`.`prREPORTED` <> ? ORDER BY `pr`.`prID` DESC LIMIT 200', [(int)$GLOBALS['userid']]) as $r) {
         $rows[] = [staff_who($r['prREPORTER'], $r['reporter']), staff_who($r['prREPORTED'], $r['offender']), staff_text($r['prTEXT'], true),
             staff_button('staff_users.php?action=repclear', 'staff_clear_preport', 'Clear', ['ID' => $r['prID']], 'ghost', $token)];
     }
-    echo staff_page_head('Player reports', 'Newest first. Clear one when it has been dealt with.') . $said . staff_table(['From', 'About', 'What they said', ''], $rows, 'No reports waiting.');
+    echo staff_page_head('Player reports', 'Newest first. Clear one when nothing has to be done about it. It stays in the player\'s file, and whoever sent it is told. To do something about it, open the <a href="staff_queue.php?kind=report">desk</a>.') . $said . staff_table(['From', 'About', 'What they said', ''], $rows, 'No reports waiting.');
 }
 
 function report_clear(): void
@@ -560,12 +562,12 @@ function report_clear(): void
     $said = '';
     if (staff_sent('staff_clear_preport', $said)) {
         $id = in_int('ID', 0, $_POST);
-        $r  = $db->row('SELECT `prREPORTED`, `prREPORTER` FROM `preports` WHERE `prID` = ?', [$id]);
+        $r  = $db->row('SELECT `prREPORTED`, `prREPORTER` FROM `preports` WHERE `prID` = ? AND `prSTATE` = \'open\'', [$id]);
         if ($r !== null && (int)$r['prREPORTED'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
             $said = staff_error('That report is about you. Somebody else has to look at it.');
-        } elseif ($db->exec('DELETE FROM `preports` WHERE `prID` = ?', [$id]) === 1) {
+        } elseif ($r !== null && $db->transaction(fn (): array => proof_close((int)$r['prREPORTED'], $id, 'closed', 0, $id))) {
             staff_log("Cleared player report ID {$id}");
-            $said = staff_done('Report cleared.');
+            $said = staff_done('Report cleared. It is kept in their file.');
         } else {
             $said = staff_error('That report is already cleared.');
         }

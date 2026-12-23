@@ -1,5 +1,7 @@
 /* What is under the login form: who runs the place, and what there is to do (engine/mods/FrontDoor.php). The first screen is css/front.css. */
 /* the line along the foot of the first screen */
+.auth-lost{margin:6px 0 0;text-align:center}.auth-lost a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:var(--acc3);text-decoration:underline;text-underline-offset:3px}
+.auth-lost+.auth-alt{margin-top:4px}
 .fd-strip{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 34px;padding:15px 24px;background:#0B0B0DE0;border-top:1px solid #FFFFFF1F;color:#CFC8B8;font-size:15px}
 .fd-strip span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .fd-strip b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}

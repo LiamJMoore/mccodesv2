@@ -57,7 +57,7 @@ const MCC_SCORE_LOOKS = ['dawn' => ['Dawn', 'The back of the house, and where th
  * a counter from engine/Progress.php, how many, where, and what you are doing it for.
  */
 const MCC_SCORE_PREP = [
-    'van' => ['A car', 'car', 'Holds more than your pockets do, and somebody can wait at the wheel.', 3.0, null, 'One from your own lock-up. It will come home a little worse.'],
+    'van' => ['A car', 'car', 'Holds more than your pockets do, and somebody can wait at the wheel.', 3.0, null, 'One from your own lock-up. It will come home a little worse. If they chase you, this is what you are in.'],
     'uniform' => ['Uniforms', 'user', 'The front door opens, talking works better, and cameras in the public rooms do not look twice.', 2.5, ['encounters', 4, 'streets.php', 'Walk the streets on washing day'], 'Four encounters on the streets. Somebody will have left their line out.'],
     'key' => ['A copied key', 'key', 'Every ordinary lock in the place opens without a sound.', 3.0, ['crimes', 6, 'criminal.php', 'Get the porter\'s key out of his coat, and back in it'], 'Six crimes that come off. The sixth coat is his.'],
     'insider' => ['Somebody inside', 'eye', 'The back door is on the latch, and for the first hours the cameras see nothing. Wants paying after.', 1.5, null, 'Somebody on your phone has a cousin there. It costs you some of their trust.'],
@@ -353,7 +353,8 @@ function score_join(int $userid, int $id): ?string
     return score_locked(0, $id, 'plan', function (array $s) use ($userid): ?string {
         global $db;
         $u = $db->row('SELECT `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
-        if (!($s['share'] === 'city' && $s['city'] === (int)$u['location']) && !($s['share'] === 'gang' && $s['gang'] > 0 && $s['gang'] === (int)$u['gang'])) {
+        $asked = in_array(crewask_state('score', $s['id'], $userid), ['asked', 'in', 'no'], true);      // by name, wherever they are
+        if (!$asked && !($s['share'] === 'city' && $s['city'] === (int)$u['location']) && !($s['share'] === 'gang' && $s['gang'] > 0 && $s['gang'] === (int)$u['gang'])) {
             return 'That crew is not open to you.';
         }
         $slot = score_slot($s);
@@ -367,10 +368,43 @@ function score_join(int $userid, int $id): ?string
             return 'You have a job on already.';
         }
         $db->insert('v4_score_crew', ['score' => $s['id'], 'slot' => $slot, 'userid' => $userid, 'joined' => time()]);
+        crewask_joined('score', $s['id'], $userid);
         score_save($s['id']);
         event_add($s['leader'], e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid])) . ' is in on ' . e(score_place($s['job'])['name']) . ". <a href='score.php'>The plan</a>");
         return null;
     });
+}
+
+/** Ask somebody by name. The rules of asking are HeistCrew.php's, and so is the day's lot of requests, which heists and big scores share. */
+function score_invite(int $userid, int $id, int $who): ?string
+{
+    return score_locked($userid, $id, 'plan', function (array $s) use ($userid, $who): ?string {
+        if (score_slot($s) === 0) {
+            return 'There is no place left for them.';
+        }
+        if (isset(score_players($s)[$who])) {
+            return 'They are here already.';
+        }
+        if (!isset(crewask_company($userid, 'score', $s['id'], score_place($s['job'])['level'])[$who])) {
+            return 'It has to be a friend, somebody from your gang or an old partner, who has been about this week and has the level for it.';
+        }
+        if (($why = crewask_send('score', $s['id'], $userid, $who)) !== null) {
+            return $why;
+        }
+        score_save($s['id']);
+        event_add($who, "<a href='viewuser.php?u={$userid}'>" . e(score_players($s)[$userid]['name']) . '</a> wants you in the crew for ' . e(score_place($s['job'])['name']) . ". <a href='score.php#asked'>Answer them</a>");
+        return null;
+    }, true);
+}
+
+/** Crews this player has been asked into that still have a place, the newest first, in the form score_crews() gives them. */
+function score_asked(int $userid): array
+{
+    global $db;
+    return $db->all("SELECT `s`.`id`, `s`.`job`, `s`.`rule`, `s`.`leader`, `u`.`username`, (SELECT COUNT(*) FROM `v4_score_crew` WHERE `score` = `s`.`id`) AS `n`
+                     FROM `v4_crew_asks` AS `a` INNER JOIN `v4_scores` AS `s` ON `s`.`id` = `a`.`crew` AND `s`.`state` = 'plan' INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`leader`
+                     WHERE `a`.`userid` = ? AND `a`.`kind` = 'score' AND `a`.`state` = 'asked' AND `s`.`touched` > ? AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `s`.`leader`)
+                     HAVING `n` < ? ORDER BY `a`.`at` DESC LIMIT 5", [$userid, time() - MCC_SCORE_STALE['plan'], $userid, MCC_SCORE_CREW]);
 }
 
 function score_hire(int $userid, int $id, string $who): ?string
@@ -402,6 +436,7 @@ function score_drop(int $userid, int $id, int $slot): ?string
         }
         score_out($s, $m);
         if ($m['userid'] > 0) {
+            crewask_dropped('score', $s['id'], $userid, $m['userid']);
             event_add($m['userid'], 'You were dropped from the crew for ' . e(score_place($s['job'])['name']) . '. What you paid for has been paid back.');
         }
         return null;
@@ -778,6 +813,17 @@ function score_whisper(int $userid, int $id, int $beat, int $slot, string $order
     });
 }
 
+/** What the night is driven away in: the car that was brought for it. Null when there was none, and then the driver has whatever they usually have. */
+function score_wheels(array $s, array $n, int $driver): ?array
+{
+    if (!in_array('van', $n['preps'], true)) {
+        return null;
+    }
+    $van = $s['prep']['van'] ?? [];
+    $car = isset($van['car']) ? chase_car((int)$van['car'], (int)$van['by']) : null;
+    return $car !== null ? ['ride' => 'car', 'car' => (int)$car['id'], 'of' => (int)$van['by']] : ['ride' => chase_ride($driver) ?: 'car', 'car' => 0, 'of' => 0];
+}
+
 /** The night is over, whoever is out of it. Somebody has to drive. */
 function score_home(array $s): void
 {
@@ -792,7 +838,7 @@ function score_home(array $s): void
         if ($driver > 0) {
             if (heat_boon($driver, 'dot')) {
                 $set['lose'] = 0;                    // every call about you goes to the fire brigade
-            } elseif (($on = chase_get($driver)) !== null || chase_start($driver, min(5, MCC_CHASE_FROM + ($n['bells'] ? 1 : 0) + ($n['hit'] ? 1 : 0)), 'were seen leaving ' . score_place($s['job'])['name'])) {
+            } elseif (($on = chase_get($driver)) !== null || chase_start($driver, min(5, MCC_CHASE_FROM + ($n['bells'] ? 1 : 0) + ($n['hit'] ? 1 : 0)), 'were seen leaving ' . score_place($s['job'])['name'], score_wheels($s, $n, $driver))) {
                 $set = ['state' => 'away', 'chase' => ($on ?? chase_get($driver))['id'], 'lose' => 0] + $set;
             }
         }
@@ -895,7 +941,7 @@ function score_count(int $userid, int $id, array $treat): ?string
             $man = $n['men'][$slots[$uid]];
             $cash = (int)bonus_apply(max(0, $sum['each'] - $has[$uid]), $uid, 'heist_pay');
             $exp = (int)bonus_apply((int)round(score_stake($s['job']) / 8 * max(0.08, min(1, $sum['haul']['worth'] / 100))), $uid, 'exp_gain');
-            $jail = $man['st'] === 'caught' ? max(1, (int)bonus_apply(12 + intdiv($p['level'], 2), $uid, 'jail_time')) : 0;
+            $jail = $man['st'] === 'caught' ? arrest_minutes(12 + intdiv($p['level'], 2), $uid) : 0;
             $hurt = $man['hurt'] && $jail === 0 ? max(1, (int)bonus_apply(8 + intdiv($p['level'], 4), $uid, 'hospital_time')) : 0;
             heist_money($uid, $cash, $p['name'] . ', your share');
             $db->exec('UPDATE `users` SET `exp` = `exp` + ?, `jail` = GREATEST(`jail`, ?), `jail_reason` = IF(? > 0, ?, `jail_reason`), `hospital` = GREATEST(`hospital`, ?), `hospreason` = IF(? > 0, ?, `hospreason`) WHERE `userid` = ?',
@@ -944,7 +990,9 @@ function score_count(int $userid, int $id, array $treat): ?string
             }
         }
         if (isset($s['prep']['van']['car'])) {
-            $db->exec('UPDATE `v4_motor_cars` SET `cond` = GREATEST(5, CAST(`cond` AS SIGNED) - ?) WHERE `id` = ? AND `userid` = ?', [$n['bells'] ? 12 : 4, $s['prep']['van']['car'], $s['prep']['van']['by']]);
+            // a car that was chased home has its dents already: it is only the night itself that is left to come off
+            $chased = $s['chase'] > 0 && (int)$db->value('SELECT `car` FROM `v4_chases` WHERE `id` = ?', [$s['chase']], 0) === (int)$s['prep']['van']['car'];
+            $db->exec('UPDATE `v4_motor_cars` SET `cond` = GREATEST(5, CAST(`cond` AS SIGNED) - ?) WHERE `id` = ? AND `userid` = ?', [$n['bells'] && !$chased ? 12 : 4, $s['prep']['van']['car'], $s['prep']['van']['by']]);
         }
         $result['first'] = $sum['haul']['crown'] && $db->exec('INSERT IGNORE INTO `v4_score_first` (`job`, `userid`, `at`) VALUES (?, ?, ?)', [$s['job'], $s['leader'], $now]) === 1;
         score_save($s['id'], ['state' => 'done', 'result' => $result, 'ended' => $now]);

@@ -14,7 +14,7 @@ const CASES = {
     storm: S(60, { sky: 'storm', rain: 1, wind: .9 }, { music: false }), train: S(45, { area: 'yard', room: 'station' }, { music: false }), strip_all: S(60, { area: 'strip' }), chase_all: S(45, { chase: true, heat: 5, area: 'back', rain: 1 }), worst: S(60, { chase: true, heat: 5, area: 'yard', room: 'station', sky: 'storm', rain: 1, wind: 1 }, {}, { spam: true }),
     muted: S(10, {}, { volume: 0 }), nothing_on: S(10, {}, { city: false, music: false })
 };
-for (const k of ['win', 'lose', 'jackpot', 'level', 'message', 'hit', 'info', 'card', 'coin', 'stamp']) { CASES['fx_' + k] = S(2.5, {}, { city: false, music: false }, { fx: k }); }
+for (const k of ['win', 'lose', 'jackpot', 'level', 'medal', 'best', 'message', 'hit', 'info', 'card', 'coin', 'stamp']) { CASES['fx_' + k] = S(2.5, {}, { city: false, music: false }, { fx: k }); }
 
 /* runs in the page */
 async function render(c) {

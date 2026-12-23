@@ -203,11 +203,11 @@ function forum_topics(int $forum, int $offset): array
 }
 
 /** A page of posts, each with its author as they are now (null columns if the player is gone). */
-function forum_posts(int $topic, int $offset): array
+function forum_posts(int $topic, int $offset, int $reader = 0): array
 {
     global $db;
-    return $db->all('SELECT `p`.*, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`posts`, `u`.`laston`, `u`.`donatordays`, `u`.`forums_avatar`, `u`.`forums_signature` FROM `forum_posts` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`fp_poster_id`
-                     WHERE `p`.`fp_topic_id` = ? ORDER BY `p`.`fp_time`, `p`.`fp_id` LIMIT ' . MCC_FORUM_PAGE . ' OFFSET ' . max(0, $offset), [$topic]);
+    return $db->all('SELECT `p`.*, EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `p`.`fp_poster_id`) AS `blocked`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`posts`, `u`.`laston`, `u`.`donatordays`, `u`.`forums_avatar`, `u`.`forums_signature` FROM `forum_posts` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`fp_poster_id`
+                     WHERE `p`.`fp_topic_id` = ? ORDER BY `p`.`fp_time`, `p`.`fp_id` LIMIT ' . MCC_FORUM_PAGE . ' OFFSET ' . max(0, $offset), [$reader, $topic]);
 }
 
 function forum_count_posts(int $topic): int

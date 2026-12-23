@@ -6,13 +6,14 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 $level = (int)$ir['level'];
-$tab = in_choice('t', ['rooms', 'cups', 'wall', 'name'], 'rooms', $_GET);
+$tab = in_choice('t', ['rooms', 'cups', 'call', 'wall', 'name'], 'rooms', $_GET);
 $id = in_int('table', 0, $_GET);
 $said = '';
 $since = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['sit', 'enter', 'leave', 'topup', 'lend', 'refuse'], '', $_POST);
+    $do = in_choice('do', ['sit', 'enter', 'leave', 'topup', 'lend', 'refuse', 'call', 'yes', 'no', 'off', 'chair', 'deal'], '', $_POST);
     $why = null;
+    $game = in_int('game', 0, $_POST);
     if (!verify_csrf_code('cardroom', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'sit' || $do === 'enter') {
@@ -25,6 +26,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $said = tables_parting(tables_person($userid)) ?: play_outcome('info', 'You get up', 'Your entry is back in your pocket.');
             $id = 0;
         }
+    } elseif ($do === 'call') {
+        [$ask, $why] = tables_call_named(in_str('names', 400, '', $_POST));
+        foreach (array_keys($_POST) as $k) {
+            if (preg_match('/^ask(\d{1,10})$/', (string)$k, $m)) {
+                $ask[] = (int)$m[1];
+            }
+        }
+        $got = $why === null ? tables_call_make($ir, in_int('starts', 0, $_POST), in_int('fee', 0, $_POST), in_str('list', 5, '', $_POST), $ask) : [];
+        $why ??= $got['why'] ?? null;
+        if ($why === null) {
+            $said = play_outcome('info', 'The word is out', 'A chair is kept for you. You pay when you sit down: the door opens ' . intdiv(MCC_TABLE_CALL['door'], 60) . ' minutes before, and you will be told.');
+        }
+    } elseif ($do === 'yes' || $do === 'no') {
+        $why = tables_call_answer($ir, $game, $do === 'yes');
+        if ($why === null) {
+            $said = $do === 'yes' ? play_outcome('info', 'A chair is kept for you', 'You will be told when the door opens. You pay when you sit down, and nothing if you do not come.') : play_outcome('info', 'Not this time', 'Your chair goes to somebody else.');
+        }
+    } elseif ($do === 'off') {
+        $why = tables_call_off($ir, $game);
+        $said = $why === null ? play_outcome('info', 'Called off', 'Those who said yes have been told. Nobody had paid.') : '';
+    } elseif ($do === 'chair') {
+        $got = tables_call_sit($ir, $game);
+        $why = $got['why'] ?? null;
+        $id = $got['table'] ?? $id;
+    } elseif ($do === 'deal') {
+        $why = tables_call_deal($userid, $id);
     } elseif ($do === 'topup') {
         $why = tables_topup($ir, $id, in_int('amount', 0, $_POST));
     } elseif ($do === 'lend' || $do === 'refuse') {
@@ -76,7 +103,7 @@ $me = tables_person($userid);
 $today = backroom_today($userid, $level);
 $money = (int)($_SERVER['REQUEST_METHOD'] === 'POST' ? $db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid], 0) : $ir['money']);
 echo "<div class='cr' data-verf='{$token}'><h3>The card rooms</h3><p class='lede'>Four games under one roof, behind the Back Room. You play the others, not the house.</p><nav class='tabs' aria-label='The card rooms'>";
-foreach (['rooms' => 'Rooms', 'cups' => 'Tournaments', 'wall' => 'The wall', 'name' => 'Your name'] as $k => $name) {
+foreach (['rooms' => 'Rooms', 'cups' => 'Tournaments', 'call' => 'Call a game', 'wall' => 'The wall', 'name' => 'Your name'] as $k => $name) {
     echo "<a href='cardroom.php" . ($k === 'rooms' ? '' : "?t={$k}") . "'" . ($k === $tab ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
 echo "<a href='crosstown.php'>Crosstown</a></nav>{$said}";
@@ -185,11 +212,35 @@ if ($tab === 'rooms') {
         }
         echo '</ol>';
     }
-    echo '</section></div>';
+    echo "</section></div><p class='cr-also'>Rather play people you know, at an hour that suits you? <a href='cardroom.php?t=call'>Call a game</a>.</p>";
+} elseif ($tab === 'call') {
+    tables_call_tick();
+    $calls = tables_calls($userid, (int)$ir['gang']);
+    $due = array_filter($calls, fn (array $c): bool => $c['state'] === 'door' && (int)$c['starts'] <= time());
+    if ($due) {                                                // the hour has come and nobody has looked at the table yet
+        array_map(fn (array $c): bool => tables_tick((int)$c['table_id']), $due);
+        $calls = tables_calls($userid, (int)$ir['gang']);
+    }
+    $here = fn (string $do, string $inner, array $hidden = [], string $class = ''): string => $form($do, $inner, $hidden, $class, 'cardroom.php?t=call');
+    $own = (bool)array_filter($calls, fn (array $c): bool => (int)$c['host'] === $userid);
+    echo "<div class='cg-list'>" . implode('', array_map(fn (array $c): string => tables_call_html($c, $userid, $level, $here), $calls)) . '</div>';
+    echo "<div class='cr-call'>";
+    if (!$own) {
+        echo "<section class='cc-card'><h4>Call a game</h4><p>Name the hour and who you want to see across the table. You all put in the same, and the last of you still in takes the pot. Regulars fill what chairs are left.</p>"
+            . tables_call_form($ir, tables_call_known($userid, (int)$ir['gang']), $here, $_SERVER['REQUEST_METHOD'] === 'POST' && isset($do, $why) && $do === 'call' ? $_POST : []) . '</section>';
+    }
+    $wall = tables_call_wall(5);
+    echo "<aside class='cc-rules'><h4>How it goes</h4><ul><li>Saying yes keeps you a chair and costs nothing. You pay when you sit down, so whoever stays away has paid nothing.</li>
+    <li>The door opens " . intdiv(MCC_TABLE_CALL['door'], 60) . ' minutes before. Two minutes before, a chair nobody has come for is anybody&#39;s.</li>
+    <li>The pot is what you all put in, less ' . MCC_TABLE_HOUSE . '% for the house. Two of you: the winner has it all. Three or more: ' . MCC_TABLE_CALL['pay'][0] . '% and ' . MCC_TABLE_CALL['pay'][1] . '%.</li>
+    <li>Regulars are computer players. Here they pay nothing and win nothing, and it ends when one of you is left, whoever else is at the table.</li>
+    <li>If nobody else comes, your money goes back and the regulars play you for nothing.</li>
+    <li>One called game a day each, and it counts towards your loss limit. You have ' . money_formatter($today['left']) . ' of that left today.</li></ul>' . ($wall !== '' ? "<h4>Lately</h4>{$wall}" : '') . '</aside></div>';
 } elseif ($tab === 'wall') {
     $f = $db->all('SELECT * FROM `v4_table_famous` ORDER BY `id` DESC LIMIT 18');
     $best = $db->all('SELECT `p`.`userid`, `p`.`rep`, `p`.`biggest`, `p`.`nights`, `p`.`cups`, `u`.`username` FROM `v4_table_people` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`rep` > 0 ORDER BY `p`.`rep` DESC, `p`.`userid` LIMIT 10');
-    echo "<div class='cr-wall'><div class='wall-pins'>" . ($f ? implode('', array_map('tables_famous_html', $f)) : "<p class='quiet'>Nothing pinned up yet. It takes four of a kind, a straight flush, a great hand beaten, the biggest pot of the week, or a win with seven-two.</p>") . "</div><aside><h4>Names</h4>";
+    $plates = tables_call_wall();
+    echo ($plates !== '' ? "<section class='cg-wall'><h4>Called games</h4>{$plates}</section>" : '') . "<div class='cr-wall'><div class='wall-pins'>" . ($f ? implode('', array_map('tables_famous_html', $f)) : "<p class='quiet'>Nothing pinned up yet. It takes four of a kind, a straight flush, a great hand beaten, the biggest pot of the week, or a win with seven-two.</p>") . "</div><aside><h4>Names</h4>";
     if ($best) {
         echo "<ol class='cr-names'>";
         foreach ($best as $b) {
@@ -211,7 +262,7 @@ if ($tab === 'rooms') {
         }
     }
     echo "<section class='cr-name'><h4>" . tables_rep_title($rep) . '</h4><p>' . tables_style($me) . '</p>' . ($next > 0 ? "<span class='bar'><i style='--v:" . (int)round(($rep - $at) / ($next - $at) * 100) . "%'></i></span><p class='quiet'>{$rep} of {$next} towards &quot;" . MCC_TABLE_TITLES[$next] . '&quot;.</p>' : '')
-        . "<dl class='facts'><div><dt>Hands</dt><dd>" . number_format((int)$me['hands']) . '</dd></div><div><dt>Pots won</dt><dd>' . number_format((int)$me['pots']) . '</dd></div><div><dt>Biggest</dt><dd>' . money_formatter($me['biggest']) . '</dd></div><div><dt>Nightlies won</dt><dd>' . $me['nights'] . '</dd></div><div><dt>Sundays won</dt><dd>' . $me['cups'] . "</dd></div></dl>
+        . "<dl class='facts'><div><dt>Hands</dt><dd>" . number_format((int)$me['hands']) . '</dd></div><div><dt>Pots won</dt><dd>' . number_format((int)$me['pots']) . '</dd></div><div><dt>Biggest</dt><dd>' . money_formatter($me['biggest']) . '</dd></div><div><dt>Nightlies won</dt><dd>' . $me['nights'] . '</dd></div><div><dt>Sundays won</dt><dd>' . $me['cups'] . '</dd></div><div><dt>Called games won</dt><dd>' . $me['called'] . "</dd></div></dl>
         <p class='quiet'>Hands played, tournaments and honest dealings add to it. Walking out on a pot takes from it. With " . MCC_TABLE_SIDE . ' the side door is open to you when the street is too hot for the front.</p></section>';
     $ties = $db->all('SELECT * FROM `v4_table_ties` WHERE `userid` = ? ORDER BY `hands` DESC LIMIT 24', [$userid]);
     $owed = array_column(array_filter(tables_markers($userid), fn (array $m): bool => $m['state'] === 'owed'), null, 'regular');

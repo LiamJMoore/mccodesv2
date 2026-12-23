@@ -1,3 +1,13 @@
 @charset "ISO-8859-1";
-/* Shares its styles with the other two lists. */
-@import url("contactlist.css?2");
+/* A door seen from the inside, and the names it stays shut to. The rows are shared with the other lists. */
+@import url("contactlist.css?3");
+.door{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;margin:0 0 22px;padding:0 24px 0 0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
+.door>svg{display:block}
+.page .door-say{margin:0 0 4px;font:900 30px/1.05 var(--disp);color:var(--ink)}.door p{margin:0 0 14px;color:var(--mute)}
+.door form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0}.door label{display:grid;gap:4px;flex:1 1 180px;max-width:260px;color:var(--mute);font-size:14px}.door .wide{max-width:none;flex:2 1 220px}.door input{width:100%;min-height:44px;box-sizing:border-box}.door button{min-height:44px}
+.what{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:0 0 28px}.what h4{margin:0 0 4px;font-size:21px}.what p{margin:0;color:#CFCABD}
+.page h4 small{font:500 14px var(--body);color:var(--mute)}
+.none-yet{padding:18px 0;border-top:3px solid #A3322C;color:var(--mute)}.none-yet b{color:var(--ink)}
+.of-enemies p.note{margin:0;overflow-wrap:anywhere;color:#E9BDB6}.of-enemies .ghost{min-height:44px}
+@media (max-width:760px){.door{grid-template-columns:86px minmax(0,1fr);gap:16px;align-items:start;padding:0 14px 0 0}.door>svg{width:86px;height:auto}.door>div{padding:14px 0}.page .door-say{font-size:24px}.door label{flex:1 1 100%;max-width:none}.door button{width:100%}
+  .what{grid-template-columns:1fr;gap:14px}.of-enemies li{grid-template-columns:52px minmax(0,1fr) auto}.of-enemies .acts{grid-column:3;grid-row:1}.of-enemies .note{grid-column:2/4}.of-enemies p.note:empty{display:none}}

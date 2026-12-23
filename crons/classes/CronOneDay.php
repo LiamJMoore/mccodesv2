@@ -47,7 +47,17 @@ final class CronOneDay extends CronHandler
             'clearVotes',
             'patronDay',
             'minderDay',
+            'doorsDay',
         ], $this);
+    }
+
+    /**
+     * Pages of the city that were not there yesterday are written down with today's date (engine/mods/Affairs.php).
+     * @return void
+     */
+    public function doorsDay(): void
+    {
+        backstage(fn () => doors_look(['userid' => 0, 'location' => 1, 'gang' => 0, 'donatordays' => 0]));
     }
 
     /** Wages and tempers of everybody's guards: engine/mods/Minders.php. */

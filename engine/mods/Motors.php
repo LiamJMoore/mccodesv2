@@ -11,7 +11,12 @@ declare(strict_types=1);
  * takes from another. Every race wears a car, and takes a point off the best condition it can ever be mended to, so a
  * race car lasts a few weeks and then the street has to supply the next one.
  *
- * Races are worked out once, here, from a course that is the same for everybody that day, and shown afterwards.
+ * Races are worked out once, here, from a course that is the same for everybody that day, and shown afterwards. When
+ * another player has run the course that day in the same class of car and the same weather, in a time near what the
+ * regulars do, their run takes a regular's place on the start line (motors_real). It pays what it always paid. The
+ * best times are up for everybody, and a driver hears once if a time of theirs is beaten.
+ *
+ * One car may be kept for running in (motors_getaway): engine/mods/Chase.php says what it does there.
  *
  * What it is worth: four cars and four races a day, for a player who fits out a car or two and chooses sensibly (half
  * the races won), after entry fees and repairs. Daily missions pay about $3,300 x level a day by comparison.
@@ -126,6 +131,8 @@ const MCC_MOTORS_COURSES = ['straight' => ['Embankment Mile', 'Aerodrome Road', 
 const MCC_MOTORS_RIVALS = [['Dutch Loomis', 'hard', 'speed'], ['Sister Agnes', 'save', 'corner'], ['The Postman', 'cut', 'pull'], ['Ivy Kess', 'save', 'stop'], ['Little Cope', 'hard', 'tough'],
     ['Mr. Vane', 'save', 'speed'], ['Nell Arkady', 'cut', 'corner'], ['Boiler Joe', 'hard', 'pull'], ['The Dentist', 'cut', 'tough'], ['Pearl Osgood', 'hard', 'stop']];
 const MCC_MOTORS_RIVAL_EDGE = [1 => 1, 5, 9];                   // added to every figure of a rival, by the course's grade
+const MCC_MOTORS_REAL_NEAR = [2.8, 1.2];   // percent: a player's run stands in for a regular only if it is no more than this much quicker, or slower, than that regular on an ordinary night. A time that is known is easier to beat than one that is not, so the two together make a race as hard as it was (tools/dev/wheels_sim.php)
+const MCC_MOTORS_OPEN_SHOWN = 6;           // challenges to anybody, on the page
 const MCC_MOTORS_MACHINE = 0.62;            // how much of a race is the car: at 1 the right car always wins, at 0 it makes no difference
 const MCC_MOTORS_RIVAL_RATING = [1 => 950, 1100, 1250];
 
@@ -315,7 +322,36 @@ function motors_car(int $userid, int $id): array|string
     if ($car === null) {
         return 'That car is not in your lock-up.';
     }
-    return (int)$car['duel'] > 0 ? 'That car is entered in a race. It stays as it is until the race is run or called off.' : $car;
+    if ((int)$car['duel'] > 0) {
+        return 'That car is entered in a race. It stays as it is until the race is run or called off.';
+    }
+    return chase_has($id) ? 'That car has the police behind it at this moment. Lose them first.' : $car;
+}
+
+/** Pick out the car to run in, or none (0). */
+function motors_getaway(int $userid, int $id): array|string
+{
+    global $db;
+    return motors_do($userid, function () use ($db, $userid, $id): array|string {
+        $car = $id === 0 ? null : $db->row('SELECT * FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ?', [$id, $userid]);
+        if ($id !== 0 && $car === null) {
+            return 'That car is not in your lock-up.';
+        }
+        $db->exec('UPDATE `v4_motor_garage` SET `getaway` = ? WHERE `userid` = ?', [$id, $userid]);
+        return ['car' => $car];
+    });
+}
+
+/** What a car is like with the law behind it, in a few words: its best figure and its worst. '' for an ordinary one. */
+function motors_run_words(array $car): string
+{
+    $p = chase_points($car);
+    arsort($p);
+    $good = ['speed' => 'fast', 'pull' => 'quick away', 'corner' => 'corners well', 'stop' => 'stops well', 'tough' => 'takes a knock'];
+    $bad = ['speed' => 'slow', 'pull' => 'slow away', 'corner' => 'corners badly', 'stop' => 'stops badly', 'tough' => 'will not take a knock'];
+    $top = (string)array_key_first($p);
+    $low = (string)array_key_last($p);
+    return implode(', ', array_filter([$p[$top] >= 3 ? $good[$top] : '', $p[$low] <= -3 ? $bad[$low] : '']));
 }
 
 function motors_note(array $car): string
@@ -354,7 +390,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         if (!$won) {
             $jail = 0;
             if (random_int(1, 100) <= MCC_MOTORS_JAIL_CHANCE) {
-                $jail = max(1, (int)bonus_apply(MCC_MOTORS_JAIL + 4 * $class, $userid, 'jail_time'));
+                $jail = arrest_minutes(MCC_MOTORS_JAIL + 4 * $class, $userid);
                 $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$jail, 'Caught in the front seat of a ' . MCC_MOTORS_MODELS[$model][0], $userid]);
             }
             return ['won' => false, 'jail' => $jail, 'parked' => $parked, 'how' => $how];
@@ -587,27 +623,32 @@ function motors_rivals(array $course, int $class): array
 /**
  * Run a race. Returns the entrants in the order given, each with 'times' (one for each section, in hundredths of a
  * second), 'total' and 'cut' ('made', 'missed' or ''). A figure of 50 does a section in its par time; each point
- * above or below is worth about half a percent.
+ * above or below is worth about half a percent. Whoever comes with times already is left as they are: they ran earlier.
+ * Without $luck it is what each would do on an ordinary night, the same every time.
  */
-function motors_run(array $course, array $entrants): array
+function motors_run(array $course, array $entrants, bool $luck = true): array
 {
     foreach ($entrants as $n => $d) {
-        $form = random_int(-60, 60) / 10;                       // some nights are better than others
+        if (isset($d['times'])) {
+            continue;
+        }
+        $form = $luck ? random_int(-60, 60) / 10 : 0;            // some nights are better than others
         $gone = 0.0;                                            // how much the tyres have given up so far
         $eat = [1 => 1.0, 3.2, 6.0][$course['grit']] * $d['wear'] / 100 * ['hard' => 1.6, 'save' => 0.5, 'cut' => 1.0][$d['plan']];
         $times = [];
         $cut = '';
         foreach ($course['roads'] as $i => $road) {
             $v = 50 + ($d['stats'][MCC_MOTORS_ROADS[$road][1]] - 50) * MCC_MOTORS_MACHINE;
-            $v = $v * (0.85 + 0.15 * $d['cond'] / 100) + $form + random_int(-80, 80) / 10 - $gone;
+            $v = $v * (0.85 + 0.15 * $d['cond'] / 100) + $form + ($luck ? random_int(-80, 80) / 10 : 0) - $gone;
             if ($course['rain'] && in_array($road, ['bends', 'hairpins'], true)) {
                 $v -= ['soft' => 1, 'hard' => 14][$d['tyres']] ?? 8;
             }
             $v += $i < 2 ? ['hard' => 11, 'save' => -2, 'cut' => 0][$d['plan']] : 0;
             $t = $course['par'][$i] * 10000 / (75 + max(5.0, $v) / 2);
             if ($d['plan'] === 'cut' && $i === $course['cut_at']) {
-                $cut = random_int(1, 100) <= motors_cut_chance($course, $d['stats']) ? 'made' : 'missed';
-                $t *= $cut === 'made' ? 0.80 : 1.28;
+                $chance = motors_cut_chance($course, $d['stats']);
+                $cut = $luck ? (random_int(1, 100) <= $chance ? 'made' : 'missed') : '';
+                $t *= $luck ? ($cut === 'made' ? 0.80 : 1.28) : (0.80 * $chance + 1.28 * (100 - $chance)) / 100;
             }
             $times[] = (int)round($t);
             $gone += $eat;
@@ -615,6 +656,99 @@ function motors_run(array $course, array $entrants): array
         $entrants[$n] += ['times' => $times, 'total' => array_sum($times), 'cut' => $cut];
     }
     return $entrants;
+}
+
+/**
+ * A player's run from earlier today for the start line, in each of these classes: [class => ['id', 'userid', 'username',
+ * 'total', 'run' => its row from motors_keep(), 'spot' => which regular stands aside]]. Only a run in the same weather,
+ * and only one as quick as that regular would be, whoever posted it: a friend's slow time never gets on the line. Which
+ * of them it is differs from player to player, and nobody chooses.
+ */
+function motors_real(int $userid, array $course, array $classes): array
+{
+    global $db;
+    $sql = $args = $usual = [];
+    foreach ($classes as $class) {
+        $usual[$class] = array_column(motors_run($course, motors_rivals($course, $class), false), 'total');
+        $near = [];
+        array_push($args, $userid, $userid, $userid, $course['day'], $course['no'], (int)$course['rain'], $class);
+        foreach ($usual[$class] as $t) {
+            $near[] = '`r`.`total` BETWEEN ? AND ?';
+            array_push($args, (int)ceil($t * (1 - MCC_MOTORS_REAL_NEAR[0] / 100)), (int)floor($t * (1 + MCC_MOTORS_REAL_NEAR[1] / 100)));
+        }
+        $args[] = $userid;
+        $sql[] = "(SELECT `r`.`id` FROM `v4_motor_races` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` AND `u`.`user_level` > 0
+            WHERE `r`.`userid` <> ? AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `r`.`userid` AND `bl_ADDED` = ?)
+            AND `r`.`day` = ? AND `r`.`course` = ? AND `r`.`rain` = ? AND `r`.`class` = ? AND (" . implode(' OR ', $near) . ') ORDER BY CRC32(CONCAT(`r`.`id`, ?)), `r`.`id` LIMIT 1)';
+    }
+    $out = [];
+    foreach ($sql ? $db->all('SELECT `r`.`id`, `r`.`userid`, `r`.`class`, `r`.`total`, `r`.`run`, `u`.`username` FROM `v4_motor_races` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+        INNER JOIN (' . implode(' UNION ALL ', $sql) . ') AS `one` ON `one`.`id` = `r`.`id`', $args) : [] as $r) {
+        $run = motors_own_row((string)$r['run']);
+        if ($run === null) {
+            continue;
+        }
+        $class = (int)$r['class'];
+        $off = array_map(fn (int $t): int => abs($t - (int)$r['total']), $usual[$class]);
+        $out[$class] = ['id' => (int)$r['id'], 'userid' => (int)$r['userid'], 'username' => $r['username'], 'total' => (int)$r['total'], 'run' => $run, 'spot' => (int)array_search(min($off), $off, true)];
+    }
+    return $out;
+}
+
+/** The driver's own line out of what motors_keep() wrote, or null. */
+function motors_own_row(string $run): ?array
+{
+    foreach (json_decode($run, true)['rows'] ?? [] as $row) {
+        if ((int)$row[4] === 1 && count($row[1]) === 5 && isset(MCC_MOTORS_MODELS[$row[5]['model'] ?? ''])) {
+            return $row;
+        }
+    }
+    return null;
+}
+
+/** The best time of a day at a course in each class, in this weather: [class => ['id', 'userid', 'username', 'total', 'run' => as above], ...]. */
+function motors_best(array $course): array
+{
+    global $db;
+    $out = [];
+    $at = [$course['day'], $course['no'], (int)$course['rain']];
+    foreach ($db->all('SELECT `r`.`id`, `r`.`userid`, `r`.`class`, `r`.`total`, `r`.`run`, `u`.`username` FROM `v4_motor_races` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+        INNER JOIN (SELECT `class`, MIN(`total`) AS `total` FROM `v4_motor_races` WHERE `day` = ? AND `course` = ? AND `rain` = ? AND `class` > 0 GROUP BY `class`) AS `b` ON `b`.`class` = `r`.`class` AND `b`.`total` = `r`.`total`
+        WHERE `r`.`day` = ? AND `r`.`course` = ? AND `r`.`rain` = ? ORDER BY `r`.`class`, `r`.`id`', [...$at, ...$at]) as $r) {
+        $run = motors_own_row((string)$r['run']);
+        if ($run !== null) {
+            $out[(int)$r['class']] ??= ['id' => (int)$r['id'], 'userid' => (int)$r['userid'], 'username' => $r['username'], 'total' => (int)$r['total'], 'run' => $run];
+        }
+    }
+    return $out;
+}
+
+/** Tell a driver that a time of theirs has been beaten. Once for each run, however many beat it, and not at all if they have asked to be left alone. */
+function motors_beaten(array $run, string $by, int $by_id, int $total, array $course, string $car): bool
+{
+    global $db;
+    if ($db->exec('UPDATE `v4_motor_races` SET `told` = 1 WHERE `id` = ? AND `told` = 0', [$run['id']]) !== 1 || (int)$db->value('SELECT `hush` FROM `v4_motor_garage` WHERE `userid` = ?', [$run['userid']], 0) === 1) {
+        return false;
+    }
+    event_add($run['userid'], "<a href='viewuser.php?u={$by_id}'>" . e($by) . '</a> beat your time at ' . e($course['name']) . ' by ' . number_format(($run['total'] - $total) / 100, 2) . ' seconds, in a ' . e($car)
+        . ". <a href='motors.php?v=race&amp;no={$course['no']}'>Today's times</a>");
+    return true;
+}
+
+/** Hear about it when a time is beaten, or not. */
+function motors_hush(int $userid, bool $hush): array|string
+{
+    global $db;
+    return motors_do($userid, function () use ($db, $userid, $hush): array {
+        $db->exec('UPDATE `v4_motor_garage` SET `hush` = ? WHERE `userid` = ?', [(int)$hush, $userid]);
+        return ['hush' => $hush];
+    });
+}
+
+/** A time in hundredths of a second, as 1:42.10. */
+function motors_time(int $total): string
+{
+    return intdiv($total, 6000) . ':' . sprintf('%05.2f', ($total % 6000) / 100);
 }
 
 /** What a race takes out of a car: points of condition, and points of the best it can be mended to. */
@@ -635,12 +769,12 @@ function motors_wear(array $car, array $wear): void
     $db->exec('UPDATE `v4_motor_cars` SET `ceiling` = ?, `cond` = ?, `duel` = 0 WHERE `id` = ?', [$ceiling, min($ceiling, max(0, (int)$car['cond'] - $wear['cond'])), $car['id']]);
 }
 
-/** What is kept of a race so it can be shown again: names, times and who took the shortcut. */
+/** What is kept of a race so it can be shown again: names, times, who took the shortcut, and the number of a player who ran it earlier. */
 function motors_keep(array $course, array $ran, int $you): string
 {
     $rows = [];
     foreach ($ran as $i => $d) {
-        $rows[] = [mb_convert_encoding($d['name'], 'UTF-8', 'ISO-8859-1'), $d['times'], $d['cut'], $d['plan'], $i === $you ? 1 : 0, $d['car'] ?? null];
+        $rows[] = [mb_convert_encoding($d['name'], 'UTF-8', 'ISO-8859-1'), $d['times'], $d['cut'], $d['plan'], $i === $you ? 1 : 0, $d['car'] ?? null, $d['user'] ?? 0];
     }
     return (string)json_encode(['day' => $course['day'], 'no' => $course['no'], 'rows' => $rows]);
 }
@@ -656,7 +790,7 @@ function motors_rate(int $rating, int $against, float $score, int $k): int
     return (int)round($k * ($score - 1 / (1 + 10 ** (($against - $rating) / 400))));
 }
 
-/** Race one of today's courses against the regulars. Each course once a day. */
+/** Race one of today's courses, against the regulars and whoever has been before you. Each course once a day. */
 function motors_race(int $userid, string $day, int $no, int $car_id, string $plan): array|string
 {
     global $db;
@@ -681,12 +815,19 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
         }
         $class = MCC_MOTORS_MODELS[$car['model']][1];
         $fee = MCC_MOTORS_FEE[$class];
-        $ran = motors_run($course, array_merge([motors_entrant('You', $car, $plan)], motors_rivals($course, $class)));
+        $field = motors_rivals($course, $class);
+        $real = motors_real($userid, $course, [$class])[$class] ?? null;
+        if ($real !== null) {
+            [, $times, $cut, $their, , $in] = $real['run'];
+            $field[$real['spot']] = ['name' => $real['username'], 'plan' => $their, 'car' => $in, 'user' => $real['userid'], 'times' => $times, 'total' => $real['total'], 'cut' => $cut];
+        }
+        $best = motors_best($course)[$class] ?? null;
+        $ran = motors_run($course, array_merge([motors_entrant('You', $car, $plan)], $field));
         $place = motors_place($ran, 0);
         $paid = $place === 1 ? $fee * MCC_MOTORS_PURSE[$course['grade']] : ($place === 2 ? $fee * 2 : 0);
         $points = MCC_MOTORS_POINTS[$place] + ($place === 1 ? $course['grade'] : 0);
-        if ($db->exec('INSERT IGNORE INTO `v4_motor_races` (`userid`, `day`, `course`, `week`, `place`, `points`, `paid`, `run`, `at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$userid, $day, $no, turf_week(), $place, $points, $paid, motors_keep($course, $ran, 0), time()]) !== 1) {
+        if ($db->exec('INSERT IGNORE INTO `v4_motor_races` (`userid`, `day`, `course`, `week`, `place`, `points`, `paid`, `run`, `at`, `class`, `rain`, `total`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$userid, $day, $no, turf_week(), $place, $points, $paid, motors_keep($course, $ran, 0), time(), $class, (int)$course['rain'], $ran[0]['total']]) !== 1) {
             return 'You have run that course today. They only give you the one start.';
         }
         $id = (int)$db->prepared_insert_id;
@@ -705,9 +846,18 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
         if ($place === 1) {
             progress_add($userid, 'races_won');
         }
-        return ['id' => $id, 'course' => $course, 'ran' => $ran, 'place' => $place, 'paid' => $paid, 'fee' => $fee, 'points' => $points, 'rate' => $rate, 'exp' => $exp, 'wear' => $wear['cond']];
+        return ['id' => $id, 'course' => $course, 'ran' => $ran, 'place' => $place, 'paid' => $paid, 'fee' => $fee, 'points' => $points, 'rate' => $rate, 'exp' => $exp, 'wear' => $wear['cond'],
+            'real' => $real, 'best' => $best, 'class' => $class, 'car' => motors_note($car), 'who' => $u['username']];
     });
     if (is_array($out)) {
+        // the others' rows are touched only now, with nothing of anybody's held
+        $mine = $out['ran'][0]['total'];
+        if ($out['real'] !== null) {
+            $db->exec('UPDATE `v4_motor_races` SET `met` = `met` + 1, `held` = `held` + ? WHERE `id` = ?', [(int)($out['real']['total'] < $mine), $out['real']['id']]);
+        }
+        foreach (array_filter([$out['real'], $out['best']], fn (?array $r): bool => $r !== null && $r['total'] > $mine) as $r) {
+            motors_beaten($r, $out['who'], $userid, $mine, $out['course'], $out['car']);
+        }
         heat_add($userid, 5, 'raced through the streets');
     }
     return $out;
@@ -720,31 +870,34 @@ function motors_stake_max(int $level_a, int $level_b): int
     return MCC_MOTORS_STAKE_PER_LEVEL * max(1, min($level_a, $level_b));
 }
 
-/** Challenge another player. The stake leaves the challenger now and is held until the race, a refusal or the deadline. */
+/** Challenge another player, or anybody (no name). The stake leaves the challenger now and is held until the race, a refusal or the deadline. */
 function motors_challenge(int $userid, string $name, string $day, int $no, int $car_id, string $plan, int $stake): array|string
 {
     global $db;
     if (!isset(MCC_MOTORS_PLANS[$plan])) {
         return 'Pick a plan first.';
     }
-    $to = $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND (`user_level` > 0 OR EXISTS (SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `v4_motor_cars` AS `c` ON `c`.`userid` = `r`.`userid` WHERE `r`.`userid` = `users`.`userid` AND `r`.`state` = 1))', [$name]);
+    $to = $name === '' ? ['userid' => 0, 'username' => '', 'level' => PHP_INT_MAX] : $db->row('SELECT `userid`, `username`, `level` FROM `users` WHERE `username` = ? AND (`user_level` > 0 OR EXISTS (SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `v4_motor_cars` AS `c` ON `c`.`userid` = `r`.`userid` WHERE `r`.`userid` = `users`.`userid` AND `r`.`state` = 1))', [$name]);
     if ($to === null) {
         return 'Nobody of that name drives here.';
     }
     if ((int)$to['userid'] === $userid) {
         return 'You would only be letting yourself down.';
     }
-    $done = motors_do($userid, function (array $g, array $u) use ($db, $userid, $to, $day, $no, $car_id, $plan, $stake) {
+    $done = motors_do($userid, function (array $g, array $u) use ($db, $userid, $to, $name, $day, $no, $car_id, $plan, $stake) {
+        if (($not = talk_blocks($userid, (int)$to['userid'])) !== null) {
+            return $not;
+        }
         if ($day !== date('Y-m-d') || !isset(motors_courses($day)[$no])) {
             return 'That course was yesterday. Tonight\'s are up now.';
         }
         $max = motors_stake_max((int)$u['level'], (int)$to['level']);
         if ($stake < MCC_MOTORS_STAKE_MIN || $stake > $max) {
-            return 'You two can race for anything from ' . money_formatter(MCC_MOTORS_STAKE_MIN) . ' to ' . money_formatter($max) . '.';
+            return ($name === '' ? 'You' : 'You two') . ' can race for anything from ' . money_formatter(MCC_MOTORS_STAKE_MIN) . ' to ' . money_formatter($max) . '.';
         }
         $open = $db->all("SELECT `to_user` FROM `v4_motor_duels` WHERE `from_user` = ? AND `status` = 'open'", [$userid]);
         if (count($open) >= MCC_MOTORS_DUELS_OUT || in_array((int)$to['userid'], array_map('intval', array_column($open, 'to_user')), true)) {
-            return count($open) >= MCC_MOTORS_DUELS_OUT ? 'You have ' . MCC_MOTORS_DUELS_OUT . ' challenges out already. Let somebody answer.' : 'They have one from you already. Let them answer it.';
+            return count($open) >= MCC_MOTORS_DUELS_OUT ? 'You have ' . MCC_MOTORS_DUELS_OUT . ' challenges out already. Let somebody answer.' : ($name === '' ? 'You have one up for anybody already.' : 'They have one from you already. Let them answer it.');
         }
         $car = motors_car($userid, $car_id);
         if (is_string($car)) {
@@ -760,10 +913,20 @@ function motors_challenge(int $userid, string $name, string $day, int $no, int $
         $db->exec('UPDATE `v4_motor_cars` SET `duel` = ? WHERE `id` = ?', [$id, $car_id]);
         return ['id' => $id, 'to' => $to['username'], 'stake' => $stake, 'who' => $u['username']];
     });
-    if (is_array($done)) {
+    if (is_array($done) && $name !== '') {
         event_add((int)$to['userid'], '<a href="viewuser.php?u=' . $userid . '">' . e($done['who']) . '</a> wants to race you for ' . money_formatter($stake) . '. <a href="motors.php?v=race&amp;duel=' . $done['id'] . '">See the course</a>');
     }
     return $done;
+}
+
+/** Challenges to anybody that this player could take: not their own, not above what the two may race for, and not from somebody one of them has blocked. */
+function motors_open(int $userid, int $level): array
+{
+    global $db;
+    return $db->all("SELECT `d`.*, `u`.`username` AS `from_name`, `u`.`level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user`
+        WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`expires` > ? AND `d`.`from_user` <> ? AND `d`.`stake` <= ?
+            AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = ? AND `bl_ADDED` = `d`.`from_user`)) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `d`.`from_user` AND `bl_ADDED` = ?)
+        ORDER BY `d`.`id` DESC LIMIT " . MCC_MOTORS_OPEN_SHOWN, [time(), $userid, motors_stake_max($level, PHP_INT_MAX), $userid, $userid]);
 }
 
 /** Give the stake back and free the car. $as is what became of it. For use with the challenger's rows locked. */
@@ -801,11 +964,17 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
     if (!isset(MCC_MOTORS_PLANS[$plan])) {
         return 'Pick a plan first.';
     }
-    $d = $db->row('SELECT * FROM `v4_motor_duels` WHERE `id` = ? AND `to_user` = ?', [$id, $userid]);
+    $d = $db->row('SELECT * FROM `v4_motor_duels` WHERE `id` = ? AND (`to_user` = ? OR (`to_user` = 0 AND `from_user` <> ?))', [$id, $userid, $userid]);
     if ($d === null) {
         return 'There is no such challenge.';
     }
     $them = (int)$d['from_user'];
+    if ((int)$d['to_user'] === 0 && accounts_shared([$userid, $them]) !== []) {
+        return 'The two of you play from the same device or address. The man who holds the money does not like the look of it.';
+    }
+    if ((int)$d['to_user'] === 0 && (talk_ignores($userid, $them) || talk_ignores($them, $userid))) {
+        return 'Not with them.';
+    }
     $said = motors_do($userid, function (array $g, array $u) use ($db, $d, $userid, $them, $id, $car_id, $plan) {
         if ($db->value('SELECT `status` FROM `v4_motor_duels` WHERE `id` = ? FOR UPDATE', [$id]) !== 'open' || (int)$d['expires'] <= time()) {
             return 'That challenge is over.';
@@ -823,6 +992,9 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
             return 'They never turned up.';
         }
         $stake = (int)$d['stake'];
+        if ((int)$d['to_user'] === 0 && $stake > motors_stake_max((int)$u['level'], PHP_INT_MAX)) {
+            return 'That is more than you may race for yet. ' . money_formatter(motors_stake_max((int)$u['level'], PHP_INT_MAX)) . ' is your limit.';
+        }
         if (!motors_take($userid, $stake, 'stake held for a race')) {
             return 'You do not have ' . money_formatter($stake) . ' to match it.';
         }
@@ -848,7 +1020,7 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
         foreach ([$userid => $rate, $them => -$rate] as $who => $by) {
             $db->exec('UPDATE `v4_motor_garage` SET `rating` = GREATEST(100, `rating` + ?), `races` = `races` + 1, `wins` = `wins` + ? WHERE `userid` = ?', [$by, (int)($winner === $who), $who]);
         }
-        $db->exec("UPDATE `v4_motor_duels` SET `status` = 'done', `winner` = ?, `run` = ?, `closed` = ? WHERE `id` = ?", [$winner, motors_keep($course, $ran, 0), time(), $id]);
+        $db->exec("UPDATE `v4_motor_duels` SET `status` = 'done', `to_user` = ?, `winner` = ?, `run` = ?, `closed` = ? WHERE `id` = ?", [$userid, $winner, motors_keep($course, $ran, 0), time(), $id]);
         return ['course' => $course, 'ran' => $ran, 'winner' => $winner, 'paid' => $paid, 'stake' => $stake, 'rate' => $rate, 'who' => $u['username'], 'them' => $other['username'], 'wear' => $wear['cond']];
     }, $them);
     if (is_array($said)) {

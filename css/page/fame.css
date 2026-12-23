@@ -24,6 +24,7 @@
 .from{list-style:none;margin:0;padding:0}
 .from li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0}.from b{font:900 20px/1.2 var(--disp);font-variant-numeric:tabular-nums}
 .page .from small{color:var(--mute);font-size:13.5px}.from .bar{grid-column:1/-1;height:6px}
+.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--acc3)}.more .from li{border-top:1px solid var(--line)}
 .num{width:24px;color:var(--mute);text-align:right;font:900 19px/1 var(--disp)}
 @media (max-width:760px){
   .house{margin:0 -14px 20px;padding:0 8px}.stars{gap:0 4px}

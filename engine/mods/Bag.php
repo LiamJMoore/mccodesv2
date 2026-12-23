@@ -314,9 +314,10 @@ function item_send_some(int $userid, int $inv_id, array $to, int $qty, bool $tel
         return play_outcome('info', 'You are keeping that', $why);
     }
     $to_id = (int)$to['userid'];
-    if ($qty > MCC_ITEM_MOST || !$db->attempt(function () use ($userid, $inv_id, $qty, $to_id, $to, $item, $ir, $tell): bool {
+    $why = null;
+    if ($qty > MCC_ITEM_MOST || !$db->attempt(function () use ($userid, $inv_id, $qty, $to_id, $to, $item, $ir, $tell, &$why): bool {
         players_lock($userid, $to_id);
-        if (!item_take_row($userid, $inv_id, $qty)) {
+        if (($why = talk_blocks($userid, $to_id)) !== null || !item_take_row($userid, $inv_id, $qty)) {
             return false;
         }
         item_add($to_id, (int)$item['itmid'], $qty);
@@ -326,7 +327,7 @@ function item_send_some(int $userid, int $inv_id, array $to, int $qty, bool $tel
         trade_log('itemxferlogs', [$userid, $to_id, $item['itmid'], $qty, time(), $ir['lastip'], $to['lastip']]);
         return true;
     })) {
-        return play_outcome('info', 'Not that many', 'You are trying to send more than you have!');
+        return $why !== null ? play_outcome('info', 'Not sent', $why) : play_outcome('info', 'Not that many', 'You are trying to send more than you have!');
     }
     return null;
 }
@@ -355,7 +356,7 @@ function bag_page(string $said = '', int $open = 0, ?callable $act = null): void
         echo kit_choice($me, $slot, $stacks, in_int('all', 0, $_GET) === 1, $token);
     }
     echo "<p class='pieces'>" . ($me['loose'] ? 'Also in your bag, with their papers: ' . implode(', ', array_map(fn (array $p): string => "<a href='arms.php?piece={$p['id']}'>" . arms_title($p) . '</a>', $me['loose'])) . '. ' : '')
-        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs.</p>";
+        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs. <a href='stance.php'>Your orders</a> say how you fight when you are not there.</p>";
     foreach ($stacks as $i) {
         if ((int)$i['inv_id'] === $open) {
             echo bag_sheet($i, $token, $me);
@@ -389,9 +390,10 @@ function bag_sheet(array $i, string $token, array $me): string
         ? '<p>A shop here pays ' . money_formatter(market_sell_price($i, (int)$ir['location'])) . ' each.</p>' . play_form("itemsell.php?ID={$id}", 'bag', $qty('qty', 'sell-n') . "<button class='ghost'>Sell</button>", [], '', $token)
         : '<p>No shop wants it.</p>' . play_form("itemsell.php?ID={$id}", 'bag', $qty('qty', 'sell-n') . "<button class='ghost'>Throw away</button>", [], '', $token);
     $star = play_form('inventory.php?do=star', 'bag', "<button class='ghost star" . ($i['star'] ? ' on' : '') . "'>" . ui_icon('star', 18) . ($i['star'] ? 'Take the star off' : 'Star it') . '</button>', ['item' => (int)$i['itmid'], 'star' => $i['star'] ? 0 : 1], '', $token);
+    $know = $i['star'] ? '' : sold_hint(sold_of((int)$i['itmid'])) . want_offer((int)$i['itmid'], (int)$ir['userid']);
     return "<section class='sheet' id='sheet'><header>" . item_icon($i, 72) . '<div><h4>' . e($i['itmname']) . '</h4><p>You have ' . number_format($i['inv_qty']) . '. ' . (item_does($i) ?: 'It does nothing by itself') . ". <a href='iteminfo.php?ID={$i['itmid']}'>More about it</a></p></div><a class='btn ghost' href='inventory.php'>Close</a></header>"
         . "<div class='sheet-do'>{$do}{$star}</div>" . ($i['star'] ? "<p class='kept'>Starred. It cannot be sold, sent or listed until you take the star off.</p></section>" :
-        "<div class='sheet-trade'><div><h5>Sell</h5>{$sell}</div><div><h5>Send</h5><p>It arrives at once.</p>"
+        ($know !== '' ? "<div class='sheet-know'>{$know}</div>" : '') . "<div class='sheet-trade'><div><h5>Sell</h5>{$sell}</div><div><h5>Send</h5><p>It arrives at once. For something in return, <a href='deal.php'>make a deal</a>.</p>"
         . play_form("itemsend.php?ID={$id}", 'bag', "<label>Name or ID<input type='text' name='user' id='send-to' maxlength='40' required /></label>" . $qty('qty', 'send-n') . "<button class='ghost'>Send</button>", [], '', $token)
         . "</div><div><h5>List on the <a href='itemmarket.php'>item market</a></h5><p>Your price. It waits there until somebody pays it.</p>"
         . play_form("imadd.php?ID={$id}", 'bag', $qty('QTY', 'list-n') . "<label>Price each<input type='number' name='price' id='list-p' min='1' max='" . MCC_PRICE_MOST . "' inputmode='numeric' required /></label><label>In<select name='currency' id='list-c'><option value='money'>Money</option><option value='crystals'>Gold</option></select></label><button class='ghost'>List</button>", [], '', $token)

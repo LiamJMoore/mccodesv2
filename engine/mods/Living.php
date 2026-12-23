@@ -88,7 +88,7 @@ const MCC_DEEDS = [
     'boss_damage' => ['say' => 'Going after the Most Wanted', 'most' => 4, 'who' => ['law' => 0.8, 'press' => 0.4, 'old' => -0.5], 'once' => true],
     'bosses' => ['say' => 'Taking down the Most Wanted', 'most' => 2, 'who' => ['law' => 3, 'press' => 2, 'old' => -2], 'seed' => 'helped'],
     'barrels' => ['say' => 'Barrels sold', 'most' => 8, 'who' => ['street' => 0.5, 'union' => 0.3, 'law' => -0.6, 'old' => -0.2], 'push' => ['drink', -0.012], 'seed' => 'deal'],
-    'cars_stolen' => ['say' => 'Cars stolen', 'most' => 5, 'who' => ['money' => -0.8, 'law' => -0.6, 'union' => 0.5], 'push' => ['parts', -0.01], 'seed' => 'robbed'],
+    'cars_stolen' => ['say' => 'Cars stolen', 'most' => 5, 'who' => ['money' => -0.8, 'law' => -0.6, 'union' => 0.5], 'push' => ['parts', -0.01], 'seed' => 'car'],
     'races_won' => ['say' => 'Races won', 'most' => 4, 'who' => ['street' => 0.7, 'press' => 0.4, 'law' => -0.5], 'push' => ['fuel', 0.008]],
     'errands' => ['say' => 'Your outfit\'s errands', 'most' => 4, 'who' => ['old' => 0.6, 'street' => -0.4], 'push' => ['work', 0.006]],
     'relics' => ['say' => 'Digging up the past', 'most' => 4, 'who' => ['press' => 0.6, 'street' => 0.3, 'old' => -0.5], 'push' => ['finery', -0.008]],
@@ -103,19 +103,19 @@ const MCC_DEEDS = [
     'drill' => ['say' => 'Oil brought up', 'most' => 3, 'who' => ['money' => 0.8, 'union' => 0.5, 'street' => -0.6], 'push' => ['fuel', -0.02]],
     'ship' => ['say' => 'Cargo landed', 'most' => 4, 'who' => ['union' => 0.8, 'law' => -0.4], 'push' => ['fuel', 0.006], 'seed' => 'deal'],
     'payroll' => ['say' => 'Wages paid by your company', 'most' => 1, 'who' => ['union' => 1.5, 'street' => 0.5, 'money' => -0.3], 'push' => ['work', 0.01]],
-    'sprung' => ['say' => 'Getting somebody out of Blackmoor', 'most' => 1, 'who' => ['law' => -3, 'old' => 2, 'street' => 1.5, 'press' => 1], 'seed' => 'helped'],
+    'sprung' => ['say' => 'Getting somebody out of Blackmoor', 'most' => 1, 'who' => ['law' => -3, 'old' => 2, 'street' => 1.5, 'press' => 1], 'seed' => 'sprung'],
     'hid' => ['say' => 'Letting the wanted walk', 'most' => 2, 'who' => ['street' => 1.5, 'old' => 1, 'law' => -2]],
     'exposed' => ['say' => 'Your picture in the paper', 'most' => 1, 'who' => ['press' => -1.5, 'money' => -1.5, 'law' => -1]],
     'honest' => ['say' => 'False notes handed in', 'most' => 1, 'who' => ['law' => 1, 'money' => 0.5]],
-    'prowl' => ['say' => 'Houses broken into', 'most' => 1, 'who' => ['street' => -1, 'law' => -0.6, 'old' => 0.5], 'seed' => 'robbed'],
-    'returned' => ['say' => 'Something put back where it came from', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5]],
+    'prowl' => ['say' => 'Houses broken into', 'most' => 1, 'who' => ['street' => -1, 'law' => -0.6, 'old' => 0.5], 'seed' => 'house'],
+    'returned' => ['say' => 'Something put back where it came from', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5], 'seed' => 'returned'],
     'night' => ['say' => 'Nights fought over a precinct', 'most' => 1, 'who' => ['law' => -1.5, 'press' => 1, 'street' => -0.5, 'old' => 0.8], 'push' => ['medicine', 0.012], 'seed' => 'beat'],
     'stood' => ['say' => 'Settling things at work', 'most' => 1, 'who' => ['union' => 2, 'street' => 1, 'money' => -0.5]],
     'gave_back' => ['say' => 'Putting something right', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5, 'old' => -0.5]],
     'leaned' => ['say' => 'Leaning on somebody who saw', 'most' => 2, 'who' => ['old' => 0.8, 'street' => -1.2, 'law' => -0.5]],
     'hushed' => ['say' => 'Paying people to forget', 'most' => 2, 'who' => ['old' => 0.5, 'law' => 0.3, 'press' => -0.8]],
-    'conned' => ['say' => 'Long cons', 'most' => 1, 'who' => ['money' => -1.5, 'old' => 1, 'street' => 0.6, 'law' => -0.5], 'seed' => 'robbed'],
-    'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
+    'conned' => ['say' => 'Long cons', 'most' => 1, 'who' => ['money' => -1.5, 'old' => 1, 'street' => 0.6, 'law' => -0.5], 'seed' => 'conned'],
+    'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'chase'],
     'lamps' => ['say' => 'Keeping the lamps lit', 'most' => 3, 'who' => ['law' => 0.4, 'union' => 0.4, 'street' => -0.3]],
     'dark' => ['say' => 'A night in the dark', 'most' => 3, 'who' => ['street' => 0.4, 'old' => 0.4, 'law' => -0.3]],
 ];
@@ -885,7 +885,7 @@ function living_note(array &$me, string $why, array $moved, int $now): void
  * a page's work and holds no lock while a page is busy with its own. $deed is a line in MCC_DEEDS; $about is a name or
  * a place the person who may turn up later will mention.
  */
-function living_deed(int $userid, string $deed, int $times = 1, string $about = ''): void
+function living_deed(int $userid, string $deed, int $times = 1, string $about = '', string $whom = ''): void
 {
     if (!isset(MCC_DEEDS[$deed]) || $times < 1 || $userid < 1) {
         return;
@@ -895,7 +895,7 @@ function living_deed(int $userid, string $deed, int $times = 1, string $about = 
         register_shutdown_function('living_flush');
     }
     $q = &$GLOBALS['mcc_living_queue'][$userid][$deed];
-    $q = ['n' => ($q['n'] ?? 0) + (isset(MCC_DEEDS[$deed]['once']) ? 1 : $times), 'about' => $about !== '' ? $about : ($q['about'] ?? '')];
+    $q = ['n' => ($q['n'] ?? 0) + (isset(MCC_DEEDS[$deed]['once']) ? 1 : $times), 'about' => $about !== '' ? $about : ($q['about'] ?? ''), 'whom' => $about . $whom !== '' ? $whom : ($q['whom'] ?? '')];
 }
 
 /** Write down what has been reported: each player's standing in one short transaction, then the prices it moved. */
@@ -940,7 +940,7 @@ function living_flush(?int $only = null): void
                     $weight[$side] += $s['arc'] !== null ? max(0, $moved[$s['arc'][$side]] ?? 0) / 100 : 0;
                 }
                 if (isset($def['seed'])) {
-                    folk_seed($userid, $me, $def['seed'], $d['about'], $city, (int)$u['level'], $s, $now);
+                    folk_seed($userid, $me, $def['seed'], $d['about'], $city, (int)$u['level'], $s, $now, $d['whom']);
                 }
             }
             living_save($userid, $me, $now);
@@ -1076,7 +1076,7 @@ function living_progress(int $userid, string $stat, int $added, int $total): voi
 /** How a fight was ended says more than who won it. */
 function living_fight(array $winner, array $loser, string $how, array $result): ?string
 {
-    living_deed((int)$winner['userid'], $how, 1, (string)$loser['username']);
+    living_deed((int)$winner['userid'], $how, 1, (string)$loser['username'], resident_named((string)$loser['username']) ? 'res:' . (int)$loser['userid'] : '');   // a resident may come round about it; a real player never does
     return null;
 }
 

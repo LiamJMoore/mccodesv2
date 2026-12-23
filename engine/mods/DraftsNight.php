@@ -438,6 +438,38 @@ function draft_view(array $plan, array $s, int $known = 0, array $found = []): a
         'work' => $work, 'traps' => $traps, 'watch' => $watch, 'say' => $s['say']];
 }
 
+/**
+ * Whether somebody would probably have you if you made this move: who, or -1. It goes by what draft_view() has told the player and no more: the next
+ * step of a round where that has been watched, and otherwise what they see now, and one step on in the direction they are walking.
+ */
+function draft_wary(array $plan, array $s, int $known, string $move): int
+{
+    $map = $plan['map'];
+    $dir = strpos('NESW', $move);
+    $to = $dir === false ? $s['at'] : draft_next($s['at'], $dir);
+    if ($to < 0 || str_contains('#=VP', $map[$to]) || ($map[$to] === 'l' && ($s['work'][$to] ?? 0) < MCC_DRAFT_PICK)) {
+        $to = $s['at'];
+    }
+    if ($map[$to] === 'E' || $map[$to] === 'X') {
+        return -1;
+    }
+    foreach (draft_view($plan, $s, $known)['watch'] as $k => $w) {
+        if ($w['k'] === 'c' && $s['dark'] > 1) {
+            continue;
+        }
+        $looks = [$w['next'] ?? [$w['at'], $w['dir']]];
+        if (!isset($w['next']) && $w['k'] === 'g' && ($on = draft_next($w['at'], $w['dir'])) >= 0 && str_contains('.dlsKtb', $map[$on])) {
+            $looks[] = [$on, $w['dir']];
+        }
+        foreach ($looks as [$at, $way]) {
+            if (($w['k'] === 'g' && ($at === $to || ($at === $s['at'] && $w['at'] === $to))) || in_array($to, draft_sees($map, $at, $way, MCC_DRAFT_REACH[$w['k']], [$at => true, $to => true]), true)) {
+                return $k;
+            }
+        }
+    }
+    return -1;
+}
+
 /** The floor as anybody may see it before going in: plates and boards are left out. */
 function draft_floor(array $plan): string
 {

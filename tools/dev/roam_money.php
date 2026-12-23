@@ -13,10 +13,12 @@ foreach (['helpers', 'Bonus', 'Progress', 'mods/Heat', 'mods/Chase', 'mods/Stree
     require_once "{$root}/engine/{$f}.php";
 }
 $say = fn (float $n): string => str_pad('$' . number_format($n), 14, ' ', STR_PAD_LEFT);
-$best = function (int $level, int $heat) : array {
+// $city: the general encounters and that city's own, each as likely as it is when it is drawn; 0 for the general ones alone, evenly
+$best = function (int $level, int $heat, int $city = 0) : array {
     $sum = ['money' => 0.0, 'all' => 0.0, 'n' => 0, 'heat' => 0.0, 'jail' => 0.0];
+    $of = 0;
     foreach (streets_book() as $e) {
-        if ((isset($e['lv']) && ($level < $e['lv'][0] || $level > $e['lv'][1])) || (isset($e['heat']) && ($heat < $e['heat'][0] || $heat > $e['heat'][1])) || isset($e['mem'])) {
+        if ((isset($e['face']) && $e['city'] !== (string)$city) || (isset($e['lv']) && ($level < $e['lv'][0] || $level > $e['lv'][1])) || (isset($e['heat']) && ($heat < $e['heat'][0] || $heat > $e['heat'][1])) || isset($e['mem'])) {
             continue;
         }
         $top = null;
@@ -30,14 +32,16 @@ $best = function (int $level, int $heat) : array {
             }
         }
         $p = min(100, $top[1]['odds']) / 100;
-        $sum['money'] += $top[0]['money'];
-        $sum['all'] += $top[0]['all'];
-        $sum['heat'] += $p * (streets_effects($top[1]['f2'])['h'] ?? 0) + (1 - $p) * ($p < 1 ? streets_effects($top[1]['f3'])['h'] ?? 0 : 0);
-        $sum['jail'] += (1 - $p) * ($p < 1 ? streets_effects($top[1]['f3'])['j'] ?? 0 : 0);
+        $n = $city === 0 ? 1 : streets_weight($e) * ($e['at'] === ['any'] ? 6 : count($e['at']));
+        $of += $n;
+        $sum['money'] += $n * $top[0]['money'];
+        $sum['all'] += $n * $top[0]['all'];
+        $sum['heat'] += $n * ($p * (streets_effects($top[1]['f2'])['h'] ?? 0) + (1 - $p) * ($p < 1 ? streets_effects($top[1]['f3'])['h'] ?? 0 : 0));
+        $sum['jail'] += $n * (1 - $p) * ($p < 1 ? streets_effects($top[1]['f3'])['j'] ?? 0 : 0);
         $sum['n']++;
     }
     foreach (['money', 'all', 'heat', 'jail'] as $k) {
-        $sum[$k] /= $sum['n'];
+        $sum[$k] /= $of;
     }
     return $sum;
 };
@@ -53,6 +57,7 @@ foreach ([1, 5, 20, 50, 100] as $l) {
 }
 echo "\nThe most the streets can pay in a day (before heat's percentage): ";
 echo implode(', ', array_map(fn (int $l): string => "level {$l} $" . number_format(streets_unit($l) * MCC_STREETS_DAY), [1, 5, 20, 50, 100])) . "\n";
+echo "Units a walk in each city, with its own people in it (level 20): " . implode('  ', array_map(fn (int $c): string => $c . ': ' . number_format($best(20, 1, $c)['money'], 2), range(1, MCC_STREETS_CITIES))) . "\n";
 if (in_array('-v', $argv, true)) {
     foreach (streets_book() as $id => $e) {
         echo str_pad($id, 14) . implode('  ', array_map(fn (array $w): string => sprintf('%3d%% %5.2f %5.2f%s', $w['odds'], streets_worth($w)['money'], streets_worth($w)['all'], $w['need'] ? '*' : ''), $e['ways'])) . "\n";

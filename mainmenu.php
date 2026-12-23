@@ -93,6 +93,7 @@ echo ui_fold('Standing', [
 echo ui_group('Community', [
     ui_if('chat.php', fn () => ui_link('chat.php', 'chat', 'Chat')),
     ui_link('forums.php', 'chat', 'Forums'),
+    ui_link('friendslist.php', 'heart', 'Friends'),
     ui_link('announcements.php', 'megaphone', 'Announcements', (int) $ir['new_announcements'], $ir['new_announcements'] > 0),
     ui_link('store.php', 'cart', 'Store'),
 ]);
@@ -113,11 +114,9 @@ if (once('is_staff', fn () => is_staff())) {
     }
     echo '</div></div>';
 }
-if ($ir['donatordays']) {
-    echo ui_group('Members', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
-}
 echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),
+    ui_link('blacklist.php', 'ban', 'Black List'),
     ui_link('books.php', 'chart', 'The Books'),
     ui_link('ledger.php', 'list', 'Statement'),
     ui_link('secrets.php', 'book', 'Your Notebook'),

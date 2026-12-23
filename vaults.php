@@ -46,7 +46,7 @@ if (isset($_POST['do'])) {
         }
         $said = play_expired();
     } elseif ($do === 'move') {
-        $view = drafts_send($userid, in_int('no', 0, $_POST), in_int('n', 0, $_POST), preg_replace('/[^NESWnesw.]/', '', in_str('m', 8, '', $_POST)) ?: '-');
+        $view = drafts_send($userid, in_int('no', 0, $_POST), in_int('n', 0, $_POST), preg_replace('/[^NESWnesw.]/', '', in_str('m', MCC_DRAFT_WALK_SEND, '', $_POST)) ?: '-', null, isset($_POST['walk']), isset($_POST['sure']));
         if ($js) {
             vaults_json($view ?? ['no' => 'That night is over.']);
         }
@@ -82,6 +82,15 @@ if (isset($_POST['do'])) {
         $why = drafts_rate($userid, $job, in_int('stars', 0, $_POST));
         $to .= "?job={$job}";
         $said = play_outcome('info', $why === null ? 'Noted' : 'Not counted', $why ?? 'Good ratings decide the job of the day.');
+    } elseif ($do === 'dare') {                                                   // a link for a friend with no account (engine/mods/DraftsDare.php)
+        $new = dares_mine($userid, $job) === null;
+        $why = dares_make($userid, $job, isset($_POST['named']), isset($_POST['invite']));
+        $to .= "?job={$job}#v-dare";
+        $said = $why === null ? play_outcome('info', $new ? 'The link is made' : 'Saved', $new ? 'It is under the plan, for you to send. Nobody has seen it yet.' : 'The page says so from now on.') : play_outcome('info', 'No link', $why);
+    } elseif ($do === 'undare') {
+        $ok = dares_drop($userid, $job);
+        $to .= "?job={$job}#v-dare";
+        $said = $ok ? play_outcome('info', 'Taken back', 'The link leads nowhere now.') : '';
     } elseif ($do === 'report') {
         $d = drafts_get($job);
         $ok = $d !== null && $d['city'] === null && $d['state'] === 'out' && (int)$d['userid'] !== $userid
@@ -106,6 +115,9 @@ if (isset($_POST['do'])) {
 
 $said = (string)($_SESSION['drafts_said'] ?? '');
 unset($_SESSION['drafts_said']);
+if ((int)$ir['signedup'] > time() - (MCC_DARE_DAYS + 1) * 86400) {
+    $said .= dares_claimed_html(dares_claim($userid));                      // what they did here before they had an account
+}
 $see = in_choice('see', ['', 'play', 'table', 'hall'], '', $_GET);
 $job = in_int('job', 0, $_GET);
 $edit = in_int('edit', 0, $_GET);

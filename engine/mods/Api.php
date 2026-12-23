@@ -435,7 +435,7 @@ function api_player(int $id): ?array
         'gang' => (int)$u['gang'] > 0 ? ['id' => (int)$u['gang'], 'name' => html_entity_decode((string)$u['gangNAME'], ENT_QUOTES, 'ISO-8859-1')] : null,
         'in_hospital' => (int)$u['hospital'] > 0, 'in_jail' => (int)$u['jail'] > 0,
         'last_seen' => (int)$u['laston'], 'joined' => (int)$u['signedup'], 'donator' => (int)$u['donatordays'] > 0, 'npc' => (int)$u['user_level'] === 0,
-        'achievements' => function_exists('achievements_earned') ? count(achievements_earned($id)) : 0,
+        'achievements' => function_exists('achievements_earned') ? count(achievements_public(achievements_earned($id))) : 0,
         'bounty' => function_exists('bounty_on') ? bounty_on($id) : 0,
     ];
 }
@@ -466,8 +466,9 @@ function api_top(string $by, int $limit = 10): array
     if ($by === 'level') {
         $rows = $db->all("SELECT `userid`, `username`, `level` AS `value` FROM `users` WHERE `user_level` = 1" . staff_off_boards('users') . " ORDER BY `level` DESC, `exp` DESC, `userid` LIMIT {$limit}");
     } elseif ($by === 'achievements') {
+        $keys = array_keys(achievements_public(MCC_ACHIEVEMENTS));          // as api_player() counts them: the difference would give the private ones away
         $rows = $db->all("SELECT `u`.`userid`, `u`.`username`, COUNT(*) AS `value` FROM `v3_achievements` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid`
-                          WHERE `u`.`user_level` = 1" . staff_off_boards('u') . " GROUP BY `u`.`userid`, `u`.`username` ORDER BY `value` DESC, `u`.`userid` LIMIT {$limit}");
+                          WHERE `a`.`ach` IN (" . implode(',', array_fill(0, count($keys), '?')) . ") AND `u`.`user_level` = 1" . staff_off_boards('u') . " GROUP BY `u`.`userid`, `u`.`username` ORDER BY `value` DESC, `u`.`userid` LIMIT {$limit}", $keys);
     } else {
         $rows = $db->all("SELECT `u`.`userid`, `u`.`username`, `p`.`amount` AS `value` FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
                           WHERE `p`.`stat` = ? AND `p`.`amount` > 0 AND `u`.`user_level` = 1" . staff_off_boards('u') . " ORDER BY `p`.`amount` DESC, `u`.`userid` LIMIT {$limit}", [$by]);

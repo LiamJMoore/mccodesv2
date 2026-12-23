@@ -56,11 +56,12 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
     $wait = min($due, $people > ($seat >= 0 ? 1 : 0) ? 1500 : 6000);
 
     $o = "<div class='tb r-" . e($t['room']) . "' id='tb' data-id='{$t['id']}' data-step='{$s['step']}' data-wait='{$wait}' data-tn='" . ($my_turn ? $s['tn'] : 0) . "'>";
-    $o .= "<div class='tb-top'><h3>" . tables_title($t['room']) . '</h3><p>';
+    $o .= "<div class='tb-top'><h3>" . (isset($cup['title']) ? e($cup['title']) : tables_title($t['room'])) . '</h3><p>';
     if ($cup !== null) {
         $o .= $t['status'] === 'wait' ? 'The door is held for ' . city_clock((int)ceil(($t['due'] - $now) / 1000)) . ' more. Regulars take what chairs are left.'
             : "Blinds <b>{$s['sb']}</b> and <b>{$s['bb']}</b>" . ($t['status'] === 'closed' ? '' : ($cup['level'] < count(MCC_TABLE_LEVELS) - 1 ? ', up in ' . city_clock(max(0, (int)ceil(($s['began'] - $now) / 1000) + MCC_TABLE_EVERY * ($cup['level'] + 1))) : ''))
-            . ($cup['pay'] && $cup['kind'] !== 'heat' ? '. First is worth <b>' . money_formatter($cup['pay'][0]) . '</b>' : ($cup['kind'] === 'heat' ? '. First goes to Sunday' : '. First goes on to the next table'));
+            . ($cup['kind'] === 'call' ? ($cup['solo'] ? '. For nothing: nobody else came' : (!$cup['pay'] ? '. Nobody came, so it was not dealt' : '. The last of you in takes <b>' . money_formatter($cup['pay'][0]) . '</b>' . (isset($cup['pay'][1]) ? ', the next ' . money_formatter($cup['pay'][1]) : '')))
+            : ($cup['pay'] && $cup['kind'] !== 'heat' ? '. First is worth <b>' . money_formatter($cup['pay'][0]) . '</b>' : ($cup['kind'] === 'heat' ? '. First goes to Sunday' : '. First goes on to the next table')));
     } else {
         $o .= 'Blinds <b>' . money_formatter($s['sb']) . '</b> and <b>' . money_formatter($s['bb']) . '</b>. Bring up to ' . money_formatter(MCC_TABLE_ROOMS[$t['room']]['max']);
     }
@@ -115,7 +116,7 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
     } elseif ($t['status'] === 'closed' && $cup !== null) {
         $o .= "<ol class='tb-places'>";
         foreach (array_reverse($cup['out']) as [$name, $k, $id, $place, $prize]) {
-            $o .= '<li' . ($me === null && $k === 'u' && $id === (int)($GLOBALS['userid'] ?? 0) ? " class='you'" : '') . '><b>' . e($name) . '</b>' . ($prize > 0 ? ' <span>' . money_formatter($prize) . '</span>' : ($place === 1 ? ' <span>goes on</span>' : '')) . '</li>';
+            $o .= '<li' . ($me === null && $k === 'u' && $id === (int)($GLOBALS['userid'] ?? 0) ? " class='you'" : '') . '><b>' . e($name) . '</b>' . ($prize > 0 ? ' <span>' . money_formatter($prize) . '</span>' : ($place === 1 && $cup['kind'] !== 'call' ? ' <span>goes on</span>' : '')) . '</li>';
         }
         $o .= '</ol>';
     } else {
@@ -150,7 +151,9 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
         $text = $me['away'] ? 'You are being dealt round.' : ($over ? (isset($s['end']['won'][$seat]) ? 'Yours. ' . tables_sum($s, $s['end']['won'][$seat]) . '.' : ($me['in'] ? ($me['fold'] ? 'You folded.' : 'Not this time.') : 'Next hand, you are in.'))
             : ($t['status'] === 'wait' ? 'You have a chair.' : (!$me['in'] ? 'You are dealt in on the next hand.' : ($on !== '' ? e($on) . ' to act.' : 'Watch the board.'))));
         $o .= "<p class='tb-ask'>{$text}<small>" . ($me['in'] && !$me['fold'] && $s['board'] && $mine ? 'You have ' . tables_hand_name(tables_rank([...$mine, ...$s['board']])) : '') . '</small></p>';
-        if ($me['away']) {
+        if ($t['status'] === 'wait' && $cup['kind'] === 'call' && $cup['host'] === $me['id'] && $people > 1) {
+            $o .= $form('deal', "<button class='big'>Deal now</button>", [], '', true);
+        } elseif ($me['away']) {
             $o .= $form('back', "<button class='big'>Deal me in</button>");
         } elseif ($over && $s['end']['how'] === 'fold' && isset($s['end']['won'][$seat]) && !isset($s['show'][$seat])) {
             $o .= $form('show', "<button class='ghost'>Show them your cards</button>");
@@ -160,7 +163,7 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
     } elseif ($t['status'] !== 'closed') {
         $o .= "<p class='tb-ask'>You are watching.<small>You see what anybody standing here would.</small></p>";
     } else {
-        $o .= "<p class='tb-ask'>That table is finished.<small></small></p><a class='btn ghost' href='cardroom.php?t=cups'>Tournaments</a>";
+        $o .= "<p class='tb-ask'>That table is finished.<small></small></p><a class='btn ghost' href='cardroom.php?t=" . (($cup['kind'] ?? '') === 'call' ? "call'>Call another" : "cups'>Tournaments") . '</a>';
     }
     $o .= '</div>';
 

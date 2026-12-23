@@ -32,10 +32,10 @@ def user(uid, cols="hp, energy, exp, money, attacking"):
 
 def fresh(level=1):
     """players 2 and 3 as equals with a bat each, nothing going on"""
-    for t in ("v4_fights", "v4_wire", "attacklogs", "events", "gangs", "gangwars", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten"):
+    for t in ("v4_fair", "v4_fights", "v4_wire", "attacklogs", "events", "gangs", "gangwars", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten"):
         sql(f"DELETE FROM {t}")
     hp = 50 + 50 * level
-    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 12, maxenergy = 12, location = 1, money = 10000, new_events = 0, equip_primary = 2, equip_secondary = 0, equip_armor = 0, user_level = IF(userid = 1, 2, 1)")
+    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 12, maxenergy = 12, location = 1, money = 10000, new_events = 0, signedup = 1700000000, equip_primary = 2, equip_secondary = 0, equip_armor = 0, user_level = IF(userid = 1, 2, 1)")
     sql("UPDATE userstats SET strength = 10, agility = 10, guard = 10")
 
 
@@ -184,8 +184,8 @@ def turns(srv, s, logins):
     sql("UPDATE v4_fights SET acted = acted - 601")
     together(logins, lambda x, i: x.get("/index.php"))
     exp = float(user(2)["exp"])
-    check(row()["state"] == "walked" and exp == 5000 - round(21 ** 3 * 2.2 / 100) and user(2)["attacking"] == "0" and one("SELECT COUNT(*) FROM attacklogs") == "1" and one("SELECT COUNT(*) FROM events WHERE evUSER = 3") == "1",
-          "ten minutes without a turn is walking away: one percent of a level, taken once by eight pages at once", (exp, row()["state"]))
+    check(row()["state"] == "walked" and exp == 5000 - round(21 ** 3 * 2.2 / 100) and user(2)["attacking"] == "0" and one("SELECT COUNT(*) FROM attacklogs") == "1" and one("SELECT COUNT(*) FROM events WHERE evUSER = 3 AND evTEXT LIKE '%walked away%'") == "1",
+          "ten minutes without a turn is walking away: one percent of a level, taken once by eight pages at once", (exp, row()["state"], user(2)["attacking"], one("SELECT COUNT(*) FROM attacklogs"), sql("SELECT evTEXT FROM events WHERE evUSER = 3")))
     fresh()
     sql("UPDATE users SET attacking = 3, exp = 10 WHERE userid = 2")
     home = sess.get("/index.php")[2]

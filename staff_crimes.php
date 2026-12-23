@@ -98,9 +98,9 @@ staff_records('staff_crimes.php', $action, [
         'crimeHOURS' => ['When it can be done', 'select', ['' => 'Any time', 'dark' => 'After dark', 'light' => 'By daylight'], 'value' => ''],
         'crimeJREASON' => ['Reason shown in jail', 'text', 200],
         'crimeITEXT' => ['What the player reads first', 'textarea'],
-        'crimeSTEXT' => ['When it works', 'textarea', 'hint' => '{money} becomes the amount.'],
-        'crimeFTEXT' => ['When it fails', 'textarea'],
-        'crimeJTEXT' => ['When they are caught', 'textarea'],
+        'crimeSTEXT' => ['When it works', 'textarea', 'hint' => '{money} becomes the amount. For more than one way to tell it, put --- on a line of its own between them: players get a different one each time. The ready-made crimes have more of their own for as long as their words are left as they are.'],
+        'crimeFTEXT' => ['When it fails', 'textarea', 'hint' => '--- between several, as above.'],
+        'crimeJTEXT' => ['When they are caught', 'textarea', 'hint' => '--- between several, as above.'],
     ],
     'icon' => fn ($r) => ui_icon('mask', 30),
     'preview' => function (array $v, int $id) use ($db): string {
@@ -133,7 +133,7 @@ staff_records('staff_crimes.php', $action, [
         if ($n('crimeJAILTIME') > 600) {
             $odd[] = 'More than ten hours in jail for one mistake. Most would leave rather than wait.';
         }
-        return "<p class='pv-h'>What players see</p><div class='pv-card'><span class='shelf-pic'>" . ui_icon('mask', 34) . '</span><div><b>' . e((string) (($v['crimeNAME'] ?? '') !== '' ? $v['crimeNAME'] : 'No name yet')) . '</b><small>' . number_format($n('crimeBRAVE')) . ' brave</small><p>' . e((string) ($v['crimeITEXT'] ?? '')) . '</p><p>When it works: ' . e(str_replace('{money}', number_format($n('crimeSUCCESSMUNY')), (string) ($v['crimeSTEXT'] ?? ''))) . "</p></div></div><ol class='pv-odds'>{$chances}</ol><p class='quiet'>The chance for somebody of ordinary will and IQ at that level.</p>" . staff_odd($odd);
+        return "<p class='pv-h'>What players see</p><div class='pv-card'><span class='shelf-pic'>" . ui_icon('mask', 34) . '</span><div><b>' . e((string) (($v['crimeNAME'] ?? '') !== '' ? $v['crimeNAME'] : 'No name yet')) . '</b><small>' . number_format($n('crimeBRAVE')) . ' brave</small><p>' . e((string) ($v['crimeITEXT'] ?? '')) . '</p><p>When it works: ' . e(str_replace('{money}', number_format($n('crimeSUCCESSMUNY')), crime_versions((string) ($v['crimeSTEXT'] ?? ''))[0])) . "</p></div></div><ol class='pv-odds'>{$chances}</ol><p class='quiet'>The chance for somebody of ordinary will and IQ at that level.</p>" . staff_odd($odd);
     },
     'heads' => ['Group', 'Brave', 'Pays', 'Chance'],
     'cells' => fn ($r) => [e($groups[$r['crimeGROUP']] ?? 'None'), number_format($r['crimeBRAVE']), money_formatter($r['crimeSUCCESSMUNY']) . ($r['crimeSUCCESSCRYS'] > 0 ? ' and ' . number_format($r['crimeSUCCESSCRYS']) . ' gold' : ''), e($r['crimePERCFORM'])],

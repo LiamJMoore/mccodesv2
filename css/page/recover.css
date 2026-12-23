@@ -1,0 +1,34 @@
+@charset "ISO-8859-1";
+/* The way back in (recover.php): the night porter's key board with one bare hook, and the ways past it. The frame is css/front.css. */
+.dr-board{display:block;width:calc(100% + 56px);height:auto;margin:-26px -28px 20px;border-radius:var(--r) var(--r) 0 0}
+.wd{fill:#3A2A1C}.gr{fill:none;stroke:#2C1F14;stroke-width:1.5}.rl{fill:#523C28}
+.hk{fill:none;stroke:#B9A06A;stroke-width:2;stroke-linecap:round}.ky{fill:#C9A24A}.tg{fill:#E9DFC6}
+.no{fill:none;stroke:#EDE6D4;stroke-width:1.3;stroke-dasharray:3 3;opacity:.75}
+.pp{fill:#E9DFC6}.ln{fill:none;stroke:#65573E;stroke-width:2}.hl{fill:#151518}.st{fill:none;stroke:#C9A24A;stroke-width:2}.sl{fill:#A32C22}.br{fill:#C9A24A}
+.auth-card .reg-no{margin:0 0 14px;padding:10px 12px;border-radius:var(--r2);background:#291514;color:#F9A7A1;font-weight:600}
+.dr p{margin:0 0 14px;line-height:1.5}.dr p a{color:var(--acc3);text-decoration:underline;text-underline-offset:3px}
+.dr p a.btn{display:flex;align-items:center;justify-content:center;min-height:50px;box-sizing:border-box;color:var(--on-gold);font-size:17px;text-decoration:none}
+.dr-ways{list-style:none;margin:0;padding:0;border-top:1px solid #FFFFFF24}
+.dr-ways a{display:grid;grid-template-columns:56px 1fr;gap:16px;align-items:center;min-height:84px;padding:10px 0;border-bottom:1px solid #FFFFFF24;color:var(--ink)}
+.dr-ways svg{transition:transform .2s}.dr-ways a:hover svg{transform:rotate(-5deg) scale(1.06)}
+.dr-ways b{display:block;color:#fff;font:700 23px/1.1 var(--disp)}.dr-ways a:hover b{color:var(--acc3)}
+.dr-ways small{display:block;margin-top:3px;color:#CFC8B8;font-size:14px;line-height:1.4}
+.dr-mine{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;margin:0 0 16px;padding:6px 14px;border-radius:4px;background:#E9DFC6;color:#2A2318!important}
+.dr-mine b{color:#2A2318}.dr-mine span{text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.dr .dr-back{display:flex;flex-wrap:wrap;gap:0 22px;margin:10px 0 0}.dr-back a{display:inline-flex;align-items:center;min-height:44px}
+.dr-back+.dr-back{margin-top:0}
+.auth-card label small{color:#A39E92;font-weight:500;font-size:13px;line-height:1.4}
+.auth-card textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #FFFFFF2E;border-radius:var(--r2);background:#050507;color:var(--ink);font:500 16px/1.45 var(--body);resize:vertical}
+.auth-card textarea:focus{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
+.auth-card label input.dr-code{font:700 17px "Courier New",Courier,monospace;text-transform:uppercase}
+.dr-code::placeholder{color:#6F6A60}
+.dr-ico{margin:0 0 8px}
+.dr-one button{width:100%;min-height:50px;font-size:17px}.dr-one button.ghost{min-height:44px;font-size:15px}
+.dr-say{margin:0 0 14px;padding:14px 16px;border-radius:3px;background:#E9DFC6;color:#2A2318;overflow-wrap:anywhere}
+.dr-tag{position:relative;max-width:420px;margin:16px 0 14px;padding:20px 18px 14px 46px;box-sizing:border-box;border-radius:4px;background:#E9DFC6;color:#2A2318;clip-path:polygon(22px 0,100% 0,100% 100%,22px 100%,0 74%,0 26%)}
+.dr-tag i{position:absolute;left:16px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#151518}
+.dr-tag strong{display:block;color:#2A2318;font:700 clamp(19px,5.6vw,26px)/1.2 "Courier New",Courier,monospace;letter-spacing:.02em;overflow-wrap:anywhere;user-select:all}
+.dr-tag span{display:block;margin-top:4px;color:#65573E;font-size:14px;font-weight:600}
+.dr-keep{max-width:52ch}
+@media (max-width:900px){body.auth .auth-wrap{padding-top:28svh;justify-content:flex-start;padding-bottom:28px}.dr-board{width:calc(100% + 36px);margin:-18px -18px 16px}}
+@media (prefers-reduced-motion:reduce){.dr-ways svg{transition:none}}

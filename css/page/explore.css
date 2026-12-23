@@ -5,6 +5,12 @@
 .city-head p{color:var(--mute)}
 .store-note{margin:0 0 14px;background:var(--card2)}
 
+/* what is on here today (engine/mods/CityToday.php) */
+.today{display:flex;align-items:baseline;gap:2px 22px;margin:0 0 12px;border-top:1px solid var(--line2)}
+.page .today h4{flex:none;margin:0;font-size:22px;line-height:44px}
+.today ul{display:flex;flex-wrap:wrap;gap:0 26px;list-style:none;margin:0;padding:0}
+.today li{margin:0}.today a{display:inline-flex;align-items:center;overflow-wrap:anywhere;min-height:44px;font-weight:600}
+
 /* the map keeps its size and is panned where the page is narrower than it */
 .city-pan{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;margin:0 auto;border:1px solid var(--line2);border-radius:var(--r2);scrollbar-width:thin}
 .city-pan:focus{outline:0}
@@ -52,6 +58,7 @@
   .city-pan{max-width:1180px}
 }
 @media (max-width:900px){
+  .today{display:block;padding-top:6px}.page .today h4{line-height:1.3}.today ul{display:block}.today a{display:flex}
   .city-head{margin-bottom:8px}
   .city-pan{margin:0 -14px;border-width:1px 0;border-radius:0}
   .city{width:930px;min-width:930px}

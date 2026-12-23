@@ -26,14 +26,15 @@ function menu_facts(int $me, ?int $now = null): ?array
     $free = MCC_TRACK_MENU_STATES;
     // every value put into the text is a whole number; single rows that need sorting out first are small tables of their own
     return $db->row("SELECT `u`.`gang`, `u`.`level`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `ge`.`emblem`, `gr`.`can`, `gr`.`id` AS `rank`, `gr`.`money` AS `rank_money`, `gr`.`crystals` AS `rank_crystals`,
-        `day`.`last_claim`, `day`.`streak`, `day`.`best`, `day`.`claims`,
+        `day`.`last_claim`, `day`.`streak`, `day`.`best`, `day`.`claims`, `day`.`spares`,
         `f`.`name` AS `firm`, `f`.`state` AS `firm_state`, `wf`.`id` AS `work`, `wf`.`name` AS `work_name`,
         `cl`.`name` AS `club`, `isle`.`name` AS `island`, `lo`.`name` AS `rooms`, `pet`.`name` AS `pet`, `pet`.`last_fed`, `fam`.`name` AS `family`, `st`.`name` AS `stall`, `boat`.`name` AS `boat`, `car`.`vehicle`, `hu`.`licence`,
-        `crew`.`n` AS `crew`, `crew`.`back` AS `crew_back`, `ho`.`n` AS `horses`, `ho`.`name` AS `horse`, `ho`.`off` AS `race`,
+        `crew`.`n` AS `crew`, `crew`.`back` AS `crew_back`, `crew`.`asks` AS `crew_asks`, `ho`.`n` AS `horses`, `ho`.`name` AS `horse`, `ho`.`off` AS `race`,
         `rp`.`free_at` AS `rail_free`, `nw`.`state` AS `night`, `nw`.`ready_at` AS `night_ready`, `nw`.`until` AS `night_until`, `sp`.`report` AS `score_report`, `sc`.`state` AS `score`, `dr`.`state` AS `drafting`,
         `fm`.`hand`, `fm`.`proofed`, `fm`.`run_n`, `fm`.`run_due`, `fm`.`notes`, `port`.`state` AS `port`, `lc`.`trial_at`,
         `spy`.`state` AS `spy`, `spy`.`asked` AS `spy_asked`, `spy`.`report_at` AS `spy_report`, `he`.`ends` AS `hearing`, `he`.`accused`, `he`.`answer`, `vo`.`guilty` AS `voted`,
         `own`.`starts` AS `own_starts`, `own`.`ends` AS `own_ends`, `ev`.`host`, `ev`.`starts`, `ev`.`ends`, `hs`.`username` AS `host_name`,
+        `cg`.`host` AS `game_host`, `cg`.`starts` AS `game_starts`, `cg`.`state` AS `game_state`, `cg`.`said` AS `game_said`, `cg`.`username` AS `game_name`,
         (SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = {$me}) AS `motors`,
         (SELECT COUNT(*) FROM `v4_blocks` WHERE `userid` = {$me}) AS `blocks`,
         (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = {$me} AND `gone` = 0) AS `guards`,
@@ -50,7 +51,8 @@ function menu_facts(int $me, ?int $now = null): ?array
         (SELECT COUNT(*) FROM `v4_dirt` WHERE `holder` = {$me} AND `state` = 'out') AS `sent`,
         (SELECT MIN(`due`) FROM `v4_dirt_asks` WHERE `target` = {$me} AND `state` IN ('open', 'doing')) AS `demand`,
         (SELECT COUNT(*) FROM `v4_pacts` WHERE `b` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'offer' AND `offered` > {$offered}) AS `offers`,
-        (SELECT MIN(`due`) FROM `v4_pact_calls` WHERE `called` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'open' AND `due` > {$now}) AS `called`
+        (SELECT MIN(`due`) FROM `v4_pact_calls` WHERE `called` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'open' AND `due` > {$now}) AS `called`,
+        EXISTS (SELECT 1 FROM `v4_rolls` WHERE `gang` = `u`.`gang` AND `u`.`gang` > 0 AND `until` > {$now}) AS `roll`
         FROM `users` AS `u`
         LEFT JOIN `v3_daily` AS `day` ON `day`.`userid` = `u`.`userid`
         LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang`
@@ -83,7 +85,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         LEFT JOIN `v4_spies` AS `spy` ON `spy`.`userid` = `u`.`userid` AND `spy`.`live` = 1 AND `spy`.`role` = 'spy' AND (`spy`.`state` <> 'asked' OR `spy`.`asked` > {$asked})
         LEFT JOIN `v4_spy_hearings` AS `he` ON `he`.`gang` = `u`.`gang` AND `he`.`live` = 1 AND `he`.`ends` > {$now}
         LEFT JOIN `v4_spy_votes` AS `vo` ON `vo`.`hearing` = `he`.`id` AND `vo`.`userid` = `u`.`userid`
-        LEFT JOIN (SELECT COUNT(*) AS `n`, SUM(`errand` <> '' AND `ends` <= {$now}) AS `back` FROM `v4_outfit` WHERE `userid` = {$me}) AS `crew` ON 1 = 1
+        LEFT JOIN (SELECT COUNT(*) AS `n`, SUM(`errand` <> '' AND `ends` <= {$now}) AS `back`, SUM(`ask` <> '' AND `answer` = 0 AND `ask_at` <= {$now} AND `ends` > {$now}) AS `asks` FROM `v4_outfit` WHERE `userid` = {$me}) AS `crew` ON 1 = 1
         LEFT JOIN (SELECT COUNT(*) AS `n`, MIN(`h`.`name`) AS `name`, MIN(`r`.`off`) AS `off` FROM `v4_track_horses` AS `h` LEFT JOIN `v4_track_races` AS `r` ON `r`.`id` = `h`.`entered` AND `r`.`state` IN ('card', 'open')
             WHERE `h`.`owner` = {$me} AND `h`.`state` IN ({$free})) AS `ho` ON 1 = 1
         LEFT JOIN (SELECT `state`, `ready_at`, `until` FROM `v4_nw_jobs` WHERE `killer` = {$me} AND `state` IN ('work', 'bout', 'choose') ORDER BY `until` LIMIT 1) AS `nw` ON 1 = 1
@@ -94,6 +96,10 @@ function menu_facts(int $me, ?int $now = null): ?array
             AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = {$me} AND `bl_ADDED` = `p`.`host`) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `p`.`host` AND `bl_ADDED` = {$me})
             ORDER BY `p`.`starts` LIMIT 1) AS `ev` ON 1 = 1
         LEFT JOIN `users` AS `hs` ON `hs`.`userid` = `ev`.`host`
+        LEFT JOIN (SELECT `c`.`host`, `c`.`starts`, `c`.`state`, COALESCE(`cq`.`state`, 'asked') AS `said`, `ch`.`username` FROM `v4_table_calls` AS `c` INNER JOIN `users` AS `ch` ON `ch`.`userid` = `c`.`host` LEFT JOIN `v4_table_guests` AS `cq` ON `cq`.`game` = `c`.`id` AND `cq`.`userid` = {$me}
+            WHERE `c`.`state` IN ('open', 'door') AND `c`.`starts` > {$now} AND (`cq`.`state` IN ('asked', 'yes') OR (`cq`.`state` IS NULL AND `c`.`gang` > 0 AND `c`.`gang` = (SELECT `gang` FROM `users` WHERE `userid` = {$me})))
+            AND (`cq`.`state` = 'yes' OR NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = {$me} AND `bl_ADDED` = `c`.`host`) OR (`bl_ADDER` = `c`.`host` AND `bl_ADDED` = {$me})))
+            ORDER BY COALESCE(`cq`.`state`, '') = 'yes' DESC, `c`.`starts` LIMIT 1) AS `cg` ON 1 = 1
         WHERE `u`.`userid` = {$me}");
 }
 
@@ -202,12 +208,39 @@ function menu_going(array $m, array $law, int $me, int $now): array
     if ($m['host_name'] !== null) {
         $out[] = ['loft.php?u=' . (int)$m['host'], 'cards', e($m['host_name']) . '&rsquo;s Evening', (int)$m['starts'] > $now ? $left($m['starts']) : 'now', (int)$m['starts'] <= $now, 'An Evening'];
     }
+    if ($m['game_name'] !== null) {
+        $sit = $m['game_state'] === 'door' && $m['game_said'] === 'yes';
+        $out[] = ['cardroom.php?t=call', 'cards', (int)$m['game_host'] === $me ? 'Your Card Game' : e($m['game_name']) . '&rsquo;s Card Game', $m['game_said'] === 'yes' ? ($sit ? 'sit down' : $left($m['game_starts'])) : 'asked', $sit || $m['game_said'] !== 'yes', 'The Card Rooms'];
+    }
     usort($out, fn (array $a, array $b): int => $b[4] <=> $a[4]);
     return menu_open_only($out);
 }
 
-/** What they have, by its own name, and what they could start: [yours, start], in the same form. */
-function menu_yours(array $m, int $now): array
+/**
+ * What stands between a player and something they could start, for the badge beside it: "level 5", or else the least it costs when that is
+ * more than they carry, or '' when nothing does. The figures are those the pages themselves go by. What has no fixed price has no badge.
+ */
+function menu_wants(string $page, int $level, int $money): string
+{
+    [$from, $price] = match ($page) {
+        'business.php' => [min(array_column(MCC_FIRMS, 'level')), min(array_column(MCC_FIRMS, 'price'))],
+        'club.php' => [MCC_CLUB_LEVEL, MCC_CLUB_TIERS[1]['price']],
+        'outfit.php' => [MCC_OUTFIT_LEVEL, 0],
+        'island.php' => [MCC_ISLAND_LEVEL, MCC_ISLAND_PRICE],
+        'bodyguards.php' => [MCC_MINDER_LEVEL, MCC_MINDER_WAGES[1]],
+        'vehicles.php' => [0, min(array_column(MCC_VEHICLES, 'price'))],
+        'pet.php' => [0, MCC_PET_PRICE],
+        'family.php' => [MCC_FAMILY_FOUND_LEVEL, MCC_FAMILY_FOUND_PRICE],
+        'hunter.php' => [MCC_HUNT_LEVEL, 0],                                   // the licence is for later, once they know you; the first job costs nothing
+        'stall.php' => [0, MCC_STALL_FEE],
+        'port.php' => [0, min(array_column(MCC_PORT_BOATS, 1))],
+        default => [0, 0],
+    };
+    return $level < $from ? "level {$from}" : ($money < $price ? '$' . dash_short($price) : '');
+}
+
+/** What they have, by its own name, and what they could start: [yours, start], in the same form. $money: what they carry. */
+function menu_yours(array $m, int $now, int $money = PHP_INT_MAX): array
 {
     $named = fn (mixed $name, string $or): string => trim((string)$name) === '' ? $or : e($name);
     $all = [
@@ -216,7 +249,7 @@ function menu_yours(array $m, int $now): array
         [$m['firm'] !== null, ['business.php', 'briefcase', $named($m['firm'], 'Your Company'), $m['firm_state'] === 'open' ? '' : 'shut', false, 'Your Company'], ['business.php', 'briefcase', 'Open a Company', '', false, 'Your Company']],
         [$m['work'] !== null, ['firms.php?see=' . (int)$m['work'], 'users', $named($m['work_name'], 'Where You Work'), 'work', false, 'Where You Work'], ['firms.php', 'users', 'Work for a Company', '', false, 'Companies']],
         [$m['club'] !== null, ['club.php', 'star', $named($m['club'], 'Your Club'), '', false, 'Your Club'], ['club.php', 'star', 'Open a Club', '', false, 'Your Club']],
-        [(int)$m['crew'] > 0, ['outfit.php', 'users', 'Your Outfit', (int)$m['crew_back'] > 0 ? 'back' : (int)$m['crew'], (int)$m['crew_back'] > 0], ['outfit.php', 'users', 'Hire an Outfit', '', false, 'Your Outfit']],
+        [(int)$m['crew'] > 0, ['outfit.php', 'users', 'Your Outfit', (int)$m['crew_asks'] > 0 ? 'asks' : ((int)$m['crew_back'] > 0 ? 'back' : (int)$m['crew']), (int)$m['crew_back'] + (int)$m['crew_asks'] > 0], ['outfit.php', 'users', 'Hire an Outfit', '', false, 'Your Outfit']],
         [(int)$m['blocks'] > 0, ['turf.php', 'flag', 'Your Blocks', (int)$m['blocks'], false, 'Territory'], null],
         [(int)$m['shares'] > 0 || (int)$m['dividend'] > 0, ['stocks.php?v=own', 'chart', 'Your Shares', (int)$m['dividend'] > 0 ? 'dividend' : (int)$m['shares'], (int)$m['dividend'] > 0, 'Stock Market'], ['stocks.php', 'chart', 'Buy Some Shares', '', false, 'Stock Market']],
         [(int)$m['coins'] > 0, ['crypto.php', 'chart', 'Your Coins', (int)$m['coins'], false, 'Crypto'], ['crypto.php', 'chart', 'Buy Some Coins', '', false, 'Crypto']],
@@ -239,7 +272,8 @@ function menu_yours(array $m, int $now): array
         if ($has) {
             $yours[] = $it;
         } elseif ($begin !== null) {
-            $start[] = $begin;
+            $begin[3] = menu_wants($begin[0], (int)$m['level'], $money);
+            $start[] = $begin + [4 => false];
         }
     }
     return [menu_open_only($yours), menu_open_only($start)];
@@ -257,14 +291,19 @@ function menu_open_only(array $links): array
 /** The three parts of the menu as ui_link() strings, ['going', 'yours', 'start', 'pages' => pages they lead to], or null if it could not be worked out. */
 function menu_mine(int $me): ?array
 {
-    return backstage(function () use ($me): ?array {
+    global $ir;
+    $money = (int)($ir['money'] ?? 0);
+    return backstage(function () use ($me, $money): ?array {
         $m = once('menu_facts', fn (): ?array => menu_facts($me));
         if ($m === null) {
             return null;
         }
         $now = time();
+        if ((int)$m['roll'] === 0) {
+            $GLOBALS['mcc_rolls'][(int)$m['gang']] ??= [null];             // no roll is on: gang_roll() need not ask again
+        }
         $going = menu_going($m, heat_facts($me)['law'], $me, $now);
-        [$yours, $start] = menu_yours($m, $now);
+        [$yours, $start] = menu_yours($m, $now, $money);
         $busy = array_column($going, 0);
         $yours = array_filter($yours, fn (array $l): bool => !in_array($l[0], $busy, true));        // once each: what is going on there says more
         $start = array_filter($start, fn (array $l): bool => !in_array($l[0], $busy, true));

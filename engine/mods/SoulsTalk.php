@@ -79,7 +79,7 @@ function souls_facts(array $u, array $p, ?array $k, array $deeds): array
     $state = $p['state'] !== '' ? $p['state'] : ($p['since'] > $now - 12 * 86400 ? ($p['spouse'] !== '' ? 'wed' : 'split') : '');
     return ['trust' => $k['trust'] ?? 0, 'grudge' => $k['grudge'] ?? 0, 'by' => art_phase($now), 'wx' => souls_sky($p['city'], $now), 'mood' => souls_mood($p, $now), 'heat' => heat_facts((int)$u['userid'])['level'], 'deeds' => $deeds, 'taste' => $p['taste'],
         'lv' => (int)$u['level'], 'gang' => (int)$u['gang'] > 0, 'cash' => 100 * (int)$u['money'] / max(1, phone_day((int)$u['level'])), 'hurt' => (int)$u['hp'] * 2 < (int)$u['maxhp'], 'state' => $state,
-        'gone' => $k !== null && $k['seen'] > 0 ? intdiv($now - $k['seen'], 86400) : 0];
+        'gone' => $k !== null && $k['seen'] > 0 ? intdiv($now - $k['seen'], 86400) : 0, 'did' => echoes_marks((int)$u['userid'])];
 }
 
 /** Whether the tags of a scene allow it, by everything but what has been heard before. */
@@ -103,6 +103,7 @@ function souls_fits(array $tags, array $f): bool
             'hurt' => $f['hurt'],
             'gone' => $f['gone'] >= (int)$v,
             'grudge' => $f['grudge'] >= (int)$v,
+            'did' => saga_holds(saga_condition($v), $f['did']),                 // in either story: Remembered.php
             default => true,
         };
         if (!$ok) {
@@ -117,8 +118,8 @@ function souls_pick(array $p, array $f, ?array $k, array $heard, array $known): 
 {
     $id = $p['id'];
     if ($k === null || $k['seen'] === 0) {
-        if (!isset($heard["{$id}:first"])) {
-            return "{$id}:first";
+        if (!isset($heard["{$id}:first"]) && !isset($heard["{$id}:known"])) {
+            return isset($p['scenes']['known']) && souls_fits($p['scenes']['known']['tags'], $f) ? "{$id}:known" : "{$id}:first";      // somebody the player has met in a story does not start again
         }
     }
     $fresh = fn (string $key): bool => !isset($heard[$key]);
@@ -133,7 +134,7 @@ function souls_pick(array $p, array $f, ?array $k, array $heard, array $known): 
     }
     foreach ($p['state'] === '' ? $p['scenes'] : [] as $key => $s) {
         $g = $s['tags'];
-        if (isset($g['first']) || !$fresh("{$id}:{$key}") || !souls_fits($g, $f) || (isset($g['after']) && $fresh("{$id}:{$g['after']}"))) {
+        if (isset($g['first']) || $key === 'known' || !$fresh("{$id}:{$key}") || !souls_fits($g, $f) || (isset($g['after']) && $fresh("{$id}:{$g['after']}"))) {
             continue;
         }
         if (isset($g['once'])) {

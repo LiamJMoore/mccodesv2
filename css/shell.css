@@ -31,7 +31,9 @@
   .bell summary{width:40px;height:40px;border-color:transparent;background:none}
   .bell-n{top:0;right:0}
   .meters{gap:8px}
-  .meter span{display:block;font:500 11px/1.2 var(--body);white-space:nowrap}
+  .meter{margin:-5px 0;padding:5px 0 6px}
+  .meter span,.meter em{display:block;font:500 11px/1.2 var(--body);white-space:nowrap}
+  .meter em{font:600 13px/1.15 var(--body)}
   .meter i{height:5px;margin-top:2px}
 
   /* the store's line shrinks to a corner of the skyline, so the page starts higher */

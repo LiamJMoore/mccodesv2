@@ -110,15 +110,16 @@ if ($who !== '') {
     $where = souls_where($p);
     $here = $p['city'] === $city;
     $about = $here && $where['at'] !== '-';
-    if ($k === null && !$about) {
+    $story = $k === null && echoes_known($id, $who);                        // somebody out of the story, not sat down with yet
+    if ($k === null && !$about && !$story) {
         page_stop('Nobody you know', 'You have not met anybody who answers to that. People turn up where they turn up.', 'user', 'souls.php', 'See who is about');
     }
     $open = $inside === '' && $about ? souls_open($id, $who) : null;
-    $name = $k !== null ? souls_e($p['name']) : 'Somebody';
+    $name = $k !== null || $story ? souls_e($p['name']) : 'Somebody';
     $district = MCC_STREETS_DISTRICTS[$where['at']][0] ?? '';
     echo "<p class='back-to'><a href='souls.php'>Everybody</a></p><div class='soul'><aside class='soul-who'>" . $face($p, 300) . "<h3>{$name}</h3>";
     if ($k === null) {
-        echo '<p>' . souls_e($p['stranger']) . '.</p>';
+        echo '<p>' . souls_e($story ? $p['trade'] . '. ' . $p['is'] : $p['stranger'] . '.') . '</p>';
     } else {
         echo '<p class="trade">' . souls_e($p['trade']) . '. ' . souls_e($p['is']) . '</p>';
         $mood = $p['state'] === 'hurt' ? 'In the infirmary' : MCC_SOULS_MOODS[souls_mood($p)];
@@ -149,7 +150,7 @@ if ($who !== '') {
     } elseif ($left === 0) {
         echo "<p class='still'>You have talked to three people today, and listened to one. That will do until tomorrow.</p>";
     } else {
-        echo $post("<button class='gold'>" . ($k === null ? 'Say something' : ($p['state'] === 'hurt' ? 'Sit by the bed' : 'Sit down')) . '</button>', $who, ['do' => 'talk'], 'sit') . "<p class='still'>" . ($left === MCC_SOULS_TALKS ? 'You have three conversations in you today, one to a person.' : ($left === 1 ? 'One conversation left in you today.' : 'Two conversations left in you today.')) . '</p>';
+        echo $post("<button class='gold'>" . ($k === null && !$story ? 'Say something' : ($p['state'] === 'hurt' ? 'Sit by the bed' : 'Sit down')) . '</button>', $who, ['do' => 'talk'], 'sit') . "<p class='still'>" . ($left === MCC_SOULS_TALKS ? 'You have three conversations in you today, one to a person.' : ($left === 1 ? 'One conversation left in you today.' : 'Two conversations left in you today.')) . '</p>';
     }
 
     $rows = '';
@@ -279,7 +280,7 @@ foreach ($out as $p) {
     $w = souls_where($p);
     $k = $known[$p['id']] ?? null;
     $done = $k !== null && $k['talk_day'] === date('Y-m-d');
-    echo "<li><a href='souls.php?who={$p['id']}'>" . $face($p, 116) . '<span><b>' . ($k !== null ? souls_e($p['name']) : souls_e($p['stranger'])) . '</b><span>' . souls_e($w['place']) . (strcasecmp($w['place'], MCC_STREETS_DISTRICTS[$w['at']][0] ?? '') === 0 ? '' : ', ' . souls_e(strtolower(MCC_STREETS_DISTRICTS[$w['at']][0] ?? ''))) . ($k !== null ? '. ' . souls_e(ucfirst($w['doing'])) : '') . '.</span><small>' . souls_e(souls_terms($k)) . ($done ? '. You have talked today' : '') . '</small></span></a></li>';
+    echo "<li><a href='souls.php?who={$p['id']}'>" . $face($p, 116) . '<span><b>' . ($k !== null || echoes_known($id, $p['id']) ? souls_e($p['name']) : souls_e($p['stranger'])) . '</b><span>' . souls_e($w['place']) . (strcasecmp($w['place'], MCC_STREETS_DISTRICTS[$w['at']][0] ?? '') === 0 ? '' : ', ' . souls_e(strtolower(MCC_STREETS_DISTRICTS[$w['at']][0] ?? ''))) . ($k !== null ? '. ' . souls_e(ucfirst($w['doing'])) : '') . '.</span><small>' . ($k === null && echoes_known($id, $p['id']) ? 'You have not sat down together' : souls_e(souls_terms($k))) . ($done ? '. You have talked today' : '') . '</small></span></a></li>';
 }
 foreach ($sleeping as $p) {
     echo "<li class='off'><a href='souls.php?who={$p['id']}'>" . $face($p, 56) . '<span><b>' . souls_e($p['name']) . '</b><small>' . souls_e(souls_where($p)['place']) . ', ' . souls_e(souls_where($p)['doing']) . '</small></span></a></li>';

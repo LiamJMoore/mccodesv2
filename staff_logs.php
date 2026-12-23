@@ -20,11 +20,12 @@ const MCC_LOG_PAGE = 100;
 /** The three kinds of transfer share a table shape: table, title, words for the log line. */
 const MCC_XFER_LOGS = ['cashlogs' => ['cashxferlogs', 'Cash sent', 'Cash Xfer Logs'], 'cryslogs' => ['crystalxferlogs', 'Gold sent', 'Gold Xfer Logs'], 'banklogs' => ['bankxferlogs', 'Bank transfers', 'Bank Xfer Logs']];
 
-const MCC_LOG_TABS = ['staff_logs.php?action=cashlogs' => 'Cash', 'staff_logs.php?action=cryslogs' => 'Gold', 'staff_logs.php?action=banklogs' => 'Banks', 'staff_logs.php?action=itmlogs' => 'Items', 'staff_logs.php?action=atklogs' => 'Attacks'];
+const MCC_LOG_TABS = ['staff_logs.php?action=cashlogs' => 'Cash', 'staff_logs.php?action=cryslogs' => 'Gold', 'staff_logs.php?action=banklogs' => 'Banks', 'staff_logs.php?action=itmlogs' => 'Items', 'staff_logs.php?action=deals' => 'Deals', 'staff_logs.php?action=atklogs' => 'Attacks'];
 
 match ($action = (string)in_str('action', 20, '', $_GET)) {
     'atklogs' => view_attack_logs(),
     'itmlogs' => view_itm_logs(),
+    'deals' => view_deals(),
     'cashlogs', 'cryslogs', 'banklogs' => view_xfer_logs($action),
     'maillogs' => view_mail_logs(),
     'stafflogs' => view_staff_logs(),
@@ -89,6 +90,21 @@ function view_itm_logs(): void
         ['When', 'From', 'To', 'From IP', 'To IP', 'Same IP', 'Item'], fn (array $r): array => [log_time($r['ixTIME']), staff_who($r['ixFROM'], $r['sender']), staff_who($r['ixTO'], $r['sent']),
             e($r['ixFROMIP']), e($r['ixTOIP']), $r['ixFROMIP'] === $r['ixTOIP'] ? "<span class='tag bad'>Same IP</span>" : 'No', staff_text($r['item'] ?? 'Deleted item') . ' &times;' . number_format((int)$r['ixQTY'])],
         'Looked at the Item Xfer Logs');
+}
+
+/** What two players agreed to, both sides of it. The things themselves are in the other logs too, one line each. */
+function view_deals(): void
+{
+    $side = fn (string $who): string => "(SELECT GROUP_CONCAT(CONCAT(`l`.`kind`, ':', `l`.`qty`, ':', COALESCE(`i`.`itmname`, '')) ORDER BY `l`.`kind`, `l`.`ref` SEPARATOR '\n') FROM `v4_deal_lines` AS `l` LEFT JOIN `v4_arms` AS `p` ON `l`.`kind` = 'piece' AND `p`.`id` = `l`.`ref` LEFT JOIN `items` AS `i` ON `i`.`itmid` = IF(`l`.`kind` = 'piece', `p`.`item`, `l`.`ref`) AND `l`.`kind` IN ('item', 'piece') WHERE `l`.`deal` = `d`.`id` AND `l`.`side` = `d`.`{$who}`)";
+    $words = fn (?string $s): string => implode('<br />', array_map(function (string $l): string {
+        [$kind, $qty, $name] = explode(':', $l, 3) + ['', '0', ''];
+        return staff_text(deal_said(['kind' => $kind, 'qty' => (int)$qty, 'itmname' => $name === '' ? 'Deleted item' : $name]));
+    }, array_filter(explode("\n", (string)$s))));
+    log_page('deals', 'Deals', "SELECT COUNT(*) FROM `v4_deals` WHERE `state` = 'done'",
+        "SELECT `d`.*, `u1`.`username` AS `one`, `u2`.`username` AS `two`, {$side('a')} AS `gave_a`, {$side('b')} AS `gave_b` FROM `v4_deals` AS `d` LEFT JOIN `users` AS `u1` ON `u1`.`userid` = `d`.`a` LEFT JOIN `users` AS `u2` ON `u2`.`userid` = `d`.`b` WHERE `d`.`state` = 'done' ORDER BY `d`.`touched` DESC, `d`.`id` DESC",
+        ['When', 'One', 'Gave', 'The other', 'Gave', 'Same IP'], fn (array $r): array => [log_time($r['touched']), staff_who($r['a'], $r['one']) . '<br /><small>' . e($r['ip_a']) . '</small>', $words($r['gave_a']),
+            staff_who($r['b'], $r['two']) . '<br /><small>' . e($r['ip_b']) . '</small>', $words($r['gave_b']), $r['ip_a'] === $r['ip_b'] ? "<span class='tag bad'>Same IP</span>" : 'No'],
+        'Looked at the deals');
 }
 
 function view_xfer_logs(string $which): void

@@ -486,12 +486,12 @@ function saga_usual(array $table, int $level): float
     return $hi === $lo ? (float)$table[$hi] : $table[$lo] * ($table[$hi] / $table[$lo]) ** (($level - $lo) / ($hi - $lo));
 }
 
-/** The chance of passing a test, and what went into it: ['chance' => 62, 'parts' => [['Strength', 8]...]]. The same sum is shown and rolled. */
-function saga_odds(array $test, array $ir, array $row): array
+/** The chance of passing a test, and what went into it: ['chance' => 62, 'parts' => [['Strength', 8]...]]. The same sum is shown and rolled. The first story's moments give the level they are measured against. */
+function saga_odds(array $test, array $ir, array $row, ?int $level = null): array
 {
     [$name, $hard] = $test;
     [, $stat, $skills, $aid] = MCC_SAGA_TESTS[$name];
-    $level = saga_head($row['chapter'])['level'];
+    $level ??= saga_head($row['chapter'])['level'];
     $parts = [];
     if ($stat !== '') {
         $usual = saga_usual($stat === 'IQ' ? MCC_SAGA_USUAL_IQ : MCC_SAGA_USUAL, $level);
@@ -572,7 +572,7 @@ function saga_follow(array $does, array $ir, array &$marks, bool $paying): array
         } elseif ($key === 'jail' || $key === 'hosp') {
             $column = $key === 'jail' ? 'jail' : 'hospital';
             $why = $key === 'jail' ? 'jail_reason' : 'hospreason';
-            $minutes = max(1, (int)round(bonus_apply((int)$value, $id, $column . '_time')));
+            $minutes = $key === 'jail' ? arrest_minutes((int)$value, $id) : max(1, (int)round(bonus_apply((int)$value, $id, 'hospital_time')));
             $db->exec("UPDATE `users` SET `{$column}` = GREATEST(`{$column}`, ?), `{$why}` = ? WHERE `userid` = ?", [$minutes, $key === 'jail' ? 'Was where they should not have been' : 'Found out how the story went', $id]);
             $later[] = [$key, $minutes];
         } elseif ($key === 'cash') {

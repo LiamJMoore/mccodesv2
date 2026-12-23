@@ -103,7 +103,7 @@
 .sc-hang form{display:grid;gap:12px;margin-top:14px;padding:18px;border-radius:var(--r);background:var(--card2)}.sc-hang p{display:grid;grid-template-columns:150px minmax(0,340px);align-items:center;margin:0}.sc-hang select{margin:0;min-height:44px}
 .sc-hang fieldset{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 16px;margin:0;padding:0;border:0}.sc-hang legend{padding:0;font-weight:600}.sc-hang fieldset label{display:flex;align-items:center;gap:10px;min-height:42px}.sc-hang button{justify-self:start}
 /* medals, as they are pinned */
-.page .profile-medals{display:flex;flex-wrap:wrap;gap:12px 8px;align-items:start}.page .profile-medals span{display:grid;justify-items:center;gap:6px;width:96px;padding:0;background:none;color:var(--ink);text-align:center;line-height:1.2}.profile-medals a{align-self:center}
+.page .profile-medals{display:flex;flex-wrap:wrap;gap:12px 8px;align-items:start}.page .profile-medals span{display:grid;justify-items:center;gap:6px;width:96px;padding:0;background:none;color:var(--ink);text-align:center;line-height:1.2}.profile-medals a{align-self:center;font-size:12px}
 @media (max-width:700px){
   .sc-hero{min-height:560px;margin-inline:-14px;margin-top:-16px;border-radius:0}.pf-badge{margin-inline:-14px}.pf-badge+.pf-h+.sc-hero{margin-top:0}
   .sc-back::after{background:radial-gradient(circle at 50% 26%,rgba(255,206,130,.3),transparent 44%),linear-gradient(transparent 26%,rgba(11,11,13,.66) 52%,#0B0B0D 86%)}
@@ -118,3 +118,17 @@
 .pf-slip{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin:0 0 18px;padding:8px 16px;border-radius:2px;background:#EDE5D0;color:#5F553D}
 .page .pf-slip p{flex:1 1 100%;max-width:none;margin:6px 0 0}.pf-slip .my-note{margin:0;font-size:17px;color:#1F1A10}.page .pf-slip a{display:flex;align-items:center;min-height:44px;color:#1F1A10;font-weight:600;text-decoration:underline;text-underline-offset:3px}.page .pf-slip small{margin-left:auto;color:inherit}
 .pf-slip.none{padding:0;background:none;color:var(--mute)}.page .pf-slip.none a{color:var(--mute);font-weight:500}
+/* ---- between you two (engine/mods/Between.php): the score in chalk, then what else has passed, then friends and peace ---- */
+.between{margin:0 0 26px}.between>header{display:flex;align-items:center;gap:12px;margin:0 0 10px}.page .between>header h4{margin:0}
+.bt-tag{padding:3px 11px;border-radius:4px;background:#1F4A3E;color:#D6F0E2;font:900 18px/1.2 var(--disp)}.bt-tag.hot{background:#7A2C27;color:#FFE3DC}
+.bt-slate{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;padding:14px 20px 12px;border:7px solid #5B4028;border-radius:4px;background:#1F2523;color:#ECE8DC}
+.bt-slate span{display:block;color:#C3C7BD}.bt-slate b{display:inline-block;min-width:44px;font:900 46px/1 var(--disp);vertical-align:middle}
+.bt-tally{max-width:100%;vertical-align:middle;fill:none;stroke:#ECE8DC;stroke-width:3;stroke-linecap:round;opacity:.85}
+.page .bt-slate p{grid-column:1/-1;max-width:none;margin:10px 0 0;padding-top:8px;border-top:1px dashed #56605B;color:#C3C7BD}
+.bt-lines{margin:6px 0 0;padding:0;list-style:none}.bt-lines li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding:5px 0;box-sizing:border-box;border-bottom:1px solid var(--line)}.bt-lines svg{color:var(--mute)}.bt-lines span{overflow-wrap:anywhere}.bt-lines small{color:var(--mute)}
+.bt-do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 30px;margin-top:14px}.page .bt-do p{margin:0 0 10px}.bt-do form{margin:0}.bt-do button,.bt-do .btn{min-height:44px}
+.bt-do .on{padding:12px 16px;border-radius:var(--r2);background:#1C3129}.bt-two{display:flex;gap:10px}.bt-two button{min-width:84px}
+@media (max-width:560px){.bt-slate{gap:0 16px;padding:12px 14px 10px}.bt-slate b{display:block;margin-bottom:4px}}
+.pf-long{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}.pf-long span{flex:1 1 240px;max-width:76ch}
+.sc-words .pf-fair{display:flex;gap:9px;align-items:flex-start;margin:12px 0 0;max-width:62ch;font-size:15px;line-height:1.4}.pf-fair .ic{flex:none;margin-top:2px;color:var(--acc)}
+.pf-block{margin:0}.pf-do .btn,.pf-do button{min-height:44px}.pf-shut{display:flex;gap:10px;align-items:flex-start;margin:14px 0 16px;padding:12px 14px;border:1px solid #7A3431;border-radius:var(--r2);background:#2B1615}.pf-shut .ic{flex:none;margin-top:2px;color:#F9A7A1}

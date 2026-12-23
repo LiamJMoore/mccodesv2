@@ -12,7 +12,8 @@ declare(strict_types=1);
  *
  * Ladders. Three of them: the week's work, which starts at nothing every Monday; the week's work among players of about your
  * level; and everybody who came to town in the same month as you. Places are honour only. Prize money would make them
- * worth cheating at.
+ * worth cheating at. The points of a week are swept away after MCC_LADDER_KEEP weeks; who won it is kept for good
+ * (v4_ladder_wins), with a line in the city's book.
  */
 const MCC_CATCH_EXP = 25;                  // percent more EXP, at the most
 const MCC_CATCH_GYM = 15;                  // percent more from the gym, at the most
@@ -24,7 +25,9 @@ const MCC_CATCH_ACTIVE = 14 * 86400;
 const MCC_CATCH_AGAIN = 6 * 3600;          // how often the middle is worked out
 /** Ladder points for one of each thing (counters from engine/Progress.php). */
 const MCC_LADDER_POINTS = ['crimes' => 5, 'gym' => 1, 'fights_won' => 25, 'missions' => 40, 'daily' => 20, 'bounties' => 30, 'crafted' => 5, 'heists' => 60, 'courses' => 40, 'story' => 40, 'races_won' => 25,
-    'barrels' => 15, 'errands' => 10, 'relics' => 15, 'cases' => 40, 'cars_stolen' => 10];
+    'barrels' => 15, 'errands' => 10, 'relics' => 15, 'cases' => 40, 'cars_stolen' => 10,
+    'prowls' => 40, 'hunts' => 40, 'nights' => 45, 'roads' => 35, 'sprung' => 90, 'sittings' => 10, 'cons' => 60, 'lessons' => 10, 'insides' => 15, 'inside_jobs' => 90];
+const MCC_LADDER_SHUT = 120;               // seconds into Monday before last week is closed, for what was under way at midnight
 /** The levels each band starts at. A player stays all week in the band they started it in. */
 const MCC_LADDER_BANDS = [1, 5, 10, 20, 35, 60];
 const MCC_LADDER_KEEP = 8;                 // weeks kept
@@ -190,6 +193,68 @@ function ladder_winners(?string $week = null): array
     return $out;
 }
 
+/** The first second of a week written like 2026-W52, and of the one after it. */
+function ladder_week_ends(string $week): array
+{
+    $from = (int)strtotime($week);
+    return [$from, (int)strtotime('+7 days', $from)];
+}
+
+/**
+ * Write down who won the weeks that are over, once and for good. Whoever asks first does it; the table takes each band of a week
+ * once, so any number may ask together, and a week that was missed is found the next time. The winners of the week just gone are told.
+ * Returns the weeks written now. One short query when there is nothing to do.
+ */
+function ladder_keep(?int $now = null): array
+{
+    global $db;
+    $now ??= time();
+    $weeks = array_column($db->all('SELECT DISTINCT `l`.`week` FROM `v4_week_ladder` AS `l` LEFT JOIN `v4_ladder_wins` AS `w` ON `w`.`week` = `l`.`week` WHERE `l`.`week` < ? AND `w`.`week` IS NULL ORDER BY `l`.`week`', [turf_week($now - MCC_LADDER_SHUT)]), 'week');
+    $done = [];
+    foreach ($weeks as $week) {
+        $best = ladder_winners($week);
+        if ($best === []) {
+            continue;
+        }
+        $order = $best;
+        uasort($order, fn (array $a, array $b): int => [(int)$b['points'], (int)$a['userid']] <=> [(int)$a['points'], (int)$b['userid']]);
+        $top = array_key_first($order);
+        $rows = [];
+        foreach ($best as $band => $r) {
+            array_push($rows, $week, $band, (int)$r['userid'], (int)$r['points'], $band === $top ? 1 : 0, $now);
+        }
+        // all of a week in one statement: it is there whole, or not at all
+        if ($db->exec('INSERT IGNORE INTO `v4_ladder_wins` (`week`, `band`, `userid`, `points`, `top`, `kept`) VALUES ' . implode(', ', array_fill(0, count($best), '(?, ?, ?, ?, ?, ?)')), $rows) !== count($best)) {
+            continue;
+        }
+        $done[] = $week;
+        foreach (ladder_week_ends($week)[1] > $now - 7 * 86400 ? $best : [] as $band => $r) {
+            event_add((int)$r['userid'], 'You won the week' . ($band === $top ? ', over the whole town,' : '') . ' among ' . lcfirst(ladder_band_name($band)) . ', with ' . number_format((int)$r['points']) . " points. Your name is <a href='ladders.php#roll'>on the roll</a>, and it stays there.");
+        }
+    }
+    return $done;
+}
+
+/** Weeks and who won them, the newest first: [week => [band => ['userid', 'username' (null if they have gone), 'points', 'top']]]. */
+function ladder_roll(int $weeks = 8, int $skip = 0): array
+{
+    global $db;
+    $out = [];
+    foreach ($db->all('SELECT `w`.*, `u`.`username` FROM (SELECT DISTINCT `week` FROM `v4_ladder_wins` ORDER BY `week` DESC LIMIT ' . max(0, $skip) . ', ' . max(1, min(60, $weeks)) . ') AS `k`
+                       INNER JOIN `v4_ladder_wins` AS `w` ON `w`.`week` = `k`.`week` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` ORDER BY `w`.`week` DESC, `w`.`band`') as $r) {
+        $out[$r['week']][(int)$r['band']] = $r;
+    }
+    return $out;
+}
+
+/** Who has won the most weeks: userid, username, weeks, tops. */
+function ladder_most(int $limit = 5): array
+{
+    global $db;
+    return $db->all('SELECT `w`.`userid`, `u`.`username`, COUNT(*) AS `weeks`, SUM(`w`.`top`) AS `tops` FROM `v4_ladder_wins` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
+                     GROUP BY `w`.`userid`, `u`.`username` ORDER BY `weeks` DESC, `tops` DESC, MAX(`w`.`week`), `w`.`userid` LIMIT ' . max(1, min(50, $limit)));
+}
+
 /**
  * Runs as each page draws its skyline; almost always two comparisons. A new week: last week's best are news, and old weeks are
  * cleared away. Every few hours: the middle player is found again. One request does either,
@@ -198,12 +263,13 @@ function ladder_winners(?string $week = null): array
 function ladder_week_tick(array $ir): string
 {
     global $db, $set;
-    $week = turf_week();
+    $week = turf_week(time() - MCC_LADDER_SHUT);
     $was = (string)($set['engine_week_ladder'] ?? $week);
     if ($was !== $week && $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_week_ladder' AND `conf_value` = ?", [$week, $was]) === 1) {
         foreach ($was === '' ? [] : ladder_winners($was) as $band => $r) {
             wire_post('level', (int)$r['userid'], 'had the best week in town among ' . lcfirst(ladder_band_name($band)));
         }
+        ladder_keep();                                          // before anything is swept away
         $db->exec('DELETE FROM `v4_week_ladder` WHERE `week` < ?', [turf_week(time() - MCC_LADDER_KEEP * 7 * 86400)]);
     }
     $stored = (string)($set['engine_middle'] ?? '-');

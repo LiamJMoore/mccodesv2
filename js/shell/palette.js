@@ -1,5 +1,5 @@
 /* "Go to": press / or Ctrl+K (Cmd+K on a Mac), type a few letters, press Enter. It finds every link in the menu, every
-   place in the city (mainmenu.php puts the list in the page), players and items (goto.php), and things to do: "deposit
+   place in the city (mainmenu.php puts the list in the page), players, items and the guide (goto.php), and things to do: "deposit
    all", "train strength 10". It puts the places a player goes most at the top, by a count kept in this browser only.
 
    A thing to do is done by the page it belongs to: the page is opened, its own form is filled in and sent, and the player
@@ -125,8 +125,8 @@
         timer = setTimeout(function () {
             fetch('goto.php?q=' + encodeURIComponent(q), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
                 if (!d || !dialog.open) { return; }
-                more = { q: q, list: d.players.map(function (p) { return { href: 'viewuser.php?u=' + p.id, name: p.name, where: 'Player, level ' + p.level }; })
-                    .concat(d.items.map(function (i) { return { href: 'iteminfo.php?ID=' + i.id, name: i.name, where: i.have ? 'Item, you have ' + i.have : 'Item' }; })) };
+                more = { q: q, list: (d.guide || []).map(function (g) { return { href: 'helptutorial.php?t=' + g.key, name: g.name, where: g.say, how: true }; }).concat(d.players.map(function (p) { return { href: 'viewuser.php?u=' + p.id, name: p.name, where: 'Player, level ' + p.level }; })
+                    .concat(d.items.map(function (i) { return { href: 'iteminfo.php?ID=' + i.id, name: i.name, where: i.have ? 'Item, you have ' + i.have : 'Item' }; }))) };
                 if (clean().indexOf(q) >= 0) { var keep = at; draw(true); if (keep) { pick(keep); } }
             }).catch(function () { /* the places are still there */ });
         }, 160);
@@ -169,7 +169,7 @@
             if (f) { out.push(Object.assign({ hits: f.hits, score: f.score + (x.hot ? 2 : 0) + Math.min(12, x.often * 2) }, x)); }
         });
         out.sort(function (a, b) { return b.score - a.score; });
-        var people = more.q && who.indexOf(more.q) === 0 ? more.list.filter(function (p) { return p.name.toLowerCase().indexOf(who) >= 0; }) : [], known = people.length;
+        var people = more.q && who.indexOf(more.q) === 0 ? more.list.filter(function (p) { return p.name.toLowerCase().indexOf(who) >= 0; }) : [], known = people.filter(function (p) { return !p.how; }).length;
         var todo = asked ? [] : doings(typed);
         if (id) { people.push({ href: 'viewuser.php?u=' + id[1], name: 'Player #' + id[1], where: 'Profile' }); }
         if (/^[a-z0-9_]+( ?[a-z0-9_]+)*$/.test(who) && who.length >= 3 && who.length <= 32 && !known) { people.push({ href: 'searchname.php', name: 'Find player ' + who, where: 'Search', who: who }); }
@@ -189,6 +189,7 @@
             li.id = 'goto-' + i; li.setAttribute('role', 'option');
             Array.from(x.name).forEach(function (ch, k) { name.append(x.hits && x.hits.indexOf(k) >= 0 ? el('mark', '', ch) : ch); });
             a.href = x.href; a.tabIndex = -1;
+            if (x.how) { a.setAttribute('data-guide', ''); }
             a.append(name);
             if (x.badge) { a.append(el('em', '', x.badge)); }
             a.append(el('small', '', x.where || ''));
@@ -261,6 +262,24 @@
         input.focus();
         draw();
     }
+
+    // ---- "How this works" and the guide's answers: the topic opens over the page. Without this they are links to it
+    var how;
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-guide]'), place = MCC.place;
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+        e.preventDefault();
+        fetch(a.href + '&pop=1', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) { throw r; } return r.text(); }).then(function (t) {
+            if (place !== MCC.place) { return; }
+            if (!how) {
+                how = document.body.appendChild(el('dialog', 'goto'));
+                how.setAttribute('aria-labelledby', 'how-h');
+                how.addEventListener('click', function (e) { if (e.target === how || e.target.closest('button')) { how.close(); } });
+            }
+            how.innerHTML = t;
+            if (!how.open) { how.showModal(); }
+        }).catch(function () { location.href = a.href; });
+    }, true);
 
     function typing(n) { return n && n.closest && (n.isContentEditable || n.closest('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),textarea,select')); }
     document.addEventListener('keydown', function (e) {

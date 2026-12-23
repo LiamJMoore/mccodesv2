@@ -76,6 +76,35 @@
 .yg-peace{display:flex;gap:12px;align-items:center;padding:14px 0;color:var(--mute);font-size:17px}
 .yg form.yg-fields{max-width:520px}
 
+/* the war room (GangWarRoom.php): whom to hit, who has done what, and starting one */
+.yw-h{margin:20px 0 6px!important}
+.yw-foes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 32px;list-style:none;margin:0 0 6px;padding:0}
+.yw-foes li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.yw-foes li>span,.yw-not li>span,.yw-bars li>span{flex:1;min-width:0;overflow-wrap:anywhere}.yw-foes small,.yw-bars small,.yw-pick small{display:block;color:var(--mute)}
+.yg-battle .face{border-radius:50%}
+.yw-not{list-style:none;margin:0 0 8px;padding:0;columns:2;column-gap:40px}
+.yw-not li{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);break-inside:avoid}.yw-not small{color:var(--mute)}
+.yg-fighters li.me b{color:var(--acc3)}
+.yw-from{width:100%;max-width:420px;border-collapse:collapse;margin:0 0 10px;font-variant-numeric:tabular-nums}
+.yw-from th,.yw-from td{padding:7px 0;border-bottom:1px solid var(--line);text-align:right;font-weight:400}.yw-from th:first-child{text-align:left}.yw-from thead th{color:var(--mute)}.yw-from tbody tr:last-child>*{border-bottom:0}.yw-from td{font-weight:700}
+.yg-battle details>summary{min-height:44px}
+.yw-ask{display:flex;gap:18px;align-items:flex-start;margin:0 0 18px;padding:18px 20px;border-radius:var(--r);background:#2A2314}.yw-ask h4{margin:0 0 6px}.yw-ask p{margin:0 0 10px}
+.yw-start{margin:26px 0 16px}.yw-start>p{max-width:72ch}
+.yw-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin:0 0 14px;padding:0;border:0;min-width:0}.yw-picks legend{padding:0;margin:0 0 6px;color:var(--mute)}.yw-picks details{grid-column:1/-1}
+.yw-pick{display:flex;gap:12px;align-items:center;min-height:44px;padding:8px 12px;border-radius:var(--r2);background:var(--card2);cursor:pointer}
+.yg .yw-pick input{width:18px;height:18px;min-height:0;flex:none;accent-color:var(--acc)}.yw-pick span{min-width:0;overflow-wrap:anywhere}
+.yw-pick:has(:checked){outline:2px solid var(--acc)}
+.yw-start .yg-row input[type=text]{flex:0 1 170px}
+.yw-bars{list-style:none;margin:0;padding:0}.yw-bars li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.yw-bars svg,.yw-pick svg{flex:none}
+
+/* what is on tonight, at the top of the front page */
+.yw-tonight{margin:0 0 26px;padding:18px 20px 8px;border-radius:var(--r);background:var(--card2)}.yw-tonight h4{margin:0 0 4px}
+.yw-tonight ul{list-style:none;margin:0;padding:0}
+.yw-tonight li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.yw-tonight li:first-child{border:0}
+.yw-tonight li>svg{color:var(--acc)}.yw-tonight b{font-weight:600}.yw-tonight small{display:block;color:var(--mute);font-size:14.5px}
+:is(.yw-foes,.yw-ask,.yw-bars,.yw-start,.yw-tonight) :is(.btn,button,summary){min-height:44px}.yw-start summary{line-height:44px;padding:0}
+.yw-tonight .btn{min-width:120px;box-sizing:border-box;text-align:center}
+
 /* jobs */
 .yg-plan{margin:0 0 20px;padding:20px;border-radius:var(--r);background:var(--card2)}
 .yg-plan p{margin:0 0 10px}.yg-plan p:first-child{font-size:18px}.yg-plan p:last-child{margin:12px 0 0;color:var(--mute)}
@@ -143,6 +172,7 @@
 .yg-pair i.them{background:linear-gradient(#B8534D 0 0) left/var(--v) 100% no-repeat}
 .yg-fighters li,.yg-ladder li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
 .yg-fighters small{display:block;color:var(--mute)}.yg-fighters b{font:900 24px/1 var(--disp)}
+.yg-fighters+.quiet{margin-top:10px}
 .yg-ladder li span{flex:1;min-width:0;overflow-wrap:anywhere}.yg-ladder small{color:var(--mute)}
 .yg-ladder li.div{padding:16px 0 4px;font:900 19px/1.1 var(--disp);color:var(--acc3)}
 .yg-ladder li.us{background:var(--card2);margin:0 -10px;padding:7px 10px;border-radius:var(--r2);font-weight:600}
@@ -212,6 +242,8 @@
 .syn-book b{font-variant-numeric:tabular-nums;white-space:nowrap}.syn-book b.in{color:#8FE0B5}.syn-book small{display:block}
 
 @media (max-width:760px){
+  .yw-not{columns:1}.yg-battle{padding:16px 14px}.yw-foes{grid-template-columns:minmax(0,1fr)}
+  .yw-tonight{padding:14px 14px 6px}.yw-tonight li{gap:10px;grid-template-columns:24px minmax(0,1fr) auto}.yw-tonight .btn{min-width:0;padding-left:12px;padding-right:12px}
   .yg-head{gap:14px}
   .yg .facts{gap:8px 20px}.yg .facts dd{font-size:21px}
   .yg-home,.yg-vault,.yg-run section{grid-template-columns:minmax(0,1fr)}
@@ -241,3 +273,27 @@
 .yg-banner{display:grid;gap:10px}.yg-banner button{justify-self:start}.yg-banner input[type=text]{width:100%}
 .yg-scenes label>span{width:125px;height:auto;padding:4px;box-sizing:content-box}.yg-scenes svg{display:block;border-radius:3px}.yg-scenes small{padding:4px 0 2px;font-size:13px}
 @media (max-width:640px){.yg-scenes{display:grid!important;grid-template-columns:1fr 1fr}.yg-scenes label>span{width:auto}.yg-scenes svg{width:100%;height:auto}}
+
+/* the president's chair, when somebody has to mind it (engine/mods/GangChairView.php) */
+.chair-line{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;margin:0 0 18px;padding:12px 14px;border-radius:var(--r2);background:#26241C;color:#EFE7CF;max-width:none!important}.chair-line .ic{margin-top:3px;color:var(--acc)}
+.chair{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:30px;align-items:center;margin:0 0 26px}
+.chair-art{display:block;width:100%;height:auto;border-radius:var(--r)}
+.chair h4{font-size:36px;margin:0 0 8px!important;overflow-wrap:anywhere}.chair p{font-size:17px;margin:0 0 12px}.chair .quiet{font-size:15px}
+.chair-ask button{min-width:96px;min-height:44px}.chair-ask .said{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--acc3)}.chair-ask{margin:0 0 12px}
+.chair-up summary,.chair-rules summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer;color:var(--acc3);font-weight:600}
+.chair-up button{min-height:44px}
+.chair-road{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 26px;padding:0}
+.chair-road li{position:relative;padding:22px 12px 0 0;color:var(--mute)}
+.chair-road li::before{content:"";position:absolute;left:0;right:0;top:6px;height:3px;background:var(--line2)}.chair-road li:last-child::before{right:auto;width:14px}
+.chair-road li::after{content:"";position:absolute;left:0;top:0;width:15px;height:15px;box-sizing:border-box;border-radius:50%;border:3px solid var(--line2);background:var(--card)}
+.chair-road .done::after{border-color:var(--acc);background:var(--acc)}.chair-road .done:has(+.done)::before{background:var(--acc)}.chair-road .next::after{border-color:var(--acc)}
+.chair-road b{display:block;font:900 22px/1.1 var(--disp);color:var(--ink)}.chair-road .next b{color:var(--acc3)}
+.chair-may{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;margin:0 0 10px}.chair-may h4{margin:0 0 4px;font-size:21px}.chair-may p{margin:0;color:var(--mute)}
+.chair-rules ul{margin:0 0 14px;padding:0;list-style:none}.chair-rules li{padding:6px 0;max-width:72ch}
+.chair-log{list-style:none;margin:0 0 8px;padding:0}.chair-log li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.chair-log time{color:var(--mute)}
+@media (max-width:900px){
+  .chair{grid-template-columns:minmax(0,1fr);gap:16px}.chair h4{font-size:30px}
+  .chair-road{grid-template-columns:minmax(0,1fr)}.chair-road li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:0 0 14px 28px;align-items:baseline}
+  .chair-road li::before,.chair-road li:last-child::before{left:6px;right:auto;top:6px;width:3px;height:100%}.chair-road li:last-child::before{display:none}.chair-road li::after{top:3px}
+  .chair-may{grid-template-columns:minmax(0,1fr)}
+}

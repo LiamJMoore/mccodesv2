@@ -39,8 +39,8 @@ function send_page(string $wallet): void
             $said = play_expired();
         } elseif ($amount < 1) {
             $said = play_outcome('info', 'How much?', 'Say how much you want to send.');
-        } elseif (!send_wallet($userid, $to, $wallet, $amount, $say($amount))) {
-            $said = play_outcome('info', 'Not enough', "Not enough {$words} to send. You have " . $say($mine) . '.');
+        } elseif (!send_wallet($userid, $to, $wallet, $amount, $say($amount), $why)) {
+            $said = $why !== null ? play_outcome('info', 'Not sent', $why) : play_outcome('info', 'Not enough', "Not enough {$words} to send. You have " . $say($mine) . '.');
         } else {
             $said = play_outcome('win', 'You sent ' . $say($amount), "{$name} has it already.", $wallet === 'money' || $wallet === 'crystals' ? [$wallet => -$amount] : []);
             $mine -= $amount;
@@ -49,7 +49,7 @@ function send_page(string $wallet): void
     $who = "<a href='viewuser.php?u={$id}'>{$name}</a>";
     echo "<h3>Send {$words}</h3>{$said}<div class='hand'>" . art_face_img($id, 96) . "<div><p>To <b>{$who}</b>, level " . number_format($to['level']) . '. You have ' . $say($mine) . '.</p>'
         . play_form("{$page}?ID={$id}", "send_{$wallet}_{$id}", "<label>How much<input type='number' name='{$field}' id='much' min='1' max='" . max(1, $mine) . "' inputmode='numeric' required /></label><button>Send</button>")
-        . "<p class='quiet'>There is no way to call it back.</p></div></div>";
+        . "<p class='quiet'>There is no way to call it back. Is it for something of theirs? <a href='deal.php?with={$id}'>Make a deal</a>, and both change hands at once.</p></div></div>";
     $bank = $log === 'bankxferlogs';
     $last = $db->all("SELECT x.`cxTO`, x.`cxTIME`, x.`cxAMOUNT`, u.`username` FROM `{$log}` AS x INNER JOIN `users` AS u ON x.`cxTO` = u.`userid` WHERE x.`cxFROM` = ?" . ($bank ? ' AND x.`cxBANK` = ?' : '') . ' ORDER BY x.`cxID` DESC LIMIT 5',
         $bank ? [$userid, $wallet === 'cybermoney' ? 'cyber' : 'bank'] : [$userid]);
@@ -63,12 +63,15 @@ function send_page(string $wallet): void
 }
 
 /** The transfer itself, with its event and its log line: all of it or none of it. */
-function send_wallet(int $from, array $to, string $wallet, int $amount, string $what): bool
+function send_wallet(int $from, array $to, string $wallet, int $amount, string $what, ?string &$why = null): bool
 {
     global $db, $ir;
-    return $db->attempt(function () use ($from, $to, $wallet, $amount, $what, $ir): bool {
+    return $db->attempt(function () use ($from, $to, $wallet, $amount, $what, $ir, &$why): bool {
         $id = (int)$to['userid'];
         players_lock($from, $id);
+        if (($why = talk_blocks($from, $id)) !== null) {
+            return false;
+        }
         if (!wallet_send($from, $id, $wallet, $amount)) {
             return false;
         }

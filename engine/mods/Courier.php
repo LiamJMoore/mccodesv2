@@ -96,6 +96,7 @@ function courier_write(array $story, int $long, Closure $r, array $avoid, array 
         $p[] = courier_say($T['c'], $story['f'], $r, $avoid, $used);
     }
     $p = array_values(array_unique(array_filter($p)));
+    isset($story['q']) ? $p[] = $story['q'] : null;                                                       // what they said to the night desk (Cuttings.php)
     return ['t' => $story['t'], 'k' => $T['k'], 'h' => $long > 1 ? courier_say($T['h'], $story['f'], $r, $avoid, $used) : '', 'p' => $p, 'u' => $T['u'], 'd' => $T['d']];
 }
 
@@ -141,6 +142,10 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         array_push($seen, ...$who);
         unset($list[$k]);
     }
+    $said = array_column(array_filter($news['stories'], fn (array $s): bool => isset($s['q'])), null, 'q');      // answers not printed yet
+    foreach ($front as $s) {
+        unset($said[$s['q'] ?? '']);
+    }
     $pics = [];
     $features = 0;
     if ($front) {
@@ -171,7 +176,8 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
             continue;                                    // weddings, foals, results and verdicts have lists of their own
         }
         $w = courier_write($s, 1, $r, $avoid, $used);
-        $brief[$d][] = [$w['p'][0], $w['u']];
+        unset($said[$s['q'] ?? '']);
+        $brief[$d][] = [implode(' ', $w['p']), $w['u']];
         foreach ($who as $id) {
             $count[$id] = ($count[$id] ?? 0) + 1;
         }
@@ -206,7 +212,7 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         $ads[] = ($no * 4 + $i) % count($city['ads']);
     }
     $keep = array_diff_key($news, ['stories' => 1, 'lines' => 1]);
-    return ['pics' => $pics, 'data' => ['lead' => $lead, 'seconds' => $seconds, 'brief' => $brief, 'sky' => $sky, 'ear' => $city['ears'][$no % count($city['ears'])],
+    return ['pics' => $pics, 'data' => ['lead' => $lead, 'seconds' => $seconds, 'brief' => $brief, 'said' => array_map(fn (array $s): array => [$s['line'], $s['q']], array_slice(array_values($said), 0, MCC_PRESS_LIST)), 'sky' => $sky, 'ear' => $city['ears'][$no % count($city['ears'])],
         'caption' => $city['captions'][$no % count($city['captions'])], 'ads' => $ads, 'part' => ($no - 1) % count($city['serial'][1]), 'safe' => courier_safe($seed), 'used' => $used] + $keep];
 }
 
@@ -379,8 +385,9 @@ function courier_make(string $day): int
             $staff = (string)$db->value('SELECT `content` FROM `papercontent` LIMIT 1', [], '');
             $head = substr(courier_flat($made['data']['lead']['h'], $made['data']['people']), 0, 250);
             $db->transaction(function () use ($db, $day, $no, $head, $made, $art, $staff, $last): void {
-                $db->exec('INSERT IGNORE INTO `v4_courier` (`day`, `no`, `name`, `head`, `data`, `art`, `staff`, `made`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                $new = $db->exec('INSERT IGNORE INTO `v4_courier` (`day`, `no`, `name`, `head`, `data`, `art`, `staff`, `made`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                     [$day, $no, substr(courier_name(), 0, 60), $head, courier_pack($made['data']), json_encode($art, JSON_THROW_ON_ERROR), $staff, time()]);
+                $new === 1 ? cuttings_file($day, $made['data']) : null;                    // whoever is on the front is told, with the page (Cuttings.php)
                 if ($last !== null) {                    // the staff could change their column until midnight; now it is history
                     $db->exec('UPDATE `v4_courier` SET `staff` = ? WHERE `day` = ?', [$staff, $last['day']]);
                 }
@@ -432,7 +439,7 @@ function courier_strike(string $day, string $words): int
                 $n++;
             }
         }
-        foreach (['lead', 'seconds', 'brief', 'people', 'races', 'wed', 'born', 'market'] as $part) {
+        foreach (['lead', 'seconds', 'brief', 'said', 'people', 'races', 'wed', 'born', 'market'] as $part) {
             if (is_array($data[$part] ?? null)) {
                 array_walk_recursive($data[$part], function (mixed &$v, mixed $k) use ($words, $gone, &$n): void {
                     if (is_string($v) && !in_array($k, ['t', 'u', 'd', 'art'], true)) {

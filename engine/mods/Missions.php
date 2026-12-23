@@ -8,6 +8,9 @@ declare(strict_types=1);
  * from what they can do that day: at their level, in the city they are standing in, with what they own. The draw is
  * made once and kept. A mission nobody fancies can be handed back for another, once a day.
  *
+ * The work that takes an evening or a week is asked for too (from 'prowl' down in the list), but only of somebody who has opened
+ * that part of the game already, and only on a day when there is something in it for them to do.
+ *
  * Pay is a share of a day's work (engine/mods/Payday.php). With the daily reward, a player who finishes three in five
  * takes home about two thirds of what crime pays them, and one who finishes everything about nine tenths.
  *
@@ -40,12 +43,22 @@ const MCC_MISSIONS = [
     'cars' => ['stat' => 'cars_stolen', 'targets' => [0, 1, 2], 'text' => 'Steal {n} cars', 'one' => 'Steal a car', 'href' => 'motors.php', 'icon' => 'car', 'page' => 'motors.php', 'level' => 3, 'first' => true],
     'relics' => ['stat' => 'relics', 'targets' => [1, 2, 0], 'text' => 'Bring {n} relics up from the Underground', 'one' => 'Bring a relic up from the Underground', 'href' => 'under.php', 'icon' => 'pick', 'page' => 'under.php', 'level' => 3, 'first' => true],
     'case' => ['stat' => 'cases', 'targets' => [0, 1, 0], 'text' => 'Crack {n} cases', 'one' => 'Crack today\'s case', 'href' => 'cases.php', 'icon' => 'eye', 'page' => 'cases.php', 'level' => 3, 'first' => true],
+    // the longer work. Each needs a fact that is there only for somebody who has begun with it, and can finish it before midnight
+    'prowl' => ['stat' => 'prowls', 'targets' => [0, 0, 1], 'text' => 'Do {n} houses without waking anybody', 'one' => 'Do a house without waking anybody', 'href' => 'prowl.php', 'icon' => 'moon', 'page' => 'prowl.php', 'needs' => 'prowl'],
+    'hunt' => ['stat' => 'hunts', 'targets' => [0, 1, 2], 'text' => 'Bring in {n} fugitives', 'one' => 'Bring in a fugitive', 'href' => 'hunter.php', 'icon' => 'crosshair', 'page' => 'hunter.php', 'needs' => 'hunts'],
+    'night' => ['stat' => 'nights', 'targets' => [0, 1, 0], 'text' => 'Stand {n} nights for your gang', 'one' => 'Stand tonight for your gang, as you said you would', 'href' => 'siege.php', 'icon' => 'swords', 'page' => 'siege.php', 'needs' => 'night'],
+    'road' => ['stat' => 'roads', 'targets' => [0, 1, 0], 'text' => 'Bring in {n} loads by the night roads', 'one' => 'Bring in a load by the night roads', 'href' => 'convoy.php', 'icon' => 'crate', 'page' => 'convoy.php', 'needs' => 'road'],
+    'spring' => ['stat' => 'sprung', 'targets' => [0, 0, 1], 'text' => 'Get {n} people out of Blackmoor', 'one' => 'Get somebody out of Blackmoor: it is tonight', 'href' => 'breakout.php', 'icon' => 'key', 'page' => 'breakout.php', 'needs' => 'spring'],
+    'sitting' => ['stat' => 'sittings', 'targets' => [1, 2, 0], 'text' => 'Keep {n} appointments as somebody else', 'one' => 'Keep an appointment as somebody else', 'href' => 'con.php', 'icon' => 'cards', 'page' => 'con.php', 'needs' => 'marks'],
+    'lesson' => ['stat' => 'lessons', 'targets' => [1, 0, 0], 'text' => 'Go to {n} lessons', 'one' => 'Go to today\'s lesson', 'href' => 'education.php', 'icon' => 'cap', 'needs' => 'lesson'],
+    'inside' => ['stat' => 'insides', 'targets' => [1, 0, 0], 'text' => 'Put {n} things from work to use', 'one' => 'Put something from work to use', 'href' => 'insider.php', 'icon' => 'briefcase', 'page' => 'insider.php', 'needs' => 'inside'],
     'daily' => ['stat' => 'daily', 'targets' => [1, 1, 1], 'text' => 'Claim your daily reward', 'one' => 'Claim your daily reward', 'href' => 'daily.php', 'icon' => 'gift', 'retired' => true],
 ];
 const MCC_MISSION_SHARE = [9, 16, 30];              // easy, medium, hard: percent of a day's work
 const MCC_MISSION_ALL_CRYSTALS = 3;                 // for finishing all three in a day
 const MCC_MISSIONS_A_DAY = 3;
 const MCC_MISSION_SWAPS = 1;                        // missions a player may hand back in a day
+const MCC_MISSION_ROAD = 6 * 3600;                  // so much of the day must be left for somebody to be asked to bring lorries in
 const MCC_MISSION_SIZES = ['Easy', 'Middling', 'Hard'];
 
 /** The missions this copy of the game could hand out: those whose feature is there. */
@@ -82,6 +95,7 @@ function mission_facts(int $userid, int $level): array
     global $db;
     $me = $db->row('SELECT `location`, `maxbrave` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['location' => 0, 'maxbrave' => 0];
     [$city, $now] = [(int)$me['location'], time()];
+    $end = (int)strtotime(date('Y-m-d', $now) . ' +1 day');     // midnight: what cannot be over by then is not asked for
     $r = $db->row("SELECT
         (SELECT COUNT(*) FROM `shops` AS `s` INNER JOIN `shopitems` AS `si` ON `si`.`sitemSHOP` = `s`.`shopID` INNER JOIN `items` AS `i` ON `i`.`itmid` = `si`.`sitemITEMID`
             WHERE `s`.`shopLOCATION` = ? AND `i`.`itmbuyable` = 1 AND `i`.`itmbuyprice` <= ?) AS `shops`,
@@ -92,8 +106,19 @@ function mission_facts(int $userid, int $level): array
         (SELECT COUNT(*) FROM `cities` WHERE `cityid` <> ? AND `cityminlevel` <= ?) AS `elsewhere`,
         (SELECT COUNT(*) FROM `v4_wanted` WHERE `status` = 'open' AND `ends` > ? AND `health` > `maxhealth` / 10) AS `boss`,
         (SELECT COUNT(*) FROM `v4_outfit` WHERE `userid` = ? AND `cells_until` < ?) AS `outfit`,
-        (SELECT COUNT(*) FROM `v4_barrels` WHERE `userid` = ? AND (`state` = 'bottled' OR (`state` = 'ageing' AND `laid` + `peak` <= ?))) AS `barrels`",
-        [$city, max(500, days_share(5, $level)), $city, $userid, $level + 1, $now - 3 * 86400, $userid, $userid, $city, $level + 2, $level, $city, $level, $now + 6 * 3600, $userid, $now, $userid, $now + 12 * 3600]);
+        (SELECT COUNT(*) FROM `v4_barrels` WHERE `userid` = ? AND (`state` = 'bottled' OR (`state` = 'ageing' AND `laid` + `peak` <= ?))) AS `barrels`,
+        (SELECT COUNT(*) FROM `v4_prowl` WHERE `userid` = ? AND `jobs` > 0 AND `last` <= ?) AS `prowl`,
+        (SELECT IF(`day` = ?, GREATEST(0, ? - `today`), ?) FROM `v4_hunters` WHERE `userid` = ? AND `took` > 0) AS `hunts`,
+        (SELECT COUNT(*) FROM `v4_siege_men` AS `m` INNER JOIN `v4_sieges` AS `n` ON `n`.`id` = `m`.`siege` WHERE `m`.`userid` = ? AND `m`.`at` > ? AND `n`.`state` = 'called' AND `n`.`starts` + ? * `n`.`every` < ?) AS `night`,
+        (SELECT COUNT(*) FROM `v4_convoy_players` WHERE `userid` = ? AND `runs` > 0 AND `wait` = 0 AND (`run` > 0 OR `free_at` <= ?) AND ? > ?) AS `road`,
+        (SELECT COUNT(*) FROM `v4_spring_crew` AS `w` INNER JOIN `v4_springs` AS `p` ON `p`.`id` = `w`.`spring` WHERE `w`.`userid` = ? AND `p`.`state` = 'plan' AND `p`.`night` BETWEEN ? AND ?) AS `spring`,
+        (SELECT COUNT(*) FROM `v4_con` WHERE `userid` = ? AND `state` = 'on' AND `last_day` < ?) AS `marks`,
+        (SELECT COUNT(*) FROM `users` AS `x` INNER JOIN `v4_school_papers` AS `y` ON `y`.`userid` = `x`.`userid` INNER JOIN `v4_scholars` AS `z` ON `z`.`userid` = `x`.`userid`
+            WHERE `x`.`userid` = ? AND `x`.`course` > 0 AND `z`.`barred` <= ? HAVING MAX(`y`.`last_day`) BETWEEN 1 AND ?) AS `lesson`,
+        (SELECT COUNT(*) FROM `v4_insider_know` WHERE `userid` = ? AND `state` = 'held' AND `bought` = 0 AND `until` > ?) AS `inside`",
+        [$city, max(500, days_share(5, $level)), $city, $userid, $level + 1, $now - 3 * 86400, $userid, $userid, $city, $level + 2, $level, $city, $level, $now + 6 * 3600, $userid, $now, $userid, $now + 12 * 3600,
+        $userid, $now + 2 * 3600 - MCC_PROWL_REST, date('Y-m-d', $now), MCC_HUNT_EVENINGS, MCC_HUNT_EVENINGS, $userid, $userid, $now - 10 * 86400, MCC_SIEGE_ROUNDS + 1, $end, $userid, $now, $end - $now, MCC_MISSION_ROAD,
+        $userid, $now - MCC_SPRING_WATCH + 3600, $end - 7200, $userid, date('Y-m-d', $now), $userid, $now, living_day($now) - 1, $userid, $now + 6 * 3600]);
     $r = array_map('intval', $r) + ['level' => $level, 'chapter' => 0];
     $r['shops'] = $r['shops'] > 0 ? 99 : 0;                     // the same thing can be bought twice
     $r['recipes'] = $r['recipes'] > 0 ? 99 : 0;
@@ -111,12 +136,12 @@ function mission_facts(int $userid, int $level): array
 /** The targets a mission can have for this player today, by size: [0 => 3, 1 => 8]. Empty when it is not for them. */
 function mission_targets(array $m, array $facts): array
 {
-    if ($facts['level'] < ($m['level'] ?? 1) || (isset($m['first']) && isset($facts['late']))) {
+    if ($facts['level'] < max($m['level'] ?? 1, isset($m['stat']) ? counter_level($m['stat']) : 1) || (isset($m['first']) && isset($facts['late']))) {
         return [];
     }
     $out = [];
     foreach (array_filter($m['targets']) as $size => $n) {
-        if (isset($m['needs']) && $facts[$m['needs']] < (isset($m['load']) ? 1 : $n)) {
+        if (isset($m['needs']) && ($facts[$m['needs']] ?? 0) < (isset($m['load']) ? 1 : $n)) {
             continue;
         }
         $out[$size] = isset($m['share']) ? days_share($n, $facts['level']) : (isset($m['load']) ? $n * trade_capacity($facts['level']) : $n);
@@ -237,7 +262,7 @@ function missions_progress(int $userid, string $stat, int $added, int $total): v
     }
     if (!isset($ready[$userid])) {
         // make sure today's missions exist, so work done before the player opens the page still counts
-        missions_today($userid, isset($ir['userid']) && (int)$ir['userid'] === $userid ? (int)$ir['level'] : (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1));
+        missions_today($userid, isset($ir['userid'], $ir['level']) && (int)$ir['userid'] === $userid ? (int)$ir['level'] : (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1));
         $ready[$userid] = true;
     }
     $db->exec('UPDATE `v3_missions` SET `progress` = LEAST(`target`, `progress` + ?) WHERE `userid` = ? AND `day` = ? AND `stat` = ? AND `progress` < `target`',

@@ -26,8 +26,8 @@ function fight_weapon(array $kit, string $slot): string
 }
 
 /**
- * One blow in words, as HTML. $attacker and $defender are names already made safe; pass 'you' as the attacker for the
- * player's own screen, or a name for the log staff read.
+ * One blow in plain words, as HTML, for the log staff read. $attacker and $defender are names already made safe. What players
+ * read is told by fight_told() in FightText.php.
  */
 function fight_line(array $b, array $kits, string $attacker, string $defender): string
 {
@@ -47,7 +47,8 @@ function fight_line(array $b, array $kits, string $attacker, string $defender): 
     if ($b['result'] === 'miss') {
         return "{$who} " . ['strike' => "swing{$s} {$weapon} and miss" . ($you ? '' : 'es'), 'heavy' => "throw{$s} everything into {$weapon} and hit{$s} air", 'aim' => "go" . ($you ? '' : 'es') . " for a weak spot and find{$s} none"][$b['move']] . '.';
     }
-    return "{$who} {$how}: <b>" . number_format($b['damage']) . '</b>' . ($b['result'] === 'crit' ? ' <em>critical</em>' : '') . '.' . minder_line($b, $kits, $defender);
+    return "{$who} {$how}: <b>" . number_format($b['damage']) . '</b>' . ($b['result'] === 'crit' ? ' <em>critical</em>' : '') . '.' . minder_line($b, $kits, $defender)
+        . (isset($b['rise']) ? ' <b>' . ($whom === 'you' ? 'You go down, and get up again.' : "{$whom} goes down, and gets up again.") . '</b>' : '');
 }
 
 /** The whole fight as staff see it in the attack logs. */
@@ -55,23 +56,24 @@ function fight_log_html(array $f, string $attacker, string $defender): string
 {
     $out = '';
     foreach ($f['log'] as $b) {
-        $out .= "{$b['turn']}. " . fight_line($b, $f['kit'], e($attacker), e($defender)) . ($b['move'] === 'guard' ? '' : ' (' . number_format($b['left']) . ' left)') . "<br />\n";
+        $out .= "{$b['turn']}. " . (isset($b['feint']) ? 'A feint. ' : '') . fight_line($b, $f['kit'], e($attacker), e($defender)) . ($b['move'] === 'guard' ? '' : ' (' . number_format($b['left']) . ' left)') . "<br />\n";
     }
     return $out;
 }
 
-/** The fight round by round, newest first, for the player who is in it. */
-function fight_rounds(array $f, string $defender): string
+/** The fight round by round, newest first, for the player who is in it. The names are made safe already; 'you' is whoever is reading. $first: from the first round down instead. */
+function fight_rounds(array $f, string $defender, string $attacker = 'you', bool $first = false): string
 {
     $rounds = [];
-    foreach ($f['log'] as $b) {
-        $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>" . fight_line($b, $f['kit'], 'you', $defender) . '</p>';
+    $told = fight_told($f, $attacker, $defender);
+    foreach ($f['log'] as $i => $b) {
+        $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>" . (isset($b['feint']) ? '<em>A feint.</em> ' : '') . "{$told[$i]}</p>";
     }
     if (!$rounds) {
         return '';
     }
     $out = '';
-    foreach (array_reverse($rounds, true) as $n => $lines) {
+    foreach ($first ? $rounds : array_reverse($rounds, true) as $n => $lines) {
         $out .= "<li><b>{$n}</b><div>" . implode('', $lines) . '</div></li>';
     }
     return "<section class='rounds'><h4>Round by round</h4><ol>{$out}</ol></section>";
@@ -152,17 +154,18 @@ function fight_plate(string $side, int $userid, string $name, array $kit, int $h
 
 /**
  * The scene: both plates, and both fighters under the lamp. $f is a fight; before one starts, pass its shape with a
- * turn of 0. $played adds what js/page/attack.js needs to play the last turn back.
+ * turn of 0. $played adds what js/page/attack.js needs to play the last turn back; pass what both had at the start, ['a' => health,
+ * 'd' => health], and it is the whole fight (stance.php).
  */
-function fight_ring(array $f, string $mine, string $theirs, bool $played = false): string
+function fight_ring(array $f, string $mine, string $theirs, bool|array $played = false): string
 {
     looks_prime([$f['attacker'], $f['defender']]);
-    $last = $played ? array_values(array_filter($f['log'], fn ($b) => $b['turn'] === $f['turn'])) : [];
-    $from = ['a' => null, 'd' => null];
-    foreach ($last as $b) {
+    $last = is_array($played) ? $f['log'] : ($played ? array_values(array_filter($f['log'], fn ($b) => $b['turn'] === $f['turn'])) : []);
+    $from = is_array($played) ? $played : ['a' => null, 'd' => null];
+    foreach (is_array($played) ? [] : $last as $b) {
         $hurt = $b['side'] === 'a' ? 'd' : 'a';
         $from[$hurt] = (int)$b['left'] + ($b['left'] === 0 ? 0 : (int)$b['damage']);
-        if ($b['left'] === 0) {                       // the last blow may do far more than was left: take what was left from the blow before
+        if ($b['left'] === 0 || isset($b['rise'])) {                       // the last blow may do far more than was left: take what was left from the blow before
             $was = $hurt === 'a' ? (int)$f['kit']['a']['max'] : (int)$f['kit']['d']['max'];
             foreach ($f['log'] as $earlier) {
                 if ($earlier['turn'] < $f['turn'] && $earlier['side'] === $b['side']) {
@@ -174,7 +177,7 @@ function fight_ring(array $f, string $mine, string $theirs, bool $played = false
     }
     $slot = ['a' => $f['slot'] !== '' ? $f['slot'] : (string)array_key_first($f['kit']['a']['weapons']), 'd' => fight_best_slot($f['kit']['d'], $f['kit']['a'])];
     $pose = ['a' => $f['a_hp'] <= 0 ? 'down' : '', 'd' => $f['d_hp'] <= 0 ? 'down' : ($f['state'] === 'on' && $f['tell'] !== '' ? "tell-{$f['tell']}" : '')];
-    $blows = array_map(fn ($b) => ['s' => $b['side'], 'm' => $b['move'], 'r' => $b['result'], 'd' => (int)$b['damage'], 'hp' => (int)$b['left']] + (isset($b['man']) ? ['k' => (int)$b['man']] : []) + (isset($b['man_hurt']) ? ['kh' => 1] : []) + (isset($b['man_away']) ? ['away' => 1] : []), $last);
+    $blows = array_map(fn ($b) => ['s' => $b['side'], 'm' => $b['move'], 'r' => $b['result'], 'd' => (int)$b['damage'], 'hp' => (int)$b['left']] + (isset($b['rise']) ? ['up' => 1] : []) + (isset($b['man']) ? ['k' => (int)$b['man']] : []) + (isset($b['man_hurt']) ? ['kh' => 1] : []) + (isset($b['man_away']) ? ['away' => 1] : []), $last);
     $man = $f['kit']['d']['man'] ?? null;
     $guard = $man === null ? '' : "<div class='corner c-m'" . (($gone = minder_did($f))[2] ? " data-away='1'" : '') . '>' . fight_drawn(look_inks(minder_look($man['seed'], $man['trade'])), '', $gone[1] ? 'down' : '') . '</div>';
     $mid = match ($f['state']) {
@@ -182,7 +185,7 @@ function fight_ring(array $f, string $mine, string $theirs, bool $played = false
         'on' => '<small>Round</small><b>' . ($f['turn'] + 1) . '</b>',
         default => '<small>Over in</small><b>' . $f['turn'] . '</b>',
     };
-    return "<section class='ring' id='ring' data-state='{$f['state']}' data-blows='" . e((string)json_encode($blows)) . "'>
+    return "<section class='ring' id='" . (is_array($played) ? 'film' : 'ring') . "' data-state='{$f['state']}' data-blows='" . e((string)json_encode($blows)) . "'>
 <header>" . fight_plate('a', $f['attacker'], $mine, $f['kit']['a'], $f['a_hp'], $f['a_max'], $from['a'], $f['state'] === 'on' ? $f['a_edge'] : 0) . "<div class='round'>{$mid}</div>"
         . fight_plate('d', $f['defender'], $theirs, $f['kit']['d'], $f['d_hp'], $f['d_max'], $from['d'], $f['state'] === 'on' ? $f['d_edge'] : 0) . "</header>
 <div class='alley'><svg class='wall' viewBox='0 0 900 300' preserveAspectRatio='xMidYMax slice' aria-hidden='true'>" . fight_alley() . '</svg>'
@@ -231,7 +234,7 @@ function fight_controls(array $f, string $name): string
     }
     $tell = MCC_FIGHT_TELLS[$f['tell']];
     return "<p class='tell' id='tell'><b>" . sprintf($tell[0], e($name)) . "</b> {$tell[1]}</p>"
-        . play_form("attack.php?ID={$f['defender']}", 'fight', $weapons . "<div class='moves'>{$moves}</div>", ['do' => 'turn', 'fight' => $f['id'], 'turn' => $f['turn']], 'corner-form', fight_token())
+        . play_form("attack.php?ID={$f['defender']}", 'fight', $weapons . ability_feint_box($f) . "<div class='moves'>{$moves}</div>", ['do' => 'turn', 'fight' => $f['id'], 'turn' => $f['turn']], 'corner-form', fight_token())
         . play_form("attack.php?ID={$f['defender']}", 'fight', "<button type='submit' class='ghost'>Walk away</button> <small>" . (school_degree((int)$f['attacker']) === 'arms' ? 'Your first today costs nothing. After that it is ' : 'It costs ') . number_format(fight_walk_cost($a['level'])) . ' EXP. Or leave the page: the fight waits ten minutes.</small>', ['do' => 'walk', 'fight' => $f['id']], 'walk', fight_token());
 }
 
@@ -240,23 +243,25 @@ function fight_endings(array $f, string $name, array $me, array $them): string
 {
     $name = e($name);
     $war = fight_at_war((int)$me['gang'], (int)$them['gang']);
-    $stay = function (string $how) use ($me): string {
+    $share = fair_share($me, $them);
+    $less = fair_share_words($share, $name, (int)$me['level'], (int)$them['level']);
+    $stay = function (string $how) use ($me, $share): string {
         $more = ['mug' => intdiv((int)$me['level'], 8), 'hospitalise' => intdiv((int)$me['level'], 2), 'leave' => 0][$how];
-        return (MCC_FIGHT_STAY[$how][0] + $more) . ' to ' . (MCC_FIGHT_STAY[$how][1] + $more) . ' minutes in hospital';
+        return fair_stay(MCC_FIGHT_STAY[$how][0] + $more, $share) . ' to ' . fair_stay(MCC_FIGHT_STAY[$how][1] + $more, $share) . ' minutes in hospital';
     };
-    $exp = (int)$them['level'] ** 3;
+    $exp = (int)round($share * (int)$them['level'] ** 3);
     $head = function_exists('bounty_on') ? bounty_on($f['defender']) : 0;
     $price = $head > 0 ? "<em>Collects the " . money_formatter($head) . ' on their head</em>' : '';
     $respect = fn (string $how): string => $war ? '<em>' . MCC_FIGHT_RESPECT[$how] . ' respect for your gang</em>' : '';
     $choices = '';
     foreach ([
-        'mug' => ['bank', 'Mug them', 'Up to a twentieth of the cash in their pocket.', $price],
-        'hospitalise' => ['cross', 'Hospitalise them', 'Nothing for you. They will feel it for hours.', $price],
+        'mug' => ['bank', 'Mug them', 'Up to a ' . ($share >= 1 ? 'twentieth' : ($share >= .5 ? 'fortieth' : 'small part')) . ' of the cash in their pocket.', $price],
+        'hospitalise' => ['cross', 'Hospitalise them', 'Nothing for you. They will feel it for ' . ($share >= .5 ? 'hours' : 'a while') . '.', $price],
         'leave' => ['star', 'Leave them', 'You learn from it: ' . number_format(max(1, intdiv($exp, 2))) . ($exp > 1 ? ' to ' . number_format($exp) : '') . ' EXP.', ''],
     ] as $how => [$icon, $title, $gives, $extra]) {
         $choices .= "<button type='submit' name='how' value='{$how}' id='end-{$how}' class='ending'>" . ui_icon($icon, 28) . "<span><b>{$title}</b><span>{$gives}</span>{$extra}{$respect($how)}<small>" . ucfirst($stay($how)) . '</small></span></button>';
     }
-    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
+    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . ($less !== '' ? "<p class='less'>{$less}</p>" : '') . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
 }
 
 /** One token for whichever forms this page shows. */

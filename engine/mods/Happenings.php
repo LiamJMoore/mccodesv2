@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Two a day, worked out from the date alone: nothing is stored, no cron is needed, and every page agrees on what is
  * running. One falls in the first half of the day and one in the second, at a different hour each day, so no time
  * zone always misses out. All of them come round before any is repeated. The bonuses go through bonus_provide(), so
- * the pages that pay know nothing about it.
+ * the pages that pay know nothing about it. What there is to go and do while one is on is in Tonight.php.
  *
  * To add one, add a line. 'bonus' uses the kinds in engine/Bonus.php. A bonus total never goes below zero, so the
  * one drawback that can be promised honestly is that something stops working: MCC_HAPPENING_NONE cancels every
@@ -145,7 +145,7 @@ function happening_html(?int $now = null): string
     $rules = fn (array $h): string => "<ul class='hap-rules'><li>" . implode('</li><li>', $h['rules']) . '</li></ul>';
     $out = "<section class='hap" . ($on ? ' on' : '') . "' aria-label='In the city'>";
     if ($on !== null) {
-        $out .= "<div class='hap-now'>" . ui_icon($on['icon'], 34) . "<div><h4>{$on['name']}</h4><p>{$on['text']}</p>{$rules($on)}</div>"
+        $out .= "<div class='hap-now'>" . ui_icon($on['icon'], 34) . "<div><h4>{$on['name']}</h4><p>{$on['text']}</p>{$rules($on)}" . tonight_strip($on) . '</div>'
             . "<p class='hap-clock'><b>" . city_clock($on['to'] - $now, true) . '</b><small>left</small></p></div>';
     }
     if ($next !== null) {
@@ -159,7 +159,7 @@ function happening_html(?int $now = null): string
 function happening_scene(array $ir): string
 {
     $on = happening_now();
-    return $on === null ? '' : "<a href='wire.php'>{$on['name']}</a>. {$on['rules'][0]}";
+    return $on === null ? '' : "<a href='wire.php?go=1'>{$on['name']}</a>. {$on['rules'][0]}";
 }
 
 /**
@@ -182,10 +182,16 @@ function city_tick(?int $now = null): bool
             wire_post('event', 0, "{$on['name']}. " . implode('. ', $on['rules']) . '.');
         }
     }
+    $tonight = (int)backstage(fn () => tonight_tick($now), 0);             // it begins, turns half way, and is told when it is over (engine/mods/Tonight.php)
     if (function_exists('score_tick')) {
         backstage(fn () => score_tick($now));                              // what comes of a big score, days later (engine/mods/Score.php)
     }
-    $times = [(int)backstage(fn () => wanted_tick($now), 0), (int)backstage(fn () => weather_tick($now), 0), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
+    if (function_exists('want_settle')) {
+        $closed = (int)backstage(fn () => want_settle($now), 0);           // buying orders whose days are up (engine/mods/Want.php)
+        $wants = (int)backstage(fn () => want_next($closed, $now), 0);
+        backstage(sold_tidy(...));
+    }
+    $times = [(int)backstage(fn () => wanted_tick($now), 0), (int)backstage(fn () => weather_tick($now), 0), $tonight, $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $wants ?? 0, $now + 3600];
     $due = min(array_filter($times, fn (int $t): bool => $t > $now));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_city_due'", [(string)$due]);
     $set['engine_city_due'] = $due;

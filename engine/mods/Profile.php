@@ -35,7 +35,7 @@ function profile_card(array $r, ?array $ranks = null): string
 {
     $id = (int)$r['userid'];
     $days = max(0, intdiv(time() - (int)$r['signedup'], 86400));
-    $earned = $ranks['earned'] ?? achievements_earned($id);
+    $earned = $ranks['earned'] ?? achievements_public(achievements_earned($id));
     $out = '';
     if ((int)($r['hospital'] ?? 0) > 0) {
         $out .= "<div class='profile-status hosp'><b>In hospital</b> for {$r['hospital']} minutes" . (($r['hospreason'] ?? '') !== '' ? '<br /><small>' . $r['hospreason'] . '</small>' : '') . '</div>';
@@ -63,7 +63,7 @@ function profile_card(array $r, ?array $ranks = null): string
         $out .= count($earned) > 8 ? "<a href='achievements.php?u={$id}'>all " . count($earned) . '</a>' : '';
         $out .= '</div>';
     }
-    return $out . (function_exists('saga_profile') ? saga_profile($id) : '');
+    return $out . cutting_pinned($id) . (function_exists('saga_profile') ? saga_profile($id) : '');
 }
 
 /** Leave a comment on a profile. Null when left, or why not. Stored as plain text. */

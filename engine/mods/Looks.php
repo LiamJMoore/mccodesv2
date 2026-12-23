@@ -384,7 +384,7 @@ function look_buy(int $userid, string $piece, string $for = ''): array
             return ['why' => 'The tailor knows nobody by that name.'];
         }
         if (talk_ignores((int)$to['userid'], $userid)) {
-            return ['why' => 'They have asked the tailor not to take parcels from you.'];
+            return ['why' => MCC_NOT_TAKING];
         }
     }
     $owner = $to === null ? $userid : (int)$to['userid'];

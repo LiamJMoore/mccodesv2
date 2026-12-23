@@ -601,8 +601,12 @@ function prowl_settle(array $j, array &$x, array $me, int $now, string &$named):
     $day = ordinary_day($level);
     $cash = 0;
     $top = 0;
+    $sore = false;
+    $dearest = '';                                                          // what they will miss
     foreach ($bag as [, , $id]) {
         $t = prowl_thing($id, $x['kind']);
+        $dearest = $t['kind'] !== 'cash' && ($t['dear'] || $dearest === '' || (!$sore && $t['v'] > $top)) ? $t['name'] : $dearest;
+        $sore = $sore || $t['dear'];
         if ($t['kind'] !== 'cash' && $t['v'] > $top) {
             [$top, $named] = [$t['v'], $t['v'] >= MCC_PROWL_NAMED ? $id : ''];
         }
@@ -651,7 +655,7 @@ function prowl_settle(array $j, array &$x, array $me, int $now, string &$named):
     }
     $after = [];
     if ($how === 'jail') {
-        $x['minutes'] = 12 + intdiv($level, 4);
+        $x['minutes'] = arrest_first($userid, 12 + intdiv($level, 4));
         $db->exec("UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = 'Found on somebody else\\'s stairs' WHERE `userid` = ?", [$x['minutes'], $userid]);
         $after[] = function () use ($userid): void {
             law_arrest($userid, heat_facts($userid)['level'], 'were found on somebody else\'s stairs');
@@ -673,7 +677,9 @@ function prowl_settle(array $j, array &$x, array $me, int $now, string &$named):
         $after[] = fn () => progress_add($userid, 'prowls');
     }
     if ($bag) {
-        $after[] = fn () => living_deed($userid, 'prowl');
+        $best = lcfirst((string)strtok($dearest, ','));
+        $after[] = fn () => living_deed($userid, 'prowl', 1, $same ? $best : '', $same && $best !== '' ? "home:{$h['kind']}:{$h['s']}" : '');
+        $after[] = fn () => best_try($userid, 'prowl', $cash);
     }
     if ($named !== '' && $same && $db->value("SELECT 1 FROM `v4_prowl_jobs` WHERE `city` = ? AND `ended` > ? AND `named` <> '' LIMIT 1", [$city, $now - 6 * 3600]) === null) {
         $say = 'Taken in the night from No. ' . ($door + 1) . ', ' . prowl_street($city) . ', ' . city_name($city) . ': ' . lcfirst(prowl_thing($named, $x['kind'])['name']) . '. Nobody saw anything, and three people described it';
@@ -862,7 +868,7 @@ function prowl_part(int $userid, int $id, string $do, ?int $now = null): array|s
         $r['memo']['mood'] += 3;
         $r['memo']['said'] = ['back', $name, $now];
         prowl_keep($r);
-        $after[] = fn () => living_deed($userid, 'returned');
+        $after[] = fn () => living_deed($userid, 'returned', 1, lcfirst((string)strtok($what['name'], ',')), "home:{$home['kind']}:{$home['s']}");
         $out = ['tone' => 'win', 'title' => 'Back on the step', 'text' => $home['dear']['thanks'] . $told, 'money' => 0];
         return $set('back');
     });

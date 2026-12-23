@@ -1,0 +1,80 @@
+/* Standing orders: the same person three times over, standing as they have been told to. attack.css has the figures' joints. */
+.t-good{color:#8FE0B5}.t-bad{color:#F9A7A1}.t-even{color:var(--ink)}
+.whens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.page .when{position:relative;min-width:0;margin:0;padding:16px 14px 14px;border:0;border-radius:var(--r);background:var(--card2);text-align:left}
+.when legend{float:left;width:100%;padding:0;font:900 25px/1.05 var(--disp)}
+.when>p{clear:both;margin:0;padding-top:3px;color:var(--mute);font-size:14px}
+.when-fig{height:176px;margin:10px -14px 12px;overflow:hidden;background:#0F0E0F;border-bottom:3px solid #574522}
+.when-fig .fig{display:block;width:210px;height:auto;margin:-6px auto 0}
+.when-hurt .when-fig{background:#1D1111;border-color:#6A2A26}
+.when-hurt .fig .whole{transform:rotate(5deg) translateY(5px)}
+.when-them .when-fig{border-color:var(--acc)}
+.when:has([value=hard]:checked) .up-f{transform:rotate(-128deg)}.when:has([value=hard]:checked) .lo-f{transform:rotate(-42deg)}.when:has([value=hard]:checked) .torso{transform:rotate(-9deg)}
+.when:has([value=guard]:checked) .up-f{transform:rotate(12deg)}.when:has([value=guard]:checked) .lo-f{transform:rotate(-112deg)}.when:has([value=guard]:checked) .up-b{transform:rotate(4deg)}.when:has([value=guard]:checked) .lo-b{transform:rotate(-98deg)}
+.when:has([value=spot]:checked) .up-b{transform:rotate(-6deg)}.when:has([value=spot]:checked) .lo-b{transform:rotate(4deg)}.when:has([value=spot]:checked) .up-f{transform:rotate(105deg)}.when:has([value=spot]:checked) .lo-f{transform:rotate(-105deg)}.when:has([value=spot]:checked) .torso{transform:rotate(9deg)}
+.picks{display:grid;gap:4px}
+.picks label{position:relative;cursor:pointer}
+.picks input{position:absolute;opacity:0;width:1px;height:1px}
+.picks span{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border-radius:var(--r2);color:var(--mute);font-weight:500}
+.picks .ic{flex:none}
+.picks label:hover span{color:var(--ink);background:#26262A}
+.picks input:checked+span{color:var(--ink);font-weight:700;background:var(--acc-tint);box-shadow:inset 0 0 0 2px var(--acc)}
+.picks input:checked+span .ic{color:var(--acc3)}
+.picks input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+.give{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 30px;text-align:left}
+.give small{color:var(--mute);font-size:14px}
+
+.means,.came,.tale{text-align:left}
+.means h4,.came h4{margin:0;font-size:29px}
+.means>p{max-width:none;margin:4px 0 0;color:var(--mute)}
+.means ul{list-style:none;margin:10px 0 0;padding:0}
+.means li{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.1fr);gap:6px 24px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.means h5{display:flex;gap:10px;align-items:center;margin:0;color:var(--ink);font:900 21px/1.1 var(--disp)}
+.means h5 .ic{flex:none;color:var(--acc)}
+.mix .bar{display:flex;gap:2px;height:16px}
+.mix .bar i{height:16px;border-radius:2px}
+.mix p{display:flex;flex-wrap:wrap;gap:0 12px;margin:5px 0 0;color:var(--mute);font-size:13px}
+.mix p i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
+.mix i.m-strike{background:#8C877B}.mix i.m-heavy{background:#C8574F}.mix i.m-aim{background:var(--acc)}.mix i.m-guard{background:#5F93B0}
+.means .suits{margin:0;color:var(--mute);font-size:14.5px}.suits b{color:var(--ink)}
+.means .quick{margin:14px 0 30px;font-size:14.5px}
+
+.came ol{list-style:none;margin:8px 0 0;padding:0}
+.came li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.came li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.came small{display:block;color:var(--mute);font-size:14px}
+.came .btn{flex:none}
+.page .came .btn,.page .give button,.page #watch{min-height:44px}
+
+/* a fight, from the other side */
+.tale{margin:0 0 34px}
+.page .tale-top{max-width:none;margin:0 0 20px;font-size:16px}.tale-top b{font:900 23px/1.2 var(--disp);margin-right:4px}
+.film-of{position:relative}
+.film-of #watch{display:block;margin:0 0 22px}.film-of #watch[hidden]{display:none}
+.held{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px 30px;align-items:start}
+.page .held table{width:100%;margin:0;border-collapse:collapse}
+.held caption{padding:0 0 6px;text-align:left;font:900 25px/1.1 var(--disp)}
+.page .held td,.page .held th{padding:9px 6px;border-bottom:1px solid var(--line);background:none!important;text-align:right;font-variant-numeric:tabular-nums;vertical-align:middle}
+.page .held th:first-child{padding-left:0;text-align:left;font-weight:600}
+.page .held thead th{color:var(--mute);font-weight:500;font-size:13px}
+.held tbody small{display:block;color:var(--mute);font-weight:400;font-size:13.5px}
+.page .held td{font:900 21px/1.1 var(--disp)}
+.held .worse{color:#F9A7A1}
+.why{list-style:none;margin:4px 0 0;padding:0}
+.why li{display:flex;gap:10px;padding:8px 0}
+.why .ic{flex:none;margin-top:1px}.w-good .ic{color:#8FE0B5}.w-bad .ic{color:#F9A7A1}
+
+@media (prefers-reduced-motion:no-preference){.when .fig g{transition:transform .28s cubic-bezier(.3,.9,.4,1)}.when .fig .torso{animation:none!important}}
+@media (max-width:900px){
+  .whens{grid-template-columns:minmax(0,1fr);gap:10px}
+  .page .when{display:grid;grid-template-columns:minmax(0,1fr) 118px;column-gap:12px;padding:14px 12px 12px}
+  .when legend{display:contents;float:none}
+  .when legend,.when>p{grid-column:1}
+  .when-fig{grid-column:2;grid-row:1/span 2;height:112px;margin:-14px -12px 10px 0;border-radius:0 var(--r) 0 0}
+  .when-fig .fig{width:142px;margin:-6px 0 0 -14px}
+  .picks{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .picks span{gap:7px;padding:4px 8px;font-size:14px;line-height:1.2}
+  .give button{width:100%}
+  .means li{grid-template-columns:minmax(0,1fr);gap:8px}
+  .held{grid-template-columns:minmax(0,1fr)}
+}

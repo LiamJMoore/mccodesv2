@@ -12,7 +12,7 @@
  *       law+5 (standing), jail:20, hosp:15 (minutes), item:Name, mark:key, next:scene:3-7 (days), push:food:+0.03.
  *
  * The page works out from this what a choice costs and risks and prints it on the button, so nothing here can hide a
- * danger. {p} is the person's name, {f} their first name, {who} the player it was to do with, {city} where it happened.
+ * danger. {p} is the person's name, {f} their first name, {who} the player it was to do with (npc in `if`: only when that is nobody real), {city} where it happened.
  * Plain text: no HTML.
  */
 return [
@@ -96,7 +96,7 @@ return [
         ['Give them supplies for the ward', 'give:Roll of Bandage', '{f} turns it over. "That is one of ours," they say, but they put it in their bag.', 'street+4 push:medicine:-0.02 mark:nurse', '', ''],
         ['Ask how {who} is getting on', '', '"Better than you are," says {f}, and leaves the bill on the table, where it stays.', 'street-3', '', ''],
     ]],
-    'hired' => ['beat', '', 'Underpaid', '"{who} hired me to break your arm," says {p}, sitting down. "Then they paid me what an arm was worth before the war. I feel bad about it. I thought I would see what you felt."', [
+    'hired' => ['beat', 'npc', 'Underpaid', '"{who} hired me to break your arm," says {p}, sitting down. "Then they paid me what an arm was worth before the war. I feel bad about it. I thought I would see what you felt."', [
         ['Pay more', 'm-3', 'They show you the arm they would have picked. It is your good one.', 'old+2', '', ''],
         ['Hire them to go back', 'm-5 odds:80', 'There is a certain symmetry to it. You hear about it from three people by the weekend.', 'old+5 x+2 street-3', 'They keep both fees and leave town. You have to admire the arithmetic.', 'old-1'],
         ['Tell them to pick an arm', 'odds:50 +15:skill:skin +10:gang', 'They look at you for a while. "No," says {p}, "I do not think I will," and they buy the next one.', 'x+3 old+4', 'They pick the good one.', 'hosp:40'],
@@ -118,7 +118,7 @@ return [
         ['Buy the next one', 'm-1', 'It turns out {f} knows everybody. By closing time so do you.', 'street+5 union+3', '', ''],
         ['Ask who sent them', '', 'Nobody did. {f} is a little hurt. It was only a drink.', 'street-1 law+1', '', ''],
     ]],
-    'warned' => ['spared', '', 'Do not go home', '{who} asked {p} to find you. "They said you could have finished it and did not," {f} says, out of breath. "So. There are two men on your stairs. I would not go home until they are bored."', [
+    'warned' => ['spared', 'npc', 'Do not go home', '{who} asked {p} to find you. "They said you could have finished it and did not," {f} says, out of breath. "So. There are two men on your stairs. I would not go home until they are bored."', [
         ['Stay out until morning', 'energy:6', 'You sit in an all-night cafe with {f} and a crossword. The men leave at five.', 'street+3 x+1', '', ''],
         ['Go up the back and surprise them', 'odds:60 +15:gang +10:skill:hands', 'They are very surprised. One of them has your spare key, and now you have his wallet.', 'm+5 old-4 x+2', 'There are three.', 'hosp:30'],
         ['Send the Department up the front', '', 'It is the first time you have seen a police car and been pleased.', 'law+4 old-5', '', ''],

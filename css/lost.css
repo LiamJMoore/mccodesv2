@@ -1,0 +1,14 @@
+/* LMCodes: a press of a button that nobody answered (js/lost.js) */
+.lost{position:fixed;z-index:210;left:50%;bottom:28px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 16px;width:min(460px,calc(100vw - 28px));padding:16px 18px 18px;transform:translateX(-50%);border:1px solid var(--line2);border-radius:var(--r2);background:#0B0B0D;color:var(--ink);text-align:left}
+.lost>i{color:var(--acc)}
+.lost b{display:block;font:900 22px/1.1 var(--disp)}
+.lost p{margin:5px 0 0;color:var(--mute);line-height:1.45}
+.lost .lost-do{grid-column:2;display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.lost .lost-do button{min-height:44px;margin:0}
+.lost.asking>i{color:var(--mute)}
+.lost.asking .w1{animation:lost 1.6s infinite}.lost.asking .w2{animation:lost 1.6s .4s infinite}
+.lost.look{border-color:var(--acc)}
+@keyframes lost{0%,60%{opacity:1}80%{opacity:.15}}
+@media (max-width:900px){.lost{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.lost *{animation:none!important}}
+.calm .lost *{animation:none!important}

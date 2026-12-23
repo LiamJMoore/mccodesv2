@@ -8,6 +8,9 @@ declare(strict_types=1);
  * and its chance, so an old favourite stays worth doing.
  * The streak: clean crimes in a row, of any kind. Each adds a little to the next one's pay; one failure ends it.
  *
+ * How it is told: a crime can end in several ways that read differently and are otherwise the same (crime_words()). Staff write more than one
+ * with --- on a line between them; the ready-made crimes have more in engine/capers/endings.php.
+ *
  * What the player is good at, near things, and doing one properly: engine/mods/Caper.php.
  */
 const MCC_MASTERY = [10 => 'Rookie', 50 => 'Regular', 150 => 'Old hand', 400 => 'Professional', 1000 => 'Master'];   // successes needed => the rank's name
@@ -15,6 +18,8 @@ const MCC_MASTERY_PAY = 2;                 // percent added to the crime's pay b
 const MCC_MASTERY_CHANCE = 1;              // ...and points added to its chance
 const MCC_STREAK_PAY = 1;                  // percent added to pay by each clean crime in a row...
 const MCC_STREAK_MAX = 10;                 // ...counting this many at most
+const MCC_CRIME_ENDS = ['win' => 'crimeSTEXT', 'fail' => 'crimeFTEXT', 'jail' => 'crimeJTEXT'];
+const MCC_CRIME_SAID = 24;                 // endings remembered, so that none of them comes round again soon
 
 /** The rank a tally of successes has reached: 0 to 5. */
 function crime_rank(int $done): int
@@ -138,6 +143,7 @@ function crime_commit(int $userid, int $crime): array
         $out = ['result' => 'fail', 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'streak' => 0, 'rank_up' => 0, 'part' => '', 'hurt' => 0];
         $roll = random_int(1, 100);
         if ($roll > $chance) {
+            $out['ran'] = $streak['streak'];
             $db->exec('UPDATE `v4_crime_streak` SET `streak` = 0 WHERE `userid` = ?', [$userid]);
             if (random_int(1, 2) === 2) {
                 $out['result'] = 'jail';
@@ -153,6 +159,9 @@ function crime_commit(int $userid, int $crime): array
             $out = array_merge($out, crime_pay($userid, $c, $extra['pay'], 100, true));
             $out['streak'] = $streak['streak'] + 1;
             $out['rank_up'] = crime_tally($userid, $crime, $done);
+        }
+        if ($out['part'] === '') {
+            $out['said'] = crime_words($c, $out['result'], $row, $out['streak'], (int)$me['location']);
         }
         $out['learned'] = caper_learn($row, $trade, $bar, $out['result'] === 'win' ? 'win' : ($out['part'] !== '' ? 'part' : 'fail'), $out['result'] === 'win' ? MCC_CAPER_FIND['press'] : 0);
         $out['learned']['more'] = wake_saw($userid, $row, $trade, ['end' => $out['result'], 'last' => $row['last'], 'seen' => $out['part'] === 'seen', 'hurt' => $out['part'] === 'hurt', 'drop' => $out['part'] === 'drop'], $c, $bar, $later);
@@ -199,7 +208,7 @@ function crime_tally(int $userid, int $crime, int $done): int
 function crime_jail(int $userid, array $c): int
 {
     global $db;
-    $minutes = (int)$c['crimeJAILTIME'] > 0 ? max(1, bonus_apply((int)$c['crimeJAILTIME'], $userid, 'jail_time')) : 0;
+    $minutes = (int)$c['crimeJAILTIME'] > 0 ? arrest_minutes((int)$c['crimeJAILTIME'], $userid) : 0;
     $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$minutes, $c['crimeJREASON'], $userid]);
     return $minutes;
 }
@@ -210,8 +219,13 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     if ($counts) {
         progress_add($userid, 'crimes');
     }
+    ability_crime($userid, $c, $result, $out);
     if ($out['money'] > 0) {
         progress_add($userid, 'crime_money', $out['money']);
+        $counts ? best_try($userid, 'crime', $out['money']) : null;
+    }
+    if (($out['ran'] ?? 0) > 0) {                // the clean ones in a row that this has put an end to (Bests.php)
+        best_try($userid, 'clean', $out['ran']);
     }
     if ($out['rank_up'] === count(MCC_MASTERY)) {
         wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
@@ -225,6 +239,75 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     }
 }
 
+/** What staff wrote for one end of a crime: one way of putting it, or several with --- on a line of its own between them. */
+function crime_versions(string $text): array
+{
+    $all = array_values(array_filter(array_map(trim(...), preg_split('/^[ \t]*---+[ \t]*\r?$/m', $text)), fn (string $x): bool => $x !== ''));
+    return $all ?: [''];
+}
+
+/** The ready-made city's own words for a crime: [how it starts, works, fails, caught], or null. */
+function crime_ready_made(string $name): ?array
+{
+    static $all = null;
+    if ($all === null) {
+        $all = [];
+        foreach ([require __DIR__ . '/../world/crimes.php', (require __DIR__ . '/../world/more/crimes.php')['crimes']] as $groups) {
+            foreach (array_merge(...array_values($groups)) as $c) {
+                $all[$c[0]] = array_map(trim(...), array_slice($c, 6, 4));
+            }
+        }
+    }
+    return $all[$name] ?? null;
+}
+
+/** The further endings: engine/capers/endings.php. */
+function crime_endings(): array
+{
+    static $all = null;
+    return $all ??= require __DIR__ . '/../capers/endings.php';
+}
+
+/** Every way one end ('win', 'fail' or 'jail') of a crime can be told now. The further endings join in only where both the start and that end are still the ready-made city's words. */
+function crime_tellings(array $c, string $end, int $streak = 0, int $city = 0): array
+{
+    $all = crime_versions((string)$c[MCC_CRIME_ENDS[$end]]);
+    $n = array_search($end, array_keys(MCC_CRIME_ENDS), true);
+    $made = crime_ready_made((string)$c['crimeNAME']);
+    if ($made === null || $all !== [$made[$n + 1]] || trim((string)$c['crimeITEXT']) !== $made[0]) {
+        return $all;
+    }
+    $more = crime_endings();
+    $all = [...$all, ...($more['crimes'][$c['crimeNAME']] ?? $more['any'])[$n]];
+    if ($streak >= MCC_STREAK_MAX) {
+        $all = [...$all, ...$more['when']['run'][$n]];
+    }
+    if ($city > 0 && !($sky = weather_at($city))['off']) {
+        $all = [...$all, ...(in_array($sky['as'] ?? $sky['key'], ['rain', 'storm'], true) ? $more['when']['rain'][$n] : []), ...(weather_dark($city) ? $more['when']['night'][$n] : [])];
+    }
+    return $all;
+}
+
+/**
+ * Choose how it is told, and remember it in the player's row (caper_row(), to be saved by whoever asked): one they have not read lately, or
+ * when they have read them all lately, one of the two they read longest ago. So never the same twice running where there are two.
+ */
+function crime_words(array $c, string $end, array &$row, int $streak = 0, int $city = 0): string
+{
+    $all = [];
+    foreach (crime_tellings($c, $end, $streak, $city) as $x) {
+        $all[substr(hash('crc32b', $x), 0, 6)] = $x;
+    }
+    $read = array_values((array)($row['life']['said'] ?? []));
+    $fresh = array_values(array_diff(array_map(strval(...), array_keys($all)), $read));
+    if (!$fresh) {
+        $fresh = array_slice(array_values(array_filter($read, fn ($k): bool => isset($all[$k]))), 0, count($all) > 2 ? 2 : 1);
+    }
+    $key = $fresh[random_int(0, count($fresh) - 1)];
+    $row['life']['said'] = array_slice([...array_values(array_diff($read, [$key])), $key], -MCC_CRIME_SAID);
+    return $all[$key];
+}
+
 /** 'a regular', 'an old hand'. */
 function crime_rank_a(int $rank): string
 {
@@ -235,7 +318,8 @@ function crime_rank_a(int $rank): string
 function crime_said(array $r, int $level = 0): string
 {
     $c = $r['crime'] ?? null;
-    $more = ($level > 0 ? " <b>You are now level {$level}.</b>" : '') . (isset($r['learned']) ? caper_after($r['learned']) : '');
+    $words = fn (string $end): string => $r['said'] ?? crime_versions((string)$c[MCC_CRIME_ENDS[$end]])[0];
+    $more = (($r['rank_up'] ?? 0) > 0 ? ' ' . (crime_endings()['rank'][$r['rank_up']] ?? '') : '') . ($level > 0 ? " <b>You are now level {$level}.</b>" : '') . (isset($r['learned']) ? caper_after($r['learned']) : '');
     switch ($r['result']) {
         case 'missing':
             return play_outcome('info', 'No such crime', 'Invalid crime. Whoever told you about it was having you on.');
@@ -250,16 +334,16 @@ function crime_said(array $r, int $level = 0): string
         case 'brave':
             return play_outcome('info', 'Not enough brave', 'You do not have enough brave for this one. It comes back every five minutes.');
         case 'win':
-            $text = $c['crimeITEXT'] . ' ' . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . $more;
+            $text = $c['crimeITEXT'] . ' ' . str_replace('{money}', number_format($r['money']), $words('win')) . $more;
             $gains = ['money' => $r['money'], 'crystals' => $r['crystals'], 'exp' => $r['exp'], 'item' => $r['item']];
             return $r['rank_up'] > 0
                 ? play_outcome('jackpot', 'You are now ' . crime_rank_a($r['rank_up']), $text, $gains + ['mastery' => "Rank {$r['rank_up']} of " . count(MCC_MASTERY)])
                 : play_outcome($r['learned']['find'] !== '' ? 'jackpot' : 'win', 'It came off', $text, $gains);
         case 'jail':
-            return play_outcome('lose', 'Caught', $c['crimeITEXT'] . ' ' . $c['crimeJTEXT'] . $more, ['jail' => $r['jail']]);
+            return play_outcome('lose', 'Caught', $c['crimeITEXT'] . ' ' . $words('jail') . $more, ['jail' => $r['jail']]);
         default:
             [$title, $text] = ['drop' => ['You dropped the bag', 'You are three streets away before you feel how light it is.'], 'seen' => ['Somebody saw you', 'You got away with part of it. So did they, with your description.'],
-                'hurt' => ['It cost you some skin', 'There was a fence. You have part of it, and part of the money.']][$r['part']] ?? ['It went wrong', $c['crimeFTEXT']];
+                'hurt' => ['It cost you some skin', 'There was a fence. You have part of it, and part of the money.']][$r['part']] ?? ['It went wrong', $words('fail')];
             return play_outcome('lose', $title, $c['crimeITEXT'] . ' ' . $text . $more, ['money' => $r['money'], 'exp' => $r['exp'], 'hp' => -$r['hurt']]);
     }
 }

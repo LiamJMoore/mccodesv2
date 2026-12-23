@@ -80,7 +80,7 @@ function drafts_board(int $userid, string $which, int $page, int &$pages): array
 function drafts_rules(bool $open = false): string
 {
     $k = fn (string $m, string $w): string => "<li><svg class='v-ic' viewBox='-12 -12 24 24' width='26' height='26' aria-hidden='true'><use href='#vp-{$m}'/></svg><span>{$w}</span></li>";
-    return "<details class='v-rules' id='v-rules'" . ($open ? ' open' : '') . '><summary>How a night goes</summary><p>Get in, open the vault, and get out by any green door before ' . MCC_DRAFT_DAWN . ' turns are up. You move, then everybody else does, then they look. Nothing is luck: the same moves always end the same way, and what you have seen stays on your copy of the plan.</p><ul>'
+    return "<details class='v-rules' id='v-rules'" . ($open ? ' open' : '') . '><summary>How a night goes</summary><p>Get in, open the vault, and get out by any green door before ' . MCC_DRAFT_DAWN . ' turns are up. You move, then everybody else does, then they look. Press a square, or draw a line to it from where you stand, and Go walks you there, stopping if anything happens or somebody would probably see you. Nothing is luck: the same moves always end the same way, and what you have seen stays on your copy of the plan.</p><ul>'
         . $k('guard', '<b>Guards</b> see four squares ahead, and three wide from the second. They walk the same round all night. Not through walls, shut doors or the back of their heads.')
         . $k('cam', '<b>Cameras</b> see five, the same way. Some swing.')
         . $k('E', '<b>Street doors</b> are safe. Nobody sees you while you stand in one.')
@@ -104,18 +104,27 @@ function drafts_form(string $do, string $inner, array $hidden = [], string $clas
 function drafts_night_html(array $n, int $userid): string
 {
     ['run' => $r, 'job' => $d, 'plan' => $plan] = $n;
+    $mine = (int)$d['userid'] === $userid;
+    $back = $mine && $d['state'] === 'draft' ? "vaults.php?edit={$d['id']}" : "vaults.php?job={$d['id']}";
+    return "<div class='v-top'><h3><a href='{$back}' aria-label='Back to the plan'>" . ui_icon('list', 20) . '</a> ' . drafts_name($d) . "</h3><p>Drawn by " . drafts_by($d) . '</p></div>'
+        . drafts_stage_html($r, $plan, 'vaults.php', 'vaults.php?see=play', 'drafts_form', fn (array $v): string => drafts_ending($r, $d, $v, $mine, $userid));
+}
+
+/**
+ * The drawing of a night, what is in your hands and the buttons, for vaults.php and for dare.php. $door: where moves are sent, $back: the page a night
+ * is read from again, $form: (what to do, what is in it, hidden fields, class) as a form, $ending: the words for a night that is over, from its view.
+ */
+function drafts_stage_html(array $r, array $plan, string $door, string $back, callable $form, callable $ending): string
+{
     $v = drafts_see($r, $plan);
     $on = $r['state'] === 'on';
-    $mine = (int)$d['userid'] === $userid;
     $open = array_fill_keys(array_column(array_filter($v['work'], fn (array $w): bool => $plan['map'][$w[0]] === 'l' && $w[1] >= MCC_DRAFT_PICK), 0), true);
     foreach ($v['watch'] as $w) {
         $open += $w['k'] === 'g' ? [$w['at'] => true] : [];
     }
     $svg = draft_svg(draft_floor($plan), ['watch' => $v['watch'], 'me' => [$v['at'], $v['dir']], 'traps' => $v['traps'], 'open' => $open + [$v['at'] => true], 'loot' => $v['loot'], 'pulled' => $v['pulled'],
-        'says' => 'The plan. You are at ' . draft_square($v['at']) . '. ' . implode(' ', array_map(fn (array $w): string => ($w['k'] === 'g' ? 'Guard' : 'Camera') . ' at ' . draft_square($w['at']) . ' looking ' . MCC_DRAFT_SIDES[$w['dir']] . '.', $v['watch']))]);
-    $back = $mine && $d['state'] === 'draft' ? "vaults.php?edit={$d['id']}" : "vaults.php?job={$d['id']}";
-    $out = "<div class='v-top'><h3><a href='{$back}' aria-label='Back to the plan'>" . ui_icon('list', 20) . '</a> ' . drafts_name($d) . "</h3><p>Drawn by " . drafts_by($d) . '</p></div>'
-        . "<div class='v-night' data-part='" . ui_file('js/page/vaults-play.js') . "' data-night='" . e((string)json_encode($v)) . "' data-map='" . e(draft_floor($plan)) . "'><div class='v-stage'>{$svg}</div><div class='v-hand'>"
+        'says' => $v['label']]);
+    $out = "<div class='v-night' data-door='" . e($door) . "' data-back='" . e($back) . "' data-part='" . ui_file('js/page/vaults-play.js') . "' data-night='" . e((string)json_encode($v)) . "' data-map='" . e(draft_floor($plan)) . "'><div class='v-stage'>{$svg}</div><div class='v-hand'>"
         . "<dl class='v-have'><div class='v-turn'><dt>Turn</dt><dd data-h='t'>{$v['t']}</dd></div>"
         . drafts_have('nerve', 'eye', $v['nerve'] ? 'Not seen' : 'Seen once', $v['nerve'] ? 'ok' : 'bad')
         . drafts_have('loot', 'gem', $v['loot'] ? 'You have it' : 'Vault shut', $v['loot'] ? 'ok' : '')
@@ -123,13 +132,14 @@ function drafts_night_html(array $n, int $userid): string
         . "<p class='v-say' role='status' aria-live='polite'>" . e($v['words']) . '</p>';
     if ($on) {
         $b = fn (string $m, string $label, string $d, string $class): string => "<button type='submit' name='m' value='{$m}' class='ghost {$class}' aria-label='{$label}'><svg viewBox='0 0 24 24' width='24' height='24' aria-hidden='true'><path d='{$d}'/></svg></button>";
-        $out .= talk_form('vaults.php', $b('N', 'North', 'M12 5l7 9H5z', 'n') . $b('W', 'West', 'M5 12l9-7v14z', 'w') . $b('.', 'Wait', 'M7 6h3v12H7zM14 6h3v12h-3z', 'o') . $b('E', 'East', 'M19 12l-9 7V5z', 'e') . $b('S', 'South', 'M12 19l-7-9h14z', 's')
+        $out .= $form('move', $b('N', 'North', 'M12 5l7 9H5z', 'n') . $b('W', 'West', 'M5 12l9-7v14z', 'w') . $b('.', 'Wait', 'M7 6h3v12H7zM14 6h3v12h-3z', 'o') . $b('E', 'East', 'M19 12l-9 7V5z', 'e') . $b('S', 'South', 'M12 19l-7-9h14z', 's')
                 . "<button type='button' class='ghost coin' data-coin aria-pressed='false'" . ($v['coin'] ? '' : ' disabled') . "><svg class='v-ic' viewBox='-7 -7 14 14' width='22' height='22' aria-hidden='true'><use href='#vp-coin'/></svg><span>Coin</span></button>"
-                . "<noscript><p>To throw your coin: <button class='ghost' name='m' value='n'>north</button> <button class='ghost' name='m' value='e'>east</button> <button class='ghost' name='m' value='s'>south</button> <button class='ghost' name='m' value='w'>west</button></p></noscript>", ['do' => 'move', 'no' => $r['no'], 'n' => strlen($r['moves'])], 'v-pad')
-            . "<p class='v-keys'>Arrow keys to move, space to wait, C and an arrow for the coin. Or press a square beside you.</p><div class='v-under'><label><input type='checkbox' data-trails checked> Rounds you know</label>"
-            . drafts_form('leave', "<button class='linkish'>Give up</button>", ['no' => $r['no']]) . '</div>';
+                . "<noscript><p>To throw your coin: <button class='ghost' name='m' value='n'>north</button> <button class='ghost' name='m' value='e'>east</button> <button class='ghost' name='m' value='s'>south</button> <button class='ghost' name='m' value='w'>west</button></p></noscript>"
+                . "<button type='button' class='ghost lk' data-look hidden>" . ui_icon('eye', 22) . "<span>Look</span></button><button type='button' class='go' data-go hidden><b></b><span>Go</span></button><button type='button' class='ghost rub' data-rub hidden aria-label='Rub out the route'><svg viewBox='0 0 24 24' width='22' height='22' aria-hidden='true'><path d='M5 7l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z'/></svg></button>", ['no' => $r['no'], 'n' => strlen($r['moves'])], 'v-pad')
+            . "<p class='v-keys'>Arrow keys to move, space to wait, C and an arrow for the coin. Drag from where you stand to draw a route, or press a square further off, and Enter to go. L to look round, F to feel your way over the plan.</p><p class='v-keys v-touch'>Press a square, or drag a line from where you stand, and then Go.</p><div class='v-under'><label><input type='checkbox' data-trails checked> Rounds you know</label>"
+            . $form('leave', "<button class='linkish'>Give up</button>", ['no' => $r['no']]) . "</div><details class='v-report v-ear' id='v-ear'><summary>Look round, in words</summary><div data-ear>" . draft_ear_html($v['ear']) . '</div></details>';
     } else {
-        $out .= drafts_ending($r, $d, $v, $mine, $userid);
+        $out .= $ending($v);
     }
     return $out . '</div></div>' . ($on ? drafts_rules() : '');
 }
@@ -150,7 +160,7 @@ function drafts_ending(array $r, array $d, array $v, bool $mine, int $userid): s
     if ($r['state'] === 'left') {
         return "<div class='v-end'>" . play_outcome('info', 'You walked away', 'What you saw is still on your copy of the plan.') . "<div class='v-go'>{$again}<a class='btn ghost' href='vaults.php'>Back to the board</a></div></div>";
     }
-    $film = $d['state'] === 'out' ? replay_link('draft', (int)$r['no'], 'Make a film') : '';      // it never shows the way through (ReplayDraft.php)
+    $film = $d['state'] !== 'out' ? '' : "<a class='btn ghost' href='vaults.php?job={$id}#v-dare'>Dare a friend</a>" . replay_link('draft', (int)$r['no'], 'Make a film');      // it never shows the way through (ReplayDraft.php)
     if ($r['state'] !== 'out') {
         $tip = $t < 12 ? 'Next time, stand in the door for a while and count their steps.' : ($v['loot'] ? 'You had it in your hands. ' : '') . 'What you saw of their rounds is on your copy of the plan now.';
         return "<div class='v-end'>" . play_outcome('lose', 'Caught at ' . draft_square($v['at']), "After {$t} turns. {$tip}") . "<div class='v-go'>{$again}<a class='btn ghost' href='" . ($mine && $d['state'] === 'draft' ? "vaults.php?edit={$id}'>Back to the table" : "vaults.php?job={$id}'>Leave it") . "</a>{$film}</div></div>";
@@ -200,7 +210,7 @@ function drafts_job_html(array $d, int $userid): string
             $fell[(int)$f['cell']] = (int)$f['n'];
         }
     }
-    $svg = draft_svg(draft_floor($plan), ['watch' => $show['watch'], 'traps' => $show['traps'], 'fell' => $fell, 'says' => 'The plan of the building, as far as you know it']);
+    $svg = draft_svg(draft_floor($plan), ['watch' => $show['watch'], 'traps' => $show['traps'], 'fell' => $fell, 'says' => 'The plan of the building, as far as you know it. ' . draft_ear_plan(draft_floor($plan), $show['watch'], $show['traps'])]);
     $hidden = strlen(preg_replace('/[^tb]/', '', $plan['map'])) - count($show['traps']);
     $out = "<div class='v-job'><div class='v-stage' data-stage='{$id}' data-map='" . e(draft_floor($plan)) . "'>{$svg}<div class='v-film' hidden><button type='button' class='ghost' data-film-play>Play</button><input type='range' min='0' value='0' aria-label='Turn'><output></output></div></div><div class='v-about'><h3>" . drafts_name($d) . "</h3><p class='v-by'>Drawn by " . drafts_by($d)
         . ($d['state'] === 'out' ? ', ' . talk_ago((int)$d['out_at']) : '') . '</p>' . ($d['note'] !== '' ? "<blockquote>" . text_show($d['note']) . '</blockquote>' : '');
@@ -244,6 +254,9 @@ function drafts_job_html(array $d, int $userid): string
         if ($did || $mine) {
             $out .= "<p><button type='button' class='ghost' data-part='" . ui_file('js/page/vaults-play.js') . "' data-watch='{$id}'>Watch the best run</button></p>";
         }
+    }
+    if ($d['state'] === 'out') {
+        $out .= dares_html($d, $userid);
     }
     if (!$mine && (int)$m['counts'] > 0 && $d['state'] === 'out') {
         $out .= drafts_rating($id, (int)$m['stars']);

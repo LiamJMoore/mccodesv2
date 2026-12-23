@@ -36,13 +36,33 @@ echo "</div><div class='boards'><section><h4>This week</h4><p>From nothing every
     . '</section><section><h4>' . ladder_band_name($me['band']) . '</h4><p>The same week, your size. You stay in the band you started it in.</p>' . $board(ladder_week(10, $me['band']), $me['band_place'], $points, 'Empty. One crime would put you first.')
     . "</section><section><h4>Arrived in {$month}</h4><p>Everybody who got off the train the month you did.</p>" . $board(ladder_class((int)$ir['signedup'], 10), $class['place'], fn (array $r): string => '<b>' . number_format((int)$r['level']) . '</b><small>level</small>', 'Only staff arrived that month.') . '</section></div>';
 
-$best = ladder_winners();
-if ($best) {
-    echo "<section class='last'><h4>Last week</h4><ul>";
-    foreach ($best as $band => $r) {
-        echo '<li><span>' . ladder_band_name($band) . "</span> <a href='viewuser.php?u={$r['userid']}'>" . e($r['username']) . '</a> <small>' . number_format((int)$r['points']) . ' points</small></li>';
+// ---- the roll: every week that has been won, and who won it
+$page = in_int('weeks', 1, $_GET);
+$page = max(1, min(500, $page));
+$roll = ladder_roll(9, ($page - 1) * 8);                                   // one more than is shown says whether there are older ones
+$older = count($roll) > 8;
+$roll = array_slice($roll, 0, 8, true);
+if ($roll !== [] || $page > 1) {
+    $most = ladder_most(5);
+    $who = fn (array $r): string => $r['username'] === null ? 'Somebody who has left' : "<a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . '</a>';
+    echo "<section class='roll' id='roll'><h4>The roll</h4><p>Points are rubbed out. Whoever won a week is written down, and nothing takes them off again. The brass one had the best week in town.</p><div class='roll-in'><ol class='weeks'>";
+    foreach ($roll as $week => $bands) {
+        $from = ladder_week_ends((string)$week)[0];
+        echo "<li><time datetime='{$week}'>" . date('j M', $from) . '<small>' . date('Y', $from) . '</small></time><ul>';
+        foreach ($bands as $band => $r) {
+            echo '<li' . ((int)$r['top'] ? " class='top'" : '') . '><span>' . ladder_band_name($band) . '</span><b>' . $who($r) . ((int)$r['userid'] === $userid ? ' (you)' : '') . '</b><small>' . number_format((int)$r['points']) . ((int)$r['top'] ? "<span class='vh'> points, best in town</span>" : "<span class='vh'> points</span>") . '</small></li>';
+        }
+        echo '</ul></li>';
     }
-    echo '</ul></section>';
+    echo ($roll === [] ? '<li class="quiet">Nothing was written down before that.</li>' : '') . '</ol>';
+    if ($most !== []) {
+        echo "<aside><h5>Most weeks won</h5><ol>";
+        foreach ($most as $r) {
+            echo '<li><b>' . number_format((int)$r['weeks']) . '</b> ' . $who($r) . ((int)$r['tops'] > 0 ? '<small>' . number_format((int)$r['tops']) . ' over the whole town</small>' : '') . '</li>';
+        }
+        echo '</ol></aside>';
+    }
+    echo '</div>' . ($older || $page > 1 ? "<p class='turn'>" . ($page > 1 ? "<a class='btn ghost' href='ladders.php?weeks=" . ($page - 1) . "#roll'>Newer weeks</a>" : '') . ($older ? "<a class='btn ghost' href='ladders.php?weeks=" . ($page + 1) . "#roll'>Older weeks</a>" : '') . '</p>' : '') . '</section>';
 }
 
 // ---- catching up
@@ -63,7 +83,7 @@ if ($m['n'] < MCC_CATCH_PLAYERS || $m['level'] < MCC_CATCH_FROM) {
 }
 echo "</section><details id='l-points'><summary>What earns points</summary><ul class='worth'>";
 foreach (MCC_LADDER_POINTS as $stat => $n) {
-    echo '<li><b>' . $n . '</b> ' . e(MCC_PROGRESS[$stat]) . '</li>';
+    echo '<li><b>' . $n . '</b> ' . e(MCC_PROGRESS[$stat]) . (counter_level($stat) > $level ? ' <small>from level ' . counter_level($stat) . '</small>' : '') . '</li>';
 }
-echo '</ul><p class="quiet">For each one. A place is worth nothing but the place.</p></details>';
+echo '</ul><p class="quiet">For each one. A place is worth nothing but the place, and the week, if you win it, your name on the roll.</p></details>';
 $h->endpage();

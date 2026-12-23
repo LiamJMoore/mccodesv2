@@ -104,9 +104,10 @@ function chronicle_gather(?int $now = null): void
             chronicle_find($key, function () use ($db, $f, $now, $mine): ?array {
                 foreach (MCC_ACHIEVEMENTS as $ach => $m) {
                     if ($m['stat'] === $f[3] && $m['target'] === $f[4]) {
-                        $r = $db->row("SELECT `m`.`userid`, `m`.`earned` FROM `v3_achievements` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`ach` = ? AND {$mine} ORDER BY `m`.`earned`, `m`.`userid` LIMIT 1", [$ach]);
-                        if ($r !== null) {
-                            return [(int)$r['userid'], (int)$r['earned']];
+                        // two at the very same second were given for the past, all at once: nobody knows who of them was first
+                        $r = $db->all("SELECT `m`.`userid`, `m`.`earned` FROM `v3_achievements` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`ach` = ? AND {$mine} ORDER BY `m`.`earned`, `m`.`userid` LIMIT 2", [$ach]);
+                        if ($r !== [] && $r[0]['earned'] !== ($r[1]['earned'] ?? 0)) {
+                            return [(int)$r[0]['userid'], (int)$r[0]['earned']];
                         }
                     }
                 }
@@ -275,6 +276,16 @@ function chronicle_gather(?int $now = null): void
             chronicle_add('contest', (int)$c['userid'], ['id' => (int)$c['contest'], 'name' => html_entity_decode((string)$c['name'], ENT_QUOTES, 'ISO-8859-1')], (int)$c['at']);
         }
         return chronicle_cut($list, 'at');
+    });
+
+    chronicle_source('weeks', $now, function (int $since) use ($db, $now): ?int {       // the weekly ladder's best
+        ladder_keep($now);
+        $list = $db->all('SELECT `w`.`week`, `w`.`userid`, `w`.`points`, `w`.`kept`, (SELECT COUNT(*) FROM `v4_ladder_wins` AS `b` WHERE `b`.`userid` = `w`.`userid` AND `b`.`top` = 1 AND `b`.`week` <= `w`.`week`) AS `times`
+            FROM `v4_ladder_wins` AS `w` WHERE `w`.`top` = 1 AND `w`.`kept` > ? ORDER BY `w`.`kept`, `w`.`week` LIMIT ' . MCC_HISTORY_READ, [$since]);
+        foreach ($list as $w) {
+            chronicle_add((int)$w['times'] > 1 ? 'weekagain' : 'week', (int)$w['userid'], ['week' => $w['week'], 'points' => (int)$w['points'], 'times' => (int)$w['times']], ladder_week_ends((string)$w['week'])[1] - 1);
+        }
+        return chronicle_cut($list, 'kept');
     });
 
     chronicle_source('works', $now, function (int $since) use ($db): ?int {

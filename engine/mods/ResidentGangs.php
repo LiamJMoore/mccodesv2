@@ -110,13 +110,19 @@ function resident_gang_feud(int $g, int $id): bool
         return false;
     }
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
-    $on = 0;
+    $on = [];
     if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
-        $on = (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`)
-            AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 1", [MCC_RESIDENT_FEUD_RESPECT, time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL], 0);
+        $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`)
+            AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8", [MCC_RESIDENT_FEUD_RESPECT, time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }
-    $on = $on ?: (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND() LIMIT 1", [$g], 0);
-    return $on > 0 && pact_free($g, $on) && gang_declare($g, $id, $on, 0)['ok'];
+    $on = [...$on, ...array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND() LIMIT 8", [$g]), 'gangID')];
+    $bars = war_bars($g, array_map('intval', $on));
+    foreach ($on as $o) {                                // the first of them it would be fair to start on
+        if (isset($bars[(int)$o]) && $bars[(int)$o]['why'] === null && pact_free($g, (int)$o)) {
+            return gang_declare($g, $id, (int)$o, 0)['ok'];
+        }
+    }
+    return false;
 }
 
 /**

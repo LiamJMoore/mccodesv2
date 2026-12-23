@@ -53,7 +53,7 @@ button.way:disabled{background:var(--card2);opacity:.55}
 .mouth{display:block;width:100%;aspect-ratio:220/118;max-height:170px}
 .way-in{display:grid;gap:7px;padding:12px 14px 14px}
 .way-in>b{font:900 21px/1.05 var(--disp);min-height:22px}
-.sense em{display:block;color:var(--mute);font-style:normal;font-size:12.5px;line-height:1.2}.sense i{color:var(--mute)}
+button.way .sense em{display:block;margin:0;text-align:left;font-family:var(--body);font-weight:400;color:var(--mute);font-style:normal;font-size:12.5px;line-height:1.2}.sense i{color:var(--mute)}
 .cost{margin-top:3px;font-weight:700;color:var(--acc3)}
 .listen{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:14px 0 0}.listen small{color:var(--mute)}
 .bag{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px 28px;margin-top:20px;padding:16px 0 0;border-top:1px solid var(--line)}
@@ -63,6 +63,18 @@ button.way:disabled{background:var(--card2);opacity:.55}
 .guide h5{margin:14px 0 6px;font:900 18px/1 var(--disp)}
 .guide table{width:100%;table-layout:fixed;border-collapse:collapse}.guide td:first-child,.guide th:first-child{width:28%}
 .guide td{font-variant-numeric:tabular-nums}.guide .top{display:table-cell;color:var(--acc3);font-weight:700}
+/* what other people left: bags with a name on them, and chalk */
+.satchel{display:block;flex:none}.satchel .relic-pic{background:none}
+.lost-find{display:flex;gap:16px;align-items:center;margin:12px 0}.lost-find p{margin:0!important}
+.held{display:flex;gap:22px;align-items:center;margin:0 0 18px;padding:18px;border-radius:var(--r);background:#2A2318}
+.page .held h4{margin:0 0 4px;font-size:27px}.held p{margin:0 0 14px}
+.held-do{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.held-do form{margin:0}.held-do button{width:100%;min-height:46px}.held-do small{display:block;margin-top:6px;color:var(--mute);line-height:1.35}
+.chalked{list-style:none;display:flex;flex-wrap:wrap;gap:8px 30px;margin:0 0 14px;padding:12px 16px;border-radius:4px;background:#2B2520;font-size:14px}
+.chalked li{transform:rotate(-1deg)}.chalked li:nth-child(even){transform:rotate(.8deg)}.chalked q{display:block;font:700 21px/1.15 var(--disp);color:#EDE7D8}.chalked small{color:var(--mute)}
+.chalk{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line)}.chalk label{font-weight:600}.chalk select{min-height:44px;max-width:100%}.chalk small{flex-basis:100%;color:var(--mute)}
+.lost{margin-top:26px;padding-top:4px;border-top:1px solid var(--line);scroll-margin-top:70px}.lost>p{max-width:76ch}
+.mine{list-style:none;margin:0;padding:0}.mine li{display:grid;grid-template-columns:52px minmax(130px,1fr) minmax(0,2fr) 140px;gap:6px 16px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.mine p,.mine form{margin:0;max-width:none}.mine small{display:block;color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){.swapped .way{animation:lamp .5s both}.swapped form:nth-child(2) .way{animation-delay:.08s}.swapped form:nth-child(3) .way{animation-delay:.16s}}
 @keyframes lamp{from{opacity:0}}
 @media (max-width:1100px) and (min-width:701px){.ways,.ways.w2{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -79,6 +91,9 @@ button.way:disabled{background:var(--card2);opacity:.55}
   .mouth{aspect-ratio:auto;max-height:none;height:100%;min-height:150px}
   .way-in{padding:11px 13px}
   .sense{display:grid;grid-template-columns:58px minmax(0,1fr)}.sense em{line-height:1.6}
+  .held{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 14px;padding:14px}.held .satchel{width:96px;height:96px}.held>div{display:contents}.page .held h4{align-self:center}.held p,.held-do{grid-column:1/-1}.held-do{grid-template-columns:minmax(0,1fr)}
+  .mine li{grid-template-columns:52px minmax(0,1fr)}.mine .fate,.mine form{grid-column:2}.mine form button{min-height:44px}
+  .chalk select{flex:1;min-width:180px}
   .leave,.go{flex-wrap:wrap}.leave button{width:100%}.leave small{max-width:none}.leave{width:100%}
   .guide th,.guide td{padding:7px 2px!important;font-size:12px!important}.guide td:first-child,.guide th:first-child{width:25%}
 }

@@ -30,7 +30,7 @@ function face_best(array $wars): array
         foreach (gang_war_story($hits[$w['id']] ?? [], $w['ours'])['people'] as $who => $p) {
             $side = $p['ours'] ? 'us' : 'them';
             if ($p['points'] > 0 && count($best[$w['id']][$side]) < MCC_FACE_BEST) {
-                $best[$w['id']][$side][(int)$who] = $p;
+                $best[$w['id']][$side][abs((int)$who)] = $p;
             }
         }
     }

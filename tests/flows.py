@@ -552,9 +552,9 @@ def beat(sess, target):
 
 def fights(srv):
     print("Fights")
-    for t in ("v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events"):
+    for t in ("v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events", "v4_fair"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0")
+    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, signedup = signedup - 40 * 86400")      # nobody can start on somebody new in town: tests/v4/up_fair.py
     sql("UPDATE users SET money = 0, energy = 12, maxenergy = 12, equip_primary = 2, location = 1 WHERE userid = 2")
     sql("UPDATE userstats SET strength = 100000, agility = 100000, guard = 100000 WHERE userid = 2")
     sql("UPDATE users SET money = 10000, location = 1 WHERE userid = 3")
@@ -587,9 +587,9 @@ def fights(srv):
 
 def bounties(srv):
     print("Bounties")
-    for t in ("v3_bounties", "v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events"):
+    for t in ("v3_bounties", "v3_progress", "v3_achievements", "v3_missions", "attacklogs", "events", "v4_fair"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, money = 0, location = 1")
+    sql("UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, hp = 100, maxhp = 100, level = 1, exp = 0, money = 0, location = 1, signedup = signedup - 40 * 86400")
     sql("UPDATE users SET money = 11000 WHERE userid = 4")
     placer = Session(srv.base)
     placer.login("player3", "playerpass3")
@@ -1458,21 +1458,26 @@ def lists(srv):
     a = Session(srv.base)
     a.login("player1", "playerpass1")
     _, _, body = a.get("/friendslist.php")
-    check("members only" in body, "the friends list is still a member feature")
-    sql("UPDATE users SET donatordays = 10 WHERE userid = 2")
-    out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "add", "who": "3", "comment": "<i>pal</i>"}, token_path="/friendslist.php")
-    check(sum("<b>Added.</b>" in x for x in out) == 1 and one("SELECT COUNT(*) FROM friendslist") == "1" and one("SELECT friend_count FROM users WHERE userid = 3") == "1", "six logins adding the same friend at once: listed once, counted once")
-    _, _, body = a.get("/friendslist.php?action=add&ID=4")
-    check("value='4'" in body and "<i>pal" not in body and "pal" in body, "the profile's Add Friends link still fills in the form; comments are plain text")
-    entry = one("SELECT fl_ID FROM friendslist")
-    # the old page removed an entry from a plain link, which any web page could trigger; now it must be a form with a token
-    a.get(f"/friendslist.php?action=remove&f={entry}")
-    check(one("SELECT COUNT(*) FROM friendslist") == "1", "a link cannot remove a friend")
+    check("members only" not in body and "members only" not in a.get("/blacklist.php")[2], "friends and the black list are for everybody")
     b = Session(srv.base)
     b.login("player2", "playerpass2")
+    # a friend has to say yes (tests/v4/up_friends.py is about that)
+    out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "add", "who": "3"}, token_path="/friendslist.php")
+    check(sum("<h4>Asked</h4>" in x for x in out) == 1 and one("SELECT COUNT(*) FROM v4_friend_asks") == "1" and one("SELECT COUNT(*) FROM friendslist") == "0", "six logins asking the same friend at once: asked once, and nobody is listed yet")
+    out = many(srv, "player2", "playerpass2", 6, "/friendslist.php", {"do": "yes", "who": "2"}, token_path="/friendslist.php")
+    check(one("SELECT COUNT(*) FROM friendslist") == "2" and one("SELECT friend_count FROM users WHERE userid = 3") == "1", "six logins saying yes at once: listed once on each side, counted once")
+    sql("UPDATE users SET donatordays = 10 WHERE userid = 2")
+    dress = one("SELECT fl_ID FROM friendslist WHERE fl_ADDER = 2")
+    a.form("/friendslist.php", {"do": "dress", "entry": dress, "comment": "<i>pal</i>"})
+    _, _, body = a.get("/friendslist.php?action=add&ID=4")
+    check("value='4'" in body and "<i>pal" not in body and "pal" in body, "the profile's Add Friends link still fills in the form; comments are plain text")
+    entry = dress
+    # the old page removed an entry from a plain link, which any web page could trigger; now it must be a form with a token
+    a.get(f"/friendslist.php?action=remove&f={entry}")
+    check(one("SELECT COUNT(*) FROM friendslist") == "2", "a link cannot remove a friend")
     sql("UPDATE users SET donatordays = 10 WHERE userid = 3")
     b.form("/friendslist.php", {"do": "remove", "entry": entry})
-    check(one("SELECT COUNT(*) FROM friendslist") == "1", "another player cannot remove it")
+    check(one("SELECT COUNT(*) FROM friendslist") == "2", "another player cannot remove it by the number of the entry")
     out = many(srv, "player1", "playerpass1", 6, "/friendslist.php", {"do": "remove", "entry": entry}, token_path="/friendslist.php")
     check(one("SELECT COUNT(*) FROM friendslist") == "0" and one("SELECT friend_count FROM users WHERE userid = 3") == "0", "six logins removing at once: the count comes down once", one("SELECT friend_count FROM users WHERE userid = 3"))
     a.form("/blacklist.php", {"do": "add", "who": "3"})

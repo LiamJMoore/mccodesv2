@@ -432,7 +432,7 @@ function kin_changes(array $ir, int $since): array
     }
     $don = hall_state()[(int)$ir['location']] ?? null;
     if ($don !== null) {
-        $out[] = ['hall', ($don['don'] > 0 ? "<a href='viewuser.php?u={$don['don']}'>" . e($don['don_name']) . '</a> runs ' : 'Nobody runs ') . e($don['name']) . ($don['don'] > 0 ? '' : ' at the moment') . '.'];
+        $out[] = ['hall', ($don['don'] > 0 ? "<a href='viewuser.php?u={$don['don']}'>" . e($don['don_name']) . '</a> runs ' : ($don['runs'] !== '' ? e($don['runs']) . ' runs ' : 'Nobody runs ')) . e($don['name']) . ($don['runs'] !== '' ? '' : ' at the moment') . '.'];
     }
     $next = year_ahead(1)[0] ?? null;
     if ($next !== null) {
@@ -460,12 +460,12 @@ function kin_home(array $ir): string
     $r = $db->row('SELECT (SELECT GROUP_CONCAT(`prompt`) FROM `v4_prompts` WHERE `userid` = ?) AS `put`, `a`.`left_at`, `a`.`back_at`, `a`.`closed`,
                           EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = ?) AS `mentor`,
                           (SELECT MAX(`year`) FROM `v4_keepsakes` WHERE `userid` = ? AND `kind` = \'anniversary\') AS `watch`,
-                          (SELECT GROUP_CONCAT(CONCAT_WS(\':\', `event`, `a`, `b`, `taken`)) FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($open), '?')) . ')) AS `year`
+                          (SELECT GROUP_CONCAT(CONCAT_WS(\':\', `event`, `a`, `b`, `taken`, `acts`, `acted`)) FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($open), '?')) . ')) AS `year`
                    FROM (SELECT 1) AS `one` LEFT JOIN `v4_away` AS `a` ON `a`.`userid` = ?', [$id, $id, $id, $id, ...$open, $id]);
     $put = explode(',', (string)$r['put']);
     if ($r['back_at'] !== null && (int)$r['closed'] === 0 && (int)$r['back_at'] > time() - MCC_KIN_BACK_SHOWN && !in_array('away-off', $put, true)) {
         return "<section class='kin-card'>" . ui_icon('home', 30) . '<div><h4>Good to see you</h4><p>You were away ' . kin_span((int)$r['back_at'] - (int)$r['left_at'])
-            . ". Everything is where you left it.</p><p class='kin-do'><a class='btn ghost' href='back.php'>What changed</a>" . '</p></div>' . prompt_close('back', 'Close') . '</section>';
+            . ". What needs you, what it cost you and what is still yours are all on one page.</p><p class='kin-do'><a class='btn ghost' href='back.php'>How you stand</a>" . '</p></div>' . prompt_close('back', 'Close') . '</section>';
     }
     if (kin_is_new($ir) && in_array('welcome', $put, true) && !in_array('welcome-off', $put, true) && ((int)$ir['gang'] === 0 || !(int)$r['mentor'])) {
         return "<section class='kin-card'>" . ui_icon('users', 30) . '<div><h4>It is easier with company</h4><p>' . ((int)$ir['gang'] === 0 ? 'A few gangs have room' : 'You have a gang') . ((int)$r['mentor'] ? '.' : ', and there are old hands who said they would answer questions.')
@@ -476,8 +476,8 @@ function kin_home(array $ir): string
     }
     $rows = [];
     foreach (array_filter(explode(',', (string)$r['year'])) as $line) {
-        [$event, $a, $b, $taken] = explode(':', $line);
-        $rows[$event] = ['a' => $a, 'b' => $b, 'taken' => $taken];
+        [$event, $a, $b, $taken, $acts, $acted] = explode(':', $line);
+        $rows[$event] = ['a' => $a, 'b' => $b, 'taken' => $taken, 'acts' => $acts, 'acted' => $acted];
     }
     return year_home($ir, $rows, (int)$r['watch']);
 }

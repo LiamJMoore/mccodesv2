@@ -1,15 +1,17 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: the year. What is on, what is coming, the day you came to town, and what you have kept.
+ * LMCodes: the year. What is on and what there is to do at it (engine/mods/YearActs.php), what is coming, the day you came to town, and what you have kept.
  */
 global $h, $ir, $userid;
 require_once('globals.php');
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['collect', 'mine'], '', $_POST);
+    $do = in_choice('do', ['collect', 'mine', 'act'], '', $_POST);
     if ($do === '' || !link_token_ok()) {
         $said = play_expired();
+    } elseif ($do === 'act') {
+        $said = year_act($ir, $_POST);
     } elseif ($do === 'collect') {
         $r = year_collect($userid, (int)$ir['level']);
         $said = $r === null ? play_outcome('info', 'Nothing to collect', 'Either it is not done yet, or you already have it.')
@@ -22,6 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $now = time();
 $e = year_mine($userid, $now);
+$here = year_now($now);                        // the one that is on, which is not the one above when something older is waiting to be collected
+$board = $here === null ? '' : year_board($here, $ir, $now);
 $ahead = year_ahead(count(MCC_YEAR), $now);
 $coming = array_values(array_filter($ahead, fn (array $x): bool => !$x['on']));
 $dates = function (array $x): string {
@@ -34,15 +38,25 @@ $away = fn (int $at): string => ($d = (int)ceil(($at - $now) / 86400)) <= 1 ? 't
 echo "<h3>The year</h3>{$said}";
 if ($e !== null) {
     [$ga, $gb] = array_keys($e['goals']);
-    echo "<section class='now'><div class='now-sky'>" . year_sky($e['sky']) . "<h4>{$e['name']}</h4><p>{$dates($e)}</p></div><div class='now-in'><div><p class='tale'>{$e['text']}</p><p class='rule'>" . ($e['on'] ? $e['rule'] . ' while it lasts.' : 'It is over for this year.') . "</p><h5>To earn the keepsake</h5><p>Do all of one, or some of each. It adds up.</p><ul class='goals'>";
+    echo "<section class='now'><div class='now-sky'>" . year_sky($e['sky']) . "<h4>{$e['name']}</h4><p>{$dates($e)}</p></div><div class='now-in'><div><p class='tale'>{$e['text']}</p><p class='rule'>" . ($e['on'] ? $e['rule'] . ' while it lasts.' : 'It is over for this year.') . "</p><h5>To earn the keepsake</h5><p>" . ($board !== '' && $e['on'] ? "Do all of one, or some of each. A day of taking part is " . year_act_share((int)$e['days']) . '% of it by itself.' : 'Do all of one, or some of each. It adds up.') . "</p><ul class='goals'>";
     foreach ([[$ga, $e['a']], [$gb, $e['b']]] as [$stat, $have]) {
         $want = $e['goals'][$stat];
         [$words, $page] = MCC_YEAR_WORK[$stat];
         echo "<li><a href='{$page}'>" . ucfirst($words) . '</a> <b>' . number_format($have) . ' of ' . number_format($want) . "</b><i class='bar'><i style='--v:" . (int)min(100, $have / $want * 100) . "%'></i></i></li>";
     }
+    if ($e['acts'] > 0 || $e['on']) {
+        echo "<li><a href='#today'>Days you took part</a> <b>" . min($e['acts'], (int)$e['days']) . " of {$e['days']}</b><i class='bar'><i style='--v:" . (int)min(100, $e['acts'] / $e['days'] * 100) . "%'></i></i></li>";
+    }
     echo "</ul></div><div class='prize'>" . keepsake_svg($e['key'], 132) . "<h5>{$e['keep']}</h5><p>" . gang_sum($money, $crystals) . '</p>'
         . ($e['taken'] ? '<p class="have">' . ui_icon('check', 18) . ' On your shelf</p>' : ($e['due'] ? talk_form('year.php', '<button class="big">Collect</button>', ['do' => 'collect']) : "<p class='share'><b>{$e['share']}%</b> of the way</p>"))
         . '<small>' . ($e['taken'] ? 'It comes back every year.' : 'You can collect until ' . date('j F', $e['to'] + MCC_YEAR_LATE - 1) . '. If you miss it, it comes back every year.') . '</small></div></div></section>';
+}
+
+echo $board;
+foreach (year_open($now) as $id => $x) {
+    if ($id !== ($here['id'] ?? '')) {
+        echo year_past($x, $userid, $now);
+    }
 }
 
 // ---- a day of your own

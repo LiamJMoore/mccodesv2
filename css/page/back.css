@@ -1,4 +1,5 @@
 @charset "ISO-8859-1";
+@import url("parts-money.css");
 /* Three things to do on the left, large; the news beside them, small. */
 .back{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 48px;margin-top:22px}
 .back h4{margin:0 0 10px}
@@ -13,4 +14,19 @@
 .changed{list-style:none;margin:0;padding:0}
 .changed li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;padding:9px 0;overflow-wrap:anywhere}
 .changed .ic{margin-top:2px;color:var(--mute)}
-@media (max-width:800px){.back{grid-template-columns:1fr;gap:28px}}
+.needs{margin:20px -26px 0;padding:20px 26px 8px;border-block:1px solid var(--line);background:#1F1A10}
+.needs h4,.stands h4,.doors h4{margin:0 0 8px}
+.needs ul,.doors ul{list-style:none;margin:0;padding:0}
+.needs li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 0;border-top:1px solid #3A2F12}
+.needs .ic{color:var(--acc)}
+.needs b{font-size:18px}.needs p{margin:2px 0 0;color:#CFC8B8;line-height:1.45}
+.needs .btn{min-height:44px;min-width:150px}
+.stands{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 48px;margin-top:26px}
+.stands .slip a{color:var(--ink)}
+.doors{margin-top:26px}
+.doors li{border-top:1px solid var(--line)}
+.doors a{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;align-items:center;min-height:44px;padding:10px 6px;color:var(--ink)!important}
+.doors a:hover{background:var(--card2)}.doors .ic{color:var(--acc)}
+.doors b{display:block;font-size:17px}.doors small{color:var(--mute);font-size:14px}
+@media (max-width:800px){.back,.stands{grid-template-columns:1fr;gap:28px}}
+@media (max-width:760px){.needs{margin-inline:-14px;padding-inline:14px}.needs li{grid-template-columns:26px minmax(0,1fr)}.needs .btn{grid-column:1/-1;margin-top:6px}}

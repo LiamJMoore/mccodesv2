@@ -57,7 +57,7 @@ const MCC_TABLE_EVERY = 150;
 const MCC_TABLE_NIGHT = ['fee' => 1000, 'pay' => [65, 35], 'wait' => 45];          // the Nightly: dollars in, percent of the pot by place, seconds the door is held
 const MCC_TABLE_WEEK = ['fee' => 2000, 'tries' => 2, 'pay' => [50, 25, 15, 10], 'day' => 'sunday', 'hour' => 20, 'shut' => 19];      // heats all week, the final on Sunday
 const MCC_TABLE_HOUSE = 5;                 // percent the house keeps of a tournament's money
-const MCC_TABLE_CUPS = ['night' => 'The Nightly', 'heat' => 'A Sunday heat', 'final' => 'The Sunday Final'];
+const MCC_TABLE_CUPS = ['night' => 'The Nightly', 'heat' => 'A Sunday heat', 'final' => 'The Sunday Final', 'call' => 'A called game'];
 
 const MCC_TABLE_TITLES = [0 => 'New face', 25 => 'Known at the door', 100 => 'Regular', 300 => 'Player', 800 => 'Shark', 2000 => 'Name on the wall'];
 const MCC_TABLE_REP_DAY = 12;              // the most a day's hands add to your name; tournaments are on top
@@ -138,7 +138,7 @@ function tables_person(int $userid): array
 {
     global $db;
     return $db->row('SELECT * FROM `v4_table_people` WHERE `userid` = ?', [$userid])
-        ?? ['userid' => $userid, 'rep' => 0, 'rep_day' => null, 'rep_today' => 0, 'hands' => 0, 'entered' => 0, 'faced' => 0, 'gave' => 0, 'pots' => 0, 'biggest' => 0, 'walked' => 0, 'nights' => 0, 'cups' => 0, 'up_at' => 0, 'up_net' => 0, 'up_got' => 0, 'up_why' => ''];
+        ?? ['userid' => $userid, 'rep' => 0, 'rep_day' => null, 'rep_today' => 0, 'hands' => 0, 'entered' => 0, 'faced' => 0, 'gave' => 0, 'pots' => 0, 'biggest' => 0, 'walked' => 0, 'nights' => 0, 'cups' => 0, 'called' => 0, 'up_at' => 0, 'up_net' => 0, 'up_got' => 0, 'up_why' => ''];
 }
 
 function tables_rep_title(int $rep): string
@@ -787,6 +787,7 @@ function tables_sweep(): void
         tables_tick((int)$r['id']);
     }
     tables_cup_tick();
+    tables_call_tick();
     tables_markers_due();
     crosstown_sweep();
     if (random_int(1, 700) === 1) {
@@ -803,6 +804,7 @@ function tables_clean(): void
     $db->exec('DELETE FROM `v4_table_hands` WHERE `at` < ?', [$old]);
     $db->exec('DELETE FROM `v4_table_flow` WHERE `day` < ?', [date('Y-m-d', $old)]);
     $db->exec("DELETE FROM `v4_tables` WHERE `status` = 'closed' AND `made` < ?", [time() - 3 * 86400]);
+    $db->exec('DELETE FROM `v4_backroom_duels` WHERE `regular` > 0 AND `until` < ?', [time() - 90 * 86400]);
 }
 
 // ---- between hands ---------------------------------------------------------------------------------------------------
@@ -1029,6 +1031,9 @@ function tables_settle(array &$t): void
         $t['x']['tilt'][$n] = max(0, min(100, ($t['x']['tilt'][$n] ?? 0) + $by));
     }
     tables_famous($t, $pot, $winner);
+    if ($cash || $t['room'] === 'call') {
+        tables_keep_hand($t, $people, $net, $pot);
+    }
     if (!$cash) {
         return;
     }
@@ -1100,15 +1105,24 @@ function tables_settle(array &$t): void
     if (isset($people[$winner]) && !$seats[$winner]['gone'] && isset($regs[$loser]) && $s['seats'][$loser]['chips'] === 0 && $seats[$loser]['id'] < MCC_REG_EXTRA && regular_chance(50)) {
         tables_marker_ask($t, $seats[$winner]['id'], $seats[$loser]['id'], $loser);
     }
-    if (count($people) > 1) {
-        $cards = [];
-        foreach ($t['x']['hole'] as $n => $c) {
-            $cards[] = [$seats[$n]['name'], $seats[$n]['k'] === 'u' ? $seats[$n]['id'] : 0, $c, $seats[$n]['from'], $net[$n] ?? 0];
-        }
-        $hand = $db->insert('v4_table_hands', ['table_id' => $t['id'], 'room' => $t['room'], 'at' => time(), 'pot' => $pot, 'data' => tables_pack(['board' => $s['board'], 'who' => $cards, 'log' => array_map(fn (array $e): array => [$e[0], $seats[$e[1]]['name'], $e[2], $e[3]], $s['log'])])]);
-        foreach ($people as $p) {
-            $db->insert('v4_table_hand_of', ['userid' => $p['id'], 'hand' => $hand]);
-        }
+}
+
+/** Every card of a hand with two or more players in it, for staff: cash tables and called games. $people is chair => who. */
+function tables_keep_hand(array $t, array $people, array $net, int $pot): void
+{
+    global $db;
+    if (count($people) < 2) {
+        return;
+    }
+    $s = $t['s'];
+    $seats = $s['seats'];
+    $cards = [];
+    foreach ($t['x']['hole'] as $n => $c) {
+        $cards[] = [$seats[$n]['name'], $seats[$n]['k'] === 'u' ? $seats[$n]['id'] : 0, $c, $seats[$n]['from'], $net[$n] ?? 0];
+    }
+    $hand = $db->insert('v4_table_hands', ['table_id' => $t['id'], 'room' => $t['room'], 'at' => time(), 'pot' => $pot, 'data' => tables_pack(['board' => $s['board'], 'who' => $cards, 'log' => array_map(fn (array $e): array => [$e[0], $seats[$e[1]]['name'], $e[2], $e[3]], $s['log'])])]);
+    foreach ($people as $p) {
+        $db->insert('v4_table_hand_of', ['userid' => $p['id'], 'hand' => $hand]);
     }
 }
 

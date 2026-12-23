@@ -40,7 +40,16 @@
 .fares{list-style:none;margin:0;padding:0;columns:3 230px;column-gap:32px}
 .fares li{display:grid;grid-template-columns:38px 1fr;align-items:baseline;padding:6px 0;break-inside:avoid;color:var(--mute)}
 .fares b{font:900 20px/1 var(--disp);color:var(--ink)}
+.fares small{color:var(--mute)}.later b{color:var(--mute)}
+.lost{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 20px;align-items:center;margin:0 0 22px;padding:16px 20px;border:2px solid #C9A24B;border-radius:6px;background:#211C12}
+.page .lost h4{margin:0 0 2px}.lost p{margin:0;max-width:64ch;color:#D8CDB2}.lost time{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badges{margin:0 0 28px}.page .badges h4{margin:0 0 2px}.badges p{margin:0;max-width:70ch;color:var(--mute)}
+.badges ul{list-style:none;display:flex;flex-wrap:wrap;gap:16px 10px;margin:16px 0 0;padding:14px 0 0;border-top:7px solid #343B3F}
+.badges li{display:grid;justify-items:center;align-content:start;width:112px;text-align:center}
+.badges b{margin-top:6px;font-size:14.5px;line-height:1.2}.page .badges small{color:var(--mute);font-size:13px}
 @media (max-width:760px){
+  .lost{grid-template-columns:auto minmax(0,1fr);padding:14px}.lost form{grid-column:1/-1}.lost form button{width:100%}
+  .badges ul{gap:16px 4px}.badges li{width:calc(33.3% - 4px)}
   .line{--rail:5px;--halt:28px;--edge:13px;margin:0 -14px;padding:12px calc(4px + var(--edge))}
   .line li{grid-template-rows:44px var(--halt) 44px}
   .line li::after,.line .turn::after{top:calc(6px + 44px + var(--halt)/2 - var(--rail)/2)}

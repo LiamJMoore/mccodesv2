@@ -27,9 +27,10 @@
         var m = svg.getScreenCTM(), x = Math.floor((e.clientX - m.e) / m.a / 20), y = Math.floor((e.clientY - m.f) / m.d / 20);
         return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x;
     }
+    /** Ask the server: vaults.php, or whatever door the night on the screen names (dare.php). */
     function post(fields) {
-        var at = window.MCC.place;
-        return fetch('vaults.php', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+        var at = window.MCC.place, night = $('[data-door]');
+        return fetch(night ? night.getAttribute('data-door') : 'vaults.php', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
             body: Object.keys(fields).concat('js').map(function (k) { return k + '=' + (k === 'js' ? 1 : window.MCC.enc(fields[k])); }).join('&') })
             .then(function (r) { if (!r.ok || !/json/.test(r.headers.get('Content-Type') || '')) { throw new Error('answer'); } return r.json(); })
             .then(function (d) { if (at !== window.MCC.place) { throw new Error('gone'); } return d; });
@@ -57,7 +58,7 @@
         start: function (name) { var ok = !had[name] && this.place === window.MCC.place; had[name] = 1; return ok; }
     };
     function parts() {
-        document.querySelectorAll('.page [data-part]').forEach(function (n) {
+        document.querySelectorAll('main [data-part]').forEach(function (n) {
             var src = n.getAttribute('data-part'), s;
             if (asked[src]) { return; }
             asked[src] = 1;
@@ -70,10 +71,21 @@
     document.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('[data-sure]') : null;
         if (b && !window.confirm(b.getAttribute('data-sure'))) { e.preventDefault(); }
+        b = e.target.closest ? e.target.closest('[data-give]') : null;
+        if (b) { give(b); }
     });
+    // the link of a dare: to the device's own share sheet, or copied. It goes nowhere else
+    var canCopy = !!(navigator.clipboard && window.isSecureContext) || !!document.execCommand;
+    function give(b) {
+        var i = $('#v-link'), said = function () { b.textContent = 'Copied'; };
+        if (b.getAttribute('data-give') === 'share') { navigator.share({ text: b.getAttribute('data-text'), url: i.value }).catch(function () { /* they thought better of it */ }); return; }
+        i.focus(); i.select();
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(i.value).then(said, function () { if (document.execCommand('copy')) { said(); } }); } else if (document.execCommand('copy')) { said(); }
+    }
+    function gives() { document.querySelectorAll('[data-give]').forEach(function (b) { b.hidden = b.getAttribute('data-give') === 'share' ? !navigator.share : !canCopy; }); }
     document.addEventListener('mcc:swap', function (e) {
         if (!e.detail.nav && /vaults\.php/.test(e.detail.url || '')) { history.replaceState(null, '', e.detail.url); }
-        parts();
+        parts(); gives();
     });
-    parts();
+    parts(); gives();
 })();

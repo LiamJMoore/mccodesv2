@@ -186,6 +186,7 @@ function deed_sell(int $userid, int $id): ?string
         if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = ? AND `state` = 'on'", [$userid, $d['id']]) !== null) {
             return 'The bank has the deed until the mortgage is paid.';
         }
+        lodger_out($d, 'sold');
         $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
         wallet_give($userid, 'money', deed_houses()[$d['will']]['price'] ?? 0);
         return null;
@@ -204,6 +205,7 @@ function deed_move(int $userid, int $id): ?string
         if ($ties['tenant'] || $ties['guest']) {
             return $ties['tenant'] ? 'You have a lease. Give notice on it first.' : 'You are living at your spouse&rsquo;s. Move out first.';
         }
+        lodger_out($d, 'home');
         $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
         $db->exec('UPDATE `v4_mortgages` SET `deed` = CASE `deed` WHEN 0 THEN ? ELSE 0 END WHERE `userid` = ? AND `deed` IN (0, ?)', [$d['id'], $userid, $d['id']]);
         $from > 100 ? $db->exec('UPDATE `v4_deeds` SET `will` = ?, `listed` = 0, `rent` = 0, `earned` = 0, `at` = ? WHERE `id` = ?', [$from, time(), $d['id']]) : $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
@@ -223,6 +225,7 @@ function deed_list(int $userid, int $id, int $rent, int $days): ?string
         }
         if ($rent === 0) {
             $db->exec('UPDATE `v4_deeds` SET `listed` = 0 WHERE `id` = ?', [$d['id']]);
+            lodger_board($d['id'], false);
             return null;
         }
         [$low, , $high] = deed_rents(deed_houses()[$d['will']]['price'] ?? 0);
@@ -233,6 +236,7 @@ function deed_list(int $userid, int $id, int $rent, int $days): ?string
             return 'The board will not take that. For a house like this it is ' . money_formatter($low) . ' to ' . money_formatter($high) . ' a day.';
         }
         $db->exec('UPDATE `v4_deeds` SET `listed` = 1, `rent` = ?, `days` = ? WHERE `id` = ?', [$rent, $days, $d['id']]);
+        lodger_board($d['id'], true);
         return null;
     });
 }
@@ -297,6 +301,7 @@ function deed_rent(int $userid, int $id, int $will, int $rent, int $days, bool $
         $db->exec('UPDATE `v4_deeds` SET `tenant` = ?, `own_will` = ?, `held` = ?, `began` = ?, `paid` = ?, `ends` = ?, `late` = 0, `told` = 0 WHERE `id` = ?',
             [$userid, (int)$me['maxwill'], $sum - $rent, $now, $now + 86400, $now + $days * 86400, $d['id']]);
         $db->exec('UPDATE `users` SET `maxwill` = ? WHERE `userid` = ?', [$d['will'], $userid]);
+        lodger_out($d, 'player', $now);                                     // a resident makes room for a player
         deed_pay_owner($d, $rent);
         if ($d['owner'] > 0) {
             event_add($d['owner'], "<a href='viewuser.php?u={$userid}'>" . e((string)$me['username']) . '</a> has taken the ' . e(deed_name($d['will'])) . " for {$days} days, at " . money_formatter($rent) . " a day. <a href='deeds.php'>Your deeds</a>");

@@ -105,12 +105,12 @@ function wanted_energy(int $maxenergy): int
     return max(1, (int)ceil($maxenergy * MCC_WANTED_ENERGY));
 }
 
-/** The target being hunted, or the last one if nobody is. Null on a game that has never had one. */
-function wanted_current(): ?array
+/** The target being hunted, or the last one if nobody is. Null on a game that has never had one. For a player, `today` and `day` of their wanted_mine() as well. */
+function wanted_current(int $userid = 0): ?array
 {
     global $db;
-    return $db->row('SELECT `w`.*, `c`.`cityname`, `u`.`username` AS `last_name` FROM `v4_wanted` AS `w` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `w`.`city`
-                     LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`last_hit` ORDER BY `w`.`id` DESC LIMIT 1');
+    return $db->row('SELECT `w`.*, `c`.`cityname`, `u`.`username` AS `last_name`' . ($userid > 0 ? ', `h`.`today`, `h`.`day`' : '') . ' FROM `v4_wanted` AS `w` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `w`.`city`
+                     LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`last_hit`' . ($userid > 0 ? " LEFT JOIN `v4_wanted_hits` AS `h` ON `h`.`boss` = `w`.`id` AND `h`.`userid` = {$userid}" : '') . ' ORDER BY `w`.`id` DESC LIMIT 1');
 }
 
 /** What this player has done to a target. Hits from an earlier day do not count towards today's. */
@@ -388,7 +388,7 @@ function wanted_bar(array $boss): string
 function wanted_home(): string
 {
     global $userid;
-    $boss = wanted_current();
+    $boss = wanted_current((int)$userid);
     if ($boss === null) {
         return '';
     }
@@ -399,7 +399,7 @@ function wanted_home(): string
     $now = time();
     $text = '';
     if ($boss['status'] === 'open' && (int)$boss['ends'] > $now) {
-        $left = MCC_WANTED_HITS_A_DAY - (int)wanted_mine((int)$boss['id'], (int)$userid)['today'];
+        $left = MCC_WANTED_HITS_A_DAY - ($boss['day'] === date('Y-m-d') ? (int)$boss['today'] : 0);
         $text = wanted_bar($boss) . "<p class='mw-go'><a class='btn' href='wanted.php'>" . ($left > 0 ? 'Take a swing' : 'See the board') . '</a> <small>' . ($left > 0 ? "{$left} hit" . ($left === 1 ? '' : 's') . ' left today' : 'No hits left today') . '</small></p>';
         $head = 'Seen in ' . e((string)$boss['cityname']);
     } else {

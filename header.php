@@ -109,7 +109,7 @@ EOF;
 <a class="brand" href="index.php"><span class="brand-mark">{$mark}</span><span class="brand-name">{$set['game_name']}</span></a>
 <section class="player">
   <div class="player-top">
-    <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
+    <a class="avatar" href="viewuser.php?u={$ir['userid']}" aria-label="Your profile">{$face}</a>
     <div class="who"><b>$gn{$u}</b> $d<small><span class="who-id">ID #{$ir['userid']} &middot; </span>Level <span data-live="level">{$ir['level']}</span></small></div>
     {$bell}
   </div>
@@ -119,11 +119,11 @@ EOF;
     {$heat}
   </div>
   <div class="meters">
-    <div class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></div>
-    <div class="meter m-will" data-live-bar="will"><span>Will</span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></div>
-    <div class="meter m-brave" data-live-bar="brave"><span>Brave</span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></div>
-    <div class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></div>
-    <div class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></div>
+    <a href="bars.php?b=energy" class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></a>
+    <a href="bars.php?b=will" class="meter m-will" data-live-bar="will"><span>Will</span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></a>
+    <a href="bars.php?b=brave" class="meter m-brave" data-live-bar="brave"><span>Brave</span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></a>
+    <a href="bars.php?b=exp" class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></a>
+    <a href="bars.php?b=hp" class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></a>
   </div>
 </section>
 <input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
@@ -153,19 +153,13 @@ OUT;
         $bgcolor = 'FFFFFF';
         // on a phone the places this player goes most sit in a bar along the bottom (engine/mods/Swift.php)
         print '</nav></aside>' . swift_tabbar();
-        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . '<div class="notices">';
+        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . guide_button() . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }
-        if ($ir['hospital']) {
-            echo "<div class='notice n-hosp'><b>In hospital</b> for {$ir['hospital']} minutes.</div>";
-        }
-        if ($ir['jail']) {
-            echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
-        }
-        echo guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
+        echo held_notices($ir) . guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo patron_notice();
-        echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash();
+        echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash() . press_card();
     }
 
     /**
@@ -193,6 +187,7 @@ OUT;
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             player_refresh();          // the menu was drawn before the page acted: bring its figures up to date
         }
+        moment_page();                 // a medal, an honour, a best: said with the result that won it (engine/mods/Moments.php)
         $js = swift_pack(ui_js(), 'js');
         push_maybe();
         $clock   = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);           // timed work this load happened to do for everybody

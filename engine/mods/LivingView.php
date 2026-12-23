@@ -112,7 +112,7 @@ function living_caller(array $c, array $ir, array $me): string
     $who = folk_who((int)$ir['userid'], (int)$ir['level'], (int)$ir['gang'], $me);
     $has = folk_has($ir);
     $token = living_token();
-    $out = "<section class='lv-caller' id='caller'><header>" . living_portrait((int)$c['face'], 88) . "<div><h4>" . e($scene[2]) . '</h4><small>' . e($c['person']) . ((int)$c['came_from'] > 0 ? ', again' : '') . '. They will wait ' . living_days_left((int)$c['due'] + MCC_FOLK_WAITS * 86400 - time()) . ".</small></div></header><p class='says'>" . folk_say($scene[3], $c) . "</p><ol>";
+    $out = "<section class='lv-caller' id='caller'><header>" . guest_face($c, 88) . "<div><h4>" . e($scene[2]) . '</h4><small>' . e($c['person']) . ((int)$c['came_from'] > 0 ? ', again' : '') . '. They will wait ' . living_days_left(guest_until($c) - time()) . '.</small>' . (($role = guest_role($c)) !== '' ? "<span class='lv-role'>{$role}</span>" : '') . "</div></header><p class='says'>" . folk_say($scene[3], $c) . "</p><ol>";
     foreach ($scene[4] as $i => $choice) {
         $o = folk_choice($choice, $who, $has, $c);
         $bits = [];
@@ -132,7 +132,10 @@ function living_caller(array $c, array $ir, array $me): string
         }
         $likes = array_keys(array_filter($o['minds'], fn (int $n): bool => $n > 0));
         $minds = array_keys(array_filter($o['minds'], fn (int $n): bool => $n < 0));
-        $names = fn (array $f): string => implode(', ', array_map(fn (string $k): string => MCC_POWERS[$k]['name'], $f));
+        $names = fn (array $f): string => implode(', ', array_map(fn (string $k): string => MCC_POWERS[$k]['name'] ?? $k, $f));
+        if ($o['bond'] !== 0 && str_starts_with((string)($c['who'] ?? ''), 'res:')) {
+            $o['bond'] > 0 ? array_unshift($likes, e(guest_short($c['person']))) : array_unshift($minds, e(guest_short($c['person'])));
+        }
         $out .= '<li>' . play_form('dossier.php', 'dossier', "<button class='" . ($i === 0 ? '' : 'ghost') . "'" . ($o['can'] ? '' : ' disabled') . ">{$o['say']}</button>", ['do' => 'answer', 'id' => (int)$c['id'], 'pick' => $i], '', $token)
             . "<p class='terms'>" . ($o['can'] ? ($bits ? implode('. ', $bits) . '.' : 'Costs nothing, risks nothing.') : $o['why'])
             . ($likes ? " <span class='up'>" . ui_icon('check', 13) . $names($likes) . '</span>' : '') . ($minds ? " <span class='down'>" . ui_icon('ban', 13) . $names($minds) . '</span>' : '') . '</p></li>';
@@ -225,7 +228,7 @@ function living_home(array $ir): string
     $c = $me['seeded'] > 0 || $me['deeds'] > 0 || !$me['new'] ? folk_waiting($userid) : null;
     if ($c !== null) {
         $scene = folk_scenes()[$c['scene']];
-        return "<section class='lv-home door'>" . living_portrait((int)$c['face'], 72) . '<div><h4>Somebody to see you</h4><p>' . e($scene[2]) . '. ' . e($c['person']) . ((int)$c['came_from'] > 0 ? ' is back' : ' is waiting') . ", and will wait " . living_days_left((int)$c['due'] + MCC_FOLK_WAITS * 86400 - time()) . ".</p></div><a class='btn' href='dossier.php#caller'>Hear them out</a></section>";
+        return "<section class='lv-home door'>" . guest_face($c, 72) . '<div><h4>Somebody to see you</h4><p>' . e($scene[2]) . '. ' . e($c['person']) . ((int)$c['came_from'] > 0 ? ' is back' : ' is waiting') . ", and will wait " . living_days_left(guest_until($c) - time()) . ".</p></div><a class='btn' href='dossier.php#caller'>Hear them out</a></section>";
     }
     $city = (int)$ir['location'];
     $h = $s['c'][$city]['h'] ?? null;

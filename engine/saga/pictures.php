@@ -309,12 +309,15 @@ function saga_scene_svg(string $key): string
 
 /**
  * A portrait, 96 by 96, in the manner of art_face() but to order: 'bg=2 skin=1 hair=0 coat=0 hat=brim brow=low mouth=flat
- * extra=beard'. A number alone is one of the city's own faces.
+ * extra=beard'. A number alone is one of the city's own faces, and soul:mags is somebody who can be met (engine/mods/SoulsArt.php).
  */
 function saga_face(string $face, int $size = 72): string
 {
     if (ctype_digit($face)) {
         return (int)$face > 0 ? art_face_img((int)$face, $size) : '';
+    }
+    if (str_starts_with($face, 'soul:')) {
+        return souls_face(substr($face, 5), $size);
     }
     preg_match_all('/(\w+)=(\w+)/', $face, $m);
     $f = array_combine($m[1], $m[2]) + ['bg' => 0, 'skin' => 0, 'hair' => 0, 'coat' => 0, 'hat' => 'none', 'brow' => 'low', 'mouth' => 'flat', 'extra' => 'none'];
