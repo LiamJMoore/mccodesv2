@@ -259,7 +259,7 @@ function weather_deed(int $userid, string $event, string $way, ?int $now = null)
         $unit = streets_unit($me['level']) * (100 + $crowd) / 100;
         $say = MCC_WEATHER_DEEDS[$kind][$way];
         $deed = ['userid' => $userid, 'event' => $event, 'kind' => $kind, 'city' => $me['location'], 'way' => $way, 'at' => $now];
-        $gains = ['exp' => max(1, (int)round(streets_unit($me['level']) / 8 * 2))];
+        $gains = ['exp' => (int)pace_apply(max(1, (int)round(streets_unit($me['level']) / 8 * 2)), $userid)];
         $ok = true;
         $text = $say[1];
         if ($way === 'a') {

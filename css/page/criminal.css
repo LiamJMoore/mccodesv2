@@ -2,7 +2,6 @@
 /* Crimes: the list on the left, and a stage of fixed size where each one plays out. Nothing moves between two taps. */
 .page{overflow:visible}      /* a scrolling box would keep the stage from sticking to the window */
 .beat{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:32px;align-items:start}
-.pace{margin:0 0 14px;padding:9px 14px;border-left:3px solid var(--acc);background:var(--card2);font-size:15px}
 .jump{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 8px}
 .jump a{padding:9px 0;font-weight:600}
 .kind .crimes{scroll-margin-top:16px}

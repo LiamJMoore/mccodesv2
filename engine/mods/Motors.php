@@ -361,7 +361,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         }
         $cond = $how === 'quick' ? max(MCC_MOTORS_MIN_COND, $parked['cond'] - random_int(8, 18)) : $parked['cond'];
         $id = $db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $parked['paint'], 'cond' => $cond, 'ceiling' => 100, 'hot_until' => $now + MCC_MOTORS_HOT_HOURS * 3600, 'taken' => $now]);
-        $exp = max(20, intdiv(MCC_MOTORS_MODELS[$model][3], 100));
+        $exp = (int)pace_apply(max(20, intdiv(MCC_MOTORS_MODELS[$model][3], 100)), $userid);
         $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
         progress_add($userid, 'cars_stolen');
         return ['won' => true, 'jail' => 0, 'parked' => $parked, 'how' => $how, 'car' => $id, 'cond' => $cond, 'exp' => $exp];
@@ -698,7 +698,7 @@ function motors_race(int $userid, string $day, int $no, int $car_id, string $pla
         motors_wear($car, $wear);
         $rate = motors_rate((int)$g['rating'], MCC_MOTORS_RIVAL_RATING[$course['grade']], (4 - $place) / 3, 24);
         $db->exec('UPDATE `v4_motor_garage` SET `rating` = GREATEST(100, `rating` + ?), `races` = `races` + 1, `wins` = `wins` + ? WHERE `userid` = ?', [$rate, (int)($place === 1), $userid]);
-        $exp = $place === 1 ? 20 * $class : ($place === 2 ? 8 * $class : 0);
+        $exp = (int)pace_apply($place === 1 ? 20 * $class : ($place === 2 ? 8 * $class : 0), $userid);
         if ($exp > 0) {
             $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
         }

@@ -15,7 +15,7 @@ from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
 EVIL = "<b>x</b>&\\'\"><i>"
-KINDS = ["gang", "firm", "club", "island", "loft", "car", "horse", "pet", "boat", "hunter", "drafts", "cards", "stall", "rail", "office", "job", "coins"]
+KINDS = ["gang", "firm", "club", "island", "loft", "car", "horse", "pet", "boat", "hunter", "drafts", "cards", "stall", "rail", "office", "job", "coins", "craft"]
 
 
 def check(ok, what, detail=""):
@@ -58,6 +58,7 @@ def everything(now):
     fill("v4_rail_players", {"userid": 2, "safe": 6, "took": 5} if one("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'v4_rail_players' AND column_name = 'took'") else {"userid": 2, "safe": 6})
     sql("REPLACE INTO v4_coins (id, symbol, price, prev, start) VALUES (901, 'TST', 250000000, 250000000, 250000000)")
     fill("v4_coin_held", {"userid": 2, "coin": 901, "qty": 5000000000, "cold": 7000000000})
+    fill("v4_craft", {"userid": 2, "skill": '{"touch": 50000}', "kit": "{}", "finds": "{}", "seen": "[]", "job": ""})
     fill("jobs", {"jID": 901, "jNAME": "Harbour Yard", "jFIRST": 901})
     fill("jobranks", {"jrID": 901, "jrJOB": 901, "jrNAME": "Rope Hand", "jrPAY": 350})
     sql("UPDATE users SET job = 901, jobrank = 901 WHERE userid = 2")

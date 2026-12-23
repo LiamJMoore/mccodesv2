@@ -734,7 +734,7 @@ function crisis_lay_by(int $userid, string $what, ?int $now = null): array
         }
         $exp = 0;
         if ($what === 'watch') {
-            $exp = crisis_exp((int)$who['level']);
+            $exp = (int)pace_apply(crisis_exp((int)$who['level']), $userid);
             $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
         }
         $put = $c !== null ? crisis_put($c, $userid, 'run', $points, crisis_near(crisis_fronts((int)$c['id'], (int)$c['phase'], true)), -1, $now) : [];

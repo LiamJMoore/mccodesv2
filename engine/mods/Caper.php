@@ -278,12 +278,14 @@ function caper_buy(int $userid, string $trade): ?string
 /** One line for a profile or a menu: their best trade, or ''. One query. */
 function caper_badge(int $userid): string
 {
-    $skill = caper_row($userid)['skill'];
+    $s = caper_best(caper_row($userid)['skill']);
+    return $s === null ? '' : "{$s['name']}, level {$s['level']}";
+}
+
+/** The trade somebody is best at, as caper_standing() gives it, or null for a beginner at all of them. */
+function caper_best(array $skill): ?array
+{
     arsort($skill);
     $best = (string)array_key_first($skill);
-    if (!isset(MCC_CAPER_TRADES[$best]) || caper_level((int)$skill[$best]) < 1) {
-        return '';
-    }
-    $s = caper_standing($best, (int)$skill[$best]);
-    return "{$s['name']}, level {$s['level']}";
+    return !isset(MCC_CAPER_TRADES[$best]) || caper_level((int)$skill[$best]) < 1 ? null : caper_standing($best, (int)$skill[$best]);
 }
