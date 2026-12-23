@@ -350,6 +350,7 @@ function resident_depart(int $id = 0): int
         $db->exec("UPDATE `v3_auctions` SET `status` = 'cancelled' WHERE `seller` = ? AND `status` = 'open' AND `bidder` = 0", [$id]);
         $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = ?', [$id]);
         $db->exec('DELETE FROM `v3_stock_holdings` WHERE `userid` = ?', [$id]);
+        $db->exec('DELETE FROM `v4_share_orders` WHERE `userid` = ?', [$id]);
         $db->exec('DELETE FROM `v3_travel` WHERE `userid` = ?', [$id]);
         $db->exec('DELETE FROM `events` WHERE `evUSER` = ?', [$id]);
         if ((int)$u['gang'] > 0) {
