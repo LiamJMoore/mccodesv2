@@ -107,6 +107,8 @@ const MCC_DEEDS = [
     'exposed' => ['say' => 'Your picture in the paper', 'most' => 1, 'who' => ['press' => -1.5, 'money' => -1.5, 'law' => -1]],
     'honest' => ['say' => 'False notes handed in', 'most' => 1, 'who' => ['law' => 1, 'money' => 0.5]],
     'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
+    'lamps' => ['say' => 'Keeping the lamps lit', 'most' => 3, 'who' => ['law' => 0.4, 'union' => 0.4, 'street' => -0.3]],
+    'dark' => ['say' => 'A night in the dark', 'most' => 3, 'who' => ['street' => 0.4, 'old' => 0.4, 'law' => -0.3]],
 ];
 
 // ---------------------------------------------------------------- the calendar

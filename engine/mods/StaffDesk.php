@@ -845,7 +845,7 @@ const MCC_CITY_BONUS_HOURS = [1 => '1 hour', 3 => '3 hours', 12 => '12 hours', 2
 /** Bonuses the owner can hand the whole city: name => [words, what it does, kind in engine/Bonus.php, percent]. */
 const MCC_CITY_BONUSES = ['exp' => ['Double EXP', 'For everybody, everywhere', 'exp_gain', 100], 'crime' => ['Crimes pay half as much again', 'Every crime, in every city', 'crime_pay', 50], 'gym' => ['Gym gains up by half', 'Strength, agility, guard and labour', 'gym_gain', 50], 'job' => ['Jobs pay half as much again', 'Every job', 'job_pay', 50]];
 /** Features that can be shut on their own: name => [words, the pages it covers]. */
-const MCC_CITY_FEATURES = ['casino' => ['The casino', ['casino.php', 'slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
+const MCC_CITY_FEATURES = ['casino' => ['The casino', ['casino.php', 'slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'blackout' => ['The Big Blackout', ['blackout.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
     'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'drafts' => ['The Drafting Room', ['vaults.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']]];
 
 /** The city's bonuses that have not run out: name => moment they end. */
@@ -900,6 +900,7 @@ function city_levers(): array
         $is = $run !== null && $run['key'] === $k;
         $out[] = ['key' => "event:{$k}", 'name' => $h['name'], 'text' => implode('. ', $h['rules']) . ($is ? '' : ', for ' . MCC_HAPPENING_HOURS . ' hours'), 'on' => $is, 'left' => $is ? $run['to'] - $now : 0, 'sure' => '', 'hours' => false, 'top' => $is || $k === 'blackout' || $k === 'docks'];
     }
+    $out = array_merge($out, blackout_levers());
     $door = (string)($set['city_nosignup'] ?? '') !== '1';
     $shut = (string)($set['city_closed'] ?? '') === '1';
     $out[] = ['key' => 'signups', 'name' => 'New sign-ups', 'text' => $door ? 'The door is open' : 'Nobody new can come in', 'on' => $door, 'left' => 0, 'sure' => $door ? 'Close the door to new players?' : '', 'hours' => false, 'top' => true];
@@ -939,6 +940,11 @@ function city_lever(string $key, string $want, array $post): string
         $new['engine_happening'] = $on ? "{$what}:" . ($now + MCC_HAPPENING_HOURS * 3600) : 'none:' . $run['to'];
         $new['engine_city_due'] = '0';
         $said = MCC_HAPPENINGS[$what]['name'] . ($on ? ' has started. It lasts ' . MCC_HAPPENING_HOURS . ' hours.' : ' is over.');
+    } elseif ($kind === 'night') {
+        $hours = in_int('hours', 1, $post);
+        [$done, $said] = blackout_lever($what, $on, isset(MCC_CITY_BONUS_HOURS[$hours]) ? $hours : 1, (int)($GLOBALS['ir']['userid'] ?? 0));
+        $done && staff_log('Switchboard: ' . $said);
+        return $done ? staff_done($said) : staff_error($said);
     } elseif ($kind === 'signups') {
         $new['city_nosignup'] = $on ? '' : '1';
         $said = $on ? 'The door is open. New players can sign up.' : 'The door is closed. Nobody new can sign up.';

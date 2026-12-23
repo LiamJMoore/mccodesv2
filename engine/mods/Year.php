@@ -252,7 +252,7 @@ function anniversary_collect(array $ir, ?int $now = null): ?array
 /** What a keepsake is called. */
 function keepsake_name(string $kind): string
 {
-    return $kind === 'anniversary' ? 'A pocket watch' : (MCC_YEAR[$kind]['keep'] ?? 'Something old');
+    return str_starts_with($kind, 'bo2') ? blackout_keep_name($kind) : ($kind === 'anniversary' ? 'A pocket watch' : (MCC_YEAR[$kind]['keep'] ?? 'Something old'));
 }
 
 /** A keepsake, drawn. */
@@ -273,7 +273,7 @@ function keepsake_svg(string $kind, int $size = 64): string
         'longtable' => "<path d='M10 50h44l-6 8H16z' fill='#B98A22'/><path d='M25 28h14v22H25z' fill='#EFE6CF'/><path d='M25 32c-4 2-3 9 0 11M39 30c4 4 2 10 0 13' stroke='#D8CCAC' stroke-width='4' fill='none'/><path d='M32 28v-5' stroke='#17171A' stroke-width='2'/><path d='M32 6c6 7 6 16 0 17-6-1-6-10 0-17z' fill='#E3B53A'/>",
         'midwinter' => "<circle cx='20' cy='20' r='13' fill='none' stroke='#A9ADB1' stroke-width='6'/><path d='M29 29l25 25' stroke='#A9ADB1' stroke-width='6'/><path d='M44 44l-7 7M51 51l-7 7' stroke='#A9ADB1' stroke-width='5'/><path d='M14 33l-6 18 9-4 5 8 2-20z' fill='#C5402F'/>",
         'anniversary' => "<path d='M28 6h8v7h-8z' fill='#B98A22'/><circle cx='32' cy='36' r='23' fill='#E3B53A'/><circle cx='32' cy='36' r='18' fill='#F4EFE1'/><path d='M32 22v14l9 6' stroke='#17171A' stroke-width='3' fill='none'/><path d='M32 20v2M32 50v2M16 36h2M46 36h2' stroke='#17171A' stroke-width='2'/>",
-        default => "<circle cx='32' cy='32' r='20' fill='#3B3A3C'/>",
+        default => str_starts_with($kind, 'bo2') ? blackout_keep_svg($kind) : "<circle cx='32' cy='32' r='20' fill='#3B3A3C'/>",
     };
     return "<svg class='keep' width='{$size}' height='{$size}' viewBox='0 0 64 64' fill='none' aria-hidden='true'>{$d}</svg>";
 }
