@@ -262,6 +262,7 @@ function replay_films(array $rows): array
     foreach ($db->all('SELECT `p`.`replay`, `p`.`n`, `p`.`userid`, `u`.`username`, `u`.`user_level`, `f`.`shown` FROM `v4_replay_people` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
                        LEFT JOIN `v4_replay_faces` AS `f` ON `f`.`userid` = `p`.`userid` WHERE `p`.`replay` IN (' . implode(',', $ids) . ')') as $p) {
         $who[(int)$p['replay']][(int)$p['n']] = $p;
+        $GLOBALS['mcc_replay_shown'][(int)$p['userid']] = (string)($p['shown'] ?? 'stand');       // films.php says it again below the list
     }
     $shown = fn (array $r, ?array $p, array $x): bool => $p !== null && empty($x['mask']) && ((int)$p['userid'] === (int)$r['maker'] ? (int)$r['named'] === 1 : ((int)$p['user_level'] === 0 || $p['shown'] === 'name'));
     $faces = [];
