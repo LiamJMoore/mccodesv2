@@ -115,6 +115,9 @@ if ($MCC_BOOT === 'public') {
     foreach ($db->all('SELECT `conf_name`, `conf_value` FROM `settings`') as $r) {
         $set[$r['conf_name']] = $r['conf_value'];
     }
+    if (!door_still_in()) {
+        unset($_SESSION['loggedin'], $_SESSION['userid']);       // the password has changed since
+    }
     return;
 }
 
@@ -197,8 +200,10 @@ once("on_staff_{$userid}", fn () => $mcc_staff);
 looks_boot($userid, (string)$ir['look_faces'], (string)$ir['look_air']);      // whose face has changed lately, for every portrait on the page
 $mcc_on_staff = $mcc_staff;
 unset($ir['here_name'], $ir['on_staff'], $ir['loan_due'], $ir['look_faces'], $ir['look_air'], $mcc_here, $mcc_staff);
-if ($ir['force_logout'] > 0) {
-    $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+if ($ir['force_logout'] > 0 || (int)($ir['door_no'] ?? 0) !== (int)($_SESSION['door_no'] ?? 0)) {        // staff said so, or the password has changed since (engine/mods/Door.php)
+    if ((int)($ir['door_no'] ?? 0) === (int)($_SESSION['door_no'] ?? 0)) {       // a login that was over already does not use up what staff meant for another
+        $db->exec('UPDATE `users` SET `force_logout` = 0 WHERE `userid` = ?', [$userid]);
+    }
     session_unset();
     session_destroy();
     header('Location: login.php');              // the address they came by, whether or not the host has https
@@ -236,6 +241,7 @@ if ($MCC_BOOT === 'player' && $mcc_loan) {
     ledger_as('loan', fn () => loan_collect($userid));     // a loan past its term: the collectors call
 }
 if ($MCC_BOOT === 'player') {
+    backstage(fn () => door_remind($userid, (int)$ir['signedup']));       // for somebody who has stayed logged in since they signed up: once, make a recovery code
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
 $MCC_TRIP = $MCC_ISLE = null;

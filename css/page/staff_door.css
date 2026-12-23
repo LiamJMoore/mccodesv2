@@ -1,0 +1,34 @@
+@charset "ISO-8859-1";
+/* Staff, people who cannot get in: what they wrote on paper, what the game knows beside it, and the two ways to answer. */
+.tk-open{display:inline-flex;align-items:center;min-height:28px;font-weight:600}
+.sd{text-align:left;max-width:1000px}
+.sd-who{display:flex;flex-wrap:wrap;align-items:center;gap:12px 34px;margin:0 0 20px}
+.sd-who .face{border-radius:var(--r2)}.sd-who>.ic{color:var(--mute)}
+.sd-who small{display:block;color:var(--mute);font-size:14px}.sd-who b{font:700 24px/1.15 var(--disp);overflow-wrap:anywhere}
+.sd-no{display:flex;gap:10px;margin:0 0 18px;padding:12px 16px;border-radius:var(--r2);background:#291514;color:#F9A7A1;font-weight:600}.sd-no .ic{flex:none}
+.sd-signs{display:grid;gap:2px;margin:0 0 24px;padding:0;list-style:none}
+.sd-signs li{display:flex;gap:12px;padding:7px 0;line-height:1.45}.sd-signs .ic{flex:none;margin-top:1px;color:var(--mute)}
+.sd-signs .good .ic{color:#58D68D}.sd-signs .bad .ic{color:#F58A80}.sd-signs .good,.sd-signs .bad{font-weight:600}.sd-signs .so{color:var(--mute)}
+.sd-two{margin:0 0 30px;overflow:hidden;border-radius:3px}
+.sd-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sd-said,.sd-top b:first-child{padding:12px 20px 14px;background:var(--paper);color:var(--pen);overflow-wrap:anywhere;line-height:1.5}
+.sd-said h4{margin:0 0 2px;color:var(--pen);font:700 18px/1.3 var(--body)}.sd-said i,.sd-top b:first-child{color:var(--pen2)}
+.sd-knows,.sd-top b:last-child{padding:12px 20px 14px;background:var(--card2);line-height:1.5;overflow-wrap:anywhere}
+.sd-top b{padding-bottom:0!important;font-size:14px}.sd-top b:last-child{color:var(--mute)}
+.sd-row+.sd-row+.sd-row>*{border-top:1px solid #0000001F}.sd-row+.sd-row+.sd-row>.sd-knows{border-color:var(--line2)}
+.sd-knows small{display:block;margin-top:4px;color:var(--mute);font-size:13px}
+.sd-do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px 44px;margin:0 0 10px}
+.sd-do p{max-width:54ch}.sd-do textarea{min-height:92px}.sd-do h4{margin:0 0 6px}
+.sd .staff-form{margin-bottom:12px}.sd .sd-key :is(button,input[type=submit]),.sd .sd-no-go :is(button,input[type=submit]){background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2)}
+.sd details summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--acc3);font-weight:600}
+.sd-near{margin:0 0 22px}.sd-near ul{margin:0;padding:0;list-style:none}.sd-near li{padding:4px 0}.sd-near a{display:inline-flex;align-items:center;min-height:36px;font-weight:600}
+.sd-other{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 26px;padding-top:16px;border-top:1px solid var(--line2);color:var(--mute)}
+.sd-other input[type=number]{width:120px;min-height:44px;margin:0}
+.sd-link{margin:0 0 24px;padding:18px 20px;border-radius:3px;background:var(--paper);color:var(--pen);text-align:left}
+.sd-link h4{margin:0 0 4px;color:var(--pen)}.sd-link p{max-width:70ch;color:var(--pen)}.sd-link label{font-weight:600;font-size:14px}
+.page .sd-link input{display:block;box-sizing:border-box;width:100%;max-width:none;min-height:46px;margin:4px 0 0;border:1px solid #9B8A66;background:#F6EFDD;color:var(--pen);font:600 15px "Courier New",Courier,monospace}
+@media (max-width:640px){
+  .sd-row{display:block}.sd-top{display:none}
+  .sd-knows::before{content:"The game knows";display:block;color:var(--mute);font-size:13px}
+  .sd-who{gap:10px 22px}.sd-other label{width:100%}
+}

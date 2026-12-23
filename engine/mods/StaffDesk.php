@@ -8,7 +8,7 @@ declare(strict_types=1);
  *                   it is not refused but asked: a line in v4_staff_asks that somebody higher approves.
  *   staff_carry()   carries an act out, in one transaction with its line in v4_staff_acts and in the staff log.
  *   staff_undo()    takes one back, where that is safe.
- *   staff_cases()   what waits on this member of staff: reports, tickets, things to approve, appeals, applications, failed jobs.
+ *   staff_cases()   what waits on this member of staff: reports, tickets, people who are locked out, things to approve, appeals, applications, failed jobs.
  *
  * A player can read every act against them on decisions.php, with the reason, and appeal once. Somebody else hears it.
  */
@@ -592,6 +592,9 @@ function staff_cases(int $limit = 40): array
                     . ((int)$r['yes'] + (int)$r['no'] === 0 ? 'Your team has not voted yet.' : "Your team voted {$r['yes']} to {$r['no']}."), 'stamp' => '', 'hidden' => [], 'acts' => [], 'links' => ["staff_apply.php?id={$r['id']}" => 'Read the answers and decide']];
         }
     }
+    if ($wait['door'] > 0) {
+        array_push($out, ...door_cases($limit));
+    }
     if ($wait['job'] > 0) {
         $fails = $db->all('SELECT `id`, `cron`, `message`, UNIX_TIMESTAMP(`time_logged`) AS `at` FROM `logs_cron_fails` WHERE `handled` = 0 ORDER BY `id` DESC LIMIT 5');
         if ($fails) {
@@ -618,14 +621,14 @@ function staff_waiting(bool $again = false): array
     }
     return $GLOBALS['mcc_staff_waiting'] = (function () use ($db, $userid): array {
         $r = $db->row("SELECT (SELECT COUNT(DISTINCT `prREPORTED`) FROM `preports` WHERE `prREPORTED` <> ?) AS `report`, (SELECT COUNT(*) FROM `v3_tickets` WHERE `status` = 'waiting' AND `userid` <> ?) AS `ticket`,
-            (SELECT COUNT(*) FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `by` <> ?) AS `ask`, (SELECT COUNT(*) FROM `v4_staff_appeals` WHERE `state` = 'waiting') AS `appeal`, (SELECT COUNT(*) FROM `v4_staff_apps` WHERE `state` = 'waiting') AS `apply`, (SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0) AS `job`", [$userid, $userid, $userid]) ?? [];
+            (SELECT COUNT(*) FROM `v4_staff_asks` WHERE `state` = 'waiting' AND `by` <> ?) AS `ask`, (SELECT COUNT(*) FROM `v4_staff_appeals` WHERE `state` = 'waiting') AS `appeal`, (SELECT COUNT(*) FROM `v4_staff_apps` WHERE `state` = 'waiting') AS `apply`, (SELECT COUNT(*) FROM `logs_cron_fails` WHERE `handled` = 0) AS `job`, (SELECT COUNT(*) FROM `v4_door_asks` WHERE `state` = 'waiting') AS `door`", [$userid, $userid, $userid]) ?? [];
         $r = array_map('intval', $r);
         $p = staff_can(['manage_punishments', 'credit_user']);
         // counted the way the desk shows them: only what is this person's to answer
         $ours = fn (string $sql, callable $mine): int => count(array_filter($db->all($sql . ' LIMIT 100'), $mine));
         $r['ask'] = $r['ask'] > 0 && $p ? $ours("SELECT * FROM `v4_staff_asks` WHERE `state` = 'waiting'", staff_ask_mine(...)) : 0;
         $r['appeal'] = $r['appeal'] > 0 && staff_can('manage_punishments') ? $ours("SELECT `a`.* FROM `v4_staff_appeals` AS `p` INNER JOIN `v4_staff_acts` AS `a` ON `a`.`id` = `p`.`act` WHERE `p`.`state` = 'waiting'", staff_appeal_mine(...)) : 0;
-        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $r['ask'], 'appeal' => $r['appeal'], 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0];
+        return ['report' => staff_can('manage_player_reports') ? $r['report'] : 0, 'ticket' => $r['ticket'], 'ask' => $r['ask'], 'appeal' => $r['appeal'], 'apply' => $r['apply'], 'job' => staff_can('administrator') ? $r['job'] : 0, 'door' => staff_can('manage_users') ? $r['door'] : 0];
     })();
 }
 
@@ -761,7 +764,7 @@ function staff_case_html(array $c, string $page, string $token, int $n = 0, arra
     if (!$other && $c['kind'] === 'report' && count($c['acts']) > 1) {
         $write .= "<label for='{$id}-w'>What you tell them, if you act</label><input type='text' id='{$id}-w' name='reason' maxlength='" . MCC_STAFF_REASON . "' placeholder='Reported by other players' />";
     }
-    $hold = !isset(['job' => 1, 'apply' => 1][$c['kind']]) ? ($other ? "<p class='case-by'>" . ui_icon('lock', 16) . '<span>' . e($names[$c['by']]['username'] ?? 'Somebody') . ' has this one.</span>' . (staff_can('administrator') ? "<button name='do' value='over' class='line'>Take it over</button>" : '') . '</p>'
+    $hold = !isset(['job' => 1, 'apply' => 1, 'door' => 1][$c['kind']]) ? ($other ? "<p class='case-by'>" . ui_icon('lock', 16) . '<span>' . e($names[$c['by']]['username'] ?? 'Somebody') . ' has this one.</span>' . (staff_can('administrator') ? "<button name='do' value='over' class='line'>Take it over</button>" : '') . '</p>'
         : "<p class='case-by'>" . ($c['by'] === 0 ? "<button name='do' value='take' class='line'>I have this one</button>" : "<span>You have this one.</span><button name='do' value='drop' class='line'>Put it back</button>") . '</p>') : '';
     $hidden = "<input type='hidden' name='verf' value='{$token}' /><input type='hidden' name='case' value='{$c['kind']}' /><input type='hidden' name='ref' value='{$c['ref']}' />";
     foreach ($c['hidden'] as $k => $v) {
@@ -906,6 +909,7 @@ function city_levers(): array
     $shut = (string)($set['city_closed'] ?? '') === '1';
     $out[] = ['key' => 'signups', 'name' => 'New sign-ups', 'text' => $door ? 'The door is open' : 'Nobody new can come in', 'on' => $door, 'left' => 0, 'sure' => $door ? 'Close the door to new players?' : '', 'hours' => false, 'top' => true];
     $out[] = ['key' => 'closed', 'name' => 'Maintenance', 'text' => $shut ? 'Only staff can come in' : 'Shuts the game to everybody but staff', 'on' => $shut, 'left' => 0, 'sure' => $shut ? '' : 'Shut the game to everybody but staff?', 'hours' => false, 'top' => true];
+    $out[] = ['key' => 'doormail', 'name' => 'Password links by email', 'text' => door_mail_words(), 'on' => door_mail_on(), 'left' => 0, 'sure' => '', 'hours' => false, 'top' => door_mail_on()];
     $off = city_shut();
     foreach (MCC_CITY_FEATURES as $k => [$name]) {
         $out[] = ['key' => "page:{$k}", 'name' => $name, 'text' => isset($off[$k]) ? 'Closed to players' : 'Open', 'on' => !isset($off[$k]), 'left' => 0, 'sure' => '', 'hours' => false, 'top' => isset($off[$k])];
@@ -945,6 +949,9 @@ function city_lever(string $key, string $want, array $post): string
         $hours = in_int('hours', 1, $post);
         [$done, $said] = blackout_lever($what, $on, isset(MCC_CITY_BONUS_HOURS[$hours]) ? $hours : 1, (int)($GLOBALS['ir']['userid'] ?? 0));
         $done && staff_log('Switchboard: ' . $said);
+        return $done ? staff_done($said) : staff_error($said);
+    } elseif ($kind === 'doormail') {
+        [$done, $said] = door_mail_lever($on);
         return $done ? staff_done($said) : staff_error($said);
     } elseif ($kind === 'signups') {
         $new['city_nosignup'] = $on ? '' : '1';

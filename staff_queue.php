@@ -6,7 +6,7 @@ declare(strict_types=1);
 global $db, $h, $userid;
 require_once('sglobals.php');
 
-const QUEUE_KINDS = ['' => 'Everything', 'report' => 'Reports', 'ticket' => 'Tickets', 'ask' => 'Requests', 'appeal' => 'Appeals', 'apply' => 'Applications'];
+const QUEUE_KINDS = ['' => 'Everything', 'report' => 'Reports', 'ticket' => 'Tickets', 'door' => 'Locked out', 'ask' => 'Requests', 'appeal' => 'Appeals', 'apply' => 'Applications'];
 
 $said = '';
 if (isset($_POST['case']) && staff_sent('staff_desk', $said)) {

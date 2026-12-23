@@ -65,8 +65,9 @@ if (!@$my->real_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['pa
 /** How things stand, in one row: a short sign that changes when anything the shell shows has changed, and whether timed work is due. */
 function live_look(mysqli $my, int $me, string $key): ?array
 {
+    $door = (int)($_SESSION['door_no'] ?? 0);          // another number in the row: the password has changed since this login
     $r = $my->query("SELECT CONCAT_WS('.', `money`, `crystals`, `level`, FLOOR(`exp`), `energy`, `maxenergy`, `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `hospital`, `jail`, `new_events`, `new_mail`, `gang`, `location`) AS `sig`,
-            `fedjail` + `force_logout` AS `out`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`) AS `wire`,
+            `fedjail` + `force_logout` + (`door_no` <> {$door}) AS `out`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`) AS `wire`,
             " . ($key === '' ? '0' : "(SELECT CAST(`conf_value` AS UNSIGNED) FROM `settings` WHERE `conf_name` = 'engine_{$key}_rev' LIMIT 1)") . " AS `rev`,
             EXISTS (SELECT 1 FROM `cron_times` WHERE `name` = 'minute-1' AND `last_run` < NOW() - INTERVAL 60 SECOND) AS `due`
         FROM `users` WHERE `userid` = {$me}");

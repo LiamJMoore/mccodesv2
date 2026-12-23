@@ -14,7 +14,6 @@ declare(strict_types=1);
 global $db, $h, $ir, $userid;
 require_once('globals.php');
 
-const MCC_PASSWORD_MIN = 6;
 const MCC_PICTURE_MAX  = 1048576;
 
 $at   = in_str('action', 20, '', $_GET);
@@ -26,6 +25,7 @@ match ($page) {
     'namechange' => name_change(),
     'picchange' => pic_change(),
     'forumchange' => forum_change(),
+    'recover' => recovery(),
     default => prefs_home(),
 };
 
@@ -33,7 +33,7 @@ match ($page) {
 function prefs_head(string $title, string $lede, string $on): string
 {
     $out = "<h3>Preferences</h3><nav class='tabs prefs'>";
-    foreach (['' => 'Your account', 'namechange' => 'Name', 'passchange' => 'Password', 'emailchange' => 'Email', 'picchange' => 'Picture', 'forumchange' => 'Forum profile', 'sexchange' => 'Gender'] as $action => $words) {
+    foreach (['' => 'Your account', 'namechange' => 'Name', 'passchange' => 'Password', 'recover' => 'Getting back in', 'emailchange' => 'Email', 'picchange' => 'Picture', 'forumchange' => 'Forum profile', 'sexchange' => 'Gender'] as $action => $words) {
         $out .= "<a href='preferences.php" . ($action !== '' ? "?action={$action}" : '') . "'" . ($action === $on ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
     }
     return $out . "<a href='app.php'>This phone</a></nav>" . ($title !== '' ? "<h4>{$title}</h4>" : '') . ($lede !== '' ? "<p class='quiet'>{$lede}</p>" : '');
@@ -66,7 +66,7 @@ function prefs_home(): void
     $me   = prefs_me();
     $pic  = safe_url($me['display_pic']);
     $rows = [
-        ['Name', staff_text($me['username']), 'namechange'], ['Password', 'Hidden', 'passchange'], ['Email', prefs_email($me['email']), 'emailchange'],
+        ['Name', staff_text($me['username']), 'namechange'], ['Password', 'Hidden', 'passchange'], ['Recovery code', ($made = door_code_since((int)$GLOBALS['userid'])) > 0 ? 'Made ' . date('j F Y', $made) : 'None yet', 'recover'], ['Email', prefs_email($me['email']), 'emailchange'],
         ['Picture', $pic !== '' ? "<img class='prefs-pic' src='{$pic}' alt='Your picture' width='56' height='56' />" : 'None', 'picchange'],
         ['Forum profile', $me['forums_signature'] !== '' || $me['forums_avatar'] !== '' ? 'Set' : 'Not set', 'forumchange'], ['Gender', e($me['gender']), 'sexchange'],
     ];
@@ -99,6 +99,7 @@ function pass_change(): void
 {
     global $db, $userid;
     $said = '';
+    $tag  = '';
     if (staff_sent('prefs_passchange', $said)) {
         $me  = prefs_me();
         $new = is_string($_POST['newpw'] ?? null) ? $_POST['newpw'] : '';
@@ -106,17 +107,63 @@ function pass_change(): void
             $said = staff_error('The current password you entered was wrong.');
         } elseif ($new !== ($_POST['newpw2'] ?? null)) {
             $said = staff_error('The new passwords you entered did not match.');
-        } elseif (strlen($new) < MCC_PASSWORD_MIN || strlen($new) > 72) {
-            $said = staff_error('Your new password must be ' . MCC_PASSWORD_MIN . ' to 72 characters.');
+        } elseif (strlen($new) < MCC_PASSWORD_MIN || strlen($new) > MCC_PASSWORD_MAX) {
+            $said = staff_error('Your new password must be ' . MCC_PASSWORD_MIN . ' to ' . MCC_PASSWORD_MAX . ' characters.');
+        } elseif (($why = door_password_problem($new, $new)) !== '') {
+            $said = staff_error($why);
         } else {
             // only while the old password is still the one that was checked
-            $db->exec('UPDATE `users` SET `userpass` = ? WHERE `userid` = ? AND `userpass` = ?', [encode_password($new, $me['pass_salt']), (int)$userid, $me['userpass']]);
-            session_regenerate_id(true);
-            $said = staff_done('Password changed. Use the new one next time you log in.');
+            $hash = encode_password($new, $me['pass_salt']);
+            [$no, $code] = $db->transaction(function () use ($db, $userid, $hash, $me): array {
+                if ($db->exec('UPDATE `users` SET `userpass` = ? WHERE `userid` = ? AND `userpass` = ?', [$hash, (int)$userid, $me['userpass']]) !== 1) {
+                    return [-1, ''];
+                }
+                // whoever knew the old password could have made the code there was, so that goes with it
+                return [door_change_locks((int)$userid), door_code_since((int)$userid) > 0 ? door_code_make((int)$userid) : ''];
+            });
+            if ($no < 0) {
+                $said = staff_error('It was changed somewhere else a moment ago. Nothing more was done.');
+            } else {
+                session_regenerate_id(true);
+                $_SESSION['door_no'] = $no;
+                $said = staff_done('Password changed. Use the new one next time you log in. Anywhere else you were logged in, you have been logged out.');
+                $tag = $code === '' ? '' : door_tag($code, 'Your new recovery code') . "<p class='dr-keep'><b>Write it on paper now.</b> The code you had went with the old password, and this one is shown only here.</p>";
+            }
         }
     }
     $form = staff_field('Current password', 'oldpw', '', 'password') . staff_field('New password', 'newpw', '', 'password', 'At least ' . MCC_PASSWORD_MIN . ' characters') . staff_field('New password again', 'newpw2', '', 'password');
-    echo prefs_head('Change your password', '', 'passchange') . $said . staff_form('preferences.php?action=passchange2', 'prefs_passchange', prefs_current($form), 'Change it');
+    echo prefs_head('Change your password', '', 'passchange') . $said . $tag . staff_form('preferences.php?action=passchange2', 'prefs_passchange', prefs_current($form), 'Change it');
+}
+
+/** The recovery code, and what somebody has written to staff in this player's name. */
+function recovery(): void
+{
+    global $db, $userid;
+    $said = '';
+    $tag  = '';
+    if (staff_sent('prefs_recover', $said)) {
+        if (isset($_POST['deny'])) {
+            $said = door_deny((int)$userid) ? staff_done('Staff will see that it was not you. If they had said yes, it is taken back.') : staff_error('There is nothing waiting for an answer.');
+        } elseif (!prefs_password_right('oldpw', prefs_me())) {
+            $said = staff_error('The current password you entered was wrong.');
+        } else {
+            $code = $db->transaction(function () use ($db, $userid): string {
+                $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [(int)$userid]);
+                event_add((int)$userid, "A new recovery code was made for your account. If it was not you, <a href='preferences.php?action=passchange'>change your password</a>: that ends the code too.");
+                return door_code_make((int)$userid);
+            });
+            $tag = door_tag($code, 'Your recovery code') . "<p class='dr-keep'><b>Write it on paper now.</b> The game keeps only a fingerprint of it, so it cannot be shown again. Whoever holds it and knows your name can get in.</p>";
+        }
+    }
+    $made = door_code_since((int)$userid);
+    echo prefs_head('If you forget your password', 'A recovery code lets you choose a new password without the old one. It works once, and you are given the next one there and then.', 'recover') . $said;
+    foreach ($db->all("SELECT `at`, `state`, `denied` FROM `v4_door_asks` WHERE `userid` = ? AND (`state` = 'waiting' OR (`state` = 'given' AND `decided` > ?)) ORDER BY `denied` = 0 DESC, `state` = 'given' DESC, `at` DESC LIMIT 1", [(int)$userid, time() - MCC_DOOR_GIVEN]) as $a) {
+        echo "<section class='dr-was'><h4>Somebody has asked to be let in as you</h4><p>They wrote to staff " . talk_when((int)$a['at']) . '. ' . ((int)$a['denied'] > 0 ? 'You have said that it was not you, and staff can see that.' . ($a['state'] === 'given' ? " They have said yes all the same. If that is wrong, <a href='tickets.php'>tell them</a> now." : '') . '</p>' : ($a['state'] === 'given' ? '<b>Staff have said yes.</b> They can choose a new password and put you out. If it was not you, say so now and it is taken back.</p>' : 'Nothing happens until staff have compared what they wrote with what the game knows.</p>')
+            . staff_button('preferences.php?action=recover', 'prefs_recover', 'That was not me', ['deny' => 1], '', $token = request_csrf_code('prefs_recover'))) . '</section>';
+    }
+    echo $tag !== '' ? $tag : '<p>' . ($made > 0 ? 'You made one on <b>' . date('j F Y', $made) . '</b>. If you have lost it, make another: the old one stops working.' : '<b>You have none yet.</b> It takes a minute, a pen and a bit of paper.') . '</p>'
+        . staff_form('preferences.php?action=recover', 'prefs_recover', prefs_current(staff_field('Current password', 'oldpw', '', 'password')), $made > 0 ? 'Make a new code' : 'Make my code', [], '', $token ?? null);
+    echo "<p class='quiet'>You use it at <a href='recover.php'>the way back in</a>, from the login page. Without a code, staff can help, but it takes longer.</p>";
 }
 
 /** Tell the browser which box takes the password it already knows. */
@@ -141,7 +188,10 @@ function email_change(): void
                 if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `email` = ? AND `userid` != ?', [$email, (int)$userid]) > 0) {
                     return false;
                 }
-                $db->exec('UPDATE `users` SET `email` = ? WHERE `userid` = ?', [$email, (int)$userid]);
+                if ($db->exec('UPDATE `users` SET `email` = ? WHERE `userid` = ?', [$email, (int)$userid]) === 1) {
+                    $db->run("DELETE FROM `v4_door_links` WHERE `userid` = ? AND `how` = 'mail'", [(int)$userid]);       // it went to the old address
+                    event_add((int)$userid, "The email address of your account was changed. If it was not you, <a href='preferences.php?action=emailchange'>put it right</a> and change your password.");
+                }
                 return true;
             });
             $said = $free ? staff_done('Email changed.') : staff_error('That address is already in use.');

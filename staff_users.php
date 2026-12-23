@@ -383,6 +383,7 @@ function deluser(): void
                     $db->run("DELETE FROM `{$table}` WHERE `{$col}` = ?", [$id]);
                 }
                 notebook_forget($id);
+                door_forget($id);
                 return true;
             });
             if ($gone) {
