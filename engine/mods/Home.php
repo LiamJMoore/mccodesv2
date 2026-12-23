@@ -120,7 +120,7 @@ function home_facts(array $ir): array
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
             EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `v3_pets` WHERE `userid` = ?) AS `pet`, (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`", [$id, (int)$ir['gang'], $id, $id, $id, $id, $id, $id, time()]);
         [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
-        $rest = fair_rest_until(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
+        $rest = fair_rest_until(fair_up(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], $id, (int)$ir['hospital'], time()), (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => (bool)$r['pet'], 'rest' => $rest];
     });
 }

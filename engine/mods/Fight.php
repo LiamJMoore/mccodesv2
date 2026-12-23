@@ -564,7 +564,7 @@ function fight_finish(array $me, int $id, string $how): ?array
     $f = ['state' => 'done', 'ending' => $how] + $f;
     minder_after($f);
     $them = $db->row('SELECT `username`, `hospital` FROM `users` WHERE `userid` = ?', [$f['defender']]);
-    $won = $them === null || (int)$them['hospital'] > 0 ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
+    $won = $them === null || (int)$them['hospital'] > 0 || fair_beaten_since($f['defender'], $f['started']) ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
     if ($won === null) {
         $db->exec('UPDATE `users` SET `attacking` = 0 WHERE `userid` = ?', [(int)$me['userid']]);
         $db->exec("UPDATE `v4_fights` SET `state` = 'void', `ending` = 'beaten' WHERE `id` = ?", [$id]);

@@ -53,7 +53,7 @@ return [
             'You can walk away from a fight at any point. It costs a little experience, less than losing does. Whatever you brought to the fight is what you have until it ends; healing half way through changes nothing.',
             'Win, and it is your choice. <b>Mug</b> them for cash, put them in <b>hospital</b> for hours, or <b>leave</b> them on the steps. Leaving them teaches you the most: it is the one that pays experience.',
             'Nobody can start on somebody new in town, or on somebody who was just beaten and is getting back on their feet. Start on another player yourself and that is over at once. A gang war, a real price on their head or a score to settle cuts a rest to a third.',
-            'Beating the same person again is worth less each time, and after ' . $c('MCC_FAIR_SAME', 3) . ' times you leave them alone for a few days, unless they come for you.'],
+            'Beating the same person again is worth less each time, and after ' . $c('MCC_FAIR_SAME', 3) . ' times you leave them alone for a few days, unless they beat you.'],
         'facts' => ['Costs' => $pc($c('MCC_FIGHT_ENERGY', .5)) . ' of your energy bar', 'Both of you' => 'in the same city', 'Walking away' => $c('MCC_FIGHT_WALK_EXP', 1) . '% of the next level&#39;s experience',
             'New in town' => $c('MCC_FAIR_NEW_DAYS', 5) . ' days, below level ' . $c('MCC_FAIR_NEW_LEVEL', 8), 'Rest after a beating' => 'half an hour, and up to four if it keeps happening'],
         'go' => ['battletent.php' => 'Battle tent', 'usersonline.php' => 'Who is about']],

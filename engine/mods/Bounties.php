@@ -14,7 +14,8 @@ declare(strict_types=1);
  *
  * AND AN ANSWER. Half of the fee is kept for the hunted. Each hunter who comes and loses pays them a share of it, once, and after MCC_BOUNTY_SEEN
  * of them the price is outlived. They can dare people to come, or pay to have it taken down. That money leaves the game: whoever
- * placed it gets back what they put up and no more, so nobody can be squeezed for profit. A price nobody collects comes down by itself.
+ * placed it gets back what they put up and no more, so nobody can be squeezed for profit. A price nobody collects comes down by itself, and since whoever
+ * placed it may be away, what comes back goes to their bank if they have an account there and not to a pocket anybody can go through.
  */
 const MCC_BOUNTY_MIN = 1000;          // smallest bounty
 const MCC_BOUNTY_MAX = 100000000;     // largest single bounty
@@ -114,14 +115,16 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
     }
     $why = $reason === '' ? null : (bounty_reasons($placer, $target, $now)[$reason] ?? null);
     $fee = bounty_fee($amount);
-    $placed = $db->attempt(function () use ($db, $placer, $target, $amount, $anonymous, $now, $reason, $why, $fee) {
+    $placed = $db->attempt(function () use ($db, $placer, $target, $them, $amount, $anonymous, $now, $reason, $why, $fee) {
         if (!wallet_take($placer, 'money', $amount + $fee)) {
             return false;
         }
         $purse = intdiv($fee, MCC_BOUNTY_PURSE);
         $db->insert('v3_bounties', ['target' => $target, 'placer' => $placer, 'amount' => $amount, 'anonymous' => $anonymous ? 1 : 0, 'placed' => $now, 'status' => 'open',
             'reason' => $why === null ? '' : $reason, 'reason_n' => $why['n'] ?? 0, 'purse' => $purse, 'purse_all' => $purse, 'ends' => $now + MCC_BOUNTY_DAYS[$why === null ? 0 : 1] * 86400]);
-        fair_broke($placer, false);               // nobody hides behind being new and sends others round
+        if ((int)$them['user_level'] !== 0) {
+            fair_broke($placer, false);           // nobody hides behind being new and sends others round
+        }
         return true;
     });
     return $placed ? null : 'You do not have ' . money_formatter($amount + $fee) . ' (the bounty plus the ' . MCC_BOUNTY_FEE_PERCENT . '% fee) in your pocket.';
@@ -156,8 +159,9 @@ function bounty_end(array $b, string $how, string $say): bool
     if ($db->exec("UPDATE `v3_bounties` SET `status` = ?, `closed` = ? WHERE `id` = ? AND `status` = 'open'", [$how, time(), (int)$b['id']]) !== 1) {
         return false;
     }
-    wallet_give((int)$b['placer'], 'money', (int)$b['amount']);
-    event_add((int)$b['placer'], "{$say} The " . money_formatter((int)$b['amount']) . " you put up is back in your pocket. <a href='bounties.php'>The board</a>");
+    $bank = wallet_give((int)$b['placer'], 'bankmoney', (int)$b['amount']);
+    $bank || wallet_give((int)$b['placer'], 'money', (int)$b['amount']);
+    event_add((int)$b['placer'], "{$say} The " . money_formatter((int)$b['amount']) . ' you put up is back in your ' . ($bank ? 'bank account' : 'pocket') . ". <a href='bounties.php'>The board</a>");
     return true;
 }
 
@@ -172,6 +176,10 @@ function bounty_buy_off(int $userid, int $bounty_id): ?string
             return false;
         }
         bounty_lock($userid, $placer);
+        if ($db->value("SELECT 1 FROM `v4_fights` WHERE `ended` = 0 AND `state` = 'won' AND `defender` = ? AND `acted` > ? LIMIT 1", [$userid, time() - MCC_FIGHT_IDLE]) !== null) {
+            $why = 'Somebody is standing over you, waiting to be paid for it. It is too late for that.';
+            return false;
+        }
         $b = $db->row("SELECT * FROM `v3_bounties` WHERE `id` = ? AND `status` = 'open' FOR UPDATE", [$bounty_id]);
         if ($b === null) {
             return false;
@@ -312,14 +320,14 @@ function bounty_on(int $target): int
     return (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open'", [$target]);
 }
 
-/** The hitlist: players with a price on their head, biggest first. */
-function bounty_hitlist(int $limit = 50): array
+/** The hitlist: players with a price on their head, biggest first. With $only just that one, who may be too far down to be on it. */
+function bounty_hitlist(int $limit = 50, int $only = 0): array
 {
     global $db;
     return $db->all(
         "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`
          FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
-         WHERE `b`.`status` = 'open' GROUP BY `b`.`target` ORDER BY `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
+         WHERE `b`.`status` = 'open'" . ($only > 0 ? " AND `b`.`target` = {$only}" : '') . " GROUP BY `b`.`target` ORDER BY `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
 }
 
 /**
