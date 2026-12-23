@@ -152,7 +152,7 @@ return [
             'You may be given one in your change. Look at it closely before you decide what to do with it.'],
         'facts' => ['Counters a day' => $c('FUNNY_PASSES', 3)], 'go' => ['funny.php' => 'Funny money']],
     'casino' => ['group' => 'Money', 'title' => 'Cards and dice', 'icon' => 'cards', 'page' => 'backroom.php',
-        'text' => ['The house has an edge. It is small, it is printed on the page, and it never gets tired.', 'There is a limit to what you can lose in a day, and you can set a lower one. Game money only.'], 'go' => ['backroom.php' => 'The back room']],
+        'text' => ['The house has an edge. It is small, it is printed on the page, and it never gets tired.', 'There is a limit to what you can lose in a day, and you can set a lower one. Game money only.'], 'go' => ['casino.php' => 'The casino floor', 'backroom.php' => 'The back room']],
 
     // ---- other people
     'gangs' => ['group' => 'Other people', 'title' => 'Gangs and turf', 'icon' => 'flag',

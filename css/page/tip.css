@@ -1,0 +1,10 @@
+@charset "ISO-8859-1";
+/* The Tip: six heaps on one long floor. */
+.tip-day{margin:0 0 14px;color:var(--mute)}.tip-day b{font-size:26px;color:var(--ink);margin-right:4px}
+.heaps{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 22px}
+.heaps li{display:grid;grid-template-rows:auto 1fr auto;gap:10px;justify-items:start}.heaps svg{width:100%;height:auto;display:block}
+.heaps h4{margin:0 0 3px}.heaps p{margin:0 0 10px;color:var(--mute);font-size:15px}.heaps small{display:block;margin-top:7px;font-size:14px;color:var(--mute)}.heaps form,.heaps button{width:100%}
+.tip-deep{display:flex;gap:4px}.tip-deep i{flex:1;max-width:34px;height:7px;background:var(--line)}.tip-deep .on{background:#8A6B45}.tip-deep .next{background:none;box-shadow:inset 0 0 0 2px var(--acc)}
+.tip-got{display:block;margin-bottom:6px}
+.tip-throw{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}.tip-throw form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.tip-throw label{flex:1 1 200px;margin:0}.tip-throw label+label{flex:0 1 120px}.tip-throw select,.tip-throw input{width:100%}
+@media (max-width:700px){.heaps{grid-template-columns:minmax(0,1fr);gap:22px}.heaps li{grid-template:auto auto/112px minmax(0,1fr);gap:10px 14px;align-items:start}.heaps form{grid-column:1/-1}}

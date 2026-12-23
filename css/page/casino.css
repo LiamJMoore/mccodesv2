@@ -1,0 +1,39 @@
+@charset "ISO-8859-1";
+/* The casino floor, as a walk through it: a panelled wall of machines, the carpet, the curtain, and the wet street outside. */
+.cf{margin:0 -26px -26px}
+.cf>h3,.cf>.lede,.cf>.cs-limit,.cf>.quiet{margin-left:26px;margin-right:26px}
+.page .cf .cs-limit{max-width:none;margin-bottom:22px;margin-top:0}
+.cf section{position:relative;padding:22px 26px 28px}
+.cf h4{position:relative;margin:0 0 14px;font-size:26px}
+.cf ul{position:relative;list-style:none;display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));gap:22px;margin:0;padding:0;align-items:end}
+.cf li a{display:flex;flex-direction:column;height:100%;box-sizing:border-box;color:var(--ink)!important;text-decoration:none}
+.cf li{height:100%}
+.cf li a>svg{display:block;width:100%;height:auto}
+.cf li b{margin-top:10px;font:900 25px/1.05 var(--disp)}
+.cf .line{margin:3px 0 0;color:#D6D0C2;font-size:15px;line-height:1.4}
+.cf .brass{display:block;width:fit-content;max-width:100%;min-width:160px;box-sizing:border-box;margin-top:auto;padding-top:9px}
+.cf .brass i{display:block;padding:4px 10px;background:#C9A24B;color:#181204;font:600 14px/1.35 var(--body)}
+.cf .brass i:first-child{padding-top:7px;border-radius:4px 4px 0 0}.cf .brass i:last-child{padding-bottom:7px;border-radius:0 0 4px 4px}
+.cf li a:hover b,.cf li a:focus-visible b{color:var(--acc3)}.cf li a:hover .brass i{background:var(--acc3)}
+.cf li a:focus-visible{outline:3px solid var(--acc3);outline-offset:6px}
+
+.cf-wall{--k:3;background:#35191A;border-top:8px solid #6E452A}
+.cf-wall::before{content:"";position:absolute;inset:0 0 0 0;background:repeating-linear-gradient(90deg,#3E1F20 0 2px,#0000 2px 74px)}
+.cf-wall::after{content:"";position:absolute;left:0;right:0;bottom:0;height:128px;background:#23100F;border-top:7px solid #6E452A;z-index:0}
+.cf-wall ul{z-index:1;gap:34px;max-width:760px;margin:0 auto}.cf-wall li a>svg{max-width:210px;margin:0 auto}.cf-wall li b{text-align:center;font-size:27px}.cf-wall .brass{margin-inline:auto;text-align:center}
+.cf-pit{--k:2;background:#22303A;border-top:10px solid #15100C}
+.cf-pit::before{content:"";position:absolute;inset:0;background:conic-gradient(from 45deg at 50% 50%,#2A3B47 0 25%,#0000 0 50%,#2A3B47 0 75%,#0000 0) 0 0/64px 64px;opacity:.7}
+.cf-pit ul{gap:44px}
+.cf-back{--k:4;background:#2A2130;border-top:26px solid #6B2436}
+.cf-back::before{content:"";position:absolute;left:0;right:0;top:-4px;height:18px;background:radial-gradient(circle at 23px 0,#6B2436 23px,#0000 24px) 0 0/46px 18px}
+.cf-street{--k:3;background:#14181D;border-top:14px solid #3B3F45;margin-bottom:22px}
+.cf-street::before{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:repeating-linear-gradient(90deg,#1B2127 0 88px,#14181D 88px 90px)}
+.cf>.quiet{margin-bottom:26px}
+@media (max-width:900px){.cf-back{--k:2}}
+@media (max-width:640px){
+  .cf{margin:0 -14px -20px}.cf>h3,.cf>.lede,.cf>.cs-limit,.cf>.quiet{margin-left:14px;margin-right:14px}
+  .cf section{padding:16px 12px 22px}.cf ul,.cf-pit ul{gap:22px 14px}
+  .cf-wall ul{gap:10px}.cf-wall li b{display:grid;place-items:center;min-height:42px;font-size:19px}.cf-wall::after{height:137px}.cf .brass{min-width:100px}.cf-wall .brass i{padding-inline:3px;font-size:13px}
+  .cf-pit{--k:1}.cf-pit li a>svg{max-width:310px;margin:0 auto}
+  .cf-street{--k:2}.cf li b{font-size:22px}.cf .brass i{padding-inline:7px;font-size:13.5px}
+}

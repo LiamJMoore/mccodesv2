@@ -115,7 +115,7 @@ echo "<div class='br'><h3>The Back Room</h3><p class='lede'>Through the barber's
 foreach (['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'book' => 'Your limits'] as $k => $name) {
     echo "<a href='backroom.php?t={$k}'" . ($k === $t ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
-echo "<a href='cardroom.php'>Card rooms</a></nav>{$said}";
+echo "<a href='cardroom.php'>Card rooms</a><a href='casino.php'>The floor</a></nav>{$said}";
 
 if ($t === 'jack') {
     $open = $jack !== null && (int)$jack['open'] === 1;
@@ -305,7 +305,7 @@ if ($t === 'jack') {
     }
     echo "<p class='quiet'>Money still on the table counts as lost until it comes back.</p></section>
     <section><h4>Today&#39;s limit</h4><p class='sum'><b>" . money_formatter($today['left']) . '</b> left to lose of ' . money_formatter($today['limit']) . "</p><span class='bar'><i style='--v:" . ($today['limit'] > 0 ? min(100, (int)round($lost / $today['limit'] * 100)) : 100) . "%'></i></span>
-    <p>The house stops you at " . money_formatter($house) . " a day at your level. You can set a lower limit of your own.</p>"
+    <p>The house stops you at " . money_formatter($house) . " a day at your level, over everything: these tables, the <a href='casino.php'>slots, the roulette and the lucky boxes</a>, the card rooms and the races. You can set a lower limit of your own.</p>"
         . $form('limit', "<label for='limit'>The most I will lose in a day</label><input id='limit' type='text' inputmode='numeric' pattern='[0-9]*' maxlength='9' name='limit' value='" . ($today['own'] ?? '') . "' placeholder='No limit of my own' /><button>Set it</button>", [], 'br-limit')
         . "<p class='quiet'>A lower limit starts now. A higher one, or none, starts tomorrow. Set it to 0 to keep yourself out.</p></section></div>";
 }

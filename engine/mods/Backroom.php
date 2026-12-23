@@ -18,7 +18,8 @@ declare(strict_types=1);
  * Dice move money between players and the house keeps 2% of the pot. Nothing here earns money over time, so winnings need
  * no cap. Gold and real money never come into it.
  */
-const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'race' => 'The races', 'hold' => 'Card rooms', 'mate' => 'Crosstown'];
+const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'race' => 'The races', 'hold' => 'Card rooms', 'mate' => 'Crosstown',
+    'slot' => 'Slot machines', 'roul' => 'Roulette', 'box' => 'Lucky boxes'];       // the last three are played on the floor (engine/mods/Casino.php), under the same limit
 const MCC_BACK_STAKE_MIN = 100;
 const MCC_BACK_STAKE_STEP = 10;            // stakes are whole tens, so three-to-two never rounds
 const MCC_BACK_STAKE_PER_LEVEL = 250;      // the biggest stake against the house, for each level...
