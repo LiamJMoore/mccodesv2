@@ -382,24 +382,22 @@ function siege_item(array $row): string
     return "<li><a href='siege.php?night={$row['id']}'><b>" . e($g['name']) . "</b><span>{$what}</span><small>{$when}</small></a></li>";
 }
 
-/** For other pages: the nights coming, going on and lately over, in a city or in all of them, as a list, or '' if there have been none. */
-function siege_list(int $limit = 6, int $city = 0): string
+/** For other pages: the nights coming, going on and lately over, as a list, or '' if there have been none. */
+function siege_list(int $limit = 6): string
 {
     global $db;
-    $rows = $db->all("SELECT `id`, `precinct`, `a_name`, `b_name`, `stake`, `met`, `state`, `starts`, `ended`, `winner`, `how`, `a_score`, `b_score` FROM `v4_sieges` WHERE `state` <> 'off'" . ($city > 0 ? ' AND `city` = ?' : '') . " ORDER BY `state` = 'over', `id` DESC LIMIT " . max(1, min(20, $limit)), $city > 0 ? [$city] : []);
+    $rows = $db->all("SELECT `id`, `precinct`, `a_name`, `b_name`, `stake`, `met`, `state`, `starts`, `ended`, `winner`, `how`, `a_score`, `b_score` FROM `v4_sieges` WHERE `state` <> 'off' ORDER BY `state` = 'over', `id` DESC LIMIT " . max(1, min(20, $limit)));
     return $rows ? "<ul class='nights'>" . implode('', array_map('siege_item', $rows)) . '</ul>' : '';
 }
 
-/** For turf.php: who has the two precincts of a city, and what is on the walls. */
-function siege_precincts(int $city): string
+/** For turf.php: who has the two precincts of a city. $flags is what turf_standings() says of them. */
+function siege_precincts(int $city, array $flags): string
 {
-    global $db;
-    $rows = array_column($db->all('SELECT * FROM `v4_precincts` WHERE `id` IN (?, ?)', [$city * 10, $city * 10 + 1]), null, 'id');
     $o = "<section class='whole precincts'><h4>The two precincts</h4><p class='lede'>Five blocks each. A gang can call out whoever has one: a night, a day or more ahead, over ten places on a plan.</p><ul class='nights'>";
     foreach ([0, 1] as $mob) {
         $id = $city * 10 + $mob;
-        $x = siege_holder($id, $rows[$id] ?? null);
+        $x = siege_holder($id, $flags[$mob]);
         $o .= "<li><a href='siege.php?ground={$id}'><b>" . e(siege_ground($id)['name']) . '</b><span>' . e($x['name']) . ($x['gang'] > 0 ? ' have it, since ' . date('j F', $x['since']) : ', as always') . '</span><small>The plan</small></a></li>';
     }
-    return $o . '</ul>' . siege_list(4, $city) . '</section>';
+    return $o . '</ul></section>';
 }

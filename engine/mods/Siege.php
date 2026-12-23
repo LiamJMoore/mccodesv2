@@ -1208,7 +1208,7 @@ array_unshift($GLOBALS['mcc_scene_notes'], 'siege_clock');
 
 $GLOBALS['mcc_swift_clocks'][] = function (int $userid, int $now): array {       // swift_clock(), which is loaded after this
     global $db, $set;
-    if ((int)($set['engine_siege_due'] ?? 4000000000) >= 4000000000) {           // no night anywhere, and nothing asked
+    if ((int)($set['engine_siege_due'] ?? 4000000000) > $now + 7200) {           // no night anywhere within two hours, and nothing asked
         return [];
     }
     $r = $db->row("SELECT `s`.`id`, `s`.`state`, `s`.`next_at`, `s`.`precinct` FROM `v4_siege_men` AS `m` INNER JOIN `v4_sieges` AS `s` ON `s`.`id` = `m`.`siege` WHERE `m`.`userid` = ? AND `s`.`state` IN ('called', 'on') LIMIT 1", [$userid]);

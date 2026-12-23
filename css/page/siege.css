@@ -70,7 +70,7 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .nof{width:32px;height:32px;border-radius:4px;background:var(--card2)}
 .nights{list-style:none;margin:0;padding:0}.nights li{border-bottom:1px solid var(--line)}.nights a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:10px 0;color:var(--ink)}.nights b{font:900 21px/1.2 var(--disp)}.nights span{grid-row:2;color:var(--mute)}.nights small{text-align:right}.nights a:hover b{color:var(--acc3)}
 
-@media (max-width:1020px){.field,.halves{grid-template-columns:minmax(0,1fr)}.bill{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;grid-row:1}}
+@media (max-width:1020px){.map,.desk{display:contents}.map>*{order:1}.desk>*{order:2}.map>section{order:3;margin:0}.key{margin-top:-14px}.field,.halves{grid-template-columns:minmax(0,1fr)}.bill{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;grid-row:1}}
 @media (max-width:560px){
 .bill{gap:16px 14px;padding:16px 0}.bill .camp,.bill .camp:last-child{flex-direction:column;align-items:flex-start;gap:8px}.bill .camp:last-child{align-items:flex-end}.bill .camp p{font-size:20px}
 .plan .nm{font-size:33px;stroke-width:9px}.plan .ct{font-size:29px}
