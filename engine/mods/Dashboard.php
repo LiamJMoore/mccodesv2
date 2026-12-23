@@ -25,6 +25,7 @@ function dash_totals(): array
     $out = array_map('intval', $u);
     $out['vaults'] = (int)$db->value('SELECT COALESCE(SUM(`gangMONEY`), 0) FROM `gangs`');
     $out['islands'] = (int)$db->value('SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands`');
+    $out['islands'] += (int)$db->value('SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate`');            // and the vaults under players' houses
     $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'");
     $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['islands'] + $out['bounty_pot'];
     $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports`');

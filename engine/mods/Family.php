@@ -302,6 +302,9 @@ function family_bars(array $me): array
     if (loan_of($id) !== null) {
         $out[] = 'You owe the loan shark. He does not take heirs into account.';
     }
+    if (deed_ties($id)['tenant'] || $GLOBALS['db']->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `state` = 'on' LIMIT 1", [$id]) !== null) {
+        $out[] = 'There is a lease or a mortgage in your name. An heir cannot sign for either, so see it closed.';
+    }
     if (chase_get($id) !== null || fight_open($id) !== null) {
         $out[] = 'You are in the middle of something. Finish it.';
     }

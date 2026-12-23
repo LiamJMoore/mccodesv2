@@ -142,6 +142,10 @@ function marriage_move_in(int $userid): ?string
             $why = 'Your spouse is living at your place.';
             return false;
         }
+        if ($db->value('SELECT 1 FROM `v4_deeds` WHERE `tenant` IN (?, ?)', [$userid, (int)$me['spouse']]) !== null) {
+            $why = 'One of you rents. The lease has your names the wrong way round for that.';
+            return false;
+        }
         if ((int)$them['maxwill'] <= (int)$me['maxwill']) {
             $why = 'Your own house is at least as good as theirs. Ask them to move in with you.';
             return false;

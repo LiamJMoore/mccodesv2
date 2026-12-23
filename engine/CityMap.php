@@ -114,7 +114,7 @@ function city_places(array $ir): array
             'under.php' => ['pick', 'The Underground', 'Go down. Come back with something.', 'station'],
             'streets.php' => ['lamp', 'Hit the Streets', 'Walk about. See who you meet.', 'tenement'],
             'outfit.php' => ['users', 'Your Outfit', 'People who run errands for you.', 'hideout'],
-            'home.php' => ['home', 'Your Place', 'Fit it out, have people round.', 'house'],
+            'house.php' => ['home', 'Your House', 'Rooms, furniture, a vault, and who is on the door.', 'house'],
             'estate.php' => ['home', 'Estate Agent', 'A bigger house means more will.', 'house'],
             'turf.php' => ['flag', 'Territory', 'Ten blocks, and somebody has every one.', 'flagpole'],
         ]],
