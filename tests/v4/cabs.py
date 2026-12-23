@@ -199,8 +199,13 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     check(num("SELECT energy FROM users WHERE userid = 2") == 90 and num("SELECT shifts FROM v4_cabs WHERE userid = 2") == 1 and held("shift")["stage"] == "kerb", "the keys taken from four browsers are taken once", sql("SELECT energy FROM users WHERE userid = 2"))
     a, was = s.get("/taxi.php")[2], held("shift")
     check(scene(a) == scene(s.get("/taxi.php")[2]) and held("shift") == was, "the same person is at the kerb however often you look")
-    hidden = re.sub(r"<svg.*?</svg>", "", a, flags=re.S)
-    check("broke" not in hidden and "queue" not in hidden, "whether they can pay is not in the page")
+    # the taxi page itself, without the menu around it: there is a pawnBROKEr in that
+    taxi = a.split('<main', 1)[1].split('</main>', 1)[0]
+    taxi = taxi[re.search(r"<h3\b", taxi).start():]
+    hidden = re.sub(r"<svg.*?</svg>", "", taxi, flags=re.S)
+    told = re.findall(r".{0,60}(?:broke|queue).{0,40}", hidden)
+    check("At the wheel" in hidden, "the taxi page is what is looked at", hidden[:200])
+    check(not told, "whether they can pay is not in the page", told)
     page = post(s, {"do": "hail", "who": who[0], "to": "docks", "seq": seq()}, a)
     check(not held(), "nobody is driven while driving")
     for n in range(80):
