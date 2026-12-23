@@ -25,10 +25,10 @@
             out.push({ href: href, name: name, where: where, badge: badge, hot: hot });
         }
         document.querySelectorAll('.side-nav a[href]').forEach(function (a) {
-            var group = a.closest('.nav-group'), title = group && group.querySelector('b'), badge = a.querySelector('.nav-badge'), text = a.querySelector('span') || a;
+            var group = a.closest('.nav-group'), title = group && group.querySelector('b'), badge = a.querySelector('.nav-badge'), text = a.querySelector('span') || a, named = a.title.trim();       // "Your Gang: Red Hand", found by either
             if (a.closest('.nav-online')) { return; }
             if (!title) { for (title = a.previousElementSibling; title && title.tagName !== 'B'; title = title.previousElementSibling) { /* the staff menu has plain headings */ } }
-            add(a.getAttribute('href'), text.textContent.trim(), title ? title.textContent : '', badge ? badge.textContent : '', a.classList.contains('hot'));
+            add(a.getAttribute('href'), named || text.textContent.trim(), title ? title.textContent : '', badge ? badge.textContent : '', a.classList.contains('hot'));
         });
         var more = document.getElementById('mcc-places');
         if (more) { JSON.parse(more.textContent).forEach(function (p) { add(p[0], p[1], p[2], '', false); }); }

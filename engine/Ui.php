@@ -94,12 +94,16 @@ function ui_here(): string
     return basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
 }
 
-/** One menu link: icon, words, and a small count or word beside it when there is something waiting. */
-function ui_link(string $href, string $icon, string $label, string|int $badge = '', bool $hot = false): string
+/**
+ * One menu link: icon (its name, or an <svg> of its own), words, and a small count or word beside it when there is something waiting.
+ * $place: what the place is called, when the words are something else ("Your Gang" for a link that says "Red Hand"). HTML, as $label is.
+ */
+function ui_link(string $href, string $icon, string $label, string|int $badge = '', bool $hot = false, string $place = ''): string
 {
     $on = ui_here() === basename((string)parse_url($href, PHP_URL_PATH));
     $b = $badge !== '' && $badge !== 0 && $badge !== '0' ? "<em class='nav-badge'>" . e((string)$badge) . '</em>' : '';
-    return "<a href='{$href}' class='nav-a" . ($on ? ' on' : '') . ($hot ? ' hot' : '') . "'" . ($on ? " aria-current='page'" : '') . '>' . ui_icon($icon) . "<span>{$label}</span>{$b}</a>";
+    $title = $place !== '' && $place !== $label ? " title='{$place}: {$label}'" : '';
+    return "<a href='{$href}' class='nav-a" . ($on ? ' on' : '') . ($hot ? ' hot' : '') . "'{$title}" . ($on ? " aria-current='page'" : '') . '>' . ($icon[0] === '<' ? $icon : ui_icon($icon)) . "<span>{$label}</span>{$b}</a>";
 }
 
 /** A titled group of menu links. $links is a list of ui_link() strings. */

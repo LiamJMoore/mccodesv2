@@ -32,13 +32,14 @@ function daily_reward(int $streak, int $level = 1): array
  * Where the player stands today:
  * ['claimed' => claimed today?, 'streak' => their streak as it counts today, 'next' => the day number a claim now
  *  would be, 'best' => longest ever, 'claims' => total, 'reward' => what claiming now pays]
+ * $row: their v3_daily row, or null for none, if it has been read already.
  */
-function daily_status(int $userid, int $level = 1, ?string $today = null): array
+function daily_status(int $userid, int $level = 1, ?string $today = null, array|null|false $row = false): array
 {
     global $db;
     $today ??= date('Y-m-d');
     $yesterday = date('Y-m-d', strtotime($today . ' -1 day'));
-    $r = $db->row('SELECT `last_claim`, `streak`, `best`, `claims` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
+    $r = $row !== false ? $row : $db->row('SELECT `last_claim`, `streak`, `best`, `claims` FROM `v3_daily` WHERE `userid` = ?', [$userid]);
     $claimed = $r !== null && $r['last_claim'] === $today;
     $alive = $r !== null && ($r['last_claim'] === $today || $r['last_claim'] === $yesterday);
     $streak = $alive ? (int)$r['streak'] : 0;
