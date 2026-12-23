@@ -76,7 +76,7 @@ if (!isset($open[$to]) && !($to === MCC_TRAVEL_ISLAND && $me['isle'] !== null &&
 $stuck = (int)$ir['jail'] > 0 ? 'jail' : ((int)$ir['hospital'] > 0 ? 'hospital' : '');
 if ($last !== null && $said === '' && (int)$last['landed'] > time() - 90 && (int)$last['city'] === ($me['there'] ? MCC_TRAVEL_ISLAND : $here)) {
     $said = play_outcome((int)$last['bad'] > 0 ? 'lose' : 'info', 'You are in ' . e(travel_name((int)$last['city'], $me['isle'])),
-        trim(e($last['news']) . ((int)$last['city'] === MCC_TRAVEL_ISLAND ? " <a href='island.php'>Go ashore</a>" : ($me['crates'] > 0 ? " You are carrying {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ". <a href='trade.php'>Trading post</a>" : ''))));
+        trim(e($last['news']) . ((int)$last['city'] === MCC_TRAVEL_ISLAND ? " <a href='island.php'>Go ashore</a>" : ($me['crates'] > 0 ? " You are carrying {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ". <a href='trade.php'>Trading post</a>" : '') . " <a href='landmark.php'>" . landmark_of($here)['name'] . '</a>')));
 }
 echo "{$said}<h3>Departures</h3><p class='lede'>" . ($me['there']
     ? 'You are on ' . e($me['isle']['name']) . ". The launch runs back to " . e(city_name($here)) . " in <time data-left='{$MCC_ISLE['left']}' data-reload>" . $clock($MCC_ISLE['left']) . '</time>, or leave when you like.'
@@ -95,7 +95,7 @@ if ($to !== null) {
     if ($me['vehicle'] === null) {
         array_shift($ways);
     }
-    echo "<section class='go' id='go'><h4>To " . e(travel_name($to, $me['isle'])) . '</h4><p>' . number_format($miles) . ' miles. ' . ($me['crates'] > 0 ? "You have {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ' with you' . ($me['hot'] > 0 ? ", {$me['hot']} of them contraband" : '') . '.' : 'You are travelling light.') . "</p><ul class='ways'>";
+    echo "<section class='go' id='go'><h4>To " . e(travel_name($to, $me['isle'])) . '</h4><p>' . number_format($miles) . ' miles. ' . ($me['crates'] > 0 ? "You have {$me['crates']} " . ($me['crates'] === 1 ? 'crate' : 'crates') . ' with you' . ($me['hot'] > 0 ? ", {$me['hot']} of them contraband" : '') . '.' : 'You are travelling light.') . '</p>' . ($to !== MCC_TRAVEL_ISLAND ? '<p>' . landmark_line($to) . '</p>' : '') . "<ul class='ways'>";
     $usual = travel_usual($me, $miles, $isle, $to);
     foreach ($ways as $way) {
         $q = travel_quote($me, $way, $miles, $isle, $to);
@@ -107,6 +107,7 @@ if ($to !== null) {
     echo '</ul></section>';
 }
 // the line wanders: each stop has its own place across the track, and the track joins them up
+$marks = landmark_mine($userid);                                                // what they have waiting at the landmarks along it
 echo "<h4>Every stop</h4><ol class='line'>";
 $ids = array_keys($cities);
 $x = array_map(fn ($id) => art_random($id * 41 + 3)(0, 1) === 1 ? 46 : 18, $ids);
@@ -130,7 +131,7 @@ foreach ($ids as $i => $id) {
     }
     echo "<li class='" . ($at_home ? 'here' : ($far ? 'far' : '')) . "'><div class='track' style='--x:{$mid}px'><svg viewBox='0 0 64 100' preserveAspectRatio='none' aria-hidden='true'><path d='{$path}'/></svg><i></i></div>
     <div class='stop-art' style=\"background-image:url('" . art_city_url($id) . "')\"></div>
-    <div class='stop-what'><h4>" . e($c['name']) . '</h4>' . weather_word($id) . '<p>' . e($c['desc']) . '</p><small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>
+    <div class='stop-what'><h4>" . e($c['name']) . '</h4>' . weather_word($id) . '<p>' . e($c['desc']) . "</p><p class='stop-mark'>" . landmark_line($id) . (isset($marks[$id]) && ($w = landmark_waiting($id, $marks[$id])) !== '' ? " <em>{$w}.</em>" : '') . '</p><small>' . number_format($c['people']) . ($c['people'] === 1 ? ' player' : ' players') . " there. Level {$c['level']} and up.</small></div>
     <div class='stop-go'>{$go}</div></li>";
 }
 echo '</ol>';
