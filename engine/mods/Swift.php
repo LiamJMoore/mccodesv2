@@ -15,7 +15,7 @@ declare(strict_types=1);
  *   Clocks          swift_clocks() is everything the player is waiting for. A new system adds its own with swift_clock().
  *   Kinds           swift_kind() sorts an event's words into the kinds a player can choose to hear about.
  */
-const SWIFT_AHEAD = ['index', 'explore', 'gym', 'criminal', 'bank', 'inventory', 'job', 'shops', 'missions', 'daily', 'season', 'achievements', 'merits', 'fame', 'hospital', 'jail', 'trade', 'stocks',
+const SWIFT_AHEAD = ['index', 'explore', 'gym', 'criminal', 'bank', 'inventory', 'job', 'shops', 'missions', 'daily', 'season', 'achievements', 'merits', 'fame', 'hospital', 'jail', 'trade', 'stocks', 'crypto',
     'lottery', 'craft', 'auction', 'stall', 'business', 'bounties', 'turf', 'yourgang', 'pet', 'home', 'record', 'store', 'crystalshop', 'forums', 'userlist', 'search', 'skills', 'story', 'wanted', 'contests',
     'education', 'under', 'backroom', 'cityhall', 'motors', 'outfit', 'still', 'loanshark', 'invest', 'marriage', 'island', 'wire', 'newspaper', 'halloffame', 'ledger', 'preferences', 'monorail', 'itemmarket',
     'heat', 'tickets', 'gamerules', 'app'];
@@ -28,7 +28,7 @@ const SWIFT_TABS = [
     'index.php' => ['home', 'Home'], 'explore.php' => ['compass', 'Explore'], 'criminal.php' => ['mask', 'Crimes'], 'gym.php' => ['dumbbell', 'Gym'],
     'streets.php' => ['lamp', 'Streets'], 'missions.php' => ['target', 'Missions'], 'bank.php' => ['bank', 'Bank'], 'events.php' => ['bell', 'Events'],
     'mailbox.php' => ['mail', 'Mail'], 'phone.php' => ['phone', 'Phone'], 'chat.php' => ['chat', 'Chat'], 'yourgang.php' => ['users', 'Gang'],
-    'inventory.php' => ['bag', 'Bag'], 'heist.php' => ['vault', 'Heists'], 'stocks.php' => ['chart', 'Stocks'], 'motors.php' => ['car', 'Lock-up'],
+    'inventory.php' => ['bag', 'Bag'], 'heist.php' => ['vault', 'Heists'], 'stocks.php' => ['chart', 'Stocks'], 'crypto.php' => ['chart', 'Crypto'], 'motors.php' => ['car', 'Lock-up'],
     'wanted.php' => ['crosshair', 'Wanted'], 'job.php' => ['briefcase', 'Job'], 'home.php' => ['key', 'Place'], 'season.php' => ['star', 'Season'],
 ];
 const SWIFT_TABS_FIRST = ['index.php', 'explore.php', 'criminal.php', 'gym.php'];

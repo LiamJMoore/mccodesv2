@@ -249,7 +249,7 @@ function law_offer(array $p, array $c): array
     return ['fine' => days_share(law_fine_percent($s) * ($busy ? 0.5 : 0.75), $c['level']), 'days' => max(3, ($s > 4 ? 6 : 4) - ($busy ? 1 : 0))];
 }
 
-/** Take a fine: from the pocket, then from the bank. What could not be found is worked off as minutes. ['paid', 'minutes']. */
+/** Take a fine: from the pocket, then from the bank, then out of coins kept where a court can see them. What could not be found is worked off as minutes. ['paid', 'minutes']. */
 function law_fine(int $userid, int $sum): array
 {
     global $db;
@@ -258,7 +258,8 @@ function law_fine(int $userid, int $sum): array
     $bank = min($sum - $cash, max(0, (int)$r['bankmoney']));
     wallet_take($userid, 'money', $cash);
     wallet_take($userid, 'bankmoney', $bank);
-    return ['paid' => $cash + $bank, 'minutes' => $sum > 0 ? (int)ceil(12 * ($sum - $cash - $bank) / $sum) : 0];
+    $paid = $cash + $bank + coins_seize($userid, $sum - $cash - $bank);
+    return ['paid' => $paid, 'minutes' => $sum > 0 ? (int)ceil(12 * ($sum - $paid) / $sum) : 0];
 }
 
 function law_jail(int $userid, int $minutes, string $why): int

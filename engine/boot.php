@@ -129,6 +129,9 @@ if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
 if (time() >= (int)($set['engine_city_due'] ?? 0)) {
     backstage(city_tick(...));               // the Most Wanted and the city's happenings: whatever is due
 }
+if (time() >= (int)($set['engine_coin_due'] ?? PHP_INT_MAX)) {
+    backstage(coins_tick(...));              // the coins move every five minutes, and whoever was waiting for a price gets it (engine/mods/Coins.php)
+}
 if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
     backstage(contest_tick(...));            // a contest is due to start or to be settled (engine/mods/Contests.php)
 }

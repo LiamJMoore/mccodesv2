@@ -93,7 +93,8 @@ function city_places(array $ir): array
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
             'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
-            'cyberbank.php' => $cyber ? ['bank', 'Cyber Bank', 'An offshore account.', 'tower'] : null,
+            // one lot for the two of them: where the Cyber Bank stands, the coin exchange is in the list below the map
+            ...($cyber ? ['cyberbank.php' => ['bank', 'Cyber Bank', 'An offshore account.', 'tower']] : ['crypto.php' => ['chart', 'Crypto Exchange', 'Coins that never sleep, and a wallet nobody can see into.', 'tower']]),
         ]],
         'strip' => ['The Strip', [
             "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
@@ -189,7 +190,7 @@ function city_offices(array $ir): array
     $id = (int)$ir['userid'];
     $groups = [
         'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
-            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement']],
+            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
         'Rewards' => [['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],

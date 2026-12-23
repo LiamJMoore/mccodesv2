@@ -80,7 +80,7 @@ function loan_repay(int $userid, int $amount, ?int $now = null): int
 
 /**
  * The collectors call on a player whose loan is past its term, at most once a day. They take what is in the pocket,
- * then the bank, up to what is owed. Returns ['took' => , 'cleared' => bool] or null if there was nothing to do.
+ * then the bank, then coins on the exchange, up to what is owed. Returns ['took' => , 'cleared' => bool] or null if there was nothing to do.
  */
 function loan_collect(int $userid, ?int $now = null): ?array
 {
@@ -105,7 +105,7 @@ function loan_collect(int $userid, ?int $now = null): ?array
         if ($from_bank > 0) {
             wallet_take($userid, 'bankmoney', $from_bank);
         }
-        $took = $from_pocket + $from_bank;
+        $took = $from_pocket + $from_bank + coins_seize($userid, $l['owed'] - $from_pocket - $from_bank);
         if ($took >= $l['owed']) {
             $db->exec('DELETE FROM `v3_loans` WHERE `userid` = ?', [$userid]);
             event_add($userid, 'The loan shark\'s men came round and took ' . money_formatter($took) . '. Your debt is cleared.');
