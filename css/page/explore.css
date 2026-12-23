@@ -24,7 +24,7 @@
 .place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:100%;border-radius:5px;color:var(--ink)!important;text-align:center}
 .place svg{flex:none;width:64px;height:48px;overflow:visible}
 .b-wall{fill:var(--wall)}.b-dark{fill:var(--dark)}.b-lit{fill:var(--lit)}.b-gold{fill:var(--gold)}
-.place span{padding:1px 5px 2px;border-radius:3px;background:var(--plate);font:600 12px/1.2 var(--body);white-space:nowrap}
+.place span{max-width:calc(100% + 2px);padding:1px 5px 2px;border-radius:3px;background:var(--plate);font:600 12px/1.2 var(--body);text-wrap:balance}      /* a long name takes two lines, and stays off its neighbours */
 .place em{position:absolute;z-index:1;top:2px;left:50%;transform:translateX(-50%);padding:1px 6px 2px;border-radius:3px;background:#2E2E33;color:var(--ink);font:600 12px/1.25 var(--body);font-style:normal;white-space:nowrap}
 .place.waiting em{background:var(--acc);color:var(--on-gold)}
 .place:hover,.place.on{background:#FFFFFF1C}
@@ -40,7 +40,7 @@
 
 .districts{display:none}
 
-/* every place again, compact */
+/* every place there is: the page itself */
 .all-places>div{columns:4 170px;column-gap:26px}
 .all-places section{break-inside:avoid;margin:0 0 18px}
 .all-places h5{margin:0 0 2px;padding:0 0 4px;border-bottom:1px solid var(--line);font:600 13.5px var(--body);color:var(--mute)}
@@ -62,7 +62,7 @@
   .city-head{margin-bottom:8px}
   .city-pan{margin:0 -14px;border-width:1px 0;border-radius:0}
   .city{width:930px;min-width:930px}
-  .place span{max-width:96px;white-space:normal;text-wrap:balance}      /* a long name takes two lines, and stays off its neighbours */
+  .place span{max-width:96px}
   .districts{display:flex;gap:2px;margin:0 -14px;padding:0 8px;overflow-x:auto;scrollbar-width:none}
   .districts a{display:flex;align-items:center;min-height:42px;padding:0 13px;color:#CFCABD!important;font-weight:600;white-space:nowrap}
   .districts a.on{color:var(--acc3)!important;box-shadow:inset 0 -3px var(--acc)}
@@ -70,10 +70,9 @@
   .all-places a{min-height:40px}
 }
 
-/* somebody's first day: four doors, and the long list folded (explore.php) */
+/* somebody's first day: four doors above the list (explore.php) */
 .doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 22px;margin:4px 0 0;border-block:1px solid var(--line)}
 .doors a{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;color:var(--ink)!important}
 .doors .ic{color:var(--acc)}.doors b{display:block;line-height:1.25}.doors a:hover b{text-decoration:underline}
 .doors small{display:block;color:var(--mute);font-size:13.5px;line-height:1.3}
-.all-places summary{min-height:44px;padding:10px 0;font-size:18px;font-weight:600;cursor:pointer}
 @media (max-width:900px){.doors{grid-template-columns:1fr 1fr;gap:0 14px}.doors a{border-bottom:1px solid var(--line)}.doors a:nth-child(n+3){border-bottom:0}}

@@ -335,7 +335,7 @@ function yg_do_war_answer(int $gang, int $me): string
 /* ---- what is on tonight ---- */
 
 /** What the front page of a gang asks of the tables, in one question: its rooms, the cities it holds, and what is on tonight. */
-function tonight_book(int $gid, int $who): array
+function war_night_book(int $gid, int $who): array
 {
     global $db;
     // the operation, the night and the next lorries to leave, in one question: s_* is the night and r_* the lorries
@@ -352,7 +352,7 @@ function tonight_book(int $gid, int $who): array
 }
 
 /** Everything the whole gang can be part of now: rows of ['icon', 'title' => HTML, 'line' => HTML, 'to' => address, 'button', 'hot' => it wants this member]. One query, whatever there is. */
-function tonight_rows(array $y): array
+function war_night_rows(array $y): array
 {
     global $db, $userid;
     $gid = (int)$y['gang']['gangID'];
@@ -363,7 +363,7 @@ function tonight_rows(array $y): array
         $out[] = ['icon' => 'swords', 'title' => 'War with ' . gang_link($w['them']), 'line' => ($us === $them ? "Level at {$us}" : ($us > $them ? 'You lead by ' . ($us - $them) : 'They lead by ' . ($them - $us))) . ($w['ends'] > 0 ? ', ' . face_left($w['ends']) . ' left' : ''),
             'to' => "yourgang.php?action=warview#war-{$w['id']}", 'button' => 'Whom to hit', 'hot' => $w['ends'] > 0 && $w['ends'] < time() + MCC_WAR_LAST];
     }
-    $op = tonight_book($gid, (int)$userid);
+    $op = war_night_book($gid, (int)$userid);
     if ($op['s_id'] !== null) {
         $side = (int)$op['s_a'] === $gid ? 'a' : 'b';
         $left = max(0, MCC_SIEGE_FIELD - (int)$op['s_n']);
@@ -401,7 +401,7 @@ function tonight_rows(array $y): array
 
 function yg_tonight(array $y): string
 {
-    $rows = tonight_rows($y);
+    $rows = war_night_rows($y);
     $o = "<section class='yw-tonight'><h4>On tonight</h4>";
     if (!$rows) {
         return $o . "<p class='quiet'>Nothing yet. <a href='yourgang.php?action=crimes'>Plan an operation</a>, <a href='convoy.php?see=send'>send a lorry</a>, <a href='siege.php'>call a night</a> or <a href='yourgang.php?action=warview#declare'>find somebody to be at war with</a>.</p></section>";

@@ -47,7 +47,7 @@ return [
             'One big number loses to three decent ones.'], 'go' => ['gym.php' => 'Gym', 'education.php' => 'Courses']],
     'around' => ['group' => 'Start here', 'title' => 'Getting around', 'icon' => 'search',
         'text' => ['Press <b>/</b> on a keyboard, or Go to in the menu, and type where you want to be. It finds pages, and people too.',
-            'The bell holds what happened to you. The Wire is what happened to everybody else. Explore is the city as a map.'], 'go' => ['explore.php' => 'Explore', 'events.php' => 'Events', 'wire.php' => 'The Wire']],
+            'The bell holds what happened to you. The Wire is what happened to everybody else. Explore is every address in the city, and it has a map if you would rather look at one.'], 'go' => ['explore.php' => 'Explore', 'events.php' => 'Events', 'wire.php' => 'The Wire']],
 
     // ---- trouble
     'fights' => ['group' => 'Trouble', 'title' => 'Fighting', 'icon' => 'fist',
