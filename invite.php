@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $db->exec('UPDATE `v4_invite_codes` SET `words` = ? WHERE `userid` = ?', [max(0, min(count(MCC_INVITE_WORDS) - 1, in_int('words', 0, $_POST))) + (in_int('quiet', 0, $_POST) === 1 ? 100 : 0), $id]);
         $said = play_outcome('info', 'Printed', 'That is what your friend will see.');
     } else {
-        $said = $db->exec('UPDATE `v4_invites` SET `closed` = ? WHERE `friend` = ? AND `closed` = 0', [time(), $id]) === 1 ? play_outcome('info', 'You came on your own', 'They no longer see how you are doing here, and neither of you is paid for it from now on.') : play_outcome('info', 'Nothing to end', 'Nobody brought you, as far as the city knows.');
+        $said = invite_end($id) ? play_outcome('info', 'You came on your own', 'They no longer see how you are doing here, and neither of you is paid for it from now on.') : play_outcome('info', 'Nothing to end', 'Nobody brought you, as far as the city knows.');
     }
 }
 $paid_me = invite_check($id);                                        // whatever was waiting for either side of me

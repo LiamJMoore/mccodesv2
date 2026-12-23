@@ -44,6 +44,13 @@ function chronicle_find(string $what, callable $find): void
     }
 }
 
+/** Whoever began something that is still here: nobody by name (0) once their account is gone, so that what they began is written down all the same. */
+function chronicle_founder(int $who): int
+{
+    global $db;
+    return $db->value('SELECT 1 FROM `users` WHERE `userid` = ?', [$who]) === null ? 0 : $who;
+}
+
 function chronicle_with(int $others): string
 {
     return $others < 1 ? '' : ' and ' . ($others === 1 ? 'one other' : ($others < 11 ? ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][$others] : $others) . ' others');
@@ -273,8 +280,9 @@ function chronicle_gather(?int $now = null): void
     chronicle_source('works', $now, function (int $since) use ($db): ?int {
         foreach ($db->all('SELECT `id`, `kind`, `name`, `city`, `founder`, `opened` FROM `v4_works` WHERE `opened` > ? ORDER BY `opened` LIMIT 100', [$since]) as $w) {
             $facts = ['id' => (int)$w['id'], 'name' => 'The ' . $w['name'] . ' ' . (MCC_WORKS[$w['kind']]['name'] ?? ''), 'city' => (int)$w['city']];
-            chronicle_find('work', fn (): array => [(int)$w['founder'], (int)$w['opened'], $facts]);
-            chronicle_add('work', (int)$w['founder'], $facts, (int)$w['opened']);
+            $who = chronicle_founder((int)$w['founder']);
+            chronicle_find('work', fn (): array => [$who, (int)$w['opened'], $facts]);
+            chronicle_add('work', $who, $facts, (int)$w['opened']);
         }
         return null;
     });
@@ -289,13 +297,15 @@ function chronicle_gather(?int $now = null): void
     // ---- the firsts that are found by looking
     backstage(function () use ($db, $now, $mine, $a): void {
         chronicle_find('gang', function () use ($db, $now, $mine): ?array {
-            $g = $db->row("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE {$mine} AND `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangID` LIMIT 1");
-            if ($g === null) {
-                return null;
+            foreach ($db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE {$mine} AND `g`.`gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `g`.`gangID` LIMIT 50") as $g) {
+                $name = gang_plain($g['gangNAME']);
+                $said = $db->row("SELECT `userid`, `at` FROM `v4_wire` WHERE `kind` = 'gang' AND `text` = ? ORDER BY `id` LIMIT 1", [substr("founded a gang: {$name}", 0, 200)]);
+                $who = chronicle_founder((int)($said['userid'] ?? $g['gangPRESIDENT']));
+                if ($who === 0 || $db->value("SELECT 1 FROM `users` AS `u` WHERE `u`.`userid` = ? AND {$mine}", [$who]) !== null) {
+                    return [$who, (int)($said['at'] ?? $now), ['gang' => (int)$g['gangID'], 'gangn' => substr($name, 0, 80)]];
+                }
             }
-            $name = gang_plain($g['gangNAME']);
-            $said = $db->row("SELECT `userid`, `at` FROM `v4_wire` WHERE `kind` = 'gang' AND `text` = ? ORDER BY `id` LIMIT 1", [substr("founded a gang: {$name}", 0, 200)]);
-            return [(int)($said['userid'] ?? $g['gangPRESIDENT']), (int)($said['at'] ?? $now), ['gang' => (int)$g['gangID'], 'gangn' => substr($name, 0, 80)]];
+            return null;                                       // or whoever began it is somebody the book does not count
         });
         $firm = fn (string $more, array $with) => $db->row("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`owner`, `f`.`opened` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE {$mine}{$more} ORDER BY `f`.`opened`, `f`.`id` LIMIT 1", $with);
         $tell = fn (?array $f): ?array => $f === null || !isset(MCC_FIRMS[$f['kind']]) ? null : [(int)$f['owner'], (int)$f['opened'], ['firm' => (int)$f['id'], 'firmn' => $f['name'], 'a' => $a(MCC_FIRMS[$f['kind']]['name'])]];

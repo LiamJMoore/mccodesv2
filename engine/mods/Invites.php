@@ -89,7 +89,8 @@ function invite_begin(int $friend, int $by, int $now): void
 /**
  * Whether these two are two people, as far as anybody can tell: no device in common between the friend and any other account, no
  * address in common between the friend and whoever invited them or the others they invited, now or when they signed up. People staff have
- * written down as one household pass, and an address used by a crowd (a school, a telephone company) says nothing.
+ * written down as one household pass, and an address used by a crowd (a school, a telephone company) says nothing. Whoever invited and
+ * the ones they brought are not a crowd, however many they are: it has to be one without them.
  */
 function invite_clean(int $friend, int $by): bool
 {
@@ -112,12 +113,25 @@ function invite_clean(int $friend, int $by): bool
         [$friend, $by, $by, ...$mine, ...$mine, ...$mine]);
     foreach ($near as $r) {
         foreach (array_intersect($mine, [(string)$r['lastip'], (string)$r['lastip_login'], (string)$r['lastip_signup']]) as $ip) {
-            if (!household_same([$friend, (int)$r['userid']]) && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `lastip` = ? OR `lastip_login` = ? OR `lastip_signup` = ?', [$ip, $ip, $ip]) <= MCC_ACCT_CROWD) {
+            if (!household_same([$friend, (int)$r['userid']]) && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE (`lastip` = ? OR `lastip_login` = ? OR `lastip_signup` = ?) AND `userid` <> ? AND `userid` NOT IN (SELECT `friend` FROM `v4_invites` WHERE `by` = ?)', [$ip, $ip, $ip, $by, $by]) <= MCC_ACCT_CROWD) {
                 return false;
             }
         }
     }
     return true;
+}
+
+/** The friend says it is nobody's business. What was still to come for either side is not paid, nor told. False if there is nothing to end. */
+function invite_end(int $friend, ?int $now = null): bool
+{
+    global $db;
+    return $db->transaction(function () use ($db, $friend, $now): bool {
+        if ($db->exec('UPDATE `v4_invites` SET `closed` = ? WHERE `friend` = ? AND `closed` = 0', [$now ?? time(), $friend]) !== 1) {
+            return false;
+        }
+        $db->exec('UPDATE `v4_invite_steps` SET `paid` = 2 WHERE `friend` = ? AND `paid` = 0', [$friend]);
+        return true;
+    });
 }
 
 /** Whatever this friend has reached and has not been written down: written down, and paid to them. Then the other side's turn comes. */
@@ -183,6 +197,10 @@ function invite_settle(int $by, ?int $now = null): int
     }
     invite_code($by);                                         // the row that is locked below, for whoever invited with an old link
     foreach ($owed as $r) {
+        if ($r['username'] === null) {                        // the account is gone, and nobody can say any more whose it was
+            $db->exec('UPDATE `v4_invite_steps` SET `paid` = 2 WHERE `friend` = ? AND `paid` = 0', [$r['friend']]);
+            continue;
+        }
         if (!invite_clean((int)$r['friend'], $by)) {
             continue;
         }

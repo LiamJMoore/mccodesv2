@@ -259,14 +259,16 @@ function chronicle_lines(array $rows, array $also = [], ?array &$names = null): 
     $out = [];
     foreach ($rows as $r) {
         $d = $r['d'];
-        $r['html'] = ucfirst((string)preg_replace_callback('/(^|[.!?] )?\{(?:([pgfcmno]):)?([a-z]+)\}/', function (array $m) use ($d, $r, $know): string {
+        $r['html'] = ucfirst((string)preg_replace_callback('/(^|[.!?] )?\{(?:([pgfcmnow]):)?([a-z]+)\}/', function (array $m) use ($d, $r, $know): string {
             [, $start, $type, $key] = $m;
             $v = $d[$key] ?? '';
             if ($key === 'who' && $type === '') {
                 [$type, $v] = ['p', (int)$r['who']];
             }
+            $nobody = $start !== '' || $m[0][0] === '{' && str_starts_with($r['text'], $m[0]) ? 'Somebody' : 'somebody';
             return $start . match ($type) {
-                'p' => isset($know['p'][(int)$v]) ? "<a href='viewuser.php?u=" . (int)$v . "'>" . e((string)$know['p'][(int)$v]) . '</a>' : ($start !== '' || $m[0][0] === '{' && str_starts_with($r['text'], $m[0]) ? 'Somebody' : 'somebody'),
+                'p' => isset($know['p'][(int)$v]) ? "<a href='viewuser.php?u=" . (int)$v . "'>" . e((string)$know['p'][(int)$v]) . '</a>' : $nobody,
+                'w' => isset($know['p'][(int)$r['who']]) ? e((string)$v) : $nobody,
                 'g' => isset($know['g'][(int)$v]) ? "<a href='gangs.php?action=view&amp;ID=" . (int)$v . "'>" . gang_show($know['g'][(int)$v]) . '</a>' : e(gang_plain((string)($d[$key . 'n'] ?? 'a gang nobody remembers'))),
                 'f' => isset($know['f'][(int)$v]) ? "<a href='firms.php?f=" . (int)$v . "'>" . e((string)$know['f'][(int)$v]) . '</a>' : e((string)($d[$key . 'n'] ?? 'a company')),
                 'c' => e(city_name((int)$v)), 'm' => money_formatter((int)$v), 'n' => number_format((int)$v), 'o' => chronicle_nth((int)$v), default => e($start === '' && $m[0][0] === '{' && !str_starts_with($r['text'], $m[0]) && $key !== 'end' ? (string)preg_replace('/^The /', 'the ', (string)$v) : (string)$v),

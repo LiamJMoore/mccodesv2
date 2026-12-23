@@ -89,6 +89,11 @@ check($one("SELECT COUNT(*) FROM `v4_chronicle` WHERE `once` = 'deed:x:1' AND `s
 $name = "Caf\xe9 \x93Noir\x94";
 chronicle_add('retired', $a, ['id' => 5, 'name' => $name, 'level' => 40]);
 check(str_contains(html_entity_decode($line('retired:5'), ENT_QUOTES, 'ISO-8859-1'), "Caf\xe9"), 'letters with accents come back as they went in');
+chronicle_add('first', $a, ['what' => 'family', 'id' => 5, 'name' => 'Grandmother Quill', 'level' => 40]);
+check(str_contains($line('first:family'), 'Grandmother Quill'), 'an old name is an old name');
+$db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`) VALUES (?, 'unnamed', '1')", [$a]);
+check(!str_contains($line('first:family'), 'Quill') && str_starts_with($line('first:family'), 'Somebody') && !str_contains($line('retired:5'), 'Noir'), 'but not of somebody who asked not to be named', [$line('first:family'), $line('retired:5')]);
+$db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'unnamed'", [$a]);
 $db->exec('DELETE FROM `v4_chronicle`');
 
 // ---- the marks to beat
@@ -155,6 +160,30 @@ chronicle_gather($now);
 check($one('SELECT COUNT(*) FROM `v4_chronicle`') === $had, 'going round again from the start writes nothing twice');
 chronicle_gather((int)strtotime((date('Y') + 1) . '-01-02 12:00'));
 check(str_contains($line('year:' . date('Y')), date('Y')), 'a year that is over is closed', $line('year:' . date('Y')));
+// the first gang, begun by one of the staff, by somebody who has gone, and by somebody the book counts
+$db->exec("INSERT IGNORE INTO `users_roles` (`userid`, `staff_role`) VALUES (?, 1)", [$b]);
+staff_people(true);
+setting_put('staff_boards', '1');
+$db->exec("DELETE FROM `v4_wire` WHERE `kind` = 'gang'");
+$db->exec('DELETE FROM `gangs`');
+foreach ([['Staff Room', $b], ['Tom & Jerry\'s', 990001], ['Late Comers', $a]] as [$name, $who]) {
+    $db->insert('gangs', ['gangNAME' => htmlentities($name, ENT_QUOTES, 'ISO-8859-1'), 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $a, 'gangVICEPRES' => $a, 'gangCAPACITY' => 5, 'gangAMENT' => '']);
+    $db->exec("INSERT INTO `v4_wire` (`kind`, `userid`, `text`, `at`) VALUES ('gang', ?, ?, ?)", [$who, "founded a gang: {$name}", $now - 99]);
+}
+$db->exec("DELETE FROM `v4_chronicle` WHERE `once` = 'first:gang'");
+chronicle_gather($now);
+setting_put('staff_boards', '0');
+check(str_starts_with($line('first:gang'), 'Somebody founded') && str_contains($line('first:gang'), 'Jerry'), 'the first gang is in the book though its founder has gone', $line('first:gang'));
+$db->exec("INSERT INTO `v4_works` (`city`, `site`, `kind`, `name`, `founder`, `builder`, `diary`, `founded`, `opened`) VALUES (1, 'test', ?, 'Long Lost', 990001, '', '', ?, ?)", [array_key_first(MCC_WORKS), $now - 900, $now - 50]);
+$work = $one('SELECT MAX(`id`) FROM `v4_works`');
+$db->exec("DELETE FROM `v4_chronicle` WHERE `once` = 'first:work'");
+$db->exec("DELETE FROM `v4_chronicle_read` WHERE `source` = 'works'");
+chronicle_gather($now);
+check(str_contains($line("work:{$work}"), 'Long Lost') && stripos($line('first:work'), 'somebody') !== false, 'and so is the first great work', [$line("work:{$work}"), $line('first:work')]);
+$db->exec('DELETE FROM `v4_works` WHERE `id` = ?', [$work]);
+$db->exec('DELETE FROM `gangs`');
+$db->exec('DELETE FROM `users_roles` WHERE `userid` = ?', [$b]);
+staff_people(true);
 $errors = $one("SELECT COUNT(*) FROM `v4_faults` WHERE `what` LIKE 'Behind the page%'");
 check($errors === 0, 'and nothing broke behind the page', $db->all("SELECT * FROM `v4_faults` LIMIT 2"));
 check(chronicle_span(0) === 'less than a day' && chronicle_span(86400) === 'one day' && chronicle_span(400 * 86400) === '13 months' && chronicle_span(3 * 365 * 86400) === 'three years', 'lengths of time in words');
@@ -248,10 +277,37 @@ $db->exec("UPDATE `users` SET `lastip` = '10.77.0.1' WHERE `userid` IN (?, ?)", 
 check(!invite_clean($f4, $me) && !invite_clean($f5, $me), 'nor do two friends at one address');
 $db->exec("UPDATE `users` SET `lastip` = '127.0.0.1', `lastip_login` = '127.0.0.1', `lastip_signup` = '127.0.0.1' WHERE `userid` IN (?, ?)", [$f4, $f5]);
 check(invite_clean($f4, $me), 'an address that is nobody\'s says nothing');
+$crowd = function (int $n, int $by) use ($db, &$person): array {
+    $ids = [];
+    for ($i = 0; $i < $n; $i++) {
+        $ids[] = $x = $person('Crowd ' . chr(65 + $i) . ($by > 0 ? ' Own' : ' Other'), 2);
+        $db->exec("UPDATE `users` SET `lastip` = '10.78.0.1' WHERE `userid` = ?", [$x]);
+        $by > 0 && invite_begin($x, $by, time());
+    }
+    return $ids;
+};
+$own = $crowd(MCC_ACCT_CROWD + 2, $me);
+check(!invite_clean($own[0], $me), 'and a crowd of your own making is not a crowd');
+$crowd(MCC_ACCT_CROWD, 0);
+check(!invite_clean($own[0], $me), 'nor one that is not large enough without it');
+$db->exec("UPDATE `users` SET `lastip` = '10.78.0.1' WHERE `userid` = ?", [$person('One More', 2)]);
+check(invite_clean($own[0], $me), 'an address that really is a crowd\'s says nothing');
 $db->exec('UPDATE `users` SET `fedjail` = 1 WHERE `userid` = ?', [$f4]);
 check(!invite_clean($f4, $me), 'nothing for anybody in federal jail');
 $db->exec('UPDATE `v4_invites` SET `closed` = 1 WHERE `friend` = ?', [$f5]);
 check(invite_check($f5) === 0 && !invite_day($f5, 20990101), 'nor once the friend has ended it');
+// what was still to come when the friend ended it, or when their account went
+$host = $person('Second Host', 20);
+$ended = $person('Ended It', 6);
+$gone = $person('Went Away', 6);
+foreach ([$ended, $gone] as $x) {
+    invite_begin($x, $host, $now);
+    $db->exec('INSERT INTO `v4_invite_steps` (`friend`, `step`, `by`, `day`, `at`) VALUES (?, 5, ?, 20200101, ?)', [$x, $host, $now]);
+}
+$db->exec('DELETE FROM `users` WHERE `userid` = ?', [$gone]);
+$was = $cash($host);
+check(invite_end($ended) && !invite_end($ended) && invite_settle($host, $now) === 0 && $cash($host) === $was && $one('SELECT COUNT(*) FROM `events` WHERE `evUSER` = ?', [$host]) === 0, 'whoever invited is neither paid for somebody who has ended it nor told of them', $cash($host));
+check($one('SELECT COUNT(*) FROM `v4_invite_steps` WHERE `by` = ? AND `paid` = 0', [$host]) === 0, 'and a step nobody can be asked about any more is not looked at for ever');
 check(invite_day($f2, 20990101) && !invite_day($f2, 20990101) && invite_day($f2, 20990102), 'a day of play is counted once');
 $f6 = $bring('Player', 1, 0);
 $ir = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$f6]);

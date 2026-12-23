@@ -148,6 +148,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     _, four, _ = join("Lost", {"ref": "987654"})
     check([num(f"SELECT `by` FROM v4_invites WHERE friend = {x}") for x in (two, three)] == [2, 2] and four > 0 and num(f"SELECT COUNT(*) FROM v4_invites WHERE friend = {four}") == 0, "so does typing the code, or the old link; a link to nobody opens an account all the same")
     check(num("SELECT money FROM users WHERE username = 'Typist'") == 100, "a friend's code is not a promo code")
+    _, lost, body = join("Slip", {"promo": "BCDFG0"})
+    check(lost == 0 and "Nobody has that code" in body and "value='BCDFG0'" in body, "a code nobody has is said before the account is opened, and can be put right", re.findall(r"reg-no.{120}", body))
     page = s.get("/invite.php")[2]
     check("Three came" in page and "Newcomer" in page and "Level 1, " in page and "example.test" not in page and "127.0.0.1</" not in page, "the page has them, and says nothing about them but the game")
 
@@ -174,6 +176,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     s.get("/invite.php", {"do": "card", "words": "2", "quiet": "1", "tk": token(s.get("/invite.php")[2])})
     page = door.get(f"/register.php?i={code}")[2]
     check("The hours are terrible" in page and "player1" not in page, "a card can say something else, and leave the name off")
+    check("name='ref'" not in page and f"name='i' value='{code}'" in page, "nor is there a number that says whose it is")
 
     # a day of real play: ten things done, on pages that do them, and the step it was the last day for
     b = Session(srv.base)
