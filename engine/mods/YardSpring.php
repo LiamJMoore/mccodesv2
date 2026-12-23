@@ -40,7 +40,7 @@ const MCC_SPRING_STALE = 2400;             // after which a night nobody is mind
 const MCC_SPRING_ODDS = ['steady' => 44, 'bold' => 38, 'ready' => 10, 'who' => 10, 'way' => -14, 'in' => 8, 'talk' => -4, 'least' => 8, 'most' => 92];
 const MCC_SPRING_MINUTES = 2;              // sure ways there is time for, and one more if the first thing was as ready as it can be
 const MCC_SPRING_AWAY = 1;                 // no more trouble than this, and nobody has to choose anything
-const MCC_SPRING_RUN = [86, 11, 9];        // odds of running for it: to begin with, less for each trouble, more for each minute in hand
+const MCC_SPRING_RUN = [74, 12, 8];        // odds of running for it: to begin with, less for each trouble, more for each minute in hand
 const MCC_SPRING_PRICE = [40, 30];         // minutes, for being caught: free, and inside already
 const MCC_SPRING_COST = 4;                 // percent of a day's work, to start
 const MCC_SPRING_HAND = 2;                 // the same, for each part that is hired out

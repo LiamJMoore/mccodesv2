@@ -9,17 +9,17 @@ declare(strict_types=1);
  * is to learn them, not to be lucky.
  *
  * PRICES are worked out from the clock and move every MCC_YARD_PRICE bells. Each table is mad about one thing and has too much of
- * another, and that changes with the week. One purchase and one sale a bell, three of a thing at most; nothing can be sold at the bell
+ * another, and that changes with the week. One purchase and one sale a bell, two of a thing at most; nothing can be sold at the bell
  * it was bought. Pockets hold four and are emptied when you leave, unless there is a loose brick to put them behind.
  *
- * WHAT IT PAYS: a careful seller clears about 5 to 9 smokes an hour, which count towards the 40 a day like all the rest (tools/dev/yard_sim.php).
+ * WHAT IT PAYS: a careful seller clears about ten smokes an hour, and one who does not know the rounds about one, which count towards the 40 a day like all the rest (tools/dev/yard_sim.php).
  * Goods cannot be given to anybody or taken outside.
  */
 const MCC_YARD_GOODS = ['tea' => [3, 'Tea'], 'sugar' => [2, 'Sugar'], 'candles' => [4, 'Candles'], 'stamps' => [5, 'Stamps'], 'marmalade' => [6, 'Marmalade'], 'valves' => [8, 'Radio valves']];     // what a thing goes for on an ordinary day, in smokes
 const MCC_YARD_PRICE = 3;                  // bells between one price and the next
-const MCC_YARD_TASTE = [155, 60];          // percent: what a table is mad about this week, and what it has too much of
+const MCC_YARD_TASTE = [150, 60];          // percent: what a table is mad about this week, and what it has too much of
 const MCC_YARD_POCKET = 4;
-const MCC_YARD_LOT = 3;                    // of a thing, in one go
+const MCC_YARD_LOT = 2;                    // of a thing, in one go
 const MCC_YARD_SEARCH = ['seat' => 10, 'minder' => 10, 'least' => 2, 'most' => 60];
 
 /** What a thing goes for at a bell, before anybody's taste: percent of the ordinary price is between 65 and 145, and it walks rather than jumps. */
