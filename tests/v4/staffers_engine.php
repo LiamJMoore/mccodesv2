@@ -118,7 +118,8 @@ foreach (array_keys(MCC_THREADS) as $key) {
                 }
             }
             if ($answers && $v['picks']) {
-                $pick = array_rand($v['picks']);
+                $new = array_filter($v['picks'], fn ($p) => !isset($roads["{$f['st']['thread']['key']}:{$p}"]), ARRAY_FILTER_USE_KEY);
+                $pick = array_rand($new ?: $v['picks']);                      // one that has not been tried yet, while there is one
                 $list = $v['picks'][$pick]['who'] ?? null;
                 $now = $f['st']['thread']['key'];
                 $say = firm_thread_do($f, (string)$pick, $list ? (int)array_rand($list) : 0, $day);

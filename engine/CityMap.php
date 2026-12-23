@@ -127,7 +127,7 @@ function city_places(array $ir): array
             'pawn.php' => ['ticket', 'The Pawnbroker', 'Money on your things, and other people\'s things for sale.', 'shop'],
             'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
             'funny.php' => ['news', 'Funny Money', 'A press in a cellar, and notes that are nearly right.', 'factory'],
-            'con.php' => ['mask', 'The Long Con', 'Be somebody else for a week, for one afternoon.', 'dome'],
+            'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
         ]],
         'back' => ['Back Streets', [
             'criminal.php' => ['mask', 'Crimes', 'Spend brave, earn cash and experience.', 'tenement'],
@@ -148,7 +148,7 @@ function city_places(array $ir): array
             'residents.php' => ['users', 'Lodging House', 'See who is up, and who has work.', 'tenement'],
             'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
             'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
-            'mastery.php' => ['medal', 'The Masters', 'What you have done enough of to be known for.', 'school'],
+            'con.php' => ['mask', 'The Long Con', 'Be somebody else for a week, for one afternoon.', 'dome'],
             'works.php' => ['hammer', 'Great Works', 'What the city is building together.', 'factory'],
         ]],
         'square' => ['Courthouse Square', [
@@ -191,7 +191,7 @@ function city_offices(array $ir): array
     $groups = [
         'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['edge.php', 'chart', 'Your Edge'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['insider.php', 'eye', 'The Insider'], ['criminal.php?see=name', 'mask', 'The Old Hands'], ['job.php?see=record', 'briefcase', 'Your Working Life'], ['estate.php', 'home', 'Estate Agent'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
             (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, (int)$ir['gang'] > 0 ? ['yourgang.php?action=table', 'key', 'Your Gang\'s House'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], ['books.php', 'chart', 'The Books'], ['secrets.php', 'book', 'Your Notebook'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
-        'Rewards' => [['daily.php', 'gift', 'Daily Reward'], ['missions.php', 'target', 'Missions'], ['season.php', 'star', 'Season Pass'], ['contests.php', 'trophy', 'Contests'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
+        'Rewards' => [['mastery.php', 'medal', 'The Masters'], ['missions.php', 'target', 'Missions'], ['season.php', 'star', 'Season Pass'], ['contests.php', 'trophy', 'Contests'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
         'At the casino' => [['slotsmachine.php', 'dice', 'Slots'], ['roulette.php', 'dice', 'Roulette'], ['lucky.php', 'gift', 'Lucky Boxes']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['targets.php', 'crosshair', 'Targets'], ['gangwars.php', 'swords', 'Gang Wars'], ['fedjail.php', 'bars', 'Federal Jail'], ['notebook.php', 'book', 'Little Black Book'], ['films.php', 'eye', 'Projection Room'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
