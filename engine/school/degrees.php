@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 return [
 'law' => ['name' => 'Laws', 'title' => 'Bachelor of Laws', 'short' => 'LL.B.', 'teacher' => 'thrale', 'line' => 'For people who expect to need it.',
-    'does' => 'Four errands a day before a trial, and not three', 'page' => 'court.php',
+    'does' => 'Four errands a day before a trial instead of three', 'page' => 'court.php',
     'weeks' => [
         ['Miss Thrale puts a closed file on the desk. "He did it," she says. "You are for him. Where do you begin?"', [['With what they can prove', '"Good. It is always less than what happened."', 'the difference between doing it and being seen to'], ['With who else was there', '"There is always somebody. It is unkind, and it is allowed."', 'the convenience of other people'], ['With what he had for breakfast', 'She looks at you over the half-moons. "You would be surprised," she says.', 'breakfast, considered as an alibi']]],
         ['You find a paper that would sink him, and nobody else has seen it.', [['Hand it over', '"You would lose," she says. "You would lose standing up. I have seen it done, twice."', 'with some remarks on losing'], ['Put it back where it was', '"I have not heard you say so," she says, and turns the page.', 'with a chapter left out'], ['Ask him about it', '"Yes. It is the only answer that does not decide something for somebody else."', 'with the consent of the guilty']]],
@@ -16,7 +16,7 @@ return [
     ],
     'thesis' => [['Solve three cases, and see how it is done from the other side', 'cases', 3, 'cases.php'], ['Do four jobs for people on the telephone, and read the small print of each', 'phone_jobs', 4, 'phone.php'], ['Bring in two people who ran', 'hunts', 2, 'hunter.php']]],
 'medicine' => ['name' => 'Medicine', 'title' => 'Licentiate in Medicine', 'short' => 'L.M.', 'teacher' => 'karr', 'line' => 'The hours are bad, and the company is worse.',
-    'does' => 'You can set yourself right in hospital twice a day, and not once', 'page' => 'hospital.php',
+    'does' => 'You can set yourself right in hospital twice a day', 'page' => 'hospital.php',
     'weeks' => [
         ['The night ward. Three come in together, and there is one of you.', [['The one who is quiet', '"Yes," says the Matron, and has already gone to the second.', 'the silence of the badly hurt'], ['The child', '"The child has a cut knee. I know. Everybody does it once."', 'cut knees, and what they cost'], ['The one with a pistol', '"He goes last," says the Matron. "He always goes last."', 'the order of the queue']]],
         ['A man wakes. He will not walk again, and he asks you whether he will.', [['Tell him', 'He says thank you. He says it as one says it to somebody who has given back a thing that they had borrowed.', 'told plainly'], ['Tell him tomorrow', '"It will be just as true tomorrow," says the Matron. "And he will have slept."', 'told in the morning'], ['Ask him what he does for a living', 'He mends clocks. You both look at his hands, and then he laughs.', 'told by the hands']]],

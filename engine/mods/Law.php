@@ -226,7 +226,8 @@ function law_energy(array $me): int
 
 function law_errands_left(array $c): int
 {
-    return $c['prep']['day'] === date('Y-m-d') ? max(0, MCC_LAW_ERRANDS - $c['prep']['used']) : MCC_LAW_ERRANDS;
+    $all = MCC_LAW_ERRANDS + (school_degree((int)$c['userid']) === 'law' ? 1 : 0);
+    return $c['prep']['day'] === date('Y-m-d') ? max(0, $all - $c['prep']['used']) : $all;
 }
 
 /** How bad it is, from 1: what was proved, who you are, and what the judge makes of it. */
@@ -246,7 +247,8 @@ function law_offer(array $p, array $c): array
 {
     $s = law_severity(law_weights($c) * 0.6, $p, $c);
     $busy = !empty($c['prep']['busy']);
-    return ['fine' => days_share(law_fine_percent($s) * ($busy ? 0.5 : 0.75), $c['level']), 'days' => max(3, ($s > 4 ? 6 : 4) - ($busy ? 1 : 0))];
+    $read = school_knows((int)$p['userid'], 'law');          // contract law, from the school (engine/mods/School.php)
+    return ['fine' => days_share(law_fine_percent($s) * ($busy ? 0.5 : 0.75) * ($read ? 1 - MCC_SCHOOL_LAW / 100 : 1), $c['level']), 'days' => max(3, ($s > 4 ? 6 : 4) - ($busy ? 1 : 0)) - ($read ? 1 : 0)];
 }
 
 /** Take a fine: from the pocket, then from the bank, then out of coins kept where a court can see them. What could not be found is worked off as minutes. ['paid', 'minutes']. */
@@ -699,7 +701,7 @@ function law_errand(int $userid, int $seq, string $do, int $e, string $way = '')
             return 'Not from here. Errands need legs.';
         }
         if (law_errands_left($c) < 1) {
-            return 'That is all one day will hold. There are ' . MCC_LAW_ERRANDS . ' more tomorrow.';
+            return 'That is all one day will hold. There are ' . (MCC_LAW_ERRANDS + (school_degree((int)$c['userid']) === 'law' ? 1 : 0)) . ' more tomorrow.';
         }
         $ev = $c['evidence'][$e] ?? null;
         $on = $ev !== null && $ev['st'] !== 'gone';
@@ -733,7 +735,7 @@ function law_errand(int $userid, int $seq, string $do, int $e, string $way = '')
         if ($cost > 0 && !wallet_take($userid, 'money', $cost)) {
             throw new RuntimeException('The money moved.');          // the player is locked, so this cannot happen
         }
-        $c['prep'] = ['used' => MCC_LAW_ERRANDS - law_errands_left($c) + 1, 'day' => date('Y-m-d')] + $c['prep'];
+        $c['prep'] = ['used' => ($c['prep']['day'] === date('Y-m-d') ? $c['prep']['used'] : 0) + 1, 'day' => date('Y-m-d')] + $c['prep'];
         $dirty = in_array($do, ['pay', 'lean', 'clerk', 'self', 'quill', 'envelope'], true) || ($do === 'alibi' && $way === 'bought') ? law_dirty($c) : '';
         $gains = ['money' => -$cost, 'energy' => -$energy];
         $name = $ev !== null ? law_called($ev) : '';

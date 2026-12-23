@@ -144,7 +144,8 @@ if ($t === 'jack') {
         $can = count($mine) === 2 && $today['left'] >= (int)$jack['stake'] && (int)$me['money'] >= (int)$jack['stake'];
         echo "<div class='br-moves'>" . $form('hit', "<button class='big'>Hit</button>", $k) . $form('stand', "<button class='big ghost'>Stand</button>", $k)
             . (count($mine) === 2 ? $form('double', "<button class='big ghost'" . ($can ? '' : ' disabled') . '>Double</button>', $k) : '') . '</div>'
-            . (count($mine) === 2 ? "<p class='br-note'>" . ($can ? 'Doubling puts down another ' . money_formatter((int)$jack['stake']) . ' and gives you one more card, no more.' : 'You cannot cover a double with what you have left.') . '</p>' : '');
+            . (count($mine) === 2 ? "<p class='br-note'>" . ($can ? 'Doubling puts down another ' . money_formatter((int)$jack['stake']) . ' and gives you one more card, no more.' : 'You cannot cover a double with what you have left.') . '</p>' : '')
+            . (school_knows((int)$userid, 'cards') ? "<p class='br-note'>The book says: <b>" . school_card_book($m, $soft, $d, $can) . '</b>. You did the course. It does not beat the house, it only stops you helping it.</p>' : '');
     } else {
         echo $stakes('jack', $jack, 'Deal');
     }

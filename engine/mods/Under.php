@@ -377,14 +377,17 @@ function under_act(int $userid, int $step, callable $act): array|string
 /** Hold still and listen: 1 oil for the third sign of every way here. */
 function under_listen(int $userid, int $step): array|string
 {
-    return under_act($userid, $step, function (array &$r): array|string {
+    return under_act($userid, $step, function (array &$r) use ($userid): array|string {
         if ($r['heard'] === 1 || !$r['ways']) {
             return 'You have heard all there is to hear.';
         }
-        if ($r['oil'] < 1) {
-            return 'The lamp is dry.';
+        $free = school_listens($userid);                             // somebody who knows old walls, from the school
+        if ($free < 1 || !perk_use($userid, 'school_listen', $free)) {
+            if ($r['oil'] < 1) {
+                return 'The lamp is dry.';
+            }
+            $r['oil']--;
         }
-        $r['oil']--;
         $r['heard'] = 1;
         return ['did' => 'listen'];
     });

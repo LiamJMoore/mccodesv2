@@ -186,7 +186,7 @@ if ($view === 'case' && $c === null) {
         if ($called) {
             echo "<section class='called'><div><h4>They have called your name</h4><p>The court will wait until " . date('l', $c['trial_at'] + MCC_LAW_CALLED) . '. It takes a few minutes, and you can stop between one thing and the next.</p></div>' . $form('enter', "<button class='big'>Go in</button>") . '</section>';
         } else {
-            $pips = str_repeat("<i class='on'></i>", $left) . str_repeat('<i></i>', MCC_LAW_ERRANDS - $left);
+            $pips = str_repeat("<i class='on'></i>", $left) . str_repeat('<i></i>', max(0, MCC_LAW_ERRANDS - $left));
             echo "<dl class='facts'><div><dt>the trial, in</dt><dd>" . time_left(max(60, $c['trial_at'] - $now)) . "</dd></div><div><dt>errands left today</dt><dd>{$left}<span class='pips' aria-hidden='true'>{$pips}</span></dd></div><div><dt>energy for each</dt><dd>{$energy}</dd></div></dl>"
                 . (!$free ? "<p class='quiet'>Errands need legs, and yours are " . ((int)$ir['jail'] > 0 ? 'in a cell' : 'in plaster') . '. You can still see to a lawyer, or to a bargain.</p>' : ((int)$ir['energy'] < $energy ? "<p class='quiet'>You are too tired for errands. Energy comes back every five minutes.</p>" : ''));
         }

@@ -80,8 +80,8 @@ function school_load(array &$x): array
             $w = random_int(3, 4 + intdiv($n + 1, 2));
             $total = $w * random_int(2, 8) - school_lean($x, $n);
             $left = [];
-            for ($i = $n < 2 ? 1 : 2; $i > 0; $i--) {
-                $left[] = [random_int(2, 8), random_int(2, 6)];
+            foreach (array_slice(school_dice([2, 3, 4, 5, 6, 7, 8]), 0, $n < 2 ? 1 : 2) as $at) {
+                $left[] = [$at, random_int(2, 6)];
             }
             $rest = $total - array_sum(array_map(fn (array $l): int => $l[0] * $l[1], $left));
         } while ($rest < 1 || $rest > 9);

@@ -60,6 +60,13 @@ function school_teaches(string $name): array
     return array_keys(array_filter(MCC_KNOW, fn (array $k): bool => preg_match($k[1], $name) === 1));
 }
 
+/** The end of the letter somebody gets on finishing a course. HTML. */
+function school_leaves(string $name): string
+{
+    $does = array_filter(array_map(fn (string $k): string => MCC_KNOW[$k][2], school_teaches($name)));
+    return ($does ? ' From now on: ' . implode('. ', $does) . '.' : '') . " The examination can be sat on any day you like. <a href='education.php?v=exam'>The school</a>";
+}
+
 /** Write down what a player has learned from courses with these names. It is theirs for good. */
 function school_learn(int $userid, array $names): void
 {
@@ -148,6 +155,16 @@ function school_sums(int $userid, ?int $now = null): int|string
     });
     return $out;
 }
+/** Before a fight, for somebody who knows the ring: how many turns each would need, on the health they have. HTML, or nothing. */
+function school_turns(int $userid, array $me, array $them, array $kit): string
+{
+    if (!school_knows($userid, 'ring')) {
+        return '';
+    }
+    $n = fn (int $hp, array $a, array $d): string => number_format(max(1, (int)ceil($hp / max(0.0001, fight_worth($a, $d)))));
+    return '<p>You have been taught to look. You would need about <b>' . $n((int)$them['hp'], $kit['a'], $kit['d']) . '</b> turns, and they would need about <b>' . $n((int)$me['hp'], $kit['d'], $kit['a']) . '</b>.</p>';
+}
+
 const MCC_SCHOOL_MEND_MOST = 20;          // minutes
 const MCC_SCHOOL_SUMS_DAYS = 3;           // a loan has to be this old, so that borrowing and paying back at once is never free
 const MCC_SCHOOL_SEA = 4;                 // points on a run or a dive

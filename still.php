@@ -256,6 +256,9 @@ if (!$ageing) {
         $age = $now - (int)$b['laid'];
         $t = MCC_STILL_GRAINS[$b['grain']]['taste'];
         [$from, $to] = array_map(fn (int $p): int => MCC_STILL_CASKS[$b['cask']]['peak'] * 36 * $p, MCC_STILL_PEAK_SPREAD);
+        if (school_knows((int)$userid, 'chemistry')) {               // somebody who did chemistry at the school can tell to a few hours
+            [$from, $to] = [max($from, (int)floor(((int)$b['peak'] - 5400) / 10800) * 10800), min($to, (int)ceil(((int)$b['peak'] + 5400) / 10800) * 10800)];
+        }
         [$state, $tone, $when] = match (true) {
             $b['past'] => ['Going off', 'bad', 'It has had its best. Every hour costs you.'],
             $b['now'] >= 97 => ['At its best', 'gold', 'It will not get better than this.'],

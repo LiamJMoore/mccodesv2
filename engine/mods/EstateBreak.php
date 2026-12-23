@@ -209,7 +209,7 @@ function break_start(int $userid, int $owner, int $slot, ?int $now = null): int|
             $x = ['name' => $c['name'], 'who' => $c['who'], 'level' => (int)$me['level'], 'def' => $c['def'], 'grade' => $c['grade']];
         }
         $x['name'] = mb_convert_encoding($x['name'], 'UTF-8', 'ISO-8859-1');
-        $x += ['stage' => 'case', 'seen' => [], 'looked' => [], 'alert' => 0, 'traces' => 8, 'way' => '', 'tried' => [], 'events' => [], 'dial' => 0, 'mins' => 0, 'hurt' => [], 'kept' => 100, 'step' => 0, 'last' => $now, 'log' => []];
+        $x += ['stage' => 'case', 'seen' => school_knows($userid, 'locks') ? ['locks'] : [], 'looked' => [], 'alert' => 0, 'traces' => 8, 'way' => '', 'tried' => [], 'events' => [], 'dial' => 0, 'mins' => 0, 'hurt' => [], 'kept' => 100, 'step' => 0, 'last' => $now, 'log' => []];
         $got = $db->insert('v4_breakins', ['burglar' => $userid, 'owner' => $owner, 'state' => 'case', 'scene' => json_encode($x), 'at' => $now]);
         return true;
     });

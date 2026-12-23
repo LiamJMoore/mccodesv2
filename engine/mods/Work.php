@@ -199,7 +199,7 @@ function course_finish_due(): int
             $db->exec('UPDATE `userstats` SET `strength` = `strength` + ?, `agility` = `agility` + ?, `guard` = `guard` + ?, `labour` = `labour` + ?, `IQ` = `IQ` + ? WHERE `userid` = ?',
                 [...array_map(fn (string $col) => max(0, (int)$c[$col]), array_keys(MCC_COURSE_GAINS)), $uid]);
             $gains = work_gains($c, MCC_COURSE_GAINS);
-            event_add($uid, 'You completed the ' . e($c['crNAME']) . ' course' . ($gains !== '' ? " and gained {$gains}." : '.'));
+            event_add($uid, 'You completed the ' . e($c['crNAME']) . ' course' . ($gains !== '' ? " and gained {$gains}." : '.') . school_leaves((string)$c['crNAME']));
             return true;
         });
         if ($done) {

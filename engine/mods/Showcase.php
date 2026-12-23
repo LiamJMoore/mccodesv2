@@ -21,6 +21,7 @@ const MCC_SHOWCASE = [
     'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
+    'school' => ['cap', 'What you did at school'],
     'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'], 'screen' => ['star', 'Your pictures'],
 ];
 
@@ -54,13 +55,15 @@ function showcase_facts(int $userid): array
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
             `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
-            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`
+            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`,
+            `sch`.`degree` AS `sch_degree`, `sch`.`firsts` AS `sch_firsts`, `sch`.`merits` AS `sch_merits`, `sch`.`passes` AS `sch_passes`, `sch`.`caught` AS `sch_caught`
         FROM (SELECT ? AS `id`) AS `me` INNER JOIN `users` AS `u` ON `u`.`userid` = `me`.`id`
             LEFT JOIN `v4_showcase` AS `s` ON `s`.`userid` = `me`.`id` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `me`.`id` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `me`.`id`
             LEFT JOIN `v4_lofts` AS `l` ON `l`.`userid` = `me`.`id` LEFT JOIN `v4_motor_garage` AS `m` ON `m`.`userid` = `me`.`id` LEFT JOIN `v4_hunters` AS `h` ON `h`.`userid` = `me`.`id`
             LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `me`.`id` LEFT JOIN `v4_port_boats` AS `b` ON `b`.`userid` = `me`.`id` LEFT JOIN `v4_draft_people` AS `d` ON `d`.`userid` = `me`.`id`
             LEFT JOIN `v4_table_people` AS `t` ON `t`.`userid` = `me`.`id` LEFT JOIN `v3_stalls` AS `st` ON `st`.`userid` = `me`.`id` LEFT JOIN `v4_rail_players` AS `r` ON `r`.`userid` = `me`.`id`
             LEFT JOIN `v4_track_horses` AS `ho` ON `ho`.`id` = (SELECT `id` FROM `v4_track_horses` WHERE `owner` = `me`.`id` ORDER BY `won` DESC, `id` LIMIT 1)
+            LEFT JOIN `v4_scholars` AS `sch` ON `sch`.`userid` = `me`.`id`
             LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job` LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` AND `jr`.`jrJOB` = `j`.`jID`
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
             LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [time(), $userid]) ?? [];
@@ -166,6 +169,9 @@ function showcase(array $r): array
     }
     if ($n('r_safe') > 0) {
         $cards[] = showcase_card('rail', 'The Night Mail', 'Guard', $many($n('r_safe'), 'train') . ' brought in safe', 'train.php', $plain('ticket'));
+    }
+    if (($school = school_card($x)) !== null) {
+        $cards[] = showcase_card('school', $school[0], $school[1], $school[2], 'education.php', $plain('cap'));
     }
     if ($n('y_ushers') > 0) {
         $cards[] = showcase_card('screen', 'At the Picture House', $many($n('y_ushers'), 'brass usher'), 'In the city\'s favourite picture of the week', 'cinema.php', "<div class='sc-man'>" . cinema_usher(96) . '</div>');
