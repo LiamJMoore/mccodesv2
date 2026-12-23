@@ -22,6 +22,7 @@ function estate_buy(int $userid, int $house): string
     {
         return play_outcome('info', 'No such address', "That house doesn't exist.");
     }
+    $full = false;
     $live = (int) $db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
     if ($np['hWILL'] <= $live)
     {
@@ -29,19 +30,29 @@ function estate_buy(int $userid, int $house): string
     }
     $price = (int) $np['hPRICE'];
     // paid for and moved into in one statement, which refuses if the money is not there or the house changed meanwhile
-    if (!$db->attempt(function () use ($db, $userid, $np, $price, $live): bool {
+    if (!$db->attempt(function () use ($db, $userid, $np, $price, $live, &$full): bool {
         if ($db->exec('UPDATE `users` SET `money` = `money` - ?, `will` = 0, `maxwill` = ? WHERE `userid` = ? AND `money` >= ? AND `maxwill` = ?', [$price, (int) $np['hWILL'], $userid, $price, $live]) !== 1)
         {
             return false;
         }
         ledger_add($userid, 'money', -$price, 'bought ' . $np['hNAME']);
+        if ($live > MCC_SHED_WILL)
+        {
+            // the house they leave is still theirs: to sell, to let, or to come back to (engine/mods/EstateDeeds.php)
+            $kept = deed_add($userid, $live);
+            if ($full = $kept === 0)
+            {
+                return false;
+            }
+            $db->exec('UPDATE `v4_mortgages` SET `deed` = ? WHERE `userid` = ? AND `deed` = 0', [$kept, $userid]);
+        }
         marriage_house_sync($userid);
         return true;
     }))
     {
-        return play_outcome('info', 'Not enough on you', 'You do not have enough money to buy the ' . e($np['hNAME']) . '. It costs ' . money_formatter($price) . '.');
+        return $full ? play_outcome('info', 'Too many houses', 'You own ' . MCC_DEEDS_MAX . ' beside this one. <a href="deeds.php">Sell one first</a>.') : play_outcome('info', 'Not enough on you', 'You do not have enough money to buy the ' . e($np['hNAME']) . '. It costs ' . money_formatter($price) . '.');
     }
-    return play_outcome('win', 'Congrats, you bought the ' . e($np['hNAME']), 'Your will bar goes up to ' . number_format($np['hWILL']) . '. Moving took all the will you had. <a href="house.php">Go and look at it</a>', ['money' => -$price]);
+    return play_outcome('win', 'Congrats, you bought the ' . e($np['hNAME']), 'Your will bar goes up to ' . number_format($np['hWILL']) . '. Moving took all the will you had.' . ($live > MCC_SHED_WILL ? ' The old house is still yours, <a href="deeds.php">to sell or to let</a>.' : '') . ' <a href="house.php">Go and look at it</a>', ['money' => -$price]);
 }
 
 /** Sell the player's house for what it cost. Returns the outcome to show. */
@@ -57,6 +68,10 @@ function estate_sell(int $userid): string
     if ($mp === null)
     {
         return play_outcome('info', 'Nothing to sell', 'You already live in the lowest property!');
+    }
+    if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = 0 AND `state` = 'on'", [$userid]) !== null)
+    {
+        return play_outcome('info', 'The bank has the deed', 'It keeps it until the mortgage is paid. <a href="deeds.php">See what is left of it</a>');
     }
     $price = (int) $mp['hPRICE'];
     if (!$db->attempt(function () use ($db, $userid, $mp, $price, $live): bool {
@@ -75,6 +90,7 @@ function estate_sell(int $userid): string
 }
 
 $guest = marriage_is_guest($userid);
+$lease = $guest ? null : deed_lease($userid);
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
@@ -82,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     {
         $said = play_expired();
     }
-    elseif (!$guest)
+    elseif (!$guest && $lease === null)
     {
         $said = isset($_GET['sellhouse']) ? estate_sell($userid) : estate_buy($userid, in_int('property', 0, $_GET));
     }
@@ -106,11 +122,15 @@ if ($guest)
 {
     echo "<p>You are living at your spouse's house. <a href='marriage.php'>Move back to your own place</a> before buying or selling.</p>";
 }
+elseif ($lease !== null)
+{
+    echo '<p>You rent it. <a href="deeds.php">See the lease</a>, or give notice on it, before buying a house to live in.</p>';
+}
 elseif ($home !== null && $me['maxwill'] > MCC_SHED_WILL)
 {
     echo play_form('estate.php?sellhouse', 'estate', "<button class='ghost'>Sell it for " . money_formatter($home['hPRICE']) . '</button>', [], '', $token) . "<p class='quiet'>You go back to the shed and lose the will you have saved.</p>";
 }
-echo '</div></section>';
+echo "</div></section><p class='es-more'>Not enough for the one you want? <a href='deeds.php?at=board'>Rent a house</a> instead.</p>";
 $up = array_filter($houses, fn ($r) => $r['hWILL'] > $me['maxwill']);
 if ($up)
 {
@@ -119,7 +139,7 @@ if ($up)
     {
         $short = (int) $r['hPRICE'] - (int) $me['money'];
         echo '<li>' . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
-            . ($guest ? '' : play_form("estate.php?property={$r['hID']}", 'estate', '<button' . ($short > 0 ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
+            . ($guest || $lease !== null ? '' : play_form("estate.php?property={$r['hID']}", 'estate', '<button' . ($short > 0 ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
     }
     echo '</ol>';
 }

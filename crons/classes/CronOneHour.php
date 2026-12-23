@@ -36,7 +36,14 @@ final class CronOneHour extends CronHandler
         parent::doFullRunActual([
             'processGangCrimes',
             'resetVerifiedStatus',
+            'collectRents',
         ], $this);
+    }
+
+    /** Rents and mortgages that have come due: engine/mods/EstateDeeds.php and EstateMortgage.php. */
+    public function collectRents(): void
+    {
+        deeds_tick();
     }
 
     /**

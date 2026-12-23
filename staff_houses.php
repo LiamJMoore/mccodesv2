@@ -45,18 +45,21 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         {
             $db->run('UPDATE `users` SET `maxwill` = ?, `will` = LEAST(`will`, ?) WHERE `maxwill` = ?', [$new['hWILL'], $new['hWILL'], $old['hWILL']]);
             $db->run('UPDATE `v3_spouses` SET `own_will` = ? WHERE `own_will` = ?', [$new['hWILL'], $old['hWILL']]);
+            deeds_rewill((int) $old['hWILL'], $new['hWILL']);
         }
     },
-    'impact' => function (array $r): string {
+    'impact' => function (array $r) use ($db): string {
         [$live, $away] = house_owners((int) $r['hWILL']);
-        $n = count($live) + count($away);
-        return $n === 0 ? 'Nobody owns one.' : staff_count($n, 'player') . ' own one. They get ' . money_formatter($r['hPRICE']) . ' back and move to the shed.';
+        $n = count($live) + count($away) + (int) $db->value('SELECT COUNT(*) FROM `v4_deeds` WHERE `will` = ? AND `owner` > 0', [$r['hWILL']]);
+        return $n === 0 ? 'Nobody owns one.' : staff_count($n, 'player') . ' own one. They get ' . money_formatter($r['hPRICE']) . ' back, less any mortgage on it, and whoever lives there moves to the shed.';
     },
     'deleting' => function (array $r) use ($db): ?string {
         if ($r['hWILL'] == 100)
         {
             return 'The first house cannot be deleted. Every new player starts there.';
         }
+        // whoever rents one goes home, and the deeds to it are paid for
+        deeds_torn_down((int) $r['hWILL'], (int) $r['hPRICE'], (string) $r['hNAME']);
         // a player living at their spouse's house goes back to their own first: the refund is for owners only
         foreach (array_column($db->all('SELECT s.`userid` FROM `v3_spouses` AS s INNER JOIN `users` AS u ON u.`userid` = s.`userid` WHERE s.`own_will` IS NOT NULL AND u.`maxwill` = ? ORDER BY s.`userid`', [$r['hWILL']]), 'userid') as $guest)
         {
@@ -67,8 +70,9 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         $db->run('UPDATE `users` SET `maxwill` = 100, `will` = LEAST(100, `will`) WHERE `maxwill` = ?', [$r['hWILL']]);
         foreach (array_unique(array_merge($live, $away)) as $owner)
         {
-            wallet_give((int) $owner, 'money', (int) $r['hPRICE']);
-            event_add((int) $owner, 'The ' . e($r['hNAME']) . ' was torn down. You got ' . money_formatter($r['hPRICE']) . ' for it.');
+            $gets = max(0, (int) $r['hPRICE'] - deed_debt_off((int) $owner, 0));          // less what the bank is owed on it
+            wallet_give((int) $owner, 'money', $gets);
+            event_add((int) $owner, 'The ' . e($r['hNAME']) . ' was torn down. You got ' . money_formatter($gets) . ' for it.');
         }
         return null;
     },

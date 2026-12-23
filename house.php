@@ -93,14 +93,15 @@ if ($at === 'vault') {
     echo "</div><div><h5>What stops what</h5><p>Locks stop the front door, a dog the back window, an alarm the roof, and a guard the man about the gas. A burglar tries the weakest of the four.</p></div><div><h5>Cameras</h5><p>They stop nobody. They tell you who it was, and then it is your turn." . ($door > 0 ? " Your steel door upstairs counts for {$door} points." : '') . '</p></div></section>';
 } else {
     $loft = $db->row('SELECT `name`, `shape`, (SELECT COUNT(*) FROM `v4_loft_things` WHERE `userid` = `l`.`userid`) AS `things` FROM `v4_lofts` AS `l` WHERE `userid` = ?', [$userid]);
+    $lease = deed_lease($userid);
     $fitted = count(array_filter($p['fittings'], fn ($f) => $f['room'] > 0));
-    echo "<section class='hs-front'>" . estate_picture($p['house'], $rank, $on, art_phase()) . "<div class='hs-over'><small>" . ($p['guest_of'] > 0 ? 'Yours, while you live with your spouse' : 'You live in') . '</small><h4>' . e($p['house']) . '</h4><p>Will bar ' . number_format($p['will']) . '. ' . e(estate_word($rating)) . '.</p></div></section>';
+    echo "<section class='hs-front'>" . estate_picture($p['house'], $rank, $on, art_phase()) . "<div class='hs-over'><small>" . ($p['guest_of'] > 0 ? 'Yours, while you live with your spouse' : ($lease !== null ? 'You rent, for another ' . time_left(max(60, $lease['ends'] - $now)) : 'You live in')) . '</small><h4>' . e($p['house']) . '</h4><p>Will bar ' . number_format($p['will']) . '. ' . e(estate_word($rating)) . '.</p></div></section>';
     $tile = fn (string $to, string $icon, string $name, string $big, string $line): string => "<li><a href='{$to}'>" . ui_icon($icon, 26) . "<small>{$name}</small><b>{$big}</b><span>{$line}</span></a></li>";
     echo "<ul class='hs-tiles'>" . $tile('home.php', 'key', 'Rooms', "{$fitted} of {$p['rooms']}", $fitted < $p['rooms'] ? 'There is a room with nothing in it.' : 'Every room is doing something.')
         . $tile('loft.php', 'lamp', 'Furniture', $loft === null ? 'Bare boards' : (int)$loft['things'] . ' things', $loft === null ? 'Go up and open the door.' : ($loft['name'] !== '' ? e((string)$loft['name']) : e(MCC_LOFT_SHAPES[$loft['shape']]['name'] ?? '')))
         . $tile('house.php?at=vault', 'vault', 'Vault', $e['vault'] > 0 ? money_formatter($e['cash']) : 'None', $e['vault'] > 0 ? e(MCC_VAULTS[$e['vault']][3]) . ', holds ' . money_formatter($holds) : 'There is a hole in the cellar wall for one.')
         . $tile('house.php?at=guard', 'shield', 'Security', "{$rating} of 100", $guards ? count($guards) . (count($guards) === 1 ? ' guard' : ' guards') . ' on the door' : 'Nobody on the door.')
-        . $tile('estate.php', 'map', 'Move house', 'Estate agent', 'A better address holds more will.')
+        . $tile('deeds.php', 'book', 'Deeds', $lease !== null ? 'A lease' : (($n = deed_count($userid)) > 0 ? $n + 1 . ' houses' : 'None yet'), 'Houses you own and do not live in.')
         . $tile('breakin.php', 'moon', 'Other people&rsquo;s houses', 'After dark', 'Three doors a night, and whoever has a vault.') . '</ul>';
     $seen = $db->all("SELECT `id`, `state`, `take`, `ended` FROM `v4_breakins` WHERE `owner` = ? AND `ended` > ? AND `state` <> 'off' ORDER BY `id` DESC LIMIT 5", [$userid, $now - 14 * 86400]);
     if ($seen) {

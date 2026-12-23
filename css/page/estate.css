@@ -10,3 +10,4 @@
   .home{margin-inline:-14px;border-radius:0}.home .es-pic{height:auto;aspect-ratio:400/220}.home>div{padding:14px 16px}.home h4{font-size:34px}
   .ask{flex-wrap:wrap;gap:0 10px}.ladder{gap:10px}.ladder li{display:grid;grid-template-columns:118px minmax(0,1fr);padding:0 0 12px}.ladder .es-pic{width:118px;height:100%;min-height:118px;grid-row:1/4;margin:0 0 -12px}.ladder li>*:not(svg){margin-inline:14px}.ladder form{padding-top:8px}
 }
+.es-more{margin:0 0 20px;color:var(--mute)}

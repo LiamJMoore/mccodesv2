@@ -193,7 +193,7 @@ function estate_money(int $userid, int $amount, bool $in): ?string
 function estate_tabs(string $here): string
 {
     $o = '';
-    foreach (['house.php' => ['home', 'The house'], 'home.php' => ['key', 'Rooms'], 'loft.php' => ['lamp', 'Furniture'], 'house.php?at=vault' => ['vault', 'Vault'], 'house.php?at=guard' => ['shield', 'Security'], 'estate.php' => ['map', 'Move house']] as $to => [$icon, $name]) {
+    foreach (['house.php' => ['home', 'The house'], 'home.php' => ['key', 'Rooms'], 'loft.php' => ['lamp', 'Furniture'], 'house.php?at=vault' => ['vault', 'Vault'], 'house.php?at=guard' => ['shield', 'Security'], 'deeds.php' => ['book', 'Deeds'], 'estate.php' => ['map', 'Move house']] as $to => [$icon, $name]) {
         $o .= "<a href='{$to}'" . ($to === $here ? " class='on' aria-current='page'" : '') . '>' . ui_icon($icon, 18) . " {$name}</a>";
     }
     return "<nav class='tabs es-tabs' aria-label='Your house'>{$o}</nav>";
