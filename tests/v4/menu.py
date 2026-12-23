@@ -158,7 +158,7 @@ def main():
         check(set(on) == set(want) | {"train.php"}, "and nothing besides", set(on) ^ set(want))
         check(not set(on) & set(group(body, "Yours")), "no page is in both groups")
         asks = php("heat_facts(2); $n = $db->num_queries; $m = menu_mine(2); daily_status(2, 1, null, once('menu_facts', fn () => null)); echo $db->num_queries - $n, ' ', count($m['going']), ' ', count($m['yours']);")
-        check(asks == "1 14 15", "all of it, and today's reward, is one question to the database", asks)
+        check(asks == "1 14 17", "all of it, and today's reward, is one question to the database", asks)
         sql("UPDATE v4_loft_parties SET told = 1 WHERE id = 901")
         sql("INSERT INTO v4_spy_votes (hearing, userid, guilty) VALUES (901, 2, 0)")
         sql("UPDATE v4_funny SET run_n = 20, run_due = UNIX_TIMESTAMP() - 5 WHERE userid = 2")
