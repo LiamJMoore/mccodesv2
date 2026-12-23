@@ -243,9 +243,8 @@ function caper_choose(int $userid, int $seq, string $key): array
                     $job['hurt'] += $hp;
                 } elseif ($t['by'] === 'heat') {
                     $later[] = ['heat', (string)elder_figure($t, 'heat', $job['trade'])];
-                } else {
-                    $job['pot'] = $t['by'] === 'keep' ? elder_figure($t, 'keep', $job['trade']) : max(10, $job['pot'] - elder_figure($t, 'pot', $job['trade']));
                 }
+                $job['pot'] = elder_left($t, $job);
                 $job['step']++;
                 if ($job['step'] < $job['steps']) {
                     return ['hurt' => $hp] + $still($job, $t['name'], $l['good']);
@@ -285,7 +284,7 @@ function caper_choose(int $userid, int $seq, string $key): array
                 return ['why' => 'You have not the brave left to sit and wait.'];
             }
             $job['used'][] = $key;
-            $job['pot'] = $t['by'] === 'brave' ? $job['pot'] : max(10, $job['pot'] - elder_figure($t, 'pot', $job['trade']));
+            $job['pot'] = elder_left($t, $job);
             $job['step']++;
             $text = elder_words($t['trade'])['learn'][$t['n']]['good'];
             if ($job['step'] < $job['steps']) {

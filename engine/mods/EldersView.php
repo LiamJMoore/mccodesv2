@@ -106,7 +106,7 @@ function elder_what(string $trade, int $n): string
     $two = fn (string $k, string $of): string => "{$w[$k][0]}% {$of}, or {$w[$k][1]}% in another trade";
     return e($w['says']) . '. ' . match ($kind) {
         'door' => '+' . $w['odds'][0] . ' points on it, or +' . $w['odds'][1] . ' in another trade', 'note', 'more' => 'Pays ' . $two('pay', 'more'), 'tidy' => 'Costs ' . $two('pot', 'of the take'),
-        default => match ($by) { 'hp' => 'Costs ' . $two('hp', 'of your health'), 'heat' => 'Costs some heat', 'brave' => 'Costs a little more brave', 'keep' => 'You keep ' . $two('keep', 'of it'), default => 'Costs ' . $two('pot', 'of the take') },
+        default => match ($by) { 'hp' => 'Costs ' . $two('hp', 'of your health') . ', and most of the take', 'heat' => 'Costs some heat, and most of the take', 'brave' => 'Costs a little more brave', 'keep' => 'You keep ' . $two('keep', 'of it'), default => 'Costs ' . $two('pot', 'of the take') },
     } . '.';
 }
 

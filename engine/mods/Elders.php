@@ -46,11 +46,11 @@ const MCC_ELDER_NOTE = 50;                      // percent of jobs in which ther
 /** What a technique does: what it is called to a player, and [at home, in another trade]. 'pay' and 'pot' are percent of the crime's pay. */
 const MCC_ELDER_WAYS = [
     'door' => ['says' => 'Another way in, beside the usual three', 'odds' => [9, 5], 'pay' => [4, 2]],
-    'note' => ['says' => 'In one job out of two you notice something others would miss, and it is a third thing to do', 'odds' => [-9, -10], 'pay' => [22, 17]],
+    'note' => ['says' => 'In one job out of two you notice something others would miss, and it is a third thing to do', 'odds' => [-10, -11], 'pay' => [16, 13]],
     'dodge' => ['says' => 'Past one moment of a job without trusting to luck', 'pot' => [18, 24]],
-    'slip' => ['says' => 'When a job ends badly, a way to stay in it', 'pot' => [45, 58], 'hp' => [16, 24], 'heat' => [9, 14], 'keep' => [25, 32]],
+    'slip' => ['says' => 'When a job ends badly, a way to stay in it', 'pot' => [80, 85], 'hp' => [10, 15], 'heat' => [6, 9], 'most' => [74, 79], 'keep' => [22, 17]],
     'tidy' => ['says' => 'At the end, leave it so that nobody will ever know: no heat, and nothing comes of it', 'pot' => [8, 13]],
-    'more' => ['says' => 'When it is done, stay for one thing more', 'pay' => [22, 17]],
+    'more' => ['says' => 'When it is done, stay for one thing more', 'pay' => [11, 8]],
 ];
 /**
  * 'sees' the thing they like, 'spits' the thing they cannot stand (MCC_ELDER_TEMPER). 'looks' is a portrait for art.php?k=try.
@@ -203,8 +203,8 @@ function elder_figure(array $t, string $what, string $trade): int
 function elder_price(array $t, array $job, array $who, int $cost): string
 {
     return match ($t['by']) {
-        'hp' => 'Costs you ' . elder_figure($t, 'hp', $job['trade']) . '% of your health',
-        'heat' => 'Costs you some heat',
+        'hp' => 'Costs you ' . elder_figure($t, 'hp', $job['trade']) . '% of your health, and ' . elder_figure($t, 'most', $job['trade']) . '% of the take',
+        'heat' => 'Costs you some heat, and ' . elder_figure($t, 'most', $job['trade']) . '% of the take',
         'brave' => 'Costs ' . elder_brave($t, $job, $cost) . ' brave',
         'keep' => 'You keep ' . elder_figure($t, 'keep', $job['trade']) . '% of what there was',
         default => 'Costs ' . elder_figure($t, 'pot', $job['trade']) . '% of the take',
@@ -214,6 +214,12 @@ function elder_price(array $t, array $job, array $who, int $cost): string
 function elder_brave(array $t, array $job, int $cost): int
 {
     return max(1, (int)round($cost * ($t['trade'] === $job['trade'] ? .15 : .22)));
+}
+
+/** What is left of the pot once one of them has been paid with: percent of the crime's pay. */
+function elder_left(array $t, array $job): int
+{
+    return $t['by'] === 'keep' ? min($job['pot'], elder_figure($t, 'keep', $job['trade'])) : max(10, $job['pot'] - match ($t['by']) { 'brave' => 0, 'hp', 'heat' => elder_figure($t, 'most', $job['trade']), default => elder_figure($t, 'pot', $job['trade']) });
 }
 
 /** Somebody else's idea of a way through: a door or a thing noticed, as a way of the book. */
