@@ -1404,6 +1404,9 @@ function convoy_parted(array &$r, array $w, int $at): void
     } elseif ($crew && $haul === 0 && $named) {
         wire_post('heist', $lead, "lay all night in the wet at {$place} for {$them}, and got nothing", $city);
     }
+    if ($lead > 0 && $r['leader'] > 0 && $haul >= MCC_WAR_LORRY) {                             // in a war between their gangs it scores (GangWar.php)
+        gang_war_side('lorry', (int)$crew[$w['leader']]['gang_now'], (int)($r['crew'][$r['leader']]['gang_now'] ?? 0), $w['leader'], $r['leader'], $city);
+    }
     $r = ['state' => 'road', 'time0' => $at + MCC_CONVOY_PICKUP, 'c_move' => '', 'r_move' => ''] + $r;
     convoy_next($r);
     convoy_touch();

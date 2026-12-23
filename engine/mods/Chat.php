@@ -173,11 +173,12 @@ function chat_post(int $userid, string $which, string $text, string $nonce = '',
     return $out;
 }
 
-/** A line from the game itself in a room ('g12' is the chat of gang 12): something that happened to everybody there. Nobody said it, so nobody can be answered or reported for it. */
-function chat_notice(string $room, string $text): void
+/** A line from the game itself in a room ('g12' is the chat of gang 12): something that happened to everybody there. Nobody said it, so nobody can be answered or reported for it. $door is a key of MCC_CHAT_DOORS: a way there, after the words. */
+const MCC_CHAT_DOORS = ['war' => ['yourgang.php?action=warview', 'The war room']];
+function chat_notice(string $room, string $text, string $door = ''): void
 {
     global $db;
-    $db->insert('v4_chat', ['room' => $room, 'kind' => 2, 'userid' => 0, 'at' => time(), 'tags' => '', 'text' => text_cut($text, 160)]);
+    $db->insert('v4_chat', ['room' => $room, 'kind' => 2, 'userid' => 0, 'at' => time(), 'tags' => $door, 'text' => text_cut($text, 160)]);
 }
 
 /** Ring the bell of the players a message names: only those who can read the room, do not ignore the sender, and have not been rung lately. */
@@ -246,7 +247,8 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
     $id = (int)$m['id'];
     $by = (int)$m['userid'];
     if ((int)$m['kind'] === 2) {
-        return "<li id='chat-{$id}' class='notice' data-id='{$id}' data-by='0' data-at='{$m['at']}'><p class='chat-words'>" . text_show((string)$m['text']) . " <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . '</time></p></li>';
+        $door = MCC_CHAT_DOORS[(string)$m['tags']] ?? null;
+        return "<li id='chat-{$id}' class='notice' data-id='{$id}' data-by='0' data-at='{$m['at']}'><p class='chat-words'>" . text_show((string)$m['text']) . ($door === null ? '' : " <a href='{$door[0]}'>{$door[1]}</a>") . " <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . '</time></p></li>';
     }
     $mine = $by === $reader;
     $same = $prev !== null && (int)$prev['userid'] === $by && (int)$m['at'] - (int)$prev['at'] < MCC_CHAT_GROUP;

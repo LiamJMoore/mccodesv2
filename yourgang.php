@@ -37,6 +37,8 @@ const YG_ORDERS = [
     'repay' => ['action=repay', 'yourgang_repay', 'member', 'yg_do_repay'],
     'pres' => ['action=staff&act2=pres', 'yourgang_staff_president', 'president', 'yg_do_president'],
     'declare' => ['action=staff&act2=declare', 'yourgang_staff_declare', 'war', 'yg_do_declare'],
+    'war_ask' => ['action=staff&act2=war_ask', 'yourgang_staff_war_ask', 'war', 'yg_do_war_ask'],
+    'war_answer' => ['action=staff&act2=war_answer', 'yourgang_staff_war_answer', 'war', 'yg_do_war_answer'],
     'surrender' => ['action=staff&act2=surrender', 'yourgang_staff_surrender', 'war', 'yg_do_surrender'],
     'viewsurrenders' => ['action=staff&act2=viewsurrenders', 'yourgang_staff_acceptsurrender', 'war', 'yg_do_answer'],
     'massmailer' => ['action=staff&act2=massmailer', 'yourgang_staff_massmailer', 'president', 'yg_do_letter'],
@@ -83,7 +85,7 @@ const YG_ORDERS = [
 ];
 /** Which room each address opens. */
 const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
-    'warview' => 'war', 'declare' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log', 'meet' => 'war', 'ladder' => 'ladder',
+    'warview' => 'war', 'declare' => 'war', 'war_ask' => 'war', 'war_answer' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log', 'meet' => 'war', 'ladder' => 'ladder',
     'building' => 'building', 'shift' => 'building', 'goods' => 'building', 'works_start' => 'building', 'works_stop' => 'building', 'knock' => 'building',
     'armoury' => 'armoury', 'arm_put' => 'armoury', 'borrow' => 'armoury', 'loan_end' => 'armoury', 'dose' => 'armoury', 'arm_give' => 'armoury', 'arm_issue' => 'armoury', 'arm_want' => 'armoury', 'arm_unwant' => 'armoury',
     'op_join' => 'jobs', 'op_out' => 'jobs', 'op_go' => 'jobs', 'op_off' => 'jobs', 'op_drop' => 'jobs', 'op_turn' => 'jobs', 'op_vote' => 'jobs',

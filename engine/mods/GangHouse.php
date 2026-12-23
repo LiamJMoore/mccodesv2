@@ -225,7 +225,7 @@ function house_page(int $gang, int $who): array
     global $db;
     return $db->row("SELECT `m`.*, `f`.`name` AS `f_name`, `f`.`days` AS `f_days`, `f`.`at` AS `f_at`, `f`.`how` AS `f_how`, `w`.`wars` AS `w_wars`, `w`.`wins` AS `w_wins`, `w`.`points` AS `w_points` FROM (SELECT ? AS `gang`, ? AS `userid`) AS `me`
         LEFT JOIN `v4_gang_made` AS `m` ON `m`.`gang` = `me`.`gang` AND `m`.`userid` = `me`.`userid` LEFT JOIN `v4_gang_frames` AS `f` ON `f`.`gang` = `me`.`gang` AND `f`.`userid` = `me`.`userid`
-        LEFT JOIN (SELECT COUNT(DISTINCT `h`.`war`) AS `wars`, COUNT(*) AS `wins`, COALESCE(SUM(`h`.`points`), 0) AS `points` FROM `v4_wars` AS `x` INNER JOIN `v4_war_hits` AS `h` ON `h`.`war` = `x`.`id` AND `h`.`winner` = ? AND `h`.`side` = IF(`x`.`a` = ?, 'a', 'b') WHERE `x`.`a` = ? OR `x`.`b` = ?) AS `w` ON 1 = 1", [$gang, $who, $who, $gang, $gang, $gang]) ?? [];
+        LEFT JOIN (SELECT COUNT(DISTINCT `h`.`war`) AS `wars`, COUNT(IF(`h`.`kind` = 'fight', 1, NULL)) AS `wins`, COALESCE(SUM(`h`.`points`), 0) AS `points` FROM `v4_wars` AS `x` INNER JOIN `v4_war_hits` AS `h` ON `h`.`war` = `x`.`id` AND `h`.`winner` = ? AND `h`.`side` = IF(`x`.`a` = ?, 'a', 'b') WHERE `x`.`a` = ? OR `x`.`b` = ?) AS `w` ON 1 = 1", [$gang, $who, $who, $gang, $gang, $gang]) ?? [];
 }
 
 /* ---- what the two of them say ---- */

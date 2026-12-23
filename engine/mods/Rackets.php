@@ -1241,7 +1241,8 @@ function racket_lean(int $userid, int $id, string $move): array|string
             $b['good'] = 4500 - 500 * ($used['muscle'] ?? 0) + 400 * ($used['money'] ?? 0);      // how you came is how they see you
             $b['eyes'] = 1000 + 600 * ($used['whisper'] ?? 0);
             $blocks[$id] = $b;
-            return ['won' => true, 'over' => true] + $out;
+            $war = $was > 0 ? gang_war_side('block', (int)$me['gang'], $x1['gang'], $userid, $was, $b['city']) : 0;      // in a war between their gangs it scores (GangWar.php)
+            return ['won' => true, 'over' => true, 'war' => $war] + $out;
         }
         if ($lean['moves'] >= 3) {
             racket_lean_over($lean, 'lost', $now);

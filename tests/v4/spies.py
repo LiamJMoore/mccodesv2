@@ -422,7 +422,9 @@ def endings(srv):
     check(vault(A) == 400000 and vault(B) == 440000 and num("SELECT COUNT(*) FROM v4_pact_book WHERE kept = 0") == 1, "torn up three times at once, it costs the bond once", (vault(A), vault(B)))
     # war on each other
     fresh('{"war":1}')
+    sql(f"UPDATE users SET level = level + 20 WHERE gang = {A}")       # near enough in strength to be declared on
     php(f"gang_declare({B}, {P3}, {A});")
+    sql(f"UPDATE users SET level = level - 20 WHERE gang = {A}")
     check(sql("SELECT how, broke, broke_term FROM v4_pacts")[0] == ["broken", "b", "war"], "war on an ally breaks it, by whoever declared")
     # a spy found out
     fresh('{"spies":1}')

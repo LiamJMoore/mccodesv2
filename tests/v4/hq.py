@@ -333,6 +333,7 @@ def ranks(srv):
         sql("UPDATE users SET gang = 1 WHERE userid = 1")
         sql("INSERT INTO applications (appID, appUSER, appGANG, appTEXT) VALUES (1, 4, 1, 'x')")
         sql("UPDATE users SET gang = 0 WHERE userid = 4"); sql("UPDATE gangs SET gangPRESIDENT = 9 WHERE gangID = 2")
+        sql("UPDATE users SET level = 5")                    # the other gang is empty: near enough in strength to be declared on
         sql("DELETE FROM orgcrimes"); sql("INSERT INTO orgcrimes (ocID, ocNAME, ocUSERS, ocSTARTTEXT, ocSUCCTEXT, ocFAILTEXT, ocMINMONEY, ocMAXMONEY) VALUES (1, 'Job', 1, '', '', '', 1, 2)")
         sql(f"INSERT INTO v4_gang_ranks VALUES (5, 1, 'Test', '{can}', 1000, 2)"); sql("INSERT INTO v4_gang_posts VALUES (3, 1, 5)")
     wrong = []
