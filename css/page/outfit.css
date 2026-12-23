@@ -14,6 +14,22 @@
 .lineup .s-out .face,.lineup .s-cells .face{filter:grayscale(1) brightness(.6)}
 .lineup .empty svg:not(.ic){border:2px dashed #5C564B;background:none}.lineup .empty path{fill:#2C2925}
 .lineup .empty b{background:none;color:#8C8577}.lineup .empty small{color:#8C8577}
+/* the round, and what they all said */
+.round{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 -26px;padding:16px 26px;background:#17150F;border-top:1px solid var(--line)}
+.round form{margin:0}.round button{min-height:54px;min-width:200px}
+.round ul{flex:1 1 260px;list-style:none;margin:0;padding:0;font-size:14.5px;line-height:1.55;color:#CFC8B8}.round b{color:var(--ink)}.round em{font-style:normal;color:#F0B7A0}.round p{margin:0}
+.heard{list-style:none;margin:0 0 18px;padding:0}
+.heard li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.heard .face{width:52px;height:52px;border:3px solid #E9E2D0;border-radius:2px}.heard .t-lose .face{filter:grayscale(1) brightness(.7)}
+.heard p{margin:0;color:#CFC8B8;line-height:1.45}.heard p b{color:var(--ink)}.heard strong{font:900 21px/1 var(--disp);color:var(--good)}.heard .t-lose strong{color:#F9A7A1}
+/* word from somebody who is out */
+.word{margin:0 0 18px;padding:18px 20px;background:#E9E2D0;color:#17130F;border-radius:2px;transform:rotate(-.4deg)}
+.word>p{margin:0 0 14px;font-size:19px;line-height:1.4}.word form{display:inline-block;margin:0 8px 8px 0}
+.word button{display:grid;gap:2px;min-height:56px;padding:8px 16px;text-align:left}.word button b{font:900 20px/1.05 var(--disp);color:inherit}.page .word button small{color:inherit}.page .word>small{display:block;color:#57503F;font-size:14px}
+/* the day's jobs */
+.jobs h5{margin:0 0 4px;color:var(--ink);font:900 22px/1.1 var(--disp)}.jobs ul{list-style:none;margin:0 0 16px;padding:0}
+.jobs li{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.jobs li>div>b{font-size:17px}.jobs li p{margin:3px 0 2px;color:#CFC8B8;font-size:15px;line-height:1.45}.jobs li>.quiet{text-align:center;font-size:14px}
 .sheet{display:grid;grid-template-columns:250px minmax(0,1fr);gap:4px 36px;margin:0 -26px;padding:20px 26px 24px;background:var(--card2);border-block:1px solid var(--line)}
 .sheet header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin-bottom:10px}
 .sheet h4{margin:0;font-size:32px}.sheet header p{display:flex;align-items:center;gap:6px;margin:0;color:var(--mute)}
@@ -48,6 +64,8 @@
   .lineup{margin:0 -14px;padding:16px 10px 0;gap:0 7px}
   .lineup .face,.lineup svg:not(.ic){border-width:3px}
   .lineup b{font-size:16px}.lineup small{font-size:12px;line-height:1.25;gap:2px}.lineup .empty small{padding-bottom:7px}
+  .round{margin:0 -14px;padding:12px 14px}.round form,.round button,.word form,.word button{width:100%}.round ul{flex-basis:100%}
+  .jobs li{grid-template-columns:minmax(0,1fr) 98px;gap:10px}
   .sheet{grid-template-columns:minmax(0,1fr);margin:0 -14px;padding:16px 14px 20px}
   .sheet header{margin-bottom:4px}.sheet-main{order:2}.sheet-side{order:3;padding-top:16px;border-top:1px solid var(--line)}
   .go{min-width:66px}.go b{font-size:17px}.errands td{padding:6px 3px!important}

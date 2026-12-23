@@ -403,6 +403,9 @@ function caper_choose(int $userid, int $seq, string $key): array
         $out['learned'] = caper_learn($row, $job['trade'], $cost / max(1, (int)$me['maxbrave']), $end === 'win' ? 'scene' : ($end === 'leave' ? 'win' : 'part'), $clean ? MCC_CAPER_FIND['scene'] : 0);
         $out['learned']['more'] = wake_saw($userid, $row, $job['trade'], ['end' => $end, 'scene' => true, 'last' => $job['before'] ?? 0, 'seen' => $job['seen'] > 0, 'hurt' => $job['hurt'] > 0, 'drop' => !empty($job['drop']), 'look' => $job['look'],
             'bold' => ($job['bold'] ?? 0) >= $job['steps'], 'used' => $job['used'] ?? [], 'tidy' => $out['tidy']], $c, $cost / max(1, (int)$me['maxbrave']), $later);
+        if ($end !== 'leave') {
+            $out['said'] = crime_words($c, $end === 'run' ? 'fail' : $end, $row, $clean ? $streak['streak'] + 1 : 0, (int)$me['location']);
+        }
         $met = array_slice($job['ahead'], 0, max(0, min($job['step'], $job['steps'] - 1)));
         $row['seen'] = array_slice(array_values(array_unique([...array_diff($row['seen'], $met), ...$met])), -7);
         $row['job'] = null;
@@ -435,13 +438,14 @@ function caper_said(array $r, int $level = 0): string
         return play_outcome($r['ok'] ? 'win' : 'lose', $r['title'] ?? ($r['ok'] ? 'So far, so good' : 'It costs you, but you are still in it'), $line . ($cost !== '' ? " <b>{$cost}</b>" : ''), ['hp' => -($r['hurt'] ?? 0)]);
     }
     $more = ($level > 0 ? " <b>You are now level {$level}.</b>" : '') . (isset($r['learned']) ? caper_after($r['learned']) : '');
+    $words = fn (string $end): string => $r['said'] ?? crime_versions((string)$c[MCC_CRIME_ENDS[$end]])[0];
     $gains = ['money' => $r['money'] ?? 0, 'crystals' => $r['crystals'] ?? 0, 'exp' => $r['exp'] ?? 0, 'item' => $r['item'] ?? ''];
     return match ($r['end']) {
         'off' => play_outcome('info', 'Another night', $line),
         'win' => play_outcome($r['rank_up'] > 0 || $r['learned']['find'] !== '' ? 'jackpot' : 'win', $r['rank_up'] > 0 ? 'Done properly, and you are now ' . crime_rank_a($r['rank_up']) : ($slip === '' ? 'Done properly' : 'Done, but not cleanly'),
-            $line . (['drop' => ' <b>You drop some of it on the way out.</b>', 'seen' => ' <b>And somebody saw your face.</b>', 'hurt' => ' <b>That hurt.</b>'][$slip] ?? '') . ' ' . str_replace('{money}', number_format($r['money']), (string)$c['crimeSTEXT']) . $more, $gains),
+            $line . (['drop' => ' <b>You drop some of it on the way out.</b>', 'seen' => ' <b>And somebody saw your face.</b>', 'hurt' => ' <b>That hurt.</b>'][$slip] ?? '') . ' ' . str_replace('{money}', number_format($r['money']), $words('win')) . $more, $gains),
         'leave' => play_outcome('win', 'You know when to leave', "Out the way you came, with {$r['share']}% of what there was. Nobody has ever been arrested for the rest." . $more, $gains),
-        'jail' => play_outcome('lose', 'Caught', "{$line} {$c['crimeJTEXT']}" . $more, ['jail' => $r['jail']]),
-        default => play_outcome('lose', 'You run', "{$line} You leave with nothing but your hat. {$c['crimeFTEXT']}" . $more),
+        'jail' => play_outcome('lose', 'Caught', "{$line} " . $words('jail') . $more, ['jail' => $r['jail']]),
+        default => play_outcome('lose', 'You run', "{$line} You leave with nothing but your hat. " . $words('fail') . $more),
     };
 }
