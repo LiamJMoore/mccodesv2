@@ -101,7 +101,7 @@ function bank_month(int $userid, string $wallet, int $now): string
     $part = $wallet === 'bankmoney' ? 'bank' : 'cyber';
     $points = array_map(fn (array $r): array => [(int)$r['at'], (int)((json_decode((string)$r['parts'], true) ?: [])[$part] ?? 0)], $days);
     if (count($points) < 2) {
-        return "<section class='paper'><h4>This account, lately</h4><p class='note'>There is a line in <a href='books.php'>the books</a> for each day you play. After two of them, your balance is drawn here.</p></section>";
+        return "<section class='paper'><h4>This account, lately</h4><p class='note'>Every day you play puts a line in <a href='books.php'>the books</a>. After two of them, your balance is drawn here.</p></section>";
     }
     // whatever the balance did that no slip explains is what the bank itself added overnight
     $slips = (int)$db->value('SELECT COALESCE(SUM(`delta`), 0) FROM `v3_ledger` WHERE `userid` = ? AND `wallet` = ? AND `id` > ?', [$userid, $wallet, (int)$days[0]['line']]);
