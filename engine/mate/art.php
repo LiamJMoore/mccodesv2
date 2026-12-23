@@ -29,7 +29,7 @@ function mate_mood(string $shell, string $mood): string
     [$x, $y, $gap, $r, $my, $w] = MATE_FACES[$shell];
     $glow = $shell === 'telly';
     $white = $glow ? '#BFE3D0' : '#F2E3B6';
-    [$dx, $dy, $lid, $tilt] = ['calm' => [0, 0, .18, 0], 'pleased' => [0, -.1, 0, 0], 'cross' => [0, .12, .42, 16], 'thinking' => [.36, -.34, .1, 0], 'sorry' => [0, .3, .3, -14], 'smug' => [.3, .05, .46, 0]][$mood] ?? [0, 0, .18, 0];
+    [$dx, $dy, $lid, $tilt] = ['calm' => [0, 0, .18, 0], 'pleased' => [0, -.1, 0, 0], 'cross' => [0, .12, .4, -18], 'thinking' => [.36, -.34, .1, 0], 'sorry' => [0, .3, .3, 15], 'smug' => [.3, .05, .46, 0]][$mood] ?? [0, 0, .18, 0];
     $o = "<g class='mt-eyes'>";
     foreach ([-1, 1] as $s) {
         $ex = $x + $s * $gap;

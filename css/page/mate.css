@@ -8,7 +8,7 @@
 .mt-who p{margin:5px 0 0;color:var(--mute);font-size:15px;line-height:1.4}
 .mt-you{width:fit-content;max-width:88%;margin:0 0 14px auto;padding:9px 16px;background:var(--card2);border:1px solid var(--line);border-radius:14px 14px 3px 14px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
 .mt-says{position:relative;padding:22px 26px 24px;background:var(--card);border:1px solid var(--line2);border-radius:var(--r)}
-.mt-says::before{content:"";position:absolute;left:-10px;top:74px;width:18px;height:18px;background:var(--card);border:1px solid var(--line2);border-width:0 0 1px 1px;transform:rotate(45deg)}
+.mt-says::before{content:"";position:absolute;left:-10px;top:32px;width:18px;height:18px;background:var(--card);border:1px solid var(--line2);border-width:0 0 1px 1px;transform:rotate(45deg)}
 .mt-says p{margin:0;font-size:18px;line-height:1.55;overflow-wrap:anywhere}
 .mt q{quotes:none}.mt-says q{display:block;margin:0 0 10px;font:700 27px/1.2 var(--disp);color:var(--ink)}
 .mt-says q+q{margin-top:-2px;font-size:20px;color:var(--mute)}
