@@ -59,7 +59,7 @@ echo <<<EOF
 <a class='auth-cta' href='register.php'>Create a free account</a>
 </section>
 EOF;
-echo "{$strip}</div>{$board}<footer class='auth-foot'>Powered by codes made by Dabomstew (&copy; {$year}). Game Copyright &copy; {$year} {$set['game_owner']}.</footer>";
+echo "{$strip}</div>{$board}<footer class='auth-foot'>Game Copyright &copy; {$year} {$set['game_owner']}.</footer>";
 print
         <<<OUT
 </body>
