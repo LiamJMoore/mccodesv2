@@ -169,7 +169,7 @@ function mastery_crimes(int $userid, int $crime): array|string
         $r = crime_commit($userid, $crime);
         if (!isset($r['money'])) {
             if ($i === 0) {
-                return ['missing' => 'Choose a crime first.', 'broken' => 'That crime has not been set up correctly.', 'locked' => 'No crimes from a cell or a hospital bed.', 'hours' => 'Wrong time of day for that one.', 'brave' => 'You do not have the brave for even one.'][$r['result']];
+                return ['missing' => 'Choose a crime first.', 'broken' => 'That crime has not been set up correctly.', 'locked' => 'No crimes from a cell or a hospital bed.', 'snag' => 'You are still in the middle of a job that has gone wrong.', 'hours' => 'Wrong time of day for that one.', 'brave' => 'You do not have the brave for even one.'][$r['result']];
             }
             $sum['end'] = $r['result'] === 'brave' ? 'Then the brave ran out.' : 'Then you were in no position to go on.';
             break;

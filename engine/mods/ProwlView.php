@@ -104,18 +104,20 @@ function prowl_notebook_html(array $h, array $note, array $recent, int $now): st
         . $row('What they would miss', $k('dear') ? e($h['dear']['name']) . '.' : null, 'They would know at the Drowned Rat') . '</dl></section>';
 }
 
-/** The next twenty-four hours, as cells to choose from, by what the notebook says of them. */
+/** The next twenty-four hours, as cells to choose from, by what the notebook says of them. What is sent is the moment and not how far off it is, or it would be another hour once the clock has struck. $pick: what was sent before. */
 function prowl_hours_html(array $h, array $note, int $city, int $now, int $pick): string
 {
     $out = '';
     $day = '';
+    $pick = $pick >= prowl_hour(1, $now) ? $pick : 0;
     for ($i = 0; $i < 24; $i++) {
         $at = prowl_hour($i, $now);
+        $sent = $i === 0 ? 0 : $at;
         $then = prowl_week($at) === $h['week'] ? $h : prowl_home($city, $h['door'], $at);
         $sure = $i === 0 ? 2 : ($then['stay'] === $h['stay'] ? prowl_sure($note, $at) : 0);
         $s = $sure === 0 ? 'n' : prowl_house($then, $sure === 2 ? $at : prowl_like($note, $at));
         $word = $s === 'n' ? '?' : MCC_PROWL_STATES[$s] . ($sure === 1 ? '?' : '');
-        $out .= "<input type='radio' name='hour' value='{$i}' id='h{$i}'" . ($i === $pick ? ' checked' : '') . "><label for='h{$i}' class='s-{$s}" . ($sure === 1 ? ' guess' : '') . "'><b>" . ($i === 0 ? 'Now' : date('H:i', $at)) . "</b><small>{$word}</small></label>";
+        $out .= "<input type='radio' name='hour' value='{$sent}' id='h{$i}'" . ($sent === $pick ? ' checked' : '') . "><label for='h{$i}' class='s-{$s}" . ($sure === 1 ? ' guess' : '') . "'><b>" . ($i === 0 ? 'Now' : date('H:i', $at)) . "</b><small>{$word}</small></label>";
     }
     return "<div class='pw-hours'>{$out}</div>";
 }
@@ -297,7 +299,7 @@ function prowl_step_html(array $x, callable $press): string
         $eyes = $to ? ($x['sky'] === 'fog' ? '. Nobody can see you in this fog' : '. The street can see it') : ($x['beside'] && !($way === 'weak' && $weak['kind'] === 'key') ? '. By daylight, next door can see it' : '');
         $out .= $press('enter', $way, "<b>{$name}</b><small>" . ucfirst($how) . '. ' . $cost . $eyes . '</small>', 'pw-do' . ($way === 'weak' ? ' main' : ''));
     }
-    return $out . $press('wait', '', '<b>Wait</b><small>15 min in a doorway, watching</small>', 'pw-do') . $press('home', '', '<b>Go home</b><small>Not tonight. The evening is spent all the same</small>', 'pw-do') . '</div>';
+    return $out . ($x['m'] < MCC_PROWL_LONG ? $press('wait', '', '<b>Wait</b><small>15 min in a doorway, watching</small>', 'pw-do') : '') . $press('home', '', '<b>Go home</b><small>Not tonight. The evening is spent all the same</small>', 'pw-do') . '</div>';
 }
 
 /** Somebody has found them, or the police have come. */

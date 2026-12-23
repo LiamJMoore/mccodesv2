@@ -15,7 +15,7 @@ declare(strict_types=1);
  * PEOPLE keep to their week while it goes on: a key in the front door at twenty to eleven is the same twenty to eleven as in the notebook.
  *
  * The scene ($x):  stage: step (outside), in, met (somebody is looking at you), law (the police are in the road), and 'end' once it is over
- *   at the moment it began, m minutes since, room, noise, bag [[room, n, thing, weight], ...], cap what the bag holds, loot by room [[thing, how, state], ...] with state 0 not
+ *   at the moment it began, m minutes since, in the minute they went to the door, room, noise, bag [[room, n, thing, weight], ...], cap what the bag holds, loot by room [[thing, how, state], ...] with state 0 not
  *   found, 1 found, 2 in the bag, people, dog, police the minute they come (or null), log [[tone, words], ...]
  */
 const MCC_PROWL_BAG = 8;
@@ -30,7 +30,7 @@ const MCC_PROWL_TOOLS = [                  // name, what it does
 ];
 const MCC_PROWL_LOOK = 4;                  // minutes somebody spends looking about
 const MCC_PROWL_CALL = 9;                  // minutes the police take, once they are sent for
-const MCC_PROWL_LONG = 240;                // minutes in one house, before somebody wonders
+const MCC_PROWL_LONG = 240;                // minutes in one house, before somebody wonders, and the most that anybody waits outside one
 const MCC_PROWL_CURTAIN = 14;              // and from when a neighbour sees a door being tried
 const MCC_PROWL_RUN = [12, 8, 6, 4];       // what you can carry and still outrun somebody, by how fast they are
 const MCC_PROWL_STAIR = 13;                // the stair that creaks, for somebody who has not been told which
@@ -66,7 +66,7 @@ function prowl_one(array $x, array $of): string
 function prowl_begin(array $h, int $at, array $with): array
 {
     $know = $with['know'];
-    $x = ['city' => $h['city'], 'door' => $h['door'], 'stay' => $h['stay'], 'kind' => $h['kind'], 'stage' => 'step', 'at' => $at, 'm' => 0, 'room' => '', 'way' => '', 'noise' => 0, 'tools' => $with['tools'], 'locks' => $with['locks'], 'know' => $know, 'cap' => MCC_PROWL_BAG + (in_array('sack', $with['tools'], true) ? 4 : 0),
+    $x = ['city' => $h['city'], 'door' => $h['door'], 'stay' => $h['stay'], 'kind' => $h['kind'], 'stage' => 'step', 'at' => $at, 'm' => 0, 'room' => '', 'way' => '', 'in' => 0, 'noise' => 0, 'tools' => $with['tools'], 'locks' => $with['locks'], 'know' => $know, 'cap' => MCC_PROWL_BAG + (in_array('sack', $with['tools'], true) ? 4 : 0),
         'bag' => [], 'loot' => [], 'done' => [], 'been' => [], 'people' => [], 'dog' => null, 'police' => null, 'why' => '', 'woken' => 0, 'still' => false, 'said' => false, 'round' => false, 'nosy' => $with['nosy'], 'beside' => $with['beside'], 'beat' => $with['beat'], 'sky' => $with['sky'], 'wary' => $with['wary'],
         'by' => -1, 'hurt' => 0, 'step' => 0, 'last' => 0, 'log' => []];
     $deaf = in_array($x['sky'], ['rain', 'storm'], true) ? 6 : 0;                       // rain on the roof covers a good deal
@@ -75,7 +75,7 @@ function prowl_begin(array $h, int $at, array $with): array
         $x['people'][] = ['n' => $p['name'], 'wake' => $p['wake'] + $deaf - 3 * $x['wary'], 'legs' => $p['legs'], 'grip' => $p['grip'], 's' => $s, 'room' => $room, 'bed' => $p['bed'], 'sit' => $h['event'] === 'ill' && $h['who'] === $i ? $p['bed'] : $p['sit'],
             'mv' => null, 'kn' => in_array('in', $know, true), 'chg' => []];
     }
-    foreach (prowl_changes($h, $at, $at + 5 * 3600) as [$t, $i, , $to]) {
+    foreach (prowl_changes($h, $at, $at + (2 * MCC_PROWL_LONG + 60) * 60) as [$t, $i, , $to]) {
         $x['people'][$i]['chg'][] = [intdiv($t - $at, 60), $to];
     }
     if (isset($with['dog'])) {
@@ -312,7 +312,7 @@ function prowl_wait(array &$x, int $minutes): void
                 return;
             }
         }
-        if ($x['m'] === MCC_PROWL_LONG && $x['police'] === null && $x['stage'] === 'in') {
+        if ($x['stage'] === 'in' && $x['police'] === null && $x['m'] - $x['in'] >= MCC_PROWL_LONG) {
             [$x['police'], $x['why']] = [$x['m'] + MCC_PROWL_CALL, 'late'];
             prowl_say($x, 'lose', 'You have been in here so long that the house has got used to you. The street has not.');
         }
@@ -402,7 +402,7 @@ function prowl_on_step(array &$x, string $do, string $what): ?string
         $x['end'] = 'away';
         return null;
     }
-    if ($do === 'wait') {
+    if ($do === 'wait' && $x['m'] < MCC_PROWL_LONG) {
         prowl_wait($x, 15);
         prowl_say($x, 'info', prowl_one($x, ['A quarter of an hour in a doorway. You read the same bill for liver salts eleven times.', 'Fifteen minutes. A cat sits down to watch you, and gives you up.', 'You wait. It is most of the job, and nobody ever sings about it.']));
         return null;
@@ -424,6 +424,7 @@ function prowl_on_step(array &$x, string $do, string $what): ?string
     $front = $room === prowl_front($x);
     $seen = $front && !$key && prowl_copper($x) === 0 && $x['sky'] !== 'fog';
     $x['way'] = $what;
+    $x['in'] = $x['m'];
     $x['room'] = $room;
     $x['been'][] = $room;
     prowl_wait($x, $min);

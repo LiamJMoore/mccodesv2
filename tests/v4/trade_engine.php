@@ -231,6 +231,22 @@ $slip('touch');
 $end = $state()['job']['snag'];
 $r = $go('take');
 $check($r['end'] === $end && ($end === 'jail') === ($user('jail') > 0) && $state()['job'] === null, 'or it ends as it would have', [$end, $r]);
+$at_door = $until(function () use ($start, $go, $in): ?array {
+    $start(['touch' => $in(4)], ['marks' => 20]);
+    $r = $go('1');
+    return ($r['title'] ?? '') === 'They have you' ? $r : null;
+});
+$who = $db->row('SELECT u.*, s.* FROM users u JOIN userstats s USING (userid) WHERE u.userid = 2');
+preg_match_all("/<button name='way' value='([^']+)'/", caper_stage(2, $who, $state(), '', 'x'), $m);
+$check($at_door !== null && $state()['job']['step'] === 0 && $m[1] === ['touch3', 'take'], 'when the way in goes wrong the page has what the old hand taught for it, and no way home', $m[1]);
+$was = $state()['job'];
+$brave = $user('brave');
+caper_open(2, 921);
+$check($state()['job'] === $was && isset($go('leave')['why']), 'to plan it again is no way out of it', $state()['job']);
+$r = crime_commit(2, 922);
+$check($r === ['result' => 'snag'] && is_string(mastery_crimes(2, 922)) && str_contains(crime_said($r), 'gone wrong') && $user('brave') === $brave, 'nor is it left standing while other work is done', $r);
+$go('take');
+$check($user('jail') > 0 && $state()['job'] === null, 'it is a cell after all');
 $check(elder_open(['life' => ['m' => ['touch' => $in(4), 'locks' => $in(4)]]], ['used' => ['a', 'b']], ['dodge']) === [], 'two in one job, and no more');
 
 // ---- what is left behind
