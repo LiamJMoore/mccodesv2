@@ -1,0 +1,40 @@
+@charset "ISO-8859-1";
+/* What a player is known for (engine/mods/Ability.php): the badge at the head of the skills page, the six at the ends of the lines, and the card with a button where there is a use for it. */
+.l-shadow{--l:#8F9FE0}.l-muscle{--l:#E07A5F}.l-money{--l:#58B98A}
+.ab-mark{display:block;flex:none}
+.ab-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 16px;align-items:center;margin:14px 0 18px;padding:12px 16px 12px 12px;text-align:left;border:1px solid var(--l);border-radius:var(--r);background:#121215}
+.ab-card b{font:900 22px/1.1 var(--disp)}.page .ab-card p{margin:3px 0 0;font-size:15px;color:#CFCABD}.ab-card form{margin:0}.ab-card button{min-height:46px}
+.page .ab-back{margin:-6px 0 20px}
+.ab-now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start;margin:6px 0 30px;padding:22px 24px;border-radius:var(--r);background:#121215;border:1px solid var(--l)}
+.page .ab-now .ab-is{margin:0;color:var(--l);font-weight:600}.page .ab-now h4{margin:0 0 8px;font-size:clamp(34px,4.4vw,48px);line-height:1}
+.page .ab-now p{margin:0 0 10px;max-width:66ch}.ab-now p span{color:var(--mute)}
+.ab-day{display:flex;gap:7px;align-items:center;color:#8FE0B5;font-weight:600}.ab-day.gone{color:var(--mute);font-weight:500}
+.ab-turn{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:14px 0 0}
+.ab-turn button{display:block;height:100%;padding:11px 14px;text-align:left;white-space:normal}.ab-turn b{display:block;font:900 19px/1.15 var(--disp)}.ab-turn small{display:block;margin-top:3px;font:400 14px/1.35 var(--body);color:inherit;opacity:.85}
+.ab-turn button:disabled{opacity:1;cursor:default;color:var(--ink)!important;background:var(--card2);box-shadow:inset 0 0 0 2px var(--l)}
+.ab-end{margin:26px 0 34px;text-align:left}.page .ab-end>h4{margin:0 0 4px;font-size:28px}.page .ab-end>p{max-width:78ch;margin:0 0 16px;color:var(--mute)}
+.ab-lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+/* the buffers: a line runs in from the left and stops */
+.ab-line header{display:flex;gap:8px;align-items:center;padding:0 0 8px;color:var(--mute);border-bottom:7px solid #34343A}
+.ab-line.open header{border-color:var(--l);color:var(--l)}.page .ab-line h5{margin:0;font:900 22px/1 var(--disp);color:var(--ink)}.ab-line header span{margin-left:auto;font-size:14px;color:var(--mute)}
+.ab-one{border-bottom:1px solid var(--line2)}
+.ab-one summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px;align-items:center;min-height:86px;padding:12px 0;list-style:none;cursor:pointer}.ab-one summary::-webkit-details-marker{display:none}
+.ab-one summary b{font:900 22px/1.05 var(--disp)}.ab-one summary b::after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 10px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ab-one[open] summary b::after{margin-bottom:-1px;transform:rotate(-135deg)}.ab-one summary:hover b{color:var(--acc3)}
+.ab-one summary em{display:inline-block;white-space:nowrap;margin-left:8px;padding:1px 8px;border-radius:4px;background:var(--l);color:#111114;font:700 12px/1.6 var(--body);vertical-align:3px}
+.ab-one summary small{display:block;margin-top:4px;font-size:14.5px;line-height:1.4;color:var(--mute)}
+.ab-line:not(.open) .ab-mark{filter:grayscale(1) brightness(.7)}
+.ab-one>div{padding:0 0 18px}.page .ab-one>div>p{margin:0 0 10px;font-size:15px}
+.ab-one ul{list-style:none;margin:0 0 14px;padding:0}.ab-one li{padding:10px 0;border-top:1px solid var(--line)}.ab-one li b{font-weight:600}.page .ab-one li p{margin:2px 0 0;font-size:14.5px;color:var(--mute)}
+.ab-one li em{display:flex;gap:5px;align-items:center;margin-top:4px;font-style:normal;font-size:14px;color:var(--l)}.ab-one li form{margin:8px 0 2px}.ab-one button{min-height:44px}.ab-one .big{width:100%}
+.page .ab-one .sk-why{display:flex;gap:8px;margin:0;color:var(--mute)}.sk-why .ic{flex:none;margin-top:2px}
+/* in a fight */
+.page .ab-warn{display:flex;gap:12px;align-items:center;max-width:720px;margin:14px auto;padding:12px 16px;border:1px solid #E07A5F;border-radius:var(--r);background:#1D1412;text-align:left}.ab-warn .ic{flex:none;color:#E07A5F}
+.ab-feint{display:flex;gap:12px;align-items:center;min-height:52px;margin:0 0 10px;padding:8px 14px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--line2);text-align:left;cursor:pointer}
+.ab-feint input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc)}.ab-feint b{display:block}.ab-feint small{display:block;font-size:13.5px;line-height:1.35;color:var(--mute)}
+.ab-feint:has(input:checked){box-shadow:inset 0 0 0 2px var(--acc);background:var(--acc-tint)}
+@media (max-width:1000px){.ab-lines{grid-template-columns:minmax(0,1fr);gap:26px}}
+@media (max-width:640px){
+  .ab-card{grid-template-columns:auto minmax(0,1fr);padding:12px}.ab-card form{grid-column:1/-1}.ab-card button{width:100%}
+  .ab-now{grid-template-columns:minmax(0,1fr);gap:10px;padding:16px}.ab-now>.ab-mark{width:74px;height:74px}.ab-turn{grid-template-columns:minmax(0,1fr)}
+}

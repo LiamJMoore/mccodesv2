@@ -210,6 +210,7 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     if ($counts) {
         progress_add($userid, 'crimes');
     }
+    ability_crime($userid, $c, $result, $out);
     if ($out['money'] > 0) {
         progress_add($userid, 'crime_money', $out['money']);
     }

@@ -101,6 +101,7 @@ function gym_train(int $userid, string $stat, int $times): ?float
         }
         $db->exec("UPDATE `userstats` SET `{$stat}` = `{$stat}` + ? WHERE `userid` = ?", [$gain, $userid]);
         $db->exec('UPDATE `users` SET `will` = GREATEST(`will` - ?, 0) WHERE `userid` = ?', [$worn, $userid]);
+        gym_week_add($userid, $times, $gain, time());        // the diary (GymBook.php)
         return $gain;
     });
     if ($gain !== null) {
@@ -277,15 +278,16 @@ function gym_known(int $sessions): array
     return [$n, $is];
 }
 
-/** All the gym page needs to know of a player, in one query: as gym_mine(), with 'done' (the counters a gym may ask about) and 'kept' (energy saved, as wind_kept()). */
+/** All the gym page needs to know of a player, in one query: as gym_mine(), with 'done' (the counters a gym may ask about), 'kept' (energy saved, as wind_kept()) and 'diary' (GymBook.php). */
 function gym_card(int $userid): array
 {
     global $db;
     $asks = ['gym', ...array_keys(MCC_GYM_ASKS)];
     $r = $db->row("SELECT (SELECT GROUP_CONCAT(`gym`, ':', `here`, ':', `sessions` ORDER BY `joined`) FROM `v4_gym_members` WHERE `userid` = ?) AS `gyms`,
                           (SELECT GROUP_CONCAT(`stat`, ':', `amount`) FROM `v3_progress` WHERE `userid` = ? AND `stat` IN (" . implode(',', array_fill(0, count($asks), '?')) . ")) AS `done`,
-                          (SELECT `kept` FROM `v4_second_wind` WHERE `userid` = ?) AS `kept`", [$userid, $userid, ...$asks, $userid]);
-    $out = ['here' => 'cellar', 'mine' => ['cellar' => 0], 'done' => array_fill_keys($asks, 0), 'kept' => (int)floor((float)$r['kept'])];
+                          (SELECT `kept` FROM `v4_second_wind` WHERE `userid` = ?) AS `kept`,
+                          " . MCC_GYM_DIARY_SQL, [$userid, $userid, ...$asks, $userid, $userid, gym_week(time()) - MCC_GYM_DIARY, $userid]);
+    $out = ['here' => 'cellar', 'mine' => ['cellar' => 0], 'done' => array_fill_keys($asks, 0), 'kept' => (int)floor((float)$r['kept']), 'diary' => gym_diary((string)$r['weeks'], (string)$r['best'])];
     foreach (array_filter(explode(',', (string)$r['gyms'])) as $one) {
         [$gym, $here, $n] = explode(':', $one);
         if (isset(MCC_GYMS[$gym])) {

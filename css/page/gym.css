@@ -91,3 +91,22 @@
   .adds{grid-template-columns:repeat(4,1fr);align-self:start;text-align:left;padding-bottom:9px}.adds i{font-size:12px}.adds b{font-size:18px}
   .floor .in{padding:14px}.floor .in button{width:100%}
 }
+
+/* what a stat does for you: the page of the one that is picked */
+.does{border:1px solid var(--line2);border-top:0;border-radius:0 0 var(--r) var(--r);background:#0E0E10}.gym:has(.does) .amounts{border-radius:0}
+.does summary{display:flex;gap:.3em;align-items:center;min-height:52px;padding:0 18px;list-style:none;cursor:pointer;color:var(--acc3);font-weight:600}.does summary::-webkit-details-marker{display:none}
+.does summary::after{content:"";width:7px;height:7px;margin:-4px 3px 0 auto;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.does[open] summary::after{margin-top:4px;transform:rotate(-135deg)}
+.gym .does>.e{display:none;padding:4px 18px 20px}
+.gym:has([value=Strength]:checked) .does>.e-Strength,.gym:has([value=Agility]:checked) .does>.e-Agility,.gym:has([value=Guard]:checked) .does>.e-Guard,.gym:has([value=Labour]:checked) .does>.e-Labour{display:block}
+.page .stands p{margin:0;color:var(--mute)}.stands p b{margin-right:4px;font:900 26px/1 var(--disp);color:var(--ink)}
+.stat-line{position:relative;display:block;height:26px;margin:4px 0 2px}.stat-line::before{content:"";position:absolute;inset:12px 0 auto;height:2px;background:var(--line2)}.stat-line::after{content:"";position:absolute;left:50%;top:6px;width:2px;height:14px;background:var(--mute)}
+.stat-line i{position:absolute;z-index:1;left:var(--at);top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink)}.stat-line.up i{background:#58B98A}.stat-line.down i{background:#E07A5F}
+.page .next-point{margin:8px 0 18px;max-width:72ch}
+.does-two{display:grid;grid-template-columns:1fr 1.25fr;gap:12px 36px}.page .does-two h5{margin:0;color:var(--ink);font:900 20px/1.2 var(--disp)}.page .does-two p{margin:0 0 4px;font-size:14px;color:var(--mute)}
+.does-two ul{margin:0;padding:0;list-style:none}.does-two li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--line)}.does-two li small{display:block;font-size:13.5px;line-height:1.4;color:var(--mute)}
+.does-two li b{flex:none;font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}.does-two .up{color:#8FE0B5}.does-two .down{color:#F0937A}.does-two .none{color:var(--mute)}
+.does-two dl{margin:0}.does-two dl div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.4}.does-two dt{color:var(--mute)}.does-two dd{margin:0}
+.diary{margin:28px 0 0}.page .diary h4{margin:0 0 4px}.page .diary p{margin:0 0 12px}.diary p span{color:var(--mute)}
+.diary ol{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:84px;margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line2)}.diary li{align-self:end;height:var(--h);background:#4A4840;border-radius:3px 3px 0 0}
+.diary li.best{background:var(--acc)}.diary li.now{background:var(--ink)}.diary>div{display:flex;justify-content:space-between;margin:5px 0 6px;font-size:13px;color:var(--mute)}
+@media (max-width:640px){.does-two{grid-template-columns:minmax(0,1fr);gap:20px}.does summary,.gym .does>.e{padding-left:14px;padding-right:14px}}

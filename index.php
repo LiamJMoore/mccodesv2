@@ -106,7 +106,6 @@ $gang = home_facts($ir)['gang'];
 $ranks = home_ranks($ir);
 $stats = ['Strength' => 'strength', 'Agility' => 'agility', 'Guard' => 'guard', 'Labour' => 'labour', 'IQ' => 'IQ'];
 $values = array_map(fn ($c) => (float)$ir[$c], $stats);
-$top = max(1.0, ...array_values($values));
 echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_rank($level)) . ', ' . ($gang !== '' ? "running with <a href='yourgang.php'>{$gang}</a>" : 'no gang') . ', living in ' . e((string)($ir['hNAME'] ?? 'no fixed address')) . "</p></header>
 <dl class='facts'>
   <div><dt>Net worth</dt><dd>" . money_formatter(home_net_worth($ir)) . "</dd></div>
@@ -114,11 +113,11 @@ echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_r
   <div><dt>Battle stats, all five</dt><dd>" . number_format(array_sum($values)) . "</dd></div>
   <div><dt>Overall rank</dt><dd>#" . number_format($ranks['total']) . "</dd></div>
 </dl>
-<table class='stats'><tr><th>Stat</th><th>Yours</th><th><span class='vh'>Compared with your best</span></th><th>Rank</th></tr>";
+<table class='stats'><tr><th>Stat</th><th>Yours</th><th>For your level</th><th>Rank</th></tr>";
 foreach ($stats as $label => $col) {
-    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td><i class='bar'><i style='--v:" . (int)round($values[$label] / $top * 100) . "%'></i></i></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
+    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td>" . stat_line($is = stat_stands($col, $values[$label], $level)) . "<small>{$is['word']}</small></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
 }
-echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from.</p></section>
+echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from. The <a href='gym.php#does'>gym</a> says what each stat does for you, and school is where IQ comes from.</p></section>
 
 <section class='notes'><h3><label for='pn'>Notepad</label></h3>"
     . play_form('index.php', 'notepad', "<textarea id='pn' rows='4' name='pn_update' maxlength='500' placeholder='Names, debts, plans. Only you can read it.'>" . e((string)$ir['user_notepad']) . "</textarea><button class='ghost'>Save</button>")

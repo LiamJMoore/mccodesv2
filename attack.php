@@ -32,7 +32,7 @@ if (isset($_POST['do'])) {
         $id = in_int('fight', 0, $_POST);
         switch (in_choice('do', ['turn', 'walk', 'finish'], '', $_POST)) {
             case 'turn':
-                ['fight' => $fight, 'played' => $played] = fight_turn($userid, $id, in_int('turn', -1, $_POST), in_str('move', 10, '', $_POST), in_str('slot', 10, '', $_POST));
+                ['fight' => $fight, 'played' => $played] = fight_turn($userid, $id, in_int('turn', -1, $_POST), in_str('move', 10, '', $_POST), in_str('slot', 10, '', $_POST), isset($_POST['feint']));
                 break;
             case 'walk':
                 $seen = fight_get($userid, $id);
@@ -84,7 +84,7 @@ if ($fight === null) {
     if ($why !== null) {
         echo "<div class='verdict v-no'><h4>Not now</h4><p>{$why}</p><a class='btn ghost' href='viewuser.php?u={$target}'>Their profile</a></div>";
     } else {
-        echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>' . school_turns($userid, $me, $them, $shape['kit'])
+        echo ability_warning($target, e($name)) . "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>' . school_turns($userid, $me, $them, $shape['kit'])
             . play_form("attack.php?ID={$target}", 'fight', "<button type='submit' class='big'>Start the fight</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
     }
     echo '</div>' . ($man !== null ? minder_warning($man, $target, $name) : '') . '</div>';

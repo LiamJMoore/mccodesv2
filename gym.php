@@ -109,7 +109,11 @@ foreach (['1' => 1, '5' => 5, 'Half' => $half, 'All' => $energy] as $label => $n
     $form .= "<button name='amnt' value='{$n}' id='amnt-" . strtolower($label) . "'" . ($n < 1 || $n > $energy ? ' disabled' : '') . '><span>' . (is_numeric($label) ? $label : "{$label} <i>" . number_format($n) . '</i>') . '</span><small>'
         . ($n < 1 || $n > $energy ? 'no energy' : $each(fn (int $b): string => 'about +' . stat_text(round(gym_expected($worthy, $n, $b, $jail), 1)))) . '</small></button>';
 }
-echo play_form('gym.php', 'gym_train', $form . '</div>', [], 'gym');
+$pages = '';
+foreach (MCC_GYM_STATS as $name => [$stat]) {
+    $pages .= "<div class='e e-{$name}'>" . stat_page($stat, $ir, gym_expected($worthy, 1, gym_percent($bonus, $adds($stat)), $jail), (int)$ir['maxenergy']) . '</div>';
+}
+echo play_form('gym.php', 'gym_train', $form . "</div><details class='does' id='does'><summary>What " . implode('', array_map(fn (string $n): string => "<span class='e e-{$n}'>" . strtolower($n) . '</span>', array_keys(MCC_GYM_STATS))) . " does for you</summary>{$pages}</details>", [], 'gym');
 if (!$jail && count($has['mine']) > 1) {   // the ones that are yours, and what each is best at
     $best = [];
     foreach (MCC_GYM_STATS as $name => [$stat]) {
@@ -137,6 +141,7 @@ echo "<div class='shape'><div><p><b>" . number_format($energy) . "</b> of {$ir['
 <div><p><b>" . number_format($will) . "</b> of {$ir['maxwill']} will</p><span class='bar' style='--v:" . $pc($will, (int)$ir['maxwill']) . "%;--c:var(--c-will)'><i></i></span>
 <small>A session is worth about " . stat_text($worth) . ' now' . ($will < (int)$ir['maxwill'] ? ', and ' . stat_text($best) . ' at full will' : '') . (!$jail && max(MCC_GYMS[$here]['adds']) > 0 ? ', before what this gym adds' : '') . '. Each one wears off ' . MCC_GYM_WILL_COST[0] . ' to ' . MCC_GYM_WILL_COST[1] . ' will; ten comes back every five minutes.'
     . (!$jail ? " A better <a href='estate.php'>home</a> raises the limit." : '') . ($bonus > 0 ? " Your bonuses add {$bonus}%, already counted." : '') . ($bonus >= MCC_BONUS_KINDS['gym_gain'] ? ' That is the most there is, whatever the gym.' : '') . '</small></div></div>';
+echo gym_diary_html($has['diary'], time());
 echo "<div class='wind'><p><b>Saved energy</b> <span>" . number_format($kept) . " of {$ir['maxenergy']} saved</span></p><span class='bar' style='--v:" . $pc($kept, (int)$ir['maxenergy']) . "%;--c:var(--c-energy)'><i></i></span><small>While your energy is full, some of what would have come back is saved here, up to one more bar.</small>"
     . play_form('gym.php?do=wind', 'gym_wind', "<button name='wind' value='1'" . ($kept < 1 || $energy >= (int)$ir['maxenergy'] ? ' disabled' : '') . '>' . ($kept > 0 && $energy >= (int)$ir['maxenergy'] ? 'Your energy is full' : 'Use it' . ($kept > 0 ? ' <i>+' . number_format(min($kept, (int)$ir['maxenergy'] - $energy)) . '</i>' : '')) . '</button>', [], 'gym-wind') . '</div>';
 echo "<p class='quiet'>There is a room at the back with a ring in it. <a href='corner.php'>The corner</a></p>";
