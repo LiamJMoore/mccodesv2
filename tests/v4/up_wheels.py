@@ -83,7 +83,7 @@ def car(uid=2, model="vesper", cond=80, **more):
 
 
 def clean():
-    for t in ("cars", "jobs", "races", "duels", "garage", "weeks"):
+    for t in ("cars", "jobs", "races", "duels", "garage", "weeks", "placed"):
         sql(f"DELETE FROM v4_motor_{t}")
     for t in ("v4_chases", "blacklist", "v4_marks", "events"):
         sql(f"DELETE FROM {t}")
@@ -410,6 +410,163 @@ def anybody(a, b, c, many_b, many_c):
     check(cash() == was and one(f"SELECT status FROM v4_motor_duels WHERE id = {d}") == "cancelled", "and it can be called off by whoever put it up")
 
 
+def modern():
+    """the modern cars in the books: nothing is missing, and none is out of line"""
+    print("\n# the modern cars")
+    out = json.loads(php("""$bad = []; $sum = [];
+        foreach (MCC_MODERN_CARS as $k => $m) {
+            $w = MCC_MOTORS_MODELS[$k] ?? null;
+            if ($w === null || $w[0] !== "{$m[0]} {$m[1]}" || $w[1] !== $m[3] || $w[2] !== $m[2] || !isset(MCC_MOTORS_BODIES[$w[2]], MCC_SCORE_CARS[$w[2]], MCC_MODERN_SPECS[$k], MCC_MOTORS_LINES[$k])) { $bad[] = $k; continue; }
+            $x = ['model' => $k, 'paint' => 'navy', 'cond' => 100];
+            if (simplexml_load_string(motors_car_svg($x)) === false) { $bad[] = "{$k} is not a drawing"; }
+            foreach (MCC_MOTORS_TRIMS as $t => $_) if (simplexml_load_string(motors_car_svg(['trim' => $t, 'cond' => 35, 'tint' => 'limo', 'rims' => 'mesh', 'glow' => 'green', 'frame' => 'air', 'tyres' => 'slicks', 'brakes' => 'carbon', 'engine' => 'exhaust'] + $x)) === false) { $bad[] = "{$k} {$t}"; }
+            foreach ([[], ['tint' => "'><b>", 'rims' => "'><b>", 'glow' => "'><b>", 'paint' => "'><b>", 'trim' => "'><b>", 'frame' => "'><b>"]] as $odd) if (str_contains(motors_car_svg($odd + ['model' => $k]), '<b>')) { $bad[] = "{$k} lets a tag out"; }
+        }
+        $by = []; foreach (MCC_MOTORS_MODELS as $k => $m) { $by[$m[1]][motors_modern($k) ? 'new' : 'old'][] = [array_sum($m[4]), $m[3]]; }
+        echo json_encode(['bad' => $bad, 'by' => $by, 'count' => count(MCC_MODERN_CARS)]);"""))
+    check(out["count"] == 24 and not out["bad"], "all 24 are in the books by name and class, with a drawing that holds in every finish and lets nothing out", out["bad"][:6])
+    for c, kinds in out["by"].items():
+        old, new = kinds["old"], kinds["new"]
+        ok = max(x[0] for x in new) <= max(x[0] for x in old) * 1.05 and sum(x[1] for x in new) / len(new) <= sum(x[1] for x in old) / len(old) * 1.1
+        check(ok, f"class {c}: the modern ones add up like the old, and are worth as much to the fence", kinds)
+    out = json.loads(php("""$n = []; $bad = []; $rare = [];
+        foreach (['dawn', 'day', 'dusk', 'night'] as $phase) { $n[$phase] = 0; for ($i = 0; $i < 1500; $i++) { foreach (motors_street($i, 1, 60, "2031-01-01 {$phase}") as $p) {
+            $m = motors_modern($p['model']); $n[$phase] += $m ? 1 : 0;
+            if ($m && in_array($phase, ['dawn', 'day'], true) && in_array($p['model'], MCC_MOTORS_LATE, true)) $bad[] = "{$p['model']} by {$phase}";
+            if (!isset(motors_trims($p['model'])['plain'], MCC_MOTORS_PAINTS[$p['paint']]) || (!$m && array_intersect_key($p, MCC_MOTORS_LOOKS))) $bad[] = 'dressed ' . $p['model'];
+            foreach (array_intersect_key($p, MCC_MOTORS_LOOKS) as $k => $v) if (!isset(motors_look_card($k)[$v])) $bad[] = "{$k} {$v}";
+            $rare[$p['model']] = ($rare[$p['model']] ?? 0) + 1; } } }
+        $low = []; for ($i = 0; $i < 300; $i++) foreach (motors_street($i, 1, 1, '2031-01-01 night') as $p) $low[MCC_MOTORS_MODELS[$p['model']][1]] = 1;
+        echo json_encode(['n' => $n, 'bad' => array_slice($bad, 0, 5), 'veloce' => $rare['veloce'] ?? 0, 'toro' => $rare['toro'] ?? 0, 'low' => array_keys($low)]);"""))
+    n = out["n"]
+    check(n["dawn"] < n["day"] < n["dusk"] < n["night"] < 6000 and n["dawn"] > 0, "there are modern cars at every hour and more of them the later it is", n)
+    check(not out["bad"], "the best only come out after dark, and what is parked is something there is", out["bad"])
+    check(0 < out["veloce"] < out["toro"] / 2, "the rarest is seen now and then", out)
+    check(out["low"] == [1], "a beginner is shown beginners' cars", out["low"])
+    new = json.loads(php("""$db->exec('DELETE FROM `v4_motor_cars` WHERE `userid` = 2');
+        $go = fn (string $m, string $p = 'cone', string $t = 'satin') => motors_do(2, function () use ($m, $p, $t) { $id = motors_new(2, $m, $p, $t); return is_int($id) ? ['id' => $id] : $id; });
+        $r = [$go('six'), $go("x' OR 1"), $go('rsq8', 'zinc'), $go('rsq8', 'cone', 'velvet'), $go('rsq8')];
+        $c = $db->row('SELECT * FROM `v4_motor_cars` WHERE `userid` = 2');
+        $worst = 0; foreach (MCC_MODERN_CARS as $k => $m) $worst = max($worst, motors_price(['model' => $k, 'papers' => 1, 'cond' => 100, 'hot_until' => 0]) / $m[4]);
+        echo json_encode(['r' => array_map('is_array', $r), 'c' => $c, 'worst' => $worst]);"""))
+    check(new["r"] == [False, False, False, False, True] and (int(new["c"]["cond"]), int(new["c"]["papers"]), int(new["c"]["hot_until"]), new["c"]["trim"]) == (100, 1, 0, "satin"), "motors_new() puts a perfect, cold one in a bay, and only a modern one in a paint there is", new)
+    check(new["worst"] < .5, "a new one never goes to the fence for near what it cost", new["worst"])
+
+
+def bays():
+    print("\n# the last bay")
+    clean()
+    car(model="six")
+    n = num("SELECT bays FROM v4_motor_garage WHERE userid = 2")
+    while num("SELECT COUNT(*) FROM v4_motor_cars WHERE userid = 2") < n - 1:
+        car(model="six")
+    code = "$r = motors_do(2, function () { $id = motors_new(2, 'hexgti', 'cone', 'plain'); return is_int($id) ? ['id' => $id] : $id; }); echo is_array($r) ? 'in' : $r;"
+    got = together([lambda: php(code)] * 5)
+    check(got.count("in") == 1 and num("SELECT COUNT(*) FROM v4_motor_cars WHERE userid = 2") == n, "five new cars at once for the last bay: one goes in", got)
+
+
+def fitting(b, many_b):
+    print("\n# fitting out and dressing up")
+    clean()
+    sql("UPDATE v4_motor_garage SET parts = 90 WHERE userid = 2")
+    sql("INSERT IGNORE INTO v4_motor_garage (userid) VALUES (2)")
+    sql("UPDATE v4_motor_garage SET parts = 90 WHERE userid = 2")
+    sql("UPDATE users SET money = 500000 WHERE userid = 2")
+    new, old, volta = car(model="rsq8", cond=90), car(model="vesper", cond=90, engine="'blown'", tyres="'soft'"), car(model="volta3", cond=90)
+    row = lambda i, what: one(f"SELECT `{what}` FROM v4_motor_cars WHERE id = {i}")
+    page = b.get(f"/motors.php?v=garage&car={new}")[2]
+    check("Semi-slicks" in page and "Supercharger" not in page and "Launch mode" not in page and "Dress it up" in page and "Hatch by" not in page, "a modern car is offered what is made for it")
+    page = b.get(f"/motors.php?v=garage&car={old}")[2]
+    check("Supercharger" in page and "Semi-slicks" not in page and "Dress it up" not in page and "Camouflage" not in page, "and a classic what it always was, with what it has on it")
+    page = b.get(f"/motors.php?v=garage&car={volta}")[2]
+    check("Unlocked software" in page and "Big turbo" not in page and "Straight pipe" not in page, "one that plugs in has no use for a turbo")
+    money, parts = num("SELECT money FROM users WHERE userid = 2"), num("SELECT parts FROM v4_motor_garage WHERE userid = 2")
+    for cid, part, option in ((old, "tyres", "slicks"), (new, "engine", "blown"), (volta, "engine", "turbo"), (new, "engine", "launch"), (new, "papers", "0"), (new, "engine", "x' OR 1")):
+        act(b, "fit", car=cid, part=part, option=option)
+    check((row(old, "tyres"), row(new, "engine"), row(volta, "engine")) == ("soft", "stock", "stock") and money == num("SELECT money FROM users WHERE userid = 2") and parts == num("SELECT parts FROM v4_motor_garage WHERE userid = 2"), "what does not belong on a car does not go on it, and costs nothing")
+    all_act(many_b[:5], "fit", car=new, part="engine", option="turbo")
+    cost = json.loads(php("echo json_encode(motors_fit_cost(['model' => 'rsq8']));"))
+    paid = money - num("SELECT money FROM users WHERE userid = 2")
+    check(row(new, "engine") == "turbo" and paid == cost["money"], "a turbo five times at once is one turbo and one bill", [paid, cost])
+    act(b, "paint", car=old, paint="cone", trim="camo")
+    check(row(old, "trim") == "plain", "nobody wraps a classic")
+    money = num("SELECT money FROM users WHERE userid = 2")
+    act(b, "dress", car=old, tint="limo", rims="mesh", glow="violet")
+    act(b, "dress", car=new, tint="limo", rims="'><b>", glow="violet")
+    act(b, "dress", car=new, tint="tartan")
+    check((row(old, "tint"), row(new, "tint"), row(new, "rims")) == ("clear", "clear", "stock") and money == num("SELECT money FROM users WHERE userid = 2"), "a choice that is not on the card does nothing, nor does any on a classic")
+    all_act(many_b[:5], "dress", car=new, tint="limo", rims="mesh", glow="stock")
+    paid = money - num("SELECT money FROM users WHERE userid = 2")
+    want = int(php("$c = ['model' => 'rsq8']; echo motors_look_cost($c, 'tint') + motors_look_cost($c, 'rims');"))
+    check((row(new, "tint"), row(new, "rims"), row(new, "glow")) == ("limo", "mesh", "stock") and paid == want > 0, "glass and wheels at once from five windows are paid for once", [paid, want])
+    act(b, "dress", car=new, tint="clear", rims="stock", glow="stock")
+    check(row(new, "rims") == "stock" and money - num("SELECT money FROM users WHERE userid = 2") == want, "going back to how it came is free")
+    theirs = car(uid=3, model="rsq8")
+    act(b, "dress", car=theirs, tint="limo")
+    sql("UPDATE users SET money = 5 WHERE userid = 2")
+    act(b, "dress", car=new, tint="limo")
+    check(row(theirs, "tint") == "clear" and row(new, "tint") == "clear" and num("SELECT money FROM users WHERE userid = 2") == 5, "not on somebody else's car, and not on credit")
+    out = json.loads(php("""$c = ['model' => 'cavallo', 'cond' => 100, 'engine' => 'stock', 'brakes' => 'stock', 'frame' => 'stock', 'paint' => 'navy', 'trim' => 'plain'];
+        $base = motors_stats(['tyres' => 'stock'] + $c); $better = [];
+        foreach (['rsq8', 'volta3'] as $m) foreach (motors_fittings($m) as $part => $d) foreach ($d['options'] as $o => $x) if ($o !== 'stock' && (min($x[1]) >= 0 || max($x[1]) <= 0)) $better[] = "{$m} {$o}";
+        $wet = fn (string $t): int => motors_run(['roads' => ['bends', 'hairpins', 'bends'], 'par' => [30, 30, 30], 'grit' => 1, 'rain' => true, 'cut_at' => 9] , [motors_entrant('me', ['tyres' => $t, 'id' => 1, 'ceiling' => 100] + $c, 'save')], false)[0]['total'];
+        echo json_encode(['better' => $better, 'slicks' => $wet('slicks'), 'season' => $wet('season'), 'stock' => $wet('stock')]);"""))
+    check(not out["better"], "nothing you can fit is better all round, or worse", out["better"])
+    check(out["slicks"] > out["stock"] > out["season"], "semi-slicks are the wrong thing in the rain, and all-seasons the right one", out)
+
+
+def classics(b, many_b):
+    print("\n# the collectors")
+    clean()
+    get = lambda: json.loads(php("echo json_encode(motors_briefs(2, 20));"))
+    want = get()
+    check(set(want) == {"quillam", "tusk", "dibble"} and len({w["model"] for w in want.values()}) == 3 and want == get(), "three people want three different cars, and still do when you look again", want)
+    out = json.loads(php("""$bad = []; $dear = 0; foreach ([1, 5, 20, 50, 100] as $l) for ($i = 0; $i < 200; $i++) foreach (motors_briefs($i, $l, "w{$i}") as $who => $x) {
+        $m = MCC_MOTORS_MODELS[$x['model']]; if (motors_modern($x['model']) || $m[1] > motors_class_for($l) || (isset($x['engine']) && !isset(motors_fittings($x['model'])['engine']['options'][$x['engine']])) || (isset($x['trim']) && !isset(motors_trims($x['model'])[$x['trim']]))) $bad[] = $x; $dear = max($dear, $x['pays'] / $m[3]); }
+        echo json_encode([array_slice($bad, 0, 3), $dear]);"""))
+    check(not out[0] and out[1] < 1, "what they want is always a classic that player can find and make ready", out)
+    t = want["tusk"]
+    good = dict(model=t["model"], cond=t["cond"], paint=f"'{t['paint']}'", trim=f"'{t['trim']}'")
+    money = num("SELECT money FROM users WHERE userid = 2")
+    still = lambda i: num(f"SELECT COUNT(*) FROM v4_motor_cars WHERE id = {i}") == 1 and num("SELECT money FROM users WHERE userid = 2") == money
+    for what, more in (("a point short", dict(cond=t["cond"] - 1)), ("in another colour", dict(paint="'black'" if t["paint"] != "black" else "'plum'")), ("still hot", dict(hot_until="UNIX_TIMESTAMP() + 900")), ("another model", dict(model="hexgti"))):
+        cid = car(**dict(good, **more))
+        act(b, "place", page="/motors.php?v=classics", car=cid, who="tusk", price=t["pays"])
+        check(still(cid), f"he does not take one {what}")
+        sql(f"DELETE FROM v4_motor_cars WHERE id = {cid}")
+    cid, second, theirs = car(**good), car(**good), car(uid=3, **good)
+    for post in (dict(car=cid, who="tusk", price=t["pays"] + 1), dict(car=cid, who="nobody", price=1), dict(car=cid, who="quillam", price=1), dict(car=theirs, who="tusk", price=1)):
+        act(b, "place", page="/motors.php?v=classics", **post)
+    check(still(cid) and still(theirs), "nor at a price nobody named, nor for somebody who wants another, nor another player's")
+    page = b.get("/motors.php?v=classics")[2]
+    check("Miss Quillam" in page and f"Sell yours for ${t['pays']:,}" in page, "the page says who wants what, and offers to sell the one that is ready")
+    ready = [(s, dict(do="place", car=cid if i % 2 else second, who="tusk", price=t["pays"], verf=token(s))) for i, s in enumerate(many_b[:8])]
+    together([lambda s=s, d=d: s.get("/motors.php?v=classics", d)[2] for s, d in ready])
+    check(num("SELECT money FROM users WHERE userid = 2") == money + t["pays"] and num(f"SELECT COUNT(*) FROM v4_motor_cars WHERE id IN ({cid}, {second})") == 1 and num("SELECT COUNT(*) FROM v4_motor_placed WHERE userid = 2") == 1, "two cars from eight windows at once: one goes, for one price")
+    check("The others have heard" in b.get("/motors.php?v=classics")[2], "and that is all for the week")
+    sql("UPDATE v4_motor_placed SET who = '<b>x', model = '<i>x' WHERE userid = 2")
+    page = b.get("/motors.php?v=classics")[2]
+    check("<b>x" not in page and "<i>x" not in page and "The others have heard" in page, "a row nobody can read does not break the page")
+    sql("DELETE FROM v4_motor_placed")
+
+
+def before(b):
+    """a database from before there was any of this, with cars in it"""
+    print("\n# from before")
+    clean()
+    cid = car(model="vesper", cond=77, tyres="'soft'")
+    sql("DROP TABLE v4_motor_placed")
+    sql("ALTER TABLE v4_motor_cars DROP COLUMN tint, DROP COLUMN rims, DROP COLUMN glow, DROP COLUMN papers")
+    steps = "foreach ([380, 381] as $n) { foreach (schema_steps()[$n] as $q) { preg_match('/^\\s*(ALTER|CREATE)/', $q) ? $db->change_table($q) : $db->run($q); } } echo 'done';"
+    check(php(steps) == "done" and php(steps) == "done", "the steps run, and run again")
+    check(sql(f"SELECT model, cond, tyres, tint, rims, glow, papers FROM v4_motor_cars WHERE id = {cid}") == [["vesper", "77", "soft", "clear", "stock", "stock", "0"]], "a car from before is as it was, and has no papers")
+    page = b.get(f"/motors.php?v=garage&car={cid}")[2]
+    check("Soft rubber" in page and "and a classic" in page and b.get("/motors.php?v=classics")[0] == 200, "and its bench opens")
+    sql("UPDATE v4_motor_cars SET model = 'rsq8', tint = '<b>', rims = '<b>', glow = '', trim = '<b>', paint = '<b>'")
+    page = b.get(f"/motors.php?v=garage&car={cid}")[2]
+    check("Ansel RR-Q Eight" in page and "value='<b>'" not in page, "nor does a car with nonsense on it break anything")
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8871))) as srv:
         a = Session(srv.base)
@@ -435,6 +592,11 @@ def main():
         news(a, b, many)
         anybody(a, b, c, many_b, many_c)
         jobs(a)
+        modern()
+        bays()
+        fitting(a, many)
+        classics(a, many)
+        before(a)
         clean()
     log = open(os.path.join(ROOT, ".smoke-server.log"), errors="replace").read()
     errs = [x for x in log.splitlines() if "PHP " in x and "Development Server" not in x]
