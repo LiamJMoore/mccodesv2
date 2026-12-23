@@ -278,6 +278,11 @@ def quiet(s, admin):
         said += ask(s, q)[0] + " "
     mail = one("SELECT email FROM users WHERE userid = 4")
     check(not any(x in said for x in secret) and (not mail or mail not in said) and "player3" in said, "of other players it says what stands at the top of their profile, and no figure of theirs", said)
+    check("61,234" not in said and "1,234" not in said and "theirs to tell you" in said, "asked for somebody else's figures it does not answer with the player's own", said)
+    # what the game keeps from them: the machine does not look, so there is one answer
+    lines = ("who is spying on me", "is there a spy in my gang", "does anyone have a picture of me", "is somebody after me")
+    first = [ask(s, q)[0].split(". ", 1)[-1][-200:] for q in lines]
+    check(len(set(first)) == 1 and all("I would not know" in ask(s, q)[0] for q in lines), "asked who is watching it does not know, and says why it would not", first)
     # a fight they lost: what went wrong, and not what the other one is made of
     log = [{"side": "a", "move": "strike", "result": "hit", "damage": 120, "left": 280}, {"side": "d", "move": "strike", "result": "miss", "damage": 0, "left": 5432}, {"side": "a", "move": "strike", "result": "crit", "damage": 280, "left": 0}]
     who = lambda n: {"strength": n, "agility": n, "guard": n, "level": 9, "max": 650, "armour": 0, "weapons": {"primary": ["Machete", 26]}}

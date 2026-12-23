@@ -260,6 +260,9 @@ function mate_day_named(string $s): ?int
     return checkdate(max(1, $m), $d, 2024) && $m > 0 ? mktime(12, 0, 0, $m, $d, 2024) : null;
 }
 
+/** What is asked of a player's own figures and has no answer for anybody else's. */
+const MATE_OWN = ['money', 'worth', 'spent', 'level', 'energy', 'brave', 'will', 'health', 'stats', 'train', 'rank', 'heat', 'locked', 'where', 'gang', 'job', 'course', 'house', 'car', 'pet', 'loan', 'invest', 'shares', 'medal', 'bag', 'gear', 'skill', 'gold', 'age', 'edge', 'record', 'orders', 'pass', 'private', 'news', 'me', 'bounty', 'online', 'wed', 'whoami', 'city'];
+
 /** Which question a line comes to once what was said before is taken with it: [ask, how], how being '', 'why', 'more', 'sure', 'no' or 'near'. */
 function mate_mean(array &$x): array
 {
@@ -314,6 +317,11 @@ function mate_mean(array &$x): array
         if ($has !== [] && !($h['ask'] !== '' && $h['by'] === '')) {
             return [$first[$has[0]], ''];
         }
+    }
+    // "how much money has Nell got": a question about their own affairs, asked about somebody else's
+    if ($h['who'] !== null && (int)$h['who']['userid'] !== (int)$GLOBALS['ir']['userid'] && $h['by'] !== 'who' && in_array($h['ask'], MATE_OWN, true)) {
+        $x['nosy'] = true;
+        return ['person', ''];
     }
     if ($h['ask'] !== '') {
         // the name alone, right after a question that takes one: "how much is it" ... "the fire axe"

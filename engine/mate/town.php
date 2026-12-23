@@ -25,7 +25,7 @@ function mate_things(): array
             if ($r['k'] === 'i') {
                 $words = explode(' ', $t['name']);
                 $t += ['page' => "iteminfo.php?ID={$r['id']}", 'where' => 'a shop', 'does' => (int)$r['n'] > 0 ? 'Weapon ' . (int)$r['n'] . '.' : ((int)$r['m'] > 0 ? 'Armour ' . (int)$r['m'] . '.' : '')];
-                $t['by'] = [end($words), ...((int)$r['n'] > 0 && !preg_match('/bat|cosh|knife|bottle|hook|bar|machete|axe|sabre|cane/i', $t['name']) ? ['gun'] : []), ...((int)$r['n'] > 0 ? ['weapon'] : []), ...((int)$r['m'] > 0 ? ['armour', 'bodyarmour'] : [])];
+                $t['by'] = [...(preg_match('/^(bag|things?|case|box|set)$/i', (string)end($words)) ? [] : [end($words)]), ...((int)$r['n'] > 0 && !preg_match('/bat|cosh|knife|bottle|hook|bar|machete|axe|sabre|cane/i', $t['name']) ? ['gun'] : []), ...((int)$r['n'] > 0 ? ['weapon'] : []), ...((int)$r['m'] > 0 ? ['armour', 'bodyarmour'] : [])];
             } elseif ($r['k'] === 'h') {
                 $t += ['page' => 'estate.php', 'where' => 'the estate agent', 'does' => 'It would let you have ' . number_format($t['n']) . ' will.'];
             } else {
@@ -118,8 +118,9 @@ function mate_a_price(array $x): array
     }
     [$k, $t] = $w;
     $sell = $t['sell'] > 0 ? ' A shop would give you ' . mate_m($t['sell']) . ' for one.' : '';
+    $does = $t['does'] !== '' ? ' ' . e($t['does']) : '';
     $have = mate_purse($x['ir']);
-    return ['say' => ucfirst(mate_the($t)) . ' is ' . mate_m($t['price']) . ' from ' . $t['where'] . '.' . $sell . ' ' . e($t['does']) . ($have >= $t['price'] ? ' You could pay for it now.' : ' You are ' . mate_m($t['price'] - $have) . ' short.'), 'go' => [[$t['page'], 'Look at it']], 'then' => ['afford', 'shop', 'saving'], 'keep' => ['thing' => $k], 'offer' => 'afford',
+    return ['say' => ucfirst(mate_the($t)) . ' is ' . mate_m($t['price']) . ' from ' . $t['where'] . '.' . $sell . $does . ($have >= $t['price'] ? ' You could pay for it now.' : ' You are ' . mate_m($t['price'] - $have) . ' short.'), 'go' => [[$t['page'], 'Look at it']], 'then' => ['afford', 'shop', 'saving'], 'keep' => ['thing' => $k], 'offer' => 'afford',
         'why' => 'It is the price on the ticket. Other players sell the same things on the market for whatever they think you will stand.'];
 }
 
@@ -415,8 +416,27 @@ function mate_a_person(array $x): array
     // what stands at the top of their profile and no more. Never where they are, when they were last about, or what they have: the profile knows who may see that
     $u = $db->row('SELECT `u`.`username`, `u`.`level`, `u`.`user_level`, `g`.`gangNAME` FROM `users` AS `u` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` WHERE `u`.`userid` = ?', [$id]);
     $res = resident_named((string)$u['username']);
-    return ['say' => '<b>' . e($u['username']) . '</b> is level ' . mate_n($u['level']) . ((string)$u['gangNAME'] !== '' ? ', of ' . e($u['gangNAME']) : ', in no gang') . '.' . ($res ? ' A resident of the city, which is to say, nobody is at home but the city itself.' : ((int)$u['user_level'] === 0 ? ' You will find them in the battle tent, being paid to be hit.' : '')) . ' Their profile has whatever else they let people see. Ask me "could I beat them" if that is where this is going.',
+    $own = $x['nosy'] ?? false ? 'What they have is theirs to tell you, and I do not look. ' : '';
+    return ['say' => $own . '<b>' . e($u['username']) . '</b> is level ' . mate_n($u['level']) . ((string)$u['gangNAME'] !== '' ? ', of ' . e($u['gangNAME']) : ', in no gang') . '.' . ($res ? ' A resident of the city, which is to say, nobody is at home but the city itself.' : ((int)$u['user_level'] === 0 ? ' You will find them in the battle tent, being paid to be hit.' : '')) . ' Their profile has whatever else they let people see. Ask me "could I beat them" if that is where this is going.',
         'go' => [["viewuser.php?u={$id}", 'Their profile']], 'then' => ['beat', 'target'], 'keep' => ['who' => $id], 'offer' => 'beat', 'mood' => 'thinking'];
+}
+
+function mate_a_sell(array $x): array
+{
+    return ['say' => 'Two ways. Your bag will sell a thing for what a shop gives, there and then. The item market lets you name a price and wait for somebody to agree with you. The first is quick and the second is better, which is the whole of business.', 'go' => [['inventory.php', 'Your bag'], ['itemmarket.php', 'The item market']], 'pool' => 'guide', 'then' => ['bag', 'price', 'earn']];
+}
+
+function mate_a_send(array $x): array
+{
+    $who = mate_whom($x);
+    return ['say' => 'From their profile, where the buttons for it are. Things go from your bag. Look at the name twice: what is sent is theirs, and I have never seen any of it come back.', 'go' => [$who !== null ? ['viewuser.php?u=' . (int)$who['userid'], 'Their profile'] : ['searchname.php', 'Find somebody'], ['inventory.php', 'Your bag']], 'pool' => 'guide', 'then' => ['money', 'person', 'staff'], 'keep' => $who !== null ? ['who' => (int)$who['userid']] : []];
+}
+
+/** The same whatever is so: it does not look, and says that it does not. */
+function mate_a_hidden(array $x): array
+{
+    return ['say' => 'I would not know. I read what is yours to read and nothing else. If somebody is up to something and is any good at it, they have not left it where you or I could find it, and if they are no good at it you will hear. The same goes for whatever this city keeps to itself.', 'go' => [['events.php', 'Your events']], 'mood' => 'thinking', 'pool' => 'thinks', 'then' => ['safe', 'bounty', 'who'],
+        'why' => 'If I knew and told you, somebody else\'s would tell them about you.'];
 }
 
 function mate_a_npc(array $x): array

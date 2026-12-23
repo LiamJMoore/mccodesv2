@@ -381,7 +381,7 @@ function mate_bar(array $x, string $bar, string $does, array $go, array $then): 
         $at = $c['key'] === $bar ? (int)$c['at'] : $at;
     }
     $full = (int)$ir[$bar] >= (int)$ir["max{$bar}"];
-    return ['say' => $full ? 'Full: ' . mate_n($ir[$bar]) . ' of ' . number_format((int)$ir["max{$bar}"]) . '. Any more is wasted, so use it. ' . $does : mate_n($ir[$bar]) . ' of ' . number_format((int)$ir["max{$bar}"]) . '. ' . ($at > 0 ? 'It is full again <b>' . mate_in($at, $x['now']) . '</b>, about ' . ready_clock($at, $x['now']) . '. ' : '') . $does,
+    return ['say' => $full ? "Your {$bar} is full: " . mate_n($ir[$bar]) . ' of ' . number_format((int)$ir["max{$bar}"]) . '. Any more is wasted, so use it. ' . $does : "Your {$bar} is " . mate_n($ir[$bar]) . ' of ' . number_format((int)$ir["max{$bar}"]) . '. ' . ($at > 0 ? 'It is full again <b>' . mate_in($at, $x['now']) . '</b>, about ' . ready_clock($at, $x['now']) . '. ' : '') . $does,
         'go' => $go, 'mood' => $full ? 'pleased' : 'calm', 'pool' => $full ? 'todo' : 'plain', 'then' => $then, 'why' => 'It goes up a step every five minutes. The sum is short and I enjoy it.'];
 }
 
@@ -399,7 +399,7 @@ function mate_a_will(array $x): array
 {
     $ir = $x['ir'];
     $next = mate_house_next($ir);
-    return ['say' => mate_n($ir['will']) . ' of ' . number_format((int)$ir['maxwill']) . '. It decides how much good training does you, and training wears it down.' . ((int)$ir['will'] < (int)$ir['maxwill'] ? ' It comes back by itself, ten every five minutes.' : ' It is full, so this is when to train.')
+    return ['say' => 'Your will is ' . mate_n($ir['will']) . ' of ' . number_format((int)$ir['maxwill']) . '. It decides how much good training does you, and training wears it down.' . ((int)$ir['will'] < (int)$ir['maxwill'] ? ' It comes back by itself, ten every five minutes.' : ' It is full, so this is when to train.')
         . ($next !== null ? ' A better house raises the most you can have: ' . e($next['hNAME']) . ' would make it ' . number_format((int)$next['hWILL']) . '.' : ''), 'go' => [['gym.php', 'The gym'], ['estate.php', 'Houses']], 'then' => ['train', 'house', 'energy']];
 }
 
@@ -411,7 +411,7 @@ function mate_a_health(array $x): array
     if ($h !== null && $h[0] === 'hospital') {
         return mate_a_locked($x);
     }
-    return ['say' => mate_n($ir['hp']) . ' of ' . number_format((int)$ir['maxhp']) . '. ' . match (true) {
+    return ['say' => 'Your health is ' . mate_n($ir['hp']) . ' of ' . number_format((int)$ir['maxhp']) . '. ' . match (true) {
         $pc >= 100 => 'There is nothing wrong with you that I can measure.', $pc >= 70 => 'Scratches. It comes back by itself.', $pc >= 34 => 'You have been better. Something from the medical shelf would hurry it along.', default => 'Do not fight anybody. Not even somebody small.',
     }, 'go' => $pc >= 100 ? [] : [['inventory.php', 'Your bag'], ['shops.php', 'The shops']], 'mood' => $pc >= 70 ? 'calm' : 'sorry', 'pool' => $pc >= 70 ? 'plain' : 'hurt', 'then' => ['safe', 'energy', 'who']];
 }
