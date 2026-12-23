@@ -98,6 +98,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         LEFT JOIN `users` AS `hs` ON `hs`.`userid` = `ev`.`host`
         LEFT JOIN (SELECT `c`.`host`, `c`.`starts`, `c`.`state`, COALESCE(`cq`.`state`, 'asked') AS `said`, `ch`.`username` FROM `v4_table_calls` AS `c` INNER JOIN `users` AS `ch` ON `ch`.`userid` = `c`.`host` LEFT JOIN `v4_table_guests` AS `cq` ON `cq`.`game` = `c`.`id` AND `cq`.`userid` = {$me}
             WHERE `c`.`state` IN ('open', 'door') AND `c`.`starts` > {$now} AND (`cq`.`state` IN ('asked', 'yes') OR (`cq`.`state` IS NULL AND `c`.`gang` > 0 AND `c`.`gang` = (SELECT `gang` FROM `users` WHERE `userid` = {$me})))
+            AND (`cq`.`state` = 'yes' OR NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = {$me} AND `bl_ADDED` = `c`.`host`) OR (`bl_ADDER` = `c`.`host` AND `bl_ADDED` = {$me})))
             ORDER BY COALESCE(`cq`.`state`, '') = 'yes' DESC, `c`.`starts` LIMIT 1) AS `cg` ON 1 = 1
         WHERE `u`.`userid` = {$me}");
 }

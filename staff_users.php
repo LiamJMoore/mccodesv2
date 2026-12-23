@@ -382,6 +382,7 @@ function deluser(): void
                 foreach (['userstats' => 'userid', 'inventory' => 'inv_userid', 'fedjail' => 'fed_userid', 'users_roles' => 'userid'] as $table => $col) {
                     $db->run("DELETE FROM `{$table}` WHERE `{$col}` = ?", [$id]);
                 }
+                tables_call_forget($id);
                 notebook_forget($id);
                 door_forget($id);
                 return true;

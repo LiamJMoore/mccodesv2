@@ -60,7 +60,7 @@ function tables_html(array $t, int $seat, ?array $mine, int $since, string $toke
     if ($cup !== null) {
         $o .= $t['status'] === 'wait' ? 'The door is held for ' . city_clock((int)ceil(($t['due'] - $now) / 1000)) . ' more. Regulars take what chairs are left.'
             : "Blinds <b>{$s['sb']}</b> and <b>{$s['bb']}</b>" . ($t['status'] === 'closed' ? '' : ($cup['level'] < count(MCC_TABLE_LEVELS) - 1 ? ', up in ' . city_clock(max(0, (int)ceil(($s['began'] - $now) / 1000) + MCC_TABLE_EVERY * ($cup['level'] + 1))) : ''))
-            . ($cup['kind'] === 'call' ? ($cup['solo'] ? '. For nothing: nobody else came' : '. The last of you in takes <b>' . money_formatter($cup['pay'][0]) . '</b>' . (isset($cup['pay'][1]) ? ', the next ' . money_formatter($cup['pay'][1]) : ''))
+            . ($cup['kind'] === 'call' ? ($cup['solo'] ? '. For nothing: nobody else came' : (!$cup['pay'] ? '. Nobody came, so it was not dealt' : '. The last of you in takes <b>' . money_formatter($cup['pay'][0]) . '</b>' . (isset($cup['pay'][1]) ? ', the next ' . money_formatter($cup['pay'][1]) : '')))
             : ($cup['pay'] && $cup['kind'] !== 'heat' ? '. First is worth <b>' . money_formatter($cup['pay'][0]) . '</b>' : ($cup['kind'] === 'heat' ? '. First goes to Sunday' : '. First goes on to the next table')));
     } else {
         $o .= 'Blinds <b>' . money_formatter($s['sb']) . '</b> and <b>' . money_formatter($s['bb']) . '</b>. Bring up to ' . money_formatter(MCC_TABLE_ROOMS[$t['room']]['max']);
