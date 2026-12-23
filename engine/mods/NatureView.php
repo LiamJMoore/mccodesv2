@@ -45,7 +45,10 @@ function nature_card(int $userid, bool $mine = false): string
     $css = "<link href='" . ui_file('css/nature.css') . "' rel='stylesheet' />";
     $r = $db->row('SELECT `lead`, `beside`, `alias`, `catch`, `win`, `lose`, `walk`, `motto`, `habits`, `met`, `hidden` FROM `v4_nature` WHERE `userid` = ?', [$userid]);
     if ($r === null || (int)$r['met'] === 0 || (int)$r['hidden'] === 1) {
-        return !$mine ? '' : "{$css}<p class='na-hint'>" . nature_animal('', 34) . '<span>' . ($r !== null && (int)$r['hidden'] === 1 ? "What the city makes of you is not on your profile. <a href='nature.php#show'>Hang it up again</a>." : "The city has been watching you, and has come to a view. <a href='nature.php'>Go and hear it</a>.") . '</span></p>';
+        if (!$mine) {                                           // what they say in a fight is still heard, so it can still be reported
+            return $r !== null && nature_heard($r) ? "{$css}<p class='na-hint'>" . nature_animal('', 34) . "<span>They have things to say in a fight. <a href='nature.php?u={$userid}'>Report what they say</a>.</span></p>" : '';
+        }
+        return "{$css}<p class='na-hint'>" . nature_animal('', 34) . '<span>' . ($r !== null && (int)$r['hidden'] === 1 ? "What the city makes of you is not on your profile. <a href='nature.php#show'>Hang it up again</a>." : "The city has been watching you, and has come to a view. <a href='nature.php'>Go and hear it</a>.") . '</span></p>';
     }
     $said = nature_words('said');
     $own = nature_own($r);
@@ -242,8 +245,8 @@ function nature_other(array $ir, int $about): void
             $said = nature_report($me, $about) ? play_outcome('info', 'Passed to staff', 'They will read it, and you will hear whether something was done. Nobody is told who sent it.') : play_outcome('info', 'Not sent', 'You have reported those words already, or there is nothing there that they wrote themselves.');
         }
     }
-    $r = $db->row('SELECT `n`.`catch`, `n`.`win`, `n`.`lose`, `u`.`username` FROM `users` AS `u` INNER JOIN `v4_nature` AS `n` ON `n`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND (`n`.`hidden` = 0 OR ?)', [$about, $staff ? 1 : 0]);
-    $own = $r === null ? [] : nature_own($r);
+    $r = $db->row('SELECT `n`.`catch`, `n`.`win`, `n`.`lose`, `n`.`hidden`, `u`.`username` FROM `users` AS `u` INNER JOIN `v4_nature` AS `n` ON `n`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$about]);
+    $own = $r === null ? [] : ($staff ? nature_own($r) : nature_heard($r));
     echo '<h3>In their own words</h3>' . $said;
     if (!$own) {
         echo talk_empty('chat', 'Nothing of their own', "They have written nothing for themselves to say. <a href='viewuser.php?u={$about}'>Back to the profile</a>.");
