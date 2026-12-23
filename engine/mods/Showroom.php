@@ -787,9 +787,12 @@ function showroom_turn(int $userid, int $step, string $way, ?int $now = null): a
 
 // ---------------------------------------------------------------- round the back
 
-/** The hourly job. */
+/** The hourly job. Nothing falls due while staff have the place shut: nobody could go in and pay. */
 function showroom_hour(): void
 {
+    if (isset(city_shut()['showroom'])) {
+        return;
+    }
     showroom_settle();
     showroom_tick();
 }

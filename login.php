@@ -9,6 +9,10 @@ declare(strict_types=1);
 
 global $set;
 require_once('globals_nonauth.php');
+if (schema_behind())
+{
+    schema_upgrade();                        // after an update, somebody who is not logged in may be the first through the door
+}
 $login_csrf = request_csrf_code('login');
 $css = "<link href='" . ui_file('css/page/score.css') . "' rel='stylesheet' />\n" . ui_css() . auth_css();        // the plans under the form are drawn with the score's own colours
 $sky = html_entity_decode(art_city_url(1));

@@ -857,20 +857,32 @@ function operator_lights(array $c, int $now, array &$tell): array
     return $c;
 }
 
-/** Do whatever is due. $force turns the page now, for staff. Returns whether anything was done. */
-function operator_tick(?int $now = null, bool $force = false): bool
+/** The page somebody is looking at: season, chapter and state. */
+function operator_at(?array $c): string
+{
+    return $c === null ? '0' : "{$c['id']}.{$c['chapter']}.{$c['state']}";
+}
+
+/** Do whatever is due. $force turns the page now, or begins one; $at is what whoever asked was looking at (operator_at()): if somebody else has turned it
+ *  while this waited for the lock, it is not turned again. Returns whether anything was done. */
+function operator_tick(?int $now = null, bool $force = false, ?string $at = null): bool
 {
     global $db, $set;
     $now ??= time();
     if (operator_shut() || (!$force && $now < (int)($set['engine_operator_due'] ?? PHP_INT_MAX))) {
         return false;
     }
-    $tell = operator_alone(fn (): array => $db->transaction(function () use ($db, $now, $force): array {
+    $tell = operator_alone(fn (): array => $db->transaction(function () use ($db, $now, $force, $at): array {
+        global $set;
         $tell = [];
+        foreach ($db->all("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('city_off', 'engine_operator', 'engine_operator_due', 'engine_operator_left')") as $r) {
+            $set[$r['conf_name']] = $r['conf_value'];           // this page may have been loaded before staff stopped it
+        }
         if (operator_shut()) {
             return [];
         }
         $c = operator_row(true);
+        $force = $force && ($at === null || $at === operator_at($c));
         if ($c === null || $c['state'] === 'over' || ($c['state'] === 'rest' && ($force || $now >= $c['closed_at'] + MCC_OP_REST * 86400))) {
             $c = operator_begin($c, $now);
             $tell[] = ['wire', $c['before'] === '' ? 'The city has given its electricity to a machine. It is called Margin, and it says good evening' : 'Margin has the dials again, and says good evening'];

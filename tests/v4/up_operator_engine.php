@@ -3,6 +3,8 @@
 //   php up_operator_engine.php ROOT             the checks, with a clock of their own (March 2027)
 //   php up_operator_engine.php ROOT sheet UID   what is wrong with that player's sheet today: "season day answer another"
 //   php up_operator_engine.php ROOT tick        do what is due, for the test that sends several at once
+//   php up_operator_engine.php ROOT hold        keep everybody else waiting for two seconds
+//   php up_operator_engine.php ROOT late        do what is due from a page that is older than staff stopping it
 //   php up_operator_engine.php ROOT night       seconds until the local midnight
 declare(strict_types=1);
 chdir($argv[1]);
@@ -18,6 +20,17 @@ if (($argv[2] ?? '') === 'night') {
 }
 if (($argv[2] ?? '') === 'tick') {
     echo operator_tick() ? 'did' : 'not';
+    exit;
+}
+if (($argv[2] ?? '') === 'hold') {                  // somebody else is at it, for two seconds
+    operator_alone(fn (): int => sleep(2), 2);
+    exit;
+}
+if (($argv[2] ?? '') === 'late') {                  // a page that was loaded before staff stopped it, and is only now doing what was due
+    $db->exec("UPDATE `settings` SET `conf_value` = 'off' WHERE `conf_name` = 'engine_operator'");
+    $db->exec("UPDATE `v4_operator` SET `state` = 'over'");
+    $set['engine_operator_due'] = '1';
+    operator_tick();
     exit;
 }
 if (($argv[2] ?? '') === 'sheet') {
