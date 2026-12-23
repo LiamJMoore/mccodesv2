@@ -23,7 +23,7 @@ $places = city_places($ir);
 
 echo "<header class='city-head'><h3>Where to?</h3><p><b>" . number_format($state['here']) . '</b> ' . ($state['here'] === 1 ? 'player is' : 'players are') . ' in ' . e(city_name($city))
     . ', <b>' . number_format($state['about']) . "</b> about right now. {$held}</p></header>";
-echo mugger_banner();
+echo mugger_banner() . today_here((int)$userid, (int)$ir['level'], $city);
 if ((int)$ir['level'] <= MCC_GUIDE_BEGIN && kin_is_new($ir)) {
     echo "<nav class='doors' aria-label='Places to start'>";
     foreach (['criminal.php' => ['mask', 'Crimes', 'Costs brave, pays cash'], 'job.php' => ['briefcase', 'Your Job', 'A wage, and what it teaches'], 'gym.php' => ['dumbbell', 'Gym', 'Costs energy, builds you'], 'shops.php' => ['bag', 'Shops', 'Weapons, armour, sandwiches']] as $href => [$icon, $name, $what]) {
