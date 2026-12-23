@@ -86,7 +86,7 @@ const MCC_ICONS = [
 function ui_icon(string $name, int $size = 18): string
 {
     $d = MCC_ICONS[$name] ?? MCC_ICONS['star'];
-    return "<svg class='ic' viewBox='0 0 24 24' width='{$size}' height='{$size}' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='{$d}'/></svg>";
+    return "<svg class='ic' viewBox='0 0 24 24' width='{$size}' height='{$size}' aria-hidden='true'><path d='{$d}'/></svg>";
 }
 
 /** The page being shown, as "gym.php". */

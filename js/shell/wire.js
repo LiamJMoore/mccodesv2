@@ -30,7 +30,7 @@
         var list = feed();
         if (!list || document.hidden || !window.fetch) { return; }
         var after = list.getAttribute('data-after');
-        fetch('wire.php?after=' + after + '&kind=' + encodeURIComponent(list.getAttribute('data-wire')) + (list.hasAttribute('data-days') ? '&days=1' : ''), { credentials: 'same-origin' })
+        fetch('wire.php?after=' + after + '&kind=' + encodeURIComponent(list.getAttribute('data-wire')) + (list.hasAttribute('data-days') ? '&days=1' : ''))
             .then(function (r) { return r.ok && !r.redirected ? r.arrayBuffer() : null; })
             .then(function (b) {
                 var html = b ? new TextDecoder('windows-1252').decode(b) : '';

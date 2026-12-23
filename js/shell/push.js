@@ -8,7 +8,7 @@
     var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
 
     function form(data) {
-        return fetch('push.php', data ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() } : { credentials: 'same-origin' })
+        return fetch('push.php', data ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() } : { credentials: 'same-origin' })
             .then(function (r) { return r.json(); });
     }
     function bytes(text) { var raw = atob(text.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); }); }

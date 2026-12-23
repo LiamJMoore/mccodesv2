@@ -75,5 +75,5 @@ function sound_facts(array $ir, ?int $now = null): array
 function sound_button(array $ir): string
 {
     return "<button type='button' class='sound-btn' data-sound hidden aria-haspopup='dialog' data-engine='" . e(ui_file('js/sound/engine.js')) . "' data-facts='" . e((string)json_encode(sound_facts($ir))) . "'>"
-        . "<svg class='ic' viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 10v4h4l5 4V6l-5 4z'/><path class='s-on' d='M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11'/><path class='s-off' d='M16.5 9.5l5 5M21.5 9.5l-5 5'/></svg><span>Sound</span></button>";
+        . "<svg class='ic' viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><path d='M4 10v4h4l5 4V6l-5 4z'/><path class='s-on' d='M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11'/><path class='s-off' d='M16.5 9.5l5 5M21.5 9.5l-5 5'/></svg><span>Sound</span></button>";
 }

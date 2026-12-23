@@ -190,7 +190,7 @@
         keep(n);
         form.classList.add('sending');
         var late = setTimeout(function () { if (stop) { stop.abort(); } }, 25000);
-        fetch(url, { method: 'POST', credentials: 'same-origin', signal: stop ? stop.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1', 'X-MCC-Press': n }, body: data })
+        fetch(url, { method: 'POST', signal: stop ? stop.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1', 'X-MCC-Press': n }, body: data })
             .then(function (r) {
                 if (r.status >= 500) { throw new Error('broke'); }
                 if (r.redirected && !/text\/html/.test(r.headers.get('Content-Type') || '')) { throw new Error('moved'); }
@@ -245,7 +245,7 @@
     function refresh(url) {
         if (busy) { return Promise.resolve(false); }
         var at = MCC.place;
-        return fetch(url || location.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+        return fetch(url || location.href).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
             .then(function (b) { return b && !busy && at === MCC.place ? swap(new TextDecoder('windows-1252').decode(b), url || location.href) : false; }).catch(function () { return false; });
     }
 
