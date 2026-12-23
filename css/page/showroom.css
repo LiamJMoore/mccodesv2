@@ -164,6 +164,7 @@
 .sr-lot header,.sr-try{flex-direction:column;align-items:stretch}
 }
 @media (max-width:560px){
+.ringway .tabs{display:grid;grid-template-columns:repeat(3,auto);overflow:visible}.ringway .tabs a{padding:9px 6px;text-align:center}
 .sr-floor{grid-template-columns:1fr}.sr-face{width:58px;height:58px}
 .sr-fit fieldset{grid-template-columns:repeat(3,1fr)}.sr-fit label{padding:8px}.sr-fit b{font-size:14.5px}.f-rims svg{width:46px;height:46px}.sr-fit .f-extras{grid-template-columns:1fr}.sr-press,.sr-pay{padding:16px}
 .sr-drawer{grid-template-columns:auto minmax(0,1fr)}.sr-drawer button{grid-column:1/-1}
