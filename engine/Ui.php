@@ -185,10 +185,11 @@ function ui_scene(array $ir): string
             break;
         }
         $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);
+        $from = count($db->queries);
         $note = (string)backstage(fn () => $fn($ir), '');
         $asked = $db->num_queries - (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) - $asked;
-        if ($note === '' && $asked > MCC_NOTE_ASKS) {
-            $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $asked;      // it said nothing and asked a lot: that was the city's timed work, not this page's (header.php)
+        if ($note === '' && $asked > 0 && ($asked > MCC_NOTE_ASKS || preg_grep('/^\s*(UPDATE|INSERT|DELETE|REPLACE)/i', array_slice($db->queries, $from)))) {
+            $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $asked;      // it said nothing, and wrote something down or asked a lot: that was the city's timed work, not this page's (header.php)
         }
     }
     $w = weather_at((int)$ir['location']);
