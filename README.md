@@ -14,6 +14,8 @@ You need web hosting at the top of a domain or subdomain, with PHP 8.1 or later,
 4. **Choose who runs the timed jobs.** The easy choice runs them when somebody opens a page. The steadier one is the server's own timer: the installer gives you four lines to paste into your host's Cron Jobs page. Never both.
 5. **Delete `installer.php`, `installer_head.php` and `installer_foot.php`** when it has finished.
 
+On cPanel you can have the files from GitHub instead of step 2. In **Git Version Control**, clone this repository into `repositories/harrowcross` (not into `public_html`), then under **Manage**, **Pull or Deploy**, press **Deploy HEAD Commit**. `tools/deploy.sh` copies the game to `public_html`.
+
 Then log in and open the control room from the menu. Three things to do before you invite anybody:
 
 - **Settings:** the game's name, whether people can sign up, and the prices.
@@ -28,7 +30,7 @@ For notifications on players' phones, add one more line to the timer:
 
 ## Upgrading
 
-Back up the database, then upload the new files over the old ones. Keep your `config.php`. The game adds its new tables by itself the first time a page is opened, and visitors see "Nearly ready" until it has finished.
+Back up the database, then upload the new files over the old ones. Keep your `config.php`. The game adds its new tables by itself the first time a page is opened, and visitors see "Nearly ready" until it has finished. On cPanel, press **Update from Remote** and then **Deploy HEAD Commit**: your `config.php` is left alone, and the installer does not come back.
 
 ## Working on it
 
