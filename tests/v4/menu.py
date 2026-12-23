@@ -103,7 +103,7 @@ def busy(u=2):
 def idle(u=2):
     for t in ("v4_rail_crew", "v4_score_players", "v4_draft_runs", "v4_funny", "v4_law", "v4_law_cases", "v4_hunts"):
         sql(f"DELETE FROM {t} WHERE userid = {u}")
-    for t in ("v4_nw_jobs", "v4_dirt", "v4_dirt_asks", "v4_spies", "v4_spy_hearings", "v4_spy_votes", "v4_pacts", "v4_pact_calls", "v4_loft_parties", "v4_loft_keys"):
+    for t in ("v4_nw_jobs", "v4_dirt", "v4_dirt_asks", "v4_spies", "v4_spy_hearings", "v4_spy_votes", "v4_pacts", "v4_pact_calls", "v4_loft_parties", "v4_loft_keys", "v4_op_crew", "v4_gang_ops"):
         sql(f"DELETE FROM {t}")
     sql("UPDATE v4_track_horses SET entered = 0")
 

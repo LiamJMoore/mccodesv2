@@ -137,12 +137,14 @@ def retiring(crowd, a, b):
     sql(f"UPDATE items SET weapon = 200 WHERE itmid = {item}")
     sql(f"INSERT INTO v4_arms (id, item, owner, place, quality, maker, born) VALUES (700, {item}, 2, 'equip_primary', 100, (SELECT * FROM (SELECT COALESCE(MAX(maker), 'none') FROM v4_arms) x), 1)")
     user(equip_primary=item, equip_secondary=item)
+    sql("INSERT INTO v4_estate (userid, vault, cash) VALUES (2, 3, 4000000) ON DUPLICATE KEY UPDATE vault = 3, cash = 4000000")
     out = press(crowd, "/family.php?p=lawyer", go)
     check(any("You are the 2nd" in x for x in out) and n("SELECT COUNT(*) FROM v4_family_elders") == 1 and one("SELECT generation FROM v4_families") == "2", "six presses at once: one retirement", [said(x) for x in out])
     row = sql("SELECT username, level, exp, bankmoney, cybermoney, maxenergy, maxbrave, maxhp, maxwill, job, location, money, crystals FROM users WHERE userid = 2")[0]
     check(row[:11] == ["Young Sal", "1", "0.0000", "0", "-1", "12", "5", "100", "2070", "0", "1"] or [str(x).split(".")[0] for x in row[:11]] == ["Young Sal", "1", "0", "0", "-1", "12", "5", "100", "2070", "0", "1"], "the heir starts at the beginning, in the family home", row)
     check(one("SELECT place FROM v4_arms WHERE id = 700") == "bag" and n(f"SELECT COALESCE(SUM(inv_qty), 0) FROM inventory WHERE inv_userid = 2 AND inv_itemid = {item}") == 1, "what they carried is in the bag: the piece as itself, the plain one on the stack, and neither twice")
     check(0 < int(row[11]) <= 5000 and int(row[12]) - crystals <= 6 and one("SELECT trust FROM v4_families") == "30000000", "with pocket money, and thirty million in trust")
+    check(n("SELECT cash FROM v4_estate WHERE userid = 2") == 0 and n("SELECT vault FROM v4_estate WHERE userid = 2") == 3, "nothing was kept back in the vault at home, and the vault itself stays")
     check(n("SELECT COUNT(*) FROM v4_skills WHERE userid = 2") + n("SELECT COUNT(*) FROM coursesdone WHERE userid = 2") == 0 and float(one("SELECT GREATEST(strength, agility, guard, labour, IQ) FROM userstats WHERE userid = 2")) <= 36, "no skills, no certificates, ordinary stats")
     check(one("SELECT GROUP_CONCAT(trait) FROM v4_family_traits WHERE userid = 2") == "quiet" and n("SELECT COUNT(*) FROM v4_wire WHERE text LIKE '%has retired at level 85%'") == 1, "one trait for good, and one line in the paper")
     body = a.get("/family.php")[2]
