@@ -29,7 +29,7 @@ $prev = $last['log'] ? $last['log'][count($last['log']) - 1] : null;
 $here = $over ? null : chase_here($last);
 $districts = array_keys(MCC_STREETS_DISTRICTS);
 $wheels = $last['wheels'] = $last['ride'] === '' ? null : chase_car($last['car'], $last['car_of']);
-echo '<h3>' . ($over ? ['clean' => 'Clean away', 'scrape' => 'A scrape', 'caught' => 'Caught'][$last['state']] : 'Run for it') . "</h3><div class='chase'>";
+echo '<h3>' . ($over ? ['clean' => 'Clean away', 'scrape' => isset($last['result']['side']) ? 'By the side door' : 'A scrape', 'caught' => 'Caught'][$last['state']] : 'Run for it') . "</h3><div class='chase'>";
 $gap = $last['state'] === 'caught' ? 0 : $last['gap'];
 echo "<div class='street-view" . ($over ? ' over' : '') . " end-{$last['state']}'>" . street_scene($over ? 'The street, afterwards' : "You, with the law {$gap} lengths behind you", ['weather' => weather_at($last['city'])['key'], 'district' => $districts[($last['id'] + $shown) % 6], 'seed' => $last['id'] + $shown, 'gap' => $last['state'] === 'clean' ? 14 : $gap, 'ride' => $last['ride'], 'set' => $here['set'] ?? '', 'car' => $wheels]) . '</div>';
 if (!$over) {
@@ -56,16 +56,17 @@ if ($prev !== null) {
 echo $said;
 if (!$over) {
     $me = streets_player($id);
+    echo $last['step'] === 0 ? ability_card($id, $ir, $last, 'chase.php') : '';
     echo "<section class='happens'><h4 tabindex='-1' data-now>" . e($here['title']) . '</h4><p>' . streets_say($here['text'], $last['city']) . '</p></section>'
         . play_form('chase.php', 'chase', street_ways($here['ways'], fn (array $w): array => chase_odds($last, $w, $me)), ['chase' => $last['id'], 'step' => $last['step']], 'ways')
         . "<p class='count'>Turning " . ($last['step'] + 1) . ' of ' . MCC_CHASE_STEPS[1] . ' at the most. ' . ($last['ride'] === '' ? 'You are on foot.' : ($wheels !== null ? 'Get it wrong, and the car pays as well.' : 'You are at the wheel.' . ($last['ride'] === 'car' ? " It is nobody's in particular. <a href='motors.php?v=garage'>Keep a car for this</a> and it will be yours next time." : ''))) . ' If you stop here, they lose interest in about ' . max(1, (int)ceil(($last['touched'] + MCC_CHASE_WAIT - time()) / 60)) . ' minutes, and it costs you a little.</p>';
 } else {
     $r = $last['result'];
     $away = !empty($r['away']);
-    $text = ['clean' => 'You stop, and you listen, and there is only you, breathing. ' . ($r['item'] !== '' ? 'There is something in your pocket that was not there before. ' : ($r['money'] > 0 ? 'Somebody dropped some money in the confusion, and you were the confusion. ' : '')) . 'They will be telling this one at the precinct, and leaving out your name.',
+    $text = isset($r['side']) ? ability_side_words((int)$r['side']) : ['clean' => 'You stop, and you listen, and there is only you, breathing. ' . ($r['item'] !== '' ? 'There is something in your pocket that was not there before. ' : ($r['money'] > 0 ? 'Somebody dropped some money in the confusion, and you were the confusion. ' : '')) . 'They will be telling this one at the precinct, and leaving out your name.',
         'scrape' => $away ? 'You kept your head down until they got bored. Some of what was in your pockets is still back there, somewhere.' : 'You got away, more or less. You are bruised and you have a hole in your pocket, and a good deal of it fell out.',
         'caught' => 'A hand on your collar, and a torch in your face. Nobody says anything clever. They count what is in your pockets, and then they count it again, and it is less.'][$last['state']];
-    echo play_outcome(['clean' => 'win', 'scrape' => 'info', 'caught' => 'lose'][$last['state']], ['clean' => 'You lost them', 'scrape' => 'You are still out', 'caught' => 'They have you'][$last['state']], $text,
+    echo play_outcome(['clean' => 'win', 'scrape' => 'info', 'caught' => 'lose'][$last['state']], ['clean' => 'You lost them', 'scrape' => isset($r['side']) ? 'They missed you' : 'You are still out', 'caught' => 'They have you'][$last['state']], $text,
         ['money' => $r['money'], 'exp' => $r['exp'], 'hp' => $r['hp'], 'item' => $r['item'], 'jail' => $r['jail']]);
     if ($last['car'] > 0 && $last['dents'] > 0) {
         $car = $db->row('SELECT * FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ?', [$last['car'], $last['car_of']]);

@@ -60,6 +60,7 @@ if ($row['job'] !== null && (int)$ir['jail'] === 0) {
     $h->endpage();
     exit;
 }
+$said .= $said !== '' ? ability_card((int)$userid, $ir, null, 'criminal.php') : '';       // somebody known for it may still do something about how that went (Ability.php)
 $jail = (int)$ir['jail'];
 $brave = (int)$ir['brave'];
 $max = (int)$ir['maxbrave'];

@@ -283,6 +283,7 @@ function resident_fight(int $id, int $target, string $how): string
         if (!bar_spend($id, 'energy', fight_cost($me))) {
             return '';
         }
+        [$me['kit'], $them['kit']] = ability_arm($id, $target, $me['kit'], $them['kit']);
         $man = $player ? minder_claim($target, $id, time(), false) : null;
         if ($man !== null) {
             $them['kit']['man'] = $man;

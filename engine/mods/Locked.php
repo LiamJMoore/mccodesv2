@@ -118,7 +118,7 @@ function jail_page(string $said = ''): void
     echo "<h3>Jail</h3><p class='lede'>" . ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.')
         . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.') . "</p>{$said}";
     if ($me['jail'] > 0) {
-        echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>";
+        echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>" . ability_card($userid, ['jail' => $me['jail'], 'level' => $GLOBALS['ir']['level']], null, 'jail.php');
     }
     if (!$rows) {
         return;

@@ -208,12 +208,19 @@ function fight_swing(array &$f, string $side, string $move, string $slot, string
     $blow = minder_step_in($f, $blow, (int)$f["{$other}_hp"]);        // whoever is paid to be in the way
     $left = max(0, $f["{$other}_hp"] - $blow['damage']);
     $f["{$other}_hp"] = $blow['left'] = $left === 1 ? 0 : $left;        // 1 health means "already dealt with" elsewhere in the game
+    if ($blow['left'] === 0 && !empty($f['kit'][$other]['rise']) && ($up = ability_rise($f, $other)) > 0) {       // somebody known for getting up again (Ability.php)
+        $f["{$other}_hp"] = $blow['left'] = $up;
+        $blow['rise'] = 1;
+    }
     return $blow;
 }
 
-/** Play one turn on a fight: the attacker swings, the defender answers if they are still up, and the next tell is set. */
-function fight_round(array $f, string $move, string $slot): array
+/** Play one turn on a fight: the attacker swings, the defender answers if they are still up, and the next tell is set. $feint: which way the attacker's feint goes, if this is the turn for it (Ability.php). */
+function fight_round(array $f, string $move, string $slot, int $feint = 0): array
 {
+    if ($feint > 0) {
+        return ability_feint($f, $move, $slot, $feint);
+    }
     $f['turn']++;
     $answer = $f['tell'];
     $f['log'][] = $first = fight_swing($f, 'a', $move, $slot, $answer);
@@ -221,7 +228,11 @@ function fight_round(array $f, string $move, string $slot): array
         $f['state'] = 'away';
         return $f;
     }
-    if ($f['d_hp'] > 0) {
+    if (isset($first['rise'])) {
+        // getting up is all they do this turn
+    } elseif ($f['d_hp'] > 0 && !empty($f['wasted'])) {        // a feint has it hit an empty coat
+        $f['log'][] = ['turn' => (int)$f['turn'], 'side' => 'd', 'move' => $answer, 'slot' => fight_best_slot($f['kit']['d'], $f['kit']['a']), 'result' => 'miss', 'damage' => 0, 'left' => (int)$f['a_hp']];
+    } elseif ($f['d_hp'] > 0) {
         $f['log'][] = fight_swing($f, 'd', $answer, fight_best_slot($f['kit']['d'], $f['kit']['a']), $move, $move === 'strike' && $first['damage'] > 0);
     }
     $f['state'] = $f['d_hp'] <= 0 ? 'won' : ($f['a_hp'] <= 0 ? 'lost' : 'on');
@@ -375,6 +386,7 @@ function fight_start(int $userid, int $target, bool $again = false): array|strin
         if ($why !== null) {
             return $why;
         }
+        [$me['kit'], $them['kit']] = ability_arm($userid, $target, $me['kit'], $them['kit']);
         $now = time();
         $man = minder_claim($target, $userid, $now);
         if (is_string($man)) {
@@ -412,7 +424,7 @@ function fight_start(int $userid, int $target, bool $again = false): array|strin
  * Play a turn. $turn is the number of turns the player had seen played when they chose, so a turn sent again (twice
  * from one screen, or from ten) is recognised and does nothing. Returns ['fight' => ..., 'played' => bool].
  */
-function fight_turn(int $userid, int $id, int $turn, string $move, string $slot): array
+function fight_turn(int $userid, int $id, int $turn, string $move, string $slot, bool $feint = false): array
 {
     global $db;
     $seen = fight_get($userid, $id);
@@ -420,7 +432,7 @@ function fight_turn(int $userid, int $id, int $turn, string $move, string $slot)
         return ['fight' => $seen, 'played' => false];
     }
     $slot = isset($seen['kit']['a']['weapons'][$slot]) ? $slot : (string)array_key_first($seen['kit']['a']['weapons']);
-    $got = $db->transaction(function () use ($db, $userid, $seen, $id, $turn, $move, $slot) {
+    $got = $db->transaction(function () use ($db, $userid, $seen, $id, $turn, $move, $slot, $feint) {
         [$me, $them] = fight_lock($seen);
         $f = fight_get($userid, $id, true);
         if ($f['state'] !== 'on' || $f['turn'] !== $turn) {
@@ -434,7 +446,7 @@ function fight_turn(int $userid, int $id, int $turn, string $move, string $slot)
         $again = isset($f['kit']['d']['again']);               // a return match: the fighter is made to measure for it, and what others do to them is another matter
         $f['d_hp'] = $again ? $f['d_hp'] : min($f['d_hp'], (int)$them['hp']);
         $before = [$f['a_hp'], $f['d_hp']];
-        $f = fight_round($f, $move, $slot);
+        $f = fight_round($f, $move, $slot, $feint ? ability_feint_claim($userid, $f) : 0);
         $f['slot'] = $slot;
         foreach (array_slice([[$userid, $before[0], $f['a_hp']], [$f['defender'], $before[1], $f['d_hp']]], 0, $again ? 1 : 2) as [$who, $was, $is]) {
             if ($is === 0) {

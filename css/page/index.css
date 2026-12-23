@@ -58,7 +58,8 @@
 .page .stats tr:first-child th{color:var(--mute);font-size:13px}
 .page .stats tr:hover td{background:none!important}
 .page .stats tr:last-child th{border-bottom:0}
-.stats .bar{--c:#8A8577}
+.stat-line{position:relative;display:block;width:min(100%,190px);height:16px}.stat-line::before{content:"";position:absolute;inset:7px 0 auto;height:2px;background:var(--line2)}.stat-line::after{content:"";position:absolute;left:50%;top:2px;width:2px;height:12px;background:var(--mute)}
+.stat-line i{position:absolute;z-index:1;left:var(--at);top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink)}.stat-line.up i{background:#58B98A}.stat-line.down i{background:#E07A5F}.stats td small{display:block;font-size:13px;color:var(--mute)}
 .stats tr>:nth-child(1){width:104px}.stats tr>:nth-child(2){width:110px}.page .stats tr>:nth-child(4){width:84px;text-align:right}
 
 .notes form{display:grid;gap:10px;justify-items:start;margin-top:10px}

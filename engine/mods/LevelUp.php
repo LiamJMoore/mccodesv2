@@ -40,13 +40,23 @@ function levelup_show(array $ir): string
             $new[] = "A nameplate is yours: <b>{$p[0]}</b>. <a href='plates.php'>Put it up</a>";
         }
     }
+    $rows = ability_rows((int)$ir['userid']);
+    $left = max(0, $now - skill_spent($rows));
+    if (skill_all($rows)) {
+        $new[] = 'There is no skill left to learn. You will have to be good at things by yourself.';
+    } elseif ($left > 0 && count(array_diff_key(MCC_SKILLS, $rows)) === 0 && array_sum(array_intersect_key($rows, MCC_SKILLS)) >= array_sum(array_column(MCC_SKILLS, 'ranks'))) {
+        $new[] = $left < MCC_ABILITY_WAY_POINTS ? 'You have every skill. ' . MCC_ABILITY_WAY_POINTS . " points buy another way of using what you are known for, and you have {$left}."
+            : "You have every skill, and {$left} points: enough for another way of using what you are known for.";
+    } elseif (ability_in($rows) === null && array_filter(array_keys(MCC_SKILL_LINES), fn (string $l): bool => isset($rows[ability_end($l)]))) {
+        $new[] = "You have come to the end of a line. <a href='skills.php#end'>Choose what you are known for</a>.";
+    }
     $next = '';
     foreach (MCC_RANKS as $at => $name) {
         $next = $next === '' && $at > $now ? e($name) . ' at level ' . $at : $next;
     }
     return "<link href='" . ui_file('css/levelup.css') . "' rel='stylesheet' /><section class='lvup' role='status'><div class='lvup-lift'>" . levelup_dial($from, $now) . "</div><div class='lvup-say'><p class='lvup-up'>Going up</p><h3>Level {$now}</h3><ul>"
-        . $gain(2 * $n, 'energy') . $gain(2 * $n, 'brave') . $gain(50 * $n, 'health') . $gain($n, $n === 1 ? 'skill point' : 'skill points') . '</ul>'
-        . ($new ? '<p>' . implode('<br>', $new) . '</p>' : ($next !== '' ? "<p>Next they will call you {$next}.</p>" : '')) . "<p class='lvup-do'><a class='btn' href='skills.php'>Spend " . ($n === 1 ? 'the point' : 'the points') . '</a></p></div></section>';
+        . $gain(2 * $n, 'energy') . $gain(2 * $n, 'brave') . $gain(50 * $n, 'health') . (skill_all($rows) ? '' : $gain($n, $n === 1 ? 'skill point' : 'skill points')) . '</ul>'
+        . ($new ? '<p>' . implode('<br>', $new) . '</p>' : ($next !== '' ? "<p>Next they will call you {$next}.</p>" : '')) . "<p class='lvup-do'>" . (skill_all($rows) ? '' : "<a class='btn' href='skills.php'>" . ($left > 0 ? 'Spend ' . ($left === 1 ? 'the point' : 'the points') : 'Your skills') . '</a>') . '</p></div></section>';
 }
 
 /** The brass half-dial over a lift door, its hand swinging from one floor to the next, and the number in the door. 280 by 210. */

@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: the skill tree, drawn as a map of three underground lines.
+ * LMCodes: the skill tree, drawn as a map of three underground lines, and what stands at the end of each (engine/mods/Ability.php).
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 $said = '';
 $open = in_choice('s', array_keys(MCC_SKILLS), '');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['learn', 'reset'], '', $_POST);
-    if (!verify_csrf_code('skills', in_str('verf', 64, '', $_POST))) {
+    $do = in_choice('do', ['learn', 'reset', 'be', 'way', 'turn', 'use', 'fetch'], '', $_POST);
+    if (!verify_csrf_code($do === 'use' ? 'ability' : 'skills', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'learn') {
         $key = in_str('s', 20, '', $_POST);
@@ -26,10 +26,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $why = skill_reset($userid, $price);
         $said = $why === null ? play_outcome('win', 'Clean slate', 'Every point is back in your hands.', ['crystals' => -$price]) : play_outcome('info', 'Nothing was reset', e($why));
         $ir['crystals'] -= $why === null ? $price : 0;
+    } elseif ($do === 'be' || $do === 'way') {
+        $key = in_choice('a', array_keys(MCC_ABILITIES), 'talk', $_POST);
+        $way = in_int('way', 0, $_POST);
+        $why = $do === 'be' ? ability_choose($userid, $key) : ability_learn($userid, $key, $way);
+        $said = $why !== null ? play_outcome('info', $do === 'be' ? 'Not yet' : 'Not learned', $why) : ($do === 'be'
+            ? play_outcome('jackpot', 'You are known for ' . MCC_ABILITIES[$key]['name'], MCC_ABILITIES[$key]['when'] . ' Once a day. You can be known for something else in a week.')
+            : play_outcome('win', MCC_ABILITIES[$key]['ways'][$way][0], MCC_ABILITIES[$key]['ways'][$way][1] . ' It is yours for good, and you change between the ways you know as you like.'));
+    } elseif ($do === 'turn') {
+        $why = ability_turn($userid, in_int('way', 0, $_POST));
+        $said = $why === null ? '' : play_outcome('info', 'Not that way', $why);
+    } elseif ($do === 'use') {
+        $r = ability_use($userid, in_choice('a', array_keys(MCC_ABILITIES), '', $_POST));
+        player_refresh();
+        $back = in_choice('back', ['criminal.php', 'jail.php', 'chase.php'], '', $_POST);
+        $to = $back === 'chase.php' ? ['streets.php', 'Back to the streets'] : ((int)$ir['jail'] > 0 ? ['jail.php', 'Back to your cell'] : ['criminal.php', 'Back to crimes']);
+        $said = (isset($r['why']) ? play_outcome('info', 'Not now', $r['why']) : play_outcome(...$r)) . ($back !== '' ? "<p class='ab-back'><a class='btn' href='{$to[0]}'>{$to[1]}</a></p>" : '');
+    } elseif ($do === 'fetch') {
+        $got = ability_fetch($userid);
+        player_refresh();
+        $said = is_int($got) ? play_outcome('win', 'He did better for it', 'He counts it out twice, to show you he can.', ['money' => $got]) : play_outcome('info', 'Not now', $got);
     }
 }
-$ranks = skill_ranks($userid);
-$spent = array_sum($ranks);
+$rows = ability_rows($userid);
+$known = ability_row($userid);
+$now = time();
+$ranks = array_intersect_key($rows, MCC_SKILLS);
+$spent = skill_spent($rows);
 $points = max(0, (int)$ir['level'] - $spent);
 $price = skill_reset_price(skill_resets($userid));
 $token = request_csrf_code('skills');
@@ -56,7 +79,10 @@ if ($sum) {
     }
     echo '</ul></details>';
 }
-echo "</div><nav class='sk-tabs' aria-label='Lines'>";
+$is = ability_in($rows);
+$end = ability_board($rows, $known, (int)$ir['level'], $token, $now);
+$there = $is === null && (bool)array_filter(array_keys(MCC_SKILL_LINES), fn (string $l): bool => isset($rows[ability_end($l)]));
+echo '</div>' . ability_css() . ability_kept($known, $token, $now) . ($is !== null ? ability_now($is, $rows, $known, $token, $now) : '') . ($there ? $end : '') . "<nav class='sk-tabs' aria-label='Lines'>";
 foreach (MCC_SKILL_LINES as $k => $l) {
     $first = array_key_first(array_filter(MCC_SKILLS, fn ($s) => $s['line'] === $k));
     echo "<a href='skills.php?s={$first}' data-line='{$k}'" . ($k === $line ? " aria-current='true'" : '') . '>' . ui_icon($l['icon'], 18) . "{$l['name']}</a>";
@@ -108,9 +134,9 @@ foreach (MCC_SKILLS as $key => $s) {
     }
     echo '</section>';
 }
-echo '</aside></div>';
+echo '</aside></div>' . ($there ? '' : $end);
 if ($spent > 0) {
-    echo "<details class='sk-reset' id='sk-reset'><summary>Start again</summary><p>Hands back all {$spent} points to spend differently. "
+    echo "<details class='sk-reset' id='sk-reset'><summary>Start again</summary><p>Hands back all {$spent} points to spend differently, and what you are known for with them. Gold does not hurry that: a new choice still waits for its week. "
         . ($price === 0 ? 'The first time is free. After that it costs ' . MCC_SKILL_RESET_STEP . ' gold, then ' . MCC_SKILL_RESET_STEP . ' more each time, and never over ' . MCC_SKILL_RESET_CAP . '.' : "This costs {$price} gold. It never costs more than " . MCC_SKILL_RESET_CAP . '.') . '</p>'
         . ((int)$ir['crystals'] >= $price ? play_form('skills.php', 'skills', "<button class='danger'>" . ($price === 0 ? 'Reset for free' : "Reset for {$price} gold") . '</button>', ['do' => 'reset', 'price' => $price], '', $token) : "<p class='quiet'>You have " . (int)$ir['crystals'] . '.</p>') . '</details>';
 }
