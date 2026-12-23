@@ -18,6 +18,14 @@ declare(strict_types=1);
  * looked at after it falls due. Weeks away are not added up. Unpaid, everything above but the vault and the warehouse
  * doors stops until it is paid; nothing is ever lost.
  *
+ * People can be taken on (MCC_ISLAND_STAFF), for a day's wages at a time, all of them on the same day. Like the upkeep
+ * it is taken the first time the island is looked at after it falls due, and days away are not added up. If there is not
+ * enough, nobody works; two days later, still unpaid, they go. The pool, the bar, the range and the yacht
+ * (MCC_ISLAND_LUXURIES) are for show, with a little something each. They are not needed to finish an island.
+ *
+ * Anybody can look at an island from the water unless its owner has closed it (island.php?u=). They are told nothing about
+ * the vault, the warehouse, the guards or whether the owner is there.
+ *
  * What it costs: $350,000 for the deed and about $30 million to finish, none of which comes back. A player of level 15
  * has crimes, missions and a heist worth roughly $80,000 a day; at 50, $350,000; at 100, a million. So a deed is most
  * of a week's saving, each stage is days, and the last ones are for people who have run out of other things to want.
@@ -75,6 +83,36 @@ const MCC_ISLAND_GUEST_SWIM = 10;          // and for a guest, once a day, whoev
 const MCC_ISLAND_GUESTS = 20;              // friends an owner can have on the list
 const MCC_ISLAND_PAGES = ['gym.php'];      // open on the island, besides MCC_TRAVEL_PAGES
 
+/** The people. [name, icon, wages a day, what has to stand first [part, level], what they do]. */
+const MCC_ISLAND_STAFF = [
+    'doctor' => ['A doctor', 'heart', 12000, ['house', 2], 'Dr Sorrel. Once a day, wherever you are lying, half of what is left of a hospital stay is taken off.'],
+    'pilot' => ['A pilot', 'plane', 10000, ['airstrip', 1], 'Petra Lune. Your own aircraft and any charter get there 15% sooner.'],
+    'cook' => ['A cook', 'sun', 6000, ['garden', 1], 'Old Benedict. The day\'s rest gives 10 points more of the bar.'],
+    'keeper' => ['A housekeeper', 'list', 3000, ['house', 1], 'Mrs Quill. The week\'s upkeep is a quarter less once she has been there for one, because she reads the bills.'],
+];
+const MCC_ISLAND_NOTICE = 172800;          // unpaid for so long, they go
+const MCC_ISLAND_PILOT = 15;               // percent off a flight
+const MCC_ISLAND_COOK = 10;                // points on a rest
+const MCC_ISLAND_KEEPER = 25;              // percent off the upkeep
+/** What is there to be enjoyed. As MCC_ISLAND_PARTS. */
+const MCC_ISLAND_LUXURIES = [
+    'pool' => ['Pool', 'rain', [
+        [1500000, 30, 'Blue tiles, ten yards from the sea. A guest\'s swim gives 15% of their will, not 10%.'],
+        [5000000, 50, 'Longer, with steps and a diving board. A guest\'s swim gives 20%.']]],
+    'bar' => ['Beach bar', 'barrel', [
+        [800000, 25, 'Four stools and a straw roof. The day\'s rest puts back 10% of your brave as well.'],
+        [3000000, 45, 'Lanterns, a piano, and somebody else washing up. 20% of your brave.']]],
+    'shoot' => ['Shooting range', 'target', [
+        [1000000, 35, 'Three targets and a bank of sand. You hit 1% harder in a fight.'],
+        [4000000, 55, 'Targets that move. 2% harder.']]],
+    'yacht' => ['Yacht', 'anchor', [
+        [6000000, 45, 'One mast. The trip by sea takes 2 minutes 30, and the guest list goes to 30.'],
+        [15000000, 60, 'Two masts and a crew in white. 2 minutes, and 40 on the list.'],
+        [40000000, 80, 'Three masts. Harbour masters come out to look at her. 90 seconds, and 50 on the list.']]],
+];
+const MCC_ISLAND_YACHT = [0, 150, 120, 90];                                               // by yacht: seconds by sea
+const MCC_ISLAND_HIDDEN = ['safe', 'store', 'guards'];                                    // what nobody rowing past is told about
+
 function island_is_there(int $landed, ?int $now = null): bool
 {
     return $landed > 0 && $landed + MCC_ISLAND_STAY > ($now ?? time());
@@ -99,9 +137,21 @@ function island_of(int $userid, ?int $now = null): ?array
     if ($i === null) {
         return null;
     }
-    if ((int)$i['paid_until'] <= $now && island_settle($userid, $now)) {
-        $i = $db->row('SELECT * FROM `v4_islands` WHERE `userid` = ?', [$userid]);
+    $look = false;
+    if ((int)$i['paid_until'] <= $now) {
+        $look = island_settle($userid, $now);
     }
+    if (island_crew_of($i) && (int)$i['wages_until'] <= $now) {
+        $look = island_wages($userid, $now) || $look;
+    }
+    $i = $look ? $db->row('SELECT * FROM `v4_islands` WHERE `userid` = ?', [$userid]) : $i;
+    return island_row($i, $now);
+}
+
+/** A row of v4_islands as the rest of the game reads it. Takes no money, so it is safe for somebody else's island. */
+function island_row(array $i, ?int $now = null): array
+{
+    $now ??= time();
     $out = ['name' => (string)$i['name'], 'rested' => (string)$i['rested']];
     foreach ($i as $k => $v) {
         $out[$k] ??= (int)$v;
@@ -109,14 +159,35 @@ function island_of(int $userid, ?int $now = null): ?array
     $out['on'] = island_is_there($out['there'], $now);
     $out['left'] = $out['on'] ? $out['there'] + MCC_ISLAND_STAY - $now : 0;
     $out['paid'] = $out['paid_until'] > $now;
-    $out['upkeep'] = island_upkeep($out['spent']);
+    $out['crew'] = island_crew_of($i);
+    $out['working'] = $out['paid'] && $out['wages_until'] > $now ? $out['crew'] : [];
+    $out['upkeep'] = island_upkeep($out['spent'], island_kept($i, $now));
     return $out;
 }
 
-/** A week's upkeep for an island that much has been spent on. */
-function island_upkeep(int $spent): int
+/** Has a housekeeper been there for a week and been paid? Otherwise she would be taken on the day before the bill and let go the day after. */
+function island_kept(array $i, int $now): bool
 {
-    return MCC_ISLAND_UPKEEP + intdiv($spent * MCC_ISLAND_UPKEEP_PERMILLE, 1000);
+    return (int)$i['keeper'] > 0 && (int)$i['unpaid_since'] === 0 && (int)$i['keeper_since'] + 7 * 86400 <= $now;
+}
+
+/** Who is on the books, whether or not they have been paid. */
+function island_crew_of(array $i): array
+{
+    return array_values(array_filter(array_keys(MCC_ISLAND_STAFF), fn (string $k): bool => (int)($i[$k] ?? 0) > 0));
+}
+
+/** A day's wages for these people. */
+function island_wage(array $crew): int
+{
+    return array_sum(array_map(fn (string $k): int => MCC_ISLAND_STAFF[$k][2], $crew));
+}
+
+/** A week's upkeep for an island that much has been spent on. */
+function island_upkeep(int $spent, bool $keeper = false): int
+{
+    $all = MCC_ISLAND_UPKEEP + intdiv($spent * MCC_ISLAND_UPKEEP_PERMILLE, 1000);
+    return $keeper ? $all - intdiv($all * MCC_ISLAND_KEEPER, 100) : $all;
 }
 
 /** Take a week's upkeep if it is due: from the vault, else from the pocket. True if it was paid now. The date moves in the same step, so it is paid once. */
@@ -126,11 +197,11 @@ function island_settle(int $userid, ?int $now = null): bool
     $now ??= time();
     return $db->attempt(function () use ($db, $userid, $now) {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
-        $i = $db->row('SELECT `name`, `spent`, `vault`, `paid_until` FROM `v4_islands` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $i = $db->row('SELECT `name`, `spent`, `vault`, `paid_until`, `keeper`, `keeper_since`, `unpaid_since` FROM `v4_islands` WHERE `userid` = ? FOR UPDATE', [$userid]);
         if ($i === null || (int)$i['paid_until'] > $now) {
             return false;
         }
-        $due = island_upkeep((int)$i['spent']);
+        $due = island_upkeep((int)$i['spent'], island_kept($i, $now));
         $vault = (int)$i['vault'] >= $due;
         if (!$vault && !trade_money($userid, -$due, 'a week of upkeep')) {
             return false;
@@ -144,6 +215,125 @@ function island_settle(int $userid, ?int $now = null): bool
     });
 }
 
+/**
+ * A day's wages, if they are due: from the vault, else from the pocket. True if anything was written. If there is not
+ * enough, the first time says so and starts the clock, and after MCC_ISLAND_NOTICE they go. Nobody works while the
+ * upkeep is owed, so nobody is paid then either.
+ */
+function island_wages(int $userid, ?int $now = null): bool
+{
+    global $db;
+    $now ??= time();
+    return $db->attempt(function () use ($db, $userid, $now) {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $i = $db->row('SELECT * FROM `v4_islands` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $crew = $i === null ? [] : island_crew_of($i);
+        if (!$crew || (int)$i['wages_until'] > $now) {
+            return false;
+        }
+        $due = island_wage($crew);
+        $vault = (int)$i['vault'] >= $due;
+        if ((int)$i['paid_until'] > $now && ($vault || trade_money($userid, -$due, 'a day of wages on the island'))) {
+            if ($vault) {
+                ledger_add($userid, 'vault', -$due, 'a day of wages');
+            }
+            return $db->exec('UPDATE `v4_islands` SET `wages_until` = ?, `unpaid_since` = 0, `vault` = `vault` - ? WHERE `userid` = ?', [$now + 86400, $vault ? $due : 0, $userid]) === 1;
+        }
+        $since = (int)$i['unpaid_since'];
+        if ($since === 0) {
+            $db->exec('UPDATE `v4_islands` SET `unpaid_since` = ? WHERE `userid` = ?', [$now, $userid]);
+            event_add($userid, 'There was no money for wages on ' . e($i['name']) . ', so nobody is working. They will wait two days. <a href=\'island.php#crew\'>See to it</a>');
+            return true;
+        }
+        if ($since + MCC_ISLAND_NOTICE > $now) {
+            return false;
+        }
+        $db->exec('UPDATE `v4_islands` SET `doctor` = 0, `pilot` = 0, `cook` = 0, `keeper` = 0, `wages_until` = 0, `unpaid_since` = 0 WHERE `userid` = ?', [$userid]);
+        event_add($userid, 'Nobody was paid, so everybody who worked on ' . e($i['name']) . ' has gone home.');
+        return true;
+    });
+}
+
+/** Take somebody on. Their first day is paid on the spot, and from then on they are paid with the others. Null when they have started, or why not. */
+function island_hire(int $userid, string $who, ?int $now = null): ?string
+{
+    global $db;
+    if (!isset(MCC_ISLAND_STAFF[$who])) {
+        return 'Nobody does that.';
+    }
+    $now ??= time();
+    $why = 'You have no island for them to work on.';
+    $db->attempt(function () use ($db, $userid, $who, $now, &$why) {
+        $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $isle = island_of($userid, $now);
+        if ($isle === null) {
+            return false;
+        }
+        [, , $wage, [$part, $level]] = MCC_ISLAND_STAFF[$who];
+        $why = match (true) {
+            $isle[$who] > 0 => 'They work for you already.',
+            $isle[$part] < $level => island_needs($who) . '.',
+            !$isle['paid'] => 'Pay the upkeep first.',
+            $isle['unpaid_since'] > 0 => 'Pay the people you have first.',
+            !trade_money($userid, -$wage, 'a first day of wages on the island') => 'They want ' . money_formatter($wage) . ' for the first day, and you do not have it on you.',
+            default => null,
+        };
+        if ($why !== null) {
+            return false;
+        }
+        $db->exec("UPDATE `v4_islands` SET `{$who}` = 1, " . ($who === 'keeper' ? "`keeper_since` = {$now}, " : '') . "`wages_until` = ? WHERE `userid` = ?", [$isle['crew'] ? $isle['wages_until'] : $now + 86400, $userid]);
+        return true;
+    });
+    return $why;
+}
+
+/** Let somebody go. What they have been paid is theirs. */
+function island_dismiss(int $userid, string $who): bool
+{
+    global $db;
+    return isset(MCC_ISLAND_STAFF[$who]) && $db->exec("UPDATE `v4_islands` SET `unpaid_since` = IF(`doctor` + `pilot` + `cook` + `keeper` > 1, `unpaid_since`, 0), `{$who}` = 0 WHERE `userid` = ? AND `{$who}` > 0", [$userid]) === 1;
+}
+
+/** What has to stand before somebody will come. */
+function island_needs(string $who): string
+{
+    [$part, $level] = MCC_ISLAND_STAFF[$who][3];
+    return 'Needs the ' . strtolower(MCC_ISLAND_PARTS[$part][0]) . ($level > 1 ? " at level {$level}" : '');
+}
+
+/** The doctor comes: half of what is left of a hospital stay, once a day. Returns the minutes taken off, or why not. */
+function island_doctor(int $userid, ?int $now = null): int|string
+{
+    global $db;
+    $out = 'You have no doctor.';
+    $db->attempt(function () use ($db, $userid, $now, &$out) {
+        $left = (int)$db->value('SELECT `hospital` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $isle = island_of($userid, $now);
+        if ($isle === null || !in_array('doctor', $isle['working'], true)) {
+            $out = $isle !== null && $isle['doctor'] > 0 ? 'The doctor has not been paid.' : $out;
+            return false;
+        }
+        if ($left < 2) {
+            $out = $left === 0 ? 'There is nothing wrong with you.' : 'You will be out before the doctor is.';
+            return false;
+        }
+        if (!perk_use($userid, 'island_doctor', 1, date('Y-m-d', $now ?? time()))) {
+            $out = 'The doctor has been today.';
+            return false;
+        }
+        $out = intdiv($left, 2);
+        $db->exec('UPDATE `users` SET `hospital` = `hospital` - ? WHERE `userid` = ?', [$out, $userid]);
+        return true;
+    });
+    return $out;
+}
+
+/** What the range adds to a blow, in percent. */
+function island_aim(array $isle): int
+{
+    return $isle['paid'] ? $isle['shoot'] : 0;
+}
+
 /** What the island adds to its owner's gym gains, in percent. */
 function island_gym(array $isle, ?bool $on = null): int
 {
@@ -151,12 +341,16 @@ function island_gym(array $isle, ?bool $on = null): int
 }
 
 bonus_provide(function (int $userid, string $kind): int {
+    if ($kind === 'fight_damage') {               // asked for both sides of every fight, so it is one cheap look and takes no money
+        global $db;
+        return (int)$db->value('SELECT `shoot` FROM `v4_islands` WHERE `userid` = ? AND `paid_until` > UNIX_TIMESTAMP()', [$userid], 0);
+    }
     if ($kind !== 'gym_gain') {
         return 0;
     }
     $isle = island_of($userid);
     return $isle === null ? 0 : island_gym($isle);
-}, 'The gym on your island', 'island.php');
+}, 'Your island', 'island.php');
 
 /** A name for an island: letters, digits, spaces and a little punctuation, or '' if nothing is left. */
 function island_name(string $name): string
@@ -188,7 +382,7 @@ function island_buy(int $userid, string $name, ?int $now = null): ?string
         if (!trade_money($userid, -MCC_ISLAND_PRICE, 'the deed to an island')) {
             return false;
         }
-        $db->insert('v4_islands', ['userid' => $userid, 'seed' => $userid, 'name' => $name, 'bought' => $now, 'paid_until' => $now + 7 * 86400]);
+        $db->insert('v4_islands', ['userid' => $userid, 'seed' => $userid, 'name' => $name, 'bought' => $now, 'paid_until' => $now + 7 * 86400, 'shown' => MCC_ISLAND_PRICE]);
         return true;
     });
     if ($ok) {
@@ -222,11 +416,12 @@ function island_done(array $isle): bool
 /** Why the next level of a part cannot be built yet, or null. Money is left out: the page says that by itself. */
 function island_blocked(array $isle, string $part, int $level): ?string
 {
-    $next = MCC_ISLAND_PARTS[$part][2][$isle[$part]] ?? null;
+    $next = (MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES)[$part][2][$isle[$part]] ?? null;
     return match (true) {
         $next === null => 'There is nothing left to add.',
         $level < $next[1] => "Opens at level {$next[1]}.",
         $part !== 'jetty' && $isle['jetty'] === 0 => 'Needs a jetty to land the timber.',
+        $part === 'yacht' && $isle['jetty'] < 2 => 'Needs the boathouse: she draws more water than the launch.',
         default => null,
     };
 }
@@ -238,13 +433,14 @@ function island_blocked(array $isle, string $part, int $level): ?string
 function island_build(int $userid, string $part, int $from, ?int $now = null): ?string
 {
     global $db;
-    if (!isset(MCC_ISLAND_PARTS[$part])) {
+    $all = MCC_ISLAND_PARTS + MCC_ISLAND_LUXURIES;
+    if (!isset($all[$part])) {
         return 'Nobody builds that.';
     }
     $now ??= time();
     $why = 'That has been built already.';
     $done = false;
-    $ok = $db->attempt(function () use ($db, $userid, $part, $from, $now, &$why, &$done) {
+    $ok = $db->attempt(function () use ($db, $userid, $part, $from, $now, $all, &$why, &$done) {
         $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $isle = island_of($userid, $now);
         if ($isle === null || $isle[$part] !== $from) {
@@ -255,12 +451,12 @@ function island_build(int $userid, string $part, int $from, ?int $now = null): ?
         if ($why !== null) {
             return false;
         }
-        [$price] = MCC_ISLAND_PARTS[$part][2][$from];
-        if (!trade_money($userid, -$price, MCC_ISLAND_PARTS[$part][0] . ', ' . $isle['name'])) {
+        [$price] = $all[$part][2][$from];
+        if (!trade_money($userid, -$price, $all[$part][0] . ', ' . $isle['name'])) {
             $why = 'The builders want ' . money_formatter($price) . ' up front, and you do not have it on you.';
             return false;
         }
-        $db->exec("UPDATE `v4_islands` SET `{$part}` = `{$part}` + 1, `spent` = `spent` + ? WHERE `userid` = ? AND `{$part}` = ?", [$price, $userid, $from]);
+        $db->exec("UPDATE `v4_islands` SET `{$part}` = `{$part}` + 1, `spent` = `spent` + ?, `shown` = `shown` + ? WHERE `userid` = ? AND `{$part}` = ?", [$price, in_array($part, MCC_ISLAND_HIDDEN, true) ? 0 : $price, $userid, $from]);
         $isle[$part]++;
         $done = island_done($isle) && $db->exec('UPDATE `v4_islands` SET `finished` = ? WHERE `userid` = ? AND `finished` = 0', [$now, $userid]) === 1;
         return true;
@@ -367,11 +563,12 @@ function island_move(int $userid, string $good, int $qty, ?int $now = null): ?st
 function island_rests(array $isle): array
 {
     $out = [];
+    $cook = in_array('cook', $isle['working'] ?? [], true) ? MCC_ISLAND_COOK : 0;
     if ($isle['house'] > 0) {
-        $out['house'] = ['name' => 'Sleep in', 'bar' => 'will', 'percent' => $isle['house'] * MCC_ISLAND_REST, 'line' => 'The beach house, shutters closed.'];
+        $out['house'] = ['name' => 'Sleep in', 'bar' => 'will', 'percent' => $isle['house'] * MCC_ISLAND_REST + $cook, 'line' => 'The beach house, shutters closed.'];
     }
     if ($isle['garden'] > 0) {
-        $out['garden'] = ['name' => 'Eat from the garden', 'bar' => 'energy', 'percent' => $isle['garden'] * MCC_ISLAND_REST, 'line' => 'Whatever is ripe, standing up.'];
+        $out['garden'] = ['name' => 'Eat from the garden', 'bar' => 'energy', 'percent' => $isle['garden'] * MCC_ISLAND_REST + $cook, 'line' => 'Whatever is ripe, standing up.'];
     }
     return $out ?: ['swim' => ['name' => 'Swim', 'bar' => 'will', 'percent' => MCC_ISLAND_SWIM, 'line' => 'It is only sand and water so far, but it is yours.']];
 }
@@ -380,7 +577,7 @@ function island_rests(array $isle): array
 function island_fill(int $userid, string $bar, int $percent): int
 {
     global $db;
-    if (!in_array($bar, ['will', 'energy'], true)) {
+    if (!in_array($bar, ['will', 'energy', 'brave'], true)) {
         throw new InvalidArgumentException('Not a bar a rest fills.');
     }
     $u = $db->row("SELECT `{$bar}` AS `has`, `max{$bar}` AS `most` FROM `users` WHERE `userid` = ? FOR UPDATE", [$userid]);
@@ -389,7 +586,7 @@ function island_fill(int $userid, string $bar, int $percent): int
     return $n;
 }
 
-/** The day's rest, one of them, once. Returns ['bar' => , 'n' => ] or why not. */
+/** The day's rest, one of them, once. Returns ['bar' => , 'n' => , 'brave' => from the bar on the beach] or why not. */
 function island_rest(int $userid, string $which, ?int $now = null): array|string
 {
     $got = null;
@@ -403,7 +600,7 @@ function island_rest(int $userid, string $which, ?int $now = null): array|string
         if ($db->exec('UPDATE `v4_islands` SET `rested` = ? WHERE `userid` = ? AND (`rested` IS NULL OR `rested` <> ?)', [$day, $userid, $day]) !== 1) {
             return 'You have had your rest today.';
         }
-        $got = ['bar' => $rest['bar'], 'n' => island_fill($userid, $rest['bar'], $rest['percent'])];
+        $got = ['bar' => $rest['bar'], 'n' => island_fill($userid, $rest['bar'], $rest['percent']), 'brave' => $isle['bar'] > 0 ? island_fill($userid, 'brave', 10 * $isle['bar']) : 0];
         return null;
     }, $now);
     return $why ?? $got;
@@ -425,6 +622,33 @@ function island_invites(int $guest): array
     return $db->all('SELECT `i`.`userid`, `u`.`username`, `i`.`name`, `i`.`seed` FROM `v4_island_guests` AS `g` INNER JOIN `v4_islands` AS `i` ON `i`.`userid` = `g`.`owner` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`owner` WHERE `g`.`guest` = ? ORDER BY `g`.`at` DESC LIMIT 20', [$guest]);
 }
 
+/** How many friends the list takes. */
+function island_list(array $isle): int
+{
+    return MCC_ISLAND_GUESTS + 10 * (int)$isle['yacht'];
+}
+
+/** Somebody else's island, for whoever asks: null if there is none, or it is closed and they are not on the list. Takes no money from anybody. */
+function island_seen(int $owner, int $viewer): ?array
+{
+    global $db;
+    $i = $db->row('SELECT `i`.*, `u`.`username`, (SELECT 1 FROM `v4_island_guests` WHERE `owner` = `i`.`userid` AND `guest` = ?) AS `guest` FROM `v4_islands` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` WHERE `i`.`userid` = ?', [$viewer, $owner]);
+    if ($i === null || ((int)$i['closed'] === 1 && $i['guest'] === null)) {
+        return null;
+    }
+    $who = (string)$i['username'];
+    $guest = $i['guest'] !== null;
+    unset($i['username'], $i['guest']);
+    return ['username' => $who, 'guest' => $guest] + island_row($i);
+}
+
+/** The ones worth rowing past, by what can be seen of them: [['userid', 'username', 'name', 'shown'], ...]. */
+function island_grandest(int $n = 10): array
+{
+    global $db;
+    return $db->all('SELECT `i`.`userid`, `i`.`name`, `i`.`shown`, `u`.`username` FROM `v4_islands` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` WHERE `i`.`closed` = 0 AND `u`.`user_level` <> 0' . staff_off_boards('u') . ' ORDER BY `i`.`shown` DESC, `i`.`userid` LIMIT ' . $n);
+}
+
 /** Ask a friend over, by name or number. Null when they are on the list, or why not. */
 function island_invite(int $owner, string $who): ?string
 {
@@ -432,7 +656,7 @@ function island_invite(int $owner, string $who): ?string
     $why = 'You have no island to ask them to.';
     $db->attempt(function () use ($db, $owner, $who, &$why) {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$owner]);
-        $isle = $db->row('SELECT `i`.`name`, `u`.`username` FROM `v4_islands` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` WHERE `i`.`userid` = ?', [$owner]);
+        $isle = $db->row('SELECT `i`.`name`, `i`.`yacht`, `u`.`username` FROM `v4_islands` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` WHERE `i`.`userid` = ?', [$owner]);
         if ($isle === null) {
             return false;
         }
@@ -441,8 +665,8 @@ function island_invite(int $owner, string $who): ?string
             $why = $them === 0 ? 'Nobody goes by that name.' : 'You need no invitation.';
             return false;
         }
-        if ((int)$db->value('SELECT COUNT(*) FROM `v4_island_guests` WHERE `owner` = ?', [$owner]) >= MCC_ISLAND_GUESTS) {
-            $why = 'The list is full at ' . MCC_ISLAND_GUESTS . '. Take somebody off it first.';
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_island_guests` WHERE `owner` = ?', [$owner]) >= island_list($isle)) {
+            $why = 'The list is full at ' . island_list($isle) . '. Take somebody off it first.';
             return false;
         }
         if ($db->exec('INSERT IGNORE INTO `v4_island_guests` (`owner`, `guest`, `at`) VALUES (?, ?, ?)', [$owner, $them, time()]) !== 1) {
@@ -486,8 +710,14 @@ function island_guest_swim(int $guest, int $owner): int|string
             $out = 'You have had your swim today. The sea will be there tomorrow.';
             return false;
         }
-        $out = island_fill($guest, 'will', MCC_ISLAND_GUEST_SWIM);
+        $out = island_fill($guest, 'will', island_swim((int)$db->value('SELECT `pool` FROM `v4_islands` WHERE `userid` = ?', [$owner], 0)));
         return true;
     });
     return $out;
+}
+
+/** A guest's swim by the pool there is, in percent of will. */
+function island_swim(int $pool): int
+{
+    return MCC_ISLAND_GUEST_SWIM + 5 * $pool;
 }

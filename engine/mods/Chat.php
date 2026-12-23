@@ -173,6 +173,13 @@ function chat_post(int $userid, string $which, string $text, string $nonce = '',
     return $out;
 }
 
+/** A line from the game itself in a room ('g12' is the chat of gang 12): something that happened to everybody there. Nobody said it, so nobody can be answered or reported for it. */
+function chat_notice(string $room, string $text): void
+{
+    global $db;
+    $db->insert('v4_chat', ['room' => $room, 'kind' => 2, 'userid' => 0, 'at' => time(), 'tags' => '', 'text' => text_cut($text, 160)]);
+}
+
 /** Ring the bell of the players a message names: only those who can read the room, do not ignore the sender, and have not been rung lately. */
 function chat_ring(int $from, array $tags, string $which, array $room): void
 {
@@ -197,13 +204,13 @@ function chat_ring(int $from, array $tags, string $which, array $room): void
     }
 }
 
-/** Messages of a room after an id, oldest first, without those of players the reader ignores. A row of kind 1 says message `ref` is gone. */
+/** Messages of a room after an id, oldest first, without those of players the reader ignores. A row of kind 1 says message `ref` is gone; one of kind 2 is a notice (chat_notice()). */
 function chat_after(string $room, int $reader, int $after = 0, int $limit = MCC_CHAT_SHOW): array
 {
     global $db;
     return array_reverse($db->all('SELECT `m`.`id`, `m`.`kind`, `m`.`ref`, `m`.`userid`, `m`.`at`, `m`.`nonce`, `m`.`tags`, `m`.`text`, `u`.`username`, `p`.`value` AS `colour`
         FROM `v4_chat` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` LEFT JOIN `v3_perks` AS `p` ON `p`.`userid` = `m`.`userid` AND `p`.`perk` = \'name_colour\'
-        WHERE `m`.`room` = ? AND `m`.`id` > ? AND `m`.`gone` = 0' . ($after === 0 ? ' AND `m`.`kind` = 0' : '') . '
+        WHERE `m`.`room` = ? AND `m`.`id` > ? AND `m`.`gone` = 0' . ($after === 0 ? ' AND `m`.`kind` <> 1' : '') . '
         AND `m`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?)
         ORDER BY `m`.`id` DESC LIMIT ' . max(1, min($limit, 200)), [$room, $after, $reader]));
 }
@@ -238,6 +245,9 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
 {
     $id = (int)$m['id'];
     $by = (int)$m['userid'];
+    if ((int)$m['kind'] === 2) {
+        return "<li id='chat-{$id}' class='notice' data-id='{$id}' data-by='0' data-at='{$m['at']}'><p class='chat-words'>" . text_show((string)$m['text']) . " <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . '</time></p></li>';
+    }
     $mine = $by === $reader;
     $same = $prev !== null && (int)$prev['userid'] === $by && (int)$m['at'] - (int)$prev['at'] < MCC_CHAT_GROUP;
     $name = $m['username'] === null ? 'Someone who left' : e((string)$m['username']);

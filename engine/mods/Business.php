@@ -457,7 +457,7 @@ function firm_staff(int $firm, string $kind): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `s`.*, `u`.`username`, `u`.`laston`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill`
+    foreach ($db->all('SELECT `s`.*, `u`.`username`, `u`.`laston`, `u`.`maxenergy`, `u`.`maxwill`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill`
                        FROM `v4_firm_staff` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `s`.`userid`
                        LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`kind` = ? WHERE `s`.`firm` = ? ORDER BY `s`.`userid`', [$kind, $firm]) as $s) {
         $p = MCC_FIRMS[$kind]['posts'][$s['post']] ?? array_values(MCC_FIRMS[$kind]['posts'])[0];
@@ -512,6 +512,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 [$notes, $wire] = rig_due_all($f, $end, $env['sky'], firm_crew($f, $staff));
                 firm_book($id, $f['till'] < $was ? ['running' => $was - $f['till']] : ['other' => $f['till'] - $was], $d);
             }
+            $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
             [$f, $r] = firm_day($f, $staff, $env);
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
@@ -530,6 +531,9 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 event_add($uid, e($f['name']) . ' could not pay all of your wage. ' . money_formatter($n) . ' is owed to you and will be paid before the owner takes a penny. You can leave whenever you like and keep the claim.');
             }
             if ($staff) {
+                if ($open) {
+                    firm_teach($f['kind'], $staff, $d);
+                }
                 $learn = 1 + ($f['train'] === 2 ? 1 : 0);
                 $db->run('INSERT INTO `v4_firm_skill` (`userid`, `kind`, `skill`) SELECT `userid`, ?, ? FROM `v4_firm_staff` WHERE `firm` = ? ON DUPLICATE KEY UPDATE `skill` = LEAST(100, `v4_firm_skill`.`skill` + VALUES(`skill`))', [$f['kind'], $learn, $id]);
             }
@@ -692,7 +696,7 @@ function firm_hire(array $f, array $ask): array|string
     }
     [$courses, $knows] = firm_school($uid, $f['kind'], $ask['post']);
     if ($has !== null) {
-        $db->exec('UPDATE `v4_firm_staff` SET `post` = ?, `wage` = ?, `courses` = ?, `knows` = ? WHERE `userid` = ?', [$ask['post'], (int)$ask['wage'], $courses, (int)$knows, $uid]);
+        $db->exec('UPDATE `v4_firm_staff` SET `taught` = IF(`post` = ?, `taught`, 0), `lesson` = IF(`post` = ?, `lesson`, 0), `post` = ?, `wage` = ?, `courses` = ?, `knows` = ? WHERE `userid` = ?', [$ask['post'], $ask['post'], $ask['post'], (int)$ask['wage'], $courses, (int)$knows, $uid]);
     } else {
         $db->run('INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`, `courses`, `knows`) VALUES (?, ?, ?, ?, ?, ?, ?)', [$uid, $f['id'], $ask['post'], (int)$ask['wage'], time(), $courses, (int)$knows]);
     }

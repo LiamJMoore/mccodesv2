@@ -463,5 +463,5 @@ function yg_emblem(array $g): string
         }
         $o .= '</fieldset>';
     }
-    return yg_form('emblem', "<div class='yg-emblem-now' data-crest>" . gang_crest($gid, $name, $tag, 96) . "</div><div>{$o}<button>Hang it up</button></div>", [], 'yg-emblem');
+    return yg_form('emblem', "<div class='yg-emblem-now' data-crest>" . gang_crest($gid, $name, $tag, 96, true) . "</div><div>{$o}<button>Hang it up</button></div>", [], 'yg-emblem');
 }

@@ -55,11 +55,21 @@ function gang_set_emblem(int $gang, int $by, string $shape, string $field, strin
     });
 }
 
+/** Every gang's emblem and rank, read once however many are on the page. */
+function gang_looks(): void
+{
+    global $db;
+    if (!isset($GLOBALS['mcc_emblems'])) {
+        $all = $db->all("SELECT `gang`, `emblem`, `grade` FROM `v4_gang` WHERE `emblem` <> '' OR `grade` > 1");
+        $GLOBALS['mcc_emblems'] = array_column($all, 'emblem', 'gang');
+        $GLOBALS['mcc_grades'] = array_column($all, 'grade', 'gang');
+    }
+}
+
 /** [field colour, mark colour, emblem parts or null] for a gang: those it chose, or those its number gives it. */
 function gang_colours(int $gang): array
 {
-    global $db;
-    $GLOBALS['mcc_emblems'] ??= array_column($db->all("SELECT `gang`, `emblem` FROM `v4_gang` WHERE `emblem` <> ''"), 'emblem', 'gang');      // one query, however many are on the page
+    gang_looks();
     $p = emblem_read((string)($GLOBALS['mcc_emblems'][$gang] ?? ''));
     if ($p !== null) {
         return [MCC_EMBLEM_FIELDS[$p[1]][1], MCC_EMBLEM_MARKS[$p[2]][1], $p];
@@ -75,25 +85,46 @@ function gang_letters(string $name, string $tag): string
     return strtoupper(count($words) > 1 ? $words[0][0] . $words[1][0] : substr($words[0], 0, 2));
 }
 
-/** The gang's crest: the emblem it chose, or a shield whose colours and pattern come from its number, with the letters of its tag or name on it. */
-function gang_crest(int $gang, string $name, string $tag = '', int $size = 64): string
+/**
+ * The gang's crest: the emblem it chose, or a shield whose colours and pattern come from its number, with the letters of its tag or name on it.
+ * What its rank has earned it stands round the shield, except where the crest is too small to show it, or $plain.
+ */
+function gang_crest(int $gang, string $name, string $tag = '', int $size = 64, bool $plain = false): string
 {
     [$field, $mark, $p] = gang_colours($gang);
+    $grade = $plain ? 1 : (int)($GLOBALS['mcc_grades'][$gang] ?? 1);
     $h = (int)round($size * 1.125);
+    if ($grade > 1) {
+        $bare = gang_crest_shield($gang, $name, $tag, $size, $field, $mark, $p);
+        // a second line round it is the Outfit's, and all there is room for on a small one
+        $outline = $p !== null ? MCC_EMBLEM_SHAPES[$p[0]][1] : MCC_EMBLEM_SHAPES['shield'][1];
+        $ring = "<path d='{$outline}' transform='translate(32 36) scale(1.14) translate(-32 -36)' fill='#0C0C0E' stroke='{$mark}' stroke-width='2'/>";
+        if ($size < 40 || $grade === 2) {
+            return "<svg class='crest' viewBox='-7 -7 78 86' width='{$size}' height='{$h}' aria-hidden='true'>{$ring}{$bare}</svg>";
+        }
+        [$back, $front] = gang_grade_art($grade, $field, $mark);
+        [$w, $h] = [(int)round($size * 1.2), (int)round($size * 1.3)];
+        return "<svg class='crest crest-{$grade}' viewBox='-19 -20 102 110' width='{$w}' height='{$h}' aria-hidden='true'>{$back}{$ring}{$bare}{$front}</svg>";
+    }
+    return "<svg class='crest' viewBox='0 0 64 72' width='{$size}' height='{$h}' aria-hidden='true'>" . gang_crest_shield($gang, $name, $tag, $size, $field, $mark, $p) . '</svg>';
+}
+
+/** The shield itself, on a field of 64 by 72. */
+function gang_crest_shield(int $gang, string $name, string $tag, int $size, string $field, string $mark, ?array $p): string
+{
     $words = "<text x='32' y='43' text-anchor='middle' font-family='Big Shoulders,Arial Narrow,Impact,sans-serif' font-weight='900' font-size='27' fill='" . ($p === null ? '#F6F1E4' : $mark) . "'>" . gang_letters($name, $tag) . '</text>';
-    $svg = "<svg class='crest' viewBox='0 0 64 72' width='{$size}' height='{$h}' aria-hidden='true'>";
     if ($p !== null) {
         $charge = MCC_EMBLEM_CHARGES[$p[3]][1];
-        return "{$svg}<path d='" . MCC_EMBLEM_SHAPES[$p[0]][1] . "' fill='{$field}' stroke='{$mark}' stroke-width='3'/>" . ($charge === '' ? $words : "<path d='{$charge}' fill='{$mark}' fill-rule='evenodd'/>") . '</svg>';
+        return "<path d='" . MCC_EMBLEM_SHAPES[$p[0]][1] . "' fill='{$field}' stroke='{$mark}' stroke-width='3'/>" . ($charge === '' ? $words : "<path d='{$charge}' fill='{$mark}' fill-rule='evenodd'/>");
     }
     $r = art_random($gang * 7919 + 13);
     $r(0, 7);
     $pattern = ['M6 34L32 16L58 34V46L32 28L6 46Z', 'M6 8L16 6L56 52L44 60Z', 'M26 0H38V72H26Z', 'M6 30H58V42H6Z', 'M32 0H60V34H32ZM4 34H32V72H4Z', 'M6 6H58V20H6Z'][$r(0, 5)];
     $shield = MCC_EMBLEM_SHAPES['shield'][1];
     $id = 'crest' . $gang . '-' . $size;
-    return "{$svg}<clipPath id='{$id}'><path d='{$shield}'/></clipPath>
+    return "<clipPath id='{$id}'><path d='{$shield}'/></clipPath>
 <g clip-path='url(#{$id})'><path fill='{$field}' d='M0 0H64V72H0Z'/><path fill='{$mark}' opacity='.34' d='{$pattern}'/></g>
-<path d='{$shield}' fill='none' stroke='{$mark}' stroke-width='3'/>{$words}</svg>";
+<path d='{$shield}' fill='none' stroke='{$mark}' stroke-width='3'/>{$words}";
 }
 
 /* ---- the building ---- */

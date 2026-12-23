@@ -20,5 +20,6 @@
     function tabs() { var t = document.querySelector('.yg .tabs'), on = t && t.querySelector('.on'); if (on) { t.scrollLeft = on.offsetLeft - t.offsetLeft - 60; } }
     document.addEventListener('mcc:swap', tabs);
     tabs();
-    document.addEventListener('change', function (e) { var f = e.target.closest && e.target.closest('form.yg-emblem'); if (f) { draw(f); } });
+    document.addEventListener('change', function (e) { var f = e.target.closest && e.target.closest('form.yg-emblem'); if (f) { draw(f); }
+        if (e.target.dataset && e.target.dataset.light) { e.target.closest('[data-banner]').style.cssText = e.target.dataset.light; } });
 })();

@@ -85,3 +85,4 @@
 @media (prefers-reduced-motion:no-preference){
   .chat-log li.wait{animation:land .16s ease-out}
 }
+.chat-log li.notice{display:block;padding:9px 12px;background:#2A2314;text-align:center}.chat-log li.notice p{margin:0}.chat-log li.notice time{color:var(--mute);font-size:13px}

@@ -177,7 +177,7 @@ foreach (MCC_ISLAND_PARTS as $part => $p) {
         }
     }
 }
-check($isle()['spent'] === $sum && $money() === 100000000 - $sum + MCC_ISLAND_PARTS['jetty'][2][0][0] && $isle()['finished'] === $now && (int)$db->value("SELECT COUNT(*) FROM `v4_wire` WHERE `userid` = 2") >= 2 && $sum > 25000000, 'every stage is paid for once, and finishing it makes the Wire', [$sum, $isle()]);
+check($isle()['spent'] === $sum && $money() === 100000000 - $sum + MCC_ISLAND_PARTS['jetty'][2][0][0] && $isle()['finished'] === $now && $isle()['shown'] === MCC_ISLAND_PRICE + array_sum(array_map(fn (string $k): int => in_array($k, MCC_ISLAND_HIDDEN, true) ? 0 : array_sum(array_column(MCC_ISLAND_PARTS[$k][2], 0)), array_keys(MCC_ISLAND_PARTS))) && (int)$db->value("SELECT COUNT(*) FROM `v4_wire` WHERE `userid` = 2") >= 2 && $sum > 25000000, 'every stage is paid for once, and finishing it makes the Wire', [$sum, $isle()]);
 $db->exec("UPDATE `v4_islands` SET `there` = UNIX_TIMESTAMP(), `paid_until` = UNIX_TIMESTAMP() + 1000 WHERE `userid` = 2");
 $on = bonus_percent(2, 'gym_gain');
 $db->exec('UPDATE `v4_islands` SET `there` = 0');
@@ -197,6 +197,54 @@ $db->exec("UPDATE `v4_islands` SET `paid_until` = {$t} + 90000, `guards` = 0");
 $db->exec("INSERT INTO `v3_trade_cargo` (`userid`, `good`, `qty`, `paid`) VALUES (2, 'silk', 7, 6301), (2, 'gin', 2, 1200)");
 check(island_move(2, 'gin', 2, $now) !== null && island_move(2, 'silk', 8, $now) !== null && island_move(2, 'silk', 3, $now) === null && island_goods(2)['silk'] === ['qty' => 3, 'paid' => 2700] && $cargo()['silk'] === ['qty' => 4, 'paid' => 3601]
     && island_move(2, 'silk', -3, $now) === null && $cargo()['silk'] === ['qty' => 7, 'paid' => 6301] && island_goods(2) === [], 'crates go into the warehouse and come out with what was paid for them; contraband needs guards');
+
+// the people and the pleasures. $now is an hour the owner is ashore
+$put = function (string $set) use ($db): void { $db->exec("UPDATE `v4_islands` SET {$set} WHERE `userid` = 2"); };
+$put("`paid_until` = {$now} + 30 * 86400, `there` = {$now}, `vault` = 0, `house` = 0, `garden` = 1, `airstrip` = 1, `jetty` = 1, `spent` = 20000000, `rested` = NULL");
+$db->exec('UPDATE `users` SET `money` = 100000, `level` = 85, `hospital` = 0, `maxwill` = 1000, `will` = 0, `maxenergy` = 100, `energy` = 0, `maxbrave` = 50, `brave` = 0 WHERE `userid` = 2');
+check(island_hire(2, 'keeper', $now) === 'Needs the beach house.' && island_hire(2, 'doctor', $now) === 'Needs the beach house at level 2.' && island_hire(2, 'nobody', $now) !== null && island_hire(3, 'cook', $now) !== null && $money() === 100000, 'nobody comes until there is somewhere for them to work');
+$put('`house` = 2');
+check(island_hire(2, 'cook', $now) === null && $money() === 94000 && island_hire(2, 'cook', $now) !== null && island_hire(2, 'pilot', $now + 3600) === null && $money() === 84000 && $isle()['wages_until'] === $now + 86400 && $isle()['working'] === ['pilot', 'cook'], 'they are paid a first day, and then all on the same day', [$money(), $isle()]);
+$full = island_upkeep(20000000);
+island_hire(2, 'keeper', $now);
+check($full === 105000 && island_upkeep(20000000, true) === 78750 && $isle()['upkeep'] === $full && !island_kept(['keeper' => 1, 'unpaid_since' => 0, 'keeper_since' => $now], $now + 7 * 86400 - 1) && island_kept(['keeper' => 1, 'unpaid_since' => 0, 'keeper_since' => $now], $now + 7 * 86400), 'a housekeeper takes a quarter off the upkeep, but not in her first week, so she cannot be had for a day');
+check(MCC_ISLAND_STAFF['keeper'][2] * 7 < $full - 78750 && MCC_ISLAND_STAFF['keeper'][2] * 7 > island_upkeep(10000000) - island_upkeep(10000000, true), 'and is worth her wages on a large island, not on a small one');
+$m = ['level' => 85, 'money' => 10 ** 9, 'vehicle' => 'jet', 'by_hand' => 60, 'crates' => 0, 'fitted' => false];
+$q = fn (array $on, string $way, bool $to = false): int => travel_quote($m + ['isle' => $on + ['jetty' => 2, 'airstrip' => 2, 'yacht' => 0, 'pilot' => false]], $way, 900, $to)['seconds'];
+check($q(['pilot' => true], 'charter') === (int)ceil($q([], 'charter') * .85) && $q(['pilot' => true], 'seat') === $q([], 'seat') && $q(['pilot' => true], 'rail') === $q([], 'rail') && travel_me(2, $now)['isle']['pilot'] && !travel_me(2, $now + 40 * 86400)['isle']['pilot'],
+    'a pilot flies what is yours or chartered, not the airline or the monorail');
+check(array_map(fn (int $y): int => $q(['yacht' => $y], 'boat', true), [0, 1, 2, 3]) === [180, 150, 120, 90], 'each yacht is quicker than the last');
+$db->exec("UPDATE `users` SET `money` = 19000 WHERE `userid` = 2");
+$put("`wages_until` = {$now}, `unpaid_since` = 0, `bar` = 1");
+$paid = island_of(2, $now + 86400 * 9);
+check($money() === 0 && $paid['wages_until'] === $now + 86400 * 10 && count($paid['working']) === 3, 'one day is paid however many were spent away', [$money(), $paid['wages_until'] - $now]);
+$ev = fn (): int => (int)$db->value("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2 AND `evTEXT` LIKE '%wages%'");
+$was = $ev();
+$late = $now + 86400 * 10;
+$un = [island_of(2, $late), island_of(2, $late + 5)];
+check($un[1]['working'] === [] && count($un[1]['crew']) === 3 && $ev() === $was + 1 && is_string(island_doctor(2, $late)) && island_hire(2, 'doctor', $late) !== null, 'with nothing to pay them nobody works, and it is said once');
+$db->exec("UPDATE `users` SET `money` = 19000 WHERE `userid` = 2");
+check(count(island_of(2, $late + 86400)['working']) === 3 && $money() === 0, 'they wait, and go back to work when they are paid');
+island_of(2, $late + 86400 * 2);
+check(island_of(2, $late + 86400 * 4 - 10)['crew'] !== [] && island_of(2, $late + 86400 * 4)['crew'] === [], 'after two days without, they go');
+$put("`there` = {$now}, `cook` = 1, `wages_until` = {$now} + 90000, `bar` = 2");
+$got = island_rest(2, 'garden', $now);
+check($got === ['bar' => 'energy', 'n' => 20, 'brave' => 10] && is_string(island_rest(2, 'garden', $now)), 'a rest with a cook gives ten points more, and the bar a little brave', $got);
+$put('`doctor` = 1');
+$db->exec('UPDATE `users` SET `hospital` = 41 WHERE `userid` = 2');
+check(island_doctor(2, $now) === 20 && is_string(island_doctor(2, $now)) && island_doctor(2, $now + 2 * 86400) === 'The doctor has not been paid.' && (int)$db->value('SELECT `hospital` FROM `users` WHERE `userid` = 2') === 21, 'the doctor halves a stay once a day');
+$db->exec('UPDATE `users` SET `hospital` = 0, `money` = 200000000 WHERE `userid` = 2');
+check(island_blocked($isle(), 'yacht', 85) !== null && island_build(2, 'pool', 0, $now) === null && island_build(2, 'pool', 0, $now) !== null && island_dismiss(2, 'cook') && !island_dismiss(2, 'cook'), 'a yacht needs the boathouse; a pool is built once');
+$put('`shoot` = 0, `paid_until` = UNIX_TIMESTAMP() + 9000');
+$hit = bonus_percent(2, 'fight_damage');
+$put('`shoot` = 2');
+check(bonus_percent(2, 'fight_damage') === $hit + 2 && count(MCC_ISLAND_LUXURIES['shoot'][2]) === 2 && island_swim(0) === 10 && island_swim(2) === 20 && island_list(['yacht' => 3]) === 50, 'the range adds 2% to a blow and no more');
+$see = island_seen(2, 3);
+$put('`closed` = 1');
+check($see !== null && !$see['guest'] && island_seen(2, 3) === null && !in_array(2, array_map('intval', array_column(island_grandest(), 'userid')), true), 'a closed island is not seen');
+$put("`closed` = 0, `paid_until` = 1, `wages_until` = 1, `vault` = 9000000");
+island_seen(2, 3);
+check($isle !== null && (int)$db->value('SELECT `vault` FROM `v4_islands` WHERE `userid` = 2') === 9000000, 'somebody looking never makes the owner pay');
 check(travel_start(2, 1, $now, 'boat') === null && !$isle()['on'] && $isle()['there'] === 0, 'leaving, they are no longer there');
 
 // ---- the hold in pictures, and the talk on the way

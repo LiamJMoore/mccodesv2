@@ -36,7 +36,7 @@ function showcase_facts(int $userid): array
     global $db;
     return $db->row("SELECT `s`.`back` AS `s_back`, `s`.`lead` AS `s_lead`, `s`.`hide` AS `s_hide`, `s`.`title` AS `s_title`, `s`.`ranks` AS `s_ranks`, `s`.`ranked` AS `s_ranked`,
             `cl`.`name` AS `cl_name`, `cl`.`sign` AS `cl_sign`, `cl`.`city` AS `cl_city`, `cl`.`tier` AS `cl_tier`, `cl`.`nights` AS `cl_nights`, `cl`.`best` AS `cl_best`,
-            `i`.`name` AS `i_name`, `i`.`seed` AS `i_seed`, `i`.`jetty` AS `i_jetty`, `i`.`airstrip` AS `i_airstrip`, `i`.`ground` AS `i_ground`, `i`.`house` AS `i_house`, `i`.`safe` AS `i_safe`, `i`.`store` AS `i_store`, `i`.`guards` AS `i_guards`, `i`.`garden` AS `i_garden`,
+            `i`.`name` AS `i_name`, `i`.`seed` AS `i_seed`, `i`.`jetty` AS `i_jetty`, `i`.`airstrip` AS `i_airstrip`, `i`.`ground` AS `i_ground`, `i`.`house` AS `i_house`, `i`.`safe` AS `i_safe`, `i`.`store` AS `i_store`, `i`.`guards` AS `i_guards`, `i`.`garden` AS `i_garden`, `i`.`pool` AS `i_pool`, `i`.`bar` AS `i_bar`, `i`.`shoot` AS `i_shoot`, `i`.`yacht` AS `i_yacht`, `i`.`closed` AS `i_closed`,
             `l`.`shape` AS `l_shape`, `l`.`name` AS `l_name`, `l`.`city` AS `l_city`, `l`.`stars` AS `l_stars`, `l`.`votes` AS `l_votes`,
             `m`.`races` AS `m_races`, `m`.`wins` AS `m_wins`, `m`.`rating` AS `m_rating`,
             `h`.`standing` AS `h_standing`, `h`.`brought` AS `h_brought`,
@@ -49,7 +49,7 @@ function showcase_facts(int $userid): array
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
-            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
+            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
@@ -88,13 +88,15 @@ function showcase(array $r): array
         $cards[] = showcase_card('office', 'In office', 'The Don of ' . e(city_name($city)), 'Sets the tax and signs the works', "cityhall.php?city={$city}", hall_building($city, 0, 0, $phase !== 'day'), 'wide');
     }
     if ((int)$r['gang'] > 0 && ($r['gangNAME'] ?? null) !== null) {
-        $known = $GLOBALS['mcc_emblems'] ?? null;             // drawing a crest reads every gang's emblem, and one is enough here
-        $GLOBALS['mcc_emblems'] ??= [(int)$r['gang'] => (string)$x['g_emblem']];
+        $known = [$GLOBALS['mcc_emblems'] ?? null, $GLOBALS['mcc_grades'] ?? null];             // drawing a crest reads every gang's emblem, and one is enough here
+        if ($known[0] === null) {
+            [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = [[(int)$r['gang'] => (string)$x['g_emblem']], [(int)$r['gang'] => $n('g_grade')]];
+        }
         [$field, $mark] = gang_colours((int)$r['gang']);
         $role = $n('g_boss') === $id ? 'President' : ($n('g_vice') === $id ? 'Vice president' : ($x['g_rank'] !== null ? e((string)$x['g_rank']) : 'Member'));
-        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
+        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
             "<div class='sc-crest' style='--f:{$field};--m:{$mark}'>" . gang_crest((int)$r['gang'], (string)$r['gangNAME'], (string)$x['g_tag'], 96) . '</div>');
-        $GLOBALS['mcc_emblems'] = $known;
+        [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = $known;
     }
     $sky = null;
     foreach ($n('f_any') === 0 ? [] : array_map('firm_unpack', $db->all("SELECT * FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' UNION SELECT * FROM `v4_firms` WHERE `manager` = ? AND `state` <> 'closed'
@@ -120,11 +122,11 @@ function showcase(array $r): array
     }
     if (isset($x['i_name'])) {
         $isle = ['seed' => $n('i_seed'), 'name' => (string)$x['i_name']];
-        foreach (['jetty', 'airstrip', 'ground', 'house', 'safe', 'store', 'guards', 'garden'] as $part) {
+        foreach (['jetty', 'airstrip', 'ground', 'house', 'safe', 'store', 'guards', 'garden', 'pool', 'bar', 'shoot', 'yacht'] as $part) {
             $isle[$part] = in_array($part, ['safe', 'store', 'guards'], true) ? 0 : $n("i_{$part}");           // the vault, the stores and the guards are not on the postcard
         }
         $art = island_scene($isle, $phase);
-        $cards[] = showcase_card('island', 'Private island', e((string)$x['i_name']), $isle['house'] > 0 ? 'A house, a beach, and nobody else' : 'Sand, trees and nobody&rsquo;s opinion', '', $art, 'wide');
+        $cards[] = showcase_card('island', 'Private island', e((string)$x['i_name']), $isle['house'] > 0 ? 'A house, a beach, and nobody else' : 'Sand, trees and nobody&rsquo;s opinion', $n('i_closed') ? '' : "island.php?u={$id}", $art, 'wide');
         $backs['island'] = [e((string)$x['i_name']), $art];
     }
     if (isset($x['l_shape'], MCC_LOFT_SHAPES[$x['l_shape']])) {

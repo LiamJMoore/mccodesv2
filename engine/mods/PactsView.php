@@ -124,9 +124,9 @@ function pact_book_html(array $rows, bool $names): string
 }
 
 /** For a gang's own page (gangs.php): how it keeps its word, in a line, with the way to the book. '' if it has never promised anything. */
-function pact_record_line(int $gang): string
+function pact_record_line(int $gang, ?array $w = null): string
 {
-    $w = pact_word($gang);
+    $w ??= pact_word($gang);
     if ($w['kept'] + $w['broken'] === 0) {
         return "<p class='quiet gang-word'>They have never promised anybody anything. <a href='pacts.php?gang={$gang}'>Treaties</a></p>";
     }

@@ -1,6 +1,7 @@
 @charset "ISO-8859-1";
 @import url("../people.css?1");
 @import url("parts-doors.css?1");
+@import url("parts-banner.css?1");
 /* The street: every gang's front side by side, on one pavement. */
 .crews .tabs{margin-bottom:20px}.crews .tabs a{min-height:44px;box-sizing:border-box}
 .street{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 32px;padding:0 5px 8px}

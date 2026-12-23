@@ -1,1 +1,27 @@
 @import url(business.css);
+/* the trades */
+.tr-back{margin:0 0 10px}.tr-back a{display:inline-block;padding:9px 0}
+.trades,.lessons,.rich{list-style:none;margin:0 0 28px;padding:0;border-top:1px solid var(--line)}
+.trades a{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr);gap:14px;align-items:start;padding:13px 0;border-bottom:1px solid var(--line);color:var(--ink)!important}
+.trades a:hover{background:var(--card2)}.trades a:focus-visible{outline:2px solid var(--acc3);outline-offset:-2px}
+.trades b{display:block;font:900 23px/1.1 var(--disp)}.trades small{display:block;font-weight:400}
+.tr-c,.tr-p,.tr-w{font:900 20px/1.2 var(--disp);font-variant-numeric:tabular-nums}.trades span>small{font-family:var(--body)}
+.nil,.nil strong{color:var(--mute)}
+.tr-do{display:flex;flex-wrap:wrap;gap:10px}
+.tr-posts,.tr-rich,.l-night{margin:30px 0 0}.page section>h4{font-size:27px;margin:0 0 6px}
+.lessons{margin:14px 0 16px}
+.lessons li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.15fr) minmax(0,1.15fr) 76px;gap:10px 22px;padding:15px 0;border-bottom:1px solid var(--line)}
+.lessons b,.lessons strong{display:block;font:900 22px/1.15 var(--disp)}.lessons small{display:block}
+.l-gain strong{color:#8FE0B5}
+.rich li{display:grid;grid-template-columns:44px minmax(0,1.6fr) minmax(0,1.3fr) 54px 104px;gap:8px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.rich strong{display:block;font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}.rich small{display:block}
+.r-at{font:900 26px/1 var(--disp);color:var(--mute);text-align:right}.first .r-at{color:var(--acc3);font-size:40px}
+.r-who a{font-weight:600}.first .r-who>a{font:900 25px/1.1 var(--disp)}.first .r-made strong{font-size:29px}
+.r-made i{display:block;height:5px;margin-top:6px;width:var(--v);background:var(--acc)}
+.l-night strong{font:900 24px/1 var(--disp);color:#8FE0B5}
+@media (max-width:900px){
+  .trades a{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 62px;gap:4px 12px;padding:12px 0}.tr-w{display:none}.trades b{font-size:21px}.tr-c,.tr-p{font-size:18px}
+  .lessons li{grid-template-columns:1fr 1fr 70px;gap:10px 14px}.lessons li>:first-child{grid-column:1/-1}.lessons strong{font-size:19px}
+  .rich li{grid-template-columns:34px minmax(0,1fr) 46px;gap:6px 12px}.rich li.first{grid-template-columns:34px minmax(0,1fr) 46px}
+  .r-at{grid-row:1/4;align-self:start}.r-made{grid-column:2}.r-st{grid-area:1/3;text-align:right}.r-made{grid-column:2/-1}.r-free{grid-column:2/-1;display:flex;gap:10px;align-items:center}
+}
