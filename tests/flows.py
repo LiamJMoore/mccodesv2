@@ -1143,7 +1143,7 @@ def stocks(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/stocks.php")
-    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 8 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists eight companies")
+    check(len(set(re.findall(r"stocks\.php\?s=(\d+)", body))) == 20 and "Brixton Scrap" in body and "name='do' value='buy'" in body, "the market lists twenty companies")
     out = many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "buy", "stock": sid, "shares": "10"}, token_path="/stocks.php")
     held = one(f"SELECT COALESCE(SUM(shares), 0) FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")
     check(sum("<b>Bought</b>" in x for x in out) == 1 and held == "10" and balances(2)["money"] == 0, "eight logins buying 10 shares at once with money for one lot: one lot is bought", (held, balances(2)["money"]))
