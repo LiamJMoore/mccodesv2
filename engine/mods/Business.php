@@ -517,6 +517,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 firm_book($id, $f['till'] < $was ? ['running' => $was - $f['till']] : ['other' => $f['till'] - $was], $d);
             }
             $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
+            $seen = $staff && $open ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
@@ -545,8 +546,9 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $f['st']['last'] = ['day' => $d, 'net' => firm_net($r), 'used' => $r['used'], 'sold' => $r['sold'], 'up' => $r['up'] ?? 0];
             if ($env['dow'] === 7) {
                 firm_week($f, $d, firm_crew($f, $staff), $r['notes']);
+                firm_turns_clear($id, $d);
             }
-            firm_note($id, array_merge($notes, $r['notes']), $end - 1);
+            firm_note($id, array_merge($notes, $seen, $r['notes']), $end - 1);
             foreach (array_merge($wire, $r['wire']) as [$kind, $text]) {
                 wire_post($kind, (int)$f['owner'], $text, $f['city']);
             }
@@ -842,7 +844,7 @@ function firm_crew_change(array &$f, string $what, int $uid, int $wage = 0): arr
 function firm_post_of(int $userid): ?array
 {
     global $db;
-    return once("firm_post_{$userid}", fn () => $db->row("SELECT `s`.*, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`owner`, `f`.`manager`, `f`.`state`, `f`.`stars`, COALESCE(`k`.`skill`, 0) AS `skill`, COALESCE(`o`.`amount`, 0) AS `owed`
+    return once("firm_post_{$userid}", fn () => $db->row("SELECT `s`.*, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`owner`, `f`.`manager`, `f`.`state`, `f`.`stars`, COALESCE(`k`.`skill`, 0) AS `skill`, COALESCE(`o`.`amount`, 0) AS `owed`, (SELECT `username` FROM `users` WHERE `userid` = `f`.`owner`) AS `boss`
         FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`kind` = `f`.`kind`
         LEFT JOIN `v4_firm_owed` AS `o` ON `o`.`firm` = `s`.`firm` AND `o`.`userid` = `s`.`userid` WHERE `s`.`userid` = ?", [$userid]));
 }

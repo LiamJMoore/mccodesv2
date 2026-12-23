@@ -1,10 +1,11 @@
 <?php
 /**
- * A year of every kind of company under three owners:  php tools/dev/firms.php [--runs=20] [--days=365] [--kind=rig] [--size=1] [--rivals=0] [--loops]
+ * A year of every kind of company under three owners:  php tools/dev/firms.php [--runs=20] [--days=365] [--kind=rig] [--size=1] [--rivals=0] [--loops] [--turns=one|help|spite]
  *
  *   neglect    looks in once a week, touches nothing but what has stopped, hired hands only
  *   average    looks in five days in seven, half the posts held by decent players, sensible settings, no timing
  *   excellent  looks in every day, every post held by a good player on good pay, reads the forecast and the prices
+ * --turns adds what players who work there see to each day (engine/mods/FirmTurn.php): one of them choosing as it comes, the most that all of them together can add, or the most they can spoil.
  *
  * It runs engine/mods/Firm*.php as the game does and needs no database. --loops tries to make money out of nothing.
  */
@@ -13,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['FirmKinds', 'FirmMarket', 'FirmDay', 'FirmRig', 'FirmEvents'] as $file) {
+foreach (['FirmKinds', 'FirmMarket', 'FirmDay', 'FirmRig', 'FirmEvents', 'FirmPeople', 'FirmTurn'] as $file) {
     require "{$root}/engine/mods/{$file}.php";
 }
 if (!function_exists('money_formatter')) {
@@ -28,7 +29,7 @@ if (!function_exists('patron_extra')) {                              // no datab
         return 0;
     }
 }
-$opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops']);
+$opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops', 'turns::']);
 [$runs, $days, $size, $rivals] = [(int)($opt['runs'] ?? 20), (int)($opt['days'] ?? 365), (int)($opt['size'] ?? 1), (float)($opt['rivals'] ?? 0)];
 
 /** What a choice is worth, roughly, in ordinary days' takings: how a good owner picks. */
@@ -147,9 +148,20 @@ function sim_rig(array &$f, string $who, int $day, array $env, float $crew): voi
     }
 }
 
+/** One worker, one day: any of the things that come up at the trade's first post, and any of the choices. */
+function sim_turn(string $kind): string
+{
+    static $pool = [];
+    $pool[$kind] ??= array_values(array_merge(...array_values(firm_turn_pool($kind, array_key_first(MCC_FIRMS[$kind]['posts'])))));
+    $t = $pool[$kind][array_rand($pool[$kind])];
+    $c = $t[random_int(3, count($t) - 1)];
+    return is_int($c[2]) ? (firm_chance($c[2]) ? $c[3] : $c[4]) : $c[2];
+}
+
 /** Play a company. Returns its profit for each day; the owner takes nothing out, so the till shows it all. */
 function sim_year(string $kind, string $who, int $size, int $days, float $rivals): array
 {
+    global $opt;
     $k = MCC_FIRMS[$kind];
     $f = ['kind' => $kind, 'name' => 'The Works', 'size' => $size, 'wa' => $size > 1 ? 2 : 0, 'wb' => $size > 1 ? 2 : 0, 'price' => 100, 'ads' => 0, 'upkeep' => 1, 'train' => 0, 'cover' => 0, 'wash' => 0, 'rough' => 0, 'rep' => 400, 'cond' => 900,
         'morale' => 50, 'heat' => 0, 'stars' => 5, 'pull' => 100, 'state' => 'open', 'till' => intdiv($k['price'] * $k['float'], 100), 'tended' => 20000, 'st' => firm_state_new($kind, $size)];
@@ -187,6 +199,9 @@ function sim_year(string $kind, string $who, int $size, int $days, float $rivals
             rig_due_all($f, firm_midnight($d), $env['sky'], $crew);
         }
         $here = $kind === 'rig' && empty($f['st']['oil']) ? [] : $staff;       // nobody signs people on for a rig with no oil
+        if (($opt['turns'] ?? '') !== '') {                       // what players who work there see to: as much as they are let, every day of the year, or as badly as they can
+            firm_turns_count($f, match ($opt['turns']) { 'one' => [sim_turn($kind)], 'help' => [['T3', 'R3', 'C3'][$d % 3]], default => ['t2', 'r2', 'c2', 'm2', 'h2'] }, $d);
+        }
         [$f, $r] = firm_day($f, $here, $env);
         $notes = [];
         firm_event_turn($f, $d, $notes);

@@ -437,7 +437,7 @@ function firm_tab_crew(array $c): string
     ['f' => $f, 'form' => $form, 'owner' => $owner, 'staff' => $staff] = $c;
     $k = MCC_FIRMS[$f['kind']];
     $places = firm_places($f['kind'], $f['size']);
-    $asks = $db->all("SELECT `a`.*, `u`.`username`, `u`.`level`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill` FROM `v4_firm_asks` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `a`.`userid`
+    $asks = $db->all("SELECT `a`.*, `u`.`username`, `u`.`level`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill`, (SELECT COUNT(*) FROM `v4_firm_turns` AS `t` WHERE `t`.`userid` = `a`.`userid` AND `t`.`thanks` > 0) AS `stars`, (SELECT COUNT(DISTINCT `t`.`firm`) FROM `v4_firm_turns` AS `t` WHERE `t`.`userid` = `a`.`userid` AND `t`.`thanks` > 0) AS `by_firms` FROM `v4_firm_asks` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `a`.`userid`
         LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `a`.`userid` AND `k`.`kind` = ? WHERE `a`.`firm` = ? ORDER BY `a`.`at` LIMIT 40", [$f['kind'], $f['id']]);
     $named = firm_hands($f);
     $today = firm_hands_today($f, array_count_values(array_column($staff, 'post')));
@@ -448,7 +448,7 @@ function firm_tab_crew(array $c): string
         $o .= "<section><h4>Asking for a post</h4><ul class='people'>";
         foreach ($in as $a) {
             $p = $k['posts'][$a['post']];
-            $o .= '<li>' . art_face_img((int)$a['userid'], 44) . "<div><a href='viewuser.php?u={$a['userid']}'><b>" . e($a['username']) . "</b></a><small>Level {$a['level']}. {$p[0]}, for " . money_formatter((int)$a['wage']) . ' a day</small><small>About ' . fv_quality(firm_quality((float)$a[$p[1]], $p[2], (int)$a['skill'], 0, false)) . ', where a hand costs ' . money_formatter($p[4]) . "</small></div><div class='acts'>" . $form('<button>Take them on</button>', ['do' => 'hire', 'n' => $a['id'], 'x' => $a['wage']]) . $form("<button class='ghost'>No</button>", ['do' => 'drop', 'n' => $a['id']]) . '</div></li>';
+            $o .= '<li>' . art_face_img((int)$a['userid'], 44) . "<div><a href='viewuser.php?u={$a['userid']}'><b>" . e($a['username']) . "</b></a><small>Level {$a['level']}. {$p[0]}, for " . money_formatter((int)$a['wage']) . ' a day</small><small>About ' . fv_quality(firm_quality((float)$a[$p[1]], $p[2], (int)$a['skill'], 0, false)) . ', where a hand costs ' . money_formatter($p[4]) . '</small>' . ((int)$a['stars'] > 0 ? '<small>' . ui_icon('star', 16) . ' Thanked ' . ((int)$a['stars'] === 1 ? 'once' : "{$a['stars']} times") . ' for their work' . ((int)$a['by_firms'] > 1 ? ", at {$a['by_firms']} companies" : '') . '</small>' : '') . "</div><div class='acts'>" . $form('<button>Take them on</button>', ['do' => 'hire', 'n' => $a['id'], 'x' => $a['wage']]) . $form("<button class='ghost'>No</button>", ['do' => 'drop', 'n' => $a['id']]) . '</div></li>';
         }
         $o .= '</ul></section>';
     }
@@ -472,7 +472,7 @@ function firm_tab_crew(array $c): string
         }
         $o .= '</li>';
     }
-    $o .= '</ul></section>' . ($f['state'] === 'open' ? firm_bench_html($c, count($staff)) : '') . firm_crew_rest($c);
+    $o .= '</ul></section>' . firm_turn_rack($c) . ($f['state'] === 'open' ? firm_bench_html($c, count($staff)) : '') . firm_crew_rest($c);
     $opts = [];
     foreach ($k['posts'] as $key => $p) {
         $opts[] = [$key, "{$p[0]}, a hand gets " . money_formatter($p[4]), false];
