@@ -254,7 +254,7 @@ function firm_turn_shut(array $f, int $userid): string
 /** Whether somebody's post has something waiting. $p is firm_post_of(). It asks the database nothing, so any page that knows the post can say so. */
 function firm_turn_waits(?array $p): bool
 {
-    return $p !== null && $p['state'] === 'open' && (int)($p['turn_day'] ?? 0) < firm_today();
+    return $p !== null && $p['state'] === 'open' && (int)($p['barred'] ?? 0) === 0 && (int)($p['turn_day'] ?? 0) < firm_today();
 }
 
 /** What a player has dealt with lately, newest first. */

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Something to do at a post, over HTTP: one a day however it is pressed, what it does to the worker at once and to the company at night, who may not, and the owner saying thank you once. The sums are in up_shift_engine.php."""
+import gzip
 import json
 import os
 import re
@@ -131,6 +132,11 @@ def worker(srv, boss, all_, desk):
     body = s.get(POST)[2]
     check("It was at another company" in body and not ways(body), "walking out and starting somewhere else does not bring a second one", said(body))
     sql("DELETE FROM v4_firm_staff WHERE userid = 3")
+    sql(f"INSERT INTO v4_firm_asks (firm, userid, post, wage, side, at) VALUES ({FIRM}, 3, 'mechanic', 1500, 'invited', 1)")
+    page = s.get(POST)[2]
+    out = said(s.get("/firms.php", {"do": "accept", "n": one("SELECT id FROM v4_firm_asks WHERE userid = 3"), "x": 1500, "verf": field(page, "verf")})[2])
+    check(num(f"SELECT turn_day FROM v4_firm_staff WHERE userid = 3 AND firm = {FIRM}") == num(f"SELECT {DAY}") and "Something has come up at your post" not in s.get(CREW)[2], "and hired back on the same day, nothing says that there is", out)
+    sql("DELETE FROM v4_firm_staff WHERE userid = 3")
     body = s.get(POST)[2]
     check(clean(body) and "You have no post" in body, "somebody without a post is told so")
     sql(f"INSERT INTO v4_firm_staff (userid, firm, post, wage, since) VALUES (3, {FIRM}, 'mechanic', 1500, UNIX_TIMESTAMP() - 172800)")
@@ -144,6 +150,7 @@ def worker(srv, boss, all_, desk):
     state(shut=2)
     shut = desk.get(POST)[2]
     check("closed by order" in shut and not ways(shut) and "closed by order" in said(desk.get(POST, w | {"verf": tok(desk)})[2]), "nothing comes up behind doors that are closed by order")
+    check("Something has come up at your post" not in desk.get(CREW)[2], "and nothing anywhere says that it has")
     state(shut=0, strike=1, thread={"key": "strike", "n": 1, "until": 99999, "day": 1, "says": {"4": ["picket", 0, "player3", 0, 0]}})
     check("in front with the others" in said(desk.get(POST, w | {"verf": tok(desk)})[2]), "nor for whoever is standing in front of them")
     state(strike=0, thread=None)
@@ -184,6 +191,35 @@ def night(srv, boss, all_, desk):
     check(num(f"SELECT closed FROM v4_firm_turns WHERE firm = {FIRM + 1}") == 0, "somebody else's company is not in it")
     body = desk.get(POST)[2]
     check(clean(body) and "It made no difference to the books" in body, "and a worker is told honestly when it did not count")
+
+    # closed by order after somebody had seen to it: it is not in the books, and the page does not pretend
+    fresh()
+    sql(f"INSERT INTO v4_firm_turns (userid, day, firm, kind, post, what, pick, won, does, mate, at) VALUES (4, {DAY} - 1, {FIRM}, 'garage', 'desk', 'a10', 1, 1, 'T2', 'Nell Gant', 2), (3, {DAY}, {FIRM}, 'garage', 'mechanic', 'a10', 1, 1, 'T2', 'Nell Gant', 2)")
+    sql(f"UPDATE v4_firms SET day = {DAY} - 2 WHERE id = {FIRM}")
+    state(shut=3)
+    body = desk.get(POST)[2]
+    check(num("SELECT closed FROM v4_firm_turns WHERE userid = 4") == 0 and "did not trade that night" in body and "did not trade that night" in boss.get(CREW)[2] and "The doors have closed since" in all_[0].get(POST)[2], "what was seen to before the doors were closed by order is not counted, and the page says so")
+
+    # an owner who was deleted, and a full house of fifteen with a week behind each of them
+    sql("UPDATE users SET userid = 90002 WHERE userid = 2")
+    state(shut=0)
+    body = desk.get(POST)[2]
+    sql("UPDATE users SET userid = 2 WHERE userid = 90002")
+    check(clean(body) and len(ways(body)) >= 2, "a company whose owner is no longer in the city still has something for whoever works there")
+    fresh()
+    sql("DELETE FROM v4_firm_staff")
+    copy = "".join(f"UPDATE c SET userid = {90010 + i}, username = 'crew{i}', login_name = 'crew{i}'; INSERT INTO users SELECT * FROM c; UPDATE d SET userid = {90010 + i}; INSERT INTO userstats SELECT * FROM d; " for i in range(15))
+    sql("CREATE TEMPORARY TABLE c SELECT * FROM users WHERE userid = 4; CREATE TEMPORARY TABLE d SELECT * FROM userstats WHERE userid = 4; " + copy)
+    sql(f"INSERT INTO v4_firm_staff (userid, firm, post, wage, since) SELECT userid, {FIRM}, 'mechanic', 1500, 1700000000 FROM users WHERE userid >= 90010")
+    for d in range(7):
+        sql(f"INSERT INTO v4_firm_turns (userid, day, firm, kind, post, what, pick, won, does, mate, at) SELECT userid, {DAY} - {d}, {FIRM}, 'garage', 'mechanic', 'a{d}', 0, 1, 'T2', 'Nell Gant', 1 FROM v4_firm_staff")
+    boss.get(CREW)
+    page = boss.get(CREW)[2]
+    many = int(num("SELECT COUNT(*) FROM v4_firm_staff"))
+    check(many == 15 and page.count("Thank them for") == many and queries(page) <= 24 and len(gzip.compress(page.encode("latin-1", "replace"))) <= 24000, "a full house fits the owner's page, and any of them can be thanked", (many, page.count("Thank them for"), queries(page)))
+    fresh()
+    for t in ("users", "userstats"):
+        sql(f"DELETE FROM {t} WHERE userid >= 90010")
     sql(f"INSERT INTO v4_firm_turns (userid, day, firm, kind, post, what, pick, won, does, mate, thanks, at) VALUES (3, {DAY} - 90, {FIRM}, 'garage', 'mechanic', 'k9', 7, -1, 'C', '', 1, 1), (4, {DAY} - 3, {FIRM}, 'gone', 'desk', 'x1', 0, -1, 'C', '', 0, 1)")
     check(clean(desk.get(POST)[2]) and "Saw to something" in desk.get(POST)[2] and clean(boss.get(CREW)[2]), "a line that is not in the book any more breaks no page")
 

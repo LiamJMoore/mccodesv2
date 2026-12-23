@@ -36,7 +36,7 @@
 .way-odds{color:var(--mute);font-size:14px;font-weight:500}.page button.way:hover,.page button.way:focus-visible{border-color:var(--acc);background:#241F12}
 .if-not{display:flex;flex-wrap:wrap;gap:2px 8px;color:var(--mute);font-size:14.5px;font-weight:500}
 .turn-card p{margin:10px 0 0;color:var(--mute);font-size:14.5px}
-.turn-tonight{padding:12px 0;margin:0 0 10px;border-block:1px solid var(--line)}.turn-tonight>span{display:block;color:var(--mute);margin-bottom:4px}
+.turn-tonight{padding:12px 0;margin:0 0 10px;border-block:1px solid var(--line)}.turn-tonight>span:first-child{display:block;color:var(--mute);margin-bottom:4px}
 .turn-past ul{list-style:none;margin:0 0 26px;padding:0}.turn-past li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .turn-past time{color:var(--mute)}.turn-past p{margin:2px 0}.turn-past small{display:block}.turn-past .star{color:var(--acc3)}.turn-past .ic{display:inline-block;vertical-align:-3px}
 @media (max-width:900px){.page .turn{grid-template-columns:minmax(0,1fr);margin-top:18px}.turn-card{max-width:340px}.turn-text{font-size:17px}.turn-past li{grid-template-columns:minmax(0,1fr);gap:0}}

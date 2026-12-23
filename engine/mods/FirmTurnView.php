@@ -54,16 +54,17 @@ function firm_turn_told(array $r, string $boss, string $firm): array
     return [firm_turn_text($c[0], $r['kind'], (string)$r['mate'], $boss, $firm), firm_turn_text($say, $r['kind'], (string)$r['mate'], $boss, $firm)];
 }
 
-/** What a choice made of the company, in words, once the books are closed. */
-function firm_turn_books(array $r): string
+/** What a choice made of the company, in words, once the books are closed. $shut is the last day that they are closed for. */
+function firm_turn_books(array $r, int $shut): string
 {
-    if ((int)$r['closed'] === 0) {
-        return '';
+    $house = array_filter(firm_turn_parts($r['does']), fn (array $x): bool => isset(MCC_TURN_POINT[strtoupper($x[0])]));
+    if ((int)$r['closed'] === 0) {                               // shut by order, or everybody gone, before the night came
+        return $house && (int)$r['day'] <= $shut ? 'The place did not trade that night, so it was never counted' : '';
     }
     if ($r['counted'] !== '') {
         return ucfirst(implode(', ', array_map(fn (array $x): string => str_replace(' tonight', '', $x[1]), firm_turn_words($r['counted']))));
     }
-    return array_filter(firm_turn_parts($r['does']), fn (array $x): bool => isset(MCC_TURN_POINT[strtoupper($x[0])])) ? 'It made no difference to the books' : '';
+    return $house ? 'It made no difference to the books' : '';
 }
 
 /** Today at the post. $p is firm_post_of(), $f the company, $me the player's own row, $form as in firms.php. */
@@ -84,6 +85,7 @@ function firm_turn_html(array $p, array $f, array $me, callable $form): string
         [$did, $said] = (int)$r['firm'] === $f['id'] ? firm_turn_told($r, $boss, $f['name']) : ['You saw to something today', 'It was at another company. There will be something here tomorrow.'];
         $o .= "<p class='turn-when'>Seen to today</p><h4>" . e($did) . '</h4><p class=\'turn-text\'>' . e($said) . '</p>' . ($r['learned'] !== '' ? '<p>You have <b>' . e($r['learned']) . '</b> from it.</p>' : '');
         $house = implode(' ', array_map(fn (array $x): string => $x[0] . $x[1], array_filter(firm_turn_parts($r['does']), fn (array $x): bool => isset(MCC_TURN_POINT[strtoupper($x[0])]))));
+        $o .= $house !== '' && firm_turn_shut($f, 0) !== '' ? "<p>The doors have closed since. If they are still closed at midnight, this will not be in the books.</p>" : '';
         $o .= $house !== '' ? "<div class='turn-tonight'><span>In the books at midnight</span>" . firm_turn_chips(firm_turn_words($house)) . '</div>' : '';
         $o .= "<p class='quiet'>Something else tomorrow.</p>";
     } elseif ($now['why'] !== '') {
@@ -112,6 +114,9 @@ function firm_turn_html(array $p, array $f, array $me, callable $form): string
             $o .= $form("<button class='way'><b>" . $say($c[0]) . '</b>' . $odds . "<span class='way-why'>" . $say($c[1]) . "</span>{$what}</button>", ['do' => 'turn', 'k' => $now['key'], 'n' => $i, 'x' => $day], 'way-form');
         }
         $o .= '</div>';
+        if (!firm_hands($f) && str_contains($o, 'They like you')) {
+            $o .= "<p class='quiet'>Nobody here is hired by name, so who likes whom is forgotten by the morning.</p>";
+        }
         if ($why) {
             $o .= "<p class='quiet'>In that chance: " . implode('; ', array_map(fn (array $x): string => e($x[1]) . ', ' . ($x[0] > 0 ? '+' : '&minus;') . abs($x[0]), $why)) . '.</p>';
         }
@@ -123,7 +128,7 @@ function firm_turn_html(array $p, array $f, array $me, callable $form): string
         $o .= "<section class='turn-past'><h4>What you have seen to</h4><ul>";
         foreach ($past as $r) {
             [$did, $said] = firm_turn_told($r, $boss, $f['name']);
-            $books = firm_turn_books($r);
+            $books = firm_turn_books($r, (int)$f['day']);
             $o .= '<li><time>' . firm_date((int)$r['day'], 'D j M') . '</time><div><b>' . e($did) . '</b><p>' . e($said) . '</p>' . ($books !== '' ? '<small>' . e($books) . '</small>' : '') . ((int)$r['thanks'] > 0 ? "<small class='star'>" . ui_icon('star', 16) . ' The owner thanked you' . ((int)$r['purse'] > 0 ? ', with ' . money_formatter((int)$r['purse']) : '') . '</small>' : '') . '</div></li>';
         }
         $o .= '</ul></section>';
@@ -152,7 +157,7 @@ function firm_turn_rack(array $c): string
     $can = $owner && (int)($f['st']['thanked'] ?? 0) < $day;
     $o = "<section class='rack' id='week'><h4>Who saw to what</h4><p class='quiet'>Something comes up at every post, once a day, and whoever holds it may deal with it. However many they are, one day of it is worth at most " . MCC_TURN_MOST . '% on the trade, or as much in name, order and mood, and can cost you at most ' . MCC_TURN_LEAST . '%. It never touches the till. '
         . ($owner ? ($can ? 'You can thank one person a day.' : 'You have thanked somebody today.') : 'The owner can thank one person a day.') . "</p><ul>";
-    foreach (array_slice($by, 0, 12, true) as $uid => $p) {
+    foreach (array_slice($by, 0, 18, true) as $uid => $p) {
         $o .= "<li>" . firm_turn_card($p['rows'], $p['name'], MCC_FIRMS[$f['kind']]['posts'][$p['post']][0] ?? '', $day) . "<div class='rack-did'>";
         if (!$p['rows']) {
             $o .= '<p class=\'quiet\'>Nothing this week. They are paid for the work, and do it. This is on top.</p></div></li>';
@@ -164,7 +169,7 @@ function firm_turn_rack(array $c): string
             $free ??= (int)$r['thanks'] === 0 ? $r : null;
             if ($i < 3) {
                 [$did, $said] = firm_turn_told($r, $boss, $f['name']);
-                $books = firm_turn_books($r);
+                $books = firm_turn_books($r, (int)$f['day']);
                 $o .= '<li><time>' . firm_date((int)$r['day'], 'D') . '</time><div><b>' . e($did) . '</b>' . ((int)$r['thanks'] > 0 ? ' ' . ui_icon('star', 16) . "<span class='sr'>Thanked</span>" : '') . '<small>' . e($said) . ($books !== '' ? ' <i>' . e($books) . '.</i>' : ((int)$r['day'] === $day ? ' <i>In tonight&#39;s books.</i>' : '')) . '</small></div></li>';
             }
         }
