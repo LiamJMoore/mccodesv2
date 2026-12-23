@@ -91,7 +91,7 @@ function city_places(array $ir): array
             'business.php' => ['briefcase', 'Your Company', 'From a newsstand to an oil rig. Build it, staff it, run it.', 'shop'],
             'firms.php' => ['users', 'Companies', 'Every company in the city, and who is hiring.', 'exchange'],
             'job.php' => ['briefcase', 'Your Job', 'A steady wage and a career.', 'office'],
-            'education.php' => ['cap', 'Local School', 'Courses that raise your stats.', 'school'],
+            'education.php' => ['cap', 'Local School', 'A lesson a day, an examination, and a degree.', 'school'],
             'hospital.php' => ['cross', 'Hospital', 'Who is in, and for how long.', 'hospital'],
             // one lot for the two of them: where the Cyber Bank stands, the coin exchange is in the list below the map
             ...($cyber ? ['cyberbank.php' => ['bank', 'Cyber Bank', 'An offshore account.', 'tower']] : ['crypto.php' => ['chart', 'Crypto Exchange', 'Coins that never sleep, and a wallet nobody can see into.', 'tower']]),

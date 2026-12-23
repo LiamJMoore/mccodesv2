@@ -643,13 +643,19 @@ function con_reply(array &$c, array $u, array $now, array $w): ?string
     return null;
 }
 
+/** Letters there is room for: half as many again for somebody who learned shorthand at the school. */
+function con_cuff_room(int $userid): int
+{
+    return school_knows($userid, 'letters') ? intdiv(MCC_CON_CUFF * 3, 2) : MCC_CON_CUFF;
+}
+
 /** Write on the cuff. There is room for so much, and it is for nobody else's eyes. */
 function con_cuff(int $userid, int $id, string $text): ?string
 {
     global $db;
     $text = trim((string)preg_replace('/[^\x20-\x7E\xA0-\xFF\n]+/', '', str_replace("\r", '', $text)));
-    if (strlen($text) > MCC_CON_CUFF) {
-        return 'There is only room for ' . MCC_CON_CUFF . ' letters on a cuff.';
+    if (strlen($text) > ($room = con_cuff_room($userid))) {
+        return 'There is only room for ' . $room . ' letters on a cuff.';
     }
     $db->exec("UPDATE `v4_con` SET `cuff` = ? WHERE `id` = ? AND `userid` = ? AND `state` IN ('on', 'sting')", [$text, $id, $userid]);
     return null;

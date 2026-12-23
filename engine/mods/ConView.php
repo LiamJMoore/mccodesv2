@@ -45,8 +45,8 @@ function con_stands(array $c): string
 /** The shirt cuff. */
 function con_cuff_box(array $c): string
 {
-    return "<div class='con-cuff'><label for='con-cuff'>Your cuff</label><textarea id='con-cuff' name='cuff' rows='6' maxlength='" . MCC_CON_CUFF . "' placeholder='Father: a judge?' spellcheck='false' aria-describedby='con-cuff-help'>" . e($c['cuff']) . "</textarea><button name='note' value='1'>Write it down</button></div>"
-        . "<p class='con-small' id='con-cuff-help'>" . MCC_CON_CUFF . ' letters, and nobody sees it but you. Nothing else here keeps your story for you.</p>';
+    return "<div class='con-cuff'><label for='con-cuff'>Your cuff</label><textarea id='con-cuff' name='cuff' rows='6' maxlength='" . ($room = con_cuff_room((int)$c['userid'])) . "' placeholder='Father: a judge?' spellcheck='false' aria-describedby='con-cuff-help'>" . e($c['cuff']) . "</textarea><button name='note' value='1'>Write it down</button></div>"
+        . "<p class='con-small' id='con-cuff-help'>" . $room . ' letters, and nobody sees it but you. Nothing else here keeps your story for you.</p>';
 }
 
 /** Who you are being. */

@@ -522,7 +522,8 @@ function prowl_start(int $userid, int $door, int $hour, array $tools, ?int $now 
         $recent = prowl_recent($city, $userid, $now);
         $wary = prowl_wary($recent, prowl_notes($userid, $city, $now));
         $know = array_keys(array_filter(MCC_PROWL_FACTS, fn (int $bit): bool => ($n['facts'] & $bit) !== 0));
-        $know = [...array_map(fn (string $f): string => $f === 'who' ? 'sleep' : $f, $know), ...(prowl_sure($n, $at) === 2 ? ['in'] : []), ...(($r['memo']['beat'][$city] ?? 0) === prowl_week($at) ? ['beat'] : [])];
+        $know = [...array_map(fn (string $f): string => $f === 'who' ? 'sleep' : $f, $know), ...(prowl_sure($n, $at) === 2 ? ['in'] : []), ...(($r['memo']['beat'][$city] ?? 0) === prowl_week($at) ? ['beat'] : []), ...(school_knows($userid, 'quiet') ? ['stair'] : [])];
+        $know = array_values(array_unique($know));
         $x = prowl_begin($h, $at, ['tools' => $tools, 'locks' => prowl_locks($h, $n, $recent), 'gone' => prowl_gone($h, $n, $recent, $now), 'know' => $know, 'nosy' => prowl_in_view($city, $door) && prowl_watched($city, $at), 'beside' => prowl_noticed($h, $at),
             'beat' => prowl_beat($city, $at, $wary), 'sky' => $sky, 'wary' => $wary, 'dog' => prowl_dog($h, $n)]);
         $x['last'] = $now;

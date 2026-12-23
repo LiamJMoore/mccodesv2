@@ -16,7 +16,7 @@ return [
     `doubt` SMALLINT NOT NULL DEFAULT 0,
     `seq` INT NOT NULL DEFAULT 0,
     `play` VARCHAR(12) NOT NULL DEFAULT '',
-    `cuff` VARCHAR(255) NOT NULL DEFAULT '',
+    `cuff` VARCHAR(400) NOT NULL DEFAULT '',
     `spent` BIGINT NOT NULL DEFAULT 0,
     `take` BIGINT NOT NULL DEFAULT 0,
     `end` VARCHAR(8) NOT NULL DEFAULT '',
@@ -34,7 +34,7 @@ return [
     `back_at` INT NOT NULL DEFAULT 0,
     `persona` VARCHAR(12) NOT NULL DEFAULT '',
     `lies` TEXT NOT NULL,
-    `cuff` VARCHAR(255) NOT NULL DEFAULT '',
+    `cuff` VARCHAR(400) NOT NULL DEFAULT '',
     PRIMARY KEY (`userid`, `mark`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 "CREATE TABLE IF NOT EXISTS `v4_con_me` (

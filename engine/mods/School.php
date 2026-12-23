@@ -33,8 +33,8 @@ const MCC_KNOW = [
     'tunnels' => ['Old walls', '/bricklaying|structural|\bpit\b|\bmining\b|\blatin\b/i', 'Once a day you can listen in the tunnels without burning any oil', 'under.php'],
     'figures' => ['Figures', '/balance sheet|bookkeeping|accounting/i', 'Once in each loan you can check the shark&rsquo;s sums, and he takes a day&rsquo;s interest off', 'loanshark.php'],
     'ring' => ['The ring', '/\bboxing\b|heavyweight|\bjudo\b|\bfencing\b/i', 'Before a fight you can tell how many turns each of you would need', 'battletent.php'],
-    'quiet' => ['Going unseen', '/overlooked|quillon/i', '', ''],
-    'letters' => ['Letters', '/shorthand|typing/i', '', ''],
+    'quiet' => ['Going unseen', '/overlooked|quillon/i', 'In a house you know which stair will creak, without having to hear it', 'prowl.php'],
+    'letters' => ['Letters', '/shorthand|typing/i', 'You get half as much again on to a shirt cuff', 'con.php'],
     'politics' => ['Politics', '/politics|statecraft/i', '', ''],
     'wind' => ['Wind', '/lifting|altitude|ballroom/i', '', ''],
 ];

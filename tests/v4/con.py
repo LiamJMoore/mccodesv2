@@ -150,6 +150,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     check("Father: &lt;b&gt;judge" in page and int(the("seq", con)) == int(was) + 1, "answering keeps what is on the cuff, as it was written")
     do(s, con, "cuff", cuff="x" * 241)
     check(the("cuff", con).startswith("Father"), "and there is no more room on it than there is")
+    sql("INSERT INTO v3_perks (userid, perk, value, bought) VALUES (2, 'know:letters', '1', UNIX_TIMESTAMP())")
+    do(s, con, "cuff", cuff="Father: <b>judge</b>" + "x" * 300)
+    check(len(the("cuff", con)) == 320, "but whoever learned shorthand has half as much again")
     page = talk(s, con)
     lies = best(con)["lies"]
     check(len(lies) == 2 and "That is all for today" in page, "the first day has two lies in it, and an end", lies)
