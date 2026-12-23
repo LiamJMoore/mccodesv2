@@ -117,7 +117,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Nights | `siege.php` | `Siege*.php` | Gangs fight for a precinct by orders left beforehand. The rules are `SiegeRules.php`, simulated by `tools/dev/siege_sim.php` |
 | The house | `yourgang.php?action=table` | `Gang*.php` | A table to argue at, orders, a way to be made, and a past |
 | People in companies | `business.php?t=crew` | `Firm*.php` | Companies hire people by name; what happens between them runs for days |
-| Lines and tenders | `business.php`, `tenders.php` | `FirmLine*.php` | A line of a company's own, and sealed bids for city work |
+| Lines and tenders | `business.php`, `tenders.php` | `FirmLine*.php`, `FirmTender*.php` | A line of a company's own, and sealed bids for city work |
 | Working life | `job.php` | `CareerFolk.php`, `engine/careers/` | Colleagues, a story for each trade, directions, references |
 | The insider | `insider.php` | `Insider*.php` | Shifts turn up dated secrets to use, sell or keep |
 | The school | `education.php` | `School*.php` | Courses teach abilities: ask `school_knows($id, 'locks')`. Lessons, exams and degrees are optional |
