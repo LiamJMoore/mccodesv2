@@ -322,7 +322,23 @@ function keepers_today(int $userid, int $day, bool $lock = false): array
 {
     global $db;
     $r = $db->row('SELECT * FROM `v4_keepers_day` WHERE `userid` = ?' . ($lock ? ' FOR UPDATE' : ''), [$userid]) ?? ['day' => 0, 'saved' => 0, 'took_day' => 0, 'word_day' => 0, 'word' => ''];
-    return ['userid' => $userid, 'day' => $day, 'saved' => (int)$r['day'] === $day ? (int)$r['saved'] : 0, 'took_day' => (int)$r['took_day'], 'word_day' => (int)$r['word_day'], 'word' => (string)$r['word']];
+    return ['userid' => $userid, 'day' => $day, 'saved' => (int)$r['day'] === $day ? (int)$r['saved'] : 0, 'took_day' => (int)$r['took_day'], 'word_day' => (int)$r['word_day'], 'word' => keepers_word_lost((string)$r['word']) ? '' : (string)$r['word']];
+}
+
+/** Whether a message can no longer be delivered: staff have closed the shop of one of the two, or moved it to another city. The player may take another. */
+function keepers_word_lost(string $word): bool
+{
+    if ($word === '') {
+        return false;
+    }
+    $in = array_fill_keys(explode('>', $word), []);
+    foreach (keepers_shops() as $s) {
+        $id = keepers_of($s)['id'];
+        if (isset($in[$id])) {
+            $in[$id][] = (int)$s['shopLOCATION'];
+        }
+    }
+    return count($in) < 2 || array_intersect(...array_values($in)) === [];
 }
 
 function keepers_today_save(array $t): void
