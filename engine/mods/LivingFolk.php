@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Consequences. Somebody you robbed, beat, spared or helped turns up days later with an offer, a grudge or a favour
- * (engine/living/callers.php has what they say). Which one, and what they can be talked into, depends on where the
+ * (engine/living/callers.php, known.php and again.php have what they say, and engine/mods/LivingGuest.php decides who it is). Which one, and what they can be talked into, depends on where the
  * player stands, their skills, gang and pockets, and on what they chose before: a choice can leave a mark, and a visit
  * can bring the same person back.
  *
@@ -15,6 +15,7 @@ declare(strict_types=1);
  * ($16,500, $66,000 and $165,000 a day at levels 5, 20 and 50). tools/dev/living_year.php prints the sum.
  */
 require_once __DIR__ . '/Payday.php';
+require_once __DIR__ . '/LivingGuest.php';
 const MCC_FOLK_UNIT = [140, 60];           // one unit of money: this, plus this for each level up to 50
 const MCC_FOLK_CHANCE = 40;                // percent, that a deed which could bring somebody does, once a day; the first always does
 const MCC_FOLK_DAYS = [2, 9];              // days until they come...
@@ -25,7 +26,7 @@ const MCC_FOLK_AT_ONCE = 3;                // waiting or on their way
 function folk_scenes(): array
 {
     static $all = null;
-    return $all ??= require dirname(__DIR__) . '/living/callers.php';
+    return $all ??= array_merge(...array_map(fn (string $f): array => require dirname(__DIR__) . "/living/{$f}.php", ['callers', 'known', 'again']));
 }
 
 function folk_unit(int $level): int
@@ -41,6 +42,9 @@ function folk_token(string $t): array
     }
     if (preg_match('/^(jail|hosp|energy|brave|odds):(\d+)$/', $t, $m)) {
         return [$m[1], '', (int)$m[2], 0];
+    }
+    if (preg_match('/^bond([+-]\d+)$/', $t, $m)) {
+        return ['bond', '', (int)$m[1], 0];
     }
     if (preg_match('/^push:([a-z]+):([+-][\d.]+)$/', $t, $m) && isset(MCC_MARKET_GOODS[$m[1]])) {
         return ['push', $m[1], (float)$m[2], 0];
@@ -90,6 +94,9 @@ function folk_true(string $if, array $who): bool
     if ($if === 'gang') {
         return $who['gang'] > 0;
     }
+    if (($g = guest_true($if, $who)) !== null) {
+        return $g;
+    }
     throw new LogicException("Not a condition a caller can have: {$if}");
 }
 
@@ -112,9 +119,9 @@ function folk_who(int $userid, int $level, int $gang, array $me): array
 
 /**
  * Maybe somebody will come of this. Called with the player's standing locked, as a deed is written down. $me is
- * changed: it remembers which day somebody was last sent and which visits there have been.
+ * changed: it remembers which day somebody was last sent. $whom is who it was done to, when the deed can say.
  */
-function folk_seed(int $userid, array &$me, string $kind, string $about, int $city, int $level, array $s, int $now): void
+function folk_seed(int $userid, array &$me, string $kind, string $about, int $city, int $level, array $s, int $now, string $whom = ''): void
 {
     global $db;
     $today = living_day($now);
@@ -129,30 +136,23 @@ function folk_seed(int $userid, array &$me, string $kind, string $about, int $ci
     }
     $gang = (int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$userid], 0);
     $who = folk_who($userid, $level, $gang, $me);
-    $fit = [];
-    foreach (folk_scenes() as $key => [$from, $if]) {
-        if ($from === $kind && !array_filter(preg_split('/\s+/', $if, -1, PREG_SPLIT_NO_EMPTY), fn (string $i): bool => !folk_true($i, $who))) {
-            $fit[] = $key;
-        }
+    $came = guest_pick($userid, $kind, $whom, $about, $who, $now);
+    if ($came === null) {
+        return;                                                     // nothing they have not said lately
     }
-    // one they have not had, or failing that any of them again
-    $new = array_values(array_filter($fit, fn (string $k): bool => !in_array('~' . $k, $me['marks'], true)));
-    $from = $new ?: $fit;
-    if (!$from) {
-        return;
-    }
-    $scene = $from[random_int(0, count($from) - 1)];
-    $wait = $first ? random_int(MCC_FOLK_FIRST[0] * 60, MCC_FOLK_FIRST[1] * 60) * 60 : random_int(MCC_FOLK_DAYS[0] * 1440, MCC_FOLK_DAYS[1] * 1440) * 60;
-    folk_send($userid, $scene, $now + $wait, $about, $city, $now);
+    [$from, $to] = str_starts_with($came['whom'], 'yard:') ? MCC_GUEST_YARD : MCC_FOLK_DAYS;
+    $wait = $first ? random_int(MCC_FOLK_FIRST[0] * 60, MCC_FOLK_FIRST[1] * 60) * 60 : random_int($from * 1440, $to * 1440) * 60;
+    folk_send($userid, $came['scene'], $now + $wait, $came['about'], $city, $now, $came['last'], $came['whom'], $came['after']);
 }
 
-/** Somebody sets out. A follow-up is the same person: their face, their name and who it was about come along. */
-function folk_send(int $userid, string $scene, int $due, string $about, int $city, int $now, ?array $last = null): int
+/** Somebody sets out. A follow-up is the same person: their face, their name and who it was about come along. $whom: the very person it was done to; $after: their visit before this one. */
+function folk_send(int $userid, string $scene, int $due, string $about, int $city, int $now, ?array $last = null, string $whom = '', int $after = 0): int
 {
     global $db;
     $f = living_face(random_int(...), 'fair', 0);
-    return $db->insert('v4_callers', ['userid' => $userid, 'scene' => $scene, 'face' => $last['face'] ?? $f['face'], 'person' => $last['person'] ?? $f['who'], 'about' => substr($last['about'] ?? $about, 0, 60),
-        'city' => $last['city'] ?? $city, 'made' => $now, 'due' => $due, 'came_from' => $last['id'] ?? 0]);
+    $g = $last === null && $whom !== '' ? guest_row($whom) : null;
+    return $db->insert('v4_callers', ['userid' => $userid, 'scene' => $scene, 'who' => $last['who'] ?? $g['who'] ?? '', 'face' => $last['face'] ?? $g['face'] ?? $f['face'], 'person' => $last['person'] ?? $g['person'] ?? $f['who'], 'about' => substr($last['about'] ?? $about, 0, 60),
+        'city' => $last['city'] ?? $city, 'made' => $now, 'due' => $due, 'came_from' => $last['id'] ?? $after]);
 }
 
 /** Whoever is waiting to be seen: the one who has waited longest, or null. */
@@ -160,25 +160,29 @@ function folk_waiting(int $userid, ?int $now = null, bool $lock = false): ?array
 {
     global $db;
     $now ??= time();
-    $c = $db->row("SELECT * FROM `v4_callers` WHERE `userid` = ? AND `state` = 'waiting' AND `due` BETWEEN ? AND ? ORDER BY `due`, `id` LIMIT 1" . ($lock ? ' FOR UPDATE' : ''), [$userid, $now - MCC_FOLK_WAITS * 86400, $now]);
+    $c = $db->row("SELECT * FROM `v4_callers` WHERE `userid` = ? AND `state` = 'waiting' AND `due` BETWEEN ? AND ? AND (`who` NOT LIKE 'yard:%' OR `made` > ?) ORDER BY `due`, `id` LIMIT 1" . ($lock ? ' FOR UPDATE' : ''), [$userid, $now - MCC_FOLK_WAITS * 86400, $now, $now - MCC_GUEST_OUT]);
     return $c !== null && isset(folk_scenes()[$c['scene']]) ? $c : null;
 }
 
-/** What they say, with the names put in. HTML. */
-function folk_say(string $text, array $c): string
+/** What they say, with the names put in. HTML. Some things are said in two ways, by whether this person knows what the player did. */
+function folk_say(string|array $text, array $c): string
 {
-    return strtr(e($text), ['{p}' => e($c['person']), '{f}' => e(strtok($c['person'], ' ')), '{who}' => e($c['about'] !== '' ? $c['about'] : 'somebody'), '{city}' => e(city_name((int)$c['city']) ?: 'the city')]);
+    $g = ($c['who'] ?? '') !== '' ? guest_of($c['who']) : null;
+    if (is_array($text)) {
+        $text = $text[preg_match('/^con:[a-z]+:(proud|sent)/', (string)($c['who'] ?? '')) === 1 ? 'knew' : 'fond'];
+    }
+    return strtr(str_contains($text, '{last}') ? strtr(e($text), ['{last}' => e($c['last'] ?? guest_last($c))]) : e($text), ['{p}' => e($c['person']), '{f}' => e($g !== null && $g['short'] !== '' ? $g['short'] : guest_short($c['person'])), '{who}' => e($c['about'] !== '' ? $c['about'] : 'somebody'), '{city}' => e(city_name((int)$c['city']) ?: 'the city')]);
 }
 
 /**
  * One choice, weighed for one player: ['say', 'can' => bool, 'why' => what stops them, 'odds' => 0 to 100, 'sum' => how the
- * odds are made up, 'costs' => [words], 'sure' => [what comes with it when it works], 'risks' => [what comes of it when it does not], 'minds' => [power => +1 or -1], 'takes' => tokens]. HTML but for 'odds'.
+ * odds are made up, 'costs' => [words], 'sure' => [what comes with it when it works], 'risks' => [what comes of it when it does not], 'minds' => [power => +1 or -1], 'bond' => what a resident will think of it, 'takes' => tokens]. HTML but for 'odds'.
  */
 function folk_choice(array $choice, array $who, array $has, array $c): array
 {
     [$say, $takes, , $win, , $lose] = $choice;
     $unit = folk_unit($who['level']);
-    $out = ['say' => folk_say($say, $c), 'can' => true, 'why' => '', 'odds' => 100, 'sum' => '', 'costs' => [], 'sure' => [], 'risks' => [], 'minds' => [], 'takes' => folk_tokens($takes)];
+    $out = ['say' => folk_say($say, $c), 'can' => true, 'why' => '', 'odds' => 100, 'sum' => '', 'costs' => [], 'sure' => [], 'risks' => [], 'minds' => [], 'bond' => 0, 'takes' => folk_tokens($takes)];
     $sum = [];
     $no = function (string $why) use (&$out): void {
         [$out['can'], $out['why']] = [false, $out['why'] ?: $why];
@@ -218,6 +222,8 @@ function folk_choice(array $choice, array $who, array $has, array $c): array
         foreach (folk_tokens($line) as [$kind, $what, $n]) {
             if ($kind === 'stand' && $what !== '{side}') {
                 $out['minds'][$what] = ($out['minds'][$what] ?? 0) + $n;
+            } elseif ($kind === 'bond') {
+                $out['bond'] = $out['bond'] ?: $n;
             } elseif ($kind === 'jail') {
                 $out[$when][] = "{$n} min in jail";
             } elseif ($kind === 'hosp') {
@@ -334,6 +340,11 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
                     $me['marks'] = array_values(array_diff($me['marks'], [$what]));
                     $me['marks'][] = $what;
                     break;
+                case 'bond':
+                    if (str_starts_with((string)$c['who'], 'res:') && $db->value('SELECT 1 FROM `v4_residents` WHERE `userid` = ?', [(int)substr($c['who'], 4)]) !== null) {
+                        resident_bond((int)substr($c['who'], 4), $userid, $n, 'called', $n > 0 ? ['revenge' => 0] : []);
+                    }
+                    break;
                 case 'push':
                     market_push($what, (int)$u['location'], $n);
                     break;
@@ -341,7 +352,6 @@ function folk_answer(int $userid, int $id, int $pick, ?int $now = null): string
                     folk_send($userid, $what, $now + random_int($n * 1440, $m * 1440) * 60, '', 0, $now, $c);
             }
         }
-        $me['marks'][] = '~' . $c['scene'];
         $moved = living_move($me, $stand);
         living_note($me, folk_scenes()[$c['scene']][2] . ', with ' . $c['person'], $moved, $now);
         living_save($userid, $me, $now);
@@ -401,13 +411,22 @@ function folk_worth(): array
     };
     $written = 0;
     foreach ($all as $key => $scene) {
-        [$from, $if, , , $choices] = $scene;
+        [$from, $if, , $text, $choices] = $scene;
         $written += count($choices);
         if (count($choices) < 2) {
             $out[] = "BAD   {$key} is not a choice";
         }
         if ($from !== 'next') {
             $best[$key] = $value($key);
+        }
+        if ($from === 'again' && (!isset($all[substr($key, 0, -1)]) || count($scene[5] ?? []) !== count($all[substr($key, 0, -1)][4]))) {
+            $out[] = "BAD   {$key} does not remember every answer";
+        }
+        if (is_array($text) && array_keys($text) !== ['fond', 'knew']) {
+            $out[] = "BAD   {$key} is said in the wrong ways";
+        }
+        if (strlen($key) > 24) {
+            $out[] = "BAD   {$key} is too long a name";
         }
         foreach ($choices as [, $takes, $won, $win, $lost, $lose]) {
             $odds = array_filter(folk_tokens($takes), fn (array $t): bool => $t[0] === 'odds');

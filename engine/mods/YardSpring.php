@@ -615,7 +615,7 @@ function spring_end(array &$s, array $crew, string $ending, int $holder, array &
             event_add($id, e($title) . '. ' . ($jail > 0 ? "It is {$jail} minutes in a cell for you. " : '') . "<a href='breakout.php?n={$s['id']}'>How it went</a>");
             if ($good) {
                 progress_add($id, 'sprung');
-                living_deed($id, 'sprung', 1, $him['name']);
+                living_deed($id, 'sprung', 1, $him['name'], 'yard:' . $s['who']);
                 $jail === 0 ? heat_add($id, $ending === 'clean' ? 8 : 26, 'got ' . $him['name'] . ' out of Blackmoor') : null;
             }
         };

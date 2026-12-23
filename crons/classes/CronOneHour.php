@@ -40,10 +40,11 @@ final class CronOneHour extends CronHandler
         ], $this);
     }
 
-    /** Rents and mortgages that have come due: engine/mods/EstateDeeds.php and EstateMortgage.php. */
+    /** Rents and mortgages that have come due: engine/mods/EstateDeeds.php, EstateLodgers.php and EstateMortgage.php. */
     public function collectRents(): void
     {
         ledger_as('deeds.php', deeds_tick(...));
+        ledger_as('deeds.php', lodgers_tick(...));
         ledger_as('deeds.php', mortgages_tick(...));
     }
 
