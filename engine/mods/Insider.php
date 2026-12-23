@@ -11,7 +11,7 @@ declare(strict_types=1);
  *      a score     one of its preparations, done; it takes one of the five places as any other would
  *      the gang    turns at one strand of the operation, one such piece an operation; a strand stops at 100 as ever
  *      a trial     one piece of evidence that stands is shaken, one a case
- *      the law     a little heat off; or their own inside job; or sold; or given to the boss; or kept quiet about, which is noticed too
+ *      the law     a little heat off; or their own inside job, one a job; or sold; or given to the boss; or kept quiet about, which is noticed too
  *
  * 2. THE DOUBLE LIFE. The big job at their own workplace. Every shift gives an hour to get ready in, and gives the place's own detective
  *    a day. What is done leaves a trace, which is laid at somebody's door: theirs, as often as the button says, or a colleague's. A
@@ -142,9 +142,10 @@ function insider_me(int $userid, bool $lock = false): array
     foreach (['username', 'firm', 'trade', 'f', 'company'] as $k) {
         $out[$k] = (string)($r[$k] ?? '');
     }
-    foreach (['folk', 'seen', 'plan'] as $k) {
+    foreach (['folk', 'seen'] as $k) {
         $out[$k] = json_decode((string)($r[$k] ?? ''), true) ?: [];
     }
+    $out['plan'] = living_unpack($r['plan'] ?? '') ?? [];                              // the firm's name is in it, which may have an accent
     $out['employed'] = $out['j'] > 0 && $out['cjob'] === $out['j'] && isset(insider_book()[$out['trade']]);
     $out['done'] = $out['total'] - $out['busy'];                                       // shifts that are over
     if ($out['new']) {
@@ -159,20 +160,24 @@ function insider_save(array $me): void
 {
     global $db;
     $db->exec('UPDATE `v4_insider` SET `eye` = ?, `shifts` = ?, `days` = ?, `points` = ?, `talk` = ?, `rest` = ?, `seq` = `seq` + 1, `folk` = ?, `seen` = ?, `plan` = ? WHERE `userid` = ?',
-        [$me['eye'], $me['shifts'], $me['days'], $me['points'], max(0, min(100, $me['talk'])), $me['rest'], json_encode((object)$me['folk']), json_encode(array_values($me['seen'])), $me['plan'] ? json_encode($me['plan']) : '', $me['userid']]);
+        [$me['eye'], $me['shifts'], $me['days'], $me['points'], max(0, min(100, $me['talk'])), $me['rest'], json_encode((object)$me['folk']), json_encode(array_values($me['seen'])), $me['plan'] ? living_pack($me['plan']) : '', $me['userid']]);
 }
 
 /**
  * Change something, once. $work gets the player's locked row and a list for what is to happen once it is settled. It returns what
- * came of it, as an array, or a sentence saying why not, which undoes everything. $also: other players to lock, all in order of number.
+ * came of it, as an array, or a sentence saying why not, which undoes all that it did. $also: other players to lock, all in order of number.
+ * What the shifts since the last look brought is settled first and stays settled, whatever $work says: a verdict that a refusal undid could be
+ * rolled again. It is left in $GLOBALS['mcc_insider_news'] for the page to tell.
  */
 function insider_do(int $userid, ?int $seq, callable $work, array $also = []): array|string
 {
     global $db;
     $out = 'Nothing happened.';
     $after = [];
-    $db->attempt(function () use ($db, $userid, $seq, $work, $also, &$out, &$after): bool {
+    $news = null;
+    $db->attempt(function () use ($db, $userid, $seq, $work, $also, &$out, &$after, &$news): bool {
         $after = $later = [];
+        $news = null;
         if ($also) {
             $ids = array_values(array_unique([$userid, ...array_map('intval', $also)]));
             $db->all('SELECT `userid` FROM `users` WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY `userid` FOR UPDATE', $ids);
@@ -182,17 +187,28 @@ function insider_do(int $userid, ?int $seq, callable $work, array $also = []): a
             $out = 'That had already happened. This is how things stand now.';
             return false;
         }
+        $behind = insider_behind($me);
         insider_notice($me, $later);
-        $out = $work($me, $later);
-        if (is_array($out)) {
-            insider_save($me);
-            $after = $later;
+        $news = $me['news'];
+        $settled = [$me, $later];
+        $db->attempt(function () use ($work, &$me, &$later, &$out): bool {
+            $out = $work($me, $later);
+            return is_array($out);
+        });
+        if (!is_array($out)) {
+            if (!$behind) {
+                return false;
+            }
+            [$me, $later] = $settled;
         }
-        return is_array($out);
+        insider_save($me);
+        $after = $later;
+        return true;
     });
-    if (is_array($out)) {
-        array_map(fn (callable $f) => $f(), $after);
+    if ($news !== null) {
+        $GLOBALS['mcc_insider_news'] = $news;
     }
+    array_map(fn (callable $f) => $f(), $after);
     return $out;
 }
 
@@ -349,7 +365,7 @@ function insider_uses(array $k, array $me, array $at): array
         $out['heat'] = $at['heat'] < 1 ? 'Nobody is looking for you.' : null;
     }
     if ($me['plan'] && $me['plan']['step'] === 'prep') {
-        $out['mine'] = null;
+        $out['mine'] = empty($me['plan']['inside']) ? null : 'You have used something on the big one already.';
     }
     return $out;
 }
@@ -471,9 +487,13 @@ function insider_use(int $userid, int $id, string $how, string $with = ''): arra
                 if (!$me['plan'] || $me['plan']['step'] !== 'prep' || !isset($me['plan']['pips'][$i]) || !in_array($with, ['0', '1', '2'], true)) {
                     return 'You have nothing of your own on.';
                 }
+                if (!empty($me['plan']['inside'])) {
+                    return $gone;
+                }
                 if ($me['plan']['pips'][$i] >= MCC_INSIDER_TOP) {
                     return 'That is as ready as it will ever be.';
                 }
+                $me['plan']['inside'] = true;
                 $me['plan']['pips'][$i] = min(MCC_INSIDER_TOP, $me['plan']['pips'][$i] + ($k['small'] ? 1 : 2));
                 return insider_spend($id, 'mine') ? $said + ['of' => insider_book()[$me['plan']['trade']]['job'][2][$i][0]] : $gone;
         }

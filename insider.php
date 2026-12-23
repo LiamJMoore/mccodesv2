@@ -101,16 +101,17 @@ if ((int)$ir['job'] > 0 && !$me['employed']) {
     career_of($id);                              // in work since before there were shifts: their row is made on the first look
     $me = insider_me($id);
 }
+$news = $GLOBALS['mcc_insider_news'] ?? [];                  // what was settled before the button that was pressed
 if (insider_behind($me)) {
     $news = insider_arrive($id);
     $me = insider_me($id);
-    foreach ($news['found'] ?? [] as $_) {
-        $said .= play_outcome('win', 'Something turned up', 'You were not looking for it. It is in your locker.');
-    }
-    if (($news['end'] ?? null) !== null) {
-        $said .= locker_end($news['end']);
-        $see = 'big';
-    }
+}
+foreach ($news['found'] ?? [] as $_) {
+    $said .= play_outcome('win', 'Something turned up', 'You were not looking for it. It is in your locker.');
+}
+if (($news['end'] ?? null) !== null) {
+    $said .= locker_end($news['end']);
+    $see = 'big';
 }
 $plan = $me['plan'];
 $token = request_csrf_code('insider');
@@ -151,12 +152,13 @@ if ($see === '') {
                 'heist' => ['Tell your crew', insider_heist_points($k) . ' points on every part of the heist that you lead'], 'score' => ['Work it into your score', $f['prep'] !== '' ? MCC_SCORE_PREP[$f['prep']][0] . ', in hand, for nothing' : ''],
                 'gang' => ['Take it to your gang', "Worth {$turn} turns at " . lcfirst(MCC_SYN_PREP[$f['strand']][0]) . '. One such thing for each operation'], 'court' => ['Take it to your lawyer', 'The heaviest thing in the file against you is shaken'],
                 'heat' => ['Have them look away', (int)(MCC_INSIDER_COOL * $half) . ' points of heat off you'],
+                'mine' => ['Use it on the big one', ($k['small'] ? 'One step' : 'Two steps') . ' and no trace. One such thing for each job'],
             ];
             $list = $not = '';
             foreach ($uses as $how => $why) {
-                if ($how === 'mine') {
+                if ($how === 'mine' && $why === null) {
                     foreach (insider_book()[$plan['trade']]['job'][2] as $i => $t) {
-                        $list .= $plan['pips'][$i] < MCC_INSIDER_TOP ? '<li>' . $press('<b>Use it on the big one</b><span>' . e($t[0]) . ', ' . ($k['small'] ? 'one step' : 'two steps') . ' and no trace</span>', ['do' => 'use', 'k' => $k['id'], 'how' => 'mine', 'with' => $i], 'use') . '</li>' : '';
+                        $list .= $plan['pips'][$i] < MCC_INSIDER_TOP ? '<li>' . $press('<b>Use it on the big one</b><span>' . e($t[0]) . ', ' . ($k['small'] ? 'one step' : 'two steps') . ' and no trace. One such thing for each job</span>', ['do' => 'use', 'k' => $k['id'], 'how' => 'mine', 'with' => $i], 'use') . '</li>' : '';
                     }
                 } elseif ($why === null) {
                     $list .= '<li>' . $press("<b>{$words[$how][0]}</b><span>{$words[$how][1]}</span>", ['do' => 'use', 'k' => $k['id'], 'how' => $how], 'use') . '</li>';

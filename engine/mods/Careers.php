@@ -220,10 +220,22 @@ function career_end(array $me, string $how = 'plain'): array
     $bye = career_goodbye($me, $how);
     $db->run('INSERT INTO `v4_career_known` (`userid`, `job`, `best`, `shifts`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `best` = GREATEST(`best`, VALUES(`best`)), `shifts` = `shifts` + VALUES(`shifts`)',
         [$me['userid'], $me['job'], $me['at'], min(99, (int)$me['c']['here'])]);
-    // set left to right: the old trade is kept only if it taught them something
-    $db->run("UPDATE `v4_career` SET `left_trade` = IF(`perk` > 0, `trade`, `left_trade`), `left_perk` = IF(`perk` > 0, `perk`, `left_perk`), `job` = 0, `post` = 0, `trade` = '', `perk` = 0, `standing` = 0, `here` = 0, `shift` = '', `way` = '' WHERE `userid` = ?", [$me['userid']]);
-    unset($GLOBALS['mcc_career_perks'][(int)$me['userid']]);
+    career_drop((int)$me['userid']);
     return $bye;
+}
+
+/** Their row, out of the job: the trade goes on lending half. With no player named, everybody whose firm is gone and who is out of work already. */
+function career_drop(int $userid = 0): void
+{
+    global $db;
+    // set left to right: the old trade is kept only if it taught them something
+    $db->run("UPDATE `v4_career` SET `left_trade` = IF(`perk` > 0, `trade`, `left_trade`), `left_perk` = IF(`perk` > 0, `perk`, `left_perk`), `job` = 0, `post` = 0, `trade` = '', `perk` = 0, `standing` = 0, `here` = 0, `shift` = '', `way` = '' WHERE "
+        . ($userid > 0 ? '`userid` = ?' : '`job` <> 0 AND `userid` IN (SELECT `userid` FROM `users` WHERE `job` = 0)'), $userid > 0 ? [$userid] : []);
+    if ($userid > 0) {
+        unset($GLOBALS['mcc_career_perks'][$userid]);
+    } else {
+        $GLOBALS['mcc_career_perks'] = [];
+    }
 }
 
 /** Which rung a firm would take somebody on at: the first, or for somebody it knows, the one below the best they reached, if they are still up to it. */

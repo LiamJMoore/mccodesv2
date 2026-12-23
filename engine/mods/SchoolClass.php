@@ -116,6 +116,14 @@ function school_papers(int $userid): array
     return array_map(fn (array $r): array => array_map('intval', $r), array_column($db->all('SELECT * FROM `v4_school_papers` WHERE `userid` = ?', [$userid]), null, 'course'));
 }
 
+/** Count their grades again from their papers, when papers have gone or come back all at once (engine/mods/Family.php). Inside a transaction. */
+function school_count(int $userid): void
+{
+    global $db;
+    $db->run('UPDATE `v4_scholars` AS `s` LEFT JOIN (SELECT `userid`, SUM(`grade` = 3) AS `a`, SUM(`grade` = 2) AS `b`, SUM(`grade` = 1) AS `c` FROM `v4_school_papers` WHERE `userid` = ? GROUP BY `userid`) AS `p` ON `p`.`userid` = `s`.`userid`
+        SET `s`.`firsts` = COALESCE(`p`.`a`, 0), `s`.`merits` = COALESCE(`p`.`b`, 0), `s`.`passes` = COALESCE(`p`.`c`, 0) WHERE `s`.`userid` = ?', [$userid, $userid]);
+}
+
 /** One course's paper, and the course, for a player who is on it or has finished it. Null if neither. Inside school_act(). */
 function school_paper(array $u, int $course): ?array
 {

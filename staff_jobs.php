@@ -47,7 +47,9 @@ if (in_array($action, ['newjobrank', 'jobrankedit', 'jobrankdele'], true))
                 return 'This is the first rank of its job, where everybody starts. Edit the job and choose another first rank, then delete this one.';
             }
             $db->run('UPDATE `users` AS u INNER JOIN `jobs` AS j ON j.`jID` = u.`job` SET u.`jobrank` = j.`jFIRST` WHERE u.`jobrank` = ?', [$r['jrID']]);
+            $db->run('UPDATE `v4_career` AS c INNER JOIN `users` AS u ON u.`userid` = c.`userid` AND u.`job` = c.`job` SET c.`post` = u.`jobrank`, c.`perk` = 0, c.`here` = 0 WHERE c.`post` = ? AND u.`jobrank` <> c.`post`', [$r['jrID']]);     // what the lower rung lends is worked out on their next look
             $db->run('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `jobrank` = ?', [$r['jrID']]);
+            career_drop();
             return null;
         },
     ]);
@@ -88,7 +90,10 @@ staff_records('staff_jobs.php', $action, [
     'below' => fn ($r) => "<p><a href='staff_jobs.php?action=jobrankedit'>All ranks</a></p>",
     'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE `job` = ?', [$r['jID']]), 'player') . ' lose their job, and its ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `jobranks` WHERE `jrJOB` = ?', [$r['jID']]), 'rank') . ' go with it.',
     'deleting' => function (array $r) use ($db): ?string {
-        $db->run('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `job` = ?', [$r['jID']]);
+        foreach ($db->all('SELECT `userid` FROM `users` WHERE `job` = ? ORDER BY `userid` FOR UPDATE', [$r['jID']]) as $u)
+        {
+            job_quit((int) $u['userid']);
+        }
         $db->run('DELETE FROM `jobranks` WHERE `jrJOB` = ?', [$r['jID']]);
         return null;
     },

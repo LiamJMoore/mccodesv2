@@ -137,6 +137,30 @@ def pages(srv, s):
     s.form("/job.php", {"do": "quit"})
     check("Clear your desk" in page and num("SELECT job FROM users WHERE userid = 2") == 0, "and can be left when it is gone, in the middle of a shift")
 
+    # staff delete a firm, or a rung of one, with somebody at the top of it
+    kept = lambda: sql("SELECT u.job, c.job, c.trade, c.perk, c.left_trade, c.left_perk FROM users u JOIN v4_career c USING (userid) WHERE u.userid = 2")[0]
+    for what in ("rung", "firm", "lost"):
+        sql(f"INSERT INTO jobs (jNAME, jFIRST, jDESC, jOWNER, jTRADE) VALUES ('Deep Pit', 0, 'x', 'Kay', 'pit')")
+        pit = one("SELECT MAX(jID) FROM jobs")
+        for i in (1, 2, 3):
+            sql(f"INSERT INTO jobranks (jrNAME, jrJOB, jrPAY, jrIQG, jrLABOURG, jrSTRG, jrIQN, jrLABOURN, jrSTRN) VALUES ('Rung {i}', {pit}, {i * 10}, 0, 0, 0, 0, 0, 0)")
+        top = one("SELECT MAX(jrID) FROM jobranks")
+        sql(f"UPDATE jobs SET jFIRST = {int(top) - 2} WHERE jID = {pit}")
+        sql(f"UPDATE users SET job = {pit}, jobrank = {top} WHERE userid = 2")
+        sql("UPDATE v4_career SET left_trade = '', left_perk = 0 WHERE userid = 2")
+        s.get("/job.php")
+        check([str(x) for x in kept()[2:4]] == ["pit", "2"], f"at the top of a pit ({what})", kept())
+        if what == "lost":
+            sql(f"DELETE FROM jobs WHERE jID = {pit}")
+        path = f"/staff_jobs.php?action=jobdele&ID={pit}" if what == "firm" else f"/staff_jobs.php?action=jobrankdele&ID={top}"
+        admin.form(path, {"sure": "1"}, path)
+        row = [str(x) for x in kept()]
+        check(row == ([pit, pit, "pit", "0", "", "0"] if what == "rung" else ["0", "0", "", "0", "pit", "2"]), {"rung": "a rung is deleted: they are at the bottom, and it lends what the bottom does",
+              "firm": "a firm is deleted: whoever worked there keeps half, as anybody who left", "lost": "and so does the holder of a rung whose firm was gone already"}[what], row)
+        s.form("/job.php", {"do": "quit"})
+        sql(f"DELETE FROM jobs WHERE jID = {pit}")
+        sql(f"DELETE FROM jobranks WHERE jrJOB = {pit}")
+
 
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 18375))) as srv:
