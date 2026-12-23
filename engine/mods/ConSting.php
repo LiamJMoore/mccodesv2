@@ -27,7 +27,7 @@ const MCC_CON_PREPS = [
 ];
 const MCC_CON_REHEARSED = 14;                        // points on a part, for a rehearsal
 const MCC_CON_ASK = 66;                              // pull it takes for them to hand it over when asked
-const MCC_CON_LATE = 6 * 3600;                       // they will not stand about for longer than this in the middle of it
+const MCC_CON_LATE = 6 * 3600;                       // they will not stand about for longer than this in the middle of it. Once they have handed it over it is handed over
 const MCC_CON_HEAT = ['never' => 4, 'clean' => 6, 'proud' => 9, 'sent' => 14, 'blown' => 12, 'early' => 3];
 const MCC_CON_WATCH = 14;                            // more, if they tell the police things and you did not know
 const MCC_CON_SENT = ['pay' => 40, 'hurt' => 60];    // percent of what was taken: given back, or taken back
@@ -311,7 +311,7 @@ function con_play(int $userid, int $id, int $seq, int $way): ?string
         if ($c['state'] !== 'sting' || $now === null || !isset($now['ways'][$way])) {
             return 'It is too late for that.';
         }
-        if ($d['s']['at'] < time() - MCC_CON_LATE) {
+        if ($now['k'] !== 'after' && $d['s']['at'] < time() - MCC_CON_LATE) {
             con_finish($c, $u, 'cold', 0, con_text(con_pick(con_words('cold'), $d['used']), con_mark($c['mark'], $c['hat'] === 1)));
             return null;
         }
@@ -582,8 +582,12 @@ function con_stairs(int $userid, int $id, int $seq, string $how): ?string
         }
         $m = con_mark($c['mark'], $c['hat'] === 1);
         $say = fn (string $l): string => con_text(con_pick(con_words($l), $c['data']['used']), $m);
+        $back = intdiv($c['take'] * MCC_CON_SENT['pay'], 100);
+        if ($how === 'pay' && max(0, (int)$u['money']) + max(0, (int)$db->value('SELECT `bankmoney` FROM `users` WHERE `userid` = ?', [$c['userid']], 0)) < $back) {
+            return 'You have not got that, on you or in the bank.';
+        }
         $ok = $how === 'pay' || random_int(1, 100) <= ($how === 'window' ? MCC_CON_ODDS['window'] : con_nerve($c['userid'], $c));
-        $lost = $how === 'pay' ? con_strip($c['userid'], intdiv($c['take'] * MCC_CON_SENT['pay'], 100)) : ($ok ? 0 : con_strip($c['userid'], intdiv($c['take'] * MCC_CON_SENT['hurt'], 100)));
+        $lost = $how === 'pay' ? con_strip($c['userid'], $back) : ($ok ? 0 : con_strip($c['userid'], intdiv($c['take'] * MCC_CON_SENT['hurt'], 100)));
         $hurt = $ok ? 0 : MCC_CON_HURT[$how];
         if ($hurt > 0) {
             $db->exec('UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hospreason` = ? WHERE `userid` = ?', [$hurt, 'Had callers', $c['userid']]);

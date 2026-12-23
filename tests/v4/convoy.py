@@ -386,7 +386,26 @@ def main():
         lorries, drivers = yard(901, 0)
         check(len(lorries) == 2 and "Your gang" in page(p1, "?see=yard"), "a gang has two in its yard")
         sql("INSERT INTO v4_convoy_players (userid, runs, known) VALUES (2, 3, ''), (4, 3, '')")
-        post(p1, load([(lorries[0], drivers[0], "goods"), (lorries[1], drivers[1], "goods")], yard="gang", share="gang", ask=None))
+        gangs = load([(lorries[0], drivers[0], "goods"), (lorries[1], drivers[1], "goods")], yard="gang", share="gang", ask=None)
+        post(p1, gangs)
+        r = run()
+        listed = []
+        for new in ("runs = 0", "runs = 3, quiet_until = UNIX_TIMESTAMP() + 9999"):
+            sql(f"UPDATE v4_convoy_players SET {new} WHERE userid = 4")
+            for act in ("join", "unload"):
+                post(p3, {"do": act, "r": r})
+                listed.append((num(f"SELECT COUNT(*) FROM v4_convoy_crew WHERE run = {r}"), num(f"SELECT listed FROM v4_convoy_runs WHERE id = {r}")))
+        sql("UPDATE v4_convoy_players SET runs = 3, quiet_until = 0 WHERE userid = 4")
+        check(listed == [(2, 0), (1, 1)] * 2, "somebody new, or robbed lately, keeps it off the board for as long as their money is on it, and no longer", listed)
+        sql("DELETE FROM events")
+        post(p2, {"do": "wait", "r": r, "road": "cafe", **PARTY})
+        there = num("SELECT wait FROM v4_convoy_players WHERE userid = 3")
+        post(p1, {"do": "unload", "r": r})
+        free = sql("SELECT wait, free_at > UNIX_TIMESTAMP() FROM v4_convoy_players WHERE userid = 3")[0]
+        check(there > 0 and list(free) == ["0", "0"] and one(f"SELECT state FROM v4_convoy_waits WHERE id = {there}") == "off" and num(f"SELECT COUNT(*) FROM v4_convoy_crew WHERE run = {r}") == 0, "called off, and whoever lay in wait for it is free again", (there, free))
+        check(num("SELECT brave FROM users WHERE userid = 3") == 90 and num("SELECT COUNT(*) FROM events WHERE evUSER = 3 AND evTEXT LIKE '%called off%'") == 1, "told so, once, with half of the brave back", num("SELECT brave FROM users WHERE userid = 3"))
+        sql("DELETE FROM v4_convoy_waits")
+        post(p1, gangs)
         r = run()
         check("Put money on it" in page(p3), "the gang sees it on the board")
         post(p2, {"do": "join", "r": r})

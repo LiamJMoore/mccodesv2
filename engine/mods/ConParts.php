@@ -56,12 +56,16 @@ function con_ask(int $userid, int $id, int $seq, string $role, int $who): ?strin
     });
 }
 
-/** Whatever this player has been asked to be in, and is not over: rows with the con's play and mark, and who asked. */
+/**
+ * Whatever this player has been asked to be in, and is not over: rows with the con's play and mark, and who asked. Somebody who has not
+ * been to see the mark for MCC_CON_STAY days has lost them, whether or not they ever look at the page again (con_tidy), and an afternoon
+ * is over the day after it.
+ */
 function con_asked(int $userid): array
 {
     global $db;
-    return $db->all("SELECT `p`.*, `c`.`play`, `c`.`mark`, `c`.`hat`, `c`.`persona`, `c`.`state` AS `con_state`, `c`.`data`, `u`.`username` AS `boss_name` FROM `v4_con_parts` AS `p` INNER JOIN `v4_con` AS `c` ON `c`.`id` = `p`.`con` AND `c`.`state` IN ('on', 'sting')
-        INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`boss` WHERE `p`.`userid` = ? AND `p`.`state` IN ('asked', 'in', 'done') ORDER BY `p`.`at` DESC LIMIT 10", [$userid]);
+    return $db->all("SELECT `p`.*, `c`.`play`, `c`.`mark`, `c`.`hat`, `c`.`persona`, `c`.`state` AS `con_state`, `c`.`data`, `u`.`username` AS `boss_name` FROM `v4_con_parts` AS `p` INNER JOIN `v4_con` AS `c` ON `c`.`id` = `p`.`con` AND ((`c`.`state` = 'on' AND `c`.`last_day` > ?) OR (`c`.`state` = 'sting' AND `c`.`last_day` >= ?))
+        INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`boss` WHERE `p`.`userid` = ? AND `p`.`state` IN ('asked', 'in', 'done') ORDER BY `p`.`at` DESC LIMIT 10", [date('Y-m-d', time() - MCC_CON_STAY * 86400), date('Y-m-d', time() - 86400), $userid]);
 }
 
 /** How many shares somebody has had lately. */
@@ -116,14 +120,14 @@ function con_part(int $userid, int $con, string $do, int $way = -1, string $look
         $tell = function (string $text) use ($boss, $userid, $u, $con): void {
             event_add($boss, "<a href='viewuser.php?u={$userid}'>" . e((string)$u['username']) . "</a> {$text} <a href='con.php?m={$con}'>See</a>");
         };
-        if ($do === 'no' && $have['state'] === 'asked') {
+        if ($do === 'no' && in_array($have['state'], ['asked', 'in'], true)) {
             $db->exec("UPDATE `v4_con_parts` SET `state` = 'no' WHERE `con` = ? AND `role` = ?", [$con, $p['role']]);
             $tell('would rather not be in it.');
             return true;
         }
         if ($do === 'yes' && $have['state'] === 'asked') {
             foreach (con_asked($userid) as $a) {
-                if ($a['state'] !== 'asked') {
+                if ($a['state'] !== 'asked' && (int)$a['at'] > time() - MCC_CON_STAY * 86400) {          // nobody is held to one for ever
                     $why = 'You are in something else already. One face at a time.';
                     return false;
                 }

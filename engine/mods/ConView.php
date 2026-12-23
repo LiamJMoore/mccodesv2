@@ -331,5 +331,6 @@ function con_view_part(array $p): string
     foreach (['g' => 'what they want', 'f' => 'what they are afraid of', 't' => 'who they came with', 'h' => 'what does not add up'] as $k => $w) {
         $look .= "<label><input type='radio' name='look' value='{$k}'" . ($k === 'g' ? ' checked' : '') . "><span>{$w}</span></label>";
     }
-    return $o . con_form("<fieldset><legend>Keep an eye, for {$boss}, on</legend><div class='con-look'>{$look}</div></fieldset><h4 tabindex='-1' data-now>You have one line. Which is it?</h4><div class='con-ways'>{$ways}</div>", ['do' => 'part', 'say' => 'play'] + $hid);
+    return $o . con_form("<fieldset><legend>Keep an eye, for {$boss}, on</legend><div class='con-look'>{$look}</div></fieldset><h4 tabindex='-1' data-now>You have one line. Which is it?</h4><div class='con-ways'>{$ways}</div>", ['do' => 'part', 'say' => 'play'] + $hid)
+        . con_form('<button class="plain">I would rather not</button>', ['do' => 'part', 'say' => 'no'] + $hid, 'con-drop');
 }
