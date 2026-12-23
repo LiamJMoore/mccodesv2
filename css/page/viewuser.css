@@ -132,3 +132,8 @@
 .pf-long{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}.pf-long span{flex:1 1 240px;max-width:76ch}
 .sc-words .pf-fair{display:flex;gap:9px;align-items:flex-start;margin:12px 0 0;max-width:62ch;font-size:15px;line-height:1.4}.pf-fair .ic{flex:none;margin-top:2px;color:var(--acc)}
 .pf-block{margin:0}.pf-do .btn,.pf-do button{min-height:44px}.pf-shut{display:flex;gap:10px;align-items:flex-start;margin:14px 0 16px;padding:12px 14px;border:1px solid #7A3431;border-radius:var(--r2);background:#2B1615}.pf-shut .ic{flex:none;margin-top:2px;color:#F9A7A1}
+/* the car somebody shows people (engine/mods/Showroom.php): the whole width, under a street lamp */
+.sc-wall li.large{grid-column:1/-1}.sc-wall .large .sc-art{height:auto}
+.sc-kerb{position:relative;display:block!important;width:100%;padding:34px 20px 20px;box-sizing:border-box;text-align:center;background:radial-gradient(60% 90% at 50% 0,#4A4433,transparent),linear-gradient(#171B26 66%,#2A2B31 66%)}
+.sc-kerb svg{display:block;width:min(100%,560px);height:auto;margin:0 auto}
+.sr-plate{display:inline-block;margin-top:10px;padding:.06em .42em 0;border-radius:4px;border:2px solid #17181B;background:#F1EFE6;color:#17181B;font:900 24px/1.25 var(--disp);letter-spacing:.08em}

@@ -417,6 +417,9 @@ function motors_sell(int $userid, int $id, int $quoted): array|string
         if (is_string($car)) {
             return $car;
         }
+        if (($why = showroom_ties($id)) !== null) {            // not paid for, or stolen to order: engine/mods/Showroom.php
+            return $why;
+        }
         $price = motors_price($car);
         if ($price < $quoted) {
             return 'The fence has changed his mind. It is ' . money_formatter($price) . ' now.';
@@ -437,6 +440,9 @@ function motors_strip(int $userid, int $id): array|string
         $car = motors_car($userid, $id);
         if (is_string($car)) {
             return $car;
+        }
+        if (($why = showroom_ties($id, 'parts')) !== null) {
+            return $why;
         }
         $parts = motors_strip_parts($car);
         $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);

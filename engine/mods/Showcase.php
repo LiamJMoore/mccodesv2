@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 /** Every kind of card: its icon, and what it is called where a player chooses what to show. */
 const MCC_SHOWCASE = [
+    'ride' => ['car', 'The car you show people'],
     'founder' => ['star', 'Your stone in the founders&rsquo; wall'],
     'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'known' => ['star', 'What you are known for'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
@@ -57,7 +58,7 @@ function showcase_facts(int $userid): array
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
             `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
             (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`,
-            `sch`.`degree` AS `sch_degree`, `sch`.`firsts` AS `sch_firsts`, `sch`.`merits` AS `sch_merits`, `sch`.`passes` AS `sch_passes`, `sch`.`caught` AS `sch_caught`
+            `sch`.`degree` AS `sch_degree`, `sch`.`firsts` AS `sch_firsts`, `sch`.`merits` AS `sch_merits`, `sch`.`passes` AS `sch_passes`, `sch`.`caught` AS `sch_caught`, " . showroom_columns() . "
         FROM (SELECT ? AS `id`) AS `me` INNER JOIN `users` AS `u` ON `u`.`userid` = `me`.`id`
             LEFT JOIN `v4_showcase` AS `s` ON `s`.`userid` = `me`.`id` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `me`.`id` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `me`.`id`
             LEFT JOIN `v4_lofts` AS `l` ON `l`.`userid` = `me`.`id` LEFT JOIN `v4_motor_garage` AS `m` ON `m`.`userid` = `me`.`id` LEFT JOIN `v4_hunters` AS `h` ON `h`.`userid` = `me`.`id`
@@ -68,7 +69,7 @@ function showcase_facts(int $userid): array
             LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job` LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` AND `jr`.`jrJOB` = `j`.`jID`
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
             LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`
-            LEFT JOIN `v4_gang_made` AS `gm` ON `gm`.`gang` = `g`.`gangID` AND `gm`.`userid` = `me`.`id` AND `gm`.`state` = 'made' LEFT JOIN `users` AS `gs` ON `gs`.`userid` = `gm`.`sponsor`", [time(), $userid]) ?? [];
+            LEFT JOIN `v4_gang_made` AS `gm` ON `gm`.`gang` = `g`.`gangID` AND `gm`.`userid` = `me`.`id` AND `gm`.`state` = 'made' LEFT JOIN `users` AS `gs` ON `gs`.`userid` = `gm`.`sponsor`" . showroom_joins('`me`.`id`'), [time(), $userid]) ?? [];
 }
 
 /** One card: what it is called, a line under it, where it leads, and its picture. */
@@ -88,6 +89,9 @@ function showcase(array $r): array
     $phase = art_phase();
     $cards = $backs = [];
 
+    if (($ride = showroom_shown($x)) !== null) {
+        $cards[] = showcase_card('ride', 'Seen in', e(showroom_spec($ride['model'])['name']), $n('z_nods') > 0 ? $many($n('z_nods'), 'nod') . ' at the Sunday meet' : 'Parked where you cannot miss it', 'showroom.php?v=meet', "<div class='sc-kerb'>" . showroom_any($ride, 'car') . showroom_plate((string)$ride['plate']) . '</div>', 'large');
+    }
     if (isset(founders_worn()[$id])) {
         $stone = founders_worn()[$id];
         $cards[] = showcase_card('founder', 'Here first', "Founder, number {$stone}", 'Of ' . MCC_FOUNDERS . ', and there will be no more', 'founders.php', "<div class='sc-plain'>" . founder_stone($stone, 76) . '</div>');
@@ -145,10 +149,10 @@ function showcase(array $r): array
     }
     if ($n('m_races') > 0) {                    // somebody who races has shown the car already. One the police are still looking for stays under its sheet
         $cars = array_map(fn (string $c): array => array_combine(['model', 'paint', 'trim', 'cond'], explode('|', $c)), array_filter(explode(',', (string)$x['m_cars'])));
-        usort($cars, fn (array $a, array $b): int => MCC_MOTORS_MODELS[$b['model']][3] <=> MCC_MOTORS_MODELS[$a['model']][3]);
+        usort($cars, fn (array $a, array $b): int => showroom_spec($b['model'])['price'] <=> showroom_spec($a['model'])['price']);
         $car = $cars[0] ?? null;
-        $cards[] = showcase_card('car', 'Street racer', $car !== null ? e(MCC_MOTORS_MODELS[$car['model']][0]) : 'Between cars', $many($n('m_wins'), 'win') . ' in ' . $many($n('m_races'), 'race') . ', rated ' . number_format($n('m_rating')), '',
-            "<div class='sc-road'>" . ($car !== null ? motors_car_svg($car) : ui_icon('car', 72)) . '</div>');
+        $cards[] = showcase_card('car', 'Street racer', $car !== null ? e(showroom_spec($car['model'])['name']) : 'Between cars', $many($n('m_wins'), 'win') . ' in ' . $many($n('m_races'), 'race') . ', rated ' . number_format($n('m_rating')), '',
+            "<div class='sc-road'>" . ($car !== null ? showroom_any($car, 'car') : ui_icon('car', 72)) . '</div>');
     }
     if (isset($x['ho_name'])) {
         $cards[] = showcase_card('horse', $n('ho_yard') > 1 ? 'Best of ' . $n('ho_yard') . ' horses' : 'Owns a racehorse', e((string)$x['ho_name']), $many($n('ho_wins'), 'win') . ' in ' . $many($n('ho_runs'), 'run')

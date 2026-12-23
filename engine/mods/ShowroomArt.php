@@ -80,10 +80,10 @@ function showroom_rims(): string
     return "<svg class='sr-defs' width='0' height='0' aria-hidden='true'>{$o}</svg>";
 }
 
-/** What a finish makes of a colour: [paint, in shadow, in the light]. */
-function showroom_tones(string $coat): array
+/** What a finish makes of a colour: [paint, in shadow, in the light]. $own is a colour out of the lock-up's paint shop: [name, #colour]. */
+function showroom_tones(string $coat, ?array $own = null): array
 {
-    [, $hex, $finish] = MCC_SHOWROOM_COATS[$coat] ?? MCC_SHOWROOM_COATS['slate'];
+    [, $hex, $finish] = $own !== null ? [$own[0], $own[1], 'solid'] : (MCC_SHOWROOM_COATS[$coat] ?? MCC_SHOWROOM_COATS['slate']);
     return [$hex, motors_shade($hex, $finish === 'matt' ? -30 : -46), motors_shade($hex, ['solid' => 22, 'metal' => 42, 'matt' => 9, 'pearl' => 55][$finish])];
 }
 
@@ -100,16 +100,16 @@ function showroom_svg(array $look, string $class = 'sr-car', bool $live = false)
     [$out, $panes, $doors, [$rx, $fx, $r], [$lx, $ly], [$tx, $ty], $own] = MCC_SHOWROOM_OWN[$model] ?? MCC_SHOWROOM_SHAPES[$body] ?? MCC_SHOWROOM_SHAPES['saloon'];
     $coat = (string)($look['coat'] ?? 'slate');
     $extras = (array)($look['extras'] ?? []);
-    [$p, $pd, $pl] = showroom_tones($coat);
-    $colour = MCC_SHOWROOM_COATS[$coat][0] ?? 'Slate';
+    [$p, $pd, $pl] = showroom_tones($coat, $look['paint'] ?? null);
+    $colour = $look['paint'][0] ?? MCC_SHOWROOM_COATS[$coat][0] ?? MCC_SHOWROOM_COATS['slate'][0];
     $rim = (string)($look['rims'] ?? 'plain');
     $y = 156 - $r;                                             // the road is at 156
     $sill = $r > 32 ? 135 : 138;
     $wheel = $r * .72;
     $glass = in_array('tint', $extras, true) ? '#0A0C0F' : '#1D2A33';
     $s = "<svg class='{$class}' viewBox='0 0 520 170' role='img' aria-label='" . e("{$maker} {$name}, {$colour}") . "' style='--p:{$p};--pd:{$pd};--pl:{$pl};--g:{$glass}'>"
-        . "<defs><clipPath id='{$id}'><path d='{$out}'/></clipPath></defs><ellipse cx='262' cy='157' rx='240' ry='6' fill='#000' opacity='.55'/>"
-        . "<g class='x-glow'" . (in_array('glow', $extras, true) ? '' : ' hidden') . "><ellipse cx='262' cy='155' rx='190' ry='9' fill='#7C5CFF' opacity='.55'/><ellipse cx='262' cy='153' rx='130' ry='4' fill='#CFC2FF' opacity='.6'/></g>";
+        . "<defs><clipPath id='{$id}'><path d='{$out}'/></clipPath><clipPath id='{$id}g'><path d='" . implode('', $panes) . "'/></clipPath></defs><ellipse cx='262' cy='157' rx='240' ry='6' fill='#000' opacity='.55'/>"
+        . "<g class='x-glow'" . (in_array('glow', $extras, true) ? '' : " display='none'") . "><ellipse cx='262' cy='155' rx='190' ry='9' fill='#7C5CFF' opacity='.55'/><ellipse cx='262' cy='153' rx='130' ry='4' fill='#CFC2FF' opacity='.6'/></g>";
     // what stands behind the body: a rack, a snorkel, a spoiler, the spare
     if ($own === 'rails') {
         $s .= $body === 'suv' ? "<path d='M92 25Q96 18 104 18H240Q248 18 254 25' fill='none' stroke='#15161A' stroke-width='4'/>" : "<path d='M92 38Q96 31 104 31H236Q246 31 252 38' fill='none' stroke='#A9AEB3' stroke-width='3'/>";
@@ -125,7 +125,8 @@ function showroom_svg(array $look, string $class = 'sr-car', bool $live = false)
     if ($model === 'type4' || $model === 'roninr') {
         $s .= "<path d='M58 88V66M86 84V64' stroke='#15161A' stroke-width='5'/><path d='M36 60H104L98 69H38Z' fill='var(--pd)'/>";
     }
-    $s .= "<path class='x-box' d='M96 24V12Q98 4 112 4H214Q236 5 244 17V24Z' fill='#1B1C20'" . (in_array('box', $extras, true) ? '' : ' hidden') . '/>';
+    [$bx, $by] = ['suv' => [0, -5], 'estate' => [0, 7], 'hatch' => [26, 16]][$body] ?? [0, 0];
+    $s .= "<path class='x-box' transform='translate({$bx} {$by})' d='M96 24V12Q98 4 112 4H214Q236 5 244 17V24Z' fill='#1B1C20'" . (in_array('box', $extras, true) ? '' : " display='none'") . '/>';
     // the body: one coat, the light along its shoulder, the dark along its sill
     $s .= "<path d='{$out}' fill='var(--p)'/><g clip-path='url(#{$id})'><path d='M0 " . ($ly + 12) . 'Q260 ' . ($ly + 2) . " 520 " . ($ly + 16) . "V170H0Z' fill='var(--pd)' opacity='.62'/><path d='M0 126H520V170H0Z' fill='#0E0F12' opacity='.72'/>"
         . "<path d='M20 " . ($ly - 2) . 'Q260 ' . ($ly - 15) . ' 500 ' . ($ly + 1) . "L500 " . ($ly + 5) . 'Q260 ' . ($ly - 9) . ' 20 ' . ($ly + 3) . "Z' fill='var(--pl)' opacity='.9'/><path d='M70 0H300V40Q180 30 70 44Z' fill='var(--pl)' opacity='.35'/>";
@@ -140,14 +141,15 @@ function showroom_svg(array $look, string $class = 'sr-car', bool $live = false)
     }
     $s .= '</g>';
     foreach ($panes as $d) {
-        $s .= "<path class='x-glass' d='{$d}' fill='var(--g)'/>";
+        $s .= "<path class='x-glass' d='{$d}' fill='var(--g)'" . (in_array($model, ['sternc', 'sovereign', 'phantasm', 'adler3'], true) ? " stroke='#C9CDD1' stroke-width='1.6'" : '') . '/>';
     }
-    $s .= "<g opacity='.2' fill='#DCE8EE'>" . "<path d='" . match ($own) { 'box' => 'M250 32H268L254 60H236ZM150 32H168L154 60H136Z', 'van' => 'M304 36L322 42L306 74H292Z', default => 'M252 50L268 52L254 74H238ZM176 56L190 53L178 74H164Z' } . "'/></g>";
+    $s .= "<g opacity='.2' fill='#DCE8EE' clip-path='url(#{$id}g)'>" . "<path d='" . match ($own) { 'box' => 'M250 32H268L254 60H236ZM150 32H168L154 60H136Z', 'van' => 'M304 36L322 42L306 74H292Z', default => 'M262 40L280 40L252 94H232ZM182 40L198 40L168 94H150Z' } . "'/></g>";
     foreach ($doors as $i => $x) {
         $from = $own === 'box' || $own === 'van' ? 62 : $ly - 18;
         $s .= "<path d='M{$x} {$from}Q" . ($x + ($i === count($doors) - 1 ? 5 : 2)) . " {$ly} {$x} " . ($sill - 6) . "' fill='none' stroke='#000' stroke-opacity='.45' stroke-width='1.6'/>" . ($i > 0 || count($doors) < 2 || $own === 'long' || $own === 'round' ? "<path d='M" . ($x - 74 + ($i ? 0 : 40)) . ' ' . ($ly - 3) . "h15' stroke='var(--pl)' stroke-width='3' stroke-linecap='round'/>" : '');
     }
     // particulars
+    $s .= in_array($own, ['grille', 'pickup', 'box'], true) ? '<g>' : "<g clip-path='url(#{$id})'>";
     $s .= match ($own) {
         'intake' => $model === 'uragano' ? "<path d='M438 104L486 110L484 122L450 120Z' fill='#0C0D10'/><path d='M150 106L204 100L186 118Z' fill='#0C0D10' opacity='.75'/>" : "<path d='M150 98L212 92L190 122L160 124Z' fill='#0C0D10'/><path d='M118 78L176 70L170 76L122 84Z' fill='#0C0D10'/><path d='M428 122L484 126L480 135H440Z' fill='#0C0D10'/>",
         'arc' => "<path d='M356 92Q300 50 246 56Q186 64 190 108Q194 130 224 136' fill='none' stroke='#D5D9DC' stroke-width='4'/><path d='M440 120Q470 116 486 124L482 134H446Z' fill='#0C0D10'/>",
@@ -156,9 +158,9 @@ function showroom_svg(array $look, string $class = 'sr-car', bool $live = false)
         'van' => "<path d='M72 78H270' stroke='#000' stroke-opacity='.4' stroke-width='3'/><path d='M96 96h62M96 105h40' stroke='#E9EBEC' stroke-opacity='.75' stroke-width='4'/>",
         'box' => "<path d='M50 112H320M334 112H470' stroke='#0E0F12' stroke-width='6'/><path d='M452 64V58H462V65' fill='#D9822B'/>",
         'bow' => "<path d='M452 99Q474 102 484 110' stroke='#EAF6FF' stroke-width='3.4' stroke-linecap='round' fill='none'/>",
-        default => "<path d='M470 114L488 116L487 128L468 126Z' fill='#0C0D10'/>",
+        default => "<path d='M" . ($lx - 4) . ' ' . ($ly + 13) . "h30v13h-34Z' fill='#0C0D10'/>",
     };
-    $s .= "<path class='x-line' d='M44 " . ($sill - 12) . "H476' stroke='#E3B53A' stroke-width='2.6'" . (in_array('line', $extras, true) ? '' : ' hidden') . '/>';
+    $s .= "</g><g clip-path='url(#{$id})'><path class='x-line' d='M0 " . ($sill - 14) . "H520' stroke='#E3B53A' stroke-width='2.4'" . (in_array('line', $extras, true) ? '' : " display='none'") . '/></g>';
     // wheels in their arches
     foreach ([$rx, $fx] as $x) {
         $s .= "<circle cx='{$x}' cy='{$y}' r='" . ($r + 5) . "' fill='#08090B'/><circle cx='{$x}' cy='{$y}' r='{$r}' fill='#141518'/><circle cx='{$x}' cy='{$y}' r='" . ($r - 2) . "' fill='none' stroke='#2B2D31' stroke-width='1.6'/>"
@@ -177,13 +179,16 @@ function showroom_svg(array $look, string $class = 'sr-car', bool $live = false)
 function showroom_any(array $car, string $class = 'sr-car'): string
 {
     $look = showroom_look($car);
+    if (isset(MCC_MOTORS_MODELS[$car['model']], MCC_MODERN_CARS[$car['model']]) && ($car['trim'] ?? 'plain') !== 'plain') {
+        return motors_car_svg($car, $class . ' old');          // wrapped since, in the lock-up, which has the drawings of that
+    }
     return isset(MCC_MODERN_CARS[$car['model']]) ? showroom_svg($look, $class) : (isset(MCC_MOTORS_MODELS[$car['model']]) ? motors_car_svg($car, $class . ' old') : '');
 }
 
 /** A number plate: white in front, yellow behind. */
 function showroom_plate(string $text, bool $rear = false): string
 {
-    return $text === '' ? '' : "<b class='plate" . ($rear ? ' rear' : '') . "'>" . e($text) . '</b>';
+    return $text === '' ? '' : "<b class='sr-plate" . ($rear ? ' rear' : '') . "'>" . e($text) . '</b>';
 }
 
 /** The glass wall of the showroom at night, 1200 by 420: the ring road going past behind it, the lamps above, and the floor. $n picks whose windows are lit. */
@@ -224,9 +229,10 @@ function showroom_inside(array $look, int $road = -1): string
     $id = 'si' . (++$n);
     [, , $body, $class] = MCC_MODERN_CARS[$look['model']];
     [, , $hide, $stitch] = MCC_SHOWROOM_SEATS[$look['seats'] ?? 'cloth'] ?? MCC_SHOWROOM_SEATS['cloth'];
-    [$p] = showroom_tones((string)($look['coat'] ?? 'slate'));
+    [$p] = showroom_tones((string)($look['coat'] ?? 'slate'), $look['paint'] ?? null);
+    $extras = (array)($look['extras'] ?? []);
     $dark = motors_shade($hide, -45);
-    $s = "<svg class='sr-in' viewBox='0 0 640 330' preserveAspectRatio='xMidYMid slice' role='img' aria-label='" . ($road < 0 ? 'From the driver&rsquo;s seat, in the showroom' : 'The road through the windscreen') . "'><defs><clipPath id='{$id}'><path d='M70 164Q86 36 116 26Q320 8 524 26Q554 36 570 164Q320 140 70 164Z'/></clipPath></defs><path d='M0 0H640V330H0Z' fill='#0B0C0F'/><g clip-path='url(#{$id})'>";
+    $s = "<svg class='sr-in' viewBox='0 0 640 330' preserveAspectRatio='xMidYMid slice' role='img' aria-label='" . ($road < 0 ? 'From the driver&rsquo;s seat, in the showroom' : 'The road through the windscreen') . "' style='--p:{$p};--h:{$hide};--hd:{$dark};--s:{$stitch}'><defs><clipPath id='{$id}'><path d='M70 164Q86 36 116 26Q320 8 524 26Q554 36 570 164Q320 140 70 164Z'/></clipPath></defs><g transform='translate(640)scale(-1 1)'><path d='M0 0H640V330H0Z' fill='#0B0C0F'/><g clip-path='url(#{$id})'>";      // drawn from the left and turned over: the wheel is on the right here
     if ($road < 0) {
         $s .= "<path d='M0 0H640V120H0Z' fill='#141926'/><path d='M0 104H640V180H0Z' fill='#24262E'/><path d='M112 0V110M216 0V108M320 0V108M424 0V108M528 0V110' stroke='#07080B' stroke-width='5'/><path d='M150 28h60v6h-60ZM290 26h60v6h-60ZM430 28h60v6h-60Z' fill='#FBF3DE'/><path d='M136 60h9v12h-9ZM168 44h9v12h-9ZM244 70h9v12h-9ZM372 52h9v12h-9ZM470 66h9v12h-9ZM500 44h9v12h-9Z' fill='#F2C04A' opacity='.7'/>"
             . "<path d='M392 132V92Q392 78 404 78Q416 78 416 92V132Z' fill='#1F3A4A'/><circle cx='404' cy='66' r='10' fill='#B98563'/><path d='M396 88L412 96' stroke='#EDE6D4' stroke-width='3'/>";      // somebody waiting with a folder
@@ -251,23 +257,19 @@ function showroom_inside(array $look, int $road = -1): string
         $s .= "<path d='M" . (296 + $bend) . " 118h22v13h-22Z' fill='#090A0D'/><path d='M" . (298 + $bend) . " 122h5v4h-5ZM" . (311 + $bend) . " 122h5v4h-5Z' fill='#FF4C40'/>" . ($wet ? "<path d='M150 40l-7 22M240 60l-6 20M360 36l-7 22M430 70l-6 20M500 44l-7 22M196 96l-5 16M300 90l-5 16' stroke='#BFD6E2' stroke-width='1.6' opacity='.6'/>" : '');
     }
     $s .= "</g><path d='M70 164Q86 36 116 26Q320 8 524 26Q554 36 570 164' fill='none' stroke='#17181C' stroke-width='14'/>";
-    if (in_array('stars', (array)($look['extras'] ?? []), true)) {
-        $s .= "<path d='M0 0H640V18Q320 0 0 18Z' fill='#0B0D16'/><path d='M40 8h1M96 13h1M150 6h1M212 10h1M268 4h1M330 8h1M392 5h1M448 11h1M506 6h1M560 12h1M604 7h1M120 4h1M360 3h1M480 3h1' stroke='#EAF2FF' stroke-width='2.6' stroke-linecap='round'/>";
-    }
+    $s .= "<g class='x-stars'" . (in_array('stars', $extras, true) ? '' : " display='none'") . "><path d='M0 0H640V18Q320 0 0 18Z' fill='#0B0D16'/><path d='M40 8h1M96 13h1M150 6h1M212 10h1M268 4h1M330 8h1M392 5h1M448 11h1M506 6h1M560 12h1M604 7h1M120 4h1M360 3h1M480 3h1' stroke='#EAF2FF' stroke-width='2.6' stroke-linecap='round'/></g>";
     // a line of the bonnet, the dashboard, its stitching, and the seat at the edge of the eye
-    $s .= "<path d='M190 158Q330 132 450 158Q330 146 190 158Z' fill='{$p}'/><path d='M0 176Q120 146 320 146Q520 146 640 176V330H0Z' fill='#17181C'/><path d='M0 214Q320 186 640 214V252Q320 226 0 252Z' fill='{$hide}'/><path d='M0 219Q320 191 640 219' fill='none' stroke='{$stitch}' stroke-width='1.6' stroke-dasharray='6 4'/><path d='M0 330V262Q46 256 62 330Z' fill='{$hide}'/><path d='M640 330V256Q560 250 548 330Z' fill='{$hide}'/><path d='M572 330Q584 276 640 272' fill='none' stroke='{$stitch}' stroke-width='1.6' stroke-dasharray='6 4'/>";
-    if (($look['seats'] ?? '') === 'tartan') {
-        $s .= "<path d='M0 282L52 296M0 304L58 320M18 262L26 330M40 268L50 330M640 280L556 300M640 304L550 322M606 262L596 330M626 260L620 330' stroke='#B33A32' stroke-width='3' opacity='.8'/>";
-    }
+    $s .= "<path d='M190 158Q330 132 450 158Q330 146 190 158Z' fill='var(--p)'/><path d='M0 176Q120 146 320 146Q520 146 640 176V330H0Z' fill='#17181C'/><path d='M0 214Q320 186 640 214V252Q320 226 0 252Z' fill='var(--h)'/><path d='M0 219Q320 191 640 219' fill='none' stroke='var(--s)' stroke-width='1.6' stroke-dasharray='6 4'/><path d='M0 330V262Q46 256 62 330Z' fill='var(--h)'/><path d='M640 330V256Q560 250 548 330Z' fill='var(--h)'/><path d='M572 330Q584 276 640 272' fill='none' stroke='var(--s)' stroke-width='1.6' stroke-dasharray='6 4'/>";
+    $s .= "<path class='x-tartan'" . (($look['seats'] ?? '') === 'tartan' ? '' : " display='none'") . " d='M0 282L52 296M0 304L58 320M18 262L26 330M40 268L50 330M640 280L556 300M640 304L550 322M606 262L596 330M626 260L620 330' stroke='#B33A32' stroke-width='3' opacity='.8'/>";
     if ($body === 'electric') {                                // one enormous television
         $s .= "<path d='M300 152H484Q492 152 492 160V256Q492 264 484 264H300Q292 264 292 256V160Q292 152 300 152Z' fill='#07080B'/><path d='M300 160H484V256H300Z' fill='#10202B'/><path d='M300 226L352 206L396 222L440 188L484 198' stroke='#5AA9D6' stroke-width='5' fill='none'/><circle cx='396' cy='222' r='6' fill='#E3B53A'/><path d='M310 172h54M310 184h34' stroke='#8FA6AE' stroke-width='4'/>";
     } else {
-        $s .= "<path d='M348 156H458Q464 156 464 162V200Q464 206 458 206H348Q342 206 342 200V162Q342 156 348 156Z' fill='#07080B'/><path d='M349 162H457V200H349Z' fill='#18222B'/><path d='M356 190L384 178L410 188L450 170' stroke='#5AA9D6' stroke-width='3' fill='none'/><path d='M352 226h22M386 226h22M420 226h22' stroke='#0C0D10' stroke-width='9' stroke-linecap='round'/>" . ($class === 5 ? "<circle cx='403' cy='254' r='15' fill='#8E2320'/><circle cx='403' cy='254' r='11' fill='#C9352F'/><path d='M399 249l9 5-9 5Z' fill='#FBE3E1'/>" : '');
+        $s .= "<path d='M348 156H458Q464 156 464 162V200Q464 206 458 206H348Q342 206 342 200V162Q342 156 348 156Z' fill='#07080B'/><path d='M349 162H457V200H349Z' fill='#18222B'/><path d='M356 190L384 178L410 188L450 170' stroke='#5AA9D6' stroke-width='3' fill='none'/><path d='M352 226h22M386 226h22M420 226h22' stroke='#0C0D10' stroke-width='9' stroke-linecap='round'/>" . ($class === 5 ? "<circle cx='403' cy='254' r='15' fill='#8E2320'/><circle cx='403' cy='254' r='11' fill='#C9352F'/><path d='M403 247v8' stroke='#FBE3E1' stroke-width='3' stroke-linecap='round'/>" : '');
     }
     $sharp = $class >= 4 && $body !== 'suv' && $body !== 'limousine';
     // the dials, and the wheel in front of them
     $s .= $class <= 1 ? "<circle cx='172' cy='182' r='25' fill='#07080B'/><circle cx='224' cy='182' r='25' fill='#07080B'/><circle cx='172' cy='182' r='21' fill='none' stroke='#C6CACD' stroke-width='2' stroke-dasharray='3 4'/><circle cx='224' cy='182' r='21' fill='none' stroke='#C6CACD' stroke-width='2' stroke-dasharray='3 4'/><path d='M172 182L160 170M224 182L214 194' stroke='#EF6A62' stroke-width='3'/>"
         : "<path d='M132 160H264Q270 160 268 168L262 204H134L128 168Q126 160 132 160Z' fill='#07080B'/><circle cx='166' cy='184' r='17' fill='none' stroke='#5AA9D6' stroke-width='4' stroke-dasharray='70 40'/><circle cx='230' cy='184' r='17' fill='none' stroke='#EF6A62' stroke-width='4' stroke-dasharray='54 60'/><path d='M190 178h16M192 187h12' stroke='#EDE6D4' stroke-width='3'/>";
-    $s .= "<path d='" . ($sharp ? 'M116 252Q116 176 198 176Q280 176 280 252Q280 300 250 312H146Q116 300 116 252Z' : 'M112 262A86 86 0 1 0 284 262A86 86 0 1 0 112 262Z') . "' fill='none' stroke='#0A0B0D' stroke-width='19'/><path d='" . ($sharp ? 'M116 252Q116 176 198 176Q280 176 280 252Q280 300 250 312H146Q116 300 116 252Z' : 'M112 262A86 86 0 1 0 284 262A86 86 0 1 0 112 262Z') . "' fill='none' stroke='{$dark}' stroke-width='12'/><path d='M120 250H168V272H120ZM228 250H276V272H228ZM186 284H210V322H186Z' fill='#0A0B0D'/><path d='M160 240H236Q242 240 240 250L230 286Q228 292 222 292H174Q168 292 166 286L156 250Q154 240 160 240Z' fill='#1F2024'/><circle cx='198' cy='262' r='9' fill='#8E9296'/><path d='M130 261h22M244 261h22' stroke='#8E9296' stroke-width='3' stroke-linecap='round'/>";
-    return $s . '</svg>';
+    $s .= "<path d='" . ($sharp ? 'M116 252Q116 176 198 176Q280 176 280 252Q280 300 250 312H146Q116 300 116 252Z' : 'M112 262A86 86 0 1 0 284 262A86 86 0 1 0 112 262Z') . "' fill='none' stroke='#0A0B0D' stroke-width='19'/><path d='" . ($sharp ? 'M116 252Q116 176 198 176Q280 176 280 252Q280 300 250 312H146Q116 300 116 252Z' : 'M112 262A86 86 0 1 0 284 262A86 86 0 1 0 112 262Z') . "' fill='none' stroke='var(--hd)' stroke-width='12'/><path d='M120 250H168V272H120ZM228 250H276V272H228ZM186 284H210V322H186Z' fill='#0A0B0D'/><path d='M160 240H236Q242 240 240 250L230 286Q228 292 222 292H174Q168 292 166 286L156 250Q154 240 160 240Z' fill='#1F2024'/><circle cx='198' cy='262' r='9' fill='#8E9296'/><path d='M130 261h22M244 261h22' stroke='#8E9296' stroke-width='3' stroke-linecap='round'/>";
+    return $s . '</g></svg>';
 }

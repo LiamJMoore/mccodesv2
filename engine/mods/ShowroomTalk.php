@@ -7,11 +7,17 @@ declare(strict_types=1);
  * make of a customer comes round in nine days at the soonest, their small talk in twenty-seven.
  */
 
-/** key => name, what they do there, face, the kind of driving they like and the kind they cannot bear, and how that shows. */
+/** key => name, what they do there, face (engine/Person.php), the kind of driving they like and the kind they cannot bear, and how that shows. */
 const MCC_SHOWROOM_STAFF = [
-    'bexley' => ['Darren Bexley', 'Sales, and has the badge to prove it', 900711, 'quick', 'smooth', 'Drives with one hand and talks with the other. He likes a car to be made to work.'],
-    'priya' => ['Priya Lomax', 'Sales. Top of the board since March', 900712, 'cheeky', 'quick', 'Has sat beside a great many men proving something. She would like to be surprised.'],
-    'clive' => ['Clive Ormerod', 'Sales, since they were hearses', 900713, 'smooth', 'cheeky', 'Puts a full cup of tea on the dashboard before every test drive. He is watching the tea.'],
+    'bexley' => ['Darren Bexley', 'Sales, and has the badge to prove it', ['skin' => 'rose', 'age' => 'young', 'build' => 'broad', 'shape' => 'square', 'eyes' => 'narrow', 'iris' => 'blue', 'brow' => 'raised', 'nose' => 'straight', 'mouth' => 'smirk', 'hair' => 'quiff', 'tint' => 'honey', 'beard' => 'chinstrap', 'air' => 'tilt', 'light' => 'neon', 'wear' => ['coat' => 'suit_navy']], 'quick', 'smooth', 'Drives with one hand and talks with the other. He likes a car to be made to work.'],
+    'priya' => ['Priya Lomax', 'Sales. Top of the board since March', ['skin' => 'honey', 'age' => 'grown', 'build' => 'slim', 'shape' => 'heart', 'eyes' => 'almond', 'iris' => 'brown', 'brow' => 'arched', 'nose' => 'narrow', 'mouth' => 'smirk', 'paint' => 'liner', 'hair' => 'bob', 'tint' => 'jet', 'air' => 'tilt', 'light' => 'window', 'wear' => ['coat' => 'suit_skirt']], 'cheeky', 'quick', 'Has sat beside a great many men proving something. She would like to be surprised.'],
+    'clive' => ['Clive Ormerod', 'Sales, since they were hearses', ['skin' => 'fair', 'age' => 'old', 'build' => 'slim', 'shape' => 'long', 'eyes' => 'calm', 'iris' => 'grey', 'brow' => 'soft', 'nose' => 'hooked', 'mouth' => 'level', 'hair' => 'side', 'tint' => 'white', 'beard' => 'moustache', 'specs' => 'round', 'air' => 'level', 'light' => 'lamp', 'wear' => ['coat' => 'cardigan_green']], 'smooth', 'cheeky', 'Puts a full cup of tea on the dashboard before every test drive. He is watching the tea.'],
+];
+
+/** Norris, and Mrs Tench, who are never on the floor. */
+const MCC_SHOWROOM_FACES = [
+    'norris' => ['skin' => 'sand', 'age' => 'worn', 'build' => 'heavy', 'shape' => 'round', 'eyes' => 'tired', 'iris' => 'brown', 'brow' => 'heavy', 'nose' => 'broken', 'mouth' => 'level', 'hair' => 'receding', 'tint' => 'dark', 'beard' => 'stubble', 'air' => 'low', 'light' => 'smoke', 'wear' => ['coat' => 'work_blue', 'hat' => '']],
+    'tench' => ['skin' => 'porcelain', 'age' => 'old', 'build' => 'even', 'shape' => 'round', 'eyes' => 'calm', 'iris' => 'blue', 'brow' => 'soft', 'nose' => 'button', 'mouth' => 'smile', 'paint' => 'rose', 'hair' => 'rolls', 'tint' => 'steel', 'specs' => 'half', 'air' => 'tilt', 'light' => 'paper', 'wear' => ['coat' => 'blouse_white']],
 ];
 
 /** What each makes of a customer: by their level, by their clothes (look_air()), and by what they came in. {car} is the car, {name} the player. */
@@ -124,11 +130,11 @@ const MCC_SHOWROOM_NORRIS = [
 
 /** The accounts office, which is one woman and a spider plant. By how it went. */
 const MCC_SHOWROOM_ACCOUNTS = [
-    'took' => ['Thank you for this week\'s payment on the {car}, {sum}. {left} to go. The spider plant has had a baby. Y. Tench, Accounts', 'We have had {sum} from you for the {car}, on the day, which is more than I can say for the Mayor. {left} to go. Y. Tench, Accounts', '{sum} safely in for the {car}. {left} to go. You are one of my good ones, and I have a drawer for the others. Y. Tench, Accounts'],
-    'paid' => ['That was the last one. The {car} is yours, every nut of it. I have put the papers in a nice envelope. It has been a pleasure. Y. Tench, Accounts'],
-    'miss1' => ['I called for this week\'s {sum} on the {car} and it was not there. I expect it slipped your mind. I shall look again in three days, and nothing is added. Y. Tench, Accounts'],
-    'miss2' => ['It is me again, about the {car}. Still no {sum}, and I do worry. In three days I have to send the lads for it, and they do not wipe their feet. Do have a look down the sofa. Y. Tench, Accounts'],
-    'back' => ['The lads have been for the {car}. They say you kept it lovely. It is sold, the books are square and you do not owe us a penny.{back} I am sorry, dear. Come and see us in a month. Y. Tench, Accounts'],
+    'took' => ['Thank you for this week\'s payment on the {car}, {sum}. {left} to go. The spider plant has had a baby. Mrs Tench, Accounts', 'We have had {sum} from you for the {car}, on the day, which is more than I can say for the Mayor. {left} to go. Mrs Tench, Accounts', '{sum} safely in for the {car}. {left} to go. You are one of my good ones, and I have a drawer for the others. Mrs Tench, Accounts'],
+    'paid' => ['That was the last one. The {car} is yours, every nut of it. I have put the papers in a nice envelope. It has been a pleasure. Mrs Tench, Accounts'],
+    'miss1' => ['I called for this week\'s {sum} on the {car} and it was not there. I expect it slipped your mind. I shall look again in three days, and nothing is added. Mrs Tench, Accounts'],
+    'miss2' => ['It is me again, about the {car}. Still no {sum}, and I do worry. In three days I have to send the lads for it, and they do not wipe their feet. Do have a look down the sofa. Mrs Tench, Accounts'],
+    'back' => ['The lads have been for the {car}. They say you kept it lovely. It is sold, the books are square and you do not owe us a penny.{back} I am sorry, dear. Come and see us in a month. Mrs Tench, Accounts'],
 ];
 
 /** Which day it is, for everything that goes round by the date. */
