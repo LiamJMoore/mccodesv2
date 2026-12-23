@@ -267,22 +267,28 @@ function season_badge_svg(string $season, int $size = 76, bool $won = true): str
         : "<circle cx='40' cy='37' r='33' fill='none' stroke='#4B5358' stroke-width='2' stroke-dasharray='5 5'/><path d='M5 52h70l-5 8 5 8H5l5-8z' fill='#1A2023' stroke='#4B5358' stroke-width='1.5'/><text x='40' y='65' text-anchor='middle' style='font:900 15px var(--disp)' fill='#8C979D'>{$when}</text>") . '</svg>';
 }
 
-/** One line for a profile: the lines somebody has ridden to the end, and the weeks they have won (Ladders.php). '' if there are neither. One query. */
-function season_profile(int $userid): string
+/** Two columns for the query a profile is read with: `rode` is "how many:the latest months" and `won` is "weeks:over the whole town:the last one". $id is SQL, not something a player sent. */
+function season_profile_sql(string $id): string
 {
-    global $db;
-    $r = $db->row('SELECT (SELECT GROUP_CONCAT(`season` ORDER BY `season` DESC) FROM `v3_season` WHERE `userid` = ? AND `done` > 0) AS `lines`, COUNT(*) AS `weeks`, COALESCE(SUM(`top`), 0) AS `tops`, MAX(`week`) AS `last` FROM `v4_ladder_wins` WHERE `userid` = ?', [$userid, $userid]);
-    $lines = array_values(array_filter(explode(',', (string)$r['lines']), fn (string $s): bool => strlen($s) === 7));
-    [$n, $weeks, $tops] = [count($lines), (int)$r['weeks'], (int)$r['tops']];
+    return "(SELECT CONCAT(COUNT(*), ':', COALESCE(LEFT(GROUP_CONCAT(`season` ORDER BY `season` DESC), 31), '')) FROM `v3_season` WHERE `userid` = {$id} AND `done` > 0) AS `rode`,
+        (SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(`top`), 0), ':', COALESCE(MAX(`week`), '')) FROM `v4_ladder_wins` WHERE `userid` = {$id}) AS `won`";
+}
+
+/** One line for a profile: the lines somebody has ridden to the end, and the weeks they have won (Ladders.php). '' if there are neither. $r has the columns of season_profile_sql(). */
+function season_profile(array $r): string
+{
+    [$n, $lines] = explode(':', $r['rode'] ?? '0:');
+    [$weeks, $tops, $last] = explode(':', $r['won'] ?? '0:0:');
+    [$n, $weeks, $tops, $lines] = [(int)$n, (int)$weeks, (int)$tops, explode(',', $lines)];
     $say = [];
     if ($n > 0) {
         $say[] = "Rode <a href='season.php'>the season line</a> to its last stop " . ($n === 1 ? 'in ' . season_month($lines[0]) : ($n === 2 ? 'twice' : number_format($n) . ' times') . ', lately in ' . season_month($lines[0])) . '.';
     }
     if ($weeks > 0) {
         $say[] = "Won <a href='ladders.php'>the week</a> " . ($weeks < 3 ? ['', 'once', 'twice'][$weeks] : number_format($weeks) . ' times') . ($tops > 0 ? ', ' . ($tops === $weeks ? ($tops === 1 ? 'over the whole town' : 'always over the whole town') : ($tops === 1 ? 'once' : ($tops === 2 ? 'twice' : number_format($tops) . ' times')) . ' over the whole town') : '')
-            . ', ' . ($weeks === 1 ? 'in' : 'last in') . ' the week of ' . date('j F Y', (int)strtotime((string)$r['last'])) . '.';
+            . ', ' . ($weeks === 1 ? 'in' : 'last in') . ' the week of ' . date('j F Y', (int)strtotime($last)) . '.';
     }
-    return $say === [] ? '' : "<p class='pf-long'>" . implode('', array_map(fn (string $s): string => season_badge_svg($s, 38), array_slice($lines, 0, 4))) . '<span>' . implode(' ', $say) . '</span></p>';
+    return $say === [] ? '' : "<p class='pf-long'>" . implode('', array_map(fn (string $s): string => season_badge_svg($s, 38), $n > 0 ? $lines : [])) . '<span>' . implode(' ', $say) . '</span></p>';
 }
 
 progress_listen('season_progress');

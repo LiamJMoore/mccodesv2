@@ -197,10 +197,26 @@ def newer_work():
         sql(f"DELETE FROM {t} WHERE userid = 2")
     r = php("foreach (" + json.dumps(kinds) + " as $k) { progress_add(2, $k); } return [season_status(2)['xp'], array_sum(array_intersect_key(MCC_SEASON_POINTS, array_flip(" + json.dumps(kinds) + "))), (int)$db->value('SELECT `points` FROM `v4_week_ladder` WHERE `userid` = 2 AND `week` = ?', [turf_week()]), array_sum(array_intersect_key(MCC_LADDER_POINTS, array_flip(" + json.dumps(kinds) + ")))];")
     check(r[0] == r[1] and r[2] == r[3], "and the points arrive", r)
-    # the places that count them, by their real functions: a lesson and a meeting are in school.py and con.py, so here only that the call is there
+    # the places that count them, by their real functions: so here only that the call is there; three of them are played below
     for f, what in (("Convoy.php", "'roads'"), ("Con.php", "'sittings'"), ("SchoolClass.php", "'lessons'"), ("Insider.php", "'insides'"), ("InsiderJob.php", "'inside_jobs'")):
         src = open(os.path.join(ROOT, "engine", "mods", f), encoding="latin-1").read()
         check(re.search(r"progress_add\(\$\w+, " + what, src) is not None, f"{f} counts {what}")
+
+    # three of them played, by five requests at one moment: each happened once, and counts once
+    for t in ("v4_con", "v4_con_known", "v4_scholars", "v4_school_papers", "v4_insider_know", "v3_progress"):
+        sql(f"DELETE FROM {t} WHERE userid = 2") if one(f"SHOW TABLES LIKE '{t}'") else None
+    sql("INSERT INTO courses (crNAME, crDESC, crCOST, crDAYS, crIQ) VALUES ('Anatomy', 'x', 100, 9, 5)")
+    sql("UPDATE users SET level = 20, energy = maxenergy, money = 500000, course = (SELECT MAX(crID) FROM courses), cdays = 8 WHERE userid = 2")
+    course = one("SELECT course FROM users WHERE userid = 2")
+    sql("INSERT INTO v4_insider_know (userid, what, got, until) VALUES (2, 'docks.0.0', UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 300000)")
+    piece = one("SELECT MAX(id) FROM v4_insider_know WHERE userid = 2")
+    mark = php("return array_values(array_filter(con_lobby(con_known(2), []), fn ($x) => $x['why'] === ''))[0]['mark'];")
+    crowd(f"return con_begin(2, '{mark}', array_key_first(con_personas()));", 5)
+    crowd(f"return is_array(school_attend(2, 0, {course}, 0));", 5)
+    crowd(f"return is_array(insider_use(2, {piece}, 'sell', 'bell'));", 5)
+    r = sql("SELECT stat, amount FROM v3_progress WHERE userid = 2 AND stat IN ('sittings', 'lessons', 'insides') ORDER BY stat")
+    check(r == [["insides", "1"], ["lessons", "1"], ["sittings", "1"]], "a meeting, a lesson and something from work count once each, however many times they are pressed", r)
+    sql("UPDATE users SET level = 10, course = 0, cdays = 0 WHERE userid = 2")
 
     # asked for only of those who have begun, and can finish today. The parts that depend on the hour are asked where the hour does not matter
     keys = ["prowl", "hunts", "night", "road", "spring", "marks", "lesson", "inside"]
@@ -253,6 +269,8 @@ def weeks(srv):
     sql("INSERT INTO v3_season (userid, season, xp, premium, done) VALUES (2, '2030-08', 12600, 0, 1) ON DUPLICATE KEY UPDATE done = 1")
     check("to its last stop in August 2030" in text(login(srv.base, "player2").get("/viewuser.php?u=2")[2]), "beside the last stops")
     check("pf-long" not in login(srv.base, "player2").get("/viewuser.php?u=1")[2], "and nothing on one that has neither")
+    r = php("$q = fn () => $GLOBALS['db']->row('SELECT ' . season_profile_sql('2')); $a = $db->num_queries; $r = $q(); season_profile($r); return [$db->num_queries - $a, substr_count(season_profile(['rode' => '240:2030-08,2030-07,2030-06,2030-05', 'won' => '0:0:']), \"class='badge'\"), str_contains(season_profile(['rode' => '240:2030-08', 'won' => '0:0:']), '240 times')];")
+    check(r == [1, 4, True], "it is read with the profile's own row, and twenty years of months still count right", r)
 
     r = php("$n = time(); chronicle_gather($n); chronicle_gather($n); return $db->all(\"SELECT `kind`, `who`, `data` FROM `v4_chronicle` WHERE `kind` IN ('week', 'weekagain') ORDER BY `at`\");")
     check([(x["kind"], int(x["who"])) for x in r if int(x["who"]) in (2, 4)] == [("week", 4), ("week", 2)], "the city's book has the best of each week, once", r)

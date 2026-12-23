@@ -118,4 +118,4 @@
 .pf-slip{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin:0 0 18px;padding:8px 16px;border-radius:2px;background:#EDE5D0;color:#5F553D}
 .page .pf-slip p{flex:1 1 100%;max-width:none;margin:6px 0 0}.pf-slip .my-note{margin:0;font-size:17px;color:#1F1A10}.page .pf-slip a{display:flex;align-items:center;min-height:44px;color:#1F1A10;font-weight:600;text-decoration:underline;text-underline-offset:3px}.page .pf-slip small{margin-left:auto;color:inherit}
 .pf-slip.none{padding:0;background:none;color:var(--mute)}.page .pf-slip.none a{color:var(--mute);font-weight:500}
-.pf-long{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:18px 0}.pf-long span{flex:1 1 240px;margin-left:8px;max-width:76ch}
+.pf-long{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}.pf-long span{flex:1 1 240px;max-width:76ch}
