@@ -211,7 +211,8 @@ if ($view === 'street') {
             echo '<h4>' . ($gone === 1 ? 'An empty space' : e($name)) . '</h4><p>' . ($gone === 1 ? 'There was a ' . e($name) . ' here. You know where it went.' : 'You have tried this one. Walk on.') . '</p></li>';
             continue;
         }
-        echo '<h4>' . e($name) . '</h4><p class="sub">' . motors_cond_word($p['cond']) . '. Books at ' . money_formatter($book) . ".</p><p class='tell'>" . e($p['line']) . '</p>';
+        echo '<h4>' . e($name) . '</h4><p class="sub">' . motors_cond_word($p['cond']) . '. Books at ' . money_formatter($book) . ".</p><p class='tell'>" . e($p['line']) . '</p>'
+            . (school_knows($userid, 'engines') ? "<p class='sub'>You listen to it cool. Condition {$p['cond']} of 100: " . money_formatter(motors_price($p + ['hot_until' => PHP_INT_MAX])) . ' to the fence tonight, or ' . motors_strip_parts($p + array_fill_keys(array_keys(MCC_MOTORS_FITTINGS), 'stock')) . ' parts.</p>' : '');
         $off = $full || $left === 0;
         echo "<div class='two'>";
         foreach (['quiet' => 'Go quietly', 'quick' => 'Be quick'] as $how => $words) {

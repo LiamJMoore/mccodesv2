@@ -497,7 +497,7 @@ function fight_leave_it(array $f, array $me, ?array $them): array
 {
     global $db;
     $f = fight_close($f, 'walked');
-    $f['exp'] = fight_take_exp($me, fight_walk_cost((int)$me['level']));
+    $f['exp'] = school_degree((int)$f['attacker']) === 'arms' && perk_use((int)$f['attacker'], 'school_walk', 1) ? 0 : fight_take_exp($me, fight_walk_cost((int)$me['level']));     // a Master at Arms walks away once a day for nothing
     if ($them !== null) {
         event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> picked a fight with you and walked away from it.');
         $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0,

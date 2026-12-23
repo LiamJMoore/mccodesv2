@@ -24,6 +24,18 @@ if ($ir['hospital'] > 0)
         echo play_form('hospital.php', 'island_doctor', '<button>Send for your doctor</button> <small>Half of what is left, once a day.</small>', ['doctor' => 1]);
     }
 }
+if ($ir['hospital'] > 0 && school_mends($userid) > 0)
+{
+    // somebody who has done anatomy at the school (engine/mods/School.php)
+    if (isset($_POST['mend'])) {
+        $r = verify_csrf_code('school_mend', in_str('verf', 64, '', $_POST)) ? school_mend($userid) : null;
+        echo $r === null ? play_expired() : (is_string($r) ? play_outcome('info', 'Not now', e($r)) : play_outcome('win', 'You have set yourself right', "{$r} " . ($r === 1 ? 'minute' : 'minutes') . ' sooner than the ward said. The nurse says that you hold a needle like a lecturer.'));
+        player_refresh();
+    }
+    if ($ir['hospital'] > 3 && perk_used_today($userid, 'school_mend') < school_mends($userid)) {
+        echo play_form('hospital.php', 'school_mend', "<button class='ghost'>Set yourself right</button><small style='display:block;margin-top:8px'>You have done anatomy. A quarter of what is left, " . MCC_SCHOOL_MEND_MOST . ' minutes at most, ' . (school_mends($userid) === 2 ? 'twice' : 'once') . ' a day.</small>', ['mend' => 1]);
+    }
+}
 if ($ir['hospital'] > 0)
 {
     echo "<p class='mine'>You are in here for {$ir['hospital']} more minutes. Something from your <a href='inventory.php'>bag</a> may shorten it.</p>";
