@@ -244,6 +244,7 @@ function hq_finish(int $gang): ?array
     $GLOBALS['mcc_hq_cache'] = [];
     $name = MCC_HQ_ROOMS[$w['room']][0];
     gang_log($gang, "The {$name} is finished: level {$w['level']}. " . ucfirst(hq_gives($w['room'], (int)$w['level'])) . '.');
+    house_note($gang, 'room', 0, '', (int)$w['level'], lcfirst($name));
     return [$name, (int)$w['level']];
 }
 
@@ -369,6 +370,7 @@ function gang_week_turn(array $g): bool
             $db->exec('UPDATE `v4_gang` SET `xp` = `xp` + ? WHERE `gang` = ?', [gang_week_points($gang, $was), $gang]);
         }
         $db->exec('UPDATE `v4_gang` SET `week` = ? WHERE `gang` = ?', [$now, $gang]);
+        house_roll($gang);                                   // the black book keeps what the week's board forgets (GangHouse.php)
         return true;
     });
 }

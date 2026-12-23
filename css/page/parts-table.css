@@ -1,0 +1,85 @@
+/* The house on a gang's page (engine/mods/GangHouseView.php): the back room and what is on its table, the slate, orders, being made, the black book, the wall. */
+.yh-nav{flex-wrap:nowrap;overflow-x:auto;gap:22px;margin:-6px 0 14px;scrollbar-width:none}
+.yh-nav a{white-space:nowrap;padding:13px 0}
+.yh-two{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px;margin:0 0 20px}
+.yh-says{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:start}
+.yh-face{display:block;border-radius:var(--r2)}
+.yh-says b{font-size:17px}.yh-says small{color:var(--mute);margin-left:8px;font-size:14px}
+.yh-says p{margin:4px 0 0;font-size:16.5px;line-height:1.5}.yh-says form{margin-top:10px}
+.yh-says .yh-more a{display:inline-block;padding:10px 0}
+
+.yh-strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:20px 32px;margin:0 0 28px;padding:0 0 24px;border-bottom:1px solid var(--line)}
+.yh-list{grid-column:1/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+.yh-list a{display:flex;gap:12px;align-items:center;min-height:48px;padding:10px 14px;border-radius:var(--r2);background:var(--card2);color:var(--mute)!important}
+.yh-list a b{color:var(--ink)}.yh-list a.hot{background:var(--acc-dim);color:var(--ink)!important}.yh-list svg{flex:none;color:var(--acc)}
+
+.yh-slate{padding:14px 18px 12px;background:#20262A;border:6px solid #5A3D24;border-radius:4px;color:#EFE9DA}
+.yh-slate p{margin:6px 0 0;font-size:17px;line-height:1.4}.yh-slate p.done{text-decoration:line-through;opacity:.6}
+.yh-chalk{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.yh-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.yh-slate .yh-foot{font-size:14.5px;color:#B9C0BE}
+.yh-slates{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px 28px;align-items:center;margin:0 0 26px}
+
+.yh-matter{margin:0 0 22px}
+.yh-scene{display:block;width:100%;height:auto;aspect-ratio:720/320;border-radius:var(--r);background:#1B1714}
+.yh-matter h3{font:900 34px/1.05 var(--disp);margin:18px 0 8px}
+.yh-story{max-width:66ch}.yh-story p{font-size:18px;line-height:1.6;margin:0 0 12px}
+.yh-matter .yh-two{padding-top:16px;border-top:1px solid var(--line)}
+.yh-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:0 0 26px}
+.yh-way{padding:16px;border-radius:var(--r);background:var(--card2);display:flex;flex-direction:column;gap:8px}
+.yh-way h4{margin:0!important;font-size:21px}.yh-way.on{outline:2px solid var(--acc)}
+.yh-cost{margin:0;color:var(--mute);font-size:15px}
+button.yh-say{display:block;width:100%;min-height:48px;padding:11px 14px;text-align:left;font:500 16px/1.4 var(--body);background:var(--bg2);color:var(--ink)!important;border:1px solid var(--line2);border-radius:var(--r2);white-space:normal}
+button.yh-say:hover,button.yh-say:focus-visible{border-color:var(--acc);background:#232328}
+button.yh-say.on{background:var(--acc);color:var(--on-gold)!important;border-color:var(--acc)}
+.yh-talk,.yh-folk,.yh-log,.yh-years,.yh-orders,.yh-wall,.yh-three{list-style:none;margin:0 0 24px;padding:0}
+.yh-talk li,.yh-folk li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.yh-talk li{grid-template-columns:40px minmax(0,1fr);align-items:start}.yh-folk .tall{align-items:start}
+.yh-talk small,.yh-folk small{display:block;color:var(--mute);font-size:14.5px}.yh-talk p{margin:3px 0 0;font-size:16.5px}
+.yh-folk>li>a{padding:12px 0}.yh-folk form{margin-top:0}.yh-folk .tall form{margin-top:12px}
+.yh-room{margin:0 0 28px}
+.yh-ask{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.yh-ask a{padding:11px 16px;border-radius:var(--r2);background:var(--card2);color:var(--ink)!important;font-weight:500}.yh-ask a[aria-current]{background:var(--acc-tint);color:var(--acc3)!important}
+.yh-log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;padding:10px 0;border-bottom:1px solid var(--line)}
+.yh-log p{margin:0;max-width:72ch;overflow-wrap:anywhere}.yh-log small{color:var(--mute);white-space:nowrap}
+
+.yh-orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.yh-orders>li{padding:16px;border-radius:var(--r);background:var(--card2)}
+.yh-orders p{margin:0 0 8px}.yh-orders b{font-size:18px}.yh-orders .yh-by{color:var(--mute)}.yh-orders .yh-foot{margin:8px 0}
+.yh-off summary,.yh-more-form summary{padding:11px 0;color:var(--mute);cursor:pointer}
+
+.yh-self{display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;margin:0 0 22px}.yh-self>svg{color:var(--acc);margin-top:4px}
+.yh-self h3,.yh-call h3{margin:0 0 6px;font:900 28px/1.1 var(--disp)}.yh-self p{margin:0;max-width:64ch}
+.yh-three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.yh-three li{padding:16px;border-radius:var(--r);background:var(--card2)}.yh-three small{color:var(--mute)}.yh-three p{margin:6px 0 12px;font-size:17px;line-height:1.5}
+.yh-three li.done{background:#16231B}.yh-test{display:grid;gap:8px;margin:0 0 10px}
+.yh-call{margin:0 0 24px;padding:26px 22px;border-radius:var(--r);background:#1B1714;text-align:center}.yh-call>p{max-width:58ch;margin:0 auto 16px}
+.yh-ring{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:0 0 16px}
+.yh-ring .face{border-radius:50%}.yh-ring .face:first-child{width:72px;height:72px;outline:3px solid var(--acc);outline-offset:3px;margin-right:10px}
+.yh-ring i{width:44px;height:44px;border-radius:50%;border:2px dashed var(--line2)}
+.yh-oath{max-width:560px;margin:0 auto 20px;padding:20px 24px;border:0;background:#EFE7CF;color:#2A231A;border-radius:3px;text-align:left}
+.yh-oath p{margin:0 0 8px;font-size:18px;line-height:1.45}.yh-oath p:last-child{margin:0}.yh-oath .how{color:#6B5F4A;font-size:16px}
+.yh-self+.yh-oath,h4+.yh-oath{margin-left:0}
+.yh-vouch{display:grid;gap:8px;max-width:560px}.yh-vouch label{color:var(--mute)}.yh-vouch select{width:100%;min-width:0}.yh-vouch button{justify-self:start}
+
+.yh-who{margin:0 0 18px}.yh-who select{max-width:260px}
+.yh-page{padding:26px 30px;background:#EDE5CE;color:#2A231A;border-radius:3px;margin:0 0 14px}
+.yh-page header{display:flex;gap:18px;align-items:flex-start;padding:0 0 16px;border-bottom:1px solid #C9BD9C}.yh-page header p{margin:0}
+.yh-page .face{border-radius:3px;border:4px solid #FBF6E6}.yh-page h3{margin:0 0 4px;font:900 30px/1.1 var(--disp);color:inherit}.yh-page h4{color:#7A2E2B!important}
+.yh-page a{color:#5E2622!important}.yh-page .yh-word{margin-top:10px;font-size:17px}
+.yh-page .yh-log li{border-color:#D6CBAC}.yh-page small{color:#6B5F4A}
+.yh-tally{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 20px;margin:0 0 18px}
+.yh-tally div{display:flex;flex-direction:column-reverse}.yh-tally dt{color:#6B5F4A;font-size:14.5px}.yh-tally dd{margin:0;font:900 26px/1.1 var(--disp)}
+.yh-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:18px 14px;padding:22px 18px;background:#231C17;border-radius:var(--r)}
+.yh-wall li{text-align:center}.yh-wall a{display:block;color:var(--ink)!important;overflow-wrap:anywhere}
+.yh-wall .face,.yh-wall svg{display:block;width:92px;height:92px;margin:0 auto 6px;border:5px solid #8A623D;border-radius:2px}
+.yh-wall small{display:block;color:var(--mute)}.yh-wall form{margin-top:6px}.yh-wall button{font-size:14px;padding:0 10px;min-height:40px}
+.yh-years li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:9px 0}.yh-years small{font:900 20px/1.3 var(--disp);color:var(--mute);text-align:right}
+.yh-years p{margin:0;max-width:72ch;overflow-wrap:anywhere}.yh-years .big p{font-size:18px;font-weight:600}.yh-years .big small{color:var(--acc)}
+@media (max-width:760px){
+  .yh-strip,.yh-two,.yh-slates{grid-template-columns:minmax(0,1fr)}
+  .yh-scene{height:204px;aspect-ratio:auto}
+  .yh-story p{font-size:17px}.yh-matter h3{font-size:30px}
+  .yh-page{padding:20px 16px}.yh-log li{grid-template-columns:minmax(0,1fr)}.yh-call{padding:22px 16px}
+  .yh-folk li>form{grid-column:2}
+}

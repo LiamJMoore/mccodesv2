@@ -49,7 +49,7 @@ function showcase_facts(int $userid): array
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
-            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
+            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `gm`.`made` AS `g_made`, `gs`.`username` AS `g_sponsor`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
@@ -63,7 +63,8 @@ function showcase_facts(int $userid): array
             LEFT JOIN `v4_track_horses` AS `ho` ON `ho`.`id` = (SELECT `id` FROM `v4_track_horses` WHERE `owner` = `me`.`id` ORDER BY `won` DESC, `id` LIMIT 1)
             LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job` LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` AND `jr`.`jrJOB` = `j`.`jID`
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
-            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [time(), $userid]) ?? [];
+            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`
+            LEFT JOIN `v4_gang_made` AS `gm` ON `gm`.`gang` = `g`.`gangID` AND `gm`.`userid` = `me`.`id` AND `gm`.`state` = 'made' LEFT JOIN `users` AS `gs` ON `gs`.`userid` = `gm`.`sponsor`", [time(), $userid]) ?? [];
 }
 
 /** One card: what it is called, a line under it, where it leads, and its picture. */
@@ -94,7 +95,7 @@ function showcase(array $r): array
         }
         [$field, $mark] = gang_colours((int)$r['gang']);
         $role = $n('g_boss') === $id ? 'President' : ($n('g_vice') === $id ? 'Vice president' : ($x['g_rank'] !== null ? e((string)$x['g_rank']) : 'Member'));
-        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
+        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect' . ($n('g_made') > 0 ? '. Made ' . date('j F Y', $n('g_made')) . (($x['g_sponsor'] ?? null) !== null ? ', vouched for by ' . e((string)$x['g_sponsor']) : '') : ''), "gangs.php?action=view&amp;ID={$r['gang']}",
             "<div class='sc-crest' style='--f:{$field};--m:{$mark}'>" . gang_crest((int)$r['gang'], (string)$r['gangNAME'], (string)$x['g_tag'], 96) . '</div>');
         [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = $known;
     }
