@@ -55,9 +55,11 @@ function story_played(int $userid): array
     return $GLOBALS['mcc_story_played'][$userid];
 }
 
+/** A row as the page wants it. Somebody left waiting in a scene that has since been taken out of the words is asked from the start. */
 function story_played_row(?array $r): array
 {
-    return ['node' => (string)($r['node'] ?? 'start'), 'trail' => json_decode((string)($r['trail'] ?? ''), true) ?: [], 'marks' => json_decode((string)($r['marks'] ?? ''), true) ?: [], 'over' => (int)($r['over'] ?? 0) === 1];
+    $node = (string)($r['node'] ?? 'start');
+    return ['node' => $r === null || isset(story_moments()[(int)$r['chapter']]['scenes'][$node]) ? $node : 'start', 'trail' => json_decode((string)($r['trail'] ?? ''), true) ?: [], 'marks' => json_decode((string)($r['marks'] ?? ''), true) ?: [], 'over' => (int)($r['over'] ?? 0) === 1];
 }
 
 /** Everything the first story remembers of a player before chapter $n: the three choices that end chapters, and what was done in the moments. */
@@ -87,7 +89,7 @@ function story_odds(array $test, array $ir, int $n): array
     return saga_odds($test, $ir, ['marks' => []], MCC_STORY_TEST_LEVEL[$n]);
 }
 
-/** Press a line of a moment. A sentence saying why not, or ['won' => null, true or false, 'chance', 'over']. Of several requests at once, one counts. */
+/** Press a line of a moment. A sentence saying why not, or ['won' => null, true or false, 'chance', 'over', 'at' => story_now() if it had to be asked]. Of several requests at once, one counts. */
 function story_say(array $ir, int $n, string $node, int $pick): array|string
 {
     global $db;
@@ -95,8 +97,10 @@ function story_say(array $ir, int $n, string $node, int $pick): array|string
     $said = 'You have said that already.';
     $db->attempt(function () use ($db, $ir, $id, $n, $node, $pick, &$said): bool {
         $said = 'You have said that already.';
-        $row = $db->row('SELECT `choices`, `finished` FROM `v4_story` WHERE `userid` = ? FOR UPDATE', [$id]);     // the same lock as story_finish()
-        if ($row === null || !story_moment_open($n, (int)$row['finished'] > 0 ? null : story_now($ir))) {
+        $at = null;
+        $row = $db->row('SELECT `chapter`, `choices`, `finished` FROM `v4_story` WHERE `userid` = ? FOR UPDATE', [$id]);     // the same lock as story_finish()
+        $open = fn (bool $done): bool => story_moment_open($n, (int)$row['finished'] > 0 ? null : ['n' => (int)$row['chapter'], 'done' => $done]);
+        if ($row === null || (!$open(false) && (!$open(true) || !(($at = story_now($ir))['done'] ?? false)))) {       // its work is only looked up where the answer hangs on it
             $said = 'The story has not come to that yet.';
             return false;
         }
@@ -123,7 +127,7 @@ function story_say(array $ir, int $n, string $node, int $pick): array|string
         $over = !$scenes[$way['to']]['options'];
         $db->run('REPLACE INTO `v4_story_moments` (`userid`, `chapter`, `node`, `trail`, `marks`, `at`, `over`) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [$id, $n, $way['to'], json_encode($me['trail']), json_encode($me['marks']), time(), $over ? 1 : 0]);
-        $said = ['won' => $won, 'chance' => $chance, 'over' => $over];
+        $said = ['won' => $won, 'chance' => $chance, 'over' => $over, 'at' => $at];
         return true;
     });
     unset($GLOBALS['mcc_story_played'][$id]);
@@ -158,7 +162,7 @@ function story_moment_html(int $n, array $me, array $marks, array $ir, ?string $
         $o .= saga_html($scenes[$node]['text'], $marks) . "<p class='st-said'><span>" . saga_words($line['say']) . '</span>' . ($won === null || ($i === $last && $fresh !== '') ? '' : '<small>' . ($won ? 'It came off' : 'It did not come off') . '</small>') . '</p>'
             . ($i === $last ? $fresh : '');
     }
-    $now = $scenes[$me['node']] ?? $scenes['start'];
+    $now = $scenes[$me['node']];
     $o .= saga_html($now['text'], $marks);
     if ($token === null || $me['over']) {
         return "<section class='st-moment'>{$o}</section>";

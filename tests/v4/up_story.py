@@ -305,6 +305,48 @@ def people(s):
     check(php("echo saga_people()['calloway']['face'] === (string)MCC_STORY_CAST['calloway'][1] ? 'one' : 'two';") == "one", "and so has the inspector")
 
 
+def at_odds(s):
+    """what one story undoes, the other does not go on saying; rows that are old, empty or behind the words are played on from"""
+    heard = lambda place, marks: php(f"$out = []; for ($d = 0; $d < 60; $d++) {{ $l = echoes_line('{place}', 2, $d, json_decode('{json.dumps(marks)}', true)); if ($l) {{ $out[$l[1]] = 1; }} }} echo implode(' / ', array_keys($out));")
+    check("mended gloves" in heard("ring", {"alley": "stood"}) and heard("ring", {"alley": "stood", "grieve": "dead"}) == "", "a man who died in the long story does not lean on the ropes")
+    row = php("echo json_encode(echoes_ring(['long_story' => 'grieve=dead', 'first_story' => '{\"alley\":\"stood\"}']));")
+    check("'grieve'" in php("echo MCC_ECHOES_RING;") and "dead" in row, "and the hall's own query knows of it", row)
+    said = heard("court", {"end": "give", "page": "june", "cal": "free"})
+    check("sandwiches" in said and "/" not in said, "an inspector who handed in his card does not sit with the police", said)
+    warm = [heard("lantern", dict({"mags": how, "ch": 10}, **{k: v})) for how in ("cool", "left") for k, v in (("drink", "coat"), ("drink", "quiet"), ("stairs", "sneeze"), ("stairs", "cap"))]
+    check(all(w and "/" not in w for w in warm) and "handkerchief" in heard("lantern", {"stairs": "sneeze", "ch": 5}), "Mags is not warm at the bar to somebody who walked out on her", warm)
+    early = php("""$m = ['ch' => 10]; $no = []; foreach (echoes_book() as $p => $ls) { foreach ($ls as [$if, , $w]) { foreach ($if as [$k, $t, $v]) { if ($t === '=' && in_array($k, ['bag', 'alley', 'drink', 'stairs', 'plate', 'search', 'page', 'blind', 'chairs', 'left'], true) && preg_match('/Tarn|Wren|Grieve|Lark/', $w)) { $no[] = $w; } } } } echo json_encode($no);""")
+    check(early == "[]", "nobody's name is told to somebody who has only read the first story", early)
+    towel = lambda finch: php(f"echo souls_fits(souls_people()['mags']['scenes']['towel']['tags'], ['did' => ['stairs' => 'towel', 'finch' => '{finch}']]) ? 'yes' : 'no';")
+    check(towel("kept") + towel("told") == "yesno", "Mags does not ask whose towel it was if she was told")
+    at(10, {"finch": "kept", "crane": "took"}, done=True)
+    sql("INSERT INTO v4_story_moments (userid, chapter, node, marks, at, `over`) VALUES (2, 10, 'yard', '{\"chairs\":\"late\"}', 1, 0), (2, 9, 'hid', '{\"chairs\":\"hid\"}', 1, 1)")
+    check(php("echo echoes_marks(2)['chairs'];") == "late", "where two chapters settle one thing, the later holds")
+    # a scene that has been taken out of the words since, and a row with nothing in it
+    sql("DELETE FROM v4_story_moments WHERE userid = 2; INSERT INTO v4_story_moments (userid, chapter, node, trail, marks, at) VALUES (2, 10, 'attic', '[[\"attic\",3,null]]', '', 1)")
+    page = s.get("/story.php")[2]
+    check(not re.search(BAD, page) and "name='node' value='start'" in page and "attic" not in page, "somebody left waiting in a scene that is gone is asked from the start")
+    say(s, 10, "start", 0)
+    check(moment(10)[0] == "yard", "and can go on", moment(10))
+    # the night of the update, with six pages open
+    at(6, {"finch": "told", "crane": "took"})
+    row = sql("SELECT * FROM v4_story WHERE userid = 2")
+    steps = one("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'")
+    sql("DROP TABLE v4_story_moments")
+    sql(f"UPDATE settings SET conf_value = '{','.join(n for n in steps.split(',') if n != '305')}' WHERE conf_name = 'engine_schema_steps'")
+    windows = [s]
+    for _ in range(3):
+        w = Session(s.base)
+        w.login("player1", "playerpass1")
+        windows.append(w)
+    sql("DROP TABLE IF EXISTS v4_story_moments")
+    sql(f"UPDATE settings SET conf_value = '{','.join(n for n in steps.split(',') if n != '305')}' WHERE conf_name = 'engine_schema_steps'")
+    out = together([lambda w=w, p=p: w.get(p)[2] for w, p in zip(windows, ("/story.php", "/souls.php", "/story.php?c=3", "/battletent.php"))])
+    check(not any(re.search(BAD, p) for p in out) and sql("SELECT * FROM v4_story WHERE userid = 2") == row and one("SELECT COUNT(*) FROM v4_story_moments") == "0" and "An Inch to the Left" in out[0] + out[1] + out[2], "the table is made while four pages are being opened, and nobody's story moves")
+    asked = php("$a = $db->num_queries; $r = story_say($me(), 3, 'start', 0); echo $db->num_queries - $a, json_encode($r['over']);")
+    check(asked == "4true", "an answer to a chapter that is behind you does not measure the one you are in", asked)
+
+
 def main():
     with Server(PORT) as srv:
         s = Session(srv.base)
@@ -318,6 +360,7 @@ def main():
         nothing_lost(s)
         remembered(s)
         people(s)
+        at_odds(s)
     print(f"\n{failed} failed" if failed else "\nall passed")
     return 1 if failed else 0
 
