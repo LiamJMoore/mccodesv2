@@ -107,7 +107,7 @@ function keepers_face(array $p, int $size, ?string $relief = null): string
         : "<img src='art.php?k=try&amp;c=" . person_encode(person_clean(keepers_look($p, $relief))) . "' width='{$size}' height='{$size}' alt='' loading='lazy' />";
 }
 
-/** The shop from the customer's side. $relief is the look of whoever is minding it, or null; $on is an item to draw on the counter. */
+/** The shop from the customer's side. $relief is the look of whoever is minding it, '' for nobody to be seen, or null; $on is an item to draw on the counter. */
 function keepers_scene_svg(array $p, int $now, ?string $relief = null, ?array $on = null): string
 {
     $c = MCC_KEEPERS_ROOMS[$p['kind']] ?? MCC_KEEPERS_ROOMS['any'];
@@ -133,9 +133,12 @@ function keepers_scene_svg(array $p, int $now, ?string $relief = null, ?array $o
     }
     $o .= keepers_window($p['city'], $now);
     $o .= "<path d='M560 0v30' stroke='#17140F' stroke-width='3'/><path d='M536 46q2-18 24-18t24 18z' fill='#17140F'/><path d='M546 46h28q-2 9-14 9t-14-9z' fill='{$c[4]}'/>";
-    $o .= "</g><g transform='translate(186 6) scale(.52)'>" . ($relief === null ? keepers_bust($p) : person_bust(person_clean(keepers_look($p, $relief)), 'k' . substr(md5($relief), 0, 5), true)) . '</g>';
+    $o .= "</g><g transform='translate(186 6) scale(.52)'>" . ($relief === null ? keepers_bust($p) : ($relief === '' ? '' : person_bust(person_clean(keepers_look($p, $relief)), 'k' . substr(md5($relief), 0, 5), true))) . '</g>';
     $o .= "<g{$turn}><path d='M0 240h640v60H0z' fill='{$c[2]}'/><path d='M0 234h640v12H0z' fill='{$c[3]}'/><path d='M0 266h640M108 246v54M320 246v54M532 246v54' stroke='{$c[1]}' stroke-width='2' opacity='.6'/>";
     $o .= "<g transform='translate(76 234)'><path d='M0 0h64v-9H0z' fill='#17140F'/><path d='M5-9l6-32h42l6 32z' fill='#2E2A26'/><path d='M14-37h36v12H14z' fill='#A7C6B4'/><path d='M18-29h6M28-29h6M38-29h6' stroke='#17140F' stroke-width='3'/><g fill='{$c[4]}'><circle cx='17' cy='-17' r='2.500'/><circle cx='27' cy='-17' r='2.500'/><circle cx='37' cy='-17' r='2.500'/><circle cx='47' cy='-17' r='2.500'/></g></g>";      // the till
+    if ($relief === '') {                                               // a card, propped up where they would be
+        $o .= "<path d='M272 234l8-62h84l8 62z' fill='#B9B2A6'/><path d='M268 236l10-66h82l10 66z' fill='#E9E2CF'/><path d='M288 184h62M284 196h68M294 208h48' stroke='#1B1812' stroke-width='4'/><path d='M292 222h52' stroke='#B8493C' stroke-width='4'/>";
+    }
     $o .= '</g>' . ($on !== null ? "<g transform='translate(436 158)'>" . preg_replace('/^<svg /', "<svg x='0' y='0' ", item_art($on, 78)) . '</g>'
         : "<g{$turn}><g transform='translate(492 234)'><path d='M-15 0h30v-4h-30z' fill='#17140F'/><path d='M-12-4q0-14 12-14t12 14z' fill='{$c[4]}'/><circle cy='-20' r='2.500' fill='{$c[4]}'/></g></g>");                                       // a bell, or what is being talked about
     return "<svg class='room' viewBox='0 0 640 300' preserveAspectRatio='xMidYMid slice' aria-hidden='true' focusable='false'>{$o}</svg>";

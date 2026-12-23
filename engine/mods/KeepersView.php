@@ -52,9 +52,9 @@ function keepers_counter(array $ir, array $at, string $do, string $told, string 
     $relief = $in ? null : keepers_relief($p, $day);
     $hag = keepers_haggle_now($k, $day);
     $on = $in && $do === 'haggle' && $hag !== null && $hag['end'] !== 'sold' ? (array_values(array_filter($at['goods'], fn (array $g): bool => (int)$g['sitemID'] === (int)$hag['stock']))[0] ?? null) : null;
-    $o = "<section class='counter' id='counter'><div class='behind'>" . keepers_scene_svg($p, $now, $relief[1] ?? null, $on) . "</div><div class='who'><h4>" . e($relief[0] ?? $p['name']) . '</h4>';
-    if ($relief !== null) {
-        return $o . "<blockquote class='says'>" . keepers_e($relief[2]) . '</blockquote><p>' . keepers_e(keepers_text($p['off_line'], $p)) . "</p><p class='quiet'>" . e(ucfirst($p['short'])) . ' is not in today. No talk, no news and no bargains, but everything on the shelves is for sale.</p></div></section>';
+    $o = "<section class='counter' id='counter'><div class='behind'>" . keepers_scene_svg($p, $now, $in ? null : ($relief[1] ?? ''), $on) . "</div><div class='who'><h4>" . e($in ? $p['name'] : $relief[0] ?? ucfirst($p['short']) . ' is not in') . '</h4>';
+    if (!$in) {
+        return $o . ($relief === null ? '' : "<blockquote class='says'>" . keepers_e($relief[2]) . '</blockquote>') . '<p>' . keepers_e(keepers_text($p['off_line'] !== '' ? $p['off_line'] : $w['they_off'][0], $p)) . "</p><p class='quiet'>" . ($relief === null ? '' : e(ucfirst($p['short'])) . ' is not in today. ') . 'No talk, no news and no bargains today, but everything on the shelves is for sale.</p></div></section>';
     }
     [$terms, $marks] = keepers_terms($k, $now);
     $o .= "<p class='quiet'>" . keepers_e(keepers_text($p['is'], $p)) . "</p><p class='slate'><svg viewBox='0 0 74 22' width='74' height='22' aria-hidden='true' focusable='false'>";
@@ -260,7 +260,7 @@ function keepers_street(int $userid, int $city, ?int $now = null): array
         $in = keepers_in($p, $now);
         $k = keepers_row($userid, $shop, $known[$shop] ?? null);
         $relief = $in ? null : keepers_relief($p, $day);
-        $out[$shop] = "<div class='minds'>" . keepers_face($p, 44, $relief[1] ?? null) . '<span>' . e($in ? $p['name'] : $relief[0]) . '<small' . (str_ends_with($word, ">{$p['id']}") ? " class='due'>You have a message for " . e($p['short']) : '>' . ($in ? keepers_terms($k, $now)[0] : 'Minding it for ' . e($p['short']))) . '</small></span></div>';
+        $out[$shop] = "<div class='minds'>" . keepers_face($p, 44, $relief[1] ?? null) . '<span>' . e($relief[0] ?? $p['name']) . '<small' . (str_ends_with($word, ">{$p['id']}") ? " class='due'>You have a message for " . e($p['short']) : '>' . ($in ? keepers_terms($k, $now)[0] : ($relief === null ? 'Not in today' : 'Minding it for ' . e($p['short'])))) . '</small></span></div>';
     }
     $talk = '';
     foreach (keepers_quarrels($city, $now) as $q) {

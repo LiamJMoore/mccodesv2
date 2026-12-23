@@ -252,9 +252,12 @@ function keepers_in(array $p, ?int $now = null): bool
     return ($set['engine_keepers'] ?? '') === 'in' || (int)$p['off'] !== (int)date('N', $now);
 }
 
-/** Who minds the shop today: [name, look, their line]. */
-function keepers_relief(array $p, int $day): array
+/** Who minds the shop today: [name, look, their line], or null where the books say it themselves (off:) and the page shows an empty place behind the counter. */
+function keepers_relief(array $p, int $day): ?array
 {
+    if (isset(keepers_books()['people'][$p['id']])) {
+        return null;
+    }
     $all = keepers_words()['relief'];
     $r = $all[($p['shop'] + intdiv($day, 7)) % count($all)];
     return [$r[0], $r[1], keepers_turn($r[2], $r[0], intdiv($day, 7) + $p['shop'])];
