@@ -15,7 +15,7 @@ if ($r === null) {
     exit;
 }
 $me = $id === $userid;
-$staff = check_access('manage_punishments');
+$staff = is_staff() && check_access('manage_punishments');
 $name = e((string)$r['username']);
 $pic = safe_url((string)$r['display_pic']);
 $resident = resident_named((string)$r['username']);
@@ -91,7 +91,7 @@ echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><
     . '</dd><dt>Lives in</dt><dd>' . ($r['hNAME'] !== null ? text_show(text_from_html($r['hNAME'])) : 'Unknown') . '</dd><dt>Gender</dt><dd>' . e((string)$r['gender']) . '</dd><dt>Friends</dt><dd>' . number_format((int)$r['friend_count']) . '</dd><dt>Enemies</dt><dd>' . number_format((int)$r['enemy_count']) . '</dd><dt>Brought in</dt><dd>' . number_format((int)$r['referals'])
     . ((int)$r['referals'] === 1 ? ' player' : ' players') . '</dd><dt>Joined</dt><dd>' . date('j F Y', (int)$r['signedup']) . ($resident ? '' : '</dd><dt>Last logged in</dt><dd>' . talk_when((int)$r['last_login'])) . '</dd></dl>'
     . ($me ? '' : "<p><a href='achievements.php?u={$id}'>Medals</a> &nbsp; <a href='record.php?u={$id}'>Fight record</a></p>") . '</section><section>'
-    . ($pic !== '' ? "<img class='pf-pic' src='{$pic}' alt='Picture chosen by {$name}' width='150' height='150' loading='lazy' referrerpolicy='no-referrer' />" : '') . ($resident ? '' : profile_comments_block($id, $userid, check_access('manage_users'))) . '</section></div>';
+    . ($pic !== '' ? "<img class='pf-pic' src='{$pic}' alt='Picture chosen by {$name}' width='150' height='150' loading='lazy' referrerpolicy='no-referrer' />" : '') . ($resident ? '' : profile_comments_block($id, $userid, is_staff() && check_access('manage_users'))) . '</section></div>';
 if ($staff) {
     echo "<section class='pf-staff'><h4>For staff</h4><p class='pf-do'><a class='btn' href='staff_player.php?u={$id}'>Open their file</a><a class='btn ghost' href='jailuser.php?userid={$id}'>Federal jail</a><a class='btn ghost' href='mailban.php?userid={$id}'>Mail ban</a></p><div><p class='quiet'>Their addresses, mail and things are in the file. Reading those is written down.</p></div><form action='staffnotes.php' method='post'><label for='pf-notes'>Staff notes</label><textarea id='pf-notes' rows='6' name='staffnotes'>" . e((string)$r['staffnotes']) . "</textarea><input type='hidden' name='ID' value='{$id}' />" . request_csrf_html('staffnotes') . "<button type='submit' class='ghost'>Save notes</button></form></section>";
 }

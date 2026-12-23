@@ -12,7 +12,7 @@ $me = (int)$userid;
 $tab = in_choice('tab', ['bench', 'people', 'legends', 'wall'], 'bench', $_GET);
 $open = in_int('piece', 0, $_GET);
 $visit = in_int('wall', 0, $_GET);
-$staff = check_access('manage_users');
+$staff = is_staff() && check_access('manage_users');
 $said = '';
 
 if (isset($_POST['do'])) {
