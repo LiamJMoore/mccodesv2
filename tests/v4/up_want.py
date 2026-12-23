@@ -134,7 +134,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     out = together([(login(P1), f"{BOARD}&action=off&ID={lot}", {}) for _ in range(3)] + [(login(who), f"/itemmarket.php?action=fill&ID={lot}", {"QTY": "4"}) for _ in range(2)])
     check(held() == 0 and cash(2) + cash(late) == before and has(2, lens) + has(late, lens) == 16 and has(late, lens) in (2, 6), "called off three times while two sell into it: one or the other, and no dollar more or less", out)
     post(a, f"{BOARD}&action=want&item={lens}", {"qty": "3", "price": "500", "days": "1"})
-    sql("UPDATE v4_wants SET ends = 5 WHERE state = 'open'")
+    sql("UPDATE v4_wants SET ends = 5 WHERE state = 'open'; UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_city_due'")
     before = cash(2)
     eager = [login(P2) for _ in range(5)]
     gate = threading.Barrier(5)
@@ -150,6 +150,11 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     sql("UPDATE v4_wants SET ends = 5 WHERE state = 'open'; UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_city_due'")
     c.get("/index.php")
     check(held() == 0 and cash(2) == before + 1500, "and it comes back by the city's clock when nobody opens the market at all")
+
+    sql(f"INSERT INTO v4_wants (userid, item, price, asked, left_n, made, ends) SELECT 2, {lens}, 10, 5, 5, 1, 5 FROM seq_1_to_60; UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_city_due'")
+    before = cash(2)
+    q = [int((re.search(r"(\d+) queries", a.get(BOARD)[2]) or [0, 999])[1]) for _ in range(2)]
+    check(max(q) <= 24 and held() == 0 and cash(2) == before + 3000, "sixty orders end at once: all are paid back, and the page that is opened then does not do that work itself", (q, cash(2) - before))
 
     # ---- a star, and a shared device
     post(a, f"{BOARD}&action=want&item={lens}", {"qty": "2", "price": "500", "days": "1"})
@@ -179,7 +184,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     a.get("/auction.php")
     post(c, f"{BOARD}&action=want&item={cup}", {"qty": "2", "price": "810", "days": "1"})
     post(a, f"/itemmarket.php?action=fill&ID={num('SELECT MAX(id) FROM v4_wants')}", {"QTY": "1"})
-    check(num("SELECT SUM(pairs) FROM v4_sold") == 4 and num("SELECT SUM(n) FROM v4_sold") == 5 and num("SELECT SUM(money) FROM v4_sold") == 800 + 820 + 1680 + 810, "a sale at each of the four is noted at what it really brought, and one for gold is not", sql("SELECT * FROM v4_sold"))
+    check(num("SELECT SUM(pairs) FROM v4_sold") == 3 and num("SELECT SUM(n) FROM v4_sold") == 5 and num("SELECT SUM(money) FROM v4_sold") == 800 + 820 + 1680 + 810, "a sale at each of the four is noted at what it really brought, one for gold is not, and the two who dealt twice count once", sql("SELECT * FROM v4_sold"))
     page = a.get(f"/iteminfo.php?ID={cup}")[2]
     fig = re.search(r"class=\"fig\"><b>\$(\d+)", page)
     check(fig and 800 <= int(fig.group(1)) <= 840 and "usually sells for" in page and "trail tall" in page, "the item's own page shows the usual price and the line", fig and fig.group(1))
@@ -203,6 +208,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) SELECT itmid, 2, 4 FROM items")
     sql("INSERT IGNORE INTO v4_sold (item, day, step, pairs, n, money) SELECT i.itmid, CURDATE() - INTERVAL seq DAY, 60 + seq % 8, 2, 2, 1200 FROM items AS i, seq_0_to_27")
     for at in ("/itemmarket.php", "/itemmarket.php?q=a&p=2", BOARD, f"{BOARD}&item={cup}", f"{BOARD}&q=a&p=2", f"/iteminfo.php?ID={cup}", f"/inventory.php?ID={inv}", "/auction.php", "/stall.php?mine"):
+        sql("UPDATE events SET evREAD = 0 WHERE evUSER = 2 ORDER BY evID DESC LIMIT 3")          # with something new under the bell, which the header asks more for
         sql("DELETE FROM v4_sold_now")
         cold = a.get(at)[2]
         warm = a.get(at)[2]

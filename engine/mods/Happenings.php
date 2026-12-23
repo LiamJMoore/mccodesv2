@@ -186,10 +186,11 @@ function city_tick(?int $now = null): bool
         backstage(fn () => score_tick($now));                              // what comes of a big score, days later (engine/mods/Score.php)
     }
     if (function_exists('want_settle')) {
-        backstage(want_settle(...));                                       // buying orders whose days are up (engine/mods/Want.php)
+        $closed = (int)backstage(fn () => want_settle($now), 0);           // buying orders whose days are up (engine/mods/Want.php)
+        $wants = (int)backstage(fn () => want_next($closed, $now), 0);
         backstage(sold_tidy(...));
     }
-    $times = [(int)backstage(fn () => wanted_tick($now), 0), (int)backstage(fn () => weather_tick($now), 0), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $now + 3600];
+    $times = [(int)backstage(fn () => wanted_tick($now), 0), (int)backstage(fn () => weather_tick($now), 0), $on['to'] ?? 0, happening_next($now)['from'] ?? 0, $wants ?? 0, $now + 3600];
     $due = min(array_filter($times, fn (int $t): bool => $t > $now));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_city_due'", [(string)$due]);
     $set['engine_city_due'] = $due;

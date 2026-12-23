@@ -1,6 +1,6 @@
 <?php
-// What things really sold for (engine/mods/Sold.php). One row for a thing, a day and a step of price (about a tenth): how many pairs of buyer and seller,
-// how many things, and the money. The second table only says who has dealt with whom today, so that a pair counts once a day.
+// What things really sold for (engine/mods/Sold.php). One row for a thing, a day and a step of price (about a tenth): how many pairs of people dealt,
+// how many things, and the money. The second table only says who has dealt with whom today, so that a pair counts once a day: the lower number stands under `seller`, whichever of them sold.
 // The last weeks are filled in from what the game remembers already: the market's log and the lots that were sold.
 $since = time() - 28 * 86400;
 return [
@@ -22,7 +22,7 @@ return [
     PRIMARY KEY (`day`, `item`, `seller`, `buyer`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 "INSERT IGNORE INTO `v4_sold` (`item`, `day`, `step`, `pairs`, `n`, `money`)
- SELECT `s`.`item`, DATE(FROM_UNIXTIME(`s`.`at`)), FLOOR(LN(`s`.`total` / `s`.`qty`) * 10), COUNT(DISTINCT `s`.`seller`, `s`.`buyer`), SUM(`s`.`qty`), SUM(`s`.`total`)
+ SELECT `s`.`item`, DATE(FROM_UNIXTIME(`s`.`at`)), FLOOR(LN(`s`.`total` / `s`.`qty`) * 10), COUNT(DISTINCT LEAST(`s`.`seller`, `s`.`buyer`), GREATEST(`s`.`seller`, `s`.`buyer`)), SUM(`s`.`qty`), SUM(`s`.`total`)
  FROM (SELECT `imbITEM` AS `item`, `imbTIME` AS `at`, `imbADDER` AS `seller`, `imbBUYER` AS `buyer`, `imbPRICE` AS `total`,
             CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(`imbCONTENT`, ' from the item market for $', 1), ' x', -1) AS UNSIGNED) AS `qty`
         FROM `imbuylogs` WHERE `imbTIME` > {$since} AND `imbCONTENT` LIKE '% from the item market for $%'

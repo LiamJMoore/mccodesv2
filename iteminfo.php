@@ -10,12 +10,13 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 $id = in_int('ID', 0, $_GET);
-$i = $id > 0 ? $db->row('SELECT i.*, t.`itmtypename` FROM `items` AS i LEFT JOIN `itemtypes` AS t ON i.`itmtype` = t.`itmtypeid` WHERE i.`itmid` = ?', [$id]) : null;
+$i = $id > 0 ? $db->row('SELECT i.*, t.`itmtypename`, h.`id` AS `held_id`, h.`n` AS `held_n` FROM `items` AS i LEFT JOIN `itemtypes` AS t ON i.`itmtype` = t.`itmtypeid`
+    LEFT JOIN (SELECT MIN(`inv_id`) AS `id`, SUM(`inv_qty`) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? AND `inv_qty` > 0) AS h ON 1 = 1 WHERE i.`itmid` = ?', [$userid, $id, $id]) : null;
 if ($i === null)
 {
     page_stop('No such thing', 'Invalid item ID.', 'crate', 'inventory.php', 'Your bag');
 }
-$held = $db->row('SELECT MIN(`inv_id`) AS `id`, COALESCE(SUM(`inv_qty`), 0) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? AND `inv_qty` > 0', [$userid, $id]);
+$held = ['id' => (int) $i['held_id'], 'n' => (int) $i['held_n']];
 $here = (int) $ir['location'];
 $about = kit_about($id, $here);
 $sale = $about['sale'];

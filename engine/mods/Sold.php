@@ -7,13 +7,14 @@ declare(strict_types=1);
  * sales lie between, and a line of the last four weeks, shown beside selling, beside buying and on the item's own page.
  *
  * NOT MOVED BY ONE SILLY SALE. The usual price is the middle one, not the average: half the sales were dearer and half cheaper.
- * A buyer and a seller count once a day for one thing, however much they push to and fro and however many they sell at once.
+ * Two people count once a day for one thing, whichever of them sells, however much they push to and fro and however many they sell at once;
+ * and two accounts that share a device or an address (accounts_shared) not at all, so that nobody makes a price with themselves.
  * Under MCC_SOLD_LEAST such sales in four weeks no usual price is named at all; the page says what the last one was and that it was one.
  * Deals of residents among themselves are not noted, nor are sales for gold.
  *
  * SIZE. v4_sold has a row for a thing, a day and a step of price of about a tenth, so a busy thing has a handful a day whatever is
  * sold. v4_sold_now keeps the answer for each thing until it is sold again or the day turns: a page asks one query for any
- * number of things, and at most two more when some have to be worked out again. Lines go after MCC_SOLD_KEEP days.
+ * number of things, and one more when several have to be worked out again. Lines go after MCC_SOLD_KEEP days.
  */
 const MCC_SOLD_DAYS = 28;                  // the weeks the usual price is made from, and the line shows
 const MCC_SOLD_KEEP = 35;                  // days a line is kept
@@ -25,11 +26,11 @@ const MCC_SOLD_WILD = 11;                  // steps from the usual price (three 
 function sold_note(int $item, int $seller, int $buyer, int $qty, int $each): void
 {
     global $db;
-    if ($qty < 1 || $each < 1 || (int)$db->value('SELECT MAX(`user_level` <> 0) FROM `users` WHERE `userid` IN (?, ?)', [$seller, $buyer], 0) === 0) {
+    if ($qty < 1 || $each < 1 || (int)$db->value('SELECT MAX(`user_level` <> 0) FROM `users` WHERE `userid` IN (?, ?)', [$seller, $buyer], 0) === 0 || accounts_shared([$seller, $buyer]) !== []) {
         return;
     }
     $day = date('Y-m-d');
-    $new = $db->exec('INSERT IGNORE INTO `v4_sold_pairs` (`day`, `item`, `seller`, `buyer`) VALUES (?, ?, ?, ?)', [$day, $item, $seller, $buyer]) === 1 ? 1 : 0;
+    $new = $db->exec('INSERT IGNORE INTO `v4_sold_pairs` (`day`, `item`, `seller`, `buyer`) VALUES (?, ?, ?, ?)', [$day, $item, min($seller, $buyer), max($seller, $buyer)]) === 1 ? 1 : 0;
     $db->run('INSERT INTO `v4_sold` (`item`, `day`, `step`, `pairs`, `n`, `money`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `pairs` = `pairs` + VALUES(`pairs`), `n` = `n` + VALUES(`n`), `money` = `money` + VALUES(`money`)',
         [$item, $day, (int)floor(log($each) * 10), $new, $qty, $qty * $each]);
     $db->exec('UPDATE `v4_sold_now` SET `made` = 0 WHERE `item` = ?', [$item]);
@@ -93,7 +94,7 @@ function sold_sum(array $rows, ?int $now = null): array
 
 /**
  * What these things usually sell for: item => ['each' (0: too few sales to say), 'low', 'high', 'sales', 'n' => things sold, 'last', 'line' => a price for each of
- * the last 28 days (0 before the first sale), 'bars' => things sold on each]. One query for any number, and two more when some have to be worked out again.
+ * the last 28 days (0 before the first sale), 'bars' => things sold on each]. One query for any number, and one more when some have to be worked out again.
  */
 function sold_usual(array $items): array
 {
@@ -105,20 +106,34 @@ function sold_usual(array $items): array
     sort($ask);
     if ($ask) {
         $marks = fn (array $of): string => implode(', ', array_fill(0, count($of), '?'));
-        foreach ($db->all('SELECT * FROM `v4_sold_now` WHERE `item` IN (' . $marks($ask) . ') AND `made` >= ?', [...$ask, (int)strtotime('today')]) as $r) {
-            $l = json_decode((string)$r['line'], true) ?: [[], []];
-            $have[(int)$r['item']] = ['each' => (int)$r['each_n'], 'low' => (int)$r['low'], 'high' => (int)$r['high'], 'sales' => (int)$r['sales'], 'n' => (int)$r['n'], 'last' => (int)$r['last'], 'line' => $l[0], 'bars' => $l[1]];
-        }
-        $old = array_values(array_diff($ask, array_keys($have)));
-        if ($old) {
-            $by = array_fill_keys($old, []);
-            foreach ($db->all('SELECT `item`, `day`, `step`, `pairs`, `n`, `money` FROM `v4_sold` WHERE `item` IN (' . $marks($old) . ') AND `day` > ?', [...$old, date('Y-m-d', (int)strtotime('noon') - MCC_SOLD_DAYS * 86400)]) as $r) {
-                $by[(int)$r['item']][] = $r;
+        // one question for both: the answer that was kept, or, for a thing without one from today, its sales of the last weeks
+        $by = [];
+        foreach ($db->all('SELECT `i`.`itmid`, `w`.`item` AS `kept`, `w`.`each_n`, `w`.`low`, `w`.`high`, `w`.`sales`, `w`.`n` AS `things`, `w`.`last`, `w`.`line`, `s`.`day`, `s`.`step`, `s`.`pairs`, `s`.`n`, `s`.`money` FROM `items` AS `i`
+                LEFT JOIN `v4_sold_now` AS `w` ON `w`.`item` = `i`.`itmid` AND `w`.`made` >= ? LEFT JOIN `v4_sold` AS `s` ON `w`.`item` IS NULL AND `s`.`item` = `i`.`itmid` AND `s`.`day` > ? WHERE `i`.`itmid` IN (' . $marks($ask) . ')',
+                [(int)strtotime('today'), date('Y-m-d', (int)strtotime('noon') - MCC_SOLD_DAYS * 86400), ...$ask]) as $r) {
+            $item = (int)$r['itmid'];
+            if ($r['kept'] !== null) {
+                $l = json_decode((string)$r['line'], true) ?: [[], []];
+                $have[$item] = ['each' => (int)$r['each_n'], 'low' => (int)$r['low'], 'high' => (int)$r['high'], 'sales' => (int)$r['sales'], 'n' => (int)$r['things'], 'last' => (int)$r['last'], 'line' => $l[0], 'bars' => $l[1]];
+                continue;
             }
+            $by[$item] ??= [];
+            if ($r['day'] !== null) {
+                $by[$item][] = $r;
+            }
+        }
+        foreach (array_diff($ask, array_keys($have), array_keys($by)) as $gone) {
+            $have[$gone] = sold_sum([]);                      // a thing that is no longer in the city
+        }
+        if ($by) {
+            ksort($by);
             $v = [];
             foreach ($by as $item => $rows) {
                 $s = $have[$item] = sold_sum($rows);
                 array_push($v, $item, time(), $s['each'], $s['low'], $s['high'], $s['sales'], $s['n'], $s['last'], json_encode([$s['line'], $s['bars']]));
+            }
+            if (count($by) < 2) {
+                return array_intersect_key($have, array_fill_keys($items, true));          // one is worked out as quickly as it is looked up
             }
             $db->run('INSERT INTO `v4_sold_now` (`item`, `made`, `each_n`, `low`, `high`, `sales`, `n`, `last`, `line`) VALUES ' . implode(', ', array_fill(0, count($by), '(?, ?, ?, ?, ?, ?, ?, ?, ?)'))
                 . ' ON DUPLICATE KEY UPDATE `made` = VALUES(`made`), `each_n` = VALUES(`each_n`), `low` = VALUES(`low`), `high` = VALUES(`high`), `sales` = VALUES(`sales`), `n` = VALUES(`n`), `last` = VALUES(`last`), `line` = VALUES(`line`)', $v);

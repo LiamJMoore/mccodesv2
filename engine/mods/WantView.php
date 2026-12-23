@@ -125,6 +125,6 @@ function want_choose(string $q, int $type): string
 function want_offer(int $item, int $me, string $go = 'Sell to them'): string
 {
     $w = want_best($item, $me);
-    return $w === null ? '' : "<p class='offer'><span><b>" . money_formatter((int)$w['price']) . '</b> each, on the spot</span><small>' . plate_name((int)$w['userid'], $w['username']) . ' wants ' . number_format((int)$w['left_n'])
+    return $w === null ? '' : "<p class='offer'><span><b>" . money_formatter((int)$w['price']) . '</b> each, on the spot</span><small>' . e($w['username']) . ' wants ' . number_format((int)$w['left_n'])
         . "</small><a class='btn ghost' href='itemmarket.php?see=wanted&amp;ID={$w['id']}'>{$go}</a></p>";
 }

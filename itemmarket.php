@@ -45,10 +45,6 @@ $link = function (array $change) use ($sort, $type, $at, $q, $page, $wanted): st
 };
 $to = fn (array $change): string => e('itemmarket.php' . preg_replace('/^&/', '?', $link($change)));
 $token = request_csrf_code('market');
-if ($wanted)
-{
-    want_settle();
-}
 
 $where = '1 = 1';
 $with = [];
@@ -101,7 +97,7 @@ if ($wanted)
         $one['held'] = (int) $db->value('SELECT COALESCE(MAX(`inv_qty`), 0) FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ?', [$userid, $one['itmid']]);
         $one['star'] = isset(kit_stars($userid)[(int) $one['itmid']]) ? 1 : 0;
     }
-    elseif ($id > 0 && $action === '')
+    elseif ($id > 0 && $action === '' && $db->value("SELECT 1 FROM `v4_wants` WHERE `id` = ? AND `userid` = ? AND `state` = 'open'", [$id, $userid]) === null)
     {
         echo play_outcome('info', 'That order has gone', 'Somebody brought the last of it, or it was called off. These are still up.');
     }
