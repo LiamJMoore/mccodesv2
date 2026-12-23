@@ -95,7 +95,11 @@
         total();
     }
     start();
-    document.addEventListener('mcc:swap', start);
+    document.addEventListener('mcc:swap', function () {
+        start();
+        var ask = document.getElementById('sure');                  // the question is at the top, the button was far down
+        if (ask) { ask.scrollIntoView({ block: 'center' }); ask.querySelector('button').focus({ preventScroll: true }); }
+    });
 
     function at(e, what) { return bag && bag.isConnected && e.target.closest ? e.target.closest(what) : null; }
     document.addEventListener('input', function (e) { if (at(e, '#bag-q')) { look(); } });
