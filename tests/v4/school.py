@@ -109,7 +109,14 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     key = re.search(r"value='([^']+)' /><input type='hidden' name='mend'", page).group(1)
     page = s.get("/hospital.php", {"mend": 1, "verf": key})[2]
     check("You have set yourself right" in page and num("SELECT hospital FROM users WHERE userid = 2") == 45 and "name='mend'" not in page, "in hospital, whoever did anatomy can set themselves right")
-    sql("UPDATE users SET hospital = 0 WHERE userid = 2; INSERT INTO coursesdone SELECT 2, crID FROM courses WHERE crID NOT IN (SELECT courseid FROM coursesdone WHERE userid = 2)")
+    sql("UPDATE users SET hospital = 0 WHERE userid = 2; DELETE FROM v3_loans WHERE userid = 2; INSERT IGNORE INTO v3_perks VALUES (2, 'know:figures', '1', 0); "
+        "INSERT INTO v3_loans (userid, principal, repaid, taken, due, chased) VALUES (2, 20000, 0, UNIX_TIMESTAMP() - 345600, UNIX_TIMESTAMP() + 259200, 0)")
+    page = s.get("/loanshark.php")[2]
+    form = [f for f in re.findall(r"<form.*?</form>", page, re.S) if "Check his sums" in f]
+    check(len(form) == 1, "whoever can read figures can check the shark's sums")
+    page = s.get("/loanshark.php", {"do": "sums", "verf": verf(form[0])})[2] if form else ""
+    check(num("SELECT repaid FROM v3_loans WHERE userid = 2") > 0 and "Check his sums" not in page, "once in each loan", sql("SELECT * FROM v3_loans"))
+    sql("DELETE FROM v3_loans WHERE userid = 2; INSERT INTO coursesdone SELECT 2, crID FROM courses WHERE crID NOT IN (SELECT courseid FROM coursesdone WHERE userid = 2)")
     sql("DELETE FROM coursesdone WHERE userid = 1; INSERT INTO coursesdone SELECT 1, crID FROM courses")
     boss = Session(srv.base)                                                # the owner is told how many queries a page took
     boss.login("admin", "adminpass1")

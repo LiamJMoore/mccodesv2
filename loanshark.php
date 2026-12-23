@@ -47,7 +47,7 @@ $steps .= "<li class='men" . ($l !== null && $l['overdue'] ? ' now' : '') . "'>{
 echo str_replace('%s', $steps, $form);
 if ($l !== null && school_knows((int)$userid, 'figures') && (perks_of((int)$userid)['school:sums'] ?? '') !== (string)$l['taken']) {
     $wait = $l['taken'] + MCC_SCHOOL_SUMS_DAYS * 86400 - time();
-    echo play_form('loanshark.php', 'loan_sums', "<button class='ghost'" . ($wait > 0 ? ' disabled' : '') . '>Check his sums</button> <small>You can read a page of figures. ' . ($wait > 0 ? 'Come back in ' . time_left($wait) . ', when he has had time to make a mistake.' : 'A day&rsquo;s interest off, once in each loan.') . '</small>', ['do' => 'sums']);
+    echo play_form('loanshark.php', 'loan_sums', "<button class='ghost' style='margin-top:12px'" . ($wait > 0 ? ' disabled' : '') . '>Check his sums</button><small style=\'display:block;margin-top:8px\'>You can read a page of figures. ' . ($wait > 0 ? 'Come back in ' . time_left($wait) . ', when he has had time to make a mistake.' : 'A day&rsquo;s interest off, once in each loan.') . '</small>', ['do' => 'sums']);
 }
 $find = max(0, $me['money']) + max(0, $me['bankmoney']);
 echo "<div class='shark-low'><section><h4>When his men come</h4><p>After " . MCC_LOAN_TERM_DAYS . ' days they take what you owe from your pocket, then from your <a href=\'bank.php\'>bank account</a>. If that does not cover it, you spend ' . MCC_LOAN_HOSPITAL . ' minutes in hospital and they are back the next day.</p><p>If they came now they would find <b>' . money_formatter($find) . '</b>'

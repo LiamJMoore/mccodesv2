@@ -33,7 +33,7 @@ if ($ir['hospital'] > 0 && school_mends($userid) > 0)
         player_refresh();
     }
     if ($ir['hospital'] > 3 && perk_used_today($userid, 'school_mend') < school_mends($userid)) {
-        echo play_form('hospital.php', 'school_mend', "<button class='ghost'>Set yourself right</button> <small>You have done anatomy. A quarter of what is left, " . MCC_SCHOOL_MEND_MOST . ' minutes at most, ' . (school_mends($userid) === 2 ? 'twice' : 'once') . ' a day.</small>', ['mend' => 1]);
+        echo play_form('hospital.php', 'school_mend', "<button class='ghost'>Set yourself right</button><small style='display:block;margin-top:8px'>You have done anatomy. A quarter of what is left, " . MCC_SCHOOL_MEND_MOST . ' minutes at most, ' . (school_mends($userid) === 2 ? 'twice' : 'once') . ' a day.</small>', ['mend' => 1]);
     }
 }
 if ($ir['hospital'] > 0)
