@@ -110,6 +110,21 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
 | Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
 | Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |
+| The old hands | `criminal.php?see=name` | `Elders.php`, `Wake.php` | Eight masters teach the trades; jobs leave consequences and a name |
+| Housebreaking | `prowl.php` | `Prowl*.php` | Case a street, then one house a day. No dice inside: every step shows its minutes and noise |
+| The long con | `con.php` | `Con*.php` | Meet a mark daily and keep your lies straight; nothing on the page repeats what a player said |
+| The night roads | `convoy.php` | `Convoy*.php` | One load every 20 hours; a player can lose only what they put in |
+| Nights | `siege.php` | `Siege*.php` | Gangs fight for a precinct by orders left beforehand. The rules are `SiegeRules.php`, simulated by `tools/dev/siege_sim.php` |
+| The house | `yourgang.php?action=table` | `Gang*.php` | A table to argue at, orders, a way to be made, and a past |
+| People in companies | `business.php?t=crew` | `Firm*.php` | Companies hire people by name; what happens between them runs for days |
+| Lines and tenders | `business.php`, `tenders.php` | `FirmLine*.php`, `FirmTender*.php` | A line of a company's own, and sealed bids for city work |
+| Working life | `job.php` | `CareerFolk.php`, `engine/careers/` | Colleagues, a story for each trade, directions, references |
+| The insider | `insider.php` | `Insider*.php` | Shifts turn up dated secrets to use, sell or keep |
+| The school | `education.php` | `School*.php` | Courses teach abilities: ask `school_knows($id, 'locks')`. Lessons, exams and degrees are optional |
+| Life inside | `inside.php`, `breakout.php` | `Yard*.php` | Prisoners and guards who remember, a trade, a cell, parcels, and breakouts planned from outside |
+| Founders and friends | `founders.php`, `invite.php` | `Founders.php`, `Invites.php` | A hundred numbered stones; both sides of an invitation are paid at levels 5, 10 and 25 |
+| The city's book | `history.php` | `Chronicle*.php` | Writes itself every half hour; other parts call `chronicle_later()`, and staff can ink out a line |
+| The Big Blackout | `blackout.php` | `Blackout*.php` | Called, moved or stopped from the switchboard; off when the setting `engine_happening` is off |
 
 A few percent here and there add up: when a system pays money, compare it with a day's income in
 `tools/dev/economy.php` first, and let what it adds go through `bonus_provide()`, where the caps are.

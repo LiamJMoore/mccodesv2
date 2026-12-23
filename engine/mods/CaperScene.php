@@ -55,10 +55,10 @@ function caper_moment(string $id): ?array
     return caper_book()[explode(':', $id)[0]]['moments'][$id] ?? null;
 }
 
-/** How many decisions a crime takes, or 0 if one press is all there is to it. */
-function caper_steps(int $brave): int
+/** How many decisions a crime takes, or 0 if one press is all there is to it. $taught: with an old hand in that trade you can take your time over anything. */
+function caper_steps(int $brave, bool $taught = false): int
 {
-    if ($brave < MCC_SCENE_FROM) {
+    if ($brave < MCC_SCENE_FROM && !$taught) {
         return 0;
     }
     $n = 0;
@@ -110,7 +110,7 @@ function caper_player(int $userid, bool $lock = false): ?array
 function caper_press_chance(array $c, array $who, array $row, int $extra): ?int
 {
     $points = caper_points(caper_of($c), $who, $row);
-    unset($points['stats']);
+    $points['stats'] = wake_mark($row, (int)($c['crimeID'] ?? 0))[0] ?? 0;
     try {
         return crime_odds((string)$c['crimePERCFORM'], $who, $extra, array_sum($points))['chance'];
     } catch (FormulaError) {
@@ -123,7 +123,7 @@ function caper_open(int $userid, int $crime): ?string
 {
     global $db;
     $c = caper_crime($crime);
-    if ($c === null || caper_steps((int)$c['crimeBRAVE']) === 0) {
+    if ($c === null) {
         return 'There is nothing to plan about that one.';
     }
     if (weather_crime_shut($c, weather_city_of($userid)) !== '') {
@@ -136,8 +136,13 @@ function caper_open(int $userid, int $crime): ?string
             return 'No crimes from a cell or a hospital bed.';
         }
         $row = caper_row($userid, true);
-        if ($row['job'] !== null && $row['job']['step'] > 0) {
+        if ($row['job'] !== null && ($row['job']['step'] > 0 || isset($row['job']['snag']))) {
             return null;
+        }
+        $trade = caper_of($c);
+        $steps = caper_steps((int)$c['crimeBRAVE'], isset(elder_mine($row)[$trade]));
+        if ($steps === 0) {
+            return 'There is nothing to plan about that one.';
         }
         if ((int)$me['brave'] < (int)$c['crimeBRAVE']) {
             return 'You do not have enough brave for this one. It comes back every five minutes.';
@@ -150,16 +155,15 @@ function caper_open(int $userid, int $crime): ?string
         if ($chance < MCC_SCENE_CHANCE) {
             return 'You can think about this one all night. It is still beyond you. Come back when it is at least ' . MCC_SCENE_CHANCE . '% on a good day.';
         }
-        $trade = caper_of($c);
         $book = caper_book();
         $all = array_keys(($book[$trade]['moments'] ?? []) + $book['any']['moments']);
         $fresh = array_values(array_diff($all, $row['seen'])) ?: $all;
         shuffle($fresh);
-        $steps = caper_steps((int)$c['crimeBRAVE']);
-        // one more than it needs, for whoever can let a moment pass
-        $ahead = array_slice(array_values(array_unique([...$fresh, ...$row['seen']])), 0, $steps);
+        // more than it needs: one for whoever can let a moment pass, and one for whoever stays for another thing
+        $ahead = array_slice(array_values(array_unique([...$fresh, ...$row['seen']])), 0, $steps + (elder_open($row, [], ['more']) ? 1 : 0));
+        $row['job'] = ['before' => $row['job']['before'] ?? $row['last'], 'crime' => $crime, 'trade' => $trade, 'step' => 0, 'steps' => $steps, 'ahead' => $ahead, 'pot' => 100, 'marks' => 0, 'look' => false, 'passed' => false, 'seen' => 0, 'hurt' => 0, 'paid' => false, 'said' => '']
+            + (($note = elder_notice($row, $steps)) !== null ? ['note' => $note] : []);
         $row['last'] = $crime;
-        $row['job'] = ['crime' => $crime, 'trade' => $trade, 'step' => 0, 'steps' => $steps, 'ahead' => $ahead, 'pot' => 100, 'marks' => 0, 'look' => false, 'passed' => false, 'seen' => 0, 'hurt' => 0, 'paid' => false, 'said' => ''];
         caper_save($userid, $row);
         return null;
     });
@@ -185,7 +189,9 @@ function caper_choose(int $userid, int $seq, string $key): array
     $bonus = ['pay' => bonus_percent($userid, 'crime_pay'), 'chance' => bonus_percent($userid, 'crime_success')];
     $heat = heat_facts($userid)['level'];
     $c = null;
-    $out = $db->transaction(function () use ($db, $userid, $seq, $key, $bonus, $heat, &$c): array {
+    $later = [];
+    $out = $db->transaction(function () use ($db, $userid, $seq, $key, $bonus, $heat, &$c, &$later): array {
+        $later = [];
         $me = caper_player($userid, true);
         $row = caper_row($userid, true);
         $job = $row['job'];
@@ -196,7 +202,7 @@ function caper_choose(int $userid, int $seq, string $key): array
             return ['why' => 'You are going nowhere.'];
         }
         $c = caper_crime($job['crime']);
-        if ($c === null || !($ways = caper_ways($job))) {                 // staff took the crime, or the book lost the page
+        if ($c === null || (!($ways = caper_ways($job)) && !isset($job['done']) && !isset($job['snag']))) {                 // staff took the crime, or the book lost the page
             $row['job'] = null;
             caper_save($userid, $row);
             return ['why' => 'The job fell through. Nobody is quite sure why.'];
@@ -208,7 +214,87 @@ function caper_choose(int $userid, int $seq, string $key): array
         $text = '';
         $hp = 0;
         $slip = '';
-        if ($key === 'leave') {
+        $ways += elder_ways($row, $job);
+        $techs = elder_known($row);
+        $still = function (array $job, string $title, string $text, bool $ok = true) use (&$row, $userid): array {          // the job goes on from here
+            $job['said'] = '';
+            $row['job'] = $job;
+            caper_save($userid, $row);
+            return ['on' => true, 'ok' => $ok, 'title' => $title, 'text' => $text];
+        };
+        if (isset($job['snag'])) {                                      // it has ended badly, and there is a way to stay in it
+            $t = elder_open($row, $job, ['slip'])[$key] ?? null;
+            if ($t === null) {
+                if ($key !== 'take') {
+                    return ['why' => 'There is no way round this one.'];
+                }
+                $end = $job['snag'];
+                $text = $job['bad'];
+            } else {
+                $l = elder_words($t['trade'])['learn'][$t['n']];
+                $job['used'][] = $key;
+                unset($job['snag'], $job['bad']);
+                if ($t['by'] === 'hp') {
+                    $hp = min((int)$me['hp'] - 1, max(1, (int)round((int)$me['maxhp'] * elder_figure($t, 'hp', $job['trade']) / 100)));
+                    if ($hp < 1) {
+                        return ['why' => 'You have nothing left to go through them with.'];
+                    }
+                    $db->exec('UPDATE `users` SET `hp` = `hp` - ? WHERE `userid` = ?', [$hp, $userid]);
+                    $job['hurt'] += $hp;
+                } elseif ($t['by'] === 'heat') {
+                    $later[] = ['heat', (string)elder_figure($t, 'heat', $job['trade'])];
+                }
+                $job['pot'] = elder_left($t, $job);
+                $job['step']++;
+                if ($job['step'] < $job['steps']) {
+                    return ['hurt' => $hp] + $still($job, $t['name'], $l['good']);
+                }
+                $text = $l['good'];
+                $end = 'win';
+            }
+        } elseif (isset($job['done'])) {                                // it is done, and there is something to be done about that
+            $t = elder_last($row, $job)[$key] ?? null;
+            if ($t === null) {
+                if ($key !== 'home') {
+                    return ['why' => 'It is done. Go home.'];
+                }
+                $end = 'win';
+                $text = 'You close the door behind you, the way a person does who lives there.';
+            } else {
+                $l = elder_words($t['trade'])['learn'][$t['n']];
+                $job['used'][] = $key;
+                if ($t['kind'] === 'tidy') {
+                    $job['pot'] = max(10, $job['pot'] - elder_figure($t, 'pot', $job['trade']));
+                    $job['tidy'] = true;
+                    $end = 'win';
+                    $text = $l['good'];
+                } else {
+                    unset($job['done']);
+                    $job['base'] = $job['steps']++;
+                    $job['more'] = elder_figure($t, 'pay', $job['trade']);
+                    return $still($job, $t['name'], $l['good']);
+                }
+            }
+        } elseif (isset($techs[$key]) && $techs[$key]['kind'] === 'dodge') {
+            $t = elder_open($row, $job, ['dodge'])[$key] ?? null;
+            if ($t === null || $job['step'] === 0) {
+                return ['why' => 'Not here.'];
+            }
+            if ($t['by'] === 'brave' ? !bar_spend($userid, 'brave', elder_brave($t, $job, $cost)) : false) {
+                return ['why' => 'You have not the brave left to sit and wait.'];
+            }
+            $job['used'][] = $key;
+            $job['pot'] = elder_left($t, $job);
+            $job['step']++;
+            $text = elder_words($t['trade'])['learn'][$t['n']]['good'];
+            if ($job['step'] < $job['steps']) {
+                return $still($job, $t['name'], $text);
+            }
+            if (!isset($job['more']) && elder_last($row, $job)) {
+                return $still(['done' => 1] + $job, $t['name'], $text);
+            }
+            $end = 'win';
+        } elseif ($key === 'leave') {
             if ($job['step'] === 0) {
                 $row['job'] = null;
                 caper_save($userid, $row);
@@ -239,7 +325,7 @@ function caper_choose(int $userid, int $seq, string $key): array
             caper_save($userid, $row);
             return ['on' => true, 'ok' => true, 'title' => 'Not that one', 'text' => 'You have been here before. You let it go by, and there is something else behind it.'];
         } else {
-            $way = ctype_digit($key) ? $ways[(int)$key] ?? null : null;
+            $way = $ways[$key] ?? null;
             if ($way === null) {
                 return ['why' => 'That is not one of your choices.'];
             }
@@ -252,15 +338,20 @@ function caper_choose(int $userid, int $seq, string $key): array
                 return ['why' => 'You do not have enough brave for this one. It comes back every five minutes.'];
             }
             $job['paid'] = true;
-            $odds = caper_way_odds($way, caper_step_chance($chance, $job['steps']), $job, $me, $heat)['chance'];
+            $odds = caper_way_odds($way, caper_step_chance($chance, $job['base'] ?? $job['steps']), $job, $me, $heat)['chance'];
+            if (isset($way['tech'])) {
+                $job['used'][] = $way['tech'];
+            }
+            $job['bold'] = ($job['bold'] ?? 0) + ($key === '0' ? 1 : 0);
             $ok = random_int(1, 100) <= $odds;
             $text = $ok ? $way['good'] : $way['bad'];
             $luck = $ok ? 1 : random_int(1, 4);                           // of what goes wrong: half only costs something, a quarter you run, a quarter they have you
             if ($ok) {
-                $job['pot'] += $way['pay'];
+                $job['pot'] += $way['pay'] + ($job['more'] ?? 0);
             } elseif ($luck <= 2) {
                 $slip = $way['risk'];
                 if ($way['risk'] === 'drop') {
+                    $job['drop'] = true;
                     $job['pot'] = max(10, $job['pot'] - ($level >= 10 ? (int)round(MCC_SCENE_DROP * 0.6) : MCC_SCENE_DROP));
                 } elseif ($way['risk'] === 'seen') {
                     $job['seen']++;
@@ -272,6 +363,9 @@ function caper_choose(int $userid, int $seq, string $key): array
                 }
             } else {
                 $end = $luck === 3 ? 'run' : 'jail';
+                if (elder_open($row, $job, ['slip'])) {
+                    return $still(['snag' => $end, 'bad' => $text] + $job, $end === 'jail' ? 'They have you' : 'It is coming apart', $text, false);
+                }
             }
             if ($end === '') {
                 $job['step']++;
@@ -281,6 +375,9 @@ function caper_choose(int $userid, int $seq, string $key): array
                     caper_save($userid, $row);
                     return ['on' => true, 'ok' => $ok, 'text' => $text, 'risk' => $slip, 'hurt' => $hp];
                 }
+                if (!isset($job['more']) && elder_last($row, $job)) {
+                    return ['risk' => $slip, 'hurt' => $hp] + $still(['done' => 1] + $job, 'It is done', $text, $ok);
+                }
                 $end = 'win';
             }
         }
@@ -288,7 +385,7 @@ function caper_choose(int $userid, int $seq, string $key): array
         // it is over
         $share = $end === 'win' || $end === 'leave' ? caper_hand($job) : 0;
         $clean = $end === 'win';
-        $out = ['end' => $end, 'text' => $text, 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'hurt' => $job['hurt'], 'seen' => $job['seen'], 'risk' => $slip, 'rank_up' => 0, 'share' => $share];
+        $out = ['end' => $end, 'text' => $text, 'crime' => $c, 'money' => 0, 'crystals' => 0, 'exp' => 0, 'item' => '', 'jail' => 0, 'hurt' => $job['hurt'], 'seen' => $job['seen'], 'risk' => $slip, 'rank_up' => 0, 'share' => $share, 'tidy' => $job['tidy'] ?? false];
         $streak = crime_streak($userid);
         $done ??= (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $job['crime']], 0);
         if ($share > 0) {
@@ -304,6 +401,8 @@ function caper_choose(int $userid, int $seq, string $key): array
             }
         }
         $out['learned'] = caper_learn($row, $job['trade'], $cost / max(1, (int)$me['maxbrave']), $end === 'win' ? 'scene' : ($end === 'leave' ? 'win' : 'part'), $clean ? MCC_CAPER_FIND['scene'] : 0);
+        $out['learned']['more'] = wake_saw($userid, $row, $job['trade'], ['end' => $end, 'scene' => true, 'last' => $job['before'] ?? 0, 'seen' => $job['seen'] > 0, 'hurt' => $job['hurt'] > 0, 'drop' => !empty($job['drop']), 'look' => $job['look'],
+            'bold' => ($job['bold'] ?? 0) >= $job['steps'], 'used' => $job['used'] ?? [], 'tidy' => $out['tidy']], $c, $cost / max(1, (int)$me['maxbrave']), $later);
         $met = array_slice($job['ahead'], 0, max(0, min($job['step'], $job['steps'] - 1)));
         $row['seen'] = array_slice(array_values(array_unique([...array_diff($row['seen'], $met), ...$met])), -7);
         $row['job'] = null;
@@ -312,9 +411,12 @@ function caper_choose(int $userid, int $seq, string $key): array
     });
     if (isset($out['end']) && $out['end'] !== 'off') {
         crime_after($userid, $c, $out['end'] === 'leave' ? 'win' : ($out['end'] === 'run' ? 'fail' : $out['end']), $out, $out['end'] === 'win' || $out['end'] === 'leave', $out['seen']);
+        wake_after($userid, $later);
         if ($out['end'] === 'win') {
             progress_add($userid, 'capers');
         }
+    } else {
+        wake_after($userid, $later);
     }
     return $out;
 }

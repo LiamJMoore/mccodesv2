@@ -440,7 +440,8 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             'counts' => array_filter(array_intersect_key($counts, array_flip(['crimes', 'fights_won', 'heists', 'races_won', 'cases', 'relics', 'runs', 'bosses'])))];
         $before = ['name' => bin2hex((string)$me['username']), 'user' => array_intersect_key($me, array_flip(['level', 'exp', 'maxenergy', 'maxbrave', 'maxhp', 'crimexp', 'job', 'jobrank', 'course', 'cdays', 'location'])), 'stats' => array_intersect_key($me, array_flip(['strength', 'agility', 'guard', 'labour', 'IQ'])),
             'purse' => $purse, 'keep' => $keep, 'trust' => $f['trust'], 'trust_level' => $f['trust_level'], 'wish' => [$f['wish'], $f['wish_from'], $f['wish_done']], 'start' => $f['start'], 'born' => $f['born'],
-            'skills' => $db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]), 'courses' => array_column($db->all('SELECT `courseid` FROM `coursesdone` WHERE `userid` = ?', [$userid]), 'courseid')];
+            'skills' => $db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]), 'courses' => array_column($db->all('SELECT `courseid` FROM `coursesdone` WHERE `userid` = ?', [$userid]), 'courseid'),
+            'papers' => array_values(school_papers($userid)), 'career' => $db->row('SELECT `job`, `post`, `trade`, `perk`, `left_trade`, `left_perk`, `standing`, `here`, `seen`, `asked`, `shift`, `way` FROM `v4_career` WHERE `userid` = ?', [$userid])];
         $db->insert('v4_family_elders', ['userid' => $userid, 'generation' => $generation, 'name' => substr(html_entity_decode((string)$me['username'], ENT_QUOTES, 'ISO-8859-1'), 0, 64), 'level' => (int)$me['level'], 'born' => $f['born'], 'retired' => $now,
             'place' => $p['place'], 'trait' => $p['trait'], 'spouse' => substr((string)($spouse['username'] ?? ''), 0, 64), 'words' => (string)hex2bin($p['words']), 'facts' => json_encode($facts, JSON_INVALID_UTF8_SUBSTITUTE), 'face' => family_face($userid), 'before' => json_encode($before)]);
         $db->insert('v4_family_traits', ['userid' => $userid, 'trait' => $p['trait'], 'generation' => $generation]);
@@ -467,11 +468,14 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             $cash += MCC_FAMILY_STARTS[$s]['money'];
             $gems += MCC_FAMILY_STARTS[$s]['crystals'];
         }
+        job_quit($userid);                                               // left like any other job: the trade lends the heir half, and there is a line in the record
         $db->exec('UPDATE `users` SET `username` = ?, `level` = 1, `exp` = 0, `energy` = 12, `maxenergy` = 12, `brave` = 5, `maxbrave` = 5, `hp` = 100, `maxhp` = 100, `will` = `maxwill`, `crimexp` = 0,
                    `job` = 0, `jobrank` = 0, `course` = 0, `cdays` = 0, `location` = 1 WHERE `userid` = ?', [$p['name'] !== '' ? $p['name'] : $me['username'], $userid]);
         $db->exec('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` = ?', [...array_values($stats), $userid]);
         $db->exec('DELETE FROM `v4_skills` WHERE `userid` = ?', [$userid]);
         $db->exec('DELETE FROM `coursesdone` WHERE `userid` = ?', [$userid]);
+        $db->exec('DELETE FROM `v4_school_papers` WHERE `userid` = ?', [$userid]);
+        school_count($userid);
         trade_money($userid, $cash, 'pocket money for the heir');
         $gems > 0 && wallet_give($userid, 'crystals', $gems);
         [$stat] = MCC_FAMILY_WISHES[$p['wish']];
@@ -533,6 +537,7 @@ function family_undo(int $elder, ?int $now = null): ?string
         }
         $b = json_decode((string)$el['before'], true);
         $u = $b['user'] + ['username' => (string)hex2bin($b['name'])];
+        job_quit($id);                                                   // whatever the heir did for a living
         $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]);
         $db->exec('UPDATE `users` SET `username` = ?, `level` = ?, `exp` = ?, `energy` = ?, `maxenergy` = ?, `brave` = ?, `maxbrave` = ?, `hp` = ?, `maxhp` = ?, `crimexp` = ?, `job` = ?, `jobrank` = ?, `course` = ?, `cdays` = ? WHERE `userid` = ?',
             [$name, $u['level'], $u['exp'], $u['maxenergy'], $u['maxenergy'], $u['maxbrave'], $u['maxbrave'], $u['maxhp'], $u['maxhp'], $u['crimexp'], $u['job'], $u['jobrank'], $u['course'], $u['cdays'], $id]);
@@ -543,6 +548,15 @@ function family_undo(int $elder, ?int $now = null): ?string
         }
         foreach ($b['courses'] as $c) {
             $db->exec('INSERT INTO `coursesdone` (`userid`, `courseid`) SELECT ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `coursesdone` WHERE `userid` = ? AND `courseid` = ?)', [$id, (int)$c, $id, (int)$c]);
+        }
+        // the stats are the old ones again, so what the old examinations paid is paid
+        foreach ($b['papers'] ?? [] as $p) {
+            $db->run('REPLACE INTO `v4_school_papers` (`' . implode('`, `', array_keys($p)) . '`) VALUES (' . implode(', ', array_fill(0, count($p), '?')) . ')', array_values($p));
+        }
+        school_count($id);
+        if (($c = $b['career'] ?? null) !== null) {
+            $db->run('UPDATE `v4_career` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($c))) . ' WHERE `userid` = ?', [...array_values($c), $id]);
+            unset($GLOBALS['mcc_career_perks'][$id]);
         }
         // what the trust has paid out already is not paid twice
         $drawn = max(0, (int)$b['trust'] + (int)$b['keep'] - (int)$f['trust']);

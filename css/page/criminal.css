@@ -160,3 +160,46 @@
   .hand{margin-left:0;flex-basis:100%}
   .before form{display:grid}.page .before button{justify-content:center;flex-wrap:wrap;gap:0 8px}
 }
+
+/* the old hands: their rooms, and what they teach (engine/mods/EldersView.php) */
+.elder-chip,.turned-up{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);text-decoration:none}
+.elder-chip small,.turned-up small{display:block;color:var(--mute);font-size:13px;line-height:1.3}.elder-chip b,.turned-up b{display:block;line-height:1.25}
+.elder-face{display:block;border-radius:50%;background:#232329}
+.elder-chip.new small{color:var(--acc3)}.elder-chip:hover b,.turned-up:hover b,.eight a:hover b{color:var(--acc3)}
+.trade .elder-chip{order:-1;flex:0 0 auto;padding-right:10px}.elder-chip .ico{margin:0 5px;color:var(--mute)}
+.known a{display:inline-block;margin:-10px 0;padding:10px 0;font:900 20px/1.2 var(--disp)}
+.page .turned-up{margin:0 0 12px;padding:8px 14px;border:1px solid var(--acc);border-radius:var(--r2);background:var(--acc-dim)}
+.ways .taught{border-color:var(--acc2);background:var(--acc-dim)}
+.elder{display:grid;gap:16px;max-width:1000px;margin:0 auto}.elder p{max-width:66ch}
+.page .elder-back{display:flex;justify-content:space-between;max-width:none;margin:0}.elder-back a{display:inline-flex;align-items:center;min-height:44px}
+.room{position:relative;margin:0;overflow:hidden;border-radius:var(--r);background:#0E0E10}
+.room img{display:block;width:100%;height:auto}.room.dark img{filter:brightness(.22) saturate(.3)}
+.room figcaption{padding:14px 20px 15px}.page .room h3{margin:0;font:900 38px/1 var(--disp)}.page .room p{max-width:none;margin:5px 0 0;color:var(--mute)}
+.elder .outcome{margin:0}
+.elder-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:30px}.elder-cols>div{display:grid;gap:14px;align-content:start}.page .elder-cols p,.page .elder-cols h4{margin:0}
+.says{margin:0;font:700 23px/1.35 var(--disp)}
+.elder .happens p{margin-top:5px}
+.page .elder .job{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;max-width:none;margin:9px 0 0}
+.elder .notches{display:flex;flex:0 0 auto;margin:0}.elder .notches i{flex:0 0 22px}
+.elder .turn{padding-top:14px;border-top:1px solid var(--line)}.turn p+form,.turn h4+p{margin-top:8px}
+.page .elder .ghost{min-height:44px;padding:8px 16px;border:1px solid var(--line2);background:none;color:var(--ink)!important;box-shadow:none}
+.wants{margin:9px 0 0;padding-left:20px;color:var(--mute)}
+.regard .bar{margin-top:8px;height:5px}
+.temper{margin:0}.temper div{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.temper dt{color:var(--mute)}.temper dd{margin:0}
+.learn{display:grid;gap:12px;margin:0;padding:0;list-style:none}.learn li{display:grid;grid-template-columns:1fr auto;gap:1px 10px;color:var(--mute)}.learn span{font-size:13.5px}.learn small{grid-column:1/-1;font-size:14px;line-height:1.45}
+.learn .known b{color:var(--acc3)}.learn .known small{color:var(--ink)}
+/* a name, the eight of them, and what came of it */
+.called{padding:22px 0 18px;border-bottom:1px solid var(--line)}.page .called h3{margin:2px 0 6px;font:900 clamp(38px,7vw,68px)/1 var(--disp)}.page .called p{margin:0;color:var(--mute)}
+.page .g1 h3{color:var(--acc3)}.page .g2 h3,.page .g3 h3{color:var(--acc)}
+.known-for{display:grid;gap:8px;max-width:520px;margin:0;padding:0;list-style:none}.known-for li{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:12px}.known-for .bar{height:6px}
+.page .elder>h4,.page .elder>.quiet{margin:0}
+.eight{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 26px;margin:0;padding:0;list-style:none}
+.eight a{display:flex;align-items:center;gap:14px;padding:8px 0;color:var(--ink);text-decoration:none}.eight b,.eight small{display:block}.eight small{color:var(--mute);font-size:13.5px;line-height:1.4}
+.eight .mine img{box-shadow:0 0 0 3px var(--acc)}.eight .far img{filter:brightness(.25) saturate(.2)}
+.came-of{margin:0;padding:0;list-style:none}.came-of li{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.came-of time{color:var(--mute);font-size:14px}.page .came-of p{margin:0}
+@media (max-width:900px){
+  .elder{gap:13px}.room img{height:210px;object-fit:cover}.page .room h3{font-size:29px}.room figcaption{padding:11px 14px 12px}
+  .elder-cols{grid-template-columns:minmax(0,1fr);gap:22px}.says{font-size:21px}
+  .trade .elder-chip{flex-basis:100%}
+  .known-for li{grid-template-columns:140px 1fr}
+}

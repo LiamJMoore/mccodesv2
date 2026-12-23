@@ -1,0 +1,32 @@
+@import url(business.css);
+/* tenders: the board, the desk, the box and the site */
+.board,.tender-art{display:block;width:100%;height:auto}.tender-art text{font-family:var(--disp)}
+.board a:hover rect:nth-of-type(2),.board a:focus-visible rect:nth-of-type(2){fill:#FFF8E4}
+.co-scene .tender-art{max-height:340px}fieldset{margin-top:14px}
+.back{margin:0 0 4px}.back a{display:inline-block;padding:9px 0}
+.board-list,.going,.offers,.knows,.by-tender ul,.plaques{list-style:none;margin:0;padding:0}
+.page section{margin:0 0 30px}.page section>h4{margin:0 0 10px;font-size:26px}
+.board-list li{display:grid;grid-template-columns:52px minmax(0,1.9fr) minmax(0,.9fr) minmax(0,1fr);gap:8px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.board-list a{color:var(--ink)!important;padding:6px 0}.board-list b,.going b{display:block;font:900 22px/1.1 var(--disp)}.board-list small,.going small,.offers small{display:block}.board-list a:hover b,.going a:hover b{color:var(--acc3)}
+.board-list strong,.offers strong{font:900 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.board-list .face,.desk .face{border-radius:6px}
+.waits span b,.waits span small{display:block}
+.going li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 56px;gap:18px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.going a{color:var(--ink)!important}.going li>small{text-align:right}
+.by-tender ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px}.by-tender b{display:block;margin:7px 0 2px;font:900 19px/1.15 var(--disp);color:var(--ink)}.by-tender small{color:var(--mute)}
+.desk .who{display:flex;gap:18px;align-items:center;margin:0 0 14px}.desk h4{margin:0 0 4px;font-size:28px}.desk .who p{margin:0;max-width:34em}
+.knows{border-top:1px solid var(--line)}.knows li{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}.knows .un span{color:var(--mute);font-style:italic}
+.knows+.quiet{margin:10px 0 18px}
+.words{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.with{display:flex;flex-wrap:wrap;gap:12px 18px;margin:0 0 18px}.with label{display:grid;gap:4px;flex:1 1 240px;min-width:0;color:var(--mute)}.with select{width:100%}.with small{flex-basis:100%}
+.ask.word{border-color:var(--acc2)}
+.offers li{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 64px;gap:8px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.offers b{font:900 21px/1.15 var(--disp)}.offers .mark{text-align:right}.offers .won{background:#241F12;box-shadow:0 0 0 0 #241F12;margin:0 -12px;padding-inline:12px}
+.end-of-it{margin:0 0 14px;font-size:21px;line-height:1.45;color:#E9E1CC;max-width:34em}
+.end .plain{padding:4px 0 14px}
+@media (max-width:900px){
+  .board-list li{grid-template-columns:52px minmax(0,1fr) auto;align-items:start}.board-list li>div:last-child{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+  .board-list li>div:nth-of-type(1){text-align:right}.board-list strong{font-size:18px}.board-list div small{max-width:92px}.board-list li>div:last-child small{max-width:none}
+  .by-tender ul{grid-template-columns:repeat(2,minmax(0,1fr))}.going li{grid-template-columns:minmax(0,1fr) 70px 48px;gap:10px}
+  .knows li{grid-template-columns:minmax(0,1fr);gap:2px}.offers li{grid-template-columns:minmax(0,1fr) auto}.offers li>div:nth-child(2){grid-row:2;grid-column:1/-1}.offers .mark{grid-row:1;grid-column:2}
+  .co-scene .board{width:200%;margin-left:-20%}.co-scene:has(.board){overflow:hidden}
+}
+.tn-gap,.diary{margin-bottom:28px}

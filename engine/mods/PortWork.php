@@ -253,6 +253,7 @@ function port_edge(string $kind, int $userid, int $city, array $me, array $ctx):
     } else {
         $out[] = ['A hired skiff, in this', (int)round($sea['sea'])];
     }
+    $out[] = ['What you learned of the sea', $kind !== 'lift' && school_knows($userid, 'sea') ? MCC_SCHOOL_SEA : 0];
     if (isset($ctx['mate'])) {
         $out[] = [$ctx['mate']['name'] . ' at your side', port_mate_points($ctx['mate'], $kind)];
     }

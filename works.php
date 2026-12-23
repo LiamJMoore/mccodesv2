@@ -155,4 +155,5 @@ foreach (MCC_WORKS_SITES as $site => $where) {
     $more = count($w['givers']) - MCC_WORKS_NAMES_ON_PLAQUE;
     echo '</ol>' . ($more > 0 ? "<p>and {$more} more, in smaller letters</p>" : '') . '</div></div></section>';
 }
+echo tender_works_html($city);
 $h->endpage();

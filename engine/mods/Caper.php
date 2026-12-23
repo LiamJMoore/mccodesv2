@@ -110,6 +110,7 @@ function caper_row(int $userid, bool $lock = false): array
         $out[$k] = json_decode((string)($r[$k] ?? ''), true) ?: [];
     }
     $out['job'] = json_decode((string)($r['job'] ?? ''), true) ?: null;
+    $out['life'] = json_decode((string)($r['life'] ?? ''), true) ?: [];         // the old hands, what jobs left behind, and a name: Elders.php, Wake.php
     return $out;
 }
 
@@ -117,8 +118,8 @@ function caper_row(int $userid, bool $lock = false): array
 function caper_save(int $userid, array $row): void
 {
     global $db;
-    $db->run('UPDATE `v4_craft` SET `skill` = ?, `kit` = ?, `finds` = ?, `seen` = ?, `job` = ?, `last` = ?, `seq` = `seq` + 1 WHERE `userid` = ?',
-        [json_encode((object)$row['skill']), json_encode((object)$row['kit']), json_encode((object)$row['finds']), json_encode(array_values($row['seen'])), $row['job'] === null ? '' : json_encode($row['job']), (int)($row['last'] ?? 0), $userid]);
+    $db->run('UPDATE `v4_craft` SET `skill` = ?, `kit` = ?, `finds` = ?, `seen` = ?, `job` = ?, `last` = ?, `life` = ?, `seq` = `seq` + 1 WHERE `userid` = ?',
+        [json_encode((object)$row['skill']), json_encode((object)$row['kit']), json_encode((object)$row['finds']), json_encode(array_values($row['seen'])), $row['job'] === null ? '' : json_encode($row['job']), (int)($row['last'] ?? 0), empty($row['life']) ? null : json_encode($row['life'], JSON_INVALID_UTF8_SUBSTITUTE), $userid]);
 }
 
 // ---- skill. Counted in hundredths of a bar of brave, so an hour's practice is worth the same to anybody.
@@ -246,7 +247,7 @@ function caper_after(array $learned): string
     $t = MCC_CAPER_TRADES[$learned['trade']];
     $f = $learned['find'] !== '' ? MCC_CAPER_FINDS[$learned['trade']][$learned['find']] : null;
     return ($learned['up'] > 0 ? " <b>{$t['name']}: level {$learned['up']}.</b>" . (isset(MCC_CAPER_MARKS[$learned['up']]) ? ' ' . MCC_CAPER_MARKS[$learned['up']] . '.' : '') : '')
-        . ($f !== null ? ' <b>And in your pocket, later: ' . e(lcfirst($f[0])) . '.</b> ' . e($f[1]) : '');
+        . ($f !== null ? ' <b>And in your pocket, later: ' . e(lcfirst($f[0])) . '.</b> ' . e($f[1]) : '') . ($learned['more'] ?? '');
 }
 
 /** Buy a kit. Null, or why not. A new one takes the place of what is left of the old. */

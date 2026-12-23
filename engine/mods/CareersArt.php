@@ -64,3 +64,40 @@ function career_view(string $trade): string
     };
     return "<svg class='work-view' viewBox='0 0 1200 340' preserveAspectRatio='xMinYMid slice' aria-hidden='true'>{$art}</svg>";
 }
+
+/** A working life as ladders against a wall, the first job on the left: as tall as the trade, painted as far as somebody got, and the longer they stayed the wider. */
+function career_ladders(array $jobs): string
+{
+    $paint = ['docks' => '#C98A2B', 'door' => '#4A93C8', 'press' => '#D8D0BA', 'garage' => '#C4473C', 'ward' => '#86B8AE', 'office' => '#B79B6C', 'stage' => '#C24A63', 'tables' => '#3FA072', 'pit' => '#E3C35B'];
+    $wide = fn (array $j): int => 46 + min(44, (int)$j['shifts']);
+    $w = max(620, 90 + array_sum(array_map($wide, $jobs)) + 52 * count($jobs));
+    $all = $w + 800;                                   // the street goes on past both ends, for a page that is wider than the drawing
+    $o = "<path d='M-400 0h{$all}v300H-400z' fill='#1D2A33'/><path d='M{$w} 34m-96 0a30 30 0 1 0 60 0a30 30 0 1 0 -60 0' fill='#E9C46A'/><path d='M-400 76h{$all}v190H-400z' fill='#3B2724'/><path d='M-400 70h{$all}v9H-400z' fill='#5B3D36'/>";
+    for ($y = 0; $y < 11; $y++) {                      // a brick wall, with some of its bricks
+        for ($x = ($y * 37) % 90 - 400; $x < $w + 400; $x += 90) {
+            $o .= abs($x * 7 + $y * 13) % 5 < 2 ? "<path d='M{$x} " . (84 + $y * 16) . "h38v11h-38z' fill='#4A2F2B'/>" : '';
+        }
+    }
+    $o .= "<path d='M-400 262h{$all}v38H-400z' fill='#16181B'/><path d='M-400 262h{$all}v4H-400z' fill='#4A4541'/>";
+    $x = 48;
+    foreach ($jobs as $j) {
+        $b = $wide($j);
+        $of = max(1, $j['of']);
+        $gap = min(34, intdiv(196, $of));
+        $top = 262 - $gap * $of - 14;
+        $c = $paint[$j['trade']] ?? '#B79B6C';
+        $o .= "<path d='M{$x} 262V{$top}h6v" . (262 - $top) . 'zM' . ($x + $b - 6) . " 262V{$top}h6v" . (262 - $top) . "z' fill='#77706A'/>";
+        for ($i = 1; $i <= $of; $i++) {
+            $y = 262 - $i * $gap + 4;
+            $o .= "<path d='M{$x} {$y}h{$b}v7h-{$b}z' fill='" . ($i <= $j['at'] ? $c : '#5A544F') . "'/>";
+        }
+        $y = 262 - $j['at'] * $gap + 4;
+        $m = $x + intdiv($b, 2);
+        $o .= $j['now']                                // somebody is standing on the one they are on; on the others they left a hat
+            ? "<g transform='translate({$m} {$y})'><path d='M-9 0l2 -26h14l2 26h-6l-3 -18l-3 18z' fill='#16161B'/><path d='M-11 -23q-2 -27 11 -29q13 2 11 29z' fill='{$c}'/><path d='M-6 -57a6 7 0 1 0 12 0a6 7 0 1 0 -12 0' fill='#C99C6B'/><path d='M-11 -59h22l-4 -3v-6h-14v6z' fill='#0F0F13'/><path d='M8 -44l13 -20' fill='none' stroke='{$c}' stroke-width='6'/></g>"
+            : "<path transform='translate({$m} {$y})' d='M-15 0h30l-6 -4v-9h-18v9z' fill='#0F0F13'/><path transform='translate({$m} {$y})' d='M-9 -7h18v3h-18z' fill='{$c}'/>";
+        $x += $b + 52;
+    }
+    $n = count($jobs);
+    return "<svg class='ladders' viewBox='0 0 {$w} 300' role='img' aria-label='" . $n . ($n === 1 ? ' ladder' : ' ladders') . " against a wall, one for each job'>{$o}</svg>";
+}

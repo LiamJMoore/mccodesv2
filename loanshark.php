@@ -8,9 +8,12 @@ global $db, $ir, $userid, $h;
 require_once('globals.php');
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['borrow', 'repay'], '', $_POST);
-    if (!verify_csrf_code('loan', in_str('verf', 64, '', $_POST)) || $do === '') {
+    $do = in_choice('do', ['borrow', 'repay', 'sums'], '', $_POST);
+    if (!verify_csrf_code($do === 'sums' ? 'loan_sums' : 'loan', in_str('verf', 64, '', $_POST)) || $do === '') {
         $said = play_expired();
+    } elseif ($do === 'sums') {
+        $r = school_sums($userid);
+        $said = is_string($r) ? play_outcome('info', 'He looks at you', e($r)) : play_outcome('win', 'He had counted a day twice', money_formatter($r) . ' comes off what you owe. He says that it was his nephew.');
     } elseif ($do === 'borrow') {
         $n = in_int('amount', 0, $_POST);
         $why = loan_take($userid, $n, (int)$ir['level']);
@@ -42,6 +45,10 @@ for ($d = 1; $d <= MCC_LOAN_TERM_DAYS; $d++) {
 $men = "<svg viewBox='0 0 120 170' aria-hidden='true'><g fill='#08080B'><path d='M8 170V84q0-16 14-20l-2-12h24l-2 12q14 4 14 20v86H42v-46H30v46z'/><path d='M16 50h32l-6-5-2-12H24l-2 12z'/><path d='M62 170V70q0-18 16-22l-2-12h26l-2 12q16 4 16 22v100h-18v-52H82v52z'/><path d='M70 35h38l-7-6-2-13H79l-2 13z'/></g><path d='M24 52h16v9H24zM80 37h18v10H80z' fill='#3A2C24'/><path d='M56 88l10 34' stroke='#A8713F' stroke-width='5' stroke-linecap='round'/><circle cx='89' cy='68' r='3' fill='#C8413A'/></svg>";
 $steps .= "<li class='men" . ($l !== null && $l['overdue'] ? ' now' : '') . "'>{$men}<small>" . ($l !== null && $l['overdue'] ? 'Now' : 'After that') . '</small></li></ol>';
 echo str_replace('%s', $steps, $form);
+if ($l !== null && school_knows((int)$userid, 'figures') && (perks_of((int)$userid)['school:sums'] ?? '') !== (string)$l['taken']) {
+    $wait = $l['taken'] + MCC_SCHOOL_SUMS_DAYS * 86400 - time();
+    echo play_form('loanshark.php', 'loan_sums', "<button class='ghost' style='margin-top:12px'" . ($wait > 0 ? ' disabled' : '') . '>Check his sums</button><small style=\'display:block;margin-top:8px\'>You can read a page of figures. ' . ($wait > 0 ? 'Come back in ' . time_left($wait) . ', when he has had time to make a mistake.' : 'A day&rsquo;s interest off, once in each loan.') . '</small>', ['do' => 'sums']);
+}
 $find = max(0, $me['money']) + max(0, $me['bankmoney']);
 echo "<div class='shark-low'><section><h4>When his men come</h4><p>After " . MCC_LOAN_TERM_DAYS . ' days they take what you owe from your pocket, then from your <a href=\'bank.php\'>bank account</a>. If that does not cover it, you spend ' . MCC_LOAN_HOSPITAL . ' minutes in hospital and they are back the next day.</p><p>If they came now they would find <b>' . money_formatter($find) . '</b>'
     . ($l === null ? '.' : ($find >= $l['owed'] ? ', which covers it.' : ', which is ' . money_formatter($l['owed'] - $find) . ' short.')) . '</p></section><section><h4>' . ($l === null ? 'Before you ask' : 'Where it stands') . "</h4><ul class='slip'>"

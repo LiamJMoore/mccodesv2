@@ -187,7 +187,7 @@ function crime_why(array $c, array $who, string $trade, array $parts, array $poi
     $t = MCC_CAPER_TRADES[$trade];
     $before = $sum;
     foreach ($points as $k => $n) {
-        $add(['stats' => ucfirst($t['lead']) . ' and ' . $t['and'], 'skill' => 'Skill at ' . lcfirst($t['name']), 'kit' => $t['kit'][0], 'hour' => $t['hour'] === 'dark' ? 'After dark' : 'Broad daylight', 'town' => 'A city with ' . $t['why'], 'set' => 'All three finds'][$k], $sum + $n);
+        $add(['stats' => ucfirst($t['lead']) . ' and ' . $t['and'], 'skill' => 'Skill at ' . lcfirst($t['name']), 'kit' => $t['kit'][0], 'hour' => $t['hour'] === 'dark' ? 'After dark' : 'Broad daylight', 'town' => 'A city with ' . $t['why'], 'set' => 'All three finds', 'mark' => 'Since the last time'][$k], $sum + $n);
     }
     $all = array_sum($points);
     if (!$odds['about']) {

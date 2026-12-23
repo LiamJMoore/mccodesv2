@@ -27,7 +27,10 @@ base="$(php -r '
 ' "$game/config.php" "$login")"
 [ -n "$base" ] || { echo "config.php does not name a database" >&2; exit 1; }
 dump="$(command -v mysqldump || command -v mariadb-dump)" || { echo "This server has no mysqldump" >&2; exit 1; }
-"$dump" --defaults-extra-file="$login" --single-transaction --quick --no-tablespaces "$base" | gzip > "$part"
+# MySQL's own tool asks for figures that MariaDB does not keep, and complains each night that it did not get them
+quiet=()
+case "$("$dump" --no-defaults --help 2>/dev/null || true)" in *column-statistics*) quiet=(--column-statistics=0) ;; esac
+"$dump" --defaults-extra-file="$login" "${quiet[@]}" --single-transaction --quick --no-tablespaces "$base" | gzip > "$part"
 # a whole copy ends by saying so. A broken one never takes the place of a good one
 gunzip < "$part" | tail -n 1 | grep -q 'Dump completed' || { echo "The copy was cut short, so it was not kept" >&2; exit 1; }
 mv -- "$part" "$to/game-$(date +%Y-%m-%d-%H%M%S).sql.gz"

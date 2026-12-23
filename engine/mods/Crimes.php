@@ -97,7 +97,7 @@ function crime_board(int $userid): array
 
 /**
  * Commit a crime. Returns ['result' => 'win', 'fail' or 'jail', 'crime' => row, 'money', 'crystals', 'exp', 'item', 'jail', 'streak' (after),
- * 'rank_up' => the new rank or 0, 'learned' => from caper_learn(), 'hurt', 'part' => how a near thing went, or ''], or ['result' => 'missing', 'broken', 'locked', 'hours' or 'brave'] when nothing happened and nothing was spent.
+ * 'rank_up' => the new rank or 0, 'learned' => from caper_learn(), 'hurt', 'part' => how a near thing went, or ''], or ['result' => 'missing', 'broken', 'locked', 'hours', 'snag' or 'brave'] when nothing happened and nothing was spent.
  */
 function crime_commit(int $userid, int $crime): array
 {
@@ -110,7 +110,9 @@ function crime_commit(int $userid, int $crime): array
         return ['result' => 'hours', 'crime' => $c];
     }
     $bonus = ['pay' => bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), 'chance' => bonus_percent($userid, 'crime_success')];
-    $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus): array {
+    $later = [];
+    $out = $db->transaction(function () use ($db, $userid, $crime, $c, $bonus, &$later): array {
+        $later = [];
         // the player's row is held until the end, so crimes from several logins happen one after another
         $me = caper_player($userid, true);
         if ($me === null || $me['jail'] > 0 || $me['hospital'] > 0) {
@@ -120,10 +122,13 @@ function crime_commit(int $userid, int $crime): array
         $done = (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $crime], 0);
         $extra = crime_extra($bonus['pay'], $bonus['chance'], $done, $streak['streak']);
         $row = caper_row($userid, true);
+        if (isset($row['job']['snag'])) {                                    // somebody has them by the collar: that first (CaperScene.php)
+            return ['result' => 'snag'];
+        }
         $trade = caper_of($c);
         $bar = (int)$c['crimeBRAVE'] / max(1, (int)$me['maxbrave']);
         try {
-            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance'], array_sum(caper_points($trade, $me, $row)));
+            $chance = crime_chance((string)$c['crimePERCFORM'], $me, $extra['chance'], array_sum(caper_points($trade, $me, $row)) + (wake_mark($row, $crime)[0] ?? 0));
         } catch (FormulaError) {
             return ['result' => 'broken'];
         }
@@ -150,12 +155,14 @@ function crime_commit(int $userid, int $crime): array
             $out['rank_up'] = crime_tally($userid, $crime, $done);
         }
         $out['learned'] = caper_learn($row, $trade, $bar, $out['result'] === 'win' ? 'win' : ($out['part'] !== '' ? 'part' : 'fail'), $out['result'] === 'win' ? MCC_CAPER_FIND['press'] : 0);
+        $out['learned']['more'] = wake_saw($userid, $row, $trade, ['end' => $out['result'], 'last' => $row['last'], 'seen' => $out['part'] === 'seen', 'hurt' => $out['part'] === 'hurt', 'drop' => $out['part'] === 'drop'], $c, $bar, $later);
         $row['last'] = $crime;
         caper_save($userid, $row);
         return $out;
     });
     if (isset($out['part'])) {
         crime_after($userid, $c, $out['result'], $out, $out['result'] === 'win', $out['part'] === 'seen' ? 1 : 0);
+        wake_after($userid, $later);
     }
     return $out;
 }
@@ -209,6 +216,9 @@ function crime_after(int $userid, array $c, string $result, array $out, bool $co
     if ($out['rank_up'] === count(MCC_MASTERY)) {
         wire_post('crime', $userid, 'has mastered a crime: ' . $c['crimeNAME']);
     }
+    if (!empty($out['tidy'])) {                  // left as it was found (Elders.php): nobody knows there is anything to look for
+        return;
+    }
     heat_crime($userid, $c, $result);
     if ($seen > 0 && $result !== 'jail') {
         heat_add($userid, MCC_CAPER_SEEN * $seen, 'were seen at it: ' . $c['crimeNAME']);
@@ -233,6 +243,8 @@ function crime_said(array $r, int $level = 0): string
             return play_outcome('info', 'Not today', 'This crime has not been set up correctly, so it cannot be attempted. It cost you nothing. Please tell a member of staff.');
         case 'locked':
             return play_outcome('info', 'You are going nowhere', 'No crimes from a cell or a hospital bed. Nothing was spent.');
+        case 'snag':
+            return play_outcome('info', 'Not now', 'You are still in the middle of a job that has gone wrong. Nothing was spent.');
         case 'hours':
             return play_outcome('info', 'Wrong time of day', weather_crime_hours($c) === 'dark' ? 'That one wants the dark. Come back from 17:00, or when the weather turns the lights down. Nothing was spent.' : 'That one is for daylight and office hours. Come back from 05:00. Nothing was spent.');
         case 'brave':

@@ -27,5 +27,6 @@ foreach ($wars as $w) {
     echo "<li><div class='wars-a'>" . $side($a) . "</div><span class='wars-vs'>declared war on<small>" . date('j M Y', (int)$w['warTIME']) . '</small><small>' . ((int)$w['ends'] > 0 ? 'ends ' . date('j M, H:i', (int)$w['ends']) : 'no end set') . '</small>' . ($pot > 0 ? '<small>' . money_formatter($pot) . ' staked</small>' : '') . "</span><div class='wars-b'>" . $side($b) . "</div>
 <span class='bar' role='img' aria-label='{$a['score']} points to {$b['score']}'><i style='--v:{$share}%'></i></span></li>";
 }
-echo '</ol></div>';
+$nights = siege_list(8);
+echo '</ol>' . ($nights !== '' ? "<section class='precincts'><h4>Nights over a precinct</h4>{$nights}<p><a href='siege.php'>Call one</a></p></section>" : "<p><a href='siege.php'>Nights over a precinct</a> are fought in an evening, and count in a war.</p>") . '</div>';
 $h->endpage();

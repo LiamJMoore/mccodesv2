@@ -142,7 +142,7 @@ function law_run_errand(int $userid, int $seq, string $do): string
             return "That takes {$energy} energy.";
         }
         wallet_take($userid, 'money', $cost);
-        $c['prep'] = ['used' => MCC_LAW_ERRANDS - law_errands_left($c) + 1, 'day' => date('Y-m-d')] + $c['prep'];
+        $c['prep'] = ['used' => ($c['prep']['day'] === date('Y-m-d') ? $c['prep']['used'] : 0) + 1, 'day' => date('Y-m-d')] + $c['prep'];
         $name = law_words('hunters')[$c['prep']['run']['who']]['name'];
         if ($do === 'tip') {
             law_run_gap($p, $c, 1);

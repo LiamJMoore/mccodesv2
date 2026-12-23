@@ -18,9 +18,11 @@ declare(strict_types=1);
 
 /** Every kind of card: its icon, and what it is called where a player chooses what to show. */
 const MCC_SHOWCASE = [
+    'founder' => ['star', 'Your stone in the founders&rsquo; wall'],
     'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
+    'school' => ['cap', 'What you did at school'],
     'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'], 'screen' => ['star', 'Your pictures'],
 ];
 
@@ -45,25 +47,28 @@ function showcase_facts(int $userid): array
             `d`.`rep` AS `d_rep`, `d`.`beaten` AS `d_beaten`, `d`.`firsts` AS `d_firsts`, (SELECT COUNT(*) FROM `v4_drafts` WHERE `userid` = `me`.`id` AND `state` = 'out') AS `d_out`,
             (SELECT COUNT(*) FROM `houses` WHERE `hWILL` < `u`.`maxwill`) AS `x_rank`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `x_house`,
             (SELECT COUNT(*) FROM `v4_deeds` WHERE `owner` = `me`.`id`) AS `x_deeds`, (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = `me`.`id` AND `gone` = 0 AND `post` = 'street') AS `x_guards`,
-            (SELECT `skill` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_craft`,
+            (SELECT `skill` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_craft`, (SELECT `life` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_life`,
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
-            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
+            `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `gm`.`made` AS `g_made`, `gs`.`username` AS `g_sponsor`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
             `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
-            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`
+            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`,
+            `sch`.`degree` AS `sch_degree`, `sch`.`firsts` AS `sch_firsts`, `sch`.`merits` AS `sch_merits`, `sch`.`passes` AS `sch_passes`, `sch`.`caught` AS `sch_caught`
         FROM (SELECT ? AS `id`) AS `me` INNER JOIN `users` AS `u` ON `u`.`userid` = `me`.`id`
             LEFT JOIN `v4_showcase` AS `s` ON `s`.`userid` = `me`.`id` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `me`.`id` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `me`.`id`
             LEFT JOIN `v4_lofts` AS `l` ON `l`.`userid` = `me`.`id` LEFT JOIN `v4_motor_garage` AS `m` ON `m`.`userid` = `me`.`id` LEFT JOIN `v4_hunters` AS `h` ON `h`.`userid` = `me`.`id`
             LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `me`.`id` LEFT JOIN `v4_port_boats` AS `b` ON `b`.`userid` = `me`.`id` LEFT JOIN `v4_draft_people` AS `d` ON `d`.`userid` = `me`.`id`
             LEFT JOIN `v4_table_people` AS `t` ON `t`.`userid` = `me`.`id` LEFT JOIN `v3_stalls` AS `st` ON `st`.`userid` = `me`.`id` LEFT JOIN `v4_rail_players` AS `r` ON `r`.`userid` = `me`.`id`
             LEFT JOIN `v4_track_horses` AS `ho` ON `ho`.`id` = (SELECT `id` FROM `v4_track_horses` WHERE `owner` = `me`.`id` ORDER BY `won` DESC, `id` LIMIT 1)
+            LEFT JOIN `v4_scholars` AS `sch` ON `sch`.`userid` = `me`.`id`
             LEFT JOIN `jobs` AS `j` ON `j`.`jID` = `u`.`job` LEFT JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank` AND `jr`.`jrJOB` = `j`.`jID`
             LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `v4_gang` AS `gh` ON `gh`.`gang` = `g`.`gangID`
-            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`", [time(), $userid]) ?? [];
+            LEFT JOIN `v4_gang_posts` AS `gp` ON `gp`.`userid` = `me`.`id` AND `gp`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `gr` ON `gr`.`id` = `gp`.`rank`
+            LEFT JOIN `v4_gang_made` AS `gm` ON `gm`.`gang` = `g`.`gangID` AND `gm`.`userid` = `me`.`id` AND `gm`.`state` = 'made' LEFT JOIN `users` AS `gs` ON `gs`.`userid` = `gm`.`sponsor`", [time(), $userid]) ?? [];
 }
 
 /** One card: what it is called, a line under it, where it leads, and its picture. */
@@ -83,6 +88,11 @@ function showcase(array $r): array
     $phase = art_phase();
     $cards = $backs = [];
 
+    if (isset(founders_worn()[$id])) {
+        $stone = founders_worn()[$id];
+        $cards[] = showcase_card('founder', 'Here first', "Founder, number {$stone}", 'Of ' . MCC_FOUNDERS . ', and there will be no more', 'founders.php', "<div class='sc-plain'>" . founder_stone($stone, 76) . '</div>');
+    }
+
     if (isset($x['o_city'])) {
         $city = $n('o_city');
         $cards[] = showcase_card('office', 'In office', 'The Don of ' . e(city_name($city)), 'Sets the tax and signs the works', "cityhall.php?city={$city}", hall_building($city, 0, 0, $phase !== 'day'), 'wide');
@@ -94,7 +104,7 @@ function showcase(array $r): array
         }
         [$field, $mark] = gang_colours((int)$r['gang']);
         $role = $n('g_boss') === $id ? 'President' : ($n('g_vice') === $id ? 'Vice president' : ($x['g_rank'] !== null ? e((string)$x['g_rank']) : 'Member'));
-        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect', "gangs.php?action=view&amp;ID={$r['gang']}",
+        $cards[] = showcase_card('gang', $role, gang_show($r['gangNAME']), ($n('g_grade') > 0 ? MCC_GANG_GRADES[$n('g_grade')][0] . ', ' : '') . $many($n('g_people'), 'member') . ', ' . number_format($n('g_respect')) . ' respect' . ($n('g_made') > 0 ? '. Made ' . date('j F Y', $n('g_made')) . (($x['g_sponsor'] ?? null) !== null ? ', vouched for by ' . e((string)$x['g_sponsor']) : '') : ''), "gangs.php?action=view&amp;ID={$r['gang']}",
             "<div class='sc-crest' style='--f:{$field};--m:{$mark}'>" . gang_crest((int)$r['gang'], (string)$r['gangNAME'], (string)$x['g_tag'], 96) . '</div>');
         [$GLOBALS['mcc_emblems'], $GLOBALS['mcc_grades']] = $known;
     }
@@ -105,7 +115,7 @@ function showcase(array $r): array
         $owns = (int)$f['owner'] === $id;
         $art = firm_scene($f, $sky, $phase);
         $cards[] = showcase_card($owns ? 'firm' : 'post', $owns ? 'Owner' : ((int)$f['manager'] === $id ? 'Manager' : 'Works at'), e((string)$f['name']),
-            e(MCC_FIRMS[$f['kind']]['name']) . ' in ' . e(city_name((int)$f['city'])) . ', standing ' . (int)$f['stars'] . ' of 10', "firms.php?f={$f['id']}", $art, 'wide');
+            e(MCC_FIRMS[$f['kind']]['name']) . ' in ' . e(city_name((int)$f['city'])) . ', standing ' . (int)$f['stars'] . ' of 10' . e($owns ? line_card($f) : ''), "firms.php?f={$f['id']}", $art, 'wide');
         if ($owns) {
             $backs['firm'] ??= [e((string)$f['name']), $art];
         }
@@ -167,6 +177,9 @@ function showcase(array $r): array
     if ($n('r_safe') > 0) {
         $cards[] = showcase_card('rail', 'The Night Mail', 'Guard', $many($n('r_safe'), 'train') . ' brought in safe', 'train.php', $plain('ticket'));
     }
+    if (($school = school_card($x)) !== null) {
+        $cards[] = showcase_card('school', $school[0], $school[1], $school[2], 'education.php', $plain('cap'));
+    }
     if ($n('y_ushers') > 0) {
         $cards[] = showcase_card('screen', 'At the Picture House', $many($n('y_ushers'), 'brass usher'), 'In the city\'s favourite picture of the week', 'cinema.php', "<div class='sc-man'>" . cinema_usher(96) . '</div>');
     }
@@ -178,7 +191,7 @@ function showcase(array $r): array
         $cards[] = showcase_card('minder', 'Never walks alone', e($g['name']), e(minder_title($g)) . ', ' . $many((int)$g['days'], 'day') . ' beside them', '', "<div class='sc-man'>" . minder_figure($g, 170) . '</div>');
     }
     if (($x['x_craft'] ?? '') !== '' && ($craft = caper_best(json_decode((string)$x['x_craft'], true) ?: [])) !== null) {
-        $cards[] = showcase_card('craft', 'Criminal trade', e($craft['name']), "Level {$craft['level']} of 100", 'criminal.php', $plain('mask'));
+        $cards[] = showcase_card('craft', 'Criminal trade', e($craft['name']), "Level {$craft['level']} of 100" . (($called = wake_called(['life' => json_decode((string)($x['x_life'] ?? ''), true) ?: []])) !== null ? ". Known as {$called['name']}" : ''), 'criminal.php', $plain('mask'));
     }
     if ($n('x_coins') > 0) {                                  // only what the exchange's own list shows; a wallet of their own is never mentioned
         $cards[] = showcase_card('coins', 'Trades coins', money_formatter($n('x_coins')), 'Held at the exchange', 'crypto.php', $plain('chart'));

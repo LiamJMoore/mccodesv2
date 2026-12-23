@@ -18,11 +18,18 @@ if ((string)($set['city_nosignup'] ?? '') === '1' || (string)($set['city_closed'
 {
     auth_page_stop('No new faces today', ($set['city_nosignup_say'] ?? '') !== '' ? typed_show($set['city_nosignup_say']) : 'The city is not taking anybody new for now. Try again in a while.');
 }
+if (schema_behind())
+{
+    schema_upgrade();                        // the first through the door after an update may be somebody new, with a friend's code
+}
 $problem = '';
 $name = in_str('username', 64, '', $_POST);
 $email = in_str('email', 255, '', $_POST);
 $gender = in_choice('gender', ['Male', 'Female'], '', $_POST);
 $ref = abs(in_int('ref', abs(in_int('REF', 0, $_GET)), $_POST));
+// a friend's code, from their link or typed where a promo code goes: it says who it is, which the old ?REF= never did
+$friend = invite_by_code(in_str('i', 12, in_str('i', 12, '', $_GET), $_POST)) ?? invite_by_code(in_str('promo', 64, '', $_POST));
+$ref = $friend !== null ? (int)$friend['userid'] : $ref;
 if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
@@ -59,9 +66,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     else
     {
         // Set your own promo code here. The placeholder counts as one, as it did in v2.
-        $promo = in_str('promo', 64, '', $_POST) === 'Your Promo Code Here';
-        $made = account_create($name, $password, $email, $gender, MCC_START_MONEY + ($promo ? MCC_PROMO_MONEY : 0), $ref);
-        $problem = is_string($made) ? $made : '';
+        $typed = trim(in_str('promo', 64, '', $_POST));
+        $promo = $typed === 'Your Promo Code Here';
+        if ($typed !== '' && !$promo && invite_by_code($typed) === null)
+        {
+            // said now, because there is nowhere to put it right afterwards
+            $problem = 'Nobody has that code. Check it, or leave the box empty.';
+        }
+        else
+        {
+            $made = account_create($name, $password, $email, $gender, MCC_START_MONEY + ($promo ? MCC_PROMO_MONEY : 0), $ref);
+            $problem = is_string($made) ? $made : '';
+        }
     }
     if (is_int($made))
     {
@@ -70,8 +86,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
         exit;
     }
 }
-echo auth_page_head('Register', "<h1>Put your name in lights.</h1>
-<p class='auth-about'>Pick one the city will remember. Watch the sign while you type.</p>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n");
+$code = $friend === null ? '' : invite_code($ref);
+$card = $friend === null ? '' : "<div class='reg-card'>" . invite_card($ref, (string)$friend['username'], $code['code'], $code['words'], $code['quiet']) . '</div>';
+$meta = "<meta property='og:title' content='" . e((string)$set['game_name']) . "' />\n<meta property='og:description' content='" . e($friend === null ? 'A city at night, and room in it for one more.' : MCC_INVITE_WORDS[$code['words']]) . "' />\n<meta property='og:image' content='" . e(dirname(invite_link('')) . '/images/app-512.png') . "' />\n"
+    . ($friend === null ? '' : "<link href='" . ui_file('css/page/invite.css') . "' rel='stylesheet' />\n");
+echo auth_page_head('Register', "{$card}<h1>Put your name in lights.</h1>
+<p class='auth-about'>Pick one the city will remember. Watch the sign while you type.</p>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n{$meta}");
 $cap = '';
 if ($set['regcap_on'])
 {
@@ -97,9 +117,9 @@ echo ($problem !== '' ? "<p class='reg-no' role='alert'>" . e($problem) . '</p>'
     <div class='reg-row'>
         <label>Gender
             <select name='gender'><option value='Male'>Male</option><option value='Female'" . ($gender === 'Female' ? ' selected' : '') . ">Female</option></select></label>
-        <label>Promo code <input type='text' name='promo' maxlength='64' value='" . e(in_str('promo', 64, '', $_POST)) . "' /></label>
+        <label>Promo or friend&rsquo;s code <input type='text' name='promo' maxlength='64' value='" . e(in_str('promo', 64, '', $_POST)) . "' /></label>
     </div>
-    <input type='hidden' name='ref' value='" . ($ref ?: '') . "' />{$cap}
+    " . ($friend === null ? "<input type='hidden' name='ref' value='" . ($ref ?: '') . "' />" : "<input type='hidden' name='i' value='{$code['code']}' />") . "{$cap}
     <input type='submit' value='Create account' />
 </form>
 <p class='auth-alt'>Already playing?</p><a class='auth-cta' href='login.php'>Log in</a>" . auth_page_foot();

@@ -7,7 +7,7 @@
 .cells .who b{font-size:17px}.cells .who a{color:var(--ink)!important}.cells small{display:block;color:var(--mute)}.cells p{margin:4px 0 0;color:var(--mute);font-size:14.5px;overflow-wrap:anywhere}
 .cells .pp-gang{display:block;font-size:13.5px;color:var(--mute)}
 .left{font:900 27px/1 var(--disp);white-space:nowrap;font-variant-numeric:tabular-nums}
-.out{display:grid;gap:8px;min-width:150px}.out form{margin:0}.out button{width:100%}
+.out{display:grid;gap:8px;min-width:150px}.out form{margin:0}.out button{width:100%}.out .btn{grid-column:1/-1;text-align:center}
 @media (max-width:640px){
   .cells li{grid-template-columns:64px minmax(0,1fr) auto;gap:10px 12px;align-items:start}
   .cell{width:64px;height:64px}.cell i{background:repeating-linear-gradient(90deg,transparent 0 9px,#6C6C74 9px 12px)}

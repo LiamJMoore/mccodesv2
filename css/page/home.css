@@ -44,7 +44,7 @@
 .card details{margin-top:auto;border-top:1px solid var(--line)}
 .card summary,.catalogue summary{display:flex;align-items:center;min-height:40px;color:var(--acc3);font-weight:600;cursor:pointer}
 .card summary::before,.catalogue summary::before{content:"+";width:18px;font:900 20px/1 var(--disp)}
-details[open]>summary::before{content:"\2212"}
+.page details[open]>summary::before{content:"\2212"}
 .card details>div{display:grid;gap:10px;padding-bottom:6px}
 .card details form>button:first-of-type{white-space:nowrap}
 .card details small{display:block;margin-top:4px;color:var(--mute)}

@@ -11,7 +11,7 @@ function souls_lines_on(int $userid, array $but): array
     global $db;
     $out = [];
     foreach ($db->all('SELECT `who` FROM `v4_phone_msgs` WHERE `userid` = ? AND `at` <= ? GROUP BY `who` ORDER BY MAX(`at`) DESC', [$userid, time()]) as $r) {
-        $p = in_array($r['who'], $but, true) ? null : (souls_people()[$r['who']] ?? null);
+        $p = in_array($r['who'], $but, true) ? null : (souls_people()[$r['who']] ?? elder_line_on($r['who']));      // or one of the old hands of the trades: Elders.php
         if ($p !== null) {
             $out[$r['who']] = $p;
         }
@@ -26,7 +26,7 @@ function souls_line_list(array $souls, array $unread, string $open): string
     uksort($souls, fn (string $a, string $b): int => ($unread[$b] ?? 0) <=> ($unread[$a] ?? 0));
     foreach ($souls as $who => $p) {
         $n = $unread[$who] ?? 0;
-        $o .= "<li><a href='phone.php?who={$who}'" . ($who === $open ? " aria-current='true'" : '') . '>' . souls_face($who, 48) . '<span><b>' . souls_e($p['name']) . '</b><small>' . souls_e($p['trade']) . '</small></span>' . ($n ? "<em aria-label='{$n} unread'>{$n}</em>" : '') . '</a></li>';
+        $o .= "<li><a href='phone.php?who={$who}'" . ($who === $open ? " aria-current='true'" : '') . '>' . (isset($p['elder']) ? elder_face($p['elder'], 48) : souls_face($who, 48)) . '<span><b>' . souls_e($p['name']) . '</b><small>' . souls_e($p['trade']) . '</small></span>' . ($n ? "<em aria-label='{$n} unread'>{$n}</em>" : '') . '</a></li>';
     }
     return $o;
 }
@@ -34,10 +34,10 @@ function souls_line_list(array $souls, array $unread, string $open): string
 /** What one of them has said down the line. */
 function souls_line(int $userid, string $who, bool $read): string
 {
-    $p = souls_people()[$who];
-    $k = souls_known($userid)[$who] ?? null;
-    $w = souls_where($p);
-    $o = "<section class='line' id='line'><a class='back' href='phone.php'>Everybody</a><header>" . souls_face($who, 72, $p['state'] === 'hurt' ? 'hurt' : 'plain') . '<div><h4>' . souls_e($p['name']) . '</h4><p>' . souls_e($p['is']) . '</p><small>' . souls_e($p['trade']) . '. ' . souls_e(souls_terms($k)) . '.</small></div></header>'
+    $p = souls_people()[$who] ?? elder_line_on($who);
+    $k = isset($p['elder']) ? null : souls_known($userid)[$who] ?? null;
+    $w = isset($p['elder']) ? null : souls_where($p);
+    $o = $w === null ? elder_line_head($p) : "<section class='line' id='line'><a class='back' href='phone.php'>Everybody</a><header>" . souls_face($who, 72, $p['state'] === 'hurt' ? 'hurt' : 'plain') . '<div><h4>' . souls_e($p['name']) . '</h4><p>' . souls_e($p['is']) . '</p><small>' . souls_e($p['trade']) . '. ' . souls_e(souls_terms($k)) . '.</small></div></header>'
         . "<p class='hush'>" . souls_e($w['place']) . ', ' . souls_e(city_name($p['city'])) . ". <a href='souls.php?who={$who}'>" . ($w['at'] === '-' ? 'What you know' : 'Go and see') . "</a></p><ol class='talk' aria-label='What has been said' tabindex='0'>";
     $day = '';
     foreach (phone_thread($userid, $who, $read) as $m) {

@@ -43,13 +43,16 @@ function firm_quality(float $stat, int $need, int $skill, int $courses, bool $kn
 function firm_crew(array $f, array $staff): float
 {
     $all = array_sum(firm_places($f['kind'], (int)$f['size']));
-    $q = array_sum(array_column($staff, 'q')) + max(0, $all - count($staff)) * MCC_FIRM_HAND;
+    $q = array_sum(array_column($staff, 'q')) + (empty($f['st']['hands']) ? max(0, $all - count($staff)) * MCC_FIRM_HAND : firm_hands_sum($f, array_count_values(array_column($staff, 'post'))));
     return $q / max(1, $all, count($staff)) * (0.92 + 0.16 * (int)$f['morale'] / 100);
 }
 
 /** What hired hands cost for a day. $taken is post => how many players hold it. */
 function firm_hands_pay(array $f, array $taken): int
 {
+    if (!empty($f['st']['hands'])) {                             // some of them have names: FirmPeople.php
+        return firm_hands_bill($f, $taken);
+    }
     $sum = 0;
     foreach (firm_places($f['kind'], (int)$f['size']) as $post => $n) {
         $sum += max(0, $n - ($taken[$post] ?? 0)) * MCC_FIRMS[$f['kind']]['posts'][$post][4];
@@ -218,6 +221,9 @@ function firm_day(array $f, array $staff, array $env): array
         $f['st']['dirty'] = (int)($f['st']['dirty'] ?? 0) + (int)$clean;
         $f['heat'] = (int)$f['heat'] + (int)round($eyes * 10 * (1 - 0.2 * firm_fit($f, 'quiet')));
     }
+    if ((isset($f['st']['line']) || isset($f['st']['kept'])) && function_exists('line_day')) {     // the thing it makes its own: engine/mods/FirmLine.php
+        line_day($f, $r, $env, $shut);
+    }
     // how it stands tomorrow
     $f['heat'] = max(0, min(1000, (int)$f['heat'] - (int)(MCC_FIRM_CALM * 10)));
     $target = MCC_FIRM_UPKEEP[(int)$f['upkeep']][2];
@@ -234,6 +240,9 @@ function firm_day(array $f, array $staff, array $env): array
         }
     }
     $f['st']['boost'] = $boost;
+    if (!empty($f['st']['hands'])) {
+        firm_hands_night($f, $taken, $day, $r['notes']);
+    }
     firm_mishap($f, $r, $gross);
     firm_audit($f, $r, $gross);
     if ($f['st']['arrears'] > $gross * $k['fees'] * MCC_FIRM_ARREARS) {

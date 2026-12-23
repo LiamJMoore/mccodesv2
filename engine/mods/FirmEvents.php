@@ -6,10 +6,12 @@ declare(strict_types=1);
  * answers, the last choice listed is taken, which is always the dull one. No choice is right every time.
  *
  * An effect: ['till', percent of an ordinary day's takings], ['rep' | 'cond' | 'morale' | 'heat', points out of 1000
- * (morale out of 100)], ['trade', percent, days], or ['odds', percent, effects if it comes off, effects if not].
+ * (morale out of 100)], ['trade', percent, days], or ['odds', percent, effects if it comes off, effects if not]. Those that are done to
+ * people hired by name are in hand_effect(). What runs for days between those people is in FirmThreads.php.
  */
 const MCC_FIRM_EVENT_CHANCE = 27;          // percent of days on which something comes up, once a day has passed since the last
 const MCC_FIRM_EVENT_DAYS = 4;             // how long it waits for an answer
+const MCC_FIRM_EVENT_CROWD = ['raise', 'party', 'inspector'];     // questions from a crew without names. Where they have names, FirmThreads.php asks them better
 const MCC_FIRM_EVENTS = [
     'inspector' => ['who' => 'An inspector', 'text' => 'He has found eleven things wrong and has put his notebook on the table, open, face down.', 'picks' => [
         ['Put the eleven things right', [['till', -45], ['cond', 110], ['rep', 15]]], ['Slip something under the notebook', [['till', -18], ['odds', 78, [], [['heat', 220], ['rep', -30]]]]], ['Pay the fine and argue later', [['till', -30], ['rep', -10]]]]],
@@ -71,6 +73,10 @@ function firm_event_pool(string $kind): array
 /** At midnight: an old question answers itself, and a new one may come up. A company nobody visits is left in peace. */
 function firm_event_turn(array &$f, int $day, array &$notes): void
 {
+    if (!empty($f['st']['thread'])) {                            // one matter at a time
+        firm_thread_night($f, $day, $notes);
+        return;
+    }
     $ev = $f['st']['event'] ?? null;
     if ($ev !== null && $day >= $ev['until']) {
         $picks = MCC_FIRM_EVENTS[$ev['key']]['picks'] ?? [];
@@ -82,7 +88,11 @@ function firm_event_turn(array &$f, int $day, array &$notes): void
         return;
     }
     if ($ev === null && $day - (int)$f['tended'] < 8 && $day > (int)($f['st']['event_day'] ?? 0) + 1 && firm_chance(MCC_FIRM_EVENT_CHANCE)) {
-        $pool = array_values(array_diff(firm_event_pool($f['kind']), $f['st']['had'] ?? []));
+        $people = !empty($f['st']['hands']);
+        if ($people && (isset($f['st']['next']) || random_int(1, 100) <= MCC_THREAD_SHARE) && firm_thread_start($f, $day)) {
+            return;                                              // where people have names, most of what comes up is about them
+        }
+        $pool = array_values(array_diff(firm_event_pool($f['kind']), $f['st']['had'] ?? [], $people ? MCC_FIRM_EVENT_CROWD : []));
         $own = array_values(array_filter($pool, fn (string $e): bool => isset(MCC_FIRM_EVENTS[$e]['kinds'])));
         $from = $own && random_int(1, 100) <= 35 ? $own : $pool;
         $key = $from[random_int(0, count($from) - 1)];
@@ -91,7 +101,17 @@ function firm_event_turn(array &$f, int $day, array &$notes): void
     }
 }
 
-/** Carry out effects on a company. Returns what happened in words; money moved is added up in $f['moved']. */
+/** The most a choice can take out of the till, at the worst the dice can do. Below nought: it brings money in. */
+function firm_event_most(array $effects, int $gross): int
+{
+    $most = 0;
+    foreach ($effects as $x) {
+        $most += match ($x[0]) { 'till' => -(int)round($gross * $x[1] / 100), 'odds' => max(firm_event_most($x[2], $gross), firm_event_most($x[3], $gross)), default => 0 };
+    }
+    return $most;
+}
+
+/** Carry out effects on a company. What the till cannot pay is let off, which is for the night; somebody who chooses is asked firm_event_most() first. Returns what happened in words; money moved is added up in $f['moved']. */
 function firm_event_apply(array &$f, array $effects): string
 {
     $gross = firm_gross($f);
@@ -115,6 +135,8 @@ function firm_event_apply(array &$f, array $effects): string
             $n = min(max(0, firm_store_room($f) - (int)($f['st']['stock'][$good] ?? 0)), firm_goods_for($good, $gross * MCC_FIRMS[$f['kind']]['uses'][1] * $x[1]));
             $f['st']['stock'][$good] = (int)($f['st']['stock'][$good] ?? 0) + $n;
             $said[] = number_format($n) . ' ' . MCC_FIRM_GOODS[$good]['units'] . ' in the store.';
+        } elseif (!in_array($x[0], ['rep', 'cond', 'morale', 'heat'], true)) {              // done to people: FirmThreads.php
+            $said[] = hand_effect($f, $x) ?? '';
         } else {
             $top = $x[0] === 'morale' ? 100 : 1000;
             $f[$x[0]] = max(0, min($top, (int)$f[$x[0]] + $x[1]));
@@ -130,6 +152,10 @@ function firm_event_hint(array $effects, int $gross): string
 {
     $out = [];
     foreach ($effects as $x) {
+        if (function_exists('hand_hint') && ($people = hand_hint($x)) !== null) {
+            $out[] = $people;
+            continue;
+        }
         $out[] = match ($x[0]) {
             'odds' => $x[1] . '% chance: ' . (firm_event_hint($x[2], $gross) ?: 'nothing happens') . '; if not, ' . (firm_event_hint($x[3], $gross) ?: 'nothing happens'),
             'till' => ($x[1] < 0 ? 'costs ' : 'brings ') . money_formatter(abs((int)round($gross * $x[1] / 100))),

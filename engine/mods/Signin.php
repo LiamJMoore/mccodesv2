@@ -8,10 +8,9 @@ declare(strict_types=1);
 /** Characters a picture code is made of. None that look alike (0 O, 1 l I). */
 const MCC_CAPTCHA_CHARS = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 const MCC_CAPTCHA_LENGTH = 6;
-/** What a new player starts with, and what each side of a referral or promo code adds. */
+/** What a new player starts with, and what a promo code adds. Bringing a friend pays nothing here: see engine/mods/Invites.php. */
 const MCC_START_MONEY = 100;
 const MCC_PROMO_MONEY = 100;
-const MCC_REFERRAL_CRYSTALS = 2;
 
 /** The look of every door, after the page's own sheets. */
 function auth_css(): string
@@ -129,12 +128,7 @@ function account_create(string $name, string $password, string $email, string $g
         $ref_ip = '';
         if ($referrer > 0) {
             $ref_ip = $db->value('SELECT `lastip` FROM `users` WHERE `userid` = ? AND `user_level` > 0', [$referrer]);
-            if ($ref_ip === null) {
-                return 'Referrer does not exist.';
-            }
-            if ($ref_ip === $ip) {
-                return 'No creating referral multies.';
-            }
+            $referrer = $ref_ip === null ? 0 : $referrer;                 // nobody by that number: the account is opened all the same
         }
         return $db->transaction(function () use ($db, $name, $hash, $email, $gender, $money, $referrer, $ref_ip, $ip): int {
             $id = $db->insert('users', ['username' => $name, 'login_name' => $name, 'userpass' => $hash, 'level' => 1, 'money' => $money, 'crystals' => 0,
@@ -143,8 +137,8 @@ function account_create(string $name, string $password, string $email, string $g
                 'lastip' => $ip, 'lastip_signup' => $ip, 'pass_salt' => generate_pass_salt()]);
             $db->insert('userstats', ['userid' => $id, 'strength' => 10, 'agility' => 10, 'guard' => 10, 'labour' => 10, 'IQ' => 10]);
             if ($referrer > 0) {
-                wallet_give($referrer, 'crystals', MCC_REFERRAL_CRYSTALS);
-                event_add($referrer, 'For referring ' . e($name) . ' to the game, you have earned ' . MCC_REFERRAL_CRYSTALS . ' gold!');
+                event_add($referrer, "<a href='viewuser.php?u={$id}'>" . e($name) . "</a> has got off the train, because of you. <a href='invite.php'>Show them round</a>.");
+                invite_begin($id, $referrer, time());
                 $db->run('INSERT INTO `referals` VALUES (NULL, ?, ?, ?, ?, ?)', [$referrer, $id, time(), substr($ref_ip, 0, 15), substr($ip, 0, 15)]);
             }
             return $id;
