@@ -43,7 +43,7 @@ $db->exec('DELETE FROM `v4_gym_members`');
 $db->exec("DELETE FROM `v3_missions` WHERE `userid` = 2");
 $gain = function (string $stat, int $jail = 0) use ($db): float {
     $db->exec('UPDATE `users` SET `energy` = 30000, `will` = 2000000, `jail` = ? WHERE `userid` = 2', [$jail]);
-    return (float)gym_train(2, $stat, 30000) / gym_expected(1970000, 30000);           // will wears off by two a session, so half of that on the way
+    return (float)gym_train(2, $stat, 30000) / gym_expected(2000000, 30000);           // which lets the will wear off on the way, as training does
 };
 $in = fn (string $gym) => $db->run('REPLACE INTO `v4_gym_members` (`userid`, `gym`, `joined`, `here`) VALUES (2, ?, 1, 1)', [$gym]);
 $near = fn (float $got, float $want): bool => abs($got - $want) < .025;
