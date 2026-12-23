@@ -2,8 +2,11 @@
 declare(strict_types=1);
 
 /**
- * The three lists a player keeps of other players: friends, enemies (the black list) and mail contacts.
- * They use the tables the game has always had. One piece of code serves all three pages.
+ * The lists a player keeps of other players: friends, enemies (the black list), mail contacts, and targets: people they
+ * mean to come back to. The first three use the tables the game has always had. One piece of code serves all the pages.
+ *
+ * A target is not an enemy: it costs nothing to keep, changes nothing between the two (no mail is stopped), and they are
+ * never told or counted. It says who can be found now, by the rules of engine/mods/Seek.php about whereabouts, and sends no word of it.
  *
  * Also here: the mugger of the hour.
  */
@@ -11,8 +14,9 @@ const MCC_LISTS = [
     'friends' => ['table' => 'friendslist', 'p' => 'fl', 'counter' => 'friend_count', 'comment' => true, 'page' => 'friendslist.php', 'title' => 'Friends List', 'one' => 'friend', 'donator' => true],
     'enemies' => ['table' => 'blacklist', 'p' => 'bl', 'counter' => 'enemy_count', 'comment' => true, 'page' => 'blacklist.php', 'title' => 'Black List', 'one' => 'enemy', 'donator' => true],
     'contacts' => ['table' => 'contactlist', 'p' => 'cl', 'counter' => null, 'comment' => false, 'page' => 'contactlist.php', 'title' => 'Mail Contacts', 'one' => 'contact', 'donator' => false],
+    'targets' => ['table' => 'v4_targets', 'p' => 'tg', 'counter' => null, 'comment' => false, 'page' => 'targets.php', 'title' => 'Targets', 'one' => 'target', 'donator' => false, 'max' => 40],
 ];
-const MCC_LIST_MAX = 200;                 // entries in one list
+const MCC_LIST_MAX = 200;                 // entries in one list, unless it says 'max'
 const MCC_ONLINE_SECONDS = 900;
 
 function contact_comment_clean(string $text): string
@@ -40,8 +44,8 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
             $why = 'They are already on this list.';
             return false;
         }
-        if (count($have) >= MCC_LIST_MAX) {
-            $why = 'This list is full (' . MCC_LIST_MAX . ').';
+        if (count($have) >= ($L['max'] ?? MCC_LIST_MAX)) {
+            $why = 'This list is full (' . ($L['max'] ?? MCC_LIST_MAX) . ').';
             return false;
         }
         $row = ["{$L['p']}_ADDER" => $userid, "{$L['p']}_ADDED" => $who];
@@ -97,6 +101,7 @@ const MCC_LIST_WORDS = [
     'friends' => ['lede' => 'People you would cross the street to meet.', 'icon' => 'heart', 'empty' => 'Nobody in the album', 'note' => 'Written on the back', 'liked' => 'Best liked', 'count' => 'in their album'],
     'enemies' => ['lede' => 'People you would cross the street to hit.', 'icon' => 'ban', 'empty' => 'You are on good terms with everyone', 'note' => 'What they did', 'liked' => 'Most hated', 'count' => 'on their black list'],
     'contacts' => ['lede' => 'People you write to, so you need not remember a number.', 'icon' => 'mail', 'empty' => 'No addresses yet', 'note' => '', 'liked' => '', 'count' => ''],
+    'targets' => ['lede' => 'People you mean to come back to. They are not told, and neither are you: look when you feel like it.', 'icon' => 'crosshair', 'empty' => 'Nobody in mind', 'note' => '', 'liked' => '', 'count' => ''],
 ];
 
 /** A whole list page: handles its forms and prints the list. An album of friends, a ledger of enemies, a plain address book. */
@@ -107,7 +112,7 @@ function contact_page(string $list, array $ir): void
     $W = MCC_LIST_WORDS[$list];
     $userid = (int)$ir['userid'];
     $page = $L['page'];
-    echo '<h3>' . e($L['title']) . "</h3><p class='lede'>{$W['lede']}</p>";
+    echo '<h3>' . e($L['title']) . '</h3>' . people_tabs($page) . "<p class='lede'>{$W['lede']}</p>";
     if ($L['donator'] && (int)$ir['donatordays'] === 0) {
         echo talk_empty('lock', 'For members only', "This list is for members only. <a href='store.php#members'>The club</a> has the terms. <a href='contactlist.php'>Mail contacts</a> are open to everybody.");
         return;
@@ -136,27 +141,82 @@ function contact_page(string $list, array $ir): void
         }
         echo '</p>';
     }
+    $prefill = in_int('ID', 0, $_GET);
+    $add = "<section class='add'><h4>Add " . ($L['one'] === 'enemy' ? 'an' : 'a') . " {$L['one']}</h4>" . play_form($page, 'list_' . $list, "<div><label for='who'>Player ID</label><input type='text' inputmode='numeric' id='who' name='who' required autocomplete='off' value='" . ($prefill ?: '') . "' /></div>"
+        . ($L['comment'] ? "<div class='wide'><label for='comment'>{$W['note']} (optional)</label><input type='text' id='comment' name='comment' maxlength='255' /></div>" : '') . '<button>Add</button>', ['do' => 'add'], '', $token) . "<p class='quiet'>Not sure of the number? <a href='search.php'>Look them up</a>.</p></section>";
+    echo $prefill > 0 ? $add : '';                      // somebody came from a profile to do just this
     $rows = contact_rows($list, $userid);
     people_prime(array_column($rows, 'userid'));
-    echo $rows ? "<ul class='of-{$list}'>" : talk_empty($W['icon'], $W['empty'], 'Add somebody below, or from their profile.');
-    foreach ($rows as $r) {
-        $id = (int)$r['userid'];
-        $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
-        echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . '</div>';
-        if ($L['comment']) {
-            $note = (string)$r['comment'];
-            echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
+    $notes = $L['comment'] ? [] : notes_about($userid, array_column($rows, 'userid'));
+    if (!$rows) {
+        echo talk_empty($W['icon'], $W['empty'], $prefill > 0 ? 'Add them above.' : 'Add somebody below, or from their profile.');
+    } elseif ($list === 'targets') {
+        echo target_board($rows, $notes, $ir, $token);
+    } else {
+        echo "<ul class='of-{$list}'>";
+        foreach ($rows as $r) {
+            $id = (int)$r['userid'];
+            $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
+            echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
+            if ($L['comment']) {
+                $note = (string)$r['comment'];
+                echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
+            }
+            $mail = "<a class='btn" . ($list === 'contacts' ? '' : ' ghost') . "' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>";
+            echo "<div class='acts'>" . match ($list) {
+                'enemies' => "<a class='btn" . ($busy ? ' ghost' : ' danger') . "' href='attack.php?ID={$id}'>Attack</a>" . $mail,
+                default => $mail,
+            } . play_form($page, 'list_' . $list, "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
         }
-        $mail = "<a class='btn" . ($list === 'contacts' ? '' : ' ghost') . "' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>";
-        echo "<div class='acts'>" . match ($list) {
-            'enemies' => "<a class='btn" . ($busy ? ' ghost' : ' danger') . "' href='attack.php?ID={$id}'>Attack</a>" . $mail,
-            default => $mail,
-        } . play_form($page, 'list_' . $list, "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
+        echo '</ul>';
     }
-    echo $rows ? '</ul>' : '';
-    $prefill = in_int('ID', 0, $_GET);
-    echo "<section class='add'><h4>Add " . ($L['one'] === 'enemy' ? 'an' : 'a') . " {$L['one']}</h4>" . play_form($page, 'list_' . $list, "<div><label for='who'>Player ID</label><input type='text' inputmode='numeric' id='who' name='who' required autocomplete='off' value='" . ($prefill ?: '') . "' /></div>"
-        . ($L['comment'] ? "<div class='wide'><label for='comment'>{$W['note']} (optional)</label><input type='text' id='comment' name='comment' maxlength='255' /></div>" : '') . '<button>Add</button>', ['do' => 'add'], '', $token) . '</section>';
+    echo $prefill > 0 ? '' : $add;
+}
+
+/** Which strip a target hangs on: 'now' when nothing the page may tell stands in the way, 'laid' when they cannot be hit at all, or 'away'. $r is from seek_rows(). */
+function target_state(array $r, array $ir): string
+{
+    return match (true) {
+        (int)$r['hospital'] > 0 || (int)$r['jail'] > 0 || (int)$r['fedjail'] > 0 || (int)$r['hp'] < 5 => 'laid',
+        $r['known'] && (int)$r['location'] === (int)$ir['location'] && ((int)$ir['gang'] <= 0 || (int)$r['gang'] !== (int)$ir['gang']) => 'now',
+        default => 'away',
+    };
+}
+
+/** The targets, as frames on strips of film: who can be found now, who is somewhere else, and who is laid up. $rows from contact_rows(). */
+function target_board(array $rows, array $notes, array $ir, string $token): string
+{
+    $entry = array_column($rows, 'entry', 'userid');
+    usort($rows, fn (array $a, array $b): int => (int)$b['laston'] <=> (int)$a['laston']);
+    $strips = ['now' => [], 'away' => [], 'laid' => []];
+    foreach (seek_rows(array_map('intval', array_column($rows, 'userid')), (int)$ir['userid']) as $r) {
+        $strips[target_state($r, $ir)][] = $r;
+    }
+    $out = '';
+    foreach (['now' => ['In reach', 'In your city and on their feet. Attacking costs what it always costs.'], 'away' => ['Somewhere else', 'You would have to go to them, or wait.'], 'laid' => ['Laid up', 'Nobody can touch them until they are out.']] as $key => [$title, $words]) {
+        if (!$strips[$key]) {
+            continue;
+        }
+        $out .= "<section class='strip s-{$key}'><header><h4>{$title}</h4><p>{$words}</p></header><ul>";
+        foreach ($strips[$key] as $r) {
+            $id = (int)$r['userid'];
+            $on = (int)$r['laston'] > time() - MCC_ONLINE_SECONDS;
+            $where = match (true) {
+                (int)$r['hospital'] > 0 => 'In hospital, ' . number_format((int)$r['hospital']) . ' min',
+                (int)$r['jail'] > 0 => 'In jail, ' . number_format((int)$r['jail']) . ' min',
+                (int)$r['fedjail'] > 0 => 'In federal jail',
+                $key === 'laid' => 'Out cold',
+                $key === 'away' && $r['known'] && (int)$r['location'] === (int)$ir['location'] => 'In your own gang',
+                default => $r['place'],
+            };
+            $out .= "<li><a class='frame' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 120) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}. {$where}</small>"
+                . ($on ? "<span class='st st-on'>About now</span>" : "<span class='st'>" . ((int)$r['user_level'] === 0 ? 'Computer-run' : seek_last((int)$r['laston'])) . '</span>') . (isset($notes[$id]) ? note_html($notes[$id]) : '') . "</div><div class='acts'>"
+                . ($key === 'laid' ? '' : "<a class='btn" . ($key === 'now' ? ' danger' : ' ghost') . "' href='attack.php?ID={$id}'>Attack</a>") . "<a class='off' href='notebook.php?about={$id}'>Note</a>"
+                . play_form('targets.php', 'list_targets', "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $entry[$id]], '', $token) . '</div></li>';
+        }
+        $out .= '</ul></section>';
+    }
+    return $out . "<p class='quiet'>" . count($rows) . ' of ' . MCC_LISTS['targets']['max'] . " places taken. While somebody is lying low, or has a price on their head, nobody will say where they are.</p>";
 }
 
 /**

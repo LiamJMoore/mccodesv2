@@ -262,7 +262,7 @@ def reading(a, b, c, admin, more):
     page = a.get("/announcements.php")[2]
     check("Harbour &amp; docks open<br />" in page and ">New</span>" in page and one("SELECT new_announcements FROM users WHERE userid = 2") == "0", "announcements: shown, marked new, and the count cleared")
 
-    for path, want in (("userlist.php?st=0&by=level&ord=DESC", "player3"), ("userlist.php?by=(select 1)&ord=x&st=-5", "player3"), ("userlist.php?st=999999", "player3"), ("usersonline.php", "player1"), ("search.php", "searchname.php"),
+    for path, want in (("userlist.php?st=0&by=level&ord=DESC", "player3"), ("userlist.php?by=(select 1)&ord=x&st=-5", "player3"), ("userlist.php?st=999999", "player3"), ("usersonline.php", "player1"), ("search.php", "Who are you looking for?"),
                        ("searchname.php?name=layer2", "viewuser.php?u=3"), ("searchname.php?name=%25%25", "Nobody by that name"), ("searchname.php?name=%27%20OR%201%3D1", "Nobody by that name"), ("searchlocation.php?location=1", "player2"),
                        ("searchlocation.php?location=77", "No such city"), ("stafflist.php", "Administrator"), ("stats.php", "How far people get"), ("gangcentral.php", "Night &amp; Co"), ("gangs.php?action=view&ID=99999", "No such gang"),
                        ("halloffame.php?action=respect", "Night &amp; Co"), ("halloffame.php?action=strength&filter=nodon", "player1"), ("halloffame.php?action=1;drop&filter[]=x", "podium"), ("viewuser.php?u=999999", "Nobody by that number"), ("viewuser.php", "Nobody by that number")):

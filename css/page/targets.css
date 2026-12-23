@@ -1,0 +1,17 @@
+@charset "ISO-8859-1";
+@import url("contactlist.css?2");
+/* A contact sheet: strips of film. A red pencil has been round the ones within reach, and through the ones who are laid up. */
+.strip{margin:0 0 26px}.strip header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;margin:0 0 8px}.page .strip header h4{margin:0;font-size:28px}.strip header p{margin:0;color:var(--mute)}
+.strip ul{--hole:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14'%3E%3Crect x='7' y='2' width='12' height='9' rx='2' fill='%23DAD3C1'/%3E%3C/svg%3E");
+  list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px;margin:0;padding:24px 12px;counter-reset:fr 11;background:var(--hole) 0 5px/26px 14px repeat-x,var(--hole) 0 calc(100% - 5px)/26px 14px repeat-x,#1B120B;border-radius:2px}
+.strip li{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 4px;background:#0A0807;counter-increment:fr}
+.strip li::after{content:counter(fr)"A";position:absolute;right:8px;top:6px;font:700 13px var(--disp);color:#F0A63C}
+.frame{position:relative;display:block;height:150px;overflow:hidden;background:#2B2621}
+.strip .frame .face{display:block;width:150px;height:150px;margin:0 auto;border-radius:0;filter:grayscale(1) contrast(1.12)}
+.s-away .face,.s-laid .face{opacity:.62}
+.s-now .frame::after,.s-laid .frame::after{content:"";position:absolute;inset:0;background:center/170px 146px no-repeat}
+.s-now .frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 146' fill='none' stroke='%23E5382C' stroke-linecap='round'%3E%3Cpath d='M118 12C70-2 14 22 10 74c-3 42 36 66 80 63 44-4 74-32 69-74C154 26 112 4 62 14' stroke-width='5'/%3E%3Cpath d='M60 17C30 28 16 48 15 74' stroke-width='2.500' opacity='.7'/%3E%3C/svg%3E")}
+.s-laid .frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 146' fill='none' stroke='%23E5382C' stroke-linecap='round'%3E%3Cpath d='M28 22C66 58 104 92 146 126M142 18C108 54 66 92 26 130' stroke-width='5' opacity='.85'/%3E%3C/svg%3E")}
+.strip .who{flex:1;padding:9px 11px 0;overflow-wrap:anywhere}.strip .who b{font:900 21px/1.1 var(--disp)}
+.strip .acts{flex-wrap:wrap;gap:0 4px;padding:6px 11px 0}.strip .acts .btn{flex:1 1 100%;min-height:44px;box-sizing:border-box}.strip .acts .off,.strip .acts a.off{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px 10px;font-size:14px}
+@media (max-width:760px){.strip ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-inline:-4px;padding-inline:8px}.frame{height:132px}.strip .frame .face{width:132px;height:132px}.s-now .frame::after,.s-laid .frame::after{background-size:142px 124px}.strip .who,.strip .acts{padding-inline:8px}}
