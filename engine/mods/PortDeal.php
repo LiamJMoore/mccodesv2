@@ -608,6 +608,9 @@ function port_send_car(int $userid, int $call, int $id): array|string
         if (is_string($car)) {
             return $car;
         }
+        if (($why = showroom_ties($id)) !== null) {
+            return $why;
+        }
         if ($db->exec('UPDATE `v4_port_calls` SET `deck` = `deck` - 1 WHERE `id` = ? AND `deck` > 0', [$call]) !== 1) {
             return 'Her deck is full. Three cars, and somebody else has the third.';
         }

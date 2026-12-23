@@ -35,3 +35,5 @@
   .hs-kit li{grid-template-columns:26px minmax(0,1fr);gap:8px 12px;align-items:start}
   .hs-log li{grid-template-columns:minmax(0,1fr) auto;padding:8px 0}.hs-log a{grid-column:1/-1}
 }
+/* the car they show people, at the kerb (engine/mods/Showroom.php) */
+.sr-kerb{display:block;height:0;position:relative}.sr-kerb svg{position:absolute;right:3%;bottom:4px;width:34%;height:auto}
