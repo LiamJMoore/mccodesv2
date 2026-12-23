@@ -69,6 +69,27 @@ for ($i = 1; $i <= 40 && count($full) < 2; $i++) {
 check($full[3] === $n('energy', 0) && $full[2] === $n('energy', 1), 'energy fills in the minutes the page says, for a member and for anybody else', [$full, $said['energy']]);
 check(preg_match('/Without: (\d+)%/', $said['energy']['text'], $m) === 1 && abs((int)$m[1] - $half) <= 1, 'and the bag beside it hangs as full as the bar would be by then', [$m, $half]);
 
+// and at every size of bar there is, from a newcomer's up
+$slow = [];
+foreach ([12, 14, 16, 18, 20, 26, 30, 32, 58, 80, 112, 212, 1010] as $size) {
+    $db->run('UPDATE `users` SET `energy` = 0, `maxenergy` = ? WHERE `userid` IN (2, 3)', [$size]);
+    $took = [];
+    for ($i = 1; $i <= 40 && count($took) < 2; $i++) {
+        CronHandler::getInstance($db)->run('minute-5', 1);
+        foreach ($db->all('SELECT `userid` FROM `users` WHERE `userid` IN (2, 3) AND `energy` >= `maxenergy`') as $u) {
+            $took[(int)$u['userid']] ??= $i * 5;
+        }
+    }
+    $db->exec('UPDATE `users` SET `energy` = 0 WHERE `userid` IN (2, 3)');
+    CronHandler::getInstance($db)->run('minute-5', 4);          // four turns that came at once
+    $once = array_column($db->all('SELECT `userid`, `energy` FROM `users` WHERE `userid` IN (2, 3)'), 'energy', 'userid');
+    if (($took[2] ?? 0) !== $n('energy', 1) || abs(($took[3] ?? 0) - $n('energy', 0)) > 5 || abs((int)$once[2] - $size * 4 / 6) > 1 || abs((int)$once[3] - $size * 4 / 12.5) > 1.1) {
+        $slow[$size] = [$took, $once];
+    }
+}
+check($slow === [], 'and that is so for a bar of any size, from a newcomer up', $slow);
+$db->exec('UPDATE `users` SET `maxenergy` = 100 WHERE `userid` IN (2, 3)');
+
 // ---- how much more of a thing
 $both('stall', function () use ($db): int {
     $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = 2');
@@ -212,6 +233,81 @@ foreach (store_goods() as $g) {
     }
 }
 check($wrong === [], 'joining changes no stat, bar, bonus or weapon, and brings the gold the page says', $wrong);
+
+// ---- everything on the shelves, bought and paid for: what arrives is what the shelf says, and what arrives can be used
+$wrong = [];
+$db->exec('DELETE FROM `v4_first_buys`');
+$set['store_first_bonus'] = '0';
+foreach (store_goods(true) as $g) {
+    $be(0);
+    foreach (['v4_tokens', 'v3_perks', 'v3_perk_uses', 'v4_orders'] as $table) {
+        $db->exec("DELETE FROM `{$table}`");
+    }
+    $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = 2');
+    $db->exec('UPDATE `users` SET `crystals` = 0 WHERE `userid` = 2');
+    $fresh();
+    $o = store_order(2, (int)$g['id'], ['currency' => 'gbp', 'agreed' => true]);
+    $r = is_array($o) ? store_credit((int)$o['id'], ['pay_ref' => 'try' . $g['id']]) : $o;
+    $fresh();
+    $u = $db->row('SELECT `crystals`, `donatordays` FROM `users` WHERE `userid` = 2');
+    $t = tokens_of(2);
+    $p = perks_of(2);
+    // written out as the shelf writes it, from nothing but what the player now has
+    $has = array_filter([
+        (int)$u['crystals'] > 0 ? number_format((int)$u['crystals']) . ' gold' : '',
+        (int)$u['donatordays'] > 0 ? "{$u['donatordays']} days as " . MCC_TIERS[member_tier(2)]['a'] : '',
+        (int)$db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_userid` = 2 AND `inv_itemid` = ?', [pass_item()], 0) === 1 ? '1 membership pass' : '',
+        $t['refill'] > 0 ? "{$t['refill']} refills (any bar)" : '',
+        $t['hours'] > 0 ? "{$t['hours']} hours of finishing now" : '',
+        ...array_map(fn (string $k): string => patron_has(2, $k) === 'own' ? lcfirst(MCC_UPGRADES[$k]['name']) : '', array_keys(MCC_UPGRADES)),
+        isset($p['name_colour']) && str_contains(perk_name(2, 'player1'), 'color:') ? 'your name in colour' : '',
+        ...array_map(fn (string $k): string => isset($p['badge:' . $k]) ? MCC_PERK_BADGES[$k]['name'] . ' pin' : '', array_keys(MCC_PERK_BADGES)),
+    ]);
+    $says = store_says($g['contents']);
+    sort($has);
+    sort($says);
+    if ($r !== 'credited' || $has !== $says) {
+        $wrong[] = [$g['name'], $r, $says, $has];
+    }
+}
+check(count(store_goods()) >= 16 && $wrong === [], 'every pack on the shelves, bought, brings exactly what it says', $wrong);
+
+$db->exec('DELETE FROM `v4_tokens`');
+$db->exec('DELETE FROM `v3_perk_uses`');
+$db->exec('UPDATE `users` SET `crystals` = 0, `maxenergy` = 100, `maxbrave` = 20, `maxwill` = 100 WHERE `userid` = 2');
+token_add(2, 'refill', count(MCC_PERK_REFILLS));
+$wrong = [];
+foreach (array_keys(MCC_PERK_REFILLS) as $i => $bar) {
+    $db->exec("UPDATE `users` SET `{$bar}` = 1 WHERE `userid` = 2");
+    $why = perk_refill(2, $bar);
+    $now = $db->row("SELECT `{$bar}` AS `a`, `max{$bar}` AS `b`, `crystals` FROM `users` WHERE `userid` = 2");
+    if ($why !== null || $now['a'] !== $now['b'] || (int)$now['crystals'] !== 0 || tokens_of(2)['refill'] !== count(MCC_PERK_REFILLS) - 1 - $i) {
+        $wrong[] = [$bar, $why, $now, tokens_of(2)];
+    }
+}
+check(isset(MCC_PERK_REFILLS['energy'], MCC_PERK_REFILLS['brave']) && $wrong === [], 'a refill in hand fills any bar to the top, for no gold', $wrong);
+$db->exec("UPDATE `users` SET `energy` = 1 WHERE `userid` = 2");
+check(is_string(perk_refill(2, 'energy')) && (int)$db->value('SELECT `energy` FROM `users` WHERE `userid` = 2') === 1, 'and with none left and no gold, nothing is filled');
+
+token_add(2, 'hours', 30);
+$db->exec('UPDATE `users` SET `course` = 1, `cdays` = 1 WHERE `userid` = 2');
+$r = rush_finish(2, 'course', 0);
+check(is_array($r) && $r['crystals'] === 0 && $r['left'] === 0 && tokens_of(2)['hours'] === 30 - $r['hours'] && (int)$db->value('SELECT `cdays` FROM `users` WHERE `userid` = 2') === 0, 'hours in hand finish a wait for no gold', [$r, tokens_of(2)]);
+// fewer hours than the wait: those go first, and gold pays for the rest
+$rest = rush_price(MCC_RUSH_COURSE_DAY - 36000);
+$again = function (int $gold) use ($db): void {
+    $db->exec("DELETE FROM `v3_perk_uses` WHERE `perk` = 'rush'");
+    $db->exec('DELETE FROM `v4_tokens`');
+    $db->run('UPDATE `users` SET `course` = 1, `cdays` = 1, `crystals` = ? WHERE `userid` = 2', [$gold]);
+    token_add(2, 'hours', 10);
+};
+$again(100);
+$r = rush_finish(2, 'course', 0, $rest);
+check(is_array($r) && $r['hours'] === 10 && $r['crystals'] === $rest && $rest < rush_price(MCC_RUSH_COURSE_DAY) && tokens_of(2)['hours'] === 0
+    && (int)$db->value('SELECT `crystals` FROM `users` WHERE `userid` = 2') === 100 - $rest, 'too few hours in hand still count, and gold pays only for the rest', $r);
+$again(0);
+check(is_string(rush_finish(2, 'course', 0)) && tokens_of(2)['hours'] === 10 && (int)$db->value('SELECT `cdays` FROM `users` WHERE `userid` = 2') === 1, 'and when the gold is not there, the hours are not lost either');
+$db->exec('UPDATE `users` SET `course` = 0, `cdays` = 0 WHERE `userid` = 2');
 
 // ---- the keepsakes
 $be(0);

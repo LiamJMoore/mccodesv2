@@ -59,6 +59,13 @@ function rush_left_today(int $userid): int
     return max(0, patron_limits()['hours'] * 3600 - perk_used_today($userid, 'rush'));
 }
 
+/** What so many seconds take: hours in hand first, and gold for the rest. [hours, gold] */
+function rush_split(int $n, int $hand): array
+{
+    $hours = rush_price($n) > 0 ? min(max(0, $hand), (int)ceil($n / 3600)) : 0;
+    return [$hours, rush_price(max(0, $n - $hours * 3600))];
+}
+
 /** How much of a wait can come off now: all of it, or what is left of today. */
 function rush_reach(int $left, int $today, int $whole = 0): int
 {
@@ -93,18 +100,19 @@ function rush_finish(int $userid, string $kind, int $id, ?int $seen = null): arr
             return false;
         }
         $price = rush_price($n);
-        $hours = (int)ceil($n / 3600);
         $spent = 0;
         if ($price > 0) {
             $day = date('Y-m-d');
             $db->run("INSERT INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, 'rush', ?) ON DUPLICATE KEY UPDATE `uses` = `uses` + VALUES(`uses`)", [$userid, $day, $n]);
-            if (token_use($userid, 'hours', $hours)) {
-                $spent = $hours;
-                $price = 0;
-            } elseif ($seen !== null && $price > $seen) {
+            [$spent, $price] = rush_split($n, tokens_of($userid)['hours']);
+            if ($spent > 0 && !token_use($userid, 'hours', $spent)) {
+                return false;
+            }
+            if ($seen !== null && $price > $seen) {
                 $out = 'The price is not what you were shown. Look again.';
                 return false;
-            } elseif (!wallet_take($userid, 'crystals', $price)) {
+            }
+            if ($price > 0 && !wallet_take($userid, 'crystals', $price)) {
                 $out = "That takes {$price} gold.";
                 return false;
             }
@@ -144,12 +152,12 @@ function rush_button(string $kind, int $id, int $left, string $back = ''): strin
     $words = $part ? ($t['whole'] > 0 ? 'Skip ' . ($n === $t['whole'] ? 'a day' : intdiv($n, $t['whole']) . ' days') : 'Take off ' . rush_span($n)) : 'Finish now';
     if ($price === 0) {
         $inner = "<button class='ghost'>{$words}</button><small>Free: it is nearly done</small>";
-    } elseif (once('rush_hours', fn (): int => tokens_of((int)$userid)['hours']) >= ($h = (int)ceil($n / 3600))) {
-        $inner = "<button class='ghost'>{$words}</button><small>{$h} of the " . once('rush_hours', fn (): int => 0) . ' hours you have in hand</small>';
+    } elseif (([$h, $price] = rush_split($n, $hand = once('rush_hours', fn (): int => tokens_of((int)$userid)['hours'])))[1] === 0) {
+        $inner = "<button class='ghost'>{$words}</button><small>{$h} of the {$hand} hours you have in hand</small>";
     } else {
         $have = once('rush_crystals', fn (): int => (int)$db->value('SELECT `crystals` FROM `users` WHERE `userid` = ?', [(int)$userid], 0));
         $about = store_about($price);
-        $inner = "<button class='ghost'" . ($have < $price ? ' disabled' : '') . ">{$words} " . ui_icon('gold', 15) . " {$price}<span class='sr'> gold</span></button><small>" . ($about !== '' ? ucfirst($about) . '. ' : '') . rush_span($today) . ' left today</small>';
+        $inner = "<button class='ghost'" . ($have < $price ? ' disabled' : '') . ">{$words} " . ui_icon('gold', 15) . " {$price}<span class='sr'> gold</span></button><small>" . ($h > 0 ? 'And ' . ($h === 1 ? 'the hour' : "the {$h} hours") . ' you have in hand. ' : '') . ($about !== '' ? ucfirst($about) . '. ' : '') . rush_span($today) . ' left today</small>';
         if ($have < $price) {
             return "<div class='rush'><div class='play'>{$inner}</div>" . store_short($price, $have, $back) . '</div>';
         }
