@@ -23,7 +23,7 @@
         later(850, function () { p.remove(); });
     }
 
-    function play(ring) {
+    function play(ring, after) {
         var blows = [];
         try { blows = JSON.parse(ring.getAttribute('data-blows')) || []; } catch (e) { return; }
         if (!blows.length || !window.MCC) { return; }
@@ -68,8 +68,10 @@
         later(at, function () {
             ['a', 'd'].forEach(function (s) { fig[s].setAttribute('class', end[s]); });
             ring.classList.remove('playing');
+            if (after) { after(); }
         });
     }
+    window.mccRing = play;            // stance.js plays a whole fight with it
 
     document.addEventListener('mcc:swap', function (e) {
         timers.forEach(clearTimeout); timers = [];

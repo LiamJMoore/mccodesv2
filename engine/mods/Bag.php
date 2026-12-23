@@ -355,7 +355,7 @@ function bag_page(string $said = '', int $open = 0, ?callable $act = null): void
         echo kit_choice($me, $slot, $stacks, in_int('all', 0, $_GET) === 1, $token);
     }
     echo "<p class='pieces'>" . ($me['loose'] ? 'Also in your bag, with their papers: ' . implode(', ', array_map(fn (array $p): string => "<a href='arms.php?piece={$p['id']}'>" . arms_title($p) . '</a>', $me['loose'])) . '. ' : '')
-        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs.</p>";
+        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs. <a href='stance.php'>Your orders</a> say how you fight when you are not there.</p>";
     foreach ($stacks as $i) {
         if ((int)$i['inv_id'] === $open) {
             echo bag_sheet($i, $token, $me);

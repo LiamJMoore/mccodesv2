@@ -15,6 +15,7 @@ if ($target === 0 && $open !== null) {
 }
 $said = $over !== null ? play_outcome('info', 'You left it too long', fight_over_words($over)) : '';
 $fight = $open;
+$again = isset($_GET['again']);          // the return match a house fighter has asked for (engine/mods/Tent.php)
 $played = false;
 $won = null;
 
@@ -22,7 +23,7 @@ if (isset($_POST['do'])) {
     if (!verify_csrf_code('fight', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif (in_str('do', 10, '', $_POST) === 'start') {
-        $got = fight_start($userid, $target);
+        $got = fight_start($userid, $target, $again);
         if (is_array($got)) {
             $fight = $got;
         } else {
@@ -51,8 +52,9 @@ if (isset($_POST['do'])) {
 if ($fight !== null && in_array($fight['state'], ['on', 'won'], true) && $target !== $fight['defender']) {
     page_stop('One fight at a time', 'You still have business with ' . e(fight_name($fight['defender'])) . '.', 'swords', "attack.php?ID={$fight['defender']}", 'Back to it');
 }
-// a request that lost the race for a finished fight has nothing to add to what the other one said
-if ($fight !== null && $fight['state'] === 'done' && $won === null) {
+if ($played && isset($fight['prize'])) {
+    $said = tent_won_words($fight, e(fight_name($fight['defender'])));
+} elseif ($fight !== null && $fight['state'] === 'done' && $won === null) {     // a request that lost the race for a finished fight has nothing to add to what the other one said
     $said = play_outcome('info', 'That fight is finished', 'You have already dealt with ' . e(fight_name($fight['defender'])) . '.');
 }
 
@@ -66,6 +68,13 @@ if (!isset($both[$target])) {
 $me = $both[$userid];
 $them = $both[$target];
 $name = (string)$them['username'];
+$tent = $fight === null ? tent_habit_of($them) : null;
+if ($fight === null && $again) {
+    if ($tent === null || !tent_asks($userid, $target)) {
+        page_stop('Nobody is asking', 'A return match is had once, in the week that it was asked for.', 'swords', 'battletent.php', 'Battle Tent');
+    }
+    $them = tent_fit($me, $them);
+}
 
 if ($fight === null) {
     if ($said === '') {
@@ -85,9 +94,9 @@ if ($fight === null) {
         echo "<div class='verdict v-no'><h4>Not now</h4><p>{$why}</p><a class='btn ghost' href='viewuser.php?u={$target}'>Their profile</a></div>";
     } else {
         echo "<div class='verdict v-{$tone}'><h4>{$words}</h4><p>{$detail}" . ($me['hp'] < $me['maxhp'] / 2 ? ' You are hurt, which does not help.' : '') . '</p>' . school_turns($userid, $me, $them, $shape['kit'])
-            . play_form("attack.php?ID={$target}", 'fight', "<button type='submit' class='big'>Start the fight</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
+            . play_form("attack.php?ID={$target}" . ($again ? '&again=1' : ''), 'fight', "<button type='submit' class='big'>" . ($again ? 'Start the return match' : 'Start the fight') . "</button><small>" . ui_icon('bolt', 16) . ' Costs ' . number_format(fight_cost($me)) . ' of your ' . number_format((int)$me['energy']) . ' energy</small>', ['do' => 'start'], 'start', fight_token()) . '</div>';
     }
-    echo '</div>' . ($man !== null ? minder_warning($man, $target, $name) : '') . '</div>';
+    echo '</div>' . ($man !== null ? minder_warning($man, $target, $name) : '') . ($tent !== null ? tent_note($userid, $target, $tent, $again ? tent_prize((int)$me['level']) : 0) : '') . '</div>';
 } else {
     $n = $fight['turn'];
     echo "<div class='bout'>{$said}<h3 class='sr'>Your fight with " . e($name) . '</h3>' . fight_ring($fight, (string)$me['username'], $name, $played);
