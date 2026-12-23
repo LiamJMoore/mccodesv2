@@ -46,7 +46,7 @@ const MCC_PERSON_LIGHT = [         // backdrop: dark side, bright side, what is 
     'window' => ['#141A24', '#D8B36A', 'window'], 'dawn' => ['#2A1B2B', '#D9825A', 'dawn'], 'green' => ['#10201A', '#4C8A5E', 'disc'], 'paper' => ['#3B372F', '#B7AC94', 'dots'], 'beam' => ['#15171C', '#A9B0A6', 'beam'], 'rain' => ['#10161D', '#4D6C82', 'rain']];
 const MCC_INK = '#120E12';
 const MCC_PERSON_KEEP = 7 * 86400;          // how long a browser may keep a portrait without asking again; see look_version()
-const MCC_PERSON_ART = 3;                   // raise it after changing the drawings, so that nobody keeps an old one
+const MCC_PERSON_ART = 2;                   // raise it after changing the drawings, so that nobody keeps an old one
 
 /** One colour moved towards another: $t from 0 (all $a) to 1 (all $b). */
 function px_mix(string $a, string $b, float $t): string
