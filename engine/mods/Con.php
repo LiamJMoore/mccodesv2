@@ -133,6 +133,7 @@ function con_mark(string $key, bool $hat = false): ?array
     $out = ['key' => $key, 'name' => $name, 'short' => $short, 'they' => $they, 'rich' => (int)$rich, 'room' => $room, 'old' => $short, 'hat' => $hat, 'facts' => array_map(fn (string $s): array => explode(',', $s), con_tags($facts))] + $m;
     if ($hat) {
         [$out['name'], $out['short'], $out['line'], $out['at']] = array_map('trim', explode('|', $m['hat']));
+        $out['line'] .= '.';
     }
     return $out;
 }

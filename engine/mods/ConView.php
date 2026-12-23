@@ -112,7 +112,7 @@ function con_view_lobby(int $id, array $open, array $known, array $me, int $leve
             $o .= '<li>' . con_face($key, 44) . '<span><b>' . souls_e($m['short']) . '</b><small>' . e(MCC_CON_ENDS[$k['end']] ?? '') . ', ' . time_ago((int)$k['at']) . '</small></span></li>';
             if ($k['end'] === 'never' && ($m['letter'] ?? '') !== '' && !isset($letter)) {
                 $letter = $m['letter'];
-                $o .= '<li class="letter"><q>' . souls_e($letter) . '</q></li>';
+                $o .= '<li class="letter">' . souls_e($letter) . '</li>';
             }
         }
         $o .= '</ul></section>';
