@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: Inside. What there is to do in jail, and the record of a player's time there (engine/mods/Inside.php).
+ * LMCodes: Inside. What there is to do in jail, and the record of a player's time there (engine/mods/Inside.php). The wing, its people,
+ * the cell, the trade and what prisoners do together are in engine/mods/Yard*.php; ?t=gate&u=<player> is the hatch for people outside.
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
@@ -9,19 +10,37 @@ if ((int)$ir['jail'] > 0) {
     page_needs_freedom(['hospital']);
 }
 $said = '';
+$tab = in_str('t', 6);
+$to = in_int('u');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $said = verify_csrf_code('inside', in_str('verf', 64, '', $_POST))
-        ? inside_do($userid, in_int('turn', 0, $_POST), in_str('do', 12, '', $_POST), in_str('pick', 12, '', $_POST), in_int('n', 0, $_POST))
-        : play_expired();
+    if ($tab === 'gate') {
+        $said = !verify_csrf_code('gate', in_str('verf', 64, '', $_POST)) ? play_expired() : (in_str('do', 12, '', $_POST) === 'mind' ? yard_mind($ir, $to) : yard_send($ir, $to, in_str('kind', 8, '', $_POST), in_str('note', 8, '', $_POST)));
+    } else {
+        $said = verify_csrf_code('inside', in_str('verf', 64, '', $_POST))
+            ? yard_post($userid) ?? inside_do($userid, in_int('turn', 0, $_POST), in_str('do', 12, '', $_POST), in_str('pick', 12, '', $_POST), in_int('n', 0, $_POST))
+            : play_expired();
+    }
 }
-$p = inside_look($userid);
+yard_settle($userid);
+[$p, $y] = yard_look($userid);
 $in = (int)$p['jail'] > 0;
-$token = $in ? request_csrf_code('inside') : '';
-$form = fn (string $do, string $inner, array $hidden = [], string $class = ''): string => play_form('inside.php', 'inside', $inner, ['do' => $do, 'turn' => (int)$p['turn']] + $hidden, $class, $token);
+if ($in && !isset(MCC_YARD_TABS[$tab])) {
+    $tab = 'wing';
+}
+$token = $in && $tab === 'wall' ? request_csrf_code('inside') : '';
+$form = fn (string $do, string $inner, array $hidden = [], string $class = ''): string => play_form('inside.php?t=wall', 'inside', $inner, ['do' => $do, 'turn' => (int)$p['turn']] + $hidden, $class, $token);
 $nerve = fn (int $n): string => "<span class='cost'>{$n} nerve</span>";
 $off = fn (int $need, int $smokes = 0): string => (int)$p['nerve'] < $need || (int)$p['smokes'] < $smokes ? ' disabled' : '';
 
-echo "<div class='inside'><h3>Inside</h3><p class='lede'>" . ($in ? 'A small room, a long night, and people who know people.' : 'You are out. Keep it that way: the yard is closed to you until you are back in it.') . "</p>{$said}" . inside_scene($p);
+echo "<div class='inside'><h3>Inside</h3><p class='lede'>" . ($in ? 'A small room, a long night, and people who know people.' : 'You are out. Keep it that way: the yard is closed to you until you are back in it.') . '</p>';
+if ($in) {
+    echo "<nav class='tabs' aria-label='Inside'>";
+    foreach (MCC_YARD_TABS as $k => $name) {
+        echo "<a href='inside.php?t={$k}'" . ($k === $tab ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
+    }
+    echo '</nav>';
+}
+echo $tab === 'gate' ? '' : $said, $in && $tab !== 'wall' ? '' : inside_scene($p);
 
 if ($in) {
     $pips = '';
@@ -33,6 +52,11 @@ if ($in) {
     <div><dt>smokes</dt><dd>{$p['smokes']}</dd></div><div><dt>heat, of " . MCC_INSIDE_HEAT_MAX . "</dt><dd>{$p['heat']}</dd></div></dl>";
     if ((int)$p['nerve'] < 2) {
         echo "<p class='quiet'>Your nerve is gone. It comes back with another sentence, but not within half an hour of the last time. Better not to need it.</p>";
+    }
+    if ($tab !== 'wall') {
+        echo match ($tab) { 'people' => yard_people_html($p, $y), 'cell' => yard_cell_html($p, $y, true), 'trade' => yard_trade_html($p, $y), 'with' => yard_with_html($p, $y), default => yard_wing_html($p, $y) } . '</div>';
+        $h->endpage();
+        exit;
     }
     $w = MCC_INSIDE_WORK;
     $c = MCC_INSIDE_CARDS;
@@ -94,7 +118,10 @@ echo "<section class='rec'><h4>Your record</h4>" . ((int)$p['sentences'] === 0 ?
 <div><dt>card games won</dt><dd>{$p['hands_won']}</dd></div><div><dt>breaks</dt><dd>{$p['escapes']}</dd></div><div><dt>times caught trying</dt><dd>{$p['caught']}</dd></div>" . ($in ? '' : "<div><dt>smokes put by</dt><dd>{$p['smokes']}</dd></div>") . '</dl>'
     . ($friends ? '<p>Friends inside: ' . implode(', ', $friends) . '.</p>' : '')) . '</section>';
 if (!$in) {
-    echo "<p><a class='btn ghost' href='jail.php'>See who is in the cells</a></p>";
+    if ($y['sentence'] > 0) {
+        echo "<section class='rec'><h4>Your cell</h4>" . yard_cell_html($p, $y, false) . '</section>';
+    }
+    echo yard_gate_html($ir, $to, $tab === 'gate' ? $said : '') . "<p class='row'><a class='btn ghost' href='breakout.php'>Get somebody out for good</a><a class='btn ghost' href='jail.php'>See who is in the cells</a></p>";
 }
 echo '</div>';
 $h->endpage();

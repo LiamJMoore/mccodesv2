@@ -1,0 +1,44 @@
+@charset "ISO-8859-1";
+/* Getting somebody out of Blackmoor: the prison by night with the way marked on it, the five things to get ready, and the night. */
+.spring{--gate:#7FCBA2}.spring .face{border-radius:50%;background:#26262B;border:2px solid #0E0E10;flex:none}
+.spring h4{margin:26px 0 6px}.spring ul,.spring ol{list-style:none;margin:0;padding:0}.spring .row{display:flex;gap:8px;margin-top:24px}
+.spring .tell{max-width:64ch;font-size:19px;line-height:1.5}.spring form button small{display:block;margin:0!important;font:500 13px var(--body);color:inherit!important;opacity:.8}
+.price{max-width:70ch;margin:14px 0;padding:12px 16px;background:#3A1E1B;border-radius:var(--r);color:#E8CFC8}.price b{color:#F5E4DE}
+.not-yet{max-width:62ch;padding:16px 0;font-size:18px;color:var(--acc3)}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;width:100%}
+.pick label{position:relative;display:block;cursor:pointer}.pick input{position:absolute;opacity:0}
+.pick label>span{display:block;height:100%;padding:12px 14px;border:2px solid var(--line);border-radius:var(--r);color:var(--mute);font-size:15px}
+.pick b{display:block;color:var(--ink);font:900 21px/1.2 var(--disp)}.pick input:checked+span{border-color:var(--acc);background:var(--card2)}
+.pick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}.pick .gone{opacity:.55;cursor:default}
+.people{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.people img{float:left;margin:0 12px 4px 0}
+.spring form.open{display:block}.spring form.open .big{margin-top:18px}.spring form.open small{display:block;margin-top:8px;color:var(--mute)}.spring form.open button{margin-top:14px}
+.spring select{max-width:100%;min-height:44px}.spring input[name=name]{min-height:44px}
+.two label{display:grid;gap:5px}
+.asked,.brief,.ending{display:flex;gap:18px;align-items:flex-start;margin:14px 0}.asked{padding-bottom:22px;border-bottom:1px solid var(--line)}
+.asked h4,.brief h4{margin-top:0}.brief h4{font-size:27px}.brief p{max-width:66ch;margin:4px 0}.asked form+form{margin-top:10px}
+.go{margin:20px 0;padding:18px;border-radius:var(--r);background:var(--card2);border:2px solid var(--acc)}.go p{max-width:66ch;margin:0 0 12px;font-size:17px}
+.ready>li{position:relative;padding:14px 0;border-top:1px solid var(--line)}.ready>li>b{font:900 21px var(--disp)}.ready p{margin:4px 0 8px;color:var(--mute);max-width:66ch}
+.ready form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.job-is{flex-basis:100%;color:var(--acc3)}
+.spring .pips{display:inline-flex;gap:4px;margin:0 0 0 12px;vertical-align:2px}.spring .pips i{width:22px;height:9px;border-radius:2px;background:#2E2E33}.spring .pips i.on{background:var(--acc)}
+.now-odds{position:absolute;right:0;top:16px;font:900 19px var(--disp)}
+.crew{display:flex;flex-wrap:wrap;gap:12px 32px;margin:10px 0 16px!important}.crew li{display:flex;align-items:center;gap:12px;min-width:210px}.crew img,.crew i{width:52px;height:52px;border-radius:6px}
+.crew i{background:#2E2E33;font:900 27px/52px var(--disp);text-align:center;color:var(--mute)}.crew small{display:block;color:var(--mute)}
+.spring-art{display:block;width:100%;height:auto;margin-bottom:14px;border-radius:var(--r);border:1px solid var(--line)}
+.spring-art path,.spring-art circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.spring-art .sky{fill:#171927}.spring-art .moon{fill:#D9CFA8}.spring-art .far{fill:#10121B}.spring-art .block,.spring-art .stacks{fill:#3A393F}.spring-art .inner{fill:#5E5847}
+.spring-art .bunks{stroke:#26231C;stroke-width:4}.spring-art .stair{stroke:#26231C;stroke-width:4}.spring-art .bars1{stroke:#26252A;stroke-width:3.500}
+.spring-art .ground{fill:#211C17}.spring-art .wall{fill:#4A484D}.spring-art .wire{stroke:#8B867B;stroke-width:1.800}.spring-art .tower{fill:#2A2A30}.spring-art .g{fill:#E3B53A}
+.spring-art .search{fill:#E3B53A;opacity:.17}.spring-art .car{fill:#0B0B0E}.spring-art .tyre circle{fill:#0B0B0E;stroke:#5C5A60;stroke-width:3}
+.spring-art .route{stroke:#D8CFB6;stroke-width:3;stroke-dasharray:2 9}
+.spring-art .dot circle{fill:#26262C;stroke:#D8CFB6;stroke-width:2.500}.spring-art .dot text{fill:#F1EDE2;font:900 19px var(--disp);text-anchor:middle}
+.spring-art .good circle{fill:#2F7E58}.spring-art .bad circle{fill:#A3473D}.spring-art .now circle{fill:var(--acc)}.spring-art .now text{fill:var(--on-gold)}
+.turn h4{margin-top:8px;font-size:29px}.turn form{display:block}
+.takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.takes button{padding:12px 16px;text-align:left;display:block}.takes button b{display:block;color:inherit}
+.spring summary{padding:12px 0;color:var(--mute);cursor:pointer}.sum li{display:flex;justify-content:space-between;max-width:320px;padding:4px 0;border-bottom:1px solid var(--line)}
+.log li{padding:12px 0;border-top:1px solid var(--line)}.log b{font:900 20px var(--disp)}.log p{max-width:70ch;margin:4px 0;color:var(--mute)}.log p+p{color:var(--ink)}.log em{font-style:normal;color:var(--acc3)}
+.log .good b{color:var(--gate)}.log .bad b{color:#E79A8E}
+.ending{align-items:center;margin:22px 0}.ending h3{margin:0;font-size:46px;line-height:1}
+@media (max-width:640px){
+  .spring .tell{font-size:17.500px}.asked,.brief{flex-direction:column;gap:10px}.ending{flex-direction:column;align-items:flex-start}.ending h3{font-size:36px}
+  .spring-art{margin-inline:-6px;width:calc(100% + 12px)}.spring-art .dot{stroke-width:3}.now-odds{position:static;display:block;margin-top:2px}
+}

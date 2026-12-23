@@ -111,7 +111,7 @@ function courier_picture(array $s): string
         'rail' => story_picture(8),
         'boss', 'bossin', 'bossout' => $wanted((string)($s['f']['what'] ?? '')),
         'mug', 'chase', 'hot' => story_picture($s['t'] === 'mug' ? 4 : 10),
-        'jailbreak' => story_picture(10),
+        'jailbreak', 'sprung', 'sprungbad' => story_picture(10),
         'verdict' => law_room(['judge' => $pic['judge'], 'prosecutor' => array_keys(law_words('prosecutors'))[$n % count(law_words('prosecutors'))], 'lawyer' => array_keys(law_words('lawyers'))[$n % count(law_words('lawyers'))], 'prep' => [], 'court' => [], 'evidence' => []]),
         'classic', 'raced', 'bookie' => track_horse_svg((string)($pic['coat'] ?? 'dark'), (int)($pic['looks'] ?? $n % 9000)),
         'foal' => track_horse_svg((string)$pic['coat'], (int)$pic['looks'], 240, null, true),
