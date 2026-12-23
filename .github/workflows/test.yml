@@ -49,4 +49,6 @@ jobs:
           echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
       # Everything else, side by side, each set of checks with a game and a database of its own (so the user may create them).
       - run: mysql -h 127.0.0.1 -u root -prootpass -e "GRANT ALL ON \`mcct\_%\`.* TO 'mcc'@'%'"
+      # One check puts a trigger in its own database, which MySQL otherwise keeps for its administrator.
+      - run: mysql -h 127.0.0.1 -u root -prootpass -e "SET GLOBAL log_bin_trust_function_creators = 1"
       - run: python3 tests/run.py
