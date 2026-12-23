@@ -93,6 +93,12 @@ def main():
         body = p1.get("/viewuser.php?u=3")[2]
         check("sc-hero" in body and "bare=1" in body and shown(body) == set() and "sc-none" not in body and "sc-hang" not in body, "somebody with nothing still has a picture, and nobody else is told what is missing")
         own = p2.get("/viewuser.php?u=3")[2]
+        sql("REPLACE INTO v3_travel (userid, dest, left_at, arrives) VALUES (3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 600)")
+        away = p1.get("/viewuser.php?u=3")[2]
+        sql("UPDATE v3_travel SET dest = 0 WHERE userid = 3")
+        isle = p1.get("/viewuser.php?u=3")[2]
+        sql("DELETE FROM v3_travel WHERE userid = 3")
+        check(f", on the way to {one('SELECT cityname FROM cities WHERE cityid = 1')}." in away and ", on the way to a private island." in isle and "on the way to" not in body, "somebody travelling is on the way, not still in the city they left")
         check("Nothing to show yet" in own, "their own page tells them where to start")
 
         everything(now)
