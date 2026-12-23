@@ -236,7 +236,7 @@ if ($MCC_BOOT === 'player' && $mcc_loan) {
     ledger_as('loan', fn () => loan_collect($userid));     // a loan past its term: the collectors call
 }
 if ($MCC_BOOT === 'player') {
-    backstage(fn () => door_remind($userid, (int)$ir['signedup']));       // once in the life of an account: make a recovery code
+    backstage(fn () => door_remind($userid, (int)$ir['signedup']));       // for somebody who has stayed logged in since they signed up: once, make a recovery code
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)
 }
 $MCC_TRIP = $MCC_ISLE = null;

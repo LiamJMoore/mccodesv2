@@ -178,7 +178,7 @@ function door_code_since(int $userid): int
     return (int)$db->value("SELECT `made` FROM `v4_door_codes` WHERE `userid` = ? AND `hash` <> ''", [$userid], 0);
 }
 
-/** Once in the life of an account, when it is an hour old and has no code: say that one can be made. One query for each login. */
+/** Once in the life of an account, when it is an hour old and has no code: say that one can be made. Asked when they log in, and by engine/boot.php of those who stay. */
 function door_remind(int $userid, int $signedup): void
 {
     global $db;
