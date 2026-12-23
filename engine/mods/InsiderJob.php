@@ -383,7 +383,7 @@ function insider_end(array &$me, string $how, int $keep, array &$later): array
     if ($how !== 'stay' && $me['j'] === $p['job']) {
         $at = career_of($id, true);
         if ($at !== null) {
-            career_end($at);
+            career_end($at, $how === 'gone' ? 'plain' : 'sacked');
         }
         $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ? AND `job` = ?', [$id, $p['job']]);
         $me['employed'] = false;
