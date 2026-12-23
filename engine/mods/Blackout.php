@@ -992,7 +992,7 @@ function blackout_turn(int $userid, int $night, int $bell, int $place, string $h
             return ['error' => $held === 1 ? 'From a hospital bed you can stand guard over downtown, by the window. That is all.' : 'From a cell you can stand guard over Courthouse Square, through the bars. That is all.'];
         }
         $fire = $s['f'][0] ?? -1;
-        if ($place === $s['b'] || ($place === $fire) !== ($how === 'water')) {
+        if ($how !== 'look' && ($place === $s['b'] || ($place === $fire) !== ($how === 'water'))) {         // oil is looked for anywhere
             return ['error' => $place === $s['b'] ? 'There is nothing left there to light, or to take.' : ($how === 'water' ? 'There is no fire there.' : 'It is burning. There is only one thing to do there now.')];
         }
         $me = blackout_mine($night, $userid, true);
@@ -1151,7 +1151,7 @@ function blackout_ready(int $userid, int $night, string $what, int $side = -1, i
         if (!wallet_take($userid, 'money', $cost)) {
             return ['error' => 'You need ' . money_formatter($cost) . ' on you.'];
         }
-        $db->exec('UPDATE `v4_blackout_people` SET `ready` = `ready` | 1, `oil` = `oil` + 1 WHERE `night` = ? AND `userid` = ?', [$night, $userid]);
+        $db->exec('UPDATE `v4_blackout_people` SET `ready` = `ready` | 1, `oil` = `oil` + 1, `spent` = ? WHERE `night` = ? AND `userid` = ?', [$cost, $night, $userid]);
         return ['error' => '', 'cost' => $cost];
     });
 }
@@ -1234,7 +1234,19 @@ function blackout_move(int $at, ?int $now = null): ?string
     return $r === '' ? null : ($r ?? 'Somebody else is at it. Try again.');
 }
 
-/** Stop it: what has only been told is called off, both nights of it. One that is on ends as it stands, and everybody is paid for the turns they took. */
+/** Nights that were told and will not be: whoever bought oil for one has their money back. Inside the work that calls them off. */
+function blackout_refund(int $pair): void
+{
+    global $db;
+    foreach ($db->all("SELECT `p`.`night`, `p`.`userid`, `p`.`spent` FROM `v4_blackout_people` AS `p` INNER JOIN `v4_blackouts` AS `b` ON `b`.`id` = `p`.`night` WHERE `b`.`pair` = ? AND `b`.`state` = 'off' AND `p`.`spent` > 0 ORDER BY `p`.`userid`, `p`.`night` FOR UPDATE", [$pair]) as $r) {
+        $db->exec('UPDATE `v4_blackout_people` SET `spent` = 0 WHERE `night` = ? AND `userid` = ?', [$r['night'], $r['userid']]);
+        if (ledger_as('blackout.php', fn (): bool => wallet_give((int)$r['userid'], 'money', (int)$r['spent']))) {
+            event_add((int)$r['userid'], 'The power stays on after all. You have ' . money_formatter((int)$r['spent']) . " back for your can of oil. <a href='blackout.php'>The Big Blackout</a>");
+        }
+    }
+}
+
+/** Stop it: what has only been told is called off, both nights of it, and oil bought for it is paid back. One that is on ends as it stands, and everybody is paid for the turns they took. */
 function blackout_stop(?int $now = null): ?string
 {
     global $db;
@@ -1257,6 +1269,7 @@ function blackout_stop(?int $now = null): ?string
             blackout_close($row, $s, $now);
         }
         $db->exec("UPDATE `v4_blackouts` SET `state` = 'off' WHERE `pair` = ? AND `state` = 'told'", [$row['pair']]);
+        blackout_refund((int)$row['pair']);
         if ($row['state'] === 'told') {
             wire_post('event', 0, 'The power stays on after all. The power company has no comment');
         }

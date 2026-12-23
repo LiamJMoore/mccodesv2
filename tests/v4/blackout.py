@@ -184,6 +184,21 @@ with Server(PORT) as game:
     s = json.loads(one(f"SELECT data FROM v4_blackout_bells WHERE night = {night} AND bell = 19").replace("\\\\", "\\"))
     check(s["m"] in ("march", "surge", "sale", "fire"), "the first act has turned into something", s["m"])
 
+    # ---- a fire, and nothing left to fight it with
+    kept = one(f"SELECT data FROM v4_blackout_bells WHERE night = {night} AND bell = 19").replace("\\\\", "\\")
+    php("fire", night, 19)
+    sql("UPDATE users SET energy = 0, brave = 0 WHERE userid = 2")
+    page = a.get("/blackout.php")[2]
+    at = re.search(r"name='at' id='bo\d' value='(\d)' checked", page)
+    x = said(press(a, night, "go", {"go": "8.careful", "at": 8}, 20, page))
+    y = said(press(a, night, "go", {"go": "0.look", "at": at.group(1) if at else ""}, 20))
+    check(at and at.group(1) == "8" and x[0] == "info" and y[0] == "win", "oil can be looked for as the page stands, whatever is burning", (at and at.group(1), x, y))
+    sql(f"UPDATE v4_blackout_people SET last = 0 WHERE night = {night} AND userid = 2; DELETE FROM v4_blackout_moves WHERE night = {night} AND bell = 20 AND userid = 2")
+    y = said(press(a, night, "go", {"go": "0.look", "at": 5}, 20))
+    check(y[0] == "win", "nor does it matter what has burnt down", y)
+    sql(f"UPDATE v4_blackout_people SET turns = 1, last = 6 WHERE night = {night} AND userid = 2; DELETE FROM v4_blackout_moves WHERE night = {night} AND bell = 20; DELETE FROM v4_blackout_tally WHERE night = {night} AND bell = 20; UPDATE users SET energy = maxenergy, brave = maxbrave WHERE userid = 2")
+    sql(f"UPDATE v4_blackout_bells SET data = '{kept}' WHERE night = {night} AND bell = 19")
+
     # ---- enough turns for a keepsake, and the end, with nobody there
     sql(f"UPDATE v4_blackout_people SET turns = 16, places = '0,0,0,16,0,0,0,0,0' WHERE night = {night} AND userid = 2")
     sql(f"UPDATE v4_blackout_people SET turns = 4 WHERE night = {night} AND userid = 3")

@@ -4,7 +4,7 @@
  *
  *   {who}      the person the line is about      {p:x}  another person        {g:x}  a gang (its name then is in `xn`)
  *   {f:x}      a company (its name in `xn`)      {c:x}  a city                {m:x}  money    {n:x}  a number    {o:x}  first, second...
- *   {x}        words, as they are
+ *   {x}        words, as they are                {w:x}  what the person the line is about was called then
  *
  * Somebody who has left, or is in federal jail, or has asked not to be named, is "somebody". Plain text: no HTML.
  *
@@ -41,7 +41,7 @@ return [
     'heist' => ['sort' => 'jobs', 'big' => 1, 'once' => ['id'], 'most' => 3, 'words' => ['{who}{with} did {job}, for {m:total}.', '{job} was done at last. It was {who}{with}, and {m:total}.']],
     'legend' => ['sort' => 'people', 'big' => 2, 'once' => ['id'], 'words' => ['{who} won {name} from {p:from}, across a table, fairly.', '{name} changed hands. {p:from} laid down the wrong cards, and {who} took it home.']],
     'found' => ['sort' => 'people', 'big' => 2, 'once' => ['id'], 'words' => ['{name} had been missing. {who} has it now, and is not saying where it was.']],
-    'retired' => ['sort' => 'people', 'big' => 1, 'once' => ['id'], 'most' => 3, 'words' => ['{name} retired at level {n:level} and left the family business to {who}.', '{name} hung up the coat at level {n:level}. {who} has it, and it nearly fits.']],
+    'retired' => ['sort' => 'people', 'big' => 1, 'once' => ['id'], 'most' => 3, 'words' => ['{w:name} retired at level {n:level} and left the family business to {who}.', '{w:name} hung up the coat at level {n:level}. {who} has it, and it nearly fits.']],
     'contest' => ['sort' => 'people', 'big' => 1, 'once' => ['id'], 'words' => ['{who} won {name}.', '{name} went to {who}, who has cleared a shelf for it.']],
     'year' => ['sort' => 'people', 'big' => 3, 'once' => ['year'], 'words' => ['{year} was closed and put on the shelf. {people} got off the train in it, and {n:lines} lines were written here.']],
     'deed' => ['sort' => 'people', 'big' => 1, 'once' => ['key'], 'most' => 6, 'words' => ['{line}']],
@@ -80,7 +80,7 @@ return [
     'level50' => ['reach level 50', '{who} was the first to reach level 50. Rooms went quiet.', 'missions.php', 'level', 50],
     'gym10000' => ['train 10,000 times', '{who} was the first to have trained ten thousand times. The bar is bent, and they have been asked not to straighten it.', 'gym.php', 'gym', 10000],
     'streak365' => ['turn up every day for a year', '{who} had not missed a day in a year. Nobody had done that. Somebody ought to have baked something.', 'daily.php', 'streak', 365],
-    'family' => ['retire, and leave it to an heir', '{name} was the first to retire, at level {n:level}, and left it all to {who}.', 'family.php'],
+    'family' => ['retire, and leave it to an heir', '{w:name} was the first to retire, at level {n:level}, and left it all to {who}.', 'family.php'],
     'level75' => ['reach level 75', '{who} was the first to reach level 75. There was some talk of a statue.', 'missions.php', 'level', 75],
     'level100' => ['reach level 100', '{who} was the first to reach level 100. The bells were rung, and nobody has owned up to it.', 'missions.php', 'level', 100],
     'crimes10000' => ['bring off 10,000 crimes', '{who} had ten thousand crimes behind them, more than any court could read out in a year.', 'criminal.php', 'crimes', 10000],

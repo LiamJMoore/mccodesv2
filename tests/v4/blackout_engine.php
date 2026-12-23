@@ -104,6 +104,33 @@ switch ($do) {
         $is(blackout_move(time() + 7200) === null && blackout_next()['starts'] === time() + 7200 || abs(blackout_next()['starts'] - time() - 7200) < 3, 'staff can move it');
         $is(is_string(blackout_call(3600)), 'but not call a second one on top of it');
         $is(blackout_stop() === null && blackout_next() === null && $one("SELECT COUNT(*) FROM v4_blackouts WHERE state = 'off'") === 2, 'and call it off, both nights');
+        // whoever got ready for either of them
+        $first = blackout_tell([time() + 7200, time() + 90000]);
+        $db->exec('UPDATE users SET money = 100000, energy = maxenergy WHERE userid IN (2, 3)');
+        $cash = fn (int $who): int => $one('SELECT money FROM users WHERE userid = ?', [$who]);
+        $paid = [];
+        foreach ([[2, $first], [2, $first + 1], [3, $first + 1]] as [$who, $night]) {
+            blackout_ready($who, $night, 'name', 0, 3);
+            $paid[] = blackout_ready($who, $night, 'oil')['cost'] ?? 0;
+        }
+        $left = [$cash(2), $cash(3)];
+        blackout_stop();
+        blackout_stop();
+        $is(min($paid) > 0 && $left === [100000 - $paid[0] - $paid[1], 100000 - $paid[2]] && $cash(2) === 100000 && $cash(3) === 100000, 'oil bought for a night that is called off is paid back, once', [$paid, $left, $cash(2), $cash(3)]);
+        $is($one("SELECT COUNT(*) FROM events WHERE evUSER = 2 AND evTEXT LIKE '%back for your can of oil%'") === 2, 'and they are told');
+        $first = blackout_tell([time() - 60, time() + 90000]);
+        blackout_settle($first, time(), 3);
+        blackout_ready(3, $first + 1, 'name', 0, 3);
+        blackout_ready(3, $first + 1, 'oil');
+        $mid = $cash(3);
+        blackout_stop();
+        $is($mid < 100000 && $cash(3) === 100000, 'also when the first night had begun and only the second is called off', [$mid, $cash(3)]);
+        $db->exec("DELETE FROM events WHERE evTEXT LIKE '%can of oil%'");
+        $db->exec("DELETE FROM v3_ledger WHERE page = 'blackout.php'");
+        $gang = $db->insert('gangs', ['gangNAME' => 'Tom &amp; Jerry&#039;s', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => 2, 'gangVICEPRES' => 2, 'gangCAPACITY' => 5, 'gangAMENT' => '']);
+        $html = blackout_story_html(['say' => ["[[g:{$gang}]] came."]]);
+        $is(!str_contains($html, '&amp;amp;') && html_entity_decode(strip_tags($html), ENT_QUOTES, 'ISO-8859-1') === "Tom & Jerry's came.", 'a gang is called what it is called in the story', $html);
+        $db->exec('DELETE FROM gangs WHERE gangID = ?', [$gang]);
         blackout_put('engine_happening', 'off');
         blackout_put('engine_blackout_due', 0);
         $is(!blackout_tick() && is_string(blackout_call(0)) && blackout_levers() === [], 'with the happenings off there is no such thing');
@@ -161,6 +188,13 @@ switch ($do) {
         $db->exec('UPDATE v4_blackouts SET starts = ?, ends = ? WHERE id = ?', [$at, $at + MCC_BO_BELLS * MCC_BO_BELL, $n(2)]);
         blackout_mark();
         blackout_put('engine_blackout_due', 0);
+        exit;
+
+    case 'fire':
+        // the night $n(2) after its bell $n(3): one district on fire, another burnt out
+        $s = blackout_after($n(2), $n(3));
+        [$s['m'], $s['f'], $s['b']] = ['fire', [8, 80], 5];
+        $db->exec('UPDATE v4_blackout_bells SET data = ? WHERE night = ? AND bell = ?', [json_encode($s), $n(2), $n(3)]);
         exit;
 
     case 'tell':

@@ -62,9 +62,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     else
     {
         // Set your own promo code here. The placeholder counts as one, as it did in v2.
-        $promo = in_str('promo', 64, '', $_POST) === 'Your Promo Code Here';
-        $made = account_create($name, $password, $email, $gender, MCC_START_MONEY + ($promo ? MCC_PROMO_MONEY : 0), $ref);
-        $problem = is_string($made) ? $made : '';
+        $typed = trim(in_str('promo', 64, '', $_POST));
+        $promo = $typed === 'Your Promo Code Here';
+        if ($typed !== '' && !$promo && invite_by_code($typed) === null)
+        {
+            // said now, because there is nowhere to put it right afterwards
+            $problem = 'Nobody has that code. Check it, or leave the box empty.';
+        }
+        else
+        {
+            $made = account_create($name, $password, $email, $gender, MCC_START_MONEY + ($promo ? MCC_PROMO_MONEY : 0), $ref);
+            $problem = is_string($made) ? $made : '';
+        }
     }
     if (is_int($made))
     {
@@ -106,7 +115,7 @@ echo ($problem !== '' ? "<p class='reg-no' role='alert'>" . e($problem) . '</p>'
             <select name='gender'><option value='Male'>Male</option><option value='Female'" . ($gender === 'Female' ? ' selected' : '') . ">Female</option></select></label>
         <label>Promo or friend&rsquo;s code <input type='text' name='promo' maxlength='64' value='" . e(in_str('promo', 64, '', $_POST)) . "' /></label>
     </div>
-    <input type='hidden' name='ref' value='" . ($ref ?: '') . "' />" . ($friend === null ? '' : "<input type='hidden' name='i' value='{$code['code']}' />") . "{$cap}
+    " . ($friend === null ? "<input type='hidden' name='ref' value='" . ($ref ?: '') . "' />" : "<input type='hidden' name='i' value='{$code['code']}' />") . "{$cap}
     <input type='submit' value='Create account' />
 </form>
 <p class='auth-alt'>Already playing?</p><a class='auth-cta' href='login.php'>Log in</a>" . auth_page_foot();

@@ -45,7 +45,7 @@ function blackout_story_html(array $story): string
     $out = '';
     foreach ($story['say'] as $line) {
         $line = preg_replace_callback('/\[\[p:(\d+)\]\]/', fn (array $m): string => $names[(int)$m[1]] ?? 'somebody who has left town', e($line));
-        $line = preg_replace_callback('/\[\[g:(\d+)\]\]/', fn (array $m): string => isset($gangs[$m[1]]) ? "<a href='gangs.php?action=view&amp;ID={$m[1]}'>" . e($gangs[$m[1]]) . '</a>' : 'A gang that is no more', $line);
+        $line = preg_replace_callback('/\[\[g:(\d+)\]\]/', fn (array $m): string => isset($gangs[$m[1]]) ? "<a href='gangs.php?action=view&amp;ID={$m[1]}'>" . gang_show($gangs[$m[1]]) . '</a>' : 'A gang that is no more', $line);
         $out .= "<p>{$line}</p>";
     }
     return $out;
