@@ -44,6 +44,7 @@ final class CronOneHour extends CronHandler
     public function collectRents(): void
     {
         deeds_tick();
+        mortgages_tick();
     }
 
     /**

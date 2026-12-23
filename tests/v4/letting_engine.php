@@ -163,4 +163,88 @@ foreach ([1, 5, 10, 15, 20, 30, 50] as $level) {
 }
 check($rows[1] === 100 && $rows[10] === 220 && $rows[20] === 450 && $rows[50] === 1000, 'what can be rented goes up with the level, as an heir\'s house does', $rows);
 
+// ---- mortgages
+$clear();
+$loan = fn (int $u): array => mortgages_of($u, $GLOBALS['t'])[0] ?? [];
+$m450 = mortgage_terms($price(450));
+check($m450 === ['down' => 84000, 'loan' => 196000, 'week' => 24500 + 8820], 'three tenths at the desk, the rest over eight weeks', $m450);
+$db->exec('UPDATE `users` SET `level` = 4 WHERE `userid` = 2');
+check(mortgage_buy(2, 150, $t) !== null, 'the bank does not know somebody of level 4');
+$db->exec('UPDATE `users` SET `level` = 15 WHERE `userid` = 2');
+check(mortgage_buy(2, 450, $t) !== null && $money(2) === 1000000, 'it does not lend on a house that belongs to a higher level, whatever is in the pocket');
+$db->exec('UPDATE `users` SET `level` = 55, `money` = 90000000 WHERE `userid` = 2');
+check(mortgage_buy(2, 2500, $t) !== null && $money(2) === 90000000, 'or more than their pay could carry');
+$db->exec('UPDATE `users` SET `level` = 20, `money` = 83999 WHERE `userid` = 2');
+check(mortgage_buy(2, 450, $t) !== null && deed_count(2) === 0, 'or without the deposit');
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 2');
+check(mortgage_buy(2, 450, $t) === null && $money(2) === 916000 && deed_count(2) === 1 && $loan(2)['owed'] === 196000, 'then the house is theirs, as a deed');
+$id = deeds_of(2)[0]['id'];
+check(deed_sell(2, $id) !== null, 'it cannot be sold while the bank has the paper');
+$db->exec('UPDATE `users` SET `maxwill` = 320 WHERE `userid` = 2');
+check(deed_move(2, $id) === null && $will(2) === 450 && $loan(2)['deed'] === 0 && $loan(2)['will'] === 450 && deed_sell(2, $id) === null, 'moving in takes the mortgage along, and the old house can be sold', $loan(2));
+$db->exec('UPDATE `users` SET `money` = 300000, `bankmoney` = 10000 WHERE `userid` = 2');
+mortgages_tick($t + 7 * $day - 5);
+check($money(2) === 300000, 'nothing is taken early');
+mortgages_tick($t + 7 * $day);
+mortgages_tick($t + 7 * $day + 60);
+check($money(2) === 300000 - 33320 && $loan(2)['owed'] === 171500, 'a week is a week, once', [$money(2), $loan(2)]);
+$took = 0;
+check(mortgage_pay(2, $loan(2)['id'], 100, $took, $t + 8 * $day) !== null && mortgage_pay(3, $loan(2)['id'], 50000, $took, $t + 8 * $day) !== null, 'less than the interest is nothing, and nobody pays for somebody else');
+$m = $money(2);
+check(mortgage_pay(2, $loan(2)['id'], 99999999, $took, $t + 7 * $day) === null && $took === 171500 && $money(2) === $m - 171500 && mortgages_of(2) === [], 'it can be paid off any day, for what is owed and the days it was owed', $took);
+check($will(2) === 450, 'and the house stays');
+
+// the whole of it, week by week
+$db->exec('UPDATE `users` SET `money` = 1000000, `maxwill` = 100 WHERE `userid` = 2');
+$db->exec('DELETE FROM `v4_deeds`');
+mortgage_buy(2, 450, $t);
+$m = $money(2);
+for ($i = 1; $i <= 9; $i++) {
+    mortgages_tick($t + $i * 7 * $day);
+}
+check(mortgages_of(2) === [] && $m - $money(2) > 196000 * 1.18 && $m - $money(2) < 196000 * 1.22, 'eight weeks and a fifth more than was lent', $m - $money(2));
+
+// not paying
+$db->exec('DELETE FROM `v4_deeds`');
+$db->exec('UPDATE `users` SET `money` = 1000000, `level` = 20 WHERE `userid` IN (2, 3)');
+mortgage_buy(2, 450, $t);
+$id = deeds_of(2)[0]['id'];
+deed_list(2, $id, $fair, 30);
+check(deed_rent(3, $id, 0, $fair, 30, true, $t) === null, 'a mortgaged house can be let');
+$db->exec('UPDATE `users` SET `money` = 0, `bankmoney` = 0 WHERE `userid` = 2');
+mortgages_tick($t + 7 * $day);
+$one = $loan(2);
+check($one['missed'] === 1 && $one['owed'] === 196000 + 8820 + 1960 && $one['due'] === $t + 10 * $day && $deed($id)['ends'] === $t + 30 * $day, 'the first time is a warning and one percent', $one);
+mortgages_tick($t + 10 * $day);
+check($loan(2)['missed'] === 2 && $deed($id)['ends'] === $t + 13 * $day && str_contains($told(3), 'three days'), 'the second is a last letter, and the tenant is told');
+$db->exec('UPDATE `users` SET `money` = 100000 WHERE `userid` = 2');
+mortgage_pay(2, $loan(2)['id'], 60000, $took, $t + 11 * $day);
+check($loan(2)['missed'] === 0 && $loan(2)['due'] === $t + 18 * $day, 'a week paid puts it right', $loan(2));
+$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
+$db->exec('UPDATE `v4_deeds` SET `ends` = ? WHERE `id` = ?', [$t + 30 * $day, $id]);
+mortgages_tick($t + 18 * $day);
+mortgages_tick($t + 21 * $day);
+$db->exec('UPDATE `v4_deeds` SET `ends` = ? WHERE `id` = ?', [$t + 30 * $day, $id]);
+$last = mortgages_of(2, $t + 24 * $day)[0];
+$held = $deed($id)['held'];
+$b = $money(3);
+mortgages_tick($t + 24 * $day);
+check(mortgages_of(2) === [] && $deed($id) === null && $money(2) === 252000 - $last['all'], 'the third time it is sold, and what is over is theirs', [$money(2), $last]);
+check($will(3) === 100 && $money(3) === $b + $held, 'the tenant is home with what they paid ahead');
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 2');
+check(mortgage_buy(2, 150, $t + 30 * $day) !== null && mortgage_buy(2, 150, $t + 60 * $day) === null, 'the bank remembers for a month');
+check(mortgage_buy(2, 220, $t + 61 * $day) === null && mortgage_buy(2, 150, $t + 61 * $day) !== null, 'two at a time');
+$db->exec('DELETE FROM `v4_mortgages`');
+$db->exec('DELETE FROM `v4_deeds`');
+mortgage_buy(2, 320, $t);
+deed_move(2, deeds_of(2)[0]['id']);
+$db->exec('UPDATE `users` SET `money` = 0, `will` = 300 WHERE `userid` = 2');
+foreach ([7, 10, 13] as $n) {
+    mortgages_tick($t + $n * $day);
+}
+check($will(2) === 100 && (int)$db->value('SELECT `will` FROM `users` WHERE `userid` = 2') === 100 && $money(2) > 0, 'and when it is the house they live in, they are back over the pub', [$will(2), $money(2)]);
+check(array_filter(range(1, 100), fn (int $l): bool => mortgage_limit($l) > 0 && mortgage_limit($l) * (1 / MCC_MORTGAGE_WEEKS + MCC_MORTGAGE_RATE / 1000) > ordinary_day($l) * 7 * 0.36) === [], 'at no level does the first week take more than a third or so of what they earn');
+$best = max(array_map(fn (int $days, int $rate): float => $rate * 7 / $days, array_keys(MCC_INVEST_TERMS), MCC_INVEST_TERMS));
+check(MCC_MORTGAGE_RATE > $best && MCC_MORTGAGE_RATE > MCC_RENT_FAIR * 7 * (100 - MCC_RENT_TAX) / 1000, 'and borrowed money costs more than it brings, invested or let at a fair rent', $best);
+
 exit($bad > 0 ? 1 : 0);

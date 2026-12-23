@@ -71,7 +71,7 @@ function estate_sell(int $userid): string
     }
     if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = 0 AND `state` = 'on'", [$userid]) !== null)
     {
-        return play_outcome('info', 'The bank has the deed', 'It keeps it until the mortgage is paid. <a href="deeds.php">See what is left of it</a>');
+        return play_outcome('info', 'The bank has the deed', 'It keeps it until the mortgage is paid. <a href="deeds.php?at=bank">See what is left of it</a>');
     }
     $price = (int) $mp['hPRICE'];
     if (!$db->attempt(function () use ($db, $userid, $mp, $price, $live): bool {
@@ -130,7 +130,7 @@ elseif ($home !== null && $me['maxwill'] > MCC_SHED_WILL)
 {
     echo play_form('estate.php?sellhouse', 'estate', "<button class='ghost'>Sell it for " . money_formatter($home['hPRICE']) . '</button>', [], '', $token) . "<p class='quiet'>You go back to the shed and lose the will you have saved.</p>";
 }
-echo "</div></section><p class='es-more'>Not enough for the one you want? <a href='deeds.php?at=board'>Rent a house</a> instead.</p>";
+echo "</div></section><p class='es-more'>Not enough for the one you want? <a href='deeds.php?at=board'>Rent a house</a>, or ask <a href='deeds.php?at=bank'>what the bank will lend</a>.</p>";
 $up = array_filter($houses, fn ($r) => $r['hWILL'] > $me['maxwill']);
 if ($up)
 {

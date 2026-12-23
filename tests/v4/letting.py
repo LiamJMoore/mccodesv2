@@ -95,7 +95,18 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8194))) as srv:
     house = num("SELECT hID FROM houses WHERE hWILL = 450")
     together(srv.base, [("p1", f"/estate.php?property={house}", {})] * 3)
     check(money(2) == 5000000 - 280000 and num("SELECT will FROM v4_deeds WHERE owner = 2") == 220 and num("SELECT COUNT(*) FROM v4_deeds WHERE owner = 2") == 1, "whoever moves up keeps the old house, once", (money(2), sql("SELECT will FROM v4_deeds WHERE owner = 2")))
-    for u in (D, B, "/house.php", "/estate.php"):
+    # the bank
+    M = "/deeds.php?at=bank"
+    sql("DELETE FROM v4_deeds")
+    sql("UPDATE users SET money = 1000000, maxwill = 100, level = 20 WHERE userid = 2")
+    together(srv.base, [("p1", M, {"do": "borrow", "will": 450})] * 4)
+    n = num("SELECT COUNT(*) FROM v4_mortgages WHERE userid = 2")
+    check(1 <= n <= 2 and money(2) == 1000000 - 84000 * n and num("SELECT COUNT(*) FROM v4_deeds WHERE owner = 2") == n, "every mortgage has its deposit and its house, and there are no more than two", (n, money(2)))
+    sql("DELETE FROM v4_mortgages WHERE id <> (SELECT x FROM (SELECT MIN(id) AS x FROM v4_mortgages) AS y)")
+    loan, a = num("SELECT id FROM v4_mortgages"), money(2)
+    together(srv.base, [("p1", M, {"do": "pay", "loan": loan, "amount": 500000})] * 4)
+    check(196000 <= a - money(2) <= 196100 and sql("SELECT state FROM v4_mortgages")[0][0] == "paid", "it is paid off once", a - money(2))
+    for u in (M, D, B, "/house.php", "/estate.php"):
         q = int((re.search(r"(\d+) queries", s["admin"].get(u)[2]) or [0, 99])[1])
         check(q <= 24, f"{u} is drawn in two dozen queries or fewer", q)
 
