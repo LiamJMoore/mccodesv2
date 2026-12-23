@@ -591,7 +591,7 @@ function port_send_lot(int $userid, int $call, string $what, int $loads): array|
 /** What a car would fetch where a ship is going. It has cold plates by the time it gets there. */
 function port_car_price(array $car, int $to): int
 {
-    $wanted = MCC_MOTORS_MODELS[$car['model']][2] === port_wants_car($to);
+    $wanted = in_array(MCC_MOTORS_MODELS[$car['model']][2], port_wants_cars($to), true);
     return intdiv(motors_price(['hot_until' => 0] + $car) * MCC_PORT_CAR_PAYS[$wanted ? 1 : 0], 100);
 }
 

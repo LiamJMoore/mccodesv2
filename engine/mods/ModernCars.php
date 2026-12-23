@@ -33,3 +33,31 @@ const MCC_MODERN_CARS = [
     'phantasm'  => ['Royle', 'Phantasm', 'limousine', 5, 520000, 'An umbrella in each door, and stars in the roof if it rains.'],
     'veloce'    => ['Baptiste', 'Veloce Sixteen', 'hypercar', 5, 3200000, 'Sixteen cylinders, one owner at a time. The tyres cost what a flat does.'],
 ];
+
+/** What the brochure says: the engine, horses, seconds to sixty, kilos, and which wheels do the work. For reading: what a car does in a race is in its five figures. */
+const MCC_MODERN_SPECS = [
+    'pico' => ['1.0 three-cylinder', 72, 14.2, 940, 'front'],
+    'jotter' => ['1.5 diesel', 102, 12.9, 1380, 'front'],
+    'hexgti' => ['2.0 turbo four', 245, 6.2, 1430, 'front'],
+    'minx' => ['2.0 turbo four', 231, 6.4, 1290, 'front'],
+    'dogger' => ['2.0 diesel, two turbos', 213, 10.1, 2230, 'all four'],
+    'hexr' => ['2.0 turbo four', 333, 4.6, 1520, 'all four'],
+    'volta3' => ['Two electric motors', 460, 4.2, 1840, 'all four'],
+    'type4' => ['2.0 turbo four', 320, 4.9, 1410, 'all four'],
+    'adler3' => ['3.0 straight six', 374, 4.4, 1670, 'rear'],
+    'sternc' => ['4.0 V8, two turbos', 510, 3.9, 1730, 'rear'],
+    'roninr' => ['3.8 V6, two turbos', 570, 2.9, 1770, 'all four'],
+    'stagv8' => ['5.0 V8', 450, 4.6, 1740, 'rear'],
+    'warden' => ['3.0 straight six', 400, 5.8, 2280, 'all four'],
+    'rs6' => ['4.0 V8, two turbos', 600, 3.6, 2075, 'all four'],
+    'rsq8' => ['4.0 V8, two turbos', 600, 3.8, 2315, 'all four'],
+    'gwagen' => ['4.0 V8, two turbos', 585, 4.5, 2560, 'all four'],
+    'sovereign' => ['4.4 V8, two turbos', 530, 4.6, 2510, 'all four'],
+    'carrera' => ['3.0 flat six', 450, 3.5, 1515, 'rear'],
+    'voltap' => ['Three electric motors', 1020, 2.1, 2160, 'all four'],
+    'toro' => ['5.2 V10', 640, 2.9, 1420, 'all four'],
+    'uragano' => ['4.0 V8, two turbos', 650, 3.5, 2200, 'all four'],
+    'cavallo' => ['3.9 V8, two turbos', 720, 2.9, 1330, 'rear'],
+    'phantasm' => ['6.8 V12', 563, 5.1, 2560, 'rear'],
+    'veloce' => ['8.0, sixteen cylinders, four turbos', 1500, 2.4, 1995, 'all four'],
+];

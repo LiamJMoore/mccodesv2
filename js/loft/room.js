@@ -139,10 +139,10 @@
         }
         /** A car of the owner's own paint, a good deal like the ones in motors.php. */
         function carMesh(body, paint) {
-            var b = Sh.Builder(1), K = '#141418', S = '#8C9298', low = body === 'roadster' || body === 'coupe', len = low ? 430 : 470, tall = { roadster: 92, coupe: 142, van: 196, pickup: 160 }[body] || 156; b.dark(0, 0, len * 1.12, 230);
+            var b = Sh.Builder(1), K = '#141418', S = '#8C9298', low = /^(roadster|coupe|supercar|hypercar)$/.test(body), len = low ? 430 : 470, tall = { roadster: 92, coupe: 142, van: 196, pickup: 160, suv: 186, supercar: 118, hypercar: 118 }[body] || 156; b.dark(0, 0, len * 1.12, 230);
             b.p(paint, 0, 0, 30, len, 150, 46, 3, .5); b.p(paint, len * .29, 0, 52, len * .4, 104, 48, 3, .6); b.p(paint, -len * .3, 0, 50, len * .38, 118, 42, 3, .7); b.p(K, 0, 0, 22, len * .8, 130, 16, 0, .1);
             if (body !== 'roadster') {
-                var cab = body === 'van' ? len * .58 : (body === 'pickup' ? len * .26 : (body === 'wagon' ? len * .54 : len * .4)), cx = body === 'pickup' ? 0 : (body === 'van' || body === 'wagon' ? -len * .16 : -len * .07), g = tall - 88;
+                var cab = body === 'van' ? len * .58 : (body === 'pickup' ? len * .26 : (body === 'wagon' || body === 'suv' || body === 'estate' || body === 'hatch' || body === 'city' ? len * .54 : len * .4)), cx = body === 'pickup' ? 0 : (/van|wagon|suv|estate|hatch|city/.test(body) ? -len * .16 : -len * .07), g = tall - 88;
                 b.p(paint, cx, 0, 66, cab + 26, 138, 24, 3, .5); b.p('#10161D', cx, 0, 84, cab - 4, 122, g - 4, 3, .22); b.p(paint, cx, 0, tall - 14, cab + 4, 128, 16, 3, .8);
                 [-1, 1].forEach(function (z) { [-.5, -.02, .5].forEach(function (q) { b.x(paint, cx + q * (cab - 6), z * 60, 84, 8, 5, g, 3, 1); }); }); if (body === 'van') { b.p(paint, cx - cab * .14, 0, 80, cab * .74, 134, tall - 84, 3, .2); }
             } else { b.p('#10161D', len * .08, 0, 84, 6, 116, 30, 3, .4); b.p('#7A3B22', -len * .1, 0, 70, 70, 112, 24, 3, .5); }
