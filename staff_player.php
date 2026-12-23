@@ -152,7 +152,7 @@ if (!$touch) {
     }
     echo "<datalist id='why'>" . implode('', array_map(fn (string $r): string => '<option value="' . e($r) . '"></option>', MCC_FILE_REASONS)) . '</datalist>';
     echo staff_can('credit_item') ? "<p class='act-link'><a href='staff_items.php?action=giveitem&amp;XID={$id}'>Give them an item</a></p>" : '';
-    echo staff_can('manage_donator_packs') ? "<p class='act-link'><a href='staff_special.php?action=givedpform&amp;XID={$id}'>Give a donator pack</a></p>" : '';
+    echo staff_can('manage_donator_packs') ? "<p class='act-link'><a href='staff_special.php?action=givedpform&amp;XID={$id}'>Give a store pack</a></p>" : '';
     echo staff_can('manage_staff') && $id !== (int)$userid ? "<p class='act-link'><a href='staff_roles.php?action=grant&amp;XID={$id}'>" . (staff_member($id) === null ? 'Bring them onto the staff' : 'Change their rank') . '</a></p>' : '';
     if (staff_can('manage_users')) {
         echo "<form action='staff_player.php?u={$id}&amp;tab={$tab}' method='post' data-play class='act-link'><input type='hidden' name='verf' value='{$token}' /><button name='out' value='1' class='ghost'>Log them out</button></form>";

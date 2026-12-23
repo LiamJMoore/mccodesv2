@@ -111,7 +111,7 @@ SUBMITS = [
     ("/staff_punit.php?action=mailsub", {"user": "2", "days": "3", "reason": "because"}, "SELECT mailban FROM users WHERE userid = 2"),
     ("/staff_punit.php?action=forumsub", {"user": "2", "days": "3", "reason": "because"}, "SELECT forumban FROM users WHERE userid = 2"),
     ("/staff_special.php?action=subnews", {"newspaper": "Mine now"}, "SELECT MD5(content) FROM papercontent"),
-    ("/staff_special.php?action=givedpsub", {"user": "2", "type": "5"}, "SELECT donatordays FROM users WHERE userid = 2"),
+    ("/staff_special.php?action=givedpsub", {"user": "2", "type": "12"}, "SELECT donatordays FROM users WHERE userid = 2"),
     ("/staff_special.php?action=massmailer", {"text": "Hello", "recipients": "all"}, "SELECT COUNT(*) FROM mail"),
     ("/staff_gangs.php?action=gcredit", {"gang": "70", "money": "777", "crystals": "0", "reason": "because"}, "SELECT gangMONEY FROM gangs WHERE gangID = 70"),
     ("/staff_gangs.php?action=gwardelete", {"war": "70"}, "SELECT COUNT(*) FROM gangwars"),
@@ -269,7 +269,7 @@ def once_only(srv):
     for what, path, page, post, watch, by in (
             ("a credit to a player", "/staff_users.php?action=creditsub", "/staff_users.php?action=creditform", {"user": "2", "money": "654", "crystals": "0"}, "SELECT money FROM users WHERE userid = 2", 654),
             ("a credit to a gang", "/staff_gangs.php?action=gcredit", "/staff_gangs.php?action=gcredit", {"gang": "70", "money": "654", "crystals": "0", "reason": "prize"}, "SELECT gangMONEY FROM gangs WHERE gangID = 70", 654),
-            ("a donator pack", "/staff_special.php?action=givedpsub", "/staff_special.php?action=givedpform", {"user": "2", "type": "4"}, "SELECT donatordays FROM users WHERE userid = 2", 55),
+            ("a store pack", "/staff_special.php?action=givedpsub", "/staff_special.php?action=givedpform", {"user": "2", "type": "1"}, "SELECT crystals FROM users WHERE userid = 2", 50),
             ("a mass mail", "/staff_special.php?action=massmailer", "/staff_special.php?action=massmailer", {"text": "Maintenance tonight", "recipients": "all"}, "SELECT COUNT(*) FROM mail WHERE mail_text = 'Maintenance tonight'", num("SELECT COUNT(*) FROM users WHERE user_level > 0")),
             ("a new forum", "/staff_forums.php?action=addforum", "/staff_forums.php?action=addforum", {"name": "Third Room", "desc": "Talk", "auth": "public"}, "SELECT COUNT(*) FROM forum_forums", 1),
             ("a poll", "/staff_polls.php?action=startpoll", "/staff_polls.php?action=spoll", {"question": "Rain?", "choice1": "Yes", "choice2": "No", "hidden": "0"}, "SELECT COUNT(*) FROM polls WHERE question = 'Rain?'", 1),
@@ -277,11 +277,16 @@ def once_only(srv):
         before = num(watch)
         out = together(many, path, post, page)
         check(num(watch) - before == by, f"{what} sent from four logins at once happens once", (num(watch) - before, text(out[0])[:300]))
-    bad = [r[0] for r in sql("SELECT action FROM stafflog WHERE action LIKE '%654%' OR action LIKE '%mass mail%' OR action LIKE '%Third Room%' OR action LIKE '%donator pack%'")]
+    bad = [r[0] for r in sql("SELECT action FROM stafflog WHERE action LIKE '%654%' OR action LIKE '%mass mail%' OR action LIKE '%Third Room%' OR action LIKE '%from the store%'")]
     check(len(bad) == 5, "each of them has exactly one line in the staff log", bad)
     s = many[0]
     body = s.form("/staff_special.php?action=givedpsub", {"user": "99999", "type": "1"}, "/staff_special.php?action=givedpform")[0][2]
     check("no such player" in body, "a pack for somebody who does not exist is refused")
+    was = [int(x) for x in sql("SELECT crystals, donatordays, money, (SELECT IQ FROM userstats WHERE userid = 2) FROM users WHERE userid = 2")[0]]
+    body = s.form("/staff_special.php?action=givedpsub", {"user": "2", "type": "12"}, "/staff_special.php?action=givedpform")[0][2]
+    now = [int(x) for x in sql("SELECT crystals, donatordays, money, (SELECT IQ FROM userstats WHERE userid = 2) FROM users WHERE userid = 2")[0]]
+    check("was given High Table" in body and now[0] - was[0] == 150 and now[1] >= 30 and one("SELECT value FROM v3_perks WHERE userid = 2 AND perk = 'member'") == "3", "a store pack gives what the store sells under that name", (was, now, text(body)[:300]))
+    check(now[2:] == was[2:], "and no cash or IQ, which the store does not sell", (was, now))
     s.form("/staff_punit.php?action=unfedsub", {"user": "4"}, "/staff_punit.php?action=unfedform")
     check(sql("SELECT fedjail FROM users WHERE userid = 4")[0] == ["0"] and num("SELECT COUNT(*) FROM fedjail WHERE fed_userid = 4") == 0, "letting them out again works")
     for path, col in (("/mailban.php", "mailban"), ("/staff_punit.php?action=mailsub", "mailban"), ("/staff_punit.php?action=forumsub", "forumban")):
