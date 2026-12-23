@@ -375,8 +375,8 @@ def at_once(srv, p1, p2, p3):
     # a small price, far down a long board
     fresh()
     who = num("SELECT MAX(userid) FROM users")
-    sql("INSERT INTO users (username, userpass, level, money, crystals, laston, lastip, job, energy, will, maxwill, brave, maxbrave, maxenergy, hp, maxhp, location, hospital, jail, fedjail, user_level, gender, signedup, email, display_pic, duties, staffnotes, user_notepad) "
-        + "SELECT CONCAT('filler', seq), '', 1, 0, 0, 0, '', 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'Male', 1, '', '', '', '', '' FROM seq_1_to_52")
+    sql("INSERT INTO users (username, userpass, level, money, crystals, laston, lastip, job, energy, will, maxwill, brave, maxbrave, maxenergy, hp, maxhp, location, hospital, jail, fedjail, user_level, gender, signedup, email, display_pic, duties, staffnotes, user_notepad, voted) VALUES "
+        + ", ".join(f"('filler{n}', '', 1, 0, 0, 0, '', 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'Male', 1, '', '', '', '', '', '')" for n in range(52)))
     sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, ends) SELECT userid, 2, 90000, 1, UNIX_TIMESTAMP() + {DAY} FROM users WHERE userid > {who}")
     price(3, 2, 1000)
     check("on your own head" in p2.get("/bounties.php")[2], "somebody with a small price sees their own, however long the board is")

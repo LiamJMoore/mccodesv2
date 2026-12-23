@@ -48,7 +48,7 @@ def together(jobs):
 def php(code):
     """run a few lines inside the game, as player 2, and return what they print"""
     top = "$_SERVER['SCRIPT_NAME'] = '/index.php'; $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; chdir(%r); $MCC_BOOT = 'public'; require 'engine/boot.php'; $userid = 2; ob_end_flush();\n" % ROOT
-    r = subprocess.run(["php", "-d", "display_errors=1"], input="<?php\n" + top + code, capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run(["php", "-d", "display_errors=1"], input="<?php\n" + top + code, capture_output=True, text=True, encoding="latin-1", cwd=ROOT)
     return (r.stdout + r.stderr).strip()
 
 

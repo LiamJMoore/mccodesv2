@@ -26,7 +26,7 @@ const MCC_TODAY_ABOUT = 2 * 86400;         // a friend who has not been seen for
 /** Text from a player or a list, as plain ASCII that can go on a page as it is and into JSON. */
 function today_text(string $plain): string
 {
-    return htmlentities($plain, ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1');
+    return (string)preg_replace('/[\x80-\xFF]/', '', htmlentities($plain, ENT_QUOTES, 'cp1252'));       // nothing left that JSON will not take
 }
 
 /** "20:00", or "20:00 tomorrow". */

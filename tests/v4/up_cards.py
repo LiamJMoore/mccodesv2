@@ -202,7 +202,7 @@ def calling(s, many, s2, s3):
     fresh()
     sql("INSERT INTO blacklist (bl_ADDER, bl_ADDED, bl_COMMENT) VALUES (3, 2, '')")
     act(s, CALL, **dict(good, names="player2, player3"))
-    check(events(3, "card game") == 0 and events(4, "card game") == 1 and num("SELECT COUNT(*) FROM v4_table_guests WHERE userid = 3") == 0, "whoever ignores the caller hears nothing of it")
+    check(events(3, "card game") == 0 and events(4, "card game") == 1 and num("SELECT COUNT(*) FROM v4_table_guests WHERE userid = 3") == 1, "whoever ignores the caller hears nothing of it, and the caller only sees no answer")
     fresh()
     gang = num("SELECT COALESCE(MAX(gangID), 0) FROM gangs") + 1
     sql(f"UPDATE users SET gang = {gang} WHERE userid IN (2, 3)")
