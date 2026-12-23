@@ -44,8 +44,8 @@ const MCC_CON_ENDS = ['never' => 'Never knew', 'clean' => 'Clean away', 'proud' 
 /** Which answers please which sort of vanity. */
 const MCC_CON_PLEASES = ['blood' => 'grand', 'rank' => 'grand', 'taste' => 'learned', 'wits' => 'sharp', 'courage' => 'bold', 'looks' => 'idle'];
 /** Pairs of answers that cannot both be true. */
-const MCC_CON_CLASHES = [['father/river', 'money/family'], ['home/ships', 'sea/never'], ['home/shop', 'money/family'], ['drink/none', 'drink/whisky'], ['school/osric', 'home/ships'], ['stay/piano', 'money/family'], ['town/buy', 'money/shoes'],
-    ['luck/never', 'dog/greyhound'], ['luck/chess', 'hand/corrigan'], ['wed/home', 'stay/about'], ['name/crate', 'father/bishop'], ['name/crate', 'money/uncle'], ['last/mountain', 'last/library'], ['school/night', 'home/hotels'], ['father/lock', 'name/other'], ['drink/none', 'hand/corrigan'],
+const MCC_CON_CLASHES = [['father/river', 'money/family'], ['home/ships', 'sea/never'], ['home/shop', 'money/family'], ['school/osric', 'home/ships'], ['stay/piano', 'money/family'], ['town/buy', 'money/shoes'],
+    ['luck/never', 'dog/greyhound'], ['luck/chess', 'hand/corrigan'], ['wed/home', 'stay/about'], ['name/crate', 'father/bishop'], ['name/crate', 'money/uncle'], ['school/night', 'home/hotels'], ['father/lock', 'name/other'], ['drink/none', 'hand/corrigan'],
     ['name/crate', 'father/lock'], ['school/aunt', 'last/capital'], ['sea/cape', 'last/library'], ['home/stairs', 'father/lock']];
 const MCC_CON_FACTS = ['v', 'g', 'f', 't', 'h'];
 
@@ -301,13 +301,10 @@ function con_sum(float $percent, int $level): int
 }
 
 /** Take money for the con out of a pocket. False if it is not there. */
-function con_pay(array &$c, array $u, int $sum, string $for): bool
+function con_pay(array &$c, int $sum): bool
 {
     if ($sum > 0 && !wallet_take($c['userid'], 'money', $sum)) {
         return false;
-    }
-    if ($sum > 0) {
-        con_note($c['userid'], $for);
     }
     $c['spent'] += $sum;
     return true;
@@ -405,7 +402,7 @@ function con_call(int $userid, int $id, int $seq, ?int $now = null): ?string
         if ($c['last_day'] >= $today) {
             return 'You have seen them today. Anybody who comes twice wants something.';
         }
-        if (!con_pay($c, $u, con_sum(MCC_CON_MEET[1], (int)$u['level']), 'keeping up with a mark')) {
+        if (!con_pay($c, con_sum(MCC_CON_MEET[1], (int)$u['level']))) {
             return 'You have to be able to pay for the coffee.';
         }
         if (!bar_spend($c['userid'], 'energy', con_energy((int)$u['maxenergy'], MCC_CON_MEET[0]))) {
@@ -628,7 +625,7 @@ function con_reply(array &$c, array $u, array $now, array $w): ?string
             break;
         case 'event':
             $t = con_tags($w[1]);
-            if (!con_pay($c, $u, con_sum((float)($t['cost'] ?? 0), (int)$u['level']), 'on somebody else\'s evening')) {
+            if (!con_pay($c, con_sum((float)($t['cost'] ?? 0), (int)$u['level']))) {
                 return 'You have not got that on you.';
             }
             [$k, $v] = explode(':', $t['if'] ?? ':');

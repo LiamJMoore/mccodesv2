@@ -94,7 +94,7 @@ function con_plan(int $userid, int $id, int $seq, string $play): ?string
         if ($c['days'] < 2) {
             return 'You have met them once. See who they are first.';
         }
-        if (!con_pay($c, $u, con_sum($p['cost'], (int)$u['level']), 'a stage, and what goes on it')) {
+        if (!con_pay($c, con_sum($p['cost'], (int)$u['level']))) {
             return 'You cannot pay for the stage.';
         }
         $c['play'] = $play;
@@ -115,7 +115,7 @@ function con_hire(int $userid, int $id, int $seq, string $role, string $npc): ?s
         if ($a === null || $db->value("SELECT 1 FROM `v4_con_parts` WHERE `con` = ? AND `npc` = ? AND `role` <> ?", [$c['id'], $npc, $role]) !== null) {
             return 'They can only be one person at a time. Some of them can hardly be that.';
         }
-        if (!con_pay($c, $u, con_sum($a['cost'], (int)$u['level']), 'an actor')) {
+        if (!con_pay($c, con_sum($a['cost'], (int)$u['level']))) {
             return 'They want it in advance. All of them do.';
         }
         $db->exec("REPLACE INTO `v4_con_parts` (`con`, `role`, `boss`, `userid`, `npc`, `state`, `at`, `quality`) VALUES (?, ?, ?, 0, ?, 'hired', ?, ?)", [$c['id'], $role, $c['userid'], $npc, time(), con_skill($npc, $role, con_me($c['userid']))]);
@@ -150,7 +150,7 @@ function con_prep(int $userid, int $id, int $seq, string $what, string $who = ''
         if ($what === 'square' && !in_array($who, $kinds, true)) {
             return 'You have to say who.';
         }
-        if (!con_pay($c, $u, con_sum($p[1], (int)$u['level']), 'making ready')) {
+        if (!con_pay($c, con_sum($p[1], (int)$u['level']))) {
             return 'You have not got that on you.';
         }
         $ok = $what !== 'square' || $who === $d['facts']['t'];
@@ -176,7 +176,7 @@ function con_unready(array $c, array $parts, ?int $now = null): ?string
     }
     foreach (con_plays()[$c['play']]['parts'] as $role) {
         if (!con_filled($parts[$role] ?? null)) {
-            return 'There is nobody in every part yet.';
+            return 'Not every part has somebody in it yet.';
         }
     }
     return match (true) {
@@ -371,7 +371,7 @@ function con_act(array &$c, array $u, array $now, array $w): ?string
             break;
         case 'act':
             $t = con_tags($w[1]);
-            if (!con_pay($c, $u, con_sum((float)($t['cost'] ?? 0), (int)$u['level']), 'a winner')) {
+            if (!con_pay($c, con_sum((float)($t['cost'] ?? 0), (int)$u['level']))) {
                 return 'You have not got that on you.';
             }
             $has = fn (string $list): bool => array_filter(explode(',', $list), fn (string $x): bool => $x !== '' && ($f[strtok($x, ':')] ?? '') === substr($x, 2)) !== [];
