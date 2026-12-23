@@ -77,6 +77,7 @@ function yard_cell_art(array $y, int $scratches): string
     }
     $photos = '';
     $n = 0;
+    $scrap = (bool)array_filter(array_keys($c), fn (string $k): bool => str_starts_with($k, 'f_'));       // what the first time left them (Arrest.php), pinned over the bunk
     foreach (array_keys($c) as $k) {
         if (str_starts_with($k, 'o_') && $n < 8) {
             $photos .= "<g transform='translate(" . (590 + $n % 4 * 32) . ' ' . (34 + intdiv($n, 4) * 38) . ") rotate(" . [-4, 3, -2, 5][$n % 4] . ")'><path class='paper' d='M0 0h25v31H0z'/><path class='ink' d='M3 3h19v19H3z'/><path class='skin' d='M8 22c0-9 9-9 9 0z'/><circle class='skin' cx='12.500' cy='11' r='4'/></g>";
@@ -84,7 +85,7 @@ function yard_cell_art(array $y, int $scratches): string
         }
     }
     $name = $y['mouse'] !== '' && $y['mouse'] !== '?' ? $y['mouse'] : '';
-    $label = yard_cell_name(yard_kept($y)) . '. ' . ($c ? count($c) . ' things in it are yours' : 'Nothing in it is yours yet') . ($name !== '' ? ", and {$name} lives in the corner" : '') . '.';
+    $label = yard_cell_name(yard_kept($y)) . '. ' . ($c ? (count($c) === 1 ? 'One thing in it is yours' : count($c) . ' things in it are yours') : 'Nothing in it is yours yet') . ($name !== '' ? ", and {$name} lives in the corner" : '') . '.';
     return "<svg class='cell-art' viewBox='0 0 740 300' role='img' aria-label='" . e($label) . "'>
 <path class='wall1' d='M0 0h740v232H0z'/><path class='floor1' d='M0 232h740v68H0z'/><path class='seam' d='M0 46h740M0 92h740M0 138h740M0 184h740M120 0v46M300 0v46M480 0v46M660 0v46M40 46v46M220 46v46M400 46v46M560 46v46M120 92v46M300 92v46M480 92v46M660 92v46M40 138v46M220 138v46M400 138v46M580 138v46M120 184v48M300 184v48M480 184v48M660 184v48M0 262h740'/>
 <path class='night1' d='M196 30h62v56h-62z'/><circle class='moon' cx='240' cy='48' r='8'/><path class='bars1' d='M211 28v60M227 28v60M243 28v60M194 30h66v56h-66z'/>"
@@ -94,6 +95,7 @@ function yard_cell_art(array $y, int $scratches): string
         . ($poster !== '' ? "<g transform='translate(486 38)'>{$poster}</g>" : '')
         . (isset($c['brick']) ? "<path class='brick1' d='M" . ($poster !== '' ? '556 138h30v22h-30' : '500 98h44v32h-44') . "z'/>" : '')
         . ($shelf ? "<path class='plank' d='M278 78h196v6H278zM278 128h196v6H278zM278 178h196v6H278z'/>" : '') . $keeps . $photos
+        . ($scrap ? "<g transform='translate(120 128) rotate(-5)'><path class='paper' d='M0 0h34v26H0z'/><path class='ink' d='M7 9h20v2H7zM7 15h13v2H7z'/><circle class='ink' cx='17' cy='3' r='2'/></g>" : '')
         . (isset($c['lamp']) ? "<path class='iron' d='M44 134h4v40h-4z'/><path class='shade' d='M22 134l10-26h28l10 26z'/>" : '')
         . (isset($c['mirror']) ? "<path class='iron' d='M700 168h4v62h-4z'/><path class='glass1' d='M688 134h28v36h-28z'/><path class='shine' d='M694 160l14-18'/>" : '')
         . "<path class='bucket' d='M640 236h44l-6 42h-32z'/><path class='rim' d='M642 238c0-24 40-24 40 0'/>"

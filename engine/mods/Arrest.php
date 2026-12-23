@@ -30,7 +30,12 @@ function arrest_minutes(int|float $minutes, int $userid, int $least = 1): int
 function arrest_first(int $userid, int $minutes): int
 {
     global $db;
-    if ($minutes < 1 || $db->exec('INSERT IGNORE INTO `v4_first_arrest` (`userid`, `at`, `minutes`) VALUES (?, ?, ?)', [$userid, time(), min($minutes, MCC_FIRST_MINUTES)]) !== 1) {
+    if ($minutes < 1) {
+        return $minutes;
+    }
+    if ($db->exec('INSERT IGNORE INTO `v4_first_arrest` (`userid`, `at`, `minutes`) VALUES (?, ?, ?)', [$userid, time(), min($minutes, MCC_FIRST_MINUTES)]) !== 1) {
+        // a later sentence: if the first scene was never answered it still can be, but only from outside, however little is left of this one
+        $db->exec('UPDATE `v4_first_arrest` SET `minutes` = 0 WHERE `userid` = ? AND `done` = 0', [$userid]);
         return $minutes;
     }
     event_add($userid, "Mags Dunmore has sent word in to you at Blackmoor. <a href='inside.php'>Read it</a>.");
@@ -47,7 +52,7 @@ function arrest_word(): string
 
 // ---- the scene
 
-/** Is the first time still to be answered? $jail is what they have left now: a longer sentence than the first is another matter, and comes first. */
+/** Is the first time still to be answered? $jail is what they have left now: any later sentence is another matter, and comes first (arrest_first()). */
 function arrest_open(?array $row, int $jail): bool
 {
     return $row !== null && (int)$row['done'] === 0 && (int)$row['at'] > time() - MCC_FIRST_DAY && $jail <= (int)$row['minutes'];
@@ -158,7 +163,8 @@ function held_into(string $page, array $ir): string
         return $page;
     }
     $at += 21;
-    $rest = preg_replace("~<div class='notice n-(?:hosp|jail)'>.*?</div>~", '', substr($page, $at), 2);
+    $rest = substr($page, $at);
+    $rest = preg_replace("~<div class='notice n-(?:hosp|jail)'>.*?</div>~", '', $rest, 2) ?? $rest;
     return substr($page, 0, $at) . held_notices($ir) . $rest;
 }
 
@@ -256,13 +262,13 @@ function held_more(bool $short): string
 // ---- the ward
 
 /** What this player carries that would get them out of a hospital bed sooner, the strongest last: stacks as bag_stack(), with ['off' => minutes]. */
-function held_medicine(int $userid): array
+function held_medicine(int $userid, int $left): array
 {
     global $db;
     $out = [];
     foreach ($db->all("SELECT `v`.`inv_id`, `v`.`inv_qty`, `i`.*, `t`.`itmtypename` FROM `inventory` AS `v` INNER JOIN `items` AS `i` ON `i`.`itmid` = `v`.`inv_itemid` LEFT JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`
                        WHERE `v`.`inv_userid` = ? AND `v`.`inv_qty` > 0 AND (`i`.`effect1` LIKE '%\"hospital\"%' OR `i`.`effect2` LIKE '%\"hospital\"%' OR `i`.`effect3` LIKE '%\"hospital\"%')", [$userid]) as $i) {
-        $off = held_cures($i);
+        $off = held_cures($i, $left);
         if ($off !== null) {
             $out[] = $i + ['off' => $off];
         }
@@ -271,12 +277,12 @@ function held_medicine(int $userid): array
     return $out;
 }
 
-/** The minutes that an item takes off a stay, or null when it is not medicine. A percentage counts as that many of a hundred, for the order only. */
-function held_cures(array $item): ?float
+/** The minutes that an item takes off a stay with $left to go, or null when it is not medicine. */
+function held_cures(array $item, int $left = 100): ?float
 {
     foreach (item_effects($item) as $e) {
         if ($e['stat'] === 'hospital' && !$e['up'] && $e['amount'] > 0) {
-            return $e['amount'];
+            return $e['percent'] ? round($left / 100 * $e['amount']) : $e['amount'];      // as item_use() does it
         }
     }
     return null;
@@ -303,7 +309,7 @@ function held_ward_html(array $ir): string
         . ($by !== null ? "<a class='who' href='viewuser.php?u={$by['userid']}'>" . art_face_img((int)$by['userid'], 58) . '<span><small>Who put you here</small><b>' . e($by['username']) . '</b><small>Level ' . number_format($by['level']) . '</small></span></a>' : '<h4>On your chart</h4>')
         . '<p>' . ($why !== '' ? $why : 'Nobody wrote down what happened.') . '</p>' . ($by !== null ? "<p class='quiet'>You can look at them from here. Anything else needs legs.</p>" : '') . '</div></section>';
     $rows = '';
-    $have = held_medicine($id);
+    $have = held_medicine($id, $left);
     $token = $have ? request_csrf_code('medicine') : '';
     $first = true;
     foreach (array_slice($have, 0, 8) as $i) {

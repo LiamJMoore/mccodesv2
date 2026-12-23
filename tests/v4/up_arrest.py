@@ -138,6 +138,19 @@ def late(s):
     out = s.get(IN, dict(old, way=0))[2]
     check(user("jail") == "45" and "You are out" not in out, "but it opens the door of the first cell only, not of a longer sentence since", user("jail"))
     sql("UPDATE users SET jail = 0 WHERE userid = 2")
+    print("The first one never answered, and then a second")
+    fresh()
+    caught(s)
+    old = form(s.get(IN)[2], "name='way'")
+    sql("UPDATE users SET jail = 0 WHERE userid = 2")
+    caught(s)
+    check(user("jail") == "30", "the second is the whole of it", user("jail"))
+    sql("UPDATE users SET jail = 2 WHERE userid = 2")
+    page = s.get(IN)[2]
+    out = s.get(IN, dict(old, way=0))[2]
+    check("name='way'" not in page and "You are out" not in out and user("jail") == "2", "and its last two minutes are not the first two: no scene, and no open door", user("jail"))
+    sql("UPDATE users SET jail = 0 WHERE userid = 2")
+    check("name='way'" in s.get(IN)[2], "but the conversation can still be had from outside")
     sql("UPDATE v4_first_arrest SET at = at - 90000 WHERE userid = 2")
     check("name='way'" not in s.get(IN)[2], "and a day later it is over")
 
@@ -228,6 +241,12 @@ def bedside(s, srv):
     for thing, what in ((theirs, "somebody else's"), (other, "something that is not medicine")):
         s.get(WARD, dict(form(s.get(WARD)[2], "name='use'"), use=thing))
         check(user("hospital") == "190" and num(f"SELECT inv_qty FROM inventory WHERE inv_id = {thing}") == 1, f"not {what}")
+    print("Medicine that is a share of the stay")
+    half = 'a:4:{s:4:"stat";s:8:"hospital";s:3:"dir";s:3:"neg";s:8:"inc_type";s:7:"percent";s:10:"inc_amount";i:50;}'
+    sql(f"UPDATE items SET effect1 = '{half}' WHERE itmid = 901; UPDATE users SET hospital = 40 WHERE userid = 2; INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) VALUES (901, 2, 1)")
+    tray = re.findall(r"<li>.*?</li>", re.search(r"<section class='tray'>.*?</section>", s.get(WARD)[2], re.S).group(0), re.S)
+    check("Salts" in tray[0] and "on your feet" not in tray[0] and "on your feet" in tray[1], "half of forty minutes does not promise to have them up; seventy-five does", [words(x) for x in tray])
+    sql("DELETE FROM inventory WHERE inv_userid = 2 AND inv_itemid = 901; UPDATE users SET hospital = 190 WHERE userid = 2")
     last = form(s.get(WARD)[2], "name='use'")
     sql("UPDATE users SET hospital = 0 WHERE userid = 2")
     s.get(WARD, last)
