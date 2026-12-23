@@ -103,7 +103,7 @@ def main():
             if code:
                 bad += 1
                 fails = [i for i, x in enumerate(lines) if x.startswith("FAIL")]
-                print("\n".join("      " + x for i in fails for x in lines[i:i + 2]) if fails else "\n".join("      " + x for x in lines[-25:]), flush=True)
+                print("\n".join("      " + x for i in fails for x in lines[i:i + 2]) if fails else "\n".join("      " + x for x in lines[-70:]), flush=True)
     print("\nEverything passed." if not bad else f"\n{bad} set(s) of checks FAILED.")
     return 1 if bad else 0
 
