@@ -117,6 +117,9 @@ function gear_engrave(int $userid, int $id, string $text, int &$paid = 0): ?stri
     if (text_length($text) > MCC_GEAR_TEXT) {
         return 'There is room for ' . MCC_GEAR_TEXT . ' letters. It is a plate, not a page.';
     }
+    if (strlen($text) > 255) {                    // an emoji is one letter to a reader and nine to the column, which would cut the last in half
+        return 'That many emoji and accents will not fit on the plate. Use fewer.';
+    }
     return arms_do($userid, function () use ($userid, $id, $text, &$paid): ?string {
         global $db;
         $p = arms_get($userid, $id, true, true);

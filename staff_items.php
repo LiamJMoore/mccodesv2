@@ -180,7 +180,7 @@ staff_records('staff_items.php', $action, [
         return null;
     },
     'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(DISTINCT `inv_userid`) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]), 'player') . ' lose the ' . number_format((int) $db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]))
-        . ' they carry, and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE ? IN (`equip_primary`, `equip_secondary`, `equip_armor`)', [$r['itmid']]), 'player') . ' the one they are wearing. It also leaves the shops, the market, players\' stalls and the crimes that pay with it. Nobody is paid for it.',
+        . ' they carry, and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE ? IN (`equip_primary`, `equip_secondary`, `equip_armor`)', [$r['itmid']]), 'player') . ' the one they are wearing. ' . number_format((int) $db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `item` = ? AND `legend` IS NULL', [$r['itmid']])) . ' that people have kept, with papers, go too. It also leaves the shops, the market, players\' stalls and the crimes that pay with it. Nobody is paid for it.',
     'deleting' => function (array $r) use ($db): ?string {
         $id = (int) $r['itmid'];
         $recipe = $db->value('SELECT r.`name` FROM `v3_recipes` AS r LEFT JOIN `v3_recipe_parts` AS p ON p.`recipe` = r.`id` WHERE r.`result_item` = ? OR p.`item` = ? LIMIT 1', [$id, $id]);
@@ -201,6 +201,9 @@ staff_records('staff_items.php', $action, [
         want_drop(0, $id);                  // whoever wanted some gets the rest of their money back
         $db->run('DELETE FROM `inventory` WHERE `inv_itemid` = ?', [$id]);
         $db->run('DELETE FROM `v3_stall_stock` WHERE `item` = ?', [$id]);
+        // those with papers go too, or each would take up one of its owner's places for ever and never be seen. A legend finds another body (arms_tick)
+        $db->run('DELETE `l` FROM `v4_arms_log` AS `l` INNER JOIN `v4_arms` AS `a` ON `a`.`id` = `l`.`piece` WHERE `a`.`item` = ? AND `a`.`legend` IS NULL', [$id]);
+        $db->run('DELETE FROM `v4_arms` WHERE `item` = ? AND `legend` IS NULL', [$id]);
         $db->run('UPDATE `crimes` SET `crimeSUCCESSITEM` = 0 WHERE `crimeSUCCESSITEM` = ?', [$id]);
         return null;
     },
