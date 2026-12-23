@@ -1553,7 +1553,7 @@ def enterprise(srv):
     check(sold == 2 and left == 1 and balances(2)["money"] == 5000 + 4000 and balances(3)["money"] + balances(4)["money"] == 60000 - 4000, "twelve purchases of two from a line of three: one sale, paid for once", (sold, left, balances(2)["money"]))
     _, _, body = a.get("/viewuser.php?u=2")
     _, _, fame = a.get("/fame.php")
-    check("Runs the stall" in body and "Reputation" in body and "Your fame" in fame, "the profile shows the stall and reputation; the fame page loads")
+    check("Runs a stall" in body and "Reputation" in body and "Your fame" in fame, "the profile shows the stall and reputation; the fame page loads")
     for t in tables:
         sql(f"DELETE FROM {t}")
     sql("UPDATE users SET money = 100, crystals = 10, level = 1, new_events = 0")

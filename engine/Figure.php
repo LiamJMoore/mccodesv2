@@ -98,8 +98,8 @@ function fig_place(string $place): string
     return $all('#B7AC94') . px_path('M210 0h190v640H170z', '#C9BFA8') . $floor('#9A8F78', 590);
 }
 
-/** Somebody's whole length. $pose and $place are keys of the lists above. */
-function figure_svg(array $look, string $pose = 'easy', string $place = 'alley'): string
+/** Somebody's whole length. $pose and $place are keys of the lists above. $alone: with nothing behind them, to stand in another picture. */
+function figure_svg(array $look, string $pose = 'easy', string $place = 'alley', bool $alone = false): string
 {
     $p = person_clean($look);
     $u = 'b' . substr(md5(json_encode($p) . $pose . $place), 0, 6);
@@ -357,7 +357,7 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley')
     $up = $pose === 'brim' && $prop === null ? [$right, $left] : null;                           // that hand is in front of the hat
     $dim = $place === 'plain' ? .25 : .5;
     $seat = $sit ? px_path('M140 ' . ($hy + 4) . 'h120v ' . (596 - $hy - 4) . 'h-120z', '#5B4226') . px_path('M208 ' . ($hy + 4) . 'h52v ' . (596 - $hy - 4) . 'h-52z', '#33251A') . px_line('M140 ' . ($hy + 40) . 'h120M140 ' . ($hy + 90) . 'h120M148 ' . ($hy + 8) . 'V592M252 ' . ($hy + 8) . 'V592', '#1D140E', 4) : '';
-    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 640'><defs>{$clip}{$defs}</defs>" . fig_place($place) . ($pose === 'lean' && $place !== 'alley' ? px_path('M236 96h16v500h-16z', '#0D0B0C') : '')
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 640'><defs>{$clip}{$defs}</defs>" . ($alone ? '' : fig_place($place)) . ($pose === 'lean' && $place !== 'alley' ? px_path('M236 96h16v500h-16z', '#0D0B0C') : '')
         . "<path d='M160 596L330 640H400V622L250 590z' fill='#000' opacity='{$dim}'/><ellipse cx='200' cy='600' rx='78' ry='9' fill='#000' opacity='{$dim}'/>{$seat}<g {$tilt}>" . $wrap($behind) . $under . $o . "<g {$put}>{$neck}</g>" . $body . $front
         . ($up !== null ? $up[1] : $over) . $wrap($face) . ($up !== null ? $up[0] : '') . '</g></svg>';
 }

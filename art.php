@@ -82,7 +82,7 @@ header('Cache-Control: ' . ($r === false ? 'no-store' : 'public, max-age=' . MCC
 $look = person_row($id, $r ?: null);
 if ($k === 'figure') {
     require __DIR__ . '/engine/Figure.php';
-    echo figure_svg($look, (string)($r['pose'] ?? '') ?: 'easy', (string)($r['place'] ?? '') ?: array_keys(MCC_PLACES)[$id % 11]);
+    echo figure_svg($look, (string)($r['pose'] ?? '') ?: 'easy', (string)($r['place'] ?? '') ?: array_keys(MCC_PLACES)[$id % 11], isset($_GET['bare']));
     exit;
 }
 echo person_svg($look);
