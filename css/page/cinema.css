@@ -1,0 +1,82 @@
+/* LMCodes: the Picture House. Posters and scenes are drawn in engine/mods/CinemaArt.php. */
+.cinema .lede{max-width:62ch;margin:18px 0 22px}
+.c-front{position:relative;margin:0 0 6px;border-radius:var(--r2);overflow:hidden;background:#0D0E14;text-align:center}
+.facade{position:absolute;left:50%;bottom:0;width:1200px;height:540px;margin-left:-600px}
+.c-sign{position:relative;padding:26px 12px 0}
+.c-sign h3{display:inline-block;margin:0;padding:6px 22px 8px;background:#8E1F19;color:#FFF1C9;border:3px solid #F2CF6B;border-radius:4px;font:900 clamp(38px,6vw,64px)/1 var(--disp)}
+.c-marquee{position:relative;width:min(560px,94%);margin:18px auto 0}
+.c-board{padding:14px 18px 16px;background:#F6EED8;color:#16120D}
+.c-board small{display:block;font:600 15px var(--body);color:#8E1F19}
+.c-board ul{list-style:none;margin:4px 0 0;padding:0}
+.c-board li{padding:4px 0 5px;border-top:1px solid #BFB391;font:900 clamp(23px,4.4vw,36px)/1.05 var(--disp);overflow-wrap:anywhere}
+.c-board li:first-child{border:0}
+.bulbs{display:block;height:20px;background:#5B1310 radial-gradient(circle at 10px 10px,#FFF3C4 0 4.5px,#D9912E 5px 6px,transparent 6.5px) 0 0/20px 20px}
+@media (prefers-reduced-motion:no-preference){.bulbs{animation:c-bulbs 1.6s steps(2) infinite}@keyframes c-bulbs{to{background-position:20px 0}}}
+.c-front::after{content:"";display:block;height:124px}
+
+.c-bill{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:30px 22px}
+.c-bill>li{min-width:0;display:flex;flex-direction:column}
+.c-poster{display:block;padding:9px;background:#26201A;border:1px solid #5A4826;border-radius:3px}
+.c-poster:hover,.c-poster:focus-visible{border-color:var(--acc);background:#3A2F1C}
+.poster{display:block;width:100%;height:auto;background:#1B1614}
+.poster text{font-family:var(--disp);font-weight:900}.poster .with{font-weight:700}
+.poster .shape{filter:brightness(0)}.poster .pale{filter:brightness(0);opacity:.2}
+.still,.film{filter:grayscale(1) contrast(1.15) brightness(1.14)}.wash{mix-blend-mode:multiply}
+.c-bill h4{margin:12px 0 4px;font-size:26px;line-height:1.05}.c-bill h4 a{color:var(--ink);text-decoration:none}.c-bill h4 a:hover{text-decoration:underline}
+.c-bill p{margin:0 0 10px;color:var(--mute)}
+.c-vote{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.c-vote form,.c-vote p{margin:0}
+.cinema form button{min-height:44px;margin:0}
+.c-count{color:var(--mute);font-variant-numeric:tabular-nums}
+.cinema .c-mine{display:flex;align-items:center;gap:6px;min-height:44px;margin:0;color:var(--ink);font-weight:600}
+.cinema .c-won{display:flex;align-items:center;gap:10px;color:var(--acc3);font-weight:600}
+.c-old{margin:40px 0 12px;font-size:26px}
+.c-stubs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.c-stubs a{display:block;min-height:76px;padding:9px 16px 10px 24px;color:#231A10;text-decoration:none;background:radial-gradient(circle at 0 50%,var(--bg) 0 9px,transparent 10px),repeating-linear-gradient(0deg,#A8916055 0 4px,transparent 4px 8px) 17px 0/1px 100% no-repeat,#DCCBA0;border-radius:2px}
+.c-stubs li:nth-child(3n+2) a{background-color:#C9D0BE}.c-stubs li:nth-child(3n) a{background-color:#E0B79C}
+.c-stubs a:hover,.c-stubs a[aria-current]{outline:2px solid var(--acc)}
+.c-stubs span,.c-stubs small{display:block;font-size:14px;color:#4A3B26}.c-stubs li b{display:block;color:#231A10;font:900 22px/1.1 var(--disp)}.c-stubs .usher{vertical-align:-4px}
+.c-small{margin:30px 0 0;max-width:62ch;color:var(--mute)}
+
+/* a showing. As it comes it is a strip of film, a picture and then its card; js/page/cinema.js makes a screen of it */
+.c-back{margin:0 0 10px}
+.c-house{max-width:760px;margin:0 auto;padding:22px 34px;background:#070707;border-radius:var(--r2);position:relative}
+.c-house::before,.c-house::after{content:"";position:absolute;top:0;bottom:0;width:18px;left:8px;background:linear-gradient(#D9D2BF 0 0) 0 0/18px 12px repeat-y;-webkit-mask:repeating-linear-gradient(#000 0 12px,transparent 12px 26px);mask:repeating-linear-gradient(#000 0 12px,transparent 12px 26px);opacity:.75}
+.c-house::after{left:auto;right:8px}
+.c-strip{list-style:none;margin:0;padding:0}
+.c-frame+.c-frame{margin-top:12px}
+.c-shot svg{display:block;width:100%;height:auto}
+.c-card{margin:12px 0 0;display:flex;align-items:center;justify-content:center;min-height:150px;padding:26px;box-sizing:border-box;background:#0C0B0A;color:#F3ECD9;text-align:center;outline:2px solid currentColor;outline-offset:-12px}
+.c-card span{max-width:30ch;font:500 clamp(20px,3.4vw,29px)/1.3 Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
+.c-card b{display:block;margin:8px 0;font:900 clamp(38px,8vw,74px)/1 var(--disp)}.c-card small{display:block;font-size:17px}
+.cinema .c-card{max-width:none}.cinema .c-card small{color:inherit}
+.c-open .c-card{margin:0;min-height:300px}
+.w-night .wash{fill:#9DBBE6}.w-amber .wash{fill:#F4CE8B}.w-rose .wash{fill:#F0A08A}.w-sea .wash{fill:#A5DCC8}.w-day .wash{fill:#F7EED6}
+.w-night .c-card{color:#DCE6F5}.w-amber .c-card{color:#F6E3BC}.w-rose .c-card{color:#F6D3C8}.w-sea .c-card{color:#D5EFE5}
+
+.c-house.on{padding:12px 12px 8px;max-width:820px}.c-house.on::before,.c-house.on::after{content:none}
+.on .c-strip{position:relative;aspect-ratio:4/3;overflow:hidden;background:#000;cursor:pointer}
+.on .c-frame{position:absolute;inset:0;margin:0;visibility:hidden}
+.on .c-frame.now{visibility:visible}
+.on .c-shot,.on .c-card{position:absolute;inset:0;margin:0;min-height:0}
+.on .c-shot svg{height:100%}
+.on .c-frame:not(.c-open) .c-card,.on .c-frame.read .c-shot{visibility:hidden}.on .c-frame.now.read .c-card{visibility:visible}
+.c-bar{display:flex;align-items:center;gap:8px;padding:8px 0 0}.c-bar button{min-width:48px;min-height:44px;margin:0;padding:0 14px}.c-bar span{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.c-house:focus{outline:none}.c-house:focus-visible{outline:2px solid var(--acc)}
+@media (prefers-reduced-motion:no-preference){
+.on .c-frame.now .c-shot{animation:c-iris .7s ease-out}.on .c-frame.now svg .film{animation:c-gate .34s steps(1) infinite}
+.on .now .c-card span{animation:c-card .5s ease-out}
+@keyframes c-iris{from{clip-path:circle(0 at 50% 55%)}to{clip-path:circle(75% at 50% 55%)}}
+@keyframes c-gate{0%{transform:translate(0,0)}33%{transform:translate(1px,-1.5px)}66%{transform:translate(-1px,1px)}}
+@keyframes c-card{from{opacity:0}}
+}
+.c-about{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:28px;margin:28px 0 0}
+.c-about h3{margin:0;font-size:clamp(36px,5vw,54px);line-height:1}.c-about .lede{margin:6px 0 16px}
+.c-one{padding:9px;background:#26201A;border:1px solid #5A4826;border-radius:3px;align-self:start}
+.c-cast{list-style:none;margin:0 0 18px;padding:0;max-width:520px}
+.c-cast li{display:flex;align-items:baseline;gap:8px;min-height:34px}
+.c-cast li>span{color:var(--mute);flex:0 1 auto}.c-cast li>b{margin-left:auto;text-align:right;font-weight:600}.c-cast li>span::after{content:none}
+.c-cast li>span+b{flex:0 1 auto}.c-cast small{color:var(--mute);font-weight:400}.c-cast li{border-bottom:1px dotted var(--line)}
+.c-cast a{display:inline-block;padding:10px 0}
+.c-me{margin:0 0 18px;padding:14px 0 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:560px}.c-me p{margin:0 0 12px}
+@media (max-width:640px){.c-bill{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}.c-poster,.c-one{padding:5px}.c-bill h4{font-size:23px}.c-bill form,.c-bill form button{width:100%}
+.c-house{padding:16px 26px}.c-house::before{left:4px}.c-house::after{right:4px}.c-house.on{padding:6px}.c-card{padding:22px 20px}.c-about{grid-template-columns:1fr}.c-one{width:190px}}
