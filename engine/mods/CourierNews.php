@@ -1,0 +1,305 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: where the daily paper gets its stories. courier_gather() reads one day of what everybody could already see (the Wire,
+ * the court lists, the racing, the exchange, the city's own log) and gives each piece a weight; Courier.php picks and writes.
+ *
+ * What may be printed: things done in the game that were public when they happened. Not here, and not to be added: mail, chat,
+ * notes, photographs taken to be used against somebody (Dirt.php), spies' reports, evidence, anything staff did to anybody. Nobody
+ * in federal jail is named, nor anybody who has asked not to be (courier_hush()), nor staff where staff are off the boards.
+ */
+const MCC_COURIER_RESIDENT = 14;           // a story about a resident weighs this much less than the same one about a player
+const MCC_COURIER_WIRE = 1500;             // lines of the Wire read for one edition, at most
+const MCC_COURIER_SWING = 7;               // percent a share has to move in a day to be a story
+
+/**
+ * Lines of the Wire the paper knows how to tell: [what it looks like, the kind of story in engine/courier/stories.php, its weight].
+ * The names in the patterns become the story's facts. The first that fits is taken. Anything else is printed as it came, as a short item.
+ */
+const MCC_COURIER_KNOWS = [
+    ['~^is the new Don of (?<city>.+), on (?<votes>(?<n>\d+) votes?)\. The policy: (?<what>.+)$~', 'don', 90],
+    ['~^was thrown out of City Hall in (?<city>.+)$~', 'ousted', 92],
+    ['~^is standing for Don of (?<city>.+)$~', 'standing', 32],
+    ['~^led (?<gang>.+) to win the war with (?<foe>.+)$~', 'warwon', 88],
+    ['~^led (?<gang>.+) to war with (?<foe>.+)$~', 'war', 82],
+    ['~^signed a treaty with (?<foe>.+) for (?<gang>.+)$~', 'treaty', 46],
+    ['~^(?<gang>.+) broke their treaty with (?<foe>.+?)\. ~', 'broken', 58],
+    ['~^pulled off the (?<job>.+?) job(?<crew> with \d+ others?)? and got away with (?<sum>\$[\d,]+)$~', 'heist', 46],
+    ['~^tried the (?<job>.+?) job(?<crew> with \d+ others?)?\. It went badly$~', 'heistbad', 40],
+    ['~^is the first ever to walk out with (?<what>.+?)(?<crew> with \d+ others?)?$~', 'first', 96],
+    ['~^did (?<what>.+?)(?<crew> with \d+ others?)?\. (?<sum>\$[\d,]+) is missing$~', 'score', 60],
+    ['~^went into (?<what>.+?)(?<crew> with \d+ others?)?, and came out with nothing$~', 'scorebad', 44],
+    ['~^(?<line>.+has been stopped at .+)\.$~', 'rail', 66],
+    ['~^landed the last hit on (?<what>.+?)\. ~', 'boss', 76],
+    ['~^(?<what>.+) has been seen in (?<city>.+)\. There is (?<sum>\$[\d,]+) in it~', 'bossin', 42],
+    ['~^(?<what>.+) slipped out of town ~', 'bossout', 40],
+    ['~^broke out of jail with (?<what>\d+ minutes?) still to serve$~', 'jailbreak', 54],
+    ['~^was chased across the city, and is not there any more$~', 'chase', 42],
+    ['~^is wanted on every street in the city$~', 'hot', 43],
+    ['~^ran the (?<what>.+?) into (?<city>.+) under the nose of the patrol$~', 'smug', 44],
+    ['~^reached level (?<n>\d+)$~', 'level', 18],
+    ['~^had the best week in town among (?<what>.+)$~', 'ladder', 50],
+    ['~^owns the winner of (?<race>.+?): (?<horse>.+), (?<jockey>.+) up$~', 'classic', 87],
+    ['~^Owned by nobody you know, (?<horse>.+) has won (?<race>[^,.]+)~', 'classic', 70],
+    ['~^took (?<sum>\$[\d,]+) off the bookmakers at (?<city>.+) with (?<horse>.+)$~', 'bookie', 40],
+    ['~^won (?<sum>\$[\d,]+) in a street race at (?<what>.+)$~', 'driver', 36],
+    ['~^won the Sunday Final at the card rooms, and (?<sum>\$[\d,]+) with it$~', 'cards', 50],
+    ['~^has opened a nightclub, (?<what>.+)$~', 'opened', 42],
+    ['~^opened (?<what>.+), an? (?:mining company|airline|casino|oil rig)$~', 'opened', 42],
+    ['~^bought an island and called it (?<what>.+)$~', 'island', 56],
+    ['~^bought (?<what>.+)$~', 'bought', 38],
+    ['~^The (?<what>.+) has opened in (?<city>.+?)\. ~', 'works', 64],
+    ['~^founded a gang: (?<gang>.+)$~', 'gang', 38],
+    ['~^has taken (?<what>.+?) (?:from|out of the hands of) (?<foe>.+)$~', 'racket', 47],
+    ['~^(?<what>.+) has retired at level (?<n>\d+)\. The (?<fam>.+) family is in its (?<nth>.+) generation\.$~', 'family', 66],
+    ['~^has found (?<what>.+)\. There is only one$~', 'legend', 57],
+    ['~^(?<what>.+?)\. .+Every hand counts, whatever it is good at$~s', 'crisis', 97],
+    ['~^(?<what>.+?) is over: ~', 'crisisover', 94],
+];
+
+/** Plain text that is safe to put a story's own marks round: the marks are [[p:12]], so nobody's typing may hold one. */
+function courier_plain(string $text): string
+{
+    return trim(str_replace(['[[', ']]', '{', '}'], ['(', ')', '(', ')'], $text));
+}
+
+/** Players who are not to be named: number => name. Those who asked, and those in federal jail. One query. */
+function courier_hush(): array
+{
+    global $db;
+    $out = [];
+    foreach ($db->all("SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
+                       UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0") as $r) {
+        $out[(int)$r['userid']] = (string)$r['username'];
+    }
+    return $out;
+}
+
+/** A sum in words the Wire prints, as a number. */
+function courier_sum(string $money): int
+{
+    return (int)preg_replace('/\D/', '', $money);
+}
+
+/** One line of the Wire as a story: ['t' kind, 'w' weight, 'f' facts], or null when the paper has no way of telling it. */
+function courier_tell(string $text): ?array
+{
+    foreach (MCC_COURIER_KNOWS as [$like, $kind, $weight]) {
+        if (!preg_match($like, $text, $m)) {
+            continue;
+        }
+        $f = array_filter($m, 'is_string', ARRAY_FILTER_USE_KEY);
+        if (in_array($kind, ['heist', 'heistbad', 'first', 'score', 'scorebad'], true)) {
+            $f['crew'] = ($f['crew'] ?? '') === '' ? 'alone' : trim($f['crew']);
+        }
+        if (in_array($kind, ['crisis', 'crisisover'], true)) {
+            $f['line'] = rtrim($text, '.');
+        }
+        if (isset($f['sum'])) {                                              // ten times the money is worth eight more
+            $weight += (int)min(32, max(0, (log10(max(1, courier_sum($f['sum']))) - 3) * 8));
+        }
+        if ($kind === 'level') {
+            $weight += (int)min(38, (int)$f['n'] * 0.6);
+        }
+        return ['t' => $kind, 'w' => $weight, 'f' => array_map('courier_plain', $f)];
+    }
+    return null;
+}
+
+/**
+ * One day of news. $from and $to are its first and last moments, $prev the edition before (its data) or []. Returns
+ *   stories   [['t', 'w', 'f' => facts, 'by' => player or 0, 'at', 'city', 'pic' => more for the picture], ...]
+ *   lines     what the paper has no story for, as [player, text]
+ *   people    number => [name, is a resident]
+ *   and the tables of the back pages: races, next, market, rich, cases, jury, figures, wed, born.
+ */
+function courier_gather(int $from, int $to, array $prev = []): array
+{
+    global $db;
+    $hush = courier_hush();
+    $people = $stories = $lines = [];
+    $who = function (int $id, ?string $name) use (&$people): string {
+        $people[$id] = [courier_plain(resident_plain((string)$name)), resident_named($name)];
+        return "[[p:{$id}]]";
+    };
+    $quiet = fn (int $id): bool => isset($hush[$id]);
+    $said = function (string $text) use ($hush): bool {                      // is somebody who is not to be named in it?
+        foreach ($hush as $name) {
+            if ($name !== '' && str_contains($text, $name)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    $add = function (string $kind, float $w, array $f, int $by = 0, int $at = 0, int $city = 0, array $pic = []) use (&$stories, &$people): void {
+        $stories[] = ['t' => $kind, 'w' => $w - (($people[$by][1] ?? false) ? MCC_COURIER_RESIDENT : 0), 'f' => $f, 'by' => $by, 'at' => $at, 'city' => $city, 'pic' => $pic];
+    };
+    $off = staff_off_boards('u');
+
+    // what the city's own people did, and what the powers did: the Wire carries the same words, so these are read first
+    $day = [intdiv($from, 86400), intdiv($to - 1, 86400)];
+    $own = [];
+    foreach ($db->all('SELECT `text`, `kind`, `at` FROM `v4_souls_news` WHERE `at` >= ? AND `at` < ? ORDER BY `id` DESC LIMIT 6', [$from, $to]) as $r) {
+        $own[$r['text']] = ['folk', $r['kind'] === 'wed' ? 48 : 31];
+    }
+    foreach ($db->all('SELECT `text`, `big`, `city` FROM `v4_living_log` WHERE `day` BETWEEN ? AND ? ORDER BY `day` DESC, `big` DESC, `id` DESC LIMIT 6', $day) as $r) {
+        $own[$r['text']] = ['power', (int)$r['big'] === 1 ? 45 : 33];
+        $add('power', $own[$r['text']][1], ['line' => courier_plain($r['text']), 'city' => (int)$r['city'] > 0 ? city_name((int)$r['city']) : ''], 0, 0, (int)$r['city']);
+    }
+    foreach ($own as $text => [$kind, $w]) {
+        $kind === 'folk' ? $add('folk', $w, ['line' => courier_plain((string)$text)]) : null;
+    }
+
+    // the Wire
+    $new = [];
+    $deeds = array_column(DIRT_DEEDS, 6);
+    foreach ($db->all("SELECT `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
+                       WHERE `w`.`at` >= ? AND `w`.`at` < ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT " . MCC_COURIER_WIRE, [$from, $to]) as $w) {
+        $id = (int)$w['userid'];
+        $text = (string)$w['text'];
+        if ($quiet($id) || isset($own[$text]) || in_array($text, $deeds, true) || $said($text)) {
+            continue;
+        }
+        if ($w['kind'] === 'arrival') {
+            resident_named($w['username']) ? null : $new[] = [$id, (string)$w['username']];
+            continue;
+        }
+        if ($w['kind'] === 'fight' && preg_match('/^(mugged|beat) /', $text)) {
+            continue;                                                        // the attack log has the biggest of them, with both names
+        }
+        if (preg_match('/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|skipped bail)/', $text)) {
+            continue;                                                        // the first is about an informer; the rest are in the court list
+        }
+        $city = (int)$w['city'];
+        $s = courier_tell($text);
+        if ($s === null && $w['kind'] === 'fight' && $city > 0 && (str_contains($text, 'belt') || str_contains($text, 'big fight') || str_contains($text, ', past '))) {
+            $s = ['t' => 'ring', 'w' => 52, 'f' => ['line' => courier_plain(rtrim($text, '.'))]];
+        }
+        if ($s === null && $w['kind'] === 'heist' && preg_match('/^(?:Persons unknown |The .+ )?(?:tried to rob|stopped|had .+ off) /', $text)) {
+            $s = ['t' => 'rail', 'w' => str_contains($text, 'tried') ? 44 : 64, 'f' => ['line' => ($id > 0 ? $who($id, $w['username']) . ' ' : '') . courier_plain(rtrim($text, '.'))]];
+        }
+        if ($s === null && $id === 0 && $city > 0 && $w['kind'] === 'event' && array_filter(MCC_WEATHER_RARE, fn (array $r): bool => str_contains($text, $r['wire']))) {
+            $s = ['t' => 'rare', 'w' => 38, 'f' => ['line' => courier_plain(rtrim($text, '.'))]];
+        }
+        if ($s === null) {
+            if (count($lines) < 40) {
+                $lines[] = [$id === 0 ? '' : $who($id, $w['username']), courier_plain($text), $w['kind']];
+            }
+            continue;
+        }
+        $f = $s['f'];
+        if ($id > 0) {
+            $f['who'] = $who($id, $w['username']);
+        }
+        if ($city > 0 && !isset($f['city'])) {
+            $f['city'] = city_name($city);
+        }
+        $add($s['t'], $s['w'], $f, $id, (int)$w['at'], $city);
+    }
+    if (count($new) >= 2) {
+        $add('arrivals', 14 + min(20, count($new)), ['n' => (string)count($new), 'who' => $who(...$new[0])], 0);
+    } elseif ($new) {
+        $lines[] = [$who(...$new[0]), 'got off the train yesterday with one bag', 'arrival'];
+    }
+
+    // the biggest mugging
+    $m = $db->row("SELECT `a`.`attacker`, `a`.`attacked`, `a`.`stole`, `u`.`username`, `v`.`username` AS `them`, `u`.`location` FROM `attacklogs` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`attacker` INNER JOIN `users` AS `v` ON `v`.`userid` = `a`.`attacked`
+        WHERE `a`.`time` >= ? AND `a`.`time` < ? AND `a`.`result` = 'won' AND `a`.`stole` > 0 AND `u`.`fedjail` = 0 AND `v`.`fedjail` = 0{$off}" . staff_off_boards('v') . "
+        AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`perk` = 'unnamed' AND `p`.`userid` IN (`a`.`attacker`, `a`.`attacked`)) ORDER BY `a`.`stole` DESC, `a`.`log_id` LIMIT 1", [$from, $to]);
+    if ($m !== null) {
+        $who((int)$m['attacker'], $m['username']);
+        $add('mug', 26 + (int)min(34, max(0, (log10((int)$m['stole']) - 2) * 9)), ['who' => $who((int)$m['attacker'], $m['username']), 'them' => $who((int)$m['attacked'], $m['them']), 'sum' => money_formatter((int)$m['stole'])], (int)$m['attacker']);
+    }
+
+    // the courts
+    $cases = [];
+    foreach ($db->all("SELECT `c`.`id`, `c`.`userid`, `c`.`verdict`, `c`.`judge`, `c`.`closed`, `u`.`username` FROM `v4_law_cases` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid`
+                       WHERE `c`.`state` = 'done' AND `c`.`verdict` <> 'grass' AND `c`.`closed` < ? AND `u`.`fedjail` = 0{$off} ORDER BY `c`.`closed` DESC LIMIT 6", [$to]) as $c) {
+        $say = MCC_COURIER_VERDICTS[$c['verdict']] ?? null;
+        if ($quiet((int)$c['userid']) || $say === null) {
+            continue;
+        }
+        $judge = law_words('judges')[$c['judge']] ?? null;
+        $name = $who((int)$c['userid'], $c['username']);
+        $cases[] = [(int)$c['id'], str_replace('{who}', $name, $say[1])];
+        if ((int)$c['closed'] >= $from) {
+            $add('verdict', $c['verdict'] === 'cold' ? 47 : 56, ['who' => $name, 'front' => str_replace('{who}', $name, $say[1]), 'what' => $say[0], 'judge' => (string)($judge['name'] ?? 'the court'), 'sums' => (string)($judge['sums'] ?? '')], (int)$c['userid'], (int)$c['closed'], 0, ['judge' => $c['judge'], 'case' => (int)$c['id']]);
+        }
+    }
+    $j = law_service(date('Y-m-d', $from + 43200));
+    $jury = [courier_plain($j['title']), ($j['truth'] ? 'They did it.' : 'They did not do it.') . ' ' . courier_plain($j['why'])];
+
+    // weddings, and the stables
+    $wed = $born = [];
+    foreach ($db->all('SELECT `s`.`userid`, `s`.`spouse`, `u`.`username`, `v`.`username` AS `them` FROM `v3_spouses` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` INNER JOIN `users` AS `v` ON `v`.`userid` = `s`.`spouse`
+                       WHERE `s`.`since` >= ? AND `s`.`since` < ? AND `s`.`userid` < `s`.`spouse` ORDER BY `s`.`since` DESC LIMIT 8', [$from, $to]) as $r) {
+        if (!$quiet((int)$r['userid']) && !$quiet((int)$r['spouse'])) {
+            $f = ['who' => $who((int)$r['userid'], $r['username']), 'them' => $who((int)$r['spouse'], $r['them'])];
+            $wed[] = "{$f['who']} and {$f['them']}";
+            $add('wed', 62, $f, (int)$r['userid'], 0, 0, ['them' => (int)$r['spouse']]);
+        }
+    }
+    foreach ($db->all('SELECT `name`, `dam_name`, `coat`, `looks` FROM `v4_track_horses` WHERE `foaled` >= ? AND `foaled` < ? ORDER BY `id` DESC LIMIT 3', [$from, $to]) as $r) {
+        $born[] = courier_plain($r['name']) . ((string)$r['dam_name'] !== '' ? ', a foal, out of ' . courier_plain($r['dam_name']) : ', a foal');
+        $add('foal', 29, ['horse' => courier_plain($r['name']), 'what' => courier_plain((string)$r['dam_name'])], 0, 0, 0, ['coat' => $r['coat'], 'looks' => (int)$r['looks']]);
+    }
+
+    // the racing
+    $races = [];
+    foreach ($db->all("SELECT `r`.`id`, `r`.`off`, `r`.`city`, `r`.`class`, `r`.`name`, `x`.`win`, `x`.`jockey`, `x`.`owner`, `h`.`name` AS `horse`, `h`.`coat`, `h`.`looks`, `u`.`username` FROM `v4_track_races` AS `r` INNER JOIN `v4_track_runners` AS `x` ON `x`.`race` = `r`.`id` AND `x`.`official` = 1
+                       INNER JOIN `v4_track_horses` AS `h` ON `h`.`id` = `x`.`horse` LEFT JOIN `users` AS `u` ON `u`.`userid` = `x`.`owner` WHERE `r`.`off` >= ? AND `r`.`off` < ? AND `r`.`state` IN ('run', 'paid') ORDER BY `r`.`class`, `r`.`off` LIMIT 6", [$from, $to]) as $i => $r) {
+        $owner = (int)$r['owner'] > 0 && $r['username'] !== null && !$quiet((int)$r['owner']) ? $who((int)$r['owner'], $r['username']) : '';
+        $jockey = (string)(track_words()['jockeys'][(int)$r['jockey']][0] ?? '');
+        $race = courier_plain(html_entity_decode($r['name'], ENT_QUOTES, 'ISO-8859-1'));
+        $races[] = [(int)$r['id'], date('H:i', (int)$r['off']), city_name((int)$r['city']), courier_plain($r['horse']), track_odds((int)$r['win']), $jockey, $owner];
+        if ($i < 2 && (int)$r['class'] > 0) {
+            $add('raced', 35 - 2 * (int)$r['class'] + ($owner !== '' ? 9 : 0), ['horse' => courier_plain($r['horse']), 'race' => $race, 'city' => city_name((int)$r['city']), 'odds' => track_odds((int)$r['win']), 'jockey' => $jockey] + ($owner !== '' ? ['who' => $owner] : []),
+                $owner !== '' ? (int)$r['owner'] : 0, (int)$r['off'], (int)$r['city'], ['coat' => $r['coat'], 'looks' => (int)$r['looks']]);
+        }
+    }
+    $next = $db->row("SELECT `off`, `city`, `name` FROM `v4_track_races` WHERE `off` >= ? ORDER BY `off` LIMIT 1", [$to]);
+
+    // the exchange
+    $market = ['index' => null, 'moves' => []];
+    $moves = [];
+    foreach ($db->all('SELECT `d`.`stock`, `d`.`open`, `d`.`close`, `s`.`name`, `s`.`symbol` FROM `v4_share_days` AS `d` LEFT JOIN `v3_stocks` AS `s` ON `s`.`id` = `d`.`stock` WHERE `d`.`day` = ?', [intdiv($from + 43200, 86400)]) as $r) {
+        $by = (int)$r['open'] > 0 ? round(100 * ((int)$r['close'] - (int)$r['open']) / (int)$r['open'], 1) : 0.0;
+        if ((int)$r['stock'] === 0) {
+            $market['index'] = [(int)$r['close'], $by];
+        } elseif ($r['name'] !== null) {
+            $moves[] = [$by, (int)$r['stock'], courier_plain($r['name']), (int)$r['close']];
+        }
+    }
+    usort($moves, fn (array $a, array $b): int => [$b[0], $a[1]] <=> [$a[0], $b[1]]);
+    if (count($moves) >= 4) {
+        $market['moves'] = [...array_slice($moves, 0, 3), ...array_slice($moves, -3)];
+        [$top, $low] = [$moves[0], end($moves)];
+        $most = $top[0] >= -$low[0] ? $top : $low;
+        if (abs($most[0]) >= MCC_COURIER_SWING) {
+            $add($most[0] > 0 ? 'boom' : 'crash', 22 + min(24, abs($most[0])), ['what' => $most[2], 'n' => (string)(int)round(abs($most[0])), 'sum' => money_formatter($most[3])]);
+        }
+    }
+
+    // who has the most in their pockets, as the hall of fame has it, and who has passed whom since the last edition
+    $rich = [];
+    $was = array_flip(array_column($prev['rich'] ?? [], 0));
+    foreach ($db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`money` FROM `users` AS `u` WHERE `u`.`user_level` <> 0 AND `u`.`fedjail` = 0 AND `u`.`money` > 0{$off} ORDER BY `u`.`money` DESC, `u`.`userid` LIMIT 12") as $r) {
+        $id = (int)$r['userid'];
+        if (!$quiet($id) && count($rich) < 5) {
+            $who($id, $r['username']);
+            $rich[] = [$id, (int)$r['money'], !$was ? 0 : (isset($was[$id]) ? $was[$id] - count($rich) : 9)];
+        }
+    }
+    $n = $db->row("SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ?) AS `fights`, (SELECT COALESCE(SUM(`stole`), 0) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND `result` = 'won') AS `stolen`,
+        (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0) AS `ward`", [$from, $to, $from, $to]);
+    return ['stories' => $stories, 'lines' => $lines, 'people' => $people, 'races' => $races, 'next' => $next === null ? null : [(int)$next['off'], city_name((int)$next['city'])], 'market' => $market,
+        'rich' => $rich, 'cases' => array_slice($cases, 0, 4), 'jury' => $jury, 'figures' => array_map('intval', $n) + ['new' => count($new)], 'wed' => $wed, 'born' => $born];
+}
+
+/** How a case ended: [what happened to them, the headline]. An informer is in neither list, and never will be. */
+const MCC_COURIER_VERDICTS = [
+    'walked' => ['was found not guilty', '{who} walks free'], 'dismissed' => ['had no case to answer', 'The case against {who} falls over'], 'hung' => ['was sent home by a jury that could not agree', 'Three all in the case of {who}'],
+    'guilty' => ['was found guilty', '{who} is guilty'], 'deal' => ['made a bargain with the prosecutor', '{who} signs in the corridor'], 'absent' => ['was tried without being there, and lost', '{who} does not come to court'],
+    'cold' => ['did not turn up, and has not been found', 'Where is {who}?'],
+];

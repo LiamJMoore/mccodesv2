@@ -434,7 +434,7 @@ c Stop the clocks | charm 50 | b+10 n+4 h-8 | b-10 s-3 h-12
 + It is still ten to one when they come in. You show them. They have to go and stand outside, by the law of the land, until it is not.
 - One of them has a watch.
 @ critic1 | critic | w=1
-There is somebody at table three who has not laughed all night and is writing on a cuff. That is Corvin Thripp, of the MonoPaper. He closed the Alhambra with a comma.
+There is somebody at table three who has not laughed all night and is writing on a cuff. That is Corvin Thripp, of {paper}. He closed the Alhambra with a comma.
 a Leave him alone | bar 66 | n+8 b+3 | n-5
 + He is brought what he asks for, when he asks for it, by somebody who does not hover. He underlines something.
 - He is so well left alone that nobody takes his order.
@@ -445,7 +445,7 @@ c Sit down and ask him what is wrong with it | nerve 54 | n+13 | n-8
 + He tells you. It takes an hour. He is right about the chairs. Nobody, he says, has ever asked.
 - He tells you. It takes an hour. Then he goes home and tells everybody else.
 @ critic2 | critic | w=1
-{host} has gone pale. The man complaining about the soup is Corvin Thripp of the MonoPaper, and you do not serve soup.
+{host} has gone pale. The man complaining about the soup is Corvin Thripp of {paper}, and you do not serve soup.
 a Serve soup | bar 52 | n+12 b+3 | n-8
 + From somewhere, in nine minutes, there is soup. It is the best thing that he has eaten in this city. He asks to meet it.
 - It is brown, it is hot, and it was, until lately, a gravy.

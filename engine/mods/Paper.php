@@ -260,7 +260,7 @@ function paper_front(): string
     foreach ($rows as $r) {
         $out .= "<li><a href='press.php#p{$r['id']}'>" . text_show($r['title']) . '</a> <small>by ' . e($r['username']) . '</small></li>';
     }
-    return "<section class='pp-players'><h4>From the city</h4>" . ($out !== '' ? "<ul>{$out}</ul>" : '') . "<p><a href='press.php'>" . ($out !== '' ? 'Read them, or write one' : 'The page players write') . '</a></p></section>';
+    return "<section class='pp-players'><h4>From the city</h4>" . ($out !== '' ? "<ul>{$out}</ul><p><a href='press.php'>Read them</a>, or " : '<p>The middle pages are written by players and printed on Mondays. ') . "<a href='press.php?see=write'>" . ($out !== '' ? 'write one' : 'Write one') . '</a>: ' . money_formatter(MCC_PAPER_FEE) . ' if an editor prints it.</p></section>';
 }
 
 $GLOBALS['mcc_scene_notes'] ??= [];

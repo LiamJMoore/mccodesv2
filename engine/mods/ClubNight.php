@@ -368,7 +368,7 @@ function club_words(string $text, array $d): string
     $s = fn (string $post): string => club_staff($d, $post)['name'];
     $star = club_cast()['stars'][$d['star']] ?? ['name' => 'Somebody', 'trade' => '', 'line' => ''];
     $first = fn (string $name): string => str_starts_with($name, 'The ') || str_starts_with($name, 'Old ') ? $name : explode(' ', $name)[0];
-    return strtr(e($text), array_map('e', ['{act}' => club_cast()['acts'][$d['act']]['name'] ?? 'Old Fitch', '{door}' => $first($s('door')), '{bar}' => $first($s('bar')), '{host}' => $first($s('host')), '{club}' => $d['club'], '{city}' => $d['city'], '{drink}' => $d['drink'],
+    return strtr(e($text), array_map('e', ['{act}' => club_cast()['acts'][$d['act']]['name'] ?? 'Old Fitch', '{door}' => $first($s('door')), '{bar}' => $first($s('bar')), '{host}' => $first($s('host')), '{club}' => $d['club'], '{paper}' => courier_name(), '{city}' => $d['city'], '{drink}' => $d['drink'],
         '{star}' => $star['name'] . ', ' . $star['trade'], '{starline}' => $star['line'] === '' ? '' : (in_array($star['line'][0] . $star['line'][1], ['No'], true) || str_starts_with($star['line'], 'Undefeated') ? $star['line'] : explode(',', $star['name'])[0] . ' ' . lcfirst($star['line'])),
         '{who}' => $first(club_cast()['staff'][$d['who']]['name'] ?? 'Old Fitch')]));
 }
