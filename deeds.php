@@ -12,12 +12,13 @@ $now = time();
 $said = '';
 $houses = deed_houses();
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['buy', 'sell', 'move', 'list', 'off', 'rent', 'notice', 'borrow', 'pay'], '', $_POST);
+    $do = in_choice('do', ['buy', 'sell', 'move', 'list', 'off', 'rent', 'notice', 'borrow', 'pay', 'lodge', 'settle', 'out'], '', $_POST);
     $id = in_int('deed', 0, $_POST);
     $will = in_int('will', 0, $_POST);
     $rent = in_int('rent', 0, $_POST);
     $days = in_int('days', 0, $_POST);
     $took = 0;
+    $told = '';
     if (!verify_csrf_code('deeds', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } else {
@@ -33,6 +34,9 @@ if (isset($_POST['verf'])) {
             'notice' => [deed_notice($userid, $id), 'Notice given', 'It is in writing, under the door.', []],
             'borrow' => [mortgage_buy($userid, $will), "The {$name} is yours, and the bank&rsquo;s", 'Move in, or let it. <a href="deeds.php">The deed</a>', ['money' => -mortgage_terms($houses[$will]['price'] ?? 0)['down']]],
             'pay' => [mortgage_pay($userid, in_int('loan', 0, $_POST), in_int('amount', 0, $_POST), $took), 'Paid', 'The clerk stamps it twice.', ['money' => -$took]],
+            'lodge' => [lodger_take($userid, $id, in_int('who', 0, $_POST), $rent), 'Let', "They have moved in, with the first day's rent in an envelope.", ['money' => $rent - intdiv($rent * MCC_RENT_TAX, 100)]],
+            'settle' => [lodger_settle($userid, $id, in_str('matter', 12, '', $_POST), in_int('pick', 99, $_POST), $told), 'Seen to', e((string)$told), []],
+            'out' => [lodger_ask_out($userid, $id), 'They have gone', 'They folded the sheets first.', []],
             default => ['Nothing was asked for.', '', '', []],
         };
         $said = $why === null ? play_outcome('win', $title, $line, $gain) : play_outcome('info', 'Not done', $why);
@@ -83,6 +87,33 @@ if ($at === 'bank') {
     echo "<section class='hs-terms'><div><h5>Paying it off</h5><p>Any day, any sum, and nothing extra for being early. You pay interest only for the days you had the money.</p></div><div><h5>If you miss a week</h5><p>Three days, and 1% more. Then a last letter and three more. Then the bank sells the house for " . MCC_MORTGAGE_SALE . '% of its price, takes what it is owed, and gives you the rest.</p></div><div><h5>Until then</h5><p>Live in it, or let it. You cannot sell it.</p></div></section>';
 } elseif ($at === 'deeds') {
     $deeds = deeds_of($userid);
+    $lodgings = $deeds ? lodgings_of($userid) : [];
+    $often = fn (string $kind): string => ['safe' => 'Never late', 'steady' => 'Late about one day in ' . (int)round(100 / MCC_LODGE_LATE['steady']), 'loud' => 'Late about one day in ' . (int)round(100 / MCC_LODGE_LATE['loud']) . ', and might go without paying'][$kind];
+    // whoever lives in a house, or has asked to
+    $lodger = function (array $d, array $l) use ($form, $now, $often): string {
+        if ($l['resident'] !== null) {
+            $m = $l['matter'] !== '' ? (lodger_words('matters')[$l['matter']] ?? null) : null;
+            if ($m === null || $l['who'] === null) {
+                return '';
+            }
+            $say = strtr(e($m[2]), ['{n}' => e(guest_short(resident_plain($l['who']['name']))), '{h}' => 'the ' . e(deed_name($d['will']))]);
+            $out = "<section class='dd-ask matter'><h5>" . e($m[1]) . "</h5><p>{$say}</p><ul>";
+            foreach ($m[3] as $i => $c) {
+                $out .= '<li>' . $form('settle', "<button class='" . ($i === 0 ? '' : 'ghost') . "'>" . e(strtr($c[0], ['{n}' => guest_short(resident_plain($l['who']['name']))])) . '</button><small>' . e(lodger_means($c, $l['rent'])) . '</small>', ['deed' => $d['id'], 'matter' => $l['matter'], 'pick' => $i]) . '</li>';
+            }
+            return $out . '</ul><p class="quiet">Say nothing for ' . time_left(max(60, $l['matter_at'] + MCC_LODGE_ANSWER - $now)) . ', and it counts as the last answer.</p></section>';
+        }
+        if (!$d['listed'] || $d['tenant'] !== null || !$l['asks']) {
+            return '';
+        }
+        $out = "<section class='dd-ask'><h5>" . (count($l['asks']) > 1 ? 'Residents who have asked' : 'A resident has asked') . "</h5><ol>";
+        foreach ($l['asks'] as $a) {
+            $kind = lodger_kind($a['h']);
+            $out .= '<li>' . art_face_img((int)$a['r'], 64) . "<div><b><a href='viewuser.php?u=" . (int)$a['r'] . "'>" . e($a['who']['name']) . '</a></b> <small>' . e($a['who']['trade']) . '</small><p>' . ($a['b'] ? 'Has lived here before, and would like to again. ' : '') . e(lodger_words('habits')[$a['h']][1] ?? '') . "</p></div><div class='dd-offer'><strong>" . money_formatter($a['p']) . "</strong> a day, {$a['d']} days<small>" . $often($kind) . '.</small></div>'
+                . $form('lodge', "<button class='ghost' aria-label='Let it to " . e($a['who']['name']) . "'>Let it to them</button>", ['deed' => $d['id'], 'who' => $a['r'], 'rent' => $a['p']]) . '</li>';
+        }
+        return $out . '</ol><p class="quiet">Others will ask in ' . time_left(max(3600, $l['asked'] + MCC_LODGE_ASKS - $now)) . '. The house stays on the board, and a player who wants it has it at once.</p></section>';
+    };
     echo "<ol class='dd-list'><li class='home'>" . $pic($home) . '<div><small>Your own</small><b>' . e(deed_name($home)) . '</b><p>Will bar ' . number_format($home) . ($lease !== null ? '. Empty while you rent.' : '. You live here.') . (isset($loans[0]) ? ' ' . money_formatter($loans[0]['owed']) . ' of it is the bank&rsquo;s.' : '') . "</p></div><div class='dd-do'><a class='btn ghost' href='estate.php'>Move house</a></div></li>";
     foreach ($deeds as $d) {
         $price = $houses[$d['will']]['price'] ?? 0;
@@ -91,17 +122,22 @@ if ($at === 'bank') {
         if ($d['tenant'] !== null) {
             echo 'Let to ' . people_name($d['tenant'], (string)$d['who']) . ' at ' . money_formatter($d['rent']) . ' a day, for another ' . time_left(max(60, $d['ends'] - $now)) . '.' . ($d['late'] > 0 ? " <span class='dd-late'>The rent is late.</span>" : '');
         } else {
-            echo $d['listed'] ? 'On the board at ' . money_formatter($d['rent']) . " a day, for {$d['days']} days." : 'Empty.';
+            $l = $lodgings[$d['id']] ?? null;
+            $in = $l !== null && $l['resident'] !== null;
+            echo $in ? 'Let to ' . ($l['who'] !== null ? "<a href='viewuser.php?u={$l['resident']}'>" . e($l['who']['name']) . '</a>' . ($l['who']['trade'] !== '' ? ', ' . e(lcfirst($l['who']['trade'])) : '') : 'somebody who has left') . ', at ' . money_formatter($l['rent']) . ' a day, for another ' . time_left(max(60, $l['ends'] - $now)) . '.'
+                . ($l['owes'] > 0 ? " <span class='dd-late'>They owe you " . money_formatter($l['owes']) . '.</span>' : '') . ' ' : '';
+            echo $d['listed'] ? ($in ? 'Still on the board for players, at ' : 'On the board at ') . money_formatter($d['rent']) . " a day, for {$d['days']} days." : ($in ? 'Off the board.' : 'Empty.');
         }
         echo '</p>' . (isset($loans[$d['id']]) ? "<p><a href='deeds.php?at=bank'>" . money_formatter($loans[$d['id']]['owed']) . ' of it is the bank&rsquo;s</a>.</p>' : '') . ($d['earned'] > 0 ? '<p>It has brought in ' . money_formatter($d['earned']) . '.</p>' : '') . "</div><div class='dd-do'>";
         if ($d['tenant'] !== null) {
             echo $d['ends'] - $now > MCC_LEASE_NOTICE ? $form('notice', "<button class='ghost'>Give three days&rsquo; notice</button>", ['deed' => $d['id']]) : '<small>They are leaving.</small>';
         } else {
+            echo ($lodgings[$d['id']]['resident'] ?? null) !== null ? $form('out', "<button class='ghost'>Ask them to go</button>", ['deed' => $d['id']]) : '';
             echo $d['listed'] ? $form('off', "<button class='ghost'>Take it off the board</button>", ['deed' => $d['id']])
                 : $form('list', "<label for='r{$d['id']}'>Rent a day</label><input id='r{$d['id']}' type='number' name='rent' min='{$low}' max='{$high}' value='" . ($d['rent'] > 0 ? $d['rent'] : $fair) . "' required /><select name='days' aria-label='For how long'>" . implode('', array_map(fn (int $n): string => "<option value='{$n}'" . ($n === 7 ? ' selected' : '') . ">{$n} days</option>", MCC_LEASE_DAYS)) . '</select><button>Let it</button><small>' . money_formatter($low) . ' to ' . money_formatter($high) . '</small>', ['deed' => $d['id']], 'dd-let');
             echo "<div class='dd-two'>" . ($lease === null ? $form('move', "<button class='ghost'>Move in</button>", ['deed' => $d['id']]) : '') . (isset($loans[$d['id']]) ? '' : $form('sell', "<button class='ghost'>Sell, " . money_formatter($price) . '</button>', ['deed' => $d['id']])) . '</div>';
         }
-        echo '</div></li>';
+        echo '</div>' . (isset($lodgings[$d['id']]) ? $lodger($d, $lodgings[$d['id']]) : '') . '</li>';
     }
     echo '</ol>';
     if (!$deeds) {
@@ -111,7 +147,7 @@ if ($at === 'bank') {
         $buy = array_filter($houses, fn (array $x, int $w): bool => $w > 100 && $x['price'] > 0, ARRAY_FILTER_USE_BOTH);
         echo '<h4>Buy one to let</h4>' . $form('buy', "<label for='bw'>House</label><select id='bw' name='will'>" . implode('', array_map(fn (int $w, array $x): string => "<option value='{$w}'" . ($x['price'] > (int)$me['money'] ? ' disabled' : '') . '>' . e($x['name']) . ', ' . money_formatter($x['price']) . '</option>', array_keys($buy), $buy)) . '</select><button>Buy it</button>', [], 'dd-buy');
     }
-    echo "<section class='hs-terms'><div><h5>What you get</h5><p>The city keeps " . MCC_RENT_TAX . '% of every rent. A house sells for what it cost, whoever has been living in it.</p></div><div><h5>If they do not pay</h5><p>They have two days. Then the lock is changed, and it is back on the board.</p></div><div><h5>If you want it back</h5><p>Three days&rsquo; notice. Nobody is put out in the night, and what they paid ahead goes back to them.</p></div></section>';
+    echo "<section class='hs-terms'><div><h5>What you get</h5><p>The city keeps " . MCC_RENT_TAX . '% of every rent. A house sells for what it cost, whoever has been living in it.</p></div><div><h5>If they do not pay</h5><p>They have two days. Then the lock is changed, and it is back on the board.</p></div><div><h5>If you want it back</h5><p>Three days&rsquo; notice. Nobody is put out in the night, and what they paid ahead goes back to them.</p></div><div class="wide"><h5>Residents</h5><p>If no player has taken a house after ' . intdiv(MCC_LODGE_WAIT, 3600) . ' hours on the board, residents of the city ask about it. They pay less than any player would, and at your level ' . money_formatter(lodger_cap($level)) . ' a day at the most, all your houses together. Sell the house or move in, and they go the same day.</p></div></section>';
 } else {
     $reach = deed_reach($level);
     [$players, $city] = deed_board($userid, (int)$me['maxwill'], $reach);

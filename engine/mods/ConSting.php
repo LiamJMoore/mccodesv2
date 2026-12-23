@@ -537,7 +537,7 @@ function con_finish(array &$c, array $u, string $end, int $take, string $text): 
         [$id, $points, $won ? 1 : 0, $won ? $mine : 0, json_encode((object)$me['cast'], JSON_THROW_ON_ERROR)]);
     if ($won) {
         progress_add($id, 'cons');
-        living_deed($id, 'conned', 1, $m['short']);
+        living_deed($id, 'conned', 1, $m['short'], "con:{$c['mark']}:{$end}:" . ($c['hat'] ? 'h' : ''));
         souls_seen($id, 'crimes');
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_con` WHERE `ended` > ? AND `id` <> ?', [$now - 3 * 3600, $c['id']]) === 0) {
             wire_post('crime', 0, sprintf(con_words('wire')[random_int(0, count(con_words('wire')) - 1)], $m['short']));                       // never who did it

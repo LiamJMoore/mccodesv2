@@ -177,7 +177,7 @@ if ($view === 'people') {
             $scene = folk_scenes()[$o['scene']] ?? null;
             $choice = $scene[4][(int)$o['choice']] ?? null;
             if ($choice !== null) {
-                echo '<li>' . living_portrait((int)$o['face'], 56) . '<div><b>' . e($o['person']) . '</b> <small>' . e($scene[2]) . ', ' . date('j M', (int)$o['done_at']) . '</small><p>' . folk_say($choice[0], $o) . '. <span class="quiet">' . folk_say(((int)$o['worked'] === 1 ? $choice[2] : $choice[4]) ?: 'Nothing came of it.', $o) . '</span></p></div></li>';
+                echo '<li>' . guest_face($o, 56) . '<div><b>' . e($o['person']) . '</b> <small>' . (str_starts_with((string)$o['who'], 'res:') ? 'Resident. ' : '') . e($scene[2]) . ', ' . date('j M', (int)$o['done_at']) . '</small><p>' . folk_say($choice[0], $o) . '. <span class="quiet">' . folk_say(((int)$o['worked'] === 1 ? $choice[2] : $choice[4]) ?: 'Nothing came of it.', $o) . '</span></p></div></li>';
             }
         }
         echo '</ol>';
