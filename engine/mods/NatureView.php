@@ -187,9 +187,10 @@ function nature_page(array $ir): void
     $all = nature_all($s);
     $axes = $s['v'];
     uasort($axes, fn (float|int $a, float|int $b): int => abs($b) <=> abs($a));
-    echo "<section class='na-why'><h4>What gave it away</h4><p class='na-lede'>Nobody asked you anything. This is what you have done, and which way it leans. What you did a month ago counts for less than what you did today, so it moves, but not in an evening." . (isset($s['was'][2]) ? ' The empty ring is where you stood a month ago or so.' : '') . "</p><ul>";
+    $none = !array_filter($axes);
+    echo "<section class='na-why'><h4>" . ($none ? 'Nothing has given you away yet' : 'What gave it away') . "</h4><p class='na-lede'>Nobody is going to ask you anything. This is what you have done, and which way it leans. What you did a month ago counts for less than what you did today, so it moves, but not in an evening." . (isset($s['was'][2]) ? ' The empty ring is where you stood a month ago or so.' : '') . "</p><ul>";
     foreach (array_keys($axes) as $i => $axis) {
-        echo $i === 4 ? '</ul><details><summary>And three that say less about you</summary><ul>' : '';
+        echo $i === ($none ? 0 : 4) ? '</ul><details><summary>' . ($none ? 'The seven things they look at' : 'And three that say less about you') . '</summary><ul>' : '';
         echo nature_scale($axis, $s, $all);
     }
     echo '</ul></details></section>';
