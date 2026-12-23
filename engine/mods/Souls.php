@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * LMCodes: the people a player comes to know.
  *
- * Thirty-three of them live in the fourteen cities. Each has a routine (where they are goes by the hour, the weekday and
+ * Thirty-four of them live in the fourteen cities. Each has a routine (where they are goes by the hour, the weekday and
  * the weather), tastes, a secret, a door that opens to a friend, opinions of the others, and a memory of each player.
  * What is written about them is in engine/souls/, a file for each stretch of the line:
  *
@@ -43,7 +43,7 @@ const MCC_SOULS_COLD = 25;                           // grudge at which they tur
 const MCC_SOULS_GRUDGE_FADE = 2;                     // points of grudge that go by themselves in a day. Warmth and trust never fade
 const MCC_SOULS_SEEN = 2;                            // warmth for each point of taste, once a day for each kind of deed
 const MCC_SOULS_KEEP = 12;                           // things each of them remembers about a player
-const MCC_SOULS_FILES = ['harrow', 'harrow2', 'coast', 'line', 'end'];
+const MCC_SOULS_FILES = ['harrow', 'harrow2', 'coast', 'line', 'end', 'bench'];
 
 /** What people have opinions about: the counter in engine/Progress.php that says it happened, and the words for it. */
 const MCC_SOULS_DEEDS = [
