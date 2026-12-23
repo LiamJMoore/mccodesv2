@@ -130,7 +130,7 @@ function operator_sheet_html(array $c, array $ir, ?array $check, int $now): stri
     }
     $cost = operator_cost((int)$ir['maxenergy']);
     $poor = (int)$ir['energy'] < $cost;
-    $pay = money_formatter(days_share(MCC_OP_PAY, (int)$ir['level']));
+    $pay = operator_pay((int)$ir['level']);
     $rules = '';
     foreach (MCC_OP_RULES as [$what, $why]) {
         $rules .= "<li><b>{$what}</b>, {$why}</li>";
@@ -138,7 +138,7 @@ function operator_sheet_html(array $c, array $ir, ?array $check, int $now): stri
     $head = "<header><b>Half hour from {$s['hour']}</b><span>{$s['when']}</span><span>Wanted: <b>" . number_format($s['ask']) . ' MW</b></span></header>';
     $foot = $done
         ? "<p class='op-verdict'><b>" . ((int)$check['ok'] === 1 ? 'You had it.' : 'It was ' . ($s['answer'] === MCC_OP_SOUND ? 'a good sheet.' : lcfirst(MCC_OP_ROWS[$s['answer']][0]) . '.')) . '</b> ' . e($s['why']) . '</p>'
-        : "<div class='op-hand'><button" . ($poor ? ' disabled' : '') . ">Hand it in</button><p>{$cost} energy. {$pay} if you are right. " . ($poor ? '<b>You are too tired to read it.</b>' : 'You get one go at it.') . '</p></div>';
+        : "<div class='op-hand'><button" . ($poor ? ' disabled' : '') . ">Hand it in</button><p>{$cost} energy. " . ($pay > 0 ? money_formatter($pay) . ' if you are right. ' : 'Paid from level ' . MCC_OP_PAID_FROM . '. ') . ($poor ? '<b>You are too tired to read it.</b>' : 'You get one go at it.') . '</p></div>';
     return "<section class='op-sheet' id='sheet'><div class='op-lead'><h4>Tonight's sheet</h4><p>" . ($done ? 'Read, and signed for. Tomorrow there is another.' : 'Every day Margin hands you its sums for one half hour, and most days one line of them is wrong. It says that this is so you will look. Find the line, or say that there is none.') . "</p><details" . ($c['chapter'] === 1 && !$done ? ' open' : '') . "><summary>What is always true of a good one</summary><ol>{$rules}</ol></details></div>"
         . ($done ? "<div class='op-paper'>{$head}<div class='op-rows'>{$rows}</div>{$foot}</div>" : play_form('operator.php', 'operator_read', "{$head}<fieldset class='op-rows'><legend>Which line is wrong?</legend>{$rows}</fieldset>{$foot}", ['do' => 'read', 'season' => $c['id'], 'day' => $day], 'op-paper')) . '</section>';
 }

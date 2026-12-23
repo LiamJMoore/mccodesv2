@@ -25,9 +25,15 @@ const MCC_COLLECT = [
         'took' => ['He blessed it, got in, and was gone before the amen.', 'He paid in small notes, all facing the same way. They smelled faintly of candle.', 'He asked whether it had a past. You said it did. He said so did Saint Paul.', 'He would like you to know the collection plate had nothing to do with it. You had not asked.', 'He left the car park sideways, with one hand up in peace.']],
 ];
 
+/** They deal with people they have heard of, and so does Norris at the showroom: from this level. */
+const MCC_COLLECT_LEVEL = 12;
+
 /** What the three are after this week, for this player: [who => ['model', 'paint', 'trim', 'engine', 'cond', 'pays' => money, 'asks' => line], ...]. Always something that is seen at the kerb at their level. */
 function motors_briefs(int $userid, int $level, ?string $week = null): array
 {
+    if ($level < MCC_COLLECT_LEVEL) {
+        return [];
+    }
     $week ??= turf_week();
     $top = motors_class_for($level);
     $out = [];
@@ -91,7 +97,10 @@ function motors_place_with(int $userid, int $id, string $who, int $quoted): arra
         if (is_string($car)) {
             return $car;
         }
-        $brief = motors_briefs($userid, (int)$u['level'])[$who];
+        $brief = motors_briefs($userid, (int)$u['level'])[$who] ?? null;
+        if ($brief === null) {
+            return MCC_COLLECT[$who]['name'] . ' has not heard of you. Come back at level ' . MCC_COLLECT_LEVEL . '.';
+        }
         $lacks = motors_brief_lacks($who, $brief, $car);
         if ($lacks === null) {
             return MCC_COLLECT[$who]['name'] . ' is after the ' . MCC_MOTORS_MODELS[$brief['model']][0] . ', and that is not one.';

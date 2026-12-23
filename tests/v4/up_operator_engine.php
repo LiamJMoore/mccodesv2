@@ -98,7 +98,7 @@ $read = function (int $uid, int $at, bool $right = true) use ($id): array {
 $ok(operator_vote(2, $id, 1, 'a') !== null && operator_list(2, $id, 1, 'hill', 'ward') !== null && (int)$db->value('SELECT COUNT(*) FROM `v4_operator_votes`') === 0, 'nobody has a voice before they have read a sheet');
 $r = $read(2, $t);
 $u = $db->row('SELECT `money`, `energy` FROM `users` WHERE `userid` = 2');
-$ok($r['error'] === '' && $r['ok'] && $r['money'] === days_share(MCC_OP_PAY, 10) && (int)$u['money'] === 1000 + $r['money'] && (int)$u['energy'] === 96, 'a sheet read rightly pays what it says and costs what it says', [$r, $u]);
+$ok($r['error'] === '' && $r['ok'] && $r['money'] === days_share(MCC_OP_PAY, 12) && (int)$u['money'] === 1000 + $r['money'] && (int)$u['energy'] === 96, 'a sheet read rightly pays what it says and costs what it says', [$r, $u]);
 $r = $read(3, $t, false);
 $ok($r['error'] === '' && !$r['ok'] && $r['money'] === 0 && (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = 3') === 1000, 'wrongly, it pays nothing and takes nothing but the energy');
 $ok($read(2, $t)['error'] !== '' && operator_read(4, $id, living_day($t) - 1, 'wind', $t)['error'] !== '' && operator_read(4, $id, living_day($t) + 1, 'wind', $t)['error'] !== '' && operator_read(4, $id, living_day($t), 'moon', $t)['error'] !== '' && operator_read(4, $id + 1, living_day($t), 'wind', $t)['error'] !== '', 'not twice, not yesterday\'s, not tomorrow\'s, not a row that is not there, not another commission\'s');

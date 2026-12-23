@@ -21,8 +21,9 @@ foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/He
 const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [2200, 4500, 7500], 'Rackets' => [900, 7700, 36000], 'Card rooms' => [1500, 6000, 15000], 'Horses' => [230, 3500, 22000], 'Pets, well read' => [240, 240, 240]];
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 695, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
-/** And what is written as a share of an ordinary day: percent. */
-const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Big scores' => 7, 'Nights over a precinct' => 2.4, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 4.1, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8];
+/** And what is written as a share of an ordinary day: percent. Plant on the Grid is not here, as the Investment Bank is not: the same money brings much the same in either (tools/dev/grid_sim.php). */
+const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Big scores' => 7, 'Nights over a precinct' => 2.4, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 4.1, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8,
+    'Machine halls' => 5, 'Grid control' => 4.3, 'Margin\'s sheet' => 1.5, 'The railway\'s copper' => 1.5, 'Cars, to those who ask' => 0.7];
 /** The day on which tools/dev/economy.php has a steady player reach each level. What shares bring depends on what has been put by, so on time. */
 const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 154, 50 => 218, 75 => 389, 100 => 577];
 
@@ -32,7 +33,7 @@ const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 15
  */
 const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
 /** The first level at which there is any of it. */
-const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4, 'The night roads' => 5, 'The long con' => 12];
+const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4, 'The night roads' => 5, 'The long con' => 12, 'Machine halls' => 12, 'Grid control' => 12, 'Margin\'s sheet' => 12, 'The railway\'s copper' => 12, 'Cars, to those who ask' => 12];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {

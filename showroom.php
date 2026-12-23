@@ -353,6 +353,7 @@ if ($v === 'floor') {
     echo "<section class='sr-back'><span class='sr-face' aria-hidden='true'>" . person_svg(MCC_SHOWROOM_FACES['norris']) . '</span><div><h4>Norris</h4><p>' . e(MCC_SHOWROOM_NORRIS[showroom_day($now) % count(MCC_SHOWROOM_NORRIS)]) . '</p></div></section>';
     $slate = showroom_slate($userid, $top, $me['slate']);
     echo "<section class='sr-slate'><h4>What he is after this week</h4><p>Taken off the street, by you, and no questions. " . (MCC_SHOWROOM_SLATE - 100) . '% more than the fence would give for the same car, once for each.</p><ul>';
+    echo $level < MCC_COLLECT_LEVEL ? '<p>He sells to people like you. He buys from people he knows, which is from level ' . MCC_COLLECT_LEVEL . '.</p>' : '';
     foreach ($slate as $k => $had) {
         echo '<li' . ($had ? " class='had'" : '') . '>' . motors_car_svg(['model' => $k, 'paint' => 'dove', 'cond' => 90], 'sr-car old') . '<b>' . $the($k) . '</b>';
         $got = array_filter($mine, fn (array $c): bool => $c['model'] === $k && (int)$c['duel'] === 0 && !isset($c['source']));

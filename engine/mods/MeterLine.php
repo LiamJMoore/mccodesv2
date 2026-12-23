@@ -15,7 +15,7 @@ declare(strict_types=1);
  *
  * The grid is told, where there is one: grid_deed(..., 'stolen' or 'restored', 1).
  */
-const MCC_CABLE_LEVEL = 8;
+const MCC_CABLE_LEVEL = 12;
 const MCC_CABLE_REST = 3 * 86400;
 const MCC_CABLE_SLOT = 5 * 86400;           // the lads go by themselves this often
 const MCC_CABLE_DARK = 86400;               // seconds a street is out

@@ -512,6 +512,7 @@ if ($view === 'classics') {
     echo '<p class="lede">Everything built before cars had opinions is a classic now, and there are three people left who want them properly. They pay well over the fence for the right one in the right state. They also talk to each other, so you sell to <b>one of them a week</b>.</p>'
         . "<dl class='facts'><div><dt>new list in</dt><dd>" . motors_ago(turf_week_left($now)) . '</dd></div><div><dt>homes found</dt><dd>' . $homes . '</dd></div></dl>'
         . ($placed !== null ? "<p class='note'>This week's went to " . e(MCC_COLLECT[$placed['who']]['name'] ?? 'somebody') . ': a ' . e(MCC_MOTORS_MODELS[$placed['model']][0] ?? 'car') . ', for ' . money_formatter((int)$placed['paid']) . '. The others have heard.</p>' : '') . "<ol class='hunt'>";
+    echo (int)$me['level'] < MCC_COLLECT_LEVEL ? "<p class='note'>They have not heard of you yet. They will have by level " . MCC_COLLECT_LEVEL . '.</p>' : '';
     foreach (motors_briefs($userid, (int)$me['level'], turf_week($now)) as $who => $b) {
         $c = MCC_COLLECT[$who];
         [$name, , , $book] = MCC_MOTORS_MODELS[$b['model']];

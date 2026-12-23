@@ -83,19 +83,6 @@ const MCC_SHOWROOM_NODS = 5;               // nods a player has each Sunday
 const MCC_SHOWROOM_RUDE = ['shpx', 'shx', 'phag', 'xhag', 'jnax', 'fuvg', 'gjng', 'ovgpu', 'juber', 'avtt', 'snttbg', 'cnxv', 'ergneq', 'fcnfgvp', 'genaal', 'anmv', 'uvgyre', 'encvfg', 'cnrqb', 'cravf', 'intvan', 'cbea', 'phzfubg', 'xxx', 'jbt', 'lvq', 'puvax', 'ornare', 'gvgf', 'fyhg', 'chffl', 'qvyqb', 'wvmm'];
 const MCC_SHOWROOM_RUDE_WHOLE = ['encr', 'nany', 'fcvp', 'qlxr', 'snt', 'sntf', 'snaal', 'gvg', 'nff', 'nefr', 'phz', 'frk', 'qvpx', 'pbpx', 'cevpx', 'tbbx', 'wnc', 'xvxr', 'fynt', 'cvff', 'pbba', 'qntb', 'ff', 'vfvf', 'urvy', 'nqzva', 'fgnss', 'zbq', 'bjare', 'cbbs', 'ubzb', 'gneq', 'fcnm', 'ulzvr', 'tvzc', 'abapr', 'crqb', 'obyybk', 'gbffre', 'zvatr'];
 
-if (!function_exists('motors_new')) {                      // goes when wheels is joined: engine/mods/Motors.php has the real one
-    /** Put a new car in a bay: cond 100, not hot. The number of the car, or why not. For use inside motors_do(). */
-    function motors_new(int $userid, string $model, string $paint, string $trim): int|string
-    {
-        global $db;
-        $bays = (int)$db->value('SELECT `bays` FROM `v4_motor_garage` WHERE `userid` = ? FOR UPDATE', [$userid], MCC_MOTORS_BAYS) + patron_extra($userid, 'bay');
-        if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= $bays) {
-            return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
-        }
-        return $db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $paint, 'trim' => $trim, 'cond' => 100, 'ceiling' => 100, 'hot_until' => 0, 'taken' => time()]);
-    }
-}
-
 // ---------------------------------------------------------------- the cars and what they cost
 
 /** Any car by its model, old or new: ['name', 'class', 'body', 'price']. */
@@ -933,6 +920,9 @@ function showroom_slate_sell(int $userid, int $id, int $quoted, ?int $now = null
     global $db;
     $now ??= time();
     return motors_do($userid, function (array $g, array $u) use ($db, $userid, $id, $quoted, $now): array|string {
+        if ((int)$u['level'] < MCC_COLLECT_LEVEL) {
+            return 'Norris does not know you well enough yet. Come back at level ' . MCC_COLLECT_LEVEL . '.';
+        }
         $me = showroom_person($userid);
         $slate = showroom_slate($userid, motors_class_for((int)$u['level']), $me['slate'], turf_week($now));
         $car = motors_car($userid, $id);

@@ -47,6 +47,7 @@ const MCC_OP_MOST = [1 => 5, 6, 7, 6, 5, 6];              // ...and at most: 22 
 const MCC_OP_REST = 9;                     // days of quiet between one commission and the next
 const MCC_OP_LEFT = 21;                    // days that an ending is felt
 const MCC_OP_ENERGY = 4;                   // percent of a full bar, to read a sheet
+const MCC_OP_PAID_FROM = 12;               // the level: before that the city thanks you, and it counts for the story all the same
 const MCC_OP_PAY = 1.5;                    // percent of a day's work, for reading it rightly
 const MCC_OP_GOLD = 3;                     // at the end, for MCC_OP_THERE sheets or more
 const MCC_OP_THERE = 5;
@@ -561,6 +562,12 @@ function operator_manner(string $card): string
     return (string)(array_key_first($n) ?? '');
 }
 
+/** What a sheet read rightly brings at this level. */
+function operator_pay(int $level): int
+{
+    return $level < MCC_OP_PAID_FROM ? 0 : days_share(MCC_OP_PAY, $level);
+}
+
 /** What a sheet costs a player to read, in energy. */
 function operator_cost(int $maxenergy): int
 {
@@ -597,7 +604,7 @@ function operator_read(int $userid, int $season, int $day, string $pick, ?int $n
         }
         $s = operator_sheet($c['id'], $userid, $day);
         $ok = $pick === $s['answer'];
-        $money = $ok ? days_share(MCC_OP_PAY, (int)$u['level']) : 0;
+        $money = $ok ? operator_pay((int)$u['level']) : 0;
         if ($money > 0) {
             wallet_give($userid, 'money', $money);
         }

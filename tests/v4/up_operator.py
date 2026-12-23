@@ -76,7 +76,7 @@ def clean():
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'engine_operator_due'")
     sql("DELETE FROM v4_residents")
     sql("DELETE FROM events")
-    sql("UPDATE users SET level = 10, money = 1000, crystals = 0, energy = 100, maxenergy = 100, hospital = 0, jail = 0 WHERE userid IN (2, 3, 4)")
+    sql("UPDATE users SET level = 12, money = 1000, crystals = 0, energy = 100, maxenergy = 100, hospital = 0, jail = 0 WHERE userid IN (2, 3, 4)")
 
 
 def upgrade(srv):

@@ -384,6 +384,7 @@ function deluser(): void
                 }
                 tables_call_forget($id);
                 notebook_forget($id);
+                mate_gone($id);
                 door_forget($id);
                 return true;
             });
