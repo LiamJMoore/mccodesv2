@@ -44,9 +44,11 @@ function accounts_mark(int $userid): void
     $now = time();
     $db->run('INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `last_at` = VALUES(`last_at`)',
         [accounts_device($number), $userid, $now, $now]);
+    $asked = $db->num_queries;
     accounts_forget($now);
     proof_forget($now);
     deals_forget($now);
+    $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $db->num_queries - $asked;          // tidying up after everybody, not this player's page
 }
 
 /** The fingerprint of a device's number, or '' when it is not one. */

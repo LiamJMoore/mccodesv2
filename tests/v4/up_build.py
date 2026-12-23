@@ -225,7 +225,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     s.form("/gym.php", {"stat": "Strength", "amnt": "5"})
     s.form("/gym.php", {"stat": "Labour", "amnt": "3"})
     s.form("/gym.php", {"stat": "Labour", "amnt": "500"})
-    row = sql("SELECT sessions, ROUND(gain - (strength - 10) - (labour - 10), 6), COUNT(*) FROM v4_gym_weeks WHERE userid = 2")[0]
+    row = sql("SELECT sessions, ROUND(gain - (strength - 10) - (labour - 10), 6), (SELECT COUNT(*) FROM v4_gym_weeks WHERE userid = 2) FROM v4_gym_weeks WHERE userid = 2")[0]
     check(row[0] == "8" and abs(float(row[1])) < 0.001 and row[2] == "1", "one row for the week, with what was really put on", row)
     out = at_once(srv, ME, 5, "/gym.php", "gym.php", "Weights", {"stat": "Guard", "amnt": "2"})
     page = s.get("/gym.php")[2]

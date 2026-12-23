@@ -286,7 +286,8 @@ foreach (['met', 'law'] as $stage) {
     $id = prowl_start(2, $d, 0, []);
     $set_scene(['stage' => $stage, 'way' => 'back', 'room' => $exit, 'why' => 'sent', 'by' => 0, 'bag' => [[$first, 0, 'tiara', 2]]]);
     prowl_press(2, $id, 0, 'drop', '');
-    check($left === ['seen', 1, heat_facts(2)['points'], 0], "to shut the page on them is no better than to drop the bag and run: {$stage}", [$left, heat_facts(2)['points']]);
+    $gap = abs($left[2] - heat_facts(2)['points']);              // heat cools by the second, and a second may pass between the two
+    check([$left[0], $left[1], $left[3]] === ['seen', 1, 0] && $gap < 0.05, "to shut the page on them is no better than to drop the bag and run: {$stage}", [$left, heat_facts(2)['points']]);
 }
 
 // ---- the hour on the button is the hour that is meant, and nobody is robbed before they have moved in

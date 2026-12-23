@@ -1,6 +1,8 @@
 @charset "ISO-8859-1";
 /* Harrow Cross design tokens. Every colour, radius and font the game uses is named here once;
    css/game.css builds the components from them. Change the look by changing these. */
+/* how every small icon is drawn (ui_icon in engine/Ui.php); any other rule wins over this one */
+:where(.ic){fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :root{
   --bg:#09090A;            /* the page */
   --bg2:#141416;           /* raised surfaces: menus, option lists */

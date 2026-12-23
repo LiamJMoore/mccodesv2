@@ -123,7 +123,7 @@
         var q = typed.replace(/^(?:find\s+player|player|find|@)\s*/, '');
         if (q.length < 2 || q === more.q || /^#?\d+$/.test(q)) { return; }
         timer = setTimeout(function () {
-            fetch('goto.php?q=' + encodeURIComponent(q), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            fetch('goto.php?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
                 if (!d || !dialog.open) { return; }
                 more = { q: q, list: (d.guide || []).map(function (g) { return { href: 'helptutorial.php?t=' + g.key, name: g.name, where: g.say, how: true }; }).concat(d.players.map(function (p) { return { href: 'viewuser.php?u=' + p.id, name: p.name, where: 'Player, level ' + p.level }; })
                     .concat(d.items.map(function (i) { return { href: 'iteminfo.php?ID=' + i.id, name: i.name, where: i.have ? 'Item, you have ' + i.have : 'Item' }; }))) };
@@ -269,7 +269,7 @@
         var a = e.target.closest('[data-guide]'), place = MCC.place;
         if (!a || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
         e.preventDefault();
-        fetch(a.href + '&pop=1', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) { throw r; } return r.text(); }).then(function (t) {
+        fetch(a.href + '&pop=1').then(function (r) { if (!r.ok) { throw r; } return r.text(); }).then(function (t) {
             if (place !== MCC.place) { return; }
             if (!how) {
                 how = document.body.appendChild(el('dialog', 'goto'));

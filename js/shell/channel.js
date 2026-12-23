@@ -28,7 +28,7 @@
         if (!leading || over) { return; }
         if (asking) { asking.abort(); }
         var mine = asking = new AbortController(), next = 12, follows = document.querySelector('[data-live-key]');      // a page that follows one part of the game
-        fetch('live.php?s=' + sig + (document.querySelector('ol[data-wire]') ? '&w=' + wire : '') + (follows ? '&k=' + follows.getAttribute('data-live-key') + '&r=' + rev : '') + (document.hidden || idle() ? '' : '&hold=1'), { credentials: 'same-origin', signal: mine.signal, headers: { 'Accept': 'application/json' } })
+        fetch('live.php?s=' + sig + (document.querySelector('ol[data-wire]') ? '&w=' + wire : '') + (follows ? '&k=' + follows.getAttribute('data-live-key') + '&r=' + rev : '') + (document.hidden || idle() ? '' : '&hold=1'), { signal: mine.signal, headers: { 'Accept': 'application/json' } })
             .then(function (r) {
                 if (r.status === 401 || r.status === 403) { over = true; }
                 return r.ok ? r.json() : Promise.reject(new Error('no answer'));

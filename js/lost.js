@@ -32,7 +32,7 @@
     /** The page as it is now, with the card of what happened on top. Where that cannot be had, the card's words will do. */
     function show(press, card) {
         var here = press.place === MCC.place && !press.old, doc = card ? new DOMParser().parseFromString(card, 'text/html') : null, said = doc && doc.querySelector('h4');
-        fetch(here ? press.page : location.href, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) { throw new Error(); } return r.arrayBuffer(); }).then(function (b) {
+        fetch(here ? press.page : location.href).then(function (r) { if (!r.ok) { throw new Error(); } return r.arrayBuffer(); }).then(function (b) {
             var page = new DOMParser().parseFromString(new TextDecoder('windows-1252').decode(b), 'text/html'), top = page.querySelector('.page center') || page.querySelector('.page');
             if (!top) { throw new Error(); }
             if (doc) { top.prepend(page.importNode(doc.querySelector('.outcome'), true)); }
@@ -60,7 +60,7 @@
     function ask(press, turn) {
         clearTimeout(timer); held = [press, turn];
         var stop = window.AbortController ? new AbortController() : null, late = setTimeout(function () { if (stop) { stop.abort(); } }, 20000);
-        fetch('sent.php', { method: 'POST', credentials: 'same-origin', signal: stop ? stop.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'n=' + press.n }).then(function (r) {
+        fetch('sent.php', { method: 'POST', signal: stop ? stop.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'n=' + press.n }).then(function (r) {
             if (r.status === 401) { settle(press); say('You are signed out', 'Sign in again to see whether it was done.', [['Sign in', function () { location.href = 'login.php'; }]]); return null; }
             if (!r.ok) { throw new Error(); }
             return r.json();

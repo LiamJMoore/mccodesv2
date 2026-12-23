@@ -53,7 +53,7 @@
     }
 
     function read(url, early, signal) {
-        return fetch(url, { credentials: 'same-origin', signal: signal, headers: early ? { 'X-MCC-Ahead': '1' } : {} }).then(function (r) {
+        return fetch(url, { signal: signal, headers: early ? { 'X-MCC-Ahead': '1' } : {} }).then(function (r) {
             if (r.status === 204 || !/text\/html/.test(r.headers.get('Content-Type') || '')) { throw new Error('not a page'); }
             var at = Date.now();
             return r.arrayBuffer().then(function (b) {
