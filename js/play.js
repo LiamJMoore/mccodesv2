@@ -1,6 +1,7 @@
 /* LMCodes: forms marked data-play act without leaving the page.
    The form is sent in the background; the server answers with the page as usual; its content and the player card are
-   put in place and the outcome is played. If anything goes wrong the form is simply sent the ordinary way. */
+   put in place and the outcome is played. Every press has a number the server deals with once (engine/mods/Press.php). When
+   no answer comes, js/lost.js finds out what became of it: it is never sent again without being asked. */
 (function () {
     'use strict';
     // calm: the device asks for less motion, or the player does (app.php). Asked each time: it can change while the page is open
@@ -169,27 +170,54 @@
         var form = e.target;
         if (e.defaultPrevented || !form.matches || !form.matches('form[data-play]') || !window.fetch) { return; }
         e.preventDefault();
-        if (busy) { return; }
+        if (busy) { lost(null); return; }
+        post(form, form.getAttribute('action') || location.href, body(form, e.submitter));
+    });
+
+    function post(form, url, data) {
         busy = true;
-        var at = MCC.place, button = e.submitter, url = form.getAttribute('action') || location.href, sent = false;
+        var at = MCC.place, n = '', whole = false, stop = window.AbortController ? new AbortController() : null;
+        while (n.length < 24) { n += Math.random().toString(36).slice(2); }
+        n = n.slice(0, 24);
+        keep(n);
         form.classList.add('sending');
-        fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1' }, body: body(form, button) })
+        var late = setTimeout(function () { if (stop) { stop.abort(); } }, 25000);
+        fetch(url, { method: 'POST', credentials: 'same-origin', signal: stop ? stop.signal : undefined, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MCC-Play': '1', 'X-MCC-Press': n }, body: data })
             .then(function (r) {
-                sent = true;
+                if (r.status >= 500) { throw new Error('broke'); }
                 if (r.redirected && !/text\/html/.test(r.headers.get('Content-Type') || '')) { throw new Error('moved'); }
                 return r.arrayBuffer().then(function (b) { return { html: new TextDecoder('windows-1252').decode(b), url: r.url }; });
             })
             .then(function (r) {
+                whole = true; settled();
                 if (at !== MCC.place) { away(r.html); return; }
                 if (!swap(r.html, r.url)) { throw new Error('no page'); }
             })
             .catch(function () {
-                if (at !== MCC.place) { return; }
-                // It may already have happened, so never send it twice: show the page afresh instead.
-                if (sent) { location.reload(); } else { form.classList.remove('sending'); note('No connection. Nothing was sent.'); }
+                form.classList.remove('sending');
+                // answered, but not with a page of the game: show things afresh. Not answered: find out, and until then nothing else is pressed
+                if (whole) { if (at === MCC.place) { location.reload(); } } else { lost({ n: n, place: at, page: location.href, again: function () { post(form, url, data); } }); }
             })
-            .finally(function () { busy = false; form.classList.remove('sending'); });
-    });
+            .finally(function () { clearTimeout(late); form.classList.remove('sending'); });
+    }
+
+    // ---- the press nobody has answered yet, remembered by this tab in case the page is loaded again
+    function who() { var a = document.querySelector('.player .avatar'); return a ? a.getAttribute('href') : ''; }
+    function keep(n) { try { if (n) { sessionStorage.setItem('mcc-press', JSON.stringify([who(), n, Date.now()])); } else { sessionStorage.removeItem('mcc-press'); } } catch (e) { /* private window */ } }
+    function settled() { busy = false; keep(''); }
+    function lost(press) {
+        if (MCC.lost) { MCC.lost(press); return; }
+        var f = (document.body.getAttribute('data-lost') || '').split(' '), s = document.createElement('script'), l = document.createElement('link');
+        if (!press) { return; }
+        l.rel = 'stylesheet'; l.href = f[1]; l.setAttribute('data-pack', ''); s.src = f[0];
+        s.onload = function () { MCC.lost(press); };
+        s.onerror = function () { s.remove(); l.remove(); note('No signal. Nobody knows yet whether that counted: wait.'); setTimeout(function () { lost(press); }, 3000); };
+        document.head.append(l, s);
+    }
+    try {
+        var left = JSON.parse(sessionStorage.getItem('mcc-press') || 'null');
+        if (left && left[0] === who() && Date.now() - left[2] < 15e5) { busy = true; setTimeout(function () { lost({ n: left[1], old: true }); }); } else { keep(''); }
+    } catch (e) { /* private window */ }
 
     /** The answer came after the player had gone to another page: say what happened, and leave that page alone. */
     function away(html) {
@@ -226,6 +254,6 @@
     }, 1000);
 
     // `place` goes up each time js/shell/go.js puts another page in place of this one: an answer meant for the old page is then dropped
-    window.MCC = { play: play, tap: tap, taps: taps, canTap: canTap, count: countTo, refresh: refresh, note: note, swap: swap, enc: enc, place: 0, figures: figures, busy: function () { return busy; }, get calm() { return still.matches; } };
+    window.MCC = { play: play, tap: tap, taps: taps, canTap: canTap, count: countTo, refresh: refresh, note: note, swap: swap, settled: settled, enc: enc, place: 0, figures: figures, busy: function () { return busy; }, get calm() { return still.matches; } };
     document.addEventListener('mcc:swap', function (e) { if (e.detail.nav) { levelled(); } });
 })();

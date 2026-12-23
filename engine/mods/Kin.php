@@ -465,7 +465,7 @@ function kin_home(array $ir): string
     $put = explode(',', (string)$r['put']);
     if ($r['back_at'] !== null && (int)$r['closed'] === 0 && (int)$r['back_at'] > time() - MCC_KIN_BACK_SHOWN && !in_array('away-off', $put, true)) {
         return "<section class='kin-card'>" . ui_icon('home', 30) . '<div><h4>Good to see you</h4><p>You were away ' . kin_span((int)$r['back_at'] - (int)$r['left_at'])
-            . ". Everything is where you left it.</p><p class='kin-do'><a class='btn ghost' href='back.php'>What changed</a>" . '</p></div>' . prompt_close('back', 'Close') . '</section>';
+            . ". What needs you, what it cost you and what is still yours are all on one page.</p><p class='kin-do'><a class='btn ghost' href='back.php'>How you stand</a>" . '</p></div>' . prompt_close('back', 'Close') . '</section>';
     }
     if (kin_is_new($ir) && in_array('welcome', $put, true) && !in_array('welcome-off', $put, true) && ((int)$ir['gang'] === 0 || !(int)$r['mentor'])) {
         return "<section class='kin-card'>" . ui_icon('users', 30) . '<div><h4>It is easier with company</h4><p>' . ((int)$ir['gang'] === 0 ? 'A few gangs have room' : 'You have a gang') . ((int)$r['mentor'] ? '.' : ', and there are old hands who said they would answer questions.')

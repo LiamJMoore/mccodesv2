@@ -73,8 +73,8 @@ function home_suggestions(array $ir): array
         $add($firm['weight'], 'business.php?f=' . $firm['firm'], 'briefcase', $firm['title'], $firm['text'], $firm['do'], 'look in', $firm['weight'] >= 80);
     }
     $loan = $has['loan'] ? loan_of($id) : null;
-    if ($loan !== null && ($loan['overdue'] || $loan['due'] - time() < 2 * 86400)) {
-        $add(92, 'loanshark.php', 'bank', $loan['overdue'] ? 'Your loan is overdue' : 'Your loan is due soon', 'You owe ' . money_formatter($loan['owed']) . '. His men collect what they can find.', 'Pay him', 'pay up', true);
+    if ($loan !== null && $loan['share'] === 0 && ($loan['overdue'] || $loan['due'] - time() < 2 * 86400)) {
+        $add(92, 'loanshark.php', 'bank', $loan['overdue'] ? 'Your loan is overdue' : 'Your loan is due soon', 'You owe ' . money_formatter($loan['owed']) . '. His men collect what they can find. If you cannot pay, he can be talked to.', 'Go and see him', 'pay up', true);
     }
     $inv = $has['investment'] ? invest_of($id) : null;
     if ($inv !== null && $inv['ready']) {

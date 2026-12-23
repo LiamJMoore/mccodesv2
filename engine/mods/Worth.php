@@ -101,7 +101,7 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'club', CAST(`till` AS SIGNED), `name` FROM `v4_clubs` WHERE `userid` = ?
         UNION ALL SELECT 'bids', SUM(`bid`), '' FROM `v3_auctions` WHERE `status` = 'open' AND `bidder` = ?
         UNION ALL SELECT 'joint', `j`.`balance`, '' FROM `v3_spouses` AS `m` INNER JOIN `v3_joint` AS `j` ON `j`.`a` = LEAST(`m`.`userid`, `m`.`spouse`) AND `j`.`b` = GREATEST(`m`.`userid`, `m`.`spouse`) WHERE `m`.`userid` = ?
-        UNION ALL SELECT 'loan', `principal`, CONCAT(`repaid`, '|', `taken`) FROM `v3_loans` WHERE `userid` = ?
+        UNION ALL SELECT 'loan', `principal`, CONCAT_WS('|', `repaid`, `taken`, `extra`, `off`, `stops`) FROM `v3_loans` WHERE `userid` = ?
         UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'",
         [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 14, $id)]);
     foreach ($rows as $r) {
@@ -137,7 +137,7 @@ function worth_of(array $u, ?int $now = null): array
                 $n = -mortgage_sums(['owed' => $n, 'borrowed' => (int)$t[0], 'since' => (int)$t[1], 'due' => (int)$t[2]], $now)['all'];
                 break;
             case 'loan':
-                $n = -loan_sums(['principal' => $n, 'repaid' => (int)$t[0], 'taken' => (int)$t[1]], $id, $now)['owed'];
+                $n = -loan_sums(['principal' => $n, 'repaid' => (int)$t[0], 'taken' => (int)$t[1], 'extra' => (int)$t[2], 'off' => (int)$t[3], 'stops' => (int)$t[4]], $id, $now)['owed'];
                 break;
             case 'debt':
                 $n = -max(0, $n);

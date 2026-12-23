@@ -42,7 +42,7 @@ $when = match (true)
     default => 'You have been away ' . kin_span($away) . '.',
 };
 echo "<h3>Back again, " . e($ir['username']) . "</h3>
-<p class='lede'>{$when}" . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ($away < 86400 ? ' It has been quiet since.' : ' Everything is where you left it.')) . "</p>
+<p class='lede'>{$when}" . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ($away < 86400 ? ' It has been quiet since.' : ($away >= MCC_KIN_AWAY ? " <a href='back.php'>How you stand</a>." : ''))) . "</p>
 {$held}";
 // the one thing most worth doing, as the home page sees it; the rest of the list is there
 $todo = home_suggestions($ir);

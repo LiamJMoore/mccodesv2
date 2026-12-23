@@ -109,7 +109,7 @@ EOF;
 <a class="brand" href="index.php"><span class="brand-mark">{$mark}</span><span class="brand-name">{$set['game_name']}</span></a>
 <section class="player">
   <div class="player-top">
-    <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
+    <a class="avatar" href="viewuser.php?u={$ir['userid']}" aria-label="Your profile">{$face}</a>
     <div class="who"><b>$gn{$u}</b> $d<small><span class="who-id">ID #{$ir['userid']} &middot; </span>Level <span data-live="level">{$ir['level']}</span></small></div>
     {$bell}
   </div>
@@ -119,11 +119,11 @@ EOF;
     {$heat}
   </div>
   <div class="meters">
-    <div class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></div>
-    <div class="meter m-will" data-live-bar="will"><span>Will</span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></div>
-    <div class="meter m-brave" data-live-bar="brave"><span>Brave</span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></div>
-    <div class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></div>
-    <div class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></div>
+    <a href="bars.php?b=energy" class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></a>
+    <a href="bars.php?b=will" class="meter m-will" data-live-bar="will"><span>Will</span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></a>
+    <a href="bars.php?b=brave" class="meter m-brave" data-live-bar="brave"><span>Brave</span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></a>
+    <a href="bars.php?b=exp" class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></a>
+    <a href="bars.php?b=hp" class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></a>
   </div>
 </section>
 <input type="checkbox" id="navt" class="nav-toggle" autocomplete="off" hidden />
@@ -165,7 +165,7 @@ OUT;
         }
         echo guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo patron_notice();
-        echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash();
+        echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash() . press_card();
     }
 
     /**
