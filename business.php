@@ -23,6 +23,20 @@ if ($fresh && $do === 'open') {
 $mine = firm_mine($userid);
 $want = in_int('f', 0, $_POST) ?: in_int('f', 0, $_GET);
 $f = array_values(array_filter($mine, fn (array $x): bool => $x['id'] === $want))[0] ?? null;
+if ($f === null && $want > 0 && ($post = firm_post_of($userid)) !== null && (int)$post['firm'] === $want) {          // somebody who works there: the same place, from where they stand
+    firm_settle($want, 31);
+    if ($fresh && $do === 'say') {
+        $r = firm_have_say($userid, $want, in_int('n', 0, $_POST), in_str('k', 12, '', $_POST), max(0, in_int('x', 0, $_POST)));
+        $say = is_string($r) ? play_outcome('info', 'No', e($r)) : play_outcome('info', 'It is said', e(ucfirst($ir['username'] . ' ' . $r['said'])));
+    }
+    $post = firm_post_of($userid);
+    $place = firm_get($want);
+    if ($post !== null && $place !== null) {
+        echo firm_staff_page($place, ['userid' => $userid, 'username' => $ir['username'], 'post' => $post['post'], 'wage' => (int)$post['wage']], $say);
+        $h->endpage();
+        exit;
+    }
+}
 if ($f === null && !isset($_GET['new'])) {
     $f = $mine[0] ?? null;
 }
@@ -116,7 +130,7 @@ echo $say . ($tab === 'floor' ? "<div class='co-scene'>" . firm_scene($f, $c['da
 if ($f['was'] !== null && $owner && $tab === 'floor' && $f['ver'] < 12) {
     echo "<p class='note'>" . ui_icon('briefcase') . '<span>Your old business is a company now. Everything you paid for it is here, as size or as money in the till, and it can do a great deal more than fill up.</span></p>';
 }
-$marks = ['floor' => $f['st']['event'] ?? null ? 1 : 0, 'crew' => $n['asks'], 'trade' => $owner ? $n['deals'] : 0, 'office' => $owner ? $n['offers'] : 0];
+$marks = ['floor' => ($f['st']['event'] ?? null) || (!empty($f['st']['thread']) && empty($f['st']['thread']['done'])) ? 1 : 0, 'crew' => $n['asks'], 'trade' => $owner ? $n['deals'] : 0, 'office' => $owner ? $n['offers'] : 0];
 echo "<nav class='tabs' aria-label='Company'>";
 foreach ($tabs as $key => $name) {
     echo "<a href='business.php?f={$id}&amp;t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}" . (!empty($marks[$key]) ? " <b class='mark'>{$marks[$key]}</b>" : '') . '</a>';
