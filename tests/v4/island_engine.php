@@ -134,6 +134,7 @@ check(trade_buy(3, 'oysters', 4, null, '', $l['at'] + 9) !== null && trade_buy(3
 // customs
 check(customs_chance(0, 'rail', false) === 0 && customs_chance(10, 'rail', false) === 12 && customs_chance(40, 'rail', false) === 33 && customs_chance(40, 'car', true) === 20 && customs_chance(40, 'rail', true) === 33 && customs_chance(40, 'seat', false) > 33 && customs_chance(500, 'rail', false) === 60 && customs_chance(40, 'rail', false, 8) === 25,
     'more contraband is more risk; a compartment, a private way in and guards make it less');
+$db->run("INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`) VALUES (2, 'travel_10', 1), (2, 'travel_250', 1)");      // the medals for travelling pay too
 $found = 0;
 $right = true;
 for ($i = 0; $i < 400; $i++) {
