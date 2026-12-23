@@ -77,7 +77,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     q.login("player2", "playerpass2")
     page = q.get(PAGE + "?do=give", {"do": "give", "sum": 777, "quiet": 1, "verf": key(q.get(PAGE)[2])})[2]
     check("Nobody will hear of it" in page and num("SELECT money FROM users WHERE userid = 3") == 99223, "a gift without a name")
-    wall = s.get(PAGE)[2].split("The wall</h4>")[1]
+    wall = re.sub(r"[0-9A-Za-z+/=_-]{16,}", "", s.get(PAGE)[2].split("The wall</h4>")[1])     # a form's code may have any digits in it
     check("player2" not in wall and "777" not in wall and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE '%777%'") == 0, "nobody else can tell")
 
     boss = Session(srv.base)
