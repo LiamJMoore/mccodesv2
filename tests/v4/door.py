@@ -64,7 +64,7 @@ def main():
         sql("DELETE FROM settings WHERE conf_name = 'engine_happening'; INSERT INTO settings (conf_name, conf_value) VALUES ('engine_happening', CONCAT('blackout:', UNIX_TIMESTAMP() + 3600))")
         p = page()
         check("data-dark='1'" in p and "Blackout" in part(p, "fd-on"), "in a blackout the street is dark and the page says why")
-        sql("DELETE FROM settings WHERE conf_name = 'engine_happening'")
+        sql("UPDATE settings SET conf_value = CONCAT('none:', UNIX_TIMESTAMP() + 3600) WHERE conf_name = 'engine_happening'")   # as the switchboard does it: the timetable may have a blackout of its own today
         check("data-dark='0'" in page(), "and the lights come back")
 
         used = subprocess.run(["php", "-d", "display_errors=1"], input="<?php $_SERVER['SCRIPT_NAME'] = '/login.php'; $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; chdir(%r); $MCC_BOOT = 'public'; require 'engine/boot.php'; "

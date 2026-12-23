@@ -36,6 +36,11 @@ def queries(b):
     return int(re.search(r'class="foot">(\d+) queries', b).group(1))
 
 
+def quiet(s, path):
+    """What a page asks for by itself. One load in many also does the city's clocks (the paper, the trains, the book), so the lowest of a few counts."""
+    return min(queries(s.get(path)[2]) for _ in range(4))
+
+
 def life(v):
     sql("UPDATE v4_craft SET job = '', life = '" + json.dumps(v).replace("'", "''") + "' WHERE userid = 2")
 
@@ -76,7 +81,7 @@ def main():
         sql("DELETE FROM v4_craft WHERE userid = 2")
         s.get("/criminal.php")
         b = s.get("/criminal.php")[2]
-        plain = queries(b)
+        plain = quiet(s, "/criminal.php")
         check("Somebody to meet at level 5" in b and "turned-up" not in b and plain <= 25, f"whoever has never met one is told there is somebody: {plain} queries", (plain, b.count("Somebody to meet"), re.findall(r"<title>.*?</title>|turned-up|<h3>.*?</h3>", b)[:6]))
         check(s.get("/criminal.php?see=sea")[2].count("name='act'") == 0 and "You are at 0" in s.get("/criminal.php?see=sea")[2], "and a beginner can only hear about them")
         check(one("SELECT COUNT(*) FROM v4_craft WHERE userid = 2") == "0", "to look changes nothing")
@@ -101,7 +106,8 @@ def main():
         b = s.get("/criminal.php")[2]
         size = len(gzip.compress(b.encode("latin-1"), 6))
         check("class='turned-up'" in b and "The Empty Chair" in b and "A dog, &minus;5 until" in b, "what turned up, what they call you, and a dog are on the page", [x in b for x in ("class='turned-up'", "The Empty Chair", "A dog,")])
-        check(queries(b) <= plain and size <= 24000, f"and it costs no query: {queries(b)}, and {size} bytes", (plain, queries(b), size))
+        cost = quiet(s, "/criminal.php")
+        check(cost <= plain and size <= 24000, f"and it costs no query: {cost}, and {size} bytes", (plain, cost, size))
         b = s.get("/criminal.php?see=after")[2]
         check("Worth more to one person" in b and queries(b) <= 25 and len(re.findall(r"name='way' value='\d'", b)) == 4, f"it is a scene with four ways: {queries(b)} queries")
         out = together(srv.base, "/criminal.php?see=after", {"do": "after", "id": 3, "way": 0})
