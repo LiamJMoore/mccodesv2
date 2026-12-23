@@ -180,7 +180,7 @@ function table_open(int $gang, string $key = '', int $seed = 0): bool
     if ($ok && $told !== null) {
         $title = (string)$GLOBALS['mcc_table_words'];
         house_tell($gang, "Something has come up at the gang&#039;s table: {$title}. <a href='yourgang.php?action=table'>Have your say</a>.");
-        chat_notice("g{$gang}", 'On the table: ' . text_from_html($title) . '. Have your say before it is settled without you.');
+        chat_notice("g{$gang}", 'On the table: ' . text_from_html($title) . '. Have your say before it is settled without you.', 'table');
     }
     return $ok;
 }
@@ -356,7 +356,7 @@ function table_close(int $gang, int $id, bool $late = false): ?array
         return ['way' => $way, 'how' => $how, 'cost' => $cost, 'did' => $did, 'now' => table_text($now, (int)$t['seed'], $h, $boss), 'label' => $label, 'title' => $title] + $t;
     });
     if ($after !== null) {
-        chat_notice("g{$gang}", "Settled: {$after['title']}. {$after['label']}.");
+        chat_notice("g{$gang}", "Settled: {$after['title']}. {$after['label']}.", 'table');
         foreach ($after['for'] as $who) {
             if ($after['did']['heat'] > 0) {                     // whoever wanted it answers for it, a little less when somebody at the bar covers for them
                 heat_add($who, (int)ceil($after['did']['heat'] / ($after['cool'] ? 2 : 1)), 'had a say in something your gang did');

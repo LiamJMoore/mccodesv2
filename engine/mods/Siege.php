@@ -379,6 +379,7 @@ function siege_tell(int $gang, int $not, string $html): void
     foreach ($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? AND `userid` <> ? AND `user_level` > 0 AND `laston` > ? ORDER BY `laston` DESC LIMIT 60', [$gang, $not, time() - 14 * 86400]) as $u) {
         event_add((int)$u['userid'], $html);
     }
+    chat_notice("g{$gang}", trim(text_from_html((string)preg_replace('~<a\\b.*?</a>~s', '', $html))), 'siege');
 }
 
 /** Do something to one night: the player, then the gang, then the night are locked, in that order, and $do gets ($me, $row, $gang row). A sentence comes back when it will not do. */
@@ -424,7 +425,7 @@ function siege_meet(int $userid, int $id): array|string
             gang_refuse('No more than a quarter of the vault goes on one night.');
         }
         vault_why('war', $userid);
-        if (!vault_take((int)$g['gangID'], (int)$row['stake'])) {
+        if (!chair_spares($g, (int)$row['stake']) || !vault_take((int)$g['gangID'], (int)$row['stake'])) {
             gang_refuse('The vault does not hold that much.');
         }
         $db->exec('UPDATE `v4_sieges` SET `met` = 1 WHERE `id` = ?', [(int)$row['id']]);
@@ -663,7 +664,7 @@ function siege_prep(int $userid, int $id, string $kind, string $place): array|st
         }
         $price = siege_prep_price((int)$me['level']);
         vault_why('war', $userid);
-        $vault = (int)$g['gangMONEY'] >= $price && gang_can(gang_powers($g, $userid), 'vault') && vault_take((int)$g['gangID'], $price);
+        $vault = (int)$g['gangMONEY'] >= $price && gang_can(gang_powers($g, $userid), 'vault') && chair_spares($g, $price) && vault_take((int)$g['gangID'], $price);
         if (!$vault && !wallet_take($userid, 'money', $price)) {
             gang_refuse('That costs ' . money_formatter($price) . ', and neither the vault nor your pocket has it.');
         }
@@ -1085,7 +1086,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
         }
     }
     if ($won !== '' && $gang[$won] > 0 && $won !== $bot && $fought) {
-        turf_add($city, $gang[$won], MCC_SIEGE_TURF[$bot === '' ? 0 : 1]);
+        turf_add($city, $gang[$won], MCC_SIEGE_TURF[$bot === '' ? 0 : 1]);              // the whole gang's, so nobody's name is on it
     }
     if ($won !== '') {
         $flag = $won === $bot && $gang[$won] === 0 ? 0 : $gang[$won];
@@ -1101,6 +1102,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
     foreach (['a', 'b'] as $side) {
         if ($gang[$side] > 0) {
             gang_log($gang[$side], $line);
+            $won !== '' && chat_notice("g{$gang[$side]}", trim(text_from_html((string)preg_replace('~<a\\b.*?</a>~s', '', $line))), 'siege');
         }
     }
     $later[] = function () use ($paid, $won, $ground, $id, $name, $city, $best, $lost, $fought, $row, $s, $gang, $bot, $line): void {

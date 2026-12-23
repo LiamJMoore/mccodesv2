@@ -308,6 +308,7 @@ function syn_start(int $gang, int $by, string $key, int $cut): array
         $at = time() + MCC_SYN_PLACES_OPEN;
         $id = $db->insert('v4_gang_ops', ['gang' => $gang, 'plan' => $plan['key'], 'name' => substr($plan['name'], 0, 120), 'cut' => $cut, 'by' => $by, 'made' => time(), 'at' => $at, 'cost' => $cost, 'log' => '[]']);
         gang_log($gang, gang_player_link($by, $people[$by]['username']) . ' put a plan on the table: ' . e($plan['name']) . ". <a href='yourgang.php?action=crimes'>There are places in it</a>.");
+        chat_notice("g{$gang}", "{$people[$by]['username']} is looking for people: " . text_from_html($plan['name']) . '. There are places in it.', 'jobs');
         syn_book($at);
         return ['name' => $plan['name'], 'id' => $id, 'cost' => $cost];
     });

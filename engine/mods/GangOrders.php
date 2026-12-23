@@ -83,7 +83,7 @@ function order_set(int $gang, int $by, int $who, string $stat, int $target, int 
                 event_add($who, $line);
             }
         } else {
-            chat_notice("g{$gang}", 'An order for everybody: ' . $r['what'] . ($money > 0 ? ', for ' . money_formatter($money) . ' each' : '') . '.');
+            chat_notice("g{$gang}", 'An order for everybody: ' . $r['what'] . ($money > 0 ? ', for ' . money_formatter($money) . ' each' : '') . '.', 'orders');
         }
     }
     return $r;

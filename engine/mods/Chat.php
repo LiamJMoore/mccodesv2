@@ -173,11 +173,36 @@ function chat_post(int $userid, string $which, string $text, string $nonce = '',
     return $out;
 }
 
-/** A line from the game itself in a room ('g12' is the chat of gang 12): something that happened to everybody there. Nobody said it, so nobody can be answered or reported for it. */
-function chat_notice(string $room, string $text): void
+/** Where a notice can send you: key => [address, what the way there is called, true if a repeat replaces the one before]. Nothing else can be linked to. */
+const MCC_CHAT_DOORS = [
+    'war' => ['yourgang.php?action=warview', 'The war room'],
+    'chair' => ['yourgang.php?action=chair', 'The chair'],
+    'table' => ['yourgang.php?action=table', 'The table'],
+    'orders' => ['yourgang.php?action=orders', 'The orders'],
+    'made' => ['yourgang.php?action=made', 'The room'],
+    'ladder' => ['yourgang.php?action=ladder', 'The ladder'],
+    'jobs' => ['yourgang.php?action=crimes', 'The operation'],
+    'siege' => ['siege.php', 'The plan'],
+    'convoy' => ['convoy.php', 'The road'],
+    'turf' => ['turf.php#cities', 'The cities'],
+    'aim' => ['turf.php#aim', 'How it stands', true],
+    'roll' => ['yourgang.php', 'The roll', true],
+];
+const MCC_CHAT_FOLD = 6 * 3600;
+
+/** A line from the game itself in a room ('g12' is the chat of gang 12): something that happened to everybody there. Nobody said it, so nobody can be answered or reported for it. $door is a key of MCC_CHAT_DOORS: a way there, after the words. */
+function chat_notice(string $room, string $text, string $door = ''): void
 {
     global $db;
-    $db->insert('v4_chat', ['room' => $room, 'kind' => 2, 'userid' => 0, 'at' => time(), 'tags' => '', 'text' => text_cut($text, 160)]);
+    if (isset(MCC_CHAT_DOORS[$door][2])) {
+        // the same sort of news again, with nothing said in between, takes the place of the last
+        $last = $db->row('SELECT `id`, `kind`, `tags`, `at` FROM `v4_chat` WHERE `room` = ? AND `kind` IN (0, 2) AND `gone` = 0 ORDER BY `id` DESC LIMIT 1', [$room]);
+        if ($last !== null && (int)$last['kind'] === 2 && $last['tags'] === $door && (int)$last['at'] > time() - MCC_CHAT_FOLD
+            && $db->exec('UPDATE `v4_chat` SET `gone` = 1 WHERE `id` = ? AND `gone` = 0', [(int)$last['id']]) === 1) {
+            $db->insert('v4_chat', ['room' => $room, 'kind' => 1, 'ref' => (int)$last['id'], 'userid' => 0, 'at' => time()]);          // and open pages take it away
+        }
+    }
+    $db->insert('v4_chat', ['room' => $room, 'kind' => 2, 'userid' => 0, 'at' => time(), 'tags' => $door, 'text' => text_cut($text, 160)]);
 }
 
 /** Ring the bell of the players a message names: only those who can read the room, do not ignore the sender, and have not been rung lately. */
@@ -246,7 +271,8 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
     $id = (int)$m['id'];
     $by = (int)$m['userid'];
     if ((int)$m['kind'] === 2) {
-        return "<li id='chat-{$id}' class='notice' data-id='{$id}' data-by='0' data-at='{$m['at']}'><p class='chat-words'>" . text_show((string)$m['text']) . " <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . '</time></p></li>';
+        $door = MCC_CHAT_DOORS[(string)$m['tags']] ?? null;
+        return "<li id='chat-{$id}' class='notice' data-id='{$id}' data-by='0' data-at='{$m['at']}'><p class='chat-words'>" . text_show((string)$m['text']) . ($door === null ? '' : " <a href='{$door[0]}'>{$door[1]}</a>") . " <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . '</time></p></li>';
     }
     $mine = $by === $reader;
     $same = $prev !== null && (int)$prev['userid'] === $by && (int)$m['at'] - (int)$prev['at'] < MCC_CHAT_GROUP;
@@ -273,12 +299,15 @@ function chat_line(array $m, int $reader, string $which, array $staff, string $t
         . "<a class='chat-face' href='viewuser.php?u={$by}' tabindex='-1' aria-hidden='true'>" . art_face_img($by, 36) . "</a><p class='chat-head'><a href='viewuser.php?u={$by}'" . ($worn === null ? $colour : '') . '>' . ($worn ?? $name) . "</a> <time datetime='" . date('c', (int)$m['at']) . "'>" . date('H:i', (int)$m['at']) . "</time></p><p class='chat-text'>{$words}</p>{$menu}</li>";
 }
 
+/** The last thing said in a room, or told to it (chat_notice()): news waits for you like words do. Two ends of an index, so a long history costs nothing. */
+const MCC_CHAT_LAST = '(SELECT GREATEST((SELECT COALESCE(MAX(`id`), 0) FROM `v4_chat` WHERE `room` = ? AND `kind` = 0), (SELECT COALESCE(MAX(`id`), 0) FROM `v4_chat` WHERE `room` = ? AND `kind` = 2)))';
+
 /** Remember that a player has read the room to its end, and that they are here. */
 function chat_seen(int $userid, string $room): void
 {
     global $db;
-    $db->exec('INSERT INTO `v4_chat_seen` (`userid`, `room`, `last_id`, `at`) SELECT ?, ?, COALESCE(MAX(`id`), 0), ? FROM `v4_chat` WHERE `room` = ? AND `kind` = 0
-        ON DUPLICATE KEY UPDATE `last_id` = GREATEST(`v4_chat_seen`.`last_id`, VALUES(`last_id`)), `at` = VALUES(`at`)', [$userid, $room, time(), $room]);
+    $db->exec('INSERT INTO `v4_chat_seen` (`userid`, `room`, `last_id`, `at`) VALUES (?, ?, ' . MCC_CHAT_LAST . ', ?)
+        ON DUPLICATE KEY UPDATE `last_id` = GREATEST(`v4_chat_seen`.`last_id`, VALUES(`last_id`)), `at` = VALUES(`at`)', [$userid, $room, $room, $room, time()]);
 }
 
 /** Who has the room open now, as HTML list items. */
@@ -300,8 +329,8 @@ function chat_unread(array $u): array
     $rooms = ['all' => 'all', 'city' => 'c' . (int)$u['location']] + ((int)$u['gang'] > 0 ? ['gang' => 'g' . (int)$u['gang']] : []) + (staff_member((int)$u['userid']) !== null ? ['staff' => 'staff'] : []);
     $sql = $params = [];
     foreach ($rooms as $which => $key) {
-        $sql[] = "SELECT '{$which}' AS `which`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_chat` WHERE `room` = ? AND `kind` = 0) > (SELECT COALESCE(MAX(`last_id`), 0) FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = ?) AS `new`";
-        array_push($params, $key, (int)$u['userid'], $key);
+        $sql[] = "SELECT '{$which}' AS `which`, " . MCC_CHAT_LAST . " > (SELECT COALESCE(MAX(`last_id`), 0) FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = ?) AS `new`";
+        array_push($params, $key, $key, (int)$u['userid'], $key);
     }
     $out = [];
     foreach ($db->all(implode(' UNION ALL ', $sql), $params) as $r) {

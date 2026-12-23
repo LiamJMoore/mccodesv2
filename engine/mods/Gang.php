@@ -73,13 +73,13 @@ function gang_powers(array $gang, int $userid, array|null|false $post = false): 
     global $db;
     $role = gang_role($gang, $userid);
     if ($role !== 'member') {
-        return ['role' => $role, 'rank' => null, 'can' => $role === 'president' ? array_keys(MCC_GANG_CAN) : MCC_GANG_VICE, 'money' => null, 'crystals' => null];
+        return chair_lend($gang, $userid, ['role' => $role, 'rank' => null, 'can' => $role === 'president' ? array_keys(MCC_GANG_CAN) : MCC_GANG_VICE, 'money' => null, 'crystals' => null]);
     }
     if ($post === false) {
         $post = $db->row('SELECT `r`.* FROM `v4_gang_posts` AS `p` INNER JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `p`.`gang` WHERE `p`.`userid` = ? AND `p`.`gang` = ?', [$userid, (int)$gang['gangID']]);
     }
-    return ['role' => $role, 'rank' => $post, 'can' => $post === null ? [] : array_values(array_intersect(explode(',', (string)$post['can']), array_keys(MCC_GANG_CAN))),
-        'money' => (int)($post['money'] ?? 0), 'crystals' => (int)($post['crystals'] ?? 0)];
+    return chair_lend($gang, $userid, ['role' => $role, 'rank' => $post, 'can' => $post === null ? [] : array_values(array_intersect(explode(',', (string)$post['can']), array_keys(MCC_GANG_CAN))),
+        'money' => (int)($post['money'] ?? 0), 'crystals' => (int)($post['crystals'] ?? 0)]);          // and a little more if they are minding the chair (GangChair.php)
 }
 
 /** May somebody with these powers give an order that needs $need: 'member', 'staff', 'president' or a key of MCC_GANG_CAN? */
@@ -122,7 +122,9 @@ function gang_act(int $gang, int $actor, string $need, callable $do, array $user
             if (in_array($need, ['vault', 'lend', 'armoury', 'build', 'jobs', 'war', 'kick'], true) && $powers['role'] !== 'president' && spy_hands_off($actor, $gang)) {
                 gang_refuse('You could. And tomorrow everybody would be asking who did it. Keep your hands off what is theirs while you are writing home.');
             }
-            return ['ok' => true] + (array)$do($rows[$gang], $people, $rows, $powers);
+            $out = ['ok' => true] + (array)$do($rows[$gang], $people, $rows, $powers);
+            chair_guard($rows[$gang], $actor);                  // nobody empties the vault while somebody minds the president's chair
+            return $out;
         });
     } catch (DomainException $no) {
         return ['ok' => false, 'why' => $no->getMessage()];
@@ -197,14 +199,14 @@ function gang_log_once(int $gang, string $html): void
 
 /* ---- reading ---- */
 
-/** The gang, with the job it is planning (oc* columns, null when there is none), its headquarters row, what the builders are on ('room' is null for nothing), this week's goal ('stat' is null until there is one), and how many are 'asking' to join. */
+/** The gang, with the job it is planning (oc* columns, null when there is none), its headquarters row, what the builders are on ('room' is null for nothing), this week's goal ('stat' is null until there is one), what is going on about the president's 'chair' (chair_*, null for nothing), and how many are 'asking' to join. */
 function gang_get(int $gang): ?array
 {
     global $db;
     return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`want_level`, `h`.`want_hours`, `h`.`want_lang`, `h`.`rung`, COALESCE(`h`.`grade`, 0) AS `grade`, COALESCE(`h`.`grade_best`, 0) AS `grade_best`, `h`.`banner`, `h`.`motto`, `h`.`motto_by`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
-        `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
+        `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, `c`.`state` AS `chair`, `c`.`boss` AS `chair_boss`, `c`.`boss_name` AS `chair_was`, `c`.`acting_name` AS `chair_who`, `c`.`next_at` AS `chair_at`, `c`.`since` AS `chair_since`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
         FROM `gangs` AS `g` LEFT JOIN `orgcrimes` AS `oc` ON `g`.`gangCRIME` = `oc`.`ocID` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID`
-        LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
+        LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? LEFT JOIN `v4_gang_chair` AS `c` ON `c`.`gang` = `g`.`gangID` AND `c`.`live` = 1 WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
 }
 
 /** Everybody in the gang. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
@@ -423,6 +425,7 @@ function gang_remove(array $g, int $who): void
     $db->run('INSERT INTO `v4_gang_left` (`userid`, `gang`, `at`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)', [$who, (int)$g['gangID'], time()]);
     syn_gone($g, $who);
     siege_gone($who);
+    chair_left((int)$g['gangID'], $who);
     debt_gone((int)$g['gangID'], $who);
     armoury_sweep((int)$g['gangID']);
 }
@@ -435,6 +438,9 @@ function gang_kick(int $gang, int $by, int $who): array
         }
         if ($who === (int)$g['gangPRESIDENT']) {
             gang_refuse('The president cannot be kicked.');
+        }
+        if ($who === (int)$g['gangACTING'] && $powers['role'] !== 'president') {
+            gang_refuse('They are minding the president\'s chair. Whether they keep it is for the gang to say.');
         }
         if ($who === $by) {
             gang_refuse('You cannot kick yourself. Hand over your office, then leave.');
@@ -478,7 +484,11 @@ function gang_appoint(int $gang, int $by, int $who, string $office): array
         if ((int)$g[$column] === $who) {
             gang_refuse('They hold that office already.');
         }
+        if ((int)$g['gangACTING'] !== 0 && (int)$g['gangPRESIDENT'] !== $by) {
+            gang_refuse('Nobody names a vice-president while the chair is being minded.');
+        }
         $db->exec("UPDATE `gangs` SET `{$column}` = ? WHERE `gangID` = ?", [$who, $gang]);
+        $column === 'gangPRESIDENT' && chair_moot($gang);
         $db->exec('DELETE FROM `v4_gang_posts` WHERE `userid` = ?', [$who]);          // an office is more than any rank
         if ($column === 'gangPRESIDENT') {
             house_note($gang, 'boss', $who, $people[$who]['username'], 0, $people[$by]['username']);
@@ -840,7 +850,7 @@ function gang_close(array $g): void
     $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `gang` = ?', [$gang]);
     crew_fold($g);
     $db->exec('DELETE FROM `surrenders` WHERE `surWHO` = ? OR `surTO` = ?', [$gang, $gang]);
-    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book'] as $table) {
+    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book', 'v4_gang_chair', 'v4_gang_chair_says', 'v4_turf_aim'] as $table) {
         $db->exec("DELETE FROM `{$table}` WHERE `gang` = ?", [$gang]);
     }
     foreach ($db->all("SELECT `ff_id` FROM `forum_forums` WHERE `ff_auth` = 'gang' AND `ff_owner` = ?", [$gang]) as $f) {

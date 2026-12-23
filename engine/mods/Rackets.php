@@ -906,7 +906,7 @@ function racket_collect(int $userid, array $ids): array|string
         }
         wallet_give($userid, 'money', $out['money']);
         foreach ($out['influence'] as $city => $points) {
-            turf_add($city, (int)$me['gang'], $points);
+            turf_add($city, (int)$me['gang'], $points, null, $userid);
         }
         return $out;
     });

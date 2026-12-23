@@ -241,3 +241,27 @@
 .yg-banner{display:grid;gap:10px}.yg-banner button{justify-self:start}.yg-banner input[type=text]{width:100%}
 .yg-scenes label>span{width:125px;height:auto;padding:4px;box-sizing:content-box}.yg-scenes svg{display:block;border-radius:3px}.yg-scenes small{padding:4px 0 2px;font-size:13px}
 @media (max-width:640px){.yg-scenes{display:grid!important;grid-template-columns:1fr 1fr}.yg-scenes label>span{width:auto}.yg-scenes svg{width:100%;height:auto}}
+
+/* the president's chair, when somebody has to mind it (engine/mods/GangChairView.php) */
+.chair-line{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;margin:0 0 18px;padding:12px 14px;border-radius:var(--r2);background:#26241C;color:#EFE7CF;max-width:none!important}.chair-line .ic{margin-top:3px;color:var(--acc)}
+.chair{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:30px;align-items:center;margin:0 0 26px}
+.chair-art{display:block;width:100%;height:auto;border-radius:var(--r)}
+.chair h4{font-size:36px;margin:0 0 8px!important;overflow-wrap:anywhere}.chair p{font-size:17px;margin:0 0 12px}.chair .quiet{font-size:15px}
+.chair-ask button{min-width:96px;min-height:44px}.chair-ask .said{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--acc3)}.chair-ask{margin:0 0 12px}
+.chair-up summary,.chair-rules summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer;color:var(--acc3);font-weight:600}
+.chair-up button{min-height:44px}
+.chair-road{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 26px;padding:0}
+.chair-road li{position:relative;padding:22px 12px 0 0;color:var(--mute)}
+.chair-road li::before{content:"";position:absolute;left:0;right:0;top:6px;height:3px;background:var(--line2)}.chair-road li:last-child::before{right:auto;width:14px}
+.chair-road li::after{content:"";position:absolute;left:0;top:0;width:15px;height:15px;box-sizing:border-box;border-radius:50%;border:3px solid var(--line2);background:var(--card)}
+.chair-road .done::after{border-color:var(--acc);background:var(--acc)}.chair-road .done:has(+.done)::before{background:var(--acc)}.chair-road .next::after{border-color:var(--acc)}
+.chair-road b{display:block;font:900 22px/1.1 var(--disp);color:var(--ink)}.chair-road .next b{color:var(--acc3)}
+.chair-may{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;margin:0 0 10px}.chair-may h4{margin:0 0 4px;font-size:21px}.chair-may p{margin:0;color:var(--mute)}
+.chair-rules ul{margin:0 0 14px;padding:0;list-style:none}.chair-rules li{padding:6px 0;max-width:72ch}
+.chair-log{list-style:none;margin:0 0 8px;padding:0}.chair-log li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.chair-log time{color:var(--mute)}
+@media (max-width:900px){
+  .chair{grid-template-columns:minmax(0,1fr);gap:16px}.chair h4{font-size:30px}
+  .chair-road{grid-template-columns:minmax(0,1fr)}.chair-road li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:0 0 14px 28px;align-items:baseline}
+  .chair-road li::before,.chair-road li:last-child::before{left:6px;right:auto;top:6px;width:3px;height:100%}.chair-road li:last-child::before{display:none}.chair-road li::after{top:3px}
+  .chair-may{grid-template-columns:minmax(0,1fr)}
+}

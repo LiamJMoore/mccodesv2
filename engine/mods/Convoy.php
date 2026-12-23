@@ -654,6 +654,9 @@ function convoy_send(int $userid, array $f, ?int &$got = null): ?string
             }
             $db->exec("UPDATE `v4_convoy_players` SET `run` = ?, `free_at` = ?, `seen` = '' WHERE `userid` = ?", [$got, $leaves + MCC_CONVOY_REST, $userid]);
             convoy_touch($leaves);
+            if ($gang > 0 && $f['share'] === 'gang') {
+                chat_notice("g{$gang}", "{$u['username']} has a load leaving " . convoy_town($f['from']) . ' for ' . convoy_town($f['to']) . ' at ' . date('H:i', $leaves) . ', and there is room for the gang in it.', 'convoy');
+            }
             return null;
         })();
         return $why === null;
@@ -934,6 +937,7 @@ function convoy_wait(int $userid, string $key, string $road, array $plan, string
         $id = $db->insert('v4_convoy_waits', ['run' => $r['id'], 'spot' => $road, 'road' => $road, 'leader' => $userid, 'gang' => (int)$u['gang'], 'share' => $share === 'gang' ? 'gang' : 'none', 'plan' => convoy_json($plan), 'result' => '']);
         convoy_lie_down($u, $r['id'], $id, $brave);
         convoy_touch($r['due']);
+        $share === 'gang' && chat_notice("g{$u['gang']}", "{$u['username']} is lying in wait at " . convoy_place($road) . ', and there is room for the gang beside them.', 'convoy');
         return null;
     });
 }
@@ -1464,7 +1468,7 @@ function convoy_arrive(array &$r, int $at): void
         $vault += $p['vault'];
         living_deed($uid, 'ship', 1, convoy_town($r['dest']));
         if ($g) {
-            turf_add($where, $r['gang'], 3);
+            turf_add($where, $r['gang'], MCC_TURF_ALSO['load'], null, (int)$uid);
         }
         $r['result']['players'][$uid] = $p + ['exp' => $exp];
         event_add($uid, 'Your lorries are in ' . e(convoy_town($r['dest'])) . ", with {$kept}% of the load. " . ($p['won'] >= 0 ? 'You are ' . money_formatter($p['won']) . ' up on it.' : 'You are ' . money_formatter(-$p['won']) . ' down on it.') . " <a href='convoy.php?r={$r['id']}'>The whole night</a>");

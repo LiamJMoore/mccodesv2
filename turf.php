@@ -15,6 +15,9 @@ if (isset($_POST['do'])) {
     $all = array_filter(array_map('intval', explode(',', in_str('all', 80, '', $_POST))));
     if (!verify_csrf_code('turf', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
+    } elseif ($do === 'aim') {
+        $out = turf_aim((int)$ir['gang'], $id, in_int('to', 0, $_POST));
+        $said = $out['ok'] ? play_outcome('info', 'That is the plan', 'This week the gang goes for ' . e($out['name']) . ". Everybody in it can see <a href='#aim'>how it stands</a>.") : play_outcome('info', 'No deal', e($out['why']));
     } elseif ($pick > 0 || ($do === 'collect' && $all)) {
         if ($pick > 0) {
             racket_rows(intdiv($pick, 100));         // the rows of a city are made the first time anybody looks at it
@@ -117,11 +120,14 @@ if ($news) {
 }
 
 echo '</div>' . siege_precincts($at, $cities[$at]['precincts']) . "<section class='whole' id='cities'><h4>Whole cities</h4>
-<p class='lede'>Every crime you pull off in a city earns your gang {$crime} influence there, every fight you win {$fight}, and every till you empty after four hours or more " . MCC_RACKET_INFLUENCE . ". The gang with the most holds the city, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
+<p class='lede'>What you do in a city earns your gang influence there. The gang with the most holds it, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
+<ul class='counts'>" . implode('', array_map(fn (array $c): string => "<li><b>{$c[1]}</b> {$c[0]}</li>", turf_counts())) . "</ul>
 <dl class='facts'><div><dt>Until it pays</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . "h</dd></div>
 <div><dt>Your gang holds</dt><dd>" . ($mine > 0 ? $held . ' of ' . count($cities) : 'No gang') . '</dd></div>' . ($streets !== null ? "<div><dt>From " . $streets['blocks'] . ($streets['blocks'] === 1 ? ' block' : ' blocks') . ' on Monday</dt><dd>' . money_formatter($streets['money']) . '</dd></div>' : '') . '</dl>';
 if ($mine === 0) {
     echo "<p>You are not in a gang, so your crimes do not count here. <a href='gangcentral.php'>Find a gang</a></p>";
+} elseif (($plan = turf_plan($mine)) !== null) {
+    echo turf_plan_show($plan, $id, $cities, $points ?? [], $form);
 }
 echo "<ul class='cities'>";
 $later = array_filter($cities, fn (array $c): bool => !$c['top'] && $c['min_level'] > (int)$ir['level']);          // nothing doing there, and no way in yet
