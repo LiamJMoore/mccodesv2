@@ -1,6 +1,6 @@
 # LMCodes
 
-LMCodes is the engine behind Trench Wars, a crime RPG played in the browser. Version 4 is a rebuild: a new core, new pages and new things to do. How it works inside is in `docs/`.
+LMCodes is the engine behind Harrow Cross, a crime RPG played in the browser. Version 4 is a rebuild: a new core, new pages and new things to do. How it works inside is in `docs/`.
 
 It grew out of [MCCodes v2](https://github.com/davemacaulay/mccodesv2) by Dabomstew, ColdBlooded, Dave Macaulay and others, released under the MIT licence. Their copyright notice stays in `LICENSE` and in the files that came from it.
 

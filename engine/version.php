@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: the engine every page of Trench Wars runs on.
+ * LMCodes: the engine every page of Harrow Cross runs on.
  *
  * It grew out of MCCodes v2, which is MIT-licensed: see LICENSE, and the notices kept in the files that came from it.
  *

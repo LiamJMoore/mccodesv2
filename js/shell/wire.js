@@ -1,4 +1,4 @@
-/* Trench Wars v4: any feed marked data-wire (the Wire itself, the short one on the dashboard) picks up new lines by
+/* Harrow Cross v4: any feed marked data-wire (the Wire itself, the short one on the dashboard) picks up new lines by
    itself, when js/shell/channel.js hears that there are some. If the reader has scrolled down, the lines wait behind a button instead of moving what they are reading. */
 (function () {
     'use strict';

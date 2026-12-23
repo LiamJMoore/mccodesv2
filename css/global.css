@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-/* Trench Wars design tokens. Every colour, radius and font the game uses is named here once;
+/* Harrow Cross design tokens. Every colour, radius and font the game uses is named here once;
    css/game.css builds the components from them. Change the look by changing these. */
 :root{
   --bg:#09090A;            /* the page */

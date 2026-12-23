@@ -90,7 +90,7 @@ function installer_safe(string $text): string
 
 function installer_blank(): array
 {
-    return ['hostname' => 'localhost', 'username' => '', 'password' => '', 'database' => '', 'game_name' => '', 'game_owner' => '', 'game_description' => '', 'paypal' => '',
+    return ['hostname' => 'localhost', 'username' => '', 'password' => '', 'database' => '', 'game_name' => 'Harrow Cross', 'game_owner' => '', 'game_description' => '', 'paypal' => '',
         'a_username' => '', 'a_password' => '', 'a_cpassword' => '', 'a_email' => '', 'gender' => 'Male', 'world' => '1', 'jobs' => 'pages'];
 }
 

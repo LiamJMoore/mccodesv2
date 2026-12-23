@@ -516,7 +516,7 @@ button:disabled,input[type=submit]:disabled{background:rgba(205,195,165,.16);box
   html{scroll-behavior:auto}
 }
 
-/* ---- Trench Wars: black, charcoal and gold ---- */
+/* ---- Harrow Cross: black, charcoal and gold ---- */
 body::before{background:radial-gradient(40% 34% at 18% 12%,rgba(212,175,55,.13),transparent 70%),radial-gradient(36% 32% at 86% 88%,rgba(170,130,45,.10),transparent 70%);filter:blur(40px);animation-duration:40s}
 body::after{background:linear-gradient(rgba(205,195,165,.035) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,rgba(205,195,165,.035) 1px,transparent 1px) 0 0/48px 48px}
 input[type=submit],input[type=button],button{color:var(--on-gold);text-shadow:none;box-shadow:0 10px 24px -12px rgba(212,175,55,.8),inset 0 1px 0 rgba(255,255,255,.45)}

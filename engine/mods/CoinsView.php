@@ -114,7 +114,7 @@ function coin_chart(array $c, array $candles, float $avg, array $marks, string $
         if ($avg > 0 && $near($avg)) {
             $mine .= "<path d='M{$l} {$y($avg)}H" . ($w - $r) . "' class='paid'/><text x='" . ($l + 6) . "' y='" . ($y($avg) - 7) . "' class='paid-t'>You paid " . coin_money((int)$avg) . '</text>';
         }
-        $out .= "<svg class='{$kind}' viewBox='0 0 {$w} {$h}' data-box='{$l},{$t}," . ($w - $l - $r) . ',' . ($h - $t - $b) . "' role='img' aria-label='" . e(coin_name($c['symbol']) . ': from ' . coin_money($first[1]) . ' to ' . coin_money($last[4]) . ', lowest ' . coin_money($low) . ', highest ' . coin_money($high)) . "'>{$g}
+        $out .= "<svg class='{$kind}' viewBox='0 0 {$w} {$h}' data-box='{$l},{$t}," . ($w - $l - $r) . ',' . ($h - $t - $b) . "' role='img' aria-label='" . e(coin_name($c['symbol']) . ': from ' . coin_money($first[1]) . ' to ' . coin_money($last[4]) . ', lowest ' . coin_money((int)round($low)) . ', highest ' . coin_money((int)round($high))) . "'>{$g}
 <path d='{$wick['up']}' class='wick up'/><path d='{$wick['down']}' class='wick down'/><path d='{$body['up']}' class='body up'/><path d='{$body['down']}' class='body down'/>{$mine}<path d='M{$l} {$y($last[4])}H" . ($w - $r) . "' class='now'/><g class='tag-now'><rect x='" . ($w - $r + 3) . "' y='" . ($y($last[4]) - 12) . "' width='" . ($r - 4) . "' height='24' rx='4'/><text x='" . ($w - $r / 2 + 1) . "' y='" . ($y($last[4]) + 5) . "' text-anchor='middle'>" . coin_money($last[4]) . "</text></g><path class='read' hidden d='M0 {$t}V" . ($h - $b) . "'/></svg>";
     }
     $points = array_map(fn (array $k): array => [$k[0], $k[1] / 100000, $k[2] / 100000, $k[3] / 100000, $k[4] / 100000], $candles);
