@@ -17,10 +17,11 @@ declare(strict_types=1);
  *
  * How a shape is written: pieces separated by ";", each a colour letter and an SVG path. "m-3 M2 2h9" is a line 3 wide.
  * "o32,32,8" is a circle, "e32,32,8,4" an ellipse, "r2,2,9,4,1" a rectangle. "@45|" first turns the whole thing.
- * Everything is drawn on a 64 by 64 tile.
+ * Everything is drawn on a 64 by 64 tile. Modern things are drawn in ItemArtModern.php, and found here with the rest.
  */
+require_once __DIR__ . '/ItemArtModern.php';
 const MCC_ITEM_COLOURS = ['m' => '#C9CDD2', 'n' => '#8B9198', 'k' => '#4A4F56', 'w' => '#A8713F', 'x' => '#74492A', 'l' => '#8F5E3A', 't' => '#5E3B22', 'g' => '#E3B53A', 'h' => '#A97C1E',
-    'i' => '#EFE7D3', 'j' => '#C3B798', 'r' => '#C8413A', 'q' => '#8A2B27', 'v' => '#5E9465', 'u' => '#3B6343', 'c' => '#9CC7D8', 'e' => '#5C8CA3', 'z' => '#D69A4E', 'y' => '#9C642B', 'f' => '#F08A3C', 'd' => '#0C0C0F', 'p' => '#D98D86'];
+    'i' => '#EFE7D3', 'j' => '#C3B798', 'r' => '#C8413A', 'q' => '#8A2B27', 'v' => '#5E9465', 'u' => '#3B6343', 'c' => '#9CC7D8', 'e' => '#5C8CA3', 'z' => '#D69A4E', 'y' => '#9C642B', 'f' => '#F08A3C', 'd' => '#0C0C0F', 'p' => '#D98D86'] + MCC_ITEM_MODERN_COLOURS;
 /** The two shades of "a" and "b", picked by the item's own number (or name), so two coats need not be the same coat. */
 const MCC_ITEM_TINTS = [['#9A4643', '#6B2D2C'], ['#4C6C96', '#30486B'], ['#5C8866', '#3D6046'], ['#B08A3A', '#7E6126'], ['#7F5B8A', '#573C61'], ['#76838F', '#4E5964'], ['#A98560', '#785B40'], ['#46878B', '#2D5F63']];
 /** What an item is worth sets its edge: [from, colour]. Each step also adds a stud along the foot, so it is not told by colour alone. */
@@ -329,7 +330,7 @@ const MCC_ITEM_SHAPES = [
     'stampsheet' => 'i M10 10h44v44H10z;r r14,14,16,16;v r34,14,16,16;e r14,34,16,16;g r34,34,16,16;i o22,21,4;i M16 30q6-6 12 0z;i o42,21,4;i M36 30q6-6 12 0z;i o22,41,4;i M16 50q6-6 12 0z;i o42,41,4;i M36 50q6-6 12 0z;d-1.5 M32 10v44M10 32h44',
     'labels' => 'j M10 14h30l12 12-12 12H10z;i M14 26h30l12 12-12 12H14z;d o47,38,2.5;r r18,32,18,4;n-2 M18 41h18M18 45h12;w-1.8 M47 38q12-2 10-16',
     'valve' => 'n-2.500 M24 52v9M30 54v8M36 54v8M42 52v9;k r20,44,26,10,2;c M22 44V20Q22 6 33 4q11 2 11 16v24z;n r28,20,10,18,1;k-1.5 M30 38v6M36 38v6M28 26h10M28 32h10;f-2.500 M33 23v12;i M25 22q0-9 5-12v28h-5z;n M31 1h4v4h-4z',
-];
+] + MCC_ITEM_MODERN;
 
 /**
  * Which words mean which object. Phrases are looked for first, in this order, anywhere in the name. After that the name is
@@ -394,7 +395,13 @@ function item_art_kind(array $item): string
     if (isset($known[$key])) {
         return $known[$key];
     }
+    if (isset(MCC_ITEM_MODERN_NAMES[$name])) {
+        return $known[$key] = MCC_ITEM_MODERN_NAMES[$name];
+    }
     if ($words === null) {
+        foreach (MCC_ITEM_MODERN_WORDS as $shape => $list) {
+            $words = ($words ?? []) + array_fill_keys(explode(' ', $list), $shape);
+        }
         foreach (MCC_ITEM_WORDS as $shape => $list) {
             $words = ($words ?? []) + array_fill_keys(explode(' ', $list), $shape);
         }
@@ -445,7 +452,9 @@ function item_art_floor(string $kind): string
     static $of = null;
     if ($of === null) {
         $of = [];
-        foreach (['#2B231B' => ['doughnut', 'meat'], '#1C2928' => ['plasters', 'iodine'], '#23262C' => ['bow', 'scarf'], '#2A2321' => ['key', 'photo'], '#2B1F24' => ['ring', 'parcel'], '#25241F' => ['nails', 'bulb']] as $colour => [$first, $last]) {
+        foreach (['#2B231B' => ['doughnut', 'meat'], '#1C2928' => ['plasters', 'iodine'], '#23262C' => ['bow', 'scarf'], '#2A2321' => ['key', 'photo'], '#2B1F24' => ['ring', 'parcel'], '#25241F' => ['nails', 'bulb'],
+            '#2C2620' => ['slicedbread', 'lambleg'], '#22262F' => ['smartphone', 'charger'], '#2B2527' => ['runner', 'hivis'], '#30282B' => ['carrierbag', 'nigelshelf'], '#262829' => ['drill', 'trimmer'], '#1F2A26' => ['gardenchair', 'drip'],
+            '#272331' => ['console', 'doorbell'], '#2A2A26' => ['airfryer', 'electricblanket'], '#2A2430' => ['gribkeith', 'gribcase'], '#24282E' => ['ankleguards', 'coldpack'], '#1D2624' => ['divewatch', 'watchroll'], '#2B2822' => ['scratchcard', 'phonewall']] as $colour => [$first, $last]) {
             $keys = array_keys(MCC_ITEM_SHAPES);
             foreach (array_slice($keys, $a = array_search($first, $keys, true), array_search($last, $keys, true) - $a + 1) as $k) {
                 $of[$k] = $colour;
@@ -490,7 +499,7 @@ function item_art_draw(string $kind, int $seed): string
         };
     }
     // a little smaller than the tile, so the edge stays clear; the longest things smaller again
-    $long = in_array($kind, ['sledge', 'cleaver', 'antitank', 'crowbar', 'canegun', 'puntgun', 'doublerifle', 'scoped', 'rifle', 'grapnel', 'pick', 'harpoon', 'boathook', 'cane', 'violin', 'torch', 'dynamite'], true);
+    $long = in_array($kind, ['sledge', 'cleaver', 'antitank', 'crowbar', 'canegun', 'puntgun', 'doublerifle', 'scoped', 'rifle', 'grapnel', 'pick', 'harpoon', 'boathook', 'cane', 'violin', 'torch', 'dynamite', ...MCC_ITEM_MODERN_LONG], true);
     return "<g transform='" . ($long ? 'translate(11 10) scale(.66)' : 'translate(7.5 6.5) scale(.765)') . ((float)$turn !== 0.0 ? " rotate({$turn} 32 32)" : '') . "'>{$out}</g>";
 }
 
