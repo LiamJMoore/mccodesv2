@@ -39,8 +39,19 @@ final class CronFiveMinute extends CronHandler
     {
         $this->pendingIncrements = max(1, $increments);
         parent::doFullRunActual([
+            'keepSecondWind',
             'updateUserStatBars',
         ], $this);
+    }
+
+    /**
+     * Whoever has a full bar as the turn comes round keeps part of it for later (engine/mods/SecondWind.php). Before the bars move, so a
+     * bar that fills this turn is not counted as full already.
+     * @return void
+     */
+    public function keepSecondWind(): void
+    {
+        $this->updateInBatches(wind_sql(), [$this->pendingIncrements, MCC_WIND_TICKS, time() - MCC_WIND_DAYS * 86400]);
     }
 
     /**

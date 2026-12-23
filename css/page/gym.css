@@ -26,7 +26,11 @@
 .shape{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
 .shape p{margin:0 0 7px;color:var(--mute)}.shape p b{font:900 26px/1 var(--disp);color:var(--ink)}
 .shape small{display:block;margin-top:8px;font-size:14px}
+.wind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;margin:26px 0 0;padding:16px 18px;border:1px solid var(--line2);border-radius:var(--r)}
+.wind p{margin:0;color:var(--mute)}.wind p b{margin-right:8px;font:900 22px/1 var(--disp);color:var(--ink)}
+.wind small{font-size:14px}.wind form{grid-column:2;grid-row:1/span 3;margin:0}.wind button i{font-style:normal;opacity:.75}
 @media (max-width:900px){
+  .wind{grid-template-columns:minmax(0,1fr);padding:14px}.wind form{grid-column:1;grid-row:auto}.wind button{width:100%}
   .gym-said{height:120px;margin-bottom:12px}.gym-said .outcome{padding:10px 14px}.gym-said .outcome h4{font-size:23px}
   .kit{grid-template-columns:1fr 1fr}
   .station{padding:8px 12px}.station svg{width:70px;height:49px;margin-bottom:4px}
