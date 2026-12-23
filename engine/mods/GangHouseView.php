@@ -32,7 +32,7 @@ function yh_ago(int $at): string
 
 /* ---- on the front page ---- */
 
-/** What is going on in the house, for the front page: a word from the bar, the slate, and anything that waits for this member. */
+/** What is going on in the house, for the front page: a word from the bar, the slate, and anything that waits for this member alone. What everybody is part of is in yg_tonight(). */
 function yh_strip(array $y): string
 {
     global $userid;
@@ -40,10 +40,6 @@ function yh_strip(array $y): string
     $gid = (int)$y['gang']['gangID'];
     $me = array_column($y['members'], null, 'userid')[$userid] ?? null;
     $list = [];
-    if ($h['t_id'] !== null && ($m = table_book()[$h['t_matter']] ?? null) !== null) {
-        $title = table_text($m[0], (int)$h['t_seed'], $h);
-        $list[] = ['table', 'megaphone', $h['my_way'] === null ? "<b>{$title}.</b> It is on the table, and nobody has heard from you." : "<b>{$title}.</b> You have said your piece. It is settled " . date('l, H:i', (int)$h['t_until']) . '.', $h['my_way'] === null];
-    }
     if ((int)$h['called'] > 0) {
         $list[] = ['made', 'users', '<b>Somebody is to be made.</b> Come and stand in the room.', true];
     }

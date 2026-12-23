@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The rooms of yourgang.php that came with the headquarters: home, the building, the armoury, war, the ladder, ranks and
+ * The rooms of yourgang.php that came with the headquarters: home, the building, the armoury, the ladder, ranks and
  * the emblem. The page itself has the frame, the orders and the older rooms, and yg_form(), which these use.
  *
  * $y is what the page has read already, so that no room asks again: 'gang', 'role', 'powers', 'members', 'wars',
@@ -26,13 +26,13 @@ function yg_plural(int $n, string $one, string $many): string
 function yg_home(array $y): void
 {
     global $db, $userid;
-    [$g, $members, $wars] = [$y['gang'], $y['members'], $y['wars']];
+    [$g, $members] = [$y['gang'], $y['members']];
     $gid = (int)$g['gangID'];
-    $rooms = hq_rooms($gid);
+    $rooms = array_map('intval', array_column(array_map(fn (string $r): array => explode(':', $r), array_filter(explode(',', (string)(tonight_book($gid, (int)$userid)['rooms'] ?? '')))), 1, 0)) + array_fill_keys(array_keys(MCC_HQ_ROOMS), 0);
     $works = $g['room'] !== null ? $g : null;
     $here = array_map(fn (array $m): int => (int)$m['userid'], array_values(array_filter($members, 'yg_is_here')));
     $built = count(array_filter($rooms));
-    echo yh_strip($y) . "<div class='yg-front'><figure class='yg-house'>" . hq_building($g, $rooms, $works, $here, 'yourgang.php?action=building&amp;room=') . '</figure><div>';
+    echo yg_tonight($y) . yh_strip($y) . "<div class='yg-front'><figure class='yg-house'>" . hq_building($g, $rooms, $works, $here, 'yourgang.php?action=building&amp;room=') . '</figure><div>';
     $roll = gang_roll($gid);
     if ($roll !== null && $roll['count'] > 0) {
         echo yg_roll($roll);
@@ -60,14 +60,8 @@ function yg_home(array $y): void
         $who = $column === 'gangVICEPRES' && (int)$g[$column] === (int)$g['gangPRESIDENT'] ? null : ($by_id[(int)$g[$column]] ?? null);
         echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
     }
-    echo '</ul><h4>War</h4>';
-    foreach (array_slice($wars, 0, 4) as $w) {
-        echo "<p class='yg-line'>" . gang_crest((int)$w['them']['gangID'], gang_plain($w['them']['gangNAME']), '', 28) . '<span>With ' . gang_link($w['them']) . ", {$w['score']} to {$w['against']}</span></p>";
-    }
-    echo $wars ? "<p><a href='yourgang.php?action=warview'>The war room</a></p>" : "<p class='quiet'>None. Enjoy it.</p>";
-    echo '<h4>The next operation</h4>' . yg_op_line($g);
-    $held = array_map(fn (array $c): string => e($c['cityname']), $db->all('SELECT `c`.`cityname` FROM `v3_turf` AS `t` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `t`.`city` WHERE `t`.`week` = ? AND `t`.`gang` = ? AND `t`.`points` >= ?
-        AND NOT EXISTS (SELECT 1 FROM `v3_turf` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`week` = `t`.`week` AND `x`.`city` = `t`.`city` AND (`x`.`points` > `t`.`points` OR `x`.`points` = `t`.`points` AND `x`.`gang` < `t`.`gang`)) ORDER BY `c`.`cityminlevel`', [turf_week(), $gid, MCC_TURF_MIN_POINTS]));
+    echo '</ul>';
+    $held = array_map(e(...), array_filter(explode('|', (string)(tonight_book($gid, (int)$userid)['held'] ?? ''))));
     echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
 }
 
@@ -243,101 +237,6 @@ function yg_heals(array $item): string
         $out[] = $what === 'hp' ? "+{$n} health" : '&minus;' . $n . ($percent ? ' of your time in hospital' : ' minutes in hospital');
     }
     return ucfirst(implode(', ', $out));
-}
-
-/* ---- war ---- */
-
-function yg_war(array $y): void
-{
-    global $db;
-    [$g, $wars] = [$y['gang'], $y['wars']];
-    $gid = (int)$g['gangID'];
-    $may = gang_can($y['powers'], 'war');
-    $mine = (int)$g['gangRESPECT'];
-    $cities = $wars ? array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityminlevel`, `cityid`'), 'cityname', 'cityid') : [];
-    if (!$wars) {
-        echo "<p class='yg-peace'>" . ui_icon('flag', 28) . '<span>You are at war with nobody.</span></p>';
-    }
-    // the whole story of two at most: a gang at war with ten others has other worries
-    $told = array_slice($wars, 0, 2);
-    $hits = gang_war_hits(array_column($told, 'id'));
-    $stories = [];
-    $ids = [];
-    foreach ($told as $w) {
-        $stories[$w['id']] = $s = gang_war_story($hits[$w['id']] ?? [], $w['ours']);
-        array_push($ids, ...array_slice(array_keys($s['people']), 0, 6), ...array_map(fn (array $d): int => (int)$d['best'][0], array_values($s['days'])));
-    }
-    $names = $ids ? array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(', ', array_map('intval', array_unique($ids))) . ')'), 'username', 'userid') : [];
-    foreach ($wars as $w) {
-        $them = $w['them'];
-        $name = gang_plain($them['gangNAME']);
-        [$us, $theirs] = [$w['score'], $w['against']];
-        $share = $us + $theirs > 0 ? (int)round(100 * $us / ($us + $theirs)) : 50;
-        $pot = $w['stake'] * ($w['met'] ? 2 : 1);
-        echo "<section class='yg-battle'><div class='yg-sides'><span>" . gang_crest($gid, gang_plain($g['gangNAME']), gang_plain($g['gangPREF']), 52) . '<b>' . number_format($us) . '<small>' . number_format($mine) . ' respect</small></b></span><h4>' . gang_link($them)
-            . '<small>' . ($w['ours'] ? 'You declared it' : 'They declared it') . ', ' . date('j M Y', $w['since']) . '</small></h4><span><b>' . number_format($theirs) . '<small>' . number_format((int)$them['gangRESPECT']) . ' respect</small></b>' . gang_crest((int)$them['gangID'], $name, '', 52) . "</span></div>
-<span class='bar' role='img' aria-label='{$us} points to {$theirs}'><i style='--v:{$share}%'></i></span><p>"
-            . ($w['ends'] > 0 ? ($us === $theirs ? 'Level' : ($us > $theirs ? 'You lead' : 'They lead')) . ', and it ends ' . date('l j M, H:i', $w['ends']) . '. ' : 'An old war, with no end set: it lasts until one side gives in or breaks. ')
-            . ($pot > 0 ? money_formatter($pot) . ' goes to the winner.' : 'Nothing is staked on it.') . '</p>';
-        if ($w['stake'] > 0 && !$w['met'] && !$w['ours'] && $w['since'] > time() - MCC_WAR_MEET_HOURS * 3600) {
-            echo $may ? '<p>They put ' . money_formatter($w['stake']) . ' on it. Match it and the winner takes both. Leave it, and theirs is still yours if you win.</p>' . yg_form('meet', '<button>Match ' . money_formatter($w['stake']) . '</button>', ['war' => $w['id']]) : "<p class='quiet'>They put " . money_formatter($w['stake']) . ' on it. Yours has a day to match it.</p>';
-        }
-        if ($w['offered'] !== null) {
-            $words = gang_text($w['offered']['surMSG']);
-            echo "<p class='yg-offer'><b>They want to surrender.</b>" . ($words !== '' ? " &ldquo;{$words}&rdquo;" : '') . '</p>';
-            echo $may ? yg_form('viewsurrenders', "<button name='what' value='accept'>Accept, and win the war</button><button class='ghost' name='what' value='refuse'>Fight on</button>", ['sur' => (int)$w['offered']['surID']], 'yg-row') : "<p class='quiet'>The president has to answer.</p>";
-        }
-        if (isset($stories[$w['id']])) {
-            echo yg_war_story($stories[$w['id']], $cities, $names);
-        }
-        if ($w['sent']) {
-            echo "<p class='quiet'>You have offered to surrender. It is up to them.</p>";
-        } elseif ($may) {
-            echo "<details class='yg-give' id='give-in-{$w['id']}'><summary>Offer to surrender</summary>" . yg_form('surrender', "<label for='msg-{$w['id']}'>A word with it</label><input type='text' id='msg-{$w['id']}' name='msg' maxlength='200' /><button class='danger'>Offer to surrender</button>", ['war' => $w['id']], 'yg-fields') . '</details>';
-        }
-        echo '</section>';
-    }
-    if ($may) {
-        $list = '';
-        foreach (gang_rivals($gid) as $r) {
-            $list .= "<option value='{$r['gangID']}'>" . e(gang_plain($r['gangNAME'])) . ' (' . number_format((int)$r['gangRESPECT']) . ' respect)</option>';
-        }
-        echo '<h4>Declare war</h4>' . ($list !== '' ? yg_form('declare', "<label for='war-on'>On</label><select id='war-on' name='gang'>{$list}</select><label for='war-stake'>Stake</label><input type='text' inputmode='numeric' id='war-stake' name='stake' placeholder='0' autocomplete='off' /><button class='danger'>Declare war</button>", [], 'yg-fields')
-            . "<p class='quiet yg-small'>A stake leaves the vault now and goes to whoever wins. They have a day to match it.</p>" : "<p class='quiet'>There is nobody left to declare it on.</p>");
-    }
-    echo "<details class='yg-give' id='war-rules'><summary>How a war is won</summary><ul class='yg-rules'><li>" . MCC_WAR_DAYS . ' days, and the better score takes it. Level is a draw, and stakes go back.</li><li>Beat one of theirs: ' . MCC_FIGHT_RESPECT['mug'] . ' points for a mugging, ' . MCC_FIGHT_RESPECT['hospitalise'] . ' for the hospital, ' . MCC_FIGHT_RESPECT['leave'] . ' for walking away. Beat off one of their attacks: ' . MCC_WAR_HELD
-        . '.</li><li>The same one of you beating the same one of them scores ' . MCC_WAR_SAME . ' times a day at most.</li><li>Each fight moves respect too. A gang with none left is finished, there and then.</li><li>If they accept your surrender, they have won.</li></ul></details>';
-    echo "<p class='yg-line'><a href='pacts.php'>Treaties</a> <a href='spy.php'>Double agents</a></p>";
-    $past = gang_old_wars($gid);
-    if ($past) {
-        echo "<h4>Wars before</h4><ul class='yg-log'>";
-        foreach ($past as $p) {
-            echo "<li><span><span class='tag " . ($p['won'] === null ? '' : ($p['won'] ? 'good' : 'bad')) . "'>" . ($p['won'] === null ? ($p['how'] === 'off' ? 'Called off' : 'Draw') : ($p['won'] ? 'Won' : 'Lost')) . '</span> ' . e(gang_plain($p['them'])) . ", {$p['score']} to {$p['against']}" . ($p['how'] === 'surrender' ? ', by surrender' : ($p['how'] === 'broken' ? ', to the end' : '')) . ($p['pot'] > 0 && $p['won'] !== null ? ', for ' . money_formatter($p['pot']) : '') . '</span><small>' . yg_when($p['ended']) . '</small></li>';
-        }
-        echo '</ul>';
-    }
-    echo "<p><a href='gangwars.php'>Every war in the city</a> &middot; <a href='yourgang.php?action=atklogs'>Your gang's fights</a></p>";
-}
-
-/** The map, the days, and who is doing the fighting. */
-function yg_war_story(array $s, array $cities, array $names): string
-{
-    if (!$s['days']) {
-        return "<p class='quiet'>Nobody has drawn blood yet.</p>";
-    }
-    $who = fn (int $id): string => isset($names[$id]) ? gang_player_link($id, $names[$id]) : 'somebody who is gone';
-    [$side, $run] = $s['streak'];
-    $o = '<p>' . ($run > 1 ? ($side === 'us' ? "Your side has won the last {$run} fights." : "They have won the last {$run} fights.") : ($side === 'us' ? 'Your side won the last fight.' : 'They won the last fight.')) . "</p><div class='yg-mapbox'>" . gang_war_map($cities, $s['cities']) . "</div><p class='quiet yg-small'>Yours first, then theirs. Gold where you are ahead.</p>";
-    $o .= "<div class='yg-war-cols'><div><h4>Day by day</h4><ol class='yg-days'>";
-    $top = max(1, ...array_map(fn (array $d): int => max($d['us'], $d['them']), array_values($s['days'])));
-    foreach (array_slice(array_reverse($s['days'], true), 0, 7, true) as $date => $d) {
-        $o .= '<li><span>' . date('D j', strtotime($date)) . "</span><span class='yg-pair'><b>{$d['us']}</b><i style='--v:" . round(100 * $d['us'] / $top) . "%'></i><i class='them' style='--v:" . round(100 * $d['them'] / $top) . "%'></i><b>{$d['them']}</b></span><small>Best: " . $who((int)$d['best'][0]) . ", {$d['best'][1]}</small></li>";
-    }
-    $o .= "</ol></div><div><h4>Who is fighting</h4><ol class='yg-fighters'>";
-    foreach (array_slice($s['people'], 0, 6, true) as $id => $p) {
-        $o .= '<li><span>' . $who($id) . '<small>' . ($p['ours'] ? 'Yours' : 'Theirs') . ', ' . yg_plural($p['wins'], 'win', 'wins') . ($p['run'] > 1 ? ", {$p['run']} without losing" : '') . "</small></span><b>{$p['points']}</b></li>";
-    }
-    return $o . '</ol></div></div>';
 }
 
 /* ---- the ladder, and rolls ---- */

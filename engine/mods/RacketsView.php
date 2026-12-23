@@ -378,7 +378,7 @@ function racket_said(string $do, array|string $out, int $block): string
         $how = ['stopped' => "They were ready for that: {$orders}.", 'past' => 'They were relying on ' . $orders . ', and it was no use at all.', 'even' => "They had {$orders}. It was a fair fight."][$out['how']];
         $text = $how . " That took {$out['hit']} off their grip.";
         if ($out['won']) {
-            return play_outcome('jackpot', "{$name} is yours", "{$how} The last of them walked off down the middle of the road. Nobody will move on you here for " . (int)(MCC_LEAN_SAFE / 3600) . ' hours. Now choose what to run.', $out['gains']);
+            return play_outcome('jackpot', "{$name} is yours", "{$how} The last of them walked off down the middle of the road. Nobody will move on you here for " . (int)(MCC_LEAN_SAFE / 3600) . ' hours. ' . (($out['war'] ?? 0) > 0 ? "{$out['war']} points in the war. " : '') . 'Now choose what to run.', $out['gains']);
         }
         return $out['over'] ? play_outcome('lose', 'They held', $text . " {$out['left']} left, and you are out of moves. " . ($out['from'] > 0 ? 'Leave it a day or two.' : 'Try again in ' . (int)(MCC_LEAN_AGAIN / 3600) . ' hours, or try next door.'), $out['gains'])
             : play_outcome($out['how'] === 'stopped' ? 'lose' : 'win', ['stopped' => 'Seen off', 'past' => 'That hurt them', 'even' => 'They felt that'][$out['how']], $text . " {$out['left']} left.", $out['gains']);
