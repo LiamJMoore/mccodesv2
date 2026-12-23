@@ -78,16 +78,19 @@ function health_tables(int $limit = 12): array
 
 /**
  * Whether backups are being made. The game cannot see what a host does, so it only knows if config.php names the
- * folder they land in: $_CONFIG['backup_dir'] = '/home/me/backups';
+ * folder they land in: $_CONFIG['backup_dir'] = '/home/me/backups'; or if tools/backup.sh has made the folder it uses, beside the game's own.
  * Returns ['state' => 'ok', 'bad' or 'unknown', 'says' => ..., 'do' => ...].
  */
 function health_backups(): array
 {
     global $_CONFIG;
     $dir = (string)($_CONFIG['backup_dir'] ?? '');
+    if ($dir === '' && @is_dir(dirname(__DIR__, 3) . '/backups')) {
+        $dir = dirname(__DIR__, 3) . '/backups';
+    }
     if ($dir === '') {
         return ['state' => 'unknown', 'says' => 'The game cannot tell whether anybody backs it up.',
-            'do' => "Ask your host, or make your own every night with mysqldump. Then name the folder in config.php, as \$_CONFIG['backup_dir'] = '/path/to/backups'; and this page will watch it."];
+            'do' => "Run tools/backup.sh every night from your host's Cron Jobs. If the copies land anywhere but a folder called backups beside the game's own, name it in config.php, as \$_CONFIG['backup_dir'] = '/path/to/backups'; and this page will watch it."];
     }
     if (!is_dir($dir) || !is_readable($dir)) {
         return ['state' => 'bad', 'says' => 'The backup folder named in config.php cannot be read.', 'do' => 'Check the path in config.php, and that the web server may read the folder. Some hosts also limit PHP to its own folder (open_basedir).'];
