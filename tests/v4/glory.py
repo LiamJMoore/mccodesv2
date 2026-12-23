@@ -125,9 +125,9 @@ def guide(srv):
     check("Your first hour" in body and "0 of 8" in body and "Get away with three crimes" in body, "a new player finds the first hour on the home page")
     s.get("/index.php", {"guide": "collect", "verf": token(s, "/helptutorial.php")})
     check(purse() == (0, 0), "nothing done, nothing paid")
-    sql("INSERT INTO v3_progress VALUES (2, 'crimes', 3), (2, 'gym', 9), (2, 'shop_buy', 1)")
+    sql("INSERT INTO v3_progress VALUES (2, 'crimes', 3), (2, 'gym', 4), (2, 'shop_buy', 1)")
     body = s.get("/helptutorial.php")[2]
-    check("2 of 8" in body and "9 of 10" in body and "Collect $500" in body, "it ticks itself off from the counters")
+    check("2 of 8" in body and "4 of 5" in body and "Collect $500" in body, "it ticks itself off from the counters")
     s.get("/helptutorial.php", {"guide": "collect"})
     s.get("/helptutorial.php", {"guide": "collect", "verf": "wrong"})
     check(purse() == (0, 0) and one("SELECT COUNT(*) FROM v4_guide WHERE userid = 2") == "0", "collecting without the form's token pays nothing")
