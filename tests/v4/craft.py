@@ -102,7 +102,8 @@ def jobs(srv, s):
     check(one("SELECT brave FROM users WHERE userid = 2") == "48" and sum("You take a look" in x for x in out) == 1 and "Be ready for" in s.get("/criminal.php")[2], "eight looks at one moment are one look")
     b = s.get("/criminal.php")[2]
     out = together(srv.base, {"do": "choose", "seq": seq(b), "way": "0"})
-    check(one("SELECT brave FROM users WHERE userid = 2") == "24" and sum("That moment has passed" in x for x in out) == 7, "and eight ways in at once are one, paid for once", [one("SELECT brave FROM users WHERE userid = 2"), sum("That moment has passed" in x for x in out)])
+    did = sum(bool(re.search(r"data-outcome='(?!info)\w+'", x)) for x in out)          # the others are told it has passed or, if it went badly, find themselves in a cell
+    check(one("SELECT brave FROM users WHERE userid = 2") == "24" and did == 1, "and eight ways in at once are one, paid for once", [one("SELECT brave FROM users WHERE userid = 2"), did])
 
     ends = set()
     for go in range(60):
