@@ -107,7 +107,7 @@ function caper_stage(int $userid, array $who, array $row, string $said, string $
     $minutes = (int)$c['crimeJAILTIME'] > 0 ? max(1, (int)round((int)$c['crimeJAILTIME'] * (100 - bonus_percent($userid, 'jail_time')) / 100)) : 0;
     $notes = array_filter([$first ? "It costs {$cost} brave once you go in" : '', $job['look'] && !$first ? 'You looked it over: +' . MCC_SCENE_LOOK['points'] : '', $job['marks'] > 0 ? 'You have been seen or hurt: &minus;' . MCC_SCENE_MARK * $job['marks'] : '',
         $heat > 2 ? 'The law is looking for you: &minus;' . MCC_SCENE_HEAT * ($heat - 2) : '']);
-    return $out . "<p class='fine'>" . ($notes ? implode('. ', $notes) . '. ' : '') . 'When a choice goes wrong, half the time it only costs you something. Otherwise it is over: even odds that you run with nothing, or get ' . ($minutes > 0 ? "{$minutes} min in jail" : 'caught') . '.</p></div>';
+    return $out . "<p class='fine'>" . ($notes ? implode('. ', $notes) . '. ' : '') . ($snag || isset($job['done']) ? '' : 'When a choice goes wrong, half the time it only costs you something. Otherwise it is over: even odds that you run with nothing, or get ' . ($minutes > 0 ? "{$minutes} min in jail" : 'caught') . '.') . '</p></div>';
 }
 
 /** Every trade, what it leans on, and what has turned up: for the foot of the page. */

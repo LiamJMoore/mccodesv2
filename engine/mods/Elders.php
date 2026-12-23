@@ -13,7 +13,7 @@ declare(strict_types=1);
  * What they taught you works in any trade, and costs less in their own. In one job there is time for MCC_ELDER_USES of them.
  *
  * You can follow MCC_ELDER_TWO. To take a third you leave one, and what that one taught you goes to sleep until they take
- * you back: MCC_ELDER_LEFT days at the least, a fee, and the proving job again. Skill, mastery and finds are never touched.
+ * you back: MCC_ELDER_LEFT days at the least, and the proving job again. Skill, mastery and finds are never touched.
  *
  * An old hand has a temper: one thing they like to see in a job and one they cannot stand, printed on their page. What you do
  * moves their regard for you, a little each day. Between lessons they want something, fall out with you, and in the end need
@@ -478,6 +478,9 @@ function elder_act(int $userid, string $trade, string $act, int $way = 0): array
                 }
                 $m = $row['life']['m'][$trade];
                 $m['b'][$at['beat']] = $way;
+                if ($m['s'] === 'gone') {
+                    $db->exec('DELETE FROM `v4_phone_msgs` WHERE `userid` = ? AND `who` = ? AND `at` > ?', [$userid, "e_{$trade}", $now]);
+                }
                 if ($at['beat'] === 'chair') {
                     $row['life']['chairs'][$trade] = $now;
                 }
