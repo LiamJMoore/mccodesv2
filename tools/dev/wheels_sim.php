@@ -10,13 +10,14 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'Art', 'mods/Heat', 'mods/Chase', 'mods/Streets', 'mods/Motors'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'Art', 'mods/Heat', 'mods/Chase', 'mods/Streets', 'mods/ModernCars', 'mods/Motors', 'mods/MotorsClassics'] as $f) {
     if (is_file("{$root}/engine/{$f}.php")) {
         require_once "{$root}/engine/{$f}.php";
     }
 }
 $car = fn (string $model, int $cond, string $engine = 'stock', string $tyres = 'stock', string $brakes = 'stock', string $frame = 'stock'): array => compact('model', 'cond', 'engine', 'tyres', 'brakes', 'frame') + ['paint' => 'navy', 'trim' => 'plain', 'ceiling' => 100];
 $cars = ['none picked out' => null, 'Whitlock Six, fair' => $car('six', 80), 'Halloran Pup, tired' => $car('pup', 40), 'Vesper, as built' => $car('vesper', 85), 'Vesper, for bends' => $car('vesper', 90, 'short', 'soft', 'big', 'gutted'),
+    'Hex GTI, as built' => $car('hexgti', 85), 'RR-Q Eight, air' => $car('rsq8', 95, 'remap', 'runflat', 'discs', 'air'), 'Otto Rosso, low' => $car('cavallo', 95, 'turbo', 'slicks', 'carbon', 'coils'),
     'Payroll Van, braced' => $car('payroll', 90, 'short', 'hard', 'stock', 'braced'), 'Carrow, all out' => $car('carrow', 95, 'blown', 'soft', 'light', 'gutted'), 'Embassy, as built' => $car('embassy', 90)];
 $turns = array_values(array_filter(chase_turns(), fn (array $t): bool => $t['mode'] === 'car'));
 $n = (int)($argv[1] ?? 20000);
@@ -59,7 +60,7 @@ foreach ($cars as $name => $c) {
 
 echo "\nRacing: won, in percent, and what a race leaves after the entry (before repairs), without and with a player's run on the line.\nLast, the slowest run that could ever get there, as two friends would like it.\n";
 $n = max(20, intdiv($n, 60));
-foreach (['Whitlock Six' => $car('six', 85), 'Vesper, for bends' => $car('vesper', 90, 'short', 'soft', 'big', 'gutted'), 'Embassy' => $car('embassy', 90, 'long')] as $name => $c) {
+foreach (['Whitlock Six' => $car('six', 85), 'Hex GTI' => $car('hexgti', 85), 'Mark Three, bends' => $car('volta3', 90, 'launch', 'slicks', 'carbon', 'coils'), 'Ronin R, bends' => $car('roninr', 90, 'exhaust', 'slicks', 'discs', 'bare'), 'Otto Rosso' => $car('cavallo', 90, 'turbo'), 'Vesper, for bends' => $car('vesper', 90, 'short', 'soft', 'big', 'gutted'), 'Embassy' => $car('embassy', 90, 'long')] as $name => $c) {
     $class = MCC_MOTORS_MODELS[$c['model']][1];
     $models = array_keys(array_filter(MCC_MOTORS_MODELS, fn (array $m): bool => $m[1] === $class));
     $fee = MCC_MOTORS_FEE[$class];
@@ -99,4 +100,31 @@ foreach (['Whitlock Six' => $car('six', 85), 'Vesper, for bends' => $car('vesper
         }
     }
     printf("%-20s %s   (%d%% of runs are near enough to be used)\n", $name, implode('   ', array_map(fn (string $k): string => sprintf('%s %4.1f%% $%s', $k, $sum[$k][1] * 100 / $sum[$k][0], number_format($sum[$k][2] / $sum[$k][0])), array_keys($sum))), $found * 100 / $tried);
+}
+
+echo "\nThe street: what four quick cars a day go to the fence for, cold and dearly, with only the classics out as it was, and with the modern cars among them.\nThen what the collectors add: one classic a week, made ready, over what the fence would have given.\n";
+$sold = function (int $class, bool $modern, string $phase): float {
+    $in = motors_parked($class, $modern, $phase);
+    return array_sum(array_map(fn (string $k): int => MCC_MOTORS_MODELS[$k][3], $in)) / count($in);
+};
+$at = fn (float $book, int $cond): float => $book * MCC_MOTORS_FENCE_PERCENT / 100 * (.3 + .7 * $cond / 100) * (1 + .25 * MCC_MOTORS_WANT_PERCENT / 100);
+foreach ([5, 20, 50] as $level) {
+    $top = motors_class_for($level);
+    [$was, $now] = [0.0, 0.0];
+    foreach (['dawn', 'day', 'dusk', 'night'] as $phase) {
+        foreach ([[$top, .25], [max(1, $top - 1), .4], [max(1, $top - 2), .35]] as [$class, $share]) {
+            $won = (MCC_MOTORS_CHANCE['quiet'] - MCC_MOTORS_CHANCE_CLASS * ($class - 1) + min(10, intdiv($level, 5))) / 100;
+            [$old, $new, $p] = [$sold($class, false, $phase), $sold($class, true, $phase), MCC_MOTORS_MODERN_OUT[$phase] / 100];
+            $was += $share * $won * $at($old, 71);
+            $now += $share * $won * $at($old * (1 - $p) + $new * $p, 71);
+        }
+    }
+    $more = 0.0;
+    for ($w = 0; $w < 400; $w++) {
+        foreach (motors_briefs(2, $level, "sim {$w}") as $who => $b) {
+            $book = MCC_MOTORS_MODELS[$b['model']][3];
+            $more += ($b['pays'] - $at($book, 71) - $book * (MCC_MOTORS_REPAIR * max(0, $b['cond'] - 71) + ['quillam' => 0, 'tusk' => MCC_MOTORS_PAINT, 'dibble' => MCC_MOTORS_FIT][$who])) / 1200 / 7;
+        }
+    }
+    printf("level %2d: was $%s a day, is $%s; the collectors add $%s\n", $level, number_format($was), number_format($now), number_format($more));
 }

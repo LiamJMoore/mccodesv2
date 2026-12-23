@@ -16,6 +16,12 @@ declare(strict_types=1);
  * regulars do, their run takes a regular's place on the start line (motors_real). It pays what it always paid. The
  * best times are up for everybody, and a driver hears once if a time of theirs is beaten.
  *
+ * There are two kinds of car. The classics are the ones the city always had. The modern ones (ModernCars.php, drawn in
+ * MotorsModern.php) come out more as it gets later, add up to what the classics of their class do, and go to the fence for
+ * as much: what the showroom asks for one has nothing to do with what a man in a yard gives without papers. One that was
+ * bought has papers, and goes back for about a third. Each kind has its own fittings; only modern cars are wrapped and
+ * dressed up, which is for looks and costs money. The classics have collectors instead: MotorsClassics.php.
+ *
  * One car may be kept for running in (motors_getaway): engine/mods/Chase.php says what it does there.
  *
  * What it is worth: four cars and four races a day, for a player who fits out a car or two and chooses sensibly (half
@@ -33,13 +39,14 @@ const MCC_MOTORS_JAIL = 6;                 // minutes, plus 4 for each class
 const MCC_MOTORS_HOT_HOURS = 12;           // a car is hot this long after it is taken...
 const MCC_MOTORS_HOT_PERCENT = 25;         // ...and the fence takes this much off
 const MCC_MOTORS_FENCE_PERCENT = 55;       // of the book price, for a car in perfect order on an ordinary day
-const MCC_MOTORS_WANT_PERCENT = 30;        // on top, for the two bodies he is after this week
+const MCC_MOTORS_WANT_PERCENT = 30;        // on top, for the bodies he is after this week: two old, two new
 const MCC_MOTORS_BAYS = 2;                 // everybody starts with two
 const MCC_MOTORS_BAY_PRICE = [3 => 15000, 4 => 50000, 5 => 150000, 6 => 400000];
 const MCC_MOTORS_REPAIR = 0.007;           // of the book price, for each point of condition (more than the fence gives back for it)
 const MCC_MOTORS_FIT = 0.04;               // of the book price in cash, for a fitting; and 2 parts plus 1 for each class
 const MCC_MOTORS_PAINT = 0.05;             // of the book price; a car in a new colour is no longer hot
 const MCC_MOTORS_PAINT_PARTS = 1;
+const MCC_MOTORS_PAPERS_PERCENT = 35;      // of the price new, for a car bought with papers, in perfect order. Never more than half of what was paid, whatever the week: nobody deals in these for a living
 const MCC_MOTORS_MIN_COND = 25;            // below this a car will not make the start line
 const MCC_MOTORS_FEE = [1 => 200, 600, 1200, 2200, 3500];       // to enter a street race, by the class of the car
 const MCC_MOTORS_PURSE = [1 => 5, 6, 7];   // times the fee for winning, by how hard the course is; second place gets two fees
@@ -57,7 +64,13 @@ const MCC_MOTORS_CLASS_STAT = 3;           // added to every figure for each cla
 /** The five things a car is good at, and the kind of road that asks for each. */
 const MCC_MOTORS_STATS = ['speed' => 'Top speed', 'pull' => 'Pull', 'corner' => 'Cornering', 'stop' => 'Braking', 'tough' => 'Strength'];
 const MCC_MOTORS_ROADS = ['straight' => ['Straight', 'speed'], 'climb' => ['Climb', 'pull'], 'bends' => ['Bends', 'corner'], 'hairpins' => ['Hairpins', 'stop'], 'cobbles' => ['Cobbles', 'tough']];
-/** name, class, body, book price, then the figures in the order of MCC_MOTORS_STATS (they add up to 250). */
+/**
+ * name, class, body, book price, then the figures in the order of MCC_MOTORS_STATS. The book is the fence's: what a car
+ * without keys, papers or a story goes by. The classics add up to 250. The modern ones (their makers, lines and prices new
+ * are in ModernCars.php) add up to MCC_MOTORS_MODERN_SUM, a shade over half a point each, and go by the same book as the
+ * classics of their class, so a street full of them is worth to a thief what the street always was.
+ */
+const MCC_MOTORS_MODERN_SUM = 253;
 const MCC_MOTORS_MODELS = [
     'pup' => ['Halloran Pup', 1, 'coupe', 1800, [42, 56, 58, 52, 42]],
     'parcel' => ['Dray Parcel Van', 1, 'van', 2200, [40, 54, 38, 50, 68]],
@@ -74,8 +87,34 @@ const MCC_MOTORS_MODELS = [
     'duquesne' => ['Duquesne Twelve', 5, 'fastback', 48000, [70, 56, 46, 46, 32]],
     'carrow' => ['Carrow Grand Prix', 5, 'roadster', 54000, [58, 58, 64, 46, 24]],
     'embassy' => ['Embassy Eight', 5, 'limousine', 50000, [58, 50, 40, 52, 50]],
+    // the modern ones
+    'pico' => ['Halloran Pico', 1, 'city', 1900, [36, 50, 60, 58, 49]],
+    'jotter' => ['Kestle Jotter Van', 1, 'van', 2200, [42, 56, 40, 50, 65]],
+    'hexgti' => ['Volker Hex GTI', 1, 'hatch', 2300, [54, 52, 57, 50, 40]],
+    'minx' => ['Morrow Minx Works', 1, 'hatch', 2200, [46, 52, 66, 54, 35]],
+    'dogger' => ['Corrigan Dogger 4x4', 2, 'pickup', 5600, [42, 62, 38, 44, 67]],
+    'hexr' => ['Volker Hex R', 2, 'hatch', 6200, [54, 58, 56, 50, 35]],
+    'volta3' => ['Volta Mark Three', 2, 'electric', 6000, [52, 66, 50, 46, 39]],
+    'type4' => ['Kaizen Type Four', 2, 'saloon', 5800, [52, 50, 62, 55, 34]],
+    'adler3' => ['Adler 340 Sport', 3, 'saloon', 13800, [58, 52, 58, 50, 35]],
+    'sternc' => ['Sternwagen C 66 S', 3, 'saloon', 14600, [64, 60, 46, 50, 33]],
+    'roninr' => ['Kaizen Ronin R', 3, 'coupe', 14800, [60, 58, 58, 45, 32]],
+    'stagv8' => ['Mustering Stag V8', 3, 'coupe', 13500, [66, 58, 40, 45, 44]],
+    'warden' => ['Albion Warden 110', 3, 'suv', 14100, [44, 60, 38, 46, 65]],
+    'rs6' => ['Ansel RR Six Estate', 4, 'estate', 28000, [62, 58, 50, 48, 35]],
+    'rsq8' => ['Ansel RR-Q Eight', 4, 'suv', 28500, [58, 60, 44, 47, 44]],
+    'gwagen' => ['Sternwagen G Brick 66', 4, 'suv', 28600, [50, 58, 36, 46, 63]],
+    'sovereign' => ['Albion Sovereign Memoir', 4, 'suv', 27400, [54, 52, 42, 51, 54]],
+    'carrera' => ['Pfeiffer Six Eleven S', 4, 'coupe', 28900, [56, 52, 62, 56, 27]],
+    'voltap' => ['Volta Tartan Heart', 4, 'electric', 26600, [66, 68, 44, 43, 32]],
+    'toro' => ['Bramante Toro', 5, 'supercar', 50000, [64, 58, 60, 48, 23]],
+    'uragano' => ['Bramante Uragano SUV', 5, 'suv', 49000, [62, 60, 46, 45, 40]],
+    'cavallo' => ['Cavallino Otto Rosso', 5, 'supercar', 51500, [60, 54, 66, 52, 21]],
+    'phantasm' => ['Royle Phantasm', 5, 'limousine', 50500, [54, 54, 38, 50, 57]],
+    'veloce' => ['Baptiste Veloce Sixteen', 5, 'hypercar', 56000, [76, 64, 48, 43, 22]],
 ];
-const MCC_MOTORS_BODIES = ['coupe' => 'coupes', 'van' => 'vans', 'sedan' => 'saloons', 'pickup' => 'pickups', 'wagon' => 'estates', 'roadster' => 'roadsters', 'fastback' => 'fastbacks', 'limousine' => 'limousines'];
+const MCC_MOTORS_BODIES = ['coupe' => 'coupes', 'van' => 'vans', 'sedan' => 'saloons', 'pickup' => 'pickups', 'wagon' => 'estates', 'roadster' => 'roadsters', 'fastback' => 'fastbacks', 'limousine' => 'limousines',
+    'city' => 'city cars', 'hatch' => 'hot hatches', 'saloon' => 'sports saloons', 'electric' => 'electric cars', 'suv' => 'big SUVs', 'estate' => 'fast estates', 'supercar' => 'supercars', 'hypercar' => 'hypercars'];
 /** Fittings: name, what it does to each figure, wear on tyres and engine in percent (100 is ordinary), a line about it. */
 const MCC_MOTORS_FITTINGS = [
     'engine' => ['label' => 'Engine', 'options' => [
@@ -83,26 +122,49 @@ const MCC_MOTORS_FITTINGS = [
         'long' => ['Long gears', [13, -7, 0, 0, -2], 100, 'Slow away, then nothing catches it.'],
         'short' => ['Short gears', [-7, 13, 0, 0, -2], 100, 'Climbs like a cat and runs out of breath.'],
         'blown' => ['Supercharger', [9, 9, -3, -3, -7], 100, 'Quick everywhere it stays in one piece. Double the wear.'],
+        'remap' => ['Remap', [8, 8, -2, -4, -5], 130, 'A man with a laptop. More of everything, most of it through the tyres.'],
+        'turbo' => ['Big turbo', [16, -8, -3, 0, -1], 100, 'Nothing, nothing, nothing, then the horizon.'],
+        'exhaust' => ['Straight pipe', [-4, 12, 0, 0, -4], 100, 'Shoves from low down. They can hear it in the next postcode.'],
+        'launch' => ['Launch mode', [-3, 15, -2, -4, -2], 115, 'Leaves the line like a dropped tray. Runs short later on.'],
     ]],
     'tyres' => ['label' => 'Tyres', 'options' => [
         'stock' => ['Road tyres', [0, 0, 0, 0, 0], 100, 'Good enough for church.'],
         'soft' => ['Soft rubber', [0, 2, 13, 3, -13], 145, 'Grips in the wet and in the bends. Gone by breakfast.'],
         'hard' => ['Hard rubber', [4, 0, -10, -4, 13], 70, 'Lasts, and shrugs off cobbles. Skates in the rain.'],
+        'slicks' => ['Semi-slicks', [2, -2, 14, 4, -13], 155, 'Road legal, the way the car is yours. Glue in the dry, soap in the wet.'],
+        'season' => ['All-seasons', [-3, 0, 4, 3, 0], 85, 'Sensible, and the only thing to be on when it rains.'],
+        'runflat' => ['Run-flats', [2, 0, -8, -3, 13], 70, 'Nails, kerbs, cobbles: they carry on. They tell you about it.'],
     ]],
     'brakes' => ['label' => 'Brakes', 'options' => [
         'stock' => ['Small drums', [0, 0, 0, 0, 0], 100, 'They work if you plan ahead.'],
         'big' => ['Big drums', [-4, -4, 2, 13, -2], 100, 'Stops where you point. Heavy to haul about.'],
         'light' => ['Light drums', [5, 7, 2, -9, 0], 100, 'Less to carry. Less to stop with.'],
+        'carbon' => ['Carbon brakes', [2, -2, 1, 15, -11], 100, 'Stop like a wall. Squeal like a pig, and do not care for potholes.'],
+        'discs' => ['Six-pot steel', [-4, -3, 2, 11, -1], 100, 'Red ones. Heavy, honest, and they look the part at the lights.'],
+        'drilled' => ['Drilled discs', [4, 6, 1, -7, 0], 100, 'Mostly holes. The holes weigh nothing.'],
     ]],
     'frame' => ['label' => 'Weight', 'options' => [
         'stock' => ['All the trim', [0, 0, 0, 0, 0], 100, 'Seats, heater, ashtrays.'],
         'gutted' => ['Stripped out', [5, 6, 5, 2, -13], 100, 'One seat and a bucket of bolts saved.'],
         'braced' => ['Braced frame', [-6, -5, 0, -1, 17], 100, 'Takes a beating. Weighs like a safe.'],
+        'air' => ['Air suspension', [-3, -4, 0, -1, 13], 100, 'Down for the photographs, up for the cobbles. A compressor to carry.'],
+        'coils' => ['Coilovers', [1, 0, 13, 2, -12], 100, 'Low and flat. You will know every drain cover by name.'],
+        'bare' => ['Back seats out', [6, 6, 3, 2, -13], 100, 'Two seats and an echo. The dog is not happy.'],
     ]],
 ];
+/** What is made for modern cars, by part; everything else but 'stock' is for the classics. 'launch' is for those that plug in, and 'turbo' and 'exhaust' for those that do not. */
+const MCC_MOTORS_MODERN_FITS = ['engine' => ['remap', 'turbo', 'exhaust', 'launch'], 'tyres' => ['slicks', 'season', 'runflat'], 'brakes' => ['carbon', 'discs', 'drilled'], 'frame' => ['air', 'coils', 'bare']];
+/** What a modern car says where a classic has drums and ashtrays: part => [label, name, line]. */
+const MCC_MOTORS_MODERN_STOCK = ['engine' => ['Engine', 'As built', 'What the factory had in mind, and the insurers.'], 'tyres' => ['Tyres', 'Road tyres', 'Good enough for the school run.'],
+    'brakes' => ['Brakes', 'Standard discs', 'They work. The car would rather do it itself.'], 'frame' => ['Ride', 'Standard springs', 'Four seats, nine sockets, one crisp under the mat.']];
 const MCC_MOTORS_PAINTS = ['black' => ['Undertaker black', '#26272D'], 'oxblood' => ['Oxblood', '#6E2426'], 'bottle' => ['Bottle green', '#23463A'], 'navy' => ['Harbour blue', '#24405F'], 'cream' => ['Old cream', '#CFC3A2'],
-    'dove' => ['Dove grey', '#80858A'], 'tan' => ['Raincoat tan', '#99774C'], 'plum' => ['Plum', '#4D2F4C'], 'teal' => ['Faded teal', '#3F7274'], 'brick' => ['Brick', '#A24C31']];
-const MCC_MOTORS_TRIMS = ['plain' => 'Plain', 'twotone' => 'Two-tone', 'stripe' => 'Gold line', 'number' => 'Race number'];
+    'dove' => ['Dove grey', '#80858A'], 'tan' => ['Raincoat tan', '#99774C'], 'plum' => ['Plum', '#4D2F4C'], 'teal' => ['Faded teal', '#3F7274'], 'brick' => ['Brick', '#A24C31'],
+    'fridge' => ['Fridge white', '#E6E7E3'], 'chalk' => ['Wet chalk', '#A9ACA8'], 'divorce' => ['Divorce grey', '#535860'], 'apology' => ['Apology red', '#B92D2A'], 'cone' => ['Traffic cone', '#DA6A26'],
+    'custard' => ['Custard', '#DDB92F'], 'lizard' => ['Lizard', '#5F9A3C'], 'lido' => ['Lido blue', '#3390B8'], 'beetle' => ['Beetle', '#4A4181'], 'salmon' => ['Salmon', '#CC7F86']];
+const MCC_MOTORS_OLD_PAINTS = 10;          // the first ten are what classics are found in; modern ones are found in any
+const MCC_MOTORS_TRIMS = ['plain' => 'Plain', 'twotone' => 'Two-tone', 'stripe' => 'Gold line', 'number' => 'Race number',
+    'satin' => 'Satin wrap', 'blackout' => 'Chrome delete', 'carbon' => 'Carbon roof and bonnet', 'camo' => 'Camouflage wrap', 'fade' => 'Splinter fade', 'livery' => 'Team livery'];
+const MCC_MOTORS_WRAPS = ['satin', 'blackout', 'carbon', 'camo', 'fade', 'livery'];               // for modern cars only
 /** What can be noticed about an owner: points on a quiet job, points on a quick one, condition of the car, what gives it away. */
 const MCC_MOTORS_OWNERS = [
     'asleep' => [12, -14, 0, ['The owner sleeps right above, with the window open.', 'Lamp just went out upstairs. The curtains are thin.']],
@@ -113,6 +175,39 @@ const MCC_MOTORS_OWNERS = [
     'dust' => [9, 9, -18, ['A week of dust on the glass. Nobody has moved it.', 'Four parking tickets under the wiper.']],
     'known' => [-9, -9, 16, ['Polished, and no plates. People know whose car this is.', 'Three men in the cafe opposite all look at it a lot.']],
 ];
+/** The same owners, beside a car made this century. */
+const MCC_MOTORS_TELLS = [
+    'asleep' => ['The app says it is parked. The owner\'s bedroom light says so too.', 'A window is open right above, and somebody up there is snoring in two languages.', 'Charging lead through the letterbox. Whoever is on the other end is asleep.'],
+    'dog' => ['The doorbell has a camera. The camera has a dog.', 'A small dog is watching from the parcel shelf of the car behind. It has opinions.', 'Beware of the dog, says the sign. The dog has signed it.'],
+    'bar' => ['Hazards on, engine running, owner inside ordering one coffee with eleven instructions.', 'The driver is in the barber\'s, half way through, and cannot run like that.', 'He has gone in for a scratchcard. He is scratching it at the counter.'],
+    'beat' => ['Two constables are eating noodles on the wall opposite. They have pudding to come.', 'A patrol car is parked nose out at the corner, doing the crossword.', 'A traffic warden is photographing the one behind, from four sides, with care.'],
+    'crowd' => ['The gym empties in ten minutes, and they all park here.', 'Two hundred people are about to come out of a talk about property.', 'A birthday party is filming itself on the steps. You would be in it.'],
+    'dust' => ['Somebody has written CLEAN ME in the dust. Somebody else has written SELL ME.', 'A leaf has grown through the wiper. It has a bud on it.', 'Three delivery cards on the windscreen, all for the same parcel.'],
+    'known' => ['Private plate, spotless, and it is parked across two spaces. Nobody has said a word to him about it.', 'Four boys are having their photograph taken with it. Politely, from a distance.', 'The cafe has put a cone out to keep the space. The cone has a name on it.'],
+];
+/** What is said when it is over, by how it went and how it was tried: two of the old ones, and the rest for cars with a start button. */
+const MCC_MOTORS_SAID = [
+    'won quiet' => ['Not a mark on it that was not there before.', 'You were three streets away before the radio stopped playing somebody else\'s favourites.'],
+    'won quick' => ['You broke the lock and bent a few things on the way out.', 'There is glass in your sleeve and a door that will not quite shut. It drives.'],
+    'no quiet' => ['Footsteps, before the lock gave. You walked away whistling.', 'A light went on, then another. You read a bus timetable until they went off again.'],
+    'no quick' => ['It coughed, stalled and woke somebody. You ran.', 'It moved a yard, and so did you, in opposite directions.'],
+    'cell quiet' => ['You were still working the lock when somebody asked what you were doing.', 'A torch came on behind you. It had a sergeant on the other end of it.'],
+    'cell quick' => ['The glass went, and so did every window in the street.', 'It started first time. So did the van with the blue lamp on it.'],
+];
+const MCC_MOTORS_SAID_NOW = [
+    'won quiet' => ['It wished you good evening and asked if you wanted the same station as yesterday.', 'The mirrors folded out, the seat slid forward, and it called you Gavin.', 'It has offered to share your journey with a woman called Denise. You declined.', 'It asked you to rate the parking. Five stars. It was not your parking.', 'It has heated the seat for you. Nobody in your life has ever heated a seat for you.'],
+    'won quick' => ['The alarm went through all six of its tunes and then, as they do, gave up.', 'You have left some trim behind, and a cup holder. You do not feel you will miss the cup holder.', 'It says a tyre is low, a door is open and your heart rate is high.', 'It bonged at you about the seat belt for a mile. You put it on in the end.', 'It took the bollard with it. The bollard was not in the brochure.'],
+    'no quiet' => ['It flashed its lights, folded its mirrors in and would not discuss it.', 'It spoke to you. It said "Please step away", in the voice of somebody\'s aunt.', 'The owner\'s telephone rang upstairs. It was the car.', 'You sat in it for a minute and a half while it installed an update. Then you left.'],
+    'no quick' => ['Every light on it came on, and then every light in the street.', 'It rolled two feet and put its own handbrake on. You admired that, running.', 'It reported you to somebody in another country, who was very polite about it.', 'It wanted a finger on the sensor. You had one for it, but not the right one.'],
+    'cell quiet' => ['It had locked you in by then. They took their time, and one of them bought crisps.', 'The car had filmed all of it, from eight sides. You come out well in two of them.', 'It drove itself to the kerb, put its hazards on and waited with you.', 'It had rung them itself. It was still on the line when they arrived.'],
+    'cell quick' => ['Three people filmed it and one of them was a constable.', 'You got as far as the next speed bump, which is where the constables were eating.', 'You were doing well until it announced an incident, a location and a recommended response.', 'The whole street came out in slippers. One of the slippers had a warrant card.'],
+];
+/** How likely it is that a parked car is a modern one, in percent, by the part of the day; and those that are only out after dark, or nearly. */
+const MCC_MOTORS_MODERN_OUT = ['dawn' => 35, 'day' => 45, 'dusk' => 60, 'night' => 65];
+const MCC_MOTORS_LATE = ['roninr', 'stagv8', 'carrera', 'voltap', 'toro', 'cavallo', 'phantasm', 'veloce'];
+const MCC_MOTORS_RARE = ['veloce'];        // one of these for every five of another
+/** What a dress-up costs, in percent of the price new. Putting it back as it came is free. */
+const MCC_MOTORS_LOOKS = ['tint' => ['Glass', 0.4], 'rims' => ['Wheels', 1.5], 'glow' => ['Lamps', 0.5]];
 const MCC_MOTORS_PLANS = [
     'hard' => ['Start hard', 'Quicker over the first two sections. Eats the tyres.'],
     'save' => ['Save the tyres', 'Give a little away early and still have grip at the end.'],
@@ -165,19 +260,74 @@ function motors_class_for(int $level): int
     return $class;
 }
 
+/** The models of a class that may stand at a kerb at this part of the day, one entry for each chance. */
+function motors_parked(int $class, bool $modern, string $phase): array
+{
+    $out = [];
+    foreach (MCC_MOTORS_MODELS as $k => $m) {
+        if ($m[1] === $class && $modern === motors_modern($k) && (in_array($phase, ['dusk', 'night'], true) || !in_array($k, MCC_MOTORS_LATE, true))) {
+            array_push($out, ...array_fill(0, !$modern || in_array($k, MCC_MOTORS_RARE, true) ? 1 : 5, $k));
+        }
+    }
+    return $out;
+}
+
+/** What there is to choose from: MCC_MOTORS_TINTS, MCC_MOTORS_RIMS or MCC_MOTORS_GLOWS. */
+function motors_look_card(string $what): array
+{
+    return ['tint' => MCC_MOTORS_TINTS, 'rims' => MCC_MOTORS_RIMS, 'glow' => MCC_MOTORS_GLOWS][$what] ?? [];
+}
+
+/** The fittings made for a car, in the shape of MCC_MOTORS_FITTINGS. */
+function motors_fittings(string $model): array
+{
+    $modern = motors_modern($model);
+    $not = !$modern ? [] : (MCC_MOTORS_MODELS[$model][2] === 'electric' ? ['turbo', 'exhaust'] : ['launch']);
+    $out = MCC_MOTORS_FITTINGS;
+    foreach ($out as $part => $def) {
+        $out[$part]['options'] = array_filter($def['options'], fn (string $o): bool => $o === 'stock' || (in_array($o, MCC_MOTORS_MODERN_FITS[$part], true) === $modern && !in_array($o, $not, true)), ARRAY_FILTER_USE_KEY);
+        if ($modern) {
+            [$out[$part]['label'], $out[$part]['options']['stock'][0], $out[$part]['options']['stock'][3]] = MCC_MOTORS_MODERN_STOCK[$part];
+        }
+    }
+    if ($modern && $not === ['turbo', 'exhaust']) {
+        [$out['engine']['label'], $out['engine']['options']['remap'][0], $out['engine']['options']['remap'][3]] = ['Motors', 'Unlocked software', 'It could always do this. They wanted a monthly payment for it.'];
+    }
+    return $out;
+}
+
+/** The finishes a car can be given. */
+function motors_trims(string $model): array
+{
+    return motors_modern($model) ? MCC_MOTORS_TRIMS : array_diff_key(MCC_MOTORS_TRIMS, array_flip(MCC_MOTORS_WRAPS));
+}
+
+/** One of a kind of car, in words: "hot hatch". */
+function motors_body(string $body): string
+{
+    return $body === 'hatch' ? 'hot hatch' : rtrim(MCC_MOTORS_BODIES[$body], 's');
+}
+
 /** The cars parked where a player is: [1 => ['model', 'paint', 'cond', 'owner', 'line'], ...]. */
 function motors_street(int $userid, int $city, int $level, string $slot): array
 {
     $out = [];
     $top = motors_class_for($level);
+    $phase = substr($slot, 11);
+    $phase = isset(MCC_MOTORS_MODERN_OUT[$phase]) ? $phase : 'day';
     for ($spot = 1; $spot <= MCC_MOTORS_SPOTS; $spot++) {
         $r = motors_random("street|{$userid}|{$city}|{$slot}|{$spot}");
         $roll = $r(1, 100);
         $class = max(1, $roll <= 25 ? $top : ($roll <= 65 ? $top - 1 : $top - 2));
-        $models = array_keys(array_filter(MCC_MOTORS_MODELS, fn ($m) => $m[1] === $class));
         $owner = array_keys(MCC_MOTORS_OWNERS)[$r(0, count(MCC_MOTORS_OWNERS) - 1)];
-        $out[$spot] = ['model' => $models[$r(0, count($models) - 1)], 'paint' => array_keys(MCC_MOTORS_PAINTS)[$r(0, count(MCC_MOTORS_PAINTS) - 1)],
-            'cond' => max(30, min(98, $r(52, 90) + MCC_MOTORS_OWNERS[$owner][2])), 'owner' => $owner, 'line' => MCC_MOTORS_OWNERS[$owner][3][$r(0, 1)]];
+        $modern = $r(1, 100) <= MCC_MOTORS_MODERN_OUT[$phase];
+        $models = motors_parked($class, $modern, $phase);
+        $out[$spot] = ['model' => $models[$r(0, count($models) - 1)], 'paint' => array_keys(MCC_MOTORS_PAINTS)[$r(0, ($modern ? count(MCC_MOTORS_PAINTS) : MCC_MOTORS_OLD_PAINTS) - 1)],
+            'cond' => max(30, min(98, $r(52, 90) + MCC_MOTORS_OWNERS[$owner][2])), 'owner' => $owner, 'line' => $modern ? MCC_MOTORS_TELLS[$owner][$r(0, 2)] : MCC_MOTORS_OWNERS[$owner][3][$r(0, 1)]];
+        if ($modern && $r(1, 100) <= 35) {                       // somebody has spent money on it, and it comes with the car
+            $what = array_keys(MCC_MOTORS_LOOKS)[$r(0, 2)];
+            $out[$spot][$what] = array_keys(motors_look_card($what))[$r(1, count(motors_look_card($what)) - 1)];
+        }
     }
     return $out;
 }
@@ -196,6 +346,12 @@ function motors_cond_word(int $cond): string
 }
 
 // ---------------------------------------------------------------- cars
+
+/** Whether a model is one of the modern cars; every other is a classic. */
+function motors_modern(string $model): bool
+{
+    return isset(MCC_MODERN_CARS[$model]);
+}
 
 /** The five figures of a car as it stands, and how fast it goes through tyres (100 is ordinary). */
 function motors_stats(array $car): array
@@ -216,13 +372,16 @@ function motors_stats(array $car): array
     return ['stats' => $stats, 'wear' => $wear];
 }
 
-/** The bodies the fence is after this week. */
+/** The bodies the fence is after this week: two of the eight there have always been, and two of the eight that came with the modern cars. */
 function motors_wants(?string $week = null): array
 {
-    $r = motors_random('wants|' . ($week ?? turf_week()));
-    $bodies = array_keys(MCC_MOTORS_BODIES);
-    $a = $r(0, count($bodies) - 1);
-    return [$bodies[$a], $bodies[($a + $r(1, count($bodies) - 1)) % count($bodies)]];
+    $out = [];
+    foreach (array_chunk(array_keys(MCC_MOTORS_BODIES), 8) as $i => $bodies) {
+        $r = motors_random('wants|' . ($week ?? turf_week()) . ($i > 0 ? '|new' : ''));
+        $a = $r(0, 7);
+        array_push($out, $bodies[$a], $bodies[($a + $r(1, 7)) % 8]);
+    }
+    return $out;
 }
 
 /** What the fence pays today, for a body, in percent of his usual price: 85 to 115. */
@@ -235,6 +394,9 @@ function motors_price(array $car, ?int $now = null): int
 {
     $now ??= time();
     [, , $body, $book] = MCC_MOTORS_MODELS[$car['model']];
+    if ((int)($car['papers'] ?? 0) > 0 && motors_modern($car['model'])) {           // it can be sold over a counter, so it is
+        return (int)round(MCC_MODERN_CARS[$car['model']][4] * MCC_MOTORS_PAPERS_PERCENT / 100 * (0.3 + 0.7 * (int)$car['cond'] / 100));
+    }
     $p = $book * MCC_MOTORS_FENCE_PERCENT / 100 * (0.3 + 0.7 * (int)$car['cond'] / 100) * motors_market($body, date('Y-m-d', $now)) / 100;
     $p *= in_array($body, motors_wants(turf_week($now)), true) ? 1 + MCC_MOTORS_WANT_PERCENT / 100 : 1;
     return (int)round($p * ((int)$car['hot_until'] > $now ? 1 - MCC_MOTORS_HOT_PERCENT / 100 : 1));
@@ -328,6 +490,27 @@ function motors_car(int $userid, int $id): array|string
     return chase_has($id) ? 'That car has the police behind it at this moment. Lose them first.' : $car;
 }
 
+/**
+ * Put a new car in a lock-up: perfect, cold and with its papers. The number of the car, or a sentence saying why not.
+ * To be called inside motors_do()'s transaction (the garage row is locked there); whoever calls it takes the money.
+ */
+function motors_new(int $userid, string $model, string $paint, string $trim): int|string
+{
+    global $db;
+    if (!motors_modern($model)) {
+        return 'Nobody sells those new.';
+    }
+    if (!isset(MCC_MOTORS_PAINTS[$paint], motors_trims($model)[$trim])) {
+        return 'Choose a colour from the card.';
+    }
+    motors_garage($userid);
+    $bays = (int)$db->value('SELECT `bays` FROM `v4_motor_garage` WHERE `userid` = ? FOR UPDATE', [$userid]) + patron_extra($userid, 'bay');
+    if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= $bays) {
+        return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
+    }
+    return (int)$db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $paint, 'trim' => $trim, 'cond' => 100, 'ceiling' => 100, 'hot_until' => 0, 'papers' => 1, 'taken' => time()]);
+}
+
 /** Pick out the car to run in, or none (0). */
 function motors_getaway(int $userid, int $id): array|string
 {
@@ -396,7 +579,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
             return ['won' => false, 'jail' => $jail, 'parked' => $parked, 'how' => $how];
         }
         $cond = $how === 'quick' ? max(MCC_MOTORS_MIN_COND, $parked['cond'] - random_int(8, 18)) : $parked['cond'];
-        $id = $db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $parked['paint'], 'cond' => $cond, 'ceiling' => 100, 'hot_until' => $now + MCC_MOTORS_HOT_HOURS * 3600, 'taken' => $now]);
+        $id = $db->insert('v4_motor_cars', array_intersect_key($parked, MCC_MOTORS_LOOKS) + ['userid' => $userid, 'model' => $model, 'paint' => $parked['paint'], 'cond' => $cond, 'ceiling' => 100, 'hot_until' => $now + MCC_MOTORS_HOT_HOURS * 3600, 'taken' => $now]);
         $exp = (int)pace_apply(max(20, intdiv(MCC_MOTORS_MODELS[$model][3], 100)), $userid);
         $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
         progress_add($userid, 'cars_stolen');
@@ -408,6 +591,29 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
     return $out;
 }
 
+/** A line for how a try went: 'won', 'no' or 'cell', then how it was made. */
+function motors_said(string $went, string $how, string $model): string
+{
+    $lines = (motors_modern($model) ? MCC_MOTORS_SAID_NOW : MCC_MOTORS_SAID)["{$went} {$how}"];
+    return $lines[random_int(0, count($lines) - 1)];
+}
+
+/** Why a car may not go yet, or null: the showroom may still be owed for it. $to is 'money' or 'parts'. */
+function motors_tied(int $id, string $to): ?string
+{
+    return function_exists('showroom_ties') ? showroom_ties($id, $to) : null;
+}
+
+/** Take a car off the books, here and at the showroom. For use inside motors_do(). */
+function motors_gone(int $id): void
+{
+    global $db;
+    $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);
+    if (function_exists('showroom_gone')) {
+        showroom_gone($id);
+    }
+}
+
 /** Sell to the fence. $quoted is the price the player was shown: he does not pay less without asking. */
 function motors_sell(int $userid, int $id, int $quoted): array|string
 {
@@ -417,11 +623,14 @@ function motors_sell(int $userid, int $id, int $quoted): array|string
         if (is_string($car)) {
             return $car;
         }
+        if (($why = motors_tied($id, 'money')) !== null) {
+            return $why;
+        }
         $price = motors_price($car);
         if ($price < $quoted) {
             return 'The fence has changed his mind. It is ' . money_formatter($price) . ' now.';
         }
-        $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);
+        motors_gone($id);
         if ($price > 0) {
             $db->exec('UPDATE `users` SET `money` = `money` + ? WHERE `userid` = ?', [$price, $userid]);
             ledger_add($userid, 'money', $price, 'sold a ' . motors_note($car));
@@ -438,8 +647,11 @@ function motors_strip(int $userid, int $id): array|string
         if (is_string($car)) {
             return $car;
         }
+        if (($why = motors_tied($id, 'parts')) !== null) {
+            return $why;
+        }
         $parts = motors_strip_parts($car);
-        $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ?', [$id]);
+        motors_gone($id);
         $db->exec('UPDATE `v4_motor_garage` SET `parts` = `parts` + ? WHERE `userid` = ?', [$parts, $userid]);
         return ['car' => $car, 'parts' => $parts];
     });
@@ -486,6 +698,9 @@ function motors_fit(int $userid, int $id, string $part, string $option): array|s
         if ($car[$part] === $option) {
             return 'That is already on the car.';
         }
+        if (!isset(motors_fittings($car['model'])[$part]['options'][$option])) {
+            return motors_modern($car['model']) ? 'Nothing of the sort will bolt on to that.' : 'It was built before any of that. Leave it its manners.';
+        }
         $cost = $option === 'stock' ? ['money' => 0, 'parts' => 0] : motors_fit_cost($car);
         if (!motors_pay($userid, $cost['money'], $cost['parts'], 'fitted out a ' . motors_note($car))) {
             return "That takes {$cost['parts']} parts and " . money_formatter($cost['money']) . '. You are short.';
@@ -506,6 +721,9 @@ function motors_paint(int $userid, int $id, string $paint, string $trim): array|
         if (is_string($car)) {
             return $car;
         }
+        if (!isset(motors_trims($car['model'])[$trim])) {
+            return 'They will not wrap a classic. They were quite short about it.';
+        }
         if ($car['paint'] === $paint && $car['trim'] === $trim) {
             return 'It looks like that already.';
         }
@@ -516,6 +734,46 @@ function motors_paint(int $userid, int $id, string $paint, string $trim): array|
         $hot = $car['paint'] === $paint ? (int)$car['hot_until'] : 0;            // a coat of the same colour fools nobody
         $db->exec('UPDATE `v4_motor_cars` SET `paint` = ?, `trim` = ?, `hot_until` = ? WHERE `id` = ?', [$paint, $trim, $hot, $id]);
         return ['car' => $car, 'money' => $cost, 'cooled' => (int)$car['hot_until'] > time() && $hot === 0];
+    });
+}
+
+/** What a change of glass, wheels or lamps costs on this car. */
+function motors_look_cost(array $car, string $what): int
+{
+    return (int)round(MCC_MODERN_CARS[$car['model']][4] * MCC_MOTORS_LOOKS[$what][1] / 100);
+}
+
+/** Dress a modern car: $want is any of 'tint', 'rims' and 'glow'. What is on it already costs nothing, and nor does going back to how it came. */
+function motors_dress(int $userid, int $id, array $want): array|string
+{
+    global $db;
+    $want = array_intersect_key($want, MCC_MOTORS_LOOKS);
+    foreach ($want as $what => $option) {
+        if (!is_string($option) || !isset(motors_look_card($what)[$option])) {
+            return 'They do not stock that.';
+        }
+    }
+    return motors_do($userid, function () use ($db, $userid, $id, $want): array|string {
+        $car = motors_car($userid, $id);
+        if (is_string($car)) {
+            return $car;
+        }
+        if (!motors_modern($car['model'])) {
+            return 'Not on a classic. There are people who would find out.';
+        }
+        $new = array_filter($want, fn (string $o, string $what): bool => $car[$what] !== $o, ARRAY_FILTER_USE_BOTH);
+        if (!$new) {
+            return 'It looks like that already.';
+        }
+        $cost = 0;
+        foreach ($new as $what => $o) {
+            $cost += $o === array_key_first(motors_look_card($what)) ? 0 : motors_look_cost($car, $what);
+        }
+        if (!motors_take($userid, $cost, 'dressed up a ' . motors_note($car))) {
+            return 'That comes to ' . money_formatter($cost) . '. You are short.';
+        }
+        $db->exec('UPDATE `v4_motor_cars` SET `' . implode('` = ?, `', array_keys($new)) . '` = ? WHERE `id` = ?', [...array_values($new), $id]);      // the keys are those of MCC_MOTORS_LOOKS
+        return ['car' => $new + $car, 'money' => $cost, 'new' => $new];
     });
 }
 
@@ -606,7 +864,7 @@ function motors_cut_chance(array $course, array $stats): int
 function motors_entrant(string $name, array $car, string $plan): array
 {
     $s = motors_stats($car);
-    return ['name' => $name, 'stats' => $s['stats'], 'wear' => $s['wear'], 'tyres' => $car['tyres'], 'cond' => (int)$car['cond'], 'plan' => $plan, 'car' => array_intersect_key($car, array_flip(['model', 'paint', 'trim', 'tyres', 'cond']))];
+    return ['name' => $name, 'stats' => $s['stats'], 'wear' => $s['wear'], 'tyres' => $car['tyres'], 'cond' => (int)$car['cond'], 'plan' => $plan, 'car' => array_intersect_key($car, array_flip(['model', 'paint', 'trim', 'tyres', 'cond', 'frame', 'tint', 'rims', 'glow']))];
 }
 
 function motors_rivals(array $course, int $class): array
@@ -641,7 +899,7 @@ function motors_run(array $course, array $entrants, bool $luck = true): array
             $v = 50 + ($d['stats'][MCC_MOTORS_ROADS[$road][1]] - 50) * MCC_MOTORS_MACHINE;
             $v = $v * (0.85 + 0.15 * $d['cond'] / 100) + $form + ($luck ? random_int(-80, 80) / 10 : 0) - $gone;
             if ($course['rain'] && in_array($road, ['bends', 'hairpins'], true)) {
-                $v -= ['soft' => 1, 'hard' => 14][$d['tyres']] ?? 8;
+                $v -= ['soft' => 1, 'season' => 2, 'runflat' => 11, 'hard' => 14, 'slicks' => 18][$d['tyres']] ?? 8;
             }
             $v += $i < 2 ? ['hard' => 11, 'save' => -2, 'cut' => 0][$d['plan']] : 0;
             $t = $course['par'][$i] * 10000 / (75 + max(5.0, $v) / 2);

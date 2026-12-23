@@ -135,10 +135,10 @@ function motors_race_card(array $r): string
     };
 }
 
-$view = in_choice('v', ['street', 'garage', 'race', 'board'], 'street', $_GET);
+$view = in_choice('v', ['street', 'garage', 'race', 'classics', 'board'], 'street', $_GET);
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['lift', 'sell', 'strip', 'fit', 'paint', 'repair', 'bay', 'race', 'challenge', 'accept', 'decline', 'getaway', 'hush'], '', $_POST);
+    $do = in_choice('do', ['lift', 'sell', 'strip', 'fit', 'paint', 'repair', 'bay', 'race', 'challenge', 'accept', 'decline', 'getaway', 'hush', 'dress', 'place'], '', $_POST);
     $car = in_int('car', 0, $_POST);
     $plan = in_choice('plan', array_keys(MCC_MOTORS_PLANS), '', $_POST);
     if (!verify_csrf_code('motors', in_str('verf', 64, '', $_POST)) || $do === '') {
@@ -148,12 +148,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (is_array($r)) {
             $name = e(MCC_MOTORS_MODELS[$r['parked']['model']][0]);
             if ($r['won']) {
-                $said = play_outcome('win', "The {$name} is yours", ($r['how'] === 'quiet' ? 'Not a mark on it that was not there before.' : 'You broke the lock and bent a few things on the way out.')
+                $said = play_outcome('win', "The {$name} is yours", motors_said('won', $r['how'], $r['parked']['model'])
                     . " It is in your lock-up at {$r['cond']}% condition, and hot for " . MCC_MOTORS_HOT_HOURS . " hours. <a href='motors.php?v=garage&amp;car={$r['car']}'>Look it over</a>", ['item' => MCC_MOTORS_MODELS[$r['parked']['model']][0], 'exp' => $r['exp']]);
             } elseif ($r['jail'] > 0) {
-                $said = play_outcome('lose', 'A hand on your collar', ($r['how'] === 'quiet' ? 'You were still working the lock when somebody asked what you were doing.' : 'The glass went, and so did every window in the street.') . ' The car stays where it is. You do not.', ['jail' => $r['jail']]);
+                $said = play_outcome('lose', 'A hand on your collar', motors_said('cell', $r['how'], $r['parked']['model']) . ' The car stays where it is. You do not.', ['jail' => $r['jail']]);
             } else {
-                $said = play_outcome('lose', 'No car', $r['how'] === 'quiet' ? 'Footsteps, before the lock gave. You walked away whistling.' : 'It coughed, stalled and woke somebody. You ran.');
+                $said = play_outcome('lose', 'No car', motors_said('no', $r['how'], $r['parked']['model']));
             }
             if ($r['jail'] > 0) {
                 echo "<h3>The Lock-up</h3>{$said}<section class='stop'>" . ui_icon('bars', 44) . "<h3>You are in jail</h3><p>{$r['jail']} minutes, unless somebody busts you or pays your bail.</p><a class='btn' href='jail.php'>The cells</a></section>";
@@ -165,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($do === 'sell') {
         $r = motors_sell($userid, $car, in_int('price', 0, $_POST));
-        $said = is_array($r) ? play_outcome('win', 'Sold', 'The fence drove the ' . e(motors_note($r['car'])) . ' out the back way. It never existed.', ['money' => $r['price']]) : play_outcome('info', 'Not sold', e($r));
+        $said = is_array($r) ? play_outcome('win', 'Sold', (int)$r['car']['papers'] > 0 ? 'He read the papers on the ' . e(motors_note($r['car'])) . ' twice. He does not see many, and he wanted to enjoy it.' : (motors_modern($r['car']['model']) ? 'The fence pulled a wire out of the ' . e(motors_note($r['car'])) . ', and it stopped telling people where it was.' : 'The fence drove the ' . e(motors_note($r['car'])) . ' out the back way. It never existed.'), ['money' => $r['price']]) : play_outcome('info', 'Not sold', e($r));
     } elseif ($do === 'strip') {
         $r = motors_strip($userid, $car);
         $said = is_array($r) ? play_outcome('win', 'Stripped to the axles', "The " . e(motors_note($r['car'])) . " gave up {$r['parts']} parts. The rest went in the river.", ['item' => "{$r['parts']} parts"]) : play_outcome('info', 'Still in one piece', e($r));
@@ -173,10 +173,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $part = in_choice('part', array_keys(MCC_MOTORS_FITTINGS), '', $_POST);
         $option = in_str('option', 8, '', $_POST);
         $r = motors_fit($userid, $car, $part, $option);
-        $said = is_array($r) ? play_outcome('win', e(MCC_MOTORS_FITTINGS[$part]['options'][$option][0]) . ' fitted', $r['parts'] > 0 ? "{$r['parts']} parts and an afternoon under the car." : 'Back to how it was built.', ['money' => -$r['money']]) : play_outcome('info', 'Not fitted', e($r));
+        $said = is_array($r) ? play_outcome('win', e(motors_fittings($r['car']['model'])[$part]['options'][$option][0]) . ' fitted', $r['parts'] > 0 ? "{$r['parts']} parts and an afternoon under the car." : 'Back to how it was built.', ['money' => -$r['money']]) : play_outcome('info', 'Not fitted', e($r));
     } elseif ($do === 'paint') {
         $r = motors_paint($userid, $car, in_str('paint', 12, '', $_POST), in_str('trim', 8, '', $_POST));
         $said = is_array($r) ? play_outcome('win', 'Fresh paint', $r['cooled'] ? 'Nobody is looking for a car that colour. It is not hot any more.' : 'It smells of thinners and looks like another car.', ['money' => -$r['money']]) : play_outcome('info', 'Not painted', e($r));
+    } elseif ($do === 'dress') {
+        $r = motors_dress($userid, $car, array_map(fn (string $k): string => in_str($k, 8, '', $_POST), array_combine(array_keys(MCC_MOTORS_LOOKS), array_keys(MCC_MOTORS_LOOKS))));
+        $said = is_array($r) ? play_outcome('win', 'Very you', e(implode(' ', array_map(fn (string $k, string $o): string => $k === 'rims' ? MCC_MOTORS_RIMS[$o][1] : ($k === 'tint' ? MCC_MOTORS_TINTS[$o][3] : MCC_MOTORS_GLOWS[$o][4]), array_keys($r['new']), $r['new']))), ['money' => -$r['money']]) : play_outcome('info', 'Not done', e($r));
+    } elseif ($do === 'place') {
+        $r = motors_place_with($userid, $car, in_choice('who', array_keys(MCC_COLLECT), '', $_POST), in_int('price', 0, $_POST));
+        $said = is_array($r) ? play_outcome('win', 'It has a good home', e($r['took']), ['money' => $r['price']]) : play_outcome('info', 'Not sold', e($r));
     } elseif ($do === 'repair') {
         $r = motors_repair($userid, $car);
         $said = is_array($r) ? play_outcome('win', 'Mended', "Back to {$r['cond']}%, which is as good as this one gets now.", ['money' => -$r['money']]) : play_outcome('info', 'Not mended', e($r));
@@ -228,7 +234,7 @@ $duels = $db->all("SELECT `d`.*, `a`.`username` AS `from_name`, `b`.`username` A
 $waiting = count(array_filter($duels, fn ($d) => (int)$d['to_user'] === $userid));
 $tab = fn (string $v, string $words) => "<a href='motors.php?v={$v}'" . ($v === $view ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
 echo "<div class='motors'><h3>The Lock-up</h3><nav class='tabs' aria-label='The Lock-up'>" . $tab('street', 'The street') . $tab('garage', 'Bays <span class="tag">' . count($cars) . " of {$bays}</span>")
-    . $tab('race', 'Race' . ($waiting ? " <span class='tag gold'>{$waiting} new</span>" : '')) . $tab('board', 'Drivers') . '</nav>' . $said;
+    . $tab('race', 'Race' . ($waiting ? " <span class='tag gold'>{$waiting} new</span>" : '')) . $tab('classics', 'Classics') . $tab('board', 'Drivers') . '</nav>' . $said;
 
 if ($view === 'street') {
     $slot = motors_slot($now);
@@ -258,7 +264,8 @@ if ($view === 'street') {
             echo '<h4>' . ($gone === 1 ? 'An empty space' : e($name)) . '</h4><p>' . ($gone === 1 ? 'There was a ' . e($name) . ' here. You know where it went.' : 'You have tried this one. Walk on.') . '</p></li>';
             continue;
         }
-        echo '<h4>' . e($name) . '</h4><p class="sub">' . motors_cond_word($p['cond']) . '. Books at ' . money_formatter($book) . ".</p><p class='tell'>" . e($p['line']) . '</p>'
+        $new = MCC_MODERN_CARS[$p['model']][4] ?? 0;
+        echo '<h4>' . e($name) . '</h4><p class="sub">' . motors_cond_word($p['cond']) . '. ' . ($new > 0 ? money_formatter($new) . ' new, and ' . money_formatter($book) . ' to a man with no questions' : 'A classic. Books at ' . money_formatter($book)) . ".</p><p class='tell'>" . e($p['line']) . '</p>'
             . (school_knows($userid, 'engines') ? "<p class='sub'>You listen to it cool. Condition {$p['cond']} of 100: " . money_formatter(motors_price($p + ['hot_until' => PHP_INT_MAX])) . ' to the fence tonight, or ' . motors_strip_parts($p + array_fill_keys(array_keys(MCC_MOTORS_FITTINGS), 'stock')) . ' parts.</p>' : '');
         $off = $full || $left === 0;
         echo "<div class='two'>";
@@ -276,7 +283,7 @@ if ($view === 'garage') {
     $wants = motors_wants();
     $pick = in_int('car', 0, $_GET);
     $on = $cars[$pick] ?? ($cars ? end($cars) : null);
-    echo "<div class='fence'>" . ui_icon('eye', 26) . '<p><b>The fence is after ' . MCC_MOTORS_BODIES[$wants[0]] . ' and ' . MCC_MOTORS_BODIES[$wants[1]] . ' this week.</b> He pays ' . MCC_MOTORS_WANT_PERCENT . "% over for those. His other prices move every day. A car is hot for " . MCC_MOTORS_HOT_HOURS . ' hours, and hot cars go for ' . MCC_MOTORS_HOT_PERCENT . "% less.</p><span class='parts'><b>{$garage['parts']}</b> parts</span></div>";
+    echo "<div class='fence'>" . ui_icon('eye', 26) . '<p><b>The fence is after ' . implode(', ', array_map(fn (string $b): string => MCC_MOTORS_BODIES[$b], array_slice($wants, 0, 3))) . ' and ' . MCC_MOTORS_BODIES[$wants[3]] . ' this week.</b> He pays ' . MCC_MOTORS_WANT_PERCENT . "% over for those. His other prices move every day. A car is hot for " . MCC_MOTORS_HOT_HOURS . ' hours, and hot cars go for ' . MCC_MOTORS_HOT_PERCENT . "% less.</p><span class='parts'><b>{$garage['parts']}</b> parts</span></div>";
     echo "<ul class='bays'>";
     for ($i = 0, $list = array_values($cars); $i < max($bays, count($list)); $i++) {
         $c = $list[$i] ?? null;
@@ -300,7 +307,8 @@ if ($view === 'garage') {
         $market = motors_market($body);
         $s = motors_stats($on);
         $form = fn (string $inner, array $hidden, bool $off = false, string $cls = '') => play_form($here, 'motors', $inner, $hidden + ['car' => $id], $cls, $token);
-        echo "<section class='bench' id='bench'><div class='bench-car'>" . motors_car_svg($on) . '</div><div class="bench-side"><h4>' . e($name) . '</h4><p class="sub">Class ' . $class . ' ' . rtrim(MCC_MOTORS_BODIES[$body], 's') . '. ' . motors_cond_word((int)$on['cond']) . ".</p><span class='bar' style='--v:{$on['cond']}%;--c:" . ((int)$on['cond'] >= 60 ? 'var(--good)' : ((int)$on['cond'] >= 40 ? 'var(--warn)' : 'var(--bad)')) . "'><i></i></span><p class='sub'>Condition {$on['cond']}%. It can be mended to {$on['ceiling']}%, a little less after every race.</p>";
+        $modern = motors_modern($on['model']);
+        echo "<section class='bench' id='bench'><div class='bench-car'>" . motors_car_svg($on) . '</div><div class="bench-side"><h4>' . e($name) . '</h4><p class="sub">Class ' . $class . ' ' . motors_body($body) . ($modern ? ((int)$on['papers'] > 0 ? ', with its papers' : ', and no papers, so nobody honest will touch it') : ', and a classic') . '. ' . motors_cond_word((int)$on['cond']) . ".</p><span class='bar' style='--v:{$on['cond']}%;--c:" . ((int)$on['cond'] >= 60 ? 'var(--good)' : ((int)$on['cond'] >= 40 ? 'var(--warn)' : 'var(--bad)')) . "'><i></i></span><p class='sub'>Condition {$on['cond']}%. It can be mended to {$on['ceiling']}%, a little less after every race.</p>";
         if ($locked) {
             echo "<p class='note'>This car is entered in a race. It stays as it is until the race is run or <a href='motors.php?v=race'>called off</a>.</p></div>";
         } else {
@@ -312,6 +320,10 @@ if ($view === 'garage') {
                 . ($fix > 0 ? $form('<button class="ghost"' . ((int)$me['money'] < $fix ? ' disabled' : '') . '>Mend for ' . money_formatter($fix) . '</button>', ['do' => 'repair']) : '') . '</div>';
             $why = [in_array($body, $wants, true) ? 'He wants one this week' : '', (int)$on['hot_until'] > $now ? 'Hot for another ' . motors_ago((int)$on['hot_until'] - $now) : '', $market >= 105 ? 'A good day for ' . MCC_MOTORS_BODIES[$body] : ($market <= 95 ? 'A poor day for ' . MCC_MOTORS_BODIES[$body] : '')];
             echo (($why = array_filter($why)) ? '<p class="sub">' . implode('. ', $why) . '.</p>' : '') . rush_button('car', (int)$on['id'], (int)$on['hot_until'] - $now, "motors.php?v=garage&car={$on['id']}") . '</div>';
+        }
+        if ($modern) {
+            [$motor, $horses, $sixty, $kilos, $drive] = MCC_MODERN_SPECS[$on['model']];
+            echo "<div class='brochure'><p>" . e(MCC_MODERN_CARS[$on['model']][5]) . "</p><dl><div><dt>engine</dt><dd>{$motor}</dd></div><div><dt>horses</dt><dd>" . number_format($horses) . "</dd></div><div><dt>to sixty</dt><dd>" . number_format($sixty, 1) . " s</dd></div><div><dt>weighs</dt><dd>" . number_format($kilos) . " kg</dd></div><div><dt>drives</dt><dd>{$drive}</dd></div><div><dt>new</dt><dd>" . money_formatter(MCC_MODERN_CARS[$on['model']][4]) . '</dd></div></dl></div>';
         }
         $cost = motors_fit_cost($on);
         $flight = chase_points($on);
@@ -337,7 +349,7 @@ if ($view === 'garage') {
             echo '<h4>Fit it out</h4><p class="lede">Every fitting gives to one kind of road and takes from another. Each takes <b>' . $cost['parts'] . ' parts</b> and <b>' . money_formatter($cost['money']) . '</b> on this car. Putting it back as built is free.</p>';
             $short = (int)$me['money'] < $cost['money'] || (int)$garage['parts'] < $cost['parts'];
             echo "<div class='fits'>";
-            foreach (MCC_MOTORS_FITTINGS as $part => $def) {
+            foreach (motors_fittings($on['model']) as $part => $def) {
                 echo "<section><h5>{$def['label']}</h5><ul>";
                 foreach ($def['options'] as $o => [$oname, $delta, $wear, $line]) {
                     $is = $on[$part] === $o;
@@ -350,18 +362,35 @@ if ($view === 'garage') {
                 }
                 echo '</ul></section>';
             }
-            echo '</div><h4>Paint</h4>';
+            echo '</div>';
+            if ($modern) {
+                $looks = '';
+                foreach (MCC_MOTORS_LOOKS as $what => [$label]) {
+                    $costs = motors_look_cost($on, $what);
+                    $looks .= "<fieldset class='looks'><legend>{$label} <small>" . money_formatter($costs) . '</small></legend>';
+                    foreach (motors_look_card($what) as $k => $o) {
+                        $looks .= "<label title='" . e($what === 'rims' ? $o[1] : ($what === 'tint' ? $o[3] : $o[4])) . "'><input type='radio' name='{$what}' value='{$k}'" . ($on[$what] === $k ? ' checked' : '') . ' />' . motors_look_svg($what, $k, $on) . "<span>{$o[0]}</span></label>";
+                    }
+                    $looks .= '</fieldset>';
+                }
+                echo '<h4>Dress it up</h4><p class="lede">None of this makes it a second quicker. You pay for what you change, and going back to how it came is free.</p>' . $form($looks . "<button class='ghost'>Have it done</button>", ['do' => 'dress'], false, 'dress');
+            }
+            echo '<h4>Paint</h4>';
             $swatches = "<fieldset class='swatches'><legend>Colour</legend>";
             foreach (MCC_MOTORS_PAINTS as $k => [$pname, $hex]) {
                 $swatches .= "<label title='{$pname}'><input type='radio' name='paint' value='{$k}'" . ($on['paint'] === $k ? ' checked' : '') . " /><i style='background:{$hex}'></i><span>{$pname}</span></label>";
             }
             $swatches .= "</fieldset><label class='trim'>Finish <select name='trim'>";
-            foreach (MCC_MOTORS_TRIMS as $k => $tname) {
+            foreach (motors_trims($on['model']) as $k => $tname) {
                 $swatches .= "<option value='{$k}'" . ($on['trim'] === $k ? ' selected' : '') . ">{$tname}</option>";
             }
             $paint = motors_paint_cost($on);
             echo $form($swatches . '</select></label><button class="ghost"' . ((int)$me['money'] < $paint || (int)$garage['parts'] < MCC_MOTORS_PAINT_PARTS ? ' disabled' : '') . '>Respray for ' . money_formatter($paint) . ' and ' . MCC_MOTORS_PAINT_PARTS . ' part</button>', ['do' => 'paint'], false, 'paint')
                 . "<p class='quiet'>A car in a new colour is not hot any more.</p>";
+        }
+        if (!$modern && !$locked) {
+            $brief = array_filter(motors_briefs($userid, (int)$me['level']), fn (array $b): bool => $b['model'] === $on['model']);
+            echo $brief && motors_placed($userid) === null ? "<p class='note'>" . e(MCC_COLLECT[array_key_first($brief)]['name']) . " is looking for one of these this week. <a href='motors.php?v=classics'>What it has to be like</a></p>" : '';
         }
     } else {
         echo "<p class='quiet'>Nothing here but an oil stain. <a href='motors.php?v=street'>See what is parked outside</a>.</p>";
@@ -475,6 +504,34 @@ if ($view === 'race') {
                 . play_form("motors.php?v=race&no={$no}", 'motors', "<div class='whom'><label>Driver<input type='text' name='name' maxlength='40' autocomplete='off' /></label><label class='any'><input type='checkbox' name='any' value='1' /> Anybody who dares</label></div><label>Stake, up to " . money_formatter($top) . "<input type='number' name='stake' min='" . MCC_MOTORS_STAKE_MIN . "' max='{$top}' required inputmode='numeric' /></label><label>Car<select name='car'>{$opts}</select></label><label>Plan<select name='plan'>{$plans}</select></label><button>Send the challenge</button>", ['do' => 'challenge', 'day' => $day, 'no' => $no], '', $token) . '</details>';
         }
     }
+}
+
+if ($view === 'classics') {
+    $placed = motors_placed($userid);
+    $homes = (int)$db->value('SELECT COUNT(*) FROM `v4_motor_placed` WHERE `userid` = ?', [$userid]);
+    echo '<p class="lede">Everything built before cars had opinions is a classic now, and there are three people left who want them properly. They pay well over the fence for the right one in the right state. They also talk to each other, so you sell to <b>one of them a week</b>.</p>'
+        . "<dl class='facts'><div><dt>new list in</dt><dd>" . motors_ago(turf_week_left($now)) . '</dd></div><div><dt>homes found</dt><dd>' . $homes . '</dd></div></dl>'
+        . ($placed !== null ? "<p class='note'>This week's went to " . e(MCC_COLLECT[$placed['who']]['name'] ?? 'somebody') . ': a ' . e(MCC_MOTORS_MODELS[$placed['model']][0] ?? 'car') . ', for ' . money_formatter((int)$placed['paid']) . '. The others have heard.</p>' : '') . "<ol class='hunt'>";
+    foreach (motors_briefs($userid, (int)$me['level'], turf_week($now)) as $who => $b) {
+        $c = MCC_COLLECT[$who];
+        [$name, , , $book] = MCC_MOTORS_MODELS[$b['model']];
+        $needs = array_filter(["At {$b['cond']}% or better", isset($b['paint']) ? MCC_MOTORS_PAINTS[$b['paint']][0] . ', ' . strtolower(MCC_MOTORS_TRIMS[$b['trim']]) : '', isset($b['engine']) ? 'With the ' . strtolower(MCC_MOTORS_FITTINGS['engine']['options'][$b['engine']][0]) . ' fitted' : '', $who === 'quillam' ? 'Every part as built' : '', 'Not hot']);
+        echo "<li><div class='sheet'>" . motors_car_svg(['model' => $b['model'], 'paint' => $b['paint'] ?? 'dove', 'trim' => $b['trim'] ?? 'plain', 'cond' => 100]) . '<b>' . money_formatter($b['pays']) . '</b></div><div><h4>' . e($c['name']) . '</h4><p class="sub">' . e($c['is']) . '</p><p>Wants a <b>' . e($name) . '</b>. ' . e($b['asks']) . '</p><ul class="needs"><li>' . implode('</li><li>', $needs) . '</li></ul>';
+        $have = array_filter(array_map(fn (array $x): ?array => motors_brief_lacks($who, $b, $x, $now), $cars), fn (?array $x): bool => $x !== null);
+        uasort($have, fn (array $x, array $y): int => count($x) <=> count($y));
+        $id = array_key_first($have);
+        if ($placed !== null) {
+            echo '';
+        } elseif ($id === null) {
+            echo "<p class='quiet'>You have not got one. They turn up at the kerb, more often by day.</p>";
+        } elseif ($have[$id]) {
+            echo "<p>You have one. Now " . e(implode(', and ', $have[$id])) . ". <a href='motors.php?v=garage&amp;car={$id}'>To its bay</a></p>";
+        } else {
+            echo play_form('motors.php?v=classics', 'motors', '<button>Sell yours for ' . money_formatter($b['pays']) . '</button><small>The fence says ' . money_formatter(motors_price($cars[$id], $now)) . '.</small>', ['do' => 'place', 'who' => $who, 'car' => $id, 'price' => $b['pays']], 'sale', $token);
+        }
+        echo '</div></li>';
+    }
+    echo '</ol>';
 }
 
 if ($view === 'board') {
