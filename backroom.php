@@ -200,7 +200,7 @@ if ($t === 'jack') {
     // a game with a player comes first, then one with a regular, then the last one finished
     $show = $duel !== null && $duel['status'] === 'live' ? $duel : ($game ?? ($past && ($duel === null || (int)$past[0]['regular'] > 0) && time() - (int)$past[0]['made'] < 86400 ? $past[0] : null));
     $bar = '';
-    if ($game === null && ($duel === null || $duel['status'] === 'offer')) {
+    if ($game === null && !$locked && ($duel === null || $duel['status'] === 'offer')) {
         $score = backroom_dice_score($userid);
         $after = backroom_dice_after($userid);
         foreach (backroom_dice_in() as $n) {

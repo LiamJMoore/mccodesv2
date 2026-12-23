@@ -216,6 +216,11 @@ if ($tab === 'rooms') {
 } elseif ($tab === 'call') {
     tables_call_tick();
     $calls = tables_calls($userid, (int)$ir['gang']);
+    $due = array_filter($calls, fn (array $c): bool => $c['state'] === 'door' && (int)$c['starts'] <= time());
+    if ($due) {                                                // the hour has come and nobody has looked at the table yet
+        array_map(fn (array $c): bool => tables_tick((int)$c['table_id']), $due);
+        $calls = tables_calls($userid, (int)$ir['gang']);
+    }
     $here = fn (string $do, string $inner, array $hidden = [], string $class = ''): string => $form($do, $inner, $hidden, $class, 'cardroom.php?t=call');
     $own = (bool)array_filter($calls, fn (array $c): bool => (int)$c['host'] === $userid);
     echo "<div class='cg-list'>" . implode('', array_map(fn (array $c): string => tables_call_html($c, $userid, $level, $here), $calls)) . '</div>';
