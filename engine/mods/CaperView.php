@@ -43,7 +43,6 @@ function caper_stage(int $userid, array $who, array $row, string $said, string $
     if (!$ways) {
         return $said . play_form('criminal.php', 'crime', $button('leave', 'The job fell through. Go home', 'btn'), $hidden, '', $token);
     }
-    $trade = MCC_CAPER_TRADES[$job['trade']];
     $done = (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $job['crime']], 0);
     $extra = crime_extra(bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), bonus_percent($userid, 'crime_success'), $done, crime_streak($userid)['streak']);
     $chance = caper_press_chance($c, $who, $row, $extra['chance']) ?? 0;
