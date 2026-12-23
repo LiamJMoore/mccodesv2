@@ -153,7 +153,7 @@ OUT;
         $bgcolor = 'FFFFFF';
         // on a phone the places this player goes most sit in a bar along the bottom (engine/mods/Swift.php)
         print '</nav></aside>' . swift_tabbar();
-        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . '<div class="notices">';
+        print '<main class="main">' . ui_scene($ir) . sound_button($ir) . guide_button() . '<div class="notices">';
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }

@@ -37,6 +37,122 @@ function guide_topics(): array
     return array_filter($all, fn (array $t): bool => !isset($t['page']) || is_file(dirname(__DIR__, 2) . '/' . $t['page']));
 }
 
+/** Which topic explains a page ('gym.php'), or ''. $see is what a page with several faces was asked for (engine/guide/pages.php). */
+function guide_key(string $page, string $see = ''): string
+{
+    static $by = null;
+    if ($by === null) {
+        $by = [];
+        foreach (require dirname(__DIR__) . '/guide/pages.php' as $topic => $pages) {
+            $by += array_fill_keys($pages, $topic);
+        }
+    }
+    $page = basename($page, '.php');
+    $key = $by["{$page}?see={$see}"] ?? $by[$page] ?? '';
+    return isset(guide_topics()[$key]) ? $key : '';
+}
+
+/**
+ * "How this works", in the corner of the skyline of every page. A plain link to the page's topic; with JavaScript it opens where the
+ * player is (js/shell/palette.js). A page the guide says nothing about gets the front page, and nothing gives away why. No query. (css/feel.css)
+ */
+function guide_button(): string
+{
+    $page = ui_here();
+    if ($page === 'helptutorial.php') {
+        return '';
+    }
+    $key = guide_key($page, in_str('see', 12, '', $_GET));
+    return "<a class='gd-how'" . ($key !== '' ? " data-guide href='helptutorial.php?t={$key}'" : " href='helptutorial.php'") . '>' . ui_icon('help', 20) . '<span>' . ($key !== '' ? 'How this works' : 'The guide') . '</span></a>';
+}
+
+/** One topic's words and figures, for its own page and for the box over another page. */
+function guide_words(array $x): string
+{
+    $out = '';
+    foreach ($x['text'] as $i => $p) {
+        $out .= $i === 0 ? "<p class='first'>{$p}</p>" : "<p>{$p}</p>";
+    }
+    if (!empty($x['facts'])) {
+        $out .= "<dl class='gd-facts'>";
+        foreach ($x['facts'] as $what => $n) {
+            $out .= "<div><dt>{$what}</dt><dd>{$n}</dd></div>";
+        }
+        $out .= '</dl>';
+    }
+    return $out;
+}
+
+/** The buttons under a topic, without one that leads to $here. */
+function guide_doors(array $x, string $here = ''): string
+{
+    $out = '';
+    foreach ($x['go'] as $href => $label) {
+        if ($href !== $here && is_file(dirname(__DIR__, 2) . '/' . strtok($href, '?'))) {
+            $out .= "<a class='btn" . ($out === '' ? '' : ' ghost') . "' href='{$href}'>{$label}</a>";
+        }
+    }
+    return $out;
+}
+
+/** A topic by itself, to be put in a box over the page somebody is on. */
+function guide_box(string $key, string $here = ''): string
+{
+    $x = guide_topics()[$key];
+    return '<style>' . MCC_GUIDE_BOX . "</style><div class='how-top'>" . ui_icon($x['icon'], 26) . "<h2 id='how-h'>{$x['title']}</h2><button type='button' class='ghost'>Close</button></div><div class='how-in' tabindex='-1'>" . guide_words($x)
+        . "<p class='gd-go'>" . guide_doors($x, $here) . "<a class='all' href='helptutorial.php?t={$key}'>In the guide</a></p></div>";
+}
+const MCC_GUIDE_BOX = '.how-top{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 20px;border-bottom:1px solid var(--line)}.how-top .ic{flex:none;color:var(--acc)}.how-top h2{flex:1;margin:0;font:900 28px/1.05 var(--disp)}.how-top button{min-height:44px}'
+    . '.how-in{padding:16px 20px 20px;overflow-y:auto;overscroll-behavior:contain;outline:0}.how-in p{margin:0 0 12px;font-size:16px;line-height:1.6}.how-in .first{font-size:18px;line-height:1.5}'
+    . '.how-in .gd-facts{margin:16px 0;border-top:1px solid var(--line)}.how-in dl div{display:flex;justify-content:space-between;gap:20px;padding:9px 0;border-bottom:1px solid var(--line)}.how-in dt{color:var(--mute)}.how-in dd{margin:0;text-align:right;font-weight:600}'
+    . '.how-in .gd-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0}.how-in .all{display:flex;align-items:center;min-height:44px}.goto:has(.how-in){max-height:min(640px,84dvh);margin-top:8vh}';
+
+/**
+ * What the guide has on a word: [['key' => topic, 'name' => the word it was found by, 'say' => the answer in a line], ...], plain text.
+ * The index (engine/guide/words.php) first, then titles; $deep looks through the topics' own words as well.
+ */
+function guide_find(string $q, int $most = 4, bool $deep = false): array
+{
+    $q = trim(preg_replace('/\s+/', ' ', strtolower($q)) ?? '');
+    if (strlen($q) < 2) {
+        return [];
+    }
+    static $words = null;
+    $words ??= require dirname(__DIR__) . '/guide/words.php';
+    $topics = guide_topics();
+    $plain = fn (string $s): string => html_entity_decode(strip_tags($s), ENT_QUOTES, 'ISO-8859-1');
+    $how = function (string $name) use ($q): int {               // 4 the word itself, 3 it begins with it, 2 a word in it does, 0 not at all
+        $name = strtolower($name);
+        return $name === $q ? 4 : (str_starts_with($name, $q) ? 3 : (str_contains(' ' . $name, ' ' . $q) ? 2 : 0));
+    };
+    $hits = [];
+    foreach ($words as [$names, $key, $say]) {
+        $best = [0, ''];
+        foreach (explode('|', $names) as $name) {
+            $best = max($best, [$how($name), $name]);
+        }
+        if ($best[0] > 0 && isset($topics[$key])) {
+            $hits[] = [$best[0] * 10 + 1, count($hits), ['key' => $key, 'name' => ucfirst($best[1]), 'say' => $plain($say)]];
+        }
+    }
+    foreach ($topics as $key => $x) {
+        $n = $how($plain($x['title']));
+        if ($n === 0 && $deep && preg_match('/\b' . preg_quote($q, '/') . '/i', $plain(implode(' ', $x['text']) . ' ' . implode(' ', array_keys($x['facts'] ?? []))))) {
+            $n = 1;
+        }
+        if ($n > 0) {
+            $first = $plain($x['text'][0]);
+            $hits[] = [$n * 10, count($hits), ['key' => $key, 'name' => $plain($x['title']), 'say' => preg_match('/^.{12,110}?[.!?](?=\s|$)/', $first, $s) ? $s[0] : 'In the guide']];
+        }
+    }
+    usort($hits, fn (array $a, array $b): int => $b[0] <=> $a[0] ?: $a[1] <=> $b[1]);
+    $out = [];
+    foreach ($hits as [, , $hit]) {
+        $out[$hit['key']] ??= $hit;                  // the best answer from each topic
+    }
+    return array_slice(array_values($out), 0, $most);
+}
+
 /** Where a player is in the first hour: ['steps' => [key => [..., 'have', 'done', 'paid']], 'hidden' => , 'finished' => , 'due' => money to collect]. */
 function guide_status(array $ir): array
 {

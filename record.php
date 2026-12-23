@@ -34,7 +34,7 @@ echo '<h3>' . ($who === $userid ? 'Your Record' : 'Record of ' . e($p['name'])) 
 echo $who === $userid ? bests_sheet($userid) : '';
 $sheet = RECORD_SHEET;
 $rest = array_diff(array_keys(MCC_PROGRESS), array_merge(['level'], ...array_values($sheet)));
-array_push($sheet['Habits and associates'], ...array_values(array_filter($rest, fn (string $s): bool => counter_here($s) || $totals[$s] > 0)));
+array_push($sheet['Habits and associates'], ...array_values(array_filter($rest, fn (string $s): bool => (counter_here($s) || $totals[$s] > 0) && ($who === $userid || !in_array($s, MCC_QUIET_COUNTERS, true)))));
 foreach ($sheet as $title => $stats) {
     echo "<section><h4>{$title}</h4><ul>";
     foreach ($stats as $stat) {

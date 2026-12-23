@@ -262,7 +262,7 @@ function loft_deeds(int $userid): array
     foreach (array_slice(array_keys($relics), 0, 6) as $key) {
         $out['relics'][] = relic_svg($key, 96);
     }
-    $earned = achievements_earned($userid);
+    $earned = achievements_public(achievements_earned($userid));
     arsort($earned);
     foreach (array_slice(array_keys(array_intersect_key($earned, medal_metals())), 0, 8) as $key) {
         $out['medals'][] = medal_svg($key);

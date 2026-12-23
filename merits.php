@@ -27,7 +27,7 @@ $levels = merit_levels($userid);
 $earned = merit_earned($userid);
 $free = $earned - merit_spent($levels);
 $token = request_csrf_code('merits');
-echo "<header class='mer-top'><div><h3>Merits</h3><p class='lede'>Every <a href='achievements.php'>medal</a> earns you a merit. Spend them on people who remember a favour. What you buy here lasts for good.</p></div>
+echo "<header class='mer-top'><div><h3>Merits</h3><p class='lede'>Most <a href='achievements.php'>medals</a> earn you a merit; each says if it does. Spend them on people who remember a favour. What you buy here lasts for good.</p></div>
 <p class='have' aria-label='{$free} merits to spend'><b>{$free}</b> to spend<small>{$earned} earned, " . merit_spent($levels) . " spent</small></p></header>{$said}<ul class='owed'>";
 foreach (MCC_MERITS as $key => $m) {
     $lv = $levels[$key] ?? 0;
