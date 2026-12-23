@@ -1,52 +1,96 @@
 @charset "ISO-8859-1";
-/* Crimes: the list on the left, and a stage of fixed size where each one plays out. Nothing moves between two taps. */
-.page{overflow:visible}      /* a scrolling box would keep the stage from sticking to the window */
-.beat{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:32px;align-items:start}
-.jump{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 8px}
-.jump a{padding:9px 0;font-weight:600}
-.kind .crimes{scroll-margin-top:16px}
-.kind summary{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:10px;cursor:pointer;list-style:none;border-bottom:1px solid var(--line)}
-.kind summary::-webkit-details-marker{display:none}
-.kind summary small{color:var(--mute);margin-left:auto}
-.kind summary::after{content:'';width:8px;height:8px;margin:0 6px 4px 0;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.kind[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
-.page .kind h4{margin:0}
+/* Crimes. A row of places, the next job in one press, the place you are in with whatever just happened there, and its
+   crimes under it. The colours of the places (--a to --n, --l) are set by the page, from the hour and the weather. */
+.nerve{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 28px;margin:0 0 12px}
+.page .nerve h3{margin:0 auto 0 0}
+.nerve p{margin:0;color:var(--mute)}
+.nerve b{color:var(--ink);font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}.nerve b small{font:inherit;font-size:19px;color:var(--mute)}
+.notches{display:flex;gap:3px;margin-top:5px}.notches i{flex:1;min-width:9px;height:5px;border-radius:1px;background:#34343A}.notches i.on{background:var(--acc)}
+
+/* the row of places */
+.places{display:flex;gap:8px;margin:0 0 12px;padding:0 0 8px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#3B3A3C transparent;overscroll-behavior-x:contain;scroll-padding:0 40px}
+.places a{position:relative;flex:0 0 132px;padding-bottom:4px;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent}
+.places svg{display:block;width:100%;height:66px;border-radius:var(--r2);background:#111}
+.places b{display:block;margin-top:5px;color:var(--ink);font:900 17px/1.1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.places small{display:block;font-size:12.5px;line-height:1.35}
+.places em{position:absolute;right:5px;top:5px;padding:1px 7px;border-radius:4px;background:#0B0B0DE0;color:var(--acc3);font:600 12px/1.5 var(--body)}
+.places [aria-current]{border-color:var(--acc)}
+.places .far svg{filter:grayscale(1);opacity:.4}.places .far b{color:var(--mute)}
+.places a:hover b{color:var(--acc3)}
+
+/* the next one, in one press */
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.quick.one{grid-template-columns:1fr}
+.quick p{margin:0;padding:8px 0}
+.page .quick button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;height:100%;min-height:62px;padding:7px 14px 7px 9px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2);color:var(--ink)!important;text-align:left;box-shadow:none;touch-action:manipulation}
+.page .quick:not(.other) .again button:not(:disabled),.page .quick.other .best button,.page .quick.one button:not(:disabled){border-color:var(--acc);background:var(--acc);color:var(--on-gold)!important}
+.quick .pic{flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:#232329;padding:5px}
+.quick button>span{min-width:0}.page .quick b,.page .quick small{color:inherit}.quick b{display:block;overflow:hidden;font:900 19px/1.15 var(--disp);text-overflow:ellipsis;white-space:nowrap}
+.quick small{display:block;font:500 13px/1.3 var(--body);opacity:.85}
+.page .quick button:hover:not(:disabled){filter:brightness(1.08)}
+.page .quick button:disabled{background:none;border-style:dashed;color:var(--mute)!important;opacity:1;cursor:not-allowed}.quick button:disabled .pic{opacity:.5}
+
+/* the place */
+.kind[hidden]{display:none}
+.stage{position:relative;overflow:hidden;border-radius:var(--r);background:#0E0E10;scroll-margin-top:90px}
+.haunt{display:block;width:100%;height:auto;aspect-ratio:3/1}
+.page .stage>h4,.street-name{position:absolute;left:14px;top:12px;margin:0;padding:4px 11px;border-radius:4px;background:#0B0B0DD9;font:900 23px/1.2 var(--disp)}
+.page .stage>.cell{position:absolute;left:14px;bottom:12px;margin:0;padding:5px 11px;border-radius:4px;background:#0B0B0DE6}.stage>.cell a{display:inline-block;margin:-10px 0;padding:10px 0}
+.stage-said{position:absolute;right:12px;top:12px;bottom:12px;display:flex;width:min(336px,38%);overflow-y:auto;border-radius:var(--r2);background:#0E0E10}
+.stage .outcome{flex:1;height:max-content;min-height:100%;margin:0;border:0;border-radius:0;border-top:4px solid var(--t)}
+.stage .o-win{background:#13251C}.stage .o-lose{background:#291514}.stage .o-jackpot{background:var(--acc-dim)}
+
+/* the crimes there */
 .crimes{list-style:none;margin:0;padding:0}
-.crime{display:grid;grid-template-columns:64px minmax(0,1fr) 124px;gap:18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+.crime{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:0 18px;align-items:start;padding:14px 0 12px;border-bottom:1px solid var(--line);scroll-margin-top:90px}
 .crime:target .crime-what>b{text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:5px;text-decoration-thickness:3px}
 .crime-what>b{font-size:17px}
+.tag{display:inline-block;margin-left:9px;padding:0 7px;border-radius:4px;background:var(--acc-tint);color:var(--acc3);font:600 12.5px/1.6 var(--body);vertical-align:1px}.tag.new{background:#1D3836;color:#8FD0CB}
 .crime p{margin:1px 0 0}
 .pays strong{color:var(--acc3);font-weight:700}
 .crime .quiet{font-size:14px}
-/* the odds, as a dial: the arc is the chance */
-.dial{position:relative;display:grid;place-content:center;justify-items:center;width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--ink) calc(var(--v)*1%),#34343A 0)}
-.dial::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--card)}
-.dial span{position:relative;font:900 21px/1 var(--disp);font-variant-numeric:tabular-nums}.dial i{font-style:normal;font-size:13px;margin-left:1px}
-.dial small{position:relative;font-size:10.5px;line-height:1.1}
-.dial.off{background:#34343A;color:var(--mute)}
-.crime .rank{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mute)}
+/* the odds are the ring round the drawing */
+.dial{position:relative;display:grid;place-content:center;width:78px;height:78px;margin-bottom:12px;border-radius:50%;background:conic-gradient(var(--ink) calc(var(--v)*1%),#3A3A41 0)}
+.dial::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#232329}
+.dial .pic{position:relative;width:54px;height:54px}
+.dial span{position:absolute;z-index:1;left:50%;bottom:-12px;padding:2px 7px;border-radius:4px;background:var(--card);font:900 21px/1 var(--disp);font-variant-numeric:tabular-nums;transform:translateX(-50%);white-space:nowrap}.dial i{font-style:normal;font-size:13px;margin-left:1px}
+.dial.off{background:#34343A;color:var(--mute)}.far .pic,.off .pic{filter:grayscale(1);opacity:.55}
+.crime .rank{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--mute)}
 .rank .bar{flex:0 1 120px;height:4px;--c:var(--mute)}
 .tally{font-variant-numeric:tabular-nums}
 .pips{display:flex;gap:3px}.pips i{width:7px;height:7px;transform:rotate(45deg);border:1px solid #6A665D}
 .r1 i:nth-child(-n+1),.r2 i:nth-child(-n+2),.r3 i:nth-child(-n+3),.r4 i:nth-child(-n+4),.r5 i{background:var(--acc);border-color:var(--acc)}
-.crime button{flex-direction:column;gap:2px;width:124px;height:56px;padding:4px 8px;font-size:16px;touch-action:manipulation}
+.crime button{flex-direction:column;gap:2px;width:100%;height:54px;padding:4px 8px;font-size:16px;touch-action:manipulation}
 .crime button small{color:inherit;font:500 12.5px/1 var(--body)}
 .crime button:disabled{font-size:14px}
-.how{margin-top:18px;color:var(--mute)}.how summary{padding:9px 0;cursor:pointer;font-weight:600;color:var(--ink)}
+.does{display:grid;grid-auto-flow:column;grid-auto-columns:124px;gap:8px}.does form+form{order:-1}
+.page .does .ghost{height:54px;padding:4px;border:1px solid var(--line2);background:none;color:var(--ink)!important;font-size:14px;line-height:1.15;box-shadow:none}
+.does .ghost:hover{border-color:var(--acc)}
+/* why: each line drawn where it falls between nought and a hundred */
+/* closed, it takes no room of its own: its handle sits in the corner the row leaves free */
+.why{grid-column:2/-1;margin-top:-44px;font-size:14px;color:var(--mute);pointer-events:none}.why>*{pointer-events:auto}
+.why summary{width:max-content;min-height:44px;margin-left:auto;padding:11px 4px;color:var(--mute);font-weight:600;line-height:22px;cursor:pointer}.why summary:hover,.why[open] summary{color:var(--ink)}
+.why dl{margin:0 0 8px;max-width:560px}
+.why dl>div{display:grid;grid-template-columns:minmax(0,1fr) 176px;gap:12px;align-items:center;min-height:26px}
+.why dt{color:var(--ink);font-weight:400}
+.why dd{position:relative;margin:0;padding-right:122px;text-align:right;color:var(--acc3);font-weight:700;font-variant-numeric:tabular-nums}
+.why dd::before,.why dd::after{content:"";position:absolute;right:0;top:50%;width:112px;height:8px;margin-top:-4px;border-radius:1px;background:#2A2A2E}
+.why dd::after{right:auto;left:calc(100% - 112px + var(--a)*1.12px);width:max(2px,calc(var(--w)*1.12px));background:var(--acc2)}
+.why dl>div:first-child dd::after{background:#7D786D}.why dl>div:first-child dd{color:var(--ink)}
+.why .down dd{color:var(--bad)}.why .down dd::after{background:var(--bad)}
+.why .sum{margin-top:3px;border-top:1px solid var(--line2);font-weight:700}.why .sum dt{font-weight:700}.why .sum dd{color:var(--ink);font:900 20px/1.5 var(--disp)}.why .sum dd::after{background:var(--ink)}
+.page .why p{margin:0 0 6px;max-width:64ch;font-size:14px;line-height:1.5}.why p b{color:var(--ink);white-space:nowrap}
+.how{margin-top:18px;color:var(--mute)}.how summary{padding:11px 0;cursor:pointer;font-weight:600;color:var(--ink)}
 
-/* the trade a kind of crime belongs to: how good you are, and what moves your chance now */
+/* the trade a place belongs to: how good you are, and what moves your chance now */
 .trade{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .trade p{margin:0}
 .trade-how{display:flex;align-items:center;gap:9px}.trade-how span:not(.bar){color:var(--mute)}
 .trade .bar{width:64px;height:4px}
 .moves{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;color:var(--mute)}
-.moves b{color:var(--acc3);font-variant-numeric:tabular-nums}.moves .down b{color:var(--bad,#E58B82)}
+.moves b{color:var(--acc3);font-variant-numeric:tabular-nums}.moves .down b{color:var(--bad)}
 .trade .kit{margin-left:auto;color:var(--mute)}
-.page .kit-buy{display:inline-block;min-height:40px;padding:6px 12px;border:1px solid var(--line2);border-radius:var(--r2);background:none;color:var(--ink)!important;font-size:14px;box-shadow:none}
+.page .kit-buy{display:inline-block;min-height:44px;padding:6px 12px;border:1px solid var(--line2);border-radius:var(--r2);background:none;color:var(--ink)!important;font-size:14px;box-shadow:none}
 .kit-buy:hover:not(:disabled){border-color:var(--acc)}.kit-buy small{margin-left:7px;color:var(--mute);font-size:13px}
-.does{display:grid;gap:6px}
-.page .does .ghost{height:auto;min-height:40px;padding:4px;border:1px solid var(--line2);background:none;color:var(--ink)!important;font-size:14px;line-height:1.15;box-shadow:none}
-.does .ghost:hover{border-color:var(--acc)}
 .shelf{margin-top:4px}
 .trades,.finds{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:4px 0 14px;padding:0;list-style:none}
 .trades li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
@@ -55,7 +99,6 @@
 .trades small,.finds small{display:block;font-size:13.5px;line-height:1.4}
 /* a job done properly */
 .caper{display:grid;gap:14px;max-width:880px;margin:0 auto}
-.street-name{position:absolute;left:14px;top:10px;margin:0;padding:3px 10px;border-radius:4px;background:#0B0B0DD9;font:900 21px/1.25 var(--disp)}
 .page .caper-at{display:flex;max-width:none;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;color:var(--mute)}
 .caper .steps{display:flex;gap:4px}.steps i{width:26px;height:6px;border-radius:1px;background:#34343A}.steps i.on{background:var(--acc)}.steps i.now{background:var(--ink)}
 .hand{margin-left:auto}.hand b{color:var(--acc3);font:900 21px/1 var(--disp);font-variant-numeric:tabular-nums}
@@ -66,46 +109,54 @@
 .before button:hover:not(:disabled){border-color:var(--acc)}.before small{color:var(--mute)}
 .seen-it{margin:0}
 .fine{margin:0;color:var(--mute);font-size:14px;max-width:68ch}
+
+/* what happened, once, where it happened. Without motion the end of it is what is seen */
 @media (prefers-reduced-motion:no-preference){
-  .street .walking{animation:stroll 1.1s ease-out both}.street .walking .legs{animation:step .22s steps(2) 5}.street .them{animation:turnup .4s .2s ease-out both}
-  @keyframes stroll{from{transform:translateX(-260px)}}@keyframes step{50%{transform:skewX(14deg)}}@keyframes turnup{from{opacity:0;transform:translateX(26px)}}
+  html:not(.calm) .a-run{animation:cr-run .75s cubic-bezier(.2,.7,.4,1) both}
+  html:not(.calm) .a-dust{animation:cr-in .5s .35s ease-out both}
+  html:not(.calm) .a-notes{animation:cr-notes .9s .25s ease-out both}
+  html:not(.calm) .a-bag{animation:cr-bag .5s .2s ease-in both}
+  html:not(.calm) .a-fall{animation:cr-fall .5s .25s cubic-bezier(.6,0,.9,.6) both}
+  html:not(.calm) .a-pop,html:not(.calm) .a-turn{animation:cr-in .3s .7s ease-out both}
+  html:not(.calm) .a-hat{animation:cr-hat .7s .4s ease-out both}
+  html:not(.calm) .a-cop1,html:not(.calm) .a-cop2{animation:cr-cop .5s ease-out both}
+  html:not(.calm) .a-cell{animation:cr-cell .42s .6s cubic-bezier(.5,0,.8,.5) both}
+  html:not(.calm) .a-walk{animation:cr-walk 1s ease-out both}
+  html:not(.calm) .them{animation:cr-cop .4s .2s ease-out both}
 }
+@keyframes cr-run{from{transform:translateX(-300px)}30%{transform:translate(-200px,-7px)}60%{transform:translate(-90px,-6px)}}
+@keyframes cr-in{from{opacity:0;transform:scale(.6)}}
+@keyframes cr-notes{from{opacity:0;transform:translate(-40px,20px)}50%{opacity:1;transform:translateY(-34px)}}
+@keyframes cr-bag{from{transform:translate(60px,-40px) rotate(70deg)}}
+@keyframes cr-fall{from{transform:translate(-60px,0) rotate(-78deg)}}
+@keyframes cr-hat{from{transform:translate(90px,-90px) rotate(200deg)}60%{transform:translate(30px,-60px) rotate(60deg)}}
+@keyframes cr-cop{from{opacity:0;transform:translateX(150px)}}
+@keyframes cr-cell{from{transform:translateY(-330px)}}
+@keyframes cr-walk{from{transform:translateX(-330px)}}
 
-.stage{position:sticky;top:20px;border-radius:var(--r);border:1px solid var(--line2);background:#0E0E10;overflow:hidden}
-.stage-top{display:flex;gap:26px;padding:16px 18px;border-bottom:1px solid var(--line)}
-.stage-top b{display:block;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}.stage-top b small{font:inherit;font-size:20px}
-.stage-top span{color:var(--mute);font-size:13px}
-.streak{flex:1;min-width:0}
-.streak>span{display:block;white-space:nowrap}
-.streak .notches{display:flex;gap:3px;margin-top:8px}.notches i{flex:1;height:6px;border-radius:1px;background:#34343A}.notches i.on{background:var(--acc)}
-.stage-said{height:268px;overflow-y:auto}
-.stage .outcome{margin:0;min-height:100%;border:0;border-radius:0;background:none;border-top:4px solid var(--t)}
-.stage .o-win{background:#13251C}.stage .o-lose{background:#291514}.stage .o-jackpot{background:var(--acc-dim)}
-.stage .idle,.stage .cell{margin:0;padding:18px;color:var(--mute)}
-.stage-said:has(.cell) .outcome{min-height:0}
-
-@media (max-width:1100px){.beat{grid-template-columns:minmax(0,1fr) 270px;gap:22px}}
 @media (max-width:900px){
-  .beat{display:block}
-  .crime{grid-template-columns:52px minmax(0,1fr) 92px;gap:12px;padding:14px 0}
-  .dial{width:52px;height:52px}.dial span{font-size:18px}.dial small{font-size:9.5px}
-  .crime button{width:92px}
-  .rank .bar{flex-basis:44px}
-  /* on a phone the stage sits above the tab bar, under the thumb that is tapping */
-  .stage{position:sticky;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;margin:18px -6px 0;box-shadow:0 -14px 24px #0B0B0D}
-  .stage-top{align-items:center;gap:16px;padding:8px 14px}
-  .nerve{display:flex;align-items:baseline;gap:5px}
-  .stage-top b{display:inline;font-size:22px}.stage-top b small{font-size:15px}
-  .streak{display:flex;align-items:center;gap:6px}.streak .notches{flex:1;margin:0 0 0 4px}
-  .stage-said{height:126px}.stage-said.long{height:auto;max-height:230px}
-  .stage .outcome{padding:9px 14px;border-top-width:3px}.stage .outcome h4{font-size:21px}.stage .outcome p{margin-top:2px;font-size:14px;line-height:1.4}
+  .nerve{gap:2px 16px;margin-bottom:9px}.nerve b{font-size:23px}.nerve b small{font-size:16px}.page .nerve h3{font-size:30px}.notches,.nerve .next{display:none}
+  .places{gap:7px;margin:0 -14px 9px;padding:0 14px 5px;scrollbar-width:none}.places::-webkit-scrollbar{display:none}
+  .places a{flex-basis:104px}.places svg{height:52px}.places b{font-size:15.5px}.places small{font-size:12px}
+  .quick{gap:8px;margin-bottom:9px}.page .quick button{gap:8px;min-height:64px;padding:6px 8px 6px 6px}.quick .pic{flex-basis:36px;width:36px;height:36px;padding:3px}
+  .quick b{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:16px;line-height:1.05}.quick small{font-size:12.5px}
+  .haunt{height:168px;aspect-ratio:auto}
+  .page .stage>h4,.street-name{left:9px;top:9px;font-size:20px}
+  /* on a phone the words go under the picture, not over it, and nothing covers the list */
+  .stage-said{position:static;width:auto;min-height:118px;border-radius:0}
+  .page .stage>.cell{position:static;padding:9px 14px;border-radius:0;font-size:14.5px}
+  .stage .outcome{padding:9px 14px;border-top-width:3px}.stage .outcome h4{font-size:21px}.stage .outcome p{margin-top:2px;font-size:14.5px;line-height:1.4}
   .stage .gains{margin-top:6px}.stage .gain{font-size:18px}
-  .stage .idle,.stage .cell{padding:12px 14px}
-  .crime{align-items:start}
+  .crime{grid-template-columns:62px minmax(0,1fr) 88px;gap:0 11px;padding:13px 0 8px}
+  .dial{width:62px;height:62px}.dial .pic{width:42px;height:42px}.dial span{font-size:19px}
+  .crime-what>b{font-size:16px;line-height:1.3}.tag{margin-left:6px}
+  .rank .bar{flex-basis:44px}
+  .crime-what{min-height:112px}.why{grid-column:1/-1;margin-top:-38px}.why summary{margin-left:0;padding:11px 0;font-size:13.5px;list-style:none}.why summary::-webkit-details-marker{display:none}.why summary::before{content:'+ ';color:var(--acc3)}.why[open] summary::before{content:'\2212 '}
+  .why dl>div{grid-template-columns:minmax(0,1fr) 150px}.why dd{padding-right:104px}.why dd::before{width:96px}.why dd::after{left:calc(100% - 96px + var(--a)*.96px);width:max(2px,calc(var(--w)*.96px))}
   .trade{gap:4px 14px;font-size:13.5px}.trade .kit{margin-left:0}
-  .page .does .ghost{font-size:13px}
+  .does{grid-auto-flow:row;grid-auto-columns:auto;gap:6px}.does form+form{order:0}.page .does .ghost{height:44px;font-size:13px}
   .trades,.finds{grid-template-columns:1fr}
-  .caper{gap:11px}.caper svg.street{height:150px}
+  .caper{gap:11px}
   .hand{margin-left:0;flex-basis:100%}
   .before form{display:grid}.page .before button{justify-content:center;flex-wrap:wrap;gap:0 8px}
 }

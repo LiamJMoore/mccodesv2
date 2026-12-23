@@ -79,7 +79,7 @@ function crime_streak(int $userid): array
     return ['streak' => (int)($r['streak'] ?? 0), 'best' => (int)($r['best'] ?? 0)];
 }
 
-/** Every crime by group, in the order staff set, each with the player's own tally: [['name' => , 'trade' => , 'crimes' => [rows]], ...]. */
+/** Every crime by group, in the order staff set, each with the player's own tally: [['id' => , 'name' => , 'trade' => , 'crimes' => [rows]], ...]. */
 function crime_board(int $userid): array
 {
     global $db;
@@ -88,9 +88,9 @@ function crime_board(int $userid): array
                        LEFT JOIN `crimegroups` AS `g` ON `g`.`cgID` = `c`.`crimeGROUP` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `c`.`crimeSUCCESSITEM`
                        LEFT JOIN `v4_crime_mastery` AS `m` ON `m`.`userid` = ? AND `m`.`crime` = `c`.`crimeID`
                        ORDER BY `g`.`cgID` IS NULL, `g`.`cgORDER`, `g`.`cgID`, `c`.`crimeBRAVE`, `c`.`crimeID`', [$userid]) as $c) {
-        $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['name'] = $c['cgNAME'] ?? 'Odd jobs';
-        $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['trade'] = caper_of($c);
-        $out[$c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP']]['crimes'][] = $c;
+        $id = $c['cgNAME'] === null ? 0 : (int)$c['crimeGROUP'];
+        $out[$id] ??= ['id' => $id, 'name' => $c['cgNAME'] ?? 'Odd jobs', 'trade' => caper_of($c), 'crimes' => []];
+        $out[$id]['crimes'][] = $c;
     }
     return array_values($out);
 }
@@ -150,6 +150,7 @@ function crime_commit(int $userid, int $crime): array
             $out['rank_up'] = crime_tally($userid, $crime, $done);
         }
         $out['learned'] = caper_learn($row, $trade, $bar, $out['result'] === 'win' ? 'win' : ($out['part'] !== '' ? 'part' : 'fail'), $out['result'] === 'win' ? MCC_CAPER_FIND['press'] : 0);
+        $row['last'] = $crime;
         caper_save($userid, $row);
         return $out;
     });

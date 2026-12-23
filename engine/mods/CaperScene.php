@@ -158,6 +158,7 @@ function caper_open(int $userid, int $crime): ?string
         $steps = caper_steps((int)$c['crimeBRAVE']);
         // one more than it needs, for whoever can let a moment pass
         $ahead = array_slice(array_values(array_unique([...$fresh, ...$row['seen']])), 0, $steps);
+        $row['last'] = $crime;
         $row['job'] = ['crime' => $crime, 'trade' => $trade, 'step' => 0, 'steps' => $steps, 'ahead' => $ahead, 'pot' => 100, 'marks' => 0, 'look' => false, 'passed' => false, 'seen' => 0, 'hurt' => 0, 'paid' => false, 'said' => ''];
         caper_save($userid, $row);
         return null;
