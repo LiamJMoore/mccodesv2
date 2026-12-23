@@ -14,7 +14,8 @@ declare(strict_types=1);
  *  - Kit. There are four dangers and room for two tools. A tool answers its danger once, and places with a danger in
  *    them hold more, so the right tool turns a warning sign into an invitation.
  *  - Trouble. Each day each city has one danger twice as common as usual, and better finds behind it.
- *  - The bag is only yours when you walk out. Three knocks and you are carried out without it.
+ *  - The bag is only yours when you walk out. Three knocks and you are carried out without it, and it lies there with
+ *    your name on it for somebody else to come across (engine/mods/Lost.php).
  *
  * What it pays (tools, oil and sales of spare relics counted, three trips a day played sensibly; measured by
  * tests/v4/under_odds.php): about $1,000 a day for each of the player's levels, up to level 50. That is some $5,000
@@ -195,7 +196,12 @@ function under_relic(int $depth, int $city): string
         $ids = array_map('intval', array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityid`'), 'cityid'));
         $order[$city] = [max(0, (int)array_search($city, $ids, true)), max(1, count($ids))];
     }
-    [$at, $cities] = $order[$city];
+    return under_pick(under_relic_weights($depth, ...$order[$city]));
+}
+
+/** How likely each relic is at a depth, next to the others, under the city that stands $at that place among $cities. */
+function under_relic_weights(int $depth, int $at, int $cities): array
+{
     $grades = [1 => max(2, 11 - $depth), 2 => 2 + $depth * 0.6, 3 => $depth >= 4 ? ($depth - 2.5) * 1.6 : 0];
     $w = [];
     foreach (array_keys(MCC_RELIC_SETS) as $i => $set) {
@@ -203,7 +209,7 @@ function under_relic(int $depth, int $city): string
             $w[$key] = $grades[MCC_RELICS[$key][1]] * ($i % $cities === $at ? 4 : 1);
         }
     }
-    return under_pick($w);
+    return $w;
 }
 
 /** The sets a city is the likeliest place to find. */
@@ -250,7 +256,9 @@ function under_ways(int $depth, int $city, int $level, string $trouble): array
             $sign = under_sign($sense, $danger, $find === 'relic');
             $signs[$sense] = [$sign, random_int(0, 2)];
         }
-        $out[] = ['look' => $i, 'long' => $long, 'danger' => $danger, 'find' => $find, 'what' => $what, 'signs' => $signs, 'miss' => array_keys(MCC_UNDER_SIGNS)[random_int(0, 2)]];
+        // one find in three may be somebody's lost bag instead, if one lies near: 1 is a player's, 2 a resident's if there is no player's
+        $lost = [2, 1, 1, 0, 0, 0, 0, 0, 0][random_int(0, 8)];
+        $out[] = ['look' => $i, 'long' => $long, 'danger' => $danger, 'find' => $find, 'what' => $what, 'signs' => $signs, 'miss' => array_keys(MCC_UNDER_SIGNS)[random_int(0, 2)], 'lost' => $lost];
     }
     return $out;
 }
@@ -328,6 +336,10 @@ function under_enter(int $userid, array $kit, bool $can): ?string
         }
         if (under_left($r) < 1) {
             $why = 'Your lungs have had three trips today. The tunnels will be there tomorrow.';
+            return false;
+        }
+        if (lost_held($userid) !== null) {
+            $why = 'The man at the grating is standing on it. He wants to know about that bag first.';
             return false;
         }
         $price = under_kit_price($kit, $can, (int)$u['level']);
@@ -436,11 +448,19 @@ function under_go(int $userid, int $step, int $way): array|string
                 $r['knocks'] += $got['hurt'];
             }
         }
+        if ($got['find'] !== 'none' && $r['knocks'] < MCC_UNDER_KNOCKS && ($lost = lost_meet($r, $got['find'], $got['what'], (int)($w['lost'] ?? 0))) !== null) {
+            $got['find'] = 'bag';
+            $got['what'] = 0;
+            $got['lost'] = $lost;
+            $r['bag']['lost'] = $lost;
+            $r['bag']['money'] += $lost['rest'];             // the bag took the place of that much of the scrap, and no more
+        }
         $r['trail'][] = [$w['danger'], $got['used'] !== '' ? 1 : 0, $got['find']];
         if ($r['knocks'] >= MCC_UNDER_KNOCKS) {
             $got['dead'] = true;
             $got['bag'] = $r['bag'];
             $got['minutes'] = under_carried_out($r);
+            $got['lies'] = $r['lies'];
             return $got;
         }
         if ($got['find'] === 'scrap') {
@@ -456,12 +476,13 @@ function under_go(int $userid, int $step, int $way): array|string
     return $out;
 }
 
-/** Three knocks: the trip ends in hospital with an empty bag. Returns the minutes. Inside the caller's transaction. */
+/** Three knocks: the trip ends in hospital, and the bag stays below ($r['lies'] says what is left in it). Returns the minutes. Inside the caller's transaction. */
 function under_carried_out(array &$r): int
 {
     global $db;
     $minutes = max(1, bonus_apply(6 + 2 * $r['depth'], (int)$r['userid'], 'hospital_time'));
     $db->exec('UPDATE `users` SET `hp` = 1, `hospital` = GREATEST(`hospital`, ?), `hospreason` = ? WHERE `userid` = ?', [$minutes, 'Carried out of the tunnels', $r['userid']]);
+    $r['lies'] = lost_fall($r);
     $r['live'] = 0;
     $r['lost']++;
     $r['ways'] = [];
@@ -487,6 +508,7 @@ function under_leave(int $userid, int $step): array|string
         if ($r['knocks'] >= MCC_UNDER_KNOCKS) {
             $got['dead'] = true;
             $got['minutes'] = under_carried_out($r);
+            $got['lies'] = $r['lies'];
             return $got;
         }
         for ($i = 0; $i < $short; $i++) {
@@ -505,6 +527,7 @@ function under_leave(int $userid, int $step): array|string
                 array_splice($r['bag']['relics'], $k, 1);
             }
         }
+        lost_out($r);
         $got['money'] = $r['bag']['money'];
         $got['relics'] = $r['bag']['relics'];
         wallet_give($userid, 'money', $got['money']);
@@ -517,6 +540,9 @@ function under_leave(int $userid, int $step): array|string
         $r['bag'] = ['money' => 0, 'relics' => []];
         return $got;
     });
+    if (is_array($out) && !$out['dead'] && !$out['relics'] && !empty($out['bag']['lost']['relic'])) {
+        heat_add($userid, 4, 'came up from the tunnels with full pockets');
+    }
     if (is_array($out) && !$out['dead'] && $out['relics']) {
         heat_add($userid, 4, 'came up from the tunnels with full pockets');
         progress_add($userid, 'relics', count($out['relics']));
@@ -533,10 +559,11 @@ function under_leave(int $userid, int $step): array|string
 function under_abandon(int $userid, int $step): array|string
 {
     return under_act($userid, $step, function (array &$r): array {
+        $lies = lost_fall($r);
         $r['live'] = 0;
         $r['ways'] = [];
         $r['bag'] = ['money' => 0, 'relics' => []];
-        return ['did' => 'abandon'];
+        return ['did' => 'abandon', 'lies' => $lies];
     });
 }
 
@@ -560,6 +587,13 @@ function relic_take(int $userid, string $key): bool
 {
     global $db;
     return $db->exec('UPDATE `v4_relics` SET `qty` = `qty` - 1 WHERE `userid` = ? AND `relic` = ? AND `qty` >= 1', [$userid, $key]) === 1;
+}
+
+/** Take one spare: a loose one, and not the only one of a relic that is not on display. */
+function relic_take_spare(int $userid, string $key): bool
+{
+    global $db;
+    return $db->exec('UPDATE `v4_relics` SET `qty` = `qty` - 1 WHERE `userid` = ? AND `relic` = ? AND `qty` >= 1 AND `qty` >= 2 - `shown`', [$userid, $key]) === 1;
 }
 
 /** [relic => ['qty' => loose ones held, 'shown' => on display?]] */
@@ -661,7 +695,7 @@ function museum_offer(int $userid, string $to_name, string $give, string $want, 
             $why = 'You do not have one of those to offer.';
             return false;
         }
-        if ((int)$db->value("SELECT COUNT(*) FROM `v4_museum_offers` WHERE `sender` = ? AND `state` = 'open' AND `at` > ?", [$userid, time() - MCC_MUSEUM_OFFER_DAYS * 86400]) >= MCC_MUSEUM_OFFERS) {
+        if ((int)$db->value("SELECT COUNT(*) FROM `v4_museum_offers` WHERE `sender` = ? AND `receiver` > 0 AND `state` = 'open' AND `at` > ?", [$userid, time() - MCC_MUSEUM_OFFER_DAYS * 86400]) >= MCC_MUSEUM_OFFERS) {
             $why = 'You have ' . MCC_MUSEUM_OFFERS . ' offers out already. Withdraw one first.';
             return false;
         }
@@ -680,7 +714,10 @@ function museum_who(int $userid): string
     return "<a href='viewuser.php?u={$userid}'>" . e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], 'Somebody')) . '</a>';
 }
 
-/** Answer an offer: 'accept' or 'decline' by the one it was sent to, 'withdraw' by the one who sent it. Null when done. */
+/**
+ * Answer an offer: 'accept' or 'decline' by the one it was sent to, 'withdraw' by the one who sent it. An offer to nobody
+ * in particular is on the swap board (MuseumBoard.php): anybody else may accept it, once. Null when done.
+ */
 function museum_answer(int $userid, int $id, string $answer): ?string
 {
     global $db;
@@ -688,7 +725,9 @@ function museum_answer(int $userid, int $id, string $answer): ?string
     $done = null;
     $ok = $db->attempt(function () use ($db, $userid, $id, $answer, &$why, &$done) {
         $o = $db->row('SELECT * FROM `v4_museum_offers` WHERE `id` = ? FOR UPDATE', [$id]);
-        if ($o === null || $o['state'] !== 'open' || (int)$o['at'] <= time() - MCC_MUSEUM_OFFER_DAYS * 86400 || (int)$o[$answer === 'withdraw' ? 'sender' : 'receiver'] !== $userid) {
+        $board = $o !== null && (int)$o['receiver'] === 0;
+        if ($o === null || $o['state'] !== 'open' || (int)$o['at'] <= time() - ($board ? MCC_BOARD_DAYS : MCC_MUSEUM_OFFER_DAYS) * 86400
+            || ($board && $answer === 'accept' ? (int)$o['sender'] === $userid : (int)$o[$answer === 'withdraw' ? 'sender' : 'receiver'] !== $userid)) {
             return false;
         }
         $done = $o;
@@ -696,7 +735,7 @@ function museum_answer(int $userid, int $id, string $answer): ?string
             $from = (int)$o['sender'];
             // both players are held in the same order every time, so two swaps crossing cannot block each other
             $db->all('SELECT `userid` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$from, $userid]);
-            if (!relic_take($from, $o['give'])) {
+            if (!($board ? relic_take_spare($from, $o['give']) : relic_take($from, $o['give']))) {
                 $why = 'They no longer have it.';
                 return false;
             }
@@ -716,7 +755,7 @@ function museum_answer(int $userid, int $id, string $answer): ?string
             $why = 'Accept it or decline it.';
             return false;
         }
-        $db->exec('UPDATE `v4_museum_offers` SET `state` = ? WHERE `id` = ?', [['accept' => 'accepted', 'decline' => 'declined', 'withdraw' => 'withdrawn'][$answer], $id]);
+        $db->exec('UPDATE `v4_museum_offers` SET `state` = ?, `receiver` = ? WHERE `id` = ?', [['accept' => 'accepted', 'decline' => 'declined', 'withdraw' => 'withdrawn'][$answer], $board && $answer === 'accept' ? $userid : (int)$o['receiver'], $id]);
         return true;
     });
     if ($ok && $answer !== 'withdraw') {
@@ -768,16 +807,22 @@ function museum_wall(int $userid = 0): array
     return $out;
 }
 
-/** A player's plaques, for their profile. '' if they have none. */
+/** A player's plaques, for their profile, and the way into their cases. '' if they have put nothing on display. */
 function museum_plaques(int $userid): string
 {
+    global $db;
+    $shown = (int)$db->value('SELECT COUNT(*) FROM `v4_relics` WHERE `userid` = ? AND `shown` = 1', [$userid], 0);
+    $rows = $db->all('SELECT `s`.`setkey`, `s`.`gilt`, NOT EXISTS (SELECT 1 FROM `v4_museum_sets` AS `x` WHERE `x`.`setkey` = `s`.`setkey` AND `x`.`id` < `s`.`id`) AS `first` FROM `v4_museum_sets` AS `s` WHERE `s`.`userid` = ?', [$userid]);
+    $mine = array_column($rows, null, 'setkey');
     $out = '';
-    foreach (museum_wall($userid) as $set => $w) {
-        if ($w['mine'] !== null) {
-            $first = (int)($w['first']['userid'] ?? 0) === $userid;
-            $out .= "<li class='plaque" . ((int)$w['mine']['gilt'] === 1 ? ' gilt' : '') . "'><a href='museum.php'>" . relic_svg(relics_by_set()[$set][4], 28) . '<span>' . MCC_RELIC_SETS[$set][0] . '</span>' . ($first ? '<small>First to finish it</small>' : '') . '</a></li>';
+    foreach (MCC_RELIC_SETS as $set => $s) {
+        if (isset($mine[$set])) {
+            $out .= "<li class='plaque" . ((int)$mine[$set]['gilt'] === 1 ? ' gilt' : '') . "'><a href='museum.php?u={$userid}#case-{$set}'>" . relic_svg(relics_by_set()[$set][4], 28) . '<span>' . $s[0] . '</span>' . ((int)$mine[$set]['first'] === 1 ? '<small>First to finish it</small>' : '') . '</a></li>';
         }
     }
+    if ($shown > 0) {
+        $out .= "<li class='plaque walk'><a href='museum.php?u={$userid}'><span>Walk round their cases</span><small>{$shown} of " . count(MCC_RELICS) . ' on display</small></a></li>';
+    }
     // the few rules travel with the list, because the profile page has its own stylesheet
-    return $out === '' ? '' : "<style>.plaques{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0}.plaque a{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 12px 5px 8px;border-radius:4px;background:#2E2E33;color:var(--ink)!important;font-weight:600}.plaque.gilt a{background:var(--acc-tint);color:var(--acc3)!important;box-shadow:inset 0 0 0 1px var(--acc2)}.plaque small{color:var(--mute);font-weight:500}</style><ul class='plaques'>{$out}</ul>";
+    return $out === '' ? '' : "<style>.plaques{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0}.plaque a{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 12px 5px 8px;border-radius:4px;background:#2E2E33;color:var(--ink)!important;font-weight:600}.plaque.gilt a{background:var(--acc-tint);color:var(--acc3)!important;box-shadow:inset 0 0 0 1px var(--acc2)}.plaque.walk a{padding-left:12px;background:none;box-shadow:inset 0 0 0 1px var(--line2)}.plaque small{color:var(--mute);font-weight:500}</style><ul class='plaques'>{$out}</ul>";
 }
