@@ -48,7 +48,7 @@ function club_benefits(array $members): array
         'energy' => ['icon' => 'bolt', 'label' => 'Energy', 'title' => 'Energy comes back sooner', 'tier' => 1,
             'what' => 'From empty to full in about half the time. Nothing else on the bar changes: it is the same size, and a session costs the same.',
             'figs' => $two('About ' . $minutes(MCC_ENERGY_TURNS) . ' min', 'About ' . $minutes(MCC_ENERGY_TURNS_MEMBER) . ' min'),
-            'note' => 'Second wind, the energy kept for you while the bar is full, fills at one speed for everybody.', 'href' => ['gym.php', 'The gym']],
+            'note' => 'Saved energy, what is kept for you while the bar is full, fills at one speed for everybody.', 'href' => ['gym.php', 'The gym']],
         'lists' => ['icon' => 'heart', 'label' => 'Lists', 'title' => 'Friends in one book, enemies in another', 'tier' => 1,
             'what' => 'Up to ' . MCC_LIST_MAX . ' names in each, and room for a note beside every one. Nobody else reads the notes.',
             'figs' => $two('No lists', '2 lists of ' . MCC_LIST_MAX), 'note' => 'Mail contacts are open to everybody.', 'href' => ['friendslist.php', 'Friends list']],

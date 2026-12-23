@@ -9,7 +9,7 @@ require_once('globals.php');
 $id = in_int('u', 0, $_GET);
 $r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`,
         `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`,
-        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`
+        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`, ' . seek_unseen_sql('u', time()) . ' AS `unseen`
     FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP()
         LEFT JOIN `v4_notes` AS `n` ON `n`.`userid` = ? AND `n`.`about` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid, $userid, $id]);
 if ($r === null) {
@@ -18,6 +18,9 @@ if ($r === null) {
     exit;
 }
 $me = $id === $userid;
+if ((int)$r['unseen'] === 1 && !$me && !is_staff()) {
+    $r = ['cityname' => null, 'going' => null, 'location' => 1] + $r;      // hunted, or lying low: neither the words nor the skyline say where
+}
 $staff = is_staff() && check_access('manage_punishments');
 $name = e((string)$r['username']);
 $pic = safe_url((string)$r['display_pic']);

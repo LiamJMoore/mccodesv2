@@ -285,7 +285,7 @@ function fight_refusal(array $me, array $them): ?string
         travel_of((int)$them['userid']) !== null => "{$name} is travelling and out of reach. Try again when they arrive.",
         island_there((int)$me['userid']) => 'You are on your island.',
         island_there((int)$them['userid']) => "{$name} is on their island and out of reach.",
-        (int)$me['location'] !== (int)$them['location'] => "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
+        (int)$me['location'] !== (int)$them['location'] => seek_unseen((int)$them['userid']) ? "{$name} is not in this city, and nobody will say where." : "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         dirt_truce((int)$me['userid'], (int)$them['userid']) > 0 => "You and {$name} have given your word to leave each other alone. It has a few days to run.",
         $me['energy'] < $me['maxenergy'] * MCC_FIGHT_ENERGY => 'A fight takes half your energy bar, and you have ' . (int)$me['energy'] . ' of ' . (int)$me['maxenergy'] . '.',
         default => null,

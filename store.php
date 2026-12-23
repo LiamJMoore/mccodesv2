@@ -145,7 +145,7 @@ $ladder = store_ladder($cur);
 $first = (int)store_opt('first_bonus');
 $first = $first > 0 && $db->value('SELECT 1 FROM `v4_first_buys` WHERE `userid` = ?', [$userid]) === null ? $first : 0;
 $waiting = $db->row("SELECT `ref`, `title` FROM `v4_orders` WHERE `buyer` = ? AND `state` = 'new' AND `created` >= ? ORDER BY `id` DESC LIMIT 1", [$userid, time() - MCC_STORE_OPEN_FOR]);
-echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight for you, and everything here that does something can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend gold</a><a href='#shelf'>The shelf</a>";
+echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight: no strength, no weapons, no luck. More energy is more training, though, and gold can be swapped for game money, which buys what game money buys. Everything here that does something can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend gold</a><a href='#shelf'>The shelf</a>";
 foreach (count(store_currencies()) > 1 ? store_currencies() : [] as $x) {
     echo "<a href='store.php?cur={$x}'" . ($x === $cur ? " class='on' aria-current='true'" : '') . '>' . strtoupper($x) . '</a>';
 }
@@ -179,7 +179,7 @@ $mine = member_tier($userid);
 if ($by_tier) {
     ksort($by_tier);
     echo "<section class='club' id='members'><header><h4>The club</h4><p>" . ($mine > 0 ? 'You are ' . MCC_TIERS[$mine]['a'] . ", with {$ir['donatordays']} " . ((int)$ir['donatordays'] === 1 ? 'day' : 'days') . " left. <a href='purchases.php#member'>Your membership</a>" : 'Have a look round. Press a sign to see what it does.') . '</p></header>' . club_panel($by_tier)
-        . "<p class='plain'><b>None of it wins a fight.</b> No strength, no weapons, no better luck, in any of the three. What a membership saves is time. Two things to know: quicker energy is more training in a day, for somebody who is here to use it, and gold can be swapped for game money, by a member the same as by anybody.</p><ul class='tiers'>";
+        . "<p class='plain'><b>None of it wins a fight.</b> No strength, no weapons, no better luck, in any of the three. What a membership saves is time. Two things to know: quicker energy is more training in a day, for somebody who is here to use it, and gold can be swapped for game money, and that for weapons, by a member the same as by anybody.</p><ul class='tiers'>";
     foreach ($by_tier as $t => $g) {
         $T = MCC_TIERS[$t];
         echo '<li' . ($t === $mine ? " class='on'" : '') . '>' . club_pips($t) . "<h5>{$T['name']}" . ($t === $mine ? ' <small>You</small>' : '') . '</h5><p>' . e($g['words']) . "</p><p class='adds'>" . ($t === 1 ? 'All that has one diamond.' : ($t === count(MCC_TIERS) ? 'Everything on the board.' : 'All that has one or two.')) . '</p><b>' . store_price($g['prices'][$cur], $cur) . "</b><small>for {$g['contents']['days']} days</small>" . ($open ? "<a class='btn ghost' href='store.php?buy={$g['id']}'>" . ($t === $mine ? 'Add days' : 'Join') . "<span class='sr'> as {$T['a']}</span></a>" : '') . '</li>';

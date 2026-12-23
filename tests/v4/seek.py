@@ -287,6 +287,22 @@ def targets(srv, a, b, adm, more):
         sql(f"DELETE FROM {t}")
 
 
+def hidden(a):
+    """Somebody lying low, or hunted, is not given away by the pages that name everybody else's city."""
+    city = sql("SELECT cityname FROM cities WHERE cityid = 1")[0][0]
+    sql("UPDATE users SET location = 1, laston = UNIX_TIMESTAMP(), jail = 0, hospital = 0 WHERE userid IN (2, 3)")
+    sql("DELETE FROM v4_heat WHERE userid = 3")
+    line = lambda: re.search(r"<li[^>]*><a href='viewuser.php\?u=3'>.*?</li>", a.get("/usersonline.php")[2], re.S)[0]      # noqa: E731
+    seen = lambda: re.search(r"class='pf-name'>.*", a.get("/viewuser.php?u=3")[2], re.S)[0].split("</section>")[0]             # noqa: E731
+    check(city in line() and " in " + city in seen(), "a city is on the profile and the list")
+    sql("INSERT INTO v4_heat (userid, points, at, low_until, file) VALUES (3, 0, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 3000, '')")
+    check(city not in line() and " in " + city not in seen(), "and on neither for somebody lying low", seen()[:400])
+    sql("UPDATE users SET location = 2 WHERE userid = 2")
+    page = a.get("/attack.php?ID=3")[2]
+    check("nobody will say where" in page, "nor does a fight say where they went", page[-1500:])
+    sql("UPDATE users SET location = 1 WHERE userid = 2; DELETE FROM v4_heat WHERE userid = 3")
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8196))) as srv:
         a = login(srv, 1)
@@ -296,6 +312,7 @@ def main():
         try:
             searching(a)
             targets(srv, a, b, *notebook(srv, a, b))
+            hidden(a)
         finally:
             sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'use_timestamps_over_crons'")
     print(f"seek: {'all good' if not failed else str(failed) + ' failed'}")

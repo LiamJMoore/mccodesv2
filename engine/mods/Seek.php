@@ -71,6 +71,13 @@ function seek_unseen_sql(string $u, int $now): string
         OR EXISTS (SELECT 1 FROM `v4_covers` AS `sc` WHERE `sc`.`userid` = `{$u}`.`userid` AND (`sc`.`trail_until` > {$now} OR `sc`.`double_until` > {$now})))";
 }
 
+/** Whether nobody will say where this player is. Every page that would name their city to somebody else asks this, or the SQL above. */
+function seek_unseen(int $userid): bool
+{
+    global $db;
+    return (int)$db->value('SELECT ' . seek_unseen_sql('u', time()) . ' FROM `users` AS `u` WHERE `u`.`userid` = ?', [$userid], 0) === 1;
+}
+
 /** SQL: true when they are in no city at all: on the road, or on their own island. */
 function seek_away_sql(string $u, int $now): string
 {
