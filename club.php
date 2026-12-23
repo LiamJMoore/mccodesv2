@@ -509,7 +509,7 @@ if ($tab === '') {
     echo '</section>';
 } else {
     $nights = club_nights($userid, 10);
-    echo $c['review'] !== '' ? "<section class='paper'><h4>In the MonoPaper</h4><blockquote class='review'>" . e($c['review']) . '</blockquote></section>' : '';
+    echo $c['review'] !== '' ? "<section class='paper'><h4>In the paper</h4><blockquote class='review'>" . e($c['review']) . '</blockquote></section>' : '';
     echo "<div class='two wide-left'><section><h4>Nights</h4><p class='quiet'>{$c['nights']} so far" . ($c['nights'] > 0 ? ", the best of them {$c['best']}" : '') . '.</p>';
     foreach ($nights as $n) {
         echo "<article class='night'><time datetime='{$n['day']}'>" . date('l j M', (int)strtotime($n['day'])) . '</time>' . $told($n, false) . '</article>';

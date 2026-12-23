@@ -135,7 +135,7 @@ if ($see === 'write') {
         $start = paper_week_start($week);
     }
     $pieces = paper_edition($week, $userid);
-    echo "<article class='sheet'><header><p><span>Monday, " . date('j F Y', $start) . '</span><span>Written by whoever turned up</span></p></header>';
+    echo "<article class='sheet'><header><p><span>Monday, " . date('j F Y', $start) . '</span><span>Folded into ' . text_show(courier_name()) . ', and written by whoever turned up</span></p></header>';
     foreach ($pieces as $i => $p) {
         $own = (int)$p['userid'] === $userid;
         $tips = '';
