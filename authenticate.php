@@ -28,7 +28,7 @@ $ip = (string) $_SERVER['REMOTE_ADDR'];
 $try = mcc_login_try($db, $ip);
 if ($try === 0)
 {
-    auth_page_stop('Door is shut', 'Too many failed logins from your connection. Please wait 15 minutes and try again.');
+    auth_page_stop('Door is shut', 'Too many failed logins from your connection. Please wait 15 minutes and try again. If you have forgotten your password, <a href="recover.php">there is a way back in</a>.');
 }
 $mem = $db->row('SELECT `userid`, `userpass`, `pass_salt` FROM `users` WHERE `login_name` = ? LIMIT 1', [$username]);
 $stored = (string) ($mem['userpass'] ?? '');
@@ -45,7 +45,7 @@ if (!$right)
     {
         password_hash($password, PASSWORD_DEFAULT);   // as slow as a wrong password, so the answer's timing does not say which names exist
     }
-    auth_page_stop('No entry', 'Invalid username or password!');
+    auth_page_stop('No entry', 'Invalid username or password! <br /><a href="recover.php">Forgotten it? There is a way back in</a>.');
 }
 mcc_login_right($db, $try);
 // Upgrade legacy MD5 (and outdated) hashes to password_hash() the moment

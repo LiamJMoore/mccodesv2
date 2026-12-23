@@ -308,7 +308,7 @@ const MCC_STAFF_MENU = [
     'Players' => ['users', [['staff_player.php', 'Find a player', '', 'edit credit jail mute ban inventory force logout notes warn account file', 'staff_users.php?action=edituser staff_users.php?action=edituserform staff_users.php?action=editusersub staff_users.php?action=creditform staff_users.php?action=creditsub staff_users.php?action=forcelogout staff_users.php?action=deluser staff_users.php?action=invbeg staff_users.php?action=invuser staff_users.php?action=deleinv staff_items.php?action=giveitem'],
         ['staff_punit.php?action=under', 'Punished now', 'manage_punishments', 'jail unjail lift pardon mail ban forum ban mute sentence', 'staff_punit.php'], ['staff_accounts.php', 'Shared accounts', 'manage_punishments', 'multi alt same person device address'], ['staff_tables.php', 'Card tables', 'manage_punishments', 'poker chips passed cheating pairs crosstown', 'staff_tables.php'], ['staff_punit.php?action=ipform', 'Address search', 'manage_punishments', 'ip', 'staff_punit.php?action=ipsub staff_punit.php?action=massjailip'],
         ['staff_users.php?action=newuser', 'New account', 'manage_users', 'create npc', 'staff_users.php?action=newusersub'], ['staff_legacy.php', 'Families and great works', 'manage_users', 'heir retire undo bridge refund building']]],
-    'Reports' => ['alert', [['staff_queue.php', 'Everything waiting', '', 'queue reports cases appeals requests approve', 'staff_users.php?action=reportsview staff_users.php?action=repclear'], ['staff_tickets.php', 'Tickets', '', 'support help'], ['staff_replies.php', 'Saved replies', '', 'canned answers']]],
+    'Reports' => ['alert', [['staff_queue.php', 'Everything waiting', '', 'queue reports cases appeals requests approve', 'staff_users.php?action=reportsview staff_users.php?action=repclear'], ['staff_tickets.php', 'Tickets', '', 'support help'], ['staff_door.php', 'Locked out', 'manage_users', 'password forgot reset recovery link cannot get in login'], ['staff_replies.php', 'Saved replies', '', 'canned answers']]],
     'World' => ['compass', [['staff_items.php?action=edititem', 'Items', 'manage_items', 'weapon armour new delete type', 'staff_items.php'], ['staff_shops.php?action=editshop', 'Shops', 'manage_shops', 'stock', 'staff_shops.php'], ['staff_crimes.php?action=editcrime', 'Crimes', 'manage_crimes', 'group reorder', 'staff_crimes.php'], ['staff_jobs.php?action=jobedit', 'Jobs', 'manage_jobs', 'rank', 'staff_jobs.php'],
         ['staff_houses.php?action=edithouse', 'Houses', 'manage_houses', 'estate', 'staff_houses.php'], ['staff_cities.php?action=editcity', 'Cities', 'manage_cities', 'travel', 'staff_cities.php'], ['staff_courses.php?action=editcourse', 'Courses', 'manage_courses', 'school education', 'staff_courses.php'],
         ['staff_battletent.php?action=editbot', 'Fighters', 'manage_challenge_bots', 'battle tent challenge bot', 'staff_battletent.php'], ['staff_crafting.php', 'Recipes', 'manage_items', 'crafting workshop'], ['staff_gangs.php?action=gedit', 'Gangs', 'manage_gangs', 'war credit record', 'staff_gangs.php'], ['staff_forums.php?action=editforum', 'Forums', 'manage_forums', '', 'staff_forums.php'],
@@ -366,7 +366,7 @@ function staff_badges(): array
 {
     $w = staff_waiting();
     $mine = staff_can('manage_staff') ? $w['apply'] : 0;               // whoever decides on them has them on the desk; the rest only vote
-    return ['Reports' => $w['report'] + $w['ticket'] + $w['ask'] + $w['appeal'] + $mine, 'Staff' => $w['apply'] - $mine];
+    return ['Reports' => $w['report'] + $w['ticket'] + $w['ask'] + $w['appeal'] + $w['door'] + $mine, 'Staff' => $w['apply'] - $mine];
 }
 
 /** The rail: the eight areas, and the way back to the game. */
@@ -410,7 +410,7 @@ function staff_tabs(): string
         return '';
     }
     $n = staff_waiting();
-    $wait = ['staff_queue.php' => staff_badges()['Reports'], 'staff_tickets.php' => $n['ticket'], 'staff_apply.php' => $n['apply']];
+    $wait = ['staff_queue.php' => staff_badges()['Reports'], 'staff_tickets.php' => $n['ticket'], 'staff_apply.php' => $n['apply'], 'staff_door.php' => $n['door']];
     $out = '';
     foreach ($links as [$href, $words]) {
         $out .= "<a href='" . e($href) . "'" . ($href === $tab ? " class='on' aria-current='page'" : '') . '>' . e($words) . (($wait[$href] ?? 0) > 0 ? " <em>{$wait[$href]}</em>" : '') . '</a>';

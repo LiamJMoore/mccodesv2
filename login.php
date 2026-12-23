@@ -54,6 +54,7 @@ echo <<<EOF
 <input type='hidden' name='verf' value='{$login_csrf}' />
 <input type='submit' value='Log in'>
 </form>
+<p class='auth-lost'><a href='recover.php'>Cannot get in?</a></p>
 <p class='auth-alt'>New here?</p>
 <a class='auth-cta' href='register.php'>Create a free account</a>
 </section>

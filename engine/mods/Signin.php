@@ -61,7 +61,8 @@ function auth_sign_in(int $userid): void
     session_regenerate_id(true);
     $_SESSION['loggedin'] = 1;
     $_SESSION['userid'] = $userid;
-    unset($_SESSION['first_hour']);                 // the last player's place in the guide, on a shared phone
+    $_SESSION['door_no'] = (int)($db->row('SELECT * FROM `users` WHERE `userid` = ?', [$userid])['door_no'] ?? 0);         // a new password ends the logins with an older number (engine/mods/Door.php)
+    unset($_SESSION['first_hour'], $_SESSION['door_told']);                 // the last player's place in the guide, on a shared phone
     $db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [(string)$_SERVER['REMOTE_ADDR'], (int)$_SERVER['REQUEST_TIME'], $userid]);
     if ($set['validate_period'] == 'login' && $set['validate_on']) {
         $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$userid]);
