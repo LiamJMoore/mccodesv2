@@ -9,9 +9,28 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// what is pressed at the bedside comes first, so that the ward is drawn as it is afterwards (engine/mods/Arrest.php)
+if (isset($_POST['guide']))
+{
+    $said = guide_act($ir);
+}
+elseif (isset($_POST['use']))
+{
+    $said = verify_csrf_code('medicine', in_str('verf', 64, '', $_POST)) ? held_dose($userid, in_int('use', 0, $_POST)) : play_expired();
+    player_refresh();
+    if ((int) $ir['hospital'] <= 0)
+    {
+        $said .= "<p class='mine'>You are on your feet. <a class='btn' href='index.php'>Get out of here</a></p>";
+    }
+}
+else
+{
+    $said = '';
+}
 $n = (int) $db->value('SELECT COUNT(*) FROM `users` WHERE `hospital` > 0');
 $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`hospreason`, u.`hp`, u.`maxhp`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`hospital` > 0 ORDER BY u.`hospital` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
 echo "<h3>Hospital</h3><p class='lede'>" . ($n === 0 ? 'Every bed is made. A slow night.' : ($n === 1 ? 'One bed taken.' : number_format($n) . ' beds taken.')) . '</p>';
+echo $said;
 if ($ir['hospital'] > 0)
 {
     // the doctor from their island, if there is one on wages (engine/mods/Island.php)
@@ -38,7 +57,9 @@ if ($ir['hospital'] > 0 && school_mends($userid) > 0)
 }
 if ($ir['hospital'] > 0)
 {
-    echo "<p class='mine'>You are in here for {$ir['hospital']} more minutes. Something from your <a href='inventory.php'>bag</a> may shorten it.</p>";
+    $guide = guide_held($ir, 'hospital.php');
+    $rows = array_filter($rows, fn (array $r): bool => (int) $r['userid'] !== $userid);        // their own bed is drawn above, larger
+    echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide) . ($rows ? '<h4>Who else is in</h4>' : '');
 }
 if ($rows)
 {

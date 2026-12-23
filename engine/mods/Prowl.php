@@ -651,7 +651,7 @@ function prowl_settle(array $j, array &$x, array $me, int $now, string &$named):
     }
     $after = [];
     if ($how === 'jail') {
-        $x['minutes'] = 12 + intdiv($level, 4);
+        $x['minutes'] = arrest_first($userid, 12 + intdiv($level, 4));
         $db->exec("UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = 'Found on somebody else\\'s stairs' WHERE `userid` = ?", [$x['minutes'], $userid]);
         $after[] = function () use ($userid): void {
             law_arrest($userid, heat_facts($userid)['level'], 'were found on somebody else\'s stairs');

@@ -23,7 +23,7 @@ function player_refresh(): void
         return;
     }
     $page = (string)ob_get_contents();
-    $new = guide_into(heat_into(sidebar_with($page, $ir), (int)$userid), $ir);
+    $new = held_into(guide_into(heat_into(sidebar_with($page, $ir), (int)$userid), $ir), $ir);
     if ($new !== $page && ob_clean()) {
         echo $new;
     }

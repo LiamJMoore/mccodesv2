@@ -572,7 +572,7 @@ function saga_follow(array $does, array $ir, array &$marks, bool $paying): array
         } elseif ($key === 'jail' || $key === 'hosp') {
             $column = $key === 'jail' ? 'jail' : 'hospital';
             $why = $key === 'jail' ? 'jail_reason' : 'hospreason';
-            $minutes = max(1, (int)round(bonus_apply((int)$value, $id, $column . '_time')));
+            $minutes = $key === 'jail' ? arrest_minutes((int)$value, $id) : max(1, (int)round(bonus_apply((int)$value, $id, 'hospital_time')));
             $db->exec("UPDATE `users` SET `{$column}` = GREATEST(`{$column}`, ?), `{$why}` = ? WHERE `userid` = ?", [$minutes, $key === 'jail' ? 'Was where they should not have been' : 'Found out how the story went', $id]);
             $later[] = [$key, $minutes];
         } elseif ($key === 'cash') {

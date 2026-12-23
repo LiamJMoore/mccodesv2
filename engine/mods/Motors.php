@@ -354,7 +354,7 @@ function motors_lift(int $userid, string $slot, int $city, int $spot, string $mo
         if (!$won) {
             $jail = 0;
             if (random_int(1, 100) <= MCC_MOTORS_JAIL_CHANCE) {
-                $jail = max(1, (int)bonus_apply(MCC_MOTORS_JAIL + 4 * $class, $userid, 'jail_time'));
+                $jail = arrest_minutes(MCC_MOTORS_JAIL + 4 * $class, $userid);
                 $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$jail, 'Caught in the front seat of a ' . MCC_MOTORS_MODELS[$model][0], $userid]);
             }
             return ['won' => false, 'jail' => $jail, 'parked' => $parked, 'how' => $how];

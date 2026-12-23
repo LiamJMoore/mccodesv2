@@ -796,7 +796,7 @@ function heist_finish(array $h, string $state, int $take): void
         $pay = $state === 'busted' ? 0 : bonus_apply($split['each'], $uid, 'heist_pay');
         $back = $uid === $h['leader'] ? $split['back'] : 0;
         $exp = (int)bonus_apply($state === 'won' ? $job['exp'] : intdiv($job['exp'], $state === 'bailed' ? 4 : 10), $uid, 'exp_gain');
-        $jail = $fate[$uid] === 'jail' ? max(1, (int)bonus_apply($job['jail'], $uid, 'jail_time')) : 0;
+        $jail = $fate[$uid] === 'jail' ? arrest_minutes($job['jail'], $uid) : 0;
         $hospital = $fate[$uid] === 'hospital' ? max(1, (int)bonus_apply($job['hospital'], $uid, 'hospital_time')) : 0;
         heist_money($uid, $pay, $job['name'] . ($state === 'won' ? ', your cut' : ', walked away'));
         heist_money($uid, $back, $job['name'] . ', costs back');

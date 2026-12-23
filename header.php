@@ -157,13 +157,7 @@ OUT;
         if (!empty($GLOBALS['MCC_TRIP'])) {
             echo "<div class='notice'><b>Travelling</b> to " . e($GLOBALS['MCC_TRIP']['cityname']) . ', arriving in <time data-left="' . $GLOBALS['MCC_TRIP']['left'] . '">' . travel_clock($GLOBALS['MCC_TRIP']['left']) . "</time>. <a href='monorail.php'>Journey</a></div>";
         }
-        if ($ir['hospital']) {
-            echo "<div class='notice n-hosp'><b>In hospital</b> for {$ir['hospital']} minutes.</div>";
-        }
-        if ($ir['jail']) {
-            echo "<div class='notice n-jail'><b>In jail</b> for {$ir['jail']} minutes.</div>";
-        }
-        echo guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
+        echo held_notices($ir) . guide_notice($ir) . heat_call((int)$ir['userid']) . fight_notice($this->fight);
         echo patron_notice();
         echo '</div><div class="page"><center>' . levelup_show($ir) . patron_flash();
     }

@@ -168,7 +168,7 @@ function track_nobble(int $userid, int $level, int $race): array|string
         track_person_set($userid, ['nobbled' => date('Y-m-d')]);
         $jail = 0;
         if ($caught) {
-            $jail = max(3, (int)bonus_apply(10 + intdiv($level, 3), $userid, 'jail_time'));
+            $jail = arrest_minutes(10 + intdiv($level, 3), $userid, 3);
             track_file_add($userid, MCC_TRACK_FILE['caught']);
             $db->exec('UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = ? WHERE `userid` = ?', [$jail, 'Found in a stable at night', $userid]);
         } else {

@@ -85,7 +85,7 @@ function jail_bust(int $userid, int $who): string
             event_add($who, "{$me} busted you out of jail.");
             return play_outcome('win', "You successfully busted {$name} out of jail", 'Crime EXP up by ' . $level * 5 . '.', ['energy' => -MCC_BUST_ENERGY]);
         }
-        $time = min($level * $level, 100);
+        $time = arrest_first($userid, min($level * $level, 100));
         $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$time, "Caught trying to bust out {$r['username']}", $userid]);
         event_add($who, "{$me} was caught trying to bust you out of jail.");
         return play_outcome('lose', 'A guard spotted you', "You went in for {$name}. Now you have the cell next door.", ['energy' => -MCC_BUST_ENERGY, 'jail' => $time]);

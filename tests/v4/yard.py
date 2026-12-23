@@ -100,13 +100,13 @@ def settle_in(uid, smokes=20, nerve=12):
 
 def the_wing(s, many):
     sql("UPDATE users SET jail = 0, hospital = 0, level = 10, money = 100000 WHERE userid IN (2, 3, 4)")
-    p = s.get(IN)[2]
+    p = s.get(f"{IN}?t=wing")[2]
     check("You are out" in p and "The hatch in the gate" in p and "Go to the yard" not in p, "outside: the hatch in the gate, and not the wing")
     before = money()
     act(s, "wing", do="go", place="yard")
     check(num("SELECT COUNT(*) FROM v4_yard WHERE userid = 2 AND at_bell > 0") == 0, "outside: nobody can walk about in there")
     sql("UPDATE users SET jail = 60 WHERE userid = 2")
-    p = s.get(IN)[2]
+    p = s.get(f"{IN}?t=wing")[2]
     check(all(x in p for x in ("Go to the yard", "Go to the laundry", "Go to the library", "Go to the exercise pen", "The Window Table", "The Steam", "The Choir")) and y("sentence") == "1", "inside: four places to go and three tables to eat at")
     check(num(f"SELECT known FROM v4_yard WHERE userid = 2") > 0, "inside: whoever was on the gate is remembered")
     settle_in(2)
@@ -125,10 +125,10 @@ def the_wing(s, many):
     out = together([(x, IN, {"do": "take", "scene": key, "way": 0, "turn": ins("turn")}) for x in many])
     check(y("scenes") == "1" and y("scene") == "" and sum(tone(o[2]) in ("win", "lose") for o in out) == 1, "five logins taking it at once take it once", (y("scenes"), [tone(o[2]) for o in out]))
     check(jail() == was and money() == before, "it moves no minutes and no money")
-    p = s.get(IN)[2]
+    p = s.get(f"{IN}?t=wing")[2]
     check("The next bell goes" in p and "Go to the yard" not in p, "then nothing until the next bell")
     sql("UPDATE v4_yard SET bell = bell - 1, at_bell = at_bell - 1 WHERE userid = 2")
-    check("Go to the yard" in s.get(IN)[2], "when it rings there are four places again")
+    check("Go to the yard" in s.get(f"{IN}?t=wing")[2], "when it rings there are four places again")
     # dinner
     settle_in(2)
     sql("UPDATE v4_yard SET dined = 0, dined_in = 0, sat = '', c_window = 0, c_steam = 0, c_choir = 0 WHERE userid = 2")
