@@ -104,9 +104,10 @@ function chronicle_gather(?int $now = null): void
             chronicle_find($key, function () use ($db, $f, $now, $mine): ?array {
                 foreach (MCC_ACHIEVEMENTS as $ach => $m) {
                     if ($m['stat'] === $f[3] && $m['target'] === $f[4]) {
-                        $r = $db->row("SELECT `m`.`userid`, `m`.`earned` FROM `v3_achievements` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`ach` = ? AND {$mine} ORDER BY `m`.`earned`, `m`.`userid` LIMIT 1", [$ach]);
-                        if ($r !== null) {
-                            return [(int)$r['userid'], (int)$r['earned']];
+                        // two at the very same second were given for the past, all at once: nobody knows who of them was first
+                        $r = $db->all("SELECT `m`.`userid`, `m`.`earned` FROM `v3_achievements` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`ach` = ? AND {$mine} ORDER BY `m`.`earned`, `m`.`userid` LIMIT 2", [$ach]);
+                        if ($r !== [] && $r[0]['earned'] !== ($r[1]['earned'] ?? 0)) {
+                            return [(int)$r[0]['userid'], (int)$r[0]['earned']];
                         }
                     }
                 }
