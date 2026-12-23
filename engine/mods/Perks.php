@@ -90,7 +90,8 @@ function perk_use(int $userid, string $perk, int $limit, ?string $today = null, 
 {
     global $db;
     $today ??= date('Y-m-d');
-    $db->run('INSERT IGNORE INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0)', [$userid, $today, $perk]);
+    // not INSERT IGNORE: that leaves everybody who asked together holding a shared lock, and none of them can then update
+    $db->run('INSERT INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0) ON DUPLICATE KEY UPDATE `uses` = `uses`', [$userid, $today, $perk]);
     return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` + ? <= ?', [$n, $userid, $today, $perk, $n, $limit]) === 1;
 }
 

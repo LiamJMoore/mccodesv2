@@ -467,7 +467,7 @@ function rail_locked(int $n, callable $work): ?string
     global $db;
     $why = null;
     $db->attempt(function () use ($db, $n, $work, &$why): bool {
-        $db->exec("INSERT IGNORE INTO `v4_rail_trains` (`n`, `plan`, `result`) VALUES (?, '', '')", [$n]);
+        $db->exec("INSERT INTO `v4_rail_trains` (`n`, `plan`, `result`) VALUES (?, '', '') ON DUPLICATE KEY UPDATE `n` = `n`", [$n]);
         $db->value('SELECT 1 FROM `v4_rail_trains` WHERE `n` = ? FOR UPDATE', [$n]);
         $why = $work(rail_settle(rail_trains([$n], true)[$n]));
         return $why === null;

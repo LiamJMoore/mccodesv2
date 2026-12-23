@@ -359,7 +359,7 @@ function gang_week_turn(array $g): bool
         if ($db->value('SELECT `gangID` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]) === null) {
             return false;
         }
-        $db->run('INSERT IGNORE INTO `v4_gang` (`gang`) VALUES (?)', [$gang]);
+        $db->run('INSERT INTO `v4_gang` (`gang`) VALUES (?) ON DUPLICATE KEY UPDATE `gang` = `gang`', [$gang]);
         $was = (string)$db->value('SELECT `week` FROM `v4_gang` WHERE `gang` = ? FOR UPDATE', [$gang], '');
         if ($was === $now) {
             return false;

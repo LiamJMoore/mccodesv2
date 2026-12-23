@@ -592,7 +592,7 @@ function club_act_played(string $act, int $userid, string $day, int $gain, int $
     global $db;
     $cast = club_cast()['acts'][$act];
     $week = turf_week((int)strtotime($day . ' 12:00'));
-    $db->exec('INSERT IGNORE INTO `v4_acts` (`act`, `fame`, `was`, `week`, `stage`) VALUES (?, ?, ?, ?, ?)', [$act, $cast['base'], $cast['base'], $week, club_stage($cast['base'])]);
+    $db->exec('INSERT INTO `v4_acts` (`act`, `fame`, `was`, `week`, `stage`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `act` = `act`', [$act, $cast['base'], $cast['base'], $week, club_stage($cast['base'])]);
     $r = $db->row('SELECT * FROM `v4_acts` WHERE `act` = ? FOR UPDATE', [$act]);
     $fame = (int)$r['fame'];
     $today = $r['day'] === $day ? (int)$r['today'] : 0;

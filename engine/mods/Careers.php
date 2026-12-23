@@ -149,7 +149,13 @@ function career_bonus(int $userid, string $kind): int
     if (!in_array($kind, $kinds, true)) {
         return 0;
     }
-    $c = $GLOBALS['mcc_career_perks'][$userid] ??= $db->row('SELECT `trade`, `perk`, `left_trade`, `left_perk` FROM `v4_career` WHERE `userid` = ?', [$userid]) ?? [];
+    if (!isset($GLOBALS['mcc_career_perks'][$userid])) {   // the club's tip comes with it: a page which counts bonuses asks for both
+        $r = $db->row('SELECT `c`.`trade`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk`, `l`.`lead`, `l`.`lead_until` FROM (SELECT ? AS `who`) AS `w`
+            LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_clubs` AS `l` ON `l`.`userid` = `w`.`who`', [$userid]);
+        $GLOBALS['mcc_club_lead'][$userid] ??= ['lead' => (string)$r['lead'], 'lead_until' => (int)$r['lead_until']];
+        $GLOBALS['mcc_career_perks'][$userid] = $r;
+    }
+    $c = $GLOBALS['mcc_career_perks'][$userid];
     $sum = 0;
     foreach ([['trade', 'perk', false], ['left_trade', 'left_perk', true]] as [$t, $p, $left]) {
         if (($c[$t] ?? '') !== '' && isset(MCC_CAREERS[$c[$t]]) && MCC_CAREERS[$c[$t]]['perk'][0] === $kind && !($left && $c[$t] === $c['trade'] && (int)$c['perk'] > 0)) {
