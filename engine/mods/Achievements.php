@@ -151,7 +151,7 @@ function achievements_check(int $userid, string $stat, int $added, int $total): 
                 wallet_give($userid, 'crystals', $a['crystals']);
             }
             event_add($userid, "Achievement unlocked: <b>" . e($a['name']) . '</b> (' . e(achievement_goal($a)) . '). Reward: ' . money_formatter($a['money'])
-                . ($a['crystals'] ? " and {$a['crystals']} crystals" : '') . ". <a href='achievements.php'>See your achievements</a>");
+                . ($a['crystals'] ? " and {$a['crystals']} gold" : '') . ". <a href='achievements.php'>See your achievements</a>");
             return true;
         });
     }

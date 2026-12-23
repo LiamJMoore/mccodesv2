@@ -635,7 +635,7 @@ function spy_facts(int $gang, string $kind, int $ref, int $userid, int $now): ar
     $points = MCC_SPY_KINDS[$kind]['points'];
     if ($kind === 'vault') {
         $g = $db->row('SELECT `g`.`gangMONEY`, `g`.`gangCRYSTALS`, `k`.`room` FROM `gangs` AS `g` LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` WHERE `g`.`gangID` = ?', [$gang]);
-        return ['text' => 'The vault is ' . spy_rough((int)$g['gangMONEY']) . '. ' . ((int)$g['gangCRYSTALS'] >= 100 ? 'There is a drawer of crystals, and it sticks.' : 'Hardly a crystal in the place.') . ($g['room'] !== null ? ' The builders are in, and paid.' : ''), 'points' => $points, 'ref' => 0];
+        return ['text' => 'The vault is ' . spy_rough((int)$g['gangMONEY']) . '. ' . ((int)$g['gangCRYSTALS'] >= 100 ? 'There is a drawer of gold, and it sticks.' : 'Hardly any gold in the place.') . ($g['room'] !== null ? ' The builders are in, and paid.' : ''), 'points' => $points, 'ref' => 0];
     }
     if ($kind === 'roster') {
         $about = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`laston` > ? OR `user_level` = 0), 0) AS `up`, MAX(`level`) AS `top` FROM `users` WHERE `gang` = ?', [$now - 86400, $gang]);

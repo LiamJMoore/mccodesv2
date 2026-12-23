@@ -13,7 +13,7 @@ declare(strict_types=1);
  * Money. The Hall is a sink, not an income: nobody can take cash out of a city fund. What it is worth to a player in $
  * a day is $0 at level 5, 20 and 50; what they get is a few percent on what they do anyway. The fund takes in a small
  * weekly grant, gifts, forfeited deposits, and the cut: crime pay in the city goes down by the cut, and the fund is
- * credited with the same share, up to a weekly cap. A Don who built something gets MCC_HALL_STIPEND crystals a week.
+ * credited with the same share, up to a weekly cap. A Don who built something gets MCC_HALL_STIPEND gold a week.
  */
 const MCC_HALL_DEPOSIT = 25000;            // to stand; returned to anyone with MCC_HALL_KEEP_PERCENT of the votes
 const MCC_HALL_KEEP_PERCENT = 10;
@@ -31,7 +31,7 @@ const MCC_HALL_GRANT_BELOW = 250000;       // ...unless it already holds this mu
 const MCC_HALL_GIFT_MIN = 100;
 const MCC_HALL_RECALL_MIN = 3;             // names needed to throw a Don out: this, or one more than voted them in
 const MCC_HALL_WORKS_AT_ONCE = 3;
-const MCC_HALL_STIPEND = 10;               // crystals, for a full term with at least one public work
+const MCC_HALL_STIPEND = 10;               // gold, for a full term with at least one public work
 
 /** What a Don can run. 'does' is bonus kind => percent (engine/Bonus.php); below zero is the price of it. */
 const MCC_HALL_POLICIES = [
@@ -450,7 +450,7 @@ function hall_settle(?int $now = null): int
         foreach ($db->all('SELECT `t`.`city`, `t`.`userid`, `c`.`cityname` FROM `v4_hall_terms` AS `t` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `t`.`city` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid`
                            WHERE `t`.`closed` = 0 AND `t`.`week` < ? AND `t`.`ousted` = 0 AND `t`.`works` > 0 ORDER BY `t`.`userid`', [$week]) as $t) {
             wallet_give((int)$t['userid'], 'crystals', MCC_HALL_STIPEND);
-            event_add((int)$t['userid'], 'Your week as Don of ' . e($t['cityname']) . ' is over. The city gave you ' . MCC_HALL_STIPEND . ' crystals for what you built.');
+            event_add((int)$t['userid'], 'Your week as Don of ' . e($t['cityname']) . ' is over. The city gave you ' . MCC_HALL_STIPEND . ' gold for what you built.');
         }
         $db->exec('UPDATE `v4_hall_terms` SET `closed` = 1 WHERE `closed` = 0 AND `week` < ?', [$week]);
         $db->exec('UPDATE `v4_hall_fund` SET `taxed` = 0, `gifts` = 0, `spent` = 0, `works` = 0, `balance` = `balance` + IF(`balance` < ?, ?, 0)', [MCC_HALL_GRANT_BELOW, MCC_HALL_GRANT]);

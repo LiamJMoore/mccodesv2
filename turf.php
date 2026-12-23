@@ -171,7 +171,7 @@ foreach (array_diff_key($cities, $later) + $later as $cid => $c) {
             ? ($next > 0 ? '<b>Yours, by ' . number_format($have - $next) . '.</b> Keep it that way.' : '<b>Yours, and nobody is close.</b>')
             : '<b>' . number_format($need) . ' to take it:</b> ' . $work($need) . '.' . ($cid === $here ? '' : ((int)$ir['level'] >= $c['min_level'] ? " <a href='monorail.php'>Get over there</a>" : " You need level {$c['min_level']} to go."))) . '</p>';
     }
-    echo "</div><div class='pays'><small>Pays on Monday</small><b>" . money_formatter($c['payout']['money']) . "</b><span>and {$c['payout']['crystals']} crystals. " . money_formatter(turf_block_pay($c['min_level'])) . ' for each block</span></div></li>';
+    echo "</div><div class='pays'><small>Pays on Monday</small><b>" . money_formatter($c['payout']['money']) . "</b><span>and {$c['payout']['crystals']} gold. " . money_formatter(turf_block_pay($c['min_level'])) . ' for each block</span></div></li>';
 }
 echo '</ul>' . ($more ? '</details>' : '');
 $wins = $db->all('SELECT `w`.`week`, `w`.`points`, `w`.`money`, `c`.`cityname`, `g`.`gangNAME` FROM `v3_turf_wins` AS `w` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `w`.`city`

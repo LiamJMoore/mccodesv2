@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * LMCodes: finish now. Every "Finish now" button posts here; the player goes straight back to the page they were on, which
- * says what happened. The rules are in engine/mods/Rush.php. It also takes "do not offer me crystals again today".
+ * says what happened. The rules are in engine/mods/Rush.php. It also takes "do not offer me gold again today".
  */
 global $userid;
 require_once('globals.php');

@@ -80,9 +80,9 @@ if ($tab === 'cases') {
         if ($w['mine'] !== null) {
             $gilt = (int)$w['mine']['gilt'] === 1;
             $plaque = "<div class='brass" . ($gilt ? ' gilt' : '') . "'><b>" . e($ir['username']) . '</b><span>' . ((int)$first['userid'] === $userid ? 'First to finish, ' : 'Finished ') . date('j M Y', (int)$w['mine']['at']) . '</span></div>'
-                . ($gilt ? '' : play_form('museum.php', 'museum', "<button class='ghost' id='gild-{$set}'>Gild it: " . MCC_MUSEUM_GILT . ' crystals</button>', ['do' => 'gild', 'set' => $set], '', $token));
+                . ($gilt ? '' : play_form('museum.php', 'museum', "<button class='ghost' id='gild-{$set}'>Gild it: " . MCC_MUSEUM_GILT . ' gold</button>', ['do' => 'gild', 'set' => $set], '', $token));
         }
-        echo "<section class='case'><header><div><h4>{$name}</h4><p>{$line}</p></div><div class='prize'>" . ($plaque !== '' ? $plaque : "<b>{$done} of 5</b><span>Pays " . money_formatter($money) . " and {$crystals} crystals</span>") . "</div></header><ul>{$case}</ul><p class='record'>" . ui_icon('trophy', 16) . "<span>{$record}</span></p></section>";
+        echo "<section class='case'><header><div><h4>{$name}</h4><p>{$line}</p></div><div class='prize'>" . ($plaque !== '' ? $plaque : "<b>{$done} of 5</b><span>Pays " . money_formatter($money) . " and {$crystals} gold</span>") . "</div></header><ul>{$case}</ul><p class='record'>" . ui_icon('trophy', 16) . "<span>{$record}</span></p></section>";
     }
     $h->endpage();
     exit;

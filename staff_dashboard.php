@@ -52,7 +52,7 @@ echo "<div class='db-state'><section><h4>People</h4><dl>" . $line('Players', num
     . $line('Online now', number_format($t['online']), 'in the last 15 minutes') . $line('Active today', number_format($t['active_day']), number_format($t['active_week']) . ' this week')
     . $line('In hospital', number_format($t['hospital'])) . $line('In jail', number_format($t['jail']), number_format($t['fedjailed']) . ' in federal jail') . '</dl></section>'
     . "<section><h4>Money</h4><dl>" . $line('In the game', '$' . dash_short($t['all_money']), 'pockets, banks, vaults, bounties') . $line('In gang vaults', '$' . dash_short($t['vaults']), number_format($t['gangs']) . ((int)$t['gangs'] === 1 ? ' gang' : ' gangs'))
-    . $line('Crystals', dash_short($t['crystals']), 'in pockets');
+    . $line('Gold', dash_short($t['crystals']), 'in pockets');
 if ($admin) {
     $tk = store_takings();
     echo $line('Store, today', store_price($tk['today']), store_ready() ? '' : 'payments are not set up') . $line('Store, 30 days', store_price($tk['month']), "{$tk['count_month']} bought, {$tk['refunded_month']} refunded");
@@ -68,11 +68,11 @@ $series = fn (string $col): array => array_map(fn ($r) => ['label' => date('j M'
 if (count($hist) < 2) {
     // nothing to draw a line through yet, so say what can be said
     echo "<h4>The first days</h4><p class='db-first'>" . ($t['new_today'] > 0 ? $count((int)$t['new_today'], 'player has', 'players have') . ' joined today' : 'Nobody new has joined today') . ', and ' . ((int)$t['active_day'] === 1 ? 'one has' : number_format($t['active_day']) . ' have')
-        . ' played. Each player holds $' . dash_short(intdiv((int)$t['all_money'], max(1, (int)$t['players']))) . ' on average. One more day and there is a line to draw here: money, crystals, players active and players new.</p>';
+        . ' played. Each player holds $' . dash_short(intdiv((int)$t['all_money'], max(1, (int)$t['players']))) . ' on average. One more day and there is a line to draw here: money, gold, players active and players new.</p>';
 } else {
     echo "<h4>The last 30 days</h4><div class='db-charts'>" . dash_chart('Money in the game', $series('money'), look_accent(), '$') . dash_chart('Players active each day', $series('active'), '#CFCABD')
-    . dash_chart('Crystals in the game', $series('crystals'), look_accent()) . dash_chart('New players each day', $series('signups'), '#CFCABD') . '</div>';
-    echo "<details class='db-more'><summary>The same figures as a table</summary>" . staff_table(['Day', 'Players', 'Active', 'New', 'Money', 'Crystals'], array_map(fn (array $r): array => [date('j M Y', strtotime($r['day'])),
+    . dash_chart('Gold in the game', $series('crystals'), look_accent()) . dash_chart('New players each day', $series('signups'), '#CFCABD') . '</div>';
+    echo "<details class='db-more'><summary>The same figures as a table</summary>" . staff_table(['Day', 'Players', 'Active', 'New', 'Money', 'Gold'], array_map(fn (array $r): array => [date('j M Y', strtotime($r['day'])),
         number_format((int)$r['players']), number_format((int)$r['active']), number_format((int)$r['signups']), money_formatter((int)$r['money']), number_format((int)$r['crystals'])], array_reverse($hist))) . '</details>';
 }
 

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * They are honest about it. The mark is part of the name ("Ada Finch (resident)"), so it is there wherever a name is
  * printed; a player's name cannot hold brackets, so nobody can imitate it. They have user_level 0 and never a time
  * they were last seen, so no count of players or of who is online has ever had them in it. They write no mail and no
- * chat, hold no crystals, and take no part in leaderboards, contests, elections, the lottery or prizes.
+ * chat, hold no gold, and take no part in leaderboards, contests, elections, the lottery or prizes.
  *
  * They live by the players' rules: every step goes through the same functions a page calls. A few of them get a turn
  * each minute from the one-minute job (resident_tick), inside a time limit, whoever's request that job rides on.

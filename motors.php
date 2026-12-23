@@ -415,7 +415,7 @@ if ($view === 'board') {
     echo "<ol class='board'>";
     for ($i = 0; $i < max(3, count($board)); $i++) {
         $d = $board[$i] ?? null;
-        $prize = isset(MCC_MOTORS_PRIZES[$i + 1]) ? money_formatter(MCC_MOTORS_PRIZES[$i + 1][0]) . ' and ' . MCC_MOTORS_PRIZES[$i + 1][1] . ' crystals' : '';
+        $prize = isset(MCC_MOTORS_PRIZES[$i + 1]) ? money_formatter(MCC_MOTORS_PRIZES[$i + 1][0]) . ' and ' . MCC_MOTORS_PRIZES[$i + 1][1] . ' gold' : '';
         echo '<li' . ($d !== null && (int)$d['userid'] === $userid ? " class='me'" : '') . '><b>' . ($i + 1) . '</b>' . ($d === null ? "<span class='open'></span><span class='quiet'>Nobody yet</span>" : art_face_img((int)$d['userid'], 40) . "<span><a href='viewuser.php?u={$d['userid']}'>" . e($d['username']) . "</a><small>{$d['wins']} won of {$d['races']}</small></span>")
             . "<small class='prize'>{$prize}</small><strong>" . ($d === null ? '' : $d['points']) . '</strong></li>';
     }

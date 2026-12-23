@@ -21,7 +21,7 @@ const MCC_ROLL_AGAIN_HOURS = 24;           // nor somebody the gang beat in anot
 const MCC_ROLL_FRIEND_DAYS = 14;           // nor somebody who was in the gang this recently
 const MCC_ROLL_FULL = 4;                   // a full win, in quarters
 const MCC_ROLL_RESPECT = [100 => 4, 50 => 3, 25 => 2, 5 => 1];                        // from this count, each full win brings the gang this much respect
-const MCC_ROLL_PAYS = [5 => [500, 0], 10 => [1500, 0], 25 => [5000, 1], 50 => [12000, 2], 100 => [30000, 5], 250 => [80000, 10]];     // to everybody who took part: money, crystals
+const MCC_ROLL_PAYS = [5 => [500, 0], 10 => [1500, 0], 25 => [5000, 1], 50 => [12000, 2], 100 => [30000, 5], 250 => [80000, 10]];     // to everybody who took part: money, gold
 
 const MCC_LADDER = ['The Gutter', 'Back Street', 'Main Street', 'The Boulevard', 'The Penthouse'];
 const MCC_LADDER_RUNGS = 3;                // in each division: three wins to climb out of one

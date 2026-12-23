@@ -18,7 +18,7 @@ const MCC_GIVE_PACK_AGAIN = 20;
 /** Donator packs: what is in each. */
 const MCC_STAFF_PACKS = [
     1 => ['Pack 1 (Standard)', 'money' => 5000, 'crystals' => 50, 'IQ' => 50, 'days' => 30],
-    2 => ['Pack 2 (Crystals)', 'money' => 0, 'crystals' => 100, 'IQ' => 0, 'days' => 30],
+    2 => ['Pack 2 (Gold)', 'money' => 0, 'crystals' => 100, 'IQ' => 0, 'days' => 30],
     3 => ['Pack 3 (IQ)', 'money' => 0, 'crystals' => 0, 'IQ' => 120, 'days' => 30],
     4 => ['Pack 4 (5.00)', 'money' => 15000, 'crystals' => 75, 'IQ' => 80, 'days' => 55],
     5 => ['Pack 5 (10.00)', 'money' => 35000, 'crystals' => 160, 'IQ' => 180, 'days' => 115],
@@ -100,7 +100,7 @@ function give_pack(): void
         $rows[] = [e($p[0]), $p['days'], money_formatter($p['money']), $p['crystals'], $p['IQ']];
     }
     echo staff_page_head('Give a donator pack', 'They are told, and it goes in the ledger and the staff log.') . $said
-        . staff_form('staff_special.php?action=givedpsub', 'staff_givedp', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_select('Pack', 'type', $options, $type ?: 1), 'Give it') . staff_table(['Pack', 'Days', 'Money', 'Crystals', 'IQ'], $rows);
+        . staff_form('staff_special.php?action=givedpsub', 'staff_givedp', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_select('Pack', 'type', $options, $type ?: 1), 'Give it') . staff_table(['Pack', 'Days', 'Money', 'Gold', 'IQ'], $rows);
 }
 
 /** Who a mass mail goes to: a WHERE clause on users and its values, or null when nobody was chosen. */

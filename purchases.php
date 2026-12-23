@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * LMCodes: your purchases. One order's receipt (?o=, which is also where the payment page sends people back to), the
- * membership and its renewal, the monthly limit, the mark beside the name, and where the crystals came from and went.
+ * membership and its renewal, the monthly limit, the mark beside the name, and where the gold came from and went.
  */
 global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
@@ -67,7 +67,7 @@ if ($ref !== '') {
     foreach (store_says(store_contents($given['contents'] ?? $o['contents'])) as $line) {
         echo '<li>' . e($line) . '</li>';
     }
-    echo (int)$o['bonus'] > 0 ? "<li>{$o['bonus']} crystals more, for a first purchase</li>" : '';
+    echo (int)$o['bonus'] > 0 ? "<li>{$o['bonus']} gold more, for a first purchase</li>" : '';
     echo '</ul>';
     if (isset($given['as_code'])) {
         $used = $db->value('SELECT `u`.`username` FROM `v4_code_uses` AS `c` LEFT JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`code` = ? LIMIT 1', [$given['as_code']]);
@@ -87,7 +87,7 @@ $form = fn (string $what, string $inner, array $more = [], string $class = ''): 
 $days = (int)$db->value('SELECT `donatordays` FROM `users` WHERE `userid` = ?', [$userid]);
 $tier = member_tier($userid);
 $sub = member_sub($userid);
-echo "<header class='top'><h3>Your purchases</h3><p class='links'><a href='store.php'>The store</a><a href='crystalshop.php'>Crystal shop</a></p></header>{$said}<div class='two'><section id='member'><h4>Membership</h4>";
+echo "<header class='top'><h3>Your purchases</h3><p class='links'><a href='store.php'>The store</a><a href='crystalshop.php'>Gold shop</a></p></header>{$said}<div class='two'><section id='member'><h4>Membership</h4>";
 if ($tier > 0) {
     echo "<div class='card-m'><svg viewBox='0 0 " . $tier * 34 . " 40' width='" . $tier * 34 . "' height='40' aria-hidden='true'>" . implode('', array_map(fn (int $i): string => "<path d='M" . (17 + $i * 34) . " 3l12 17-12 17-12-17z' fill='#E3B53A'/>", range(0, $tier - 1))) . '</svg><b>' . MCC_TIERS[$tier]['name'] . "</b><span>{$days} " . ($days === 1 ? 'day' : 'days') . ' left, until about ' . date('j F', time() + $days * 86400) . '</span></div>';
 } else {
@@ -126,11 +126,11 @@ if (isset($perks['patron']) || isset($perks['member'])) {
 }
 $page = max(1, min(500, in_int('p', 1, $_GET)));
 $gems = $db->all("SELECT `delta`, `at`, `page`, `note` FROM `v3_ledger` WHERE `userid` = ? AND `wallet` = 'crystals' ORDER BY `id` DESC LIMIT 21 OFFSET " . ($page - 1) * 20, [$userid]);
-echo "<h4 id='crystals'>Where the crystals went</h4>";
+echo "<h4 id='crystals'>Where the gold went</h4>";
 if (!$gems) {
-    echo "<p class='quiet'>No crystals have come or gone.</p>";
+    echo "<p class='quiet'>No gold has come or gone.</p>";
 } else {
-    echo "<table class='table'><tr><th>When</th><th>What</th><th>Crystals</th></tr>";
+    echo "<table class='table'><tr><th>When</th><th>What</th><th>Gold</th></tr>";
     foreach (array_slice($gems, 0, 20) as $g) {
         echo '<tr><td>' . date('j M, H:i', (int)$g['at']) . '</td><td>' . e(ledger_label($g['page'], $g['note'])) . "</td><td class='" . ((int)$g['delta'] > 0 ? 'up' : 'dn') . "'>" . ((int)$g['delta'] > 0 ? '+' : '&minus;') . number_format(abs((int)$g['delta'])) . '</td></tr>';
     }

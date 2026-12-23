@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The Crystal Shop: things to spend crystals on. Nothing here makes a player stronger than another in a way money
+ * The Gold Shop: things to spend gold on. Nothing here makes a player stronger than another in a way money
  * alone could: refills are limited to a few a day, and the rest is room, how you look and how much there is to do.
  *
  * Prices are the constants below. How many refills a day is the owner's to set (staff_store.php?v=balance). To add a
@@ -94,7 +94,7 @@ function perk_use(int $userid, string $perk, int $limit, ?string $today = null, 
     return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` + ? <= ?', [$n, $userid, $today, $perk, $n, $limit]) === 1;
 }
 
-/** What a refill costs in crystals. */
+/** What a refill costs in gold. */
 function refill_price(string $bar): int
 {
     global $set;
@@ -102,8 +102,8 @@ function refill_price(string $bar): int
 }
 
 /**
- * Buy a refill, or use one in hand from a kit. Null when done, or why not. The limit, the crystals and the bar change together
- * or not at all. $paid is set to the crystals it cost.
+ * Buy a refill, or use one in hand from a kit. Null when done, or why not. The limit, the gold and the bar change together
+ * or not at all. $paid is set to the gold it cost.
  */
 function perk_refill(int $userid, string $bar, ?string $today = null, ?int &$paid = null): ?string
 {
@@ -129,7 +129,7 @@ function perk_refill(int $userid, string $bar, ?string $today = null, ?int &$pai
         }
         $price = refill_price($bar);
         if (!wallet_take($userid, 'crystals', $price)) {
-            $why = "That costs {$price} crystals.";
+            $why = "That costs {$price} gold.";
             return false;
         }
         $paid = $price;
@@ -156,7 +156,7 @@ function perk_buy_once(int $userid, string $perk, string $value, int $price): ?s
             return false;
         }
         if (!wallet_take($userid, 'crystals', $price)) {
-            $why = "That costs {$price} crystals.";
+            $why = "That costs {$price} gold.";
             return false;
         }
         return true;
@@ -165,7 +165,7 @@ function perk_buy_once(int $userid, string $perk, string $value, int $price): ?s
     return $ok ? null : $why;
 }
 
-/** Choose a name colour: the first time costs crystals, changing it later is free. */
+/** Choose a name colour: the first time costs gold, changing it later is free. */
 function perk_colour(int $userid, string $colour_name): ?string
 {
     $hex = MCC_PERK_COLOURS[$colour_name] ?? null;
@@ -221,7 +221,7 @@ function perk_extra_mission(int $userid, int $level, ?string $today = null): ?st
             return false;
         }
         if (!wallet_take($userid, 'crystals', MCC_PERK_MISSION_PRICE)) {
-            $why = 'That costs ' . MCC_PERK_MISSION_PRICE . ' crystals.';
+            $why = 'That costs ' . MCC_PERK_MISSION_PRICE . ' gold.';
             return false;
         }
         return true;

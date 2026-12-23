@@ -7,13 +7,13 @@ declare(strict_types=1);
  * store.php puts them on the page; staff_store.php uses them for its preview.
  */
 
-/** One crystal, for piling up in things. */
+/** One gold bar, for piling up in things. */
 function shop_gem(float $x, float $y, float $size = 1, int $turn = 0): string
 {
-    return "<g transform='translate({$x} {$y}) rotate({$turn}) scale({$size})'><path d='M-13-9L-6-18H6L13-9 0 12z' fill='#9CC7D8'/><path d='M4-9H13L0 12z' fill='#5C8CA3'/><path d='M-13-9L-6-18l2 9z' fill='#EAF6FA'/><path d='M-4-9L0-18l4 9z' fill='#C9E3EC'/></g>";
+    return "<g transform='translate({$x} {$y}) rotate({$turn}) scale({$size})'><path d='M-15 9L-11-5H6L10 9z' fill='#E3B53A'/><path d='M-11-5L-5-13H12L6-5z' fill='#F8E3A0'/><path d='M6-5L12-13 16 0 10 9z' fill='#A87A1E'/><path d='M-8 5L-6-1H2L4 5z' fill='#C9962B'/></g>";
 }
 
-/** A crystal pack as what it comes in: 0 is the smallest on sale, 4 the biggest. */
+/** A gold pack as what it comes in: 0 is the smallest on sale, 4 the biggest. */
 function shop_vessel(int $size): string
 {
     $g = fn (array $at): string => implode('', array_map(fn (array $a): string => shop_gem(...$a), $at));
@@ -28,7 +28,7 @@ function shop_vessel(int $size): string
     return "<svg viewBox='0 0 {$w} {$h}' width='{$w}' height='{$h}' aria-hidden='true'>{$art}</svg>";
 }
 
-/** The window: every crystal pack on one shelf, a paper tag on each. $link is false when nothing can be paid for. */
+/** The window: every gold pack on one shelf, a paper tag on each. $link is false when nothing can be paid for. */
 function shop_window(array $goods, string $currency, bool $link): string
 {
     $out = '';
@@ -37,7 +37,7 @@ function shop_window(array $goods, string $currency, bool $link): string
         $pence = $g['prices'][$currency];
         $gems = $g['contents']['crystals'] ?? 0;
         $size = $n > 1 ? (int)round($i * 4 / ($n - 1)) : 2;
-        $tag = "<b>" . number_format($gems) . "</b><span>crystals</span><strong>" . store_price($pence, $currency) . '</strong>';
+        $tag = "<b>" . number_format($gems) . "</b><span>gold</span><strong>" . store_price($pence, $currency) . '</strong>';
         $out .= '<li>' . ($link ? "<a href='store.php?buy={$g['id']}'>" : '<div>') . shop_vessel($size) . "<span class='paper'>{$tag}</span><small><i>" . e($g['name']) . '</i>' . rtrim(rtrim(number_format($gems / $pence * 100, 1), '0'), '.') . ' a ' . MCC_STORE_MONEY[$currency][1] . '</small>' . ($link ? '</a>' : '</div>') . '</li>';
     }
     return "<div class='shopfront'><svg class='awning' viewBox='0 0 1200 78' preserveAspectRatio='none' aria-hidden='true'><path d='M0 0h1200v46H0z' fill='#1F3A33'/>"
@@ -109,7 +109,7 @@ function shop_tier_rows(array $members): array
     foreach (MCC_UPGRADES as $u) {
         $rows[] = [rtrim($u['what'], '.'), $u['tier'] <= 1, $u['tier'] <= 2, true];
     }
-    foreach (['crystals' => 'Crystals with every thirty days', 'refills' => 'Refills with every thirty days', 'hours' => 'Hours of finishing now, with every thirty days'] as $k => $words) {
+    foreach (['crystals' => 'Gold with every thirty days', 'refills' => 'Refills with every thirty days', 'hours' => 'Hours of finishing now, with every thirty days'] as $k => $words) {
         if ($of(1, $k) + $of(2, $k) + $of(3, $k) > 0) {
             $rows[] = [$words, ...array_map(fn (int $t): string|false => $of($t, $k) > 0 ? (string)$of($t, $k) : false, [1, 2, 3])];
         }

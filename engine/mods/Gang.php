@@ -137,10 +137,10 @@ function gang_lock(string $sql, string $key, array $ids): array
     return array_column($db->all(sprintf($sql, implode(', ', array_fill(0, count($ids), '?'))), $ids), null, $key);
 }
 
-/** Money and crystals in words: "$1,000 and 5 crystals". */
+/** Money and gold in words: "$1,000 and 5 gold". */
 function gang_sum(int $money, int $crystals): string
 {
-    $c = $crystals > 0 ? number_format($crystals) . ($crystals === 1 ? ' crystal' : ' crystals') : '';
+    $c = $crystals > 0 ? number_format($crystals) . ' gold' : '';
     return $money > 0 ? money_formatter($money) . ($c !== '' ? " and {$c}" : '') : $c;
 }
 
@@ -301,7 +301,7 @@ function gang_spend(int $gang, int $by, array $powers, int $money, int $crystals
     $paid = $db->row('SELECT `money`, `crystals` FROM `v4_gang_paid` WHERE `gang` = ? AND `userid` = ? AND `day` = ?', [$gang, $by, date('Y-m-d')]) ?? ['money' => 0, 'crystals' => 0];
     [$left, $gems] = [max(0, $powers['money'] - (int)$paid['money']), max(0, $powers['crystals'] - (int)$paid['crystals'])];
     if ($money > $left || $crystals > $gems) {
-        gang_refuse('That is over the limit of your rank. You can still pay out ' . money_formatter($left) . ' and ' . number_format($gems) . ' crystals today.');
+        gang_refuse('That is over the limit of your rank. You can still pay out ' . money_formatter($left) . ' and ' . number_format($gems) . ' gold today.');
     }
     $db->run('INSERT INTO `v4_gang_paid` (`gang`, `userid`, `day`, `money`, `crystals`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `money` = `money` + VALUES(`money`), `crystals` = `crystals` + VALUES(`crystals`)', [$gang, $by, date('Y-m-d'), $money, $crystals]);
 }

@@ -82,7 +82,7 @@ foreach ($rares as $r) {
         $form = fn (string $way, string $label, string $what, bool $can = true): string => "<li>" . play_form('weather.php', 'weather', "<button class='ghost'" . ($can ? '' : ' disabled') . ">{$label}</button>", ['do' => 'deed', 'event' => $r['id'], 'way' => $way], '', $token) . "<p>{$what}</p></li>";
         echo "<p>You can do one of these, once.</p><ul class='ways'>"
             . $form('a', $say['a'][0], 'A sure thing. About ' . money_formatter((int)round($unit * MCC_WEATHER_SURE)) . '.')
-            . $form('b', $say['b'][0], "{$odds}% chance, by your " . ($say['b'][1] === 'IQ' ? 'IQ' : $say['b'][1]) . '. About ' . money_formatter((int)round($unit * MCC_WEATHER_RISK)) . ' and a crystal, and some heat. If it goes wrong you lose ' . MCC_WEATHER_RISK_HP . '% of your health.')
+            . $form('b', $say['b'][0], "{$odds}% chance, by your " . ($say['b'][1] === 'IQ' ? 'IQ' : $say['b'][1]) . '. About ' . money_formatter((int)round($unit * MCC_WEATHER_RISK)) . ' and a gold piece, and some heat. If it goes wrong you lose ' . MCC_WEATHER_RISK_HP . '% of your health.')
             . $form('c', $say['c'][0], 'Costs ' . money_formatter($cost) . '. In two days you get about ' . money_formatter((int)round($unit * MCC_WEATHER_WANTS[$say['c'][1]][1])) . ' ' . MCC_WEATHER_WANTS[$say['c'][1]][0] . ', and ' . money_formatter((int)round($unit * MCC_WEATHER_MISS)) . ' if not.' . ((int)$ir['money'] < $cost ? ' You do not have it on you.' : ''), (int)$ir['money'] >= $cost)
             . '</ul><p class="quiet">Each player who has already been out in it adds ' . MCC_WEATHER_CROWD[0] . '% to all of these, up to ' . MCC_WEATHER_CROWD[1] . '%.</p>';
     }

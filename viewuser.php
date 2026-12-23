@@ -57,7 +57,7 @@ if ($me) {
     echo ($works && $badge['duty'] ? "<a class='btn' href='mailbox.php?action=compose&amp;ID={$id}'>Ask for help</a><a class='btn ghost' href='attack.php?ID={$id}'>Attack</a>" : "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>") . "<a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a><details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
     $more = ["home.php?u={$id}" => 'Visit their place', "bounties.php?target={$id}" => 'Put a price on them', "contactlist.php?action=add&amp;ID={$id}" => 'Add to contacts', "marriage.php?to={$id}" => 'Propose'];
     if ((int)$set['sendcrys_on']) {
-        $more["sendcrys.php?ID={$id}"] = 'Send crystals';
+        $more["sendcrys.php?ID={$id}"] = 'Send gold';
     }
     if ((int)$set['sendbank_on'] && (int)$ir['bankmoney'] >= 0 && (int)$r['bankmoney'] >= 0) {
         $more["sendbank.php?ID={$id}"] = 'Bank transfer';
@@ -87,7 +87,7 @@ echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}
 $kept = $resident ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>There when it counted</h4>{$kept}</section>" : '';
 $hp = (int)$r['maxhp'] > 0 ? min(100, round((int)$r['hp'] * 100 / (int)$r['maxhp'])) : 0;
-echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Crystals</dt><dd>' . number_format((int)$r['crystals'])
+echo "<div class='pf-body'><section><h4>What is known</h4><dl class='pf-facts'><dt>Health</dt><dd><span class='bar' style='--v:{$hp}%;--c:#F0625D'><i></i></span>" . number_format((int)$r['hp']) . ' of ' . number_format((int)$r['maxhp']) . '</dd><dt>Cash on them</dt><dd>' . money_formatter((int)$r['money']) . '</dd><dt>Gold</dt><dd>' . number_format((int)$r['crystals'])
     . '</dd><dt>Lives in</dt><dd>' . ($r['hNAME'] !== null ? text_show(text_from_html($r['hNAME'])) : 'Unknown') . '</dd><dt>Gender</dt><dd>' . e((string)$r['gender']) . '</dd><dt>Friends</dt><dd>' . number_format((int)$r['friend_count']) . '</dd><dt>Enemies</dt><dd>' . number_format((int)$r['enemy_count']) . '</dd><dt>Brought in</dt><dd>' . number_format((int)$r['referals'])
     . ((int)$r['referals'] === 1 ? ' player' : ' players') . '</dd><dt>Joined</dt><dd>' . date('j F Y', (int)$r['signedup']) . ($resident ? '' : '</dd><dt>Last logged in</dt><dd>' . talk_when((int)$r['last_login'])) . '</dd></dl>'
     . ($me ? '' : "<p><a href='achievements.php?u={$id}'>Medals</a> &nbsp; <a href='record.php?u={$id}'>Fight record</a></p>") . '</section><section>'

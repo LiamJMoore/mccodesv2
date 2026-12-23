@@ -64,7 +64,7 @@ const MCC_CRISIS_REAL = 24;                // points that count as having been t
 const MCC_CRISIS_FULL = 160;               // points that earn a whole share: four quiet days out of five
 const MCC_CRISIS_VOTE = 8;                 // points before you have a say
 
-/** The share for a whole share's work, in percent of a day's work at your level (engine/mods/Payday.php), and crystals. */
+/** The share for a whole share's work, in percent of a day's work at your level (engine/mods/Payday.php), and gold. */
 const MCC_CRISIS_PAY = ['a' => [45, 6], 'b' => [45, 6], 'hard' => [32, 4], 'lost' => [18, 2], 'off' => [18, 2]];
 const MCC_CRISIS_EVEN = 0.4;               // of that share goes to everybody who was really there; the rest goes by effort
 
@@ -943,7 +943,7 @@ function crisis_close(array $c, string $ending, float $factor, int $now): void
     crisis_setting('engine_crisis_due', $now);             // the next page hands out the shares, and lines up another
 }
 
-/** Money and crystals for somebody's effort. */
+/** Money and gold for somebody's effort. */
 function crisis_share(int $effort, int $level, string $ending): array
 {
     [$percent, $crystals] = MCC_CRISIS_PAY[$ending] ?? MCC_CRISIS_PAY['lost'];
@@ -982,7 +982,7 @@ function crisis_pay(int $id, int $rounds = 3): bool
                     }
                 }
                 $kept = $c['ending'] !== 'off' && (int)$r['effort'] >= MCC_CRISIS_REAL ? ', and something to keep: ' . e(lcfirst($book['keep'][0])) : '';
-                event_add($who, e($book['name']) . ' is over. Your share: ' . money_formatter($s['money']) . ($s['crystals'] > 0 ? " and {$s['crystals']} crystals" : '') . "{$kept}. <a href='crisis.php'>How it ended</a>");
+                event_add($who, e($book['name']) . ' is over. Your share: ' . money_formatter($s['money']) . ($s['crystals'] > 0 ? " and {$s['crystals']} gold" : '') . "{$kept}. <a href='crisis.php'>How it ended</a>");
             }
             return count($rows);
         });

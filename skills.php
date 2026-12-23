@@ -111,7 +111,7 @@ foreach (MCC_SKILLS as $key => $s) {
 echo '</aside></div>';
 if ($spent > 0) {
     echo "<details class='sk-reset' id='sk-reset'><summary>Start again</summary><p>Hands back all {$spent} points to spend differently. "
-        . ($price === 0 ? 'The first time is free. After that it costs ' . MCC_SKILL_RESET_STEP . ' crystals, then ' . MCC_SKILL_RESET_STEP . ' more each time, and never over ' . MCC_SKILL_RESET_CAP . '.' : "This costs {$price} crystals. It never costs more than " . MCC_SKILL_RESET_CAP . '.') . '</p>'
-        . ((int)$ir['crystals'] >= $price ? play_form('skills.php', 'skills', "<button class='danger'>" . ($price === 0 ? 'Reset for free' : "Reset for {$price} crystals") . '</button>', ['do' => 'reset', 'price' => $price], '', $token) : "<p class='quiet'>You have " . (int)$ir['crystals'] . '.</p>') . '</details>';
+        . ($price === 0 ? 'The first time is free. After that it costs ' . MCC_SKILL_RESET_STEP . ' gold, then ' . MCC_SKILL_RESET_STEP . ' more each time, and never over ' . MCC_SKILL_RESET_CAP . '.' : "This costs {$price} gold. It never costs more than " . MCC_SKILL_RESET_CAP . '.') . '</p>'
+        . ((int)$ir['crystals'] >= $price ? play_form('skills.php', 'skills', "<button class='danger'>" . ($price === 0 ? 'Reset for free' : "Reset for {$price} gold") . '</button>', ['do' => 'reset', 'price' => $price], '', $token) : "<p class='quiet'>You have " . (int)$ir['crystals'] . '.</p>') . '</details>';
 }
 $h->endpage();

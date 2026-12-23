@@ -113,7 +113,7 @@ if ($on) {
         if ((int)$mine['effort'] > 0) {
             $kept = (int)$mine['effort'] >= MCC_CRISIS_REAL;
             echo "<section class='cr-yours'>" . ($kept ? crisis_keep_svg($c['what'], $c['ending'], 104) : '') . '<div><h4>' . ($kept ? e($book['keep'][0]) : 'You lent a hand') . '</h4><p>' . ($kept ? e($book['keep'][1]) . ' ' : '') . 'You were ' . (($role = crisis_role(crisis_trade($mine))) === 'On watch' ? 'on watch' : 'a ' . lcfirst($role)) . ', with ' . number_format((int)$mine['effort']) . ' effort.'
-                . ((int)$mine['paid'] === 1 ? ' Your share was ' . money_formatter((int)$mine['money']) . ((int)$mine['crystals'] > 0 ? " and {$mine['crystals']} crystals" : '') . '.' : ' Your share is on its way.') . '</p></div></section>';
+                . ((int)$mine['paid'] === 1 ? ' Your share was ' . money_formatter((int)$mine['money']) . ((int)$mine['crystals'] > 0 ? " and {$mine['crystals']} gold" : '') . '.' : ' Your share is on its way.') . '</p></div></section>';
         }
     } else {
         echo "<header class='cr-head'><div><h3>The control room</h3><p class='cr-title'>Nothing on the board tonight</p></div></header>" . "<div class='cr-wall'>" . crisis_map('dark', ['ending' => 'a', 'good' => 1.0, 'phase' => 3, 'branch' => 'a']) . "</div><p class='cr-story'>Every couple of weeks something happens to this city that no one person can put right. When it does, this is where people come. Fighters, drivers, smugglers, builders, thinkers and thieves: there is a job for each.</p>";

@@ -499,7 +499,7 @@ function api_ranks(int $userid): array
     return array_map('intval', array_column($rows, 'rank', 'stat'));
 }
 
-/** What the sidebar shows, plus the bell: money, crystals, level, each bar as [now, max, percent, label]. */
+/** What the sidebar shows, plus the bell: money, gold, level, each bar as [now, max, percent, label]. */
 function api_live(int $userid): ?array
 {
     global $db;

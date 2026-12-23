@@ -6,7 +6,7 @@ declare(strict_types=1);
  * retire this character into the history books and carry on as their heir.
  *
  * WHAT IT COSTS AND WHAT IT KEEPS. The heir starts at level 1 with ordinary stats, no job, no skill points and no
- * certificates. The home and its fittings, the island, cars, bag, shares, crystals, friends, gang, phone book, medals, merits,
+ * certificates. The home and its fittings, the island, cars, bag, shares, gold, friends, gang, phone book, medals, merits,
  * relics and crime tallies stay, because they belong to the account. Of the cash, both bank balances and what is in the house's vault and the island's, half (at most
  * MCC_FAMILY_TRUST_CAP) goes into a trust that pays out as the heir climbs; the rest is given up. In exchange the family
  * gets one trait for good, from a branching set of sixteen.

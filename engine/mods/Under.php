@@ -541,7 +541,7 @@ function under_abandon(int $userid, int $step): array|string
 
 const MCC_MUSEUM_PRICES = [1 => 400, 2 => 1500, 3 => 7500];   // what the desk pays for a spare, by grade
 const MCC_MUSEUM_SALES = 4;                // spares the desk buys from one player in a day
-const MCC_MUSEUM_GILT = 20;                // crystals to have a plaque gilded
+const MCC_MUSEUM_GILT = 20;                // gold to have a plaque gilded
 const MCC_MUSEUM_OFFERS = 8;               // open offers one player may have out
 const MCC_MUSEUM_OFFER_DAYS = 3;
 const MCC_MUSEUM_MAX_PRICE = 5000000;
@@ -730,7 +730,7 @@ function museum_offers(int $userid): array
         WHERE (`o`.`receiver` = ? OR `o`.`sender` = ?) AND `o`.`state` = 'open' AND `o`.`at` > ? ORDER BY `o`.`id` DESC LIMIT 60", [$userid, $userid, time() - MCC_MUSEUM_OFFER_DAYS * 86400]);
 }
 
-/** Have your plaque for a set gilded, for crystals. Null when done, or why not. */
+/** Have your plaque for a set gilded, for gold. Null when done, or why not. */
 function museum_gild(int $userid, string $set): ?string
 {
     global $db;
@@ -739,7 +739,7 @@ function museum_gild(int $userid, string $set): ?string
         if ($db->exec('UPDATE `v4_museum_sets` SET `gilt` = 1 WHERE `setkey` = ? AND `userid` = ? AND `gilt` = 0', [$set, $userid]) !== 1) {
             return false;
         }
-        $why = 'Gilding costs ' . MCC_MUSEUM_GILT . ' crystals.';
+        $why = 'Gilding costs ' . MCC_MUSEUM_GILT . ' gold.';
         return wallet_take($userid, 'crystals', MCC_MUSEUM_GILT);
     });
     return $ok ? null : $why;

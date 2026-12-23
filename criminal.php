@@ -98,7 +98,7 @@ foreach ($board as $i => $g) {
         $m = crime_mastery($done);
         $pays = array_filter([
             (int)$c['crimeSUCCESSMUNY'] > 0 ? '<strong>' . money_formatter((int)round((int)$c['crimeSUCCESSMUNY'] * (100 + $extra['pay']) / 100)) . '</strong>' : '',
-            (int)$c['crimeSUCCESSCRYS'] > 0 ? number_format((int)$c['crimeSUCCESSCRYS']) . ((int)$c['crimeSUCCESSCRYS'] === 1 ? ' crystal' : ' crystals') : '',
+            (int)$c['crimeSUCCESSCRYS'] > 0 ? number_format((int)$c['crimeSUCCESSCRYS']) . ' gold' : '',
             $c['itmname'] !== null ? e($c['itmname']) : '',
             (int)((int)$c['crimeSUCCESSMUNY'] / 8) > 0 ? number_format((int)pace_apply((int)round((int)((int)$c['crimeSUCCESSMUNY'] / 8) * (100 + $bonus['exp']) / 100), (int)$userid)) . ' EXP' : '']);
         $short = $jail > 0 ? 'In jail' : ($shut !== '' ? $shut : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : ''));

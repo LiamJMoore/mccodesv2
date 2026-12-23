@@ -127,7 +127,7 @@ if ($board) {
 } else {
     echo "<p class='quiet'>Nobody has proved it yet. The first name on the board is going spare.</p>";
 }
-echo ($right + $wrong > 0 ? "<p class='quiet'>{$right} named the right one today, {$wrong} named somebody else.</p>" : '') . "<p class='quiet'>Fewest clues first, then whoever got there first. Every " . MCC_CASE_STREAK_DAYS . ' days running pays ' . MCC_CASE_STREAK_CRYSTALS . ' crystals. Your best run is ' . $run['best'] . '. The next case goes up at midnight.</p></section>';
+echo ($right + $wrong > 0 ? "<p class='quiet'>{$right} named the right one today, {$wrong} named somebody else.</p>" : '') . "<p class='quiet'>Fewest clues first, then whoever got there first. Every " . MCC_CASE_STREAK_DAYS . ' days running pays ' . MCC_CASE_STREAK_CRYSTALS . ' gold. Your best run is ' . $run['best'] . '. The next case goes up at midnight.</p></section>';
 $old = case_of(date('Y-m-d', strtotime('-1 day')));
 echo "<section><h4>Yesterday&#039;s case</h4><details id='yesterday'><summary>" . e($old['title']) . ': who did it, and how you could tell</summary><p>' . e($old['story']) . "</p><div class='culprit'>" . case_face((int)$old['people'][$old['culprit']]['face'], $old['world']['traits']['hat'][$old['culprit']], $old['world']['traits']['coat'][$old['culprit']])
     . '<p>It was <b>' . e($old['people'][$old['culprit']]['first'] . ' ' . $old['people'][$old['culprit']]['last']) . '</b>, who said: &ldquo;' . e($old['people'][$old['culprit']]['claim']) . '&rdquo; They were ' . e($old['rooms'][$old['real']][1]) . '.</p></div>' . cases_explained($old) . '</details></section></div>';

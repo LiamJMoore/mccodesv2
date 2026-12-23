@@ -52,5 +52,5 @@ foreach (city_offices($ir) as $group => $links) {
     echo '</ul></section>';
 }
 echo "</div></div>
-<section class='invite'><h4>Bring a friend</h4><p>Every signup from your link earns you two crystals.</p><code>https://{$domain}/register.php?REF={$userid}</code></section>";
+<section class='invite'><h4>Bring a friend</h4><p>Every signup from your link earns you two gold.</p><code>https://{$domain}/register.php?REF={$userid}</code></section>";
 $h->endpage();

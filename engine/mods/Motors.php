@@ -39,7 +39,7 @@ const MCC_MOTORS_MIN_COND = 25;            // below this a car will not make the
 const MCC_MOTORS_FEE = [1 => 200, 600, 1200, 2200, 3500];       // to enter a street race, by the class of the car
 const MCC_MOTORS_PURSE = [1 => 5, 6, 7];   // times the fee for winning, by how hard the course is; second place gets two fees
 const MCC_MOTORS_POINTS = [1 => 5, 3, 1, 0];                    // for the weekly board, by place; plus the course's grade for a win
-const MCC_MOTORS_PRIZES = [1 => [25000, 10], [15000, 6], [8000, 3]];      // the weekly board: money, crystals
+const MCC_MOTORS_PRIZES = [1 => [25000, 10], [15000, 6], [8000, 3]];      // the weekly board: money, gold
 const MCC_MOTORS_PRIZE_MIN = 10;           // points needed to be paid
 const MCC_MOTORS_STAKE_MIN = 100;
 const MCC_MOTORS_STAKE_PER_LEVEL = 2000;   // the most two drivers can race for: this times the lower of their levels
@@ -920,7 +920,7 @@ function motors_settle(?int $now = null): int
         return true;
     });
     foreach ($paid as $place => $who) {
-        event_add($who, 'You finished ' . motors_nth($place) . ' on last week\'s drivers\' board: ' . money_formatter(MCC_MOTORS_PRIZES[$place][0]) . ' and ' . MCC_MOTORS_PRIZES[$place][1] . ' crystals. <a href="motors.php?v=board">The board</a>');
+        event_add($who, 'You finished ' . motors_nth($place) . ' on last week\'s drivers\' board: ' . money_formatter(MCC_MOTORS_PRIZES[$place][0]) . ' and ' . MCC_MOTORS_PRIZES[$place][1] . ' gold. <a href="motors.php?v=board">The board</a>');
     }
     if (isset($paid[1])) {
         wire_post('event', $paid[1], 'topped the drivers\' board last week');

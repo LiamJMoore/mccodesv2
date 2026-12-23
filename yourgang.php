@@ -196,7 +196,7 @@ function yg_head(array $y): string
     $here = count(array_filter($members, 'yg_is_here'));
     return "<header class='yg-head'>" . gang_crest((int)$g['gangID'], $name, $tag, 84) . '<div><h3>' . e($name) . ($tag !== '' ? " <span class='yg-tag'>" . e($tag) . '</span>' : '') . "</h3>
 <p class='yg-you'>You are " . ['president' => 'the president', 'vice' => 'the vice-president', 'member' => $y['powers']['rank'] !== null ? 'in it as ' . e($y['powers']['rank']['name']) : 'a member'][$role] . ". {$here} of " . count($members) . " here now.</p>
-<dl class='facts'><div title='" . number_format($into) . ' of ' . number_format($takes) . " points to the next'><dt>Gang level</dt><dd>{$level}</dd></div><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
+<dl class='facts'><div title='" . number_format($into) . ' of ' . number_format($takes) . " points to the next'><dt>Gang level</dt><dd>{$level}</dd></div><div><dt>In the vault</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Gold</dt><dd>' . number_format((int)$g['gangCRYSTALS']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT'])
         . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></header>';
 }
 
@@ -280,9 +280,9 @@ function yg_vault(array $y): void
     [$g, $members, $powers] = [$y['gang'], $y['members'], $y['powers']];
     $me = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ?', [$userid]);
     $sum = fn (string $id): string => "<label for='{$id}-m'>Money</label><input type='text' inputmode='numeric' id='{$id}-m' name='money' placeholder='0' autocomplete='off' />
-<label for='{$id}-c'>Crystals</label><input type='text' inputmode='numeric' id='{$id}-c' name='crystals' placeholder='0' autocomplete='off' />";
-    echo yg_vault_nav('vault', gang_can($powers, 'lend') ? (int)$db->value("SELECT COUNT(*) FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1 AND `state` = 'asked'", [(int)$g['gangID']], 0) : 0) . "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " crystals behind the door</span></p></div>
-<section><h4>Put something in</h4><p>You carry " . money_formatter((int)$me['money']) . ' and ' . number_format((int)$me['crystals']) . ' crystals. What goes in belongs to the gang.</p>' . yg_form('donate2', $sum('give') . '<button>Donate</button>', [], 'yg-fields') . '</section>';
+<label for='{$id}-c'>Gold</label><input type='text' inputmode='numeric' id='{$id}-c' name='crystals' placeholder='0' autocomplete='off' />";
+    echo yg_vault_nav('vault', gang_can($powers, 'lend') ? (int)$db->value("SELECT COUNT(*) FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1 AND `state` = 'asked'", [(int)$g['gangID']], 0) : 0) . "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " gold behind the door</span></p></div>
+<section><h4>Put something in</h4><p>You carry " . money_formatter((int)$me['money']) . ' and ' . number_format((int)$me['crystals']) . ' gold. What goes in belongs to the gang.</p>' . yg_form('donate2', $sum('give') . '<button>Donate</button>', [], 'yg-fields') . '</section>';
     if (gang_can($powers, 'vault')) {
         $list = '';
         foreach ($members as $m) {

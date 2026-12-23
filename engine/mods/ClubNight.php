@@ -620,7 +620,7 @@ function club_act_played(string $act, int $userid, string $day, int $gain, int $
     return $new - $fame;
 }
 
-/** What comes to the owner who was the making of an act: thanks, and from a star something in the envelope. In tenths of a unit, and crystals. */
+/** What comes to the owner who was the making of an act: thanks, and from a star something in the envelope. In tenths of a unit, and gold. */
 const MCC_CLUB_THANKS = [2 => [0, 0], 3 => [50, 1], 4 => [100, 3]];
 
 function club_act_made(string $name, int $stage, int $maker, int $city): void
@@ -637,8 +637,8 @@ function club_act_made(string $name, int $stage, int $maker, int $city): void
         $money > 0 && wallet_give($maker, 'money', $money);
         $crystals > 0 && wallet_give($maker, 'crystals', $crystals);
     });
-    event_add($maker, e($name) . [2 => ' is on the wireless. They said where they were heard first. It was your place.', 3 => ' is a star, and is off on tour. A letter came, with ' . money_formatter($money) . ' and a crystal in it: you were the making of them, it says.',
-        4 => ' has become a household name, and will not be back for a while. They sent ' . money_formatter($money) . ', three crystals, and a photograph signed to somebody else.'][$stage] . " <a href='club.php?p=acts'>The acts</a>");
+    event_add($maker, e($name) . [2 => ' is on the wireless. They said where they were heard first. It was your place.', 3 => ' is a star, and is off on tour. A letter came, with ' . money_formatter($money) . ' and a gold piece in it: you were the making of them, it says.',
+        4 => ' has become a household name, and will not be back for a while. They sent ' . money_formatter($money) . ', three gold pieces, and a photograph signed to somebody else.'][$stage] . " <a href='club.php?p=acts'>The acts</a>");
 }
 
 /** What a tip says. */
@@ -794,14 +794,14 @@ function club_week_over(array &$c, string $week, int $now): array
         }
         if ($crystals > 0) {
             wallet_give($c['userid'], 'crystals', $crystals);
-            event_add($c['userid'], e($c['name']) . ($place === 1 ? ' was the first club in ' : ' finished above ' . MCC_CLUB_RIVAL['name'] . ' in ') . e(city_name((int)$w['city'])) . ' last week: ' . $crystals . ($crystals === 1 ? ' crystal' : ' crystals') . ($place === 1 ? ', and a plaque by the door' : '') . ". <a href='club.php?p=chart'>The chart</a>");
+            event_add($c['userid'], e($c['name']) . ($place === 1 ? ' was the first club in ' : ' finished above ' . MCC_CLUB_RIVAL['name'] . ' in ') . e(city_name((int)$w['city'])) . ' last week: ' . $crystals . ' gold' . ($place === 1 ? ', and a plaque by the door' : '') . ". <a href='club.php?p=chart'>The chart</a>");
         }
         $out[] = $place;
     }
     return $out;
 }
 
-const MCC_CLUB_PRIZE = ['first' => 3, 'rival' => 1];       // crystals, for a week
+const MCC_CLUB_PRIZE = ['first' => 3, 'rival' => 1];       // gold, for a week
 
 /** Decide what to do about what the rival is planning. It is found out on the night. */
 function club_answer(int $userid, string $way, ?int $now = null): array|string

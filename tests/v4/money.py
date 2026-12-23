@@ -222,7 +222,7 @@ def crystals(s):
     text, _ = act(s, "/crystalshop.php", do="refill", what="brave")
     check("Done." in text and bal("crystals") == 192, "a refill costs its price", text)
     _, _, body = s.get("/store.php")
-    shown = [int(x) for x in re.findall(r"<span>crystals</span><strong>&pound;(\d+)\.99", body)]
+    shown = [int(x) for x in re.findall(r"<span>gold</span><strong>&pound;(\d+)\.99", body)]
     till = re.search(r"<form class='till'.*?</form>", s.get("/store.php?buy=1")[2], re.S).group(0)
     check(shown == [1, 4, 9, 19, 49] and "data-play" not in till and "data-left" not in body.split('class="page"')[-1], "the store shows its five prices, hands over to the payment page plainly, and has no clock", shown)
 

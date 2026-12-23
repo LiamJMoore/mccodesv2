@@ -55,8 +55,8 @@ foreach ($missions as $i => $m) {
 }
 $of = min(MCC_MISSIONS_A_DAY, max(0, $paid));
 echo '</ol>';
-echo "<section class='mis-all" . ($paid >= MCC_MISSIONS_A_DAY ? ' done' : '') . "'>" . ui_icon('gem', 30) . '<div><b>' . ($paid >= MCC_MISSIONS_A_DAY ? 'All done for today' : MCC_MISSION_ALL_CRYSTALS . ' crystals for clearing all three') . '</b><span>'
-    . ($paid >= MCC_MISSIONS_A_DAY ? 'The ' . MCC_MISSION_ALL_CRYSTALS . ' crystals are yours. Fresh tickets at midnight.' : ($paid === 0 ? 'None collected yet.' : "{$paid} collected, " . (MCC_MISSIONS_A_DAY - $paid) . ' to go.')
+echo "<section class='mis-all" . ($paid >= MCC_MISSIONS_A_DAY ? ' done' : '') . "'>" . ui_icon('gold', 30) . '<div><b>' . ($paid >= MCC_MISSIONS_A_DAY ? 'All done for today' : MCC_MISSION_ALL_CRYSTALS . ' gold for clearing all three') . '</b><span>'
+    . ($paid >= MCC_MISSIONS_A_DAY ? 'The ' . MCC_MISSION_ALL_CRYSTALS . ' gold is yours. Fresh tickets at midnight.' : ($paid === 0 ? 'None collected yet.' : "{$paid} collected, " . (MCC_MISSIONS_A_DAY - $paid) . ' to go.')
         . ($swaps > 0 ? ' You can swap one you do not fancy, ' . ($swap_max === 1 ? 'once' : "{$swap_max} times") . ' a day. What you had done of it is lost.' : ' ' . ($swap_max === 1 ? 'Today&#39;s swap is used.' : 'Today&#39;s swaps are used.'))) . "</span></div></section>
 <p class='mis-foot'><span><b>" . number_format(progress_get($userid, 'missions')) . '</b> missions finished so far' . ($more ? ", paid {$more}% extra for being dependable" : '') . '.</span> '
     . (count($missions) <= MCC_MISSIONS_A_DAY ? "<a href='crystalshop.php'>Buy a fourth for today</a> " : '') . "<a href='season.php'>Season pass</a></p>";

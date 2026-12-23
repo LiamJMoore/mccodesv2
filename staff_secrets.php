@@ -119,7 +119,7 @@ echo "<h4 id='text'>Write one</h4>" . play_form('staff_secrets.php', 'staff_secr
 <dt><code>ask=</code></dt><dd>code:{x}, word:{x}, tune:{x} or pick:{x}. An earlier step has to have said it: {x}, or hidden: {x|words}, {x|roman}, {x|tally}, {x|back}, {x|shift}, {x|morse}, {x|acrostic}, {x|stave}, {x|table}.</dd>
 <dt><code>? hint</code></dt><dd>Offered after a day of being stuck, the next after three, the next after a week.</dd>
 <dt><code>&gt; a | A choice</code></dt><dd>After the last step. Each choice needs an end with way=a.</dd>
-<dt><code>= Title | gives=keep:id,map,exp:2</code></dt><dd>The end. It can give a piece of the map, exp up to " . MCC_SECRET_MOST['exp'] . " percent of a level, crystals up to " . MCC_SECRET_MOST['crystals'] . ", money up to " . MCC_SECRET_MOST['money'] . " percent of a day.</dd>
+<dt><code>= Title | gives=keep:id,map,exp:2</code></dt><dd>The end. It can give a piece of the map, exp up to " . MCC_SECRET_MOST['exp'] . " percent of a level, gold up to " . MCC_SECRET_MOST['crystals'] . ", money up to " . MCC_SECRET_MOST['money'] . " percent of a day.</dd>
 <dt><code>&amp; 72 | Words</code></dt><dd>A letter that comes so many hours later.</dd>
 <dt><code>+ id | Name | shelf pic=bell | A line</code></dt><dd>A keepsake: shelf, wear, room, or power with does=" . implode(', ', MCC_SECRET_DOES) . ".</dd>
 <dt>Signs</dt><dd>" . implode(', ', array_keys(MCC_SECRET_SIGNS)) . "</dd>

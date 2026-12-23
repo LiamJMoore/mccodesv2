@@ -91,7 +91,7 @@ staff_records('staff_crimes.php', $action, [
         'crimeBRAVE' => ['Brave it takes', 'number', 1, 1000000],
         'crimePERCFORM' => ['Chance of success, in 100', 'text', 1000, 'value' => '((WILL*0.8)/2.5)+(LEVEL/4)', 'hint' => 'A sum with ' . implode(', ', MCC_CRIME_NAMES) . ', + - * / and brackets.'],
         'crimeSUCCESSMUNY' => ['Money for it', 'number', 0, 2000000000, 'value' => 0],
-        'crimeSUCCESSCRYS' => ['Crystals for it', 'number', 0, 1000000, 'value' => 0],
+        'crimeSUCCESSCRYS' => ['Gold for it', 'number', 0, 1000000, 'value' => 0],
         'crimeSUCCESSITEM' => ['Item for it', 'select', $items],
         'crimeXP' => ['Crime EXP for it', 'number', 0, 1000000000, 'value' => 0],
         'crimeJAILTIME' => ['Minutes in jail if caught', 'number', 0, 100000, 'value' => 5],
@@ -136,7 +136,7 @@ staff_records('staff_crimes.php', $action, [
         return "<p class='pv-h'>What players see</p><div class='pv-card'><span class='shelf-pic'>" . ui_icon('mask', 34) . '</span><div><b>' . e((string) (($v['crimeNAME'] ?? '') !== '' ? $v['crimeNAME'] : 'No name yet')) . '</b><small>' . number_format($n('crimeBRAVE')) . ' brave</small><p>' . e((string) ($v['crimeITEXT'] ?? '')) . '</p><p>When it works: ' . e(str_replace('{money}', number_format($n('crimeSUCCESSMUNY')), (string) ($v['crimeSTEXT'] ?? ''))) . "</p></div></div><ol class='pv-odds'>{$chances}</ol><p class='quiet'>The chance for somebody of ordinary will and IQ at that level.</p>" . staff_odd($odd);
     },
     'heads' => ['Group', 'Brave', 'Pays', 'Chance'],
-    'cells' => fn ($r) => [e($groups[$r['crimeGROUP']] ?? 'None'), number_format($r['crimeBRAVE']), money_formatter($r['crimeSUCCESSMUNY']) . ($r['crimeSUCCESSCRYS'] > 0 ? ' and ' . number_format($r['crimeSUCCESSCRYS']) . ' crystals' : ''), e($r['crimePERCFORM'])],
+    'cells' => fn ($r) => [e($groups[$r['crimeGROUP']] ?? 'None'), number_format($r['crimeBRAVE']), money_formatter($r['crimeSUCCESSMUNY']) . ($r['crimeSUCCESSCRYS'] > 0 ? ' and ' . number_format($r['crimeSUCCESSCRYS']) . ' gold' : ''), e($r['crimePERCFORM'])],
     'check' => function (array $new): ?string {
         $why = formula_check($new['crimePERCFORM'], MCC_CRIME_NAMES);
         return $why === null ? null : "The success formula cannot be used. {$why}";

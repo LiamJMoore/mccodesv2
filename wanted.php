@@ -132,7 +132,7 @@ if ($open) {
     $next = (int)($boss['ended'] ?: $now) + MCC_WANTED_REST - $now;
     echo "<p class='mw-end'>" . ($boss['status'] === 'fallen' ? '<b>' . e((string)$boss['last_name']) . '</b> landed the last hit after ' . wanted_span((int)$boss['ended'] - (int)$boss['began']) . ', with ' . number_format((int)$helpers['all']) . ' on the hunt.'
         : 'They got away with ' . number_format((int)$boss['health']) . ' health to spare.') . '</p>'
-        . ($mine['money'] > 0 ? "<ul class='gains'><li class='gain'>" . ui_icon('bank', 18) . '<span>You were paid ' . money_formatter((int)$mine['money']) . '</span></li>' . ($mine['crystals'] > 0 ? "<li class='gain'>" . ui_icon('gem', 18) . "<span>+{$mine['crystals']} crystals</span></li>" : '') . '</ul>' : '')
+        . ($mine['money'] > 0 ? "<ul class='gains'><li class='gain'>" . ui_icon('bank', 18) . '<span>You were paid ' . money_formatter((int)$mine['money']) . '</span></li>' . ($mine['crystals'] > 0 ? "<li class='gain'>" . ui_icon('gold', 18) . "<span>+{$mine['crystals']} gold</span></li>" : '') . '</ul>' : '')
         . "<dl class='facts'><div><dt>until the next face goes up</dt><dd>" . city_clock(max(1, $next), true) . "</dd></div></dl></div>{$said}";
 }
 
@@ -140,9 +140,9 @@ $even = $open && (int)$helpers['real'] > 0 ? ' Right now that is ' . money_forma
 echo "<div class='mw-lower'><section><h4>" . ($open ? 'On the hunt' : 'Who did what') . "</h4><div data-mw='board'>" . wanted_board_html($boss, $userid, $mine) . "</div></section>
 <section class='mw-pot'><h4>The " . money_formatter((int)$boss['pot']) . ' pot</h4><ul>
 <li><b>' . (100 - MCC_WANTED_EVEN) . '%</b> shared out by damage</li>
-<li><b>' . MCC_WANTED_EVEN . '%</b> split evenly between everybody with ' . MCC_WANTED_MIN_HITS . " hits or more, and {$c['helper']} crystals each.{$even}</li>
-<li><b>" . money_formatter(intdiv((int)$boss['pot'] * MCC_WANTED_LAST, 100)) . "</b> and {$c['last']} crystals on top for the last hit</li>
-<li><b>{$c['top']} crystals</b> for the most damage, if there was any competition</li></ul><p class='quiet'>Paid by itself when they fall. If they get away, " . MCC_WANTED_ESCAPE . '% of your share by damage.</p></section></div>';
+<li><b>' . MCC_WANTED_EVEN . '%</b> split evenly between everybody with ' . MCC_WANTED_MIN_HITS . " hits or more, and {$c['helper']} gold each.{$even}</li>
+<li><b>" . money_formatter(intdiv((int)$boss['pot'] * MCC_WANTED_LAST, 100)) . "</b> and {$c['last']} gold on top for the last hit</li>
+<li><b>{$c['top']} gold</b> for the most damage, if there was any competition</li></ul><p class='quiet'>Paid by itself when they fall. If they get away, " . MCC_WANTED_ESCAPE . '% of your share by damage.</p></section></div>';
 
 $past = $db->all("SELECT `w`.`villain`, `w`.`status`, `w`.`ended`, `u`.`userid`, `u`.`username` FROM `v4_wanted` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`last_hit` WHERE `w`.`status` <> 'open' AND `w`.`id` <> ? ORDER BY `w`.`id` DESC LIMIT 6", [$id]);
 if ($past) {

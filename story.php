@@ -52,7 +52,7 @@ if ($at === null) {
     $ch = MCC_STORY[$n];
     $pays = function (array $pay): string {
         $out = [];
-        foreach (['money' => fn ($v) => money_formatter($v), 'crystals' => fn ($v) => $v . ($v === 1 ? ' crystal' : ' crystals'), 'exp' => fn ($v) => number_format($v) . ' EXP'] as $k => $f) {
+        foreach (['money' => fn ($v) => money_formatter($v), 'crystals' => fn ($v) => $v . ' gold', 'exp' => fn ($v) => number_format($v) . ' EXP'] as $k => $f) {
             if (($pay[$k] ?? 0) > 0) {
                 $out[] = $f($pay[$k]);
             }

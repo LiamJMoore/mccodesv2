@@ -4,16 +4,16 @@ declare(strict_types=1);
 /**
  * The Season Pass. Each calendar month is a season. Everything a player does earns season points; points unlock
  * tiers; each tier has a free reward for everyone and a premium reward for players who bought that season's pass
- * with crystals. A new season starts by itself on the first of the month.
+ * with gold. A new season starts by itself on the first of the month.
  *
- * It is fair by design: the premium track is bought with crystals (which players can also earn in the game), every
+ * It is fair by design: the premium track is bought with gold (which players can also earn in the game), every
  * reward is shown before anything is bought, nothing is random, and a pass bought late still gives every premium
  * reward for the tiers already reached.
  */
 require_once __DIR__ . '/Payday.php';
 const MCC_SEASON_TIERS = 30;
 const MCC_SEASON_POINTS_PER_TIER = 400;
-const MCC_SEASON_PREMIUM_PRICE = 150;      // crystals
+const MCC_SEASON_PREMIUM_PRICE = 150;      // gold
 /** Season points for one of each thing (counters from engine/Progress.php). A steady day of the old staples is worth about 500. */
 const MCC_SEASON_POINTS = ['crimes' => 5, 'gym' => 1, 'shop_buy' => 2, 'fights_won' => 30, 'daily' => 40, 'missions' => 60, 'bounties' => 60, 'crafted' => 10, 'heists' => 60, 'bosses' => 80, 'courses' => 60,
     'story' => 60, 'cases' => 40, 'cars_stolen' => 15, 'races_won' => 15, 'errands' => 8, 'barrels' => 8, 'relics' => 8, 'votes_cast' => 30];
@@ -109,7 +109,7 @@ function season_buy(int $userid, ?string $season = null): ?string
             return false;
         }
         if (!wallet_take($userid, 'crystals', MCC_SEASON_PREMIUM_PRICE)) {
-            $why = 'The pass costs ' . MCC_SEASON_PREMIUM_PRICE . ' crystals, and you do not have that many.';
+            $why = 'The pass costs ' . MCC_SEASON_PREMIUM_PRICE . ' gold, and you do not have that many.';
             return false;
         }
         return true;

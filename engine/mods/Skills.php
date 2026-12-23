@@ -136,7 +136,7 @@ function skill_buy(int $userid, string $key): ?string
     return $why;
 }
 
-/** What the next reset costs a player who has already had $resets: 0, 10, 20... crystals. */
+/** What the next reset costs a player who has already had $resets: 0, 10, 20... gold. */
 function skill_reset_price(int $resets): int
 {
     return min(MCC_SKILL_RESET_CAP, MCC_SKILL_RESET_STEP * $resets);
@@ -160,7 +160,7 @@ function skill_reset(int $userid, int $price): ?string
         } elseif (skill_reset_price(skill_resets($userid)) !== $price) {
             $why = 'The price has changed since you opened the page. Look again.';
         } elseif (!wallet_take($userid, 'crystals', $price)) {
-            $why = 'You need ' . $price . ' crystals.';
+            $why = 'You need ' . $price . ' gold.';
         }
         if ($why !== null) {
             return false;

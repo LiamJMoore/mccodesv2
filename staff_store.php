@@ -44,7 +44,7 @@ function ss_good(array $from): array|string
     return match (true) {
         $g['name'] === '' => 'Give it a name.',
         !$c => 'Put something in it.',
-        $kind === 'crystals' && array_keys($c) !== ['crystals'] => 'A crystal pack holds crystals and nothing else, so players can compare them. Make it a kit instead.',
+        $kind === 'crystals' && array_keys($c) !== ['crystals'] => 'A gold pack holds gold and nothing else, so players can compare them. Make it a kit instead.',
         $kind === 'member' && !isset($c['tier']) => 'A membership needs a tier and a number of days.',
         $kind === 'pass' && array_keys($c) !== ['pass'] => 'A pass pack holds passes and nothing else.',
         $g['until_at'] > 0 && $g['until_at'] <= $g['from_at'] => 'It ends before it starts.',
@@ -68,7 +68,7 @@ function ss_preview(array|string $g): string
     $art = match ($g['kind']) { 'crystals' => shop_vessel($size), 'pass' => shop_ticket($price), 'member' => shop_door(), default => shop_case($g['contents'], (int)$g['id']) };
     $apart = $g['kind'] === 'kit' && isset($g['prices'][$cur]) ? store_apart($g['contents'], $g['prices'][$cur], store_ladder($cur)) : 0;
     $out = "<div class='ss-shelf k-{$g['kind']}'>{$art}</div><h4>" . e($g['name']) . '</h4><p>' . e($g['words']) . "</p><p class='ss-in'>" . e(implode(', ', store_says($g['contents']))) . "</p><p class='ss-price'><b>{$price}</b> "
-        . ($g['kind'] === 'crystals' && isset($g['prices'][$cur]) ? round($n / $g['prices'][$cur] * 100, 1) . ' crystals a ' . MCC_STORE_MONEY[$cur][1] : ($apart > 0 ? store_price($apart, $cur) . ' bought apart' : '')) . '</p>';
+        . ($g['kind'] === 'crystals' && isset($g['prices'][$cur]) ? round($n / $g['prices'][$cur] * 100, 1) . ' gold a ' . MCC_STORE_MONEY[$cur][1] : ($apart > 0 ? store_price($apart, $cur) . ' bought apart' : '')) . '</p>';
     foreach (store_warnings($all, store_currencies()) as $w) {
         $out .= "<p class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($w) . '</span></p>';
     }
@@ -188,7 +188,7 @@ if (staff_sent('staff_store', $said)) {
         foreach (array_keys(patron_limits()) as $k) {
             store_opt_save('a_day_' . $k, (string)max(0, min($k === 'temple' ? 1000 : 24, in_int($k, 0, $_POST))));
         }
-        staff_log('Changed the daily limits on what crystals buy: ' . json_encode(patron_limits()));
+        staff_log('Changed the daily limits on what gold buys: ' . json_encode(patron_limits()));
         $said = staff_done('Saved. The limits count from now.');
     }
 }
@@ -253,7 +253,7 @@ if ($v === 'takings') {
     echo "<p><a href='staff_store.php?v=orders'>&larr; All orders</a></p><div class='ss-order'><section><h4>Order {$o['id']}: " . e($o['title']) . " {$tag($o['state'])}</h4>" . ($o['look'] !== '' ? "<div class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($o['look']) . '</span>' . staff_button('staff_store.php?v=orders&o=' . $id, 'staff_store', 'I have dealt with it', ['do' => 'seen', 'o' => $id], 'ghost', $token) . '</div>' : '') . "<dl class='ss-dl'>"
         . $line('Paid by', staff_who((int)$o['buyer'], $o['b_name'])) . ((int)$o['receiver'] !== (int)$o['buyer'] ? $line('For', staff_who((int)$o['receiver'], $o['r_name']) . ((int)$o['anon'] ? ' (not told who it is from)' : '')) : '')
         . $line('Price', $p((int)$o['pence'], $o['currency']) . ((int)$o['list_pence'] !== (int)$o['pence'] ? ', listed at ' . $p((int)$o['list_pence'], $o['currency']) : '')) . $line('Why less', e($o['off_why']))
-        . $line('What was agreed', e(implode(', ', store_says(store_contents($o['contents']))))) . $line('First-purchase bonus', (int)$o['bonus'] ? $o['bonus'] . ' crystals' : '')
+        . $line('What was agreed', e(implode(', ', store_says(store_contents($o['contents']))))) . $line('First-purchase bonus', (int)$o['bonus'] ? $o['bonus'] . ' gold' : '')
         . $line('Handed over', $given ? e(isset($given['as_code']) ? 'As the gift code ' . code_show($given['as_code']) : (implode(', ', store_says(store_contents($given['contents'] ?? $given))) ?: 'Yes')) : 'Nothing yet')
         . $line('Taken back', $taken ? e(implode(', ', store_says(store_contents($taken))) ?: 'Nothing was left to take') : '') . $line('Could not be taken back', e($o['missing'])) . $line('Money returned', (int)$o['refunded_pence'] ? $p((int)$o['refunded_pence'], $o['currency']) : '')
         . $line('Note with it', e($o['note'])) . $line('Renews', (int)$o['renews'] === 1 ? 'Every month' : ((int)$o['renews'] === 2 ? 'This was a renewal' : '')) . $line('Paid through', ucfirst(e($o['provider'])))
@@ -306,9 +306,9 @@ if ($v === 'takings') {
         }
         $ticks = fn (string $name, array $all, array $on): string => implode('', array_map(fn (string $k, array $one): string => "<label><input type='checkbox' name='{$name}[]' value='{$k}'" . (in_array($k, $on, true) ? ' checked' : '') . ' /> ' . e($one['name']) . ' <small>' . $one['price'] . '</small></label>', array_keys($all), $all));
         $f = staff_field('Name', 'name', $g['name']) . staff_select('Kind', 'kind', MCC_STORE_KINDS, $g['kind']) . "<div class='sf sf-wide'><label for='ss-words'>A line about it</label><input type='text' id='ss-words' name='words' maxlength='400' value='" . e($g['words']) . "' /></div>{$f}"
-            . '<h4>What is in it</h4>' . staff_field('Crystals', 'crystals', $c['crystals'] ?? 0, 'number') . staff_select('Membership', 'tier', [0 => 'None'] + array_map(fn (array $t): string => $t['name'], MCC_TIERS), $c['tier'] ?? 0) . staff_field('Days of membership', 'days', $c['days'] ?? 0, 'number')
+            . '<h4>What is in it</h4>' . staff_field('Gold', 'crystals', $c['crystals'] ?? 0, 'number') . staff_select('Membership', 'tier', [0 => 'None'] + array_map(fn (array $t): string => $t['name'], MCC_TIERS), $c['tier'] ?? 0) . staff_field('Days of membership', 'days', $c['days'] ?? 0, 'number')
             . staff_field('Membership passes', 'pass', $c['pass'] ?? 0, 'number', 'Items a player can use or sell.') . staff_field('Refills', 'refills', $c['refills'] ?? 0, 'number', 'Any bar. Daily limits still count.') . staff_field('Hours of finishing now', 'hours', $c['hours'] ?? 0, 'number', 'Daily limits still count.')
-            . "<fieldset class='ss-ticks'><legend>Lasting upgrades, with their price in crystals</legend>" . $ticks('up', MCC_UPGRADES, $c['up'] ?? []) . "</fieldset><fieldset class='ss-ticks'><legend>Looks</legend><label><input type='checkbox' name='colour' value='1'" . (isset($c['colour']) ? ' checked' : '') . ' /> Name in colour <small>' . MCC_STORE_WORTH['colour'] . '</small></label>' . $ticks('pins', MCC_PERK_BADGES, $c['pins'] ?? []) . '</fieldset>'
+            . "<fieldset class='ss-ticks'><legend>Lasting upgrades, with their price in gold</legend>" . $ticks('up', MCC_UPGRADES, $c['up'] ?? []) . "</fieldset><fieldset class='ss-ticks'><legend>Looks</legend><label><input type='checkbox' name='colour' value='1'" . (isset($c['colour']) ? ' checked' : '') . ' /> Name in colour <small>' . MCC_STORE_WORTH['colour'] . '</small></label>' . $ticks('pins', MCC_PERK_BADGES, $c['pins'] ?? []) . '</fieldset>'
             . '<h4>When, and how often</h4>' . staff_field('On sale from', 'from', (int)$g['from_at'] ? date('Y-m-d', (int)$g['from_at']) : '', 'date', 'Empty: from now.') . staff_field('Until the end of', 'until', (int)$g['until_at'] ? date('Y-m-d', (int)$g['until_at']) : '', 'date', 'Empty: for good. Players are not shown a countdown.')
             . staff_field('How many one player can buy', 'per_player', $g['per_player'], 'number', '0 is no limit.') . staff_field('Place on the shelf', 'sort', $g['sort'], 'number', 'Lower comes first.') . staff_field('On sale', 'live', (int)$g['live'] === 1, 'checkbox');
         echo "<p><a href='staff_store.php?v=goods'>&larr; Everything on the shelf</a></p><div class='ss-edit'>" . staff_form('staff_store.php?v=goods' . ($id ? "&g={$id}" : '&new=1'), 'staff_store', $f, $id ? 'Save it' : 'Add it', ['do' => 'good', 'id' => $id], 'ss-good', $token)
@@ -336,12 +336,12 @@ if ($v === 'takings') {
     $cost = store_crystals_pence($a['crystals'], $cur);
     $ceiling = (int)store_opt('ceiling');
     $needle = min(100, $a['days'] / 40 * 100);
-    echo "<div class='ss-dial'><p><b>{$a['days']}</b> days</p><div><h4>is how far ahead money can put somebody in a month</h4><p>That is beside a player just as busy who pays nothing. It takes " . number_format($a['crystals']) . ' crystals' . ($cost > 0 ? ', about ' . $p($cost) : '') . ', and pressing every button every day.' . ($ceiling > 0 && $cost > $ceiling ? ' Your monthly ceiling of ' . $p($ceiling) . ' stops them before that.' : '') . "</p>
+    echo "<div class='ss-dial'><p><b>{$a['days']}</b> days</p><div><h4>is how far ahead money can put somebody in a month</h4><p>That is beside a player just as busy who pays nothing. It takes " . number_format($a['crystals']) . ' gold' . ($cost > 0 ? ', about ' . $p($cost) : '') . ', and pressing every button every day.' . ($ceiling > 0 && $cost > $ceiling ? ' Your monthly ceiling of ' . $p($ceiling) . ' stops them before that.' : '') . "</p>
     <div class='ss-scale' role='img' aria-label='{$a['days']} on a scale of 0 to 40 days'><i style='left:{$needle}%'></i></div><p class='ss-marks'><span>0: only looks</span><span>10: comfort</span><span>20: people will grumble</span><span>40: they paid to win</span></p></div></div><h4>Where it comes from</h4>"
-        . "<ul class='ss-of'>" . implode('', array_map(fn (string $k, float $d): string => "<li><span>{$k}</span><i><u style='width:" . round($d / max(1, ...array_values($a['of'])) * 100) . "%'></u></i><b>{$d}</b></li>", array_keys($a['of']), $a['of'])) . '</ul><h4>Turn it up or down</h4><p>What crystals can buy in a day. Nobody can go past these, however much they spend.</p>'
+        . "<ul class='ss-of'>" . implode('', array_map(fn (string $k, float $d): string => "<li><span>{$k}</span><i><u style='width:" . round($d / max(1, ...array_values($a['of'])) * 100) . "%'></u></i><b>{$d}</b></li>", array_keys($a['of']), $a['of'])) . '</ul><h4>Turn it up or down</h4><p>What gold can buy in a day. Nobody can go past these, however much they spend.</p>'
         . staff_form('staff_store.php?v=balance', 'staff_store', staff_field('Brave refills', 'brave', $lim['brave'], 'number', 'By far the strongest: crimes are most of a day.') . staff_field('Energy refills', 'energy', $lim['energy'], 'number') . staff_field('Will refills', 'will', $lim['will'], 'number') . staff_field('Health refills', 'hp', $lim['hp'], 'number', 'Not counted above: they save a walk, not a day.')
-            . staff_field('Hours of finishing now', 'hours', $lim['hours'], 'number', 'Up to 24.') . staff_field('Crystals the temple turns into money', 'temple', $lim['temple'], 'number', 'This is new money. Keep it low.'), 'Save the limits', ['do' => 'limits'], '', $token)
-        . "<p class='quiet'>An estimate, for level 20, worked out from what the economy tool says a steady day brings. At lower levels money goes further. Crystals and passes sold to other players are not counted: the money comes out of the buyer's pocket, so it moves but the game does not make more of it.</p>";
+            . staff_field('Hours of finishing now', 'hours', $lim['hours'], 'number', 'Up to 24.') . staff_field('Gold the Assay Office turns into money', 'temple', $lim['temple'], 'number', 'This is new money. Keep it low.'), 'Save the limits', ['do' => 'limits'], '', $token)
+        . "<p class='quiet'>An estimate, for level 20, worked out from what the economy tool says a steady day brings. At lower levels money goes further. Gold and passes sold to other players are not counted: the money comes out of the buyer's pocket, so it moves but the game does not make more of it.</p>";
 } else {
     $heard = $db->all('SELECT * FROM `v4_store_calls` ORDER BY `id` DESC LIMIT 12');
     $last = fn (string $who): ?array => array_values(array_filter($heard, fn (array $r): bool => $r['provider'] === $who && !in_array($r['said'], ['not signed', 'refused'], true)))[0] ?? null;
@@ -368,7 +368,7 @@ if ($v === 'takings') {
     }
     $goal = (int)store_opt('goal');
     echo '<h4>How it takes money</h4>' . staff_form('staff_store.php?v=setup', 'staff_store', staff_select('Your own currency', 'main', array_map(fn (array $m): string => $m[2], MCC_STORE_MONEY), $cur) . "<fieldset class='ss-ticks'><legend>Prices shown in</legend>{$ticks}</fieldset>" . staff_field('The most one player can spend in a month', 'ceiling', (int)store_opt('ceiling') ? number_format((int)store_opt('ceiling') / 100, 2, '.', '') : '', 'text', 'Players can set a lower limit of their own. Empty: no ceiling.')
-        . staff_field('Crystals with a first purchase', 'first_bonus', (int)store_opt('first_bonus'), 'number', 'Once for each player. 0 for none.') . staff_field('Your PayPal email address', 'paypal_mail', (string)($set['paypal'] ?? ''), 'email') . staff_field('Take PayPal too', 'paypal', store_opt('paypal') === '1', 'checkbox'), 'Save', ['do' => 'money'], '', $token)
+        . staff_field('Gold with a first purchase', 'first_bonus', (int)store_opt('first_bonus'), 'number', 'Once for each player. 0 for none.') . staff_field('Your PayPal email address', 'paypal_mail', (string)($set['paypal'] ?? ''), 'email') . staff_field('Take PayPal too', 'paypal', store_opt('paypal') === '1', 'checkbox'), 'Save', ['do' => 'money'], '', $token)
         . '<h4>The month&#039;s costs</h4><p>Set what the game costs you to run. When players have met it, everybody gets a bonus, whether they paid or not.</p>' . staff_form('staff_store.php?v=setup', 'staff_store', staff_field('Costs in a month', 'goal', $goal ? number_format($goal / 100, 2, '.', '') : '', 'text', 'Empty: no goal. Players see a percentage only.') . staff_select('What everybody gets', 'goal_kind', array_map(ucfirst(...), MCC_GOAL_KINDS), store_opt('goal_kind', 'crime_pay')) . staff_field('How much more, in percent', 'goal_percent', goal_percent(), 'number', 'Up to 25.') . staff_field('For how many hours', 'goal_hours', (int)store_opt('goal_hours', '72'), 'number'), 'Save', ['do' => 'goal'], '', $token)
         . "<h4>The words beside the pay button</h4><p class='ss-warn'>" . ui_icon('alert', 18) . '<span>This wording was written for you to have checked by somebody who knows UK consumer law. It is not legal advice.</span></p>' . staff_form('staff_store.php?v=setup', 'staff_store', staff_field('After "I want it to start at once."', 'terms', shop_terms(), 'textarea', 'Empty: the wording the game came with.'), 'Save', ['do' => 'words'], '', $token);
 }

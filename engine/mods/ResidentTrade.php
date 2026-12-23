@@ -101,7 +101,7 @@ function resident_prices(): array
     return $out;
 }
 
-/** Nothing that turns into money, crystals, experience or a stat when used: only food, medicine, and things that do nothing by themselves. */
+/** Nothing that turns into money, gold, experience or a stat when used: only food, medicine, and things that do nothing by themselves. */
 function resident_plain_goods(array $item): bool
 {
     foreach (item_effects($item) as $f) {

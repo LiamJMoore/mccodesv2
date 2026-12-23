@@ -79,10 +79,10 @@ if (count($open) < MCC_CONTEST_AT_ONCE) {
         . staff_field('A line about it', 'words', $typed['words'] ?? '', 'textarea', 'Optional. Players see it over the board.');
     for ($p = 1; $p <= MCC_CONTEST_PLACES; $p++) {
         $v = $typed['prizes'][$p] ?? ['money' => 0, 'crystals' => 0, 'item' => 0, 'qty' => 0];
-        $form .= "<fieldset class='sc-prize'><legend>" . ucfirst(contest_place($p)) . ' place</legend>' . staff_field('Money', "money{$p}", $v['money'] ?: '', 'number') . staff_field('Crystals', "crystals{$p}", $v['crystals'] ?: '', 'number')
+        $form .= "<fieldset class='sc-prize'><legend>" . ucfirst(contest_place($p)) . ' place</legend>' . staff_field('Money', "money{$p}", $v['money'] ?: '', 'number') . staff_field('Gold', "crystals{$p}", $v['crystals'] ?: '', 'number')
             . staff_select('Item', "item{$p}", $items, $v['item']) . staff_field('How many', "qty{$p}", $v['qty'] ?: 1, 'number') . '</fieldset>';
     }
-    echo '<h4>Set one up</h4><p class="quiet">Prizes are new money in the city, so mind how much. One prize holds at most $' . number_format(MCC_CONTEST_MAX_MONEY) . ', ' . number_format(MCC_CONTEST_MAX_CRYSTALS) . ' crystals and ' . MCC_CONTEST_MAX_QTY . ' of an item. They cannot be changed afterwards.</p>'
+    echo '<h4>Set one up</h4><p class="quiet">Prizes are new money in the city, so mind how much. One prize holds at most $' . number_format(MCC_CONTEST_MAX_MONEY) . ', ' . number_format(MCC_CONTEST_MAX_CRYSTALS) . ' gold and ' . MCC_CONTEST_MAX_QTY . ' of an item. They cannot be changed afterwards.</p>'
         . staff_form('staff_contests.php', 'staff_contests', $form, 'Set the contest', ['do' => 'make'], '', $token);
 } else {
     echo "<p class='quiet'>That is as many as there can be at once.</p>";

@@ -422,7 +422,7 @@ function yg_ranks(array $y): string
     };
     $form = fn (int $id, string $name, array $can, int $money, int $crystals, string $button): string => yg_form('rank_save', "<label for='rank-{$id}'>Name</label><input type='text' id='rank-{$id}' name='name' value='" . e($name) . "' maxlength='" . MCC_GANG_RANK_NAME . "' required />
 <fieldset><legend>May</legend>" . $boxes("r{$id}", $can) . "</fieldset><label for='rank-m-{$id}'>Paid or lent, a day</label><input type='text' inputmode='numeric' id='rank-m-{$id}' name='money' value='" . ($money ?: '') . "' placeholder='0' autocomplete='off' />
-<label for='rank-c-{$id}'>Crystals, a day</label><input type='text' inputmode='numeric' id='rank-c-{$id}' name='crystals' value='" . ($crystals ?: '') . "' placeholder='0' autocomplete='off' /><button" . ($id > 0 ? " class='ghost'" : '') . ">{$button}</button>", ['rank' => $id], 'yg-fields');
+<label for='rank-c-{$id}'>Gold, a day</label><input type='text' inputmode='numeric' id='rank-c-{$id}' name='crystals' value='" . ($crystals ?: '') . "' placeholder='0' autocomplete='off' /><button" . ($id > 0 ? " class='ghost'" : '') . ">{$button}</button>", ['rank' => $id], 'yg-fields');
     $o = '';
     foreach ($ranks as $id => $r) {
         $can = array_filter(explode(',', $r['can']));

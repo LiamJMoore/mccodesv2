@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Figures for the staff dashboard, and the daily snapshot that gives it a history.
  *
  * Once a day (on the first page load after midnight) the game writes one row of totals to v3_snapshots: players,
- * how many were active, and how much money and how many crystals exist. The dashboard draws its trends from those
+ * how many were active, and how much money and how much gold exists. The dashboard draws its trends from those
  * rows, so an owner can see inflation, or a sudden jump that means something was duplicated, without any tooling.
  */
 

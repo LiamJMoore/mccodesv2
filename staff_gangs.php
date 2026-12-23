@@ -23,7 +23,7 @@ const MCC_INT_MAX = 2147483647;
 const MCC_GANG_EDITS = [
     'gedit_name' => ['Name and description', false, ['gangNAME' => ['gangNAME', 'Name', 'name'], 'gangDESC' => ['gangDESC', 'Description', 'long']]],
     'gedit_prefix' => ['Tag', false, ['gangPREF' => ['gangPREF', 'Tag, up to 5 letters', 'short']]],
-    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'int'], 'crystals' => ['gangCRYSTALS', 'Crystals', 'int'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
+    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'int'], 'crystals' => ['gangCRYSTALS', 'Gold', 'int'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
     'gedit_staff' => ['Leaders', true, ['president' => ['gangPRESIDENT', 'President', 'member'], 'vicepres' => ['gangVICEPRES', 'Vice-president', 'member']]],
     'gedit_capacity' => ['Capacity', true, ['capacity' => ['gangCAPACITY', 'Members it can hold', 'capacity']]],
     'gedit_crime' => ['Organised crime', true, ['crime' => ['gangCRIME', 'Crime being planned', 'crime'], 'chours' => ['gangCHOURS', 'Hours left', 'int']]],
@@ -75,7 +75,7 @@ function admin_gang_record(): void
             $names = array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (?, ?)', [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']]), 'username', 'userid');
             $crime = (int)$g['gangCRIME'] > 0 ? (string)$db->value('SELECT `ocNAME` FROM `orgcrimes` WHERE `ocID` = ?', [(int)$g['gangCRIME']], 'Unknown') : '';
             $who   = fn (string $col): string => (int)$g[$col] > 0 ? staff_who($g[$col], $names[$g[$col]] ?? null) : 'Nobody';
-            $card  = '<h4>' . staff_text($g['gangNAME']) . ' [' . (int)$g['gangID'] . "]</h4><dl class='facts'><div><dt>Money</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Crystals</dt><dd>' . number_format((int)$g['gangCRYSTALS'])
+            $card  = '<h4>' . staff_text($g['gangNAME']) . ' [' . (int)$g['gangID'] . "]</h4><dl class='facts'><div><dt>Money</dt><dd>" . money_formatter((int)$g['gangMONEY']) . '</dd></div><div><dt>Gold</dt><dd>' . number_format((int)$g['gangCRYSTALS'])
                 . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$g['gangRESPECT']) . '</dd></div><div><dt>Capacity</dt><dd>' . number_format((int)$g['gangCAPACITY']) . '</dd></div></dl>'
                 . staff_table(['What', 'Now'], [['Tag', staff_text($g['gangPREF'])], ['President', $who('gangPRESIDENT')], ['Vice-president', $who('gangVICEPRES')],
                     ['Organised crime', $crime === '' ? 'None' : staff_text($crime) . ', ' . (int)$g['gangCHOURS'] . ' hours left'], ['Description', staff_text($g['gangDESC'], true)], ['Announcement', staff_text($g['gangAMENT'], true)]]);
@@ -96,7 +96,7 @@ function admin_gang_credit(): void
         $crystals = in_int('crystals', 0, $_POST);
         $reason   = gang_reason();
         if (($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX || $reason === '') {
-            $said = staff_error($reason === '' ? 'Say why.' : 'Give an amount of money or crystals.');
+            $said = staff_error($reason === '' ? 'Say why.' : 'Give an amount of money or gold.');
         } elseif (($why = staff_limited()) !== '') {
             $said = staff_error($why);
         } else {
@@ -113,14 +113,14 @@ function admin_gang_credit(): void
                 }
                 vault_why('other');
                 vault_give($id, $money, $crystals);
-                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' crystals';
+                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' gold';
                 staff_log("Credited {$g['gangNAME']} (gang ID {$id}) with {$what} with the reason {$reason}");
                 return staff_done("{$g['gangNAME']} was given {$what}.");
             });
         }
     }
     echo staff_page_head('Credit a gang', 'It goes into their vault.') . $said
-        . staff_form('staff_gangs.php?action=gcredit', 'staff_gangs_credit', gang_field(in_int('gang')) . staff_field('Money', 'money', 0, 'number') . staff_field('Crystals', 'crystals', 0, 'number') . staff_field('Reason', 'reason'), 'Give it');
+        . staff_form('staff_gangs.php?action=gcredit', 'staff_gangs_credit', gang_field(in_int('gang')) . staff_field('Money', 'money', 0, 'number') . staff_field('Gold', 'crystals', 0, 'number') . staff_field('Reason', 'reason'), 'Give it');
 }
 
 function admin_gang_wars(): void

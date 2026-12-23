@@ -149,7 +149,7 @@ function turf_pay(string $last): bool
             }
             vault_give($c['holder']['gang'], $c['payout']['money'], $c['payout']['crystals']);
             $db->insert('gangevents', ['gevGANG' => $c['holder']['gang'], 'gevTIME' => time(),
-                'gevTEXT' => 'The gang held ' . e($c['name']) . ' last week. ' . money_formatter($c['payout']['money']) . " and {$c['payout']['crystals']} crystals have been paid into the vault."]);
+                'gevTEXT' => 'The gang held ' . e($c['name']) . ' last week. ' . money_formatter($c['payout']['money']) . " and {$c['payout']['crystals']} gold have been paid into the vault."]);
             return true;
         }), false) && $all;
     }

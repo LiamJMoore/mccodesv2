@@ -36,7 +36,7 @@ const MCC_WEATHER_EYES = [
 const MCC_WEATHER_SIGHT = 3;                         // points for a kind of rare weather the player has not been out in before
 const MCC_WEATHER_CROWD = [4, 20];                   // percent more for each other player who has been out in it, up to
 const MCC_WEATHER_SURE = 2.5;                        // units for the sure thing
-const MCC_WEATHER_RISK = 6;                          // units for the risky one when it comes off, and a crystal; it hurts if it does not
+const MCC_WEATHER_RISK = 6;                          // units for the risky one when it comes off, and a gold piece; it hurts if it does not
 const MCC_WEATHER_RISK_HP = 14;                      // percent of health
 const MCC_WEATHER_WAIT = [2, 48];                    // units paid now for the slow one, and the hours until it comes back
 /** What a slow one can want of the sky when it comes back: how it is said, units if it gets it. Without it, 2.5. */

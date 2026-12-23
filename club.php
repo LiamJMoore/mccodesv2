@@ -486,7 +486,7 @@ if ($tab === '') {
     echo '</section></div>';
 } elseif ($tab === 'chart') {
     $mine_week = $db->all('SELECT `week`, `points`, `place`, `settled` FROM `v4_club_weeks` WHERE `userid` = ? ORDER BY `week` DESC LIMIT 6', [$userid]);
-    echo "<div class='two'><section><h4>{$where} this week</h4><p class='quiet'>Five best nights since Monday. First on Sunday night is " . MCC_CLUB_PRIZE['first'] . ' crystals and a plaque, and finishing above ' . MCC_CLUB_RIVAL['name'] . ' is ' . MCC_CLUB_PRIZE['rival'] . '.' . ($c['plaques'] > 0 ? " You have {$c['plaques']}" . ($c['plaques'] === 1 ? ' plaque.' : ' plaques.') : '') . '</p>' . $chart_html($c['city']);
+    echo "<div class='two'><section><h4>{$where} this week</h4><p class='quiet'>Five best nights since Monday. First on Sunday night is " . MCC_CLUB_PRIZE['first'] . ' gold and a plaque, and finishing above ' . MCC_CLUB_RIVAL['name'] . ' is ' . MCC_CLUB_PRIZE['rival'] . '.' . ($c['plaques'] > 0 ? " You have {$c['plaques']}" . ($c['plaques'] === 1 ? ' plaque.' : ' plaques.') : '') . '</p>' . $chart_html($c['city']);
     $past = array_filter($mine_week, fn (array $w): bool => (int)$w['settled'] === 1);
     echo $past ? "<h4>Your weeks</h4><ul class='plain'>" . implode('', array_map(fn (array $w): string => '<li>' . e($w['week']) . ": place {$w['place']}, {$w['points']} points</li>", $past)) . '</ul>' : '';
     echo '</section><section><h4>Who the city is humming</h4>';

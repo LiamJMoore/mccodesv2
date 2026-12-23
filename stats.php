@@ -30,5 +30,5 @@ foreach ($ranks as $rank => $count) {
 echo "</ol></section><section><h4>The small print</h4><dl class='st-list'>"
     . '<dt>Men and women</dt><dd>' . $num($n['men']) . ' and ' . $num($n['women']) . '</dd><dt>Gangs</dt><dd>' . $num($gangs) . '</dd><dt>In jail</dt><dd>' . $num($n['jail']) . '</dd><dt>In hospital</dt><dd>' . $num($n['hospital']) . '</dd>'
     . '<dt>Cash each, on average</dt><dd>' . money_formatter(intdiv($n['cash'], $each)) . '</dd><dt>Bank accounts</dt><dd>' . $num($n['accounts']) . '</dd><dt>In each account, on average</dt><dd>' . money_formatter(intdiv($n['bank'], max(1, $n['accounts']))) . '</dd>'
-    . '<dt>Crystals</dt><dd>' . $num($n['crystals']) . '</dd><dt>Crystals each, on average</dt><dd>' . $num(intdiv($n['crystals'], $each)) . '</dd><dt>Items people own</dt><dd>' . $num($items) . '</dd><dt>Messages kept</dt><dd>' . $num($mail) . '</dd><dt>Events kept</dt><dd>' . $num($events) . '</dd></dl></section></div>';
+    . '<dt>Gold</dt><dd>' . $num($n['crystals']) . '</dd><dt>Gold each, on average</dt><dd>' . $num(intdiv($n['crystals'], $each)) . '</dd><dt>Items people own</dt><dd>' . $num($items) . '</dd><dt>Messages kept</dt><dd>' . $num($mail) . '</dd><dt>Events kept</dt><dd>' . $num($events) . '</dd></dl></section></div>';
 $h->endpage();

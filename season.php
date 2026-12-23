@@ -33,7 +33,7 @@ echo "<header class='sea-top'><div><h3>Season pass: " . date('F Y') . "</h3><p c
 $slip = function (string $track, int $t, array $r) use ($st): string {
     $locked = $track === 'premium' && !$st['premium'];
     $state = in_array($t, $st['claimed'][$track], true) ? 'had' : ($locked ? 'shut' : ($t <= $st['tier'] ? 'ready' : 'far'));
-    return "<span class='slip {$track} {$state}'><span class='vh'>" . ($track === 'free' ? 'Free: ' : 'Premium: ') . '</span><u>$' . number_format($r['money']) . '</u>' . ($r['crystals'] ? "<i>+{$r['crystals']}" . ui_icon('gem', 11) . "<span class='vh'> crystals</span></i>" : '')
+    return "<span class='slip {$track} {$state}'><span class='vh'>" . ($track === 'free' ? 'Free: ' : 'Premium: ') . '</span><u>$' . number_format($r['money']) . '</u>' . ($r['crystals'] ? "<i>+{$r['crystals']}" . ui_icon('gold', 11) . "<span class='vh'> gold</span></i>" : '')
         . "<span class='vh'>" . ['had' => ', collected', 'shut' => ', needs premium', 'ready' => ', ready to collect', 'far' => ''][$state] . '</span>' . ($state === 'had' ? ui_icon('check', 13) : '') . '</span>';
 };
 echo "<div class='line' style='--in:" . ($end ? 0 : round($st['into'] / MCC_SEASON_POINTS_PER_TIER, 3)) . "'><ol>";
@@ -54,9 +54,9 @@ if (!$st['premium']) {
         return [array_sum(array_column($r, 'money')), array_sum(array_column($r, 'crystals'))];
     };
     [$all, $now] = [$sum(MCC_SEASON_TIERS), $sum($st['tier'])];
-    echo "<section class='ticket'><div><h4>Premium pass</h4><p>All " . MCC_SEASON_TIERS . ' premium stops pay ' . money_formatter($all[0]) . " and {$all[1]} crystals between them, back to the first however late you buy. "
-        . ($st['tier'] > 0 ? 'Today that is ' . money_formatter($now[0]) . " and {$now[1]} crystals straight away. " : '') . "It lasts until the end of the month.</p></div><div class='stub'>"
-        . play_form('season.php', 'season_buy', '<button' . ((int)$ir['crystals'] < MCC_SEASON_PREMIUM_PRICE ? ' disabled' : '') . '>Unlock premium for ' . MCC_SEASON_PREMIUM_PRICE . ' crystals</button>', ['do' => 'buy']) . '<small>You have ' . number_format((int)$ir['crystals']) . '</small></div></section>';
+    echo "<section class='ticket'><div><h4>Premium pass</h4><p>All " . MCC_SEASON_TIERS . ' premium stops pay ' . money_formatter($all[0]) . " and {$all[1]} gold between them, back to the first however late you buy. "
+        . ($st['tier'] > 0 ? 'Today that is ' . money_formatter($now[0]) . " and {$now[1]} gold straight away. " : '') . "It lasts until the end of the month.</p></div><div class='stub'>"
+        . play_form('season.php', 'season_buy', '<button' . ((int)$ir['crystals'] < MCC_SEASON_PREMIUM_PRICE ? ' disabled' : '') . '>Unlock premium for ' . MCC_SEASON_PREMIUM_PRICE . ' gold</button>', ['do' => 'buy']) . '<small>You have ' . number_format((int)$ir['crystals']) . '</small></div></section>';
 }
 echo "<h4>What moves you along</h4><ul class='fares'>";
 $fares = array_filter(MCC_SEASON_POINTS, 'counter_here', ARRAY_FILTER_USE_KEY);

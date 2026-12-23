@@ -148,7 +148,7 @@ if ($mine && $view === 'lawyer') {
     $words = (string)hex2bin($p['words']);
     echo "{$said}<h3>The lawyer&rsquo;s office</h3><p class='lede'>From level " . MCC_FAMILY_LEVEL . " you can retire this character and carry on as their heir. You never have to. <a href='family.php'>Back to the family</a></p>
 <section class='deed'><div class='col keep'><h4>" . ui_icon('check', 20) . "Comes with you</h4><ul>
-<li>Your home, everything fitted in it, and your island</li><li>Your cars and everything in your bag</li><li>Friends, gang, phone book and mail</li><li>Medals, merits, relics, plaques and records</li><li>Crystals, donator days and shares</li><li>Every trait the family has, and one more</li>
+<li>Your home, everything fitted in it, and your island</li><li>Your cars and everything in your bag</li><li>Friends, gang, phone book and mail</li><li>Medals, merits, relics, plaques and records</li><li>Gold, donator days and shares</li><li>Every trait the family has, and one more</li>
 <li><b>" . money_formatter($keep) . "</b> of the " . money_formatter($pool) . " you have in cash, banks and vaults, held in trust. It is half, and at most " . money_formatter($old ? MCC_FAMILY_TRUST_CAP_OLD : MCC_FAMILY_TRUST_CAP) . "</li></ul></div>
 <div class='col lose'><h4>" . ui_icon('alert', 20) . "Stays behind, for good</h4><ul>
 <li><b>Level {$level}</b>. The heir starts at level 1</li><li>Strength, agility, guard, labour and IQ, back to 10 each plus how they grew up</li><li>Energy, brave and health, back to where a beginner starts</li><li>Skill points and everything learned with them</li><li>Certificates, and the job</li>
@@ -202,7 +202,7 @@ if ($mine && $view === 'lawyer') {
         $s = MCC_FAMILY_STARTS[$k];
         $does = array_map(fn ($stat, $n) => "+{$n} " . ($stat === 'IQ' ? 'IQ' : $stat), array_keys($s['stats']), $s['stats']);
         $does[] = money_formatter($s['money']);
-        $does = array_merge($does, $s['crystals'] > 0 ? [$s['crystals'] . ($s['crystals'] === 1 ? ' crystal' : ' crystals')] : [], ['knows ' . phone_book()[$s['phone']]['name']]);
+        $does = array_merge($does, $s['crystals'] > 0 ? [$s['crystals'] . ' gold'] : [], ['knows ' . phone_book()[$s['phone']]['name']]);
         $out .= $pick('start[]', $k, in_array($k, $p['start'], true), $s['name'], e($s['text']), e(implode(', ', $does)), $two ? 'checkbox' : 'radio');
     }
     $out .= "</div></fieldset><fieldset><legend>3. Where you go</legend><p>It is where the letters come from.</p><div class='opts'>";
@@ -245,7 +245,7 @@ if ($mine && $f['generation'] > 1) {
     foreach ($post as $i => $l) {
         $gains = [];
         foreach ($l['gives'] as $what => $n) {
-            $gains[] = match ($what) { 'crystals' => "{$n} crystals", 'cool' => "{$n} points off your heat", 'money' => 'money in the envelope', default => "{$n}% of your {$what} back" };
+            $gains[] = match ($what) { 'crystals' => "{$n} gold", 'cool' => "{$n} points off your heat", 'money' => 'money in the envelope', default => "{$n}% of your {$what} back" };
         }
         $body = '<div class="sheet">' . nl2br(e($l['text'])) . '</div>';
         if ($l['ask']) {
@@ -269,7 +269,7 @@ if ($mine && $f['generation'] > 1) {
     if ($w !== null) {
         [, , $task, $why] = MCC_FAMILY_WISHES[$f['wish']];
         $side .= "<section><h4>What they never got round to</h4><p class='hand'>&ldquo;" . e($why) . "&rdquo;</p><p><b>{$task}.</b> " . ($f['wish_done'] > 0 ? 'Done, and the frame is gold.' : number_format($w[0]) . ' of ' . number_format($w[1])) . '</p>'
-            . ($f['wish_done'] > 0 ? '' : "<span class='bar' style='--v:" . (int)($w[0] * 100 / $w[1]) . "%'><i></i></span>" . ($w[0] >= $w[1] ? $form("<button class='big'>Write and tell them</button>", ['do' => 'wish']) : "<p class='quiet'>A gold frame for them, " . MCC_FAMILY_WISH_CRYSTALS . ' crystals for you.</p>')) . '</section>';
+            . ($f['wish_done'] > 0 ? '' : "<span class='bar' style='--v:" . (int)($w[0] * 100 / $w[1]) . "%'><i></i></span>" . ($w[0] >= $w[1] ? $form("<button class='big'>Write and tell them</button>", ['do' => 'wish']) : "<p class='quiet'>A gold frame for them, " . MCC_FAMILY_WISH_CRYSTALS . ' gold for you.</p>')) . '</section>';
     }
     // the trust
     if ($f['trust'] > 0) {

@@ -20,13 +20,13 @@ declare(strict_types=1);
  *
  * The messages from Stripe are read in StoreStripe.php; membership and upgrades are in Members.php.
  */
-const MCC_STORE_KINDS = ['crystals' => 'Crystals', 'member' => 'Membership', 'kit' => 'Kits', 'pass' => 'Passes'];
+const MCC_STORE_KINDS = ['crystals' => 'Gold', 'member' => 'Membership', 'kit' => 'Kits', 'pass' => 'Passes'];
 const MCC_STORE_MONEY = ['gbp' => ['&pound;', 'pound', 'British pounds'], 'usd' => ['$', 'dollar', 'US dollars'], 'eur' => ['&euro;', 'euro', 'Euros']];
 const MCC_STORE_LEAST = 50;               // no price goes below this many pence: Stripe refuses smaller payments
 const MCC_STORE_OPEN_FOR = 3600;          // how long a checkout page stays open, in seconds (Stripe allows 30 minutes to a day)
 const MCC_STORE_TIDY_AFTER = 172800;      // an order nobody paid is closed after this long
-const MCC_STORE_DUPLICATE_PERCENT = 50;   // a lasting thing the receiver owns already turns into this share of its crystal price
-/** What one of each thing in a pack is worth in crystals. Only for showing what a kit saves, and for its price when part is owned. */
+const MCC_STORE_DUPLICATE_PERCENT = 50;   // a lasting thing the receiver owns already turns into this share of its gold price
+/** What one of each thing in a pack is worth in gold. Only for showing what a kit saves, and for its price when part is owned. */
 const MCC_STORE_WORTH = ['pass' => 90, 'refills' => 8, 'hours' => 2, 'colour' => 60];
 
 /** One of the store's settings, as text. */
@@ -127,11 +127,11 @@ function store_contents(string|array|null $raw): array
 function store_says(array $c): array
 {
     $n = fn (string $k, string $one, string $many): array => isset($c[$k]) ? [number_format($c[$k]) . ' ' . ($c[$k] === 1 ? $one : $many)] : [];
-    return array_merge($n('crystals', 'crystal', 'crystals'), isset($c['tier']) ? ["{$c['days']} days as " . MCC_TIERS[$c['tier']]['a']] : [], $n('pass', 'membership pass', 'membership passes'), $n('refills', 'refill (any bar)', 'refills (any bar)'), $n('hours', 'hour of finishing now', 'hours of finishing now'),
+    return array_merge($n('crystals', 'gold', 'gold'), isset($c['tier']) ? ["{$c['days']} days as " . MCC_TIERS[$c['tier']]['a']] : [], $n('pass', 'membership pass', 'membership passes'), $n('refills', 'refill (any bar)', 'refills (any bar)'), $n('hours', 'hour of finishing now', 'hours of finishing now'),
         array_map(fn (string $k): string => lcfirst(MCC_UPGRADES[$k]['name']), $c['up'] ?? []), isset($c['colour']) ? ['your name in colour'] : [], array_map(fn (string $k): string => MCC_PERK_BADGES[$k]['name'] . ' pin', $c['pins'] ?? []));
 }
 
-/** What a pack's contents are worth in crystals, bought one by one. */
+/** What a pack's contents are worth in gold, bought one by one. */
 function store_worth(array $c): int
 {
     $n = ($c['crystals'] ?? 0) + (isset($c['tier']) ? intdiv(MCC_TIERS[$c['tier']]['worth'] * $c['days'], 30) : 0);
@@ -154,7 +154,7 @@ function store_on_sale(array $g, ?int $now = null): bool
     return (int)$g['live'] === 1 && (int)$g['from_at'] <= $now && ((int)$g['until_at'] === 0 || (int)$g['until_at'] > $now) && $g['contents'];
 }
 
-/** The crystal packs on sale in a currency, cheapest first: [[crystals, pence, id], ...]. */
+/** The gold packs on sale in a currency, cheapest first: [[gold, pence, id], ...]. */
 function store_ladder(string $currency): array
 {
     $l = [];
@@ -167,7 +167,7 @@ function store_ladder(string $currency): array
     return $l;
 }
 
-/** What so many crystals cost in real money, in pence, at the rate of the smallest pack that holds them. 0 if none are sold. */
+/** What so much gold costs in real money, in pence, at the rate of the smallest pack that holds them. 0 if none are sold. */
 function store_crystals_pence(int $crystals, ?string $currency = null): int
 {
     $l = store_ladder($currency ?? store_currency());
@@ -180,7 +180,7 @@ function store_crystals_pence(int $crystals, ?string $currency = null): int
     return $last && $last[0] > 0 ? (int)ceil($crystals * $last[1] / $last[0]) : 0;
 }
 
-/** "about £0.55", to print near a price in crystals; '' when crystals are not for sale. */
+/** "about £0.55", to print near a price in gold; '' when gold is not for sale. */
 function store_about(int $crystals): string
 {
     $p = store_ways() ? store_crystals_pence($crystals) : 0;
@@ -205,7 +205,7 @@ function store_warnings(array $goods, array $currencies): array
         $best = null;
         foreach ($l as [$pence, $n, $name]) {
             if ($best !== null && $n / $pence < $best[0]) {
-                $out[] = html_entity_decode("{$name} (" . store_price($pence, $cur) . ') gives ' . round($n / $pence * 100, 1) . ' crystals a ' . MCC_STORE_MONEY[$cur][1] . ", fewer than {$best[1]}, which is cheaper and gives " . round($best[0] * 100, 1) . '. A bigger pack should never be worse value.', ENT_QUOTES, 'ISO-8859-1');
+                $out[] = html_entity_decode("{$name} (" . store_price($pence, $cur) . ') gives ' . round($n / $pence * 100, 1) . ' gold a ' . MCC_STORE_MONEY[$cur][1] . ", fewer than {$best[1]}, which is cheaper and gives " . round($best[0] * 100, 1) . '. A bigger pack should never be worse value.', ENT_QUOTES, 'ISO-8859-1');
             }
             $best = $best === null || $n / $pence > $best[0] ? [$n / $pence, $name] : $best;
         }
@@ -222,7 +222,7 @@ function store_warnings(array $goods, array $currencies): array
     return $out;
 }
 
-/** What a kit's parts would cost apart, in pence, at the rate of the best crystal pack that costs no more than the kit. */
+/** What a kit's parts would cost apart, in pence, at the rate of the best gold pack that costs no more than the kit. */
 function store_apart(array $contents, int $pence, array $ladder): int
 {
     $rate = null;
@@ -470,10 +470,10 @@ function store_credit(int $order, array $refs = []): string
         }
         if ($bonus > 0) {
             wallet_give($buyer, 'crystals', $bonus);
-            event_add($buyer, "{$bonus} crystals on top, for your first purchase. That happens once.");
+            event_add($buyer, "{$bonus} gold on top, for your first purchase. That happens once.");
         }
         $db->run("UPDATE `v4_orders` SET `state` = 'paid', `paid_at` = ?, `given` = ?, `bonus` = ? WHERE `id` = ?", [time(), json_encode($given), $bonus, $order]);
-        store_log($order, 'Paid and delivered' . ($o['state'] !== 'new' ? " (it had been {$o['state']})" : '') . ($bonus ? ", with {$bonus} crystals for a first purchase" : '') . '.');
+        store_log($order, 'Paid and delivered' . ($o['state'] !== 'new' ? " (it had been {$o['state']})" : '') . ($bonus ? ", with {$bonus} gold for a first purchase" : '') . '.');
         $result = 'credited';
         return true;
     });
@@ -491,7 +491,7 @@ function store_credit(int $order, array $refs = []): string
 /** Hand a pack's contents to a player. Call inside a transaction. Returns ['contents' => what they got, 'days' => days added, in the tier they now hold]. */
 function store_give(int $userid, array $c, string $note = ''): array
 {
-    // something lasting they own already becomes crystals instead
+    // something lasting they own already becomes gold instead
     $GLOBALS['mcc_perks_stale'][$userid] = true;
     $own = store_owned($userid, $c);
     if ($own) {
@@ -534,7 +534,7 @@ function store_take(int $userid, array $c, int $days): array
             $took[$what] = $n;
         }
         if ($want > $n) {
-            $not[] = number_format($want - $n) . ' ' . ['crystals' => 'crystals', 'days' => 'days of membership', 'pass' => 'membership pass', 'refills' => 'refills', 'hours' => 'hours of finishing now'][$what];
+            $not[] = number_format($want - $n) . ' ' . ['crystals' => 'gold', 'days' => 'days of membership', 'pass' => 'membership pass', 'refills' => 'refills', 'hours' => 'hours of finishing now'][$what];
         }
     };
     $some('crystals', $c['crystals'] ?? 0, (int)$u['crystals'], fn (int $n) => wallet_take($userid, 'crystals', $n));
@@ -678,7 +678,7 @@ function store_takings(): array
     return array_map('intval', $r);
 }
 
-// ---- being short of crystals
+// ---- being short of gold
 
 /**
  * A quiet way out when somebody is short: the smallest pack that covers it, and they are brought back to $back after paying.
@@ -700,6 +700,6 @@ function store_short(int $need, int $have, string $back, string $for = ''): stri
         return '';
     }
     $shown = true;
-    return "<div class='short'><p>You are " . number_format($short) . ' short' . ($for !== '' ? ' of ' . e($for) : '') . '. <a href="store.php?buy=' . $pick[2] . '&amp;back=' . e(rawurlencode(store_back($back))) . '">' . number_format($pick[0]) . ' crystals for ' . store_price($pick[1], store_currency()) . '</a> covers it, and brings you back here.</p>'
+    return "<div class='short'><p>You are " . number_format($short) . ' short' . ($for !== '' ? ' of ' . e($for) : '') . '. <a href="store.php?buy=' . $pick[2] . '&amp;back=' . e(rawurlencode(store_back($back))) . '">' . number_format($pick[0]) . ' gold for ' . store_price($pick[1], store_currency()) . '</a> covers it, and brings you back here.</p>'
         . play_form('rush.php', 'rush', "<button class='ghost' aria-label='Do not offer this again today'>Not today</button>", ['do' => 'hush', 'back' => store_back($back)], '', once('rush_token', fn (): string => request_csrf_code('rush'))) . '</div>';
 }

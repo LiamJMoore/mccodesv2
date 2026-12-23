@@ -431,7 +431,7 @@ def temple(srv):
     b = balances(2)
     check(sum(out) == 1 and b["crystals"] == 0 and b["money"] == 10 * cash, "ten logins swapping the same 10 crystals for money at once: the money is given once", (sum(out), b))
     (_, _, body), _ = s.form("/crystaltemple.php?spend=money2", {"crystals": "1"}, token_from="/crystaltemple.php?spend=money")
-    check("do not have enough crystals" in body and balances(2)["money"] == 10 * cash, "swapping crystals you do not have is refused")
+    check("do not have enough gold" in body and balances(2)["money"] == 10 * cash, "swapping crystals you do not have is refused")
     sql("UPDATE users SET crystals = 10, money = 100, energy = 12 WHERE userid = 2")
     sql("UPDATE userstats SET IQ = 10 WHERE userid = 2")
 
@@ -1026,7 +1026,7 @@ def season(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/season.php")
-    check("<span>Season Pass</span><em class='nav-badge'>3</em>" in body and "Collect 3 rewards" in body and "Unlock premium for 150 crystals" in body, "the page and the menu show three rewards waiting and the premium offer")
+    check("<span>Season Pass</span><em class='nav-badge'>3</em>" in body and "Collect 3 rewards" in body and "Unlock premium for 150 gold" in body, "the page and the menu show three rewards waiting and the premium offer")
 
     def grab(sess, prepare=False, prepared=None, do="claim"):
         if prepare:

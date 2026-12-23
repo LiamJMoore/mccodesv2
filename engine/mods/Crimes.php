@@ -161,7 +161,7 @@ function crime_commit(int $userid, int $crime): array
 
 // ---- the parts a crime is made of, for one press and for a job done properly (engine/mods/CaperScene.php). The first three want the player's row held.
 
-/** Pay $share percent of a crime: money and experience, and for all of it the crystals and the item too. $extra is percent more money. */
+/** Pay $share percent of a crime: money and experience, and for all of it the gold and the item too. $extra is percent more money. */
 function crime_pay(int $userid, array $c, int $extra, int $share, bool $whole): array
 {
     global $db;

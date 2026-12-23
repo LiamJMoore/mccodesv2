@@ -29,7 +29,7 @@ const MCC_NAME_RULE = "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i";
 const MCC_USER_FIELDS = [
     'username' => ['Username', 'name'], 'login_name' => ['Login name', 'name'], 'duties' => ['Duties', 'text'], 'staffnotes' => ['Staff notes', 'long'],
     'level' => ['Level', 'int', 1], 'money' => ['Money', 'int', 0], 'bankmoney' => ['Bank (-1: no account)', 'int', -1], 'cybermoney' => ['Cyber Bank (-1: no account)', 'int', -1],
-    'crystals' => ['Crystals', 'int', 0], 'maxwill' => ['House', 'house'],
+    'crystals' => ['Gold', 'int', 0], 'maxwill' => ['House', 'house'],
     'strength' => ['Strength', 'stat'], 'agility' => ['Agility', 'stat'], 'guard' => ['Guard', 'stat'], 'labour' => ['Labour', 'stat'], 'IQ' => ['IQ', 'stat'],
     'mailban' => ['Mail ban, days', 'int', 0], 'mb_reason' => ['Mail ban reason', 'text'], 'forumban' => ['Forum ban, days', 'int', 0], 'fb_reason' => ['Forum ban reason', 'text'],
     'hospital' => ['Hospital, minutes', 'int', 0], 'hospreason' => ['Hospital reason', 'text'], 'jail' => ['Jail, minutes', 'int', 0], 'jail_reason' => ['Jail reason', 'text'],
@@ -113,7 +113,7 @@ function new_user(): void
         . staff_select('Type', 'user_level', ['1' => 'Regular member', '0' => 'NPC'], $was('user_level', '1'))
         . staff_select('Gender', 'gender', ['Male' => 'Male', 'Female' => 'Female'], $was('gender', 'Male'))
         . '<h4>Start with</h4>';
-    foreach (['level' => ['Level', 1], 'money' => ['Money', 100], 'crystals' => ['Crystals', 0], 'donatordays' => ['Donator days', 0], 'strength' => ['Strength', 10],
+    foreach (['level' => ['Level', 1], 'money' => ['Money', 100], 'crystals' => ['Gold', 0], 'donatordays' => ['Donator days', 0], 'strength' => ['Strength', 10],
         'agility' => ['Agility', 10], 'guard' => ['Guard', 10], 'labour' => ['Labour', 10], 'iq' => ['IQ', 10]] as $k => [$label, $default]) {
         $form .= staff_field($label, $k, $was($k, (string)$default), 'number');
     }
@@ -464,15 +464,15 @@ function credit_user(): void
         $money    = in_int('money', 0, $_POST);
         $crystals = in_int('crystals', 0, $_POST);
         if ($target === null || ($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX) {
-            $said = staff_error($target === null ? 'There is no such player.' : 'Give an amount of money or crystals.');
+            $said = staff_error($target === null ? 'There is no such player.' : 'Give an amount of money or gold.');
         } elseif ((int)$target['userid'] === (int)$GLOBALS['userid'] && !check_access('administrator')) {
             $said = staff_error('You cannot do that to yourself.');
         } elseif (!staff_may_touch((int)$target['userid'])) {
             $said = staff_error('That player holds a staff role above yours.');
         } elseif (staff_limited() !== '') {
             // a rank with a limit: added up over the day, and what is over it is asked of somebody higher
-            $why = $money > 0 && $crystals > 0 ? 'One thing at a time: money, or crystals.' : staff_do($money > 0 ? 'money' : 'crystals', $target, max($money, $crystals), in_str('reason', 1000, '', $_POST));
-            $said = $why === null ? staff_done("{$target['username']} [{$target['userid']}] was given " . ($money > 0 ? money_formatter($money) : number_format($crystals) . ' crystals') . '.') : staff_error($why);
+            $why = $money > 0 && $crystals > 0 ? 'One thing at a time: money, or gold.' : staff_do($money > 0 ? 'money' : 'crystals', $target, max($money, $crystals), in_str('reason', 1000, '', $_POST));
+            $said = $why === null ? staff_done("{$target['username']} [{$target['userid']}] was given " . ($money > 0 ? money_formatter($money) : number_format($crystals) . ' gold') . '.') : staff_error($why);
         } else {
             $id  = (int)$target['userid'];
             $why = $db->transaction(function () use ($db, $id, $money, $crystals): string {
@@ -488,7 +488,7 @@ function credit_user(): void
                 return '';
             });
             if ($why === '') {
-                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' crystals';
+                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' gold';
                 staff_log("Credited {$target['username']} [{$id}] {$what}");
                 $said = staff_done("{$target['username']} [{$id}] was given {$what}.");
             } else {
@@ -497,7 +497,7 @@ function credit_user(): void
         }
     }
     echo staff_page_head('Credit a player', 'Money goes to their cash. It is in the ledger and the staff log.') . $said
-        . staff_form('staff_users.php?action=creditsub', 'staff_credituser', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_field('Money', 'money', 0, 'number') . staff_field('Crystals', 'crystals', 0, 'number') . (staff_limited() !== '' ? staff_field('Reason', 'reason', '', 'text', 'It goes in the staff log.') : ''), 'Give it');
+        . staff_form('staff_users.php?action=creditsub', 'staff_credituser', staff_user_field('Player', 'user', in_int('XID', 0, $_GET)) . staff_field('Money', 'money', 0, 'number') . staff_field('Gold', 'crystals', 0, 'number') . (staff_limited() !== '' ? staff_field('Reason', 'reason', '', 'text', 'It goes in the staff log.') : ''), 'Give it');
 }
 
 function mass_credit(): void
@@ -509,7 +509,7 @@ function mass_credit(): void
         $money    = in_int('money', 0, $_POST);
         $crystals = in_int('crystals', 0, $_POST);
         if (($money === 0 && $crystals === 0) || max($money, $crystals) > MCC_INT_MAX) {
-            $said = staff_error('Give an amount of money or crystals.');
+            $said = staff_error('Give an amount of money or gold.');
         } elseif (($why = staff_limited()) !== '') {
             $said = staff_error($why);
         } else {
@@ -526,7 +526,7 @@ function mass_credit(): void
                 return $n;
             });
             if ($paid > 0) {
-                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' crystals';
+                $what = money_formatter($money) . ' and ' . number_format($crystals) . ' gold';
                 staff_log("Credited all users {$what}");
                 $said = play_outcome('win', 'All players credited', "Each got {$what}. Say why with <a href='staff.php?action=announce'>an announcement</a> or <a href='staff_special.php?action=massmailer'>a mass mail</a>.");
             } else {
@@ -535,7 +535,7 @@ function mass_credit(): void
         }
     }
     echo staff_page_head('Mass payment', 'Every account in the game gets this, at once. The same payment cannot be made twice in ' . MCC_MASS_PAY_AGAIN / 60 . ' minutes.') . $said
-        . staff_form('staff_users.php?action=masscreditsub', 'staff_masscredit', staff_field('Money each', 'money', 0, 'number') . staff_field('Crystals each', 'crystals', 0, 'number'), 'Pay everybody');
+        . staff_form('staff_users.php?action=masscreditsub', 'staff_masscredit', staff_field('Money each', 'money', 0, 'number') . staff_field('Gold each', 'crystals', 0, 'number'), 'Pay everybody');
 }
 
 function reports_view(string $said = ''): void

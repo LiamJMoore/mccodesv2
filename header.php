@@ -99,7 +99,7 @@ EOF;
 
         $face = art_face_img((int)$ir['userid']);
         $mark = look_mark();
-        $gem  = ui_icon('gem', 16);             // a phone has no room for the word
+        $gem  = ui_icon('gold', 16);             // a phone has no room for the word
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
         $heat = heat_mark(heat_facts((int)$ir['userid']));
@@ -115,7 +115,7 @@ EOF;
   </div>
   <div class="wallet">
     <div><small>Money</small><b data-live="money">{$fm}</b></div>
-    <div><small>Crystals</small><span class="gem" role="img" aria-label="Crystals">{$gem}</span><b data-live="crystals">{$ir['crystals']}</b></div>
+    <div><small>Gold</small><span class="gem" role="img" aria-label="Gold">{$gem}</span><b data-live="crystals">{$ir['crystals']}</b></div>
     {$heat}
   </div>
   <div class="meters">

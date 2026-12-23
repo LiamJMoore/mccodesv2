@@ -29,7 +29,7 @@ const MCC_STAFF_EMBLEMS = [
 ];
 /** What a rank can be held to: column => [words, unit, how the number is read]. */
 const MCC_STAFF_LIMITS = ['max_mute' => ['Longest mute', 'minutes'], 'max_ban' => ['Longest mail or forum ban', 'days'], 'max_jail' => ['Longest federal jail', 'days'],
-    'day_money' => ['Money to give away in a day', 'dollars'], 'day_crystals' => ['Crystals to give away in a day', 'crystals']];
+    'day_money' => ['Money to give away in a day', 'dollars'], 'day_crystals' => ['Gold to give away in a day', 'gold']];
 /** The ladder a game can start from: name => [place, tag, emblem, colour, second colour, effect, about, limits in the order above, permissions]. */
 const MCC_STAFF_LADDER = [
     'Helper' => [20, 'Helper', 'lantern', '#B6F5C8', '#5FEFE0', 'plain', 'Answers questions and keeps the chat civil.', [60, 0, 0, 0, 0], ['use_staff_forums', 'manage_player_reports', 'manage_punishments']],

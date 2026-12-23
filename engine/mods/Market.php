@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * The item market and the crystal market: players selling to players.
+ * The item market and the gold market: players selling to players.
  *
  * A listing, its price and the goods always change hands in one transaction (v2, and v3 after it, handed the item over
  * afterwards, so a page that stopped in between took the money and delivered nothing).
@@ -130,12 +130,12 @@ function market_unlist(int $userid, int $listing): string
     return play_outcome('win', 'Item removed from market', number_format($qty) . ' &times; ' . e($r['itmname']) . ' back in your bag.');
 }
 
-/** Put crystals up for sale at a price each. Returns the outcome to show. */
+/** Put gold up for sale at a price each. Returns the outcome to show. */
 function crystals_list(int $userid, int $qty, int $price): string
 {
     global $db;
     if ($qty < 1 || $price < 1 || $price > MCC_PRICE_MOST) {
-        return play_outcome('info', 'Name your price', 'Say how many crystals, and a price each of $1 or more.');
+        return play_outcome('info', 'Name your price', 'Say how much gold, and a price each of $1 or more.');
     }
     if (!$db->attempt(function () use ($db, $userid, $qty, $price): bool {
         players_lock($userid);
@@ -148,25 +148,25 @@ function crystals_list(int $userid, int $qty, int $price): string
         }
         return true;
     })) {
-        return play_outcome('info', 'Not that many', 'You are trying to add more crystals to the market than you have.');
+        return play_outcome('info', 'Not that much', 'You are trying to add more gold to the market than you have.');
     }
-    return play_outcome('win', 'Crystals added to market', number_format($qty) . ' at ' . money_formatter($price) . ' each.');
+    return play_outcome('win', 'Gold added to market', number_format($qty) . ' at ' . money_formatter($price) . ' each.');
 }
 
-/** Buy crystals from a listing. Returns the outcome to show. */
+/** Buy gold from a listing. Returns the outcome to show. */
 function crystals_buy(int $buyer, int $listing, int $qty): string
 {
     global $db, $ir;
     $r = $db->row('SELECT cm.*, u.`username` FROM `crystalmarket` AS cm INNER JOIN `users` AS u ON u.`userid` = cm.`cmADDER` WHERE cm.`cmID` = ?', [$listing]);
     if ($r === null) {
-        return play_outcome('info', 'Gone', 'Error, either these crystals do not exist, or they have already been bought.');
+        return play_outcome('info', 'Gone', 'Error, either this gold does not exist, or it has already been bought.');
     }
     $seller = (int)$r['cmADDER'];
     if ($seller === $buyer) {
-        return play_outcome('info', 'Those are yours', 'You cannot buy your own crystals. Take them back instead.');
+        return play_outcome('info', 'Those are yours', 'You cannot buy your own gold. Take it back instead.');
     }
     if ($qty < 1 || $qty > $r['cmQTY']) {
-        return play_outcome('info', 'Not that many', 'There are ' . number_format($r['cmQTY']) . ' crystals in this listing.');
+        return play_outcome('info', 'Not that many', 'There is ' . number_format($r['cmQTY']) . ' gold in this listing.');
     }
     $cost = (int)$r['cmPRICE'] * $qty;
     if (!$db->attempt(function () use ($buyer, $seller, $listing, $qty, $cost, $ir): bool {
@@ -174,21 +174,21 @@ function crystals_buy(int $buyer, int $listing, int $qty): string
         if (!listing_claim('crystalmarket', $listing, $qty) || ($cost > 0 && !wallet_send($buyer, $seller, 'money', $cost)) || !wallet_give($buyer, 'crystals', $qty)) {
             return false;
         }
-        event_add($seller, "<a href='viewuser.php?u={$buyer}'>" . e($ir['username']) . "</a> bought {$qty} of your crystals from the market for " . money_formatter($cost) . '.');
+        event_add($seller, "<a href='viewuser.php?u={$buyer}'>" . e($ir['username']) . "</a> bought {$qty} of your gold from the market for " . money_formatter($cost) . '.');
         return true;
     })) {
         return play_outcome('info', 'No deal', 'Either you do not have the funds to buy these, or the listing has just changed. Nothing was taken.');
     }
-    return play_outcome('win', 'You bought ' . number_format($qty) . ' crystals', 'From ' . e($r['username']) . '.', ['crystals' => $qty, 'money' => -$cost]);
+    return play_outcome('win', 'You bought ' . number_format($qty) . ' gold', 'From ' . e($r['username']) . '.', ['crystals' => $qty, 'money' => -$cost]);
 }
 
-/** Take your crystals back. Returns the outcome to show. */
+/** Take your gold back. Returns the outcome to show. */
 function crystals_unlist(int $userid, int $listing): string
 {
     global $db;
     $qty = (int)$db->value('SELECT `cmQTY` FROM `crystalmarket` WHERE `cmID` = ? AND `cmADDER` = ?', [$listing, $userid], 0);
     if ($qty < 1) {
-        return play_outcome('info', 'Not yours to take', 'Error, either these crystals do not exist, or you are not the owner.');
+        return play_outcome('info', 'Not yours to take', 'Error, either this gold does not exist, or you are not the owner.');
     }
     if (!$db->attempt(function () use ($userid, $listing, $qty): bool {
         players_lock($userid);
@@ -196,5 +196,5 @@ function crystals_unlist(int $userid, int $listing): string
     })) {
         return play_outcome('info', 'It just changed', 'Somebody bought from this listing a moment ago. Nothing was done; look again.');
     }
-    return play_outcome('win', 'Crystals removed from market', '', ['crystals' => $qty]);
+    return play_outcome('win', 'Gold removed from market', '', ['crystals' => $qty]);
 }

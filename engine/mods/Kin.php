@@ -26,7 +26,7 @@ const MCC_MENTOR_SEEN = 3 * 86400;         // a mentor who has not been in for t
 const MCC_MENTOR_MONTH = 15;               // milestones a mentor is paid for in any 30 days
 const MCC_MENTOR_WORDS = 200;
 const MCC_MENTOR_CHANGES = 5;              // mentors a newcomer can go through
-/** counter => what it takes, and what it pays: [money, crystals] for the newcomer, then for the mentor. */
+/** counter => what it takes, and what it pays: [money, gold] for the newcomer, then for the mentor. */
 const MCC_MENTOR_STEPS = [
     'crimes' => ['stat' => 'crimes', 'target' => 25, 'text' => '25 crimes that came off', 'new' => [1000, 1], 'mentor' => [1000, 0]],
     'level3' => ['stat' => 'level', 'target' => 3, 'text' => 'Level 3', 'new' => [1500, 0], 'mentor' => [1000, 0]],

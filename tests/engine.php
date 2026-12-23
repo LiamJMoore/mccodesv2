@@ -549,7 +549,7 @@ $lv = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = 2');
 $two = fn (string $track): int => season_reward(1, $lv)[$track]['money'] + season_reward(2, $lv)[$track]['money'];
 $got = season_claim_all(2);
 check($got === ['tiers' => 2, 'money' => $two('free'), 'crystals' => 0] && $bal(2)['money'] === $two('free') && season_claim_all(2)['tiers'] === 0 && $bal(2)['money'] === $two('free'), 'reached rewards are collected once', $got);
-check(str_contains((string)season_buy(2), 'crystals') && !season_status(2)['premium'], 'the premium track cannot be bought without the crystals');
+check(str_contains((string)season_buy(2), 'gold') && !season_status(2)['premium'], 'the premium track cannot be bought without the crystals');
 $db->exec('UPDATE `users` SET `crystals` = ? WHERE `userid` = 2', [MCC_SEASON_PREMIUM_PRICE + 1]);
 check(season_buy(2) === null && $bal(2)['crystals'] === 1 && season_status(2)['premium'] && season_buy(2) !== null && $bal(2)['crystals'] === 1, 'the premium track is bought once, for its price');
 $got = season_claim_all(2);

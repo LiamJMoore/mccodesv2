@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($paid === null) {
             $said = play_outcome('info', 'Already collected', 'You have already claimed today&#39;s reward. Come back tomorrow.');
         } else {
-            $sum = money_formatter($paid['money']) . ($paid['crystals'] ? " and {$paid['crystals']} crystals" : '');
+            $sum = money_formatter($paid['money']) . ($paid['crystals'] ? " and {$paid['crystals']} gold" : '');
             event_add($userid, "You claimed your day {$paid['day']} daily reward: {$sum}.");
             $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", $paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.', ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
         }
@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $st = daily_status($userid, $level);
 $more = (int)(MCC_MERITS['daily']['step'] * (merit_levels($userid)['daily'] ?? 0));                 // percent, from merits
 $pays = fn (int $day): array => ['money' => ($r = daily_reward($day, $level))['money'] + intdiv($r['money'] * $more, 100), 'crystals' => $r['crystals']];
-$words = fn (array $r): string => money_formatter($r['money']) . ($r['crystals'] ? " and {$r['crystals']} crystals" : '');
+$words = fn (array $r): string => money_formatter($r['money']) . ($r['crystals'] ? " and {$r['crystals']} gold" : '');
 $at = $st['claimed'] ? $st['streak'] : $st['next'];
 $first = $at - ($at - 1) % 7;
 $today = $pays($at);
@@ -38,13 +38,13 @@ for ($d = $first; $d < $first + 7; $d++) {
             'taken' => "<path d='M6 26l34 -18l34 18v26H6z' fill='#8F8266'/><path d='M12 26l28 -14l28 14v10H12z' fill='#17130C'/><path d='M6 26l34 18l34 -18v26H6z' fill='#B5A682'/><path d='M6 52l26 -13M74 52l-26 -13' stroke='#8F8266' stroke-width='1.5'/>",
             default => "<path d='M6 8h68v44H6z' fill='" . ($state === 'now' ? '#E9DDBF' : '#6E634B') . "'/><path d='M6 8l34 26l34 -26' fill='none' stroke='" . ($state === 'now' ? '#A8976C' : '#4A422F') . "' stroke-width='2'/>"
                 . ($state === 'now' ? "<circle cx='40' cy='32' r='9' fill='#A3322C'/><circle cx='40' cy='32' r='5.5' fill='none' stroke='#6E1F24' stroke-width='1.5'/>" : '') . ($r['crystals'] ? "<path d='M58 38l4 -4l4 4l-4 7z' fill='" . ($state === 'now' ? '#23486B' : '#A9C3D6') . "'/>" : ''),
-        } . "</svg><span class='pay'>" . ($state === 'taken' ? 'Taken' : '$' . number_format($r['money'])) . '</span>' . ($r['crystals'] && $state !== 'taken' ? "<small>{$r['crystals']} crystals</small>" : '') . '</li>';
+        } . "</svg><span class='pay'>" . ($state === 'taken' ? 'Taken' : '$' . number_format($r['money'])) . '</span>' . ($r['crystals'] && $state !== 'taken' ? "<small>{$r['crystals']} gold</small>" : '') . '</li>';
 }
 echo "</ol><div class='counter'>";
 if ($st['claimed']) {
     echo '<div><h4>Claimed for today</h4><p>Tomorrow is day ' . ($st['streak'] + 1) . ': ' . $words($pays($st['streak'] + 1)) . ". The next envelope arrives in <time data-left='" . ((int)strtotime('tomorrow') - time()) . "' data-reload>" . gmdate('G:i:s', (int)strtotime('tomorrow') - time()) . '</time>.</p></div>';
 } else {
-    echo "<div><p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} crystals</span>" : '') . '</p></div>'
+    echo "<div><p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} gold</span>" : '') . '</p></div>'
         . play_form('daily.php', 'daily_claim', "<button class='big'>Take the envelope</button>");
 }
 echo '</div></div>';

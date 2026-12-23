@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * The daily reward. Claim once a day; claim on consecutive days and the reward grows.
  *
- * Day 1 to 6 of a week pay cash that rises each day. Every 7th day in a row pays cash and crystals. Every 30th day
+ * Day 1 to 6 of a week pay cash that rises each day. Every 7th day in a row pays cash and gold. Every 30th day
  * in a row pays a large bonus on top. Miss a day and the streak starts again at day 1. "A day" is the server's date.
  *
  * The cash is a share of a day's work (engine/mods/Payday.php): a quarter of one, averaged over a week, and a third

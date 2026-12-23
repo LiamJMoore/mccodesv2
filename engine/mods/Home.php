@@ -53,7 +53,7 @@ function home_suggestions(array $ir): array
     }
     $daily = once('daily', fn () => daily_status($id, $level));
     if (!$daily['claimed']) {
-        $add(90, 'daily.php', 'gift', 'Claim your daily reward', 'Day ' . $daily['next'] . ' pays ' . money_formatter($daily['reward']['money']) . ($daily['reward']['crystals'] ? " and {$daily['reward']['crystals']} crystals" : '') . '.', 'Claim it', 'claim', true);
+        $add(90, 'daily.php', 'gift', 'Claim your daily reward', 'Day ' . $daily['next'] . ' pays ' . money_formatter($daily['reward']['money']) . ($daily['reward']['crystals'] ? " and {$daily['reward']['crystals']} gold" : '') . '.', 'Claim it', 'claim', true);
     }
     $season = season_waiting($id, once('season', fn () => season_status($id)));
     if ($season > 0) {

@@ -62,7 +62,7 @@ function guide_status(array $ir): array
     return $out;
 }
 
-/** Pay for every step that is done and not yet paid, and the crystals with the last. ['money' => , 'crystals' => ]. */
+/** Pay for every step that is done and not yet paid, and the gold with the last. ['money' => , 'crystals' => ]. */
 function guide_collect(array $ir): array
 {
     global $db;
@@ -139,8 +139,8 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
         $rows .= $s['done'] ? "<li class='done'><div>{$line}</div></li>" : "<li><a href='{$s['href']}'>{$line}</a></li>";
     }
     return "<section class='guide-card'><style>" . MCC_GUIDE_CSS . "</style><header><h4>Your first hour</h4><span>{$done} of " . count(MCC_GUIDE_STEPS) . "</span></header><i class='bar'><i style='--v:" . (int)round($done / count(MCC_GUIDE_STEPS) * 100) . "%'></i></i>"
-        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS) ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' crystals') . '</button>', ['guide' => 'collect'], '', $token) : '')
-        . '<p>' . MCC_GUIDE_CRYSTALS . ' crystals when the whole list is done.' . ($brief ? " <a href='helptutorial.php'>All of it, and the guide</a>" : '') . '</p>'
+        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS) ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', $token) : '')
+        . '<p>' . MCC_GUIDE_CRYSTALS . ' gold when the whole list is done.' . ($brief ? " <a href='helptutorial.php'>All of it, and the guide</a>" : '') . '</p>'
         . ($brief ? play_form($page, 'guide', "<button class='gd-off'>Put this away</button>", ['guide' => 'hide'], '', $token) : '') . '</footer></section>';
 }
 
