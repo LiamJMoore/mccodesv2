@@ -483,7 +483,7 @@ function grid_tick(?int $now = null): int
         return [$to - $from + 1, $row, $news, $to];
     });
     if ($did[0] > 0) {
-        $did[2] !== '' && wire_post('event', 0, $did[2]);
+        $did[2] !== '' && !isset(city_shut()['grid']) && wire_post('event', 0, $did[2]);
         $due = (string)($did[3] === $slot ? ($slot + 1) * MCC_GRID_SLOT : $now);
         $note = $did[3] === $slot ? grid_note_key($did[1]) : '';
         foreach (['engine_grid_due' => $due, 'engine_grid_note' => $note] as $k => $v) {

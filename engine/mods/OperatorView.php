@@ -265,7 +265,7 @@ function operator_owed_html(array $owed): string
 function operator_staff_html(?array $c): string
 {
     $b = fn (string $v, string $say, string $what): string => "<button class='ghost' name='lever' value='{$v}'>{$say}</button> <span>{$what}</span><br />";
-    return "<details class='op-staff'><summary>Staff</summary>" . play_form('operator.php', 'operator_lever', operator_shut() ? $b('start', 'Start it', 'A new commission begins.') : $b('turn', 'Turn the page now', $c !== null && $c['state'] === 'rest' ? 'The next commission begins.' : 'The voices are counted as they are, and the story moves on.') . $b('stop', 'Stop it', 'The story ends without an ending, and nothing begins until it is started here.'), ['do' => 'lever', 'at' => $c === null ? '0' : "{$c['id']}.{$c['chapter']}.{$c['state']}"]) . '</details>';
+    return "<details class='op-staff'><summary>Staff</summary>" . play_form('operator.php', 'operator_lever', operator_shut() ? $b('start', 'Start it', 'A new commission begins.') : $b('turn', 'Turn the page now', $c !== null && $c['state'] === 'rest' ? 'The next commission begins.' : 'The voices are counted as they are, and the story moves on.') . $b('stop', 'Stop it', 'The story ends without an ending, and nothing begins until it is started here.'), ['do' => 'lever', 'at' => operator_at($c)]) . '</details>';
 }
 
 /** For the home page: a new question that this player has not been told about costs a query, so it only says what everybody can see. No query. */

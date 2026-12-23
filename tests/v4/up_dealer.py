@@ -303,6 +303,9 @@ def terms(a, many, floor_now):
         php(f"showroom_tick({due - 1}, 2); showroom_tick({due}, 2);")
         check(num(f"SELECT missed FROM v4_showroom_cars WHERE car = {cid}") == n and num(f"SELECT owed FROM v4_showroom_cars WHERE car = {cid}") == owed and cars() == had, f"miss {n}: a letter, three more days, and nothing added")
     check("written twice" in a.get("/showroom.php?v=papers")[2], "their papers say how it stands")
+    php(f"$db->exec('UPDATE `v4_showroom_cars` SET `due` = 1 WHERE `car` = {cid}'); $set['city_off'] = 'showroom'; showroom_hour();")
+    check(cars() == had and num(f"SELECT missed FROM v4_showroom_cars WHERE car = {cid}") == 2, "and while staff have the showroom shut nothing falls due and no car goes back")
+    sql(f"UPDATE v4_showroom_cars SET due = {due} WHERE car = {cid}")
     due = num(f"SELECT due FROM v4_showroom_cars WHERE car = {cid}")
     php(f"showroom_tick({due}, 2);")
     check(cars() == had - 1 and num("SELECT COUNT(*) FROM v4_showroom_cars WHERE userid = 2 AND owed > 0") == 0 and money() >= 5, "the third time it goes back, and nothing is owed", (cars(), money()))
@@ -590,6 +593,18 @@ def sizes(a, floor_now):
         check(len(gzip.compress(raw)) <= 9000 and max(raw) < 128, f"so is {f}", len(gzip.compress(raw)))
 
 
+def gone(staff):
+    print("\n# a player who is deleted")
+    clean()
+    sql("SET sql_mode = ''; INSERT INTO users (userid, username, login_name, user_level, level, display_pic, staffnotes, hospreason, jail_reason, signedup) VALUES (7003, 'Going Soon', 'gs3', 1, 5, '', '', '', '', 1)")
+    sql("INSERT INTO v4_showroom_plates (plate, seen, userid, paid, at) VALUES ('GONE1', 'G0NE1', 7003, 1, 1)")
+    sql(f"INSERT INTO v4_showroom_list (userid, model, down, at) VALUES (7003, '{js('MCC_SHOWROOM_RARE[0]')}', 1, 1)")
+    find = lambda step, h: re.search(rf"step={step}.*?name='verf' value='([^']+)'", h, re.S)[1]
+    page = staff.get("/staff_users.php?action=deluser&step=2", {"user": "7003", "verf": find(2, staff.get("/staff_users.php?action=deluser")[2])})[2]
+    staff.get("/staff_users.php?action=deluser&step=3", {"userid": "7003", "yesorno": "Yes", "verf": find(3, page)})
+    check([num(f"SELECT COUNT(*) FROM {t} WHERE userid = 7003") for t in ("users", "v4_showroom_plates", "v4_showroom_list")] == [0, 0, 0], "leaves the plate for somebody else, and the place on the list")
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8876))) as srv:
         first = Session(srv.base)
@@ -619,6 +634,7 @@ def main():
         drive(a, many, now)
         norris(a, many)
         meet(a, b, staff)
+        gone(staff)
         sizes(a, now)
         clean()
     log = open(os.path.join(ROOT, ".smoke-server.log"), errors="replace").read()

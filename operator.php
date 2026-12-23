@@ -10,7 +10,7 @@ if (operator_shut() && !$boss) {
 }
 $c = operator_row();
 if (!operator_shut() && ($c === null || $c['state'] === 'over' || $now >= (int)($set['engine_operator_due'] ?? 0))) {
-    operator_tick($now, $c === null || $c['state'] === 'over');       // elsewhere this waits until the page has gone; here it is what the page is about
+    operator_tick($now, $c === null || $c['state'] === 'over', operator_at($c));       // elsewhere this waits until the page has gone; here it is what the page is about
     $c = operator_row();
 }
 
@@ -44,13 +44,15 @@ if ($do === 'read') {
     $lever = in_choice('lever', ['turn', 'stop', 'start'], '', $_POST);
     if (!$token('operator_lever')) {
         $said = play_expired();
-    } elseif ($lever === 'turn' && ($c === null || in_str('at', 20, '', $_POST) !== "{$c['id']}.{$c['chapter']}.{$c['state']}")) {
+    } elseif ($lever === 'turn' && ($c === null || in_str('at', 20, '', $_POST) !== operator_at($c))) {
         $said = $no('The page has turned already.');
+    } elseif ($lever === 'start' && !operator_shut()) {
+        $said = $no('It is running already.');
     } elseif ($lever !== '') {
-        $lever === 'turn' ? operator_tick($now, true) : operator_stop($lever === 'stop');
-        $lever === 'start' && operator_tick($now, true);
+        $lever === 'turn' ? operator_tick($now, true, operator_at($c)) : operator_stop($lever === 'stop');
+        $lever === 'start' && operator_tick($now, true, operator_at($c));
         staff_log('Margin: ' . ['turn' => 'turned the page', 'stop' => 'stopped the story', 'start' => 'started the story'][$lever]);
-        $said = play_outcome('info', 'Done', ['turn' => 'The page has turned.', 'stop' => 'It has stopped where it stood.', 'start' => 'It says good evening.'][$lever]);
+        $said = play_outcome('info', 'Done', ['turn' => 'The page has turned.', 'stop' => 'It has stopped where it stood.', 'start' => operator_shut() ? 'It will begin when its page is opened again on the switchboard.' : 'It says good evening.'][$lever]);
     }
 }
 if ($do !== '') {

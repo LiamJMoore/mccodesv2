@@ -201,6 +201,36 @@ def page(srv):
     check(s.get(PAGE)[0] == 200 and "Two Signatures" in s.get(PAGE)[2], "with every other table empty the page still stands")
 
 
+def waiting(srv):
+    """several who all asked for the page to be turned while somebody else had the lock"""
+    clean()
+    ready = [Session(srv.base) for _ in range(3)]
+    for s, who in zip(ready, (P1, P2, P3)):
+        s.login(*who)
+        s.get("/index.php")
+
+    def all_wait(jobs):
+        hold = subprocess.Popen(["php", "tests/v4/up_operator_engine.php", ROOT, "hold"], cwd=ROOT)
+        time.sleep(0.6)
+        ts = [threading.Thread(target=j) for j in jobs]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        hold.wait()
+    all_wait([lambda s=s: s.get(PAGE) for s in ready])
+    check(sql("SELECT chapter, state FROM v4_operator") == [["1", "on"]] and num("SELECT COUNT(*) FROM v4_operator_log") == 1, "the first three to look in, all at once, begin it and do not turn a page", sql("SELECT chapter, state FROM v4_operator"))
+    bosses = [Session(srv.base) for _ in range(3)]
+    for b in bosses:
+        b.login("admin", "adminpass1")
+    now = one("SELECT CONCAT(id, '.1.on') FROM v4_operator")
+    verf = [token(b.get(PAGE)[2], "lever") for b in bosses]
+    all_wait([lambda b=b, v=v: b.get(PAGE, {"do": "lever", "lever": "turn", "at": now, "verf": v}) for b, v in zip(bosses, verf)])
+    check(num("SELECT chapter FROM v4_operator") == 2, "three staff who turn the same page turn it once", num("SELECT chapter FROM v4_operator"))
+    act(bosses[0], "lever", lever="start")
+    check(num("SELECT chapter FROM v4_operator") == 2 and num("SELECT COUNT(*) FROM v4_operator") == 1, "starting what is running does nothing")
+    engine("late")
+    check(one("SELECT conf_value FROM settings WHERE conf_name = 'engine_operator'") == "off" and num("SELECT COUNT(*) FROM v4_operator") == 1, "and what staff have stopped is not begun again by a page that is older than that")
+
+
 def main():
     left = int(engine("night") or 0)
     if left < 240:
@@ -217,6 +247,7 @@ def main():
         check(r.returncode == 0, "it pays what it should, all six endings happen, and one player does not decide for everybody", r.stdout + r.stderr)
         upgrade(srv)
         page(srv)
+        waiting(srv)
     print("\nMargin has everything in hand." if not failed else f"\n{failed} check(s) FAILED.")
     return 1 if failed else 0
 
