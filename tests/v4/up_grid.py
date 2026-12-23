@@ -72,16 +72,21 @@ def login(srv, name, password):
     return s
 
 
+def any_token(s):
+    """from whichever page has a form on it: a player with six has none in the yard, one with nothing has none of their own"""
+    return token(s.get("/grid.php?t=yard")[2]) or token(s.get("/grid.php?t=mine")[2])
+
+
 def act(s, page="/grid.php?t=mine", **post):
-    # the yard always has a form on it; the page of a player without plant has none
-    t = token(s.get("/grid.php?t=yard")[2])
+    t = any_token(s)
     code, _, body = s.get(page, dict(post, verf=t))
     assert code == 200 and "Critical Error" not in body and "<b>Warning" not in body, body[-900:]
+    assert "had expired" not in body, "the test lost its token"
     return said(body)
 
 
 def together(sessions, **post):
-    ready = [(s, dict(post, verf=token(s.get("/grid.php?t=yard")[2]))) for s in sessions]
+    ready = [(s, dict(post, verf=any_token(s))) for s in sessions]
     gate, out = threading.Barrier(len(ready)), []
 
     def go(s, p):
@@ -118,7 +123,8 @@ def clear_of_the_edge():
 def upgrade(s):
     print("A game from before")
     sql("DROP TABLE v4_grid_house, v4_grid_slots, v4_grid_plants, v4_grid_deeds; DELETE FROM settings WHERE conf_name LIKE 'engine_grid%'")
-    sql(SCHEMA_BACK)
+    had = one("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'")
+    sql("UPDATE settings SET conf_value = '" + ",".join(n for n in had.split(",") if n != "350") + "' WHERE conf_name = 'engine_schema_steps'")
     was = sql("SELECT SUM(money), COUNT(*) FROM users")
     code, _, body = s.get("/index.php")
     code2, _, page = s.get("/grid.php")
@@ -214,7 +220,7 @@ def telling(s, other):
     out = act(s, do="set", plant=z, mode="noon")
     check(row(z)[0] == "split" and "Once a day" in out, "panels are turned once a day", out)
     act(s, do="set", plant=n, mode="ahead", fix=99999, fix_to=9999999)
-    fix, to = sql(f"SELECT fix, fix_to - settled FROM v4_grid_plants WHERE id = {n}")[0]
+    fix, to = sql(f"SELECT fix, CAST(fix_to AS SIGNED) - CAST(settled AS SIGNED) FROM v4_grid_plants WHERE id = {n}")[0]
     check(0 < int(fix) < 400 and int(to) == 337, "a week ahead is sold at the desk's price, not the browser's", (fix, to))
     act(s, do="set", plant=n, mode="ahead")
     act(s, do="set", plant=n, mode="spot")
@@ -240,7 +246,7 @@ def paying(srv, s):
     sql("UPDATE v4_grid_plants SET due = 123456")
     out = together(six, do="take")
     check(money() == 1234 and num("SELECT due FROM v4_grid_plants") == 56 and sum("Paid for keeping" in o for o in out) == 1, "taking it, five at once, gives it once, and the cents stay", (money(), out))
-    check(num("SELECT COUNT(*) FROM v3_ledger WHERE userid = 2 AND amount = 1234") == 1, "it is in the ledger")
+    check(num("SELECT COUNT(*) FROM v3_ledger WHERE userid = 2 AND delta = 1234") == 1, "it is in the ledger")
     # a debt stops it, and nothing comes out of a pocket by itself
     sql(f"UPDATE v4_grid_plants SET due = -300000, settled = {last - 10}")
     s.get("/grid.php?t=mine")
@@ -254,7 +260,7 @@ def paying(srv, s):
     # works
     t = add(kind="'wind'", mode="'early'", city=7, cond=50000)
     out = together(six, do="works", plant=t, when="night", price=1)
-    check(money() == 7000 - 3500 and sql(f"SELECT out_why, out_to - out_from FROM v4_grid_plants WHERE id = {t}") == [["works", "24"]] and sum("Booked" in o for o in out) == 1, "the fitters are booked and paid once, at their own price", (money(), out))
+    check(money() == 7000 - 3500 and sql(f"SELECT out_why, CAST(out_to AS SIGNED) - CAST(out_from AS SIGNED) FROM v4_grid_plants WHERE id = {t}") == [["works", "24"]] and sum("Booked" in o for o in out) == 1, "the fitters are booked and paid once, at their own price", (money(), out))
     u = add(kind="'solar'", mode="'noon'", city=13, cond=50000)
     act(s, do="works", plant=u, when="yesterday")
     act(s, do="works", plant=a, when="now")
@@ -304,9 +310,6 @@ def pages(s):
     code, _, body = s.get("/grid.php")
     check(code == 200 and "control room is locked" in body, "with nothing at all in its tables the page says so", text(body)[:200])
     sql("INSERT INTO v4_grid_house (id) VALUES (1)")
-
-
-SCHEMA_BACK = "DELETE FROM v3_schema WHERE version = 350"
 
 
 def main():
