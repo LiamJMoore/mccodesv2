@@ -162,10 +162,10 @@ form.play+.row{margin-top:18px}.row+form.play{margin-top:8px}
 .hand .skill{display:flex;align-items:center;gap:12px}.hand .skill .bar{flex:0 1 220px}
 .people .told,.bench .told{list-style:none;margin:0 0 10px;padding:0}.people .told li{display:block;padding:5px 0;border:0}.told time{color:var(--mute);margin-right:8px}
 .bench{list-style:none;margin:0;padding:0}
-.bench>li{display:grid;grid-template-columns:72px minmax(0,1fr) 284px;gap:8px 18px;padding:16px 0;border-top:1px solid var(--line);scroll-margin-top:90px}
+.bench>li{display:grid;grid-template-columns:72px minmax(0,1fr) 322px;gap:8px 18px;padding:16px 0;border-top:1px solid var(--line);scroll-margin-top:90px}
 .bench .hand-face{width:72px;height:72px}.bench .seat b{font:900 22px/1.1 var(--disp)}.bench .seat small,.bench .seat b{display:block}.bench .seat p{margin:6px 0}
 .bench dt{color:var(--mute);margin-top:8px}.bench dd{margin:2px 0 0}
-.bench .acts{align-content:start}.bench .acts form{min-width:0}.bench .asking{display:contents}.bench .asking select{flex:1 1 100%;width:100%}.bench button,.hand button,.hand summary,.bench select,.hand select,.hand input[type=number],.matter select{min-height:44px;box-sizing:border-box}
+.bench .acts{display:flex;flex-wrap:wrap;gap:8px;align-content:start}.bench .acts form{min-width:0;margin:0}.bench .acts .asking{display:flex;flex:1 1 100%;flex-wrap:nowrap;gap:8px}.bench .asking select{flex:1;width:auto;min-width:0}.bench .acts>small,.bench .acts>p{flex:1 1 100%;margin:0}.bench .seat{min-width:0}.bench .seat small{white-space:normal}.bench button,.hand button,.hand summary,.bench select,.hand select,.hand input[type=number],.matter select{min-height:44px;box-sizing:border-box}
 .matter select{width:100%}
 .so-far,.says{list-style:none;margin:0 0 14px;padding:0}.so-far li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line2)}.so-far time{color:var(--mute)}
 .says li,.saw{display:flex;align-items:center;gap:12px;padding:6px 0}.saw{max-width:none!important}.saw .ic{flex:none;color:var(--acc3)}
