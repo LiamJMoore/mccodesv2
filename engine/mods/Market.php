@@ -36,6 +36,9 @@ function market_list(int $userid, int $inv_id, int $qty, int $price, string $cur
     if ($qty < 1 || $price < 1 || $price > MCC_PRICE_MOST) {
         return play_outcome('info', 'Name your price', 'Say how many, and a price each of 1 or more.');
     }
+    if (($why = kit_starred($userid, (int)$item['itmid'])) !== null) {
+        return play_outcome('info', 'You are keeping that', $why);
+    }
     if ($qty > MCC_ITEM_MOST || !$db->attempt(function () use ($db, $userid, $inv_id, $qty, $price, $currency, $item, $ir): bool {
         players_lock($userid);
         if (!item_take_row($userid, $inv_id, $qty)) {

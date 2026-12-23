@@ -15,26 +15,83 @@ if ($i === null)
 {
     page_stop('No such thing', 'Invalid item ID.', 'crate', 'inventory.php', 'Your bag');
 }
-$held = (int) $db->value('SELECT SUM(`inv_qty`) FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ?', [$userid, $id], 0);
+$held = $db->row('SELECT MIN(`inv_id`) AS `id`, COALESCE(SUM(`inv_qty`), 0) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? AND `inv_qty` > 0', [$userid, $id]);
+$here = (int) $ir['location'];
+$about = kit_about($id, $here);
+$sale = $about['sale'];
+$name = e($i['itmname']);
 $worn = in_array($id, [(int) $ir['equip_primary'], (int) $ir['equip_secondary'], (int) $ir['equip_armor']], true);
-$shops = $i['itmbuyable'] ? $db->all('SELECT s.`shopID`, s.`shopNAME`, s.`shopLOCATION`, c.`cityname` FROM `shopitems` AS si INNER JOIN `shops` AS s ON s.`shopID` = si.`sitemSHOP`
-    LEFT JOIN `cities` AS c ON c.`cityid` = s.`shopLOCATION` WHERE si.`sitemITEMID` = ? ORDER BY s.`shopLOCATION` = ? DESC, s.`shopNAME` LIMIT 12', [$id, $ir['location']]) : [];
-$offers = $db->all('SELECT `imPRICE`, `imCURRENCY`, `imQTY` FROM `itemmarket` WHERE `imITEM` = ? ORDER BY `imCURRENCY`, `imPRICE` LIMIT 1', [$id]);
-$where = [];
-foreach ($shops as $s)
+$sold = $i['itmbuyable'] && $i['itmbuyprice'] >= 0 ? $about['shops'] : [];
+$cities = [];
+foreach ($sold as $s)
 {
-    $where[] = (int) $s['shopLOCATION'] === (int) $ir['location'] ? "<a href='shops.php?shop={$s['shopID']}'>" . e($s['shopNAME']) . '</a>, here' : e($s['shopNAME']) . ' in ' . e($s['cityname'] ?? 'a city off the map');
+    $cities[(int) $s['shopLOCATION']][] = $s;
 }
-echo "<div class='thing'>" . item_icon($i, 128) . "<div><h3>" . e($i['itmname']) . "</h3>
-<p class='lede'>" . e($i['itmdesc']) . "</p>" . secret_here('item', (string) $i['itmname']) . "
-<dl class='facts'>
-<div><dt>Kind</dt><dd>" . e($i['itmtypename'] ?? 'Other') . "</dd></div>
-<div><dt>Shop price</dt><dd>" . ($i['itmbuyable'] && $i['itmbuyprice'] > 0 ? money_formatter($i['itmbuyprice']) : 'N/A') . "</dd></div>
-<div><dt>Sells for</dt><dd>" . ($i['itmsellprice'] > 0 ? money_formatter($i['itmsellprice']) : 'N/A') . "</dd></div>
-<div><dt>You have</dt><dd>" . number_format($held) . "</dd></div>
-</dl>
-<p>" . (item_does($i) ?: 'It does nothing by itself') . '.' . ($worn ? ' You are wearing one.' : '') . "</p>
-<p>" . ($where ? 'Sold at ' . implode('; ', $where) . '.' : 'No shop sells it.') . "</p>
-<p>" . ($offers ? 'On the market from ' . market_price((int) $offers[0]['imPRICE'], $offers[0]['imCURRENCY']) . ". <a href='itemmarket.php?q=" . urlencode($i['itmname']) . "'>See the offers</a>" : 'Nobody is selling one on the market.') . "</p>
-</div></div>";
+
+$does = $i['weapon'] > 0 ? '<b>' . number_format((float) $i['weapon']) . '</b> power' : ($i['armor'] > 0 ? '<b>' . number_format((float) $i['armor']) . '</b> defence' : '');
+$uses = item_does(['weapon' => 0, 'armor' => 0] + $i);
+echo "<section class='thing'><div class='stand'>" . item_icon($i, 200) . "</div><div class='thing-is'><h3>{$name}</h3><p class='kind'>" . e($i['itmtypename'] ?? 'Other') . "</p>
+<p class='lede'>" . e($i['itmdesc']) . '</p>' . secret_here('item', (string) $i['itmname']) . "<p class='does'>" . ($does !== '' ? "<span>{$does}</span>" : '') . ($uses !== '' ? "<span><b>{$uses}</b> when you use one</span>" : '') . ($does . $uses === '' ? 'It does nothing by itself.' : '') . '</p>
+<p class="have">' . ((int) $held['n'] > 0 ? "<a class='btn' href='inventory.php?ID={$held['id']}#sheet'>" . ($held['n'] > 1 ? 'Your ' . number_format((float) $held['n']) . ' of them' : 'Yours') . '</a>' : '<span>You have none in your bag.</span>') . ($worn ? ' <span>You are wearing one.</span>' : '') . '</p></div></section>';
+
+if (($i['weapon'] > 0 || $i['armor'] > 0) && !$worn)
+{
+    $me = kit_me($userid);
+    echo "<section class='tryit'><h4>" . ((int) $held['n'] > 0 ? 'If you put it on' : 'If it were yours') . "</h4><ul>";
+    foreach (MCC_SLOTS as $slot => [$words, $side])
+    {
+        if ($i[$side] > 0)
+        {
+            echo "<li><span>{$words}" . ($me['gear'][$slot] ? '<small>instead of ' . e($me['gear'][$slot]['itmname']) . '</small>' : '<small>where you have nothing</small>') . '</span>' . kit_change_html(kit_change($me, $slot, $i)) . '</li>';
+        }
+    }
+    echo '</ul><p>A plain hit between you and somebody exactly like you.</p></section>';
+}
+
+// what it is worth
+$sell = market_sell_price($i, $here);
+$best = [$sell, $here];
+foreach ($i['itmsellprice'] > 0 ? array_keys($about['cities']) : [] as $c)
+{
+    $best = ($p = market_sell_price($i, (int) $c)) > $best[0] ? [$p, (int) $c] : $best;
+}
+$market = "itemmarket.php?q=" . urlencode($i['itmname']);
+$offers = array_filter([$sale['money'] !== null ? market_price((int) $sale['money'], 'money') : '', $sale['gold'] !== null ? market_price((int) $sale['gold'], 'crystals') : '']);
+echo "<div class='halves'><section><h4>What it is worth</h4><dl class='prices'>
+<div><dt>A shop pays you</dt><dd>" . ($i['itmsellprice'] > 0 ? '<b>' . money_formatter($sell) . '</b> here' . ($best[1] !== $here ? '<small>' . money_formatter($best[0]) . ' in ' . e($about['cities'][$best[1]]) . ', the most today</small>' : '<small>nowhere pays more today</small>') : 'Nothing. No shop wants it.') . "</dd></div>
+<div><dt>A shop asks</dt><dd>" . ($sold ? (isset($cities[$here]) ? '<b>' . money_formatter(market_buy_price($i, $here, $userid)) . '</b> here' : '<b>' . money_formatter($i['itmbuyprice']) . '</b><small>the usual price, in other cities</small>') : 'No shop has it.') . "</dd></div>
+<div><dt>Other players ask</dt><dd>" . ($offers ? 'from <b>' . implode('</b> or <b>', $offers) . "</b><small><a href='{$market}'>" . number_format((float) $sale['listed']) . ' on the market</a></small>' : "Nobody is selling one.<small><a href='itemmarket.php'>The item market</a></small>") . "</dd></div>
+<div><dt>In the city</dt><dd><b>" . number_format((float) $sale['held'] + (float) $sale['listed']) . '</b><small>in bags and on the market, not counting what people have on</small></dd></div>
+</dl></section>';
+
+// where it comes from
+$from = '';
+foreach ($cities as $c => $list)
+{
+    $from .= '<li><span>' . ui_icon('cart', 20) . '</span><div>' . ($c === $here ? implode(', ', array_map(fn (array $s): string => "<a href='shops.php?shop={$s['shopID']}'>" . e($s['shopNAME']) . '</a>', $list)) . '<small>a shop here in ' : implode(', ', array_map(fn (array $s): string => '<b>' . e($s['shopNAME']) . '</b>', $list)) . '<small>a shop in ')
+        . e($list[0]['cityname'] ?? 'a city off the map') . ((int) ($list[0]['cityminlevel'] ?? 0) > (int) $ir['level'] ? ", from level {$list[0]['cityminlevel']}" : '') . '</small></div></li>';
+}
+foreach ($about['made'] as $parts)
+{
+    $from .= '<li><span>' . ui_icon('hammer', 20) . "</span><div><a href='craft.php'>" . e($parts[0]['name']) . '</a><small>made in the workshop' . ((int) $parts[0]['min_level'] > (int) $ir['level'] ? ", from level {$parts[0]['min_level']}" : '') . "</small><ul class='bits'>";
+    foreach ($parts as $p)
+    {
+        $from .= $p['itmname'] === null ? '' : "<li><a href='iteminfo.php?ID={$p['part']}'>" . item_icon($p, 34) . e($p['itmname']) . '</a> &times;' . (int) $p['qty'] . '</li>';
+    }
+    $from .= '</ul></div></li>';
+}
+foreach ($about['crimes'] as $c)
+{
+    $from .= '<li><span>' . ui_icon('mask', 20) . "</span><div><a href='criminal.php'>" . e($c['crimeNAME']) . "</a><small>a crime that takes {$c['crimeBRAVE']} brave</small></div></li>";
+}
+echo "<section><h4>Where it comes from</h4>" . ($from !== '' ? "<ul class='from'>{$from}</ul>" : '<p>No shop sells it, nobody makes it and no crime pays in it. It is found, won, or bought from somebody who did either.</p>') . '</section></div>';
+if ($about['makes'])
+{
+    echo "<section class='goes'><h4>What it goes into</h4><ul>";
+    foreach (array_slice($about['makes'], 0, 12) as $r)
+    {
+        echo "<li><a href='iteminfo.php?ID={$r['result_item']}'>" . ($r['itmname'] === null ? '' : item_icon($r, 56)) . '<b>' . e($r['itmname'] ?? $r['name']) . "</b><small>takes {$r['qty']}" . ((int) $r['min_level'] > (int) $ir['level'] ? ", from level {$r['min_level']}" : '') . '</small></a></li>';
+    }
+    echo '</ul></section>';
+}
 $h->endpage();
