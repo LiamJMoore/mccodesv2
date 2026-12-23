@@ -100,7 +100,7 @@ function lab_floor_view(array $L, array $models, array $lets, array $x): string
         $o .= "<section><h5>{$p['name']}</h5><small>{$p['what']}. " . lab_money($place['wage']) . ' a day.</small>';
         if ($L[$post] > 0) {
             [$name, $line] = $who[($L[$post] - 1) % 3];
-            $o .= '<p><b>' . e($name) . '</b> ' . e($line) . '</p>' . $form("<button class='ghost'>Let them go</button>", ['do' => 'staff', 'post' => $post, 'who' => 0]);
+            $o .= '<p><b>' . e($name) . '</b> ' . e($line) . '</p>' . $form("<button class='ghost'>Let them go, paid for today</button>", ['do' => 'staff', 'post' => $post, 'who' => 0]);
         } else {
             $o .= $form(implode('', array_map(fn (int $i, array $w): string => "<button class='pickone' name='who' value='" . ($i + 1) . "'><b>" . e($w[0]) . '</b><small>' . e($w[1]) . '</small></button>', array_keys($who), $who)), ['do' => 'staff', 'post' => $post]);
         }
