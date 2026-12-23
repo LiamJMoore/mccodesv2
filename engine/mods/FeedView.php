@@ -311,7 +311,7 @@ function feed_meet(int $userid): string
     uksort($left, fn (string $a, string $b): int => feed_dice($a . date('Ymd') . $userid, 99999) <=> feed_dice($b . date('Ymd') . $userid, 99999));
     $out = '';
     foreach (array_slice($left, 0, 3) as $id => $v) {
-        $out .= "<li><img class='ew-face' src='feed.php?face={$id}' width='40' height='40' alt='' loading='lazy' /><div><a class='ew-name' href='feed.php?voice={$id}'>" . e($v['name']) . '</a><small>' . e($v['is']) . '</small></div>'
+        $out .= "<li><img class='ew-face' src='feed.php?face={$id}' width='40' height='40' alt='' loading='lazy' /><div><a class='ew-name' href='feed.php?voice={$id}'>" . e($v['name']) . '</a><small>' . e($v['is']) . '</small><small>Computer-run</small></div>'
             . talk_form('feed.php', "<button class='ghost' name='do' value='listen' aria-label='Listen to " . e($v['name']) . "'>Listen</button>", ['voice' => $id]) . '</li>';
     }
     return $out === '' ? '' : "<section class='ew-meet'><h4>Worth an ear</h4><ul>{$out}</ul></section>";
@@ -340,7 +340,7 @@ function feed_door(int $userid): string
     $new = feed_unread($userid);
     $p = $db->row("SELECT `voice`, `text` FROM `v4_feed_posts` WHERE `parent` = 0 AND `userid` = 0 AND `gone` = 0 AND `at` <= ? AND `kind` IN ('idle', 'row') ORDER BY `at` DESC, `id` DESC LIMIT 1", [time()]);
     $v = $p === null ? null : (feed_cast()[$p['voice']] ?? null);
-    $line = $v === null ? 'What the city says when it thinks nobody is listening.' : e($v['name']) . ': ' . text_show(text_cut((string)$p['text'], 90));
+    $line = $v === null ? 'What the city says when it thinks nobody is listening.' : e($v['name']) . ' (computer-run): ' . text_show(text_cut((string)$p['text'], 90));
     return "<p style='margin:0 0 16px'><a class='btn ghost' style='display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;white-space:normal;font-weight:500' href='feed.php" . ($new > 0 ? '?see=you' : '') . "'>" . ui_icon('sound', 22) . '<span><b>' . MCC_FEED_NAME . '</b>. ' . ($new > 0 ? ($new === 1 ? 'Somebody has answered you.' : "{$new} answers for you.") : $line) . '</span></a></p>';
 }
 
