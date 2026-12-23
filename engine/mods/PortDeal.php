@@ -616,6 +616,7 @@ function port_send_car(int $userid, int $call, int $id): array|string
         }
         $pays = port_car_price($car, (int)$c['next_city']);
         $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ?', [$id, $userid]);
+        showroom_gone($id);
         $db->insert('v4_port_sent', ['userid' => $userid, 'call_id' => $call, 'kind' => 'car', 'what' => $car['model'], 'qty' => 1, 'worth' => $pays, 'at' => time()]);
         return ['car' => $car, 'worth' => $pays, 'to' => (int)$c['next_city'], 'lands' => (int)$c['lands']];
     }));
