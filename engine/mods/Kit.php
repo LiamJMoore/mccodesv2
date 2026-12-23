@@ -228,7 +228,7 @@ function kit_choice(array $me, string $slot, array $stacks, bool $all, string $t
     $out = '';
     foreach ($all ? $row : array_slice($row, 0, MCC_KIT_OFFER) as [$i, $p, $c]) {
         $out .= '<li>' . kit_icon($i) . "<span class='what'><b><a href='" . ($p ? "arms.php?piece={$p['id']}'>" . arms_title($p) : "iteminfo.php?ID={$i['itmid']}'>" . e($i['itmname'])) . '</a></b><small>' . ($side === 'armor' ? 'Defence ' : 'Power ') . number_format((float)$i[$side]) . ($p ? ', with papers' : '') . '</small></span>'
-            . kit_change_html($c) . "<button name='" . ($p ? 'piece' : 'wear') . "' value='" . ($p ? $p['id'] : $i['inv_id']) . "' aria-label='Put on " . e($i['itmname']) . "'>" . ($side === 'armor' ? 'Wear' : 'Carry') . '</button></li>';
+            . kit_change_html($c) . "<button name='" . ($p ? 'piece' : 'wear') . "' value='" . ($p ? $p['id'] : $i['inv_id']) . "' aria-label='Put on " . e($i['itmname']) . "'>" . ($side === 'armor' ? 'Wear' : 'Equip') . '</button></li>';
     }
     $on = $me['gear'][$slot];
     $none = $on ? 'Nothing else in your bag goes here.' : 'Nothing in your bag goes here.';
@@ -285,7 +285,7 @@ function kit_tile(array $i, int $city, int $open = 0): string
     $qty = (int)$i['inv_qty'];
     $name = e($i['itmname']);
     $each = market_sell_price($i, $city);
-    $do = item_effects($i) ? "<button name='use' value='{$id}'>Use</button>" : ($i['weapon'] > 0 ? "<button name='wear' value='{$id}'>Carry</button>" : ($i['armor'] > 0 ? "<button name='wear' value='{$id}'>Wear</button>" : ''));
+    $do = item_effects($i) ? "<button name='use' value='{$id}'>Use</button>" : ($i['weapon'] > 0 ? "<button name='wear' value='{$id}'>Equip</button>" : ($i['armor'] > 0 ? "<button name='wear' value='{$id}'>Wear</button>" : ''));
     $does = $i['weapon'] > 0 ? 'Power ' . number_format((float)$i['weapon']) : ($i['armor'] > 0 ? 'Defence ' . number_format((float)$i['armor']) : item_does($i));
     return "<li data-k='{$i['itmtype']}' data-w='" . $each * $qty . "' data-n='{$qty}' data-i='{$id}'" . ($i['star'] ? ' data-s' : '') . ($id === $open ? " class='open'" : '') . "><a href='inventory.php?ID={$id}#sheet'>" . kit_icon($i) . "<b>{$name}</b></a>" . ($qty > 1 ? '<i>' . number_format($qty) . '</i>' : '')
         . '<small>' . ($does !== '' ? $does : ($each > 0 ? money_formatter($each) : 'No price')) . '</small>' . ($i['star'] ? "<s>" . ui_icon('star', 15) . "<span class='sr'>Starred</span></s>" : "<label><input type='checkbox' name='pick[]' value='{$id}' aria-label='{$name}' /></label>") . $do . '</li>';
