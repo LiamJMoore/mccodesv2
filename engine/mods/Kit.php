@@ -202,9 +202,9 @@ function kit_stage(int $userid, array $me, string $open, string $token): string
         $bare = kit_hit($me['now'], kit_fighter($me, 'equip_armor'), $hand, $me['pace'])[0];
         $sum .= '<div><b>' . max(0, (int)round(100 - 100 * $hit / max(1, $bare))) . '<small>%</small></b><span>your armour keeps off</span></div>';
     }
-    $lent = implode(' and ', array_map(fn (array $i): string => '<b>' . e($i['itmname']) . '</b>', $me['lent']));
+    $lent = implode(' and ', array_map(fn (array $i): string => $i['armor'] > 0 ? 'armour' : 'a weapon', $me['lent']));
     return "<section class='kit' style='background-image:url(\"kitart.php?k=room&amp;v=" . MCC_KIT_ART . "\")'><div class='kit-you'>" . kit_portrait($userid, (string)$ir['username'], $me['gear'], $me['pieces']) . "</div><ul class='hooks'>{$hooks}</ul><div class='kit-sum'>{$sum}<p>Against somebody exactly like you, on a dry street, before any bonuses."
-        . ($lent !== '' ? " Your gang has lent you {$lent}, and in a fight that comes first." : '') . '</p></div></section>';
+        . ($lent !== '' ? " <a href='yourgang.php?action=armoury'>Your gang</a> has lent you {$lent}, and in a fight that comes first." : '') . '</p></div></section>';
 }
 
 /** What could go in a slot, best first, each with what it would change and one button. */
