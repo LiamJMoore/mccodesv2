@@ -432,6 +432,7 @@ function career_marked(array &$me, array &$s): array
         $l['quality'] += $grew;
     }
     $l['shifts']++;
+    nature_hint($id, 'work', (int)$l['shifts']);
     [$from, $liked, $days, $one] = MCC_CAREER_POACH;
     if ($s['offer'] === -1 && (int)$l['shifts'] >= $from && $now >= $liked && (int)$l['poach'] <= career_day() - $days && random_int(1, $one) === 1 && ($rank = career_poacher($me)) > 0) {
         $s['poach'] = $rank;

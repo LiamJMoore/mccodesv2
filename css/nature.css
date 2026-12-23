@@ -1,0 +1,18 @@
+@charset "ISO-8859-1";
+/* The shadows people cast (engine/mods/NatureArt.php), and the card on a profile. nature.php has its own on top of this. */
+.na-an{fill:currentColor;flex:none;overflow:visible}.na-an .e{fill:var(--lit,#C9A763)}.na-an .s{opacity:.8}
+.na-an .l{fill:none;stroke:var(--lit,#C9A763);stroke-width:2.500;stroke-linecap:round;stroke-linejoin:round}.na-an .k{fill:none;stroke:currentColor;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.na-an .h{fill:none;stroke:currentColor;stroke-width:1.500}
+/* the wall, the lamp and what stands between them */
+.na-wall{--lit:#CDA55A;position:relative;overflow:hidden;background:#33271C;color:#21170F;isolation:isolate}
+.na-lamp{position:absolute;z-index:-1;inset:auto;border-radius:50%;background:var(--lit)}
+/* the card on a profile */
+.na-card{display:grid;grid-template-columns:250px minmax(0,1fr);margin:22px 0;border-radius:var(--r);background:#1F1913;overflow:hidden}
+.na-card .na-wall{min-height:220px;background:none}.na-card .na-wall{overflow:visible}.na-card .na-lamp{width:300px;height:300px;left:-46px;top:calc(50% - 150px)}.na-card .na-an{position:absolute;left:18px;top:calc(50% - 84px);width:210px;height:168px}
+.na-is{position:relative;padding:20px 24px 20px 34px;align-self:center}.page .na-is p{margin:0 0 8px;max-width:62ch}.page .na-is .na-over{margin:0;color:#D9B878}.page .na-is h4{margin:0 0 10px;font-size:clamp(32px,4.4vw,46px);line-height:1}
+.page .na-alias b{font:900 21px/1 var(--disp);color:var(--ink)}.page .na-is .na-catch{font-size:19px;line-height:1.35;color:var(--ink)}.na-walk{color:#CFC2AC}
+.na-has{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0;padding:0;list-style:none}.na-has li{display:flex;align-items:center;gap:7px;font-size:14.5px;color:#E6DAC3}.na-has .ic{color:#D9B878}
+.page .na-motto{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:8px 0 10px;padding:7px 26px 8px 16px;background:#7A2F27;color:#F7E9D2;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%)}.na-motto b{font:900 20px/1.15 var(--disp)}.na-motto span{font-size:14px;color:#F0D2B8}
+.page .na-more{margin:6px 0 0}.na-more a{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px}
+.page .na-hint{display:flex;align-items:center;gap:12px;max-width:none;margin:18px 0;padding:10px 14px;border-radius:var(--r2);background:#1F1913}.na-hint .na-an{color:#CDA55A}
+.mo-nature>a{display:grid;place-items:center;flex:none;width:44px;min-height:44px;color:#CDA55A!important}.mo-nature .na-an{--lit:#1D1D21;color:#CDA55A}
+@media (max-width:640px){.na-card{grid-template-columns:1fr}.na-card .na-wall{min-height:176px;overflow:hidden}.na-card .na-lamp{left:calc(50% - 140px);top:-40px}.na-card .na-an{left:calc(50% - 92px);top:14px;width:184px;height:147px}.na-is{padding:16px 18px}}
