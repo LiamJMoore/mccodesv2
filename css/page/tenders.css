@@ -27,6 +27,6 @@
   .board-list li>div:nth-of-type(1){text-align:right}.board-list strong{font-size:18px}.board-list div small{max-width:92px}.board-list li>div:last-child small{max-width:none}
   .by-tender ul{grid-template-columns:repeat(2,minmax(0,1fr))}.going li{grid-template-columns:minmax(0,1fr) 70px 48px;gap:10px}
   .knows li{grid-template-columns:minmax(0,1fr);gap:2px}.offers li{grid-template-columns:minmax(0,1fr) auto}.offers li>div:nth-child(2){grid-row:2;grid-column:1/-1}.offers .mark{grid-row:1;grid-column:2}
-  .co-scene .board{width:200%;margin-left:-50%}.co-scene:has(.board){overflow:hidden}
+  .co-scene .board{width:200%;margin-left:-20%}.co-scene:has(.board){overflow:hidden}
 }
 .tn-gap,.diary{margin-bottom:28px}
