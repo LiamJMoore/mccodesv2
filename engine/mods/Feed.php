@@ -24,8 +24,15 @@ const MCC_FEED_NEWS_DAY = 9;                    // threads about the news in a d
 const MCC_FEED_ROW_DAYS = 3;
 const MCC_FEED_RING = 600;                      // seconds between two rings about answers
 const MCC_FEED_KEEP = 120;                      // days a post is kept
+const MCC_FEED_TIDY = 200;                      // threads older than that which one turn takes away: some 14,000 in a day
 /** Ears are pride and nothing else: [from how many, what it is called]. */
 const MCC_FEED_RANKS = [[1, 'Muttering'], [5, 'Overheard'], [15, 'Talk of the street'], [40, 'Talk of the town'], [100, 'Heard through walls']];
+
+/** Where a line of the Wire has another player's name in it: [what it looks like, whether it can only be a player]. The name is kept as a number too. */
+const MCC_FEED_OTHERS = [
+    ['~^(?:mugged|beat) (?<n>.+?) (?:at the Battle Tent )?for \$[\d,]+$~', true], ['~ at dice from (?<n>.+)$~', true], ["~ from (?<n>.+) at Grist's table$~", true], ['~^kept .+\. (?<n>.+) laid down the wrong hand$~', true],
+    ['~, past (?<n>.+)$~', false], ['~ hold on to .+ against (?<n>.+)$~', false], ['~ knocked out (?<n>.+) in the ~', false],
+];
 
 /* ---- the words ---- */
 
@@ -185,9 +192,12 @@ function feed_news(int $from, int $now, array &$s): array
     global $db;
     $out = [];
     $hush = courier_hush();
-    $said = function (string $text) use ($hush): bool {
-        foreach ($hush as $name) {
-            if ($name !== '' && str_contains($text, $name)) {
+    // whole words only, and somebody who is called "the" or "with" does not silence every line there is
+    $plain = implode(' ', array_column(MCC_COURIER_KNOWS, 0)) . ' ' . require dirname(__DIR__) . '/feed/events.php';
+    $hidden = array_filter($hush, fn (string $n): bool => $n !== '' && !(preg_match('/^[a-z]+$/', $n) && preg_match("/(?<![A-Za-z0-9_]){$n}(?![A-Za-z0-9_])/", $plain)));
+    $said = function (string $text) use ($hidden): bool {
+        foreach ($hidden as $name) {
+            if (str_contains($text, $name) && preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', $text)) {
                 return true;
             }
         }
@@ -220,14 +230,38 @@ function feed_news(int $from, int $now, array &$s): array
     }
 
     // the Wire
-    foreach ($db->all("SELECT `w`.`id`, `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
-                       WHERE `w`.`id` > ? AND `w`.`at` > ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT 600", [(int)($s['wire'] ?? 0), $from]) as $w) {
+    $lines = $db->all("SELECT `w`.`id`, `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
+                       WHERE `w`.`id` > ? AND `w`.`at` > ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT 600", [(int)($s['wire'] ?? 0), $from]);
+    $names = $known = [];
+    foreach ($lines as $i => $w) {
+        foreach (MCC_FEED_OTHERS as [$like, $sure]) {
+            if ((int)$w['userid'] > 0 && preg_match($like, (string)$w['text'], $m, PREG_OFFSET_CAPTURE)) {
+                $names[$i] = [...$m['n'], $sure];
+                break;
+            }
+        }
+    }
+    foreach (array_chunk(array_values(array_unique(array_column($names, 0))), 200) as $of) {
+        foreach ($db->all("SELECT `u`.`userid`, `u`.`username`, (1 = 1{$off}) AS `open` FROM `users` AS `u` WHERE `u`.`username` IN (" . implode(',', array_fill(0, count($of), '?')) . ')', $of) as $u) {
+            $known[strtolower((string)$u['username'])] = [(int)$u['userid'], (int)$u['open'] === 1 && !isset($hush[(int)$u['userid']])];
+        }
+    }
+    foreach ($lines as $i => $w) {
         $s['wire'] = max((int)($s['wire'] ?? 0), (int)$w['id']);
         $id = (int)$w['userid'];
         $text = (string)$w['text'];
         if (isset($hush[$id]) || isset($own[$text]) || $said($text)
-            || preg_match('/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|skipped bail)/', $text)) {
+            || preg_match('/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|(?:has )?skipped bail|has been charged on)/', $text)) {
             continue;                                       // a court is not laughed about
+        }
+        $them = null;
+        if (isset($names[$i])) {
+            [$name, $where, $sure] = $names[$i];
+            $them = $known[strtolower($name)] ?? null;
+            if ($them === null ? $sure : !$them[1]) {
+                continue;                                   // gone, or not to be named
+            }
+            $text = $them === null ? $text : substr_replace($text, "\x01", $where, strlen($name));
         }
         $resident = resident_named($w['username']) ? 14 : 0;
         if ($w['kind'] === 'arrival') {
@@ -248,11 +282,12 @@ function feed_news(int $from, int $now, array &$s): array
         if (in_array($kind, ['any', 'rail'], true)) {
             $f['line'] = rtrim($f['line'] ?? courier_plain($text), '.');
         }
+        $f = str_replace("\x01", $them === null ? '' : $p($them[0]), $f);
         $add($kind, ($t['w'] ?? 30) - $resident, $f, (int)$w['at'], $id);
     }
 
     foreach ($db->all("SELECT `s`.`userid`, `s`.`spouse`, `s`.`since` FROM `v3_spouses` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` INNER JOIN `users` AS `v` ON `v`.`userid` = `s`.`spouse`
-                       WHERE `s`.`since` > ? AND `s`.`since` <= ? AND `s`.`userid` < `s`.`spouse` LIMIT 20", [$from, $now]) as $r) {
+                       WHERE `s`.`since` > ? AND `s`.`since` <= ? AND `s`.`userid` < `s`.`spouse`{$off}" . staff_off_boards('v') . ' LIMIT 20', [$from, $now]) as $r) {
         if (!isset($hush[(int)$r['userid']]) && !isset($hush[(int)$r['spouse']])) {
             $add('wed', 72, ['who' => $p((int)$r['userid']), 'them' => $p((int)$r['spouse'])], (int)$r['since'], (int)$r['userid']);
         }
@@ -391,7 +426,8 @@ function feed_say(array $t, int $at, string $kind, int $about = 0, bool $use = t
     for ($i = feed_dice("{$seed}h", 7); $i > 0; $i--) {
         $heard[] = $others[feed_dice("{$seed}h{$i}", count($others))];
     }
-    $tag = preg_match('/#([A-Za-z0-9]{2,24})/', $t['text'], $m) ? strtolower($m[1]) : '';
+    // a subject comes from words of ours only: in a piece of news a # is part of what some player called their gang
+    $tag = in_array($kind, ['idle', 'row'], true) && preg_match('/#([A-Za-z0-9]{2,24})/', $t['text'], $m) ? strtolower($m[1]) : '';
     $row = ['parent' => 0, 'voice' => $t['voice'], 'at' => $at, 'kind' => $kind, 'tag' => $tag, 'text' => $loud($t['voice'], $t['text']), 'piece' => $t['id'], 'about' => $about, 'cast' => implode(',', array_unique($heard))];
     $id = $db->insert('v4_feed_posts', $row);
     foreach ($t['then'] as $i => $r) {
@@ -516,11 +552,14 @@ function feed_turn(int $now): int
         $s['about'] = array_filter($s['about'] ?? [], fn (int $was): bool => $was > $now - 86400);
         $s['coins'] = array_filter($s['coins'] ?? [], fn (int $was): bool => $was > $now - 86400);
         $db->exec('UPDATE `v4_feed_state` SET `state` = ? WHERE `id` = 1', [(string)json_encode($s, JSON_INVALID_UTF8_SUBSTITUTE)]);
-        if (feed_dice("tidy{$now}", 40) === 0) {
-            $old = $now - MCC_FEED_KEEP * 86400;
-            $db->exec('DELETE FROM `v4_feed_posts` WHERE `parent` = 0 AND `at` < ? LIMIT 500', [$old]);
-            $db->exec('DELETE FROM `v4_feed_posts` WHERE `parent` > 0 AND `at` < ? LIMIT 2000', [$old]);
-            $db->exec('DELETE FROM `v4_feed_likes` WHERE `at` < ? LIMIT 2000', [$old]);
+        // the oldest threads go whole, a few at every turn. Found by their key: a DELETE by `at` alone read and locked every answer and every ear in the game
+        $old = array_column($db->all('SELECT `id` FROM `v4_feed_posts` WHERE `parent` = 0 AND `at` < ? ORDER BY `at` LIMIT ' . MCC_FEED_TIDY, [$now - MCC_FEED_KEEP * 86400]), 'id');
+        if ($old) {
+            $in = implode(',', array_map('intval', $old));
+            $db->exec("DELETE `l` FROM `v4_feed_likes` AS `l` INNER JOIN `v4_feed_posts` AS `a` ON `a`.`id` = `l`.`post` WHERE `a`.`parent` IN ({$in})");
+            $db->exec("DELETE FROM `v4_feed_likes` WHERE `post` IN ({$in})");
+            $db->exec("DELETE FROM `v4_feed_posts` WHERE `parent` IN ({$in})");
+            $db->exec("DELETE FROM `v4_feed_posts` WHERE `id` IN ({$in})");
         }
     });
     return $made;
@@ -785,7 +824,7 @@ function feed_listen(int $userid, int|string $who, int $how): ?string
             return false;
         }
         [$target, $voice] = $player ? [$who, ''] : [0, $who];
-        if ($db->exec('INSERT IGNORE INTO `v4_feed_ears` (`userid`, `target`, `voice`, `how`, `at`) VALUES (?, ?, ?, ?, ?)', [$userid, $target, $voice, $how, time()]) === 1) {
+        if ($how !== 0 && $db->exec('INSERT IGNORE INTO `v4_feed_ears` (`userid`, `target`, `voice`, `how`, `at`) VALUES (?, ?, ?, ?, ?)', [$userid, $target, $voice, $how, time()]) === 1) {
             $ring = $player && $how === 1;                  // told the first time only, however often it is taken back
         } else {
             $db->exec('UPDATE `v4_feed_ears` SET `how` = ? WHERE `userid` = ? AND `target` = ? AND `voice` = ?', [$how, $userid, $target, $voice]);
@@ -854,6 +893,8 @@ function feed_forget(int $userid): void
     global $db;
     $db->run('UPDATE `v4_feed_posts` AS `p` INNER JOIN `v4_feed_likes` AS `l` ON `l`.`post` = `p`.`id` SET `p`.`heard` = `p`.`heard` - 1 WHERE `l`.`userid` = ? AND `p`.`heard` > 0', [$userid]);
     $db->run('DELETE FROM `v4_feed_likes` WHERE `userid` = ?', [$userid]);
+    $db->run('DELETE `l` FROM `v4_feed_likes` AS `l` INNER JOIN `v4_feed_posts` AS `a` ON `a`.`id` = `l`.`post` INNER JOIN `v4_feed_posts` AS `p` ON `p`.`id` = `a`.`parent` WHERE `p`.`userid` = ?', [$userid]);
+    $db->run('DELETE `l` FROM `v4_feed_likes` AS `l` INNER JOIN `v4_feed_posts` AS `p` ON `p`.`id` = `l`.`post` WHERE `p`.`userid` = ?', [$userid]);
     $db->run('DELETE `a` FROM `v4_feed_posts` AS `a` INNER JOIN `v4_feed_posts` AS `p` ON `p`.`id` = `a`.`parent` WHERE `p`.`userid` = ?', [$userid]);
     $db->run('DELETE FROM `v4_feed_posts` WHERE `userid` = ?', [$userid]);
     $db->run('DELETE FROM `v4_feed_ears` WHERE `userid` = ? OR `target` = ?', [$userid, $userid]);

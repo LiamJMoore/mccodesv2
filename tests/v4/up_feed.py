@@ -155,6 +155,43 @@ def turns():
     check(all(int(b) > int(a) for a, b in at), "answers come after what they answer", at)
     sql("DELETE FROM v3_perks WHERE perk = 'unnamed'")
 
+    # another player's name in a line is a number too; nobody can silence the city by what they are called; courts are left alone
+    news = f"$s = []; return array_map(fn ($n) => $n['kind'] . ' ' . implode('|', $n['f']), array_values(array_filter(feed_news({NOON} - 3600, {NOON}, $s), fn ($n) => !in_array($n['kind'], ['power', 'folk'], true))));"
+    clean(NOON - 3600)
+    wire(2, "mugged player2 for $900,000", NOON - 60, "fight")
+    wire(2, "won $500 at dice from player2", NOON - 60, "money")
+    wire(2, "won Old Bess from player2 at Grist's table", NOON - 60, "event")
+    wire(2, "kept Old Bess. nobody at all laid down the wrong hand", NOON - 60, "event")
+    wire(2, "has skipped bail, and Bo has been sent to find them", NOON - 60)
+    wire(2, "has been charged on 3 counts, and is out on bail", NOON - 60)
+    wire(2, "pulled off the Tallow Street bank job and got away with $48,200", NOON - 60, "heist")
+    r = php(news)
+    check(len(r) == 4 and "player2" not in str(r) and str(r).count("[[p:3]]") == 3 and "\\x01" not in str(r), "whoever is named in a line is a number as well, so that they too can stop being named", r)
+    sql("UPDATE users SET username = 'the' WHERE userid = 4")
+    php("courier_unname(4, true); return 1;")
+    r = php(news)
+    check(len(r) == 4, "a player called 'the' who is not to be named does not silence the city", r)
+    php("courier_unname(3, true); return 1;")
+    r = php(news)
+    check(len(r) == 1 and "Tallow" in r[0], "and whoever a line is about is left out when they have asked", r)
+    php("courier_unname(3, false); courier_unname(4, false); return 1;")
+    sql("UPDATE users SET username = 'player3' WHERE userid = 4")
+    sql(f"INSERT INTO v3_spouses (userid, spouse, since) VALUES (1, 2, {NOON} - 9), (2, 1, {NOON} - 9)")
+    r = php("$GLOBALS['set']['staff_boards'] = '1'; " + news)
+    check(not any(x.startswith("wed") for x in r) and any(x.startswith("wed") for x in php("$GLOBALS['set']['staff_boards'] = '0'; " + news)), "staff who are off the boards are off this one, weddings and all", r)
+    sql("DELETE FROM v3_spouses")
+    # a gang's name cannot start a subject of the city's own
+    clean(NOON - 3600)
+    wire(2, "founded a gang: Vote #slur", NOON - 60, "gang")
+    php(f"return feed_turn({NOON} + 7200);")
+    check(num("SELECT COUNT(*) FROM v4_feed_posts WHERE kind = 'gang'") == 1 and num("SELECT COUNT(*) FROM v4_feed_posts WHERE tag = 'slur'") == 0, "what players call things is no subject of the city's own")
+    # what is old goes whole
+    clean(NOON - 3600)
+    old = NOON - 130 * 86400
+    sql(f"INSERT INTO v4_feed_posts (id, parent, userid, at, text) VALUES (9001, 0, 2, {old}, 'old'), (9002, 9001, 3, {NOON} - 86400, 'late answer'), (9003, 0, 2, {NOON} - 86400, 'new'), (9004, 9003, 3, {NOON} - 86400, 'new answer')")
+    sql(f"INSERT INTO v4_feed_likes (post, userid, at) VALUES (9001, 3, {NOON}), (9002, 2, {NOON}), (9003, 3, {NOON}), (9004, 2, {NOON})")
+    php(f"return feed_turn({NOON});")
+    check([r[0] for r in sql("SELECT id FROM v4_feed_posts WHERE userid > 0 ORDER BY id")] == ["9003", "9004"] and [r[0] for r in sql("SELECT post FROM v4_feed_likes ORDER BY post")] == ["9003", "9004"], "an old thread goes with its answers and who heard it, and a new one stays", sql("SELECT id FROM v4_feed_posts WHERE userid > 0"))
     # the biggest mugging of a day, and staff who are off the boards
     clean(NOON - 3600)
     log = "INSERT INTO attacklogs (attacker, attacked, result, time, stole, attacklog) VALUES "
@@ -282,6 +319,9 @@ def players(p1, p2, p3):
     check("alert(1)" in p2.get("/feed.php?see=ears")[2] and "alert(1)" not in p3.get("/feed.php?see=ears")[2], "and what they say is under My ears")
     bad = php("return [feed_listen(2, 2, 1), feed_listen(2, 999999, 1), feed_listen(2, 'nobody', 1), feed_listen(2, 3, -1), feed_listen(2, 'bea', 7), feed_side(2, 1, 'x'), feed_side(2, 999, 'a')];")
     check(all(bad), "yourself, nobody, a made up voice and a made up side are refused", bad)
+
+    php("feed_listen(4, 3, 0); feed_listen(4, 999999, 0); return 1;")
+    check(num("SELECT COUNT(*) FROM v4_feed_ears WHERE userid = 4") == 0, "to stop listening to somebody one never listened to leaves nothing behind")
 
     # answering, and a block
     r = php(f"return feed_post(3, 'I heard that', {first});")
