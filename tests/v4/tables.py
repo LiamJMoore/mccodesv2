@@ -125,6 +125,8 @@ def fresh():
               "backroom_days", "backroom_players", "backroom_duels", "marks"):
         sql(f"DELETE FROM v4_{t}")
     sql("UPDATE users SET money = 100000, level = 20, jail = 0, hospital = 0, exp = 0, lastip = '127.0.0.1', lastip_login = '127.0.0.1'")
+    for medal in ("pots_10", "pots_500", "tourneys_1", "tourneys_10"):       # a medal's money, for whoever happens to win, is not the table's
+        sql(f"INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, '{medal}', 1 FROM users")
 
 
 def rules():
