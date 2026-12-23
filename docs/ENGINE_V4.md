@@ -81,6 +81,8 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Treaties | `pacts.php` | `Pacts*.php` | The game holds the bond and knows who broke what. The book is never cleared |
 | The Night Mail | `train.php` | `Rail*.php` | The timetable is worked out from the clock. `tools/dev/rail_odds.php` plays it and fails if one player gains by taking both sides |
 | The Drafting Room | `vaults.php` | `Drafts*.php`, `js/page/vaults*.js` | The server replays every move. A job goes up only after its own designer has done it |
+| The craft of crime | `criminal.php` | `Caper*.php` | Eight trades, kits, near things, and jobs done in 2 to 4 decisions. The words are in `engine/capers/book.php`; `tools/dev/capers.php` checks the balance |
+| Pace | every page that gives EXP | `Pace.php` | What a day can teach. `tools/dev/pace.php` plays a year of it |
 | Night Work | `nightwork.php` | `Nightwork*.php` | Working names. Nothing that says who wears one leaves the server until they are unmasked |
 | Films | `films.php`, `replay.php` | `Replay*.php` | `replay.php` is public. Another part adds its own kind with `replay_offer()` |
 | Your rooms | `loft.php` | `Loft*.php`, `engine/loft/`, `js/loft/` | A room in WebGL 2, and a drawn one where there is none; the lists do everything the room does. Furniture is worth nothing in play |

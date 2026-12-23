@@ -14,6 +14,7 @@ declare(strict_types=1);
 const MCC_PROGRESS = [
     'crimes' => 'Successful crimes',
     'crime_money' => 'Money made from crimes',
+    'capers' => 'Crimes done properly',
     'gym' => 'Gym sessions',
     'shop_buy' => 'Items bought in shops',
     'fights_won' => 'Fights won',
