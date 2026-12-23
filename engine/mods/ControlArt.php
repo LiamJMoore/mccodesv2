@@ -263,7 +263,7 @@ function switch_drawing(array $s, array $j): string
         $o .= "<g class='dv" . ($on ? '' : ' op') . "'{$turn}>" . ($kind === 'cb'
             ? "<path class='pad' d='M" . ($x - 14) . ' ' . ($y - 18) . "h28v36h-28z'/><path class='bx' d='M" . ($x - 10) . ' ' . ($y - 14) . 'h20v28h-20z\'/>' . ($on ? "<path class='wi' d='M{$x} " . ($y - 14) . "v28'/>" : "<path class='wi' d='M" . ($x - 6) . " {$y}h12'/>")
             : "<path class='pad' d='M" . ($x - 14) . ' ' . ($y - 18) . "h28v36h-28z'/><circle cx='{$x}' cy='" . ($y - 14) . "' r='3.5'/><circle cx='{$x}' cy='" . ($y + 14) . "' r='3.5'/><path class='wi' d='M{$x} " . ($y + 14) . ($on ? "V" . ($y - 14) : 'l-15-22') . "'/>" . ($kind === 'sw' ? "<circle class='bk' cx='" . ($on ? $x : $x - 15) . "' cy='" . ($on ? $y - 3 : $y - 8) . "' r='3.5'/>" : '')) . '</g>';
-        $side = $x > 330 ? -1 : 1;
+        $side = $x > 345 ? -1 : 1;
         $t .= $lying ? "<text x='{$x}' y='" . ($y - 18) . "' text-anchor='middle'>{$num}</text>" : "<text x='" . ($x + $side * 19) . "' y='" . ($y + 5) . "' text-anchor='" . ($side > 0 ? 'start' : 'end') . "'>{$num}</text>";
         if (isset($s['lock'][$k])) {
             [$lx, $ly] = $lying ? [$x - 6, $y + 18] : [$x + ($side > 0 ? 20 : -32), $y + 12];

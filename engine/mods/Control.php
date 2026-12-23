@@ -21,7 +21,7 @@ declare(strict_types=1);
  * a fault in it.
  *
  * MONEY. tools/dev/control_sim.php. A shift done well pays about 1.6% of an ordinary day at the bottom of the ladder and 2.1% at the top, done badly 0.6%, and MCC_CONTROL_MOST
- * is the most there can be. Two a day cost a fifth of a bar of energy, which would have gone to the gym or the streets, and ten minutes.
+ * is the most there can be. Paid from level MCC_CONTROL_FROM: tools/dev/income.php has no room below it. Two a day cost a fifth of a bar of energy, which would have gone to the gym or the streets, and ten minutes.
  */
 const MCC_CONTROL_FROM = 12;               // the level from which it is paid work. Before that anybody may practise
 const MCC_CONTROL_DAY = 1;                 // shifts of each kind in a day
@@ -72,7 +72,11 @@ function control_line(array $lines, int $n, array $with = []): string
     foreach ($with as $k => $v) {
         $put['{' . $k . '}'] = is_int($v) || is_float($v) ? number_format($v) : (string)$v;
     }
-    return ucfirst(strtr($lines[$n % count($lines)], $put));
+    $line = $lines[$n % count($lines)];
+    if (isset($put['{about}'])) {                                       // where a name begins a sentence it has a capital
+        $line = (string)preg_replace_callback('/([.?!]"? "?)\{about\}/', fn (array $m): string => $m[1] . ucfirst($put['{about}']), $line);
+    }
+    return ucfirst(strtr($line, $put));
 }
 
 // ---- the player

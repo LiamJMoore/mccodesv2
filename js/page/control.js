@@ -33,7 +33,9 @@
         if (h) {
             h.focus({ preventScroll: true });
             var top = document.querySelector('.ct');
-            if (top.getBoundingClientRect().top < 0) { top.scrollIntoView({ block: 'start' }); }
+            if (top.getBoundingClientRect().top < 0 && !document.querySelector('.ct-devs')) {      // among the handles you stay where you are, and what happened comes along
+                top.scrollIntoView({ block: 'start' });
+            }
         }
         if (after && window.MCC && after.dataset.tone === 'lose') { MCC.play('hit'); }
     });

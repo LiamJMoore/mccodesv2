@@ -1,4 +1,5 @@
 /* The control room and the field: a wall of green steel, a sheet of paper, a street, and a drawing. */
+.page:has(.ct){overflow:visible}
 .page .ct{--st:#16241F;--st2:#1E302A;--ed:#34514A;--bone:#D9D2BD;--pap:#EAE3CF;--pin:#2A2118;display:grid;gap:18px;max-width:1080px;margin:0 auto;text-align:left}
 .ct>*{margin:0;min-width:0}.ct p{margin:0;max-width:70ch}.ct p+p{margin-top:8px}.ct svg{display:block;width:100%;height:auto}
 .ct-cap,.ct small{color:var(--mute);font-size:14px}.ct form{margin:0}
@@ -75,6 +76,7 @@
 .ct-plan ul,.ct-devs{list-style:none;margin:10px 0;padding:0}.ct-plan label{display:grid;grid-template-columns:26px 48px minmax(0,1fr);align-items:center;gap:8px;min-height:50px;margin:0;border-top:1px solid var(--line);cursor:pointer}.ct-plan input{width:22px;height:22px;accent-color:var(--acc)}.ct-plan label b,.ct-devs li>b{font:900 21px var(--disp)}.ct-plan small,.ct-devs small{display:block}.ct-plan button{width:100%}.ct-sw .ct-how{margin-top:16px}
 .ct-devs li{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 0;border-top:1px solid var(--line)}.ct-devs li>b{flex:0 0 42px}.ct-devs li>span{flex:1;line-height:1.25}.ct-devs li>div{display:flex;gap:6px}.page .ct-devs button{min-height:44px;min-width:72px;padding:6px 12px;font-size:15px}.ct-devs i{font-style:normal}.ct-devs .op{color:#FFB4AE}.ct-devs .cl{color:#8FDCB6}.ct-devs .wk>span{color:var(--acc3)}.ct-men{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:var(--r2);background:var(--acc-dim)}
 .page .ct-devs button,.page .ct-moves button.line{background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2)}.page .ct-devs button:hover,.page .ct-moves button.line:hover{box-shadow:inset 0 0 0 2px var(--acc)}
+.page .ct-sw:has(.ct-devs){display:block}.page .ct-sw:has(.ct-devs)>*+*{margin-top:18px}.page .ct-sw:has(.ct-devs) .ct-after{position:sticky;top:12px;z-index:4;background:#22242B;box-shadow:0 0 0 1px var(--line2)}.page .ct-sw:has(.ct-devs) .t-lose{background:#4A2220}
 /* the end */
 .ct-end{display:grid;grid-template-columns:170px minmax(0,1fr);gap:26px;align-items:start}.ct-end>div>p:first-child{font-size:19px;line-height:1.45;margin-bottom:16px}.ct-mark{display:grid;place-content:center;justify-items:center;aspect-ratio:1;border-radius:50%;border:9px solid var(--acc)}.ct-mark b{font:900 66px/.9 var(--disp)}.g-clean .ct-mark{border-color:var(--good)}.g-rough .ct-mark,.g-dark .ct-mark{border-color:var(--bad)}.ct-mark small{color:var(--mute)}
 .ct-hour{padding:14px 18px;border-radius:var(--r);background:var(--st)}.ct-small{max-width:440px;background:#0B0F16}
@@ -91,4 +93,5 @@
 .ct-run{bottom:calc(58px + env(safe-area-inset-bottom));flex-wrap:wrap;gap:8px;padding:9px 14px;border-radius:0;border-inline:0}.ct-run p{flex:1 1 100%;gap:0 12px;font-size:14px}.ct-run p small{display:none}.ct-run b,.ct-run strong{font-size:20px}.ct-run button{width:100%;min-height:48px}
 .ct-van .ct-mapbox{border-radius:0}.pin b{font-size:13.500px}.pin small{font-size:12px}
 .ct-devs li{gap:8px}.page .ct-devs button{min-width:62px;padding:6px 9px}
+.page .ct-sw:has(.ct-devs) .ct-after{top:104px;font-size:15.500px;line-height:1.35;padding:10px 13px}
 .ct-end{grid-template-columns:minmax(0,1fr)}.ct-mark{width:132px;aspect-ratio:1}.ct-mark b{font-size:52px}.ct-talk{grid-template-columns:76px minmax(0,1fr);gap:14px}.ct-talk p{font-size:16.500px}.ct-foot{flex-wrap:wrap}.ct-foot p{flex:1 1 60%}.ct-foot form{flex:1}.ct-foot button{width:100%}.ct-facts b{font-size:30px}.ct-says button{width:100%}.ct-dials{gap:6px}}
