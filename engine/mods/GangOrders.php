@@ -7,7 +7,8 @@ declare(strict_types=1);
  * AN ORDER is something the game counts already (engine/Progress.php), asked of one member or of everybody, by whoever may pay out of
  * the vault. What it pays is taken from the vault the moment it is set, under the daily limit of the rank that sets it (gang_spend()),
  * so a promise is always good; what nobody earns goes back. Counting starts when it is set: order_in.base is where each one's
- * counter stood. Whoever has done it takes the money themselves; when the time is up, whoever did it and never came is paid anyway.
+ * counter stood. Whoever has done it takes the money themselves; when the time is up, or they are out of the gang, whoever did it and never
+ * came is paid anyway.
  *
  * THE SLATE is one small thing a day for each member, chalked up when they first come in. It pays the vault MCC_SLATE_PAY percent of a day's
  * work: about $60 a day at level 5, $370 at level 20, $2,800 at level 50. Nobody has to be a leader, or present, for there to be one.
@@ -204,6 +205,31 @@ function order_settle(int $gang, int $id, ?callable $may): array
     });
 }
 
+/** Somebody is on their way out of the gang: what they have done and not said so is paid first. Called by house_left(), with them and the gang locked. */
+function orders_left(int $gang, int $who): void
+{
+    global $db;
+    $u = $db->row('SELECT `username`, `money` FROM `users` WHERE `userid` = ?', [$who]);
+    foreach ($db->all('SELECT `o`.* FROM `v4_gang_orders` AS `o` INNER JOIN `v4_gang_order_in` AS `i` ON `i`.`order` = `o`.`id` AND `i`.`userid` = ? AND `i`.`done` = 0 INNER JOIN `v3_progress` AS `p` ON `p`.`userid` = `i`.`userid` AND `p`.`stat` = `o`.`stat`
+            WHERE `o`.`gang` = ? AND `o`.`live` = 1 AND `o`.`paid` < `o`.`places` AND `p`.`amount` >= `i`.`base` + `o`.`target` ORDER BY `o`.`id`', [$who, $gang]) as $o) {
+        if ((int)$u['money'] + (int)$o['money'] > MCC_GANG_MAX) {
+            continue;
+        }
+        order_pay($gang, $o, $who, $u['username']);
+        $u['money'] = (int)$u['money'] + (int)$o['money'];
+        if ((int)$o['paid'] >= (int)$o['places']) {
+            order_end($gang, $o);
+        }
+        order_told($who, order_text($o['stat'], (int)$o['target']), (int)$o['money']);
+    }
+}
+
+/** Paid without having asked. */
+function order_told(int $who, string $what, int $money): void
+{
+    event_add($who, 'You had done what your gang asked (' . $what . ') and never said so.' . ($money > 0 ? ' You were paid ' . money_formatter($money) . ' all the same.' : ''));
+}
+
 function order_due(int $gang, int $id): bool
 {
     try {
@@ -216,7 +242,7 @@ function order_due(int $gang, int $id): bool
         return false;
     }
     foreach ($r['paid'] as $who) {
-        event_add($who, 'You had done what your gang asked (' . $r['what'] . ') and never said so.' . ($r['money'] > 0 ? ' You were paid ' . money_formatter($r['money']) . ' all the same.' : ''));
+        order_told($who, $r['what'], $r['money']);
     }
     return true;
 }

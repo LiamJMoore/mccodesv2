@@ -144,6 +144,7 @@ function house_left(int $gang, int $who): void
     if ($u === null || resident_named($u['username'])) {
         return;
     }
+    orders_left($gang, $who);
     $days = (int)$u['daysingang'];
     house_note($gang, 'left', $who, $u['username'], $days);
     if ($days >= MCC_HOUSE_FRAME_DAYS || $u['made'] !== null) {

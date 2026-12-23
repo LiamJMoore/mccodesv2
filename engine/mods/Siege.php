@@ -9,7 +9,8 @@ declare(strict_types=1);
  * WHO CAN BE CALLED. A mob, whose precinct it is until a gang wins it, and which comes back for it a week later; a gang of
  * residents; another gang of players, within limits: it must have MCC_SIEGE_ABLE people who play, the caller no more than
  * MCC_SIEGE_TIMES as many as that nor far above them in level, there must be no treaty against it, one night at a time, and then
- * MCC_SIEGE_REST days in which nobody may call them again. People under MCC_SIEGE_GROWN, or here less than MCC_SIEGE_DAYS days, are not
+ * MCC_SIEGE_REST days in which nobody may call them again, whether or not anybody came to it. A precinct a gang has won can only be
+ * called from that gang, so nobody loses one in a night they were not asked to. People under MCC_SIEGE_GROWN, or here less than MCC_SIEGE_DAYS days, are not
  * counted, so a gang of newcomers cannot be called at all.
  *
  * WHAT CAN BE LOST. The stake a side agreed to put up, and nobody has to meet one. MCC_SIEGE_RESPECT respect, if the two are at war.
@@ -211,7 +212,7 @@ function siege_assemble(array $row, array $men, ?callable $rand = null): array
 
 /* ---- calling one ---- */
 
-/** Why these two cannot have a night now, or null. $us and $them are rows of `gangs`; $them null is a mob. Both are locked, or it is only for show. */
+/** Why these two cannot have a night now, or null. $us and $them are rows of `gangs`; $them null is a mob. Both are locked, or it is only for show. A night nobody came to counts like any other; one that a gang's closing put an end to does not. */
 function siege_bar(array $us, ?array $them, int $precinct): ?string
 {
     global $db;
@@ -219,7 +220,7 @@ function siege_bar(array $us, ?array $them, int $precinct): ?string
     $a = (int)$us['gangID'];
     $b = (int)($them['gangID'] ?? 0);
     $r = $db->row("SELECT COALESCE(MAX(`state` IN ('called', 'on') AND (`a` = ? OR `b` = ?)), 0) AS `ours`, COALESCE(MAX(`state` IN ('called', 'on') AND ? > 0 AND (`a` = ? OR `b` = ?)), 0) AS `theirs`, COALESCE(MAX(`state` IN ('called', 'on') AND `precinct` = ?), 0) AS `here`,
-        COALESCE(MAX(IF(`a` = ? AND `state` <> 'off', `called`, 0)), 0) AS `last`, COALESCE(MAX(IF(? > 0 AND `b` = ? AND `a` > 0 AND `state` = 'over', `ended`, 0)), 0) AS `rest`, COALESCE(MAX(IF(? > 0 AND `a` = ? AND `b` = ? AND `state` = 'over', `ended`, 0)), 0) AS `same`
+        COALESCE(MAX(IF(`a` = ? AND `how` <> 'folded', `called`, 0)), 0) AS `last`, COALESCE(MAX(IF(? > 0 AND `b` = ? AND `a` > 0 AND `how` <> 'folded', `ended`, 0)), 0) AS `rest`, COALESCE(MAX(IF(? > 0 AND `a` = ? AND `b` = ? AND `how` <> 'folded', `ended`, 0)), 0) AS `same`
         FROM `v4_sieges` WHERE `a` IN (?, ?) AND `a` > 0 OR `b` IN (?, ?) AND `b` > 0 OR (`precinct` = ? AND `state` IN ('called', 'on'))", [$a, $a, $b, $b, $b, $precinct, $a, $b, $b, $b, $a, $b, $a, $b, $a, $b, $precinct]);
     if ((int)$r['ours'] === 1) {
         return 'You have a night coming already. One at a time.';
@@ -270,9 +271,23 @@ function siege_days(?int $now = null): array
     return $out;
 }
 
+/** One night at a time is called, in the whole game: two gangs that want the same precinct share no row to lock. Null if the others would not finish. Not inside a transaction. */
+function siege_alone(callable $work): mixed
+{
+    global $db;
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_siege_call', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
+        return null;
+    }
+    try {
+        return $work();
+    } finally {
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_siege_call', '_', LEFT(MD5(DATABASE()), 16)))");
+    }
+}
+
 /**
- * Call a night. $foe is a gang, or 0 for the mob whose precinct it is. The ground belongs to whoever is called, whatever the flag
- * says: you go to them. Returns gang_act()'s answer, with 'id'.
+ * Call a night. $foe is a gang, or 0 for the mob whose precinct it is. The ground counts as that of whoever is called, though the
+ * flag may still be the mob's: you go to them. Returns gang_act()'s answer, with 'id'.
  */
 function siege_call(int $gang, int $by, int $precinct, int $foe, int $day, int $hour, string $pace, string $reason, int $stake): array
 {
@@ -280,7 +295,7 @@ function siege_call(int $gang, int $by, int $precinct, int $foe, int $day, int $
     if ($foe === $gang) {
         return ['ok' => false, 'why' => 'You cannot call yourselves out.'];
     }
-    $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $precinct, $foe, $day, $hour, $pace, $reason, $stake): array {
+    $out = siege_alone(fn (): array => gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $gang, $by, $precinct, $foe, $day, $hour, $pace, $reason, $stake): array {
         $city = $db->row('SELECT `cityid`, `cityname`, `cityminlevel` FROM `cities` WHERE `cityid` = ?', [intdiv($precinct, 10)]);
         if ($city === null || $precinct % 10 > 1) {
             gang_refuse('There is no such precinct.');
@@ -302,8 +317,8 @@ function siege_call(int $gang, int $by, int $precinct, int $foe, int $day, int $
         if ($foe === 0 && $held['gang'] === $gang) {
             gang_refuse("{$held['mob']['name']} are not in it any more. You are. They will come to you.");
         }
-        if ($foe === 0 && $held['gang'] > 0) {
-            gang_refuse($held['name'] . ' have that precinct now, not the mob. It is them you would have to call.');
+        if ($held['gang'] > 0 && $held['gang'] !== $foe && $held['gang'] !== $gang) {
+            gang_refuse($held['name'] . ' have that precinct now' . ($foe === 0 ? ', not the mob' : '') . '. It is them you would have to call.');
         }
         $why = siege_bar($g, $foe > 0 ? $gangs[$foe] : null, $precinct);
         if ($why !== null) {
@@ -346,7 +361,7 @@ function siege_call(int $gang, int $by, int $precinct, int $foe, int $day, int $
         }
         siege_due();
         return ['id' => $id, 'name' => gang_plain($them), 'ground' => $ground['name'], 'starts' => $starts, 'bot' => $foe === 0 || $theirs];
-    }, array_filter([$foe > 0 ? (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$foe], 0) : 0]), $foe > 0 ? [$foe] : []);
+    }, array_filter([$foe > 0 ? (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$foe], 0) : 0]), $foe > 0 ? [$foe] : [])) ?? ['ok' => false, 'why' => 'Everybody is calling everybody out. Try again.'];
     if ($out['ok']) {
         siege_tell($gang, $by, 'Your gang fights for ' . e($out['ground']) . ' ' . date('l \a\t H:i', $out['starts']) . ". Sign on, and leave orders. <a href='siege.php'>The plan</a>");
         if (!$out['bot']) {
@@ -503,6 +518,16 @@ function siege_leave(int $userid, int $id): array|string
         }
         return $db->exec('DELETE FROM `v4_siege_men` WHERE `siege` = ? AND `userid` = ?', [$id, $userid]) === 1 ? ['off' => true] : gang_refuse('Your name is not down.');
     });
+}
+
+/** Somebody is out of their gang, one way or another: their name comes off a night that has not begun, and what the plan is stops being their business. Called by gang_remove(), with them locked. */
+function siege_gone(int $who): void
+{
+    global $db;
+    $id = $db->value("SELECT `s`.`id` FROM `v4_siege_men` AS `m` INNER JOIN `v4_sieges` AS `s` ON `s`.`id` = `m`.`siege` WHERE `m`.`userid` = ? AND `s`.`state` = 'called' LIMIT 1", [$who]);
+    if ($id !== null) {
+        $db->exec('DELETE FROM `v4_siege_men` WHERE `siege` = ? AND `userid` = ?', [(int)$id, $who]);
+    }
 }
 
 /** Give somebody orders: yourself, or anybody on the side you lead. Before the night they are a line in a table; during it they are in the night itself. */
@@ -873,14 +898,14 @@ function siege_step(int $id, int $now): bool
     return $did;
 }
 
-/** The roll is called, the flags go up, and it begins. */
+/** The roll is called, the flags go up, and it begins. Somebody in hospital is missed; but a side is not beaten by its beds, so if that would leave nobody at all, those in them get up and come as they are, hurt. */
 function siege_begin(array $row, array $people, int $at, array &$later): void
 {
     global $db;
     $id = (int)$row['id'];
     $men = siege_men($id);
     $kits = siege_kits(array_keys($men));
-    $missing = ['a' => [], 'b' => []];
+    $missing = $beds = $up = ['a' => [], 'b' => []];
     foreach ($men as $uid => $m) {
         $u = $people[$uid] ?? null;
         $why = $u === null || ((int)$u['gang'] !== (int)$row[$m['side']] && siege_may_join($row, (int)$u['gang']) !== $m['side']) ? 'left' : ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0 || (int)$u['fedjail'] > 0 ? 'away' : '');
@@ -889,10 +914,27 @@ function siege_begin(array $row, array $people, int $at, array &$later): void
         $men[$uid]['kit'] = $kits[$uid] ?? 0;
         if ($why === 'away') {
             $missing[$m['side']][] = $uid;
+            if ((int)$u['jail'] === 0 && (int)$u['fedjail'] === 0) {
+                $beds[$m['side']][] = $uid;
+            }
         }
-        $db->exec('UPDATE `v4_siege_men` SET `state` = ?, `level` = ?, `kit` = ? WHERE `siege` = ? AND `userid` = ?', [$why, $men[$uid]['level'], $men[$uid]['kit'], $id, $uid]);
+    }
+    foreach ($beds as $side => $list) {
+        if ($list && !array_filter($men, fn (array $m): bool => $m['side'] === $side && $m['state'] === '')) {
+            $up[$side] = $list;
+            $missing[$side] = array_diff($missing[$side], $list);
+            foreach ($list as $uid) {
+                $men[$uid]['state'] = '';
+            }
+        }
+    }
+    foreach ($men as $uid => $m) {
+        $db->exec('UPDATE `v4_siege_men` SET `state` = ?, `level` = ?, `kit` = ? WHERE `siege` = ? AND `userid` = ?', [$m['state'], $m['level'], $m['kit'], $id, $uid]);
     }
     $s = siege_assemble($row, $men, random_int(...));
+    foreach ([...$up['a'], ...$up['b']] as $uid) {
+        $s['men'][$uid]['wounds'] = 1;
+    }
     foreach ($missing as $list) {                        // their names are in the story, if not their boots
         foreach ($list as $uid) {
             $s['gone'][$uid] = true;
@@ -919,6 +961,9 @@ function siege_begin(array $row, array $people, int $at, array &$later): void
             $n = $s['used']['missing'] = ($s['used']['missing'] ?? -1) + 1;
             siege_tale($row, 0, $at, 'missing', strtr($w['missing'][''][($id + $n) % 2], ['{who}' => $men[$uid]['name'], '{was}' => 'were']), $side);
         }
+    }
+    foreach (array_filter($up) as $side => $list) {
+        siege_tale($row, 0, $at, 'missing', siege_names($s, $list) . ' came straight from the hospital, because there was nobody else.', $side);
     }
     $db->exec("UPDATE `v4_sieges` SET `state` = 'on', `night` = ?, `next_at` = ? WHERE `id` = ?", [json_encode($s, JSON_INVALID_UTF8_SUBSTITUTE), $at + (int)$row['every'], $id]);
     $later[] = function () use ($men, $id, $ground): void {
@@ -974,7 +1019,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
     $pot = (int)$row['stake'] * (1 + (int)$row['met']);
     if ($pot > 0) {
         vault_why('war');
-        if ($won === '' || !$fought && $won === 'b' && (int)$row['met'] === 0) {
+        if ($won === '') {
             vault_give($gang['a'], (int)$row['stake']);
             if ((int)$row['met'] === 1) {
                 vault_why('war');
@@ -1058,7 +1103,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
             gang_log($gang[$side], $line);
         }
     }
-    $later[] = function () use ($paid, $won, $ground, $id, $name, $city, $best, $lost, $fought, $row, $s, $gang, $bot): void {
+    $later[] = function () use ($paid, $won, $ground, $id, $name, $city, $best, $lost, $fought, $row, $s, $gang, $bot, $line): void {
         foreach ($paid as $uid => $p) {
             $got = trim(($p['money'] > 0 ? money_formatter($p['money']) . ' and ' : '') . ($p['exp'] > 0 ? number_format($p['exp']) . ' EXP' : ''));
             event_add($uid, ($p['side'] === $won ? 'You won ' : 'You lost ') . e($ground['name']) . '.' . ($got !== '' ? " It was worth {$got} to you." : '') . ($p['ward'] > 0 ? " You came home by way of the hospital: {$p['ward']} minutes." : '') . " <a href='siege.php?night={$id}'>How it went</a>");
@@ -1067,6 +1112,14 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
                 living_deed($uid, 'night', 1, $ground['name']);
                 heat_add($uid, 6, 'were seen in the middle of it at ' . $ground['name']);
             }
+        }
+        // whoever was down for it and could not come, and the president of a gang that lost it with nobody there
+        $told = array_fill_keys(array_keys($s['gone'] ?? []), 'You could not be there. ');
+        if (!$fought && $won !== '' && $lost !== $bot && $gang[$lost] > 0) {
+            $told += [(int)$GLOBALS['db']->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang[$lost]], 0) => ''];
+        }
+        foreach (array_diff_key($told, $paid, [0 => '']) as $uid => $why) {
+            event_add((int)$uid, $why . $line);
         }
         $boss = $won === '' ? 0 : ($best ?: (int)($gang[$won] > 0 ? $GLOBALS['db']->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang[$won]], 0) : 0));
         if ($boss > 0 && $fought && $won !== $bot) {
@@ -1122,7 +1175,7 @@ function siege_leave_marks(array $row, array $s, string $won, int $at, array $gr
 function siege_mob_back(int $precinct, int $now): void
 {
     global $db;
-    $tell = $db->transaction(function () use ($db, $precinct, $now): ?array {
+    $tell = siege_alone(fn (): ?array => $db->transaction(function () use ($db, $precinct, $now): ?array {
         $gang = (int)$db->value('SELECT `gang` FROM `v4_precincts` WHERE `id` = ?', [$precinct], 0);
         $g = $gang > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]) : null;
         $p = $db->row('SELECT * FROM `v4_precincts` WHERE `id` = ? FOR UPDATE', [$precinct]);
@@ -1130,7 +1183,8 @@ function siege_mob_back(int $precinct, int $now): void
             return null;
         }
         $held = siege_holder($precinct, $p);
-        if ($g === null || siege_able($gang)['n'] === 0) {
+        // whoever plays in it counts here, however new they are: they could win it, so they can stand for it
+        if ($g === null || $db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND (`user_level` = 0 OR `laston` > ?) LIMIT 1', [$gang, $now - MCC_SIEGE_AWAY]) === null) {
             $db->exec("UPDATE `v4_precincts` SET `gang` = 0, `name` = '', `back_at` = 0, `since` = ? WHERE `id` = ?", [$now, $precinct]);
             return null;
         }
@@ -1146,7 +1200,7 @@ function siege_mob_back(int $precinct, int $now): void
         $db->exec('UPDATE `v4_precincts` SET `back_at` = 0 WHERE `id` = ?', [$precinct]);
         gang_log($gang, e($held['mob']['name']) . ' want ' . e(siege_ground($precinct)['name']) . ' back, and will come for it ' . date('l \a\t H:i', $starts) . ". <a href='siege.php?night={$id}'>The plan of it</a>");
         return [$gang, $held['mob']['name'], $starts];
-    });
+    }));
     if ($tell !== null) {
         siege_tell($tell[0], 0, e($tell[1]) . ' are coming for your gang\'s streets: ' . e(siege_ground($precinct)['name']) . ', ' . date('l \a\t H:i', $tell[2]) . ". Sign on, and leave orders. <a href='siege.php'>The plan</a>");
     }

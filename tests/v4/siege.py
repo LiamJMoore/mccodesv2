@@ -374,6 +374,104 @@ def others(srv):
     check("siege" in body, "and is on the staff's switchboard")
 
 
+def told(user):
+    return one(f"SELECT GROUP_CONCAT(evTEXT SEPARATOR ' / ') FROM events WHERE evUSER = {user}") or ""
+
+
+def fair(srv):
+    """what must not be done to the other side, or to your own"""
+    # somebody who is out of the gang is out of its plans
+    clear()
+    call(srv)
+    n = last()
+    do(srv, "player2", "sign", night=n)
+    direct(f"siege_sign({OURS[0]}, {n}, [])")
+    do(srv, "player1", "name", night=n, g0=PLACES[0], g1=PLACES[1], g2=PLACES[2])
+    page = login(srv, "player2").get(f"/siege.php?night={n}")[2]
+    check("Keep it to yourself" in page and "Who is standing" in page, "a member reads the plan")
+    direct(f"gang_kick({A}, {P1}, {P2})")
+    check(num(f"SELECT COUNT(*) FROM v4_siege_men WHERE userid = {P2}") == 0 and num("SELECT COUNT(*) FROM v4_siege_men") == 1, "somebody sacked is off the list, and nobody else is")
+    # gone some other way, with the name still down
+    sql(f"REPLACE INTO v4_siege_men (siege, userid, side, name, level, at) VALUES ({n}, {P2}, 'a', 'player2', 20, 1)")
+    for gang, where in ((0, "out in the street"), (B, "with the enemy")):
+        sql(f"UPDATE users SET gang = {gang} WHERE userid = {P2}")
+        page = login(srv, "player2").get(f"/siege.php?night={n}")[2]
+        check("Keep it to yourself" not in page and "Ours0" not in page, f"and does not read it {where}")
+    sql(f"UPDATE users SET gang = {A} WHERE userid = {P2}")
+    # hospital does not win a night
+    clear()
+    call(srv, stake=100000)
+    n = last()
+    do(srv, "player3", "meet", night=n)
+    do(srv, "player1", "sign", night=n)
+    do(srv, "player3", "sign", night=n)
+    for u in CREW[:3]:
+        direct(f"siege_sign({u}, {n}, [])")
+    sql(f"UPDATE users SET hospital = 2 WHERE gang = {B}")
+    sql(f"UPDATE users SET jail = 30 WHERE userid = {CREW[2]}")
+    due(n)
+    login(srv, "player1").get("/index.php")
+    men = night(n)["men"] if state(n) == "on" else {}
+    check(sorted(men) == sorted(map(str, [P1, P3] + CREW[:2])) and [men[str(u)]["wounds"] for u in (P1, P3, CREW[0])] == [0, 1, 1], "a side with everybody in hospital comes as it is, hurt; somebody in jail does not", (state(n), men))
+    check(num(f"SELECT COUNT(*) FROM v4_siege_log WHERE siege = {n} AND text LIKE '%straight from the hospital%'") == 1, "and the story says so")
+    play(srv, n)
+    check(one(f"SELECT how FROM v4_sieges WHERE id = {n}") == "fought", "so it is fought")
+    check("You could not be there." in told(CREW[2]) and "Lower Candle" in told(CREW[2]), "and whoever could not come is told how it went", told(CREW[2]))
+    # nobody there at all: the president hears of it, and a stake is a stake
+    clear()
+    call(srv, stake=100000)
+    n = last()
+    do(srv, "player3", "sign", night=n)
+    play(srv, n)
+    check(one(f"SELECT CONCAT(winner, how) FROM v4_sieges WHERE id = {n}") == "bwalk" and vault(A) == 300000 and vault(B) == 490000, "a stake nobody met is lost by staying away, as the other side was told", (vault(A), vault(B)))
+    check("nobody came to stop them" in told(P1), "and the president who lost it hears", told(P1))
+    # a night nobody comes to
+    clear()
+    call(srv, stake=100000)
+    n = last()
+    play(srv, n)
+    check(state(n) == "off" and vault(A) == 400000, "if nobody comes the stake goes home")
+    body = call(srv)
+    check(last() == n and "boots" in said(body), "but it was a night, and the caller waits like anybody", said(body))
+    sql(f"UPDATE v4_sieges SET called = called - 2 * 86400, ended = ended - 2 * 86400 WHERE id = {n}")
+    body = call(srv)
+    check(last() == n and "had one lately" in said(body), "the gang that was called has its rest", said(body))
+    sql(f"UPDATE v4_sieges SET ended = ended - 2 * 86400 WHERE id = {n}")
+    body = call(srv)
+    check(last() == n and "less than a week" in said(body), "and a week of peace from that one", said(body))
+    sql(f"UPDATE v4_sieges SET how = 'folded', called = UNIX_TIMESTAMP(), ended = UNIX_TIMESTAMP() WHERE id = {n}")
+    call(srv)
+    check(last() > n, "one that was put an end to by a gang closing does not count")
+    # a precinct somebody has
+    clear()
+    sql(f"INSERT INTO v4_precincts (id, gang, name, since, siege, back_at) VALUES (11, {B}, 'Ninth Street', 1, 0, UNIX_TIMESTAMP() + 500000)")
+    page = login(srv, "player1").get("/siege.php?ground=11")[2]
+    check("Ninth Street, who have it" in page and "Test Clerks" not in page, "on ground a gang has won, the page offers that gang only")
+    body = call(srv, foe=R)
+    check(last() == 0 and "It is them you would have to call" in said(body), "and nobody can lose it in a night between two others", said(body))
+    call(srv)
+    check(last() > 0, "they can be called for it themselves")
+    # newcomers who have one
+    clear()
+    sql(f"INSERT INTO v4_precincts (id, gang, name, since, siege, back_at) VALUES (11, {B}, 'Ninth Street', 1, 0, 1)")
+    sql(f"UPDATE users SET level = 4 WHERE gang = {B}")
+    direct("[siege_tick()]")
+    check(num("SELECT gang FROM v4_precincts") == B and num(f"SELECT COUNT(*) FROM v4_sieges WHERE a = 0 AND b = {B}") == 1 and "are coming for your gang" in told(P3), "a mob gives a gang of newcomers its night and its day's notice too", told(P3))
+    clear()
+    sql(f"INSERT INTO v4_precincts (id, gang, name, since, siege, back_at) VALUES (11, {B}, 'Ninth Street', 1, 0, 1)")
+    sql(f"UPDATE users SET laston = 1 WHERE gang = {B}")
+    direct("[siege_tick()]")
+    check(num("SELECT gang FROM v4_precincts") == 0 and last() == 0, "and walks in where nobody plays any more")
+    sql(f"UPDATE users SET level = 18, laston = UNIX_TIMESTAMP() WHERE gang = {B}")
+    # two gangs, one precinct, one moment
+    twice = []
+    for _ in range(4):
+        clear()
+        at_once(srv, [(w, dict(do="call", ground=10, foe=0, day=2, hour=20, pace="hour", reason="ground", stake=0)) for w in ("player1", "player3")])
+        twice.append(num("SELECT COUNT(*) FROM v4_sieges"))
+    check(twice == [1] * 4, "two gangs that call the same precinct at the same moment: one has it", twice)
+
+
 def pages(srv, when, n):
     most = 0
     for who in ("player1", "player3", "admin"):
@@ -401,6 +499,7 @@ def main():
         fighting(srv)
         mobs(srv)
         others(srv)
+        fair(srv)
     print(f"\n{failed} failed" if failed else "\nall passed")
     sys.exit(1 if failed else 0)
 
