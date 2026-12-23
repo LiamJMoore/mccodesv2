@@ -2,13 +2,14 @@
 // Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * The city: a map with every place on it, and the same places as a list. The map is drawn by engine/CityMap.php.
+ * The city: every place there is, as a list. explore.php?see=map is the same city drawn as a map (engine/CityMap.php), for whoever asks for it.
  */
 
 global $db, $ir, $userid, $h, $set, $domain;
 require_once('globals.php');
 page_needs_freedom();
 $city = (int)$ir['location'];
+$map = in_choice('see', ['map'], '', $_GET) === 'map';
 $state = city_state($city);
 $marks = home_marks(home_suggestions($ir));
 foreach (['hospital.php' => (int)$set['hospital_count'], 'jail.php' => (int)$set['jail_count']] as $page => $in) {
@@ -21,7 +22,7 @@ $held = $state['gang'] === null
     : ($state['gang']['id'] === (int)$ir['gang'] ? "<b>Your gang</b> holds it." : "Held by <a href='gangs.php?action=view&amp;ID={$state['gang']['id']}'>{$state['gang']['name']}</a>.");
 $places = city_places($ir);
 
-echo "<header class='city-head'><h3>Where to?</h3><p><b>" . number_format($state['here']) . '</b> ' . ($state['here'] === 1 ? 'player is' : 'players are') . ' in ' . e(city_name($city))
+echo "<header class='city-head'><h3>" . ($map ? 'Where to?' : 'Every address') . "</h3><p><b>" . number_format($state['here']) . '</b> ' . ($state['here'] === 1 ? 'player is' : 'players are') . ' in ' . e(city_name($city))
     . ', <b>' . number_format($state['about']) . "</b> about right now. {$held}</p></header>";
 echo mugger_banner();
 if ((int)$ir['level'] <= MCC_GUIDE_BEGIN && kin_is_new($ir)) {
@@ -32,20 +33,23 @@ if ((int)$ir['level'] <= MCC_GUIDE_BEGIN && kin_is_new($ir)) {
     echo '</nav><p class="quiet">Four doors to start with. The rest of the city is below, and none of it is going anywhere.</p>';
 }
 
-echo "<nav class='districts' aria-label='Districts'>";
-foreach ($places as $id => $d) {
-    echo "<a href='#d-{$id}' data-district='{$id}'>" . e($d['name']) . '</a>';
+echo "<nav class='tabs' aria-label='Ways to look at the city'><a href='explore.php'" . ($map ? '' : " class='on' aria-current='page'") . ">Every address</a><a href='explore.php?see=map'" . ($map ? " class='on' aria-current='page'" : '') . '>The map</a></nav>';
+if ($map) {
+    echo "<nav class='districts' aria-label='Districts'>";
+    foreach ($places as $id => $d) {
+        echo "<a href='#d-{$id}' data-district='{$id}'>" . e($d['name']) . '</a>';
+    }
+    echo "</nav><div class='city-pan' tabindex='-1'>" . secret_on_map(city_map($ir, $marks)) . '</div>' . secret_door();
+    $h->endpage();
+    exit;
 }
-echo "</nav><div class='city-pan' tabindex='-1'>" . secret_on_map(city_map($ir, $marks)) . '</div>' . secret_door();
 
-// every place again as a list, with the pages that are not on any street
+// every place there is, with the pages that are not on any street
 $row = function (string $href, string $icon, string $name) use ($marks): string {
     $m = $marks[strtok($href, '?')] ?? null;
     return "<li><a href='" . e($href) . "'>" . ui_icon($icon, 17) . '<span>' . e($name) . '</span>' . ($m !== null ? "<em class='" . ($m['hot'] ? 'hot' : '') . "'>" . e($m['text']) . '</em>' : '') . '</a></li>';
 };
-// somebody who came in today is shown where to start, and the long list is folded until they want it
-$new = (int)$ir['level'] <= MCC_GUIDE_BEGIN && kin_is_new($ir);
-echo $new ? "<details class='all-places' id='all'><summary>Every address</summary><div>" : "<div class='all-places'><h4>Every address</h4><div>";
+echo "<div class='all-places'><div>";
 foreach ($places as $d) {
     echo '<section><h5>' . e($d['name']) . '</h5><ul>';
     foreach (array_filter($d['places']) as $href => $p) {
@@ -60,6 +64,6 @@ foreach (city_offices($ir) as $group => $links) {
     }
     echo '</ul></section>';
 }
-echo '</div>' . ($new ? '</details>' : '</div>') . "
+echo '</div></div>' . secret_door() . "
 <section class='invite'><h4>Bring a friend</h4><p>There is something in it for both of you, once they have played a while. <a href='invite.php'>Your card, and how your friends are doing</a>.</p><code>" . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http') . "://{$domain}/register.php?REF={$userid}</code></section>";
 $h->endpage();
