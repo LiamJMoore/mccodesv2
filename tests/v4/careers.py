@@ -140,13 +140,13 @@ def pages(srv, s):
 
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 18375))) as srv:
+        s = Session(srv.base)
+        s.login("player1", "playerpass1")
+        s.get("/index.php")
         sql("DELETE FROM v4_career")
         sql("UPDATE users SET money = 0, job = 0, jobrank = 0, jail = 0, hospital = 0 WHERE userid = 2")
         sql("UPDATE userstats SET strength = 10, agility = 10, guard = 10, labour = 10, IQ = 10 WHERE userid = 2")
         sql("DELETE FROM v3_ledger WHERE userid = 2")
-        s = Session(srv.base)
-        s.login("player1", "playerpass1")
-        s.get("/index.php")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")          # nothing pays or heals while we count
         r = subprocess.run(["php", "tests/v4/careers_engine.php", "--city"], cwd=ROOT, capture_output=True, text=True)
         check(num("SELECT COUNT(*) FROM jobs") == 12, "the ready-made jobs are in", r.stdout + r.stderr)
