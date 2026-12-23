@@ -28,7 +28,7 @@ const MCC_VAULT_BOOK_DAYS = 90;
 /** The pages where a player works for money. Sales, gifts, winnings at the tables, the bank and the gang itself do not count. */
 const MCC_DEBT_WORK = ['docrime.php', 'criminal.php', 'heist.php', 'job.php', 'missions.php', 'daily.php', 'streets.php', 'motors.php', 'hunter.php', 'port.php', 'corner.php', 'club.php', 'phone.php', 'score.php', 'nightwork.php', 'train.php', 'cases.php',
     'under.php', 'outfit.php', 'still.php', 'dirt.php', 'business.php', 'chase.php', 'bounties.php', 'wanted.php', 'crisis.php', 'attack.php', 'saga.php', 'operation', 'jobs'];
-const MCC_VAULT_KINDS = ['in' => 'put in', 'pay' => 'paid out', 'loan' => 'lent', 'back' => 'paid back', 'build' => 'builders', 'room' => 'more places', 'op' => 'an operation', 'hire' => 'hired hands', 'take' => 'the take', 'war' => 'a war', 'goal' => 'the week\'s goal', 'ladder' => 'the ladder', 'house' => 'the table', 'order' => 'an order', 'slate' => 'the slate', 'other' => 'something else'];
+const MCC_VAULT_KINDS = ['in' => 'put in', 'pay' => 'paid out', 'loan' => 'lent', 'back' => 'paid back', 'build' => 'builders', 'room' => 'more places', 'op' => 'an operation', 'hire' => 'hired hands', 'take' => 'the take', 'prize' => 'a contest', 'war' => 'a war', 'goal' => 'the week\'s goal', 'ladder' => 'the ladder', 'house' => 'the table', 'order' => 'an order', 'slate' => 'the slate', 'other' => 'something else'];
 
 /* ---- the vault's book ---- */
 

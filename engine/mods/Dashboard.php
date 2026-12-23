@@ -40,11 +40,13 @@ function dash_snapshot(?string $today = null): bool
 {
     global $db, $set;
     $today ??= date('Y-m-d');
+    $before = (string)($set['engine_snapshot_day'] ?? '');
     if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_snapshot_day' AND `conf_value` <> ?", [$today, $today]) !== 1) {
         $set['engine_snapshot_day'] = $today;
         return false;
     }
     $set['engine_snapshot_day'] = $today;
+    newcomers_day($before, $today);           // first, while everybody's last visit still says yesterday (engine/mods/Newcomers.php)
     $t = dash_totals();
     $db->exec('DELETE FROM `v3_ledger` WHERE `at` < ?', [time() - MCC_LEDGER_DAYS * 86400]);      // the ledger keeps its last 90 days
     $db->run('INSERT IGNORE INTO `v3_snapshots` (`day`, `players`, `active`, `signups`, `money`, `crystals`) VALUES (?, ?, ?, ?, ?, ?)',

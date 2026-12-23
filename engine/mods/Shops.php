@@ -43,7 +43,42 @@ function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
     }
     progress_add($userid, 'shop_buy', $qty);
     market_traded($i, $city, $qty);
-    return play_outcome('win', "You bought {$qty} " . e($i['itmname']), (int)$i['weapon'] > 0 || (int)$i['armor'] > 0 ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]);
+    $kit = (int)$i['weapon'] > 0 || (int)$i['armor'] > 0;
+    $now = backstage(fn (): string => shop_at_once($userid, (int)$i['itmid'])) ?? '';
+    return "<div class='bought'>" . play_outcome('win', "You bought {$qty} " . e($i['itmname']), $kit ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]) . $now . '</div>';
+}
+
+/** What can be done at once with something just bought: wear it, with how it compares with what is worn, or use one. '' when there is nothing. */
+function shop_at_once(int $userid, int $item): string
+{
+    global $db;
+    $it = bag_stack($userid, (int)$db->value('SELECT `inv_id` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? ORDER BY `inv_id` LIMIT 1', [$userid, $item], 0));
+    if ($it === null) {
+        return '';
+    }
+    $id = (int)$it['inv_id'];
+    if ((int)$it['weapon'] <= 0 && (int)$it['armor'] <= 0) {
+        return item_effects($it) ? play_form("itemuse.php?ID={$id}", 'bag', '<button>Use one</button><span>' . item_does($it) . '</span>', [], 'at-once') : '';
+    }
+    if (($big = family_too_big($userid, $it)) !== null) {
+        return "<p class='at-once'>" . e($big) . '</p>';
+    }
+    $me    = kit_me($userid);
+    $slot  = (int)$it['weapon'] > 0 ? 'equip_primary' : 'equip_armor';
+    $worn  = $me['gear'][$slot];
+    if ((int)($worn['itmid'] ?? 0) === $item) {
+        return "<p class='at-once'>You are " . ($slot === 'equip_armor' ? 'wearing' : 'carrying') . ' one of these already.</p>';
+    }
+    $new   = kit_change($me, $slot, $it);
+    $words = 'Wear it now';
+    if ($slot === 'equip_primary') {
+        $words = 'Carry it now';
+        if ($worn !== null && $new['better'] <= 0 && $me['gear']['equip_secondary'] === null) {          // no better than the first, and nothing in the other hand
+            [$slot, $worn, $words] = ['equip_secondary', null, 'Carry it as your second'];
+            $new = kit_change($me, $slot, $it);
+        }
+    }
+    return play_form(($slot === 'equip_armor' ? 'equip_armor' : 'equip_weapon') . ".php?ID={$id}", 'bag', "<button>{$words}</button><span>" . kit_change_html($new) . '<small>' . ($worn !== null ? 'Instead of ' . e($worn['itmname']) : ($slot === 'equip_armor' ? 'You wear no armour' : 'That hand is empty')) . '</small></span>', ['type' => $slot], 'at-once');
 }
 
 /** The shop a line of stock belongs to, or 0. */
