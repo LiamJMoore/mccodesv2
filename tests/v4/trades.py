@@ -135,6 +135,8 @@ def lessons(srv, a, b, c):
     body = look(b, "/firms.php?t=post")
     b.get("/firms.php?t=post", {"do": "accept", "n": int(num("SELECT id FROM v4_firm_asks WHERE userid = 3")), "x": 500, "verf": re.search(r"name='verf' value='([^']+)'", body).group(1)})
     check(num("SELECT firm FROM v4_firm_staff WHERE userid = 3") == other and num("SELECT since FROM v4_firm_staff WHERE userid = 3") > num(f"SELECT {NOW} - 60") and num("SELECT lesson_day + taught FROM v4_firm_staff WHERE userid = 3") == 0, "a new post starts from nothing, and from now")
+    door = re.search(r"href='(business\.php\?f=\d+&amp;t=crew)'", look(b, "/firms.php?t=post"))
+    check(door is not None and "You work here" in text(look(b, "/" + door.group(1).replace("&amp;", "&"))), "and has a way to the others who work there")
     check("Your first lesson comes when" in look(b, "/firms.php?t=post"), "and says when the first lesson comes")
 
 
