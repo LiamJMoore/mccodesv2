@@ -435,7 +435,7 @@ function api_player(int $id): ?array
         'gang' => (int)$u['gang'] > 0 ? ['id' => (int)$u['gang'], 'name' => html_entity_decode((string)$u['gangNAME'], ENT_QUOTES, 'ISO-8859-1')] : null,
         'in_hospital' => (int)$u['hospital'] > 0, 'in_jail' => (int)$u['jail'] > 0,
         'last_seen' => (int)$u['laston'], 'joined' => (int)$u['signedup'], 'donator' => (int)$u['donatordays'] > 0, 'npc' => (int)$u['user_level'] === 0,
-        'achievements' => function_exists('achievements_earned') ? count(achievements_earned($id)) : 0,
+        'achievements' => function_exists('achievements_earned') ? count(achievements_public(achievements_earned($id))) : 0,
         'bounty' => function_exists('bounty_on') ? bounty_on($id) : 0,
     ];
 }

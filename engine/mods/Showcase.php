@@ -220,7 +220,7 @@ function showcase_ranks(array $r, array $case): array
     global $db;
     $id = (int)$r['userid'];
     $kept = json_decode($case['choice']['ranks'], true);
-    $earned = array_intersect_key(achievements_earned($id), MCC_ACHIEVEMENTS);
+    $earned = achievements_public(achievements_earned($id));
     $now = ['earned' => $earned, 'fame' => fame_of($id, $earned)];
     if (is_array($kept) && $case['choice']['ranked'] > time() - MCC_SHOWCASE_RANKED && count($kept['rare']) === count($earned)) {
         return $kept + $now;
@@ -372,7 +372,7 @@ function showcase_wall(array $case, bool $mine): string
 function showcase_save(int $userid, string $back, string $lead, string $title, array $show): ?string
 {
     global $db;
-    if (!in_array($back, ['', 'firm', 'island'], true) || ($lead !== '' && !isset(MCC_SHOWCASE[$lead])) || ($title !== '' && $title !== 'none' && !isset(achievements_earned($userid)[$title]))) {
+    if (!in_array($back, ['', 'firm', 'island'], true) || ($lead !== '' && !isset(MCC_SHOWCASE[$lead])) || ($title !== '' && $title !== 'none' && !isset(achievements_public(achievements_earned($userid))[$title]))) {
         return 'Pick one of the things on the list.';
     }
     $hide = implode(',', array_diff(array_keys(MCC_SHOWCASE), array_filter($show, 'is_string')));

@@ -290,9 +290,6 @@ button:disabled,input[type=submit]:disabled{opacity:.4;cursor:not-allowed;box-sh
 /* -- engine v3: profiles -------------------------------------------------- */
 .profile-status{margin:8px 0;padding:12px 16px;border-radius:var(--r);text-align:left;border:1px solid rgba(244,63,94,.55);background:rgba(244,63,94,.12)}
 .profile-status.jail{border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.1)}
-.profile-medals{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
-.profile-medals span{padding:3px 10px;border-radius:999px;border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.12);font-size:12px}
-.profile-medals a{font-size:12px;align-self:center}
 .profile-comment{text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);overflow-wrap:anywhere}
 .linkish{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:#9A958A!important;font-size:12px;cursor:pointer;text-decoration:underline}
 
@@ -433,8 +430,6 @@ button:disabled,input[type=submit]:disabled{background:rgba(205,195,165,.16);box
 .season-bar i{background:var(--grad);background-size:200% 100%;animation:flow 5s linear infinite;box-shadow:0 0 18px rgba(212,175,55,.7)}
 .store-pack b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:26px}
 .perk-badge{box-shadow:0 4px 14px -6px rgba(251,191,36,.9)}
-.profile-medals span{transition:transform .15s,background .15s}
-.profile-medals span:hover{transform:translateY(-2px);background:rgba(212,175,55,.28)}
 
 /* ---- the Explore hub ---- */
 .hub-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 28px;margin-bottom:8px;border-radius:20px;border:1px solid rgba(212,175,55,.4);
@@ -540,7 +535,6 @@ button:disabled,input[type=submit]:disabled{color:var(--mute)}
 .tabbar a.on{color:var(--acc3)!important;background:linear-gradient(180deg,rgba(212,175,55,.22),rgba(212,175,55,.05))}
 .store-pack em,.dash-eyebrow{color:var(--acc)}
 .perk-badge{background:var(--grad);color:var(--on-gold)}
-.profile-medals span{border-color:rgba(212,175,55,.45);background:rgba(212,175,55,.10)}
 .staff-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font:700 10px/18px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--on-gold);background:var(--grad);vertical-align:middle}
 
 /* ---- the dashboard ---- */

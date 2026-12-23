@@ -29,11 +29,19 @@ foreach ($names as $i => $at) {
 echo '</ol><p class="next">' . ($next === null ? 'There is nothing above you.' : e($next['name']) . ' is ' . number_format($next['need']) . ' away.') . "</p></section>
 <div class='bill'><section><h4>Where yours comes from</h4><ul class='from'>";
 usort($f['parts'], fn (array $a, array $b): int => $b[3] <=> $a[3]);
+$none = array_filter($f['parts'], fn (array $p): bool => $p[1] === 0);
+$f['parts'] = array_slice($f['parts'], 0, max(4, count($f['parts']) - count($none)));
+$none = array_slice($none, -max(0, count(MCC_FAME_POINTS) + 1 - count($f['parts'])));
 $most = max(1, $f['parts'][0][3]);
 foreach ($f['parts'] as [$label, $n, $each, $fame]) {
     echo '<li><span>' . e($label) . ' <small>' . number_format($n) . " at {$each} each</small></span><b>" . number_format($fame) . "</b><i class='bar'><i style='--v:" . (int)round($fame / $most * 100) . "%'></i></i></li>";
 }
-echo '</ul></section><section><h4>The most famous</h4>';
+echo '</ul>';
+if ($none) {
+    usort($none, fn (array $a, array $b): int => $b[2] <=> $a[2]);
+    echo '<details class="more"><summary>' . count($none) . " more things count</summary><ul class='from'>" . implode('', array_map(fn (array $p): string => '<li><span>' . e($p[0]) . "</span><small>{$p[2]} each</small></li>", $none)) . '</ul></details>';
+}
+echo "<p class='quiet'>It used to count six things. Now it is nearly everything, so some places have moved. Nobody lost any.</p></section><section><h4>The most famous</h4>";
 if (count($top) > 3) {
     echo "<ol class='people' start='4'>";
     foreach (array_slice($top, 3) as $i => $t) {

@@ -103,7 +103,7 @@
 .sc-hang form{display:grid;gap:12px;margin-top:14px;padding:18px;border-radius:var(--r);background:var(--card2)}.sc-hang p{display:grid;grid-template-columns:150px minmax(0,340px);align-items:center;margin:0}.sc-hang select{margin:0;min-height:44px}
 .sc-hang fieldset{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 16px;margin:0;padding:0;border:0}.sc-hang legend{padding:0;font-weight:600}.sc-hang fieldset label{display:flex;align-items:center;gap:10px;min-height:42px}.sc-hang button{justify-self:start}
 /* medals, as they are pinned */
-.page .profile-medals{display:flex;flex-wrap:wrap;gap:12px 8px;align-items:start}.page .profile-medals span{display:grid;justify-items:center;gap:6px;width:96px;padding:0;background:none;color:var(--ink);text-align:center;line-height:1.2}.profile-medals a{align-self:center}
+.page .profile-medals{display:flex;flex-wrap:wrap;gap:12px 8px;align-items:start}.page .profile-medals span{display:grid;justify-items:center;gap:6px;width:96px;padding:0;background:none;color:var(--ink);text-align:center;line-height:1.2}.profile-medals a{align-self:center;font-size:12px}
 @media (max-width:700px){
   .sc-hero{min-height:560px;margin-inline:-14px;margin-top:-16px;border-radius:0}.pf-badge{margin-inline:-14px}.pf-badge+.pf-h+.sc-hero{margin-top:0}
   .sc-back::after{background:radial-gradient(circle at 50% 26%,rgba(255,206,130,.3),transparent 44%),linear-gradient(transparent 26%,rgba(11,11,13,.66) 52%,#0B0B0D 86%)}
