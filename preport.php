@@ -35,10 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return false;
             }
             $db->exec("INSERT INTO `v4_talk_reports` (`kind`, `ref`, `userid`, `at`) VALUES ('player', ?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)", [$who['userid'], $userid, $now]);
-            $db->insert('preports', ['prREPORTER' => $userid, 'prREPORTED' => $who['userid'], 'prTEXT' => $text]);
+            $db->insert('preports', ['prREPORTER' => $userid, 'prREPORTED' => $who['userid'], 'prTEXT' => $text, 'prKIND' => 'player']);
             return true;
         });
-        $said = $sent ? play_outcome('info', 'Report sent', 'Staff will read it. ' . e((string)$who['username']) . ' is not told.') : play_outcome('info', 'Not sent', $why);
+        $said = $sent ? play_outcome('info', 'Report sent', 'Staff will read it, and you will hear whether something was done. ' . e((string)$who['username']) . ' is not told.') : play_outcome('info', 'Not sent', $why);
         if ($sent) {
             $about = $text = '';
         }
@@ -46,5 +46,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 echo "<h3>Report a player</h3>{$said}<div class='rp'>" . talk_form('preport.php', "<label for='rp-who'>Who</label><input type='text' id='rp-who' name='player' value='" . text_show((string)$about) . "' maxlength='40' placeholder='Name, or player number' required />
     <label for='rp-what'>What they did</label><textarea id='rp-what' name='report' rows='7' maxlength='" . MCC_REPORT_MAX . "' placeholder='When, where, and what you saw' required>" . text_show($text) . "</textarea><button type='submit'>Send report</button>")
-    . "<aside><h4>Worth knowing</h4><p>Only staff see a report, and nobody tells the player.</p><p>For something said in the chat or in the mail, press Report beside the message instead. That sends the words with it.</p><p>Robbing you is not against the rules. <a href='bounties.php'>Put a price on them</a>.</p></aside></div>";
+    . "<aside><h4>Worth knowing</h4><p>Only staff see a report, and nobody tells the player. You hear whether something was done. It is kept for a year after that, in case of an appeal, and then deleted.</p><p>Want to be left alone? <a href='blacklist.php'>Block them</a>. It is free.</p><p>For something said in the chat or in the mail, press Report beside the message instead. That sends the words with it, and in the chat the lines around them.</p><p>Robbing you is not against the rules. <a href='bounties.php'>Put a price on them</a>.</p></aside></div>";
 $h->endpage();

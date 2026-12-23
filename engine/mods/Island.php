@@ -665,6 +665,10 @@ function island_invite(int $owner, string $who): ?string
             $why = $them === 0 ? 'Nobody goes by that name.' : 'You need no invitation.';
             return false;
         }
+        if (($no = talk_blocks($owner, $them)) !== null) {
+            $why = $no;
+            return false;
+        }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_island_guests` WHERE `owner` = ?', [$owner]) >= island_list($isle)) {
             $why = 'The list is full at ' . island_list($isle) . '. Take somebody off it first.';
             return false;

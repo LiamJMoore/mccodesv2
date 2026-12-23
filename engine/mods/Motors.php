@@ -735,6 +735,9 @@ function motors_challenge(int $userid, string $name, string $day, int $no, int $
         return 'You would only be letting yourself down.';
     }
     $done = motors_do($userid, function (array $g, array $u) use ($db, $userid, $to, $day, $no, $car_id, $plan, $stake) {
+        if (($not = talk_blocks($userid, (int)$to['userid'])) !== null) {
+            return $not;
+        }
         if ($day !== date('Y-m-d') || !isset(motors_courses($day)[$no])) {
             return 'That course was yesterday. Tonight\'s are up now.';
         }

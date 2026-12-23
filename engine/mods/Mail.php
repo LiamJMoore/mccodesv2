@@ -93,7 +93,7 @@ function mailbox_send(int $from, int $to, string $text): ?string
             return false;
         }
         if (talk_ignores($to, $from)) {
-            $why = 'They are not taking mail from you.';
+            $why = 'They are not taking mail just now.';
             return false;
         }
         $now = time();

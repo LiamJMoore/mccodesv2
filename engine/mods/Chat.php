@@ -389,8 +389,8 @@ function chat_act(array $u, string $do, array $post, array $staff): array
     }
     if ($do === 'report') {
         $where = ['a' => 'everyone', 'c' => 'city', 'g' => 'gang', 's' => 'staff'][$m['room'][0]] ?? '';
-        return talk_report('chat', (int)$m['id'], $me, (int)$m['userid'], "Chat message {$m['id']} ({$where} room, " . date('j M Y H:i', (int)$m['at']) . '): ' . $m['text'])
-            ? ['ok' => true, 'title' => 'Reported', 'text' => 'Staff will see the message and who wrote it. They will not tell ' . $name . '.'] : $no('You have already reported that.');
+        return talk_report('chat', (int)$m['id'], $me, (int)$m['userid'], "Chat message {$m['id']} ({$where} room, " . date('j M Y H:i', (int)$m['at']) . '): ' . $m['text'], proof_around((int)$m['id'], (string)$m['room']))
+            ? ['ok' => true, 'title' => 'Reported', 'text' => 'Staff will see the message, who wrote it, and the few lines around it. They will not tell ' . $name . '.'] : $no('You have already reported that.');
     }
     if ($do === 'ignore') {
         $why = contact_add('enemies', $me, (int)$m['userid'], 'Ignored in chat');

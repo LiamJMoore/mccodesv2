@@ -456,6 +456,9 @@ function backroom_duel_offer(int $userid, int $level, int $stake, int $to): ?str
         if ($to > 0 && ($them === null || (int)$them['fedjail'] > 0)) {
             return 'There is no player with that number.';
         }
+        if ($them !== null && ($no = talk_blocks($userid, $to)) !== null) {
+            return $no;
+        }
         if ($them !== null && $stake > backroom_max_stake((int)$them['level'], 'dice')) {
             return 'Their level lets them stake no more than ' . money_formatter(backroom_max_stake((int)$them['level'], 'dice')) . '.';
         }

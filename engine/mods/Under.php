@@ -665,6 +665,10 @@ function museum_offer(int $userid, string $to_name, string $give, string $want, 
             $why = 'You have ' . MCC_MUSEUM_OFFERS . ' offers out already. Withdraw one first.';
             return false;
         }
+        if (($no = talk_blocks($userid, (int)$to['userid'])) !== null) {
+            $why = $no;
+            return false;
+        }
         $db->insert('v4_museum_offers', ['sender' => $userid, 'receiver' => (int)$to['userid'], 'give' => $give, 'want' => $want, 'price' => $price, 'at' => time()]);
         return true;
     });

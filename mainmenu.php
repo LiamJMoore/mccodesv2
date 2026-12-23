@@ -114,10 +114,11 @@ if (once('is_staff', fn () => is_staff())) {
     echo '</div></div>';
 }
 if ($ir['donatordays']) {
-    echo ui_group('Members', [ui_link('friendslist.php', 'heart', 'Friends List'), ui_link('blacklist.php', 'ban', 'Black List')]);
+    echo ui_group('Members', [ui_link('friendslist.php', 'heart', 'Friends List')]);
 }
 echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),
+    ui_link('blacklist.php', 'ban', 'Black List'),
     ui_link('books.php', 'chart', 'The Books'),
     ui_link('ledger.php', 'list', 'Statement'),
     ui_link('secrets.php', 'book', 'Your Notebook'),

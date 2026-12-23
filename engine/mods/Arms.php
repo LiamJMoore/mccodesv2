@@ -853,6 +853,9 @@ function arms_give(int $userid, int $id, string $who): ?string
         if ($p['legend'] !== null) {
             return 'It does not go to whoever you like. They would have to come and claim it.';
         }
+        if (($no = talk_blocks($userid, $to_id)) !== null) {
+            return $no;
+        }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `owner` = ?', [$to_id]) >= MCC_ARMS_MOST) {
             return 'They have papers for as many things as Grist will write for.';
         }

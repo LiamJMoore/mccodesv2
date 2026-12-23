@@ -200,7 +200,7 @@ function fm_topic(int $id, string $said = '', ?int $st = 0, string $draft = ''):
     echo fm_path([["forums.php?viewforum={$f['ff_id']}", forum_text($f['ff_name'])]]) . "<div class='fm-top'><div><h3>" . (forum_text($t['ft_name']) ?: 'No title') . '</h3>' . ($desc !== '' ? "<p>{$desc}</p>" : '') . '</div>'
         . ($may_post ? "<a class='btn ghost' href='#reply'>Reply</a>" : '') . '</div>' . $said . (forum_is_mod() ? fm_mod_tools($t) : '') . ((int)$t['ft_pinned'] ? "<span class='tag gold'>Pinned</span> " : '') . ($locked ? "<span class='tag'>Locked</span>" : '') . $pages;
     $n = $st;
-    foreach (forum_posts($id, $st) as $p) {
+    foreach (forum_posts($id, $st, (int)$ir['userid']) as $p) {
         echo fm_post($p, ++$n, $t, $f, $may_post);
     }
     echo $pages;
@@ -228,7 +228,7 @@ function fm_post(array $p, int $n, array $t, array $f, bool $may_post): string
     $sign = trim((string)$p['forums_signature']) !== '' ? "<div class='fm-sign'>" . forum_html((string)$p['forums_signature']) . '</div>' : '';
     $tools = ($may_post ? "<a href='forums.php?act=quote&amp;viewtopic={$t['ft_id']}&amp;post={$id}#reply'>Quote</a>" : '') . (forum_may_edit($p, $t, $f, $ir) ? "<a href='forums.php?act=edit&amp;post={$id}&amp;topic={$t['ft_id']}'>Edit</a>" : '')
         . ($n > 1 && forum_is_mod() ? '<details><summary>Delete</summary>' . fm_mod_button("act=delepost&post={$id}", 'Delete this post', 'danger') . '</details>' : '');
-    return "<article class='fm-post' id='p{$id}'>{$who}<div class='fm-body'><header><a href='#p{$id}'>#{$n}</a> " . fm_when((int)$p['fp_time']) . ($subject !== '' && $n > 1 ? "<b>{$subject}</b>" : '') . "</header><div class='fm-words'>" . forum_html((string)$p['fp_text']) . "</div>{$edited}{$sign}<footer>{$tools}</footer></div></article>";
+    return "<article class='fm-post' id='p{$id}'>{$who}<div class='fm-body'><header><a href='#p{$id}'>#{$n}</a> " . fm_when((int)$p['fp_time']) . ($subject !== '' && $n > 1 ? "<b>{$subject}</b>" : '') . "</header>" . ((int)$p['blocked'] === 1 ? "<details class='fm-hid'><summary>From somebody on your black list. Show it</summary>" : '') . "<div class='fm-words'>" . forum_html((string)$p['fp_text']) . "</div>{$edited}{$sign}" . ((int)$p['blocked'] === 1 ? '</details>' : '') . "<footer>{$tools}</footer></div></article>";
 }
 
 /** A moderator's button: a post to an address that carries the link token. */

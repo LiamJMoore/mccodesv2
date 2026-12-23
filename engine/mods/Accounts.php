@@ -45,6 +45,8 @@ function accounts_mark(int $userid): void
     $db->run('INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `last_at` = VALUES(`last_at`)',
         [substr(hash_hmac('sha256', $number, 'device' . ($_CONFIG['code'] ?? '')), 0, 32), $userid, $now, $now]);
     accounts_forget($now);
+    proof_forget($now);
+    deals_forget($now);
 }
 
 /** Clear the marks nobody has used for 90 days. */

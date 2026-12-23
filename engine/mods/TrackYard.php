@@ -218,6 +218,9 @@ function track_offer(int $userid, int $horse, string $who, int $n): array|string
         if ($h['state'] !== 'in' || $n > $free) {
             return $h['state'] !== 'in' ? 'Only a horse in training has shares to sell.' : 'You can offer ' . max(0, $free) . ' at most. Whoever holds the reins keeps ' . MCC_TRACK_REINS . '.';
         }
+        if ($n > 0 && ($no = talk_blocks($userid, (int)$to['userid'])) !== null) {
+            return $no;
+        }
         $new = $n > 0 && (int)($all[(int)$to['userid']]['offered'] ?? 0) !== $n;
         $db->run('INSERT INTO `v4_track_shares` (`horse`, `userid`, `n`, `offered`) VALUES (?, ?, 0, ?) ON DUPLICATE KEY UPDATE `offered` = VALUES(`offered`)', [$h['id'], (int)$to['userid'], $n]);
         return ['name' => $h['name'], 'who' => $to['username'], 'n' => $n, 'new' => $new];

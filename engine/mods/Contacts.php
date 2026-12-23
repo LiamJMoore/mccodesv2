@@ -12,11 +12,12 @@ declare(strict_types=1);
  */
 const MCC_LISTS = [
     'friends' => ['table' => 'friendslist', 'p' => 'fl', 'counter' => 'friend_count', 'comment' => true, 'page' => 'friendslist.php', 'title' => 'Friends List', 'one' => 'friend', 'donator' => true],
-    'enemies' => ['table' => 'blacklist', 'p' => 'bl', 'counter' => 'enemy_count', 'comment' => true, 'page' => 'blacklist.php', 'title' => 'Black List', 'one' => 'enemy', 'donator' => true],
+    'enemies' => ['table' => 'blacklist', 'p' => 'bl', 'counter' => 'enemy_count', 'comment' => true, 'page' => 'blacklist.php', 'title' => 'Black List', 'one' => 'enemy', 'donator' => false],
     'contacts' => ['table' => 'contactlist', 'p' => 'cl', 'counter' => null, 'comment' => false, 'page' => 'contactlist.php', 'title' => 'Mail Contacts', 'one' => 'contact', 'donator' => false],
     'targets' => ['table' => 'v4_targets', 'p' => 'tg', 'counter' => null, 'comment' => false, 'page' => 'targets.php', 'title' => 'Targets', 'one' => 'target', 'donator' => false, 'max' => 40],
 ];
 const MCC_LIST_MAX = 200;                 // entries in one list, unless it says 'max'
+const MCC_BLOCK_MAX = [200, 500];         // names on the black list: anybody, and a member
 const MCC_ONLINE_SECONDS = 900;
 
 function contact_comment_clean(string $text): string
@@ -33,7 +34,7 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
         return 'You cannot add yourself.';
     }
     $why = 'There is no such player.';
-    $db->attempt(function () use ($db, $L, $userid, $who, $comment, &$why) {
+    $db->attempt(function () use ($db, $L, $list, $userid, $who, $comment, &$why) {
         // the player's own row is the lock: two adds at once take turns, so nobody is listed twice
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         if ($db->value('SELECT `userid` FROM `users` WHERE `userid` = ?', [$who]) === null) {
@@ -44,8 +45,9 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
             $why = 'They are already on this list.';
             return false;
         }
-        if (count($have) >= ($L['max'] ?? MCC_LIST_MAX)) {
-            $why = 'This list is full (' . ($L['max'] ?? MCC_LIST_MAX) . ').';
+        $most = $list === 'enemies' ? block_most($userid) : ($L['max'] ?? MCC_LIST_MAX);
+        if (count($have) >= $most) {
+            $why = "This list is full ({$most}).";
             return false;
         }
         $row = ["{$L['p']}_ADDER" => $userid, "{$L['p']}_ADDED" => $who];
@@ -59,6 +61,9 @@ function contact_add(string $list, int $userid, int $who, string $comment = ''):
         $why = null;
         return true;
     });
+    if ($why === null && $list === 'enemies') {
+        block_after($userid, $who);
+    }
     return $why;
 }
 

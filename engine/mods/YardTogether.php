@@ -424,7 +424,7 @@ function yard_send(array $ir, int $to, string $kind, string $note): string
         $no = $out = '';
         [$p, $y] = $was = yard_open($to);                            // the prisoner first, whoever sends: two senders wait for each other here
         $r = yard_prisoner($to);
-        $no = (string)yard_gate_no($ir, $r);
+        $no = (string)(yard_gate_no($ir, $r) ?? talk_blocks($me, $to));
         if ($no !== '') {
             return false;
         }

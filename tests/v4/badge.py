@@ -279,7 +279,7 @@ def cases(srv, admin, p1, p2, more):
     check(num("SELECT COUNT(*) FROM v4_staff_acts") == 0 and num("SELECT COUNT(*) FROM preports") == 2, "the other cannot answer it")
     t = token(has, "/staff.php", "name='case'")
     has.get("/staff.php", {"case": "report", "ref": 2, "do": "mute60", "upto": upto, "reason": "Rude in chat", "verf": t})
-    check(num("SELECT COUNT(*) FROM preports") == 0 and num("SELECT COUNT(*) FROM v4_chat_mutes WHERE userid = 2") == 1 and num("SELECT COUNT(*) FROM events WHERE evUSER IN (11, 12)") == 2, "muting from the case mutes, closes both reports and tells both reporters")
+    check(num("SELECT COUNT(*) FROM preports WHERE prSTATE = 'open'") == 0 and num("SELECT COUNT(*) FROM preports AS r INNER JOIN v4_staff_acts AS a ON a.id = r.prACT WHERE r.prSTATE = 'acted' AND a.kind = 'mute'") == 2 and num("SELECT COUNT(*) FROM v4_chat_mutes WHERE userid = 2") == 1 and num("SELECT COUNT(*) FROM events WHERE evUSER IN (11, 12)") == 2, "muting from the case mutes, closes both reports, keeps them with the decision and tells both reporters")
     t = token(has, "/staff.php", "name='duty'")
     has.get("/staff.php", {"case": "report", "ref": 2, "do": "warn", "upto": upto, "verf": t})
     check(num("SELECT COUNT(*) FROM v4_staff_acts") == 1, "a case already closed is not answered twice")
@@ -288,7 +288,7 @@ def cases(srv, admin, p1, p2, more):
     body = has.get("/staff.php")[2]
     t = token(has, "/staff.php", "name='duty'")
     has.get("/staff.php", {"case": "report", "ref": held, "do": "dismiss", "upto": 9999, "verf": t})
-    check("It was them" not in body and num("SELECT COUNT(*) FROM preports") == 1, "nobody sees or closes a report about themselves")
+    check("It was them" not in body and num("SELECT COUNT(*) FROM preports WHERE prSTATE = 'open'") == 1, "nobody sees or closes a report about themselves")
     sql("DELETE FROM preports; DELETE FROM v4_staff_claims")
     # a ticket, answered from the desk
     send(p1, "/tickets.php", "name='subject'", {"do": "open", "topic": "bug", "subject": "Lost", "text": "My hat"})

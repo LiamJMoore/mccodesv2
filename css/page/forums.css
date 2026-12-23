@@ -91,3 +91,4 @@
 .fm-words table{display:block;margin:0}.fm-words tbody,.fm-words tr,.fm-words td{display:block}
 .quotemain+br,.codemain+br{display:none}
 .codemain code{padding:0;background:none}
+.fm-hid summary{display:flex;align-items:center;min-height:44px;color:var(--mute);cursor:pointer}

@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: the player's enemies list. The work is in engine/mods/Contacts.php.
+ * LMCodes: the player's black list: who cannot reach them. The work is in engine/mods/Blocks.php.
  */
 global $ir, $h;
 require_once('globals.php');
-contact_page('enemies', $ir);
+block_page($ir);
 $h->endpage();
