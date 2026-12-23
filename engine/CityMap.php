@@ -101,6 +101,7 @@ function city_places(array $ir): array
             'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
             'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
+            'cinema.php' => ['ticket', 'The Picture House', 'The week\'s real deeds on the screen, and a vote for the best.', 'dome'],
             'crystalshop.php' => ['gold', 'Gold Shop', 'Refills, name colours, badges.', 'gemhouse'],
         ]],
         'yard' => ['The Yard', [
@@ -123,7 +124,7 @@ function city_places(array $ir): array
             'pawn.php' => ['ticket', 'The Pawnbroker', 'Money on your things, and other people\'s things for sale.', 'shop'],
             'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
             'funny.php' => ['news', 'Funny Money', 'A press in a cellar, and notes that are nearly right.', 'factory'],
-            'missions.php' => ['target', 'Missions', 'Three jobs a day.', 'billboard'],
+            'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
         ]],
         'back' => ['Back Streets', [
             'criminal.php' => ['mask', 'Crimes', 'Spend brave, earn cash and experience.', 'tenement'],
@@ -187,7 +188,8 @@ function city_offices(array $ir): array
     $groups = [
         'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['edge.php', 'chart', 'Your Edge'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
             (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], ['books.php', 'chart', 'The Books'], ['secrets.php', 'book', 'Your Notebook'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
-        'Rewards' => [['daily.php', 'gift', 'Daily Reward'], ['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
+        'Rewards' => [['missions.php', 'target', 'Missions'], ['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
+        'At the casino' => [['slotsmachine.php', 'dice', 'Slots'], ['roulette.php', 'dice', 'Roulette'], ['lucky.php', 'gift', 'Lucky Boxes']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['targets.php', 'crosshair', 'Targets'], ['notebook.php', 'book', 'Little Black Book'], ['films.php', 'eye', 'Projection Room'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
         'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['newspaper.php?see=ads', 'news', 'Small Ads'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
