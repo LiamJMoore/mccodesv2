@@ -43,15 +43,12 @@ try:
     repo, site = os.path.join(top, "repo"), os.path.join(top, "public_html")
     os.makedirs(site, 0o750)
     os.chmod(site, 0o750)
-    # the files as they are now, committed or not, in a repository of their own
-    names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
-    for n in names:
-        if n and os.path.isfile(os.path.join(ROOT, n)):
-            os.makedirs(os.path.dirname(os.path.join(repo, n)), exist_ok=True)
-            shutil.copy(os.path.join(ROOT, n), os.path.join(repo, n))
+    # the files as they are now, in a repository of their own (.gitignore keeps config.php out of it)
+    shutil.copytree(ROOT, repo, ignore=shutil.ignore_patterns(".git", "vendor", "__pycache__"))
     run("git", "init", "-q")
     write(repo, "old page.php", "<?php\n")
     commit("one")
+    check("config.php" not in run("git", "ls-files").split("\n"), "config.php is not in the repository")
 
     with open(os.path.join(repo, ".cpanel.yml")) as f:
         check("/bin/bash tools/deploy.sh" in f.read(), "cPanel is told to run it")
