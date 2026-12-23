@@ -27,8 +27,8 @@ declare(strict_types=1);
  * and what was bought cannot be sold again. Company tills are never touched: the big job is only for the city's own firms.
  *
  * MONEY. Something turns up every second or third shift and is worth 5 to 8% of a day's work sold, more to a buyer who wants it that day. The
- * big job is MCC_INSIDER_HAUL days' work for eight to twelve shifts, three more to sit out, and two weeks' rest. tools/dev/insider_sim.php
- * plays it: about 10% of a day's work a day in all, a little under a third of what the big scores bring.
+ * big job is MCC_INSIDER_HAUL days' work for about twelve shifts, three of them sat out, and two weeks' rest; a careful player keeps two
+ * thirds of it. tools/dev/insider_sim.php plays it: about an eighth of a day's work a day in all, some two fifths of what the big scores bring.
  *
  * Every change locks the player, then their row here. The page sends `seq`, so what is pressed twice happens once.
  */
@@ -76,7 +76,7 @@ const MCC_INSIDER_TOP = 4;                    // how ready one thing can be...
 const MCC_INSIDER_READY = 6;                  // ...and all three together before anybody goes, with none at nothing
 const MCC_INSIDER_TRACE = [[8, 40], [18, 55]];           // careful and bold: how much it weighs, and percent that it is laid at your door
 const MCC_INSIDER_METHOD = 1.6;               // times as much, when it is the sort the detective is good at
-const MCC_INSIDER_PLANT = [20, 10, 70];       // laid at a colleague's door, off yours, percent that it works; if not it is on you
+const MCC_INSIDER_PLANT = [20, 15, 70];       // laid at a colleague's door, off yours, percent that it works; if not it is on you
 const MCC_INSIDER_LOW = 12;                   // off you, for an hour of plain work
 const MCC_INSIDER_TAKEN = 60;                 // on a colleague, and they are taken for it
 const MCC_INSIDER_SPOKE = 15;                 // on you, for speaking up

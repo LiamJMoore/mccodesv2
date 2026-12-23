@@ -23,6 +23,12 @@ function insider_unready(array $me): ?string
     };
 }
 
+/** What there is to learn from it: a twentieth of the money, and never more than half a level. */
+function insider_exp(int $money, int $level): int
+{
+    return max(1, (int)min($money / 20, level_need($level) / 2));
+}
+
 /** What everything would come to, if it all went quietly. */
 function insider_haul(int $level): int
 {
@@ -369,7 +375,7 @@ function insider_end(array &$me, string $how, int $keep, array &$later): array
     }
     if ($money > 0) {
         heist_money($id, $money, 'the inside job at ' . $p['firm']);
-        $out['exp'] = (int)bonus_apply(intdiv($money, 20), $id, 'exp_gain');
+        $out['exp'] = (int)bonus_apply(insider_exp($money, $me['level']), $id, 'exp_gain');
         $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$out['exp'], $id]);
     }
     $firm = $p['firm'];
