@@ -1,11 +1,14 @@
 @charset "ISO-8859-1";
 @import url("../people.css?1");
-/* A gang from outside: what they are on the left, who they are on the right. */
-.gang{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0 44px}
-.gang h4{margin-top:0}
-.gang-n{margin:0 0 6px;color:var(--mute);font-size:17px}.gang-n b{color:var(--ink);font:900 44px/1 var(--disp);font-variant-numeric:tabular-nums}
+@import url("parts-doors.css?1");
+/* A gang from outside: its front and the way in on the left, what they say and who they are on the right. */
+.gang{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 44px;align-items:start}
+.gang h4{margin-top:0}.gang section+section{margin-top:28px}
+.gang-back{margin:0 0 14px}.gang-back a{display:inline-flex;align-items:center;min-height:44px}
+.gang-side>.front{margin:0 5px 26px}
 .gang-war{padding:10px 14px;border-radius:var(--r2);background:#361918;color:#F9A7A1}.gang-war a{color:#FFD9D6}
-.gang-desc{margin:18px 0;padding:18px 0;border:solid var(--line);border-width:1px 0;overflow-wrap:anywhere}
-.gang-apply{display:grid;gap:8px}.gang-apply label{font-weight:600}.gang-apply button{justify-self:start}
+.gang-desc{margin:0 0 18px;overflow-wrap:anywhere;font-size:16px}
+.gang-apply{display:grid;gap:8px;margin-bottom:22px}.gang-apply label{font-weight:600}.gang-apply button{justify-self:start;min-height:44px}.gang-apply p{margin:0}
 .gang-apply textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
-@media (max-width:800px){.gang{grid-template-columns:1fr}.gang h4{margin-top:22px}}
+.gang-report{display:flex;flex-wrap:wrap;gap:10px}.gang-report button{min-height:44px}
+@media (max-width:900px){.gang{grid-template-columns:minmax(0,1fr)}.gang-side{margin-bottom:26px}}
