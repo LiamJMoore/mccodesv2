@@ -41,6 +41,7 @@ return [
     'gym' => ['group' => 'Start here', 'title' => 'Training', 'icon' => 'dumbbell',
         'text' => ['Energy goes in, stats come out. How much depends on your will at the time, so train when it is full.',
             '<b>Strength</b> is how hard you hit. <b>Agility</b> is how often, and how often they do not. <b>Guard</b> is how little it hurts. <b>Labour</b> and <b>IQ</b> get you jobs, and are worked up by jobs and courses.',
+            'You start in a cellar. There are seven gyms above it and three rooms beside them, and each is better at some stats than others. Train enough, pay once, and it is yours for good. Go wherever suits what you are working on.',
             'One big number loses to three decent ones.'], 'go' => ['gym.php' => 'Gym', 'education.php' => 'Courses']],
     'around' => ['group' => 'Start here', 'title' => 'Getting around', 'icon' => 'search',
         'text' => ['Press <b>/</b> on a keyboard, or Go to in the menu, and type where you want to be. It finds pages, and people too.',
