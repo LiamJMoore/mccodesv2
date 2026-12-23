@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   - Heat takes points off every later roll, most of all the getaway. At 100 the job is blown there and then.
  *   - The last phase is the getaway. If that fails, the take is gone and some of the crew are jailed or hurt.
  *   - Between phases the crew can walk away with half of what they hold, and no roll.
+ * Who is asked, the same crew again, and crews that promise each other nothing are in HeistCrew.php.
  *
  * WHAT IT IS WORTH (the sums; tests/v4/crew.py works them out again from the numbers below and fails if they drift)
  * The yardstick is an evening of crimes. Brave comes back at (maxbrave / 10 + 0.5) every 5 minutes and maxbrave is
@@ -289,17 +290,20 @@ function heist_load(int $id, bool $lock = false): ?array
     if ($h === null || !isset(MCC_HEIST_JOBS[$h['job']])) {
         return null;
     }
-    foreach (['id', 'leader', 'city', 'gang', 'phase', 'heat', 'take', 'outlay', 'rev', 'created', 'touched', 'ended'] as $k) {
+    foreach (['id', 'leader', 'city', 'gang', 'phase', 'heat', 'take', 'outlay', 'rev', 'created', 'touched', 'ended', 'life', 'again'] as $k) {
         $h[$k] = (int)$h[$k];
     }
     $h['prep'] = $h['prep'] === '' ? [] : explode(',', $h['prep']);
     $h['log'] = json_decode($h['log'], true) ?: [];
     $h['crew'] = array_fill_keys(heist_places($h['job']), null);
-    foreach ($db->all('SELECT `m`.*, `u`.`username`, `u`.`level`, `u`.`brave` AS `has_brave`, `u`.`jail` AS `in_jail`, `u`.`hospital` AS `in_hospital`, `s`.`strength`, `s`.`agility`, `s`.`labour`, `s`.`IQ`
-                       FROM `v4_heist_crew` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` LEFT JOIN `userstats` AS `s` ON `s`.`userid` = `m`.`userid`
+    foreach ($db->all('SELECT `m`.*, `u`.`username`, `u`.`level`, `u`.`brave` AS `has_brave`, `u`.`jail` AS `in_jail`, `u`.`hospital` AS `in_hospital`, `s`.`strength`, `s`.`agility`, `s`.`labour`, `s`.`IQ`, `p`.`free_at`, `p`.`fair`, `p`.`ran`
+                       FROM `v4_heist_crew` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` LEFT JOIN `userstats` AS `s` ON `s`.`userid` = `m`.`userid` LEFT JOIN `v4_heist_players` AS `p` ON `p`.`userid` = `m`.`userid`
                        WHERE `m`.`heist` = ? ORDER BY `m`.`joined`, `m`.`userid`', [$id]) as $m) {
-        foreach (['userid', 'ready', 'fee', 'joined', 'paid', 'exp', 'jail', 'hospital', 'level', 'has_brave', 'in_jail', 'in_hospital'] as $k) {
+        foreach (['userid', 'ready', 'fee', 'joined', 'paid', 'exp', 'jail', 'hospital', 'level', 'has_brave', 'in_jail', 'in_hospital', 'ready_at', 'free_at', 'fair', 'ran'] as $k) {
             $m[$k] = (int)$m[$k];
+        }
+        if ($h['state'] === 'lobby' && $h['life'] > MCC_HEIST_LOBBY_LIFE && $m['userid'] > 0 && $m['userid'] !== $h['leader'] && $m['ready_at'] < time() - MCC_HEIST_READY) {
+            $m['ready'] = 0;                              // a crew can wait a day; being ready does not
         }
         $m['name'] = $m['userid'] > 0 ? (string)($m['username'] ?? 'Somebody') : 'Hired hand';
         $m['stat'] = (float)$m[MCC_HEIST_ROLES[$m['role']]['stat']];
@@ -345,7 +349,7 @@ function heist_odds(array $h, int $phase, string $way): int
  */
 function heist_deciders(array $h, ?int $now = null): array
 {
-    $age = ($now ?? time()) - $h['touched'];
+    $age = ($now ?? time()) - heist_since($h);
     $players = heist_players($h);
     $lead = $h['crew'][MCC_HEIST_JOBS[$h['job']]['phases'][$h['phase']]['role']];
     $able = $lead['free'] ? [$lead['userid']] : [];
@@ -373,10 +377,10 @@ function heist_can_bail(array $h, int $userid, ?int $now = null): bool
 function heist_open_crews(int $userid, int $city, int $gang, int $level): array
 {
     global $db;
-    $rows = $db->all("SELECT `h`.`id`, `h`.`job`, `h`.`share`, `h`.`leader`, `u`.`username`, `u`.`level`, (SELECT GROUP_CONCAT(`role`) FROM `v4_heist_crew` WHERE `heist` = `h`.`id`) AS `taken`
-                      FROM `v4_heists` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`leader`
-                      WHERE `h`.`state` = 'lobby' AND `h`.`touched` > ? AND ((`h`.`share` = 'city' AND `h`.`city` = ?) OR (`h`.`share` = 'gang' AND `h`.`gang` = ? AND `h`.`gang` > 0))
-                      ORDER BY `h`.`touched` DESC LIMIT 30", [time() - MCC_HEIST_LOBBY_LIFE, $city, $gang]);
+    $rows = $db->all("SELECT `h`.`id`, `h`.`job`, `h`.`share`, `h`.`deal`, `h`.`leader`, `u`.`username`, `u`.`level`, COALESCE(`p`.`fair`, 0) AS `fair`, COALESCE(`p`.`ran`, 0) AS `ran`, (SELECT GROUP_CONCAT(`role`) FROM `v4_heist_crew` WHERE `heist` = `h`.`id`) AS `taken`
+                      FROM `v4_heists` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`leader` LEFT JOIN `v4_heist_players` AS `p` ON `p`.`userid` = `h`.`leader`
+                      WHERE `h`.`state` = 'lobby' AND `h`.`touched` + `h`.`life` > ? AND ((`h`.`share` = 'city' AND `h`.`city` = ?) OR (`h`.`share` = 'gang' AND `h`.`gang` = ? AND `h`.`gang` > 0))
+                      ORDER BY `h`.`touched` DESC LIMIT 30", [time(), $city, $gang]);
     $out = [];
     foreach ($rows as $r) {
         if (!isset(MCC_HEIST_JOBS[$r['job']])) {
@@ -448,28 +452,28 @@ function heist_claim(int $userid, int $id): bool
     return $db->exec('UPDATE `v4_heist_players` SET `heist` = ?, `report` = 0 WHERE `userid` = ? AND `heist` = 0', [$id, $userid]) === 1;
 }
 
-/** Why this player cannot take on a job now, or null. */
-function heist_unfit(int $userid, string $job): ?string
+/** Why this player cannot take on a job now, or null. With $rested false they may still be lying low, or lying in hospital: that crew waits for its people, and the start asks again. */
+function heist_unfit(int $userid, string $job, bool $rested = true): ?string
 {
     global $db;
     $u = $db->row('SELECT `level`, `jail`, `hospital` FROM `users` WHERE `userid` = ?', [$userid]);
-    if ($u === null || (int)$u['jail'] > 0 || (int)$u['hospital'] > 0) {
+    if ($u === null || ($rested && ((int)$u['jail'] > 0 || (int)$u['hospital'] > 0))) {
         return 'You are in no state to join a crew.';
     }
     if ((int)$u['level'] < MCC_HEIST_JOBS[$job]['level']) {
         return 'Nobody will take you on that job before level ' . MCC_HEIST_JOBS[$job]['level'] . '.';
     }
-    return heist_player($userid)['free_at'] > time() ? 'You are lying low after the last one.' : null;
+    return $rested && heist_player($userid)['free_at'] > time() ? 'You are lying low after the last one.' : null;
 }
 
-/** Open a crew. $share is 'city', 'gang' or 'none'. */
-function heist_open(int $userid, string $job, string $role, string $share): ?string
+/** Open a crew. $share is 'city', 'gang' or 'none'; $deal 'even', or 'open' for no promises; $again the old heist whose crew is being called together. */
+function heist_open(int $userid, string $job, string $role, string $share, string $deal = 'even', int $again = 0): ?string
 {
     global $db;
-    if (!isset(MCC_HEIST_JOBS[$job]) || !in_array($role, heist_places($job), true) || !in_array($share, ['city', 'gang', 'none'], true)) {
+    if (!isset(MCC_HEIST_JOBS[$job]) || !in_array($role, heist_places($job), true) || !in_array($share, ['city', 'gang', 'none'], true) || !in_array($deal, ['even', 'open'], true)) {
         return 'Pick a job and a role on it.';
     }
-    $why = heist_unfit($userid, $job);
+    $why = heist_unfit($userid, $job, $again === 0) ?? ($deal === 'open' ? heist_open_bar($userid) : null);
     $u = $db->row('SELECT `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
     if ($why === null && $share === 'gang' && (int)$u['gang'] === 0) {
         $why = 'You have no gang to share it with.';
@@ -478,9 +482,9 @@ function heist_open(int $userid, string $job, string $role, string $share): ?str
         return $why;
     }
     $why = 'You are already in a crew.';
-    $db->attempt(function () use ($db, $userid, $job, $role, $share, $u, &$why) {
+    $db->attempt(function () use ($db, $userid, $job, $role, $share, $deal, $again, $u, &$why) {
         $now = time();
-        $id = $db->insert('v4_heists', ['job' => $job, 'leader' => $userid, 'city' => (int)$u['location'], 'gang' => (int)$u['gang'], 'share' => $share, 'log' => '[]', 'created' => $now, 'touched' => $now]);
+        $id = $db->insert('v4_heists', ['job' => $job, 'leader' => $userid, 'city' => (int)$u['location'], 'gang' => (int)$u['gang'], 'share' => $share, 'deal' => $deal, 'again' => $again, 'life' => $again > 0 ? MCC_HEIST_KEEP : MCC_HEIST_LOBBY_LIFE, 'log' => '[]', 'created' => $now, 'touched' => $now]);
         if (!heist_claim($userid, $id)) {
             return false;
         }
@@ -491,21 +495,27 @@ function heist_open(int $userid, string $job, string $role, string $share): ?str
     return $why;
 }
 
-function heist_join(int $userid, int $id, string $role): ?string
+/** Take a place, by being asked or because the crew is open. $deal is what the player was told about the shares: joining on other terms than were read is not joining. */
+function heist_join(int $userid, int $id, string $role, string $deal = 'even'): ?string
 {
-    return heist_locked($id, function (array $h) use ($userid, $role) {
+    return heist_locked($id, function (array $h) use ($userid, $role, $deal) {
         global $db;
-        $u = $db->row('SELECT `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
+        $u = $db->row('SELECT `username`, `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
         if ($h['state'] !== 'lobby') {
             return 'They have gone without you.';
         }
-        if (!($h['share'] === 'city' && $h['city'] === (int)$u['location']) && !($h['share'] === 'gang' && $h['gang'] > 0 && $h['gang'] === (int)$u['gang'])) {
+        $state = crewask_state('heist', $h['id'], $userid);
+        $asked = $state === '' ? $h['again'] > 0 && $db->value('SELECT 1 FROM `v4_heist_crew` WHERE `heist` = ? AND `userid` = ?', [$h['again'], $userid]) !== null : $state !== 'out';
+        if (!$asked && !($h['share'] === 'city' && $h['city'] === (int)$u['location']) && !($h['share'] === 'gang' && $h['gang'] > 0 && $h['gang'] === (int)$u['gang'])) {
             return 'That crew is not open to you.';
         }
         if (!array_key_exists($role, $h['crew']) || $h['crew'][$role] !== null) {
             return 'That place is taken.';
         }
-        $why = heist_unfit($userid, $h['job']);
+        if ($deal !== $h['deal']) {
+            return $h['deal'] === 'open' ? 'That crew makes no promises, and you had not read that. Look again.' : 'That crew shares evenly after all. Look again.';
+        }
+        $why = heist_unfit($userid, $h['job'], !$asked) ?? ($h['deal'] === 'open' ? heist_open_bar($userid, array_keys(heist_players($h))) : null);
         if ($why !== null) {
             return $why;
         }
@@ -513,7 +523,10 @@ function heist_join(int $userid, int $id, string $role): ?string
             return 'You are already in a crew.';
         }
         $db->insert('v4_heist_crew', ['heist' => $h['id'], 'role' => $role, 'userid' => $userid, 'joined' => time()]);
+        crewask_joined('heist', $h['id'], $userid);
         heist_save($h['id']);
+        $left = count(array_filter($h['crew'], fn ($m) => $m === null)) - 1;
+        event_add($h['leader'], "<a href='viewuser.php?u={$userid}'>" . e((string)$u['username']) . '</a> is in on ' . MCC_HEIST_JOBS[$h['job']]['name'] . ', as ' . strtolower(MCC_HEIST_ROLES[$role]['name']) . '. ' . ($left === 0 ? 'The crew is full.' : ($left === 1 ? 'One place left.' : "{$left} places left.")) . " <a href='heist.php'>To the crew</a>");
         return null;
     });
 }
@@ -553,6 +566,7 @@ function heist_kick(int $userid, int $id, string $role): ?string
         $db->exec('DELETE FROM `v4_heist_crew` WHERE `heist` = ? AND `role` = ?', [$h['id'], $role]);
         if ($m['userid'] > 0) {
             $db->exec('UPDATE `v4_heist_players` SET `heist` = 0 WHERE `userid` = ? AND `heist` = ?', [$m['userid'], $h['id']]);
+            crewask_dropped('heist', $h['id'], $userid, $m['userid']);
             event_add($m['userid'], 'You were dropped from the crew for ' . MCC_HEIST_JOBS[$h['job']]['name'] . ". <a href='heist.php'>Find another</a>");
         }
         heist_money($userid, $m['fee'], 'hired hand sent home');
@@ -603,8 +617,12 @@ function heist_ready(int $userid, int $id, bool $ready): ?string
         if ($ready && $me['has_brave'] < $need) {
             return "The job takes {$need} brave and you have {$me['has_brave']}. Come back when you have it.";
         }
-        $db->exec('UPDATE `v4_heist_crew` SET `ready` = ? WHERE `heist` = ? AND `userid` = ?', [(int)$ready, $h['id'], $userid]);
+        $db->exec('UPDATE `v4_heist_crew` SET `ready` = ?, `ready_at` = ? WHERE `heist` = ? AND `userid` = ?', [(int)$ready, time(), $h['id'], $userid]);
         heist_save($h['id']);
+        $others = array_filter($h['crew'], fn ($m) => $m === null || ($m['userid'] !== $userid && $m['ready'] === 0));
+        if ($ready && !$others && $me['ready'] === 0 && $h['life'] > MCC_HEIST_LOBBY_LIFE) {
+            event_add($h['leader'], 'The whole crew is ready for ' . MCC_HEIST_JOBS[$h['job']]['name'] . ". <a href='heist.php'>Start the job</a>");
+        }
         return null;
     });
 }
@@ -659,11 +677,16 @@ function heist_disband(array $h): void
 function heist_sweep(): void
 {
     global $db;
-    $old = $db->all("SELECT `id` FROM `v4_heists` WHERE (`state` = 'lobby' AND `touched` <= ?) OR (`state` = 'running' AND `touched` <= ?) LIMIT 5", [time() - MCC_HEIST_LOBBY_LIFE, time() - MCC_HEIST_RUN_LIFE]);
+    $old = $db->all("(SELECT `id`, 0 AS `runner`, 0 AS `victim` FROM `v4_heists` WHERE (`state` = 'lobby' AND `touched` + `life` <= ?) OR (`state` = 'running' AND `touched` <= ?) LIMIT 5)
+                     UNION ALL (SELECT `heist`, `runner`, `victim` FROM `v4_heist_buried` WHERE `state` = 'held' AND `until` <= ? LIMIT 6)", [time(), time() - MCC_HEIST_RUN_LIFE, time()]);
     foreach ($old as $r) {
+        if ((int)$r['runner'] > 0) {
+            heist_dig_due((int)$r['id'], (int)$r['runner'], (int)$r['victim']);
+            continue;
+        }
         heist_locked((int)$r['id'], function (array $h) {
             $age = time() - $h['touched'];              // looked at again now the row is held: somebody may have moved it on
-            if ($h['state'] === 'lobby' && $age >= MCC_HEIST_LOBBY_LIFE) {
+            if ($h['state'] === 'lobby' && $age >= $h['life']) {
                 foreach (heist_players($h) as $id => $m) {
                     event_add($id, 'The crew for ' . MCC_HEIST_JOBS[$h['job']]['name'] . ' sat too long and broke up.' . ($id === $h['leader'] && $h['outlay'] > 0 ? ' You got your ' . money_formatter($h['outlay']) . ' back.' : ''));
                 }
@@ -738,6 +761,9 @@ function heist_choose(int $userid, int $id, int $phase, string $way): ?string
         if (!isset($phases[$phase]['ways'][$way])) {
             return 'There is no such way in.';
         }
+        if (heist_quiet_left($h) > 0) {
+            return 'Somebody is still making up their mind. The door waits for them, but not for long.';
+        }
         if (!in_array($userid, heist_deciders($h), true)) {
             return 'This one is not your call.';
         }
@@ -782,6 +808,7 @@ function heist_finish(array $h, string $state, int $take): void
     $players = heist_players($h);
     ksort($players);                                     // the same order as heist_start
     $split = heist_split($take, $h['outlay'], count($h['crew']), count($players));
+    $moves = $state === 'won' && heist_deal_on($h) ? heist_moves(array_column($players, 'quiet', 'userid'), $split['each'], array_map(fn () => random_int(1, 100), $players)) : [];
     $fate = array_fill_keys(array_keys($players), '');
     if ($state === 'busted') {
         foreach ($fate as $uid => $_) {
@@ -794,6 +821,7 @@ function heist_finish(array $h, string $state, int $take): void
     }
     foreach ($players as $uid => $m) {
         $pay = $state === 'busted' ? 0 : bonus_apply($split['each'], $uid, 'heist_pay');
+        $pay = max(0, $pay + ($moves[$uid]['now'] ?? $split['each']) - $split['each']);      // a bonus is on their own share, and stays theirs
         $back = $uid === $h['leader'] ? $split['back'] : 0;
         $exp = (int)bonus_apply($state === 'won' ? $job['exp'] : intdiv($job['exp'], $state === 'bailed' ? 4 : 10), $uid, 'exp_gain');
         $jail = $fate[$uid] === 'jail' ? max(1, (int)bonus_apply($job['jail'], $uid, 'jail_time')) : 0;
@@ -811,11 +839,12 @@ function heist_finish(array $h, string $state, int $take): void
         progress_add($uid, 'heist_money', $pay);
         heat_add($uid, MCC_HEAT_HEISTS[$state], ($state === 'won' ? 'pulled off' : 'were on') . " the {$job['name']} job");
         event_add($uid, match ($state) {
-            'won' => "You got away with the {$job['name']} job. Your cut is " . money_formatter($pay) . '.',
+            'won' => "You got away with the {$job['name']} job. Your cut is " . money_formatter($pay) . '.' . (($moves[$uid]['buried'] ?? []) ? ' You have ' . money_formatter(array_sum($moves[$uid]['buried'])) . ' more in the ground, for three days.' : ''),
             'bailed' => "The crew walked away from the {$job['name']} job. " . ($pay > 0 ? 'Your cut is ' . money_formatter($pay) . '.' : 'There was nothing to share.'),
             default => "The {$job['name']} job went wrong. " . ($jail > 0 ? "You are in jail for {$jail} minutes." : ($hospital > 0 ? "You are in hospital for {$hospital} minutes." : 'You slipped away.')),
         } . " <a href='heist.php?view={$h['id']}'>How it went</a>");
     }
+    heist_settle_moves($h, $moves);
     heist_save($h['id'], ['state' => $state, 'heat' => $h['heat'], 'take' => $take, 'log' => json_encode($h['log']), 'ended' => time()]);
     $with = count($players) - 1;
     $with = $with === 0 ? '' : " with {$with} other" . ($with === 1 ? '' : 's');
@@ -826,15 +855,21 @@ function heist_finish(array $h, string $state, int $take): void
     }
 }
 
+/** The pieces of a job's drawing, as engine/heist_plans.php describes them. */
+function heist_drawing(string $job): array
+{
+    static $plans = null;
+    $plans ??= require dirname(__DIR__) . '/heist_plans.php';
+    return $plans[$job];
+}
+
 /**
  * The drawing of a job. $at is the phase the crew is in (its room is lit, the ones before it are ticked off);
  * -1 draws the plan before the job, and the number of phases draws it finished. $failed lists phases that went wrong.
  */
 function heist_plan(string $job, int $at = -1, array $failed = []): string
 {
-    static $plans = null;
-    $plans ??= require dirname(__DIR__) . '/heist_plans.php';
-    $p = $plans[$job];
+    $p = heist_drawing($job);
     $rooms = $marks = '';
     $route = $walked = 'M' . implode(' ', $p['stops'][0]);
     foreach ($p['stops'] as $i => [$x, $y]) {

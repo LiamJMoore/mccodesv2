@@ -353,7 +353,8 @@ function score_join(int $userid, int $id): ?string
     return score_locked(0, $id, 'plan', function (array $s) use ($userid): ?string {
         global $db;
         $u = $db->row('SELECT `location`, `gang` FROM `users` WHERE `userid` = ?', [$userid]);
-        if (!($s['share'] === 'city' && $s['city'] === (int)$u['location']) && !($s['share'] === 'gang' && $s['gang'] > 0 && $s['gang'] === (int)$u['gang'])) {
+        $asked = in_array(crewask_state('score', $s['id'], $userid), ['asked', 'in', 'no'], true);      // by name, wherever they are
+        if (!$asked && !($s['share'] === 'city' && $s['city'] === (int)$u['location']) && !($s['share'] === 'gang' && $s['gang'] > 0 && $s['gang'] === (int)$u['gang'])) {
             return 'That crew is not open to you.';
         }
         $slot = score_slot($s);
@@ -367,10 +368,43 @@ function score_join(int $userid, int $id): ?string
             return 'You have a job on already.';
         }
         $db->insert('v4_score_crew', ['score' => $s['id'], 'slot' => $slot, 'userid' => $userid, 'joined' => time()]);
+        crewask_joined('score', $s['id'], $userid);
         score_save($s['id']);
         event_add($s['leader'], e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid])) . ' is in on ' . e(score_place($s['job'])['name']) . ". <a href='score.php'>The plan</a>");
         return null;
     });
+}
+
+/** Ask somebody by name. The rules of asking are HeistCrew.php's, and so is the day's lot of requests, which heists and big scores share. */
+function score_invite(int $userid, int $id, int $who): ?string
+{
+    return score_locked($userid, $id, 'plan', function (array $s) use ($userid, $who): ?string {
+        if (score_slot($s) === 0) {
+            return 'There is no place left for them.';
+        }
+        if (isset(score_players($s)[$who])) {
+            return 'They are here already.';
+        }
+        if (!isset(crewask_company($userid, 'score', $s['id'], score_place($s['job'])['level'])[$who])) {
+            return 'It has to be a friend, somebody from your gang or an old partner, who has been about this week and has the level for it.';
+        }
+        if (($why = crewask_send('score', $s['id'], $userid, $who)) !== null) {
+            return $why;
+        }
+        score_save($s['id']);
+        event_add($who, "<a href='viewuser.php?u={$userid}'>" . e(score_players($s)[$userid]['name']) . '</a> wants you in the crew for ' . e(score_place($s['job'])['name']) . ". <a href='score.php#asked'>Answer them</a>");
+        return null;
+    }, true);
+}
+
+/** Crews this player has been asked into that still have a place, the newest first, in the form score_crews() gives them. */
+function score_asked(int $userid): array
+{
+    global $db;
+    return $db->all("SELECT `s`.`id`, `s`.`job`, `s`.`rule`, `s`.`leader`, `u`.`username`, (SELECT COUNT(*) FROM `v4_score_crew` WHERE `score` = `s`.`id`) AS `n`
+                     FROM `v4_crew_asks` AS `a` INNER JOIN `v4_scores` AS `s` ON `s`.`id` = `a`.`crew` AND `s`.`state` = 'plan' INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`leader`
+                     WHERE `a`.`userid` = ? AND `a`.`kind` = 'score' AND `a`.`state` = 'asked' AND `s`.`touched` > ? AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `s`.`leader`)
+                     HAVING `n` < ? ORDER BY `a`.`at` DESC LIMIT 5", [$userid, time() - MCC_SCORE_STALE['plan'], $userid, MCC_SCORE_CREW]);
 }
 
 function score_hire(int $userid, int $id, string $who): ?string
@@ -402,6 +436,7 @@ function score_drop(int $userid, int $id, int $slot): ?string
         }
         score_out($s, $m);
         if ($m['userid'] > 0) {
+            crewask_dropped('score', $s['id'], $userid, $m['userid']);
             event_add($m['userid'], 'You were dropped from the crew for ' . e(score_place($s['job'])['name']) . '. What you paid for has been paid back.');
         }
         return null;

@@ -54,7 +54,7 @@ if (isset($_POST['do'])) {
     $list = fn (string $k): array => array_values(array_filter(is_array($_POST[$k] ?? null) ? $_POST[$k] : [], 'is_string'));
     if (!verify_csrf_code('score', in_str('verf', 64, '', $_POST))) {
         $_SESSION['score_said'] = play_expired();
-    } elseif ($id !== 0 && $id !== $me['score'] && $do !== 'join') {
+    } elseif ($id !== 0 && $id !== $me['score'] && !in_array($do, ['join', 'refuse'], true)) {
         score_said('info', 'Not your job', 'You are not in that crew any more.');
     } else {
         $got = null;
@@ -63,6 +63,8 @@ if (isset($_POST['do'])) {
             'open' => score_take_on($userid, in_str('job', 12, '', $_POST), in_str('rule', 8, '', $_POST), in_str('share', 8, 'none', $_POST)),
             'join' => score_join($userid, $id),
             'hire' => score_hire($userid, $id, in_str('who', 10, '', $_POST)),
+            'ask' => score_invite($userid, $id, in_int('who', 0, $_POST)),
+            'refuse' => crewask_refuse('score', $userid, $id),
             'drop' => score_drop($userid, $id, $slot),
             'share' => score_share($userid, $id, in_str('share', 8, '', $_POST)),
             'leave' => score_leave($userid, $id),
@@ -93,6 +95,10 @@ if (isset($_POST['do'])) {
         };
         if ($why !== null) {
             score_said('info', 'No go', e($why));
+        } elseif ($do === 'ask') {
+            score_said('info', 'Asked', 'They have been told. You will hear when they answer.');
+        } elseif ($do === 'refuse') {
+            score_said('info', 'No, thank you', 'They have been told.');
         } elseif ($do === 'look') {
             $l = MCC_SCORE_LOOKS[$got['when']];
             $got['ok'] ? score_said('win', $got['new'] ? 'It goes on the plan' : 'Nothing you did not know', $got['new'] ? "{$l[$got['level']]}." . ($got['level'] === 2 ? ' That is all there is to see at this hour.' : '') : '')
@@ -282,6 +288,14 @@ if ($s === null) {
     $p = score_place($pick);
     $rest = $me['free_at'] - $now;
     echo "<p class='lede'>One place, one night, and days of getting ready for it. Look it over, get what you need, tell everybody where to stand. Then go in, and find out what you forgot.</p>";
+    if ($asked = score_asked($userid)) {
+        echo "<h4 id='asked'>Somebody is asking for you</h4><ul class='s-crews s-asked'>";
+        foreach ($asked as $c) {
+            echo '<li>' . art_face_img((int)$c['leader'], 48) . '<div><b>' . e($c['username']) . ' wants you for ' . e(score_place($c['job'])['name']) . "</b><small>{$c['n']} of " . MCC_SCORE_CREW . ' so far' . ($c['rule'] !== '' ? '. ' . MCC_SCORE_RULES[$c['rule']][0] : '') . '. Days of planning, one night, equal shares for the players.</small></div>'
+                . score_form('join', '<button>Join them</button>', ['score' => $c['id']]) . score_form('refuse', "<button class='ghost'>No, thank you</button>", ['score' => $c['id']]) . '</li>';
+        }
+        echo '</ul>';
+    }
     echo "<div class='s-board'><section class='s-file'>" . score_blueprint($pick, ['known' => score_known($pick, [])]) . "<div><h4>{$p['name']}</h4><p class='s-seat'>" . e($p['seat']) . '.</p><p>' . e($p['text']) . '</p>';
     echo "<dl class='s-facts'><div><dt>In it, for one player</dt><dd>up to " . money_formatter(score_stake($pick)) . '</dd></div><div><dt>For four, each</dt><dd>up to ' . money_formatter(intdiv(score_stake($pick, 4), 4)) . '</dd></div><div><dt>Guards</dt><dd>' . count($p['guards']) . "</dd></div></dl><div class='s-prize'>" . score_picture('crown', $pick) . '<div><b>' . e($p['trophy'][0]) . '</b><p>' . e($p['trophy'][1]) . '</p></div></div>';
     if ($p['level'] > $level) {
@@ -422,6 +436,8 @@ if ($s['state'] === 'plan') {
     }
     echo '</div>';
     if ($leads && count($s['crew']) < MCC_SCORE_CREW) {
+        $people = array_diff_key(crewask_company($userid, 'score', $s['id'], $p['level']), score_players($s));
+        echo "<details class='s-hire'><summary>Ask a player by name</summary>" . crewask_html($people, false, fn (string $do, string $in): string => score_form($do, $in, $hid), 's-crews s-ask') . '</details>';
         $offers = array_diff_key(score_offers((int)$ir['level'], score_memory($userid)), array_flip(array_column($s['crew'], 'who')));
         echo "<details class='s-hire'" . (count($s['crew']) === 1 ? ' open' : '') . '><summary>Hire somebody (' . (MCC_SCORE_CREW - count($s['crew'])) . " free)</summary><ul class='s-people'>";
         foreach ($offers as $who => $o) {

@@ -87,10 +87,67 @@
 .h-sum{margin:0 0 6px}.h-sum div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dotted var(--line2)}
 .h-sum dt{color:var(--mute)}.h-sum dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .h-two form>button:only-of-type{margin-top:0}.h-crew+form{margin-top:16px}
+
+/* the people: who is asking for you, who you could ask, and what is in the ground */
+.h-asked ul,.h-people,.h-buried ul,.h-deeds,.h-small,.h-more{list-style:none;margin:0;padding:0}
+.h-asked{margin:0 0 22px;padding:16px 18px 6px;border-radius:var(--r);background:var(--card2);box-shadow:inset 0 0 0 1px var(--acc-edge)}
+.h-asked h4{margin:0 0 4px}
+.h-asked li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 14px;align-items:center;padding:12px 0}.h-asked li+li{border-top:1px solid var(--line)}
+.h-asked b{font:900 21px/1.2 var(--disp)}.h-asked li>div>small{display:block}
+.h-asked .h-warn,.h-answer{grid-column:1/-1}.h-asked .h-warn b,.h-warn b{font:600 15px/1.5 var(--body)}
+.h-answer,.h-answer form{display:flex;flex-wrap:wrap;gap:8px}.h-answer button{display:inline-flex;align-items:center;gap:7px;margin:0}
+.h-people li,.h-buried li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.h-people li>div,.h-buried li>div{flex:1;min-width:0}.h-people small,.h-buried small{display:block}
+.h-people button{margin:0;min-width:72px}
+.h-asking summary,.h-means summary,.h-warn summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--acc3)}
+.h-asking summary::before,.h-means summary::before,.h-warn summary::before{content:"+";font:900 20px var(--disp);width:14px}
+.h-asking details[open]>summary::before,.h-means[open]>summary::before,.h-warn details[open]>summary::before{content:"\2212"}
+.h-buried{margin:0 0 22px}.h-buried h4{margin:0 0 4px}.h-buried .btn{flex:none}
+.h-spade{display:grid;place-items:center;width:40px;height:40px;flex:none;color:var(--acc)}.h-spade svg,.h-pick svg:not(.ic),.hb-bags svg{fill:currentColor}
+.h-small{font-size:14px;color:var(--mute)}.h-small li{padding:4px 0 4px 16px;position:relative}.h-small li::before{content:"";position:absolute;left:2px;top:13px;width:6px;height:2px;background:var(--acc)}
+.h-warn{display:flex;gap:10px;padding:12px 14px 2px;margin:8px 0;border-radius:var(--r2);background:#2B1A17;color:var(--ink)}.h-warn .ic{flex:none;color:var(--bad);margin-top:2px}
+.h-open li .h-warn{order:3;flex:1 0 100%;margin:0}.h-open li:has(.h-warn){flex-wrap:wrap}
+.h-deal{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:0;border:0}.h-deal legend{margin-bottom:6px;font-weight:600}
+.h-deal label{position:relative;flex:1 1 200px;cursor:pointer}.h-deal input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.h-deal span{display:block;height:100%;padding:10px 12px;border-radius:var(--r2);background:#0E0E10;box-shadow:inset 0 0 0 1px var(--line2)}.h-deal b,.h-deal small{display:block}
+.h-deal input:checked+span{box-shadow:inset 0 0 0 2px var(--acc);background:#221C0C}.h-deal input:checked+span b::after{content:" (chosen)";font-weight:400;color:var(--acc3)}
+.h-deal input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}.h-deal input:disabled{cursor:default}.h-deal input:disabled+span b{color:var(--mute)}
+.h-again{margin:18px 0 10px}.h-again small{display:block;margin-top:6px}.h-again .big{width:100%}
+
+/* the last door, where nothing was promised */
+.h-quiet{margin-bottom:24px}.h-quiet h4{margin-top:0}
+.h-pick{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#0E0E10;color:var(--acc3)}
+.h-ways button:hover .h-pick,.h-ways button:focus-visible .h-pick{background:var(--acc);color:var(--on-gold)}
+.h-deeds{margin-bottom:22px}.h-deeds li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.h-deeds .d-ran b,.h-deeds .d-caught b{color:var(--bad)}
+
+/* the held breath: the plan, the crew walking into the room, the heat, and one line. Everything else on the page waits (js/page/heist.js) */
+.h-held>:not(h3):not(.h-breath){display:none!important}
+.h-breath{border:1px solid var(--line);border-radius:var(--r);background:var(--card2);overflow:hidden;cursor:pointer}
+.h-breath .hp{border-radius:0;max-height:52vh}.h-breath .h-gauges{border-bottom:1px solid var(--line)}
+.h-breath .h-heat i{transition:background-size var(--t,.9s) ease-in;box-shadow:inset -3px 0 0 var(--bad)}
+.hb-skip{margin:0;min-width:76px}
+.hb-say{position:relative;min-height:148px;padding:16px 18px 18px;text-align:center}
+.hb-say h4{margin:0;font-size:30px}.hb-say p{margin:6px auto 0}
+.hb-hush{color:var(--mute);opacity:0;transition:opacity .4s}.hb-told{display:none;font:900 34px/1.1 var(--disp)}.hb-told.ok{color:#A5E8C6}.hb-told.bad{color:var(--bad)}
+.hb-man path,.hb-man circle{fill:#F1EDE2;stroke:#0A0A0C;stroke-width:2}.hb-man.hand path,.hb-man.hand circle{fill:#8E8A80}.hb-man.you path,.hb-man.you circle{fill:var(--acc)}
+.hb-man .hat{stroke-width:2.5}
+.hb-ring circle{fill:none;stroke:var(--acc3);stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100;transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)}
+.hb-end{opacity:0;transform-box:fill-box;transform-origin:center}.hb-end circle{fill:#2F7E58}.hb-end.bad circle{fill:#B8413B}.hb-end path{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.h-breath .hp-mark.hp-now{opacity:0}
+.hb-count,.hb-gone{visibility:hidden}.hb-count{margin-top:10px}.hb-count b{display:block;font:900 44px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--acc3)}
+.hb-bags{display:flex;justify-content:center;gap:6px;height:32px;color:var(--acc)}.hb-bags i{opacity:.15}.hb-bags i.in{opacity:1}
+.hb-s2 .hb-hush{opacity:1}.hb-s3 .hb-hush{display:none}.hb-s3 .hb-told{display:block}.hb-s3 .hb-end{opacity:1}.hb-s4 .hb-count,.hb-s5 .hb-count,.hb-s5 .hb-gone{visibility:visible}
 @media (prefers-reduced-motion:no-preference){
-  .fresh~.h-stage .hp-walked{stroke-dasharray:900;animation:walk .7s ease-out}
+  .playing .hb-man{animation:hb-in 1s calc(var(--n)*.09s) both cubic-bezier(.45,.05,.4,1)}
+  .hb-s2 .hb-ring circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.25s linear}
+  .hb-s3 .hb-ring{opacity:0}.hb-s3 .hb-end{animation:hb-land .26s cubic-bezier(.2,.9,.25,1.4)}.hb-s3 .hb-told.bad{animation:shake .34s}
+  .hb-bags i.in{animation:pop .3s cubic-bezier(.2,.9,.25,1.4)}
 }
-@keyframes walk{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}
+@keyframes hb-in{from{transform:translate(var(--x),var(--y))}30%{transform:translate(calc(var(--x)*.7),calc(var(--y)*.7 - 5px))}60%{transform:translate(calc(var(--x)*.35),calc(var(--y)*.35 + 3px))}to{transform:none}}
+@keyframes hb-land{from{transform:scale(2.2);opacity:0}to{transform:none;opacity:1}}
+/* a level gained and a note in the corner would give it away as well */
+.h-hush .level-up,.h-hush .lvup,.h-hush .toast,.h-hush .slip-in{visibility:hidden}
 @media (max-width:1080px){.h-stand h4{margin-top:0!important}.h-lobby>div:first-child{display:contents}.h-stand{order:3}.h-board,.h-two{grid-template-columns:minmax(0,1fr)}.h-jobs{grid-template-columns:1fr 1fr;gap:0 16px}}
 @media (max-width:560px){
   .h-jobs{grid-template-columns:1fr}
@@ -100,5 +157,7 @@
   .h-open li{flex-wrap:wrap}.h-open form{flex-basis:100%;justify-content:stretch}.h-open form button{flex:1}
   .h-side{flex-direction:column;align-items:flex-end;gap:6px}
   .h-ways button,.h-shut{grid-template-columns:58px 1fr;gap:10px;padding:12px 10px}.h-odds{font-size:28px}
+  .h-asked{padding:14px 14px 4px}.h-answer form:first-child{flex:1 1 100%}.h-answer form:first-child button{flex:1 1 100%;justify-content:center}.h-buried li{flex-wrap:wrap}.h-buried .btn{flex:1 0 100%;text-align:center}
+  .h-pick{width:48px;height:48px}.hb-say{min-height:140px;padding:14px 12px 16px}.hb-told{font-size:28px}
   .h-past li{grid-template-columns:1fr auto}.h-past b{text-align:right}
 }
