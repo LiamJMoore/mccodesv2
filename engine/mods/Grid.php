@@ -399,12 +399,12 @@ function grid_why(array $r): string
 
 // ---- keeping it
 
-/** The plant players have running, added up as the system sees it. Whatever nobody has looked at for a fortnight has shut itself down (GridMarket.php). */
+/** The plant players have running, added up as the system sees it. Whatever nobody has looked at for a fortnight has shut itself down (GridMarket.php), and so has what owes all it may. */
 function grid_owned(int $slot): array
 {
     global $db;
     $out = ['wind' => [], 'solar' => [], 'peak' => [], 'batt' => array_fill(0, 48, 0.0), 'cable' => [0.0, 0.0, 0.0, 0.0], 'reserve' => 0.0];
-    $rows = $db->all("SELECT `kind`, `city`, `mode`, `bid`, `plan`, SUM(`kw`) / 1000 AS `mw` FROM `v4_grid_plants` WHERE `settled` >= ? AND NOT (`out_from` <= ? AND `out_to` > ?) AND `kind` <> 'nuke' GROUP BY `kind`, `city`, `mode`, `bid`, `plan`", [max(0, $slot - MCC_GRID_AWAY), $slot, $slot]);
+    $rows = $db->all("SELECT `kind`, `city`, `mode`, `bid`, `plan`, SUM(`kw`) / 1000 AS `mw` FROM `v4_grid_plants` WHERE `settled` >= ? AND NOT (`out_from` <= ? AND `out_to` > ?) AND `kind` <> 'nuke' AND `due` > -`paid` * " . MCC_GRID_OWES . " GROUP BY `kind`, `city`, `mode`, `bid`, `plan`", [max(0, $slot - MCC_GRID_AWAY), $slot, $slot]);
     foreach ($rows as $r) {
         $mw = 0.95 * (float)$r['mw'];
         if ($r['mode'] === 'reserve') {

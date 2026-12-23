@@ -190,6 +190,17 @@ def buying(srv, s):
     check(num("SELECT kw FROM v4_grid_plants WHERE city = 5") == 109, "where the wind is poorer the same money buys more")
 
 
+def stopped(s):
+    print("What owes all it may")
+    fresh()
+    c = add(kind="'cable'", plan="'oooo'", city=7, kw=1000000, due=-300001)
+    draws = lambda: php("echo json_encode(grid_owned(grid_last() + 1)['cable']);")
+    check(draws() == "[0,0,0,0]", "a cable that has stopped itself draws nothing, and moves nobody's price for nothing", draws())
+    sql(f"UPDATE v4_grid_plants SET due = 0 WHERE id = {c}")
+    check(draws() == "[-950,-950,-950,-950]", "and one that is running does", draws())
+    fresh()
+
+
 def telling(s, other):
     print("Telling it what to do")
     fresh()
@@ -340,6 +351,7 @@ def main():
         once(s)
         buying(srv, s)
         clear_of_the_edge()
+        stopped(s)
         telling(s, other)
         paying(srv, s)
         pages(s)
