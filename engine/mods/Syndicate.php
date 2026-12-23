@@ -20,8 +20,9 @@ declare(strict_types=1);
  * What it pays. The pot is the crew's: for each place and day, syn_pay(), a small share of that member's own day that grows
  * with their level. The vault keeps between a fifth and seven tenths of it, whoever starts it says which, and it cannot be changed after.
  * The house money is the vault's alone: MCC_SYN_HOUSE a day for each member who has been about lately (up to 20), times the plan.
- * On average a night brings about three quarters of both, so a gang of three makes about $4,500 a day for the vault and one of
- * twenty, with the biggest plan, about $90,000. The jobs it replaces brought gangs of those sizes about $7,500 and $775,000.
+ * On average a night brings about three quarters of both. With costs paid, three players of level 5 make about $3,600 a day for the
+ * vault, three of level 30 about $20,000, and a gang of twenty with the biggest plan about $100,000. The jobs it replaces brought
+ * a gang of three about $7,500 and one of twenty about $775,000, whatever their level.
  * tools/dev/income.php has the crew's side of it.
  *
  * Every order goes through gang_act(): the crew first, then the gang, then the operation, always in that order.

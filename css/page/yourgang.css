@@ -123,7 +123,7 @@
 .yg-shelf{list-style:none;margin:0 0 20px;padding:0}
 .yg-shelf>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .yg-shelf>li>.yg-row{flex-wrap:nowrap}.yg-shelf .yg-row select{flex:0 1 120px}
-.yg-shelf details{grid-column:1/-1}.yg-shelf details[open]{padding:0 0 8px}
+.yg-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 22px}.yg-acts details[open]{flex:1 0 100%}.yg-shelf details[open]{padding:0 0 8px}
 .yg-count{color:var(--mute);white-space:nowrap}
 
 /* war, the ladder and the book */
