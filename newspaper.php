@@ -2,18 +2,18 @@
 // Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * LMCodes: the daily paper. ?day=YYYY-MM-DD opens an old edition, ?see=back lists them, ?see=ads is the small ads, ?see=desk is for staff.
+ * LMCodes: the daily paper. ?day=YYYY-MM-DD opens an old edition, ?see=back lists them, ?see=ads is the small ads, ?see=cuttings the reader's own front pages, ?see=desk is for staff.
  * What is in it is decided in engine/mods/Courier.php; the pages players write are press.php.
  */
 global $db, $h, $ir, $userid;
 require_once('globals.php');
-$see = in_choice('see', ['back', 'ads', 'desk'], '', $_GET);
+$see = in_choice('see', ['back', 'ads', 'cuttings', 'desk'], '', $_GET);
 $today = date('Y-m-d');
 $said = '';
 $draft = ['kind' => 'sell', 'text' => '', 'days' => 3];
 $edition = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['safe', 'ad', 'name', 'strike'], in_choice('do', ['adback', 'adreport', 'adpull', 'unname'], '', $_POST), $_GET);
+    $do = in_choice('do', ['safe', 'ad', 'name', 'strike'], in_choice('do', ['adback', 'adreport', 'adpull', 'unname', 'pin'], '', $_POST), $_GET);
     $id = in_int('id', 0, $_POST);
     $form = ['safe' => 'courier_safe', 'ad' => 'courier_ad', 'name' => 'courier_name', 'strike' => 'courier_strike'][$do] ?? null;
     if ($do === 'ad') {
@@ -32,6 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $said = ads_withdraw($userid, $id) ? play_outcome('info', 'Taken back', 'It has stopped running.') : play_outcome('info', 'Nothing changed', 'That one is not running, or it is not yours.');
     } elseif ($do === 'adreport') {
         $said = ads_report($userid, $id) ? play_outcome('info', 'Reported', 'Staff will read it. The writer is not told.') : play_outcome('info', 'Nothing sent', 'You have already reported that, or it has gone.');
+    } elseif ($do === 'pin') {
+        $day = in_str('day', 10, '', $_POST);
+        $said = !cutting_pin($userid, $day) ? play_outcome('info', 'Nothing changed', 'You are not on that front page.') : play_outcome('info', $day === '' ? 'Taken down' : 'Pinned up', $day === '' ? 'Your profile is as it was.' : "Anybody who opens <a href='viewuser.php?u={$userid}'>your profile</a> can read it.");
     } elseif ($do === 'unname') {
         $out = in_int('out', 0, $_POST) === 1;
         courier_unname($userid, $out);
@@ -69,8 +72,8 @@ if ($see === 'desk' && !$desk) {
     $see = '';
 }
 if ($see !== '') {
-    echo "{$said}<div class='paper'>" . courier_mast(courier_name(), date('l, j F Y'), 'Price: whatever you can lift', ['back' => 'Everything we ever printed, and stand by', 'ads' => 'A line, a fee, a few days', 'desk' => 'Not for sale'][$see], $see)
-        . match ($see) { 'back' => courier_archive(in_str('month', 7, '', $_GET)), 'ads' => courier_ads_page($ir, $draft), 'desk' => courier_desk($ir) } . '</div>';
+    echo "{$said}<div class='paper'>" . courier_mast(courier_name(), date('l, j F Y'), 'Price: whatever you can lift', ['back' => 'Everything we ever printed, and stand by', 'ads' => 'A line, a fee, a few days', 'cuttings' => 'Kept in an envelope', 'desk' => 'Not for sale'][$see], $see)
+        . match ($see) { 'back' => courier_archive(in_str('month', 7, '', $_GET)), 'ads' => courier_ads_page($ir, $draft), 'cuttings' => cuttings_page($userid, in_int('p', 1, $_GET)), 'desk' => courier_desk($ir) } . '</div>';
     $h->endpage();
     exit;
 }
@@ -111,7 +114,7 @@ $near = $db->row('SELECT (SELECT MAX(`day`) FROM `v4_courier` WHERE `day` < ?) A
 $turn = ($near['back'] !== null ? "<a rel='prev' href='newspaper.php?day={$near['back']}'>The day before</a>" : '') . ($near['on'] !== null ? "<a rel='next' href='newspaper.php" . ($near['on'] === $today ? '' : "?day={$near['on']}") . "'>The day after</a>" : '');
 $shy = isset(perks_of($userid)['unnamed']);
 echo "{$said}<div class='paper'>" . courier_mast($e['name'] !== '' && $old !== null ? $e['name'] : courier_name(), 'No. ' . number_format($e['no']) . ', ' . date('l, j F Y', $from), $old === null ? 'Price: whatever you can lift' : 'Back number', e($e['data']['ear']), $old === null ? '' : 'old')
-    . courier_sheet($e, $live, $ads)
+    . cutting_strip($userid, $e['data']) . courier_sheet($e, $live, $ads)
     . "<nav class='np-turn' aria-label='Other editions'>{$turn}</nav><div class='np-foot'><p>Made up at midnight from what anybody could see the day before. Residents of the city who are nobody&rsquo;s account are marked.{$foot}</p>"
     . talk_form('newspaper.php', '<button>' . ($shy ? 'You can print my name again' : 'Keep my name out of the paper') . '</button>', ['do' => 'unname', 'out' => $shy ? 0 : 1]) . '</div></div>';
 $h->endpage();

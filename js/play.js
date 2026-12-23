@@ -31,7 +31,7 @@
     // ---- feel: a tap on phones that can, and a sound for players who have turned it on (js/shell/sound.js). Both only ever
     // go with something the page also says.
     var canTap = !!navigator.vibrate && !!window.matchMedia && matchMedia('(pointer:coarse)').matches;
-    var TAPS = { win: 14, lose: [30, 40, 45], jackpot: [16, 40, 16, 40, 45], level: [20, 50, 40], message: 10, hit: 22, stamp: 18, info: 8, card: 6, coin: 6 };
+    var TAPS = { win: 14, lose: [30, 40, 45], jackpot: [16, 40, 16, 40, 45], level: [20, 50, 40], medal: [22, 60, 30], best: [14, 40, 22], message: 10, hit: 22, stamp: 18, info: 8, card: 6, coin: 6 };
     /** Whether taps are on; give it true or false to change that. With reduced motion they are off until asked for. */
     function taps(want) {
         try {
@@ -44,7 +44,7 @@
     function play(kind) { tap(kind); if (window.MCC && MCC.sound) { MCC.sound.effect(kind); } }
 
     /** Figures count up to what they are, over about half a second. A screen reader is given the finished figure, once. */
-    function roll(el, from, to, write) {
+    function roll(el, from, to, write, ms) {
         if (still.matches || document.hidden || from === to || !window.requestAnimationFrame) { return; }
         var end = el.textContent, last = null, began = null, said = document.createElement('span'), shown = document.createElement('span');
         el.style.minWidth = Math.ceil(el.getBoundingClientRect().width) + 'px';                  // so nothing beside it moves
@@ -53,7 +53,7 @@
         function step(t) {
             if (!el.isConnected || shown.parentNode !== el || (last !== null && shown.textContent !== last)) { return; }     // something newer has been written here
             began = began === null ? t : began;
-            var x = Math.min(1, (t - began) / 560);
+            var x = Math.min(1, (t - began) / (ms || 560));
             last = x < 1 ? write(from + (to - from) * (1 - Math.pow(1 - x, 3))) : end;
             shown.textContent = last;
             if (x < 1) { requestAnimationFrame(step); } else { el.textContent = end; el.style.minWidth = ''; }
@@ -63,9 +63,9 @@
     }
     function commas(n, places) { var p = n.toFixed(places).split('.'); return p[0].replace(/\B(?=(\d{3})+$)/g, ',') + (p[1] ? '.' + p[1] : ''); }
     function figure(text) { var m = /\d[\d,]*(\.\d+)?/.exec(text); return m ? { n: parseFloat(m[0].replace(/,/g, '')), places: m[1] ? m[1].length - 1 : 0, before: text.slice(0, m.index), after: text.slice(m.index + m[0].length) } : null; }
-    function countTo(el, from) {
+    function countTo(el, from, ms) {
         var f = el && figure(el.textContent);
-        if (f && Math.abs(f.n - (from || 0)) >= (f.places ? .5 : 5)) { roll(el, from || 0, f.n, function (n) { return f.before + commas(n, f.places) + f.after; }); }
+        if (f && Math.abs(f.n - (from || 0)) >= (f.places ? .5 : 5)) { roll(el, from || 0, f.n, function (n) { return f.before + commas(n, f.places) + f.after; }, ms); }
     }
 
     // ---- the outcome
@@ -76,10 +76,18 @@
         if (box.top < top || box.top > window.innerHeight - 140) { window.scrollTo({ top: box.top + window.scrollY - top - 10, behavior: still.matches ? 'auto' : 'smooth' }); }
         return function () {
             card.classList.add('fresh');
-            play(card.getAttribute('data-outcome'));
-            card.querySelectorAll('.gain:not(.g-item) > span').forEach(function (s) { countTo(s, 0); });
+            // the player's own best sounds larger than a win and takes longer to count; a medal follows the result that won it (engine/mods/Moments.php)
+            var kind = card.getAttribute('data-outcome'), best = kind === 'win' && root.querySelector('.mo-best'), pin = root.querySelector('.mo-medal');
+            play(best ? 'best' : kind);
+            if (pin && pin !== card) { setTimeout(function () { if (pin.isConnected) { play('medal'); } }, 750); }
+            card.querySelectorAll('.gain:not(.g-item) > span').forEach(function (s) { countTo(s, 0, best ? 1150 : 0); });
         };
     }
+    // a card that was waiting on the page the player has just gone to
+    document.addEventListener('mcc:swap', function (e) {
+        var card = e.detail.nav && e.detail.root.querySelector('.moment');
+        if (card) { play(card.getAttribute('data-outcome')); }
+    });
     /** Where a page plays something back first (a fight, blow by blow), the result waits for the end of it. */
     function whenDone(root, then) {
         var busyPart = root.querySelector('.playing');
@@ -98,7 +106,7 @@
         var el = document.querySelector('.player [data-live="level"]'), now = el ? parseInt(el.textContent, 10) : 0;
         if (!now) { return; }
         var up = now - kept('level', now);
-        if (up <= 0) { return; }
+        if (up <= 0 || document.querySelector('.mo-medal')) { return; }      // one card at a time: the level has its own on the next page
         setTimeout(function () { play('level'); }, document.querySelector('.outcome.fresh') ? 750 : 60);
         if (document.querySelector('.lvup')) { return; }     // the page itself says it, larger (engine/mods/LevelUp.php)
         var card = document.createElement('div'), n = document.createElement('b'), p = document.createElement('p'), old = document.querySelector('.level-up');

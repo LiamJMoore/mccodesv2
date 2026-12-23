@@ -197,6 +197,7 @@ if ($c === null && $me['report'] > 0 && ($r = heist_load($me['report'])) !== nul
     $fresh = ($_SESSION['heist_seen'] ?? '') !== "{$r['id']}:" . count($r['log']) . ":{$r['state']}";
     heist_news($r);
     echo $said;
+    $fresh ? best_tell($userid, 'heist') : null;
     heist_report($r, $userid, $fresh);
     $h->endpage();
     exit;

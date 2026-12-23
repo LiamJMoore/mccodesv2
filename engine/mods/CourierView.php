@@ -19,7 +19,7 @@ function courier_html(string $text, array $people, bool $links = true): string
         }
         $name = text_show($name);
         return ($links ? "<a href='viewuser.php?u={$m[1]}'>{$name}</a>" : $name) . ($resident && $links ? ' <small>(resident)</small>' : '');
-    }, text_show($text));
+    }, str_replace(["\x93", "\x94"], ['&ldquo;', '&rdquo;'], text_show($text)));       // the marks round what somebody told the night desk
 }
 
 /** The head of the paper, on every one of its pages: the line above, the name, the line below. */
@@ -27,7 +27,7 @@ function courier_mast(string $name, string $left, string $right, string $under, 
 {
     $size = max(8, text_length($name));
     $tabs = '';
-    foreach (['' => 'Front page', 'back' => 'Back numbers', 'ads' => 'Small ads'] as $k => $say) {
+    foreach (['' => 'Front page', 'back' => 'Back numbers', 'ads' => 'Small ads', 'cuttings' => 'Your cuttings'] as $k => $say) {
         $tabs .= "<a href='newspaper.php" . ($k === '' ? '' : "?see={$k}") . "'" . ($on === $k ? " aria-current='page'" : '') . ">{$say}</a>";
     }
     return "<header class='np-mast'><p><span>{$left}</span><span>{$right}</span></p><h3 style='--n:{$size}'>" . text_show($name) . "</h3><p class='np-under'>{$under}</p><nav aria-label='The paper'>{$tabs}<a href='press.php'>The city writes</a></nav></header>";
@@ -113,6 +113,7 @@ function courier_sheet(array $e, array $live, array $ads): string
         $money .= '</table>';
     }
     $money .= courier_items($d['brief']['money'], $people) . ($today ? "<p><a class='np-more' href='stocks.php'>The exchange</a></p>" : '');
+    $talk = ($d['said'] ?? []) ? '<h4>They told us</h4><ul>' . implode('', array_map(fn (array $q): string => '<li>' . $say("{$q[0]} {$q[1]}") . '</li>', $d['said'])) . '</ul>' : '';
     $sport = '<h4>Sport</h4>';
     if ($d['races']) {
         $sport .= '<table><caption>Yesterday&rsquo;s winners</caption>';
@@ -132,7 +133,7 @@ function courier_sheet(array $e, array $live, array $ads): string
     $part = courier_words('city')['serial'];
     $serial = "<p class='np-over'>Our serial, part " . ($d['part'] + 1) . ' of ' . count($part[1]) . "</p><h4>{$part[0]}</h4><p>" . e($part[1][$d['part']]) . '</p><p><i>' . ($d['part'] + 1 < count($part[1]) ? 'More tomorrow.' : 'The end.') . '</i></p>';
     $box = fn (string $k, string $html): string => "<section class='np-{$k}'>{$html}</section>";
-    $out .= "<div class='np-pages'>" . $box('city', $city) . $box('courts', $courts) . $box('sky', $sky) . $box('sport', $sport) . $box('money', $money) . (isset($live['wanted']) ? $box('wanted', $live['wanted']) : '') . '</div>';
+    $out .= "<div class='np-pages'>" . $box('city', $city) . $box('courts', $courts) . ($talk !== '' ? $box('said', $talk) : '') . $box('sky', $sky) . $box('sport', $sport) . $box('money', $money) . (isset($live['wanted']) ? $box('wanted', $live['wanted']) : '') . '</div>';
     $out .= "<div class='np-leisure'>" . '<div>' . $box('serial', $serial) . ($live['players'] ?? '') . '</div>' . $box('safe', courier_safe_box($e, $live['safe'] ?? null)) . '</div>';
 
     // small ads
