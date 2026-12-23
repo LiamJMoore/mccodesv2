@@ -41,7 +41,7 @@ function estate_buy(int $userid, int $house): string
     {
         return play_outcome('info', 'Not enough on you', 'You do not have enough money to buy the ' . e($np['hNAME']) . '. It costs ' . money_formatter($price) . '.');
     }
-    return play_outcome('win', 'Congrats, you bought the ' . e($np['hNAME']), 'Your will bar goes up to ' . number_format($np['hWILL']) . '. Moving took all the will you had.', ['money' => -$price]);
+    return play_outcome('win', 'Congrats, you bought the ' . e($np['hNAME']), 'Your will bar goes up to ' . number_format($np['hWILL']) . '. Moving took all the will you had. <a href="house.php">Go and look at it</a>', ['money' => -$price]);
 }
 
 /** Sell the player's house for what it cost. Returns the outcome to show. */
@@ -74,31 +74,6 @@ function estate_sell(int $userid): string
     return play_outcome('win', 'You sold your ' . e($mp['hNAME']), 'You are back in the shed.', ['money' => $price]);
 }
 
-/** A house drawn by its place on the ladder: more floors and more lit windows the further up. */
-function estate_house(int $rank, int $size): string
-{
-    $floors = min(1 + intdiv($rank, 2), 5);
-    $wide = 46 + min($rank, 6) * 9;
-    $x = (120 - $wide) / 2;
-    $top = 96 - $floors * 15;
-    $wall = ['#6B4C39', '#57606B', '#7A5A2E', '#4C5D53', '#6A4450', '#4E5478'][$rank % 6];
-    $o = "<svg class='house' viewBox='0 0 120 100' width='{$size}' aria-hidden='true'><path d='M" . ($x - 5) . " {$top}L" . ($rank % 3 === 2 ? "{$x} " . ($top - 7) . 'H' . ($x + $wide) : '60 ' . ($top - 17)) . 'L' . ($x + $wide + 5) . " {$top}z' fill='#2C2C32'/><rect x='{$x}' y='{$top}' width='{$wide}' height='" . (96 - $top) . "' fill='{$wall}'/>";
-    $across = intdiv($wide - 8, 13);
-    for ($f = 0; $f < $floors; $f++)
-    {
-        for ($n = 0; $n < $across; $n++)
-        {
-            if ($f === $floors - 1 && $n === intdiv($across, 2))
-            {
-                $o .= "<rect x='" . ($x + 6 + $n * 13) . "' y='" . (96 - 12) . "' width='8' height='12' fill='#17130E'/>";
-                continue;
-            }
-            $o .= "<rect x='" . ($x + 6 + $n * 13) . "' y='" . ($top + 4 + $f * 15) . "' width='7' height='7' fill='" . (($rank * 5 + $f * 3 + $n * 7) % 4 ? '#E3B53A' : '#25221D') . "'/>";
-        }
-    }
-    return $o . "<path d='M0 97h120' stroke='#3A3A42' stroke-width='3'/></svg>";
-}
-
 $guest = marriage_is_guest($userid);
 $said = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST')
@@ -125,8 +100,8 @@ foreach ($houses as $n => $r)
     }
 }
 $token = request_csrf_code('estate');
-echo "<h3>Estate agent</h3><p class='lede'>A better address holds more will, and will is what you train on.</p>{$said}
-<section class='home'>" . estate_house($rank, 190) . "<div><p>You live in</p><h4>" . e($home['hNAME'] ?? 'Shed') . '</h4><p>Will bar ' . number_format($me['maxwill']) . '.</p>';
+echo '<h3>Estate agent</h3>' . estate_tabs('estate.php') . "<p class='lede'>A better address holds more will, and will is what you train on. It has more rooms to fit out, too, and a deeper cellar.</p>{$said}
+<section class='home'>" . estate_picture((string) ($home['hNAME'] ?? 'Shed'), $rank, [], art_phase()) . "<div><p>You live in</p><h4>" . e($home['hNAME'] ?? 'Shed') . '</h4><p>Will bar ' . number_format($me['maxwill']) . '.</p>';
 if ($guest)
 {
     echo "<p>You are living at your spouse's house. <a href='marriage.php'>Move back to your own place</a> before buying or selling.</p>";
@@ -143,7 +118,7 @@ if ($up)
     foreach ($up as $n => $r)
     {
         $short = (int) $r['hPRICE'] - (int) $me['money'];
-        echo '<li>' . estate_house($n, 92) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
+        echo '<li>' . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
             . ($guest ? '' : play_form("estate.php?property={$r['hID']}", 'estate', '<button' . ($short > 0 ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
     }
     echo '</ol>';

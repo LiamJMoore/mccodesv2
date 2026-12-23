@@ -143,7 +143,8 @@ function home_net_worth(array $ir): int
         'SELECT (SELECT COALESCE(SUM(`h`.`shares` * `s`.`price`), 0) FROM `v3_stock_holdings` AS `h` INNER JOIN `v3_stocks` AS `s` ON `s`.`id` = `h`.`stock` WHERE `h`.`userid` = ?)
               + (SELECT COALESCE(SUM(`paid`), 0) FROM `v3_trade_cargo` WHERE `userid` = ?)
               + (SELECT COALESCE(SUM(`paid`), 0) FROM `v4_island_store` WHERE `userid` = ?) + (SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands` WHERE `userid` = ?)
-              + (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_investments` WHERE `userid` = ?)', [$id, $id, $id, $id, $id]);
+              + (SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate` WHERE `userid` = ?)
+              + (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_investments` WHERE `userid` = ?)', [$id, $id, $id, $id, $id, $id]);
 }
 
 /**

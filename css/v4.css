@@ -123,6 +123,8 @@ res-mark{display:inline-block;margin-left:3px;padding:0 5px;border:1px solid var
 .tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs a{padding:9px 14px;color:var(--mute)!important;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
 .tabs a:hover{color:var(--ink)!important}.tabs a.on{color:var(--ink)!important;border-color:var(--acc)}
+.es-tabs a{display:inline-flex;align-items:center;gap:7px}
+@media (max-width:560px){.es-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.es-tabs a{justify-content:center;padding:10px 4px;font-size:15px}}
 .face{display:block;border-radius:var(--r2);background:var(--card2);flex:none}
 .stop{display:grid;justify-items:center;gap:10px;padding:44px 16px;text-align:center}
 .stop h3,.stop p{margin:0}.stop .ic{color:var(--mute)}.stop .btn{margin-top:10px}

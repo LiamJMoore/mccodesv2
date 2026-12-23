@@ -77,7 +77,7 @@ foreach ($p['fittings'] as $k => $f) {
     }
 }
 
-echo '<h3>' . ($mine ? 'Your Place' : e($p['name']) . '&rsquo;s place') . "</h3>{$said}";
+echo '<h3>' . ($mine ? 'Your Place' : e($p['name']) . '&rsquo;s place') . '</h3>' . ($mine ? estate_tabs('home.php') : '') . $said;
 $sum = [];
 foreach ($p['fittings'] as $k => $f) {
     foreach (MCC_FITTINGS[$k]['does'] as $what => $n) {
