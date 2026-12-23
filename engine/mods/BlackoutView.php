@@ -276,3 +276,16 @@ function blackout_choose(string $id, string $label, int $side = -1, int $place =
     }
     return "<fieldset class='bo-two'><legend>Whose side</legend>" . implode('', array_map(fn (int $i): string => "<label><input type='radio' name='side' value='{$i}' required" . ($i === $side ? ' checked' : '') . '><span>' . blackout_sides($i) . ' ' . blackout_words()['sides'][$i]['name'] . '</span></label>', [0, 1])) . "</fieldset><label class='bo-where' for='{$id}'>{$label}<select id='{$id}' name='place'>{$o}</select></label>";
 }
+
+/** For the front page: that one is on, or that one is coming. '' the rest of the time. No query. Nothing calls it until the front page has a place for it. */
+function blackout_home(array $ir): string
+{
+    $n = blackout_next();
+    $now = time();
+    if ($n === null || $n['ends'] <= $now) {
+        return '';
+    }
+    $on = $n['starts'] <= $now;
+    return "<section class='hap" . ($on ? ' on' : '') . "' aria-label='The Big Blackout'><div class='" . ($on ? 'hap-now' : 'hap-next') . "'>" . ui_icon('moon', $on ? 34 : 20) . '<div><h4>' . ($on ? 'The power is out' : 'The power goes ' . date('l \a\t H:i', $n['starts'])) . '</h4><p>'
+        . ($on ? 'Everybody is out in it, until ' . date('H:i', $n['ends']) . '.' : 'In ' . city_clock($n['starts'] - $now) . '. Two hours and a half, and the whole city is in it.') . " <a href='blackout.php'>" . ($on ? 'Go out' : 'Get ready') . '</a></p></div></div></section>';
+}

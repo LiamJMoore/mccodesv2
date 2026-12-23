@@ -100,7 +100,7 @@ switch ($do) {
         $is($one("SELECT COUNT(*) FROM v4_wire WHERE text LIKE 'The power will go%'") === 1, 'and it is on the wire once');
         $is(blackout_next()['state'] === 'told' && str_contains(blackout_scene([]), 'blackout.php'), 'it stands under the skyline');
         $t = courier_tell((string)$db->value("SELECT text FROM v4_wire WHERE text LIKE 'The power will go%'"));
-        $is(($t['t'] ?? '') === 'dusk' && ($t['f']['when'] ?? '') !== '', 'and the paper knows what to make of it', $t);
+        $is(($t['t'] ?? '') === 'dusk' && ($t['f']['what'] ?? '') !== '', 'and the paper knows what to make of it', $t);
         $is(blackout_move(time() + 7200) === null && blackout_next()['starts'] === time() + 7200 || abs(blackout_next()['starts'] - time() - 7200) < 3, 'staff can move it');
         $is(is_string(blackout_call(3600)), 'but not call a second one on top of it');
         $is(blackout_stop() === null && blackout_next() === null && $one("SELECT COUNT(*) FROM v4_blackouts WHERE state = 'off'") === 2, 'and call it off, both nights');

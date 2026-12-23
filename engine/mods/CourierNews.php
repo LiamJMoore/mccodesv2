@@ -56,8 +56,8 @@ const MCC_COURIER_KNOWS = [
     ['~^has found (?<what>.+)\. There is only one$~', 'legend', 57],
     ['~^(?<what>.+?)\. .+Every hand counts, whatever it is good at$~s', 'crisis', 97],
     ['~^(?<what>.+?) is over: ~', 'crisisover', 94],
-    ['~^The power will go, all of it: (?<when>.+?)\. ~', 'dusk', 95],
-    ['~^The lights are back\. (?<what>.+?): (?<how>.+?)\. Lamps (?<n>\d+), Dark (?<nth>\d+)~', 'dawnafter', 96],
+    ['~^The power will go, all of it: (?<what>.+?)\. ~', 'dusk', 95],
+    ['~^The lights are back\. (?<what>.+?): (?<line>.+?)\. Lamps (?<n>\d+), Dark (?<nth>\d+)~', 'dawnafter', 96],
 ];
 
 /** Plain text that is safe to put a story's own marks round: the marks are [[p:12]], so nobody's typing may hold one. */
