@@ -123,7 +123,7 @@ function home_facts(array $ir): array
             FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`',
             [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, $id]);
         [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
-        $rest = fair_rest_until(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
+        $rest = fair_rest_until(fair_up(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], $id, (int)$ir['hospital'], time()), (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
         $of = fn (string ...$cols): array => array_intersect_key($r, array_flip($cols));
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'rest' => $rest,
             'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),

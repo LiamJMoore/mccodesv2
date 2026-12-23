@@ -43,7 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $cash = my_money((int)$userid)['money'];
+$new = fair_new_until($ir, 0, time()) > 0 && fair_row((int)$userid)['broke'] === 0;      // whoever still has that to lose is told so
 $list = bounty_hitlist();
+if (count($list) >= 50 && !in_array((int)$userid, array_map('intval', array_column($list, 'target')), true)) {
+    $list = array_merge($list, bounty_hitlist(1, (int)$userid));      // however small it is, they can do something about their own
+}
 hunt_cities((int)$ir['level'], (int)$ir['location']);       // the names of the cities, all at once
 $here = (int)$ir['location'];
 $notes = fair_many(array_map(fn (array $r): array => ['price' => (int)$r['total']], array_column($list, null, 'target')));      // who is new, resting or daring: engine/mods/Fair.php
@@ -70,14 +74,14 @@ if ($me !== null) {
     echo "<section class='on-you'><header><h4><b>" . money_formatter((int)$me['total']) . '</b> on your own head</h4><p>Sit with your back to the wall. Or do something about it.</p></header><ul>';
     foreach ($mine as $b) {
         $n = min((int)$b['seen_off'], $need);
-        echo "<li><div><strong>" . money_formatter((int)$b['amount']) . '</strong> ' . ((int)$b['anonymous'] === 1 ? 'from somebody who will not give a name' : "from <a href='viewuser.php?u={$b['placer']}'>" . e((string)$b['username']) . '</a>') . '<q' . ($b['reason'] === '' ? " class='none'" : '') . '>' . e(bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1)) . '</q>'
+        echo "<li><div><strong>" . money_formatter((int)$b['amount']) . '</strong> ' . ((int)$b['anonymous'] === 1 ? 'from somebody who will not give a name' : ($b['username'] === null ? 'from somebody who has left town' : "from <a href='viewuser.php?u={$b['placer']}'>" . e((string)$b['username']) . '</a>')) . '<q' . ($b['reason'] === '' ? " class='none'" : '') . '>' . e(bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1)) . '</q>'
             . "<span class='tally' role='img' aria-label='{$n} of {$need} hunters seen off'>" . str_repeat('<i class="hit"></i>', $n) . str_repeat('<i></i>', $need - $n) . "</span><small>{$n} of {$need} seen off" . ((int)$b['purse'] > 0 ? ', ' . money_formatter(min((int)$b['purse'], intdiv((int)$b['purse_all'], $need))) . ' to you for the next' : '')
-            . ((int)$b['ends'] > time() ? '. Comes down in ' . fair_left((int)$b['ends'] - time()) : '') . '.' . ((int)$b['anonymous'] === 1 ? '' : " <a href='bounties.php?target={$b['placer']}&amp;amount=" . (int)$b['amount'] . "#put'>Put the same on them</a>") . '</small></div>'
+            . ((int)$b['ends'] > time() ? '. Comes down in ' . fair_left((int)$b['ends'] - time()) : '') . '.' . ((int)$b['anonymous'] === 1 || $b['username'] === null ? '' : " <a href='bounties.php?target={$b['placer']}&amp;amount=" . (int)$b['amount'] . "#put'>Put the same on them</a>") . '</small></div>'
             . play_form('bounties.php', 'bounty_off', "<button class='ghost'" . ($cash < bounty_off_price($b) ? ' disabled' : '') . '>Pay it off, ' . money_formatter(bounty_off_price($b)) . '</button>', ['do' => 'off', 'id' => (int)$b['id']], '', $off) . '</li>';
     }
     echo "</ul><div class='answer'><div><b>See them off</b><p>A hunter who comes for you and loses counts once, if they are near enough your level. After " . MCC_BOUNTY_SEEN[0] . ' it comes down, and part of the fee is yours along the way.</p></div><div><b>Pay it off</b><p>' . MCC_BOUNTY_OFF[1] . '% of a price with a reason, ' . MCC_BOUNTY_OFF[0] . "% of one without. Whoever placed it sees none of that.</p></div><div class='dare'><b>Dare them</b><p>"
         . ($dare > 0 ? 'The board says where you are, for another ' . fair_left($dare - time()) . '. ' . MCC_BOUNTY_SEEN[1] . ' seen off and it comes down.</p>'
-            : 'For ' . MCC_BOUNTY_DARE . ' hours the board says which city you are in, and nobody lets you rest. But ' . MCC_BOUNTY_SEEN[1] . ' seen off is enough, and each pays more.</p>' . play_form('bounties.php', 'bounty_dare', '<button>Come and get it</button>', ['do' => 'dare'])) . '</div></div></section>';
+            : 'For ' . MCC_BOUNTY_DARE . ' hours the board says which city you are in, and nobody lets you rest' . ($new ? ', new in town or not' : '') . '. But ' . MCC_BOUNTY_SEEN[1] . ' seen off is enough, and each pays more.</p>' . play_form('bounties.php', 'bounty_dare', '<button>Come and get it</button>', ['do' => 'dare'])) . '</div></div></section>';
     $cover = hunt_trail_cover((int)$userid);
     $left = fn (int $until): string => 'Working, for another ' . max(1, (int)ceil(($until - time()) / 3600)) . ' hours';
     $token = request_csrf_code('bounty_hide');
@@ -123,7 +127,7 @@ if ($whom > 0 && $whom !== (int)$userid) {
 echo "<div class='desk'><section id='put'><h4>Put a price on somebody</h4>" . play_form('bounties.php', 'bounty_place', "<div><label for='b-who'>Who</label><input type='text' id='b-who' name='target' maxlength='60' value='" . e($typed) . "' placeholder='Name or ID' /></div>"
     . amount_field('amount', max(MCC_BOUNTY_MIN, min(MCC_BOUNTY_MAX, in_int('amount', MCC_BOUNTY_MIN, $_GET))), 'How much', ['$10,000' => 10000, '$100,000' => 100000]) . amount_sum('With the fee, {all} leaves your pocket.', MCC_BOUNTY_MIN, ['fee' => MCC_BOUNTY_FEE_PERCENT * 10])
     . $why . "<label class='check'><input type='checkbox' name='anonymous' value='1' /> Do not tell them who placed it" . ($why !== '' ? '. The poster then only says that they know what they did' : '') . "</label><button" . ($cash < MCC_BOUNTY_MIN + bounty_fee(MCC_BOUNTY_MIN) ? ' disabled' : '') . '>Place bounty</button>', ['do' => 'place'], 'contract')
-    . "<p class='quiet'>You have " . money_formatter($cash) . '. The least anyone will get up for is ' . money_formatter(MCC_BOUNTY_MIN) . '. The ' . MCC_BOUNTY_FEE_PERCENT . '% fee is gone for good, even if you change your mind.' . (fair_new_until($ir, fair_row((int)$userid)['broke'], time()) > 0 ? ' <b>You are new in town and nobody can start on you. Put a price on somebody and that is over for good.</b>' : '') . '</p></section><section>';
+    . "<p class='quiet'>You have " . money_formatter($cash) . '. The least anyone will get up for is ' . money_formatter(MCC_BOUNTY_MIN) . '. The ' . MCC_BOUNTY_FEE_PERCENT . '% fee is gone for good, even if you change your mind.' . ($new ? ' <b>You are new in town and nobody can start on you. Put a price on another player and that is over for good.</b>' : '') . '</p></section><section>';
 $owed = $whom > 0 ? [] : bounty_owed((int)$userid);
 if ($owed) {
     echo "<h4>Who has it coming</h4><ul class='slip'>";

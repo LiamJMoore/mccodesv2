@@ -164,6 +164,12 @@ def newcomers(p1, p2):
     sql(f"UPDATE users SET level = 2, signedup = UNIX_TIMESTAMP() - {DAY} WHERE userid = 3")
     board(p2, "place", target="2", amount="2000")
     check(num("SELECT COUNT(*) FROM v3_bounties") == 1 and why(p1, 3) == "open", "putting a price on a player ends it as well")
+    fresh()
+    sql(f"UPDATE users SET level = 2, signedup = UNIX_TIMESTAMP() - {DAY} WHERE userid = 3")
+    sql("UPDATE users SET user_level = 0 WHERE userid = 4")
+    board(p2, "place", target="4", amount="2000")
+    check(num("SELECT COUNT(*) FROM v3_bounties") == 1 and "new in town" in why(p1, 3), "one on a resident does not")
+    sql("UPDATE users SET user_level = 1 WHERE userid = 4")
 
 
 def rest(p1, p2, p3):
@@ -207,6 +213,12 @@ def rest(p1, p2, p3):
     check("getting back" in why(p3, 3), "once: after that it is settled")
     sql("DELETE FROM v4_breakins")
     sql("DELETE FROM attacklogs")
+    # out of bed early
+    fresh()
+    beat(p1, 2, 3)
+    up(3)
+    check("another 30 minutes" in why(p3, 3) and "for 30 minutes" in p2.get("/hospital.php")[2], "pills get you out of bed sooner, and buy no more than the same half hour", why(p3, 3))
+    check(num("SELECT rest_to <= UNIX_TIMESTAMP() + 1800 FROM v4_fair WHERE userid = 3") == 1, "which runs from the first time anybody looks")
     # it keeps happening
     lasts = []
     for _ in range(5):
@@ -314,6 +326,23 @@ def at_once(srv, p1, p2, p3):
     up(3)
     body = post(p3, 3, page, "turn", move="strike", slot="primary")
     check("got to player2 first" in body and one("SELECT state FROM v4_fights WHERE attacker = 4") == "void", "a fight begun before that beating is off, even with them back on their feet", body[-700:])
+    # nor does one who has won already, and waits until they are out of bed again to say how it ends
+    fresh()
+    sql("UPDATE userstats SET strength = 100000, agility = 100000, guard = 100000 WHERE userid = 4")
+    page = start(p3, 3)
+    for _ in range(40):
+        if "value='mug'" in page:
+            break
+        page = post(p3, 3, page, "turn", move="strike", slot="primary")
+    b = price(3, 2, 10000)
+    board(p2, "off", id=b)
+    check("value='mug'" in page and one("SELECT status FROM v3_bounties") == "open" and money(3) == 10000, "a price cannot be paid off with the hunter standing over you")
+    up(3)
+    sql("UPDATE v4_fights SET started = started - 5")
+    beat(p1, 2, 3)
+    up(3)
+    post(p3, 3, page, "finish", how="hospitalise")
+    check(num("SELECT hospital FROM users WHERE userid = 3") == 0 and num("SELECT COUNT(*) FROM attacklogs WHERE result = 'won'") == 1, "a win kept back does not put somebody in bed twice")
     # a price paid off, taken back and paid off again in the same moment
     fresh()
     b = price(3, 2, 5000)
@@ -335,11 +364,23 @@ def at_once(srv, p1, p2, p3):
     sql("UPDATE v3_bounties SET ends = UNIX_TIMESTAMP() - 5")
     together([lambda: php("echo bounty_sweep();") for _ in range(3)])
     check(money(2) == 25000 and num("SELECT COUNT(*) FROM v3_bounties WHERE status = 'expired'") == 3, "prices nobody collected go back once each", money(2))
+    sql("UPDATE users SET bankmoney = 100 WHERE userid = 2")
     price(3, 2, 5000)
     sql("UPDATE v3_bounties SET ends = UNIX_TIMESTAMP() - 5 WHERE status = 'open'")
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'engine_bounty_due'")
     p3.get("/gym.php")
     check(num("SELECT COUNT(*) FROM v3_bounties WHERE status = 'open'") == 0 and num("SELECT conf_value FROM settings WHERE conf_name = 'engine_bounty_due'") > time.time(), "and nobody has to visit the board for it")
+    check(money(2) == 25000 and num("SELECT bankmoney FROM users WHERE userid = 2") == 5100, "whoever has a bank account finds it there, and not in a pocket that can be picked while they are away")
+    sql("UPDATE users SET bankmoney = -1 WHERE userid = 2")
+    # a small price, far down a long board
+    fresh()
+    who = num("SELECT MAX(userid) FROM users")
+    sql("INSERT INTO users (username, userpass, level, money, crystals, laston, lastip, job, energy, will, maxwill, brave, maxbrave, maxenergy, hp, maxhp, location, hospital, jail, fedjail, user_level, gender, signedup, email, display_pic, duties, staffnotes, user_notepad) "
+        + "SELECT CONCAT('filler', seq), '', 1, 0, 0, 0, '', 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 'Male', 1, '', '', '', '', '' FROM seq_1_to_52")
+    sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, ends) SELECT userid, 2, 90000, 1, UNIX_TIMESTAMP() + {DAY} FROM users WHERE userid > {who}")
+    price(3, 2, 1000)
+    check("on your own head" in p2.get("/bounties.php")[2], "somebody with a small price sees their own, however long the board is")
+    sql(f"DELETE FROM users WHERE userid > {who}")
 
 
 def prices(p1, p2, p3):

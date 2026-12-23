@@ -9,7 +9,7 @@ declare(strict_types=1);
  * good the moment they start on another player or put a price on one. It covers a person and not a wallet: with more than MCC_FAIR_NEW_PURSE in
  * their pocket they are fair game, so a second account is no safe. A war between gangs does not lift it.
  *
- * REST. A player who has been beaten has a while on their feet, counted from the end of the hospital stay, when nobody can start on them: longer each
+ * REST. A player who has been beaten has a while on their feet, counted from when they are out of hospital (fair_up()), when nobody can start on them: longer each
  * time while the beatings keep coming (MCC_FAIR_REST). It ends at once when they start on another player, go to take a block from one, or dare the hunters. It is not
  * given for a beating by somebody who shares a device, an address or a household. A third of it is all there is against somebody they are at war with,
  * somebody they have beaten since that person last beat them, or anybody while there is a real price on their head (fair_price()).
@@ -64,6 +64,23 @@ function fair_rest_until(array $f, bool $short, int $now): int
     return (int)$f['dare_to'] > $now || $until <= $now ? 0 : $until;
 }
 
+/**
+ * Whoever is out of bed before their time (pills, a doctor, a favour) has the same rest as anybody, from now: being mended buys no more of it. $f has their
+ * rest_from and rest_to. With $keep it is written down, so that it runs from the first time anybody looks.
+ */
+function fair_up(array $f, int $userid, int $hospital, int $now, bool $keep = true): array
+{
+    global $db;
+    [$from, $to] = [(int)$f['rest_from'], (int)$f['rest_to']];
+    if ($hospital > 0 || $from <= $now || $to <= $from) {
+        return $f;
+    }
+    if ($keep) {
+        $db->exec('UPDATE `v4_fair` SET `rest_to` = ? + (`rest_to` - `rest_from`), `rest_from` = ? WHERE `userid` = ? AND `rest_from` > ? AND `rest_to` > `rest_from`', [$now, $now, $userid, $now]);
+    }
+    return ['rest_from' => $now, 'rest_to' => $now + $to - $from] + $f;
+}
+
 /** The row of v4_fair, or one that says nothing. */
 function fair_row(int $userid): array
 {
@@ -71,21 +88,27 @@ function fair_row(int $userid): array
     return array_map('intval', $db->row('SELECT * FROM `v4_fair` WHERE `userid` = ?', [$userid]) ?? ['userid' => $userid, 'broke' => 0, 'rest_from' => 0, 'rest_to' => 0, 'beats' => 0, 'beaten' => 0, 'dare_to' => 0]);
 }
 
+/** SQL: the columns fair_check() reads about somebody, for a query that has their row of `users` as `$u` and their row of `v4_fair`, if any, as `$f`. $id is whoever means to start on them. */
+function fair_sql(string $u, string $f, int $id, int $now): string
+{
+    $since = $now - MCC_FAIR_DAYS * 86400;
+    return "COALESCE(`{$f}`.`broke`, 0) AS `broke`, COALESCE(`{$f}`.`rest_from`, 0) AS `rest_from`, COALESCE(`{$f}`.`rest_to`, 0) AS `rest_to`, COALESCE(`{$f}`.`dare_to`, 0) AS `dare_to`,
+            (SELECT COALESCE(SUM(`fb`.`amount`), 0) FROM `v3_bounties` AS `fb` WHERE `fb`.`target` = `{$u}`.`userid` AND `fb`.`status` = 'open' AND `fb`.`placer` <> {$id}) AS `price`,
+            (SELECT GROUP_CONCAT(`fa`.`time` ORDER BY `fa`.`time` DESC) FROM `attacklogs` AS `fa` WHERE `fa`.`attacker` = {$id} AND `fa`.`attacked` = `{$u}`.`userid` AND `fa`.`result` = 'won' AND `fa`.`time` > {$since}) AS `mine`,
+            (SELECT MAX(`fa`.`time`) FROM `attacklogs` AS `fa` WHERE `fa`.`attacker` = `{$u}`.`userid` AND `fa`.`attacked` = {$id} AND `fa`.`result` = 'won' AND `fa`.`time` > {$since}) AS `theirs`";
+}
+
 /**
  * How things stand between somebody and the player they mean to start on. Null when nothing here says no, else ['kind' => 'new', 'rest' or 'same',
  * 'until' => when it is over, 'why' => 'war', 'price', 'score' or '': what has already made it shorter]. One query, and one more when it matters
- * whether their gangs are at war. $me: userid, gang, user_level.
+ * whether their gangs are at war. $me: userid, gang, user_level. $f is their row if it has been read already, with the columns of fair_sql().
  */
-function fair_check(array $me, int $target, ?int $now = null): ?array
+function fair_check(array $me, int $target, ?int $now = null, ?array $f = null): ?array
 {
     global $db;
     $now ??= time();
     $id = (int)$me['userid'];
-    $f = $db->row("SELECT `u`.`signedup`, `u`.`level`, `u`.`money`, `u`.`user_level`, `u`.`gang`, COALESCE(`f`.`broke`, 0) AS `broke`, COALESCE(`f`.`rest_from`, 0) AS `rest_from`, COALESCE(`f`.`rest_to`, 0) AS `rest_to`, COALESCE(`f`.`dare_to`, 0) AS `dare_to`,
-            (SELECT COALESCE(SUM(`b`.`amount`), 0) FROM `v3_bounties` AS `b` WHERE `b`.`target` = `u`.`userid` AND `b`.`status` = 'open' AND `b`.`placer` <> ?) AS `price`,
-            (SELECT GROUP_CONCAT(`a`.`time` ORDER BY `a`.`time` DESC) FROM `attacklogs` AS `a` WHERE `a`.`attacker` = ? AND `a`.`attacked` = `u`.`userid` AND `a`.`result` = 'won' AND `a`.`time` > ?) AS `mine`,
-            (SELECT MAX(`a`.`time`) FROM `attacklogs` AS `a` WHERE `a`.`attacker` = `u`.`userid` AND `a`.`attacked` = ? AND `a`.`result` = 'won' AND `a`.`time` > ?) AS `theirs`
-        FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?", [$id, $id, $now - MCC_FAIR_DAYS * 86400, $id, $now - MCC_FAIR_DAYS * 86400, $target]);
+    $f ??= $db->row('SELECT `u`.`signedup`, `u`.`level`, `u`.`money`, `u`.`user_level`, `u`.`gang`, `u`.`hospital`, ' . fair_sql('u', 'f', $id, $now) . ' FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$target]);
     if ($f === null || (int)$f['user_level'] === 0) {
         return null;                             // a resident, or somebody who fights in the tent
     }
@@ -93,6 +116,7 @@ function fair_check(array $me, int $target, ?int $now = null): ?array
     if ($until > 0) {
         return ['kind' => 'new', 'until' => $until, 'why' => ''];
     }
+    $f = fair_up($f, $target, (int)$f['hospital'], $now);
     $mine = array_map('intval', array_filter(explode(',', (string)$f['mine'])));
     $rest = fair_rest_until($f, false, $now);
     if ($rest === 0 && count($mine) < MCC_FAIR_SAME) {
@@ -129,7 +153,7 @@ function fair_words(array $c, string $name, int $now): string
     return match ($c['kind']) {
         'new' => "{$name} is new in town. Nobody can start on them for another {$left}, unless they start on somebody first or reach level " . MCC_FAIR_NEW_LEVEL . '.',
         'rest' => "{$name} was beaten not long ago, and is getting back on their feet. Nobody can start on them for another {$left}, unless they start on somebody first.{$why}",
-        default => "You have beaten {$name} " . MCC_FAIR_SAME . ' times' . ($c['why'] === '' ? ' in ' . MCC_FAIR_DAYS . ' days' : ' in a day') . ". Leave them alone for another {$left}, unless they come for you.",
+        default => "You have beaten {$name} " . MCC_FAIR_SAME . ' times' . ($c['why'] === '' ? ' in ' . MCC_FAIR_DAYS . ' days' : ' in a day') . ". Leave them alone for another {$left}, unless they beat you.",
     };
 }
 
@@ -225,6 +249,7 @@ function fair_own(array $ir): string
 {
     $now = time();
     $f = fair_row((int)$ir['userid']);
+    $f = fair_up($f, $f['userid'], (int)$ir['hospital'], $now);
     $end = "<small>It is over at once if you start on another player. A war, a real price on your head, or a score to settle cuts it to a third.</small>";
     $new = fair_new_until($ir, $f['broke'], $now);
     $rest = fair_rest_until($f, false, $now);
@@ -242,14 +267,14 @@ function fair_own(array $ir): string
     return '';
 }
 
-/** On somebody else's profile: why you could not start on them now, or ''. One or two queries, none for residents. $r is their row of `users`. */
+/** On somebody else's profile: why you could not start on them now, or ''. $r is their row of `users` with the columns of fair_sql(), so it is no query, or one when it matters whether there is a war. */
 function fair_note(array $ir, array $r): string
 {
     if ((int)$r['user_level'] === 0) {
         return '';
     }
     $now = time();
-    $c = fair_check($ir, (int)$r['userid'], $now);
+    $c = fair_check($ir, (int)$r['userid'], $now, $r);
     return $c === null ? '' : "<p class='pf-fair'>" . ui_icon('shield', 18) . '<span>' . fair_words($c, e((string)$r['username']), $now) . '</span></p>';
 }
 
@@ -262,6 +287,7 @@ function fair_warning(array $me, array $them): string
     }
     $now = time();
     $f = fair_row((int)$me['userid']);
+    $f = fair_up($f, $f['userid'], (int)$me['hospital'], $now);
     $new = fair_new_until($ir, $f['broke'], $now);
     $rest = fair_rest_until($f, false, $now);
     return $new > 0 ? '<p><b>You are new in town, and nobody can start on you for ' . fair_left($new - $now) . '. Start this and that is over for good.</b></p>'
@@ -275,10 +301,10 @@ function fair_many(array $rows): array
     $out = [];
     $now = time();
     if ($rows) {
-        foreach ($db->all('SELECT `u`.`userid`, `u`.`signedup`, `u`.`level`, `u`.`money`, `u`.`user_level`, COALESCE(`f`.`broke`, 0) AS `broke`, COALESCE(`f`.`rest_from`, 0) AS `rest_from`, COALESCE(`f`.`rest_to`, 0) AS `rest_to`, COALESCE(`f`.`dare_to`, 0) AS `dare_to`
+        foreach ($db->all('SELECT `u`.`userid`, `u`.`signedup`, `u`.`level`, `u`.`money`, `u`.`user_level`, `u`.`hospital`, COALESCE(`f`.`broke`, 0) AS `broke`, COALESCE(`f`.`rest_from`, 0) AS `rest_from`, COALESCE(`f`.`rest_to`, 0) AS `rest_to`, COALESCE(`f`.`dare_to`, 0) AS `dare_to`
                 FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`user_level` <> 0 AND `u`.`userid` IN (' . implode(', ', array_map('intval', array_keys($rows))) . ')') as $r) {
             $new = fair_new_until($r, (int)$r['broke'], $now);
-            $rest = fair_rest_until($r, $rows[(int)$r['userid']]['price'] >= fair_price((int)$r['level']), $now);
+            $rest = fair_rest_until(fair_up($r, (int)$r['userid'], (int)$r['hospital'], $now, false), $rows[(int)$r['userid']]['price'] >= fair_price((int)$r['level']), $now);
             $out[(int)$r['userid']] = ['dare' => (int)$r['dare_to'] > $now ? (int)$r['dare_to'] : 0, 'say' => $new > 0 ? 'New in town: ' . fair_left($new - $now) : ($rest > 0 ? 'Resting: ' . fair_left($rest - $now) : '')];
         }
     }
