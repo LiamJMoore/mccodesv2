@@ -29,6 +29,8 @@ const MCC_UPGRADES = [
 /** Lifetime marks, by what has been spent in pence of the first currency. Only the name is ever shown to anybody but staff. */
 const MCC_STANDING = [1 => ['Backer', 1], 2 => ['Patron', 2500], 3 => ['Benefactor', 10000], 4 => ['Keeper of the lights', 25000]];
 const MCC_GOAL_KINDS = ['crime_pay' => 'more from crimes', 'exp_gain' => 'more experience', 'gym_gain' => 'more from the gym', 'job_pay' => 'more in wages'];
+const MCC_ENERGY_TURNS = 12.5;           // five-minute turns from an empty energy bar to a full one
+const MCC_ENERGY_TURNS_MEMBER = 6;        // and for a member. crons/classes/CronFiveMinute.php applies both
 const MCC_MEMBER_REMIND_DAYS = 3;         // a renewal is announced this many days ahead
 const MCC_COLLECT_LEAVES = 2;             // days of trade the collector leaves in a till
 const MCC_RENEWAL_DAYS = 31;              // a month that renews gives this many days, so no month is ever short

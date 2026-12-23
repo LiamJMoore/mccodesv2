@@ -195,7 +195,7 @@ function swift_clocks(int $userid, ?int $now = null): array
         $add('course', 'done', (int)strtotime('today +' . (int)$r['cdays'] . ' days', $now), 'You have finished your course.', 'education.php');
     }
     // the bars go up every five minutes, by the sums in crons/classes/CronFiveMinute.php
-    foreach (['energy' => [(int)$r['maxenergy'] / ((int)$r['donatordays'] > 0 ? 6 : 12.5), 'Your energy is full.', 'gym.php'], 'brave' => [(int)$r['maxbrave'] / 10 + 0.5, 'Your brave is full.', 'criminal.php']] as $bar => [$step, $text, $url]) {
+    foreach (['energy' => [(int)$r['maxenergy'] / ((int)$r['donatordays'] > 0 ? MCC_ENERGY_TURNS_MEMBER : MCC_ENERGY_TURNS), 'Your energy is full.', 'gym.php'], 'brave' => [(int)$r['maxbrave'] / 10 + 0.5, 'Your brave is full.', 'criminal.php']] as $bar => [$step, $text, $url]) {
         $short = (int)$r["max{$bar}"] - (int)$r[$bar];
         if ($short > 0 && $step > 0) {
             $add($bar, 'bars', $now - $now % 300 + 300 * (int)ceil($short / $step), $text, $url);

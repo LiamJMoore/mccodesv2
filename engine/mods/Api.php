@@ -248,7 +248,7 @@ function api_bars(int $userid): ?array
     if ($u === null) {
         return null;
     }
-    $each = ['energy' => (int)$u['maxenergy'] / ((int)$u['donatordays'] > 0 ? 6 : 12.5), 'will' => 10, 'brave' => (int)$u['maxbrave'] / 10 + 0.5, 'health' => (int)$u['maxhp'] / 3];
+    $each = ['energy' => (int)$u['maxenergy'] / ((int)$u['donatordays'] > 0 ? MCC_ENERGY_TURNS_MEMBER : MCC_ENERGY_TURNS), 'will' => 10, 'brave' => (int)$u['maxbrave'] / 10 + 0.5, 'health' => (int)$u['maxhp'] / 3];
     $out = [];
     foreach (['energy' => ['energy', 'maxenergy'], 'will' => ['will', 'maxwill'], 'brave' => ['brave', 'maxbrave'], 'health' => ['hp', 'maxhp']] as $bar => [$now, $max]) {
         $short = (int)$u[$max] - (int)$u[$now];
