@@ -55,6 +55,8 @@ try:
     run("bash", "tools/deploy.sh", HOME=top)                # as cPanel does: into public_html
     check(all(has(n) for n in ("index.php", "installer.php", "dbdata.sql", "engine/boot.php", "css", "old page.php")), "a new site gets the game and its installer")
     check(not any(has(n) for n in ("tests", "tools", "docs", ".git", ".github", ".cpanel.yml", "docker-compose.yml")), "and none of the workshop", os.listdir(site))
+    bare = [d for d, ds, fs in os.walk(site) if not any(f in ("index.php", "index.html") for f in fs)]
+    check(not bare, "no folder shows a list of its files", bare[:5])
     open_to_all = [os.path.join(d, n) for d, ds, fs in os.walk(site) for n in ds + fs if os.stat(os.path.join(d, n)).st_mode & 0o022]
     check(not open_to_all, "nobody else may write to any of it", open_to_all[:3])
     check(stat.S_IMODE(os.stat(site).st_mode) == 0o750, "the folder keeps its own rights", oct(os.stat(site).st_mode))
@@ -73,6 +75,32 @@ try:
         check(has("mine.txt") and has("new page.php"), f"{time} brings new files and keeps the owner's own")
         check(not has("old page.php"), f"{time} takes away a page the game no longer has")
         check(not has("installer.php") and not has("installer_head.php"), f"{time} does not bring the installer back")
+
+    # the timer: tools/update.sh in a copy of the repository, as cPanel makes one
+    home, copy = os.path.join(top, "home"), os.path.join(top, "home", "copy")
+    os.makedirs(os.path.join(home, "public_html"))
+    run("git", "clone", "-q", repo, copy)
+
+    def tick():
+        return subprocess.run(["bash", os.path.join(copy, "tools", "update.sh")], cwd=top, env={**os.environ, "HOME": home}, capture_output=True, text=True)
+
+    live = os.path.join(home, "public_html", "new page.php")
+    r = tick()
+    check(r.returncode == 0 and os.path.exists(live), "the timer puts the game on the site", r)
+    os.remove(live)
+    r = tick()
+    check(r.returncode == 0 and r.stdout + r.stderr == "" and not os.path.exists(live), "and does nothing, quietly, when nothing is new", r)
+    write(repo, "new page.php", "<?php // newer\n")
+    commit("three")
+    r = tick()
+    with open(live) as f:
+        check("newer" in f.read() and "three" in r.stdout, "a change on GitHub reaches the site by itself", r)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "mine"], cwd=copy, check=True)
+    write(repo, "new page.php", "<?php // newest\n")
+    commit("four")
+    r = tick()
+    with open(live) as f:
+        check(r.returncode != 0 and r.stderr != "" and "newest" not in f.read(), "a copy somebody has changed is not overwritten, and it says so", r)
 finally:
     shutil.rmtree(top)
 print("deploy: all good" if not failed else f"{failed} failed")

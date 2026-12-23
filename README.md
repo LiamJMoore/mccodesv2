@@ -30,7 +30,7 @@ For notifications on players' phones, add one more line to the timer:
 
 ## Upgrading
 
-Back up the database, then upload the new files over the old ones. Keep your `config.php`. The game adds its new tables by itself the first time a page is opened, and visitors see "Nearly ready" until it has finished. On cPanel, press **Update from Remote** and then **Deploy HEAD Commit**: your `config.php` is left alone, and the installer does not come back.
+Back up the database, then upload the new files over the old ones. Keep your `config.php`. The game adds its new tables by itself the first time a page is opened, and visitors see "Nearly ready" until it has finished. On cPanel, press **Update from Remote** and then **Deploy HEAD Commit**: your `config.php` is left alone, and the installer does not come back. Or let it look after itself: in **Cron Jobs**, run `/bin/bash $HOME/repositories/harrowcross/tools/update.sh` every five minutes, and whatever reaches the main branch is on the site soon after. Make backups of the database every night if you do.
 
 ## Working on it
 
