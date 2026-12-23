@@ -164,3 +164,5 @@ form.play+.row{margin-top:18px}.row+form.play{margin-top:8px}
 .shelf b{font:900 21px/1.1 var(--disp)}.shelf small{display:block}.shelf strong{font:900 21px/1 var(--disp)}
 .kept{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 20px}.kept li{flex:0 1 180px}.kept b{display:block;margin-top:6px;font:900 19px/1.1 var(--disp)}
 @media (max-width:900px){.on-sale,.bench,.sketches{grid-template-columns:minmax(0,1fr)}.sketches li{grid-template-columns:128px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:start;gap:4px 14px}.sketches svg{grid-row:1/4}.shelf li{grid-template-columns:84px minmax(0,1fr)}.shelf strong{grid-column:2}}
+/* finished tenders: brass by the door (firms.php) */
+.plaques{list-style:none;margin:0 0 22px;padding:0}.plaques li{display:flex;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.plaques .brass-plate{flex:none}.plaques a{display:block;padding:4px 0;color:var(--ink)}.plaques b,.plaques small{display:block}

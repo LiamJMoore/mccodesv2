@@ -131,3 +131,70 @@ if (($opt['only'] ?? 'line') === 'line') {
         }
     }
 }
+
+/** A thousand tenders in a group: how often this company wins, how it ends, and what it makes, in days of its trade. */
+function sim_tenders(int $grp, string $who, int $n): array
+{
+    $kind = tender_words()['groups'][$grp]['kinds'][0];
+    $won = $made = $spent = 0;
+    $grades = [0, 0, 0, 0, 0];
+    $knows = $who !== 'blind';           // 'reads' goes by the notice and by losing now and then; 'knows' has asked the clerk
+    for ($k = 0; $k < $n; $k++) {
+        $client = array_rand(tender_words()['clients']);
+        $wants = tender_wants($client, 20000 + 91 * random_int(0, 400));
+        $worth = (int)(tender_worth($grp) * random_int(85, 118) / 100);
+        $houses = array_keys(array_filter(tender_words()['houses'], fn (array $h): bool => in_array($grp, $h[7], true)));
+        shuffle($houses);
+        $most = 0;
+        foreach (array_slice($houses, 0, 3) as $h) {
+            $b = tender_house_bid($h, $worth, $wants['word']);
+            $most = max($most, tender_score($b, $worth, $wants, ['name' => tender_words()['houses'][$h][5], 'lean' => MCC_TENDER_COLD])['sum']);
+        }
+        $rank = array_flip($wants['order']);
+        $bid = $who === 'reads' ? ['price' => (int)($worth * ($rank['price'] < 2 ? 0.94 : 1.0)), 'pace' => $rank['speed'] === 1 ? 'fast' : 'usual', 'promise' => array_rand(tender_words()['promises'])] : ['price' => (int)($worth * ($knows ? ($rank['price'] < 2 ? 0.96 : 1.12) : 0.98)), 'pace' => $knows ? ($rank['speed'] < 2 ? 'fast' : 'slow') : 'usual', 'promise' => $knows ? $wants['word'] : array_rand(tender_words()['promises'])];
+        $cost = $worth * (MCC_TENDER_FEE + ($who === 'knows' ? 2 * MCC_TENDER_CLERK['tea'] / 3 : 0)) / 100;      // what is learned serves for a quarter: about three tenders a client
+        $spent += $cost;
+        if (tender_score($bid, $worth, $wants, ['stars' => $who === 'knows' ? 9 : ($knows ? 8 : 6), 'rep' => $knows ? 800 : 550, 'trust' => $who === 'knows' ? 25 : 0, 'fame' => $who === 'knows' ? 500 : 0])['sum'] <= $most) {
+            continue;
+        }
+        $won++;
+        $stake = tender_stake($worth, 1);
+        $st = tender_begin($stake + intdiv($bid['price'] * MCC_TENDER_ADVANCE, 100), $bid['pace'], $bid['promise'], 0, $knows ? 8 : 2);
+        while ($st['i'] < 5) {
+            tender_next($st, $worth, $bid['pace']);
+            $can = array_values(array_filter(array_keys(tender_ways($st, $worth)), fn (int $i): bool => tender_can($st, $worth, $i)));
+            $pick = $can[random_int(0, count($can) - 1)];
+            if ($knows) {
+                $value = function (int $i) use ($st, $worth): float {
+                    if ($st['ask'] === 'test') {
+                        return $i === 0 ? 1 : 0;
+                    }
+                    $w = tender_words()['work'][$st['ask']][2][$i];
+                    $v = fn (int $c, int $q, int $l): float => $q * ($st['q'] < 60 ? 1.1 : 0.45) - $c - 4 * $l;
+                    return isset($w[5]) ? $w[1] / 100 * $v($w[2], $w[3], $w[4]) + (1 - $w[1] / 100) * $v($w[6], $w[7], $w[8]) : $v($w[1], $w[2], $w[3]);
+                };
+                usort($can, fn (int $a, int $b): int => $value($b) <=> $value($a));
+                $pick = $can[0];
+            }
+            tender_take($st, $worth, $pick);
+        }
+        $g = tender_grade($st);
+        $grades[$g]++;
+        $rest = ($bid['price'] - intdiv($bid['price'] * MCC_TENDER_ADVANCE, 100)) * MCC_TENDER_GRADES[$g][1] * max(0.7, 1 - 0.03 * $st['late']);
+        $made += $st['pot'] + $rest - $stake;
+    }
+    return ['win' => $won / $n, 'each' => $won ? $made / $won / (tender_worth($grp) / MCC_TENDER_DAYS) : 0, 'grades' => $grades, 'net' => ($made - $spent) / $n, 'won' => $won];
+}
+
+if (($opt['only'] ?? 'tender') === 'tender') {
+    $n = 300 * $runs;
+    echo "\nTenders, {$n} of each group. A bid every five days, two at a time at most; a day is what that comes to:\n";
+    $best = [1 => [2174, 3599], [7619, 15916], [40001, 81182], [111557, 242266], [234986, 436056], [238737, 391245]];
+    foreach ([1, 2, 3, 4, 5, 6] as $g) {
+        foreach (['blind', 'reads', 'knows'] as $i => $who) {
+            $r = sim_tenders($g, $who, $n);
+            printf("  group %d %-6s wins %2.0f%%; each won brings %+5.2f days of trade; splendid/sound/poor/botched %s; %s a day, %+5.1f%% on %s\n", $g, $who, 100 * $r['win'], $r['each'],
+                implode('/', array_map(fn (int $k): string => $r['won'] ? (string)round(100 * $r['grades'][$k] / $r['won']) : '-', [4, 3, 2, 1])), number_format($r['net'] / 5), $r['net'] / 5 / $best[$g][min(1, $i)] * 100, number_format($best[$g][min(1, $i)]));
+        }
+    }
+}
