@@ -156,6 +156,7 @@ function motors_wheel_svg(float $x, float $r, string $style, string $wall, strin
 /** A modern car in profile. $car needs only a model, a paint and a cond; whatever else is missing is as the maker left it. */
 function motors_modern_svg(array $car, string $class = 'car'): string
 {
+    $car += ['paint' => 'navy', 'trim' => 'plain', 'cond' => 100];
     static $n = 0;
     $id = 'mc' . ++$n;                                            // the outline is also what wraps and dirt are cut to, and a page may hold many
     $m = MCC_MOTORS_LINES[$car['model']];
