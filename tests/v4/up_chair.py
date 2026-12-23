@@ -405,6 +405,9 @@ def the_city(srv):
     check(before == '[{"money":60000,"crystals":10},{"crimes":1,"fights_won":5},2,[15,8],10]', "a city pays what it paid, and a crime, a fight, a till and a night count what they counted", before)
     php(f"$ir = null; progress_add({P2}, 'crimes', 4); progress_add({P2}, 'fights_won', 1); progress_add({P3}, 'crimes', 2); turf_add(1, {G}, 8); turf_add(1, {H}, 30, null, {OTHERS[3]});")
     check(sql(f"SELECT userid, points FROM v4_turf_by WHERE gang = {G} ORDER BY userid") == [[str(P2), "9"], [str(P3), "2"]] and num(f"SELECT points FROM v3_turf WHERE gang = {G}") == 19, "what each member earned has their name on it, and the gang's count is what it was", sql("SELECT * FROM v4_turf_by"))
+    sql(f"UPDATE v4_blocks SET userid = {P3}, since = 1 WHERE city = 1 ORDER BY id LIMIT 3")
+    check(php(f"$p = turf_plan({G}, {P2}); $s = turf_streets()[{G}]; echo $s['blocks'] === $p['blocks'] && $s['money'] === $p['money'] && $s['blocks'] > 0 ? 'the same' : json_encode([$s, $p]);") == "the same", "the page says what the streets will pay, as Monday does")
+    sql(f"UPDATE v4_blocks SET userid = 0 WHERE userid = {P3}")
     check(act(P3, f"turf_aim({G}, ME, 1)") != "ok", "a plain member does not make the plan")
     t = token(b, "aim", "/turf.php")
     body = b.get("/turf.php", {"verf": t, "do": "aim", "to": 1})[2]

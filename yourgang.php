@@ -163,7 +163,7 @@ $y = ['gang' => $gang, 'role' => $role, 'powers' => $powers, 'members' => $membe
 $y['house'] = $house;
 $waiting = gang_can($powers, 'invite') ? (int)$gang['asking'] : 0;
 
-echo "<div class='yg'>" . yg_head($y) . yg_tabs($room, $powers, $wars, $waiting, $back, house_waiting($y['house'])) . ($room === 'chair' ? '' : chair_line($gang, $userid)) . $said;
+echo "<div class='yg'>" . yg_head($y) . yg_tabs($room, $powers, $wars, $waiting, $back, house_waiting($y['house']), (int)$gang['chat_last'] > (int)($me['chat_seen'] ?? 0)) . ($room === 'chair' ? '' : chair_line($gang, $userid)) . $said;
 match ($room) {
     'building' => yg_building($y, in_choice('room', array_keys(MCC_HQ_ROOMS), '', $_GET)),
     'armoury' => yg_armoury($y),
@@ -232,7 +232,7 @@ function yg_head(array $y): string
         . '</dd></div><div><dt>Members</dt><dd>' . count($members) . '<small>/' . (int)$g['gangCAPACITY'] . '</small></dd></div></dl></div></div>';
 }
 
-function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back, int $house = 0): string
+function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $back, int $house = 0, bool $news = false): string
 {
     $offers = count(array_filter($wars, fn (array $w): bool => $w['offered'] !== null));
     $tabs = ['home' => ['yourgang.php', 'Home', ''], 'table' => ['yourgang.php?action=table', 'The house', $house > 0 ? (string)$house : ''], 'building' => ['yourgang.php?action=building', 'Building', ''], 'armoury' => ['yourgang.php?action=armoury', 'Armoury', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
@@ -251,8 +251,7 @@ function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $b
     foreach ($tabs as $key => [$href, $label, $note]) {
         $out .= "<a href='{$href}'" . ($key === $room ? " class='on' aria-current='page'" : '') . ">{$label}" . ($note !== '' ? " <span class='tag'>{$note}</span>" : '') . '</a>';
     }
-    $new = !empty(chat_unread(['userid' => $GLOBALS['userid'], 'location' => $GLOBALS['ir']['location'], 'gang' => $GLOBALS['ir']['gang']])['gang']);       // words, and news of the gang (chat_notice())
-    return $out . "<a href='chat.php?room=gang'>Chat" . ($new ? " <span class='tag'>new</span>" : '') . "</a><a href='yourgang.php?action=forums'>Forum</a></nav>";
+    return $out . "<a href='chat.php?room=gang'>Chat" . ($news ? " <span class='tag'>new</span>" : '') . "</a><a href='yourgang.php?action=forums'>Forum</a></nav>";
 }
 
 /* ---- the rooms ---- */

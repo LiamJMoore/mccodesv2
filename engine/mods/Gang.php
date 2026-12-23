@@ -199,12 +199,12 @@ function gang_log_once(int $gang, string $html): void
 
 /* ---- reading ---- */
 
-/** The gang, with the job it is planning (oc* columns, null when there is none), its headquarters row, what the builders are on ('room' is null for nothing), this week's goal ('stat' is null until there is one), what is going on about the president's 'chair' (chair_*, null for nothing), and how many are 'asking' to join. */
+/** The gang, with the job it is planning (oc* columns, null when there is none), its headquarters row, what the builders are on ('room' is null for nothing), this week's goal ('stat' is null until there is one), what is going on about the president's 'chair' (chair_*, null for nothing), the last line of its chat, and how many are 'asking' to join. */
 function gang_get(int $gang): ?array
 {
     global $db;
     return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`want_level`, `h`.`want_hours`, `h`.`want_lang`, `h`.`rung`, COALESCE(`h`.`grade`, 0) AS `grade`, COALESCE(`h`.`grade_best`, 0) AS `grade_best`, `h`.`banner`, `h`.`motto`, `h`.`motto_by`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
-        `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, `c`.`state` AS `chair`, `c`.`boss` AS `chair_boss`, `c`.`boss_name` AS `chair_was`, `c`.`acting_name` AS `chair_who`, `c`.`next_at` AS `chair_at`, `c`.`since` AS `chair_since`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
+        `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, `c`.`state` AS `chair`, `c`.`boss` AS `chair_boss`, `c`.`boss_name` AS `chair_was`, `c`.`acting_name` AS `chair_who`, `c`.`next_at` AS `chair_at`, `c`.`since` AS `chair_since`, ' . str_replace('?', "CONCAT('g', `g`.`gangID`)", MCC_CHAT_LAST) . ' AS `chat_last`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
         FROM `gangs` AS `g` LEFT JOIN `orgcrimes` AS `oc` ON `g`.`gangCRIME` = `oc`.`ocID` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID`
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? LEFT JOIN `v4_gang_chair` AS `c` ON `c`.`gang` = `g`.`gangID` AND `c`.`live` = 1 WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
 }
@@ -213,9 +213,9 @@ function gang_get(int $gang): ?array
 function gang_members(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`
+    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
                      FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`gang` = `u`.`gang` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `u`.`gang`
-                     LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\'
+                     LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\' LEFT JOIN `v4_chat_seen` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`room` = CONCAT(\'g\', `u`.`gang`)
                      WHERE `u`.`gang` = ? ORDER BY `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
 }
 

@@ -75,7 +75,8 @@ $token = request_csrf_code('turf');
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form('turf.php', 'turf', $inner, $hidden + ['block' => $pick], $class, $token);
 
 $mine = (int)$ir['gang'];
-$streets = $mine > 0 ? turf_streets()[$mine] ?? ['blocks' => 0, 'money' => 0] : null;
+$plan = turf_plan($mine, $id);
+$streets = $plan !== null ? ['blocks' => $plan['blocks'], 'money' => $plan['money']] : null;
 $left = turf_week_left();
 $ours = $mine > 0 ? $points[$mine] ?? [] : [];
 $held = count(array_filter($cities, fn ($c) => $c['holder'] !== null && $c['holder']['gang'] === $mine));
@@ -126,7 +127,7 @@ echo '</div>' . siege_precincts($at, $cities[$at]['precincts']) . "<section clas
 <div><dt>Your gang holds</dt><dd>" . ($mine > 0 ? $held . ' of ' . count($cities) : 'No gang') . '</dd></div>' . ($streets !== null ? "<div><dt>From " . $streets['blocks'] . ($streets['blocks'] === 1 ? ' block' : ' blocks') . ' on Monday</dt><dd>' . money_formatter($streets['money']) . '</dd></div>' : '') . '</dl>';
 if ($mine === 0) {
     echo "<p>You are not in a gang, so your crimes do not count here. <a href='gangcentral.php'>Find a gang</a></p>";
-} elseif (($plan = turf_plan($mine)) !== null) {
+} elseif ($plan !== null) {
     echo turf_plan_show($plan, $id, $cities, $points ?? [], $form);
 }
 echo "<ul class='cities'>";

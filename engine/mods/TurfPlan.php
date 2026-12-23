@@ -58,19 +58,28 @@ function turf_aim(int $gang, int $by, int $city): array
     });
 }
 
-/** What a gang has picked, who picked it, and the gang as gang_powers() wants it: a row of `gangs` with `aim`, `aim_by` and `aim_name`. */
-function turf_plan(int $gang): ?array
+/**
+ * Everything turf.php shows a member about their gang, in one question: ['powers' => gang_powers(), 'aim' => city or 0, 'aim_by', 'aim_name',
+ * 'hands' => who has earned what there, the most first, 'blocks' and 'money' => what turf_streets() says the streets would pay]. Null for no gang.
+ */
+function turf_plan(int $gang, int $me, ?int $now = null): ?array
 {
     global $db;
-    return $db->row('SELECT `g`.*, `a`.`city` AS `aim`, `a`.`by` AS `aim_by`, `u`.`username` AS `aim_name` FROM `gangs` AS `g` LEFT JOIN `v4_turf_aim` AS `a` ON `a`.`gang` = `g`.`gangID` AND `a`.`week` = ?
-        LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`by` WHERE `g`.`gangID` = ?', [turf_week(), $gang]);
-}
-
-/** Who has earned what in a city for a gang this week, the most first. */
-function turf_hands(int $gang, int $city, ?string $week = null): array
-{
-    global $db;
-    return $db->all('SELECT `b`.`userid`, `b`.`points`, `u`.`username`, `u`.`gang` FROM `v4_turf_by` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid` WHERE `b`.`week` = ? AND `b`.`gang` = ? AND `b`.`city` = ? ORDER BY `b`.`points` DESC, `b`.`userid`', [$week ?? turf_week(), $gang, $city]);
+    $rows = $gang < 1 ? [] : $db->all('SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `g`.`gangACTING`, `a`.`city` AS `aim`, `a`.`by` AS `aim_by`, `w`.`username` AS `aim_name`, `r`.`id` AS `rank`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`,
+            `b`.`userid`, `b`.`points`, `u`.`username`, `s`.`n` AS `blocks`, `s`.`m` AS `money`
+        FROM `gangs` AS `g` LEFT JOIN `v4_turf_aim` AS `a` ON `a`.`gang` = `g`.`gangID` AND `a`.`week` = ? LEFT JOIN `users` AS `w` ON `w`.`userid` = `a`.`by`
+        LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = ? AND `p`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `p`.`gang`
+        LEFT JOIN `v4_turf_by` AS `b` ON `b`.`week` = `a`.`week` AND `b`.`gang` = `a`.`gang` AND `b`.`city` = `a`.`city` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid`
+        LEFT JOIN (SELECT COUNT(*) AS `n`, SUM(? + ? * GREATEST(1, `y`.`cityminlevel`)) AS `m` FROM `v4_blocks` AS `k` INNER JOIN `users` AS `x` ON `x`.`userid` = `k`.`userid` INNER JOIN `cities` AS `y` ON `y`.`cityid` = `k`.`city`
+            WHERE `k`.`userid` > 0 AND `x`.`gang` = ? AND `k`.`since` <= ?) AS `s` ON 1 = 1
+        WHERE `g`.`gangID` = ? ORDER BY `b`.`points` DESC, `b`.`userid`', [turf_week(), $me, MCC_TURF_BLOCK_PAY[0], MCC_TURF_BLOCK_PAY[1], $gang, ($now ?? time()) - MCC_TURF_BLOCK_HOURS * 3600, $gang]);
+    if (!$rows) {
+        return null;
+    }
+    $g = $rows[0];
+    $post = $g['rank'] === null ? null : ['id' => $g['rank'], 'can' => $g['can'], 'money' => $g['rank_money'], 'crystals' => $g['rank_crystals']];
+    return ['gang' => $gang, 'powers' => gang_powers($g, $me, $post), 'aim' => (int)$g['aim'], 'aim_by' => (int)$g['aim_by'], 'aim_name' => $g['aim_name'], 'blocks' => (int)$g['blocks'], 'money' => (int)$g['money'],
+        'hands' => array_values(array_filter($rows, fn (array $r): bool => $r['username'] !== null))];
 }
 
 /** How a race stands for one gang: ['have', 'rival' => ['gang', 'points'] or null, 'by' => what it is ahead by (more than 0) or still needs (less than 0)]. A tie goes to the older gang. */
@@ -91,9 +100,9 @@ function turf_race(int $gang, int $city, array $points): array
 /** The plan for the week, for a member of the gang. $cities and $points are from turf_standings(). $form is as in turf.php. */
 function turf_plan_show(array $plan, int $me, array $cities, array $points, callable $form): string
 {
-    $gang = (int)$plan['gangID'];
-    $aim = isset($cities[(int)$plan['aim']]) ? (int)$plan['aim'] : 0;
-    $may = turf_may_aim(gang_powers($plan, $me));
+    $gang = $plan['gang'];
+    $aim = isset($cities[$plan['aim']]) ? $plan['aim'] : 0;
+    $may = turf_may_aim($plan['powers']);
     if ($aim === 0 && !$may) {
         return "<section class='aim' id='aim'><h4>No plan this week</h4><p>Nobody has said which city your gang goes for. The president or the vice-president can.</p></section>";
     }
@@ -115,7 +124,7 @@ function turf_plan_show(array $plan, int $me, array $cities, array $points, call
             $rival = $t['name'];
         }
     }
-    $hands = turf_hands($gang, $aim);
+    $hands = $plan['hands'];
     $named = array_sum(array_column($hands, 'points'));
     $most = max(1, $r['have'], $r['rival']['points'] ?? 0, $r['have'] - $r['by']);
     $bar = fn (string $class, string $name, int $n): string => "<li class='{$class}'><span>{$name}: <b>" . number_format($n) . "</b></span><i class='bar'><i style='--v:" . (int)round($n / $most * 100) . "%'></i></i></li>";
