@@ -34,7 +34,7 @@ const ONE_OF_EACH = 8595;
  */
 const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
 /** The first level at which there is any of it. */
-const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4];
+const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4, 'The night roads' => 5, 'The long con' => 12];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {

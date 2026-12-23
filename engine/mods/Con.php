@@ -21,7 +21,7 @@ declare(strict_types=1);
  *
  * ONCE ONLY. A con is one row, locked behind the player's own; every step carries `seq`, and an old one does nothing.
  */
-const MCC_CON_LEVEL = 4;                             // to be let into the lobby
+const MCC_CON_LEVEL = 12;                            // to be let into the lobby
 const MCC_CON_AT_ONCE = 2;                           // marks on the go together
 const MCC_CON_CUFF = 240;                            // letters there is room for on a cuff
 const MCC_CON_WEEK = 4;                              // of them in town
