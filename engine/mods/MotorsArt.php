@@ -33,7 +33,7 @@ const MCC_MOTORS_SHAPES = [
 function motors_car_svg(array $car, string $class = 'car'): string
 {
     [$name, , $body] = MCC_MOTORS_MODELS[$car['model']];
-    [$outline, $panes, $doors] = MCC_MOTORS_SHAPES[$body];
+    [$outline, $panes, $doors] = MCC_MOTORS_SHAPES[$body] ?? MCC_MOTORS_SHAPES['sedan'];
     $paint = MCC_MOTORS_PAINTS[$car['paint']][1] ?? '#26272D';
     $trim = (string)($car['trim'] ?? 'plain');
     $cond = (int)$car['cond'];

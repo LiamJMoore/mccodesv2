@@ -20,7 +20,7 @@ const MCC_SCORE_LOOKING = 40;                        // the alarm at which guard
 const MCC_SCORE_POLICE = 3;                          // beats from the bells to the street being full...
 const MCC_SCORE_WHEEL = 1;                           // ...and how many more with somebody waiting at the wheel
 const MCC_SCORE_ORDERS = 5;                          // the most orders one person can be given
-const MCC_SCORE_CARS = ['van' => 9, 'wagon' => 9, 'pickup' => 9, 'limousine' => 8, 'sedan' => 7, 'coupe' => 6, 'fastback' => 6, 'roadster' => 5, '' => 4];       // bags that fit; '' is no car at all
+const MCC_SCORE_CARS = ['van' => 9, 'wagon' => 9, 'pickup' => 9, 'limousine' => 8, 'sedan' => 7, 'coupe' => 6, 'fastback' => 6, 'roadster' => 5, 'estate' => 9, 'suv' => 8, 'saloon' => 7, 'electric' => 7, 'hatch' => 6, 'city' => 6, 'supercar' => 5, 'hypercar' => 5, '' => 4];       // bags that fit; '' is no car at all
 const MCC_SCORE_ODDS = ['l' => 72, 's' => 50, 'front' => 60, 'cams' => 76, 'vault' => 64];          // before skill
 const MCC_SCORE_EVENTS = [2, 2];                     // things that go wrong in one night: from the place's own list, and from anywhere
 

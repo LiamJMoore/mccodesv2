@@ -40,6 +40,7 @@ const MCC_MOTORS_REPAIR = 0.007;           // of the book price, for each point 
 const MCC_MOTORS_FIT = 0.04;               // of the book price in cash, for a fitting; and 2 parts plus 1 for each class
 const MCC_MOTORS_PAINT = 0.05;             // of the book price; a car in a new colour is no longer hot
 const MCC_MOTORS_PAINT_PARTS = 1;
+const MCC_MOTORS_PAPERS_PERCENT = 35;      // of the price new, for a car bought with papers, in perfect order. Never more than half of what was paid, whatever the week: nobody deals in these for a living
 const MCC_MOTORS_MIN_COND = 25;            // below this a car will not make the start line
 const MCC_MOTORS_FEE = [1 => 200, 600, 1200, 2200, 3500];       // to enter a street race, by the class of the car
 const MCC_MOTORS_PURSE = [1 => 5, 6, 7];   // times the fee for winning, by how hard the course is; second place gets two fees
@@ -57,7 +58,13 @@ const MCC_MOTORS_CLASS_STAT = 3;           // added to every figure for each cla
 /** The five things a car is good at, and the kind of road that asks for each. */
 const MCC_MOTORS_STATS = ['speed' => 'Top speed', 'pull' => 'Pull', 'corner' => 'Cornering', 'stop' => 'Braking', 'tough' => 'Strength'];
 const MCC_MOTORS_ROADS = ['straight' => ['Straight', 'speed'], 'climb' => ['Climb', 'pull'], 'bends' => ['Bends', 'corner'], 'hairpins' => ['Hairpins', 'stop'], 'cobbles' => ['Cobbles', 'tough']];
-/** name, class, body, book price, then the figures in the order of MCC_MOTORS_STATS (they add up to 250). */
+/**
+ * name, class, body, book price, then the figures in the order of MCC_MOTORS_STATS. The book is the fence's: what a car
+ * without keys, papers or a story goes by. The classics add up to 250. The modern ones (their makers, lines and prices new
+ * are in ModernCars.php) add up to MCC_MOTORS_MODERN_SUM, a shade over half a point each, and go by the same book as the
+ * classics of their class, so a street full of them is worth to a thief what the street always was.
+ */
+const MCC_MOTORS_MODERN_SUM = 253;
 const MCC_MOTORS_MODELS = [
     'pup' => ['Halloran Pup', 1, 'coupe', 1800, [42, 56, 58, 52, 42]],
     'parcel' => ['Dray Parcel Van', 1, 'van', 2200, [40, 54, 38, 50, 68]],
@@ -74,8 +81,34 @@ const MCC_MOTORS_MODELS = [
     'duquesne' => ['Duquesne Twelve', 5, 'fastback', 48000, [70, 56, 46, 46, 32]],
     'carrow' => ['Carrow Grand Prix', 5, 'roadster', 54000, [58, 58, 64, 46, 24]],
     'embassy' => ['Embassy Eight', 5, 'limousine', 50000, [58, 50, 40, 52, 50]],
+    // the modern ones
+    'pico' => ['Halloran Pico', 1, 'city', 1900, [36, 50, 60, 58, 49]],
+    'jotter' => ['Kestle Jotter Van', 1, 'van', 2200, [42, 56, 40, 50, 65]],
+    'hexgti' => ['Volker Hex GTI', 1, 'hatch', 2300, [54, 52, 57, 50, 40]],
+    'minx' => ['Morrow Minx Works', 1, 'hatch', 2200, [46, 52, 66, 54, 35]],
+    'dogger' => ['Corrigan Dogger 4x4', 2, 'pickup', 5600, [42, 62, 38, 44, 67]],
+    'hexr' => ['Volker Hex R', 2, 'hatch', 6200, [54, 58, 56, 50, 35]],
+    'volta3' => ['Volta Mark Three', 2, 'electric', 6000, [52, 66, 50, 46, 39]],
+    'type4' => ['Kaizen Type Four', 2, 'saloon', 5800, [52, 50, 62, 55, 34]],
+    'adler3' => ['Adler 340 Sport', 3, 'saloon', 13800, [58, 52, 58, 50, 35]],
+    'sternc' => ['Sternwagen C 66 S', 3, 'saloon', 14600, [64, 60, 46, 50, 33]],
+    'roninr' => ['Kaizen Ronin R', 3, 'coupe', 14800, [60, 58, 58, 45, 32]],
+    'stagv8' => ['Mustering Stag V8', 3, 'coupe', 13500, [66, 58, 40, 45, 44]],
+    'warden' => ['Albion Warden 110', 3, 'suv', 14100, [44, 60, 38, 46, 65]],
+    'rs6' => ['Ansel RR Six Estate', 4, 'estate', 28000, [62, 58, 50, 48, 35]],
+    'rsq8' => ['Ansel RR-Q Eight', 4, 'suv', 28500, [58, 60, 44, 47, 44]],
+    'gwagen' => ['Sternwagen G Brick 66', 4, 'suv', 28600, [50, 58, 36, 46, 63]],
+    'sovereign' => ['Albion Sovereign Memoir', 4, 'suv', 27400, [54, 52, 42, 51, 54]],
+    'carrera' => ['Pfeiffer Six Eleven S', 4, 'coupe', 28900, [56, 52, 62, 56, 27]],
+    'voltap' => ['Volta Tartan Heart', 4, 'electric', 26600, [66, 68, 44, 43, 32]],
+    'toro' => ['Bramante Toro', 5, 'supercar', 50000, [64, 58, 60, 48, 23]],
+    'uragano' => ['Bramante Uragano SUV', 5, 'suv', 49000, [62, 60, 46, 45, 40]],
+    'cavallo' => ['Cavallino Otto Rosso', 5, 'supercar', 51500, [60, 54, 66, 52, 21]],
+    'phantasm' => ['Royle Phantasm', 5, 'limousine', 50500, [54, 54, 38, 50, 57]],
+    'veloce' => ['Baptiste Veloce Sixteen', 5, 'hypercar', 56000, [76, 64, 48, 43, 22]],
 ];
-const MCC_MOTORS_BODIES = ['coupe' => 'coupes', 'van' => 'vans', 'sedan' => 'saloons', 'pickup' => 'pickups', 'wagon' => 'estates', 'roadster' => 'roadsters', 'fastback' => 'fastbacks', 'limousine' => 'limousines'];
+const MCC_MOTORS_BODIES = ['coupe' => 'coupes', 'van' => 'vans', 'sedan' => 'saloons', 'pickup' => 'pickups', 'wagon' => 'estates', 'roadster' => 'roadsters', 'fastback' => 'fastbacks', 'limousine' => 'limousines',
+    'city' => 'city cars', 'hatch' => 'hot hatches', 'saloon' => 'sports saloons', 'electric' => 'electric cars', 'suv' => 'big SUVs', 'estate' => 'fast estates', 'supercar' => 'supercars', 'hypercar' => 'hypercars'];
 /** Fittings: name, what it does to each figure, wear on tyres and engine in percent (100 is ordinary), a line about it. */
 const MCC_MOTORS_FITTINGS = [
     'engine' => ['label' => 'Engine', 'options' => [
@@ -197,6 +230,12 @@ function motors_cond_word(int $cond): string
 
 // ---------------------------------------------------------------- cars
 
+/** Whether a model is one of the modern cars; every other is a classic. */
+function motors_modern(string $model): bool
+{
+    return isset(MCC_MODERN_CARS[$model]);
+}
+
 /** The five figures of a car as it stands, and how fast it goes through tyres (100 is ordinary). */
 function motors_stats(array $car): array
 {
@@ -235,6 +274,9 @@ function motors_price(array $car, ?int $now = null): int
 {
     $now ??= time();
     [, , $body, $book] = MCC_MOTORS_MODELS[$car['model']];
+    if ((int)($car['papers'] ?? 0) > 0 && motors_modern($car['model'])) {           // it can be sold over a counter, so it is
+        return (int)round(MCC_MODERN_CARS[$car['model']][4] * MCC_MOTORS_PAPERS_PERCENT / 100 * (0.3 + 0.7 * (int)$car['cond'] / 100));
+    }
     $p = $book * MCC_MOTORS_FENCE_PERCENT / 100 * (0.3 + 0.7 * (int)$car['cond'] / 100) * motors_market($body, date('Y-m-d', $now)) / 100;
     $p *= in_array($body, motors_wants(turf_week($now)), true) ? 1 + MCC_MOTORS_WANT_PERCENT / 100 : 1;
     return (int)round($p * ((int)$car['hot_until'] > $now ? 1 - MCC_MOTORS_HOT_PERCENT / 100 : 1));
@@ -326,6 +368,27 @@ function motors_car(int $userid, int $id): array|string
         return 'That car is entered in a race. It stays as it is until the race is run or called off.';
     }
     return chase_has($id) ? 'That car has the police behind it at this moment. Lose them first.' : $car;
+}
+
+/**
+ * Put a new car in a lock-up: perfect, cold and with its papers. The number of the car, or a sentence saying why not.
+ * To be called inside motors_do()'s transaction (the garage row is locked there); whoever calls it takes the money.
+ */
+function motors_new(int $userid, string $model, string $paint, string $trim): int|string
+{
+    global $db;
+    if (!motors_modern($model)) {
+        return 'Nobody sells those new.';
+    }
+    if (!isset(MCC_MOTORS_PAINTS[$paint], MCC_MOTORS_TRIMS[$trim])) {
+        return 'Choose a colour from the card.';
+    }
+    motors_garage($userid);
+    $bays = (int)$db->value('SELECT `bays` FROM `v4_motor_garage` WHERE `userid` = ? FOR UPDATE', [$userid]) + patron_extra($userid, 'bay');
+    if ((int)$db->value('SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = ?', [$userid]) >= $bays) {
+        return 'Your lock-up is full. Sell a car, strip one, or rent another bay.';
+    }
+    return (int)$db->insert('v4_motor_cars', ['userid' => $userid, 'model' => $model, 'paint' => $paint, 'trim' => $trim, 'cond' => 100, 'ceiling' => 100, 'hot_until' => 0, 'papers' => 1, 'taken' => time()]);
 }
 
 /** Pick out the car to run in, or none (0). */
