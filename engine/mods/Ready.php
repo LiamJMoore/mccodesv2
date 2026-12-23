@@ -85,6 +85,7 @@ function ready_lines(int $me, ?int $now = null, bool $own = false): array
         }
         $held = (int)$r['hospital'] > 0 ? 'ward' : ((int)$r['jail'] > 0 ? 'jail' : '');
         $trip = (int)$r['trip_until'];
+        $out_at = $now + 60 * max((int)$r['hospital'], (int)$r['jail']);
         $out = [];
         foreach ($GLOBALS['mcc_ready'] ?? [] as $key => $a) {
             foreach (backstage(fn (): array => $a['lines']($r, $now), []) as $l) {
@@ -96,7 +97,13 @@ function ready_lines(int $me, ?int $now = null, bool $own = false): array
                     }
                     $l = ['at' => max($l['at'], $trip), 'far' => true] + $l;
                 }
-                if (($held !== '' && !str_contains($l['from'], $held)) || ($l['until'] > 0 && $l['until'] <= $now) || !is_file(dirname(__DIR__, 2) . '/' . $page) || city_shut_page($page) !== '') {
+                if ($held !== '' && !str_contains($l['from'], $held)) {                      // not from in here; what begins after they are out is kept for their phone
+                    if ($l['at'] <= $out_at) {
+                        continue;
+                    }
+                    $l['far'] = true;
+                }
+                if (($l['until'] > 0 && $l['until'] <= $now) || !is_file(dirname(__DIR__, 2) . '/' . $page) || city_shut_page($page) !== '') {
                     continue;
                 }
                 $left = $l['until'] - $now;
@@ -113,6 +120,12 @@ function ready_lines(int $me, ?int $now = null, bool $own = false): array
     }, []);
 }
 
+/** A line as a clock, in the form of swift_clocks(). */
+function ready_note(array $l): array
+{
+    return ['key' => $l['key'], 'kind' => $l['kind'], 'at' => $l['at'] - $l['warn'], 'text' => html_entity_decode($l['tell'], ENT_QUOTES, 'ISO-8859-1'), 'url' => $l['href'], 'ready' => 1];
+}
+
 /** For Push.php: what a player who has just left is waiting for, of the kinds they chose. As swift_clocks(), and only what is still to come. */
 function ready_clocks(int $userid, array $kinds, int $now): array
 {
@@ -122,22 +135,32 @@ function ready_clocks(int $userid, array $kinds, int $now): array
     $out = [];
     foreach (ready_lines($userid, $now) as $l) {
         if ($l['tell'] !== '' && in_array($l['kind'], $kinds, true) && $l['at'] - $l['warn'] > $now) {
-            $out[] = ['key' => $l['key'], 'kind' => $l['kind'], 'at' => $l['at'] - $l['warn'], 'text' => html_entity_decode($l['tell'], ENT_QUOTES, 'ISO-8859-1'), 'url' => $l['href'], 'ready' => 1];
+            $out[] = ready_note($l);
         }
     }
     return $out;
 }
 
-/** Of clocks from ready_clocks() that have run out, those that are still true. One look for all of them. */
+/**
+ * Of clocks from ready_clocks() that have run out: [those that are still true, clocks for what turns out to be later]. A night can be
+ * put off, a bar can fill more slowly than was thought, and a second one can be on its way behind the first. One look for all of them.
+ */
 function ready_still(int $userid, array $clocks, int $now): array
 {
-    $on = [];
+    $was = array_flip(array_column($clocks, 'key'));
+    $on = $later = [];
     foreach ($clocks ? ready_lines($userid, $now) : [] as $l) {
-        if ($l['at'] - $l['warn'] <= $now) {
+        $at = $l['at'] - $l['warn'];
+        if (!isset($was[$l['key']])) {
+            continue;
+        }
+        if ($at <= $now) {
             $on[$l['key']] = true;
+        } elseif ($l['tell'] !== '') {
+            $later[] = ready_note($l);
         }
     }
-    return array_values(array_filter($clocks, fn (array $c): bool => isset($on[$c['key']])));
+    return [array_values(array_filter($clocks, fn (array $c): bool => isset($on[$c['key']]))), $later];
 }
 
 // ---------------------------------------------------------------- pieces for the entries
@@ -227,7 +250,7 @@ ready_add('con', [
             return [...$out, ['href' => 'con.php', 'icon' => 'mask', 'title' => 'This is the afternoon', 'text' => "{$name} is standing there with the money.", 'weight' => 97]];
         }
         $today = $day >= date('Y-m-d', $now);
-        $goes = (int)strtotime($day) + (MCC_CON_STAY + 1) * 86400;
+        $goes = (int)strtotime($day) + MCC_CON_STAY * 86400;                         // as con_tidy()
         return [...$out, ($today ? ['at' => ready_midnight($now)] : ready_when($r, (int)strtotime($day . ' +1 day'), MCC_CON_MEET[0], 0, $now)) + ['href' => 'con.php', 'icon' => 'mask', 'title' => "{$name} is expecting you", 'text' => 'Remember who you said you were.',
             'until' => !$today && $goes - $now < 3 * 86400 ? $goes : 0, 'weight' => 68, 'tell' => 'A new day, and somebody is expecting you.']];
     },
@@ -452,8 +475,9 @@ ready_add('hunt', [
 ]);
 
 ready_add('still', [
-    'cols' => ['br' => "(SELECT MIN(`peak`) FROM `v4_barrels` WHERE `userid` = {me} AND `state` = 'ageing' AND `peak` <= {now})"],        // when one will be is not known, and is not given away here
-    'lines' => fn (array $r, int $now): array => $r['br'] === null ? [] : [['href' => 'still.php', 'icon' => 'barrel', 'title' => 'A barrel is at its best', 'text' => 'From here on it only goes off.', 'since' => (int)$r['br'], 'weight' => 78]],
+    'cols' => ['br' => "(SELECT MIN(`laid` + `peak`) FROM `v4_barrels` WHERE `userid` = {me} AND `state` = 'ageing' AND `laid` + `peak` <= {now})"],        // when one will be is not known, and is not given away here
+    'lines' => fn (array $r, int $now): array => $r['br'] === null ? [] : [['href' => 'still.php', 'icon' => 'barrel', 'since' => (int)$r['br'], 'weight' => 78]
+        + ((int)$r['br'] > $now - 6 * 3600 ? ['title' => 'A barrel is at its best', 'text' => 'From here on it only goes off.'] : ['title' => 'A barrel is going off', 'text' => 'It has had its best. Every hour costs you.'])],
 ]);
 
 ready_add('press', [
@@ -581,6 +605,6 @@ function ready_html(array $home, ?int $now = null): string
     $rows = fn (array $of): string => implode('', array_map($row, $of));
     $rest = [...array_slice($home['now'], count($first)), ...array_slice($home['next'], count($later))];
     $out = ($first ? "<section><h3>Ready now</h3>{$rows($first)}</section>" : '') . ($later ? "<section class='soon'><h3>Comes next</h3>{$rows($later)}</section>" : '')
-        . ($rest ? '<details><summary>' . count($rest) . ' more</summary><div>' . $rows($rest) . '</div></details>' : '');
+        . ($rest ? "<details id='ready-more'><summary>" . count($rest) . ' more</summary><div>' . $rows($rest) . '</div></details>' : '');
     return $out === '' ? '' : "<nav class='next' aria-label='What is ready, and what comes next'>{$out}</nav>";
 }

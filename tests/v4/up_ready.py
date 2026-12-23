@@ -48,7 +48,7 @@ def strip(body):
     nav = re.search(r"<nav class='next'.*?</nav>", body, re.S)
     nav = nav.group(0) if nav else ""
     rows = lambda part: [(h, html.unescape(t), re.sub(r"<[^>]+>", " ", w or "").strip()) for h, t, w in re.findall(r"<a href='([^']*)'>.*?<span><b>(.*?)</b>.*?</span>(?:<em[^>]*>(.*?)</em>)?</a>", part, re.S)]
-    now, soon, more = (re.search(p, nav, re.S) for p in (r"<section><h3>Ready now</h3>(.*?)</section>", r"<section class='soon'>(.*?)</section>", r"<details>(.*?)</details>"))
+    now, soon, more = (re.search(p, nav, re.S) for p in (r"<section><h3>Ready now</h3>(.*?)</section>", r"<section class='soon'>(.*?)</section>", r"<details id=.ready-more.>(.*?)</details>"))
     return {"lead": (lead.group(2), html.unescape(lead.group(1))), "now": rows(now.group(1)) if now else [], "next": rows(soon.group(1)) if soon else [], "more": rows(more.group(1)) if more else [], "raw": nav}
 
 
@@ -64,7 +64,7 @@ def rested(u=2):
 
 def clean(u=2):
     idle(u)
-    for t in ("v4_prowl", "v4_prowl_jobs", "v4_convoy_players", "v4_heist_players", "v4_score_players", "v4_case_streaks", "v4_case_files", "v4_con", "v4_con_parts", "v4_outfit", "v4_nw_players", "v4_yard", "v4_cabs", "v4_siege_men", "v4_hunters", "v4_tender_sides"):
+    for t in ("v4_prowl", "v4_prowl_jobs", "v4_convoy_players", "v4_heist_players", "v4_score_players", "v4_case_streaks", "v4_case_files", "v4_con", "v4_con_parts", "v4_outfit", "v4_nw_players", "v4_yard", "v4_cabs", "v4_siege_men", "v4_hunters", "v4_tender_sides", "v4_barrels", "v3_loans", "v3_investments"):
         sql(f"DELETE FROM {t} WHERE userid = {u}")
     sql("DELETE FROM v4_sieges WHERE id = 901")
     sql("DELETE FROM v4_gang_table WHERE gang = 77")
@@ -102,6 +102,27 @@ def home(s):
     a = strip(s.get("/index.php")[2])
     check("convoy.php" not in {h for h, _, _ in a["now"]} and "convoy.php" in {h for h, _, _ in a["next"] + a["more"]}, "without the energy for it a thing is not ready: it comes when the energy does", a)
 
+    # ---- what has an end of its own is told as it is
+    clean()
+    every = lambda: (lambda a: {h: t for h, t, _ in [(*a["lead"], "")] + a["now"] + a["next"] + a["more"]})(strip(s.get("/index.php")[2]))
+    put("v4_barrels", userid=2, state="'ageing'", grain="'corn'", cask="'oak'", proof="'plain'", laid=f"{NOW} - 3600", peak=72000)
+    check("still.php" not in every(), "a barrel laid down an hour ago is not at its best")
+    sql(f"UPDATE v4_barrels SET laid = {NOW} - 73000 WHERE userid = 2")
+    check("at its best" in every().get("still.php", ""), "and is when its hours are up")
+    sql(f"UPDATE v4_barrels SET laid = {NOW} - 90 * 86400 WHERE userid = 2")
+    check("going off" in every().get("still.php", ""), "and after a long time away it is not said to be")
+    put("v4_con", userid=2, mark="'x'", persona="'x'", state="'on'", met=NOW, last_day="CURDATE() - INTERVAL 13 DAY", data="'{}'")
+    check("con.php" not in every(), "somebody who has given up on you is not expecting you")
+    sql("UPDATE v4_con SET last_day = CURDATE() - INTERVAL 11 DAY WHERE userid = 2")
+    check("con.php" in every(), "on the last day they still are")
+    put("v3_loans", userid=2, principal=5000, repaid=1000, taken=f"{NOW} - 86400", due=f"{NOW} + 86400")
+    put("v3_investments", userid=2, amount=7000, rate=36, started=NOW, matures=f"{NOW} + 5000")
+    a = every()
+    owed = php("echo loan_of(2)['owed'];")
+    check(a.get("loanshark.php") == "Your loan is due soon" and f"${int(owed):,}" in s.get("/index.php")[2] and a.get("invest.php") == "Your investment matures", "a loan and an investment say what their own pages say", (a, owed))
+    sql(f"UPDATE v3_investments SET matures = {NOW} - 5 WHERE userid = 2")
+    check(every().get("invest.php") == "Your investment has matured", "and when it has matured")
+
     # ---- a player who is in everything
     clean()
     everything()
@@ -123,6 +144,10 @@ def home(s):
     check(len([h for h, _, _ in shown + a["more"]] + [a["lead"][0]]) == len({(h, t) for h, t, _ in shown + a["more"]} | {a["lead"]}), "and nothing is there twice")
     hot = [a["lead"][0]] + [h for h, _, _ in a["now"][:2]]
     check("dirt.php" in hot and "yourgang.php?action=crimes" in hot, "an envelope and a vote that runs out press the most", hot)
+    put("v3_investments", userid=2, amount=7000, rate=36, started=NOW, matures=f"{NOW} + 5000")
+    s.get("/index.php")
+    body = s.get("/index.php")[2]
+    check(count(body) <= 24, "with a gang, a company, an investment and all of this, home still asks no more than 24 questions", count(body))
     check(plain <= 24 and count(body) <= plain + 2, "and it costs home no query more than an empty list: the other two are their company's and their gang's", (plain, count(body)))
     check("<b>Day</b>" not in a["raw"] and "<b>Someone" not in a["raw"] and "Grey" in a["raw"], "names are names, not markup")
     check(body.count("still open") <= 1 and "aria-label='Also worth doing'" not in body, "the old row of suggestions is gone")
@@ -224,6 +249,20 @@ def phone(s):
         rounds(noon)
         sql("UPDATE users SET jail = 300 WHERE userid = 2")
         check(rounds(noon + 660) == 0 and not Fake.got, "nothing is said to somebody who has been put away since")
+        sql("UPDATE users SET jail = 3 WHERE userid = 2")
+        away("prowl")
+        sql("UPDATE users SET jail = 3 WHERE userid = 2")
+        rounds(noon)
+        check(clocks() == ["prowl"], "somebody who leaves from a cell for three minutes is still told about tonight", clocks())
+        sql("UPDATE users SET jail = 300 WHERE userid = 2")
+        sql("UPDATE v4_push SET clocks_for = 0 WHERE userid = 2")
+        rounds(noon)
+        check(clocks() == [], "and one who will be in there past it is not", clocks())
+        away("road")
+        rounds(noon)
+        sql(f"UPDATE v4_convoy_players SET free_at = {noon} + 5000 WHERE userid = 2")
+        check(rounds(noon + 660) == 0 and not Fake.got and clocks() == ["road"], "what has been put off is not told early, and not forgotten", clocks())
+        check(rounds(noon + 5060) == 1 and len(Fake.got) == 1 and clocks() == [], "but told when it comes", clocks())
         away("")
         check(rounds(noon) == 0 and rounds(noon + 660) == 0 and not Fake.got, "and nothing to whoever chose nothing")
     finally:

@@ -375,7 +375,9 @@ function push_player(array $p, int $now): bool
                 }
             }
         }
-        array_push($news, ...ready_still($id, $round, $now));            // a great deal can happen to a plan while nobody is looking
+        [$still, $later] = ready_still($id, $round, $now);               // a great deal can happen to a plan while nobody is looking
+        array_push($news, ...$still);
+        array_push($clocks, ...$later);
         $order = array_flip(array_keys(swift_kinds()));
         $news  = array_values($news);
         usort($news, fn (array $a, array $b): int => $order[$a['kind']] <=> $order[$b['kind']]);

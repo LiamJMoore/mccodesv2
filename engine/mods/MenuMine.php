@@ -50,7 +50,8 @@ function menu_facts(int $me, ?int $now = null): ?array
         (SELECT COUNT(*) FROM `v4_dirt` WHERE `holder` = {$me} AND `state` = 'out') AS `sent`,
         (SELECT MIN(`due`) FROM `v4_dirt_asks` WHERE `target` = {$me} AND `state` IN ('open', 'doing')) AS `demand`,
         (SELECT COUNT(*) FROM `v4_pacts` WHERE `b` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'offer' AND `offered` > {$offered}) AS `offers`,
-        (SELECT MIN(`due`) FROM `v4_pact_calls` WHERE `called` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'open' AND `due` > {$now}) AS `called`
+        (SELECT MIN(`due`) FROM `v4_pact_calls` WHERE `called` = `u`.`gang` AND `u`.`gang` > 0 AND `state` = 'open' AND `due` > {$now}) AS `called`,
+        EXISTS (SELECT 1 FROM `v4_rolls` WHERE `gang` = `u`.`gang` AND `u`.`gang` > 0 AND `until` > {$now}) AS `roll`
         FROM `users` AS `u`
         LEFT JOIN `v3_daily` AS `day` ON `day`.`userid` = `u`.`userid`
         LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang`
@@ -263,6 +264,9 @@ function menu_mine(int $me): ?array
             return null;
         }
         $now = time();
+        if ((int)$m['roll'] === 0) {
+            $GLOBALS['mcc_rolls'][(int)$m['gang']] ??= [null];             // no roll is on: gang_roll() need not ask again
+        }
         $going = menu_going($m, heat_facts($me)['law'], $me, $now);
         [$yours, $start] = menu_yours($m, $now);
         $busy = array_column($going, 0);

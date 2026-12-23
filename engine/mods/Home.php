@@ -72,11 +72,11 @@ function home_suggestions(array $ir): array
     if ($firm !== null) {
         $add($firm['weight'], 'business.php?f=' . $firm['firm'], 'briefcase', $firm['title'], $firm['text'], $firm['do'], 'look in', $firm['weight'] >= 80);
     }
-    $loan = $has['loan'] ? loan_of($id) : null;
-    if ($loan !== null && ($loan['overdue'] || $loan['due'] - time() < 2 * 86400)) {
+    if ($has['loan'] !== null && $has['loan']['due'] - time() < 2 * 86400) {
+        $loan = loan_sums($has['loan'], $id, time());                          // what it has come to is another question to the database
         $add(92, 'loanshark.php', 'bank', $loan['overdue'] ? 'Your loan is overdue' : 'Your loan is due soon', 'You owe ' . money_formatter($loan['owed']) . '. His men collect what they can find.', 'Pay him', 'pay up', true);
     }
-    $inv = $has['investment'] ? invest_of($id) : null;
+    $inv = $has['investment'];
     if ($inv !== null && $inv['ready']) {
         $add(83, 'invest.php', 'vault', 'Your investment has matured', money_formatter($inv['amount'] + $inv['interest']) . ' is ready to collect.', 'Collect it', 'collect', true);
     }
@@ -114,11 +114,16 @@ function home_facts(array $ir): array
         global $db;
         $id = (int)$ir['userid'];
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
-            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `v3_loans` WHERE `userid` = ?) AS `loan`,
-            EXISTS (SELECT 1 FROM `v3_investments` WHERE `userid` = ?) AS `investment`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
-            " . MCC_CAREER_WAITING . ' AS `shift`, `p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained` FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id`',
-            [$id, (int)$ir['gang'], $id, $id, $id, $id, $id, career_day(), MCC_CAREER_FREE, $id]);
-        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'loan' => (bool)$r['loan'], 'investment' => (bool)$r['investment'], 'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift']];
+            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
+            " . MCC_CAREER_WAITING . ' AS `shift`, `p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
+            `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`
+            FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`',
+            [$id, (int)$ir['gang'], $id, $id, $id, career_day(), MCC_CAREER_FREE, $id]);
+        $of = fn (string ...$cols): array => array_intersect_key($r, array_flip($cols));
+        return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'],
+            'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),
+            'investment' => $r['matures'] === null ? null : invest_sums($of('amount', 'rate', 'started', 'matures'), time()),
+            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift']];
     });
 }
 
