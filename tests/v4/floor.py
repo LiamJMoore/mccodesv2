@@ -232,8 +232,8 @@ def front(s):
     check(things[0][1] == "$1 to $5,000" and things[3][1] == "$1 to $3,000", "the ceilings are the ones there were: 250 and 150 for each level", things[:4])
     check(all(s.get("/" + w)[0] == 200 for w in want), "and every one opens")
     for p in ("/casino.php", SLOTS, WHEEL, BOX):
-        q = re.search(r"(\d+) quer", s.get(p)[2])
-        check(q is None or int(q.group(1)) <= 24, f"{p}: 24 queries or fewer", q and q.group(1))
+        q = re.search(r'class="foot">(\d+) queries', s.get(p)[2])
+        check(q is not None and int(q.group(1)) <= 24, f"{p}: 24 queries or fewer", q and q.group(1))
 
 
 def main():
