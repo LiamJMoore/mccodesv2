@@ -170,6 +170,9 @@ def streets(base, s):
             " echo $n, streets_town(15) === ['places' => MCC_STREETS_DISTRICTS, 'faces' => []] ? ' same' : ' changed';")
     check(r == "0 same", "a city the owner has added keeps the words and the encounters it had", r)
 
+    r = php(GONE)
+    check(r == "yny all []", "business left in a city that is gone can be finished anywhere, everybody who is waiting is found, and a damaged memory is nobody", r)
+
     # one of them, with the page open eight times
     crowd = [Session(base) for _ in range(8)]
     [c.login("player1", "playerpass1") for c in crowd]
@@ -234,6 +237,9 @@ for ($now = $from; $now < $from + 8 * 86400; $now += 10800) {
     $slot = track_slot_at($now);
     $on = $now < track_slot_starts($slot) + (MCC_TRACK_RACES - 1) * MCC_TRACK_GAP;
     $said = array_values(array_filter($news, fn ($l) => $l['from'] <= $now && str_starts_with($l['t'], 'Racing now')));
+    // what is on the shelves of a city is not said to be coming in there as well
+    $open = array_filter($news, fn ($l) => str_contains($l['t'], ' at the trading post until '));
+    foreach ($open as $l) { foreach ($news as $o) { if ($o['c'] === $l['c'] && str_starts_with($o['t'], strstr($l['t'], ' at the trading post until ', true) . ' due in')) { $bad[] = "$now: twice, " . $o['t']; } } }
     if (count($said) !== (int)$on || ($on && $said[0]['c'] !== track_slot_city($slot))) { $bad[] = "$now: the races"; }
     foreach (corner_ahead(1, $now) as $c) {
         if ($c['opens'] > $now && $c['opens'] - $now < 3600 && !array_filter($news, fn ($l) => $l['c'] === $c['city'] && $l['h'] === 'corner.php?do=nights' && $l['from'] <= $now)) { $bad[] = "$now: the boxing"; }
@@ -281,7 +287,35 @@ foreach ([["INSERT INTO v3_bounties (target, placer, amount, status, placed) VAL
 }
 $out[] = $said();
 $one(2, 4); $one(4, 2); $db->run('UPDATE users SET laston = ? WHERE userid = 3', [$now + 1]); $out[] = $said();
+// somebody who has said that friends are not to be told when they are about
+$ours = !function_exists('friend_prefs');
+if ($ours) { eval('function friend_prefs() {}'); $db->run('CREATE TABLE IF NOT EXISTS v4_friend_prefs (userid INT NOT NULL PRIMARY KEY, about TINYINT NOT NULL DEFAULT 1)'); }
+$db->run('INSERT INTO v4_friend_prefs (userid, about) VALUES (3, 0), (4, 1) ON DUPLICATE KEY UPDATE about = VALUES(about)'); $out[] = $said();
+$db->run($ours ? 'DROP TABLE v4_friend_prefs' : 'DELETE FROM v4_friend_prefs');
 echo implode('|', $out);
+"""
+
+# names that somebody has made as long and as nasty as they can
+NASTY = r"""
+$now = strtotime('2027-03-05 12:00:00 UTC');
+$db->run('DELETE FROM v4_sieges');
+$bad = "<b onclick='x'>&lt;script&gt;alert(1)&lt;/script&gt;\xE9\x80" . str_repeat('W', 180);
+$db->insert('v4_sieges', ['id' => 911, 'precinct' => 90, 'city' => 9, 'a' => 71, 'a_name' => $bad, 'b_name' => $bad, 'called' => $now, 'starts' => $now, 'state' => 'on', 'next_at' => $now, 'seed' => 1, 'a_plan' => '', 'b_plan' => '', 'night' => '']);
+$t = array_values(array_filter(today_gather($now), fn ($l) => $l['c'] === 9 && $l['w'] === 100))[0]['t'];
+echo preg_match('/[<>\'\x80-\xFF]/', $t) ? "raw: $t" : (json_encode([$t]) !== false && str_contains($t, '&lt;script&gt;') ? 'fine' : $t);
+$db->run('DELETE FROM v4_sieges');
+"""
+
+# old business in a city that the owner has since taken away, and what a page that only asks who is waiting has to read
+GONE = r"""
+$old = array_key_first(array_filter(streets_book(), fn ($e) => isset($e['mem']) && !isset($e['face']) && !isset($e['by']) && !isset($e['wx']) && !isset($e['heat']) && !isset($e['city']) && !isset($e['need'])));
+$e = streets_book()[$old];
+[$m, $v] = explode(':', $e['mem']);
+$fits = fn (int $city): string => streets_fits($e, $e['at'][0] === 'any' ? 'docks' : $e['at'][0], ['level' => 60, 'heat' => 0, 'wx' => [], 'phase' => 'night', 'city' => ['1'], 'memory' => [$m => [$v, 1, $city]], 'steps' => 20, 'contacts' => [], 'has' => array_fill_keys(['car', 'weapon', 'armour', 'gang', 'food', 'cash'], true)]) ? 'y' : 'n';
+echo $fits(1), $fits(9), $fits(9999), ' ';
+$slow = [];
+foreach (streets_book() as $e) { if (isset($e['mem'], $e['face'])) { [$m, $v] = explode(':', $e['mem']); if (($v !== 'friend') !== (streets_waiting([$m => [$v, 1, (int)$e['city']]]) === [(int)$e['city'] => [$e['face']]])) { $slow[] = $m; } } }
+echo $slow ? implode(',', $slow) : 'all', ' ', json_encode(streets_waiting(['c99ferret' => ['bag', 1], 'c9ferret' => 'bag', 'c9' => [], 'news' => ['knew', 3], 7 => ['x']]));
 """
 
 
@@ -301,6 +335,9 @@ def today(base, s):
     check(r[:3] == ["-", "-", name] and r[11] == name, "a friend in town is named when each has the other on their list", r)
     check(r[3:11] == ["-"] * 8, "and never with a price on their head, lying low, on a false trail, with a double about, on the road, when one has blocked the other, or when they have not been seen for days", r)
     check(r[12] == "player2 and another friend are in town", "two friends are one line", r)
+    check(r[13] == "player3 is in town", "and one who does not let friends see when they are about is not in it", r)
+    r = php(NASTY)
+    check(r == "fine", "a gang's name is text, whatever is in it", r)
 
     # the pages, with news that is ours
     def news(*lines):
