@@ -121,7 +121,7 @@ def stocks(s):
     fee = -(-cost * 15 // 1000)
     check("Bought 10" in text and money() == before - cost - fee, "ten shares cost ten prices and the fee", (text, before - money()))
     check("Golden Pawn Holdings" in body and "<dt>You hold</dt><dd>10</dd>" in body, "the page stays on the company that was traded")
-    for bad in ("-501", "0", "9999999", "2000000001", "9999999999999"):
+    for bad in ("-9999999", "0", "9999999", "2000000001", "9999999999999"):
         act(s, "/stocks.php", do="buy", stock=sid, shares=bad)
     act(s, "/stocks.php", do="sell", stock=sid, shares="11")
     act(s, "/stocks.php", do="buy", stock="99999", shares="1")
