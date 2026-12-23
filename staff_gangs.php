@@ -35,6 +35,7 @@ match (true) {
     $action === 'grecord' => admin_gang_record(),
     $action === 'gcredit' => admin_gang_credit(),
     $action === 'gwar', $action === 'gwardelete' => admin_gang_wars(),
+    $action === 'gops' => admin_gang_ops(),
     $action === '', $action === 'gedit' => admin_gang_edit_begin(),
     isset(MCC_GANG_EDITS[$action]) => admin_gang_edit($action),
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
@@ -110,6 +111,7 @@ function admin_gang_credit(): void
                 if (!staff_once("gangcredit:{$id}:{$money}:{$crystals}", MCC_GANG_CREDIT_AGAIN)) {
                     return staff_error('That gang was given exactly this a moment ago. Wait ' . MCC_GANG_CREDIT_AGAIN . ' seconds if you mean to do it twice.');
                 }
+                vault_why('other');
                 vault_give($id, $money, $crystals);
                 $what = money_formatter($money) . ' and ' . number_format($crystals) . ' crystals';
                 staff_log("Credited {$g['gangNAME']} (gang ID {$id}) with {$what} with the reason {$reason}");
@@ -147,6 +149,35 @@ function admin_gang_wars(): void
     echo staff_page_head('Gang wars') . $said . staff_table(['Declared by', 'Against', 'Since', ''], $rows, 'Nobody is at war.');
 }
 
+/** Operations in progress: bring the next moment nearer or put it off, or call one off and give the vault its money back. */
+function admin_gang_ops(): void
+{
+    global $db;
+    $said = '';
+    foreach (['move' => 'staff_gangs_opmove', 'off' => 'staff_gangs_opoff'] as $what => $form) {
+        if (in_str('what', 8, '', $_POST) !== $what || !staff_sent($form, $said)) {
+            continue;
+        }
+        $id = in_int('op', 0, $_POST);
+        $op = $db->row('SELECT `o`.`name`, `g`.`gangNAME` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`id` = ? AND `o`.`live` = 1', [$id]);
+        $hours = max(0, min(240, in_int('hours', 0, $_POST)));
+        if ($op === null || !($what === 'move' ? syn_staff_move($id, time() + $hours * 3600) : syn_staff_off($id))) {
+            $said = staff_error('That operation is already over.');
+            continue;
+        }
+        staff_log(($what === 'move' ? "Moved the next moment of operation ID {$id} to {$hours} hours from now" : "Called off operation ID {$id}") . " ({$op['name']}, {$op['gangNAME']})");
+        $said = staff_done($what === 'move' ? 'Moved.' : 'Called off. What it cost went back in their vault.');
+    }
+    [$move, $off] = [request_csrf_code('staff_gangs_opmove'), request_csrf_code('staff_gangs_opoff')];
+    $rows = [];
+    foreach ($db->all('SELECT `o`.*, `g`.`gangNAME`, (SELECT COUNT(*) FROM `v4_gang_op_crew` AS `c` WHERE `c`.`op` = `o`.`id` AND `c`.`userid` > 0) AS `n` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`live` = 1 ORDER BY `o`.`at` LIMIT 200') as $o) {
+        $rows[] = ["<a href='staff_gangs.php?action=gedit&amp;gang={$o['gang']}'>" . staff_text($o['gangNAME']) . '</a>', e($o['name']) . '<br /><small>' . ['crew' => 'Finding a crew', 'prep' => 'Getting ready', 'night' => 'On the night, moment ' . ((int)$o['beat'] + 1) . ' of 3'][$o['state']] . ', ' . (int)$o['n'] . ' members</small>', date('j M, H:i', (int)$o['at']),
+            "<form method='post' action='staff_gangs.php?action=gops'><input type='hidden' name='verf' value='{$move}' /><input type='hidden' name='what' value='move' /><input type='hidden' name='op' value='{$o['id']}' /><input type='number' name='hours' value='0' min='0' max='240' aria-label='Hours from now' style='width:80px' /> <button class='ghost'>Hours from now</button></form>",
+            staff_button('staff_gangs.php?action=gops', 'staff_gangs_opoff', 'Call it off', ['op' => $o['id'], 'what' => 'off'], 'danger', $off)];
+    }
+    echo staff_page_head('Gang operations', 'What gangs are planning now. Plans of your own come from Organised crimes in the panel.') . $said . staff_table(['Gang', 'Plan', 'Next', '', ''], $rows, 'Nobody is planning anything.');
+}
+
 /** The tabs across the top of the editor, for one gang. */
 function gang_tabs(int $id, string $on = ''): string
 {
@@ -172,7 +203,7 @@ function admin_gang_edit_begin(string $said = ''): void
             . '</dd></div><div><dt>Members</dt><dd>' . number_format((int)$r['n']) . '</dd></div><div><dt>Respect</dt><dd>' . number_format((int)$r['gangRESPECT']) . '</dd></div><div><dt>Vault</dt><dd>' . money_formatter((int)$r['gangMONEY']) . "</dd></div></dl></div><div class='shelf-do'><a class='btn ghost' href='staff_gangs.php?action=gedit&amp;gang={$r['gangID']}'>Edit</a><a class='btn ghost' href='staff_gangs.php?action=grecord&amp;gang={$r['gangID']}'>Record</a><a class='btn ghost' href='staff_gangs.php?action=gcredit&amp;gang={$r['gangID']}'>Credit</a></div></li>";
     }
     // choosing a gang changes nothing, so finding one is an ordinary form with no token
-    echo staff_page_head('Gangs') . $said . "<div class='shelf-top'><a href='staff_gangs.php?action=gwar'>Wars</a></div><form action='staff_gangs.php' method='get' class='shelf-find'><input type='hidden' name='action' value='gedit' /><input type='search' name='q' value='" . e($q) . "' placeholder='Name' aria-label='Name' /><button>Find</button></form>" . ($rows === '' ? "<p class='quiet'>No gangs.</p>" : "<ul class='shelf'>{$rows}</ul>");
+    echo staff_page_head('Gangs') . $said . "<div class='shelf-top'><a href='staff_gangs.php?action=gwar'>Wars</a><a href='staff_gangs.php?action=gops'>Operations</a></div><form action='staff_gangs.php' method='get' class='shelf-find'><input type='hidden' name='action' value='gedit' /><input type='search' name='q' value='" . e($q) . "' placeholder='Name' aria-label='Name' /><button>Find</button></form>" . ($rows === '' ? "<p class='quiet'>No gangs.</p>" : "<ul class='shelf'>{$rows}</ul>");
 }
 
 /** What a posted value becomes, or null when it will not do. */

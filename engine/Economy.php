@@ -154,10 +154,16 @@ function vault_take(int $gang, int $money, int $crystals = 0): bool
         throw new InvalidArgumentException('A negative amount.');
     }
     if ($money === 0 && $crystals === 0) {
+        unset($GLOBALS['mcc_vault_why']);
         return true;
     }
-    return $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` - ?, `gangCRYSTALS` = `gangCRYSTALS` - ? WHERE `gangID` = ? AND `gangMONEY` >= ? AND `gangCRYSTALS` >= ?',
+    $ok = $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` - ?, `gangCRYSTALS` = `gangCRYSTALS` - ? WHERE `gangID` = ? AND `gangMONEY` >= ? AND `gangCRYSTALS` >= ?',
         [$money, $crystals, $gang, $money, $crystals]) === 1;
+    if ($ok) {
+        vault_note($gang, -$money, -$crystals);          // the vault's own book (engine/mods/SyndicateLoans.php)
+    }
+    unset($GLOBALS['mcc_vault_why']);
+    return $ok;
 }
 
 /** Put money and crystals into a gang's vault. False if there is no such gang. */
@@ -167,8 +173,12 @@ function vault_give(int $gang, int $money, int $crystals = 0): bool
     if ($money < 0 || $crystals < 0) {
         throw new InvalidArgumentException('A negative amount.');
     }
-    return $db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` + ?, `gangCRYSTALS` = `gangCRYSTALS` + ? WHERE `gangID` = ?', [$money, $crystals, $gang]) === 1
-        || (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$gang]) === 1;
+    if ($db->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` + ?, `gangCRYSTALS` = `gangCRYSTALS` + ? WHERE `gangID` = ?', [$money, $crystals, $gang]) === 1) {
+        vault_note($gang, $money, $crystals);
+        return true;
+    }
+    unset($GLOBALS['mcc_vault_why']);
+    return (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$gang]) === 1;
 }
 
 /**

@@ -22,6 +22,19 @@ const YG_ORDERS = [
     'upgrade' => ['action=staff&act2=upgrade', 'yourgang_staff_capacity', 'build', 'yg_do_room'],
     'vicepres' => ['action=staff&act2=vicepres', 'gang_staff_vicepres', 'staff', 'yg_do_vice'],
     'crimes' => ['action=staff&act2=crimes', 'yourgang_staff_orgcrimes', 'jobs', 'yg_do_job'],
+    'op_join' => ['action=op_join', 'yourgang_op_join', 'member', 'yg_do_op_join'],
+    'op_out' => ['action=op_out', 'yourgang_op_out', 'member', 'yg_do_op_out'],
+    'op_go' => ['action=op_go', 'yourgang_op_go', 'jobs', 'yg_do_op_go'],
+    'op_off' => ['action=op_off', 'yourgang_op_off', 'jobs', 'yg_do_op_off'],
+    'op_drop' => ['action=op_drop', 'yourgang_op_drop', 'jobs', 'yg_do_op_drop'],
+    'op_turn' => ['action=op_turn', 'yourgang_op_turn', 'member', 'yg_do_op_turn'],
+    'op_vote' => ['action=op_vote', 'yourgang_op_vote', 'member', 'yg_do_op_vote'],
+    'loan_ask' => ['action=loan_ask', 'yourgang_loan_ask', 'member', 'yg_do_loan_ask'],
+    'loan_unask' => ['action=loan_unask', 'yourgang_loan_unask', 'member', 'yg_do_loan_unask'],
+    'loan_answer' => ['action=loan_answer', 'yourgang_loan_answer', 'lend', 'yg_do_loan_answer'],
+    'loan_strike' => ['action=loan_strike', 'yourgang_loan_strike', 'lend', 'yg_do_loan_strike'],
+    'loan_terms' => ['action=loan_terms', 'yourgang_loan_terms', 'president', 'yg_do_loan_terms'],
+    'repay' => ['action=repay', 'yourgang_repay', 'member', 'yg_do_repay'],
     'pres' => ['action=staff&act2=pres', 'yourgang_staff_president', 'president', 'yg_do_president'],
     'declare' => ['action=staff&act2=declare', 'yourgang_staff_declare', 'war', 'yg_do_declare'],
     'surrender' => ['action=staff&act2=surrender', 'yourgang_staff_surrender', 'war', 'yg_do_surrender'],
@@ -42,6 +55,9 @@ const YG_ORDERS = [
     'loan_end' => ['action=loan_end', 'yourgang_loan_end', 'member', 'yg_do_loan_end'],
     'dose' => ['action=dose', 'yourgang_dose', 'member', 'yg_do_dose'],
     'arm_give' => ['action=arm_give', 'yourgang_arm_give', 'armoury', 'yg_do_arm_give'],
+    'arm_issue' => ['action=arm_issue', 'yourgang_arm_issue', 'armoury', 'yg_do_arm_issue'],
+    'arm_want' => ['action=arm_want', 'yourgang_arm_want', 'member', 'yg_do_arm_want'],
+    'arm_unwant' => ['action=arm_unwant', 'yourgang_arm_unwant', 'member', 'yg_do_arm_unwant'],
     'meet' => ['action=staff&act2=meet', 'yourgang_staff_meet', 'war', 'yg_do_meet'],
     'rank_save' => ['action=staff&act2=rank_save', 'yourgang_staff_rank', 'president', 'yg_do_rank'],
     'rank_drop' => ['action=staff&act2=rank_drop', 'yourgang_staff_rank_drop', 'president', 'yg_do_rank_drop'],
@@ -53,15 +69,18 @@ const YG_ORDERS = [
 const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
     'warview' => 'war', 'declare' => 'war', 'surrender' => 'war', 'viewsurrenders' => 'war', 'crimes' => 'jobs', 'log' => 'log', 'atklogs' => 'log', 'meet' => 'war', 'ladder' => 'ladder',
     'building' => 'building', 'shift' => 'building', 'goods' => 'building', 'works_start' => 'building', 'works_stop' => 'building', 'knock' => 'building',
-    'armoury' => 'armoury', 'arm_put' => 'armoury', 'borrow' => 'armoury', 'loan_end' => 'armoury', 'dose' => 'armoury', 'arm_give' => 'armoury',
+    'armoury' => 'armoury', 'arm_put' => 'armoury', 'borrow' => 'armoury', 'loan_end' => 'armoury', 'dose' => 'armoury', 'arm_give' => 'armoury', 'arm_issue' => 'armoury', 'arm_want' => 'armoury', 'arm_unwant' => 'armoury',
+    'op_join' => 'jobs', 'op_out' => 'jobs', 'op_go' => 'jobs', 'op_off' => 'jobs', 'op_drop' => 'jobs', 'op_turn' => 'jobs', 'op_vote' => 'jobs',
+    'loans' => 'loans', 'loan_ask' => 'loans', 'loan_unask' => 'loans', 'loan_answer' => 'loans', 'loan_strike' => 'loans', 'loan_terms' => 'loans', 'repay' => 'loans', 'book' => 'book',
     'rank_save' => 'run', 'rank_drop' => 'run', 'rank_give' => 'run', 'emblem' => 'run', 'open' => 'run',
     'staff' => 'run', 'idx' => 'run', 'vicepres' => 'run', 'pres' => 'run', 'massmailer' => 'run', 'desc' => 'run', 'ament' => 'run', 'name' => 'run', 'tag' => 'run', 'disband' => 'run'];
 
+syn_watch($ir);
 $gang = gang_get((int)$ir['gang']);
-if ($gang === null) {
-    yg_none();
-}
 $key = in_str('action', 32, '', $_GET);
+if ($gang === null) {
+    yg_none(false, $key);
+}
 if ($key === 'staff') {
     $key = in_str('act2', 32, 'idx', $_GET);
     $key = in_array($key, ['summary', 'members', 'kick', 'leave', 'donate', 'donate2', 'warview', 'log', 'atklogs', 'staff'], true) ? 'idx' : $key;
@@ -86,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset(YG_ORDERS[$key])) {
     }
     if ($gang === null) {
         echo $said;
-        yg_none(true);
+        yg_none(true, '');
     }
 }
 
@@ -106,7 +125,7 @@ $powers = gang_powers($gang, $userid, $me === null || $me['rank'] === null ? nul
 $role = $powers['role'];
 $room = YG_ROOMS[$key] ?? 'home';
 $back = $role !== 'member' || gang_can($powers, 'board');            // who has something to do in the back room
-if ($said === '' && isset(YG_ORDERS[$key]) && !gang_can($powers, YG_ORDERS[$key][2])) {
+if ($said === '' && $key !== 'crimes' && isset(YG_ORDERS[$key]) && !gang_can($powers, YG_ORDERS[$key][2])) {
     $said = play_outcome('info', 'That door is locked', e(gang_no(YG_ORDERS[$key][2])));
 }
 if ($room === 'run' && !$back) {
@@ -123,9 +142,11 @@ match ($room) {
     'armoury' => yg_armoury($y),
     'members' => yg_members($y, $waiting, $key),
     'vault' => yg_vault($y),
+    'loans' => yg_loans($y),
+    'book' => yg_vault_book($y),
     'war' => yg_war($y),
     'ladder' => yg_ladder($y),
-    'jobs' => yg_jobs($gang, gang_can($powers, 'jobs'), count($members)),
+    'jobs' => yg_ops($y),
     'log' => yg_log($gang, $key),
     'run' => yg_run($y),
     default => yg_home($y),
@@ -135,10 +156,17 @@ $h->endpage();
 
 /* ---- the frame ---- */
 
-/** The page for a player with no gang: how to get into one. */
-function yg_none(bool $just_left = false): never
+/** The page for a player with no gang: how to get into one, and what they still owe the one they left. */
+function yg_none(bool $just_left, string $key): never
 {
-    global $h;
+    global $h, $userid;
+    if ($key === 'repay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        echo verify_csrf_code(YG_ORDERS['repay'][1], in_str('verf', 64, '', $_POST)) ? yg_do_repay(0, $userid) : play_expired();
+    }
+    $debt = debt_of($userid);
+    if ($debt !== null && $debt['state'] === 'owed') {
+        echo "<div class='yg'>" . yg_debt_mine($debt, 0) . '</div>';
+    }
     echo "<section class='stop yg-none'>" . ui_icon('users', 44) . '<h3>' . ($just_left ? 'On your own again' : 'You are not in a gang') . "</h3><p>A gang shares a vault, pulls bigger jobs and holds cities. Ask to join one, or start your own.</p>
 <p class='yg-row'><a class='btn' href='gangcentral.php'>Find a gang</a><a class='btn ghost' href='creategang.php'>Start one</a></p></section>";
     $h->endpage();
@@ -176,7 +204,10 @@ function yg_tabs(string $room, array $powers, array $wars, int $waiting, bool $b
 {
     $offers = count(array_filter($wars, fn (array $w): bool => $w['offered'] !== null));
     $tabs = ['home' => ['yourgang.php', 'Home', ''], 'building' => ['yourgang.php?action=building', 'Building', ''], 'armoury' => ['yourgang.php?action=armoury', 'Armoury', ''], 'members' => ['yourgang.php?action=members', 'Members', $waiting > 0 ? "{$waiting} asking" : ''], 'vault' => ['yourgang.php?action=donate', 'Vault', ''],
-        'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && gang_can($powers, 'war') ? 'offer' : (string)(count($wars) ?: '')], 'ladder' => ['yourgang.php?action=ladder', 'Ladder', ''], 'jobs' => ['yourgang.php?action=crimes', 'Jobs', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
+        'war' => ['yourgang.php?action=warview', 'War', $offers > 0 && gang_can($powers, 'war') ? 'offer' : (string)(count($wars) ?: '')], 'ladder' => ['yourgang.php?action=ladder', 'Ladder', ''], 'jobs' => ['yourgang.php?action=crimes', 'Operations', ''], 'log' => ['yourgang.php?action=log', 'Log', '']];
+    if ($room === 'loans' || $room === 'book') {
+        $room = 'vault';
+    }
     if ($back) {
         $tabs['run'] = ['yourgang.php?action=staff', 'Back room', ''];
     }
@@ -250,7 +281,7 @@ function yg_vault(array $y): void
     $me = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ?', [$userid]);
     $sum = fn (string $id): string => "<label for='{$id}-m'>Money</label><input type='text' inputmode='numeric' id='{$id}-m' name='money' placeholder='0' autocomplete='off' />
 <label for='{$id}-c'>Crystals</label><input type='text' inputmode='numeric' id='{$id}-c' name='crystals' placeholder='0' autocomplete='off' />";
-    echo "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " crystals behind the door</span></p></div>
+    echo yg_vault_nav('vault', gang_can($powers, 'lend') ? (int)$db->value("SELECT COUNT(*) FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1 AND `state` = 'asked'", [(int)$g['gangID']], 0) : 0) . "<div class='yg-vault'><div class='yg-door'>" . yg_vault_door() . '<p><b>' . money_formatter((int)$g['gangMONEY']) . '</b><span>and ' . number_format((int)$g['gangCRYSTALS']) . " crystals behind the door</span></p></div>
 <section><h4>Put something in</h4><p>You carry " . money_formatter((int)$me['money']) . ' and ' . number_format((int)$me['crystals']) . ' crystals. What goes in belongs to the gang.</p>' . yg_form('donate2', $sum('give') . '<button>Donate</button>', [], 'yg-fields') . '</section>';
     if (gang_can($powers, 'vault')) {
         $list = '';
@@ -258,7 +289,8 @@ function yg_vault(array $y): void
             $list .= "<option value='{$m['userid']}'>" . e($m['username']) . '</option>';
         }
         $n = count($members);
-        $limit = $powers['money'] === null ? '' : '<p>Your rank can pay out ' . gang_sum($powers['money'], $powers['crystals']) . ' a day.</p>';
+        $today = $powers['money'] === null ? null : ($db->row('SELECT `money`, `crystals` FROM `v4_gang_paid` WHERE `gang` = ? AND `userid` = ? AND `day` = ?', [(int)$g['gangID'], $userid, date('Y-m-d')]) ?? ['money' => 0, 'crystals' => 0]);
+        $limit = $today === null ? '' : '<p>Your rank can pay out ' . gang_sum($powers['money'], $powers['crystals']) . ' a day, loans included. Left today: ' . (gang_sum(max(0, $powers['money'] - (int)$today['money']), max(0, $powers['crystals'] - (int)$today['crystals'])) ?: 'nothing') . '.</p>';
         echo "<section><h4>Pay a member</h4>{$limit}" . yg_form('vault', "<label for='pay-who'>To</label><select id='pay-who' name='who'>{$list}</select>" . $sum('pay') . '<button class="ghost">Pay them</button>', [], 'yg-fields') . "</section>
 <section><h4>Pay everybody</h4><p>The same to each of the {$n}, you included. If the vault cannot cover all of them, nobody is paid.</p>"
             . yg_form('masspayment', "<label for='all-m'>Each</label><input type='text' inputmode='numeric' id='all-m' name='amt' placeholder='0' autocomplete='off' /><button class='ghost'>Pay all {$n}</button>", [], 'yg-fields') . '</section>';
@@ -288,40 +320,6 @@ function yg_planning(array $g): string
     $left = (int)$g['gangCHOURS'];
     $done = max(0, min(100, (int)round(100 * (MCC_GANG_JOB_HOURS - $left) / MCC_GANG_JOB_HOURS)));
     return '<p><b>' . e(gang_plain($g['ocNAME'])) . '</b>, ' . ($left > 0 ? $left . ($left === 1 ? ' hour' : ' hours') . ' to go' : 'any minute now') . ".</p><span class='bar' role='img' aria-label='{$done}% planned'><i style='--v:{$done}%'></i></span>";
-}
-
-function yg_jobs(array $g, bool $may, int $count): void
-{
-    $busy = (int)$g['gangCRIME'] > 0;
-    if ($busy && $g['ocNAME'] !== null) {
-        echo "<section class='yg-plan'>" . yg_planning($g) . '<p>When the time is up it goes one way or the other, and the take lands in the vault.</p></section>';
-    } elseif (!$busy) {
-        echo "<p class='lede'>Pick a job, spend " . MCC_GANG_JOB_HOURS . ' hours planning it, and hope. It comes off about half the time, and the take goes in the vault.</p>';
-    }
-    $rows = '';
-    $any = false;
-    foreach (gang_jobs() as $j) {
-        $can = $count >= (int)$j['ocUSERS'];
-        $any = $any || $can;
-        $line = '<b>' . e(gang_plain($j['ocNAME'])) . '</b><small>' . ($can ? "Takes {$j['ocUSERS']}" : "Takes {$j['ocUSERS']}, you have {$count}") . '</small><em>' . money_formatter((int)$j['ocMINMONEY']) . ' to ' . money_formatter((int)$j['ocMAXMONEY']) . '</em>';
-        $rows .= $may && !$busy ? "<li><label><input type='radio' name='crime' value='{$j['ocID']}' required" . ($can ? '' : ' disabled') . " /><span>{$line}</span></label></li>" : "<li><span>{$line}</span></li>";
-    }
-    if ($rows === '') {
-        echo "<p class='quiet'>Nobody in the city has a job that needs a gang right now.</p>";
-    } elseif ($may && !$busy) {
-        echo yg_form('crimes', "<ul class='yg-jobs'>{$rows}</ul>" . ($any ? '<button>Start planning</button>' : "<p class='quiet'>You need more people for any of these.</p>"));
-    } else {
-        echo "<h4>Jobs going</h4><ul class='yg-jobs'>{$rows}</ul>" . (!$may && !$busy ? "<p class='quiet'>The president or the vice-president picks one.</p>" : '');
-    }
-    $past = gang_past_jobs((int)$g['gangID']);
-    if ($past) {
-        echo "<h4>Done before</h4><ul class='yg-log'>";
-        foreach ($past as $p) {
-            $won = $p['oclRESULT'] === 'success';
-            echo "<li><span><a href='oclog.php?ID={$p['oclID']}'>" . e(gang_plain($p['ocCRIMEN'])) . "</a> <span class='tag " . ($won ? 'good' : 'bad') . "'>" . ($won ? 'Made ' . money_formatter((int)$p['oclMONEY']) : 'Fell apart') . '</span></span><small>' . yg_when((int)$p['ocTIME']) . '</small></li>';
-        }
-        echo '</ul>';
-    }
 }
 
 function yg_when(int $time): string
@@ -398,7 +396,7 @@ function yg_run(array $y): void
     [$boss, $second] = [(int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']];
     $vice = $second === $boss ? '' : ($names[$second] ?? '');
     $choices = $people($boss, $second) . ($vice !== '' ? "<option value='{$boss}'>Nobody</option>" : '');
-    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay from the vault, take people in, throw them out, start jobs, build, and run the armoury.', $pick('vicepres', 'vp', $choices, 'Appoint'));
+    echo $item('Vice-president', ($vice !== '' ? e($vice) . ' has the job.' : 'Nobody has the job.') . ' They can pay and lend from the vault, take people in, throw them out, run operations, build, and run the armoury.', $pick('vicepres', 'vp', $choices, 'Appoint'));
     if ($role === 'president') {
         echo $item('What people outside read', 'Shown on the gang&#039;s public page, where they ask to join.', $area('desc', 'desc', 'Description', gang_plain($g['gangDESC']), MCC_GANG_TEXT_MAX, 'Save'))
             . $item('Name', 'No two gangs can share one.', $line('name', 'name', 'Name', gang_plain($g['gangNAME']), MCC_GANG_NAME[1], 'Rename'))
@@ -479,8 +477,115 @@ function yg_do_president(int $gang, int $me): string
 
 function yg_do_job(int $gang, int $me): string
 {
-    $r = gang_start_job($gang, $me, in_int('crime', 0, $_POST));
-    return yg_said($r, 'The planning starts', e($r['name'] ?? '') . ' goes down in ' . MCC_GANG_JOB_HOURS . ' hours.');
+    $written = in_int('crime', 0, $_POST);               // the old form's field: a job from the staff panel, by its number
+    $r = syn_start($gang, $me, $written > 0 ? "oc{$written}" : in_str('plan', 16, '', $_POST), in_int('cut', MCC_SYN_CUT[2], $_POST));
+    return yg_said($r, 'On the table', e($r['name'] ?? '') . '. ' . money_formatter($r['cost'] ?? 0) . ' left the vault for what it needs. Now it wants a crew.');
+}
+
+function yg_do_op_join(int $gang, int $me): string
+{
+    $r = syn_join($gang, $me, in_int('seat', -1, $_POST));
+    return yg_said($r, 'You are in', 'You are the ' . lcfirst($r['role'] ?? '') . '. ' . (($r['full'] ?? false) ? 'That was the last place: it begins now.' : 'It begins when every place is taken.'));
+}
+
+function yg_do_op_out(int $gang, int $me): string
+{
+    $r = syn_step_out($gang, $me);
+    return yg_said($r, 'You step out', 'Your place in ' . e($r['name'] ?? '') . ' is free again.', 'info');
+}
+
+function yg_do_op_go(int $gang, int $me): string
+{
+    $r = syn_go($gang, $me);
+    return yg_said($r, 'It begins', (($r['fee'] ?? 0) > 0 ? money_formatter($r['fee']) . ' left the vault for the people you hired. ' : '') . 'The clock is running.');
+}
+
+function yg_do_op_off(int $gang, int $me): string
+{
+    $r = syn_off($gang, $me);
+    return yg_said($r, 'Called off', e($r['name'] ?? '') . ' is off. ' . money_formatter($r['back'] ?? 0) . ' went back in the vault.', 'info');
+}
+
+function yg_do_op_drop(int $gang, int $me): string
+{
+    $r = syn_drop($gang, $me, in_int('seat', -1, $_POST));
+    return yg_said($r, 'Their place is gone', e($r['who'] ?? '') . ' is not in it any more.' . (($r['fee'] ?? 0) > 0 ? ' Somebody was hired for ' . money_formatter($r['fee']) . '.' : ''), 'info');
+}
+
+function yg_do_op_turn(int $gang, int $me): string
+{
+    $strand = in_str('strand', 8, '', $_POST);
+    $r = syn_turn($gang, $me, $strand);
+    return yg_said($r, ['tools' => 'It fits now', 'scout' => 'You saw how they do it', 'away' => 'You know every corner'][$strand] ?? 'Done', (MCC_SYN_PREP[$strand][0] ?? '') . ': ' . ($r['now'] ?? 0) . '% done.' . (($r['good'] ?? false) ? ' This is what you are here for, and it counted double.' : ''), 'win', ['energy' => -MCC_SYN_TURN_ENERGY]);
+}
+
+function yg_do_op_vote(int $gang, int $me): string
+{
+    $r = syn_vote($gang, $me, in_int('beat', -1, $_POST), in_int('way', -1, $_POST));
+    $went = $r['went'] ?? null;
+    if (!$r['ok'] || $went === null) {
+        $n = (int)($r['waiting'] ?? 0);
+        return yg_said($r, 'You have said it', e($r['way'] ?? '') . '. ' . ($n === 1 ? 'One more has' : "{$n} more have") . ' to speak.', 'info');
+    }
+    if (isset($went['end'])) {
+        return play_outcome(['clean' => 'jackpot', 'rough' => 'win', 'thin' => 'info', 'bust' => 'lose'][$went['end']], MCC_SYN_ENDS[$went['end']][0], 'It is over.') . yg_op_report($GLOBALS['db']->row('SELECT * FROM `v4_gang_ops` WHERE `gang` = ? AND `live` IS NULL ORDER BY `ended` DESC, `id` DESC LIMIT 1', [$gang]));
+    }
+    return play_outcome(['ok' => 'win', 'near' => 'info', 'bad' => 'lose'][$went['went']], ['ok' => 'It works', 'near' => 'That was close', 'bad' => 'It goes wrong'][$went['went']], 'And there is more to come.');
+}
+
+function yg_do_loan_ask(int $gang, int $me): string
+{
+    $r = debt_ask($gang, $me, gang_amount(in_str('sum', 20, '', $_POST)), in_int('cut', 0, $_POST), trim(in_str('why', 200, '', $_POST)));
+    return yg_said($r, 'You have asked', 'For ' . money_formatter($r['sum'] ?? 0) . '. Whoever can say yes has been told.', 'info');
+}
+
+function yg_do_loan_unask(int $gang, int $me): string
+{
+    return yg_said(debt_unask($gang, $me), 'Never mind', 'You have taken it back.', 'info');
+}
+
+function yg_do_loan_answer(int $gang, int $me): string
+{
+    $yes = in_choice('what', ['yes', 'no'], 'no', $_POST) === 'yes';
+    $r = debt_answer($gang, $me, in_int('loan', 0, $_POST), $yes);
+    $who = e($r['who'] ?? '');
+    return $yes ? yg_said($r, 'Lent', "{$who} has " . money_formatter($r['sum'] ?? 0) . ' from the vault, until ' . date('l j F', $r['due'] ?? 0) . '.') : yg_said($r, 'Not this time', "{$who} has been told no.", 'info');
+}
+
+function yg_do_loan_strike(int $gang, int $me): string
+{
+    $r = debt_strike($gang, $me, in_int('loan', 0, $_POST));
+    return yg_said($r, 'Forgiven', e($r['who'] ?? '') . ' owes ' . money_formatter($r['left'] ?? 0) . ' less, which is to say nothing.', 'info');
+}
+
+function yg_do_loan_terms(int $gang, int $me): string
+{
+    $r = lending_set($gang, $me, ['open' => in_int('open', 0, $_POST), 'each' => gang_amount(in_str('each', 20, '', $_POST)), 'total' => gang_amount(in_str('total', 20, '', $_POST)), 'days' => in_int('days', 0, $_POST), 'rate' => in_int('rate', 0, $_POST), 'late' => in_int('late', 0, $_POST), 'wait' => in_int('wait', 0, $_POST)]);
+    return yg_said($r, 'Written down', 'Those are the terms from now on.', 'info');
+}
+
+function yg_do_repay(int $gang, int $me): string
+{
+    $r = debt_pay($me, gang_amount(in_str('sum', 20, '', $_POST)));
+    return yg_said($r, ($r['left'] ?? 1) <= 0 ? 'Settled' : 'Towards it', ($r['left'] ?? 1) <= 0 ? 'You owe nobody anything.' : money_formatter($r['left'] ?? 0) . ' to go.', 'win', ['money' => -(int)($r['sum'] ?? 0)]);
+}
+
+function yg_do_arm_issue(int $gang, int $me): string
+{
+    $why = in_str('why', 4, '', $_POST);
+    $r = armoury_issue($gang, $me, in_int('who', 0, $_POST), in_int('item', 0, $_POST), $why);
+    return yg_said($r, 'Issued', e($r['who'] ?? '') . ' has ' . ($r['name'] ?? '') . ' ' . (MCC_ARMOURY_KIT[$why] ?? '') . '.');
+}
+
+function yg_do_arm_want(int $gang, int $me): string
+{
+    $r = armoury_want($gang, $me, in_int('item', 0, $_POST));
+    return yg_said($r, 'You are next', 'When ' . ($r['name'] ?? '') . ' comes back it is kept for you for half a day, and you will hear about it.', 'info');
+}
+
+function yg_do_arm_unwant(int $gang, int $me): string
+{
+    return yg_said(armoury_unwant($gang, $me, in_int('item', 0, $_POST)), 'Never mind', 'You are not waiting for it any more.', 'info');
 }
 
 function yg_do_declare(int $gang, int $me): string

@@ -169,6 +169,47 @@
 .yg-pick input:checked+span{box-shadow:inset 0 0 0 3px var(--acc);color:var(--ink)}
 .yg-pick input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
 
+/* operations */
+.syn-art{display:block;width:100%;height:auto}
+.syn-now{margin:0 0 26px;padding:0 22px 18px;border-radius:var(--r);background:var(--card2);overflow:hidden}
+.syn-now figure{margin:0 -22px 18px}.syn-now h3{margin:0 0 6px}.syn-now>p{max-width:70ch}
+.syn-now .facts{margin:14px 0}
+.syn-over{padding-top:18px}.syn-over figure{margin:18px -22px 0}
+.syn-step{margin:0 0 4px!important;color:var(--mute)}
+.syn-plans{list-style:none;margin:0 0 22px;padding:0}
+.syn-plans>li{display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,1fr);gap:12px 28px;padding:20px 0;border-bottom:1px solid var(--line)}
+.syn-plans figure{margin:4px 0 0}.syn-plans .syn-art{border-radius:var(--r2)}.syn-plans h4{margin:0 0 6px}.syn-plans p{margin:0 0 10px}
+.syn-roles{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0;padding:0;color:var(--mute)}
+.syn-facts{margin:0 0 12px}.syn-facts>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:3px 0}.syn-facts dt{color:var(--mute)}.syn-facts dd{margin:0;font-weight:600}
+.syn-later{list-style:none;margin:0 0 22px;padding:0;color:var(--mute)}.syn-later li{padding:6px 0}.syn-later b{font-weight:600;color:var(--ink)}
+.syn-prep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;list-style:none;margin:0 0 14px;padding:0}
+.syn-prep h5{margin:0 0 4px;font:900 20px/1.1 var(--disp);color:var(--ink)}.syn-prep p{margin:0 0 8px}.syn-prep .bar{margin:0 0 6px}.syn-prep small{display:block;margin-top:6px;color:var(--acc3)}
+.syn-crew>li{grid-template-columns:48px minmax(0,1fr) auto}
+.syn-empty{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:2px dashed #6F6B62;color:#8B877C;box-sizing:border-box}
+.syn-empty.hired{border-style:solid;border-color:var(--line2);background:var(--card)}
+.syn-crew .yg-who small b{font-size:inherit;color:var(--acc3)}
+.syn-pay{font:900 22px/1.1 var(--disp);text-align:right}.syn-pay small{display:block;font:400 13px/1.4 var(--body);color:var(--mute)}
+.syn-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none;margin:16px 0;padding:0}
+.syn-ways form,.syn-ways li{display:grid}
+.yg .syn-way{display:grid;grid-template-columns:minmax(0,1fr);align-content:space-between;gap:4px 14px;width:100%;padding:14px 16px;box-sizing:border-box;text-align:left;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card);color:var(--ink);font:400 16px/1.35 var(--body);text-transform:none;letter-spacing:0;box-shadow:none}
+.yg button.syn-way:hover{border-color:var(--acc3)}.yg .syn-way.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.syn-way b{font-weight:600}.syn-way small{color:var(--mute);font-size:14px}.syn-way em{font:900 32px/1 var(--disp);color:var(--acc3)}
+.syn-votes{display:flex;flex-wrap:wrap;gap:10px 24px;list-style:none;margin:16px 0 0;padding:0}
+.syn-votes li{display:flex;gap:10px;align-items:center;opacity:.65}.syn-votes li.said{opacity:1}.syn-votes small{display:block;color:var(--mute)}
+.syn-was{padding:12px 0;border-bottom:1px solid var(--line)}.syn-was p{margin:4px 0 0;max-width:70ch}
+.syn-now>.syn-was:first-child{padding-top:18px}.syn-night .syn-was+figure{margin-top:18px}
+
+/* loans and the vault's book */
+.syn-debt{margin:0 0 24px;padding:18px 20px;border-radius:var(--r);background:var(--card2)}.syn-debt.late{background:#33211F}
+.syn-debt h4{margin:0 0 8px}.syn-debt p{margin:0 0 10px;max-width:70ch}.syn-debt .bar{margin:0 0 12px;max-width:420px}.syn-debt form{max-width:420px}
+.syn-wide{grid-column:1/-1}
+.syn-owed>li{grid-template-columns:48px minmax(0,1fr) auto}.syn-owed .bar{margin:8px 0 0;max-width:360px}
+.syn-shares{list-style:none;margin:0 0 12px;padding:0}
+.syn-shares li{display:grid;grid-template-columns:40px 170px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.syn-shares small{color:var(--mute)}.syn-pair{display:grid;gap:3px}
+.syn-pair i{height:8px;min-width:2px;width:var(--v);border-radius:2px;background:var(--acc)}.syn-pair i.out{background:#8B877C}
+.syn-book b{font-variant-numeric:tabular-nums;white-space:nowrap}.syn-book b.in{color:#8FE0B5}.syn-book small{display:block}
+
 @media (max-width:760px){
   .yg-head{gap:14px}.yg-head .crest{width:56px;height:63px}
   .yg .facts{gap:8px 20px}.yg .facts dd{font-size:21px}
@@ -188,4 +229,11 @@
   .yg-shelf>li{grid-template-columns:minmax(0,1fr) auto}.yg-shelf form{grid-column:1/-1}
   .yg-loans>li>form{grid-column:2/-1}.yg-loans>li{grid-template-columns:44px minmax(0,1fr)}
   .yg-map{min-width:560px}
+  .syn-plans>li,.syn-prep{grid-template-columns:minmax(0,1fr)}
+  .syn-prep{gap:22px}.syn-now{margin-left:-10px;margin-right:-10px;padding:0 12px 14px}.syn-now figure{margin:0 -12px 14px}
+  .syn-crew>li{grid-template-columns:44px minmax(0,1fr)}.syn-crew>li>form,.syn-crew>li>details,.syn-crew>li>.syn-pay{grid-column:2}.syn-crew .syn-pay{text-align:left}
+  .syn-crew .syn-empty{width:44px;height:44px}
+  .syn-ways{grid-template-columns:minmax(0,1fr)}.syn-way{grid-template-columns:minmax(0,1fr) auto!important;min-height:64px}
+  .syn-owed>li>details,.yg-asking>li>form{grid-column:2/-1!important}
+  .syn-shares li{grid-template-columns:40px minmax(0,1fr)}.syn-shares .syn-pair,.syn-shares small{grid-column:2}
 }

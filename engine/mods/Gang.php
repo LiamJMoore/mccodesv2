@@ -11,8 +11,8 @@ declare(strict_types=1);
  *
  * Who may give which order is decided here too, and nowhere else: a page may hide a button, but gang_act() is what
  * refuses. The rest of a gang's life is in the files beside this one: GangHq.php (the building, levels, the week),
- * GangArmoury.php, GangWar.php, GangRoll.php (rolls and the ladder), GangArt.php (what is drawn) and GangView.php (the
- * rooms of yourgang.php).
+ * GangArmoury.php, GangWar.php, GangRoll.php (rolls and the ladder), GangArt.php (what is drawn), GangView.php (the
+ * rooms of yourgang.php), and the Syndicate*.php files: operations, loans, and the vault's book.
  *
  * Names in `gangs`, and the lines in `gangevents`, are stored as HTML (v2 did, and other pages print them as they are).
  */
@@ -21,7 +21,7 @@ const MCC_GANG_START_RESPECT = 100;
 const MCC_GANG_START_ROOM = 5;             // members a new gang can hold
 const MCC_GANG_ROOM_PRICE = 100000;        // from the vault, for each extra place
 const MCC_GANG_ROOM_AT_ONCE = 100;
-const MCC_GANG_JOB_HOURS = 24;             // the hourly cron counts these down, then settles the job
+const MCC_GANG_JOB_HOURS = 24;             // jobs begun before there were operations: the hourly cron counts these down, then settles them
 const MCC_GANG_AGAIN = 6;                  // seconds before exactly the same order is taken as a new one, not a double click
 const MCC_GANG_NAME = [2, 40];             // shortest and longest name, as typed
 const MCC_GANG_TAG_MAX = 12;               // the width of the column, once stored
@@ -34,13 +34,14 @@ const MCC_GANG_CAN = [
     'invite' => ['Take people in', 'answers applications'],
     'kick' => ['Throw people out', 'anybody with no rank or office'],
     'vault' => ['Pay from the vault', 'up to the daily limit'],
-    'armoury' => ['Run the armoury', 'calls loans back, hands things out for good'],
-    'jobs' => ['Start jobs', 'picks the next one'],
+    'lend' => ['Lend from the vault', 'answers people who ask, up to the same daily limit'],
+    'armoury' => ['Run the armoury', 'calls loans back, hands things out for good or for a war'],
+    'jobs' => ['Run operations', 'picks the plan, hires hands, calls it off'],
     'war' => ['Decide on war', 'declares, meets a stake, surrenders, accepts'],
     'board' => ['Write on the wall', 'the notice everybody sees'],
     'build' => ['Build', 'spends the vault on rooms and places'],
 ];
-const MCC_GANG_VICE = ['invite', 'kick', 'vault', 'jobs', 'armoury', 'build'];      // what a vice-president could always do, and the new rooms
+const MCC_GANG_VICE = ['invite', 'kick', 'vault', 'lend', 'jobs', 'armoury', 'build'];      // what a vice-president could always do, and the new rooms
 const MCC_GANG_RANKS_MAX = 8;
 const MCC_GANG_RANK_NAME = 24;
 
@@ -118,7 +119,7 @@ function gang_act(int $gang, int $actor, string $need, callable $do, array $user
                 gang_refuse(gang_no($need));
             }
             // somebody who is here for another gang can look and not touch; only they are told so (Spies.php)
-            if (in_array($need, ['vault', 'armoury', 'build', 'jobs', 'war', 'kick'], true) && $powers['role'] !== 'president' && spy_hands_off($actor, $gang)) {
+            if (in_array($need, ['vault', 'lend', 'armoury', 'build', 'jobs', 'war', 'kick'], true) && $powers['role'] !== 'president' && spy_hands_off($actor, $gang)) {
                 gang_refuse('You could. And tomorrow everybody would be asking who did it. Keep your hands off what is theirs while you are writing home.');
             }
             return ['ok' => true] + (array)$do($rows[$gang], $people, $rows, $powers);
@@ -280,6 +281,7 @@ function gang_donate(int $gang, int $userid, int $money, int $crystals): array
         if (!wallet_take($userid, 'money', $money) || !wallet_take($userid, 'crystals', $crystals)) {
             gang_refuse('You do not have that much on you.');
         }
+        vault_why('in', $userid);
         if (!vault_give($gang, $money, $crystals)) {
             gang_refuse('The vault would not open.');
         }
@@ -314,6 +316,7 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         gang_check_room((int)$people[$to]['money'], $money, 'They');
         gang_check_room((int)$people[$to]['crystals'], $crystals, 'They');
         gang_spend($gang, $by, $powers, $money, $crystals);
+        vault_why('pay', $by, $to);
         if (!vault_take($gang, $money, $crystals)) {
             gang_refuse('The vault does not hold that much.');
         }
@@ -337,6 +340,7 @@ function gang_pay_all(int $gang, int $by, int $each): array
         $paid = array_filter($people, fn (array $p): bool => (int)$p['gang'] === $gang);
         $total = $each * count($paid);
         gang_spend($gang, $by, $powers, $total, 0);
+        vault_why('pay', $by);
         if (!vault_take($gang, $total)) {
             gang_refuse('That is ' . money_formatter($total) . ' for ' . count($paid) . ' people, and the vault holds ' . money_formatter((int)$g['gangMONEY']) . '. Nobody was paid.');
         }
@@ -360,6 +364,7 @@ function gang_buy_room(int $gang, int $by, int $places): array
             gang_refuse('Buy between 1 and ' . MCC_GANG_ROOM_AT_ONCE . ' places at a time.');
         }
         $cost = $places * MCC_GANG_ROOM_PRICE;
+        vault_why('room', $by);
         if (!vault_take($gang, $cost)) {
             gang_refuse('That costs ' . money_formatter($cost) . ' and the vault holds ' . money_formatter((int)$g['gangMONEY']) . '.');
         }
@@ -402,7 +407,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept): ar
     }, $who > 0 ? [$who] : []);
 }
 
-/** Take somebody out of the gang, out of the vice-president's chair or the rank they held, and take back what the armoury lent them. */
+/** Take somebody out of the gang, out of the vice-president's chair or the rank they held, and out of the operation that is on, and take back what the armoury lent them. What they owe goes with them. */
 function gang_remove(array $g, int $who): void
 {
     global $db;
@@ -410,6 +415,8 @@ function gang_remove(array $g, int $who): void
     $db->exec('UPDATE `gangs` SET `gangVICEPRES` = 0 WHERE `gangID` = ? AND `gangVICEPRES` = ?', [(int)$g['gangID'], $who]);
     $db->exec('DELETE FROM `v4_gang_posts` WHERE `userid` = ?', [$who]);
     $db->run('INSERT INTO `v4_gang_left` (`userid`, `gang`, `at`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)', [$who, (int)$g['gangID'], time()]);
+    syn_gone($g, $who);
+    debt_gone((int)$g['gangID'], $who);
     armoury_sweep((int)$g['gangID']);
 }
 
@@ -483,10 +490,10 @@ function gang_set_rank(int $gang, int $by, int $id, string $name, array $can, in
         if ($money < 0 || $crystals < 0 || $money > MCC_GANG_MAX || $crystals > MCC_GANG_MAX) {
             gang_refuse('A daily limit is a plain whole number.');
         }
-        if (!in_array('vault', $can, true)) {
+        if (!in_array('vault', $can, true) && !in_array('lend', $can, true)) {
             $money = $crystals = 0;
         } elseif ($money === 0 && $crystals === 0) {
-            gang_refuse('A rank that pays from the vault needs a daily limit.');
+            gang_refuse('A rank that pays or lends from the vault needs a daily limit.');
         }
         $ranks = array_column($db->all('SELECT `id`, `name` FROM `v4_gang_ranks` WHERE `gang` = ? FOR UPDATE', [$gang]), 'name', 'id');
         if ($id > 0 && !isset($ranks[$id])) {
@@ -593,6 +600,7 @@ function gang_write_all(int $gang, int $by, string $text): array
 
 /* ---- organised crime ---- */
 
+/** The jobs from before there were operations (Syndicate.php). No page offers them now; one that is on is finished by the hourly cron, and staff can still set one. */
 function gang_start_job(int $gang, int $by, int $job): array
 {
     global $db;
@@ -769,6 +777,9 @@ function gang_disband(int $gang, int $by): array
         if ($db->value('SELECT 1 FROM `v4_gang_works` WHERE `gang` = ?', [$gang]) !== null) {
             gang_refuse('The builders are in, and paid. Call the work off first and the money goes back in the vault.');
         }
+        if ($db->value("SELECT 1 FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1 AND `state` = 'owed' AND `userid` <> ? LIMIT 1", [$gang, (int)$g['gangPRESIDENT']]) !== null) {
+            gang_refuse('Somebody still owes the gang money. Strike it off first, or wait for it.');
+        }
         gang_close($g);
         return ['name' => gang_plain($g['gangNAME'])];
     }, gang_close_people($gang), gang_close_gangs($gang));
@@ -778,7 +789,7 @@ function gang_disband(int $gang, int $by): array
 function gang_close_people(int $gang): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? UNION SELECT `giver` FROM `v4_gang_stock` WHERE `gang` = ? AND `qty` > 0 UNION SELECT `userid` FROM `v4_spies` WHERE `home` = ? AND `live` = 1', [$gang, $gang, $gang]), 'userid'));
+    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? UNION SELECT `giver` FROM `v4_gang_stock` WHERE `gang` = ? AND `qty` > 0 UNION SELECT `userid` FROM `v4_spies` WHERE `home` = ? AND `live` = 1 UNION SELECT `userid` FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1', [$gang, $gang, $gang, $gang]), 'userid'));
 }
 
 /** The gangs it is at war with: they win when it closes. */
@@ -805,7 +816,7 @@ function gang_close(array $g): void
     }
     armoury_empty($g);
     // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty, or a purse nobody earned
-    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
+    $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
     $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first
@@ -817,7 +828,7 @@ function gang_close(array $g): void
     $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `gang` = ?', [$gang]);
     $db->exec('DELETE FROM `applications` WHERE `appGANG` = ?', [$gang]);
     $db->exec('DELETE FROM `surrenders` WHERE `surWHO` = ? OR `surTO` = ?', [$gang, $gang]);
-    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left'] as $table) {
+    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book'] as $table) {
         $db->exec("DELETE FROM `{$table}` WHERE `gang` = ?", [$gang]);
     }
     foreach ($db->all("SELECT `ff_id` FROM `forum_forums` WHERE `ff_auth` = 'gang' AND `ff_owner` = ?", [$gang]) as $f) {

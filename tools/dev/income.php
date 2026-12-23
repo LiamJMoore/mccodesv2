@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SyndicatePlans', 'mods/Syndicate'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
@@ -35,6 +35,7 @@ $rows = [];
 foreach ($levels as $l) {
     $brave = 3 * (2.4 * $l + 9.6) * (80 + 4 * $l);                     // the yardstick at the head of engine/mods/Heist.php
     $rows['Heists, four a day'][$l] = 4 * 1.22 * $brave * MCC_HEIST_PAY_PERCENT / 100;
+    $rows['Gang operations'][$l] = syn_day($l);
     $rows['Season pass, the free side'][$l] = array_sum(array_map(fn (int $t): int => season_reward($t, $l)['free']['money'], range(1, MCC_SEASON_TIERS))) / 30;
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
