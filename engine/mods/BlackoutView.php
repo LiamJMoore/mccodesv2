@@ -282,7 +282,7 @@ function blackout_home(array $ir): string
 {
     $n = blackout_next();
     $now = time();
-    if ($n === null || $n['ends'] <= $now) {
+    if ($n === null || blackout_shut() || $n['ends'] <= $now) {
         return '';
     }
     $on = $n['starts'] <= $now;

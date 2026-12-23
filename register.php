@@ -18,6 +18,10 @@ if ((string)($set['city_nosignup'] ?? '') === '1' || (string)($set['city_closed'
 {
     auth_page_stop('No new faces today', ($set['city_nosignup_say'] ?? '') !== '' ? typed_show($set['city_nosignup_say']) : 'The city is not taking anybody new for now. Try again in a while.');
 }
+if (schema_behind())
+{
+    schema_upgrade();                        // the first through the door after an update may be somebody new, with a friend's code
+}
 $problem = '';
 $name = in_str('username', 64, '', $_POST);
 $email = in_str('email', 255, '', $_POST);
