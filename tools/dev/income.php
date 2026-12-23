@@ -18,9 +18,9 @@ foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/He
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
-const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [2200, 4500, 7500], 'Rackets' => [900, 7700, 36000], 'Card rooms' => [1500, 6000, 15000], 'Horses' => [230, 3500, 22000]];
+const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [2200, 4500, 7500], 'Rackets' => [900, 7700, 36000], 'Card rooms' => [1500, 6000, 15000], 'Horses' => [230, 3500, 22000], 'Pets, well read' => [240, 240, 240]];
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
-const BY_LEVEL = ['The still' => 800, 'The outfit' => 700, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
+const BY_LEVEL = ['The still' => 800, 'The outfit' => 730, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. */
 const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Big scores' => 7, 'Nights over a precinct' => 2.4, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 4.1, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8];
 /** The day on which tools/dev/economy.php has a steady player reach each level. What shares bring depends on what has been put by, so on time. */

@@ -15,12 +15,15 @@ if (isset($_POST['do'])) {
     if (!verify_csrf_code('outfit', in_str('verf', 64, '', $_POST))) {
         $say = play_expired();
     } else {
-        $do = in_choice('do', ['hire', 'send', 'collect', 'pay', 'bail', 'round', 'right', 'work', 'leave'], '', $_POST);
+        $do = in_choice('do', ['hire', 'send', 'collect', 'hear', 'again', 'answer', 'pay', 'bail', 'round', 'right', 'work', 'leave'], '', $_POST);
         $id = in_int('m', 0, $_POST);
-        [$errand, $hours] = array_pad(explode(':', in_str('go', 16, '', $_POST), 2), 2, '');
+        [$errand, $hours] = array_pad(explode(':', in_str('go', 24, '', $_POST), 2), 2, '');
         $r = match ($do) {
             'hire' => outfit_hire($userid, in_int('place', 99, $_POST)),
-            'send' => outfit_send($userid, $id, $errand, ctype_digit($hours) ? (int)$hours : 0),
+            'hear' => outfit_hear_all($userid),
+            'again' => outfit_again($userid),
+            'answer' => outfit_answer($userid, $id, in_int('way', 0, $_POST)),
+            'send' => $errand === 'job' ? outfit_take($userid, $id, $hours) : outfit_send($userid, $id, $errand, ctype_digit($hours) ? (int)$hours : 0),
             'collect' => outfit_collect($userid, $id),
             'pay' => outfit_pay($userid, $id),
             'bail' => outfit_bail($userid, $id),
@@ -34,6 +37,10 @@ if (isset($_POST['do'])) {
         $say = is_string($r) ? play_outcome('info', 'No', $r) : match ($do) {
             'hire' => play_outcome('win', "{$name} works for you", 'Paid until this time tomorrow.', ['money' => $r['money']]),
             'send' => play_outcome('info', "{$name} is on the way", 'Back at ' . date('H:i', $r['ends']) . '.'),
+            'hear' => play_outcome($r['gains']['money'] > 0 ? 'win' : 'lose', count($r['heard']) === 1 ? '1 back, and heard' : count($r['heard']) . ' back, and heard', '', $r['gains'])
+                . "<ul class='heard'>" . implode('', array_map(fn (array $x): string => "<li class='t-{$x['tone']}'>" . art_face_img($x['face'], 56) . '<p><b>' . e($x['name']) . '</b> ' . e($x['text']) . '</p>' . (($x['gains']['money'] ?? 0) > 0 ? '<strong>' . money_formatter($x['gains']['money']) . '</strong>' : '<strong>' . ($x['caught'] ? 'In a cell' : 'Nothing') . '</strong>') . '</li>', $r['heard'])) . '</ul>',
+            'again' => play_outcome('win', count($r['sent']) === 1 ? e($r['sent'][0]['name']) . ' is on the way' : count($r['sent']) . ' on the way', implode(' ', array_map(fn (array $x): string => '<b>' . e(strtok($x['name'], ' ')) . '</b> back at ' . date('H:i', $x['ends']) . '.', $r['sent']))),
+            'answer' => play_outcome('info', "{$name} has your answer", e($r['label']) . '.'),
             'collect' => play_outcome($r['tone'], $name, e($r['text']), $r['gains']),
             'pay' => play_outcome('win', $r['count'] === 1 ? "{$name} is paid" : 'Everyone is paid', 'Another day covered.', ['money' => $r['money']]),
             'bail' => play_outcome('win', "{$name} is out", 'They will remember that.', ['money' => $r['money']]),
@@ -42,7 +49,7 @@ if (isset($_POST['do'])) {
             'work' => play_outcome('info', "{$name} is back with the others"),
             'leave' => play_outcome('info', "{$name} is gone", 'No hard feelings, or none they mention.'),
         };
-        $at = $do === 'hire' && is_array($r) ? (int)$r['id'] : $id;
+        $at = $do === 'hire' && is_array($r) ? (int)$r['id'] : (in_array($do, ['hear', 'again'], true) ? 0 : $id);
     }
 }
 $gone = outfit_settle($userid);
@@ -57,14 +64,15 @@ $token = request_csrf_code('outfit');
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form('outfit.php', 'outfit', $inner, $hidden, $class, $token);
 
 // who to show: the one asked for, else whoever needs the player most
-$order = ['back' => 0, 'free' => 1, 'cells' => 2, 'out' => 3, 'right' => 4, 'post' => 5];
+$order = ['asks' => -1, 'back' => 0, 'free' => 1, 'cells' => 2, 'out' => 3, 'right' => 4, 'post' => 5];
+$pull = fn (array $m): int => $order[outfit_asks($m, $now) !== null ? 'asks' : outfit_state($m, $now)];
 $who = null;
 foreach ($people as $m) {
     if ((int)$m['id'] === $at) {
         $who = $m;
         break;
     }
-    $who = $who === null || $order[outfit_state($m, $now)] < $order[outfit_state($who, $now)] ? $m : $who;
+    $who = $who === null || $pull($m) < $pull($who) ? $m : $who;
 }
 
 echo "<h3>Your Outfit</h3>{$say}";
@@ -83,13 +91,24 @@ foreach ($people as $m) {
     $on = $who !== null && $m['id'] === $who['id'];
     $unpaid = (int)$m['paid_until'] <= $now;
     echo "<li class='s-{$state}" . ($on ? ' on' : '') . "'><a href='outfit.php?m={$m['id']}'" . ($on ? " aria-current='true'" : '') . '>' . art_face_img((int)$m['face'], 112) . "<b>{$first}</b><small>"
-        . match ($state) { 'back' => "<span class='tag gold'>Back</span>", 'out' => ui_icon('clock', 14) . $left((int)$m['ends'] - $now), 'cells' => ui_icon('bars', 14) . $left((int)$m['cells_until'] - $now), 'right' => ui_icon('star', 14) . 'Right hand', 'post' => ui_icon('flag', 14) . 'On a corner', default => 'Free' }
+        . match ($state) { 'back' => "<span class='tag gold'>Back</span>", 'out' => (outfit_asks($m, $now) !== null ? "<span class='tag gold'>Asks</span>" : ui_icon('clock', 14)) . $left((int)$m['ends'] - $now), 'cells' => ui_icon('bars', 14) . $left((int)$m['cells_until'] - $now), 'right' => ui_icon('star', 14) . 'Right hand', 'post' => ui_icon('flag', 14) . 'On a corner', default => 'Free' }
         . '</small>' . ($unpaid ? "<small class='owed'>Unpaid</small>" : '') . '</a></li>';
 }
 for ($i = count($people); $i < max($places, 2); $i++) {
     echo "<li class='empty'><svg viewBox='0 0 96 96' aria-hidden='true'><path d='M8 96q2 -24 28 -28h24q26 4 28 28zM31 40q0 -17 17 -17t17 17q0 26 -17 28q-17 -2 -17 -28z'/></svg><b>Nobody</b><small>Vacant</small></li>";
 }
 echo '</ol>';
+
+// ---- the round: hear them all, and send them all
+$back = array_filter($people, fn (array $m): bool => outfit_state($m, $now) === 'back');
+$plan = outfit_again_plan($people, $now);
+$go = array_filter($plan, fn (array $x): bool => $x['why'] === '');
+if ($back || $go) {
+    $lines = array_map(fn (array $x): string => '<li><b>' . e(strtok($x['name'], ' ')) . '</b> ' . ($x['why'] === '' ? MCC_OUTFIT_ERRANDS[$x['errand']]['name'] . ", {$x['hours']} hour" . ($x['hours'] === 1 ? '' : 's') . ($x['less'] ? ', all that is left of the day' : '') : "<em>stays: {$x['why']}</em>") . '</li>', $plan);
+    echo "<section class='round'>" . ($back ? $form("<button class='big'>" . (count($back) === 1 ? 'Hear ' . e(strtok(current($back)['name'], ' ')) : 'Hear them all, ' . count($back) . ' back') . '</button>', ['do' => 'hear']) . "<p class='quiet'>Then the same again, if you like how it went.</p>" : '')
+        . (!$back ? $form("<button class='big'>Same again" . (count($go) > 1 ? ', all ' . count($go) : '') . '</button>', ['do' => 'again']) : '')
+        . ($back ? '' : '<ul>' . implode('', $lines) . '</ul>') . '</section>';
+}
 
 // ---- the one in front
 if ($who !== null) {
@@ -110,10 +129,20 @@ if ($who !== null) {
         . $form("<button class='" . ($unpaid ? '' : 'ghost') . "'" . ((int)$m['paid_until'] > $now + (MCC_OUTFIT_PAY_AHEAD - 1) * 86400 ? ' disabled' : '') . '>Pay a day, ' . money_formatter(outfit_wage($m, $level)) . '</button>', ['do' => 'pay', 'm' => $id])
         . "</div><div class='sheet-main'>";
     if ($state === 'back') {
-        echo '<p>' . e(MCC_OUTFIT_ERRANDS[$m['errand']]['name']) . ": done, one way or another.</p>" . $form("<button class='big'>Hear it</button>", ['do' => 'collect', 'm' => $id]);
+        echo '<p>' . e(outfit_job((string)$m['job'])['name'] ?? MCC_OUTFIT_ERRANDS[$m['errand']]['name']) . ": done, one way or another.</p>" . $form("<button class='big'>Hear it</button>", ['do' => 'collect', 'm' => $id]);
     } elseif ($state === 'out') {
         $odds = outfit_odds($m, $m['errand'], (int)$m['hours'], $level);
-        echo "<p class='away'>" . ui_icon('clock', 22) . '<span><b>' . MCC_OUTFIT_ERRANDS[$m['errand']]['name'] . '</b>. Back at ' . date('H:i', (int)$m['ends']) . ' with ' . money_formatter($odds['lo']) . ' to ' . money_formatter($odds['hi']) . ", unless they are picked up: {$odds['risk']}%.</span></p>" . rush_button('errand', $id, (int)$m['ends'] - $now, "outfit.php?m={$id}");
+        $ask = outfit_asks($m, $now);
+        if ($ask !== null) {
+            $ways = '';
+            foreach ([0, 1] as $n) {
+                $w = outfit_way($ask, $n, $m);
+                $o = outfit_odds(['job_pay' => (int)$m['job_pay'] + $w['pay'], 'job_risk' => (int)$m['job_risk'] + $w['risk']] + $m, $m['errand'], (int)$m['hours'], $level);
+                $ways .= $form('<button><b>' . e($w['label']) . '</b><small>About ' . money_formatter(intdiv($o['lo'] + $o['hi'], 2)) . ", {$o['risk']}% risk" . ($w['loyal'] !== 0 ? ', loyalty ' . ($w['loyal'] > 0 ? '+' : '&minus;') . abs($w['loyal']) : '') . ($w['bad'] ? '. Not like them' : ($w['good'] ? '. Just like them' : '')) . '</small></button>', ['do' => 'answer', 'm' => $id, 'way' => $n + 1]);
+            }
+            echo "<div class='word'><p>&ldquo;" . e($ask['say']) . "&rdquo;</p>{$ways}<small>Say nothing, and they do as they would have done. The job stays as it is below.</small></div>";
+        }
+        echo "<p class='away'>" . ui_icon('clock', 22) . '<span><b>' . e(outfit_job((string)$m['job'])['name'] ?? MCC_OUTFIT_ERRANDS[$m['errand']]['name']) . '</b>. Back at ' . date('H:i', (int)$m['ends']) . ' with ' . money_formatter($odds['lo']) . ' to ' . money_formatter($odds['hi']) . ", unless they are picked up: {$odds['risk']}%.</span></p>" . rush_button('errand', $id, (int)$m['ends'] - $now, "outfit.php?m={$id}");
     } elseif ($state === 'cells') {
         echo "<p class='away'>" . ui_icon('bars', 22) . '<span>In a cell until ' . date('H:i', (int)$m['cells_until']) . '. Buy them out and they will not forget it.</span></p>' . $form('<button>Pay ' . money_formatter(outfit_bail_price($m, $level)) . '</button>', ['do' => 'bail', 'm' => $id]);
     } elseif ($state === 'post') {
@@ -122,7 +151,22 @@ if ($who !== null) {
         echo "<p class='away'>" . ui_icon('star', 22) . "<span><b>At your right hand.</b> {$gift}" . ($trade['gives'][0] === 'crime_success' ? ($gift === 1 ? ' point' : ' points') : '%') . " {$trade['what']}, for as long as they are paid. It grows with their level, and they learn nothing standing here.</span></p>" . $form("<button class='ghost'>Send them back to work</button>", ['do' => 'work', 'm' => $id]);
     } else {
         $rest = MCC_OUTFIT_DAY_HOURS - $worked;
-        echo "<p class='quiet'>Pick an errand and how long. " . ($unpaid ? 'They want paying first.' : ($rest > 0 ? "They have {$rest} hours of work left in them today." : 'They have done all they can today.')) . "</p><form action='outfit.php' method='post' data-play class='play errands'><input type='hidden' name='verf' value='{$token}' /><input type='hidden' name='do' value='send' /><input type='hidden' name='m' value='{$id}' />
+        echo "<p class='quiet'>Pick an errand and how long. " . ($unpaid ? 'They want paying first.' : ($rest > 0 ? "They have {$rest} hours of work left in them today." : 'They have done all they can today.')) . "</p><form action='outfit.php' method='post' data-play class='play errands'><input type='hidden' name='verf' value='{$token}' /><input type='hidden' name='do' value='send' /><input type='hidden' name='m' value='{$id}' />";
+        // ---- what the city has going today
+        $took = outfit_jobs_taken($userid, $now);
+        $wet = outfit_wet($here, $now);
+        echo "<section class='jobs'><h5>Going in " . e(city_name($here)) . ' today</h5><ul>';
+        foreach (outfit_jobs($here, date('Y-m-d', $now)) as $j) {
+            $for = outfit_job_for($j, $m, $wet);
+            $o = outfit_odds(['job_pay' => $for['pay'], 'job_risk' => $for['risk']] + $m, $j['kind'], $j['hours'], $level);
+            $gone = isset($took["{$here}:{$j['key']}"]);
+            $fit = $o['fit'];
+            $notes = array_filter([$fit === 'best' ? "<span class='tag good'>Their trade</span>" : ($fit === 'poor' ? "<span class='tag bad'>Wrong work</span>" : ''), $for['suits'] ? "<span class='tag good'>" . MCC_OUTFIT_STRENGTHS[$j['suits']][0] . '</span>' : '',
+                $for['spoils'] ? "<span class='tag bad'>" . MCC_OUTFIT_FLAWS[$j['spoils']][0] . '</span>' : '', $for['wet'] ? "<span class='tag bad'>It is wet out</span>" : '']);
+            echo "<li><div><b>" . e($j['name']) . '</b> ' . implode(' ', $notes) . '<p>' . e($j['line']) . '</p><small>' . ($for['spoils'] ? e($j['why']) . '.' : MCC_OUTFIT_TRADES[MCC_OUTFIT_ERRANDS[$j['kind']]['best']]['name'] . '&rsquo;s work. Wants somebody ' . ['steady' => 'steady', 'quick' => 'quick', 'loyal' => 'old-fashioned', 'fingers' => 'with light fingers', 'earner' => 'who earns'][$j['suits']] . ', and not ' . ['loud' => 'loud', 'greedy' => 'greedy', 'proud' => 'proud', 'sticky' => 'with sticky palms', 'homebody' => 'a homebody'][$j['spoils']] . '.') . '</small></div>'
+                . ($gone ? "<span class='quiet'>One of yours took it</span>" : "<button class='ghost go' name='go' value='job:{$j['key']}'" . ($unpaid || $j['hours'] > $rest || $took['n'] >= MCC_OUTFIT_JOBS_A_DAY ? ' disabled' : '') . '><b>' . money_formatter(intdiv($o['lo'] + $o['hi'], 2)) . "</b><small>{$j['hours']} hour" . ($j['hours'] === 1 ? '' : 's') . ", {$o['risk']}% risk</small></button>") . '</li>';
+        }
+        echo '</ul>' . ($took['n'] >= MCC_OUTFIT_JOBS_A_DAY ? "<p class='quiet'>That is your " . MCC_OUTFIT_JOBS_A_DAY . ' for today. The rest is always there:</p>' : '') . "</section>
 <table class='table'><tr><th>Errand</th>";
         foreach (MCC_OUTFIT_HOURS as $hrs => $_) {
             echo "<th>{$hrs} hour" . ($hrs === 1 ? '' : 's') . '</th>';

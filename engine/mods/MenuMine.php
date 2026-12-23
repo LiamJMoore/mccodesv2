@@ -29,7 +29,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         `day`.`last_claim`, `day`.`streak`, `day`.`best`, `day`.`claims`, `day`.`spares`,
         `f`.`name` AS `firm`, `f`.`state` AS `firm_state`, `wf`.`id` AS `work`, `wf`.`name` AS `work_name`,
         `cl`.`name` AS `club`, `isle`.`name` AS `island`, `lo`.`name` AS `rooms`, `pet`.`name` AS `pet`, `pet`.`last_fed`, `fam`.`name` AS `family`, `st`.`name` AS `stall`, `boat`.`name` AS `boat`, `car`.`vehicle`, `hu`.`licence`,
-        `crew`.`n` AS `crew`, `crew`.`back` AS `crew_back`, `ho`.`n` AS `horses`, `ho`.`name` AS `horse`, `ho`.`off` AS `race`,
+        `crew`.`n` AS `crew`, `crew`.`back` AS `crew_back`, `crew`.`asks` AS `crew_asks`, `ho`.`n` AS `horses`, `ho`.`name` AS `horse`, `ho`.`off` AS `race`,
         `rp`.`free_at` AS `rail_free`, `nw`.`state` AS `night`, `nw`.`ready_at` AS `night_ready`, `nw`.`until` AS `night_until`, `sp`.`report` AS `score_report`, `sc`.`state` AS `score`, `dr`.`state` AS `drafting`,
         `fm`.`hand`, `fm`.`proofed`, `fm`.`run_n`, `fm`.`run_due`, `fm`.`notes`, `port`.`state` AS `port`, `lc`.`trial_at`,
         `spy`.`state` AS `spy`, `spy`.`asked` AS `spy_asked`, `spy`.`report_at` AS `spy_report`, `he`.`ends` AS `hearing`, `he`.`accused`, `he`.`answer`, `vo`.`guilty` AS `voted`,
@@ -85,7 +85,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         LEFT JOIN `v4_spies` AS `spy` ON `spy`.`userid` = `u`.`userid` AND `spy`.`live` = 1 AND `spy`.`role` = 'spy' AND (`spy`.`state` <> 'asked' OR `spy`.`asked` > {$asked})
         LEFT JOIN `v4_spy_hearings` AS `he` ON `he`.`gang` = `u`.`gang` AND `he`.`live` = 1 AND `he`.`ends` > {$now}
         LEFT JOIN `v4_spy_votes` AS `vo` ON `vo`.`hearing` = `he`.`id` AND `vo`.`userid` = `u`.`userid`
-        LEFT JOIN (SELECT COUNT(*) AS `n`, SUM(`errand` <> '' AND `ends` <= {$now}) AS `back` FROM `v4_outfit` WHERE `userid` = {$me}) AS `crew` ON 1 = 1
+        LEFT JOIN (SELECT COUNT(*) AS `n`, SUM(`errand` <> '' AND `ends` <= {$now}) AS `back`, SUM(`ask` <> '' AND `answer` = 0 AND `ask_at` <= {$now} AND `ends` > {$now}) AS `asks` FROM `v4_outfit` WHERE `userid` = {$me}) AS `crew` ON 1 = 1
         LEFT JOIN (SELECT COUNT(*) AS `n`, MIN(`h`.`name`) AS `name`, MIN(`r`.`off`) AS `off` FROM `v4_track_horses` AS `h` LEFT JOIN `v4_track_races` AS `r` ON `r`.`id` = `h`.`entered` AND `r`.`state` IN ('card', 'open')
             WHERE `h`.`owner` = {$me} AND `h`.`state` IN ({$free})) AS `ho` ON 1 = 1
         LEFT JOIN (SELECT `state`, `ready_at`, `until` FROM `v4_nw_jobs` WHERE `killer` = {$me} AND `state` IN ('work', 'bout', 'choose') ORDER BY `until` LIMIT 1) AS `nw` ON 1 = 1
@@ -249,7 +249,7 @@ function menu_yours(array $m, int $now, int $money = PHP_INT_MAX): array
         [$m['firm'] !== null, ['business.php', 'briefcase', $named($m['firm'], 'Your Company'), $m['firm_state'] === 'open' ? '' : 'shut', false, 'Your Company'], ['business.php', 'briefcase', 'Open a Company', '', false, 'Your Company']],
         [$m['work'] !== null, ['firms.php?see=' . (int)$m['work'], 'users', $named($m['work_name'], 'Where You Work'), 'work', false, 'Where You Work'], ['firms.php', 'users', 'Work for a Company', '', false, 'Companies']],
         [$m['club'] !== null, ['club.php', 'star', $named($m['club'], 'Your Club'), '', false, 'Your Club'], ['club.php', 'star', 'Open a Club', '', false, 'Your Club']],
-        [(int)$m['crew'] > 0, ['outfit.php', 'users', 'Your Outfit', (int)$m['crew_back'] > 0 ? 'back' : (int)$m['crew'], (int)$m['crew_back'] > 0], ['outfit.php', 'users', 'Hire an Outfit', '', false, 'Your Outfit']],
+        [(int)$m['crew'] > 0, ['outfit.php', 'users', 'Your Outfit', (int)$m['crew_asks'] > 0 ? 'asks' : ((int)$m['crew_back'] > 0 ? 'back' : (int)$m['crew']), (int)$m['crew_back'] + (int)$m['crew_asks'] > 0], ['outfit.php', 'users', 'Hire an Outfit', '', false, 'Your Outfit']],
         [(int)$m['blocks'] > 0, ['turf.php', 'flag', 'Your Blocks', (int)$m['blocks'], false, 'Territory'], null],
         [(int)$m['shares'] > 0 || (int)$m['dividend'] > 0, ['stocks.php?v=own', 'chart', 'Your Shares', (int)$m['dividend'] > 0 ? 'dividend' : (int)$m['shares'], (int)$m['dividend'] > 0, 'Stock Market'], ['stocks.php', 'chart', 'Buy Some Shares', '', false, 'Stock Market']],
         [(int)$m['coins'] > 0, ['crypto.php', 'chart', 'Your Coins', (int)$m['coins'], false, 'Crypto'], ['crypto.php', 'chart', 'Buy Some Coins', '', false, 'Crypto']],

@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  * They go out on errands of 1, 4 or 8 hours and bring back money, things, word from the street, or nothing because
  * they are in a cell. What an errand should bring and the chance of trouble are both shown before anyone is sent.
+ * The jobs of the day, the word they send half way, and hearing and sending them all at once are in OutfitDay.php.
  * One of them can stand at your right hand instead: they run no errands, and lend you a few percent of their trade.
  * (Crews for a heist are players, and live in heist.php. These are not that.)
  *
@@ -17,6 +18,7 @@ declare(strict_types=1);
  * now, by up to two fifths. tools/dev/income.php adds up the whole game.
  */
 require_once __DIR__ . '/Payday.php';
+require_once __DIR__ . '/OutfitDay.php';
 const MCC_OUTFIT_LEVEL = 2;                // to hire anyone
 const MCC_OUTFIT_PLACES = [2 => 2, 10 => 3, 25 => 4, 40 => 5];         // player level => people
 const MCC_OUTFIT_LEVEL_CAP = 50;           // pay and wages stop growing with the player's level here
@@ -115,15 +117,17 @@ function outfit_fit(string $trade, string $errand): string
     return $e['best'] === $trade ? 'best' : (in_array($trade, $e['ok'], true) ? 'ok' : 'poor');
 }
 
-/** What an errand should bring: ['lo', 'hi' => money, 'risk' => percent chance of a cell, 'fit' => ]. */
+/** What an errand should bring: ['lo', 'hi' => money, 'risk' => percent chance of a cell, 'fit' => ]. What a job of the day or an answer changed is in $m. */
 function outfit_odds(array $m, string $errand, int $hours, int $level): array
 {
     $e = MCC_OUTFIT_ERRANDS[$errand];
     $fit = outfit_fit($m['trade'], $errand);
     $pay = outfit_scale(MCC_OUTFIT_RATE, $level) * $hours * $e['pay'] / 100 * MCC_OUTFIT_HOURS[$hours] / 100 * MCC_OUTFIT_FIT[$fit] / 100
         * (100 + MCC_OUTFIT_MEMBER_PAY * ((int)$m['level'] - 1)) / 100 * (70 + (int)$m['loyalty'] * 0.4) / 100
-        * ($m['strength'] === 'earner' ? 1.12 : 1) * ($m['flaw'] === 'sticky' ? 0.9 : 1) * ($m['flaw'] === 'homebody' && $hours === 8 ? 0.8 : 1);
+        * ($m['strength'] === 'earner' ? 1.12 : 1) * ($m['flaw'] === 'sticky' ? 0.9 : 1) * ($m['flaw'] === 'homebody' && $hours === 8 ? 0.8 : 1)
+        * (100 + (int)($m['job_pay'] ?? 0)) / 100;
     $risk = $e['risk'][0] + $e['risk'][1] * $hours + MCC_OUTFIT_FIT_RISK[$fit] + ($m['flaw'] === 'loud' ? 5 : 0) - 0.4 * ((int)$m['level'] - 1);
+    $risk += (int)($m['job_risk'] ?? 0);
     $risk = $m['strength'] === 'steady' ? $risk / 2 : $risk;
     return ['lo' => (int)round($pay * (100 - MCC_OUTFIT_SPREAD) / 100), 'hi' => (int)round($pay * (100 + MCC_OUTFIT_SPREAD) / 100), 'risk' => max(1, (int)round($risk)), 'fit' => $fit];
 }
@@ -263,106 +267,96 @@ function outfit_hired_today(int $userid, int $city, ?int $now = null): array
 
 function outfit_send(int $userid, int $id, string $errand, int $hours, ?int $now = null): array|string
 {
-    global $db;
     if (!isset(MCC_OUTFIT_ERRANDS[$errand], MCC_OUTFIT_HOURS[$hours])) {
         return 'Say what they should do, and for how long.';
     }
-    return outfit_do($userid, function (array $u, array $people, int $now) use ($db, $id, $errand, $hours) {
-        $m = $people[$id] ?? null;
-        if ($m === null) {
-            return 'They do not work for you.';
-        }
-        $name = e($m['name']);
-        if (outfit_state($m, $now) !== 'free') {
-            return "{$name} is busy.";
-        }
-        if ((int)$m['paid_until'] <= $now) {
-            return "{$name} wants paying first.";
-        }
-        $done = outfit_worked($m, $now);
-        if ($done + $hours > MCC_OUTFIT_DAY_HOURS) {
-            return "{$name} has worked {$done} hours today, and " . MCC_OUTFIT_DAY_HOURS . ' is all anyone can do.';
-        }
-        $db->exec('UPDATE `v4_outfit` SET `errand` = ?, `hours` = ?, `ends` = ?, `day` = ?, `day_hours` = ? WHERE `id` = ?', [$errand, $hours, $now + $hours * 3600, date('Y-m-d', $now), $done + $hours, $id]);
-        return ['name' => $m['name'], 'ends' => $now + $hours * 3600];
-    }, $now);
+    return outfit_do($userid, fn (array $u, array $people, int $now): array|string => outfit_cannot($people[$id] ?? null, $hours, $now) ?? outfit_away($people[$id], $errand, $hours, $now), $now);
 }
 
 /**
  * Hear what somebody back from an errand has to say. The errand is taken off them in the same locked step as the pay,
- * so it pays once. Returns ['name', 'tone', 'text' (plain), 'gains' => for play_outcome()].
+ * so it pays once. Returns what outfit_hear() does.
  */
 function outfit_collect(int $userid, int $id, ?int $now = null): array|string
 {
-    global $db;
-    $out = outfit_do($userid, function (array $u, array $people, int $now) use ($db, $userid, $id) {
+    $out = outfit_do($userid, function (array $u, array $people, int $now) use ($id) {
         $m = $people[$id] ?? null;
         if ($m === null) {
             return 'They do not work for you.';
         }
-        if (outfit_state($m, $now) !== 'back') {
-            return e($m['name']) . ' has nothing to tell you yet.';
-        }
-        [$errand, $hours, $level] = [$m['errand'], (int)$m['hours'], (int)$u['level']];
-        $odds = outfit_odds($m, $errand, $hours, $level);
-        $caught = random_int(1, 100) <= $odds['risk'];
-        $xp = (int)round($hours * ($caught ? 0.5 : 1) * ($odds['fit'] === 'poor' ? 0.5 : 1) * ($m['strength'] === 'quick' ? 1.5 : 1));
-        $by = $caught ? MCC_OUTFIT_LOYALTY['cells'] : (MCC_OUTFIT_LOYALTY[$odds['fit']] ?? 0) * ($odds['fit'] === 'poor' && $m['flaw'] === 'proud' ? 2 : 1);
-        $loyalty = outfit_loyalty($m, $by);
-        [$cells, $gains, $tone, $say] = [0, [], 'win', []];
-        if ($caught) {
-            $stay = random_int(MCC_OUTFIT_CELLS[0], MCC_OUTFIT_CELLS[1]);
-            $cells = $now + $stay * 3600;
-            $tone = 'lose';
-            $say[] = "Picked up on the way home. The money is gone, and there are {$stay} hours to do in the cells.";
-        } elseif ((int)$m['loyalty'] < MCC_OUTFIT_SHAKY && random_int(1, 100) <= MCC_OUTFIT_SHAKY_CHANCE) {
-            $tone = 'lose';
-            $say[] = 'Came back with empty hands and a story. You do not believe it.';
-        } else {
-            $money = random_int($odds['lo'], $odds['hi']);
-            wallet_give($userid, 'money', $money);
-            $gains['money'] = $money;
-            $say[] = ['collect' => 'Most of them paid.', 'run' => 'The parcel got where it was going.', 'watch' => 'A long time under a lamp post.', 'palms' => 'The right hands were shaken.', 'books' => 'The sums say what you want them to.'][$errand];
-            if ($errand === 'run' && random_int(1, 100) <= MCC_OUTFIT_ITEM * $hours * ($m['strength'] === 'fingers' ? 2 : 1)) {
-                $item = outfit_find($level);
-                if ($item !== null) {
-                    item_add($userid, (int)$item['itmid'], 1);
-                    $gains['item'] = $item['itmname'];
-                    $say[] = 'Something fell off the back.';
-                }
-            }
-            if ($errand === 'watch' && random_int(1, 100) <= MCC_OUTFIT_WORD * $hours) {
-                $exp = max(1, (int)round(($level + 1) ** 2 * 0.022 * $hours));
-                $exp = (int)bonus_apply($exp, $userid, 'exp_gain');
-                $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
-                $gains['exp'] = $exp;
-                $word = outfit_word($userid, $level);
-                $say[] = $word ?? 'You know the streets a little better.';
-            }
-            if ($errand === 'palms' && function_exists('still_cool')) {
-                $off = still_cool($userid, (int)ceil(MCC_OUTFIT_COOL * $hours * MCC_OUTFIT_FIT[$odds['fit']] / 100), $now);
-                if ($off > 0) {
-                    $say[] = "Attention on your cellar is down by {$off}.";
-                }
-            }
-        }
-        [$at, $up] = [(int)$m['level'], false];
-        $xp += (int)$m['xp'];
-        while ($at < MCC_OUTFIT_MAX && $xp >= outfit_xp_needed($at)) {
-            $xp -= outfit_xp_needed($at++);
-            $up = true;
-        }
-        if ($up) {
-            $say[] = "Better at it, too: level {$at} now.";
-        }
-        $text = implode(' ', $say);
-        $db->exec("UPDATE `v4_outfit` SET `errand` = '', `hours` = 0, `ends` = 0, `cells_until` = ?, `level` = ?, `xp` = ?, `loyalty` = ?, `last` = ? WHERE `id` = ?", [$cells, $at, $at >= MCC_OUTFIT_MAX ? 0 : $xp, $loyalty, substr($text, 0, 200), $id]);
-        return ['name' => $m['name'], 'tone' => $tone, 'text' => $text, 'gains' => $gains, 'caught' => $caught];
+        return outfit_state($m, $now) === 'back' ? outfit_hear($u, $m, $now) : e($m['name']) . ' has nothing to tell you yet.';
     }, $now);
     if (is_array($out) && !$out['caught']) {
         progress_add($userid, 'errands');
     }
     return $out;
+}
+
+/**
+ * What one person has to say, paid and written down. Only under outfit_do(), and only for somebody who is back.
+ * Returns ['name', 'tone', 'text' (plain), 'gains' => for play_outcome(), 'caught'].
+ */
+function outfit_hear(array $u, array $m, int $now): array
+{
+    global $db;
+    [$userid, $id] = [(int)$u['userid'], (int)$m['id']];
+    [$errand, $hours, $level] = [$m['errand'], (int)$m['hours'], (int)$u['level']];
+    $odds = outfit_odds($m, $errand, $hours, $level);
+    $caught = random_int(1, 100) <= $odds['risk'];
+    $xp = (int)round($hours * ($caught ? 0.5 : 1) * ($odds['fit'] === 'poor' ? 0.5 : 1) * ($m['strength'] === 'quick' ? 1.5 : 1));
+    $by = $caught ? MCC_OUTFIT_LOYALTY['cells'] : (MCC_OUTFIT_LOYALTY[$odds['fit']] ?? 0) * ($odds['fit'] === 'poor' && $m['flaw'] === 'proud' ? 2 : 1);
+    $loyalty = outfit_loyalty($m, $by);
+    [$cells, $gains, $tone, $say] = [0, [], 'win', array_filter([outfit_ask_told($m)])];
+    if ($caught) {
+        $stay = random_int(MCC_OUTFIT_CELLS[0], MCC_OUTFIT_CELLS[1]);
+        $cells = $now + $stay * 3600;
+        $tone = 'lose';
+        $say[] = "Picked up on the way home. The money is gone, and there are {$stay} hours to do in the cells.";
+    } elseif ((int)$m['loyalty'] < MCC_OUTFIT_SHAKY && random_int(1, 100) <= MCC_OUTFIT_SHAKY_CHANCE) {
+        $tone = 'lose';
+        $say[] = 'Came back with empty hands and a story. You do not believe it.';
+    } else {
+        $money = random_int($odds['lo'], $odds['hi']);
+        wallet_give($userid, 'money', $money);
+        $gains['money'] = $money;
+        $job = outfit_job((string)($m['job'] ?? ''));
+        $say[] = $job !== null ? "{$job['name']}: seen to." : ['collect' => 'Most of them paid.', 'run' => 'The parcel got where it was going.', 'watch' => 'A long time under a lamp post.', 'palms' => 'The right hands were shaken.', 'books' => 'The sums say what you want them to.'][$errand];
+        if ($errand === 'run' && random_int(1, 100) <= MCC_OUTFIT_ITEM * $hours * ($m['strength'] === 'fingers' ? 2 : 1)) {
+            $item = outfit_find($level);
+            if ($item !== null) {
+                item_add($userid, (int)$item['itmid'], 1);
+                $gains['item'] = $item['itmname'];
+                $say[] = 'Something fell off the back.';
+            }
+        }
+        if ($errand === 'watch' && random_int(1, 100) <= MCC_OUTFIT_WORD * $hours) {
+            $exp = max(1, (int)round(($level + 1) ** 2 * 0.022 * $hours));
+            $exp = (int)bonus_apply($exp, $userid, 'exp_gain');
+            $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [$exp, $userid]);
+            $gains['exp'] = $exp;
+            $word = outfit_word($userid, $level);
+            $say[] = $word ?? 'You know the streets a little better.';
+        }
+        if ($errand === 'palms' && function_exists('still_cool')) {
+            $off = still_cool($userid, (int)ceil(MCC_OUTFIT_COOL * $hours * MCC_OUTFIT_FIT[$odds['fit']] / 100), $now);
+            if ($off > 0) {
+                $say[] = "Attention on your cellar is down by {$off}.";
+            }
+        }
+    }
+    [$at, $up] = [(int)$m['level'], false];
+    $xp += (int)$m['xp'];
+    while ($at < MCC_OUTFIT_MAX && $xp >= outfit_xp_needed($at)) {
+        $xp -= outfit_xp_needed($at++);
+        $up = true;
+    }
+    if ($up) {
+        $say[] = "Better at it, too: level {$at} now.";
+    }
+    $text = implode(' ', $say);
+    $kept = strlen($text) <= 200 ? $text : substr($text, 0, (strrpos(substr($text, 0, 200), '. ') ?: 199) + 1);        // whole sentences, as many as there is room for
+    $db->exec("UPDATE `v4_outfit` SET `errand` = '', `hours` = 0, `ends` = 0, `was` = ?, `was_hours` = ?, `job` = '', `job_pay` = 0, `job_risk` = 0, `ask` = '', `ask_at` = 0, `answer` = 0, `cells_until` = ?, `level` = ?, `xp` = ?, `loyalty` = ?, `last` = ? WHERE `id` = ?", [$errand, $hours, $cells, $at, $at >= MCC_OUTFIT_MAX ? 0 : $xp, $loyalty, $kept, $id]);
+    return ['name' => $m['name'], 'tone' => $tone, 'text' => $text, 'gains' => $gains, 'caught' => $caught];
 }
 
 /** Something a shop sells that a player of this level might be brought. */
