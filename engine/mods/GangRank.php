@@ -110,7 +110,7 @@ function gang_grade_turn(int $gang, ?array $seen = null): int
     });
     $GLOBALS['mcc_emblems'] = null;
     if ($told !== null && $told[4]) {
-        chat_notice("g{$gang}", 'The city has a new name for the gang: ' . MCC_GANG_GRADES[$told[0]][0] . '.');
+        chat_notice("g{$gang}", 'The city has a new name for the gang: ' . MCC_GANG_GRADES[$told[0]][0] . '.', 'ladder');
         if ($told[0] >= 4 && $told[0] > $told[1] && $told[2] > 0) {
             wire_post('gang', $told[2], $told[0] === 7 ? "leads {$told[3]}, who run the city now" : "took {$told[3]} up: the city calls them " . ($told[0] === 6 ? 'an ' : 'a ') . MCC_GANG_GRADES[$told[0]][0]);
         }

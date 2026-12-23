@@ -183,7 +183,7 @@ function gang_roll_win(array $winner, array $loser): ?string
                 }
             }
             gang_log($gang, "The roll reached {$count}, on a win by " . gang_player_link($me, $rows[$me]['username']) . ". Everybody who took part ({$paid}) was paid " . gang_sum($money, $crystals) . '.');
-            chat_notice("g{$gang}", "The roll is at {$count}, on a win by " . text_from_html($rows[$me]['username']) . '. ' . MCC_ROLL_HOURS . ' hours for the next one.');
+            chat_notice("g{$gang}", "The roll is at {$count}, on a win by " . text_from_html($rows[$me]['username']) . '. ' . MCC_ROLL_HOURS . ' hours for the next one.', 'roll');
             $note .= " A milestone: everybody who took part gets " . gang_sum($money, $crystals) . '.';
             if ($count >= 25) {
                 wire_post('gang', $me, 'took ' . gang_plain($g['gangNAME']) . " to {$count} on a roll");

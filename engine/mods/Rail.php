@@ -1082,7 +1082,7 @@ function rail_count_out(array &$t, array &$b, int $at): void
         $db->exec('UPDATE `v4_rail_crew` SET `paid` = ? WHERE `train` = ? AND `userid` = ?', [$pay, $t['n'], $uid]);
         if ($good) {
             progress_add($uid, 'heists');
-            turf_add($t['to'], (int)$c['gang_now'], 5);
+            turf_add($t['to'], (int)$c['gang_now'], MCC_TURF_ALSO['train'], null, (int)$uid);
         }
         progress_add($uid, 'heist_money', $hot ? 0 : $pay);               // the rest is counted when the fence pays
         if ($jail > 0) {
@@ -1138,7 +1138,7 @@ function rail_arrived(array &$t, int $at): void
         $db->exec('UPDATE `v4_rail_players` SET `train` = 0, `safe` = `safe` + ?, `free_at` = ? WHERE `userid` = ?', [$good ? 1 : 0, $t['dep'] + MCC_RAIL_REST, $uid]);
         $db->exec('UPDATE `v4_rail_crew` SET `paid` = ? WHERE `train` = ? AND `userid` = ?', [$pay + $w['bond'] - $c['bond'], $t['n'], $uid]);
         if ($good && $rival !== 0) {
-            turf_add($t['to'], (int)$c['gang_now'], 5);
+            turf_add($t['to'], (int)$c['gang_now'], MCC_TURF_ALSO['train'], null, (int)$uid);
         }
         $result['players'][$uid] = $w + ['exp' => $exp, 'lost' => $c['bond'] - $w['bond']];
         event_add($uid, e(ucfirst($name)) . " is in, with {$t['left']}% of what it carried. You were paid " . money_formatter($pay) . ' and got ' . money_formatter($w['bond']) . " of your bond back. <a href='train.php?n={$t['n']}'>The company's account of it</a>");

@@ -237,7 +237,7 @@ function made_call(int $gang, int $me, int $who): array
     }, [$who]);
     if ($r['ok']) {
         house_tell($gang, gang_player_link($who, $r['name']) . " is to be made. <a href='yourgang.php?action=made'>Come and stand in the room</a>.", $me);
-        chat_notice("g{$gang}", text_from_html($r['name']) . ' is to be made. Come and stand in the room.');
+        chat_notice("g{$gang}", text_from_html($r['name']) . ' is to be made. Come and stand in the room.', 'made');
     }
     return $r;
 }
@@ -297,7 +297,7 @@ function made_swear(int $gang, int $me): array
         return ['name' => $name, 'gang' => gang_plain($g['gangNAME']), 'sponsor' => $sponsor !== '' ? $sponsor : $h['barman'], 'sponsor_id' => $sponsor !== '' ? (int)$row['sponsor'] : 0, 'stood' => $stood, 'oath' => $oath, 'test' => $row['test'], 'answer' => $row['answer'], 'house' => $h];
     });
     if ($r['ok']) {
-        chat_notice("g{$gang}", text_from_html($r['name']) . ' was made.');
+        chat_notice("g{$gang}", text_from_html($r['name']) . ' was made.', 'made');
         wire_post('gang', $me, 'was made in ' . $r['gang']);
         foreach ($r['stood'] as $s) {
             event_add((int)$s['witness'], gang_player_link($me, $r['name']) . ' was made, and you were in the room.');

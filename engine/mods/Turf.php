@@ -15,6 +15,7 @@ declare(strict_types=1);
  * city alone used to pay, so a gang has to have both to see all of it.
  */
 const MCC_TURF_POINTS = ['crimes' => 1, 'fights_won' => 5];
+const MCC_TURF_ALSO = ['load' => 3, 'train' => 5];         // for each of the gang on a load that gets in (Convoy.php), or on a train that goes their way (Rail.php). Tills are in Rackets.php, nights in Siege.php
 const MCC_TURF_MIN_POINTS = 10;            // a city with less influence than this is held by nobody
 const MCC_TURF_PAY_BASE = 30000;           // weekly payout to the holder's vault...
 const MCC_TURF_PAY_PER_LEVEL = 3000;       // ...plus this for each level a player must be to enter the city
@@ -60,12 +61,13 @@ function turf_streets(?int $now = null): array
     return $out;
 }
 
-/** Add influence for a gang in a city this week. */
-function turf_add(int $city, int $gang, int $points, ?string $week = null): void
+/** Add influence for a gang in a city this week. $by is the player who earned it, so that their gang can see who did (TurfPlan.php); 0 for the gang as a whole. */
+function turf_add(int $city, int $gang, int $points, ?string $week = null, int $by = 0): void
 {
     global $db;
     if ($city > 0 && $gang > 0 && $points > 0) {
         $db->run('INSERT INTO `v3_turf` (`city`, `gang`, `week`, `points`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `points` = `points` + VALUES(`points`)', [$city, $gang, $week ?? turf_week(), $points]);
+        turf_name($city, $gang, $points, $week ?? turf_week(), $by);
     }
 }
 
@@ -78,7 +80,7 @@ function turf_progress(int $userid, string $stat, int $added, int $total): void
     }
     $who = isset($ir['userid']) && (int)$ir['userid'] === $userid ? $ir : $db->row('SELECT `gang`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
     if ($who !== null && (int)$who['gang'] > 0) {
-        turf_add((int)$who['location'], (int)$who['gang'], MCC_TURF_POINTS[$stat] * $added);
+        turf_add((int)$who['location'], (int)$who['gang'], MCC_TURF_POINTS[$stat] * $added, null, $userid);
     }
 }
 
@@ -165,8 +167,10 @@ function turf_pay(string $last): bool
             return true;
         }), false) && $all;
     }
+    $all = turf_tell($last) && $all;           // and everybody hears how their gang's week went (TurfPlan.php)
     if ($all) {                        // while somebody is owed, the standings say who
         $db->exec('DELETE FROM `v3_turf` WHERE `week` < ?', [date('o-\WW', strtotime('-8 weeks'))]);
+        turf_forget(date('o-\WW', strtotime('-8 weeks')));
     }
     return $all;
 }
