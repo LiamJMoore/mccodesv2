@@ -246,6 +246,7 @@ def wallet(srv, s, other):
     text, body = act(s, do="wallet", coin="2")
     words = " ".join(re.findall(r"<li>([a-z]+)</li>", body))
     check(len(words.split()) == 4 and money() == was - cost, "a wallet comes with four words", text)
+    check("data-reload" not in body, "and no clock on that page takes them away")
     check(words not in s.get("/crypto.php")[2] and all(w not in one("SELECT words FROM v4_coin_wallets WHERE userid = 2") for w in words.split()), "which are never shown again, and are not in the database")
     act(s, do="wallet", coin="2")
     check(money() == was - cost, "one each")

@@ -46,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . ($r['fee'] > 0 ? ' Moving it cost ' . coin_many($r['fee']) . ' ' . e($r['symbol']) . '.' : ''));
     }
 }
+$go = !str_contains($said, "class='four'");              // the words are shown once: no clock may take the page away from under them
 $list = coins_list($userid);
 $house = $db->row('SELECT * FROM `v4_coin_house` WHERE `id` = 1');
 echo "<h3>Crypto</h3>{$said}";
@@ -91,9 +92,9 @@ $to = "crypto.php?c={$id}&r={$range}";
 $next = MCC_COIN_TICK - time() % MCC_COIN_TICK;
 
 echo "<div class='cx-top'><div><b>" . money_formatter($seen) . "</b><span>on the exchange, where it can be seen</span></div><div class='hid'><b>" . money_formatter($cold) . '</b><span>out of sight</span></div><div><b>'
-    . ($seen + $cold > 0 ? coin_gain($seen + $cold - $paid) : '$0') . '</b><span>on the ' . money_formatter($paid) . ' you put in</span></div><div><b>' . clock_left($next) . '</b><span>until prices move</span></div></div>';
+    . ($seen + $cold > 0 ? coin_gain($seen + $cold - $paid) : '$0') . '</b><span>on the ' . money_formatter($paid) . ' you put in</span></div><div><b>' . clock_left($next, $go) . '</b><span>until prices move</span></div></div>';
 if ($shut > 0) {
-    echo "<p class='cx-shut'>" . ui_icon('lock', 20) . ' The exchange has its doors shut for another ' . clock_left($shut) . '. Prices go on moving without it. Nothing can be bought, sold or taken out.</p>';
+    echo "<p class='cx-shut'>" . ui_icon('lock', 20) . ' The exchange has its doors shut for another ' . clock_left($shut, $go) . '. Prices go on moving without it. Nothing can be bought, sold or taken out.</p>';
 }
 echo "<div class='cx'><nav class='cx-board' aria-label='Coins'>";
 foreach ($list as $c) {
@@ -160,7 +161,7 @@ if ($wallet === null) {
     }
     foreach ($moves as $m) {
         $sym = $byid[(int)$m['coin']]['symbol'] ?? '';
-        echo '<li><span>' . coin_many((int)$m['qty']) . " {$sym}<small>" . ($m['dest'] === 'cold' ? 'on its way in' : 'on its way to the exchange') . '</small></span><b>' . clock_left((int)$m['lands'] - time()) . '</b></li>';
+        echo '<li><span>' . coin_many((int)$m['qty']) . " {$sym}<small>" . ($m['dest'] === 'cold' ? 'on its way in' : 'on its way to the exchange') . '</small></span><b>' . clock_left((int)$m['lands'] - time(), $go) . '</b></li>';
     }
     echo ($in || $moves ? '' : "<li><span>Empty. Nobody would know.</span></li>") . '</ul>';
     if ($sel['qty'] > 0) {
@@ -170,7 +171,7 @@ if ($wallet === null) {
         echo play_form($to, 'coins', "<label for='cx-words'>Bring {$sel['symbol']} back to the exchange</label><input type='text' autocomplete='off' autocapitalize='none' spellcheck='false' name='words' id='cx-words' maxlength='80' placeholder='Your four words' /><div class='pair'><input type='text' inputmode='numeric' autocomplete='off' name='sum' aria-label='How much, in dollars' value='" . coin_worth($sel['cold'], $price)
             . "' /><button name='do' value='show' class='ghost'>Bring it</button></div><label class='tick'><input type='checkbox' name='whole' value='1' checked /> All of it</label>", ['coin' => $id], '', $token);
     } elseif ($wallet['wait'] > time()) {
-        echo "<p class='quiet'>Too many wrong words. It will listen again in " . clock_left($wallet['wait'] - time()) . '.</p>';
+        echo "<p class='quiet'>Too many wrong words. It will listen again in " . clock_left($wallet['wait'] - time(), $go) . '.</p>';
     }
     if ($wallet['smith'] > 0) {
         echo $wallet['smith'] <= time() ? play_form($to, 'coins', "<p>The locksmith is done. He has kept " . MCC_COIN_SMITH_CUT / 10 . "%, as agreed.</p><button name='do' value='words'>Get the new words</button>", ['coin' => $id], '', $token)

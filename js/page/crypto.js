@@ -30,7 +30,8 @@
         c.classList.add('reading');
     }
     // bringing coins back: an amount typed in is that much, and not all of it
-    document.addEventListener('input', function (e) { if (e.target.name === 'sum' && e.target.form && e.target.form.elements.whole) { e.target.form.elements.whole.checked = false; } });
+    // and while something is being typed, no clock may fetch the page again and wipe it
+    document.addEventListener('input', function (e) { document.querySelectorAll('[data-reload]').forEach(function (c) { c.removeAttribute('data-reload'); }); if (e.target.name === 'sum' && e.target.form && e.target.form.elements.whole) { e.target.form.elements.whole.checked = false; } });
     document.addEventListener('pointermove', read);
     document.addEventListener('pointerdown', read);
 })();
