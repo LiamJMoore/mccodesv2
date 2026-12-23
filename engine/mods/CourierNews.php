@@ -27,6 +27,7 @@ const MCC_COURIER_KNOWS = [
     ['~^(?<gang>.+) broke their treaty with (?<foe>.+?)\. ~', 'broken', 58],
     ['~^pulled off the (?<job>.+?) job(?<crew> with \d+ others?)? and got away with (?<sum>\$[\d,]+)$~', 'heist', 46],
     ['~^tried the (?<job>.+?) job(?<crew> with \d+ others?)?\. It went badly$~', 'heistbad', 40],
+    ['~^ran off with the bags from the (?<job>.+?) job, and left (?<n>\d+) others? standing at the door$~', 'heistrun', 50],
     ['~^is the first ever to walk out with (?<what>.+?)(?<crew> with \d+ others?)?$~', 'first', 96],
     ['~^did (?<what>.+?)(?<crew> with \d+ others?)?\. (?<sum>\$[\d,]+) is missing$~', 'score', 60],
     ['~^went into (?<what>.+?)(?<crew> with \d+ others?)?, and came out with nothing$~', 'scorebad', 44],
