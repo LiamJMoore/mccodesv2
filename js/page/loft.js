@@ -2,7 +2,7 @@
    Everything here can also be done from the lists on the page. */
 (function () {
     'use strict';
-    var MCC = window.MCC || {}, R = null, canvas = null, stage = null, scene = null, files = null, arranging = false, sel = 0, ghost = null, timer = 0, queue = Promise.resolve(), tags = {}, full = false, thumbs = {}, eye = null, gone = false, lost = 0;
+    var MCC = window.MCC || {}, R = null, canvas = null, stage = null, scene = null, files = null, arranging = false, sel = 0, ghost = null, timer = 0, queue = Promise.resolve(), tags = {}, full = false, thumbs = {}, eye = null, gone = false, up = false;
     var $ = function (q, el) { return (el || document).querySelector(q); }, all = function (q, el) { return Array.from((el || document).querySelectorAll(q)); };
     function el(tag, cls, text) { var n = document.createElement(tag); if (cls) { n.className = cls; } if (text !== undefined) { n.textContent = text; } return n; }
     function button(text, fn, label) { var b = el('button', 'ghost', text); b.type = 'button'; if (label) { b.setAttribute('aria-label', label); b.title = label; } b.addEventListener('click', fn); return b; }
@@ -13,22 +13,29 @@
     }
 
     // ---- the room itself
+    /** One word kept between visits: 'try' while the room is starting. If it is still there next time, the browser did not live through it. */
+    function mark(v) { try { if (v) { localStorage.setItem('mcc-loft', v); } else { localStorage.removeItem('mcc-loft'); } } catch (e) {} }
+    function marked() { try { return localStorage.getItem('mcc-loft') === 'try'; } catch (e) { return false; } }
+    /** The drawn room stays, and the real one waits to be asked for. */
+    function offer(why) { var b = $('.loft-bar', stage), g = el('div', 'loft-row'); if (!b) { return; } g.append(button('Walk round it', function () { mark(''); b.hidden = true; b.replaceChildren(); open(); })); b.replaceChildren(g); b.hidden = false; say(why); g.append(el('small', '', why)); }
     function open() {
         stage = $('.loft-stage'); if (!stage || !window.WebGL2RenderingContext) { return; }
         scene = JSON.parse($('.loft-json', stage).textContent); var mine = stage;
         if (R) { put(); R.set(scene); dress(); return; }
+        if (marked()) { offer('Last time it was too much for this browser, so here is the drawn one.'); return; }
+        mark('try');
         load().then(function () {
             if (gone || stage !== mine || R) { return; }
             var small = Math.min(screen.width, innerWidth) < 700; canvas = el('canvas', 'loft-canvas'); canvas.tabIndex = 0; canvas.setAttribute('role', 'application');
-            try { R = window.MCCLoft.make(canvas, { small: small, detail: small ? .72 : 1, still: !!MCC.calm }); if (!R) { return; } put(); R.onlost = function () { shut(); if (++lost < 4) { setTimeout(function () { if (!gone && stage && !R) { open(); } }, 900 * lost); } }; R.onready = function () { if (stage) { stage.classList.add('live'); } }; R.onframe = follow; R.set(scene); window.MCCLoftRoom = R; } catch (e) { if (window.console) { console.warn(e); } shut(); return; }
+            try { R = window.MCCLoft.make(canvas, { small: small, detail: small ? .72 : 1, still: !!MCC.calm }); if (!R) { mark(''); return; } put(); R.onlost = function () { shut(); up = false; if (stage && !gone) { offer('The graphics stopped, so here is the drawn one.'); } }; R.onready = function () { up = true; if (stage) { stage.classList.add('live'); } setTimeout(function () { if (R) { mark(''); } }, 3000); }; R.onframe = follow; R.set(scene); window.MCCLoftRoom = R; } catch (e) { if (window.console) { console.warn(e); } shut(); mark(''); return; }
             hands(); eye = new IntersectionObserver(function (s) { R && R.show(s[s.length - 1].isIntersecting && !document.hidden); }); eye.observe(canvas); dress();
-        }).catch(function () {});
+        }).catch(function () { mark(''); });
     }
     function put() { var v = $('.loft-view', stage); v.appendChild(canvas); canvas.setAttribute('aria-label', 'The room. Drag or use the arrow keys to look round, plus and minus to come closer. What is in it is listed on this page.'); }
-    function shut() { if (R) { var r = R; R = null; window.MCCLoftRoom = null; r.end(); } if (eye) { eye.disconnect(); eye = null; } if (canvas) { canvas.remove(); canvas = null; } if (stage) { stage.classList.remove('live', 'wide'); all('.loft-tag', stage).forEach(function (n) { n.remove(); }); var b = $('.loft-bar', stage); if (b) { b.hidden = true; b.replaceChildren(); } } document.documentElement.classList.remove('loft-wide'); arranging = false; full = false; tags = {}; }
+    function shut() { up = false; if (R) { var r = R; R = null; window.MCCLoftRoom = null; r.end(); } if (eye) { eye.disconnect(); eye = null; } if (canvas) { canvas.remove(); canvas = null; } if (stage) { stage.classList.remove('live', 'wide'); all('.loft-tag', stage).forEach(function (n) { n.remove(); }); var b = $('.loft-bar', stage); if (b) { b.hidden = true; b.replaceChildren(); } } document.documentElement.classList.remove('loft-wide'); arranging = false; full = false; tags = {}; }
     /** The buttons under it, and the faces over people's heads. */
     function dress() {
-        stage.classList.add('live'); tags = {}; all('.loft-tag', stage).forEach(function (n) { n.remove(); }); arranging = false; canvas.style.touchAction = ''; sel = 0; ghost = null;
+        stage.classList.toggle('live', up); tags = {}; all('.loft-tag', stage).forEach(function (n) { n.remove(); }); arranging = false; canvas.style.touchAction = ''; sel = 0; ghost = null;
         scene.people.forEach(function (p) { var li = $('[data-person="' + p[0] + '"]'), pic = li && $('img,svg', li), link = li && $('a', li); if (!pic) { return; } var t = el('a', 'loft-tag'); if (link) { t.href = link.getAttribute('href'); } t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); pic = pic.cloneNode(true); pic.removeAttribute('loading'); t.append(pic, el('span', '', p[1])); $('.loft-view', stage).append(t); tags[p[0]] = t; });
         bar(); shop();
     }
@@ -144,7 +151,8 @@
         queue.then(function () { return fetch(u.href, { credentials: 'same-origin' }); }).then(function (r) { return r.arrayBuffer(); }).then(function (b) { if (at !== MCC.place) { return; } if (!MCC.swap(new TextDecoder('windows-1252').decode(b), u.href)) { throw 0; } history.replaceState(null, '', u.href); var to = u.hash && $(u.hash), on = $('.loft .tabs .on'); if (to) { to.scrollIntoView({ block: 'nearest' }); } else if (on && a.closest('.tabs')) { on.focus({ preventScroll: true }); } if (MCC.tell && on) { MCC.tell(on.textContent); } }).catch(function () { location.href = u.href; });
     }, true);
     document.addEventListener('mcc:swap', function (e) { if (e.detail.nav) { return; } clearTimeout(timer); document.documentElement.classList.remove('loft-wide'); full = false; open(); if (!$('.loft-stage')) { shut(); } });
-    document.addEventListener('mcc:leave', function () { settle(false); gone = true; shut(); });
+    document.addEventListener('mcc:leave', function () { settle(false); gone = true; mark(''); shut(); });
+    window.addEventListener('pagehide', function () { mark(''); });
     document.addEventListener('visibilitychange', function () { if (R) { R.show(!document.hidden); } });
     var wait = 0; window.addEventListener('resize', function () { clearTimeout(wait); wait = setTimeout(function () { if (R) { R.resize(); } }, 120); });
     if (!((navigator.connection || {}).saveData)) { open(); }

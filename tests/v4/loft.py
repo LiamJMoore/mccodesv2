@@ -346,6 +346,11 @@ def pages(srv, s, s2):
         check(code == 200 and q <= 24 and "Something broke" not in body and "<b>Warning" not in body, f"loft.php{p} needs 24 queries or fewer", q)
     check("no such number" in s.get("/loft.php?u=999999")[2] and "no such number" in s.get("/loft.php?show=nobody")[2], "a home that is not there says so")
     check("loft.php" in s.get("/home.php")[2], "the place they live in leads up to it")
+    page = open(os.path.join(ROOT, "js/page/loft.js"), encoding="latin-1").read()
+    room = open(os.path.join(ROOT, "js/loft/room.js"), encoding="latin-1").read()
+    check("if (marked()) { offer(" in page and page.index("if (marked())") < page.index("mark('try');") < page.index("load().then"), "a browser that died in the room last time is shown the drawn one, and asked")
+    check("R.onlost = function () { shut(); up = false; if (stage && !gone) { offer(" in page, "graphics that stop are not started again by themselves")
+    check("shade(99)" not in room and ": 99)" not in room, "the first shadows are not worked out all in one go")
 
 
 def main():

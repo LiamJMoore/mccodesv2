@@ -77,12 +77,12 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     q.login("player2", "playerpass2")
     page = q.get(PAGE + "?do=give", {"do": "give", "sum": 777, "quiet": 1, "verf": key(q.get(PAGE)[2])})[2]
     check("Nobody will hear of it" in page and num("SELECT money FROM users WHERE userid = 3") == 99223, "a gift without a name")
-    wall = s.get(PAGE)[2].split("The wall</h4>")[1]
+    wall = re.sub(r"[0-9A-Za-z+/=_-]{16,}", "", s.get(PAGE)[2].split("The wall</h4>")[1])     # a form's code may have any digits in it
     check("player2" not in wall and "777" not in wall and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE '%777%'") == 0, "nobody else can tell")
 
     boss = Session(srv.base)
     boss.login("admin", "adminpass1")
-    count = lambda: int(re.search(r"(\d+) queries", boss.get(PAGE)[2]).group(1))
+    count = lambda: min(int(re.search(r"(\d+) queries", boss.get(PAGE)[2]).group(1)) for _ in range(4))     # one load in many does the city's clocks as well
     count()
     few = count()
     sql("INSERT IGNORE INTO v4_bench_givers (userid, sum, share, open_sum, open_share) SELECT userid, 9000 + userid, 9000 - userid, 9000 + userid, 9000 - userid FROM users WHERE userid > 4 LIMIT 12")

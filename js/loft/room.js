@@ -200,9 +200,9 @@
         // ---- the pictures a picture is made of
         var F = { w: 0, h: 0 }, q = 1, empty = gl.createVertexArray(), sky = {}, flash = 0, nextFlash = 6;
         function size() {
-            var b = canvas.getBoundingClientRect(), r = Math.min(window.devicePixelRatio || 1, opt.small ? 1.6 : 1.75) * q, w = Math.max(64, Math.round((b.width || 300) * r)), h = Math.max(64, Math.round((b.height || 200) * r)); if (F.w === w && F.h === h) { return; }
+            var b = canvas.getBoundingClientRect(), r = Math.min(window.devicePixelRatio || 1, opt.small ? 1.35 : 1.75) * q, w = Math.max(64, Math.round((b.width || 300) * r)), h = Math.max(64, Math.round((b.height || 200) * r)); if (F.w === w && F.h === h) { return; }
             ['ms', 'out', 'city', 'mirror', 'glass', 'b1', 'b2'].forEach(function (k) { drop(F[k]); }); canvas.width = w; canvas.height = h; F = { w: w, h: h };
-            var n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)); if (hdr) { var ok = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES); n = ok && ok.length ? Math.min(n, ok[0]) : 0; }
+            var n = Math.min(opt.small ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES)); if (hdr) { var ok = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES); n = ok && ok.length ? Math.min(n, ok[0]) : 0; }
             F.ms = multi(w, h, n); F.out = target(w, h); F.city = target(w >> 1, h >> 1, 1); gl.bindTexture(gl.TEXTURE_2D, F.city.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); F.mirror = target(w >> 1, h >> 1, 1); F.glass = target(Math.max(32, w / 3 | 0), Math.max(32, h / 3 | 0), 1); F.b1 = target(Math.max(16, w >> 2), Math.max(16, h >> 2)); F.b2 = target(F.b1.w, F.b1.h);
         }
         function quad(p, vals, to) { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : F.w, to ? to.h : F.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); use(p, vals); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); R.stats.draws++; }
@@ -263,7 +263,9 @@
             if (!still && running && !moving && !held && now > busyUntil && now - last < 30) { handle = requestAnimationFrame(step); return; }
             var gap = now - last; last = now; running = !still;
             if (sky.storm && !still) { if (t > nextFlash) { nextFlash = t + 7 + Math.random() * 16; flash = 1; } flash *= .84; if (flash > .3 && Math.random() < .2) { flash = Math.min(1, flash + .35); } if (flash < .01) { flash = 0; } }
-            var baking = shade(ready ? 3 : 99); var a = performance.now(); draw(still ? 26.2 : t); spent = spent * .9 + (performance.now() - a) * .1; frames++; R.stats.ms = spent;
+            // the first shadows a few at a time, with nothing drawn until they are done: all of them in one go is what gets a page stopped on a weak machine
+            if (!ready && bake.jobs.length) { shade(2); gl.flush(); handle = requestAnimationFrame(step); return; }
+            var baking = shade(3); var a = performance.now(); draw(still ? 26.2 : t); spent = spent * .9 + (performance.now() - a) * .1; frames++; R.stats.ms = spent;
             if (!ready) { ready = true; if (R.onready) { R.onready(); } } if (R.onframe) { R.onframe(); }
             // too slow for this machine: fewer dots, then fewer still, and in the end a picture that only changes when it is touched
             if (!still && frames > 6 && gap < 1500) { if (gap > 46) { slowN++; quickN = 0; } else { quickN++; slowN = Math.max(0, slowN - .5); } if (slowN > 9) { slowN = 0; if (q > .45) { q = Math.max(.42, q * .8); } else if (gap > 260) { still = true; R.stats.stopped = true; } } if (quickN > 400 && q < 1 && spent < 6) { quickN = 0; q = Math.min(1, q * 1.12); } }

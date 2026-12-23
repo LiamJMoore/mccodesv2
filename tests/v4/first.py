@@ -142,7 +142,7 @@ def newcomer(srv):
     uid = one(f"SELECT userid FROM users WHERE username = '{NAME}'")
     check(int(one(f"SELECT last_login FROM users WHERE userid = {uid}")) > 0, "and counts as having logged in")
     home = words(p.page)
-    check("1970" not in home and "Back again" not in home, "nobody new is welcomed back")
+    check("1970" not in re.sub(r"[0-9A-Za-z+/=_-]{16,}", "", home) and "Back again" not in home, "nobody new is welcomed back")
     check(all(x in home for x in ("Energy 12 of 12 for the gym and for fights", "Brave 5 of 5 for crimes", "Will 100 of 100")), "the three bars are named, counted and explained", home[:500])
     top = re.split(r"<details class='later'", p.page)
     check(len(top) == 2 and "class='today'" not in top[0] and "class='you'" not in top[0] and "class='next'" not in p.page, "one thing to do is shown, and the rest of the desk waits in a fold")
