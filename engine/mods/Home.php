@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 function home_suggestions(array $ir): array
 {
+    global $db;
     $id = (int)$ir['userid'];
     $level = (int)$ir['level'];
     $out = [];
@@ -41,7 +42,7 @@ function home_suggestions(array $ir): array
         $add(38, 'streets.php', 'lamp', 'Hit the streets', 'A walk costs ' . streets_cost((int)$ir['maxenergy']) . ' energy. Somebody is always up to something.', 'Go for a walk', 'walk');
     }
     if ((int)$ir['job'] === 0) {
-        $add($level < 10 ? 80 : 20, 'job.php', 'briefcase', 'Get a job', 'Your first three shifts can be worked straight away, and they build your stats.', 'See who is hiring', 'hiring');
+        $db->value('SELECT 1 FROM `jobs` LIMIT 1') === null || $add($level < 10 ? 80 : 20, 'job.php', 'briefcase', 'Get a job', 'Your first three shifts can be worked straight away, and they build your stats.', 'See who is hiring', 'hiring');
     } elseif (career_waiting($id)) {
         $add(65, 'job.php', 'briefcase', 'Your shift is waiting', 'Two things will happen. You choose what you learn.', 'Go to work', 'shift');
     }
@@ -139,16 +140,17 @@ function home_events(int $userid, int $limit = 6): array
     return $db->all('SELECT `evTIME` AS `time`, `evTEXT` AS `text`, (`evREAD` = 0) AS `unread` FROM `events` WHERE `evUSER` = ? ORDER BY `evTIME` DESC, `evID` DESC LIMIT ' . max(1, min($limit, 20)), [$userid]);
 }
 
-/** Everything the player owns that has a cash value the game knows: pocket, banks, shares at today's price, cargo at cost, a running investment. One query. */
+/** Everything the player owns that has a cash value the game knows: pocket, banks, shares and coins on the exchange at today's price, cargo at cost, a running investment. One query. */
 function home_net_worth(array $ir): int
 {
     global $db;
     $id = (int)$ir['userid'];
     return (int)$ir['money'] + max(0, (int)$ir['bankmoney']) + max(0, (int)$ir['cybermoney']) + (int)$db->value(
         'SELECT (SELECT COALESCE(SUM(`h`.`shares` * `s`.`price` + `h`.`due`), 0) FROM `v3_stock_holdings` AS `h` INNER JOIN `v3_stocks` AS `s` ON `s`.`id` = `h`.`stock` WHERE `h`.`userid` = ?)
+              + (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / 1000000000), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = \'live\' WHERE `k`.`userid` = ?)
               + (SELECT COALESCE(SUM(`paid`), 0) FROM `v3_trade_cargo` WHERE `userid` = ?)
               + (SELECT COALESCE(SUM(`paid`), 0) FROM `v4_island_store` WHERE `userid` = ?) + (SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands` WHERE `userid` = ?)
-              + (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_investments` WHERE `userid` = ?)', [$id, $id, $id, $id, $id]);
+              + (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_investments` WHERE `userid` = ?)', [$id, $id, $id, $id, $id, $id]);
 }
 
 /**

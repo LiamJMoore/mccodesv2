@@ -56,7 +56,9 @@ def everything(now):
     fill("v4_table_people", {"userid": 2, "rep": 40, "hands": 60})
     fill("v3_stalls", {"userid": 2, "name": "Odds and Ends"})
     fill("v4_rail_players", {"userid": 2, "safe": 6, "took": 5} if one("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'v4_rail_players' AND column_name = 'took'") else {"userid": 2, "safe": 6})
-    sql("UPDATE users SET job = (SELECT jID FROM jobs ORDER BY jID LIMIT 1), jobrank = (SELECT jrID FROM jobranks WHERE jrJOB = (SELECT jID FROM jobs ORDER BY jID LIMIT 1) ORDER BY jrID LIMIT 1) WHERE userid = 2")
+    fill("jobs", {"jID": 901, "jNAME": "Harbour Yard", "jFIRST": 901})
+    fill("jobranks", {"jrID": 901, "jrJOB": 901, "jrNAME": "Rope Hand", "jrPAY": 350})
+    sql("UPDATE users SET job = 901, jobrank = 901 WHERE userid = 2")
     fill("v4_hall_terms", {"city": 1, "week": now // 604800, "userid": 2})
 
 
