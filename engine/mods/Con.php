@@ -372,6 +372,7 @@ function con_begin(int $userid, string $mark, string $persona, ?int $now = null)
         con_save($c);
         return true;
     });
+    $why === null && progress_add($userid, 'sittings');
     return [$why, $why === null ? $new : 0];
 }
 
@@ -395,7 +396,7 @@ function con_day(array &$c, bool $old = false): void
 function con_call(int $userid, int $id, int $seq, ?int $now = null): ?string
 {
     $now ??= time();
-    return con_do($userid, $id, $seq, function (array &$c, array $u) use ($now): ?string {
+    $why = con_do($userid, $id, $seq, function (array &$c, array $u) use ($now): ?string {
         $today = date('Y-m-d', $now);
         if ($c['state'] !== 'on' || $c['data']['now'] !== null) {
             return 'You are with them now.';
@@ -417,6 +418,8 @@ function con_call(int $userid, int $id, int $seq, ?int $now = null): ?string
         con_day($c);
         return null;
     });
+    $why === null && progress_add($userid, 'sittings');
+    return $why;
 }
 
 /** Set out the next exchange, or end the day. */

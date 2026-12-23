@@ -9,6 +9,7 @@ require_once('globals.php');
 $id = in_int('u', 0, $_GET);
 $r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`,
         `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`,
+        ' . season_profile_sql('`u`.`userid`') . ',
         `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`,
         EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, ' . seek_unseen_sql('u', time()) . ' AS `unseen`
     FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP()
@@ -90,6 +91,7 @@ if ((int)$r['fedjail'] > 0) {
 }
 echo $resident ? resident_panel($r, $ir) : '';
 echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . ((int)$r['has_sets'] === 1 ? museum_plaques($id) : '') . family_profile($id));
+echo $resident ? '' : season_profile($r);                // the months and the weeks they saw through to the end (engine/mods/Season.php)
 $kept = $resident || (int)$r['has_kept'] === 0 ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';
 $kept = $resident || (int)$r['has_helped'] === 0 ? '' : crisis_shelf($id);             // from the days the whole city was in trouble (engine/mods/CrisisView.php)

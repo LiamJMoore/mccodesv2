@@ -277,6 +277,7 @@ def main():
         home = num(f"SELECT paid FROM v4_convoy_crew WHERE run = {r}")
         put = num(f"SELECT put FROM v4_convoy_crew WHERE run = {r}")
         check(one(f"SELECT state FROM v4_convoy_runs WHERE id = {r}") == "done" and home == put * (100 + margin) // 100 - put and money(2) == before + put + home, "it comes in once, however many are looking, and pays what it said", (home, put, margin, money(2) - before))
+        check(num("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'roads'") == 1, "and counts once for the season and the missions")
         check(num("SELECT exp FROM users WHERE userid = 2") > 0 and "All of it arrived" in page(p1, f"?r={r}"), "with some experience, and a story to read again")
         check("All of it arrived" not in page(p2, f"?r={r}"), "which is theirs alone")
         said = words(post(p1, load(van)))

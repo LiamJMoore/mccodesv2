@@ -23,6 +23,9 @@
 .page .chalk h4{margin:0 0 4px}.chalk p{margin:0;color:#A8B5AF}
 .chalk svg{width:100%;height:auto;fill:none;stroke:#E9EFEA;stroke-width:3.4;stroke-linecap:round}
 .chalk .faint{stroke:#2F3B36}
+.counter .saved{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:#CFE6D6}.saved .ic{flex:none;color:#7FC79B}
+.pegs{display:grid;grid-template-columns:188px minmax(0,1fr);gap:14px 32px;align-items:center;margin:0 0 26px;padding:4px 20px}
+.pegs svg{width:188px;height:auto}.page .pegs h4{margin:0 0 4px}.pegs p{margin:0;max-width:66ch;color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){
   .hole.now svg{transition:transform .15s}.desk:has(button:hover) .hole.now svg{transform:translateY(-4px)}
   .swapped .hole.taken[aria-current] svg{animation:open .45s cubic-bezier(.2,.9,.25,1.2)}
@@ -37,4 +40,5 @@
   .pay{font-size:17px}.hole.now .pay{font-size:19px}
   .counter{padding:16px 14px}.counter form,.counter button{width:100%}
   .chalk{grid-template-columns:minmax(0,1fr);margin:18px 0}
+  .pegs{grid-template-columns:minmax(0,1fr);padding:0 2px}.pegs svg{width:170px}
 }

@@ -393,7 +393,7 @@ function insider_heist_points(array $piece): int
 /** Use a piece. $with: the buyer for 'sell', the thing to get ready (0 to 2) for 'mine'. */
 function insider_use(int $userid, int $id, string $how, string $with = ''): array|string
 {
-    return insider_do($userid, null, function (array &$me, array &$later) use ($userid, $id, $how, $with): array|string {
+    $out = insider_do($userid, null, function (array &$me, array &$later) use ($userid, $id, $how, $with): array|string {
         global $db;
         $k = insider_take($userid, $id);
         if ($k === null) {
@@ -531,6 +531,8 @@ function insider_use(int $userid, int $id, string $how, string $with = ''): arra
         }
         return $how === 'drop' ? (insider_spend($id, 'drop') ? $said : $gone) : 'That is not something to do with it.';
     });
+    is_array($out) && $how !== 'drop' && progress_add($userid, 'insides');              // sold counts: it was got, and it was put to use
+    return $out;
 }
 
 /** Points on a heist, for the one crew it was promised to. One small query, only when a chance is worked out; a big score is another matter, and has its own way of using these. */

@@ -98,6 +98,12 @@ function medal_case(array $earned): array
     return array_filter($out);
 }
 
+/** The level at which somebody can begin to move a counter: 1 unless the part of the game it belongs to says otherwise. */
+function counter_level(string $stat): int
+{
+    return ['prowls' => MCC_PROWL_LEVEL, 'hunts' => MCC_HUNT_LEVEL, 'roads' => MCC_CONVOY_LEVEL, 'sprung' => MCC_SPRING_LEVEL, 'sittings' => MCC_CON_LEVEL, 'cons' => MCC_CON_LEVEL, 'inside_jobs' => MCC_INSIDER_BIG['level']][$stat] ?? 1;
+}
+
 /** Whether a counter can move in this copy of the game: the page it comes from is installed. */
 function counter_here(string $stat): bool
 {

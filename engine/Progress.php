@@ -67,6 +67,11 @@ const MCC_PROGRESS = [
     'nights' => 'Nights stood for a gang',
     'cons' => 'Long cons brought off',
     'sprung' => 'People got out of Blackmoor',
+    'roads' => 'Loads brought in by the night roads',
+    'sittings' => 'Meetings held as somebody else',
+    'lessons' => 'Lessons sat through at the school',
+    'insides' => 'Things from work put to use',
+    'inside_jobs' => 'Inside jobs walked away from',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */

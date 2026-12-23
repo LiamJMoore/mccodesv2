@@ -16,8 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $said = play_outcome('info', 'Already collected', 'You have already claimed today&#39;s reward. Come back tomorrow.');
         } else {
             $sum = money_formatter($paid['money']) . ($paid['crystals'] ? " and {$paid['crystals']} gold" : '');
-            event_add($userid, "You claimed your day {$paid['day']} daily reward: {$sum}.");
-            $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", $paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.', ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
+            $spare = isset($paid['spare']) ? daily_spare_line($paid['spare']) : '';
+            event_add($userid, trim("You claimed your day {$paid['day']} daily reward: {$sum}. {$spare}"));
+            $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", $spare !== '' ? $spare : ($paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.'), ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
         }
     }
 }
@@ -44,7 +45,7 @@ echo "</ol><div class='counter'>";
 if ($st['claimed']) {
     echo '<div><h4>Claimed for today</h4><p>Tomorrow is day ' . ($st['streak'] + 1) . ': ' . $words($pays($st['streak'] + 1)) . ". The next envelope arrives in <time data-left='" . ((int)strtotime('tomorrow') - time()) . "' data-reload>" . gmdate('G:i:s', (int)strtotime('tomorrow') - time()) . '</time>.</p></div>';
 } else {
-    echo "<div><p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} gold</span>" : '') . '</p></div>'
+    echo '<div>' . ($st['missed'] > 0 ? "<p class='saved'>" . ui_icon('check', 16) . ' You missed ' . daily_missed($st['missed']) . '. ' . ($st['missed'] === 1 ? 'A spare day has' : 'Your spare days have') . ' stood in for you, so the run goes on.</p>' : '') . "<p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} gold</span>" : '') . '</p></div>'
         . play_form('daily.php', 'daily_claim', "<button class='big'>Take the envelope</button>");
 }
 echo '</div></div>';
@@ -52,7 +53,7 @@ echo '</div></div>';
 // the run, chalked up in fives: thirty days is the big one
 $run = $st['streak'] === 0 ? 0 : ($st['streak'] - 1) % 30 + 1;
 $next30 = $st['streak'] - $run + 30;
-echo "<section class='chalk'><div><h4>" . ($st['streak'] === 0 ? 'No days in a row yet' : ($st['streak'] === 1 ? 'One day in a row' : $st['streak'] . ' days in a row')) . "</h4><p>Day {$next30} adds a month&#39;s bonus on top: " . $words($pays($next30)) . " in all. Miss a day and the wall is wiped clean.</p></div>
+echo "<section class='chalk'><div><h4>" . ($st['streak'] === 0 ? 'No days in a row yet' : ($st['streak'] === 1 ? 'One day in a row' : $st['streak'] . ' days in a row')) . "</h4><p>Day {$next30} adds a month&#39;s bonus on top: " . $words($pays($next30)) . ' in all' . ($st['spares'] < MCC_DAILY_SPARES ? ', and a spare day' : '') . ". Miss a day and " . ($st['spares'] > 0 ? 'a spare one stands in for it.' : 'the wall is wiped clean.') . "</p></div>
 <svg viewBox='0 0 372 60' role='img' aria-label='{$run} of 30 days'>";
 $tally = '';
 $faint = '';
@@ -62,7 +63,19 @@ for ($i = 0; $i < 30; $i++) {
     $mark = $i % 5 === 4 ? "M" . ($g - 3) . " 44L" . ($g + 45) . ' 14' : 'M' . ($g + $i % 5 * 13 + 2 + $wob) . ' ' . (8 + abs($wob)) . 'l' . -$wob . ' 42';
     $i < $run ? $tally .= $mark : $faint .= $mark;
 }
+// the spare days, as envelopes with no number on them, on the two pegs beside the door
+$pegs = "<section class='pegs'><svg viewBox='0 0 188 84' role='img' aria-label='{$st['spares']} of " . MCC_DAILY_SPARES . " spare days in hand'><path d='M4 10h180v13H4z' fill='#5B4023'/><path d='M4 20h180v3H4z' fill='#3A2A1A'/>";
+for ($i = 0; $i < MCC_DAILY_SPARES; $i++) {
+    $x = 14 + $i * 88;
+    $pegs .= $i < $st['spares']
+        ? "<g transform='rotate(" . ($i % 2 ? 3 : -4) . ' ' . ($x + 36) . " 16)'><path d='M{$x} 32h72v44h-72z' fill='#E9DDBF'/><path d='M{$x} 32l36 25l36 -25' fill='none' stroke='#A8976C' stroke-width='2'/><path d='M" . ($x + 36) . " 16l-9 16h18z' fill='none' stroke='#C9B98F' stroke-width='1.6'/><circle cx='" . ($x + 36) . "' cy='56' r='8' fill='#2F6B4F'/></g>"
+        : "<path d='M{$x} 32h72v44h-72z' fill='none' stroke='#6B6253' stroke-width='1.6' stroke-dasharray='5 5'/>";
+    $pegs .= "<circle cx='" . ($x + 36) . "' cy='16' r='4.5' fill='#C9A24B'/>";
+}
+$pegs .= '</svg><div><h4>' . ['No spare days in hand', 'One spare day in hand', 'Two spare days in hand'][$st['spares']] . '</h4><p>Every ' . MCC_DAILY_SPARE_EVERY . ' days in a row earn one, and two pegs is all there are. Miss a day and one is used by itself: that day pays nothing, and your run goes on. Miss more days than you have spares and the run starts over, but the spares stay on the pegs. They cannot be bought. '
+    . ($st['spares'] >= MCC_DAILY_SPARES ? 'You have all you can hold.' : "Day {$next30} earns the next.") . '</p></div></section>';
 echo "<path d='{$faint}' class='faint'/><path d='{$tally}'/></svg></section>
+{$pegs}
 <dl class='facts'><div><dt>Longest streak</dt><dd>{$st['best']}</dd></div><div><dt>Envelopes collected</dt><dd>" . number_format($st['claims']) . '</dd></div>'
     . ($more ? "<div><dt>Extra, from <a href='merits.php'>merits</a></dt><dd>+{$more}%</dd></div>" : '') . '</dl>';
 $h->endpage();
