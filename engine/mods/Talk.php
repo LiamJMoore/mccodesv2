@@ -206,16 +206,3 @@ function talk_form(string $action, string $inner, array $hidden = [], string $cl
     }
     return $out . $inner . '</form>';
 }
-
-/** The three ways to look for a player, for the search pages. */
-function talk_search(string $name = '', int $city = 0): string
-{
-    global $db, $ir;
-    $out = "<div class='seek'><form action='searchname.php' method='get'><label for='seek-name'>Name</label><input type='text' id='seek-name' name='name' value='" . text_show($name) . "' maxlength='32' placeholder='Any part of it' /><button type='submit'>Search</button></form>"
-        . "<form action='viewuser.php' method='get'><label for='seek-id'>Player number</label><input type='text' id='seek-id' name='u' inputmode='numeric' maxlength='10' /><button type='submit' class='ghost'>Open</button></form>"
-        . "<form action='searchlocation.php' method='get'><label for='seek-city'>City</label><select id='seek-city' name='location'>";
-    foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities` WHERE `cityminlevel` <= ? OR `cityid` = ? ORDER BY `cityminlevel`, `cityid`', [(int)$ir['level'], $city]) as $c) {
-        $out .= "<option value='{$c['cityid']}'" . ((int)$c['cityid'] === $city || ($city === 0 && (int)$c['cityid'] === (int)$ir['location']) ? " selected='selected'" : '') . '>' . text_show($c['cityname']) . '</option>';
-    }
-    return $out . "</select><button type='submit' class='ghost'>Look around</button></form></div>";
-}

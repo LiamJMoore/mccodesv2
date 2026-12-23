@@ -1,0 +1,7 @@
+@charset "ISO-8859-1";
+/* A line from your own notebook, wherever its subject turns up (engine/mods/Notebook.php). The colours are the pencils in it. */
+.n0{--pen:#A39E92}.n1{--pen:#EF6A62}.n2{--pen:#F0A63C}.n3{--pen:#5DC292}.n4{--pen:#6FB4E3}.n5{--pen:#B39AE0}
+.my-note{display:block;margin-top:4px;font-size:14.5px;font-style:italic;line-height:1.4;color:#EADFC4;overflow-wrap:anywhere}
+.my-note::before{content:"";display:inline-block;width:14px;height:5px;margin:0 7px 3px 0;background:var(--pen);transform:rotate(-14deg);border-radius:0 3px 3px 0}
+.people-tabs{scrollbar-width:none}.page .people-tabs a{display:flex;align-items:center;min-height:44px;box-sizing:border-box}
+@media (max-width:560px){.page .people-tabs{display:grid;grid-template-columns:repeat(3,1fr)}.page .people-tabs a{justify-content:center;padding-inline:4px}}

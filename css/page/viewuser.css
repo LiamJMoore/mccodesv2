@@ -1,5 +1,6 @@
 @charset "ISO-8859-1";
 @import url("../people.css?1");
+@import url("../note.css?1");
 /* A profile: a file on somebody. The face and what you can do to them first, then what is known, then what others say. */
 .pf-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sc-words p{margin:0 0 6px}
@@ -113,3 +114,7 @@
   .page .profile-medals{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding:0 14px 6px;scrollbar-width:none}.page .profile-medals span{flex:0 0 84px;font-size:13px}.profile-medals a{flex:none;padding:10px}
   .sc-hang p{grid-template-columns:minmax(0,1fr)}
 }
+/* the viewer's own note: a slip tucked under the picture */
+.pf-slip{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin:0 0 18px;padding:8px 16px;border-radius:2px;background:#EDE5D0;color:#5F553D}
+.page .pf-slip p{flex:1 1 100%;max-width:none;margin:6px 0 0}.pf-slip .my-note{margin:0;font-size:17px;color:#1F1A10}.page .pf-slip a{display:flex;align-items:center;min-height:44px;color:#1F1A10;font-weight:600;text-decoration:underline;text-underline-offset:3px}.page .pf-slip small{margin-left:auto;color:inherit}
+.pf-slip.none{padding:0;background:none;color:var(--mute)}.page .pf-slip.none a{color:var(--mute);font-weight:500}
