@@ -50,7 +50,7 @@ function club_benefits(array $members): array
             'figs' => $two('About ' . $minutes(MCC_ENERGY_TURNS) . ' min', 'About ' . $minutes(MCC_ENERGY_TURNS_MEMBER) . ' min'),
             'note' => 'Second wind, the energy kept for you while the bar is full, fills at one speed for everybody.', 'href' => ['gym.php', 'The gym']],
         'lists' => ['icon' => 'heart', 'label' => 'Lists', 'title' => 'Friends in one book, enemies in another', 'tier' => 1,
-            'what' => 'Up to ' . MCC_LIST_MAX . ' names in each, and room for a note beside every one. Only you read the notes.',
+            'what' => 'Up to ' . MCC_LIST_MAX . ' names in each, and room for a note beside every one. Nobody else reads the notes.',
             'figs' => $two('No lists', '2 lists of ' . MCC_LIST_MAX), 'note' => 'Mail contacts are open to everybody.', 'href' => ['friendslist.php', 'Friends list']],
         'mark' => ['icon' => 'star', 'label' => 'Mark', 'title' => 'A mark beside your name', 'tier' => 1,
             'what' => 'One, two or three small diamonds, beside your name in most places. It says you back the game, and does nothing else.',
