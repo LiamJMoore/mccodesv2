@@ -121,6 +121,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Working life | `job.php` | `CareerFolk.php`, `engine/careers/` | Colleagues, a story for each trade, directions, references |
 | The insider | `insider.php` | `Insider*.php` | Shifts turn up dated secrets to use, sell or keep |
 | The school | `education.php` | `School*.php` | Courses teach abilities: ask `school_knows($id, 'locks')`. Lessons, exams and degrees are optional |
+| Life inside | `inside.php`, `breakout.php` | `Yard*.php` | Prisoners and guards who remember, a trade, a cell, parcels, and breakouts planned from outside |
 | Founders and friends | `founders.php`, `invite.php` | `Founders.php`, `Invites.php` | A hundred numbered stones; both sides of an invitation are paid at levels 5, 10 and 25 |
 | The city's book | `history.php` | `Chronicle*.php` | Writes itself every half hour; other parts call `chronicle_later()`, and staff can ink out a line |
 | The Big Blackout | `blackout.php` | `Blackout*.php` | Called, moved or stopped from the switchboard; off when the setting `engine_happening` is off |

@@ -60,7 +60,7 @@ def together(jobs):
     return out
 
 
-JACK, DRAW, DICE, BOOK, IN = "/backroom.php?t=jack", "/backroom.php?t=draw", "/backroom.php?t=dice", "/backroom.php?t=book", "/inside.php"
+JACK, DRAW, DICE, BOOK, IN = "/backroom.php?t=jack", "/backroom.php?t=draw", "/backroom.php?t=dice", "/backroom.php?t=book", "/inside.php?t=wall"
 
 
 def act(s, path, **post):

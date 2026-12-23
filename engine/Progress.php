@@ -66,6 +66,7 @@ const MCC_PROGRESS = [
     'prowls' => 'Houses done, and nobody woken',
     'nights' => 'Nights stood for a gang',
     'cons' => 'Long cons brought off',
+    'sprung' => 'People got out of Blackmoor',
 ];
 
 /** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */

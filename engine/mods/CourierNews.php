@@ -34,6 +34,8 @@ const MCC_COURIER_KNOWS = [
     ['~^landed the last hit on (?<what>.+?)\. ~', 'boss', 76],
     ['~^(?<what>.+) has been seen in (?<city>.+)\. There is (?<sum>\$[\d,]+) in it~', 'bossin', 42],
     ['~^(?<what>.+) slipped out of town ~', 'bossout', 40],
+    ['~^got (?<what>.+?) out of Blackmoor(?:[.] | with )~', 'sprung', 62],
+    ['~^went in to get (?<what>.+?) out of Blackmoor, and has been found a room there$~', 'sprungbad', 58],
     ['~^broke out of jail with (?<what>\d+ minutes?) still to serve$~', 'jailbreak', 54],
     ['~^(?<what>.+?) has gone home early, ~', 'conned', 47],
     ['~^was chased across the city, and is not there any more$~', 'chase', 42],
