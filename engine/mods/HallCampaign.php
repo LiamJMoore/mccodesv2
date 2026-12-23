@@ -297,7 +297,7 @@ function hall_crowds_html(array $race, int $userid, bool $here, bool $open): str
             . ($p === null ? 'Not coming out for anybody yet.' : ($c['to'] === $me ? 'With you' : 'Leaning to ' . e($p['soul'] !== '' ? hall_folk($p['soul'])['short'] : $p['username'])) . ", <span class='pt'>{$lead}</span>"
                 . ($c['to'] === $me && $rest ? ' to ' . current($rest) . ' for ' . e(hall_short($race['posters'][key($rest)])) : '')) . '</p>'
             . ($c['to'] === $me ? '' : "<span class='you' style='--v:" . (int)round($mine * 100 / $top) . "%'><i></i></span><p class='yours'>You: <span class='pt'>{$mine}</span>" . ($here && $today > 0 ? ', ' . ($today >= MCC_HALL_FAVOUR_DAY ? 'all you can do today' : $today . ' of ' . MCC_HALL_FAVOUR_DAY . ' today') : '')
-                . ($p !== null && !$standing && $here && $open && $mine >= $lead && $mine > 0 ? '. Stand, and they are yours' : '') . '</p>')
+                . ($p !== null && !$standing && $here && $open && $mine >= $lead && $mine > 0 ? '. Stand, and they are yours.' : '') . '</p>')
             . '<small>They notice ' . $w['what'] . '.</small></div></li>';
     }
     return $o . '</ul></div>';
