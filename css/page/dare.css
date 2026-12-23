@@ -1,0 +1,31 @@
+/* LMCodes: a dare (dare.php). The drafting table by itself in a dark room, for somebody who has never been here: the building first, and what to do with it.
+   The drawing and the buttons are css/page/vaults.css. */
+.dare{background:#060607;min-height:100vh}
+.dare main{max-width:980px;margin:0 auto;padding:0 20px 56px}
+.d-top{display:flex;align-items:center;justify-content:space-between;max-width:980px;margin:0 auto;padding:14px 20px}
+.d-top .brand{margin:0;display:flex;align-items:center;gap:10px;text-decoration:none}
+.d-top .in{padding:12px 14px;margin-right:-14px;color:var(--ink);font-weight:600;text-decoration:none}.d-top .in:hover{color:var(--acc3)}
+.d-say{margin:10px 0 22px}
+.d-say h1{margin:0 0 8px;font:900 clamp(34px,6vw,64px)/.95 var(--disp);color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+.d-say p{margin:0;max-width:66ch;font-size:17px;line-height:1.5;color:#CFC8B8}.d-say b{color:var(--ink)}
+.d-why{padding:12px 14px;border-radius:var(--r2);background:var(--card2);color:var(--ink)}
+.dare .v-night{grid-template-columns:minmax(0,520px) minmax(240px,1fr)}
+.dare .v-hand h2{margin:0 0 6px;font-size:36px}
+.d-both{margin:0 0 16px;display:grid;gap:8px}
+.d-both div{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:12px;align-items:center}
+.d-both dt{font-weight:600;overflow-wrap:anywhere;max-width:120px}.d-both dd{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.d-both i{display:block;height:26px;border-radius:3px;background:#4F7592}.d-both .you i{background:var(--acc)}
+.d-both b{font:900 28px/1 var(--disp);font-variant-numeric:tabular-nums}.d-both b{min-width:2ch;text-align:right}
+.d-small{margin:16px 0 0;font-size:14px;color:var(--mute);max-width:70ch}
+.d-door{display:flex;align-items:center;justify-content:space-between;gap:20px 48px;margin:34px 0 0;padding:26px 0 0;border-top:1px solid var(--line)}
+.d-door h2{margin:0 0 6px;font-size:34px}.d-door p{margin:0;max-width:60ch;color:#CFC8B8}
+.d-door .btn,.d-dark .btn{flex:none;min-height:54px;padding:0 26px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;margin:0}
+.d-dark{min-height:60vh;display:grid;align-content:center;justify-items:start;gap:14px}.d-dark h1{margin:0;font-size:clamp(44px,8vw,92px)}.d-dark p{margin:0 0 8px;font-size:18px;color:#CFC8B8}
+.d-note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9;margin:0;padding:12px 18px;width:max-content;max-width:calc(100vw - 32px);border-radius:var(--r2);background:var(--ink);color:#121216;font-weight:600}
+.d-note[hidden]{display:none}
+@media (max-width:900px){
+  .dare .v-night{grid-template-columns:minmax(0,1fr)}
+  .dare main{padding:0 12px 40px}.d-top{padding:8px 12px}.d-top .in{margin-right:-12px}
+  .d-say{margin:4px 0 14px}.d-say p{font-size:16px}
+}
+@media (max-width:700px){.d-door{flex-direction:column;align-items:stretch}}
