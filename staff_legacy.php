@@ -55,7 +55,7 @@ foreach ($db->all('SELECT `w`.*, `c`.`cityname`, `u`.`username` FROM `v4_works` 
 echo '<h4>Great works</h4>' . staff_table(['Work', 'Begun by', 'Paid in', 'Now', ''], $rows, 'Nothing has been started.');
 $rows = [];
 foreach ($db->all('SELECT `g`.*, `w`.`name`, `u`.`username` FROM `v4_work_gifts` AS `g` INNER JOIN `v4_works` AS `w` ON `w`.`id` = `g`.`work` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid`' . ($f > 0 ? ' WHERE `g`.`userid` = ?' : '') . ' ORDER BY `g`.`id` DESC LIMIT 50', $f > 0 ? [$f] : []) as $g) {
-    $rows[] = [date('j M, H:i', (int)$g['at']), staff_who($g['userid'], $g['username']), e((string)$g['name']), money_formatter((int)$g['amount']) . ((int)$g['stage'] === 0 ? ', upkeep' : ''), (int)$g['gone'] ? 'Returned' : staff_button('staff_legacy.php', 'legacy', 'Return it', ['do' => 'refund', 'id' => $g['id']], 'ghost', $token)];
+    $rows[] = [date('j M, H:i', (int)$g['at']), staff_who($g['userid'], $g['username']), e((string)$g['name']), money_formatter((int)$g['amount']) . ((int)$g['stage'] === 0 ? ', upkeep' : ['shift' => ', as a shift', 'goods' => ', in materials'][$g['kind']] ?? ''), (int)$g['gone'] ? 'Returned' : staff_button('staff_legacy.php', 'legacy', $g['kind'] === 'shift' ? 'Cross it out' : 'Return it', ['do' => 'refund', 'id' => $g['id']], 'ghost', $token)];
 }
 echo '<h4>Payments</h4>' . staff_table(['When', 'Who', 'Towards', 'How much', ''], $rows, 'Nobody has paid anything.');
 $h->endpage();

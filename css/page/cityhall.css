@@ -45,6 +45,22 @@
 .state{display:flex;gap:8px;align-items:center;margin:16px 0 0;font-weight:600}
 .state .ic{flex:none;color:var(--acc3)}
 
+/* the crowds: a placard over five hats, and what it says on it */
+.crowds{margin:22px 0 0}
+.crowds h5{font-size:26px}.crowds>p{margin:4px 0 14px;color:var(--mute);max-width:70ch}
+.crowds ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin:0;padding:0}
+.crowds li{display:grid;grid-template-columns:106px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.placard{position:relative;align-self:end;margin-bottom:-14px}
+.placard>svg{display:block;width:106px;height:60px;position:relative}
+.placard span{position:relative;display:grid;place-items:center;width:54px;height:54px;box-sizing:border-box;margin:0 auto -4px;rotate:-2deg;background:var(--paper);color:var(--ink2);font:900 30px/1 var(--disp)}
+.placard span::after{content:"";position:absolute;top:100%;left:50%;width:4px;height:26px;margin-left:-2px;background:#8A6A3C}
+.placard span>*{position:relative;display:block;width:46px;height:46px;border-radius:0}
+.placard .none{background:none;border:2px dashed var(--line2);color:var(--mute)}
+.lean>b{font:900 23px/1.1 var(--disp)}.lean p{margin:0}.lean small{display:block;margin-top:6px;color:var(--mute);line-height:1.35}
+.lean .pt{font-weight:700;font-variant-numeric:tabular-nums}.mine .lean p{color:var(--acc3);font-weight:600}
+.you{display:block;height:6px;margin:8px 0 5px;border-radius:3px;background:var(--line2)}.you i{display:block;width:var(--v);height:100%;border-radius:3px;background:var(--acc)}
+.yours{color:var(--mute)}
+
 /* the wall itself: old boards, posters nailed on a little crooked */
 .wall{display:flex;flex-wrap:wrap;justify-content:center;gap:30px 26px;margin:18px -26px 0;padding:34px 26px 38px;
   background:#231D17 repeating-linear-gradient(90deg,#0000 0 118px,#15110D 118px 121px);border-block:1px solid #15110D}
@@ -87,6 +103,13 @@
 .policies section b:first-child{font:900 21px/1.1 var(--disp)}
 .policies .fx b{font:400 10px var(--body)!important}
 .policies p{margin:0 0 4px;color:var(--mute)}
+
+.poster .portrait{border:3px solid var(--ink2);filter:saturate(.55) contrast(1.05)}
+.poster.folk h5{color:var(--ink2)}
+.poster .own,.poster .past{margin:0;font-size:14px;line-height:1.35;color:#5B4F3A}.poster .own{margin-top:-4px}.poster .past{font-style:italic}
+.tally small{display:block;color:#5B4F3A!important;margin:0!important;font-weight:600}
+.wall .gone{flex-basis:100%;margin:0;text-align:center;color:#CFC4AE}
+.office .own{display:block}
 
 /* fund on the left like a ledger page, works as an order list */
 .purse{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 44px;margin-top:34px}
@@ -138,6 +161,7 @@
   .count{width:100%}.count span{flex:1}
   .wall{padding:28px 14px 30px}
   .poster{width:min(100%,290px)}
+  .crowds ul{grid-template-columns:minmax(0,1fr)}
   .stairs ol{justify-content:space-between;gap:20px 8px}
   .recall{flex-direction:column;align-items:stretch}.recall form button{width:100%}
 }
