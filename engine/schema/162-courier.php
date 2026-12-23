@@ -1,5 +1,5 @@
 <?php
-// The daily paper: every edition as it was printed, and who has opened the safe in it (engine/mods/Courier.php)
+// LMCodes: the daily paper: every edition as it was printed, and who has opened the safe in it (engine/mods/Courier.php)
 return [
 "CREATE TABLE IF NOT EXISTS `v4_courier` (
     `day` DATE NOT NULL PRIMARY KEY,

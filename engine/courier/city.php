@@ -1,6 +1,6 @@
 <?php
 /**
- * What the city itself puts in the paper, whatever the players did: stories for a quiet day, short items, small ads, what is said
+ * LMCodes: what the city itself puts in the paper, whatever the players did: stories for a quiet day, short items, small ads, what is said
  * beside the name of the paper, and a serial. None of it is about a player, and none of it changes the game.
  */
 return [

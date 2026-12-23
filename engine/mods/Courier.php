@@ -353,8 +353,7 @@ function courier_make(string $day): int
 {
     global $db;
     $from = $db->num_queries;
-    $lock = "CONCAT('mcc_courier_', LEFT(MD5(DATABASE()), 16))";
-    if ((int)$db->value("SELECT GET_LOCK({$lock}, 8)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_courier_', LEFT(MD5(DATABASE()), 16)), 8)") !== 1) {
         return $db->num_queries - $from;
     }
     try {
@@ -389,7 +388,7 @@ function courier_make(string $day): int
             });
         }
     } finally {
-        $db->value("SELECT RELEASE_LOCK({$lock})");
+        $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_courier_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $db->num_queries - $from;
 }

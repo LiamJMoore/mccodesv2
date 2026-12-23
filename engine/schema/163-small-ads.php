@@ -1,5 +1,5 @@
 <?php
-// Small ads: a line in the paper, paid for by the day (engine/mods/SmallAds.php)
+// LMCodes: small ads: a line in the paper, paid for by the day (engine/mods/SmallAds.php)
 return [
 "CREATE TABLE IF NOT EXISTS `v4_small_ads` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

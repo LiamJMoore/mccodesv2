@@ -1,6 +1,6 @@
 <?php
 /**
- * How the paper tells each kind of news. kind => what goes over it (k), its department (d), the page it leads to (u), headlines
+ * LMCodes: how the paper tells each kind of news. kind => what goes over it (k), its department (d), the page it leads to (u), headlines
  * (h), and three sentences: the first (a) stands alone, because in the back pages it is all there is room for.
  * {who} is a player and becomes a link. A line that asks for something the story does not have is passed over.
  */
