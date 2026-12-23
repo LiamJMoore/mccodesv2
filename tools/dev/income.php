@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
@@ -28,18 +28,33 @@ const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 15
 /** One share of each of the twenty companies, at the prices the board was put up with (engine/schema/). */
 const ONE_OF_EACH = 8595;
 
+/**
+ * A day's wage in the city by level: from tools/dev/careers_sim.php, the career that pays best at about that time. The wage itself is as old as
+ * crime and asks for no more, so it counts as part of the ordinary day; what shifts add to it is a line of its own.
+ */
+const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
+
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {
         return $m[0] * $level / 5;
     }
     return $level <= 20 ? $m[0] + ($m[1] - $m[0]) * ($level - 5) / 15 : $m[1] + ($m[2] - $m[1]) * (min(50, $level) - 20) / 30;
 };
+function city_wage(int $level): int
+{
+    $wage = 0;
+    foreach (CITY_JOB as $from => $pay) {
+        $wage = $level >= $from ? $pay : $wage;
+    }
+    return $wage;
+}
 $levels = [1, 5, 10, 15, 20, 30, 40, 50, 75, 100];
 $rows = [];
 foreach ($levels as $l) {
     $brave = 3 * (2.4 * $l + 9.6) * (80 + 4 * $l);                     // the yardstick at the head of engine/mods/Heist.php
     $rows['Heists, four a day'][$l] = 4 * 1.22 * $brave * MCC_HEIST_PAY_PERCENT / 100;
     $rows['Season pass, the free side'][$l] = array_sum(array_map(fn (int $t): int => season_reward($t, $l)['free']['money'], range(1, MCC_SEASON_TIERS))) / 30;
+    $rows['A good shift, well liked'][$l] = city_wage($l) * (MCC_CAREER_LIKED_PAY + MCC_CAREER_MARKS[3][1]) / 100;
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
     }
@@ -63,8 +78,8 @@ $print = function (string $name, array $r) use ($levels): void {
     printf("%-28s%s\n", $name, implode('', array_map(fn (int $l): string => str_pad(number_format($r[$l]), 12, ' ', STR_PAD_LEFT), $levels)));
 };
 $print('Level', array_combine($levels, $levels));
-$day = array_combine($levels, array_map(fn (int $l): float => days_work($l) * 1.63, $levels));
-$print('Crime, missions, the daily', $day);
+$day = array_combine($levels, array_map(fn (int $l): float => days_work($l) * 1.63 + city_wage($l), $levels));
+$print('Crime, missions, daily, wage', $day);
 $sum = array_fill_keys($levels, 0.0);
 $bad = [];
 foreach ($rows as $name => $r) {
