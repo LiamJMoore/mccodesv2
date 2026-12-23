@@ -106,6 +106,8 @@ const MCC_DEEDS = [
     'hid' => ['say' => 'Letting the wanted walk', 'most' => 2, 'who' => ['street' => 1.5, 'old' => 1, 'law' => -2]],
     'exposed' => ['say' => 'Your picture in the paper', 'most' => 1, 'who' => ['press' => -1.5, 'money' => -1.5, 'law' => -1]],
     'honest' => ['say' => 'False notes handed in', 'most' => 1, 'who' => ['law' => 1, 'money' => 0.5]],
+    'prowl' => ['say' => 'Houses broken into', 'most' => 1, 'who' => ['street' => -1, 'law' => -0.6, 'old' => 0.5], 'seed' => 'robbed'],
+    'returned' => ['say' => 'Something put back where it came from', 'most' => 2, 'who' => ['street' => 1.5, 'press' => 0.5]],
     'outran' => ['say' => 'Losing the police', 'most' => 4, 'who' => ['law' => -1, 'street' => 0.6, 'press' => 0.3], 'seed' => 'robbed'],
 ];
 
