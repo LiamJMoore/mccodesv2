@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -478,7 +479,29 @@ def pages(srv, all_, a, b, c):
     check(max(most.values()) <= 24, "every page of every kind opens, in 24 queries or fewer", sorted(most.items(), key=lambda x: -x[1])[:6])
 
 
+def hosts(srv, six, a, b, c):
+    print("Other people's servers")
+    fid = num("SELECT id FROM v4_firms WHERE owner = 2 AND kind IN ('stand', 'cart', 'garage', 'laundry') AND state = 'open' LIMIT 1")
+    if not fid:
+        sql(f"INSERT INTO v4_firms (owner, manager, kind, class, name, city, opened, tended, day, cond, morale, st) VALUES (2, 0, 'garage', 1, 'Long Numbers', 1, {NOW}, {DAY}, {DAY}, 800, 60, '')")
+        fid = num("SELECT MAX(id) FROM v4_firms")
+    whole = "SELECT COUNT(*) FROM v4_firm_days WHERE prices LIKE '%}'"
+    body = look(a, f"/business.php?f={fid}&t=work")
+    check(num("SELECT MAX(LENGTH(prices)) FROM v4_firm_days") < 400 and num(whole) >= 25, "a server that writes numbers out in full does not fill the price list", sql("SELECT day, LENGTH(prices) FROM v4_firm_days ORDER BY day DESC LIMIT 4"))
+    good = num(whole)
+    sql("UPDATE v4_firm_days SET prices = LEFT(prices, 100) WHERE prices <> ''")
+    for tab in ("work", "floor", "trade", "books"):
+        body = look(a, f"/business.php?f={fid}&t={tab}")
+    check("lights went out" not in body and num(whole) >= min(good, 30), "price lists that were cut short are written again", (good, num(whole)))
+    check("class='prices'" in look(a, f"/business.php?f={fid}&t=work"), "and the prices are back on the page")
+
+
 def main():
+    # some hosts write 56.98 as 56.97999999999999687361196265555918216705322265625: everything here is played on one of those
+    ini = tempfile.mkdtemp(prefix="mcc-ini-")
+    with open(os.path.join(ini, "host.ini"), "w") as out:
+        out.write("serialize_precision = 100\nprecision = 17\n")
+    os.environ["PHP_INI_SCAN_DIR"] = ":" + ini
     with Server(int(os.environ.get("MCC_TEST_PORT", 8834))) as srv:
         sql("UPDATE users SET jail = 0, hospital = 0")
         sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
@@ -489,7 +512,7 @@ def main():
         for s in six[1:]:
             s.login("player1", "playerpass1")
         only = sys.argv[1:]
-        for part in (opening, till, nights, people, trade, selling, rig, moved, pages):
+        for part in (opening, till, nights, people, trade, selling, rig, moved, hosts, pages):
             if only and part.__name__ not in only:
                 continue
             try:

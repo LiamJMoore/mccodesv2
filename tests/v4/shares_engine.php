@@ -113,7 +113,7 @@ $db->exec('UPDATE `users` SET `money` = 50000, `bankmoney` = 50000, `level` = 34
 $price($pawn, 100);
 $hold(2, $pawn, 100, 9000);
 $leave = fn (string $k, int $n, int $at, string $purse = 'money'): ?string => shares_order(2, $pawn, $k, $n, $at, $purse, 34);
-check($leave('buy', 10, 100) !== null && $leave('sell', 10, 99) !== null && $leave('stop', 10, 101) !== null && $leave('up', 0, 100) !== null && $leave('buy', 0, 90) !== null && $leave('buy', 1701, 90) !== null
+check($leave('buy', 10, 100) !== null && $leave('sell', 10, 99) !== null && $leave('stop', 10, 101) !== null && $leave('up', 0, 100) !== null && $leave('buy', 0, 90) !== null && $leave('buy', MCC_STOCK_DEAL + 1, 90) !== null
     && $leave('none', 1, 90) !== null && $leave('buy', 1, 90, 'crystals') !== null && shares_order(2, 999, 'buy', 1, 5, 'money', 34) !== null, 'an order that has come already, or makes no sense, is not taken');
 check($leave('buy', 10, 90) === null && $leave('buy', 10, 90, 'bankmoney') === null && $leave('stop', 20, 80) === null && $leave('sell', 30, 120) === null && $leave('up', 0, 120) === null && $leave('down', 0, 90) === null
     && shares_orders_run() === 0, 'six notes are left, and none is touched before its price');

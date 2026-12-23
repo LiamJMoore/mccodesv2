@@ -1154,7 +1154,8 @@ def stocks(srv):
     sql("UPDATE users SET money = 1000000 WHERE userid = 2")
     many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "buy", "stock": sid, "shares": "30"}, token_path="/stocks.php")
     held = one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")
-    check(held == "40", "eight logins buying at once with plenty of money: the cap on shares holds", held)
+    check(held == "250" and balances(2)["money"] == 1000000 - 8 * 3045, "eight logins buying at once with plenty of money: each lot is bought and paid for, and there is no most", (held, balances(2)["money"]))
+    sql(f"UPDATE v3_stock_holdings SET shares = 40, cost = 4000 WHERE userid = 2 AND stock = {sid}")
     sql("UPDATE users SET money = 0 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 8, "/stocks.php", {"do": "sell", "stock": sid, "shares": "40"}, token_path="/stocks.php")
     check(sum("<b>Sold</b>" in x for x in out) == 1 and balances(2)["money"] == 3940 and one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "0",

@@ -281,5 +281,5 @@ function resident_stocks(array $u): bool
         return false;
     }
     $s = $db->row('SELECT `id`, `price` FROM `v3_stocks` WHERE `price` <= ? ORDER BY `price` / GREATEST(1, `base`) + RAND() / 4 LIMIT 1', [intdiv((int)$u['money'], 3)]);
-    return $s !== null && is_array(stock_buy($id, (int)$s['id'], max(1, min(stock_cap((int)$u['level']), intdiv((int)$u['money'], 3 * (int)$s['price']))), (int)$u['level']));
+    return $s !== null && is_array(stock_buy($id, (int)$s['id'], max(1, min(50 * max(1, (int)$u['level']), intdiv((int)$u['money'], 3 * (int)$s['price']))), (int)$u['level']));
 }

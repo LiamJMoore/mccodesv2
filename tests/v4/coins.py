@@ -359,8 +359,8 @@ def debts():
 
 def places(s):
     print("Around the city")
-    _, _, body = s.get("/explore.php")
-    check("href='crypto.php'" in body.split("class='all-places'")[0], "it is on the map")
+    _, _, body = s.get("/explore.php?see=map")
+    check("href='crypto.php'" in body.split("class='city at-")[1], "it is on the map")
     sql("UPDATE users SET location = 5 WHERE userid = 2")
     check("crypto.php" in s.get("/explore.php")[2], "and in the list in the fifth city, where the Cyber Bank has the plot")
     sql("UPDATE users SET location = 1 WHERE userid = 2")

@@ -145,7 +145,7 @@ def main():
         # the first one, on the map
         page = s.get("/secrets.php")[2]
         check("Nothing written yet" in page, "an empty notebook says how it starts")
-        page = s.get("/explore.php")[2]
+        page = s.get("/explore.php?see=map")[2]
         marks = re.findall(r"class='sc-sign' href='secrets\.php\?look=([0-9a-f]+)'", page)
         check(len(marks) >= 1 and "notebook</a> of things" not in page, "there is a mark on the map, and no word of a notebook yet")
         first = php("echo secret_mark(2, 'f:first', secret_now());")
@@ -163,7 +163,7 @@ def main():
         r = together([lambda x=x, t=t: x.get("/secrets.php", {"do": "take", "look": first, "verf": t})[2] for x, t in tok])
         check(sum("Four short strokes" in p and "sc-new" in p for p in r) == 1 and num("SELECT COUNT(*) FROM v4_secrets WHERE userid = 2 AND what = 'f:first'") == 1 and num("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'secrets'") == 1, "three at once find it once")
         s = again[0]
-        check("notebook</a> of things" in s.get("/explore.php")[2] and first not in s.get("/explore.php")[2], "it has gone from the map, and the notebook has a door")
+        check("notebook</a> of things" in s.get("/explore.php")[2] and first not in s.get("/explore.php?see=map")[2], "it has gone from the map, and the notebook has a door")
 
         # what the other pages cost
         for p in ("gym.php", "bank.php"):
@@ -191,7 +191,7 @@ def main():
                 if "mark" not in n:
                     return n
                 go(n)
-                where = {"map": "explore.php", "paper": "newspaper.php"}.get(n["t"]) or (n["w"] if n["t"] == "page" else "")
+                where = {"map": "explore.php?see=map", "paper": "newspaper.php"}.get(n["t"]) or (n["w"] if n["t"] == "page" else "")
                 if where and n["t"] != "map":
                     seen.setdefault(n["t"], []).append(n["mark"] in s.get("/" + where)[2] or n["t"] == "page")
                 look = s.get("/secrets.php?look=" + n["mark"])[2]
@@ -360,7 +360,7 @@ def main():
         r = walk("ferry")
         check(r == "done" and num("SELECT COUNT(*) FROM v4_secret_keeps WHERE userid = 2 AND keep = 'ferrybell'") == 1, "one that is fair goes out, and can be played to its end", r)
 
-        for page in ("secrets.php", "secrets.php?at=hunts", "secrets.php?at=night", "secrets.php?at=map", "secrets.php?at=call", "secrets.php?at=kept", "explore.php", "streets.php", "newspaper.php"):
+        for page in ("secrets.php", "secrets.php?at=hunts", "secrets.php?at=night", "secrets.php?at=map", "secrets.php?at=call", "secrets.php?at=kept", "explore.php", "explore.php?see=map", "streets.php", "newspaper.php"):
             body = s.get("/" + page)[2]
             q = int(re.search(r"(\d+) queries", body).group(1))
             check("Fatal" not in body and "Warning:" not in body and "LMCodes notice" not in body and q <= 24, f"{page} in {q} queries")

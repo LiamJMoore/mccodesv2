@@ -263,7 +263,7 @@ def waits_and_stops(p, uid):
         if href:
             check("No such gang" not in p.go(href), f"'{text}' goes to a list of gangs", href)
     p.go("explore.php")
-    check("class='doors'" in p.page and "<details class='all-places'" in p.page, "the city shows somebody new four doors first, and folds its list of a hundred")
+    check("class='doors'" in p.page and p.page.index("class='doors'") < p.page.index("<div class='all-places'>") and "class='city at-" not in p.page, "the city shows somebody new four doors first, and then every address")
 
 
 def way_back(srv):

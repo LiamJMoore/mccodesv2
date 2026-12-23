@@ -129,11 +129,20 @@ def trading(s):
     clean()
     out = at_once(SRV, page, 6, do="buy", stock=sid, shares="300")
     n = int(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}"))
-    check(n == 900 and sum("Bought" in x for x in out) == 3, "six orders at once never go past the thousand a level 20 may hold", (n, out))
+    check(n == 1800 and sum("Bought" in x for x in out) == 6 and 1000000 - money() == 6 * (300 * price + -(-300 * price * 15 // 1000)), "six orders at once are all filled and all paid for: there is no most a player may hold", (n, out, money()))
     check(one(f"SELECT price FROM v3_stocks WHERE id = {sid}") == str(price), "and no trade moves a price")
     s.get(page, dict(do="buy", stock=sid, shares="10", verf="wrong"))
     code, _, body = s.get(page, dict(do="collect", verf=""))
-    check(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "900" and code == 200, "nothing is done without the form's own token")
+    check(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "1800" and code == 200, "nothing is done without the form's own token")
+    # a pocket holds 2,147,483,647 and no more, and what went over would be lost
+    clean()
+    sql("UPDATE users SET money = 2147000000 WHERE userid = 2")
+    hold("BRIX", 9000000, 9000000, due=9000000)
+    text, _ = act(s, page, do="sell", stock=sid, shares="9000000")
+    s.get(page, dict(do="collect", verf=re.search(r"name='verf' value='([^']+)'", s.get(page)[2]).group(1)))
+    check("more than your pocket holds" in text and money() == 2147000000 and sql(f"SELECT shares, due FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")[0] == ["9000000", "9000000"], "what the pocket has no room for stays where it is", (text, money()))
+    clean()
+    hold("BRIX", 1800, 1)
 
 
 def dividends(s):

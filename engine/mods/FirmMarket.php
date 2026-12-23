@@ -106,6 +106,7 @@ function firm_days_make(int $to): void
     }
     $db->transaction(function () use ($db, $to) {
         $today = min($to, firm_today());
+        $db->exec("UPDATE `v4_firm_days` SET `prices` = '' WHERE `prices` <> '' AND `prices` NOT LIKE '%}'");      // a list that was cut short (see the top of boot.php) is thrown again
         $last = $db->row("SELECT `day`, `prices` FROM `v4_firm_days` WHERE `prices` <> '' ORDER BY `day` DESC LIMIT 1");
         $from = $last === null ? $today - 30 : max((int)$last['day'] + 1, $today - 40);     // a new game gets a month of history, so the charts have something to say
         $price = $last === null ? [] : (json_decode($last['prices'], true) ?: []);

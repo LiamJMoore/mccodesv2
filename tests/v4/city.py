@@ -70,7 +70,12 @@ def explore(s, other):
     sql("UPDATE users SET signedup = signedup - 40 * 86400 WHERE userid = 2")      # the first days have a shorter page: tests/v4/first.py
     _, _, body = s.get("/explore.php")
     part = main_part(body)
-    city, rest = part.split("<div class='all-places'>")
+    check("class='city at-" not in part and "href='explore.php?see=map'" in part and queries(body) <= 24, "the city is a list of every address, and the map is one press away", queries(body))
+    rest = part.split("<div class='all-places'>")[1]
+    check(re.search(r"href='gym.php'>.*?<em class='hot'>12 energy</em>", rest), "what is waiting shows in the list")
+    _, _, body = s.get("/explore.php?see=map")
+    city = main_part(body)
+    check("class='all-places'" not in city, "the map comes without the list")
     on_map = links(city.split("<div class='city at-")[1])
     in_list = {page(x) for x in links(rest)}
     lost = [p for p in EXPLORE_V3 if p + ".php" not in in_list]
@@ -86,14 +91,14 @@ def explore(s, other):
           "the reward, the energy and the brave show on the map")
     check("<b>4</b> players are in" in part and "Nobody holds it" in part, "it says how many are in the city, and that nobody holds it")
     check(queries(body) <= 25, "the map is drawn in 25 queries or fewer", queries(body))
-    strip = lambda b: re.sub(r"tresde=\d+", "", main_part(b).split("<div class='city at-")[1].split("<div class='all-places'>")[0])
-    check(strip(s.get("/explore.php")[2]) == strip(body), "the same city is drawn the same way every time")
+    strip = lambda b: re.sub(r"tresde=\d+", "", main_part(b).split("<div class='city at-")[1].split("</main>")[0])
+    check(strip(s.get("/explore.php?see=map")[2]) == strip(body), "the same city is drawn the same way every time")
     # another city, held by a gang, with nothing left to do
     sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangAMENT) VALUES (1, 'Reds &amp; Co', '', 100, 2, 2, 5, ''), (2, 'Blues', '', 100, 3, 3, 5, '')")
     sql("INSERT INTO v3_turf (city, gang, week, points) VALUES (2, 1, DATE_FORMAT(NOW(), '%x-W%v'), 12), (1, 2, DATE_FORMAT(NOW(), '%x-W%v'), 9)")
     sql("UPDATE users SET location = 2, energy = 0, brave = 0 WHERE userid = 2")
     s.form("/daily.php", {})
-    _, _, there = s.get("/explore.php")
+    _, _, there = s.get("/explore.php?see=map")
     check("Held by <a href='gangs.php?action=view&amp;ID=1'>Reds &amp; Co</a>" in there and "<b>1</b> player is in" in there, "a city says which gang holds it")
     check(strip(there) != strip(body) and [m for m in ("claim</em>", "energy</em>", "brave</em>") if m in main_part(there)] == [], "a different city is a different map, and what is done is no longer marked")
     sql("UPDATE users SET gang = 1 WHERE userid = 2")
