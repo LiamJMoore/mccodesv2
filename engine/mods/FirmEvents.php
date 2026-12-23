@@ -101,7 +101,17 @@ function firm_event_turn(array &$f, int $day, array &$notes): void
     }
 }
 
-/** Carry out effects on a company. Returns what happened in words; money moved is added up in $f['moved']. */
+/** The most a choice can take out of the till, at the worst the dice can do. Below nought: it brings money in. */
+function firm_event_most(array $effects, int $gross): int
+{
+    $most = 0;
+    foreach ($effects as $x) {
+        $most += match ($x[0]) { 'till' => -(int)round($gross * $x[1] / 100), 'odds' => max(firm_event_most($x[2], $gross), firm_event_most($x[3], $gross)), default => 0 };
+    }
+    return $most;
+}
+
+/** Carry out effects on a company. What the till cannot pay is let off, which is for the night; somebody who chooses is asked firm_event_most() first. Returns what happened in words; money moved is added up in $f['moved']. */
 function firm_event_apply(array &$f, array $effects): string
 {
     $gross = firm_gross($f);

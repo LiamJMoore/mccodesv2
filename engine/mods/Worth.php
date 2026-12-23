@@ -30,7 +30,7 @@ const MCC_WORTH_PARTS = [
     'cash' => ['On you', 'bank.php', 'cash'], 'bank' => ['City Bank', 'bank.php', 'banks'], 'cyber' => ['Cyber Bank', 'cyberbank.php', 'banks'], 'joint' => ['Your half of the joint account', 'marriage.php', 'banks'],
     'invest' => ['Investment Bank', 'invest.php', 'work'], 'shares' => ['Shares, and dividends due', 'stocks.php', 'work'], 'coins' => ['Coins on the exchange', 'crypto.php', 'work'],
     'home' => ['Houses, at the agent\'s price', 'deeds.php', 'property'], 'safe' => ['Vault at home', 'house.php', 'property'], 'loft' => ['What the loft would fetch', 'loft.php', 'property'], 'rent' => ['Rent paid ahead', 'deeds.php', 'property'], 'isle' => ['Island vault', 'island.php', 'property'],
-    'firms' => ['Companies, if closed today', 'business.php', 'firms'], 'offers' => ['Offers for a company', 'firms.php', 'firms'], 'club' => ['The club\'s till', 'club.php', 'firms'],
+    'firms' => ['Companies, if closed today', 'business.php', 'firms'], 'offers' => ['Offers for a company', 'firms.php', 'firms'], 'stakes' => ['Put down on tenders', 'tenders.php', 'firms'], 'club' => ['The club\'s till', 'club.php', 'firms'],
     'cars' => ['Cars, at the fence\'s price', 'motors.php', 'cars'], 'ride' => ['What you travel in', 'vehicles.php', 'cars'],
     'cargo' => ['Trade goods, at cost', 'trade.php', 'goods'], 'store' => ['Island warehouse, at cost', 'island.php', 'goods'], 'bids' => ['Bids you lead with', 'auction.php', 'goods'],
     'loan' => ['The loan shark', 'loanshark.php', 'owed'], 'debt' => ['Your gang\'s loan', 'yourgang.php', 'owed'], 'mortgage' => ['Mortgages', 'deeds.php', 'owed'],
@@ -47,7 +47,7 @@ const MCC_WORTH_PLACES = [
     'property' => ['Property', ['estate.php', 'house.php', 'deeds.php', 'breakin.php', 'loft.php'], ['home', 'safe', 'loft', 'rent', 'mortgage']],
     'island' => ['Your island', ['island.php'], ['isle', 'store']],
     'trade' => ['The trading post', ['trade.php'], ['cargo']],
-    'firms' => ['Companies', ['business.php', 'firms.php'], ['firms', 'offers']],
+    'firms' => ['Companies', ['business.php', 'firms.php', 'tenders.php'], ['firms', 'offers', 'stakes']],
     'club' => ['The club', ['club.php'], ['club']],
     'cars' => ['Cars and races', ['motors.php', 'vehicles.php'], ['cars', 'ride']],
     'joint' => ['Marriage', ['marriage.php'], ['joint']],
@@ -97,12 +97,13 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'ride', 0, `vehicle` FROM `v3_vehicles` WHERE `userid` = ?
         UNION ALL SELECT 'firms', CAST(`f`.`till` AS SIGNED) - (SELECT COALESCE(SUM(CAST(`amount` AS SIGNED)), 0) FROM `v4_firm_owed` WHERE `firm` = `f`.`id`), CONCAT(`f`.`kind`, '|', `f`.`size`, '|', `f`.`wa`, '|', `f`.`wb`, '|', `f`.`st`) FROM `v4_firms` AS `f` WHERE `f`.`owner` = ? AND `f`.`state` <> 'closed'
         UNION ALL SELECT 'offers', SUM(CAST(`amount` AS SIGNED)), '' FROM `v4_firm_offers` WHERE `buyer` = ? AND `state` = 'open'
+        UNION ALL SELECT 'stakes', SUM(`s`.`paid`), '' FROM `v4_tender_sides` AS `s` INNER JOIN `v4_tenders` AS `t` ON `t`.`id` = `s`.`tender` WHERE `s`.`userid` = ? AND (`t`.`state` = 'open' OR (`t`.`state` = 'work' AND `t`.`bid` = `s`.`bid`))
         UNION ALL SELECT 'club', CAST(`till` AS SIGNED), `name` FROM `v4_clubs` WHERE `userid` = ?
         UNION ALL SELECT 'bids', SUM(`bid`), '' FROM `v3_auctions` WHERE `status` = 'open' AND `bidder` = ?
         UNION ALL SELECT 'joint', `j`.`balance`, '' FROM `v3_spouses` AS `m` INNER JOIN `v3_joint` AS `j` ON `j`.`a` = LEAST(`m`.`userid`, `m`.`spouse`) AND `j`.`b` = GREATEST(`m`.`userid`, `m`.`spouse`) WHERE `m`.`userid` = ?
         UNION ALL SELECT 'loan', `principal`, CONCAT(`repaid`, '|', `taken`) FROM `v3_loans` WHERE `userid` = ?
         UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'",
-        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 13, $id)]);
+        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 14, $id)]);
     foreach ($rows as $r) {
         $n = (int)$r['n'];
         $t = explode('|', (string)$r['t'], 5);

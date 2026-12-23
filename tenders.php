@@ -72,12 +72,12 @@ if ($see > 0) {
                 }
                 echo '</ul>';
             }
-            echo (int)$me['said'] !== 1 ? "<div class='acts'>" . $form('<button>Yes, put down ' . money_formatter((int)$my_bid['stake']) . '</button>', ['do' => 'yes', 'f' => $me['firm']]) . $form("<button class='ghost'>No</button>", ['do' => 'no', 'f' => $me['firm']]) . '</div>'
+            echo (int)$me['said'] !== 1 ? "<div class='acts'>" . $form('<button>Yes, put down ' . money_formatter((int)$my_bid['stake']) . '</button>', ['do' => 'yes', 'f' => $me['firm']]) . $form("<button class='ghost'>No</button>", ['do' => 'no', 'f' => $me['firm']]) . '</div>' . ($f !== null ? "<p class='quiet'>An offer of your own is a no to this one.</p>" : '')
                 : ($leads ? $form("<button class='ghost'>Take it back</button>", ['do' => 'pull', 'b' => $my_bid['id']]) : '');
             echo '</section>';
         }
         if ($f !== null) {
-            echo tender_desk_html($t, tender_marks($f['id'], $t['client']), $f, $form) . ($me === null ? tender_form_html($t, $f, $form) : '');
+            echo tender_desk_html($t, tender_marks($f['id'], $t['client']), $f, $form) . ($me === null || (int)$me['said'] !== 1 ? tender_form_html($t, $f, $form) : '');
         } elseif ($me === null) {
             echo "<p class='note'>" . ui_icon('briefcase') . '<span>' . ($mine ? 'This is not your trade to lead. Somebody who is in it can ask you to stand beside them.' : "Only companies are asked. <a href='business.php'>Open one</a>, or <a href='firms.php'>work for one</a>.") . '</span></p>';
         }

@@ -130,6 +130,7 @@ function firm_matter_html(array $c): string
     if ($v === null || $f['state'] !== 'open') {
         return '';
     }
+    $v['picks'] = $c['owner'] ? $v['picks'] : array_filter($v['picks'], fn (array $p): bool => !isset($p['boss']));
     $t = $f['st']['thread'];
     $done = !empty($t['done']);
     $o = "<section class='ask matter' id='matter'><h4>" . e($v['title']) . '</h4><p>' . e($v['text']) . '</p>';

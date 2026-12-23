@@ -181,6 +181,15 @@ def line(srv, six, a, b, c):
 
     check("Kestrel II" in look(b, f"/firms.php?f={fid}"), "and is still seen at the door")
 
+    # a name with accents, in the bytes a browser sends from these pages
+    fancy = "Cr\xe8me br\xfbl\xe9e d'\xe9t\xe9 fran\xe7ais"
+    state(fid, lambda st: st.update(shop={"s": [0, 0, 0, "plain"], "stage": 5, "due": 0, "q": 50, "soul": 20, "flaw": 5, "lie": 0, "took": 0, "cost": 0, "snag": None, "did": []}))
+    act(a, page, do="l-open", f=fid, name=fancy.encode("latin-1"), place="door", guest="crowd")
+    for i in (0, 1, 2):
+        act(a, page, do="l-night", f=fid, s=i, i=0)
+    seen = "Cr&egrave;me br&ucirc;l&eacute;e d&#039;&eacute;t&eacute; fran&ccedil;ais"
+    check(one("SELECT HEX(name) FROM v4_firm_lines ORDER BY id DESC LIMIT 1") == fancy.encode("latin-1").hex().upper() and seen in look(b, f"/firms.php?f={fid}") and state(fid)["line"]["n"] == fancy, "a name with accents is the same after the launch, in the book and at the door", (one("SELECT HEX(name) FROM v4_firm_lines ORDER BY id DESC LIMIT 1"), state(fid)["line"]["n"]))
+
 
 def tender(client="old", grp=2, worth=100000, closes=86400):
     """a notice of a known sort, with one house offer in the box that nearly anything beats"""
@@ -359,6 +368,107 @@ def act_ok(s, page, p):
     return any(field(f, "do") == "site" and field(f, "p") == str(p) and " disabled" not in f for f in re.findall(r"<form.*?</form>", body, re.S))
 
 
+def hand_over(seller, buyer, fid, price=300000):
+    """sold, as two players would: an asking price, money on the table, a signature"""
+    act(seller, f"/business.php?f={fid}&t=office", do="forsale", f=fid, n=price)
+    act(buyer, f"/firms.php?f={fid}", do="offer", n=fid, x=price)
+    oid = num(f"SELECT MAX(id) FROM v4_firm_offers WHERE firm = {fid} AND state = 'open'")
+    return act(seller, f"/business.php?f={fid}&t=office", do="offer_take", f=fid, n=oid, x=price)
+
+
+def sold(srv, six, a, b, c):
+    fresh()
+    for t in ("v4_firm_offers", "v4_firm_owed", "v4_firm_people"):
+        sql(f"DELETE FROM {t}")
+    sql("UPDATE users SET money = 1000000 WHERE userid IN (2, 3, 4)")
+    fid = make(2, "garage", 500000, "Hill Motors")
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_tenders_due'")
+    look(a, "/tenders.php")
+    sql(f"UPDATE settings SET conf_value = {NOW} + 21000 WHERE conf_name = 'engine_tenders_due'")      # the sweep is hours away, as it is on most pages
+    won, lying = tender(), tender()
+    for t in (won, lying):
+        act(a, f"/tenders.php?t={t}", do="bid", f=fid, price=100000, pace="usual", promise="sound")
+    favour(won, fid)
+    sql(f"UPDATE v4_tenders SET closes = {NOW} - 1 WHERE id = {won}")
+    for _ in range(2):
+        look(a, f"/tenders.php?t={won}")
+    out = hand_over(a, b, fid)
+    check(num(f"SELECT owner FROM v4_firms WHERE id = {fid}") == 3 and num(f"SELECT COUNT(*) FROM v4_tender_sides WHERE firm = {fid} AND userid = 3") == 2, "a company that is sold takes its tenders with it at the signature", out)
+    st = json.loads(one(f"SELECT st FROM v4_tenders WHERE id = {won}"))
+    make(2, "garage", 500000, "The Next One")
+    out = act(a, f"/tenders.php?t={lying}", do="pull", b=num(f"SELECT bid FROM v4_tender_sides WHERE tender = {lying}"))
+    tok = field(look(a, f"/tenders.php?t={lying}"), "verf")
+    a.get(f"/tenders.php?t={won}", {"do": "site", "i": st["i"], "p": 0, "verf": tok})
+    now = json.loads(one(f"SELECT st FROM v4_tenders WHERE id = {won}"))
+    check(st["ask"] is not None and now["i"] == st["i"] and num(f"SELECT COUNT(*) FROM v4_tender_sides WHERE tender = {lying}") == 1, "whoever sold it has no say on the site any more, and cannot take the offer back", out)
+    pick = next(p for p in (0, 1, 2) if act_ok(b, f"/tenders.php?t={won}", p))
+    act(b, f"/tenders.php?t={won}", do="site", i=st["i"], p=pick)
+    check(json.loads(one(f"SELECT st FROM v4_tenders WHERE id = {won}"))["i"] == st["i"] + 1, "whoever bought it has")
+    act(b, f"/business.php?f={fid}&t=office", do="close", f=fid, sure=1)
+    was = num("SELECT money FROM users WHERE userid = 2"), num("SELECT money FROM users WHERE userid = 3")
+    sql(f"UPDATE v4_tenders SET closes = {NOW} - 1 WHERE id = {lying}")
+    look(c, f"/tenders.php?t={lying}")
+    check((num("SELECT money FROM users WHERE userid = 2"), num("SELECT money FROM users WHERE userid = 3")) == (was[0], was[1] + 60000), "and the stake is the buyer's, also when they have closed it since")
+
+
+def owing(srv, six, a, b, c):
+    fresh()
+    for t in ("v4_firm_offers", "v4_firm_owed", "v4_worth_days"):
+        sql(f"DELETE FROM {t}")
+    fid, other = make(2, "garage", 500000, "Hill Motors"), make(4, "garage", 500000, "Vale Motors")
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_tenders_due'")
+    look(a, "/tenders.php")
+    t = tender()
+    page = f"/tenders.php?t={t}"
+    good = dict(do="bid", f=fid, price=100000, pace="usual", promise="sound")
+    sql(f"INSERT INTO v4_firm_owed (firm, userid, amount) VALUES ({fid}, 3, 200000)")
+    out = act(a, page, **good)
+    check("owe wages" in out and till(fid) == 500000, "nobody puts money into a tender while wages are owed", out)
+    act(c, page, **{**good, "f": other, "m1": 0})
+    sql("DELETE FROM v4_firm_owed")
+    t2 = tender()
+    act(c, f"/tenders.php?t={t2}", **{**good, "f": other, "m1": make(3, "laundry", 500000, "White Sheets")})
+    laundry = num("SELECT id FROM v4_firms WHERE owner = 3")
+    sql(f"INSERT INTO v4_firm_owed (firm, userid, amount) VALUES ({laundry}, 2, 100)")
+    out = act(b, f"/tenders.php?t={t2}", do="yes", f=laundry)
+    check("owe wages" in out and till(laundry) == 500000, "nor stands beside somebody else's", out)
+    act(a, page, **good)
+    check(till(fid) == 439000, "with nobody owed, the stake goes down")
+    body = look(a, "/books.php")
+    check("Put down on tenders" in body and "$60,000" in body, "a stake in the box is still its owner's in the books")
+    sql(f"INSERT INTO v4_firm_owed (firm, userid, amount) VALUES ({fid}, 3, 900000)")       # more than the place will fetch
+    act(a, f"/business.php?f={fid}&t=office", do="close", f=fid, sure=1)
+    owed = num(f"SELECT amount FROM v4_firm_owed WHERE firm = {fid}")
+    m = num("SELECT money FROM users WHERE userid = 2"), num("SELECT money FROM users WHERE userid = 3")
+    sql(f"UPDATE v4_tenders SET closes = {NOW} - 1 WHERE id = {t}")
+    look(c, page)
+    now = num("SELECT money FROM users WHERE userid = 2"), num("SELECT money FROM users WHERE userid = 3")
+    check(owed > 60000 and now == (m[0], m[1] + 60000) and num(f"SELECT amount FROM v4_firm_owed WHERE firm = {fid}") == owed - 60000, "a stake that comes back to a closed company pays the people it owes before its owner", (owed, m, now))
+
+
+def named(srv, six, a, b, c):
+    """being asked to stand beside somebody binds nobody"""
+    fresh()
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_tenders_due'")
+    look(a, "/tenders.php")
+    fid, other = make(2, "garage", 900000, "Hill Motors"), make(3, "laundry", 900000, "White Sheets")
+    ts = [tender(), tender(), tender(), tender()]
+    good = dict(do="bid", price=100000, pace="usual", promise="sound")
+    for t in ts[:2]:
+        act(a, f"/tenders.php?t={t}", **good, f=fid, m1=other)
+    check(num(f"SELECT COUNT(*) FROM v4_tender_sides WHERE firm = {other} AND said = 0") == 2, "a rival is named on two notices, and has said nothing")
+    act(b, f"/tenders.php?t={ts[2]}", **good, f=other)
+    check(num(f"SELECT COUNT(*) FROM v4_tender_sides WHERE firm = {other} AND tender = {ts[2]} AND paid = 60000") == 1, "it can still bid on a third")
+    body = look(b, f"/tenders.php?t={ts[0]}")
+    was = till(fid)
+    out = act(b, f"/tenders.php?t={ts[0]}", **{**good, "f": other, "price": 1})
+    check("Seal it" in body and num(f"SELECT COUNT(*) FROM v4_tender_sides WHERE tender = {ts[0]}") == 2, "an offer of its own that is refused leaves the question where it was", out)
+    out = act(b, f"/tenders.php?t={ts[0]}", **good, f=other)
+    check(sql(f"SELECT firm, said, paid FROM v4_tender_sides WHERE tender = {ts[0]}") == [[str(other), "1", "60000"]] and till(fid) == was + 30000 and till(other) == 900000 - 122000, "and on one where it was named: that is a no, and the other stake goes home", out)
+    out = act(b, f"/tenders.php?t={ts[1]}", do="yes", f=other)
+    check("hands full" in out and till(other) == 900000 - 122000, "but two at a time is still all, whichever way they were taken on", out)
+
+
 def pages(srv, six, a, b, c):
     fresh()
     for p in ("/tenders.php?t=0", "/tenders.php?t=-1", "/tenders.php?t=abc", "/tenders.php?t[]=1", "/tenders.php?t=99999999", "/works.php", "/business.php?t=line"):
@@ -385,7 +495,7 @@ def main():
         for s in six[1:]:
             s.login("player1", "playerpass1")
         only = sys.argv[1:]
-        for part in (line, offers, site, pages):
+        for part in (line, offers, site, sold, owing, named, pages):
             if only and part.__name__ not in only:
                 continue
             try:
