@@ -96,7 +96,7 @@ if ((int)$r['fedjail'] > 0) {
     echo "<div class='profile-status jail'><b>In federal jail</b> for " . number_format((int)$r['fed_days']) . ' more ' . ((int)$r['fed_days'] === 1 ? 'day' : 'days') . '<br /><small>' . text_show(text_from_html($r['fed_reason'])) . '</small></div>';
 }
 echo $resident ? resident_panel($r, $ir) : '';
-echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . ((int)$r['has_sets'] === 1 ? museum_plaques($id) : '') . family_profile($id));
+echo profile_card($r, $ranks) . ($me ? showcase_next($r, $ranks) : '') . showcase_wall($case, $me) . ($me ? showcase_form($id, $case, $ranks) : '') . ($resident ? '' : secret_worn($id) . gear_known($id) . ((int)$r['has_sets'] === 1 ? museum_plaques($id) : '') . family_profile($id));
 echo $resident ? '' : season_profile($r);                // the months and the weeks they saw through to the end (engine/mods/Season.php)
 $kept = $resident || (int)$r['has_kept'] === 0 ? '' : keepsakes_html($id);           // from the year's events (engine/mods/Year.php)
 echo $kept !== '' ? "<section class='pf-kept'><h4>Kept from the year</h4>{$kept}</section>" : '';

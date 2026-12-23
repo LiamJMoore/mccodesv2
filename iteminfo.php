@@ -9,7 +9,32 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+$said = '';
+if (in_int('mine', 0, $_GET) === 1)
+{
+    gear_shelf($userid);
+    $h->endpage();
+    exit;
+}
+if (in_int('piece', 0, $_GET) > 0)                     // one of a kind (engine/mods/Gear.php)
+{
+    gear_page($userid, in_int('piece', 0, $_GET), is_staff() && check_access('manage_users'));
+    $h->endpage();
+    exit;
+}
 $id = in_int('ID', 0, $_GET);
+if (in_str('do', 8, '', $_POST) === 'keep')
+{
+    $got = null;
+    $why = verify_csrf_code('gear', in_str('verf', 64, '', $_POST)) ? arms_paper($userid, $id, 'bag', $got, true) : null;
+    if ($got !== null && $why === null)
+    {
+        gear_page($userid, $got, false, play_outcome('win', 'This one is yours', 'It has left the pile. It looks exactly the same, and it is not.'));
+        $h->endpage();
+        exit;
+    }
+    $said = $why === null ? play_expired() : play_outcome('info', 'Nothing done', e($why));
+}
 $i = $id > 0 ? $db->row('SELECT i.*, t.`itmtypename`, h.`id` AS `held_id`, h.`n` AS `held_n` FROM `items` AS i LEFT JOIN `itemtypes` AS t ON i.`itmtype` = t.`itmtypeid`
     LEFT JOIN (SELECT MIN(`inv_id`) AS `id`, SUM(`inv_qty`) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_itemid` = ? AND `inv_qty` > 0) AS h ON 1 = 1 WHERE i.`itmid` = ?', [$userid, $id, $id]) : null;
 if ($i === null)
@@ -31,10 +56,11 @@ foreach ($sold as $s)
 
 $does = $i['weapon'] > 0 ? '<b>' . number_format((float) $i['weapon']) . '</b> power' : ($i['armor'] > 0 ? '<b>' . number_format((float) $i['armor']) . '</b> defence' : '');
 $uses = item_does(['weapon' => 0, 'armor' => 0] + $i);
-echo "<section class='thing'><div class='stand'>" . item_icon($i, 200) . "</div><div class='thing-is'><h3>{$name}</h3><p class='kind'>" . e($i['itmtypename'] ?? 'Other') . "</p>
+echo "{$said}<section class='thing'><div class='stand'>" . item_icon($i, 200) . "</div><div class='thing-is'><h3>{$name}</h3><p class='kind'>" . e($i['itmtypename'] ?? 'Other') . "</p>
 <p class='lede'>" . e($i['itmdesc']) . '</p>' . secret_here('item', (string) $i['itmname']) . "<p class='does'>" . ($does !== '' ? "<span>{$does}</span>" : '') . ($uses !== '' ? "<span><b>{$uses}</b> when you use one</span>" : '') . ($does . $uses === '' ? 'It does nothing by itself.' : '') . '</p>
 <p class="have">' . ((int) $held['n'] > 0 ? "<a class='btn' href='inventory.php?ID={$held['id']}#sheet'>" . ($held['n'] > 1 ? 'Your ' . number_format((float) $held['n']) . ' of them' : 'Yours') . '</a>' : '<span>You have none in your bag.</span>') . ($worn ? ' <span>You are wearing one.</span>' : '') . '</p></div></section>';
 
+echo $held['n'] > 0 ? gear_door($i, $userid) : '';
 if (($i['weapon'] > 0 || $i['armor'] > 0) && !$worn)
 {
     $me = kit_me($userid);

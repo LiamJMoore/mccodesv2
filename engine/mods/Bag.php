@@ -351,12 +351,12 @@ function bag_page(string $said = '', int $open = 0, ?callable $act = null): void
     if (ui_here() !== 'inventory.php') {
         echo "<link href='" . ui_file('css/page/inventory.css') . "' rel='stylesheet' />";
     }
-    echo "<h3>Inventory</h3>{$said}" . kit_stage($userid, $me, $slot, $token);
+    echo "<h3>Inventory</h3>{$said}" . kit_stage($userid, $me, $slot, $token) . kit_hangers($userid, $token);
     if ($slot !== '') {
         echo kit_choice($me, $slot, $stacks, in_int('all', 0, $_GET) === 1, $token);
     }
     echo "<p class='pieces'>" . ($me['loose'] ? 'Also in your bag, with their papers: ' . implode(', ', array_map(fn (array $p): string => "<a href='arms.php?piece={$p['id']}'>" . arms_title($p) . '</a>', $me['loose'])) . '. ' : '')
-        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs. <a href='stance.php'>Your orders</a> say how you fight when you are not there.</p>";
+        . "<a href='arms.php'>Grist&rsquo;s</a> writes papers for weapons and armour, fits parts and does repairs. <a href='iteminfo.php?mine=1'>Things of yours</a> are the ones you kept, named or had engraved. <a href='stance.php'>Your orders</a> say how you fight when you are not there.</p>";
     foreach ($stacks as $i) {
         if ((int)$i['inv_id'] === $open) {
             echo bag_sheet($i, $token, $me);

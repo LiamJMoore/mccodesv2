@@ -137,7 +137,7 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
     $o = '';
     $lc = $skirt ? px_mix($skin, '#1A1418', .38) : $legs['col'][0];                    // stockings, or cloth
     $rc = px_mix($lc, MCC_INK, .5);
-    [$w1, $w2, $w3] = $skirt ? [13, 9, 6] : ['wide' => [19, 19, 21], 'breeches' => [21, 13, 9], 'cuffed' => [17, 13, 11]][$legs['style']] ?? [17, 13, 10];
+    [$w1, $w2, $w3] = $skirt ? [13, 9, 6] : ['joggers' => [18, 14, 9], 'skinny' => [14, 9, 7], 'cargo' => [19, 16, 12], 'jeans' => [17, 13, 12], 'wide' => [19, 19, 21], 'breeches' => [21, 13, 9], 'cuffed' => [17, 13, 11]][$legs['style']] ?? [17, 13, 10];
     if ($p['build'] === 'heavy' || $p['build'] === 'broad') {
         $w1 += 4;
         $w2 += 2;
@@ -154,6 +154,9 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
             'spats' => px_path($toe, $k) . px_path('M' . ($fx - $s * 11) . ' ' . ($fy + 2) . 'L' . ($fx - $s * 10) . ' ' . ($fy - 18) . 'H' . ($fx + $s * 9) . 'L' . ($fx + $s * 15) . ' ' . ($fy - 1) . 'z', $k2),
             'boots' => px_path($toe, $k) . px_path('M' . ($fx - $s * 11) . ' ' . ($fy + 8) . 'V' . ($fy - 40) . 'H' . ($fx + $s * 10) . 'V' . ($fy - 4) . 'z', $k) . px_line('M' . ($fx - $s * 11) . ' ' . ($fy + 10) . 'H' . ($fx + $s * 26), '#0B090B', 5),
             'tall' => px_path($toe, $k) . px_path('M' . ($fx - $s * 10) . ' ' . ($fy + 8) . 'L' . ($fx - $s * 13) . ' ' . ($fy - 96) . 'H' . ($fx + $s * 13) . 'L' . ($fx + $s * 9) . ' ' . ($fy - 4) . 'z', $k),
+            'trainers' => px_path('M' . ($fx - $s * 12) . ' ' . ($fy + 6) . 'L' . ($fx - $s * 13) . ' ' . ($fy - 14) . 'L' . ($fx + $s * 9) . ' ' . ($fy - 14) . 'Q' . ($fx + $s * 14) . ' ' . ($fy - 4) . ' ' . ($fx + $s * 26) . ' ' . ($fy - 1) . 'Q' . ($fx + $s * 31) . ' ' . ($fy + 2) . ' ' . ($fx + $s * 30) . ' ' . ($fy + 7) . 'z', $k)
+                . px_line('M' . ($fx - $s * 13) . ' ' . ($fy + 8) . 'H' . ($fx + $s * 29), $side < 0 ? '#F1EDE2' : '#8E8A80', 6) . px_line('M' . ($fx - $s * 4) . ' ' . ($fy + 2) . 'L' . ($fx + $s * 9) . ' ' . ($fy - 9), $k2, 4) . px_line('M' . ($fx + $s * 9) . ' ' . ($fy - 11) . 'l' . ($s * 5) . ' 6', px_mix($k, '#FFFFFF', .5), 2),
+            'sliders' => px_path('M' . ($fx - $s * 9) . ' ' . ($fy + 5) . 'L' . ($fx - $s * 9) . ' ' . ($fy - 18) . 'H' . ($fx + $s * 8) . 'Q' . ($fx + $s * 12) . ' ' . ($fy - 5) . ' ' . ($fx + $s * 23) . ' ' . ($fy - 1) . 'L' . ($fx + $s * 25) . ' ' . ($fy + 5) . 'z', $k2) . px_path('M' . ($fx + $s * 4) . ' ' . ($fy + 6) . 'L' . ($fx + $s * 9) . ' ' . ($fy - 8) . 'L' . ($fx + $s * 20) . ' ' . ($fy - 2) . 'L' . ($fx + $s * 21) . ' ' . ($fy + 6) . 'z', $k) . px_line('M' . ($fx - $s * 11) . ' ' . ($fy + 8) . 'H' . ($fx + $s * 28), px_mix($k, MCC_INK, .3), 6),
             default => px_path($toe, $k) . px_line('M' . ($fx + $s * 2) . ' ' . ($fy - 5) . 'L' . ($fx + $s * 9) . ' ' . ($fy - 1), px_mix($k, '#FFFFFF', .3), 2),
         };
     };
@@ -162,12 +165,20 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
         $o = $foot($f, $side < 0 ? -1 : 1) . fig_limb([[$x + $side * ($hi - $w1 + 2), $hy, $w1], [$x + $k[0], $k[1], $w2], [$x + $f[0], $f[1] - ($skirt ? 4 : 8), $w3]], $col);
         if (($legs['style'] ?? '') === 'cuffed') {
             $o .= fig_limb([[$x + $f[0] - 3, $f[1] - 14, 10], [$x + $f[0] + 3, $f[1] - 14, 10]], px_mix($col, '#FFFFFF', .3));
+        } elseif (($legs['style'] ?? '') === 'joggers') {                     // gathered at the ankle, and a line down the side
+            $o .= fig_limb([[$x + $f[0] - 2, $f[1] - 14, 9], [$x + $f[0] + 2, $f[1] - 14, 9]], px_mix($col, MCC_INK, .35)) . px_line('M' . ($x + $k[0] - 9) . ' ' . ($k[1] + 6) . 'q8 6 16 2M' . ($x + $f[0] - 8) . ' ' . ($f[1] - 32) . 'q8 7 16 1', px_mix($col, MCC_INK, .4), 2.5);
+        } elseif (($legs['style'] ?? '') === 'cargo') {
+            [$cx, $cy] = [$x + $k[0] + $side * 3, $k[1] - 42];
+            $o .= px_path('M' . ($cx - 13) . " {$cy}h26l-2 32h-22z", px_mix($col, '#FFE9C4', $side < 0 ? .13 : .05)) . px_line('M' . ($cx - 13) . ' ' . ($cy + 9) . 'h26', px_mix($col, MCC_INK, .5), 2.5);
         } elseif (!$skirt && $side < 0) {
             $o .= px_line('M' . ($x - $hi * .5) . ' ' . ($hy + 20) . 'L' . ($x + $k[0]) . ' ' . $k[1] . 'L' . ($x + $f[0]) . ' ' . ($f[1] - 14), px_mix($col, MCC_INK, .4), 2.5);
         }
         return $o;
     };
     $o .= $leg($rk, $rf, 1) . $leg($lk, $lf, -1);
+    if (($legs['style'] ?? '') === 'jeans') {                                             // turned up, and paler at the knees
+        $o .= fig_limb([[$x + $lf[0] - 4, $lf[1] - 11, 7], [$x + $lf[0] + 4, $lf[1] - 11, 7]], px_mix($lc, '#FFFFFF', .42)) . fig_limb([[$x + $rf[0] - 4, $rf[1] - 11, 7], [$x + $rf[0] + 4, $rf[1] - 11, 7]], px_mix($rc, '#FFFFFF', .25)) . "<ellipse cx='" . ($x + $lk[0]) . "' cy='" . ($lk[1] - 6) . "' rx='7' ry='17' fill='" . px_mix($lc, '#FFFFFF', .1) . "'/>";
+    }
     if (!$skirt) {                                                                       // the seat of the trousers, for the short jackets
         $o .= px_path('M' . ($x - $wa) . ' ' . ($hy - 62) . "H{$x}V" . ($hy + 26) . 'Q' . ($x - $hi) . ' ' . ($hy + 22) . ' ' . ($x - $hi - 2) . ' ' . $hy . 'z', $lc) . px_path('M' . ($x + $wa) . ' ' . ($hy - 62) . "H{$x}V" . ($hy + 26) . 'Q' . ($x + $hi) . ' ' . ($hy + 22) . ' ' . ($x + $hi + 2) . ' ' . $hy . 'z', $rc);
     }
@@ -203,7 +214,8 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
 
     // ---- the body
     [$hem, $flare, $puff] = ['trench' => [482, 20, 4], 'over' => [488, 16, 6], 'fur' => [452, 16, 12], 'band' => [506, 12, 1], 'robe' => [536, 14, 3], 'cape' => [500, 46, 4], 'uniform' => [306, 1, 5], 'suit' => [350, 6, 4], 'check' => [350, 6, 4], 'dinner' => [348, 5, 4], 'fitted' => [340, 12, 6], 'pea' => [342, 6, 6], 'double' => [360, 7, 8],
-        'leather' => [308, 1, 3], 'roll' => [322, 1, 0], 'cardigan' => [330, 2, 0], 'vest' => [306, 0, 0], 'braces' => [292, 0, 0], 'work' => [336, 4, 3], 'boiler' => [336, 1, 1], 'gown' => [594, 44, -2], 'dress' => [470, 34, 1], 'dots' => [470, 34, 1], 'blouse' => [288, 0, 0], 'stripes' => [330, 2, 0]][$style] ?? [340, 4, 0];
+        'leather' => [308, 1, 3], 'roll' => [322, 1, 0], 'cardigan' => [330, 2, 0], 'vest' => [306, 0, 0], 'braces' => [292, 0, 0], 'work' => [336, 4, 3], 'boiler' => [336, 1, 1], 'gown' => [594, 44, -2], 'dress' => [470, 34, 1], 'dots' => [470, 34, 1], 'blouse' => [288, 0, 0], 'stripes' => [330, 2, 0],
+        'hood' => [330, 1, 4], 'puffer' => [324, 3, 11], 'gilet' => [322, 2, 2], 'track' => [320, 1, 2], 'bomber' => [308, 0, 6], 'hivis' => [336, 4, 3], 'tee' => [322, 2, 0], 'kit' => [326, 3, 1]][$style] ?? [340, 4, 0];
     if ($sit) {
         $hem = $hem > 400 ? min(590, $hem + 60) : $hem + $sit - 6;
     }
@@ -221,6 +233,10 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
         'check' => px_line(implode('', array_map(fn (int $i): string => 'M' . ($x + $i * 22) . ' 160V640M100 ' . (170 + $sit + ($i + 5) * 22) . 'H300', range(-5, 5))), $b, 3, "opacity='.8'"),
         'stripes' => px_line(implode('', array_map(fn (int $i): string => 'M120 ' . (180 + $sit + $i * 20) . 'h160', range(0, 8))), $b, 8),
         'dots' => "<g fill='{$b}'>" . implode('', array_map(fn (int $i): string => "<circle cx='" . (130 + $i * 47 % 150) . "' cy='" . (190 + $sit + $i * 29 % 290) . "' r='3.4'/>", range(0, 34))) . '</g>',
+        'puffer', 'gilet' => px_line(implode('', array_map(fn (int $i): string => 'M' . ($x - 80) . ' ' . (188 + $sit + $i * 21) . "Q" . ($x - 34) . ' ' . (199 + $sit + $i * 21) . " {$x} " . (190 + $sit + $i * 21) . 'Q' . ($x + 34) . ' ' . (199 + $sit + $i * 21) . ' ' . ($x + 80) . ' ' . (188 + $sit + $i * 21), range(0, 6))), $dd, 3) . px_line(implode('', array_map(fn (int $i): string => 'M' . ($x - 40) . ' ' . (184 + $sit + $i * 21) . 'q14 5 30 2', range(1, 6))), $l, 2.5, "opacity='.7'"),
+        'hivis' => px_path('M' . ($x - $sh + 12) . " 140H{$x}V640H" . ($x - $wa2 - 20) . 'V' . ($sy + 62) . 'Q' . ($x - $sh + 8) . ' ' . ($sy + 40) . ' ' . ($x - $sh + 12) . ' 140z', $b) . px_path('M' . ($x + $sh - 12) . " 140H{$x}V640H" . ($x + $wa2 + 20) . 'V' . ($sy + 62) . 'Q' . ($x + $sh - 8) . ' ' . ($sy + 40) . ' ' . ($x + $sh - 12) . ' 140z', px_mix($b, MCC_INK, .3))
+            . px_line('M' . ($x - 25) . " 140V640M" . ($x - 90) . ' ' . ($wy - 6) . "H{$x}M" . ($x - 90) . ' ' . ($wy + 26) . "H{$x}", $coat['col'][2] ?? '#D9DDE0', 9) . px_line('M' . ($x + 25) . " 140V640M{$x} " . ($wy - 6) . 'h90M' . $x . ' ' . ($wy + 26) . 'h90', px_mix($coat['col'][2] ?? '#D9DDE0', MCC_INK, .35), 9),
+        'kit' => px_path('M' . ($x - $sh) . ' ' . ($sy - 6) . 'h24L' . ($x + $sh + 4) . ' ' . ($wy + 40) . 'v26z', $b) . px_path("M{$x} " . ($sy + 46) . 'L' . ($x + $sh + 4) . ' ' . ($wy + 40) . "v26L{$x} " . ($sy + 74) . 'z', $bd),
         'vest' => px_path('M' . ($x - $sh + 14) . ' ' . ($sy - 10) . 'Q' . ($x - $sh + 10) . ' ' . ($sy + 40) . ' ' . ($x - $wa2 - 6) . ' ' . ($sy + 56) . "V{$hem}L{$x} " . ($hem + 12) . 'L' . ($x + $wa2 + 6) . " {$hem}V" . ($sy + 56) . 'Q' . ($x + $sh - 10) . ' ' . ($sy + 40) . ' ' . ($x + $sh - 14) . ' ' . ($sy - 10) . 'z', $c) . px_path("M{$x} " . ($sy - 10) . "V" . ($hem + 12) . 'L' . ($x + $wa2 + 6) . " {$hem}V" . ($sy + 56) . 'Q' . ($x + $sh - 10) . ' ' . ($sy + 40) . ' ' . ($x + $sh - 14) . ' ' . ($sy - 10) . 'z', $d),
         default => '',
     };
@@ -267,6 +283,13 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
         'cape' => $vee(250) . $two("MX12 {$y(124)}LX34 {$y(138)}LX26 {$y(172)}LX6 " . ($hem + 4) . "LX-2 " . ($hem + 4) . "LX10 {$y(158)}z", $b, $bd) . px_line("M" . ($x - 14) . " {$y(168)}Q{$x} {$y(178)} " . ($x + 14) . " {$y(168)}", '#D0A43C', 3),
         'gown' => px_path("M" . ($x - $sh - 2) . " {$y(150)}H" . ($x + $sh + 2) . "V{$y(196)}Q" . ($x + 20) . " {$y(188)} {$x} {$y(204)}Q" . ($x - 20) . " {$y(188)} " . ($x - $sh - 2) . " {$y(196)}z", $skin, "clip-path='url(#k{$u})'") . px_path("M" . ($x + 6) . " {$y(150)}H" . ($x + $sh + 2) . "V{$y(196)}Q" . ($x + 20) . " {$y(188)} " . ($x + 4) . " {$y(201)}z", $shade, "clip-path='url(#k{$u})'") . px_line("M" . ($x - $sh + 8) . " {$y(195)}L" . ($x - 18) . " {$y(158)}M" . ($x + $sh - 8) . " {$y(195)}L" . ($x + 18) . " {$y(158)}", $c, 3.5) . px_line("M" . ($x - $sh + 3) . " {$y(195)}Q" . ($x - 20) . " {$y(189)} {$x} {$y(205)}", $b, 2.5) . px_line("M" . ($x - $wa2) . " {$y(272)}Q{$x} {$y(290)} " . ($x + $wa2) . " {$y(270)}", $b, 3),
         'dress', 'dots' => px_path("M" . ($x - 12) . " {$y(148)}L{$x} {$y(196)}L" . ($x + 12) . " {$y(148)}z", $skin) . px_path("M{$x} {$y(150)}V{$y(196)}L" . ($x + 12) . " {$y(148)}z", $shade) . $two("MX11 {$y(145)}QX30 {$y(160)} X22 {$y(182)}LX0 {$y(198)}LX9 {$y(160)}z", $b, $bd) . $dot([[0, 210], [0, 230], [0, 250]], $b) . $belt($dd, MCC_INK, '#C9A24B'),
+        'hood' => px_path("M" . ($x - 12) . " {$y(144)}H" . ($x + 12) . "L{$x} {$y(172)}z", $dd) . $two("MX11 {$y(136)}QX34 {$y(134)} X34 {$y(156)}QX30 {$y(174)} X0 {$y(182)}LX0 {$y(168)}QX11 {$y(164)} X11 {$y(136)}z", $l, $d) . px_line("M" . ($x - 7) . " {$y(172)}L" . ($x - 10) . " {$y(206)}M" . ($x + 7) . " {$y(172)}L" . ($x + 11) . " {$y(204)}", $b, 2.4) . $two("MX0 {$y(276)}LX20 {$y(276)}LX30 {$y(306)}LX30 {$y(314)}LX0 {$y(314)}z", px_mix($c, MCC_INK, .22), px_mix($c, MCC_INK, .62)) . px_line('M' . ($x - $wa2) . ' ' . ($hem - 9) . "Q{$x} {$hem} " . ($x + $wa2) . ' ' . ($hem - 9), $dd, 2.5),
+        'puffer', 'gilet' => $two("MX11 {$y(136)}QX26 {$y(138)} X26 {$y(158)}QX20 {$y(168)} X0 {$y(170)}LX0 {$y(156)}QX10 {$y(154)} X11 {$y(136)}z", $l, $d) . px_line("M{$x} {$y(158)}V" . ($hem + 2), $style === 'gilet' ? '#B9BEC5' : $b, 2.6),
+        'track' => $two("MX11 {$y(138)}LX20 {$y(156)}QX12 {$y(168)} X0 {$y(170)}LX0 {$y(158)}QX10 {$y(154)} X11 {$y(138)}z", $l, $d) . px_line("M" . ($x - 17) . " {$y(152)}Q{$x} {$y(174)} " . ($x + 17) . " {$y(152)}", $b, 2) . px_line("M{$x} {$y(158)}V" . ($hem + 2), '#C6CBD1', 1.8) . px_path("M" . ($x - 32) . " {$y(196)}h12v7h-12z", $b) . px_line('M' . ($x - $wa2) . ' ' . ($hem - 8) . "Q{$x} " . ($hem + 1) . ' ' . ($x + $wa2) . ' ' . ($hem - 8), $dd, 2.5),
+        'bomber' => px_path("M" . ($x - 12) . " {$y(146)}H" . ($x + 12) . "L{$x} {$y(210)}z", '#2A2A30') . $two("MX11 {$y(140)}LX20 {$y(156)}LX0 {$y(216)}LX-3 {$y(216)}LX9 {$y(160)}z", $b, $bd) . $two("MX11 {$y(138)}LX24 {$y(152)}LX20 {$y(168)}LX10 {$y(160)}z", $dd, MCC_INK) . px_line("M{$x} {$y(214)}V" . ($hem + 2), '#C6CBD1', 2) . $two("MX40 {$y(262)}LX22 {$y(276)}LX24 {$y(280)}LX42 {$y(267)}z", $d, $dd) . px_path('M' . ($x - $wa2 - 3) . ' ' . ($hem - 12) . "Q{$x} " . ($hem - 1) . ' ' . ($x + $wa2 + 3) . ' ' . ($hem - 12) . 'V' . ($hem + 2) . "Q{$x} " . ($hem + 12) . ' ' . ($x - $wa2 - 3) . ' ' . ($hem + 2) . 'z', $dd),
+        'hivis' => $vee(196) . $seam(196, 334),
+        'tee' => px_path("M" . ($x - 13) . " {$y(147)}Q{$x} {$y(172)} " . ($x + 13) . " {$y(147)}z", $skin) . px_line("M" . ($x - 13) . " {$y(149)}Q{$x} {$y(172)} " . ($x + 13) . " {$y(149)}", $d, 3) . "<circle cx='{$x}' cy='{$y(214)}' r='15' fill='{$b}'/>" . px_path("M" . ($x - 8) . " {$y(217)}l6-14 3 8 6-3-7 16z", $c) . px_line('M' . ($x - 26) . ' ' . ($hem - 30) . 'q12 10 22 8M' . ($x + 14) . ' ' . ($hem - 44) . 'q10 4 18-2', $d, 2.2),
+        'kit' => px_path("M" . ($x - 12) . " {$y(147)}L{$x} {$y(176)}L" . ($x + 12) . " {$y(147)}z", $skin) . px_line("M" . ($x - 13) . " {$y(148)}L{$x} {$y(176)}L" . ($x + 13) . " {$y(148)}", $b, 3.5) . px_path("M" . ($x + 18) . " {$y(186)}h13v9q0 6-6.500 9-6.500-3-6.500-9z", '#E6DCC8'),
         'stripes' => px_path("M" . ($x - 12) . " {$y(148)}L{$x} {$y(182)}L" . ($x + 12) . " {$y(148)}z", $skin) . px_path("M" . ($x - 36) . " {$y(204)}h24v11h-24z", '#ECE5D6') . px_line("M" . ($x - 32) . " {$y(209)}h16", '#2C2A33', 2.5),
         default => $vee(230),
     };
@@ -274,17 +297,22 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
     $neckwear = $get('neck');
     $small = trim_draw(null, $lapel, 40);
     $front .= $small === '' ? '' : "<g transform='translate(" . ($x - 76) . " {$y(32)}) scale(.33)'>{$small}</g>";
+    if (($neckwear['style'] ?? '') === 'sling') {                                       // it hangs lower than anything else worn at the neck
+        [$gc, $gb] = $neckwear['col'];
+        $front .= px_line('M' . ($x - $sh + 16) . " {$y(160)}L" . ($x + 24) . " {$y(262)}", $gc, 5) . px_path('M' . ($x + 2) . " {$y(238)}l34-6 6 34-36 6q-8-14-4-34z", $gc) . px_path('M' . ($x + 24) . " {$y(234)}l12-2 6 34-14 2z", px_mix($gc, MCC_INK, .45)) . px_line('M' . ($x + 5) . " {$y(247)}l32-6", $gb, 2.5);
+        $neckwear = null;
+    }
     $front .= $neckwear === null ? '' : "<g transform='translate(" . ($x - 72) . " {$y(38)}) scale(.3)'>" . trim_draw($neckwear, null, $head[4]['neck']) . '</g>';
 
     // ---- arms. The right hand has whatever they carry, wherever the pose wanted it
     $prop = $get('hand');
     if ($prop !== null) {
-        [$re, $rh] = match ($prop['style']) { 'bouquet' => [[62, 250], [22, 232]], 'book' => [[64, 250], [30, 276]], 'gloves' => [[64, 236], [40, 178]], 'cane' => [[66, 252], [66, 330]], 'lantern' => [[70, 246], [92, 268]], default => [[62, 254], [64, 330]] };
+        [$re, $rh] = match ($prop['style']) { 'bouquet' => [[62, 250], [22, 232]], 'book' => [[64, 250], [30, 276]], 'gloves' => [[64, 236], [40, 178]], 'cane' => [[66, 252], [66, 330]], 'lantern' => [[70, 246], [92, 268]], 'mobile' => [[62, 252], [26, 226]], 'coffee' => [[64, 250], [32, 236]], 'board' => [[64, 252], [58, 306]], default => [[62, 254], [64, 330]] };
         $re[1] += $sit;
         $rh[1] = min(478, $rh[1] + $sit);
         $re[1] -= $sit && $pose === 'sit' ? 0 : 0;
     }
-    $sleeve = ['vest' => $b, 'gown' => $skin, 'cape' => '#2A2930'][$style] ?? $c;
+    $sleeve = ['vest' => $b, 'gilet' => $b, 'gown' => $skin, 'cape' => '#2A2930'][$style] ?? $c;
     $bare = $style === 'gown' || ($style === 'braces' && $kind === 'under');
     $sleeve = $bare ? $skin : $sleeve;
     $sleeved = $bare ? $shade : px_mix($sleeve, MCC_INK, .5);
@@ -294,7 +322,7 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
         $r2 += 2;
         $r3 += 1;
     }
-    $short = in_array($style, ['dress', 'dots'], true);
+    $short = in_array($style, ['dress', 'dots', 'tee', 'kit'], true);
     $hand = function (?array $h, array $e, bool $lit) use ($x, $skin, $shade): string {
         if ($h === null) {
             return '';
@@ -333,6 +361,10 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
             'paper' => px_path('M' . ($hx - 12) . ' ' . ($hhy - 30) . 'l26 -4 8 70 -26 4z', $pc) . px_line('M' . ($hx - 6) . ' ' . ($hhy - 22) . 'l16 -2M' . ($hx - 5) . ' ' . ($hhy - 12) . 'l16 -2M' . ($hx - 4) . ' ' . ($hhy - 2) . 'l16 -2M' . ($hx - 2) . ' ' . ($hhy + 14) . 'l16 -2', '#5B5548', 2.5),
             'bouquet' => px_path('M' . ($hx - 10) . ' ' . ($hhy + 30) . "L{$hx} " . ($hhy - 10) . 'l14 38z', $pb) . px_line("M{$hx} " . ($hhy + 6) . 'l-16 -26M' . $hx . ' ' . ($hhy + 6) . 'l0 -30M' . $hx . ' ' . ($hhy + 6) . 'l16 -24', '#3F6B47', 3) . "<g fill='{$pc}'><circle cx='" . ($hx - 17) . "' cy='" . ($hhy - 22) . "' r='9'/><circle cx='{$hx}' cy='" . ($hhy - 30) . "' r='10'/><circle cx='" . ($hx + 17) . "' cy='" . ($hhy - 20) . "' r='9'/><circle cx='" . ($hx + 2) . "' cy='" . ($hhy - 13) . "' r='9'/></g>",
             'lantern' => px_path('M' . ($hx - 16) . ' ' . ($hhy + 34) . 'h32v38h-32z', $pb) . px_path('M' . ($hx - 20) . ' ' . ($hhy + 70) . 'h40v12h-40zM' . ($hx - 18) . ' ' . ($hhy + 34) . 'l8 -14h20l8 14z', $pc) . px_line('M' . ($hx - 14) . ' ' . ($hhy + 26) . 'Q' . $hx . ' ' . ($hhy - 6) . ' ' . ($hx + 14) . ' ' . ($hhy + 26), $pc, 3) . "<circle cx='{$hx}' cy='" . ($hhy + 52) . "' r='52' fill='{$pb}' opacity='.16'/>",
+            'mobile' => "<g transform='rotate(-12 {$hx} {$hhy})'><rect x='" . ($hx - 12) . "' y='" . ($hhy - 34) . "' width='24' height='44' rx='4' fill='{$pc}'/><rect x='" . ($hx - 9) . "' y='" . ($hhy - 30) . "' width='18' height='35' rx='1.500' fill='{$pb}'/>" . px_line('M' . ($hx - 9) . ' ' . ($hhy - 10) . 'l8 -7 -1 -7 9 -5', '#DCEBF0', 1.4) . '</g>',
+            'coffee' => px_path('M' . ($hx - 12) . ' ' . ($hhy - 30) . 'h24l-4 40h-16z', $pc) . px_path('M' . ($hx - 11) . ' ' . ($hhy - 20) . 'h22l-2 16h-18z', $pb) . px_path('M' . ($hx - 14) . ' ' . ($hhy - 36) . 'h28v7h-28z', '#2A2622') . px_line('M' . ($hx - 2) . ' ' . ($hhy - 44) . 'q-6 -8 0 -15t0 -14', '#E9E4DA', 2.5, "opacity='.4'"),
+            'tote' => px_line('M' . ($hx - 12) . ' ' . ($hhy + 34) . 'Q' . ($hx - 9) . ' ' . ($hhy + 2) . " {$hx} " . ($hhy + 4) . 'T' . ($hx + 12) . ' ' . ($hhy + 34), $pd, 4) . px_path('M' . ($hx - 25) . ' ' . ($hhy + 32) . 'h50l4 66q-28 8 -58 0z', $pc) . px_path('M' . ($hx + 8) . ' ' . ($hhy + 32) . 'h17l4 66q-9 3 -19 4z', $pd) . px_path('M' . ($hx - 14) . ' ' . ($hhy + 50) . 'h18v26h-18z', $pb) . px_line('M' . ($hx - 10) . ' ' . ($hhy + 58) . 'h10M' . ($hx - 10) . ' ' . ($hhy + 65) . 'h7', $pc, 2),
+            'board' => "<g transform='rotate(14 {$hx} {$hhy})'><rect x='" . ($hx + 2) . "' y='" . ($hhy - 78) . "' width='20' height='150' rx='10' fill='{$pc}'/><rect x='" . ($hx + 2) . "' y='" . ($hhy - 78) . "' width='6' height='150' rx='3' fill='{$pb}'/>" . px_path('M' . ($hx + 20) . ' ' . ($hhy - 52) . 'h8v10h-8zM' . ($hx + 20) . ' ' . ($hhy + 36) . 'h8v10h-8z', '#8E8A80') . "<g fill='#E6E2D8'><circle cx='" . ($hx + 30) . "' cy='" . ($hhy - 47) . "' r='6'/><circle cx='" . ($hx + 30) . "' cy='" . ($hhy + 41) . "' r='6'/></g></g>",
             'book' => px_path('M' . ($hx - 24) . ' ' . ($hhy - 24) . 'l40 -4 6 50 -40 4z', $pc) . px_path('M' . ($hx - 24) . ' ' . ($hhy - 24) . 'l6 0 6 50 -6 0z', $pb),
             'gloves' => px_line("M{$hx} {$hhy}l-6 26M{$hx} {$hhy}l12 30", '#E6DCC8', 2.5) . px_path('M' . ($hx - 22) . ' ' . ($hhy + 24) . 'q16 -8 26 4q6 24 -8 30q-18 4 -22 -12z', $pc) . px_path('M' . ($hx + 2) . ' ' . ($hhy + 30) . 'q16 -8 26 4q6 24 -8 30q-18 4 -22 -12z', $pd),
             default => '',
@@ -342,7 +374,7 @@ function figure_svg(array $look, string $pose = 'easy', string $place = 'alley',
     $right = $arm(1, $re, $rh);
     $left = $arm(-1, $le, $lh);
     $under = $pose === 'behind' && $prop === null ? $right . $left : ($pose === 'behind' ? $left : '');
-    $over = $pose === 'behind' ? ($prop !== null ? $held . $right : '') : ($prop !== null && in_array($prop['style'], ['bouquet', 'book', 'paper', 'gloves'], true) ? $left . $held . $right : $held . $right . $left);
+    $over = $pose === 'behind' ? ($prop !== null ? $held . $right : '') : ($prop !== null && in_array($prop['style'], ['bouquet', 'book', 'paper', 'gloves', 'mobile', 'coffee', 'board'], true) ? $left . $held . $right : $held . $right . $left);
     if ($style === 'cape') {                                                                    // under the cloak, only the hands come out
         $over = $prop !== null ? $held . $hand($rh, $re, false) : '';
         $under = '';
