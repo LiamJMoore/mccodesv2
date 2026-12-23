@@ -74,3 +74,21 @@
 .lv-home>div{flex:1;min-width:0}.lv-home h4{margin:0 0 4px;font-size:22px}.lv-home p{margin:0}.lv-home .btn{flex:none}
 .lv-home.door{background:#ECE5D3;color:#1B1916}.lv-home.door h4{color:#1B1916}.lv-home.door .btn{background:#1B1916;color:#F1EDE2!important}
 @media (max-width:600px){.lv-home{flex-wrap:wrap}.lv-home .btn{width:100%;box-sizing:border-box}}
+
+/* the first hour: what the bars are for, and the fold everything else waits in (engine/mods/Guide.php) */
+.lead form{display:contents}
+.bars{margin-top:-10px;padding:14px 0 12px;border-block:1px solid var(--line)}
+.bars ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 28px;margin:0;padding:0;list-style:none}
+.bars li{display:grid;gap:7px}.bars li .bar{width:100%}
+.bars b{color:var(--c);font-weight:700}
+.bars small{display:block;margin-top:1px;color:var(--mute);font-size:14px;line-height:1.35}
+.bars p{margin:12px 0 0;color:var(--mute);font-size:14.5px}
+.home-slot:has(.guide-card)>*{margin:0}
+.later{border-block:1px solid var(--line)}
+.later summary{display:grid;gap:2px;min-height:44px;padding:14px 34px 14px 0;font-weight:600;cursor:pointer;list-style:none;position:relative}
+.later summary::-webkit-details-marker{display:none}
+.later summary::after{content:'';position:absolute;right:8px;top:20px;width:9px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}.later[open] summary::after{transform:rotate(225deg);top:25px}
+.later summary small{color:var(--mute);font-size:14px;font-weight:400;line-height:1.35}
+.later .home{padding:10px 0 24px}
+@media (max-width:600px){.bars ul{grid-template-columns:1fr;gap:9px}.bars li{grid-template-columns:64px minmax(0,1fr);align-items:center;gap:14px}.bars small{display:inline;margin-left:5px}}
+.main:has(.bars) .n-donate{display:none}

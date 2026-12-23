@@ -268,7 +268,7 @@ function motors_garage(int $userid): array
     $g = $db->row($sql, [$userid]);
     if ($g === null) {
         $db->exec('INSERT IGNORE INTO `v4_motor_garage` (`userid`, `bays`) VALUES (?, ?)', [$userid, MCC_MOTORS_BAYS]);
-        $g = $db->row($sql, [$userid]);
+        $g = $db->row($sql . ' FOR UPDATE', [$userid]);          // made this instant by another of their windows: only a locking read sees that
     }
     return $g;
 }

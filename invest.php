@@ -31,14 +31,21 @@ if ($inv !== null) {
     $done = max(0, min(1, (time() - $inv['started']) / $span));
     $left = max(0, $inv['matures'] - time());
     echo "<p class='lede'>" . ($inv['ready'] ? 'It is done. The money is waiting at the counter.' : 'Day ' . min($days, 1 + (int)floor($done * $days)) . " of {$days}. It pays all of its interest on the last day and none of it before.") . "</p>
-<div class='term-run' style='--at:" . round($done * 100, 2) . "%;--days:{$days}'><div class='run'><i></i><b></b></div><div class='run-ends'><span>" . date('D j M', $inv['started']) . '<br /><b>' . money_formatter($inv['amount']) . '</b><small>went in</small></span><span>' . date('D j M, H:i', $inv['matures'])
+<div class='term-run' style='--at:" . round($done * 100, 2) . "%;--days:{$days}'><div class='run' aria-hidden='true'><i></i><b></b></div><div class='run-ends'><span>" . date('D j M', $inv['started']) . '<br /><b>' . money_formatter($inv['amount']) . '</b><small>went in</small></span><span>' . date('D j M, H:i', $inv['matures'])
         . '<br /><b>' . money_formatter($inv['amount'] + $inv['interest']) . '</b><small>comes out</small></span></div></div>';
+    $all = $inv['amount'] + $inv['interest'];
+    $end = $inv['matures'];
+    $paper = "<section class='paper'><h4>What it is worth, and when</h4>" . worth_chart([['points' => [[$inv['started'], $inv['amount']], [$end, $all], [$end + intdiv($span, 6), $all]], 'name' => money_formatter($all)]],
+        ['step' => true, 'low' => $inv['amount'] - $inv['interest'] / 2, 'x' => fn (float|int $at): string => date('j M', (int)$at), 'at' => [$inv['started'], $end], 'mark' => $inv['ready'] ? null : [time(), 'You are here'],
+            'say' => 'It stays at ' . money_formatter($inv['amount']) . ' until ' . date('l j F, H:i', $end) . ', and is ' . money_formatter($all) . ' from then on.'])
+        . "<p class='note'>Flat, and then all of it at once. A day early is worth the same as the first day.</p></section>";
     if ($inv['ready']) {
         echo play_form('invest.php', 'invest', "<button class='big'>Collect " . money_formatter($inv['amount'] + $inv['interest']) . '</button>', ['do' => 'close']);
     } else {
         echo "<p class='wait'>Ready in " . clock_left($left) . "</p><details class='early'><summary>Take it out early</summary><p>You get your " . money_formatter($inv['amount']) . ' back today and lose the ' . money_formatter($inv['interest']) . '.</p>'
             . play_form('invest.php', 'invest', "<button class='danger'>Give up the interest</button>", ['do' => 'close']) . '</details>';
     }
+    echo $paper;
 } else {
     $n = min($cash, $max);
     $long = max(array_keys(MCC_INVEST_TERMS));
@@ -48,7 +55,8 @@ if ($inv !== null) {
             . '<small>back ' . date('D j M', time() + $days * 86400) . '</small></span></label>';
     }
     echo "<p class='lede'>Money you cannot spend, lose or be robbed of. The longer you leave it the more each day is worth.</p>" . play_form('invest.php', 'invest',
-        amount_field('amount', $n, 'How much', ['Half' => intdiv($n, 2), $cash > $max ? 'The most they take' : 'All of it' => $n]) . "<fieldset class='terms'><legend>For how long</legend>{$rows}</fieldset><button class='big'" . ($cash < MCC_INVEST_MIN ? ' disabled' : '') . '>Lock it away</button>', ['do' => 'open'], 'invest-form')
+        amount_field('amount', $n, 'How much', ['Half' => intdiv($n, 2), $cash > $max ? 'The most they take' : 'All of it' => $n]) . "<fieldset class='terms'><legend>For how long</legend>{$rows}</fieldset><button class='big'" . ($cash < MCC_INVEST_MIN ? ' disabled' : '') . '>Lock it away</button>' . invest_ways((int)$userid, $n), ['do' => 'open'], 'invest-form')
         . "<ul class='fine'><li>One investment at a time, from " . money_formatter(MCC_INVEST_MIN) . ' up to ' . money_formatter($max) . ' at level ' . number_format((int)$ir['level']) . '. The ceiling rises ' . money_formatter(MCC_INVEST_MAX_PER_LEVEL) . ' a level.</li><li>You can have it back early. You get what you put in and no interest.</li><li>You have ' . money_formatter($cash) . ' on you. The clerk takes cash.</li></ul>';
 }
+echo invest_history(invest_past((int)$userid));
 $h->endpage();

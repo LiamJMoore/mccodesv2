@@ -1,0 +1,31 @@
+/* A gang's front: its sign in its own colours, the door as it stands, and the card pinned beside it (engine/mods/CrewlistView.php). --f is the field, --m the mark. */
+.front{display:flex;flex-direction:column;background:#101013;border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r2) var(--r2);min-width:0}
+.front>header{display:flex;align-items:center;gap:14px;margin:0 -5px;padding:12px 16px;background:var(--f);border:solid var(--m);border-width:3px 0;box-shadow:0 7px 0 -1px #08080A;min-height:92px;box-sizing:border-box}
+.front>header>div{min-width:0;overflow-wrap:anywhere}
+.front .crest{flex:none}
+.page .front h4,.page .front h3{margin:0;font-size:28px;line-height:1}.page .front-big h3{font-size:42px}
+.front h4 a{color:#FFF8E8!important;text-decoration:none}.front h4 a:hover{text-decoration:underline}.front h3{color:#FFF8E8}
+.front header p{margin:6px 0 0;color:#F3EBD8;font-size:14px;line-height:1.4}.front header p a{color:#FFF8E8!important}
+.front header p b{display:inline-block;margin-right:6px;padding:0 6px;border-radius:3px;background:rgba(0,0,0,.38);font-weight:600}
+.front-in{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;padding:22px 16px 14px;flex:1}
+.front figure{margin:0;text-align:center}.front figure svg{display:block;width:112px;height:140px}
+.front figcaption{margin-top:8px;color:var(--mute);font-size:13px;line-height:1.3}.front figcaption b{display:block;color:var(--ink);font:900 20px/1.1 var(--disp)}
+.front-say{display:flex;flex-direction:column;gap:12px;min-width:0}
+.front p,.board p{margin:0}
+.note{position:relative;align-self:start;padding:15px 14px 11px;background:#EBE3CE;color:#231C10;font-size:16px;font-weight:500;line-height:1.35;box-shadow:3px 4px 0 #050506;transform:rotate(-.7deg);overflow-wrap:anywhere}
+.front:nth-child(even) .note{transform:rotate(.6deg)}
+.note::before{content:"";position:absolute;left:calc(50% - 5px);top:-4px;width:10px;height:10px;border-radius:50%;background:var(--m,#E3B53A);box-shadow:1px 2px 0 rgba(0,0,0,.45)}
+.note small{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;color:#5A4D33;font-size:14px;font-weight:600}
+.note small a{flex:none;display:inline-flex;align-items:center;min-height:44px;margin:-13px -14px -13px 0;padding:0 14px;color:#5A4D33!important;font-weight:400}
+.note-none{color:var(--mute)}
+.known{color:var(--mute);line-height:1.45}.known b{display:block;color:var(--ink);font-weight:600}
+.front dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0;border:solid var(--line);border-width:1px 0}
+.front dl div{display:flex;flex-direction:column-reverse;padding:9px 4px 8px;text-align:center}
+.front dl div+div{border-left:1px solid var(--line)}
+.front dt{color:var(--mute);font-size:13px}.front dd{margin:0;font:900 24px/1.1 var(--disp);font-variant-numeric:tabular-nums}.front dd small{color:var(--mute);font:500 14px var(--body)}
+.front footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px}
+.front footer p{flex:1 1 150px;color:var(--mute);line-height:1.4}
+.front .btn,.front button{min-height:44px}.front form{margin:0}
+@media (max-width:420px){.front-in{grid-template-columns:92px minmax(0,1fr);gap:14px;padding:20px 12px 12px}.front figure svg{width:92px;height:115px}.front>header{padding:10px 12px}.front footer{padding:12px}.page .front h4{font-size:25px}.page .front-big h3{font-size:34px}}
+.front footer:empty{display:none}
+.front header res-mark{color:#F3EBD8;border-color:currentColor}

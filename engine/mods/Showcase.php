@@ -21,7 +21,7 @@ const MCC_SHOWCASE = [
     'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
-    'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'],
+    'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'], 'screen' => ['star', 'Your pictures'],
 ];
 
 /** How they have arranged it: ['back', 'lead', 'hide' => [kind, ...]]. */
@@ -54,7 +54,7 @@ function showcase_facts(int $userid): array
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
             `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
-            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`
+            (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`
         FROM (SELECT ? AS `id`) AS `me` INNER JOIN `users` AS `u` ON `u`.`userid` = `me`.`id`
             LEFT JOIN `v4_showcase` AS `s` ON `s`.`userid` = `me`.`id` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `me`.`id` LEFT JOIN `v4_islands` AS `i` ON `i`.`userid` = `me`.`id`
             LEFT JOIN `v4_lofts` AS `l` ON `l`.`userid` = `me`.`id` LEFT JOIN `v4_motor_garage` AS `m` ON `m`.`userid` = `me`.`id` LEFT JOIN `v4_hunters` AS `h` ON `h`.`userid` = `me`.`id`
@@ -164,6 +164,9 @@ function showcase(array $r): array
     }
     if ($n('r_safe') > 0) {
         $cards[] = showcase_card('rail', 'The Night Mail', 'Guard', $many($n('r_safe'), 'train') . ' brought in safe', 'train.php', $plain('ticket'));
+    }
+    if ($n('y_ushers') > 0) {
+        $cards[] = showcase_card('screen', 'At the Picture House', $many($n('y_ushers'), 'brass usher'), 'In the city\'s favourite picture of the week', 'cinema.php', "<div class='sc-man'>" . cinema_usher(96) . '</div>');
     }
     if ($n('x_rank') > 0 && isset($x['x_house'])) {              // what is in the vault, and what guards it, is for a burglar to find out
         $home = text_show(text_from_html((string)$x['x_house']));

@@ -18,7 +18,7 @@ $tabs = "<a href='ledger.php'" . ($wallet === '' ? " class='on' aria-current='pa
 foreach ($names as $k => $label) {
     $tabs .= "<a href='ledger.php?w={$k}'" . ($wallet === $k ? " class='on' aria-current='page'" : '') . "><b>{$label}</b><small>" . ($me[$k] < 0 ? 'No account' : ($k === 'crystals' ? number_format($me[$k]) : money_formatter($me[$k]))) . '</small></a>';
 }
-echo "<h3>Your Statement</h3><nav class='accounts'>{$tabs}</nav>";
+echo "<h3>Your Statement</h3><p><a href='books.php'>The books</a>: what all of it comes to, and what it is made of.</p><nav class='accounts'>{$tabs}</nav>";
 if ($page === 1) {
     // the week by where it happened. Moving money between your own accounts is neither earned nor spent, so it is left out
     $of = $wallet === '' ? 'money' : $wallet;

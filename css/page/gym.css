@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-/* The gym: four stations to stand at, four buttons that never move. */
+/* The gym: the room you are in, four stations to stand at, four buttons that never move, and the way up. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gym-said{height:132px;overflow-y:auto;margin:0 0 16px}
 .gym-said .outcome{margin:0;min-height:100%}
@@ -13,6 +13,7 @@
 .station-name{font-weight:600;font-size:16px}.station-name small{display:block;font-weight:400;font-size:13px;line-height:1.3}
 .station>b{font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}
 .place{grid-column:1/-1;margin-top:6px;font-size:13px}
+.station>b.long{grid-column:1/-1;margin-top:6px;font-size:clamp(20px,2.1vw,26px)}
 .station:hover{background:#141417}
 .station:has(input:checked){background:var(--card2)}
 .station:has(input:checked) svg{stroke:var(--acc)}
@@ -29,15 +30,64 @@
 .wind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;margin:26px 0 0;padding:16px 18px;border:1px solid var(--line2);border-radius:var(--r)}
 .wind p{margin:0;color:var(--mute)}.wind p b{margin-right:8px;font:900 22px/1 var(--disp);color:var(--ink)}
 .wind small{font-size:14px}.wind form{grid-column:2;grid-row:1/span 3;margin:0}.wind button i{font-style:normal;opacity:.75}
+.rooms{position:absolute}.room{display:block;width:100%;height:100%}
+.place-now{position:relative;height:230px;margin:0 0 12px;border-radius:var(--r);overflow:hidden;background:#0B0B0D}
+.place-now p{position:absolute;left:0;bottom:0;margin:0;padding:9px 16px 10px;background:#0B0B0D;border-radius:0 var(--r) 0 0;color:var(--mute);font-size:14px;line-height:1.3}
+.place-now p.known{left:auto;right:0;border-radius:var(--r) 0 0 0;color:var(--acc3);font-weight:600;text-align:right}
+.place-now b{display:block;font:900 28px/1 var(--disp);color:var(--ink)}
+.place-now span{display:block;margin-top:3px;font-weight:400;color:var(--mute)}
+.gym-said>p small{display:block;margin-top:5px;font-size:14px}.gym-said>p{max-width:none!important;color:var(--ink)}
+.place em{float:right;color:var(--acc3);font-style:normal;font-weight:600}
+.e{display:none}.amounts small .e{font:inherit}
+.gym:has([value=Strength]:checked) .e-Strength,.gym:has([value=Agility]:checked) .e-Agility,.gym:has([value=Guard]:checked) .e-Guard,.gym:has([value=Labour]:checked) .e-Labour{display:inline}
+.yours{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.yours button{flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;padding:7px 14px;font-size:15px}
+.yours small{font:500 13px/1.2 var(--body);color:var(--mute)}.yours small:empty{display:none}
+.yours button:disabled{background:var(--acc-dim);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--acc);cursor:default}
+.board{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin:22px 0 0}
+.board ol{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0;padding:0;list-style:none;counter-reset:n;color:var(--mute)}
+.board span{color:var(--mute)}.board .plate span{color:inherit}.board li{counter-increment:n}.board li::before{content:counter(n)". "}.board a{display:inline-block;padding:4px 0}
+
+/* the way up: one building, a lamp on in every room that is yours */
+.tower{position:relative;margin:14px 0 0;padding:0;list-style:none;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;background:#0B0B0D}
+.floor+.floor{border-top:5px solid #26262B}
+.floor .room{filter:grayscale(.75) brightness(.62)}.floor.lit .room,.floor.next .room{filter:none}.floor.next .room{filter:brightness(.72) saturate(.7)}
+.floor summary{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr) auto;gap:4px 20px;align-items:center;height:96px;padding:0 18px 0 0;list-style:none;cursor:pointer}
+.floor summary::-webkit-details-marker{display:none}
+.floor summary>.room{height:96px}
+.floor summary:hover{background:var(--card2)}.floor summary:focus-visible{outline-offset:-3px}
+.what b{font:900 23px/1.05 var(--disp);color:var(--mute)}.lit .what b,.next .what b{color:var(--ink)}
+.what em{display:inline-block;margin-left:9px;padding:1px 8px;border-radius:4px;background:var(--card2);color:var(--ink);font:600 12px/1.6 var(--body);vertical-align:3px}
+.here .what em{background:var(--acc);color:var(--on-gold)}.next .what em{box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc3)}
+.what small{display:block;margin-top:3px;font-size:14px;color:var(--mute)}
+.adds{display:grid;grid-template-columns:repeat(4,62px);text-align:right}
+.adds i{display:block;font:500 13px/1.2 var(--body);color:var(--mute)}.adds b{font:900 21px/1.1 var(--disp);color:var(--mute);font-variant-numeric:tabular-nums}
+.adds .top b{color:var(--acc3)}.adds .down b{color:var(--bad)}
+.floor .in{padding:16px 18px 18px;border-top:1px solid var(--line);background:var(--card)}
+.floor .in p{margin:0 0 10px;font-size:16px}.floor .in p.quiet{margin:0;font-size:15px}
+.wants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px 26px;margin:0 0 16px;padding:0;list-style:none}
+.wants .bar{margin-top:6px;--c:var(--acc)}.wants .met .bar{--c:var(--good)}.wants svg{display:inline-block;vertical-align:-3px;margin-right:4px;color:var(--good)}
+.what b::after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 10px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}[open] .what b::after{margin-bottom:-1px;transform:rotate(-135deg)}
+.floor .in button,.wind button{min-height:48px}
+.wants small{display:block;margin-top:5px;font-size:13px;color:var(--mute)}
 @media (max-width:900px){
   .wind{grid-template-columns:minmax(0,1fr);padding:14px}.wind form{grid-column:1;grid-row:auto}.wind button{width:100%}
   .gym-said{height:120px;margin-bottom:12px}.gym-said .outcome{padding:10px 14px}.gym-said .outcome h4{font-size:23px}
   .kit{grid-template-columns:1fr 1fr}
   .station{padding:8px 12px}.station svg{width:70px;height:49px;margin-bottom:4px}
   .station:nth-of-type(odd){border-left:0}.station:nth-of-type(n+3){border-top:1px solid var(--line)}
-  .station>b{font-size:25px}.place{margin-top:3px}
+  .station>b{font-size:25px}.station>b.long{font-size:22px;margin-top:2px}.place{margin-top:3px}
   .station:has(input:checked)::after{right:8px;top:8px}
   .amounts button{min-height:58px}
   .amounts span{font-size:21px}
   .shape{grid-template-columns:1fr;gap:20px}
+  .page h3:has(+.rooms){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+  .place-now{height:112px;margin-bottom:10px}.place-now p{padding:6px 11px 7px;font-size:13px}.place-now b{font-size:22px}.place-now .known span{display:none}
+  .gym-said>p{font-size:15px;line-height:1.35;padding:0}.gym-said>p small{font-size:13px;margin-top:3px}.gym-said:not(:has(.outcome)){padding:0 14px}
+  .yours{display:grid;grid-template-columns:1fr 1fr}.yours button{padding:7px 11px;text-align:left}
+  .floor summary{grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto auto;gap:7px 12px;height:auto;min-height:104px;padding:0 12px 0 0;align-content:center}
+  .floor summary{position:relative}.floor summary>.room{position:absolute;left:0;top:0;width:92px;height:100%}.what,.adds{grid-column:2}
+  .what{align-self:end;padding-top:9px}.what b{font-size:20px}.what small{font-size:13px;margin-top:1px;line-height:1.25}.what em{margin-left:2px}
+  .adds{grid-template-columns:repeat(4,1fr);align-self:start;text-align:left;padding-bottom:9px}.adds i{font-size:12px}.adds b{font-size:18px}
+  .floor .in{padding:14px}.floor .in button{width:100%}
 }

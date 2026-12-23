@@ -182,7 +182,11 @@ function resident_train(array $r, array $u): bool
     $likes = resident_words()['tempers'][$r['temper']][2] ?? 'strength';
     $stat = random_int(1, 2) === 1 ? $likes : ['strength', 'agility', 'guard'][random_int(0, 2)];
     $times = min((int)$u['energy'] - fight_cost($u), 12);
-    return $s !== null && $times > 0 && (float)$s[$stat] < resident_stat((int)$u['level']) * ($stat === $likes ? 1.2 : 1) && gym_train($id, $stat, $times) !== null;
+    if ($s === null || $times < 1 || (float)$s[$stat] >= resident_stat((int)$u['level']) * ($stat === $likes ? 1.2 : 1)) {
+        return false;
+    }
+    gym_resident($id, $stat);
+    return gym_train($id, $stat, $times) !== null;
 }
 
 /** Off somewhere by the monorail, home again more often than not. */

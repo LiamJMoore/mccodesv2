@@ -10,7 +10,7 @@ function player_refresh(): void
 {
     global $db, $ir, $userid;
     $now = $db->row('SELECT `u`.`money`, `u`.`crystals`, `u`.`level`, `u`.`exp`, `u`.`crimexp`, `u`.`energy`, `u`.`maxenergy`, `u`.`will`, `u`.`maxwill`, `u`.`brave`, `u`.`maxbrave`, `u`.`hp`, `u`.`maxhp`,
-                            `u`.`jail`, `u`.`hospital`, `u`.`course`, `u`.`cdays`, `u`.`job`, `u`.`jobrank`, `s`.`strength`, `s`.`agility`, `s`.`guard`, `s`.`labour`, `s`.`IQ`
+                            `u`.`jail`, `u`.`hospital`, `u`.`course`, `u`.`cdays`, `u`.`job`, `u`.`jobrank`, `u`.`equip_primary`, `u`.`equip_secondary`, `s`.`strength`, `s`.`agility`, `s`.`guard`, `s`.`labour`, `s`.`IQ`
                      FROM `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [(int)$userid]);
     if ($now === null) {
         return;
@@ -23,7 +23,7 @@ function player_refresh(): void
         return;
     }
     $page = (string)ob_get_contents();
-    $new = heat_into(sidebar_with($page, $ir), (int)$userid);
+    $new = guide_into(heat_into(sidebar_with($page, $ir), (int)$userid), $ir);
     if ($new !== $page && ob_clean()) {
         echo $new;
     }

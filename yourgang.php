@@ -63,7 +63,7 @@ const YG_ORDERS = [
     'rank_drop' => ['action=staff&act2=rank_drop', 'yourgang_staff_rank_drop', 'president', 'yg_do_rank_drop'],
     'rank_give' => ['action=staff&act2=rank_give', 'yourgang_staff_rank_give', 'president', 'yg_do_rank_give'],
     'emblem' => ['action=staff&act2=emblem', 'yourgang_staff_emblem', 'president', 'yg_do_emblem'],
-    'open' => ['action=staff&act2=open', 'yourgang_staff_open', 'president', 'yg_do_open'],
+    'open' => ['action=staff&act2=open', 'yourgang_staff_open', 'invite', 'yg_do_open'],
 ];
 /** Which room each address opens. */
 const YG_ROOMS = ['summary' => 'home', 'members' => 'members', 'kick' => 'members', 'leave' => 'members', 'apps' => 'members', 'donate' => 'vault', 'donate2' => 'vault', 'vault' => 'vault', 'masspayment' => 'vault', 'upgrade' => 'vault',
@@ -239,6 +239,9 @@ function yg_members(array $y, int $waiting, string $key): void
     if (gang_can($powers, 'invite') && ($waiting > 0 || $key === 'apps')) {
         echo '<h4>Asking to join</h4>' . yg_applications($g, count($members));
     }
+    if (gang_can($powers, 'invite')) {
+        echo "<p class='yg-row'><a class='btn ghost' href='gangcentral.php?view=desk'>The card on your door, and people looking</a></p>";
+    }
     // whoever has brought the most is first, and everybody's best thing is said, however small
     usort($members, fn (array $a, array $b): int => ($board[$b['userid']]['points'] ?? 0) <=> ($board[$a['userid']]['points'] ?? 0));
     echo "<p class='lede'>" . number_format(array_sum(array_column($board, 'points'))) . ' points between you this week. Crimes, training, missions, shifts, a dollar in the vault: ' . MCC_GANG_WEEK_CAP . " each is the most that counts.</p><ul class='yg-people'>";
@@ -267,8 +270,8 @@ function yg_applications(array $g, int $count): string
     foreach (gang_applications((int)$g['gangID']) as $a) {
         $id = (int)$a['userid'];
         $taken = (int)$a['gang'] !== 0;
-        $buttons = ($taken ? '' : "<button name='what' value='accept'" . ($count >= (int)$g['gangCAPACITY'] ? ' disabled' : '') . '>Let them in</button>') . "<button class='ghost' name='what' value='decline'>Turn away</button>";
-        $out .= '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $a['username']) . "</b><small>Level {$a['level']}, " . money_formatter((int)$a['money']) . ' in hand. ' . ($taken ? 'Has joined another gang since.' : '') . "</small>
+        $buttons = ($taken ? '' : "<button name='what' value='accept'" . ($count >= (int)$g['gangCAPACITY'] ? ' disabled' : '') . '>Let them in</button>') . "<button class='ghost' name='what' value='decline'>Turn away</button><label class='yg-hide' for='why-{$a['appID']}'>If you turn them away, say</label><select id='why-{$a['appID']}' name='why'>" . crew_options(MCC_CREW_NO, '') . '</select>';
+        $out .= '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $a['username']) . "</b><small>Level {$a['level']}, " . money_formatter((int)$a['money']) . ' in hand. ' . ((int)$a['appTIME'] > 0 ? 'Asked ' . talk_ago((int)$a['appTIME']) . '. ' : '') . ($taken ? 'Has joined another gang since.' : '') . "</small>
 <blockquote>" . (gang_text($a['appTEXT']) ?: "<span class='quiet'>Gave no reason.</span>") . '</blockquote></div>' . yg_form('apps', $buttons, ['app' => (int)$a['appID']], 'yg-row') . '</li>';
     }
     $full = $count >= (int)$g['gangCAPACITY'] ? "<p>The gang is full. <a href='yourgang.php?action=staff&amp;act2=upgrade'>Buy more room</a> before you let anybody in.</p>" : '';
@@ -389,7 +392,7 @@ function yg_run(array $y): void
     }
     if ($role === 'president') {
         echo $item('Ranks', 'Give people a title and only as much say as you mean them to have.', yg_ranks($y))
-            . $item('Newcomers', 'Say you are looking, with one line on why anybody should come. New players see the gangs that are.', yg_form('open', "<label class='yg-tick'><input type='checkbox' name='open' value='1'" . ((int)$g['open'] === 1 ? ' checked' : '') . " /><span>Open to newcomers<small>They still have to ask</small></span></label><label class='yg-hide' for='run-pitch'>Your line</label><input type='text' id='run-pitch' name='pitch' value='" . e((string)$g['pitch']) . "' maxlength='" . MCC_GANG_PITCH . "' /><button class='ghost'>Save</button>", [], 'yg-stack'))
+            . $item('Newcomers', "The card on your door. Everybody without a gang reads it. <a href='gangcentral.php?view=desk'>See how it looks</a>", yg_form('open', crew_card_fields($g, 'run'), [], 'yg-fields'))
             . $item('Emblem', 'Shown wherever the gang is. The headquarters takes its colours.', yg_emblem($g))
             . $item('A letter to everybody', 'Goes to the mailbox of every other member.', $area('massmailer', 'text', 'Letter', '', MCC_GANG_LETTER_MAX - 1, 'Send it'));
     }
@@ -439,9 +442,9 @@ function yg_do_apps(int $gang, int $me): string
     if ($what === '') {
         return play_outcome('info', 'Yes or no?', 'Let them in or turn them away.');
     }
-    $r = gang_answer_application($gang, $me, in_int('app', 0, $_POST), $what === 'accept');
+    $r = gang_answer_application($gang, $me, in_int('app', 0, $_POST), $what === 'accept', in_choice('why', array_keys(MCC_CREW_NO), '', $_POST));
     $name = e($r['name'] ?? '');
-    return $what === 'accept' ? yg_said($r, 'One more', "{$name} is in the gang.") : yg_said($r, 'Turned away', "{$name} has been told no.", 'info');
+    return $what === 'accept' ? yg_said($r, 'One more', "{$name} is in the gang.") : yg_said($r, 'Turned away', "{$name} has been told no, and can ask again in " . MCC_CREW_AGAIN['no'] . ' days.', 'info');
 }
 
 function yg_do_pay(int $gang, int $me): string
@@ -738,6 +741,5 @@ function yg_do_emblem(int $gang, int $me): string
 
 function yg_do_open(int $gang, int $me): string
 {
-    $open = in_int('open', 0, $_POST) === 1;
-    return yg_said(gang_set_open($gang, $me, $open, trim(in_str('pitch', 200, '', $_POST))), $open ? 'The door is open' : 'The door is shut', $open ? 'Newcomers will hear about you.' : 'You are not looking for anybody.', 'info');
+    return crew_do_card($gang, $me);
 }

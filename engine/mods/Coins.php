@@ -513,7 +513,7 @@ function coins_seize(int $userid, int $sum): int
             }
             $need = $sum - $took;
             $r = coin_part($userid, (int)$c['coin'], $need + coin_fee($need) + 2, (int)$c['price']);
-            wallet_give($userid, 'money', $r['got'] ?? 0);
+            ledger_as('crypto.php', fn () => wallet_give($userid, 'money', $r['got'] ?? 0));
             $took += min($need, $r['got'] ?? 0);
         }
         wallet_take($userid, 'money', $took);

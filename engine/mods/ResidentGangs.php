@@ -75,8 +75,8 @@ function resident_gang_turn(array $gang, array $u): bool
         $them = (int)$a['userid'];
         $likes = (int)$db->value('SELECT COALESCE(SUM(`b`.`standing`), 0) FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?', [$them, $g], 0);
         $yes = $c !== null && (int)$a['level'] >= $c[4] && $likes >= $c[5];
-        if (!gang_answer_application($g, $id, (int)$a['appID'], $yes)['ok'] && $yes) {
-            gang_answer_application($g, $id, (int)$a['appID'], false);      // full, or already in another
+        if (!gang_answer_application($g, $id, (int)$a['appID'], $yes, $c !== null && (int)$a['level'] < $c[4] ? 'level' : '')['ok'] && $yes) {
+            gang_answer_application($g, $id, (int)$a['appID'], false, 'full');      // full, or already in another
         }
         return true;
     }

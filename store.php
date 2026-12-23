@@ -3,7 +3,7 @@ declare(strict_types=1);
 /**
  * LMCodes: the store. The window, the kits, the club and the pass; and the counter (?buy=), where what is in it, what it
  * costs and what happens next are all said before anybody pays. The work is in engine/mods/Store.php, the drawings in
- * engine/mods/Storefront.php.
+ * engine/mods/Storefront.php, and the club's room and its keepsakes in engine/mods/ClubRoom.php.
  */
 global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
@@ -14,12 +14,15 @@ if (in_array($_GET['cur'] ?? '', store_currencies(), true)) {
 }
 $cur = store_currency();
 $base = 'https://' . determine_game_urlbase();
-$do = in_choice('do', ['order', 'redeem', 'drop'], '', $_POST);
+$do = in_choice('do', ['order', 'redeem', 'drop', 'gift'], '', $_POST);
 if ($do !== '' && !verify_csrf_code('store_' . $do, in_str('verf', 64, '', $_POST))) {
     $said = play_expired();
 } elseif ($do === 'redeem') {
     $r = code_redeem($userid, in_str('gift_code', 40, '', $_POST));
     $said = is_string($r) ? play_outcome('info', 'Not that one', e($r)) : play_outcome('win', e($r['title']), 'It is yours: ' . e(implode(', ', store_says(store_contents($r['contents'])))) . '.');
+} elseif ($do === 'gift') {
+    $why = club_gift_take($userid);
+    $said = $why === null ? play_outcome('win', MCC_CLUB_GIFTS[club_month() % 100][0], 'It is on your shelf, for good. ' . MCC_CLUB_GIFTS[club_month() % 100][1]) : play_outcome('info', 'Not this time', e($why));
 } elseif ($do === 'drop') {
     $said = store_drop($userid, in_str('ref', 24, '', $_POST)) ? play_outcome('info', 'Forgotten', 'That order is closed. Nothing was charged.') : play_outcome('info', 'It is not open', 'That order is paid or closed already.');
 } elseif ($do === 'order') {
@@ -142,7 +145,7 @@ $ladder = store_ladder($cur);
 $first = (int)store_opt('first_bonus');
 $first = $first > 0 && $db->value('SELECT 1 FROM `v4_first_buys` WHERE `userid` = ?', [$userid]) === null ? $first : 0;
 $waiting = $db->row("SELECT `ref`, `title` FROM `v4_orders` WHERE `buyer` = ? AND `state` = 'new' AND `created` >= ? ORDER BY `id` DESC LIMIT 1", [$userid, time() - MCC_STORE_OPEN_FOR]);
-echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight for you, and all of it can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend gold</a>";
+echo "<header class='front'><h3>Back the game</h3><p class='lede'>Time, room and looks, for money. It keeps the lights on. Nothing here wins a fight: no strength, no weapons, no luck. More energy is more training, though, and gold can be swapped for game money, which buys what game money buys. Everything here that does something can be had by playing.</p><p class='links'><a href='purchases.php'>Your purchases</a><a href='crystalshop.php'>Spend gold</a><a href='#shelf'>The shelf</a>";
 foreach (count(store_currencies()) > 1 ? store_currencies() : [] as $x) {
     echo "<a href='store.php?cur={$x}'" . ($x === $cur ? " class='on' aria-current='true'" : '') . '>' . strtoupper($x) . '</a>';
 }
@@ -165,18 +168,25 @@ if ($kits) {
         echo '<li>' . shop_case($g['contents'], (int)$g['id']) . '<div><h5>' . e($g['name']) . '</h5><p>' . e($g['words']) . "</p><p class='in'>" . e(implode(', ', store_says(is_array($q) ? $q['contents'] : $g['contents']))) . '</p>' . (is_array($q) && $q['off'] ? "<p class='own'>" . e($q['off'][0][0]) . ', so ' . store_price($q['off'][0][1], $cur) . ' is off.</p>' : '') . "</div><div class='pay'>"
             . (is_string($q) ? "<span class='tag good'>All yours already</span>" : '<b>' . store_price($q['pence'], $cur) . '</b>' . ($apart > $q['pence'] ? '<small>' . store_price($apart, $cur) . ' apart</small>' : '') . ($open ? "<a class='btn' href='store.php?buy={$g['id']}'>Take it<span class='sr'>: " . e($g['name']) . '</span></a>' : '')) . '</div></li>';
     }
-    echo '</ul>';
+    echo "</ul><p class='under'>&ldquo;Apart&rdquo; is what the same things come to one by one, in gold at the price of a box that size. A refill is counted as " . MCC_STORE_WORTH['refills'] . ' gold, an hour of finishing now as ' . MCC_STORE_WORTH['hours'] . '.</p>';
 }
 
 $by_tier = [];
 foreach ($kind('member') as $g) {
     $by_tier[$g['contents']['tier'] ?? 0] ??= $g;
 }
+$mine = member_tier($userid);
 if ($by_tier) {
-    $mine = member_tier($userid);
-    echo "<section class='club' id='members'>" . shop_door(true) . "<div><h4>The club</h4><p>" . ($mine > 0 ? 'You are ' . MCC_TIERS[$mine]['a'] . ", with {$ir['donatordays']} " . ((int)$ir['donatordays'] === 1 ? 'day' : 'days') . " left. <a href='purchases.php#member'>Your membership</a>" : 'Thirty days at a time, or by the month until you stop it. Move up whenever you like: the days you have are changed at what they are worth.') . "</p><table><thead><tr><td></td>";
+    ksort($by_tier);
+    echo "<section class='club' id='members'><header><h4>The club</h4><p>" . ($mine > 0 ? 'You are ' . MCC_TIERS[$mine]['a'] . ", with {$ir['donatordays']} " . ((int)$ir['donatordays'] === 1 ? 'day' : 'days') . " left. <a href='purchases.php#member'>Your membership</a>" : 'Have a look round. Press a sign to see what it does.') . '</p></header>' . club_panel($by_tier)
+        . "<p class='plain'><b>None of it wins a fight.</b> No strength, no weapons, no better luck, in any of the three. What a membership saves is time. Two things to know: quicker energy is more training in a day, for somebody who is here to use it, and gold can be swapped for game money, and that for weapons, by a member the same as by anybody.</p><ul class='tiers'>";
+    foreach ($by_tier as $t => $g) {
+        $T = MCC_TIERS[$t];
+        echo '<li' . ($t === $mine ? " class='on'" : '') . '>' . club_pips($t) . "<h5>{$T['name']}" . ($t === $mine ? ' <small>You</small>' : '') . '</h5><p>' . e($g['words']) . "</p><p class='adds'>" . ($t === 1 ? 'All that has one diamond.' : ($t === count(MCC_TIERS) ? 'Everything on the board.' : 'All that has one or two.')) . '</p><b>' . store_price($g['prices'][$cur], $cur) . "</b><small>for {$g['contents']['days']} days</small>" . ($open ? "<a class='btn ghost' href='store.php?buy={$g['id']}'>" . ($t === $mine ? 'Add days' : 'Join') . "<span class='sr'> as {$T['a']}</span></a>" : '') . '</li>';
+    }
+    echo "</ul><p class='quiet'>Once, or by the month until you stop it. Move up whenever you like: the days you have are changed at what they are worth.</p><details><summary>The same thing as a list</summary><table><thead><tr><td></td>";
     foreach (MCC_TIERS as $t => $T) {
-        echo "<th scope='col'" . ($t === $mine ? " class='on'" : '') . '>' . $T['name'] . ($t === $mine ? "<small>You</small>" : '') . '</th>';
+        echo "<th scope='col'>{$T['name']}</th>";
     }
     echo '</tr></thead><tbody>';
     foreach (shop_tier_rows($by_tier) as [$words, $a, $b, $c]) {
@@ -186,13 +196,9 @@ if ($by_tier) {
         }
         echo '</tr>';
     }
-    echo '</tbody><tfoot><tr><th scope=\'row\'>Thirty days</th>';
-    foreach (MCC_TIERS as $t => $T) {
-        $g = $by_tier[$t] ?? null;
-        echo '<td>' . ($g === null ? '' : "<b>" . store_price($g['prices'][$cur], $cur) . '</b>' . ($open ? "<a class='btn" . ($t === 2 ? '' : ' ghost') . "' href='store.php?buy={$g['id']}'>Join<span class='sr'> as {$T['a']}</span></a>" : '')) . '</td>';
-    }
-    echo '</tr></tfoot></table></div></section>';
+    echo '</tbody></table></details></section>';
 }
+echo club_shelf($userid, $mine > 0);
 
 foreach ($kind('pass') as $g) {
     $p = store_price($g['prices'][$cur], $cur);

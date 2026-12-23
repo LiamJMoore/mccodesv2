@@ -44,8 +44,10 @@ function notify_summary(int $userid, int $limit = 6): array
         $items[] = ['type' => 'mail', 'text' => notify_plain('Mail from ' . ($r['username'] ?? 'the system') . ': ' . $r['mail_subject']), 'time' => (int)$r['mail_time'],
                     'ago' => notify_ago((int)$r['mail_time']), 'url' => 'mailbox.php'];
     }
+    $n = array_count_values(array_column($items, 'type')) + ['event' => 0, 'mail' => 0];
     usort($items, fn ($a, $b) => $b['time'] <=> $a['time']);
-    $n = $db->row('SELECT (SELECT COUNT(*) FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0) AS `events`, (SELECT COUNT(*) FROM `mail` WHERE `mail_to` = ? AND `mail_read` = 0) AS `mail`', [$userid, $userid]);
+    // a list that did not fill up is the count as well
+    $n = max($n) < $limit ? ['events' => $n['event'], 'mail' => $n['mail']] : $db->row('SELECT (SELECT COUNT(*) FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0) AS `events`, (SELECT COUNT(*) FROM `mail` WHERE `mail_to` = ? AND `mail_read` = 0) AS `mail`', [$userid, $userid]);
     [$events, $mail] = [(int)$n['events'], (int)$n['mail']];
     return ['events' => $events, 'mail' => $mail, 'total' => $events + $mail, 'items' => array_slice($items, 0, $limit)];
 }

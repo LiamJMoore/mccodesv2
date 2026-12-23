@@ -102,7 +102,10 @@ echo ui_fold('News and people', [
     ui_link('press.php', 'book', 'The City Writes'),
     ui_link('welcome.php', 'users', 'Newcomers &amp; Mentors'),
     ui_link('search.php', 'search', 'Search'),
-], in_array($here, ['wire.php', 'newspaper.php', 'press.php', 'welcome.php', 'search.php'], true));
+    ui_link('targets.php', 'crosshair', 'Targets'),
+    ui_link('notebook.php', 'book', 'Little Black Book'),
+    ui_link('films.php', 'eye', 'Projection Room'),
+], in_array($here, ['wire.php', 'newspaper.php', 'press.php', 'welcome.php', 'search.php', 'targets.php', 'notebook.php', 'films.php'], true));
 if (once('is_staff', fn () => is_staff())) {
     echo "<div class='nav-group'><b>Staff</b>" . ui_link('staff.php', 'shield', 'Staff Panel') . "<div class='nav-online'>";
     foreach (get_online_staff() as $r) {
@@ -115,7 +118,9 @@ if ($ir['donatordays']) {
 }
 echo ui_group('Account', [
     ui_link("viewuser.php?u={$ir['userid']}", 'user', 'My Profile'),
+    ui_link('books.php', 'chart', 'The Books'),
     ui_link('ledger.php', 'list', 'Statement'),
+    ui_link('secrets.php', 'book', 'Your Notebook'),
     ui_link('preferences.php', 'gear', 'Preferences'),
     ui_link('apidocs.php', 'key', 'Build Something'),
     ui_link('tickets.php', 'help', 'Support'),

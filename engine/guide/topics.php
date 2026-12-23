@@ -41,6 +41,7 @@ return [
     'gym' => ['group' => 'Start here', 'title' => 'Training', 'icon' => 'dumbbell',
         'text' => ['Energy goes in, stats come out. How much depends on your will at the time, so train when it is full.',
             '<b>Strength</b> is how hard you hit. <b>Agility</b> is how often, and how often they do not. <b>Guard</b> is how little it hurts. <b>Labour</b> and <b>IQ</b> get you jobs, and are worked up by jobs and courses.',
+            'You start in a cellar. There are seven gyms above it and three rooms beside them, and each is better at some stats than others. Train enough, pay once, and it is yours for good. Go wherever suits what you are working on.',
             'One big number loses to three decent ones.'], 'go' => ['gym.php' => 'Gym', 'education.php' => 'Courses']],
     'around' => ['group' => 'Start here', 'title' => 'Getting around', 'icon' => 'search',
         'text' => ['Press <b>/</b> on a keyboard, or Go to in the menu, and type where you want to be. It finds pages, and people too.',
@@ -152,7 +153,7 @@ return [
             'You may be given one in your change. Look at it closely before you decide what to do with it.'],
         'facts' => ['Counters a day' => $c('FUNNY_PASSES', 3)], 'go' => ['funny.php' => 'Funny money']],
     'casino' => ['group' => 'Money', 'title' => 'Cards and dice', 'icon' => 'cards', 'page' => 'backroom.php',
-        'text' => ['The house has an edge. It is small, it is printed on the page, and it never gets tired.', 'There is a limit to what you can lose in a day, and you can set a lower one. Game money only.'], 'go' => ['backroom.php' => 'The back room']],
+        'text' => ['The house has an edge. It is small, it is printed on the page, and it never gets tired.', 'There is a limit to what you can lose in a day, and you can set a lower one. Game money only.'], 'go' => ['casino.php' => 'The casino floor', 'backroom.php' => 'The back room']],
 
     // ---- other people
     'gangs' => ['group' => 'Other people', 'title' => 'Gangs and turf', 'icon' => 'flag',

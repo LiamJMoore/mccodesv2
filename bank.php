@@ -28,16 +28,17 @@ echo "<h3>Bank</h3>{$said}<div class='halves' style='--on:" . max(40, min(60, $s
 <section class='half vault'>" . bank_vault($safe) . "<div class='half-n'><h4>In the vault</h4><b>" . money_formatter($safe) . '</b><p>' . ($safe < 1 ? 'An empty shelf with your name on it.' : 'No mugger can touch this.') . "</p></div></section>
 </div><div class='counters'><div class='counter in'>" . play_form('bank.php?action=deposit', 'bank_deposit',
         amount_field('deposit', $cash, 'Put in', ['Half' => intdiv($cash, 2), 'All of it' => $cash]) . amount_sum('The fee is {fee}. {net} reaches the vault.', $cash, ['fee' => $b['in'], 'cap' => $b['in_cap']]) . '<button' . ($cash < 1 ? ' disabled' : '') . '>Deposit</button>')
-    . "<p class='quiet'>" . $b['in'] / 10 . '% to put money in, and never more than ' . money_formatter($b['in_cap']) . '. One big deposit costs less than several small ones.</p></div>
+    . "<p class='quiet'>" . $b['in'] / 10 . '% to put money in, and never more than ' . money_formatter($b['in_cap']) . '. ' . ($cash >= $b['in_cap'] * 1000 / $b['in'] ? 'You have enough on you to reach that: put it all in at once, and the rest goes in for nothing' : 'The fee stops growing at ' . money_formatter((int)($b['in_cap'] * 1000 / $b['in'])) . ', so one big deposit costs less than several small ones') . '.</p></div>
 <div class=\'counter out\'>' . play_form('bank.php?action=withdraw', 'bank_withdraw',
         amount_field('withdraw', $safe, 'Take out', ['Half' => intdiv($safe, 2), 'All of it' => $safe]) . amount_sum('No fee. {net} in your pocket.', $safe) . "<button class='ghost'" . ($safe < 1 ? ' disabled' : '') . '>Withdraw</button>')
     . "<p class='quiet'>Taking money out is free.</p></div></div>";
 
 echo "<div class='bank-low'><section><h4>At this counter</h4>" . bank_slip((int)$userid, 'bankmoney') . "<p><a href='ledger.php?w=bankmoney'>The full statement</a></p></section><section><h4>Tonight</h4><p class='tonight'><b>" . ($night > 0 ? '+' . money_formatter($night) : '$0') . "</b><span>interest, in " . clock_left((int)strtotime('tomorrow') - time(), false) . '</span></p><p class=\'quiet\'>'
     . "{$b['year']}% a year" . ($night < 1 ? ', which rounds to nothing on a balance this size' : '') . ". You bank here for the walls, not the interest.</p>";
+echo bank_leaving($safe);
 $inv = invest_of((int)$userid);
 $loan = loan_of((int)$userid);
 echo "<h4>Elsewhere</h4><ul class='slip'><li><span><a href='invest.php'>Investment Bank</a><small>" . ($inv === null ? 'Locked away, for proper interest' : ($inv['ready'] ? 'Ready to collect' : time_left($inv['matures'] - time()) . ' to go')) . '</small></span><b>' . ($inv === null ? 'Nothing in' : money_formatter($inv['amount'])) . "</b></li>
 <li><span><a href='cyberbank.php'>Cyber Bank</a><small>For very large sums</small></span><b>" . ($me['cybermoney'] < 0 ? 'No account' : money_formatter($me['cybermoney'])) . '</b></li>'
-    . ($loan !== null ? "<li><span><a href='loanshark.php'>The loan shark</a><small>His men can get at your pocket and this account</small></span><b class='amt-out'>&minus;" . money_formatter($loan['owed']) . '</b></li>' : '') . '</ul></section></div>';
+    . ($loan !== null ? "<li><span><a href='loanshark.php'>The loan shark</a><small>His men can get at your pocket and this account</small></span><b class='amt-out'>&minus;" . money_formatter($loan['owed']) . '</b></li>' : '') . '</ul></section></div>' . bank_month((int)$userid, 'bankmoney', $safe);
 $h->endpage();

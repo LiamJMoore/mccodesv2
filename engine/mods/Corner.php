@@ -251,7 +251,7 @@ function corner_manager(int $userid, bool $lock = false): array
     $m = $db->row($sql, [$userid]);
     if ($m === null) {
         $db->run("INSERT IGNORE INTO `v4_corner_managers` (`userid`, `seen`, `made`) VALUES (?, '', ?)", [$userid, time()]);
-        $m = $db->row($sql, [$userid]);
+        $m = $db->row($sql . ($lock ? '' : ' FOR UPDATE'), [$userid]);          // made this instant by another of their windows: only a locking read sees that
     }
     return $m;
 }

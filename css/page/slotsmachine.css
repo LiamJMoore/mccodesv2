@@ -1,11 +1,56 @@
-.machine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
-.reels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:22px 18px;border-radius:14px 14px 6px 6px;background:#7B2F2B;border-bottom:14px solid #4F1D1B}
-.reels span{overflow:hidden;background:#ECE5D2;border-radius:4px;text-align:center;border-top:6px solid #C9C0A8}
-.reels i{display:block;font:900 clamp(74px,11vw,132px)/1.25 var(--disp);color:#1B1812}
-.machine form{display:flex;gap:12px;align-items:flex-end;margin:0 0 18px}.machine label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-.machine input{width:130px;min-height:46px;box-sizing:border-box;font:900 22px var(--disp)}
+@charset "ISO-8859-1";
+/* The slot machines: one painted cabinet, its pay card beside it, and the strip laid out flat underneath. */
+.sl{--body-c:#24507A;--trim:#E0B04A;--dark:#16304B}
+.sl.m-alibi{--body-c:#6B2436;--trim:#D8C08A;--dark:#3D1420}.sl.m-vault{--body-c:#3E4B4A;--trim:#B9C2BE;--dark:#222B2A}
+.sl svg{display:block}
+.sl-room{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:46px;align-items:start;margin-top:26px}
+.sl-cab{position:relative;margin-right:26px}
+.cs-sign{width:100%;height:auto;margin-bottom:-1px}.cs-sign text{font:900 46px var(--disp)}
+.sl-glass{padding:14px 18px 18px;background:var(--body-c);border-top:6px solid var(--trim)}
+.sl-reels{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;padding:12px;background:var(--dark);border-radius:6px}
+.reel{position:relative;display:block;aspect-ratio:1/1.12;overflow:hidden;border-radius:4px;background:#EDE5D0;box-shadow:inset 0 9px 0 -3px #C9BF9F,inset 0 -9px 0 -3px #C9BF9F}
+.reel i{position:absolute;left:0;right:0;top:0;display:block}
+.reel svg{width:100%;aspect-ratio:1/1.12;height:auto;padding:12% 10%;box-sizing:border-box}
+.reel.hit{outline:4px solid var(--acc);outline-offset:1px}
+.sl-lever{position:absolute;right:-30px;top:44%;width:26px;height:30px;border-radius:0 6px 6px 0;background:#77736A}
+.sl-lever i{position:absolute;left:9px;bottom:12px;width:8px;height:120px;border-radius:4px;background:#B9B4A6;transform-origin:50% 100%}
+.sl-lever i::before{content:"";position:absolute;left:-9px;top:-14px;width:26px;height:26px;border-radius:50%;background:#A2352F}
+.sl-tray{display:flex;align-items:center;min-height:112px;padding:14px 18px;background:var(--dark);border-top:6px solid var(--trim)}
+.sl-tray .outcome{flex:1;margin:0;background:#141416}.sl-wait{margin:0;color:#D9D3C4;font-size:17px}
+.sl-stake{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0;padding:16px 18px 20px;background:var(--body-c);border-radius:0 0 12px 12px}
+.sl-stake label{font-weight:600;color:#fff}.sl-stake small{color:#F1EDE2;font-size:14px}
+.sl-stake input{width:120px;min-height:52px;box-sizing:border-box;font:900 24px var(--disp)}.sl-stake button{min-width:130px}
+.sl-shut{margin:0;padding:20px 18px;background:var(--body-c);border-radius:0 0 12px 12px;font-weight:600;color:#fff}
+.sl-pays table{width:100%;border-collapse:collapse}
+.sl-pays caption{padding:0 0 6px;text-align:left;font:900 24px var(--disp)}
+.page .sl-pays th,.page .sl-pays td{padding:6px 8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:right;color:var(--ink);font:900 21px/1.2 var(--disp);font-variant-numeric:tabular-nums}
+.page .sl-pays th{text-align:left}.page .sl-pays thead th{font:500 13px var(--body);color:var(--mute);text-align:right}.page .sl-pays thead th:first-child{text-align:left}
+.page .sl-pays td:last-child{font:500 15px var(--body);color:var(--mute)}
+.page .sl-pays tbody tr:last-child th,.page .sl-pays tbody tr:last-child td{border:0}
+.pics{display:flex;gap:4px}.pics svg{width:34px;height:34px;padding:3px;box-sizing:border-box;border-radius:4px;background:#EDE5D0}
+.page .sl-pays tr.hit th,.page .sl-pays tr.hit td{background:var(--acc-tint);color:var(--acc3)}
+.sl-pays p{margin:10px 0 0}
+.cs-limit{margin:26px 0 0;padding:12px 0;border-block:1px solid var(--line)}.page .cs-limit{max-width:none}
+.sl-fair h4{margin:24px 0 6px}.sl-fair strong{font:900 26px/1 var(--disp);color:var(--acc3)}
+.sl-strip{list-style:none;display:flex;flex-wrap:wrap;margin:12px 0 0;padding:0}
+.sl-strip li{width:50px;padding:6px;box-sizing:border-box;background:#EDE5D0;border-right:1px solid #B8AE8F}.sl-strip svg{width:100%;height:auto}
+/* The reels: all start together and stop one after the other, at the same moments whatever they show. */
 @media (prefers-reduced-motion:no-preference){
-  .spun .reels i{animation:drop .42s cubic-bezier(.2,.8,.3,1.15) both}.spun .reels span:nth-child(2) i{animation-delay:.12s}.spun .reels span:nth-child(3) i{animation-delay:.26s}
+  .spun .reel i{animation:reel calc(1s + var(--i)*.5s) cubic-bezier(.12,.62,.3,1) both}
+  .spun .reel.hit{animation:hit .01s 2.6s both}
+  .spun .sl-lever i{animation:lever .7s ease-in-out}
+  .spun .sl-tray>*{animation:late .01s 2.1s both}.m-vault .spun .sl-tray>*{animation-delay:2.6s}
+  .spun .sl-pays .hit{animation:late .01s 2.6s both}
 }
-@keyframes drop{from{transform:translateY(-110%)}}
-@media (max-width:760px){.machine{grid-template-columns:minmax(0,1fr);gap:18px}.reels{padding:14px 12px}.reels i{font-size:84px}.machine label{flex:1}.machine input{width:100%}}
+@keyframes reel{from{transform:translateY(var(--y))}}
+@keyframes lever{45%{transform:rotate(58deg) scaleY(.7)}}
+@keyframes late{from{visibility:hidden}}
+@keyframes hit{from{outline-color:transparent}}
+@media (max-width:900px){
+  .sl .lede{display:none}.sl .tabs{margin-bottom:10px}
+  .sl-room{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:14px}
+  .sl-cab{margin:0 22px 0 -10px}.sl-lever{right:-26px;width:22px}.sl-lever i{height:86px;left:7px}
+  .sl-glass{padding:10px 10px 12px}.sl-reels{padding:8px;gap:6px}
+  .sl-tray{padding:10px;min-height:118px}.sl-stake{padding:12px 10px 16px}.sl-stake button{flex:1}.sl-stake label{width:100%}
+  .sl-strip li{width:12.5%}
+}

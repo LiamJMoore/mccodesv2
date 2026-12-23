@@ -494,15 +494,20 @@ function item_art_draw(string $kind, int $seed): string
     return "<g transform='" . ($long ? 'translate(11 10) scale(.66)' : 'translate(7.5 6.5) scale(.765)') . ((float)$turn !== 0.0 ? " rotate({$turn} 32 32)" : '') . "'>{$out}</g>";
 }
 
+/** Which picture an item has: its kind of object, its colours, and the step of its edge. Two items with the same three share one. */
+function item_art_of(array $item): array
+{
+    $kind = item_art_kind($item);
+    $plain = !preg_match('/(^|;|\|)[ab][ -]/', MCC_ITEM_SHAPES[$kind]);       // nothing in it takes a tint, so every seed looks the same
+    return [$kind, $plain ? 0 : (int)(($item['itmid'] ?? 0) ?: crc32((string)($item['itmname'] ?? ''))) % count(MCC_ITEM_TINTS), item_art_grade($item)];
+}
+
 /** The picture of an item. See the top of this file. */
 function item_art(array $item, int $size = 56): string
 {
     static $drawn = [];
     $size = max(16, min(512, $size));
-    $kind = item_art_kind($item);
-    $grade = item_art_grade($item);
-    $plain = !preg_match('/(^|;|\|)[ab][ -]/', MCC_ITEM_SHAPES[$kind]);       // nothing in it takes a tint, so every seed looks the same
-    $seed = $plain ? 0 : (int)(($item['itmid'] ?? 0) ?: crc32((string)($item['itmname'] ?? ''))) % count(MCC_ITEM_TINTS);
+    [$kind, $seed, $grade] = item_art_of($item);
     $id = "ia-{$kind}-{$seed}-{$grade}";
     $open = "<svg class='item-art' viewBox='0 0 64 64' width='{$size}' height='{$size}' aria-hidden='true' focusable='false'>";
     if (isset($drawn[$id])) {

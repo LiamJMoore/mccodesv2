@@ -20,3 +20,20 @@
 .pick label:has(:focus-visible){outline:2px solid var(--acc3);outline-offset:1px}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}.pick small{display:block;color:var(--mute);font-size:13px}
 .pick span{min-width:0;overflow-wrap:anywhere}
+/* An inked line on ruled paper (engine/mods/WorthView.php), with the same figures as a table under it. */
+.ln{position:relative;touch-action:pan-y;color:#26221B}.ln svg{display:block;width:100%;height:auto}.ln .narrow{display:none}
+.ln text{font:500 13px var(--body);fill:#5D5546;font-variant-numeric:tabular-nums}
+.ln .rule{stroke:#D3CAB4}.ln .nil{stroke:#8D8471}.ln .margin{stroke:#C77A70}
+.ln .line{fill:none;stroke:#1F3F6E;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.ln .end,.ln .pt{fill:#1F3F6E;stroke:#EDE7D6;stroke-width:2}.ln .pt{stroke-width:1}
+.ln .also{stroke:#8A5A12;stroke-dasharray:7 4}.ln circle.also{fill:#8A5A12}.ln .third{stroke:#5D5546;stroke-dasharray:2 5}.ln circle.third{fill:#5D5546}
+.ln circle{stroke-dasharray:none!important}.ln .end-t{fill:#17140E;font-weight:700;paint-order:stroke;stroke:#EDE7D6;stroke-width:6px;stroke-linejoin:round}
+.ln .now{stroke:#96291F;stroke-width:1.5;stroke-dasharray:6 4}.ln .now-t{fill:#96291F;font-weight:600;paint-order:stroke;stroke:#EDE7D6;stroke-width:4px}
+.ln .read path{stroke:#26221B}.ln .read circle{fill:#17140E}
+.readout{position:absolute;top:-6px;left:0;margin:0;padding:4px 10px;border-radius:4px;background:#17140E;color:#F1EDE2;font-weight:600;font-size:14px;white-space:nowrap;pointer-events:none;opacity:0}.reading .readout{opacity:1}
+.figures summary{padding:12px 0;cursor:pointer;color:var(--mute);font-weight:500}.figures div{max-height:340px;overflow:auto}
+.page .figures table{width:100%;border:0;border-collapse:collapse;background:none;color:inherit}.page .figures th,.page .figures td{padding:7px 6px;border:0;border-bottom:1px solid #8D847155;background:none;color:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.page .figures th:first-child{text-align:left;font-weight:500}
+@media (max-width:760px){.ln .wide{display:none}.ln .narrow{display:block}}
+.paper{box-sizing:border-box;width:100%;min-width:0;margin:26px 0 0;padding:20px 22px 14px;background:#EDE7D6;color:#26221B;border-radius:4px;border-bottom:5px solid #C3B99F}.paper h4{margin:0 0 8px;color:#17140E;font-size:26px}
+.page .paper b{color:inherit}.paper .note{margin:8px 0 0;color:#5D5546;font-size:14px}.page .paper a{color:#7A2A20}.paper .figures summary{color:#5D5546}
+@media (max-width:760px){.page .paper{width:auto;margin:22px -14px 0;border-radius:0;padding:18px 14px 12px}}

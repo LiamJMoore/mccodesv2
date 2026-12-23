@@ -28,3 +28,11 @@
   .term{grid-template-columns:22px minmax(0,1fr);gap:8px 12px}.term-pay{grid-column:2;grid-template-columns:auto 1fr auto}.term-pay .sum{text-align:left}.term-pay small{grid-column:auto}
   .term-bar{height:34px}.invest-form>.big,.play>.big{width:100%}.invest-form .amount{width:100%}
 }
+/* what else the money could do, and what it has done */
+.invest-form .paper{justify-self:stretch}.ways{width:100%}.ways h4,.past h4{margin:0 0 6px}
+.page .ways .slip li>span:last-child,.ways .slip output{text-align:right;color:var(--ink);font-weight:600;max-width:46%}
+.past{margin-top:30px;border-top:1px solid var(--line);padding-top:20px}.made{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 8px}.made b{font:900 38px/1 var(--disp)}.made span{color:var(--mute)}
+.past ol{list-style:none;margin:0;padding:0}.past li{display:grid;grid-template-columns:190px minmax(0,1fr) 250px;gap:6px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.p-when{color:var(--mute)}.p-bar{display:block;width:var(--w);height:16px;background:repeating-linear-gradient(135deg,#2A2A2E 0 4px,#1D1D21 4px 8px)}.p-bar i{display:block;width:var(--k);height:100%;background:#B98A22}
+.p-sum{text-align:right;font-variant-numeric:tabular-nums}.p-sum small{display:block;color:var(--mute);font-size:13px}
+@media (max-width:760px){.past li{grid-template-columns:auto minmax(0,1fr)}.p-bar{grid-column:1/-1;grid-row:2;height:10px}}

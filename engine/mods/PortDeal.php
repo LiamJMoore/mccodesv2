@@ -41,7 +41,7 @@ function port_me(int $userid, bool $lock = false): array
     $m = $db->row($sql, [$userid]);
     if ($m === null) {
         $db->exec("INSERT IGNORE INTO `v4_port_me` (`userid`, `habits`) VALUES (?, '')", [$userid]);
-        $m = $db->row($sql, [$userid]);
+        $m = $db->row($sql . ($lock ? '' : ' FOR UPDATE'), [$userid]);          // made this instant by another of their windows: only a locking read sees that
     }
     foreach ($m as $k => $v) {
         $m[$k] = in_array($k, ['habits', 'day'], true) ? $v : (int)$v;

@@ -1,3 +1,9 @@
-.cart{display:flex;gap:14px;align-items:flex-end;margin:22px 0 20px;padding:0 14px;border-bottom:12px solid #4A3A26;max-width:640px}
-.cart svg{display:block;flex:1 1 0;min-width:0;height:auto;margin-bottom:-1px}
-@media (max-width:560px){.cart{gap:8px;padding:0 8px}}
+.lb-street{position:relative;overflow:hidden;border-radius:10px;background:#22282F}
+.lb-street>svg{display:block;width:100%;height:auto}
+.lb-say{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;padding:14px 20px 18px}
+.lb-say p{margin:0}.lb-say p b{font:900 34px/1 var(--disp);color:var(--acc3)}
+.lb-say form{display:flex;align-items:center;gap:12px;margin:0}
+.lb-odds{list-style:none;margin:0 0 12px;padding:0;max-width:640px}
+.lb-odds li{display:grid;grid-template-columns:74px 1fr;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.lb-odds b{font:900 20px var(--disp)}
+.cs-limit{margin:22px 0 0;padding:12px 0;border-block:1px solid var(--line)}.page .cs-limit{max-width:none}

@@ -34,9 +34,9 @@ if ((int)$ir['gang'] > 0) {
         echo "<li><div><b><a href='gangs.php?action=view&amp;ID={$g['id']}'>{$g['name']}</a></b>" . ($g['pitch'] !== '' ? "<p>{$g['pitch']}</p>" : '') . '<small>' . number_format($g['members']) . ($g['members'] === 1 ? ' member, ' : ' members, ')
             . number_format($g['active']) . " seen this week. {$g['where']}.</small></div><a class='btn ghost' href='gangs.php?action=apply&amp;ID={$g['id']}'>Ask to join</a></li>";
     }
-    echo '</ul><p><a href="gangs.php">Every gang in town</a></p>';
+    echo '</ul><p><a href="gangcentral.php">Every gang in town</a></p>';
 } else {
-    echo '<p>No gang has a place open just now. <a href="gangs.php">See who there is</a>, or <a href="creategang.php">start your own</a>.</p>';
+    echo '<p>No gang has a place open just now. <a href="gangcentral.php">See who there is</a>, or <a href="creategang.php">start your own</a>.</p>';
 }
 
 // ---- a mentor

@@ -32,16 +32,20 @@ $slot = fn (string $function, array $with = []): string => function_exists($func
 $plural = fn (int $n, string $word): string => number_format($n) . " {$word}" . ($n === 1 ? '' : 's');
 $level = (int)$ir['level'];
 $todo = home_suggestions($ir) ?: [['href' => 'explore.php', 'icon' => 'compass', 'title' => 'Nothing is waiting on you', 'text' => 'Energy and brave come back on their own. Until then, take a walk.', 'do' => 'See the city', 'urgent' => false]];
-$lead = array_shift($todo);
+$start = guide_begin($ir);                              // the first hour: its form, and for somebody at the very start what leads the page
+$said .= $start['said'];
+$lead = $start['lead'] ?? array_shift($todo);
 
 // ---- the lead, and what else could be done
 echo $said . "<div class='home'>
 <section class='lead'>
   <span class='lead-ic'>" . ui_icon($lead['icon'], 60) . "</span>
   <div><h2>{$lead['title']}</h2><p>{$lead['text']}</p></div>
-  <a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>
+  " . ($lead['form'] ?? "<a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>") . "
 </section>";
-if ($todo) {
+if ($start['begin']) {
+    echo guide_bars($ir);
+} elseif ($todo) {
     echo "<nav class='next' aria-label='Also worth doing'>";
     foreach (array_slice($todo, 0, 4) as $t) {
         echo "<a href='{$t['href']}'>" . ui_icon($t['icon'], 20) . "<span><b>{$t['title']}</b><small>{$t['text']}</small></span></a>";
@@ -49,6 +53,8 @@ if ($todo) {
     echo '</nav>';
 }
 $shown = 0;
+$later = '';                                          // at the start, everything but the list and the story waits in a fold further down
+$told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
 foreach (['guide_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
     if ($shown === 3) {
         break;                              // three things to look at are plenty; what is left does not even ask the database
@@ -56,7 +62,11 @@ foreach (['guide_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 
     $block = $slot($fn, $with);
     if ($block !== '') {
         $shown++;
-        echo "<div class='home-slot'>{$block}</div>";
+        if ($start['begin'] && $fn !== 'guide_home' && !($fn === 'story_home' && $told)) {
+            $later .= "<div class='home-slot'>{$block}</div>";
+        } else {
+            echo "<div class='home-slot'>{$block}</div>";
+        }
     }
 }
 
@@ -64,30 +74,32 @@ foreach (['guide_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 
 $daily = once('daily', fn () => daily_status($userid, $level));
 $season = once('season', fn () => season_status($userid));
 $missions = once('missions', fn () => missions_today($userid, $level));
-echo "<div class='home-cols'><section class='today'><h3>Today</h3><ul class='jobs'>";
+$today = "<section class='today'><h3>Today</h3><ul class='jobs'>";
 foreach ($missions as $m) {
     $now = min((int)$m['progress'], (int)$m['target']);
     $state = (int)$m['claimed'] !== 0 ? 'Paid' : ($now >= (int)$m['target'] ? 'Collect' : number_format($now) . ' of ' . number_format((int)$m['target']));
-    echo "<li" . ($state === 'Paid' ? " class='done'" : '') . "><a href='missions.php'><span>" . ($state === 'Paid' ? ui_icon('check', 16) : '') . mission_text($m) . "</span><b>{$state}</b><i class='bar'><i style='--v:" . (int)floor($now / max(1, (int)$m['target']) * 100) . "%'></i></i></a></li>";
+    $today .= "<li" . ($state === 'Paid' ? " class='done'" : '') . "><a href='missions.php'><span>" . ($state === 'Paid' ? ui_icon('check', 16) : '') . mission_text($m) . "</span><b>{$state}</b><i class='bar'><i style='--v:" . (int)floor($now / max(1, (int)$m['target']) * 100) . "%'></i></i></a></li>";
 }
 $pips = $daily['streak'] === 0 ? 0 : ($daily['streak'] - 1) % 7 + 1;
-echo "</ul>
+$today .= "</ul>
 <a class='streak' href='daily.php'><span>" . ($daily['streak'] > 0 ? $plural($daily['streak'], 'day') . ' in a row' : 'No streak yet') . "</span><i aria-hidden='true'>";
 for ($i = 1; $i <= 7; $i++) {
-    echo '<i' . ($i <= $pips ? " class='on'" : ($i === $pips % 7 + 1 && !$daily['claimed'] ? " class='due'" : '')) . '></i>';
+    $today .= '<i' . ($i <= $pips ? " class='on'" : ($i === $pips % 7 + 1 && !$daily['claimed'] ? " class='due'" : '')) . '></i>';
 }
-echo '</i><b>' . ($daily['claimed'] ? 'Claimed' : 'Not claimed') . "</b></a>
+$today .= '</i><b>' . ($daily['claimed'] ? 'Claimed' : 'Not claimed') . "</b></a>
 <a class='streak' href='season.php'><span>Season pass, tier {$season['tier']}</span><i class='bar'><i style='--v:" . (int)floor($season['into'] / MCC_SEASON_POINTS_PER_TIER * 100) . "%'></i></i><b>" . number_format($season['xp']) . " points</b></a>
-</section>
-
-<div><section class='feed'><header><h3>What happened to you</h3><a href='events.php'>All events</a></header>";
+</section>\n";
+echo "<div class='home-cols'>" . ($start['begin'] ? '' : $today) . "<div><section class='feed'><header><h3>What happened to you</h3><a href='events.php'>All events</a></header>";
 $feed = home_events($userid, 5);
 foreach ($feed as $ev) {
     echo '<div' . ((int)$ev['unread'] ? " class='new'" : '') . '><small>' . ((int)$ev['unread'] ? 'New, ' : '') . notify_ago((int)$ev['time']) . "</small><p>{$ev['text']}</p></div>";
 }
 echo ($feed ? '' : "<p class='quiet'>Nothing yet. Give it time.</p>") . '</section>';
 $wire = $slot('wire_home', [6]);
-echo ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
+echo ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
+if ($start['begin']) {
+    echo "<details class='later' id='later'><summary>The rest of your desk <small>Missions, your rank, who runs the city, a notepad. It opens out when the list is done.</small></summary><div class='home'>{$later}{$today}";
+}
 
 // ---- the player: who they are, and how they measure up
 $gang = home_facts($ir)['gang'];
@@ -110,5 +122,5 @@ echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and w
 
 <section class='notes'><h3><label for='pn'>Notepad</label></h3>"
     . play_form('index.php', 'notepad', "<textarea id='pn' rows='4' name='pn_update' maxlength='500' placeholder='Names, debts, plans. Only you can read it.'>" . e((string)$ir['user_notepad']) . "</textarea><button class='ghost'>Save</button>")
-    . '</section></div>';
+    . '</section></div>' . ($start['begin'] ? '</details></div>' : '');
 $h->endpage();

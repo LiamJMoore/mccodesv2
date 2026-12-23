@@ -84,28 +84,20 @@ function shop_ticket(string $price): string
 <text x='352' y='92' text-anchor='middle' font-family='Big Shoulders,Impact,sans-serif' font-weight='900' font-size='52' fill='#7A2C27'>30</text><text x='352' y='116' text-anchor='middle' font-family='Barlow,sans-serif' font-weight='600' font-size='16' fill='#5B4A2A'>days</text><path d='M214 120l18-22 18 22-18 26z' fill='#C9A24A'/></svg>";
 }
 
-/** The club's front door, with the light on behind it. $street shows the wall above it too, with the sign. */
-function shop_door(bool $street = false): string
+/** The club's front door, with the light on behind it. */
+function shop_door(): string
 {
-    $wall = '';
-    for ($y = -600; $street && $y < 0; $y += 40) {
-        $wall .= "<path d='M0 {$y}h260M" . implode("M", array_map(fn (int $x): string => ($x + ($y / 40 % 2 ? 26 : 0)) . " {$y}v40", [0, 52, 104, 156, 208])) . "' stroke='#1D1113' stroke-width='3'/>";
-    }
-    foreach ($street ? ['C', 'L', 'U', 'B'] : [] as $i => $l) {
-        $wall .= ($i ? '' : "<path d='M92 -262h76v212H92z' fill='#17130F'/><path d='M98 -256h64v200H98z' fill='none' stroke='#7A2C27' stroke-width='3'/><path d='M168 -230h26M168 -90h26' stroke='#17130F' stroke-width='8'/>")
-            . "<text x='130' y='" . (-212 + $i * 48) . "' text-anchor='middle' font-family='Big Shoulders,Impact,sans-serif' font-weight='900' font-size='46' fill='#F2CF6B'>{$l}</text>";
-    }
-    return "<svg class='clubdoor' viewBox='" . ($street ? "0 -490 260 820' preserveAspectRatio='xMidYMax slice" : '0 0 260 330') . "' aria-hidden='true'><path d='M0 -600h260v930H0z' fill='#2A1A1D'/>{$wall}<path d='M0 40h260M0 80h50M0 120h50M0 160h50M0 200h50M0 240h50M0 280h50M210 80h50M210 120h50M210 160h50M210 200h50M210 240h50M210 280h50M26 40v40M26 120v40M26 200v40M26 280v40M234 40v40M234 120v40M234 200v40M234 280v40M10 80v40M10 160v40M10 240v40M250 80v40M250 160v40M250 240v40' stroke='#1D1113' stroke-width='3'/>
+    return "<svg class='clubdoor' viewBox='0 0 260 330' aria-hidden='true'><path d='M0 0h260v330H0z' fill='#2A1A1D'/><path d='M0 40h260M0 80h50M0 120h50M0 160h50M0 200h50M0 240h50M0 280h50M210 80h50M210 120h50M210 160h50M210 200h50M210 240h50M210 280h50M26 40v40M26 120v40M26 200v40M26 280v40M234 40v40M234 120v40M234 200v40M234 280v40M10 80v40M10 160v40M10 240v40M250 80v40M250 160v40M250 240v40' stroke='#1D1113' stroke-width='3'/>
 <path d='M50 60h160v262H50z' fill='#17130F'/><path d='M62 72h136v250H62z' fill='#F2CF6B'/><path d='M62 72h136v250H62z' fill='#E3B53A' opacity='.55'/><path d='M62 72l74 16v234H62z' fill='#1F3A33'/><path d='M72 92l54 11v78l-54-5zM72 194l54 4v104H72z' fill='#17302A'/><circle cx='127' cy='196' r='5' fill='#C9A24A'/>
 <path d='M152 322v-82q0-20 12-23h18q12 3 12 23v82z' fill='#17130F'/><circle cx='173' cy='203' r='12' fill='#17130F'/><path d='M157 197h32l-5-15h-22z' fill='#17130F'/><path d='M172 220l-4 8 5 14 5-14-4-8z' fill='#7A2C27'/>
 <path d='M44 50h172v14H44z' fill='#C9A24A'/><path d='M20 322h220v8H20z' fill='#4B4034'/><path d='M88 18h84v26H88z' fill='#17130F'/><path d='M101 24l7 7-7 7-7-7zM130 24l7 7-7 7-7-7zM159 24l7 7-7 7-7-7z' fill='#E3B53A'/></svg>";
 }
 
-/** What each tier gives, for the club's table: [words, regular, insider, high table]. true is a mark, text is said as it is. */
+/** What each tier gives, in words, for the counter and for the table under the club's panel (engine/mods/ClubRoom.php): [words, regular, insider, high table]. true is a mark, text is said as it is. */
 function shop_tier_rows(array $members): array
 {
     $of = fn (int $t, string $k): int => ($members[$t]['contents'][$k] ?? 0);
-    $rows = [['Energy comes back twice as fast', true, true, true], ['A friends list and a black list, with notes', true, true, true], ['A mark beside your name, if you want one', true, true, true]];
+    $rows = [['Energy comes back twice as fast', true, true, true], ['A friends list and a black list, with notes', true, true, true], ['A mark beside your name, if you want one', true, true, true], ['A keepsake to collect in each calendar month', true, true, true]];
     foreach (MCC_UPGRADES as $u) {
         $rows[] = [rtrim($u['what'], '.'), $u['tier'] <= 1, $u['tier'] <= 2, true];
     }

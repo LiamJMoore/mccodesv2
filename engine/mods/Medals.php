@@ -15,6 +15,7 @@ const MCC_MEDAL_SHELVES = [
     'wanted' => ['The Most Wanted', ['bosses', 'boss_damage'], ['#D9CDB0', '#A3322C']],
     'gym' => ['The gym', ['gym'], ['#1F5B47', '#D9CDB0']],
     'rank' => ['Standing', ['level', 'story'], ['#3B2E6B', '#E3B53A']],
+    'roads' => ['The road', ['landmarks'], ['#1F5B6B', '#E9D9A8']],
     'habit' => ['Turning up', ['streak', 'missions'], ['#23486B', '#C9D6DE']],
     'motors' => ['Motors', ['cars_stolen', 'races_won'], ['#17171A', '#F1EDE2']],
     'trade' => ['Trade', ['trade_profit', 'barrels', 'errands', 'shop_buy'], ['#6B4A1F', '#E9D9A8']],
@@ -22,7 +23,7 @@ const MCC_MEDAL_SHELVES = [
 ];
 const MCC_MEDAL_ICONS = ['crimes' => 'mask', 'crime_money' => 'bank', 'heists' => 'vault', 'heist_money' => 'gem', 'fights_won' => 'fist', 'bounties' => 'crosshair', 'bosses' => 'target', 'boss_damage' => 'swords', 'gym' => 'dumbbell',
     'level' => 'star', 'story' => 'book', 'streak' => 'clock', 'missions' => 'check', 'cars_stolen' => 'car', 'races_won' => 'flag', 'trade_profit' => 'crate', 'barrels' => 'barrel', 'errands' => 'users', 'shop_buy' => 'bag',
-    'courses' => 'cap', 'cases' => 'eye', 'crafted' => 'hammer', 'relics' => 'pick', 'votes_cast' => 'hall'];
+    'courses' => 'cap', 'cases' => 'eye', 'crafted' => 'hammer', 'relics' => 'pick', 'votes_cast' => 'hall', 'landmarks' => 'map'];
 /** metal => [its name, face, edge, the mark struck in it] */
 const MCC_MEDAL_METALS = [['Bronze', '#B5753F', '#7C4A22', '#3A1F0B'], ['Silver', '#B9BEC4', '#7C828A', '#2B2F35'], ['Gold', '#E3B53A', '#A67A17', '#3B2904'], ['Black', '#2B2B31', '#E3B53A', '#F2CF6B']];
 

@@ -92,6 +92,21 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Nameplates | `plates.php` | `Plates.php`, `images/plates/` | A page that lists people prints `plate_name($id, $username)`. The pictures are drawn by `tools/dev/plates.py` |
 | Subjects at school | `education.php` | `School.php` | A course finds its own subject by the stat it gives most of |
 | Your edge | `edge.php` | `engine/Bonus.php` | Every bonus and where it comes from: give `bonus_provide()` a name and a page |
+| Landmarks | `landmark.php` | `Landmark*.php` | One place per city, by number; a city the owner adds gets the milestone. `tools/dev/landmark_odds.php` plays the four contests |
+| The Picture House | `cinema.php` | `Cinema.php`, `engine/cinema/book.php` | Each week's biggest public deeds as silent pictures, and a vote |
+| The Hard Bench | `hardbench.php` | `Bench.php` | Give money or things; the city fills three shelves for shared bonuses |
+| The Tip, the pawnbroker | `tip.php`, `pawn.php` | `Tip.php`, `Pawn.php` | What a shop gives nothing for lands on the Tip: `tip_leave()` |
+| Gyms | `gym.php` | `Gym.php`, `GymArt.php` | Eight gyms and three rooms, joined once by training and a fee, each adding percent by stat under the `gym_gain` cap |
+| Casino floor | `casino.php`, `slotsmachine.php`, `roulette.php`, `lucky.php` | | Odds are counted from the strips; one daily limit with the Back Room |
+| Crimes as scenes | `criminal.php` | `CrimeScene.php` | Each kind has its place; "Why" shows what makes the chance |
+| The bag | `inventory.php`, `iteminfo.php` | `Kit.php`, `KitArt.php` | A starred thing cannot be sold, sent, listed, pawned or thrown away: ask `kit_starred()` |
+| The daily paper | `newspaper.php` | `Courier*.php`, `SmallAds.php`, `engine/courier/` | Teach it a new Wire line in `MCC_COURIER_KNOWS` |
+| The books | `books.php` | `Worth.php`, `WorthView.php` | One line a day per active player; `worth_of()` is the only net worth sum |
+| Finding people | `search.php`, `targets.php`, `notebook.php` | `Seek.php`, `Notebook.php`, `Contacts.php` | `seek_unseen()` says whose city must not be named |
+| Gangs with room | `gangcentral.php` | | A gang pins a card to its door; players apply, walk in or put their name up |
+| Club room | `store.php` | `ClubRoom.php` | The club's panel, and a member's monthly keepsake |
+| First hour | `index.php` | | New players are signed in at once and led through eight steps; the full home page opens afterwards |
+| Cabs | `taxi.php` | `Cab*.php` | Drivers remember a player and sometimes pass on a true tip; two shifts a day |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
 | Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
 | Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |

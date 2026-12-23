@@ -62,3 +62,11 @@
   .all-places>div{columns:2 140px;column-gap:16px}
   .all-places a{min-height:40px}
 }
+
+/* somebody's first day: four doors, and the long list folded (explore.php) */
+.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 22px;margin:4px 0 0;border-block:1px solid var(--line)}
+.doors a{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;color:var(--ink)!important}
+.doors .ic{color:var(--acc)}.doors b{display:block;line-height:1.25}.doors a:hover b{text-decoration:underline}
+.doors small{display:block;color:var(--mute);font-size:13.5px;line-height:1.3}
+.all-places summary{min-height:44px;padding:10px 0;font-size:18px;font-weight:600;cursor:pointer}
+@media (max-width:900px){.doors{grid-template-columns:1fr 1fr;gap:0 14px}.doors a{border-bottom:1px solid var(--line)}.doors a:nth-child(n+3){border-bottom:0}}

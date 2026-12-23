@@ -43,7 +43,6 @@ function caper_stage(int $userid, array $who, array $row, string $said, string $
     if (!$ways) {
         return $said . play_form('criminal.php', 'crime', $button('leave', 'The job fell through. Go home', 'btn'), $hidden, '', $token);
     }
-    $trade = MCC_CAPER_TRADES[$job['trade']];
     $done = (int)$db->value('SELECT `done` FROM `v4_crime_mastery` WHERE `userid` = ? AND `crime` = ?', [$userid, $job['crime']], 0);
     $extra = crime_extra(bonus_percent($userid, 'crime_pay') + (weather_crime_hours($c) !== '' ? MCC_WEATHER_HOURS_PAY : 0), bonus_percent($userid, 'crime_success'), $done, crime_streak($userid)['streak']);
     $chance = caper_press_chance($c, $who, $row, $extra['chance']) ?? 0;
@@ -56,13 +55,14 @@ function caper_stage(int $userid, array $who, array $row, string $said, string $
     $look = max(1, (int)round($cost * MCC_SCENE_LOOK['cost'] / 100));
     $level = caper_level((int)($row['skill'][$job['trade']] ?? 0));
 
-    $city = (int)$who['location'];
-    $art = street_scene(MCC_STREETS_DISTRICTS[$trade['at']][0], ['district' => $trade['at'], 'weather' => weather_at($city)['key'], 'seed' => $city * 7 + (int)$job['crime'], 'figure' => $m['fig'], 'walk' => $first]);
+    $light = crime_light((int)$who['location']);
+    $place = crime_place((string)$c['cgNAME'], $job['trade']);
+    $art = crime_scene($place, $light, crime_tier($level), $first ? 'walk' : '', $m['fig']);
     $pips = '';
     for ($i = 0; $i < $job['steps']; $i++) {
         $pips .= '<i' . ($i < $job['step'] ? " class='on'" : ($i === $job['step'] ? " class='now'" : '')) . '></i>';
     }
-    $out = "<div class='caper'><div class='street-view'>{$art}<p class='street-name'>" . e($first ? MCC_STREETS_DISTRICTS[$trade['at']][0] : (string)$c['crimeNAME']) . "</p></div>
+    $out = "<div class='caper' style='{$light['style']}'><div class='street-view'>{$art}<p class='street-name'>" . e($first ? (string)($c['cgNAME'] ?? 'Odd jobs') : (string)$c['crimeNAME']) . "</p></div>
 <p class='caper-at'><span class='steps' aria-hidden='true'>{$pips}</span><span>Decision " . ($job['step'] + 1) . " of {$job['steps']}</span><span class='hand'>" . ($first ? 'Up to <b>' . $money(100) . '</b>, and more if you are bold' : 'In your hands <b>' . $money(caper_hand($job)) . '</b> of ' . $money((int)$job['pot'])) . '</span></p>'
         . $said . "<section class='happens'><h4 tabindex='-1' data-now>" . e($m['title']) . '</h4><p>' . e($m['text']) . '</p></section>';
     $list = '';

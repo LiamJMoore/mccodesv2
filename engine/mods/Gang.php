@@ -31,7 +31,7 @@ const MCC_GANG_MAX = 2147483647;           // what a money column holds: more wo
 
 /** What a rank can be allowed to do: key => [the words on the tick box, what it covers]. */
 const MCC_GANG_CAN = [
-    'invite' => ['Take people in', 'answers applications'],
+    'invite' => ['Take people in', 'answers applications, invites, writes the card on the door'],
     'kick' => ['Throw people out', 'anybody with no rank or office'],
     'vault' => ['Pay from the vault', 'up to the daily limit'],
     'lend' => ['Lend from the vault', 'answers people who ask, up to the same daily limit'],
@@ -201,7 +201,7 @@ function gang_log_once(int $gang, string $html): void
 function gang_get(int $gang): ?array
 {
     global $db;
-    return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`rung`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
+    return $gang > 0 ? $db->row('SELECT `g`.*, `oc`.*, `h`.`xp`, `h`.`week`, `h`.`emblem`, `h`.`open`, `h`.`pitch`, `h`.`want_level`, `h`.`want_hours`, `h`.`want_lang`, `h`.`rung`, `k`.`room`, `k`.`level`, `k`.`cost`, `k`.`shifts`, `k`.`shifts_need`, `k`.`goods`, `k`.`goods_need`,
         `o`.`stat`, `o`.`target`, `o`.`money`, `o`.`paid`, (SELECT COUNT(*) FROM `applications` WHERE `appGANG` = `g`.`gangID`) AS `asking`
         FROM `gangs` AS `g` LEFT JOIN `orgcrimes` AS `oc` ON `g`.`gangCRIME` = `oc`.`ocID` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID`
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
@@ -219,7 +219,7 @@ function gang_members(int $gang): array
 function gang_applications(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `a`.`appID`, `a`.`appTEXT`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`gang`, `u`.`laston` FROM `applications` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`appUSER`
+    return $db->all('SELECT `a`.`appID`, `a`.`appTEXT`, `a`.`appTIME`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`gang`, `u`.`laston` FROM `applications` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`appUSER`
                      WHERE `a`.`appGANG` = ? ORDER BY `a`.`appID` LIMIT 100', [$gang]);
 }
 
@@ -376,20 +376,22 @@ function gang_buy_room(int $gang, int $by, int $places): array
 
 /* ---- people ---- */
 
-/** Take in an applicant, or turn them away. */
-function gang_answer_application(int $gang, int $by, int $app, bool $accept): array
+/** Take in an applicant, or turn them away; $why is a key of MCC_CREW_NO, told to them with a no. */
+function gang_answer_application(int $gang, int $by, int $app, bool $accept, string $why = ''): array
 {
     global $db;
     // who it is from, so that their row can be locked first; everything is checked again once it is
     $who = (int)$db->value('SELECT `appUSER` FROM `applications` WHERE `appID` = ? AND `appGANG` = ?', [$app, $gang], 0);
-    return gang_act($gang, $by, 'invite', function (array $g, array $people) use ($db, $gang, $by, $app, $accept, $who) {
+    return gang_act($gang, $by, 'invite', function (array $g, array $people) use ($db, $gang, $by, $app, $accept, $who, $why) {
         if ($who === 0 || !isset($people[$who]) || $db->exec('DELETE FROM `applications` WHERE `appID` = ? AND `appGANG` = ? AND `appUSER` = ?', [$app, $gang, $who]) !== 1) {
             gang_refuse('That application is not there any more. Somebody may have answered it already.');
         }
         $by_link = gang_player_link($by, $people[$by]['username']);
         $who_link = gang_player_link($who, $people[$who]['username']);
         if (!$accept) {
-            event_add($who, "Your application to join the {$g['gangNAME']} gang was declined");
+            $why = isset(MCC_CREW_NO[$why]) ? $why : '';
+            crew_answered($app, 'no', $why);
+            event_add($who, "Your application to join the {$g['gangNAME']} gang was declined" . ($why !== '' ? ': &quot;' . MCC_CREW_NO[$why] . '.&quot;' : '.') . " <a href='gangcentral.php'>There are other doors</a>.");
             gang_log($gang, "{$by_link} turned down {$who_link}'s application.");
             return ['name' => $people[$who]['username']];
         }
@@ -400,8 +402,9 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept): ar
             gang_refuse('The gang is full. Buy more room first.');
         }
         $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$gang, $who]);
-        $db->exec('DELETE FROM `applications` WHERE `appUSER` = ?', [$who]);        // they have a gang now; other gangs need not answer
-        event_add($who, "Your application to join the {$g['gangNAME']} gang was accepted, Congrats!");
+        crew_answered($app, 'yes');
+        crew_settled($who);        // they have a gang now; other gangs need not answer
+        event_add($who, "Your application to join the {$g['gangNAME']} gang was accepted, Congrats! <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
         return ['name' => $people[$who]['username']];
     }, $who > 0 ? [$who] : []);
@@ -750,7 +753,7 @@ function gang_found(int $userid, string $name, string $desc): array
                     'gangCAPACITY' => MCC_GANG_START_ROOM, 'gangAMENT' => '']);
                 $db->insert('v4_gang', ['gang' => $id, 'week' => turf_week()]);
                 $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$id, $userid]);
-                $db->exec('DELETE FROM `applications` WHERE `appUSER` = ?', [$userid]);
+                crew_settled($userid);
                 wire_post('gang', $userid, "founded a gang: {$name}");
                 return ['ok' => true, 'id' => $id];
             });
@@ -785,11 +788,11 @@ function gang_disband(int $gang, int $by): array
     }, gang_close_people($gang), gang_close_gangs($gang));
 }
 
-/** Everybody gang_close() pays, tells or hands something to: lock them before the gang, as gang_act() does with $users. */
+/** Everybody gang_close() pays, tells or hands something to, those who asked to join included: lock them before the gang, as gang_act() does with $users. */
 function gang_close_people(int $gang): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? UNION SELECT `giver` FROM `v4_gang_stock` WHERE `gang` = ? AND `qty` > 0 UNION SELECT `userid` FROM `v4_spies` WHERE `home` = ? AND `live` = 1 UNION SELECT `userid` FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1', [$gang, $gang, $gang, $gang]), 'userid'));
+    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? UNION SELECT `giver` FROM `v4_gang_stock` WHERE `gang` = ? AND `qty` > 0 UNION SELECT `userid` FROM `v4_spies` WHERE `home` = ? AND `live` = 1 UNION SELECT `userid` FROM `v4_gang_debts` WHERE `gang` = ? AND `live` = 1 UNION SELECT `appUSER` FROM `applications` WHERE `appGANG` = ?', [$gang, $gang, $gang, $gang, $gang]), 'userid'));
 }
 
 /** The gangs it is at war with: they win when it closes. */
@@ -826,7 +829,7 @@ function gang_close(array $g): void
         }
     }
     $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `gang` = ?', [$gang]);
-    $db->exec('DELETE FROM `applications` WHERE `appGANG` = ?', [$gang]);
+    crew_fold($g);
     $db->exec('DELETE FROM `surrenders` WHERE `surWHO` = ? OR `surTO` = ?', [$gang, $gang]);
     foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book'] as $table) {
         $db->exec("DELETE FROM `{$table}` WHERE `gang` = ?", [$gang]);

@@ -7,3 +7,12 @@
 .back .all th,.back .all td{color:var(--ink);font-weight:700}
 @media (max-width:820px){.back{grid-template-columns:minmax(0,1fr);gap:12px}}
 .back .table{width:100%}
+
+.first{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;margin:18px 0 12px;padding:16px 0;border-block:1px solid var(--line);text-align:left}
+.first>.ic{color:var(--acc)}.first h4{margin:0;font-size:26px}.first p{margin:2px 0 0;color:#CFCABD}
+.on{margin:0 0 22px}.on .btn{margin-right:8px}
+.news,.changes{margin:6px 0 14px;padding:0;list-style:none;text-align:left}
+.news li,.changes li{padding:10px 0;border-bottom:1px solid var(--line)}
+.news p{margin:1px 0 0;line-height:1.45;overflow-wrap:anywhere}.news small{color:var(--acc3)}
+.changes li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px}.changes .ic{color:var(--acc)}
+@media (max-width:600px){.first{grid-template-columns:auto minmax(0,1fr)}.first .btn{grid-column:1/-1;text-align:center}}

@@ -2,19 +2,58 @@
 // Grew out of MCCodes v2 by Dabomstew & ColdBlooded, used under the MIT licence (see LICENSE).
 declare(strict_types=1);
 /**
- * LMCodes: find a player.
+ * LMCodes: finding people. The search is in the address, so it can be kept. The work is in engine/mods/Seek.php.
+ * searchname.php and searchlocation.php are older addresses for it.
  */
-global $db, $userid, $h;
+global $db, $ir, $userid, $h;
 require_once('globals.php');
-echo "<h3>Find somebody</h3>" . talk_search();
-$seen = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail` FROM `contactlist` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`cl_ADDED` WHERE `c`.`cl_ADDER` = ? ORDER BY `u`.`laston` DESC LIMIT 8', [$userid]);
-if ($seen) {
-    people_prime(array_column($seen, 'userid'));
-    echo "<h4>Your contacts</h4><ul class='people'>";
-    foreach ($seen as $r) {
-        echo people_row($r, "Level {$r['level']}", people_status($r));
-    }
-    echo '</ul>';
+$q = seek_asked($_GET);
+$wanted = (int)($q['city'] ?? 0);
+$cities = [];
+foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities` WHERE `cityminlevel` <= ? OR `cityid` IN (?, ?) ORDER BY `cityminlevel`, `cityid`', [(int)$ir['level'], (int)$ir['location'], $wanted]) as $c) {
+    $cities[(int)$c['cityid']] = text_show($c['cityname']);
 }
-echo "<p class='quiet'>Or go through <a href='userlist.php'>the whole list</a>, or see <a href='usersonline.php'>who is online</a>.</p>";
+echo '<h3>Find somebody</h3>' . people_tabs('search.php') . seek_form($q, $cities);
+
+if ($q === null) {
+    echo '<h4>Or start from here</h4>' . seek_ready($ir);
+    $seen = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail` FROM `contactlist` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`cl_ADDED` WHERE `c`.`cl_ADDER` = ? ORDER BY `u`.`laston` DESC LIMIT 8', [$userid]);
+    if ($seen) {
+        people_prime(array_column($seen, 'userid'));
+        echo "<h4>Your contacts</h4><ul class='people'>" . implode('', array_map(fn (array $r): string => people_row($r, "Level {$r['level']}", people_status($r)), $seen)) . '</ul>';
+    }
+    echo "<p class='quiet'>There is also <a href='userlist.php'>the whole list</a>, and <a href='usersonline.php'>who is online</a>.</p>";
+    $h->endpage();
+    exit;
+}
+
+$gangs = isset($q['gang']) ? seek_gangs($q['gang']) : [];
+$town = $wanted > 0 ? ($cities[$wanted] ?? null) : null;
+$ids = $wanted > 0 && $town === null ? [] : seek_ids($q, $userid, $gangs);
+$more = count($ids) > MCC_SEEK_MOST;
+$ids = array_slice($ids, 0, MCC_SEEK_MOST);
+$n = count($ids);
+$pages = max(1, (int)ceil($n / MCC_SEEK_PAGE));
+$page = min($pages, max(1, in_int('p', 1, $_GET)));
+echo "<section class='seek-found' aria-label='Who was found'><header><h4>" . ($more ? 'More than ' . MCC_SEEK_MOST : ($n === 0 ? 'Nobody' : number_format($n))) . ($n === 1 ? ' person' : ($n === 0 ? '' : ' people')) . '</h4><p>' . ($n > 1 ? MCC_SEEK_SORTS[seek_sort($q)][2] : '') . '</p></header>'
+    . seek_chips($q, $gangs, $town);
+if ($n === 0) {
+    echo match (true) {
+        $wanted > 0 && $town === null => talk_empty('map', 'No such city', 'Pick one from the card.'),
+        isset($q['gang']) && !$gangs => talk_empty('users', 'No gang by that name', "Try fewer letters, or look through <a href='gangcentral.php'>the gangs</a>."),
+        isset($q['name']) => talk_empty('search', 'Nobody by that name', 'Try fewer letters. They may also have changed it.'),
+        default => talk_empty('search', 'Nobody fits that', 'Take something off and look again.'),
+    };
+    if (!isset($q['folk'])) {
+        echo "<p class='seek-also'><a class='btn ghost' href='" . e(seek_url($q, ['folk' => 'all'])) . "'>Look among the residents too</a></p>";
+    }
+} else {
+    $rows = seek_rows(array_slice($ids, ($page - 1) * MCC_SEEK_PAGE, MCC_SEEK_PAGE), $userid);
+    people_prime(array_column($rows, 'userid'));
+    $notes = notes_about($userid, array_column($rows, 'userid'));
+    echo "<ul class='people'>" . implode('', array_map(fn (array $r): string => seek_row($r, $userid, $notes[(int)$r['userid']] ?? null), $rows)) . '</ul>' . talk_pager($page, $pages, fn (int $p): string => seek_url($q, ['p' => $p]));
+}
+echo "<ul class='seek-small'>" . ($more ? '<li>Only the first ' . MCC_SEEK_MOST . ' are listed. Ask for something more exact to see the rest.</li>' : '')
+    . (isset($q['city']) ? '<li>People who are travelling, lying low or have a price on their head are left out of a search by city. Nobody will say where they are.</li>' : '')
+    . ($n > 0 ? "<li>To keep this search, bookmark <a href='" . e(seek_url($q)) . "'>its address</a>.</li>" : '') . '</ul></section>';
 $h->endpage();
