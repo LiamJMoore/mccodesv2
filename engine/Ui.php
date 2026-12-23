@@ -200,7 +200,7 @@ function ui_scene(array $ir): string
 /** A menu link or hub card for a page that may not be installed: nothing at all when the page is missing. */
 function ui_if(string $page, callable $make): string
 {
-    return is_file(dirname(__DIR__) . '/' . $page) ? (string)$make() : '';
+    return is_file(dirname(__DIR__) . '/' . $page) && city_shut_page($page) === '' ? (string)$make() : '';       // nor a door to what the owner has shut
 }
 
 /** Every city: number => name. Asked for once a page; a page that has read the cities for itself hands them over with once('city_names', ...). */

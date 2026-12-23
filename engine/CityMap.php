@@ -204,7 +204,7 @@ function city_offices(array $ir): array
         'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'], ['apply.php', 'shield', 'Join the staff'], ['decisions.php', 'list', 'Decisions about you'],
             once('is_staff', fn () => is_staff()) ? ['staff.php', 'shield', 'Staff Panel'] : null],
     ];
-    return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]))), $groups);
+    return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]) && city_shut_page(strtok($l[0], '?')) === '')), $groups);
 }
 
 function city_page_exists(string $href): bool
