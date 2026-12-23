@@ -56,15 +56,15 @@ const MCC_ARMS_GONE = 14 * 86400;          // a holder who stays away this long 
 
 /** The kinds of thing there are: [name, for a weapon or armour, traits, the shapes in engine/ItemArt.php that are one]. The first of each side is what anything unknown is. */
 const MCC_ARMS_CLASSES = [
-    'club' => ['club', 'weapon', ['stop' => 1, 'trust' => 2, 'reach' => -1, 'weight' => 1], 'bat nailbat club cosh crowbar spanner sledge hammer pick boathook cranehook grapnel chain knuckles glove gloves belt'],
+    'club' => ['club', 'weapon', ['stop' => 1, 'trust' => 2, 'reach' => -1, 'weight' => 1], 'bat nailbat club cosh crowbar spanner sledge hammer pick boathook cranehook grapnel chain knuckles glove gloves belt lambleg selfiestick breakerbar pan putter boulder foamsword'],
     'blade' => ['short blade', 'weapon', ['quiet' => 3, 'weight' => -2, 'reach' => -2, 'trust' => 1], 'knife flick razor scalpel swordcane brokenbottle'],
-    'long' => ['long blade', 'weapon', ['reach' => 2, 'quiet' => 1, 'weight' => 1], 'machete cleaver sword sabre sabres rapier axe halberd billhook harpoon'],
-    'hand' => ['handgun', 'weapon', ['reach' => 1, 'quiet' => -1, 'weight' => -1], 'revolver silenced pistol derringer zipgun flare machinepistol'],
+    'long' => ['long blade', 'weapon', ['reach' => 2, 'quiet' => 1, 'weight' => 1], 'machete cleaver sword sabre sabres rapier axe halberd billhook harpoon chainsaw trimmer'],
+    'hand' => ['handgun', 'weapon', ['reach' => 1, 'quiet' => -1, 'weight' => -1], 'revolver silenced pistol derringer zipgun flare machinepistol nailgun'],
     'rifle' => ['long gun', 'weapon', ['reach' => 3, 'stop' => 1, 'quiet' => -2, 'weight' => 1], 'sawnoff shotgun riotgun rifle scoped doublerifle carbine blunderbuss harpoongun canegun bow'],
     'heavy' => ['heavy gun', 'weapon', ['stop' => 3, 'quiet' => -4, 'weight' => 3, 'reach' => 1], 'tommygun machinegun watergun puntgun cannon pompom antitank'],
-    'coat' => ['coat', 'armour', ['quiet' => 1, 'weight' => -1], 'jacket leather donkey overcoat raincoat furcoat waistcoat padded jersey lifejacket apron corset fencing dinnerjacket suit boots shoes hat cap balaclava scarf'],
-    'vest' => ['vest', 'armour', ['stop' => 1, 'trust' => 1, 'weight' => 1], 'vest flak ballistic boilervest mailapron platecoat'],
-    'plate' => ['plate', 'armour', ['stop' => 3, 'weight' => 3, 'quiet' => -2, 'reach' => 1], 'breastplate platesuit turret bombsuit rescuesuit diving shield roundshield manhole helmet'],
+    'coat' => ['coat', 'armour', ['quiet' => 1, 'weight' => -1], 'jacket leather donkey overcoat raincoat furcoat waistcoat padded jersey lifejacket apron corset fencing dinnerjacket suit boots shoes hat cap balaclava scarf puffer trenchcoat leathers knitmask bikehelmet ankleguards'],
+    'vest' => ['vest', 'armour', ['stop' => 1, 'trust' => 1, 'weight' => 1], 'vest flak ballistic boilervest mailapron platecoat stabvest undervest softvest platecarrier'],
+    'plate' => ['plate', 'armour', ['stop' => 3, 'weight' => 3, 'quiet' => -2, 'reach' => 1], 'breastplate platesuit turret bombsuit rescuesuit diving shield roundshield manhole helmet visorhelmet ceramicplates fullkit'],
 ];
 const MCC_ARMS_GUNS = ['hand', 'rifle', 'heavy'];
 /** Shapes that rain has never bothered. */

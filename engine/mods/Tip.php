@@ -27,6 +27,13 @@ const MCC_TIP_HURT = 8;                    // ...and the percent of full health 
 const MCC_TIP_THROWN = 7;                  // percent of finds, for each step down, that are something a person threw away
 const MCC_TIP_CASH = [20, 60];             // dollars down the back of something, times the depth
 const MCC_TIP_WORTH = 110;                 // the city's own rubbish is worth up to this, times the depth squared
+/**
+ * What a heap has of its own: things no shop sells (engine/world/more/modern.php). One in MCC_TIP_OWN of the things found there
+ * is one of these, once the hole is deep enough for what it is worth. By name, so a game that has not got them never misses them.
+ */
+const MCC_TIP_LOCAL = [['Scratched Scratchcard', 'Cheese From a Previous Year'], ['Gribbly With No Name', 'Giant Foam Finger'], ['Mug Stolen From Work', 'Lanyard From a Conference'],
+    ['Gnome With No Explanation', 'Allen Key of Unknown Origin'], ['Nigle Handbag', 'Left Trainer'], ['Phone the Size of a Brick', 'Grimsditch That Has Stopped']];
+const MCC_TIP_OWN = 5;
 const MCC_TIP_ROOM = 60;                   // thrown things a city's tip holds; the oldest goes under the roller
 const MCC_TIP_THROW = 5;                   // of one throw, how many land where they can be found
 
@@ -119,8 +126,10 @@ function tip_dig(int $userid, int $city, int $heap, int $seen, ?array $dice = nu
         }
         $most = MCC_TIP_WORTH * $depth * $depth;
         if ($dice[2] % 2 === 0) {
-            $n = (int)$db->value('SELECT COUNT(*) FROM `items` WHERE `itmsellprice` BETWEEN 1 AND ?', [$most]);
-            $item = $n > 0 ? $db->row('SELECT * FROM `items` WHERE `itmsellprice` BETWEEN 1 AND ? ORDER BY `itmid` LIMIT ' . random_int(0, $n - 1) . ', 1', [$most]) : null;
+            $own = MCC_TIP_LOCAL[$heap];
+            $item = $dice[2] % (2 * MCC_TIP_OWN) === 0 ? $db->row('SELECT * FROM `items` WHERE `itmname` = ? AND `itmsellprice` BETWEEN 1 AND ? ORDER BY `itmid` LIMIT 1', [$own[random_int(0, count($own) - 1)], $most]) : null;
+            $n = $item !== null ? 0 : (int)$db->value('SELECT COUNT(*) FROM `items` WHERE `itmsellprice` BETWEEN 1 AND ?', [$most]);
+            $item ??= $n > 0 ? $db->row('SELECT * FROM `items` WHERE `itmsellprice` BETWEEN 1 AND ? ORDER BY `itmid` LIMIT ' . random_int(0, $n - 1) . ', 1', [$most]) : null;
             if ($item !== null) {
                 item_add($userid, (int)$item['itmid'], 1);
                 $out['item'] = $item;
