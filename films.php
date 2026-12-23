@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'face') {
         $how = in_choice('shown', ['stand', 'name', 'none'], 'stand', $_POST);
         replay_face_set($userid, $how);
-        $said = play_outcome('info', 'Noted', ['stand' => 'Other people\'s films show a stand-in where you were.', 'name' => 'Other people\'s films may show your name and your face.', 'none' => 'Nobody can make another film with you in it. The ones there are show a stand-in, and you can have each taken down.'][$how]);
+        $said = play_outcome('info', 'Noted', ['stand' => 'Other people\'s films show a stand-in where you were, and the Picture House calls you a stranger.', 'name' => 'Other people\'s films may show your name and your face.', 'none' => 'Nobody can make another film with you in it. The ones there are show a stand-in, and you can have each taken down.'][$how]);
     } elseif ($film === null) {
         $said = play_outcome('info', 'Too late', 'That film is not up any more.');
     } elseif ($do === 'list' && (int)$film['maker'] === $userid) {
@@ -163,7 +163,7 @@ if ($others) {
 }
 $now = $GLOBALS['mcc_replay_shown'][$userid] ?? replay_faces([$userid])[$userid];
 $opts = '';
-foreach (['stand' => ['A stand-in', 'Somebody in borrowed clothes, with no name.'], 'name' => ['Me, by name', 'Your name and your face, for anybody with the link.'], 'none' => ['Not at all', 'Nobody can make new films with you in them.']] as $k => [$name, $words]) {
+foreach (['stand' => ['A stand-in', 'Somebody in borrowed clothes, with no name. Save it, and the Picture House keeps your name off its screen too.'], 'name' => ['Me, by name', 'Your name and your face, for anybody with the link.'], 'none' => ['Not at all', 'Nobody can make new films with you in them, and the Picture House calls you a stranger.']] as $k => [$name, $words]) {
     $opts .= "<label class='f-check'><input type='radio' name='shown' value='{$k}'" . ($now === $k ? ' checked' : '') . " /><span>{$name}<small>{$words}</small></span></label>";
 }
 echo "<h4 id='shown'>In other people's films</h4>" . talk_form('films.php', "<div class='f-shown'>{$opts}</div><button type='submit'>Save</button>", ['do' => 'face']) . '</div>';

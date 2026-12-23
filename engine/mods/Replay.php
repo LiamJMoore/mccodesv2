@@ -64,7 +64,7 @@ function replay_link(string $kind, int $ref, string $words = 'Make a film of it'
     return "<a class='btn ghost film-link' href='films.php?make=" . rawurlencode($kind) . "&amp;ref={$ref}'>{$words}</a>";
 }
 
-/** How a player is shown in other people's films: 'stand' (nobody has asked), 'name' or 'none'. [userid => ...] for a list. */
+/** How a player is shown in other people's films: 'stand' (a stand-in: what they chose, or nobody has asked), 'name' or 'none'. [userid => ...] for a list. */
 function replay_faces(array $ids): array
 {
     global $db;
@@ -81,11 +81,7 @@ function replay_faces(array $ids): array
 function replay_face_set(int $userid, string $shown): void
 {
     global $db;
-    if ($shown === 'stand') {
-        $db->exec('DELETE FROM `v4_replay_faces` WHERE `userid` = ?', [$userid]);
-        return;
-    }
-    $db->run('INSERT INTO `v4_replay_faces` (`userid`, `shown`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `shown` = VALUES(`shown`)', [$userid, $shown === 'name' ? 'name' : 'none']);
+    $db->run('INSERT INTO `v4_replay_faces` (`userid`, `shown`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `shown` = VALUES(`shown`)', [$userid, in_array($shown, ['name', 'none'], true) ? $shown : 'stand']);
 }
 
 /** A name for a link that nobody can guess: 24 letters and figures, some 140 bits. */
