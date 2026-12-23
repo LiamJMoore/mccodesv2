@@ -653,6 +653,14 @@ function spy_facts(int $gang, string $kind, int $ref, int $userid, int $now): ar
         if ($g !== null) {
             $said[] = 'They have a job on: ' . gang_plain($g['ocNAME']) . ", in about {$g['gangCHOURS']} hours.";
         }
+        $op = $db->row('SELECT `name`, `state`, `at` FROM `v4_gang_ops` WHERE `gang` = ? AND `live` = 1', [$gang]);
+        if ($op !== null) {
+            $said[] = 'They are getting up something they call "' . gang_plain($op['name']) . '". ' . match ($op['state']) {
+                'crew' => 'They are still looking for people.',
+                'night' => 'It is happening now.',
+                default => 'It goes off ' . date('l H:i', max($now, (int)$op['at'])) . '.',
+            };
+        }
         foreach ($db->all('SELECT `l`.`block`, `l`.`opens`, `l`.`moves`, `u`.`username` FROM `v4_leans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`by_user` WHERE `l`.`live` = 1 AND `u`.`gang` = ? ORDER BY `l`.`opens` LIMIT 3', [$gang]) as $l) {
             $said[] = "{$l['username']} is after " . racket_block((int)$l['block'])['name'] . ' in ' . city_name(intdiv((int)$l['block'], 100)) . ": {$l['moves']} of three moves made, the next from " . date('l H:i', max($now, (int)$l['opens'])) . '.';
         }

@@ -71,12 +71,15 @@ def everything(u=2):
     put("v4_corner_fighters", userid=u, state="'own'", first="'Kid'")
     put("v4_blocks", id=901, city=1, userid=u)
     put("v3_stock_holdings", userid=u, stock=1, shares=5)
+    put("v4_guard_men", userid=u, name="'Al'", grade=1)
     put("v4_coin_held", userid=u, coin=1, cold=5)
     put("v4_track_horses", id=901, name="'Grey <b>Day</b>'", owner=u, state="'in'")
 
 
 def busy(u=2):
     put("v4_rail_crew", train=f"{SLOT} + 1", userid=u, side="'g'")
+    put("v4_gang_ops", id=901, gang=77, plan="'x'", name="'x'", state="'night'", at=f"{NOW} + 600", log="'[]'")
+    put("v4_op_crew", op=901, seat=1, userid=u, since=NOW)
     put("v4_nw_jobs", id=901, killer=u, state="'work'", ready_at=NOW, until=f"{NOW} + 36000 + 60", day="CURDATE()")
     put("v4_scores", id=901, leader=u, state="'plan'", touched=NOW)
     put("v4_score_players", userid=u, score=901)
@@ -120,8 +123,8 @@ def main():
         body = s.get("/index.php")[2]
         yours, start = group(body, "Yours"), group(body, "Start something")
         check(group(body, "Going on") is None, "a new player has nothing going on, and no empty heading for it")
-        check(yours is not None and set(yours) == {"home.php"}, "they have a place to live, and the menu claims nothing else for them", yours)
-        check(start is not None and {"gangcentral.php", "business.php", "firms.php", "club.php", "outfit.php", "island.php", "loft.php", "vehicles.php", "motors.php", "pet.php", "family.php", "track.php", "corner.php", "hunter.php", "stall.php", "port.php", "stocks.php", "crypto.php"} == set(start),
+        check(yours is not None and set(yours) == {"house.php"}, "they have a place to live, and the menu claims nothing else for them", yours)
+        check(start is not None and {"gangcentral.php", "business.php", "firms.php", "club.php", "outfit.php", "island.php", "loft.php", "vehicles.php", "motors.php", "pet.php", "family.php", "track.php", "corner.php", "hunter.php", "stall.php", "port.php", "stocks.php", "crypto.php", "bodyguards.php"} == set(start),
               "everything they could start is in one fold", start)
         check("<details class='nav-group nav-fold'><summary><b>Start something" in body, "which is folded")
         pages = ["index.php", "explore.php", "gym.php", "criminal.php", "events.php", "inventory.php", "missions.php", "season.php", "home.php", "pet.php", "train.php", "wire.php", "viewuser.php?u=2"]
@@ -135,8 +138,8 @@ def main():
         body = s.get("/explore.php")[2]
         yours, start = group(body, "Yours"), group(body, "Start something")
         want = {"yourgang.php": "The Red Hand", "club.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "business.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "firms.php?see=902": "Someone Else Ltd", "outfit.php": "Your Outfit",
-                "turf.php": "Your Blocks", "island.php": "A Very Long Name For An Island", "home.php": "Your Place", "loft.php": "&lt;u&gt;Top&lt;/u&gt; Floor", "vehicles.php": "Your Saloon", "motors.php": "The Lock-up", "pet.php": "&lt;s&gt;Rex&lt;/s&gt;",
-                "family.php": "The O&#039;Hara family", "track.php": "Grey &lt;b&gt;Day&lt;/b&gt;", "corner.php": "Your Fighters", "hunter.php": "Hunter&rsquo;s Licence", "stall.php?mine": "Odds &lt;b&gt;&amp;&lt;/b&gt; Ends", "port.php": "The Little &lt;b&gt;Nell&lt;/b&gt;", "stocks.php?v=own": "Your Shares", "crypto.php": "Your Coins"}
+                "turf.php": "Your Blocks", "island.php": "A Very Long Name For An Island", "house.php": "Your House", "loft.php": "&lt;u&gt;Top&lt;/u&gt; Floor", "vehicles.php": "Your Saloon", "motors.php": "The Lock-up", "pet.php": "&lt;s&gt;Rex&lt;/s&gt;",
+                "family.php": "The O&#039;Hara family", "track.php": "Grey &lt;b&gt;Day&lt;/b&gt;", "corner.php": "Your Fighters", "hunter.php": "Hunter&rsquo;s Licence", "stall.php?mine": "Odds &lt;b&gt;&amp;&lt;/b&gt; Ends", "port.php": "The Little &lt;b&gt;Nell&lt;/b&gt;", "stocks.php?v=own": "Your Shares", "crypto.php": "Your Coins", "bodyguards.php": "Your Bodyguards"}
         got = {k: v[0] for k, v in (yours or {}).items()}
         check(set(got) == set(want), "all of it is under Yours", set(got) ^ set(want))
         wrong = {k: (got.get(k), v) for k, v in want.items() if k != "yourgang.php" and got.get(k) != v}
@@ -152,13 +155,13 @@ def main():
         on = group(body, "Going on") or {}
         want = {"court.php": ("Court Date", "3d", False), "dirt.php": ("The Darkroom", "3", False), "vaults.php": ("Drafting", "inside", False), "score.php": ("Big Score", "plan", False),
                 "nightwork.php": ("Night Work", "10h", False), "hunter.php": ("Your Contract", "2h", True), "track.php": ("Your Race", "50m", False), "funny.php": ("Funny Money", "40", False), "spy.php": ("A Quiet Job", "asked", True),
-                "spy.php#hearing": ("A Hearing", "vote", True), "pacts.php#offers": ("A Treaty", "1", True), "loft.php": ("Your Evening", "2h", False), "loft.php?u=4": (None, "now", True)}
+                "yourgang.php?action=crimes": ("Gang Operation", "vote", True), "spy.php#hearing": ("A Hearing", "vote", True), "pacts.php#offers": ("A Treaty", "1", True), "loft.php": ("Your Evening", "2h", False), "loft.php?u=4": (None, "now", True)}
         wrong = {k: (on.get(k), v) for k, v in want.items() if k not in on or any(x is not None and on[k][i] != x for i, x in enumerate(v))}
         check(not wrong and "train.php" in on and on["train.php"][0] == "Your Train", "everything under way is there, with the useful bit beside it", wrong or on)
         check(set(on) == set(want) | {"train.php"}, "and nothing besides", set(on) ^ set(want))
         check(not set(on) & set(group(body, "Yours")), "no page is in both groups")
         asks = php("heat_facts(2); $n = $db->num_queries; $m = menu_mine(2); daily_status(2, 1, null, once('menu_facts', fn () => null)); echo $db->num_queries - $n, ' ', count($m['going']), ' ', count($m['yours']);")
-        check(asks == "1 14 17", "all of it, and today's reward, is one question to the database", asks)
+        check(asks == "1 15 18", "all of it, and today's reward, is one question to the database", asks)
         sql("UPDATE v4_loft_parties SET told = 1 WHERE id = 901")
         sql("INSERT INTO v4_spy_votes (hearing, userid, guilty) VALUES (901, 2, 0)")
         sql("UPDATE v4_funny SET run_n = 20, run_due = UNIX_TIMESTAMP() - 5 WHERE userid = 2")

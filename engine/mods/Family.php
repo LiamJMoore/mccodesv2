@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * WHAT IT COSTS AND WHAT IT KEEPS. The heir starts at level 1 with ordinary stats, no job, no skill points and no
  * certificates. The home and its fittings, the island, cars, bag, shares, crystals, friends, gang, phone book, medals, merits,
- * relics and crime tallies stay, because they belong to the account. Of the cash and both bank balances, half (at most
+ * relics and crime tallies stay, because they belong to the account. Of the cash, both bank balances and what is in the house's vault and the island's, half (at most
  * MCC_FAMILY_TRUST_CAP) goes into a trust that pays out as the heir climbs; the rest is given up. In exchange the family
  * gets one trait for good, from a branching set of sixteen.
  *
@@ -419,6 +419,16 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             family_part($userid, $with, (string)$me['username']);
             $me['money'] = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid]);
             $me['maxwill'] = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
+        }
+        // what is in the house's vault and the island's is cash like any other, or everybody would put it there the day before
+        foreach (['v4_estate' => 'cash', 'v4_islands' => 'vault'] as $table => $column) {
+            $there = (int)$db->value("SELECT `{$column}` FROM `{$table}` WHERE `userid` = ? FOR UPDATE", [$userid], 0);
+            if ($there > 0) {
+                $db->exec("UPDATE `{$table}` SET `{$column}` = `{$column}` - ? WHERE `userid` = ?", [$there, $userid]);
+                $db->exec('UPDATE `users` SET `money` = `money` + ? WHERE `userid` = ?', [$there, $userid]);
+                ledger_add($userid, 'money', $there, 'retired: out of the vault');
+                $me['money'] = (int)$me['money'] + $there;
+            }
         }
         $purse = [];
         foreach (['money', 'bankmoney', 'cybermoney'] as $w) {

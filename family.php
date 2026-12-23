@@ -140,7 +140,8 @@ if ($mine && $view === 'lawyer') {
     $state = family_papers($f);
     $bars = family_bars($me);
     $old = in_array('oldmoney', $f['traits'], true);
-    $pool = max(0, (int)$me['money']) + max(0, (int)$me['bankmoney']) + max(0, (int)$me['cybermoney']);
+    $pool = max(0, (int)$me['money']) + max(0, (int)$me['bankmoney']) + max(0, (int)$me['cybermoney'])
+        + (int)$db->value('SELECT (SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate` WHERE `userid` = ?) + (SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands` WHERE `userid` = ?)', [$userid, $userid]);
     [$pool, $keep, $lost] = family_shares($pool, $old);
     $spouse = marriage_spouse($userid);
     $p = $f['papers'] + ['trait' => '', 'start' => [], 'place' => '', 'wish' => '', 'name' => '', 'words' => ''];
@@ -148,7 +149,7 @@ if ($mine && $view === 'lawyer') {
     echo "{$said}<h3>The lawyer&rsquo;s office</h3><p class='lede'>From level " . MCC_FAMILY_LEVEL . " you can retire this character and carry on as their heir. You never have to. <a href='family.php'>Back to the family</a></p>
 <section class='deed'><div class='col keep'><h4>" . ui_icon('check', 20) . "Comes with you</h4><ul>
 <li>Your home, everything fitted in it, and your island</li><li>Your cars and everything in your bag</li><li>Friends, gang, phone book and mail</li><li>Medals, merits, relics, plaques and records</li><li>Crystals, donator days and shares</li><li>Every trait the family has, and one more</li>
-<li><b>" . money_formatter($keep) . "</b> of the " . money_formatter($pool) . " you have in cash and banks, held in trust. It is half, and at most " . money_formatter($old ? MCC_FAMILY_TRUST_CAP_OLD : MCC_FAMILY_TRUST_CAP) . "</li></ul></div>
+<li><b>" . money_formatter($keep) . "</b> of the " . money_formatter($pool) . " you have in cash, banks and vaults, held in trust. It is half, and at most " . money_formatter($old ? MCC_FAMILY_TRUST_CAP_OLD : MCC_FAMILY_TRUST_CAP) . "</li></ul></div>
 <div class='col lose'><h4>" . ui_icon('alert', 20) . "Stays behind, for good</h4><ul>
 <li><b>Level {$level}</b>. The heir starts at level 1</li><li>Strength, agility, guard, labour and IQ, back to 10 each plus how they grew up</li><li>Energy, brave and health, back to where a beginner starts</li><li>Skill points and everything learned with them</li><li>Certificates, and the job</li>
 <li><b>" . money_formatter($lost) . "</b>, which nobody gets</li>" . ($spouse !== null ? '<li>Your marriage to ' . e((string)$spouse['username']) . '. They keep half the joint account and a place in the tree, and you can marry again</li>' : '') . "</ul></div>

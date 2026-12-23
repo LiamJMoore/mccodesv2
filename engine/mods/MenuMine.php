@@ -36,6 +36,10 @@ function menu_facts(int $me, ?int $now = null): ?array
         `own`.`starts` AS `own_starts`, `own`.`ends` AS `own_ends`, `ev`.`host`, `ev`.`starts`, `ev`.`ends`, `hs`.`username` AS `host_name`,
         (SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = {$me}) AS `motors`,
         (SELECT COUNT(*) FROM `v4_blocks` WHERE `userid` = {$me}) AS `blocks`,
+        (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = {$me} AND `gone` = 0) AS `guards`,
+        (SELECT COUNT(*) FROM `v4_deeds` WHERE `owner` = {$me}) AS `deeds`,
+        `go`.`state` AS `op`, `go`.`at` AS `op_at`, (SELECT 1 FROM `v4_op_votes` WHERE `op` = `go`.`id` AND `beat` = `go`.`beat` AND `userid` = {$me}) AS `op_voted`,
+        `debt`.`due` AS `debt_due`,
         (SELECT COUNT(*) FROM `v3_stock_holdings` WHERE `userid` = {$me} AND `shares` > 0) AS `shares`,
         (SELECT COALESCE(SUM(`due`), 0) FROM `v3_stock_holdings` WHERE `userid` = {$me}) AS `dividend`,
         (SELECT COUNT(*) FROM `v4_coin_held` WHERE `userid` = {$me} AND `qty` + `cold` + `way` > 0) AS `coins`,
@@ -65,6 +69,9 @@ function menu_facts(int $me, ?int $now = null): ?array
         LEFT JOIN `v4_port_boats` AS `boat` ON `boat`.`userid` = `u`.`userid`
         LEFT JOIN `v3_vehicles` AS `car` ON `car`.`userid` = `u`.`userid`
         LEFT JOIN `v4_hunters` AS `hu` ON `hu`.`userid` = `u`.`userid`
+        LEFT JOIN `v4_op_crew` AS `oc` ON `oc`.`userid` = `u`.`userid` AND `oc`.`live` = 1
+        LEFT JOIN `v4_gang_ops` AS `go` ON `go`.`id` = `oc`.`op` AND `go`.`live` = 1
+        LEFT JOIN `v4_gang_debts` AS `debt` ON `debt`.`userid` = `u`.`userid` AND `debt`.`live` = 1 AND `debt`.`state` = 'owed'
         LEFT JOIN `v4_rail_players` AS `rp` ON `rp`.`userid` = `u`.`userid`
         LEFT JOIN `v4_score_players` AS `sp` ON `sp`.`userid` = `u`.`userid`
         LEFT JOIN `v4_scores` AS `sc` ON `sc`.`id` = `sp`.`score`
@@ -126,6 +133,13 @@ function menu_going(array $m, array $law, int $me, int $now): array
             default => ['now', true],
         };
         $out[] = ['court.php', 'hall', 'Court Date', $word, $hot, 'The Courts'];
+    }
+    if ($m['op'] !== null) {
+        $vote = $m['op'] === 'night' && $m['op_voted'] === null;
+        $out[] = ['yourgang.php?action=crimes', 'users', 'Gang Operation', $m['op'] === 'night' ? ($vote ? 'vote' : 'tonight') : ($m['op'] === 'crew' ? 'crew' : $left($m['op_at'])), $vote, 'Your gang is on a job'];
+    }
+    if ($m['debt_due'] !== null && (int)$m['debt_due'] < $now + 86400) {
+        $out[] = ['yourgang.php?action=loans', 'bank', 'Gang Loan', (int)$m['debt_due'] < $now ? 'late' : $left($m['debt_due']), true, 'What you owe the vault'];
     }
     if ($m['demand'] !== null) {
         $out[] = ['dirt.php', 'eye', 'An Envelope', $left($m['demand']), true, 'The Darkroom'];
@@ -207,7 +221,8 @@ function menu_yours(array $m, int $now): array
         [(int)$m['shares'] > 0 || (int)$m['dividend'] > 0, ['stocks.php?v=own', 'chart', 'Your Shares', (int)$m['dividend'] > 0 ? 'dividend' : (int)$m['shares'], (int)$m['dividend'] > 0, 'Stock Market'], ['stocks.php', 'chart', 'Buy Some Shares', '', false, 'Stock Market']],
         [(int)$m['coins'] > 0, ['crypto.php', 'chart', 'Your Coins', (int)$m['coins'], false, 'Crypto'], ['crypto.php', 'chart', 'Buy Some Coins', '', false, 'Crypto']],
         [$m['island'] !== null, ['island.php', 'anchor', $named($m['island'], 'Private Island'), '', false, 'Private Island'], ['island.php', 'anchor', 'Buy an Island', '', false, 'Private Island']],
-        [true, ['home.php', 'home', 'Your Place'], null],
+        [true, ['house.php', 'home', 'Your House', (int)$m['deeds'] > 0 ? 1 + (int)$m['deeds'] : ''], null],
+        [(int)$m['guards'] > 0, ['bodyguards.php', 'shield', 'Your Bodyguards', (int)$m['guards'], false, 'Bodyguards'], ['bodyguards.php', 'shield', 'Hire a Bodyguard', '', false, 'Bodyguards']],
         [$m['rooms'] !== null, ['loft.php', 'key', $named($m['rooms'], 'Your Rooms'), '', false, 'Your Rooms'], ['loft.php', 'key', 'Take Some Rooms', '', false, 'Your Rooms']],
         [isset(MCC_VEHICLES[(string)$m['vehicle']]), ['vehicles.php', vehicle_flies((string)$m['vehicle']) ? 'plane' : 'car', 'Your ' . (MCC_VEHICLES[(string)$m['vehicle']]['name'] ?? ''), '', false, 'Garage and Hangar'], ['vehicles.php', 'plane', 'Buy a Car or Plane', '', false, 'Garage and Hangar']],
         [(int)$m['motors'] > 0, ['motors.php', 'car', 'The Lock-up', (int)$m['motors']], ['motors.php', 'car', 'Fill a Lock-up', '', false, 'The Lock-up']],

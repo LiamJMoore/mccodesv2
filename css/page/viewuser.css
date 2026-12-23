@@ -82,6 +82,7 @@
 .sc-wall a:hover{box-shadow:0 0 0 2px var(--acc)}.sc-wall li:target{box-shadow:0 0 0 3px var(--acc)}
 .sc-art{position:relative;height:184px;overflow:hidden;background:#101116}.sc-art>svg{display:block;width:100%;height:100%;object-fit:cover}
 .sc-art>div{display:grid;place-items:center;height:100%}
+.sc-art>.sc-man{place-items:start center;padding-top:8px;background:linear-gradient(160deg,#3A3F4C,#191B22)}.sc-man svg{display:block;width:100%;height:auto}
 .sc-say{display:grid;gap:1px;padding:12px 15px 14px}.sc-say small{display:flex;align-items:center;gap:7px;color:var(--acc3);font-weight:600;font-size:13px}
 .sc-say b{font:900 23px/1.12 var(--disp);overflow-wrap:anywhere}.sc-say span{color:var(--mute);font-size:14px;line-height:1.4}
 .sc-crest{background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--f) 72%,var(--m)),color-mix(in srgb,var(--f) 42%,#0B0B0D) 72%)}.sc-crest svg{filter:drop-shadow(0 6px 10px #0009)}

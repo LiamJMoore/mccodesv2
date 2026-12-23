@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 /** Every kind of card: its icon, and what it is called where a player chooses what to show. */
 const MCC_SHOWCASE = [
-    'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'],
+    'office' => ['hall', 'Your seat at City Hall'], 'gang' => ['users', 'Your gang'], 'firm' => ['briefcase', 'Your companies'], 'post' => ['key', 'The company you work for'], 'job' => ['hammer', 'Your job'], 'coins' => ['chart', 'Coins held openly'], 'craft' => ['mask', 'Your best criminal trade'], 'house' => ['home', 'Your house'], 'minder' => ['shield', 'Who walks beside you'],
     'club' => ['star', 'Your club'], 'island' => ['anchor', 'Your island'], 'loft' => ['home', 'Your rooms'], 'car' => ['car', 'Your racing car'], 'horse' => ['trophy', 'Your horses'],
     'pet' => ['paw', 'Your pet'], 'boat' => ['crate', 'Your boat'], 'hunter' => ['crosshair', 'Your hunter&rsquo;s licence'], 'drafts' => ['map', 'Your drawings'], 'cards' => ['cards', 'Your name at the card tables'],
     'stall' => ['cart', 'Your stall'], 'rail' => ['ticket', 'Trains you brought in'],
@@ -43,6 +43,8 @@ function showcase_facts(int $userid): array
             `p`.`name` AS `p_name`, `p`.`type` AS `p_type`, `p`.`level` AS `p_level`, `p`.`races` AS `p_races`, `p`.`wins` AS `p_wins`,
             `b`.`type` AS `b_type`, `b`.`name` AS `b_name`, `b`.`paint` AS `b_paint`, `b`.`hull` AS `b_hull`, `b`.`trips` AS `b_trips`,
             `d`.`rep` AS `d_rep`, `d`.`beaten` AS `d_beaten`, `d`.`firsts` AS `d_firsts`, (SELECT COUNT(*) FROM `v4_drafts` WHERE `userid` = `me`.`id` AND `state` = 'out') AS `d_out`,
+            (SELECT COUNT(*) FROM `houses` WHERE `hWILL` < `u`.`maxwill`) AS `x_rank`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `x_house`,
+            (SELECT COUNT(*) FROM `v4_deeds` WHERE `owner` = `me`.`id`) AS `x_deeds`, (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = `me`.`id` AND `gone` = 0 AND `post` = 'street') AS `x_guards`,
             (SELECT `skill` FROM `v4_craft` WHERE `userid` = `me`.`id`) AS `x_craft`,
             (SELECT COALESCE(FLOOR(SUM(`k`.`qty` * `c`.`price`) / " . MCC_COIN_ONE . "), 0) FROM `v4_coin_held` AS `k` INNER JOIN `v4_coins` AS `c` ON `c`.`id` = `k`.`coin` AND `c`.`state` = 'live' WHERE `k`.`userid` = `me`.`id`) AS `x_coins`,
             `t`.`rep` AS `t_rep`, `t`.`hands` AS `t_hands`, (SELECT COUNT(*) FROM `v4_track_cups` WHERE `owner` = `me`.`id`) AS `k_cups`,
@@ -162,6 +164,13 @@ function showcase(array $r): array
     }
     if ($n('r_safe') > 0) {
         $cards[] = showcase_card('rail', 'The Night Mail', 'Guard', $many($n('r_safe'), 'train') . ' brought in safe', 'train.php', $plain('ticket'));
+    }
+    if ($n('x_rank') > 0 && isset($x['x_house'])) {              // what is in the vault, and what guards it, is for a burglar to find out
+        $home = text_show(text_from_html((string)$x['x_house']));
+        $cards[] = showcase_card('house', 'Lives in', $home, $n('x_deeds') > 0 ? 'And owns ' . $many($n('x_deeds'), 'other house', 'other houses') : 'With the lights on', '', estate_picture((string)$x['x_house'], $n('x_rank'), [], 'dusk'));
+    }
+    if ($n('x_guards') > 0 && ($g = minders_with($id)) !== null) {
+        $cards[] = showcase_card('minder', 'Never walks alone', e($g['name']), e(minder_title($g)) . ', ' . $many((int)$g['days'], 'day') . ' beside them', '', "<div class='sc-man'>" . minder_figure($g, 170) . '</div>');
     }
     if (($x['x_craft'] ?? '') !== '' && ($craft = caper_best(json_decode((string)$x['x_craft'], true) ?: [])) !== null) {
         $cards[] = showcase_card('craft', 'Criminal trade', e($craft['name']), "Level {$craft['level']} of 100", 'criminal.php', $plain('mask'));
