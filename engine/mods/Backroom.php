@@ -467,7 +467,7 @@ function backroom_duel_offer(int $userid, int $level, int $stake, int $to, int $
             return 'You cannot play yourself. You would see the dice.';
         }
         $them = $to > 0 ? $db->row('SELECT `userid`, `username`, `user_level`, `level`, `fedjail` FROM `users` WHERE `userid` = ?', [$to]) : null;
-        if ($to > 0 && ($them === null || (int)$them['fedjail'] > 0 || talk_ignores($to, $userid))) {
+        if ($to > 0 && ($them === null || (int)$them['fedjail'] > 0)) {
             return 'They are not to be found.';
         }
         if ($them !== null && (int)$them['user_level'] === 0) {

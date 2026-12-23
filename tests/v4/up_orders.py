@@ -58,10 +58,10 @@ def together(sessions, request):
 
 
 def fresh(level=5):
-    for t in ("v4_fights", "attacklogs", "events", "gangs", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten", "v4_fight_orders", "v4_tent_habits", "v4_tent_returns"):
+    for t in ("v4_fights", "attacklogs", "events", "gangs", "v3_travel", "v3_progress", "v3_achievements", "v3_missions", "challengebots", "challengesbeaten", "v4_fight_orders", "v4_tent_habits", "v4_tent_returns", "v4_fair"):
         sql(f"DELETE FROM {t}")
     hp = 50 + 50 * level
-    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 100, maxenergy = 100, location = 1, money = 10000, equip_primary = 2, equip_secondary = 0, equip_armor = 0 WHERE userid IN (2, 3, 4)")
+    sql(f"UPDATE users SET attacking = 0, hospital = 0, jail = 0, gang = 0, level = {level}, exp = 0, maxhp = {hp}, hp = {hp}, energy = 100, maxenergy = 100, location = 1, money = 10000, equip_primary = 2, equip_secondary = 0, equip_armor = 0, signedup = 1000000000 WHERE userid IN (2, 3, 4)")      # nobody new, whom nobody may start on (engine/mods/Fair.php)
     sql("UPDATE userstats SET strength = 300, agility = 300, guard = 300 WHERE userid IN (2, 3, 4)")
 
 

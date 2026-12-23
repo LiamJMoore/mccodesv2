@@ -32,6 +32,7 @@ yard_settle($userid);
 [$p, $y] = yard_look($userid);
 $in = (int)$p['jail'] > 0;
 $ir['jail'] = (int)$p['jail'];
+$said .= $in && !$freed ? ability_card($userid, $ir, null, 'jail.php') : '';           // somebody known for talking may still talk their way out (Ability.php)
 if ($freed) {
     echo "<div class='inside'><h3>Inside</h3>{$said}" . arrest_after_html($ir) . '</div>';
     $h->endpage();
