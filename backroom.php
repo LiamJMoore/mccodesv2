@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * LMCodes: the Back Room. Blackjack, a draw machine, and dice between two players (engine/mods/Backroom.php).
+ * LMCodes: the Back Room. Blackjack, a draw machine, and dice between two players or with a regular (engine/mods/Backroom.php, BackroomDice.php).
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
@@ -14,7 +14,7 @@ $said = '';
 $new = [];                                                         // the cards this move put on the table: these are dealt, the rest just lie there
 $held = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['deal', 'hit', 'stand', 'double', 'draw', 'offer', 'take', 'drop', 'claim', 'call', 'limit'], '', $_POST);
+    $do = in_choice('do', ['deal', 'hit', 'stand', 'double', 'draw', 'offer', 'take', 'drop', 'claim', 'call', 'limit', 'practice', 'again'], '', $_POST);
     $id = in_int('id', 0, $_POST);
     $step = in_int('step', 0, $_POST);
     $stake = in_int('stake', 0, $_POST);
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $why = null;
     if (!verify_csrf_code('backroom', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
-    } elseif ($locked && in_array($do, ['deal', 'offer', 'take'], true)) {
+    } elseif ($locked && in_array($do, ['deal', 'offer', 'take', 'practice', 'again'], true)) {
         $why = 'Not until you are out.';
     } elseif ($do === 'deal' && ($t === 'jack' || $t === 'draw')) {
         $r = backroom_deal($userid, $level, $t, $stake, $id);
@@ -44,25 +44,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $r = backroom_draw($userid, $level, $id, $held);
     } elseif ($t === 'dice' && $do === 'offer') {
-        $why = backroom_duel_offer($userid, $level, $stake, in_int('who', 0, $_POST));
+        $typed = in_str('who', 60, '', $_POST);
+        $them = player_find($typed);
+        $why = $typed !== '' && $them === null ? 'There is no player called ' . e($typed) . '.' : backroom_duel_offer($userid, $level, $stake, (int)($them['userid'] ?? 0));
         $said = $why === null ? play_outcome('info', 'Your dice are on the table', 'The stake is held by the house until somebody plays you for it.', ['money' => -$stake]) : '';
     } elseif ($t === 'dice' && $do === 'take') {
         $why = backroom_duel_take($userid, $level, $id);
         $said = $why === null ? play_outcome('info', 'The dice are rolled', 'You claim first.') : '';
+    } elseif ($t === 'dice' && $do === 'practice') {
+        $why = backroom_dice_start($userid, $level, in_int('who', 0, $_POST), $id);
+    } elseif ($t === 'dice' && $do === 'again') {
+        $was = $db->value('SELECT `stake` FROM `v4_backroom_duels` WHERE `id` = ?', [$id], 0);
+        $got = backroom_duel_again($userid, $level, $id);
+        $why = $got['why'] ?? null;
+        $said = $why !== null || (int)$was === 0 ? '' : ($got['took'] ? play_outcome('info', 'They had asked for the same', 'The dice are rolled. You claim first.', ['money' => -(int)$was]) : play_outcome('info', 'You ask for the same again', 'The stake is held by the house until they answer.', ['money' => -(int)$was]));
     } elseif ($t === 'dice' && $do === 'drop') {
         $said = backroom_duel_drop($userid, $id) ? play_outcome('info', 'Offer closed', 'The stake has gone back to whoever put it up.') : '';
         $why = $said === '' ? 'That offer is no longer on the table.' : null;
     } elseif ($t === 'dice' && ($do === 'claim' || $do === 'call')) {
         $count = in_int('count', 0, $_POST);
         $why = $do === 'claim' && $count === 0 ? 'Say how many dice.' : backroom_duel_move($userid, $id, $step, $do === 'call' ? 0 : $count, in_int('face', 0, $_POST));
-        $d = $why === null && $do === 'call' ? $db->row('SELECT * FROM `v4_backroom_duels` WHERE `id` = ?', [$id]) : null;
-        if ($d !== null) {
+        $d = $why === null ? $db->row('SELECT * FROM `v4_backroom_duels` WHERE `id` = ?', [$id]) : null;
+        if ($d !== null && $d['status'] === 'done') {          // called: by the player, or at once by a regular
             $claims = backroom_claims($d);
             $c = end($claims);
             $n = substr_count($d['a_dice'] . $d['b_dice'], (string)$c['face']);
             $won = (int)$d['winner'] === $userid;
-            $said = play_outcome($won ? 'win' : 'lose', $won ? 'You caught them' : 'They had it', "They claimed {$c['count']} dice showing {$c['face']}. There " . ($n === 1 ? 'is' : 'are') . " {$n}.",
-                ['money' => $won ? backroom_prize((int)$d['stake']) - (int)$d['stake'] : -(int)$d['stake']]);
+            $title = $do === 'call' ? ($won ? 'You caught them' : 'They had it') : ($won ? 'They called, and you had it' : 'They caught you');
+            $said = play_outcome($won ? 'win' : 'lose', $title, ($do === 'call' ? 'They' : 'You') . " claimed {$c['count']} dice showing {$c['face']}. There " . ($n === 1 ? 'is' : 'are') . " {$n}.",
+                (int)$d['regular'] > 0 ? [] : ['money' => $won ? backroom_prize((int)$d['stake']) - (int)$d['stake'] : -(int)$d['stake']]);
         }
     } elseif ($t === 'book' && $do === 'limit') {
         $typed = in_str('limit', 12, '', $_POST);
@@ -179,14 +189,28 @@ if ($t === 'jack') {
     <ul><li>One pack of 52, shuffled for each hand. The cards you will draw are already on top of it when you choose.</li><li>A pair of jacks or better is your own money coming back, not a win.</li></ul></section>";
 } elseif ($t === 'dice') {
     $names = [];
-    $past = $db->all("(SELECT * FROM `v4_backroom_duels` WHERE `a` = ? AND `status` = 'done' AND `winner` > 0 ORDER BY `id` DESC LIMIT 5) UNION ALL (SELECT * FROM `v4_backroom_duels` WHERE `b` = ? AND `status` = 'done' ORDER BY `id` DESC LIMIT 5) ORDER BY `id` DESC LIMIT 5", [$userid, $userid]);
+    $past = $db->all("(SELECT * FROM `v4_backroom_duels` WHERE `a` = ? AND `status` = 'done' AND `winner` <> 0 ORDER BY `id` DESC LIMIT 5) UNION ALL (SELECT * FROM `v4_backroom_duels` WHERE `b` = ? AND `status` = 'done' ORDER BY `id` DESC LIMIT 5) ORDER BY `id` DESC LIMIT 5", [$userid, $userid]);
     $offers = $duel !== null && $duel['status'] === 'live' ? [] : $db->all("SELECT * FROM `v4_backroom_duels` WHERE `status` = 'offer' AND `until` > ? AND `a` <> ? AND `asked` IN (0, ?) ORDER BY `asked` DESC, `id` DESC LIMIT 15", [time(), $userid, $userid]);
     $ids = array_values(array_unique(array_map('intval', array_merge(...array_map(fn ($d) => [$d['a'], $d['b'], $d['asked']], [...$past, ...$offers, ...($duel ? [$duel] : [])]), ...[[0]]))));
     foreach ($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', $ids) as $u) {
         $names[(int)$u['userid']] = "<a href='viewuser.php?u={$u['userid']}'>" . e($u['username']) . '</a>';
     }
     $who = fn (int $id): string => $names[$id] ?? 'someone';
-    $show = $duel !== null && $duel['status'] === 'live' ? $duel : ($past && ($duel === null) && time() - (int)$past[0]['made'] < 86400 ? $past[0] : null);
+    $game = backroom_dice_game($userid);
+    // a game with a player comes first, then one with a regular, then the last one finished
+    $show = $duel !== null && $duel['status'] === 'live' ? $duel : ($game ?? ($past && ($duel === null || (int)$past[0]['regular'] > 0) && time() - (int)$past[0]['made'] < 86400 ? $past[0] : null));
+    $bar = '';
+    if ($game === null && ($duel === null || $duel['status'] === 'offer')) {
+        $score = backroom_dice_score($userid);
+        $after = backroom_dice_after($userid);
+        foreach (backroom_dice_in() as $n) {
+            $r = regular($n);
+            [$w, $l] = $score[$n] ?? [0, 0];
+            $bar .= '<li>' . tables_face(['k' => 'r', 'id' => $n], 72) . '<div><b>' . e($r['name']) . '</b><small>' . ($w + $l === 0 ? e($r['job']) : "You {$w}, them {$l}") . '</small><p>' . e($r['is']) . '</p></div>'
+                . $form('practice', "<button class='ghost' aria-label='Roll dice with " . e($r['name']) . "'>Roll</button>", ['who' => $n, 'id' => $after]) . '</li>';
+        }
+        $bar = "<section class='br-bar'><h4>At the bar</h4><p>Regulars of the card rooms, played by the computer. They roll for nothing, at any hour. They see their own dice and hear your claims, the same as you.</p><ul>{$bar}</ul></section>";
+    }
     if ($show !== null) {
         $live = $show['status'] === 'live';
         $side = (int)$show['a'] === $userid ? 'a' : 'b';
@@ -195,6 +219,7 @@ if ($t === 'jack') {
         $claims = backroom_claims($show);
         $last = $claims ? end($claims) : null;
         $my_turn = $live && (int)$show['turn'] === $userid;
+        $reg = (int)$show['regular'];
         $dice = function (string $s) use ($last): string {
             $out = '';
             foreach (str_split($s) as $f) {
@@ -204,15 +229,18 @@ if ($t === 'jack') {
         };
         // the other side's dice are not put in the page at all until the duel is over
         echo "<section class='felt duel'" . ($live && !$my_turn ? ' data-wait' : '') . " aria-label='Your duel'>
-        <div class='seat'><h4>" . $who($other) . '</h4>' . ($live ? "<div class='dice'>" . str_repeat(backroom_die(0), 5) . '</div>' : $dice($show[$side === 'a' ? 'b_dice' : 'a_dice'])) . "</div>
+        <div class='seat'>" . ($reg > 0 ? "<div class='br-them'>" . tables_face(['k' => 'r', 'id' => $reg], 56) . '<h4>' . e(regular($reg)['name']) . '<small>computer</small></h4>' . ((string)$show['said'] !== '' ? '<q>' . e($show['said']) . '</q>' : '') . '</div>' : '<h4>' . $who($other) . '</h4>') . ($live ? "<div class='dice'>" . str_repeat(backroom_die(0), 5) . '</div>' : $dice($show[$side === 'a' ? 'b_dice' : 'a_dice'])) . "</div>
         <div class='claim'>";
         if ($last !== null) {
             echo '<small>' . ($last['who'] === $side ? 'You claim' : 'They claim') . ($live ? '' : 'ed') . "</small><p><b>{$last['count']}</b> of " . backroom_die($last['face']) . '</p>' . ($live ? '' : '<small>There ' . (($n = substr_count($show['a_dice'] . $show['b_dice'], (string)$last['face'])) === 1 ? 'was' : 'were') . " {$n}</small>");
         } else {
             echo '<small>' . ($live ? ($my_turn ? 'You claim first' : 'They claim first') : 'Nobody claimed anything') . '</small>';
         }
-        echo "</div><div class='seat'><h4>You</h4>" . $dice($mine) . "</div><p class='pot'>" . money_formatter((int)$show['stake'] * 2) . '<small>' . ($live ? 'in the pot' : ((int)$show['winner'] === $userid ? 'pot, yours' : 'pot, theirs') . ((string)$show['ended'] === 'clock' ? ', on the clock' : '')) . '</small></p>';
-        if ($live) {
+        echo "</div><div class='seat'><h4>You</h4>" . $dice($mine) . "</div><p class='pot'>" . ($reg > 0 ? 'For nothing<small>' . ($live ? 'no stake, no hurry' : ((int)$show['winner'] === $userid ? 'you win' : 'they win')) . '</small></p>' : money_formatter((int)$show['stake'] * 2) . '<small>' . ($live ? 'in the pot' : ((int)$show['winner'] === $userid ? 'pot, yours' : 'pot, theirs') . ((string)$show['ended'] === 'clock' ? ', on the clock' : '')) . '</small></p>');
+        if (!$live && !$locked) {
+            echo $form('again', "<button class='big'>Same again" . ($reg > 0 ? '' : ', ' . money_formatter((int)$show['stake'])) . '</button>', ['id' => (int)$show['id']], 'br-again');
+        }
+        if ($live && $reg === 0) {
             $left = max(0, (int)$show['until'] - time());
             echo "<p class='br-clock'>" . ($my_turn ? 'Answer in ' : 'They have ') . "<time data-left='{$left}' data-reload>" . sprintf('%d:%02d', intdiv($left, 60), $left % 60) . '</time>' . ($my_turn ? ' or the pot is theirs.' : ' to answer, or the pot is yours.') . '</p>';
         }
@@ -254,9 +282,9 @@ if ($t === 'jack') {
             . $form('drop', "<button class='ghost'>Take it back</button>", ['id' => (int)$duel['id']]) . '</section>';
     }
     if ($duel === null || $duel['status'] === 'offer') {
-        echo "<div class='br-lobby'><section><h4>On the table</h4>";
+        echo ($duel === null && !$offers ? $bar : '') . "<div class='br-lobby'><section><h4>On the table</h4>";
         if (!$offers) {
-            echo "<p class='quiet'>Nobody is looking for a game." . ($duel === null ? ' Put your own stake down and see who sits.' : '') . '</p>';
+            echo "<p class='quiet'>No player is looking for a game." . ($duel === null ? ' Put your own stake down and see who sits.' : ' Roll with a regular while you wait.') . '</p>';
         } else {
             echo "<ul class='offers'>";
             foreach ($offers as $o) {
@@ -271,18 +299,23 @@ if ($t === 'jack') {
         $max = min(backroom_max_stake($level, 'dice'), $today['left'], (int)$me['money']);
         $max -= $max % MCC_BACK_STAKE_STEP;
         if ($duel === null && !$locked) {
+            $known = "<datalist id='br-known'>" . implode('', array_map(fn (array $u): string => "<option value='" . e($u['username']) . "'></option>", tables_call_known($userid, (int)$ir['gang']))) . '</datalist>';
             echo '<section><h4>Offer a game</h4>' . ($max < MCC_BACK_STAKE_MIN ? "<p class='quiet'>You have nothing left to stake today.</p>"
-                : $form('offer', "<label for='stake'>Stake, each</label><input id='stake' type='number' name='stake' min='" . MCC_BACK_STAKE_MIN . "' max='{$max}' step='" . MCC_BACK_STAKE_STEP . "' value='" . min($max, 500) . "' inputmode='numeric' required /><label for='who'>Player number, or leave it empty for anybody</label><input id='who' type='number' name='who' min='1' inputmode='numeric' /><button>Put it on the table</button>", [], 'br-offer')) . '</section>';
+                : $form('offer', "<label for='stake'>Stake, each</label><input id='stake' type='number' name='stake' min='" . MCC_BACK_STAKE_MIN . "' max='{$max}' step='" . MCC_BACK_STAKE_STEP . "' value='" . min($max, 500) . "' inputmode='numeric' required /><label for='who'>Who, by name, or leave it empty for anybody</label><input id='who' type='text' name='who' maxlength='60' list='br-known' autocomplete='off' />{$known}<button>Put it on the table</button>", [], 'br-offer')) . '</section>';
         }
-        echo '</div>';
+        echo '</div>' . ($duel === null && !$offers ? '' : $bar);
     }
     echo "<section class='br-odds'><h4>How it goes</h4><ul><li>You each roll five dice and see only your own. Take turns to claim how many of all ten show one face.</li>
     <li>Every claim must beat the last: more dice, or as many of a higher face. Or call it a lie, and both sides show.</li><li>If the dice are there, the claim wins. If not, the caller does.</li>
-    <li>You have " . intdiv(MCC_BACK_DICE_TURN, 60) . ' minutes a turn. Run out and you lose the pot, so sit down only if you can stay.</li><li>The house keeps ' . MCC_BACK_DICE_FEE . '% of the pot. The rest is between the two of you.</li></ul></section>';
+    <li>You have " . intdiv(MCC_BACK_DICE_TURN, 60) . ' minutes a turn. Run out and you lose the pot, so sit down only if you can stay.</li><li>The house keeps ' . MCC_BACK_DICE_FEE . '% of the pot. The rest is between the two of you, up to a limit: ' . MCC_TABLE_PAIR . '% of what the lower of you may lose in a day.</li><li>With a regular there is no stake and no clock.</li></ul></section>';
     if ($past) {
         echo "<section class='br-past'><h4>Your last duels</h4><ul>";
         foreach ($past as $d) {
             $won = (int)$d['winner'] === $userid;
+            if ((int)$d['regular'] > 0) {
+                echo '<li>' . ($won ? 'Beat ' : 'Lost to ') . e(regular((int)$d['regular'])['name']) . ' <b>for nothing</b></li>';
+                continue;
+            }
             echo '<li>' . ($won ? 'Beat ' : 'Lost to ') . $who((int)((int)$d['a'] === $userid ? $d['b'] : $d['a'])) . ' <b>' . ($won ? '+' . money_formatter(backroom_prize((int)$d['stake']) - (int)$d['stake']) : '&minus;' . money_formatter((int)$d['stake'])) . '</b></li>';
         }
         echo '</ul></section>';

@@ -110,7 +110,15 @@
         var felt = document.querySelector('#tb .tb-felt'), seen = document.querySelector('.outcome,.cr-marker');
         if (felt && !seen && window.innerWidth < 761) { felt.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); }
     }
-    document.addEventListener('mcc:swap', function () { if (table()) { dress(table()); setTimeout(frame, 60); } wait(); });
+    // the hour of a called game by the reader's own clock, where that is not the city's
+    function hours() {
+        document.querySelectorAll('.cg [data-when]').forEach(function (b) {
+            var d = new Date(num(b, 'when') * 1000), here = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+            if (here !== b.textContent && !b.parentNode.querySelector('em')) { b.after(Object.assign(document.createElement('em'), { textContent: here + ' where you are' })); }
+        });
+    }
+    document.addEventListener('mcc:swap', function () { hours(); if (table()) { dress(table()); setTimeout(frame, 60); } wait(); });
+    hours();
     if (table()) { dress(table()); frame(); }
     wait();
 })();
