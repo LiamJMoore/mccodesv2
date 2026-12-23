@@ -80,6 +80,16 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
     wall = s.get(PAGE)[2].split("The wall</h4>")[1]
     check("player2" not in wall and "777" not in wall and num("SELECT COUNT(*) FROM v4_wire WHERE text LIKE '%777%'") == 0, "nobody else can tell")
 
+    boss = Session(srv.base)
+    boss.login("admin", "adminpass1")
+    count = lambda: int(re.search(r"(\d+) queries", boss.get(PAGE)[2]).group(1))
+    count()
+    few = count()
+    sql("INSERT IGNORE INTO v4_bench_givers (userid, sum, share, open_sum, open_share) SELECT userid, 9000 + userid, 9000 - userid, 9000 + userid, 9000 - userid FROM users WHERE userid > 4 LIMIT 12")
+    many = count()
+    check(many <= min(24, few + 1), "a full wall costs no more to read than a bare one", (few, many))
+    sql("DELETE FROM v4_bench_givers WHERE userid > 4")
+
     # a shelf that several people fill at the same moment is filled once, and two shelves at once do not lose each other's good
     sql("UPDATE v4_bench_weeks SET target = 6000, tins = 1590, marks = 0; UPDATE settings SET conf_value = '' WHERE conf_name = 'engine_bench_good'; DELETE FROM v4_wire; UPDATE users SET money = 100000 WHERE userid IN (2, 3, 4)")
     together(srv, {"do": "give", "sum": 1000}, (1, 2, 3))

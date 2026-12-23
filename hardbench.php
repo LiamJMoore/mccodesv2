@@ -119,6 +119,7 @@ if (!$g['shut']) {
 
 // ---- the wall
 $wall = bench_wall();
+people_prime(array_values(array_unique(array_column(array_merge(...array_values($wall['week']), ...array_values($wall['ever'])), 0))));       // how all of their names are worn, in one go
 $board = function (array $lists, string $title, string $class) use ($me): string {
     $out = "<div class='hb-board {$class}'><h4>{$title}</h4>";
     if (!$lists['sum'] && !$lists['share']) {
