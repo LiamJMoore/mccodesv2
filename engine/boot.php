@@ -136,7 +136,7 @@ if ((int)($set['engine_stock_tick'] ?? 0) < intdiv(time(), MCC_STOCK_TICK)) {
     backstage(stocks_clock(...));            // a quarter of an hour has gone: prices move on the exchange (engine/mods/Stocks.php)
 }
 if (time() >= (int)($set['engine_coin_due'] ?? PHP_INT_MAX)) {
-    backstage(coins_tick(...));              // the coins move every five minutes, and whoever was waiting for a price gets it (engine/mods/Coins.php)
+    backstage(fn () => ledger_as('crypto.php', coins_tick(...)));              // the coins move every five minutes, and whoever was waiting for a price gets it (engine/mods/Coins.php)
 }
 if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
     backstage(contest_tick(...));            // a contest is due to start or to be settled (engine/mods/Contests.php)
@@ -230,7 +230,7 @@ if ($mcc_on_staff) {
 }
 check_level();
 if ($MCC_BOOT === 'player' && $mcc_loan) {
-    loan_collect($userid);     // a loan past its term: the collectors call
+    ledger_as('loan', fn () => loan_collect($userid));     // a loan past its term: the collectors call
 }
 if ($MCC_BOOT === 'player') {
     accounts_mark($userid);    // once a day per login: which device this account was used from (engine/mods/Accounts.php)

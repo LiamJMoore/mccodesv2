@@ -30,11 +30,16 @@ function loan_of(int $userid, ?int $now = null): ?array
     if ($l === null) {
         return null;
     }
-    $l = array_map('intval', $l);
+    return loan_sums(array_map('intval', $l), $userid, $now);
+}
+
+/** What a loan has come to: 'interest', 'owed' and 'overdue' beside its own figures. */
+function loan_sums(array $l, int $userid, int $now): array
+{
     $days = 1 + intdiv(max(0, $now - $l['taken']), 86400);                  // the first day's interest is charged at once
     $l['interest'] = intdiv($l['principal'] * loan_rate_permille($userid) * $days, 1000);
     $l['owed'] = max(0, $l['principal'] + $l['interest'] - $l['repaid']);
-    $l['overdue'] = $now > $l['due'];
+    $l['overdue'] = $now > ($l['due'] ?? $now);
     return $l;
 }
 
