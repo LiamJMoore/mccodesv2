@@ -82,7 +82,7 @@ return [
     'heat' => ['group' => 'Trouble', 'title' => 'Heat and chases', 'icon' => 'alert', 'page' => 'heat.php',
         'text' => ['Heat is how much the law wants you, from nought to five. Crimes, fights and heists put it up. While it is up, crimes and the streets pay more: ' . MCC_HEAT_PAY[1] . '% more at one, ' . MCC_HEAT_PAY[5] . '% at five.',
             'From heat ' . MCC_CHASE_FROM . ' and level ' . MCC_CHASE_LEVEL . ', something risky you do yourself can start a chase. You get a few turnings with three ways at each. Open the gap to ' . MCC_CHASE_CLEAR . ' and you are away. Lose all of it and it is a cell. Nobody is ever chased for loading a page, or for what somebody else did.',
-            'It cools by itself. Lying low cools it ' . MCC_HEAT_LOW_TIMES . ' times as fast, for as long as you do nothing that adds to it. New plates, a word with Sergeant Quill, or arriving in another city take a piece off at once.'],
+            'It cools by itself. Lying low cools it ' . MCC_HEAT_LOW_TIMES . ' times as fast for ' . MCC_HEAT_LOW_HOURS . ' hours, or until you do something that adds to it. New plates, a word with Sergeant Quill, or arriving in another city take a piece off at once.'],
         'facts' => ['Fades by' => MCC_HEAT_FADE . ' points in 100 an hour', 'New plates' => MCC_HEAT_PLATES[0] . ' points, every ' . MCC_HEAT_PLATES[1] . ' hours', 'The sergeant' => MCC_HEAT_PAYOFF[0] . ' points, every ' . MCC_HEAT_PAYOFF[1] . ' hours', 'Leaving the city' => MCC_HEAT_LEAVE[0] . '% of it', 'Between chases' => (MCC_CHASE_REST / 3600) . ' hours'],
         'go' => ['heat.php' => 'Your heat']],
     'court' => ['group' => 'Trouble', 'title' => 'The courts', 'icon' => 'hall', 'page' => 'court.php',

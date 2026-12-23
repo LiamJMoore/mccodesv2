@@ -36,6 +36,7 @@ if (!$mine) {
     unset($case['quiet']);
 }
 $metals = medal_metals();
+$token = $mine ? request_csrf_code('medals') : '';          // one for both forms: a second would end the first
 $of = array_sum(array_map('count', $case));
 $done = fn (array $a): float => min(1, ($totals[$a['stat']] ?? 0) / $a['target']);
 $worth = fn (string $k): string => money_formatter(MCC_ACHIEVEMENTS[$k]['money']) . (MCC_ACHIEVEMENTS[$k]['crystals'] ? ' and ' . MCC_ACHIEVEMENTS[$k]['crystals'] . ' gold' : '') . (achievement_merit($k) ? ', and a merit' : '');
@@ -55,14 +56,14 @@ if ($one !== '') {
         . ($n === 0 ? 'Nobody has it yet' : ($have && $n === 1 ? ($mine ? 'Nobody else has it' : 'Only they have it') : number_format($n) . ' of ' . number_format($people) . ' people have it')) . "</dd></div><div><dt>Worth</dt><dd>" . $worth($one) . '</dd></div>'
         . ($have ? '<div><dt>' . ($mine ? 'Yours since' : 'Theirs since') . '</dt><dd>' . date('j F Y', $earned[$one]) . '</dd></div>' : ($mine ? '<div><dt>So far</dt><dd>' . $short(min($a['target'], $totals[$a['stat']] ?? 0)) . ' of ' . $short($a['target']) . '</dd></div>' : '')) . '</dl>';
     if ($have && $mine) {
-        echo $quiet ? "<p class='quiet'>Nobody else is shown this one.</p>" : (medal_worn($userid) === $one ? "<p class='quiet'>You are known by it, on your profile.</p>" : play_form('achievements.php?m=' . $one, 'medals', '<button>Be known as ' . e($a['name']) . '</button>', ['do' => 'wear', 'm' => $one]));
+        echo $quiet ? "<p class='quiet'>Nobody else is shown this one.</p>" : (medal_worn($userid) === $one ? "<p class='quiet'>You are known by it, on your profile.</p>" : play_form('achievements.php?m=' . $one, 'medals', '<button>Be known as ' . e($a['name']) . '</button>', ['do' => 'wear', 'm' => $one], '', $token));
     }
     echo "<p><a href='achievements.php" . ($mine ? '' : "?u={$who}") . "'>Put it back</a></p></div></section>";
 }
 [$old, $owed] = $mine ? achievements_past($userid) : [0, 0];
 if ($owed > 0) {
     echo "<section class='owedm'><div><h4>For what you had already done</h4><p>" . ($old === 1 ? 'One medal was made' : number_format($old) . ' medals were made') . ' after you had earned ' . ($old === 1 ? 'it' : 'them') . '. On the wall, and paid for once.</p></div>'
-        . play_form('achievements.php', 'medals', '<button>Take ' . money_formatter($owed) . '</button>', ['do' => 'past']) . '</section>';
+        . play_form('achievements.php', 'medals', '<button>Take ' . money_formatter($owed) . '</button>', ['do' => 'past'], '', $token) . '</section>';
 }
 
 // what is nearly in reach, or, in another player's case, nothing: their near misses are their own business

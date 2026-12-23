@@ -66,7 +66,7 @@ def the_guide(server, s):
         $keys = []; foreach ($pages as $href) { parse_str((string)parse_url($href, PHP_URL_QUERY), $q); $keys[$href] = guide_key((string)strtok($href, '?'), (string)($q['see'] ?? '')); }
         $boxes = []; foreach (array_keys(guide_topics()) as $k) { $boxes[$k] = guide_box($k); }
         return ['keys' => $keys, 'boxes' => $boxes, 'map' => require 'engine/guide/pages.php', 'words' => require 'engine/guide/words.php',
-            'bank' => MCC_BANKS['bankmoney']['year'], 'bail' => MCC_BAIL_PER_LEVEL, 'fade' => MCC_HEAT_FADE, 'mug' => MCC_BANK_MUG_PERCENT];""")
+            'bank' => MCC_BANKS['bankmoney']['year'], 'bail' => MCC_BAIL_PER_LEVEL, 'fade' => MCC_HEAT_FADE, 'low' => MCC_HEAT_LOW_HOURS, 'mug' => MCC_BANK_MUG_PERCENT];""")
     bare = sorted(h for h, k in g["keys"].items() if k == "" and h.split("?")[0] not in HIDDEN | {"index.php", "helptutorial.php"})
     check(len(g["keys"]) > 70 and bare == [], "every place in the city and every office has its topic in the guide", bare)
     mapped = [p for ps in g["map"].values() for p in ps]
@@ -77,7 +77,7 @@ def the_guide(server, s):
     dead = [(k, h) for k, b in g["boxes"].items() for h in re.findall(r"href='([a-z_0-9]+\.php)", b) if not os.path.isfile(os.path.join(ROOT, h))]
     empty = [k for k, b in g["boxes"].items() if len(re.sub("<style>.*?</style>|<[^>]+>", "", b)) < 120 or re.search(r"\{\$|MCC_[A-Z]", re.sub("<style>.*?</style>", "", b, flags=re.S))]
     check(len(g["boxes"]) >= 100 and dead == [] and empty == [], f"all {len(g['boxes'])} topics have something to say, and lead to pages that exist", (dead, empty))
-    check(f"{g['bank']}% a year" in g["boxes"]["bank"] and f"${g['bail']:,} a level" in g["boxes"]["jail"] and f"{g['fade']} points in 100 an hour" in g["boxes"]["heat"], "figures come from what the game itself goes by")
+    check(f"{g['bank']}% a year" in g["boxes"]["bank"] and f"${g['bail']:,} a level" in g["boxes"]["jail"] and f"{g['fade']} points in 100 an hour" in g["boxes"]["heat"] and f"for {g['low']} hours" in g["boxes"]["heat"], "figures come from what the game itself goes by")
     lost = [w[0] for w in g["words"] if w[1] not in g["boxes"] or len(w[2]) > 115 or "{" in w[2]]
     check(len(g["words"]) > 70 and lost == [], "every word in the index leads somewhere, and has a short answer", lost)
 
@@ -146,12 +146,26 @@ def the_past(s, other, m):
     owed = sum(m["all"][k]["money"] for k in held)
     page = s.get("/achievements.php")[2]
     check(f"Take ${owed:,}" in page, "the page says what is waiting", owed)
+    s.form("/achievements.php?m=hunts_50", {"do": "wear", "m": "hunts_50"}, "/achievements.php?m=hunts_50")
+    check(one("SELECT title FROM v4_showcase WHERE userid = 2") == "hunts_50", "a medal can be worn while money is still waiting on the same page")
+    sql("DELETE FROM v4_showcase WHERE userid = 2")
+    page = s.get("/achievements.php?m=hunts_50")[2]
     verf = re.search(r"name='verf' value='([^']+)'", page[page.index("owedm"):]).group(1)
     together([lambda: s.get("/achievements.php", {"do": "past", "verf": verf})] * 4)
     together([lambda: php("return [achievements_past_take(2)];")] * 3)
     check(num("SELECT money FROM users WHERE userid = 2") == 5000 + owed and num("SELECT COUNT(*) FROM v3_achievements WHERE past = 1") == 0, "taken by several hands at once, it is paid once", num("SELECT money FROM users WHERE userid = 2") - 5000)
     again()
     check(num("SELECT COUNT(*) FROM v3_achievements WHERE past = 1") == 0 and "owedm" not in s.get("/achievements.php")[2], "and it does not come back")
+    # the city's book, if it is first opened after the update, names nobody as first out of several who were given a medal at the same second
+    sql("DELETE FROM v4_chronicle WHERE kind = 'first'")
+    sql("DELETE FROM v4_chronicle_read WHERE source = 'counters'")
+    sql("INSERT INTO v3_progress (userid, stat, amount) VALUES (3, 'unmasked', 1), (3, 'hunts', 1), (3, 'bouts', 1)")
+    sql("INSERT INTO v3_achievements (userid, ach, earned) VALUES (3, 'unmasked_1', (SELECT x.earned FROM (SELECT earned FROM v3_achievements WHERE userid = 2 AND ach = 'unmasked_1') AS x))")
+    php("chronicle_gather(); return [1];")
+    first = {re.search(r'"what":"(\w+)"', d).group(1): int(u) for u, d in sql("SELECT who, data FROM v4_chronicle WHERE kind = 'first'")}
+    check(first.get("unmask") == 0 and first.get("bout") == 3, "the city's book does not guess who was first among those the update paid together", first)
+    sql("DELETE FROM v3_progress WHERE userid = 3 AND stat IN ('unmasked', 'hunts', 'bouts')")
+    sql("DELETE FROM v3_achievements WHERE userid = 3")
     # from here on a medal comes as it is won
     sql("DELETE FROM events")
     was = num("SELECT money FROM users WHERE userid = 2")
@@ -170,6 +184,8 @@ def the_wall(server, s, other, m):
     check(not [n for n in quiet if n in seen] and not [q for q in m["quiet"] if m["labels"][q] in seen], "nor on a profile, nor in the police file")
     check(all(m["labels"][q] in s.get("/record.php")[2] for q in m["quiet"]), "your own file still has everything")
     check("What Was That" not in other.get("/achievements.php")[2] and "What Was That" not in other.get("/achievements.php?m=secrets_3")[2], "somebody who has found nothing is not told there is something to find")
+    n = php("$t = array_column(api_top('achievements', 50), 'value', 'id'); return [$t[2] ?? 0, api_player(2)['achievements'], count(achievements_earned(2))];")
+    check(n[0] == n[1] == n[2] - 3 > 0, "the public board counts the medals anybody may see, and the difference tells nobody the rest", n)
     big = s.get("/achievements.php?m=hunts_50")[2]
     check("Nobody else has it" in big and "Be known as Nobody Gets Away" in big, "a medal can be looked at, with how many have it")
     check("id='one'" not in other.get("/achievements.php?u=2&m=prowls_3")[2] and "Nobody else is shown this one" in s.get("/achievements.php?m=prowls_3")[2], "a private one only by whoever has it")
