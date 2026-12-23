@@ -71,6 +71,9 @@ function mate_line(string $temper, string $pool, int $userid, array &$used, stri
 function mate_offer(string $ask, array $ctx): string
 {
     $of = ['afford' => ['thing', 'Can I afford it?'], 'price' => ['thing', 'What does it cost?'], 'shop' => ['thing', 'Where can I buy it?'], 'saving' => ['thing', 'How long to save for it?'], 'beat' => ['who', 'Could I beat them?'], 'person' => ['who', 'Who are they?'], 'how' => ['place', 'How does it work?'], 'place' => ['place', 'Where is it?'], 'odds' => ['crime', 'What are my chances?']][$ask] ?? null;
+    if ($ask === 'more') {
+        return 'What else?';
+    }
     if ($of !== null) {
         return isset($ctx[$of[0]]) ? $of[1] : ($ask === 'saving' ? 'How is my goal?' : '');
     }
@@ -148,7 +151,8 @@ function mate_sum(string $flat): ?array
 /** Whether somebody is saying that they are in trouble that is not in the game. Then there are no jokes. */
 function mate_grave(string $said): bool
 {
-    return preg_match("/\b(kill(ing)? my ?self|suicid\w*|want(ed)? to die|wanna die|end(ing)? my (own )?life|end it all|take my own life|self[ -]?harm\w*|hurt(ing)? my ?self|cut(ting)? myself|better off dead|no reason to live|don'?t want to (be here|live) any ?more|do not want to (be here|live) any ?more)\b/i", $said) === 1;
+    $said = (string)preg_replace("/&#\d+;|[\x91\x92`]/", "'", $said);                      // a curly apostrophe is an apostrophe
+    return preg_match("/\b(kill(ing)? my ?self|kms|suicid\w*(?! mission)|want(ed)? to die|wanna die|end(ing)? my (own )?life|end(ing)? it all|take my own life|self[ -]?harm\w*|(hurt|harm)(ing)? my ?self|cut(ting)? myself|better off dead|(better off|be better) without me|wish i (was|were) (dead|never born)|(no reason to|(no|nothing) (point|reason) (in |to )?|nothing to )(live|living)|(nobody|no ?one) would (miss me|care if i)|(can'?t|can ?not) (go on|take (it|this) any ?more|cope)|hate my ?(self|life)|i am so depressed|i'?m (so |really )?depressed|(don'?t|do not) want to (be here|live|wake up|be alive)( any ?more)?)\b/i", $said) === 1;
 }
 
 function mate_a_low(array $x): array
@@ -180,7 +184,7 @@ function mate_tell(string $said, array $x): ?array
         }
         $name = $w !== null ? $w[1]['name'] : money_formatter($n);
         $have = mate_purse($x['ir']);
-        return ['say' => 'You are saving for <b>' . text_show($name) . '</b>' . ($w !== null ? ', which is ' . mate_m($n) : '') . '. You have ' . mate_m($have) . ' counting the bank' . ($have >= $n ? ', so you could stop saving now.' : ', so there is ' . mate_m($n - $have) . ' to go.') . ' Ask me how your goal is, any time.', 'write' => [['one', 'goal', $name, $n]], 'pool' => 'kept', 'mood' => 'pleased', 'then' => ['saving', 'earn'], 'keep' => $w !== null ? ['thing' => $w[0]] : []];
+        return ['say' => 'You are saving for ' . ($w !== null ? mate_the($w[1]) : '<b>' . text_show($name) . '</b>') . ($w !== null ? ', which is ' . mate_m($n) : '') . '. You have ' . mate_m($have) . ' counting the bank' . ($have >= $n ? ', so you could stop saving now.' : ', so there is ' . mate_m($n - $have) . ' to go.') . ' Ask me how your goal is, any time.', 'write' => [['one', 'goal', $name, $n]], 'pool' => 'kept', 'mood' => 'pleased', 'then' => ['saving', 'earn'], 'keep' => $w !== null ? ['thing' => $w[0]] : []];
     }
     if (preg_match("/^my (?:birthday|bday|b-day) (?:is|'s)?(?: on)? ?(?:the )?(.{1,40})$/i", $s, $m) && !str_contains($s, '?')) {
         $at = mate_day_named($m[1]);
@@ -211,6 +215,9 @@ function mate_tell(string $said, array $x): ?array
     }
     if (preg_match('/^(?:please |can you |could you )*(?:forget|delete|wipe|clear|unlearn)\b(.*)$/i', $s, $m)) {
         $what = strtolower($m[1]);
+        if (preg_match('/^ (something|a thing|it)\W*$/', $what)) {                    // which thing, then: nothing is thrown away on a guess
+            return null;
+        }
         if ($x['told'] === [] && !preg_match('/\b(everything|all|memory)\b/', $what)) {
             return ['say' => 'There is nothing of that sort to forget. You have not told me anything to keep.', 'pool' => '', 'then' => ['know', 'private']];
         }
@@ -223,6 +230,15 @@ function mate_tell(string $said, array $x): ?array
             return ['say' => 'I can do that, and I cannot undo it. There is a button for it at the bottom of this page, so that nobody does it by accident.', 'pool' => '', 'mood' => 'thinking', 'go' => [['mate.php?do=change#forget', 'Show me the button']], 'then' => ['know', 'private']];
         }
         $last = $x['told'][0];
+        // "forget the pint": the one with that word in it, where there is one
+        $of = array_filter(preg_split('/[^a-z0-9]+/', strtolower((string)preg_replace('/^.*?forget(?: about| that| the| my| what i said about)*/i', '', $s)), -1, PREG_SPLIT_NO_EMPTY) ?: [], fn (string $w): bool => strlen($w) > 2 && !in_array($w, ['that', 'last', 'one', 'thing', 'the', 'about', 'please', 'you', 'told', 'said'], true));
+        if ($of !== []) {
+            $hit = array_values(array_filter($x['told'], fn (array $t): bool => array_filter($of, fn (string $w): bool => str_contains(strtolower((string)$t['said']), $w)) !== []));
+            if ($hit === []) {
+                return ['say' => 'I have nothing about that to forget.', 'pool' => '', 'then' => ['know']];
+            }
+            return ['say' => 'Gone: &quot;' . text_show((string)$hit[0]['said']) . '&quot;.', 'write' => [['id', (int)$hit[0]['id']]], 'pool' => '', 'then' => ['know']];
+        }
         return ['say' => 'Gone: &quot;' . text_show((string)$last['said']) . '&quot;. That was the last thing you told me to keep.', 'write' => [['id', (int)$last['id']]], 'pool' => '', 'then' => ['know']];
     }
     return null;
@@ -271,6 +287,17 @@ function mate_mean(array &$x): array
             return [$last, 'sure'];
         }
     }
+    // a question off one of the buttons is that question, whatever the rules would have made of it
+    foreach (mate_asks() as $k => $a) {
+        if ($a[0] !== '' && strcasecmp($a[0], trim((string)($x['said'] ?? ''))) === 0) {
+            return [$k, ''];
+        }
+    }
+    // "who is" and a name nobody has: better said than guessed at
+    if ($h['who'] === null && preg_match('/^(who is|who are|could i beat|can i beat|should i fight|find) (\S+)$/', $w, $m) && !isset(mate_ear()['known'][$m[2]]) && !isset(mate_lexicon()['light'][$m[2]])) {
+        $h['stranger'] = true;
+        return [preg_match('/beat|fight/', $m[1]) ? 'beat' : 'person', ''];
+    }
     $asks = ['thing' => ['afford', 'price', 'shop', 'saving'], 'who' => ['beat', 'person'], 'crime' => ['odds'], 'place' => ['how', 'place']];
     $first = ['thing' => 'price', 'who' => 'person', 'crime' => 'odds', 'place' => 'how'];
     $has = array_values(array_filter(['who', 'thing', 'crime', 'place'], fn (string $k): bool => $k === 'who' ? $h['who'] !== null : $h[$k] !== ''));
@@ -318,6 +345,7 @@ function mate_answer(string $said, array $x): array
     };
     // its own name at either end is only somebody getting its attention
     $bare = trim((string)preg_replace('/^(?:hey |oi |ok |hello |hi )?' . preg_quote((string)$mate['name'], '/') . '[,:]? +(?=\S)|[, ]+' . preg_quote((string)$mate['name'], '/') . '(?=[?.! ]*$)/i', '', $said)) ?: $said;
+    $x['said'] = $bare;
     $x['hear'] = mate_hear($bare);
     $how = '';
     $ask = '';
@@ -402,6 +430,9 @@ function mate_answer(string $said, array $x): array
     $keep = array_filter(array_intersect_key($ctx, ['thing' => 1, 'who' => 1, 'crime' => 1, 'place' => 1]));
     $keep = ($a['keep'] ?? []) + $keep;
     $kept = in_array($how, ['why', 'no'], true) || $ask !== '' ? $ask : (string)($ctx['ask'] ?? '');
+    if (isset($a['list'][$n]) && $how !== 'why' && $a['list'][$n][0] !== '') {
+        array_unshift($then, 'more');
+    }
     return ['html' => $html, 'go' => array_values(array_filter($a['go'], fn (array $g): bool => $g[0] !== '')), 'ask' => $ask, 'how' => $how, 'mood' => $sore >= 2 && $a['mood'] !== 'sorry' && $ask !== 'sorry' && $ask !== 'low' ? 'cross' : $a['mood'], 'then' => array_slice($then, 0, 4),
         'ctx' => ['ask' => $kept, 'n' => $n, 'offer' => $how === '' ? (string)$a['offer'] : '', 'at' => $x['now'], 'q' => crc32(implode(' ', $x['hear']['words']))] + $keep,
         'used' => array_filter($used, fn (int $v, string $k): bool => $v !== (int)($was[$k] ?? 0), ARRAY_FILTER_USE_BOTH), 'sore' => (int)($a['sore'] ?? 0), 'story' => $a['story'] ?? null, 'write' => $a['write'] ?? [], 'grave' => (bool)($a['grave'] ?? false)];

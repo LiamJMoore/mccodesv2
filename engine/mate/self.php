@@ -62,7 +62,7 @@ function mate_a_know(array $x): array
     foreach ($x['told'] as $t) {
         $s = text_show((string)$t['said']);
         $say[] = match ($t['kind']) {
-            'name' => 'You want to be called ' . $s . '.', 'goal' => 'You are saving for ' . $s . ', which is ' . mate_m((int)$t['n']) . '.', 'birth' => 'Your birthday is ' . $s . '.', 'like' => 'You like ' . $s . '.', 'hate' => 'You do not like ' . $s . '.', 'from' => 'You are from ' . $s . '.', default => 'You told me: &quot;' . $s . '&quot;',
+            'name' => 'You want to be called ' . $s . '.', 'goal' => 'You are saving for ' . $s . ', which is ' . mate_m((int)$t['n']) . '.', 'birth' => 'Your birthday is ' . $s . '.', 'like' => 'You like ' . $s . '.', 'hate' => 'You do not like ' . $s . '.', 'from' => 'You are from ' . $s . '.', default => 'You told me: &quot;' . $s . '&quot;.',
         };
     }
     $d = (int)$x['mate']['days'];
@@ -70,9 +70,20 @@ function mate_a_know(array $x): array
     if ($x['often'] !== []) {
         $top = (string)array_key_first($x['often']);
         $name = mate_asks()[$top][0] ?? '';
-        $have .= $x['often'][$top] > 2 && $name !== '' ? ' Mostly &quot;' . e($name) . '&quot;' : '';
+        $have .= $x['often'][$top] > 2 && $name !== '' ? ' Mostly &quot;' . e($name) . '&quot;.' : '';
     }
     return ['say' => ($say === [] ? 'Not much that you have told me. Say "remember that" and then something, or tell me what to call you. ' : implode(' ', array_slice($say, 0, 5)) . (count($say) > 5 ? ' And ' . (count($say) - 5) . ' more. ' : ' ')) . $have, 'list' => array_map(fn (string $s): array => [$s, '', ''], array_slice($say, 5)), 'mood' => 'pleased', 'pool' => '', 'then' => ['whoami', 'forget', 'opinion']];
+}
+
+function mate_a_forget(array $x): array
+{
+    $list = [];
+    foreach ($x['told'] as $t) {
+        $list[] = text_show((string)$t['said']);
+    }
+    return ['say' => $list === [] ? 'You have not told me anything to keep, so there is nothing to forget but the talk itself. One button burns that.'
+        : 'Which? Say "forget" and a word of it. I have ' . mate_list(array_map(fn (string $s): string => '&quot;' . $s . '&quot;', array_slice($list, 0, 4))) . (count($list) > 4 ? ', and ' . (count($list) - 4) . ' more' : '') . '. Or one button burns the lot.',
+        'go' => [['mate.php?do=change#forget', 'Show me the button']], 'mood' => 'thinking', 'pool' => '', 'then' => ['know', 'private']];
 }
 
 function mate_a_whoami(array $x): array

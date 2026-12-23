@@ -12,8 +12,13 @@ function mate_things(): array
         global $db;
         $out = [];
         foreach ($db->all("SELECT 'i' AS `k`, `itmid` AS `id`, `itmname` AS `name`, `itmbuyprice` AS `price`, `itmsellprice` AS `sell`, `weapon` AS `n`, `armor` AS `m`, `itmbuyable` AS `on` FROM `items`
-            UNION ALL SELECT 'h', `hID`, `hNAME`, `hPRICE`, 0, `hWILL`, 0, 1 FROM `houses` UNION ALL SELECT 'e', `crID`, `crNAME`, `crCOST`, 0, `crDAYS`, 0, 1 FROM `courses` ORDER BY `price`, `id`") as $r) {
+            UNION ALL SELECT 'h', `hID`, `hNAME`, `hPRICE`, 0, `hWILL`, 0, 1 FROM `houses` UNION ALL SELECT 'e', `crID`, `crNAME`, `crCOST`, 0, `crDAYS`, 0, 1 FROM `courses`
+            UNION ALL SELECT 'c', `crimeID`, `crimeNAME`, 0, 0, 0, 0, 1 FROM `crimes` UNION ALL SELECT 't', `cityid`, `cityname`, 0, 0, 0, 0, 1 FROM `cities` ORDER BY `price`, `id`") as $r) {
             if ((int)$r['on'] !== 1 || (string)$r['name'] === '') {
+                continue;
+            }
+            if ($r['k'] === 'c' || $r['k'] === 't') {                        // crimes and cities have a name and no price
+                $GLOBALS['mcc_mate_names'][$r['k']][(int)$r['id']] = (string)$r['name'];
                 continue;
             }
             $t = ['name' => html_entity_decode((string)$r['name'], ENT_QUOTES, 'ISO-8859-1'), 'price' => (int)$r['price'], 'sell' => (int)$r['sell'], 'n' => (int)$r['n'], 'by' => [], 'level' => 0, 'kind' => (string)$r['k']];
@@ -41,6 +46,19 @@ function mate_things(): array
         $out['account'] = ['name' => 'Bank account', 'price' => MCC_BANKS['bankmoney']['open'], 'sell' => 0, 'n' => 0, 'by' => ['open a bank'], 'level' => 0, 'kind' => 'x', 'page' => 'bank.php', 'where' => 'the City Bank', 'does' => 'Paid once.'];
         return $out;
     });
+}
+
+/** The names of the crimes ('c') or the cities ('t'), by number. */
+function mate_named(string $kind): array
+{
+    mate_things();
+    return $GLOBALS['mcc_mate_names'][$kind] ?? [];
+}
+
+/** The city a player is in, by name. */
+function mate_here(array $ir): string
+{
+    return mate_named('t')[(int)$ir['location']] ?? 'this city';
 }
 
 /** What a question is about: [key, thing] named in it, or the last thing talked about. A bare "house" is the next one up from theirs. */
@@ -357,7 +375,7 @@ function mate_a_weather(array $x): array
     $u = weather_until($c, $x['now']);
     $wet = in_array($w['as'] ?? '', ['rain', 'storm', 'snow'], true);
     $rules = array_slice(array_map(fn ($r): string => trim(strip_tags(is_array($r) ? implode(' ', array_filter($r, 'is_string')) : (string)$r)), weather_rules($w)), 0, 2);
-    return ['say' => '<b>' . e((string)($w['name'] ?? 'Nothing much')) . '</b> over ' . e((string)$x['ir']['here_name']) . ', ' . $w['temp'] . ' degrees, until about ' . ready_clock($u, $x['now']) . '.' . ($wet ? ' Take a coat. I would lend you mine, but it is riveted on.' : ''), 'go' => [['weather.php', 'The weather station']], 'then' => ['city', 'travel', 'heat'], 'why' => $rules !== [] ? mate_dot(e(implode(' ', $rules))) : ''];
+    return ['say' => '<b>' . e((string)($w['name'] ?? 'Nothing much')) . '</b> over ' . e(mate_here($x['ir'])) . ', ' . $w['temp'] . ' degrees, until about ' . ready_clock($u, $x['now']) . '.' . ($wet ? ' Take a coat. I would lend you mine, but it is riveted on.' : ''), 'go' => [['weather.php', 'The weather station']], 'then' => ['city', 'travel', 'heat'], 'why' => $rules !== [] ? mate_dot(e(implode(' ', $rules))) : ''];
 }
 
 function mate_a_clock(array $x): array
@@ -379,7 +397,7 @@ function mate_a_online(array $x): array
 {
     global $db;
     $r = $db->row('SELECT SUM(`laston` > ?) AS `now`, SUM(`laston` > ?) AS `day` FROM `users` WHERE `user_level` <> 0', [$x['now'] - 900, $x['now'] - 86400]);
-    return ['say' => mate_n($r['now'], 'player') . ' in the last quarter of an hour, and ' . mate_n($r['day']) . ' in the last day. You are one of them. Residents of the city are not in that.', 'go' => [['usersonline.php', 'Who they are'], ['chat.php', 'Talk to them']], 'then' => ['target', 'npc', 'gang']];
+    return ['say' => mate_n((int)$r['now'], 'player') . ' in the last quarter of an hour, and ' . mate_n((int)$r['day']) . ' in the last day. You are one of them. Residents of the city are not in that.', 'go' => [['usersonline.php', 'Who they are'], ['chat.php', 'Talk to them']], 'then' => ['target', 'npc', 'gang']];
 }
 
 function mate_a_person(array $x): array
@@ -397,12 +415,22 @@ function mate_a_person(array $x): array
     // what stands at the top of their profile and no more. Never where they are, when they were last about, or what they have: the profile knows who may see that
     $u = $db->row('SELECT `u`.`username`, `u`.`level`, `u`.`user_level`, `g`.`gangNAME` FROM `users` AS `u` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` WHERE `u`.`userid` = ?', [$id]);
     $res = resident_named((string)$u['username']);
-    return ['say' => '<b>' . e($u['username']) . '</b> is level ' . mate_n($u['level']) . ((string)$u['gangNAME'] !== '' ? ', of ' . e($u['gangNAME']) : ', in no gang') . '.' . ($res ? ' A resident of the city, which is to say, nobody is at home but the city itself.' : '') . ' Their profile has whatever else they let people see. Ask me "could I beat them" if that is where this is going.',
+    return ['say' => '<b>' . e($u['username']) . '</b> is level ' . mate_n($u['level']) . ((string)$u['gangNAME'] !== '' ? ', of ' . e($u['gangNAME']) : ', in no gang') . '.' . ($res ? ' A resident of the city, which is to say, nobody is at home but the city itself.' : ((int)$u['user_level'] === 0 ? ' You will find them in the battle tent, being paid to be hit.' : '')) . ' Their profile has whatever else they let people see. Ask me "could I beat them" if that is where this is going.',
         'go' => [["viewuser.php?u={$id}", 'Their profile']], 'then' => ['beat', 'target'], 'keep' => ['who' => $id], 'offer' => 'beat', 'mood' => 'thinking'];
 }
 
 function mate_a_npc(array $x): array
 {
+    $who = mate_whom($x);
+    if ($who !== null && !preg_match('/\b(they|these|everybody|others|players|people|residents)\b/', $x['hear']['flat'])) {
+        $level = (int)$GLOBALS['db']->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [(int)$who['userid']]);
+        $name = '<b>' . text_show((string)$who['username']) . '</b>';
+        return ['say' => match (true) {
+            $level === 0 => "{$name} is from the battle tent. The city runs the people in there, and they are paid to be hit.",
+            resident_named((string)$who['username']) => "{$name} is a resident. The city runs them, and the profile says so.",
+            default => "{$name} is a player, as far as the books go: somebody real pressing the buttons. Mind your manners.",
+        }, 'go' => [['viewuser.php?u=' . (int)$who['userid'], 'Their profile']], 'keep' => ['who' => (int)$who['userid']], 'then' => ['beat', 'person', 'machine']];
+    }
     return ['say' => 'Some of the people here are residents: the city runs them, and their profiles say so. They work, fight and hold grudges, but nobody is behind them. Everybody else is a person, so mind your manners. I am neither. I am an appliance.', 'go' => [['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['machine', 'online', 'target']];
 }
 

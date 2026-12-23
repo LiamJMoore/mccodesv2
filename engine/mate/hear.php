@@ -204,8 +204,8 @@ function mate_names(): array
             $put('thing', $key, $t['name'], $by);
         }
     }
-    foreach (once('mate_crimes', fn (): array => $GLOBALS['db']->all('SELECT `c`.`crimeID`, `c`.`crimeNAME` FROM `crimes` AS `c`')) as $c) {
-        $put('crime', (string)$c['crimeID'], (string)$c['crimeNAME']);
+    foreach (mate_named('c') as $id => $name) {
+        $put('crime', (string)$id, $name);
     }
     foreach (guide_topics() as $key => $t) {
         $put('place', $key, $t['title']);
@@ -264,6 +264,12 @@ function mate_hear(string $said): array
     $ear = mate_ear();
     $lex = mate_lexicon();
     $flat = mate_flat($said);
+    foreach (mate_named('t') as $id => $city) {                             // the other cities are all one to it: they are somewhere the train goes
+        $n = ' ' . strtolower($city) . ' ';
+        if ($id !== (int)$GLOBALS['ir']['location'] && !str_contains($flat, "house in{$n}")) {
+            $flat = str_replace($n, ' another city ', $flat);
+        }
+    }
     $names = mate_names();
     $people = mate_people($said);
     foreach (array_keys($people) as $name) {                             // a player by name comes out first: 'could I beat Dusty Pete'
@@ -344,7 +350,7 @@ function mate_hear(string $said): array
             if ($same <= 0) {
                 continue;
             }
-            $score = $same / ($same + 0.62 * ($way['sum'] - $same) + 0.42 * ($sum - $same)) - ($kind === '' ? 0 : ($kind === 'place' ? 0.05 : 0.02)) + ($way['raw'] === implode(' ', $words) ? 0.05 : 0);
+            $score = $same / ($same + 0.62 * ($way['sum'] - $same) + 0.42 * ($sum - $same)) - ($kind === '' ? 0 : ($kind === 'place' ? 0.08 : 0.04)) + ($way['raw'] === implode(' ', $words) ? 0.05 : 0);
             if ($score > ($like[$way['ask']] ?? 0)) {
                 $like[$way['ask']] = $score;
                 $by[$way['ask']] = $kind;

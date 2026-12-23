@@ -15,12 +15,12 @@ declare(strict_types=1);
  */
 
 /** Money, in bold: it is what they came for. */
-function mate_m(int|float $n): string
+function mate_m(int|float|string $n): string
 {
     return '<b>' . money_formatter((int)$n) . '</b>';
 }
 
-function mate_n(int|float $n, string $one = '', string $many = ''): string
+function mate_n(int|float|string $n, string $one = '', string $many = ''): string
 {
     return '<b>' . number_format((int)$n) . '</b>' . ($one === '' ? '' : ' ' . ((int)$n === 1 ? $one : ($many !== '' ? $many : $one . 's')));
 }
@@ -239,7 +239,7 @@ function mate_a_city(array $x): array
     if ($here !== []) {
         $say .= 'Here: ' . mate_dot(implode('; ', array_column($here, 't')));
     } elseif ($h === null) {
-        $say .= 'Nothing in particular in ' . e((string)$x['ir']['here_name']) . '. People are robbing each other at the usual rate.';
+        $say .= 'Nothing in particular in ' . e(mate_here($x['ir'])) . '. People are robbing each other at the usual rate.';
     }
     return ['say' => trim($say), 'go' => $here !== [] ? [[$here[0]['h'], 'Go and see'], ['explore.php', 'The city']] : [['explore.php', 'The city']], 'pool' => $say === '' ? 'nothing' : 'plain', 'then' => ['weather', 'don', 'paper']];
 }
@@ -332,7 +332,7 @@ function mate_a_worth(array $x): array
     arsort($parts);
     $top = [];
     foreach (array_slice(array_filter($parts, fn (int|float $n): bool => $n > 0), 0, 4, true) as $k => $n) {
-        $top[] = mate_lc(MCC_WORTH_PARTS[$k][0] ?? $k) . ' ' . mate_m($n);
+        $top[] = lcfirst((string)(MCC_WORTH_PARTS[$k][0] ?? $k)) . ' ' . mate_m($n);
     }
     $owe = array_sum(array_filter($parts, fn (int|float $n): bool => $n < 0));
     return ['say' => 'All of it together: ' . mate_m($w['sum']) . '.' . ($top !== [] ? ' Most of that is ' . mate_list($top) . '.' : '') . ($owe < 0 ? ' That is after ' . mate_m(-$owe) . ' you owe.' : ''), 'go' => [['books.php', 'Every part of it']], 'mood' => $w['sum'] > 1000000 ? 'pleased' : 'calm',
@@ -490,7 +490,7 @@ function mate_a_where(array $x): array
     }
     $w = weather_at((int)$x['ir']['location'], $x['now']);
     $h = mate_held($x['ir']);
-    return ['say' => '<b>' . e((string)$x['ir']['here_name']) . '</b>. It is ' . $w['temp'] . ' degrees out and ' . e(lcfirst((string)($w['name'] ?? 'dry'))) . '.' . ($h !== null ? ' You are seeing it from ' . ($h[0] === 'jail' ? 'a cell' : 'a bed') . '.' : ''), 'go' => [['explore.php', 'The city']], 'then' => ['city', 'travel', 'don']];
+    return ['say' => '<b>' . e(mate_here($x['ir'])) . '</b>. It is ' . $w['temp'] . ' degrees out and ' . e(lcfirst((string)($w['name'] ?? 'dry'))) . '.' . ($h !== null ? ' You are seeing it from ' . ($h[0] === 'jail' ? 'a cell' : 'a bed') . '.' : ''), 'go' => [['explore.php', 'The city']], 'then' => ['city', 'travel', 'don']];
 }
 
 function mate_a_gang(array $x): array
@@ -824,22 +824,27 @@ function mate_a_lost(array $x): array
     if ($f['began'] < $f['max'] * 0.6) {
         $why['hurt'] = [2.2, 'You began it with ' . mate_n($f['began']) . ' of ' . $f['max'] . ' health. That is half a fight lost before the bell.'];
     }
-    $why['agility'] = [$gap((float)$me['agility'], (float)$th['agility']), 'They were quicker: ' . mate_n($th['agility']) . ' agility to your ' . mate_n($me['agility']) . '. You landed ' . $f['me']['hits'] . ' of ' . $f['me']['swings'] . ', they landed ' . $f['them']['hits'] . ' of ' . $f['them']['swings'] . '.'];
-    $why['strength'] = [$gap((float)$me['strength'], (float)$th['strength']), 'They hit harder: ' . mate_n($th['strength']) . ' strength to your ' . mate_n($me['strength']) . '.'];
-    $why['guard'] = [$gap((float)$me['guard'], (float)$th['guard']), 'They felt it less: ' . mate_n($th['guard']) . ' guard to your ' . mate_n($me['guard']) . '.'];
-    $why['weapon'] = [$gap($arm($me), $arm($th)), $arm($me) <= MCC_FIGHT_FISTS ? 'They brought a weapon and you brought your hands.' : 'They had the better weapon: ' . $arm($th) . ' to your ' . $arm($me) . '.'];
-    $why['armour'] = [$gap((int)$me['armour'] + 5, (int)$th['armour'] + 5), 'They were better covered: armour ' . (int)$th['armour'] . ' to your ' . (int)$me['armour'] . '.'];
+    // which way it went and by roughly how much, and never what the other one has: people pay to be told that
+    $by = fn (float $g): string => $g >= 3 ? 'a great deal' : ($g >= 1.6 ? 'a good deal' : 'a bit');
+    $quick = $gap((float)$me['agility'], (float)$th['agility']);
+    $why['agility'] = [$quick, 'They were ' . $by($quick) . ' quicker than you. You landed ' . $f['me']['hits'] . ' of ' . $f['me']['swings'] . ', they landed ' . $f['them']['hits'] . ' of ' . $f['them']['swings'] . '.'];
+    $hard = $gap((float)$me['strength'], (float)$th['strength']);
+    $why['strength'] = [$hard, 'They hit ' . $by($hard) . ' harder than you: ' . mate_n($f['them']['did']) . ' off you by the end of it.'];
+    $tough = $gap((float)$me['guard'], (float)$th['guard']);
+    $why['guard'] = [$tough, 'They felt it ' . $by($tough) . ' less than you did. That is guard.'];
+    $why['weapon'] = [$gap($arm($me), $arm($th)), $arm($me) <= MCC_FIGHT_FISTS ? 'They brought a weapon and you brought your hands.' : 'They had the better weapon.'];
+    $why['armour'] = [$gap((int)$me['armour'] + 5, (int)$th['armour'] + 5), (int)$me['armour'] === 0 ? 'They were wearing something and you were not.' : 'They were better covered than you.'];
     uasort($why, fn (array $a, array $b): int => $b[0] <=> $a[0]);
     $top = array_filter($why, fn (array $w): bool => $w[0] > 1.12);
     $k = (string)array_key_first($top);
     $fix = ['hurt' => ['Heal first next time.', 'inventory.php', 'Your bag'], 'agility' => ['Train agility.', 'gym.php', 'The gym'], 'strength' => ['Train strength.', 'gym.php', 'The gym'], 'guard' => ['Train guard.', 'gym.php', 'The gym'], 'weapon' => ['Buy something with an edge.', 'shops.php', 'The shops'], 'armour' => ['Buy a better coat.', 'shops.php', 'The shops']][$k] ?? ['', 'stance.php', 'Your fight orders'];
-    $say = 'Against <b>' . e($f['name'] !== '' ? $f['name'] : 'somebody who has since left') . '</b>, ' . talk_ago((int)$lost['ended'], $x['now']) . '. ' . ($top === [] ? 'On paper there was nothing in it. You did ' . mate_n($f['me']['did']) . ' and they did ' . mate_n($f['them']['did']) . '. Some nights it goes the other way.' : implode(' ', array_column(array_slice($top, 0, 2), 1)) . ' ' . $fix[0]);
+    $say = 'Against <b>' . e($f['name'] !== '' ? $f['name'] : 'somebody who has since left') . '</b>, ' . talk_ago((int)$lost['ended'], $x['now']) . '. ' . ($top === [] ? 'On paper there was nothing in it. Some nights it goes the other way.' : implode(' ', array_column(array_slice($top, 0, 2), 1)) . ' ' . $fix[0]);
     $go = [[$fix[1], $fix[2]]];
     if ($f['side'] === 'd') {
         $go[] = ['stance.php?fight=' . (int)$lost['id'], 'Watch it again'];
     }
     return ['say' => $say, 'go' => $go, 'mood' => 'sorry', 'pool' => 'lostfight', 'then' => ['beat', 'train', 'gear', 'orders'], 'keep' => ['who' => $f['them_id']], 'offer' => 'train',
-        'why' => 'I read the record of the fight itself: what each of you had, and every blow. You did ' . number_format($f['me']['did']) . ' damage and took ' . number_format($f['them']['did']) . '. The figures are the ones from that night, not from now.'];
+        'why' => 'I read the record of the fight itself, blow by blow. You landed ' . $f['me']['hits'] . ' and took ' . $f['them']['hits'] . '. It is how things stood that night, not now.'];
 }
 
 function mate_a_who(array $x): array
@@ -885,6 +890,9 @@ function mate_whom(array $x): ?array
     if ($x['hear']['who'] !== null) {
         return $x['hear']['who'];
     }
+    if ($x['hear']['stranger'] ?? false) {
+        return null;
+    }
     $id = (int)($x['ctx']['who'] ?? 0);
     return $id > 0 ? $db->row('SELECT `userid`, `username` FROM `users` WHERE `userid` = ?', [$id]) : null;
 }
@@ -908,6 +916,9 @@ function mate_a_beat(array $x): array
     $why = fight_refusal($me, $them);
     $name = '<b>' . e($who['username']) . '</b>';
     if ($why !== null && !str_starts_with($why, 'A fight takes') && !str_starts_with($why, 'You are out cold')) {
+        if (str_contains($why, 'same city')) {                          // it says which city. That is for their profile to say, and not for me
+            $why = $name . ' is not in this city, and you would have to be.';
+        }
         return ['say' => 'Not now, whatever I think of it. ' . $why, 'go' => [['viewuser.php?u=' . $them_id, 'Their profile']], 'mood' => 'thinking', 'then' => ['target', 'person', 'safe'], 'keep' => ['who' => $them_id]];
     }
     [$words, $tone, $detail] = fight_read($me['kit'], $them['kit'], max(1, (int)$me['hp']), max(1, (int)$them['hp']));

@@ -13,6 +13,7 @@ require_once 'engine/mate/art.php';
 
 $said = '';
 $why  = '';
+$told = null;
 $mate = mate_of($userid);
 $open = in_choice('do', ['change'], '', $_GET) === 'change';
 $do   = $_SERVER['REQUEST_METHOD'] === 'POST' ? in_choice('do', ['keep', 'say', 'forget'], '', $_POST) : '';
@@ -28,13 +29,13 @@ if ($do !== '') {
         $mate = mate_of($userid);
         $said = $why !== '' ? play_outcome('info', 'Not yet', e($why)) : ($new ? '' : play_outcome('win', 'Changed', 'It knows what it knew. It is only different about it.'));
     } elseif ($mate !== null && $do === 'say') {
-        $why  = (string)mate_ask($ir, $mate, $typed);
+        $why  = (string)mate_ask($ir, $mate, $typed, null, $told);
         $said = $why !== '' ? play_outcome('info', 'It did not catch that', e($why)) : '';
         $keep = $why !== '' ? $typed : '';
-        $mate = mate_of($userid);
     } elseif ($mate !== null && $do === 'forget') {
         if (in_str('sure', 3, '', $_POST) === 'yes') {
             mate_forget($userid);
+            $told = null;
             $said = play_outcome('win', 'Burned', 'Everything you said to it and everything it kept. It is looking at you as if you had just walked in.');
             $mate = mate_of($userid);
         } else {
@@ -49,7 +50,7 @@ $token = request_csrf_code('mate');
 function mate_choices(?array $m, string $token, string $name): string
 {
     require_once 'engine/mate/say.php';
-    $is = fn (string $k, string $default): string => (string)($_POST[$k] ?? '') !== '' && is_string($_POST[$k]) ? $_POST[$k] : ($m[$k] ?? $default);
+    $is = fn (string $k, string $default): string => in_str($k, 12, '', $_POST) ?: ($m[$k] ?? $default);
     $on = ['shell' => $is('shell', 'wireless'), 'colour' => $is('colour', 'walnut'), 'temper' => $is('temper', 'nan')];
     $pick = fn (string $kind, string $key, string $in): string => "<label class='mt-{$kind}'><input type='radio' name='{$kind}' value='{$key}'" . ($on[$kind] === $key ? ' checked' : '') . " /><span>{$in}</span></label>";
     $out = "<fieldset class='mt-cases'><legend>The case</legend>";
@@ -82,8 +83,8 @@ require_once 'engine/mate/say.php';
 $now   = time();
 $name  = e((string)$mate['name']);
 $log   = mate_said($userid, 14);
+$told ??= mate_told($userid);
 $fresh = $log !== [] && $now - (int)$log[0]['at'] < 1800;                                 // still in the middle of it
-$today = mate_today($ir, $mate, $now);
 $words = mate_words_of((string)$mate['temper']);
 $again = [];
 $text  = '';
@@ -98,15 +99,17 @@ if ($fresh) {
     $mood  = (string)$last['mood'];
 } else {
     // the first words of a visit: a greeting, and what it noticed
+    $today = mate_today($ir, $mate, $now);
     $used  = json_decode((string)$mate['used'], true) ?: [];
     $used['hello'] = (int)($used['hello'] ?? 0) + (int)$mate['days'];
-    $text  = '<q>' . mate_line((string)$mate['temper'], 'hello', $userid, $used, mate_called(mate_told($userid)) ?: e($words['you'])) . '</q> ' . $today['html'];
+    $first = (int)$mate['asks'] === 0;                                                   // the very first words it ever says
+    $text  = '<q>' . ($first ? e($words['try']) : mate_line((string)$mate['temper'], 'hello', $userid, $used, mate_called($told) ?: e($words['you']))) . '</q> ' . ($first ? "I am {$name}. I have been reading your papers. " : '') . $today['html'] . ($first ? ' Ask me anything about the city or yourself. Spell it how you like.' : '');
     $doors = $today['go'] !== null ? [$today['go']] : [];
     $mood  = 'pleased';
 }
 $asks  = mate_asks();
 if ($again === []) {
-    $often = array_keys(array_filter(mate_often($userid), fn (int $n): bool => $n > 1));
+    $often = array_keys(array_filter(mate_often($mate), fn (int $n): bool => $n > 1));
     $again = array_slice(array_values(array_unique([...array_filter($often, fn (string $k): bool => isset($asks[$k])), 'now', 'missing', 'canbuy', 'who', 'you'])), 0, 5);
 }
 $ctx   = json_decode((string)$mate['ctx'], true) ?: [];
@@ -126,17 +129,13 @@ echo "<div class='mt' style='" . mate_vars((string)$mate['colour']) . "'>{$said}
     . "<div class='mt-talk'>" . ($fresh && (string)$log[0]['q'] !== '' ? "<p class='mt-you'><span class='sr'>You said: </span>" . text_show((string)$log[0]['q']) . '</p>' : '') . "<div class='mt-says' id='mt-says'><p>{$text}</p>" . ($links !== '' ? "<div class='mt-go'>{$links}</div>" : '') . '</div>'
     . play_form('mate.php', 'mate', "<label for='mt-q'>Say something to {$name}</label><div><input type='text' id='mt-q' name='q' maxlength='" . MCC_MATE_SAYS . "' required autocomplete='off' enterkeyhint='send' value='" . text_show($keep ?? text_clean(in_str('q', 300, '', $_GET))) . "' /><button type='submit'>Ask</button></div>", ['do' => 'say'], 'mt-ask', $token)
     . ($chips !== '' ? play_form('mate.php', 'mate', $chips, ['do' => 'say'], 'mt-chips', $token) : '') . '</div></section>';
-if ($fresh) {
-    echo "<section class='mt-today'><h4>What it noticed today</h4><p>{$today['html']}" . ($today['go'] !== null ? " <a href='" . e($today['go'][0]) . "'>" . e($today['go'][1]) . '</a>' : '') . '</p></section>';
-}
 $past = array_slice($log, $fresh ? 1 : 0);
 if ($past !== []) {
     $li = fn (array $l): string => '<li>' . ((string)$l['q'] !== '' ? '<b>' . text_show((string)$l['q']) . '</b>' : '') . "<p>{$l['a']}</p></li>";
     echo "<section class='mt-past'><h4>Earlier</h4><ol>" . implode('', array_map($li, array_slice($past, 0, 4))) . '</ol>' . (count($past) > 4 ? "<details><summary>Further back</summary><ol>" . implode('', array_map($li, array_slice($past, 4))) . '</ol></details>' : '') . '</section>';
 }
-$told = mate_told($userid);
 echo "<details class='mt-change' id='change'" . ($open ? ' open' : '') . "><summary>Its name and temper</summary>" . mate_choices($mate, $token, in_str('name', 60, '') !== '' ? in_str('name', 60, '') : (string)$mate['name'])
     . "<div class='mt-forget' id='forget'><h4>Forget it all</h4><p>It keeps the last " . MCC_MATE_KEEP . ' things you said' . ($told !== [] ? ' and ' . count($told) . ' thing' . (count($told) === 1 ? '' : 's') . ' you told it to remember' : '') . '. This burns the lot, and it has to get to know you again from the first day.</p>'
     . play_form('mate.php', 'mate', "<label><input type='checkbox' name='sure' value='yes' /> I am sure</label><button type='submit' class='ghost'>Burn it</button>", ['do' => 'forget'], '', $token) . '</div></details>'
-    . "<p class='mt-note'>{$name} is a machine: rules, your own figures and the guide. What you type stays in the game and no other player sees it. It never does anything for you." . ($more > 0 ? ' It has been ' . (int)$mate['days'] . ' day' . ((int)$mate['days'] === 1 ? '' : 's') . ' of talking. More of its story comes after ' . $more . '.' : '') . '</p></div>';
+    . "<p class='mt-note'>{$name} is a machine: rules, your own figures and the guide. What you type stays in the game and no other player sees it. It never does anything for you." . ($more > 0 ? " There is more of its story once you have talked on {$more} different days, and so far it is " . (int)$mate['days'] . '.' : '') . '</p></div>';
 $h->endpage();

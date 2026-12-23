@@ -50,7 +50,7 @@ function mate_keep(int $userid, string $name, string $temper, string $shell, str
         return 'Choose one of the tempers, cases and colours that are there.';
     }
     // the key is the player, so two presses make one machine and the second only says the same of it
-    $db->run("INSERT INTO `v4_mate` (`userid`, `name`, `temper`, `shell`, `colour`, `made`, `used`) VALUES (?, ?, ?, ?, ?, ?, '') ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `temper` = VALUES(`temper`), `shell` = VALUES(`shell`), `colour` = VALUES(`colour`)",
+    $db->run("INSERT INTO `v4_mate` (`userid`, `name`, `temper`, `shell`, `colour`, `made`, `used`, `often`) VALUES (?, ?, ?, ?, ?, ?, '', '') ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `temper` = VALUES(`temper`), `shell` = VALUES(`shell`), `colour` = VALUES(`colour`)",
         [$userid, $name, $temper, $shell, $colour, time()]);
     return '';
 }
@@ -63,24 +63,25 @@ function mate_told(int $userid): array
 }
 
 /** [ask => how often], the most asked first. */
-function mate_often(int $userid): array
+function mate_often(array $mate): array
 {
-    global $db;
-    return array_map('intval', array_column($db->all('SELECT `ask`, `n` FROM `v4_mate_often` WHERE `userid` = ? ORDER BY `n` DESC, `ask` LIMIT 6', [$userid]), 'n', 'ask'));
+    $n = array_map('intval', array_filter((array)(json_decode((string)$mate['often'], true) ?: []), 'is_int'));
+    arsort($n);
+    return $n;
 }
 
 /** The last things said, newest first. */
 function mate_said(int $userid, int $most = 12): array
 {
     global $db;
-    return $db->all('SELECT `id`, `at`, `q`, `a`, `go`, `ask`, `mood` FROM `v4_mate_says` WHERE `userid` = ? ORDER BY `id` DESC LIMIT ' . max(1, min(MCC_MATE_KEEP, $most)), [$userid]);
+    return $db->all('SELECT `n`, `at`, `q`, `a`, `go`, `ask`, `mood` FROM `v4_mate_says` WHERE `userid` = ? ORDER BY `n` DESC LIMIT ' . max(1, min(MCC_MATE_KEEP, $most)), [$userid]);
 }
 
 /**
  * Say something to it. Null when it was answered (mate_said() has it), or why not. The answer is worked out first and written once with the player's machine
- * held, so that lines arriving together are counted one after another and none is lost.
+ * held, so that lines arriving together are counted one after another and none is lost. $mate and $told come back as they are now, to save asking again.
  */
-function mate_ask(array $ir, array $mate, string $said, ?int $now = null): ?string
+function mate_ask(array $ir, array &$mate, string $said, ?int $now = null, ?array &$told = null): ?string
 {
     global $db;
     require_once dirname(__DIR__) . '/mate/say.php';
@@ -90,38 +91,48 @@ function mate_ask(array $ir, array $mate, string $said, ?int $now = null): ?stri
     if ($said === '') {
         return 'You did not type anything.';
     }
-    if ((int)$db->value('SELECT COUNT(*) FROM `v4_mate_says` WHERE `userid` = ? AND `at` > ?', [$id, $now - 60]) >= MCC_MATE_MINUTE) {
-        return 'One at a time. Give it a minute to catch up.';
-    }
-    $a = mate_answer($said, ['ir' => $ir, 'id' => $id, 'now' => $now, 'mate' => $mate, 'told' => mate_told($id), 'often' => mate_often($id), 'ctx' => json_decode((string)$mate['ctx'], true) ?: []]);
+    $told ??= mate_told($id);
+    $a = mate_answer($said, ['ir' => $ir, 'id' => $id, 'now' => $now, 'mate' => $mate, 'told' => $told, 'often' => mate_often($mate), 'ctx' => json_decode((string)$mate['ctx'], true) ?: []]);
     $go = json_encode(['go' => array_slice($a['go'], 0, 3), 'then' => $a['then']], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);
+    $ctx = (string)json_encode($a['ctx'], JSON_INVALID_UTF8_SUBSTITUTE);
     $day = (int)date('Ymd', $now);
-    $db->transaction(function () use ($db, $id, $said, $now, $a, $go, $day): void {
-        $m = $db->row('SELECT `used`, `sore`, `days`, `last_day`, `asks`, `story` FROM `v4_mate` WHERE `userid` = ? FOR UPDATE', [$id]);
+    $new = [];
+    $why = $db->transaction(function () use ($db, $id, $said, $now, $a, $go, $ctx, $day, &$new): ?string {
+        $m = $db->row('SELECT `used`, `often`, `sore`, `days`, `last_day`, `asks`, `story`, `tick`, `ticks` FROM `v4_mate` WHERE `userid` = ? FOR UPDATE', [$id]);
         if ($m === null) {
-            return;
+            return 'It is not there any more.';
+        }
+        // counted with the row held, or a handful sent together would all find room
+        $tick = intdiv($now, 60);
+        $ticks = (int)$m['tick'] === $tick ? (int)$m['ticks'] : 0;
+        if ($ticks >= MCC_MATE_MINUTE) {
+            return 'One at a time. Give it a minute to catch up.';
         }
         $used = $a['used'] + (json_decode((string)$m['used'], true) ?: []);
         $sore = max(0, min(3, (int)$m['sore'] + ($a['sore'] !== 0 ? $a['sore'] : (((int)$m['asks'] + 1) % 4 === 0 || (int)$m['last_day'] !== $day ? -1 : 0))));
-        $db->exec('UPDATE `v4_mate` SET `asks` = `asks` + 1, `days` = `days` + ?, `last_day` = ?, `sore` = ?, `story` = ?, `ctx` = ?, `used` = ? WHERE `userid` = ?',
-            [(int)$m['last_day'] === $day ? 0 : 1, $day, $sore, max((int)$m['story'], min(9, (int)($a['story'] ?? 0))), substr((string)json_encode($a['ctx']), 0, 400), json_encode($used), $id]);
+        $often = mate_often($m);
+        if ($a['ask'] !== '' && $a['how'] === '' && !in_array($a['ask'], ['low', 'insult', 'hello', 'bye', 'thanks', 'laugh', 'sorry', 'praise'], true)) {
+            $often[$a['ask']] = ($often[$a['ask']] ?? 0) + 1;
+        }
+        $n = (int)$m['asks'] + 1;
+        $new = ['asks' => $n, 'days' => (int)$m['days'] + ((int)$m['last_day'] === $day ? 0 : 1), 'last_day' => $day, 'sore' => $sore, 'story' => max((int)$m['story'], min(9, (int)($a['story'] ?? 0))),
+            'ctx' => strlen($ctx) <= 400 ? $ctx : '', 'used' => (string)json_encode($used), 'often' => (string)json_encode($often), 'tick' => $tick, 'ticks' => $ticks + 1];
+        $db->exec('UPDATE `v4_mate` SET `' . implode('` = ?, `', array_keys($new)) . '` = ? WHERE `userid` = ?', [...array_values($new), $id]);
         // somebody in real trouble is answered, and what they typed is not kept
-        $says = $db->insert('INSERT INTO `v4_mate_says` (`userid`, `at`, `q`, `a`, `go`, `ask`, `mood`) VALUES (?, ?, ?, ?, ?, ?, ?)', [$id, $now, $a['grave'] ? '' : $said, $a['html'], strlen((string)$go) <= 700 ? $go : '{}', $a['ask'], $a['mood']]);
-        $keep = $db->value('SELECT `id` FROM `v4_mate_says` WHERE `userid` = ? ORDER BY `id` DESC LIMIT 1 OFFSET ' . MCC_MATE_KEEP, [$id]);
-        if ($keep !== null && $keep !== false) {
-            $db->exec('DELETE FROM `v4_mate_says` WHERE `userid` = ? AND `id` <= ?', [$id, (int)$keep]);
-        }
-        if ($a['ask'] !== '' && !in_array($a['ask'], ['low', 'insult', 'hello', 'bye', 'thanks', 'laugh', 'sorry', 'praise'], true) && $a['how'] === '') {
-            $db->run('INSERT INTO `v4_mate_often` (`userid`, `ask`, `n`) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE `n` = `n` + 1', [$id, $a['ask']]);
-        }
+        $db->exec('REPLACE INTO `v4_mate_says` (`userid`, `slot`, `n`, `at`, `q`, `a`, `go`, `ask`, `mood`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, $n % MCC_MATE_KEEP, $n, $now, $a['grave'] ? '' : $said, $a['html'], strlen((string)$go) <= 700 ? $go : '{}', $a['ask'], $a['mood']]);
         foreach ($a['write'] as $w) {
             match ($w[0]) {
                 'one' => mate_told_one($id, $w[1], $w[2], (int)$w[3], $now), 'add' => mate_told_add($id, $w[1], $w[2], $now),
                 'drop' => $db->exec('DELETE FROM `v4_mate_told` WHERE `userid` = ? AND `kind` = ?', [$id, $w[1]]), 'id' => $db->exec('DELETE FROM `v4_mate_told` WHERE `userid` = ? AND `id` = ?', [$id, $w[1]]),
             };
         }
+        return null;
     });
-    return null;
+    if ($why === null) {
+        $mate = $new + $mate;
+        $told = $a['write'] === [] ? $told : mate_told($id);
+    }
+    return $why;
 }
 
 /** Text cut so that it goes in a column of so many bytes: letters from other alphabets are kept as numbers and take eight each. */
@@ -138,7 +149,7 @@ function mate_told_one(int $userid, string $kind, string $said, int $n, int $now
 {
     global $db;
     $db->exec('DELETE FROM `v4_mate_told` WHERE `userid` = ? AND `kind` = ?', [$userid, $kind]);
-    $db->insert('INSERT INTO `v4_mate_told` (`userid`, `kind`, `said`, `n`, `at`) VALUES (?, ?, ?, ?, ?)', [$userid, $kind, mate_fit($said, 500), $n, $now]);
+    $db->exec('INSERT INTO `v4_mate_told` (`userid`, `kind`, `said`, `n`, `at`) VALUES (?, ?, ?, ?, ?)', [$userid, $kind, mate_fit($said, 500), $n, $now]);
 }
 
 /** Something there can be many of. The oldest makes room. */
@@ -146,7 +157,7 @@ function mate_told_add(int $userid, string $kind, string $said, int $now): void
 {
     global $db;
     $db->exec('DELETE FROM `v4_mate_told` WHERE `userid` = ? AND `kind` = ? AND `said` = ?', [$userid, $kind, mate_fit($said, 500)]);
-    $db->insert('INSERT INTO `v4_mate_told` (`userid`, `kind`, `said`, `n`, `at`) VALUES (?, ?, ?, 0, ?)', [$userid, $kind, mate_fit($said, 500), $now]);
+    $db->exec('INSERT INTO `v4_mate_told` (`userid`, `kind`, `said`, `n`, `at`) VALUES (?, ?, ?, 0, ?)', [$userid, $kind, mate_fit($said, 500), $now]);
     $old = $db->value('SELECT `id` FROM `v4_mate_told` WHERE `userid` = ? ORDER BY `id` DESC LIMIT 1 OFFSET ' . MCC_MATE_TOLD, [$userid]);
     if ($old !== null && $old !== false) {
         $db->exec('DELETE FROM `v4_mate_told` WHERE `userid` = ? AND `id` <= ?', [$userid, (int)$old]);
@@ -159,10 +170,10 @@ function mate_forget(int $userid): void
     global $db;
     $db->transaction(function () use ($db, $userid): void {
         $db->row('SELECT `userid` FROM `v4_mate` WHERE `userid` = ? FOR UPDATE', [$userid]);
-        foreach (['v4_mate_says', 'v4_mate_told', 'v4_mate_often'] as $t) {
+        foreach (['v4_mate_says', 'v4_mate_told'] as $t) {
             $db->exec("DELETE FROM `{$t}` WHERE `userid` = ?", [$userid]);
         }
-        $db->exec("UPDATE `v4_mate` SET `asks` = 0, `days` = 0, `last_day` = 0, `sore` = 0, `story` = 0, `ctx` = '', `used` = '', `day` = 0, `line` = '', `line_go` = '', `line_key` = '', `seen` = '' WHERE `userid` = ?", [$userid]);
+        $db->exec("UPDATE `v4_mate` SET `asks` = 0, `days` = 0, `last_day` = 0, `sore` = 0, `story` = 0, `ctx` = '', `used` = '', `often` = '', `day` = 0, `line_key` = '', `seen` = '' WHERE `userid` = ?", [$userid]);
     });
 }
 
@@ -170,29 +181,26 @@ function mate_forget(int $userid): void
 function mate_gone(int $userid): void
 {
     global $db;
-    foreach (['v4_mate_says', 'v4_mate_told', 'v4_mate_often', 'v4_mate'] as $t) {
+    foreach (['v4_mate_says', 'v4_mate_told', 'v4_mate'] as $t) {
         $db->exec("DELETE FROM `{$t}` WHERE `userid` = ?", [$userid]);
     }
 }
 
-/** The one thing it noticed today: ['html', 'go' => [href, words] or null]. Worked out on the first visit of a day, and the same until midnight. */
+/** The one thing it noticed today: ['html', 'go' => [href, words] or null]. Chosen on the first visit of a day and kept to until midnight,
+ * with the figures as they are now, unless it has been seen to. */
 function mate_today(array $ir, array $mate, ?int $now = null): array
 {
     global $db;
     require_once dirname(__DIR__) . '/mate/today.php';
     $now ??= time();
     $day = (int)date('Ymd', $now);
-    if ((int)$mate['day'] !== $day) {
-        $n = mate_notice($ir, $mate, $now);
+    $same = (int)$mate['day'] === $day ? (string)$mate['line_key'] : '';
+    $n = mate_notice($ir, $mate, $now, $same);
+    if ($n['key'] !== $same) {                                           // the first look of the day, or what it said has been seen to
         $seen = implode(',', array_slice([$n['key'], ...array_filter(explode(',', (string)$mate['seen']))], 0, 8));
-        $go = $n['go'] === null ? '' : (string)json_encode($n['go'], JSON_UNESCAPED_SLASHES);
-        if ($db->exec('UPDATE `v4_mate` SET `day` = ?, `line` = ?, `line_go` = ?, `line_key` = ?, `seen` = ? WHERE `userid` = ? AND `day` <> ?', [$day, $n['html'], strlen($go) <= 160 ? $go : '', $n['key'], $seen, (int)$ir['userid'], $day]) === 1) {
-            return ['html' => $n['html'], 'go' => $n['go']];
-        }
-        $mate = mate_of((int)$ir['userid']) ?? $mate;                    // another window got there first: what it said is what was said today
+        $db->exec('UPDATE `v4_mate` SET `day` = ?, `line_key` = ?, `seen` = ? WHERE `userid` = ?', [$day, $n['key'], $seen, (int)$ir['userid']]);
     }
-    $go = json_decode((string)$mate['line_go'], true);
-    return ['html' => (string)$mate['line'], 'go' => is_array($go) && count($go) === 2 ? array_map('strval', $go) : null];
+    return ['html' => $n['html'], 'go' => $n['go']];
 }
 
 /** On home, for whoever has one and has spoken to it lately: it has noticed something, once a day and below everything that matters. */

@@ -1,17 +1,18 @@
 <?php
-// What was said (engine/mods/Mate.php). v4_mate_says: the last of the talk, for the player alone; `a` is HTML the game wrote. v4_mate_told: what they told it
-// to keep. v4_mate_often: how often they have asked for each kind of thing, so that it is offered first
+// What was said (engine/mods/Mate.php). v4_mate_says: the last forty things, for the player alone, each written over the one forty before it (`slot`); `n` counts
+// them and `a` is HTML the game wrote. v4_mate_told: what they told it to keep
 return [
     "CREATE TABLE IF NOT EXISTS `v4_mate_says` (
-        `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         `userid` INT NOT NULL,
+        `slot` TINYINT UNSIGNED NOT NULL,
+        `n` INT UNSIGNED NOT NULL,
         `at` INT UNSIGNED NOT NULL,
         `q` VARCHAR(700) NOT NULL,
         `a` TEXT NOT NULL,
         `go` VARCHAR(700) NOT NULL DEFAULT '',
         `ask` VARCHAR(12) NOT NULL DEFAULT '',
-        `mood` VARCHAR(6) NOT NULL DEFAULT '',
-        KEY `mine` (`userid`, `id`)
+        `mood` VARCHAR(8) NOT NULL DEFAULT '',
+        PRIMARY KEY (`userid`, `slot`)
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
     "CREATE TABLE IF NOT EXISTS `v4_mate_told` (
         `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -21,11 +22,5 @@ return [
         `n` BIGINT NOT NULL DEFAULT 0,
         `at` INT UNSIGNED NOT NULL,
         KEY `mine` (`userid`, `kind`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
-    "CREATE TABLE IF NOT EXISTS `v4_mate_often` (
-        `userid` INT NOT NULL,
-        `ask` VARCHAR(12) NOT NULL,
-        `n` INT UNSIGNED NOT NULL DEFAULT 0,
-        PRIMARY KEY (`userid`, `ask`)
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 ];

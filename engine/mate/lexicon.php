@@ -29,7 +29,7 @@ return [
         'bank account' => ['current account', 'savings account'], 'in my pocket' => ['on me', 'in my wallet', 'in my pockets'], 'season pass' => ['battle pass', 'seasonpass'], 'daily reward' => ['daily bonus', 'login bonus', 'log in bonus', 'daily envelope', 'dailies reward'],
         'what about' => ['how about', 'wot about'], 'tell me about' => ['tell us about', 'what do you know about the', 'explain about', 'whats the deal with', 'what is the deal with', 'what is the story with', 'talk to me about', 'fill me in on'],
         'how are you' => ['you alright', 'u alright', 'you all right', 'you okay', 'you ok', 'how is tricks', 'how are things'],
-        'robbed my' => ['nicked my', 'pinched my', 'swiped my', 'took all my', 'had my wallet', 'nicked all my'], 'robbed me' => ['nicked me', 'did me over', 'turned me over', 'had me over', 'cleaned me out'],
+        'robbed my' => ['nicked my', 'pinched my', 'swiped my', 'took all my', 'had my wallet', 'nicked all my'], 'robbed me' => ['nicked me', 'mug me', 'jump me', 'did me over', 'turned me over', 'had me over', 'cleaned me out'],
         'raining' => ['chucking it down', 'pouring down', 'tipping it down', 'bucketing down', 'pissing it down'], '' => ['bloody hell', 'the bloody hell', 'the hell', 'the heck', 'on earth', 'the fuck', 'the devil'],
         'police interest' => ['wanted level', 'wanted stars', 'how wanted'],
     ],

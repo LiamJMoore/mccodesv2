@@ -10,8 +10,35 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/say.php';
 
-/** ['key', 'html', 'go' => [href, words] or null]. */
-function mate_notice(array $ir, array $mate, int $now): array
+/** What it saw from the shelf. For days on which the figures can look after themselves. Twenty three, and gone round in fives, so none comes back for three weeks. */
+const MATE_WINDOW = [
+    'A man has gone past the window four times with the same ladder. I have started to root for him.',
+    'Somebody has painted the lamp post outside. Only the one. I am waiting to see if it spreads.',
+    'There is a pigeon on the sill with one white foot. He walks as if he paid for it.',
+    'The kettle next door sings flat. I have not said anything. I am saying it to you.',
+    'Two people had an argument under the window about a hat, and the hat won.',
+    'It is the same bus every morning, and every morning it looks surprised to be here.',
+    'A dog has tied itself to a railing and seems happier. I offer it as a thought and not as advice.',
+    'I counted the bricks opposite. There are more than you would think, and one of them is a painting of a brick.',
+    'Somebody dropped a tray in the cafe and nobody cheered. That is how you can tell it is a serious city.',
+    'A woman stopped, looked straight at me through the glass, and straightened her collar. I believe I was a mirror.',
+    'The postman has a new whistle. It is not better. It is only louder.',
+    'There is a glove on the railings with its fingers up. It has been waving at the police station since Tuesday.',
+    'A boy sold the same umbrella three times in one shower. Keep an eye on that boy.',
+    'The church clock and the bank clock disagree by a minute, and I have never seen anybody take the side of the bank.',
+    'Somebody has written "sorry about the wall" on the wall.',
+    'A van has been parked opposite all night with nobody in it. I waved. I have no arms, so it was more of a thought.',
+    'The baker threw out a loaf shaped exactly like the mayor. The birds would not touch it.',
+    'A man asked a lamp post for directions, and the terrible thing is that he went off looking satisfied.',
+    'Somebody is learning the trumpet. Somebody else is learning to live with it. The second one is making more progress.',
+    'I watched a cat cross the road at the lights. It waited. Nobody else did.',
+    'There is one light on in the empty house. I am not saying anything. I am only counting lights.',
+    'A child looked in and asked if I was a toaster. I have thought about it a good deal since.',
+    'The snow globe in the pawnbroker\'s window has a smaller pawnbroker\'s in it. I would give a lot to see that window.',
+];
+
+/** ['key', 'html', 'go' => [href, words] or null]. $still is what it said earlier today: said again, with the figures as they are now, for as long as it is so. */
+function mate_notice(array $ir, array $mate, int $now, string $still = ''): array
 {
     $id = (int)$ir['userid'];
     $told = mate_told($id);
@@ -75,10 +102,8 @@ function mate_notice(array $ir, array $mate, int $now): array
     }
     $m = mate_a_medal($x);
     $add('medal', 34, $m['say'], $m['go'][0] ?? null);
-    $c = mate_held($ir) === null ? mate_a_crime($x) : null;
-    if ($c !== null && isset($c['keep']['crime'])) {
-        $add('crime', 32, 'If you do one thing today: ' . $c['say'], $c['go'][0]);
-    }
+    $n = count(MATE_WINDOW);
+    $add('window', 33, MATE_WINDOW[(7 * $id + 5 * intdiv($now, 86400)) % $n]);
     $s = [(float)$ir['strength'], (float)$ir['agility'], (float)$ir['guard']];
     if (max($s) > 1.6 * max(1, min($s))) {
         $low = ['strength', 'agility', 'guard'][array_search(min($s), $s, true)];
@@ -89,17 +114,25 @@ function mate_notice(array $ir, array $mate, int $now): array
         $add('house', 58, 'You could move. ' . e($next['hNAME']) . ' is ' . mate_m((int)$next['hPRICE']) . ' and you have it. More will, better training, and a different ceiling to look at.', ['estate.php', 'The estate agent']);
     }
     $w = weather_at((int)$ir['location'], $now);
-    $add('sky', 20, ucfirst(e(mate_lc((string)($w['name'] ?? 'Weather')))) . ' over ' . e((string)$ir['here_name']) . ' and ' . $w['temp'] . ' degrees. I only know because I am near the window.', ['weather.php', 'The weather station']);
-    $add('quiet', 10, 'I looked at everything of yours this morning, and none of it was on fire. That is my remark for today.', null);
+    $add('sky', 20, ucfirst(e(mate_lc((string)($w['name'] ?? 'Weather')))) . ' over ' . e(mate_here($ir)) . ' and ' . $w['temp'] . ' degrees. I only know because I am near the window.', ['weather.php', 'The weather station']);
+    $add('quiet', 1, 'I looked at everything of yours this morning, and none of it was on fire. That is my remark for today.', null);
+    foreach ($all as $n) {
+        if ($n['key'] === $still && strlen($n['html']) <= 700) {
+            return ['key' => $n['key'], 'html' => $n['html'], 'go' => $n['go']];
+        }
+    }
     $did = [];
     foreach (array_slice(array_filter(explode(',', (string)$mate['seen'])), 0, 7) as $i => $k) {
         $did[$k] ??= $i;
     }
-    usort($all, function (array $a, array $b) use ($did): int {
-        // pressing things may be said two days running; the rest wait their turn, the longest ago first
-        $w = fn (array $n): float => $n['w'] - (isset($did[$n['key']]) ? ($n['w'] >= 80 ? 15 : 60) - 4 * $did[$n['key']] : 0);
-        return $w($b) <=> $w($a);
-    });
+    // what presses comes first and may be said two days running. The rest take turns: anything new, by how much it matters, and then whatever was said longest ago
+    $w = fn (array $n): float => match (true) {
+        $n['w'] >= 80 => 1000 + $n['w'] - (isset($did[$n['key']]) ? 15 : 0),
+        !isset($did[$n['key']]) => 500 + $n['w'],
+        $n['key'] === 'quiet' => 0,
+        default => 10 * $did[$n['key']] + ($n['key'] === 'window' ? 25 : 0) + $n['w'] / 100,
+    };
+    usort($all, fn (array $a, array $b): int => $w($b) <=> $w($a));
     foreach ($all as $n) {
         if (strlen($n['html']) <= 700) {
             return ['key' => $n['key'], 'html' => $n['html'], 'go' => $n['go']];

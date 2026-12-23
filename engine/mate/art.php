@@ -36,7 +36,8 @@ function mate_mood(string $shell, string $mood): string
         $o .= "<circle cx='{$ex}' cy='{$y}' r='" . ($r + 4) . "' fill='#15161B'/><circle cx='{$ex}' cy='{$y}' r='{$r}' fill='{$white}'/>"
             . "<g class='mt-pupil'><circle cx='" . round($ex + $dx * $r, 1) . "' cy='" . round($y + $dy * $r, 1) . "' r='" . round($r * .42, 1) . "' fill='#1B1A1F'/><circle cx='" . round($ex + $dx * $r + $r * .14, 1) . "' cy='" . round($y + $dy * $r - $r * .16, 1) . "' r='" . round($r * .12, 1) . "' fill='#FFF'/></g>";
         if ($mood === 'pleased') {                                  // pushed up from below, as a smile does
-            $o .= "<path d='M" . ($ex - $r - 1) . ' ' . ($y + $r * .55) . 'Q' . $ex . ' ' . ($y + $r * .1) . ' ' . ($ex + $r + 1) . ' ' . ($y + $r * .55) . 'V' . ($y + $r + 2) . 'H' . ($ex - $r - 1) . "z' fill='#15161B'/>";
+$half = round($r * .87, 1);
+            $o .= "<path d='M" . ($ex - $half) . ' ' . ($y + $r * .5) . 'Q' . $ex . ' ' . ($y + $r * .05) . ' ' . ($ex + $half) . ' ' . ($y + $r * .5) . "A{$r} {$r} 0 0 1 " . ($ex - $half) . ' ' . ($y + $r * .5) . "z' fill='#2A2A31' stroke='#2A2A31'/>";
         } elseif ($lid > 0) {
             // the part of the glass above a line across it, turned for a frown or the other thing
             $k = $r * (2 * $lid - 1);
