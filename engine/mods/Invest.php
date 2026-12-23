@@ -21,12 +21,15 @@ function invest_of(int $userid, ?int $now = null): ?array
 {
     global $db;
     $r = $db->row('SELECT `amount`, `rate`, `started`, `matures` FROM `v3_investments` WHERE `userid` = ?', [$userid]);
-    if ($r === null) {
-        return null;
-    }
+    return $r === null ? null : invest_sums($r, $now ?? time());
+}
+
+/** The same for a row that has been read already. */
+function invest_sums(array $r, int $now): array
+{
     $r = array_map('intval', $r);
     $r['interest'] = intdiv($r['amount'] * $r['rate'], 1000);
-    $r['ready'] = ($now ?? time()) >= $r['matures'];
+    $r['ready'] = $now >= $r['matures'];
     return $r;
 }
 

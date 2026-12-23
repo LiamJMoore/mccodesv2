@@ -34,7 +34,7 @@ const SWIFT_TABS = [
 const SWIFT_TABS_FIRST = ['index.php', 'explore.php', 'criminal.php', 'gym.php'];
 const SWIFT_SIZES = ['' => 'Normal', 't1' => 'Larger', 't2' => 'Largest'];
 
-/** What a player can choose to hear about on their phone: kind => [title, words, on to begin with]. The order is the order of importance. */
+/** What a player can choose to hear about on their phone, besides what comes round (swift_kinds()): kind => [title, words, on to begin with]. The order is the order of importance. */
 const SWIFT_KINDS = [
     'fight'  => ['Somebody comes for you', 'You are attacked, robbed, busted out or have a price put on your head.', true],
     'mail'   => ['A letter', 'Another player writes to you.', true],
@@ -43,6 +43,12 @@ const SWIFT_KINDS = [
     'money'  => ['Money moved', 'Something of yours sold, or you were outbid.', false],
     'bars'   => ['A bar is full', 'Energy or brave is back to the top.', false],
 ];
+
+/** Those, and one for each thing that comes round (engine/mods/Ready.php), in the same form. */
+function swift_kinds(): array
+{
+    return SWIFT_KINDS + ready_kinds();
+}
 
 // ---- what goes in the page
 

@@ -26,10 +26,12 @@ function pet_of(int $userid, ?int $now = null): ?array
 {
     global $db;
     $p = $db->row('SELECT * FROM `v3_pets` WHERE `userid` = ?', [$userid]);
-    if ($p === null) {
-        return null;
-    }
-    $now ??= time();
+    return $p === null ? null : pet_now($p, $now ?? time());
+}
+
+/** The same for a row that has been read already: it needs `last_fed`, `last_trained` and `level`. */
+function pet_now(array $p, int $now): array
+{
     $p['full'] = max(0, 100 - intdiv(max(0, $now - (int)$p['last_fed']) * MCC_PET_HUNGER_PER_HOUR, 3600));
     $p['can_train_in'] = max(0, (int)$p['last_trained'] + MCC_PET_TRAIN_EVERY - $now);
     $p['fee'] = MCC_PET_FEE_PER_LEVEL * (int)$p['level'];
