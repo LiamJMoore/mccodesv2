@@ -879,7 +879,8 @@ $db->exec('DELETE FROM `v3_profile_comments`');
 $db->exec('DELETE FROM `events`');
 check(profile_rank(1) === 'Nobody' && profile_rank(12) === 'Hustler' && profile_rank(9999) === 'Legend', 'a level has a rank title');
 $card = profile_card(['userid' => 2, 'level' => 12, 'signedup' => time() - 40 * 86400, 'hospital' => 5, 'hospreason' => 'Mugged', 'jail' => 0, 'jail_reason' => '', 'laston' => time()]);
-check(str_contains($card, 'In hospital') && str_contains($card, 'Hustler') && str_contains($card, '<b>40</b>') && str_contains($card, 'Online'), 'the profile card shows rank, age, and a banner when in hospital');
+check(str_contains($card, 'In hospital') && str_contains($card, '<b>40</b>') && str_contains($card, 'Reputation'), 'the profile card shows age, reputation, and a banner when in hospital');
+check(profile_rarity(1, 500) === '<small>Nobody else has it</small>' && profile_rarity(4, 1000) === '<small>1 in 250</small>' && profile_rarity(5, 100) === '<small>5% have it</small>' && profile_rarity(60, 100) === '' && profile_rarity(1, 5) === '', 'a medal says how rare it is, once there are enough people for that to mean anything');
 check(profile_comment_add(3, 2, '', 5000) !== null && profile_comment_add(3, 2, str_repeat('x', 241), 5000) !== null && profile_comment_add(3, 99999, 'hi', 5000) !== null
     && profile_comment_add(3, 2, "  <script>alert(1)</script>  nice\n profile ", 5000) === null && profile_comment_add(3, 2, 'again', 5030) !== null && profile_comment_add(3, 2, 'again', 5061) === null
     && count(profile_comments(2)) === 2 && profile_comments(2)[1]['text'] === '<script>alert(1)</script> nice profile', 'a comment is short plain text, and a player must wait between comments');
