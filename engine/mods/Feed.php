@@ -395,6 +395,9 @@ function feed_say(array $t, int $at, string $kind, int $about = 0, bool $use = t
     $row = ['parent' => 0, 'voice' => $t['voice'], 'at' => $at, 'kind' => $kind, 'tag' => $tag, 'text' => $loud($t['voice'], $t['text']), 'piece' => $t['id'], 'about' => $about, 'cast' => implode(',', array_unique($heard))];
     $id = $db->insert('v4_feed_posts', $row);
     foreach ($t['then'] as $i => $r) {
+        if (!isset(feed_cast()[$r[0]])) {
+            break;                                          // a shop that has gone, and what was said to it
+        }
         $at += 70 + feed_dice("{$seed}r{$i}", 560) + ($r[1] ? 5 * 3600 : 0);
         $db->insert('v4_feed_posts', ['parent' => $id, 'voice' => $r[0], 'at' => $at, 'kind' => $kind, 'text' => $loud($r[0], $r[2])]);
     }
@@ -443,7 +446,7 @@ function feed_turn(int $now): int
                 $won = $won === 0 ? 'tie' : ($won > 0 ? 'a' : 'b');
                 $db->exec('UPDATE `v4_feed_rows` SET `result` = ? WHERE `id` = ?', [$won, (int)$row['id']]);
                 $end = $r['end' . $won][0] ?? null;
-                if ($end !== null) {
+                if ($end !== null && isset(feed_cast()[$end['voice']])) {
                     $end['text'] = feed_fill($end['text'], ['a' => number_format((int)$row['a']), 'b' => number_format((int)$row['b'])]);
                     $say($end, $at, 'row');
                 }
@@ -451,7 +454,7 @@ function feed_turn(int $now): int
                 $row = null;
             } elseif ($row === null && $t >= ($s['row_rest'] ?? 0) && (int)date('G', $t) >= 9 && (int)date('G', $t) < 21) {
                 $done = array_slice($s['rows'] ?? [], 1 - count(feed_rows()));       // none comes back until all the others have been
-                $left = array_values(array_diff(array_keys(feed_rows()), $done));
+                $left = array_values(array_filter(array_diff(array_keys(feed_rows()), $done), fn (string $k): bool => isset(feed_cast()[feed_rows()[$k]['open'][0]['voice']]))) ?: ['pie'];
                 $key = $left[feed_dice("row{$t}", count($left))];
                 $s['rows'] = [...$done, $key];
                 $count = count(feed_cast());                // the city's own have their say as well, and it is close, so five players can settle it
@@ -462,8 +465,8 @@ function feed_turn(int $now): int
                 $s['row_next'] = $t + 6 * 3600;
             } elseif ($row !== null && $t >= ($s['row_next'] ?? 0)) {
                 foreach (feed_rows()[$row['row']]['on'] ?? [] as $on) {
-                    if (!isset($used[$on['id']])) {
-                        if (feed_awake(feed_cast()[$on['voice']] ?? ['hours' => [0, 0]], $t)) {
+                    if (!isset($used[$on['id']]) && isset(feed_cast()[$on['voice']])) {
+                        if (feed_awake(feed_cast()[$on['voice']], $t)) {
                             $say($on, $at, 'row');
                             $s['row_next'] = $t + 8 * 3600 + feed_dice("on{$t}", 5) * 3600;
                         }

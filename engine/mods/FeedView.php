@@ -121,18 +121,26 @@ function feed_ready(int $userid, array $posts, array $staff): array
     $ids = array_values(array_unique($ids));
     $names = [];
     if ($ids) {
-        $hush = courier_hush();
-        foreach ($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
-            if (!isset($hush[(int)$r['userid']])) {
-                $names[(int)$r['userid']] = resident_plain((string)$r['username']);
-            }
+        // the same two reasons as courier_hush(), asked of these few only
+        foreach ($db->all("SELECT `u`.`userid`, `u`.`username` FROM `users` AS `u` WHERE `u`.`fedjail` = 0 AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`userid` = `u`.`userid` AND `p`.`perk` = 'unnamed') AND `u`.`userid` IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+            $names[(int)$r['userid']] = resident_plain((string)$r['username']);
         }
     }
     $by = array_values(array_unique(array_filter(array_map(fn (array $p): int => (int)$p['userid'], $posts))));
     people_prime($by);
     $all = array_map(fn (array $p): int => (int)$p['id'], $posts);
-    $heard = $all ? array_fill_keys(array_map('intval', array_column($db->all('SELECT `post` FROM `v4_feed_likes` WHERE `userid` = ? AND `post` IN (' . implode(',', array_fill(0, count($all), '?')) . ')', [$userid, ...$all]), 'post')), true) : [];
-    return ['me' => $userid, 'names' => $names, 'ears' => feed_ears($by), 'heard' => $heard, 'staff' => $staff, 'now' => time(), 'tk' => link_token()];
+    $heard = $ears = [];
+    if ($all) {
+        $of = fn (array $of): string => implode(',', array_fill(0, count($of), '?'));
+        foreach ($db->all('SELECT `post` AS `id`, -1 AS `n` FROM `v4_feed_likes` WHERE `userid` = ? AND `post` IN (' . $of($all) . ')' . ($by ? ' UNION ALL SELECT `target`, COUNT(*) FROM `v4_feed_ears` WHERE `how` = 1 AND `target` IN (' . $of($by) . ') GROUP BY `target`' : ''), [$userid, ...$all, ...$by]) as $r) {
+            if ((int)$r['n'] < 0) {
+                $heard[(int)$r['id']] = true;
+            } else {
+                $ears[(int)$r['id']] = (int)$r['n'];
+            }
+        }
+    }
+    return ['me' => $userid, 'names' => $names, 'ears' => $ears, 'heard' => $heard, 'staff' => $staff, 'now' => time(), 'tk' => link_token()];
 }
 
 /** The words of a post as HTML. The city names people by number, and somebody who is not to be named any more is "somebody". */

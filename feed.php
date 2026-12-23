@@ -59,7 +59,7 @@ global $db, $ir, $userid, $h;
 require_once('globals.php');
 $id = (int)$userid;
 $me = chat_player($id);
-$staff = chat_staff($id);
+$staff = ['delete' => check_access(MCC_CHAT_CAN_DELETE, $id)];
 $post = in_int('post', 0, $_GET);
 $voice = in_choice('voice', array_keys(feed_cast()), '', $_GET);
 $who = in_int('who', 0, $_GET);
