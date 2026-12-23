@@ -9,6 +9,7 @@ page_needs_freedom();
 $now = time();
 $here = (int)$ir['location'];
 $say = '';
+bypass_look($userid, still_cellar($userid), time());        // the nights somebody might have noticed a meter that does not turn
 
 if (isset($_POST['do'])) {
     if (!verify_csrf_code('still', in_str('verf', 64, '', $_POST))) {
@@ -311,6 +312,7 @@ foreach (MCC_STILL_WORKS as $k => $w) {
     $price = $w['price'][$at] ?? null;
     echo $form("<div><b>{$w['name']}</b><small>{$w['what']}. Done {$at} of {$of}.</small></div><button class='ghost'" . ($price === null || $inside !== null ? ' disabled' : '') . '>' . ($price === null ? 'Finished' : money_formatter($price)) . '</button>', ['do' => 'work', 'work' => $k], 'work');
 }
-echo '</details>';
+echo "<p class='quiet'>" . ((int)($c['wire_card'] ?? 0) > 0 ? "There is <a href='meter.php?at=back'>a card through the door</a>, signed H. Quorn." : (bypass_quiet($c) ? "The meter by the hatch is <a href='meter.php?at=back'>not turning</a>. Barrels draw " . MCC_BYPASS_QUIET . '% less attention while nobody notices.'
+    : "<a href='meter.php?at=back'>The meter by the hatch</a> turns day and night, and anybody can count.")) . '</p></details>';
 echo "<p class='quiet'>A bottled load can also go in by the yard of <a href='club.php'>your club</a>, and be poured there.</p>";
 $h->endpage();
