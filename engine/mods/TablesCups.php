@@ -11,6 +11,8 @@ declare(strict_types=1);
  * back. On Sunday evening the winners are drawn into tables of six; the winner of each goes on until one table is left, and
  * that one is paid. Regulars fill it to six. Somebody who does not come is folded round, and may still finish in the money.
  *
+ * CALLED GAMES, with a guest list and an hour, are in TablesCalls.php; this file hands them over where they differ.
+ *
  * Entries are stakes under the Back Room's rules, like chips. Regulars pay for their own chairs out of their purses.
  * Chips in a tournament are only for keeping score. When the last player is out, the regulars settle the rest among themselves.
  */
@@ -104,6 +106,10 @@ function tables_cup_leave(array &$t, int $n): ?string
     tables_pay($id, (int)$chair['paid'], tables_title($t['room']) . ', entry given back', $chair['day']);
     $db->exec('UPDATE `v4_table_entries` SET `tries` = `tries` - 1 WHERE `cup` = ? AND `userid` = ? AND `tries` > 0', [$t['cup'], $id]);
     $t['s']['seats'][$n] = null;
+    if ($t['room'] === 'call') {                               // the table stands until its hour, whoever is at it
+        $db->exec('UPDATE `v4_table_guests` SET `paid` = 0 WHERE `game` = ? AND `userid` = ?', [$t['s']['cup']['game'], $id]);
+        return null;
+    }
     if (!array_filter($t['s']['seats'])) {
         $t['status'] = 'closed';
         $t['due'] = 0;
@@ -137,6 +143,10 @@ function tables_cup_fill(array &$t, int $fee, int $now, array $not = []): void
 /** The door closes: fill the table and deal the first hand. */
 function tables_cup_begin(array &$t): void
 {
+    if ($t['room'] === 'call') {
+        tables_call_begin($t);
+        return;
+    }
     $s = &$t['s'];
     $now = $t['now'];
     if (!array_filter($s['seats'])) {
@@ -188,6 +198,10 @@ function tables_cup_next(array &$t): void
     }
     $s['end'] = null;
     $s['board'] = $s['board_at'] = $s['show'] = [];
+    if ($t['room'] === 'call' && tables_call_over($s)) {
+        tables_call_end($t);
+        return;
+    }
     $people = array_filter($s['seats'], fn ($p): bool => $p !== null && $p['k'] === 'u');
     if ($place > 1 && !$people) {
         // nobody left to watch: the regulars finish it themselves, by the chips in front of them
@@ -239,6 +253,10 @@ function tables_cup_next(array &$t): void
 function tables_cup_out(array &$t, int $n, int $place): void
 {
     global $db;
+    if ($t['room'] === 'call') {
+        tables_call_out($t, $n);
+        return;
+    }
     $s = &$t['s'];
     $p = $s['seats'][$n];
     $c = $s['cup'];

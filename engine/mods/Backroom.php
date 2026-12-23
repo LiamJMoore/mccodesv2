@@ -4,6 +4,8 @@ declare(strict_types=1);
 /**
  * The Back Room: cards and dice for game money, behind the barber's.
  *
+ * Dice against a regular, for nothing, and the same again are in BackroomDice.php.
+ *
  * Three games. Blackjack and the draw machine are played against the house, which always has a small edge; the edge is
  * printed on the page and worked out by tools/dev/backroom_odds.php, which the tests run. Dice are played between two
  * players for equal stakes held here until somebody wins.
@@ -16,7 +18,7 @@ declare(strict_types=1);
  * to lose, on average, about $1.20 of each $100 put on blackjack and $2.50 of each $100 in the machine; 100 hands a
  * day at the biggest stake costs, on average, about -$1,500 a day at level 5, -$6,000 at level 20 and -$15,000 at level 50.
  * Dice move money between players and the house keeps 2% of the pot. Nothing here earns money over time, so winnings need
- * no cap. Gold and real money never come into it.
+ * no cap; what one player may lose to another in a day at dice, poker and Crosstown together has one (tables_pair_limit). Gold and real money never come into it.
  */
 const MCC_BACK_GAMES = ['jack' => 'Blackjack', 'draw' => 'The machine', 'dice' => 'Dice', 'race' => 'The races', 'hold' => 'Card rooms', 'mate' => 'Crosstown',
     'slot' => 'Slot machines', 'roul' => 'Roulette', 'box' => 'Lucky boxes'];       // the last three are played on the floor (engine/mods/Casino.php), under the same limit
@@ -433,42 +435,57 @@ function backroom_claim_chance(string $dice, int $count, int $face): int
     return (int)round($p * 100);
 }
 
-/** The duel a player is in: their own offer, or one being played. */
+/** The duel a player is in with another player: their own offer, or one being played. */
 function backroom_duel_of(int $userid): ?array
 {
     global $db;
-    return $db->row("SELECT * FROM `v4_backroom_duels` WHERE `a` = ? AND `status` IN ('offer', 'live') UNION ALL SELECT * FROM `v4_backroom_duels` WHERE `b` = ? AND `status` = 'live' LIMIT 1", [$userid, $userid]);
+    return $db->row("SELECT * FROM `v4_backroom_duels` WHERE `a` = ? AND `status` IN ('offer', 'live') AND `regular` = 0 UNION ALL SELECT * FROM `v4_backroom_duels` WHERE `b` = ? AND `status` = 'live' LIMIT 1", [$userid, $userid]);
 }
 
-/** Offer a duel to one player ($to) or to anybody (0). Null when it is on the table, or why not. */
-function backroom_duel_offer(int $userid, int $level, int $stake, int $to): ?string
+/**
+ * Offer a duel to one player ($to) or to anybody (0). Null when it is on the table, or why not. $again is the duel it follows, if it is
+ * for the same again: then 'crossed' says that the other had asked for the same a moment before.
+ */
+function backroom_duel_offer(int $userid, int $level, int $stake, int $to, int $again = 0): ?string
 {
     global $db;
-    return $db->transaction(function () use ($db, $userid, $level, $stake, $to) {
+    return $db->transaction(function () use ($db, $userid, $level, $stake, $to, $again) {
+        if ($again > 0 && $to < $userid) {
+            $db->row('SELECT `userid` FROM `v4_backroom_players` WHERE `userid` = ? FOR UPDATE', [$to]);
+        }
         $p = backroom_lock($userid, $level);
+        if ($again > 0 && $to > $userid) {                     // both rows, lowest first: two who press at the same moment take turns
+            $db->row('SELECT `userid` FROM `v4_backroom_players` WHERE `userid` = ? FOR UPDATE', [$to]);
+        }
+        if ($again > 0 && $db->value("SELECT 1 FROM `v4_backroom_duels` WHERE `a` = ? AND `asked` = ? AND `stake` = ? AND `status` = 'offer' AND `until` > ? LIMIT 1", [$to, $userid, $stake, time()]) !== null) {
+            return 'crossed';
+        }
         if (backroom_duel_of($userid) !== null) {
             return 'You already have dice on the table.';
         }
         if ($to === $userid) {
             return 'You cannot play yourself. You would see the dice.';
         }
-        $them = $to > 0 ? $db->row('SELECT `userid`, `level`, `fedjail` FROM `users` WHERE `userid` = ?', [$to]) : null;
-        if ($to > 0 && ($them === null || (int)$them['fedjail'] > 0)) {
-            return 'There is no player with that number.';
+        $them = $to > 0 ? $db->row('SELECT `userid`, `username`, `user_level`, `level`, `fedjail` FROM `users` WHERE `userid` = ?', [$to]) : null;
+        if ($to > 0 && ($them === null || (int)$them['fedjail'] > 0 || talk_ignores($to, $userid))) {
+            return 'They are not to be found.';
+        }
+        if ($them !== null && (int)$them['user_level'] === 0) {
+            return e($them['username']) . ' does not play dice. The regulars at the bar do.';
         }
         if ($them !== null && $stake > backroom_max_stake((int)$them['level'], 'dice')) {
             return 'Their level lets them stake no more than ' . money_formatter(backroom_max_stake((int)$them['level'], 'dice')) . '.';
         }
-        $why = backroom_stake($p, 'dice', $stake, backroom_max_stake($level, 'dice'));
+        $why = ($to > 0 ? backroom_duel_apart($userid, $to, $stake) : null) ?? backroom_stake($p, 'dice', $stake, backroom_max_stake($level, 'dice'));
         if ($why !== null) {
             return $why;
         }
-        // one message an hour to the same player, however often the offer is made and taken back
-        $told = $to > 0 && $db->value('SELECT 1 FROM `v4_backroom_duels` WHERE `a` = ? AND `asked` = ? AND `made` > ?', [$userid, $to, time() - 3600]) !== null;
+        // one message an hour to the same player, however often the offer is made and taken back; and one after each game played, for the same again
+        $told = $to > 0 && $db->value('SELECT 1 FROM `v4_backroom_duels` WHERE `a` = ? AND `asked` = ? AND `made` > ? AND `id` > ? LIMIT 1', [$userid, $to, time() - 3600, $again]) !== null;
         $db->insert('v4_backroom_duels', ['a' => $userid, 'asked' => $to, 'stake' => $stake, 'a_day' => $p['day'], 'until' => time() + MCC_BACK_DICE_OFFER, 'made' => time()]);
         if ($to > 0 && !$told) {
             $name = e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid]));
-            event_add($to, "<a href='viewuser.php?u={$userid}'>{$name}</a> wants to roll dice with you for " . money_formatter($stake) . ". <a href='backroom.php?t=dice'>The Back Room</a>");
+            event_add($to, "<a href='viewuser.php?u={$userid}'>{$name}</a> wants to roll dice with you" . ($again > 0 ? ' again' : '') . ' for ' . money_formatter($stake) . ". <a href='backroom.php?t=dice'>The Back Room</a>");
         }
         return null;
     });
@@ -491,10 +508,18 @@ function backroom_duel_end(array $d, int $winner, string $how): void
     if ($db->exec("UPDATE `v4_backroom_duels` SET `status` = 'done', `winner` = ?, `ended` = ?, `turn` = 0, `step` = `step` + 1 WHERE `id` = ? AND `status` = 'live'", [$winner, $how, (int)$d['id']]) !== 1) {
         return;
     }
+    if ((int)$d['regular'] > 0) {                              // for nothing: all that changes hands is a remark
+        $db->exec('UPDATE `v4_backroom_duels` SET `said` = ? WHERE `id` = ?', [substr(regular_line((int)$d['regular'], $winner > 0 ? 'lose' : 'win'), 0, 160), (int)$d['id']]);
+        return;
+    }
     $prize = backroom_prize((int)$d['stake']);
     $loser = $winner === (int)$d['a'] ? (int)$d['b'] : (int)$d['a'];
     wallet_give($winner, 'money', $prize);
     backroom_count($winner, $winner === (int)$d['a'] ? $d['a_day'] : $d['b_day'], 'dice', 0, 0, $prize);
+    // for the limits and for staff. It is odd to call a claim that your own dice show to be true
+    $claims = backroom_claims($d);
+    $last = $claims ? end($claims) : null;
+    tables_flow($loser, $winner, (int)$d['stake'], 1, $how === 'call' && $last !== null && $last['who'] !== ($loser === (int)$d['a'] ? 'a' : 'b') && substr_count($d[$loser === (int)$d['a'] ? 'a_dice' : 'b_dice'], (string)$last['face']) >= $last['count'] ? 1 : 0);
     $names = array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (?, ?)', [$winner, $loser]), 'username', 'userid');
     $why = ['call' => 'on a called claim', 'clock' => 'when the clock ran out'][$how] ?? '';
     foreach ([[$winner, $loser, 'You beat', ' and took ' . money_formatter($prize)], [$loser, $winner, 'You lost to', ' and your ' . money_formatter((int)$d['stake'])]] as [$to, $other, $did, $sum]) {
@@ -516,8 +541,13 @@ function backroom_prize(int $stake): int
 /** Put a duel right if its time is up: an offer is refunded, a player who did not answer loses. The duel must be locked. True if it was over. */
 function backroom_duel_overdue(array $d): bool
 {
+    global $db;
     if ((int)$d['until'] > time() || $d['status'] === 'done') {
         return false;
+    }
+    if ((int)$d['regular'] > 0) {
+        $db->exec("UPDATE `v4_backroom_duels` SET `status` = 'done', `ended` = 'left', `turn` = 0 WHERE `id` = ?", [(int)$d['id']]);
+        return true;
     }
     $d['status'] === 'offer' ? backroom_duel_refund($d, 'expired') : backroom_duel_end($d, (int)$d['turn'] === (int)$d['a'] ? (int)$d['b'] : (int)$d['a'], 'clock');
     return true;
@@ -567,22 +597,12 @@ function backroom_duel_take(int $userid, int $level, int $id): ?string
         if (backroom_duel_of($userid) !== null) {
             return 'You already have dice on the table.';
         }
-        if (accounts_shared([(int)$d['a'], $userid])) {
-            return 'They play from the same place as you. The house does not hold money between you.';
-        }
-        $why = backroom_stake($p, 'dice', (int)$d['stake'], backroom_max_stake($level, 'dice'));
+        $why = backroom_duel_apart((int)$d['a'], $userid, (int)$d['stake']) ?? backroom_stake($p, 'dice', (int)$d['stake'], backroom_max_stake($level, 'dice'));
         if ($why !== null) {
             return $why;
         }
-        $roll = function (): string {
-            $s = '';
-            for ($i = 0; $i < 5; $i++) {
-                $s .= random_int(1, 6);
-            }
-            return $s;
-        };
         $db->exec("UPDATE `v4_backroom_duels` SET `b` = ?, `b_day` = ?, `a_dice` = ?, `b_dice` = ?, `status` = 'live', `turn` = ?, `step` = 1, `until` = ? WHERE `id` = ?",
-            [$userid, $p['day'], $roll(), $roll(), $userid, time() + MCC_BACK_DICE_TURN, $id]);
+            [$userid, $p['day'], backroom_roll(), backroom_roll(), $userid, time() + MCC_BACK_DICE_TURN, $id]);
         $name = e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid]));
         event_add((int)$d['a'], "<a href='viewuser.php?u={$userid}'>{$name}</a> took your " . money_formatter((int)$d['stake']) . " at dice. Go and <a href='backroom.php?t=dice'>play</a>: once they claim, you have " . intdiv(MCC_BACK_DICE_TURN, 60) . ' minutes to answer.');
         return null;
@@ -612,8 +632,7 @@ function backroom_duel_move(int $userid, int $id, int $step, int $count, int $fa
             if ($last === null) {
                 return 'There is no claim to call yet.';
             }
-            $true = substr_count($d['a_dice'] . $d['b_dice'], (string)$last['face']) >= $last['count'];
-            backroom_duel_end($d, $true ? $other : $userid, 'call');
+            backroom_duel_end($d, !backroom_claim_true($d, $last) ? $userid : ((int)$d['regular'] > 0 ? -(int)$d['regular'] : $other), 'call');
             return null;
         }
         if (!backroom_claim_beats($last, $count, $face)) {
@@ -621,6 +640,9 @@ function backroom_duel_move(int $userid, int $id, int $step, int $count, int $fa
         }
         $db->exec('UPDATE `v4_backroom_duels` SET `claims` = CONCAT(`claims`, ?), `turn` = ?, `step` = `step` + 1, `until` = ? WHERE `id` = ?',
             [$me . dechex($count) . $face, $other, time() + MCC_BACK_DICE_TURN, $id]);
+        if ((int)$d['regular'] > 0) {
+            backroom_dice_answer($id);
+        }
         return null;
     });
 }

@@ -34,6 +34,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         `fm`.`hand`, `fm`.`proofed`, `fm`.`run_n`, `fm`.`run_due`, `fm`.`notes`, `port`.`state` AS `port`, `lc`.`trial_at`,
         `spy`.`state` AS `spy`, `spy`.`asked` AS `spy_asked`, `spy`.`report_at` AS `spy_report`, `he`.`ends` AS `hearing`, `he`.`accused`, `he`.`answer`, `vo`.`guilty` AS `voted`,
         `own`.`starts` AS `own_starts`, `own`.`ends` AS `own_ends`, `ev`.`host`, `ev`.`starts`, `ev`.`ends`, `hs`.`username` AS `host_name`,
+        `cg`.`host` AS `game_host`, `cg`.`starts` AS `game_starts`, `cg`.`state` AS `game_state`, `cg`.`said` AS `game_said`, `cg`.`username` AS `game_name`,
         (SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = {$me}) AS `motors`,
         (SELECT COUNT(*) FROM `v4_blocks` WHERE `userid` = {$me}) AS `blocks`,
         (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = {$me} AND `gone` = 0) AS `guards`,
@@ -94,6 +95,9 @@ function menu_facts(int $me, ?int $now = null): ?array
             AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = {$me} AND `bl_ADDED` = `p`.`host`) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `p`.`host` AND `bl_ADDED` = {$me})
             ORDER BY `p`.`starts` LIMIT 1) AS `ev` ON 1 = 1
         LEFT JOIN `users` AS `hs` ON `hs`.`userid` = `ev`.`host`
+        LEFT JOIN (SELECT `c`.`host`, `c`.`starts`, `c`.`state`, COALESCE(`cq`.`state`, 'asked') AS `said`, `ch`.`username` FROM `v4_table_calls` AS `c` INNER JOIN `users` AS `ch` ON `ch`.`userid` = `c`.`host` LEFT JOIN `v4_table_guests` AS `cq` ON `cq`.`game` = `c`.`id` AND `cq`.`userid` = {$me}
+            WHERE `c`.`state` IN ('open', 'door') AND `c`.`starts` > {$now} AND (`cq`.`state` IN ('asked', 'yes') OR (`cq`.`state` IS NULL AND `c`.`gang` > 0 AND `c`.`gang` = (SELECT `gang` FROM `users` WHERE `userid` = {$me})))
+            ORDER BY COALESCE(`cq`.`state`, '') = 'yes' DESC, `c`.`starts` LIMIT 1) AS `cg` ON 1 = 1
         WHERE `u`.`userid` = {$me}");
 }
 
@@ -201,6 +205,10 @@ function menu_going(array $m, array $law, int $me, int $now): array
     }
     if ($m['host_name'] !== null) {
         $out[] = ['loft.php?u=' . (int)$m['host'], 'cards', e($m['host_name']) . '&rsquo;s Evening', (int)$m['starts'] > $now ? $left($m['starts']) : 'now', (int)$m['starts'] <= $now, 'An Evening'];
+    }
+    if ($m['game_name'] !== null) {
+        $sit = $m['game_state'] === 'door' && $m['game_said'] === 'yes';
+        $out[] = ['cardroom.php?t=call', 'cards', (int)$m['game_host'] === $me ? 'Your Card Game' : e($m['game_name']) . '&rsquo;s Card Game', $m['game_said'] === 'yes' ? ($sit ? 'sit down' : $left($m['game_starts'])) : 'asked', $sit || $m['game_said'] !== 'yes', 'The Card Rooms'];
     }
     usort($out, fn (array $a, array $b): int => $b[4] <=> $a[4]);
     return menu_open_only($out);
