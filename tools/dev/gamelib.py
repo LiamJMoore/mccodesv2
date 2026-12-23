@@ -67,9 +67,14 @@ class Server:
                 time.sleep(0.2)
         return self
 
-    def __exit__(self, *a):
+    def __exit__(self, kind, *a):
+        died = self.proc.poll()
         self.proc.terminate()
         self.log.close()
+        if kind is not None:                                      # a page that never answered: what the server had to say about it
+            with open(self.log.name, errors="replace") as f:
+                said = [line.rstrip()[:300] for line in f if not re.search(r"Accepted$|Closing$|\[[23]\d\d\]: ", line)]
+            print("      the server" + (f" stopped by itself ({died})" if died is not None else " was still running") + ("; its log:" if said else ", and logged nothing"), *said[-12:], sep="\n      ")
 
 
 def config():
