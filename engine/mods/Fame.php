@@ -13,7 +13,7 @@ const MCC_FAME_PER_ACHIEVEMENT = 50;
 const MCC_REPUTATIONS = [0 => 'Unknown', 100 => 'Talked About', 500 => 'Known', 2000 => 'Notorious', 10000 => 'Infamous', 50000 => 'Legendary'];
 const MCC_FAME_WHY = ['fights_won' => 'Fights won', 'bounties' => 'Bounties collected', 'missions' => 'Missions completed', 'crimes' => 'Successful crimes', 'crafted' => 'Items crafted', 'daily' => 'Daily rewards claimed'];
 
-/** ['total' => fame, 'parts' => [[label, count, points each, fame], ...]]. $earned: their achievements, where the page has read them. */
+/** ['total' => fame, 'parts' => [[label, count, points each, fame], ...], 'done' => every counter]. $earned: their achievements, where the page has read them. */
 function fame_of(int $userid, ?array $earned = null): array
 {
     $done = progress_all($userid);
@@ -26,7 +26,7 @@ function fame_of(int $userid, ?array $earned = null): array
     }
     $ach = count(array_intersect_key($earned ?? achievements_earned($userid), MCC_ACHIEVEMENTS));
     $parts[] = ['Achievements', $ach, MCC_FAME_PER_ACHIEVEMENT, $ach * MCC_FAME_PER_ACHIEVEMENT];
-    return ['total' => $total + $ach * MCC_FAME_PER_ACHIEVEMENT, 'parts' => $parts];
+    return ['total' => $total + $ach * MCC_FAME_PER_ACHIEVEMENT, 'parts' => $parts, 'done' => $done];
 }
 
 function fame_reputation(int $fame): string

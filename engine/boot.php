@@ -49,6 +49,7 @@ require_once __DIR__ . '/mods/Lottery.php';
 require_once __DIR__ . '/mods/Pets.php';
 require_once __DIR__ . '/mods/Trade.php';
 require_once __DIR__ . '/mods/TradeView.php';
+require_once __DIR__ . '/mods/Honours.php';
 require_once __DIR__ . '/mods/TravelTalk.php';
 require_once __DIR__ . '/mods/Invest.php';
 require_once __DIR__ . '/mods/Profile.php';

@@ -1152,6 +1152,23 @@ check(firm_close($firm, 2, firm_get($firm)['ver']) === ['money' => $back] && is_
 $db->exec('UPDATE `users` SET `level` = 1 WHERE `userid` = 2');
 
 // fame
+// honours: a level in everything done over and over
+$bad = [];
+foreach (MCC_HONOURS as $stat => $h) {
+    if (!isset(MCC_PROGRESS[$stat]) || !isset(MCC_ICONS[$h[2]]) || honour_level($stat, 0) !== 0 || honour_level($stat, $h[1] - 1) !== 0 || honour_level($stat, $h[1]) !== 1) {
+        $bad[] = $stat;
+    }
+    for ($l = 1; $l <= 90; $l++) {
+        $at = honour_needs($stat, $l);
+        if (honour_level($stat, $at) !== $l && honour_needs($stat, $l + 1) !== $at || ($at > 1 && honour_level($stat, $at - 1) >= $l)) {
+            $bad[] = "{$stat} {$l}";
+        }
+    }
+}
+check($bad === [], 'every honour has a counter and a picture, begins at its first step, and each level comes at its own count and not one before', $bad);
+$had = honours(['crimes' => 1240, 'heists' => 1, 'gym' => 24]);
+check(array_keys($had) === ['crimes', 'heists'] && $had['crimes']['from'] <= 1240 && $had['crimes']['next'] > 1240 && honours([]) === [] && honours_row(2, []) === '', 'the highest honour is first, and what is not begun is not shown', $had);
+check(honour_level('crimes', 100000) > honour_level('crimes', 50000) && honour_level('crimes', 1000) < 20, 'an honour keeps climbing, and slowly');
 check(fame_of(2)['total'] === 0 && fame_reputation(0) === 'Unknown' && fame_reputation(99) === 'Unknown' && fame_reputation(100) === 'Talked About' && fame_reputation(999999) === 'Legendary' && fame_next(60000) === null
     && fame_next(450) === ['at' => 500, 'name' => 'Known', 'need' => 50] && fame_top() === [], 'fame starts at nothing, and reputations change at their thresholds');
 $db->exec("INSERT INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (2, 'fights_won', 10), (2, 'crimes', 40), (2, 'crime_money', 999999), (3, 'bounties', 2), (1, 'fights_won', 5000)");

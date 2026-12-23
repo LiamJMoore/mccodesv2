@@ -44,6 +44,15 @@ if ($name === null) {
         echo '</ul></section>';
     }
 }
+$rows = honours($totals, $name === null);
+if ($rows) {
+    echo "<section class='near' id='honours'><h4>Honours</h4><p class='lede'>" . ($name === null ? 'A level in everything you do. They never stop climbing, and everybody sees your highest on your profile.' : 'A level in everything they do.') . "</p><ul class='honours'>";
+    foreach ($rows as $stat => $r) {
+        echo '<li' . ($r['level'] < 1 ? " class='none'" : '') . '>' . honour_svg($stat, $r['level'], 72, $name === null ? ($r['done'] - $r['from']) / max(1, $r['next'] - $r['from']) : null) . '<span>' . MCC_HONOURS[$stat][0] . "</span><em class='vh'> level {$r['level']}</em>"
+            . ($name === null ? '<small>' . $short($r['next'] - $r['done']) . ' more for ' . ($r['level'] + 1) . '</small>' : '') . '</li>';
+    }
+    echo '</ul></section>';
+}
 echo "<div class='case'>";
 foreach ($case as $shelf => $keys) {
     $here = count(array_intersect($keys, array_keys($earned)));
