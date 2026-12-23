@@ -28,6 +28,6 @@ return [
         `pay` INT UNSIGNED NOT NULL,
         `at` INT UNSIGNED NOT NULL,
         KEY `theirs` (`userid`, `id`),
-        KEY `lately` (`at`, `kind`)
+        KEY `lately` (`at`, `kind`, `userid`, `score`)
     ) ENGINE=InnoDB DEFAULT CHARSET=latin1",
 ];

@@ -619,11 +619,11 @@ function control_board(): array
 {
     global $db;
     $out = ['desk' => [], 'van' => []];
-    foreach ($db->all("SELECT `l`.`userid`, `u`.`username`, MAX(`l`.`score`) AS `score`, IF(`l`.`kind` IN ('desk', 'black'), 'desk', 'van') AS `side` FROM `v4_control_log` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid`
-        WHERE `l`.`at` > ? GROUP BY `l`.`userid`, `u`.`username`, `side` ORDER BY `score` DESC, `l`.`userid` LIMIT 200", [time() - 7 * 86400]) as $r) {
-        if (count($out[$r['side']]) < 5) {
-            $out[$r['side']][] = $r;
-        }
+    // added up out of the key `lately` before anybody's name is looked for, and five of each side, however many there are at a hundred on the other
+    foreach ($db->all("SELECT `userid`, `username`, `score`, `side` FROM (SELECT `b`.`userid`, `u`.`username`, `b`.`score`, `b`.`side`, ROW_NUMBER() OVER (PARTITION BY `b`.`side` ORDER BY `b`.`score` DESC, `b`.`userid`) AS `place`
+        FROM (SELECT `userid`, IF(`kind` IN ('desk', 'black'), 'desk', 'van') AS `side`, MAX(`score`) AS `score` FROM `v4_control_log` WHERE `at` > ? GROUP BY `userid`, `side`) AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`userid`) AS `t`
+        WHERE `place` <= 5 ORDER BY `side`, `place`", [time() - 7 * 86400]) as $r) {
+        $out[$r['side']][] = $r;
     }
     return $out;
 }

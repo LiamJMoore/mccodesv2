@@ -91,6 +91,10 @@ function mate_ask(array $ir, array &$mate, string $said, ?int $now = null, ?arra
     if ($said === '') {
         return 'You did not type anything.';
     }
+    // looked at here as well, so that a flood is turned away before anything is worked out for it. The count that holds is the one below
+    if ((int)$mate['tick'] === intdiv($now, 60) && (int)$mate['ticks'] >= MCC_MATE_MINUTE) {
+        return 'One at a time. Give it a minute to catch up.';
+    }
     $told ??= mate_told($id);
     $a = mate_answer($said, ['ir' => $ir, 'id' => $id, 'now' => $now, 'mate' => $mate, 'told' => $told, 'often' => mate_often($mate), 'ctx' => json_decode((string)$mate['ctx'], true) ?: []]);
     $go = json_encode(['go' => array_slice($a['go'], 0, 3), 'then' => $a['then']], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES);

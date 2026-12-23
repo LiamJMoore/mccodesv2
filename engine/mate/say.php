@@ -380,6 +380,9 @@ function mate_answer(string $said, array $x): array
             'go' => $hit !== null ? [['helptutorial.php?t=' . $hit['key'], 'Look in the guide']] : []];
         $ask = '';
     }
+    if ($ask === 'low') {
+        $how = '';                                                      // "yes", "why", "no" after that: it is said again, all of it, and nothing is made light of
+    }
     $a += ['go' => [], 'mood' => 'calm', 'pool' => 'plain', 'why' => '', 'then' => [], 'offer' => '', 'list' => [], 'keep' => [], 'after' => ''];
     $n = 0;
     if ($how === 'more') {

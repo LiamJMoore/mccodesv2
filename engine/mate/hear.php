@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 const MATE_SURE = 0.56;          // as like as this, and it is answered
 const MATE_NEAR = 0.30;          // as like as this, and it is offered
+const MATE_MEND = 12;            // words in one line that it will look for the right spelling of: each is held against every word it knows
 
 function mate_lexicon(): array
 {
@@ -279,7 +280,7 @@ function mate_hear(string $said): array
         }
     }
     $flat = (string)preg_replace('/ (?:player|number|id) #?(\d{1,9}) /', ' zzwho ', $flat, 1, $byid);
-    $words = [];
+    $words = $mended = [];
     $name_words = [];
     foreach ($names as $list) {
         foreach ($list as $row) {
@@ -296,7 +297,8 @@ function mate_hear(string $said): array
         }
         static $spell = null;
         $spell ??= $ear['known'] + array_fill_keys(array_merge(...array_map(fn (array $l): array => array_merge(...array_map(fn (array $r): array => explode(' ', trim(mate_flat($r[3]))), $l)), array_values($names))), 0);
-        $m = mate_mend($w, $spell);
+        $mended[$w] ??= count($mended) < MATE_MEND ? mate_mend($w, $spell) : '';
+        $m = $mended[$w];
         array_push($words, ...explode(' ', $m === '' ? $w : ($lex['slang'][$m] ?? $m)));
     }
     $stems = array_map('mate_stem', $words);

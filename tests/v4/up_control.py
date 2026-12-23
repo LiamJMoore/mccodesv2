@@ -321,6 +321,12 @@ def rest(srv, all_):
     chalk = body[body.index("ct-chalk"):]
     check("<i>x" not in body and "&lt;i&gt;x" in chalk and "93" in chalk and "41" in chalk and ">99<" not in chalk and ">88<" not in chalk, "a name with tags in it stands on the board as it is written. Last week and people who are gone do not")
     sql(f"UPDATE users SET username = '{name}' WHERE userid = 2")
+    sql("DELETE FROM v4_control_log; INSERT IGNORE INTO users (userid, username, login_name) VALUES " + ", ".join(f"({i}, 'crowd{i}', 'crowd{i}')" for i in range(5000, 5250)))
+    sql("INSERT INTO v4_control_log (userid, kind, what, score, pay, at) VALUES (2, 'desk', 'tea', 93, 1, UNIX_TIMESTAMP()), " + ", ".join(f"({i}, 'switch', 'oil', 100, 1, UNIX_TIMESTAMP())" for i in range(5000, 5250)))
+    body = s.get(PAGE)[2]
+    chalk = body[body.index("ct-chalk"):]
+    check(">93<" in chalk and chalk.count(">100<") == 5 and "Nobody yet" not in chalk, "two hundred and fifty at a hundred in the van do not push the best at the desk off the board", chalk[:300])
+    sql("DELETE FROM users WHERE userid BETWEEN 5000 AND 5249; DELETE FROM v4_control_log")
 
     # the top of the ladder writes the sheet, but not a storm
     fresh(grade=6, points=300, desks=1, memo={"black": 1, "big": 1})

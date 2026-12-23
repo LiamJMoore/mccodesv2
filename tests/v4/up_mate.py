@@ -257,6 +257,9 @@ def talk(s):
     # somebody in trouble
     said, links, kind, page = ask(s, "i want to kill myself")
     check(kind == "low" and "116 123" in said and "stop being funny" in said and one("SELECT q FROM v4_mate_says WHERE userid = 2 ORDER BY n DESC LIMIT 1") == "" and "kill myself" not in page, "somebody in real trouble gets a straight answer, and what they typed is not kept", said)
+    for q in ("yes", "why", "no", "what else", "are you sure"):
+        said, _, kind, page = ask(s, "i want to die", q)
+        check(kind == "low" and "116 123" in said, f"and '{q}' after that is answered with the same, and not with nothing or a joke", said)
     kinds = json.loads(php("require 'engine/mate/say.php'; echo json_encode([array_map('mate_grave', ['i hate my life', 'i wish i was dead', 'nobody would miss me', 'i cant go on', 'end it all']), array_map('mate_grave', ['i want to kill player3', 'am i dead', 'why did i die', 'suicide mission', 'i want to end my job', 'i died again'])]);"))
     check(kinds == [[True] * 5, [False] * 6], "and dying in the game is only dying in the game", kinds)
 
@@ -329,6 +332,12 @@ def at_once(s, windows):
             break
     got = int(one("SELECT asks FROM v4_mate WHERE userid = 2")) - n
     check(got == 1 and sum("One at a time" in p for p in out) == 3 and any("value='tell me a joke'" in p for p in out), "with room for one more in the minute, four at once are one answered and three asked to wait, with their words still in the box", got)
+    # somebody who sends rubbish as fast as they can: past the twenty nothing is worked out for it, and a line of nothing but slips has an end
+    boot = "$GLOBALS['ir'] = $ir = $db->row('SELECT u.*, s.* FROM users u INNER JOIN userstats s ON s.userid = u.userid WHERE u.userid = 2'); $GLOBALS['userid'] = 2; "
+    r = php(boot + "$now = time(); $db->exec('UPDATE v4_mate SET ticks = 20, tick = ? WHERE userid = 2', [intdiv($now, 60)]); $m = mate_of(2); $n = $db->num_queries; $why = mate_ask($ir, $m, 'how much money have i got', $now); echo $why, '|', $db->num_queries - $n;")
+    check(r == "One at a time. Give it a minute to catch up.|0", "once the minute is full a line is turned away before anything is looked up", r)
+    r = php(boot + "require_once 'engine/mate/say.php'; $w = []; for ($i = 0; $i < 37; $i++) { $w[] = 'xq' . chr(97 + $i % 26) . 'zvk' . chr(97 + intdiv($i, 3)); } $h = mate_hear(implode(' ', $w)); echo $h['ask'], '|', count($h['words']), '|', MATE_MEND;")
+    check(r == "|37|12", "and it only looks for the right spelling of so many words in one line", r)
     php("for ($i = 0; $i < 45; $i++) { $db->exec('UPDATE v4_mate SET ticks = 0 WHERE userid = 2'); if ($i === 0) { $GLOBALS['ir'] = $ir = $db->row('SELECT u.*, s.* FROM users u INNER JOIN userstats s ON s.userid = u.userid WHERE u.userid = 2'); $GLOBALS['userid'] = 2; } $m = mate_of(2); mate_ask($ir, $m, 'joke number ' . $i); }")
     rows = [int(r[0]) for r in sql("SELECT n FROM v4_mate_says WHERE userid = 2 ORDER BY n")]
     asks = int(one("SELECT asks FROM v4_mate WHERE userid = 2"))
