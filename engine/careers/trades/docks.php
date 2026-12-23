@@ -4,7 +4,7 @@
  *
  * 'first'    the first thing that ever happens to a new hand here: warm, quick, and it shows what the three ways are for
  * 'happens'  more of what is in ../shifts.php, written the same way
- * 'forks'    the two directions at the middle rung: name, what it is, its perk [kind, size, words] and things that happen only to them
+ * 'forks'    the two directions at the middle rung: what each is, and things that happen only to them. Their names and perks are in MCC_CAREER_FORKS
  * 'pieces'   what can be made to show on the day somebody asks to go up
  * 'story'    eight parts, some shifts apart. Each way leans to one of three ends ('@a', '@b', '@c'); the most leaned to is how it ends.
  *            'before' opens the first part for whoever comes after somebody ({who}) who settled it; 'lead' says how it is going, where a part has {lead}.
@@ -82,7 +82,7 @@ return [
         ["Pick it up and hold on", 'agility', "It works under your arm for the rest of the day, giving orders.", "You find out which end does what."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'Crane driver', 'line' => 'Ninety feet up, alone, with a lever in each hand and the whole yard the size of a tray.', 'perk' => ['job_pay', 2, 'on your wages'], 'happens' => [
+    'a' => ['line' => 'Ninety feet up, alone, with a lever in each hand and the whole yard the size of a tray.', 'happens' => [
         ["You are ninety feet up and the wind has begun to play the crane like a flute. There are two tons on the hook.", [
             ["Bring it in low and slow", 'labour', "It touches down without a sound. You find that you have bitten through your pipe.", "It touches down. Then it touches down further along."],
             ["Wait between gusts", 'IQ', "You count eleven seconds, every time. On the fourth you go, and it is there.", "On the fourth it counts to nine."],
@@ -100,7 +100,7 @@ return [
             ["Hold it out there and send for somebody", 'guard', "Twenty minutes, not a tremble. They tell you about it in the canteen, holding out their hands to show how.", "Twenty minutes. Then you sneeze."],
             ["Drop it", 'strength', "There is a tall white splash and a great silence, and then a man asks about his clock.", "It lands on the barge after all."]]],
     ]],
-    'b' => ['name' => 'Union hand', 'line' => 'You speak for people who would sooner not. There is a badge, and it is mostly a target.', 'perk' => ['jail_time', 3, 'less time in jail'], 'happens' => [
+    'b' => ['line' => 'You speak for people who would sooner not. There is a badge, and it is mostly a target.', 'happens' => [
         ["Eleven people want eleven different things, and you have one chair, one table and one hour with {boss}.", [
             ["Ask for the thing all of them need", 'IQ', "Boots. Nobody had asked for boots. You have boots for eleven by Friday.", "You ask for boots. You get one pair.", 'pal+4'],
             ["Ask for all eleven", 'guard', "You read them out like a sentence. You are given seven, to stop you reading.", "You are given a pamphlet.", 'pal+3'],

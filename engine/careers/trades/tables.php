@@ -72,7 +72,7 @@ return [
         ["Take away the table", 'strength', "You carry it off, quite gently. He is a man sitting on a chair in an empty room, in the sun, and he begins to laugh.", "You carry it off. He goes along with it. He is on the other end."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'The wheel', 'line' => 'Out on the floor, in the noise, with three hundred people breathing in every time you let go.', 'perk' => ['crime_pay', 2, 'more from crimes'], 'happens' => [
+    'a' => ['line' => 'Out on the floor, in the noise, with three hundred people breathing in every time you let go.', 'happens' => [
         ["Red has come up fourteen times. The room has started to lean.", [
             ["Go on as you were", 'guard', "Your hand is like a clock. Fifteen. Sixteen. Black. There is a sound like a train going into a tunnel, and you are left with the lot.", "Fifteen. Sixteen. Seventeen. At twenty-two {boss} is lying on the floor."],
             ["Change hands", 'agility', "The left has always been a little contrary. Black. Nobody but {old} ever saw you do it.", "The left has always been a little contrary. It is green, and it is under a piano."],
@@ -90,7 +90,7 @@ return [
             ["Let go a moment late", 'agility', "She snatches at nothing, and has a handful of cold wheel. Nobody saw it but the three of you, counting the ball.", "She has it. You spin a grape. It is a very odd result."],
             ["Say: no more bets, a second early", 'IQ', "Four quiet words. She looks at her hand as if it had said something at dinner.", "Four quiet words. One of the dukes was reaching for the mustard."]]],
     ]],
-    'b' => ['name' => 'The cage', 'line' => 'Behind brass bars, with the money. Everybody is polite to you, and nobody means it.', 'perk' => ['job_pay', 2, 'on your wages'], 'happens' => [
+    'b' => ['line' => 'Behind brass bars, with the money. Everybody is polite to you, and nobody means it.', 'happens' => [
         ["A gentleman would like credit until Thursday. He has a very good name. It is not his.", [
             ["Ask how it is spelt", 'IQ', "He is good. He gets all of it but the silent one. He takes off his hat to you, and asks for a tram fare.", "He spells it. He then asks you how you spell yours, and writes it down."],
             ["Ask for his watch", 'guard', "It has an engraving: to my darling Bertie. He is not a Bertie. You lend him the fare, and send Bertie a card.", "He gives it to you. He has eleven more, up the other arm."],

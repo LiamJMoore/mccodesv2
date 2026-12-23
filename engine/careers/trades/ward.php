@@ -72,7 +72,7 @@ return [
         ["Carry the bed down to the van", 'strength', "Ninety miles, with the windows open. You were not here, and nobody saw you go, and there is sand in the wheels for ever.", "You get as far as the river. It is wide, and there are lights on it. It does."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'The table', 'line' => 'Bright light, cold hands, and a row of people who pass you things and hold their breath.', 'perk' => ['fight_guard', 1, 'better guard in a fight'], 'happens' => [
+    'a' => ['line' => 'Bright light, cold hands, and a row of people who pass you things and hold their breath.', 'happens' => [
         ["There are supposed to be twelve swabs in the dish. There are eleven, and it has all been sewn up.", [
             ["Count the dish again", 'guard', "Twelve. Two had made friends. Everybody in the room starts to breathe.", "Ten."],
             ["Look on the floor first", 'agility', "It is on the sole of {rival}'s shoe. You take it off him with tweezers, and he does not say a word.", "It is on the floor. So are several other things that you had not known were missing."],
@@ -90,7 +90,7 @@ return [
             ["Do the worst one first", 'IQ', "The other three hold his feet, and it cheers them up. All four.", "They all say that they are the worst one."],
             ["Do two at once", 'agility', "One with each hand, like knitting. {pal} says that she saw it, and nobody believes her.", "One with each hand. They are sewn to each other. They have to be asked how close they are."]]],
     ]],
-    'b' => ['name' => 'Out on the van', 'line' => 'A bell, a blanket, and a street that you have never heard of, at four in the morning.', 'perk' => ['hospital_time', 3, 'less time in hospital'], 'happens' => [
+    'b' => ['line' => 'A bell, a blanket, and a street that you have never heard of, at four in the morning.', 'happens' => [
         ["You have been sent for a man on the third floor. He is on the third floor of a building with two.", [
             ["Go up the scaffolding next door", 'agility', "He is up there with a sandwich and a broken ankle. He is a very honest burglar.", "You go up. It is a nice view. You were wanted in the street behind."],
             ["Shout", 'guard', "A voice says: here. It says it from the chimney. You have him out by breakfast.", "Everybody in the street says: here."],

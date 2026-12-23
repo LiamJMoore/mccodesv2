@@ -51,3 +51,29 @@
   .work-view{height:150px}.boss{position:static;width:auto;display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;padding:14px}.boss img{width:84px;height:84px;margin:0}
   .ways,.ways.two{grid-template-columns:1fr}.page .what{font-size:24px}.big{width:100%}.climb{padding:16px}
 }
+/* the people: who they are, what they make of you, and from where on it is worth something */
+.bench{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:22px 34px;margin:0 0 26px;padding:0}
+.bench li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;align-items:start}.bench img{border-radius:var(--r2)}
+.bench b{font:900 21px/1.1 var(--disp)}.bench p{margin:3px 0 11px;font-size:15px;line-height:1.4}.bench .gauge i{height:7px}.bench .gauge em{height:13px}.bench small{display:block;margin-top:9px;color:var(--mute);font-size:14px;line-height:1.4}.bench strong{color:#8FE0B5;font-weight:600}.bench .down{color:#F2A08F}
+.with{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 20px}.with>.ways,.with>.tip{grid-column:1/-1}.speaks{width:112px;height:112px;border-radius:var(--r2)}.shift>div>small{color:var(--mute);font-size:14px}
+.tale{color:var(--acc3);font-weight:600}.parts{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.parts i{width:14px;height:5px;border-radius:2px;background:var(--line2)}.parts .on{background:var(--acc3)}
+.fork p,.pieces p,.page .tip{max-width:46em;margin:0 0 14px;color:var(--acc3)}
+.minds{font-size:14px}span.minds{display:flex;flex-wrap:wrap;gap:2px 12px}p.minds{margin:8px 0 0}.up{color:#8FE0B5}.down{color:#F2A08F}
+.fork{margin:0 0 30px;padding:20px;border:2px solid var(--acc3);border-radius:var(--r)}.fork h4{margin:0 0 4px;font-size:25px}.fork>div{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.fork form{display:flex;margin:0}
+.page .fork button{display:block;width:100%;height:100%;padding:16px;text-align:left;white-space:normal;background:var(--card2);color:var(--ink);font:400 15px/1.4 var(--body)}.page .fork button:hover{background:#2A2A2F}.fork b{display:block;font:900 23px/1.1 var(--disp)}.fork span{display:block;margin:6px 0 10px;color:var(--mute)}.fork em{font-style:normal;color:var(--acc3)}
+.climb h5{margin:24px 0 8px;font:600 17px/1.3 var(--body)}.counts{list-style:none;margin:0;padding:0}.counts li{padding:3px 0}.counts b{display:inline-block;min-width:2.2em;font-variant-numeric:tabular-nums}
+.pieces dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;max-width:520px;margin:0 0 10px}.pieces dt{color:var(--mute)}.pieces dd{display:grid;grid-template-columns:minmax(0,1fr) 5.4em;gap:12px;align-items:center;margin:0}.pieces .his i{background:linear-gradient(#77736A,#77736A) 0/var(--v) 100% no-repeat var(--line2)}.pieces p b{color:var(--ink)}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.pick form{margin:0}.page .pick button{width:100%;margin:0 0 6px;white-space:normal}.pick small{display:block;color:var(--mute);font-size:14px;line-height:1.4}.pieces summary{padding:10px 0;cursor:pointer;color:var(--mute)}
+.mates{list-style:none;max-width:720px;margin:0 0 20px;padding:0;border-top:1px solid var(--line)}.mates li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.mates p{flex:1 1 180px;margin:0}.mates small{display:block;color:var(--mute);font-size:14px}.mates form{margin:0}.done{color:#8FE0B5;font-size:15px}
+.badge a{color:#7A2B27}.inside a{font-weight:600;margin-right:6px}
+/* what is written about you is on paper */
+.ref{max-width:620px;margin:0 0 22px;padding:16px 20px;border-radius:var(--r2);background:#E9E3D3}.page .ref p{margin:0 0 4px;color:#1B1A17;font:900 21px/1.25 var(--disp)}.ref small{color:#57534A;font-size:14px}.page .ref a{color:#7A2B27}
+.ladders{display:block;width:100%;height:auto;max-height:340px;margin:0 0 20px;border-radius:var(--r);background:#1D2A33}
+.book{list-style:none;margin:0 0 28px;padding:0;border-radius:var(--r);overflow:hidden;background:#E9E3D3;color:#1B1A17}.book li{display:flex;justify-content:space-between;gap:20px;padding:20px 24px}.book li+li{border-top:1px solid #CFC6B0}
+.page .book h4{margin:2px 0;color:#1B1A17;font-size:27px}.page .book p{margin:0;color:#3A372F}.book small,.book cite{color:#57534A;font-size:14px}.book blockquote{margin:12px 0 0;padding:0;border:0;color:#1B1A17;font:900 20px/1.3 var(--disp)}.book cite{display:block;margin-top:3px;font-family:var(--body);font-weight:400;font-style:normal}
+.stamp{align-self:center;flex:none;padding:7px 12px;border:3px solid;border-radius:6px;transform:rotate(-7deg);font:900 19px/1 var(--disp);color:#57534A}.stamp.well,.stamp.now{color:#236148}.stamp.poached{color:#85590F}.stamp.sacked,.stamp.cold{color:#9E2B22}
+.told{list-style:none;margin:0 0 24px;padding:0}.told li{padding:10px 0;border-bottom:1px solid var(--line)}.told p{margin:3px 0 0}.told small{color:var(--mute);font-size:14px}
+@media (max-width:640px){
+  .bench{grid-template-columns:1fr}.with{grid-template-columns:72px minmax(0,1fr);gap:0 14px}.speaks{width:72px;height:72px}.fork>div,.pick{grid-template-columns:1fr}
+  .book li{flex-direction:column;gap:12px;padding:18px}.stamp{align-self:flex-end}.mates form{flex:1 1 140px}.mates button{width:100%;min-height:44px;white-space:nowrap}.parts{margin-left:0}
+}

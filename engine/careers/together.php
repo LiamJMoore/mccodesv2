@@ -25,7 +25,7 @@ return [
         ["Do her share of the heavy work", 'strength', "By noon you are even, and she has read half a novel.", "By noon you are both behind, and she has to cover for the pair of you.", 'pal+8'],
         ["Tell {boss} yourself", 'guard', "There is a long pause. You are told that eight and eleven past are nearly the same, once.", "There is a long pause. Now {boss} would like to see the rest of the book.", 'pal-6 old+4']], 'pal'],
     ["{pal} has not been in for two days, and has never missed one. {boss} asks where she is, and everybody looks at you.", [
-        ["Say she is fetching something", 'IQ', "She comes back with something. You will never know how she knew.", "You are asked what. You say a ladder. There are nine ladders here.", 'pal+6'],
+        ["Say she is fetching something", 'agility', "She comes back with something. You will never know how she knew.", "You are asked what. You say a ladder. There are nine ladders here.", 'pal+6'],
         ["Work both your places", 'labour', "Nobody can find a gap. On Thursday there is a pie on your peg.", "There is a gap. You are standing in it, holding two of everything.", 'pal+9'],
         ["Go and see, at noon, and be back by one", 'agility', "Flu, a cat, and a landlord. You deal with two of them.", "You bring back the flu.", 'pal+10']], 'pal'],
     ["It is {pal}'s birthday. She has told nobody, very clearly, several times.", [
@@ -54,7 +54,7 @@ return [
         ["Hang it where the new ones can see it", 'guard', "You tell it as a funny story. Four people come and own up to the same one.", "You tell it as a funny story. {boss} has never heard it before.", 'pal+6 kid+6']], 'pal'],
     // ---- the one after the same rung
     ["{boss} is thanking {rival} for something. It is something you did, on Tuesday, in the rain.", [
-        ["Mention the rain", 'IQ', "You ask {rival} how he kept dry. He has to think, and then everybody does.", "He tells the rain part too. He tells it better.", 'rival-3'],
+        ["Mention the rain", 'agility', "You ask {rival} how he kept dry. He has to think, and then everybody does.", "He tells the rain part too. He tells it better.", 'rival-3'],
         ["Let him have it, and tell him so", 'guard', "He goes red to the hat. He is oddly careful of you for a week.", "He thanks you, warmly, in front of nobody.", 'rival+8'],
         ["Do it again now, in front of everybody", 'labour', "There is a silence. {boss} looks from you to him, and takes the thanks back.", "It was the rain that made it work.", 'rival-6 old+3']], 'rival'],
     ["{rival} has bet the whole room that he can do your job in half the time. He has asked for somebody to hold his jacket.", [
@@ -62,7 +62,7 @@ return [
         ["Do his, at the same time", 'agility', "You finish together. It is a draw, and by the end you are both laughing.", "It turns out that his job is quite hard.", 'rival+6 kid+3'],
         ["Take the bet, and do it in a quarter", 'strength', "Nobody saw what you did, including you. He pays in coins, to make it last.", "You do a quarter of it, in the time.", 'rival-6 pal+4']], 'rival'],
     ["There is one good set of tools here, and {rival} has it. He has had it since you said you liked it.", [
-        ["Praise it until he is sick of it", 'IQ', "By noon he has lent it to you, to be rid of the subject.", "By noon he is quite certain that he was right to take it.", 'rival+2'],
+        ["Praise it until he is sick of it", 'agility', "By noon he has lent it to you, to be rid of the subject.", "By noon he is quite certain that he was right to take it.", 'rival+2'],
         ["Use the bad ones better", 'labour', "It takes twice the sweat. It is also, {old} says loudly, twice the work.", "The bad ones are bad.", 'old+4'],
         ["Take it while he is talking", 'agility', "He talks for a long time. He finds it back in its place at five, clean.", "He was talking about the tools, and looks down.", 'rival-6']], 'rival'],
     ["{rival} is sitting on the back step with a letter. He folds it very small when he sees you.", [
@@ -87,7 +87,7 @@ return [
         ["Say that you know, and who it is for", 'guard', "You do not know. He does not sleep. The work he does tomorrow is dreadful.", "He knows too. He has seen the list, and you have not.", 'rival-7']], 'rival'],
     // ---- the one who helps herself
     ["There are supposed to be a dozen. There are eleven, and {thief} is whistling.", [
-        ["Count again, aloud, slowly", 'IQ', "By the time you reach eleven there are twelve. She has stopped whistling.", "By the time you reach eleven there are ten.", 'thief-3'],
+        ["Count again, aloud, slowly", 'agility', "By the time you reach eleven there are twelve. She has stopped whistling.", "By the time you reach eleven there are ten.", 'thief-3'],
         ["Say that you must have dropped one", 'guard', "She looks at you for a while. The next day there is an orange on your peg.", "It comes out of your wages, and she still gives you the orange.", 'thief+9'],
         ["Ask her to turn out the bag", 'strength', "There are four in it. She puts them back one at a time, telling you about her mother.", "It is all hers: a comb, a lemon and a very old photograph of a dog.", 'thief-9 old+3']], 'thief'],
     ["{thief} wants you to stand by the back door for five minutes this evening and think about something else.", [
@@ -95,7 +95,7 @@ return [
         ["Think about something else", 'guard', "You think about the sea. It takes five minutes, and there is an envelope with a stamp on it for your collection.", "You think about it so hard that somebody comes to ask what is wrong.", 'thief+9 pal-3'],
         ["Stand by the front one, and be interesting", 'agility', "You juggle. Nobody knew you could, least of all you.", "Everybody goes out by the back, to avoid you.", 'thief+7 kid+3']], 'thief'],
     ["{boss} has set a trap for whoever is taking things: a new lock, a line of flour, and a bell. {thief} is about to go off for her tea.", [
-        ["Talk loudly about flour", 'IQ', "You talk about bread. She turns round in the doorway and takes up baking.", "You talk loudly about flour, standing in it.", 'thief+7'],
+        ["Talk loudly about flour", 'agility', "You talk about bread. She turns round in the doorway and takes up baking.", "You talk loudly about flour, standing in it.", 'thief+7'],
         ["Say nothing", 'guard', "The bell rings at four. It is {rival}, looking for the thief.", "The bell rings at four. She looks at you all the way out and all the way back.", 'thief-6'],
         ["Ring the bell yourself", 'agility', "You say you were testing it. It is agreed to be a good bell, and everybody is warned.", "You are found in flour to the knee, saying that you were testing it.", 'thief+9 rival-2']], 'thief'],
     ["{thief} has brought you a present. It is a good one. It still has somebody's initials on it.", [
@@ -112,7 +112,7 @@ return [
         ["Make the present yourself", 'labour', "It takes you all of lunch and some of your thumb. He keeps it on the shelf over his hook.", "He thanks you, and asks what it does.", 'old+8']], 'thief'],
     ["{thief} says that everybody here takes something. She takes things. {boss} takes the rest. She asks what you take.", [
         ["The wage", 'guard', "She thinks that this is the saddest thing she has ever heard, and buys you a drink.", "She asks how much it is, and laughs until {pal} comes.", 'thief+3 pal+2'],
-        ["My time", 'IQ', "She looks at you with new respect. It is the only thing here she has not thought of.", "She has your watch out again before you have finished the word.", 'thief+6'],
+        ["My time", 'agility', "She looks at you with new respect. It is the only thing here she has not thought of.", "She has your watch out again before you have finished the word.", 'thief+6'],
         ["Notes", 'guard', "There is a silence. Several things find their way back to the shelf that week.", "There is a silence, and your notebook is gone.", 'thief-7 old+3']], 'thief'],
     ["{thief} has been given the keys for the week. It was {boss}'s own idea. She is holding them as if they were hot.", [
         ["Offer to carry them for her", 'guard', "She hands them over with a long breath. Not one thing goes missing, and she cannot stop telling people.", "She says that this is the nicest anybody has ever asked.", 'thief+4'],
@@ -128,7 +128,7 @@ return [
         ["Do the small ones after he has gone", 'labour', "In the morning he says that he is getting faster.", "In the morning he says that somebody has been at his work, and it is not up to his standard.", 'old+7 pal+2'],
         ["Ask him to teach you by touch", 'agility', "Eyes shut, his hands over yours. By five you can feel what you used to look for.", "Eyes shut, you hammer something. It is him.", 'old+10']], 'old'],
     ["{boss} has told {old} that he is not needed on Mondays any more. It is Monday. He is here.", [
-        ["Give him something to do", 'IQ', "You ask him to check yours. He finds a fault, and is happy until evening.", "He finds eleven.", 'old+6'],
+        ["Give him something to do", 'agility', "You ask him to check yours. He finds a fault, and is happy until evening.", "He finds eleven.", 'old+6'],
         ["Tell {boss} what he does on Mondays", 'guard', "It is a long list and you make up only half of it. He is needed on Mondays.", "{boss} asks to see the half that you made up.", 'old+9'],
         ["Say nothing, and walk him in", 'strength', "You take one arm and {pal} takes the other. {boss} looks at the three of you, and at the clock, and goes back in.", "He does not need walking, he says, and he is right: you do.", 'old+8 pal+4']], 'old'],
     ["{old} has found the mark he cut in the doorpost on his first day. It is at the height of a child.", [

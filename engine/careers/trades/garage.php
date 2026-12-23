@@ -72,7 +72,7 @@ return [
         ["Drive it down to the river and open it up", 'agility', "At ninety something happens to the whole car, and to the back of your neck. You bring it back without a word.", "At ninety something comes off. It does sing. It sings all the way down."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'Engine room', 'line' => 'Under the bonnet, up to the elbows. You hear what is wrong before they have parked.', 'perk' => ['gym_gain', 1, 'more from the gym'], 'happens' => [
+    'a' => ['line' => 'Under the bonnet, up to the elbows. You hear what is wrong before they have parked.', 'happens' => [
         ["There is an engine on the bench that has beaten everybody. {old} has said that it is alive. He may be right, and it does not like you.", [
             ["Take it down to the last nut", 'labour', "Four hundred parts on a sheet, in order. One is a hair too long. You take off the hair.", "Four hundred parts on a sheet. Then somebody opens the door, and there is a wind."],
             ["Leave it alone for a night", 'guard', "In the morning it starts first time, sulkily, as if it had been going to anyway.", "In the morning it has moved. Nobody says anything."],
@@ -90,7 +90,7 @@ return [
             ["Listen through a stick", 'IQ', "Stick in the teeth, eyes shut. There: a loose pin the size of a grain of rice.", "Stick in the teeth. Somebody drops the bonnet."],
             ["Run it until it stops knocking", 'strength', "It stops. It has worn itself round. It was only new.", "It stops. It has all stopped."]]],
     ]],
-    'b' => ['name' => 'Body shop', 'line' => 'Paint, panels, plates. A car goes in as one thing and comes out as another, and so does its past.', 'perk' => ['jail_time', 3, 'less time in jail'], 'happens' => [
+    'b' => ['line' => 'Paint, panels, plates. A car goes in as one thing and comes out as another, and so does its past.', 'happens' => [
         ["A lorry has been in a wall, and the driver is due home at six, and his wife can tell.", [
             ["Beat it out from behind", 'strength', "Forty blows with a sandbag. She walks round it twice and goes in to put the potatoes on.", "Forty blows. It is flat now, and it had not been a flat sort of lorry."],
             ["Match the green", 'IQ', "Eleven greens, a bit of old ivy and some tea. You would not find it with a torch.", "You match the green. It was blue."],

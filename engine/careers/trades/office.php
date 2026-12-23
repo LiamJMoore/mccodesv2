@@ -72,7 +72,7 @@ return [
         ["Take an impression", 'agility', "In a bar of soap. You never use it. It is nice to know that it is in the bathroom.", "In a bar of soap. Somebody washes, and is now a county."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'Records', 'line' => 'Eleven miles of shelf and one lamp. Whoever knows where it is does not need to be anybody.', 'perk' => ['jail_time', 3, 'less time in jail'], 'happens' => [
+    'a' => ['line' => 'Eleven miles of shelf and one lamp. Whoever knows where it is does not need to be anybody.', 'happens' => [
         ["A judge would like to see a file that says he is a horse thief. He is prepared to wait for it.", [
             ["Bring him the wrong one", 'IQ', "You bring him the horse's. It speaks well of him. He leaves a hat for you, with something in it.", "You bring him the wrong one. It says that he is worse."],
             ["Say how long it might take", 'guard', "You look at the shelves. You say: a lifetime. He asks whose, and you say that it depends. He goes away quite satisfied.", "You say: a lifetime. He sends for a chair."],
@@ -90,7 +90,7 @@ return [
             ["Save what matters", 'IQ', "Marriages, not Memoranda. You had always known which, it turns out, and you had never said it aloud.", "You save an armful, and are very proud. It is Memoranda."],
             ["Chain of clerks", 'guard', "Forty people who have never spoken pass one bucket from hand to hand. By the end of it there are two engagements.", "Forty people pass one bucket. Each of them initials it."]]],
     ]],
-    'b' => ['name' => 'The corridors', 'line' => 'Nothing here is decided in a room. You are the one they fall in beside.', 'perk' => ['heist_pay', 2, 'more from heists'], 'happens' => [
+    'b' => ['line' => 'Nothing here is decided in a room. You are the one they fall in beside.', 'happens' => [
         ["Somebody important has asked you what people are saying. He has asked it in a very empty corridor.", [
             ["Tell him about the soup", 'guard', "People are saying that the soup is off. He writes it down. By Friday it is on, and you are the reason.", "People are saying that the soup is off. It was his wife's idea, the soup."],
             ["Ask what he has heard", 'IQ', "He tells you. He tells you all of it. By the end of the corridor you know everything and he has thanked you.", "He says that he has heard it was you."],

@@ -73,20 +73,22 @@ function job_join(int $userid, int $job): ?array
             return false;
         }
         $db->exec('UPDATE `users` SET `job` = ?, `jobrank` = ? WHERE `userid` = ?', [$job, (int)$rungs[$at]['jrID'], $userid]);
-        career_begin($userid, $job, (int)$rungs[$at]['jrID'], career_trade($j, $rungs), career_perk_at($at, count($rungs)), MCC_CAREER_START + min(20, intdiv((int)$me['total'], 2)), 0);
+        career_begin($userid, $job, (int)$rungs[$at]['jrID'], career_trade($j, $rungs), career_perk_at($at, count($rungs)), max(5, MCC_CAREER_START + min(20, intdiv((int)$me['total'], 2)) + (int)(career_reference($userid)['ref'] ?? 0)), 0);
+        career_life_start($userid, $job);
         $got = $rungs[$at];
         return true;
     });
     return $got;
 }
 
-function job_quit(int $userid): bool
+/** Walk out. $bye is then what career_goodbye() says about it: the scene, and what they wrote. */
+function job_quit(int $userid, ?array &$bye = null): bool
 {
     global $db;
-    return $db->attempt(function () use ($db, $userid): bool {
+    return $db->attempt(function () use ($db, $userid, &$bye): bool {
         $me = career_of($userid, true);
         if ($me !== null) {
-            career_end($me);
+            $bye = career_end($me, career_leaving($me));
         }
         return $db->exec('UPDATE `users` SET `job` = 0, `jobrank` = 0 WHERE `userid` = ? AND `job` > 0', [$userid]) === 1;
     });
@@ -106,11 +108,14 @@ function work_pay_wages(int $days): int
     return $db->transaction(function () use ($db, $days): int {
         $groups = $gone = [];              // workers by the size of their bonus and their share of the wage, so each pair is one statement
         $today = career_day();
-        foreach ($db->all('SELECT `u`.`userid`, `c`.`seen`, COALESCE(`c`.`standing`, 0) AS `standing` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+        foreach ($db->all('SELECT `u`.`userid`, `c`.`seen`, COALESCE(`c`.`standing`, 0) AS `standing`, `c`.`trade`, `c`.`way`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
                            LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job` WHERE `u`.`job` > 0 FOR UPDATE') as $w) {
             $id = (int)$w['userid'];
             $away = $w['seen'] === null ? 0 : max(0, $today - (int)$w['seen'] - $days + 1);
             $share = career_share($away, (int)$w['standing']);
+            if ($w['seen'] !== null) {
+                $GLOBALS['mcc_career_perks'][$id] ??= $w;       // it is all here: no need to ask again for each of them
+            }
             if ($share > 0) {
                 $groups[bonus_percent($id, 'job_pay') . ':' . $share][] = $id;
             }

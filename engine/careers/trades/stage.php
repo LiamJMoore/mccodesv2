@@ -72,7 +72,7 @@ return [
         ["Sing", 'agility', "It goes up, and it stays up there. You understand what all of them are doing here.", "It goes up. Then {boss}, from the office: who has shut the cat in the door?"]]],
 ],
 'forks' => [
-    'a' => ['name' => 'On the boards', 'line' => 'In front of it, in the light, with nowhere to put your hands.', 'perk' => ['mug_pay', 3, 'more from muggings'], 'happens' => [
+    'a' => ['line' => 'In front of it, in the light, with nowhere to put your hands.', 'happens' => [
         ["You have forgotten the line. There are nine hundred people, and one of them has begun to unwrap a sweet.", [
             ["Say nothing, and look at the window", 'guard', "It goes on and on. It is called the great silence, later. You are asked how you count it.", "You look at the window. There is a man in it, holding it up. He mouths the line, and you say: what?"],
             ["Say another one", 'IQ', "It is out of a different play. It is better. The dead man opens one eye to see what you will do next.", "It is out of a different play, and now you are married to the butler."],
@@ -90,7 +90,7 @@ return [
             ["Bring on everybody", 'guard', "The stokers, the cook, {old} in half of a horse. It goes on until the last tram, and then there is no last tram.", "You bring on everybody. The stage has a number on it, on a little plate, for how many it holds."],
             ["Tell them a story", 'IQ', "Just you, on the edge, with your feet hanging down. It is the one about your first day. It has got much better.", "Just you, on the edge. You had not thought of an ending, and it is too late for one now."]]],
     ]],
-    'b' => ['name' => 'Behind it', 'line' => 'Ropes, lamps, lists. They are gods out there, and you are the weather.', 'perk' => ['heist_pay', 2, 'more from heists'], 'happens' => [
+    'b' => ['line' => 'Ropes, lamps, lists. They are gods out there, and you are the weather.', 'happens' => [
         ["The scenery for tonight is a palace. What has arrived is a railway station.", [
             ["Hang curtains on it", 'labour', "Eleven yards of red. The king enters by platform two, and it has never looked so grand.", "Eleven yards of red. The clock is still going, and somebody has seen a train they know."],
             ["Change one line", 'IQ', "Welcome, my lord, to our temporary palace. It is modern, and it is mentioned in the good papers.", "Welcome, my lord. He asks what time it goes."],

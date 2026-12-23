@@ -72,7 +72,7 @@ return [
         ["Ask who he was", 'IQ', "He built the place. It takes {old} one look. There is a chair by the fire now, with his name on it.", "He says that he was the king of somewhere. He is annoyed that you smile."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'Head of the rope', 'line' => 'The front step, the list and the weather. Nobody is in until you say so.', 'perk' => ['mug_pay', 3, 'more from muggings'], 'happens' => [
+    'a' => ['line' => 'The front step, the list and the weather. Nobody is in until you say so.', 'happens' => [
         ["There are three hundred people outside and room for forty. It has started to push.", [
             ["Give out numbers", 'IQ', "You write them on the backs of menus. People will stand for hours, if they have a number.", "You run out at sixty. They have begun to print their own."],
             ["Hold the rope", 'strength', "You lean. The front row leans. After ten minutes it is all rather friendly.", "The rope holds. The posts do not."],
@@ -90,7 +90,7 @@ return [
             ["Shut the door and count to a hundred", 'IQ', "It is cold, and friends have trams to catch. At eighty there is only one of him.", "At fifty they come round with the brewery's ladder."],
             ["Go down the steps to them", 'strength', "You take the steps one at a time, slowly, doing up your cuffs. By the bottom step the street is empty.", "You take the steps one at a time, and then several."]]],
     ]],
-    'b' => ['name' => 'Walks the floor', 'line' => 'Inside, among the tables, being seen exactly as much as is needed.', 'perk' => ['crime_pay', 2, 'more from crimes'], 'happens' => [
+    'b' => ['line' => 'Inside, among the tables, being seen exactly as much as is needed.', 'happens' => [
         ["Table six has not paid since Tuesday, and has ordered the lobster.", [
             ["Bring the bill under the lobster", 'IQ', "He lifts the lid. He looks at it for some time. The lobster looks at him. He pays.", "He eats the bill."],
             ["Stand beside the table and admire him", 'guard', "You just stand there. By the pudding he has taken off a ring.", "He asks you to sit down. He is very good company, and now it is two lobsters."],

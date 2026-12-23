@@ -16,7 +16,7 @@ return [
         ["Answer both, kindly", 'guard', "You say that every street needs one. They stop. You find that you miss it.", "They were lonely. Now there are four letters a day."]]],
     ["The photographer has fainted at a wedding, and you are holding the camera.", [
         ["Take the cake", 'agility', "It is a very good picture of the cake. The bride's mother orders thirty.", "It is a very good picture of the cake. It is the only one of the wedding."],
-        ["Point it at whoever is crying", 'IQ', "It is the best man. It tells the whole story, and people talk of it for a month.", "It is the best man. It tells the whole story, and the groom takes the paper."],
+        ["Point it at whoever is crying", 'agility', "It is the best man. It tells the whole story, and people talk of it for a month.", "It is the best man. It tells the whole story, and the groom takes the paper."],
         ["Ask everybody to hold still", 'guard', "Two hundred people hold still for you. You could hear the light.", "They hold still. The horse does not."]]],
     ["The type has been dropped. The whole of page three is on the floor, in the form of letters.", [
         ["Put it back, one by one", 'labour', "Six hundred and four. {old} finds the last one, a comma, in your turn-up.", "You put it back. It is now a poem, and it is about the Minister of Fish."],
@@ -36,12 +36,12 @@ return [
         ["Go up and look for the other will", 'agility', "It is under the cage. It has been read, and marked, by something with a beak.", "You find it. So has the parrot, and it is still hungry."]]],
     ["The boy who sells the paper on the bridge has lost his voice.", [
         ["Sell them for him", 'guard', "You stand on a box and shout. You find out what the paper sounds like out loud. It needs shorter words.", "You stand on a box and shout. People cross the road to be on the other side of it."],
-        ["Write the headline on his back", 'IQ', "He walks up and down. He has sold out by six, and there is a queue to read him.", "It is a cold day, and he puts his coat on."],
+        ["Write the headline on his back", 'agility', "He walks up and down. He has sold out by six, and there is a queue to read him.", "It is a cold day, and he puts his coat on."],
         ["Take the lot round by bicycle", 'agility', "Nine hundred doors. You know every dog by name now, and three of them by tooth.", "Nine hundred doors. You are on the four hundredth, and it is tomorrow."]]],
     ["The weather is written by {old}, who looks at his knee. The knee says snow. It is June.", [
         ["Print the knee", 'guard', "It snows. It snows for eleven minutes, on one street, and he walks up and down it with his hat off.", "It is June. Forty people have come to work in furs, and they have come here."],
         ["Print June", 'IQ', "Fine and dry. He does not speak to you, and limps past very slowly, in the sun.", "You print June. You are writing the correction with gloves on."],
-        ["Print both", 'IQ', "Fine, knees permitting. It becomes the most trusted line in the paper.", "The farmers send a delegation."]]],
+        ["Print both", 'labour', "Fine, knees permitting. It becomes the most trusted line in the paper.", "The farmers send a delegation."]]],
     ["You have been sent to review a play. The seat is behind a pillar.", [
         ["Review the pillar", 'IQ', "You call it the strongest thing on the stage. It is quoted on the posters.", "The pillar's architect is in the house, and would like a word."],
         ["Ask the lady beside you what is happening", 'guard', "She tells you. She is better than the play. She has a column now, on Fridays.", "She tells you. She is asked to leave, and says that she is with you."],
@@ -52,7 +52,7 @@ return [
         ["Read them their own letters", 'guard', "You read them out. They had both lied about the same things. They begin to laugh.", "You read them out. You had not noticed that they were both from {thief}."]]],
     ["The ink has not come. There is an edition at five, and eleven gallons of beetroot soup in the canteen.", [
         ["Print it in soup", 'labour', "It is the reddest front page there has ever been. They think that there is a revolution, and it sells like one.", "It is beautiful. Then the dogs come."],
-        ["Borrow some from the other paper", 'IQ', "They lend it for a price: one word, on page one. You let them choose it, and they choose sorry.", "They lend you ink. It is the sort that fades by evening."],
+        ["Borrow some from the other paper", 'agility', "They lend it for a price: one word, on page one. You let them choose it, and they choose sorry.", "They lend you ink. It is the sort that fades by evening."],
         ["Press harder", 'strength', "The last of the barrel, and all of your back. The blind institute writes in to say thank you.", "You press harder. It goes through to the table, which is now the edition."]]],
     ["A politician would like you to print exactly what he said. He would then like to deny it.", [
         ["Print it exactly", 'IQ', "Every er and every um. He has never been so well understood. He resigns on the Friday.", "Every er and every um. He sounds human, and goes up in the polls."],
@@ -72,7 +72,7 @@ return [
         ["Take her some of the answer in person", 'agility', "She has a cat, a dead one, and a spade. You say a few words. She says that they were quite good.", "She meant frogs. She has a list."]]],
 ],
 'forks' => [
-    'a' => ['name' => 'Crime desk', 'line' => 'Wet streets, bad telephones, and people who were never there.', 'perk' => ['crime_success', 1, 'on the chance of a crime'], 'happens' => [
+    'a' => ['line' => 'Wet streets, bad telephones, and people who were never there.', 'happens' => [
         ["The body has got up and left. There is a chalk line on the pavement, and a sergeant who would like it not to be in the paper.", [
             ["Follow the chalk", 'agility', "It is on his shoes. Four streets, two bars, and there he is, reading about himself in the early edition.", "Four streets, and then it rains."],
             ["Ask the sergeant how tall it was", 'IQ', "He tells you, to be rid of you. It is exactly the height of his brother in law.", "He looks at you, and at the line, and asks you to lie down in it for a moment."],
@@ -90,7 +90,7 @@ return [
             ["Print that he was sitting down", 'IQ', "A correction, two lines. He has it framed, and sends a ham.", "Now there are four of them who say that they were sitting down."],
             ["Say that it was {rival}'s piece", 'IQ', "He thinks about it. He says {rival} looks like somebody who would.", "{rival} is behind you. So is his tape measure.", 'rival-4']]],
     ]],
-    'b' => ['name' => 'Society page', 'line' => 'Who was there, who was not asked, and what they wore while not saying so.', 'perk' => ['heist_pay', 2, 'more from heists'], 'happens' => [
+    'b' => ['line' => 'Who was there, who was not asked, and what they wore while not saying so.', 'happens' => [
         ["Two duchesses have come in the same dress. It is your job to say something about it by six.", [
             ["Say that it is a fashion", 'IQ', "By Saturday there are forty of them. Both ladies have sent you a pineapple.", "By Saturday there are forty of them, and both ladies are at home with the curtains drawn."],
             ["Describe their shoes", 'guard', "Eleven lines about shoes. Everybody knows what you mean, and nobody can point to it.", "One of them had none on."],
