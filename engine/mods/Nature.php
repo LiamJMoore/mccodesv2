@@ -545,23 +545,38 @@ function nature_own(array $r): array
     return array_filter(array_intersect_key($r, MCC_NATURE_SAYS), fn (string $t): bool => $t !== '' && $t[0] !== '=');
 }
 
+/** What others can have heard of that: without what stands on the profile alone, while it is taken off there. The other two are said to people all the same. */
+function nature_heard(array $r): array
+{
+    return array_diff_key(nature_own($r), (int)$r['hidden'] === 1 ? ['catch' => 1] : []);
+}
+
+/** The number under which a report of these words is kept, so that one reader sends them once. */
+function nature_ref(int $about, array $own): int
+{
+    return crc32($about . '|' . implode('|', $own));
+}
+
 /** Pass what somebody wrote to staff. False when there is nothing of theirs, it is the player's own, or they have reported the same words before. */
 function nature_report(int $userid, int $about): bool
 {
     global $db;
-    $r = $db->row('SELECT `userid`, `catch`, `win`, `lose` FROM `v4_nature` WHERE `userid` = ?', [$about]);
-    $own = $r === null ? [] : nature_own($r);
-    return $own && $about !== $userid && talk_report('nature', crc32($about . '|' . implode('|', $own)), $userid, $about, 'Sayings (nature.php?u=' . $about . '): ' . implode(' / ', $own));
+    $r = $db->row('SELECT `userid`, `catch`, `win`, `lose`, `hidden` FROM `v4_nature` WHERE `userid` = ?', [$about]);
+    $own = $r === null ? [] : nature_heard($r);
+    return $own && $about !== $userid && talk_report('nature', nature_ref($about, $own), $userid, $about, 'Sayings (nature.php?u=' . $about . '): ' . implode(' / ', $own));
 }
 
 /** Staff take out what somebody wrote. The choices from our own lists stay. Ask check_access() first. */
 function nature_strike(int $about): bool
 {
     global $db;
-    $gone = $db->transaction(function () use ($about): array {
+    $gone = $db->transaction(function () use ($db, $about): array {
         $r = nature_lock($about, time());
         $own = nature_own($r);
-        $own ? nature_keep($about, array_fill_keys(array_keys($own), ''), array_keys($own)) : null;
+        if ($own) {
+            nature_keep($about, array_fill_keys(array_keys($own), ''), array_keys($own));
+            $db->exec("DELETE FROM `v4_talk_reports` WHERE `kind` = 'nature' AND `ref` IN (?, ?)", [nature_ref($about, $own), nature_ref($about, array_diff_key($own, ['catch' => 1]))]);       // if they write the same again, it can be reported again
+        }
         return $own;
     });
     if ($gone) {

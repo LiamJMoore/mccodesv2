@@ -265,7 +265,19 @@ def words(srv, a, a2, b, staff):
     check("Nothing of their own" in b.get("/nature.php?u=2")[2] and "Nothing of their own" in b.get("/nature.php?u=999999")[2], "then there is nothing to report, as with nobody at all")
     sql("UPDATE v4_nature SET `catch` = 'Hidden words', hidden = 1 WHERE userid = 2")
     check("Hidden words" not in b.get("/nature.php?u=2")[2], "nor can words be read that are not on the profile")
-    sql("UPDATE v4_nature SET hidden = 0 WHERE userid = 2")
+    check("nature.php?u=2" not in b.get("/viewuser.php?u=2")[2], "and the profile does not speak of them")
+    sql("UPDATE v4_nature SET win = 'Said over people' WHERE userid = 2")
+    page, profile = b.get("/nature.php?u=2")[2], b.get("/viewuser.php?u=2")[2]
+    check("Said over people" in page and "Hidden words" not in page and "nature.php?u=2" in profile and "na-card" not in profile, "what is said in a fight can be reported though the profile is bare, and the rest stays hidden")
+    send = lambda s, do: said(s.get("/nature.php?u=2", {"do": do, "tk": re.search(r"name='tk' value='([^']+)'", s.get("/nature.php?u=2")[2])[1]})[2])  # noqa: E731
+    sql("DELETE FROM preports; DELETE FROM v4_talk_reports")
+    first = send(b, "report"), send(b, "report")
+    told = one("SELECT prTEXT FROM preports")
+    check("Passed to staff" in first[0] and "Not sent" in first[1] and "Said over people" in told and "Hidden words" not in told, "once, and only the words that they can have heard", [first, told])
+    send(staff, "strike")
+    sql("UPDATE v4_nature SET win = 'Said over people' WHERE userid = 2")
+    check("Passed to staff" in send(b, "report") and num("SELECT COUNT(*) FROM preports") == 2, "words that staff took out and that come back can be reported again")
+    sql("UPDATE v4_nature SET hidden = 0, win = '' WHERE userid = 2; DELETE FROM preports; DELETE FROM v4_talk_reports")
 
 
 def due(where, low):
