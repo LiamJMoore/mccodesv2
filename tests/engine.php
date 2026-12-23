@@ -667,15 +667,16 @@ $db->exec('UPDATE `v3_stocks` SET `price` = 100, `prev` = 100 WHERE `id` = ?', [
 $db->exec('UPDATE `users` SET `money` = 10000 WHERE `userid` = 2');
 $b = stock_buy(2, $sid, 20, 1);
 check($b === ['shares' => 20, 'price' => 100, 'paid' => 2030, 'fee' => 30] && $bal(2)['money'] === 7970 && (int)stocks_list(2)[0]['shares'] === 20 && (int)stocks_list(2)[0]['cost'] === 2000, 'buying takes the price of the shares plus the fee', $b);
-check(is_string(stock_buy(2, $sid, 31, 1)) && is_string(stock_buy(2, $sid, 0, 1)) && is_string(stock_buy(2, 99999, 1, 1)) && $bal(2)['money'] === 7970 && is_array(stock_buy(2, $sid, 30, 1))
-    && is_string(stock_buy(2, $sid, 1, 1)), 'a player cannot hold more shares of a company than their level allows');
+check(is_string(stock_buy(2, $sid, MCC_STOCK_DEAL + 1, 1)) && is_string(stock_buy(2, $sid, 0, 1)) && is_string(stock_buy(2, 99999, 1, 1)) && $bal(2)['money'] === 7970 && is_array(stock_buy(2, $sid, 30, 1))
+    && is_array(stock_buy(2, $sid, 10, 1)) && (int)stocks_list(2)[0]['shares'] === 60, 'a level 1 player may hold as many shares as they can pay for, and no order is taken that could not be written down');
+$db->exec('UPDATE `v3_stock_holdings` SET `shares` = 50, `cost` = 5000 WHERE `userid` = 2');
 $db->exec('UPDATE `users` SET `money` = 50 WHERE `userid` = 2');
 check(is_string(stock_buy(2, $sid, 1, 9)) && (int)stocks_list(2)[0]['shares'] === 50 && $bal(2)['money'] === 50, 'shares you cannot pay for are not added');
 $db->exec('UPDATE `v3_stocks` SET `price` = 150 WHERE `id` = ?', [$sid]);
 $sold = stock_sell(2, $sid, 20);
 check($sold === ['shares' => 20, 'price' => 150, 'got' => 2955, 'fee' => 45, 'profit' => 955] && $bal(2)['money'] === 3005 && (int)stocks_list(2)[0]['shares'] === 30 && (int)stocks_list(2)[0]['cost'] === 3000
     && is_string(stock_sell(2, $sid, 31)) && is_string(stock_sell(3, $sid, 1)) && $bal(2)['money'] === 3005, 'selling pays the price less the fee, reports the profit, and you cannot sell shares you do not hold', $sold);
-check(str_contains(stock_spark([100, 120, 90, 130], true), '<polyline') && stock_spark([100], true) === '' && stock_cap(7) === 7 * MCC_STOCK_SHARES_PER_LEVEL, 'a day of prices draws as a small line');
+check(str_contains(stock_spark([100, 120, 90, 130], true), '<polyline') && stock_spark([100], true) === '' && share_big(7) === 175, 'a day of prices draws as a small line');
 $db->exec('DELETE FROM `v3_stock_holdings`');
 $db->exec('DELETE FROM `v3_stock_history`');
 $db->exec('UPDATE `v3_stocks` SET `price` = `base`, `prev` = `base`');

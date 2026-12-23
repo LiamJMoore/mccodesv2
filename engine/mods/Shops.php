@@ -81,7 +81,7 @@ function shop_page(int $shop, string $said = ''): void
         if ($shop > 0 && $said === '') {
             $said = play_outcome('info', 'Not on this street', $s === null ? 'You are trying to access an invalid shop!' : 'You are trying to access a shop in another city!');
         }
-        $all = $db->all('SELECT s.`shopID`, s.`shopNAME`, s.`shopDESCRIPTION`, COUNT(si.`sitemID`) AS lines_held FROM `shops` AS s LEFT JOIN `shopitems` AS si ON si.`sitemSHOP` = s.`shopID` WHERE s.`shopLOCATION` = ? GROUP BY s.`shopID` ORDER BY s.`shopNAME`', [$ir['location']]);
+        $all = $db->all('SELECT s.`shopID`, s.`shopNAME`, s.`shopDESCRIPTION`, COUNT(si.`sitemID`) AS lines_held, COALESCE(SUM(i.`weapon` > 0), 0) AS arms, COALESCE(SUM(i.`armor` > 0), 0) AS armour FROM `shops` AS s LEFT JOIN `shopitems` AS si ON si.`sitemSHOP` = s.`shopID` LEFT JOIN `items` AS i ON i.`itmid` = si.`sitemITEMID` WHERE s.`shopLOCATION` = ? GROUP BY s.`shopID` ORDER BY s.`shopNAME`', [$ir['location']]);
         echo "<h3>Shops</h3><p class='lede'>What is open in " . e(city_name((int)$ir['location'])) . ".</p>{$said}";
         if (!$all) {
             echo "<p>Every shutter on the street is down. Try another city, or the <a href='itemmarket.php'>item market</a>.</p>";
@@ -89,7 +89,7 @@ function shop_page(int $shop, string $said = ''): void
         }
         echo "<ul class='street'>";
         foreach ($all as $r) {
-            echo "<li><a href='shops.php?shop={$r['shopID']}'>" . shop_front((int)$r['shopID']) . '<b>' . e($r['shopNAME']) . '</b></a><p>' . e($r['shopDESCRIPTION']) . "</p><small class='quiet'>" . ($r['lines_held'] == 1 ? '1 thing' : $r['lines_held'] . ' things') . ' on the shelves</small></li>';
+            echo "<li><a href='shops.php?shop={$r['shopID']}'>" . shop_front((int)$r['shopID']) . '<b>' . e($r['shopNAME']) . '</b></a><p>' . e($r['shopDESCRIPTION']) . "</p><small class='quiet'>" . ($r['arms'] > 0 ? '<b>' . ($r['armour'] > 0 ? 'Weapons and armour' : 'Weapons') . '</b>, ' : ($r['armour'] > 0 ? '<b>Armour</b>, ' : '')) . ($r['lines_held'] == 1 ? '1 thing' : $r['lines_held'] . ' things') . ' on the shelves</small></li>';
         }
         echo '</ul>';
         return;

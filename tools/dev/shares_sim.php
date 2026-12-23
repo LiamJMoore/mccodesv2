@@ -122,7 +122,7 @@ foreach ($ways as $w => $_) {
 printf("\nThe model promises %+.3f a day. A usual day moves a price", MCC_SHARE_GAIN * 100);
 $usual = array_map(fn (array $a): float => 100 * sqrt($mean($a)), $moves);
 printf(" %.1f%% (the quietest) to %.1f%% (the wildest). A bull or bear market is called every %.0f days, a split or a merger every %.0f, over the whole board.\n", min($usual), max($usual), $markets * $days / max(1, $spells), $markets * $days / max(1, $splits));
-printf("Most a level 20, 50 and 100 can hold at the first prices: %s; holding it brings %s a day.\n", implode(', ', array_map(fn (int $l): string => '$' . number_format($l * 50 * array_sum(array_column($board, 'base'))), [20, 50, 100])),
-    implode(', ', array_map(fn (int $l): string => '$' . number_format($l * 50 * array_sum(array_column($board, 'base')) * MCC_SHARE_GAIN), [20, 50, 100])));
+printf("A big holding of every company at level 20, 50 and 100, at the first prices: %s; holding it brings %s a day.\n", implode(', ', array_map(fn (int $l): string => '$' . number_format($l * 25 * array_sum(array_column($board, 'base'))), [20, 50, 100])),
+    implode(', ', array_map(fn (int $l): string => '$' . number_format($l * 25 * array_sum(array_column($board, 'base')) * MCC_SHARE_GAIN), [20, 50, 100])));
 printf("%.0f seconds.\n%s\n", microtime(true) - $began, $bad ? 'BEATS HOLDING: ' . implode('; ', $bad) : 'Nothing beats holding.');
 exit($bad ? 1 : 0);

@@ -31,10 +31,11 @@ const MCC_SHARE_ORDERS = ['buy' => ['Buy if it falls to', true], 'sell' => ['Sel
 const MCC_SHARE_ORDERS_MOST = 12;
 const MCC_SHARE_ORDER_DAYS = 14;
 
+const MCC_SHARE_BIG_LEVEL = 25;            // shares of one company, for each level, that make a big holding
 /** How many shares of one company are a big holding at a level. */
 function share_big(int $level): int
 {
-    return max(1, intdiv(stock_cap($level), 2));
+    return MCC_SHARE_BIG_LEVEL * max(1, $level);
 }
 
 /** A price or a level after a split or a merger. */
@@ -160,7 +161,8 @@ function shares_collect(int $userid): int
     $sum = 0;
     $db->attempt(function () use ($db, $userid, &$sum) {
         $sum = array_sum(array_map('intval', array_column($db->all('SELECT `due` FROM `v3_stock_holdings` WHERE `userid` = ? ORDER BY `stock` FOR UPDATE', [$userid]), 'due')));
-        if ($sum < 1) {
+        if ($sum < 1 || (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0) + $sum > MCC_STOCK_PURSE) {
+            $sum = 0;                                  // a pocket that full takes no more: it waits here until there is room
             return false;
         }
         $db->exec('UPDATE `v3_stock_holdings` SET `got` = `got` + `due`, `due` = 0 WHERE `userid` = ? AND `due` > 0', [$userid]);
@@ -189,8 +191,8 @@ function shares_order(int $userid, int $stock, string $kind, int $shares, int $p
         return 'Say at what price.';
     }
     $tells = $kind === 'up' || $kind === 'down';
-    if (!$tells && ($shares < 1 || $shares > stock_cap($level))) {
-        return 'Say how many shares, up to ' . number_format(stock_cap($level)) . '.';
+    if (!$tells && ($shares < 1 || $shares > MCC_STOCK_DEAL)) {
+        return 'Say how many shares.';
     }
     $why = 'There is no such company.';
     $db->attempt(function () use ($db, $userid, $stock, $kind, $shares, $price, $purse, $tells, &$why) {
@@ -243,7 +245,7 @@ function shares_orders_run(?int $now = null): int
             $said = is_string($r) ? "The broker could not buy {$what} for you. {$r}" : 'The broker bought you ' . number_format($r['shares']) . " {$what} at " . money_formatter($r['price']) . ', ' . money_formatter($r['paid']) . ' with the fee.';
         } else {
             $r = stock_sell($id, (int)$o['stock'], min((int)$o['shares'], (int)$o['held']));
-            $said = is_string($r) ? "The broker had nothing to sell: you hold no {$what}." : 'The broker sold ' . number_format($r['shares']) . " {$what} at " . money_formatter($r['price']) . '. You have ' . money_formatter($r['got']) . ' for them, ' . ($r['profit'] >= 0 ? 'up ' : 'down ') . money_formatter(abs($r['profit'])) . '.';
+            $said = is_string($r) ? ((int)$o['held'] > 0 ? "The broker could not sell {$what} for you. {$r}" : "The broker had nothing to sell: you hold no {$what}.") : 'The broker sold ' . number_format($r['shares']) . " {$what} at " . money_formatter($r['price']) . '. You have ' . money_formatter($r['got']) . ' for them, ' . ($r['profit'] >= 0 ? 'up ' : 'down ') . money_formatter(abs($r['profit'])) . '.';
         }
         event_add($id, $said);
         $done++;

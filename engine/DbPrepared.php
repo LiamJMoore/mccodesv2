@@ -54,7 +54,7 @@ trait DbPrepared
             $result = mysqli_stmt_get_result($stmt);
             mysqli_stmt_close($stmt);
         } catch (mysqli_sql_exception $e) {
-            if ((int)$e->getCode() === 1213 && $this->tx_depth === 0 && $this->alone_again < 3 && !($GLOBALS['mcc_db_throw'] ?? false)) {
+            if ((int)$e->getCode() === 1213 && $this->tx_depth === 0 && $this->alone_again < 8 && !($GLOBALS['mcc_db_throw'] ?? false)) {
                 $this->alone_again++;                        // a statement on its own was undone whole, so it can simply be sent again
                 usleep(random_int(2000, 20000));
                 try {
