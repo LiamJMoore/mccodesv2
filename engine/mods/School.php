@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * The subjects at the local school. A course belongs to the subject it teaches most of, so a course staff write tomorrow
- * finds its own place. Finishing everything in a subject is worth a small bonus for good.
+ * finds its own place. Finishing everything in a subject is worth a small bonus for good, and most courses leave you able to do something (MCC_KNOW).
  *
  * Who has finished what is a line in v3_perks ('school:hands'), written when the last course ends or when somebody who
  * finished before there were subjects next opens the page. A course added later does not take it away.
@@ -16,6 +16,159 @@ const MCC_SUBJECTS = [
     'hands' => ['Quick and Quiet', 'crAGIL', 'Nobody saw you enrol.', ['crime_success', 1], '1 point better at every crime'],
     'guard' => ['Standing Firm', 'crGUARD', 'How to be hit, and mind less.', ['fight_guard', 2], '2% better guard'],
 ];
+
+/**
+ * WHAT YOU KNOW DOES SOMETHING. A course that is about something leaves you knowing it, whoever wrote the course: it is found by the words in its name.
+ * key => [what it is called, words in the name of a course that teach it, what it does, the page]. What is said here is done where school_knows() is
+ * asked, in the page named. The last four are known and do nothing yet, so the school does not promise anything for them.
+ */
+const MCC_KNOW = [
+    'locks' => ['Locks', '/\block(s|smith|picking)?\b/i', 'You can tell what locks a house has as soon as you stand across the street from it', 'breakin.php'],
+    'law' => ['Contract law', '/\b(contract|criminal|common) law\b/i', 'A bargain in court costs you a tenth less, and a day less of probation', 'court.php'],
+    'anatomy' => ['Anatomy', '/\banatomy\b|\brescue\b|first aid/i', 'Once a day in hospital you can set yourself right: a quarter off what is left, 20 minutes at most', 'hospital.php'],
+    'engines' => ['Engines', '/\bengines?\b|\bmotor/i', 'You can hear what a parked car is worth to the fence, and in parts, before you touch it', 'motors.php'],
+    'cards' => ['Cards', '/\bcards?\b/i', 'At blackjack you know what the book says about each hand', 'backroom.php'],
+    'sea' => ['The sea', '/seamanship|\bnaval\b|\brigging\b|\bsailing\b/i', '4 points better at bringing a boat in, and at diving', 'port.php'],
+    'chemistry' => ['Chemistry', '/chemistry|distilling/i', 'You can say to within a few hours when a barrel will be at its best', 'still.php'],
+    'tunnels' => ['Old walls', '/bricklaying|structural|\bpit\b|\bmining\b|\blatin\b/i', 'Once a day you can listen in the tunnels without burning any oil', 'under.php'],
+    'figures' => ['Figures', '/balance sheet|bookkeeping|accounting/i', 'Once in each loan you can check the shark&rsquo;s sums, and he takes a day&rsquo;s interest off', 'loanshark.php'],
+    'ring' => ['The ring', '/\bboxing\b|heavyweight|\bjudo\b|\bfencing\b/i', 'Before a fight you can tell how many turns each of you would need', 'battletent.php'],
+    'quiet' => ['Going unseen', '/overlooked|quillon/i', 'In a house you know which stair will creak, without having to hear it', 'prowl.php'],
+    'letters' => ['Letters', '/shorthand|typing/i', 'You get half as much again on to a shirt cuff', 'con.php'],
+    'politics' => ['Politics', '/politics|statecraft/i', '', ''],
+    'wind' => ['Wind', '/lifting|altitude|ballroom/i', '', ''],
+];
+
+/**
+ * Does a player know something? $what is a key of MCC_KNOW. On a player's own page this costs no query: it reads the list of perks,
+ * which the page has loaded already (engine/mods/Perks.php). For somebody else it costs one, and none after perks_of(0, $ids).
+ */
+function school_knows(int $userid, string $what): bool
+{
+    return isset(perks_of($userid)["know:{$what}"]);
+}
+
+/** The degree somebody holds ('law', 'medicine', 'works', 'arms'), or ''. Costs what school_knows() costs. */
+function school_degree(int $userid): string
+{
+    return (string)(perks_of($userid)['school:degree'] ?? '');
+}
+
+/** What a course of this name teaches: keys of MCC_KNOW. */
+function school_teaches(string $name): array
+{
+    return array_keys(array_filter(MCC_KNOW, fn (array $k): bool => preg_match($k[1], $name) === 1));
+}
+
+/** The end of the letter somebody gets on finishing a course. HTML. */
+function school_leaves(string $name): string
+{
+    $does = array_filter(array_map(fn (string $k): string => MCC_KNOW[$k][2], school_teaches($name)));
+    return ($does ? ' From now on: ' . implode('. ', $does) . '.' : '') . " The examination can be sat on any day you like. <a href='education.php?v=exam'>The school</a>";
+}
+
+/** Write down what a player has learned from courses with these names. It is theirs for good. */
+function school_learn(int $userid, array $names): void
+{
+    global $db;
+    foreach (array_unique(array_merge([], ...array_map('school_teaches', array_values($names)))) as $k) {
+        if (!isset(perks_of($userid)["know:{$k}"]) && $db->exec('INSERT IGNORE INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, ?, ?, ?)', [$userid, "know:{$k}", '1', time()]) === 1) {
+            $GLOBALS['mcc_perks_stale'][$userid] = true;
+        }
+    }
+}
+
+/** Blackjack as the book has it, for this house: many packs, the dealer draws to a soft 17, no splitting. */
+function school_card_book(int $total, bool $soft, int $dealer, bool $can_double): string
+{
+    $d = $dealer;                                      // 2 to 11, an ace being 11
+    if ($soft) {
+        $double = match ($total) { 13, 14 => $d === 5 || $d === 6, 15, 16 => $d >= 4 && $d <= 6, 17 => $d >= 3 && $d <= 6, 18 => $d >= 2 && $d <= 6, 19 => $d === 6, default => false };
+        return $double && $can_double ? 'Double' : ($total >= 19 || ($total === 18 && $d <= 8) ? 'Stand' : 'Hit');
+    }
+    $double = match ($total) { 9 => $d >= 3 && $d <= 6, 10 => $d <= 9, 11 => true, default => false };
+    return $double && $can_double ? 'Double' : ($total >= 17 || ($total >= 13 && $d <= 6) || ($total === 12 && $d >= 4 && $d <= 6) ? 'Stand' : 'Hit');
+}
+
+/** Set yourself right in hospital. What it took off in minutes, or why not. $now is for the tests. */
+function school_mend(int $userid, ?int $now = null): int|string
+{
+    global $db;
+    $out = 'You would not know where to begin.';
+    if (school_mends($userid) < 1) {
+        return $out;
+    }
+    $db->attempt(function () use ($db, $userid, $now, &$out): bool {
+        $left = (int)$db->value('SELECT `hospital` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if ($left < 4) {
+            $out = $left === 0 ? 'There is nothing wrong with you.' : 'You will be out before you have found the scissors.';
+            return false;
+        }
+        if (!perk_use($userid, 'school_mend', school_mends($userid), date('Y-m-d', $now ?? time()))) {
+            $out = 'You have done what you can for today.';
+            return false;
+        }
+        $out = max(1, min(MCC_SCHOOL_MEND_MOST, intdiv($left, 4)));
+        $db->exec('UPDATE `users` SET `hospital` = `hospital` - ? WHERE `userid` = ?', [$out, $userid]);
+        return true;
+    });
+    return $out;
+}
+
+/** How often a day somebody may set themselves right: twice with the degree, once with the course, or never. */
+function school_mends(int $userid): int
+{
+    return school_degree($userid) === 'medicine' ? 2 : (school_knows($userid, 'anatomy') ? 1 : 0);
+}
+
+/** How often a day somebody may listen in the tunnels and burn no oil. */
+function school_listens(int $userid): int
+{
+    return school_degree($userid) === 'works' ? 3 : (school_knows($userid, 'tunnels') ? 1 : 0);
+}
+
+/** Check the shark's sums: a day's interest off a loan that is three days old, once a loan. What came off, or why not. */
+function school_sums(int $userid, ?int $now = null): int|string
+{
+    global $db;
+    $out = 'You would not know where to look.';
+    if (!school_knows($userid, 'figures')) {
+        return $out;
+    }
+    $db->attempt(function () use ($db, $userid, $now, &$out): bool {
+        $now ??= time();
+        $db->value('SELECT `userid` FROM `v3_loans` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $l = loan_of($userid, $now);
+        $off = $l === null ? 0 : min(intdiv($l['principal'] * loan_rate_permille($userid), 1000), $l['owed'] - 1);
+        if ($off < 1 || $l['taken'] > $now - MCC_SCHOOL_SUMS_DAYS * 86400) {
+            $out = $l === null ? 'You owe him nothing.' : 'He has hardly begun. Give him time to make a mistake.';
+            return false;
+        }
+        if ($db->value("SELECT `value` FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'school:sums' FOR UPDATE", [$userid], '') === (string)$l['taken']) {
+            $out = 'You have been through this one with him already.';
+            return false;
+        }
+        perk_set($userid, 'school:sums', (string)$l['taken']);
+        $db->exec('UPDATE `v3_loans` SET `repaid` = `repaid` + ? WHERE `userid` = ?', [$off, $userid]);
+        $out = $off;
+        return true;
+    });
+    return $out;
+}
+/** Before a fight, for somebody who knows the ring: how many turns each would need, on the health they have. HTML, or nothing. */
+function school_turns(int $userid, array $me, array $them, array $kit): string
+{
+    if (!school_knows($userid, 'ring')) {
+        return '';
+    }
+    $n = fn (int $hp, array $a, array $d): string => number_format(max(1, (int)ceil($hp / max(0.0001, fight_worth($a, $d)))));
+    return '<p>You have been taught to look. You would need about <b>' . $n((int)$them['hp'], $kit['a'], $kit['d']) . '</b> turns, and they would need about <b>' . $n((int)$me['hp'], $kit['d'], $kit['a']) . '</b>.</p>';
+}
+
+const MCC_SCHOOL_MEND_MOST = 20;          // minutes
+const MCC_SCHOOL_SUMS_DAYS = 3;           // a loan has to be this old, so that borrowing and paying back at once is never free
+const MCC_SCHOOL_SEA = 4;                 // points on a run or a dive
+const MCC_SCHOOL_LAW = 10;                // percent off the fine of a bargain, and a day of probation
 
 /** The subject a course belongs to: the stat it gives the most of. One that teaches nothing goes with the books. */
 function course_subject(array $course): string
@@ -41,8 +194,10 @@ function school_subjects(array $courses): array
 function school_mark(int $userid, ?array $subjects = null): void
 {
     global $db;
+    $subjects ??= school_subjects(course_list($userid));
+    school_learn($userid, array_column(array_filter(array_merge([], ...array_values($subjects)), fn (array $c): bool => (int)$c['done'] === 1), 'crNAME'));
     $own = perks_of($userid);
-    foreach ($subjects ?? school_subjects(course_list($userid)) as $key => $courses) {
+    foreach ($subjects as $key => $courses) {
         if (isset($own["school:{$key}"]) || array_filter($courses, fn (array $c): bool => (int)$c['done'] !== 1)) {
             continue;
         }

@@ -265,6 +265,7 @@ function crew_seat(array $g, int $who): void
         gang_refuse('They are in a gang already.');
     }
     crew_settled($who);
+    house_joined((int)$g['gangID'], $who);
 }
 
 /** Somebody has a gang now: their applications, invitations and their name on the list go. */

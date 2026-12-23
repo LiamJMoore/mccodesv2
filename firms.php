@@ -26,6 +26,7 @@ if ($do !== '') {
     }
 }
 firm_sweep();
+tenders_sweep();
 $see = in_int('f', 0, $_GET) ?: in_int('f', 0, $_POST);
 $tab = in_choice('t', ['hiring', 'all', 'trades', 'sale', 'post'], 'hiring', $_GET);
 $token = request_csrf_code('firms');
@@ -50,6 +51,7 @@ if ($see > 0) {
     if ($f['hiring'] !== '') {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
+    echo line_front($f) . tender_front($f['id']);
     $places = firm_places($f['kind'], $f['size']);
     echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ". <a href='firms.php?t=trades&amp;k={$f['kind']}'>All about the trade</a></p><ul class='posts'>";
     $opts = [];
@@ -121,7 +123,7 @@ if ($tab === 'post') {
         echo "<div class='co-scene'>" . firm_scene($f, firm_world()[firm_today()]['sky'], art_phase()) . "</div><div class='co-title'><h4>{$k['posts'][$p['post']][0]} at <a href='firms.php?f={$p['firm']}'>" . e($p['name']) . '</a></h4><p>' . ($p['state'] === 'open' ? 'Paid at midnight, with nothing for you to do. The longer you serve, the better you are at it.' : 'The shutters are down. Nobody is paid until they open; you may prefer to leave.') . "</p></div>
 <dl class='facts'><div><dt>a day</dt><dd>" . money_formatter((int)$p['wage']) . '</dd></div><div><dt>earned here</dt><dd>' . money_formatter((int)$p['earned']) . "</dd></div><div><dt>of the trade</dt><dd>{$skill}<small>%</small></dd></div><div><dt>your perk</dt><dd class='word'>" . firm_perk($p['kind'], $skill) . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . '</dd></div></dl>'
             . '<p>What you learn stays with you: go to another ' . strtolower($k['name']) . ' and you start as good as you left. The perk starts after your first day and grows to ' . $k['perk'][1] . '%.</p>'
-            . firm_lesson_html($p, $ir) . ((int)$p['manager'] === $userid ? "<p><a class='btn' href='business.php?f={$p['firm']}'>You are the manager: to the floor</a></p>" : '') . $form("<button class='ghost'>Walk out</button><small class='quiet'>Paid to the hour. They cannot stop you.</small>", ['do' => 'leave'], 'inline');
+            . firm_lesson_html($p, $ir) . ((int)$p['manager'] === $userid ? "<p><a class='btn' href='business.php?f={$p['firm']}'>You are the manager: to the floor</a></p>" : "<p><a class='btn' href='business.php?f={$p['firm']}&amp;t=crew'>" . ui_icon('users') . ' The others</a></p>') . $form("<button class='ghost'>Walk out</button><small class='quiet'>Paid to the hour. They cannot stop you.</small>", ['do' => 'leave'], 'inline');
     }
     $owed = $db->all('SELECT `o`.`amount`, `f`.`name` FROM `v4_firm_owed` AS `o` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `o`.`firm` WHERE `o`.`userid` = ?', [$userid]);
     foreach ($owed as $o) {

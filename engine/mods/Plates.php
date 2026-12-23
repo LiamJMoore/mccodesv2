@@ -60,8 +60,10 @@ function plate_name(int $userid, ?string $username): string
     if ($key === '') {
         return $plain;
     }
+    $mark = founder_mark($userid);                       // a founder's stone stands beside the plate, not on it
+    $plain = $mark !== '' && str_ends_with($plain, $mark) ? substr($plain, 0, -strlen($mark)) : $plain;
     $name = staff_name($userid, e($username), false) ?? $plain;
-    return plate_wrap($key, str_starts_with($plain, $name) ? $name : $plain) . (str_starts_with($plain, $name) ? substr($plain, strlen($name)) : '');
+    return plate_wrap($key, str_starts_with($plain, $name) ? $name : $plain) . (str_starts_with($plain, $name) ? substr($plain, strlen($name)) : '') . $mark;
 }
 
 /** The same for a name already dressed (perk_name(), with its pin and marks): it all goes on the plate. */

@@ -12,7 +12,8 @@ page_needs_freedom();
 $said = '';
 $last = 0;
 $did = '';                  // what the scene shows: see crime_scene()
-$do = in_choice('do', ['press', 'plan', 'choose', 'kit'], 'press', $_POST);
+$do = in_choice('do', ['press', 'plan', 'choose', 'kit', 'elder', 'after'], 'press', $_POST);
+$see = in_choice('see', [...array_keys(MCC_ELDERS), 'name', 'after'], '', $_GET);       // a room of an old hand, your name, or what has turned up: Elders.php, Wake.php
 if (isset($_POST['c']) || isset($_POST['do'])) {
     $last = in_int('c', 0, $_POST);
     if (!verify_csrf_code('crime', in_str('verf', 64, '', $_POST))) {
@@ -25,9 +26,13 @@ if (isset($_POST['c']) || isset($_POST['do'])) {
         $why = caper_buy((int)$userid, $trade);
         player_refresh();
         $said = $why === null ? play_outcome('win', 'In your pocket', e(MCC_CAPER_TRADES[$trade]['kit'][0] . '. ' . MCC_CAPER_TRADES[$trade]['kit'][1])) : play_outcome('info', 'Not now', e($why));
+    } elseif ($do === 'elder' || $do === 'after') {
+        $r = $do === 'elder' ? elder_act((int)$userid, $see, in_str('act', 8, '', $_POST), in_int('way', 0, $_POST)) : wake_answer((int)$userid, in_int('id', 0, $_POST), in_int('way', -1, $_POST));
+        player_refresh();
+        $said = isset($r['why']) ? play_outcome('info', 'Not now', e($r['why'])) : play_outcome($r['tone'] ?? ($r['ok'] ? 'win' : 'lose'), $do === 'elder' ? e($r['title']) : $r['title'], ($do === 'elder' ? e($r['text']) : $r['text']) . ($r['said'] ?? ''), $r['gains']);
     } elseif ($do === 'choose') {
         $level = (int)$ir['level'];
-        $r = caper_choose((int)$userid, in_int('seq', 0, $_POST), in_str('way', 5, '', $_POST));
+        $r = caper_choose((int)$userid, in_int('seq', 0, $_POST), in_str('way', 12, '', $_POST));
         $last = (int)($r['crime']['crimeID'] ?? 0);
         $did = crime_did($r);
         player_refresh();
@@ -41,6 +46,15 @@ if (isset($_POST['c']) || isset($_POST['do'])) {
     }
 }
 $row = caper_row((int)$userid);
+if (wake_settle((int)$userid, $row) > 0) {
+    $row = caper_row((int)$userid);
+}
+if ($see !== '') {
+    $token = request_csrf_code('crime');
+    echo $see === 'name' ? wake_card($row) : ($see === 'after' ? wake_page($ir, $row, $said, $token) : elder_page((int)$userid, $ir, $row, $see, $said, $token));
+    $h->endpage();
+    exit;
+}
 if ($row['job'] !== null && (int)$ir['jail'] === 0) {
     echo '<h3>Crimes</h3>' . caper_stage((int)$userid, $ir, $row, $said, request_csrf_code('crime'));
     $h->endpage();
@@ -78,7 +92,9 @@ foreach ($board as $i => $g) {
         $shut = weather_crime_shut($c, (int)$ir['location']);
         $r['short'] = $jail > 0 ? 'In jail' : ($shut !== '' ? $shut : ($brave < $cost ? 'Need ' . ($cost - $brave) . ' more' : ''));
         try {
-            $r['why'] = crime_why($c, $ir, $g['trade'], $parts['chance'], $board[$i]['points'], $done);
+            $mark = wake_mark($row, $id);
+            $r['why'] = crime_why($c, $ir, $g['trade'], $parts['chance'], $board[$i]['points'] + ($mark !== null ? ['mark' => $mark[0]] : []), $done);
+            $r['mark'] = $mark !== null ? ucfirst($mark[1]) . ', ' . caper_signed($mark[0]) . ' until ' . date('l', $mark[2]) . '. ' : '';
             $r['chance'] = $r['why']['chance'];
         } catch (FormulaError $x) {
             $r['bad'] = $x->getMessage();
@@ -88,6 +104,7 @@ foreach ($board as $i => $g) {
     }
 }
 $best = crime_best($rows);
+$follows = elder_mine($row);
 $known = $rows[$row['last']] ?? null;
 
 // which place is open: the one asked for, the one just worked in, the one last looked at, the one last worked in, or where the best of it is
@@ -108,7 +125,7 @@ echo "<div class='crimes-page' style='{$light['style']}'><header class='nerve'><
 for ($i = 1; $i <= MCC_STREAK_MAX; $i++) {
     echo $i <= $counted ? "<i class='on'></i>" : '<i></i>';
 }
-echo '</span></p></header>' . pace_line($ir) . "<nav class='places' aria-label='Kinds of crime'>";
+echo '</span></p>' . (($is = wake_called($row)) !== null ? "<p class='known'><a href='criminal.php?see=name'>" . e(ucfirst($is['name'])) . '</a></p>' : '') . '</header>' . pace_line($ir) . wake_banner($row) . "<nav class='places' aria-label='Kinds of crime'>";
 foreach ($board as $i => $g) {
     $costs = array_map('intval', array_column($g['crimes'], 'crimeBRAVE'));
     $new = count(array_filter($rows, fn (array $r): bool => $r['group'] === $i && $r['new']));
@@ -157,11 +174,11 @@ foreach ($board as $i => $g) {
             $exp > 0 ? number_format((int)pace_apply((int)round($exp * (100 + $bonus['exp']) / 100), $me)) . ' EXP' : '']);
         echo "<div class='dial' style='--v:{$chance}'><span>{$chance}<i>%</i></span>{$pic}</div>
 <div class='crime-what'><b id='n{$id}'>{$name}</b>" . ($best !== null && $best['id'] === $id ? "<em class='tag'>Best now</em>" : ($r['new'] ? "<em class='tag new'>New</em>" : '')) . "<p class='pays'>" . ($pays ? implode(', ', $pays) : 'Pays nothing') . "</p>
-<p class='quiet'>" . ($cost > $max ? 'Wants more brave than you have in you. About level ' . $level_for($cost) . '. ' : '') . ($risk <= 0 ? 'No risk of jail' : ($minutes > 0 ? "{$about}{$risk}% risk of {$minutes} min in jail" : "{$about}{$risk}% risk of getting caught")) . ($when !== '' ? '. ' . ($when === 'dark' ? 'Only after dark' : 'Only by daylight') : '') . "</p>"
+<p class='quiet'>" . ($r['mark'] ?? '') . ($cost > $max ? 'Wants more brave than you have in you. About level ' . $level_for($cost) . '. ' : '') . ($risk <= 0 ? 'No risk of jail' : ($minutes > 0 ? "{$about}{$risk}% risk of {$minutes} min in jail" : "{$about}{$risk}% risk of getting caught")) . ($when !== '' ? '. ' . ($when === 'dark' ? 'Only after dark' : 'Only by daylight') : '') . "</p>"
             . ($cost > $max ? '' : "<p class='rank' title='" . ($m['next'] === null ? "{$done} done" : "{$done} of {$m['next']} done for the next rank") . "'><span class='pips r{$m['rank']}' aria-hidden='true'><i></i><i></i><i></i><i></i><i></i></span><span>{$m['name']}</span>"
             . "<span class='bar' style='--v:{$m['percent']}%'><i></i></span><span class='tally'>" . number_format($done) . ($m['next'] === null ? '' : '/' . number_format($m['next'])) . '</span></p>') . '</div>'
             . "<div class='does'>" . play_form('criminal.php', 'crime', "<button id='do-{$id}'" . ($short !== '' ? ' disabled' : '') . " aria-describedby='n{$id}'><span>" . ($short !== '' ? $short : 'Do it') . "</span><small>{$cost} brave</small></button>", ['c' => $id], '', $token)
-            . (caper_steps($cost) > 0 && $chance >= MCC_SCENE_CHANCE && $short === '' ? play_form('criminal.php', 'crime', "<button class='ghost' aria-describedby='n{$id}'>Take your time</button>", ['do' => 'plan', 'c' => $id], '', $token) : '') . '</div>';
+            . (caper_steps($cost, isset($follows[$g['trade']])) > 0 && $chance >= MCC_SCENE_CHANCE && $short === '' ? play_form('criminal.php', 'crime', "<button class='ghost' aria-describedby='n{$id}'>Take your time</button>", ['do' => 'plan', 'c' => $id], '', $token) : '') . '</div>';
         if ($cost <= $max) {
             echo "<details class='why' id='why-{$id}'><summary>Why {$chance}%</summary>" . crime_why_html($r['why'], $about !== '' ? [] : crime_lifts($c, $ir, $g['trade'], $row, $r['extra']['chance'], $g['points'], $done, $chance),
                 crime_pay_says($c, $parts['pay'], $done, $streak, $when !== '' ? MCC_WEATHER_HOURS_PAY : 0, $r['extra']['pay'])

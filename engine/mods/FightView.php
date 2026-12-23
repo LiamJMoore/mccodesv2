@@ -232,7 +232,7 @@ function fight_controls(array $f, string $name): string
     $tell = MCC_FIGHT_TELLS[$f['tell']];
     return "<p class='tell' id='tell'><b>" . sprintf($tell[0], e($name)) . "</b> {$tell[1]}</p>"
         . play_form("attack.php?ID={$f['defender']}", 'fight', $weapons . "<div class='moves'>{$moves}</div>", ['do' => 'turn', 'fight' => $f['id'], 'turn' => $f['turn']], 'corner-form', fight_token())
-        . play_form("attack.php?ID={$f['defender']}", 'fight', "<button type='submit' class='ghost'>Walk away</button> <small>It costs " . number_format(fight_walk_cost($a['level'])) . ' EXP. Or leave the page: the fight waits ten minutes.</small>', ['do' => 'walk', 'fight' => $f['id']], 'walk', fight_token());
+        . play_form("attack.php?ID={$f['defender']}", 'fight', "<button type='submit' class='ghost'>Walk away</button> <small>" . (school_degree((int)$f['attacker']) === 'arms' ? 'Your first today costs nothing. After that it is ' : 'It costs ') . number_format(fight_walk_cost($a['level'])) . ' EXP. Or leave the page: the fight waits ten minutes.</small>', ['do' => 'walk', 'fight' => $f['id']], 'walk', fight_token());
 }
 
 /** What to do with somebody who is down. */

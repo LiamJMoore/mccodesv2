@@ -32,7 +32,7 @@ function yg_home(array $y): void
     $works = $g['room'] !== null ? $g : null;
     $here = array_map(fn (array $m): int => (int)$m['userid'], array_values(array_filter($members, 'yg_is_here')));
     $built = count(array_filter($rooms));
-    echo "<div class='yg-front'><figure class='yg-house'>" . hq_building($g, $rooms, $works, $here, 'yourgang.php?action=building&amp;room=') . '</figure><div>';
+    echo yh_strip($y) . "<div class='yg-front'><figure class='yg-house'>" . hq_building($g, $rooms, $works, $here, 'yourgang.php?action=building&amp;room=') . '</figure><div>';
     $roll = gang_roll($gid);
     if ($roll !== null && $roll['count'] > 0) {
         echo yg_roll($roll);

@@ -23,3 +23,6 @@
 .plan :checked+span,.builder :checked+span{border-color:var(--acc);background:var(--acc-dim)}.plan :focus-visible+span,.builder :focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
 .start{display:grid;gap:16px;margin:6px 0 0}.start .line{display:grid;gap:4px;max-width:420px;color:var(--mute)}.start select{min-height:44px;margin:0}.start fieldset{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border:0;margin:0;padding:0}.start legend{padding:0 0 8px;color:var(--mute)}.start .big{justify-self:start}
 @media (max-width:900px){.stage{margin:0 -14px 18px}.body{grid-template-columns:1fr;gap:18px}.plans,.start fieldset{grid-template-columns:1fr}.start .big,.keep form,.keep button,.trouble button{width:100%}.trouble button{white-space:normal}.give{flex-wrap:wrap}.give input{flex:1 1 60%}}
+/* put up by tender (FirmTenderView.php) */
+.by-tender{margin:34px 0 10px}.by-tender ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px}.by-tender .tender-art{display:block;width:100%;height:auto}.by-tender li b{display:block;margin:7px 0 2px;font:900 19px/1.15 var(--disp);color:var(--ink)}
+@media (max-width:700px){.by-tender ul{grid-template-columns:repeat(2,minmax(0,1fr))}}

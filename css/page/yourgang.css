@@ -1,5 +1,6 @@
 @charset "ISO-8859-1";
 @import url("parts-banner.css?1");
+@import url("parts-table.css?1");
 /* the gang's own rooms: a crest and the vault over the door, then a room for each thing the gang does */
 .yg{text-align:left}
 .yg h4:first-child{margin-top:0}

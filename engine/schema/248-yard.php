@@ -1,0 +1,37 @@
+<?php
+// Blackmoor as a place: how a player stands with the people in it, and what is in their cell (engine/mods/Yard.php). Nobody has a row until they are put away
+return [
+"CREATE TABLE IF NOT EXISTS `v4_yard` (
+    `userid` INT NOT NULL PRIMARY KEY,
+    `sentence` INT UNSIGNED NOT NULL DEFAULT 0,
+    `bell` INT UNSIGNED NOT NULL DEFAULT 0,
+    `at_bell` INT UNSIGNED NOT NULL DEFAULT 0,
+    `scene` VARCHAR(20) NOT NULL DEFAULT '',
+    `seen` VARCHAR(700) NOT NULL DEFAULT '',
+    `folk` TEXT NULL,
+    `cell` TEXT NULL,
+    `goods` VARCHAR(255) NOT NULL DEFAULT '',
+    `week` INT UNSIGNED NOT NULL DEFAULT 0,
+    `known` INT UNSIGNED NOT NULL DEFAULT 0,
+    `c_window` SMALLINT NOT NULL DEFAULT 0,
+    `c_steam` SMALLINT NOT NULL DEFAULT 0,
+    `c_choir` SMALLINT NOT NULL DEFAULT 0,
+    `sat` VARCHAR(8) NOT NULL DEFAULT '',
+    `dined` INT UNSIGNED NOT NULL DEFAULT 0,
+    `dined_in` INT UNSIGNED NOT NULL DEFAULT 0,
+    `talks` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `trouble` VARCHAR(8) NOT NULL DEFAULT '',
+    `minder` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `crumbs` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `mouse` VARCHAR(16) NOT NULL DEFAULT '',
+    `bought_bell` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sold_bell` INT UNSIGNED NOT NULL DEFAULT 0,
+    `scenes` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sold` INT UNSIGNED NOT NULL DEFAULT 0,
+    `stood` INT UNSIGNED NOT NULL DEFAULT 0,
+    `springing` INT UNSIGNED NOT NULL DEFAULT 0,
+    `rest_until` INT UNSIGNED NOT NULL DEFAULT 0,
+    `sprung` INT UNSIGNED NOT NULL DEFAULT 0,
+    `note` TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+];

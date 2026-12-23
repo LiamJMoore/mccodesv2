@@ -61,5 +61,5 @@ foreach (city_offices($ir) as $group => $links) {
     echo '</ul></section>';
 }
 echo '</div>' . ($new ? '</details>' : '</div>') . "
-<section class='invite'><h4>Bring a friend</h4><p>Every signup from your link earns you two gold.</p><code>" . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http') . "://{$domain}/register.php?REF={$userid}</code></section>";
+<section class='invite'><h4>Bring a friend</h4><p>There is something in it for both of you, once they have played a while. <a href='invite.php'>Your card, and how your friends are doing</a>.</p><code>" . ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http') . "://{$domain}/register.php?REF={$userid}</code></section>";
 $h->endpage();

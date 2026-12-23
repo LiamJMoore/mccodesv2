@@ -196,8 +196,9 @@ if ($r !== null && $r['live'] === 1) {
                 ['do' => 'go', 'way' => $i, 'step' => $r['step']], '', $token);
         }
         echo '</div>';
-        if ($r['heard'] === 0 && $r['oil'] > 0) {
-            echo play_form('under.php', 'under', "<button class='ghost' id='listen'>" . ui_icon('sound', 18) . 'Hold still and listen: 1 oil</button><small>Tells you the missing sign for every way here.</small>', ['do' => 'listen', 'step' => $r['step']], 'listen', $token);
+        $free = $r['heard'] === 0 && school_listens((int)$userid) > 0 && perk_used_today((int)$userid, 'school_listen') < school_listens((int)$userid);
+        if ($r['heard'] === 0 && ($r['oil'] > 0 || $free)) {
+            echo play_form('under.php', 'under', "<button class='ghost' id='listen'>" . ui_icon('sound', 18) . 'Hold still and listen: ' . ($free ? 'no oil, you know these walls' : '1 oil') . '</button><small>Tells you the missing sign for every way here.</small>', ['do' => 'listen', 'step' => $r['step']], 'listen', $token);
         }
         if ($energy < under_energy($next)) {
             echo "<p class='warn'>" . ui_icon('alert', 18) . " You have {$energy} energy and the next step takes " . under_energy($next) . '. The tunnels will wait. The lamp only burns when you move.</p>';

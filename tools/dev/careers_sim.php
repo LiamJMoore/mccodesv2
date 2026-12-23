@@ -6,7 +6,7 @@
  * shift a day and asks for a promotion whenever it is not hopeless. Prints the stats that the work alone gave after a day, a
  * week, a month and three months, beside what the gym gives a
  * keen player, and the rung and the wage. They do train: half their gym goes evenly into strength and labour. They never go to school, which
- * is the quick way to IQ. --all prints every rung and the day it came. The sums are the game's own (engine/mods/Careers.php). Needs no
+ * is the quick way to IQ. They are always at work on a piece to show, and what they do moves what the five people there make of them. --all prints every rung and the day it came. The sums are the game's own (engine/mods/Careers.php). Needs no
  * database, and takes a few seconds.
  */
 declare(strict_types=1);
@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $engine = dirname(__DIR__, 2) . '/engine';
-foreach (['helpers', 'Bonus', 'world/World', 'mods/Work', 'mods/Careers'] as $f) {
+foreach (['helpers', 'Bonus', 'world/World', 'mods/Work', 'mods/CareerFolk', 'mods/Careers'] as $f) {
     require_once "{$engine}/{$f}.php";
 }
 $o = getopt('', ['n::', 'all']);
@@ -39,10 +39,14 @@ $gym = function (int $day): float {
 /** One bar of energy at level 1, with the will at a hundred. */
 $bar = array_sum(array_map(fn (int $i): float => 2.0 * (120 - 2 * $i) / 150, range(0, 11)));
 $pct = fn (): int => mt_rand(1, 100);
-$book = career_book();
 /** One life: [day => [stats from work by stat, rung, money from work that day]], and [rung => day]. $train false: never sees the gym. */
-$life = function (string $name, array $rungs, bool $train) use ($book, $gym, $pct): array {
+$life = function (string $name, array $rungs, bool $train) use ($gym, $pct): array {
     [$trade, $temper] = MCC_CAREER_FIRMS[$name];
+    $book = career_trade_book($trade);
+    $folk = MCC_CAREER_FOLK_START;
+    $quality = $part = 0;
+    $memory = ['good' => 0, 'bad' => 0];
+    $covered = -7;
     $me = array_fill_keys(['strength', 'agility', 'guard', 'labour', 'IQ'], 10.0);
     $work = array_fill_keys(array_keys($me), 0.0);
     $at = -1;
@@ -57,20 +61,42 @@ $life = function (string $name, array $rungs, bool $train) use ($book, $gym, $pc
         }
         for ($s = 0; $at >= 0 && $s < ($total < MCC_CAREER_FREE ? MCC_CAREER_FREE : 1); $s++) {
             $sum = 0;
-            foreach ((array)array_rand($book[$trade]['happens'], 2) as $h) {
+            $any = fn (array $of): array => $of[mt_rand(0, count($of) - 1)];
+            // the first three are the welcome; after that one from the trade and one about somebody, or every third time the story
+            $two = $total < MCC_CAREER_FREE ? [$total === 0 ? $book['first'] : career_shared()['first'][$total - 1], $any(array_slice($book['happens'], 0, 5))]
+                : [$any($book['happens']), $total % MCC_CAREER_TALE[1] === 0 && $part < MCC_CAREER_TALE[2] ? $book['story']['parts'][$part++] : $any(career_shared()['folk'])];
+            foreach ($two as $h) {
                 // whichever way is worth most to the shift on average
                 $best = [-9, 0];
-                foreach ($book[$trade]['happens'][$h][1] as $i => $w) {
+                $want = '';
+                $far = 1.0;                                // of the ways that are nearly as good, the one that builds what the next rung is furthest from
+                foreach (['strength' => 'jrSTRN', 'labour' => 'jrLABOURN', 'IQ' => 'jrIQN'] as $has => $col) {
+                    $need = $rungs[$at + 1][$col] ?? 0;
+                    if ($need > 0 && $me[$has] / $need < $far) {
+                        [$far, $want] = [$me[$has] / $need, $has];
+                    }
+                }
+                foreach ($h[1] as $i => $w) {
                     $c = career_chance($me, $rungs[$at], $w[1], $i);
-                    $best = max($best, [($c * MCC_CAREER_LEVELS[$i][2] + (100 - $c) * MCC_CAREER_LEVELS[$i][3]) / 100, $i]);
+                    $best = max($best, [($c * MCC_CAREER_LEVELS[$i][2] + (100 - $c) * MCC_CAREER_LEVELS[$i][3]) / 100 + ($w[1] === $want ? .7 : 0), $i]);
                 }
                 $i = $best[1];
-                $stat = $book[$trade]['happens'][$h][1][$i][1];
+                $stat = $h[1][$i][1];
                 $won = $pct() <= career_chance($me, $rungs[$at], $stat, $i);
                 $sum += MCC_CAREER_LEVELS[$i][$won ? 2 : 3];
                 $gain = career_learn($me[$stat], $stat, $i, $won, $at);
                 $me[$stat] += $gain;
                 $work[$stat] += $gain;
+                foreach (career_effects($h[1][$i][4] ?? '')[0] as $who => $by) {
+                    $folk[$who] = max(0, min(100, $folk[$who] + ($won || $by < 0 ? $by : intdiv($by + 1, 2))));
+                }
+                if ($i === 2) {
+                    $memory[$won ? 'good' : 'bad'] = 1;
+                }
+            }
+            if ($sum < 1 && $folk['pal'] >= MCC_CAREER_FOLK['pal'][0] && $covered <= $day - 7) {
+                $sum = 1;
+                $covered = $day;
             }
             foreach (MCC_CAREER_MARKS as $from => [, $percent, $up]) {
                 if ($sum >= $from) {
@@ -78,6 +104,7 @@ $life = function (string $name, array $rungs, bool $train) use ($book, $gym, $pc
                 }
             }
             $standing = max(0, min(100, $standing + $up));
+            $quality = min(100, $quality + MCC_CAREER_PIECE[$from] + ($folk['kid'] >= MCC_CAREER_FOLK['kid'][0] ? 5 : 0));
             $cash += $rungs[$at]['jrPAY'] * $percent / 100;
             $here++;
             $total++;
@@ -85,14 +112,18 @@ $life = function (string $name, array $rungs, bool $train) use ($book, $gym, $pc
         if (isset($rungs[$at + 1]) && $at >= 0 && job_qualified($rungs[$at + 1], $me) && $here >= MCC_CAREER_SHIFTS[min($at, 5)] && $standing >= MCC_CAREER_ASK_FROM) {
             $like = MCC_CAREER_TEMPERS[$temper][2];
             $need = MCC_CAREER_SHIFTS[min($at, 5)];
-            $c = max(10, min(95, 40 + ($at === 0 ? 25 : 0) + ($standing - 50) * .8 + min(20, ($here - $need) * 4) + MCC_CAREER_ASKS[$like][2] + 12));
+            $rival = career_rival(['life' => ['folk' => $folk], 'c' => ['here' => $here, 'post' => mt_rand(0, 10)]]);
+            $more = max(MCC_CAREER_SHOWN[0], min(MCC_CAREER_SHOWN[1], round(($quality - $rival) / 5))) + 3 * $memory['good'] - 3 * $memory['bad'] + ($folk['old'] >= MCC_CAREER_FOLK['old'][0] ? 4 : 0);
+            $c = max(10, min(95, MCC_CAREER_ASK_BASE + $more + ($at === 0 ? 25 : 0) + ($standing - 50) * .8 + min(20, ($here - $need) * 4) + MCC_CAREER_ASKS[$like][2] + 12));
             if ($c >= 50) {
                 if ($pct() <= $c) {
                     $at++;
-                    $here = 0;
+                    $here = $quality = 0;
+                    $memory = ['good' => 0, 'bad' => 0];
                     $when[$at] = $day;
                 } else {
                     $standing -= min($standing, MCC_CAREER_ASKS[$like][3]);
+                    $memory['bad'] = 0;
                 }
             }
         }

@@ -204,6 +204,22 @@ function firm_seen(array $f): int
     return $f['cond'] * 100 + min(99, count(array_filter($f['st']['units'], fn (array $u): bool => !in_array($u['s'] ?? '', ['empty', 'dry', 'blown'], true))));
 }
 
+/** Whom it comes with, at what wage, and what it has on sale. Kept with an offer. */
+function firm_seen_crew(array $f): array
+{
+    $l = $f['st']['line'] ?? null;
+    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null];
+}
+
+/** Whether that is not so any more: somebody has gone, they cost a tenth more, or what was on sale is off it or thought much less of. */
+function firm_stripped(array $f, array $seen): bool
+{
+    $now = firm_seen_crew($f);
+    $stay = array_intersect_key($now['hands'], $seen['hands']);
+    return count($stay) < count($seen['hands']) || array_sum($stay) > array_sum($seen['hands']) * 1.1
+        || ($seen['line'] !== null && ($now['line'] === null || $now['line'][0] !== $seen['line'][0] || $now['line'][1] < $seen['line'][1] - MCC_OFFER_SLACK));
+}
+
 /** Offer money for a company. It leaves your pocket now and is held until the owner answers or the offer runs out. */
 function firm_offer(int $userid, int $firm, int $amount): array|string
 {
@@ -238,7 +254,7 @@ function firm_offer(int $userid, int $firm, int $amount): array|string
             $out = 'You are not carrying that much.';
             return false;
         }
-        $db->insert('v4_firm_offers', ['firm' => $firm, 'buyer' => $userid, 'amount' => $amount, 'seen' => firm_seen($f), 'at' => time(), 'until' => time() + MCC_OFFER_HOURS * 3600]);
+        $db->insert('v4_firm_offers', ['firm' => $firm, 'buyer' => $userid, 'amount' => $amount, 'seen' => firm_seen($f), 'crew' => json_encode(firm_seen_crew($f)), 'at' => time(), 'until' => time() + MCC_OFFER_HOURS * 3600]);
         event_add($f['owner'], 'Somebody has put ' . money_formatter($amount) . ' on the table for ' . e($f['name']) . ". <a href='business.php?f={$firm}&amp;t=office'>Look at it</a>");
         $out = ['money' => -$amount, 'name' => $f['name']];
         return true;
@@ -289,7 +305,7 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
         return 'That offer is gone.';
     }
     $seen = (int)$o['seen'];
-    if ($f['cond'] < intdiv($seen, 100) - MCC_OFFER_SLACK || firm_seen($f) % 100 < $seen % 100) {
+    if ($f['cond'] < intdiv($seen, 100) - MCC_OFFER_SLACK || firm_seen($f) % 100 < $seen % 100 || ($o['crew'] !== null && firm_stripped($f, json_decode($o['crew'], true)))) {
         return 'The place is not what it was when they offered. They would have to offer again.';
     }
     if ($f['ask'] < 1) {
@@ -308,6 +324,7 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
         return 'They have another company now and cannot take this one.';
     }
     $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ?', [$buyer, $f['id']]);          // you cannot work for yourself
+    tender_follow($f['id'], $buyer);
     firm_book($f['id'], ['drawn' => $till]);
     $f['owner'] = $buyer;
     $f['till'] = 0;
