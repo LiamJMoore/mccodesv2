@@ -21,7 +21,7 @@ declare(strict_types=1);
  * up. Against fifteen who prepared as well they do not, and should not.
  *
  * ORDERS FIGHT. Each person has a post, a way of fighting, what to do if it goes badly (stand, or fall back) and what to do if
- * nobody comes (stay, or go where it is loud). All of it works for somebody asleep in bed.
+ * nobody comes (stay, or go where they are wanted). All of it works for somebody asleep in bed.
  */
 const MCC_SIEGE_ROUNDS = 6;
 const MCC_SIEGE_NAMED = 3;                 // places each side names
@@ -283,6 +283,7 @@ function siege_round(array $s, array $ground, callable $rand): array
             continue;
         }
         $loud[$p] = true;
+        $place['room'] = max(2, $place['room'] - (isset($s['marks'][$p]['burned']) ? 1 : 0));      // half of it is not there any more
         $acts = [];
         foreach (['a', 'b'] as $side) {
             foreach ($men[$side] as $id => $m) {
@@ -372,18 +373,27 @@ function siege_round(array $s, array $ground, callable $rand): array
             }
         }
     }
-    // and whoever had nobody to fight, and was told to go where it is loud
+    // and whoever had nobody to fight, and was told to go where they are wanted: a fight next door, or on towards ground that counts and is not theirs. One always stays behind on ground that counts
     if ($r < MCC_SIEGE_ROUNDS) {
+        $on = array_count_values(array_map(fn (array $m): string => $m['side'] . $m['post'], array_filter($s['men'], fn (array $m): bool => $m['out'] === '')));
+        $open = fn (string $x): bool => isset($worth[$x]) && !($r + 1 >= MCC_SIEGE_LAW_FROM && (siege_has($s, 'a', 'law', $x) || siege_has($s, 'b', 'law', $x)));
         foreach ($s['men'] as $id => $m) {
-            if ($m['out'] !== '' || $m['quiet'] !== 'help' || isset($moved[$id]) || isset($loud[$m['post']]) || !isset($ground['places'][$m['post']])) {
+            [$p, $side] = [$m['post'], $m['side']];
+            if ($m['out'] !== '' || $m['quiet'] !== 'help' || isset($moved[$id]) || isset($loud[$p]) || !isset($ground['places'][$p]) || (isset($worth[$p]) && $s['hold'][$p] === $side && $on[$side . $p] < 2)) {
                 continue;
             }
-            $can = array_filter($m['post'] === 'garage' ? array_keys($ground['places']) : $ground['places'][$m['post']]['near'],
-                fn (string $x): bool => isset($loud[$x]) && isset($worth[$x]) && !($r + 1 >= MCC_SIEGE_LAW_FROM && (siege_has($s, 'a', 'law', $x) || siege_has($s, 'b', 'law', $x))));
+            $can = array_filter($p === 'garage' ? array_keys($ground['places']) : $ground['places'][$p]['near'], fn (string $x): bool => $open($x) && (isset($loud[$x]) || $s['hold'][$x] !== $side));
             if ($can) {
-                usort($can, fn (string $x, string $y): int => [$worth[$y], $s['hold'][$x] === $m['side']] <=> [$worth[$x], $s['hold'][$y] === $m['side']]);
-                $s['men'][$id]['post'] = $can[0];
-                $say($can[0], 'help', $m['side'], [$id]);
+                usort($can, fn (string $x, string $y): int => [isset($loud[$y]), $worth[$y], $y] <=> [isset($loud[$x]), $worth[$x], $x]);
+            } else {                                     // nothing next door: a street nearer to something
+                $can = array_filter($ground['places'][$p]['near'], fn (string $x): bool => array_filter($ground['places'][$x]['near'], fn (string $z): bool => $open($z) && $s['hold'][$z] !== $side) !== []);
+            }
+            if ($can) {
+                $to = array_values($can)[0];
+                $s['men'][$id]['post'] = $to;
+                $on[$side . $p]--;
+                $on[$side . $to] = ($on[$side . $to] ?? 0) + 1;
+                $say($to, 'help', $side, [$id]);
             }
         }
     }

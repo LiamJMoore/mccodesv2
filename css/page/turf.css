@@ -111,3 +111,6 @@ button.linkish{min-height:40px;padding:0;background:none;color:var(--acc3)!impor
   .choose li{grid-template-columns:26px minmax(0,1fr)}.choose li form{grid-column:2}
 }
 .whole summary{min-height:44px;padding:11px 0;cursor:pointer;color:var(--acc3);font-weight:600}
+
+/* the city's precincts and the nights over them (engine/mods/SiegeView.php) */
+.nights{list-style:none;margin:0;padding:0}.nights li{border-bottom:1px solid var(--line)}.nights a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:10px 0;color:var(--ink)}.nights b{font:900 21px/1.2 var(--disp)}.nights span{grid-row:2;color:var(--mute)}.nights a:hover b{color:var(--acc3)}.precincts{margin:0 0 26px}

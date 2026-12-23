@@ -9,7 +9,7 @@ declare(strict_types=1);
  * WHO CAN BE CALLED. A mob, whose precinct it is until a gang wins it, and which comes back for it a week later; a gang of
  * residents; another gang of players, within limits: it must have MCC_SIEGE_ABLE people who play, the caller no more than
  * MCC_SIEGE_TIMES as many as that nor far above them in level, there must be no treaty against it, one night at a time, and then
- * MCC_SIEGE_REST days in which nobody may call them again. People under MCC_SIEGE_LEVEL, or here less than MCC_SIEGE_DAYS days, are not
+ * MCC_SIEGE_REST days in which nobody may call them again. People under MCC_SIEGE_GROWN, or here less than MCC_SIEGE_DAYS days, are not
  * counted, so a gang of newcomers cannot be called at all.
  *
  * WHAT CAN BE LOST. The stake a side agreed to put up, and nobody has to meet one. MCC_SIEGE_RESPECT respect, if the two are at war.
@@ -24,7 +24,7 @@ declare(strict_types=1);
  * For other parts of the game: siege_scores($gang) and siege_marks($precinct) read; siege_fold($gang) is called when a gang closes.
  */
 const MCC_SIEGE_FIELD = 15;                // people on each side
-const MCC_SIEGE_LEVEL = 5;                 // from here a member counts towards the size of their gang, and can be hurt in full
+const MCC_SIEGE_GROWN = 5;                 // from here a member counts towards the size of their gang, and can be hurt in full
 const MCC_SIEGE_DAYS = 3;
 const MCC_SIEGE_ABLE = 2;
 const MCC_SIEGE_TIMES = 3;                 // a gang can call one a third its size, and no smaller
@@ -94,7 +94,7 @@ function siege_able(int $gang): array
 {
     global $db;
     $now = time();
-    $r = $db->row('SELECT COUNT(*) AS `n`, COALESCE(MAX(`level`), 0) AS `top` FROM `users` WHERE `gang` = ? AND (`user_level` = 0 OR (`level` >= ? AND `signedup` < ? AND `laston` > ?))', [$gang, MCC_SIEGE_LEVEL, $now - MCC_SIEGE_DAYS * 86400, $now - MCC_SIEGE_AWAY]);
+    $r = $db->row('SELECT COUNT(*) AS `n`, COALESCE(MAX(`level`), 0) AS `top` FROM `users` WHERE `gang` = ? AND (`user_level` = 0 OR (`level` >= ? AND `signedup` < ? AND `laston` > ?))', [$gang, MCC_SIEGE_GROWN, $now - MCC_SIEGE_DAYS * 86400, $now - MCC_SIEGE_AWAY]);
     return ['n' => (int)$r['n'], 'top' => (int)$r['top']];
 }
 
@@ -202,8 +202,8 @@ function siege_assemble(array $row, array $men, ?callable $rand = null): array
         $s['blocks'][$p] = $x['gang'] === (int)$row['a'] ? ($x['gang'] > 0 || $bot === 'a' ? 'a' : '') : ($x['gang'] === (int)$row['b'] ? 'b' : '');
     }
     foreach (siege_marks((int)$row['precinct'], 40) as $m) {
-        if ((int)$m['until'] > time() && $m['kind'] === 'plaque' && (int)$m['gang'] > 0) {
-            $s['marks'][$m['place']]['plaque'] ??= siege_side($row, (int)$m['gang']);
+        if ((int)$m['until'] > time()) {
+            $s['marks'][$m['place']][$m['kind']] ??= $m['kind'] === 'plaque' ? siege_side($row, (int)$m['gang']) : 1;
         }
     }
     return $s;
@@ -445,7 +445,7 @@ function siege_may_join(array $row, int $gang): string
 function siege_orders(array $in, array $ground, array $was = []): array
 {
     $pick = fn (string $k, array $of, string $or): string => in_array($in[$k] ?? '', $of, true) ? $in[$k] : ($was[$k] ?? $or);
-    return ['post' => $pick('post', array_keys($ground['places']), ''), 'stance' => $pick('stance', array_keys(MCC_SIEGE_STANCES), 'hold'), 'fall' => $pick('fall', ['stand', 'back'], 'back'), 'quiet' => $pick('quiet', ['stay', 'help'], 'stay')];
+    return ['post' => $pick('post', array_keys($ground['places']), ''), 'stance' => $pick('stance', array_keys(MCC_SIEGE_STANCES), 'hold'), 'fall' => $pick('fall', ['stand', 'back'], 'back'), 'quiet' => $pick('quiet', ['stay', 'help'], 'help')];
 }
 
 function siege_sign(int $userid, int $id, array $orders): array|string
@@ -488,7 +488,7 @@ function siege_sign(int $userid, int $id, array $orders): array|string
             usort($named, fn (string $x, string $y): int => ($n[$x] ?? 0) <=> ($n[$y] ?? 0));
             $o['post'] = $named[0];
         }
-        $db->insert('v4_siege_men', ['siege' => $id, 'userid' => $userid, 'side' => $side, 'name' => substr((string)$me['username'], 0, 60), 'level' => (int)$me['level'], 'kit' => siege_kits([$userid])[$userid] ?? 0, 'at' => time()] + $o);
+        $db->insert('v4_siege_men', ['siege' => $id, 'userid' => $userid, 'side' => $side, 'name' => substr(resident_plain((string)$me['username']), 0, 60), 'level' => (int)$me['level'], 'kit' => siege_kits([$userid])[$userid] ?? 0, 'at' => time()] + $o);
         return ['energy' => $energy, 'post' => $o['post'], 'side' => $side];
     });
 }
@@ -530,6 +530,53 @@ function siege_order(int $userid, int $id, int $who, array $orders): array|strin
         $s['men'][$who] = array_merge($s['men'][$who], $o);
         siege_keep($id, $s);
         return ['name' => $m['name'], 'post' => $o['post'], 'far' => (bool)$s['men'][$who]['tired']];
+    });
+}
+
+/** Orders for many at once, from whoever leads: $posts and $stances are userid => word. With $auto, somebody who knows how places everybody. */
+function siege_order_all(int $userid, int $id, array $posts, array $stances, bool $auto = false): array|string
+{
+    return siege_do($userid, $id, function (array $me, array $row, ?array $g) use ($userid, $id, $posts, $stances, $auto): array {
+        global $db;
+        $side = siege_lead($me, $row, $g);
+        $ground = siege_ground((int)$row['precinct']);
+        $men = array_filter(siege_men($id), fn (array $m): bool => $m['side'] === $side);
+        if ($auto) {
+            if ($row['state'] !== 'called' || !$men) {
+                gang_refuse('There is nobody to place, or it is too late for it.');
+            }
+            $s = siege_assemble($row, $men);
+            if (count($s[$side]['ground']) !== MCC_SIEGE_NAMED) {
+                gang_refuse('Name your three places first. People are put round those.');
+            }
+            $s = siege_posts($s, $ground, $side, 'mixed', random_int(...));
+            foreach ($men as $who => $_) {
+                [$posts[$who], $stances[$who]] = [$s['men'][$who]['post'], $s['men'][$who]['stance']];
+            }
+        }
+        $s = $row['state'] === 'called' ? null : siege_live($row);
+        $n = 0;
+        foreach ($men as $who => $m) {
+            $was = $s === null ? $m : ($s['men'][$who] ?? null);
+            if ($was === null || ($s !== null && $was['out'] !== '')) {
+                continue;
+            }
+            $o = siege_orders(['post' => $posts[$who] ?? '', 'stance' => $stances[$who] ?? ''], $ground, $was);
+            if ($o['post'] === $was['post'] && $o['stance'] === $was['stance']) {
+                continue;
+            }
+            $n++;
+            if ($s === null) {
+                $db->exec('UPDATE `v4_siege_men` SET `post` = ?, `stance` = ? WHERE `siege` = ? AND `userid` = ?', [$o['post'], $o['stance'], $id, $who]);
+            } else {
+                $s = siege_move($s, $ground, $who, $o['post']);
+                $s['men'][$who]['stance'] = $o['stance'];
+            }
+        }
+        if ($s !== null && $n > 0) {
+            siege_keep($id, $s);
+        }
+        return ['n' => $n];
     });
 }
 
@@ -758,8 +805,9 @@ function siege_line(array &$s, int $night, array $e, array $row, array $ground):
     }
     $side = $e['side'] ?: 'b';
     $names = ['a' => gang_plain($row['a_name']), 'b' => gang_plain($row['b_name'])];
+    $cap = !preg_match('/^\{(who|them|us|foe)\}/', $t);         // a name is written as its owner writes it
     $t = strtr($t, ['{who}' => siege_names($s, $e['who'] ?: [0]), '{them}' => $e['them'] ? siege_names($s, $e['them']) : $names[siege_other($side)], '{place}' => $ground['places'][$e['place']]['name'] ?? 'the street', '{us}' => $names[$side], '{foe}' => $names[siege_other($side)], '{was}' => count($e['who']) === 1 ? 'was' : 'were']);
-    return ucfirst($t);
+    return $cap ? ucfirst($t) : $t;
 }
 
 /** Put what happened into the story. Not all of it: a place where nobody came is worth a line once, and never more than two in a round. */
@@ -865,7 +913,7 @@ function siege_begin(array $row, array $people, int $at, array &$later): void
     }
     $w = siege_words();
     $kind = (int)$row['a'] === 0 ? 'back' : ((int)$row['b'] === 0 ? 'mob' : 'gang');
-    siege_tale($row, 0, $at, 'open', ucfirst(strtr($w['open'][$kind][$id % count($w['open'][$kind])], ['{a}' => gang_plain($row['a_name']), '{b}' => gang_plain($row['b_name']), '{ground}' => $ground['name'], '{time}' => date('H:i', $at), '{about}' => $w['reasons'][$row['reason']][1] ?? 'old business'])));
+    siege_tale($row, 0, $at, 'open', strtr($w['open'][$kind][$id % count($w['open'][$kind])], ['{a}' => gang_plain($row['a_name']), '{b}' => gang_plain($row['b_name']), '{ground}' => $ground['name'], '{time}' => date('H:i', $at), '{about}' => $w['reasons'][$row['reason']][1] ?? 'old business']));
     foreach ($missing as $side => $list) {
         foreach (array_slice($list, 0, 3) as $uid) {
             $n = $s['used']['missing'] = ($s['used']['missing'] ?? -1) + 1;
@@ -943,7 +991,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
     $score = max($s['score']) . ' to ' . min($s['score']);
     if ($won !== '') {
         $kind = !$fought ? 'walk' : ($s['score']['a'] === $s['score']['b'] ? 'level' : (abs($s['score']['a'] - $s['score']['b']) <= 6 ? 'near' : 'wide'));
-        siege_tale($row, 99, $at, 'end', ucfirst(strtr($w['end'][$kind][$id % count($w['end'][$kind])], ['{w}' => $name[$won], '{l}' => $name[$lost], '{ground}' => $ground['name'], '{score}' => $score])), $won);
+        siege_tale($row, 99, $at, 'end', strtr($w['end'][$kind][$id % count($w['end'][$kind])], ['{w}' => $name[$won], '{l}' => $name[$lost], '{ground}' => $ground['name'], '{score}' => $score]), $won);
     } else {
         siege_tale($row, 99, $at, 'end', "Nobody came. {$ground['name']} had the quietest night of the winter, and the two gangs have not mentioned it.");
     }
@@ -956,7 +1004,7 @@ function siege_settle(array $row, array $s, array $people, int $at, string $won,
         if (!isset($people[$uid])) {
             continue;
         }
-        $new = (int)$m['level'] < MCC_SIEGE_LEVEL || (int)$people[$uid]['signedup'] > $at - MCC_SIEGE_DAYS * 86400;
+        $new = (int)$m['level'] < MCC_SIEGE_GROWN || (int)$people[$uid]['signedup'] > $at - MCC_SIEGE_DAYS * 86400;
         $ward = $m['out'] === '' ? 0 : ($new ? MCC_SIEGE_WARD[2] : MCC_SIEGE_WARD[$m['out'] === 'dragged' ? 1 : 0]);
         if ($ward > 0) {
             $db->exec('UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hospreason` = ? WHERE `userid` = ?', [$ward, "Carried off from <a href='siege.php?night={$id}'>" . e($ground['name']) . '</a>', $uid]);

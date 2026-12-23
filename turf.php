@@ -121,7 +121,7 @@ if ($news) {
     echo '</ol></section>';
 }
 
-echo "</div><section class='whole' id='cities'><h4>Whole cities</h4>
+echo '</div>' . siege_precincts($at) . "<section class='whole' id='cities'><h4>Whole cities</h4>
 <p class='lede'>Every crime you pull off in a city earns your gang {$crime} influence there, every fight you win {$fight}, and every till you empty after four hours or more " . MCC_RACKET_INFLUENCE . ". The gang with the most holds the city, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
 <dl class='facts'><div><dt>Until it pays</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . "h</dd></div>
 <div><dt>Your gang holds</dt><dd>" . ($mine > 0 ? $held . ' of ' . count($cities) : 'No gang') . '</dd></div>' . ($streets !== null ? "<div><dt>From " . $streets['blocks'] . ($streets['blocks'] === 1 ? ' block' : ' blocks') . ' on Monday</dt><dd>' . money_formatter($streets['money']) . '</dd></div>' : '') . '</dl>';
