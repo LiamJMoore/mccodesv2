@@ -369,6 +369,9 @@ def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8856))) as server:
         s, other = Session(server.base), Session(server.base)
         check(s.login("player1", "playerpass1")[0] and other.login("player2", "playerpass2")[0], "log in")
+        owner = Session(server.base)
+        owner.login("admin", "adminpass1")
+        check("<footer hidden " in s.get("/gym.php")[2] and "<footer class" in owner.get("/gym.php")[2], "the line about queries is for the owner; a player is not shown it")
         s.get("/index.php")
         other.get("/index.php")
         sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'use_timestamps_over_crons'")

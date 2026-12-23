@@ -99,6 +99,7 @@ EOF;
 
         $face = art_face_img((int)$ir['userid']);
         $mark = look_mark();
+        $gem  = ui_icon('gem', 16);             // a phone has no room for the word
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
         $heat = heat_mark(heat_facts((int)$ir['userid']));
@@ -109,12 +110,12 @@ EOF;
 <section class="player">
   <div class="player-top">
     <a class="avatar" href="viewuser.php?u={$ir['userid']}">{$face}</a>
-    <div class="who"><b>$gn{$u}</b> $d<small>ID #{$ir['userid']} &middot; Level <span data-live="level">{$ir['level']}</span></small></div>
+    <div class="who"><b>$gn{$u}</b> $d<small><span class="who-id">ID #{$ir['userid']} &middot; </span>Level <span data-live="level">{$ir['level']}</span></small></div>
     {$bell}
   </div>
   <div class="wallet">
     <div><small>Money</small><b data-live="money">{$fm}</b></div>
-    <div><small>Crystals</small><b data-live="crystals">{$ir['crystals']}</b></div>
+    <div><small>Crystals</small><span class="gem" role="img" aria-label="Crystals">{$gem}</span><b data-live="crystals">{$ir['crystals']}</b></div>
     {$heat}
   </div>
   <div class="meters">
@@ -196,10 +197,11 @@ OUT;
         push_maybe();
         $clock   = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);           // timed work this load happened to do for everybody
         $queries = ($db->num_queries - $clock) . ' queries' . ($clock > 0 ? ", and {$clock} for the city's clock" : '');
+        $quiet   = is_staff() && check_access('administrator') ? '' : ' hidden';      // a note for whoever runs the game: players have no use for it
         print
             <<<OUT
 </center></div>
-<footer class="foot">{$queries}{$query_extra}</footer>
+<footer{$quiet} class="foot">{$queries}{$query_extra}</footer>
 </main>
 </div>
 {$js}

@@ -46,6 +46,7 @@ a:link,a:visited,a:active{color:var(--acc3)}
 .player .avatar img{display:block;width:100%;height:100%}
 .who b{font:600 16px/1.2 var(--body)}
 .wallet div,.wallet div:hover{padding:0;border:0;background:none;transform:none}
+.wallet .gem{display:none}
 .wallet small{font:500 12px var(--body);letter-spacing:0;text-transform:none}
 .wallet b,.wallet div:first-child b,.wallet div:last-child b{font:900 23px/1.1 var(--disp);color:var(--ink);font-variant-numeric:tabular-nums}
 .meter i{height:6px;border-radius:3px;background:#2A2A2E;box-shadow:none}
@@ -186,7 +187,7 @@ body.auth.mc26{background-color:#0B0B0D}
   .wallet div{padding:0}
   .wallet b,.wallet div:first-child b,.wallet div:last-child b{font-size:19px}
   .wallet{gap:12px}
-  .wallet div:last-child b::after{content:" \2666";color:var(--acc);font-size:13px}
+  .wallet div:nth-child(2){display:flex;align-items:center;gap:3px}.wallet .gem{display:flex;color:var(--acc3)}
   .meter i{height:4px}
   .find{display:none}
   .main{padding:0 12px 100px}

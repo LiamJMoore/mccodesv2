@@ -72,6 +72,6 @@
 .prompt-x button{min-height:40px;padding:0 4px;background:none!important;box-shadow:none!important;color:var(--mute)!important;font-weight:400;font-size:14px;text-decoration:underline}
 @media (max-width:600px){.kin-card{grid-template-columns:auto minmax(0,1fr)}.kin-card .prompt-x{grid-column:2}}
 .scene:has(.year-sky) .scene-where{top:54px}      /* under the bunting */
-@media (max-width:900px){.scene:has(.year-sky) .scene-where{top:22px}}
+@media (max-width:900px){.scene .scene-where,.scene:has(.year-sky) .scene-where{top:10px}}
 /* on a phone there is room for one line under the city's name: the badge in the corner opens the rest */
 @media (max-width:760px){.scene .scene-where small+small{display:none}.scene .scene-where small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
