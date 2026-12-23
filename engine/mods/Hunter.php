@@ -783,4 +783,4 @@ function hunter_bonus(int $userid, string $kind): int
 
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'hunt_tick');
-bonus_provide('hunter_bonus');
+bonus_provide('hunter_bonus', 'Your name as a hunter', 'hunter.php');

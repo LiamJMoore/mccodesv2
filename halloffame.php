@@ -59,7 +59,7 @@ if (!$list) {
 people_prime(array_column($list, 'userid'));
 echo "<ol class='podium'>";
 foreach (array_slice($list, 0, 3) as $i => $r) {
-    echo "<li class='p" . ($i + 1) . ((int)$r['userid'] === $userid ? ' me' : '') . "'><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], $i === 0 ? 112 : 84) . '<b>' . people_name((int)$r['userid'], $r['username']) . '</b><small>' . ($open ? $show($r) : "Level {$r['level']}") . "</small></a><span class='step'>" . ($i + 1) . '</span></li>';
+    echo "<li class='p" . ($i + 1) . ((int)$r['userid'] === $userid ? ' me' : '') . "'><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], $i === 0 ? 112 : 84) . '<b>' . plate_name((int)$r['userid'], $r['username']) . '</b><small>' . ($open ? $show($r) : "Level {$r['level']}") . "</small></a><span class='step'>" . ($i + 1) . '</span></li>';
 }
 echo '</ol>';
 if (count($list) > 3) {

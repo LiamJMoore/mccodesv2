@@ -536,7 +536,7 @@ function hall_scene(array $ir): string
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'hall_tick');       // first, and it never says anything, so nothing can stop it running
 $GLOBALS['mcc_scene_notes'][] = 'hall_scene';
-bonus_provide('hall_bonus');
+bonus_provide('hall_bonus', 'City Hall', 'cityhall.php');
 progress_listen('hall_progress');
 
 /**

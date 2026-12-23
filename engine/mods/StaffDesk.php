@@ -865,7 +865,7 @@ function city_bonus(int $userid, string $kind): int
     }
     return $sum;
 }
-bonus_provide('city_bonus');
+bonus_provide('city_bonus', 'A city-wide bonus');
 
 /** What is shut: feature => true. */
 function city_shut(): array

@@ -287,5 +287,5 @@ function heat_into(string $page, int $userid): string
     return $put($put($page, 'heat', heat_mark(heat_facts($userid))), 'chase', heat_call($userid));
 }
 
-bonus_provide('heat_bonus');
+bonus_provide('heat_bonus', 'Your heat, and favours owed', 'heat.php');
 $GLOBALS['mcc_progress_listeners'][] = 'heat_travelled';       // as progress_listen()

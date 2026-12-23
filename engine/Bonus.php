@@ -18,10 +18,26 @@ const MCC_BONUS_KINDS = [                  // kind => the most it can ever add u
     'fight_damage' => 30, 'fight_guard' => 30, 'mug_pay' => 50, 'jail_time' => 60, 'hospital_time' => 60,   // the last two shorten the stay
 ];
 $GLOBALS['mcc_bonus_providers'] ??= [];
+$GLOBALS['mcc_bonus_from'] ??= [];             // beside it: [what the player calls it, the page to go to]
 
-function bonus_provide(callable $provider): void
+/** $from is what a player would call it, and $page where they can see to it: both for edge.php, which lists where every bonus comes from. */
+function bonus_provide(callable $provider, string $from = 'Something else', string $page = ''): void
 {
     $GLOBALS['mcc_bonus_providers'][] = $provider;
+    $GLOBALS['mcc_bonus_from'][array_key_last($GLOBALS['mcc_bonus_providers'])] = [$from, $page];
+}
+
+/** Where a bonus comes from: [[what, page, percent], ...], the largest first. Those that give nothing are left out. */
+function bonus_parts(int $userid, string $kind): array
+{
+    $out = [];
+    foreach ($GLOBALS['mcc_bonus_providers'] as $i => $p) {
+        if (($n = (int)$p($userid, $kind)) !== 0) {
+            $out[] = [...($GLOBALS['mcc_bonus_from'][$i] ?? ['Something else', '']), $n];
+        }
+    }
+    usort($out, fn (array $a, array $b): int => $b[2] <=> $a[2]);
+    return $out;
 }
 
 function bonus_percent(int $userid, string $kind): int

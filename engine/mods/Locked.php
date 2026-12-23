@@ -124,12 +124,13 @@ function jail_page(string $said = ''): void
         return;
     }
     $token = request_csrf_code('jail');
+    people_prime(array_column($rows, 'userid'));
     echo "<ul class='cells'>";
     foreach ($rows as $r) {
         $id = (int)$r['userid'];
         $bail = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
         $chance = bust_chance((float)$me['crimexp'], (int)$r['level']);
-        echo "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . e($r['gangPREF']) . " <a href='viewuser.php?u={$id}'>" . e($r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
+        echo "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . (trim((string)$r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$id}'>" . plate_name($id, $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
             . ($me['jail'] > 0 || $id === $userid ? '' : "<div class='out'>" . play_form("jailbust.php?ID={$id}", 'jail', "<button class='" . ($me['energy'] < MCC_BUST_ENERGY ? 'ghost' : '') . "'>Bust, {$chance}%</button>", [], '', $token)
                 . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'>Bail " . money_formatter($bail) . '</button>', [], '', $token) . '</div>') . '</li>';
     }

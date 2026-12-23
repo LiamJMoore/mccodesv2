@@ -104,7 +104,7 @@ def street(a, many):
     check(one("SELECT COUNT(*) FROM v4_motor_jobs") == "0", "with no brave the job is not begun")
 
     won = jail = 0
-    for i in range(40):
+    for i in range(400):                                          # stops as soon as it has seen two of each
         sql("DELETE FROM v4_motor_jobs")
         sql("DELETE FROM v4_motor_cars")
         sql("UPDATE users SET brave = 60, jail = 0 WHERE userid = 2")

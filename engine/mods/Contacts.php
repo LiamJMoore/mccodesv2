@@ -142,7 +142,7 @@ function contact_page(string $list, array $ir): void
     foreach ($rows as $r) {
         $id = (int)$r['userid'];
         $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
-        echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . people_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . '</div>';
+        echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, $list === 'friends' ? 120 : 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . '</div>';
         if ($L['comment']) {
             $note = (string)$r['comment'];
             echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';

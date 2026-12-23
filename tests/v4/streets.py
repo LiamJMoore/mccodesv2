@@ -79,8 +79,8 @@ def crimes(srv, s):
         s.get(path, post)
     check(user("money, brave") == [0, 50], "links, posts to the old page, and posts with no token or a made-up one commit nothing")
     s.get("/criminal.php")
-    (_, _, body), tk = s.form("/criminal.php", {"c": "1"})
-    check(stage(body) == ("win", "It came off") and "You lift the cushions.  You find 80 dollars." in body and 'data-live="money">$80<' in body and "<em>49/50</em>" in body and user("money, crystals, exp, crimexp, brave") == [80, 1, 10, 2, 49],
+    (_, _, body), tk = s.form("/criminal.php", {"c": "1"})          # a jackpot is a find, which one clean job in two hundred turns up
+    check(stage(body) in (("win", "It came off"), ("jackpot", "It came off")) and "You lift the cushions.  You find 80 dollars." in body and 'data-live="money">$80<' in body and "<em>49/50</em>" in body and user("money, crystals, exp, crimexp, brave") == [80, 1, 10, 2, 49],
           "a crime plays out in place in staff's own words, and the menu shows the new money and brave", stage(body))
     s.get("/criminal.php", {"c": "1", "verf": tk[0]})
     check(user("brave") == [49], "the same token does not work twice")
@@ -125,7 +125,7 @@ def crimes(srv, s):
     paid = sum(int(x) for b in out for x in re.findall(r"You find (\d+) dollars", b))
     check(sum(stage(b)[0] in ("win", "jackpot") for b in out) == 3 and user("money, brave") == [paid, 0] and one("SELECT done FROM v4_crime_mastery WHERE userid = 2 AND crime = 1") == "1001" and one("SELECT streak FROM v4_crime_streak WHERE userid = 2") == "3",
           "eight logins on three brave: three crimes, three payouts, three on each tally", (paid, user("money, brave")))
-    check(sql("SELECT kind, userid, text FROM v4_wire") == [["crime", "2", "has mastered a crime: Search the sofa"]], "the top rank goes on the Wire, once", sql("SELECT * FROM v4_wire"))
+    check(sql("SELECT kind, userid, text FROM v4_wire WHERE kind = 'crime'") == [["crime", "2", "has mastered a crime: Search the sofa"]], "the top rank goes on the Wire, once", sql("SELECT * FROM v4_wire"))
     sql("UPDATE users SET brave = 60, maxbrave = 60 WHERE userid = 2")
     (_, _, body), _ = s.form("/criminal.php", {"c": "51"})
     check("Rare Trophy" in body and one("SELECT SUM(inv_qty) FROM inventory WHERE inv_userid = 2 AND inv_itemid = 4") == "1", "a crime that pays an item hands it over")
@@ -239,7 +239,7 @@ def school(srv, s):
     check(user("course, cdays, IQ, guard") == [0, 0, 20, 13] and one("SELECT COUNT(*) FROM coursesdone WHERE userid = 2") == "1" and one("SELECT amount FROM v3_progress WHERE userid = 2 AND stat = 'courses'") == "1"
           and "&lt;i&gt;keeping course and gained 3 guard, 10 IQ." in (one("SELECT evTEXT FROM events WHERE evUSER = 2") or ""), "the last day passes under eight page loads: one certificate, one lot of stats, counted once", user("course, cdays, IQ, guard"))
     (_, _, body), _ = s.form("/education.php", {"course": "1"})
-    check("already done this course" in body and user("money, course") == [1500, 0] and "On your wall" in body, "a course cannot be taken twice")
+    check("already done this course" in body and user("money, course") == [1500, 0] and "<li class=\"done\">" in body, "a course cannot be taken twice")
 
 
 if __name__ == "__main__":

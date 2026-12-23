@@ -99,6 +99,8 @@
         if (!now) { return; }
         var up = now - kept('level', now);
         if (up <= 0) { return; }
+        setTimeout(function () { play('level'); }, document.querySelector('.outcome.fresh') ? 750 : 60);
+        if (document.querySelector('.lvup')) { return; }     // the page itself says it, larger (engine/mods/LevelUp.php)
         var card = document.createElement('div'), n = document.createElement('b'), p = document.createElement('p'), old = document.querySelector('.level-up');
         if (old) { old.remove(); }
         card.className = 'level-up'; card.setAttribute('role', 'status');
@@ -106,7 +108,6 @@
         p.textContent = 'Energy and brave +' + 2 * up + ', health +' + 50 * up + '.';       // what check_level() gives
         card.append(n, p);
         document.body.append(card);
-        setTimeout(function () { play('level'); }, document.querySelector('.outcome.fresh') ? 750 : 60);
         card.addEventListener('click', function () { card.remove(); });
         setTimeout(function () { card.remove(); }, 6000);
     }

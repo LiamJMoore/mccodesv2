@@ -59,6 +59,7 @@ if ($trip !== null) {
     } elseif ($trip['note'] !== '') {
         echo "<p class='radio' role='status'>" . ui_icon('megaphone', 18) . '<span>' . e($trip['note']) . '</span></p>';
     }
+    echo trade_hold(trade_cargo($userid), trade_room($me)) . "<blockquote class='talk' data-talk='" . e((string)json_encode(array_map(fn (string $t): string => html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $lines = travel_talk($userid, $trip)))) . "'><p aria-live='polite'>{$lines[0]}</p><button type='button' class='ghost' hidden>What else?</button></blockquote>";
     echo "<p>Nobody can touch you on the way, and the city waits until you get there. You can still <a href='trade.php?v=plan'>plan a run</a>, or read your <a href='mailbox.php'>mail</a>, your <a href='events.php'>events</a> and the <a href='forums.php'>forums</a>.</p>
     " . rush_button('travel', 0, $trip['left']) . "<a class='btn ghost' href='monorail.php'>Check again</a></section>";
     $h->endpage();

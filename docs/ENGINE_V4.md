@@ -89,6 +89,9 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Your rooms | `loft.php` | `Loft*.php`, `engine/loft/`, `js/loft/` | A room in WebGL 2, and a drawn one where there is none; the lists do everything the room does. Furniture is worth nothing in play |
 | Weather | `weather.php` | `Weather*.php` | `weather_at($city)`. The setting `engine_weather` is empty (runs), `off`, or `fog:<until>` |
 | The store | `store.php`, `purchases.php`, `rush.php`, `staff_store.php` | `Store*.php`, `Members.php`, `Codes.php`, `Rush.php` | `patron_extra($userid, 'place')` is how much more of a thing a player may have |
+| Nameplates | `plates.php` | `Plates.php`, `images/plates/` | A page that lists people prints `plate_name($id, $username)`. The pictures are drawn by `tools/dev/plates.py` |
+| Subjects at school | `education.php` | `School.php` | A course finds its own subject by the stat it gives most of |
+| Your edge | `edge.php` | `engine/Bonus.php` | Every bonus and where it comes from: give `bonus_provide()` a name and a page |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
 | Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
 | Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |

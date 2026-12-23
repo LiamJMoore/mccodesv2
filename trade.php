@@ -77,13 +77,13 @@ if ($view === 'market') {
     $free = max(0, min($cap - $me['crates'], $most - $bought));
     if ($away === '') {
         if ($cargo) {
-            echo "<h4>What you are carrying</h4><ul class='goods'>";
+            echo '<h4>What you are carrying</h4>' . trade_hold($cargo, $cap) . "<ul class='goods'>";
             foreach ($cargo as $good => $c) {
                 $home = $m['homes'][$good] ?? 0;
                 $each = trade_sell_price($good, $home, $city, $now, $glut($good, $city));
                 $win = $each * $c['qty'] - $c['paid'];
                 $best = $markets($good)[0] ?? null;
-                echo "<li class='good own'><div class='g-what'><b>" . e(MCC_TRADE_GOODS[$good][0]) . "</b><small>{$c['qty']} from " . $name($home) . ', ' . money_formatter($c['paid']) . " paid" . (MCC_TRADE_GOODS[$good][4] === 'hot' ? ' <span class="tag bad">Contraband</span>' : '') . '</small></div>
+                echo "<li class='good own'><div class='g-what'>" . trade_good_art($good) . '<b>' . e(MCC_TRADE_GOODS[$good][0]) . "</b><small>{$c['qty']} from " . $name($home) . ', ' . money_formatter($c['paid']) . " paid" . (MCC_TRADE_GOODS[$good][4] === 'hot' ? ' <span class="tag bad">Contraband</span>' : '') . '</small></div>
                 <div class="g-price"><b>' . money_formatter($each) . '</b>' . ($home === $city ? '<small>a fifth under, at home</small>' : $trend(fn ($t) => trade_sell_price($good, $home, $city, $t, $glut($good, $city)))) . "</div>
                 <div class='g-else'><b class='" . ($win >= 0 ? 'up' : 'down') . "'>" . ($win >= 0 ? 'Profit ' : 'Loss ') . money_formatter(abs($win)) . '</b><small>' . ($best !== null && $best[0] !== $city ? 'Best in ' . $name($best[0]) . ', ' . money_formatter($best[1]) : ($home === $city ? '' : 'Nowhere pays more right now')) . '</small></div>'
                 . play_form('trade.php', 'trade', "<input type='number' name='qty' min='1' max='{$c['qty']}' value='{$c['qty']}' aria-label='How many " . e(strtolower(MCC_TRADE_GOODS[$good][0])) . " to sell' inputmode='numeric' /><button>Sell</button>", ['do' => 'sell', 'good' => $good], '', $token) . '</li>';
@@ -109,7 +109,7 @@ if ($view === 'market') {
                 $kind === 'lot' => $next === null ? 'Nothing due' : 'Next lot at ' . date('H:i', $next['at']) . ", {$next['size']} crates",
                 default => "{$stock} of {$full} on the shelf",
             };
-            echo "<li class='good" . ($me['level'] < $need ? ' shut' : '') . "'><div class='g-what'><b>" . e($what) . '</b><small>' . $about . ($kind === 'hot' ? ' <span class="tag bad">Contraband</span>' : ($kind === 'lot' ? ' <span class="tag gold">By the lot</span>' : '')) . "</small></div>
+            echo "<li class='good" . ($me['level'] < $need ? ' shut' : '') . "'><div class='g-what'>" . trade_good_art($good) . '<b>' . e($what) . '</b><small>' . $about . ($kind === 'hot' ? ' <span class="tag bad">Contraband</span>' : ($kind === 'lot' ? ' <span class="tag gold">By the lot</span>' : '')) . "</small></div>
             <div class='g-price'><b>" . money_formatter($price) . '</b>' . $trend(fn ($t) => trade_buy_price($good, $t)) . "</div>
             <details class='g-else' id='w-{$good}'><summary>" . ($list ? '<b>' . money_formatter($list[0][1]) . '</b> in ' . $name($list[0][0]) : 'No other city yet') . '</summary><ul>';
             foreach ($list as [$id, $gets]) {

@@ -156,7 +156,7 @@ bonus_provide(function (int $userid, string $kind): int {
     }
     $isle = island_of($userid);
     return $isle === null ? 0 : island_gym($isle);
-});
+}, 'The gym on your island', 'island.php');
 
 /** A name for an island: letters, digits, spaces and a little punctuation, or '' if nothing is left. */
 function island_name(string $name): string

@@ -184,4 +184,4 @@ function skill_words(string $key, int $n): string
     return implode('<br />', $out);
 }
 
-bonus_provide('skill_bonus');
+bonus_provide('skill_bonus', 'Your skills', 'skills.php');

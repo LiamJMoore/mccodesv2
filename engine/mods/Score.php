@@ -1133,4 +1133,4 @@ function score_after_chase(int $userid): string
     return $db->value("SELECT 1 FROM `v4_scores` WHERE `state` = 'away' AND `driver` = ? LIMIT 1", [$userid]) === null ? '' : "<p class='on'><a class='btn' href='score.php'>Count what is left in the car</a></p>";
 }
 
-bonus_provide('score_bonus');
+bonus_provide('score_bonus', 'Trophies from big scores', 'score.php');

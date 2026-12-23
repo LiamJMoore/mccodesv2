@@ -7,8 +7,9 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
 $id = in_int('u', 0, $_GET);
-$r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`
-    FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$id]);
+$r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`,
+        `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`
+    FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP() WHERE `u`.`userid` = ?', [$id]);
 if ($r === null) {
     echo '<h3>Profile</h3>' . talk_empty('search', 'Nobody by that number', "They moved on, or they never existed. <a href='search.php'>Look for somebody else</a>.");
     $h->endpage();
@@ -45,11 +46,11 @@ if ($me && isset($_POST['showcase'])) {
 $case = showcase($r);
 $ranks = showcase_ranks($r, $case);
 ob_start();                              // what stands beside them in the picture
-echo "<p class='sc-rank'>" . e(profile_rank((int)$r['level'])) . "<i></i>Level {$r['level']}</p><p class='pf-name'>" . perk_name($id, (string)$r['username']) . " <span class='quiet'>#{$id}</span></p>" . showcase_title($case, $ranks) . showcase_claims_html($ranks) . '<p>' . people_status($r) . ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') . '.' . ($resident ? '' : ' <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span>') . '</p><p>'
+echo "<p class='sc-rank'>" . e(profile_rank((int)$r['level'])) . "<i></i>Level {$r['level']}</p><p class='pf-name'>" . plate_or($id, perk_name($id, (string)$r['username'])) . " <span class='quiet'>#{$id}</span></p>" . showcase_title($case, $ranks) . showcase_claims_html($ranks) . '<p>' . people_status($r) . ($r['going'] === null ? ' in ' . text_show($r['cityname'] ?? 'nowhere anybody knows') : ', on the way to ' . ((int)$r['going'] === MCC_TRAVEL_ISLAND ? 'a private island' : text_show($r['going_to'] ?? 'nowhere anybody knows'))) . '.' . ($resident ? '' : ' <span class="quiet">Last seen ' . talk_when((int)$r['laston']) . '.</span>') . '</p><p>'
     . ((int)$r['user_level'] === 0 && !$resident ? "<span class='tag gold'>{$role}</span> " : '') . ((int)$r['donatordays'] > 0 ? "<span class='tag gold' title='" . number_format((int)$r['donatordays']) . " days left'>Donator</span> " : '')
     . ($r['gangNAME'] !== null ? "Runs with <a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>.' : 'Runs with nobody.') . '</p>' . ($duties !== '' && $duties !== 'N/A' ? "<p class='quiet'>" . text_show($duties) . '</p>' : '') . "<div class='pf-do'>";
 if ($me) {
-    echo "<a class='btn' href='looks.php'>Change how you look</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
+    echo "<a class='btn' href='looks.php'>Change how you look</a><a class='btn ghost' href='plates.php'>Your nameplate</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
 } elseif ($resident) {                     // nobody is there to read a letter or be married
     echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='bounties.php?target={$id}'>Put a price on them</a><a class='btn ghost' href='residents.php'>Residents</a>";
 } else {

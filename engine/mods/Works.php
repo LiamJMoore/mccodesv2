@@ -475,6 +475,6 @@ function works_remove(int $id): int|string
     return $ok ? $n : 'That work is gone already.';
 }
 
-bonus_provide('works_bonus');
+bonus_provide('works_bonus', 'What the city has built', 'works.php');
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'works_scene');

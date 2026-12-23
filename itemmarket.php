@@ -73,6 +73,7 @@ $total = (int) $db->value("SELECT COUNT(*) {$from}", $with);
 $pages = max(1, (int) ceil($total / MCC_MARKET_PAGE));
 $page = min($page, $pages);
 $rows = $db->all("SELECT im.*, i.*, u.`username` {$from} ORDER BY " . MCC_MARKET_SORTS[$sort][1] . ', im.`imID` LIMIT ' . MCC_MARKET_PAGE . ' OFFSET ' . (($page - 1) * MCC_MARKET_PAGE), $with);
+people_prime(array_column($rows, 'imADDER'));
 $types = $db->all('SELECT t.`itmtypeid`, t.`itmtypename`, COUNT(*) AS n FROM `itemmarket` AS im INNER JOIN `items` AS i ON i.`itmid` = im.`imITEM` INNER JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` GROUP BY t.`itmtypeid` ORDER BY t.`itmtypename`');
 $options = "<option value='0'>Everything</option>";
 foreach ($types as $t)
@@ -106,7 +107,7 @@ foreach ($rows as $r)
     $mine = (int) $r['imADDER'] === $userid;
     $keep = $link([]);
     echo '<tr' . ($mine ? " class='mine'" : '') . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
-<td class='who'>" . ($mine ? 'You' : "<a href='viewuser.php?u={$r['imADDER']}'>" . e($r['username']) . '</a>') . "</td>
+<td class='who'>" . ($mine ? 'You' : "<a href='viewuser.php?u={$r['imADDER']}'>" . plate_name((int)$r['imADDER'], $r['username']) . '</a>') . "</td>
 <td class='each'><b>" . market_price((int) $r['imPRICE'], $r['imCURRENCY']) . '</b>' . ($r['imQTY'] > 1 ? '<small>' . market_price((int) $r['imPRICE'] * (int) $r['imQTY'], $r['imCURRENCY']) . ' the lot</small>' : '') . '</td><td>'
         . ($mine ? play_form("itemmarket.php?action=remove&ID={$lid}{$keep}", 'market', "<button class='ghost'>Take back</button>", [], '', $token)
             : play_form("itemmarket.php?action=buy&ID={$lid}{$keep}", 'market', "<input type='number' name='QTY' id='n{$lid}' min='1' max='" . min((int) $r['imQTY'], MCC_ITEM_MOST) . "' value='1' inputmode='numeric' aria-label='How many " . e($r['itmname']) . "' /><button>Buy</button>", [], '', $token) . "<a class='gift' href='itemmarket.php?action=gift1&amp;ID={$lid}'>Give it to somebody</a>") . '</td></tr>';

@@ -168,7 +168,7 @@ function hide_bonus(int $userid, string $kind): int
     return $kept[$userid][1][$kind] ?? 0;
 }
 
-bonus_provide('hide_bonus');
+bonus_provide('hide_bonus', 'What you have fitted at home', 'home.php');
 
 /**
  * A player's own place, brought up to date with the house they own now. Null if there is no such player.

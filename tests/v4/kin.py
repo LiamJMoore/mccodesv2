@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -224,6 +225,8 @@ def the_api(srv, s):
         code, r, _ = api(out, f"do={q}")
         check(code == 200 and r["ok"] and "@example.com" not in json.dumps(r) and "198.51.100" not in json.dumps(r), f"anybody can ask: {q}", r)
     check(api(out, "do=ledger")[0] == 401 and api(out, "do=ledger", "f" * 40)[0] == 401 and api(out, "do=drop")[0] == 400, "no key, a made-up key and a made-up question are refused")
+    if time.time() % 60 > 35:
+        time.sleep(60.5 - time.time() % 60)          # the limit is by the clock's minute: ask them all inside one
     codes = [out.get("/api.php?do=game")[0] for _ in range(35)]
     check(codes[-1] == 429, "without a key there is a limit by the minute", codes)
     check(api(out, "do=bars", key)[0] == 200, "which does not touch those who have one")

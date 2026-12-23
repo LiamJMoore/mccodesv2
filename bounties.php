@@ -73,7 +73,7 @@ if (!$list) {
     foreach ($list as $i => $r) {
         $id = (int)$r['target'];
         $where = (int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ((int)$r['location'] === $here ? 'In your city' : 'Another city'));
-        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . perk_name($id, (string)$r['username']) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small></div>"
+        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . plate_or($id, perk_name($id, (string)$r['username'])) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small></div>"
             . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>Out of reach</span>"))
             . (!$hunter || $id === (int)$userid || (int)$r['level'] < MCC_HUNT_TRAIL_LEVEL ? '' : (isset($asked[$id]) ? "<p class='seen'>" . ($asked[$id] ? 'Seen in ' . e(implode(', ', array_map('city_name', $asked[$id]))) : 'Not seen by anybody') . '</p>'
                 : play_form('bounties.php', 'bounty_ask', "<button class='ghost'>Ask around, " . money_formatter(hunt_trail_price((int)$ir['level'])) . '</button>', ['do' => 'ask', 'id' => $id], '', $ask))) . '</li>';

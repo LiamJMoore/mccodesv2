@@ -49,6 +49,7 @@ function profile_card(array $r, ?array $ranks = null): string
     if ($sp !== null) {
         $out .= "<p class='profile-spouse'>Married to <a href='viewuser.php?u={$sp['spouse']}'>" . e((string)$sp['username']) . '</a> for ' . number_format(intdiv(time() - (int)$sp['since'], 86400)) . ' days.</p>';
     }
+    $out .= honours_row($id, $fame['done']);
     if ($earned) {
         arsort($earned);
         $rare = $ranks['rare'] ?? [];

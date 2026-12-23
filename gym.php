@@ -27,6 +27,16 @@ if (isset($_POST['stat'])) {
             : play_outcome('win', number_format($times) . ' ' . ($times === 1 ? $one : $many) . ' done', $words, [$stat => round($gain, 2), 'energy' => -$times]);
     }
 }
+if (isset($_POST['wind'])) {
+    $took = verify_csrf_code('gym_wind', in_str('verf', 64, '', $_POST)) ? wind_take((int)$userid) : -1;
+    player_refresh();
+    $said = match (true) {
+        $took < 0 => play_expired(),
+        $took === 0 => play_outcome('info', 'Nothing to take', (int)$ir['energy'] >= (int)$ir['maxenergy'] ? 'Your energy is full. What you have saved will keep.' : 'You have nothing saved up yet.'),
+        default => play_outcome('win', 'Saved energy', 'You shake your arms out and find there was more in them.', ['energy' => $took]),
+    };
+}
+$kept = wind_kept((int)$userid);
 $jail = (int)$ir['jail'] > 0;
 $energy = max(0, (int)$ir['energy']);
 $will = max(0, (int)$ir['will']);
@@ -62,6 +72,8 @@ echo "<div class='shape'><div><p><b>" . number_format($energy) . "</b> of {$ir['
 <div><p><b>" . number_format($will) . "</b> of {$ir['maxwill']} will</p><span class='bar' style='--v:" . $pc($will, (int)$ir['maxwill']) . "%;--c:var(--c-will)'><i></i></span>
 <small>A session is worth about " . stat_text($worth) . ' now' . ($will < (int)$ir['maxwill'] ? ', and ' . stat_text($best) . ' at full will' : '') . '. Each one wears off ' . MCC_GYM_WILL_COST[0] . ' to ' . MCC_GYM_WILL_COST[1] . ' will; ten comes back every five minutes.'
     . (!$jail ? " A better <a href='estate.php'>home</a> raises the limit." : '') . ($bonus > 0 ? " Your bonuses add {$bonus}%, already counted." : '') . '</small></div></div>';
+echo "<div class='wind'><p><b>Saved energy</b> <span>" . number_format($kept) . " of {$ir['maxenergy']} saved</span></p><span class='bar' style='--v:" . $pc($kept, (int)$ir['maxenergy']) . "%;--c:var(--c-energy)'><i></i></span><small>While your energy is full, some of what would have come back is saved here, up to one more bar.</small>"
+    . play_form('gym.php?do=wind', 'gym_wind', "<button name='wind' value='1'" . ($kept < 1 || $energy >= (int)$ir['maxenergy'] ? ' disabled' : '') . '>' . ($kept > 0 && $energy >= (int)$ir['maxenergy'] ? 'Your energy is full' : 'Use it' . ($kept > 0 ? ' <i>+' . number_format(min($kept, (int)$ir['maxenergy'] - $energy)) . '</i>' : '')) . '</button>', [], 'gym-wind') . '</div>';
 echo "<p class='quiet'>There is a room at the back with a ring in it. <a href='corner.php'>The corner</a></p>";
 echo $jail ? '' : resident_strip('train', (int)$ir['location']);
 $h->endpage();

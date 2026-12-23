@@ -11,6 +11,8 @@
 .page .season-head{display:flex;flex-wrap:wrap;gap:0;margin:0;border:solid var(--line);border-width:1px 0}
 .page .season-head div{flex:1 1 110px;padding:12px 16px 12px 0;border:0;background:none}
 .page .profile-spouse{margin:12px 0 0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.honours{list-style:none;display:flex;flex-wrap:wrap;gap:14px 10px;margin:16px 0 4px;padding:0}.honours li{display:grid;justify-items:center;align-content:start;gap:5px;width:84px;text-align:center;font-weight:600;font-size:14px;line-height:1.2}.honours small{font-weight:400;font-size:12.5px;color:var(--mute)}.honours .none span{color:var(--mute)}.honours .more{align-content:center;font-weight:400}
 .page .profile-medals{margin:14px 0 0}
 .page .profile-medals span{padding:2px 8px;border:0;border-radius:4px;background:var(--acc-tint);color:var(--acc3);font-size:13px}
 .page .profile-medals span:hover{transform:none}
@@ -58,7 +60,7 @@
 .sc-hero{position:relative;display:grid;align-items:end;min-height:440px;margin:0 0 4px;border-radius:var(--r)}
 .pf-badge+.pf-h+.sc-hero{border-radius:0 0 var(--r) var(--r);box-shadow:0 0 0 3px var(--rk)}
 .sc-back{position:absolute;inset:0;overflow:hidden;border-radius:inherit;background:#101116 center 60%/cover no-repeat}
-.sc-back>svg{position:absolute;inset:0;width:100%;height:100%}
+.sc-back>svg{position:absolute;inset:0;width:100%;height:100%}.sc-back text{display:none}
 .sc-back::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,11,13,.94),rgba(11,11,13,.74) 40%,rgba(11,11,13,.05) 66%),linear-gradient(transparent 62%,rgba(11,11,13,.85)),radial-gradient(circle at 80% 42%,rgba(255,206,130,.34),transparent 36%)}
 .sc-self{position:absolute;right:clamp(0px,5vw,60px);bottom:0;width:auto;height:min(112%,500px);filter:drop-shadow(0 6px 16px rgba(0,0,0,.55));pointer-events:none}
 .sc-words{position:relative;max-width:min(62%,560px);padding:30px 0 26px 30px}
@@ -107,6 +109,7 @@
   .sc-self{right:50%;bottom:auto;top:14px;height:430px;transform:translateX(50%)}
   .sc-words{max-width:none;padding:330px 16px 18px}.sc-words .pf-name{font-size:46px}
   .sc-wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sc-art{height:112px}.sc-wall .wide .sc-art{height:150px}.sc-say{padding:10px 12px 12px}.sc-say b{font-size:19px}.sc-say span{font-size:13px}
+  .honours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px}.honours li{width:auto}.honours .more{grid-column:1/-1}
   .page .profile-medals{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding:0 14px 6px;scrollbar-width:none}.page .profile-medals span{flex:0 0 84px;font-size:13px}.profile-medals a{flex:none;padding:10px}
   .sc-hang p{grid-template-columns:minmax(0,1fr)}
 }

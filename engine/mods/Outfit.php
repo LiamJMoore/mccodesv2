@@ -530,4 +530,4 @@ function outfit_bonus(int $userid, string $kind): int
     return $kept[$userid][0] === $kind ? $kept[$userid][1] : 0;
 }
 
-bonus_provide('outfit_bonus');
+bonus_provide('outfit_bonus', 'Your outfit', 'outfit.php');

@@ -198,5 +198,22 @@ $db->exec("INSERT INTO `v3_trade_cargo` (`userid`, `good`, `qty`, `paid`) VALUES
 check(island_move(2, 'gin', 2, $now) !== null && island_move(2, 'silk', 8, $now) !== null && island_move(2, 'silk', 3, $now) === null && island_goods(2)['silk'] === ['qty' => 3, 'paid' => 2700] && $cargo()['silk'] === ['qty' => 4, 'paid' => 3601]
     && island_move(2, 'silk', -3, $now) === null && $cargo()['silk'] === ['qty' => 7, 'paid' => 6301] && island_goods(2) === [], 'crates go into the warehouse and come out with what was paid for them; contraband needs guards');
 check(travel_start(2, 1, $now, 'boat') === null && !$isle()['on'] && $isle()['there'] === 0, 'leaving, they are no longer there');
+
+// ---- the hold in pictures, and the talk on the way
+$plain = [];
+foreach (MCC_TRADE_GOODS as $good => $g) {
+    $kind = item_art_kind(['itmname' => $g[0], 'art' => MCC_TRADE_ART[$good] ?? null]);
+    if (in_array($kind, ['parcel', 'box', 'crate'], true) || !str_contains(trade_good_art($good), 'item-art')) {
+        $plain[] = $good;
+    }
+}
+check(!$plain && !array_diff_key(MCC_TRADE_ART, MCC_TRADE_GOODS) && !array_diff(MCC_TRADE_ART, array_keys(MCC_ITEM_SHAPES)), 'every good has a picture of itself, not of a box');
+$held = fn (array $qty, int $room): int => substr_count(trade_hold(array_map(fn (int $n): array => ['qty' => $n, 'paid' => 1], $qty), $room), '<i>');
+check(trade_hold([], 44) === '' && $held(['silk' => 15], 15) === 15 && $held(['silk' => 1, 'gin' => 2], 400) === 3 && $held(['silk' => 390, 'gin' => 10], 400) <= MCC_HOLD_SHOWN + 1,
+    'a hold shows a crate for each, or for each few when there are many, and never leaves a good out');
+$trip = ['left_at' => $now];
+$heard = travel_talk(2, $trip, 8, $now);
+check(count(array_unique($heard)) === 8 && $heard === travel_talk(2, $trip, 8, $now + 29) && $heard[1] === travel_talk(2, $trip, 8, $now + 30)[0] && $heard !== travel_talk(3, $trip, 8, $now)
+    && count(array_unique(travel_talk(2, $trip, 999, $now))) === count(MCC_TRAVEL_TALK), 'the talk on the way changes, does not repeat until it has all been said, and is not the same for everybody');
 $clear();
 exit($bad > 0 ? 1 : 0);

@@ -242,12 +242,13 @@ function yg_members(array $y, int $waiting, string $key): void
     // whoever has brought the most is first, and everybody's best thing is said, however small
     usort($members, fn (array $a, array $b): int => ($board[$b['userid']]['points'] ?? 0) <=> ($board[$a['userid']]['points'] ?? 0));
     echo "<p class='lede'>" . number_format(array_sum(array_column($board, 'points'))) . ' points between you this week. Crimes, training, missions, shifts, a dollar in the vault: ' . MCC_GANG_WEEK_CAP . " each is the most that counts.</p><ul class='yg-people'>";
+    people_prime(array_column($members, 'userid'));
     foreach ($members as $m) {
         $id = (int)$m['userid'];
         $their = gang_role($g, $id);
         $where = (int)$m['hospital'] > 0 ? 'in hospital' : ((int)$m['jail'] > 0 ? 'in jail' : 'in ' . e($m['cityname'] ?? 'the city'));
         $days = (int)$m['daysingang'];
-        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b>" . gang_player_link($id, $m['username']) . '</b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : ($m['rank'] !== null ? " <span class='tag'>" . e($m['rank_name']) . '</span>' : ''))
+        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, $m['username']) . '</a></b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : ($m['rank'] !== null ? " <span class='tag'>" . e($m['rank_name']) . '</span>' : ''))
             . "<small>Level {$m['level']}, {$where}. " . ($days === 0 ? 'Joined today.' : ($days === 1 ? '1 day' : "{$days} days") . ' in the gang.') . '</small>' . (($brought = yg_brought($board, $id)) !== '' ? "<small class='yg-did'>{$brought}</small>" : '') . '</div>' . yg_seen((int)$m['laston']);
         if (gang_can($powers, 'kick') && $their !== 'president' && ($role !== 'member' || $their === 'member' && $m['rank'] === null) && $id !== (int)$GLOBALS['userid']) {
             echo "<details class='yg-kick'><summary>Kick</summary>" . yg_form('kick', '<button class="danger">Throw ' . e($m['username']) . ' out</button>', ['ID' => $id]) . '</details>';

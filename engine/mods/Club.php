@@ -990,5 +990,5 @@ function club_reviews(int $limit = 3): array
     return $db->all("SELECT `userid`, `name`, `city`, `critic_at`, `review` FROM `v4_clubs` WHERE `review` <> '' ORDER BY `critic_at` DESC LIMIT " . max(1, min(10, $limit)));
 }
 
-bonus_provide('club_bonus');
+bonus_provide('club_bonus', 'A tip from your club', 'club.php');
 $GLOBALS['mcc_progress_listeners'][] = 'club_counted';          // as progress_listen()

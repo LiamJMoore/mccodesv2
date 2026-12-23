@@ -222,7 +222,7 @@ function catchup_line(array $ir): string
     return $what ? "Catching up: <a href='ladders.php'>" . implode(' and ', $what) . '</a>.' : '';
 }
 
-bonus_provide('catchup_bonus');
+bonus_provide('catchup_bonus', 'Catching up', 'ladders.php');
 progress_listen('ladder_progress');
 $GLOBALS['mcc_scene_notes'] ??= [];
 array_unshift($GLOBALS['mcc_scene_notes'], 'ladder_week_tick');

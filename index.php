@@ -106,7 +106,7 @@ echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_r
 foreach ($stats as $label => $col) {
     echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td><i class='bar'><i style='--v:" . (int)round($values[$label] / $top * 100) . "%'></i></i></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
 }
-echo "</table></section>
+echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from.</p></section>
 
 <section class='notes'><h3><label for='pn'>Notepad</label></h3>"
     . play_form('index.php', 'notepad', "<textarea id='pn' rows='4' name='pn_update' maxlength='500' placeholder='Names, debts, plans. Only you can read it.'>" . e((string)$ir['user_notepad']) . "</textarea><button class='ghost'>Save</button>")
