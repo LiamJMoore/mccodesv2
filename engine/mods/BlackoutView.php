@@ -24,6 +24,7 @@ function blackout_names(array $ids): array
         return [];
     }
     $hush = courier_hush();
+    people_prime($ids);
     $out = [];
     foreach ($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', $ids) as $u) {
         $id = (int)$u['userid'];
@@ -69,7 +70,7 @@ function blackout_log(array $bells, int $starts): string
         foreach ($s['a'] as $a) {
             $at = fn (int $p): string => MCC_BO_PLACES[$p][2];
             [$side, $text] = match ($a[0]) {
-                'p' => [$a[4], isset($names[$a[1]]) ? ucfirst($names[$a[1]]) . ' ' . e(blackout_did($a[3], $a[4], $a[2], $a[5], (bool)$a[6])) . " <small>{$at($a[2])}</small>" : ''],
+                'p' => [$a[4], isset($names[$a[1]]) ? preg_replace('/^somebody/', 'Somebody', $names[$a[1]]) . ' ' . e(blackout_did($a[3], $a[4], $a[2], $a[5], (bool)$a[6])) . " <small>{$at($a[2])}</small>" : ''],
                 'r' => [$a[4], isset($names[$a[1]]) ? $names[$a[1]] . ' ' . e(blackout_did($a[3], $a[4], $a[2], $a[5], true)) . " <small>{$at($a[2])}</small>" : ''],
                 'c' => [$a[1], e(blackout_captain($a[1], $a[2])[0]) . ' ' . e(sprintf(blackout_words()['band'][$a[1]][$a[4]], blackout_captain($a[1], $a[2])[3], $at($a[3]))) . '.'],
                 default => [-1, blackout_turned($a[1], $a[2])],
@@ -245,13 +246,14 @@ function blackout_told(array $n, int $userid): string
         $kind = blackout_kind((int)$n['starts'], $me['side'], $n['ending']);
         $kept = $me['turns'] >= MCC_BO_REAL;
         $where = $me['places'] === '' ? 0 : (int)array_search(max($c = array_map(intval(...), explode(',', $me['places']))), $c, true);
-        $o .= "<section class='bo-yours'>" . ($kept ? keepsake_svg($kind, 96) : '') . '<div><h4>' . ($kept ? e(blackout_keep_name($kind)) : 'You were there') . '</h4><p>You were ' . blackout_words()['sides'][$me['side']]['who'] . ($me['crossed'] > 0 ? ', in the end' : '') . ', for ' . ($me['turns'] === 1 ? 'one bell' : "{$me['turns']} bells") . ', most of it in ' . MCC_BO_PLACES[$where][2] . '.'
-            . ($me['bold'] > 0 ? ' You took ' . ($me['bold'] === 1 ? 'one chance' : "{$me['bold']} chances") . ', and ' . ($me['bold'] === $me['miss'] ? 'none of them came off.' : ($me['bold'] - $me['miss']) . ' came off.') : ' You took no chances at all.')
+        $o .= "<section class='bo-yours'>" . ($kept ? keepsake_svg($kind, 96) : '') . '<div><h4>' . ($kept ? e(blackout_keep_name($kind)) : 'You were there') . '</h4><p>You were ' . blackout_words()['sides'][$me['side']]['who'] . ($me['crossed'] > 0 ? ', in the end' : '') . ', for ' . ($me['turns'] === 1 ? 'one bell, in ' : "{$me['turns']} bells, most of them in ") . MCC_BO_PLACES[$where][2] . '.'
+            . ($me['bold'] > 0 ? ($me['bold'] === 1 ? ' You took one chance, and it ' . ($me['miss'] > 0 ? 'did not come off.' : 'came off.') : " You took {$me['bold']} chances, and " . ($me['bold'] === $me['miss'] ? 'none' : (string)($me['bold'] - $me['miss'])) . ' of them came off.') : ' You took no chances at all.')
             . ($me['water'] > 0 ? ' You carried water.' : '') . '</p><p>' . ($me['paid'] === 1 ? ($me['money'] > 0 ? 'Your share was ' . money_formatter($me['money']) . ($me['gold'] > 0 ? " and {$me['gold']} gold" : '') . ', and ' . number_format($me['exp']) . ' EXP on the night.' : 'You had been paid a whole share for the other night.') : 'Your share is on its way.')
             . ($kept ? ' There will never be another of these: it has the date on it. It is on your profile.' : '') . '</p></div></section>';
     }
     $out = $db->all('SELECT `p`.`userid`, `p`.`side`, `p`.`turns`, `u`.`username` FROM `v4_blackout_people` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`night` = ? AND `p`.`turns` > 0 ORDER BY `p`.`turns` DESC, `p`.`userid` LIMIT 60', [$n['id']]);
     $hush = $out ? courier_hush() : [];
+    people_prime(array_map(intval(...), array_column($out, 'userid')));
     $who = ['', ''];
     foreach ($out as $r) {
         $who[(int)$r['side']] .= isset($hush[(int)$r['userid']]) ? '' : '<li>' . plate_name((int)$r['userid'], $r['username']) . " <small>{$r['turns']}</small></li>";

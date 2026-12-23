@@ -120,10 +120,10 @@ if (($argv[0] ?? '') !== '' && realpath($argv[0]) === __FILE__) {
         printf("%-33s %4d%% %4d%% %4d%%   %-46s %-40s %.1f, %d\n", $name, 100 * $won[0] / $m, 100 * $won[1] / $m, 100 * $won[2] / $m, $say($end), $say($mid), $moved / $m / MCC_BO_BELLS, $turned / $m);
     }
     echo "\nWhat a whole share is (", MCC_BO_FULL, " turns, once in about two weeks)\n";
-    printf("%5s %12s %6s %12s %14s %18s %20s %16s\n", 'level', 'money', 'gold', 'EXP', 'of a level', 'an ordinary day', "of it, crime's part", 'a day on average');
+    printf("%5s %12s %6s %12s %14s %18s %20s %16s\n", 'level', 'money', 'gold', 'EXP', 'of a level', 'crime, a day', 'crime and missions', 'a day on average');
     foreach ([1, 3, 5, 20, 50, 60, 100] as $level) {
         $sh = blackout_share(MCC_BO_FULL, $level);
         $exp = blackout_exp($level) * MCC_BO_FULL;
-        printf("%5d %12s %6d %12s %13.1f%% %18s %20s %16s\n", $level, '$' . number_format($sh['money']), $sh['gold'], number_format($exp), 100 * $exp / level_need($level), '$' . number_format(ordinary_day($level)), '$' . number_format(min(days_work($level), ordinary_day($level))), '$' . number_format($sh['money'] / 14));
+        printf("%5d %12s %6d %12s %13.1f%% %18s %20s %16s\n", $level, '$' . number_format($sh['money']), $sh['gold'], number_format($exp), 100 * $exp / level_need($level), '$' . number_format(days_work($level)), '$' . number_format(ordinary_day($level)), '$' . number_format($sh['money'] / 14));
     }
 }

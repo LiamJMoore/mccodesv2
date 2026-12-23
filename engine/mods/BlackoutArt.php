@@ -22,12 +22,12 @@ function blackout_lamps(int $night, int $place): array
 {
     $out = [];
     foreach ([0.05, 0.36, 0.67, 0.96] as $v) {
-        for ($i = 0; $i < 10; $i++) {
-            $out[] = blackout_at($place, 0.05 + $i * 0.1, $v);
+        for ($i = 0; $i < 9; $i++) {
+            $out[] = blackout_at($place, 0.05 + $i * 0.113, $v);
         }
     }
     foreach ([0.05, 0.28, 0.51, 0.74, 0.96] as $u) {
-        foreach ([0.15, 0.26, 0.46, 0.57, 0.77, 0.87] as $v) {
+        foreach ([0.2, 0.51, 0.82] as $v) {
             $out[] = blackout_at($place, $u, $v);
         }
     }
@@ -68,7 +68,7 @@ function blackout_map(array $s, int $night, bool $still = false): string
     // the hills, the sky above them and the sea on the left
     $r = art_random($night * 3 + 1);
     $stars = [];
-    for ($i = 0; $i < 46; $i++) {
+    for ($i = 0; $i < 26; $i++) {
         $stars[] = [$r(4, $w - 4), $r(4, 52)];
     }
     $o .= "<path d='" . blackout_dots($stars) . "' stroke='#5D6675' stroke-width='1.6' stroke-linecap='round'/><path d='M0 78l90-22 120 14 130-26 150 24 140-20 120 22 150-18v70H0z' fill='#0D1017'/>"
@@ -119,9 +119,9 @@ function blackout_district(array $s, int $night, int $p, bool $still): string
                 [$x1, $y1] = blackout_at($p, $b, $v0);
                 [$x2, $y2] = blackout_at($p, $b, $v1);
                 [$x3, $y3] = blackout_at($p, $a, $v1);
-                $roof .= "M{$x0} " . ($y0 - $up) . "L{$x1} " . ($y1 - $up) . " {$x2} " . ($y2 - $up) . " {$x3} " . ($y3 - $up) . 'z';
-                $front .= "M{$x3} {$y3}L{$x2} {$y2}V" . ($y2 - $up) . "L{$x3} " . ($y3 - $up) . 'z';
-                for ($k = 0; $k < 3 && $up > 7; $k++) {
+                $roof .= "M{$x0} " . ($y0 - $up) . 'l' . ($x1 - $x0) . ' ' . ($y1 - $y0) . ' ' . ($x2 - $x1) . ' ' . ($y2 - $y1) . ' ' . ($x3 - $x2) . ' ' . ($y3 - $y2) . 'z';
+                $front .= "M{$x3} {$y3}l" . ($x2 - $x3) . ' ' . ($y2 - $y3) . "v-{$up}l" . ($x3 - $x2) . ' ' . ($y3 - $y2) . 'z';
+                for ($k = 0; $k < 2 && $up > 7; $k++) {
                     if ($r(1, 100) <= $light && !$burnt) {
                         $glass .= 'M' . ($x3 + 3 + $r(0, max(1, $x2 - $x3 - 7))) . ' ' . ($y3 - $r(3, $up - 3)) . 'h3';
                     }
