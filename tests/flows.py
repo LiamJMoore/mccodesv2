@@ -663,7 +663,8 @@ def town(srv):
         out = many(srv, "player1", "playerpass1", 10, f"/{page}", dict({"bet": str(stake)}, **extra), token_path=f"/{page}")
         played = sum("You bet" in b for b in out)
         refused = sum("more than you have" in b for b in out)
-        won = sum("lining up 2" in b for b in out) * stake * 3 + sum("lining up 3" in b for b in out) * stake * 15 + sum("matching the number" in b for b in out) * stake * 36
+        # what each page says came back; what each line and each number should pay is counted in tests/v4/floor.py
+        won = sum(int(m.replace(",", "")) for b in out for m in re.findall(r"You bet \$[\d,]+(?:\. It pays \d+ times that: | on \d+ and it came in\. )\$([\d,]+)", b))
         m = balances(2)["money"]
         check(played >= 1 and played + refused == 10 and m == stake - stake * played + won and (won > 0 or played == 1),
               f"{page}: ten plays at once on one stake: every play is paid for, and with no win there is exactly one play", (played, refused, won, m))
@@ -672,9 +673,12 @@ def town(srv):
     out = many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     opened = one("SELECT boxes_opened FROM users WHERE userid = 2")
     check(int(opened) >= 1 and balances(2)["money"] >= 0, "lucky boxes: ten opened at once with money for one: the pocket never goes below zero (a box can pay for the next)", (opened, balances(2)["money"]))
-    sql("UPDATE users SET money = 100000, boxes_opened = 0 WHERE userid = 2")
+    # (at a level whose daily loss limit has room for five: the boxes count against it now)
+    sql("UPDATE users SET money = 100000, boxes_opened = 0, level = 20 WHERE userid = 2")
+    sql("UPDATE v4_backroom_players SET day = '2000-01-01' WHERE userid = 2")
     many(srv, "player1", "playerpass1", 10, "/lucky.php", {}, token_path="/lucky.php")
     check(one("SELECT boxes_opened FROM users WHERE userid = 2") == "5", "lucky boxes: ten opened at once with plenty of money: the daily limit of five holds")
+    sql("UPDATE users SET level = 1 WHERE userid = 2")
     # housing
     sql("UPDATE users SET money = 20000, maxwill = 100, will = 100 WHERE userid = 2")
     out = many(srv, "player1", "playerpass1", 10, "/estate.php?property=2", {}, token_path="/estate.php")
