@@ -33,7 +33,7 @@ if ($f === null && $want > 0 && ($post = firm_post_of($userid)) !== null && (int
     $post = firm_post_of($userid);
     $place = firm_get($want);
     if ($post !== null && $place !== null) {
-        echo firm_staff_page($place, ['userid' => $userid, 'username' => $ir['username'], 'post' => $post['post'], 'wage' => (int)$post['wage']], $say);
+        echo firm_staff_page($place, ['userid' => $userid, 'username' => $ir['username'], 'post' => $post['post'], 'wage' => (int)$post['wage'], 'waits' => firm_turn_waits($post)], $say);
         $h->endpage();
         exit;
     }

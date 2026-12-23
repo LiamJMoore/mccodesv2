@@ -304,7 +304,7 @@ foreach (array_reverse($me['rungs'], true) as $i => $r) {
 }
 echo '</ol>';
 $post = firm_post_of((int)$userid);
-echo $post !== null ? "<p class='quiet'>You also have a post at <a href='firms.php?t=post'>" . e((string)$post['name']) . '</a>. A job in the city and a post in a company go together: one by day, one by night.</p>'
+echo $post !== null ? "<p class='quiet'>You also have a post at <a href='firms.php?t=post'>" . e((string)$post['name']) . '</a>. A job in the city and a post in a company go together: one by day, one by night.' . (firm_turn_waits($post) ? " Something has come up there today. <a href='firms.php?t=post#today'>See to it</a>." : '') . '</p>'
     : "<p class='quiet'>Players run companies, and they hire. You can hold a post in one as well as this job. <a href='firms.php'>See who is looking</a>.</p>";
 $how = career_leaving($me);
 $ref = MCC_CAREER_LEFT[$how];
