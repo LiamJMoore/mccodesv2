@@ -32,6 +32,9 @@ function pawn_in(int $userid, int $city, int $inv_id): string
 {
     global $db;
     $item = bag_stack($userid, $inv_id);
+    if ($item !== null && ($why = kit_starred($userid, (int)$item['itmid'])) !== null) {
+        return play_outcome('info', 'You are keeping that', $why);
+    }
     $loan = $item === null ? 0 : pawn_loan($item, $city);
     if ($loan < 1) {
         return play_outcome('info', 'He pushes it back', $item === null ? 'You do not have that.' : 'He looks at it, then at you. &ldquo;No.&rdquo;');

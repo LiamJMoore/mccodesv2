@@ -270,6 +270,9 @@ function item_sell_some(int $userid, int $inv_id, int $qty, int &$price = 0, str
         if (!item_take_row($userid, $inv_id, $qty) || !wallet_give($userid, 'money', $price)) {
             return false;
         }
+        if ($price < 1) {
+            tip_leave((int)$ir['location'], (int)$item['itmid'], $qty, $userid);      // what nobody will pay for goes on the Tip, for somebody to find
+        }
         trade_log('itemselllogs', [$userid, $item['itmid'], $price, $qty, time(), "{$ir['username']} sold {$qty} {$item['itmname']}(s) for " . money_formatter($price)]);
         return true;
     })) {

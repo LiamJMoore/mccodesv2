@@ -70,7 +70,6 @@ const MCC_MAP_BUILDINGS = [
  */
 function city_places(array $ir): array
 {
-    $turn = random_int(100, 999);                                            // the tables want a new number with each visit
     $cyber = (int)$ir['location'] === 5;                                     // two places are only in the fifth city
     $out = [
         'docks' => ['The Docks', [
@@ -81,8 +80,8 @@ function city_places(array $ir): array
             'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
             'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
             'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
+            'hardbench.php' => ['heart', 'The Hard Bench', 'Soup, a box, and a wall of names.', 'chapel'],
             'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
-            'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
         ]],
         'downtown' => ['Downtown', [
             'bank.php' => ['bank', 'City Bank', 'Keep your money safe from muggers.', 'bank'],
@@ -97,15 +96,12 @@ function city_places(array $ir): array
             ...($cyber ? ['cyberbank.php' => ['bank', 'Cyber Bank', 'An offshore account.', 'tower']] : ['crypto.php' => ['chart', 'Crypto Exchange', 'Coins that never sleep, and a wallet nobody can see into.', 'tower']]),
         ]],
         'strip' => ['The Strip', [
-            "slotsmachine.php?tresde={$turn}" => ['dice', 'Slots', 'Line up the numbers.', 'casino'],
-            "roulette.php?tresde={$turn}" => ['dice', 'Roulette', 'Pick a number from 0 to 36.', 'dome'],
+            'casino.php' => ['dice', 'The Casino', 'Every game, and what the house keeps.', 'casino'],
             'cardroom.php' => ['cards', 'The Card Rooms', 'Poker against other players, for real stakes.', 'casino'],
             'backroom.php' => ['cards', 'The Back Room', 'Blackjack, draw poker and dice.', 'club'],
             'club.php' => ['star', 'Your Club', 'A door, a floor, a band, and your name in lights.', 'club'],
             'lottery.php' => ['ticket', 'Lottery', 'One ticket wins the pot at midnight.', 'booth'],
-            'lucky.php' => ['gift', 'Lucky Boxes', 'Five boxes a day.', 'club'],
             'crystalshop.php' => ['gold', 'Gold Shop', 'Refills, name colours, badges.', 'gemhouse'],
-            'slotsmachine3.php' => $cyber ? ['dice', 'Super Slots', 'Higher stakes.', 'casino'] : null,
         ]],
         'yard' => ['The Yard', [
             'gym.php' => ['dumbbell', 'Gym', 'Turn energy into strength, agility and guard.', 'gym'],
@@ -124,8 +120,8 @@ function city_places(array $ir): array
             'cmarket.php' => ['gold', 'Gold Market', 'Gold for cash, player to player.', 'gemhouse'],
             'stall.php' => ['crate', 'Market Stalls', 'Players selling from their own shop fronts.', 'stalls'],
             'auction.php' => ['ticket', 'Auction House', 'Bid on what other players are selling.', 'auction'],
+            'pawn.php' => ['ticket', 'The Pawnbroker', 'Money on your things, and other people\'s things for sale.', 'shop'],
             'looks.php' => ['user', 'The Tailor', 'Your face, your clothes, and how people take you.', 'shop'],
-            'daily.php' => ['gift', 'Daily Reward', 'Claim every day to build a streak.', 'booth'],
             'funny.php' => ['news', 'Funny Money', 'A press in a cellar, and notes that are nearly right.', 'factory'],
             'missions.php' => ['target', 'Missions', 'Three jobs a day.', 'billboard'],
         ]],
@@ -147,7 +143,7 @@ function city_places(array $ir): array
             'souls.php' => ['chat', 'People You Know', 'Who is about, and what they think of you.', 'club'],
             'residents.php' => ['users', 'Lodging House', 'See who is up, and who has work.', 'tenement'],
             'family.php' => ['tree', 'Your Family', 'A name, a tree, and who comes after you.', 'house'],
-            'secrets.php' => ['book', 'Your Notebook', 'Things you have noticed.', 'tenement'],
+            'craft.php' => ['hammer', 'Workshop', 'Turn items into better ones.', 'factory'],
             'mastery.php' => ['medal', 'The Masters', 'What you have done enough of to be known for.', 'school'],
             'works.php' => ['hammer', 'Great Works', 'What the city is building together.', 'factory'],
         ]],
@@ -168,7 +164,7 @@ function city_places(array $ir): array
             'contests.php' => ['trophy', 'Contests', 'Timed races with prizes.', 'billboard'],
             'battletent.php' => ['swords', 'Battle Tent', 'Fight the challenge bots for prizes.', 'tent'],
             'nightwork.php' => ['moon', 'Night Work', 'A name that is not yours, and envelopes on the bar.', 'hideout'],
-            'films.php' => ['eye', 'Projection Room', 'Films of what you did, for anybody you send them to.', 'tent'],
+            'tip.php' => ['pick', 'The Tip', 'What other people have thrown away.', 'warehouse'],
             'loft.php' => ['home', 'Your Rooms', 'Furnish it, light the fire, ask people up.', 'house'],
             'pet.php' => ['paw', 'Your Pet', 'Feed it, train it, race it.', 'kennel'],
             'weather.php' => ['cloud', 'Weather Station', 'What tomorrow will bring, and what it changes.', 'tower'],
@@ -190,11 +186,11 @@ function city_offices(array $ir): array
     $id = (int)$ir['userid'];
     $groups = [
         'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['edge.php', 'chart', 'Your Edge'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['year.php', 'star', 'The Year'],
-            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
-        'Rewards' => [['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
-        'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
+            (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], ['books.php', 'chart', 'The Books'], ['secrets.php', 'book', 'Your Notebook'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
+        'Rewards' => [['daily.php', 'gift', 'Daily Reward'], ['season.php', 'star', 'Season Pass'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
+        'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['targets.php', 'crosshair', 'Targets'], ['notebook.php', 'book', 'Little Black Book'], ['films.php', 'eye', 'Projection Room'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
-        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
+        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['newspaper.php?see=ads', 'news', 'Small Ads'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
             $ir['donatordays'] > 0 ? ['friendslist.php', 'heart', 'Friends List'] : null, $ir['donatordays'] > 0 ? ['blacklist.php', 'ban', 'Black List'] : null],
         'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'], ['apply.php', 'shield', 'Join the staff'], ['decisions.php', 'list', 'Decisions about you'],
             once('is_staff', fn () => is_staff()) ? ['staff.php', 'shield', 'Staff Panel'] : null],

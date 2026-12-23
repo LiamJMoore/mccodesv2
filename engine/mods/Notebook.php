@@ -21,7 +21,7 @@ const MCC_LEAVES_MOST = 20;                // pages in a notebook
 function people_tabs(string $here): string
 {
     $out = "<nav class='tabs people-tabs' aria-label='People'>";
-    foreach (['search.php' => 'Search', 'targets.php' => 'Targets', 'contactlist.php' => 'Contacts', 'friendslist.php' => 'Friends', 'blacklist.php' => 'Black list', 'notebook.php' => 'Notebook'] as $href => $label) {
+    foreach (['search.php' => 'Search', 'targets.php' => 'Targets', 'contactlist.php' => 'Contacts', 'friendslist.php' => 'Friends', 'blacklist.php' => 'Black list', 'notebook.php' => 'Black book'] as $href => $label) {
         $out .= "<a href='{$href}'" . ($href === $here ? " class='on' aria-current='page'" : '') . ">{$label}</a>";
     }
     return $out . '</nav>';

@@ -154,6 +154,9 @@ function tip_throw(int $userid, int $city, int $inv_id, int $qty): string
 {
     global $db;
     $item = bag_stack($userid, $inv_id);
+    if ($item !== null && ($why = kit_starred($userid, (int)$item['itmid'])) !== null) {
+        return play_outcome('info', 'You are keeping that', $why);
+    }
     if ($item === null || $qty < 1 || $qty > MCC_ITEM_MOST || !$db->attempt(function () use ($userid, $city, $inv_id, $qty, $item): bool {
         players_lock($userid);
         if (!item_take_row($userid, $inv_id, $qty)) {

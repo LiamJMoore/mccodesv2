@@ -46,12 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $do !== '') {
         $said = play_outcome('info', 'Torn out', 'It burns with a small yellow flame.');
         $at = null;
     } else {
-        $said = play_outcome('info', 'Not there', 'That page is not in your notebook.');
+        $said = play_outcome('info', 'Not there', 'That page is not in your book.');
     }
 }
 
 $leaves = leaves_of($userid);
-echo '<h3>Your notebook</h3>' . people_tabs('notebook.php') . $said . "<div class='nb'><nav class='nb-tabs' aria-label='In the notebook'><a href='notebook.php'" . ($at === null ? " class='on' aria-current='page'" : '') . '>People</a>';
+echo '<h3>Little black book</h3>' . people_tabs('notebook.php') . $said . "<div class='nb'><nav class='nb-tabs' aria-label='In the notebook'><a href='notebook.php'" . ($at === null ? " class='on' aria-current='page'" : '') . '>People</a>';
 foreach ($leaves as $l) {
     echo "<a href='notebook.php?page={$l['id']}'" . ($at === (int)$l['id'] ? " class='on' aria-current='page'" : '') . '>' . text_show($l['title']) . '</a>';
 }
@@ -60,7 +60,7 @@ echo (count($leaves) < MCC_LEAVES_MOST ? "<a class='new" . ($at === 0 ? " on' ar
 if ($at !== null) {
     $leaf = $typed ?? ($at === 0 ? ['id' => 0, 'title' => '', 'text' => '', 'rev' => 0, 'mark' => bin2hex(random_bytes(8))] : leaf_get($userid, $at));
     if ($leaf === null) {
-        echo talk_empty('book', 'No such page', "It is not in your notebook. <a href='notebook.php'>Turn back</a>.");
+        echo talk_empty('book', 'No such page', "It is not in your book. <a href='notebook.php'>Turn back</a>.");
     } else {
         $show = fn (string $s): string => text_show(text_clean($s, true));
         echo talk_form('notebook.php?do=leaf', "<label class='sr' for='nb-title'>Heading</label><input type='text' id='nb-title' name='title' value='" . $show($leaf['title']) . "' maxlength='" . MCC_LEAF_TITLE . "' placeholder='Heading' autocomplete='off' /><label class='sr' for='nb-text'>What is on the page</label><textarea id='nb-text' name='text' rows='16' maxlength='" . MCC_LEAF_MAX . "' placeholder='Prices, debts, who said what to whom.'>\n" . $show($leaf['text'])
