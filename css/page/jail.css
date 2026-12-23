@@ -13,3 +13,4 @@
   .cell{width:64px;height:64px}.cell i{background:repeating-linear-gradient(90deg,transparent 0 9px,#6C6C74 9px 12px)}
   .left{font-size:22px}.out{grid-column:1/-1;grid-template-columns:1fr 1fr}
 }
+.out .sign{background:#E9E3D2;color:#1B1A17}.out form:has(.sign){grid-column:1/-1}
