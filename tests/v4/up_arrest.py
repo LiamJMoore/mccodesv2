@@ -163,7 +163,7 @@ def every_door():
         name = os.path.relpath(f, ROOT)
         if re.search(r"bonus_apply\((?:[^;]*)'jail_time'", src) and name not in ("engine/mods/Arrest.php", "engine/Bonus.php"):
             wrong.append(name)
-        if re.search(r"UPDATE `users` SET [^;]*`jail` = (?:\?|GREATEST)", src) and not re.search(r"arrest_(minutes|first)\(", src) and name not in ("engine/mods/Inside.php", "engine/mods/Yard.php"):
+        if re.search(r"UPDATE `users` SET [^;]*`jail` = (?:\?|GREATEST)", src) and not re.search(r"arrest_(minutes|first)\(", src) and name not in ("engine/mods/Inside.php", "engine/mods/Yard.php", "engine/mods/Ability.php"):      # these only shorten one
             wrong.append(name)
     check(not wrong, "every sentence that the game hands out is asked for in one place", sorted(set(wrong)))
 

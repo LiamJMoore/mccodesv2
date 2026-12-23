@@ -131,8 +131,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
         return ""
     body = attempt("jail")
     check("A quiet word" in body and "action='skills.php?do=use'" in body, "an arrest, and the card with it")
-    check("A quiet word" in s.get("/jail.php")[2], "which is in the cell too")
-    out = at_once(srv, ME, 5, "/jail.php", "skills.php?do=use", "", {"do": "use", "a": "talk", "back": "jail.php"})
+    check("A quiet word" in s.get("/inside.php")[2], "which is in the cell too")
+    out = at_once(srv, ME, 5, "/inside.php", "skills.php?do=use", "", {"do": "use", "a": "talk", "back": "jail.php"})
     check(sum("You ask how his knee is" in x for x in out) == 1 and num("SELECT jail FROM users WHERE userid = 2") == 0 and num("SELECT uses FROM v3_perk_uses WHERE userid = 2 AND perk = 'ability'") == 1
           and num("SELECT points FROM v4_heat WHERE userid = 2") > 1000, "five browsers talk at once: out once, one use, one lot of heat")
     check("A quiet word" not in attempt("jail"), "and nothing the second time that day")
