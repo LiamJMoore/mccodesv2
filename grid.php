@@ -152,7 +152,7 @@ if ($tab === 'yard') {
             $where = "<label class='where'>Where <select name='city'>{$where}</select></label>";
         }
         $full = ($count[$kind] ?? 0) >= MCC_GRID_ALIKE || count($mine) >= MCC_GRID_PLANTS;
-        echo "<article id='{$kind}'><div class='head'>" . grid_plant_art($kind) . "<div><h4>{$k['name']}</h4><p>{$k['line']}</p></div></div>" . ($full ? "<p class='quiet'>" . (($count[$kind] ?? 0) >= MCC_GRID_ALIKE ? 'You have two. ' : 'You have six plants. ') . 'That is all of these one name can hold.</p>'
+        echo "<article id='{$kind}'><div class='head'>" . grid_plant_art($kind) . "<div><h4>{$k['name']}</h4><p>{$k['line']}</p></div></div>" . ($full ? "<p class='quiet'>" . (($count[$kind] ?? 0) >= MCC_GRID_ALIKE ? 'You have two, and that is all of these one name can hold.' : 'Not while you have six.') . '</p>'
             : $form("<fieldset class='sizes'><legend>{$k['name']}: which one</legend>{$sizes}</fieldset><div class='go'>{$where}<button" . ($pick === null ? ' disabled' : '') . '>Buy it</button></div>', ['do' => 'buy', 'kind' => $kind] + ($choose ? [] : ['city' => array_key_first($k['cities'])]))) . "<p class='quiet'>" . MCC_GRID_TIPS[$kind] . '</p></article>';
     }
     echo '</section><p class="quiet">Sold again, plant fetches ' . MCC_GRID_BACK . '% of its price, and less when it is worn. If you stay away for a fortnight it shuts itself down and waits for you, unharmed.</p>';

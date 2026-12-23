@@ -147,6 +147,6 @@ ul.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;padding:0;list-s
 .yard .head{grid-template-columns:84px minmax(0,1fr);gap:14px}
 .plant{margin:0 -8px 16px;padding:16px 14px}.plant header{grid-template-columns:78px minmax(0,1fr);gap:12px}
 .quarters label{grid-template-columns:minmax(0,1fr) 136px}
-.volts li{grid-template-columns:118px minmax(0,1fr);gap:12px}.volts b{font-size:calc(34px - var(--n)*3px)}
+.volts li{grid-template-columns:122px minmax(0,1fr);gap:12px}.volts b{font-size:calc(29px - var(--n)*2px)}.volts i{font-size:15px}
 .go button{flex:1}}
 @media(prefers-reduced-motion:reduce){.run,.turn,.smoke path,.spill,.win,.blip{animation:none!important}.needle{transition:none}}

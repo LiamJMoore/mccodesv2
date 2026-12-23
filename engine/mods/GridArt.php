@@ -83,7 +83,7 @@ function grid_picture(array $r, int $now): string
         . "<path d='M352 262V236a22 22 0 0 1 44 0V262ZM404 260V238a19 19 0 0 1 38 0V260Z' fill='{$dome}'/><path d='M392 262V244H470V260Z' fill='" . ($lit ? '#4B5564' : '#98A3A0') . "'/>" . ($lit ? "<path d='M402 251h6M416 251h6M430 251h6M444 251h6M458 251h4' stroke='#F2CF6B' stroke-width='5'/>" : '')
         . $pylon(500, 262, 1.0) . $pylon(590, 252, 1.12)
         . "<g style='--p:{$pace}s'>" . $wire([[440, 232], [483, 210], [571, 193], [604, 200]], 'r-on') . $wire([[440, 236], [517, 210], [609, 193]], '') . '</g>'
-        . $tag(52, 300, $cable < 0 ? 'We sell' : 'We buy', grid_mw(abs($cable)), $col('cable')) . $tag(206, 322, 'Wind', grid_mw($mw('wind')), $col('wind')) . $tag(398, 296, 'Nuclear', grid_mw($mw('nuke')), $col('nuke')) . $tag(532, 296, 'Water', grid_mw($mw('water')), $col('water'))
+        . $tag(64, 300, $cable < 0 ? 'We sell' : 'We buy', grid_mw(abs($cable)), $col('cable')) . $tag(206, 322, 'Wind', grid_mw($mw('wind')), $col('wind')) . $tag(398, 296, 'Nuclear', grid_mw($mw('nuke')), $col('nuke')) . $tag(532, 296, 'Water', grid_mw($mw('water')), $col('water'))
         . '</svg>';
     // ---- the land
     $gas = array_sum(array_map(fn (array $s): int => $s[1] === 'gas' ? $s[3] : 0, MCC_GRID_STATIONS));
