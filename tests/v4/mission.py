@@ -82,7 +82,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
 
     boss = Session(srv.base)
     boss.login("admin", "adminpass1")
-    count = lambda: int(re.search(r"(\d+) queries", boss.get(PAGE)[2]).group(1))
+    count = lambda: min(int(re.search(r"(\d+) queries", boss.get(PAGE)[2]).group(1)) for _ in range(4))     # one load in many does the city's clocks as well
     count()
     few = count()
     sql("INSERT IGNORE INTO v4_bench_givers (userid, sum, share, open_sum, open_share) SELECT userid, 9000 + userid, 9000 - userid, 9000 + userid, 9000 - userid FROM users WHERE userid > 4 LIMIT 12")

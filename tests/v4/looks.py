@@ -65,6 +65,11 @@ def queries(body):
     return int(re.search(r'class="foot">(\d+) queries', body).group(1))
 
 
+def quiet(s, path):
+    """What a page asks for by itself. One load in many also does the city's clocks (the paper, the trains, the book), so the lowest of a few counts."""
+    return min(queries(s.get(path)[2]) for _ in range(4))
+
+
 def cash(who=2):
     return int(one(f"SELECT money FROM users WHERE userid = {who}"))
 
@@ -224,10 +229,10 @@ def life(a, b, c, more):
     sql("UPDATE users SET jail = 0 WHERE userid = 4")
 
     # lists of faces ask for nothing
-    page = a.get("/halloffame.php")[2]
+    page, before = a.get("/halloffame.php")[2], quiet(a, "/halloffame.php")
     sql("INSERT INTO v4_looks (userid, look, wear, changed) SELECT 600000 + userid, '{}', '{}', UNIX_TIMESTAMP() - userid FROM users")
-    again = a.get("/halloffame.php")[2]
-    check(page.count("k=face") > 3 and queries(again) == queries(page), "a list of faces costs no query, whoever has changed", (page.count("k=face"), queries(page), queries(again)))
+    after = quiet(a, "/halloffame.php")
+    check(page.count("k=face") > 3 and after == before, "a list of faces costs no query, whoever has changed", (page.count("k=face"), before, after))
     got = php("$GLOBALS['mcc_faces'] = null; $l = $db->row('SELECT (' . looks_recent_sql() . ') AS l', looks_recent_params())['l']; looks_boot(2, substr($l, 0, 60), ''); echo look_version(600002) > 1000 ? 'asked again' : 'lost';")
     check(got == "asked again", "a list cut short by the database is noticed and asked for again", got)
     sql("DELETE FROM v4_looks WHERE userid > 600000")
