@@ -202,7 +202,6 @@ body.auth.mc26{background-color:#0B0B0D}
   .tabbar a.on .ic{filter:none}
   .tabbar a,.tabbar label{font:600 11.5px var(--body)}
   .side-nav .nav-a{background:var(--card2)}
-  .nav-fold .nav-a{flex-wrap:wrap;gap:4px 11px}.nav-fold .nav-a span{flex:1 0 65%}.nav-fold .nav-badge{margin-left:29px}
   .side-nav .find{display:flex;margin:0 0 6px}
   input,select,textarea{font-size:16px!important}        /* smaller, and an iPhone zooms the page on focus */
 }

@@ -8,6 +8,8 @@ declare(strict_types=1);
  */
 const MCC_STREET_W = 960;
 const MCC_STREET_ROAD = 262;
+/** What rare weather looks like from the pavement: 'as' in MCC_WEATHER_RARE, kept here because art.php draws a street without the rest of the game. */
+const MCC_STREET_FALLS = ['blackfog' => 'fog', 'redrain' => 'rain', 'whiteout' => 'snow', 'fisthail' => 'storm', 'glassstorm' => 'rain', 'fishrain' => 'rain', 'goldwind' => 'fog'];
 
 /**
  * What stands over the roofs of each city: a tall thing, drawn about its foot at 0,0 and rising to about 250, in one colour. A city without
@@ -179,6 +181,9 @@ function street_figure(string $what): string
 /** The buildings of a district, along the whole of the road. */
 function street_buildings(string $district, array $sky, int $seed): string
 {
+    if (in_array($district, ['old', 'square', 'fields', 'power'], true)) {
+        return street_beyond($district, $sky, $seed);
+    }
     $r = art_random($seed * 131 + crc32($district) % 9973);
     [, , , $far, $near, $lamp, $lit] = $sky;
     $o = $win = '';
@@ -251,7 +256,7 @@ function street_buildings(string $district, array $sky, int $seed): string
 /** What is between you and the street: rain, snow, banks of fog. It stands still, as the rest of the drawing does. */
 function street_weather(string $weather, int $wide): string
 {
-    $as = MCC_WEATHER_RARE[$weather]['as'] ?? $weather;
+    $as = MCC_STREET_FALLS[$weather] ?? $weather;
     $r = art_random(crc32($weather) % 9973);
     $d = '';
     if ($as === 'rain' || $as === 'storm') {
@@ -276,9 +281,93 @@ function street_weather(string $weather, int $wide): string
     return '';
 }
 
+/** The four parts of a city nobody walks for work: Old Town, Courthouse Square, the Fields, and where the wires come in. Drawn for explore.php. */
+function street_beyond(string $district, array $sky, int $seed): string
+{
+    $r = art_random($seed * 137 + crc32($district) % 9973);
+    [, , , $far, $near, $lamp, $lit] = $sky;
+    $base = MCC_STREET_ROAD;
+    $o = $win = '';
+    $pane = function (int $x, int $y, int $w, int $h) use (&$win, $r, $lit): void {
+        $win .= $r(1, 100) <= $lit + 12 ? "M{$x} {$y}h{$w}v{$h}h-{$w}z" : '';
+    };
+    if ($district === 'old') {                               // gables leaning on each other, and a church over them
+        $o = "<path d='M610 {$base}V84l34-74 34 74v" . ($base - 84) . "zM678 {$base}V150h120l24 40v" . ($base - 190) . "zM642 0h4v14h-4zM636 4h16v4h-16z' fill='{$far}'/>";
+        $win = 'M636 104q8-14 16 0v26h-16z';
+        for ($x = -8; $x < MCC_STREET_W; $x += $w + $r(0, 3)) {
+            [$w, $h, $up] = [$r(66, 104), $r(92, 142), $r(34, 58)];
+            [$y, $m] = [$base - $h, $x + intdiv($w, 2)];
+            $wall = ['#33292A', '#2C2A2E', '#382E28', '#2A2D2C'][$r(0, 3)];
+            $o .= "<path d='M" . ($x - 5) . " {$y}L{$m} " . ($y - $up) . 'L' . ($x + $w + 5) . " {$y}z' fill='#1B181B'/><path d='M{$x} {$y}h{$w}v{$h}h-{$w}z' fill='{$wall}'/><path d='M{$x} " . ($y + 44) . "h{$w}M{$m} {$y}v44M{$x} {$y}l" . intdiv($w, 2) . " 44M" . ($x + $w) . " {$y}L{$m} " . ($y + 44) . "' stroke='#17141699' stroke-width='4' fill='none'/>"
+                . "<path d='M" . ($m - 12) . " {$base}v-38q12-16 24 0v38z' fill='#131115'/><path d='M" . ($x + $w - 20) . ' ' . ($y - $up + 4) . "h11v26h-11z' fill='#1B181B'/>";
+            $pane($x + 12, $y + 56, 15, 20);
+            $pane($x + $w - 28, $y + 56, 15, 20);
+            $pane($m - 6, $y - 22, 12, 14);
+        }
+    } elseif ($district === 'square') {                      // the courthouse, its steps, and offices to either side
+        for ($x = -10; $x < MCC_STREET_W; $x += $w + 6) {
+            [$w, $h] = [$r(96, 140), $r(112, 168)];
+            $o .= "<path d='M{$x} " . ($base - $h) . "h{$w}v{$h}h-{$w}z' fill='#26272C'/><path d='M" . ($x - 4) . ' ' . ($base - $h) . 'h' . ($w + 8) . "v7h-" . ($w + 8) . "z' fill='#1A1B1F'/>";
+            for ($y = $base - $h + 20; $y < $base - 40; $y += 34) {
+                for ($wx = $x + 12; $wx < $x + $w - 14; $wx += 26) {
+                    $wx > 236 && $wx < 712 ? null : $pane($wx, $y, 12, 20);      // not through the courthouse
+                }
+            }
+        }
+        $stone = art_mix('#8B8472', $near, 48);
+        $dark = art_mix('#3A362F', $near, 40);
+        $o .= "<path d='M250 {$base}v-10h460v10zM264 252v-9h432v9zM278 243V108h404v135z' fill='{$stone}'/><path d='M262 108L480 34l218 74z' fill='{$stone}'/><path d='M306 101L480 46l174 55z' fill='{$dark}'/><path d='M290 122h380v121H290z' fill='{$dark}'/><path d='M452 160h56v83h-56z' fill='#120F12'/>";
+        for ($x = 296; $x <= 648; $x += 44) {
+            $o .= $x === 472 ? '' : "<path d='M{$x} 122h18v121h-18z' fill='{$stone}'/><path d='M" . ($x - 4) . " 116h26v8h-26zM" . ($x - 4) . " 236h26v7h-26z' fill='{$stone}'/>";
+        }
+        $o .= "<circle cx='480' cy='80' r='13' fill='{$lamp}'/><path d='M480 72v8l6 4' stroke='#1A1712' stroke-width='2.5' fill='none'/>";
+        $win .= 'M462 170h16v30h-16zM482 170h16v30h-16z';
+    } elseif ($district === 'fields') {                      // the end of the tram line: a tent, a grandstand, trees
+        $grass = art_mix('#2E4032', $near, 45);
+        $o = "<path d='M0 196q160-34 330-8t330-14 300 14v80H0z' fill='{$grass}'/>";
+        for ($i = 0; $i < 15; $i++) {
+            [$x, $y, $c] = [$r(0, MCC_STREET_W), $r(168, 214), $r(16, 32)];
+            $o .= "<path d='M" . ($x - 2) . " {$y}h5v" . ($c + 18) . "h-5z' fill='#1B1714'/><circle cx='{$x}' cy='{$y}' r='{$c}' fill='" . art_mix(['#31492F', '#3D5236', '#2A3F33'][$r(0, 2)], $near, 30) . "'/>";
+        }
+        $o .= "<path d='M560 {$base}v-66h250v66zM548 178l262-34 14 36-276 20z' fill='#2A272B'/><path d='M560 214h250M560 230h250M560 246h250' stroke='#6E655C' stroke-width='4'/>";
+        foreach ([[190, 1.0], [330, .72]] as [$x, $z]) {
+            $o .= "<g transform='translate({$x} {$base}) scale({$z})'><path d='M-108 0v-56L0-150 108-56V0z' fill='#8C3B34'/><path d='M-64 0v-88L0-150-22-66V0zM22 0v-66L0-150 64-88V0z' fill='#DACDB0'/><path d='M-20 0L0-62 20 0z' fill='#171317'/><path d='M-2-178h4v30h-4zM2-178l30 9-30 9z' fill='#F2C14E'/></g>";
+        }
+        $o .= "<path class='bulbs' d='M0 120Q240 176 480 116T960 124' stroke='{$lamp}' stroke-width='6' stroke-dasharray='1 25' stroke-linecap='round' fill='none'/>";
+    } else {                                                 // pylons over the hill, a substation, and a hall full of machines
+        foreach ([[120, 1.0], [420, .74], [640, .56]] as [$x, $z]) {
+            $o .= "<path transform='translate({$x} {$base}) scale({$z})' d='M-34 0L-9-236h18L34 0M-26-74L14-150M26-74L-14-150M-34 0L24-74M34 0L-24-74M-58-150H58L9-170H-9zM-46-196H46L8-214H-8z' stroke='{$near}' stroke-width='5' fill='none' stroke-linejoin='round'/>";
+        }
+        $o .= "<path d='M-20 78Q90 130 178 112T376 151M-20 112Q80 150 178 112M462 151Q530 176 608 178M0 60Q60 80 74 66M166 66Q300 150 386 117' stroke='#0009' stroke-width='2.5' fill='none'/>";
+        foreach ([520, 566, 612] as $x) {                    // transformers
+            $o .= "<path d='M{$x} {$base}v-52h36v52z' fill='#3A4046'/><path d='M" . ($x + 6) . " 210v-20M" . ($x + 18) . " 210v-24M" . ($x + 30) . " 210v-20' stroke='#A9A08C' stroke-width='5'/><path d='M" . ($x + 7) . " 220v36M" . ($x + 14) . " 220v36M" . ($x + 21) . " 220v36M" . ($x + 28) . " 220v36' stroke='#23272B' stroke-width='3'/>";
+        }
+        $o .= "<path d='M690 {$base}V138h290v124z' fill='#23262C'/><path d='M684 132h300v10H684z' fill='#17191D'/><path d='M710 126h44v-16h-44zM780 126h44v-16h-44zM850 126h44v-16h-44z' fill='#2E3239'/>";
+        for ($x = 706; $x < 950; $x += 30) {
+            $o .= "<path d='M{$x} 156h20v90h-20z' fill='#101216'/>";
+            for ($y = 162; $y < 240; $y += 9) {
+                $o .= $r(0, 2) === 0 ? '' : "<path d='M" . ($x + 4) . " {$y}h" . $r(3, 11) . "v3h-11z' fill='" . ['#58C7A8', '#6FA8E0', '#F2C14E'][$r(0, 2)] . "'/>";
+            }
+        }
+    }
+    return $o . "<path d='{$win}' fill='{$lamp}' opacity='.9'/>";
+}
+
+/** The address of a district's street as a picture, with nobody in it: the cards on explore.php. */
+function street_url(int $city, string $district, string $weather = ''): string
+{
+    return "art.php?k=street&amp;id={$city}&amp;d={$district}&amp;p=" . art_phase() . ($weather !== '' ? "&amp;x={$weather}" : '') . '&amp;v=1';
+}
+
+/** One street's own number, so that its picture and its page are the same street. */
+function street_seed(int $city, string $district): int
+{
+    return $city * 7 + (int)array_search($district, ['docks', 'downtown', 'market', 'strip', 'yard', 'back', 'old', 'square', 'fields', 'power'], true);
+}
+
 /**
  * The whole drawing, as <svg>. $opt: 'district', 'phase', 'seed', 'figure' (standing by the player), 'walk' => true
- * while they have just set off, 'city' for what stands over its roofs, 'face' for which of its people it is, and for a chase 'gap', 'ride' and 'set'. $says is what it shows, for a screen reader.
+ * while they have just set off, 'bare' => true with nobody there, 'city' for what stands over its roofs, 'face' for which of its people it is, and for a chase 'gap', 'ride' and 'set'. $says is what it shows, for a screen reader.
  */
 function street_scene(string $says, array $opt): string
 {
@@ -325,7 +414,7 @@ function street_scene(string $says, array $opt): string
             default => "<g transform='translate(-2 -28) scale(.62)'>" . street_person('#C39A56') . "</g><path d='M-72-20q2-14 16-16h96q26 0 28 18v9H-72z' fill='" . ($opt['ride'] === 'sports' ? '#B23A2E' : '#8A6A2E') . "'/><path d='M14-36l12-18 4 2-8 16z' fill='#9DB4BC'/><circle cx='-42' cy='-8' r='12' fill='#0C0C0E'/><circle cx='-42' cy='-8' r='5' fill='#C9CDD2'/><circle cx='40' cy='-8' r='12' fill='#0C0C0E'/><circle cx='40' cy='-8' r='5' fill='#C9CDD2'/>" }) . '</g></g>';
     } else {
         $o .= $opt['figure'] !== '' && $opt['figure'] !== 'nobody' ? "<g transform='translate(548 " . (in_array($opt['figure'], ['door', 'window'], true) ? $road : 290) . ")'><g class='them'>" . street_face($opt['city'], $opt['face'], $opt['figure']) . '</g></g>' : '';
-        $o .= "<g transform='translate(418 292)'><g class='you" . (empty($opt['walk']) ? '' : ' walking') . "'>" . street_person('#C39A56') . '</g></g>';
+        $o .= !empty($opt['bare']) ? '' : "<g transform='translate(418 292)'><g class='you" . (empty($opt['walk']) ? '' : ' walking') . "'>" . street_person('#C39A56') . '</g></g>';
     }
     $o .= street_weather($opt['weather'], $W);
     return "<svg class='street p-{$opt['phase']}' viewBox='0 0 {$W} 320' preserveAspectRatio='xMidYMax slice' role='img' aria-label='" . e($says) . "'>{$o}</svg>";

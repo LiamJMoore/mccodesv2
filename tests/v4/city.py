@@ -70,18 +70,32 @@ def explore(s, other):
     sql("UPDATE users SET signedup = signedup - 40 * 86400 WHERE userid = 2")      # the first days have a shorter page: tests/v4/first.py
     _, _, body = s.get("/explore.php")
     part = main_part(body)
-    check("class='city at-" not in part and "href='explore.php?see=map'" in part and queries(body) <= 24, "the city is a list of every address, and the map is one press away", queries(body))
-    rest = part.split("<div class='all-places'>")[1]
+    check("class='city at-" not in part and "href='explore.php?see=map'" in part and queries(body) <= 24, "the city is its districts, and the map is one press away", queries(body))
+    rest = part.split("<div class='all-places pics'>")[1]
+    streets = re.findall(r"class='pic' href='explore.php\?d=(\w+)'><img src='(art.php[^']+)'", rest)
+    drawn = [s.get("/" + html.unescape(x[1])) for x in streets]
+    check(len(streets) == 10 and all(d[0] == 200 and d[2].startswith("<svg") and len(d[2]) > 2000 for d in drawn) and len({d[2] for d in drawn}) == 10, "each has a picture of its own street", [(x[0], d[0]) for x, d in zip(streets, drawn)])
+    plain = main_part(s.get("/explore.php?see=all")[2]).split("<div class='all-places'>")[1]
+    check({page(x) for x in links(plain)} == {page(x) for x in links(rest)} and "<img" not in plain.split("</section>")[0], "and there is the plain list, for whoever wants every address")
+    shown = set()
+    for x in streets:
+        _, _, one = s.get("/explore.php?d=" + x[0])
+        shown |= {page(y) for y in links(main_part(one))}
+        check("<svg class='street" in one and "<ul class='places two'>" in one and queries(one) <= 24, f"{x[0]} has a page", queries(one))
+    hubs = set()
+    for at in ("you", "crime", "fight", "money", "gang", "shops", "out", "people", "help", "mine"):
+        hubs |= {page(y) for y in links(main_part(s.get("/hub.php?at=" + at)[2]))}
+    check({page(x) for x in links(rest)} - {"register.php", "invite.php"} <= shown | hubs, "every door on the list is on its street's page")
     check(re.search(r"href='gym.php'>.*?<em class='hot'>12 energy</em>", rest), "what is waiting shows in the list")
     _, _, body = s.get("/explore.php?see=map")
     city = main_part(body)
     check("class='all-places'" not in city, "the map comes without the list")
     on_map = links(city.split("<div class='city at-")[1])
     in_list = {page(x) for x in links(rest)}
-    lost = [p for p in EXPLORE_V3 if p + ".php" not in in_list]
-    check(not lost, "every place the old page linked is in the list", lost)
+    lost = [p for p in EXPLORE_V3 if p + ".php" not in in_list | hubs]
+    check(not lost, "every place the old page linked is in the city or in the menu's parts", lost)
     menu = {page(x) for x in links(body.split("<nav class=\"side-nav\">")[1].split("</nav>")[0])} - {"explore.php", "logout.php"}
-    check(menu <= in_list, "and everything in the menu", menu - in_list)
+    check(menu <= in_list | hubs | {"hub.php", "index.php"}, "and everything in the menu", menu - in_list - hubs)
     check(len(on_map) >= 34 and {page(x) for x in on_map} <= in_list, "every place on the map is a link, and is in the list too", len(on_map))
     check(all(os.path.isfile(os.path.join(ROOT, page(x))) for x in on_map + links(rest)), "nothing links to a page that is not installed")
     spots = re.findall(r"<li style='left:([\d.]+)%;top:([\d.]+)%'>", city)
