@@ -16,6 +16,22 @@ declare(strict_types=1);
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
  * for players. ResidentGangs.php: their gangs. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ *
+ * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
+ *
+ * resident_does('crime', 2, fn (array $r, array $u, array $marks): bool => ..., 'Up to something')
+ *     One more thing to do with a turn. The number is its weight in the draw beside those in resident_live() (work, train and market
+ *     come to about 6), or one for each trade: ['boxer' => 4, '' => 1]. $r is their row in v4_residents, $u in `users`, both from before the
+ *     turn. It runs as them (resident_as), inside the turn's transaction, and never waits for a lock: a held row undoes the whole turn. True: it
+ *     was done, and is what they were last seen doing, in the words given. False: they do something else. The names in resident_live() are taken.
+ * resident_house_step('firms', 3600, function (array &$m): void { ... })
+ *     Work that is nobody's turn, at most once in so many seconds. It runs outside any transaction and as nobody in particular, one a round,
+ *     whichever has waited longest, holding the residents' lock: so keep it short, and open transactions of its own. A held row is not waited
+ *     for here either. $m are the marks (one short JSON row): keep a value under your own key, and leave the others be. When it goes
+ *     wrong what it did to them is dropped, and it is tried again within five minutes.
+ * resident_on_depart(function (int $id): void { ... })
+ *     Clear up after one who leaves, inside the departure's transaction. They are locked and still in their city and their gang. Players it has
+ *     to lock come lowest number first. If it throws, they stay.
  */
 const MCC_RESIDENT_MARK = '(resident)';
 const MCC_RESIDENT_TARGET = 1000;          // residents in an empty city, unless the staff page says otherwise
@@ -36,6 +52,12 @@ const MCC_RESIDENT_CURVE = [1 => 8, 3 => 24, 5 => 58, 10 => 270, 15 => 780, 20 =
 function resident_named(?string $name): bool
 {
     return $name !== null && (str_ends_with($name, MCC_RESIDENT_MARK) || str_ends_with($name, '(residents)'));
+}
+
+/** Whether a name somebody has typed has the residents' mark in it, or the beginning of it. For names players choose. */
+function resident_marked(string $name): bool
+{
+    return preg_match('/\(\s*resident/i', $name) === 1;
 }
 
 /** The name without its mark: only for places that show the mark themselves. */
@@ -193,6 +215,7 @@ function resident_tick(?float $ms = null): int
         resident_quietly(function () use ($s): void {
             resident_housekeeping($s);
         });
+        resident_steps();
         foreach ($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($ms === null && PHP_SAPI !== 'cli' ? 4 : 60), [time()]) as $r) {
             if ($left() <= 0) {
                 break;
@@ -227,6 +250,44 @@ function resident_quietly(callable $do): mixed
     }
 }
 
+/** The one piece of work other modules have asked for (resident_house_step) that is due and has waited longest. Returns its key, or ''. Call it holding the residents' lock and outside any transaction. */
+function resident_steps(): string
+{
+    if (!$GLOBALS['mcc_resident_steps']) {
+        return '';
+    }
+    $now = time();
+    $m = resident_settings()['marks'];                                   // read again: housekeeping may just have changed them
+    $late = [];
+    foreach ($GLOBALS['mcc_resident_steps'] as $key => $step) {
+        $wait = $now - (int)($m['step'][$key] ?? 0) - $step['every'];
+        if ($wait >= 0) {
+            $late[$key] = $wait;
+        }
+    }
+    if (!$late) {
+        return '';
+    }
+    $key = (string)array_search(max($late), $late, true);
+    ['every' => $every, 'do' => $do] = $GLOBALS['mcc_resident_steps'][$key];
+    $m['step'][$key] = $now;
+    resident_marks_keep($m);                                             // before it starts, so that one that dies does not come back every minute
+    $was = $m;
+    $done = false;
+    resident_quietly(function () use ($do, &$m, &$done): void {
+        $do($m);
+        $done = true;
+    });
+    if (!$done) {
+        $m = $was;
+        $m['step'][$key] = $now - $every + min($every, 300);
+    }
+    if ($m !== $was) {
+        resident_marks_keep($m);
+    }
+    return $key;
+}
+
 /** At most one of these a minute: somebody arrives or leaves, prices are worked out again, or old lines are cleared. */
 function resident_housekeeping(array $s): void
 {
@@ -247,6 +308,9 @@ function resident_housekeeping(array $s): void
         $m['seen'] = [$m['seen'][1] ?? 0, (int)$db->value('SELECT COALESCE(MAX(`imID`), 0) FROM `itemmarket`'), $now];
         $m['players'] = resident_players();
         resident_marks_keep($m);
+        return;
+    }
+    if (resident_news_out($m)) {
         return;
     }
     if (($m['prices'] ?? 0) < $now - 6 * 3600) {
@@ -361,8 +425,19 @@ function resident_depart(int $id = 0): int
     if ($gang > 0) {
         resident_gang_fold($gang);
     }
-    $db->transaction(function () use ($db, $id): void {
-        $u = $db->row('SELECT `userid`, `gang`, `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+    $open = "`status` = 'open' AND (`target` = ? OR `placer` = ?)";
+    $placed = array_map('intval', array_column($db->all("SELECT DISTINCT `placer` FROM `v3_bounties` WHERE {$open}", [$id, $id]), 'placer'));
+    $db->transaction(function () use ($db, $id, $open, $placed): void {
+        bounty_lock($id, ...$placed);                                    // their money is on its way back to them
+        $u = $db->row('SELECT `userid`, `username`, `gang`, `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+        foreach ($db->all("SELECT * FROM `v3_bounties` WHERE {$open} ORDER BY `id` FOR UPDATE", [$id, $id]) as $b) {
+            bounty_end($b, 'withdrawn', e((string)$u['username']) . ' has left the city, and the poster has come down.');
+        }
+        foreach ($GLOBALS['mcc_resident_departs'] as $clear) {
+            $clear($id);
+        }
+        $db->exec('DELETE FROM `v3_stall_stock` WHERE `userid` = ?', [$id]);
+        $db->exec('DELETE FROM `v3_stalls` WHERE `userid` = ?', [$id]);
         $db->exec('DELETE FROM `itemmarket` WHERE `imADDER` = ?', [$id]);
         want_drop($id);
         $db->exec("UPDATE `v3_auctions` SET `status` = 'cancelled' WHERE `seller` = ? AND `status` = 'open' AND `bidder` = 0", [$id]);

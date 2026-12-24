@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $why = stall_open($userid, in_str('name', 200, '', $_POST));
         $said = $why === null ? play_outcome('win', 'Your stall is open', 'The paint is wet. Put something on it.', ['money' => -MCC_STALL_FEE]) : play_outcome('lose', 'Not opened', e($why));
     } elseif ($do === 'rename') {
-        $said = stall_rename($userid, in_str('name', 200, '', $_POST)) ? play_outcome('info', 'Renamed', 'The sign painter shakes your hand and leaves some of it on you.') : play_outcome('lose', 'Not renamed', 'A name is 3 to 40 characters.');
+        $said = stall_rename($userid, in_str('name', 200, '', $_POST)) ? play_outcome('info', 'Renamed', 'The sign painter shakes your hand and leaves some of it on you.') : play_outcome('lose', 'Not renamed', 'A name is 3 to 40 characters, without the mark residents carry.');
     } elseif ($do === 'add') {
         $why = stall_add($userid, in_int('inv', 0, $_POST), in_int('qty', 0, $_POST), in_int('price', 0, $_POST));
         $said = $why === null ? play_outcome('win', 'On the stall', 'It has left your inventory. You will get a message when it sells.') : play_outcome('lose', 'Not added', e($why));

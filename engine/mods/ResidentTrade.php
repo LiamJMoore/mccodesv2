@@ -249,7 +249,7 @@ function resident_auction(array $u): bool
             return true;
         });
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`seller` WHERE `a`.`status` = 'open'") >= MCC_RESIDENT_LOTS) {
+    if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`seller` WHERE `a`.`status` = 'open' AND `a`.`ends` > ?", [time()]) >= MCC_RESIDENT_LOTS) {
         return false;
     }
     $p = $db->row('SELECT * FROM `v4_resident_prices` WHERE `ask` > 0 AND `cost` BETWEEN 50 AND ? ORDER BY RAND() LIMIT 1', [intdiv($money, 2)]);

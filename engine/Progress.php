@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/ResidentHooks.php';
 
 /**
  * What players have done, counted. The game's pages report things as they happen:

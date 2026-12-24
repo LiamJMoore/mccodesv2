@@ -287,6 +287,14 @@ function gang_war_row(int $war): ?array
     return $row;
 }
 
+/** Whether this winner has scored over this loser as often as counts in a day, in the war between their gangs. */
+function gang_war_same(int $won, int $lost, int $winner, int $loser): bool
+{
+    global $db;
+    return (int)$db->value('SELECT COUNT(*) FROM `v4_war_hits` WHERE `war` = (SELECT MAX(`warID`) FROM `gangwars` WHERE (`warDECLARER` = ? AND `warDECLARED` = ?) OR (`warDECLARER` = ? AND `warDECLARED` = ?)) AND `winner` = ? AND `loser` = ? AND `at` > ? AND `points` > 0',
+        [$won, $lost, $lost, $won, $winner, $loser, time() - 86400]) >= MCC_WAR_SAME;
+}
+
 /**
  * A fight between two gangs at war is over: add it to the score. Call with both gangs locked, and only once
  * fight_at_war() has said they are. Only the first few wins by one player over another in a day score, so a war is not
@@ -300,7 +308,7 @@ function gang_war_hit(int $won, int $lost, int $winner, int $loser, int $city, i
     if ($w === null || $w['state'] !== 'on') {
         return;
     }
-    if ((int)$db->value('SELECT COUNT(*) FROM `v4_war_hits` WHERE `war` = ? AND `winner` = ? AND `loser` = ? AND `at` > ? AND `points` > 0', [$war, $winner, $loser, time() - 86400]) >= MCC_WAR_SAME) {
+    if (gang_war_same($won, $lost, $winner, $loser)) {
         $points = 0;
     }
     $side = (int)$w['a'] === $won ? 'a' : 'b';

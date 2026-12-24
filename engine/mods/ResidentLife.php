@@ -20,7 +20,10 @@ const MCC_RESIDENT_REVENGE = [86400, 4 * 86400]; // how long a grudge is nursed
 const MCC_RESIDENT_LESSONS = 2;            // wins against residents that teach a player in full in a day; the rest are worth a tenth
 const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
 const MCC_RESIDENT_JOB_HOURS = 24;
-const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next
+const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
+const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
+const MCC_RESIDENT_NEWS_KEEP = 3000;       // stories kept in the book
+const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
 /**
  * One turn, as one piece of work: written to the disk once, and undone whole if anything in it goes wrong. It never waits
@@ -80,6 +83,9 @@ function resident_live(int $id): void
         }
         $w = resident_words()['trades'][$r['trade']][2] ?? [];
         $does = ['work' => 1 + ($w['work'] ?? 0), 'train' => 2, 'market' => 2 + ($w['market'] ?? 0), 'auction' => $w['auction'] ?? 0, 'stocks' => $w['stocks'] ?? 0, 'street' => 1 + ($w['street'] ?? 0), 'travel' => $w['travel'] ?? 1];
+        foreach ($GLOBALS['mcc_resident_does'] as $what => $more) {              // what other modules have added
+            $does += [$what => max(0, (int)(is_array($more['odds']) ? $more['odds'][$r['trade']] ?? $more['odds'][''] ?? 0 : $more['odds']))];
+        }
         for ($try = 0; $try < 2; $try++) {
             $n = random_int(1, array_sum($does));
             foreach ($does as $what => $odds) {
@@ -95,6 +101,7 @@ function resident_live(int $id): void
                 'stocks' => resident_stocks($u),
                 'street' => resident_street($r, $u, $marks),
                 'travel' => resident_journey($r, $u),
+                default => ($GLOBALS['mcc_resident_does'][$what]['do'])($r, $u, $marks),
             };
             if ($did) {
                 resident_did($id, $what);
@@ -130,19 +137,48 @@ function resident_got(int $id, string $ambition): void
     $db->exec('UPDATE `v4_residents` SET `ambition` = ?, `goal` = ?, `got` = 0 WHERE `userid` = ?', [$next, random_int($all[$next][2], $all[$next][3]), $id]);
     $said = ['shop' => 'has their name over a shop at last', 'name' => 'is known for their fists, as they always wanted', 'world' => 'has been to the end of every line and come back', 'fat' => 'says the dividends will do, from now on', 'job' => 'got the foreman\'s job, and the chair',
         'iron' => 'lifted the anvil outside the smithy', 'lots' => 'was nodded at by the man with the hammer'];
-    wire_post('event', $id, $said[$ambition]);
+    resident_news('want', $id, $said[$ambition], 0, 2);
 }
 
-/** A line on the Wire, if residents have not had one lately: the front page belongs to players. */
-function resident_news(string $kind, int $id, string $text, int $city = 0): void
+/**
+ * Write something residents have done in their story book (v4_resident_news). Nothing else: resident_news_out() chooses what the Wire hears of. Plain
+ * text that follows the name of $id. $kind: 'fight' and 'gang' go on the Wire as that, any other as a happening. $big: 1 for the book alone, 2 for news,
+ * 3 for news that goes first. $b: whom they did it to. In a turn's transaction, so a turn that is undone leaves no story.
+ */
+function resident_news(string $kind, int $id, string $text, int $city = 0, int $big = 1, int $b = 0, int $gang = 0): void
 {
     global $db;
-    $s = resident_settings();
-    if (($s['marks']['news'] ?? 0) < time() - MCC_RESIDENT_LINES) {
-        $s['marks']['news'] = time();
-        resident_marks_keep($s['marks']);
-        wire_post($kind, $id, $text, $city);
+    $n = $db->insert('v4_resident_news', ['at' => time(), 'kind' => $kind, 'a' => $id, 'b' => $b, 'gang' => $gang, 'city' => $city, 'big' => $big, 'text' => substr($text, 0, 200)]);
+    if ($n % 200 === 0) {
+        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ?', [$n - MCC_RESIDENT_NEWS_KEEP]);
     }
+}
+
+/** Put the best story of the last hours on the Wire, if residents have not had a line lately: the front page belongs to players. $m: the marks, which it keeps. Whether it posted one. */
+function resident_news_out(array &$m): bool
+{
+    global $db;
+    $now = time();
+    $last = (int)($m['news'] ?? 0);
+    if ($last >= $now - MCC_RESIDENT_LINES) {
+        return false;
+    }
+    $n = $db->row('SELECT * FROM `v4_resident_news` WHERE `wired` = 0 AND `at` > ? AND `big` >= 2 ORDER BY `big` DESC, `id` DESC LIMIT 1', [$now - MCC_RESIDENT_NEWS_OLD]);
+    if ($n === null) {
+        return false;
+    }
+    [$busy, $gap] = MCC_RESIDENT_LINES_BUSY;
+    if ($last >= $now - $gap && (int)$db->value('SELECT COUNT(*) FROM `v4_wire` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `u`.`user_level` <> 0', [$now - 86400]) >= $busy) {
+        return false;
+    }
+    $db->transaction(function () use ($db, $n): void {
+        if ($db->exec('UPDATE `v4_resident_news` SET `wired` = 1 WHERE `id` = ? AND `wired` = 0', [(int)$n['id']]) === 1) {
+            wire_post(in_array($n['kind'], ['fight', 'gang'], true) ? $n['kind'] : 'event', (int)$n['a'], (string)$n['text'], (int)$n['city']);
+        }
+    });
+    $m['news'] = $now;
+    resident_marks_keep($m);
+    return true;
 }
 
 function resident_exp_need(int $level): int
@@ -155,8 +191,12 @@ function resident_level(array $u): void
 {
     global $db;
     $need = resident_exp_need((int)$u['level']);
-    $db->exec('UPDATE `users` SET `level` = `level` + 1, `exp` = `exp` - ?, `energy` = `energy` + 2, `brave` = `brave` + 2, `maxenergy` = `maxenergy` + 2, `maxbrave` = `maxbrave` + 2, `hp` = `hp` + 50, `maxhp` = `maxhp` + 50 WHERE `userid` = ? AND `level` = ? AND `exp` >= ?',
+    $up = $db->exec('UPDATE `users` SET `level` = `level` + 1, `exp` = `exp` - ?, `energy` = `energy` + 2, `brave` = `brave` + 2, `maxenergy` = `maxenergy` + 2, `maxbrave` = `maxbrave` + 2, `hp` = `hp` + 50, `maxhp` = `maxhp` + 50 WHERE `userid` = ? AND `level` = ? AND `exp` >= ?',
         [$need, (int)$u['userid'], (int)$u['level'], $need]);
+    $now = (int)$u['level'] + 1;
+    if ($up === 1 && $now % 10 === 0) {
+        resident_news('rose', (int)$u['userid'], "is somebody to step aside for now: level {$now}", (int)$u['location'], $now % 50 === 0 ? 3 : 2);
+    }
 }
 
 /** A shift: the pay, a little experience, and what living costs. */
@@ -318,7 +358,7 @@ function resident_fight(int $id, int $target, string $how): string
             resident_bond($id, $target, $out === 'won' ? 1 : -1, $out === 'won' ? 'gotback' : 'missed', ['hit' => time(), 'revenge' => 0]);
         } else {
             resident_book('fights');
-            resident_news('fight', $out === 'won' ? $id : $target, 'got the better of ' . ($out === 'won' ? $them : $me)['username'], (int)$me['location']);
+            resident_news('fight', $out === 'won' ? $id : $target, 'got the better of ' . ($out === 'won' ? $them : $me)['username'], (int)$me['location'], 1, $out === 'won' ? $target : $id);
         }
         return $out;
     });

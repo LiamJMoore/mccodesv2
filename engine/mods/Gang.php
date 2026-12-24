@@ -662,7 +662,7 @@ function gang_name_wrong(string $name, int $gang = 0): string
     if (strlen($name) < $min || strlen($name) > $max || !preg_match('/[A-Za-z0-9\xC0-\xFF]/', $name) || preg_match('/[\x00-\x1F]/', $name)) {
         return "A gang needs a name of {$min} to {$max} characters.";
     }
-    if (stripos($name, 'resident') !== false && str_contains($name, '(')) {
+    if (resident_marked($name)) {
         return 'Only gangs run by residents carry that mark.';
     }
     if (($why = staff_name_taken($name)) !== '') {
@@ -827,18 +827,27 @@ function gang_close_gangs(int $gang): array
  * trace of it goes: applications, offers to surrender, ranks, the building, and its forum.
  *
  * Call inside a transaction with the people in gang_close_people(), the gang and the gangs in gang_close_gangs()
- * locked. $g is its row, read under that lock.
+ * locked. $g is its row, read under that lock. What the city paid a gang of residents is never shared out. $said: the residents' book has been told.
  */
-function gang_close(array $g): void
+function gang_close(array $g, bool $said = false): void
 {
     global $db;
     $gang = (int)$g['gangID'];
+    $city = $db->value('SELECT `city` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang]);
+    $may = null;
+    if ($city !== null) {
+        $may = resident_gang_vault_trim($gang);
+        $g = ['gangMONEY' => min((int)$g['gangMONEY'], $may['money']), 'gangCRYSTALS' => min((int)$g['gangCRYSTALS'], $may['crystals'])] + $g;
+        $said || resident_news('gang', (int)$g['gangPRESIDENT'], 'has lost ' . gang_plain($g['gangNAME']) . ', which was broken in a war', (int)$city, 1, 0, $gang);
+        unset($GLOBALS['mcc_pact_manners']);
+    }
     foreach ($db->all('SELECT `warID` FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ? ORDER BY `warID`', [$gang, $gang]) as $w) {
         gang_war_finish((int)$w['warID'], 'broken', $gang);
     }
     armoury_empty($g);
     // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty, or a purse nobody earned
     $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + house_fold($gang) + siege_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
+    $money = $may === null ? $money : min($money, $may['money']);
     $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first
@@ -850,7 +859,7 @@ function gang_close(array $g): void
     $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `gang` = ?', [$gang]);
     crew_fold($g);
     $db->exec('DELETE FROM `surrenders` WHERE `surWHO` = ? OR `surTO` = ?', [$gang, $gang]);
-    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book', 'v4_gang_chair', 'v4_gang_chair_says', 'v4_turf_aim'] as $table) {
+    foreach (['v4_gang', 'v4_gang_rooms', 'v4_gang_works', 'v4_gang_stock', 'v4_gang_loans', 'v4_gang_moves', 'v4_gang_ranks', 'v4_gang_posts', 'v4_gang_paid', 'v4_gang_deeds', 'v4_gang_goals', 'v4_rolls', 'v4_gang_left', 'v4_gang_ops', 'v4_gang_kit', 'v4_gang_wants', 'v4_gang_lending', 'v4_gang_book', 'v4_gang_chair', 'v4_gang_chair_says', 'v4_turf_aim', 'v4_resident_gangs'] as $table) {
         $db->exec("DELETE FROM `{$table}` WHERE `gang` = ?", [$gang]);
     }
     foreach ($db->all("SELECT `ff_id` FROM `forum_forums` WHERE `ff_auth` = 'gang' AND `ff_owner` = ?", [$gang]) as $f) {

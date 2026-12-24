@@ -179,19 +179,26 @@ function firm_net(array $b): int
 function firm_name(string $name): ?string
 {
     $name = trim((string)preg_replace('/\s+/', ' ', (string)preg_replace('/[\x00-\x1f\x7f]/', '', strip_tags($name))));
-    return strlen($name) < 3 ? null : substr($name, 0, 30);
+    return strlen($name) < 3 || resident_marked($name) ? null : substr($name, 0, 30);
+}
+
+/** Why firm_name() would not have it. */
+function firm_name_wrong(string $name): string
+{
+    return resident_marked($name) ? 'Only residents carry that mark.' : 'It needs a name of at least three letters.';
 }
 
 function firm_open(int $userid, string $kind, string $name): array|string
 {
     global $db;
     $k = firm_kind($kind);
+    $typed = $name;
     $name = firm_name($name);
     if ($k === null) {
         return 'Nobody trades in that.';
     }
     if ($name === null) {
-        return 'It needs a name of at least three letters.';
+        return firm_name_wrong($typed);
     }
     firm_world();
     $out = "You need \${$k['price']} in your pocket.";

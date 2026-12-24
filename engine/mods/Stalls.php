@@ -12,9 +12,11 @@ const MCC_STALL_FEE = 25000;              // to open one; it leaves the game
 const MCC_STALL_LINES = 20;               // different items one stall can stock
 const MCC_STALL_PRICE_MAX = 2000000000;
 
+/** The name as it goes on the sign: '' if it has the residents' mark in it. */
 function stall_name_clean(string $name): string
 {
-    return trim((string)preg_replace('/\s+/', ' ', strip_tags($name)));
+    $name = trim((string)preg_replace('/\s+/', ' ', strip_tags($name)));
+    return resident_marked($name) ? '' : $name;
 }
 
 function stall_of(int $owner): ?array
@@ -28,7 +30,7 @@ function stall_open(int $userid, string $name): ?string
     global $db;
     $name = stall_name_clean($name);
     if (strlen($name) < 3 || strlen($name) > 40) {
-        return 'Give your stall a name of 3 to 40 characters.';
+        return 'Give your stall a name of 3 to 40 characters, without the mark residents carry.';
     }
     $why = 'You cannot afford the ' . money_formatter(MCC_STALL_FEE) . ' pitch fee.';
     $db->attempt(function () use ($db, $userid, $name, &$why) {

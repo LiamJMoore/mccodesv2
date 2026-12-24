@@ -52,14 +52,18 @@ function resident_hours(int $starts): string
 function resident_doing(array $r): string
 {
     if ((int)($r['hospital'] ?? 0) > 0) {
-        return 'In hospital';
+        return 'In hospital for another ' . fair_left(60 * (int)$r['hospital']);
     }
     if ((int)($r['jail'] ?? 0) > 0) {
-        return 'In jail';
+        return 'In jail for another ' . fair_left(60 * (int)$r['jail']);
     }
     $w = resident_words();
     if (!resident_awake((int)$r['starts'])) {
         return $w['doing']['rest'];
+    }
+    $more = $GLOBALS['mcc_resident_does'][$r['doing']]['words'] ?? '';
+    if ($more !== '' && !isset($w['doing'][$r['doing']])) {
+        return $more;
     }
     return $r['doing'] === 'work' ? $w['trades'][$r['trade']][1] ?? 'At work' : ($r['doing'] === 'rest' ? 'Up, and looking for their other shoe' : $w['doing'][$r['doing']] ?? $w['doing']['']);
 }
