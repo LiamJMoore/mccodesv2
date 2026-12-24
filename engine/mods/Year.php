@@ -311,12 +311,15 @@ function year_sky(?string $sky = null): string
     $line = 'M0 20' . implode('', array_map(fn (int $i): string => 'Q' . ($i * 300 + 150) . ' 72 ' . ($i + 1) * 300 . ' 20', range(0, 3)));
     switch ($sky) {
         case 'snow':
-            for ($i = 0; $i < 90; $i++) {
-                $d .= "<circle cx='{$r(0, 1200)}' cy='{$r(0, 185)}' r='" . $r(8, 26) / 10 . "' fill='#fff' opacity='." . $r(4, 9) . "'/>";
+            for ($i = 0; $i < 60; $i++) {
+                $flakes[$i % 5] = ($flakes[$i % 5] ?? '') . "M{$r(0, 1200)} {$r(0, 185)}h0";
+            }
+            foreach ($flakes as $i => $at) {                        // a stroke of no length with a round end is a dot, and a dozen of them are one path
+                $d .= "<path d='{$at}' stroke='#fff' stroke-linecap='round' stroke-width='" . [2, 2.8, 3.4, 4.2, 5][$i] . "' opacity='." . [8, 5, 7, 6, 9][$i] . "'/>";
             }
             break;
         case 'rain':
-            for ($i = 0; $i < 80; $i++) {
+            for ($i = 0; $i < 56; $i++) {
                 $x = $r(0, 1200);
                 $y = $r(0, 160);
                 $d .= "M{$x} {$y}l-5 " . $r(14, 26);
@@ -324,14 +327,14 @@ function year_sky(?string $sky = null): string
             $d = "<path d='{$d}' stroke='#9FC3D6' stroke-width='1.5' opacity='.5'/>";
             break;
         case 'sparks':
+            $ray = '';
+            for ($i = 0; $i < 16; $i++) {
+                $a = $i * M_PI / 8;
+                $far = $i % 2 ? 24 : 36;
+                $ray .= sprintf('M%d %dL%d %d', round(10 * cos($a)), round(10 * sin($a)), round($far * cos($a)), round($far * sin($a)));
+            }
             foreach ([[210, 60, '#E3B53A'], [520, 38, '#EF6A62'], [830, 66, '#8FC7E8'], [1050, 40, '#E3B53A']] as [$x, $y, $c]) {
-                $d .= "<path d='";
-                for ($i = 0; $i < 16; $i++) {
-                    $a = $i * M_PI / 8;
-                    $far = $i % 2 ? 24 : 36;
-                    $d .= sprintf('M%.1f %.1fL%.1f %.1f', $x + 10 * cos($a), $y + 10 * sin($a), $x + $far * cos($a), $y + $far * sin($a));
-                }
-                $d .= "' stroke='{$c}' stroke-width='2.5' stroke-linecap='round'/>";
+                $d .= "<path d='{$ray}' transform='translate({$x} {$y})' stroke='{$c}' stroke-width='2.5' stroke-linecap='round'/>";
             }
             break;
         case 'beams':
@@ -351,11 +354,15 @@ function year_sky(?string $sky = null): string
         case 'flags':
         case 'checks':
             $d = "<path d='{$line}' stroke='#0B0B0D' stroke-width='2'/>";
+            $white = $black = '';
             for ($i = 0, $x = 14; $x < 1190; $x += 32, $i++) {
                 $y = $rope($x);
                 $d .= $sky === 'flags' ? "<path d='M{$x} {$y}h20l-10 24z' fill='" . ['#C5402F', '#E3B53A', '#4C8FB3', '#F1EDE2'][$i % 4] . "'/>"
-                    : "<path d='M{$x} {$y}h22v22h-22z' fill='#F1EDE2'/><path d='M{$x} {$y}h11v11h-11zM" . ($x + 11) . ' ' . ($y + 11) . "h11v11h-11z' fill='#17171A'/>";
+                    : '';
+                $white .= "M{$x} {$y}h22v22h-22z";
+                $black .= "M{$x} {$y}h11v22h11v-11h-22z";
             }
+            $d .= $sky === 'checks' ? "<path d='{$white}' fill='#F1EDE2'/><path d='{$black}' fill='#17171A'/>" : '';
             break;
         case 'lanterns':
             $d = "<path d='{$line}' stroke='#0B0B0D' stroke-width='2'/>";
@@ -368,7 +375,10 @@ function year_sky(?string $sky = null): string
         case 'bulbs':
             $d = "<path d='{$line}' stroke='#0B0B0D' stroke-width='2'/>";
             for ($i = 0, $x = 12; $x < 1195; $x += 24, $i++) {
-                $d .= "<circle cx='{$x}' cy='" . ($rope($x) + 6) . "' r='5' fill='" . ['#F2CF6B', '#EF6A62', '#F2CF6B', '#8FE0B5'][$i % 4] . "'/>";
+                $lit[['#F2CF6B', '#EF6A62', '#F2CF6B', '#8FE0B5'][$i % 4]][] = "M{$x} " . ($rope($x) + 6) . 'h0';
+            }
+            foreach ($lit as $c => $at) {
+                $d .= "<path d='" . implode('', $at) . "' stroke='{$c}' stroke-width='10' stroke-linecap='round'/>";
             }
             break;
         default:

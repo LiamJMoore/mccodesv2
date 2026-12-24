@@ -73,6 +73,7 @@ function mate_notice(array $ir, array $mate, int $now, string $still = ''): arra
         $one = reset($lost);
         $add('fights', 80, ($n === 1 ? e((string)($one['a_name'] ?? 'Somebody')) . ' came for you in the last day.' : mate_n($n, 'different person', 'different people') . ' came for you in the last day.') . ' Ask me who robbed you and I will give you the rest.', ['stance.php', 'See how it went']);
     }
+    $turn = intdiv(intdiv($now, 86400), 5);                              // a remark comes round about once in five days, and by then it is put another way
     $goal = mate_goal($x);
     $have = mate_purse($ir);
     if ($goal !== null) {
@@ -89,7 +90,8 @@ function mate_notice(array $ir, array $mate, int $now, string $still = ''): arra
     $rows = ability_rows($id);
     $points = $lv - skill_spent($rows);
     if ($points >= 2 && !skill_all($rows)) {
-        $add('points', 60, 'You have ' . mate_n($points, 'skill point') . ' in a drawer. They do not gather interest. I checked with the drawer.', ['skills.php', 'Spend them']);
+        $add('points', 60, 'You have ' . mate_n($points, 'skill point') . ' ' . ['in a drawer. They do not gather interest. I checked with the drawer.', 'put by. Whatever you are saving them for, I hope it knows.',
+            'and nothing to show for them. I would spend them on something, even if it is only to see what happens.', 'going spare. I would have them myself, but I have nowhere to keep a skill.'][$turn % 4], ['skills.php', 'Spend them']);
     }
     foreach ([3 => 'Three days we have been talking now. I have stopped being polite, which is a good sign.', 10 => 'Ten days of this. There is more of my story, if you ask who I am.', 30 => 'Thirty days. I know what you are going to ask before you spell it wrong.', 100 => 'A hundred days. I have not got anything clever to say about it. I am glad, that is all.'] as $n => $say) {
         if ((int)$mate['days'] === $n) {
@@ -114,8 +116,10 @@ function mate_notice(array $ir, array $mate, int $now, string $still = ''): arra
         $add('house', 58, 'You could move. ' . e($next['hNAME']) . ' is ' . mate_m((int)$next['hPRICE']) . ' and you have it. More will, better training, and a different ceiling to look at.', ['estate.php', 'The estate agent']);
     }
     $w = weather_at((int)$ir['location'], $now);
-    $add('sky', 20, ucfirst(e(mate_lc((string)($w['name'] ?? 'Weather')))) . ' over ' . e(mate_here($ir)) . ' and ' . $w['temp'] . ' degrees. I only know because I am near the window.', ['weather.php', 'The weather station']);
-    $add('quiet', 1, 'I looked at everything of yours this morning, and none of it was on fire. That is my remark for today.', null);
+    $add('sky', 20, ucfirst(e(mate_lc((string)($w['name'] ?? 'Weather')))) . ' over ' . e(mate_here($ir)) . ' and ' . $w['temp'] . ' degrees. ' . ['I only know because I am near the window.', 'You could have looked. I know. It is nice to be told.', 'The weather station will say the same thing and take longer.',
+        'I have no skin, so I am going by the hats.'][$turn % 4], ['weather.php', 'The weather station']);
+    $add('quiet', 1, ['I looked at everything of yours this morning, and none of it was on fire. That is my remark for today.', 'Nothing wants you today. I went through it twice, because it seemed unlikely.',
+        'All quiet. I have written it down, so that one of us remembers what it was like.', 'I have nothing for you. I could make something up, but then where would we be.'][$turn % 4], null);
     foreach ($all as $n) {
         if ($n['key'] === $still && strlen($n['html']) <= 700) {
             return ['key' => $n['key'], 'html' => $n['html'], 'go' => $n['go']];

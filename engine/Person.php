@@ -208,7 +208,7 @@ function person_back(string $light, string $u): string
         'blinds' => implode('', array_map(fn (int $i): string => px_path('M200 ' . ($i * 46 - 30) . 'l280-46v28l-280 46z', $i % 3 === 1 ? px_mix($hot, '#FFFFFF', .2) : $hot), range(1, 13))),
         'window' => px_path('M250 20h210v330H250z', $hot) . px_line('M355 20v330M250 130h210M250 240h210', '#0B0D11', 14) . px_line('M250 20h210v330H250z', '#0B0D11', 18),
         'dawn' => px_path('M0 210h480v270H0z', $mid) . "<circle cx='330' cy='230' r='130' fill='{$hot}'/>" . px_path('M0 300h60v-60h50v30h40v-70h50v80h60v-40h60v-60h40v90h60v-40h60v250H0z', '#1A111C'),
-        'dots' => px_path('M200 0h280v480H280z', $mid) . "<g fill='{$hot}'>" . implode('', array_map(fn (int $i): string => "<circle cx='" . (290 + $i % 6 * 36) . "' cy='" . (24 + intdiv($i, 6) * 40) . "' r='" . (6 + $i % 6 * 2.4) . "'/>", range(0, 71))) . '</g>',
+        'dots' => px_path('M200 0h280v480H280z', $mid) . "<g stroke='{$hot}' stroke-linecap='round' stroke-dasharray='0 40'>" . implode('', array_map(fn (int $i): string => "<path d='M" . (290 + $i * 36) . " 24v441' stroke-width='" . (12 + $i * 4.8) . "'/>", range(0, 5))) . '</g>',
         'beam' => px_path('M480 480L300 480 180 0h90z', $mid) . px_path('M480 0L240 0 420 480h60z', $hot),
         default => px_path('M240 0h240v480H200z', $mid) . "<circle cx='360' cy='150' r='110' fill='{$hot}'/>" . px_line('M40 20l-20 70M120 120l-24 84M60 260l-20 70M150 330l-22 76M210 30l-20 70M290 20l-24 84M400 40l-24 84M450 200l-22 76M370 290l-22 76M440 360l-20 70', px_mix($hot, '#FFFFFF', .5), 4, "opacity='.7'"),
     };
