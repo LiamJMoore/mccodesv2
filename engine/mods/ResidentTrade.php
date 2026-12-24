@@ -194,6 +194,7 @@ function resident_buys(array $u, array $r): bool
         resident_room($seller, (int)$r['level'], $qty * $price);
         resident_book('bought', $qty * $price, $qty);
         resident_bond($id, $seller, 0, 'sold');
+        resident_wears($u, (int)$r['imITEM']);
         return true;
     });
 }

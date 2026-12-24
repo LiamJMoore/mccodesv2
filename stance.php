@@ -71,7 +71,7 @@ foreach (MCC_ORDER_PLANS as $k => $p) {
     }
     echo '<li><h5>' . ui_icon($p['icon'], 22) . "{$p['name']}</h5><div class='mix'><div class='bar' aria-hidden='true'>{$bar}</div><p>{$say}</p></div><p class='suits'>" . ($k === 'mixed' ? 'What everybody does who has left no orders. A little more guard once you are hurt.' : "<b>Good against</b> {$p['good']} <b>Poor against</b> {$p['poor']}") . '</p></li>';
 }
-echo '</ul><p class="quick">' . ($quick ? 'You are quicker than you are strong or solid, which is what the weak spot asks for.' : 'You are no quicker than you are strong or solid, so the weak spot will pay you less than it pays some.') . ' You use whichever of your weapons does more to them. Your orders hold for every fight another player starts with you. The city\'s own residents do not wait to hear them.</p></section>';
+echo '</ul><p class="quick">' . ($quick ? 'You are quicker than you are strong or solid, which is what the weak spot asks for.' : 'You are no quicker than you are strong or solid, so the weak spot will pay you less than it pays some.') . ' You use whichever of your weapons does more to them. Your orders hold for every fight somebody else starts with you, whether it is a player or one of the city\'s residents.</p></section>';
 $list = orders_fights($userid);
 echo "<section class='came'><h4>Who came for you this week</h4>";
 if (!$list) {

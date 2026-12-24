@@ -33,14 +33,15 @@ return [
     'organ' => ['Chapel organist', 'Playing for six people and a draught', ['work' => 2, 'auction' => 2, 'stocks' => 1]],
 ],
 
-// key => [one word, what it means to you, stat they train, chance in a hundred that they pick a fight when they could, chance they want it back]
+// key => [one word, what it means to you, stat they train, chance in a hundred that they pick a fight when they could, chance they want it back,
+// how they fight when a player starts on them (MCC_ORDER_PLANS)]
 'tempers' => [
-    'hot' => ['Hot-headed', 'Starts things. Remembers who finished them.', 'strength', 9, 95],
-    'cold' => ['Patient', 'Waits. Does not forget while waiting.', 'guard', 2, 90],
-    'sly' => ['Sly', 'Will not hit you first. Not where you can see.', 'agility', 4, 60],
-    'proud' => ['Proud', 'Can take a beating. Cannot take a joke about it.', 'strength', 5, 85],
-    'kind' => ['Good-natured', 'Holds doors. Bad at grudges.', 'guard', 0, 15],
-    'nervy' => ['Nervous', 'Sits facing the door. Knows the other door too.', 'agility', 1, 25],
+    'hot' => ['Hot-headed', 'Starts things. Remembers who finished them.', 'strength', 9, 95, ['first' => 'hard', 'hurt' => 'hard', 'them' => 'hard']],
+    'cold' => ['Patient', 'Waits. Does not forget while waiting.', 'guard', 2, 90, ['first' => 'guard', 'hurt' => 'guard', 'them' => 'hard']],
+    'sly' => ['Sly', 'Will not hit you first. Not where you can see.', 'agility', 4, 60, ['first' => 'spot', 'hurt' => 'guard', 'them' => 'spot']],
+    'proud' => ['Proud', 'Can take a beating. Cannot take a joke about it.', 'strength', 5, 85, ['first' => 'hard', 'hurt' => 'mixed', 'them' => 'hard']],
+    'kind' => ['Good-natured', 'Holds doors. Bad at grudges.', 'guard', 0, 15, ['first' => 'mixed', 'hurt' => 'guard', 'them' => 'mixed']],
+    'nervy' => ['Nervous', 'Sits facing the door. Knows the other door too.', 'agility', 1, 25, ['first' => 'guard', 'hurt' => 'guard', 'them' => 'mixed']],
 ],
 
 // key => [what they want, what is counted, smallest goal, largest goal]

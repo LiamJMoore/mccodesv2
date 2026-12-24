@@ -15,7 +15,7 @@ declare(strict_types=1);
  * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
- * for players. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentTies.php: feuds, and who hangs up their coat. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ * for players. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentGear.php: how strong they are and what they carry. ResidentCare.php: medicine. ResidentTies.php: feuds, and who hangs up their coat. ResidentView.php: what is shown. engine/residents/words.php: the words.
  *
  * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
  *
@@ -351,8 +351,7 @@ function resident_arrive(int $here): int
     }
     $pick = fn (array $of): string => (string)array_keys($of)[random_int(0, count($of) - 1)];
     [$trade, $temper, $ambition] = [$pick($w['trades']), $pick($w['tempers']), $pick($w['ambitions'])];
-    $gear = fn (string $what): int => (int)$db->value("SELECT `itmid` FROM `items` WHERE `{$what}` > 0 AND `itmbuyable` = 1 AND `itmbuyprice` BETWEEN 1 AND ? ORDER BY `itmbuyprice` DESC LIMIT 1 OFFSET " . random_int(0, 2), [300 + 22 * $level ** 3], 0);
-    [$weapon, $armour] = [$gear('weapon'), $gear('armor')];
+    [$weapon, $armour] = [resident_gear_pick('weapon', $level, $trade), resident_gear_pick('armor', $level, $trade)];
     return (int)$db->transaction(function () use ($db, $full, $level, $home, $woman, $weapon, $armour, $trade, $temper, $ambition, $w): int {
         $hp = 50 + 50 * $level;
         $now = time();
@@ -360,11 +359,10 @@ function resident_arrive(int $here): int
         $id = $db->insert('users', ['username' => $full, 'login_name' => 'npc_' . bin2hex(random_bytes(6)), 'userpass' => bin2hex(random_bytes(30)), 'level' => $level, 'user_level' => 0, 'money' => intdiv(resident_pocket($level), 3), 'energy' => 10 + 2 * $level, 'maxenergy' => 10 + 2 * $level,
             'will' => 100, 'maxwill' => 100, 'brave' => 3 + 2 * $level, 'maxbrave' => 3 + 2 * $level, 'hp' => $hp, 'maxhp' => $hp, 'location' => $home, 'gender' => $woman ? 'Female' : 'Male', 'signedup' => $now, 'bankmoney' => -1,
             'equip_primary' => $weapon, 'equip_armor' => $armour, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
-        $stats = ['userid' => $id];
-        foreach (['strength', 'agility', 'guard'] as $s) {
-            $stats[$s] = round(resident_stat($level) * random_int(60, 95) / 100 * ($w['tempers'][$temper][2] === $s ? 1.15 : 1), 4);
+        if (resident_second($id, $level)) {
+            $db->exec('UPDATE `users` SET `equip_secondary` = ? WHERE `userid` = ?', [resident_gear_pick('weapon', $level, $trade, $weapon), $id]);
         }
-        $db->insert('userstats', $stats + ['labour' => 10 + 5 * $level, 'IQ' => 10 + 5 * $level]);
+        $db->insert('userstats', ['userid' => $id] + resident_stats(resident_grade($id, $level), $level, $w['tempers'][$temper][2]) + ['labour' => 10 + 5 * $level, 'IQ' => 10 + 5 * $level]);
         $job = $w['ambitions'][$ambition];
         $rival = (int)$db->value('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY `r`.`rival` > 0, RAND() LIMIT 1', [$home], 0);
         $db->insert('v4_residents', ['userid' => $id, 'state' => 1, 'due' => $now + random_int(30, 1800), 'trade' => $trade, 'temper' => $temper, 'ambition' => $ambition, 'goal' => random_int($job[2], $job[3]), 'starts' => random_int(0, 23), 'home' => $home, 'rival' => $rival, 'came' => $now]);

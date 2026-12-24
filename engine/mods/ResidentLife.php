@@ -63,6 +63,9 @@ function resident_live(int $id): void
             return;
         }
         if ((int)$u['hospital'] > 0 || (int)$u['jail'] > 0) {
+            if ($awake && (int)$u['jail'] === 0 && (int)$u['hospital'] >= MCC_RESIDENT_WARD && random_int(1, MCC_RESIDENT_WARD_ODDS) === 1) {
+                resident_ward($u, resident_settings()['marks']);
+            }
             return;
         }
         if (!$awake) {
@@ -225,7 +228,7 @@ function resident_earns(int $id, int $level, int $amount, string $kind): void
     $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [round(resident_exp_need($level) / 250, 2), $id]);
 }
 
-/** At the gym, until they are as strong as people of their level are; after that they only keep warm. */
+/** At the gym, until they are as strong as somebody of their level and grade gets (resident_grade); after that they only keep warm. */
 function resident_train(array $r, array $u): bool
 {
     global $db;
@@ -234,11 +237,16 @@ function resident_train(array $r, array $u): bool
     $likes = resident_words()['tempers'][$r['temper']][2] ?? 'strength';
     $stat = random_int(1, 2) === 1 ? $likes : ['strength', 'agility', 'guard'][random_int(0, 2)];
     $times = min((int)$u['energy'] - fight_cost($u), 12);
-    if ($s === null || $times < 1 || (float)$s[$stat] >= resident_stat((int)$u['level']) * ($stat === $likes ? 1.2 : 1)) {
+    $most = resident_stat_most($id, (int)$u['level']);
+    if ($s === null || $times < 1 || (float)$s[$stat] >= $most) {
         return false;
     }
     gym_resident($id, $stat);
-    return gym_train($id, $stat, $times) !== null;
+    $gain = gym_train($id, $stat, $times);
+    if ($gain !== null && (float)$s[$stat] + $gain > $most) {        // at a low level one good morning is more than all they should have
+        $db->exec("UPDATE `userstats` SET `{$stat}` = ? WHERE `userid` = ?", [round($most, 4), $id]);
+    }
+    return $gain !== null;
 }
 
 /** Off somewhere by the monorail, home again more often than not. */
@@ -313,8 +321,9 @@ function resident_grudge(array $r, array $u, array $marks): bool
 
 /**
  * A whole fight at once: the attacker is a resident, and nobody is waiting to choose a move. The rules, the locks and
- * the endings are the ones every fight has (engine/mods/Fight.php, engine/Combat.php). Returns 'won', 'lost', 'drawn', or
- * '' if it never began.
+ * the endings are the ones every fight has (engine/mods/Fight.php, engine/Combat.php). A player's standing orders count, and
+ * the fight is written down for them to see on stance.php, finished: nothing about it is ever left to decide. Returns 'won',
+ * 'lost', 'drawn', or '' if it never began.
  */
 function resident_fight(int $id, int $target, string $how): string
 {
@@ -340,10 +349,11 @@ function resident_fight(int $id, int $target, string $how): string
         if ($man !== null) {
             $them['kit']['man'] = $man;
         }
+        $them['kit'] += $player ? array_filter(['orders' => orders_of($target)]) : [];
         $f = ['id' => 0, 'attacker' => $id, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => 0, 'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => 0,
-            'tell' => '', 'slot' => '', 'pace' => fight_pace($me['kit'], $them['kit']), 'kit' => ['a' => $me['kit'], 'd' => $them['kit']], 'log' => []];
+            'tell' => '', 'slot' => '', 'pace' => fight_pace($me['kit'], $them['kit']), 'kit' => ['a' => $me['kit'], 'd' => $them['kit'], 'from' => [(int)$me['hp'], (int)$them['hp']], 'place' => arms_where([$me, $them])], 'log' => []];
         $f['tell'] = fight_policy($f);
-        $slot = fight_best_slot($me['kit'], $them['kit']);
+        $f['slot'] = $slot = fight_best_slot($me['kit'], $them['kit']);
         while ($f['state'] === 'on' && $f['turn'] < 40) {
             $n = random_int(1, 100);
             $f = fight_round($f, $f['tell'] === 'heavy' && $n <= 45 ? 'guard' : ($n <= 60 ? 'strike' : ($n <= 80 ? 'heavy' : 'aim')), $slot);
@@ -351,11 +361,26 @@ function resident_fight(int $id, int $target, string $how): string
         $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['a_hp'], $id]);
         $db->exec('UPDATE `users` SET `hp` = ? WHERE `userid` = ?', [$f['d_hp'], $target]);
         $out = in_array($f['state'], ['on', 'away'], true) ? 'drawn' : $f['state'];
+        if ($player) {
+            $now = time();
+            $f['id'] = $db->insert('v4_fights', ['id' => null, 'state' => ['won' => 'done', 'lost' => 'lost'][$out] ?? 'void', 'ending' => $out === 'won' ? $how : '', 'kit' => json_encode($f['kit']), 'log' => json_encode($f['log']), 'started' => $now, 'acted' => $now, 'ended' => $now] + $f);
+        }
         if ($out === 'won') {
             minder_after($f);                // the other endings go through fight_close(), which sees to it
-            $did = fight_win($GLOBALS['ir'], $target, $how, fight_log_html($f, (string)$me['username'], (string)$them['username']));
+            $did = fight_win($GLOBALS['ir'], $target, $how, fight_log_html($f, (string)$me['username'], (string)$them['username']), $player ? orders_alert($f) : '');
+            if ($did === null && $player) {
+                $db->exec("UPDATE `v4_fights` SET `state` = 'void', `ending` = 'beaten' WHERE `id` = ?", [$f['id']]);
+            }
             if ($did !== null && $did['stole'] > 0) {
                 resident_book('mugged', -$did['stole']);
+            }
+        } elseif ($player && $out === 'drawn') {
+            if ($f['state'] === 'away') {    // their guard got them out of it, and has told them so
+                fight_slip($f, $me, $them);
+            } else {
+                fight_close($f, 'void');
+                event_add($target, "<a href='viewuser.php?u={$id}'>" . e($me['username']) . '</a> attacked you, and gave up on it.' . orders_alert($f));
+                $db->insert('attacklogs', ['attacker' => $id, 'attacked' => $target, 'result' => 'lost', 'time' => $now, 'stole' => 0, 'attacklog' => fight_log_html($f, (string)$me['username'], (string)$them['username'])]);
             }
         } else {
             fight_lose($f, $me, $them);
