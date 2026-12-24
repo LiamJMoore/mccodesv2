@@ -88,7 +88,7 @@ def rich(u=2, n=1000000):
 
 
 def meter(**kw):
-    sql("UPDATE v4_meter SET " + ", ".join(f"{k} = {v}" for k, v in kw.items()) + " WHERE userid = 2")
+    sql("UPDATE v4_meter SET " + ", ".join(f"`{k}` = {v}" for k, v in kw.items()) + " WHERE userid = 2")
 
 
 def fresh():
@@ -221,7 +221,7 @@ def page(p1, twin, p2):
     lag = int(php("echo meter_kit(meter_row(2), meter_home((int)$db->value('SELECT maxwill FROM users WHERE userid = 2')))['lag']['price'];"))
     was = cash()
     out = together([p1, twin], "/meter.php?at=house", do="fit", way="lag", **{"from": 0, "seen": lag})
-    check(was - cash() == lag and one("SELECT lag FROM v4_meter WHERE userid = 2") == "1", "draught strips bought from two browsers at once: one step, one price", (was - cash(), lag))
+    check(was - cash() == lag and one("SELECT `lag` FROM v4_meter WHERE userid = 2") == "1", "draught strips bought from two browsers at once: one step, one price", (was - cash(), lag))
     for post in ({"way": "battery", "from": 0, "seen": 1}, {"way": "battery", "from": 2, "seen": 500}, {"way": "trust", "from": 0, "seen": 0}, {"way": "userid", "from": 2, "seen": 0}):
         send(p1, "/meter.php?at=house", do="fit", **post)
     check(was - cash() == lag and one("SELECT CONCAT(battery, trust < 5, userid) FROM v4_meter WHERE userid = 2") == "012", "a price, a step or a thing made up in the browser buys nothing")

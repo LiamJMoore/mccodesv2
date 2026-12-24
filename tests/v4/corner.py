@@ -322,6 +322,7 @@ def others(srv, s, f):
     text, _ = act(s, act="bet", id=n, on=on, stake=20)
     check("You have a ticket" in text, "a ticket on the town's own", text)
     before = [money(2), money(3)]
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'bouts_5', 1 FROM users")       # the medal for a fifth win pays too, and who wins is luck: had already, so the sums below are the night's own
     sql("UPDATE v4_corner_bouts SET opens = UNIX_TIMESTAMP() - 10 WHERE state = 'booked'")
     sql("UPDATE v4_corner_town SET due = UNIX_TIMESTAMP() - 5")
     logins = [Session(srv.base) for _ in range(4)]
