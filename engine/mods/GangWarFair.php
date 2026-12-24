@@ -49,7 +49,7 @@ function war_bars(int $gang, array $ids = []): array
         LEFT JOIN (SELECT IF(`a` = ?, `b`, `a`) AS `them`, MAX(`ended`) AS `any_at`, MAX(IF(`a` = ? AND `how` <> 'off', `ended`, 0)) AS `ours_at` FROM `v4_wars` WHERE (`a` = ? OR `b` = ?) AND `ended` > ? GROUP BY `them`) AS `p` ON `p`.`them` = `g`.`gangID`
         LEFT JOIN `v4_war_asks` AS `q` ON `q`.`state` = 'open' AND `q`.`until` > ? AND ((`q`.`gang` = ? AND `q`.`on_gang` = `g`.`gangID`) OR (`q`.`on_gang` = ? AND `q`.`gang` = `g`.`gangID`))
         WHERE `g`.`gangID` <> ?" . ($in !== '' ? " AND `g`.`gangID` IN ({$in})" : '') . " AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE (`w`.`warDECLARER` = ? AND `w`.`warDECLARED` = `g`.`gangID`) OR (`w`.`warDECLARED` = ? AND `w`.`warDECLARER` = `g`.`gangID`))
-        ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT 500", [$gang, $since, $gang, $since, $since, $gang, $gang, $gang, $gang, $gang, $gang, $since, $gang, $gang, $gang, $gang, $now - MCC_WAR_AGAIN, $now, $gang, $gang, $gang, $gang, $gang]);
+        ORDER BY `x`.`gang` IS NOT NULL, `g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT 500", [$gang, $since, $gang, $since, $since, $gang, $gang, $gang, $gang, $gang, $gang, $since, $gang, $gang, $gang, $gang, $now - MCC_WAR_AGAIN, $now, $gang, $gang, $gang, $gang, $gang]);
     $out = [];
     foreach ($rows as $r) {
         $id = (int)$r['gangID'];

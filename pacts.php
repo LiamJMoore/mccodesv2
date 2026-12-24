@@ -82,7 +82,7 @@ foreach ($wars as $w) {
 }
 $say = array_map('intval', array_slice(array_values(array_unique(array_filter(array_merge([$gang, $who], ...array_map(fn (array $l): array => [$l[0], $l[1]], array_values($lines)))))), 0, MCC_PACT_SEATS));
 $marks = $say ? implode(', ', array_fill(0, count($say), '?')) : '0';
-$gangs = array_column($db->all("SELECT `gangID`, `gangNAME`, `gangPREF` FROM `gangs` ORDER BY `gangID` = ? DESC, `gangID` IN ({$marks}) DESC, `gangRESPECT` DESC, `gangID` LIMIT 200", [$gang, ...$say]), null, 'gangID');
+$gangs = array_column($db->all("SELECT `gangID`, `gangNAME`, `gangPREF` FROM `gangs` ORDER BY `gangID` = ? DESC, `gangID` IN ({$marks}) DESC, `gangNAME` LIKE '%(residents)', `gangRESPECT` DESC, `gangID` LIMIT 200", [$gang, ...$say]), null, 'gangID');
 $seats = array_slice($gangs, 0, MCC_PACT_SEATS, true);
 
 echo "<div class='pacts'><h3>Treaties</h3><p class='lede'>The city keeps a copy of every promise, and a list of who kept them.</p>{$said}";

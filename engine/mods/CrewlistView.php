@@ -190,7 +190,7 @@ function crew_letters_view(array $l): string
         foreach ($l['asks'] as $a) {
             $id = (int)$a['appGANG'];
             [$f, $m] = gang_colours($id);
-            $o .= "<li style='--f:{$f};--m:{$m}'>" . gang_crest($id, gang_plain($a['gangNAME']), gang_plain($a['gangPREF']), 48) . "<div><b><a href='gangs.php?action=view&amp;ID={$id}'>" . gang_show($a['gangNAME']) . '</a></b><small>' . ((int)$a['appTIME'] > 0 ? 'Sent ' . talk_ago((int)$a['appTIME']) . '. ' : '') . 'Their president was here ' . ((int)$a['laston'] > time() - 900 ? 'just now' : talk_ago((int)$a['laston'])) . '.</small><blockquote>' . text_show(text_cut(text_from_html($a['appTEXT']), 160)) . '</blockquote></div>'
+            $o .= "<li style='--f:{$f};--m:{$m}'>" . gang_crest($id, gang_plain($a['gangNAME']), gang_plain($a['gangPREF']), 48) . "<div><b><a href='gangs.php?action=view&amp;ID={$id}'>" . gang_show($a['gangNAME']) . '</a></b><small>' . ((int)$a['appTIME'] > 0 ? 'Sent ' . talk_ago((int)$a['appTIME']) . '. ' : '') . (resident_named(gang_plain($a['gangNAME'])) ? 'They answer within the half hour.' : 'Their president was here ' . ((int)$a['laston'] > time() - 900 ? 'just now' : talk_ago((int)$a['laston'])) . '.') . '</small><blockquote>' . text_show(text_cut(text_from_html($a['appTEXT']), 160)) . '</blockquote></div>'
                 . crew_form('unask', "<button class='ghost'>Take it back</button>", ['app' => (int)$a['appID']], 'crew-row', 'view=letters') . '</li>';
         }
         $o .= '</ul><p class="quiet">' . count($l['asks']) . ' of ' . MCC_CREW_ASKS_OPEN . ' at once.</p>';
