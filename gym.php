@@ -84,7 +84,7 @@ echo '<h3>' . ($jail ? 'Jail Gym' : 'Gym') . '</h3>';
 if (!$jail) {
     $g = MCC_GYMS[$here];
     [$known, $title] = gym_known($has['mine'][$here]);
-    echo gym_scenes() . "<div class='place-now'>" . gym_scene($here) . "<p><b>{$g['name']}</b><span>{$g['at']}</span></p><p class='known'>{$title}<span>" . number_format($has['mine'][$here]) . ' sessions here</span></p></div>' . resident_strip('train');
+    echo gym_scenes() . "<div class='place-now'>" . gym_scene($here) . "<p><b>{$g['name']}</b><span>{$g['at']}</span></p><p class='known'>{$title}<span>" . number_format($has['mine'][$here]) . ' sessions here</span></p></div>' . ($said === '' ? resident_strip('train') : '');
 }
 echo "<div class='gym-said'>" . ($said !== '' ? $said
     : ($jail ? '<p>One bar, no plates, and somebody always watching. Training counts for half in here.</p>' : "<p>&ldquo;{$g['says'][$known]}&rdquo; <small>" . ucfirst($g['keeper']) . '. Pick what to work on, then how much. One session takes one energy.</small></p>')) . '</div>';

@@ -58,7 +58,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 
 | System | Page | Rules | Worth knowing |
 |---|---|---|---|
-| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
