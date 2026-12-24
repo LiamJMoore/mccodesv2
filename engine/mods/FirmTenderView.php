@@ -49,7 +49,7 @@ function tender_form_html(array $t, array $f, Closure $form): string
     $w = tender_words();
     $g = $w['groups'][(int)$t['grp']];
     $near = [...$g['help'], ...$g['kinds']];
-    $mates = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`stars`, `u`.`username` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE `f`.`state` = 'open' AND `f`.`owner` <> ? AND `f`.`kind` IN (" . implode(', ', array_fill(0, count($near), '?')) . ') ORDER BY `f`.`stars` DESC, `f`.`pull` DESC LIMIT 40', [$f['owner'], ...$near]);
+    $mates = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`stars`, `u`.`username` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE `f`.`state` = 'open' AND `f`.`npc` = 0 AND `f`.`owner` <> ? AND `f`.`kind` IN (" . implode(', ', array_fill(0, count($near), '?')) . ') ORDER BY `f`.`stars` DESC, `f`.`pull` DESC LIMIT 40', [$f['owner'], ...$near]);
     $opts = "<option value='0'>Nobody</option>";
     foreach ($mates as $x) {
         $opts .= "<option value='{$x['id']}'>" . e($x['name']) . ', ' . strtolower(MCC_FIRMS[$x['kind']]['name']) . (in_array($x['kind'], $g['help'], true) ? ', useful here' : '') . ' (' . e($x['username']) . ')</option>';

@@ -12,22 +12,26 @@ declare(strict_types=1);
 const MCC_FIRM_RICH_PAGE = 15;
 const MCC_FIRM_RICH_DAYS = 7;
 
-/** For every trade: ['open' => companies, 'hiring' => with a card in the window, 'free' => places no player holds]. Two queries. */
+/** For every trade: ['open' => players' companies, 'hiring' => with a card in the window, 'free' => places a player could have, 'npc' => residents' companies]. Three queries. */
 function firm_trades(): array
 {
     global $db;
-    $out = array_fill_keys(array_keys(MCC_FIRMS), ['open' => 0, 'hiring' => 0, 'free' => 0]);
-    foreach ($db->all("SELECT `kind`, `size`, COUNT(*) AS `n`, SUM(`hiring` <> '') AS `h` FROM `v4_firms` WHERE `state` = 'open' GROUP BY `kind`, `size`") as $r) {
+    $out = array_fill_keys(array_keys(MCC_FIRMS), ['open' => 0, 'hiring' => 0, 'free' => 0, 'npc' => 0]);
+    foreach ($db->all("SELECT `kind`, `size`, COUNT(*) AS `n`, SUM(`hiring` <> '') AS `h` FROM `v4_firms` WHERE `state` = 'open' AND `npc` = 0 GROUP BY `kind`, `size`") as $r) {
         if (isset($out[$r['kind']])) {
             $out[$r['kind']]['open'] += (int)$r['n'];
             $out[$r['kind']]['hiring'] += (int)$r['h'];
             $out[$r['kind']]['free'] += (int)$r['n'] * array_sum(firm_places($r['kind'], (int)$r['size']));
         }
     }
-    foreach ($db->all("SELECT `f`.`kind`, COUNT(*) AS `n` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` AND `f`.`state` = 'open' GROUP BY `f`.`kind`") as $r) {
+    foreach ($db->all("SELECT `f`.`kind`, COUNT(*) AS `n` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` AND `f`.`state` = 'open' AND `f`.`npc` = 0 GROUP BY `f`.`kind`") as $r) {
         if (isset($out[$r['kind']])) {
             $out[$r['kind']]['free'] = max(0, $out[$r['kind']]['free'] - (int)$r['n']);
         }
+    }
+    foreach (resident_firm_places() as $kind => $all) {
+        $out[$kind]['npc'] = count($all);
+        $out[$kind]['free'] += array_sum(array_column($all, 'free'));
     }
     return $out;
 }
@@ -37,14 +41,19 @@ function firm_trade_free(string $kind): array
 {
     global $db;
     $free = array_fill_keys(array_keys(MCC_FIRMS[$kind]['posts']), 0);
-    foreach ($db->all("SELECT `size`, COUNT(*) AS `n` FROM `v4_firms` WHERE `kind` = ? AND `state` = 'open' GROUP BY `size`", [$kind]) as $r) {
+    foreach ($db->all("SELECT `size`, COUNT(*) AS `n` FROM `v4_firms` WHERE `kind` = ? AND `state` = 'open' AND `npc` = 0 GROUP BY `size`", [$kind]) as $r) {
         foreach (firm_places($kind, (int)$r['size']) as $post => $n) {
             $free[$post] += $n * (int)$r['n'];
         }
     }
-    foreach ($db->all("SELECT `s`.`post`, COUNT(*) AS `n` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `f`.`kind` = ? AND `f`.`state` = 'open' GROUP BY `s`.`post`", [$kind]) as $r) {
+    foreach ($db->all("SELECT `s`.`post`, COUNT(*) AS `n` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `f`.`kind` = ? AND `f`.`state` = 'open' AND `f`.`npc` = 0 GROUP BY `s`.`post`", [$kind]) as $r) {
         if (isset($free[$r['post']])) {
             $free[$r['post']] = max(0, $free[$r['post']] - (int)$r['n']);
+        }
+    }
+    foreach (resident_firm_places($kind)[$kind] ?? [] as $firm) {
+        foreach ($firm['posts'] as $post => $n) {
+            $free[$post] += $n;
         }
     }
     return $free;
@@ -66,7 +75,7 @@ function firm_rich(string $kind, int $page = 1): array
     global $db;
     $net = implode(' - ', ['SUM(`b`.`sales`) + SUM(`b`.`other`)', ...array_map(fn (string $c): string => "SUM(`b`.`{$c}`)", ['goods', 'wages', 'hands', 'running', 'fees', 'upkeep', 'losses'])]);      // firm_net(), in SQL
     $today = firm_today();
-    $from = "FROM `v4_firms` AS `f` INNER JOIN `v4_firm_books` AS `b` ON `b`.`firm` = `f`.`id` AND `b`.`day` BETWEEN ? AND ? WHERE `f`.`kind` = ? AND `f`.`state` = 'open' AND `f`.`owner` IS NOT NULL GROUP BY `f`.`id` HAVING {$net} > 0";
+    $from = "FROM `v4_firms` AS `f` INNER JOIN `v4_firm_books` AS `b` ON `b`.`firm` = `f`.`id` AND `b`.`day` BETWEEN ? AND ? WHERE `f`.`kind` = ? AND `f`.`state` = 'open' AND `f`.`npc` = 0 AND `f`.`owner` IS NOT NULL GROUP BY `f`.`id` HAVING {$net} > 0";
     $with = [$today - MCC_FIRM_RICH_DAYS, $today - 1, $kind];
     $n = (int)$db->value("SELECT COUNT(*) FROM (SELECT `f`.`id` {$from}) AS `x`", $with, 0);
     // two steps and not one: MariaDB 10.11 can turn the ranked list into a lateral join inside a bigger query, and then forgets its LIMIT
@@ -112,7 +121,7 @@ function firm_trades_html(array $me): string
             $n = $all[$key];
             $stats = array_unique(array_map(fn (array $p): string => firm_stat_name($p[1]), array_values($k['posts'])));
             $o .= "<li><a href='firms.php?t=trades&amp;k={$key}'><span class='tr-n'><b>{$k['name']}</b><small>Teaches " . implode(', ', $stats) . "</small></span><span class='tr-c'>" . money_formatter($k['price']) . '<small>' . ((int)$me['level'] >= $k['level'] ? 'to open' : "level {$k['level']}") . "</small></span><span class='tr-p" . ($n['free'] ? '' : ' nil') . "'>" . number_format($n['free']) . '<small>'
-                . ($n['free'] === 1 ? 'place' : 'places') . " free</small></span><span class='tr-w'>" . number_format($n['open']) . '<small>open' . ($n['hiring'] ? ', ' . number_format($n['hiring']) . ' hiring' : '') . '</small></span></a></li>';
+                . ($n['free'] === 1 ? 'place' : 'places') . " free</small></span><span class='tr-w'>" . number_format($n['open']) . '<small>open' . ($n['hiring'] ? ', ' . number_format($n['hiring']) . ' hiring' : '') . ($n['npc'] ? '<br />' . number_format($n['npc']) . ' (residents)' : '') . '</small></span></a></li>';
         }
         $o .= '</ul>';
     }

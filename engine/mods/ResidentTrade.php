@@ -204,7 +204,7 @@ function resident_lists(array $u): bool
     global $db;
     $id = (int)$u['userid'];
     $p = $db->row("SELECT `p`.*, (SELECT IF(`i`.`itmbuyable` = 1, `i`.`itmbuyprice`, 0) FROM `items` AS `i` WHERE `i`.`itmid` = `p`.`item`) AS `new`, (SELECT MIN(`m`.`imPRICE`) FROM `itemmarket` AS `m` INNER JOIN `users` AS `x` ON `x`.`userid` = `m`.`imADDER` AND `x`.`user_level` <> 0 WHERE `m`.`imITEM` = `p`.`item` AND `m`.`imCURRENCY` = 'money') AS `player`
-        FROM `v4_resident_prices` AS `p` WHERE `p`.`ask` > 0 AND `p`.`cost` BETWEEN ? AND ? AND (SELECT COUNT(*) FROM `itemmarket` AS `n` WHERE `n`.`imITEM` = `p`.`item`) < 2 ORDER BY RAND() LIMIT 1", [intdiv((int)$u['money'], 400), (int)$u['money']]);
+        FROM `v4_resident_prices` AS `p` WHERE `p`.`ask` > 0 AND `p`.`cost` BETWEEN ? AND ? AND (SELECT COUNT(*) FROM `itemmarket` AS `n` WHERE `n`.`imITEM` = `p`.`item`) + (SELECT COUNT(*) FROM `v3_stall_stock` AS `k` WHERE `k`.`item` = `p`.`item`) < 2 ORDER BY RAND() LIMIT 1", [intdiv((int)$u['money'], 400), (int)$u['money']]);
     if ($p === null) {
         return false;
     }
