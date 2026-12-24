@@ -48,13 +48,14 @@ def like(level):
 
 print("Sums")
 got = json.loads(php("""echo json_encode(['six' => resident_match_pick([1 => 1, 2 => 9, 3 => 0.5, 4 => 2.1, 5 => 1.2, 6 => 0.1, 7 => 0.9, 8 => 1, 9 => 1]),
-    'few' => resident_match_pick([1 => 90, 2 => 1, 3 => 0.4, 4 => 0.001, 5 => 2.3]), 'none' => resident_match_pick([]), 'zero' => resident_match_pick([7 => 0.0, 8 => 1e12]),
+    'far' => resident_match_pick([1 => 90, 2 => 1, 3 => 0.4, 4 => 0.001, 5 => 2.3], [2, 5]), 'few' => resident_match_pick([1 => 90, 2 => 1, 3 => 0.4, 4 => 0.001, 5 => 2.3]), 'none' => resident_match_pick([]), 'zero' => resident_match_pick([7 => 0.0, 8 => 1e12]),
     'ends' => array_map(function (float $r): string {
         $k = ['level' => 1, 'strength' => 1000.0, 'agility' => 1000.0, 'guard' => 1000.0, 'max' => 1000, 'weapons' => ['primary' => [1, 100]], 'armour_id' => 0, 'armour' => 0, 'damage_bonus' => 0, 'guard_bonus' => 0];
         return fight_read($k, $k, (int)round(100000 * $r), 100000)[0];
     }, [0.499, 0.501, 2.199, 2.201])]);"""))
 check(got["six"] == [1, 3, 4, 5, 7, 8], "six real fights at most, in the order they came, and no foregone one", got["six"])
 check(got["few"] == [2, 5, 3] and got["none"] == [] and sorted(got["zero"]) == [7, 8], "with one real fight, the two least foregone make it three", got)
+check(got["far"] == [2, 3, 1], "a train is worth taking for a real fight, not for a foregone one", got["far"])
 check(got["ends"][0] == "You will probably lose" and got["ends"][1] == "They have the edge" and got["ends"][2] == "You have the better of it" and got["ends"][3] == "This should be short work", "a foregone one is one of the two lines at the ends of fight_read()", got["ends"])
 
 with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:

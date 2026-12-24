@@ -34,12 +34,12 @@ function resident_match_pool(array $me): array
     return $db->all($half(1, MCC_MATCH_ASK[0]) . ' UNION ALL ' . $half(0, MCC_MATCH_ASK[1]) . ' ORDER BY `here` DESC, `apart`, `up` DESC, `turn`, `userid`', [...$with, ...$with]);
 }
 
-/** Which of these to show, in the order they came. $even: how each would go, by number; 1 is an even fight, more is the player's. When there are too few real fights, the least foregone of the others make it up to MCC_MATCH_FEW. */
-function resident_match_pick(array $even): array
+/** Which of these to show, in the order they came. $even: how each would go, by number; 1 is an even fight, more is the player's. When there are too few real fights, the least foregone of the others make it up to MCC_MATCH_FEW, those in $far last: nobody should take a train to a beating. */
+function resident_match_pick(array $even, array $far = []): array
 {
     [$real, $rest] = [[], []];
     foreach ($even as $id => $r) {
-        $r >= MCC_MATCH_REAL[0] && $r < MCC_MATCH_REAL[1] ? $real[] = $id : $rest[$id] = abs(log(max(0.000001, $r)));
+        $r >= MCC_MATCH_REAL[0] && $r < MCC_MATCH_REAL[1] ? $real[] = $id : $rest[$id] = abs(log(max(0.000001, $r))) + (in_array($id, $far, true) ? 1000 : 0);
     }
     asort($rest);
     return array_slice([...$real, ...array_slice(array_keys($rest), 0, max(0, MCC_MATCH_FEW - count($real)))], 0, MCC_MATCH_SHOW);
@@ -63,7 +63,7 @@ function resident_matches(array $me): array
     foreach (array_intersect_key($pool, $who) as $id => $r) {
         $even[$id] = $mine['kit']['max'] / fight_worth($who[$id]['kit'], $mine['kit']) / ((int)$who[$id]['hp'] / fight_worth($mine['kit'], $who[$id]['kit']));
     }
-    return array_map(fn (int $id): array => $pool[$id] + ['kit' => $who[$id]['kit'], 'read' => fight_read($mine['kit'], $who[$id]['kit'], max(1, (int)$mine['hp']), (int)$who[$id]['hp'])], resident_match_pick($even));
+    return array_map(fn (int $id): array => $pool[$id] + ['kit' => $who[$id]['kit'], 'read' => fight_read($mine['kit'], $who[$id]['kit'], max(1, (int)$mine['hp']), (int)$who[$id]['hp'])], resident_match_pick($even, array_keys(array_filter($pool, fn (array $r): bool => (int)$r['here'] === 0))));
 }
 
 /** "Revolver, Knife, Leather Coat", as HTML, from a fighter's kit. '' for bare hands and no coat. */
