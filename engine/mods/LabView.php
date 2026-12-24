@@ -169,7 +169,7 @@ function lab_shelf_view(array $L, array $models, array $x): string
         // asking it things
         $o .= "<details class='more'" . ($asked === $m['id'] ? ' open' : '') . "><summary>Ask it something</summary><div class='qs'>" . implode('', array_map(fn (string $k): string => "<a href='lab.php?t=models&amp;m={$m['id']}&amp;q={$k}#m{$m['id']}'" . ($asked === $m['id'] && $q === $k ? " aria-current='true'" : '') . '>' . e(lab_question($k, $m, $today)) . '</a>', array_keys(MCC_LAB_QUESTIONS))) . '</div>';
         if ($asked === $m['id'] && $q !== '') {
-            $f ??= ['temp' => (int)round($x['temp']), 'price' => $x['price'], 'level' => $x['level'], 'name' => $x['name'], 'bars' => $q === 'bars' ? (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `jail` > 0') : 0];
+            $f ??= ['temp' => (int)round($x['temp']), 'price' => $x['price'], 'level' => $x['level'], 'name' => $x['name'], 'bars' => $q === 'bars' ? (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `user_level` <> 0') : 0];
             $a = lab_answer($m, $q, $today, $f);
             $o .= '<blockquote>' . e($a['said']) . "</blockquote><p class='so " . ($a['right'] ? 'up' : 'down') . "'>" . ui_icon($a['right'] ? 'check' : 'ban', 16) . ' ' . ($a['right'] ? 'And it is so.' : 'It is not so. ' . e($a['so'])) . '</p>';
         }

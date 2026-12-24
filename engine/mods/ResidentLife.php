@@ -205,12 +205,19 @@ function resident_shift(array $u): bool
     global $db;
     [$id, $level] = [(int)$u['userid'], (int)$u['level']];
     $db->transaction(function () use ($db, $id, $level): void {
-        $has = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0);
-        $pay = (int)round(resident_pocket($level) / 6) - max(0, $has - resident_pocket($level));       // over the top of their pocket: spent
-        resident_pay($id, $pay, $pay > 0 ? 'wages' : 'living');
-        $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [round(resident_exp_need($level) / 250, 2), $id]);
+        resident_earns($id, $level, (int)round(resident_pocket($level) / 6), 'wages');
     });
     return true;
+}
+
+/** What a turn's work brings in: the money, less what is over the top of their pocket, which is spent, and a little experience. In a transaction. */
+function resident_earns(int $id, int $level, int $amount, string $kind): void
+{
+    global $db;
+    $has = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0);
+    $pay = $amount - max(0, $has - resident_pocket($level));
+    resident_pay($id, $pay, $pay > 0 ? $kind : 'living');
+    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [round(resident_exp_need($level) / 250, 2), $id]);
 }
 
 /** At the gym, until they are as strong as people of their level are; after that they only keep warm. */
@@ -407,6 +414,7 @@ function resident_remember(array $r, array $u): void
             str_contains($text, 'attacked you and lost') => [-1, 'held'],
             str_contains($text, 'bought your') => [0, 'bought'],
             str_contains($text, 'caught trying') => [1, 'freed'],
+            str_contains($text, 'signed for you') => [2, 'freed'],
             str_contains($text, 'bust') || str_contains($text, 'bail') => [3, 'freed'],
             str_contains($text, 'bought you') || str_contains($text, 'You received') => [1, 'gift'],
             default => [0, ''],

@@ -319,7 +319,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
         }
     }
     $n = $db->row("SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ?) AS `fights`, (SELECT COALESCE(SUM(`stole`), 0) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND `result` = 'won') AS `stolen`,
-        (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0) AS `ward`", [$from, $to, $from, $to]);
+        (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0 AND `user_level` <> 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0) AS `ward`", [$from, $to, $from, $to]);
     return ['stories' => $stories, 'lines' => $lines, 'people' => $people, 'races' => $races, 'next' => $next === null ? null : [(int)$next['off'], city_name((int)$next['city'])], 'market' => $market,
         'rich' => $rich, 'cases' => array_slice($cases, 0, 4), 'jury' => $jury, 'figures' => array_map('intval', $n) + ['new' => count($new)], 'wed' => $wed, 'born' => $born];
 }
