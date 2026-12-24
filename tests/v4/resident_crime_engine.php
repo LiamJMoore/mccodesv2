@@ -306,6 +306,12 @@ for ($i = 10; $i < 15; $i++) {
     $db->transaction(fn () => bounty_seen_off($user($ids[$i]), $user($ids[4])));
 }
 check($one("SELECT COUNT(*) FROM `v3_bounties` WHERE `status` = 'outlived'") === 1 && (int)$user($ids[5])['money'] === 9000 && $one('SELECT COUNT(*) FROM `v4_wire`') === $wire && $one("SELECT COUNT(*) FROM `v4_resident_news` WHERE `text` LIKE 'has outlived%'") === 1, 'a price that is outlived goes back to whoever put it up');
+$mine = $price($ids[4], 3, 5000);
+$db->exec('UPDATE `v3_bounties` SET `purse` = 250, `purse_all` = 250 WHERE `id` = ?', [$mine]);
+for ($i = 10; $i < 16; $i++) {
+    $db->transaction(fn () => bounty_seen_off($user($ids[$i]), $user($ids[4])));
+}
+check($row($mine)['status'] === 'open' && (int)$row($mine)['purse'] === 250 && (int)$row($mine)['seen_off'] === 0, 'but residents who lose to one another do not wear down a price a player has paid for', $row($mine));
 $db->exec("DELETE FROM `v3_bounties`");
 $db->exec('UPDATE `users` SET `money` = 100 WHERE `userid` = ?', [$ids[5]]);
 $price($ids[4], $ids[5], 1000);
