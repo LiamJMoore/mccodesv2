@@ -405,7 +405,7 @@ function resident_remember(array $r, array $u): void
             str_contains($text, 'beat you up') => [-3, 'beat'],
             str_contains($text, 'left you lying') => [-2, 'beat'],
             str_contains($text, 'attacked you and lost') => [-1, 'held'],
-            str_contains($text, 'bought your') => [0, 'bought'],
+            str_contains($text, 'bought your') || str_contains($text, 'from your stall') => [0, 'bought'],
             str_contains($text, 'caught trying') => [1, 'freed'],
             str_contains($text, 'bust') || str_contains($text, 'bail') => [3, 'freed'],
             str_contains($text, 'bought you') || str_contains($text, 'You received') => [1, 'gift'],
