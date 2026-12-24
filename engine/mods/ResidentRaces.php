@@ -10,8 +10,10 @@ declare(strict_types=1);
  * motors_accept() while both lock-ups are held), and for resident_race_most() of the player's level at the most. Residents never enter the day's courses, which pay prizes.
  */
 const MCC_RESIDENT_WALL = 8;                       // challenges of theirs up at once...
+const MCC_RESIDENT_WALL_SHOWN = 3;                 // ...of which a player sees the nearest few...
 const MCC_RESIDENT_WALL_LOW = [4, 12, 3];          // ...with room among them for this many from residents between these levels
-const MCC_RESIDENT_WALL_STAKE = [60, 100];         // percent of the most they race for at their own level
+const MCC_RESIDENT_WALL_STAKE = [60, 100];         // percent of the most they race for at their own level...
+const MCC_RESIDENT_WALL_STAKE_LOW = [60, 70];      // ...and between those levels, so that a player somewhat below them may take it too
 const MCC_RESIDENT_WALL_HOURS = 20;                // so long they leave one another's challenges to players
 const MCC_RESIDENT_WALL_KEEP = 3 * 86400;          // and a race between two of them is forgotten after this
 
@@ -19,9 +21,14 @@ const MCC_RESIDENT_WALL_KEEP = 3 * 86400;          // and a race between two of 
 function resident_raced(int $player, bool $lock = false): bool
 {
     global $db;
+    $since = time() - 86400;
+    if (!$lock) {                                 // the page's way: one query
+        return $db->value("SELECT 1 FROM ((SELECT `to_user` AS `id` FROM `v4_motor_duels` WHERE `from_user` = ? AND `status` = 'done' AND `closed` > ?) UNION ALL (SELECT `from_user` FROM `v4_motor_duels` WHERE `to_user` = ? AND `status` = 'done' AND `closed` > ?)) AS `d`
+            INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `d`.`id` LIMIT 1", [$player, $since, $player, $since]) !== null;
+    }
     $them = [];
     foreach (['from_user' => 'to_user', 'to_user' => 'from_user'] as $me => $other) {
-        array_push($them, ...array_column($db->all("SELECT `{$other}` AS `id` FROM `v4_motor_duels` WHERE `{$me}` = ? AND `status` = 'done' AND `closed` > ?" . ($lock ? ' LOCK IN SHARE MODE' : ''), [$player, time() - 86400]), 'id'));
+        array_push($them, ...array_column($db->all("SELECT `{$other}` AS `id` FROM `v4_motor_duels` WHERE `{$me}` = ? AND `status` = 'done' AND `closed` > ? LOCK IN SHARE MODE", [$player, $since]), 'id'));
     }
     return $them && $db->value('SELECT 1 FROM `v4_residents` WHERE `userid` IN (' . implode(', ', array_fill(0, count($them), '?')) . ') LIMIT 1', $them) !== null;
 }
@@ -74,7 +81,8 @@ function resident_race_post(array $u): bool
     if ($db->value('SELECT 1 FROM `v4_motor_duels` WHERE `from_user` = ? AND `expires` > ? LIMIT 1', [$id, time() + (MCC_MOTORS_DUEL_HOURS - 24) * 3600]) !== null) {
         return false;
     }
-    $stake = max(MCC_MOTORS_STAKE_MIN, intdiv(resident_race_most($level) * random_int(...MCC_RESIDENT_WALL_STAKE), 1000) * 10);
+    $share = random_int(...($level >= $from && $level <= $to ? MCC_RESIDENT_WALL_STAKE_LOW : MCC_RESIDENT_WALL_STAKE));
+    $stake = max(MCC_MOTORS_STAKE_MIN, intdiv(resident_race_most($level) * $share, 1000) * 10);
     if ($stake > (int)$u['money'] || ($car = resident_race_car($id)) === null) {
         return false;
     }

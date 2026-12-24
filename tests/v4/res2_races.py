@@ -63,7 +63,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     cars = [r[0] for r in sql("SELECT id FROM v4_motor_cars WHERE userid = 2 ORDER BY id")]
     folk = sql("SELECT u.userid, u.username, MAX(c.id) FROM users u INNER JOIN v4_residents r ON r.userid = u.userid AND r.state = 1 INNER JOIN v4_motor_cars c ON c.userid = u.userid WHERE u.level BETWEEN 5 AND 12 GROUP BY u.userid, u.username ORDER BY u.userid LIMIT 5")
     duels = []
-    for uid, name, cid in folk:
+    for uid, name, cid in folk[:4]:
         sql(f"INSERT INTO v4_motor_duels (from_user, to_user, day, course, stake, car, plan, expires) VALUES ({uid}, 0, CURDATE(), 1, 300, {cid}, 'save', UNIX_TIMESTAMP() + 80000)")
         duels.append(num("SELECT MAX(id) FROM v4_motor_duels"))
         sql(f"UPDATE v4_motor_cars SET duel = {duels[-1]} WHERE id = {cid}")

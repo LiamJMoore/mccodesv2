@@ -70,10 +70,10 @@ $db->exec('DELETE FROM `v4_motor_duels` WHERE `from_user` = ?', [$low[0]]);
 $db->exec('UPDATE `v4_motor_cars` SET `duel` = 0, `cond` = 80 WHERE `userid` = ?', [$low[0]]);
 check($post($low[3]), 'a place that comes free is taken');
 $seen = motors_open(2, 7);
-check(count($seen) >= 2 && max(array_column($seen, 'stake')) <= resident_race_most(7) && array_unique(array_column($seen, 'resident')) == [1], 'level 7 has at least two residents to race, all within the limit', array_column($seen, 'stake'));
+check(count($seen) >= 3 && max(array_column($seen, 'stake')) <= resident_race_most(7) && array_unique(array_column($seen, 'resident')) == [1], 'level 7 has three residents to race, all within the limit', array_column($seen, 'stake'));
 check($seen === motors_open(2, 7), 'and the same ones on the next look');
 $seen = motors_open(2, 40);
-check((int)$seen[0]['level'] === 40 && count($seen) === MCC_MOTORS_OPEN_SHOWN, 'the nearest in level come first', array_column($seen, 'level'));
+check((int)$seen[0]['level'] === 40 && count($seen) === MCC_RESIDENT_WALL_SHOWN, 'the nearest in level are the ones shown', array_column($seen, 'level'));
 
 echo "\n# taking one\n";
 $db->exec('UPDATE `users` SET `level` = 7, `money` = 100000, `jail` = 0, `hospital` = 0 WHERE `userid` IN (2, 3)');

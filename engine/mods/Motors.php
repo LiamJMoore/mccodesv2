@@ -1188,7 +1188,8 @@ function motors_open(int $userid, int $level): array
         WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`expires` > ? AND `d`.`from_user` <> ? AND `d`.`stake` <= IF(`u`.`user_level` = 0, ?, ?)
             AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = ? AND `bl_ADDED` = `d`.`from_user`)) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `d`.`from_user` AND `bl_ADDED` = ?)
         ORDER BY `u`.`user_level` = 0, IF(`u`.`user_level` = 0, ABS(CAST(`u`.`level` AS SIGNED) - ?), 0), `d`.`id` DESC LIMIT " . MCC_MOTORS_OPEN_SHOWN, [time(), $userid, resident_race_most($level), motors_stake_max($level, PHP_INT_MAX), $userid, $userid, $level]);
-    return array_sum(array_column($open, 'resident')) > 0 && resident_raced($userid) ? array_values(array_filter($open, fn (array $d): bool => (int)$d['resident'] === 0)) : $open;
+    $players = array_values(array_filter($open, fn (array $d): bool => (int)$d['resident'] === 0));
+    return count($players) === count($open) || resident_raced($userid) ? $players : array_slice($open, 0, count($players) + MCC_RESIDENT_WALL_SHOWN);
 }
 
 /** Give the stake back and free the car. $as is what became of it. For use with the challenger's rows locked. */

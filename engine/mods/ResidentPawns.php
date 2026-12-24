@@ -41,5 +41,10 @@ function resident_pawn_leave(): int
 }
 
 resident_house_step('pawns', MCC_RESIDENT_PAWNS_EVERY, function (array &$m): void {
+    global $db;
+    if ($db->value('SELECT 1 FROM `v4_resident_prices` LIMIT 1') === null) {      // a new game: nothing has a price yet, but soon will
+        $m['step']['pawns'] = time() - MCC_RESIDENT_PAWNS_EVERY + 300;
+        return;
+    }
     resident_pawn_leave();
 });
