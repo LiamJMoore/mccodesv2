@@ -37,6 +37,8 @@ if (!$cities) {
     $h->endpage();
     exit;
 }
+// the list itself is on one page only: engine/mods/ResidentMatch.php
+echo "<p class='quiet'>Looking for a fight? <a href='targets.php#near'>Who is worth the walk</a> says how each would go before you spend the energy.</p>";
 if (count($cities) > 1) {
     echo "<nav class='tabs' aria-label='City'>";
     foreach ($cities as $id => $c) {
