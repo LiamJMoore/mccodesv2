@@ -74,6 +74,7 @@ function resident_retire(): int
     $now = time();
     $r = $db->row('SELECT `r`.`userid`, `r`.`came`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND ((`u`.`level` >= ? AND `r`.`came` < ?) OR `r`.`came` < ?) AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND ' . MCC_RESIDENT_FREE_SQL . "
         AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`status` = 'open' AND (`y`.`target` = `r`.`userid` OR `y`.`placer` = `r`.`userid`)) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
+        AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` INNER JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = `f`.`id` INNER JOIN `users` AS `w` ON `w`.`userid` = `s`.`userid` AND `w`.`user_level` <> 0 WHERE `f`.`owner` = `r`.`userid`)
         AND NOT EXISTS (SELECT 1 FROM `v4_resident_ties` AS `t` WHERE `t`.`kind` = 'feud' AND (`t`.`a` = `r`.`userid` OR `t`.`b` = `r`.`userid`))
         ORDER BY (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `u`.`level` DESC, `r`.`came` LIMIT 1", [$level, $now - $days * 86400, $now - MCC_RETIRE_DAYS * 86400]);
     if ($r === null) {
