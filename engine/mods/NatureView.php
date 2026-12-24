@@ -35,15 +35,27 @@ function nature_ribbon(string $key): string
     return $m === null ? '' : "<p class='na-motto'><b lang='la'>{$m[1]}</b><span>{$m[2]}</span></p>";
 }
 
+const MCC_NATURE_CARD = ['lead', 'beside', 'alias', 'catch', 'win', 'lose', 'walk', 'motto', 'habits', 'met', 'hidden'];
+
+function nature_card_join(string $as, string $users): string
+{
+    return "LEFT JOIN `v4_nature` AS `{$as}` ON `{$as}`.`userid` = `{$users}`.`userid`";
+}
+
+/** What nature_card() needs, for a page that reads the player anyway: columns na_lead and so on, of v4_nature joined with nature_card_join(). */
+function nature_card_sql(string $as): string
+{
+    return implode(', ', array_map(fn (string $c): string => "`{$as}`.`{$c}` AS `na_{$c}`", MCC_NATURE_CARD));
+}
+
 /**
  * The card on a profile: what the city takes them for, what they say, how they come in, and their habits. One read, or none for somebody
  * computer-run. $mine: it is their own profile, where there is something to say even while there is nothing to show.
  */
-function nature_card(int $userid, bool $mine = false): string
+function nature_card(int $userid, bool $mine, array $row): string
 {
-    global $db;
     $css = "<link href='" . ui_file('css/nature.css') . "' rel='stylesheet' />";
-    $r = $db->row('SELECT `lead`, `beside`, `alias`, `catch`, `win`, `lose`, `walk`, `motto`, `habits`, `met`, `hidden` FROM `v4_nature` WHERE `userid` = ?', [$userid]);
+    $r = $row['na_met'] === null ? null : array_combine(MCC_NATURE_CARD, array_map(fn (string $c): mixed => $row["na_{$c}"], MCC_NATURE_CARD));
     if ($r === null || (int)$r['met'] === 0 || (int)$r['hidden'] === 1) {
         if (!$mine) {                                           // what they say in a fight is still heard, so it can still be reported
             return $r !== null && nature_heard($r) ? "{$css}<p class='na-hint'>" . nature_animal('', 34) . "<span>They have things to say in a fight. <a href='nature.php?u={$userid}'>Report what they say</a>.</span></p>" : '';

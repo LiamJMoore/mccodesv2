@@ -348,8 +348,8 @@ function feed_door(int $userid): string
 }
 
 /** One line for a profile (viewuser.php), or '' when nobody listens. */
-function feed_fact(int $userid): string
+function feed_fact(int $userid, int $n): string
 {
-    $rank = feed_rank($n = feed_ears([$userid])[$userid] ?? 0);
+    $rank = feed_rank($n);
     return $rank === null ? '' : "<dt>" . MCC_FEED_NAME . "</dt><dd><a href='feed.php?who={$userid}'>{$rank[1]}</a>, " . ($n === 1 ? 'one listener' : number_format($n) . ' listeners') . '</dd>';
 }

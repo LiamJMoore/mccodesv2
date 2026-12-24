@@ -315,7 +315,7 @@ def results(a, b):
     sql("UPDATE v4_nature SET said_at = 0 WHERE userid = 2")
     other = next(k for k in range(n, n + 50) if zlib.crc32(f"2|crime|{k}".encode()) % 8)
     check(ask(other) == [] and ask(due("crime", n), "$GLOBALS['userid'] = 3;") == [], "most results are never asked about, and nobody gets somebody else's")
-    q = php("$_SESSION = []; $GLOBALS['userid'] = 2; $a = $db->num_queries; nature_hint(2, 'crime', %d); nature_say(); $b = $db->num_queries; $_SESSION = ['nature_at' => time()]; nature_hint(2, 'crime', %d); nature_say(); $c = $db->num_queries; nature_settle(2, null, 0); $d = $db->num_queries; nature_card(2); return [$b - $a, $c - $b, $d - $c, $db->num_queries - $d];" % (other, due("crime", n)))
+    q = php("$_SESSION = []; $GLOBALS['userid'] = 2; $a = $db->num_queries; nature_hint(2, 'crime', %d); nature_say(); $b = $db->num_queries; $_SESSION = ['nature_at' => time()]; nature_hint(2, 'crime', %d); nature_say(); $c = $db->num_queries; nature_settle(2, null, 0); $d = $db->num_queries; nature_card(2, false, $db->row('SELECT ' . nature_card_sql('na') . ' FROM users AS u ' . nature_card_join('na', 'u') . ' WHERE u.userid = 2')); return [$b - $a, $c - $b, $d - $c, $db->num_queries - $d];" % (other, due("crime", n)))
     check(q[:2] == [0, 0] and q[2] <= 7 and q[3] == 1, "a result that is not asked about costs no query at all, and the card on a profile one", q)
 
     print("\nwhat is said over somebody, and from the floor")

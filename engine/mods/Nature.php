@@ -18,7 +18,7 @@ declare(strict_types=1);
  *
  * For other parts of the game:
  *     nature_of($userid)              ['title', 'lead', 'beside', 'alias', 'catch', 'walk'] or null. One small read. Text of 'catch' is HTML, safe to print
- *     nature_card($userid)            the card on a profile, or ''. One small read
+ *     nature_card($userid, $mine, $row)  the card on a profile; its columns come from nature_card_sql()
  *     nature_hint($userid, 'work', 12)   after a result of theirs: now and then it gets a line that only somebody like them would get
  *
  * What a player writes themselves goes through text_clean() and text_show(), like everything else that players write. Whoever may not write
