@@ -66,11 +66,11 @@ function resident_crime(array $u): bool
     return true;
 }
 
-/** Into a cell. The minutes run down with everybody else's. */
+/** Into a cell. The minutes run down with everybody else's. Never a player: their sentences are for arrest_minutes() (Arrest.php), which has the first of them written down. */
 function resident_jailed(int $id, int $minutes, string $why): void
 {
     global $db;
-    $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$minutes, substr($why, 0, 255), $id]);
+    $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ? AND `user_level` = 0', [$minutes, substr($why, 0, 255), $id]);
     resident_book('jailed');
 }
 

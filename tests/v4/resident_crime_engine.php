@@ -124,6 +124,10 @@ for ($i = 0; $i < 20; $i++) {
 check($jailed === 0, 'nobody is taken away in the middle of a fight with a player');
 $db->exec('DELETE FROM `v4_fights`');
 
+resident_jailed(3, 50, 'Never');
+check((int)$user(3)['jail'] === 0, 'and nothing here can put a player away');
+$db->exec("DELETE FROM `v4_resident_book` WHERE `kind` = 'jailed'");
+
 // a whole turn of it
 $fresh();
 $odds('100');
