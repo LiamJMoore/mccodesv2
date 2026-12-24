@@ -22,7 +22,7 @@ const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
 const MCC_RESIDENT_JOB_HOURS = 24;
 const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
 const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
-const MCC_RESIDENT_NEWS_KEEP = 3000;       // stories kept in the book
+const MCC_RESIDENT_NEWS_KEEP = [3000, 30 * 86400];      // so many stories stay in the book, whatever they are, and news for this long: a thousand residents have two thousand fights a day
 const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
 /**
@@ -150,7 +150,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
     global $db;
     $n = $db->insert('v4_resident_news', ['at' => time(), 'kind' => $kind, 'a' => $id, 'b' => $b, 'gang' => $gang, 'city' => $city, 'big' => $big, 'text' => substr($text, 0, 200)]);
     if ($n % 200 === 0) {
-        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ?', [$n - MCC_RESIDENT_NEWS_KEEP]);
+        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?)', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
     }
 }
 
