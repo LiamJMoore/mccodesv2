@@ -135,8 +135,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'use_timestamps_over_crons'")
     sql("UPDATE v4_residents SET due = 1")
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 2 MINUTE")
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_resident_due'")
     code, _, body = p.get("/index.php")
-    check(code == 200 and "player1" in body and int(one("SELECT COUNT(*) FROM v4_residents WHERE due > 1") or 0) in range(0, 5), "a page the timed jobs ride on gives a few of them a turn, and is still the player's own page")
+    check(code == 200 and "player1" in body and int(one("SELECT COUNT(*) FROM v4_residents WHERE due > 1") or 0) in range(1, 5), "a page the timed jobs ride on gives one of them a turn, and is still the player's own page")
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     check("Residents:" not in log and "fault" not in log, "and nothing went wrong behind it", [x for x in log.splitlines() if "Residents:" in x or "fault" in x][:3])
 

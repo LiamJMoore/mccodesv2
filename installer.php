@@ -136,7 +136,7 @@ function installer_form(array $v, array $wrong): void
         . "<div class='in-f'><label for='gender'>Gender in the game</label><select id='gender' name='gender'><option" . ($v['gender'] === 'Male' ? ' selected' : '') . '>Male</option><option' . ($v['gender'] === 'Female' ? ' selected' : '') . '>Female</option></select></div>'
         . "</section><section><h2>The city</h2><label class='in-pick'><input type='checkbox' name='world' id='world' value='1'" . $on($v['world'] === '1') . " /><span><b>Start with a ready-made city</b><small>Whole cities, with crimes, shops, items, houses, jobs, courses and people to fight. You can change all of it. Leave it out to build your own from nothing.</small></span></label>"
         . "</section><section><h2>What keeps time</h2><p>Energy, jail and wages move by the clock. Something has to wind it.</p><label class='in-pick'><input type='radio' name='jobs' value='pages'" . $on($v['jobs'] !== 'server') . " /><span><b>Visitors</b><small>Each page somebody opens does whatever is due. There is nothing to set up. Choose this if you are not sure.</small></span></label>"
-        . "<label class='in-pick'><input type='radio' name='jobs' value='server'" . $on($v['jobs'] === 'server') . " /><span><b>The server's own timer</b><small>Steadier for a busy game. You will be given four lines for its crontab.</small></span></label></section>"
+        . "<label class='in-pick'><input type='radio' name='jobs' value='server'" . $on($v['jobs'] === 'server') . " /><span><b>The server's own timer</b><small>Steadier for a busy game. The city goes on with nobody in it. You will be given one line for its cron page.</small></span></label></section>"
         . "<p class='in-go'><button>Build the game</button> <small>It takes up to a minute. Press it once.</small></p></form>";
     installer_foot();
 }
@@ -357,11 +357,10 @@ function installer_done(array $v, string $code, string $config, $city): void
     } else {
         echo '<h2>In the city</h2><p>Nothing yet, as you asked. Build it from the staff panel, or change your mind there under Ready-made city.</p>';
     }
-    if ($v['jobs'] === 'server') {
-        $at = escapeshellarg(__DIR__ . '/crons/CronHandler.php');
-        echo '<h2>The server\'s timer</h2><p>Add these four lines to the crontab. Until you do, nobody heals and nothing refills. If you would rather not, turn on "Run timed jobs from page loads" under Settings. Never both.</p><pre tabindex="0">'
-            . installer_safe("* * * * * php {$at} cron=minute-1 code={$code}\n*/5 * * * * php {$at} cron=minute-5 code={$code}\n0 * * * * php {$at} cron=hour-1 code={$code}\n0 0 * * * php {$at} cron=day-1 code={$code}") . '</pre>';
-    }
+    $php = @is_executable(PHP_BINDIR . '/php') ? PHP_BINDIR . '/php' : 'php';
+    echo '<h2>The city\'s clock</h2><p>' . ($v['jobs'] === 'server' ? 'Add this one line to your host\'s cron page (Cron Jobs in cPanel). Until you do, nobody heals and nothing refills.'
+        : 'Visitors wind it, as you asked. With this one line in your host\'s cron page (Cron Jobs in cPanel) the city also goes on when nobody is in it.') . ' The staff panel has it too, under Residents, where it also says whether it works.</p><pre tabindex="0">'
+        . installer_safe('* * * * * ' . escapeshellarg($php) . ' ' . escapeshellarg(__DIR__ . '/clock.php') . ' ' . escapeshellarg("code={$code}") . ' >/dev/null 2>&1') . '</pre>';
     if ($config === '') {
         echo '<h2>Before you tell anybody</h2><ul class="in-list">' . ($gone ? '<li>The installer has deleted itself.</li>'
             : (is_file('installer.lock') ? '<li><b>Delete installer.php from the server.</b> It could not do that itself, so it has locked itself.</li>' : '<li><b>Delete installer.php from the server now.</b> It could neither delete nor lock itself.</li>'))

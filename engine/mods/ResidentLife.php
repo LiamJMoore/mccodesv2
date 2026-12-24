@@ -12,8 +12,9 @@ declare(strict_types=1);
  */
 const MCC_RESIDENT_FAIR_LEVEL = 5;         // they do not attack anybody below this level...
 const MCC_RESIDENT_FAIR_DAYS = 3;          // ...or who joined less than this many days ago...
-const MCC_RESIDENT_FAIR_SEEN = 7200;       // ...or has not been about for this many seconds...
+const MCC_RESIDENT_FAIR_SEEN = 900;        // ...or has not been about for this many seconds...
 const MCC_RESIDENT_FAIR_ODDS = [0.6, 1.5]; // ...or where it is not near an even fight (see fight_read)...
+const MCC_RESIDENT_MUG_LEVEL = 10;         // ...and below this one they take nothing from anybody they beat...
 const MCC_RESIDENT_REST = 48 * 3600;       // ...or whom any resident has attacked in the last two days...
 const MCC_RESIDENT_REST_REVENGE = 24 * 3600;     // ...one if it is somebody they hurt who comes for them
 const MCC_RESIDENT_REVENGE = [86400, 4 * 86400]; // how long a grudge is nursed
@@ -36,7 +37,7 @@ function resident_turn(int $id): void
     try {
         $db->transaction(fn () => resident_live($id));
     } catch (Throwable $e) {
-        $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [time() + random_int(...MCC_RESIDENT_TURN), $id]);
+        $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [time() + resident_gap(), $id]);
         throw $e;
     }
 }
@@ -51,7 +52,7 @@ function resident_live(int $id): void
         return;
     }
     $awake = resident_awake((int)$r['starts'], $now);
-    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + random_int(...MCC_RESIDENT_TURN) * ($awake ? 1 : 2), $id]);
+    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap() * ($awake ? 1 : 2), $id]);
     resident_as($u, function () use ($db, $r, $u, $id, $now, $awake): void {
         if ((int)$u['new_events'] > 0) {
             resident_remember($r, $u);
@@ -65,9 +66,12 @@ function resident_live(int $id): void
             return;
         }
         if (!$awake) {
-            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 200', [$id, $now - 7 * 86400]);
+            $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [resident_up_at((int)$r['starts'], $now), $id]);
             resident_did($id, 'rest');
             return;
+        }
+        if (random_int(1, 12) === 1) {                               // about once a day
+            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 400', [$id, $now - 7 * 86400]);
         }
         if ((int)$u['level'] < 100 && (int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
             resident_level($u);
@@ -284,7 +288,7 @@ function resident_grudge(array $r, array $u, array $marks): bool
         $db->exec('UPDATE `v4_resident_bonds` SET `revenge` = 0 WHERE `resident` = ? AND `userid` = ?', [$id, $them]);
         return false;
     }
-    $p = $db->row('SELECT `u`.`location` FROM `users` AS `u` WHERE ' . MCC_RESIDENT_FAIR_SQL . ' AND `u`.`userid` = ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`userid` = `u`.`userid` AND `b`.`hit` > ?)',
+    $p = $db->row('SELECT `u`.`location`, `u`.`level` FROM `users` AS `u` WHERE ' . MCC_RESIDENT_FAIR_SQL . ' AND `u`.`userid` = ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`userid` = `u`.`userid` AND `b`.`hit` > ?)',
         [...resident_fair_bounds(), $them, time() - MCC_RESIDENT_REST_REVENGE]);
     if ($p === null) {
         return false;
@@ -292,7 +296,7 @@ function resident_grudge(array $r, array $u, array $marks): bool
     if ((int)$p['location'] !== (int)$u['location']) {
         return travel_start($id, (int)$p['location']) === null;
     }
-    if (resident_fight($id, $them, $b['note'] === 'mugged' ? 'mug' : 'leave') === '') {
+    if (resident_fight($id, $them, $b['note'] === 'mugged' && (int)$p['level'] >= MCC_RESIDENT_MUG_LEVEL ? 'mug' : 'leave') === '') {
         return false;
     }
     resident_did($id, 'street');

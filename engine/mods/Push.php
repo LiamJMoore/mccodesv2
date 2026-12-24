@@ -277,11 +277,7 @@ function push_quiet_until(int $from, int $to, string $zone, int $now): int
 /** Call once the player has their answer: closes the connection where PHP can, then does a round if one is due. */
 function push_after(): void
 {
-    if (function_exists('fastcgi_finish_request')) {
-        fastcgi_finish_request();
-    } elseif (function_exists('litespeed_finish_request')) {
-        litespeed_finish_request();
-    }
+    clock_finish();
     try {
         push_round();
     } catch (Throwable $e) {

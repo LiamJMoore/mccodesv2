@@ -54,6 +54,9 @@ function fight_line(array $b, array $kits, string $attacker, string $defender): 
 /** The whole fight as staff see it in the attack logs. */
 function fight_log_html(array $f, string $attacker, string $defender): string
 {
+    if (resident_named($attacker) && resident_named($defender)) {
+        return '';                     // hundreds a day, and nobody asks how they went
+    }
     $out = '';
     foreach ($f['log'] as $b) {
         $out .= "{$b['turn']}. " . (isset($b['feint']) ? 'A feint. ' : '') . fight_line($b, $f['kit'], e($attacker), e($defender)) . ($b['move'] === 'guard' ? '' : ' (' . number_format($b['left']) . ' left)') . "<br />\n";

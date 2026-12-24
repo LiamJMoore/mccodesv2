@@ -87,18 +87,19 @@ if ((int)$now['out'] > 0) {
     live_say(403, ['ok' => false]);
 }
 $sign  = fn (array $row): string => hash('crc32b', $row['sig'] . $me);
-// timed work: the game's own clock (when it is not a crontab's), and news for phones
+// timed work: the game's own clock and the residents' round (when they are not a crontab's), and news for phones
 $jobs  = [];
-$r     = $my->query("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('use_timestamps_over_crons', 'engine_push_due')");
+$r     = $my->query("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('use_timestamps_over_crons', 'engine_push_due', 'engine_resident_due')");
 while ($r instanceof mysqli_result && $row = $r->fetch_row()) {
     $jobs[$row[0]] = (int)$row[1];
 }
 $clock = ($jobs['use_timestamps_over_crons'] ?? 0) > 0;
 $push  = time() >= ($jobs['engine_push_due'] ?? PHP_INT_MAX);
+$round = $clock && time() >= ($jobs['engine_resident_due'] ?? PHP_INT_MAX);        // looked at once: a question that is being held does not end for it
 $work  = fn (array $row): bool => $sign($row) !== $sent || ($clock && (int)$row['due'] === 1);
 $moved = fn (array $row): bool => ($wire !== null && (int)$row['wire'] !== $wire) || ($key !== '' && (int)$row['rev'] !== $rev);
 
-if (!$push && !$work($now)) {
+if (!$push && !$round && !$work($now)) {
     if ($moved($now)) {
         live_say(200, ['ok' => true, 'wire' => (int)$now['wire'], 'next' => 1] + ($key !== '' ? ['rev' => (int)$now['rev']] : []));
     }
@@ -160,6 +161,10 @@ if ($clock) {
     } catch (Throwable) {
         // the next one will
     }
+}
+if ($round) {
+    // a tab asks for this behind the page, so nobody waits for one: but where PHP can, the answer still goes first
+    clock_can_finish() ? register_shutdown_function('resident_after') : backstage(fn () => resident_round(...MCC_ROUND_LIVE));
 }
 if ($push) {
     // the answer first, the errand after

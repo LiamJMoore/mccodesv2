@@ -12,7 +12,7 @@ declare(strict_types=1);
  * chat, hold no gold, and take no part in leaderboards, contests, elections, the lottery or prizes.
  *
  * They live by the players' rules: every step goes through the same functions a page calls. A few of them get a turn
- * each minute from the one-minute job (resident_tick), inside a time limit, whoever's request that job rides on.
+ * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
  * for players. ResidentGangs.php: their gangs. ResidentView.php: what is shown. engine/residents/words.php: the words.
@@ -39,11 +39,11 @@ const MCC_RESIDENT_MOST = 1000;            // the staff page takes no more than 
 const MCC_RESIDENT_ROOM = 50;              // players seen in the last MCC_RESIDENT_ACTIVE_DAYS there is room for besides...
 const MCC_RESIDENT_PER_PLAYER = 1;         // ...and residents who make way for each one after that
 const MCC_RESIDENT_ACTIVE_DAYS = 3;
-const MCC_RESIDENT_TICK_MS = 3.0;          // no new turn is begun after this long when the job rides on a player's page...
-const MCC_RESIDENT_CRON_MS = 60.0;         // ...or when it runs from the timer, with nobody waiting
-const MCC_RESIDENT_TURN = [1800, 3600];    // seconds between one resident's turns, when there is time for them all
+const MCC_RESIDENT_TURN = [1800, 3600];    // seconds between one resident's turns, when there is time for them all...
+const MCC_RESIDENT_CROWD = [400, [2700, 5400]];        // ...and when there are to be more than so many of them
 const MCC_RESIDENT_AWAKE = 15;             // hours of the day they are about
-const MCC_RESIDENT_MOVE = 120;             // seconds between one arrival or departure and the next
+const MCC_RESIDENT_MOVE = 120;             // seconds between one arrival or departure and the next...
+const MCC_RESIDENT_RUSH = [20, 3];         // ...but when more than so many are missing, this many arrive in every round
 const MCC_RESIDENT_LEVELS = [[1, 5, 18], [6, 12, 20], [13, 22, 18], [23, 35, 15], [36, 55, 13], [56, 75, 9], [76, 100, 7]];      // from, to, how many in a hundred
 /** Strength, agility or guard to expect at a level: between two of these it is read off the line. From the battle tent's fighters. */
 const MCC_RESIDENT_CURVE = [1 => 8, 3 => 24, 5 => 58, 10 => 270, 15 => 780, 20 => 1750, 28 => 8300, 36 => 30000, 46 => 98000, 62 => 370000, 80 => 1000000, 100 => 2800000];
@@ -196,39 +196,6 @@ function resident_as(array $user, callable $do): mixed
     }
 }
 
-/**
- * The minute's work. One request at a time does it; it never waits for a player's row (a turn that would is given up and
- * comes round again), and a turn that goes wrong is undone and noted, not shown to whoever is waiting for the page.
- * Returns how many turns were taken.
- */
-function resident_tick(?float $ms = null): int
-{
-    global $db;
-    $began = hrtime(true);
-    $left = fn (): float => ($ms ?? (PHP_SAPI === 'cli' ? MCC_RESIDENT_CRON_MS : MCC_RESIDENT_TICK_MS)) - (hrtime(true) - $began) / 1e6;
-    $s = resident_settings();
-    if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
-        return 0;
-    }
-    $turns = 0;
-    try {
-        resident_quietly(function () use ($s): void {
-            resident_housekeeping($s);
-        });
-        resident_steps();
-        foreach ($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($ms === null && PHP_SAPI !== 'cli' ? 4 : 60), [time()]) as $r) {
-            if ($left() <= 0) {
-                break;
-            }
-            resident_quietly(fn () => resident_turn((int)$r['userid']));
-            $turns++;
-        }
-    } finally {
-        $db->run("DO RELEASE_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)))");
-    }
-    return $turns;
-}
-
 /** Run some of the residents' business without waiting for locks, and without its trouble becoming the page's. */
 function resident_quietly(callable $do): mixed
 {
@@ -288,19 +255,21 @@ function resident_steps(): string
     return $key;
 }
 
-/** At most one of these a minute: somebody arrives or leaves, prices are worked out again, or old lines are cleared. */
-function resident_housekeeping(array $s): void
+/** At most one of these a round: people arrive, somebody leaves, prices are worked out again, or old lines are cleared. $left: how much time there is for arrivals; without it there is enough. */
+function resident_housekeeping(array $s, ?callable $left = null): void
 {
     global $db;
     $now = time();
     $m = $s['marks'];
-    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is full, or forty from the timer
+    $left ??= fn (): float => 1.0;
+    if (empty($m['filled']) && ($m['fill'] ?? 0) <= $now - 60) {                                          // a new game should not stand empty for its first players: ten a minute until it is full, or forty from the timer
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
         $want = resident_want($s['target'], resident_players());
-        for ($n = max(0, min(PHP_SAPI === 'cli' ? 40 : 10, $want - $here)); $n > 0; $n--) {
+        for ($n = max(0, min(PHP_SAPI === 'cli' ? 40 : 10, $want - $here)); $n > 0 && $left() > 0; $n--) {
             resident_arrive($here++);
         }
         $m['filled'] = $here >= $want ? 1 : 0;
+        $m['fill'] = $now;
         resident_marks_keep($m);
         return;
     }
@@ -328,9 +297,15 @@ function resident_housekeeping(array $s): void
         resident_marks_keep($m);
         return;
     }
+    $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+    $want = resident_want($s['target'], (int)($m['players'] ?? 0));
+    if (!empty($m['filled']) && $want - $here > MCC_RESIDENT_RUSH[0]) {
+        for ($n = MCC_RESIDENT_RUSH[1]; $n > 0 && $left() > 0; $n--) {
+            resident_arrive($here++);
+        }
+        return;
+    }
     if (($m['move'] ?? 0) <= $now - MCC_RESIDENT_MOVE) {
-        $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
-        $want = resident_want($s['target'], (int)($m['players'] ?? 0));
         if ($here !== $want) {
             $here < $want ? resident_arrive($here) : resident_depart();
             $m['move'] = $now;
@@ -460,21 +435,26 @@ function resident_depart(int $id = 0): int
     return $id;
 }
 
-/** For the staff page: up to $n arrivals or departures at once. Returns how the number changed. */
+/** For the staff page: up to $n arrivals or departures at once, each a piece of work of its own, for twenty seconds at most. Returns how the number changed. */
 function resident_move_in(int $n): int
 {
     global $db;
     $s = resident_settings();
     $done = 0;
-    $db->run("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 5)");
-    $db->transaction(function () use ($db, $s, $n, &$done): void {
+    $lock = "CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16))";
+    if ((int)$db->value("SELECT GET_LOCK({$lock}, 5)") !== 1) {
+        return 0;
+    }
+    try {
+        $until = microtime(true) + 20;
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
         $want = resident_want($s['target'], resident_players());
-        while ($n-- > 0 && $here !== $want && ($here < $want ? resident_arrive($here) : resident_depart()) > 0) {
+        while ($n-- > 0 && $here !== $want && microtime(true) < $until && ($here < $want ? resident_arrive($here) : resident_depart()) > 0) {
             $done += $here < $want ? 1 : -1;
             $here += $here < $want ? 1 : -1;
         }
-    });
-    $db->run("DO RELEASE_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)))");
+    } finally {
+        $db->run("DO RELEASE_LOCK({$lock})");
+    }
     return $done;
 }

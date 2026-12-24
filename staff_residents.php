@@ -15,7 +15,7 @@ if (staff_sent('staff_residents', $said)) {
         $n = max(0, min(MCC_RESIDENT_MOST, in_int('target', 0, $_POST)));
         resident_set('resident_target', (string)$n);
         staff_log("Set the number of residents to {$n}");
-        $said = staff_done('Set to ' . number_format($n) . '. They arrive and leave one at a time, or you can move them now.');
+        $said = staff_done('Set to ' . number_format($n) . '. They arrive a few a minute and leave one at a time, or you can move them now.');
     } elseif ($do === 'pause' || $do === 'go') {
         resident_set('resident_paused', $do === 'pause' ? '1' : '0');
         staff_log($do === 'pause' ? 'Paused the residents' : 'Set the residents going again');
@@ -27,20 +27,28 @@ if (staff_sent('staff_residents', $said)) {
     }
 }
 $s = resident_settings();
-$n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`r`.`state` = 1), 0) AS `here`, COALESCE(SUM(`r`.`state` = 1 AND `r`.`did_at` > ?), 0) AS `lately`, COALESCE(SUM(IF(`r`.`state` = 1, `u`.`money`, 0)), 0) AS `cash`, COALESCE(MIN(IF(`r`.`state` = 1, `r`.`due`, NULL)), 0) AS `due`
+$n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`r`.`state` = 1), 0) AS `here`, COALESCE(SUM(`r`.`state` = 1 AND `r`.`did_at` > ?), 0) AS `lately`, COALESCE(SUM(IF(`r`.`state` = 1, `u`.`money`, 0)), 0) AS `cash`
     FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`', [time() - 7200]);
 $players = resident_players();
 $want = resident_want($s['target'], $players);
 $token = request_csrf_code('staff_residents');
-$late = $s['paused'] || (int)$n['due'] === 0 ? 0 : max(0, time() - (int)$n['due']);
+$clock = clock_state();
 echo staff_page_head('Residents', 'People played by the computer, always marked, who keep the city from being empty. There is room for ' . MCC_RESIDENT_ROOM . ' active players besides; after that one makes way for each player seen in the last ' . MCC_RESIDENT_ACTIVE_DAYS . ' days.') . $said;
 echo "<div class='sr-top" . ($s['paused'] ? ' off' : '') . "'><div><b>" . ($s['paused'] ? 'Paused' : 'Going about their business') . '</b><p>' . number_format((int)$n['here']) . ' living here, ' . number_format((int)$n['lately']) . ' did something in the last two hours. With ' . number_format($players) . ' active ' . ($players === 1 ? 'player' : 'players') . ' there should be ' . number_format($want)
-    . '.' . ($late > 7200 ? ' Turns are running ' . intdiv($late, 3600) . ' hours behind: the timed jobs run seldom, so each does less. That is harmless.' : '') . '</p></div>'
+    . '.' . '</p></div>'
     . staff_button('staff_residents.php', 'staff_residents', $s['paused'] ? 'Set them going' : 'Pause them now', ['do' => $s['paused'] ? 'go' : 'pause'], $s['paused'] ? '' : 'danger', $token) . '</div>';
 echo staff_form('staff_residents.php', 'staff_residents', staff_field('Residents in an empty city', 'target', $s['target'], 'number', '0 to ' . MCC_RESIDENT_MOST . '. 0 sends them all away. ' . number_format($s['target']) . ' means the last one leaves when ' . number_format(MCC_RESIDENT_ROOM + intdiv($s['target'], MCC_RESIDENT_PER_PLAYER)) . ' players are active.'), 'Set', ['do' => 'target'], '', $token);
 if ((int)$n['here'] !== $want) {
     echo staff_button('staff_residents.php', 'staff_residents', 'Move ' . min(RESIDENT_AT_ONCE, abs($want - (int)$n['here'])) . ((int)$n['here'] < $want ? ' in now' : ' out now'), ['do' => 'move'], 'ghost', $token);
 }
+// who winds them, and what to paste when nobody does. The line has the game's secret code in it: this page is for administrators only
+$lines = clock_lines();
+$how = "<p>In cPanel: <b>Cron Jobs</b>, <b>Once Per Minute</b>, and everything after the five stars as the command. Other hosts take the whole line.</p><pre tabindex='0'>" . e($lines['php']) . "</pre><p>If your host can only fetch an address:</p><pre tabindex='0'>" . e($lines['url']) . '</pre><p class="quiet">Keep these to yourself: the code in them is the game\'s own.</p>';
+echo '<h4>The city\'s clock</h4><div class="sr-clock ' . ($clock['runs'] ? 'on' : 'off') . '"><p><b>' . ($clock['runs'] ? 'The server winds it.' : 'Only visitors wind it.') . '</b> '
+    . ($clock['runs'] ? 'clock.php last ran ' . health_ago(time() - $clock['at']) . '. The city goes on with nobody in it.' : ($clock['at'] > 0 ? 'clock.php has stopped: it last ran ' . health_ago(time() - $clock['at']) . '. ' : '')
+        . 'With nobody in the game residents, shares, auctions and wars stand still.' . ($s['target'] > MCC_CLOCK_CROWD ? ' ' . number_format($s['target']) . ' residents want more than that.' : '') . ' One line in your host\'s cron page puts that right.') . '</p>'
+    . "<p class='sr-sum'><span><b>" . number_format($clock['due']) . '</b> due for a turn now</span><span><b>' . number_format($clock['hour']) . '</b> turns in the last hour</span><span><b>' . number_format($clock['ms']) . ' ms</b> for the last round of ' . number_format($clock['turns']) . '</span></p>'
+    . ($clock['runs'] ? "<details><summary>The line, if you need it again</summary>{$how}</details>" . ($clock['behind'] ? '<p>More than a quarter of them are late all the same. The host is slow, or its timer runs less than once a minute.</p>' : '') : $how) . '</div>';
 $names = ['wages' => 'Wages made for them', 'living' => 'Spent on living', 'stock' => 'Paid to shops and finders for stock', 'bought' => 'Bought from players at the market', 'bids' => 'Bid on players\' lots', 'jobs' => 'Paid to players for jobs', 'races' => 'Lost to players in races', 'mugged' => 'Taken from players',
     'shares' => 'Made or lost on shares', 'listed' => 'Things put on the market', 'brought' => 'Things brought for players\' buying orders', 'asked' => 'Things they asked for on buying orders', 'lots' => 'Lots put up', 'between' => 'Deals among themselves', 'fights' => 'Fights among themselves', 'attacks' => 'Attacks on players', 'arrived' => 'Arrived', 'left' => 'Left'];
 $to = ['bought', 'bids', 'jobs', 'races'];

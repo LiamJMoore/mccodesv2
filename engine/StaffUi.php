@@ -429,7 +429,7 @@ const MCC_BASIC_SETTINGS = [
     'validate_period' => ['How often players are checked', 'choice', ['5' => 'Every 5 minutes', '15' => 'Every 15 minutes', '60' => 'Every hour', 'login' => 'Every login'], 'Keeping bots out', ''],
     'sendcrys_on' => ['Sending gold', 'choice', ['0' => 'Off', '1' => 'On'], 'Between players', ''], 'sendbank_on' => ['Bank transfers', 'choice', ['0' => 'Off', '1' => 'On'], 'Between players', ''],
     'ct_refillprice' => ['Energy refill, gold', 'number', null, 'Prices', ''], 'ct_iqpercrys' => ['IQ per gold', 'number', null, 'Prices', ''], 'ct_moneypercrys' => ['Money per gold', 'number', null, 'Prices', ''],
-    'use_timestamps_over_crons' => ['Run timed jobs from page loads', 'choice', ['0' => 'Off (the server runs them)', '1' => 'On'], 'The engine room', 'On if your host has no cron.'],
+    'use_timestamps_over_crons' => ['Run timed jobs from page loads', 'choice', ['0' => 'Off (the server runs them)', '1' => 'On'], 'The engine room', 'On if your host has no cron. It can stay on beside clock.php.'],
 ];
 
 /** Every setting there is, for the search box: name => [label, kind, choices, group, hint, 'page' => where it is changed]. */
