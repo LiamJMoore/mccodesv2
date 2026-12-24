@@ -39,7 +39,7 @@ $marks = fn (): array => resident_settings()['marks'];
 $log = ini_set('error_log', $trouble = tempnam(sys_get_temp_dir(), 'mcc'));
 
 // every clock of the skyline is wound by clock.php, or is about the player looking at it
-$own = ['wire_arrival', 'kin_visit', 'worth_clock', 'look_stay'];
+$own = ['wire_arrival', 'kin_visit', 'worth_clock', 'look_stay', 'digest_visit'];
 $asked = array_filter($GLOBALS['mcc_scene_notes'], fn ($f): bool => !is_string($f) || !str_ends_with($f, '_scene') && $f !== 'insider_sign');
 check(array_values(array_diff(array_map(fn ($f): string => is_string($f) ? $f : 'a function without a name', $asked), MCC_SKYLINE_CLOCKS, $own)) === [], 'no clock of the skyline has been forgotten', array_values(array_diff(array_filter($asked, 'is_string'), MCC_SKYLINE_CLOCKS, $own)));
 check(array_filter(MCC_SKYLINE_CLOCKS, fn (string $f): bool => !function_exists($f)) === [], 'and none that is gone is still asked');

@@ -25,7 +25,7 @@ declare(strict_types=1);
  *     turn. It runs as them (resident_as), inside the turn's transaction, and never waits for a lock: a held row undoes the whole turn. True: it
  *     was done, and is what they were last seen doing, in the words given. False: they do something else. The names in resident_live() are taken.
  * resident_house_step('firms', 3600, function (array &$m): void { ... })
- *     Work that is nobody's turn, at most once in so many seconds. It runs outside any transaction and as nobody in particular, one a round,
+ *     Work that is nobody's turn, at most once in so many seconds. It runs outside any transaction and as nobody in particular, up to three a round,
  *     whichever has waited longest, holding the residents' lock: so keep it short, and open transactions of its own. A held row is not waited
  *     for here either. $m are the marks (one short JSON row): keep a value under your own key, and leave the others be. When it goes
  *     wrong what it did to them is dropped, and it is tried again within five minutes.

@@ -158,7 +158,8 @@ try {
 }
 check($bad, 'a name the table cannot hold is refused');
 
-// work for the minute
+// work for the minute, with nobody else's in the way
+$GLOBALS['mcc_resident_steps'] = [];
 $steps = [];
 $depth = new ReflectionProperty($db, 'tx_depth');
 foreach (['one' => 3600, 'two' => 7200] as $key => $every) {
@@ -173,7 +174,7 @@ foreach ([1, 2, 3, 4] as $_) {
     resident_tick(500.0);
 }
 sort($steps);
-check(array_column($steps, 0) === ['one', 'two'], 'each piece of work is done once in its time, one a round', $steps);
+check(array_column($steps, 0) === ['one', 'two'], 'each piece of work is done once in its time', $steps);
 check($steps[0][1] === 0 && $steps[0][2] === false && $steps[1][1] === 0, 'outside any transaction, and as nobody');
 $m = $marks();
 check(isset($m['one_kept'], $m['two_kept'], $m['step']['one'], $m['step']['two']) && $m['filled'] === 1, 'what it leaves in the marks is kept, and the rest are as they were', $m);
