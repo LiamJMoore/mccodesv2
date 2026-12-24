@@ -71,8 +71,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     def staff(**post):
         return a.get("/staff_residents.php", dict(post, verf=token(a, "/staff_residents.php", "staff_residents.php")))[2]
     staff(do="target", target="9999")
-    check(one("SELECT conf_value FROM settings WHERE conf_name = 'resident_target'") == "300", "there is a most it will take")
-    staff(do="target", target="42")
+    check(one("SELECT conf_value FROM settings WHERE conf_name = 'resident_target'") == "1000", "there is a most it will take")
+    staff(do="target", target="40")
     staff(do="move")
     check(one("SELECT COUNT(*) FROM v4_residents WHERE state = 1") == "40", "forty can be moved in at one press")
     staff(do="pause")

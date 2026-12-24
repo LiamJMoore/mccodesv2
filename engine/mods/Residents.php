@@ -18,8 +18,8 @@ declare(strict_types=1);
  * for players. ResidentGangs.php: their gangs. ResidentView.php: what is shown. engine/residents/words.php: the words.
  */
 const MCC_RESIDENT_MARK = '(resident)';
-const MCC_RESIDENT_TARGET = 250;           // residents in an empty city, unless the staff page says otherwise
-const MCC_RESIDENT_MOST = 300;             // the staff page takes no more than this
+const MCC_RESIDENT_TARGET = 1000;          // residents in an empty city, unless the staff page says otherwise
+const MCC_RESIDENT_MOST = 1000;            // the staff page takes no more than this
 const MCC_RESIDENT_ROOM = 50;              // players seen in the last MCC_RESIDENT_ACTIVE_DAYS there is room for besides...
 const MCC_RESIDENT_PER_PLAYER = 1;         // ...and residents who make way for each one after that
 const MCC_RESIDENT_ACTIVE_DAYS = 3;
@@ -233,10 +233,10 @@ function resident_housekeeping(array $s): void
     global $db;
     $now = time();
     $m = $s['marks'];
-    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is full
+    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is full, or forty from the timer
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
         $want = resident_want($s['target'], resident_players());
-        for ($n = max(0, min(10, $want - $here)); $n > 0; $n--) {
+        for ($n = max(0, min(PHP_SAPI === 'cli' ? 40 : 10, $want - $here)); $n > 0; $n--) {
             resident_arrive($here++);
         }
         $m['filled'] = $here >= $want ? 1 : 0;

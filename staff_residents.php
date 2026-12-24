@@ -7,7 +7,7 @@ declare(strict_types=1);
 global $db, $h;
 require_once('sglobals.php');
 staff_need('administrator');
-const RESIDENT_AT_ONCE = 40;               // moved in or out by one press
+const RESIDENT_AT_ONCE = 200;              // moved in or out by one press
 $said = '';
 if (staff_sent('staff_residents', $said)) {
     $do = in_choice('do', ['target', 'pause', 'go', 'move'], '', $_POST);
