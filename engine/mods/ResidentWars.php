@@ -1,0 +1,100 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: the wars of the residents' gangs: whom they start on, and what their people do about it.
+ *
+ * Between two gangs of residents the members of each look for the other's, in their own city or by taking the train to theirs, so the score moves and
+ * somebody wins. There are never more than MCC_RESIDENT_WARS of those at once.
+ *
+ * With a players' gang it is another matter. Residents begin a war on the same one at most once in MCC_RESIDENT_WAR_REST, however many gangs
+ * of theirs there are, and not while it is in a war already. That goes for whoever is called in by a treaty too: gang_declare() refuses it, and pact_call() says so before anybody's
+ * word is at stake. And a war gives no resident leave to attack a player: only what resident_street() and resident_grudge() call fair.
+ */
+const MCC_RESIDENT_WARS = 3;               // between gangs of theirs at once
+const MCC_RESIDENT_WAR_ODDS = 5;           // one turn in so many goes to the war, for somebody who is in one
+const MCC_RESIDENT_WAR_REST = 14 * 86400;  // a players' gang is left alone this long from the day residents began a war on it
+const MCC_RESIDENT_FEUD = [4 * 86400, 9 * 86400];   // from one war to the next
+const MCC_RESIDENT_FEUD_FIRST = [6 * 3600, 4 * 86400];   // from the founding to the first
+const MCC_RESIDENT_FEUD_RESPECT = 150;     // they do not start on a players' gang with less than this, or with fewer than three people about
+
+/** SQL: residents have begun a war on the gang `g` lately. One value: resident_war_since(). The name says who it was, for the gang itself may be gone. */
+const MCC_RESIDENT_WAR_LATELY = "EXISTS (SELECT 1 FROM `v4_wars` AS `lately` WHERE `lately`.`b` = `g`.`gangID` AND `lately`.`started` > ? AND `lately`.`a_name` LIKE '%(residents)%')";
+
+function resident_war_since(): int
+{
+    return time() - MCC_RESIDENT_WAR_REST;
+}
+
+/** Whether a players' gang is to be left alone by residents for now. */
+function resident_war_rest(int $gang): bool
+{
+    global $db;
+    return $db->value('SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangID` = ? AND ' . MCC_RESIDENT_WAR_LATELY, [$gang, resident_war_since()]) !== null;
+}
+
+/** How many wars there are between two gangs of theirs. */
+function resident_wars(): int
+{
+    global $db;
+    return (int)$db->value('SELECT COUNT(*) FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`warDECLARER` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `w`.`warDECLARED`', [], 0);
+}
+
+/** Pick somebody to be at war with: another gang of residents near their own strength, mostly. Never two wars at once, and never a stake. */
+function resident_gang_feud(int $g, int $id): bool
+{
+    global $db;
+    $next = fn (int $at): int => $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ? WHERE `gang` = ?', [$at, $g]);
+    $next(time() + random_int(...MCC_RESIDENT_FEUD));
+    if (gang_close_gangs($g)) {
+        return false;
+    }
+    $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
+    $on = $theirs = [];
+    if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
+        $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`) AND NOT " . MCC_RESIDENT_WAR_LATELY . '
+            AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
+    }
+    if (resident_wars() < MCC_RESIDENT_WARS) {
+        $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND()", [$g]), 'gangID');
+    } elseif (!$on) {
+        $next(time() + random_int(6 * 3600, 2 * 86400));  // enough going on: they wait for one to be over
+        return false;
+    }
+    $all = array_map('intval', [...$on, ...$theirs]);
+    $bars = $all ? war_bars($g, $all) : [];
+    $far = fn (string|int $o): float => isset($bars[(int)$o]) ? abs(log($bars[(int)$o]['strength'] / $bars[(int)$o]['mine'])) + random_int(0, 40) / 100 : INF;
+    $by = array_combine($theirs, array_map($far, $theirs));
+    asort($by);
+    foreach ([...$on, ...array_keys($by)] as $o) {       // the first of them it would be fair to start on
+        if (isset($bars[(int)$o]) && $bars[(int)$o]['why'] === null && pact_free($g, (int)$o)) {
+            return gang_declare($g, $id, (int)$o, 0)['ok'];
+        }
+    }
+    return false;
+}
+
+/** A member's part in a war with another gang of residents, now and then: a fight with one of them who is about, mostly somebody they expect to beat, or the train to where they live. Whether it was done. */
+function resident_war_turn(array $u): bool
+{
+    global $db;
+    [$id, $gang] = [(int)$u['userid'], (int)$u['gang']];
+    if ($gang === 0 || random_int(1, MCC_RESIDENT_WAR_ODDS) !== 1 || (int)$u['hp'] < (int)$u['maxhp'] * 0.6 || (int)$u['energy'] < (int)$u['maxenergy'] * MCC_FIGHT_ENERGY) {
+        return false;
+    }
+    $foe = $db->row('SELECT `x`.`gang`, `x`.`city` FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = IF(`w`.`warDECLARER` = ?, `w`.`warDECLARED`, `w`.`warDECLARER`) LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID`
+        WHERE (`w`.`warDECLARER` = ? OR `w`.`warDECLARED` = ?) AND EXISTS (SELECT 1 FROM `v4_resident_gangs` WHERE `gang` = ?) AND ' . MCC_WAR_LIVE . ' ORDER BY RAND() LIMIT 1', [$gang, $gang, $gang, $gang]);
+    if ($foe === null) {
+        return false;
+    }
+    $them = $db->all('SELECT `u`.`userid` FROM `users` AS `u` WHERE `u`.`gang` = ? AND `u`.`user_level` = 0 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND `u`.`level` <= ? AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `t` WHERE `t`.`userid` = `u`.`userid`)
+        ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?) LIMIT 3', [(int)$foe['gang'], (int)$u['location'], random_int(1, 5) === 1 ? 500 : (int)ceil((int)$u['level'] * 1.1), (int)$u['level']]);
+    if ($them) {
+        $did = resident_fight($id, (int)$them[random_int(0, count($them) - 1)]['userid'], ['leave', 'leave', 'hospitalise'][random_int(0, 2)]) !== '';
+        $did && resident_did($id, 'street');
+        return $did;
+    }
+    $did = (int)$u['location'] !== (int)$foe['city'] && travel_start($id, (int)$foe['city']) === null;          // refused where their level does not let them
+    $did && resident_did($id, 'travel');
+    return $did;
+}

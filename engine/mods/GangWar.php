@@ -158,6 +158,9 @@ function gang_declare(int $gang, int $by, int $on, int $stake = 0, bool $called 
         if ($bar['why'] !== null && !($called && $bar['yields'])) {
             gang_refuse($bar['why']);
         }
+        if (resident_named($g['gangNAME']) && !resident_named($gangs[$on]['gangNAME']) && resident_war_rest($on)) {          // called or not, and whichever gang of theirs it was
+            gang_refuse('Residents have been at their door this fortnight already.');
+        }
         vault_why('war', $by);
         if (!vault_take($gang, $stake)) {
             gang_refuse('The stake comes out of the vault, and the vault does not hold that much.');

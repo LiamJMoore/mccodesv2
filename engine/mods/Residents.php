@@ -15,7 +15,7 @@ declare(strict_types=1);
  * each minute from the one-minute job (resident_tick), inside a time limit, whoever's request that job rides on.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
- * for players. ResidentGangs.php: their gangs. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ * for players. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentView.php: what is shown. engine/residents/words.php: the words.
  *
  * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
  *
@@ -335,9 +335,7 @@ function resident_housekeeping(array $s): void
             $here < $want ? resident_arrive($here) : resident_depart();
             $m['move'] = $now;
             resident_marks_keep($m);
-            return;
         }
-        resident_gangs_form($here);
     }
 }
 

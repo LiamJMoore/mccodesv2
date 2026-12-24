@@ -99,14 +99,24 @@ for ($n = 0; $n < $rounds; $n++) {
     $db->exec('UPDATE `v3_travel` SET `arrives` = `arrives` - 2700');
     $db->exec('UPDATE `v3_auctions` SET `ends` = `ends` - 2700 WHERE `status` = \'open\'');
     $db->exec('UPDATE `v4_resident_bonds` SET `revenge` = GREATEST(1, `revenge` - 2700) WHERE `revenge` > 0');
-    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = `feud` - 2700');
+    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = GREATEST(1, `feud` - 2700), `due` = GREATEST(1, `due` - 2700)');
+    $db->exec("UPDATE `v4_wars` SET `started` = `started` - 2700, `ended` = IF(`ended` > 0, `ended` - 2700, 0), `ends` = IF(`ends` > 0, `ends` - 2700, 0)");
+    $db->exec('UPDATE `v4_war_hits` SET `at` = `at` - 2700');
+    $db->exec('UPDATE `v4_resident_charters` SET `rest` = GREATEST(1, `rest` - 2700)');
     auction_settle();
     stocks_tick(time() + $n * 2700);
     $m = resident_settings()['marks'];
     $m['seen'] = [$m['seen'][1] ?? 0, (int)$db->value('SELECT COALESCE(MAX(`imID`), 0) FROM `itemmarket`'), time()];
     $m['news'] = 0;
+    $m['fell'] = max(0, ($m['fell'] ?? 0) - 2700);
     resident_marks_keep(['move' => 0] + $m);
-    resident_quietly(fn () => resident_gangs_form((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')));
+    for ($i = 0; $i < 12; $i++) {                        // their gangs' round, once a minute at best
+        $m = resident_settings()['marks'];
+        resident_quietly(function () use (&$m): void {
+            resident_gangs_round($m);
+        });
+        resident_marks_keep($m);
+    }
     foreach ($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due`', [time()]) as $r) {
         $at = hrtime(true);
         resident_quietly(fn () => resident_turn((int)$r['userid']));
@@ -128,3 +138,13 @@ $one = fn (string $sql): string => (string)$db->value($sql);
 echo "\nOn the market now: ", $one("SELECT COUNT(*) FROM `itemmarket`"), ' listings, ', $one("SELECT COUNT(*) FROM `v3_auctions` WHERE `status` = 'open'"), ' open lots (', $one("SELECT COUNT(*) FROM `v3_auctions` WHERE `status` = 'sold'"), " sold), ",
     $one('SELECT COUNT(DISTINCT `userid`) FROM `v3_stock_holdings` WHERE `shares` > 0'), ' hold shares, ', $one('SELECT COUNT(*) FROM `v4_resident_gangs`'), ' gangs, ', $one('SELECT COUNT(*) FROM `gangwars`'), " wars.\nLevels ",
     $one('SELECT CONCAT(MIN(`level`), " to ", MAX(`level`), ", ", ROUND(AVG(`level`), 1), " on average") FROM `users` WHERE `userid` IN (SELECT `userid` FROM `v4_residents`)'), '; cash in all their pockets ', number_format((float)$one('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (SELECT `userid` FROM `v4_residents`)')), ".\n";
+echo "\nTheir gangs, now:\n";
+foreach ($db->all('SELECT `g`.`gangNAME`, `g`.`gangRESPECT`, `c`.`cityname`, COUNT(`u`.`userid`) AS `n`, ROUND(AVG(`u`.`level`)) AS `level` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` LEFT JOIN `users` AS `u` ON `u`.`gang` = `x`.`gang`
+    GROUP BY `x`.`gang`, `g`.`gangNAME`, `g`.`gangRESPECT`, `c`.`cityname` ORDER BY `x`.`gang`') as $r) {
+    printf("  %-38s %-15s %2d people around level %3d, respect %4d\n", $r['gangNAME'], $r['cityname'], $r['n'], $r['level'], $r['gangRESPECT']);
+}
+echo "Their wars:\n";
+foreach ($db->all('SELECT `w`.*, (SELECT COUNT(*) FROM `v4_war_hits` AS `h` WHERE `h`.`war` = `w`.`id`) AS `hits` FROM `v4_wars` AS `w` ORDER BY `w`.`id`') as $r) {
+    printf("  %-36s %-36s %4d to %-4d %4d fights   %s %s\n", $r['a_name'], $r['b_name'], $r['a_score'], $r['b_score'], $r['hits'], $r['state'], $r['how']);
+}
+echo 'Names at rest: ', implode(', ', array_map(fn (array $r): string => "{$r['charter']} ({$r['how']}, {$r['times']})", $db->all('SELECT * FROM `v4_resident_charters` WHERE `rest` > ?', [time()]))) ?: 'none', ".\n";
