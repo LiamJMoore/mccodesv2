@@ -15,7 +15,7 @@ foreach ($list as $r) {
     echo '<li' . ((int)$r['userid'] === $userid ? " class='me'" : '') . "><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 72) . '<b>' . plate_name((int)$r['userid'], $r['username']) . "</b><small>Level {$r['level']}" . ($r['cityname'] === null ? '' : ', ' . text_show($r['cityname'])) . '</small><small>' . talk_ago((int)$r['laston']) . '</small></a></li>';
 }
 echo '</ul>';
-$up = '`r`.`state` = 1 AND `r`.`did_at` > ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND MOD(? - `r`.`starts` + 24, 24) < ' . MCC_RESIDENT_AWAKE;      // as resident_awake() has it
+$up = '`r`.`state` = 1 AND `r`.`did_at` > ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND MOD(? + 24 - `r`.`starts`, 24) < ' . MCC_RESIDENT_AWAKE;      // as resident_awake() has it
 $may = [time() - 2 * 3600, (int)date('G')];
 $about = (int)$db->value("SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE {$up}", $may);
 if ($about > 0) {

@@ -93,6 +93,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     only = p.get("/userlist.php?who=players")[2]
     check("(resident)" not in only and "player1" in only and "player1" not in re.search(r"<ol class='people'.*?</ol>", p.get("/userlist.php?who=residents")[2], re.S)[0], "or only the one kind")
     sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), doing = 'train', starts = HOUR(FROM_UNIXTIME(UNIX_TIMESTAMP())) WHERE userid = {who}")
+    sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), starts = MOD(userid, 24) WHERE userid <> {who}")      # some of them up from every hour of the day
     about = p.get("/usersonline.php")[2]
     check("Residents about" in about and "(resident)" not in about.split("Residents about")[0], "those who are up are shown under the players who are online, never among them")
     check("(resident)" not in p.get("/halloffame.php")[2], "and they are not in the hall of fame")
