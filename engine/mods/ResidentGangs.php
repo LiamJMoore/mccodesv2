@@ -24,6 +24,7 @@ const MCC_RESIDENT_GANG_LETTER = 600;      // ...or this long at most, when some
 const MCC_RESIDENT_GANG_REST = 14 * 86400; // before a name that has come down can go up again
 const MCC_RESIDENT_GANG_LOW = 40;          // with less respect than this they give up
 const MCC_RESIDENT_GANG_LOST = 3;          // or after this many wars lost in a row
+const MCC_RESIDENT_GANG_FORGET = 4;        // a week takes this part of what they are over or under a new gang's respect: people forget
 const MCC_RESIDENT_TURF = 24;              // influence one of their gangs gathers in a week (10 are needed to hold a city; a crime is 1, a fight 5)
 const MCC_RESIDENT_VAULT = 50000;          // what they keep in the vault besides what players have put in
 
@@ -187,9 +188,13 @@ function resident_gang_turn(array $gang, array $u): bool
         }
         return true;
     }
+    if (resident_gang_peace($g, $id)) {
+        return true;
+    }
     $week = turf_week();
     if ($gang['week'] !== $week) {                       // a new week: what the city paid them for the last one is spent
         $db->exec('UPDATE `v4_resident_gangs` SET `week` = ?, `turf` = 0 WHERE `gang` = ?', [$week, $g]);
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = ROUND(`gangRESPECT` + (? - CAST(`gangRESPECT` AS SIGNED)) / ?) WHERE `gangID` = ?', [MCC_GANG_START_RESPECT, MCC_RESIDENT_GANG_FORGET, $g]);
         [$money, $gold] = resident_gang_vault_trim($g, MCC_RESIDENT_VAULT)['took'];
         if ($money > 0 || $gold > 0) {
             gang_log($g, gang_sum($money, $gold) . ' of what the city paid went on rent, lawyers and a dinner.');

@@ -202,6 +202,29 @@ $db->exec('UPDATE `v4_wars` SET `a_score` = 40, `b_score` = 10, `ends` = 1 WHERE
 gang_wars_settle([$a, $b]);
 check($one('SELECT COUNT(*) FROM `gangwars` WHERE `warID` = ?', [(int)$w['warID']]) === 0 && $db->value('SELECT `state` FROM `v4_wars` WHERE `id` = ?', [(int)$w['warID']]) === 'a', 'when the time is up it is over, and somebody has won');
 
+$fresh();
+$g = $all[3];
+$h = $all[4];
+gang_declare((int)$g['gang'], (int)$g['gangPRESIDENT'], (int)$h['gang'], 0, true);
+$war = $one('SELECT MAX(`warID`) FROM `gangwars`');
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 50 WHERE `gangID` = ?', [(int)$h['gang']]);
+$db->exec('UPDATE `v4_resident_gangs` SET `week` = ?', [turf_week()]);
+$now((int)$h['gang']);
+$round();
+check($war > 0 && $one('SELECT COUNT(*) FROM `surrenders` WHERE `surWAR` = ?', [$war]) === 1, 'one that is nearly beaten offers to give in');
+$now((int)$g['gang']);
+$round();
+check($one('SELECT COUNT(*) FROM `gangwars`') === 0 && $db->value('SELECT `state` FROM `v4_wars` WHERE `id` = ?', [$war]) === 'a', 'and the other takes it, and has won');
+$db->exec("UPDATE `v4_resident_gangs` SET `week` = '' WHERE `gang` = ?", [(int)$h['gang']]);
+$now((int)$h['gang']);
+$round();
+check($one('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [(int)$h['gang']]) === 63, 'a week later it is a little better thought of');
+$db->run('INSERT INTO `gangwars` (`warDECLARER`, `warDECLARED`, `warTIME`) VALUES (?, ?, ?)', [$real, (int)$h['gang'], time()]);
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 50 WHERE `gangID` = ?', [(int)$h['gang']]);
+$now((int)$h['gang']);
+$round();
+check($one('SELECT COUNT(*) FROM `surrenders`') === 0 && $one('SELECT COUNT(*) FROM `gangwars`') === 1, 'but to players nobody gives in');
+
 /* the rest a players' gang gets */
 $fresh();
 $db->exec('UPDATE `gangs` SET `gangRESPECT` = 200 WHERE `gangID` = ?', [$real]);

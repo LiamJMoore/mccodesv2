@@ -5,14 +5,16 @@ declare(strict_types=1);
  * LMCodes: the wars of the residents' gangs: whom they start on, and what their people do about it.
  *
  * Between two gangs of residents the members of each look for the other's, in their own city or by taking the train to theirs, so the score moves and
- * somebody wins. There are never more than MCC_RESIDENT_WARS of those at once.
+ * somebody wins. There are never more than MCC_RESIDENT_WARS of those at once, and one that is losing badly gives in to the other before it is broken,
+ * or half their gangs would be gone at any time.
  *
  * With a players' gang it is another matter. Residents begin a war on the same one at most once in MCC_RESIDENT_WAR_REST, however many gangs
  * of theirs there are, and not while it is in a war already. That goes for whoever is called in by a treaty too: gang_declare() refuses it, and pact_call() says so before anybody's
  * word is at stake. And a war gives no resident leave to attack a player: only what resident_street() and resident_grudge() call fair.
  */
 const MCC_RESIDENT_WARS = 3;               // between gangs of theirs at once
-const MCC_RESIDENT_WAR_ODDS = 5;           // one turn in so many goes to the war, for somebody who is in one
+const MCC_RESIDENT_WAR_ODDS = 8;           // one turn in so many goes to the war, for somebody who is in one
+const MCC_RESIDENT_WAR_ENOUGH = 60;        // with less respect than this they give in to another gang of residents, and do not look for a war
 const MCC_RESIDENT_WAR_REST = 14 * 86400;  // a players' gang is left alone this long from the day residents began a war on it
 const MCC_RESIDENT_FEUD = [4 * 86400, 9 * 86400];   // from one war to the next
 const MCC_RESIDENT_FEUD_FIRST = [6 * 3600, 4 * 86400];   // from the founding to the first
@@ -46,7 +48,7 @@ function resident_gang_feud(int $g, int $id): bool
     global $db;
     $next = fn (int $at): int => $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ? WHERE `gang` = ?', [$at, $g]);
     $next(time() + random_int(...MCC_RESIDENT_FEUD));
-    if (gang_close_gangs($g)) {
+    if (gang_close_gangs($g) || (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$g], 0) < MCC_RESIDENT_WAR_ENOUGH) {
         return false;
     }
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
@@ -56,7 +58,7 @@ function resident_gang_feud(int $g, int $id): bool
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }
     if (resident_wars() < MCC_RESIDENT_WARS) {
-        $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND()", [$g]), 'gangID');
+        $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free} ORDER BY RAND()", [$g, MCC_RESIDENT_WAR_ENOUGH]), 'gangID');
     } elseif (!$on) {
         $next(time() + random_int(6 * 3600, 2 * 86400));  // enough going on: they wait for one to be over
         return false;
@@ -72,6 +74,22 @@ function resident_gang_feud(int $g, int $id): bool
         }
     }
     return false;
+}
+
+/**
+ * The war they are in, seen from the chair: take it when the others give in, or give in themselves, to residents only. One of the two in a turn, so that
+ * each president signs with their own people locked. Whether there was anything to do.
+ */
+function resident_gang_peace(int $g, int $id): bool
+{
+    global $db;
+    $offer = (int)$db->value('SELECT `s`.`surID` FROM `surrenders` AS `s` INNER JOIN `gangwars` AS `w` ON `w`.`warID` = `s`.`surWAR` WHERE `s`.`surTO` = ? LIMIT 1', [$g], 0);
+    if ($offer > 0) {
+        return gang_answer_surrender($g, $id, $offer, true)['ok'];
+    }
+    $war = (int)$db->value('SELECT `w`.`warID` FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = IF(`w`.`warDECLARER` = ?, `w`.`warDECLARED`, `w`.`warDECLARER`) INNER JOIN `gangs` AS `g` ON `g`.`gangID` = ?
+        WHERE (`w`.`warDECLARER` = ? OR `w`.`warDECLARED` = ?) AND `g`.`gangRESPECT` < ? AND NOT EXISTS (SELECT 1 FROM `surrenders` AS `s` WHERE `s`.`surWAR` = `w`.`warID` AND `s`.`surWHO` = ?) LIMIT 1', [$g, $g, $g, $g, MCC_RESIDENT_WAR_ENOUGH, $g], 0);
+    return $war > 0 && gang_offer_surrender($g, $id, $war, 'Enough. We would like our street back.')['ok'];
 }
 
 /** A member's part in a war with another gang of residents, now and then: a fight with one of them who is about, mostly somebody they expect to beat, or the train to where they live. Whether it was done. */
