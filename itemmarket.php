@@ -145,7 +145,7 @@ if ($one !== null)
             : play_form("itemmarket.php?action=buy&ID={$id}", 'market', "{$fields}<button>Buy</button>", [], '', $token)))
         . "</div><a class='btn ghost' href='" . $to([]) . "'>Close</a></section>";
 }
-echo "<p class='lede'>The market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>{$search}";
+echo "<p class='lede'>The market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>" . resident_strip('market') . $search;
 if ($asks > 0 && $looked)
 {
     echo "<p class='also'>" . ($asks === 1 ? 'Somebody wants' : number_format($asks) . ' people want') . " to buy things like that. <a href='" . $to(['see' => 'wanted', 'at' => '', 'sort' => 'item', 'p' => 1]) . "'>See what they pay</a></p>";

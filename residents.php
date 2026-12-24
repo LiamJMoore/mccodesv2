@@ -13,7 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
         $do = in_choice('do', ['take', 'done', 'drop'], '', $_POST);
         if ($do === 'take') {
-            $why = resident_job_take($ir, in_int('who', 0, $_POST));
+            $why = resident_job_take($ir, in_int('who', 0, $_POST), in_str('job', 40, '', $_POST));
             $said = $why === null ? play_outcome('win', 'You said yes', 'It is below. They will know when it is done, but they like to be told.') : play_outcome('info', 'Not today', e($why));
         } elseif ($do === 'done') {
             $paid = resident_job_done($userid);
@@ -29,9 +29,8 @@ $city = in_int('city', (int)$ir['location'], $_GET);
 $city = isset($cities[$city]) ? $city : (int)(array_key_first($cities) ?? 0);
 echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>{$said}";
 $job = resident_job($userid);
-if ($job !== null) {
-    echo resident_job_card($job, $token);
-}
+// who has work: only for somebody who could say yes to it
+echo $job !== null ? resident_job_card($job, $token) : resident_work_html(resident_work($ir), $token);
 if (!$cities) {
     echo talk_empty('users', 'Nobody lives here', 'The rooms are let to players now, or not let at all.');
     $h->endpage();
