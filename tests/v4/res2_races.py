@@ -81,7 +81,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(ran == 1 and num("SELECT money FROM users WHERE userid = 2") == {2: 10270, 0: 10000}.get(win, 9700), "three residents' challenges taken at once from five windows: one race", (ran, win))
     page = a[0].get(RACE)[2]
     check("Will race anybody" not in page and "Raced lately" in page, "after which the wall offers no more of theirs")
-    check(len(re.findall(r"Look at it</a>", b[0].get(RACE)[2])) == 3, "though it does to somebody else")
+    check(len(re.findall(r"Look at it</a>", b[0].get(RACE)[2])) == 2, "though it does the other two to somebody else")
+    n = [int(re.search(r'class="foot">(\d+) queries', s.get(p)[2]).group(1)) for s, p in ((a[0], RACE), (b[0], RACE), (b[0], "/pawn.php"))]
+    check(max(n) <= 24, "neither page asks more than 24 queries", n)
 
     print("\n# the window")
     item, ask, name = sql("SELECT r.item, r.ask, i.itmname FROM v4_resident_prices r INNER JOIN items i ON i.itmid = r.item WHERE r.ask BETWEEN 500 AND 5000 AND i.weapon > 0 ORDER BY r.ask LIMIT 1")[0]
