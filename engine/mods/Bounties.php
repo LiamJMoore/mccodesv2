@@ -239,8 +239,8 @@ function bounty_seen_off(array $hunter, array $target): string
     [$h, $t] = [(int)$hunter['userid'], (int)$target['userid']];
     $open = $db->all("SELECT * FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open' AND `placer` <> ? ORDER BY `id` FOR UPDATE", [$t, $h]);
     if ($open && (int)$hunter['user_level'] === 0) {                 // residents quarrel among themselves all day: that wears down their own prices, not one a player has paid for
-        $folk = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `userid` IN (' . implode(', ', array_map('intval', array_column($open, 'placer'))) . ')'), 'userid', 'userid');
-        $open = array_filter($open, fn (array $b): bool => isset($folk[$b['placer']]));
+        $folk = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `userid` IN (' . implode(', ', [$h, ...array_map('intval', array_column($open, 'placer'))]) . ')'), 'userid', 'userid');
+        $open = isset($folk[$h]) ? array_filter($open, fn (array $b): bool => isset($folk[$b['placer']])) : $open;
     }
     if (!$open || (int)$hunter['level'] < (int)$target['level'] * MCC_BOUNTY_MATCH || ((int)$hunter['user_level'] !== 0 && !nw_strangers($h, $t))) {
         return '';
