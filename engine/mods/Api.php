@@ -45,7 +45,7 @@ const MCC_API_DOCS = [
     'ladders' => ['needs' => '', 'gives' => 'The best of the week, overall and for each band of levels.'],
     'top' => ['needs' => '', 'gives' => 'An all-time leaderboard.', 'with' => ['by' => ['level', 'level, crimes, gym, fights_won, bounties, crafted, missions, streak or achievements'], 'limit' => ['10', 'places, up to 50']]],
     'hitlist' => ['needs' => '', 'gives' => 'Players with a bounty on their head.'],
-    'game' => ['needs' => '', 'gives' => 'The game as a whole: players, who is online, money in play.'],
+    'game' => ['needs' => '', 'gives' => 'The game as a whole: players, who is online, money in play. Residents, who are played by the computer, are a number of their own and in none of the others.'],
 ];
 
 // ---- keys
@@ -445,10 +445,10 @@ function api_game(): array
 {
     global $db, $set;
     $u = $db->row('SELECT COUNT(*) AS `players`, COALESCE(SUM(`money`), 0) AS `money`, COALESCE(SUM(`crystals`), 0) AS `crystals`, COALESCE(MAX(`level`), 0) AS `top_level`,
-                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today` FROM `users` WHERE `user_level` <> 0', [time() - 900, time() - 86400]);
+                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `residents` FROM `users` WHERE `user_level` <> 0', [time() - 900, time() - 86400]);
     return [
         'name' => $set['game_name'] ?? '', 'engine' => MCC_ENGINE_VERSION, 'time' => time(),
-        'players' => (int)$u['players'], 'online_now' => (int)$u['online'], 'active_today' => (int)$u['today'], 'highest_level' => (int)$u['top_level'],
+        'players' => (int)$u['players'], 'online_now' => (int)$u['online'], 'active_today' => (int)$u['today'], 'highest_level' => (int)$u['top_level'], 'residents' => (int)$u['residents'],
         'money_in_pockets' => (int)$u['money'], 'crystals_in_pockets' => (int)$u['crystals'],
         'gangs' => (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)'),
         'open_bounties' => (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `status` = 'open'"),

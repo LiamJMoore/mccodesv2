@@ -48,7 +48,7 @@ function resident_hours(int $starts): string
     return $h($starts) . ' to ' . $h(($starts + MCC_RESIDENT_AWAKE) % 24);
 }
 
-/** Where they are, in words, from the turn they last took. */
+/** Where they are, in words, from the turn they last took. Give it `did_at` too, so that nothing old is told as if it were now. */
 function resident_doing(array $r): string
 {
     if ((int)($r['hospital'] ?? 0) > 0) {
@@ -60,6 +60,9 @@ function resident_doing(array $r): string
     $w = resident_words();
     if (!resident_awake((int)$r['starts'])) {
         return $w['doing']['rest'];
+    }
+    if (isset($r['did_at']) && $r['doing'] !== '' && (int)$r['did_at'] < time() - MCC_RESIDENT_FRESH) {      // up by the clock, but it is a while since anybody looked
+        return 'Up and about';
     }
     $more = $GLOBALS['mcc_resident_does'][$r['doing']]['words'] ?? '';
     if ($more !== '' && !isset($w['doing'][$r['doing']])) {
@@ -135,7 +138,7 @@ function resident_house(array $people, string $name): string
 function resident_strip(string $what, int $city = 0): string
 {
     global $db;
-    $rows = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ?' : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - 7200, ...($city > 0 ? [$city] : [])]);
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ? AND NOT ' . seek_unseen_sql('u', time()) : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - MCC_RESIDENT_LATELY, ...($city > 0 ? [$city] : [])]);
     if (!$rows) {
         return '';
     }

@@ -26,6 +26,7 @@ const MCC_SEEK_SORTS = [
     'low' => ['Lowest level', '`u`.`level`', 'lowest level first'],
     'name' => ['Name', '`u`.`username`', 'in order of name'],
     'old' => ['Longest here', '', 'longest here first'],
+    'near' => ['Nearest your level', '', 'nearest your level first'],
 ];
 
 /** The search in an address: only what was really asked for. Null when nothing was asked at all; [] when the form was sent empty, which means everybody. */
@@ -110,7 +111,7 @@ function seek_sql(array $q, int $me, array $gangs, int $now): array
 {
     $folk = $q['folk'] ?? '';
     // a resident who has left town is kept, in no city
-    $where = [match ($folk) { 'residents' => '`u`.`user_level` = 0 AND `u`.`location` > 0', 'all' => '`u`.`location` > 0', default => '`u`.`user_level` > 0' }];
+    $where = [match ($folk) { 'residents' => "`u`.`user_level` = 0 AND `u`.`location` > 0 AND `u`.`username` LIKE '%" . MCC_RESIDENT_MARK . "'", 'all' => '`u`.`location` > 0', default => '`u`.`user_level` > 0' }];
     $with = [];
     $add = function (string $sql, mixed ...$v) use (&$where, &$with): void {
         $where[] = $sql;
@@ -152,14 +153,18 @@ function seek_sql(array $q, int $me, array $gangs, int $now): array
         $order = '`u`.`userid` = ? DESC, `u`.`username` = ? DESC, `u`.`username` LIKE ? DESC, `u`.`username`';
         array_push($with, $number ?? 0, $name, "{$like}%");
     }
+    if ($sort === 'near') {
+        $order = 'ABS(CAST(`u`.`level` AS SIGNED) - (SELECT CAST(`me`.`level` AS SIGNED) FROM `users` AS `me` WHERE `me`.`userid` = ?)), `u`.`level`';
+        $with[] = $me;
+    }
     return ['SELECT `u`.`userid` FROM `users` AS `u` WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . ($order === '' ? '' : $order . ($sort === 'seen' ? '' : ', ')) . ($sort === 'seen' ? '' : '`u`.`userid`') . ' LIMIT ' . (MCC_SEEK_MOST + 1), $with];
 }
 
-/** What it is sorted by: what was asked, or the closest name when there is one, or who was about last. */
+/** What it is sorted by: what was asked, or the closest name when there is one, or who was about last. Residents are never seen, so among them it is who is nearest your level. */
 function seek_sort(array $q): string
 {
     $sort = $q['sort'] ?? '';
-    return $sort === '' || ($sort === 'best' && !isset($q['name'])) ? (isset($q['name']) ? 'best' : 'seen') : $sort;
+    return $sort === '' || ($sort === 'best' && !isset($q['name'])) ? (isset($q['name']) ? 'best' : (($q['folk'] ?? '') === 'residents' ? 'near' : 'seen')) : $sort;
 }
 
 /** What is shown of these people, in this order. One query. `place` is safe HTML: where they are, as far as anybody will say. */
@@ -280,9 +285,11 @@ function seek_ready(array $me): string
 {
     $level = (int)$me['level'];
     $near = max(2, intdiv($level, 5));
+    $folk = array_combine(['from', 'to'], resident_near_levels($level));
     $links = [
         [['city' => (int)$me['location'], 'seen' => 'now'], 'About now in your city', 'map'],
         [['from' => max(1, $level - $near), 'to' => $level + $near, 'state' => 'free'], 'Near your level, on the street', 'swords'],
+        [$folk + ['state' => 'free', 'folk' => 'residents'], 'Residents near your level', 'swords'],
         [['in' => 'no', 'seen' => 'week'], 'In no gang', 'user'],
         [['state' => 'jail'], 'In jail', 'lock'],
         [['state' => 'hospital'], 'In hospital', 'cross'],

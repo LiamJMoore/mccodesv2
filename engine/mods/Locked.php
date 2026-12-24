@@ -113,9 +113,11 @@ function jail_page(string $said = ''): void
         echo "<link href='" . ui_file('css/page/jail.css') . "' rel='stylesheet' />";
     }
     $me = $db->row('SELECT `jail`, `energy`, `money`, `crimexp` FROM `users` WHERE `userid` = ?', [$userid]);
-    $n = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `jail` > 0');
-    $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`jail`, u.`jail_reason`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`jail` > 0 ORDER BY u.`jail` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
-    echo "<h3>Jail</h3><p class='lede'>" . ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.')
+    $in = locked_counts('jail');                                         // engine/mods/ResidentLists.php
+    $n = array_sum($in);
+    $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`jail`, u.`jail_reason`, u.`user_level`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`jail` > 0 ORDER BY u.`user_level` = 0, u.`jail` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
+    $rows = locked_sorted($rows);
+    echo "<h3>Jail</h3><p class='lede'>" . (locked_say($in, 'behind bars') ?: ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.'))
         . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.') . "</p>{$said}";
     if ($me['jail'] > 0) {
         echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>" . ability_card($userid, ['jail' => $me['jail'], 'level' => $GLOBALS['ir']['level']], null, 'jail.php');
@@ -126,14 +128,15 @@ function jail_page(string $said = ''): void
     $token = request_csrf_code('jail');
     people_prime(array_column($rows, 'userid'));
     $clerk = year_clerk_at_jail($userid, (int)$me['jail'] > 0);          // Midwinter: one prisoner a day goes home for a signature (engine/mods/YearView.php)
-    echo $clerk['note'] . "<ul class='cells'>";
+    echo $clerk['note'];
+    $apart = locked_apart('cells');
     foreach ($rows as $r) {
         $id = (int)$r['userid'];
         $bail = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
         $chance = bust_chance((float)$me['crimexp'], (int)$r['level']);
-        echo "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . (trim((string)$r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$id}'>" . plate_name($id, $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
+        echo $apart($r) . "<li><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . (trim((string)$r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$id}'>" . plate_name($id, $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
             . ($me['jail'] > 0 || $id === $userid ? '' : "<div class='out'>" . play_form("jailbust.php?ID={$id}", 'jail', "<button class='" . ($me['energy'] < MCC_BUST_ENERGY ? 'ghost' : '') . "'>Bust, {$chance}%</button>", [], '', $token)
                 . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'>Bail " . money_formatter($bail) . '</button>', [], '', $token) . "<a class='btn ghost' href='inside.php?t=gate&amp;u={$id}'>Send something in</a>" . ($clerk['sign'])($id) . '</div>') . '</li>';
     }
-    echo '</ul>';
+    echo '</ul>' . locked_rest($in);
 }

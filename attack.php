@@ -63,7 +63,7 @@ if ($target === $userid) {
 }
 $both = $target > 0 ? fight_fighters([$userid, $target]) : [];
 if (!isset($both[$target])) {
-    page_stop('Nobody there', 'Pick somebody to fight. The Battle Tent always has takers.', 'swords', 'battletent.php', 'Battle Tent');
+    page_stop('Nobody there', "Pick somebody to fight. The Battle Tent always has takers, and <a href='targets.php'>your targets</a> has people near your level.", 'swords', 'battletent.php', 'Battle Tent');
 }
 $me = $both[$userid];
 $them = $both[$target];

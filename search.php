@@ -42,6 +42,7 @@ if ($n === 0) {
         $wanted > 0 && $town === null => talk_empty('map', 'No such city', 'Pick one from the card.'),
         isset($q['gang']) && !$gangs => talk_empty('users', 'No gang by that name', "Try fewer letters, or look through <a href='gangcentral.php'>the gangs</a>."),
         isset($q['name']) => talk_empty('search', 'Nobody by that name', 'Try fewer letters. They may also have changed it.'),
+        isset($q['seen'], $q['folk']) && $q['folk'] === 'residents' => talk_empty('users', 'They are not seen', "Nobody keeps a time for residents. Take that off, or look at <a href='usersonline.php'>who of them is up</a>."),
         default => talk_empty('search', 'Nobody fits that', 'Take something off and look again.'),
     };
     if (!isset($q['folk'])) {
