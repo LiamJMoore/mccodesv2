@@ -102,8 +102,9 @@ $db = new class extends database {
 $db->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
 $db->connect();
 $db->before = function (): void {
-    resident_marks_keep(['fell' => 12345, 'fill' => 0, 'filled' => 0] + resident_settings()['marks']);
+    resident_marks_keep(['fell' => 12345] + resident_settings()['marks']);
 };
+resident_marks_keep(['seen' => [0, 0, 0]] + $marks());                  // something this one has to write down
 resident_run(400.0, 1);
 check(($marks()['fell'] ?? 0) === 12345, 'a round that ended a moment ago is not forgotten', $marks());
 $db = $mine;
