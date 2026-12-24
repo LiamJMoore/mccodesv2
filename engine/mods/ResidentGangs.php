@@ -281,7 +281,7 @@ function resident_gang_fold(int $gang, bool $fall = false): void
         }
         $x = $db->row('SELECT `city`, `week`, `turf` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang]) ?? ['city' => 0, 'week' => '', 'turf' => 0];
         $city = (int)$x['city'];
-        resident_gang_vault_trim($gang);
+        $may = resident_gang_vault_trim($gang);
         resident_charter_rest($gang, $fall ? 'fell' : 'left');
         if (!$players) {
             gang_close($g, true);
@@ -295,6 +295,9 @@ function resident_gang_fold(int $gang, bool $fall = false): void
         $about = time() - 7 * 86400;
         usort($players, fn (array $a, array $b): int => [(int)$b['laston'] > $about, (int)$b['daysingang'], (int)$a['userid']] <=> [(int)$a['laston'] > $about, (int)$a['daysingang'], (int)$b['userid']]);
         $heir = $players[0];
+        // the residents' treaties go with them: what they had put up for one would be the heir's when it ended, and the players here have a right to no more than they put in
+        $held = pact_fold($gang);
+        vault_give($gang, max(0, min($held, $may['money'] - (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0))));
         $name = resident_plain(gang_plain($g['gangNAME']));
         if (gang_name_wrong($name, $gang) !== '') {
             $name .= " {$gang}";
