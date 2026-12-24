@@ -12,7 +12,7 @@
 .offers form{display:flex;gap:8px;margin:0}.offers input{width:70px;min-height:40px;box-sizing:border-box}
 .offers .gift{display:inline-block;padding:6px 0 0;font-size:13.5px}
 .offers .mine td{background:#211C10}
-.offers .apart th{padding:22px 0 8px;color:var(--mute);font-size:15px;text-align:left}
+.offers .apart th{padding:22px 14px 8px;color:var(--mute);font-size:15px;text-align:left}
 .one{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:start;margin:0 0 22px;padding:18px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2)}
 .one>.ic{color:var(--acc)}.one h4{margin:0;font-size:27px}.one p{margin:4px 0 0;color:var(--mute)}.one p b{color:var(--ink)}
 .one form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:14px 0 0}
