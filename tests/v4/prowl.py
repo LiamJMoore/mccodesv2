@@ -87,7 +87,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     check("Their own way in" in page and "Go home" in page and "Round the back" in page, "on the step")
     # press through a night, always the first button that does something, until it is over
     job = num("SELECT id FROM v4_prowl_jobs")
-    sql(f"""UPDATE v4_prowl_jobs SET scene = JSON_SET(scene, '$.people', JSON_ARRAY(), '$.dog', NULL) WHERE id = {job}""")
+    # nobody at home and no constable: in the lodging house the easy way in is the front door, and if he is passing he is inside before the first room is searched
+    sql(f"""UPDATE v4_prowl_jobs SET scene = JSON_SET(scene, '$.people', JSON_ARRAY(), '$.dog', NULL, '$.beat', JSON_ARRAY(), '$.beside', JSON_ARRAY()) WHERE id = {job}""")
     page = s.get("/prowl.php")[2]
 
     def press(act, what=""):
@@ -102,7 +103,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8197))) as srv:
     while took < 3 and (m := re.search(r"name='act' value='take' /><input type='hidden' name='what' value='(\d+)'", page)):
         press("take", m.group(1))
         took += 1
-    check(took > 0 and "The bag:" in page, "something in the bag", took)
+    check(took > 0 and "The bag:" in page, "something in the bag", (took, sql("SELECT state, scene FROM v4_prowl_jobs"), re.findall(r"name='act' value='(\w+)'", page)))
     way = re.search(r"name='act' value='leave'", page)
     check(way is not None, "and a way out of the room they came in by")
     step = re.search(r"name='step' value='(\d+)'", page).group(1)
