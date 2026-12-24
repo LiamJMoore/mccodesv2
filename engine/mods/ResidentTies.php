@@ -84,7 +84,7 @@ function resident_retire(): int
     return $db->transaction(function () use ($db, $id, $r, $been): int {
         resident_depart($id);
         $db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `userid` = ? AND `state` = 0', [$id]);
-        resident_news('gone', $id, "has hung up their coat at level {$r['level']}, " . number_format($been) . ' days after getting off the train, and will not be back', 0, 3);
+        resident_news('gone', $id, "has hung up their coat at level {$r['level']}, " . number_format($been) . ' days after getting off the train, and will not be back', 0, (int)$r['level'] >= 75 ? 3 : 2);
         return $id;
     });
 }
@@ -93,6 +93,6 @@ resident_on_depart('resident_ties_gone');
 resident_house_step('ties', 86400, function (array &$m): void {
     resident_ties_cool();
 });
-resident_house_step('retire', 86400, function (array &$m): void {
+resident_house_step('retire', 28800, function (array &$m): void {
     resident_retire();
 });

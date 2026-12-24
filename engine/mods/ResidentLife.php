@@ -191,6 +191,12 @@ function resident_exp_need(int $level): int
     return (int)(($level + 1) ** 3 * 2.2);
 }
 
+/** What a turn's work teaches: at eight or so a day, a level a fortnight low down, and a month a level at the top. As many arrive as retire, so there is somebody at every level all the same. */
+function resident_exp_turn(int $level): float
+{
+    return round(resident_exp_need($level) / ($level < 15 ? 120 : ($level < 40 ? 180 : 250)), 2);
+}
+
 /** Up a level, on the terms check_level() gives players. */
 function resident_level(array $u): void
 {
@@ -222,7 +228,7 @@ function resident_earns(int $id, int $level, int $amount, string $kind): void
     $has = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0);
     $pay = $amount - max(0, $has - resident_pocket($level));
     resident_pay($id, $pay, $pay > 0 ? $kind : 'living');
-    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [round(resident_exp_need($level) / 250, 2), $id]);
+    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level), $id]);
 }
 
 /** At the gym, until they are as strong as people of their level are; after that they only keep warm. */

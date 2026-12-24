@@ -79,7 +79,7 @@ $did = $crime($a);
 $u = $user($a);
 $paid = (int)$u['money'] - 1000;
 check($did && $paid > 0 && $paid <= intdiv(resident_pocket(10), 6) && (int)$u['brave'] < 23 && (int)$u['crimexp'] > 0, 'a crime costs brave and pays no more than a shift does', [$paid, $u['brave']]);
-check(abs((float)$u['exp'] - round(resident_exp_need(10) / 250, 2)) < 1 && (int)$u['crystals'] === 0 && (int)$u['jail'] === 0, 'teaches what a shift does, and brings no gold', $u['exp']);
+check(abs((float)$u['exp'] - resident_exp_turn(10)) < 1 && (int)$u['crystals'] === 0 && (int)$u['jail'] === 0, 'teaches what a shift does, and brings no gold', $u['exp']);
 check($booked('crimes', 'money') === $paid, 'and is in the book');
 $most = 0;
 for ($i = 0; $i < 25; $i++) {

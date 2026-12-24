@@ -148,7 +148,7 @@ $m = resident_settings()['marks'];
 $m['step'] = array_fill_keys(array_keys($GLOBALS['mcc_resident_steps']), $now);
 $m['step']['retire'] = 0;
 resident_marks_keep($m);
-check(resident_steps() === 'retire' && resident_steps() !== 'retire' && $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 2') === 2, 'one a day at the most');
+check(resident_steps() === 'retire' && resident_steps() !== 'retire' && $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 2') === 2, 'one at a time, and not again for hours');
 
 // ---- short lists
 $db->exec('DELETE FROM `v4_wire`');

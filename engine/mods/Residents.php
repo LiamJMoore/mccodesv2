@@ -357,7 +357,7 @@ function resident_arrive(int $here): int
         $hp = 50 + 50 * $level;
         $now = time();
         // a password nobody was ever told, and a login name no form accepts: nobody can log in as a resident
-        $id = $db->insert('users', ['username' => $full, 'login_name' => 'npc_' . bin2hex(random_bytes(6)), 'userpass' => bin2hex(random_bytes(30)), 'level' => $level, 'user_level' => 0, 'money' => intdiv(resident_pocket($level), 3), 'energy' => 10 + 2 * $level, 'maxenergy' => 10 + 2 * $level,
+        $id = $db->insert('users', ['username' => $full, 'login_name' => 'npc_' . bin2hex(random_bytes(6)), 'userpass' => bin2hex(random_bytes(30)), 'level' => $level, 'exp' => random_int(0, (int)(resident_exp_need($level) * 0.9)), 'user_level' => 0, 'money' => intdiv(resident_pocket($level), 3), 'energy' => 10 + 2 * $level, 'maxenergy' => 10 + 2 * $level,
             'will' => 100, 'maxwill' => 100, 'brave' => 3 + 2 * $level, 'maxbrave' => 3 + 2 * $level, 'hp' => $hp, 'maxhp' => $hp, 'location' => $home, 'gender' => $woman ? 'Female' : 'Male', 'signedup' => $now, 'bankmoney' => -1,
             'equip_primary' => $weapon, 'equip_armor' => $armour, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
         $stats = ['userid' => $id];
