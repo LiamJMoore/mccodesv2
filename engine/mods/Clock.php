@@ -137,6 +137,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
         return 0;
     }
+    $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
     $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0];
     // whoever's page this follows has no part in it
     $page = [];

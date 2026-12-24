@@ -86,6 +86,27 @@ $other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['passwo
 $other->query("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)")->fetch_all();
 check(resident_round(400.0, 5, true) === 0, 'and while another is at it, this one leaves it alone');
 $other->close();
+// the one before is done between this one's first look and its turn at the lock: what it wrote is not written over
+$mine = $db;
+$db = new class extends database {
+    public ?Closure $before = null;
+    public function run(string $sql, array $params = []): mysqli_result|bool
+    {
+        if ($this->before !== null && str_contains($sql, 'GET_LOCK') && str_contains($sql, 'mcc_residents')) {
+            [$do, $this->before] = [$this->before, null];
+            $do();
+        }
+        return parent::run($sql, $params);
+    }
+};
+$db->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$db->connect();
+$db->before = function (): void {
+    resident_marks_keep(['fell' => 12345, 'fill' => 0, 'filled' => 0] + resident_settings()['marks']);
+};
+resident_run(400.0, 1);
+check(($marks()['fell'] ?? 0) === 12345, 'a round that ended a moment ago is not forgotten', $marks());
+$db = $mine;
 
 // the page's own player has no part in it
 [$ir, $userid, $GLOBALS['mcc_loan_share']] = [$user(2), 2, 2];
