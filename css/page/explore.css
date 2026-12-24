@@ -44,6 +44,7 @@
 .all-places>div{columns:4 170px;column-gap:26px}
 .all-places section{break-inside:avoid;margin:0 0 18px}
 .all-places h5{margin:0 0 2px;padding:0 0 4px;border-bottom:1px solid var(--line);font:600 13.5px var(--body);color:var(--mute)}
+.all-places h5 a{display:flex;align-items:center;justify-content:space-between;min-height:28px;color:#CFCABD!important;font-weight:600}.all-places h5 a::after{content:'';width:6px;height:6px;margin-right:4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg)}.all-places h5 a:hover{color:var(--acc3)!important}
 .all-places ul{list-style:none;margin:0;padding:0}
 .all-places a{display:flex;align-items:center;gap:9px;min-height:32px;padding:3px 4px;border-radius:4px;color:var(--ink)!important;font-weight:500}
 .all-places a:hover{background:var(--card2)}
@@ -76,3 +77,37 @@
 .doors .ic{color:var(--acc)}.doors b{display:block;line-height:1.25}.doors a:hover b{text-decoration:underline}
 .doors small{display:block;color:var(--mute);font-size:13.5px;line-height:1.3}
 @media (max-width:900px){.doors{grid-template-columns:1fr 1fr;gap:0 14px}.doors a{border-bottom:1px solid var(--line)}.doors a:nth-child(n+3){border-bottom:0}}
+
+/* what can be done here this minute */
+.act{margin:4px 0 20px}
+.page .act h4{margin:0 0 8px;font-size:22px}
+.act nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.act a{display:grid;justify-items:start;align-content:start;gap:4px;padding:12px;border-radius:var(--r2);background:var(--card2);color:var(--ink)!important}
+.act a:hover{box-shadow:inset 0 0 0 1px var(--acc2)}
+.act .ic{color:var(--acc)}
+.act b{margin-top:4px;font-weight:600;line-height:1.2}
+.act em{color:var(--mute);font-size:14px;font-style:normal}.act .hot em{color:var(--acc3)}
+.mine-too{margin:18px 0 0}
+
+/* one district */
+.street-view .street-name{position:absolute;left:18px;bottom:14px;margin:0;color:#F6F0DF;text-shadow:0 2px 6px #000C,0 0 2px #000}
+.street-name small{display:block;font:600 14px var(--body);color:#E7E1D2}
+.street-view{margin:0 0 14px}
+.street-say{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:0 0 14px}
+.street-say p{margin:0;font-size:17px}
+@media (max-width:900px){.act nav{grid-template-columns:repeat(3,minmax(0,1fr))}.all-places h5 a{min-height:40px}.street-say .btn{width:100%}}
+
+/* the streets as pictures, over the doors in them */
+.pics>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px 18px;columns:auto}
+.page .pics section{margin:0}.page .pics h5{padding:0;border:0}
+.pics h5 a.pic{position:relative;display:block;min-height:0;padding:0;border-radius:var(--r2);overflow:hidden;background:#17161A}
+.pics h5 a.pic::after{position:absolute;inset:40% 0 0;width:auto;height:auto;margin:0;border:0;transform:none;background:linear-gradient(#0000,#0A0A0CE6)}
+.pics .pic img{display:block;width:100%;height:112px;object-fit:cover;object-position:50% 100%}
+.pics .pic span{position:absolute;z-index:1;left:11px;right:11px;bottom:8px;color:#F6F0DF;font:900 19px/1.05 var(--disp);text-shadow:0 1px 4px #000}
+.pics .pic small{display:block;margin-top:3px;color:#DDD6C6;font:500 13px/1.2 var(--body)}
+.pics .pic em{position:absolute;z-index:1;top:8px;right:8px;margin:0;padding:2px 7px;border-radius:4px;background:var(--acc);color:var(--on-gold)}
+.pics a.pic:hover{box-shadow:0 0 0 2px var(--acc)}
+@media (prefers-reduced-motion:no-preference){.pics .pic img{transition:transform .5s}.pics .pic:hover img{transform:scale(1.05)}}
+@media (min-width:901px) and (max-width:1240px){.pics>div{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.pics>div{grid-template-columns:1fr 1fr;gap:10px}.pics ul{display:none}.pics .pic img{height:124px}}
+@media (max-width:900px){.street-view .street-name{top:12px;left:14px;bottom:auto}}

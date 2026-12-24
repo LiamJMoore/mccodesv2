@@ -200,18 +200,18 @@ def stays(s):
     fresh()
     sql("INSERT INTO v4_first_arrest (userid, at, minutes, done) VALUES (2, 1, 2, 1); UPDATE users SET level = 20, jail = 60, jail_reason = 'x' WHERE userid = 2")
     page = s.get(IN)[2]
-    check("class='waiting'" in page and "t=people" not in page and "inside.php?t=wing" in page and "jail.php?who=all" in page, "a first sentence has one plain page, with the wing a link away")
+    check("class='waiting'" in page and "inside.php?t=people" not in page and "inside.php?t=wing" in page and "jail.php?who=all" in page, "a first sentence has one plain page, with the wing a link away")
     check(re.search(r"You have \d+ nerve to spend\. .*Dinner is on the table", words(page)), "which says what waits", words(page)[:300])
     page = s.get(f"{IN}?t=wing")[2]
-    check("t=people" in page and "Dinner is on the table" in page and "jail.php?who=all" in page, "the wing says it too, over its tabs")
+    check("inside.php?t=people" in page and "Dinner is on the table" in page and "jail.php?who=all" in page, "the wing says it too, over its tabs")
     sql("UPDATE v4_inside SET sentences = 5 WHERE userid = 2")
-    check("t=people" in s.get(IN)[2], "whoever has been in before, for an hour, starts at the wing")
+    check("inside.php?t=people" in s.get(IN)[2], "whoever has been in before, for an hour, starts at the wing")
     sql("UPDATE users SET jail = 8 WHERE userid = 2")
     page = s.get(IN)[2]
-    check("class='waiting'" in page and "t=people" not in page, "eight minutes are a short stay for anybody")
+    check("class='waiting'" in page and "inside.php?t=people" not in page, "eight minutes are a short stay for anybody")
     place = re.search(r"name='place' value='(\w+)'", page).group(1)
     out = s.get(f"{IN}?t=now", dict(form(page, "name='place'"), place=place))[2]
-    check("name='way'" in out and "t=people" not in out and one("SELECT scene FROM v4_yard WHERE userid = 2") != "", "and going somewhere from there stays on the plain page", words(out)[:300])
+    check("name='way'" in out and "inside.php?t=people" not in out and one("SELECT scene FROM v4_yard WHERE userid = 2") != "", "and going somewhere from there stays on the plain page", words(out)[:300])
     sql("UPDATE users SET jail = 0 WHERE userid = 2")
 
 

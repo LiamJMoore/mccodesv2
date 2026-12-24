@@ -297,7 +297,7 @@ def daily(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/daily.php")
-    check("<span>Daily Reward</span><em class='nav-badge'>claim</em>" in body and "Today is <b>day 1</b>" in body, "the menu and the page show the reward is waiting")
+    check(re.search(r"href='daily.php'>.{0,900}<em class='hot'>claim</em>", s.get("/hub.php?at=you")[2]) and "Today is <b>day 1</b>" in body, "the menu and the page show the reward is waiting")
     s.get("/daily.php", {"verf": "wrong"})
     check(balances(2)["money"] == 0, "a claim without the form's token pays nothing")
 
@@ -1030,7 +1030,7 @@ def season(srv):
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/season.php")
-    check("<span>Season Pass</span><em class='nav-badge'>3</em>" in body and "Collect 3 rewards" in body and "Unlock premium for 150 gold" in body, "the page and the menu show three rewards waiting and the premium offer")
+    check(re.search(r"href='season.php'>.{0,900}<em class='hot'>3</em>", s.get("/hub.php?at=you")[2]) and "Collect 3 rewards" in body and "Unlock premium for 150 gold" in body, "the page and the menu show three rewards waiting and the premium offer")
 
     def grab(sess, prepare=False, prepared=None, do="claim"):
         if prepare:

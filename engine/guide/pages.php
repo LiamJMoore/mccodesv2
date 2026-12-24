@@ -11,7 +11,7 @@ declare(strict_types=1);
  * topic => the pages it explains, without .php. 'criminal?see=name' is that page with that one thing asked of it.
  */
 return [
-    'today' => ['daily', 'missions', 'index', 'loggedin'], 'around' => ['explore', 'events', 'prompt'], 'crimes' => ['criminal', 'docrime'], 'elders' => ['criminal?see=name'], 'gym' => ['gym'],
+    'today' => ['daily', 'missions', 'index', 'loggedin'], 'around' => ['explore', 'hub', 'events', 'prompt'], 'crimes' => ['criminal', 'docrime'], 'elders' => ['criminal?see=name'], 'gym' => ['gym'],
     'levels' => ['skills'], 'story' => ['story'], 'streets' => ['streets'], 'heat' => ['heat', 'chase'], 'court' => ['court'], 'jail' => ['jail', 'jailuser', 'jailbail', 'jailbust', 'hospital', 'fedjail'],
     'inside' => ['inside', 'breakout'], 'fights' => ['attack', 'battletent', 'oclog'], 'bounties' => ['bounties'], 'guards' => ['bodyguards'], 'heists' => ['heist'], 'score' => ['score'], 'wanted' => ['wanted'],
     'hunter' => ['hunter'], 'motors' => ['motors'], 'under' => ['under', 'museum'], 'cases' => ['cases'], 'train' => ['train'], 'drafts' => ['vaults'], 'prowl' => ['prowl'], 'breakin' => ['breakin'],

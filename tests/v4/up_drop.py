@@ -304,9 +304,8 @@ def gangs(admin, twin, p1, p2, crowd):
 
 def doors(p1):
     def start():
-        page = p1.get("/explore.php")[2]
-        fold = re.search(r"<details class='nav-group nav-fold'[^>]*><summary><b>Start something.*?</details>", page, re.S).group(0)
-        return {m[0]: re.sub(r".*nav-badge'>|</em>", "", m[1]) if "nav-badge" in m[1] else "" for m in re.findall(r"<a href='([^']+)'.*?</span>(.*?)</a>", fold, re.S)}
+        part = p1.get("/hub.php?at=mine")[2].split("<section class='hub' id='start'>")[1].split("</section>")[0]
+        return {m[0]: re.sub(r"<[^>]+>", "", m[1]) for m in re.findall(r"<a href='([^']+)'.*?</span>(.*?)</a>", part, re.S)}
     sql("UPDATE users SET level = 1, money = 100 WHERE userid = 2")
     s = start()
     check((s["club.php"], s["island.php"], s["business.php"], s["vehicles.php"], s["pet.php"]) == ("level 5", "level 15", "level 3", "$50K", "$5,000"), "somebody new sees the level or the price beside each door", s)

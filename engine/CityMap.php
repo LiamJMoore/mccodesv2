@@ -218,7 +218,7 @@ function city_links(array $ir): array
     $out = [];
     foreach (city_places($ir) as $d) {
         foreach (array_filter($d['places']) as $href => $p) {
-            $out[] = [$href, $p['name'], $d['name']];
+            $out[] = [$href, $p['name'], $d['name'] . (place_open(place_key($href), $ir) ? '' : ', from level ' . place_level(place_key($href)))];
         }
     }
     foreach (city_offices($ir) as $group => $links) {

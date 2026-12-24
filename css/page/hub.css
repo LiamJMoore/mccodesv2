@@ -1,0 +1,15 @@
+@charset "ISO-8859-1";
+/* One part of the menu (hub.php). The lists are in css/shell.css: a district of the city has the same. */
+.hub-head{display:flex;align-items:center;gap:16px;margin:0 0 16px}
+.hub-head .ic{flex:none;color:var(--acc)}
+.page .hub-head h3{margin:0}.hub-head p{margin:2px 0 0;color:var(--mute)}
+.hubs{columns:2;column-gap:40px}
+.hub{break-inside:avoid;margin:0 0 24px}
+.page .hub h4{margin:0 0 6px;font-size:21px}
+.pin{flex:none;display:flex;margin:0}
+.pin button{width:44px;min-height:44px;padding:0;border-radius:var(--r2);background:none;color:#7D7A72!important;box-shadow:none}
+.pin button .ic{color:inherit}
+.pin button:hover{background:var(--card2);color:var(--ink)!important}
+.pin button[aria-pressed=true]{color:var(--acc)!important}.pin button[aria-pressed=true] .ic{fill:currentColor}
+.hub-foot{margin:18px 0 0}
+@media (max-width:900px){.hubs{columns:1}.hub-head{gap:12px}}

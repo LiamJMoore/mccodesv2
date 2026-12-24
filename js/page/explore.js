@@ -85,6 +85,8 @@
             } else { a.removeAttribute('aria-current'); }
         });
     }
+    var here = document.querySelector('.hub-tabs .on');             // the page of one district: its name is in view in the row of them
+    if (here) { here.parentNode.scrollLeft = here.offsetLeft - 120; }
     var pan = document.querySelector('.city-pan'), wait = 0;
     if (pan && document.querySelector('.districts').offsetWidth) {
         light(document.querySelector('[data-district]').getAttribute('data-district'));

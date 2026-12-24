@@ -4,6 +4,7 @@ declare(strict_types=1);
  * LMCodes: serves the game's drawn pictures (engine/Art.php, Person.php, Figure.php). No login, and kept by browsers.
  *
  *   k=city|isle  worked out from a number, no database
+ *   k=street     a district of a city, for the cards on explore.php; no database either
  *   k=face       a player's portrait: one short query for what they chose. The address changes when the face does (art_face_url())
  *   k=figure     the same person at full length
  *   k=photo      a picture from the photo booth, as it was taken
@@ -23,6 +24,14 @@ header('Cache-Control: public, max-age=2592000');
 if ($k === 'isle') {
     require __DIR__ . '/engine/mods/IslandView.php';
     echo island_beach($id, $phase);
+    exit;
+}
+if ($k === 'street') {
+    require __DIR__ . '/engine/helpers.php';
+    require __DIR__ . '/engine/mods/StreetsArt.php';
+    $of = in_choice('d', ['docks', 'downtown', 'market', 'strip', 'yard', 'back', 'old', 'square', 'fields', 'power'], 'docks', $_GET);
+    $id = min($id, 99);
+    echo str_replace('<svg ', "<svg xmlns='http://www.w3.org/2000/svg' ", street_scene('', ['city' => $id, 'district' => $of, 'phase' => $phase, 'weather' => $weather, 'seed' => street_seed($id, $of), 'bare' => true]));
     exit;
 }
 if ($k === 'try') {

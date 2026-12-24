@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 const MCC_ICONS = [
     'home' => 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+    'pin' => 'M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7',
     'compass' => 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z',
     'bell' => 'M6 16v-5a6 6 0 1112 0v5l2 2H4zM10 20a2 2 0 004 0',
     'mail' => 'M3 6h18v12H3zM3 7l9 7 9-7',
@@ -112,19 +113,6 @@ function ui_group(string $title, array $links): string
 {
     $links = array_filter($links);
     return $links ? "<div class='nav-group'><b>" . e($title) . '</b>' . implode('', $links) . '</div>' : '';
-}
-
-/** The same, folded away under its title until it is wanted. $open: it holds the page being shown. */
-function ui_fold(string $title, array $links, bool $open = false): string
-{
-    $links = array_filter($links);
-    return $links ? "<details class='nav-group nav-fold'" . ($open ? ' open' : '') . '><summary><b>' . e($title) . '</b></summary><div>' . implode('', $links) . '</div></details>' : '';
-}
-
-/** A card on the Explore hub. */
-function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
-{
-    return "<a class='hub-card {$tone}' href='{$href}'><span class='hub-ic'>" . ui_icon($icon, 22) . "</span><b>" . e($title) . '</b><small>' . e($text) . '</small></a>';
 }
 
 /** An address with the file's date on it, so a browser fetches it again only when it has changed. */

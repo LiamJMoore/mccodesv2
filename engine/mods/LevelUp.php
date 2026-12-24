@@ -31,6 +31,9 @@ function levelup_show(array $ir): string
     if (($rank = profile_rank($now)) !== profile_rank($from)) {
         $new[] = 'They call you <b>' . e($rank) . '</b> now.';
     }
+    if ($open = places_new($ir, $from, $now)) {
+        $new[] = 'New in the city: ' . implode(', ', array_map(fn (array $p): string => "<a href='" . e($p['href']) . "'>" . e($p['name']) . '</a>', array_slice($open, 0, 6))) . (count($open) > 6 ? ", and <a href='explore.php'>" . (count($open) - 6) . ' more</a>' : '') . '.';
+    }
     $crimes = array_column($db->all('SELECT `crimeNAME` FROM `crimes` WHERE `crimeBRAVE` > ? AND `crimeBRAVE` <= ? ORDER BY `crimeBRAVE`, `crimeID` LIMIT 4', [$brave, (int)$ir['maxbrave']]), 'crimeNAME');
     if ($crimes) {
         $new[] = 'You have the nerve for ' . implode(', ', array_map(fn (string $c): string => '<b>' . e($c) . '</b>', array_slice($crimes, 0, 3))) . (count($crimes) > 3 ? ' and more' : '') . ". <a href='criminal.php'>Crimes</a>";

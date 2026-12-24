@@ -2,7 +2,8 @@
 declare(strict_types=1);
 /**
  * The part of the menu that follows the player: "Going on" (what is under way, or waiting for them), "Yours" (what they
- * have, by its own name) and "Start something" (what they do not have yet). mainmenu.php prints it.
+ * have, by its own name) and "Start something" (what they do not have yet). mainmenu.php prints the first of the first, and
+ * hub.php?at=mine all three. The places they have pinned are in the same row.
  *
  * All of it is one query, menu_facts(): one row, found by primary keys and indexes that start with the player's number. The
  * row carries today's reward as well, which the menu used to ask for by itself, so the menu costs no more than it did.
@@ -35,6 +36,7 @@ function menu_facts(int $me, ?int $now = null): ?array
         `spy`.`state` AS `spy`, `spy`.`asked` AS `spy_asked`, `spy`.`report_at` AS `spy_report`, `he`.`ends` AS `hearing`, `he`.`accused`, `he`.`answer`, `vo`.`guilty` AS `voted`,
         `own`.`starts` AS `own_starts`, `own`.`ends` AS `own_ends`, `ev`.`host`, `ev`.`starts`, `ev`.`ends`, `hs`.`username` AS `host_name`,
         `cg`.`host` AS `game_host`, `cg`.`starts` AS `game_starts`, `cg`.`state` AS `game_state`, `cg`.`said` AS `game_said`, `cg`.`username` AS `game_name`,
+        (SELECT `pins` FROM `v4_pins` WHERE `userid` = {$me}) AS `pins`,
         (SELECT COUNT(*) FROM `v4_motor_cars` WHERE `userid` = {$me}) AS `motors`,
         (SELECT COUNT(*) FROM `v4_blocks` WHERE `userid` = {$me}) AS `blocks`,
         (SELECT COUNT(*) FROM `v4_guard_men` WHERE `userid` = {$me} AND `gone` = 0) AS `guards`,
@@ -288,7 +290,7 @@ function menu_open_only(array $links): array
     }));
 }
 
-/** The three parts of the menu as ui_link() strings, ['going', 'yours', 'start', 'pages' => pages they lead to], or null if it could not be worked out. */
+/** What is under way, what they have and what they could begin, ['going', 'yours', 'start'], each a list of what ui_link() takes; or null if it could not be worked out. */
 function menu_mine(int $me): ?array
 {
     global $ir;
@@ -307,8 +309,6 @@ function menu_mine(int $me): ?array
         $busy = array_column($going, 0);
         $yours = array_filter($yours, fn (array $l): bool => !in_array($l[0], $busy, true));        // once each: what is going on there says more
         $start = array_filter($start, fn (array $l): bool => !in_array($l[0], $busy, true));
-        $link = fn (array $l): string => ui_link(...$l);
-        $page = fn (array $l): string => (string)strtok($l[0], '?#');
-        return ['going' => array_map($link, $going), 'yours' => array_map($link, $yours), 'start' => array_map($link, $start), 'pages' => array_map($page, [...$going, ...$yours]), 'begin' => array_map($page, $start)];
+        return ['going' => array_values($going), 'yours' => array_values($yours), 'start' => array_values($start)];
     });
 }
