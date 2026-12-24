@@ -554,7 +554,7 @@ function firm_tab_trade(array $c, array $n): string
     // who there is to deal with: those that make what is used here, and those that use what is made here
     $with = array_keys(array_filter(MCC_FIRMS, fn (array $x): bool => ($x['makes'] !== null && $x['makes'] === ($k['uses'][0] ?? '')) || ($k['makes'] !== null && ($x['uses'][0] ?? '') === $k['makes'])));
     $all = [...$with, $f['kind']];
-    $near = $db->all("SELECT `id`, `name`, `kind`, `size`, `stars`, `price`, `rough`, `owner` FROM `v4_firms` WHERE `kind` IN (" . implode(',', array_fill(0, count($all), '?')) . ") AND `state` = 'open' AND `id` <> ? ORDER BY `pull` DESC LIMIT 60", [...$all, $f['id']]);
+    $near = $db->all("SELECT `id`, `name`, `kind`, `size`, `stars`, `price`, `rough`, `owner` FROM `v4_firms` WHERE `kind` IN (" . implode(',', array_fill(0, count($all), '?')) . ") AND `state` = 'open' AND `npc` = 0 AND `id` <> ? ORDER BY `pull` DESC LIMIT 60", [...$all, $f['id']]);
     $partners = array_filter($near, fn (array $x): bool => in_array($x['kind'], $with, true));
     if ($owner && $partners) {
         foreach (['sell' => $k['makes'], 'buy' => $k['uses'][0] ?? null] as $way => $good) {

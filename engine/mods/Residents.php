@@ -411,12 +411,12 @@ function resident_depart(int $id = 0): int
 {
     global $db;
     if ($id === 0) {
-        // not while they hold the top bid on a lot, and presidents last: their gang has to be seen to
+        // not while they hold the top bid on a lot, and presidents last, and owners of companies before them: their people have to be seen to
         $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `r`.`userid`
             WHERE `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
             AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
             AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
-            ORDER BY `g`.`gangID` IS NOT NULL, (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `r`.`came` DESC LIMIT 1", [], 0);
+            ORDER BY `g`.`gangID` IS NOT NULL, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`), (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `r`.`came` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {
         return 0;

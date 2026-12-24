@@ -14,7 +14,7 @@ if ($do !== '') {
     } else {
         [$n, $x] = [in_int('n', 0, $_POST), in_int('x', 0, $_POST)];
         [$r, $good] = match ($do) {
-            'ask' => [firm_ask($userid, $n, in_str('post', 10, '', $_POST), $x), fn ($r) => play_outcome('win', 'Your name is in', e($r['name']) . ' has it, and will say yes or no. You will hear.')],
+            'ask' => [firm_ask($userid, $n, in_str('post', 10, '', $_POST), $x), fn ($r) => play_outcome('win', 'Your name is in', e($r['name']) . ' has it, and will say yes or no. ' . (resident_named($r['name']) ? 'They answer within half an hour.' : 'You will hear.'))],
             'accept' => [firm_accept($userid, $n, $x), fn ($r) => play_outcome('win', 'You start now', $r['post'] . ' at ' . e($r['name']) . ', ' . money_formatter($r['wage']) . ' a day, paid at midnight.')],
             'drop' => [firm_ask_drop($n, $userid) ? [] : 'That has been settled already.', fn ($r) => play_outcome('info', 'Off the list')],
             'leave' => [firm_leave($userid), fn ($r) => play_outcome('info', 'You walked out', e($r['name']) . ($r['money'] > 0 ? ' paid you for the hours of today.' : ' is behind you.'), ['money' => $r['money']])],
@@ -54,13 +54,17 @@ if ($see > 0) {
     }
     echo line_front($f) . tender_front($f['id']);
     $places = firm_places($f['kind'], $f['size']);
+    $open = $f['npc'] ? resident_firm_places($f['kind'])[$f['kind']][$see]['posts'] ?? array_fill_keys(array_keys($places), 0) : [];
+    if ($f['npc']) {
+        echo "<p class='note'>" . ui_icon('users') . '<span>A residents&#39; company: the computer plays the owner. It has room for ' . (($room = min(MCC_RESIDENT_POSTS, array_sum($places))) === 1 ? 'one player' : "{$room} players") . ', pays by your level, and takes no customers from players&#39; companies.</span></p>';
+    }
     echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ". <a href='firms.php?t=trades&amp;k={$f['kind']}'>All about the trade</a></p><ul class='posts'>";
     $opts = [];
     foreach ($k['posts'] as $key => $p) {
         $here = array_filter($staff, fn (array $s): bool => $s['post'] === $key);
-        $free = max(0, $places[$key] - count($here));
+        $free = $f['npc'] ? $open[$key] : max(0, $places[$key] - count($here));
         $q = firm_quality((float)$me[$p[1]], $p[2], (int)$me['skill'], 0, false);
-        echo "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it. You would be worth ' . fv_quality($q) . '. ' . ($free ? ($free === 1 ? 'One place' : "{$free} places") . ' free; a hired hand gets ' . money_formatter($p[4]) . ' a day.' : 'Full.') . ' A whole day here teaches you about ' . firm_lesson_words(firm_lesson_for(['IQ' => $me['IQ']] + $ir, $f['kind'], $key, (int)$me['skill']), $p[1]) . '.</small></div>';
+        echo "<li><div class='post'><b>{$p[0]}</b><small>" . ($p[1] === 'IQ' ? 'IQ' : ucfirst($p[1])) . ' suits it. You would be worth ' . fv_quality($q) . '. ' . ($free ? ($free === 1 ? 'One place' : "{$free} places") . ' free; ' . ($f['npc'] ? 'you would get ' . money_formatter(resident_post_wage($f['kind'], $key, (int)$ir['level'])) : 'a hired hand gets ' . money_formatter($p[4])) . ' a day.' : 'Full.') . ' A whole day here teaches you about ' . firm_lesson_words(firm_lesson_for(['IQ' => $me['IQ']] + $ir, $f['kind'], $key, (int)$me['skill']), $p[1]) . '.</small></div>';
         if ($here) {
             echo "<p class='faces'>";
             foreach ($here as $s) {
@@ -81,6 +85,8 @@ if ($see > 0) {
             . $form("<button class='ghost'>" . ($between['side'] === 'asks' ? 'Take it back' : 'Say no') . '</button>', ['do' => 'drop', 'n' => $between['id'], 'f' => $see]) . '</div></div>';
     } elseif ($works === $see) {
         echo "<p><a class='btn' href='firms.php?t=post'>Your post here</a></p>";
+    } elseif ($f['npc'] && $f['state'] === 'open' && $works === 0) {
+        echo resident_firm_ask_html($f, $staff, (int)$ir['level'], $form);
     } elseif ($opts && $f['state'] === 'open' && $works === 0) {
         echo '<h4>Ask for a post</h4>' . $form('<label>Post ' . fv_select('post', $opts, '', 'Post') . "</label><label>Wage a day, $<input type='number' name='x' min='1' value='" . (int)round(array_values($k['posts'])[0][4] * 1.2) . "' inputmode='numeric' /></label><button>Ask</button>", ['do' => 'ask', 'n' => $see, 'f' => $see], 'inline') . "<p class='quiet'>You are paid at midnight, and can leave whenever you like, paid to the hour. It does not touch your city job.</p>";
     } elseif ($works > 0) {
@@ -96,7 +102,7 @@ if ($see > 0) {
     exit;
 }
 
-echo "<h3>Companies</h3>{$say}<p class='lede'>Every one of them belongs to somebody like you. Work in one and be paid each midnight, or <a href='business.php'>run your own</a>.</p><nav class='tabs' aria-label='Companies'>";
+echo "<h3>Companies</h3>{$say}<p class='lede'>Work in one and be paid each midnight, or <a href='business.php'>run your own</a>. Those marked (residents) are run by the computer, and hire players too.</p><nav class='tabs' aria-label='Companies'>";
 foreach (['hiring' => 'Hiring', 'all' => 'All of them', 'trades' => 'The trades', 'sale' => 'For sale', 'post' => 'Your post'] as $key => $name) {
     echo "<a href='firms.php?t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}</a>";
 }
@@ -147,8 +153,9 @@ if ($tab === 'post') {
 
 $kind = in_choice('k', array_keys(MCC_FIRMS), '', $_GET);
 $where = ['hiring' => "`f`.`hiring` <> '' AND ", 'sale' => '`f`.`ask` > 0 AND ', 'all' => ''][$tab] . ($kind !== '' ? '`f`.`kind` = ? AND ' : '');
-$rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`stars`, `f`.`hiring`, `f`.`ask`, `f`.`city`, `f`.`owner`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner`
-    WHERE {$where} `f`.`state` = 'open' ORDER BY `f`.`stars` DESC, `f`.`pull` DESC LIMIT 60", $kind !== '' ? [$kind] : []);
+$rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`stars`, `f`.`hiring`, `f`.`ask`, `f`.`city`, `f`.`owner`, `f`.`npc`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner`
+    WHERE {$where} `f`.`state` = 'open' ORDER BY `f`.`npc`, `f`.`stars` DESC, `f`.`pull` DESC LIMIT 60", $kind !== '' ? [$kind] : []);
+$npc = in_array(1, array_map('intval', array_column($rows, 'npc')), true) ? resident_firm_places($kind) : [];
 echo "<form method='get' action='firms.php' class='inline kinds'><input type='hidden' name='t' value='{$tab}' /><label>Trade " . fv_select('k', [['', 'Any', false], ...array_map(fn (string $x): array => [$x, MCC_FIRMS[$x]['name'], false], array_keys(MCC_FIRMS))], $kind, 'Trade') . "</label><button class='ghost'>Show</button></form>";
 if (!$rows) {
     echo "<p class='quiet'>" . ['hiring' => 'Nobody has a card in the window just now. Look at <a href="firms.php?t=all">all of them</a> and ask anyway.', 'sale' => 'Nothing is for sale.', 'all' => 'Nobody has opened one yet. <a href="business.php">Be the first</a>.'][$tab] . '</p>';
@@ -156,10 +163,10 @@ if (!$rows) {
     echo "<ul class='directory'>";
     foreach ($rows as $f) {
         $k = MCC_FIRMS[$f['kind']];
-        $free = max(0, array_sum(firm_places($f['kind'], (int)$f['size'])) - (int)$f['staff']);
+        $free = $npc[$f['kind']][(int)$f['id']]['free'] ?? max(0, array_sum(firm_places($f['kind'], (int)$f['size'])) - (int)$f['staff']);
         $stats = array_unique(array_map(fn (array $p): string => $p[1] === 'IQ' ? 'IQ' : $p[1], $k['posts']));
-        echo "<li><a href='firms.php?f={$f['id']}'><b>" . e($f['name']) . "</b><small>{$k['name']}, size {$f['size']}. " . e($f['username']) . '&#39;s</small></a>' . ($f['hiring'] !== '' && $tab !== 'sale' ? '<q>' . e($f['hiring']) . '</q>' : '<span></span>')
-            . '<div>' . ($tab === 'sale' ? '<strong>' . money_formatter((int)$f['ask']) . '</strong> <small>asked</small>' : "<strong>{$free}</strong> <small>" . ($free === 1 ? 'place' : 'places') . ' free. Wants ' . implode(', ', $stats) . '</small>') . "</div><div><strong>{$f['stars']}</strong><small>of 10</small></div></li>";
+        echo "<li><a href='firms.php?f={$f['id']}'><b>" . e($f['name']) . "</b><small>{$k['name']}, size {$f['size']}. " . ((int)$f['npc'] ? e(resident_plain((string)$f['username'])) : e($f['username']) . '&#39;s') . '</small></a>' . ($f['hiring'] !== '' && $tab !== 'sale' ? '<q>' . e($f['hiring']) . '</q>' : '<span></span>')
+            . '<div>' . ($tab === 'sale' ? '<strong>' . money_formatter((int)$f['ask']) . '</strong> <small>asked</small>' : "<strong>{$free}</strong> <small>" . ($free === 1 ? 'place' : 'places') . ' free. Wants ' . implode(', ', $stats) . ((int)$f['npc'] && $free ? '. Pays you up to ' . money_formatter(max(array_map(fn (string $p): int => resident_post_wage($f['kind'], $p, (int)$ir['level']), array_keys($k['posts'])))) . ' a day' : '') . '</small>') . "</div><div><strong>{$f['stars']}</strong><small>of 10</small></div></li>";
     }
     echo '</ul>';
 }
