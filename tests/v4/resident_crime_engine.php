@@ -319,6 +319,11 @@ resident_depart($ids[4]);
 check($open() === 0 && (int)$user($ids[5])['money'] === 1100, 'and one on somebody who leaves the city comes down');
 $db->exec('UPDATE `users` SET `money` = 50000 WHERE `userid` = 3');
 check(str_contains((string)bounty_place(3, $ids[4], 5000), 'has left the city') && $open() === 0 && (int)$user(3)['money'] === 50000, 'nor does a new one go up on them, at any price', $user(3)['money']);
+foreach ($ids as $i => $id) {
+    $i !== 7 && $price($id, 3, 1000);
+}
+check(resident_depart() === $ids[7], 'and whoever a player has paid to have found is the last to be sent away');
+$db->exec('DELETE FROM `v3_bounties`');
 
 // everything together, by the clock
 foreach ($crimes as $c) {
