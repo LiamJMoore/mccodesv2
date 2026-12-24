@@ -120,7 +120,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(one(WRONG) == "0", "and nothing went wrong behind those either", sql("SELECT page, what FROM v4_faults") + sql("SELECT cron, method, message FROM logs_cron_fails"))
 
     # without it: an open tab winds the residents
-    sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY; UPDATE v4_residents SET due = 1, starts = HOUR(NOW())")
+    hour = subprocess.run(["php", "-r", "echo date('G');"], capture_output=True, text=True).stdout
+    sql(f"UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY; UPDATE v4_residents SET due = 1, starts = {hour}")
     due = lambda: int(one("SELECT COUNT(*) FROM v4_residents WHERE state = 1 AND due = 1"))  # noqa: E731
     p = players[0]
     setting("engine_resident_due", int(time.time()) + 600)

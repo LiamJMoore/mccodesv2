@@ -441,8 +441,7 @@ function resident_move_in(int $n): int
     global $db;
     $s = resident_settings();
     $done = 0;
-    $lock = "CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16))";
-    if ((int)$db->value("SELECT GET_LOCK({$lock}, 5)") !== 1) {
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 5)") !== 1) {
         return 0;
     }
     try {
@@ -454,7 +453,7 @@ function resident_move_in(int $n): int
             $here += $here < $want ? 1 : -1;
         }
     } finally {
-        $db->run("DO RELEASE_LOCK({$lock})");
+        $db->run("DO RELEASE_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $done;
 }

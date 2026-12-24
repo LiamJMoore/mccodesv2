@@ -133,7 +133,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
 
     # riding on a page
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'use_timestamps_over_crons'")
-    sql("UPDATE v4_residents SET due = 1")
+    hour = subprocess.run(["php", "-r", "echo date('G');"], capture_output=True, text=True).stdout
+    sql(f"UPDATE v4_residents SET due = 1, starts = {hour}")               # all of them up: those who are not go to bed together
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 2 MINUTE")
     sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_resident_due'")
     code, _, body = p.get("/index.php")

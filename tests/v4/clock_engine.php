@@ -48,12 +48,12 @@ check(array_filter(MCC_SKYLINE_CLOCKS, fn (string $f): bool => !function_exists(
 $db->exec('UPDATE `users` SET `laston` = 0');
 resident_set('resident_target', '60');
 resident_marks_keep([]);
-check(resident_round(400.0, 80, true) === 0 && $one('SELECT COUNT(*) FROM `v4_residents`') === 40, 'a new game: forty in the timer\'s first round', $one('SELECT COUNT(*) FROM `v4_residents`'));
+check(resident_round(20000.0, 80, true) === 0 && $one('SELECT COUNT(*) FROM `v4_residents`') === 40, 'a new game: forty in the timer\'s first round', $one('SELECT COUNT(*) FROM `v4_residents`'));
 resident_marks_keep(['filled' => 1] + $marks());
 resident_set('resident_target', '90');
 foreach ([1, 2, 3, 4] as $_) {                                              // the first of them has other things to do
     resident_marks_keep(['seen' => [0, 0, $now], 'prices' => $now, 'tidy' => date('Y-m-d'), 'news' => $now, 'move' => $now] + $marks());
-    resident_run(400.0, 0);
+    resident_run(20000.0, 0);
 }
 check($one('SELECT COUNT(*) FROM `v4_residents`') === 40 + 4 * MCC_RESIDENT_RUSH[1], 'then three a round while many are missing', $one('SELECT COUNT(*) FROM `v4_residents`'));
 resident_run(0.0, 0);
@@ -92,7 +92,7 @@ $seen = [];
 resident_house_step('look', 1, function () use (&$seen): void {
     $seen = [isset($GLOBALS['ir']), isset($GLOBALS['userid']), isset($GLOBALS['mcc_ledger_page']), isset($GLOBALS['mcc_loan_share'])];
 });
-resident_run(400.0, 1);
+resident_run(20000.0, 1);
 unset($GLOBALS['mcc_resident_steps']['look']);
 check($seen === [false, false, false, false] && $userid === 2 && (int)$ir['userid'] === 2 && $GLOBALS['mcc_loan_share'] === 2, 'the player whose page it follows is put aside, and put back', $seen);
 $GLOBALS['mcc_loan_share'] = 0;

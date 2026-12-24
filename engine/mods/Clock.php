@@ -18,7 +18,7 @@ declare(strict_types=1);
 const MCC_ROUND_EVERY = 60;                // seconds between one round and the next...
 const MCC_ROUND_AGAIN = 10;                // ...or this many, when there were more turns due than it had time for
 const MCC_ROUND_PAGE = [150.0, 25];        // milliseconds and turns, when the page has been sent and nobody is waiting...
-const MCC_ROUND_LIVE = [40.0, 8];          // ...before the answer to an open tab, where PHP cannot send that first...
+const MCC_ROUND_LIVE = [80.0, 8];          // ...before the answer to an open tab, where PHP cannot send that first...
 const MCC_ROUND_RIDE = [3.0, 1];           // ...inside a page, on a host where it can do neither...
 const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes
 const MCC_CLOCK_SEEN = 300;                // seconds after which clock.php counts as not running
@@ -133,8 +133,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     $left = fn (float $part = 1.0): float => $ms * $part - (hrtime(true) - $began) / 1e6;
     $more = false;
     $s = resident_settings();
-    $lock = "CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16))";
-    if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK({$lock}, 0)") !== 1) {
+    if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
         return 0;
     }
     $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0];
@@ -176,7 +175,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
         foreach ($page as $k => $v) {
             $GLOBALS[$k] = $v;
         }
-        $db->run("DO RELEASE_LOCK({$lock})");
+        $db->run("DO RELEASE_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $turns;
 }
