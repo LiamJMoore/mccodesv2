@@ -111,7 +111,7 @@ function seek_sql(array $q, int $me, array $gangs, int $now): array
 {
     $folk = $q['folk'] ?? '';
     // a resident who has left town is kept, in no city
-    $where = [match ($folk) { 'residents' => "`u`.`user_level` = 0 AND `u`.`location` > 0 AND `u`.`username` LIKE '%" . MCC_RESIDENT_MARK . "'", 'all' => '`u`.`location` > 0', default => '`u`.`user_level` > 0' }];
+    $where = [match ($folk) { 'residents' => '`u`.`user_level` = 0 AND `u`.`location` > 0', 'all' => '`u`.`location` > 0', default => '`u`.`user_level` > 0' }];
     $with = [];
     $add = function (string $sql, mixed ...$v) use (&$where, &$with): void {
         $where[] = $sql;
@@ -122,6 +122,8 @@ function seek_sql(array $q, int $me, array $gangs, int $now): array
         $like = addcslashes($name, '%_\\');                   // a name may hold an underscore, which SQL would read as "any letter"
         $number = preg_match('/^#?(\d{1,9})$/', $name, $m) ? (int)$m[1] : 0;
         $number > 0 ? $add('(`u`.`username` LIKE ? OR `u`.`userid` = ?)', "%{$like}%", $number) : $add('`u`.`username` LIKE ?', "%{$like}%");
+    } elseif ($folk === 'residents') {
+        $add('`u`.`username` LIKE ?', '%' . MCC_RESIDENT_MARK);          // the tent's fighters are found by name, and are nobody's neighbours
     }
     if (isset($q['from'])) {
         $add('`u`.`level` >= ?', $q['from']);
