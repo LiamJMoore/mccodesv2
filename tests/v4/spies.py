@@ -750,6 +750,11 @@ def tempers(srv):
     sql("DELETE FROM v4_pacts")
     r = pact(srv, "player1", do="offer", to=R, war=1, days=14, bond=0, penalty=100)
     check(one("SELECT how FROM v4_pacts") == "refused", "the Tally Clerks want something behind it", said(r))
+    for charter in ("tally", "eels", "lamps", "widow"):
+        sql(f"UPDATE v4_resident_gangs SET charter = '{charter}'; DELETE FROM v4_pacts")
+        r = pact(srv, "player1", do="offer", to=R, war=1, arms="def", spies=1, days=14, bond=6000, penalty=100)
+        check(one("SELECT how FROM v4_pacts") == "refused" and num("SELECT MAX(held_b) FROM v4_pacts") == 0, f"residents put up no more than $5,000 behind their word: {charter}", said(r))
+    sql("UPDATE v4_resident_gangs SET charter = 'tally'; DELETE FROM v4_pacts")
     r = pact(srv, "player1", do="offer", to=R, war=1, days=14, bond=5000, penalty=100)
     check(num("SELECT COUNT(*) FROM v4_pacts WHERE state = 'on'") == 1, "and sign when there is", said(r))
     r = php("""$say = []; $p = ['signed' => time() - 9 * 86400, 'length' => 14, 'penalty' => 100, 'a' => 1, 'b' => 3, 'respect_a' => 100, 'respect_b' => 100] + $db->row("SELECT * FROM v4_pacts WHERE state = 'on'");
