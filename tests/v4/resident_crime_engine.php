@@ -317,6 +317,8 @@ $db->exec('UPDATE `users` SET `money` = 100 WHERE `userid` = ?', [$ids[5]]);
 $price($ids[4], $ids[5], 1000);
 resident_depart($ids[4]);
 check($open() === 0 && (int)$user($ids[5])['money'] === 1100, 'and one on somebody who leaves the city comes down');
+$db->exec('UPDATE `users` SET `money` = 50000 WHERE `userid` = 3');
+check(str_contains((string)bounty_place(3, $ids[4], 5000), 'has left the city') && $open() === 0 && (int)$user(3)['money'] === 50000, 'nor does a new one go up on them, at any price', $user(3)['money']);
 
 // everything together, by the clock
 foreach ($crimes as $c) {

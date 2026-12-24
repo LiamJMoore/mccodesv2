@@ -115,7 +115,14 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
     }
     $why = $reason === '' ? null : (bounty_reasons($placer, $target, $now)[$reason] ?? null);
     $fee = bounty_fee($amount);
-    $placed = $db->attempt(function () use ($db, $placer, $target, $them, $amount, $anonymous, $now, $reason, $why, $fee) {
+    $gone = false;
+    $placed = $db->attempt(function () use ($db, $placer, $target, $them, $amount, $anonymous, $now, $reason, $why, $fee, &$gone) {
+        bounty_lock($placer, $target);
+        // a resident who has left the city, or is on the way out this moment, is nobody's to find: the money would hang there for a week
+        $gone = (int)$them['user_level'] === 0 && (int)$db->value('SELECT `state` FROM `v4_residents` WHERE `userid` = ? FOR UPDATE', [$target], 1) !== 1;
+        if ($gone) {
+            return false;
+        }
         if (!wallet_take($placer, 'money', $amount + $fee)) {
             return false;
         }
@@ -127,7 +134,7 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
         }
         return true;
     });
-    return $placed ? null : 'You do not have ' . money_formatter($amount + $fee) . ' (the bounty plus the ' . MCC_BOUNTY_FEE_PERCENT . '% fee) in your pocket.';
+    return $placed ? null : ($gone ? "{$them['username']} has left the city." : 'You do not have ' . money_formatter($amount + $fee) . ' (the bounty plus the ' . MCC_BOUNTY_FEE_PERCENT . '% fee) in your pocket.');
 }
 
 /** Lock some players, lower number first as everywhere, before any bounty is touched. */
