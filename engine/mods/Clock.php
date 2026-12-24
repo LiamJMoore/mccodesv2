@@ -24,6 +24,7 @@ const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as
 const MCC_CLOCK_SEEN = 300;                // seconds after which clock.php counts as not running
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
+const MCC_LOGS_SLICE = 500;               // fights looked at in one go, every ten minutes: many times what residents have in them
 
 /** The clocks the skyline asks on a logged-in page (mcc_scene_notes, ui_scene) that are about the city and not about whoever is looking. A new one belongs here too. */
 const MCC_SKYLINE_CLOCKS = ['works_clock', 'convoy_watch', 'syn_watch', 'track_clock', 'rail_watch', 'port_watch', 'grid_clock', 'war_watch', 'siege_clock', 'spies_clock', 'house_watch', 'racket_clock', 'bounty_clock', 'dirt_tick', 'crisis_clock', 'blackout_clock', 'hunt_tick',
@@ -206,14 +207,20 @@ function resident_gap(): int
     return random_int(...(($GLOBALS['mcc_resident_crowd'] ?? false) ? MCC_RESIDENT_CROWD[1] : MCC_RESIDENT_TURN));
 }
 
-/** Fights between residents that nobody will read again. $m['logs'] is how far this has got, so that players' old fights are not gone through every time. */
+/**
+ * Fights between residents that nobody will read again. $m['logs'] is how far this has got. It goes through MCC_LOGS_SLICE fights at a time, whoever
+ * they were between: a game with years of players' fights in the table would otherwise be at it for a minute, holding every one of them.
+ */
 resident_house_step('logs', 600, function (array &$m): void {
     global $db;
     $old = time() - MCC_LOGS_KEEP;
-    $n = $db->exec('DELETE FROM `attacklogs` WHERE `time` BETWEEN ? AND ? AND `attacker` IN (SELECT `userid` FROM `v4_residents`) AND `attacked` IN (SELECT `userid` FROM `v4_residents`) LIMIT 2000', [(int)($m['logs'] ?? 0), $old]);
-    if ($n < 2000) {
-        $m['logs'] = $old;
+    $from = (int)($m['logs'] ?? 0);
+    $to = (int)$db->value('SELECT `time` FROM `attacklogs` WHERE `time` > ? AND `time` <= ? ORDER BY `time` LIMIT 1 OFFSET ' . MCC_LOGS_SLICE, [$from, $old], $old);
+    $ids = array_column($db->all('SELECT STRAIGHT_JOIN `a`.`log_id` FROM `attacklogs` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`attacker` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `a`.`attacked` WHERE `a`.`time` > ? AND `a`.`time` <= ?', [$from, $to]), 'log_id');
+    foreach (array_chunk(array_map('intval', $ids), 200) as $some) {
+        $db->exec('DELETE FROM `attacklogs` WHERE `log_id` IN (' . implode(', ', $some) . ')');
     }
+    $m['logs'] = $to;
 });
 
 /* ---- who winds it ---- */

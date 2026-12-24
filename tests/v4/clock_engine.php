@@ -142,6 +142,20 @@ $m = [];
 $GLOBALS['mcc_resident_steps']['logs']['do']($m);
 check(array_map('intval', array_column($db->all('SELECT `log_id` FROM `attacklogs` ORDER BY `log_id`'), 'log_id')) === $keep && abs($m['logs'] - time() + MCC_LOGS_KEEP) <= 2, 'old fights between residents are forgotten, and none with a player in it', $m);
 
+// years of players' fights: a slice of them at a time, and none held
+$rows = implode(', ', array_map(fn (int $i): string => '(1, 2, \'won\', ' . (time() - 100 * 86400 + intdiv($i, 3)) . ", 0, '')", range(1, 3 * MCC_LOGS_SLICE)));
+$db->exec("INSERT INTO `attacklogs` (`attacker`, `attacked`, `result`, `time`, `stole`, `attacklog`) VALUES {$rows}");
+$gone = $fight($ids[0], $ids[1], 100 * 86400 - 5);
+$last = $fight($ids[0], $ids[1], 20 * 86400);
+$m = [];
+$GLOBALS['mcc_resident_steps']['logs']['do']($m);
+$there = fn (int $id): bool => $db->value('SELECT 1 FROM `attacklogs` WHERE `log_id` = ?', [$id]) !== null;
+$one_go = $m['logs'] < time() - 99 * 86400 && !$there($gone) && $there($last);
+for ($i = 0; $i < 9; $i++) {
+    $GLOBALS['mcc_resident_steps']['logs']['do']($m);
+}
+check($one_go && !$there($last) && $one('SELECT COUNT(*) FROM `attacklogs` WHERE `attacker` = 1') >= 3 * MCC_LOGS_SLICE, 'a long book of old fights is gone through a slice at a time, to the end', $m);
+
 // a player who has left is left alone
 $db->exec('DELETE FROM `attacklogs`');
 $db->exec('DELETE FROM `v3_travel`');
