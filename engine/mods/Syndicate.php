@@ -722,7 +722,8 @@ function syn_tick(): bool
         backstage(fn () => debt_due((int)$d['id']));
     }
     if (random_int(1, 20) === 1) {
-        $db->exec('DELETE FROM `v4_gang_book` WHERE `at` < ? LIMIT 500', [$now - MCC_VAULT_BOOK_DAYS * 86400]);
+        // what players put into a residents' vault in gold is written down nowhere else, and is theirs for as long as the gang stands (resident_gang_vault_trim())
+        $db->exec("DELETE FROM `v4_gang_book` WHERE `at` < ? AND NOT (`kind` = 'in' AND `crystals` > 0 AND `gang` IN (SELECT `gang` FROM `v4_resident_gangs`)) LIMIT 500", [$now - MCC_VAULT_BOOK_DAYS * 86400]);
         $db->exec('DELETE FROM `v4_gang_wants` WHERE `held` > 0 AND `held` < ? LIMIT 100', [$now - 86400]);
     }
     $next = min((int)$db->value('SELECT COALESCE(MIN(`at`), ?) FROM `v4_gang_ops` WHERE `live` = 1', [$now + 3600]), (int)$db->value("SELECT COALESCE(MIN(`next`), ?) FROM `v4_gang_debts` WHERE `live` = 1 AND `state` = 'owed'", [$now + 3600]), $now + 3600);

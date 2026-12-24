@@ -331,6 +331,19 @@ check([$before['money'], $before['crystals'], $before['exp'], $before['level']] 
 check($db->value('SELECT `how` FROM `v4_pacts` WHERE `id` = ?', [$p]) === 'folded' && $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]) === $theirs + 5000, 'nor will have: a treaty the residents signed ends with them, and the other side has its bond back', $db->row('SELECT * FROM `v4_pacts` WHERE `id` = ?', [$p]));
 
 /* odds and ends */
+$choir = (int)$of('choir')['gang'];
+$db->exec('UPDATE `gangs` SET `gangCRYSTALS` = 30 WHERE `gangID` = ?', [$choir]);
+$db->exec('DELETE FROM `v4_gang_book` WHERE `gang` = ?', [$choir]);
+foreach (['in' => 30, 'pay' => 5] as $kind => $n) {
+    $db->insert('v4_gang_book', ['gang' => $choir, 'userid' => 3, 'kind' => $kind, 'crystals' => $n, 'at' => time() - 200 * 86400]);
+}
+for ($i = 0; $i < 400 && $one("SELECT COUNT(*) FROM `v4_gang_book` WHERE `gang` = ? AND `kind` = 'pay'", [$choir]) > 0; $i++) {
+    $set['engine_syn_due'] = '1';
+    resident_set('engine_syn_due', '1');
+    syn_tick();
+}
+resident_gang_vault_trim($choir);
+check($i < 400 && $one('SELECT `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ?', [$choir]) === 30, 'gold a player put in is still there when the rest of the book has been thrown away', [$i, $one('SELECT `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ?', [$choir])]);
 $ferry = $of('ferry');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = ?', [(int)$ferry['gangPRESIDENT']]);
 $quiet();
