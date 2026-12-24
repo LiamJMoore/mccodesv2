@@ -59,12 +59,7 @@ if ($at === 'mine') {
 }
 
 [$name, $icon, $what, $groups] = MCC_HUBS[$at];
-$marks = $free ? home_marks(home_suggestions($ir)) : [];
-foreach ($mine['going'] ?? [] as $l) {
-    if (($l[3] ?? '') !== '') {
-        $marks[place_key($l[0])] ??= ['text' => (string)$l[3], 'hot' => !empty($l[4])];
-    }
-}
+$marks = places_marks($ir, $mine, $free ? home_marks(home_suggestions($ir)) : [], true);
 $theirs = places_theirs($mine, $marks);
 $named = places_named($mine);
 $pins = pins_of(once('menu_facts', fn () => null)['pins'] ?? null);
@@ -88,7 +83,7 @@ foreach ($groups as $title => $keys) {
         $on = in_array($key, $pins, true);
         $plain = e($all[$key]['name']);
         $pin = "<form action='hub.php?at={$at}' method='post' class='pin'><input type='hidden' name='verf' value='" . e($token) . "' />" . ($on ? "<input type='hidden' name='off' value='1' />" : '')
-            . "<button name='pin' value='" . e($key) . "' aria-pressed='" . ($on ? 'true' : 'false') . "' aria-label='" . ($on ? "Take {$plain} out of the menu" : "Pin {$plain} to the menu") . "' title='" . ($on ? 'In your menu' : 'Pin to your menu') . "'>" . ui_icon('pin', 20) . '</button></form>';
+            . "<button name='pin' value='" . e($key) . "' aria-pressed='" . ($on ? 'true' : 'false') . "' aria-label='Pin {$plain} to the menu' title='" . ($on ? 'In your menu' : 'Pin to your menu') . "'>" . ui_icon('pin', 20) . '</button></form>';
         $rows .= place_row($all[$key], $marks[$key] ?? null, isset($named[$key]) ? $named[$key] : '', $pin);
     }
     echo $rows === '' ? '' : "<section class='hub'><h4>{$title}</h4><ul class='places'>{$rows}</ul></section>";

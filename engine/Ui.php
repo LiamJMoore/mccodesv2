@@ -115,12 +115,6 @@ function ui_group(string $title, array $links): string
     return $links ? "<div class='nav-group'><b>" . e($title) . '</b>' . implode('', $links) . '</div>' : '';
 }
 
-/** A card on the Explore hub. */
-function ui_card(string $href, string $icon, string $title, string $text, string $tone = ''): string
-{
-    return "<a class='hub-card {$tone}' href='{$href}'><span class='hub-ic'>" . ui_icon($icon, 22) . "</span><b>" . e($title) . '</b><small>' . e($text) . '</small></a>';
-}
-
 /** An address with the file's date on it, so a browser fetches it again only when it has changed. */
 function ui_file(string $path): string
 {

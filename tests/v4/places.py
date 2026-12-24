@@ -41,8 +41,8 @@ def rows(body):
 
 def pins(body):
     nav = body.split('<nav class="side-nav">')[1].split("</nav>")[0]
-    part = nav.split("<b>Your places</b>")[1].split("<b>")[0]
-    return [html.unescape(x) for x in re.findall(r"<a href='([^']+)'", part)][2:]
+    part = nav.split("<b>Your places</b>")[1].split("</div>")[0] if "<b>Your places</b>" in nav else ""
+    return [html.unescape(x) for x in re.findall(r"<a href='([^']+)' class='nav-a", part)]
 
 
 def token(s, at="you"):
@@ -135,6 +135,13 @@ def pinning(s, b):
     check(pins(b.get("/index.php")[2]) == first, "and nobody else's have moved")
     sql("UPDATE v4_pins SET pins = 'gone.php\ngym.php' WHERE userid = 2")
     check(pins(s.get("/index.php")[2]) == ["gym.php"], "a page that has left the game leaves the menu")
+    press(s, "pet.php")
+    sql("UPDATE v4_pins SET pins = 'cyberbank.php\ngym.php' WHERE userid = 2")
+    press(s, "pet.php")
+    check("cyberbank.php" in sql("SELECT pins FROM v4_pins WHERE userid = 2")[0][0], "a pin for another city's place waits there")
+    for k in ("shops.php", "job.php", "events.php", "store.php"):
+        press(s, k)
+    check(len(pins(s.get("/index.php")[2])) == 6, "and gives way when the room is wanted", pins(s.get("/index.php")[2]))
     sql("DELETE FROM v4_pins")
 
 
@@ -152,6 +159,15 @@ def shut(s):
             code, _, body = s.get("/hub.php?at=" + at)
             check(code == 200 and 'class="foot"' in body and "Fatal" not in body, f"{at} opens from {what}")
         sql(f"UPDATE users SET {what} = 0 WHERE userid = 2")
+    print("What wants something")
+    sql("INSERT INTO v3_travel (userid, origin, dest, left_at, arrives) VALUES (2, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 900)")
+    on = [at for at in HUBS + ("mine",) if "<section class='hub'" not in s.get("/hub.php?at=" + at)[2]]
+    sql("DELETE FROM v3_travel WHERE userid = 2")
+    check(not on, "every part of the menu opens on a journey", on)
+    sql("UPDATE users SET new_announcements = 2 WHERE userid = 2")
+    check(re.search(r"href='announcements.php'>.{0,900}<em class='hot'>2 new</em>", s.get("/hub.php?at=people")[2]), "the count beside People is explained on its page")
+    sql("UPDATE users SET new_announcements = 0 WHERE userid = 2")
+    sql("DELETE FROM v3_missions WHERE userid = 2")
     for bad in ("/hub.php?at[]=x", "/hub.php?at=nowhere", "/explore.php?d=nowhere", "/explore.php?d[]=docks", "/explore.php?see=x", "/art.php?k=street&id=0&d=x&x=rain", "/art.php?k=street&id[]=2&d[]=old"):
         code, _, body = s.get(bad)
         check(code == 200 and "Warning" not in body and "Fatal" not in body, f"{bad} is a page like any other", code)

@@ -58,7 +58,7 @@ a:link,a:visited,a:active{color:var(--acc3)}
 .nav-a:hover .ic{transform:none}
 .nav-a.on{background:var(--card2);box-shadow:none;font-weight:600}
 .nav-a.on::before{left:-12px;top:6px;bottom:6px;width:3px;border-radius:0 2px 2px 0;background:var(--acc)}
-.nav-a.hot .nav-badge{background:var(--acc);box-shadow:none;animation:none}
+.nav-a.hot .nav-badge,.nav-badge.hot{background:var(--acc);box-shadow:none;animation:none}
 .nav-badge{border-radius:4px;padding:3px 6px}
 button.nav-a{justify-content:flex-start;color:#CFCABD!important;width:100%;text-align:left;background:none;box-shadow:none;border:0;font:500 15px var(--body)}
 .find{display:flex;align-items:center;gap:9px;width:100%;margin:12px 0 0;padding:9px 11px;border-radius:var(--r2);border:1px solid var(--line);background:var(--card);color:var(--mute)!important;font:500 14px var(--body);box-shadow:none}
@@ -152,8 +152,8 @@ res-mark{display:inline-block;margin-left:3px;padding:0 5px;border:1px solid var
 @keyframes pop{from{transform:translateY(10px) scale(.7);opacity:0}}
 
 /* ---- the v3 pieces, on the flat look ---- */
-.season-head div,.dash-tile,.tile,.stat,.store-pack,.dash-chart,.dash-bar,.dash-card,.dash-todo a,.dash-today a,.hub-card{border-radius:var(--r);border-color:var(--line);background:var(--card2);box-shadow:none}
-.season-head div:hover,.dash-tile:hover,.tile:hover,.stat:hover,.store-pack:hover,.hub-card:hover,.dash-todo a:hover{transform:none;border-color:var(--line2);box-shadow:none}
+.season-head div,.dash-tile,.tile,.stat,.store-pack,.dash-chart,.dash-bar,.dash-card,.dash-todo a,.dash-today a{border-radius:var(--r);border-color:var(--line);background:var(--card2);box-shadow:none}
+.season-head div:hover,.dash-tile:hover,.tile:hover,.stat:hover,.store-pack:hover,.dash-todo a:hover{transform:none;border-color:var(--line2);box-shadow:none}
 .season-head small,.dash-tile small,.tile span,.dash-bar span,.dash-today span,.store-pack small,.hub-sec h4{font:500 13px var(--body);letter-spacing:0;text-transform:none}
 .season-head b,.dash-tile b,.store-pack b{background:none;color:var(--ink);-webkit-text-fill-color:currentColor}
 .season-head b,.dash-tile b,.tile b,.dash-bar b,.dash-today b,.stat-top b{font:900 24px/1.15 var(--disp)}
@@ -162,10 +162,6 @@ res-mark{display:inline-block;margin-left:3px;padding:0 5px;border:1px solid var
 .dash-eyebrow{letter-spacing:0;text-transform:none;font-size:14px}
 .dash-hero,.hub-hero{border-radius:var(--r);border-color:var(--line);background:var(--card2)}
 .hub-hero .ic{animation:none}
-.hub-card::before{display:none}
-.hub-ic{border-radius:var(--r2);background:#2E2E33;color:var(--acc3);box-shadow:none}
-.hub-card:hover .hub-ic{transform:none}
-.hub-card b{font:600 16px var(--body)}
 .avatar{border-radius:var(--r2)}
 .perk-badge,.staff-tag{border-radius:4px;letter-spacing:0;text-transform:none;box-shadow:none}
 

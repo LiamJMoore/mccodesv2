@@ -40,7 +40,7 @@ MINE = "/hub.php?at=mine"
 def nav(body):
     """the menu: {heading: [(href, words, badge)]}"""
     out, part = {}, ""
-    for title, href, inner in re.findall(r"<b>([^<]+)</b>|<a href='([^']*)' class='nav-a[^']*'[^>]*>(.*?)</a>", body.split('<nav class="side-nav">')[1].split("</nav>")[0], re.S):
+    for title, href, inner in re.findall(r"<b>([^<]+)</b>|<a href='([^']*)' class='nav-a[^']*'[^>]*>(.*?)</a>", body.split('<nav class="side-nav">')[1].split("nav-foot")[0], re.S):
         if title:
             part = title
             continue
@@ -142,7 +142,7 @@ def main():
               "everything they could start is in one list", start)
         check(re.search(r"level \d+", start["club.php"][1]) and [int((re.findall(r"^level (\d+)", v[1]) or [0])[0]) for v in start.values()] == sorted(int((re.findall(r"^level (\d+)", v[1]) or [0])[0]) for v in start.values()), "with what opens later last, and from when", start)
         menu = nav(s.get("/index.php")[2])
-        check(set(menu) == {"Word for you", "Your places", "Everything", ""} or set(menu) == {"Word for you", "Your places", "Everything"}, "and the menu itself is short", menu)
+        check(set(menu) == {"Word for you", "Your places", "Everything"}, "and the menu itself is short", menu)
         check(sum(map(len, menu.values())) <= 26, "no more than twenty-six lines of it", menu)
         pages = ["index.php", "explore.php", "gym.php", "criminal.php", "events.php", "inventory.php", "missions.php", "season.php", "home.php", "pet.php", "train.php", "wire.php", "viewuser.php?u=2"]
         for p in pages:

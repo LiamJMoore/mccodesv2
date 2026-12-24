@@ -14,7 +14,7 @@ if (!defined('JDSF45TJI'))
     die;
 }
 global $db, $c, $ir, $set;
-// Short on purpose: what has word for you, what you have pinned, what is going on, and the eight parts of the game. Everything else is a
+// Short on purpose: what has word for you, the eight parts of the game, what you have pinned, and what is going on. Everything else is a
 // page behind one of those (hub.php) or on a street (explore.php). What belongs where is in engine/mods/Places.php.
 $in_hosp = $ir['hospital'] > 0;
 $in_jail = $ir['jail'] > 0;
@@ -27,6 +27,7 @@ $mcc_season = season_waiting($mcc_me, once('season', fn () => season_status($mcc
 $mcc_rung = heat_facts($mcc_me)['unread'];
 $mcc_places = places_all($ir);
 $mcc_named = places_named($mcc_mine);
+$mcc_marks = places_marks($ir, $mcc_mine);
 $mcc_n = hub_counts($mcc_mine);
 $mcc_n['you'] = ($mcc_n['you'] ?? 0) + ($mcc_daily['claimed'] ? 0 : 1) + ($mcc_season > 0 ? 1 : 0);
 $mcc_n['people'] = ($mcc_n['people'] ?? 0) + (int) $ir['new_announcements'];
@@ -34,12 +35,20 @@ $mcc_n['people'] = ($mcc_n['people'] ?? 0) + (int) $ir['new_announcements'];
 echo "<button type='button' class='find' data-palette hidden>" . ui_icon('search', 16) . 'Go to&hellip;<kbd>/</kbd></button>';
 echo "<div class='nav-group nav-word'><b>Word for you</b>" . ui_link('events.php', 'bell', 'Events', (int) $ir['new_events'], $ir['new_events'] > 0)
     . ui_link('mailbox.php', 'mail', 'Mail', (int) $ir['new_mail'], $ir['new_mail'] > 0) . ui_link('phone.php', 'phone', 'Phone', $mcc_rung, $mcc_rung > 0) . '</div>';
+$mcc_at = ui_here() === 'hub.php' ? in_choice('at', array_keys(MCC_HUBS), 'you', $_GET) : (ui_here() === 'explore.php' ? '' : place_hub(ui_here()));
+$mcc_links = $free ? [ui_link('index.php', 'home', 'Home'), ui_link('explore.php', 'compass', 'Explore')] : [];
+foreach (MCC_HUBS as $mcc_id => [$mcc_name, $mcc_icon]) {
+    if ($mcc_id !== 'help') {
+        $mcc_links[] = hub_link($mcc_id, $mcc_name, $mcc_icon, $mcc_n[$mcc_id] ?? 0, $mcc_at === $mcc_id);
+    }
+}
+echo "<div class='nav-group nav-parts'><b>Everything</b>" . implode('', $mcc_links) . '</div>';
 if ($free) {
-    $mcc_links = [ui_link('index.php', 'home', 'Home'), ui_link('explore.php', 'compass', 'Explore')];
+    $mcc_links = [];
     foreach (pins_of($mcc_facts === false ? null : $mcc_facts['pins']) as $mcc_key) {
         if (isset($mcc_places[$mcc_key])) {
             $mcc_p = $mcc_places[$mcc_key];
-            $mcc_links[] = ui_link(e($mcc_p['href']), $mcc_p['icon'], $mcc_named[$mcc_key] ?? e($mcc_p['name']), '', false, e($mcc_p['name']));
+            $mcc_links[] = ui_link(e($mcc_p['href']), $mcc_p['icon'], $mcc_named[$mcc_key] ?? e($mcc_p['name']), $mcc_marks[$mcc_key]['text'] ?? '', $mcc_marks[$mcc_key]['hot'] ?? false, e($mcc_p['name']));
         }
     }
     echo ui_group('Your places', $mcc_links);
@@ -57,14 +66,6 @@ if ($mcc_mine !== null && $mcc_mine['going']) {
     $mcc_links = array_map(fn (array $l): string => ui_link(...$l), array_slice($mcc_mine['going'], 0, $mcc_more > 0 ? 3 : 4));
     echo ui_group('Going on', [...$mcc_links, $mcc_more > 0 ? ui_link('hub.php?at=mine', 'list', 'All of it', count($mcc_mine['going']), false) : '']);
 }
-$mcc_at = ui_here() === 'hub.php' ? in_choice('at', array_keys(MCC_HUBS), 'you', $_GET) : (ui_here() === 'explore.php' ? '' : place_hub(ui_here()));
-$mcc_links = [];
-foreach (MCC_HUBS as $mcc_id => [$mcc_name, $mcc_icon]) {
-    if ($mcc_id !== 'help') {
-        $mcc_links[] = hub_link($mcc_id, $mcc_name, $mcc_icon, $mcc_n[$mcc_id] ?? 0, $mcc_at === $mcc_id);
-    }
-}
-echo ui_group('Everything', $mcc_links);
 if (once('is_staff', fn () => is_staff())) {
     echo "<div class='nav-group'><b>Staff</b>" . ui_link('staff.php', 'shield', 'Staff Panel') . "<div class='nav-online'>";
     foreach (get_online_staff() as $r) {
@@ -77,4 +78,4 @@ echo "<div class='nav-group nav-foot'>" . ui_link('store.php', 'cart', 'Store') 
     . "<button type='button' class='nav-a' data-sound aria-pressed='false'>" . ui_icon('sound') . '<span>Sound off</span></button>' . ui_link('logout.php', 'logout', 'Logout') . '</div>';
 echo "<div class='nav-clock'>" . date('F j, Y') . ' &middot; ' . date('g:i a') . '</div>';
 // what the "Go to" box can find besides the links above (js/shell/palette.js)
-echo $free ? city_links_json($ir) : '';
+echo city_links_json($ir);

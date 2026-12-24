@@ -43,7 +43,7 @@ const MCC_HUBS = [
         'Your people' => ['yourgang.php', 'yourgang.php?action=table', 'gangcentral.php', 'pacts.php', 'spy.php'],
         'Ground' => ['turf.php', 'siege.php', 'gangwars.php', 'crisis.php'],
     ]],
-    'shops' => ['Shops and cars', 'cart', 'Buy it, sell it, mend it, drive it.', [
+    'shops' => ['Shops', 'cart', 'Buy it, sell it, mend it, drive it.', [
         'Shops' => ['shops.php', 'crystalshop.php', 'pawn.php', 'craft.php', 'tip.php', 'museum.php'],
         'From other players' => ['itemmarket.php', 'stall.php', 'auction.php', 'cmarket.php'],
         'Cars' => ['showroom.php', 'motors.php', 'vehicles.php'],
@@ -60,7 +60,7 @@ const MCC_HUBS = [
         'Find somebody' => ['search.php', 'userlist.php', 'usersonline.php', 'welcome.php', 'invite.php', 'stafflist.php'],
         'Who is winning' => ['record.php', 'ladders.php', 'halloffame.php', 'history.php', 'founders.php', 'stats.php'],
     ]],
-    'help' => ['Settings and help', 'gear', 'How the game looks, how it works, and who to ask.', [
+    'help' => ['Settings', 'gear', 'How the game looks, how it works, and who to ask.', [
         'Settings' => ['preferences.php', 'app.php', 'apidocs.php'],
         'Help' => ['helptutorial.php', 'gamerules.php', 'tickets.php', 'preport.php', 'decisions.php', 'apply.php'],
     ]],
@@ -96,7 +96,7 @@ const MCC_PLACE_STREETS = [
 ];
 /** The level a place is first shown at; one that is not here has always been there. */
 const MCC_PLACE_LEVELS = [
-    'souls.php' => 2, 'residents.php' => 2, 'casino.php' => 2, 'cardroom.php' => 2, 'taxi.php' => 2, 'landmark.php' => 2, 'under.php' => 2, 'outfit.php' => 2, 'itemmarket.php' => 2, 'pawn.php' => 2, 'museum.php' => 2, 'tip.php' => 2, 'pet.php' => 2,
+    'residents.php' => 2, 'casino.php' => 2, 'cardroom.php' => 2, 'taxi.php' => 2, 'landmark.php' => 2, 'under.php' => 2, 'outfit.php' => 2, 'itemmarket.php' => 2, 'museum.php' => 2, 'tip.php' => 2, 'pet.php' => 2,
     'firms.php' => 2, 'weather.php' => 2, 'mate.php' => 2, 'targets.php' => 2, 'slotsmachine.php' => 2, 'roulette.php' => 2, 'lucky.php' => 2, 'hardbench.php' => 2,
     'trade.php' => 3, 'monorail.php' => 3, 'still.php' => 3, 'business.php' => 3, 'turf.php' => 3, 'heist.php' => 3, 'bounties.php' => 3, 'craft.php' => 3, 'works.php' => 3, 'cityhall.php' => 3, 'cases.php' => 3, 'track.php' => 3, 'vaults.php' => 3, 'showroom.php' => 3,
     'insider.php' => 3, 'estate.php' => 3, 'cmarket.php' => 3, 'gangwars.php' => 3, 'loanshark.php' => 3, 'notebook.php' => 3, 'films.php' => 3, 'criminal.php?see=name' => 3,
@@ -206,9 +206,12 @@ function pin_set(array $ir, string $key, bool $on): string
     return $db->transaction(function () use ($db, $me, $key, $on, $ir): string {
         $db->exec("INSERT IGNORE INTO `v4_pins` (`userid`, `pins`) VALUES (?, '')", [$me]);
         $has = pins_of((string)$db->value('SELECT `pins` FROM `v4_pins` WHERE `userid` = ? FOR UPDATE', [$me]));
-        $has = array_values(array_filter($has, fn (string $k): bool => isset(places_all($ir)[$k]) || $k === $key));      // one that has gone from the game leaves its room to another
         $new = array_values(array_diff($has, [$key]));
         if ($on) {
+            $away = array_filter($new, fn (string $k): bool => !isset(places_all($ir)[$k]));       // in another city, or shut: it keeps its pin until the room is wanted
+            if ($away && count($new) >= MCC_PIN_MOST) {
+                unset($new[array_key_first($away)]);
+            }
             if (count($new) >= MCC_PIN_MOST) {
                 return 'There is room for ' . MCC_PIN_MOST . '. Take one down first.';
             }
@@ -231,11 +234,45 @@ function places_named(?array $mine): array
     return $out;
 }
 
+/**
+ * What is written beside a place: $marks (home_marks()), and on top of that what is under way there, what a thing of theirs is asking for,
+ * and rewards that are waiting. $today: the missions too, for the pages that list places. [key => ['text', 'hot']]
+ */
+function places_marks(array $ir, ?array $mine, array $marks = [], bool $today = false): array
+{
+    foreach ($mine['going'] ?? [] as $l) {                       // a race that is about to start says so over the races
+        if (($l[3] ?? '') !== '') {
+            $marks[place_key($l[0])] ??= ['text' => (string)$l[3], 'hot' => !empty($l[4])];
+        }
+    }
+    foreach ($mine['yours'] ?? [] as $l) {
+        if (!empty($l[4]) || in_array($l[3] ?? '', ['hungry', 'shut'], true)) {
+            $marks[place_key($l[0])] ??= ['text' => (string)$l[3], 'hot' => !empty($l[4])];
+        }
+    }
+    $me = (int)$ir['userid'];
+    if (!(once('daily', fn () => daily_status($me, (int)$ir['level']))['claimed'] ?? true)) {
+        $marks['daily.php'] ??= ['text' => 'claim', 'hot' => true];
+    }
+    if (($n = season_waiting($me, once('season', fn () => season_status($me)))) > 0) {
+        $marks['season.php'] = ['text' => (string)$n, 'hot' => true];
+    }
+    if ((int)$ir['new_announcements'] > 0) {
+        $marks['announcements.php'] = ['text' => (int)$ir['new_announcements'] . ' new', 'hot' => true];
+    }
+    foreach ($today ? once('missions', fn () => missions_today($me, (int)$ir['level'])) : [] as $m) {      // a mission is never for a place that is not on the list
+        if ((int)$m['claimed'] === 0 && (int)$m['progress'] < (int)$m['target'] && isset(MCC_MISSIONS[$m['mission']]['href'])) {
+            $marks[place_key(MCC_MISSIONS[$m['mission']]['href'])] ??= ['text' => 'mission', 'hot' => false];
+        }
+    }
+    return $marks;
+}
+
 /** What is waiting in each part of the menu: [part => how many things want something now]. */
 function hub_counts(?array $mine): array
 {
     $out = [];
-    foreach ($mine['going'] ?? [] as $l) {
+    foreach ([...($mine['going'] ?? []), ...($mine['yours'] ?? [])] as $l) {
         if (!empty($l[4])) {
             $hub = place_hub(place_key($l[0]));
             $out[$hub] = ($out[$hub] ?? 0) + 1;
@@ -272,7 +309,7 @@ function places_ahead_note(array $ir, array $theirs = []): string
 {
     $o = '';
     foreach (places_ahead($ir, $theirs) as $level => $names) {
-        $o .= "<li><b>Level {$level}</b><span>" . e(implode(', ', $names)) . '</span></li>';
+        $o .= "<li><b>Level {$level}</b><span>" . e(implode(', ', array_slice($names, 0, 6))) . (count($names) > 6 ? ', and ' . (count($names) - 6) . ' more' : '') . '</span></li>';
     }
     return $o === '' ? '' : "<section class='ahead'><h4>Opening next</h4><p class='quiet'>The city shows you a little more each time you go up.</p><ul>{$o}</ul></section>";
 }

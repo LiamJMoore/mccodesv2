@@ -47,7 +47,7 @@ return [
             'One big number loses to three decent ones.'], 'go' => ['gym.php' => 'Gym', 'education.php' => 'Courses']],
     'around' => ['group' => 'Start here', 'title' => 'Getting around', 'icon' => 'search',
         'text' => ['<a href="explore.php">Explore</a> is the city: what you can do right now, and every district with the doors in it.',
-            'The menu has the places you have pinned, what is going on, and eight parts with everything else in them. Press the pin beside a place to keep it in the menu; there is room for six.',
+            'The menu has eight parts with everything in them, then the places you have pinned, and what is going on. Press the pin beside a place to keep it in the menu; there is room for six.',
             'The city opens a little more each time you go up a level. Explore says what is next.',
             'Press <b>/</b> on a keyboard, or Go to in the menu, and type where you want to be. It finds pages, and people too.',
             'The bell holds what happened to you. The Wire is what happened to everybody else. Explore is every address in the city, and it has a map if you would rather look at one.'], 'go' => ['explore.php' => 'Explore', 'events.php' => 'Events', 'wire.php' => 'The Wire']],

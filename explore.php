@@ -25,11 +25,7 @@ $held = $state['gang'] === null
 $places = city_places($ir) + ['power' => ['name' => 'Power and Machines', 'places' => MCC_POWER_PLACES]];
 $all = places_all($ir);
 $mine = menu_mine((int)$userid);
-foreach ($mine['going'] ?? [] as $l) {                           // a race that is about to start says so over the races
-    if (($l[3] ?? '') !== '') {
-        $marks[place_key($l[0])] ??= ['text' => (string)$l[3], 'hot' => !empty($l[4])];
-    }
-}
+$marks = places_marks($ir, $mine, $marks, true);
 $theirs = places_theirs($mine, $marks);
 $named = places_named($mine);
 $here = fn (array $d): array => array_values(array_filter(array_map('place_key', array_keys(array_filter($d['places']))), fn (string $k): bool => isset($all[$k]) && place_open($k, $ir, $theirs)));
@@ -125,6 +121,20 @@ foreach ($places as $id => $d) {
         $name = ($town[$id] ?? MCC_PLACE_STREETS[$id])[0];
         echo '<section><h5>' . ($see === '' ? "<a class='pic' href='explore.php?d={$id}'><img src='" . street_url($city, $id, $sky) . "' alt='' loading='lazy' width='480' height='160' /><span>" . e($name) . '<small>' . ($name !== $d['name'] ? e($d['name']) . ', ' : '') . count($keys) . (count($keys) === 1 ? ' door' : ' doors') . '</small></span>'
             . ($hot > 0 ? "<em>{$hot} waiting</em>" : '') . '</a>' : "<a href='explore.php?d={$id}'>" . e($d['name']) . '</a>') . "</h5><ul>{$rows}</ul></section>";
+    }
+}
+if ($see === 'all') {                                            // and what is not on any street
+    $on = array_merge(...array_map(fn (array $d): array => array_map('place_key', array_keys($d['places'])), array_values($places)));
+    foreach (city_offices($ir) as $title => $links) {
+        $rows = '';
+        foreach ($links as [$href]) {
+            $key = place_key($href);
+            if (isset($all[$key]) && !in_array($key, $on, true) && place_open($key, $ir, $theirs)) {
+                $m = $marks[$key] ?? null;
+                $rows .= "<li><a href='" . e($href) . "'>" . ui_icon($all[$key]['icon'], 17) . '<span>' . e($all[$key]['name']) . '</span>' . ($m !== null ? "<em class='" . ($m['hot'] ? 'hot' : '') . "'>" . e($m['text']) . '</em>' : '') . '</a></li>';
+            }
+        }
+        echo $rows === '' ? '' : '<section><h5>' . e($title) . "</h5><ul>{$rows}</ul></section>";
     }
 }
 echo '</div></div>' . places_ahead_note($ir, $theirs) . "<p class='mine-too'><a class='btn ghost' href='hub.php?at=mine'>What you have, and what you could begin</a></p>" . secret_door() . "

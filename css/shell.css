@@ -23,11 +23,11 @@
   /* the header: one line of who and what, and the five bars with their names */
   .side{padding:7px 12px 8px;border-bottom:1px solid var(--line2)}
   .player{display:flex;flex-wrap:wrap;align-items:center;padding:0;border:0;border-radius:0;background:none;gap:6px 10px}
-  .player-top{flex:1 1 auto;gap:9px;min-width:0;max-width:100%}      /* the whole name: a fortune takes the next line */.meters{flex:0 0 100%}
+  .player-top{flex:1 1 145px;gap:9px;min-width:0}.meters{flex:0 0 100%}
   .wallet{flex:0 1 auto;margin-left:auto}      /* a fortune too long for the line takes the next one */
   .who-id{display:none}
-  .who{flex:1}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .who small{white-space:nowrap}
+  .who{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}.who>b{flex:0 0 100%}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .who small{white-space:nowrap}.who .sg{font-size:0}      /* a rank is its crown here, so that the name is whole */
   .bell summary{width:40px;height:40px;border-color:transparent;background:none}
   .bell-n{top:0;right:0}
   .meters{gap:8px}
@@ -98,7 +98,7 @@
   .chase-call{gap:10px;padding:10px 12px;background:#241413}
   .chase-call .lamp{display:none}
 }
-@media (max-width:379px){.player .avatar{display:none}.player-top{flex-basis:105px}}      /* the name matters more than the face */
+@media (max-width:379px){.side-nav .nav-group .nav-a{gap:8px;padding-inline:9px}.player .avatar{display:none}.player-top{flex-basis:105px}}      /* the name matters more than the face */
 
 /* ---- a street, and what there is to do in it: the streets and the chase (engine/mods/StreetsArt.php) ---- */
 .street-view{position:relative;overflow:hidden;border-radius:var(--r);background:#111}
@@ -125,6 +125,11 @@ svg.street{display:block;width:100%;height:clamp(190px,34vw,330px)}
 .side-nav .nav-word .nav-a span{flex:none;max-width:100%}
 .nav-word .nav-badge{position:absolute;top:3px;right:3px;font-size:12px}
 .nav-word .nav-a.on::before{display:none}
+@media (min-width:901px){
+  .side-nav .nav-word{margin-top:8px}
+  .nav-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px}.nav-parts>b{grid-column:1/-1}
+  .side-nav .nav-parts .nav-a{gap:8px;padding-inline:8px}
+}
 /* a list of places, each with what it is for: hub.php and a district of explore.php */
 .places{display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0;list-style:none}
 .places li{display:flex;align-items:stretch;margin:0;border-top:1px solid var(--line)}
@@ -146,6 +151,7 @@ svg.street{display:block;width:100%;height:clamp(190px,34vw,330px)}
 .ahead ul{margin:10px 0 0;padding:0;list-style:none}
 .ahead li{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;margin:0;padding:6px 0;line-height:1.45}
 .ahead li b{color:var(--acc3);font-weight:600}.ahead li span{color:#CFCABD}
+.hub-tabs a:focus-visible{outline-offset:-3px}.hub-tabs a.on:focus-visible{outline-color:var(--on-gold)}
 @media (min-width:901px){.hub-tabs{flex-wrap:wrap}}
 @media (max-width:900px){.hub-tabs{margin-inline:-14px;padding-inline:14px}}
 /* a day teaches only so much (engine/mods/Pace.php) */

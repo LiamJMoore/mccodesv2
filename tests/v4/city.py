@@ -76,7 +76,7 @@ def explore(s, other):
     drawn = [s.get("/" + html.unescape(x[1])) for x in streets]
     check(len(streets) == 10 and all(d[0] == 200 and d[2].startswith("<svg") and len(d[2]) > 2000 for d in drawn) and len({d[2] for d in drawn}) == 10, "each has a picture of its own street", [(x[0], d[0]) for x, d in zip(streets, drawn)])
     plain = main_part(s.get("/explore.php?see=all")[2]).split("<div class='all-places'>")[1]
-    check({page(x) for x in links(plain)} == {page(x) for x in links(rest)} and "<img" not in plain.split("</section>")[0], "and there is the plain list, for whoever wants every address")
+    check({page(x) for x in links(plain)} > {page(x) for x in links(rest)} and {'skills.php', 'forums.php', 'preferences.php'} <= {page(x) for x in links(plain)} and "<img" not in plain.split("</section>")[0], "and there is the plain list, for whoever wants every address")
     shown = set()
     for x in streets:
         _, _, one = s.get("/explore.php?d=" + x[0])
@@ -129,7 +129,7 @@ def explore(s, other):
     for what, said in (("jail", "You are in jail"), ("hospital", "You are in hospital")):
         sql(f"UPDATE users SET {what} = 5 WHERE userid = 2")
         _, _, body = s.get("/explore.php")
-        check(said in body and "class='city" not in body and 'class="foot"' in body and "mcc-places" not in body, f"no wandering about from {what}, and the page still closes properly")
+        check(said in body and "class='city" not in body and 'class="foot"' in body and "mcc-places" in body, f"no wandering about from {what}, and the page still closes properly")
         check(f"<h2>{said}</h2>" in s.get("/index.php")[2], f"home leads with being in {what}")
         sql(f"UPDATE users SET {what} = 0 WHERE userid = 2")
 

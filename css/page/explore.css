@@ -110,3 +110,4 @@
 @media (prefers-reduced-motion:no-preference){.pics .pic img{transition:transform .5s}.pics .pic:hover img{transform:scale(1.05)}}
 @media (min-width:901px) and (max-width:1240px){.pics>div{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.pics>div{grid-template-columns:1fr 1fr;gap:10px}.pics ul{display:none}.pics .pic img{height:124px}}
+@media (max-width:900px){.street-view .street-name{top:12px;left:14px;bottom:auto}}
