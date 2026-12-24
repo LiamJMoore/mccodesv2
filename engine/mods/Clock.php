@@ -260,10 +260,10 @@ function resident_after(): void
     backstage(fn () => resident_round(...MCC_ROUND_PAGE));
 }
 
-/** From the one-minute job. clock.php sees to the residents itself, last of all; a page does it once it has been sent, if PHP can do that here. */
+/** From the one-minute job. clock.php and live.php see to the residents themselves, last of all; a page does it once it has been sent, if PHP can do that here. */
 function resident_ride(): void
 {
-    if (defined('MCC_CITY_CLOCK')) {
+    if (defined('MCC_CITY_CLOCK') || defined('MCC_ROUND_HERE')) {
         return;
     }
     if (PHP_SAPI === 'cli') {
