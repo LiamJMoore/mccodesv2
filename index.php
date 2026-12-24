@@ -50,7 +50,7 @@ echo $start['begin'] ? guide_bars($ir) : ready_html($todo);
 $shown = 0;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
-foreach (['guide_home' => [$ir], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+foreach (['guide_home' => [$ir], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
     if ($fn === 'blackout_home' && !$start['begin']) {
         continue;                           // it is on the list above
     }

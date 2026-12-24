@@ -124,6 +124,15 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Life inside | `inside.php`, `breakout.php` | `Yard*.php` | Prisoners and guards who remember, a trade, a cell, parcels, and breakouts planned from outside |
 | Founders and friends | `founders.php`, `invite.php` | `Founders.php`, `Invites.php` | A hundred numbered stones; both sides of an invitation are paid at levels 5, 10 and 25 |
 | The city's book | `history.php` | `Chronicle*.php` | Writes itself every half hour; other parts call `chronicle_later()`, and staff can ink out a line |
+| The Grid | `grid.php` | `Grid*.php` | One system for the whole country, a row each half hour. `grid_now()` for its price and state, `grid_deed()` when a player helps or harms it |
+| Grid Control | `control.php` | `Control*.php` | Two shifts a day at a desk and in a van. Paid by score, simulated by `tools/dev/control_sim.php` |
+| Margin | `operator.php` | `Operator*.php` | A story in six chapters that everybody votes in. `operator_say('grid')` for a line of its own |
+| The machine halls | `lab.php` | `Lab*.php` | Racks, models and their mistakes. `lab_power()` is what they all draw |
+| The meter | `meter.php` | `Meter*.php` | One bill a week. `meter_use($id, 'lab', $mwh)` puts something on it |
+| Your machine | `mate.php` | `Mate.php`, `engine/mate/` | Answers from the player's own figures and the guide, by rules. No outside service is asked |
+| The showroom | `showroom.php` | `Showroom*.php`, `ModernCars.php` | New cars, finance, plates, the Sunday meet. `motors_new()` puts a car in somebody's garage |
+| Nature | `nature.php` | `Nature*.php` | What kind of person a character is, out of what they did. Nothing may ask it for a number |
+| Earwig | `feed.php` | `Feed*.php`, `engine/feed/` | The feed. The city's posts are written beforehand and chosen by what truly happened |
 | The Big Blackout | `blackout.php` | `Blackout*.php` | Called, moved or stopped from the switchboard; off when the setting `engine_happening` is off |
 
 A few percent here and there add up: when a system pays money, compare it with a day's income in

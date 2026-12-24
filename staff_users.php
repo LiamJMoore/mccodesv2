@@ -384,6 +384,10 @@ function deluser(): void
                 }
                 tables_call_forget($id);
                 notebook_forget($id);
+                mate_gone($id);
+                foreach (['v4_showroom_plates', 'v4_showroom_list'] as $table) {            // what nobody else could have while they had it
+                    $db->run("DELETE FROM `{$table}` WHERE `userid` = ?", [$id]);
+                }
                 door_forget($id);
                 return true;
             });

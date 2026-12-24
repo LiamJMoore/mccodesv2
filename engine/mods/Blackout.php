@@ -51,7 +51,7 @@ const MCC_BO_GUARD = [12, 18];             // taken off what the other side does
 const MCC_BO_COST = ['careful' => ['energy', 4], 'guard' => ['energy', 4], 'water' => ['energy', 4], 'bold' => ['brave', 8], 'look' => ['', 0]];    // percent of a full bar
 const MCC_BO_CHANCE = 45;                  // percent for a bold turn, before anything speaks for it or against it
 const MCC_BO_CHANCE_ENDS = [20, 85];
-const MCC_BO_OIL = [1, 6];                 // cans everybody starts with, and the most anybody can carry
+const MCC_BO_OIL = [1, 6];                 // cans everybody starts with, and the most anybody can carry. A battery at home is worth one more (engine/mods/Meter.php)
 const MCC_BO_OILED = [1.5, 2.0];           // what a can does for a turn; the second in the Auction
 const MCC_BO_MOVE = 60;                    // points a district would move if every hand in the city were there on one side
 const MCC_BO_MOVE_MOST = 30;
@@ -1095,7 +1095,7 @@ function blackout_join(int $userid, int $night, int $side): ?string
             return 'The lights are on. There are no sides.';
         }
         $gang = (int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$userid], 0);
-        return $db->exec('INSERT IGNORE INTO `v4_blackout_people` (`night`, `userid`, `side`, `gang`, `oil`) VALUES (?, ?, ?, ?, ?)', [$night, $userid, $side, $gang, MCC_BO_OIL[0]]) === 1 ? null : 'You have chosen already.';
+        return $db->exec('INSERT IGNORE INTO `v4_blackout_people` (`night`, `userid`, `side`, `gang`, `oil`) VALUES (?, ?, ?, ?, ?)', [$night, $userid, $side, $gang, MCC_BO_OIL[0] + (meter_lit($userid) ? 1 : 0)]) === 1 ? null : 'You have chosen already.';
     });
 }
 
@@ -1152,7 +1152,7 @@ function blackout_ready(int $userid, int $night, string $what, int $side = -1, i
             if (!bar_spend($userid, 'energy', $cost)) {
                 return ['error' => "Walking the ground takes {$cost} energy."];
             }
-            $db->exec('INSERT INTO `v4_blackout_people` (`night`, `userid`, `side`, `post`, `gang`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `side` = VALUES(`side`), `post` = VALUES(`post`), `gang` = VALUES(`gang`)', [$night, $userid, $side, $place, (int)$who['gang']]);
+            $db->exec('INSERT INTO `v4_blackout_people` (`night`, `userid`, `side`, `post`, `gang`, `oil`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `side` = VALUES(`side`), `post` = VALUES(`post`), `gang` = VALUES(`gang`)', [$night, $userid, $side, $place, (int)$who['gang'], MCC_BO_OIL[0] + (meter_lit($userid) ? 1 : 0)]);
             return ['error' => '', 'cost' => $cost];
         }
         if ($what !== 'oil' || $me === null) {

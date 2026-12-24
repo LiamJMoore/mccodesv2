@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** The city's shops: buying from the shelf, the street of shop fronts and the inside of each. */
+/** The city's shops: buying from the shelf, the street of shop fronts and the inside of each. Who is behind each counter is in Keepers.php. */
 
 /** Awning colours; a shop's number picks one, so each keeps its own. */
 const MCC_AWNINGS = ['#A8443D', '#2F6F5E', '#3F5F8C', '#8A6A24', '#6B4A7E', '#8C4F2C'];
@@ -10,7 +10,7 @@ const MCC_AWNINGS = ['#A8443D', '#2F6F5E', '#3F5F8C', '#8A6A24', '#6B4A7E', '#8C
 function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
 {
     global $db, $ir;
-    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmsellprice`, i.`itmbuyable`, i.`weapon`, i.`armor`, t.`itmtypename`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
+    $i = $db->row('SELECT i.`itmid`, i.`itmname`, i.`itmbuyprice`, i.`itmsellprice`, i.`itmbuyable`, i.`weapon`, i.`armor`, t.`itmtypename`, s.`shopID`, s.`shopLOCATION` FROM `shopitems` AS si INNER JOIN `shops` AS s ON si.`sitemSHOP` = s.`shopID`
         INNER JOIN `items` AS i ON si.`sitemITEMID` = i.`itmid` LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype` WHERE si.`sitemID` = ?', [$stock_id]);
     if ($i === null) {
         return play_outcome('info', 'Not on the shelf', 'Invalid item ID. They may have stopped selling it.');
@@ -45,7 +45,8 @@ function shop_buy(int $userid, int $stock_id, int $qty, int $quoted = 0): string
     market_traded($i, $city, $qty);
     $kit = (int)$i['weapon'] > 0 || (int)$i['armor'] > 0;
     $now = backstage(fn (): string => shop_at_once($userid, (int)$i['itmid'])) ?? '';
-    return "<div class='bought'>" . play_outcome('win', "You bought {$qty} " . e($i['itmname']), $kit ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>.", ['money' => -$price]) . $now . '</div>';
+    $word = (string)backstage(fn (): string => keepers_bought($userid, (int)$i['shopID'], $i, $qty, $each));
+    return "<div class='bought'>" . play_outcome('win', "You bought {$qty} " . e($i['itmname']), ($word !== '' ? $word . '</p><p>' : '') . ($kit ? "It does nothing in your bag. <a href='inventory.php'>Put it on</a>." : "It is in your <a href='inventory.php'>bag</a>."), ['money' => -$price]) . $now . '</div>';
 }
 
 /** What can be done at once with something just bought: wear it, with how it compares with what is worn, or use one. '' when there is nothing. */
@@ -104,8 +105,8 @@ function shop_front(int $id): string
     return $o . '</svg>';
 }
 
-/** The street, or with $shop the inside of one. */
-function shop_page(int $shop, string $said = ''): void
+/** The street, or with $shop the inside of one. $do is what is being done at the counter, and $told what came of it (KeepersView.php). */
+function shop_page(int $shop, string $said = '', string $do = '', string $told = ''): void
 {
     global $db, $ir;
     if (ui_here() !== 'shops.php') {
@@ -114,6 +115,7 @@ function shop_page(int $shop, string $said = ''): void
     $s = $shop > 0 ? $db->row('SELECT * FROM `shops` WHERE `shopID` = ?', [$shop]) : null;
     if ($s === null || (int)$s['shopLOCATION'] !== (int)$ir['location']) {
         if ($shop > 0 && $said === '') {
+            $told = '';
             $said = play_outcome('info', 'Not on this street', $s === null ? 'You are trying to access an invalid shop!' : 'You are trying to access a shop in another city!');
         }
         $all = $db->all('SELECT s.`shopID`, s.`shopNAME`, s.`shopDESCRIPTION`, COUNT(si.`sitemID`) AS lines_held, COALESCE(SUM(i.`weapon` > 0), 0) AS arms, COALESCE(SUM(i.`armor` > 0), 0) AS armour FROM `shops` AS s LEFT JOIN `shopitems` AS si ON si.`sitemSHOP` = s.`shopID` LEFT JOIN `items` AS i ON i.`itmid` = si.`sitemITEMID` WHERE s.`shopLOCATION` = ? GROUP BY s.`shopID` ORDER BY s.`shopNAME`', [$ir['location']]);
@@ -122,17 +124,21 @@ function shop_page(int $shop, string $said = ''): void
             echo "<p>Every shutter on the street is down. Try another city, or the <a href='itemmarket.php'>item market</a>.</p>";
             return;
         }
+        $minds = keepers_on() ? backstage(fn (): array => keepers_street((int)$ir['userid'], (int)$ir['location'])) ?? [] : [];
         echo "<ul class='street'>";
         foreach ($all as $r) {
-            echo "<li><a href='shops.php?shop={$r['shopID']}'>" . shop_front((int)$r['shopID']) . '<b>' . e($r['shopNAME']) . '</b></a><p>' . e($r['shopDESCRIPTION']) . "</p><small class='quiet'>" . ($r['arms'] > 0 ? '<b>' . ($r['armour'] > 0 ? 'Weapons and armour' : 'Weapons') . '</b>, ' : ($r['armour'] > 0 ? '<b>Armour</b>, ' : '')) . ($r['lines_held'] == 1 ? '1 thing' : $r['lines_held'] . ' things') . ' on the shelves</small></li>';
+            echo "<li><a href='shops.php?shop={$r['shopID']}'>" . shop_front((int)$r['shopID']) . '<b>' . e($r['shopNAME']) . '</b></a>' . ($minds[(int)$r['shopID']] ?? '') . '<p>' . e($r['shopDESCRIPTION']) . "</p><small class='quiet'>" . ($r['arms'] > 0 ? '<b>' . ($r['armour'] > 0 ? 'Weapons and armour' : 'Weapons') . '</b>, ' : ($r['armour'] > 0 ? '<b>Armour</b>, ' : '')) . ($r['lines_held'] == 1 ? '1 thing' : $r['lines_held'] . ' things') . ' on the shelves</small></li>';
         }
-        echo '</ul>';
+        echo '</ul>' . ($minds[''] ?? '');
         return;
     }
     $goods = $db->all('SELECT si.`sitemID`, i.*, t.`itmtypename` FROM `shopitems` AS si INNER JOIN `items` AS i ON si.`sitemITEMID` = i.`itmid` LEFT JOIN `itemtypes` AS t ON i.`itmtype` = t.`itmtypeid`
         WHERE si.`sitemSHOP` = ? ORDER BY t.`itmtypename`, i.`itmbuyprice`, i.`itmname`', [$shop]);
     $token = request_csrf_code('shop_buy');     // one token for this page, on every Buy form
     echo '<h3>' . e($s['shopNAME']) . "</h3><p class='lede'>" . e($s['shopDESCRIPTION']) . " <a href='shops.php'>Back to the street</a></p>{$said}";
+    if (keepers_on()) {
+        echo backstage(fn (): string => keepers_counter($ir, keepers_at($ir, $s, $goods), $do, $told, $token)) ?? $told;
+    }
     if (!$goods) {
         echo '<p>The shelves are bare.</p>';
         return;

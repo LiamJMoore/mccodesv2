@@ -32,6 +32,9 @@ const MCC_MOTORS_SHAPES = [
 /** A car in profile, 232 by 92. Its condition shows: rust, then a missing hubcap, then a cracked window and a door off another car. */
 function motors_car_svg(array $car, string $class = 'car'): string
 {
+    if (isset(MCC_MOTORS_LINES[$car['model']])) {
+        return motors_modern_svg($car, $class);                  // the modern cars have a hand of their own: engine/mods/MotorsModern.php
+    }
     [$name, , $body] = MCC_MOTORS_MODELS[$car['model']];
     [$outline, $panes, $doors] = MCC_MOTORS_SHAPES[$body];
     $paint = MCC_MOTORS_PAINTS[$car['paint']][1] ?? '#26272D';

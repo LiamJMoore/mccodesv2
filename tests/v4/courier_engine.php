@@ -118,5 +118,7 @@ $one = courier_compose($news([$s('level', 40, ['who' => '[[p:2]]', 'n' => '9']),
 check($one['lead']['t'] === 'heist' && !in_array('jailbreak', array_column($one['seconds'], 't'), true) && $one['brief']['courts'] !== [], 'the heaviest story leads, and nobody is on the front twice', $one['lead']);
 $two = courier_compose($news([$s('level', 77, ['who' => '[[p:2]]', 'n' => '9']), $s('heist', 80, ['who' => '[[p:3]]'])]), $one, 2, 20501, $to)['data'];
 check($two['lead']['t'] === 'level', 'the same kind does not lead two mornings running when something else is as good', $two['lead']['t']);
+$hushed = courier_hushed([4 => 'the', 5 => 'Mara Vex']);
+check(!$hushed('robbed the bank in Harrow Cross') && $hushed('mugged Mara Vex for $500') && !$hushed('mugged Mara Vexley for $500'), 'somebody called "the" does not silence the paper, and a hidden name is still hidden');
 check(courier_unpack(courier_pack(['a' => "caf\xE9 \x93x\x94", 'n' => 4])) === ['a' => "caf\xE9 \x93x\x94", 'n' => 4], 'names with accents come back as they went in');
 exit($bad > 0 ? 1 : 0);

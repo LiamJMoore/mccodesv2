@@ -387,7 +387,7 @@ function firm_hit(int $id, int $userid, int $ver, int $target): array|string
             return false;
         }
         $f['till'] -= $cost;
-        $f['tended'] = firm_today();
+        $f['tended'] = max($f['tended'], firm_today());
         firm_book($id, ['running' => $cost]);
         $won = firm_chance(MCC_HIT_CHANCE - (firm_guard($t) !== null ? MCC_HIT_GUARDED : 0));
         $db->insert('v4_firm_hits', ['by_firm' => $id, 'on_firm' => $target, 'at' => $now, 'worked' => (int)$won]);

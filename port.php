@@ -353,12 +353,12 @@ if ($c !== null) {
         if ($c['deck'] > 0) {
             foreach (motors_cars($userid) as $car) {
                 if ((int)$car['duel'] === 0) {
-                    $rows .= "<li class='with-car'>" . motors_car_svg($car) . '<span><b>' . e(MCC_MOTORS_MODELS[$car['model']][0]) . '</b><small>' . money_formatter(port_car_price($car, $c['next_city'])) . ' at the other end. Your fence says ' . money_formatter(motors_price($car)) . (MCC_MOTORS_MODELS[$car['model']][2] === port_wants_car($c['next_city']) ? '. <b>They want these there</b>' : '') . '</small></span>'
+                    $rows .= "<li class='with-car'>" . motors_car_svg($car) . '<span><b>' . e(MCC_MOTORS_MODELS[$car['model']][0]) . '</b><small>' . money_formatter(port_car_price($car, $c['next_city'])) . ' at the other end. Your fence says ' . money_formatter(motors_price($car)) . (in_array(MCC_MOTORS_MODELS[$car['model']][2], port_wants_cars($c['next_city']), true) ? '. <b>They want these there</b>' : '') . '</small></span>'
                         . play_form($page, 'port', "<button class='ghost'>Ship it</button>", ['do' => 'car', 'call' => $ship, 'car' => $car['id']], 'send', $token) . '</li>';
                 }
             }
         }
-        echo "<section class='yours'><h4>Send something of your own to {$to}</h4><p class='quiet'>Room for {$c['room']} more crates below and " . $c['deck'] . ($c['deck'] === 1 ? ' car' : ' cars') . ' on deck, for everybody. ' . $to . ' wants ' . MCC_MOTORS_BODIES[port_wants_car($c['next_city'])] . ' this week. An agent sells for you when she lands.</p>'
+        echo "<section class='yours'><h4>Send something of your own to {$to}</h4><p class='quiet'>Room for {$c['room']} more crates below and " . $c['deck'] . ($c['deck'] === 1 ? ' car' : ' cars') . ' on deck, for everybody. ' . $to . ' wants ' . implode(' and ', array_map(fn (string $b): string => MCC_MOTORS_BODIES[$b], port_wants_cars($c['next_city']))) . ' this week. An agent sells for you when she lands.</p>'
             . ($rows !== '' ? "<ul class='send-list'>{$rows}</ul>" : "<p>You have nothing with you she could take. <a href='trade.php'>The trading post</a> has goods, and <a href='motors.php'>the lock-up</a> has cars.</p>");
         if ($c['tipster'] === 0 && $me['tips'] < MCC_PORT_TIPS_DAY) {
             echo play_form($page, 'port', "<button class='ghost tell'>Have customs look at what others are sending</button><small>They meet her at {$to}. If somebody's contraband is aboard, you are paid. If not, they remember who said so.</small>", ['do' => 'tip', 'call' => $ship, 'box' => 0], 'diver', $token);
@@ -515,7 +515,7 @@ if (function_exists('weather_forecast')) {                 // the weather statio
     }
     echo '</ol></div>';
 }
-echo "<p class='wants'>" . e(port_name($city)) . ' is short of <b>' . strtolower(MCC_TRADE_GOODS[port_wants($city)][0]) . '</b> today, and asking for <b>' . MCC_MOTORS_BODIES[port_wants_car($city)] . '</b> this week.</p>';
+echo "<p class='wants'>" . e(port_name($city)) . ' is short of <b>' . strtolower(MCC_TRADE_GOODS[port_wants($city)][0]) . '</b> today, and asking for <b>' . implode(' and ', array_map(fn (string $b): string => MCC_MOTORS_BODIES[$b], port_wants_cars($city))) . '</b> this week.</p>';
 
 $hours = 72;
 $now = time();

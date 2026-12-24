@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $left = tip_left((int)$userid);
 $token = request_csrf_code('tip');
 $tired = (int)$ir['energy'] < MCC_TIP_ENERGY;
-echo '<h3>The Tip</h3><p class="lede">Everything ' . e(city_name($city)) . " is finished with. Everybody digs in the same six heaps: the deeper it has been dug, the better the finds, and the rustier the nails.</p>{$said}
+echo '<h3>The Tip</h3><p class="lede">Everything ' . e(city_name($city)) . " is finished with. Everybody digs in the same six heaps: the deeper it has been dug, the better the finds, and the rustier the nails. Every heap has a thing or two of its own that no shop sells.</p>{$said}
 <p class='tip-day'><b>{$left}</b> " . ($left === 1 ? 'spadeful' : 'spadefuls') . ' left today, ' . MCC_TIP_ENERGY . " energy each</p><ul class='heaps'>";
 foreach (tip_heaps($city) as $heap => $digs) {
     $depth = tip_depth($digs);

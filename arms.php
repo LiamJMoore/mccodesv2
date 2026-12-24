@@ -209,7 +209,7 @@ if ($tab === 'bench') {
         foreach (arms_story($p['id']) as $l) {
             $story .= '<li>' . arms_story_line($l) . ' <small>' . time_ago((int)$l['at']) . '</small></li>';
         }
-        echo "<section class='seen'><h4>What it has seen</h4><p class='tale'>" . e($p['past']) . "</p><ol class='story'>{$story}</ol></section></div>";
+        echo "<section class='seen'><h4>What it has seen</h4><p><a href='iteminfo.php?piece={$p['id']}'>Its whole life, and what is cut into it</a></p><p class='tale'>" . e($p['past']) . "</p><ol class='story'>{$story}</ol></section></div>";
         $wear = '';
         if ($p['place'] === 'bag' || in_array($p['place'], MCC_ARMS_SLOTS, true)) {
             foreach ($p['side'] === 'weapon' ? ['equip_primary' => 'Carry it', 'equip_secondary' => 'In the other hand'] : ['equip_armor' => 'Wear it'] as $slot => $words) {

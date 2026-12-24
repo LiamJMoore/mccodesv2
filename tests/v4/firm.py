@@ -211,6 +211,7 @@ def nights(srv, all_, a, b, c):
     look(a, f"/business.php?f={fid}")
     check(firm(fid)["till"] == f["till"] and money(3) == 105000, "looking again pays nothing again")
     # wages first
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'firm_tens_1', 1 FROM users")       # a day may happen to score ten out of ten, and that medal pays: had already, so the sums below are the firm's own
     sql(f"UPDATE v4_firms SET till = 0, day = {DAY} - 2, size = 1, st = '' WHERE id = {fid}")
     sql("UPDATE v4_firm_staff SET wage = 60000")
     look(a, f"/business.php?f={fid}")
@@ -219,7 +220,7 @@ def nights(srv, all_, a, b, c):
     check(owed > 0, "an empty till owes the wage and says so", (owed, had))
     sql(f"UPDATE v4_firms SET till = {owed + 5000} WHERE id = {fid}")
     out = boss(a, fid, do="draw", n=100)
-    check("wages" in out and money() == 100000, "the owner cannot draw while wages are owed", out)
+    check("wages" in out and money() == 100000, "the owner cannot draw while wages are owed", (out, money(), sql("SELECT delta, page, note FROM v3_ledger WHERE userid = 2 ORDER BY id DESC LIMIT 4")))
     out = boss(a, fid, do="put", n=1000)
     check(num("SELECT COUNT(*) FROM v4_firm_owed") == 0 and money(3) == had + owed and firm(fid)["till"] == 6000, "the next money in the till pays them first, in full", (out, money(3), had, owed))
     state(fid, arrears=0)

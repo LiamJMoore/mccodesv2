@@ -193,7 +193,7 @@ if ($at === 'clothes') {
         if (isset($kept[$n])) {
             $c = person_encode(['wear' => look_fits($kept[$n]['wear'], $owned)] + $me);
             $air = look_sum($kept[$n]['wear'])['air'];
-            echo "<li><img src='art.php?k=try&amp;f=1&amp;c={$c}&amp;pose=easy&amp;place=plain&amp;v=" . MCC_PERSON_ART . "' width='110' height='176' alt='' loading='lazy' /><b>" . e($kept[$n]['name']) . '</b><small>' . ($air !== '' ? MCC_LOOK_AIRS[$air][0] : 'Nothing in particular') . '</small>'
+            echo "<li><img src='art.php?k=try&amp;f=1&amp;c={$c}&amp;pose=easy&amp;place=plain&amp;v=" . MCC_PERSON_ART . "' width='110' height='176' alt='' loading='lazy' /><b>" . text_show($kept[$n]['name']) . '</b><small>' . ($air !== '' ? MCC_LOOK_AIRS[$air][0] : 'Nothing in particular') . '</small>'
                 . $form('wear', "<button>Wear it</button>", ['n' => $n]) . $form('empty', "<button class='ghost'>Take it off the hanger</button>", ['n' => $n]) . '</li>';
         }
     }
@@ -206,7 +206,7 @@ if ($at === 'clothes') {
     foreach ($cities as $n => $name) {                               // every name at once, for look_how()
         once("city_name_{$n}", fn (): string => (string)$name);
     }
-    $want = array_filter(MCC_CLOTHES, fn (array $c, string $p): bool => !isset($owned[$p]) && $c[6] !== 'shop' && (!str_starts_with($c[6], 'city:') || isset($cities[(int)substr($c[6], 5)])), ARRAY_FILTER_USE_BOTH);     // a game need not have all the cities
+    $want = array_filter(MCC_CLOTHES, fn (array $c, string $p): bool => !isset($owned[$p]) && !in_array($c[6], ['shop', 'street'], true) && (!str_starts_with($c[6], 'city:') || isset($cities[(int)substr($c[6], 5)])), ARRAY_FILTER_USE_BOTH);     // a game need not have all the cities
     echo "<details id='wanted' class='wanted'><summary>Things money alone will not get you <small>" . count($want) . " you do not have</small></summary><ul>";
     foreach ($want as $p => $c) {
         echo "<li><img src='" . $bust($put($code, $c[0], $sign($p))) . "' width='64' height='64' alt='' loading='lazy' /><span><b>{$c[1]}</b><small>" . look_how($p) . '</small></span></li>';
@@ -219,13 +219,18 @@ if ($at === 'tailor') {
     $city = (int)$ir['location'];
     echo '<p>What is in the window in ' . e(city_name($city)) . ' today. It changes at midnight, and every city has a few things of its own. Nothing here can be sold back.</p>' . ($made ? '' : "<p>It would be easier with a face. <a href='looks.php?at=face'>Make one first</a>, it is free.</p>") . "<ul class='window'>";
     $i = 0;
+    $rail = false;
     foreach (look_window($city) as $p => $price) {
         $c = MCC_CLOTHES[$p];
+        if ($c[6] === 'street' && !$rail) {
+            $rail = true;
+            echo "</ul><h4 class='rail'>On the rail by the door</h4><p>What people on the High Street have on. The tailor does not discuss it.</p><ul class='window'>";
+        }
         $has = isset($owned[$p]);
         $sold = $i++ === 0;
         $wear = $put($code, $c[0], $sign($p));
         echo "<li><img src='" . (in_array($c[0], ['coat', 'legs', 'shoes', 'hand'], true) ? "art.php?k=try&amp;f=1&amp;c={$wear}&amp;pose=hip&amp;place=plain&amp;v=" . MCC_PERSON_ART . "' width='150' height='240'" : "{$bust($wear)}' width='150' height='150'") . " alt='You in it' loading='lazy' /><div><h4>{$c[1]}</h4>"
-            . ($c[8] !== '' ? '<p>' . e($c[8]) . '</p>' : '') . "<p class='quiet'>" . MCC_CLOTHES_SLOTS[$c[0]] . ($c[4] !== '' ? '. ' . MCC_LOOK_AIRS[$c[4]][0] . " {$c[5]}" : '') . ($c[6] !== 'shop' ? '. Only sold here' : '') . ($sold ? '. Marked down from ' . money_formatter((int)$c[7]) : '') . '</p>'
+            . ($c[8] !== '' ? '<p>' . e($c[8]) . '</p>' : '') . "<p class='quiet'>" . MCC_CLOTHES_SLOTS[$c[0]] . ($c[4] !== '' ? '. ' . MCC_LOOK_AIRS[$c[4]][0] . " {$c[5]}" : '') . (str_starts_with($c[6], 'city:') ? '. Only sold here' : '') . ($sold ? '. Marked down from ' . money_formatter((int)$c[7]) : '') . '</p>'
             . $form('buy', ($has ? "<p class='have'>" . ui_icon('check', 16) . ' You have it</p>' : "<button>Buy it, " . money_formatter($price) . '</button>') . "<details class='gift' id='gift-{$p}'><summary>For somebody else</summary><span class='row'><input type='text' name='for' maxlength='60' autocomplete='off' aria-label='Their name' placeholder='Their name' /><button class='ghost'>Send it, " . money_formatter($price) . '</button></span></details>', ['piece' => $p]) . '</div></li>';
     }
     echo '</ul>';

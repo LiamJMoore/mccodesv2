@@ -10,6 +10,7 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(__DIR__, 2);
 require $root . '/engine/Formula.php';
 require $root . '/engine/world/World.php';
+require $root . '/engine/mods/Tip.php';
 $w = world_data();
 $items = $w['items'];
 $crimes = array_merge(...array_values($w['crimes']));
@@ -72,13 +73,18 @@ $ask('everything in a shop has a price, and everything with a price is in a shop
 foreach ($crimes as $c) {
     isset($c[10]['item']) && $from[$c[10]['item']] = true;
 }
+$named = array_map(fn ($i) => $i[1], $items);
+foreach (array_merge(...MCC_TIP_LOCAL) as $name) {                  // what a heap on the Tip has of its own
+    $key = array_search($name, $named, true);
+    $key !== false && $items[$key][3] <= MCC_TIP_WORTH * MCC_TIP_DEEP ** 2 && $from[$key] = true;
+}
 do {
     $before = count($from);
     foreach ($w['recipes'] as [, $makes, , , , $needs]) {
         !array_diff_key($needs, $from) && $from[$makes] = true;
     }
 } while (count($from) > $before);
-$ask('everything can be had: from a shop, a crime or a recipe that can be made', array_keys(array_diff_key($items, $from)));
+$ask('everything can be had: from a shop, a crime, the Tip or a recipe that can be made', array_keys(array_diff_key($items, $from)));
 $wrong = [];
 $part = [];
 foreach ($w['recipes'] as $r) {

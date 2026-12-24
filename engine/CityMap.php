@@ -80,7 +80,7 @@ function city_places(array $ir): array
             'vehicles.php' => ['key', 'Garage and Hangar', 'Your own car or plane: no ticket, quicker journeys.', 'garage'],
             'monorail.php' => ['plane', 'Departures', 'By rail or by air to another city.', 'station'],
             'island.php' => ['anchor', 'Private Island', 'A deed, a launch, and a place of your own.', 'booth'],
-            'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them.', 'garage'],
+            'motors.php' => ['car', 'The Lock-up', 'Lift cars, tune them, race them, find homes for the classics.', 'garage'],
             'hardbench.php' => ['heart', 'The Hard Bench', 'Soup, a box, and a wall of names.', 'chapel'],
             'still.php' => ['barrel', 'The Still', 'Lay down barrels and pick your moment.', 'warehouse'],
         ]],
@@ -183,24 +183,28 @@ function city_places(array $ir): array
     return $out;
 }
 
+/** What came with the wires: a heading of its own in the menu and on the list of addresses, because the map has no lot left. */
+const MCC_POWER_PLACES = ['grid.php' => ['bolt', 'The Grid'], 'control.php' => ['alert', 'Grid Control'], 'operator.php' => ['eye', 'Margin'], 'lab.php' => ['gear', 'The Machine Halls'], 'meter.php' => ['chart', 'The Meter'], 'mate.php' => ['chat', 'Your Machine'], 'showroom.php' => ['car', 'The Showroom']];
+
 /** The rest of the game: pages that are not somewhere you walk to. [group => [[href, icon, name], ...]]. */
 function city_offices(array $ir): array
 {
     global $set;
     $id = (int)$ir['userid'];
     $groups = [
-        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['skills.php', 'tree', 'Skills'], ['edge.php', 'chart', 'Your Edge'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['insider.php', 'eye', 'The Insider'], ['criminal.php?see=name', 'mask', 'The Old Hands'], ['breakout.php', 'key', 'Over the Wall'], ['job.php?see=record', 'briefcase', 'Your Working Life'], ['estate.php', 'home', 'Estate Agent'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['invite.php', 'ticket', 'Bring a Friend'], ['year.php', 'star', 'The Year'], ['blackout.php', 'moon', 'The Big Blackout'],
+        'You' => [['index.php', 'home', 'Home'], ['story.php', 'book', 'Story'], ['nature.php', 'user', 'Your Nature'], ['skills.php', 'tree', 'Skills'], ['edge.php', 'chart', 'Your Edge'], ['bodyguards.php', 'shield', 'Your Bodyguards'], ['breakin.php', 'moon', 'After Dark'], ['insider.php', 'eye', 'The Insider'], ['criminal.php?see=name', 'mask', 'The Old Hands'], ['breakout.php', 'key', 'Over the Wall'], ['job.php?see=record', 'briefcase', 'Your Working Life'], ['estate.php', 'home', 'Estate Agent'], ['inventory.php', 'bag', 'Inventory'], ['events.php', 'bell', 'Events'], ['mailbox.php', 'mail', 'Mailbox'], ['phone.php', 'phone', 'Phone'], ['heat.php', 'eye', 'Heat'], ['dossier.php', 'eye', 'The Dossier'], ['firms.php', 'briefcase', 'Companies'], ['ladders.php', 'trophy', 'Ladders'], ['invite.php', 'ticket', 'Bring a Friend'], ['year.php', 'star', 'The Year'], ['blackout.php', 'moon', 'The Big Blackout'],
             (int)$ir['gang'] > 0 ? ['yourgang.php', 'users', 'Your Gang'] : null, (int)$ir['gang'] > 0 ? ['yourgang.php?action=table', 'key', 'Your Gang\'s House'] : null, ["viewuser.php?u={$id}", 'user', 'My Profile'], ['ledger.php', 'list', 'Statement'], ['books.php', 'chart', 'The Books'], ['secrets.php', 'book', 'Your Notebook'], (int)$ir['location'] === 5 ? ['crypto.php', 'chart', 'Crypto Exchange'] : null],
+        'Power and machines' => array_map(fn (string $href, array $p): array => [$href, ...$p], array_keys(MCC_POWER_PLACES), MCC_POWER_PLACES),
         'Rewards' => [['mastery.php', 'medal', 'The Masters'], ['missions.php', 'target', 'Missions'], ['season.php', 'star', 'Season Pass'], ['contests.php', 'trophy', 'Contests'], ['achievements.php', 'medal', 'Achievements'], ['plates.php', 'user', 'Nameplates'], ['merits.php', 'star', 'Merits'], ['fame.php', 'trophy', 'Fame'], ['store.php', 'cart', 'Back the game']],
         'At the casino' => [['slotsmachine.php', 'dice', 'Slots'], ['roulette.php', 'dice', 'Roulette'], ['lucky.php', 'gift', 'Lucky Boxes']],
         'People and records' => [['userlist.php', 'list', 'User List'], ['usersonline.php', 'users', 'Users Online'], ['search.php', 'search', 'Search'], ['targets.php', 'crosshair', 'Targets'], ['gangwars.php', 'swords', 'Gang Wars'], ['fedjail.php', 'bars', 'Federal Jail'], ['notebook.php', 'book', 'Little Black Book'], ['films.php', 'eye', 'Projection Room'], ['record.php', 'trophy', 'Leaderboards'], ['halloffame.php', 'trophy', 'Hall of Fame'], ['history.php', 'book', "The City's Book"], ['founders.php', 'star', "The Founders' Wall"],
             ['stafflist.php', 'shield', ($set['game_name'] ?? 'Game') . ' Staff'], ['stats.php', 'poll', 'Game Stats']],
-        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['newspaper.php?see=ads', 'news', 'Small Ads'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
+        'Talk' => [['chat.php', 'chat', 'Chat'], ['wire.php', 'news', 'The Wire'], ['feed.php', 'phone', 'Earwig'], ['forums.php', 'chat', 'Forums'], ['announcements.php', 'megaphone', 'Announcements'], ['newspaper.php', 'news', 'Newspaper'], ['newspaper.php?see=ads', 'news', 'Small Ads'], ['press.php', 'book', 'The City Writes'], ['welcome.php', 'users', 'Newcomers and mentors'], ['polling.php', 'poll', 'Polling Booth'],
             ['friendslist.php', 'heart', 'Friends'], ['blacklist.php', 'ban', 'Black List']],
         'Account and help' => [['preferences.php', 'gear', 'Preferences'], ['apidocs.php', 'key', 'Build something'], ['tickets.php', 'help', 'Support'], ['preport.php', 'alert', 'Player Report'], ['helptutorial.php', 'help', 'Help Tutorial'], ['gamerules.php', 'book', 'Game Rules'], ['apply.php', 'shield', 'Join the staff'], ['decisions.php', 'list', 'Decisions about you'],
             once('is_staff', fn () => is_staff()) ? ['staff.php', 'shield', 'Staff Panel'] : null],
     ];
-    return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]))), $groups);
+    return array_map(fn ($links) => array_values(array_filter($links, fn ($l) => $l !== null && city_page_exists($l[0]) && city_shut_page(strtok($l[0], '?')) === '')), $groups);
 }
 
 function city_page_exists(string $href): bool

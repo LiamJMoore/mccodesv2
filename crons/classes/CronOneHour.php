@@ -46,6 +46,7 @@ final class CronOneHour extends CronHandler
         ledger_as('deeds.php', deeds_tick(...));
         ledger_as('deeds.php', lodgers_tick(...));
         ledger_as('deeds.php', mortgages_tick(...));
+        ledger_as('showroom.php', showroom_hour(...));
     }
 
     /**

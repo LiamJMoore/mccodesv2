@@ -50,7 +50,7 @@ $bench = function (array $r) use ($have, $sold, $token, $cash): string {
         $parts .= '<li' . ($ok ? '' : " class='gone'") . "><a href='iteminfo.php?ID={$p['item']}'>" . item_art($p, 64) . '<span>' . e((string)$p['itmname']) . '</span></a><b>' . ($ok ? "{$p['qty']} of {$p['qty']}" : "{$held} of {$p['qty']}") . '<small>' . ($ok ? ($held > (int)$p['qty'] ? 'you have ' . number_format($held) : 'ready') : 'missing') . '</small></b></li>';
         if (!$ok) {
             $at = $sold[(int)$p['item']] ?? null;
-            $where[] = '<b>' . number_format($st['short'][(int)$p['item']]) . ' &times; ' . e((string)$p['itmname']) . '</b>, ' . ($at === null ? 'not sold in any shop' : ($at['here'] ? "sold here at <a href='shops.php?shop={$at['shop']}'>" . e($at['name']) . '</a>' : 'sold at ' . e($at['name']) . " in <a href='monorail.php'>" . e($at['city']) . '</a>'));
+            $where[] = '<b>' . number_format($st['short'][(int)$p['item']]) . ' &times; ' . e((string)$p['itmname']) . '</b>, ' . ($at === null ? (($heap = tip_heap_of((string)$p['itmname'])) === null ? 'not sold in any shop' : "dug out of <a href='tip.php'>the Tip</a> (" . MCC_TIP_HEAPS[$heap][0] . ')') : ($at['here'] ? "sold here at <a href='shops.php?shop={$at['shop']}'>" . e($at['name']) . '</a>' : 'sold at ' . e($at['name']) . " in <a href='monorail.php'>" . e($at['city']) . '</a>'));
         }
     }
     if ($st['fee'] > 0) {

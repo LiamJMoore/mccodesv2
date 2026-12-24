@@ -79,7 +79,9 @@ foreach (city_places($ir) as $mcc_d) {
     }
     echo ui_fold($mcc_d['name'], $mcc_links, in_array($here, $mcc_open, true) && !in_array($here, $shown, true));
 }
+echo ui_fold('Power and Machines', array_map(fn (string $p, array $l): string => ui_if($p, fn (): string => ui_link($p, $l[0], $l[1])), array_keys(MCC_POWER_PLACES), MCC_POWER_PLACES), isset(MCC_POWER_PLACES[$here]));
 echo ui_fold('Standing', [
+    ui_if('nature.php', fn () => ui_link('nature.php', 'user', 'Your Nature')),
     ui_link('edge.php', 'chart', 'Your Edge'),
     ui_link('achievements.php', 'medal', 'Achievements'),
     ui_link('plates.php', 'user', 'Nameplates'),
@@ -89,7 +91,7 @@ echo ui_fold('Standing', [
     ui_link('record.php', 'trophy', 'Record &amp; Leaderboards'),
     ui_link('dossier.php', 'eye', 'The Dossier'),
     ui_link('year.php', 'star', 'The Year'),
-], in_array($here, ['edge.php', 'achievements.php', 'plates.php', 'merits.php', 'fame.php', 'ladders.php', 'record.php', 'dossier.php', 'year.php'], true));
+], in_array($here, ['nature.php', 'edge.php', 'achievements.php', 'plates.php', 'merits.php', 'fame.php', 'ladders.php', 'record.php', 'dossier.php', 'year.php'], true));
 echo ui_group('Community', [
     ui_if('chat.php', fn () => ui_link('chat.php', 'chat', 'Chat')),
     ui_link('forums.php', 'chat', 'Forums'),
@@ -98,6 +100,7 @@ echo ui_group('Community', [
     ui_link('store.php', 'cart', 'Store'),
 ]);
 echo ui_fold('News and people', [
+    ui_if('feed.php', fn () => ui_link('feed.php', 'phone', 'Earwig')),
     ui_if('wire.php', fn () => ui_link('wire.php', 'news', 'The Wire')),
     ui_link('newspaper.php', 'news', 'Newspaper'),
     ui_link('press.php', 'book', 'The City Writes'),
@@ -106,7 +109,7 @@ echo ui_fold('News and people', [
     ui_link('targets.php', 'crosshair', 'Targets'),
     ui_link('notebook.php', 'book', 'Little Black Book'),
     ui_link('films.php', 'eye', 'Projection Room'),
-], in_array($here, ['wire.php', 'newspaper.php', 'press.php', 'welcome.php', 'search.php', 'targets.php', 'notebook.php', 'films.php'], true));
+], in_array($here, ['feed.php', 'wire.php', 'newspaper.php', 'press.php', 'welcome.php', 'search.php', 'targets.php', 'notebook.php', 'films.php'], true));
 if (once('is_staff', fn () => is_staff())) {
     echo "<div class='nav-group'><b>Staff</b>" . ui_link('staff.php', 'shield', 'Staff Panel') . "<div class='nav-online'>";
     foreach (get_online_staff() as $r) {

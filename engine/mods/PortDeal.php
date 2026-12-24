@@ -591,7 +591,7 @@ function port_send_lot(int $userid, int $call, string $what, int $loads): array|
 /** What a car would fetch where a ship is going. It has cold plates by the time it gets there. */
 function port_car_price(array $car, int $to): int
 {
-    $wanted = MCC_MOTORS_MODELS[$car['model']][2] === port_wants_car($to);
+    $wanted = in_array(MCC_MOTORS_MODELS[$car['model']][2], port_wants_cars($to), true);
     return intdiv(motors_price(['hot_until' => 0] + $car) * MCC_PORT_CAR_PAYS[$wanted ? 1 : 0], 100);
 }
 
@@ -608,11 +608,15 @@ function port_send_car(int $userid, int $call, int $id): array|string
         if (is_string($car)) {
             return $car;
         }
+        if (($why = showroom_ties($id)) !== null) {
+            return $why;
+        }
         if ($db->exec('UPDATE `v4_port_calls` SET `deck` = `deck` - 1 WHERE `id` = ? AND `deck` > 0', [$call]) !== 1) {
             return 'Her deck is full. Three cars, and somebody else has the third.';
         }
         $pays = port_car_price($car, (int)$c['next_city']);
         $db->exec('DELETE FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ?', [$id, $userid]);
+        showroom_gone($id);
         $db->insert('v4_port_sent', ['userid' => $userid, 'call_id' => $call, 'kind' => 'car', 'what' => $car['model'], 'qty' => 1, 'worth' => $pays, 'at' => time()]);
         return ['car' => $car, 'worth' => $pays, 'to' => (int)$c['next_city'], 'lands' => (int)$c['lands']];
     }));

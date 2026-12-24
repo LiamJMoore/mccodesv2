@@ -232,7 +232,7 @@ def two_players(s, s2, s3, twice):
     check(ins("smokes") == 5, "cards: nobody plays themselves")
     act(s2, "with", do="sit", n=99, table=t)
     p = s2.get(f"{IN}?t=with")[2]
-    p = re.sub(r"[0-9A-Za-z+/=_-]{16,}", "", p)                      # a form's code or a drawing may have any three digits in it
+    p = re.sub(r"[0-9A-Za-z+/=_-]{16,}|\d{4,}|\bd='[^']*'", "", p)      # a form's code, a time or a drawing may have any three digits in it
     check(ins("smokes", 3) == 5 and "897" not in p, "cards: the other sits down for the same stake, and is not shown", ins("smokes", 3))
     sql(f"UPDATE v4_yard_tables SET b = '11111' WHERE id = {t}")
     x = Session(s2.base)

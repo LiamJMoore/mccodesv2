@@ -71,6 +71,7 @@ function moment_page(): void
         return;
     }
     $me = (int)$ir['userid'];
+    nature_say();                                                       // a line that only somebody like them would get, if this was one of the results that has one
     $note = $_SESSION['moment'] ?? [];
     $events = (int)$ir['new_events'];
     $look = $events > (int)($_SESSION['moment_ev'] ?? 0);              // -1 when something was left for the next page
@@ -90,6 +91,9 @@ function moment_page(): void
         }
         foreach ($note['honour'] ?? [] as $stat => [$was, $now]) {
             $lines .= moment_honour_line($stat, $was, $now);
+        }
+        foreach (array_keys($note['nature'] ?? []) as $key) {
+            $lines .= nature_line_html($key);
         }
     }
     $card = '';

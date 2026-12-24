@@ -168,6 +168,8 @@ with Server(PORT) as srv:
     sql("DELETE FROM v3_perks WHERE perk = 'unnamed'")
     for who, text in ((2, BIG), (3, "led The Late Tram to war with The Quiet Men"), (res, "broke out of jail with 90 minutes still to serve"), (4, SMALL)):
         sql(f"INSERT INTO v4_wire (kind, userid, city, text, at) VALUES ('event', {who}, 1, '{text}', {noon})")
+    # and a fourth, so that the front has no place left for the small one on a day when the city itself did nothing
+    sql(f"INSERT INTO v4_wire (kind, userid, city, text, at) VALUES ('event', 0, 1, 'Owned by nobody you know, Slow Boat has won the Harbour Cup', {noon})")
     sql("DELETE FROM v4_courier_calls")
     sql(f"INSERT INTO v4_courier_calls (userid, day, kind, weight, text, at, said) VALUES (2, '{today}', 'heist', 70, '{BIG}', 1, 'sly'), (4, '{today}', 'level', 40, '{SMALL}', 1, 'none')")
     quote = php("return press_words($db->row('SELECT * FROM v4_courier_calls WHERE userid = 2'))['sly'];")

@@ -207,6 +207,16 @@ function kit_stage(int $userid, array $me, string $open, string $token): string
         . ($lent !== '' ? " <a href='yourgang.php?action=armoury'>Your gang</a> has lent you {$lent}, and in a fight that comes first." : '') . '</p></div></section>';
 }
 
+/** Outfits on their hangers (Looks.php), to change into from here: a button each. One query. */
+function kit_hangers(int $userid, string $token): string
+{
+    $o = '';
+    foreach (look_outfits($userid) as $n => $h) {
+        $o .= "<button class='ghost' name='hanger' value='{$n}'>" . text_show($h['name']) . '</button>';
+    }
+    return "<section class='hang'><h4>Clothes</h4>" . ($o !== '' ? play_form('inventory.php?do=hanger', 'bag', $o, [], '', $token) : '') . "<a href='looks.php?at=clothes'>" . ($o !== '' ? 'The wardrobe' : 'Hang up an outfit in your wardrobe, and change into it from here') . '</a></section>';
+}
+
 /** What could go in a slot, best first, each with what it would change and one button. */
 function kit_choice(array $me, string $slot, array $stacks, bool $all, string $token): string
 {
@@ -368,6 +378,11 @@ function kit_act(int $userid, array $post, callable $token): string
     if (isset($post['piece'])) {
         $why = arms_wear_it($userid, in_int('piece', 0, $post), in_choice('slot', array_keys(MCC_SLOTS), '', $post));
         return $why === null ? play_outcome('win', 'It is on you', 'What you had there is back in your bag.') : play_outcome('info', 'It stays where it is', e($why));
+    }
+    if (isset($post['hanger'])) {
+        $o = look_outfits($userid)[in_int('hanger', 0, $post)] ?? null;
+        $r = $o === null ? ['why' => 'That hanger is empty.'] : look_dress($userid, $o['wear'], '', '');
+        return $r['why'] !== '' ? play_outcome('info', 'Nothing done', e($r['why'])) : play_outcome('win', $r['slipped'] ? 'A different coat, a different hat' : 'Dressed', $r['slipped'] ? 'They are looking for the other one. Your heat drops by ' . MCC_LOOK_SLIP[0] . '.' : ($r['air'] === '' ? 'Nobody will make anything of it.' : MCC_LOOK_AIRS[$r['air']][0] . '. ' . MCC_LOOK_AIRS[$r['air']][1]));
     }
     if (isset($post['star'])) {
         $on = in_int('star', 0, $post) === 1;

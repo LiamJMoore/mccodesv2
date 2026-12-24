@@ -213,8 +213,12 @@ def happenings(s):
     check("Coming up" not in s.get("/wire.php")[2] and "class='hap" not in s.get("/wire.php")[2], "staff can switch happenings off")
     setting("engine_happening", "CONCAT('badblood:', UNIX_TIMESTAMP() + 3600)")
     setting("engine_city_due", 0)
+    # the skyline has one line, and the grid's trouble or one of the city's secrets may have it for a few minutes: neither today
+    setting("engine_grid_note", "''")
+    setting("engine_grid_due", "UNIX_TIMESTAMP() + 86400")
+    setting("engine_secrets_key", "''")
     page = s.get("/wire.php")[2]
-    check("scene-where'>" in page and "Bad blood</a>" in page and re.search(r"hap-now.*?data-left='3[56]\d\d'", page, re.S) is not None, "one that is on shows on the skyline and on the Wire, with its clock")
+    check("scene-where'>" in page and "Bad blood</a>" in page and re.search(r"hap-now.*?data-left='3[56]\d\d'", page, re.S) is not None, "one that is on shows on the skyline and on the Wire, with its clock", re.findall(r"scene-where'>.{0,300}", page))
     setting("engine_city_due", 0)
     s.get("/index.php")
     check(num("SELECT COUNT(*) FROM v4_wire WHERE kind = 'event'") == 1, "and is announced once")

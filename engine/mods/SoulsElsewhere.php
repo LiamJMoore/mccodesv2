@@ -10,10 +10,11 @@ function souls_lines_on(int $userid, array $but): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `who` FROM `v4_phone_msgs` WHERE `userid` = ? AND `at` <= ? GROUP BY `who` ORDER BY MAX(`at`) DESC', [$userid, time()]) as $r) {
-        $p = in_array($r['who'], $but, true) ? null : (souls_people()[$r['who']] ?? elder_line_on($r['who']));      // or one of the old hands of the trades: Elders.php
+    $rang = $GLOBALS['mcc_phone_rang'][$userid] ?? array_column($db->all('SELECT `who` FROM `v4_phone_msgs` WHERE `userid` = ? AND `at` <= ? GROUP BY `who` ORDER BY MAX(`at`) DESC', [$userid, time()]), 'who');
+    foreach ($rang as $who) {
+        $p = in_array($who, $but, true) ? null : (souls_people()[$who] ?? elder_line_on((string)$who));      // or one of the old hands of the trades: Elders.php
         if ($p !== null) {
-            $out[$r['who']] = $p;
+            $out[$who] = $p;
         }
     }
     return $out;

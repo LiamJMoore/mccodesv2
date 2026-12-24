@@ -14,7 +14,7 @@ declare(strict_types=1);
 const MCC_PROOF_DAYS = 365;
 const MCC_PROOF_AROUND = [6, 3];           // lines of the same room kept with a reported one: before it, and after it
 /** Things reported that many people could read, so showing the words to whoever wrote them names nobody: kind => what it was. */
-const MCC_PROOF_OPEN = ['chat' => 'in the chat', 'ad' => 'in a small ad', 'paper' => 'in the paper', 'gangcard' => 'on your gang\'s card', 'gangmotto' => 'as your gang\'s motto', 'draft' => 'in the Drafting Room', 'film' => 'on a film'];
+const MCC_PROOF_OPEN = ['chat' => 'in the chat', 'ad' => 'in a small ad', 'paper' => 'in the paper', 'gangcard' => 'on your gang\'s card', 'gangmotto' => 'as your gang\'s motto', 'draft' => 'in the Drafting Room', 'film' => 'on a film', 'nature' => 'as something you say', 'feed' => 'on Earwig'];
 
 /** The lines around a line of chat, as they are kept: only from its own room, and only what stood there when it was reported. */
 function proof_around(int $line, string $room): string

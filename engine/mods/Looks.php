@@ -41,6 +41,7 @@ const MCC_LOOK_AIRS = [
 ];
 const MCC_LOOK_SLIP = [6, 12];                       // heat lost by walking out in a different coat and hat, and the hours before it works again
 const MCC_LOOK_WINDOW = 8;                           // pieces in a tailor's window each day, besides the city's own
+const MCC_LOOK_RAIL = 6;                             // and on the rail by the door: what people wear on the High Street
 const MCC_LOOK_SALE = 30;                            // percent off the first of them
 const MCC_LOOK_FIND = ['heist' => 15, 'found' => 4]; // chance in a hundred of a piece after a heist, and after an encounter on the streets
 const MCC_LOOK_OUTFITS = 6;                          // outfits kept
@@ -327,6 +328,9 @@ function look_keep(int $userid, int $n, string $name): ?string
     if (text_length($name) > 24) {
         return 'A name of 24 letters at most. It is only a hanger.';
     }
+    if (strlen($name) > 160) {                    // what the column holds: an emoji takes nine of it
+        return 'That many emoji and accents will not fit on a hanger. Use fewer.';
+    }
     if (!look_made($userid)) {
         return 'Make a face first.';
     }
@@ -369,6 +373,20 @@ function look_window(int $city, ?string $day = null): array
         if ($c[6] === "city:{$city}") {
             $out[$piece] = $c[7];
         }
+    }
+    return $out + look_rail($city, $day);
+}
+
+/** On the rail by the door: modern clothes, others each day and in each city. [piece => price] */
+function look_rail(int $city, ?string $day = null): array
+{
+    $all = array_keys(array_filter(MCC_CLOTHES, fn (array $c): bool => $c[6] === 'street'));
+    $r = art_random(crc32('rail:' . ($day ?? date('Y-m-d')) . ":{$city}") & 0x7fffffff);
+    $r(0, 9);
+    $out = [];
+    for ($i = 0; $i < MCC_LOOK_RAIL && $all; $i++) {
+        [$piece] = array_splice($all, $r(0, count($all) - 1), 1);
+        $out[$piece] = MCC_CLOTHES[$piece][7];
     }
     return $out;
 }
@@ -435,6 +453,7 @@ function look_how(string $piece): string
     [$kind, $a, $b] = array_pad(explode(':', MCC_CLOTHES[$piece][6]), 3, '');
     return match ($kind) {
         'shop' => 'In a tailor\'s window, some days',
+        'street' => 'On the rail by a tailor\'s door, some days',
         'city' => 'Only from the tailor in ' . city_name((int)$a),
         'count' => (MCC_PROGRESS[$a] ?? $a) . ': ' . number_format((int)$b),
         'season' => "Reach rung {$a} of a season",

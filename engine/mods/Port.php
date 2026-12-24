@@ -232,8 +232,13 @@ function port_wants(int $city, ?string $day = null): string
 /** The kind of car people are asking for in a harbour this week. */
 function port_wants_car(int $city, ?string $week = null): string
 {
-    $bodies = array_keys(MCC_MOTORS_BODIES);
-    return $bodies[port_random('car|' . $city . '|' . ($week ?? turf_week()))(0, count($bodies) - 1)];
+    return port_wants_cars($city, $week)[0];
+}
+
+/** Both kinds of car: one of the eight there have always been, and one of the eight that came with the modern cars. */
+function port_wants_cars(int $city, ?string $week = null): array
+{
+    return array_map(fn (array $bodies, string $new): string => $bodies[port_random('car|' . $city . '|' . ($week ?? turf_week()) . $new)(0, 7)], array_chunk(array_keys(MCC_MOTORS_BODIES), 8), ['', '|new']);
 }
 
 /** [name, percent a load is worth, the line when it is opened, kind] of anything a container can hold. */

@@ -56,15 +56,15 @@ const MCC_ARMS_GONE = 14 * 86400;          // a holder who stays away this long 
 
 /** The kinds of thing there are: [name, for a weapon or armour, traits, the shapes in engine/ItemArt.php that are one]. The first of each side is what anything unknown is. */
 const MCC_ARMS_CLASSES = [
-    'club' => ['club', 'weapon', ['stop' => 1, 'trust' => 2, 'reach' => -1, 'weight' => 1], 'bat nailbat club cosh crowbar spanner sledge hammer pick boathook cranehook grapnel chain knuckles glove gloves belt'],
+    'club' => ['club', 'weapon', ['stop' => 1, 'trust' => 2, 'reach' => -1, 'weight' => 1], 'bat nailbat club cosh crowbar spanner sledge hammer pick boathook cranehook grapnel chain knuckles glove gloves belt lambleg selfiestick breakerbar pan putter boulder foamsword'],
     'blade' => ['short blade', 'weapon', ['quiet' => 3, 'weight' => -2, 'reach' => -2, 'trust' => 1], 'knife flick razor scalpel swordcane brokenbottle'],
-    'long' => ['long blade', 'weapon', ['reach' => 2, 'quiet' => 1, 'weight' => 1], 'machete cleaver sword sabre sabres rapier axe halberd billhook harpoon'],
-    'hand' => ['handgun', 'weapon', ['reach' => 1, 'quiet' => -1, 'weight' => -1], 'revolver silenced pistol derringer zipgun flare machinepistol'],
+    'long' => ['long blade', 'weapon', ['reach' => 2, 'quiet' => 1, 'weight' => 1], 'machete cleaver sword sabre sabres rapier axe halberd billhook harpoon chainsaw trimmer'],
+    'hand' => ['handgun', 'weapon', ['reach' => 1, 'quiet' => -1, 'weight' => -1], 'revolver silenced pistol derringer zipgun flare machinepistol nailgun'],
     'rifle' => ['long gun', 'weapon', ['reach' => 3, 'stop' => 1, 'quiet' => -2, 'weight' => 1], 'sawnoff shotgun riotgun rifle scoped doublerifle carbine blunderbuss harpoongun canegun bow'],
     'heavy' => ['heavy gun', 'weapon', ['stop' => 3, 'quiet' => -4, 'weight' => 3, 'reach' => 1], 'tommygun machinegun watergun puntgun cannon pompom antitank'],
-    'coat' => ['coat', 'armour', ['quiet' => 1, 'weight' => -1], 'jacket leather donkey overcoat raincoat furcoat waistcoat padded jersey lifejacket apron corset fencing dinnerjacket suit boots shoes hat cap balaclava scarf'],
-    'vest' => ['vest', 'armour', ['stop' => 1, 'trust' => 1, 'weight' => 1], 'vest flak ballistic boilervest mailapron platecoat'],
-    'plate' => ['plate', 'armour', ['stop' => 3, 'weight' => 3, 'quiet' => -2, 'reach' => 1], 'breastplate platesuit turret bombsuit rescuesuit diving shield roundshield manhole helmet'],
+    'coat' => ['coat', 'armour', ['quiet' => 1, 'weight' => -1], 'jacket leather donkey overcoat raincoat furcoat waistcoat padded jersey lifejacket apron corset fencing dinnerjacket suit boots shoes hat cap balaclava scarf puffer trenchcoat leathers knitmask bikehelmet ankleguards'],
+    'vest' => ['vest', 'armour', ['stop' => 1, 'trust' => 1, 'weight' => 1], 'vest flak ballistic boilervest mailapron platecoat stabvest undervest softvest platecarrier'],
+    'plate' => ['plate', 'armour', ['stop' => 3, 'weight' => 3, 'quiet' => -2, 'reach' => 1], 'breastplate platesuit turret bombsuit rescuesuit diving shield roundshield manhole helmet visorhelmet ceramicplates fullkit'],
 ];
 const MCC_ARMS_GUNS = ['hand', 'rifle', 'heavy'];
 /** Shapes that rain has never bothered. */
@@ -366,27 +366,38 @@ function arms_where(array $rows): array
 /** SQL: a piece and its item. */
 const MCC_ARMS_COLS = '`a`.*, `i`.`itmid`, `i`.`itmname`, `i`.`itmtype`, `i`.`weapon`, `i`.`armor`, `i`.`itmbuyprice`, `i`.`itmsellprice`';
 
-/** Every piece a player has, what is worn first: [id => piece]. */
-function arms_list(int $userid): array
+/** SQL for a piece that goes to $place: the days it was carried are counted up, and a new count starts if it is carried there too (engine/mods/Gear.php). */
+function arms_age_sql(string $place): string
+{
+    $now = time();
+    return "`carried` = `carried` + IF(`since` > 0, GREATEST(0, {$now} - `since`), 0), `since` = " . (in_array($place, [...MCC_ARMS_SLOTS, 'pocket'], true) ? $now : 0);
+}
+
+/** Every piece a player has, what is worn first: [id => piece]. $any: also what is neither a weapon nor armour (Gear.php). */
+function arms_list(int $userid, bool $any = false): array
 {
     global $db;
     $out = [];
     foreach ($db->all('SELECT ' . MCC_ARMS_COLS . " FROM `v4_arms` AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` WHERE `a`.`owner` = ? AND `a`.`place` <> 'gone' ORDER BY FIELD(`a`.`place`, 'equip_primary', 'equip_secondary', 'equip_armor', 'bag', 'wall'), `a`.`spot`, `a`.`id`", [$userid]) as $r) {
-        $out[(int)$r['id']] = arms_piece($r);
+        $p = arms_piece($r);
+        if ($any || $p['side'] !== '') {
+            $out[$p['id']] = $p;
+        }
     }
     return $out;
 }
 
-/** One of a player's pieces, or null. */
-function arms_get(int $userid, int $id, bool $lock = false): ?array
+/** One of a player's pieces, or null. A keepsake (Gear.php) is null too, unless $any. */
+function arms_get(int $userid, int $id, bool $lock = false, bool $any = false): ?array
 {
     global $db;
     $r = $db->row('SELECT ' . MCC_ARMS_COLS . " FROM `v4_arms` AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` WHERE `a`.`id` = ? AND `a`.`owner` = ? AND `a`.`place` <> 'gone'" . ($lock ? ' FOR UPDATE' : ''), [$id, $userid]);
-    return $r === null ? null : arms_piece($r);
+    $p = $r === null ? null : arms_piece($r);
+    return $p === null || ($p['side'] === '' && !$any) ? null : $p;
 }
 
-/** What these players have on: [userid => [slot => piece, 'wish' => key]]. One query. */
-function arms_on(array $ids): array
+/** What these players have on: [userid => [slot => piece, 'wish' => key]], with what is in their 'pocket' (Gear.php) if asked. One query. */
+function arms_on(array $ids, bool $pocket = false): array
 {
     global $db;
     $out = [];
@@ -395,7 +406,7 @@ function arms_on(array $ids): array
         return $out;
     }
     foreach ($db->all('SELECT ' . MCC_ARMS_COLS . ", COALESCE(`s`.`wish`, '') AS `wish` FROM `v4_arms` AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` LEFT JOIN `v4_arms_smith` AS `s` ON `s`.`userid` = `a`.`owner`
-                       WHERE `a`.`owner` IN (" . implode(',', array_fill(0, count($ids), '?')) . ") AND `a`.`place` IN ('equip_primary', 'equip_secondary', 'equip_armor')", $ids) as $r) {
+                       WHERE `a`.`owner` IN (" . implode(',', array_fill(0, count($ids), '?')) . ") AND `a`.`place` IN ('equip_primary', 'equip_secondary', 'equip_armor'" . ($pocket ? ", 'pocket'" : '') . ')', $ids) as $r) {
         $out[(int)$r['owner']]['wish'] = $r['wish'];
         $out[(int)$r['owner']][$r['place']] = arms_piece($r);
     }
@@ -504,7 +515,19 @@ function arms_story_line(array $l): string
     return match ($l['what']) {
         'papers' => 'Grist wrote the papers for ' . $name('who') . '.',
         'beat' => $name('who') . ' beat ' . $name('whom') . ' with it' . ($l['text'] !== '' ? ', and ' . e($l['text']) : '') . '.',
-        'given' => $name('who') . ' gave it to ' . $name('whom') . '.',
+        'given' => $name('who') . match (true) {
+            (int)$l['text'] > 0 => ' sold it to ' . $name('whom') . ' for ' . money_formatter((int)$l['text']) . '.',
+            $l['text'] !== '' => ' let ' . $name('whom') . ' have it, as part of a deal.',
+            default => ' gave it to ' . $name('whom') . '.',
+        },
+        'along' => 'It was in ' . $name('who') . '&rsquo;s pocket when they beat ' . $name('whom') . '.',
+        'cut' => $name('who') . ' had something cut into it.',
+        'filed' => $name('who') . ' had the old words filed off.',
+        'kept' => $name('who') . ' decided to keep this one.',
+        'bought' => $name('who') . ' bought it' . ((int)$l['whom'] > 0 ? ' from ' . $name('whom') : ' in a shop') . '. There was a receipt.',
+        'gift' => $name('whom') . ' had it before, and let ' . $name('who') . ' have it.',
+        'crime' => 'Nobody can show a receipt. It is the kind of thing that comes out of &ldquo;' . e($l['text']) . '&rdquo;.',
+        'nobody' => 'How ' . $name('who') . ' came by it was not asked.',
         'named' => $name('who') . ' named it.',
         'claimed' => $name('who') . ' found it.',
         'took' => $name('who') . ' won it from ' . $name('whom') . '.',
@@ -580,13 +603,17 @@ function arms_plain_list(int $userid, array $pieces): array
 }
 
 /** Have papers written for one plain thing, from the bag or off the hook it is worn on. $got is set to the new piece's number. */
-function arms_paper(int $userid, int $item, string $from, ?int &$got = null): ?string
+function arms_paper(int $userid, int $item, string $from, ?int &$got = null, bool $keep = false): ?string
 {
-    return arms_do($userid, function () use ($userid, $item, $from, &$got): ?string {
+    $came = gear_origin($userid, $item);
+    return arms_do($userid, function () use ($userid, $item, $from, $keep, $came, &$got): ?string {
         global $db;
         $i = $db->row('SELECT `i`.* FROM `items` AS `i` WHERE `i`.`itmid` = ?', [$item]);
-        if ($i === null || arms_side($i) === '') {
+        if ($i === null || (arms_side($i) === '' && !$keep)) {
             return 'Grist does weapons and armour. That is neither.';
+        }
+        if (arms_side($i) === '' && item_effects($i)) {
+            return 'That is made to be used up. Nobody keeps the bottle.';
         }
         if ((int)$db->value("SELECT COUNT(*) FROM `v4_arms` WHERE `owner` = ? AND `place` <> 'gone'", [$userid]) >= MCC_ARMS_MOST) {
             return 'She will not write for more than ' . MCC_ARMS_MOST . ' things at a time. Put something back on the pile first.';
@@ -605,11 +632,14 @@ function arms_paper(int $userid, int $item, string $from, ?int &$got = null): ?s
         }
         $n = random_int(1, 100);
         $maker = $n <= 3 ? 'grist' : array_keys(MCC_ARMS_MAKERS)[random_int(0, count(MCC_ARMS_MAKERS) - 2)];
-        $tales = MCC_ARMS_PAST[arms_side($i)];
+        $side = arms_side($i);
+        $tales = $side === '' ? MCC_GEAR_PAST : MCC_ARMS_PAST[$side];
         $cities = array_column($db->all('SELECT `cityname` FROM `cities` ORDER BY `cityid` LIMIT 40'), 'cityname') ?: ['another city'];
-        $got = $db->insert('v4_arms', ['item' => $item, 'owner' => $userid, 'place' => $from, 'quality' => random_int(0, 50) + random_int(0, 50), 'maker' => $maker, 'cond' => 100,
-            'past' => substr(str_replace('{city}', (string)$cities[random_int(0, count($cities) - 1)], $tales[random_int(0, count($tales) - 1)]), 0, 255), 'born' => time()]);
-        arms_past($got, 'papers', $userid);
+        $got = $db->insert('v4_arms', ['item' => $item, 'owner' => $userid, 'place' => $from, 'quality' => $side === '' ? 50 : random_int(0, 50) + random_int(0, 50), 'maker' => $side === '' ? 'none' : $maker, 'cond' => 100,
+            'past' => substr(str_replace('{city}', (string)$cities[random_int(0, count($cities) - 1)], $tales[random_int(0, count($tales) - 1)]), 0, 255), 'born' => time(),
+            'since' => $from === 'bag' ? 0 : time(), 'cities' => (string)(int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$userid], 0)]);
+        arms_past($got, $came[0], $userid, $came[1], $came[2]);
+        arms_past($got, $side === '' ? 'kept' : 'papers', $userid);
         return null;
     });
 }
@@ -619,7 +649,7 @@ function arms_unpaper(int $userid, int $id, int &$paid = 0): ?string
 {
     return arms_do($userid, function () use ($userid, $id, &$paid): ?string {
         global $db;
-        $p = arms_get($userid, $id, true);
+        $p = arms_get($userid, $id, true, true);
         if ($p === null || $p['place'] !== 'bag') {
             return 'It has to be in your bag.';
         }
@@ -650,7 +680,7 @@ function arms_clear_slot(int $userid, string $slot): bool
     if ($id === null) {
         return false;
     }
-    $db->exec("UPDATE `v4_arms` SET `place` = 'bag' WHERE `id` = ?", [(int)$id['id']]);
+    $db->exec("UPDATE `v4_arms` SET `place` = 'bag', " . arms_age_sql('bag') . ' WHERE `id` = ?', [(int)$id['id']]);
     return (int)$id['item'] === $item;
 }
 
@@ -672,14 +702,14 @@ function arms_wear_it(int $userid, int $id, string $slot): ?string
         if (($big = family_too_big($userid, $p)) !== null) {
             return $big;
         }
-        if ($p['place'] !== 'bag') {                       // from the other hand
+        if (in_array($p['place'], MCC_ARMS_SLOTS, true)) {                       // from the other hand
             $db->exec("UPDATE `users` SET `{$p['place']}` = 0 WHERE `userid` = ?", [$userid]);
         }
         $old = (int)$db->value("SELECT `{$slot}` FROM `users` WHERE `userid` = ?", [$userid]);
         if (!arms_clear_slot($userid, $slot) && $old > 0) {
             item_add($userid, $old, 1);
         }
-        $db->exec('UPDATE `v4_arms` SET `place` = ?, `spot` = 0 WHERE `id` = ?', [$slot, $id]);
+        $db->exec('UPDATE `v4_arms` SET `place` = ?, `spot` = 0, ' . arms_age_sql($slot) . ' WHERE `id` = ?', [$slot, $id]);
         $db->exec("UPDATE `users` SET `{$slot}` = ? WHERE `userid` = ?", [$p['item'], $userid]);
         return null;
     });
@@ -818,9 +848,12 @@ function arms_name(int $userid, int $id, string $name): ?string
     if (text_length($name) > MCC_ARMS_NAME) {
         return 'A name is up to ' . MCC_ARMS_NAME . ' characters. It has to fit on the brass.';
     }
+    if (strlen($name) > 160) {                    // what the column holds: an emoji takes nine of it
+        return 'That many emoji and accents will not fit on the brass. Use fewer.';
+    }
     return arms_do($userid, function () use ($userid, $id, $name): ?string {
         global $db;
-        $p = arms_get($userid, $id, true);
+        $p = arms_get($userid, $id, true, true);
         if ($p === null || $p['legend'] !== null) {
             return $p === null ? 'It is not there.' : 'It has a name. It had one before you were born.';
         }
@@ -846,7 +879,7 @@ function arms_give(int $userid, int $id, string $who): ?string
     }
     $to_id = (int)$to['userid'];
     return arms_do($userid, function () use ($db, $ir, $userid, $id, $to, $to_id): ?string {
-        $p = arms_get($userid, $id, true);
+        $p = arms_get($userid, $id, true, true);
         if ($p === null || $p['place'] !== 'bag') {
             return 'It has to be in your bag.';
         }
@@ -859,10 +892,10 @@ function arms_give(int $userid, int $id, string $who): ?string
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `owner` = ?', [$to_id]) >= MCC_ARMS_MOST) {
             return 'They have papers for as many things as Grist will write for.';
         }
-        $db->exec('UPDATE `v4_arms` SET `owner` = ? WHERE `id` = ?', [$to_id, $id]);
+        $db->exec('UPDATE `v4_arms` SET `owner` = ?, `owners` = `owners` + 1 WHERE `id` = ?', [$to_id, $id]);
         arms_past($id, 'given', $userid, $to_id);
         trade_log('itemxferlogs', [$userid, $to_id, $p['item'], 1, time(), $ir['lastip'], $to['lastip']]);
-        event_add($to_id, "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . "</a> gave you " . arms_title($p) . ", with its papers. <a href='arms.php?piece={$id}'>Look at it</a>");
+        event_add($to_id, "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . "</a> gave you " . arms_title($p) . ", with its papers. <a href='iteminfo.php?piece={$id}'>Look at it</a>");
         return null;
     }, $to_id);
 }
@@ -933,10 +966,10 @@ function arms_down(int $userid, int $id): ?string
         if ($p === null || $p['place'] === 'bag') {
             return $p === null ? 'It is not there.' : 'It is in your bag already.';
         }
-        if ($p['place'] !== 'wall') {
+        if (in_array($p['place'], MCC_ARMS_SLOTS, true)) {                      // not off the wall, nor out of the pocket: staff can make a weapon of a keepsake
             $db->exec("UPDATE `users` SET `{$p['place']}` = 0 WHERE `userid` = ?", [$userid]);
         }
-        $db->exec("UPDATE `v4_arms` SET `place` = 'bag', `spot` = 0 WHERE `id` = ?", [$id]);
+        $db->exec("UPDATE `v4_arms` SET `place` = 'bag', `spot` = 0, " . arms_age_sql('bag') . ' WHERE `id` = ?', [$id]);
         return null;
     });
 }

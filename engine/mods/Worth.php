@@ -28,7 +28,7 @@ const MCC_WORTH_MARKS = [100000, 500000, 1000000, 5000000, 10000000, 50000000, 1
 /** What it is made of: part => [name, page, shelf]. What is owed is the last three, and always below nought. */
 const MCC_WORTH_PARTS = [
     'cash' => ['On you', 'bank.php', 'cash'], 'bank' => ['City Bank', 'bank.php', 'banks'], 'cyber' => ['Cyber Bank', 'cyberbank.php', 'banks'], 'joint' => ['Your half of the joint account', 'marriage.php', 'banks'],
-    'invest' => ['Investment Bank', 'invest.php', 'work'], 'shares' => ['Shares, and dividends due', 'stocks.php', 'work'], 'coins' => ['Coins on the exchange', 'crypto.php', 'work'],
+    'invest' => ['Investment Bank', 'invest.php', 'work'], 'shares' => ['Shares, and dividends due', 'stocks.php', 'work'], 'coins' => ['Coins on the exchange', 'crypto.php', 'work'], 'grid' => ['Plant on the Grid, if sold', 'grid.php', 'work'], 'lab' => ['Machine hall: racks, if sold, and the till', 'lab.php', 'work'],
     'home' => ['Houses, at the agent\'s price', 'deeds.php', 'property'], 'safe' => ['Vault at home', 'house.php', 'property'], 'loft' => ['What the loft would fetch', 'loft.php', 'property'], 'rent' => ['Rent paid ahead', 'deeds.php', 'property'], 'isle' => ['Island vault', 'island.php', 'property'],
     'firms' => ['Companies, if closed today', 'business.php', 'firms'], 'offers' => ['Offers for a company', 'firms.php', 'firms'], 'stakes' => ['Put down on tenders', 'tenders.php', 'firms'], 'club' => ['The club\'s till', 'club.php', 'firms'],
     'cars' => ['Cars, at the fence\'s price', 'motors.php', 'cars'], 'ride' => ['What you travel in', 'vehicles.php', 'cars'],
@@ -44,6 +44,8 @@ const MCC_WORTH_PLACES = [
     'invest' => ['Investment Bank', ['invest.php'], ['invest']],
     'shares' => ['Shares', ['stocks.php'], ['shares']],
     'coins' => ['Coins', ['crypto.php'], ['coins']],
+    'grid' => ['The Grid', ['grid.php'], ['grid']],
+    'lab' => ['The machine halls', ['lab.php'], ['lab']],
     'property' => ['Property', ['estate.php', 'house.php', 'deeds.php', 'breakin.php', 'loft.php'], ['home', 'safe', 'loft', 'rent', 'mortgage']],
     'island' => ['Your island', ['island.php'], ['isle', 'store']],
     'trade' => ['The trading post', ['trade.php'], ['cargo']],
@@ -94,7 +96,7 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'rent', `held`, '' FROM `v4_deeds` WHERE `tenant` = ?
         UNION ALL SELECT 'mortgage', `owed`, CONCAT(`borrowed`, '|', `since`, '|', `due`) FROM `v4_mortgages` WHERE `userid` = ? AND `state` = 'on'
         UNION ALL SELECT 'loft', `paid`, `how` FROM `v4_loft_things` WHERE `userid` = ? AND `paid` > 0
-        UNION ALL SELECT 'cars', `cond`, CONCAT(`model`, '|', `hot_until`) FROM `v4_motor_cars` WHERE `userid` = ?
+        UNION ALL SELECT 'cars', `m`.`cond`, CONCAT(`m`.`model`, '|', `m`.`hot_until`, '|', `m`.`papers`, '|', COALESCE(`s`.`owed`, 0), '|', COALESCE(`s`.`source`, '')) FROM `v4_motor_cars` AS `m` LEFT JOIN `v4_showroom_cars` AS `s` ON `s`.`car` = `m`.`id` WHERE `m`.`userid` = ?
         UNION ALL SELECT 'ride', 0, `vehicle` FROM `v3_vehicles` WHERE `userid` = ?
         UNION ALL SELECT 'firms', CAST(`f`.`till` AS SIGNED) - (SELECT COALESCE(SUM(CAST(`amount` AS SIGNED)), 0) FROM `v4_firm_owed` WHERE `firm` = `f`.`id`), CONCAT(`f`.`kind`, '|', `f`.`size`, '|', `f`.`wa`, '|', `f`.`wb`, '|', `f`.`st`) FROM `v4_firms` AS `f` WHERE `f`.`owner` = ? AND `f`.`state` <> 'closed'
         UNION ALL SELECT 'offers', SUM(CAST(`amount` AS SIGNED)), '' FROM `v4_firm_offers` WHERE `buyer` = ? AND `state` = 'open'
@@ -104,8 +106,10 @@ function worth_of(array $u, ?int $now = null): array
         UNION ALL SELECT 'wants', SUM(`left_n` * `price`), '' FROM `v4_wants` WHERE `userid` = ? AND `state` = 'open'
         UNION ALL SELECT 'joint', `j`.`balance`, '' FROM `v3_spouses` AS `m` INNER JOIN `v3_joint` AS `j` ON `j`.`a` = LEAST(`m`.`userid`, `m`.`spouse`) AND `j`.`b` = GREATEST(`m`.`userid`, `m`.`spouse`) WHERE `m`.`userid` = ?
         UNION ALL SELECT 'loan', `principal`, CONCAT_WS('|', `repaid`, `taken`, `extra`, `off`, `stops`) FROM `v3_loans` WHERE `userid` = ?
-        UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'",
-        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 15, $id)]);
+        UNION ALL SELECT 'debt', CAST(`sum` + `fee` + `late` AS SIGNED) - CAST(`paid` AS SIGNED), '' FROM `v4_gang_debts` WHERE `userid` = ? AND `live` = 1 AND `state` = 'owed'
+        UNION ALL SELECT 'grid', SUM(FLOOR(`paid` * " . MCC_GRID_BACK . " / 100 * (100000 + `cond`) / 200000) + FLOOR(`due` / 100)), '' FROM `v4_grid_plants` WHERE `userid` = ?
+        UNION ALL SELECT 'lab', `till`, `racks` FROM `v4_labs` WHERE `userid` = ?",
+        [$now, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id, (int)$u['maxwill'], ...array_fill(0, 17, $id)]);
     foreach ($rows as $r) {
         $n = (int)$r['n'];
         $t = explode('|', (string)$r['t'], 5);
@@ -127,13 +131,17 @@ function worth_of(array $u, ?int $now = null): array
                     continue 2;
                 }
                 $names['cars'][] = MCC_MOTORS_MODELS[$t[0]][0];
-                $n = motors_price(['model' => $t[0], 'cond' => $n, 'hot_until' => (int)$t[1]], $now);
+                // what it takes to be done with the showroom comes off, and nobody buys one that Norris found
+                $n = $t[4] === 'order' ? 0 : max(0, motors_price(['model' => $t[0], 'cond' => $n, 'hot_until' => (int)$t[1], 'papers' => (int)$t[2]], $now) - showroom_off(['owed' => (int)$t[3]]));
                 break;
             case 'ride':
                 $n = isset(MCC_VEHICLES[$t[0]]) ? vehicle_resale($t[0]) : 0;
                 break;
             case 'firms':
                 $n += worth_firm($t);
+                break;
+            case 'lab':
+                $n += lab_racks_value((string)$r['t'], firm_today($now));
                 break;
             case 'mortgage':
                 $n = -mortgage_sums(['owed' => $n, 'borrowed' => (int)$t[0], 'since' => (int)$t[1], 'due' => (int)$t[2]], $now)['all'];

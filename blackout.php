@@ -178,7 +178,7 @@ if ($on) {
             <p>' . ($sum >= MCC_BO_FULL ? 'A whole share: ' . money_formatter($full['money']) . " and {$full['gold']} gold, paid when it is over." : 'So far ' . money_formatter($share['money']) . ' of ' . money_formatter($full['money']) . ", paid when it is over. A whole share is " . MCC_BO_FULL . ' turns.') . ' ' . ($me['turns'] >= MCC_BO_REAL ? 'You will have something to keep, too.' : MCC_BO_REAL . ' turns get you something to keep.') . '</p>'
             . ($me['crossed'] === 0 && $me['turns'] > 0 && $act < 3 ? play_form('blackout.php', 'blackout_cross', "<button name='cross' value='1' class='bo-quiet'>Go over to " . lcfirst($words['sides'][1 - $me['side']]['name']) . '</button> <small>Once a night, and it cannot be taken back.</small>', ['id' => $id]) : '') . '</section>';
     }
-    echo "<div class='bo-lower'>" . ($me === null ? $log : $mine) . "<div><section><h4>Out there</h4><p class='bo-note'>Turns taken by players in this bell: <b data-is='out'>" . $out . '</b>.</p>' . blackout_rules() . '</section></div></div></div>';
+    echo "<div class='bo-lower'>" . ($me === null ? $log : $mine) . "<div><section><h4>Out there</h4><p class='bo-note'>Turns taken by players in this bell: <b data-is='out'>" . $out . '</b>.</p>' . meter_windows($userid) . blackout_rules() . '</section></div></div></div>';
     $h->endpage();
     exit;
 }
@@ -219,11 +219,11 @@ if ($fresh && $next !== null && $_POST === [] && !isset($_GET['next'])) {
     echo "<div class='bo-ready'><section><h4>" . ($me === null ? 'Put your name down' : 'Your name is down') . '</h4><p>' . ($me === null ? 'Nobody has to: you can walk in on the night. But whoever has walked the ground knows where the ditches are.' : 'You are ' . $words['sides'][$me['side']]['who'] . ', and you will be in ' . MCC_BO_PLACES[max(0, $me['post'])][2] . '. You can still think again.') . ' Chances you take there on the night come off more often.</p>'
         . play_form('blackout.php', 'blackout_ready', blackout_choose('bo-post', 'Where you will be', $me['side'] ?? -1, $me['post'] ?? -1) . "<button name='ready' value='name'>" . ($me === null ? 'Walk the ground' : 'Walk it again') . "</button><small>{$energy} energy</small>", ['id' => $id], '', $token = request_csrf_code('blackout_ready')) . '</section><section><h4>Oil</h4>';
     if ($me === null) {
-        echo '<p>Everybody has one can in the house. Put your name down and somebody will sell you another.</p>';
+        echo meter_windows($userid) . '<p>Everybody has one can in the house. Put your name down and somebody will sell you another.</p>';
     } elseif (($me['ready'] & 1) === 1) {
         echo "<p>You have <b>{$me['oil']} cans</b> under the stairs. One more each is all there is to be had.</p>";
     } else {
-        echo '<p>You have one can. A turn with oil behind it is worth half as much again.</p>' . play_form('blackout.php', 'blackout_ready', "<button name='ready' value='oil'" . ((int)$ir['money'] < $price ? ' disabled' : '') . '>Buy a can</button><small>' . money_formatter($price) . '</small>', ['id' => $id], '', $token);
+        echo '<p>You have ' . ($me['oil'] === 1 ? 'one can' : "{$me['oil']} cans, one of them by courtesy of the battery in your garage") . '. A turn with oil behind it is worth half as much again.</p>' . play_form('blackout.php', 'blackout_ready', "<button name='ready' value='oil'" . ((int)$ir['money'] < $price ? ' disabled' : '') . '>Buy a can</button><small>' . money_formatter($price) . '</small>', ['id' => $id], '', $token);
     }
     echo '</section>';
     if ($gang > 0) {

@@ -9,7 +9,7 @@ declare(strict_types=1);
  *  - style and colours decide how it is drawn; to add a piece in a style that exists, add a line.
  *  - impression and points: how the city takes it ('smart', 'flash', 'rough', 'quiet'); see MCC_LOOK_AIRS in Looks.php.
  *  - where: 'free' (everybody has it), 'shop' (any tailor's window), 'city:3' (only that city's), or how it is earned:
- *    'count:fights_won:25' (a counter from engine/Progress.php), 'season:10' (a tier), 'heist', 'found', 'gang', 'inside', 'marriage', 'theme'.
+ *    'street' (the rail by the door: look_rail()), 'count:fights_won:25' (a counter from engine/Progress.php), 'season:10' (a tier), 'heist', 'found', 'gang', 'inside', 'marriage', 'theme'.
  *  New pieces go at the end: a piece's place in the list is its name in the mirror (person_encode()).
  */
 const MCC_CLOTHES_SLOTS = ['hat' => 'Head', 'coat' => 'Coat', 'shirt' => 'Shirt and tie', 'legs' => 'Below', 'shoes' => 'Feet', 'neck' => 'Neck', 'ears' => 'Ears', 'lapel' => 'Lapel', 'mouth' => 'Mouth', 'hand' => 'In the hand'];
@@ -181,6 +181,41 @@ const MCC_CLOTHES = [
     'bouquet' => ['hand', 'Bouquet', 'bouquet', ['#B3303C', '#E6DCC8'], 'flash', 1, 'marriage', null, 'Slightly thrown.'],
     'ledger' => ['hand', 'The black ledger', 'book', ['#1F1E25', '#A8323A'], 'smart', 3, 'count:cases:5', null, 'Everybody in it knows that they are in it.'],
     'gloves_red' => ['hand', 'Boxing gloves', 'gloves', ['#A3302F', '#E6DCC8'], 'rough', 2, 'count:gym:1000', null, 'Over the shoulder, by the laces.'],
+    // ---- the High Street: what people really have on. A few of them hang on the rail by the tailor's door each day
+    'hood_grey' => ['coat', 'Grey hoodie', 'hood', ['#767A80', '#E6E2D8'], 'quiet', 1, 'street', 1400, 'The cameras have eleven thousand hours of it and not one face.'],
+    'hood_black' => ['coat', 'Black hoodie', 'hood', ['#26262C', '#8E8E96'], 'quiet', 2, 'street', 2200, 'Goes to court with you, if your solicitor does not see it first.'],
+    'hood_plum' => ['coat', 'Plum hoodie', 'hood', ['#5E2F4E', '#E9C46A'], 'rough', 1, 'street', 1900, 'Borrowed from somebody who has stopped asking.'],
+    'puffer_black' => ['coat', 'Black puffer jacket', 'puffer', ['#23242B', '#5A5E69'], 'rough', 2, 'street', 6200, 'You cannot be searched quickly in it.'],
+    'puffer_orange' => ['coat', 'Orange puffer jacket', 'puffer', ['#D2672A', '#2A211C'], 'flash', 3, 'street', 7800, 'Visible from orbit. A strange choice, in this line of work.'],
+    'gilet_navy' => ['coat', 'Navy padded gilet', 'gilet', ['#2B3A57', '#C9CED6'], 'smart', 1, 'street', 4200, 'Warm in the middle. Says the word "yield" at parties.'],
+    'track_green' => ['coat', 'Green tracksuit top', 'track', ['#1F5A46', '#EFE9DA'], 'rough', 2, 'street', 2600, 'For running. Mostly from.'],
+    'track_wine' => ['coat', 'Wine velour tracksuit top', 'track', ['#6B2136', '#D9B24A'], 'flash', 2, 'street', 5400, 'Retirement, as understood by people who will never retire.'],
+    'bomber_olive' => ['coat', 'Olive bomber jacket', 'bomber', ['#55593A', '#D2672A'], 'rough', 2, 'street', 4800, 'Orange inside, for when you want to be rescued.'],
+    'denim_blue' => ['coat', 'Denim jacket', 'work', ['#4A6C92', '#D9A15B'], 'rough', 1, 'street', 3100, 'Older than two of the people you have worn it to meet.'],
+    'hivis' => ['coat', 'High-visibility vest', 'hivis', ['#2E3440', '#D8E03A', '#D9DDE0'], 'quiet', 3, 'street', 900, 'Nobody has ever asked a person in one of these what they are doing.'],
+    'tee_white' => ['coat', 'White T-shirt', 'tee', ['#E9E5DB', '#B23A34'], '', 0, 'street', 700, 'The print has washed off. Something about a marathon.'],
+    'tee_black' => ['coat', 'Black band T-shirt', 'tee', ['#26252B', '#D9B24A'], 'rough', 1, 'street', 900, 'Go on then, name three of their songs.'],
+    'shirt_rovers' => ['coat', 'Harrow Rovers shirt', 'kit', ['#7A2230', '#E8C65A'], 'rough', 2, 'street', 2400, 'They have not won since the lights went in. You wear it anyway. That is the whole of it.'],
+    'cap_ball' => ['hat', 'Black baseball cap', 'ballcap', ['#24242A', '#C9A24B'], 'quiet', 1, 'street', 800, 'Pulled low, it is worth two false moustaches.'],
+    'cap_red' => ['hat', 'Red baseball cap', 'ballcap', ['#A3302F', '#EFE6D0'], 'rough', 1, 'street', 800, 'Free with four tyres.'],
+    'bucket_sand' => ['hat', 'Sand bucket hat', 'bucket', ['#BBA77F', '#7E6A45'], 'rough', 1, 'street', 1100, 'It hides the top half of an expression. Usually the honest half.'],
+    'phones_white' => ['hat', 'Big white headphones', 'phones', ['#E6E2D8', '#A7A39A'], 'flash', 1, 'street', 6800, 'Nothing is playing. It saves a great deal of conversation.'],
+    'hood_up' => ['hat', 'A hood, up', 'hoodup', ['#2B2B32', '#17171B'], 'quiet', 3, 'street', 1600, 'It is not raining. Everybody knows it is not raining.'],
+    'jeans_blue' => ['legs', 'Blue jeans', 'jeans', ['#3D5C80', '#D9A15B'], '', 0, 'street', 1500, ''],
+    'skinny_black' => ['legs', 'Black skinny jeans', 'skinny', ['#1F1F25'], 'rough', 1, 'street', 1700, 'You will not be climbing anything.'],
+    'joggers_grey' => ['legs', 'Grey joggers', 'joggers', ['#777B82', '#E6E2D8'], 'rough', 1, 'street', 1100, 'Nobody has ever jogged in them.'],
+    'cargo_olive' => ['legs', 'Olive cargo trousers', 'cargo', ['#565A40'], 'quiet', 1, 'street', 1900, 'Nine pockets. You will lose your keys in eight of them.'],
+    'trainers_white' => ['shoes', 'White trainers', 'trainers', ['#E8E4DA', '#9A2A2C'], 'flash', 1, 'street', 3400, 'White for one afternoon.'],
+    'trainers_black' => ['shoes', 'Black trainers', 'trainers', ['#26262C', '#D8D4CA'], 'quiet', 1, 'street', 2900, 'No squeak. You pay for the no squeak.'],
+    'sliders' => ['shoes', 'Sliders, and socks', 'sliders', ['#2B3A57', '#E6E2D8'], 'rough', 1, 'street', 400, 'You are not planning to run today. It shows.'],
+    'buds_white' => ['ears', 'Wireless earphones', 'buds', ['#ECE8DE'], '', 0, 'street', 3200, 'The left one is on a night bus somewhere.'],
+    'lanyard' => ['neck', 'A lanyard with a pass', 'lanyard', ['#2F6A8C', '#ECE8DE'], 'quiet', 2, 'street', 600, 'The photograph is of a man called Neil. Nobody has ever looked.'],
+    'slingbag' => ['neck', 'Cross-body bag', 'sling', ['#8A4B2C', '#2A211C'], 'rough', 1, 'street', 2300, 'Holds a phone, a charger, and whatever you say it holds.'],
+    'vape' => ['mouth', 'A vape', 'vape', ['#6FA8B8', '#E8E0CF'], 'flash', 1, 'street', 500, 'Smells of a fruit that was never picked.'],
+    'phone' => ['hand', 'A cracked phone', 'mobile', ['#17181D', '#7FB4C9'], '', 0, 'street', 2600, 'Eleven missed calls. Ten of them are your mother.'],
+    'coffee' => ['hand', 'A coffee to go', 'coffee', ['#E6E0D2', '#7A5638'], 'smart', 1, 'street', 300, 'They wrote your name on it. It is not your name.'],
+    'tote' => ['hand', 'A canvas tote', 'tote', ['#D3C7A8', '#2F5A43'], 'quiet', 1, 'street', 350, 'From a bookshop that shut. There is no book in it.'],
+    'board' => ['hand', 'A skateboard', 'board', ['#7A3F5B', '#D9A15B'], 'rough', 1, 'street', 2100, 'You carry it more than it carries you.'],
 ];
 
 /** One piece by its key, or null: ['key', 'slot', 'name', 'style', 'col', 'air', 'points', 'from', 'price', 'words']. */
@@ -268,6 +303,18 @@ function hat_draw(string $style, array $col, string $u): array
             return ['front' => px_path('M166 150C176 128 190 116 204 110L212 88L222 104L240 66L258 104L268 88L276 110C290 116 304 128 314 150C292 130 266 122 240 122C214 122 188 130 166 150z', $c) . px_path('M258 104L268 88L276 110C290 116 304 128 314 150C300 137 284 129 266 125z', px_mix($c, MCC_INK, .35)) . "<g fill='{$b}'><path d='M240 82l8 14-8 12-8-12z'/><circle cx='212' cy='110' r='5.500'/><circle cx='268' cy='110' r='5.500'/><circle cx='190' cy='124' r='4.500'/><circle cx='290' cy='124' r='4.500'/></g>" . px_line('M240 86v10', '#FFF', 3), 'line' => 0] + $r;
         case 'feather':
             return ['front' => px_path('M158 166C186 138 294 138 322 166L322 184C294 158 186 158 158 184z', $c) . px_path('M272 145C294 148 312 156 322 166L322 184C308 172 290 164 270 161z', px_mix($c, MCC_INK, .45)) . "<g fill='#FFF4D2'><circle cx='180' cy='164' r='4'/><circle cx='198' cy='157' r='4'/><circle cx='218' cy='153' r='4'/><circle cx='240' cy='152' r='4'/></g>" . px_path('M296 154C290 100 306 40 356 10C366 60 350 120 306 160z', $b) . px_path('M320 120C330 80 344 44 356 10C366 60 350 120 306 160z', px_mix($b, MCC_INK, .4)) . px_line('M300 156Q318 90 352 20', px_mix($b, '#FFFFFF', .4), 3) . "<circle cx='300' cy='158' r='12' fill='{$c}'/>", 'line' => 0] + $r;
+        case 'ballcap':
+            return ['front' => $turn(-3, px_path('M160 164C150 92 188 54 240 54C292 54 330 92 320 164C276 144 206 144 160 164z', $c) . px_path('M264 57C310 68 330 110 320 164C302 156 284 151 268 149C286 118 284 84 264 57z', $d) . px_line('M240 54C226 82 220 112 222 146M182 120Q188 84 216 70', $l, 4, "opacity='.7'") . "<circle cx='240' cy='54' r='7' fill='{$d}'/>"
+                . px_path('M214 96h42l6 14-6 18h-42l-6-18z', $b) . px_path('M222 120l8-14 7 9 6-5 6 10z', $c) . px_path('M148 166C164 142 316 142 334 164C350 188 320 204 306 194C268 178 212 178 176 196C158 206 134 190 148 166z', $c) . px_path('M262 148C298 149 326 153 334 164C350 188 320 204 306 194C292 188 280 184 268 183C284 172 280 158 262 148z', $d) . px_line('M156 170Q178 154 226 152', $l, 4)), 'shadow' => 212] + $r;
+        case 'bucket':
+            return ['front' => $turn(-2, px_path('M170 140C166 88 182 64 206 62L276 62C300 66 314 90 310 140z', $c) . px_path('M264 62L276 62C300 66 314 90 310 140L268 134C278 108 276 82 264 62z', $d) . px_path('M172 122C214 112 266 112 308 122L352 184C340 200 318 184 240 180C162 184 140 200 128 184z', $c) . px_path('M262 115C280 116 296 119 308 122L352 184C340 200 318 188 280 183C282 156 276 132 262 115z', $d)
+                . px_line('M170 128Q240 112 310 128', $b, 6) . px_line('M156 152Q240 134 324 152M144 168Q240 150 336 168', $d, 2.5, "opacity='.7'") . px_line('M182 104Q184 76 206 70', $l, 5)), 'shadow' => 206] + $r;
+        case 'phones':
+            return ['front' => px_line('M146 226C136 100 178 52 240 52C302 52 344 100 334 226', '#0E0C10', 23) . px_line('M146 226C136 100 178 52 240 52', $c, 16) . px_line('M240 52C302 52 344 100 334 226', $d, 16) . px_line('M152 180C148 106 184 62 232 60', $l, 4)
+                . "<rect x='124' y='206' width='34' height='74' rx='15' fill='{$c}'/><rect x='148' y='210' width='16' height='66' rx='8' fill='{$b}'/><rect x='322' y='206' width='34' height='74' rx='15' fill='{$d}'/><rect x='316' y='210' width='16' height='66' rx='8' fill='{$bd}'/>", 'line' => 0] + $r;
+        case 'hoodup':
+            return ['back' => px_path('M126 220C120 300 118 360 150 396L330 396C362 360 360 300 354 220z', $d), 'front' => px_path('M242 34C150 34 112 118 124 214C116 292 126 350 152 392C190 420 290 420 328 392C354 350 364 292 356 214C368 118 330 34 242 34zM240 112C294 112 322 152 322 214C322 282 298 350 240 366C182 350 158 282 158 214C158 152 186 112 240 112z', $c, "fill-rule='evenodd'")
+                . px_path('M268 38C336 56 366 126 356 214C364 292 354 350 328 392C306 407 278 413 250 413L246 365C298 350 322 282 322 214C322 160 300 122 260 114C286 92 288 62 268 38z', $d) . px_line('M242 34C214 60 208 84 214 110M144 200C138 126 162 72 204 54', $l, 6) . px_line('M158 226C162 286 182 336 226 358', $b, 7) . px_line('M206 392L200 440M274 392L282 440', '#D8D4CA', 5), 'hides' => true, 'shadow' => 210, 'line' => 176] + $r;
     }
     return ['line' => 0] + $r;
 }
@@ -282,6 +329,7 @@ function ears_draw(string $style, array $col, float $w): string
     return match ($style) {
         'studs' => "<circle cx='{$x}' cy='255' r='7' fill='{$c}'/><circle cx='{$y}' cy='255' r='7' fill='{$d}'/><circle cx='" . ($x - 2) . "' cy='253' r='2.2' fill='#FFF'/>",
         'hoops' => "<g fill='none' stroke-width='6'><circle cx='" . ($x - 1) . "' cy='272' r='17' stroke='{$c}'/><circle cx='" . ($y + 1) . "' cy='272' r='17' stroke='{$d}'/></g>",
+        'buds' => px_line("M{$x} 254V280", $c, 9) . "<circle cx='" . ($x + 3) . "' cy='252' r='9' fill='{$c}'/>" . px_line("M{$y} 254V280", $d, 9) . "<circle cx='" . ($y - 3) . "' cy='252' r='9' fill='{$d}'/>",
         'drops' => "<circle cx='{$x}' cy='254' r='5' fill='{$b}'/><circle cx='{$y}' cy='254' r='5' fill='" . px_mix($b, MCC_INK, .4) . "'/>" . px_path("M{$x} 260l10 26-10 14-10-14z", $c) . px_path("M{$y} 260l10 26-10 14-10-14z", $d) . px_path("M{$x} 264l-5 20 5 8z", '#FFF', "opacity='.45'"),
         default => '',
     };
@@ -297,6 +345,7 @@ function mouth_draw(string $style, array $col): string
         'cigar' => px_line('M256 312L330 326', '#0E0C10', 23) . px_line('M256 312L326 325', $c, 18) . px_line('M276 316L282 317', $b, 18) . px_line('M328 326L332 327', '#C9C2B6', 18) . px_line('M336 316C352 296 328 278 346 254C360 236 344 220 354 200', '#E9E4DA', 7, "opacity='.4'"),
         'pipe' => px_line('M252 312Q290 330 304 344', '#0E0C10', 13) . px_line('M252 312Q290 330 304 344', $b, 8) . px_path('M292 322L330 318Q336 366 312 370Q288 368 292 322z', $c) . px_path('M316 320L330 318Q336 366 312 370Q322 348 316 320z', px_mix($c, MCC_INK, .5)) . px_line('M312 312C328 292 304 276 320 252', '#E9E4DA', 6, "opacity='.35'"),
         'holder' => px_line('M254 311L330 300', $c, 8) . px_line('M330 300L364 295', '#E8E0CF', 9) . px_line('M364 295L369 294', $b, 9) . px_line('M372 286C388 264 364 248 382 224C396 204 376 190 388 168', '#E9E4DA', 5, "opacity='.4'"),
+        'vape' => px_line('M256 312L312 322', '#0E0C10', 19) . px_line('M258 312L266 313.500', $b, 11) . px_line('M270 314L310 321', $c, 14) . px_line('M304 320L306 320.500', '#FFF3CF', 8) . "<g fill='#DCE6E8' opacity='.34'><circle cx='346' cy='296' r='25'/><circle cx='378' cy='270' r='33'/><circle cx='352' cy='248' r='26'/><circle cx='394' cy='226' r='24'/><circle cx='362' cy='206' r='19'/></g>",
         'pick' => px_line('M256 311L300 300', '#0E0C10', 7) . px_line('M256 311L299 300.500', $c, 4),
         default => '',
     };
@@ -344,6 +393,8 @@ function trim_draw(?array $neck, ?array $lapel, int $n): string
             'pearls' => $bead(6, 40, 7.5) . $bead(10, 62, 7.5),
             'chain' => px_line(px_at('ML' . ($n + 6) . ' 366Q240 ' . (366 + 96) . ' R' . ($n + 6) . ' 366'), '#0E0C10', 11, "opacity='.5'") . px_line(px_at('ML' . ($n + 6) . ' 366Q240 ' . (366 + 96) . ' R' . ($n + 6) . ' 366'), $c, 7, "stroke-dasharray='10 5'"),
             'choker' => px_path(px_at('ML' . ($n + 1) . ' 344Q240 384 R' . ($n + 1) . ' 344LR' . ($n + 1) . ' 360Q240 400 L' . ($n + 1) . ' 360Z'), $c) . "<circle cx='240' cy='376' r='9' fill='{$b}'/>",
+            'lanyard' => px_line(px_at('ML' . ($n + 8) . ' 366L 238 446'), $c, 8) . px_line(px_at('MR' . ($n + 8) . ' 366L 242 446'), $d, 8) . "<rect x='236' y='440' width='8' height='14' fill='#B9BEC5'/><rect x='212' y='452' width='56' height='72' rx='5' fill='{$b}'/><circle cx='230' cy='474' r='9' fill='#4A4650'/>" . px_line('M244 468h16M244 478h12M220 496h40', '#4A4650', 4),
+            'sling' => px_line(px_at('ML' . ($n + 40) . ' 384L 322 500'), '#0C0B0D', 17) . px_line(px_at('ML' . ($n + 40) . ' 384L 322 500'), $c, 13) . px_line(px_at('ML' . ($n + 40) . ' 380L 322 496'), $b, 2) . px_path('M228 448l76-14 20 44-92 26q-18-26-4-56z', $c) . px_path('M282 438l22-4 20 44-34 10z', $d) . px_line('M236 462l72-14', $b, 4) . px_line('M250 460l-4 14', '#D9B24A', 4),
             'locket' => px_line(px_at('ML' . ($n + 6) . ' 366Q230 420 240 424Q250 420 R' . ($n + 6) . ' 366'), $c, 4) . "<circle cx='240' cy='434' r='13' fill='{$c}'/><circle cx='240' cy='434' r='6' fill='{$d}'/>",
             'scarf' => px_path(px_at('ML' . ($n + 16) . ' 342Q240 408 R' . ($n + 16) . ' 342LR' . ($n + 26) . ' 382Q240 446 L' . ($n + 26) . ' 382Z'), $c) . px_path(px_at('M 246 392Q' . (240 + $n * .8) . ' 380 R' . ($n + 16) . ' 342LR' . ($n + 26) . ' 382Q270 424 246 424Z'), $d) . px_path('M196 408L226 420L214 500L168 500z', $c) . px_path('M254 420L284 408L306 500L262 500z', $d) . px_line(px_at('ML' . ($n + 12) . ' 362Q' . (240 - 14) . ' 402 240 404'), $d, 4, "opacity='.6'"),
             default => '',
@@ -446,6 +497,32 @@ function coat_draw(array $piece, array $p, array $f, string $skin, string $shade
             return $base . $under . $trim . $tuft(1, $bd) . $tuft(-1, $b) . px_line(px_at('ML' . ($n + 40) . ' 352l-14 -8ML' . ($n + 66) . ' 378l-16 -4ML' . ($n + 80) . ' 408l-16 4ML' . ($n + 50) . ' 392l-16 6ML' . ($n + 60) . ' 440l-16 8ML' . ($n + 30) . ' 420l-14 10'), px_mix($b, '#FFFFFF', .35), 5) . px_line(px_at('MR' . ($n + 40) . ' 400l16 8MR' . ($n + 50) . ' 436l16 6MR' . ($n + 20) . ' 430l14 10'), px_mix($bd, '#FFFFFF', .2), 4);
         case 'robe':
             return $base . px_path(px_at('ML' . ($n + 10) . ' 364L 240 486LR' . ($n + 10) . ' 364Q240 396 L' . ($n + 10) . ' 364Z'), $skin) . px_path(px_at('M 240 486LR' . ($n + 10) . ' 364Q' . (240 + $n * .6) . ' 384 240 384Z'), $shade) . $arms . $two('ML' . ($n + 12) . ' 354LL' . ($n + 46) . ' 380LL' . ($n + 36) . ' 420L 226 500L 254 500LL' . ($n + 2) . ' 380Z', $b, $bd) . $trim;
+        case 'hood':
+            return $base . $arms . px_path(px_at('ML' . ($n + 10) . ' 346Q240 398 R' . ($n + 10) . ' 346LR' . ($n + 6) . ' 402L' . ' 240 418LL' . ($n + 6) . ' 402Z'), px_mix($c, MCC_INK, .78)) . $two('ML' . ($n + 2) . ' 330CL' . ($n + 30) . ' 326 L' . ($n + 62) . ' 356 L' . ($n + 60) . ' 392CL' . ($n + 44) . ' 424 L20 440 L0 452LL0 412CL' . ($n - 14) . ' 404 L' . ($n + 2) . ' 378 L' . ($n + 2) . ' 330Z', $l, $d)
+                . px_line(px_at('ML' . ($n + 34) . ' 350Q' . (240 - $n - 34) . ' 400 L16 432'), $c, 6) . px_line('M222 424L214 484M258 424L268 484', '#0E0C10', 9, "opacity='.45'") . px_line('M222 424L214 476', $b, 6) . px_line('M258 424L268 476', $bd, 6) . $trim;
+        case 'puffer':
+        case 'gilet':
+            $o = $style === 'gilet' ? $def . px_path($body, $b) . "<g clip-path='url(#c{$u})'>" . px_path('M262 360C272 400 258 440 268 480H480V360z', $bd) . '</g>' . $two('ML' . ($n + 12) . ' 366LL' . ($s - 18) . ' 396QL' . ($s - 38) . ' 440 L' . ($s - 22) . ' 480LL0 480LL0 380Z', $c, $d) : $base . $arms;
+            $wide = $style === 'gilet' ? $s - 30 : $w + 20;
+            $o .= $style === 'gilet' ? '' : "<g clip-path='url(#c{$u})'>";
+            $o .= px_line(px_at('ML' . $wide . ' 430Q' . (240 - $wide / 2) . ' 444 240 432ML' . $wide . ' 462Q' . (240 - $wide / 2) . ' 476 240 464'), $d, 6) . px_line(px_at('MR' . $wide . ' 430Q' . (240 + $wide / 2) . ' 444 240 432MR' . $wide . ' 462Q' . (240 + $wide / 2) . ' 476 240 464'), $dd, 6) . px_line(px_at('ML' . ($wide - 14) . ' 440Q' . (240 - $wide / 2) . ' 452 L20 444M' . (240 - $wide + 18) . ' 412Q' . (240 - $wide / 2) . ' 420 L24 414'), $l, 5, "opacity='.7'") . ($style === 'gilet' ? '' : '</g>');
+            return $o . $two('ML' . ($n + 6) . ' 326CL' . ($n + 28) . ' 332 L' . ($n + 32) . ' 366 L' . ($n + 24) . ' 392QL' . ($n * .5) . ' 414 L0 418LL0 384QL' . ($n - 6) . ' 372 L' . ($n + 6) . ' 326Z', $l, $d) . px_line(px_at('ML' . ($n + 24) . ' 362Q' . (240 - $n * .5) . ' 398 240 402'), $c, 5) . px_line('M240 384V480', $style === 'gilet' ? '#B9BEC5' : $b, 6) . px_line('M240 390V480', '#0E0C10', 2, "stroke-dasharray='5 4'") . $trim;
+        case 'track':
+            return $base . $arms . px_line(px_at('ML' . ($s - 38) . ' 404QL' . ($s - 8) . ' 420 L' . ($s - 4) . ' 484'), $b, 9) . px_line(px_at('MR' . ($s - 38) . ' 404QR' . ($s - 8) . ' 420 R' . ($s - 4) . ' 484'), $bd, 9) . $two('ML' . ($n + 6) . ' 336LL' . ($n + 22) . ' 372QL' . ($n * .5) . ' 414 L0 418LL0 388QL' . ($n - 6) . ' 374 L' . ($n + 6) . ' 336Z', $l, $d) . px_line(px_at('ML' . ($n + 16) . ' 358Q' . (240 - $n * .5) . ' 400 240 404Q' . (240 + $n * .5) . ' 400 R' . ($n + 16) . ' 358'), $b, 5)
+                . px_line('M240 388V480', $dd, 6) . px_line('M240 388V480', '#C6CBD1', 2.5) . px_path('M236 414h8v18h-8z', '#C6CBD1') . $trim;
+        case 'bomber':
+            return $base . $arms . px_path(px_at('ML' . ($n + 8) . ' 352Q240 396 R' . ($n + 8) . ' 352L 240 440Z'), px_mix($skin, '#2A2A30', .82)) . $two('ML' . ($n + 6) . ' 342LL' . ($n + 24) . ' 372LL2 470LL-4 470LL' . ($n - 2) . ' 386Z', $b, $bd) . $two('ML' . ($n + 8) . ' 340LL' . ($n + 30) . ' 366LL' . ($n + 22) . ' 402LL' . ($n + 4) . ' 392LL' . ($n - 2) . ' 374Z', $dd, px_mix($dd, MCC_INK, .5))
+                . px_line(px_at('ML' . ($n + 12) . ' 348l10 40ML' . ($n + 20) . ' 356l6 34MR' . ($n + 12) . ' 348l-10 40MR' . ($n + 20) . ' 356l-6 34'), $c, 2.5) . px_line(px_at('ML' . ($n + 22) . ' 402L 236 480'), '#C6CBD1', 4) . px_line(px_at('ML' . ($s - 6) . ' 446l22-8'), '#C6CBD1', 4) . $trim;
+        case 'hivis':
+            return $base . $under . $arms . $two('ML' . ($n + 16) . ' 366LL' . ($n + 62) . ' 392QL' . ($n + 48) . ' 436 L' . ($n + 60) . ' 480LL3 480LL3 446Z', $b, px_mix($b, MCC_INK, .3)) . $two('ML' . ($n + 34) . ' 376LL' . ($n + 52) . ' 386QL' . ($n + 34) . ' 430 L' . ($n + 40) . ' 480LL' . ($n + 20) . ' 480QL' . ($n + 16) . ' 430 L' . ($n + 34) . ' 376Z', $x, px_mix($x, MCC_INK, .35)) . px_line('M240 446V480', $dd, 5) . $trim;
+        case 'tee':
+        case 'kit':
+            $o = $base . ($style === 'kit' ? "<g clip-path='url(#c{$u})'>" . px_path(px_at('ML' . ($s - 30) . ' 380LL' . ($s - 74) . ' 380L 300 520L 350 520Z'), $b) . px_path('M262 440L300 520L360 520L268 410z', $bd) . '</g>' : '') . $arms;
+            if ($style === 'kit') {
+                return $o . px_path(px_at('ML' . ($n + 8) . ' 358L 240 432LR' . ($n + 8) . ' 358Q240 396 L' . ($n + 8) . ' 358Z'), $skin) . px_path(px_at('M 240 432LR' . ($n + 8) . ' 358Q' . (240 + $n * .6) . ' 384 238 388Z'), $shade) . px_line(px_at('ML' . ($n + 8) . ' 360L 240 432'), $b, 9) . px_line(px_at('MR' . ($n + 8) . ' 360L 240 432'), $bd, 9)
+                    . px_path('M296 430h30v20q0 14-15 20-15-6-15-20z', '#E6DCC8') . px_path('M304 438h14v10l-7 10-7-10z', $c) . $trim;
+            }
+            return $o . px_path(px_at('ML' . ($n + 8) . ' 358Q240 412 R' . ($n + 8) . ' 358Q240 394 L' . ($n + 8) . ' 358Z'), $skin) . px_line(px_at('ML' . ($n + 10) . ' 364Q240 420 R' . ($n + 10) . ' 364'), $d, 9) . "<circle cx='240' cy='474' r='30' fill='{$b}' opacity='.9'/>" . px_path('M222 480l14-30 6 18 12-6-14 34z', $c) . $trim;
         case 'cape':
             return $def . px_path(px_at('ML230 480CL200 420 L' . ($s - 10) . ' 392 L' . ($n + 20) . ' 372LR' . ($n + 20) . ' 372CR' . ($s - 10) . ' 392 R200 420 R230 480Z'), $c) . px_path(px_at('M 266 380LR' . ($n + 20) . ' 372CR' . ($s - 10) . ' 392 R200 420 R230 480L 270 480Z'), $d) . $under . $two('ML' . ($n + 8) . ' 322LL' . ($n + 48) . ' 344LL' . ($n + 40) . ' 396LL20 480LL' . ($n + 4) . ' 396Z', $b, $bd) . $two('ML' . ($n + 48) . ' 344LL' . ($n + 40) . ' 396LL20 480LL' . ($n + 66) . ' 480LL' . ($n + 64) . ' 390Z', $l, $dd) . px_line('M176 480Q168 440 150 416M120 480Q116 446 104 430', $d, 5) . px_line(px_at('ML' . ($n + 4) . ' 398Q240 420 R' . ($n + 4) . ' 398'), '#D0A43C', 6) . $trim;
         case 'stripes':

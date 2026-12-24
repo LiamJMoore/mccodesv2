@@ -159,10 +159,10 @@ function still_places(array $c): int
     return MCC_STILL_RACKS + (int)$c['racks'];
 }
 
-/** Attention a barrel brings, in hundredths, after its proof and the front upstairs. */
+/** Attention a barrel brings, in hundredths, after its proof, the front upstairs, and a meter that does not turn (engine/mods/MeterWire.php). */
 function still_heat_of(string $what, string $proof, array $c): int
 {
-    return (int)round(MCC_STILL_HEAT[$what] * MCC_STILL_PROOFS[$proof]['heat'] * (100 - 15 * (int)$c['wall']) / 100);
+    return (int)round(MCC_STILL_HEAT[$what] * MCC_STILL_PROOFS[$proof]['heat'] * (100 - 15 * (int)$c['wall']) / 100 * (bypass_quiet($c) ? 1 - MCC_BYPASS_QUIET / 100 : 1));
 }
 
 function still_cellar(int $userid, bool $lock = false): ?array

@@ -25,5 +25,6 @@ return [
     'friends' => ['invite', 'mentors', 'welcome', 'founders'], 'talk' => ['mailbox', 'chat', 'forums', 'friendslist', 'blacklist'], 'cabs' => ['taxi'], 'landmarks' => ['landmark'], 'powers' => ['dossier'], 'weather' => ['weather'],
     'works' => ['works'], 'bench' => ['hardbench'], 'crisis' => ['crisis'], 'blackout' => ['blackout'], 'papers' => ['wire', 'newspaper', 'press', 'history', 'announcements'], 'season' => ['season'], 'medals' => ['achievements', 'merits', 'fame', 'record'],
     'plates' => ['viewuser', 'plates'], 'pets' => ['pet'], 'year' => ['year'], 'boards' => ['ladders', 'contests', 'halloffame', 'stats'], 'edge' => ['edge'], 'looks' => ['looks', 'booth'], 'masters' => ['mastery'],
-    'store' => ['store', 'purchases', 'rush', 'donator', 'willpotion'], 'phoneapp' => ['app', 'preferences'], 'staff' => ['stafflist', 'apply', 'decisions', 'gamerules', 'polling', 'polls_view'], 'help' => ['tickets', 'preport', 'apidocs', 'apikey'],
+    'store' => ['store', 'purchases', 'rush', 'donator', 'willpotion'], 'phoneapp' => ['app', 'preferences'], 'staff' => ['stafflist', 'apply', 'decisions', 'gamerules', 'polling', 'polls_view'], 'grid' => ['grid'], 'control' => ['control'], 'margin' => ['operator'], 'halls' => ['lab'],
+    'meter' => ['meter'], 'mate' => ['mate'], 'showroom' => ['showroom'], 'nature' => ['nature'], 'feed' => ['feed'], 'help' => ['tickets', 'preport', 'apidocs', 'apikey'],
 ];
