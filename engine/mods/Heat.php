@@ -126,7 +126,8 @@ function heat_add(int $userid, int $points, string $why): int
         return ['points' => $after, 'low_until' => 0, 'file' => json_encode($file)];
     });
     if (heat_level($after) === 5 && heat_level($before) < 5) {
-        wire_post('crime', $userid, 'is wanted on every street in the city');
+        $said = 'is wanted on every street in the city';
+        (int)($ir['userid'] ?? 0) === $userid && resident_named($ir['username'] ?? null) ? resident_news('hot', $userid, $said, 0, 2) : wire_post('crime', $userid, $said);
     }
     law_heat($userid, heat_level($after), $points, $why);
     chase_maybe($userid, heat_level($after), $why);

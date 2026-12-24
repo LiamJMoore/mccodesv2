@@ -119,7 +119,7 @@ function front_board(): string
         $o .= "<article class='fd-on'>" . ui_icon($icon, 30) . "<div><small>" . e($when) . '</small><h3>' . e($name) . '</h3><p>' . e($text) . '</p></div></article>';
     }
     $news = '';
-    foreach (wire_lines(MCC_FRONT_NEWS) as $w) {
+    foreach (wire_mixed(MCC_FRONT_NEWS, 1) as $w) {
         $who = (int)$w['userid'] > 0 && $w['username'] !== null ? '<b>' . e($w['username']) . '</b> ' : '';
         $news .= '<li>' . ui_icon(MCC_WIRE_KINDS[$w['kind']] ?? 'news', 18) . "<span>{$who}" . e($w['text']) . '</span><small>' . notify_ago((int)$w['at']) . '</small></li>';
     }

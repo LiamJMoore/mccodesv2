@@ -395,8 +395,8 @@ function kin_span(int $seconds): string
     return "{$n} {$word}" . ($n === 1 ? '' : 's');
 }
 
-/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. Five queries. */
-function kin_changes(array $ir, int $since): array
+/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. $wire: with a count of what was on the Wire, where the news itself is not beside it. Five queries. */
+function kin_changes(array $ir, int $since, bool $wire = true): array
 {
     global $db;
     $id = (int)$ir['userid'];
@@ -421,7 +421,7 @@ function kin_changes(array $ir, int $since): array
     if ((int)$r['joined'] > 0) {
         $out[] = ['user', $n((int)$r['joined'], 'new face has', 'new faces have') . ' got off the train.'];
     }
-    $news = array_column($db->all('SELECT `kind`, COUNT(*) AS `n` FROM `v4_wire` WHERE `at` > ? GROUP BY `kind`', [$since]), 'n', 'kind');
+    $news = $wire ? array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$since]), 'n', 'kind') : [];
     $done = array_filter([(int)($news['heist'] ?? 0) > 0 ? $n((int)$news['heist'], 'heist', 'heists') : '', (int)($news['boss'] ?? 0) > 0 ? $n((int)$news['boss'], 'line about the Most Wanted', 'lines about the Most Wanted') : '',
         (int)($news['level'] ?? 0) > 0 ? $n((int)$news['level'], 'player making a name', 'players making a name') : '']);
     if ($done) {
@@ -441,11 +441,11 @@ function kin_changes(array $ir, int $since): array
     return $out;
 }
 
-/** The record of the last time this player came back after a long time, or null. */
+/** The record of the last time this player came back after a long time, with how many things are in their bag, or null. */
 function kin_away(int $userid): ?array
 {
     global $db;
-    return $db->row('SELECT `left_at`, `back_at`, `closed` FROM `v4_away` WHERE `userid` = ?', [$userid]);
+    return $db->row('SELECT `left_at`, `back_at`, `closed`, (SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_userid` = `userid`) AS `bag` FROM `v4_away` WHERE `userid` = ?', [$userid]);
 }
 
 /**

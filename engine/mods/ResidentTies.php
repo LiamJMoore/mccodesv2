@@ -1,0 +1,98 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: what goes on between residents for longer than a day. Two who keep fighting come to have a feud, until one of them
+ * has clearly won it; and now and then an old hand hangs up their coat for good. Their story book (resident_news) hears of it.
+ */
+const MCC_TIES_FEUDS = 12;                 // feuds going on at once in the whole city: a feud is news because there are few
+const MCC_TIES_FROM = [8, 3];              // it is one after so many fights, when each has won so many
+const MCC_TIES_LEAD = 6;                   // won by being this far ahead
+const MCC_TIES_COLD = [14 * 86400, 30 * 86400];      // forgotten when they have not fought for this long; a feud takes longer
+const MCC_RETIRE_LEVEL = [90, 30];         // retires from this level, when they have been here so many days...
+const MCC_RETIRE_DAYS = 120;               // ...or after this many, at any level
+
+/** Two residents have had a fight that somebody won. Inside the fight's transaction, which holds both their rows. */
+function resident_ties_fought(int $won, int $lost, string $loser, int $city): void
+{
+    global $db;
+    [$a, $b] = [min($won, $lost), max($won, $lost)];
+    $by = $won === $a ? 1 : -1;
+    // `run` is set first, from what it was
+    $db->run('INSERT INTO `v4_resident_ties` (`a`, `b`, `won_a`, `won_b`, `run`, `at`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `run` = IF(`run` * VALUES(`run`) > 0, `run` + VALUES(`run`), VALUES(`run`)),
+        `won_a` = `won_a` + VALUES(`won_a`), `won_b` = `won_b` + VALUES(`won_b`), `at` = VALUES(`at`)', [$a, $b, $by === 1 ? 1 : 0, $by === 1 ? 0 : 1, $by, time()]);
+    $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?) AND `rival` = 0', [$a, $b, $a, $a, $b]);      // nobody to dislike? this one will do
+    $t = $db->row('SELECT `kind`, `won_a`, `won_b`, `run` FROM `v4_resident_ties` WHERE `a` = ? AND `b` = ?', [$a, $b]);
+    [$for, $against] = $by === 1 ? [(int)$t['won_a'], (int)$t['won_b']] : [(int)$t['won_b'], (int)$t['won_a']];
+    if ($t['kind'] === 'feud') {
+        if ($for - $against >= MCC_TIES_LEAD) {
+            $db->exec('DELETE FROM `v4_resident_ties` WHERE `a` = ? AND `b` = ?', [$a, $b]);
+            $db->exec('UPDATE `v4_residents` SET `rival` = 0 WHERE `userid` IN (?, ?) AND `rival` IN (?, ?)', [$a, $b, $a, $b]);
+            resident_news('feud', $won, "has settled things with {$loser}, by {$for} fights to {$against}", $city, 3, $lost);
+        } elseif ((int)$t['run'] === 3 * $by) {
+            resident_news('feud', $won, "has beaten {$loser} for the third time running. It stands at {$for} to {$against}", $city, 2, $lost);
+        }
+        return;
+    }
+    [$fights, $each] = MCC_TIES_FROM;
+    if ($for + $against >= $fights && min($for, $against) >= $each && abs($for - $against) < MCC_TIES_LEAD && (int)$db->value("SELECT COUNT(*) FROM `v4_resident_ties` WHERE `kind` = 'feud'") < MCC_TIES_FEUDS) {
+        $db->exec("UPDATE `v4_resident_ties` SET `kind` = 'feud' WHERE `a` = ? AND `b` = ?", [$a, $b]);
+        $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?)', [$a, $b, $a, $a, $b]);
+        resident_news('feud', $won, "and {$loser} have a feud on. " . ($for + $against) . " fights so far, and it stands at {$for} to {$against}", $city, 2, $lost);
+    }
+}
+
+/** Forget those who have left each other alone. */
+function resident_ties_cool(): void
+{
+    global $db;
+    $now = time();
+    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = '' AND `at` < ? LIMIT 5000", [$now - MCC_TIES_COLD[0]]);
+    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = 'feud' AND `at` < ?", [$now - MCC_TIES_COLD[1]]);
+}
+
+/** Whoever leaves is nobody's rival any more. The rows are looked up first, so that only theirs are held. */
+function resident_ties_gone(int $id): void
+{
+    global $db;
+    $db->exec('DELETE FROM `v4_resident_ties` WHERE `a` = ?', [$id]);
+    $db->exec('DELETE FROM `v4_resident_ties` WHERE `b` = ?', [$id]);
+    $them = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `rival` = ? ORDER BY `userid`', [$id]), 'userid'));
+    if ($them) {
+        $db->exec('UPDATE `v4_residents` SET `rival` = 0 WHERE `userid` IN (' . implode(', ', array_fill(0, count($them), '?')) . ') AND `rival` = ?', [...$them, $id]);
+    }
+}
+
+/**
+ * One old hand leaves for good, if there is one nobody has any business with: `state` 2, which resident_arrive() never brings back. Somebody new takes
+ * the room, at a level the city is short of. Those players know least go first, and nobody who runs a gang. Returns who, or 0.
+ */
+function resident_retire(): int
+{
+    global $db;
+    [$level, $days] = MCC_RETIRE_LEVEL;
+    $now = time();
+    $r = $db->row('SELECT `r`.`userid`, `r`.`came`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND ((`u`.`level` >= ? AND `r`.`came` < ?) OR `r`.`came` < ?) AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND ' . MCC_RESIDENT_FREE_SQL . "
+        AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`status` = 'open' AND (`y`.`target` = `r`.`userid` OR `y`.`placer` = `r`.`userid`)) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
+        AND NOT EXISTS (SELECT 1 FROM `v4_resident_ties` AS `t` WHERE `t`.`kind` = 'feud' AND (`t`.`a` = `r`.`userid` OR `t`.`b` = `r`.`userid`))
+        ORDER BY (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `u`.`level` DESC, `r`.`came` LIMIT 1", [$level, $now - $days * 86400, $now - MCC_RETIRE_DAYS * 86400]);
+    if ($r === null) {
+        return 0;
+    }
+    $id = (int)$r['userid'];
+    $been = intdiv($now - (int)$r['came'], 86400);
+    return $db->transaction(function () use ($db, $id, $r, $been): int {
+        resident_depart($id);
+        $db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `userid` = ? AND `state` = 0', [$id]);
+        resident_news('gone', $id, "has hung up their coat at level {$r['level']}, " . number_format($been) . ' days after getting off the train, and will not be back', 0, 3);
+        return $id;
+    });
+}
+
+resident_on_depart('resident_ties_gone');
+resident_house_step('ties', 86400, function (array &$m): void {
+    resident_ties_cool();
+});
+resident_house_step('retire', 86400, function (array &$m): void {
+    resident_retire();
+});

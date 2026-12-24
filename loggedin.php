@@ -42,7 +42,7 @@ $when = match (true)
     default => 'You have been away ' . kin_span($away) . '.',
 };
 echo "<h3>Back again, " . e($ir['username']) . "</h3>
-<p class='lede'>{$when}" . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ($away < 86400 ? ' It has been quiet since.' : ($away >= MCC_KIN_AWAY ? " <a href='back.php'>How you stand</a>." : ''))) . "</p>
+<p class='lede'>{$when}" . ($waiting ? ' Waiting for you: ' . implode(' and ', $waiting) . '.' : ($away < 86400 ? '' : ($away >= MCC_KIN_AWAY ? " <a href='back.php'>How you stand</a>." : ''))) . "</p>
 {$held}";
 // the one thing most worth doing, as the home page sees it; the rest of the list is there
 $todo = home_suggestions($ir);
@@ -62,10 +62,14 @@ if ($feed)
     }
     echo "</ul><p><a href='events.php'>All events</a></p>";
 }
+if ($away >= MCC_DIGEST_FROM)
+{
+    echo city_digest($seen, $userid, 'While you were out, ' . digest_span($away));
+}
 if ($away >= 86400)
 {
-    echo "<h4>And in the city</h4><ul class='changes'>";
-    foreach (kin_changes($ir, $seen) as [$icon, $line])
+    echo "<h4>Since you left</h4><ul class='changes'>";
+    foreach (kin_changes($ir, $seen, false) as [$icon, $line])
     {
         echo '<li>' . ui_icon($icon, 20) . "<span>{$line}</span></li>";
     }

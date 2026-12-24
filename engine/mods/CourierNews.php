@@ -76,13 +76,15 @@ function courier_plain(string $text): string
     return trim(str_replace(['[[', ']]', '{', '}'], ['(', ')', '(', ')'], $text));
 }
 
+const MCC_COURIER_HUSH = "SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
+                       UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0";
+
 /** Players who are not to be named: number => name. Those who asked, and those in federal jail. One query. */
 function courier_hush(): array
 {
     global $db;
     $out = [];
-    foreach ($db->all("SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
-                       UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0") as $r) {
+    foreach ($db->all(MCC_COURIER_HUSH) as $r) {
         $out[(int)$r['userid']] = (string)$r['username'];
     }
     return $out;
@@ -146,7 +148,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
 {
     global $db;
     $hush = courier_hush();
-    $people = $stories = $lines = [];
+    $people = $stories = $lines = $npc = [];
     $who = function (int $id, ?string $name) use (&$people): string {
         $people[$id] = [courier_plain(resident_plain((string)$name)), resident_named($name)];
         return "[[p:{$id}]]";
@@ -205,7 +207,9 @@ function courier_gather(int $from, int $to, array $prev = []): array
             $s = ['t' => 'rare', 'w' => 38, 'f' => ['line' => courier_plain(rtrim($text, '.'))]];
         }
         if ($s === null) {
-            if (count($lines) < 40) {
+            if (wire_npc($w)) {                                              // residents fill what room players leave
+                count($npc) < 15 ? $npc[] = [$who($id, $w['username']), courier_plain($text), $w['kind']] : null;
+            } elseif (count($lines) < 40) {
                 $lines[] = [$id === 0 ? '' : $who($id, $w['username']), courier_plain($text), $w['kind']];
             }
             continue;
@@ -229,6 +233,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
     } elseif ($new) {
         $lines[] = [$who(...$new[0]), 'got off the train yesterday with one bag', 'arrival'];
     }
+    $lines = [...$lines, ...$npc];
 
     // the biggest mugging
     $m = $db->row("SELECT `a`.`attacker`, `a`.`attacked`, `a`.`stole`, `u`.`username`, `v`.`username` AS `them`, `u`.`location` FROM `attacklogs` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`attacker` INNER JOIN `users` AS `v` ON `v`.`userid` = `a`.`attacked`
