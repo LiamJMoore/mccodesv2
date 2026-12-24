@@ -48,6 +48,10 @@ check($after === $before, 'no public figure has moved', [$before, $after]);
 check($one('SELECT COUNT(DISTINCT `username`) FROM `users`') === $one('SELECT COUNT(*) FROM `users`'), 'no two of them share a name');
 check(gang_name_wrong('Fine People (Residents)') !== '' && gang_name_wrong('Fine People') === '', 'players cannot give a gang the mark');
 
+$at = array_column($db->all('SELECT `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `r`.`state` = 1'), 'level');
+$parts = array_map(fn (array $b): int => count(array_filter($at, fn ($l): bool => $l >= $b[0] && $l <= $b[1])), MCC_RESIDENT_LEVELS);
+check(min($parts) >= 3 && max($at) >= 76 && max($at) <= 100, 'they are at every level, high and low', $parts);
+
 // a turn leaves the page as it was
 $ir = $user(2);
 $userid = 2;
@@ -206,7 +210,7 @@ for ($i = 0; $i < 60; $i++) {
 check($one('SELECT SUM(`points`) FROM `v3_turf` WHERE `gang` = ?', [$g['gang']]) <= MCC_RESIDENT_TURF + 4, 'their hold on the city has a limit');
 // making way
 $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` IN (2, 3, 4)', [time()]);
-check(resident_want(50, resident_players()) === 47, 'one makes way for each active player');
+check(resident_want(50, resident_players()) === 50 && resident_want(50, MCC_RESIDENT_ROOM + 3) === 47 && resident_want(50, 999) === 0, 'there is room for the first players, and then one makes way for each');
 resident_set('resident_target', '0');
 $holds = $one("SELECT `bidder` FROM `v3_auctions` WHERE `id` = ?", [$b]);
 for ($i = 0; $i < 60 && $here() > 2; $i++) {

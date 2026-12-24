@@ -7,7 +7,8 @@ declare(strict_types=1);
  *
  * They are honest about it. The mark is part of the name ("Ada Finch (resident)"), so it is there wherever a name is
  * printed; a player's name cannot hold brackets, so nobody can imitate it. They have user_level 0 and never a time
- * they were last seen, so no count of players or of who is online has ever had them in it. They write no mail and no
+ * they were last seen, so no count of players or of who is online has them in it: lists that show them (userlist.php,
+ * usersonline.php) count them apart. They write no mail and no
  * chat, hold no gold, and take no part in leaderboards, contests, elections, the lottery or prizes.
  *
  * They live by the players' rules: every step goes through the same functions a page calls. A few of them get a turn
@@ -17,16 +18,17 @@ declare(strict_types=1);
  * for players. ResidentGangs.php: their gangs. ResidentView.php: what is shown. engine/residents/words.php: the words.
  */
 const MCC_RESIDENT_MARK = '(resident)';
-const MCC_RESIDENT_TARGET = 120;           // residents in an empty city, unless the staff page says otherwise
+const MCC_RESIDENT_TARGET = 250;           // residents in an empty city, unless the staff page says otherwise
 const MCC_RESIDENT_MOST = 300;             // the staff page takes no more than this
-const MCC_RESIDENT_PER_PLAYER = 1;         // residents who make way for each player seen in the last MCC_RESIDENT_ACTIVE_DAYS
+const MCC_RESIDENT_ROOM = 50;              // players seen in the last MCC_RESIDENT_ACTIVE_DAYS there is room for besides...
+const MCC_RESIDENT_PER_PLAYER = 1;         // ...and residents who make way for each one after that
 const MCC_RESIDENT_ACTIVE_DAYS = 3;
 const MCC_RESIDENT_TICK_MS = 3.0;          // no new turn is begun after this long when the job rides on a player's page...
 const MCC_RESIDENT_CRON_MS = 60.0;         // ...or when it runs from the timer, with nobody waiting
 const MCC_RESIDENT_TURN = [1800, 3600];    // seconds between one resident's turns, when there is time for them all
 const MCC_RESIDENT_AWAKE = 15;             // hours of the day they are about
 const MCC_RESIDENT_MOVE = 120;             // seconds between one arrival or departure and the next
-const MCC_RESIDENT_LEVELS = [[1, 5, 30], [6, 12, 30], [13, 22, 20], [23, 35, 13], [36, 55, 7]];      // from, to, how many in a hundred
+const MCC_RESIDENT_LEVELS = [[1, 5, 18], [6, 12, 20], [13, 22, 18], [23, 35, 15], [36, 55, 13], [56, 75, 9], [76, 100, 7]];      // from, to, how many in a hundred
 /** Strength, agility or guard to expect at a level: between two of these it is read off the line. From the battle tent's fighters. */
 const MCC_RESIDENT_CURVE = [1 => 8, 3 => 24, 5 => 58, 10 => 270, 15 => 780, 20 => 1750, 28 => 8300, 36 => 30000, 46 => 98000, 62 => 370000, 80 => 1000000, 100 => 2800000];
 
@@ -77,7 +79,7 @@ function resident_players(): int
 /** How many residents there should be with this many players about. */
 function resident_want(int $target, int $players): int
 {
-    return max(0, $target - MCC_RESIDENT_PER_PLAYER * $players);
+    return max(0, $target - MCC_RESIDENT_PER_PLAYER * max(0, $players - MCC_RESIDENT_ROOM));
 }
 
 /** One line a day for each kind of thing they do. $money: above nothing is money they brought into the game, below it money they took out. */
@@ -116,6 +118,27 @@ function resident_stat(int $level): float
         [$a, $x] = [$b, (float)$y];
     }
     return $x;
+}
+
+/** The level the city is shortest of: the part of MCC_RESIDENT_LEVELS furthest behind its share, and in it a level fewest have. */
+function resident_level_new(): int
+{
+    global $db;
+    $have = array_column($db->all('SELECT `u`.`level`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 GROUP BY `u`.`level`'), 'n', 'level');
+    $all = array_sum($have) + 1;
+    [$most, $in] = [-INF, []];
+    foreach (MCC_RESIDENT_LEVELS as [$from, $to, $share]) {
+        $at = [];
+        foreach (range($from, $to) as $l) {
+            $at[$l] = (int)($have[$l] ?? 0);
+        }
+        $short = $all * $share / 100 - array_sum($at);
+        if ($short > $most) {
+            [$most, $in] = [$short, $at];
+        }
+    }
+    $few = array_keys($in, min($in), true);
+    return $few[random_int(0, count($few) - 1)];
 }
 
 /** Whether they are up at this hour. */
@@ -210,13 +233,13 @@ function resident_housekeeping(array $s): void
     global $db;
     $now = time();
     $m = $s['marks'];
-    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is half full
+    if (empty($m['filled'])) {                                          // a new game should not stand empty for its first players: ten a minute until it is full
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
         $want = resident_want($s['target'], resident_players());
-        for ($n = $here * 2 < $want ? min(10, $want - $here) : 0; $n > 0; $n--) {
+        for ($n = max(0, min(10, $want - $here)); $n > 0; $n--) {
             resident_arrive($here++);
         }
-        $m['filled'] = $here * 2 >= $want ? 1 : 0;
+        $m['filled'] = $here >= $want ? 1 : 0;
         resident_marks_keep($m);
         return;
     }
@@ -271,13 +294,7 @@ function resident_arrive(int $here): int
     if (!$cities) {
         return 0;
     }
-    $n = random_int(1, 100);
-    foreach (MCC_RESIDENT_LEVELS as [$from, $to, $share]) {
-        if (($n -= $share) <= 0) {
-            break;
-        }
-    }
-    $level = random_int($from, $to);
+    $level = resident_level_new();
     // one in four lives where newcomers are for certain; the rest wherever they are allowed to
     $may = array_values(array_filter($cities, fn (array $c): bool => (int)$c['cityminlevel'] <= $level));
     $home = (int)($may ? $may[random_int(1, 4) === 1 ? 0 : random_int(0, count($may) - 1)] : $cities[0])['cityid'];

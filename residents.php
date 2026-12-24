@@ -27,7 +27,7 @@ $token = request_csrf_code('residents');
 $cities = array_column($db->all('SELECT `c`.`cityid`, `c`.`cityname`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `r`.`home` WHERE `r`.`state` = 1 GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `c`.`cityminlevel`, `c`.`cityid`'), null, 'cityid');
 $city = in_int('city', (int)$ir['location'], $_GET);
 $city = isset($cities[$city]) ? $city : (int)(array_key_first($cities) ?? 0);
-echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. As players arrive, they move out.</p>{$said}";
+echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>{$said}";
 $job = resident_job($userid);
 if ($job !== null) {
     echo resident_job_card($job, $token);
@@ -45,7 +45,7 @@ if (count($cities) > 1) {
     echo '</nav>';
 }
 $people = $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `b`.`standing`, `b`.`note` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ? WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY `u`.`level`, `u`.`userid` LIMIT 100', [$userid, $city]);
+    LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ? WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY `u`.`level`, `u`.`userid` LIMIT 200', [$userid, $city]);
 people_prime(array_column($people, 'userid'));
 echo resident_house($people, (string)$cities[$city]['cityname']);
 $up = array_filter($people, fn (array $p): bool => resident_awake((int)$p['starts']) && (int)$p['did_at'] > 0);

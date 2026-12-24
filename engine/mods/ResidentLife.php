@@ -66,7 +66,7 @@ function resident_live(int $id): void
             resident_did($id, 'rest');
             return;
         }
-        if ((int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
+        if ((int)$u['level'] < 100 && (int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
             resident_level($u);
         }
         $marks = resident_settings()['marks'];

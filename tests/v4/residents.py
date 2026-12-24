@@ -89,8 +89,13 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("mailbox.php?action=compose" not in body and "Propose" not in body and "Send cash" not in body and "st-on" not in body, "and offers no letters, money or marriage, and nobody is online")
     check(name.replace(" (resident)", "") in p.get("/residents.php")[2], "they are at home on the residents' page")
     body = p.get("/userlist.php")[2]
-    check("(resident)" not in body and re.search(r"<p class='lede'>4 people", body) is not None, "the list of players has only players in it", re.findall(r"<p class='lede'>.*?</p>", body))
-    check("(resident)" not in p.get("/usersonline.php")[2] and "(resident)" not in p.get("/halloffame.php")[2], "nor are they online or in the hall of fame")
+    check("(resident)" in body and ">4 players</a> and " in body and ">40 residents</a>. Residents are played by the computer" in body, "the list of everybody has them in it, counted apart from players", re.findall(r"<p class='lede'>.*?</p>", body))
+    only = p.get("/userlist.php?who=players")[2]
+    check("(resident)" not in only and "player1" in only and "player1" not in re.search(r"<ol class='people'.*?</ol>", p.get("/userlist.php?who=residents")[2], re.S)[0], "or only the one kind")
+    sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), doing = 'train', starts = HOUR(FROM_UNIXTIME(UNIX_TIMESTAMP())) WHERE userid = {who}")
+    about = p.get("/usersonline.php")[2]
+    check("Residents about" in about and "(resident)" not in about.split("Residents about")[0], "those who are up are shown under the players who are online, never among them")
+    check("(resident)" not in p.get("/halloffame.php")[2], "and they are not in the hall of fame")
     check("(resident)" in p.get("/searchlocation.php?location=1")[2], "in the city they are to be seen, with the mark")
 
     # a job
