@@ -60,7 +60,11 @@
     // ---- pull the page down
     var app = navigator.standalone === true || document.documentElement.hasAttribute('data-pull'), start = null, far = 0, line = null;
     if (!app) { return; }
-    function over(n) { return n.closest('.side-nav,.tabbar,dialog,input,textarea,select') || (function () { for (; n && n !== document.body; n = n.parentElement) { if (n.scrollTop > 0) { return true; } } return false; })(); }
+    function over(n) {
+        if (n.closest('.side-nav,.tabbar,dialog,input,textarea,select')) { return true; }
+        while (n && !n.scrollTop) { n = n.parentElement; }       // the page itself is at its top, or this is not asked
+        return n;
+    }
     document.addEventListener('touchstart', function (e) { start = scrollY <= 0 && e.touches.length === 1 && !over(e.target) ? e.touches[0].clientY : null; far = 0; }, { passive: true });
     document.addEventListener('touchmove', function (e) {
         if (start === null) { return; }
