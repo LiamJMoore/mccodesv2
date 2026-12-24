@@ -274,7 +274,7 @@ function mate_plain_text(string $html, int $most = 170): string
 function mate_a_paper(array $x): array
 {
     $out = [];
-    foreach (wire_lines(8) as $w) {
+    foreach (wire_mixed(8) as $w) {
         $out[] = ['&quot;' . mate_plain_text((string)$w['text']) . '&quot; ' . ucfirst(talk_ago((int)($w['at'] ?? $w['time'] ?? $x['now']), $x['now'])) . '.', 'wire.php', 'The wire'];
     }
     if ($out === []) {

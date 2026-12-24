@@ -15,7 +15,7 @@ declare(strict_types=1);
  * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
- * for players. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ * for players. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentTies.php: feuds, and who hangs up their coat. ResidentView.php: what is shown. engine/residents/words.php: the words.
  *
  * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
  *
@@ -379,6 +379,11 @@ function resident_arrive(int $here): int
     });
 }
 
+/** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, and no fight they are in. */
+const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
+            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
+            AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))";
+
 /** Send one away, those no player knows first. They take their goods off the market and are not seen again until the city needs them. */
 function resident_depart(int $id = 0): int
 {
@@ -386,9 +391,7 @@ function resident_depart(int $id = 0): int
     if ($id === 0) {
         // not while they hold the top bid on a lot, and presidents last, and owners of companies before them: their people have to be seen to
         $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `r`.`userid`
-            WHERE `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
-            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
-            AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
+            WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_FREE_SQL . "
             ORDER BY `g`.`gangID` IS NOT NULL, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`), (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `r`.`came` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {

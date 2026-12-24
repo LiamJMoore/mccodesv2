@@ -41,17 +41,17 @@ echo "</section><section><h4>Still yours</h4><ul class='slip'>";
 foreach (array_slice($is['kept'], 0, 6) as [$name, $href, $n]) {
     echo "<li><a href='{$href}'>" . e($name) . '</a><b>' . money_formatter($n) . '</b></li>';
 }
-echo "<li><a href='inventory.php'>Things in your bag</a><b>" . number_format((int)$db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_userid` = ?', [$userid])) . "</b></li></ul></section></div>";
+echo "<li><a href='inventory.php'>Things in your bag</a><b>" . number_format((int)$a['bag']) . "</b></li></ul></section></div>";
 echo "<div class='back'><section><h4>Three easy things</h4><ol class='easy'>";
 foreach (array_slice($easy, 0, 3) as $s) {
     echo "<li><a href='{$s['href']}'>" . ui_icon($s['icon'], 24) . "<span><b>{$s['title']}</b><small>{$s['text']}</small></span></a></li>";
 }
 $boost = catchup_line($ir);
 echo '</ol>' . ($boost !== '' ? "<p class='quiet'>{$boost}</p>" : '') . "</section><section><h4>What changed</h4><ul class='changed'>";
-foreach (kin_changes($ir, (int)$a['left_at']) as [$icon, $html]) {
+foreach (kin_changes($ir, (int)$a['left_at'], false) as [$icon, $html]) {
     echo '<li>' . ui_icon($icon, 20) . "<span>{$html}</span></li>";
 }
-echo '</ul></section></div>';
+echo '</ul></section></div>' . city_digest((int)$a['left_at'], $userid, 'What the city did');
 $doors = doors_new($ir, (int)$a['left_at']);
 if ($doors) {
     echo "<section class='doors'><h4>New since you left</h4><ul>";

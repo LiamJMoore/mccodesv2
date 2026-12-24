@@ -76,7 +76,8 @@ function resident_panel(array $u, array $me): string
 {
     global $db;
     $id = (int)$u['userid'];
-    $r = $db->row('SELECT `r`.*, `v`.`username` AS `rname`, (SELECT COUNT(*) FROM `v4_motor_cars` AS `c` WHERE `c`.`userid` = `r`.`userid`) AS `cars` FROM `v4_residents` AS `r` LEFT JOIN `users` AS `v` ON `v`.`userid` = `r`.`rival` WHERE `r`.`userid` = ?', [$id]);
+    $r = $db->row('SELECT `r`.*, `v`.`username` AS `rname`, IF(`t`.`a` = `r`.`userid`, `t`.`won_a`, `t`.`won_b`) AS `feud_won`, IF(`t`.`a` = `r`.`userid`, `t`.`won_b`, `t`.`won_a`) AS `feud_lost`, (SELECT COUNT(*) FROM `v4_motor_cars` AS `c` WHERE `c`.`userid` = `r`.`userid`) AS `cars` FROM `v4_residents` AS `r` LEFT JOIN `users` AS `v` ON `v`.`userid` = `r`.`rival`
+        LEFT JOIN `v4_resident_ties` AS `t` ON `t`.`a` = LEAST(`r`.`userid`, `r`.`rival`) AND `t`.`b` = GREATEST(`r`.`userid`, `r`.`rival`) AND `t`.`kind` = \'feud\' WHERE `r`.`userid` = ?', [$id]);
     if ($r === null) {
         return '';
     }
@@ -88,12 +89,15 @@ function resident_panel(array $u, array $me): string
     $temper = $w['tempers'][$r['temper']];
     $far = min(100, (int)round((int)$r['got'] * 100 / max(1, (int)$r['goal'])));
     $out = "<section class='rp'><p class='rp-what'>A resident: a character played by the computer, not a person. They never write or chat.</p>";
+    if ((int)$r['state'] === 2) {
+        return $out . '<p>They hung up their coat on ' . date('j F Y', (int)$r['due']) . ' and will not be back.</p></section>';
+    }
     if ((int)$r['state'] !== 1) {
         return $out . '<p>They have left the city, for now. Residents make way as players arrive.</p></section>';
     }
     $out .= "<blockquote class='rp-says'>" . resident_line($r, $bond, $name, $rival, text_from_html((string)($u['cityname'] ?? 'this city'))) . "</blockquote><dl class='rp-facts'><div><dt>Trade</dt><dd>" . e($w['trades'][$r['trade']][0]) . '</dd></div><div><dt>Now</dt><dd>' . e(resident_doing($r))
         . '</dd></div><div><dt>Temper</dt><dd>' . e($temper[0]) . '<small>' . e($temper[1]) . '</small></dd></div><div><dt>About from</dt><dd>' . resident_hours((int)$r['starts']) . "<small>City time. It is " . date('g:i a') . '.</small></dd></div>'
-        . ($rival !== '' ? "<div><dt>Cannot stand</dt><dd><a href='viewuser.php?u={$r['rival']}'>" . e($rival) . '</a></dd></div>' : '')
+        . ($rival !== '' ? '<div><dt>' . ($r['feud_won'] !== null ? 'Feud with' : 'Cannot stand') . "</dt><dd><a href='viewuser.php?u={$r['rival']}'>" . e($rival) . '</a>' . ($r['feud_won'] !== null ? "<small>{$r['feud_won']} won, {$r['feud_lost']} lost</small>" : '') . '</dd></div>' : '')
         . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div><div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
         . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
         . ((int)$bond['revenge'] > 0 && (int)$me['level'] >= MCC_RESIDENT_FAIR_LEVEL ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';

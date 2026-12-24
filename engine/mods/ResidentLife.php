@@ -141,7 +141,7 @@ function resident_got(int $id, string $ambition): void
 
 /**
  * Write something residents have done in their story book (v4_resident_news). Nothing else: resident_news_out() chooses what the Wire hears of. Plain
- * text that follows the name of $id. $kind: 'fight' and 'gang' go on the Wire as that, any other as a happening. $big: 1 for the book alone, 2 for news,
+ * text that follows the name of $id. $kind: see resident_news_kind(). $big: 1 for the book alone, 2 for news,
  * 3 for news that goes first. $b: whom they did it to. In a turn's transaction, so a turn that is undone leaves no story.
  */
 function resident_news(string $kind, int $id, string $text, int $city = 0, int $big = 1, int $b = 0, int $gang = 0): void
@@ -151,6 +151,12 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
     if ($n % 200 === 0) {
         $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?)', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
     }
+}
+
+/** The kind of news the Wire has a story of this kind as. */
+function resident_news_kind(string $kind): string
+{
+    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime'][$kind] ?? 'event';
 }
 
 /** Put the best story of the last hours on the Wire, if residents have not had a line lately: the front page belongs to players. $m: the marks, which it keeps. Whether it posted one. */
@@ -172,7 +178,7 @@ function resident_news_out(array &$m): bool
     }
     $db->transaction(function () use ($db, $n): void {
         if ($db->exec('UPDATE `v4_resident_news` SET `wired` = 1 WHERE `id` = ? AND `wired` = 0', [(int)$n['id']]) === 1) {
-            wire_post(in_array($n['kind'], ['fight', 'gang'], true) ? $n['kind'] : 'event', (int)$n['a'], (string)$n['text'], (int)$n['city']);
+            wire_post(resident_news_kind((string)$n['kind']), (int)$n['a'], (string)$n['text'], (int)$n['city']);
         }
     });
     $m['news'] = $now;
@@ -364,7 +370,11 @@ function resident_fight(int $id, int $target, string $how): string
             resident_bond($id, $target, $out === 'won' ? 1 : -1, $out === 'won' ? 'gotback' : 'missed', ['hit' => time(), 'revenge' => 0]);
         } else {
             resident_book('fights');
-            resident_news('fight', $out === 'won' ? $id : $target, 'got the better of ' . ($out === 'won' ? $them : $me)['username'], (int)$me['location'], 1, $out === 'won' ? $target : $id);
+            if ($out !== 'drawn') {
+                $loser = (string)($out === 'won' ? $them : $me)['username'];
+                resident_news('fight', $w, "got the better of {$loser}", (int)$me['location'], 1, $l);
+                resident_ties_fought($w, $l, $loser, (int)$me['location']);
+            }
         }
         return $out;
     });
