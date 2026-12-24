@@ -149,7 +149,7 @@ if ($g === null) {
     } else {
         $foes['0'] = $held['mob']['name'] . ', whose streets they are';
     }
-    foreach ($held['gang'] > 0 ? [] : $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, COUNT(*) AS `n` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND (`u`.`user_level` = 0 OR (`u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`signedup` < ?)) GROUP BY `g`.`gangID`, `g`.`gangNAME` HAVING COUNT(*) >= ? ORDER BY MAX(`g`.`gangRESPECT`) DESC, `g`.`gangID` LIMIT 60', [$mygang, MCC_SIEGE_GROWN, time() - MCC_SIEGE_AWAY, time() - MCC_SIEGE_DAYS * 86400, MCC_SIEGE_ABLE]) as $x) {
+    foreach ($held['gang'] > 0 ? [] : $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, COUNT(*) AS `n` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND (`u`.`user_level` = 0 OR (`u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`signedup` < ?)) GROUP BY `g`.`gangID`, `g`.`gangNAME` HAVING COUNT(*) >= ? ORDER BY `g`.`gangNAME` LIKE \'%(residents)\', MAX(`g`.`gangRESPECT`) DESC, `g`.`gangID` LIMIT 60', [$mygang, MCC_SIEGE_GROWN, time() - MCC_SIEGE_AWAY, time() - MCC_SIEGE_DAYS * 86400, MCC_SIEGE_ABLE]) as $x) {
         $foes[(string)$x['gangID']] ??= gang_plain($x['gangNAME']) . ", {$x['n']} who could turn out";
     }
     $hours = [];

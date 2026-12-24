@@ -124,11 +124,11 @@ function pact_word(int $gang): array
     return array_map('intval', $r);
 }
 
-/** The charter of a gang that residents run, or ''. */
+/** How a gang that residents run deals with others, by its charter: a key of MCC_PACT_MANNERS. '' for a players' gang. */
 function pact_manner(int $gang): string
 {
     global $db;
-    $GLOBALS['mcc_pact_manners'] ??= array_column($db->all('SELECT `gang`, `charter` FROM `v4_resident_gangs`'), 'charter', 'gang');
+    $GLOBALS['mcc_pact_manners'] ??= array_map('resident_manner', array_column($db->all('SELECT `gang`, `charter` FROM `v4_resident_gangs`'), 'charter', 'gang'));
     return (string)($GLOBALS['mcc_pact_manners'][$gang] ?? '');
 }
 
@@ -583,6 +583,7 @@ function pact_call(int $gang, int $by, int $pact, int $war): array
             $db->value('SELECT 1 FROM `v4_pact_calls` WHERE `pact` = ? AND `caller` = ? AND (`war` = ? OR `at` > ?)', [$pact, $gang, $war, $now - MCC_PACT_CALL_EVERY]) !== null => 'You have called them already. An ally is not a doorbell: once a week.',
             (int)$db->value("SELECT COUNT(*) FROM `v4_pact_calls` WHERE `war` = ? AND `enemy` = ? AND `state` IN ('open', 'met')", [$war, $enemy], 0) >= MCC_PACT_CALL_MOST => 'You have ' . MCC_PACT_CALL_MOST . ' allies in this war already, and more would not be a war.',
             (int)$db->value('SELECT MAX(`ended`) FROM `v4_wars` WHERE (`a` = ? AND `b` = ?) OR (`a` = ? AND `b` = ?)', [$ally, $enemy, $enemy, $ally], 0) > $now - MCC_WAR_TRUCE_HOURS * 3600 => 'They have only just made peace with those people, and the truce holds them. Ask again when it is over.',
+            pact_manner($ally) !== '' && pact_manner($enemy) === '' && !gang_war_between($ally, $enemy) && resident_war_rest($enemy) => 'Residents have begun a war on those people in the last fortnight, and will not begin another. Nobody has broken their word.',
             default => null,
         };
         if ($why !== null) {
@@ -800,7 +801,7 @@ function pact_residents(int $now): void
     }
     $marks = implode(', ', array_fill(0, count($boss), '?'));
     $ids = array_map('intval', array_keys($boss));
-    foreach ($db->all("SELECT * FROM `v4_pacts` WHERE `state` = 'on' AND (`a` IN ({$marks}) OR `b` IN ({$marks})) ORDER BY `id` LIMIT 40", [...$ids, ...$ids]) as $p) {
+    foreach ($db->all("SELECT * FROM `v4_pacts` WHERE `state` = 'on' AND (`a` IN ({$marks}) OR `b` IN ({$marks})) ORDER BY RAND() LIMIT 40", [...$ids, ...$ids]) as $p) {
         foreach (['a', 'b'] as $side) {
             $g = (int)$p[$side];
             if (!isset($boss[$g])) {
@@ -811,8 +812,8 @@ function pact_residents(int $now): void
                 continue 2;
             }
             $arms = pact_terms($p)['arms'] ?? null;
-            $war = $arms === null ? null : $db->row('SELECT `w`.`warID` FROM `gangwars` AS `w` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID` WHERE `w`.`warDECLARED` = ? AND `w`.`warDECLARER` <> ? AND `w`.`warTIME` < ? AND ' . MCC_WAR_LIVE . ' LIMIT 1', [$g, (int)$p[pact_other($side)], $now - 2 * 3600]);
-            if ($war !== null) {
+            $war = $arms === null ? null : $db->row('SELECT `w`.`warID`, `w`.`warDECLARER` FROM `gangwars` AS `w` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID` WHERE `w`.`warDECLARED` = ? AND `w`.`warDECLARER` <> ? AND `w`.`warTIME` < ? AND ' . MCC_WAR_LIVE . ' LIMIT 1', [$g, (int)$p[pact_other($side)], $now - 2 * 3600]);
+            if ($war !== null && !(isset($boss[(int)$p[pact_other($side)]], $boss[(int)$war['warDECLARER']]) && resident_wars() >= MCC_RESIDENT_WARS)) {
                 pact_call($g, (int)$boss[$g], (int)$p['id'], (int)$war['warID']);          // refused if they have called this week
             }
         }
@@ -841,7 +842,9 @@ function pact_resident_offer(int $gang, int $now, int $to = 0): ?int
         $to = (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0 AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`)
             AND NOT EXISTS (SELECT 1 FROM `v4_pacts` AS `q` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `q`.`a` WHERE `q`.`b` = `g`.`gangID` AND `q`.`offered` > ?) ORDER BY RAND() LIMIT 1", [$now - 3 * 86400, ...$args, $now - 4 * 86400], 0);
     }
-    $to = $to ?: (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free} ORDER BY RAND() LIMIT 1", [$gang, ...$args], 0);
+    $to = $to ?: (int)$db->value("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND {$free}
+        AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `m` WHERE `m`.`gang` IN (`g`.`gangID`, ?) AND (SELECT COUNT(*) FROM `v4_pacts` AS `k` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = IF(`k`.`a` = `m`.`gang`, `k`.`b`, `k`.`a`) WHERE `k`.`state` = 'on' AND (`k`.`a` = `m`.`gang` OR `k`.`b` = `m`.`gang`)) >= 2)
+        ORDER BY RAND() LIMIT 1", [$gang, ...$args, $gang], 0);         // two friends of their own kind each, or there would be nobody left to quarrel with
     if ($to === 0) {
         return null;
     }

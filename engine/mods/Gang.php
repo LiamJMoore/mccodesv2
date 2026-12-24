@@ -837,6 +837,7 @@ function gang_close(array $g, bool $said = false): void
     $may = null;
     if ($city !== null) {
         $may = resident_gang_vault_trim($gang);
+        $said || resident_charter_rest($gang, 'broken');
         $g = ['gangMONEY' => min((int)$g['gangMONEY'], $may['money']), 'gangCRYSTALS' => min((int)$g['gangCRYSTALS'], $may['crystals'])] + $g;
         $said || resident_news('gang', (int)$g['gangPRESIDENT'], 'has lost ' . gang_plain($g['gangNAME']) . ', which was broken in a war', (int)$city, 1, 0, $gang);
         unset($GLOBALS['mcc_pact_manners']);

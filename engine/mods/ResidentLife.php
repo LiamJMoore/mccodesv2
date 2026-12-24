@@ -77,12 +77,7 @@ function resident_live(int $id): void
             resident_level($u);
         }
         $marks = resident_settings()['marks'];
-        $gang = (int)$u['gang'] > 0 ? $db->row('SELECT `x`.*, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [(int)$u['gang']]) : null;
-        if ($gang !== null && (int)$gang['gangPRESIDENT'] === $id && random_int(1, 2) === 1 && resident_gang_turn($gang, $u)) {
-            resident_did($id, 'gang');
-            return;
-        }
-        if (resident_grudge($r, $u, $marks) || resident_duels($id, $u)) {
+        if (resident_grudge($r, $u, $marks) || resident_war_turn($u) || resident_duels($id, $u)) {
             return;
         }
         $w = resident_words()['trades'][$r['trade']][2] ?? [];

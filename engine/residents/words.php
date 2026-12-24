@@ -81,12 +81,17 @@ return [
     'carry' => ['A letter for a lady in {what}. Go there, put it under the door, and I will hear about it.', 'Take this envelope to {what}. It is not heavy. Do not say that you thought about opening it.', 'I need somebody seen in {what} wearing my hat. You have the head for it.'],
 ],
 
-// key => [name, tag, founding words, what gets you in, lowest level, lowest standing]
+// key => [name, tag, founding words, what gets you in, lowest level, lowest standing, how they deal (a key of MCC_PACT_MANNERS), the level their own people are around]
 'gangs' => [
-    'tally' => ['The Tally Clerks', 'TALLY', "Dock accountants who found out that the numbers go both ways. They count everything, including you.\n\nThey keep a book of who owes what, and read from it at funerals.", 'Good with money, or at least careful near it. Level 5.', 5, -2],
-    'lamps' => ['Lamplighters Local 9', 'LAMPS', "The union lost its lamps to electricity and kept the ladders.\n\nThey know every upstairs window in the city, and which ones are painted shut.", 'Anybody with a trade and a head for heights. Any level.', 1, -4],
-    'choir' => ['St Brannock Choir', 'CHOIR', "Eight voices, one hymn, no alibis. They really do sing. It is not good.\n\nPractice is on Thursdays. Bring something heavy.", 'You are asked in, not let in. Do one of them a good turn first.', 3, 1],
-    'eels' => ['The Eel Pie Regulars', 'EELS', "They met over a bad lunch and stayed for the grudge.\n\nThe pie shop has closed four times. They have reopened it five.", 'Level 8, and a strong stomach.', 8, -3],
-    'widow' => ['Mrs Tolliver\'s Nephews', 'NEPHEW', "None of them is related to her, or to each other. She has never been seen angry, and nobody wishes to be there.\n\nShe sends a card at new year.", 'Manners. She can tell. Level 12.', 12, 0],
+    'tally' => ['The Tally Clerks', 'TALLY', "Dock accountants who found out that the numbers go both ways. They count everything, including you.\n\nThey keep a book of who owes what, and read from it at funerals.", 'Good with money, or at least careful near it. Level 5.', 5, -2, 'tally', 16],
+    'lamps' => ['Lamplighters Local 9', 'LAMPS', "The union lost its lamps to electricity and kept the ladders.\n\nThey know every upstairs window in the city, and which ones are painted shut.", 'Anybody with a trade and a head for heights. Any level.', 1, -4, 'lamps', 2],
+    'choir' => ['St Brannock Choir', 'CHOIR', "Eight voices, one hymn, no alibis. They really do sing. It is not good.\n\nPractice is on Thursdays. Bring something heavy.", 'You are asked in, not let in. Do one of them a good turn first.', 3, 1, 'choir', 6],
+    'eels' => ['The Eel Pie Regulars', 'EELS', "They met over a bad lunch and stayed for the grudge.\n\nThe pie shop has closed four times. They have reopened it five.", 'Level 8, and a strong stomach.', 8, -3, 'eels', 36],
+    'widow' => ['Mrs Tolliver\'s Nephews', 'NEPHEW', "None of them is related to her, or to each other. She has never been seen angry, and nobody wishes to be there.\n\nShe sends a card at new year.", 'Manners. She can tell. Level 12.', 12, 0, 'widow', 52],
+    'ferry' => ['The Last Ferry', 'FERRY', "The company closed in the spring. Nobody told the night crew, who still clock on.\n\nThey will take anybody across. They do not ask what is in the bag, but they do lift it, and look at you.", 'Anybody who can stay awake. Any level.', 1, -4, 'lamps', 24],
+    'pigeon' => ['Mill Lane Pigeon Club', 'PIGEON', "Eight members, forty birds, and a great deal of post that has never seen a postmark.\n\nThe birds are insured. The members are not.", 'You will be handed a bird. It decides. Level 5.', 5, -2, 'eels', 30],
+    'ushers' => ['The Second Interval', 'USHERS', "Theatre ushers who found that the best of the evening goes on in the cloakroom.\n\nThey have seen the last act of everything and the first act of nothing.", 'Level 15, and shoes that do not squeak.', 15, -2, 'eels', 45],
+    'glass' => ['The Honest Glaziers', 'PANE', "They mend shop windows. Trade was slow until they took an interest in the other half of it.\n\nEvery pane is guaranteed for as long as you go on paying.", 'A good arm, and an alibi for it. Level 25.', 25, -1, 'tally', 60],
+    'supper' => ['The Cold Supper Club', 'SUPPER', "They dine at midnight, on what somebody else was going to have.\n\nThere is always one empty chair at the table. It is thought rude to ask.", 'Level 40. Bring a dish, and nobody you would miss.', 40, 0, 'tally', 70],
 ],
 ];

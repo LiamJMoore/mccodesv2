@@ -219,7 +219,11 @@ $db->exec('DELETE FROM `v3_auctions`');
 
 // their gangs: the vault
 $db->exec('DELETE FROM `v4_resident_news`');
+foreach ([1, 2, 3] as $i) {                                // a gang of theirs has a city to itself, and half of a small world stays without
+    $db->insert('cities', ['cityname' => "Out There {$i}", 'citydesc' => '', 'cityminlevel' => 1]);
+}
 $make = function () use ($db): array {
+    $db->exec('DELETE FROM `v4_resident_charters`');                     // no name has to rest: tests/v4/resident_gangs.py is about that
     $db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0, `hp` = `maxhp` WHERE `user_level` = 0');
     $had = array_column($db->all('SELECT `gang` FROM `v4_resident_gangs`'), 'gang');
     for ($i = 0; $i < 40 && count($had) === count($now = array_column($db->all('SELECT `gang` FROM `v4_resident_gangs`'), 'gang')); $i++) {

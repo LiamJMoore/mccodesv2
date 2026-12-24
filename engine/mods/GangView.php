@@ -37,7 +37,8 @@ function yg_home(array $y): void
     if ($roll !== null && $roll['count'] > 0) {
         echo yg_roll($roll);
     }
-    $goal = gang_goal($g, count($members), $y['board']);
+    // residents do nothing that a week's goal counts, so it is made for the players there are
+    $goal = gang_goal($g, count(array_filter($members, fn (array $m): bool => !resident_named($m['username']))), $y['board']);
     echo "<section class='yg-goal'><h4>This week</h4><p>" . $goal['text'] . '. ' . number_format($goal['have']) . ' so far.</p>' . yg_bar($goal['have'], (int)$goal['target'], number_format($goal['have']) . ' of ' . number_format((int)$goal['target']))
         . '<p class="quiet">' . ((int)$goal['paid'] === 1 ? money_formatter((int)$goal['money']) . ' is in the vault for it. A new one on Monday.' : money_formatter((int)$goal['money']) . ' to the vault when it is done.') . '</p></section>';
     $mine = $y['board'][$userid] ?? ['points' => 0, 'did' => []];
