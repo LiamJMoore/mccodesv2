@@ -73,8 +73,9 @@ check(resident_round(5000.0, 5) === 0, 'a second page at the same moment does no
 check(resident_round(5000.0, 5, true) === 5, 'the timer need not wait for it');
 $n = resident_round(0.0, 80, true);
 check($n === 1, 'one turn at least, however late it is', $n);
+$from = time();                           // it is booked as the round begins, and the round may take a while
 $n = resident_round(20000.0, 80, true);
-check($n === $here - 11 && abs($due() - time() - MCC_ROUND_EVERY) <= 1, 'when all have had theirs it is a minute to the next', [$n, $due() - time()]);
+check($n === $here - 11 && abs($due() - $from - MCC_ROUND_EVERY) <= 1, 'when all have had theirs it is a minute to the next', [$n, $due() - $from]);
 $m = $marks();
 check($m['round_turns'] === $n && $m['round_ms'] > 0 && array_sum($m['round_tens']) === $here && $m['filled'] === 1, 'what it did is noted, and the other marks are as they were', $m);
 $db->exec('UPDATE `v4_residents` SET `due` = 1');
