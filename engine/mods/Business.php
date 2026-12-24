@@ -809,8 +809,9 @@ function firm_part(array &$f, array $s): int
     if ($db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ?', [$s['userid'], $f['id']]) !== 1) {
         return 0;
     }
-    $from = max((int)$s['since'], firm_midnight(firm_today() - 1));
-    $due = $f['state'] === 'open' ? (int)floor((int)$s['wage'] * min(86400, max(0, time() - $from)) / 86400) : 0;
+    $last = min(firm_today() - 1, max($f['day'], firm_today() - MCC_FIRM_SHUTTERS));      // the days since the last one that was closed: a company of residents can shut before yesterday has been
+    $from = max((int)$s['since'], firm_midnight($last));
+    $due = $f['state'] === 'open' ? (int)floor((int)$s['wage'] * max(0, time() - $from) / 86400) : 0;
     $paid = min($due, $f['till']);
     if ($paid > 0) {
         $f['till'] -= $paid;
