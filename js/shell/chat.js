@@ -5,15 +5,15 @@
     var KEY = 'mcc-chat-new', open = document.querySelector('[data-chat]');
     function mark(rooms) {
         var here = open && open.getAttribute('data-room');
-        var any = Object.keys(rooms).some(function (r) { return rooms[r] && r !== here; });
+        function unread(r) { return rooms[r] && r !== here; }
+        var any = Object.keys(rooms).some(unread);
         document.querySelectorAll('.side [href="chat.php"], .side [href$=people], .places [href="chat.php"]').forEach(function (a) {
             var b = a.querySelector('.nav-badge');
             if (any && !b) { b = document.createElement('em'); b.className = 'nav-badge'; b.textContent = 'new'; a.appendChild(b); }
             if (!any && b && b.textContent === 'new') { b.remove(); }
         });
         document.querySelectorAll('.chat-tabs [data-room]').forEach(function (t) {
-            var r = t.getAttribute('data-room');
-            t.querySelector('.chat-new').hidden = !(rooms[r] && r !== here);
+            t.querySelector('.chat-new').hidden = !unread(t.getAttribute('data-room'));
         });
     }
     document.addEventListener('mcc:live', function (e) {
