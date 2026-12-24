@@ -11,7 +11,7 @@ declare(strict_types=1);
  * resident_race_most(), one a day.
  */
 const MCC_RESIDENT_FAIR_LEVEL = 5;         // they do not attack anybody below this level...
-const MCC_RESIDENT_FAIR_DAYS = 3;          // ...or who joined less than this many days ago...
+const MCC_RESIDENT_FAIR_DAYS = 5;          // ...or who joined less than this many days ago...
 const MCC_RESIDENT_FAIR_SEEN = 900;        // ...or has not been about for this many seconds...
 const MCC_RESIDENT_FAIR_ODDS = [0.6, 1.5]; // ...or where it is not near an even fight (see fight_read)...
 const MCC_RESIDENT_MUG_LEVEL = 10;         // ...and below this one they take nothing from anybody they beat...
@@ -35,7 +35,11 @@ function resident_turn(int $id): void
 {
     global $db;
     try {
-        $db->transaction(fn () => resident_live($id));
+        $db->transaction(function () use ($id): void {
+            $GLOBALS['mcc_resident_word'] = [];
+            resident_live($id);
+            resident_words_out();
+        });
     } catch (Throwable $e) {
         $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [time() + resident_gap(), $id]);
         throw $e;
@@ -432,7 +436,12 @@ function resident_remember(array $r, array $u): void
             continue;
         }
         $hurt = in_array($note, ['mugged', 'beat'], true);
-        resident_bond($id, $who, $by, $note, $hurt ? ['revenge' => random_int(1, 100) <= $odds ? time() + random_int(...MCC_RESIDENT_REVENGE) : 0] : []);
+        $when = $hurt && random_int(1, 100) <= $odds ? time() + random_int(...MCC_RESIDENT_REVENGE) : 0;
+        $was = $by > 0 ? (int)resident_bond_of($id, $who)['standing'] : 0;
+        resident_bond($id, $who, $by, $note, $hurt ? ['revenge' => $when] : []);
+        if ($when > 0 || resident_warms($was, $by)) {
+            resident_word($id, $who, $when > 0 ? 'sore' : 'friend');
+        }
         if ($hurt) {
             $db->exec('UPDATE `v4_resident_bonds` SET `beaten` = `beaten` + 1 WHERE `resident` = ? AND `userid` = ?', [$id, $who]);
             $db->exec('UPDATE `v4_residents` SET `losses` = `losses` + 1 WHERE `userid` = ?', [$id]);
@@ -609,7 +618,11 @@ function resident_job_done(int $player): int|string
         $paid = (int)$j['pay'];
         wallet_give($player, 'money', $paid);
         resident_book('jobs', $paid);
+        $was = (int)resident_bond_of((int)$j['resident'], $player)['standing'];
         resident_bond((int)$j['resident'], $player, 2, 'job', ['revenge' => 0]);
+        if (resident_warms($was, 2)) {
+            resident_word_out((int)$j['resident'], $player, 'friend');
+        }
         return true;
     });
     return $paid > 0 && $why === 'You have been paid for that.' ? $paid : $why;

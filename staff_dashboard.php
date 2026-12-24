@@ -61,7 +61,7 @@ echo '</dl></section><section><h4>Around the city</h4><dl>';
 foreach (dash_mods() as $label => $value) {
     echo $line($label, number_format($value));
 }
-echo '</dl></section></div>';
+echo '</dl></section>' . city_money_panel() . '</div>';
 
 if ($admin) {
     echo newcomers_part();                   // where new players stop (engine/mods/Newcomers.php)
