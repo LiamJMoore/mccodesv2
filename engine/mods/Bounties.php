@@ -257,7 +257,8 @@ function bounty_seen_off(array $hunter, array $target): string
     }
     wallet_give($t, 'money', $paid);
     if ($down > 0) {
-        wire_post('fight', $t, 'has outlived a price of ' . money_formatter($gone) . ' on their head', (int)$target['location']);
+        $did = 'has outlived a price of ' . money_formatter($gone) . ' on their head';
+        resident_named($target['username']) ? resident_news('price', $t, $did, (int)$target['location'], 2) : wire_post('fight', $t, $did, (int)$target['location']);
     }
     return ' They were after the price on your head' . ($paid > 0 ? ', and seeing them off earned you ' . money_formatter($paid) : '') . '. ' . ($down > 0 ? 'Word is out, and ' . ($down === count($open) ? 'the price has come down.' : ($down === 1 ? 'one of the prices has come down.' : "{$down} of the prices have come down.")) : "That is {$most} of {$need}.");
 }
@@ -320,34 +321,45 @@ function bounty_on(int $target): int
     return (int)$db->value("SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open'", [$target]);
 }
 
-/** The hitlist: players with a price on their head, biggest first. With $only just that one, who may be too far down to be on it. */
+/** The hitlist: people with a price on their head, the biggest first, and those only residents would pay for after the others. With $only just that one, who may be too far down to be on it. */
 function bounty_hitlist(int $limit = 50, int $only = 0): array
 {
     global $db;
     return $db->all(
-        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`
-         FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
-         WHERE `b`.`status` = 'open'" . ($only > 0 ? " AND `b`.`target` = {$only}" : '') . " GROUP BY `b`.`target` ORDER BY `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
+        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, MAX(`p`.`userid` IS NULL) AS `wanted`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`
+         FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target` LEFT JOIN `v4_residents` AS `p` ON `p`.`userid` = `b`.`placer`
+         WHERE `b`.`status` = 'open'" . ($only > 0 ? " AND `b`.`target` = {$only}" : '') . " GROUP BY `b`.`target` ORDER BY `wanted` DESC, `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
 }
 
 /**
  * Pay out every open bounty on $target to $collector, except any the collector placed themselves (you cannot be
- * paid for your own contract). Returns ['count' => , 'total' => ]. Each bounty goes from open to collected in a
- * locked step, so it is paid once.
+ * paid for your own contract) and any a resident placed that is more than residents still pay the collector today:
+ * those stay up. Returns ['count' => , 'total' => ], and 'left' => how many of those there were, if any. Each bounty goes from open to collected in a
+ * locked step, so it is paid once. What a resident pays for teaches nothing towards missions, ladders or achievements.
  */
 function bounty_collect(int $collector, int $target, string $collector_name = ''): array
 {
     global $db;
     $got = ['count' => 0, 'total' => 0];
-    $db->transaction(function () use ($db, $collector, $target, $collector_name, &$got) {
+    $counts = 0;
+    $db->transaction(function () use ($db, $collector, $target, $collector_name, &$got, &$counts) {
+        $counts = 0;
         $got = ['count' => 0, 'total' => 0];
         bounty_lock($collector, $target);
         $open = $db->all("SELECT `id`, `amount`, `placer` FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open' AND `placer` <> ? FOR UPDATE", [$target, $collector]);
         if (!$open) {
             return;
         }
+        $placers = array_values(array_unique(array_map('intval', array_column($open, 'placer'))));
+        $residents = array_flip(array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `userid` IN (' . implode(', ', $placers) . ')'), 'userid'));
         $target_name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$target], 'someone');
         foreach ($open as $b) {
+            if (!isset($residents[(int)$b['placer']])) {
+                $counts++;
+            } elseif (!resident_price_pays($collector, (int)$b['amount'])) {
+                $got['left'] = ($got['left'] ?? 0) + 1;
+                continue;
+            }
             $db->exec("UPDATE `v3_bounties` SET `status` = 'collected', `collector` = ?, `closed` = ? WHERE `id` = ?", [$collector, time(), (int)$b['id']]);
             $got['count']++;
             $got['total'] += (int)$b['amount'];
@@ -356,8 +368,8 @@ function bounty_collect(int $collector, int $target, string $collector_name = ''
         }
         wallet_give($collector, 'money', $got['total']);
     });
-    if ($got['count'] > 0 && function_exists('progress_add')) {
-        progress_add($collector, 'bounties', $got['count']);
+    if ($counts > 0 && function_exists('progress_add')) {
+        progress_add($collector, 'bounties', $counts);
     }
     return $got;
 }
@@ -380,9 +392,14 @@ fight_listen(function (array $winner, array $loser, string $how, array $result):
         return bounty_on((int)$loser['userid']) > 0 ? 'There was a bounty on their head, but it is only paid for a mugging or a hospitalisation.' : null;
     }
     $got = bounty_collect((int)$winner['userid'], (int)$loser['userid'], (string)$winner['username']);
-    return $got['count'] > 0
-        ? '<b>Bounty collected!</b> There was a price on their head: you are paid ' . money_formatter($got['total']) . '.'
-        : null;
+    $said = [];
+    if ($got['count'] > 0) {
+        $said[] = '<b>Bounty collected!</b> There was a price on their head: you are paid ' . money_formatter($got['total']) . '.';
+    }
+    if (isset($got['left'])) {
+        $said[] = 'A resident has put a price on them too, but it is more than residents will pay you today. The poster stays up.';
+    }
+    return $said ? implode(' ', $said) : null;
 });
 
 /** The skyline asks this on every page: once an hour, whoever is about has the old posters taken down. */

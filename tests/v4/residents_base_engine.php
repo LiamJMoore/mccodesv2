@@ -311,6 +311,7 @@ resident_gang_fold((int)$g['gangID']);
 check($one('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [(int)$g['gangID']]) === 0 && $one('SELECT SUM(`crystals`) FROM `users` WHERE `user_level` = 0') === 0 && $one("SELECT COUNT(*) FROM `v4_resident_news` WHERE `gang` = ? AND `big` = 3 AND `text` LIKE 'has turned the key on%'", [(int)$g['gangID']]) === 1, 'one with nobody left closes, and that is a story');
 
 // leaving
+$db->exec('DELETE FROM `v3_bounties`');                                 // they may have put prices on one another by now
 $go = $ids[12];
 $db->exec('UPDATE `users` SET `gang` = 0, `bankmoney` = -1, `money` = 0 WHERE `userid` = 2');
 $price = fn (int $target, int $placer): int => $db->insert('v3_bounties', ['target' => $target, 'placer' => $placer, 'amount' => 5000, 'anonymous' => 0, 'placed' => time(), 'status' => 'open', 'ends' => time() + 9999]);
