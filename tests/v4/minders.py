@@ -197,9 +197,15 @@ def turns(s, page, most=80):
 
 def street(s, other):
     print("In the street")
-    fresh()
-    face, page = start(s)
-    plain = queries(face), max(queries(p) for p in turns(s, page)[1:-1])        # what these pages cost with nobody hired
+    # what these pages cost with nobody hired. A blow that lands is written down, so a turn costs up to two more than one in which both miss: fight until both have been seen
+    costs = []
+    for _ in range(8):
+        fresh()
+        face, page = start(s)
+        costs += [queries(p) for p in turns(s, page)[1:-1]]
+        if costs and max(costs) - min(costs) >= 2:
+            break
+    plain = queries(face), max(costs)
     fresh()
     for sh in ("day", "night"):
         guard(3, post="street", shift=sh, grade=5, loyal=100, name="Marlo Voss", trade="soldier")
