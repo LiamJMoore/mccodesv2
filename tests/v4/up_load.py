@@ -319,7 +319,7 @@ def railway(p1, twin, p3):
             $db->exec('UPDATE users SET money = 0, brave = 100, maxbrave = 100, jail = 0, hospital = 0, hp = maxhp WHERE userid = 2'); $db->exec('UPDATE v4_meter SET line_at = 0, trust = 0 WHERE userid = 2');
             $n = (int)$db->value('SELECT COUNT(*) FROM v4_meter_streets'); $x = cable_go(2, 'go', cable_night(meter_row(2), $T)[0], $T); $u = $db->row('SELECT money, brave, jail, hospital, hp FROM users WHERE userid = 2');
             $dark = (int)$db->value('SELECT COUNT(*) FROM v4_meter_streets') - $n; $seen[$x['how']] = 1;
-            $ok = match ($x['how']) { 'won' => (int)$u['money'] === $odds['pay'] && $dark === 1 && !$u['jail'] && !$u['hospital'], 'hurt' => (int)$u['hospital'] === 90 && !(int)$u['money'] && !$dark && (int)$u['hp'] >= 1, 'caught' => (int)$u['jail'] >= 35 && !(int)$u['money'] && !$dark };
+            $ok = match ($x['how']) { 'won' => (int)$u['money'] === $odds['pay'] && $dark === 1 && !$u['jail'] && !$u['hospital'], 'hurt' => (int)$u['hospital'] === $x['bed'] && $x['bed'] <= 90 && !(int)$u['money'] && !$dark && (int)$u['hp'] >= 1, 'caught' => (int)$u['jail'] >= $x['jail'] && in_array($x['jail'], [2, 35], true) && !(int)$u['money'] && !$dark };
             $wrong += $ok && (int)$u['brave'] === 100 - $odds['brave'] ? 0 : 1;
         } ksort($seen); return [array_keys($seen), $wrong, $odds['hurt'] >= 8];""")
     check(r == [["caught", "hurt", "won"], 0, True], "a night on the line ends one of three ways, each with its own price, and it is dangerous", r)

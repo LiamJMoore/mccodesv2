@@ -48,8 +48,8 @@ if (isset($_POST['do'])) {
             'line' => in_array($r['way'], ['tell', 'walk'], true) ? play_outcome('win', $r['way'] === 'tell' ? 'You made a call' : 'You went home', e(meter_words('line')[$r['way']][$r['n']]))
                 : match ($r['how']) {
                     'won' => play_outcome('info', 'You are paid', $say('line', 'won') . ($r['vault'] > 0 ? ' ' . money_formatter($r['vault']) . ' went to your gang.' : ''), ['money' => $r['money'], 'brave' => -$r['brave']]),
-                    'hurt' => play_outcome('lose', 'You are alive', $say('line', 'hurt'), ['hospital' => MCC_CABLE_BED, 'brave' => -$r['brave']]),
-                    default => play_outcome('lose', 'Taken off the line', $say('line', 'caught'), ['jail' => MCC_CABLE_CELL, 'brave' => -$r['brave']]),
+                    'hurt' => play_outcome('lose', 'You are alive', $say('line', 'hurt'), ['hospital' => $r['bed'], 'brave' => -$r['brave']]),
+                    default => play_outcome('lose', 'Taken off the line', $say('line', 'caught'), ['jail' => $r['jail'], 'brave' => -$r['brave']]),
                 },
             'mend' => play_outcome('win', $r['lit'] ? 'The lights came on' : 'You held the lamp', $say('mend') . ($r['own'] ? ' You knew exactly where the gap was. Nobody asked how.' : ''), ['energy' => $r['energy']]),
         };

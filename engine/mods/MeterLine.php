@@ -25,7 +25,7 @@ const MCC_CABLE_LEVY = [25, 4];             // cents a day on every bill for eac
 const MCC_CABLE_WAYS = ['go' => [6, 35, 14, 10], 'watch' => [2.5, 18, 3, 8]];
 const MCC_CABLE_GANG = 15;                  // percent on top, for the vault
 const MCC_CABLE_BED = 90;                   // minutes in hospital
-const MCC_CABLE_CELL = 35;                  // minutes in jail
+const MCC_CABLE_CELL = 35;                  // minutes in jail, before what shortens them: arrest_minutes()
 const MCC_CABLE_MEND = 5;                   // percent of a full bar of energy, to carry flasks
 
 /** What sort of a night it is for a player: [which, the entry]. It changes each time they have been, and with the week. */
@@ -91,12 +91,14 @@ function cable_go(int $userid, string $way, int $night, ?int $now = null): array
         $out['brave'] = $o['brave'];
         $out['how'] = $roll <= $o['hurt'] ? 'hurt' : ($roll <= $o['hurt'] + $o['caught'] ? 'caught' : 'won');
         if ($out['how'] === 'hurt') {
-            $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hospreason` = 'Was on the railway at night', `hp` = LEAST(`hp`, GREATEST(1, FLOOR(`maxhp` / 10))) WHERE `userid` = ?", [MCC_CABLE_BED, $userid]);
+            $out['bed'] = max(1, (int)round(bonus_apply(MCC_CABLE_BED, $userid, 'hospital_time')));
+            $db->exec("UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hospreason` = 'Was on the railway at night', `hp` = LEAST(`hp`, GREATEST(1, FLOOR(`maxhp` / 10))) WHERE `userid` = ?", [$out['bed'], $userid]);
             meter_write($a, 'line', -6, $now);
             return $out;
         }
         if ($out['how'] === 'caught') {
-            $db->exec("UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = 'Taken off the railway by a constable' WHERE `userid` = ?", [MCC_CABLE_CELL, $userid]);
+            $out['jail'] = arrest_minutes(MCC_CABLE_CELL, $userid);
+            $db->exec("UPDATE `users` SET `jail` = GREATEST(`jail`, ?), `jail_reason` = 'Taken off the railway by a constable' WHERE `userid` = ?", [$out['jail'], $userid]);
             meter_write($a, 'line', -12, $now);
             return $out;
         }
