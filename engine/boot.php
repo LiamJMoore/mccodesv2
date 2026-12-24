@@ -18,6 +18,11 @@ declare(strict_types=1);
 if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], true)) {
     exit;
 }
+// Some hosts turn on PHP's own compiler (the JIT, which PHP 8.3 leaves off). It now and then takes the whole process down while it is at work, and whoever
+// asked gets an empty page. A page here waits for the database, not for PHP, so nothing is lost without it.
+if ((int)ini_get('opcache.jit_buffer_size') > 0) {
+    ini_set('opcache.jit', 'off');
+}
 // Hosts differ here, and some write 56.98 into JSON as 56.97999999999999687...: what is kept is then cut short by its column and cannot be read again.
 ini_set('serialize_precision', '-1');
 ini_set('precision', '14');

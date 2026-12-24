@@ -211,6 +211,7 @@ def nights(srv, all_, a, b, c):
     look(a, f"/business.php?f={fid}")
     check(firm(fid)["till"] == f["till"] and money(3) == 105000, "looking again pays nothing again")
     # wages first
+    sql("INSERT IGNORE INTO v3_achievements (userid, ach, earned) SELECT userid, 'firm_tens_1', 1 FROM users")       # a day may happen to score ten out of ten, and that medal pays: had already, so the sums below are the firm's own
     sql(f"UPDATE v4_firms SET till = 0, day = {DAY} - 2, size = 1, st = '' WHERE id = {fid}")
     sql("UPDATE v4_firm_staff SET wage = 60000")
     look(a, f"/business.php?f={fid}")
