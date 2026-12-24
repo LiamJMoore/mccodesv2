@@ -15,11 +15,11 @@ foreach ($list as $r) {
     echo '<li' . ((int)$r['userid'] === $userid ? " class='me'" : '') . "><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 72) . '<b>' . plate_name((int)$r['userid'], $r['username']) . "</b><small>Level {$r['level']}" . ($r['cityname'] === null ? '' : ', ' . text_show($r['cityname'])) . '</small><small>' . talk_ago((int)$r['laston']) . '</small></a></li>';
 }
 echo '</ul>';
-$up = '`r`.`state` = 1 AND `r`.`did_at` > ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND MOD(? + 24 - `r`.`starts`, 24) < ' . MCC_RESIDENT_AWAKE;      // as resident_awake() has it
-$may = [time() - 2 * 3600, (int)date('G')];
+$up = resident_up_sql('r', 'u');
+$may = [(int)date('G')];
 $about = (int)$db->value("SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE {$up}", $may);
 if ($about > 0) {
-    $folk = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `c`.`cityname`, `r`.`starts`, `r`.`doing`, `r`.`trade` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE {$up} ORDER BY `r`.`did_at` DESC, `u`.`userid` LIMIT 60", $may);
+    $folk = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, IF(" . seek_unseen_sql('u', time()) . ' OR ' . seek_away_sql('u', time()) . ", NULL, `c`.`cityname`) AS `cityname`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE {$up} ORDER BY `r`.`did_at` DESC, `u`.`userid` LIMIT 60", $may);
     people_prime(array_column($folk, 'userid'));
     echo '<h4>Residents about</h4><p class="lede">' . number_format($about) . ($about === 1 ? ' is' : ' are') . ' up' . ($about > 60 ? ', the latest 60 below' : '') . ". They are played by the computer. <a href='userlist.php?who=residents'>All of them</a>.</p><ul class='faces'>";
     foreach ($folk as $r) {

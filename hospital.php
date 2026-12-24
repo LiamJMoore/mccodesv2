@@ -27,9 +27,11 @@ else
 {
     $said = '';
 }
-$n = (int) $db->value('SELECT COUNT(*) FROM `users` WHERE `hospital` > 0');
-$rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`hospreason`, u.`hp`, u.`maxhp`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`hospital` > 0 ORDER BY u.`hospital` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
-echo "<h3>Hospital</h3><p class='lede'>" . ($n === 0 ? 'Every bed is made. A slow night.' : ($n === 1 ? 'One bed taken.' : number_format($n) . ' beds taken.')) . '</p>';
+$in = locked_counts('hospital');          // engine/mods/ResidentLists.php
+$n = array_sum($in);
+$rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`user_level`, u.`hospreason`, u.`hp`, u.`maxhp`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`hospital` > 0 ORDER BY u.`user_level` = 0, u.`hospital` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
+$rows = locked_sorted($rows);
+echo "<h3>Hospital</h3><p class='lede'>" . (locked_say($in, 'in the beds') ?: ($n === 0 ? 'Every bed is made. A slow night.' : ($n === 1 ? 'One bed taken.' : number_format($n) . ' beds taken.'))) . '</p>';
 echo $said;
 if ($ir['hospital'] > 0)
 {
@@ -59,18 +61,18 @@ if ($ir['hospital'] > 0)
 {
     $guide = guide_held($ir, 'hospital.php');
     $rows = array_filter($rows, fn (array $r): bool => (int) $r['userid'] !== $userid);        // their own bed is drawn above, larger
-    echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide) . ($rows ? '<h4>Who else is in</h4>' : '');
+    echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide) . ($rows && locked_kind(reset($rows)) === 'players' ? '<h4>Who else is in</h4>' : '');
 }
 echo fair_own($ir);          // engine/mods/Fair.php
 if ($rows)
 {
     people_prime(array_column($rows, 'userid'));
-    echo "<ul class='ward'>";
+    $apart = locked_apart('ward');
     foreach ($rows as $r)
     {
         $hp = (int) round(100 * $r['hp'] / max(1, $r['maxhp']));
-        echo "<li><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($r['hospreason']) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
+        echo $apart($r) . "<li><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($r['hospreason']) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
     }
-    echo '</ul>';
+    echo '</ul>' . locked_rest($in);
 }
 $h->endpage();

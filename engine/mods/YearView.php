@@ -232,7 +232,7 @@ function year_board_clerk(array $e, array $ir, int $now, bool $done, bool $insid
     }
     $out .= '</ul>';
     $real = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`jail`, `p`.`pick` FROM `users` AS `u` LEFT JOIN `v4_year_places` AS `p` ON `p`.`event` = ? AND `p`.`userid` = `u`.`userid`
-        WHERE `u`.`jail` > 0 AND `u`.`fedjail` = 0 AND `u`.`userid` <> ? AND NOT EXISTS (SELECT 1 FROM `v4_year_acts` AS `a` WHERE `a`.`event` = ? AND `a`.`who` = `u`.`userid` AND `a`.`day` = ?) ORDER BY `p`.`pick` IS NULL, `u`.`jail` DESC, `u`.`userid` LIMIT 5', [$e['id'], $userid, $e['id'], year_day($now)]);
+        WHERE `u`.`jail` > 0 AND `u`.`fedjail` = 0 AND `u`.`userid` <> ? AND NOT EXISTS (SELECT 1 FROM `v4_year_acts` AS `a` WHERE `a`.`event` = ? AND `a`.`who` = `u`.`userid` AND `a`.`day` = ?) ORDER BY `u`.`user_level` = 0, `p`.`pick` IS NULL, `u`.`jail` DESC, `u`.`userid` LIMIT 5', [$e['id'], $userid, $e['id'], year_day($now)]);
     if (!$real) {
         return $out . "<p class='quiet'>There is nobody you know in the cells just now. When there is, you can sign for them instead, here or <a href='jail.php'>at the jail</a>.</p>";
     }

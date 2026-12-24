@@ -21,7 +21,7 @@ $pages = max(1, (int)ceil($total / USERLIST_PAGE));
 $page = min($pages, intdiv(in_int('st', 0, $_GET), USERLIST_PAGE) + 1);
 $st = ($page - 1) * USERLIST_PAGE;
 // $sort, $where and $ord are each one of the fixed answers above
-$list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`laston`, `u`.`donatordays`, `u`.`hospital`, `u`.`jail`, `g`.`gangPREF`, `g`.`gangID`, `g`.`gangNAME`, `r`.`starts`, `r`.`doing`, `r`.`trade` FROM `users` AS `u`
+$list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`laston`, `u`.`donatordays`, `u`.`hospital`, `u`.`jail`, `g`.`gangPREF`, `g`.`gangID`, `g`.`gangNAME`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `users` AS `u`
     LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1
     LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 WHERE {$where} ORDER BY {$sort} {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}");
 people_prime(array_column($list, 'userid'));

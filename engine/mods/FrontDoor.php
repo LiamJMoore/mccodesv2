@@ -16,7 +16,7 @@ const MCC_FRONT_NEWS = 6;
 function front_strip(): string
 {
     global $db;
-    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about` FROM `users` WHERE `user_level` <> 0', [time() - MCC_ONLINE_SECONDS]);
+    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0', [time() - MCC_ONLINE_SECONDS]);
     $w = weather_at(1);
     $on = happening_now();
     $bits = [];
@@ -25,6 +25,9 @@ function front_strip(): string
     }
     if ((int)$n['all'] > 1) {
         $bits[] = '<span><b>' . number_format((int)$n['all']) . '</b> players</span>';
+    }
+    if ((int)$n['folk'] > 0) {
+        $bits[] = '<span><b>' . number_format((int)$n['folk']) . '</b> residents, played by the computer</span>';
     }
     $bits[] = '<span><b>' . date('H:i') . '</b> in ' . e(city_name(1)) . '</span>';
     $bits[] = '<span><b>' . (int)$w['temp'] . '&deg;</b> ' . e(lcfirst((string)$w['name'])) . '</span>';

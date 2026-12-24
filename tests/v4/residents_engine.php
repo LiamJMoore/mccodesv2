@@ -43,8 +43,9 @@ $had = $here();
 check(resident_move_in(500) === 50 - $had && $here() === 50, 'fifty are asked for and fifty move in', $here());
 check($one("SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `u`.`user_level` = 0 AND `u`.`laston` = 0 AND `u`.`crystals` = 0 AND `u`.`username` LIKE '% (resident)'") === 50, 'every one is marked by name, is no player, was never online and has no crystals');
 $after = api_game();
-unset($before['time'], $after['time']);
-check($after === $before, 'no public figure has moved', [$before, $after]);
+check([$before['residents'], $after['residents']] === [$had, 50], 'the public figures have a number for residents');
+unset($before['time'], $after['time'], $before['residents'], $after['residents']);
+check($after === $before, 'and no other public figure has moved', [$before, $after]);
 check($one('SELECT COUNT(DISTINCT `username`) FROM `users`') === $one('SELECT COUNT(*) FROM `users`'), 'no two of them share a name');
 check(gang_name_wrong('Fine People (Residents)') !== '' && gang_name_wrong('Fine People') === '', 'players cannot give a gang the mark');
 

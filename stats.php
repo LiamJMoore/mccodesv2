@@ -7,7 +7,8 @@ declare(strict_types=1);
 global $db, $h, $set;
 require_once('globals.php');
 $n = array_map('intval', $db->row("SELECT COUNT(*) AS `players`, SUM(`money`) AS `cash`, SUM(`crystals`) AS `crystals`, SUM(`bankmoney` > -1) AS `accounts`, SUM(IF(`bankmoney` > -1, `bankmoney`, 0)) AS `bank`,
-    SUM(`gender` = 'Male') AS `men`, SUM(`gender` = 'Female') AS `women`, SUM(`laston` > ?) AS `today`, SUM(`jail` > 0) AS `jail`, SUM(`hospital` > 0) AS `hospital` FROM `users` WHERE `user_level` <> 0", [time() - 86400]));
+    SUM(`gender` = 'Male') AS `men`, SUM(`gender` = 'Female') AS `women`, SUM(`laston` > ?) AS `today`, SUM(`jail` > 0) AS `jail`, SUM(`hospital` > 0) AS `hospital`,
+    (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0", [time() - 86400]));
 $items = (int)$db->value('SELECT SUM(`v`.`inv_qty`) FROM `inventory` AS `v` INNER JOIN `users` AS `u` ON `u`.`userid` = `v`.`inv_userid` AND `u`.`user_level` <> 0', [], 0);
 $mail = (int)$db->value('SELECT COUNT(*) FROM `mail`');
 $events = (int)$db->value('SELECT COUNT(*) FROM `events`');
@@ -28,7 +29,7 @@ foreach ($ranks as $rank => $count) {
     echo '<li><span>' . e($rank) . "<small>Level {$levels[$rank]}</small></span><span class='bar' style='--v:" . round($count * 100 / $most, 1) . "%'><i></i></span><b>" . $num($count) . '</b></li>';
 }
 echo "</ol></section><section><h4>The small print</h4><dl class='st-list'>"
-    . '<dt>Men and women</dt><dd>' . $num($n['men']) . ' and ' . $num($n['women']) . '</dd><dt>Gangs</dt><dd>' . $num($gangs) . '</dd><dt>In jail</dt><dd>' . $num($n['jail']) . '</dd><dt>In hospital</dt><dd>' . $num($n['hospital']) . '</dd>'
+    . '<dt>Men and women</dt><dd>' . $num($n['men']) . ' and ' . $num($n['women']) . '</dd>' . ($n['folk'] > 0 ? "<dt><a href='userlist.php?who=residents'>Residents</a>, played by the computer</dt><dd>" . $num($n['folk']) . '</dd>' : '') . '<dt>Gangs</dt><dd>' . $num($gangs) . '</dd><dt>In jail</dt><dd>' . $num($n['jail']) . '</dd><dt>In hospital</dt><dd>' . $num($n['hospital']) . '</dd>'
     . '<dt>Cash each, on average</dt><dd>' . money_formatter(intdiv($n['cash'], $each)) . '</dd><dt>Bank accounts</dt><dd>' . $num($n['accounts']) . '</dd><dt>In each account, on average</dt><dd>' . money_formatter(intdiv($n['bank'], max(1, $n['accounts']))) . '</dd>'
     . '<dt>Gold</dt><dd>' . $num($n['crystals']) . '</dd><dt>Gold each, on average</dt><dd>' . $num(intdiv($n['crystals'], $each)) . '</dd><dt>Items people own</dt><dd>' . $num($items) . '</dd><dt>Messages kept</dt><dd>' . $num($mail) . '</dd><dt>Events kept</dt><dd>' . $num($events) . '</dd></dl></section></div>';
 $h->endpage();
