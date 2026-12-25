@@ -131,7 +131,7 @@ function home_facts(array $ir): array
         [$face, $with] = faces_new_sql($ir);
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
-            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, {$face} AS `face`, (SELECT `at` FROM `v4_prompts` WHERE `userid` = ? AND `prompt` = 'new-face') AS `told`,
+            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . ' AS `shift`, ' . among_since_sql() . " AS `among`, {$work} AS `work`, {$face} AS `face`, (SELECT `at` FROM `v4_prompts` WHERE `userid` = ? AND `prompt` = 'new-face') AS `told`,
             EXISTS (SELECT 1 FROM `v4_away` WHERE `userid` = ? AND `closed` = 0 AND `back_at` > ?) AS `back`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
             `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`, `t`.`at` AS `said_at`, `t`.`text` AS `said`, `tu`.`userid` AS `said_by`, `tu`.`username` AS `said_name`
             FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`
@@ -146,7 +146,7 @@ function home_facts(array $ir): array
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'rest' => $rest,
             'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),
             'investment' => $r['matures'] === null ? null : invest_sums($of('amount', 'rate', 'started', 'matures'), time()),
-            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work'], 'back' => (bool)$r['back'], 'face' => [(string)$r['face'], (int)$r['told']],
+            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work'], 'back' => (bool)$r['back'], 'among' => (int)$r['among'], 'face' => [(string)$r['face'], (int)$r['told']],
             'said' => $r['said_name'] === null ? null : ['time' => (int)$r['said_at'], 'text' => (string)$r['said'], 'from' => (int)$r['said_by'], 'name' => (string)$r['said_name']]];
     });
 }

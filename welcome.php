@@ -42,10 +42,12 @@ $more = fn (string $href, string $words): string => "<p class='more'><a href='{$
 echo '<h3>Company</h3><p class="lede">' . ($new ? 'Nobody lasts long in this city alone. Here are a few doors, with a name on most of them. Knock on any, or none.'
     : 'You know these doors by now. <a href="mentors.php">Stand behind one</a> for somebody new.') . '</p>';
 
+echo $three = among_first_html($ir);                 // three who live here, and have something on their mind (engine/mods/AmongFirst.php)
+
 // ---- somebody to meet
 if ($mentor !== null) {
     echo $way('meet', 'mentor', 'Your mentor', "<ul class='people'>" . people_row(['userid' => $mentor['mentor'], 'user_level' => 1] + $mentor, people_status($mentor) . ' Level ' . number_format((int)$mentor['level']), "<a class='btn ghost' href='mentors.php'>How it is going</a>") . '</ul>');
-} elseif ($meet !== null) {
+} elseif ($meet !== null && ($three === '' || $meet['as'] !== 'resident')) {         // three residents are enough on one page
     $who = (int)$meet['userid'];
     $level = 'Level ' . number_format((int)$meet['level']);
     $on = (int)$meet['laston'] > time() - MCC_ONLINE_SECONDS;

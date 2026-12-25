@@ -414,6 +414,7 @@ function crisis_wants(array $c, int $front, int $now): ?array
 function crisis_put(array $c, int $userid, string $kind, int $points, int $front, int $job, int $now): array
 {
     global $db;
+    $job < 0 || among_did($userid, 'crisis');                          // done by hand, and seen to be (engine/mods/Among.php)
     $id = (int)$c['id'];
     $phase = (int)$c['phase'];
     $fronts = crisis_fronts($id, $phase, true);

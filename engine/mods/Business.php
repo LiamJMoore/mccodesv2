@@ -596,6 +596,9 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
                 resident_purses(array_intersect_key($r['paid'], $npc));
             }
+            if (!$f['npc'] && $r['paid'] && !$r['owed']) {
+                among_did((int)$f['owner'], 'wages', (int)$f['city'], 1, (string)$f['name']);      // everybody was paid, and in that city they know it (engine/mods/Among.php)
+            }
             foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {
                     wallet_give($uid, 'money', $n);

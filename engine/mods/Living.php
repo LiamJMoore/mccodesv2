@@ -890,6 +890,7 @@ function living_deed(int $userid, string $deed, int $times = 1, string $about = 
     if (!isset(MCC_DEEDS[$deed]) || $times < 1 || $userid < 1) {
         return;
     }
+    among_deed($userid, $deed, $times);                             // and what it does to their name in this city (engine/mods/Among.php)
     if (!isset($GLOBALS['mcc_living_queue'])) {
         $GLOBALS['mcc_living_queue'] = [];
         register_shutdown_function('living_flush');
