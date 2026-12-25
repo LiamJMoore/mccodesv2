@@ -96,12 +96,8 @@ function resident_gang_due(array $x, array &$m): void
         resident_gang_fold($gang, true);
         return;
     }
-    $day = false;
     $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [(int)$x['boss']]);
-    $did = $db->transaction(fn (): bool => resident_as($u, function () use ($x, $u, &$day): bool {
-        $day = resident_gang_keep($x);
-        return resident_gang_turn($x, $u);
-    }));
+    [$day, $did] = $db->transaction(fn (): array => resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]));
     if ($did && (int)$u['hospital'] === 0 && (int)$u['jail'] === 0) {
         resident_did((int)$u['userid'], 'gang');
     }

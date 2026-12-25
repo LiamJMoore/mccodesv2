@@ -130,6 +130,7 @@ for ($n = 0; $n < $rounds; $n++) {
     $m['fell'] = max(0, ($m['fell'] ?? 0) - 2700);
     $m['form'] = max(0, ($m['form'] ?? 0) - 2700);
     resident_marks_keep(['move' => 0] + $m);
+    unset($GLOBALS['mcc_resident_fighting']);            // who is at war is read once a request, and this is a long one
     for ($i = 0; $i < 12; $i++) {                        // their gangs' round, once a minute at best
         $m = resident_settings()['marks'];
         resident_quietly(function () use (&$m): void {
