@@ -159,8 +159,12 @@ function admin_gang_ops(): void
             continue;
         }
         $id = in_int('op', 0, $_POST);
-        $op = $db->row('SELECT `o`.`name`, `g`.`gangNAME` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`id` = ? AND `o`.`live` = 1', [$id]);
+        $op = $db->row('SELECT `o`.`name`, `o`.`at`, `g`.`gangNAME` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`id` = ? AND `o`.`live` = 1', [$id]);
         $hours = max(0, min(240, in_int('hours', 0, $_POST)));
+        if ($op !== null && $what === 'move' && time() + $hours * 3600 < (int)$op['at'] && ($why = staff_limited()) !== '') {
+            $said = staff_error($why);                    // what they earn would come sooner
+            continue;
+        }
         if ($op === null || !($what === 'move' ? syn_staff_move($id, time() + $hours * 3600) : syn_staff_off($id))) {
             $said = staff_error('That operation is already over.');
             continue;
@@ -239,7 +243,7 @@ function gang_save(string $action, int $id): string
     if ($action === 'gedit_finances' && ($why = staff_limited()) !== '') {
         return staff_error($why);
     }
-    return $db->transaction(function () use ($db, $id, $title, $needs, $fields, $reason): string {
+    return $db->transaction(function () use ($db, $action, $id, $title, $needs, $fields, $reason): string {
         $now = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
         $set = $log = [];
         foreach ($fields as $name => [$col, $label, $kind]) {
@@ -267,6 +271,10 @@ function gang_save(string $action, int $id): string
         }
         if (!$set) {
             return staff_error('You did not change anything.');
+        }
+        // a crime set for them, or brought nearer, pays into the vault
+        if ($action === 'gedit_crime' && ($set['gangCRIME'] ?? (int)$now['gangCRIME']) > 0 && (isset($set['gangCRIME']) || $set['gangCHOURS'] < (int)$now['gangCHOURS']) && ($why = staff_limited()) !== '') {
+            return staff_error($why);
         }
         $db->exec('UPDATE `gangs` SET ' . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($set))) . ' WHERE `gangID` = ?', [...array_values($set), $id]);
         staff_log("Edited gang ID {$id}: " . implode(', ', $log) . ($needs ? " with the reason {$reason}" : ''));

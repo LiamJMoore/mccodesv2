@@ -41,17 +41,6 @@ match ($_GET['action'] ?? '') {
     default => page_stop('No such page', 'Pick something from the staff panel.', 'help', 'staff.php', 'Staff panel'),
 };
 
-/** Why this punishment is not theirs to change: only its giver, and ranks above the giver, may. '' when it is. Punishments from before the record have no giver to ask. */
-function pardon_wrong(string $kind, int $id): string
-{
-    global $db, $userid;
-    if (check_access('administrator')) {
-        return '';
-    }
-    $by = (int)$db->value('SELECT `by` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 ORDER BY `id` DESC LIMIT 1', [$id, $kind], 0);
-    return $by === 0 || $by === (int)$userid || staff_place($by) < staff_place((int)$userid) ? '' : 'Somebody of your rank or higher decided that. It is theirs to change, or an appeal\'s.';
-}
-
 /** Everybody being punished now, and every form there is for it. */
 function under_page(): void
 {
@@ -159,6 +148,10 @@ function sentence_page(): void
                 $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => (int)$userid, 'fed_reason' => $reason]);
                 $db->insert('jaillogs', ['jaJAILER' => (int)$userid, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
                 staff_log("Edited {$target['username']} [{$id}]'s fedjail sentence to {$days} days, reason: {$reason}");
+                // a decision like the first: it has a giver, and the player can appeal
+                $line = (int)$db->value('SELECT LAST_INSERT_ID()');
+                $act = $db->insert('v4_staff_acts', ['by' => (int)$userid, 'target' => $id, 'kind' => 'fed', 'amount' => $days, 'reason' => text_cut($reason, MCC_STAFF_REASON), 'at' => time(), 'log' => $line]);
+                event_add($id, 'Staff made a decision about you. Your time in federal jail is now ' . staff_amount('fed', $days) . '. Reason: ' . text_show($reason) . ". <a href='decisions.php?id={$act}'>Read it, or appeal</a>");
                 return true;
             });
             $said = $done ? staff_done("{$target['username']}'s sentence is now {$days} days.") : staff_error('That player is not in federal jail.');

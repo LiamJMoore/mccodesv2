@@ -138,6 +138,10 @@ function new_user_create(bool &$done): string
     if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $type === '' || $level < 1) {
         return staff_error('Fill in the email, the type and a level of 1 or more.');
     }
+    // more than anybody starts with is a gift like any other. A level is one too: the medals for it pay money and gold
+    if (($n('money', 100) > 100 || $n('crystals', 0) > 0 || $n('donatordays', 0) > 0 || $level > 1) && ($why = staff_limited()) !== '') {
+        return staff_error($why);
+    }
     $salt = generate_pass_salt();
     $id = names_locked(fn () => name_taken('username', $name) || name_taken('login_name', $login) ? 0 : $db->transaction(function () use ($db, $name, $login, $pass, $salt, $type, $level, $email, $n) {
         $energy = 10 + $level * 2;
@@ -275,13 +279,14 @@ function edit_user_value(string $col, string $typed): string|int|float|null
  */
 function edit_user_save(int $id): string
 {
-    global $db;
-    return names_locked(fn () => $db->transaction(function () use ($db, $id): string {
+    global $db, $userid;
+    return names_locked(fn () => $db->transaction(function () use ($db, $userid, $id): string {
         $now = user_fields($id, true);
         if ($now === null) {
             return staff_error('There is no such player.');
         }
         $set = [];
+        $bans = ['mailban' => ['mailban', 'mail'], 'mb_reason' => ['mailban', 'mail'], 'forumban' => ['forumban', 'forum'], 'fb_reason' => ['forumban', 'forum']];
         foreach (MCC_USER_FIELDS as $col => $f) {
             if (!is_string($_POST[$col] ?? null)) {
                 continue;
@@ -301,8 +306,19 @@ function edit_user_save(int $id): string
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
             }
-            if (in_array($col, MCC_WALLETS, true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
+            // a house sells for its price, and the medals for a level pay money and gold
+            if (in_array($col, [...MCC_WALLETS, 'maxwill', 'level'], true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
                 return staff_error($why);
+            }
+            if (isset($bans[$col])) {
+                [$ban, $kind] = $bans[$col];
+                if (!staff_can('manage_punishments')) {
+                    return staff_error("{$f[0]}: your role does not cover that.");
+                }
+                // as on the page that lifts one: only whoever gave it, or somebody above them
+                if ((int)$now[$ban] > 0 && ($col !== $ban || (int)$value < (int)$now[$ban]) && ($why = pardon_wrong($kind, $id)) !== '') {
+                    return staff_error("{$f[0]}: {$why}");
+                }
             }
             $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : null;
             if ($most !== null && (int)$value > max($most, (int)$now[$col])) {
@@ -336,6 +352,14 @@ function edit_user_save(int $id): string
         foreach (MCC_WALLETS as $w) {
             if (isset($set[$w])) {
                 ledger_add($id, $w, max(0, $set[$w]) - max(0, (int)$now[$w]), 'edited by staff');
+            }
+        }
+        // a ban lifted or made longer here is on the record too
+        foreach (['mailban' => 'mb_reason', 'forumban' => 'fb_reason'] as $col => $because) {
+            if (isset($set[$col]) && $set[$col] === 0) {
+                $db->exec('UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = ? AND `undone` = 0', [time(), $userid, $id, $bans[$col][1]]);
+            } elseif (isset($set[$col]) && $set[$col] > (int)$now[$col]) {
+                $db->insert('v4_staff_acts', ['by' => (int)$userid, 'target' => $id, 'kind' => $bans[$col][1], 'amount' => $set[$col], 'reason' => text_cut((string)($set[$because] ?? $now[$because]), MCC_STAFF_REASON), 'at' => time()]);
             }
         }
         // the log line is short: long edits take several, so nothing changed goes unrecorded
@@ -374,6 +398,7 @@ function deluser(): void
         if ($why === '') {
             $id = (int)$target['userid'];
             $gone = $db->transaction(function () use ($db, $id): bool {
+                marriage_gone($id);                       // first, while there is still a home to leave
                 if ($db->exec('DELETE FROM `users` WHERE `userid` = ?', [$id]) !== 1) {
                     return false;
                 }
@@ -416,6 +441,10 @@ function inv_user_view(): void
     $target = staff_sent('staff_viewinv', $said) ? staff_user() : null;
     if ($target === null) {
         inv_user_begin($said ?: staff_error('There is no such player.'));
+        return;
+    }
+    if (staff_private((int)$target['userid'])) {
+        inv_user_begin(staff_error('That player stands level with you or higher.'));
         return;
     }
     staff_log("Viewed user {$target['username']} [{$target['userid']}] inventory");
