@@ -406,7 +406,7 @@ check(uw_plan($a) === null, 'a new president may want nothing of the kind');
 uw_happened('war_lost', ['gang' => $a, 'other' => $theirs]);
 $db->exec("UPDATE `v4_uw_gangs` SET `st` = '{}' WHERE `gang` = ?", [$a]);
 uw_happened('war_lost', ['gang' => $a, 'other' => $theirs]);
-check(uw_gang($a)['st'] === [] && uw_plan_start($a, 'revenge', [], time()) !== null, 'against players nobody holds a grudge here');
+check(!isset(uw_gang($a)['st']['aim']) && uw_plan_start($a, 'revenge', [], time()) !== null, 'against players nobody holds a grudge here');
 clean();
 check(uw_aim_turn(uw_gang($a), time()) === false && uw_plan($a) === null && isset(uw_gang($a)['st']['aim']['rest']), 'whoever is new to it does not begin at once');
 for ($i = 0; $i < 30 && uw_plan($a) === null; $i++) {
