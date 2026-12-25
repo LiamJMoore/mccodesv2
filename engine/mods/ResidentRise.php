@@ -245,7 +245,7 @@ function resident_club_leave(array $u, array $x): bool
         gang_remove($g, $id);
         gang_log($gang, gang_player_link($id, (string)$u['username']) . ' left the gang.');
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = GREATEST(1, `members`) - 1 WHERE `gang` = ?', [$gang]);
-        resident_club_set($id, ['was' => $gang, 'paid' => 0, 'rest' => time() + random_int(1, 5) * 86400]);
+        resident_club_set($id, ['was' => $gang, 'paid' => 0, 'rest' => max((int)resident_club($id)['rest'], time() + random_int(1, 5) * 86400)]);         // whoever has lost a vote waits as long as that asks
         return true;
     });
 }
