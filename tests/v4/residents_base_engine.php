@@ -104,6 +104,16 @@ check(!resident_news_out($m), 'longer when players make the news');
 $m['news'] = time() - MCC_RESIDENT_LINES_BUSY[1] - 60;
 check(resident_news_out($m) && $db->value('SELECT `kind` FROM `v4_wire` ORDER BY `id` DESC LIMIT 1') === 'event' && $db->value('SELECT `text` FROM `v4_wire` ORDER BY `id` DESC LIMIT 1') === 'a later one', 'then the next, as a happening');
 $db->exec('DELETE FROM `v4_resident_news`');
+foreach (['a cell', 'another cell'] as $text) {
+    resident_news('jail', $ids[0], $text, 1, 2);
+}
+$m['news'] = 0;
+check(resident_news_out($m) && $db->value('SELECT `kind` FROM `v4_wire` ORDER BY `id` DESC LIMIT 1') === 'crime', 'somebody sent to the cells is a story about crime');
+$m['news'] = 0;
+check(!resident_news_out($m), 'and the next one is not told the same day');
+$db->run("UPDATE `v4_resident_news` SET `at` = `at` - ? WHERE `wired` = 1", [MCC_RESIDENT_CRIME_REST + 60]);
+check(resident_news_out($m), 'but after half a day it may be');
+$db->exec('DELETE FROM `v4_resident_news`');
 foreach ([[50, 1, 0], [51, 2, 0], [52, 2, 40]] as [$n, $big, $days]) {
     $db->insert('v4_resident_news', ['id' => $n, 'at' => time() - $days * 86400, 'kind' => 'fight', 'a' => $ids[0], 'big' => $big, 'text' => 'old']);
 }

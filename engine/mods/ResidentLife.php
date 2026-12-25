@@ -156,7 +156,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
 /** The kind of news the Wire has a story of this kind as. */
 function resident_news_kind(string $kind): string
 {
-    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime'][$kind] ?? 'event';
+    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime', 'jail' => 'crime'][$kind] ?? 'event';
 }
 
 /** Put the best story of the last hours on the Wire, if residents have not had a line lately: the front page belongs to players. $m: the marks, which it keeps. Whether it posted one. */
@@ -168,7 +168,8 @@ function resident_news_out(array &$m): bool
     if ($last >= $now - MCC_RESIDENT_LINES) {
         return false;
     }
-    $n = $db->row('SELECT * FROM `v4_resident_news` WHERE `wired` = 0 AND `at` > ? AND `big` >= 2 ORDER BY `big` DESC, `id` DESC LIMIT 1', [$now - MCC_RESIDENT_NEWS_OLD]);
+    $n = $db->row('SELECT * FROM `v4_resident_news` WHERE `wired` = 0 AND `at` > ? AND `big` >= 2 AND NOT (`kind` = \'jail\' AND EXISTS (SELECT 1 FROM `v4_resident_news` AS `o` WHERE `o`.`kind` = \'jail\' AND `o`.`wired` = 1 AND `o`.`at` > ?))
+        ORDER BY `big` DESC, `id` DESC LIMIT 1', [$now - MCC_RESIDENT_NEWS_OLD, $now - MCC_RESIDENT_CRIME_REST]);
     if ($n === null) {
         return false;
     }
