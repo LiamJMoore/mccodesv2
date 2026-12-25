@@ -192,9 +192,15 @@ foreach ([$who, ...$some] as $id) {
 $voted = [hall_poll_city(1, $at(6))[$who] ?? 0];
 $db->exec('UPDATE `v4_lives` SET `house` = 64001');
 $voted[] = hall_poll_city(1, $at(6))[$who] ?? 0;
-$db->exec('UPDATE `v4_lives` SET `house` = 64002 WHERE `userid` <> ?', [$who]);
+$db->exec('UPDATE `v4_lives` SET `house` = 0');                          // their gang is behind them for the other half of it: somebody nobody was going to vote for has nothing to lose
+$db->exec("UPDATE `users` SET `gang` = 65000 WHERE `userid` IN ({$marks}, ?)", [...$some, $who]);
+$voted[] = hall_poll_city(1, $at(6))[$who] ?? 0;
+$db->exec('UPDATE `v4_lives` SET `house` = IF(`userid` = ?, 64001, 64002)', [$who]);
 great_tie_set(64001, 64002, 'feud', 'first', $who, (int)$some[0]);
 $voted[] = hall_poll_city(1, $at(6))[$who] ?? 0;
+foreach ($gangs as $id => $g) {
+    $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$g, $id]);
+}
 $db->exec('DELETE FROM `v4_lives`');
 $db->exec('DELETE FROM `v4_great_ties`');
 foreach (['v4_lives' => $lives, 'v4_great_ties' => $ties] as $table => $rows) {
@@ -202,7 +208,7 @@ foreach (['v4_lives' => $lives, 'v4_great_ties' => $ties] as $table => $rows) {
         $db->insert($table, $row);
     }
 }
-check($voted[1] > $voted[0] + 10 && $voted[2] < $voted[0], 'so does a great house, and one that does not speak to it votes for somebody else', $voted);
+check($voted[1] > $voted[0] + 10 && $voted[3] < $voted[2] - 5, 'so does a great house, and one that does not speak to it votes for somebody else', $voted);
 $rivals = array_column($db->all("SELECT `userid`, `rival` FROM `v4_residents` WHERE `userid` IN ({$marks})", $some), 'rival', 'userid');
 $before = hall_poll_city(1, $at(6))[$who] ?? 0;
 $db->exec("UPDATE `v4_residents` SET `rival` = ? WHERE `state` = 1 AND `home` = 1 AND `userid` <> ?", [$who, $who]);
