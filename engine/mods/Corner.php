@@ -117,7 +117,8 @@ function corner_class(array $f): float
 
 /**
  * Somebody, worked out from a number: the same number is always the same person. $class is how good they are out of a hundred,
- * $where: gym, jail, street, or house for one of the game's own.
+ * $where: gym, jail, street, or house for one of the game's own. What nobody can see in them is worked out with the game's own secret
+ * as well, so that it cannot be had by reading this file.
  */
 function corner_make(int $seed, float $class, string $where, int $now, int $weight = 0, string $style = ''): array
 {
@@ -133,9 +134,16 @@ function corner_make(int $seed, float $class, string $where, int $now, int $weig
     foreach (MCC_RING_STATS as $k => $_) {
         $f[$k] = max(80, min(960, (int)round($class * 10) + (in_array($k, $good, true) ? 80 : -40) + 10 * ($extra[$k] ?? 0) + $r(-50, 50)));
     }
-    $f['ceiling'] = match ($where) { 'gym' => $r(560, 760), 'jail' => $r(540, 790), 'street' => intdiv($r(440, 860) + $r(440, 860), 2), 'find' => $r(760, 880), default => min(900, (int)round($class * 10) + $r(0, 90)) };
-    $f['habit'] = $r(1, 100) <= ($where === 'house' ? 50 : 85) ? $of(array_keys($p['habits'])) : '';
-    $f['gift'] = $r(1, 100) <= ($where === 'house' ? 40 : 65) ? $of(array_keys($p['gifts'])) : '';
+    $within = function (Closure $r) use ($p, $where, $class): array {
+        $of = fn (array $list) => $list[$r(0, count($list) - 1)];
+        return [
+            'ceiling' => match ($where) { 'gym' => $r(560, 760), 'jail' => $r(540, 790), 'street' => intdiv($r(440, 860) + $r(440, 860), 2), 'find' => $r(760, 880), default => min(900, (int)round($class * 10) + $r(0, 90)) },
+            'habit' => $r(1, 100) <= ($where === 'house' ? 50 : 85) ? $of(array_keys($p['habits'])) : '',
+            'gift' => $r(1, 100) <= ($where === 'house' ? 40 : 65) ? $of(array_keys($p['gifts'])) : '',
+        ];
+    };
+    $within($r);                                               // only to keep their past and their age, which come after it, what they have always been
+    $f += $within(motors_random("corner|{$seed}"));
     $f['origin'] = $where === 'find' ? 'street' : $where;
     $f['past'] = $r(0, count($p['past'][$f['origin']]) - 1);
     $f['born'] = $now - ($where === 'house' ? $r(20, 33) : $r(18, 25)) * MCC_CORNER_YEAR - $r(0, MCC_CORNER_YEAR - 1);
@@ -533,6 +541,18 @@ function corner_chance(array $a, array $b, int $rounds, int $a_home = 0, int $b_
     return (int)round(max(40, min(960, 1000 / (1 + exp(-$z)))));
 }
 
+/**
+ * What the house reckons a manager's own fighter is worth: as they will be if they have their feet up from now until the doors open. A match
+ * is often made while they are still sore from the last one, and by the night they are not. Never less than when the match was made.
+ */
+function corner_own_chance(array $b, array $people, ?int $now = null): int
+{
+    $f = $people['a'];
+    $steps = (int)ceil(max(0, (int)$b['opens'] - ($now ?? time())) / MCC_CORNER_STEP);
+    $ready = ['fresh' => min(1000, (int)$f['fresh'] + intdiv(MCC_CORNER_CAMP['rest']['fresh'] * $steps, 4)), 'over' => (int)$f['over'] + intdiv(MCC_CORNER_CAMP['road']['over'] * $steps, 4)] + $f;
+    return max((int)$b['chance'], corner_chance($ready, $people['b'], (int)$b['rounds'], 0, (int)$people['b']['city'] === (int)$b['city'] ? 1 : 0));
+}
+
 /** What a hundred on somebody comes back as, stake included, from their chance in a thousand. */
 function corner_pays(int $chance): int
 {
@@ -684,16 +704,20 @@ function corner_book(int $userid, int $id, int $card, int $slot, string $pick, i
                 continue;
             }
             $them = $o['who'];
-            if ((int)$them['id'] === 0) {                      // off the train, and here to stay
+            if ((int)$them['id'] === 0) {                      // off the train, and here to stay. If they were signed before and it was called off, they are still about
+                $them['id'] = (int)$db->value("SELECT `id` FROM `v4_corner_fighters` WHERE `weight` = ? AND `state` = 'house' AND `standing` = ? AND `seed` = ? AND `stable` = 0 AND `booked` = 0 AND `won` = ? AND `lost` = ? AND `drawn` = 0 LIMIT 1", [$them['weight'], $them['standing'], $them['seed'], $them['won'], $them['lost']], 0);
+            }
+            if ((int)$them['id'] === 0) {
                 $row = array_diff_key($them, ['id' => 1]);
                 $them['id'] = $db->insert('v4_corner_fighters', ['booked' => $card, 'camp_at' => $now, 'signed' => $now] + $row);
             } elseif ($db->exec("UPDATE `v4_corner_fighters` SET `booked` = ? WHERE `id` = ? AND `booked` = 0 AND `state` = 'house'", [$card, $them['id']]) !== 1) {
                 return 'Somebody else has just signed that one.';
             }
             $purse = corner_units((int)$me['level'], $o['purse']);
-            // somebody may already know how they would like it to come out
+            // somebody may already know how they would like it to come out. Not on a card where this manager has called something off: he does not come round twice
+            $again = $db->value("SELECT 1 FROM `v4_corner_bouts` WHERE `a_user` = ? AND `state` = 'off' AND `card` = ? AND `slot` < 9 LIMIT 1", [$userid, $card]) !== null;
             $odds = $f['habit'] === 'cards' ? MCC_CORNER_FIX['cards'] : MCC_CORNER_FIX['chance'];
-            $fix = $o['belt'] === '' && $o['rounds'] >= 4 && (int)$me['level'] >= MCC_CORNER_FIX['level'] && $o['chance'] >= 420 && random_int(1, 100) <= $odds;
+            $fix = !$again && $o['belt'] === '' && $o['rounds'] >= 4 && (int)$me['level'] >= MCC_CORNER_FIX['level'] && $o['chance'] >= 420 && random_int(1, 100) <= $odds;
             $bout = $db->insert('v4_corner_bouts', ['card' => $card, 'slot' => $slot, 'city' => $night['city'], 'tier' => $night['tier'], 'opens' => $night['opens'], 'closes' => $night['closes'], 'weight' => $f['weight'], 'rounds' => $o['rounds'], 'a' => $f['id'], 'b' => $them['id'], 'a_user' => $userid,
                 'belt' => $o['belt'], 'grudge' => $o['grudge'] ? 1 : 0, 'purse' => $purse, 'chance' => $o['chance'], 'fix' => $fix ? 'offered' : '', 'fix_round' => $fix ? random_int(2, $o['rounds'] - 1) : 0, 'fix_pay' => $fix ? (int)round($purse * MCC_CORNER_FIX['pays'] * ((int)$m['mob'] >= 30 ? 1.15 : 1) / 5) * 5 : 0]);
             if ($fix && phone_knows($userid, 'pym')) {
@@ -769,6 +793,10 @@ function corner_pull_out(int $userid, int $id): ?string
             return 'You gave Mr Pym your word. That is not a thing that you can take back.';
         }
         $db->exec("UPDATE `v4_corner_bouts` SET `state` = 'off', `done_at` = ? WHERE `id` = ?", [time(), $id]);
+        // one that was called off is kept for each card, so that it is known, and any that had a ticket on it. More would only be paper
+        foreach ($db->all("SELECT `id` FROM `v4_corner_bouts` WHERE `a_user` = ? AND `state` = 'off' AND `card` = ? AND (`slot` = 9) = ? AND `id` <> ? AND NOT EXISTS (SELECT 1 FROM `v4_corner_bets` WHERE `bout` = `v4_corner_bouts`.`id`) LIMIT 20", [$b['a_user'], $b['card'], (int)$b['slot'] === 9 ? 1 : 0, $id]) as $old) {
+            $db->exec("DELETE FROM `v4_corner_bouts` WHERE `id` = ? AND `state` = 'off'", [$old['id']]);
+        }
         if ($b['state'] === 'booked') {
             $db->exec('UPDATE `v4_corner_fighters` SET `booked` = 0 WHERE `id` IN (?, ?)', [$b['a'], $b['b']]);
             foreach ($db->all("SELECT * FROM `v4_corner_bets` WHERE `bout` = ? AND `state` = 'open' FOR UPDATE", [$id]) as $bet) {
@@ -795,6 +823,7 @@ function corner_ask(int $userid, int $mine, int $theirs): ?string
             abs((int)$t['standing'] - (int)$f['standing']) > 200 => 'The Commission would not allow it. They are too far apart.',
             (int)$f['booked'] > 0 => 'Yours has a fight already.',
             (int)$t['booked'] > 0 => 'Theirs has a fight already.',
+            accounts_shared([$userid, (int)$t['userid']]) !== [] => 'The Commission would not allow it. You two are a little too close.',
             $db->value("SELECT 1 FROM `v4_corner_bouts` WHERE `state` <> 'off' AND `slot` = 9 AND `card` >= ? AND ((`a_user` = ? AND `b_user` = ?) OR (`a_user` = ? AND `b_user` = ?)) LIMIT 1", [(int)date('Ymd', time() - 6 * 86400), $userid, $t['userid'], $t['userid'], $userid]) !== null => 'Your two stables have met this week, or are about to. Give it seven days.',
             default => null,
         };
@@ -817,6 +846,9 @@ function corner_answer(int $userid, int $id, bool $yes): ?string
         $b = $db->row("SELECT * FROM `v4_corner_bouts` WHERE `id` = ? AND `b_user` = ? AND `state` = 'asked'", [$id, $userid]);
         if ($b === null || (int)$b['opens'] <= time()) {
             return 'That has gone.';
+        }
+        if ($yes && accounts_shared([(int)$b['a_user'], $userid]) !== []) {
+            return 'The Commission would not allow it. You two are a little too close.';
         }
         players_lock((int)$b['a_user'], $userid);
         if ($db->exec("UPDATE `v4_corner_bouts` SET `state` = ? WHERE `id` = ? AND `state` = 'asked'", [$yes ? 'booked' : 'off', $id]) !== 1) {
@@ -864,7 +896,8 @@ function corner_bet(int $userid, int $id, int $on, int $stake, int &$pays = 0): 
         if ($why !== null) {
             return false;
         }
-        $pays = corner_pays($on === (int)$b['a'] ? (int)$b['chance'] : 1000 - (int)$b['chance']);
+        $chance = (int)$b['a_user'] === $userid ? corner_own_chance($b, corner_pair($b)) : (int)$b['chance'];
+        $pays = corner_pays($on === (int)$b['a'] ? $chance : 1000 - $chance);
         $db->run('INSERT IGNORE INTO `v4_corner_bets` (`userid`, `bout`, `fighter`, `stake`, `pays`, `at`) VALUES (?, ?, ?, ?, ?, ?)', [$userid, $id, $on, $stake, $pays, time()]);
         if ((int)$db->prepared_affected !== 1) {
             $why = 'You have a ticket on that one already.';
@@ -1349,7 +1382,7 @@ function corner_enter(int $userid, string $style, int &$bout = 0): ?string
             $db->exec('UPDATE `v4_corner_fighters` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($as))) . ' WHERE `id` = ?', [...array_values($as), $id]);
         }
         $self = $as + ($row ?? []) + ['form' => 0, 'morale' => 50];
-        $seed = crc32("{$userid}|{$night['card']}|self");
+        $seed = motors_random("corner|self|{$userid}|{$night['card']}")(1, 8000000);
         $edge = $row === null ? -4 : max(-4, min(8, (int)$row['streak']));             // win, and they find somebody better
         $them = corner_make($seed, max(16, corner_class($self) + $edge), 'house', time(), 3);
         $them += ['standing' => (int)round(corner_class($them) * 10), 'won' => 2 + $seed % 7, 'lost' => 1 + intdiv($seed, 7) % 6, 'booked' => $night['card'], 'camp_at' => time(), 'signed' => time()];
