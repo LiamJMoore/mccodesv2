@@ -10,6 +10,9 @@ return ['lines' => [
     'charge' => ['Taken from a restaurant before the pudding', 'Named in a notebook', 'Wanted in connection with a van', 'Asked to come along, by four people'],
     'taken' => ['{who} was taken from a restaurant before the pudding. {gang} have a chair free, and had it filled by the time the bill came.', 'Four policemen came for {who} at breakfast. {gang} have found somebody else to sit at the head of the table.'],
     'taken_few' => ['{who} and {n} more were taken in one night. {gang} woke up with a good many chairs and nobody sure of the order.', 'The police called on {who}, and on {n} more at the same address. {gang} are learning each other\'s names again.'],
+    'snap' => ['There is an election today. Nobody at any Hall will say who called it, and everybody at every Hall is standing in it.', 'The ballot boxes are out, and it is not even Monday. Voting is on at every City Hall until {time}.'],
+    'snap_off' => ['There is no election after all. The posters are coming down, and the deposits are going back.', 'The election is off. The boxes have been put away with the votes still in them.'],
+    'snap_fall' => ['The cities have voted, and the table was laid for somebody else.', 'Half the chairs have new people in them.'],
     'fall' => ['The vote was about drains.', 'Somebody read the minutes out loud.', 'Two partners found out what the third had promised.'],
 
     'sick_1' => ['There is a cold going round {city}. The chemist has sold out of lozenges and gone home with one.', '{city} is sneezing. Residents have been told to stay indoors, and have gone to the chemist to ask why.'],
