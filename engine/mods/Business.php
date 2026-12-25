@@ -179,13 +179,13 @@ function firm_net(array $b): int
 function firm_name(string $name): ?string
 {
     $name = trim((string)preg_replace('/\s+/', ' ', (string)preg_replace('/[\x00-\x1f\x7f]/', '', strip_tags($name))));
-    return strlen($name) < 3 || resident_marked($name) ? null : substr($name, 0, 30);
+    return strlen($name) < 3 || resident_marked($name) || staff_name_harrow($name) ? null : substr($name, 0, 30);
 }
 
 /** Why firm_name() would not have it. */
 function firm_name_wrong(string $name): string
 {
-    return resident_marked($name) ? 'Only residents carry that mark.' : 'It needs a name of at least three letters.';
+    return resident_marked($name) ? 'Only residents carry that mark.' : (staff_name_harrow($name) ? 'That name is somebody else\'s. Choose another.' : 'It needs a name of at least three letters.');
 }
 
 /** The company itself, as it stands on its first day, for a player ($npc 0) or a resident. Returns its number, or 0 for somebody who has one of the class: one company and one giant to an owner, and the key refuses a second. The caller sees to the price. */

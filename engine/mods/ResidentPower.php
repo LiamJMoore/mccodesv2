@@ -253,7 +253,7 @@ function power_of(int $id): ?array
 /* ---- the count, once an hour ---- */
 
 /**
- * What became of them all, in a few figures: ['at', 'here', 'heads' (run a city, a gang or a company), 'gang' (in one), 'staff' (work for somebody), 'rest', 'dons', 'gangs', 'firms', 'money', 'ten' => what the ten
+ * What became of them all, in a few figures: ['at', 'here', 'heads' (run a city, a gang or a company), 'gang' (in one), 'staff' (work for somebody), 'rest', 'dons', 'gangs', 'firms', 'money' (in their pockets and banks), 'all' (and put by, and in their companies), 'ten' => what the ten
  * richest have of it, 'rich' => [[userid, name, money], ...], and by name 'head' (and 'head_id'), 'top_gang', 'top_firm', 'top']. It looks at everybody, in two halves, so that neither is long for a small host.
  */
 function power_count(): array
@@ -265,7 +265,10 @@ function power_count_money(): array
 {
     global $db;
     $rich = power_rich();
-    return ['money' => (int)$db->value('SELECT COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1'), 'ten' => array_sum(array_column($rich, 'money')),
+    $money = (int)$db->value('SELECT COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1');
+    // the ten are counted with what they have put by and their companies, so what they are held against has to be too: against pockets alone ten people out of two thousand had nine tenths of it all
+    $all = $money + (int)$db->value('SELECT COALESCE(SUM(`worth`), 0) FROM `v4_resident_means`');
+    return ['money' => $money, 'all' => $all, 'ten' => array_sum(array_column($rich, 'money')),
         'rich' => array_map(fn (int $id, array $r): array => [$id, $r['name'], $r['money']], array_keys($rich), $rich)];
 }
 
@@ -457,5 +460,5 @@ function power_report(): string
         . $list('Richest:       ', array_slice($c['rich'], 0, 5), fn (array $r): string => "{$r[1]}, $" . number_format($r[2]))
         . $list('Most powerful: ', power_people(5), fn (array $r): string => "{$r['name']}, " . number_format($r['clout']) . ' clout' . implode('', array_map(fn (array $h): string => ", {$h[1]}", $r['holds'])))
         . 'What became of ' . number_format($c['here']) . ": {$c['heads']} run something ({$pc($c['heads'])}), " . number_format($c['gang']) . " are in somebody's gang ({$pc($c['gang'])}), " . number_format($c['staff']) . " work for somebody ({$pc($c['staff'])}), " . number_format($c['rest']) . " keep to themselves\n"
-        . 'Money:         $' . number_format($c['money']) . ' among them, ' . ($c['money'] > 0 ? round($c['ten'] * 100 / $c['money'], 1) : 0) . "% of it with ten people\n";
+        . 'Money:         $' . number_format($c['money']) . ' in their pockets, $' . number_format($c['all']) . ' with savings and companies, ' . ($c['all'] > 0 ? round($c['ten'] * 100 / $c['all'], 1) : 0) . "% of that with ten people\n";
 }

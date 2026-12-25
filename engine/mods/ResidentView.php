@@ -39,7 +39,7 @@ function resident_line(array $r, array $bond, string $name, string $rival, strin
         default => '',
     };
     $lines = $of !== '' ? $says[$of] : [...$says['new'], ...$says[$r['temper']] ?? [], ...$says[$r['temper']] ?? []];
-    return resident_say($lines[hexdec(substr(hash('sha256', date('Y-m-d') . $r['userid'] . '/' . $bond['userid']), 0, 6)) % count($lines)], $name, $rival, $city);
+    return harrow_says($r, (int)$bond['userid'], resident_say($lines[hexdec(substr(hash('sha256', date('Y-m-d') . $r['userid'] . '/' . $bond['userid']), 0, 6)) % count($lines)], $name, $rival, $city));       // and now and then something about somebody else (HarrowTales.php)
 }
 
 function resident_hours(int $starts): string

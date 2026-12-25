@@ -585,6 +585,64 @@ nettie: {who} {line}. Then they'll have had no dinner. I'll put a plate over a p
 
 delphine: {who} {line}. My telephone read that out in quite a flat voice, and I still sat up.
 
+# harrow
+mags: The old man, again. I've had three people in tonight who don't owe him a cent, and not one of them took their coat off.
+
+nib: I've got a file on Old Man Harrow. It's a very good file. There's a bus ticket in it.
+> moira: What number bus?
+> bus9: No comment.
+
+quill: We have nothing on a Mr Harrow. I looked. The drawer was warm.
+
+cosimo: One has been asked if a Mr Harrow has ever dined here. One has said that the gentleman had the fish.
+
+kev: Old Man Harrow has a cut of every resident in this city and he's never once posted a chart. That's what conviction looks like
+
+bea: IS MR HARROW THE ONE WITH THE NICE COAT. HE HELPED ME WITH MY SHOPPING. I STILL HAVE ALL OF IT. LOVE, BEA
+
+ottilie: I have never had a Harrow through here. I've had a good many people who told stories about one.
+
+cam: I have a picture of everybody who has ever driven down Canal Road. Old Man Harrow's is just the road.
+
+old: We are asked whether Old Man Harrow is one of ours. We had rather hoped that we weren't one of his.
+
+hatch: I can confirm that I've never taken an instruction from Old Man Harrow. I was told to say so.
+
+dinah: Nobody at my table says Harrow. They tap the felt twice. It was a month before I stopped giving them cards.
+
+# harrowafter
+mags: The old man, again. They used to whisper it. Now they whisper it and have a look who's come in.
+
+nib: I've got a file on Old Man Harrow. There used to be a bus ticket in it. Now there's a name, and I'll be honest, I miss the bus ticket.
+
+quill: We are asked about Mr Harrow less than we were. People could ask him, now. They don't do that either.
+
+cosimo: One is asked if Mr Harrow dines here. One is now asked it very quietly, and from behind a menu.
+
+kev: Old Man Harrow put his name on it and still takes his cut of every resident in this city. Study that
+
+bea: I SAW MR HARROW. I SAID GOOD MORNING MR HARROW. EVERYBODY ELSE WAS LOOKING AT THEIR SHOES. LOVE, BEA
+
+ottilie: People used to tell me stories about a Harrow. They've stopped, and they've all become very fond of him.
+
+old: Old Man Harrow is not one of ours. We were able to look him up this time.
+
+hatch: I can confirm that I've never taken an instruction from Old Man Harrow. I'd have remembered the face, now that there is one.
+
+dinah: They still don't say Harrow at my table. They tap the felt twice, and then they check who's sitting down.
+
+# harrowname
+nib: It's {who}. Old Man Harrow is {who}. I've checked the spelling, and then I've gone and checked the lock.
+> mags: In here every other week. Always had the right money. Well, he would.
+
+quill: On the subject of {who}. We would like it known that the drawer was always empty. We would also like another drawer.
+
+hatch: I've always got on very well with {who}. I just hadn't been told that I was doing it.
+
+cam: {who}. So that's who that was. Forty-one in a thirty. I'm prepared to let it go.
+
+bea: HELLO {who}. I SAID IT WAS THE ONE WITH THE NICE COAT. NOBODY LISTENS. LOVE, BEA
+
 # crisis
 nib: {what}. I've been at this paper for nineteen years and I've never before been told to use the big letters without having to ask.
 

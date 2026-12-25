@@ -44,7 +44,7 @@ function big_jobs_html(array $jobs, array $u, ?array $day, array $took, int $fir
     $o = "<ul class='jobs'>";
     foreach ($jobs as $j) {
         [$id, $city] = [(int)$j['id'], (int)$j['city']];
-        ['odds' => $odds, 'why' => $why] = big_job_odds($j, big_pulse($city), big_hall($city)['lean'], $covers[(int)$j['target']] ?? 0, $sides[$id]);
+        ['odds' => $odds, 'why' => $why] = big_job_odds($j, ...big_job_air($j, $covers[(int)$j['target']] ?? 0), covered: $covers[(int)$j['target']] ?? 0, sides: $sides[$id]);
         $o .= '<li><h5>' . e($j['gang_name']) . ' mean to empty the ' . ($j['kind'] === 'till' ? 'till' : 'vault') . ' of ' . e($j['name']) . '</h5>'
             . '<p>' . ucfirst(fair_left(max(60, (int)$j['due'] - time()))) . ' from now. ' . big_odds_words($odds) . "</p><div class='odds' role='img' aria-label='{$odds} in 100 that it goes well for them'><i style='width:{$odds}%'></i><b>{$odds} in 100</b></div>";
         if ($why) {

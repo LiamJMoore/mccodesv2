@@ -290,6 +290,13 @@ function resident_breaks(int $id, string $temper, string $week): int
     return crc32("word/{$week}/{$id}") % 100 < (hall_politics()['breaks'][$temper] ?? 0) ? 2 + crc32("when/{$week}/{$id}") % 4 : 0;
 }
 
+/** The policy and the cut that a Don chose for themselves, whatever they have been told to change since: [policy, percent]. $t: their row in v4_hall_terms. */
+function hall_own_mind(array $t): array
+{
+    $c = hall_state()[(int)$t['city']] ?? null;
+    return [$c !== null && $c['policy'] !== $c['own_policy'] ? $c['own_policy'] : (string)$t['policy'], $c !== null && $c['own'] < $c['tax'] ? $c['own'] : (int)$t['tax']];
+}
+
 /** One resident Don sees to one thing. $t: their row in v4_hall_terms with trade and temper; $u: theirs in users. Returns what: tax, decree, build, out, survives or ''. */
 function hall_resident_rule(array $t, array $u, ?int $now = null): string
 {
@@ -298,8 +305,9 @@ function hall_resident_rule(array $t, array $u, ?int $now = null): string
     [$id, $city, $party, $temper] = [(int)$t['userid'], (int)$t['city'], (string)$t['party'], (string)$t['temper']];
     $name = (string)$u['username'];
     $broke = $t['policy'] !== $t['promise'];
-    // in a thousand days; there are some fifteen of these looks in one
-    $odds = (hall_politics()['scandal'][$temper] ?? 20) + ($broke ? 40 : 0) + ((int)$t['tax'] >= 7 ? 25 : 0);
+    // in a thousand days; there are some fifteen of these looks in one. By what they chose themselves: nobody falls sooner for what they were told to do (HarrowOrders.php)
+    [$policy, $tax] = hall_own_mind($t);
+    $odds = (hall_politics()['scandal'][$temper] ?? 20) + ($policy !== $t['promise'] ? 40 : 0) + ($tax >= 7 ? 25 : 0);
     if (random_int(1, 15000) <= $odds) {
         return hall_scandal($t, $u, $now);
     }
@@ -342,7 +350,8 @@ function hall_scandal(array $t, array $u, ?int $now = null, ?bool $stays = null)
     global $db;
     $now ??= time();
     [$id, $city, $name] = [(int)$t['userid'], (int)$t['city'], (string)$u['username']];
-    $broke = $t['policy'] !== $t['promise'] || (int)$t['tax'] >= 7;
+    [$policy, $tax] = hall_own_mind($t);
+    $broke = $policy !== $t['promise'] || $tax >= 7;
     $stays ??= random_int(1, 100) <= (in_array($t['temper'], ['cold', 'kind'], true) ? 60 : 35);
     $w = hall_stump()[$stays ? 'survives' : ($broke && random_int(1, 2) === 1 ? 'petition' : 'out')];
     $line = strtr($w[random_int(0, count($w) - 1)], ['{city}' => city_name($city)]);

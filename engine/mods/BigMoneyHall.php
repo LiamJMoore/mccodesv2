@@ -10,6 +10,9 @@ declare(strict_types=1);
  *
  * The Don may be a player. Nothing here is put down to them by name, nothing comes out of the city fund, and nothing asks them for anything: it is the clerks, who have been
  * there longer than any Don. Players' companies bid for the city's real tenders (FirmTender.php), which have nothing to do with this.
+ *
+ * SOMEBODY MAY HAVE ASKED FOR IT: the police by a string (Strings.php), or the policy by an order to the Don (HarrowOrders.php). Then it is a residents' affair. A gang with a player in it goes on collecting
+ * and is not fined, a company with a player in it is spared the bad days, and a robbery or a piece of work that has a player on either side of it goes by the policy the Don chose.
  */
 const MCC_BIG_LEAN = ['blind' => 'soft', 'amnesty' => 'soft', 'port' => 'soft', 'season' => 'soft', 'curfew' => 'hard', 'wage' => 'hard', 'school' => 'hard'];
 const MCC_BIG_WORK_REST = 4 * 86400;       // from one contract in a city to the next; and in a big one, that much less for each MCC_BIG_WORK_EACH companies (half with as many, a third with twice as many, and so on)
@@ -43,6 +46,28 @@ function big_hall(int $city): array
     return ['lean' => MCC_BIG_LEAN[$key] ?? 'even', 'policy' => hall_policy($key)['name']];
 }
 
+/** Whether the policy there is not the one the Don chose for the city: somebody had them change it, and players go by the old one. */
+function big_told(int $city): bool
+{
+    $h = hall_state()[$city] ?? null;
+    return $h !== null && $h['policy'] !== $h['own_policy'];
+}
+
+/** Whether the police are there now because somebody asked for it: by a string, or by a policy the Don would not have had. No query but strings_on(), except in the first days of a week. */
+function big_told_police(int $city): bool
+{
+    global $db;
+    if (!big_cracked($city)) {
+        return false;
+    }
+    if (array_filter(strings_on(), fn (array $s): bool => $s['kind'] === 'crack' && $s['city'] === $city)) {
+        return true;
+    }
+    $week = turf_week(big_pulse($city)['crack'] - MCC_BIG_CRACK);        // they may have been sent before Monday, by an office that has changed hands since
+    $own = $week === turf_week() ? (big_told($city) ? hall_state()[$city]['own_policy'] : null) : $db->value('SELECT `own` FROM `v4_harrow_policy` WHERE `city` = ? AND `week` = ?', [$city, $week]);
+    return $own !== null && (MCC_BIG_LEAN[$own] ?? 'even') !== 'hard';
+}
+
 /** The residents' gang that the holder of the office is in, when the holder is a resident too; or 0. */
 function big_don_gang(int $city): int
 {
@@ -73,16 +98,21 @@ function big_contract_end(int $id): void
         return;
     }
     $city = (int)$c['city'];
-    $lean = big_hall($city)['lean'];
     $all = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`stars`, `c`.`gang` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` AND `c`.`gang` IN (SELECT `gang` FROM `v4_resident_gangs`) WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? ORDER BY `f`.`stars` DESC, `f`.`id`", [$city]);
-    $don = $lean === 'hard' ? 0 : big_don_gang($city);
-    $friends = $don > 0 ? array_values(array_filter($all, fn (array $f): bool => (int)$f['gang'] === $don)) : [];       // the Don's own friends first, then anybody's
-    $friends = $friends || $lean !== 'soft' ? $friends : array_values(array_filter($all, fn (array $f): bool => $f['gang'] !== null));
+    $don = big_don_gang($city);
     // straight, it goes to the best of them; and of several as good, to one who did not have the last
     $last = (int)$db->value("SELECT `firm` FROM `v4_big_contracts` WHERE `city` = ? AND `state` = 'done' ORDER BY `at` DESC LIMIT 1", [$city], 0);
     $best = array_values(array_filter($all, fn (array $f): bool => $f['stars'] === $all[0]['stars']));
     $best = array_values(array_filter($best, fn (array $f): bool => (int)$f['id'] !== $last)) ?: $best;
-    $won = $friends ? $friends[random_int(0, count($friends) - 1)] : ($best ? $best[random_int(0, count($best) - 1)] : null);
+    $pick = function (string $lean) use ($all, $best, $don): array {
+        $friends = $don > 0 && $lean !== 'hard' ? array_values(array_filter($all, fn (array $f): bool => (int)$f['gang'] === $don)) : [];       // the Don's own friends first, then anybody's
+        $friends = $friends || $lean !== 'soft' ? $friends : array_values(array_filter($all, fn (array $f): bool => $f['gang'] !== null));
+        return [$friends, $friends ? $friends[random_int(0, count($friends) - 1)] : ($best ? $best[random_int(0, count($best) - 1)] : null)];
+    };
+    [$friends, $won] = $pick(big_told($city) ? MCC_BIG_LEAN[hall_state()[$city]['own_policy']] ?? 'even' : big_hall($city)['lean']);
+    if (big_told($city) && ($won === null || string_firm_free((int)$won['id']))) {
+        [$friends, $won] = $pick(big_hall($city)['lean']);         // no player loses the work by a policy somebody had the Don change to
+    }
     $f = $won === null ? null : big_firm((int)$won['id']);
     if ($f === null) {
         $db->exec("UPDATE `v4_big_contracts` SET `state` = 'off' WHERE `id` = ?", [$id]);
@@ -125,7 +155,7 @@ function big_cracked(int $city): bool
     return big_pulse($city)['crack'] > time();
 }
 
-/** The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. $ordered: from above (Strings.php), whatever the policy, and never to a gang with a player in it. */
+/** The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. $ordered: from above (Strings.php), whatever the policy. Then, and under a policy the Don was told to have, never to a gang with a player in it. */
 function big_crackdown(int $city, bool $ordered = false): bool
 {
     global $db;
@@ -136,12 +166,13 @@ function big_crackdown(int $city, bool $ordered = false): bool
     $ordered && $db->exec("INSERT IGNORE INTO `v4_big_pulse` (`city`, `since`, `at`, `why`) VALUES (?, ?, 0, '[]')", [$city, $now]);
     $p = $db->row('SELECT * FROM `v4_big_pulse` WHERE `city` = ? FOR UPDATE', [$city]);
     $gangs = array_map('intval', array_column($db->all('SELECT `gang`, COUNT(*) AS `n` FROM `v4_big_covers` AS `c` WHERE `city` = ? AND `gang` <> ? AND EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `c`.`gang`) GROUP BY `gang` ORDER BY `n` DESC, `gang` LIMIT 3', [$city, big_don_gang($city)]), 'gang'));
-    $ordered && $gangs = array_values(array_filter($gangs, fn (int $g): bool => !string_players_in([$g], true)));
+    $told = $ordered || big_told($city);
+    $told && $gangs = array_values(array_filter($gangs, fn (int $g): bool => !string_players_in([$g], true)));
     if ($p === null || (int)$p['crack'] > ($ordered ? $now : $now - MCC_BIG_CRACK_REST + MCC_BIG_CRACK) || !$gangs) {
         return false;
     }
     $lead = big_leader($gangs[0]);
-    $lead = $ordered && $lead !== null && !string_free([(int)$lead['userid']]) ? null : $lead;       // somebody a player is counting on is asked another day
+    $lead = $told && $lead !== null && !string_free([(int)$lead['userid']]) ? null : $lead;       // somebody a player is counting on is asked another day
     if ($lead !== null) {
         $lead = $db->row('SELECT `userid` FROM `users` WHERE `userid` = ? AND `user_level` = 0 AND `jail` = 0 AND `hospital` = 0 FOR UPDATE', [(int)$lead['userid']]);
     }
@@ -161,7 +192,7 @@ function big_crackdown(int $city, bool $ordered = false): bool
         resident_news('jail', (int)$lead['userid'], 'was asked to explain several envelopes, and is still explaining', $city, 2, 0, $gangs[0]);
     }
     $db->exec('UPDATE `v4_big_pulse` SET `crack` = ?, `at` = 0 WHERE `city` = ?', [$now + MCC_BIG_CRACK, $city]);       // and how trade stands is worked out again at once
-    $db->exec('UPDATE `v4_big_covers` SET `fear` = FLOOR(`fear` / 2) WHERE `city` = ?', [$city]);
+    $db->exec('UPDATE `v4_big_covers` SET `fear` = FLOOR(`fear` / 2) WHERE `city` = ?' . ($told ? ' AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`gang` = `v4_big_covers`.`gang` AND `u`.`user_level` <> 0)' : ''), [$city]);
     big_note('hall', 'crackdown', 'The police have gone round the gangs that take envelopes.', ['city' => $city, 'weight' => 2, 'gang' => $gangs[0]]);
     big_pulses(true);
     return true;

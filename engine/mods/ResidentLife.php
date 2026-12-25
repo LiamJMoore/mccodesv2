@@ -245,9 +245,11 @@ function resident_shift(array $u): bool
 function resident_earns(int $id, int $level, int $amount, string $kind): void
 {
     global $db;
-    $has = (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0);
-    $pay = $amount - max(0, $has - resident_pocket($level));
+    ['money' => $has, 'location' => $city] = $db->row('SELECT `money`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]) ?? ['money' => 0, 'location' => 0];
+    $over = max(0, (int)$has - resident_pocket($level));
+    $pay = $amount - $over;
     resident_pay($id, $pay, $pay > 0 ? $kind : 'living');
+    $over > 0 && harrow_street((int)$city, $over);                       // of what is gone on living, somebody has a part (engine/mods/Harrow.php)
     $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level), $id]);
 }
 

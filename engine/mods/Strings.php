@@ -459,7 +459,7 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return false;
+    return big_told_police($city) && !string_firm_free($firm);      // or by a policy the Don was told to have
 }
 
 /** Whether a robbery that a string asked for must not go on: a player has come to work there, or into one of the gangs it would cost anything. Under the locks of big_job_end(). */

@@ -59,11 +59,12 @@ echo big_trade_html($pulse, $name);
 $web = big_web(big_week($city));
 $don = big_don_gang($city);
 $theirs = $don > 0 ? e(big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$don]))) : '';
+$runs = e($hall['policy']) . (big_told($city) ? ' for residents' : '');          // players go by the one the Don chose
 echo "<section><h4>The last seven days</h4><p class='quiet'>" . match ($don > 0 && $hall['lean'] !== 'hard' ? 'theirs' : $hall['lean']) {
-    'theirs' => 'The Hall runs on ' . e($hall['policy']) . '.',
-    'soft' => 'The Hall runs on ' . e($hall['policy']) . ', and its clerks have friends. Work goes to whoever the friends speak for.',
-    'hard' => 'The Hall runs on ' . e($hall['policy']) . '. Work is given out straight, and the police go round.',
-    default => 'The Hall runs on ' . e($hall['policy']) . ', and takes no side. The clerks give work to the best of those who ask.',
+    'theirs' => "The Hall runs on {$runs}.",
+    'soft' => "The Hall runs on {$runs}" . ', and its clerks have friends. Work goes to whoever the friends speak for.',
+    'hard' => "The Hall runs on {$runs}" . '. Work is given out straight, and the police go round.',
+    default => "The Hall runs on {$runs}" . ', and takes no side. The clerks give work to the best of those who ask.',
 } . ($don > 0 ? " Whoever holds the office is one of {$theirs}. " . ($hall['lean'] === 'hard' ? 'When the police go round, they cannot find that address.' : 'Work goes to companies that pay them.') : '') . ($pulse['crack'] > $now ? ' <b>They are round now</b>, for another ' . fair_left($pulse['crack'] - $now) . ', and no envelope is collected.' : '') . '</p>'
     . ($web['nodes'] ? big_drawing($web, $name) . big_in_words($web) : "<p class='quiet'>Nothing has changed hands yet. Two men have been seen looking at windows.</p>") . '</section>';
 

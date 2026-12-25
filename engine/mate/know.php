@@ -275,7 +275,8 @@ function mate_a_paper(array $x): array
 {
     $out = [];
     foreach (wire_mixed(8) as $w) {
-        $out[] = ['&quot;' . mate_plain_text((string)$w['text']) . '&quot; ' . ucfirst(talk_ago((int)($w['at'] ?? $w['time'] ?? $x['now']), $x['now'])) . '.', 'wire.php', 'The wire'];
+        $who = (int)$w['userid'] > 0 && ($w['username'] ?? null) !== null ? e(resident_plain((string)$w['username'])) . ' ' : '';       // half of what is on it begins with a name
+        $out[] = ['&quot;' . mate_plain_text($who . $w['text']) . '&quot; ' . ucfirst(talk_ago((int)($w['at'] ?? $w['time'] ?? $x['now']), $x['now'])) . '.', 'wire.php', 'The wire'];
     }
     if ($out === []) {
         return ['say' => 'Not a word. Either the city is behaving or the wire is down.', 'go' => [['wire.php', 'The wire']], 'pool' => 'nothing'];

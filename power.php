@@ -20,7 +20,7 @@ if ($page === 1) {
         . power_feuds_html(power_feuds(array_column($people, 'userid')));
     if ($count['money'] > 0 && $count['rich']) {
         [$id, $name, $has] = $count['rich'][0];
-        echo "<p class='pw-rich'><b>" . round($count['ten'] * 100 / $count['money'], 1) . "%</b> of all their money is with ten of them. <a href='viewuser.php?u=" . (int)$id . "'>" . e((string)$name) . '</a> has the most: ' . money_formatter((int)$has) . ', by the last count.</p>';
+        echo "<p class='pw-rich'><b>" . round($count['ten'] * 100 / max(1, $count['all'] ?? $count['money']), 1) . "%</b> of all their money is with ten of them. <a href='viewuser.php?u=" . (int)$id . "'>" . e((string)$name) . '</a> has the most: ' . money_formatter((int)$has) . ', by the last count.</p>';
     }
 }
 echo power_record_html($field, $all, $page);

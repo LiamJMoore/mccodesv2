@@ -106,7 +106,7 @@ function hall_effects_html(array $does): string
 
 /**
  * Every city as it stands now, in one query kept for the request: [city => ['name', 'min_level', 'don' (0 for a caretaker or a character), 'don_name',
- * 'soul' (the character in the office, or ''), 'runs' (whoever it is, by name, or ''), 'policy', 'tax', 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
+ * 'soul' (the character in the office, or ''), 'runs' (whoever it is, by name, or ''), 'policy', 'own_policy' (the one players go by: a Don who was told to change it changed it for residents, and that is still so for the rest of the week if they are thrown out), 'tax', 'own' (what players pay of it: a Don who was told to ask for more asks residents), 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
  */
 function hall_state(bool $fresh = false): array
 {
@@ -117,14 +117,15 @@ function hall_state(bool $fresh = false): array
     }
     $kept = [];
     foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`cityminlevel`, `t`.`userid`, `t`.`promise`, `t`.`policy`, `t`.`tax`, `t`.`tax_at`, `t`.`votes`, `t`.`turnout`, `t`.`ousted`, `u`.`username`,
-                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`backed`, `t`.`party`, `t`.`stance`, `t`.`stance_at`, `t`.`polled`, `t`.`polls`,
+                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`backed`, `t`.`party`, `t`.`stance`, `t`.`stance_at`, `t`.`polled`, `t`.`polls`, `h`.`own`, `hp`.`own` AS `own_policy`,
                               (SELECT GROUP_CONCAT(`w`.`work`) FROM `v4_hall_works` AS `w` WHERE `w`.`city` = `c`.`cityid` AND `w`.`until` > ?) AS `running`
                        FROM `cities` AS `c` LEFT JOIN `v4_hall_terms` AS `t` ON `t`.`city` = `c`.`cityid` AND `t`.`week` = ? LEFT JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid`
-                       LEFT JOIN `v4_hall_fund` AS `f` ON `f`.`city` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', [time(), turf_week()]) as $r) {
+                       LEFT JOIN `v4_hall_fund` AS `f` ON `f`.`city` = `c`.`cityid` LEFT JOIN `v4_harrow_tax` AS `h` ON `h`.`city` = `c`.`cityid` AND `h`.`week` = `t`.`week`
+                       LEFT JOIN `v4_harrow_policy` AS `hp` ON `hp`.`city` = `c`.`cityid` AND `hp`.`week` = `t`.`week` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', [time(), turf_week()]) as $r) {
         $sits = (int)$r['userid'] > 0 && (int)$r['ousted'] === 0 && $r['username'] !== null;
         $soul = !$sits && (int)$r['ousted'] === 0 ? hall_folk((string)$r['soul']) : null;
         $kept[(int)$r['cityid']] = ['name' => (string)$r['cityname'], 'min_level' => (int)$r['cityminlevel'], 'don' => $sits ? (int)$r['userid'] : 0, 'don_name' => $sits ? (string)$r['username'] : '',
-            'soul' => $soul['id'] ?? '', 'runs' => $sits ? (string)$r['username'] : ($soul['name'] ?? ''), 'policy' => $sits || $soul ? (string)$r['policy'] : 'steady', 'tax' => $sits ? (int)$r['tax'] : 0, 'fund' => (int)$r['balance'],
+            'soul' => $soul['id'] ?? '', 'runs' => $sits ? (string)$r['username'] : ($soul['name'] ?? ''), 'policy' => $sits || $soul ? (string)$r['policy'] : 'steady', 'own_policy' => $sits || $soul ? (string)($r['own_policy'] ?? $r['policy']) : ((int)$r['ousted'] > 0 ? (string)($r['own_policy'] ?? 'steady') : 'steady'), 'tax' => $sits ? (int)$r['tax'] : 0, 'own' => $sits ? min((int)$r['tax'], (int)($r['own'] ?? $r['tax'])) : 0, 'fund' => (int)$r['balance'],
             'works' => array_values(array_filter(explode(',', (string)$r['running']), fn ($w) => isset(MCC_HALL_WORKS[$w]))), 'term' => $r];
     }
     once('city_names', fn (): array => array_column($kept, 'name') ? array_combine(array_keys($kept), array_column($kept, 'name')) : []);      // city_name() need not ask again
@@ -155,7 +156,7 @@ function hall_bonus(int $userid, string $kind): int
 {
     $by_city = [];
     foreach (hall_state() as $id => $c) {
-        $n = (hall_policy($c['policy'])['does'][$kind] ?? 0) - ($kind === 'crime_pay' ? $c['tax'] : 0);
+        $n = (hall_policy($c['own_policy'])['does'][$kind] ?? 0) - ($kind === 'crime_pay' ? $c['own'] : 0);
         foreach ($c['works'] as $w) {
             $n += MCC_HALL_WORKS[$w]['does'][$kind] ?? 0;
         }
@@ -174,7 +175,7 @@ function hall_progress(int $userid, string $stat, int $added, int $total): void
         return;
     }
     $city = hall_whereabouts($userid);
-    $share = intdiv($added * (hall_state()[$city]['tax'] ?? 0), 100);
+    $share = intdiv($added * (hall_state()[$city]['own'] ?? 0), 100);
     if ($share > 0) {
         // the columns are set left to right, so the balance uses the week's total as it was before this crime
         $db->exec('UPDATE `v4_hall_fund` SET `balance` = `balance` + LEAST(?, GREATEST(0, ? - `taxed`)), `taxed` = LEAST(?, `taxed` + ?) WHERE `city` = ?',
@@ -387,6 +388,7 @@ function hall_set_tax(int $userid, int $city, int $tax): ?string
             $why = 'You changed the cut less than a day ago.';
             return false;
         }
+        $db->exec('DELETE FROM `v4_harrow_tax` WHERE `city` = ? AND `week` = ?', [$city, turf_week()]);       // this one is the Don's own (HarrowOrders.php)
         return $db->exec('UPDATE `v4_hall_terms` SET `tax` = ?, `tax_at` = ? WHERE `city` = ? AND `week` = ?', [$tax, time(), $city, turf_week()]) === 1;
     }) ? null : $why;
 }
@@ -654,7 +656,7 @@ function hall_scene(array $ir): string
         return '';
     }
     $c = hall_state()[(int)$ir['location']] ?? null;
-    return $c === null || $c['don'] === 0 ? '' : 'Don ' . e($c['don_name']) . ' runs it: ' . e(hall_policy($c['policy'])['name']) . ($c['tax'] > 0 ? ", {$c['tax']}% cut" : '');
+    return $c === null || $c['don'] === 0 ? '' : 'Don ' . e($c['don_name']) . ' runs it: ' . e(hall_policy($c['own_policy'])['name']) . ($c['own'] > 0 ? ", {$c['own']}% cut" : '');
 }
 
 $GLOBALS['mcc_scene_notes'] ??= [];
