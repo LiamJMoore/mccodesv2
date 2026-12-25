@@ -7,14 +7,14 @@
 return [
     // {who} {city}, and perhaps {n} votes, {them} the runner-up, {by} the margin
     'elected' => [
-        'h' => ['{who} is Don of {city}', '{city} picks {who}', 'Counted, and it is {who}', 'City Hall goes to {who}', 'The votes are in for {who}', 'Don {who}, says {city}',
-            'It is {who}, by arithmetic', '{city} makes up its mind', '{who} has the office', 'A Don for {city}: {who}', 'More crosses than anybody: {who}', 'Elected: {who}', '{city} has voted, and has {who}',
-            'One chair at the Hall, and {who} in it', 'The sums favour {who}', 'Make way for {who}', '{city} gets what it voted for',
+        'h' => ['{who} is Don of {city}', '{city} picks {who}', 'Counted, and it is {who}', 'City Hall goes to {who}', 'The count is in, and it is {who}', 'Don {who}, says {city}',
+            'It is {who}, by arithmetic', '{city} makes up its mind', '{who} has the office', 'A Don for {city}: {who}', 'The count comes out for {who}', 'Elected: {who}', '{city} has voted, and has {who}',
+            'One chair at the Hall, and {who} in it', 'The sums favour {who}', 'Make way for {who}', '{city} has its answer',
             '{who} beats {them} in {city}', '{who} in by {by}', 'Bad count for {them}, good one for {who}'],
         'a' => ['{who} has been elected Don of {city}.', '{city} has voted, and its Don is {who}.', 'The votes in {city} have been counted, and the office of Don belongs to {who}.', 'By a count at City Hall, {who} is Don of {city}.',
-            'Anybody in {city} with a complaint about the city may now address it to {who}, who has been elected Don.', 'There was a job going at City Hall in {city}, and the voters have given it to {who}.', 'When the ballot papers of {city} were sorted into piles, the tallest belonged to {who}, who is now Don.',
-            '{who} is Don of {city}, and has the figures to prove it.', 'City Hall in {city} has declared for {who}, elected Don by the ordinary method of being voted for.', 'The voters of {city} were asked who should be Don, and the answer was {who}.',
-            'It is official in {city}, where that word is used sparingly: {who} has been elected Don.', 'Readers in {city} who do not hold with noticeboards may like to know that they have elected {who} as Don.', '{who} asked {city} for its votes, and got enough of them to be Don.',
+            'Anybody in {city} with a complaint about the city may now address it to {who}, who has been elected Don.', 'There was a job going at City Hall in {city}, and by the count it goes to {who}.', 'When everything that counts in {city} had been counted, the figure at the top belonged to {who}, who is now Don.',
+            '{who} is Don of {city}, and has the figures to prove it.', 'City Hall in {city} has declared for {who}, who is Don from here on.', '{city} was asked who should be Don, and what came out of the count was {who}.',
+            'It is official in {city}, where that word is used sparingly: {who} has been elected Don.', 'Readers in {city} who do not hold with noticeboards may like to know that the city has {who} as Don.', '{who} stood for Don of {city}, and does not have to stand any longer. The chair goes with the count.',
             'After the counting at City Hall, {city} has {who} for a Don.', 'The election in {city} has been settled in favour of {who}, who becomes Don.', 'To the list of Dons of {city}, which is painted on a board with room at the bottom, add {who}.',
             '{who} has been elected Don of {city}, with {them} the nearest behind.', 'With a count of {n} at City Hall, {who} has been elected Don of {city}.', '{who} is Don of {city}, and {them} is the runner-up, a post without an office.', 'The gap was {by}, the city was {city}, and the Don is {who}.'],
         'b' => ['A vote in this city is folded once, dropped through a slot, and denied to the neighbours.', 'The office comes with a desk, a fund, and the undivided attention of everybody who wants something from the fund.', 'Counting was done on the long table, which is otherwise used for weddings and evidence.',

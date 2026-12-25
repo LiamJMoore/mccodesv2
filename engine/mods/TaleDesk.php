@@ -125,9 +125,10 @@ function tdesk_profile(int $ref, int $now, array $used): ?array
     $new = array_column($db->all("SELECT DISTINCT `a` FROM (SELECT `a` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'rose' ORDER BY `at` DESC LIMIT 200) AS `x`", [$now - MCC_TDESK_CLIMBED]), 'a');
     $new = array_values(array_diff(array_map('intval', $new), $had, array_map(fn (string $k): int => (int)substr($k, 1), array_keys(array_filter(tale_resting($now), fn (mixed $v, string $k): bool => $k[0] === 'p', ARRAY_FILTER_USE_BOTH)))));
     $id = $new ? $new[$r(0, count($new) - 1)] : 0;
-    if ($id === 0) {                                                             // nobody has got anywhere lately: somebody with a few levels behind them will do
-        $some = array_values(array_filter(tdesk_run($r), fn (array $u): bool => (int)$u['level'] >= 15 && !in_array((int)$u['userid'], $had, true)));
-        $id = $some ? (int)$some[$r(0, count($some) - 1)]['userid'] : 0;
+    if ($id === 0) {                                                             // nobody has got anywhere lately: somebody who has within the month. Not anybody of that level, since they come to the city at all levels
+        $some = array_map('intval', array_column($db->all("SELECT DISTINCT `a` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'rose' LIMIT 400", [$now - MCC_TALE_PROFILE]), 'a'));
+        $some = array_values(array_diff($some, $had));
+        $id = $some ? $some[$r(0, count($some) - 1)] : 0;
     }
     $u = $id === 0 ? null : $db->row('SELECT `r`.*, `u`.`level`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0
         WHERE `r`.`userid` = ? AND `r`.`state` = 1 AND `u`.`fedjail` = 0', [$id]);
@@ -143,7 +144,7 @@ function tdesk_profile(int $ref, int $now, array $used): ?array
     };
     $head = $say($bank['h']);
     $intro = $say($bank['intro']);
-    $middle = [$say($bank['trade'][$u['trade']] ?? []), $say($bank['temper'][$u['temper']] ?? []), $say($bank['record'][$won + $lost < 5 ? 'none' : ($won >= $lost ? 'won' : 'lost')]),
+    $middle = [$say($bank['trade'][$u['trade']] ?? []), $say($bank['temper'][$u['temper']] ?? []), $say($bank['record'][$won + $lost < 5 ? 'none' : ($won === $lost ? 'even' : ($won > $lost ? 'won' : 'lost'))]),
         $say($bank['gang'][$gang === 0 ? 'out' : ((int)$u['gangPRESIDENT'] === $id ? 'head' : 'in')]), $say($bank['want'][$u['ambition']] ?? [])];
     $end = $say($bank['end']);
     if ($head === null || $intro === null || $end === null || count(array_filter($middle)) < 3) {
@@ -164,7 +165,20 @@ function tdesk_counts(int $now): array
         $theme = MCC_TDESK_THEMES[$r['kind']] ?? null;
         $theme === null ? null : $n[$theme] += (int)$r['n'];
     }
+    $n['firm'] -= $n['firm'] > 0 ? (int)$db->value("SELECT COUNT(*) FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'firm' AND `text` LIKE 'is closing %'", [$now - 7 * 86400]) : 0;      // notice is not the end yet
     $n['hall'] = (int)$db->value('SELECT COALESCE(SUM((`userid` > 0 OR `soul` <> \'\') + (`ousted` > 0)), 0) FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)], 0);
+    // the record of power knows coups, takeovers and laws that the residents' book does not. Both may have the same founding, so it is the longer list that counts, and never the two together
+    $power = ['gang' => 0, 'firm' => 0];
+    foreach ($db->all("SELECT `field`, `kind`, COUNT(*) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY `field`, `kind`", [$now - 7 * 86400]) as $r) {
+        if ($r['field'] === 'hall') {
+            $n['hall'] += preg_match('/^law/', $r['kind']) ? (int)$r['n'] : 0;
+        } elseif (preg_match($r['field'] === 'gang' ? '/^(coup|seiz|overthr|depos|found|made$|new$|fold)/' : '/^(open|found|broke|bankrupt|clos|takeover|bought)/', $r['kind'])) {
+            $power[$r['field']] += (int)$r['n'];
+        }
+    }
+    foreach ($power as $k => $v) {
+        $n[$k] = max($n[$k], $v);
+    }
     return $n;
 }
 
@@ -175,22 +189,24 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
     $r = tale_dice("leader{$ref}");
     $week = [];
     $best = [];
+    $out = array_column($db->all('SELECT `city` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` > 0', [turf_week($now)]), 'city', 'city');         // elected this week, and out again
     foreach (tale_list("`s`.`at` > ? AND `s`.`src` <> 'd'", [$now - 7 * 86400], 200) as $s) {
-        $theme = $s['kind'] === 'feud' ? 'people' : (MCC_TALE_KINDS[$s['kind']][2] ?? '');
+        $theme = in_array($s['kind'], ['feud', 'settled'], true) ? 'people' : (MCC_TALE_KINDS[$s['kind']][2] ?? '');
         if ($theme === '') {
             continue;
         }
         $week[$theme] = ($week[$theme] ?? 0) + (int)$s['weight'];
-        if ($s['kind'] !== 'night' && (int)$s['weight'] > (int)($best[$theme]['weight'] ?? 0)) {
+        if (!in_array($s['kind'], ['night', 'notice'], true) && !($s['kind'] === 'elected' && isset($out[(int)$s['city']])) && (int)$s['weight'] > (int)($best[$theme]['weight'] ?? 0)) {
             $best[$theme] = $s;
         }
     }
     $last = (string)$db->value("SELECT `gangn` FROM `v4_tales` WHERE `kind` = 'leader' AND `at` > ? ORDER BY `at` DESC LIMIT 1", [$now - 10 * 86400], '');      // a leader keeps its theme where others keep the name of a gang
     count($week) > 1 ? $week = array_diff_key($week, [$last => 1]) : null;
     arsort($week);
+    $counts = $week ? tdesk_counts($now) : [];
+    $week = array_filter($week, fn (string $k): bool => $counts[$k] >= 2, ARRAY_FILTER_USE_KEY);
     $theme = (string)(array_key_first($week) ?? 'quiet');
-    $n = $theme === 'quiet' ? 0 : tdesk_counts($now)[$theme];
-    $theme = $n < 2 ? 'quiet' : $theme;
+    $n = $counts[$theme] ?? 0;
     $bank = tale_bank('leader')[$theme];
     $mine = [];
     $f = ['n' => number_format($n)];

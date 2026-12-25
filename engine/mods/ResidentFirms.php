@@ -242,10 +242,14 @@ function resident_firm_shut(int $id): void
         firm_pay_owed($f);
         firm_book($id, ['drawn' => $f['till']]);
         firm_note($id, ['The doors closed for the last time.']);
+        $owner = (int)$f['owner'];
         $f = ['till' => 0, 'state' => 'closed', 'owner' => null, 'hiring' => ''] + $f;
         $f['st']['stock'] = [];
         firm_save($f);
         resident_book('closed');
+        if ($owner > 0 && !empty($f['st']['down'])) {                            // not when whoever had it is leaving the city: that is the news then
+            resident_news('firm', $owner, 'has closed ' . resident_plain($f['name']) . ' for good', $f['city'], 2);
+        }
     });
 }
 

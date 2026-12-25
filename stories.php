@@ -67,9 +67,9 @@ $people = function (array $mine): string {
 };
 
 if (in_choice('see', ['mine'], '', $_GET) === 'mine') {
-    $lines = $mine ? follow_lines($userid, 26, 0, $page) : [];
-    $more = count($lines) > 25;
-    $lines = array_slice($lines, 0, 25);
+    $lines = $mine ? follow_lines($userid, MCC_FOLLOW_PAGE + 1, 0, $page) : [];
+    $more = count($lines) > MCC_FOLLOW_PAGE;
+    $lines = array_slice($lines, 0, MCC_FOLLOW_PAGE);
     echo "<h3>Those you follow</h3>{$said}";
     if (!$mine) {
         echo talk_empty('eye', 'You follow nobody', 'Pick somebody out of <a href="stories.php">the stories</a>, or press Follow on anybody&rsquo;s profile, a gang&rsquo;s page or a company&rsquo;s. You are told what becomes of them.');
@@ -91,12 +91,16 @@ if (in_choice('see', ['mine'], '', $_GET) === 'mine') {
 
 $of = in_choice('of', array_keys(MCC_TALE_SHELVES), '', $_GET);
 $kinds = $of === '' ? '1 = 1' : "`s`.`kind` IN ('" . implode("', '", MCC_TALE_SHELVES[$of][1]) . "')";
-$lead = $of === '' && $page === 1 ? tale_lead() : null;
+$top = $of === '' ? tale_lead() : null;                                         // it is not in the list, on whatever page
+$lead = $page === 1 ? $top : null;
 $far = $lead === null ? [] : tale_before($lead, 4);
-$all = tale_list($kinds . ' AND `s`.`id` <> ?', [(int)($lead['id'] ?? 0)], MCC_TALE_PAGE + 1, ($page - 1) * MCC_TALE_PAGE);
+$all = tale_list($kinds . ' AND `s`.`id` <> ?', [(int)($top['id'] ?? 0)], MCC_TALE_PAGE + 1, ($page - 1) * MCC_TALE_PAGE);
 $more = count($all) > MCC_TALE_PAGE;
 $all = array_slice($all, 0, MCC_TALE_PAGE);
-$lines = $mine ? follow_lines($userid, 5) : [];
+$lines = $mine ? follow_lines($userid, 41) : [];
+$new = count(array_filter($lines, fn (array $l): bool => (int)$l['id'] > $seen));
+$new = $new > 40 ? '40 or more' : (string)$new;
+$lines = array_slice($lines, 0, 5);
 $texts = $lead === null ? [] : array_merge(tale_texts($lead), array_column($far, 'head'));
 foreach ($all as $s) {
     array_push($texts, $s['head'], implode(' ', array_slice(explode("\n", (string)$s['body']), 0, 2)));
@@ -106,8 +110,7 @@ echo "{$said}<nav class='st-tabs' aria-label='What about'><a href='stories.php'"
 foreach (MCC_TALE_SHELVES as $k => [$title]) {
     echo "<a href='stories.php?of={$k}'" . ($of === $k ? " aria-current='page'" : '') . ">{$title}</a>";
 }
-$new = count(array_filter($lines, fn (array $l): bool => (int)$l['id'] > $seen));
-echo "<a href='stories.php?see=mine'>Those you follow" . ($new > 0 ? "<b>{$new} new</b>" : '') . "</a></nav><div class='st-page'><div>";
+echo "<a href='stories.php?see=mine'>Those you follow" . ($new !== '0' ? "<b>{$new} new</b>" : '') . "</a></nav><div class='st-page'><div>";
 echo $lead !== null ? tale_article($lead, $names, $keys, $userid, $far) : '<h3>' . ($of === '' ? 'Who is rising, and who is not' : MCC_TALE_SHELVES[$of][0]) . '</h3>';
 if ($all) {
     echo ($lead !== null ? '<h4>And besides</h4>' : '') . tale_rows($all, $names);
@@ -120,7 +123,7 @@ echo '</div><aside><h4>Those you follow</h4>';
 if (!$mine) {
     echo '<p>You follow nobody yet. Press Follow under a story, on a profile, or on the page of a gang or a company, and you are told what becomes of them. They never know.</p>';
 } else {
-    echo ($lines ? follow_items($lines, follow_names($lines), $seen) : '<p>' . count($mine) . ' of ' . MCC_FOLLOW_MOST . ', and nothing has become of any of them yet.</p>') . "<p><a class='btn ghost' href='stories.php?see=mine'>" . ($new > 0 ? 'All that is new' : 'All of it, and who they are') . '</a></p>';
+    echo ($lines ? follow_items($lines, follow_names($lines), $seen) : '<p>' . count($mine) . ' of ' . MCC_FOLLOW_MOST . ', and nothing has become of any of them yet.</p>') . "<p><a class='btn ghost' href='stories.php?see=mine'>" . ($new !== '0' ? 'All that is new' : 'All of it, and who they are') . '</a></p>';
 }
 echo "</aside></div><p class='quiet'>Everything here happened. Residents of the city, who are nobody&rsquo;s account, are marked. If you would sooner not be in it, <a href='newspaper.php'>the paper</a> has a button at the foot of the page, and it goes for these too.</p>";
 $h->endpage();

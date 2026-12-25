@@ -89,7 +89,7 @@ if ($mine === $id) {
     $foot = "<p>They are not taking anybody.</p><a class='btn ghost' href='gangcentral.php?taking=1'>Who is</a>";
 }
 echo "<p class='gang-back'><a href='gangcentral.php'>Every gang</a></p>{$said}" . gang_banner($g, '<p>' . gang_grade_show((int)$g['grade']) . " <span class='quiet'>{$rank['says']}." . ((int)$g['grade_best'] > (int)$g['grade'] ? ' They have been called ' . MCC_GANG_GRADES[(int)$g['grade_best']][0] . '.' : '') . "</span></p>") . "<div class='gang'><div class='gang-side'>" . crew_defs() . crew_front($g, crew_known([$g])[$id], $foot, '', true);
-echo $mine === $id ? '' : follow_button('g', $id, $rows['follow'] !== [], $rows['follow'] ? 'Stop following them' : 'Follow this gang');
+echo $mine === $id && !$rows['follow'] ? '' : follow_button('g', $id, $rows['follow'] !== [], $rows['follow'] ? 'Stop following them' : 'Follow this gang');
 if ($ask) {
     // some of the residents' gangs want to know somebody first. Better heard here than from a no three days before they can ask again
     $short = $g['charter'] !== null && (int)($rows['likes'][0]['userid'] ?? 0) < (int)(resident_charter($g['charter'])[5] ?? 0);

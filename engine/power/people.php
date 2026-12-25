@@ -40,7 +40,7 @@ return [
             'The books have been brought up to date, and {who} is in them at level {n}.',
             'At level {n}, {who} can no longer expect to go about unnoticed.',
             'Level {n} is the sort of number that gets read out twice. It belongs to {who}.',
-            'Nobody starts at level {n}. {who} is there now, having started where everybody starts.',
+            'The figure {n} has been put against the name of {who}. It is a level, and people have crossed the road for less.',
             'Among the names worth knowing is that of {who}, who has reached level {n}.',
             '{who} has reached level {n}. This paper prints it as a service to anybody who was planning to be rude.',
             'There was a time when {who} could be mistaken for anybody. At level {n}, that time has gone.',

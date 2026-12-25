@@ -227,7 +227,7 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     }
     $rise = [];
     foreach (array_slice($tales, 0, MCC_COURIER_TALES) as $s) {
-        $rise[] = [$s['h'], $s['p'][0], $s['u']];
+        $rise[] = ['h' => $s['h'], 'p' => $s['p'][0], 'u' => $s['u']];
     }
     $columns = array_map(fn (array $s): array => array_diff_key($s, ['w' => 1, 'art' => 1]), $news['tales']['columns'] ?? []);
     $keep = array_diff_key($news, ['stories' => 1, 'lines' => 1, 'tales' => 1]) + ['tales' => ['rise' => $rise, 'columns' => $columns]];
@@ -476,6 +476,30 @@ function courier_strike(string $day, string $words): int
             $db->exec('UPDATE `v4_courier` SET `data` = ?, `head` = ?, `staff` = ? WHERE `day` = ?', [courier_pack($data), $head, $staff, $day]);
         }
         return $n;
+    });
+}
+
+/** Take a story, known by the page it leads to, out of the editions of these days: its place on the front says so, and elsewhere there is one piece fewer. */
+function courier_untell(string $to, string $from, string $until): void
+{
+    global $db;
+    $db->transaction(function () use ($db, $to, $from, $until): void {
+        foreach ($db->all('SELECT `day`, `data`, `head` FROM `v4_courier` WHERE `day` BETWEEN ? AND ? FOR UPDATE', [$from, $until]) as $r) {
+            $data = courier_unpack($r['data']);
+            $was = serialize($data);
+            $other = fn (mixed $s): bool => !is_array($s) || ($s['u'] ?? '') !== $to;
+            if (!$other($data['lead'] ?? null)) {
+                $data['lead'] = ['h' => 'Taken out', 'p' => ['There was a story here. The paper has taken it back, and the space is left as it is.'], 'u' => ''] + $data['lead'];
+                $r['head'] = 'Taken out';
+            }
+            foreach ([&$data['seconds'], &$data['tales']['rise'], &$data['tales']['columns']] as &$part) {
+                $part = array_values(array_filter($part ?? [], $other));
+            }
+            unset($part);
+            if (serialize($data) !== $was) {
+                $db->exec('UPDATE `v4_courier` SET `data` = ?, `head` = ? WHERE `day` = ?', [courier_pack($data), $r['head'], $r['day']]);
+            }
+        }
     });
 }
 

@@ -70,7 +70,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("<b>Bold" not in body and "The &lt;b&gt;Bold" in body, "a gang's name is text", re.findall(r"The [^ ]{0,30}Bold", body)[:3])
     check(queries(body) <= 24 and len(gzip.compress(body.encode("latin-1", "replace"))) <= 24000, "a cheap page", [queries(body), len(gzip.compress(body.encode("latin-1", "replace")))])
     check("Follow player2" in body and "Older" in body and body.count("<li><p class='st-over'>") == 12, "a button for everybody in it, and twelve more below")
-    check(p.get("/stories.php?p=2")[2].count("<li><p class='st-over'>") == 6, "and the rest on the next page", p.get("/stories.php?p=2")[2].count("<li><p class='st-over'>"))
+    ids = [re.findall(r"<h[34]><a href='stories.php\?id=(\d+)'", p.get("/stories.php?p=%d" % n)[2]) for n in (1, 2)]
+    check(len(ids[1]) == 5 and not set(ids[0]) & set(ids[1]), "no story is on two pages", ids)
+    check(p.get("/stories.php?p=2")[2].count("<li><p class='st-over'>") == 5, "and the rest on the next page", p.get("/stories.php?p=2")[2].count("<li><p class='st-over'>"))
     check("Talk about" not in p.get("/stories.php?of=gangs")[2] and "has the chair" in p.get("/stories.php?of=gangs")[2], "gangs alone")
     for bad in ("id=0", "id=-1", "id=99999999999999999999", "id=1%27", "of=nothing", "p=0", "p=99999999999", "see=else", "id[]=1", "of[]=x"):
         code, _, b = p.get(f"/stories.php?{bad}")

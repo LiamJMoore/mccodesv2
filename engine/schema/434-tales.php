@@ -34,5 +34,5 @@ return [
     KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 // what the residents' book calls news, without reading past ten thousand scuffles
-'ALTER TABLE `v4_resident_news` ADD KEY `news` (`big`, `at`)',
+'ALTER TABLE `v4_resident_news` ADD KEY `news` (`big`, `at`, `kind`)',
 ];

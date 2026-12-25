@@ -6,7 +6,8 @@ declare(strict_types=1);
  *
  * What is told is only what anybody could have read: news from the residents' book, the record of power and the Wire, and what changed when the city looked again (who runs
  * a gang, who owns a company, a level, a gang that is gone). It never says where anybody is, and of players it repeats only their own public lines on the Wire,
- * as the paper would. Nobody is told that they are followed. Somebody not to be named (courier_hush), or on either side of a black list, cannot be followed.
+ * as the paper would. Nobody is told that they are followed. Somebody not to be named (courier_hush), or on either side of a black list,
+ * cannot be followed, and nothing more is told of them to whoever follows them already (follow_open).
  *
  * follow_step() is a step of the residents' clock: it reads each book from where it stopped, writes one line in v4_follow_log for each thing that happened to somebody
  * followed, however many follow them, and rings at most MCC_FOLLOW_RINGS players, each with one event for all of it and none again for MCC_FOLLOW_REST.
@@ -14,16 +15,35 @@ declare(strict_types=1);
 const MCC_FOLLOW_MOST = 12;                   // at once
 const MCC_FOLLOW_NEW = 20;                    // begun in a day
 const MCC_FOLLOW_EVERY = 240;                 // seconds between two steps
-const MCC_FOLLOW_READ = 1500;                 // of a book, read in one step; when it is far behind it skips
+const MCC_FOLLOW_READ = 500;                  // of a book, read in one step; when it is far behind it skips
 const MCC_FOLLOW_LINES = 6;                   // lines about one of them in a day
 const MCC_FOLLOW_SWEEP = 40;                  // looked at again in one step
 const MCC_FOLLOW_REST = 6 * 3600;             // between two rings for a player
-const MCC_FOLLOW_RINGS = 12;                  // players told in one step
+const MCC_FOLLOW_RINGS = 9;                   // players told in one step...
+const MCC_FOLLOW_LOOK = 60;                   // ...of so many who are looked at, those first who have waited longest
+const MCC_FOLLOW_BUSY = 40;                   // after so many new lines in a step the rest of it waits for the next
+const MCC_FOLLOW_PAGE = 25;                   // lines on a page
 const MCC_FOLLOW_AWAY = 14 * 86400;           // whoever has been away for this long is not rung
 const MCC_FOLLOW_KEEP = 45 * 86400;           // days a line is kept
 const MCC_FOLLOW_KINDS = ['p' => 'person', 'g' => 'gang', 'f' => 'company'];
 
 /* ---- choosing ---- */
+
+/** Whether a person may be told about at all, in SQL on `users` under this alias: not somebody who asked not to be named, who is shut away by staff, or who is staff and off the boards. */
+function follow_open(string $u): string
+{
+    return "`{$u}`.`fedjail` = 0" . staff_off_boards($u) . " AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p{$u}` WHERE `p{$u}`.`perk` = 'unnamed' AND `p{$u}`.`userid` = `{$u}`.`userid`)";
+}
+
+/** The part of a question that ties lines (`l`) to whoever follows (`f`), leaving out what they may not be told, or not any more. */
+function follow_tie(): string
+{
+    return "`l`.`kind` = `f`.`kind` AND `l`.`target` = `f`.`target` AND `l`.`at` >= `f`.`since` AND (`f`.`kind` <> 'p' OR (EXISTS (SELECT 1 FROM `users` AS `o` WHERE `o`.`userid` = `f`.`target` AND " . follow_open('o') . ")
+        AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = `f`.`userid` AND `b`.`bl_ADDED` = `f`.`target`) OR (`b`.`bl_ADDER` = `f`.`target` AND `b`.`bl_ADDED` = `f`.`userid`))))";
+}
+
+/** One thing that happened is one thing, though it is written down for both of those in it. */
+const MCC_FOLLOW_ONE = "`l`.`src`, `l`.`ref`, IF(`l`.`src` = 's', CONCAT(`l`.`kind`, `l`.`target`), '')";
 
 /** What there is to follow under this number: ['name' => plain, 'was' => level, or who runs or owns it, 'resident']. null when it is not there, or not to be followed by this player. One query. */
 function follow_target(int $me, string $kind, int $id): ?array
@@ -33,8 +53,8 @@ function follow_target(int $me, string $kind, int $id): ?array
         return null;
     }
     $r = match ($kind) {
-        'p' => $db->row("SELECT `u`.`username` AS `name`, `u`.`level` AS `was` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND `u`.`userid` <> ? AND `u`.`fedjail` = 0 AND (`u`.`user_level` <> 0 OR `r`.`state` = 1)" . staff_off_boards('u') . "
-            AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `x` WHERE `x`.`perk` = 'unnamed' AND `x`.`userid` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?))", [$id, $me, $me, $me]),
+        'p' => $db->row("SELECT `u`.`username` AS `name`, `u`.`level` AS `was` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND `u`.`userid` <> ? AND (`u`.`user_level` <> 0 OR `r`.`state` = 1) AND " . follow_open('u') . "
+            AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?))", [$id, $me, $me, $me]),
         'g' => $db->row('SELECT `gangNAME` AS `name`, `gangPRESIDENT` AS `was` FROM `gangs` WHERE `gangID` = ?', [$id]),
         'f' => $db->row("SELECT `name`, `owner` AS `was` FROM `v4_firms` WHERE `id` = ? AND `state` <> 'closed'", [$id]),
     };
@@ -50,7 +70,7 @@ function follow_on(int $me, string $kind, int $id): ?string
     global $db;
     $t = follow_target($me, $kind, $id);
     if ($t === null) {
-        return $kind === 'p' && $id === $me ? 'You know what became of you.' : 'There is nobody and nothing to follow there.';
+        return $kind === 'p' && $id === $me ? 'You know what became of you.' : 'They are gone, or would sooner not be followed.';
     }
     $today = intdiv(time(), 86400);
     return $db->transaction(function () use ($db, $me, $kind, $id, $t, $today): ?string {
@@ -82,7 +102,15 @@ function follow_off(int $me, string $kind, int $id): bool
 function follow_quiet(int $me, bool $quiet): void
 {
     global $db;
-    $db->exec('INSERT INTO `v4_follow_me` (`userid`, `quiet`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `quiet` = VALUES(`quiet`)', [$me, (int)$quiet]);
+    // what happened while it was off is not rung for afterwards
+    $db->exec('INSERT INTO `v4_follow_me` (`userid`, `quiet`, `told`) SELECT ?, ?, `n` FROM (SELECT COALESCE(MAX(`id`), 0) AS `n` FROM `v4_follow_log`) AS `x` ON DUPLICATE KEY UPDATE `told` = IF(`quiet` = 1, GREATEST(`told`, VALUES(`told`)), `told`), `quiet` = VALUES(`quiet`)', [$me, (int)$quiet]);
+}
+
+/** One of these two has blocked the other: neither follows the other after that (block_after). */
+function follow_part(int $a, int $b): void
+{
+    global $db;
+    $db->exec("DELETE FROM `v4_follow` WHERE `kind` = 'p' AND ((`userid` = ? AND `target` = ?) OR (`userid` = ? AND `target` = ?))", [$a, $b, $b, $a]);
 }
 
 /** An account is being removed: whom it followed, and that it was followed (notebook_forget). */
@@ -97,7 +125,7 @@ function follow_forget(int $userid): void
 
 /* ---- the books ---- */
 
-/** Of these ("p12", "g3", "f9"), the ones that somebody follows: ['p12' => is a player, 'g3' => false]. One query, or none. */
+/** Of these ("p12", "g3", "f9"), the ones that somebody follows and that may be told about: ['p12' => is a player, 'g3' => false]. One query, or none. */
 function follow_known(array $keys): array
 {
     global $db;
@@ -109,7 +137,7 @@ function follow_known(array $keys): array
     }
     $out = [];
     $in = fn (string $k): string => implode(',', array_keys($ids[$k]));
-    $sql = array_map(fn (string $k): string => $k === 'p' ? "SELECT DISTINCT 'p' AS `kind`, `f`.`target`, `u`.`user_level` <> 0 AS `player` FROM `v4_follow` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`target` WHERE `f`.`kind` = 'p' AND `f`.`target` IN ({$in($k)})"
+    $sql = array_map(fn (string $k): string => $k === 'p' ? "SELECT DISTINCT 'p' AS `kind`, `f`.`target`, `u`.`user_level` <> 0 AS `player` FROM `v4_follow` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`target` WHERE `f`.`kind` = 'p' AND `f`.`target` IN ({$in($k)}) AND " . follow_open('u')
         : "SELECT DISTINCT '{$k}' AS `kind`, `target`, 0 AS `player` FROM `v4_follow` WHERE `kind` = '{$k}' AND `target` IN ({$in($k)})", array_keys($ids));
     foreach ($sql ? $db->all('(' . implode(') UNION ALL (', $sql) . ')') : [] as $r) {
         $out[$r['kind'] . $r['target']] = (int)$r['player'] === 1;
@@ -148,14 +176,14 @@ function follow_write(array $lines, int $now): int
     return $rows ? $db->exec('INSERT IGNORE INTO `v4_follow_log` (`kind`, `target`, `src`, `ref`, `at`, `who`, `text`) VALUES ' . implode(', ', array_fill(0, count($rows), '(?, ?, ?, ?, ?, ?, ?)')), array_merge(...$rows)) : 0;
 }
 
-/** Read on in the books: what residents did, and what players have on the Wire. $m: the marks, which keep how far it got. */
-function follow_gather(array &$m, int $now): void
+/** Read on in the books: what residents did, and what players have on the Wire. $m: the marks, which keep how far it got. Returns how many lines are new. */
+function follow_gather(array &$m, int $now): int
 {
     global $db;
     $at = $m['follow'] ?? null;
     if (!is_array($at)) {                                                        // the first time: from here on
         $m['follow'] = ['n' => (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_resident_news`'), 'w' => (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`'), 's' => ''];
-        return;
+        return 0;
     }
     $lines = [];
     // a stretch of the book, whatever is in it, so that ten thousand scuffles are not read through for the one thing that is news
@@ -215,7 +243,7 @@ function follow_gather(array &$m, int $now): void
             }
         }
     }
-    follow_write($lines, $now);
+    return follow_write($lines, $now);
 }
 
 /** Look again at some of those followed: who is gone, who is back, and who has somebody new at the top. They are taken in order, from where it stopped. */
@@ -241,7 +269,13 @@ function follow_sweep(array &$m, int $now): void
         $is[$r['k'] . $r['id']] = $r;
     }
     $pairs = implode(' OR ', array_map(fn (string $k): string => "(`kind` = '{$k}' AND `target` IN ({$in[$k]}))", array_keys($in)));
-    foreach ($db->all("SELECT `kind`, `target`, MAX(`was`) AS `was`, MAX(`over`) AS `over`, MAX(`name`) AS `name` FROM `v4_follow` WHERE {$pairs} GROUP BY `kind`, `target`") as $f) {
+    // how it stood when it was last looked at, which whoever has followed it for longest has; those who came since have what they saw when they came
+    $stood = [];
+    foreach ($db->all("SELECT `kind`, `target`, `was`, `over`, `name`, MIN(`since`) AS `since` FROM `v4_follow` WHERE {$pairs} GROUP BY `kind`, `target`, `was`, `over`, `name` ORDER BY MIN(`since`)") as $f) {
+        $stood[$f['kind'] . $f['target']][] = $f;
+    }
+    foreach ($stood as $all) {
+        $f = $all[0];
         [$kind, $id, $k] = [(string)$f['kind'], (int)$f['target'], $f['kind'] . $f['target']];
         $r = $is[$k] ?? null;
         $on = (int)($r['on'] ?? 0);
@@ -259,25 +293,49 @@ function follow_sweep(array &$m, int $now): void
         }
         $name = $r === null ? (string)$f['name'] : substr(tale_name($kind, (string)$r['name']), 0, 80);
         if ($say !== null) {
-            $lines[] = [[$k], 's', $now, $now, ...$say];
+            // it is not told to those who knew it when they came: for them it was before
+            $knew = array_filter(array_slice($all, 1), fn (array $o): bool => (int)$o['over'] === ($on === 1 ? 0 : 1) && ($kind === 'p' ? intdiv((int)$o['was'], 5) === intdiv($new, 5) : (int)$o['was'] === $new));
+            $lines[] = [[$k], 's', $now, $knew ? min($now, (int)min(array_column($knew, 'since')) - 1) : $now, ...$say, $kind, $on !== 1, $new];
         }
-        if ($say !== null || $name !== $f['name'] || ($kind !== 'p' && $new !== $was)) {
+        if ($say !== null || count($all) > 1 || $name !== $f['name'] || ($kind !== 'p' && $new !== $was)) {
             $db->exec('UPDATE `v4_follow` SET `was` = ?, `over` = ?, `name` = ? WHERE `kind` = ? AND `target` = ?', [$new, $on === 1 ? 0 : 1, $name, $kind, $id]);
         }
     }
-    // what a book has said about a gang or a company in the last hour is not said again by looking at it
-    $had = $lines ? array_column($db->all('SELECT DISTINCT CONCAT(`kind`, `target`) AS `k` FROM `v4_follow_log` WHERE (' . implode(' OR ', array_map(fn (array $l): string => "(`kind` = '{$l[0][0][0]}' AND `target` = " . (int)substr($l[0][0], 1) . ')', $lines)) . ") AND `at` > ? AND `src` <> 's'", [$now - 3600]), 'k') : [];
-    follow_write(array_filter($lines, fn (array $l): bool => !in_array($l[0][0], $had, true)), $now);
+    // what a book has said in the last hour is not said again by looking: that it is over, who is at the head of it now, or the same level
+    $had = [];
+    foreach ($lines ? $db->all('SELECT `kind`, `target`, `who`, `text` FROM `v4_follow_log` WHERE (' . implode(' OR ', array_map(fn (array $l): string => "(`kind` = '{$l[0][0][0]}' AND `target` = " . (int)substr($l[0][0], 1) . ')', $lines)) . ") AND `at` > ? AND `src` <> 's'", [$now - 3600]) : [] as $r) {
+        $had[$r['kind'] . $r['target']][] = $r;
+    }
+    follow_write(array_map(fn (array $l): array => array_slice($l, 0, 6), array_filter($lines, fn (array $l): bool => !array_filter($had[$l[0][0]] ?? [], fn (array $r): bool => follow_same($r, $l[6], $l[7], $l[8])))), $now);
+}
+
+/** Whether a line of the log says already what a look at them has found. $over: that they are gone. $new: otherwise their level, or whoever has it now. */
+function follow_same(array $r, string $kind, bool $over, int $new): bool
+{
+    $text = (string)$r['text'];
+    if ($over) {
+        return (bool)preg_match(['p' => '/hung up|left the city|will not be back/', 'g' => '/the key on|broken in a war|folded|no more/', 'f' => '/closed|bankrupt|broke/'][$kind], $text);
+    }
+    return $kind === 'p' ? (bool)preg_match("/\blevel {$new}\b/", $text) : (int)$r['who'] === $new || str_contains($text, "[[p:{$new}]]");
 }
 
 /* ---- telling ---- */
 
-/** Lines about whoever $me follows, newest first, with `name` (as it was last heard of) and `over`. $after: lines after this one only. One query. */
-function follow_lines(int $me, int $most, int $after = 0, int $page = 1): array
+/**
+ * Lines about whoever $me follows, newest first, each thing once, with `name` (as it was last heard of) and `over`. $after: lines after this one only. $page: which page of
+ * MCC_FOLLOW_PAGE. A line in which somebody is named who has asked since not to be is left out. One query, and one more when there is something of the Wire's.
+ */
+function follow_lines(int $me, int $most, int $after = 0, int $page = 1, ?Closure $said = null): array
 {
     global $db;
-    return $db->all('SELECT `l`.*, `f`.`name`, `f`.`over` FROM `v4_follow` AS `f` INNER JOIN `v4_follow_log` AS `l` ON `l`.`kind` = `f`.`kind` AND `l`.`target` = `f`.`target` AND `l`.`at` >= `f`.`since` WHERE `f`.`userid` = ? AND `l`.`id` > ?
-        ORDER BY `l`.`id` DESC LIMIT ' . max(1, $most) . ' OFFSET ' . max(0, ($page - 1) * $most), [$me, $after]);
+    $all = $db->all('SELECT `l`.*, `f`.`name`, `f`.`over` FROM (SELECT MAX(`l`.`id`) AS `id` FROM `v4_follow` AS `f` INNER JOIN `v4_follow_log` AS `l` ON ' . follow_tie() . ' WHERE `f`.`userid` = ? AND `l`.`id` > ? GROUP BY ' . MCC_FOLLOW_ONE . '
+        ORDER BY MAX(`l`.`id`) DESC LIMIT ' . max(1, $most) . ' OFFSET ' . max(0, ($page - 1) * MCC_FOLLOW_PAGE) . ') AS `x` INNER JOIN `v4_follow_log` AS `l` ON `l`.`id` = `x`.`id` INNER JOIN `v4_follow` AS `f` ON `f`.`userid` = ? AND `f`.`kind` = `l`.`kind` AND `f`.`target` = `l`.`target`
+        ORDER BY `l`.`id` DESC', [$me, $after, $me]);
+    if (in_array('w', array_column($all, 'src'), true)) {
+        $said ??= courier_hushed(courier_hush());
+        $all = array_values(array_filter($all, fn (array $l): bool => $l['src'] !== 'w' || !$said((string)$l['text'])));
+    }
+    return $all;
 }
 
 /** One of those lines as plain text with marks in it: who, and what. */
@@ -296,19 +354,28 @@ function follow_names(array $lines): array
     return tale_names(array_map(follow_say(...), $lines), array_map(fn (array $l): array => ['gang' => $l['kind'] === 'g' ? $l['target'] : 0, 'gangn' => $l['name'], 'firm' => $l['kind'] === 'f' ? $l['target'] : 0, 'firmn' => $l['name']], $lines));
 }
 
-/** Ring for those whose people have news: one event each, for all of it. Returns how many were rung. */
+/** Ring for those whose people have news: one event each, for all of it. Whoever was looked at longest ago comes first, so that everybody has their turn. Returns how many were rung. */
 function follow_ring(int $now): int
 {
     global $db;
     $n = 0;
-    $due = $db->all("SELECT `f`.`userid`, `m`.`told`, MAX(`l`.`id`) AS `top` FROM `v4_follow_log` AS `l` INNER JOIN `v4_follow` AS `f` ON `f`.`kind` = `l`.`kind` AND `f`.`target` = `l`.`target` AND `f`.`since` <= `l`.`at` INNER JOIN `v4_follow_me` AS `m` ON `m`.`userid` = `f`.`userid`
-        INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`userid` WHERE `l`.`at` > ? AND `l`.`id` > `m`.`told` AND `m`.`quiet` = 0 AND `m`.`rung` <= ? AND `u`.`laston` > ? AND `u`.`user_level` <> 0 GROUP BY `f`.`userid`, `m`.`told` ORDER BY `f`.`userid` LIMIT " . MCC_FOLLOW_RINGS, [$now - 2 * 86400, $now - MCC_FOLLOW_REST, $now - MCC_FOLLOW_AWAY]);
-    foreach ($due as $d) {
+    $end = (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_follow_log`');
+    $look = $db->all('SELECT `m`.`userid`, `m`.`told` FROM `v4_follow_me` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`quiet` = 0 AND `m`.`told` < ? AND `m`.`rung` <= ? AND `u`.`laston` > ? AND `u`.`user_level` <> 0 ORDER BY `m`.`told`, `m`.`userid` LIMIT ' . MCC_FOLLOW_LOOK, [$end, $now - MCC_FOLLOW_REST, $now - MCC_FOLLOW_AWAY]);
+    if (!$look) {
+        return 0;
+    }
+    $ids = array_map('intval', array_column($look, 'userid'));
+    $due = $db->all('SELECT `f`.`userid`, `m`.`told`, COUNT(DISTINCT CONCAT_WS(\'/\', ' . MCC_FOLLOW_ONE . ')) AS `n` FROM `v4_follow` AS `f` INNER JOIN `v4_follow_me` AS `m` ON `m`.`userid` = `f`.`userid` INNER JOIN `v4_follow_log` AS `l` ON ' . follow_tie() . '
+        WHERE `f`.`userid` IN (' . implode(',', $ids) . ') AND `l`.`id` > `m`.`told` AND `l`.`id` <= ? AND `l`.`at` > ? GROUP BY `f`.`userid`, `m`.`told` ORDER BY `m`.`told`, `f`.`userid`', [$end, $now - 2 * 86400]);
+    $none = array_diff($ids, array_map('intval', array_column($due, 'userid')));
+    if ($none) {                                                                 // nothing for them: they go to the back
+        $db->exec('UPDATE `v4_follow_me` SET `told` = GREATEST(`told`, ?) WHERE `userid` IN (' . implode(',', $none) . ')', [$end]);
+    }
+    $said = $due ? courier_hushed(courier_hush()) : null;
+    foreach (array_slice($due, 0, MCC_FOLLOW_RINGS) as $d) {
         $me = (int)$d['userid'];
-        $lines = follow_lines($me, 40, (int)$d['told']);
+        $lines = follow_lines($me, 20, (int)$d['told'], 1, $said);
         $names = follow_names($lines);
-        $all = $lines;
-        $lines = array_values(array_filter($lines, fn (array $l): bool => $l['kind'] !== 'p' || ($names["p{$l['target']}"][0] ?? '') !== ''));      // since then somebody has asked not to be named
         $text = '';
         $seen = [];
         foreach ($lines as $l) {                                                 // the latest of each of the first two
@@ -317,10 +384,9 @@ function follow_ring(int $now): int
                 $text .= ' ' . tale_html(follow_say($l), $names);
             }
         }
-        $more = count($lines) - count($seen);
-        $db->transaction(function () use ($db, $me, $d, $now, $text, $more, $all, &$n): void {
-            $top = $all ? (int)$all[0]['id'] : (int)$d['top'];
-            if ($db->exec('UPDATE `v4_follow_me` SET `told` = ?, `rung` = ? WHERE `userid` = ? AND `told` = ? AND `quiet` = 0', [$top, $text === '' ? 0 : $now, $me, (int)$d['told']]) !== 1 || $text === '') {
+        $more = max(0, max((int)$d['n'], count($lines)) - count($seen));
+        $db->transaction(function () use ($db, $me, $d, $now, $end, $text, $more, &$n): void {
+            if ($db->exec('UPDATE `v4_follow_me` SET `told` = ?, `rung` = IF(? = 1, ?, `rung`) WHERE `userid` = ? AND `told` = ? AND `quiet` = 0', [$end, $text === '' ? 0 : 1, $now, $me, (int)$d['told']]) !== 1 || $text === '') {
                 return;                                                          // somebody else rang, or they have read it meanwhile
             }
             event_add($me, 'Word of those you follow.' . $text . ($more > 0 ? " And {$more} more " . ($more === 1 ? 'thing' : 'things') . '.' : '') . " <a href='stories.php?see=mine'>All of it</a>");
@@ -341,7 +407,10 @@ function follow_step(array &$m, ?int $now = null): void
 {
     global $db;
     $now ??= time();
-    follow_gather($m, $now);
+    $new = follow_gather($m, $now);
+    if ($new > MCC_FOLLOW_BUSY) {
+        return;                                                                  // much to write down after a pause: the rest has time
+    }
     // one or the other in a round: the bell, and a look at some of them
     $m['follow']['r'] = 1 - (int)($m['follow']['r'] ?? 0);
     $m['follow']['r'] === 1 ? follow_ring($now) : follow_sweep($m, $now);

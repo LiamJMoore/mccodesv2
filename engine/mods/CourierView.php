@@ -146,7 +146,7 @@ function courier_sheet(array $e, array $live, array $ads): string
     $serial = "<p class='np-over'>Our serial, part " . ($d['part'] + 1) . ' of ' . count($part[1]) . "</p><h4>{$part[0]}</h4><p>" . e($part[1][$d['part']]) . '</p><p><i>' . ($d['part'] + 1 < count($part[1]) ? 'More tomorrow.' : 'The end.') . '</i></p>';
     $box = fn (string $k, string $html): string => "<section class='np-{$k}'>{$html}</section>";
     $rise = '';
-    foreach ($d['tales']['rise'] ?? [] as [$head, $first, $to]) {
+    foreach ($d['tales']['rise'] ?? [] as ['h' => $head, 'p' => $first, 'u' => $to]) {
         $rise .= "<li><b><a href='" . e($to) . "'>" . courier_html($head, $people, false) . '</a></b> ' . $say($first) . '</li>';
     }
     $columns = '';

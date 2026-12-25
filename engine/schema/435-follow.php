@@ -21,6 +21,7 @@ return [
     `seen` INT UNSIGNED NOT NULL DEFAULT 0,
     `quiet` TINYINT NOT NULL DEFAULT 0,
     `new_day` INT UNSIGNED NOT NULL DEFAULT 0,
-    `new_n` SMALLINT UNSIGNED NOT NULL DEFAULT 0
+    `new_n` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    KEY `turn` (`quiet`, `told`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 ];

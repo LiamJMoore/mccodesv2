@@ -5,7 +5,7 @@ declare(strict_types=1);
 const MCC_TALE_PAGE = 12;                     // stories on a page of the list
 /** What the list can be narrowed to: [title, kinds]. */
 const MCC_TALE_SHELVES = [
-    'hall' => ['City Hall', ['night', 'elected', 'ousted', 'standing', 'law', 'hallrow', 'r_hall']], 'gangs' => ['Gangs', ['coup', 'founded', 'folded', 'feud', 'settled', 'moved', 'r_gang']], 'firms' => ['Business', ['opened', 'broke', 'takeover', 'boom', 'sacked', 'r_firm']],
+    'hall' => ['City Hall', ['night', 'elected', 'ousted', 'standing', 'law', 'hallrow', 'r_hall']], 'gangs' => ['Gangs', ['coup', 'founded', 'folded', 'feud', 'settled', 'moved', 'r_gang']], 'firms' => ['Business', ['opened', 'broke', 'notice', 'takeover', 'boom', 'sacked', 'r_firm']],
     'people' => ['People', ['climb', 'retired', 'scandal', 'priced', 'any', 'r_city', 'profile']], 'columns' => ['The columns', ['gossip', 'leader']],
 ];
 
@@ -14,14 +14,14 @@ function tale_html(string $text, array $names, bool $links = true): string
 {
     $said = [];
     return (string)preg_replace_callback('/\[\[([pgf]):(\d+)\]\]/', function (array $m) use ($names, $links, &$said): string {
-        [$name, $resident] = $names[$m[1] . $m[2]] ?? ['', false];
+        [$name, $resident, $gone] = ($names[$m[1] . $m[2]] ?? ['', false]) + [2 => false];
         if ($name === '') {
             return ['p' => 'somebody whose name is withheld', 'g' => 'a gang', 'f' => 'a company'][$m[1]];
         }
         $to = ['p' => 'viewuser.php?u=', 'g' => 'gangs.php?action=view&amp;ID=', 'f' => 'firms.php?f='][$m[1]];
         $mark = $resident && !isset($said[$m[2]]) ? ' <small>(resident)</small>' : '';
         $said += $resident ? [$m[2] => true] : [];
-        return $links ? "<a href='{$to}{$m[2]}'>" . text_show($name) . "</a>{$mark}" : text_show($name);
+        return $links && !$gone ? "<a href='{$to}{$m[2]}'>" . text_show($name) . "</a>{$mark}" : text_show($name);
     }, text_show($text));
 }
 
@@ -31,14 +31,15 @@ function follow_button(string $kind, int $id, bool $on = false, string $say = ''
     return talk_form('stories.php', "<button class='btn ghost'>" . ($say !== '' ? e($say) : ($on ? 'Stop following' : 'Follow')) . '</button>', ['do' => $on ? 'unfollow' : 'follow', 'kind' => $kind, 'id' => $id], 'fo');
 }
 
-/** Buttons for everybody and everything a story is about. $mine: "p12" and so on, as keys. Nobody follows themselves. */
+/** Buttons for everybody and everything a story is about. $mine: "p12" and so on, as keys. Nobody follows themselves, or what is gone. */
 function tale_buttons(array $s, array $names, array $mine, int $me): string
 {
     $out = '';
+    $left = array_filter(["p{$s['who']}" => (int)($s['who_state'] ?? 1), "p{$s['them']}" => (int)($s['them_state'] ?? 1)], fn (int $state): bool => $state !== 1);
     foreach (tale_about($s) as $k) {
         $id = (int)substr($k, 1);
         $name = $names[$k][0] ?? '';
-        if ($name !== '' && $k !== "p{$me}") {
+        if ($name !== '' && $k !== "p{$me}" && (isset($mine[$k]) || (empty($names[$k][2]) && !isset($left[$k])))) {
             $out .= follow_button($k[0], $id, isset($mine[$k]), (isset($mine[$k]) ? 'Stop following ' : 'Follow ') . $name);
         }
     }

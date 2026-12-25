@@ -376,7 +376,7 @@ function feed_news(int $from, int $now, array &$s): array
 }
 
 /** What the feed calls a story, where it is not the word the stories use. */
-const MCC_FEED_TALES = ['settled' => 'feud', 'priced' => 'scandal', 'elected' => 'don'];
+const MCC_FEED_TALES = ['priced' => 'scandal', 'elected' => 'don'];
 
 /* ---- the turn ---- */
 
