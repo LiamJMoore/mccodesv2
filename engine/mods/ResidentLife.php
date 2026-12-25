@@ -166,6 +166,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
 {
     global $db;
     $n = $db->insert('v4_resident_news', ['at' => time(), 'kind' => $kind, 'a' => $id, 'b' => $b, 'gang' => $gang, 'city' => $city, 'big' => $big, 'text' => substr($text, 0, 200)]);
+    life_heard($kind, $id, $text, $big, $b);                             // it may be a line of their life (engine/mods/ResidentLives.php)
     if ($n % 200 === 0) {
         $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?)', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
     }
@@ -174,7 +175,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
 /** The kind of news the Wire has a story of this kind as. */
 function resident_news_kind(string $kind): string
 {
-    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime', 'jail' => 'crime'][$kind] ?? 'event';
+    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime', 'jail' => 'crime', 'robbery' => 'crime', 'contract' => 'money', 'trade' => 'money', 'fell' => 'crime'][$kind] ?? 'event';
 }
 
 /** Put the best story of the last hours on the Wire, if residents have not had a line lately: the front page belongs to players. $m: the marks, which it keeps. Whether it posted one. */

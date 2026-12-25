@@ -16,7 +16,7 @@ declare(strict_types=1);
  * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
- * for players. ResidentWork.php: who has a job for you today. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentGear.php: how strong they are and what they carry. ResidentCare.php: medicine. ResidentTies.php: feuds, and who hangs up their coat. ResidentRaces.php: the race wall. ResidentPawns.php: the pawnbroker's window. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ * for players. ResidentWork.php: who has a job for you today. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentGear.php: how strong they are and what they carry. ResidentCare.php: medicine. ResidentTies.php: feuds, and who hangs up their coat. ResidentRaces.php: the race wall. ResidentPawns.php: the pawnbroker's window. ResidentLives.php and ResidentHouses.php: whom they marry, who comes after them, and the great houses. ResidentView.php: what is shown. engine/residents/words.php: the words.
  *
  * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
  *
@@ -294,10 +294,19 @@ function resident_steps(): string
             $late[$key] = $wait;
         }
     }
+    arsort($late);
+    foreach ($late as $key => $_) {                                      // one that says it has nothing to do gives up its place, and is asked again next time
+        $due = $GLOBALS['mcc_resident_steps'][$key]['due'] ?? null;
+        if ($due !== null && !$due($m)) {
+            unset($late[$key]);
+            continue;
+        }
+        break;
+    }
     if (!$late) {
         return '';
     }
-    $key = (string)array_search(max($late), $late, true);
+    $key = (string)array_key_first($late);
     ['every' => $every, 'do' => $do] = $GLOBALS['mcc_resident_steps'][$key];
     $m['step'][$key] = $now;
     resident_marks_keep($m);                                             // before it starts, so that one that dies does not come back every minute
@@ -470,6 +479,7 @@ function resident_depart(int $id = 0): int
     if ($id === 0) {
         return 0;
     }
+    life_hand_over($id);                                                 // to whom they picked, if they had picked somebody (engine/mods/ResidentLives.php)
     $gang = (int)$db->value('SELECT `gangID` FROM `gangs` WHERE `gangPRESIDENT` = ?', [$id], 0);
     if ($gang > 0) {
         resident_gang_fold($gang);

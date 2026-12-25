@@ -13,7 +13,7 @@ declare(strict_types=1);
  * something about the election. Most weeks that comes to about 25 points with the crowd that is theirs. A player can do 56.
  *
  * VOTING. Everybody who lives in the city, in one statement for each city (hall_poll_city): what the policy means to their trade and temper, their own party, somebody
- * from their gang, the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
+ * from their gang, one of their own great house or a house of kin, and never mind one it has a feud with (great_sides()), the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
  * More of them make up their minds each day. It is counted afresh about four times a day until Monday.
  *
  * IN OFFICE. One look at each Don every hour or so (hall_resident_rule): a cut that suits party and temper, a public work when the fund has it, a promise kept or, by temper, broken
@@ -195,7 +195,7 @@ function hall_poll_city(int $city, ?int $now = null): array
     $names = array_slice($names, 0, MCC_HALL_R_NAMES + count(array_filter($names, fn (array $p): bool => $p['resident'] || $p['soul'] !== '')), true);
     uasort($names, fn (array $a, array $b): int => [$a['resident'], $a['soul'] !== '', $a['key']] <=> [$b['resident'], $b['soul'] !== '', $b['key']]);              // and somebody who likes two of them as much votes for the player
     $ids = array_values(array_filter(array_map(fn (array $p): int => (int)$p['userid'], $names)));
-    $known = [];
+    $known = $joins = [];
     $lately = turf_week($now - 28 * 86400);
     foreach ($ids ? $db->all('SELECT `u`.`userid`, `u`.`gang`, `r`.`rival`, `s`.`clout`, (SELECT GROUP_CONCAT(`f`.`id`) FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`) AS `firms`,
             (SELECT COUNT(*) FROM `v4_hall_terms` AS `t` WHERE `t`.`userid` = `u`.`userid` AND `t`.`city` = ? AND `t`.`week` > ?) AS `terms`, (SELECT COALESCE(SUM(`x`.`ousted` > 0 OR `x`.`policy` <> `x`.`promise`), 0) FROM `v4_hall_terms` AS `x` WHERE `x`.`userid` = `u`.`userid` AND `x`.`week` > ?) AS `broke`
@@ -204,11 +204,15 @@ function hall_poll_city(int $city, ?int $now = null): array
     }
     // a party that has governed wears thin, by one for each of the last four weeks it led
     $tired = array_column($db->all('SELECT `party`, COUNT(DISTINCT `week`) AS `n` FROM `v4_hall_gov` WHERE `week` > ? AND `formed` > 0 GROUP BY `party`', [$lately]), 'n', 'party');
+    $sides = great_sides($ids);                          // engine/mods/ResidentHouses.php
+    if ($sides) {
+        $joins[] = 'LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid`';
+    }
     $folk = array_column(hall_words()['folk'], 'n');
     $folk = array_combine(array_keys(hall_words()['folk']), $folk);
     $trades = array_keys(resident_words()['trades']);
     $tempers = array_keys(resident_words()['tempers']);
-    $sums = $joins = [];
+    $sums = [];
     $i = 0;
     foreach ($names as $key => $p) {
         $id = (int)$p['userid'];
@@ -232,8 +236,14 @@ function hall_poll_city(int $city, ?int $now = null): array
             if ((int)$k['gang'] > 0) {
                 $sum[] = '8 * (`u`.`gang` = ' . (int)$k['gang'] . ')';
             }
+            if (isset($sides[$id])) {                                    // family, and those the family does not speak to
+                $sum[] = $sides[$id];
+            }
             if ($k['firms'] !== null) {                                  // whoever pays the wages
                 $sum[] = '6 * COALESCE(`j`.`firm` IN (' . implode(', ', array_map(intval(...), explode(',', (string)$k['firms']))) . '), 0)';
+            }
+            if ($p['resident'] && ($gate = string_votes($id, $now))) {   // what they said to people from a city that was under water
+                $sum[] = hall_case_sql('`r`.`temper`', $gate);
             }
             if (!$p['resident']) {                                       // a player they have had dealings with
                 $joins[] = "LEFT JOIN `v4_resident_bonds` AS `b{$i}` ON `b{$i}`.`resident` = `r`.`userid` AND `b{$i}`.`userid` = {$id}";
@@ -341,6 +351,7 @@ function hall_scandal(array $t, array $u, ?int $now = null, ?bool $stays = null)
     }
     $rival = (int)$db->value('SELECT `x`.`userid` FROM `v4_residents` AS `r` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `r`.`rival` AND `x`.`state` = 1 WHERE `r`.`userid` = ?', [$id], 0);
     sway_give($id, $stays ? -MCC_HALL_SWAY['broke'] : -MCC_HALL_SWAY['out']);
+    $stays || great_deed($id, 'fell');                                   // and the family hears about it
     if (!$stays && $rival > 0) {
         sway_give($rival, MCC_HALL_SWAY['rival']);
         $line .= ' ' . $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$rival], '') . ' was seen smiling.';

@@ -148,6 +148,7 @@ function notebook_forget(int $userid): void
     $db->run('DELETE FROM `v4_targets` WHERE `tg_ADDER` = ? OR `tg_ADDED` = ?', [$userid, $userid]);
     friends_forget($userid);
     feed_forget($userid);
+    follow_forget($userid);
 }
 
 /** On a profile: the viewer's own line about them, and whether they mean to come back. $r is the row viewuser.php reads, with my_note, my_colour and my_target. */

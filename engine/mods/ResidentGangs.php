@@ -231,14 +231,14 @@ function resident_gang_base(int $level, int $home): array
 }
 
 /**
- * Up to $n residents who would join a gang in this city: allowed to live there, with no gang, and somewhere around level $near (the nearest to that, where there are too few), those who live there already first.
+ * Up to $n residents who would join a gang in this city: allowed to live there, with no gang, and somewhere around level $near (the nearest to that, where there are too few), those who live there already first. With $clout, whoever has the most of it comes before chance.
  * Their levels are well spread, so that the weak of a strong gang and the strong of a weak one are a match, and a war can go either way.
  */
-function resident_gang_pool(array $city, int $near, int $n): array
+function resident_gang_pool(array $city, int $near, int $n, bool $clout = false): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `u`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND `u`.`level` >= ?
-        ORDER BY GREATEST(0, ? - CAST(`u`.`level` AS SIGNED), CAST(`u`.`level` AS SIGNED) - ?), `r`.`home` = ? DESC, RAND() LIMIT ' . $n, [(int)$city['cityminlevel'], (int)($near * 0.6) - 2, (int)($near * 1.6) + 6, (int)$city['cityid']]), 'userid'));
+    return array_map('intval', array_column($db->all('SELECT `u`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . ($clout ? 'LEFT JOIN `v4_resident_sway` AS `s` ON `s`.`userid` = `r`.`userid` ' : '') . 'WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND `u`.`level` >= ?
+        ORDER BY GREATEST(0, ? - CAST(`u`.`level` AS SIGNED), CAST(`u`.`level` AS SIGNED) - ?), `r`.`home` = ? DESC, ' . ($clout ? 'COALESCE(`s`.`clout`, 0) DESC, ' : '') . 'RAND() LIMIT ' . $n, [(int)$city['cityminlevel'], (int)($near * 0.6) - 2, (int)($near * 1.6) + 6, (int)$city['cityid']]), 'userid'));
 }
 
 /** Put one of the ten old names over its door again, if there are enough of them about and one has rested. Nobody pays for it: the hall was always there. */
@@ -268,7 +268,7 @@ function resident_gangs_form(int $here): void
         [$name, $tag, $about, , , , , $near] = $words[$key];
         $city = resident_gang_city($near, $taken);       // a city to itself while there is one to be had
         $city ??= count($have) < count($words) ? null : resident_gang_base($near, 0);
-        $who = $city === null ? [] : resident_gang_pool($city, $near, $size);
+        $who = $city === null ? [] : array_slice(array_values(array_unique([...resident_gang_pool($city, $near, 1, true), ...resident_gang_pool($city, $near, $size)])), 0, $size);       // clout has one place, and the chair; the rest are chance
         if (count($who) >= MCC_RESIDENT_GANG_SIZE[0]) {
             break;
         }
@@ -284,6 +284,7 @@ function resident_gangs_form(int $here): void
             return;
         }
         $who = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `userid` IN (' . implode(', ', $who) . ') ORDER BY `level` DESC, `userid`'), 'userid'));
+        $who = king_first($who);                             // the one with the most clout has the chair (Kingmaker.php)
         $gang = resident_gang_open($who, $full, $tag, $about, (int)$city['cityid'], MCC_RESIDENT_GANG_ROOM, $key);
         resident_news('gang', $who[0], (isset($been[$key]) ? 'has put an old name back over a door: ' : 'founded a gang: ') . $full, (int)$city['cityid'], 3, 0, $gang);
         power_note('gang', 'old', resident_plain(resident_user_name($who[0])) . (isset($been[$key]) ? ' has put an old name back over a door: ' : ' opened the hall of ') . $full, ['weight' => 2, 'city' => (int)$city['cityid'], 'who' => $who[0], 'gang' => $gang]);
@@ -402,6 +403,7 @@ function resident_gang_done(array $x): bool
 function resident_charter_rest(int $gang, string $how): void
 {
     global $db;
+    big_gang_gone($gang);                                // nobody pays it any more, and what it had planned is off (BigMoney.php)
     $x = $db->row('SELECT `x`.`charter`, `x`.`city`, `x`.`made`, `x`.`members`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$gang]);
     if ($x === null) {
         return;

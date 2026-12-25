@@ -26,6 +26,7 @@ function resident_ties_fought(int $won, int $lost, string $loser, int $city): vo
     global $db;
     [$a, $b] = [min($won, $lost), max($won, $lost)];
     $by = $won === $a ? 1 : -1;
+    great_fought($won, $lost);                                           // house against house (engine/mods/ResidentHouses.php)
     // `run` is set first, from what it was
     $db->run('INSERT INTO `v4_resident_ties` (`a`, `b`, `won_a`, `won_b`, `run`, `at`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `run` = IF(`run` * VALUES(`run`) > 0, `run` + VALUES(`run`), VALUES(`run`)),
         `won_a` = `won_a` + VALUES(`won_a`), `won_b` = `won_b` + VALUES(`won_b`), `at` = VALUES(`at`)', [$a, $b, $by === 1 ? 1 : 0, $by === 1 ? 0 : 1, $by, time()]);
@@ -71,27 +72,45 @@ function resident_ties_gone(int $id): void
     }
 }
 
+/** Nobody has any business with `r`: what is left to say no to somebody hanging up their coat. */
+function resident_retire_sql(): string
+{
+    return "`u`.`hospital` = 0 AND `u`.`jail` = 0 AND " . MCC_RESIDENT_FREE_SQL . "
+        AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`status` = 'open' AND (`y`.`target` = `r`.`userid` OR `y`.`placer` = `r`.`userid`)) AND NOT EXISTS (SELECT 1 FROM `v4_resident_ties` AS `t` WHERE `t`.`kind` = 'feud' AND (`t`.`a` = `r`.`userid` OR `t`.`b` = `r`.`userid`))";
+}
+
+/** Whether this one could go today, if what they run went to somebody else first (life_retire()). */
+function resident_may_retire(int $id): bool
+{
+    global $db;
+    return $db->value('SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1 AND ' . resident_retire_sql(), [$id]) !== null;
+}
+
 /**
  * One old hand leaves for good, if there is one nobody has any business with: `state` 2, which resident_arrive() never brings back. Somebody new takes
- * the room, at a level the city is short of. Those players know least go first, and nobody who runs a gang. Returns who, or 0.
+ * the room, at a level the city is short of. Those players know least go first, and nobody who runs a gang. $id: this one and no other, whatever their age. Returns who, or 0.
  */
-function resident_retire(): int
+function resident_retire(int $id = 0): int
 {
     global $db;
     [$level, $days] = MCC_RETIRE_LEVEL;
     $now = time();
-    $r = $db->row('SELECT `r`.`userid`, `r`.`came`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND ((`u`.`level` >= ? AND `r`.`came` < ?) OR `r`.`came` < ?) AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND ' . MCC_RESIDENT_FREE_SQL . "
-        AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`status` = 'open' AND (`y`.`target` = `r`.`userid` OR `y`.`placer` = `r`.`userid`)) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
+    $r = $db->row('SELECT `r`.`userid`, `r`.`came`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND ' . ($id > 0 ? '`r`.`userid` = ?' : '((`u`.`level` >= ? AND `r`.`came` < ?) OR `r`.`came` < ?)') . ' AND ' . resident_retire_sql() . "
+        AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
         AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` INNER JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = `f`.`id` INNER JOIN `users` AS `w` ON `w`.`userid` = `s`.`userid` AND `w`.`user_level` <> 0 WHERE `f`.`owner` = `r`.`userid`)
-        AND NOT EXISTS (SELECT 1 FROM `v4_resident_ties` AS `t` WHERE `t`.`kind` = 'feud' AND (`t`.`a` = `r`.`userid` OR `t`.`b` = `r`.`userid`))
-        ORDER BY (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `u`.`level` DESC, `r`.`came` LIMIT 1", [$level, $now - $days * 86400, $now - MCC_RETIRE_DAYS * 86400]);
+        ORDER BY (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `u`.`level` DESC, `r`.`came` LIMIT 1", $id > 0 ? [$id] : [$level, $now - $days * 86400, $now - MCC_RETIRE_DAYS * 86400]);
     if ($r === null) {
         return 0;
     }
     $id = (int)$r['userid'];
     $been = intdiv($now - (int)$r['came'], 86400);
     return $db->transaction(function () use ($db, $id, $r, $been): int {
-        resident_depart($id);
+        $GLOBALS['mcc_life_retiring'] = $id;                             // their picture stays on the family's wall (life_gone())
+        try {
+            resident_depart($id);
+        } finally {
+            unset($GLOBALS['mcc_life_retiring']);
+        }
         $db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `userid` = ? AND `state` = 0', [$id]);
         resident_news('gone', $id, "has hung up their coat at level {$r['level']}, " . number_format($been) . ' days after getting off the train, and will not be back', 0, (int)$r['level'] >= 75 ? 3 : 2);
         return $id;

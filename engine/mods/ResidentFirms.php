@@ -309,7 +309,8 @@ function resident_firm_think(int $id, bool $open = true): void
         foreach ($db->all("SELECT `id`, `class` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` = 'open' ORDER BY `id`", [$id]) as $f) {
             $own[(int)$f['class']] = firm_get((int)$f['id'], true);
         }
-        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0;
+        // nobody opens a shop from the chair at City Hall (lives_hall())
+        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0 && $db->value('SELECT 1 FROM `v4_hall_terms` WHERE `week` = ? AND `userid` = ? AND `ousted` = 0 LIMIT 1', [turf_week(), $id]) === null;
         $sound = !array_filter($own, fn (array $f): bool => $f['stars'] < 5 || !empty($f['st']['down']) || (int)($f['st']['arrears'] ?? 0) > 0 || time() - $f['opened'] < 14 * 86400);
         if ($fit && ($own || $open) && $sound) {
             if (!resident_firm_shop($u, $p, $own)) {
@@ -327,7 +328,7 @@ function resident_firm_think(int $id, bool $open = true): void
         }
         resident_firm_flaunt($u, $p);
         $p['worth'] = $p['saved'] + array_sum(array_map(fn (array $f): int => firm_worth($f) + $f['till'], $own));
-        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75))));
+        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75 / king_ear($id)))));       // and somebody with clout hears of things sooner
         resident_means_keep($p);
     });
 }
@@ -951,6 +952,40 @@ function resident_firm_crew(array &$f): void
         $ask = ['firm' => $f['id'], 'userid' => $who, 'post' => $post, 'wage' => MCC_FIRMS[$f['kind']]['posts'][$post][4], 'side' => 'asks', 'at' => time()];
         firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask);
     }
+}
+
+/**
+ * Somebody who is new in a city asks round the companies of theirs there, and one of them takes them on: for a post with two places free, so that one is left for a player, and while there is
+ * money in the till for the wage. Not one with a player at a post, whose days are their own. Returns its number, or 0. In a transaction.
+ */
+function resident_firm_ask(int $who, int $level, int $city): int
+{
+    global $db;
+    if ($db->value("SELECT 1 FROM `v4_firm_staff` WHERE `userid` = ? UNION SELECT 1 FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' LIMIT 1", [$who, $who]) !== null) {
+        return 0;
+    }
+    $tried = 0;
+    foreach ($db->all("SELECT `f`.`id`, `f`.`kind`, `f`.`size`, COUNT(`s`.`userid`) AS `n` FROM `v4_firms` AS `f` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? GROUP BY `f`.`id`, `f`.`kind`, `f`.`size` ORDER BY RAND()", [$city]) as $x) {
+        if ($level < MCC_FIRMS[$x['kind']]['level'] || array_sum(firm_places($x['kind'], (int)$x['size'])) - (int)$x['n'] < 2) {
+            continue;                                                    // they can see that from the street
+        }
+        if (++$tried > 5) {
+            return 0;
+        }
+        $f = firm_get((int)$x['id'], true);
+        if ($f === null || !$f['npc'] || $f['state'] !== 'open' || !empty($f['st']['down']) || array_filter($staff = resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] !== 0)) {
+            continue;
+        }
+        $held = array_count_values(array_column($staff, 'post'));
+        foreach (firm_places($f['kind'], $f['size']) as $post => $n) {
+            $wage = MCC_FIRMS[$f['kind']]['posts'][$post][4];
+            if ($n - ($held[$post] ?? 0) >= 2 && resident_firm_room($f, $wage)) {
+                $ask = ['firm' => $f['id'], 'userid' => $who, 'post' => $post, 'wage' => $wage, 'side' => 'asks', 'at' => time()];
+                return is_array(firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask)) ? $f['id'] : 0;
+            }
+        }
+    }
+    return 0;
 }
 
 /** The card in the window: there while a player who asked could get in. */

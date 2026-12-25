@@ -87,15 +87,20 @@ function resident_war_heard(array $x): int
         $won || $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'lost' WHERE `gang` = ?", [(int)$w[$them], $g]);
         $won && $db->exec("UPDATE `v4_resident_gangs` SET `foe` = 0, `foe_why` = '' WHERE `gang` = ? AND `foe` = ?", [$g, (int)$w[$them]]);
         if ($won || !resident_marked(gang_plain($w["{$them}_name"]))) {
-            $says = gang_plain($w[($won ? $we : $them) . '_name']) . ' beat ' . gang_plain($w[($won ? $them : $we) . '_name']) . ', ' . max((int)$w['a_score'], (int)$w['b_score']) . ' to ' . min((int)$w['a_score'], (int)$w['b_score'])
+            [$ours, $others] = [(int)$w[($won ? $we : $them) . '_score'], (int)$w[($won ? $them : $we) . '_score']];
+            $says = gang_plain($w[($won ? $we : $them) . '_name']) . ' beat ' . gang_plain($w[($won ? $them : $we) . '_name']) . ', ' . "{$ours} to {$others}"
                 . ($w['how'] === 'broken' ? ', and that was the end of them' : ($w['how'] === 'surrender' ? ', who asked for it to stop' : ''));
+            if ($ours <= $others && in_array($w['how'], ['broken', 'surrender'], true)) {          // nobody beat them: they broke up, or had enough, when it was going their way
+                [$one, $two] = [gang_plain($w[($won ? $we : $them) . '_name']), gang_plain($w[($won ? $them : $we) . '_name'])];
+                $says = "{$one} won their war with {$two}" . ($w['how'] === 'broken' ? " without another blow: there are no {$two} left" : ', who asked for it to stop');
+            }
             power_note('gang', 'won', $says, ['weight' => 2, 'city' => (int)$x['city'], 'who' => $boss, 'gang' => $won ? $g : (int)$w[$them], 'other' => $won ? (int)$w[$them] : $g, 'amount' => max((int)$w['a_score'], (int)$w['b_score'])]);
         }
     }
     return $form;
 }
 
-/** Pick somebody to be at war with: another gang of residents near their own strength, mostly. Never two wars at once, and never a stake. */
+/** Pick somebody to be at war with: another gang of residents near their own strength, mostly; not one led by a house they are kin to, and sooner one led by a house they have a feud with (great_gangs()). Never two wars at once, and never a stake. */
 function resident_gang_feud(int $g, int $id): bool
 {
     global $db;
@@ -106,20 +111,26 @@ function resident_gang_feud(int $g, int $id): bool
     }
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
     $on = $theirs = [];
+    $kin = great_gangs($g);                              // engine/mods/ResidentHouses.php
     if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
         $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`) AND NOT " . MCC_RESIDENT_WAR_LATELY . '
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }
     $x = $db->row('SELECT `x`.`city`, `x`.`members`, `x`.`near`, `x`.`foe`, `x`.`foe_why`, `r`.`rival` FROM `v4_resident_gangs` AS `x` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = ? WHERE `x`.`gang` = ?', [$id, $g]) ?? ['city' => 0, 'members' => 0, 'near' => 0, 'foe' => 0, 'foe_why' => '', 'rival' => 0];
     $why = [];
+    $hate = implode(', ', array_keys($kin, 'feud', true) ?: [0]);
     if (resident_wars() < resident_wars_most()) {
         // those they have a reason for first, then whoever is near their own strength: a hundred and fifty rows at worst, and no more than MCC_RESIDENT_WAR_LOOK of them weighed
         foreach ($db->all("SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `x`.`city`, `x`.`foe` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free}
-            ORDER BY `g`.`gangID` = ? DESC, `g`.`gangPRESIDENT` = ? DESC, ABS(CAST(`x`.`members` * `x`.`near` AS SIGNED) - ?), `g`.`gangID` LIMIT " . MCC_RESIDENT_WAR_LOOK, [$g, MCC_RESIDENT_WAR_FIT, (int)$x['foe'], (int)$x['rival'], (int)$x['members'] * (int)$x['near']]) as $o) {
+            ORDER BY `g`.`gangID` = ? DESC, `g`.`gangPRESIDENT` = ? DESC, `g`.`gangID` IN ({$hate}) DESC, ABS(CAST(`x`.`members` * `x`.`near` AS SIGNED) - ?), `g`.`gangID` LIMIT " . MCC_RESIDENT_WAR_LOOK, [$g, MCC_RESIDENT_WAR_FIT, (int)$x['foe'], (int)$x['rival'], (int)$x['members'] * (int)$x['near']]) as $o) {
+            if (in_array($kin[(int)$o['gangID']] ?? '', ['own', 'kin'], true)) {
+                continue;                                // not on their own family
+            }
             $theirs[] = (int)$o['gangID'];
             $why[(int)$o['gangID']] = match (true) {
-                (int)$o['gangID'] === (int)$x['foe'] => $x['foe_why'] === 'split' ? ['over who walked out on whom', 1.2] : ['to settle the last one', 1.0],
+                (int)$o['gangID'] === (int)$x['foe'] => match ($x['foe_why']) { 'split' => ['over who walked out on whom', 1.2], 'gate' => ['over a gate that was shut in the rain', 1.1], default => ['to settle the last one', 1.0] },
                 (int)$x['rival'] > 0 && (int)$o['gangPRESIDENT'] === (int)$x['rival'] => ['because their presidents cannot stand each other', 1.0],
+                ($kin[(int)$o['gangID']] ?? '') === 'feud' => ['because their families are not speaking', 1.0],
                 (int)$o['city'] === (int)$x['city'] => ['over one city too small for both', 0.3],
                 default => ['over nothing anybody can remember', 0.0],
             };

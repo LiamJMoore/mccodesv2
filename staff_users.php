@@ -415,6 +415,7 @@ function deluser(): void
                     $db->run("DELETE FROM `{$table}` WHERE `userid` = ?", [$id]);
                 }
                 door_forget($id);
+                king_forget($id);
                 return true;
             });
             if ($gone) {

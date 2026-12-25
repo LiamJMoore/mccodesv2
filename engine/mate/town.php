@@ -459,7 +459,18 @@ function mate_a_npc(array $x): array
             default => "{$name} is a player, as far as the books go: somebody real pressing the buttons. Mind your manners.",
         }, 'go' => [['viewuser.php?u=' . (int)$who['userid'], 'Their profile']], 'keep' => ['who' => (int)$who['userid']], 'then' => ['beat', 'person', 'machine']];
     }
-    return ['say' => 'Some of the people here are residents: the city runs them, and their profiles say so. They work, fight and hold grudges, but nobody is behind them. Everybody else is a person, so mind your manners. I am neither. I am an appliance.', 'go' => [['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['machine', 'online', 'target']];
+    return ['say' => 'Some of the people here are residents: the city runs them, and their profiles say so. They work, fight and hold grudges, but no person plays them. Everybody else is a person, so mind your manners. I am neither. I am an appliance.', 'go' => [['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['king', 'machine', 'online']];
+}
+
+/** Whom they stand behind: their own row, and the name at the top of a profile. */
+function mate_a_king(array $x): array
+{
+    $k = king_of((int)$x['id']);
+    $c = $k['climber'] > 0 ? king_resident($k['climber']) : null;
+    $left = king_left(king_today((int)$x['id']));
+    return ['say' => $c === null ? 'You stand behind nobody. The Kingmakers is where that is put right: pick a resident who is going places, say the right thing about them, and wait a night. It costs no money, which is why the rich are no better at it than you are.'
+        : 'You are behind <b>' . text_show((string)$c['username']) . '</b>. ' . ($k['done'] === 1 ? 'One thing' : ucfirst(mate_n($k['done'])) . ' things') . ' you did for them ' . ($k['done'] === 1 ? 'has' : 'have') . ' landed, and your word is worth ' . $k['word'] . ' of 100. ' . ($left > 0 ? 'You have not said everything you may today.' : 'You have said enough for today.'),
+        'go' => [['kingmaker.php', 'The Kingmakers'], ['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['don', 'npc', 'gang']];
 }
 
 function mate_a_travel(array $x): array

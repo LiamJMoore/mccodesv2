@@ -11,6 +11,7 @@
 .paper a:hover{background:var(--ink);color:#EDE6D3}
 .paper a:focus-visible,.paper button:focus-visible,.paper input:focus-visible,.paper select:focus-visible,.paper textarea:focus-visible{outline:3px solid #7E2A20;outline-offset:2px}
 .paper ul,.paper ol{list-style:none;margin:0;padding:0}
+.page .paper .np-ai,.page .cut .np-ai{margin:6px 0 0;color:var(--mute);font:14px/1.4 var(--body,Barlow,sans-serif)}
 .page .paper .np-over{margin:0 0 4px;color:#7E2A20;font:600 14.5px/1.3 var(--body,Barlow,sans-serif)}
 .page .paper .np-more{font-size:15px;white-space:nowrap}
 /* the head */
@@ -43,6 +44,8 @@
 /* the back pages: one sheet of columns, ruled off */
 .np-pages{columns:3 260px;column-gap:28px;column-rule:var(--thin);margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16px}
 .np-pages section{margin-bottom:20px}
+.np-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:26px;margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16.5px}
+.page .paper .np-columns h4{margin:0 0 8px;font:900 32px/1 var(--disp)}.np-columns .np-body p{margin:0 0 8px}
 .page .paper .np-pages h4{padding-bottom:4px;border-bottom:2px solid var(--ink);break-after:avoid}
 .np-pages li{padding:5px 0;break-inside:avoid}.np-pages li+li{border-top:1px dotted #8D8269}
 .np-pages p,.np-pages tr,.np-face{break-inside:avoid}

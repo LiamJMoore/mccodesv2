@@ -55,6 +55,10 @@
 .rp-facts dt{color:var(--mute);font-size:13.5px}.rp-facts dd{margin:0;font-weight:600}
 .rp-facts small{display:block;color:var(--mute);font-weight:400;font-size:13.5px}
 .rp-facts .bar{display:block;margin:6px 0 4px;max-width:340px}
+.gh-of dd{display:flex;gap:12px;align-items:center}.gh-of .crest{flex:none}
+.page .gh-life h4{margin:0 0 10px}.gh-lines{margin:0;padding:0;list-style:none}
+.gh-lines li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line)}.gh-lines li:first-child{border:0}
+.gh-lines time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rp-lately{margin:0;padding:0;list-style:none}.rp-lately li{margin:0 0 3px}.rp-lately small{display:inline;margin-left:8px}
 .rp-job{margin:0 0 16px;padding:14px 16px;background:var(--card2);border:1px solid var(--acc-edge)}
 .rp-job h4{margin:0 0 6px}.rp-job p{margin:0 0 12px;max-width:62ch}.rp-job form{margin:0 0 8px}.rp-job button{min-height:44px}.rp-job small{color:var(--mute)}
@@ -138,3 +142,5 @@
 .sc-kerb{position:relative;display:block!important;width:100%;padding:34px 20px 20px;box-sizing:border-box;text-align:center;background:radial-gradient(60% 90% at 50% 0,#4A4433,transparent),linear-gradient(#171B26 66%,#2A2B31 66%)}
 .sc-kerb svg{display:block;width:min(100%,560px);height:auto;margin:0 auto}
 .sr-plate{display:inline-block;margin-top:10px;padding:.06em .42em 0;border-radius:4px;border:2px solid #17181B;background:#F1EFE6;color:#17181B;font:900 24px/1.25 var(--disp);letter-spacing:.08em}
+/* who is behind a resident (engine/mods/KingmakerView.php) */
+.rp-king{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}.page .rp-king h4{margin:0 0 4px;font-size:22px}.page .rp-king p{margin:0 0 8px}.rp-king ul{margin:0 0 12px;padding:0;list-style:none}.rp-king li{padding:3px 0;color:var(--mute);overflow-wrap:anywhere}.rp-king small{white-space:nowrap}

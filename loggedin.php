@@ -64,7 +64,7 @@ if ($feed)
 }
 if ($away >= MCC_DIGEST_FROM)
 {
-    echo city_digest($seen, $userid, 'While you were out, ' . digest_span($away));
+    echo city_digest($seen, $userid, 'While you were out, ' . digest_span($away)) . tale_since($seen, 1);              // and one worth reading in full
 }
 if ($away >= 86400)
 {
