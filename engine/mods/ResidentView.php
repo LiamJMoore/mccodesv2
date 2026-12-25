@@ -71,7 +71,7 @@ function resident_doing(array $r): string
     return $r['doing'] === 'work' ? $w['trades'][$r['trade']][1] ?? 'At work' : ($r['doing'] === 'rest' ? 'Up, and looking for their other shoe' : $w['doing'][$r['doing']] ?? $w['doing']['']);
 }
 
-/** The panel on a resident's profile. $u is the profile's row. Four queries. '' when they are not a resident. */
+/** The panel on a resident's profile. $u is the profile's row. Five queries. '' when they are not a resident. */
 function resident_panel(array $u, array $me): string
 {
     global $db;
@@ -101,6 +101,7 @@ function resident_panel(array $u, array $me): string
         . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div>" . resident_match_facts($id, (string)$r['carries'], (int)$me['userid']) . "<div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
         . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
         . ((int)$bond['revenge'] > 0 && resident_covered($me) === '' ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
+    $out .= king_panel($id, $me);
     $offer = resident_offer($r + ['standing' => $bond['standing']], $u, $me);
     if ($offer !== null) {
         $out .= "<div class='rp-job'><h4>They have a job for somebody</h4><p>" . resident_offer_text($offer) . '</p>' . play_form('residents.php', 'residents', '<button>Take it, for ' . money_formatter($offer['pay']) . '</button>', ['do' => 'take', 'who' => $id, 'job' => $offer['is']])

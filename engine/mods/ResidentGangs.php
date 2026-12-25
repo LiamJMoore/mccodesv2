@@ -106,14 +106,14 @@ function resident_gang_city(int $near, array $taken): ?array
 }
 
 /**
- * Up to $n residents who would join a gang in this city: allowed to live there, with no gang, and somewhere around level $near (the nearest to that, where there are too few), those who live there already first.
+ * Up to $n residents who would join a gang in this city: allowed to live there, with no gang, and somewhere around level $near (the nearest to that, where there are too few), those who live there already first. With $clout, whoever has the most of it comes before chance.
  * Their levels are well spread, so that the weak of a strong gang and the strong of a weak one are a match, and a war can go either way.
  */
-function resident_gang_pool(array $city, int $near, int $n): array
+function resident_gang_pool(array $city, int $near, int $n, bool $clout = false): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `u`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND `u`.`level` >= ?
-        ORDER BY GREATEST(0, ? - CAST(`u`.`level` AS SIGNED), CAST(`u`.`level` AS SIGNED) - ?), `r`.`home` = ? DESC, RAND() LIMIT ' . $n, [(int)$city['cityminlevel'], (int)($near * 0.6) - 2, (int)($near * 1.6) + 6, (int)$city['cityid']]), 'userid'));
+    return array_map('intval', array_column($db->all('SELECT `u`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . ($clout ? 'LEFT JOIN `v4_resident_sway` AS `s` ON `s`.`userid` = `r`.`userid` ' : '') . 'WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND `u`.`level` >= ?
+        ORDER BY GREATEST(0, ? - CAST(`u`.`level` AS SIGNED), CAST(`u`.`level` AS SIGNED) - ?), `r`.`home` = ? DESC, ' . ($clout ? 'COALESCE(`s`.`clout`, 0) DESC, ' : '') . 'RAND() LIMIT ' . $n, [(int)$city['cityminlevel'], (int)($near * 0.6) - 2, (int)($near * 1.6) + 6, (int)$city['cityid']]), 'userid'));
 }
 
 /** Bring one gang up to strength, or start another if there are enough of them for one more. At most one of the two, and one newcomer. */
@@ -159,7 +159,7 @@ function resident_gangs_form(int $here): void
     foreach ([...$first, $left[random_int(0, count($left) - 1)]] as $key) {
         [$name, $tag, $about, , , , , $near] = $words[$key];
         $city = resident_gang_city($near, array_map('intval', array_column($have, 'city')));
-        $who = $city === null ? [] : resident_gang_pool($city, $near, $size);
+        $who = $city === null ? [] : array_slice(array_values(array_unique([...resident_gang_pool($city, $near, 1, true), ...resident_gang_pool($city, $near, $size)])), 0, $size);       // clout has one place, and the chair; the rest are chance
         if (count($who) >= MCC_RESIDENT_GANG_SIZE[0]) {
             break;
         }
@@ -171,6 +171,7 @@ function resident_gangs_form(int $here): void
     $db->transaction(function () use ($db, $who, $full, $tag, $about, $key, $city, $size, $now, $been): void {
         $in = implode(', ', array_fill(0, count($who), '?'));
         $who = array_map('intval', array_column($db->all("SELECT `userid` FROM `users` WHERE `userid` IN ({$in}) AND `gang` = 0 ORDER BY `level` DESC, `userid` FOR UPDATE", $who), 'userid'));
+        $who = king_first($who);                             // the one with the most clout has the chair (Kingmaker.php)
         $gang = $db->insert('gangs', ['gangNAME' => e($full), 'gangPREF' => $tag, 'gangDESC' => nl2br(e($about . "\n\nThis gang is run by residents, who are played by the computer. Players can join it.")), 'gangRESPECT' => MCC_GANG_START_RESPECT, 'gangPRESIDENT' => $who[0], 'gangVICEPRES' => $who[1], 'gangCAPACITY' => MCC_RESIDENT_GANG_ROOM, 'gangAMENT' => '']);
         $db->insert('v4_gang', ['gang' => $gang, 'week' => turf_week()]);
         $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$in})", [$gang, ...$who]);
@@ -285,6 +286,8 @@ function resident_gang_fold(int $gang, bool $fall = false): void
         $players = array_filter($in, fn (array $r): bool => (int)$r['user_level'] !== 0);
         if (count($residents) >= 2 && !$fall) {
             usort($residents, fn (array $a, array $b): int => (int)$b['level'] <=> (int)$a['level']);
+            $by = array_column($residents, null, 'userid');
+            $residents = array_map(fn (int $id): array => $by[$id], king_first(array_map('intval', array_keys($by))));     // clout before level
             $db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ?, `gangVICEPRES` = ? WHERE `gangID` = ?', [(int)$residents[0]['userid'], (int)$residents[1]['userid'], $gang]);
             gang_log($gang, gang_player_link((int)$residents[0]['userid'], $residents[0]['username']) . ' has the chair now.');
             return;

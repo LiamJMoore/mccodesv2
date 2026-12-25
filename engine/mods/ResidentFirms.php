@@ -175,7 +175,8 @@ function resident_firm_open(string $kind = ''): int
         $kind = $few[random_int(0, count($few) - 1)];
     }
     $k = MCC_FIRMS[$kind];
-    $u = $db->row('SELECT `u`.* FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`level` BETWEEN ? AND ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`location` > 0
+    $u = random_int(0, 1) === 1 ? king_owner($k['level'], $k['level'] + 25) : null;          // every other time whoever has the most clout, if they may (Kingmaker.php), or else anybody
+    $u ??= $db->row('SELECT `u`.* FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`level` BETWEEN ? AND ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`location` > 0
         AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` WHERE `s`.`userid` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `u`.`userid`)
         ORDER BY `u`.`level` > ?, RAND() LIMIT 1', [$k['level'], 100, $k['level'] + 25]);
     $name = $u === null ? '' : resident_firm_name($kind, (string)$u['username']);
