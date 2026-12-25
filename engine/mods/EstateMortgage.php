@@ -98,7 +98,7 @@ function mortgage_buy(int $userid, int $will, ?int $now = null): ?string
     $db->attempt(function () use ($db, $userid, $will, $h, $now, &$why): bool {
         $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $t = mortgage_terms($h['price']);
-        $why = mortgage_bars($userid, $level, $now);
+        $why = deed_gone($h['id'], $will, $h['price']) ?? mortgage_bars($userid, $level, $now);
         if ($why === null && $will > family_will_cap($level)) {
             $why = 'The bank does not lend on a house like that to somebody of your level. ' . e(deed_name(deed_reach($level))) . ' is the most.';
         }

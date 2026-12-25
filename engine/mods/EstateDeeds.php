@@ -157,6 +157,14 @@ function deed_add(int $userid, int $will, ?int $now = null): int
     return deed_count($userid) >= MCC_DEEDS_MAX ? 0 : $db->insert('v4_deeds', ['owner' => $userid, 'will' => $will, 'at' => $now ?? time()]);
 }
 
+/** Why a house is not to be had any more at the price somebody read, or null when it is. Asked by whoever holds their row: until then staff can have torn it down. */
+function deed_gone(int $house, int $will, int $price): ?string
+{
+    global $db;
+    $now = $db->value('SELECT `hPRICE` FROM `houses` WHERE `hID` = ? AND `hWILL` = ?', [$house, $will]);
+    return $now === null ? 'There is no such house for sale.' : ((int)$now !== $price ? 'The price has just changed. Nothing was signed.' : null);
+}
+
 /** Buy a house to own and not to live in. Null when done, or why not. */
 function deed_buy(int $userid, int $will): ?string
 {
@@ -168,6 +176,10 @@ function deed_buy(int $userid, int $will): ?string
     $why = 'You have not got ' . money_formatter($h['price']) . ' on you.';
     $db->attempt(function () use ($db, $userid, $will, $h, &$why): bool {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if (($gone = deed_gone($h['id'], $will, $h['price'])) !== null) {
+            $why = $gone;
+            return false;
+        }
         if (!wallet_take($userid, 'money', $h['price'])) {
             return false;
         }
@@ -319,13 +331,17 @@ function deed_rent(int $userid, int $id, int $will, int $rent, int $days, bool $
     if ($id > 0) {
         return deed_change($id, $userid, $sign);
     }
-    $price = deed_houses()[$will]['price'] ?? 0;
+    $h = deed_houses()[$will] ?? null;
+    $price = $h['price'] ?? 0;
     if ($price < 1 || $rent !== deed_rents($price)[2] || !in_array($days, MCC_LEASE_DAYS, true)) {
         return 'The city has nothing like that.';
     }
     $why = null;
-    $db->attempt(function () use ($db, $userid, $will, $rent, $days, $now, $sign, &$why): bool {
+    $db->attempt(function () use ($db, $userid, $will, $rent, $days, $now, $sign, $h, &$why): bool {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if (($why = deed_gone($h['id'], $will, $h['price'])) !== null) {
+            return false;
+        }
         $new = $db->insert('v4_deeds', ['owner' => 0, 'will' => $will, 'at' => $now, 'rent' => $rent, 'days' => $days, 'listed' => 1]);
         $why = $sign(deed_ints($db->row('SELECT * FROM `v4_deeds` WHERE `id` = ?', [$new])));
         return $why === null;
