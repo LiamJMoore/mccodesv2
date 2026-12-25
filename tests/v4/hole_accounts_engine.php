@@ -99,6 +99,12 @@ $db->exec('ALTER TABLE `users` DROP COLUMN `lasthome`, DROP COLUMN `lasthome_log
 $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema_steps'", [implode(',', array_diff(explode(',', $been), ['448']))]);
 $db->exec("UPDATE `users` SET `lastip_login` = '198.51.100.8' WHERE `userid` = 7");
 check(schema_upgrade() === [448] && $ip(3)['lasthome'] === '2001:db8:1:2::/64' && $ip(7)['lasthome_login'] === '198.51.100.8' && accounts_others(2) === [3], 'whoever was here before there was a place for it has theirs from the start', $ip(7));
+$marks = array_map(fn (string $sql): string => hash('crc32b', (string)preg_replace('/\s+/', ' ', $sql)), array_values(schema_steps()[448]));
+$db->exec("UPDATE `users` SET `lasthome` = '', `lasthome_login` = '' WHERE `userid` BETWEEN 3 AND 7");
+$db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema_steps'", [implode(',', array_diff(explode(',', $been), ['448']))]);
+$db->exec("DELETE FROM `settings` WHERE `conf_name` = 'engine_schema_part'");
+$db->insert('settings', ['conf_name' => 'engine_schema_part', 'conf_value' => '448:' . schema_file_mark(448) . ':' . implode(',', $marks), 'data_type' => 'string']);
+check(schema_upgrade() === [448] && $ip(3)['lasthome'] === '2001:db8:1:2::/64' && $ip(7)['lasthome_login'] === '198.51.100.8' && $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema_part'") === '', 'also when the update was cut off with the tables done and half the homes not yet written down', $ip(7));
 $somebody = $db->insert('users', ['username' => 'Sam Resident', 'login_name' => 'npc_sam', 'userpass' => '', 'level' => 30, 'user_level' => 0, 'email' => '', 'laston' => $now, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
 $another = $db->insert('users', ['username' => 'Kim Resident', 'login_name' => 'npc_kim', 'userpass' => '', 'level' => 30, 'user_level' => 0, 'email' => '', 'laston' => $now, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
 accounts_homes_fill();
@@ -445,6 +451,22 @@ $who = (string)array_key_first(hall_race(1, 0, $noon)['posters']);
 $roof(8, 9);
 $told = [hall_vote_folk(8, $who, $noon), hall_vote_folk(9, $who, $noon), hall_vote_folk(10, $who, $noon)];
 check($told[0] === null && is_string($told[1]) && $told[2] === null && $for(-hall_folk($who)['n']) === 2, 'the city\'s own people have one vote from each roof too', $told);
+$votes();
+$roof(8, 9);
+$late = null;
+$stood = false;
+$told = [$db->transaction(function () use ($db, $who, $noon, &$late, &$stood): ?string {     // the second of them comes while the first is still at the box
+    $first = hall_vote_folk(8, $who, $noon);
+    $late = proc_open([PHP_BINARY, '-r', '$MCC_BOOT = "public"; require "engine/boot.php"; ob_end_clean(); $set["engine_hall_new"] = "2020-W01"; echo json_encode(hall_vote_folk(9, $argv[1], (int)$argv[2]));', $who, (string)$noon], [1 => ['pipe', 'w']], $pipes);
+    $late = [$late, $pipes[1]];
+    for ($i = 0; $i < 800 && !$stood && proc_get_status($late[0])['running']; $i++) {
+        usleep(25000);
+        $stood = array_filter($db->all('SHOW FULL PROCESSLIST'), fn (array $r): bool => ($r['db'] ?? '') === $GLOBALS['_CONFIG']['database'] && str_contains((string)$r['Info'], 'FROM `cities` WHERE `cityid` = ')) !== [];
+    }
+    return $first;
+}), json_decode((string)stream_get_contents($late[1]))];
+proc_close($late[0]);
+check($stood && $told[0] === null && is_string($told[1]) && str_contains($told[1], 'under your roof') && $for(-hall_folk($who)['n']) === 1, 'also when two of them vote at the same moment: the second waits, and is told', [$stood, $told, $for(-hall_folk($who)['n'])]);
 $set['engine_hall_new'] = $was;
 $votes();
 $db->insert('v4_hall_terms', ['city' => 1, 'week' => turf_week(), 'userid' => 30, 'votes' => 0]);
@@ -476,7 +498,15 @@ $roof(2, 3);
 check(($r = $draw([2, 3])) === [1600, -400, 2], 'two accounts of one person have only their own money to win', $r);
 check(($r = $draw([4, 5])) === [11600, 9600, 2], 'the house adds its part for two strangers', $r);
 check(($r = $draw([2, 3, 5])) === [12400, 9400, 3], 'and for one stranger among them', $r);
-$roof(2, 9);
+$fresh();
+$roof(2, 3);
+$mark(2, 4);
+check(($r = $draw([2, 3, 4])) === [12400, 9400, 3], 'somebody who knows them both does not make one person of two strangers', $r);
+$fresh();
+$roof(2, 31);
+$was = $db->num_queries;
+$people = lotto_people(range(2, 31));
+check($people === 1 && $db->num_queries - $was <= 3 * (30 + 40), 'and thirty names of one house are not all held against each other to find that out', [$people, $db->num_queries - $was]);
 check(($r = $draw(range(2, 9))) === [6400, -1600, 8], 'eight names are not two people either', $r);
 foreach (['v3_lotto_tickets', 'v3_lotto_draws'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
