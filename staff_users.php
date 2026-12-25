@@ -139,6 +139,10 @@ function new_user_create(bool &$done): string
     if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $type === '' || $level < 1) {
         return staff_error('Fill in the email, the type and a level of 1 or more.');
     }
+    // more than anybody starts with is a gift like any other. A level is one too: the medals for it pay money and gold
+    if (($n('money', 100) > 100 || $n('crystals', 0) > 0 || $n('donatordays', 0) > 0 || $level > 1) && ($why = staff_limited()) !== '') {
+        return staff_error($why);
+    }
     $salt = generate_pass_salt();
     $id = names_locked(fn () => name_taken('username', $name) || name_taken('login_name', $login) ? 0 : $db->transaction(function () use ($db, $name, $login, $pass, $salt, $type, $level, $email, $n) {
         $energy = 10 + $level * 2;
@@ -303,7 +307,8 @@ function edit_user_save(int $id): string
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
             }
-            if (in_array($col, MCC_WALLETS, true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
+            // a house sells for its price, and the medals for a level pay money and gold
+            if (in_array($col, [...MCC_WALLETS, 'maxwill', 'level'], true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
                 return staff_error($why);
             }
             if (isset($bans[$col])) {
