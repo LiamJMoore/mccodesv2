@@ -282,6 +282,9 @@ function resident_journey(array $r, array $u): bool
     global $db;
     [$at, $home] = [(int)$u['location'], (int)$r['home']];
     $to = $at !== $home && random_int(1, 3) > 1 ? $home : (int)$db->value('SELECT `cityid` FROM `cities` WHERE `cityminlevel` <= ? AND `cityid` <> ? ORDER BY RAND() LIMIT 1', [(int)$u['level'], $at], 0);
+    if ($to !== $home && random_int(1, 30) <= nation_border_weighs($home, $to)) {
+        return false;                                                // the border is shut to people from there, or there is a man with a tin (NationTies.php)
+    }
     return $to > 0 && random_int(1, 2) === 1 && travel_start((int)$u['userid'], $to) === null;
 }
 

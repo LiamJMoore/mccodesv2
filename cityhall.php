@@ -85,7 +85,7 @@ echo "<h3>City Hall</h3>{$said}<nav class='tabs' aria-label='Cities'>";
 foreach ($cities as $id => $x) {
     echo "<a href='cityhall.php?city={$id}'" . ($id === $city ? " class='on' aria-current='page'" : '') . '>' . e($x['name']) . ($id === $here ? ' <small>(you are here)</small>' : '') . '</a>';
 }
-echo "</nav><figure class='hall-front'>" . hall_building($city, $c['don'], $cast, in_array('lamps', $c['works'], true), null, $c['soul']) . "</figure><p class='quiet'>What the city is building to last: <a href='works.php?city={$city}'>great works</a>.</p>";
+echo "</nav><figure class='hall-front'>" . hall_building($city, $c['don'], $cast, in_array('lamps', $c['works'], true), null, $c['soul']) . "</figure><p class='quiet'>What the city is building to last: <a href='works.php?city={$city}'>great works</a>. How it gets on with the others: <a href='nations.php?city={$city}'>foreign affairs</a>.</p>";
 
 // ---- who runs it
 $policy = hall_policy($c['own_policy']);                                   // the one players go by
@@ -94,7 +94,7 @@ $broke = $changed && $c['own_policy'] !== $t['promise'];                  // wha
 echo "<section class='office'><div class='who-runs'>" . ($c['don'] > 0 ? art_face_img($c['don'], 72) : ($c['soul'] !== '' ? souls_face($c['soul'], 72) : "<span class='no-don'>" . ui_icon('key', 34) . '</span>'))
     . '<div><p>' . ($c['runs'] !== '' ? 'Don of ' . e($c['name']) : e($c['name']) . ' this week') . '</p><h4>' . ($c['don'] > 0 ? "<a href='viewuser.php?u={$c['don']}'>" . e($c['don_name']) . '</a>' : ($c['soul'] !== '' ? e($c['runs']) : 'The caretaker')) . '</h4><p>'
     . ($c['soul'] !== '' ? "<span class='own'>" . e(hall_folk($c['soul'])['trade']) . '</span>' : '')
-    . ($c['runs'] !== '' ? ((int)$t['outof'] > 0 ? (int)$t['score'] . ' of ' . (int)$t['outof'] . ' at the count' : (int)$t['votes'] . ' of ' . (int)$t['turnout'] . ' votes') : ((int)($t['ousted'] ?? 0) > 0 ? 'The Don was thrown out.' : 'Nobody was elected.')) . "</p></div></div>
+    . ($c['runs'] !== '' ? ((int)$t['outof'] > 0 ? (int)$t['score'] . ' of ' . (int)$t['outof'] . ' at the count' : ((int)$t['votes'] + (int)$t['turnout'] > 0 ? (int)$t['votes'] . ' of ' . (int)$t['turnout'] . ' votes' : 'Not one vote was counted.')) : ((int)($t['ousted'] ?? 0) > 0 ? 'The Don was thrown out.' : 'Nobody was elected.')) . "</p></div></div>
 <div class='runs'><h4>" . e($policy['name']) . '</h4><p>' . e($policy['line']) . '</p>' . hall_effects_html($policy['does'])
     . ($broke ? "<p class='broke'>" . ui_icon('alert', 16) . ' The poster promised ' . e(hall_policy((string)$t['promise'])['name']) . '.</p>' : '')
     . ($c['policy'] !== $c['own_policy'] ? '<p>For residents it is ' . e(hall_policy($c['policy'])['name']) . ' now. Nobody will say why.</p>' : '') . "</div>

@@ -91,6 +91,7 @@ foreach ($levels as $l) {
     $rows['Gang operations'][$l] = syn_day($l);
     $rows['Season pass, the free side'][$l] = array_sum(array_map(fn (int $t): int => season_reward($t, $l)['free']['money'], range(1, MCC_SEASON_TIERS))) / 30;
     $rows['A good shift, well liked'][$l] = city_wage($l) * (MCC_CAREER_LIKED_PAY + MCC_CAREER_MARKS[3][1]) / 100;
+    $rows['A law on wages'][$l] = city_wage($l) * 3 / 100 * 14 / 28;    // engine/mods/NationLaws.php: three percent for two weeks at the very most, and then not again for two
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
     }

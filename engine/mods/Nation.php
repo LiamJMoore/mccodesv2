@@ -19,7 +19,8 @@ declare(strict_types=1);
  * (nation_player()) is never made to do anything: it signs, leaves, fights and votes only by that player's own hand. What the public record says is what happened, and never who asked for it.
  *
  * MONEY. The only purses are the city funds (v4_hall_fund), tills, kitties and what residents have put by, and Old Man Harrow's vault. A dollar that leaves one arrives in another. A fund is never
- * taken under MCC_NATION_FLOOR, and the fund of a player's city is not touched at all.
+ * taken under MCC_NATION_FLOOR, and the fund of a player's city is not touched at all. Whatever it is for, a city lets go of a tenth a day of what it holds over the floor, all of it together
+ * (nation_room()), and of what it has borrowed on top of that when it gives it back.
  *
  * THE CLOCK. One house step. Each part (nation_part()) says when it wants to be called again, in v4_nation_clock, and the one that has waited longest is called, once, for a few milliseconds.
  * Everything runs while the residents stand still (their lock), so no two parts are ever at work at once. All of it goes by the time and nothing by how often it was looked at.
@@ -230,9 +231,9 @@ function nation_cities(): array
 {
     global $db;
     return nation_kept('cities', function () use ($db): array {
-        $out = array_fill_keys(array_keys(hall_state()), ['anger' => MCC_NATION_ANGER, 'out_since' => 0, 'out_until' => 0]);
+        $out = array_fill_keys(array_keys(hall_state()), ['anger' => MCC_NATION_ANGER, 'out_since' => 0, 'out_until' => 0, 'spent' => 0, 'spent_day' => 0]);
         foreach ($db->all('SELECT * FROM `v4_nation_city`') as $r) {
-            isset($out[(int)$r['city']]) && $out[(int)$r['city']] = ['anger' => (int)$r['anger'], 'out_since' => (int)$r['out_since'], 'out_until' => (int)$r['out_until']];
+            isset($out[(int)$r['city']]) && $out[(int)$r['city']] = ['anger' => (int)$r['anger'], 'out_since' => (int)$r['out_since'], 'out_until' => (int)$r['out_until'], 'spent' => (int)$r['spent'], 'spent_day' => (int)$r['spent_day']];
         }
         return $out;
     });
@@ -270,11 +271,34 @@ function nation_purse(int $city): int
     return nation_player($city) ? 0 : max(0, (int)(hall_state()[$city]['fund'] ?? 0) - MCC_NATION_FLOOR);
 }
 
-/** Money from one city's fund to another's. Whether it went: never under the floor, never out of a player's city. In the caller's transaction. */
-function nation_pays(int $from, int $to, int $money): bool
+/** Which day it is for a city's purse: the clock's own time while a part is at work. */
+function nation_day(): int
+{
+    return intdiv($GLOBALS['mcc_nation_now'] ?? time(), 86400);
+}
+
+/** What of that it will still let go of today, over all the parts together. */
+function nation_room(int $city): int
+{
+    $c = nation_cities()[$city] ?? null;
+    $spent = $c !== null && $c['spent_day'] === nation_day() ? $c['spent'] : 0;
+    return nation_player($city) ? 0 : max(0, intdiv(nation_purse($city) + $spent, 10) - $spent);
+}
+
+/** It has let go of so much. In the caller's transaction. */
+function nation_spent(int $city, int $money): void
 {
     global $db;
-    if ($money <= 0 || $from === $to || nation_player($from) || !isset(hall_state()[$to])) {
+    $db->exec('INSERT INTO `v4_nation_city` (`city`, `at`, `spent`, `spent_day`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `spent` = IF(`spent_day` = VALUES(`spent_day`), `spent`, 0) + VALUES(`spent`), `spent_day` = VALUES(`spent_day`)', [$city, time(), $money, nation_day()]);
+    unset($GLOBALS['mcc_nation_kept']['cities']);
+    hall_state(true);
+}
+
+/** Money from one city's fund to another's. Whether it went: never under the floor, never out of a player's city, never more than is left for the day unless it is $owed. In the caller's transaction. */
+function nation_pays(int $from, int $to, int $money, bool $owed = false): bool
+{
+    global $db;
+    if ($money <= 0 || $from === $to || nation_player($from) || !isset(hall_state()[$to]) || (!$owed && $money > nation_room($from))) {
         return false;
     }
     $cities = [$from, $to];
@@ -284,6 +308,7 @@ function nation_pays(int $from, int $to, int $money): bool
         return false;
     }
     $db->exec('INSERT INTO `v4_hall_fund` (`city`, `balance`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `balance` = `balance` + VALUES(`balance`)', [$to, $money]);
+    $owed || nation_spent($from, $money);
     return true;
 }
 
@@ -294,6 +319,7 @@ function nation_pays(int $from, int $to, int $money): bool
 function nation_buys(int $city, int $money, string $what, int $n = 5): int
 {
     global $db;
+    $money = min($money, nation_room($city));
     if ($money <= 0 || nation_player($city)) {
         return 0;
     }
@@ -313,6 +339,7 @@ function nation_buys(int $city, int $money, string $what, int $n = 5): int
         firm_note($f['id'], ["The city has bought {$what} from us, for $" . number_format($each) . '.']);
         firm_save($f);
     }
+    nation_spent($city, $each * count($firms));
     return $each * count($firms);
 }
 
@@ -588,6 +615,7 @@ function nation_step(?int $now = null): string
     asort($late);
     $key = (string)array_key_first($late);
     nation_fresh();
+    $GLOBALS['mcc_nation_now'] = $now;
     try {
         $at = max($now + 30, $GLOBALS['mcc_nation_parts'][$key]['step']($now));
     } catch (DomainException) {                                        // it is not so any more
@@ -597,6 +625,7 @@ function nation_step(?int $now = null): string
         $held || error_log("Residents: nations: {$key}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
         $at = $now + ($held ? 90 : 600);
     } finally {
+        unset($GLOBALS['mcc_nation_now']);
         nation_fresh();
     }
     $db->exec('INSERT INTO `v4_nation_clock` (`part`, `next`, `last`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `next` = VALUES(`next`), `last` = VALUES(`last`)', [$key, $at, $now]);
