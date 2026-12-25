@@ -85,7 +85,7 @@ return [
             'Eight people live in there, at three tables that do not get on, and four guards walk the same rounds every hour for a week. A bell goes every ten minutes, and you can be in one place at each. All of them remember you the next time.',
             'From outside you can send a parcel in to a friend. If one of the eight trusts you, you can plan to get them out, with up to three others. The price of being caught is on the page.'], 'go' => ['inside.php' => 'Inside', 'breakout.php' => 'Over the wall']],
     'bounties' => ['group' => 'Trouble', 'title' => 'Bounties', 'icon' => 'crosshair',
-        'text' => ['Put money on somebody&#39;s head and wait. Whoever beats them and mugs or hospitalises them collects it.',
+        'text' => ['Put money on somebody&#39;s head and wait. Whoever beats them and mugs or hospitalises them collects it. With several prices on one head you are paid them all, and it counts as one bounty.',
             'You can take a bounty back if nobody has earned it. You do not get the fee back. If the game knows what they did to you, you can have it on the poster.',
             'Residents put prices on one another. What you are paid for one of those comes out of what residents will pay you in a day, three times over, and it counts towards no mission or prize.',
             'If the price is on you, see the hunters off: each one who comes and loses pays you part of the fee, and after ' . $c('MCC_BOUNTY_SEEN', [5, 3])[0] . ' it comes down. Dare them, and fewer will do. Or pay it off. A price nobody collects comes down by itself.'],

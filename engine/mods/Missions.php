@@ -101,7 +101,7 @@ function mission_facts(int $userid, int $level): array
             WHERE `s`.`shopLOCATION` = ? AND `i`.`itmbuyable` = 1 AND `i`.`itmbuyprice` <= ?) AS `shops`,
         (SELECT COUNT(*) FROM `users` WHERE `location` = ? AND `userid` <> ? AND `level` <= ? AND ((`user_level` = 0 AND `maxhp` > 0) OR (`user_level` > 0 AND `laston` > ?))) AS `rivals`,
         (SELECT COUNT(DISTINCT `b`.`target`) FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
-            WHERE `b`.`status` = 'open' AND `b`.`target` <> ? AND `b`.`placer` <> ? AND `b`.`placer` NOT IN (SELECT `userid` FROM `v4_residents`) AND `u`.`location` = ? AND `u`.`level` <= ?) AS `bounties`,
+            WHERE `b`.`status` = 'open' AND `b`.`target` <> ? AND `b`.`placer` <> ? AND `b`.`placer` NOT IN (SELECT `userid` FROM `v4_residents`) AND (`u`.`user_level` <> 0 OR `u`.`userid` IN (SELECT `userid` FROM `v4_residents`)) AND `u`.`location` = ? AND `u`.`level` <= ?) AS `bounties`,
         (SELECT COUNT(*) FROM `v3_recipes` WHERE `enabled` = 1 AND `min_level` <= ?) AS `recipes`,
         (SELECT COUNT(*) FROM `cities` WHERE `cityid` <> ? AND `cityminlevel` <= ?) AS `elsewhere`,
         (SELECT COUNT(*) FROM `v4_wanted` WHERE `status` = 'open' AND `ends` > ? AND `health` > `maxhealth` / 10) AS `boss`,
