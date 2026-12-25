@@ -1,0 +1,171 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: how trade stands in each city, and why. Every reason is something that happened among the residents and the Hall (BigMoney.php), with its weight, and follow.php lists
+ * them: public work, quiet nights and new doors on one side; robberies, wars, closings, dear envelopes and policemen on the other. Part of yesterday's mood carries over, so
+ * trade turns slowly, and it has to come back most of the way before good or bad times are over.
+ *
+ * What it does. To the residents' companies there: MCC_BIG_BOOST percent on a day, up or down, and the envelope with it. To robberies: a few points (big_job_odds()). To a player who is in the
+ * city: a boom adds MCC_BIG_BOOM_PAY percent to a shift at a job, and a slump takes nothing. Players' own companies, prices, shops and shares are left out of it.
+ */
+const MCC_BIG_PULSE_EVERY = 6 * 3600;      // a city's trade is worked out this often
+const MCC_BIG_PULSE_BACK = 3 * 86400;      // from what happened in this long
+const MCC_BIG_TURN = [35, 15];             // good or bad times begin past the first of these, and end inside the second
+const MCC_BIG_BOOST = 8;
+const MCC_BIG_USUAL = 0.84;                // what the residents' companies sell of an ordinary day's takings, taken together
+const MCC_BIG_BOOM_PAY = 3;
+
+/** Every city's: city => ['mood', 'state', 'since', 'at', 'crack', 'why' => [[words, points], ...]]. One query, kept for the request. */
+function big_pulses(bool $fresh = false): array
+{
+    global $db;
+    static $kept = null;
+    if ($kept === null || $fresh) {
+        $kept = [];
+        foreach ($db->all('SELECT * FROM `v4_big_pulse`') as $r) {
+            $kept[(int)$r['city']] = ['mood' => (int)$r['mood'], 'state' => (string)$r['state'], 'since' => (int)$r['since'], 'at' => (int)$r['at'], 'crack' => (int)$r['crack'], 'why' => json_decode((string)$r['why'], true) ?: []];
+        }
+    }
+    return $kept;
+}
+
+function big_pulse(int $city): array
+{
+    return big_pulses()[$city] ?? ['mood' => 0, 'state' => 'even', 'since' => 0, 'at' => 0, 'crack' => 0, 'why' => []];
+}
+
+/** Why trade is as it is: [[words, points], ...], the weightiest first. Reads only what is indexed, or a table with a few hundred rows. */
+function big_reasons(int $city): array
+{
+    global $db;
+    $now = time();
+    $n = array_fill_keys(['work', 'bent', 'robbed', 'failed'], 0);
+    foreach ($db->all("SELECT `kind`, COUNT(*) AS `n` FROM `v4_big_flows` WHERE `city` = ? AND `at` > ? AND `kind` IN ('work', 'bent', 'robbed', 'failed') GROUP BY `kind`", [$city, $now - MCC_BIG_PULSE_BACK]) as $r) {
+        $n[$r['kind']] = (int)$r['n'];
+    }
+    $f = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`opened` > ?), 0) AS `new`, COALESCE(SUM(`st` LIKE '%\"down\":%'), 0) AS `down` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ?", [$now - 7 * 86400, $city]);
+    $c = $db->row('SELECT AVG(`rate`) AS `rate`, COALESCE(SUM(`missed` > 0), 0) AS `late` FROM `v4_big_covers` WHERE `city` = ?', [$city]);
+    $rate = $c['rate'];
+    // the days that are closed, against ordinary ones: by the companies' own books
+    $today = firm_today();
+    [$sold, $usual] = [0, 0];
+    foreach ($db->all("SELECT `f`.`kind`, `f`.`size`, COUNT(*) AS `days`, SUM(`b`.`sales`) AS `sales` FROM `v4_firms` AS `f` INNER JOIN `v4_firm_books` AS `b` ON `b`.`firm` = `f`.`id` AND `b`.`day` BETWEEN ? AND ? WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? GROUP BY `f`.`id`, `f`.`kind`, `f`.`size`", [$today - 3, $today - 1, $city]) as $b) {
+        $sold += (int)$b['sales'];
+        $usual += (int)$b['days'] * firm_gross($b);
+    }
+    $busy = $usual > 0 ? max(-20, min(20, (int)round(($sold / $usual - MCC_BIG_USUAL) * 60))) : 0;
+    $wars = (int)$db->value('SELECT COUNT(*) FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`warDECLARER` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `w`.`warDECLARED` WHERE `x`.`city` = ? OR `y`.`city` = ?', [$city, $city], 0);
+    $many = fn (int $n, string $one, string $more): string => $n === 1 ? $one : sprintf($more, number_format($n));
+    $why = [];
+    $n['work'] > 0 && $why[] = ['The Hall gave out work, and paid for it', min(26, 16 * $n['work'])];
+    $n['bent'] > 0 && $why[] = ['The Hall gave out work, and paid well over the odds for it', min(30, 18 * $n['bent'])];
+    $n['robbed'] > 0 ? $why[] = [$many($n['robbed'], 'There was a robbery', 'There were %s robberies'), -min(45, 17 * $n['robbed'])] : ((int)$f['n'] > 0 && $why[] = ['Nobody has been robbed for three days', 8]);
+    $n['failed'] > 0 && $why[] = ['Somebody tried to rob a neighbour, and people have bought bolts', -min(16, 8 * $n['failed'])];
+    abs($busy) >= 4 && $why[] = [$busy > 0 ? 'Shops have taken more than usual these three days' : 'Shops have taken less than usual these three days', $busy];
+    (int)$c['late'] > 0 && $why[] = [$many((int)$c['late'], 'A company cannot pay for its windows', '%s companies cannot pay for their windows'), -min(18, 6 * (int)$c['late'])];
+    (int)$f['new'] > 0 && $why[] = [$many((int)$f['new'], 'A new company opened its doors', '%s new companies opened their doors'), min(20, 10 * (int)$f['new'])];
+    (int)$f['down'] > 0 && $why[] = [$many((int)$f['down'], 'A company is closing for good', '%s companies are closing for good'), -min(30, 15 * (int)$f['down'])];
+    $wars > 0 && $why[] = [$many($wars, 'Two gangs of residents are at war', '%s wars between gangs of residents'), -min(30, 15 * $wars)];
+    $rate !== null && (float)$rate >= 7 && $why[] = ['The envelopes are heavy, and it is on the price of everything', -12];
+    $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
+    big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -12];
+    usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
+    return $why;
+}
+
+/** What a mood makes of the times that are on. */
+function big_times(string $was, int $mood): string
+{
+    [$in, $out] = MCC_BIG_TURN;
+    return match (true) {
+        $mood >= $in => 'boom',
+        $mood <= -$in => 'slump',
+        $was === 'boom' && $mood > $out, $was === 'slump' && $mood < -$out => $was,
+        default => 'even',
+    };
+}
+
+/** The one city whose trade has gone longest without being looked at, if that is long enough. Whether there was one. */
+function big_pulse_step(): bool
+{
+    global $db;
+    $now = time();
+    $city = 0;
+    $old = $now - MCC_BIG_PULSE_EVERY;
+    $c = $db->row("SELECT `f`.`city` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_pulse` AS `p` ON `p`.`city` = `f`.`city` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` > 0 AND (`p`.`at` IS NULL OR `p`.`at` < ?) ORDER BY `p`.`at` LIMIT 1", [$old])
+        ?? $db->row('SELECT `city` FROM `v4_big_pulse` WHERE `at` < ? ORDER BY `at` LIMIT 1', [$old]);
+    if ($c === null) {
+        return false;
+    }
+    $city = (int)$c['city'];
+    big_try(fn () => big_pulse_take($city), fn (int $at) => $db->exec('UPDATE `v4_big_pulse` SET `at` = ? WHERE `city` = ?', [$at - MCC_BIG_PULSE_EVERY, $city]));
+    return true;
+}
+
+/** Work out one city's trade. In a transaction. */
+function big_pulse_take(int $city): void
+{
+    global $db;
+    $now = time();
+    $was = $db->row('SELECT * FROM `v4_big_pulse` WHERE `city` = ? FOR UPDATE', [$city]);
+    if ($was === null) {
+        $db->insert('v4_big_pulse', ['city' => $city, 'since' => $now, 'at' => $now, 'why' => '[]']);
+    }
+    big_pulses(true);
+    $firms = $db->all("SELECT `id`, `owner` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ? ORDER BY `id` LIMIT 100", [$city]);
+    if (!$firms) {                                       // nobody trades there any more
+        $db->exec('DELETE FROM `v4_big_pulse` WHERE `city` = ? AND `crack` < ?', [$city, $now - MCC_BIG_CRACK_REST]);
+    }
+    $why = $firms ? big_reasons($city) : [];
+    $left = (int)round((int)($was['mood'] ?? 0) * 0.3);
+    if ($left !== 0) {
+        $why[] = [$left > 0 ? 'Yesterday was good, and people remember' : 'Yesterday was bad, and people remember', $left];
+    }
+    $mood = max(-100, min(100, array_sum(array_column($why, 1))));
+    $old = (string)($was['state'] ?? 'even');
+    $new = big_times($old, $mood);
+    $today = firm_today();
+    $fed = (int)($was['fed'] ?? 0);
+    $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ?, `fed` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $new === 'even' ? $fed : $today, $city]);
+    if ($new !== 'even' && $fed < $today) {              // once a day for each company, for the day that is on
+        foreach ($firms as $one) {
+            $f = big_firm((int)$one['id']);
+            if ($f !== null) {
+                $f['st']['boost'][] = [$new === 'boom' ? MCC_BIG_BOOST : -MCC_BIG_BOOST, 1];
+                firm_save($f);
+            }
+        }
+    }
+    if ($new !== $old && $new !== 'even' && $firms) {
+        $name = city_name($city);
+        $first = array_values(array_filter($why, fn (array $w): bool => ($w[1] > 0) === ($new === 'boom')))[0][0] ?? '';
+        resident_news('trade', (int)$firms[random_int(0, count($firms) - 1)]['owner'], $new === 'boom' ? "has had to put a second lock on the till: trade is booming in {$name}" : "has let the boy go. Trade in {$name} is on its knees", $city, 3);
+        big_note('city', $new, ($new === 'boom' ? "Trade is booming in {$name}. " : "Trade has gone bad in {$name}. ") . $first . '.', ['city' => $city, 'weight' => 2]);
+    }
+    big_pulses(true);
+    big_boom_keep();
+}
+
+/** The cities where a boom is on, for big_boom_bonus(): in a setting, so that it costs no page a query. It runs out by itself if nobody looks after it. */
+function big_boom_keep(): void
+{
+    $on = [];
+    foreach (big_pulses() as $city => $p) {
+        if ($p['state'] === 'boom') {
+            $on[$city] = $p['at'] + 2 * MCC_BIG_PULSE_EVERY;
+        }
+    }
+    setting_put('engine_big_pulse', $on ? (string)json_encode($on) : '');
+}
+
+function big_boom_bonus(int $userid, string $kind): int
+{
+    global $set;
+    $on = (string)($set['engine_big_pulse'] ?? '');
+    if ($kind !== 'job_pay' || $on === '' || big_shut()) {
+        return 0;
+    }
+    return (int)(json_decode($on, true)[hall_whereabouts($userid)] ?? 0) > time() ? MCC_BIG_BOOM_PAY : 0;
+}
+bonus_provide('big_boom_bonus', 'Good trade in the city', 'follow.php');

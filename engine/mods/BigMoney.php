@@ -1,0 +1,310 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: big money and big crime among the residents. Their gangs, their companies and the Hall pull at each other, and follow.php draws who pays whom.
+ *
+ *   a gang of theirs calls on a company of theirs, and from then on the company pays it a few percent of a day, every day (v4_big_covers)
+ *   a gang means to rob a till, or another gang's vault. It is known the day before (BigMoneyJobs.php), and a player may take a side in it (BigMoneySide.php)
+ *   a company that hears of it in time may pay that gang to stay away, which the gang it pays already takes badly
+ *   the Hall gives out work: under a friendly policy to a company with the right friends, at a price; under a hard one straight, with the police round now and then (BigMoneyHall.php)
+ *   and all of that makes trade in the city good or bad, for reasons that are listed (BigMoneyCity.php). Bad trade makes robberies, robberies make bad trade.
+ *
+ * WHO CAN LOSE BY IT. Only residents. Every company here has `npc` = 1 and is asked again under its lock. Every gang is in v4_resident_gangs. A company keeps
+ * big_floor() in its till, so the wages of the players who work there are never part of it. A gang of theirs that has players in it keeps everything they
+ * have put into the vault (big_spare()). No turf is given, no tender is touched, and nothing is taken from a city fund.
+ *
+ * WHO CAN GAIN BY IT. A player is paid for the right side of one robbery a day, out of resident_room(), which already bounds all that residents pay
+ * one player in a day: three times over, as profit is. A price on a robber's head is an ordinary one of the residents' (resident_price_pays()).
+ *
+ * MONEY. What a company pays a gang moves from a till to a vault and is not new. Two things make money: the Hall's price for a contract, which is under two days of
+ * the company's own takings, once in MCC_BIG_WORK_REST for a city; and nothing else. A vault of theirs holds MCC_BIG_VAULT of it at most, and is trimmed each week besides.
+ *
+ * It is one house step of the residents (big_step), a thing or a few small ones at a time, each a transaction of its own. Locks: a row of ours, companies by number, people by number, gangs by number.
+ */
+const MCC_BIG_EVERY = 45;                  // seconds between two steps
+const MCC_BIG_MS = 25.0;                   // small things are done one after another for this long, and no longer
+const MCC_BIG_MANY = 8;                    // ...or this many of them
+const MCC_BIG_NEW = [300, 7200];           // seconds from one new piece of business to the next: the second shared among the cities with companies in them, and never under the first
+const MCC_BIG_RATE = [4, 10];              // percent of an ordinary day's takings that a company pays: from, to
+const MCC_BIG_ROUNDS = 6;                  // companies on one gang's round
+const MCC_BIG_MISS = 4;                    // days without paying before the gang gives it up
+const MCC_BIG_FEAR = 30;                   // how frightened a company is that pays on time
+const MCC_BIG_VAULT = 100000;              // the most a vault of theirs holds besides what players put in, with anything from here in it
+const MCC_BIG_KEEP = 21;                   // days a line is kept
+const MCC_BIG_LEAST = 50;                  // respect under which none of this takes any more from a gang: under 40 it folds
+
+/** Money and fear between powers. $a and $b: ['hall', 0, name], ['gang', id, name] or ['firm', id, name]. $fear, 0 to 100, goes from $a to $b when no money moves, and from $b to $a when some does: whoever is paid is whoever is feared. In the caller's transaction. */
+function big_flow(int $city, string $kind, array $a, array $b, int $money, int $fear, string $text): void
+{
+    global $db;
+    $n = $db->insert('v4_big_flows', ['at' => time(), 'city' => $city, 'kind' => $kind, 'a' => $a[0], 'a_id' => $a[1], 'a_name' => substr($a[2], 0, 80), 'b' => $b[0], 'b_id' => $b[1], 'b_name' => substr($b[2], 0, 80),
+        'money' => max(0, $money), 'fear' => max(0, min(100, $fear)), 'text' => substr($text, 0, 220)]);
+    if ($n % 100 === 0) {
+        $db->exec('DELETE FROM `v4_big_flows` WHERE `at` < ? LIMIT 2000', [time() - MCC_BIG_KEEP * 86400]);
+    }
+}
+
+/** What the city's powers page (engine/mods/ResidentSway.php) is told, where there is one. */
+function big_note(string $field, string $kind, string $line, array $more = []): void
+{
+    if (function_exists('power_note')) {
+        power_note($field, $kind, $line, $more);
+    }
+}
+
+function big_clout(int $id, int $n): void
+{
+    if (function_exists('sway_give')) {
+        sway_give($id, $n);
+    }
+}
+
+/** Whether the owner has shut this part from the switchboard. */
+function big_shut(): bool
+{
+    return isset(city_shut()['bigmoney']);
+}
+
+/** What a company of theirs keeps whatever happens: four days of everybody's wages, the wages still owed, two days of rent and half a day's takings. */
+function big_floor(array $f): int
+{
+    $gross = firm_gross($f);
+    return 4 * firm_reserve($f['id']) + firm_owed_total($f['id']) + (int)($gross * (0.5 + 2 * MCC_FIRMS[$f['kind']]['fees'])) + (int)($f['st']['arrears'] ?? 0);
+}
+
+/** A company of theirs, locked, that is open and not closing down; or null. */
+function big_firm(int $id): ?array
+{
+    $f = firm_get($id, true);
+    return $f !== null && $f['npc'] === 1 && $f['state'] === 'open' && empty($f['st']['down']) ? $f : null;
+}
+
+/** The gangs of theirs among these, locked in order: id => row, with its `city`. */
+function big_gangs(int ...$ids): array
+{
+    return $ids ? gang_lock('SELECT `g`.*, `x`.`city` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` IN (%s) ORDER BY `g`.`gangID` FOR UPDATE', 'gangID', $ids) : [];
+}
+
+/** What there is in the vault of a gang of theirs over what players have put in: counted as resident_gang_vault_trim() does, without spending any of it. $g: its row. */
+function big_spare(array $g): int
+{
+    global $db;
+    $id = (int)$g['gangID'];
+    return max(0, (int)$g['gangMONEY'] - (int)$db->value("SELECT COALESCE(SUM(`d`.`amount`), 0) FROM (SELECT `userid`, `amount` FROM `v4_gang_tally` WHERE `gang` = ? AND `stat` = 'vault' UNION ALL
+        SELECT `userid`, `amount` FROM `v4_gang_deeds` WHERE `gang` = ? AND `stat` = 'vault' AND `week` > COALESCE((SELECT `rolled` FROM `v4_gang_house` WHERE `gang` = ?), '')) AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`userid` AND `u`.`user_level` <> 0", [$id, $id, $id], 0));
+}
+
+/** Money into a vault of theirs, as much as it may hold. The rest is spent there and then. $g: its row, locked. */
+function big_vault_in(array $g, int $money, string $why): void
+{
+    $in = max(0, min($money, MCC_BIG_VAULT - big_spare($g)));
+    if ($in > 0) {
+        vault_why($why);
+        vault_give((int)$g['gangID'], $in);
+    }
+    if ($money > $in) {
+        resident_book('bigspent', $in - $money);
+    }
+}
+
+/** More or less respect for a gang of theirs. It never brings one down. */
+function big_respect(int $gang, int $by): void
+{
+    global $db;
+    $by >= 0 ? $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$by, $gang])
+        : $db->exec('UPDATE `gangs` SET `gangRESPECT` = GREATEST(LEAST(`gangRESPECT`, ?), CAST(`gangRESPECT` AS SIGNED) - ?) WHERE `gangID` = ?', [MCC_BIG_LEAST, -$by, $gang]);
+}
+
+/** How a name is written here: without the mark, which the page has once for all of them. */
+function big_name(?string $stored): string
+{
+    return resident_plain(gang_plain($stored));
+}
+
+/** Do one thing in a transaction of its own. A row somebody holds, or something that goes wrong, undoes that one thing, and $later puts it off. */
+function big_try(callable $do, callable $later): bool
+{
+    global $db;
+    try {
+        $db->transaction($do);
+        return true;
+    } catch (Throwable $e) {
+        $held = str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213');
+        if (!$held) {
+            error_log('Residents: big money: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        }
+        $later(time() + ($held ? 90 : 3600));
+        return false;
+    }
+}
+
+/** The step: whatever is due, in this order, and something new when it is time for it. $m: the residents' marks; ours are under 'big'. */
+function big_step(array &$m): void
+{
+    global $db;
+    if (big_shut()) {
+        return;
+    }
+    $began = hrtime(true);
+    $now = time();
+    $time = fn (): bool => (hrtime(true) - $began) / 1e6 < MCC_BIG_MS;
+    $id = (int)$db->value("SELECT `id` FROM `v4_big_jobs` WHERE `state` = 'plan' AND `due` <= ? ORDER BY `due` LIMIT 1", [$now], 0);
+    if ($id > 0) {
+        big_try(fn () => big_job_end($id), fn (int $at) => $db->exec("UPDATE `v4_big_jobs` SET `due` = ? WHERE `id` = ? AND `state` = 'plan'", [$at, $id]));
+        return;
+    }
+    $id = (int)$db->value("SELECT `id` FROM `v4_big_contracts` WHERE `state` = 'open' AND `due` <= ? ORDER BY `due` LIMIT 1", [$now], 0);
+    if ($id > 0) {
+        big_try(fn () => big_contract_end($id), fn (int $at) => $db->exec("UPDATE `v4_big_contracts` SET `due` = ? WHERE `id` = ? AND `state` = 'open'", [$at, $id]));
+        return;
+    }
+    // the small things: players who are owed, then the companies' days
+    $n = 0;
+    foreach ($db->all("SELECT `userid`, `day` FROM `v4_big_sides` WHERE `state` = 'owed' AND `next` <= ? ORDER BY `next` LIMIT " . MCC_BIG_MANY, [$now]) as $s) {
+        if ($time()) {
+            $n++;
+            big_try(fn () => big_side_pay((int)$s['userid'], (string)$s['day']), fn (int $at) => $db->exec('UPDATE `v4_big_sides` SET `next` = ? WHERE `userid` = ? AND `day` = ?', [$at, $s['userid'], $s['day']]));
+        }
+    }
+    foreach ($n >= MCC_BIG_MANY ? [] : $db->all('SELECT `firm` FROM `v4_big_covers` WHERE `next` <= ? ORDER BY `next` LIMIT ' . MCC_BIG_MANY, [$now]) as $c) {
+        if ($time()) {
+            $n++;
+            big_try(fn () => big_cover_day((int)$c['firm']), fn (int $at) => $db->exec('UPDATE `v4_big_covers` SET `next` = ? WHERE `firm` = ?', [$at, $c['firm']]));
+        }
+    }
+    if ($n >= MCC_BIG_MANY || !$time() || big_pulse_step()) {
+        return;
+    }
+    if ((int)($m['big'] ?? 0) <= $now) {
+        $cities = big_cities();
+        $m['big'] = $now + max(MCC_BIG_NEW[0], intdiv(MCC_BIG_NEW[1], max(1, count($cities)))) + random_int(0, 120);
+        if ($cities) {
+            big_new($cities[random_int(0, count($cities) - 1)]);
+        }
+    }
+}
+resident_house_step('big', MCC_BIG_EVERY, 'big_step');
+
+/** The cities with a company of theirs in them. */
+function big_cities(): array
+{
+    global $db;
+    return array_map('intval', array_column($db->all("SELECT DISTINCT `city` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' ORDER BY `city`"), 'city'));
+}
+
+/** Something new in one city: tried in an order of its own each time, until one of them comes to something. Returns which, or ''. */
+function big_new(int $city): string
+{
+    $ways = ['cover' => fn (): bool => big_cover_new($city), 'job' => fn (): bool => big_job_new($city), 'work' => fn (): bool => big_contract_new($city), 'crack' => fn (): bool => big_crackdown($city)];
+    $keys = array_keys($ways);
+    shuffle($keys);
+    foreach ($keys as $k) {
+        $did = false;
+        big_try(function () use ($ways, $k, &$did): void {
+            $did = $ways[$k]();
+        }, fn () => null);
+        if ($did) {
+            return $k;
+        }
+    }
+    return '';
+}
+
+/* ---- the envelope ---- */
+
+/** The gang that would call on companies in this city: at home there, or else the one with the shortest round. 0 when all of them have enough to do. $not: one that is not to have it. */
+function big_collector(int $city, int $not = 0): int
+{
+    global $db;
+    $all = $db->all('SELECT `x`.`gang`, `x`.`city`, `g`.`gangRESPECT`, (SELECT COUNT(*) FROM `v4_big_covers` AS `c` WHERE `c`.`gang` = `x`.`gang`) AS `n` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` <> ?', [$not]);
+    $all = array_filter($all, fn (array $g): bool => (int)$g['n'] < MCC_BIG_ROUNDS);
+    usort($all, fn (array $a, array $b): int => [(int)$b['city'] === $city, (int)$a['n'], (int)$b['gangRESPECT']] <=> [(int)$a['city'] === $city, (int)$b['n'], (int)$a['gangRESPECT']]);
+    return (int)($all[0]['gang'] ?? 0);
+}
+
+/** A gang calls on a company that pays nobody. In a transaction. */
+function big_cover_new(int $city): bool
+{
+    global $db;
+    $free = $db->all("SELECT `f`.`id` FROM `v4_firms` AS `f` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND NOT EXISTS (SELECT 1 FROM `v4_big_covers` AS `c` WHERE `c`.`firm` = `f`.`id`) ORDER BY `f`.`id` LIMIT 100", [$city]);
+    $gang = $free ? big_collector($city) : 0;
+    if ($gang === 0 || big_cracked($city)) {
+        return false;
+    }
+    $f = big_firm((int)$free[random_int(0, count($free) - 1)]['id']);
+    $g = big_gangs($gang)[$gang] ?? null;
+    if ($f === null || $g === null) {
+        return false;
+    }
+    big_cover_put($f, $g, random_int(MCC_BIG_RATE[0], MCC_BIG_RATE[0] + 3), MCC_BIG_FEAR);
+    big_flow($city, 'call', ['gang', $gang, big_name($g['gangNAME'])], ['firm', $f['id'], big_name($f['name'])], 0, 40, big_name($g['gangNAME']) . ' called on ' . big_name($f['name']) . ' and admired the windows.');
+    firm_note($f['id'], ['Two men admired the windows and said what a shame it would be.']);
+    return true;
+}
+
+function big_cover_put(array $f, array $g, int $rate, int $fear): void
+{
+    global $db;
+    $now = time();
+    $db->run('INSERT INTO `v4_big_covers` (`firm`, `gang`, `city`, `rate`, `fear`, `since`, `next`) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `gang` = VALUES(`gang`), `rate` = VALUES(`rate`), `fear` = VALUES(`fear`), `missed` = 0, `paid` = 0, `since` = VALUES(`since`), `next` = VALUES(`next`)',
+        [$f['id'], (int)$g['gangID'], $f['city'], max(MCC_BIG_RATE[0], min(MCC_BIG_RATE[1], $rate)), max(0, min(100, $fear)), $now, $now + random_int(3600, 43200)]);
+}
+
+/** What a company pays today, by how trade stands in its city. */
+function big_cover_sum(array $f, int $rate, string $trade): int
+{
+    return (int)(firm_gross($f) * $rate / 100 * (['boom' => 1.25, 'slump' => 0.8][$trade] ?? 1));
+}
+
+/** A company's day with the gang it pays. In a transaction. */
+function big_cover_day(int $firm): void
+{
+    global $db;
+    $c = $db->row('SELECT * FROM `v4_big_covers` WHERE `firm` = ? FOR UPDATE', [$firm]);
+    if ($c === null) {
+        return;
+    }
+    $f = big_firm($firm);
+    $g = big_gangs((int)$c['gang'])[(int)$c['gang']] ?? null;
+    if ($f === null || $g === null) {                    // one of the two is no more
+        $db->exec('DELETE FROM `v4_big_covers` WHERE `firm` = ?', [$firm]);
+        return;
+    }
+    [$gang, $city, $rate, $fear, $next] = [(int)$c['gang'], $f['city'], (int)$c['rate'], (int)$c['fear'], time() + 86400 + random_int(-3600, 3600)];
+    [$them, $shop] = [big_name($g['gangNAME']), big_name($f['name'])];
+    $pulse = big_pulse($city);
+    if ($pulse['crack'] > time()) {                      // with the police in every doorway nobody comes for it
+        $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `fear` = GREATEST(0, CAST(`fear` AS SIGNED) - 10) WHERE `firm` = ?', [$next, $firm]);
+        return;
+    }
+    $sum = big_cover_sum($f, $rate, $pulse['state']);
+    if ($f['till'] - big_floor($f) < $sum) {
+        $missed = (int)$c['missed'] + 1;
+        if ($missed >= MCC_BIG_MISS) {
+            $db->exec('DELETE FROM `v4_big_covers` WHERE `firm` = ?', [$firm]);
+            big_flow($city, 'drop', ['gang', $gang, $them], ['firm', $firm, $shop], 0, 20, "{$them} have given up on {$shop}: there is nothing in the till to frighten out of it.");
+            return;
+        }
+        $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `missed` = ?, `fear` = LEAST(100, `fear` + 15) WHERE `firm` = ?', [$next, $missed, $firm]);
+        if ($missed === 2) {
+            $f['cond'] = max(min($f['cond'], 300), $f['cond'] - 40);
+            firm_note($firm, ['The front window went in during the night. Nobody on the street heard glass.']);
+            firm_save($f);
+        }
+        big_flow($city, 'late', ['gang', $gang, $them], ['firm', $firm, $shop], 0, min(100, $fear + 15), $missed === 2 ? "{$shop} was late with the envelope again, and has lost a window." : "{$shop} was late with the envelope for {$them}.");
+        return;
+    }
+    $f['till'] -= $sum;
+    firm_book($firm, ['running' => $sum]);
+    if ((int)$c['paid'] === 0) {
+        firm_note($firm, ['The first envelope went out of the back door. It is ' . $rate . ' percent of an ordinary day, and there is no receipt.']);
+    }
+    firm_save($f);
+    big_vault_in($g, $sum, 'cover');
+    // dearer now and then, and in bad times there is no sense in asking for more than there is
+    $up = random_int(1, 10) === 1 ? ($pulse['state'] === 'slump' ? -1 : 1) : 0;
+    $up = max(MCC_BIG_RATE[0], min(MCC_BIG_RATE[1], $rate + $up)) - $rate;
+    $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `missed` = 0, `paid` = `paid` + ?, `rate` = `rate` + ?, `fear` = ? WHERE `firm` = ?', [$next, $sum, $up, (int)round(($fear + MCC_BIG_FEAR + 5 * max(0, $up)) / 2), $firm]);
+    big_flow($city, 'cover', ['firm', $firm, $shop], ['gang', $gang, $them], $sum, $fear, "{$shop} paid {$them} " . money_formatter($sum) . ' to go on having windows.' . ($up > 0 ? ' From tomorrow it is dearer.' : ''));
+}

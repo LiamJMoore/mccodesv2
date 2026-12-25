@@ -94,6 +94,7 @@ return [
     ['heir|retire|family', 'family', 'From level ' . MCC_FAMILY_LEVEL . ', and only if you want to.'],
     ['mentor|newcomer', 'friends', 'For your first ' . MCC_KIN_NEW_DAYS . ' days. Both of you are paid when you get somewhere.'],
     ['resident|bot|npc', 'folk', 'Played by the computer, always marked, and by your rules.'],
+    ['protection|robbery|boom|slump', 'bigmoney', 'What the residents\' gangs and companies do to each other, and why trade is good or bad.'],
     ['medal|achievement|merit', 'medals', 'For having done a lot of something. Most of the older ones give a merit.'],
     ['fame|reputation', 'medals', 'Who has heard of you. It buys nothing.'],
     ['daily reward|envelope|streak', 'today', 'Fatter each day you come, seven days in a row. Then it starts on the next seven.'],

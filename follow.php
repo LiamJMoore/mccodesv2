@@ -1,0 +1,76 @@
+<?php
+declare(strict_types=1);
+/**
+ * LMCodes: follow the money. Who pays whom, and who is afraid of whom, among the residents' gangs, the residents' companies and the Hall of one city; how trade stands
+ * there and why; and the robberies people are talking about, in which a player can take a side (engine/mods/BigMoney.php and the BigMoney files beside it).
+ */
+global $db, $ir, $userid, $h;
+require_once('globals.php');
+$said = '';
+if (isset($_POST['do'])) {
+    if (!verify_csrf_code('follow', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } else {
+        $side = in_choice('do', ['crew', 'law'], '', $_POST);
+        $why = big_side_take($userid, in_int('job', 0, $_POST), $side);
+        $said = $why !== null ? play_outcome('info', 'Not today', e($why)) : ($side === 'crew' ? play_outcome('win', 'You know nothing, from the doorway opposite', 'If they come out with it, a share finds its way to you. You will hear.') : play_outcome('win', 'You had a word', 'They thanked you, wrote nothing down, and moved a heavy cupboard. You will hear.'));
+        $ir = array_merge($ir, $db->row('SELECT `energy`, `hospital`, `jail` FROM `users` WHERE `userid` = ?', [$userid]) ?? []);
+    }
+}
+$token = request_csrf_code('follow');
+$halls = hall_state();
+$with = array_values(array_unique([...array_keys(big_pulses()), ...big_cities()]));
+$with = array_values(array_filter(array_keys($halls), fn (int $c): bool => in_array($c, $with, true)));      // in the order the cities have everywhere
+$city = in_int('city', (int)$ir['location'], $_GET);
+$city = isset($halls[$city]) ? $city : (int)$ir['location'];
+if (!isset($_GET['city']) && !in_array($city, $with, true)) {
+    $city = $with[0] ?? $city;                           // where there is something to see
+}
+$name = (string)($halls[$city]['name'] ?? '');
+echo "<h3>Follow the Money</h3><p class='lede'>The residents have gangs, companies and a friend at the Hall, and they all pay somebody. This is who, and why the other one smiles. None of it is ever a player's money.</p>{$said}";
+if (count($with) > 1) {
+    echo "<nav class='tabs' aria-label='City'>";
+    foreach ($with as $c) {
+        $times = big_pulse($c)['state'];
+        echo "<a href='follow.php?city={$c}'" . ($c === $city ? " class='on' aria-current='page'" : '') . '>' . text_show($halls[$c]['name']) . ($times === 'even' ? '' : " <small class='t-{$times}'>{$times}</small>") . '</a>';
+    }
+    echo '</nav>';
+}
+if (!in_array($city, $with, true)) {
+    echo talk_empty('briefcase', 'Nobody to rob', 'No resident keeps a company in ' . text_show($name) . ', so there is nobody to frighten and nobody to pay.' . ($with ? " Try <a href='follow.php?city={$with[0]}'>" . text_show($halls[$with[0]]['name']) . '</a>.' : ''));
+    $h->endpage();
+    exit;
+}
+$now = time();
+$hall = big_hall($city);
+$pulse = big_pulse($city);
+echo big_trade_html($pulse, $name);
+$web = big_web(big_week($city));
+$don = big_don_gang($city);
+$theirs = $don > 0 ? e(big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$don]))) : '';
+echo "<section><h4>The last seven days</h4><p class='quiet'>" . match ($don > 0 && $hall['lean'] !== 'hard' ? 'theirs' : $hall['lean']) {
+    'theirs' => 'The Hall runs on ' . e($hall['policy']) . '.',
+    'soft' => 'The Hall runs on ' . e($hall['policy']) . ', and its clerks have friends. Work goes to whoever the friends speak for.',
+    'hard' => 'The Hall runs on ' . e($hall['policy']) . '. Work is given out straight, and the police go round.',
+    default => 'The Hall runs on ' . e($hall['policy']) . ', and takes no side. The clerks give work to the best of those who ask.',
+} . ($don > 0 ? " Whoever holds the office is one of {$theirs}. " . ($hall['lean'] === 'hard' ? 'When the police go round, they cannot find that address.' : 'Work goes to companies that pay them.') : '') . ($pulse['crack'] > $now ? ' <b>They are round now</b>, for another ' . fair_left($pulse['crack'] - $now) . ', and no envelope is collected.' : '') . '</p>'
+    . ($web['nodes'] ? big_drawing($web, $name) . big_in_words($web) : "<p class='quiet'>Nothing has changed hands yet. Two men have been seen looking at windows.</p>") . '</section>';
+
+$jobs = $db->all("SELECT * FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ? AND `due` > ? ORDER BY `due` LIMIT 5", [$city, $now]);
+$mine = $db->row('SELECT `s`.*, `j`.`name`, `j`.`city`, `j`.`state` AS `how` FROM `v4_big_sides` AS `s` LEFT JOIN `v4_big_jobs` AS `j` ON `j`.`id` = `s`.`job` WHERE `s`.`userid` = ? AND `s`.`day` = ?', [$userid, date('Y-m-d')]);
+$post = $jobs ? (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$userid], 0) : 0;
+echo "<section><h4>What people are saying will happen</h4><p class='quiet'>Take a side in one a day, for " . MCC_BIG_SIDE_ENERGY . ' energy. What you are paid comes out of what residents pay anybody in a day.</p>'
+    . big_jobs_html($jobs, $ir, $mine, $post, $token) . '</section>';
+
+$covers = $db->all('SELECT `c`.*, `f`.`name` AS `shop`, `g`.`gangNAME` FROM `v4_big_covers` AS `c` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `c`.`firm` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `c`.`gang` WHERE `c`.`city` = ? ORDER BY `c`.`paid` DESC LIMIT 8', [$city]);
+$work = $db->all('SELECT * FROM `v4_big_contracts` WHERE `city` = ? ORDER BY `at` DESC LIMIT 5', [$city]);
+echo "<div class='two'><section><h4>To keep the windows in</h4>" . big_covers_html($covers) . '</section><section><h4>Work from the Hall</h4>' . big_contracts_html($work) . '</section></div>';
+$lines = $db->all('SELECT `at`, `text`, `money`, `kind` FROM `v4_big_flows` WHERE `city` = ? ORDER BY `at` DESC, `id` DESC LIMIT 14', [$city]);
+if ($lines) {
+    echo "<section><h4>Lately</h4><ul class='lately'>";
+    foreach ($lines as $l) {
+        echo "<li class='k-" . e($l['kind']) . "'><span>" . e($l['text']) . '</span><small>' . talk_ago((int)$l['at']) . '</small></li>';
+    }
+    echo '</ul></section>';
+}
+$h->endpage();

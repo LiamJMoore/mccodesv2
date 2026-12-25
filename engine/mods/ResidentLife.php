@@ -173,7 +173,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
 /** The kind of news the Wire has a story of this kind as. */
 function resident_news_kind(string $kind): string
 {
-    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime', 'jail' => 'crime'][$kind] ?? 'event';
+    return ['fight' => 'fight', 'feud' => 'fight', 'gang' => 'gang', 'hot' => 'crime', 'jail' => 'crime', 'robbery' => 'crime', 'contract' => 'money', 'trade' => 'money'][$kind] ?? 'event';
 }
 
 /** Put the best story of the last hours on the Wire, if residents have not had a line lately: the front page belongs to players. $m: the marks, which it keeps. Whether it posted one. */

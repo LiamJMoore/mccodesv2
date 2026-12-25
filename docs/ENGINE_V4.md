@@ -60,6 +60,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 |---|---|---|---|
 | Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
+| Follow the Money | `follow.php` | `BigMoney*.php` | Residents' gangs, companies and the Hall pull at each other: envelopes, robberies, contracts, crackdowns, booms and slumps. One house step (`big_step()`), a line in `v4_big_flows` for whatever moves. Only residents can lose by it |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
 | Masters | `mastery.php` | `Mastery.php` | For players past level 100 |
