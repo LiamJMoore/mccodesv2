@@ -3,12 +3,13 @@ declare(strict_types=1);
 /**
  * LMCodes: one page of the game, opened for one of the Twelve in a PHP of its own. cast_page_run() (engine/mods/CastPlay.php) starts it and reads what it says.
  *
- * It is no way in. It runs from a command line only and never for a request from the web (and engine/.htaccess hands nothing in here to anybody), does only
- * what is in MCC_CAST_ASK, and that has to be signed with the code in config.php and less than a minute old. Whoever can sign it has the database's password
- * in the same file. The page itself asks who is there exactly as it does of everybody: what it is given is a session, kept where the web's PHP does not look.
+ * It is no way in. It runs from a command line, or behind cast_door.php where the host lets no PHP start another, and for no other request from the web (and
+ * engine/.htaccess hands nothing in here to anybody). It does only what it is asked, and that has to be signed with the code and the database's password in
+ * config.php, and less than a minute old: whoever can sign it needs no page of the game. The page itself asks who is there exactly as it does of everybody: what it is given is a session, kept where the web's PHP does not look.
  *
  * What the page prints goes to stdout. What a browser would have been told beside it goes to stderr, as one line after the mark below: written as the very last
- * thing, so a page that says exit is heard, and one that fell over is known by the line that never came.
+ * thing, so a page that says exit is heard, and one that fell over is known by the line that never came. Over the web it is the last line of the page, with a word
+ * in it that only this one request was told, so nothing a player wrote can pass for it.
  */
 if (!function_exists('header')) {
     /** A command line has no use for headers and does not keep them, so headers_list() is empty there: cast_child() takes PHP's own header() away, and this one remembers where a page sends them. */
@@ -26,15 +27,25 @@ if (!function_exists('header')) {
     }
 }
 (static function (): void {
-    if (!(PHP_SAPI === 'cli' || PHP_SAPI === 'cgi-fcgi') || isset($_SERVER['GATEWAY_INTERFACE']) || isset($_SERVER['REMOTE_ADDR']) || isset($_SERVER['REQUEST_METHOD']) || isset($_SERVER['HTTP_HOST'])) {
+    $door = defined('MCC_CAST_DOOR');
+    if (!$door && (!(PHP_SAPI === 'cli' || PHP_SAPI === 'cgi-fcgi') || isset($_SERVER['GATEWAY_INTERFACE']) || isset($_SERVER['REMOTE_ADDR']) || isset($_SERVER['REQUEST_METHOD']) || isset($_SERVER['HTTP_HOST']))) {
         http_response_code(404);
         exit;
     }
-    $no = static function (string $why): never {
-        file_put_contents('php://stderr', "\nMCC-CAST-NO:{$why}\n");
+    $mark = '';                                                          // over the web: the word. Until it is known nothing is said at all
+    $say = static function (string $line) use ($door, &$mark): void {
+        if (!$door) {
+            file_put_contents('php://stderr', "\n{$line}\n");
+        } elseif ($mark !== '') {
+            echo "\n{$mark} {$line}\n";
+        }
+    };
+    $no = static function (string $why) use ($door, &$mark, $say): never {
+        $door && $mark === '' && http_response_code(404);
+        $say("MCC-CAST-NO:{$why}");
         exit(1);
     };
-    $ask = getenv('MCC_CAST_ASK');
+    $ask = $door ? (string)base64_decode($_POST['ask'], true) : getenv('MCC_CAST_ASK');
     function_exists('putenv') && putenv('MCC_CAST_ASK');
     unset($_ENV['MCC_CAST_ASK'], $_SERVER['MCC_CAST_ASK']);
     $root = dirname(__DIR__);
@@ -45,19 +56,26 @@ if (!function_exists('header')) {
     $_CONFIG = [];
     require $root . '/config.php';
     $code = (string)($_CONFIG['code'] ?? '');
+    $key = "cast page {$code} " . ($_CONFIG['password'] ?? '');
     unset($_CONFIG);
-    $q = $code !== '' && hash_equals(hash_hmac('sha256', $json, "cast page {$code}"), $sign) ? json_decode($json, true) : null;
+    $q = $code !== '' && hash_equals(hash_hmac('sha256', $json, $key), $sign) ? json_decode($json, true) : null;
     if (!is_array($q) || abs(time() - (int)($q['at'] ?? 0)) > 60) {
         $no('not signed, or not today');
     }
+    if ($door) {
+        $mark = preg_match('/^[a-f0-9]{32}$/D', (string)($q['mark'] ?? '')) === 1 ? $q['mark'] : $no('no mark');
+        header('Cache-Control: no-store');
+        header('X-MCC-Cast: gate');                                      // whoever stops here was stopped by an update
+    }
     if (($q['page'] ?? '') === '') {                                     // only whether this PHP will do
-        extension_loaded('mysqli') && PHP_VERSION_ID >= 80100 ? file_put_contents('php://stderr', "\nMCC-CAST:" . base64_encode('{"ok":1}') . "\n") : $no('this PHP will not do');
+        extension_loaded('mysqli') && PHP_VERSION_ID >= 80100 ? $say('MCC-CAST:' . base64_encode('{"ok":1}')) : $no('this PHP will not do');
         exit;
     }
     if (is_file(__DIR__ . '/gate.lock')) {
         require_once __DIR__ . '/Gate.php';                              // before anything of the game is read: new files may be on their way in
         gate_pass();
     }
+    $door && header('X-MCC-Cast: in');
     require_once __DIR__ . '/mods/CastPlay.php';
     if (!isset(MCC_CAST_PAGES[$q['page']]) || !is_file("{$root}/{$q['page']}") || (int)$q['userid'] < 1) {
         $no('not a page for them');
@@ -82,6 +100,9 @@ if (!function_exists('header')) {
     if (!is_dir($dir) || is_link($dir) || !is_writable($dir) || (function_exists('posix_geteuid') && fileowner($dir) !== posix_geteuid())) {
         $no('there is nowhere to keep a session');
     }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_abort();                                                 // a host that begins one by itself
+    }
     ini_set('session.save_handler', 'files');
     session_save_path($dir);
     ini_set('session.gc_probability', '0');
@@ -99,7 +120,7 @@ if (!function_exists('header')) {
     $_SESSION = ['loggedin' => 1, 'userid' => (int)$q['userid'], 'door_no' => (int)$q['door'], 'started' => true, 'mcc_marked' => date('Y-m-d'), 'door_told' => 1] + $_SESSION;
     $sid = (string)session_id();
 
-    $last = static function (int $again) use (&$last, $sid): void {
+    $last = static function (int $again) use (&$last, $sid, $say): void {
         if ($again > 0) {                                                // behind whatever the page left for the end, and whatever that leaves
             register_shutdown_function($last, $again - 1);
             return;
@@ -112,7 +133,7 @@ if (!function_exists('header')) {
             $to = stripos($line, 'Location:') === 0 ? trim(substr($line, 9)) : $to;
         }
         $line = json_encode(['status' => http_response_code() ?: 200, 'location' => mb_convert_encoding($to, 'UTF-8', 'Windows-1252'), 'sid' => session_id() ?: $sid]);
-        file_put_contents('php://stderr', "\nMCC-CAST:" . base64_encode((string)$line) . "\n");
+        $say('MCC-CAST:' . base64_encode((string)$line));
     };
     register_shutdown_function($last, 3);
 })();

@@ -6,6 +6,7 @@ declare(strict_types=1);
 global $h;
 require_once('sglobals.php');
 staff_need('administrator');
+cast_home_learn();
 $said = '';
 if (staff_sent('staff_twelve', $said)) {
     $said = cast_staff_do($_POST);

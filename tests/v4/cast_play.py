@@ -4,6 +4,7 @@ that is refused, a host without proc_open, an update on its way in; the last ste
 
     MCC_TEST_PORT=8906 python3 tests/v4/cast_play.py        (moves the Twelve into the game it is run in. No key, and nothing is ever asked of the real service)
 """
+import base64
 import fcntl
 import hashlib
 import hmac
@@ -58,7 +59,10 @@ CODE = re.search(r"'code' => '([^']+)'", open(os.path.join(ROOT, "config.php"), 
 WHO = int(one("SELECT userid FROM v4_cast WHERE `key` = 'vera'"))
 
 
-def ask(code=CODE, **more):
+PASS = re.search(r"'password' => '([^']*)'", open(os.path.join(ROOT, "config.php"), encoding="latin-1").read()).group(1)
+
+
+def ask(code=f"{CODE} {PASS}", **more):
     q = json.dumps({"at": int(time.time()), "userid": WHO, "door": 0, "sid": "", "method": "GET", "page": "gym.php", "get": "", "post": "", "press": "", **more})
     return hmac.new(f"cast page {code}".encode(), q.encode(), hashlib.sha256).hexdigest() + "." + q
 
@@ -71,7 +75,7 @@ def cast_page(told, script="engine/cast_page.php", php="php", **env):
 code, out, err = cast_page(ask())
 check(code == 0 and "<main" in out and "MCC-CAST:" in err, "signed by the game, and from a command line, it opens a page", (code, out[:200], err[:300]))
 check("<main" in cast_page(ask(), "tools/cast_page.php")[1], "tools/cast_page.php is the same one")
-no = {"nothing asked": cast_page(None), "no signature": cast_page(ask().split(".", 1)[1]), "another game's": cast_page(ask("x")), "an old one": cast_page(ask(at=int(time.time()) - 600)), "a staff page": cast_page(ask(page="staff_users.php")),
+no = {"nothing asked": cast_page(None), "no signature": cast_page(ask().split(".", 1)[1]), "another game's": cast_page(ask("x")), "one who knows only the clock's code": cast_page(ask(CODE)), "an old one": cast_page(ask(at=int(time.time()) - 600)), "a staff page": cast_page(ask(page="staff_users.php")),
       "a page not for them": cast_page(ask(page="sendcash.php")), "a file that is no page": cast_page(ask(page="../config.php")), "changed on the way": cast_page(ask().replace("gym.php", "bank.php")),
       "a web server's PHP": cast_page(ask(), GATEWAY_INTERFACE="CGI/1.1", REQUEST_METHOD="GET", SCRIPT_FILENAME=os.path.join(ROOT, "engine/cast_page.php"), REDIRECT_STATUS="200")}
 check(all(r[1].strip() == "" for r in no.values()), "anything else gets nothing at all", {k: r[1][:100] for k, r in no.items() if r[1].strip()})
@@ -93,6 +97,33 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8906))) as srv:
     check("login.php" in r.stdout, "and a session of theirs opens nothing there", r.stdout)
     login = one(f"SELECT login_name FROM users WHERE userid = {WHO}")
     check(s.login(login, "")[0] is False and s.login("Vera Lindqvist (AI)", "x")[0] is False, "nobody logs in as one")
+
+    # ---- a host that lets no PHP start another: the game asks its own web server
+    NOPROC = ("-d", "disable_functions=proc_open,proc_close,proc_terminate")
+
+    def door(told):
+        return s.get("/cast_door.php", {"ask": base64.b64encode(told.encode()).decode()})
+
+    MARK = "ab" * 16
+    got = door(ask(mark=MARK))
+    check(got[0] == 200 and "<main" in got[2] and f"{MARK} MCC-CAST:" in got[2], "cast_door.php opens a page for whoever can sign for it", (got[0], got[2][-300:]))
+    no = {"a visit": s.get("/cast_door.php"), "a form": s.get("/cast_door.php", {"x": "1"}), "a list": s.get("/cast_door.php", {"ask[]": "1"}), "no signature": door(ask(mark=MARK).split(".", 1)[1]), "another game's": door(ask("x", mark=MARK)),
+          "only the clock's code": door(ask(CODE, mark=MARK)), "an old one": door(ask(mark=MARK, at=int(time.time()) - 600)), "no word": door(ask()), "changed on the way": door(ask(mark=MARK).replace("gym.php", "bank.php"))}
+    check(all(g[0] == 404 and g[2].strip() == "" for g in no.values()), "and nothing for anybody else", {k: (g[0], g[2][:100]) for k, g in no.items()})
+    got = [door(ask(mark=MARK, page=p)) for p in ("staff_users.php", "sendcash.php", "../config.php", "cast_door.php")]
+    check(all("<main" not in g[2] and "MCC-CAST-NO:not a page for them" in g[2] for g in got), "nor a page that is not for them, signed or not", [g[2][:100] for g in got])
+    part("doorless", php=NOPROC)
+    a = Session(srv.base)
+    check(a.login("admin", "adminpass1")[0], "the owner comes in")
+    sql("UPDATE settings SET conf_value = UNIX_TIMESTAMP() + 3000 WHERE conf_name = 'cast_hold'; UPDATE settings SET conf_value = 'This host has proc_open switched off' WHERE conf_name = 'cast_hold_why'")
+    s.get("/staff_twelve.php")
+    check(one("SELECT COUNT(*) FROM settings WHERE conf_name = 'cast_home' AND conf_value <> ''") == "0", "a stranger tells the game nothing about where it is")
+    page = a.get("/staff_twelve.php")[2]
+    check(one("SELECT conf_value FROM settings WHERE conf_name = 'cast_home'") == srv.base + "/", "when the owner looks at their page the game learns its own address", one("SELECT conf_value FROM settings WHERE conf_name = 'cast_home'"))
+    check(one("SELECT conf_value FROM settings WHERE conf_name = 'cast_hold'") == "0" and "Waiting." not in page, "and whoever was waiting for that waits no longer")
+    part("door", srv.base, php=NOPROC)
+    part("play", "25", php=NOPROC)
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'cast_on'")
 
     # ---- the clock's last step
     SAID = r"^\d\d:\d\d:\d\d, \d+ ms: \d+ turns for residents, \d+ told\n$"

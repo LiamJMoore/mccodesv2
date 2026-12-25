@@ -71,7 +71,7 @@ const MCC_CAST_PAGES = [
 /** And where they may not, each with why. Pages of staff (staff_*) are nobody's here and are not on it. */
 const MCC_CAST_NOT = [
     'it is how somebody gets in, out, or back in' => 'authenticate.php login.php logout.php register.php recover.php check.php checkem.php checkun.php captcha_verify.php macro1.php macro2.php decisions.php prompt.php',
-    'it is a part of the game and not a place in it' => 'global_func.php globals.php globals_nonauth.php sglobals.php header.php mainmenu.php smenu.php installer.php installer_foot.php installer_head.php clock.php push_run.php live.php sent.php art.php kitart.php pack.php api.php cardroom_live.php train_live.php goto.php docrime.php con.php',
+    'it is a part of the game and not a place in it' => 'global_func.php globals.php globals_nonauth.php sglobals.php header.php mainmenu.php smenu.php installer.php installer_foot.php installer_head.php clock.php cast_door.php push_run.php live.php sent.php art.php kitart.php pack.php api.php cardroom_live.php train_live.php goto.php docrime.php con.php',
     'it is about somebody\'s own machine or programs' => 'app.php push.php apikey.php apidocs.php dlarchive.php',
     'real money changes hands, or what it bought does' => 'store.php rush.php purchases.php donator.php donatordone.php willpotion.php willpdone.php ipn_donator.php ipn_wp.php stripe_webhook.php plates.php crystaltemple.php',
     'it changes an account' => 'preferences.php',
@@ -719,7 +719,7 @@ function cast_child(string $php, array $ask, float $most): array
     }
     $json = (string)json_encode($ask + ['at' => time(), 'page' => ''], JSON_THROW_ON_ERROR);
     $env = array_filter(getenv(), fn (string $k): bool => preg_match('/^(?:HTTP_|HTTPS|REQUEST|REMOTE_|SERVER_|SCRIPT_|QUERY_|CONTENT_|REDIRECT_|DOCUMENT_|PATH_INFO|PATH_TRANSLATED|GATEWAY_|CONTEXT_|MCC_GATE|FCGI_|PHP_SELF|AUTH_)/', $k) !== 1, ARRAY_FILTER_USE_KEY);
-    $env['MCC_CAST_ASK'] = hash_hmac('sha256', $json, 'cast page ' . $GLOBALS['_CONFIG']['code']) . '.' . $json;
+    $env['MCC_CAST_ASK'] = cast_signed($json);
     $command = [$php, '-d', 'display_errors=0', '-d', 'max_execution_time=' . MCC_CAST_WAIT,
         '-d', 'disable_functions=' . trim(ini_get('disable_functions') . ',header', ','), dirname(__DIR__) . '/cast_page.php'];
     set_error_handler(fn (): bool => true);                              // a host that forbids it says so with a warning, and a warning here would end the clock
@@ -771,6 +771,105 @@ function cast_child(string $php, array $ask, float $most): array
     return ['body' => $got[1], 'told' => !$late && is_array($told) ? $told : null, 'no' => $why, 'late' => $late];
 }
 
+/** What engine/cast_page.php will listen to. The clock's code alone is not enough: that one is in addresses, and so in logs. */
+function cast_signed(string $json): string
+{
+    global $_CONFIG;
+    return hash_hmac('sha256', $json, "cast page {$_CONFIG['code']} " . ($_CONFIG['password'] ?? '')) . '.' . $json;
+}
+
+/**
+ * Where the game is on the web, as its owner's browser has it: a timer does not know. Kept when an administrator looks at staff_twelve.php. Somebody who was only
+ * waiting for this waits no longer.
+ */
+function cast_home_learn(): void
+{
+    global $set;
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $dir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+    if (preg_match('/^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?$/D', $host) !== 1 || preg_match('~^(?:/[A-Za-z0-9._\~-]+)*$~D', $dir) !== 1) {
+        return;
+    }
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $home = ($https ? 'https' : 'http') . "://{$host}{$dir}/";
+    $ip = filter_var($_SERVER['SERVER_ADDR'] ?? '', FILTER_VALIDATE_IP) ?: '';
+    if ((string)($set['cast_home'] ?? '') !== $home || (string)($set['cast_home_ip'] ?? '') !== $ip) {
+        setting_put('cast_home', $home);
+        setting_put('cast_home_ip', $ip);
+        if (str_contains((string)($set['cast_hold_why'] ?? ''), 'switched off')) {
+            setting_put('cast_hold', '0');
+            setting_put('cast_hold_why', '');
+        }
+    }
+}
+
+/** Why no page can be opened for them on this host at all, or ''. Either this PHP may start another, or the game knows its address and asks its own web server. */
+function cast_stuck(): string
+{
+    $lacks = cast_host_lacks();
+    return match (true) {
+        $lacks === '' => '',
+        !function_exists('curl_init') => "This host has {$lacks} switched off, and has no curl to do without",
+        (string)($GLOBALS['set']['cast_home'] ?? '') === '' => "This host has {$lacks} switched off, and the game does not know its own address yet: open this page once as an administrator",
+        default => '',
+    };
+}
+
+/** cast_child() for a host that lets no PHP start another: the same page, asked of the game's own web server (cast_door.php). Returns the same. */
+function cast_door(array $ask, float $most): array
+{
+    global $set;
+    $no = fn (string $why): array => ['body' => '', 'told' => null, 'no' => $why, 'late' => false];
+    $home = (string)($set['cast_home'] ?? '');
+    $mark = bin2hex(random_bytes(16));
+    $json = (string)json_encode($ask + ['at' => time(), 'mark' => $mark], JSON_THROW_ON_ERROR);
+    $u = parse_url($home);
+    if (!is_array($u) || !isset($u['host'], $u['scheme'])) {
+        return $no('this host needs the game\'s own address, and it is not known');
+    }
+    $until = microtime(true) + $most;
+    $ip = (string)($set['cast_home_ip'] ?? '');
+    foreach ($ip === '' ? [''] : ['', $ip] as $at) {                    // by its name, and when nobody can be reached there (some servers cannot see themselves from outside) by the number it has inside
+        [$body, $stood, $much] = ['', '', false];
+        $c = curl_init($home . 'cast_door.php');
+        curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => 'ask=' . rawurlencode(base64_encode(cast_signed($json))), CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '',
+            CURLOPT_CONNECTTIMEOUT_MS => 4000, CURLOPT_TIMEOUT_MS => max(1000, (int)(1000 * ($until - microtime(true)))), CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'LMCodes, for itself',
+            CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Expect:'],
+            CURLOPT_HEADERFUNCTION => function ($c, string $line) use (&$stood): int {
+                $stood = preg_match('/^X-MCC-Cast:\s*(\w+)/i', $line, $m) === 1 ? $m[1] : $stood;
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION => function ($c, string $bit) use (&$body, &$much): int {
+                $body .= $bit;
+                $much = strlen($body) > MCC_CAST_BYTES;
+                return $much ? 0 : strlen($bit);
+            }] + ($at === '' ? [] : [CURLOPT_RESOLVE => ["{$u['host']}:" . ($u['port'] ?? ($u['scheme'] === 'https' ? 443 : 80)) . ':' . (str_contains($at, ':') ? "[{$at}]" : $at)]]));
+        curl_exec($c);
+        $error = curl_errno($c);
+        $status = (int)curl_getinfo($c, CURLINFO_HTTP_CODE);
+        $met = (float)curl_getinfo($c, CURLINFO_PRETRANSFER_TIME) > 0;   // it was reached, and may have done something: never ask twice
+        curl_close($c);
+        if ($error === 0 || $met) {
+            break;
+        }
+    }
+    if ($error !== 0 && !$met) {
+        return $no("this host could not reach the game at {$u['host']} (" . curl_strerror($error) . ')');
+    }
+    $told = null;
+    if (preg_match("/\n{$mark} MCC-CAST:([A-Za-z0-9+\/=]+)\n/", $body, $m, PREG_OFFSET_CAPTURE) === 1) {
+        $told = json_decode((string)base64_decode($m[1][0]), true);
+        $body = substr($body, 0, $m[0][1]);
+    } elseif (preg_match("/\n{$mark} MCC-CAST-NO:(.*)\n/", $body, $m) === 1) {
+        return $no($m[1]);
+    } elseif ($stood === 'gate') {
+        return ['body' => "The game is being updated\n"] + $no('');
+    } elseif ($stood === '' && $error === 0) {
+        return $no("this host answered {$status} where the game should have (cast_door.php at {$u['host']})");
+    }
+    return ['body' => $body, 'told' => is_array($told) ? $told : null, 'no' => '', 'late' => $much || $error === CURLE_OPERATION_TIMEDOUT];
+}
+
 /** The PHP to run them with: this one when it is the kind that runs from a command line, or else the first on the machine that says it will do. '' when there is none. */
 function cast_php(): string
 {
@@ -809,11 +908,12 @@ function cast_page_run(int $userid, string $method, string $url, array $data, fl
     if ($no !== null) {
         return ['why' => $no] + $out;
     }
-    if (cast_host_lacks() !== '') {
-        return ['why' => 'This host has ' . cast_host_lacks() . ' switched off'] + $out;
+    if (cast_stuck() !== '') {
+        return ['why' => cast_stuck()] + $out;
     }
     $php = cast_php();
-    if ($php === '') {
+    $door = $php === '' && (string)($set['cast_home'] ?? '') !== '' && function_exists('curl_init');
+    if ($php === '' && !$door) {
         return ['why' => 'There is no PHP on this host that runs from a command line' . ((string)ini_get('open_basedir') !== '' ? ', or its open_basedir setting hides it' : '')] + $out;
     }
     $u = $db->row('SELECT `u`.`door_no`, `u`.`verified`, `c`.`sid` FROM `users` AS `u` INNER JOIN `v4_cast` AS `c` ON `c`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid]);
@@ -831,8 +931,9 @@ function cast_page_run(int $userid, string $method, string $url, array $data, fl
             return ['why' => 'The game is being updated', 'shut' => true, 'url' => $url] + $out;
         }
         $press = $post ? bin2hex(random_bytes(12)) : '';
-        $r = cast_child($php, ['userid' => $userid, 'door' => (int)$u['door_no'], 'sid' => $sid, 'method' => $post ? 'POST' : 'GET', 'page' => $page, 'get' => $query, 'post' => $post ? http_build_query($data) : '', 'press' => $press],
-            max(1.0, $until - microtime(true)));
+        $ask = ['userid' => $userid, 'door' => (int)$u['door_no'], 'sid' => $sid, 'method' => $post ? 'POST' : 'GET', 'page' => $page, 'get' => $query, 'post' => $post ? http_build_query($data) : '', 'press' => $press];
+        $left = max(1.0, $until - microtime(true));
+        $r = $door ? cast_door($ask, $left) : cast_child($php, $ask, $left);
         if (str_starts_with($r['body'], "The game is being updated\n")) {
             return ['why' => 'The game is being updated', 'shut' => true, 'url' => $url] + $out;
         }
@@ -1321,8 +1422,8 @@ function cast_round(?int $now = null): int
         if ((!writer_key_real() && !isset($GLOBALS['mcc_writer_http'])) || (int)($set['cast_hold'] ?? 0) > $now) {
             return 0;
         }
-        if (cast_host_lacks() !== '') {
-            cast_hold(MCC_CAST_HOLD, 'This host has ' . cast_host_lacks() . ' switched off, and without it they cannot open a page');
+        if (cast_stuck() !== '') {
+            cast_hold(MCC_CAST_HOLD, cast_stuck());
             return 0;
         }
         // a letter wakes whoever is resting, but not whoever is asleep or has just met something that stopped them: ten minutes after the last thing they did, at the earliest
