@@ -82,10 +82,11 @@ function last_plan(int $gang): array
     return uw_plan_row($db->row('SELECT * FROM `v4_uw_plans` WHERE `gang` = ? ORDER BY `id` DESC LIMIT 1', [$gang]) + ['slot' => 0]);
 }
 
+/** What the city was told of what they want. That two of them made friends on the way is another matter, and may be told or not. */
 function open_lines(): array
 {
     global $db;
-    return array_column($db->all("SELECT `line` FROM `v4_uw_log` WHERE `open` > 0 ORDER BY `id`"), 'line');
+    return array_column($db->all("SELECT `line` FROM `v4_uw_log` WHERE `open` > 0 AND `kind` NOT IN ('friend', 'foe') ORDER BY `id`"), 'line');
 }
 
 function covers(int $gang): int
@@ -229,6 +230,18 @@ think($c);
 check(uw_aim_stage(uw_plan($c)) !== 'lean' && (uw_plan($c)['st']['hurt'] ?? 0) >= 3, 'which is a way of being even', uw_plan($c));
 uw_happened('peace', ['gangs' => [$b, $c]]);
 check(uw_plan($c) === null && last_plan($c)['how'] === 'left', 'and a peace is the end of it');
+
+clean();
+pays($firm[0], $b);
+turf_add(1, $b, 60);
+uw_plan_start($a, 'city', ['city' => 1], time());
+at($a, 'war', ['war' => 0]);
+uw_plan($a)['target'] === $b || $db->exec('UPDATE `v4_uw_plans` SET `target` = ? WHERE `gang` = ? AND `slot` IS NOT NULL', [$b, $a]);
+$db->run("REPLACE INTO `v4_uw_ties` (`a`, `b`, `kind`, `trust`, `since`, `why`) VALUES (?, ?, 'friend', 80, ?, '')", [min($a, $b), max($a, $b), time()]);
+check(isset(uw_pals($a)[$b]), 'say they are friends by now');
+think($a);
+check((int)$db->value('SELECT COUNT(*) FROM `gangwars`') === 0, 'nobody goes to war with a friend because of a plan', uw_plan($a));
+$db->exec('DELETE FROM `v4_uw_ties`');
 
 echo "# a trade\n";
 clean();

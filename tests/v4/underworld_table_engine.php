@@ -418,6 +418,37 @@ for ($i = 1; $i <= 4; $i++) {
 check(($told[count($told) - 1] ?? []) === ['risen', 'city' => 1, 'gang' => $a] && !isset(uw_cities()[1]), 'when somebody catches up for a day it is over', $told);
 $db->exec('DELETE FROM `gangwars`');
 
+echo "# a city with too many gangs for anybody to have half of it\n";
+$clean();
+foreach ([$a => 20, $b => 22, $c => 12, $d => 12, $e => 11, $f => 10] as $g => $n) {
+    $turf(1, $g, $n);
+}
+$cover(1, [$a => 4, $b => 1]);
+$look($at);
+check(uw_holds()[1]['gang'] === $b && uw_cities()[1]['g'] === $a && uw_tops()[1][0] === $a, 'shops count as well as influence, and for more', [uw_tops(), uw_cities()]);
+$look($at + 3 * 86400 + 60);
+$h = uw_holds()[1];
+check($h['ruled'] && $h['gang'] === $a && uw_map()[1]['ruled'] === $a && uw_map()[1]['gangs'][0]['gang'] === $a && in_array(['fallen', 'city' => 1, 'gang' => $a], $told, true), 'three days of that is a city, and whoever has it is first on the map', [$h, $told]);
+for ($i = 1; $i <= 5; $i++) {
+    $look($at + 5 * 86400 + $i * MCC_UW_LOOK);
+}
+check(uw_holds()[1]['ruled'], 'and it is theirs as long as they are ahead', uw_cities());
+$db->exec('DELETE FROM `v4_big_covers`');
+$cover(1, [$a => 1, $b => 3]);
+for ($i = 1; $i <= MCC_UW_RULE_LOST['looks']; $i++) {
+    $look($at + 9 * 86400 + $i * MCC_UW_LOOK);
+}
+check(!isset(uw_cities()[1]) || uw_cities()[1]['g'] !== $a, 'when the shops pay somebody else it is not', uw_cities());
+$clean();
+$turf(1, $a, 20);
+$turf(1, $theirs, 60);
+$cover(1, [$a => 4]);
+check(!isset(uw_tops()[1]), 'where a gang of players is first, no gang of residents is said to have the city');
+$db->exec("INSERT INTO `v4_uw_tables` (`slot`, `began`, `due`, `ended`, `how`, `st`) VALUES (NULL, 1, 1, ?, 'off', '[]'), (NULL, 1, 1, ?, 'off', '[]')", [$now - 361 * 86400, $now - 300 * 86400]);
+uw_fade();
+check($one('SELECT COUNT(*) FROM `v4_uw_tables`') === 1, 'a table that was cleared a year ago is forgotten');
+$clean();
+
 echo "# the weekly tin\n";
 $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = 100000, `broke` = IF(`gang` = ?, 1, 0)', [$d]);
 $had = $money();

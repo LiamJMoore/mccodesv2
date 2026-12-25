@@ -252,6 +252,8 @@ $db->transaction(function () use ($db): void {
     check(resident_wars_most() >= 30, 'a hundred and fifty gangs may have thirty wars', resident_wars_most());
     $db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` >= 80000');
 });
+$src = (string)file_get_contents('engine/mods/ResidentWars.php');
+check(str_contains($src, 'resident_wars() < $most - intdiv($most, 10)'), 'of which three are kept for whoever has a reason (UnderworldAims.php)');
 check(resident_wars_most() === MCC_RESIDENT_WARS, 'and a handful three');
 
 /* one goes in with another */
