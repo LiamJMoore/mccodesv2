@@ -373,10 +373,20 @@ function chat_mute(int $staff, int $who, int $minutes, string $reason): ?string
         return 'There is no such player.';
     }
     if ($minutes === 0) {
-        if ($db->exec('DELETE FROM `v4_chat_mutes` WHERE `userid` = ?', [$who]) === 1) {
-            stafflog_add('Lifted the chat mute on ' . e((string)$t['username']) . " [{$who}]");
+        if ($who === $staff && !check_access('administrator')) {
+            return 'Somebody else has to lift a punishment of your own.';
         }
-        return null;
+        return $db->transaction(function () use ($db, $staff, $who, $t): ?string {
+            $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$who]);
+            if (($why = pardon_wrong('mute', $who)) !== '') {
+                return $why;
+            }
+            if ($db->exec('DELETE FROM `v4_chat_mutes` WHERE `userid` = ?', [$who]) === 1) {
+                $db->exec("UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = 'mute' AND `undone` = 0", [time(), $staff, $who]);
+                stafflog_add('Lifted the chat mute on ' . e((string)$t['username']) . " [{$who}]");
+            }
+            return null;
+        });
     }
     if (!isset(MCC_CHAT_MUTES[$minutes])) {
         return 'Pick how long for.';

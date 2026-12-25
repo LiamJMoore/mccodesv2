@@ -194,6 +194,10 @@ function staff_carry(string $kind, array $target, int $amount, string $reason, i
     $took = (int)($GLOBALS['mcc_staff_took'] ?? 0);             // seconds the case had waited, when it came from the desk
     return $db->transaction(function () use ($db, $kind, $id, $name, $amount, $reason, $by, $ok, $took): ?string {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+        // asked again now that nobody else can act on this player: a longer one may have been given in the meantime
+        if (($why = staff_undercut($kind, $id, $amount, true)) !== '') {
+            return $why;
+        }
         $why = match ($kind) {
             'fed' => staff_carry_jail($id, $name, $amount, $reason, $by),
             'mail', 'forum' => staff_carry_ban($kind, $id, $name, $amount, $reason),
@@ -278,42 +282,44 @@ function staff_carry_gift(string $wallet, int $id, string $name, int $amount, st
 /**
  * Why this punishment is not theirs to change: only its giver, and ranks above the giver, may. '' when it is. Punishments from before the record have
  * no giver to ask. Several of one kind may be running, each given over the one before: whoever changes them must stand above everybody else
- * who gave one. With $act, the newest of them, only those before it are asked about.
+ * who gave one, or signed one off. With $act, the newest of them, only those before it are asked about, and not those by whoever decided $act:
+ * a judge of one decision of theirs may judge the others. With $now it reads what is true at this moment, which takes the player's row locked first.
  */
-function pardon_wrong(string $kind, int $id, int $act = 0): string
+function pardon_wrong(string $kind, int $id, int $act = 0, bool $now = false): string
 {
     global $db, $userid;
     if (check_access('administrator')) {
         return '';
     }
-    $acts = $db->all('SELECT `id`, `by`, `amount`, `at` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 ORDER BY `id` DESC LIMIT 50', [$id, $kind]);
-    foreach ($acts as $i => $a) {
-        if ($act > 0 && $i === 0) {
-            if ((int)$a['id'] !== $act) {
-                return '';                             // a later one stands in its place, so nothing would change
-            }
-            continue;
-        }
-        $by = (int)$a['by'];
-        $runs = $i === 0 || (int)$a['at'] + (int)$a['amount'] * ($kind === 'mute' ? 60 : 86400) > time();
-        if ($runs && $by > 0 && $by !== (int)$userid && staff_place($by) >= staff_place((int)$userid)) {
+    $lock = $now ? ' LOCK IN SHARE MODE' : '';
+    $last = $db->row("SELECT `id`, `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 ORDER BY `id` DESC LIMIT 1{$lock}", [$id, $kind]);
+    if ($last === null || ($act > 0 && (int)$last['id'] !== $act)) {
+        return '';                                     // with a later one in its place, nothing would change
+    }
+    // everybody who gave or signed off one that runs, however many there are: the newest counts whatever its days say
+    $rows = $db->all("SELECT DISTINCT `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 AND `id` <> ? AND (`id` = ? OR `at` + `amount` * ? > ?){$lock}",
+        [$id, $kind, $act, $last['id'], $kind === 'mute' ? 60 : 86400, time()]);
+    $who = array_unique(array_map('intval', [...array_column($rows, 'by'), ...array_column($rows, 'ok')]));
+    foreach (array_diff($who, [0, (int)$userid], $act > 0 ? [(int)$last['by'], (int)$last['ok']] : []) as $by) {
+        if (staff_place($by) >= staff_place((int)$userid)) {
             return 'Somebody of your rank or higher decided that. It is theirs to change, or an appeal\'s.';
         }
     }
     return '';
 }
 
-/** Why a new ban or mute may not take the place of the one that is running: it would be shorter, and that one is not theirs to change. '' when it may. */
-function staff_undercut(string $kind, int $id, int $amount): string
+/** Why a new ban or mute may not take the place of the one that is running: it would be shorter, and that one is not theirs to change. '' when it may. $now is pardon_wrong()'s. */
+function staff_undercut(string $kind, int $id, int $amount, bool $now = false): string
 {
     global $db;
+    $lock = $now ? ' FOR UPDATE' : '';
     $left = match ($kind) {
-        'mail' => (int)$db->value('SELECT `mailban` FROM `users` WHERE `userid` = ?', [$id], 0),
-        'forum' => (int)$db->value('SELECT `forumban` FROM `users` WHERE `userid` = ?', [$id], 0),
-        'mute' => (int)ceil(((int)$db->value('SELECT `until` FROM `v4_chat_mutes` WHERE `userid` = ?', [$id], 0) - time()) / 60),
+        'mail' => (int)$db->value("SELECT `mailban` FROM `users` WHERE `userid` = ?{$lock}", [$id], 0),
+        'forum' => (int)$db->value("SELECT `forumban` FROM `users` WHERE `userid` = ?{$lock}", [$id], 0),
+        'mute' => (int)ceil(((int)$db->value("SELECT `until` FROM `v4_chat_mutes` WHERE `userid` = ?{$lock}", [$id], 0) - time()) / 60),
         default => 0,
     };
-    return $amount < $left ? pardon_wrong($kind, $id) : '';
+    return $amount < $left ? pardon_wrong($kind, $id, 0, $now) : '';
 }
 
 /** Whether an act still holds and may be taken back by you: your own, or one by somebody below you. */
@@ -484,10 +490,6 @@ function staff_ask_decide(int $id, int $amount): ?string
                 $no = 'That is more than your rank has left to give today. It waits here for somebody higher.';
                 return false;
             }
-            if (($why = staff_undercut($a['kind'], (int)$a['target'], $amount)) !== '') {
-                $no = $why;
-                return false;
-            }
             if (($no = staff_carry($a['kind'], $target, $amount, (string)$a['reason'], (int)$a['by'], (int)$userid)) !== null) {
                 return false;
             }
@@ -571,8 +573,8 @@ function staff_appeal_answer(int $act, bool $overturn, string $answer): ?string
             $no = 'Whoever made a decision does not hear the appeal against it.';
             return false;
         }
-        if ($overturn && (int)$a['undone'] === 0 && $a['kind'] !== 'warn' && ($why = pardon_wrong((string)$a['kind'], (int)$a['target'], $act)) !== '') {
-            $no = $why;                                // an earlier one still runs beneath it
+        if ($overturn && (int)$a['undone'] === 0 && $a['kind'] !== 'warn' && pardon_wrong((string)$a['kind'], (int)$a['target'], $act) !== '') {
+            $no = 'An earlier one, by somebody else of your rank or higher, still runs beneath it. Somebody higher has to hear this.';
             return false;
         }
         if ($overturn && (int)$a['undone'] === 0 && ($no = staff_undo($act, (int)$userid)) !== null) {
@@ -813,6 +815,7 @@ function staff_case_do(string $kind, int $ref, string $do, array $post): string
         $db->exec('DELETE FROM `v4_staff_claims` WHERE `kind` = ? AND `ref` = ? AND `by` = ?', [$kind, $ref, $userid]);
         return staff_done('Back on the pile.');
     }
+    $had = (int)$db->value('SELECT `by` FROM `v4_staff_claims` WHERE `kind` = ? AND `ref` = ? AND `at` >= ?', [$kind, $ref, time() - MCC_STAFF_HOLD], 0) === (int)$userid;
     if (!staff_claim($kind, $ref)) {
         return staff_error('Somebody else has that one.');
     }
@@ -845,6 +848,10 @@ function staff_case_do(string $kind, int $ref, string $do, array $post): string
     if ($why === null) {
         staff_unclaim($kind, $ref);
         return staff_done($said);
+    }
+    // what they cannot give goes back on the pile for somebody higher, and so does an appeal they had not taken in hand before
+    if ($kind === 'ask' || ($kind === 'appeal' && !$had)) {
+        staff_unclaim($kind, $ref);
     }
     return staff_error($why);
 }

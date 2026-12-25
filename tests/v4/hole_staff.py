@@ -5,6 +5,7 @@
 
 Player numbers in here: 1 admin, 2 player1, 3 player2 (whose rank changes), 4 player3, 5 player4 (who is deleted), 6 player5 and 7 player6.
 """
+import json
 import os
 import re
 import shutil
@@ -144,6 +145,162 @@ def bans(admin, mod):
     check(num("SELECT mailban FROM users WHERE userid = 2") == 0, "one from long ago that has run out stands in nobody's way")
 
 
+def chat_lifts(admin, mod):
+    """the list of the muted in the chat goes by the rule of every other page that lifts one"""
+    def lift(s):
+        page = "/chat.php?room=reported"
+        body = s.get(page)[2]
+        tk = re.search(r"name='tk' value='([^']+)'", body)
+        return words(s.get(page, {"do": "unmute", "who": 2, "tk": tk.group(1) if tk else ""})[2])
+    muted = "SELECT COUNT(*) FROM v4_chat_mutes WHERE userid = 2"
+    for who, giver, lifter, left in (("a Moderator does not lift an administrator's mute from the chat", admin, mod, 1), ("an administrator lifts one there", admin, admin, 0), ("and a Moderator their own", mod, mod, 0)):
+        sql(CLEAN)
+        file_act(giver, 2, "mute", 60, "Quiet")
+        out = lift(lifter)
+        check(num(muted) == left and num("SELECT COUNT(*) FROM v4_staff_acts WHERE undone = 0") == left, who + ", and the record says which", (out[:300], sql("SELECT kind, `by`, undone FROM v4_staff_acts")))
+
+
+def buried(admin, mod):
+    """many later ones do not hide the first, and whoever signed one off decided it as well"""
+    now = int(time.time())
+    sql(CLEAN)
+    file_act(admin, 2, "mail", 90, "From above")
+    sql("INSERT INTO v4_staff_acts (`by`, target, kind, amount, reason, at) VALUES " + ", ".join(f"(3, 2, 'mail', 90, 'On top {i}', {now})" for i in range(60)))
+    pardon(mod, "mail", 2)
+    check(num("SELECT mailban FROM users WHERE userid = 2") == 90, "sixty bans of their own on top do not make an administrator's theirs to lift")
+    for kind, col in (("mail", "mailban"), ("forum", "forumban")):
+        sql(CLEAN)
+        file_act(mod, 2, kind, 10, "Ten please")
+        ask = one("SELECT id FROM v4_staff_asks")
+        send(admin, "/staff.php", f"name='ref' value='{ask}'", {"case": "ask", "ref": ask, "do": "approve"})
+        pardon(mod, kind, 2)
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 10, f"a {kind} ban signed off from above is not lifted by whoever asked for it", sql("SELECT `by`, ok, undone FROM v4_staff_acts"))
+        pardon(admin, kind, 2)
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0, "whoever signed it off lifts it")
+
+
+def together(admin, mod):
+    """a shorter ban, or the lifting of one, that arrives while a longer one is being given does not take its place"""
+    page = "/staff_player.php?u=2"
+    waits = "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = DATABASE() AND ID <> CONNECTION_ID() AND (INFO LIKE 'SELECT `userid` FROM `users` WHERE%FOR UPDATE' OR INFO LIKE 'UPDATE `users` SET `mailban`%')"
+    for what in ("a shorter one", "the lifting of the one before"):
+        sql(CLEAN)
+        posts = [(admin, page, {"act": "mail", "amount": 90, "reason": "90 days", "verf": token(admin, page, "name='act'")})]
+        if what == "a shorter one":
+            posts.append((mod, page, {"act": "mail", "amount": 1, "reason": "1 day", "verf": token(mod, page, "name='act'")}))
+        else:
+            file_act(mod, 2, "mail", 3, "Mine")
+            posts.append((mod, PLACE + "unmailsub", {"user": 2, "verf": token(mod, PLACE + "unmailform", "name='user'")}))
+        other = Holder(row="SELECT 1 FROM users WHERE userid = 2 FOR UPDATE")
+        asking, waiting = [], 0
+        for n, (s, to, post) in enumerate(posts, 1):
+            t = threading.Thread(target=s.get, args=(to, post))
+            t.start()
+            asking.append(t)
+            while t.is_alive() and waiting < n:
+                waiting = num(waits)
+                time.sleep(0.05)
+        other.let_go()
+        for t in asking:
+            t.join()
+        check(other.has and waiting == 2, f"an administrator's ban and {what} from below wait for the same player", (other.has, waiting))
+        check(sql("SELECT mailban, mb_reason FROM users WHERE userid = 2") == [["90", "90 days"]], "and the administrator's stands", (sql("SELECT mailban, mb_reason FROM users WHERE userid = 2"), sql("SELECT `by`, amount, undone FROM v4_staff_acts")))
+
+
+def appeals(admin, first, second):
+    """who may hear an appeal may overturn it, unless somebody else's still runs beneath"""
+    for kind, beneath, days in (("mail", 0, (2, 5)), ("fed", 0, (3, 2)), ("mail", 90, (2, 95))):
+        sql(CLEAN)
+        if beneath:
+            file_act(admin, 2, kind, beneath, "From above")
+            sql("UPDATE users SET mailban = 1 WHERE userid = 2")
+        file_act(first, 2, kind, days[0], "Once")
+        if kind == "fed":
+            send(first, PLACE + "fedeform", "name='days'", {"user": 2, "days": days[1], "reason": "Twice"}, PLACE + "fedesub")
+        elif beneath:
+            pass                                 # one on top of the administrator's is enough
+        else:
+            file_act(first, 2, kind, days[1], "Twice")
+        col = {"mail": "mailban", "fed": "fedjail"}[kind]
+        act, was = one("SELECT MAX(id) FROM v4_staff_acts"), num(f"SELECT {col} FROM users WHERE userid = 2")
+        sql(f"INSERT INTO v4_staff_appeals (act, userid, text, at) VALUES ({act}, 2, 'Not fair', 100)")
+        out = send(second, "/staff_queue.php", f"name='ref' value='{act}'", {"case": "appeal", "ref": act, "do": "overturn", "answer": "You are right"})
+        now, state = num(f"SELECT {col} FROM users WHERE userid = 2"), one("SELECT state FROM v4_staff_appeals")
+        if beneath:
+            check(was > 0 and now == was and state == "waiting", "an appeal does not lift an administrator's ban that runs beneath", (was, now, state))
+            check(num("SELECT COUNT(*) FROM v4_staff_claims") == 0, "and is there for somebody higher to hear at once", words(out)[:300])
+        else:
+            check(was > 0 and now == 0 and state == "won", f"an appeal is upheld when the same person decided twice ({kind})", (was, now, state, words(out)[:300]))
+
+
+def new_givers(admin, head):
+    """a rank with a daily limit does not make itself another day"""
+    young = "UPDATE users SET signedup = UNIX_TIMESTAMP() - 29 * 86400 WHERE userid = 5"
+    role = {n: i for i, n in sql("SELECT id, name FROM staff_roles")}
+    holds = "SELECT COUNT(*) FROM users_roles WHERE userid = 5 AND staff_role > 0"
+
+    def grant(s, name):
+        return words(send(s, "/staff_roles.php?action=grant", "name='role'", {"user": 5, "role": role[name], "trial": 0}))
+    sql(young + "; DELETE FROM users_roles WHERE userid = 5")
+    out = grant(head, "Game Master")
+    check(num(holds) == 0, "a rank with a limit gives a new account no role that gives things", out[:300])
+    grant(head, "Moderator")
+    check(num(holds) == 1, "it does take a new account on as a Moderator")
+    sql("DELETE FROM users_roles WHERE userid = 5")
+    grant(admin, "Game Master")
+    check(num(holds) == 1, "an administrator gives a new account any")
+    sql("DELETE FROM users_roles WHERE userid = 5; UPDATE users SET signedup = UNIX_TIMESTAMP() - 31 * 86400 WHERE userid = 5")
+    grant(head, "Game Master")
+    check(num(holds) == 1, "and an older player is appointed as before")
+    sql("DELETE FROM users_roles WHERE userid = 5; DELETE FROM v4_staff_people WHERE userid = 5")
+    nothing = {"seniority": 30, "tag": "Dep", "about": "", "max_mute": 0, "max_ban": 0, "max_jail": 0, "day_money": 0, "day_crystals": 0, "use_staff_forums": 1}
+
+    def make(s, name, to="action=add", **more):
+        return words(send(s, f"/staff_roles.php?{to}", "name='seniority'", {**nothing, "name": name, **more}))
+    made = "SELECT COUNT(*) FROM staff_roles WHERE name = 'Deputy'"
+    for more in ({"credit_user": 1}, {"credit_item": 1}, {"manage_contests": 1}, {"day_money": 100000}, {"day_crystals": 50}):
+        out = make(head, "Deputy", **more)
+        check(num(made) == 0, f"nor makes a role with {next(iter(more))}", out[:300])
+    make(head, "Deputy")
+    check(num(made) == 1, "one that gives nothing it makes")
+    to = f"action=edit&id={one('SELECT id FROM staff_roles WHERE name = ' + chr(39) + 'Deputy' + chr(39))}"
+    make(head, "Deputy", to, credit_user=1, day_money=100000)
+    check(num("SELECT credit_user FROM staff_roles WHERE name = 'Deputy'") == 0, "and does not turn that one into one that gives")
+    make(admin, "Deputy", to, credit_user=1, day_money=100000)
+    check(num("SELECT credit_user FROM staff_roles WHERE name = 'Deputy'") == 1, "an administrator does")
+    make(head, "Deputy", to, credit_user=1, day_money=50000)
+    check(num("SELECT k.day_money FROM v4_staff_ranks AS k INNER JOIN staff_roles AS r ON r.id = k.role WHERE r.name = 'Deputy'") == 50000, "after which a rank with a limit may still change it")
+    sql("DELETE k FROM v4_staff_ranks AS k INNER JOIN staff_roles AS r ON r.id = k.role WHERE r.name = 'Deputy'; DELETE FROM staff_roles WHERE name = 'Deputy'")
+
+
+def for_higher(admin, head):
+    """what is more than they have left today waits for somebody higher, and is not held back from them"""
+    later = int(time.time()) + 90000          # so that midnight makes no difference
+    for took in (False, True):
+        sql(CLEAN + f"; UPDATE users SET money = 0; INSERT INTO v4_staff_acts (`by`, target, kind, amount, reason, at) VALUES (3, 4, 'money', 99999, 'Before', {later}); INSERT INTO v4_staff_asks (`by`, target, kind, amount, reason, at) VALUES (4, 2, 'money', 60001, 'Lost', 100)")
+        ask = one("SELECT id FROM v4_staff_asks")
+        post = {"case": "ask", "ref": ask, "do": "approve"}
+        if took:
+            send(head, "/staff_queue.php", f"name='ref' value='{ask}'", {**post, "do": "take"})
+        send(head, "/staff_queue.php", f"name='ref' value='{ask}'", post)
+        check(num("SELECT money FROM users WHERE userid = 2") == 0, "a request that is more than they have left is not approved")
+        out = send(admin, "/staff_queue.php", f"name='ref' value='{ask}'", post)
+        check(one("SELECT state FROM v4_staff_asks") == "given", "and an administrator approves it at once" + (", though the other had taken it in hand" if took else ""), words(out)[:300])
+
+
+def form_right(admin, s):
+    """the edit form gives no ban to somebody whose role does not punish"""
+    sql(CLEAN + "; INSERT INTO staff_roles (name, manage_users) VALUES ('Clerk', 1)")
+    rank(3, "Clerk")
+    for col, why in (("mailban", "mb_reason"), ("forumban", "fb_reason")):
+        out = edit(s, 2, **{col: 5, why: "On the form"})
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0 and "does not cover" in words(out), f"a role without punishments sets no {col} on the edit form", words(out)[:300])
+    edit(s, 2, duties="Sweeps up")
+    check(one("SELECT duties FROM users WHERE userid = 2") == "Sweeps up", "and still edits the rest")
+    rank(3, "")
+    sql("DELETE FROM staff_roles WHERE name = 'Clerk'; UPDATE users SET duties = 'N/A' WHERE userid = 2")
+
+
 def asked_shorter(admin, mod, senior):
     """what is asked for and approved goes by the same rule"""
     sql(CLEAN)
@@ -241,6 +398,35 @@ def contests(admin, gm):
     check(num(f"SELECT COUNT(*) FROM inventory WHERE inv_itemid = {purse}") == 0, "nor is a thing given for its price when there is money inside")
     send(admin, "/staff_items.php?action=giveitem", "name='qty'", {"user": 2, "item": purse, "qty": 1})
     check(num(f"SELECT COUNT(*) FROM inventory WHERE inv_itemid = {purse}") == 1, "an administrator still gives it")
+    sql("INSERT INTO items (itmtype, itmname, itmdesc, itmbuyprice, itmsellprice, itmbuyable, effect1_on, effect1, effect2_on, effect2, effect3_on, effect3, weapon, armor) SELECT itmtype, 'Heirloom', 'Old', 0, 0, 0, 0, '', 0, '', 0, '', 0, 0 FROM items LIMIT 1")
+    bare = one("SELECT itmid FROM items WHERE itmname = 'Heirloom'")
+    for s, has, what in ((gm, 0, "nor one that has no price at all"), (admin, 1, "and an administrator gives that too")):
+        send(s, "/staff_items.php?action=giveitem", "name='qty'", {"user": 2, "item": bare, "qty": 1})
+        check(num(f"SELECT COUNT(*) FROM inventory WHERE inv_itemid = {bare}") == has, what)
+    # a ready one whose mark has paid somebody is not called off and begun again
+    sql(CLEAN + "; DELETE FROM v4_contests")
+    start = {"do": "again", "from": "vault", "hours": 0, "when": "now"}
+    runs = "SELECT COUNT(*) FROM v4_contests WHERE status = 'open'"
+
+    def off(s):
+        send(s, "/staff_contests.php", "value='cancel'", {"do": "cancel", "id": one("SELECT id FROM v4_contests WHERE status = 'open'"), "sure": 1})
+    send(gm, "/staff_contests.php", "value='again'", start)
+    off(gm)
+    send(gm, "/staff_contests.php", "value='again'", start)
+    check(num(runs) == 1, "a ready one that was called off before it paid anybody can be started again")
+    sql("UPDATE v4_contests SET mark_paid = 1 WHERE status = 'open'")
+    off(gm)
+    out = send(gm, "/staff_contests.php", "value='again'", start)
+    check(num(runs) == 0, "one whose mark had paid is not started again to pay it twice", words(out)[:300])
+    send(gm, "/staff_contests.php", "value='again'", {**start, "from": "bread"})
+    check(num(runs) == 1, "another one is")
+    sql("UPDATE v4_contests SET status = 'cancelled' WHERE status = 'open'; UPDATE v4_contests SET ends = 200 WHERE mark_paid = 1")
+    send(gm, "/staff_contests.php", "value='again'", start)
+    check(num(runs) == 1, "and so is the same one once its time is over")
+    sql("UPDATE v4_contests SET status = 'cancelled', mark_paid = 1, ends = UNIX_TIMESTAMP() + 40000")
+    send(admin, "/staff_contests.php", "value='again'", start)
+    check(num(runs) == 1, "an administrator starts it whenever they like")
+    sql(CLEAN + "; DELETE FROM v4_contests")
 
 
 def gangs(admin, head):
@@ -291,6 +477,28 @@ def private(admin, mod):
         page, all_of_it = (s.get(f"/staff_logs.php?action={log}")[2] for s in (mod, admin))
         check("10.9.8.1" not in page and "10.9.8.2" in page, f"{log}: an address is shown as the player's file would show it")
         check("10.9.8.1" in all_of_it, "and an administrator sees both")
+    # one address on both sides: the mark would say what the hidden one is
+    sql("UPDATE itemxferlogs SET ixTOIP = ixFROMIP; UPDATE cashxferlogs SET cxTOIP = cxFROMIP; UPDATE v4_deals SET ip_b = ip_a; DELETE FROM bankxferlogs; DELETE FROM crystalxferlogs; "
+        "INSERT INTO bankxferlogs (cxFROM, cxTO, cxAMOUNT, cxTIME, cxFROMIP, cxTOIP, cxBANK) VALUES (1, 3, 5, 5, '10.9.8.1', '10.9.8.1', 'bank'); INSERT INTO crystalxferlogs (cxFROM, cxTO, cxAMOUNT, cxTIME, cxFROMIP, cxTOIP) VALUES (2, 1, 5, 5, '10.9.8.1', '10.9.8.1')")
+    mark = "<span class='tag bad'>Same IP</span>"
+    for log in ("itmlogs", "cashlogs", "deals", "banklogs", "cryslogs"):
+        page, all_of_it = (s.get(f"/staff_logs.php?action={log}")[2] for s in (mod, admin))
+        check(mark not in page and mark in all_of_it, f"{log}: the mark for one address does not give a hidden one away", (page.count(mark), all_of_it.count(mark)))
+    sql("UPDATE itemxferlogs SET ixFROM = 5")
+    check(mark in mod.get("/staff_logs.php?action=itmlogs")[2], "between two players it is there")
+    # nor do the pages that look one address up
+    sql("UPDATE users SET lastip = '10.9.8.1', lastip_login = '10.9.8.1', lastip_signup = '10.9.8.1', laston = UNIX_TIMESTAMP() WHERE userid IN (1, 2, 5)")
+    page = send(mod, PLACE + "ipform", "name='ip'", {"ip": "10.9.8.1"}, PLACE + "ipsub")
+    own = send(mod, "/staff_player.php?u=2&tab=same", "value='address'", {"read": "address"})
+    seen = [re.findall(r"</a> \[(\d+)\]", part) for part in (page[page.find("<h4>10.9.8.1"):], own[own.find("Others on the same address"):own.find("A family or a")])]
+    check("1" not in seen[0] and {"2", "5"} <= set(seen[0]), "the search by address leaves a superior out", seen)
+    check("1" not in seen[1] and "5" in seen[1], "and so does a player's file", seen)
+    page = mod.get("/staff_accounts.php")[2]
+    with_admin = [part for part in re.findall(r"<h5>.*?</ul>", page, re.S) if ">admin" in part or "admin and" in part or "and admin" in part]
+    check(with_admin != [] and not any("10.9.8.1" in part for part in with_admin) and "10.9.8.1" in page, "and the shared accounts", (len(with_admin), words(page)[:400]))
+    page = admin.get("/staff_accounts.php")[2]
+    check(any("10.9.8.1" in part for part in re.findall(r"<h5>.*?</ul>", page, re.S) if "admin" in part), "an administrator is told")
+    sql("UPDATE users SET lastip = '127.0.0.1', lastip_signup = '127.0.0.1', lastip_login = '127.0.0.1'")
     rank(3, "Senior Moderator")
     sql("INSERT INTO inventory (inv_itemid, inv_userid, inv_qty) SELECT itmid, u.userid, 1 FROM items, (SELECT 1 AS userid UNION SELECT 4) AS u WHERE itmname = 'Rare Trophy'")
     seen = [send(mod, "/staff_users.php?action=invbeg", "name='user'", {"user": u}, "/staff_users.php?action=invuser") for u in (1, 4)]
@@ -299,12 +507,12 @@ def private(admin, mod):
 
 
 class Holder:
-    """another connection, holding a lock of the database's by name"""
+    """another connection, holding a lock of the database's by name, or a row"""
 
-    def __init__(self, name):
+    def __init__(self, name="", row=""):
         c = config()
         self.p = subprocess.Popen([shutil.which("mariadb") or shutil.which("mysql"), "-h", c["hostname"], "-u", c["username"], f"-p{c['password']}", c["database"], "-N", "-B", "-n"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        self.p.stdin.write(f"SELECT GET_LOCK(CONCAT('{name}', '_', LEFT(MD5(DATABASE()), 16)), 5);\n")
+        self.p.stdin.write(f"BEGIN;\n{row};\n" if row else f"SELECT GET_LOCK(CONCAT('{name}', '_', LEFT(MD5(DATABASE()), 16)), 5);\n")
         self.p.stdin.flush()
         self.has = self.p.stdout.readline().strip() == "1"
 
@@ -364,6 +572,17 @@ def left_behind(srv, admin):
     check(num("SELECT COUNT(*) FROM v3_spouses") == 2 and num("SELECT COUNT(*) FROM v3_joint") == 1, "a marriage of two who are here is left alone")
 
 
+def put_back():
+    """a retirement that is put back and carried out again does not pay the heir again"""
+    out = subprocess.run(["php", os.path.join(ROOT, "tests", "v4", "hole_staff_engine.php")], capture_output=True, text=True)
+    try:
+        r = json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        r = {"why": out.stdout + out.stderr, "has": [[0, 0]]}
+    check(r["why"] == [] and r["has"][0][0] > 0, "a player retires and is put back, three times", r)
+    check(len(r["has"]) == 3 and r["has"][0] == r["has"][1] == r["has"][2], "the heir's pocket money is paid the first time only", r)
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", "18302"))) as srv:
         def login(name, password):
@@ -378,22 +597,32 @@ def main():
         rank(3, "Head of Staff")
         accounts(admin, p2)
         form_bans(admin, p2)
+        new_givers(admin, p2)
         rank(4, "Game Master")
         approvals(p2)
+        for_higher(admin, p2)
         rank(4, "")
         gangs(admin, p2)
         rank(3, "Moderator")
         bans(admin, p2)
+        chat_lifts(admin, p2)
+        buried(admin, p2)
+        together(admin, p2)
         rank(4, "Senior Moderator")
         asked_shorter(admin, p2, p3)
+        rank(3, "Senior Moderator")
+        appeals(admin, p2, p3)
         rank(4, "")
+        rank(3, "Moderator")
         sentence(admin, p2)
         private(admin, p2)
         rank(3, "Game Master")
         contests(admin, p2)
         one_day(p2)
         rank(3, "")
+        form_right(admin, p2)
         sql(CLEAN)
+        put_back()
         left_behind(srv, admin)
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     bad = re.findall(r"PHP (?:Warning|Notice|Deprecated|Fatal|Parse)[^\n]*", log)

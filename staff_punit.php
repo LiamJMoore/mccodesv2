@@ -97,12 +97,14 @@ function pardon_page(string $kind): void
             $said = staff_error('There is no such player.');
         } elseif ($id === (int)$userid && !check_access('administrator')) {
             $said = staff_error('Somebody else has to lift a punishment of your own.');
-        } elseif (($why = pardon_wrong($kind, $id)) !== '') {
-            $said = staff_error($why);
         } else {
-            $freed = $db->transaction(function () use ($db, $id, $target, $kind, $column, $tell, $userid): bool {
+            $why = $db->transaction(function () use ($db, $id, $target, $kind, $column, $tell, $userid): string {
+                $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+                if (($why = pardon_wrong($kind, $id)) !== '') {
+                    return $why;
+                }
                 if ($db->exec("UPDATE `users` SET `{$column}` = 0 WHERE `userid` = ? AND `{$column}` > 0", [$id]) !== 1) {
-                    return false;
+                    return 'That player is not under that punishment.';
                 }
                 if ($kind === 'fed') {
                     $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
@@ -112,9 +114,9 @@ function pardon_page(string $kind): void
                 }
                 $db->exec('UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = ? AND `undone` = 0', [time(), (int)$userid, $id, $kind]);
                 staff_log(['fed' => 'Unfedded', 'mail' => 'Un-mailbanned', 'forum' => 'Un-forumbanned'][$kind] . " {$target['username']} [{$id}]");
-                return true;
+                return '';
             });
-            $said = $freed ? staff_done("{$target['username']} [{$id}]: " . ($kind === 'fed' ? 'let out.' : 'ban lifted.')) : staff_error('That player is not under that punishment.');
+            $said = $why === '' ? staff_done("{$target['username']} [{$id}]: " . ($kind === 'fed' ? 'let out.' : 'ban lifted.')) : staff_error($why);
         }
     }
     $who = punished($column);
@@ -135,14 +137,15 @@ function sentence_page(): void
             $said = staff_error('Choose a player and give a number of days and a reason.');
         } elseif (!staff_may_touch($id) || $id === (int)$userid) {
             $said = staff_error('You cannot change that player\'s sentence.');
-        } elseif (($why = pardon_wrong('fed', $id)) !== '') {
-            $said = staff_error($why);
         } elseif (($most = staff_limit('max_jail')) !== null && $days > $most) {
             $said = staff_error($most === 0 ? 'Your rank cannot set a sentence. Ask somebody higher.' : 'The longest sentence your rank can set is ' . staff_count($most, 'day') . '. Ask somebody higher for more.');
         } else {
-            $done = $db->transaction(function () use ($db, $id, $target, $days, $reason, $userid): bool {
+            $why = $db->transaction(function () use ($db, $id, $target, $days, $reason, $userid): string {
                 if ((int)$db->value('SELECT `fedjail` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id], 0) === 0) {
-                    return false;
+                    return 'That player is not in federal jail.';
+                }
+                if (($why = pardon_wrong('fed', $id)) !== '') {
+                    return $why;
                 }
                 $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
                 $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => (int)$userid, 'fed_reason' => $reason]);
@@ -152,9 +155,9 @@ function sentence_page(): void
                 $line = (int)$db->value('SELECT LAST_INSERT_ID()');
                 $act = $db->insert('v4_staff_acts', ['by' => (int)$userid, 'target' => $id, 'kind' => 'fed', 'amount' => $days, 'reason' => text_cut($reason, MCC_STAFF_REASON), 'at' => time(), 'log' => $line]);
                 event_add($id, 'Staff made a decision about you. Your time in federal jail is now ' . staff_amount('fed', $days) . '. Reason: ' . text_show($reason) . ". <a href='decisions.php?id={$act}'>Read it, or appeal</a>");
-                return true;
+                return '';
             });
-            $said = $done ? staff_done("{$target['username']}'s sentence is now {$days} days.") : staff_error('That player is not in federal jail.');
+            $said = $why === '' ? staff_done("{$target['username']}'s sentence is now {$days} days.") : staff_error($why);
         }
     }
     $who = [];
@@ -166,11 +169,11 @@ function sentence_page(): void
             : "<p class='quiet'>Nobody is in federal jail.</p>");
 }
 
-/** Who was last seen on an address, richest information first for spotting one person with several accounts. */
+/** Who was last seen on an address, richest information first for spotting one person with several accounts. Staff whose address is kept from you are left out. */
 function ip_users(string $ip): array
 {
     global $db;
-    return $db->all('SELECT `userid`, `username`, `level`, `money`, `fedjail`, EXISTS(SELECT 1 FROM `users_roles` AS `ur` WHERE `ur`.`userid` = `users`.`userid`) AS `staff` FROM `users` WHERE `lastip` = ? ORDER BY `userid` LIMIT 500', [$ip]);
+    return array_filter($db->all('SELECT `userid`, `username`, `level`, `money`, `fedjail`, EXISTS(SELECT 1 FROM `users_roles` AS `ur` WHERE `ur`.`userid` = `users`.`userid`) AS `staff` FROM `users` WHERE `lastip` = ? ORDER BY `userid` LIMIT 500', [$ip]), fn (array $r): bool => !staff_private((int)$r['userid']));
 }
 
 function ip_page(string $said = '', string $ip = ''): void
