@@ -38,7 +38,8 @@ if (!$mine) {
 $metals = medal_metals();
 $token = $mine ? request_csrf_code('medals') : '';          // one for both forms: a second would end the first
 $of = array_sum(array_map('count', $case));
-$done = fn (array $a): float => min(1, ($totals[$a['stat']] ?? 0) / $a['target']);
+$counts = progress_for_medals($who, $totals);                // what is said of a medal goes by these, and the honours by all of it
+$done = fn (array $a): float => min(1, ($counts[$a['stat']] ?? 0) / $a['target']);
 $worth = fn (string $k): string => money_formatter(MCC_ACHIEVEMENTS[$k]['money']) . (MCC_ACHIEVEMENTS[$k]['crystals'] ? ' and ' . MCC_ACHIEVEMENTS[$k]['crystals'] . ' gold' : '') . (achievement_merit($k) ? ', and a merit' : '');
 $short = fn (int $n): string => $n >= 1000000 ? rtrim(rtrim(number_format(floor($n / 10000) / 100, 2), '0'), '.') . 'm' : ($n >= 10000 ? number_format(intdiv($n, 1000)) . 'k' : number_format($n));
 
@@ -54,7 +55,7 @@ if ($one !== '') {
     $quiet = in_array($a['stat'], MCC_QUIET_COUNTERS, true);
     echo "<section class='one' id='one'>" . medal_svg($one, $have, 190) . '<div><h4>' . e($a['name']) . '</h4><p>' . e(achievement_goal($a)) . '.</p><dl><div><dt>' . MCC_MEDAL_METALS[$metals[$one]][0] . '</dt><dd>'
         . ($n === 0 ? 'Nobody has it yet' : ($have && $n === 1 ? ($mine ? 'Nobody else has it' : 'Only they have it') : number_format($n) . ' of ' . number_format($people) . ' people have it')) . "</dd></div><div><dt>Worth</dt><dd>" . $worth($one) . '</dd></div>'
-        . ($have ? '<div><dt>' . ($mine ? 'Yours since' : 'Theirs since') . '</dt><dd>' . date('j F Y', $earned[$one]) . '</dd></div>' : ($mine ? '<div><dt>So far</dt><dd>' . $short(min($a['target'], $totals[$a['stat']] ?? 0)) . ' of ' . $short($a['target']) . '</dd></div>' : '')) . '</dl>';
+        . ($have ? '<div><dt>' . ($mine ? 'Yours since' : 'Theirs since') . '</dt><dd>' . date('j F Y', $earned[$one]) . '</dd></div>' : ($mine ? '<div><dt>So far</dt><dd>' . $short(min($a['target'], $counts[$a['stat']] ?? 0)) . ' of ' . $short($a['target']) . '</dd></div>' : '')) . '</dl>';
     if ($have && $mine) {
         echo $quiet ? "<p class='quiet'>Nobody else is shown this one.</p>" : (medal_worn($userid) === $one ? "<p class='quiet'>You are known by it, on your profile.</p>" : play_form('achievements.php?m=' . $one, 'medals', '<button>Be known as ' . e($a['name']) . '</button>', ['do' => 'wear', 'm' => $one], '', $token));
     }
@@ -102,7 +103,7 @@ foreach ($case as $shelf => $keys) {
     foreach ($keys as $key) {
         $a = MCC_ACHIEVEMENTS[$key];
         $have = isset($earned[$key]);
-        $now = min($a['target'], $totals[$a['stat']] ?? 0);
+        $now = min($a['target'], $counts[$a['stat']] ?? 0);
         echo '<li class="' . ($have ? 'have' : 'want') . '">' . medal_svg($key, $have) . "<b><a href='achievements.php?" . ($mine ? '' : "u={$who}&amp;") . "m={$key}'>" . e($a['name']) . '</a></b><span>' . e(achievement_goal($a)) . '</span><small>'
             . ($have ? 'Unlocked ' . date('j M Y', $earned[$key]) . "<em class='vh'>, " . strtolower(MCC_MEDAL_METALS[$metals[$key]][0]) . '</em>' : ($now > 0 && $a['target'] > 1 ? $short($now) . ' of ' . $short($a['target']) . '. ' : '') . 'Pays ' . $worth($key)) . '</small></li>';
     }

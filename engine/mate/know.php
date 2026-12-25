@@ -644,7 +644,7 @@ function mate_a_bounty(array $x): array
 
 function mate_a_medal(array $x): array
 {
-    $did = once('mate_progress', fn (): array => progress_all($x['id']));
+    $did = progress_for_medals($x['id'], once('mate_progress', fn (): array => progress_all($x['id'])));
     $have = achievements_earned($x['id']);
     $near = [];
     foreach (MCC_ACHIEVEMENTS as $k => $a) {
