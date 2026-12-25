@@ -104,21 +104,29 @@ function invite_clean(int $friend, int $by): bool
             return false;
         }
     }
-    $mine = array_values(array_diff(array_unique([(string)$u[$friend]['lastip'], (string)$u[$friend]['lastip_login'], (string)$u[$friend]['lastip_signup']]), MCC_ACCT_NOT_ADDRESSES));
+    $all = ['lastip', 'lastip_login', 'lastip_signup'];
+    $mine = accounts_homes($u[$friend], $all);
     if ($mine === []) {
         return true;
     }
-    $in = implode(', ', array_fill(0, count($mine), '?'));
-    $near = $db->all("SELECT `userid`, `lastip`, `lastip_login`, `lastip_signup` FROM `users` WHERE `userid` <> ? AND (`userid` = ? OR `userid` IN (SELECT `friend` FROM `v4_invites` WHERE `by` = ?)) AND (`lastip` IN ({$in}) OR `lastip_login` IN ({$in}) OR `lastip_signup` IN ({$in})) LIMIT 50",
-        [$friend, $by, $by, ...$mine, ...$mine, ...$mine]);
-    foreach ($near as $r) {
-        foreach (array_intersect($mine, [(string)$r['lastip'], (string)$r['lastip_login'], (string)$r['lastip_signup']]) as $ip) {
-            if (!household_same([$friend, (int)$r['userid']]) && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE (`lastip` = ? OR `lastip_login` = ? OR `lastip_signup` = ?) AND `userid` <> ? AND `userid` NOT IN (SELECT `friend` FROM `v4_invites` WHERE `by` = ?)', [$ip, $ip, $ip, $by, $by]) <= MCC_ACCT_CROWD) {
+    $crowd = [];
+    foreach ($db->all('SELECT `userid`, `lastip`, `lastip_login`, `lastip_signup` FROM `users` WHERE `userid` <> ? AND (`userid` = ? OR `userid` IN (SELECT `friend` FROM `v4_invites` WHERE `by` = ?))', [$friend, $by, $by]) as $r) {
+        foreach (array_intersect($mine, accounts_homes($r, $all)) as $home) {
+            if (!household_same([$friend, (int)$r['userid']]) && !($crowd[$home] ??= invite_crowd($home, $u[$friend], $by))) {
                 return false;
             }
         }
     }
     return true;
+}
+
+/** Whether a crowd uses a home of this friend's (accounts_crowds()), without counting whoever invited them and those they brought. $friend: a row with the three addresses. */
+function invite_crowd(string $home, array $friend, int $by): bool
+{
+    global $db;
+    $as = array_values(array_filter(array_unique([$friend['lastip'], $friend['lastip_login'], $friend['lastip_signup']]), fn (string $ip): bool => accounts_home($ip) === $home));      // where they signed up is kept only as it was written
+    return (int)$db->value('SELECT COUNT(*) FROM `users` WHERE (`lasthome` = ? OR `lasthome_login` = ? OR `lastip_signup` IN (' . implode(', ', array_fill(0, count($as) ?: 1, '?')) . ')) AND `laston` > ? AND `level` >= ? AND `userid` <> ? AND `userid` NOT IN (SELECT `friend` FROM `v4_invites` WHERE `by` = ?)',
+        [$home, $home, ...($as ?: [$home]), time() - MCC_ACCT_DAYS * 86400, MCC_DAILY_KNOWN, $by, $by], 0) > MCC_ACCT_CROWD;
 }
 
 /** The friend says it is nobody's business. What was still to come for either side is not paid, nor told. False if there is nothing to end. */

@@ -113,7 +113,7 @@ function gang_roll_worth(array $winner, array $loser, int $gang, int $roll): arr
     if ((int)$loser['user_level'] !== 0 && (int)$loser['level'] < MCC_ROLL_LEVEL) {
         return [0, 'Nobody below level ' . MCC_ROLL_LEVEL . ' counts towards a roll. Pick on somebody your own size.'];
     }
-    if ((string)$loser['lastip'] !== '' && $loser['lastip'] === $winner['lastip'] && $loser['lastip'] !== '127.0.0.1') {          // behind a proxy that is not set up, everybody has that one
+    if (($home = accounts_home((string)$loser['lastip'])) !== '' && $home === accounts_home((string)$winner['lastip'])) {          // behind a proxy that is not set up, everybody has that one
         return [0, 'That one does not count towards the roll.'];
     }
     if ($db->value('SELECT 1 FROM `v4_roll_hits` WHERE `roll` = ? AND `victim` = ?', [$roll, (int)$loser['userid']]) !== null) {

@@ -162,7 +162,7 @@ if ($tab === 'about') {
         $ip = $db->row('SELECT `lastip`, `lastip_login`, `lastip_signup`, `email` FROM `users` WHERE `userid` = ?', [$id]);
         echo "<h4>Where they play from</h4><dl class='file-facts'><div><dt>Last page</dt><dd>" . e((string)$ip['lastip']) . '</dd></div><div><dt>Last login</dt><dd>' . e((string)$ip['lastip_login']) . '</dd></div><div><dt>Sign-up</dt><dd>' . e((string)$ip['lastip_signup']) . '</dd></div>' . (staff_can('manage_users') ? '<div><dt>Email</dt><dd>' . e((string)$ip['email']) . '</dd></div>' : '') . '</dl>';
         $rows = [];
-        foreach ((string)$ip['lastip'] === '' ? [] : $db->all('SELECT `userid`, `username`, `level`, `laston` FROM `users` WHERE `lastip` = ? AND `userid` <> ? ORDER BY `laston` DESC LIMIT 50', [(string)$ip['lastip'], $id]) as $o) {
+        foreach ((string)$ip['lastip'] === '' ? [] : $db->all('SELECT `userid`, `username`, `level`, `laston` FROM `users` WHERE (`lastip` = ? OR (`lasthome` <> ? AND `lasthome` = ?)) AND `userid` <> ? ORDER BY `laston` DESC LIMIT 50', [(string)$ip['lastip'], '', accounts_home((string)$ip['lastip']), $id]) as $o) {
             if (staff_private((int)$o['userid'])) {
                 continue;                              // their address would be the one shown above
             }

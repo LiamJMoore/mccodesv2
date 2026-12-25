@@ -290,8 +290,8 @@ check(invite_clean($f4, $me), 'an address that is nobody\'s says nothing');
 $crowd = function (int $n, int $by) use ($db, &$person): array {
     $ids = [];
     for ($i = 0; $i < $n; $i++) {
-        $ids[] = $x = $person('Crowd ' . chr(65 + $i) . ($by > 0 ? ' Own' : ' Other'), 2);
-        $db->exec("UPDATE `users` SET `lastip` = '10.78.0.1' WHERE `userid` = ?", [$x]);
+        $ids[] = $x = $person('Crowd ' . chr(65 + $i) . ($by > 0 ? ' Own' : ' Other'), 5);
+        $db->exec("UPDATE `users` SET `lastip` = '10.78.0.1', `lasthome` = '10.78.0.1', `laston` = UNIX_TIMESTAMP() WHERE `userid` = ?", [$x]);
         $by > 0 && invite_begin($x, $by, time());
     }
     return $ids;
@@ -300,7 +300,7 @@ $own = $crowd(MCC_ACCT_CROWD + 2, $me);
 check(!invite_clean($own[0], $me), 'and a crowd of your own making is not a crowd');
 $crowd(MCC_ACCT_CROWD, 0);
 check(!invite_clean($own[0], $me), 'nor one that is not large enough without it');
-$db->exec("UPDATE `users` SET `lastip` = '10.78.0.1' WHERE `userid` = ?", [$person('One More', 2)]);
+$db->exec("UPDATE `users` SET `lastip` = '10.78.0.1', `lasthome` = '10.78.0.1', `laston` = UNIX_TIMESTAMP() WHERE `userid` = ?", [$person('One More', 5)]);
 check(invite_clean($own[0], $me), 'an address that really is a crowd\'s says nothing');
 $db->exec('UPDATE `users` SET `fedjail` = 1 WHERE `userid` = ?', [$f4]);
 check(!invite_clean($f4, $me), 'nothing for anybody in federal jail');

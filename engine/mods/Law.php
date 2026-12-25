@@ -1025,7 +1025,7 @@ function law_stand_no(array $me, array $p, array $c, array $them, int $already):
         $c['state'] !== 'open' || isset($c['court']['round']) => 'It is too late for that.',
         (int)$me['level'] < MCC_LAW_LEVEL || (int)$me['signedup'] > time() - 7 * 86400 => 'The court would like a witness who has been in the city a week, and is at least level ' . MCC_LAW_LEVEL . '.',
         $p['state'] !== '' => 'You have a case of your own.',
-        (string)$me['lastip'] === (string)$them['lastip'] => 'The court would like to hear from somebody who does not live with you.',
+        mcc_address((string)$me['lastip']) === mcc_address((string)$them['lastip']) => 'The court would like to hear from somebody who does not live with you.',
         $p['stood_at'] > time() - 7 * 86400 => 'You have stood up for somebody this week. Twice, and they start to wonder about you.',
         $already >= 3 => 'Three people have stood up already. The jury has the idea.',
         default => null,

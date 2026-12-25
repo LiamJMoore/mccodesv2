@@ -96,12 +96,15 @@ check(king_act($user(2), 'endorse', $c) !== null && king_act($user(4), 'endorse'
 $blank();
 $db->exec("UPDATE `users` SET `lastip` = '198.51.100.9', `lastip_login` = '198.51.100.9', `lastip_signup` = '198.51.100.9' WHERE `userid` IN (2, 3)");
 $db->exec("UPDATE `users` SET `lastip` = '198.51.100.9', `lastip_login` = '198.51.100.9' WHERE `userid` = 4 OR `userid` IN (" . implode(', ', array_slice($ids, 5, 14)) . ')');
+accounts_homes_fill();
+$db->exec("UPDATE `users` SET `level` = GREATEST(`level`, 5), `laston` = UNIX_TIMESTAMP() WHERE `lasthome` = '198.51.100.9'");
 $kin = [accounts_kin(2, [3, 4]), accounts_kin(4, [2, 3])];
 check($kin === [[3], []], 'an address full of people hides nobody who signed up there too, and accuses nobody else', $kin);
 $db->exec('UPDATE `users` SET `signedup` = `signedup` - 9 * 86400 WHERE `userid` = 3');
 check(accounts_kin(2, [3, 4]) === [], 'nor somebody who signed up there another week');
 $db->exec("UPDATE `users` SET `lastip` = '127.0.0.1', `lastip_login` = '127.0.0.1', `lastip_signup` = '127.0.0.1'");
 $db->exec("UPDATE `users` SET `lastip` = '198.51.100.9' WHERE `userid` IN (2, 3)");
+accounts_homes_fill();
 $few = accounts_kin(2, [3, 4]);
 $db->exec('INSERT INTO `v4_household_members` (`house`, `userid`) VALUES (77, 2), (77, 3)');
 check($few === [3] && accounts_kin(2, [3, 4]) === [] && accounts_kin(2, [2]) === [] && array_keys(accounts_shared([2, 3])) === [], 'two at one address are one, unless staff know the household', $few);

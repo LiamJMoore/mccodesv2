@@ -8,7 +8,9 @@ declare(strict_types=1);
  * What counts, for each pair of accounts:
  *   - the same device. Once a day a player's browser is known by a random number in a cookie. The game keeps only a
  *     fingerprint of that number, nothing about the browser, and forgets it MCC_ACCT_DAYS after it was last seen;
- *   - the same address (the three the game has always kept for each account);
+ *   - the same address (the three the game has always kept for each account). What is compared is not the address but the home it stands
+ *     for, or whoever has a whole street of them would be a street of people: accounts_home(). `users` has that beside the first two, in
+ *     `lasthome` and `lasthome_login`, for finding who else is there. Staff read the address itself;
  *   - gifts that only ever go one way.
  * What counts against it: being in the same gang, or married in the game, where giving is ordinary.
  *
@@ -25,6 +27,59 @@ const MCC_ACCT_POINTS = ['device' => 5, 'address' => 2, 'signup' => 1, 'gifts' =
 const MCC_ACCT_STRONG = 7;                 // a device and an address, or a device and gifts
 const MCC_ACCT_FAIR = 4;
 const MCC_ACCT_NOT_ADDRESSES = ['', '127.0.0.1', '::1', '0.0.0.0'];      // what an account made by staff, or a game behind a proxy, has
+
+/** The home an address stands for, or '' when it says nothing about anybody. Which addresses are the same one is for mcc_address() to say. */
+function accounts_home(string $ip): string
+{
+    $home = substr(mcc_address($ip), 0, 45);
+    return in_array($ip, MCC_ACCT_NOT_ADDRESSES, true) || in_array($home, MCC_ACCT_NOT_ADDRESSES, true) ? '' : $home;
+}
+
+/** The homes in a row of `users`: where they were last seen and where they logged in, or whichever columns are asked for. Each once, and never ''. */
+function accounts_homes(array $row, array $columns = ['lastip', 'lastip_login']): array
+{
+    return array_values(array_diff(array_unique(array_map(fn (string $c): string => accounts_home(trim((string)$row[$c])), $columns)), ['']));
+}
+
+/** Write the homes of everybody who was here before there was a place for them. Schema step 448 has it done; it may be done again. */
+function accounts_homes_fill(): void
+{
+    global $db;
+    for ($last = 0; $rows = $db->all('SELECT `userid`, `lastip`, `lastip_login`, `lasthome`, `lasthome_login` FROM `users` WHERE `userid` > ? ORDER BY `userid` LIMIT 1000', [$last]); $last = (int)end($rows)['userid']) {
+        $db->transaction(function () use ($db, $rows): void {
+            foreach ($rows as $r) {
+                $homes = [accounts_home((string)$r['lastip']), accounts_home((string)$r['lastip_login'])];
+                if ($homes !== [$r['lasthome'], $r['lasthome_login']]) {
+                    $db->exec('UPDATE `users` SET `lasthome` = ?, `lasthome_login` = ? WHERE `userid` = ?', [...$homes, (int)$r['userid']]);
+                }
+            }
+        });
+    }
+}
+
+/**
+ * Which of these homes a crowd uses, and so say nothing about any two people there: [home => true]. Only accounts seen in the last MCC_ACCT_DAYS
+ * that have got to level MCC_DAILY_KNOWN are counted, or a handful made in a minute and left would hide the rest. One query for up to fifty.
+ */
+function accounts_crowds(array $homes): array
+{
+    global $db;
+    $out = [];
+    foreach (array_chunk(array_values(array_unique($homes)), 50) as $some) {
+        $ask = $with = [];
+        foreach ($some as $home) {
+            $ask[] = "SELECT ? AS `home`, COUNT(*) AS `n` FROM (SELECT `userid` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `level` >= ? UNION SELECT `userid` FROM `users` WHERE `lasthome_login` = ? AND `laston` > ? AND `level` >= ?) AS `x`";
+            $since = time() - MCC_ACCT_DAYS * 86400;
+            array_push($with, $home, $home, $since, MCC_DAILY_KNOWN, $home, $since, MCC_DAILY_KNOWN);
+        }
+        foreach ($db->all(implode(' UNION ALL ', $ask), $with) as $r) {
+            if ((int)$r['n'] > MCC_ACCT_CROWD) {
+                $out[(string)$r['home']] = true;
+            }
+        }
+    }
+    return $out;
+}
 
 /** Remember which device this account was used from. engine/boot.php calls it on every page; it does something once a day. */
 function accounts_mark(int $userid): void
@@ -101,17 +156,22 @@ function accounts_pairs(int $now): array
             }
         }
     }
-    $not = "'" . implode("', '", MCC_ACCT_NOT_ADDRESSES) . "'";
-    foreach ($db->all("SELECT `ip`, GROUP_CONCAT(DISTINCT `userid` ORDER BY `userid`) AS `who` FROM (
-                SELECT `userid`, `lastip` AS `ip` FROM `users` WHERE `user_level` > 0 AND `laston` > ? UNION ALL
-                SELECT `userid`, `lastip_login` FROM `users` WHERE `user_level` > 0 AND `laston` > ? UNION ALL
-                SELECT `userid`, `lastip_signup` FROM `users` WHERE `user_level` > 0 AND `laston` > ?) AS `x`
-            WHERE `ip` NOT IN ({$not}) GROUP BY `ip` HAVING COUNT(DISTINCT `userid`) BETWEEN 2 AND {$crowd} LIMIT 2000", [$since, $since, $since]) as $r) {
-        $all($r['who'], MCC_ACCT_POINTS['address'], fn (): string => 'Played from the same address, ' . $r['ip']);
+    $at = $from = $known = [];
+    foreach ($db->all('SELECT `userid`, `level`, `lastip`, `lastip_login`, `lastip_signup` FROM `users` WHERE `user_level` > 0 AND `laston` > ? ORDER BY `userid`', [$since]) as $r) {
+        $known[(int)$r['userid']] = (int)$r['level'] >= MCC_DAILY_KNOWN;
+        foreach (accounts_homes($r, ['lastip', 'lastip_login', 'lastip_signup']) as $home) {
+            $at[$home][] = (int)$r['userid'];
+        }
+        foreach (accounts_homes($r, ['lastip_signup']) as $home) {
+            $from[$home][] = (int)$r['userid'];
+        }
     }
-    foreach ($db->all("SELECT `lastip_signup` AS `ip`, GROUP_CONCAT(`userid` ORDER BY `userid`) AS `who` FROM `users` WHERE `user_level` > 0 AND `laston` > ? AND `lastip_signup` NOT IN ({$not})
-            GROUP BY `lastip_signup` HAVING COUNT(*) BETWEEN 2 AND " . MCC_ACCT_BUSY . ' LIMIT 2000', [$since]) as $r) {
-        $all($r['who'], MCC_ACCT_POINTS['signup'], fn (): string => 'Both signed up from ' . $r['ip']);
+    // where beginners make a crowd of it, the others are still looked at
+    $at = array_map(fn (array $who): array => count($who) > MCC_ACCT_CROWD ? array_filter($who, fn (int $id): bool => $known[$id]) : $who, $at);
+    foreach ([[$at, MCC_ACCT_CROWD, 'address', 'Played from the same address, '], [$from, MCC_ACCT_BUSY, 'signup', 'Both signed up from ']] as [$homes, $most, $what, $say]) {
+        foreach (array_slice(array_filter($homes, fn (array $who): bool => count($who) > 1 && count($who) <= $most), 0, 2000, true) as $home => $who) {
+            $all(implode(',', $who), MCC_ACCT_POINTS[$what], fn (): string => $say . $home);
+        }
     }
     foreach (accounts_gifts($since) as $g) {
         $sent = [];
@@ -360,7 +420,7 @@ function households(): array
 
 /**
  * Whether this account shares a device or an address with any of the others, by the rules of accounts_shared() below, which weighs every pair of them.
- * One query however many there are, and one more when an address is shared.
+ * One query however many there are, and one or two more when an address is shared.
  */
 function accounts_shares(int $userid, array $others): bool
 {
@@ -372,42 +432,24 @@ function accounts_shares(int $userid, array $others): bool
     [$in, $since] = [implode(', ', $others), time() - MCC_ACCT_DAYS * 86400];
     $rows = $db->all("SELECT `userid`, `lastip`, `lastip_login`, `userid` <> ? AND EXISTS (SELECT 1 FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` WHERE `a`.`userid` = ? AND `b`.`userid` = `users`.`userid` AND `a`.`last_at` > ? AND `b`.`last_at` > ?) AS `device`
         FROM `users` WHERE `userid` IN ({$in}, ?)", [$userid, $userid, $since, $since, $userid]);
-    $at = fn (array $r): array => array_diff(array_unique([(string)$r['lastip'], (string)$r['lastip_login']]), MCC_ACCT_NOT_ADDRESSES);
-    $mine = array_merge([], ...array_map($at, array_filter($rows, fn (array $r): bool => (int)$r['userid'] === $userid)));
+    $mine = array_merge([], ...array_map('accounts_homes', array_filter($rows, fn (array $r): bool => (int)$r['userid'] === $userid)));
     $near = [];
     foreach ($rows as $r) {
         if ((int)$r['device'] === 1) {
             return true;
         }
         if ((int)$r['userid'] !== $userid) {
-            foreach (array_intersect($at($r), $mine) as $ip) {
-                $near[$ip][] = (int)$r['userid'];
+            foreach (array_intersect(accounts_homes($r), $mine) as $home) {
+                $near[$home][] = (int)$r['userid'];
             }
         }
     }
+    $near = $near ? array_diff_key($near, accounts_crowds(array_map('strval', array_keys($near)))) : [];
     if (!$near) {
         return false;
     }
-    $ask = $with = [];
-    foreach (array_keys($near) as $ip) {
-        $ask[] = "SELECT 'at' AS `what`, ? AS `ip`, COUNT(*) AS `n` FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?";
-        array_push($with, (string)$ip, (string)$ip, (string)$ip);
-    }
-    $ask[] = "SELECT 'home', '', `b`.`userid` FROM `v4_household_members` AS `a` INNER JOIN `v4_household_members` AS `b` ON `b`.`house` = `a`.`house` WHERE `a`.`userid` = ? AND `b`.`userid` IN ({$in})";
-    $home = $crowd = [];
-    foreach ($db->all(implode(' UNION ALL ', $ask), [...$with, $userid]) as $r) {
-        if ($r['what'] === 'home') {
-            $home[] = (int)$r['n'];
-        } elseif ((int)$r['n'] > MCC_ACCT_CROWD) {
-            $crowd[(string)$r['ip']] = true;
-        }
-    }
-    foreach ($near as $ip => $who) {
-        if (!isset($crowd[$ip]) && array_diff($who, $home)) {
-            return true;
-        }
-    }
-    return false;
+    $known = $db->all("SELECT `b`.`userid` FROM `v4_household_members` AS `a` INNER JOIN `v4_household_members` AS `b` ON `b`.`house` = `a`.`house` WHERE `a`.`userid` = ? AND `b`.`userid` IN ({$in})", [$userid]);
+    return array_diff(array_merge(...array_values($near)), array_map('intval', array_column($known, 'userid'))) !== [];
 }
 
 /**
@@ -428,17 +470,14 @@ function accounts_shared(array $ids): array
         $by['device'][$r['mark']][] = (int)$r['userid'];
     }
     foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$marks})", $ids) as $r) {
-        foreach (array_unique([$r['lastip'], $r['lastip_login']]) as $ip) {
-            if (!in_array((string)$ip, MCC_ACCT_NOT_ADDRESSES, true)) {
-                $by['address'][$ip][] = (int)$r['userid'];
-            }
+        foreach (accounts_homes($r) as $home) {
+            $by['address'][$home][] = (int)$r['userid'];
         }
     }
+    $by['address'] = array_filter($by['address'] ?? [], fn (array $who): bool => count($who) > 1);
+    $by['address'] = array_diff_key($by['address'], $by['address'] ? accounts_crowds(array_map('strval', array_keys($by['address']))) : []);
     foreach (['device', 'address'] as $what) {
-        foreach ($by[$what] ?? [] as $key => $who) {
-            if (count($who) < 2 || ($what === 'address' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?', [(string)$key, (string)$key]) > MCC_ACCT_CROWD)) {
-                continue;
-            }
+        foreach ($by[$what] ?? [] as $who) {
             sort($who);
             foreach ($who as $i => $a) {
                 foreach (array_slice($who, $i + 1) as $b) {
@@ -454,7 +493,9 @@ function accounts_shared(array $ids): array
 
 /**
  * The other accounts that look like this player's own: the same device, or the same address. Staff's households are let off, and so is an
- * address that a crowd uses, unless $crowds. Nobody who has not been seen for MCC_ACCT_DAYS is among them. At most five queries.
+ * address that a crowd uses, unless $crowds. Nobody who has not been seen for MCC_ACCT_DAYS is among them. Where there are more than MCC_ACCT_CROWD
+ * accounts and it is not a crowd, because most of them are beginners, only those who are not are among them: somebody who has got somewhere is
+ * not taken for a class of schoolchildren, nor hidden behind one. At most six queries.
  */
 function accounts_others(int $userid, bool $crowds = false): array
 {
@@ -462,10 +503,14 @@ function accounts_others(int $userid, bool $crowds = false): array
     $since = time() - MCC_ACCT_DAYS * 86400;
     $out = array_column($db->all('SELECT DISTINCT `y`.`userid` FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` AND `y`.`userid` <> `x`.`userid` WHERE `x`.`userid` = ? AND `x`.`last_at` > ? AND `y`.`last_at` > ?', [$userid, $since, $since]), 'userid', 'userid');
     $me = $db->row('SELECT `lastip`, `lastip_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? [];
-    foreach (array_diff(array_unique($me), MCC_ACCT_NOT_ADDRESSES) as $ip) {
-        $here = array_column($db->all('SELECT `userid`, `laston` FROM `users` WHERE (`lastip` = ? OR `lastip_login` = ?) AND `userid` <> ?', [$ip, $ip, $userid]), 'laston', 'userid');
-        $seen = array_keys(array_filter($here, fn (int|string $at): bool => (int)$at > $since));
-        $out += $crowds || count($here) < MCC_ACCT_CROWD ? array_combine($seen, $seen) : [];
+    $homes = $me ? accounts_homes($me) : [];
+    $crowd = $crowds || !$homes ? [] : accounts_crowds($homes);
+    foreach ($homes as $home) {
+        if (!isset($crowd[$home])) {
+            $here = array_column($db->all('SELECT `userid`, `level` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `userid` <> ? UNION SELECT `userid`, `level` FROM `users` WHERE `lasthome_login` = ? AND `laston` > ? AND `userid` <> ?', [$home, $since, $userid, $home, $since, $userid]), 'level', 'userid');
+            $here = array_keys($crowds || count($here) < MCC_ACCT_CROWD ? $here : array_filter($here, fn (int|string $level): bool => (int)$level >= MCC_DAILY_KNOWN));
+            $out += array_combine($here, $here);
+        }
     }
     if ($out) {
         $home = array_column($db->all('SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?', [$userid]), 'userid');
@@ -477,7 +522,7 @@ function accounts_others(int $userid, bool $crowds = false): array
 /**
  * How many people these accounts are: [account => the account that stands for whoever it is], so count(array_unique()) is the number.
  * Two that share a device or an address are one, unless staff have marked them as a household. An address that a crowd uses says
- * nothing about any two of them, but it is never more than MCC_ACCT_BUSY people here. Three queries, and one for each address that is shared.
+ * nothing about any two of them, but it is never more than MCC_ACCT_BUSY people here. Three queries, and one when an address is shared.
  */
 function accounts_hands(array $ids): array
 {
@@ -488,27 +533,27 @@ function accounts_hands(array $ids): array
         return array_combine($ids, $ids);
     }
     $in = implode(', ', array_fill(0, count($ids), '?'));
-    $keys = $home = $used = $crowd = $seen = $out = [];
+    $keys = $house = $used = $crowd = $seen = $out = [];
     foreach ($db->all("SELECT `mark`, `userid` FROM `v4_marks` WHERE `userid` IN ({$in}) AND `last_at` > ?", [...$ids, time() - MCC_ACCT_DAYS * 86400]) as $r) {
         $keys[(int)$r['userid']][] = 'd ' . $r['mark'];
     }
     foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$in})", $ids) as $r) {
-        foreach (array_diff(array_unique([$r['lastip'], $r['lastip_login']]), MCC_ACCT_NOT_ADDRESSES) as $ip) {
-            $keys[(int)$r['userid']][] = 'a ' . $ip;
-            $used[$ip] = ($used[$ip] ?? 0) + 1;
+        foreach (accounts_homes($r) as $home) {
+            $keys[(int)$r['userid']][] = 'a ' . $home;
+            $used[$home] = ($used[$home] ?? 0) + 1;
         }
     }
     foreach ($db->all("SELECT `userid`, `house` FROM `v4_household_members` WHERE `userid` IN ({$in})", $ids) as $r) {
-        $home[(int)$r['userid']][] = (int)$r['house'];
+        $house[(int)$r['userid']][] = (int)$r['house'];
     }
-    foreach (array_filter($used, fn (int $n): bool => $n > 1) as $ip => $n) {
-        $crowd["a {$ip}"] = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?', [(string)$ip, (string)$ip]) > MCC_ACCT_CROWD;
+    foreach (accounts_crowds(array_map('strval', array_keys(array_filter($used, fn (int $n): bool => $n > 1)))) as $home => $yes) {
+        $crowd["a {$home}"] = $yes;
     }
     foreach ($ids as $id) {
         $hand = $id;
         foreach ($keys[$id] ?? [] as $key) {
             foreach ($crowd[$key] ?? false ? (count($seen[$key] ?? []) < MCC_ACCT_BUSY ? [] : array_slice($seen[$key], 0, 1)) : $seen[$key] ?? [] as $who) {
-                if (!array_intersect($home[$id] ?? [], $home[$who] ?? [])) {
+                if (!array_intersect($house[$id] ?? [], $house[$who] ?? [])) {
                     $hand = $who;
                     break 2;
                 }
@@ -534,25 +579,30 @@ function accounts_kin(int $player, array $others): array
     if (!$others) {
         return [];
     }
-    $not = implode(', ', array_fill(0, count(MCC_ACCT_NOT_ADDRESSES), '?'));
     $from = time() - MCC_ACCT_DAYS * 86400;
-    $rows = $db->all("SELECT * FROM (SELECT `o`.`userid`, `m`.`lastip` AS `here`, `m`.`lastip_login` AS `there`,
-            `m`.`lastip` NOT IN ({$not}) AND `m`.`lastip` IN (`o`.`lastip`, `o`.`lastip_login`) AS `at_here`, `m`.`lastip_login` NOT IN ({$not}) AND `m`.`lastip_login` IN (`o`.`lastip`, `o`.`lastip_login`) AS `at_there`,
-            `m`.`lastip_signup` = `o`.`lastip_signup` AND `m`.`lastip_signup` NOT IN ({$not}) AND ABS(CAST(`m`.`signedup` AS SIGNED) - CAST(`o`.`signedup` AS SIGNED)) < 604800 AS `signup`,
-            EXISTS (SELECT 1 FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` WHERE `x`.`userid` = `m`.`userid` AND `y`.`userid` = `o`.`userid` AND `x`.`last_at` > ? AND `y`.`last_at` > ?) AS `device`,
-            EXISTS (SELECT 1 FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = `m`.`userid` AND `y`.`userid` = `o`.`userid`) AS `house`
-        FROM `users` AS `m` INNER JOIN `users` AS `o` ON `o`.`userid` IN (" . implode(', ', array_fill(0, count($others), '?')) . ") WHERE `m`.`userid` = ?) AS `k`
-        WHERE `device` = 1 OR (`house` = 0 AND (`at_here` = 1 OR `at_there` = 1))", [...MCC_ACCT_NOT_ADDRESSES, ...MCC_ACCT_NOT_ADDRESSES, ...MCC_ACCT_NOT_ADDRESSES, $from, $from, ...$others, $player]);
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`lastip`, `u`.`lastip_login`, `u`.`lastip_signup`, `u`.`signedup`,
+            EXISTS (SELECT 1 FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` WHERE `x`.`userid` = ? AND `y`.`userid` = `u`.`userid` AND `x`.`last_at` > ? AND `y`.`last_at` > ?) AS `device`,
+            EXISTS (SELECT 1 FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ? AND `y`.`userid` = `u`.`userid`) AS `house`
+        FROM `users` AS `u` WHERE `u`.`userid` IN (' . implode(', ', array_fill(0, count($others) + 1, '?')) . ')', [$player, $from, $from, $player, $player, ...$others]);
+    $me = array_values(array_filter($rows, fn (array $r): bool => (int)$r['userid'] === $player))[0] ?? null;
+    if ($me === null) {
+        return [];
+    }
+    [$mine, $began] = [accounts_homes($me), accounts_homes($me, ['lastip_signup'])];
     $out = [];
     $crowd = null;
     foreach ($rows as $r) {
-        if ((int)$r['device'] !== 1 && (int)$r['signup'] !== 1) {
-            $crowd ??= $db->row('SELECT SUM(? IN (`lastip`, `lastip_login`)) AS `at_here`, SUM(? IN (`lastip`, `lastip_login`)) AS `at_there` FROM `users` WHERE `lastip` IN (?, ?) OR `lastip_login` IN (?, ?)', [$r['here'], $r['there'], $r['here'], $r['there'], $r['here'], $r['there']]);
-            if (!((int)$r['at_here'] === 1 && (int)$crowd['at_here'] <= MCC_ACCT_CROWD) && !((int)$r['at_there'] === 1 && (int)$crowd['at_there'] <= MCC_ACCT_CROWD)) {
-                continue;
-            }
+        if ((int)$r['userid'] === $player) {
+            continue;
         }
-        $out[] = (int)$r['userid'];
+        $near = (int)$r['house'] === 1 ? [] : array_intersect($mine, accounts_homes($r));
+        if ($near && (int)$r['device'] !== 1 && !(array_intersect($began, accounts_homes($r, ['lastip_signup'])) && abs((int)$me['signedup'] - (int)$r['signedup']) < 604800)) {
+            $crowd ??= accounts_crowds($mine);
+            $near = array_filter($near, fn (string $home): bool => !isset($crowd[$home]));
+        }
+        if ($near || (int)$r['device'] === 1) {
+            $out[] = (int)$r['userid'];
+        }
     }
     return $out;
 }

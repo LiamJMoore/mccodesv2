@@ -181,14 +181,14 @@ function syn_pot(array $plan, array $crew): int
 }
 
 /**
- * How many people the house money is for: members seen in the last three days who have done something for the gang this week or last (taking a
- * daily reward is not that), each person once whatever they call themselves. Residents who are members count when they are about, as ever.
+ * How many people the house money is for: members seen in the last three days who have done some work for the gang this week or last (taking a
+ * daily reward is not that, nor is a dollar in the vault: MCC_GANG_IDLE), each person once whatever they call themselves. Residents who are members count when they are about, as ever.
  */
 function syn_about(int $gang): int
 {
     global $db;
     $ids = array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`gang` = ? AND `u`.`laston` > ?
-        AND (`r`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` <> 'daily'))",
+        AND (`r`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` NOT IN (" . gang_idle_sql() . ")))",
         [$gang, time() - 3 * 86400, turf_week(), turf_week(time() - 7 * 86400)]), 'userid');
     return min(MCC_SYN_HOUSE_MOST, max(1, count(array_unique(accounts_hands($ids)))));
 }

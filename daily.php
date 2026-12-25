@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sum = money_formatter($paid['money']) . ($paid['crystals'] ? " and {$paid['crystals']} gold" : '');
             $spare = isset($paid['spare']) ? daily_spare_line($paid['spare']) : '';
             event_add($userid, trim("You claimed your day {$paid['day']} daily reward: {$sum}. {$spare}"));
-            $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", isset($paid['thin']) ? trim('Somebody under your roof has had an envelope today, and this is what was left. ' . $spare) : ($spare !== '' ? $spare : ($paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.')), ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
+            $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", isset($paid['thin']) ? trim('Somebody at your address has had an envelope today, and this is what was left. ' . $spare) : ($spare !== '' ? $spare : ($paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.')), ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
         }
     }
 }
@@ -29,10 +29,12 @@ $words = fn (array $r): string => money_formatter($r['money']) . ($r['crystals']
 $at = $st['claimed'] ? $st['streak'] : $st['next'];
 $first = $at - ($at - 1) % 7;
 $today = $pays($at);
+$thin = !$st['claimed'] && daily_thin($userid, $level);          // somebody of the same hand was here first: what is left, and why, before they press
+$today = $thin ? ['money' => intdiv($today['money'], MCC_DAILY_THIN), 'crystals' => 0] : $today;
 
 echo "<h3>Daily reward</h3><p class='lede'>Somebody leaves an envelope for you at the desk every day. Come every day and it gets fatter.</p>{$said}<div class='desk'><ol class='holes' aria-label='This week'>";
 for ($d = $first; $d < $first + 7; $d++) {
-    $r = $pays($d);
+    $r = $thin && $d === $at ? $today : $pays($d);
     $state = $d <= $st['streak'] ? 'taken' : ($d === $at ? 'now' : 'later');
     echo "<li class='hole {$state}" . ($r['crystals'] ? ' rich' : '') . "'" . ($d === $at ? " aria-current='date'" : '') . "><b class='plate'><span class='vh'>Day </span>{$d}</b>"
         . "<svg viewBox='0 0 80 56' aria-hidden='true'>" . match ($state) {
@@ -45,7 +47,7 @@ echo "</ol><div class='counter'>";
 if ($st['claimed']) {
     echo '<div><h4>Claimed for today</h4><p>Tomorrow is day ' . ($st['streak'] + 1) . ': ' . $words($pays($st['streak'] + 1)) . ". The next envelope arrives in <time data-left='" . ((int)strtotime('tomorrow') - time()) . "' data-reload>" . gmdate('G:i:s', (int)strtotime('tomorrow') - time()) . '</time>.</p></div>';
 } else {
-    echo '<div>' . ($st['missed'] > 0 ? "<p class='saved'>" . ui_icon('check', 16) . ' You missed ' . daily_missed($st['missed']) . '. ' . ($st['missed'] === 1 ? 'A spare day has' : 'Your spare days have') . ' stood in for you, so the run goes on.</p>' : '') . "<p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} gold</span>" : '') . '</p></div>'
+    echo '<div>' . ($st['missed'] > 0 ? "<p class='saved'>" . ui_icon('check', 16) . ' You missed ' . daily_missed($st['missed']) . '. ' . ($st['missed'] === 1 ? 'A spare day has' : 'Your spare days have') . ' stood in for you, so the run goes on.</p>' : '') . "<p class='day'>Today is <b>day {$st['next']}</b></p><p class='sum'>" . money_formatter($today['money']) . ($today['crystals'] ? "<span>+ {$today['crystals']} gold</span>" : '') . '</p>' . ($thin ? "<p>Somebody at your address has had an envelope today, and this is what is left. If you are two people, <a href='tickets.php'>tell staff</a>: they can write you down as a household.</p>" : '') . '</div>'
         . play_form('daily.php', 'daily_claim', "<button class='big'>Take the envelope</button>");
 }
 echo '</div></div>';

@@ -21,7 +21,8 @@ declare(strict_types=1);
  * Somebody who has been away a week is told he has heard, and gets a day to come and talk before anybody calls.
  *
  * He lends to somebody he has heard of: level MCC_LOAN_LEVEL, and no longer new in town (MCC_FAIR_NEW_DAYS). And one loan to a person, whatever
- * names he goes by: an account that looks like the player's own (accounts_others()) and owes him already is an answer.
+ * names he goes by: an account that looks like the player's own (accounts_others()) and owes him already is an answer. An address that a crowd uses
+ * says nothing about who is who, so there he has money out to MCC_ACCT_BUSY of them at a time (loan_roof()).
  *
  * More always comes back than went out, so the loan shark takes money out of the game: every price here is on top of a loan
  * that has already cost more than paying it on time.
@@ -93,6 +94,31 @@ function loan_bar(array $u, ?int $now = null): ?string
     };
 }
 
+/** Why he will not lend to somebody, with who else is where they are, or null. $others: accounts_others(). $lock: asked for with their own loan written. */
+function loan_roof(int $userid, array $others, bool $lock = false): ?string
+{
+    global $db;
+    if ($others && $db->all('SELECT `userid` FROM `v3_loans` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ')' . ($lock ? ' FOR UPDATE' : ''), $others)) {
+        return 'He has money out at your address already. That comes back first.';
+    }
+    foreach (loan_crowds($userid) as $home) {
+        $out = (int)$db->value('SELECT COUNT(*) FROM `v3_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`userid` <> ? AND (`u`.`lasthome` = ? OR `u`.`lasthome_login` = ?)
+            AND `l`.`userid` NOT IN (SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?)', [$userid, $home, $home, $userid], 0);
+        if ($out >= MCC_ACCT_BUSY) {
+            return 'He has as much money out at your address as he likes to have in one place. Ask him again when some of it has come back.';
+        }
+    }
+    return null;
+}
+
+/** The homes of this player's that a crowd uses. */
+function loan_crowds(int $userid): array
+{
+    global $db;
+    $homes = accounts_homes($db->row('SELECT `lastip`, `lastip_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['lastip' => '', 'lastip_login' => '']);
+    return $homes ? array_map('strval', array_keys(accounts_crowds($homes))) : [];
+}
+
 function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?string
 {
     global $db;
@@ -106,8 +132,11 @@ function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?str
         return $why;
     }
     $others = accounts_others($userid);
+    // everybody at a crowd's address waits behind one of them, the same one for all, so that each sees the loans before theirs
+    $first = array_map(fn (string $home): int => (int)$db->value('SELECT MIN(`n`) FROM (SELECT MIN(`userid`) AS `n` FROM `users` WHERE `lasthome` = ? UNION ALL SELECT MIN(`userid`) FROM `users` WHERE `lasthome_login` = ?) AS `x`', [$home, $home], 0), loan_crowds($userid));
     $why = 'You already owe him. Pay that back first.';
-    $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $level, $others, $terms, &$why) {
+    $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $level, $others, $first, $terms, &$why) {
+        $first && players_lock($userid, ...$first);
         // whoever retired while we waited is level 1 now, and whoever retires next must see this loan
         $live = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0);
         if ($live < $level && $amount > loan_max($live)) {
@@ -116,8 +145,8 @@ function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?str
         }
         // one loan a player: the primary key refuses a second. The others are looked at once ours is written, so that of two who ask together one sees the other
         $got = $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1;
-        if ($got && $others && $db->all('SELECT `userid` FROM `v3_loans` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ') FOR UPDATE', $others)) {
-            $why = 'He has money out under your roof already. That comes back first.';
+        if ($got && ($no = loan_roof($userid, $others, true)) !== null) {
+            $why = $no;
             return false;
         }
         return $got && wallet_give($userid, 'money', $amount);

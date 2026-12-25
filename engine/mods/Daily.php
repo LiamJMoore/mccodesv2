@@ -73,6 +73,21 @@ function daily_status(int $userid, int $level = 1, ?string $today = null, array|
             'reward' => daily_reward($claimed ? $streak + 1 : $next, $level), 'spares' => $run['spares'], 'missed' => $run['missed']];
 }
 
+/** Whether somebody of the same hand has had an envelope today, so that this player's would be a thin one. For the page; daily_claim() looks again. */
+function daily_thin(int $userid, int $level, ?string $today = null): bool
+{
+    global $db;
+    $them = accounts_others($userid, $level < MCC_DAILY_KNOWN);
+    return $them && $db->value('SELECT 1 FROM `v3_daily` WHERE `last_claim` = ? AND `userid` IN (' . implode(', ', array_fill(0, count($them), '?')) . ') LIMIT 1', [$today ?? date('Y-m-d'), ...$them]) !== null;
+}
+
+/** What the envelope will bring now, as a page should say it: ['money' => , 'crystals' => ]. $status: daily_status(). */
+function daily_worth(int $userid, int $level, array $status): array
+{
+    $r = $status['reward'];
+    return !$status['claimed'] && once('daily_thin', fn (): bool => daily_thin($userid, $level)) ? ['money' => intdiv($r['money'], MCC_DAILY_THIN), 'crystals' => 0] : $r;
+}
+
 /**
  * Claim today's reward. Returns what was paid (['day' => , 'money' => , 'crystals' => ], and when a spare day came or went
  * 'spare' => ['missed' => days they stood in for, 'earned' => a new one?, 'left' => in hand now]) or null if today's was already claimed. The row is locked
