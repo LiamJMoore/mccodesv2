@@ -247,6 +247,7 @@ function string_gate_look(array &$s, array $g, int $now): void
             $set += ['score' => $g['changes'] < 2 ? $g['score'] : $score, 'why' => string_pack($why)];
         }
     }
+    $say = [];
     if (isset($set['answer']) && $set['answer'] !== $g['answer']) {
         $past = json_decode($g['past'], true) ?: [];
         $past[] = [$now, $set['answer'], $player ? '' : $c['don_name']];
@@ -261,15 +262,16 @@ function string_gate_look(array &$s, array $g, int $now): void
         if (!$player && ($s['st']['said'] ?? 0) < MCC_FLOOD_LINES && ($c['don'] > 0 || empty($s['st']['form']))) {
             $c['don'] > 0 || $s['st']['form'] = 1;
             $s['st']['said'] = ($s['st']['said'] ?? 0) + 1;
-            power_note('hall', 'gate', $g['answer'] === '' ? $set['said'] : string_line('gate_turn', "{$g['string']}/{$g['city']}/{$g['changes']}", ['city' => $name, 'don' => $c['don_name'] ?: 'The caretaker', 'was' => lcfirst(MCC_GATES[$g['answer']][0]), 'now' => lcfirst(MCC_GATES[$set['answer']][0])]),
+            $say[] = fn () => power_note('hall', 'gate', $g['answer'] === '' ? $set['said'] : string_line('gate_turn', "{$g['string']}/{$g['city']}/{$g['changes']}", ['city' => $name, 'don' => $c['don_name'] ?: 'The caretaker', 'was' => lcfirst(MCC_GATES[$g['answer']][0]), 'now' => lcfirst(MCC_GATES[$set['answer']][0])]),
                 ['weight' => $weight, 'city' => $g['city'], 'who' => $c['don']]);
             if ($c['don'] > 0 && in_array($set['answer'], ['open', 'guard'], true)) {
-                resident_news('hall', $c['don'], $set['answer'] === 'open' ? 'has opened the gates of ' . $name . ' to people from ' . city_name($s['city']) : 'has put guards on the wall of ' . $name . ', facing out', $g['city'], 2);
+                $say[] = fn () => resident_news('hall', $c['don'], $set['answer'] === 'open' ? 'has opened the gates of ' . $name . ' to people from ' . city_name($s['city']) : 'has put guards on the wall of ' . $name . ', facing out', $g['city'], 2);
             }
         }
         string_pulse_again($g['city']);
     }
-    $db->exec('UPDATE `v4_string_gates` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($set))) . ' WHERE `string` = ? AND `city` = ?', [...array_values($set), $g['string'], $g['city']]);
+    $say[] = fn () => $db->exec('UPDATE `v4_string_gates` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($set))) . ' WHERE `string` = ? AND `city` = ?', [...array_values($set), $g['string'], $g['city']]);
+    string_told($s, fn () => array_map(fn (callable $do) => $do(), $say));
 }
 
 /** The flood a player who is Don of this city could say something about: ['string', 'gate' => row, 'from' => city], or null. For the City Hall page: two queries, and only while there is one. */
@@ -334,7 +336,7 @@ function string_flood_step(array &$s, int $now): int
     if ($s['phase'] !== $water) {
         $s['phase'] = $water;
         string_pulse_again($s['city']);
-        $water !== 'rising' && power_note('city', 'flood', string_line("flood_{$water}", (string)$s['id'], ['city' => city_name($s['city'])]), ['weight' => 2, 'city' => $s['city']]);
+        $water !== 'rising' && string_told($s, fn () => power_note('city', 'flood', string_line("flood_{$water}", (string)$s['id'], ['city' => city_name($s['city'])]), ['weight' => 2, 'city' => $s['city']]));
         return $now;
     }
     // one city that has not looked at it for an hour, or has let in as many as it said
@@ -361,11 +363,11 @@ function string_flood_step(array &$s, int $now): int
         string_flood_settle($s['id'], (int)$new['userid'], (int)$new['to_city']);
         return $now;
     }
-    if (string_feed($s['st'], $s['city'], MCC_FLOOD_TRADE[$water], $now)) {
+    if (string_feed($s, $s['city'], MCC_FLOOD_TRADE[$water], $now)) {
         return $now;
     }
     foreach ($gates as $c => $g) {
-        if (in_array($g['answer'], ['open', 'quota'], true) && $g['let'] >= 5 && string_feed($s['st'], $c, 6, $now)) {
+        if (in_array($g['answer'], ['open', 'quota'], true) && $g['let'] >= 5 && string_feed($s, $c, 6, $now)) {
             return $now;
         }
     }
@@ -529,7 +531,7 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
         if (empty($s['st']['way'][$c]) && count($s['st']['way'] ?? []) < 2) {
             $s['st']['way'][$c] = $gang;
             $s['st']['said'] = ($s['st']['said'] ?? 0) + 1;
-            power_note('gang', 'gate', string_line('gate_way', "{$s['id']}/{$c}", ['gang' => $name, 'city' => city_name($c)]), ['weight' => 2, 'city' => $c, 'gang' => $gang]);
+            string_told($s, fn () => power_note('gang', 'gate', string_line('gate_way', "{$s['id']}/{$c}", ['gang' => $name, 'city' => city_name($c)]), ['weight' => 2, 'city' => $c, 'gang' => $gang]));
         }
     }
 }
@@ -599,7 +601,7 @@ function string_flood_climb(array &$s, int $id, int $city, int $now): void
     if (empty($s['st']['hurt'][$city]) && count($s['st']['hurt'] ?? []) < 3 && ($g = string_gates($s['id'])[$city])['hurt'] + $g['jailed'] >= 3) {
         $s['st']['hurt'][$city] = 1;
         $s['st']['said'] = ($s['st']['said'] ?? 0) + 1;
-        power_note('hall', 'gate', string_line('gate_hurt', "{$s['id']}/{$city}", ['city' => city_name($city), 'n' => $g['hurt'] + $g['jailed']]), ['weight' => 3, 'city' => $city, 'who' => $g['don'], 'amount' => $g['hurt'] + $g['jailed']]);
+        string_told($s, fn () => power_note('hall', 'gate', string_line('gate_hurt', "{$s['id']}/{$city}", ['city' => city_name($city), 'n' => $g['hurt'] + $g['jailed']]), ['weight' => 3, 'city' => $city, 'who' => $g['don'], 'amount' => $g['hurt'] + $g['jailed']]));
     }
 }
 
@@ -642,7 +644,8 @@ function string_flood_home(array &$s, int $now): void
         }
     }
     ksort($asked);
-    $db->transaction(function () use ($db, $s, $now, $asked, $feuds): void {
+    $home = ['phase' => 'home', 'ends' => $now + MCC_FLOOD_TIMES[3] - MCC_FLOOD_TIMES[2]] + $s;
+    $db->transaction(function () use ($db, $s, $home, $now, $asked, $feuds): void {
         foreach ($asked as $c => $g) {
             $n = MCC_GATES[$g['answer']][2];
             if ($g['answer'] === 'shut' && (string)(hall_state()[$c]['term']['party'] ?? '') === 'gate') {
@@ -665,9 +668,9 @@ function string_flood_home(array &$s, int $now): void
         $in = array_sum(array_column($asked, 'let')) + array_sum(array_column($asked, 'smuggled')) + array_sum(array_column($asked, 'climbed'));
         string_tell('flood', string_line($in > 0 ? 'flood_gone' : 'flood_gone_none', (string)$s['id'], ['city' => city_name($s['city']), 'n' => number_format($in)]), $s['city'], $in);
         string_pulse_again($s['city'], ...array_keys($asked));
+        string_keep($home, $now);                        // with the rest of it: one that is not kept would do it all again
     });
-    $s['phase'] = 'home';
-    $s['ends'] = $now + MCC_FLOOD_TIMES[3] - MCC_FLOOD_TIMES[2];
+    $s = $home;
 }
 
 /** Home or not, a few at a time, and at the end whoever is left. */

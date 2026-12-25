@@ -149,7 +149,7 @@ function big_job_end(int $id, ?array $dice = null): void
         return;
     }
     if (string_job_off($id, $till ? $target : 0, [$by, $till ? $paid : $target])) {
-        big_job_close($j, 'off', 0);                     // one that was asked for from above costs no player anything: Strings.php
+        big_job_close($j, 'off', 0, true);               // one that was asked for from above costs no player anything: Strings.php
         big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "{$us} thought better of the business at {$them}.");
         return;
     }
@@ -223,11 +223,11 @@ function big_job_end(int $id, ?array $dice = null): void
     big_price($till ? $f['owner'] : (int)$g[$target]['gangPRESIDENT'], (int)$lead['userid'], (int)$lead['level'], $city);
 }
 
-function big_job_close(array $job, string $state, int $took): void
+function big_job_close(array $job, string $state, int $took, bool $back = false): void
 {
     global $db;
     $db->exec('UPDATE `v4_big_jobs` SET `state` = ?, `took` = ?, `ended` = ? WHERE `id` = ?', [$state, $took, time(), (int)$job['id']]);
-    big_sides_close((int)$job['id']);
+    big_sides_close((int)$job['id'], $back);
     if ((int)$job['id'] % 20 === 0) {
         $old = time() - MCC_BIG_KEEP * 86400;
         $db->exec("DELETE FROM `v4_big_jobs` WHERE `at` < ? AND `state` <> 'plan' LIMIT 500", [$old]);

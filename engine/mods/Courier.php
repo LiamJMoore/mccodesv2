@@ -491,6 +491,7 @@ function courier_untell(string $to, string $from, string $until): void
             $other = fn (mixed $s): bool => !is_array($s) || ($s['u'] ?? '') !== $to;
             if (!$other($data['lead'] ?? null)) {
                 $data['lead'] = ['h' => 'Taken out', 'p' => ['There was a story here. The paper has taken it back, and the space is left as it is.'], 'u' => ''] + $data['lead'];
+                unset($data['lead_was']);                // nor is what stood there before the AI writer had it to be put back, or written again
                 $r['head'] = 'Taken out';
             }
             foreach ([&$data['seconds'], &$data['tales']['rise'], &$data['tales']['columns']] as &$part) {
