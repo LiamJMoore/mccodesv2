@@ -466,7 +466,7 @@ function tables_greet(array &$t, int $userid): void
 }
 
 /**
- * Get up. Mid-hand, a hand that can still act is folded; one that is all in plays to the end and the chips follow.
+ * Get up. Mid-hand, a hand that can still act is folded; one that has nothing left to decide plays to the end and the chips follow.
  * Null when done, or why not.
  */
 function tables_leave(int $userid, int $id): ?string
@@ -495,8 +495,8 @@ function tables_stand(array &$t, int $n, string $why): void
     $s = &$t['s'];
     $p = $s['seats'][$n];
     $playing = $p['in'] && !$p['fold'] && in_array($s['next'], ['act', 'street', 'show'], true);
-    if ($playing && (($p['chips'] === 0 && $p['put'] > 0) || $s['run'])) {
-        $s['seats'][$n]['leaving'] = $why;                     // no more betting: the hand is theirs until it ends
+    if ($playing && (($p['chips'] === 0 && $p['put'] > 0) || $s['run'] || $s['next'] === 'show')) {
+        $s['seats'][$n]['leaving'] = $why;                     // no more betting: the hand is theirs until it ends, and so is a pot everybody else has folded to them
         $s['step']++;
         return;
     }
