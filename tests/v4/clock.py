@@ -43,11 +43,13 @@ WRONG = "SELECT (SELECT COUNT(*) FROM v4_faults) + (SELECT COUNT(*) FROM logs_cr
 
 def everything_due():
     """A game nobody has opened for a while: lots, a war, a lottery and a week that are over, ten minutes in jail, shares standing still"""
+    global began
+    began = int(time.time())                    # prices move on the five minutes: what is due next is measured from here, not from whenever it is looked at
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 7 MINUTE WHERE name = 'minute-1'")
     for name, value in (("engine_lotto_day", "2026-01-01"), ("engine_auction_due", 0), ("engine_war_due", 0), ("engine_bounty_due", 0), ("engine_stock_tick", int(time.time()) // 900 - 3), ("engine_coin_due", 0), ("engine_city_due", 0), ("engine_resident_due", 0)):
         setting(name, value)
     now = int(time.time())
-    sql("DELETE FROM v3_auctions; DELETE FROM v4_wars; DELETE FROM gangs; DELETE FROM v3_lottery_tickets" if one("SHOW TABLES LIKE 'v3_lottery_tickets'") else "DELETE FROM v3_auctions; DELETE FROM v4_wars; DELETE FROM gangs")
+    sql("DELETE FROM v3_auctions; DELETE FROM v4_wars; DELETE FROM gangs; DELETE FROM v4_resident_gangs; DELETE FROM v3_lottery_tickets" if one("SHOW TABLES LIKE 'v3_lottery_tickets'") else "DELETE FROM v3_auctions; DELETE FROM v4_wars; DELETE FROM gangs; DELETE FROM v4_resident_gangs")
     sql("UPDATE users SET money = 0, jail = 10, hospital = 0, laston = 0; DELETE FROM inventory WHERE inv_userid = 3; DELETE FROM v3_loans")
     sql(f"INSERT INTO v3_auctions (seller, item, qty, start_bid, bid, bidder, ends, status, created) SELECT 2, (SELECT MIN(itmid) FROM items), 1, 100, 100, 3, {now - 60}, 'open', {now - 4000} FROM seq_1_to_40")
     sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangAMENT, gangRESPECT, gangCAPACITY, gangPRESIDENT) VALUES (901, 'Ones', '', '', 100, 5, 2), (902, 'Twos', '', '', 100, 5, 3)")
@@ -68,9 +70,9 @@ def all_done():
         bad.append("the war " + str(sql("SELECT state, how FROM v4_wars")) + str(sql("SELECT gangID, gangMONEY FROM gangs")))
     if one("SELECT GROUP_CONCAT(DISTINCT jail) FROM users WHERE userid IN (2, 3, 4)") not in ("3", "2"):
         bad.append("jail " + str(one("SELECT GROUP_CONCAT(jail) FROM users WHERE userid IN (2, 3, 4)")))
-    if setting("engine_lotto_day") != one("SELECT CURDATE()") or int(setting("engine_stock_tick")) != int(time.time()) // 900:
+    if setting("engine_lotto_day") != one("SELECT CURDATE()") or int(setting("engine_stock_tick")) < began // 900:
         bad.append("the lottery or the shares")
-    if int(setting("engine_city_due")) <= time.time() or int(setting("engine_coin_due")) <= time.time():
+    if int(setting("engine_city_due")) <= began or int(setting("engine_coin_due")) <= began:
         bad.append("the weather or the coins")
     return bad
 
@@ -140,6 +142,14 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     p.get("/index.php")
     check(due() == before, "nor any page, when the server is said to do it")
     setting("use_timestamps_over_crons", 1)
+    # the minute's jobs and the round fall due together, as they do in every minute of a quiet game
+    sql("UPDATE v4_residents SET due = 4000000000 WHERE due = 1; UPDATE v4_residents SET due = 1 WHERE state = 1 LIMIT 5; UPDATE settings SET conf_value = JSON_REMOVE(conf_value, '$.step') WHERE conf_name = 'resident_marks'; UPDATE cron_times SET last_run = NOW() - INTERVAL 2 MINUTE WHERE name = 'minute-1'")
+    setting("engine_resident_due", 0)
+    p.get("/live.php")
+    check(due() < 5 and '"step"' in setting("resident_marks"), "an open tab that has the minute's jobs to do as well still gives the residents a proper round, with their gangs' and companies' business in it",(due(), setting("resident_marks")))
+    sql("UPDATE v4_residents SET due = 1; UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
+    setting("engine_resident_due", 0)
+    before = due()
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 2 MINUTE WHERE name = 'minute-1'")
     code, _, body = p.get("/index.php")
     check(code == 200 and "player1" in body and due() in (before, before - 1), "where a page cannot be sent first, it gives one of them a turn at most", before - due())

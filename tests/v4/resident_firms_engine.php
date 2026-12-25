@@ -359,5 +359,37 @@ $db->insert('v3_stalls', ['userid' => 2, 'name' => 'Mine', 'opened' => 1]);
 $db->insert('v3_stall_stock', ['userid' => 2, 'item' => $it['item'], 'qty' => 1, 'price' => $it['price']]);
 check((int)stall_directory()[0]['userid'] === 2 && (int)stall_find((string)$db->value('SELECT `itmname` FROM `items` WHERE `itmid` = ?', [$it['item']]))[0]['userid'] === 2, 'players\' stalls stand first, and first at the same price');
 check($one("SELECT COUNT(*) FROM `inventory` WHERE `inv_userid` = ?", [$r['userid']]) === 0, 'nothing is left in a resident\'s bag');
+
+// one company that cannot be seen to, in front of the others
+$db->exec("DELETE FROM `v4_firm_asks`");
+$two = $db->all("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' ORDER BY `id` LIMIT 2");
+while (count($two) < 2) {
+    resident_firm_open();
+    $two = $db->all("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' ORDER BY `id` LIMIT 2");
+}
+$db->exec("UPDATE `v4_firms` SET `day` = ? WHERE `npc` = 1", [firm_today() - 2]);
+$db->exec("UPDATE `v4_firms` SET `kind` = 'nothing', `day` = `day` - 1 WHERE `id` = ?", [$two[0]['id']]);
+$log = ini_set('error_log', $trouble = tempnam(sys_get_temp_dir(), 'mcc'));
+$m = ['firm' => PHP_INT_MAX];
+for ($i = 0; $i < 40; $i++) {
+    resident_quietly(function () use (&$m): void {
+        resident_firms_step($m);
+    });
+}
+ini_set('error_log', (string)$log);
+check($one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` <> 'closed' AND `day` < ? AND `id` <> ?", [firm_today() - 1, $two[0]['id']]) === 0 && isset($m['stuck']['f' . $two[0]['id']]) && substr_count((string)file_get_contents($trouble), 'Residents: ') === 1, 'a company that cannot be seen to is said once, and holds up none of the others', [$m, file_get_contents($trouble)]);
+unlink($trouble);
+$db->exec('DELETE FROM `v4_firms` WHERE `id` = ?', [$two[0]['id']]);
+
+// the day's prices, with a row of them held by somebody else
+firm_days_make(firm_today());
+$other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$db->exec("UPDATE `v4_firm_days` SET `prices` = '' WHERE `day` = ?", [firm_today()]);
+$other->query('START TRANSACTION');
+$other->query('SELECT * FROM `v4_firm_days` FOR UPDATE')->fetch_all();
+resident_quietly(fn () => firm_days_make(firm_today()));
+check($db->value('SELECT `prices` FROM `v4_firm_days` WHERE `day` = ?', [firm_today()]) === '' && (int)$other->query("SELECT IS_FREE_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)))")->fetch_row()[0] === 1, 'a day that could not be written down leaves nobody waiting for it');
+$other->close();
+firm_days_make(firm_today());
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);

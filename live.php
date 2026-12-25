@@ -154,6 +154,9 @@ $userid = $me;
 if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
     schema_upgrade();
 }
+if ($round) {
+    define('MCC_ROUND_HERE', true);          // so the one-minute job leaves it to us: it would book the round, and take one turn
+}
 if ($clock) {
     define('SILENT_CRONS', true);            // a player who only watches still gets their energy back
     try {

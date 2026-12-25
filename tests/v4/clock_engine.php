@@ -73,8 +73,9 @@ check(resident_round(5000.0, 5) === 0, 'a second page at the same moment does no
 check(resident_round(5000.0, 5, true) === 5, 'the timer need not wait for it');
 $n = resident_round(0.0, 80, true);
 check($n === 1, 'one turn at least, however late it is', $n);
+$from = time();                           // it is booked as the round begins, and the round may take a while
 $n = resident_round(20000.0, 80, true);
-check($n === $here - 11 && abs($due() - time() - MCC_ROUND_EVERY) <= 1, 'when all have had theirs it is a minute to the next', [$n, $due() - time()]);
+check($n === $here - 11 && abs($due() - $from - MCC_ROUND_EVERY) <= 1, 'when all have had theirs it is a minute to the next', [$n, $due() - $from]);
 $m = $marks();
 check($m['round_turns'] === $n && $m['round_ms'] > 0 && array_sum($m['round_tens']) === $here && $m['filled'] === 1, 'what it did is noted, and the other marks are as they were', $m);
 $db->exec('UPDATE `v4_residents` SET `due` = 1');
@@ -85,6 +86,28 @@ $other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['passwo
 $other->query("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)")->fetch_all();
 check(resident_round(400.0, 5, true) === 0, 'and while another is at it, this one leaves it alone');
 $other->close();
+// the one before is done between this one's first look and its turn at the lock: what it wrote is not written over
+$mine = $db;
+$db = new class extends database {
+    public ?Closure $before = null;
+    public function run(string $sql, array $params = []): mysqli_result|bool
+    {
+        if ($this->before !== null && str_contains($sql, 'GET_LOCK') && str_contains($sql, 'mcc_residents')) {
+            [$do, $this->before] = [$this->before, null];
+            $do();
+        }
+        return parent::run($sql, $params);
+    }
+};
+$db->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$db->connect();
+$db->before = function (): void {
+    resident_marks_keep(['fell' => 12345] + resident_settings()['marks']);
+};
+resident_marks_keep(['seen' => [0, 0, 0]] + $marks());                  // something this one has to write down
+resident_run(400.0, 1);
+check(($marks()['fell'] ?? 0) === 12345, 'a round that ended a moment ago is not forgotten', $marks());
+$db = $mine;
 
 // the page's own player has no part in it
 [$ir, $userid, $GLOBALS['mcc_loan_share']] = [$user(2), 2, 2];
@@ -141,6 +164,20 @@ $fight($ids[1], $ids[0], 400 * 86400);
 $m = [];
 $GLOBALS['mcc_resident_steps']['logs']['do']($m);
 check(array_map('intval', array_column($db->all('SELECT `log_id` FROM `attacklogs` ORDER BY `log_id`'), 'log_id')) === $keep && abs($m['logs'] - time() + MCC_LOGS_KEEP) <= 2, 'old fights between residents are forgotten, and none with a player in it', $m);
+
+// years of players' fights: a slice of them at a time, and none held
+$rows = implode(', ', array_map(fn (int $i): string => '(1, 2, \'won\', ' . (time() - 100 * 86400 + intdiv($i, 3)) . ", 0, '')", range(1, 3 * MCC_LOGS_SLICE)));
+$db->exec("INSERT INTO `attacklogs` (`attacker`, `attacked`, `result`, `time`, `stole`, `attacklog`) VALUES {$rows}");
+$gone = $fight($ids[0], $ids[1], 100 * 86400 - 5);
+$last = $fight($ids[0], $ids[1], 20 * 86400);
+$m = [];
+$GLOBALS['mcc_resident_steps']['logs']['do']($m);
+$there = fn (int $id): bool => $db->value('SELECT 1 FROM `attacklogs` WHERE `log_id` = ?', [$id]) !== null;
+$one_go = $m['logs'] < time() - 99 * 86400 && !$there($gone) && $there($last);
+for ($i = 0; $i < 9; $i++) {
+    $GLOBALS['mcc_resident_steps']['logs']['do']($m);
+}
+check($one_go && !$there($last) && $one('SELECT COUNT(*) FROM `attacklogs` WHERE `attacker` = 1') >= 3 * MCC_LOGS_SLICE, 'a long book of old fights is gone through a slice at a time, to the end', $m);
 
 // a player who has left is left alone
 $db->exec('DELETE FROM `attacklogs`');
