@@ -36,8 +36,8 @@ if ($try === 0)
 $mem = $db->row('SELECT * FROM `users` WHERE `login_name` = ? LIMIT 1', [$username]);
 $stored = (string) ($mem['userpass'] ?? '');
 $salt = (string) ($mem['pass_salt'] ?? '');
-$right = $mem !== null && $stored !== '' && verify_user_password($password, $salt, $stored);
-if (!$right && $mem !== null && $stored !== '' && str_contains($password, '\\'))
+$right = $mem !== null && $stored !== '' && !cast_is((int) $mem['userid']) && verify_user_password($password, $salt, $stored);
+if (!$right && $mem !== null && $stored !== '' && !cast_is((int) $mem['userid']) && str_contains($password, '\\'))
 {
     // v2 stripped backslashes from passwords when they were set, so an old password holding one matches without it
     $right = verify_user_password(stripslashes($password), $salt, $stored);

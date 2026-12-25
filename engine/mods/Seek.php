@@ -126,7 +126,7 @@ function seek_sql(array $q, int $me, array $gangs, int $now): array
 {
     $folk = $q['folk'] ?? '';
     // a resident who has left town is kept, in no city
-    $where = [$folk === 'residents' ? '`u`.`user_level` = 0 AND `u`.`location` > 0' : '`u`.`user_level` > 0'];
+    $where = [$folk === 'residents' ? '`u`.`user_level` = 0 AND `u`.`location` > 0' : '`u`.`user_level` > 0' . cast_gone_sql()];
     $with = [];
     $add = function (string $sql, mixed ...$v) use (&$where, &$with): void {
         $where[] = $sql;

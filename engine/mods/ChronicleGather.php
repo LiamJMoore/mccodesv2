@@ -60,7 +60,7 @@ function chronicle_with(int $others): string
 function chronicle_opened(): array
 {
     global $db;
-    $r = $db->row('SELECT `userid`, `signedup` FROM `users` WHERE `user_level` = 1 AND `signedup` > 0 ORDER BY `signedup`, `userid` LIMIT 1');
+    $r = $db->row('SELECT `userid`, `signedup` FROM `users` WHERE `user_level` = 1 AND `signedup` > 0' . cast_not_sql('`userid`') . ' ORDER BY `signedup`, `userid` LIMIT 1');
     return $r === null ? [0, 0] : [(int)$r['userid'], (int)$r['signedup']];
 }
 
@@ -87,7 +87,7 @@ function chronicle_gather(?int $now = null): void
             if ($since > $end) {
                 continue;
             }
-            $came = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `signedup` BETWEEN ? AND ?', [(int)strtotime("{$y}-01-01"), $end]);
+            $came = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `signedup` BETWEEN ? AND ?' . cast_not_sql('`userid`'), [(int)strtotime("{$y}-01-01"), $end]);
             chronicle_add('year', 0, ['year' => $y, 'people' => $came === 1 ? 'One person' : ($came === 0 ? 'Nobody new' : number_format($came) . ' people'), 'lines' => 1 + (int)$db->value('SELECT COUNT(*) FROM `v4_chronicle` WHERE `yr` = ?', [$y])], $end);
         }
         return null;
@@ -180,11 +180,11 @@ function chronicle_gather(?int $now = null): void
         $list = $db->all("SELECT `id`, `what`, `ending`, `closed_at` FROM `v4_crises` WHERE `status` = 'over' AND `closed_at` > ? ORDER BY `closed_at`, `id` LIMIT " . MCC_HISTORY_READ, [$since]);
         foreach ($list as $c) {
             $book = crisis_book()[$c['what']] ?? null;
-            $people = (int)$db->value('SELECT COUNT(*) FROM `v4_crisis_help` WHERE `crisis` = ? AND `effort` > 0', [$c['id']]);
+            $people = (int)$db->value('SELECT COUNT(*) FROM `v4_crisis_help` WHERE `crisis` = ? AND `effort` > 0' . cast_not_sql('`userid`'), [$c['id']]);
             if ($book === null || $people === 0) {
                 continue;                                      // nobody was here to see it
             }
-            $led = $people < 2 ? 0 : (int)$db->value('SELECT `userid` FROM `v4_crisis_help` WHERE `crisis` = ? ORDER BY `effort` DESC, `last_at` LIMIT 1', [$c['id']], 0);
+            $led = $people < 2 ? 0 : (int)$db->value('SELECT `userid` FROM `v4_crisis_help` WHERE `crisis` = ?' . cast_not_sql('`userid`') . ' ORDER BY `effort` DESC, `last_at` LIMIT 1', [$c['id']], 0);
             $facts = ['id' => (int)$c['id'], 'name' => $book['name'], 'end' => (string)($book['ends'][$c['ending']][0] ?? 'nothing much'), 'people' => $people];
             chronicle_add($led > 0 ? 'crisisled' : 'crisis', $led, $facts, (int)$c['closed_at']);
             if ($led > 0) {
@@ -209,7 +209,7 @@ function chronicle_gather(?int $now = null): void
     chronicle_source('wanted', $now, function (int $since) use ($db): ?int {
         $list = $db->all("SELECT `id`, `villain`, `city`, `status`, `ended`, `last_hit` FROM `v4_wanted` WHERE `status` <> 'open' AND `ended` > ? ORDER BY `ended`, `id` LIMIT " . MCC_HISTORY_READ, [$since]);
         foreach ($list as $b) {
-            $people = (int)$db->value('SELECT COUNT(*) FROM `v4_wanted_hits` AS `x` INNER JOIN `users` AS `u` ON `u`.`userid` = `x`.`userid` WHERE `x`.`boss` = ? AND `u`.`user_level` > 0', [$b['id']]);
+            $people = (int)$db->value('SELECT COUNT(*) FROM `v4_wanted_hits` AS `x` INNER JOIN `users` AS `u` ON `u`.`userid` = `x`.`userid` WHERE `x`.`boss` = ? AND `u`.`user_level` > 0' . cast_not_sql(), [$b['id']]);
             if (!isset(MCC_WANTED[$b['villain']]) || $people === 0) {
                 continue;
             }

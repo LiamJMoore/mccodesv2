@@ -1201,9 +1201,9 @@ function city_pulse(?int $now = null): array
     global $db;
     $now ??= time();
     $day = strtotime('today', $now);
-    $r = $db->row('SELECT (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `laston` > ?) AS `online`, (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `signedup` >= ?) AS `new`,
-        (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `laston` >= ?) AS `today`', [$now - MCC_ONLINE_SECONDS, $day, $day]);
-    $busy = $db->row('SELECT `c`.`cityname`, COUNT(*) AS `n` FROM `users` AS `u` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `u`.`user_level` > 0 AND `u`.`laston` > ? GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `n` DESC LIMIT 1', [$now - MCC_ONLINE_SECONDS]);
+    $r = $db->row('SELECT (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `laston` > ?' . cast_not_sql('`userid`') . ') AS `online`, (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `signedup` >= ?' . cast_not_sql('`userid`') . ') AS `new`,
+        (SELECT COUNT(*) FROM `users` WHERE `user_level` > 0 AND `laston` >= ?' . cast_not_sql('`userid`') . ') AS `today`', [$now - MCC_ONLINE_SECONDS, $day, $day]);
+    $busy = $db->row('SELECT `c`.`cityname`, COUNT(*) AS `n` FROM `users` AS `u` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `u`.`user_level` > 0 AND `u`.`laston` > ?' . cast_not_sql() . ' GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `n` DESC LIMIT 1', [$now - MCC_ONLINE_SECONDS]);
     return ['online' => (int)$r['online'], 'new' => (int)$r['new'], 'today' => (int)$r['today'], 'busy' => $busy === null ? '' : (string)$busy['cityname'], 'busy_n' => (int)($busy['n'] ?? 0)];
 }
 

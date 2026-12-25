@@ -46,7 +46,7 @@ function string_eco_part(int $hour, int $part): bool
         return false;
     }
     if ($part === MCC_ECO_PARTS + 1) {
-        string_eco_put($hour, $db->all('SELECT `u`.`location` AS `city`, COUNT(*) AS `players`, COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) AS `ply_money` FROM `users` AS `u` WHERE `u`.`user_level` > 0 GROUP BY `u`.`location`'));
+        string_eco_put($hour, $db->all('SELECT `u`.`location` AS `city`, COUNT(*) AS `players`, COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) AS `ply_money` FROM `users` AS `u` WHERE `u`.`user_level` > 0' . cast_not_sql() . ' GROUP BY `u`.`location`'));
         return false;
     }
     $all = $db->row('SELECT ' . implode(', ', array_map(fn (string $c): string => "COALESCE(SUM(`{$c}`), 0) AS `{$c}`", MCC_ECO_COLS)) . ' FROM `v4_string_eco` WHERE `hour` = ? AND `city` > 0', [$hour]);

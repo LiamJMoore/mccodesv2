@@ -282,7 +282,7 @@ function strings_table_html(array $p, string $when): string
     $chairs = '';
     $by = [];
     foreach ($p['cities'] as $c) {
-        $key = $c['don'] === 0 && $c['runs'] === '' ? 'Nobody' : ($c['party'] ?: ($c['player'] ? 'A player' : 'No party'));
+        $key = $c['don'] === 0 && $c['runs'] === '' ? 'Nobody' : ($c['party'] ?: ($c['player'] ? (cast_named($c['runs']) ? 'Played by an AI' : 'A player') : 'No party'));
         $by[$key] = ($by[$key] ?? 0) + 1;
     }
     arsort($by);

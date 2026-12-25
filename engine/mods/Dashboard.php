@@ -21,12 +21,12 @@ function dash_totals(): array
                 COALESCE(SUM(`money`), 0) AS `money`, COALESCE(SUM(IF(`bankmoney` > 0, `bankmoney`, 0)), 0) AS `bank`, COALESCE(SUM(IF(`cybermoney` > 0, `cybermoney`, 0)), 0) AS `cyber`,
                 COALESCE(SUM(`crystals`), 0) AS `crystals`, SUM(`fedjail` > 0) AS `fedjailed`, SUM(`hospital` > 0) AS `hospital`, SUM(`jail` > 0) AS `jail`,
                 SUM(`money` < 0 OR `crystals` < 0 OR `bankmoney` < -1 OR `cybermoney` < -1 OR `energy` < 0 OR `brave` < 0) AS `broken`
-         FROM `users` WHERE `user_level` > 0', [$now - 900, $now - 86400, $now - 7 * 86400, $midnight, $now - 7 * 86400]);
+         FROM `users` WHERE `user_level` > 0' . cast_not_sql('`userid`'), [$now - 900, $now - 86400, $now - 7 * 86400, $midnight, $now - 7 * 86400]);
     $out = array_map('intval', $u);
     $out['vaults'] = (int)$db->value('SELECT COALESCE(SUM(`gangMONEY`), 0) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)');
     $out['islands'] = (int)$db->value('SELECT COALESCE(SUM(`vault`), 0) FROM `v4_islands`');
     $out['islands'] += (int)$db->value('SELECT COALESCE(SUM(`cash`), 0) FROM `v4_estate`');            // and the vaults under players' houses
-    $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`b`.`amount`), 0) FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`placer` WHERE `b`.`status` = 'open' AND `u`.`user_level` <> 0");
+    $out['bounty_pot'] = (int)$db->value("SELECT COALESCE(SUM(`b`.`amount`), 0) FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`placer` WHERE `b`.`status` = 'open' AND `u`.`user_level` <> 0" . cast_not_sql());
     $out['all_money'] = $out['money'] + $out['bank'] + $out['cyber'] + $out['vaults'] + $out['islands'] + $out['bounty_pot'];
     $out['reports'] = (int)$db->value('SELECT COUNT(*) FROM `preports` WHERE `prSTATE` = \'open\'');
     $out['gangs'] = (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)');
@@ -74,10 +74,10 @@ function dash_watch(): array
              WHERE `x`.`cxTIME` > ? ORDER BY `x`.`cxAMOUNT` DESC LIMIT 10', [$day]),
         'shared_ips' => $db->all(
             "SELECT IF(`lasthome` <> '', `lasthome`, `lastip`) AS `lastip`, COUNT(*) AS `accounts`, GROUP_CONCAT(CONCAT(`username`, ' [', `userid`, ']') ORDER BY `userid` SEPARATOR ', ') AS `who`
-             FROM `users` WHERE `user_level` > 0 AND `lastip` <> '' AND `laston` > ? GROUP BY 1 HAVING COUNT(*) > 1 ORDER BY `accounts` DESC LIMIT 10", [time() - 7 * 86400]),
+             FROM `users` WHERE `user_level` > 0 AND `lastip` <> ''" . cast_not_sql('`userid`') . " AND `laston` > ? GROUP BY 1 HAVING COUNT(*) > 1 ORDER BY `accounts` DESC LIMIT 10", [time() - 7 * 86400]),
         'richest' => $db->all(
             'SELECT `userid`, `username`, `level`, (`money` + IF(`bankmoney` > 0, `bankmoney`, 0) + IF(`cybermoney` > 0, `cybermoney`, 0)) AS `worth`
-             FROM `users` WHERE `user_level` = 1 ORDER BY `worth` DESC LIMIT 10'),
+             FROM `users` WHERE `user_level` = 1' . cast_not_sql('`userid`') . ' ORDER BY `worth` DESC LIMIT 10'),
         // (the login page makes this table the first time anyone logs in)
         'failed_logins' => (int)$db->value("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = 'login_attempts'") === 0 ? []
             : $db->all('SELECT `ip`, COUNT(*) AS `tries` FROM `login_attempts` WHERE `at` > ? GROUP BY `ip` HAVING COUNT(*) >= 5 ORDER BY `tries` DESC LIMIT 10', [time() - 3600]),
@@ -116,7 +116,7 @@ function dash_mods(): array
         'Bounties collected today' => (int)$db->value("SELECT COUNT(*) FROM `v3_bounties` WHERE `status` = 'collected' AND `closed` >= ?", [$midnight]),
         'Crafting recipes available' => (int)$db->value('SELECT COUNT(*) FROM `v3_recipes` WHERE `enabled` = 1'),
         'Players with an API key' => (int)$db->value('SELECT COUNT(*) FROM `v3_api_keys`'),
-        'Fights today' => (int)$db->value('SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND ' . MCC_FIGHT_PLAYERS_SQL, [$midnight]),
+        'Fights today' => (int)$db->value('SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND ' . fight_players_sql(), [$midnight]),
     ];
 }
 

@@ -306,6 +306,9 @@ function edit_user_save(int $id): string
             if ($value === null) {
                 return staff_error("{$f[0]}: that value will not do.");
             }
+            if ($f[1] === 'name' && cast_is($id)) {
+                return staff_error("{$f[0]}: they are one of the Twelve, and go by the name they came with. Without the mark they would pass for a person.");
+            }
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
             }
@@ -395,7 +398,7 @@ function deluser(): void
     if ($step === 2 && staff_sent('staff_deluser1', $said)) {
         $target = staff_user();
         if (($why = $check($target)) === '') {
-            echo staff_page_head("Delete {$target['username']} [{$target['userid']}]?", 'Their account, stats and inventory go for good. There is no undo.')
+            echo staff_page_head("Delete {$target['username']} [{$target['userid']}]?", 'Their account, stats and inventory go for good. There is no undo.' . (cast_is((int)$target['userid']) ? ' They are one of the Twelve: while those are switched on somebody new comes under the same name, on level 1. To have one gone, send them away on the page of the Twelve.' : ''))
                 . staff_form('staff_users.php?action=deluser&step=3', 'staff_deluser2', '', "Delete {$target['username']}", ['userid' => $target['userid'], 'yesorno' => 'Yes'], 'danger')
                 . "<p><a href='staff_users.php?action=deluser'>No, keep them</a></p>";
             return;
@@ -423,6 +426,7 @@ function deluser(): void
                 }
                 door_forget($id);
                 king_forget($id);
+                cast_forget($id);
                 return true;
             });
             if ($gone) {

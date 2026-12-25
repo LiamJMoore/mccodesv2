@@ -95,6 +95,9 @@ function friend_ask(int $me, int $who): string|array
         if ((int)$two[$who]['user_level'] === 0) {
             return ['why' => 'They are computer-run, and keep no album. They would only say yes.'];
         }
+        if (cast_is($who)) {
+            return ['why' => 'They are played by an AI, and keep no album. You can write to them.'];
+        }
         if (friends_agreed($me, $who)) {
             return ['why' => 'You are friends already.'];
         }
@@ -270,7 +273,7 @@ function friend_maybe(array $ir): array
     return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`gang` FROM `users` AS `u` INNER JOIN (
             SELECT `userid` AS `id` FROM `users` WHERE `gang` = ? AND `gang` > 0
             UNION SELECT `y`.`userid` FROM `v4_heist_crew` AS `x` INNER JOIN `v4_heist_crew` AS `y` ON `y`.`heist` = `x`.`heist` WHERE `x`.`userid` = ? AND `y`.`userid` > 0
-        ) AS `k` ON `k`.`id` = `u`.`userid` WHERE `u`.`userid` <> ? AND `u`.`user_level` > 0 AND `u`.`laston` > ?
+        ) AS `k` ON `k`.`id` = `u`.`userid` WHERE `u`.`userid` <> ? AND `u`.`user_level` > 0' . cast_not_sql() . ' AND `u`.`laston` > ?
             AND NOT EXISTS (SELECT 1 FROM `friendslist` WHERE `fl_ADDER` = ? AND `fl_ADDED` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `u`.`userid`)
             AND NOT EXISTS (SELECT 1 FROM `v4_friend_asks` WHERE `asker` = ? AND `target` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_friend_asks` WHERE `asker` = `u`.`userid` AND `target` = ?)
         ORDER BY `u`.`laston` DESC LIMIT 4', [(int)$ir['gang'], $me, $me, time() - 7 * 86400, $me, $me, $me, $me]);

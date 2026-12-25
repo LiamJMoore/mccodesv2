@@ -88,7 +88,7 @@ function founder_give(int $userid, ?int $now = null): int
         return 0;
     }
     $u = $db->row('SELECT `username`, `level`, `user_level`, `fedjail`, `signedup` FROM `users` WHERE `userid` = ?', [$userid]);
-    if ($u === null || (int)$u['user_level'] !== 1 || (int)$u['level'] < MCC_FOUNDER_LEVEL || (int)$u['fedjail'] > 0 || resident_named($u['username']) || founder_twice($userid)) {
+    if ($u === null || (int)$u['user_level'] !== 1 || (int)$u['level'] < MCC_FOUNDER_LEVEL || (int)$u['fedjail'] > 0 || resident_named($u['username']) || cast_is($userid) || founder_twice($userid)) {
         return 0;
     }
     for ($try = 0; $try < 8; $try++) {                    // two people at the same moment: the second finds the number taken and asks for the next
@@ -132,7 +132,7 @@ function founders_round(int $now): void
         $s = founders_state($now);
     }
     if ($s['open']) {
-        foreach ($db->all('SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_founders` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`level` >= ? AND `u`.`user_level` = 1 AND `f`.`n` IS NULL ORDER BY `u`.`signedup`, `u`.`userid` LIMIT 200', [MCC_FOUNDER_LEVEL]) as $r) {
+        foreach ($db->all('SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_founders` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`level` >= ? AND `u`.`user_level` = 1 AND `f`.`n` IS NULL' . cast_not_sql() . ' ORDER BY `u`.`signedup`, `u`.`userid` LIMIT 200', [MCC_FOUNDER_LEVEL]) as $r) {
             founder_give((int)$r['userid'], $now);
         }
     } elseif ($s['given'] > 0) {

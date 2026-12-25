@@ -74,7 +74,7 @@ function tables_call_known(int $userid, int $gang): array
     global $db;
     return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`laston` FROM `users` AS `u`
         WHERE (`u`.`userid` IN (SELECT `fl_ADDED` FROM `friendslist` WHERE `fl_ADDER` = ?) OR `u`.`userid` IN (SELECT `cl_ADDED` FROM `contactlist` WHERE `cl_ADDER` = ?) OR (? > 0 AND `u`.`gang` = ?))
-        AND `u`.`userid` <> ? AND `u`.`user_level` > 0 AND `u`.`fedjail` = 0 ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT 18', [$userid, $userid, $gang, $gang, $userid]);
+        AND `u`.`userid` <> ? AND `u`.`user_level` > 0' . cast_not_sql() . ' AND `u`.`fedjail` = 0 ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT 18', [$userid, $userid, $gang, $gang, $userid]);
 }
 
 /** The players named in a line of names or numbers with commas between: [ids, what could not be read]. */

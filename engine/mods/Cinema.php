@@ -43,7 +43,7 @@ function cinema_reads(): array
         ['money', '/^won (?<sum>\$[\d,]+) in a street race at (?<place>.+)$/', 'race', fn (array $m): int => 16 + $log($m['sum'], 7, 46)],
         ['money', '/^bought an island and called it /', 'island', 68],
         ['money', '/^owns the first club in the city this week, /', 'club', 34],
-        ['boss', '/^landed the last hit on (?<foe>.+?)\. (?<crowd>They did it alone|(?<k>[\d,]+) players share).*$/', 'boss', fn (array $m): int => 66 + min(16, 2 * (int)str_replace(',', '', $m['k'] ?? '1'))],
+        ['boss', '/^landed the last hit on (?<foe>.+?)\. (?<crowd>They did it alone|(?:(?<k>[\d,]+) players?|some of the Twelve)[^\d]* share).*$/', 'boss', fn (array $m): int => 66 + min(16, 2 * (int)str_replace(',', '', $m['k'] ?? '1'))],
         ['event', '/^is the new Don of (?<to>.+), on (?<n>[\d,]+ votes?)\. The policy: /', 'don', 70],
         ['event', '/^came up from the tunnels with (?<thing>.+), which is rare$/', 'relic', 42],
         ['event', '/^has found (?<thing>.+)\. There is only one$/', 'legend', 56],

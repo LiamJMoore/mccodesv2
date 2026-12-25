@@ -206,7 +206,7 @@ function blackout_seen(int $now): array
     global $db;
     $out = [];
     $shift = intdiv((int)date('Z', $now), 3600);
-    foreach ($db->all("SELECT `l`.`userid`, (`l`.`at` DIV 3600) % 24 AS `h` FROM `v3_ledger` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`user_level` > 0
+    foreach ($db->all("SELECT `l`.`userid`, (`l`.`at` DIV 3600) % 24 AS `h` FROM `v3_ledger` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`user_level` > 0" . cast_not_sql() . "
                        WHERE `l`.`at` > ? AND `l`.`at` <= ? AND `l`.`page` NOT IN ('residents', 'cli', '') GROUP BY `l`.`userid`, `h` LIMIT 60000", [$now - 14 * 86400, $now]) as $r) {
         $out[(int)$r['userid']][] = ((int)$r['h'] + $shift + 24) % 24;
     }

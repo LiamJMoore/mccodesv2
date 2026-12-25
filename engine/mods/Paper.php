@@ -174,8 +174,8 @@ function paper_column(string $week): array
     $to = paper_week_start($week);
     $from = $to - 7 * 86400;
     $n = fn (int $n, string $one, string $many): string => number_format($n) . ' ' . ($n === 1 ? $one : $many);
-    $news = array_map('intval', array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` >= ? AND `w`.`at` < ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$from, $to]), 'n', 'kind'));
-    $joined = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `user_level` = 1', [$from, $to]);
+    $news = array_map('intval', array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` >= ? AND `w`.`at` < ? AND ' . MCC_WIRE_PLAYERS . cast_not_sql('`w`.`userid`') . ' GROUP BY `w`.`kind`', [$from, $to]), 'n', 'kind'));
+    $joined = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `user_level` = 1' . cast_not_sql('`userid`'), [$from, $to]);
     $out = [$joined > 0 ? $n($joined, 'person', 'people') . ' got off the train with one bag and an idea.' : 'Nobody new got off the train. The buffet car has asked for a refund.'];
     if (($news['heist'] ?? 0) + ($news['money'] ?? 0) > 0) {
         $out[] = 'The banks report ' . $n(($news['heist'] ?? 0) + ($news['money'] ?? 0), 'matter', 'matters') . ' of concern to their insurers.';

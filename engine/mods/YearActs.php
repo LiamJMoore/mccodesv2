@@ -164,7 +164,7 @@ function year_city_open(array $e, int $now): void
 {
     global $db;
     if ($db->value('SELECT 1 FROM `v4_year_city` WHERE `event` = ?', [$e['id']]) === null) {
-        $players = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0', [$now - 7 * 86400]);
+        $players = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0' . cast_not_sql('`userid`'), [$now - 7 * 86400]);
         $db->exec('INSERT IGNORE INTO `v4_year_city` (`event`, `goal`) VALUES (?, ?)', [$e['id'], year_goal($players, (int)$e['days'])]);
     }
 }

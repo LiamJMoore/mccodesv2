@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 /* Doors down one street: the drawing on the left is the place, what is inside is on the right. */
 .lede{max-width:66ch}
 .way{display:grid;grid-template-columns:180px minmax(0,1fr);gap:32px;padding:26px 0;border-top:1px solid var(--line)}

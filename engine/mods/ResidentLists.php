@@ -13,6 +13,12 @@ const MCC_RESIDENT_ABOVE = 2;
 const MCC_RESIDENT_FACES = 6;              // of them on "who is about": enough to see that the city is awake
 /** A row of attacklogs with a player on either side of it: what the paper counts. The residents have a thousand a day among themselves. */
 const MCC_FIGHT_PLAYERS_SQL = 'EXISTS (SELECT 1 FROM `users` AS `p` WHERE `p`.`userid` IN (`attacker`, `attacked`) AND `p`.`user_level` <> 0)';
+
+/** The same where such fights are counted: one of the Twelve (Cast.php) in it is not a player in it. */
+function fight_players_sql(): string
+{
+    return substr(MCC_FIGHT_PLAYERS_SQL, 0, -1) . cast_not_sql('`p`.`userid`') . ')';
+}
 const MCC_LOCKED_RESIDENTS = ['jail' => 12, 'hospital' => 8];      // of them listed there; players come first, and all of them
 
 /** SQL, with a ? for the hour (date('G')): they are here, on their feet, and it is a time of day when they are up. Whether they have had a turn lately has nothing to do with it. */
@@ -99,7 +105,7 @@ function locked_counts(string $where): array
 {
     global $db;
     $where = $where === 'jail' ? 'jail' : 'hospital';
-    $n = array_map('intval', $db->row("SELECT COUNT(*) AS `all`, COALESCE(SUM(`user_level` <> 0), 0) AS `players`, COALESCE(SUM(`user_level` = 0 AND `username` LIKE ?), 0) AS `residents` FROM `users` WHERE `{$where}` > 0", ['%' . MCC_RESIDENT_MARK]));
+    $n = array_map('intval', $db->row("SELECT COUNT(*) AS `all`, COALESCE(SUM(`user_level` <> 0" . cast_not_sql('`userid`') . "), 0) AS `players`, COALESCE(SUM(`user_level` = 0 AND `username` LIKE ?), 0) AS `residents` FROM `users` WHERE `{$where}` > 0", ['%' . MCC_RESIDENT_MARK]));
     return ['players' => $n['players'], 'residents' => $n['residents'], 'tent' => $n['all'] - $n['players'] - $n['residents']];
 }
 

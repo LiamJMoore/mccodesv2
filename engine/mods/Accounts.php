@@ -162,7 +162,7 @@ function accounts_pairs(int $now): array
         }
     }
     $at = $from = $known = [];
-    foreach ($db->all('SELECT `userid`, `level`, `lastip`, `lastip_login`, `lastip_signup` FROM `users` WHERE `user_level` > 0 AND `laston` > ? ORDER BY `userid`', [$since]) as $r) {
+    foreach ($db->all('SELECT `userid`, `level`, `lastip`, `lastip_login`, `lastip_signup` FROM `users` WHERE `user_level` > 0 AND `laston` > ?' . cast_not_sql('`userid`') . ' ORDER BY `userid`', [$since]) as $r) {
         $known[(int)$r['userid']] = (int)$r['level'] >= MCC_DAILY_KNOWN;
         foreach (accounts_homes($r, ['lastip', 'lastip_login', 'lastip_signup']) as $home) {
             $at[$home][] = (int)$r['userid'];

@@ -112,7 +112,7 @@ function firm_days_make(int $to): void
             $from = $last === null ? $today - 30 : max((int)$last['day'] + 1, $today - 40);     // a new game gets a month of history, so the charts have something to say
             $price = $last === null ? [] : (json_decode($last['prices'], true) ?: []);
             if ($from <= $today) {
-                $active = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - 7 * 86400], 0);
+                $active = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`'), [time() - 7 * 86400], 0);
                 $crowd = [];
                 foreach ($db->all('SELECT `kind`, SUM(`pull`) / 100 AS `n` FROM `v4_firms` WHERE `state` = \'open\' AND `npc` = 0 GROUP BY `kind`') as $r) {
                     $crowd[$r['kind']] = firm_crowd((float)$r['n'], $active);

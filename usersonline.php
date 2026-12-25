@@ -8,7 +8,7 @@ declare(strict_types=1);
 global $db, $userid, $h;
 require_once('globals.php');
 $total = players_about($userid);
-$list = $total === 0 ? [] : $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, IF(' . seek_unseen_sql('u', time()) . ', NULL, `c`.`cityname`) AS `cityname` FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0 AND `u`.`userid` <> ? ORDER BY `u`.`laston` DESC LIMIT 200', [time() - MCC_ONLINE_SECONDS, $userid]);
+$list = $total === 0 ? [] : $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, IF(' . seek_unseen_sql('u', time()) . ', NULL, `c`.`cityname`) AS `cityname` FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0' . cast_not_sql() . ' AND `u`.`userid` <> ? ORDER BY `u`.`laston` DESC LIMIT 200', [time() - MCC_ONLINE_SECONDS, $userid]);
 if ($list) {
     people_prime(array_column($list, 'userid'));
     echo '<h3>Online now</h3><p class="lede">' . number_format($total) . ' other' . ($total === 1 ? ' player' : ' players') . ' in the last ' . intdiv(MCC_ONLINE_SECONDS, 60) . ' minutes' . ($total > 200 ? ', the latest 200 below' : '') . ". <a href='chat.php'>Talk to them</a>.</p><ul class='faces real'>";
@@ -22,6 +22,7 @@ if ($list) {
     echo "<h3>Online now</h3><p class='lede'>No other player is in just now. <a href='chat.php'>Leave a word in the chat</a>, and they will read it when they come.</p>"
         . ($lately ? "<h4>The last ones in</h4><ul class='people'>" . implode('', array_map(fn (array $r): string => people_row($r, "Level {$r['level']}", "<span class='st'>" . talk_ago((int)$r['laston']) . '</span>'), $lately)) . '</ul>' : "<p class='quiet'>Quiet streets. A good time for a crime nobody sees.</p>");
 }
+echo cast_about();
 $up = resident_up_sql('r', 'u');
 $may = [(int)date('G')];
 $about = resident_up_count((int)date('G'));

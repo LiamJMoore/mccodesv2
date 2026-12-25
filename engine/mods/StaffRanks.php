@@ -302,8 +302,14 @@ function staff_dress(string $page): string
     }, $page) ?? $page;
 }
 
-/** ' AND ...' to leave staff out of a leaderboard, when the owner has ticked that; '' otherwise. $u is the users table's name in the query. */
+/** ' AND ...' for whatever puts players in order or speaks of them: none of the Twelve (Cast.php), who have a table of their own, and no staff, when the owner has ticked that. $u is the users table's name in the query; it may have been joined and not found. */
 function staff_off_boards(string $u = 'u'): string
+{
+    return cast_not_sql("COALESCE(`{$u}`.`userid`, 0)") . staff_off_boards_only($u);
+}
+
+/** The same for staff alone: the Twelve may be followed, and stand on a wall they raced for. */
+function staff_off_boards_only(string $u = 'u'): string
 {
     return staff_opt('staff_boards') ? " AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `sx` WHERE `sx`.`userid` = `{$u}`.`userid` AND `sx`.`staff_role` > 0)" : '';
 }

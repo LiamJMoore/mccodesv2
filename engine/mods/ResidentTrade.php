@@ -161,7 +161,7 @@ function resident_room(int $player, int $level, int $cost, bool $count = true): 
 function resident_onlookers(): array
 {
     global $db;
-    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `laston` > ? AND `user_level` <> 0 ORDER BY `laston` DESC LIMIT 2', [time() - MCC_RESIDENT_PICK_SEEN]), 'userid'));
+    return array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`') . ' ORDER BY `laston` DESC LIMIT 2', [time() - MCC_RESIDENT_PICK_SEEN]), 'userid'));
 }
 
 /** SQL for the latest time something may have been put up and be a resident's to take. $who, $level: the columns with whose it is and their level. $seen: resident_onlookers(), if the caller has asked. */

@@ -84,7 +84,7 @@ function bench_bonus(int $userid, string $kind): int
 function bench_target(): int
 {
     global $db;
-    return 100 * MCC_BENCH_TARGET * max(MCC_BENCH_FEWEST, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - 7 * 86400]));
+    return 100 * MCC_BENCH_TARGET * max(MCC_BENCH_FEWEST, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`'), [time() - 7 * 86400]));
 }
 
 /** This week and the last: [['target', 'tins', 'marks'], the same or null]. The target is settled by the first gift of the week, and does not move after that. */

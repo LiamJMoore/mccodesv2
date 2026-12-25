@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 /* Where you stand, in three large figures; the three boards under them; then the road to the middle. */
 .places{display:flex;flex-wrap:wrap;gap:10px 56px;margin:0 0 26px;padding:18px 0;border:solid var(--line);border-width:1px 0}
 .places div{display:grid}

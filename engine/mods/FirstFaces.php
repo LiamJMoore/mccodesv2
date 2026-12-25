@@ -27,7 +27,7 @@ function faces_facts(array $ir): array
             (SELECT `f`.`name` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `s`.`userid` = ?) AS `post`,
             (SELECT CONCAT(`f`.`id`, '|', `a`.`side`, '|', `f`.`name`) FROM `v4_firm_asks` AS `a` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `a`.`firm` WHERE `a`.`userid` = ? AND (`a`.`side` = 'invited' OR `a`.`at` > ?) ORDER BY `a`.`side` = 'invited' DESC, `a`.`id` DESC LIMIT 1) AS `ask`,
             (SELECT CONCAT(`g`.`gangID`, '|asks|', `g`.`gangNAME`) FROM `applications` AS `a` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `a`.`appGANG` WHERE `a`.`appUSER` = ? AND NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `l` WHERE `l`.`app` = `a`.`appID` AND `l`.`at` <= ?) ORDER BY `a`.`appID` DESC LIMIT 1) AS `letter`,
-            (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0 AND `userid` <> ?) AS `about`", [$id, time() - MCC_FACES_NO_POST, $id, $id, $id, $old, $id, $old, time() - MCC_ONLINE_SECONDS, $id]);
+            (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0" . cast_not_sql('`userid`') . " AND `userid` <> ?) AS `about`", [$id, time() - MCC_FACES_NO_POST, $id, $id, $id, $old, $id, $old, time() - MCC_ONLINE_SECONDS, $id]);
         $of = function (?string $s, bool $gang): ?array {
             [$n, $side, $name] = explode('|', (string)$s, 3) + [1 => '', 2 => ''];
             return $name === '' ? null : [(int)$n, $gang ? gang_show($name) : e($name), $side];
@@ -180,14 +180,14 @@ function faces_home(array $ir, bool $ready): string
 function faces_here(array $ir): string
 {
     $n = faces_facts($ir)['about'];
-    $say = ($n > 0 ? "<a href='usersonline.php'>" . number_format($n) . ($n === 1 ? ' player is' : ' players are') . ' here now</a>. ' : '') . (faces_residents() ? 'Names marked <b>resident</b> are played by the computer, and so are a few old characters without the mark. A player has a gold frame round the picture.' : '');
+    $say = ($n > 0 ? "<a href='usersonline.php'>" . number_format($n) . ($n === 1 ? ' player is' : ' players are') . ' here now</a>. ' : '') . (faces_residents() ? 'Names marked <b>resident</b> are played by the computer, and so are a few old characters without the mark. A player has a gold frame round the picture.' : '') . cast_say();
     return $say === '' ? '' : "<p class='faces-here'>" . trim($say) . '</p>';
 }
 
 /** SQL for home_facts(): the newest player who has nobody to ask, "number|level|when|name", for somebody who could mentor and has never said yes or no to it. Nobody whom real_shown_sql() leaves out. ['NULL', []] for anybody else. */
 function faces_new_sql(array $ir): array
 {
-    return !isset($ir['mailban']) || mentor_bar($ir) !== null ? ['NULL', []] : ["(SELECT CONCAT_WS('|', `n`.`userid`, `n`.`level`, `n`.`signedup`, `n`.`username`) FROM `users` AS `n` FORCE INDEX (`v5_seek`) WHERE `n`.`user_level` > 0 AND `n`.`signedup` > ? AND `n`.`laston` > 0 AND `n`.`userid` <> ? AND " . real_shown_sql('n', (int)$ir['userid']) . "
+    return !isset($ir['mailban']) || mentor_bar($ir) !== null ? ['NULL', []] : ["(SELECT CONCAT_WS('|', `n`.`userid`, `n`.`level`, `n`.`signedup`, `n`.`username`) FROM `users` AS `n` FORCE INDEX (`v5_seek`) WHERE `n`.`user_level` > 0" . cast_not_sql('`n`.`userid`') . " AND `n`.`signedup` > ? AND `n`.`laston` > 0 AND `n`.`userid` <> ? AND " . real_shown_sql('n', (int)$ir['userid']) . "
         AND NOT EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = `n`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_mentors` WHERE `userid` = ?) ORDER BY `n`.`signedup` DESC, `n`.`userid` DESC LIMIT 1)", [time() - MCC_FACES_NEW, (int)$ir['userid'], (int)$ir['userid']]];
 }
 

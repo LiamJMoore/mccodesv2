@@ -994,7 +994,7 @@ function score_count(int $userid, int $id, array $treat): ?string
             $chased = $s['chase'] > 0 && (int)$db->value('SELECT `car` FROM `v4_chases` WHERE `id` = ?', [$s['chase']], 0) === (int)$s['prep']['van']['car'];
             $db->exec('UPDATE `v4_motor_cars` SET `cond` = GREATEST(5, CAST(`cond` AS SIGNED) - ?) WHERE `id` = ? AND `userid` = ?', [$n['bells'] && !$chased ? 12 : 4, $s['prep']['van']['car'], $s['prep']['van']['by']]);
         }
-        $result['first'] = $sum['haul']['crown'] && $db->exec('INSERT IGNORE INTO `v4_score_first` (`job`, `userid`, `at`) VALUES (?, ?, ?)', [$s['job'], $s['leader'], $now]) === 1;
+        $result['first'] = $sum['haul']['crown'] && !cast_is((int)$s['leader']) && $db->exec('INSERT IGNORE INTO `v4_score_first` (`job`, `userid`, `at`) VALUES (?, ?, ?)', [$s['job'], $s['leader'], $now]) === 1;
         score_save($s['id'], ['state' => 'done', 'result' => $result, 'ended' => $now]);
         $with = count($players) - 1;
         $with = $with === 0 ? '' : " with {$with} other" . ($with === 1 ? '' : 's');

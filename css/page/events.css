@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 /* Events: a log, day by day. */
 .ev-top{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
 .ev-top p{margin:9px 0 0}

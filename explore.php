@@ -63,7 +63,7 @@ if ($at !== '') {                                                // one district
 
 echo "<header class='city-head'><h3>" . ($map ? 'Where to?' : ($see === 'all' ? 'Every address' : e(city_name($city)))) . "</h3><p><b>" . number_format($state['here']) . '</b> ' . ($state['folk'] === 0 ? ($state['here'] === 1 ? 'player is' : 'players are')
     : ($state['here'] === 1 ? 'player' : 'players') . " and <a href='" . e(seek_url(['city' => $city, 'folk' => 'residents'])) . "'>" . resident_count_word($state['folk'], 'resident') . '</a> are') . ' in ' . e(city_name($city))
-    . ', <b>' . number_format($state['about']) . '</b> ' . ($state['folk'] === 0 ? '' : ($state['about'] === 1 ? 'player ' : 'players ')) . "about right now. {$held}</p></header>" . ($see === '' ? resident_today_line() . power_teaser() : '');
+    . ', <b>' . number_format($state['about']) . '</b> ' . ($state['folk'] === 0 ? '' : ($state['about'] === 1 ? 'player ' : 'players ')) . "about right now." . cast_not_in() . " {$held}</p></header>" . ($see === '' ? resident_today_line() . power_teaser() : '');
 echo mugger_banner() . today_here((int)$userid, (int)$ir['level'], $city);
 if ((int)$ir['level'] <= MCC_GUIDE_BEGIN && kin_is_new($ir)) {
     echo "<nav class='doors' aria-label='Places to start'>";

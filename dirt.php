@@ -164,7 +164,7 @@ if ($d !== null) {
     $most = dirt_most($d);
     $lower = $alone ? $level : min($level, (int)$d['t_level']);
     echo "<section class='one' id='print'><div class='big-print'>" . dirt_print($d, dirt_name($d) . ', ' . dirt_caption($d)) . "</div><div><h4>" . ($link !== '' ? "<a href='" . e($link) . "'>{$name}</a>" : $name) . '</h4><p class="cap">' . ucfirst(e(dirt_caption($d))) . '. ' . e(city_name($d['city'])) . ', ' . time_ago($d['at']) . '.</p>'
-        . "<p class='quiet'>" . DIRT_SHARP[$d['sharp']] . ', ' . ['', 'a small thing', 'not a small thing', 'a bad business'][dirt_weight($d)] . '. ' . ($alone ? 'They are computer-run, and have feelings all the same.' : 'A player. They can pay, refuse, or come and get it.') . '</p>';
+        . "<p class='quiet'>" . DIRT_SHARP[$d['sharp']] . ', ' . ['', 'a small thing', 'not a small thing', 'a bad business'][dirt_weight($d)] . '. ' . ($alone ? 'They are computer-run, and have feelings all the same.' : (cast_is((int)$d['target']) ? 'Played by an AI. They' : 'A player. They') . ' can pay, refuse, or come and get it.') . '</p>';
     if ($d['state'] === 'out') {
         echo '<p>You have asked. There is nothing to do but wait, and not walk past their window.</p>';
     } elseif ($d['state'] === 'sale') {

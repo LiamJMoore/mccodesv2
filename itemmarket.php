@@ -188,7 +188,7 @@ foreach ($rows as $r)
     $currency = (int) $r['imCUR'] === 2 ? 'crystals' : 'money';
     $lot = $r['at'] === 'a';
     $vs = $currency === 'money' ? sold_against((int) $r['imPRICE'], $usual[(int) $r['itmid']]) : '';
-    echo "<tr class='" . (real_person($r) ? 'real' : 'npc') . ($mine ? ' mine' : '') . "'" . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
+    echo "<tr class='" . folk_kind($r) . ($mine ? ' mine' : '') . "'" . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
 <td class='who'>" . ($mine ? 'You' : "<a href='viewuser.php?u={$r['imADDER']}'>" . plate_name((int)$r['imADDER'], $r['username']) . '</a>') . ($r['at'] === 'm' ? '' : '<small>' . ($lot ? 'at auction' : ($mine ? 'at your stall' : 'at their stall')) . '</small>') . "</td>
 <td class='each'><b>" . market_price((int) $r['imPRICE'], $currency) . '</b>' . ($lot ? '<small>the next bid, ' . time_left((int) $r['ends'] - time()) . ' left</small>' : ($r['imQTY'] > 1 ? '<small>' . market_price((int) $r['imPRICE'] * (int) $r['imQTY'], $currency) . ' the lot</small>' : '')) . ($vs !== '' ? "<small class='vs'>{$vs}</small>" : '') . '</td><td>'
         . match (true)

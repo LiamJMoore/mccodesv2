@@ -1,0 +1,17 @@
+@charset "ISO-8859-1";
+@import url("staff_residents.css?1");
+/* Staff: the Twelve */
+.tw-needs{margin:0 0 14px;padding:0;list-style:none}.tw-needs li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+.tw-needs svg{flex:none;margin-top:3px;color:var(--mute)}.tw-needs .ok svg{color:#8FE0B5}.tw-needs .bad svg{color:var(--warn)}.tw-needs span{min-width:0;max-width:80ch}
+.tw-bar{max-width:420px}
+.tw-list,.tw-said{margin:0 0 20px;padding:0;list-style:none;border-top:1px solid var(--line)}
+.tw-list li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.tw-list .not{grid-template-columns:minmax(0,1fr);color:var(--mute)}.tw-list .away .face,.tw-list .paused .face{opacity:.45}
+.tw-who{min-width:0}.tw-who small{color:var(--mute)}.tw-who>small{display:block}.page .tw-who p{max-width:none;margin:5px 0 0;overflow-wrap:anywhere}
+.page .tw-why{color:#F9A7A1}
+.tw-do{display:flex;flex-wrap:wrap;gap:8px}.tw-do form{margin:0}.tw-do button,.tw-do .btn,.tw-said button{min-height:44px}
+.tw-said li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.tw-said small{color:var(--mute)}
+.page .tw-said p{margin:3px 0 0;overflow-wrap:anywhere}.tw-said .struck p{color:var(--mute);text-decoration:line-through}.tw-said form{margin:0}
+@media (max-width:700px){
+  .tw-list li{grid-template-columns:52px minmax(0,1fr);align-items:start}.tw-do{grid-column:2}.tw-said li{grid-template-columns:minmax(0,1fr)}
+}

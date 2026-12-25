@@ -1326,12 +1326,12 @@ function motors_expire(?int $now = null): int
 
 // ---------------------------------------------------------------- the weekly board
 
-/** The week's best drivers against the regulars. */
+/** The week's best drivers against the regulars. Without the Twelve (Cast.php): these are the places that are paid. */
 function motors_board(?string $week = null, int $limit = 10): array
 {
     global $db;
     return $db->all('SELECT `r`.`userid`, `u`.`username`, SUM(`r`.`points`) AS `points`, COUNT(*) AS `races`, SUM(`r`.`place` = 1) AS `wins` FROM `v4_motor_races` AS `r`
-        INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`week` = ? GROUP BY `r`.`userid`, `u`.`username`
+        INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`week` = ?' . cast_not_sql('`r`.`userid`') . ' GROUP BY `r`.`userid`, `u`.`username`
         ORDER BY `points` DESC, `wins` DESC, `races`, `r`.`userid` LIMIT ' . max(1, min(50, $limit)), [$week ?? turf_week()]);
 }
 

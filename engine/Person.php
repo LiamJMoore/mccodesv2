@@ -47,8 +47,8 @@ const MCC_PERSON_LIGHT = [         // backdrop: dark side, bright side, what is 
 const MCC_INK = '#120E12';
 const MCC_PERSON_KEEP = 7 * 86400;          // how long a browser may keep a portrait without asking again; see look_version()
 const MCC_PERSON_ART = 3;                   // raise it after changing the drawings, so that nobody keeps an old one
-// for the query that reads `me`.`id`'s row of v4_looks: a resident's gender, null for anybody else. See person_seed()
-const MCC_PERSON_SEX_SQL = '(SELECT `u`.`gender` FROM `v4_residents` AS `z` INNER JOIN `users` AS `u` ON `u`.`userid` = `z`.`userid` WHERE `z`.`userid` = `me`.`id`) AS `sex`';
+// for the query that reads `me`.`id`'s row of v4_looks: the gender of a resident, or of one of the Twelve (Cast.php), null for anybody else. See person_seed()
+const MCC_PERSON_SEX_SQL = '(SELECT `u`.`gender` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `z` ON `z`.`userid` = `u`.`userid` WHERE `u`.`userid` = `me`.`id` AND (`z`.`userid` IS NOT NULL OR `u`.`username` LIKE \'% (AI)\')) AS `sex`';
 
 /** One colour moved towards another: $t from 0 (all $a) to 1 (all $b). */
 function px_mix(string $a, string $b, float $t): string

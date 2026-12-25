@@ -79,7 +79,7 @@ function power_government_html(array $g): string
     $out .= "<ul class='pw-cities'>";
     foreach ($g['seats'] as $city => $s) {
         $who = $s['runs'] === '' ? 'Nobody' : $s['runs'];
-        $out .= "<li class='" . ($s['runs'] === '' ? 'dark' : ($s['player'] ? 'ours' : '')) . "'><a href='cityhall.php?city={$city}'>" . power_hall($city, $s['colour'], $s['runs'] !== '') . '<b>' . e($s['name']) . '</b><span>' . e($who) . '</span>' . ($s['player'] ? '<small>A player</small>' : ($s['party'] !== '' ? '<small>' . e($s['party']) . '</small>' : '')) . '</a></li>';
+        $out .= "<li class='" . ($s['runs'] === '' ? 'dark' : ($s['player'] ? 'ours' : '')) . "'><a href='cityhall.php?city={$city}'>" . power_hall($city, $s['colour'], $s['runs'] !== '') . '<b>' . e($s['name']) . '</b><span>' . e($who) . '</span>' . ($s['player'] ? '<small>' . (cast_named($s['runs']) ? 'Played by an AI' : 'A player') . '</small>' : ($s['party'] !== '' ? '<small>' . e($s['party']) . '</small>' : '')) . '</a></li>';
     }
     return $out . '</ul></section>';
 }

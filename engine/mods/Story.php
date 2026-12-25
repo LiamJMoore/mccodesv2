@@ -76,7 +76,7 @@ function story_possible(string $code, array $ir): bool
         'heists' => is_file(dirname(__DIR__, 2) . '/heist.php'),
         // somebody to fight: a challenge bot in a city this player can reach, or another player who has been about this week
         'fights_won' => $db->value('SELECT 1 FROM `challengebots` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`cb_npcid` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE `c`.`cityminlevel` <= ? LIMIT 1', [(int)$ir['level']]) !== null
-            || $db->value('SELECT 1 FROM `users` WHERE `userid` <> ? AND `user_level` > 0 AND `laston` > ? LIMIT 1', [$id, time() - 7 * 86400]) !== null,
+            || $db->value('SELECT 1 FROM `users` WHERE `userid` <> ? AND `user_level` > 0 AND `laston` > ?' . cast_not_sql('`userid`') . ' LIMIT 1', [$id, time() - 7 * 86400]) !== null,
         default => true,
     };
 }

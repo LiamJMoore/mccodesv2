@@ -14,16 +14,18 @@ $natural = in_array($by, ['userid', 'username'], true) ? 'asc' : 'desc';
 $ord = strtolower(in_choice('ord', ['asc', 'desc', 'ASC', 'DESC'], $natural, $_GET));
 $who = folk_asked();
 // residents who have left town are nowhere, and are not listed
-$count = ['players' => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0'), 'residents' => resident_here_told()];
-$total = $who === 'all' ? $count['players'] + $count['residents'] : $count[$who];
+$count = ['players' => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0' . cast_not_sql('`userid`')), 'residents' => resident_here_told()];
+// the Twelve stand among the players, marked, and are not in the number of them
+$shown = ['players' => $count['players'] + cast_here(), 'residents' => $count['residents']];
+$total = $who === 'all' ? $shown['players'] + $shown['residents'] : $shown[$who];
 $pages = max(1, (int)ceil($total / USERLIST_PAGE));
 $page = min($pages, intdiv(in_int('st', 0, $_GET), USERLIST_PAGE) + 1);
 $st = ($page - 1) * USERLIST_PAGE;
 // The numbers first, each kind by a key of its own, and then the rows of those fifty. $by and $ord are each one of the fixed answers above.
-$ids = $who === 'residents' ? [] : array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` WHERE `u`.`user_level` <> 0 ORDER BY `u`.`{$by}` {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}"), 'userid');
+$ids = $who === 'residents' ? [] : array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` WHERE `u`.`user_level` <> 0" . cast_gone_sql() . " ORDER BY `u`.`{$by}` {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}"), 'userid');
 $room = $who === 'players' ? 0 : USERLIST_PAGE - count($ids);
 if ($room > 0) {
-    $from = $who === 'all' ? max(0, $st - $count['players']) : $st;
+    $from = $who === 'all' ? max(0, $st - $shown['players']) : $st;
     $ids = [...$ids, ...array_column($db->all(match ($by) {
         'laston' => "SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY `r`.`did_at` {$ord}, `r`.`userid` {$ord}",
         'userid' => "SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY `r`.`userid` {$ord}",
@@ -36,7 +38,7 @@ $at = array_flip($ids);
 usort($list, fn (array $a, array $b): int => $at[$a['userid']] <=> $at[$b['userid']]);
 people_prime($ids);
 $url = fn (string $w, string $k, string $o): string => "userlist.php?who={$w}&amp;by={$k}&amp;ord={$o}";
-echo '<h3>' . MCC_FOLK[$who] . "</h3><p class='lede'>" . ($who === 'players' ? '' : 'Residents are played by the computer, and marked. ') . "<a href='search.php'>Look for somebody</a> or <a href='usersonline.php'>see who is about</a>.</p>"
+echo '<h3>' . MCC_FOLK[$who] . "</h3><p class='lede'>" . ($who === 'players' ? '' : 'Residents are played by the computer, and marked. ') . "<a href='search.php'>Look for somebody</a> or <a href='usersonline.php'>see who is about</a>." . ($who === 'residents' ? '' : cast_say()) . '</p>'
     . folk_tabs($who, fn (string $w): string => $url($w, $by, $ord), $count) . "<nav class='ul-by' aria-label='Sort by'>";
 foreach ($sorts as $k => $label) {
     $turn = $k === $by ? ($ord === 'asc' ? 'desc' : 'asc') : (in_array($k, ['userid', 'username'], true) ? 'asc' : 'desc');

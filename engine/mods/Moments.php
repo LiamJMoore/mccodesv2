@@ -163,7 +163,7 @@ function moment_medals(int $userid, array $keys): string
     $metals = medal_metals();
     usort($keys, fn (string $a, string $b): int => [$metals[$b], $a] <=> [$metals[$a], $b]);
     $n = count($keys);
-    $held = array_map('intval', array_column($db->all('SELECT `ach`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN (' . implode(', ', array_fill(0, $n, '?')) . ') GROUP BY `ach`', $keys), 'n', 'ach'));
+    $held = array_map('intval', array_column($db->all('SELECT `ach`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN (' . implode(', ', array_fill(0, $n, '?')) . ')' . cast_not_sql('`userid`') . ' GROUP BY `ach`', $keys), 'n', 'ach'));
     $money = $gold = 0;
     $pins = $names = '';
     foreach ($keys as $i => $key) {

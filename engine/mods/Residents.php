@@ -99,7 +99,7 @@ function resident_marks_keep(array $marks): void
 function resident_players(): int
 {
     global $db;
-    return (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - MCC_RESIDENT_ACTIVE_DAYS * 86400]);
+    return (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`'), [time() - MCC_RESIDENT_ACTIVE_DAYS * 86400]);
 }
 
 /** How many residents are here now. Counted once, however often it is asked, until one comes or goes (resident_here_new()) or a round begins or ends (resident_run). */

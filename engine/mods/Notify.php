@@ -31,22 +31,22 @@ const MCC_NOTIFY_READ = [40, 20];          // unread events and letters looked a
 /** An event that says a resident bought something: in it, how many things it was, and what they paid. */
 const MCC_NOTIFY_SALE = "/^<a href='viewuser\\.php\\?u=\\d+'>[^<]*\\(resident\\)<\\/a> bought (?:your .* x(\\d+)|(\\d+) .*) from (?:the market|your stall) for \\D*([\\d,]+)( crystals?)?\\.$/s";
 
-/** Whose doing an event is: 0 another player's, 1 nobody's in particular or a resident's, 2 a resident's shopping. It goes by the links in its words (event_add): a resident's name says so. No query. */
+/** Whose doing an event is: 0 another player's, 1 nobody's in particular, a resident's or one of the Twelve's, 2 a resident's shopping. It goes by the links in its words (event_add): such a name says so. No query. */
 function event_rank(string $html, int $me): int
 {
     preg_match_all('/viewuser\.php\?u=(\d+)[^>]*>(.*?)<\/a>/s', $html, $m, PREG_SET_ORDER);
     foreach ($m as [, $id, $name]) {
-        if ((int)$id !== $me && !resident_named(trim(strip_tags($name)))) {
+        if ((int)$id !== $me && !resident_named(trim(strip_tags($name))) && !cast_named(trim(strip_tags($name)))) {
             return 0;
         }
     }
     return preg_match(MCC_NOTIFY_SALE, $html) === 1 ? 2 : 1;
 }
 
-/** What event_rank() gives 0, as a condition on `evTEXT`: a link to somebody other than $me whose name has no resident's mark. No backslashes, so that both databases read it alike. */
+/** What event_rank() gives 0, as a condition on `evTEXT`: a link to somebody other than $me whose name has neither a resident's mark nor that of the Twelve. No backslashes, so that both databases read it alike. */
 function event_real_sql(int $me): string
 {
-    return "(`evTEXT` LIKE '%viewuser.php?u=%' AND `evTEXT` REGEXP 'viewuser[.]php[?]u=(?!{$me}[^0-9])[0-9]+[^>]*>(?![^<]*[(]residents?[)] *</a>)')";
+    return "(`evTEXT` LIKE '%viewuser.php?u=%' AND `evTEXT` REGEXP 'viewuser[.]php[?]u=(?!{$me}[^0-9])[0-9]+[^>]*>(?![^<]*[(](residents?|AI)[)] *</a>)')";
 }
 
 /** What residents bought in a list of events (`text`), in one line of HTML. */
@@ -97,7 +97,7 @@ function notify_waiting(int $userid, bool $old = false): array
             continue;
         }
         $letter = $r['what'] === 'mail';
-        $out[] = ['type' => (string)$r['what'], 'time' => (int)$r['at'], 'text' => (string)$r['said'], 'rank' => $letter ? ($r['by_name'] === null ? 1 : 0) : event_rank((string)$r['said'], $userid), 'from' => (int)$r['by_id'], 'name' => $r['by_name']];
+        $out[] = ['type' => (string)$r['what'], 'time' => (int)$r['at'], 'text' => (string)$r['said'], 'rank' => $letter ? ($r['by_name'] === null || cast_named((string)$r['by_name']) ? 1 : 0) : event_rank((string)$r['said'], $userid), 'from' => (int)$r['by_id'], 'name' => $r['by_name']];
     }
     if ($old) {
         usort($read, fn (array $a, array $b): int => [$b['time'], $b['id']] <=> [$a['time'], $a['id']]);
