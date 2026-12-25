@@ -14,7 +14,8 @@ declare(strict_types=1);
  */
 const MCC_RESIDENT_WARS = 3;               // between gangs of theirs at once
 const MCC_RESIDENT_WAR_ODDS = 8;           // one turn in so many goes to the war, for somebody who is in one
-const MCC_RESIDENT_WAR_ENOUGH = 60;        // with less respect than this they give in to another gang of residents, and do not look for a war
+const MCC_RESIDENT_WAR_ENOUGH = 60;        // with less respect than this they give in to another gang of residents
+const MCC_RESIDENT_WAR_FIT = 80;           // ...and with less than this none of them starts on them, nor they on anybody: a war is not to be over before a blow is struck
 const MCC_RESIDENT_WAR_REST = 14 * 86400;  // a players' gang is left alone this long from the day residents began a war on it
 const MCC_RESIDENT_FEUD = [4 * 86400, 9 * 86400];   // from one war to the next
 const MCC_RESIDENT_FEUD_FIRST = [6 * 3600, 4 * 86400];   // from the founding to the first
@@ -48,7 +49,7 @@ function resident_gang_feud(int $g, int $id): bool
     global $db;
     $next = fn (int $at): int => $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ? WHERE `gang` = ?', [$at, $g]);
     $next(time() + random_int(...MCC_RESIDENT_FEUD));
-    if (gang_close_gangs($g) || (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$g], 0) < MCC_RESIDENT_WAR_ENOUGH) {
+    if (gang_close_gangs($g) || (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$g], 0) < MCC_RESIDENT_WAR_FIT) {
         return false;
     }
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
@@ -58,7 +59,7 @@ function resident_gang_feud(int $g, int $id): bool
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }
     if (resident_wars() < MCC_RESIDENT_WARS) {
-        $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free} ORDER BY RAND()", [$g, MCC_RESIDENT_WAR_ENOUGH]), 'gangID');
+        $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free} ORDER BY RAND()", [$g, MCC_RESIDENT_WAR_FIT]), 'gangID');
     } elseif (!$on) {
         $next(time() + random_int(6 * 3600, 2 * 86400));  // enough going on: they wait for one to be over
         return false;
