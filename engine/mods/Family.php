@@ -391,6 +391,10 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
     // the heir may take a name, and nobody else may be taking the same one at that moment
     $work = function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
         players_lock($userid, ...($with > 0 ? [$with] : []));
+        if ((int)$db->value('SELECT `spouse` FROM `v3_spouses` WHERE `userid` = ? FOR UPDATE', [$userid], 0) !== $with) {
+            $why = 'Something has changed at home since you came in. Try again in a moment.';
+            return false;                      // whoever they are married to now is not the one who was locked
+        }
         family_forget($userid);
         $db->value('SELECT `userid` FROM `v4_families` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $f = family_of($userid);

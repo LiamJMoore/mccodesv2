@@ -1,0 +1,16 @@
+<?php
+// A pocket, a bank account and a heap of gold could hold 2,147,483,647 and no more, and what went over was lost without a word.
+// So could the lines that write such sums down. They are BIGINT now, as the joint account, the vault and the ledger were already
+$sum = fn (string $column, int $default = 0): string => "MODIFY `{$column}` BIGINT NOT NULL DEFAULT {$default}";
+return [
+    'ALTER TABLE `users` ' . implode(', ', [$sum('money'), $sum('crystals'), $sum('bankmoney'), $sum('cybermoney', -1)]),
+    'ALTER TABLE `gangs` ' . $sum('gangCRYSTALS'),
+    'ALTER TABLE `v4_gang_book` ' . $sum('crystals'),
+    'ALTER TABLE `cashxferlogs` ' . $sum('cxAMOUNT'),
+    'ALTER TABLE `bankxferlogs` ' . $sum('cxAMOUNT'),
+    'ALTER TABLE `crystalxferlogs` ' . $sum('cxAMOUNT'),
+    'ALTER TABLE `itembuylogs` ' . $sum('ibTOTALPRICE'),
+    'ALTER TABLE `itemselllogs` ' . $sum('isTOTALPRICE'),
+    'ALTER TABLE `imbuylogs` ' . $sum('imbPRICE'),
+    'ALTER TABLE `attacklogs` ' . $sum('stole'),
+];

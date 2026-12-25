@@ -88,6 +88,13 @@ function deed_ties(int $userid): array
         EXISTS (SELECT 1 FROM `v3_spouses` WHERE `spouse` = ? AND `own_will` IS NOT NULL) AS `host`', [$userid, $userid, $userid]));
 }
 
+/** Why the house somebody lives in is not theirs to deal with, or null when it is. Asked by whoever holds their row: until then the answer can change. */
+function deed_not_own(int $userid): ?string
+{
+    $ties = deed_ties($userid);
+    return $ties['tenant'] ? 'You have a lease. Give notice on it first.' : ($ties['guest'] ? 'You are living at your spouse&rsquo;s. Move out first.' : null);
+}
+
 /** The will bar of the house somebody owns and calls home, wherever they sleep. */
 function deed_home(int $userid): int
 {
@@ -118,11 +125,12 @@ function deed_change(int $id, int $also, callable $work): ?string
 {
     global $db;
     $why = 'That house is not there any more.';
-    $db->attempt(function () use ($db, $id, $also, $work, &$why): bool {
-        $was = $db->row('SELECT `owner`, `tenant` FROM `v4_deeds` WHERE `id` = ?', [$id]);
-        if ($was === null) {
-            return false;
-        }
+    // who to lock is read before the transaction begins. Its first plain read fixes what all the later ones see, and that has to be the state of things after the wait
+    $was = $db->row('SELECT `owner`, `tenant` FROM `v4_deeds` WHERE `id` = ?', [$id]);
+    if ($was === null) {
+        return $why;
+    }
+    $db->attempt(function () use ($db, $id, $also, $work, $was, &$why): bool {
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', array_values(array_filter([(int)$was['owner'], (int)$was['tenant'], $also])) ?: [0]);
         $d = $db->row('SELECT * FROM `v4_deeds` WHERE `id` = ? FOR UPDATE', [$id]);
         if ($d === null || $d['tenant'] != $was['tenant'] || (int)$d['owner'] !== (int)$was['owner']) {
@@ -173,10 +181,11 @@ function deed_buy(int $userid, int $will): ?string
 function deed_sell(int $userid, int $id): ?string
 {
     global $db;
-    if (($entail = family_entail($userid)) !== null) {
-        return $entail;
-    }
     return deed_change($id, $userid, function (array $d) use ($db, $userid): ?string {
+        family_forget($userid);                    // they may have retired while we waited
+        if (($entail = family_entail($userid)) !== null) {
+            return $entail;
+        }
         if ($d['owner'] !== $userid) {
             return 'That is not yours to sell.';
         }
@@ -201,12 +210,11 @@ function deed_move(int $userid, int $id): ?string
         if ($d['owner'] !== $userid || $d['tenant'] !== null) {
             return $d['owner'] !== $userid ? 'That is not your house.' : 'Somebody lives there. Give them notice first.';
         }
-        $ties = deed_ties($userid);
-        if ($ties['tenant'] || $ties['guest']) {
-            return $ties['tenant'] ? 'You have a lease. Give notice on it first.' : 'You are living at your spouse&rsquo;s. Move out first.';
+        if (($why = deed_not_own($userid)) !== null) {
+            return $why;
         }
         lodger_out($d, 'home');
-        $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
+        $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $db->exec('UPDATE `v4_mortgages` SET `deed` = CASE `deed` WHEN 0 THEN ? ELSE 0 END WHERE `userid` = ? AND `deed` IN (0, ?)', [$d['id'], $userid, $d['id']]);
         $from > 100 ? $db->exec('UPDATE `v4_deeds` SET `will` = ?, `listed` = 0, `rent` = 0, `earned` = 0, `at` = ? WHERE `id` = ?', [$from, time(), $d['id']]) : $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
         deed_set_home($userid, $d['will']);

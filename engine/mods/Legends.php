@@ -46,6 +46,15 @@ function legend_hand_drawn(): string
     return $out;
 }
 
+const MCC_ARMS_STAKED = 'a stake at the table';           // what the ledger calls it
+
+/** What was staked on a claim, from the ledger: a player's level can have changed since. */
+function legend_staked(array $claim, int $level): int
+{
+    global $db;
+    return -(int)$db->value("SELECT `delta` FROM `v3_ledger` WHERE `userid` = ? AND `wallet` = 'money' AND `note` = ? AND `at` >= ? ORDER BY `id` DESC LIMIT 1", [$claim['userid'], MCC_ARMS_STAKED, $claim['made']], -legend_stake($level));
+}
+
 function legend_stake(int $level): int
 {
     return (int)round(phone_day($level) * MCC_ARMS_STAKE / 100 / 5) * 5;
@@ -294,7 +303,7 @@ function legend_claim(int $userid, string $legend, string $hand, bool &$got = fa
         }
         $me = $db->row('SELECT `username`, `level` FROM `users` WHERE `userid` = ?', [$userid]);
         $stake = legend_stake((int)$me['level']);
-        if (!wallet_take($userid, 'money', $stake)) {
+        if (!trade_money($userid, -$stake, MCC_ARMS_STAKED)) {
             return 'Grist wants ' . money_formatter($stake) . ' to hold the stakes, and you do not have it on you.';
         }
         $db->insert('v4_arms_claims', ['legend' => $legend, 'userid' => $userid, 'holder' => $holder, 'hand' => $hand, 'made' => $now, 'due' => $now + MCC_ARMS_DUE]);
@@ -347,7 +356,7 @@ function legend_settle(int $id, int $by = 0): string
             $state = 'void';                                // one of them is no more: nothing is lost by it
             $db->exec("UPDATE `v4_arms_claims` SET `state` = 'void' WHERE `id` = ?", [$id]);
             if (isset($names[$them])) {
-                wallet_give($them, 'money', legend_stake((int)$names[$them]['level']));
+                wallet_give($them, 'money', legend_staked($c, (int)$names[$them]['level']));
                 event_add($them, 'There was nobody left to answer your claim to <b>' . e($what) . "</b>. Grist gave you your money back. <a href='arms.php?tab=legends'>Look again</a>");
             }
             return;
