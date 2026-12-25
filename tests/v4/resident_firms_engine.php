@@ -353,5 +353,6 @@ $db->insert('v3_stalls', ['userid' => 2, 'name' => 'Mine', 'opened' => 1]);
 $db->insert('v3_stall_stock', ['userid' => 2, 'item' => $it['item'], 'qty' => 1, 'price' => $it['price']]);
 check((int)stall_directory()[0]['userid'] === 2 && (int)stall_find((string)$db->value('SELECT `itmname` FROM `items` WHERE `itmid` = ?', [$it['item']]))[0]['userid'] === 2, 'players\' stalls stand first, and first at the same price');
 check($one("SELECT COUNT(*) FROM `inventory` WHERE `inv_userid` = ?", [$r['userid']]) === 0, 'nothing is left in a resident\'s bag');
+check(count(array_unique(MCC_RESIDENT_FIRM_CARDS)) >= 12, 'a dozen companies have a dozen different cards in the window');
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);
