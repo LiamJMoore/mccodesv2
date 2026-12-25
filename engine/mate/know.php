@@ -283,6 +283,29 @@ function mate_a_paper(array $x): array
     return ['say' => 'This came over the wire. ' . $out[0][0], 'go' => [['wire.php', 'The wire']], 'list' => array_slice($out, 1), 'then' => ['city', 'don', 'online']];
 }
 
+/** The story of the day, told short. */
+function mate_a_tale(array $x): array
+{
+    $s = tale_lead($x['now']);
+    if ($s === null) {
+        return ['say' => 'Nobody has risen and nobody has fallen, as far as I have been told. It cannot last.', 'go' => [['stories.php', 'Up and Down']], 'pool' => 'nothing', 'then' => ['paper', 'city']];
+    }
+    $first = explode("\n", (string)$s['body'])[0];
+    $names = tale_names([$s['head'], $first], [$s]);
+    return ['say' => '<b>' . e(tale_plain((string)$s['head'], $names)) . '.</b> ' . e(tale_plain($first, $names, true)), 'go' => [["stories.php?id={$s['id']}", 'The whole of it'], ['stories.php', 'The others']], 'then' => ['follow', 'paper', 'don']];
+}
+
+function mate_a_follow(array $x): array
+{
+    $lines = follow_lines($x['id'], 4);
+    if (!$lines) {
+        return ['say' => 'Nothing has become of anybody you follow, or you follow nobody. Press Follow on a profile, a gang or a company, or under a story, and I shall have something to say.', 'go' => [['stories.php?see=mine', 'Who you follow'], ['stories.php', 'Find somebody']], 'pool' => '', 'then' => ['tale', 'paper']];
+    }
+    $names = follow_names($lines);
+    $out = array_map(fn (array $l): array => [e(mate_dot(tale_plain(follow_say($l), $names, true))) . ' ' . ucfirst(talk_ago((int)$l['at'], $x['now'])) . '.', 'stories.php?see=mine', 'All of it'], $lines);
+    return ['say' => $out[0][0], 'go' => [['stories.php?see=mine', 'All of it']], 'list' => array_slice($out, 1), 'then' => ['tale', 'news']];
+}
+
 // ---- the player
 
 function mate_a_me(array $x): array

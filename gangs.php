@@ -57,13 +57,14 @@ foreach ($best as $b) {
     array_push($fighters, ...array_keys($b['us'] + $b['them']));
 }
 // in one question: this page of members, the names of who else is fighting its wars, when the reader last walked out of it, promises kept and broken, and what residents in it think of the reader
-$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => [], 'likes' => []];
+$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => [], 'likes' => [], 'follow' => []];
 $cols = '`userid`, `username`, `level`, `daysingang`, `laston`, `hospital`, `jail`';
 foreach ($db->all("(SELECT 'member' AS `what`, {$cols} FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid` = ? DESC, `daysingang` DESC, `level` DESC, `userid` LIMIT " . GANG_MEMBERS_PAGE . ' OFFSET ' . ($page - 1) * GANG_MEMBERS_PAGE . ")
     UNION ALL (SELECT 'fighter', {$cols} FROM `users` WHERE `userid` IN (" . implode(', ', $fighters) . "))
     UNION ALL (SELECT 'left', `userid`, '', 0, 0, `at`, 0, 0 FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?)
+    UNION ALL (SELECT 'follow', 1, '', 0, 0, 0, 0, 0 FROM `v4_follow` WHERE `userid` = ? AND `kind` = 'g' AND `target` = ?)
     UNION ALL (SELECT 'word', COALESCE(SUM(`kept` = 1), 0), '', COALESCE(SUM(`kept` = 0), 0), 0, 0, 0, 0 FROM `v4_pact_book` WHERE `gang` = ?)
-    UNION ALL (SELECT 'likes', COALESCE(SUM(`b`.`standing`), 0), '', 0, 0, 0, 0, 0 FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $id, $userid, $id]) as $r) {
+    UNION ALL (SELECT 'likes', COALESCE(SUM(`b`.`standing`), 0), '', 0, 0, 0, 0, 0 FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $userid, $id, $id, $userid, $id]) as $r) {
     $rows[$r['what']][] = $r;
 }
 $members = $rows['member'];
@@ -88,6 +89,7 @@ if ($mine === $id) {
     $foot = "<p>They are not taking anybody.</p><a class='btn ghost' href='gangcentral.php?taking=1'>Who is</a>";
 }
 echo "<p class='gang-back'><a href='gangcentral.php'>Every gang</a></p>{$said}" . gang_banner($g, '<p>' . gang_grade_show((int)$g['grade']) . " <span class='quiet'>{$rank['says']}." . ((int)$g['grade_best'] > (int)$g['grade'] ? ' They have been called ' . MCC_GANG_GRADES[(int)$g['grade_best']][0] . '.' : '') . "</span></p>") . "<div class='gang'><div class='gang-side'>" . crew_defs() . crew_front($g, crew_known([$g])[$id], $foot, '', true);
+echo $mine === $id ? '' : follow_button('g', $id, $rows['follow'] !== [], $rows['follow'] ? 'Stop following them' : 'Follow this gang');
 if ($ask) {
     // some of the residents' gangs want to know somebody first. Better heard here than from a no three days before they can ask again
     $short = $g['charter'] !== null && (int)($rows['likes'][0]['userid'] ?? 0) < (int)(resident_charter($g['charter'])[5] ?? 0);

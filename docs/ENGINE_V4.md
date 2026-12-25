@@ -134,6 +134,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | The showroom | `showroom.php` | `Showroom*.php`, `ModernCars.php` | New cars, finance, plates, the Sunday meet. `motors_new()` puts a car in somebody's garage |
 | Nature | `nature.php` | `Nature*.php` | What kind of person a character is, out of what they did. Nothing may ask it for a number |
 | Earwig | `feed.php` | `Feed*.php`, `engine/feed/` | The feed. The city's posts are written beforehand and chosen by what truly happened |
+| Up and Down, and following | `stories.php` | `Tales.php`, `TaleDesk.php`, `TalesView.php`, `Follow.php`, `engine/power/` | Who rose and who fell, told from the books and never made up. The clock writes a few a day; the paper, Earwig, the digest and the machine read them from `tale_list()`. No sentence comes round twice in a week. `follow_button()` goes on any page |
 | The Big Blackout | `blackout.php` | `Blackout*.php` | Called, moved or stopped from the switchboard; off when the setting `engine_happening` is off |
 
 A few percent here and there add up: when a system pays money, compare it with a day's income in

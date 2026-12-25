@@ -18,7 +18,7 @@ declare(strict_types=1);
  *     $GLOBALS['mcc_sound_facts'][] = fn (array $facts, array $ir): array => ['rain' => 1] + $facts;
  */
 const MCC_SOUND_ROOMS = [
-    'gym.php' => 'gym', 'battletent.php' => 'gym', 'newspaper.php' => 'press', 'announcements.php' => 'press', 'wire.php' => 'press',
+    'gym.php' => 'gym', 'battletent.php' => 'gym', 'newspaper.php' => 'press', 'announcements.php' => 'press', 'wire.php' => 'press', 'stories.php' => 'press',
     'casino.php' => 'casino', 'slotsmachine.php' => 'casino', 'roulette.php' => 'casino', 'lucky.php' => 'casino', 'lottery.php' => 'casino',
     'backroom.php' => 'bar', 'gangcentral.php' => 'bar', 'yourgang.php' => 'bar', 'outfit.php' => 'bar', 'heist.php' => 'bar', 'loanshark.php' => 'bar', 'chat.php' => 'bar',
     'stocks.php' => 'floor', 'crypto.php' => 'floor', 'auction.php' => 'crowd', 'shops.php' => 'crowd', 'itemmarket.php' => 'crowd', 'stall.php' => 'crowd',

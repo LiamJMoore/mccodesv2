@@ -43,6 +43,8 @@
 /* the back pages: one sheet of columns, ruled off */
 .np-pages{columns:3 260px;column-gap:28px;column-rule:var(--thin);margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16px}
 .np-pages section{margin-bottom:20px}
+.np-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:26px;margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16.5px}
+.page .paper .np-columns h4{margin:0 0 8px;font:900 32px/1 var(--disp)}.np-columns .np-body p{margin:0 0 8px}
 .page .paper .np-pages h4{padding-bottom:4px;border-bottom:2px solid var(--ink);break-after:avoid}
 .np-pages li{padding:5px 0;break-inside:avoid}.np-pages li+li{border-top:1px dotted #8D8269}
 .np-pages p,.np-pages tr,.np-face{break-inside:avoid}
