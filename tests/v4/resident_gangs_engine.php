@@ -319,6 +319,9 @@ $db->transaction(fn () => turf_add($city, $lamps, 23));
 $db->exec("DELETE FROM `v4_pacts`");
 $p = $db->insert('v4_pacts', ['a' => $real, 'b' => $lamps, 'a_name' => 'x', 'b_name' => 'y', 'by_a' => 1, 'by_b' => 1, 'state' => 'on', 'terms' => json_encode(['war' => 1]), 'length' => 14, 'bond' => 5000, 'penalty' => 100, 'held_a' => 5000, 'held_b' => 5000, 'offered' => time(), 'signed' => time(), 'ends' => time() + 9 * 86400]);
 $theirs = $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]);
+$db->run('INSERT INTO `gangwars` (`warDECLARER`, `warDECLARED`, `warTIME`) VALUES (?, ?, ?)', [$real, $lamps, time()]);
+$w = $one('SELECT MAX(`warID`) FROM `gangwars`');
+$db->insert('v4_wars', ['id' => $w, 'a' => $real, 'b' => $lamps, 'a_name' => 'x', 'b_name' => 'y', 'stake' => 20000, 'met' => 1, 'a_score' => 3, 'b_score' => 40, 'state' => 'on', 'started' => time(), 'ends' => time() + 86400, 'ended' => 0]);
 $before = $user(2);
 resident_gang_fold($lamps, true);
 $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$lamps]);
@@ -328,7 +331,9 @@ check($one('SELECT `points` FROM `v3_turf` WHERE `gang` = ? AND `city` = ?', [$l
 $after = $user(2);
 check([$before['money'], $before['crystals'], $before['exp'], $before['level']] === [$after['money'], $after['crystals'], $after['exp'], $after['level']], 'the player has not a dollar more for it');
 
-check($db->value('SELECT `how` FROM `v4_pacts` WHERE `id` = ?', [$p]) === 'folded' && $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]) === $theirs + 5000, 'nor will have: a treaty the residents signed ends with them, and the other side has its bond back', $db->row('SELECT * FROM `v4_pacts` WHERE `id` = ?', [$p]));
+check($db->value('SELECT `how` FROM `v4_pacts` WHERE `id` = ?', [$p]) === 'folded' && $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]) === $theirs + 25000, 'nor will have: a treaty the residents signed ends with them, and the other side has its bond back', $db->row('SELECT * FROM `v4_pacts` WHERE `id` = ?', [$p]));
+
+check($one('SELECT COUNT(*) FROM `gangwars` WHERE `warID` = ?', [$w]) === 0 && $db->value('SELECT `state` FROM `v4_wars` WHERE `id` = ?', [$w]) === 'draw', 'nor is the residents\' war theirs to finish: it is called off, and each side\'s stake went back where it came from', $db->row('SELECT * FROM `v4_wars` WHERE `id` = ?', [$w]));
 
 /* odds and ends */
 $choir = (int)$of('choir')['gang'];
