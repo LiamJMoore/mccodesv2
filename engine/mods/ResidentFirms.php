@@ -56,7 +56,8 @@ const MCC_RESIDENT_FIRM_OLD = [21, 45];    // days open before a bad one closes,
 const MCC_RESIDENT_FIRM_LENT = 20;         // percent of the opening price that an owner puts in to keep one going before it is left to its creditors
 const MCC_RESIDENT_FIRM_ENOUGH = 300;      // after that, one day in so many its owner has had enough of it; twice as rare for one with drive
 const MCC_RESIDENT_FIRM_GAIN = 0.03;       // profit in the last fortnight, as a share of an ordinary day's takings, that says a company does well enough to build on
-const MCC_RESIDENT_FIRM_BACK = 60;         // days in which a building has to pay for itself, and one more for each point of drive
+const MCC_RESIDENT_FIRM_BACK = 45;         // days in which a building has to pay for itself, and one more for each point of drive
+const MCC_RESIDENT_FIRM_WITH = 75;         // percent of what it costs to run a place that grows with its size. The rest is one door, one sign and one owner, however big it is
 const MCC_RESIDENT_FIRM_BOLD = [92, 60];   // an owner with at least so much drive and at most so much head for business overreaches
 const MCC_RESIDENT_FIRM_LOW = 3;           // a standing this low, two weeks running
 const MCC_RESIDENT_FIRM_DOWN = 3;          // days' notice
@@ -916,7 +917,8 @@ function resident_firm_payback(array &$f, int $price): float
     $then = resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN);
     $grown = firm_scale($f['size'] + 1) / firm_scale($f['size']);
     $sees = resident_firm_head($f) / 100;
-    $gain = $grown * ($r['take'] * (1 - $sees * (1 - $then / $now)) - ($r['take'] - $r['net'])) - $r['net'];
+    $costs = ($r['take'] - $r['net']) * (1 + ($grown - 1) * MCC_RESIDENT_FIRM_WITH / 100);
+    $gain = $r['take'] * $grown * (1 - $sees * (1 - $then / $now)) - $costs - $r['net'];
     return $gain > 0 ? $price / $gain : INF;
 }
 
@@ -944,11 +946,12 @@ function resident_firm_grow(array &$f, array &$p, int $keep): bool
     if ($price === null || $price > $have + $p['saved'] * ($bold ? 0.95 : $drive / 150)) {
         return false;
     }
-    if (resident_firm_results($f)['days'] < 7) {                         // no books to go by yet: is there custom for it?
-        if (resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < 0.82 - (100 - resident_firm_head($f)) / 400) {
-            return false;
-        }
-    } elseif ($what === 'size' ? resident_firm_payback($f, $price) > ($bold ? 2 : 1) * (MCC_RESIDENT_FIRM_BACK + $drive) : $price > 40 * resident_firm_results($f)['net']) {
+    // is there custom for it? One with books of its own to go by lives with a fuller trade than one that has to guess
+    $known = resident_firm_results($f)['days'] >= 7;
+    if (!($known && $bold) && resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < ($known ? 0.62 : 0.82) - (100 - resident_firm_head($f)) / 400) {
+        return false;
+    }
+    if ($known && ($what === 'size' ? resident_firm_payback($f, $price) > ($bold ? 2 : 1) * (MCC_RESIDENT_FIRM_BACK + $drive) : $price > 40 * resident_firm_results($f)['net'])) {
         return false;
     }
     resident_firm_put($f, $p, $keep + $price, 1.0);
