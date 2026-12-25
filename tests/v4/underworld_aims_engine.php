@@ -82,10 +82,11 @@ function last_plan(int $gang): array
     return uw_plan_row($db->row('SELECT * FROM `v4_uw_plans` WHERE `gang` = ? ORDER BY `id` DESC LIMIT 1', [$gang]) + ['slot' => 0]);
 }
 
+/** what the city was told, but for who is friends with whom: two of them may take to each other while a plan is on, by luck, and that is no part of it */
 function open_lines(): array
 {
     global $db;
-    return array_column($db->all("SELECT `line` FROM `v4_uw_log` WHERE `open` > 0 ORDER BY `id`"), 'line');
+    return array_column($db->all("SELECT `line` FROM `v4_uw_log` WHERE `open` > 0 AND `kind` <> 'friend' ORDER BY `id`"), 'line');
 }
 
 function covers(int $gang): int
