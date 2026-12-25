@@ -341,7 +341,7 @@ return [
         'facts' => ['On one date' => MCC_CORNER_CARDS_A_DAY . ' of yours', 'Missing the weight' => MCC_CORNER_MISSED . '% off the purse', 'A year older every' => (MCC_CORNER_YEAR / 86400) . ' days'],
         'go' => ['corner.php' => 'The Corner']],
     'lottery' => ['group' => 'A night out', 'title' => 'The lottery', 'icon' => 'ticket', 'page' => 'lottery.php',
-        'text' => ['One ticket is drawn at midnight and whoever holds it takes the pot. The odds are on the page before you buy, and there is a limit on tickets a day, so nobody can buy the draw.'],
+        'text' => ['One ticket is drawn at midnight and whoever holds it takes the pot. The odds are on the page before you buy, and there is a limit on tickets a day, so nobody can buy the draw. The house adds to the pot once two players are in it.'],
         'go' => ['lottery.php' => 'The lottery']],
     'cinema' => ['group' => 'A night out', 'title' => 'The Picture House', 'icon' => 'ticket', 'page' => 'cinema.php',
         'text' => ['Every Monday the biggest things that really happened last week become silent pictures, and everybody votes for the best. The winner&#39;s cast get a brass usher for their profile.',
