@@ -110,7 +110,7 @@ function resident_price_amount(int $level): int
     return max(MCC_BOUNTY_MIN, intdiv(resident_cap($level), MCC_RESIDENT_PRICE_PART));
 }
 
-/** Put one price on the board, if there is room on it: by a resident on another who has just beaten them, a rival before anybody else. Returns whose it is, or 0. Holding the residents' lock. */
+/** Put one price on the board, if there is room on it: by a resident on another who has just beaten them, a rival before anybody else. It is about one of the last four thousand fights: a throng has that many in a day. Returns whose it is, or 0. Holding the residents' lock. */
 function resident_price(): int
 {
     global $db;
@@ -118,7 +118,7 @@ function resident_price(): int
         return 0;
     }
     $r = $db->row("SELECT `r`.`userid`, `t`.`userid` AS `them`, `t`.`level`, `t`.`username` FROM `attacklogs` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`attacked` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `a`.`attacker` INNER JOIN `users` AS `t` ON `t`.`userid` = `a`.`attacker`
-        WHERE `a`.`time` > ? AND `a`.`result` = 'won' AND `r`.`state` = 1 AND `x`.`state` = 1 AND `r`.`temper` IN ('hot', 'cold', 'proud') AND `t`.`user_level` = 0 AND `t`.`level` >= ?
+        WHERE `a`.`time` > ? AND `a`.`log_id` > (SELECT COALESCE(MAX(`log_id`), 0) FROM `attacklogs`) - 4000 AND `a`.`result` = 'won' AND `r`.`state` = 1 AND `x`.`state` = 1 AND `r`.`temper` IN ('hot', 'cold', 'proud') AND `t`.`user_level` = 0 AND `t`.`level` >= ?
         AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `b` WHERE `b`.`status` = 'open' AND `b`.`placer` = `r`.`userid`)
         AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `o` INNER JOIN `v4_residents` AS `p` ON `p`.`userid` = `o`.`placer` WHERE `o`.`status` = 'open' AND `o`.`target` = `t`.`userid`)
         ORDER BY `r`.`rival` = `t`.`userid` DESC, RAND() LIMIT 1", [time() - MCC_RESIDENT_PRICE_SORE * 86400, MCC_RESIDENT_PRICE_LEVEL]);
