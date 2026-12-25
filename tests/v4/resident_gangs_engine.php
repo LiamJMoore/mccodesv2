@@ -229,7 +229,7 @@ check($one('SELECT COUNT(*) FROM `surrenders`') === 0 && $one('SELECT COUNT(*) F
 $fresh();
 $db->exec('UPDATE `gangs` SET `gangRESPECT` = 200 WHERE `gangID` = ?', [$real]);
 $began = 0;
-for ($i = 0; $i < 60 && $began === 0; $i++) {
+for ($i = 0; $i < 900 && $began === 0; $i++) {                   // it is a matter of luck which of them they pick, not whether they may
     $g = $all[$i % 10];
     $db->exec('DELETE FROM `gangwars`');
     $db->exec('DELETE FROM `v4_wars`');
