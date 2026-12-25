@@ -617,7 +617,7 @@ function resident_offer(array $r, array $u, array $me): ?array
     }
     $g = $goods[$n % count($goods)];
     $qty = 1 + $n % 3;
-    return $offer('fetch', (int)$g['item'], $qty, $pay + $qty * (int)$g['cost'], $qty === 1 ? "one {$g['itmname']}" : ['', '', 'two', 'three'][$qty] . " of {$g['itmname']}");
+    return $offer('fetch', (int)$g['item'], $qty, $pay + $qty * (int)$g['cost'], $qty === 1 ? "one {$g['itmname']}" : "{$qty} x {$g['itmname']}");
 }
 
 /** Say yes. One job a day, whoever it is from: the table's key sees to that however many times it is sent. Null when taken, or why not. $is is the offer the player was looking at ('is' of resident_offer), so that nobody says yes to another one. */
