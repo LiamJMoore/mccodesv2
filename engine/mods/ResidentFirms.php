@@ -327,7 +327,7 @@ function resident_firm_think(int $id, bool $open = true): void
         }
         resident_firm_flaunt($u, $p);
         $p['worth'] = $p['saved'] + array_sum(array_map(fn (array $f): int => firm_worth($f) + $f['till'], $own));
-        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75))));
+        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75 / king_ear($id)))));       // and somebody with clout hears of things sooner
         resident_means_keep($p);
     });
 }
