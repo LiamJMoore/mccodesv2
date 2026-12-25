@@ -10,6 +10,10 @@ declare(strict_types=1);
  *   k=photo      a picture from the photo booth, as it was taken
  *   k=try        somebody who is not saved anywhere, from a code in the address: the mirror in the studio
  */
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass(1.0);
+}
 require __DIR__ . '/engine/Art.php';
 $k = $_GET['k'] ?? '';
 $id = $_GET['id'] ?? '';

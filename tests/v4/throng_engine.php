@@ -73,6 +73,7 @@ $db->exec('UPDATE `v4_residents` SET `due` = ?', [$now + 5000]);
 
 // ---- the timer's round
 check(resident_timer($now - 60, $now, 2000) === MCC_ROUND_TIMER && resident_timer($now - 60, $now, 2001) === MCC_ROUND_THRONG && resident_timer($now - 300, $now, 10000) === [MCC_ROUND_THRONG[0] * 5, MCC_ROUND_THRONG[1] * 5], 'with more than two thousand the timer has more time');
+check(resident_timer($now - 60, $now, 1500, 75) === MCC_ROUND_TIMER && resident_timer($now - 60, $now, 1500, 76) === [MCC_ROUND_THRONG[0], MCC_ROUND_TIMER[1]], 'and with fewer it has longer for as many turns, when a slow host leaves too many of them waiting');
 $pace = function (int $here, bool $gang, int $ganged = 0): array {
     $GLOBALS['mcc_resident_crowd'] = $here;
     $GLOBALS['mcc_resident_ganged'] = $ganged;

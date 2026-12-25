@@ -13,8 +13,18 @@ main() {
     flock -n 9 || exit 0                                 # the last one is still at it
     git fetch -q origin
     git merge -q --ff-only '@{upstream}'                 # only ever forwards: a copy somebody has changed is left alone, and it says so
-    if [ "$(git rev-parse HEAD)" != "$(cat "$git_dir/deployed" 2>/dev/null || true)" ]; then
-        bash tools/deploy.sh "$@"
+    local now tries
+    now="$(git rev-parse HEAD)"
+    if [ "$now" != "$(cat "$git_dir/deployed" 2>/dev/null || true)" ]; then
+        # one that fails is put back by itself. It is tried three times, in case the host was busy, and then left until there is something newer
+        tries="$(grep -c "^$now$" "$git_dir/failed" 2>/dev/null || true)"
+        if [ "${tries:-0}" -lt 3 ]; then
+            if ! bash tools/deploy.sh "$@"; then
+                echo "$now" >> "$git_dir/failed"
+                exit 1
+            fi
+            : > "$git_dir/failed"
+        fi
     fi
     exit 0
 }

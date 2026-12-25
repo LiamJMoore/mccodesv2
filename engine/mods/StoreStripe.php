@@ -34,7 +34,7 @@ function store_stripe_post(string $path, array $fields, string $method = 'POST',
         return [0, []];
     }
     $ch = curl_init('https://api.stripe.com/v1/' . $path);
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15,
         CURLOPT_USERPWD => store_setting('stripe_secret') . ':', CURLOPT_HTTPHEADER => array_merge(['Stripe-Version: ' . MCC_STORE_API], $once !== '' ? ['Idempotency-Key: ' . $once] : [])]);
     $body = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -166,10 +166,13 @@ function stripe_paid(array $s): string
     }
     $sub = store_id($s['subscription'] ?? '');
     $said = store_credit((int)$order['id'], ['session_ref' => (string)($s['id'] ?? ''), 'pay_ref' => store_id($s['payment_intent'] ?? ''), 'invoice_ref' => store_id($s['invoice'] ?? ''), 'customer_ref' => store_id($s['customer'] ?? ''), 'sub_ref' => $sub]);
-    if ($sub !== '' && (int)$order['renews'] === 1 && $said === 'credited') {
+    if ($sub !== '' && (int)$order['renews'] === 1 && in_array($said, ['credited', 'already'], true)) {          // 'already': Stripe says it again when we broke off after the credit, and what follows does no harm twice
         store_sub_seen($sub, $order);
         // one renewal at a time: a new one takes the place of the last, whose unused days have just been carried over
-        foreach ($db->all("SELECT `sub`, `order_id` FROM `v4_subs` WHERE `userid` = ? AND `sub` <> ? AND `state` <> 'ended'", [$order['buyer'], $sub]) as $old) {
+        // the last by when it was paid, whichever was ordered first. Hearing of a payment again never ends a renewal that was paid for after it
+        $paid = (int)$db->value('SELECT `paid_at` FROM `v4_orders` WHERE `id` = ?', [$order['id']], 0);
+        foreach ($db->all("SELECT `s`.`sub`, `s`.`order_id` FROM `v4_subs` AS `s` LEFT JOIN `v4_orders` AS `o` ON `o`.`id` = `s`.`order_id` WHERE `s`.`userid` = ? AND `s`.`sub` <> ? AND `s`.`state` <> 'ended'
+            AND (? = 1 OR `o`.`paid_at` < ? OR (`o`.`paid_at` = ? AND `o`.`id` < ?))", [$order['buyer'], $sub, (int)($said === 'credited'), $paid, $paid, $order['id']]) as $old) {
             [$status] = store_stripe_post('subscriptions/' . rawurlencode($old['sub']), [], 'DELETE');
             if ($status === 200) {
                 $db->run("UPDATE `v4_subs` SET `state` = 'ended' WHERE `sub` = ?", [$old['sub']]);

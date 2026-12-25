@@ -8,6 +8,9 @@ declare(strict_types=1);
  */
 $MCC_BOOT = 'public';
 require __DIR__ . '/engine/boot.php';
+if (schema_behind()) {
+    schema_upgrade();
+}
 session_write_close();
 global $db;
 $userid = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;

@@ -46,6 +46,10 @@ function live_say(int $status, array $body): never
     exit;
 }
 
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass();
+}
 require_once __DIR__ . '/lib/session.php';
 mcc_session_start();
 $me = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;
@@ -124,6 +128,7 @@ if (!$push && !$round && !$work($now)) {
     }
     if ($held) {
         ignore_user_abort(false);
+        unset($GLOBALS['mcc_gate']);         // an update need not wait for this one: it loads nothing more
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         header('X-Accel-Buffering: no');
@@ -144,6 +149,7 @@ if (!$push && !$round && !$work($now)) {
     live_say(200, ['ok' => true, 'same' => true, 'next' => $held ? 0 : LIVE_NEXT]);
 }
 $my->close();
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);           // the engine hears of trouble that way
 
 // something to say, or to do: now the engine
 $MCC_BOOT = 'public';
@@ -159,11 +165,9 @@ if ($round) {
 }
 if ($clock) {
     define('SILENT_CRONS', true);            // a player who only watches still gets their energy back
-    try {
+    backstage(function (): void {
         require_once __DIR__ . '/crons/cronless_crons.php';
-    } catch (Throwable) {
-        // the next one will
-    }
+    });
 }
 if ($round) {
     // a tab asks for this behind the page, so nobody waits for one: but where PHP can, the answer still goes first

@@ -18,6 +18,10 @@ declare(strict_types=1);
 if (!isset($MCC_BOOT) || !in_array($MCC_BOOT, ['public', 'player', 'staff'], true)) {
     exit;
 }
+if (is_file(__DIR__ . '/gate.lock')) {
+    require_once __DIR__ . '/Gate.php';          // new files may be on their way in: then this page waits, before it has loaded any of them
+    gate_pass();
+}
 // Some hosts turn on PHP's own compiler (the JIT, which PHP 8.3 leaves off). It now and then takes the whole process down while it is at work, and whoever
 // asked gets an empty page. A page here waits for the database, not for PHP, so nothing is lost without it.
 if ((int)ini_get('opcache.jit_buffer_size') > 0) {
@@ -140,11 +144,9 @@ $MCC_CLOCK_QUERIES = $db->num_queries;           // what the city's clock asks o
 city_wound();              // whatever is due for everybody: engine/mods/Clock.php
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
-    try {
-        require_once dirname(__DIR__) . '/crons/cronless_crons.php';
-    } catch (Exception $e) {
-        error_critical('Timed jobs: ' . $e->getMessage(), 'Line executed: ' . $e->getFile() . ':' . $e->getLine(), $e->getTrace());
-    }
+    backstage(function (): void {
+        require_once dirname(__DIR__) . '/crons/cronless_crons.php';          // if one of them breaks, the others and this page go on
+    });
 }
 
 $MCC_CLOCK_QUERIES = $db->num_queries - $MCC_CLOCK_QUERIES;

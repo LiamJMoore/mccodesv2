@@ -11,6 +11,11 @@ if (!defined('CRON_FILE_INC') || CRON_FILE_INC !== true) {
 final class CronOneDay extends CronHandler
 {
     private static ?self $instance = null;
+    /** What a day brings, in order. Each is either whole or not at all (WHOLE), or keeps its place as it goes (updateInBatches(), payJobWages()), or looks for whatever is due and so does no harm twice. */
+    public const JOBS = ['updatePunishments', 'updateDailyTicks', 'processCourses', 'payJobWages', 'updateBankInterests', 'clearVotes', 'patronDay', 'minderDay', 'doorsDay'];
+    public const WHOLE = ['updatePunishments'];
+    /** What waits for updateDailyTicks to have counted the day, when that has to be tried again. */
+    public const AFTER_TICKS = ['processCourses', 'patronDay'];
 
     /**
      * @param database|null $db
@@ -38,17 +43,7 @@ final class CronOneDay extends CronHandler
     public function doFullRun(int $increments): void
     {
         $this->pendingIncrements = max(1, $increments);
-        parent::doFullRunActual([
-            'updatePunishments',
-            'updateDailyTicks',
-            'processCourses',
-            'payJobWages',
-            'updateBankInterests',
-            'clearVotes',
-            'patronDay',
-            'minderDay',
-            'doorsDay',
-        ], $this);
+        parent::doFullRunActual(self::JOBS, $this);
     }
 
     /**
@@ -122,7 +117,7 @@ final class CronOneDay extends CronHandler
      */
     public function payJobWages(): void
     {
-        $this->affectedRows += work_pay_wages($this->pendingIncrements);          // engine/mods/Work.php
+        $this->affectedRows += work_pay_wages($this->pendingIncrements, (int)$this->doneTo(0), fn (int $userid) => $this->upTo(0, $userid), (int)($this->left['day'] ?? 0));          // engine/mods/Work.php
     }
 
     /**

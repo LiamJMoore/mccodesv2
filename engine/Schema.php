@@ -449,8 +449,58 @@ function schema_behind(): bool
     return array_diff(schema_numbers(), schema_had($set ?? [])) !== [];
 }
 
-/** Apply every step the game has not had. Returns the steps applied. Safe to call from several requests at once. */
-function schema_upgrade(): array
+const MCC_SCHEMA_WAIT = 2;                  // seconds a page waits for the one that is at it...
+const MCC_SCHEMA_PAGE = 15.0;              // ...and seconds after which that one starts no other statement
+
+/** Not yet: half a database answers with errors, so nobody is let in. 503 also has Stripe and the crontab try again. */
+function schema_wait(int $seconds): never
+{
+    if (!headers_sent()) {
+        header('Retry-After: ' . $seconds);
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            header('Refresh: ' . $seconds);
+        }
+    }
+    require_once __DIR__ . '/../lib/plain_page.php';
+    plain_page(503, 'Nearly ready', '<p>The game is being brought up to date. It takes a minute or two, and nothing of yours is touched.</p>', [['index.php', 'Try again']]);
+}
+
+/**
+ * The steps that were cut off half way: number => [the file as it was, a mark for each statement that has been done]. In the setting it is
+ * "460:FILE:MARK,MARK;461:...". While the file is the same the number of marks says where to go on. A step that failed and was put right
+ * under the same number may have its statements in another order: then the marks say which of them are done, and those not come to yet have a ~.
+ */
+function schema_parts(string $kept): array
+{
+    $parts = [];
+    foreach (explode(';', $kept) as $one) {
+        $p = explode(':', $one);
+        if (count($p) === 3 && (int)$p[0] > 0 && $p[2] !== '') {
+            $parts[(int)$p[0]] = [$p[1], explode(',', $p[2])];
+        }
+    }
+    return $parts;
+}
+
+function schema_file_mark(int $n): string
+{
+    foreach (glob(__DIR__ . '/schema/[0-9]*.php') as $file) {
+        if ((int)basename($file) === $n) {
+            return hash('crc32b', str_replace("\r", '', (string)file_get_contents($file)));
+        }
+    }
+    return 'list';                             // steps 1 to 22, which never change
+}
+
+/**
+ * Apply every step the game has not had. Returns the steps applied. Safe to call from several requests at once.
+ *
+ * tools/deploy.sh does this from the command line before it lets anybody in. On a site whose files are put up by hand the first page does it, and a
+ * host may stop that page after thirty seconds: so how far a step has got is kept after each statement (schema_parts()), together with what the
+ * statement changed, and a page stops by itself between two of them, after $most seconds, for the next one to go on. The installer has no next
+ * page: it asks for all of it at once.
+ */
+function schema_upgrade(float $most = MCC_SCHEMA_PAGE): array
 {
     global $db, $set;
     $done = [];
@@ -462,15 +512,10 @@ function schema_upgrade(): array
             $db->run("INSERT INTO `settings` (`conf_name`, `conf_value`, `data_type`) VALUES (?, ?, 'string')", [$name, $value]);
         }
     };
-    // one request does the work; any other arriving meanwhile waits for it, then finds nothing left to do
-    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)), 20)") !== 1) {
+    // one request does the work; any other arriving meanwhile waits a little, and mostly finds nothing left to do. Not long: each one waiting has a connection, and a host allows few
+    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_schema', '_', LEFT(MD5(DATABASE()), 16)), ?)", [PHP_SAPI === 'cli' ? 20 : MCC_SCHEMA_WAIT]) !== 1) {
         if (array_diff(schema_numbers(), schema_had($read())) !== []) {
-            // still at it, on a slow or busy server. Half a database answers with errors, so nobody is let in; 503 also has Stripe and the crontab try again
-            if (!headers_sent()) {
-                header('Retry-After: 30');
-            }
-            require_once __DIR__ . '/../lib/plain_page.php';
-            plain_page(503, 'Nearly ready', '<p>The game is being brought up to date. It takes a minute or two, and nothing of yours is touched.</p>', [['index.php', 'Try again']]);
+            schema_wait(10);
         }
         return $done;
     }
@@ -479,12 +524,39 @@ function schema_upgrade(): array
         @set_time_limit(0);
     }
     try {
+        $until = PHP_SAPI === 'cli' ? INF : microtime(true) + $most;
         $had = schema_had($read());
+        $parts = schema_parts((string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema_part'", [], ''));
+        $keep_parts = function () use ($keep, &$parts): void {
+            $keep('engine_schema_part', implode(';', array_map(fn (int $k): string => $k . ':' . $parts[$k][0] . ':' . implode(',', $parts[$k][1]), array_keys($parts))));
+        };
         foreach (schema_steps() as $n => $statements) {
             if (in_array($n, $had, true)) {
                 continue;
             }
-            foreach ($statements as $sql) {
+            $mark = schema_file_mark($n);
+            [$was, $did] = $parts[$n] ?? [$mark, []];
+            $loose = array_filter($did, fn (string $m): bool => $was !== $mark || $m[0] === '~');
+            $did = array_values(array_diff_key($did, $loose));                       // in order
+            $loose = array_map(fn (string $m): string => ltrim($m, '~'), $loose);     // to be looked for
+            $told = function (string $its) use (&$parts, &$did, &$loose, $n, $mark): void {
+                $did[] = $its;
+                $parts[$n] = [$mark, [...$did, ...array_map(fn (string $m): string => '~' . $m, array_values($loose))]];
+            };
+            $first = count($did);
+            foreach (array_values($statements) as $i => $sql) {
+                $its = hash('crc32b', (string)preg_replace('/\s+/', ' ', $sql));
+                if ($i < $first) {
+                    continue;                                    // it was cut off after this one
+                }
+                if (($at = array_search($its, $loose, true)) !== false) {
+                    unset($loose[$at]);
+                    $told($its);
+                    continue;
+                }
+                if (microtime(true) > $until) {
+                    schema_wait(3);
+                }
                 if (str_starts_with($sql, '@innodb ')) {
                     foreach (explode(' ', substr($sql, 8)) as $table) {
                         $engine = $db->value('SELECT `ENGINE` FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ?', [$table]);
@@ -495,8 +567,15 @@ function schema_upgrade(): array
                 } elseif (preg_match('/^\s*(ALTER|CREATE|DROP)\s/i', $sql)) {
                     $db->change_table($sql);
                 } else {
-                    $db->run($sql);
+                    $told($its);
+                    $db->transaction(function () use ($db, $sql, $keep_parts): void {
+                        $db->run($sql);
+                        $keep_parts();
+                    });
+                    continue;
                 }
+                $told($its);
+                $keep_parts();                                   // a change to a table cannot be undone, and does no harm twice
             }
             if (isset(MCC_SCHEMA_THEN[$n])) {
                 foreach (MCC_SCHEMA_THEN[$n][1] as $file) {
@@ -506,8 +585,12 @@ function schema_upgrade(): array
             }
             $had[] = $done[] = $n;
             sort($had);
-            $keep('engine_schema_steps', implode(',', $had));
-            $keep('engine_schema', (string)max($had));       // the highest: what the health page shows
+            unset($parts[$n]);
+            $db->transaction(function () use ($keep, $keep_parts, $had): void {
+                $keep('engine_schema_steps', implode(',', $had));
+                $keep('engine_schema', (string)max($had));       // the highest: what the health page shows
+                $keep_parts();
+            });
         }
         $set['engine_schema'] = $had ? max($had) : 0;
         $set['engine_schema_steps'] = implode(',', $had);

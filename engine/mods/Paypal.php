@@ -37,7 +37,7 @@ function paypal_verify(string $raw): ?bool
         $answer = ($GLOBALS['mcc_paypal_http'])($ask);
     } else {
         $ch = curl_init(MCC_PAYPAL_VERIFY);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $ask, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $ask, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 20,
             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_HTTPHEADER => ['Connection: Close', 'User-Agent: LMCodes-IPN']]);
         $answer = curl_exec($ch);
         curl_close($ch);
@@ -153,17 +153,17 @@ function paypal_handle(string $raw): string
             return false;
         }
         $said = store_credit((int)$order['id'], ['pay_ref' => $txn]);
-        return true;
-    });
-    if ($done) {
-        // also when it is the one credited: news of another payment, whose money is there too, may have come before both
-        $first = (string)$db->value('SELECT `pay_ref` FROM `v4_orders` WHERE `id` = ?', [$order['id']]);
+        // Kept together with the row above: PayPal does not tell us about this payment again. Also when this is the one credited:
+        // news of another payment, whose money is there too, may have come before both
+        $first = (string)$db->value('SELECT `pay_ref` FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$order['id']]);
         if ($first !== $txn) {
             store_flag((int)$order['id'], $said === 'held' ? "It was held, and then paid for again through PayPal. Refund both: {$first} and {$txn}." : "It was paid for twice through PayPal. The second payment is {$txn}: refund it.");
-            return $said === 'credited' ? $said : 'paid twice';
+            $said = $said === 'credited' ? $said : 'paid twice';
+        } elseif ($said === 'already') {
+            $said = 'already credited';
         }
-        $said = $said === 'already' ? 'already credited' : $said;
-    }
+        return true;
+    });
     return $done ? $said : 'already credited';
 }
 

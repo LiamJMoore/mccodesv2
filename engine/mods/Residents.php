@@ -275,7 +275,7 @@ function resident_quietly(callable $do): mixed
         return null;
     } finally {
         $GLOBALS['mcc_db_throw'] = $was;
-        $db->run('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+        $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
     }
 }
 
