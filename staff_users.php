@@ -20,7 +20,6 @@ const MCC_MASS_PAY_AGAIN = 600;
 const MCC_CREDIT_AGAIN   = 20;
 /** The most a balance column can hold. */
 const MCC_INT_MAX = 2147483647;
-const MCC_NAME_RULE = "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i";
 
 /**
  * What can be edited on a player: column => [label, kind, smallest value]. The kinds: 'name', 'text', 'long', 'int',

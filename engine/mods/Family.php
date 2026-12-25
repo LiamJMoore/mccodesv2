@@ -337,7 +337,7 @@ function family_draft(int $userid, array $in): ?string
     if (!in_array($in['wish'], family_offers($userid, $f['generation'], MCC_FAMILY_WISHES, 2), true)) {
         return 'Pick what you leave unfinished.';
     }
-    if ($name !== '' && (strlen($name) < 3 || strlen($name) > 32 || !preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $name))) {
+    if ($name !== '' && (strlen($name) < 3 || strlen($name) > 32 || !preg_match(MCC_NAME_RULE, $name))) {
         return 'The heir\'s name is 3 to 32 letters, numbers, underscores and single spaces. Leave it empty to pass on your own.';
     }
     if ($name !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$name, $userid]) > 0) {
@@ -389,7 +389,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
     $spouse = marriage_spouse($userid);
     $with = (int)($spouse['spouse'] ?? 0);
     // the heir may take a name, and nobody else may be taking the same one at that moment
-    $done = names_locked(fn (): bool => $db->attempt(function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
+    $work = function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
         players_lock($userid, ...($with > 0 ? [$with] : []));
         family_forget($userid);
         $db->value('SELECT `userid` FROM `v4_families` WHERE `userid` = ? FOR UPDATE', [$userid]);
@@ -411,6 +411,9 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         $p = $f['papers'];
         if (!in_array($p['trait'], family_open_traits($f['traits']), true)) {
             return $say('The family has that already. Tear the papers up and start again.');
+        }
+        if ($p['name'] !== '' && preg_match(MCC_NAME_RULE, $p['name']) !== 1) {         // papers drawn up before the rule was this strict
+            return $say('The heir\'s name will not do. Tear the papers up and choose another.');
         }
         if ($p['name'] !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$p['name'], $userid]) > 0) {
             return $say('Somebody else took the heir\'s name while the papers lay there. Tear them up and choose another.');
@@ -482,7 +485,8 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         $db->exec("UPDATE `v4_families` SET `generation` = `generation` + 1, `born` = ?, `start` = ?, `trust` = `trust` + ?, `trust_level` = 0, `papers` = NULL, `signed` = 0, `letter_next` = ?, `favour_week` = '', `favours` = 0,
                    `wish` = ?, `wish_from` = ?, `wish_done` = 0 WHERE `userid` = ? AND `generation` = ?", [$now, implode(',', $p['start']), $keep, $now, $p['wish'], $counts[$stat], $userid, $generation]);
         return true;
-    }));
+    };
+    $done = names_locked(fn (): bool => $db->attempt($work));
     family_forget($userid);
     unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     if ($done !== true) {
@@ -536,7 +540,7 @@ function family_undo(int $elder, ?int $now = null): ?string
             return false;
         }
         $b = json_decode((string)$el['before'], true);
-        $u = $b['user'] + ['username' => (string)hex2bin($b['name'])];
+        $u = $b['user'] + ['username' => preg_replace('/[\x00-\x1F\x7F]/', ' ', (string)hex2bin($b['name']))];
         job_quit($id);                                                   // whatever the heir did for a living
         $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]);
         $db->exec('UPDATE `users` SET `username` = ?, `level` = ?, `exp` = ?, `energy` = ?, `maxenergy` = ?, `brave` = ?, `maxbrave` = ?, `hp` = ?, `maxhp` = ?, `crimexp` = ?, `job` = ?, `jobrank` = ?, `course` = ?, `cdays` = ? WHERE `userid` = ?',

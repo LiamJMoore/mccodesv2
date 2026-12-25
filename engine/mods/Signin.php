@@ -98,13 +98,19 @@ function captcha_ok(string $typed): bool
     return is_string($code) && $code !== '' && hash_equals($code, trim($typed));
 }
 
+/**
+ * What a name is made of: letters, digits, underscores, and one plain space between words. A tab or a new line is drawn as a space,
+ * so a name holding one would look like somebody else's.
+ */
+const MCC_NAME_RULE = '/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i';
+
 /** Why a name cannot be used, or '' when it can. */
 function account_name_problem(string $name): string
 {
     if (strlen($name) < 3 || strlen($name) > 31) {
         return 'A name is 3 to 31 characters long.';
     }
-    if (!preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $name)) {
+    if (!preg_match(MCC_NAME_RULE, $name)) {
         return 'A name holds letters, numbers, underscores and single spaces.';
     }
     return staff_name_taken($name);          // nobody signs up as "Adm1n" (engine/mods/StaffRanks.php)
