@@ -335,7 +335,7 @@ $db->exec('UPDATE `users` SET `money` = 50000 WHERE `user_level` = 0');
 resident_prices_keep();
 $priced = $one('SELECT COUNT(*) FROM `v4_resident_prices` WHERE `ask` > 0');
 check($priced > 0, 'they know what things are worth');
-for ($i = 0; $i < 12; $i++) {
+for ($i = 0; $i < 12 || ($i < 200 && $one('SELECT COUNT(*) FROM `v3_stall_stock`') === 0); $i++) {       // a turn may also take the last thing off again
     foreach (array_slice($rs, 0, 8) as $r) {
         $u = $user((int)$r['userid']);
         resident_as($u, fn (): bool => resident_stall(['trade' => 'pawn'] + $r, $u));
