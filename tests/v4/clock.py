@@ -43,6 +43,8 @@ WRONG = "SELECT (SELECT COUNT(*) FROM v4_faults) + (SELECT COUNT(*) FROM logs_cr
 
 def everything_due():
     """A game nobody has opened for a while: lots, a war, a lottery and a week that are over, ten minutes in jail, shares standing still"""
+    global began
+    began = int(time.time())                    # prices move on the five minutes: what is due next is measured from here, not from whenever it is looked at
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 7 MINUTE WHERE name = 'minute-1'")
     for name, value in (("engine_lotto_day", "2026-01-01"), ("engine_auction_due", 0), ("engine_war_due", 0), ("engine_bounty_due", 0), ("engine_stock_tick", int(time.time()) // 900 - 3), ("engine_coin_due", 0), ("engine_city_due", 0), ("engine_resident_due", 0)):
         setting(name, value)
@@ -68,9 +70,9 @@ def all_done():
         bad.append("the war " + str(sql("SELECT state, how FROM v4_wars")) + str(sql("SELECT gangID, gangMONEY FROM gangs")))
     if one("SELECT GROUP_CONCAT(DISTINCT jail) FROM users WHERE userid IN (2, 3, 4)") not in ("3", "2"):
         bad.append("jail " + str(one("SELECT GROUP_CONCAT(jail) FROM users WHERE userid IN (2, 3, 4)")))
-    if setting("engine_lotto_day") != one("SELECT CURDATE()") or int(setting("engine_stock_tick")) != int(time.time()) // 900:
+    if setting("engine_lotto_day") != one("SELECT CURDATE()") or int(setting("engine_stock_tick")) < began // 900:
         bad.append("the lottery or the shares")
-    if int(setting("engine_city_due")) <= time.time() or int(setting("engine_coin_due")) <= time.time():
+    if int(setting("engine_city_due")) <= began or int(setting("engine_coin_due")) <= began:
         bad.append("the weather or the coins")
     return bad
 
