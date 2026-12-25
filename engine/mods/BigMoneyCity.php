@@ -12,6 +12,7 @@ declare(strict_types=1);
 const MCC_BIG_PULSE_EVERY = 6 * 3600;      // a city's trade is worked out this often
 const MCC_BIG_PULSE_BACK = 3 * 86400;      // from what happened in this long
 const MCC_BIG_TURN = [35, 15];             // good or bad times begin past the first of these, and end inside the second
+const MCC_BIG_SHARE = 0.75;                // how fast one event counts for less as a city has more companies than MCC_BIG_TOWN: 1 would be by the head, 0 not at all
 const MCC_BIG_BOOST = 8;
 const MCC_BIG_FEED = 6;                    // companies at a time that it reaches
 const MCC_BIG_USUAL = 0.84;                // what the residents' companies sell of an ordinary day's takings, taken together
@@ -58,19 +59,23 @@ function big_reasons(int $city): array
     $busy = $usual > 0 ? max(-20, min(20, (int)round(($sold / $usual - MCC_BIG_USUAL) * 60))) : 0;
     $wars = (int)$db->value('SELECT COUNT(*) FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`warDECLARER` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `w`.`warDECLARED` WHERE `x`.`city` = ? OR `y`.`city` = ?', [$city, $city], 0);
     $many = fn (int $n, string $one, string $more): string => $n === 1 ? $one : sprintf($more, number_format($n));
+    // one robbery is the talk of a town with eight companies, and page four in a city with a hundred
+    $size = (MCC_BIG_TOWN / max(MCC_BIG_TOWN, (int)$f['n'])) ** MCC_BIG_SHARE;
+    $of = fn (int $each, int|string $n, int $most): int => (int)round(min($most, $each * (int)$n * $size));
     $why = [];
-    $n['work'] > 0 && $why[] = ['The Hall gave out work, and paid for it', min(26, 16 * $n['work'])];
-    $n['bent'] > 0 && $why[] = ['The Hall gave out work, and paid well over the odds for it', min(30, 18 * $n['bent'])];
-    $n['robbed'] > 0 ? $why[] = [$many($n['robbed'], 'There was a robbery', 'There were %s robberies'), -min(45, 17 * $n['robbed'])] : ((int)$f['n'] > 0 && $why[] = ['Nobody has been robbed for three days', 8]);
-    $n['failed'] > 0 && $why[] = ['Somebody tried to rob a neighbour, and people have bought bolts', -min(16, 8 * $n['failed'])];
+    $n['work'] > 0 && $why[] = ['The Hall gave out work, and paid for it', $of(16, $n['work'], 26)];
+    $n['bent'] > 0 && $why[] = ['The Hall gave out work, and paid well over the odds for it', $of(18, $n['bent'], 30)];
+    $n['robbed'] > 0 ? $why[] = [$many($n['robbed'], 'There was a robbery', 'There were %s robberies'), -$of(17, $n['robbed'], 45)] : ((int)$f['n'] > 0 && $why[] = ['Nobody has been robbed for three days', 8]);
+    $n['failed'] > 0 && $why[] = ['Somebody tried to rob a neighbour, and people have bought bolts', -$of(8, $n['failed'], 16)];
     abs($busy) >= 4 && $why[] = [$busy > 0 ? 'Shops have taken more than usual these three days' : 'Shops have taken less than usual these three days', $busy];
-    (int)$c['late'] > 0 && $why[] = [$many((int)$c['late'], 'A company cannot pay for its windows', '%s companies cannot pay for their windows'), -min(18, 6 * (int)$c['late'])];
-    (int)$f['new'] > 0 && $why[] = [$many((int)$f['new'], 'A new company opened its doors', '%s new companies opened their doors'), min(20, 10 * (int)$f['new'])];
-    (int)$f['down'] > 0 && $why[] = [$many((int)$f['down'], 'A company is closing for good', '%s companies are closing for good'), -min(30, 15 * (int)$f['down'])];
-    $wars > 0 && $why[] = [$many($wars, 'Two gangs of residents are at war', '%s wars between gangs of residents'), -min(30, 15 * $wars)];
+    (int)$c['late'] > 0 && $why[] = [$many((int)$c['late'], 'A company cannot pay for its windows', '%s companies cannot pay for their windows'), -$of(6, $c['late'], 18)];
+    (int)$f['new'] > 0 && $why[] = [$many((int)$f['new'], 'A new company opened its doors', '%s new companies opened their doors'), $of(10, $f['new'], 20)];
+    (int)$f['down'] > 0 && $why[] = [$many((int)$f['down'], 'A company is closing for good', '%s companies are closing for good'), -$of(15, $f['down'], 30)];
+    $wars > 0 && $why[] = [$many($wars, 'Two gangs of residents are at war', '%s wars between gangs of residents'), -$of(15, $wars, 30)];
     $rate !== null && (float)$rate >= 7 && $why[] = ['The envelopes are heavy, and it is on the price of everything', -12];
     $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
     big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -12];
+    $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
     return $why;
 }

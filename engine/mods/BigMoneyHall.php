@@ -12,7 +12,8 @@ declare(strict_types=1);
  * there longer than any Don. Players' companies bid for the city's real tenders (FirmTender.php), which have nothing to do with this.
  */
 const MCC_BIG_LEAN = ['blind' => 'soft', 'amnesty' => 'soft', 'port' => 'soft', 'season' => 'soft', 'curfew' => 'hard', 'wage' => 'hard', 'school' => 'hard'];
-const MCC_BIG_WORK_REST = 4 * 86400;       // from one contract in a city to the next
+const MCC_BIG_WORK_REST = 4 * 86400;       // from one contract in a city to the next; and in a big one, that much less for each MCC_BIG_WORK_EACH companies (half with as many, a third with twice as many, and so on)
+const MCC_BIG_WORK_EACH = 30;
 const MCC_BIG_WORK_WAIT = [28800, 57600];  // seconds the papers lie on the desk
 const MCC_BIG_WORK_PRICE = [90, 105];      // percent of an ordinary day's takings that a straight one pays...
 const MCC_BIG_WORK_BENT = [140, 170];      // ...and a bent one...
@@ -55,7 +56,7 @@ function big_contract_new(int $city): bool
 {
     global $db;
     $now = time();
-    if ($db->value('SELECT 1 FROM `v4_big_contracts` WHERE `city` = ? AND `at` > ? LIMIT 1', [$city, $now - MCC_BIG_WORK_REST]) !== null) {
+    if ($db->value('SELECT 1 FROM `v4_big_contracts` WHERE `city` = ? AND `at` > ? LIMIT 1', [$city, $now - intdiv(MCC_BIG_WORK_REST, 1 + intdiv(big_towns()[$city] ?? 0, MCC_BIG_WORK_EACH))]) !== null) {
         return false;
     }
     $work = random_int(0, count(MCC_BIG_WORKS) - 1);
@@ -73,7 +74,7 @@ function big_contract_end(int $id): void
     }
     $city = (int)$c['city'];
     $lean = big_hall($city)['lean'];
-    $all = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`stars`, `c`.`gang` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? ORDER BY `f`.`stars` DESC, `f`.`id` LIMIT 100", [$city]);
+    $all = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`stars`, `c`.`gang` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? ORDER BY `f`.`stars` DESC, `f`.`id`", [$city]);
     $don = $lean === 'hard' ? 0 : big_don_gang($city);
     $friends = $don > 0 ? array_values(array_filter($all, fn (array $f): bool => (int)$f['gang'] === $don)) : [];       // the Don's own friends first, then anybody's
     $friends = $friends || $lean !== 'soft' ? $friends : array_values(array_filter($all, fn (array $f): bool => $f['gang'] !== null));
@@ -129,7 +130,7 @@ function big_crackdown(int $city): bool
         return false;
     }
     $p = $db->row('SELECT * FROM `v4_big_pulse` WHERE `city` = ? FOR UPDATE', [$city]);
-    $gangs = array_map('intval', array_column($db->all('SELECT `gang`, COUNT(*) AS `n` FROM `v4_big_covers` WHERE `city` = ? AND `gang` <> ? GROUP BY `gang` ORDER BY `n` DESC, `gang` LIMIT 3', [$city, big_don_gang($city)]), 'gang'));
+    $gangs = array_map('intval', array_column($db->all('SELECT `gang`, COUNT(*) AS `n` FROM `v4_big_covers` AS `c` WHERE `city` = ? AND `gang` <> ? AND EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `c`.`gang`) GROUP BY `gang` ORDER BY `n` DESC, `gang` LIMIT 3', [$city, big_don_gang($city)]), 'gang'));
     if ($p === null || (int)$p['crack'] > $now - MCC_BIG_CRACK_REST + MCC_BIG_CRACK || !$gangs) {
         return false;
     }

@@ -20,16 +20,21 @@ declare(strict_types=1);
  * one player in a day: three times over, as profit is. A price on a robber's head is an ordinary one of the residents' (resident_price_pays()).
  *
  * MONEY. What a company pays a gang moves from a till to a vault and is not new. One thing makes money: the Hall's price for a contract, which is under two days of
- * the company's own takings, once in MCC_BIG_WORK_REST for a city. A vault of theirs holds MCC_BIG_VAULT of it at most, and is trimmed each week besides.
+ * the company's own takings, once in MCC_BIG_WORK_REST for a city. A vault of theirs holds MCC_BIG_VAULT of it at most, and is trimmed each week besides. What a gang gets over that, and all of it while the
+ * gang is behind with its rent, goes to its kitty (ResidentRise.php), which no player can reach: so a gang with a good round keeps its rooms, and one that has lost it may not.
+ *
+ * GANGS AND COMPANIES COME AND GO. One gang that goes in with another takes its round, its grudges and its plans across (big_gang_into()); people who walk out take a third of the round (big_gang_split()). When a gang
+ * is broken or gives up, or a company closes, whatever was between them ends when next it comes up. A company that is sold pays as before: the envelope goes with the premises.
  *
  * It is one house step of the residents (big_step), a thing or a few small ones at a time, each a transaction of its own. Locks: a row of ours, companies by number, people by number, gangs by number.
  */
 const MCC_BIG_EVERY = 45;                  // seconds between two steps
 const MCC_BIG_MS = 25.0;                   // small things are done one after another for this long, and no longer
 const MCC_BIG_MANY = 8;                    // ...or this many of them
-const MCC_BIG_NEW = [300, 7200];           // seconds from one new piece of business to the next: the second shared among the cities with companies in them, and never under the first
+const MCC_BIG_NEW = [300, 7200];           // seconds from one new piece of business to the next: the second shared among the cities with companies in them, or among so many dozen companies if that is more, and never under the first
 const MCC_BIG_RATE = [4, 10];              // percent of an ordinary day's takings that a company pays: from, to
-const MCC_BIG_ROUNDS = 6;                  // companies on one gang's round
+const MCC_BIG_ROUNDS = [6, 10, 20];        // companies on one gang's round: so many, and one more for each so many members, up to this
+const MCC_BIG_TOWN = 8;                    // companies in an ordinary city. In one with more than that there is more going on, and each thing that happens is less to the city as a whole
 const MCC_BIG_MISS = 4;                    // days without paying before the gang gives it up
 const MCC_BIG_FEAR = 30;                   // how frightened a company is that pays on time
 const MCC_BIG_VAULT = 100000;              // the most a vault of theirs holds besides what players put in, with anything from here in it
@@ -82,10 +87,10 @@ function big_firm(int $id): ?array
     return $f !== null && $f['npc'] === 1 && $f['state'] === 'open' && empty($f['st']['down']) ? $f : null;
 }
 
-/** The gangs of theirs among these, locked in order: id => row, with its `city`. */
+/** The gangs of theirs among these, locked in order: id => row, with its `city`, and how many days it is behind with its rent (`broke`). */
 function big_gangs(int ...$ids): array
 {
-    return $ids ? gang_lock('SELECT `g`.*, `x`.`city` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` IN (%s) ORDER BY `g`.`gangID` FOR UPDATE', 'gangID', $ids) : [];
+    return $ids ? gang_lock('SELECT `g`.*, `x`.`city`, `x`.`broke`, `x`.`members` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` IN (%s) ORDER BY `g`.`gangID` FOR UPDATE', 'gangID', $ids) : [];
 }
 
 /** What there is in the vault of a gang of theirs over what players have put in: counted as resident_gang_vault_trim() does, without spending any of it. $g: its row. */
@@ -106,16 +111,17 @@ function big_spare(array $g): int
     return max(0, (int)$g['gangMONEY'] - max(0, $players));
 }
 
-/** Money into a vault of theirs, as much as it may hold. The rest is spent there and then. $g: its row, locked. */
+/** Money for a gang of theirs: into the vault, as much as it may hold, and the rest to the kitty. The rent comes first. $g: its row, locked, as big_gangs() reads it. */
 function big_vault_in(array $g, int $money, string $why): void
 {
-    $in = max(0, min($money, MCC_BIG_VAULT - big_spare($g)));
+    global $db;
+    $in = (int)($g['broke'] ?? 0) > 0 ? 0 : max(0, min($money, MCC_BIG_VAULT - big_spare($g)));
     if ($in > 0) {
         vault_why($why);
         vault_give((int)$g['gangID'], $in);
     }
     if ($money > $in) {
-        resident_book('bigspent', $in - $money);
+        $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` + ? WHERE `gang` = ?', [$money - $in, (int)$g['gangID']]);
     }
 }
 
@@ -190,20 +196,39 @@ function big_step(array &$m): void
         return;
     }
     if ((int)($m['big'] ?? 0) <= $now) {
-        $cities = big_cities();
-        $m['big'] = $now + max(MCC_BIG_NEW[0], intdiv(MCC_BIG_NEW[1], max(1, count($cities)))) + random_int(0, 120);
-        if ($cities) {
-            big_new($cities[random_int(0, count($cities) - 1)]);
+        $cities = big_towns();
+        $m['big'] = $now + max(MCC_BIG_NEW[0], intdiv(MCC_BIG_NEW[1], max(1, count($cities), intdiv(array_sum($cities), 12)))) + random_int(0, 120);
+        if ($cities) {                                   // more often where there are more companies, though not in proportion: every city is to have something to look at
+            $at = random_int(0, 999999) / 1000000 * array_sum($share = array_map(sqrt(...), $cities));
+            foreach ($share as $city => $n) {
+                $at -= $n;
+                if ($at < 0) {
+                    break;
+                }
+            }
+            big_new((int)$city);
         }
     }
 }
 resident_house_step('big', MCC_BIG_EVERY, 'big_step');
 
-/** The cities with a company of theirs in them. */
-function big_cities(): array
+/** How many companies of theirs are open in each city that has any: city => n. */
+function big_towns(): array
 {
     global $db;
-    return array_map('intval', array_column($db->all("SELECT DISTINCT `city` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' ORDER BY `city`"), 'city'));
+    return array_map('intval', array_column($db->all("SELECT `city`, COUNT(*) AS `n` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` > 0 GROUP BY `city` ORDER BY `city`"), 'n', 'city'));
+}
+
+function big_cities(): array
+{
+    return array_keys(big_towns());
+}
+
+/** How many companies a gang of so many people can call on. */
+function big_round(int $members): int
+{
+    [$least, $each, $most] = MCC_BIG_ROUNDS;
+    return min($most, $least + intdiv($members, $each));
 }
 
 /** Something new in one city: tried in an order of its own each time, until one of them comes to something. Returns which, or ''. */
@@ -224,14 +249,53 @@ function big_new(int $city): string
     return '';
 }
 
+/* ---- when a gang is not what it was ---- */
+
+/** One gang of theirs goes in with another: its round, its grudges and what it had planned go too. In the transaction that does it, while both are there. */
+function big_gang_into(int $gang, int $into): void
+{
+    global $db;
+    $name = big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$into]));
+    $was = big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$gang]));
+    foreach ($db->all('SELECT `city`, COUNT(*) AS `n`, MIN(`firm`) AS `firm` FROM `v4_big_covers` WHERE `gang` = ? GROUP BY `city`', [$gang]) as $c) {
+        $shop = big_name($db->value('SELECT `name` FROM `v4_firms` WHERE `id` = ?', [(int)$c['firm']]));
+        $n = (int)$c['n'] - 1;
+        big_flow((int)$c['city'], 'moved', ['gang', $into, $name], ['firm', (int)$c['firm'], $shop], 0, 30, $shop . ($n > 0 ? ' and ' . ($n === 1 ? 'another' : "{$n} more") . ' pay' : ' pays') . " {$name} now, who have taken in {$was}. The envelope is the same size.");
+    }
+    $db->exec('UPDATE `v4_big_covers` SET `gang` = ? WHERE `gang` = ?', [$into, $gang]);
+    foreach ($db->all("SELECT `id` FROM `v4_big_jobs` WHERE `state` = 'plan' AND `kind` = 'vault' AND ((`gang` = ? AND `target` = ?) OR `target` = ?)", [$gang, $into, $gang]) as $j) {
+        big_job_close($j, 'off', 0);                     // there is no such vault any more, or it is their own
+    }
+    $db->exec("UPDATE `v4_big_jobs` SET `gang` = ?, `gang_name` = ? WHERE `gang` = ? AND `state` = 'plan'", [$into, substr($name, 0, 80), $gang]);
+    $db->exec('DELETE FROM `v4_big_grudges` WHERE (`gang` = ? AND `against` = ?) OR (`gang` = ? AND `against` = ?)', [$gang, $into, $into, $gang]);      // whatever was between the two is forgiven
+    $db->exec('UPDATE IGNORE `v4_big_grudges` SET `gang` = ? WHERE `gang` = ?', [$into, $gang]);
+    $db->exec('UPDATE `v4_big_grudges` SET `against` = ? WHERE `against` = ?', [$into, $gang]);
+    $db->exec('DELETE FROM `v4_big_grudges` WHERE `gang` = ?', [$gang]);
+}
+
+/** Some of a gang have walked out and begun another: a third of the round goes with them, for they were the ones who called. In the transaction that does it. */
+function big_gang_split(int $gang, int $new): void
+{
+    global $db;
+    $all = $db->all('SELECT `firm`, `city` FROM `v4_big_covers` WHERE `gang` = ? ORDER BY `since` DESC, `firm`', [$gang]);
+    $with = array_slice($all, 0, intdiv(count($all), 3));
+    if (!$with) {
+        return;
+    }
+    $db->exec('UPDATE `v4_big_covers` SET `gang` = ?, `fear` = LEAST(100, `fear` + 10) WHERE `firm` IN (' . implode(', ', array_map(fn (array $c): int => (int)$c['firm'], $with)) . ')', [$new]);
+    [$name, $was] = [big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$new])), big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$gang]))];
+    $shop = big_name($db->value('SELECT `name` FROM `v4_firms` WHERE `id` = ?', [(int)$with[0]['firm']]));
+    big_flow((int)$with[0]['city'], 'moved', ['gang', $new, $name], ['firm', (int)$with[0]['firm'], $shop], 0, 45, "{$name} walked out of {$was} and took the address of {$shop} with them.");
+}
+
 /* ---- the envelope ---- */
 
 /** The gang that would call on companies in this city: at home there, or else the one with the shortest round. 0 when all of them have enough to do. $not: one that is not to have it. */
 function big_collector(int $city, int $not = 0): int
 {
     global $db;
-    $all = $db->all('SELECT `x`.`gang`, `x`.`city`, `g`.`gangRESPECT`, (SELECT COUNT(*) FROM `v4_big_covers` AS `c` WHERE `c`.`gang` = `x`.`gang`) AS `n` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` <> ?', [$not]);
-    $all = array_filter($all, fn (array $g): bool => (int)$g['n'] < MCC_BIG_ROUNDS);
+    $all = $db->all('SELECT `x`.`gang`, `x`.`city`, `x`.`members`, `g`.`gangRESPECT`, (SELECT COUNT(*) FROM `v4_big_covers` AS `c` WHERE `c`.`gang` = `x`.`gang`) AS `n` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` <> ?', [$not]);
+    $all = array_filter($all, fn (array $g): bool => (int)$g['n'] < big_round((int)$g['members']));
     usort($all, fn (array $a, array $b): int => [(int)$b['city'] === $city, (int)$a['n'], (int)$b['gangRESPECT']] <=> [(int)$a['city'] === $city, (int)$b['n'], (int)$a['gangRESPECT']]);
     return (int)($all[0]['gang'] ?? 0);
 }
@@ -240,7 +304,7 @@ function big_collector(int $city, int $not = 0): int
 function big_cover_new(int $city): bool
 {
     global $db;
-    $free = $db->all("SELECT `f`.`id` FROM `v4_firms` AS `f` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND NOT EXISTS (SELECT 1 FROM `v4_big_covers` AS `c` WHERE `c`.`firm` = `f`.`id`) ORDER BY `f`.`id` LIMIT 100", [$city]);
+    $free = $db->all("SELECT `f`.`id` FROM `v4_firms` AS `f` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND NOT EXISTS (SELECT 1 FROM `v4_big_covers` AS `c` WHERE `c`.`firm` = `f`.`id`) ORDER BY `f`.`id`", [$city]);
     $gang = $free ? big_collector($city) : 0;
     if ($gang === 0 || big_cracked($city)) {
         return false;

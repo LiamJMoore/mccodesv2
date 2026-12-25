@@ -57,11 +57,21 @@ function big_side_take(int $userid, int $job, string $side): ?string
             $why = 'Nobody knows of any such business.';
             return false;
         }
-        $why = big_side_bar($u, $j, $side, $db->row('SELECT * FROM `v4_big_sides` WHERE `userid` = ? AND `day` = ?', [$userid, date('Y-m-d')]), (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$userid], 0));
+        // who is in this one, today's side, and the post they hold: the first plain read of the transaction, so nothing in it is older than the two locks above
+        [$day, $others, $post] = [null, [], 0];
+        foreach ($db->all("SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `job` = ? UNION SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `userid` = ? AND `day` = ? UNION ALL SELECT `userid`, NULL, `firm`, 'post' FROM `v4_firm_staff` WHERE `userid` = ?",
+            [$job, $userid, date('Y-m-d'), $userid]) as $s) {
+            if ($s['side'] === 'post') {
+                $post = (int)$s['job'];
+                continue;
+            }
+            $day = (int)$s['userid'] === $userid && $s['day'] === date('Y-m-d') ? $s : $day;
+            (int)$s['job'] === $job && $others[] = (int)$s['userid'];
+        }
+        $why = big_side_bar($u, $j, $side, $day, $post);
         if ($why !== null) {
             return false;
         }
-        $others = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_big_sides` WHERE `job` = ?', [$job]), 'userid'));
         if (in_array($userid, $others, true)) {
             $why = 'You have taken a side in that one already.';
             return false;

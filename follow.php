@@ -6,17 +6,23 @@ declare(strict_types=1);
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
-$said = '';
-if (isset($_POST['do'])) {
+if (isset($_POST['do'])) {                               // done first and shown after, by a page of its own: neither asks for more than a page may
     if (!verify_csrf_code('follow', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } else {
         $side = in_choice('do', ['crew', 'law'], '', $_POST);
         $why = big_side_take($userid, in_int('job', 0, $_POST), $side);
         $said = $why !== null ? play_outcome('info', 'Not today', e($why)) : ($side === 'crew' ? play_outcome('win', 'You know nothing, from the doorway opposite', 'If they come out with it, a share finds its way to you. You will hear.') : play_outcome('win', 'You had a word', 'They thanked you, wrote nothing down, and moved a heavy cupboard. You will hear.'));
-        $ir = array_merge($ir, $db->row('SELECT `energy`, `hospital`, `jail` FROM `users` WHERE `userid` = ?', [$userid]) ?? []);
     }
+    $_SESSION['follow_said'] = $said;
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Location: follow.php?city=' . in_int('city', (int)$ir['location'], $_GET), true, 303);
+    exit;
 }
+$said = (string)($_SESSION['follow_said'] ?? '');
+unset($_SESSION['follow_said']);
 $token = request_csrf_code('follow');
 $halls = hall_state();
 $with = array_values(array_unique([...array_keys(big_pulses()), ...big_cities()]));
@@ -64,7 +70,7 @@ $post = $jobs ? (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `useri
 echo "<section><h4>What people are saying will happen</h4><p class='quiet'>Take a side in one a day, for " . MCC_BIG_SIDE_ENERGY . ' energy. What you are paid comes out of what residents pay anybody in a day. Three times in ten a company that can spare it pays them to stay at home. Then nobody is robbed, and either side has the smaller sum.</p>'
     . big_jobs_html($jobs, $ir, $mine, array_column($sides, 'side', 'job'), $post, $token) . '</section>';
 
-$covers = $db->all('SELECT `c`.*, `f`.`name` AS `shop`, `g`.`gangNAME` FROM `v4_big_covers` AS `c` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `c`.`firm` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `c`.`gang` WHERE `c`.`city` = ? ORDER BY `c`.`paid` DESC LIMIT 8', [$city]);
+$covers = $db->all('SELECT `c`.*, `f`.`name` AS `shop`, `g`.`gangNAME` FROM `v4_big_covers` AS `c` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `c`.`firm` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `c`.`gang` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `c`.`gang` WHERE `c`.`city` = ? ORDER BY `c`.`paid` DESC LIMIT 8', [$city]);
 $work = $db->all('SELECT * FROM `v4_big_contracts` WHERE `city` = ? ORDER BY `at` DESC LIMIT 5', [$city]);
 echo "<div class='two'><section><h4>To keep the windows in</h4>" . big_covers_html($covers) . '</section><section><h4>Work from the Hall</h4>' . big_contracts_html($work) . '</section></div>';
 $lines = $db->all('SELECT `at`, `text`, `money`, `kind` FROM `v4_big_flows` WHERE `city` = ? ORDER BY `at` DESC, `id` DESC LIMIT 14', [$city]);

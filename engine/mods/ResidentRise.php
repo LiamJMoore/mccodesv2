@@ -520,9 +520,11 @@ function resident_gang_walk(array $r, array $u, array $x, array $with, string $w
         }
         gang_log($from, gang_player_link($id, (string)$u['username']) . ' has walked out' . ($with ? ', and ' . count($with) . ' went with them.' : '.'));
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = GREATEST(?, `members`) - ? WHERE `gang` = ?', [count($with) + 1, count($with) + 1, $from]);
-        if (resident_gang_start($r, $u, [$id, ...$with], $money, $from, $why) === 0) {
+        $new = resident_gang_start($r, $u, [$id, ...$with], $money, $from, $why);
+        if ($new === 0) {
             throw new RuntimeException('1205: no name for a gang could be found, and nobody walked out after all');          // everything above is undone
         }
+        big_gang_split($from, $new);
         return true;
     });
 }
@@ -580,6 +582,7 @@ function resident_gang_merge(int $gang): bool
         resident_news('gang', $boss, "has taken {$name} into {$other}, {$who}", (int)$to['city'], 2, (int)$to['gangPRESIDENT'], $into);
         power_note('gang', 'merged', "{$name} went in with {$other}, {$who}", ['weight' => $n >= 10 ? 3 : 2, 'city' => (int)$to['city'], 'who' => (int)$to['gangPRESIDENT'], 'other' => $boss, 'gang' => $into, 'amount' => $n]);
         sway_give((int)$to['gangPRESIDENT'], 5 + $n);
+        big_gang_into($gang, $into);
         resident_charter_rest($gang, 'merged');
         gang_close($gangs[$gang], true);
         return true;

@@ -10,7 +10,7 @@ declare(strict_types=1);
  * leader's head: an ordinary one, on the ordinary board. One that goes badly puts the leader in a cell.
  */
 const MCC_BIG_JOB_WAIT = [36000, 72000];   // seconds from the first word to the night itself
-const MCC_BIG_JOBS = 3;                    // planned in one city at once
+const MCC_BIG_JOBS = [3, 30];              // planned in one city at once: so many, and one more for each so many companies
 const MCC_BIG_JOB_REST = 5 * 86400;        // before the same place is robbed again
 const MCC_BIG_TILL = 3;
 const MCC_BIG_TILL_PART = [35, 60];
@@ -27,7 +27,7 @@ function big_job_new(int $city): bool
 {
     global $db;
     $now = time();
-    if ((int)$db->value("SELECT COUNT(*) FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ?", [$city], 0) >= MCC_BIG_JOBS || big_cracked($city)) {
+    if ((int)$db->value("SELECT COUNT(*) FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ?", [$city], 0) >= MCC_BIG_JOBS[0] + intdiv(big_towns()[$city] ?? 0, MCC_BIG_JOBS[1]) || big_cracked($city)) {
         return false;
     }
     $gangs = $db->all('SELECT `x`.`gang`, `x`.`city`, `x`.`made`, `g`.`gangNAME`, `g`.`gangMONEY` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `g`.`gangRESPECT` >= ? ORDER BY `x`.`gang`', [MCC_BIG_LEAST]);
@@ -40,7 +40,7 @@ function big_job_new(int $city): bool
     $been = array_fill_keys(array_map(fn (array $j): string => $j['kind'] . $j['target'], $been), true);
     // where there is most to be had for the least trouble: somebody who pays nobody, or is behind with it, counts double
     $marks = [];
-    foreach ($db->all("SELECT `f`.`id`, `f`.`name`, `f`.`till`, `f`.`kind`, `c`.`gang`, `c`.`missed` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND `f`.`opened` < ? ORDER BY `f`.`id` LIMIT 100", [$city, $now - 2 * 86400]) as $f) {
+    foreach ($db->all("SELECT `f`.`id`, `f`.`name`, `f`.`till`, `f`.`kind`, `c`.`gang`, `c`.`missed` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND `f`.`opened` < ? ORDER BY `f`.`id`", [$city, $now - 2 * 86400]) as $f) {
         if ((int)$f['till'] > MCC_FIRMS[$f['kind']]['gross'] && !isset($been['till' . $f['id']])) {
             $marks[] = $mark = ['till', (int)$f['id'], $f['name'], (int)$f['gang']];
             if ((int)$f['gang'] === 0 || (int)$f['missed'] > 0) {
@@ -61,8 +61,9 @@ function big_job_new(int $city): bool
     if (!$free || ($kind === 'vault' && big_spare(['gangID' => $target, 'gangMONEY' => array_column($gangs, 'gangMONEY', 'gang')[$target]]) < MCC_BIG_VAULT_LEAST)) {
         return false;
     }
-    usort($free, fn (array $a, array $b): int => ((int)$b['city'] === $city) <=> ((int)$a['city'] === $city));
-    $g = (int)$free[0]['city'] === $city ? $free[0] : $free[random_int(0, count($free) - 1)];
+    $near = array_values(array_filter($free, fn (array $g): bool => (int)$g['city'] === $city));
+    $near = $near ?: $free;
+    $g = $near[random_int(0, count($near) - 1)];
     $leader = big_leader((int)$g['gang']);
     if ($leader === null) {
         return false;
@@ -208,7 +209,7 @@ function big_job_end(int $id, ?array $dice = null): void
         big_shame($g[$target], $by, $city, "{$them} have sworn to be even with {$us}. Several of them wrote it down.");
     } elseif ($paid > 0 && $paid !== $by && isset($g[$paid])) {
         big_shame($g[$paid], $by, $city, big_name($g[$paid]['gangNAME']) . " were paid to see that nothing happened to {$them}. Something happened to {$them}.");
-        if ($dice[1] % 2 === 0 && (int)$db->value('SELECT COUNT(*) FROM `v4_big_covers` WHERE `gang` = ?', [$by], 0) < MCC_BIG_ROUNDS) {
+        if ($dice[1] % 2 === 0 && (int)$db->value('SELECT COUNT(*) FROM `v4_big_covers` WHERE `gang` = ?', [$by], 0) < big_round((int)$g[$by]['members'])) {
             big_cover_put($f, $g[$by], (int)$cover['rate'], 60);
             big_flow($city, 'moved', ['gang', $by, $us], ['firm', $target, $them], 0, 60, "{$them} pays {$us} from now on. They seem to be the ones who know how to get in.");
         }
@@ -259,7 +260,7 @@ function big_grudge(int $gang, int $against): bool
     $both = $db->all('SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `u`.`user_level` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangID` IN (?, ?)
         AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)', [$gang, $against]);
     $both = array_column($both, null, 'gangID');
-    if (count($both) !== 2 || (int)$both[$gang]['user_level'] !== 0 || min(array_column($both, 'gangRESPECT')) < MCC_RESIDENT_WAR_FIT || resident_wars() >= MCC_RESIDENT_WARS || gang_close_gangs($gang) || !pact_free($gang, $against)) {
+    if (count($both) !== 2 || (int)$both[$gang]['user_level'] !== 0 || min(array_column($both, 'gangRESPECT')) < MCC_RESIDENT_WAR_FIT || resident_wars() >= resident_wars_most() || gang_close_gangs($gang) || !pact_free($gang, $against)) {
         return false;
     }
     try {
@@ -267,6 +268,10 @@ function big_grudge(int $gang, int $against): bool
     } catch (Throwable $e) {
         error_log('Residents: big money: a grudge: ' . $e->getMessage());
         return false;
+    }
+    if ($did) {
+        unset($GLOBALS['mcc_resident_fighting']);
+        big_note('gang', 'war', resident_gang_says($gang) . ' went to war with ' . resident_gang_says($against) . ', over a robbery', ['weight' => 2, 'who' => (int)$both[$gang]['gangPRESIDENT'], 'gang' => $gang, 'other' => $against]);
     }
     $did && $db->exec('UPDATE `v4_resident_gangs` SET `feud` = GREATEST(`feud`, ?) WHERE `gang` = ?', [time() + MCC_RESIDENT_FEUD[0], $gang]);      // that was their war for now
     return $did;

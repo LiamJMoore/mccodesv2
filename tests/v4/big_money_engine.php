@@ -337,6 +337,116 @@ $db->run('INSERT IGNORE INTO `v4_big_covers` (`firm`, `gang`, `city`, `rate`, `s
 $in(fn () => big_cover_day($R));
 check($one('SELECT COUNT(*) FROM `v4_big_covers` WHERE `firm` = ?', [$R]) === 0, 'an arrangement with a company that is gone goes too');
 
+echo "\n# gangs and companies that come and go\n";
+$db->exec('DELETE FROM `v4_big_covers`');
+$db->exec('DELETE FROM `v4_big_grudges`');
+$db->exec("DELETE FROM `v4_big_jobs` WHERE `state` = 'plan'");
+$db->exec('DELETE FROM `gangwars`');
+$db->exec("UPDATE `v4_firms` SET `state` = 'open', `till` = 900000 WHERE `id` = ?", [$R]);
+$x = fn (int $g): ?array => $db->row('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT` AS `boss` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$g]);
+$row = fn (int $g): array => $in(fn () => big_gangs($g))[$g];
+$put = fn (int $f, int $g): mixed => $in(fn () => big_cover_put($firm($f), $row($g), 5, 40));
+$pays = fn (int $f): int => $one('SELECT `gang` FROM `v4_big_covers` WHERE `firm` = ?', [$f]);
+$calm = function () use ($db): void {                    // no police about, and everybody on their feet
+    $db->exec('UPDATE `v4_big_pulse` SET `crack` = 0');
+    $db->exec('UPDATE `users` SET `jail` = 0, `hospital` = 0 WHERE `user_level` = 0');
+    big_pulses(true);
+};
+$calm();
+foreach ([$F, $W, $R] as $f) {
+    $put($f, $A);
+}
+// a walk-out, by the way they do it
+$walker = $one('SELECT `userid` FROM `users` WHERE `gang` = ? AND `userid` NOT IN (SELECT `gangPRESIDENT` FROM `gangs`) ORDER BY `userid` DESC LIMIT 1', [$A]);
+$db->exec('UPDATE `users` SET `jail` = 0, `hospital` = 0, `money` = 300000 WHERE `userid` = ?', [$walker]);
+resident_club_set($walker, ['saved' => 2 * MCC_GANG_PRICE]);
+$u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$walker]);
+$r = $db->row('SELECT * FROM `v4_residents` WHERE `userid` = ?', [$walker]);
+$out = resident_as($u, fn (): bool => resident_gang_walk($r, $u, $x($A), [], 'vote'));
+$new = $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$walker]);
+$round = array_count_values(array_map($pays, [$F, $W, $R]));
+ksort($round);
+check($out && $new > $A && $round === [$A => 2, $new => 1], 'somebody walks out with a gang of their own, and a third of the round goes with them', [$out, $new, $round]);
+// and back in again with somebody bigger
+$planned = $in(fn () => big_job_put('till', 1, ['gang' => $new, 'gangNAME' => 'New'], $F, 'Finch Garage (resident)', $walker, time() + 7200));
+$silly = $in(fn () => big_job_put('vault', 1, ['gang' => $new, 'gangNAME' => 'New'], $B, 'The Birch Boys (residents)', $walker, time() + 7200));
+$db->run('REPLACE INTO `v4_big_grudges` (`gang`, `against`, `due`) VALUES (?, ?, 4000000000), (?, ?, 4000000000)', [$new, $A, $B, $new]);
+$db->run('REPLACE INTO `v4_big_sides` (`userid`, `day`, `job`, `side`) VALUES (4, ?, ?, ?)', [date('Y-m-d'), $silly, 'law']);
+$db->exec("UPDATE `v4_resident_gangs` SET `members` = 1, `made` = 1, `near` = 30, `charter` = '+zz' WHERE `gang` = ?", [$new]);
+$db->exec('UPDATE `v4_resident_gangs` SET `members` = 6, `near` = 30, `broke` = 0, `foe` = 0 WHERE `gang` = ?', [$B]);
+$db->exec('UPDATE `v4_resident_gangs` SET `broke` = 1 WHERE `gang` NOT IN (?, ?)', [$new, $B]);
+for ($i = 0; $i < 400 && !resident_gang_merge($new); $i++);
+$round = array_count_values(array_map($pays, [$F, $W, $R]));
+ksort($round);
+check($x($new) === null && $round === [$A => 2, $B => 1], 'it goes in with another, and the company pays that one now', $round);
+check((int)$job($planned)['gang'] === $B && $job($planned)['state'] === 'plan' && $job($silly)['state'] === 'off', 'so does what it had planned, and nobody robs their own vault');
+check($one("SELECT COUNT(*) FROM `v4_big_sides` WHERE `userid` = 4 AND `job` = ? AND `state` = 'owed'", [$silly]) === 1, 'whoever had a side in that is to hear');
+check($db->all('SELECT `gang`, `against` FROM `v4_big_grudges`') == [['gang' => $B, 'against' => $A]], 'a grudge goes across too, and nobody has one against themselves', $db->all('SELECT * FROM `v4_big_grudges`'));
+// one that gives up, and one that players are left with
+$put($F, $C);
+resident_gang_fold($C, true);
+$in(fn () => big_cover_day($F));
+check($x($C) === null && $pays($F) === 0, 'a gang that gives up is paid by nobody');
+check($in(fn () => big_cover_new(1)) && $pays($F) > 0, 'and it is not long before somebody else has seen the windows');
+$put($F, $A);
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 4', [$A]);
+$till = $firm($F)['till'];
+resident_gang_fold($A, true);
+[$had, $theirs] = [$vault($A), $one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$A])];
+$in(fn () => big_cover_day($F));
+$late = $plan('vault', $B, $A, 'The Alder Boys');
+$in(fn () => big_job_end($late, [100, 1]));
+$in(fn () => big_crackdown(1));
+check($theirs === 4 && $x($A) === null && $pays($F) === 0 && $firm($F)['till'] === $till && $vault($A) === $had && $job($late)['state'] === 'off', 'and one that is a player\'s now takes no envelope, and cannot be robbed', [$theirs, $pays($F), $vault($A), $had]);
+$db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = 4');
+$calm();
+// companies: sold, on notice, and shut
+$put($F, $B);
+$buyer = (int)$ids[40];
+$in(function () use ($db, $F, $buyer): void {
+    $f = firm_get($F, true);
+    resident_firm_down($f, '');
+    firm_save($f);
+    $db->exec('DELETE FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1', [$buyer]);
+});
+$sold = null;
+$in(function () use ($db, $F, $buyer, &$sold): void {
+    $u = $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `r`.`home`, `r`.`trade`, `r`.`starts` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ?', [$buyer]);
+    $p = ['saved' => 9000000] + resident_means($buyer, 30);
+    $sold = resident_firm_buy($u, $p, $F, 10000);
+});
+$db->exec('UPDATE `v4_firms` SET `till` = 900000 WHERE `id` = ?', [$F]);
+$db->exec('UPDATE `v4_resident_gangs` SET `broke` = 0 WHERE `gang` = ?', [$B]);
+$db->exec('UPDATE `gangs` SET `gangMONEY` = 0 WHERE `gangID` = ?', [$B]);
+$in(fn () => big_cover_day($F));
+check($sold !== null && $firm($F)['owner'] === $buyer && $pays($F) === $B && $vault($B) > 0, 'a company that is sold goes on paying: the envelope goes with the premises', [$vault($B)]);
+$db->exec('UPDATE `v4_resident_gangs` SET `broke` = 2, `kitty` = 100 WHERE `gang` = ?', [$B]);
+[$till, $v] = [$firm($F)['till'], $vault($B)];
+$in(fn () => big_cover_day($F));
+check($vault($B) === $v && (int)$x($B)['kitty'] - 100 === $till - $firm($F)['till'] && $firm($F)['till'] < $till, 'a gang that is behind with its rent has it all in the kitty', [$x($B)['kitty'], $till - $firm($F)['till']]);
+$db->exec('UPDATE `v4_resident_gangs` SET `broke` = 0, `kitty` = 0 WHERE `gang` = ?', [$B]);
+$db->exec('UPDATE `gangs` SET `gangMONEY` = 900000 WHERE `gangID` = ?', [$B]);
+$players = 900000 - big_spare($row($B));             // somebody put money in, further up, and it does not count
+$db->exec('UPDATE `gangs` SET `gangMONEY` = ? WHERE `gangID` = ?', [$players + MCC_BIG_VAULT - 10, $B]);
+$till = $firm($F)['till'];
+$in(fn () => big_cover_day($F));
+check($vault($B) === $players + MCC_BIG_VAULT && (int)$x($B)['kitty'] === $till - $firm($F)['till'] - 10, 'what the vault may not hold goes there too, and none of it is lost', [$vault($B), $x($B)['kitty'], $till - $firm($F)['till'], big_spare($row($B))]);
+$late = $plan('till', $B, $F, 'Finch Garage (resident)');
+resident_firm_shut($F);
+$in(fn () => big_job_end($late, [100, 1]));
+$in(fn () => big_cover_day($F));
+check($job($late)['state'] === 'off' && $pays($F) === 0 && $firm($F)['till'] === 0, 'one that has shut is neither robbed nor called on');
+
+echo "\n# taking a side asks for little\n";
+$db->exec('DELETE FROM `v4_big_sides`');
+$late = $plan('till', $B, $W, 'Wren Laundry (resident)');
+$db->exec("UPDATE `users` SET `level` = 40, `energy` = `maxenergy`, `location` = 1, `gang` = 0 WHERE `userid` IN (2, 3)");
+big_side_take(3, $late, 'law');
+$asked = $db->num_queries;
+$why = big_side_take(2, $late, 'crew');
+$asked = $db->num_queries - $asked;
+check($why === null && $asked <= 15, 'with the eleven questions every page asks, a side stays about where a page may be', $asked);
+
 echo "\n# the player's own\n";
 $after = $kept();
 check($after === $before, 'after all of that the player\'s company, their gang, the city funds and the turf are as they were', array_diff_assoc(array_map('json_encode', $after), array_map('json_encode', $before)));
