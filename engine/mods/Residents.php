@@ -9,7 +9,8 @@ declare(strict_types=1);
  * printed; a player's name cannot hold brackets, so nobody can imitate it. They have user_level 0 and never a time
  * they were last seen, so no count of players or of who is online has them in it: lists that show them (userlist.php,
  * usersonline.php) count them apart. They write no mail and no
- * chat, hold no gold, and take no part in leaderboards, contests, elections, the lottery or prizes.
+ * chat, hold no gold, and take no part in leaderboards, contests, the lottery or prizes.
+ * They do stand for Don, vote and govern, by the players' rules (ResidentHall.php).
  *
  * They live by the players' rules: every step goes through the same functions a page calls. A few of them get a turn
  * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
@@ -444,10 +445,11 @@ function resident_arrive(int $here): int
     });
 }
 
-/** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, and no fight they are in. */
+/** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, no fight they are in, no ballot they are on and no office they hold. */
 const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
             AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
-            AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))";
+            AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
+            AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0) AND NOT EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0 AND `ht`.`ousted` = 0)";
 
 /** Send one away, those no player knows first. They take their goods off the market and are not seen again until the city needs them. */
 function resident_depart(int $id = 0): int

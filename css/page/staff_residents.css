@@ -8,3 +8,4 @@
 .sr-clock p{margin:0 0 12px}.sr-clock p:last-child{margin-bottom:0}.sr-clock pre{margin:0 0 12px;padding:10px 12px;background:var(--card);border:1px solid var(--line2);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 .sr-clock summary{padding:10px 0;cursor:pointer}
 .sr-sum{display:flex;flex-wrap:wrap;gap:8px 34px;margin:0 0 10px}.sr-sum span{color:var(--mute)}.sr-sum b{display:block;color:var(--ink);font:900 28px/1.1 var(--disp)}
+.page p.sr-held{max-width:none;margin:10px 0;color:var(--mute)}.page p.sr-held.off{padding:12px 16px;color:var(--ink);background:var(--card2);border:1px solid var(--warn)}

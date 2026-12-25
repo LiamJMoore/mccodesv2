@@ -99,7 +99,8 @@ function showcase(array $r): array
 
     if (isset($x['o_city'])) {
         $city = $n('o_city');
-        $cards[] = showcase_card('office', 'In office', 'The Don of ' . e(city_name($city)), 'Sets the tax and signs the works', "cityhall.php?city={$city}", hall_building($city, 0, 0, $phase !== 'day'), 'wide');
+        $head = (int)($GLOBALS['set']['engine_hall_head'] ?? 0) === $id;
+        $cards[] = showcase_card('office', $head ? MCC_DONS_HEAD : 'In office', 'The Don of ' . e(city_name($city)), $head ? 'And at the head of the government' : 'Sets the tax and signs the works', "cityhall.php?city={$city}", hall_building($city, 0, 0, $phase !== 'day'), 'wide');
     }
     if ((int)$r['gang'] > 0 && ($r['gangNAME'] ?? null) !== null) {
         $known = [$GLOBALS['mcc_emblems'] ?? null, $GLOBALS['mcc_grades'] ?? null];             // drawing a crest reads every gang's emblem, and one is enough here
