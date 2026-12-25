@@ -65,12 +65,12 @@ if ($up) {
     }
     echo '</ul>';
 }
-$gangs = $db->all('SELECT `x`.`charter`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `c`.`cityname`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `n` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` ORDER BY `n` DESC, `x`.`made` LIMIT ' . MCC_RESIDENT_GANGS_SHOWN);
+$gangs = $db->all('SELECT `x`.`charter`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `c`.`cityname`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `n`, (SELECT COUNT(*) FROM `v4_resident_gangs`) AS `all` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` ORDER BY `x`.`city` = ? DESC, `g`.`gangRESPECT` + 4 * `x`.`members` DESC, `x`.`gang` LIMIT ' . MCC_RESIDENT_GANG_LIST, [$city]);
 if ($gangs) {
     echo "<h4>Their gangs</h4><ul class='rs-gangs'>";
     foreach ($gangs as $g) {
         echo "<li><a href='gangs.php?action=view&amp;ID={$g['gangID']}'>" . gang_show($g['gangNAME']) . '</a><span>' . text_show($g['cityname'] ?? '') . ', ' . number_format((int)$g['n']) . ' of ' . number_format((int)$g['gangCAPACITY']) . '. ' . e(resident_charter($g['charter'])[3] ?? '') . '</span></li>';
     }
-    echo '</ul>' . (count($gangs) === MCC_RESIDENT_GANGS_SHOWN ? "<p class='quiet'>Those are the biggest. <a href='gangcentral.php'>All the gangs</a> are in one place.</p>" : '');
+    echo '</ul>' . ((int)$gangs[0]['all'] > count($gangs) ? "<p><small>The ones here and the biggest elsewhere, of " . number_format((int)$gangs[0]['all']) . ". <a href='gangcentral.php'>Every gang there is</a></small></p>" : '');
 }
 $h->endpage();

@@ -83,7 +83,7 @@ $pace = function (int $here, bool $gang, int $ganged = 0): array {
 $in = fn (array $got, int $from, int $to): bool => $got[0] >= $from && $got[1] <= $to && $got[1] - $got[0] > ($to - $from) / 2;
 [$quick, $slow] = MCC_RESIDENT_CROWD[1];
 check($in($pace(300, false), ...MCC_RESIDENT_TURN) && $in($pace(1000, false), $quick, $slow) && $in($pace(MCC_RESIDENT_THRONG, false), $quick, $slow) && $in($pace(10000, false), (int)($quick * 2.5), (int)($slow * 2.5)), 'the time between turns grows with their number, once there is a throng');
-check($in($pace(10000, true), $quick, $slow) && $in($pace(10000, true, 3000), $quick, $slow) && $in($pace(10000, true, 8000), $quick * 2, $slow * 2), 'those in a gang keep the pace of a crowd, until there are too many of them too');
+check($in($pace(10000, true), $quick, $slow) && $in($pace(10000, true, 3000), $quick, $slow) && $in($pace(10000, true, 8000), $quick * 2, $slow * 2), 'those whose gang is at war keep the pace of a crowd, until there are too many of them too');
 $minute = fn (int $gang): float => 60 * MCC_RESIDENT_AWAKE / 24 * ($gang / (($quick + $slow) / 2 * max(1, $gang / MCC_RESIDENT_THRONG)) + (10000 - $gang) / (($quick + $slow) / 2 * 2.5));
 check(max(array_map($minute, [0, 2000, 4000, 7000, 10000])) < MCC_ROUND_THRONG[1] * 0.75, 'however many are in gangs, a minute has room for every turn that falls due in it', array_map($minute, [0, 4000, 10000]));
 
