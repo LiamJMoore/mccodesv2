@@ -15,7 +15,7 @@ declare(strict_types=1);
  * each round (resident_round, engine/mods/Clock.php), inside a time limit, whoever's request that round follows.
  *
  * ResidentTrade.php: prices, the market, auctions, shares. ResidentLife.php: work, the gym, travel, fights, memory, jobs
- * for players. ResidentWork.php: who has a job for you today. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentGear.php: how strong they are and what they carry. ResidentCare.php: medicine. ResidentTies.php: feuds, and who hangs up their coat. ResidentView.php: what is shown. engine/residents/words.php: the words.
+ * for players. ResidentWork.php: who has a job for you today. ResidentGangs.php: their gangs. ResidentWars.php: and their wars. ResidentGear.php: how strong they are and what they carry. ResidentCare.php: medicine. ResidentTies.php: feuds, and who hangs up their coat. ResidentRaces.php: the race wall. ResidentPawns.php: the pawnbroker's window. ResidentView.php: what is shown. engine/residents/words.php: the words.
  *
  * ANOTHER MODULE JOINS IN by calling these as it loads (engine/ResidentHooks.php):
  *

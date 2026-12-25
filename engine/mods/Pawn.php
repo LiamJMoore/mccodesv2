@@ -80,36 +80,54 @@ function pawn_out(int $userid, int $id): string
     return $ok ? play_outcome('win', 'Yours again', 'The ' . e($p['itmname']) . ' is back in your bag. He has polished it.', ['money' => -pawn_back((int)$p['loan'])]) : play_outcome('info', 'Not today', $why);
 }
 
-/** Buy something out of the window. Returns the outcome to show. */
-function pawn_buy(int $userid, int $id): string
+/**
+ * What the window asks now for a row of v4_pawns that is in it; 0 when it is not for sale. A player's thing is never cheaper than a resident sells the same
+ * for, nor as cheap as one buys it. A resident's (ResidentPawns.php) goes when that price has risen, or when it has been there long enough.
+ */
+function pawn_asks(array $p, ?array $deal): int
+{
+    $ask = (int)($deal['ask'] ?? 0);
+    if (resident_pawned($p)) {
+        return $ask > 0 && $ask <= (int)$p['price'] && (int)$p['due'] > time() - MCC_RESIDENT_PAWNS_DAYS * 86400 ? (int)$p['price'] : 0;
+    }
+    return max((int)$p['price'], $ask, (int)($deal['bid'] ?? 0) + 1);
+}
+
+/** Buy something out of the window. $shown: the price on the button, which he does not go above. Returns the outcome to show. */
+function pawn_buy(int $userid, int $id, ?int $shown = null): string
 {
     global $db;
     $p = null;
     $why = '';
-    $ok = $db->attempt(function () use ($db, $userid, $id, &$p, &$why): bool {
+    $price = 0;
+    $ok = $db->attempt(function () use ($db, $userid, $id, $shown, &$p, &$why, &$price): bool {
         players_lock($userid);
         $why = 'It has gone from the window.';
         $p = $db->row('SELECT `p`.*, `i`.`itmname` FROM `v4_pawns` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` WHERE `p`.`id` = ? AND `p`.`due` <= ? FOR UPDATE', [$id, time()]);
         if ($p === null) {
             return false;
         }
-        $why = 'He wants ' . money_formatter((int)$p['price']) . ' for it, in cash.';
-        if (!wallet_take($userid, 'money', (int)$p['price'])) {
+        $price = pawn_asks($p, $db->row('SELECT `bid`, `ask` FROM `v4_resident_prices` WHERE `item` = ?', [(int)$p['item']]));
+        if ($price === 0) {
+            return false;
+        }
+        $why = 'He wants ' . money_formatter($price) . ' for it' . ($shown !== null && $price > $shown ? ' now. The price of these has gone up.' : ', in cash.');
+        if ($shown !== null && $price > $shown || !wallet_take($userid, 'money', $price)) {
             return false;
         }
         $db->exec('DELETE FROM `v4_pawns` WHERE `id` = ?', [$id]);
         item_add($userid, (int)$p['item'], 1);
         return true;
     });
-    return $ok ? play_outcome('win', e($p['itmname']), 'He takes it out of the window and does not ask what it is for.', ['money' => -(int)$p['price']]) : play_outcome('info', 'Not today', $why);
+    return $ok ? play_outcome('win', e($p['itmname']), 'He takes it out of the window and does not ask what it is for.', ['money' => -$price]) : play_outcome('info', 'Not today', $why);
 }
 
-/** Clear out what has been in the window too long: onto the tip of the city it is found in, a few at a time. Costs one indexed look when there is nothing. */
+/** Clear out what has been in the window too long: onto the tip of the city it is found in, a few at a time. Not what residents left, or it would be free there. Costs one indexed look when there is nothing. */
 function pawn_clear(int $city): int
 {
     global $db;
     $n = 0;
-    foreach ($db->all('SELECT `id`, `item` FROM `v4_pawns` WHERE `due` <= ? ORDER BY `due` LIMIT 10', [time() - MCC_PAWN_WINDOW_DAYS * 86400]) as $p) {
+    foreach ($db->all('SELECT `id`, `item` FROM `v4_pawns` WHERE `due` <= ? AND `loan` > 0 ORDER BY `due` LIMIT 10', [time() - MCC_PAWN_WINDOW_DAYS * 86400]) as $p) {
         $n += (int)$db->transaction(function () use ($db, $p, $city): int {
             if ($db->exec('DELETE FROM `v4_pawns` WHERE `id` = ?', [$p['id']]) !== 1) {
                 return 0;
