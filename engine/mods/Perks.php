@@ -95,6 +95,19 @@ function perk_use(int $userid, string $perk, int $limit, ?string $today = null, 
     return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` + ? <= ?', [$n, $userid, $today, $perk, $n, $limit]) === 1;
 }
 
+/** The same for something of which any part will do: counts as many of $n as there is still room for today, and returns how many that was. */
+function perk_use_some(int $userid, string $perk, int $limit, int $n, ?string $today = null): int
+{
+    global $db;
+    $today ??= date('Y-m-d');
+    return $db->transaction(function () use ($db, $userid, $perk, $limit, $n, $today): int {
+        $db->run('INSERT INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0) ON DUPLICATE KEY UPDATE `uses` = `uses`', [$userid, $today, $perk]);
+        $some = max(0, min($n, $limit - (int)$db->value('SELECT `uses` FROM `v3_perk_uses` WHERE `userid` = ? AND `day` = ? AND `perk` = ? FOR UPDATE', [$userid, $today, $perk])));
+        $some > 0 && $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ?', [$some, $userid, $today, $perk]);
+        return $some;
+    });
+}
+
 /** What a refill costs in gold. */
 function refill_price(string $bar): int
 {
