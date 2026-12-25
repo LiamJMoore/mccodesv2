@@ -117,7 +117,7 @@ $check(max($over) < 3 + 2 * $se, sprintf('and over every kind of attacker togeth
 $many = 30000 * $times;
 $fine = 100 * sqrt(.5 / $many);
 $struck = [];
-foreach (['hard', 'guard', 'spot', 'guard, guard, hard'] as $set) {
+foreach (array_unique(['hard', 'guard', 'spot', 'guard, guard, hard', ...array_filter(array_keys($sets), fn (string $k): bool => str_starts_with($k, 'a resident'))]) as $set) {
     $struck[$set] = stands(kit(1, 1, 1), kit(1, 1, 1), $ways['plain strikes'], ['orders' => array_combine(['first', 'hurt', 'them'], $sets[$set])], $many);
 }
 $check($struck['hard'] - max($struck['guard'], $struck['spot'], $struck['guard, guard, hard']) > 2 * $fine, sprintf('against plain strikes swinging hard is the best of them, at %.1f%%: behind the guard %.1f%%, the weak spot %.1f%%, both kinds of guard and then hard %.1f%%', ...array_values($struck)));
@@ -128,7 +128,7 @@ foreach ($gain as $set => $by) {
         $behind[$way] = max(0, max(array_map(fn ($o) => $mean($o[$way]), $gain))) - $mean($g);
     }
     if (isset($struck[$set]) && $set !== 'hard') {
-        $behind['plain strikes'] = $struck['hard'] - $struck[$set];
+        $behind['plain strikes'] = max($struck) - $struck[$set];
     }
     $check(max($behind) > 2 * $fine, sprintf('%s is not the best against everything: %.1f points behind against %s', $set, max($behind), array_search(max($behind), $behind, true)));
 }
