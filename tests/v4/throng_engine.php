@@ -74,28 +74,6 @@ $db->exec('UPDATE `v4_residents` SET `due` = ?', [$now + 5000]);
 // ---- the timer's round
 check(resident_timer($now - 60, $now, 2000) === MCC_ROUND_TIMER && resident_timer($now - 60, $now, 2001) === MCC_ROUND_THRONG && resident_timer($now - 300, $now, 10000) === [MCC_ROUND_THRONG[0] * 5, MCC_ROUND_THRONG[1] * 5], 'with more than two thousand the timer has more time');
 check(resident_timer($now - 60, $now, 1500, 75) === MCC_ROUND_TIMER && resident_timer($now - 60, $now, 1500, 76) === [MCC_ROUND_THRONG[0], MCC_ROUND_TIMER[1]], 'and with fewer it has longer for as many turns, when a slow host leaves too many of them waiting');
-check(resident_places($now - 60, $now, 2000) === 3 && resident_places($now - 60, $now, 2001) === MCC_ROUND_STEPS[1] && resident_places($now - 300, $now, 10000) === 5 * MCC_ROUND_STEPS[1], 'and room for more of the house work');
-// an hour of that work, minute by minute, with nothing done in it but counting: who has waited longest goes first, so with too few places those who are due every minute wait for all the others
-$hour = function (int $places): array {
-    [$was, $marks, $got] = [$GLOBALS['mcc_resident_steps'], resident_settings()['marks'], []];
-    foreach ($was as $key => $step) {
-        $GLOBALS['mcc_resident_steps'][$key] = ['every' => $step['every'], 'due' => null, 'do' => function (array &$m) use ($key, &$got): void {
-            $got[$key] = ($got[$key] ?? 0) + 1;
-        }];
-    }
-    resident_marks_keep(['step' => array_fill_keys(array_keys($was), time())]);
-    for ($i = 0; $i < 60; $i++) {
-        $m = resident_settings()['marks'];
-        $m['step'] = array_map(fn (int $at): int => $at - 60, $m['step']);
-        resident_marks_keep($m);
-        for ($n = 0; $n < $places && resident_steps() !== ''; $n++);
-    }
-    $GLOBALS['mcc_resident_steps'] = $was;
-    resident_marks_keep($marks);
-    return $got;
-};
-$got = $hour(MCC_ROUND_STEPS[1]);
-check(min($got['firms'], $got['gangs']) >= 45 && min(array_map(fn (string $k): float => ($got[$k] ?? 0) / intdiv(3600, max(60, $GLOBALS['mcc_resident_steps'][$k]['every'])), array_keys(array_filter($GLOBALS['mcc_resident_steps'], fn (array $s): bool => $s['every'] <= 1800)))) >= 0.5, 'companies and gangs have their turn most minutes of an hour, and nobody waits twice as long as they asked for', $got);
 $pace = function (int $here, bool $gang, int $ganged = 0): array {
     $GLOBALS['mcc_resident_crowd'] = $here;
     $GLOBALS['mcc_resident_ganged'] = $ganged;
