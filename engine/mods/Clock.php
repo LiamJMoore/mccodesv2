@@ -212,14 +212,14 @@ function resident_up_at(int $starts, int $now): int
     return $now - (int)date('i', $now) * 60 - (int)date('s', $now) + ($starts + 24 - (int)date('G', $now)) % 24 * 3600 + random_int(0, 2699);
 }
 
-/** How long until a resident's next turn. The more of them there are, the longer; for one in a gang never longer than in a crowd. */
-function resident_gap(bool $gang = false): int
+/** How long until a resident's next turn. The more of them there are, the longer; for one whose gang is at war with another of theirs ($war) never longer than in a crowd, or nobody would ever meet. */
+function resident_gap(bool $war = false): int
 {
     $here = (int)($GLOBALS['mcc_resident_crowd'] ?? 0);
     if ($here <= MCC_RESIDENT_CROWD[0]) {
         return random_int(...MCC_RESIDENT_TURN);
     }
-    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * ($gang ? 1 : max(1, $here / MCC_RESIDENT_THRONG)));
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * ($war ? 1 : max(1, $here / MCC_RESIDENT_THRONG)));
 }
 
 /**
