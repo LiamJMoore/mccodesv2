@@ -101,7 +101,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
 
     # a job
     sql("UPDATE users SET level = 10, money = 1000 WHERE userid = 2")
-    sql(f"INSERT IGNORE INTO v4_resident_prices VALUES (1, 60, 90, 100)")
+    sql(f"INSERT IGNORE INTO v4_resident_prices (item, bid, ask, cost) VALUES (1, 60, 90, 100)")
     offers = [r for (r,) in sql("SELECT userid FROM v4_residents WHERE state = 1 ORDER BY userid") if "name='do' value='take'" in p.get(f"/viewuser.php?u={r}")[2]]
     check(len(offers) > 5, f"some have a job going ({len(offers)})")
     p.get("/residents.php", {"do": "take", "who": offers[0]})

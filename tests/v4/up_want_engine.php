@@ -169,6 +169,7 @@ $got = $as($npc[0], fn (): bool => want_resident_brings($user($npc[0])));
 check(!$low && !$soon && $got && $has(2, $lamp) >= 5 && $money($npc[0]) < 20000, 'a resident brings what a player asks for, at the price they would list it for and not in the first half hour; and is out of pocket by it', [$low, $soon, $got, $has(2, $lamp)]);
 $db->exec('DELETE FROM `v4_wants`');
 $db->exec('UPDATE `v4_resident_prices` SET `bid` = 0 WHERE `item` <> ?', [$lamp]);
+$db->exec('UPDATE `v4_resident_prices` SET `ask` = 0 WHERE `item` = ?', [$lamp]);          // they ask only for what none of them sells
 $db->exec('UPDATE `users` SET `money` = 20000 WHERE `userid` = ?', [$npc[1]]);
 check($as($npc[1], fn (): bool => want_resident_asks($user($npc[1]))) && $money($npc[1]) === 20000 - $held() && $one('SELECT `price` FROM `v4_wants`') === (int)$p['bid'], 'one of their own is at the price they give for a listing');
 $id = $one('SELECT `id` FROM `v4_wants`');
@@ -179,7 +180,10 @@ item_add(3, $lamp, 1000);
 for ($i = 0; $i < 60; $i++) {
     want_fill(3, $id, 1);
 }
-check($money(3) > 0 && $money(3) <= resident_cap(5) && $money(3) > resident_cap(5) - (int)$p['bid'], 'and it stops at the day\'s limit for each player, which it shares with their other buying', [$money(3), resident_cap(5)]);
+$sell = $one('SELECT `itmsellprice` FROM `items` WHERE `itmid` = ?', [$lamp]);
+$each = resident_charge((int)$p['bid'], $sell, 1);
+$counts = $one('SELECT `spent` FROM `v4_resident_sales` WHERE `userid` = 3');
+check($money(3) > 0 && $counts === intdiv($money(3), (int)$p['bid']) * $each && $counts <= resident_cap(5) && $counts > resident_cap(5) - $each, 'and it stops at the day\'s limit for each player, which it shares with their other buying', [$money(3), $counts, resident_cap(5)]);
 $db->exec('UPDATE `v4_wants` SET `left_n` = 2');
 $before = $money($npc[1]);
 check(want_drop($npc[1]) === 1 && $money($npc[1]) === $before + 2 * (int)$p['bid'] && $one("SELECT COUNT(*) FROM `v3_ledger` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `u`.`user_level` = 0 AND `l`.`page` <> 'residents'") === 0, 'a resident who leaves takes the order down, and their money is only ever under their own name');

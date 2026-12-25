@@ -15,14 +15,14 @@ declare(strict_types=1);
  * when that is more), nor less than any shop gives; accounts that share a device or an address (accounts_shared) cannot sell
  * to each other here; and every sale is a line in the market's log, where staff see it. What has a star on stays where it is.
  *
- * RESIDENTS put a few up themselves, at the price they give for a listing and within the same day's limit for each player
- * (resident_room), and bring what players ask for once an order has stood half an hour, if it pays what they would list it for.
+ * RESIDENTS put some up themselves, for things no shop or resident sells (ResidentOrders.php), at the price they give for a listing or a tenth over what it costs to make one, and
+ * within the same day's limit for each player (resident_room). They bring what players ask for once an order has stood half an hour, if it pays what they would list it for.
  */
 const MCC_WANT_DAYS = [1, 3, 7, 14];
 const MCC_WANT_OPEN = 10;                  // orders one player may have up
 const MCC_WANT_TIMES = 5;                  // the most an order can offer: this many times what the thing goes for
 const MCC_WANT_PAGE = 24;                  // orders on one page
-const MCC_WANT_RESIDENT = 8;               // orders residents have up at once, all of them together
+const MCC_WANT_RESIDENT = 24;              // orders residents have up at once, all of them together
 const MCC_WANT_CLOSE = 100;               // orders closed in one turn of the city's clock
 const MCC_WANT_PURSE = 2147483647;         // what the money column holds
 const MCC_WANT_LEDGER = 'want';            // the page these lines have in the ledger, whichever page it was done on
@@ -122,8 +122,10 @@ function want_fill(int $seller, int $id, int $qty): string
             (int)$me['money'] + $cost > MCC_WANT_PURSE => 'You could not carry that much money. Put some in the bank first.',
             default => null,
         };
-        if ($why === null && $theirs && ($room = resident_room($seller, (int)$me['level'], $cost)) < $cost) {
-            $why = 'Residents have bought nearly all they will from you today.' . ($room >= $price ? ' They would still take ' . number_format(intdiv($room, $price)) . '.' : ' Try again tomorrow.');
+        $charge = $theirs ? resident_charge($price, (int)$w['itmsellprice'], $qty) : 0;
+        if ($why === null && $theirs && ($room = resident_room($seller, (int)$me['level'], $charge)) < $charge) {
+            $still = resident_takes($room, $price, (int)$w['itmsellprice']);
+            $why = 'Residents have bought nearly all they will from you today.' . ($still > 0 ? ' They would still take ' . number_format($still) . '.' : ' Try again tomorrow.');
         }
         if ($why === null && !item_take($seller, $item, $qty)) {
             $why = 'You do not have that many.';
@@ -263,14 +265,14 @@ function want_count(string $q, int $type, int $me): array
     return ["SELECT COUNT(*) FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid` WHERE {$where} AND w.`userid` <> ?", [...$with, $me]];
 }
 
-/** A page of other people's orders, first those for what the player has with them. 'held' is how many that is, 'star' whether they are keeping it. */
+/** A page of other people's orders, first those for what the player has with them, and players' before residents'. 'held' is how many that is, 'star' whether they are keeping it. */
 function want_list(string $q, int $type, int $me, int $page): array
 {
     global $db;
     [$where, $with] = want_where($q, $type, time());
     return $db->all("SELECT w.*, i.*, u.`username`, COALESCE(h.`n`, 0) AS `held`, EXISTS (SELECT 1 FROM `v4_kit_stars` AS k WHERE k.`userid` = ? AND k.`item` = w.`item`) AS `star` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid`
         LEFT JOIN (SELECT `inv_itemid`, MAX(`inv_qty`) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_qty` > 0 GROUP BY `inv_itemid`) AS h ON h.`inv_itemid` = w.`item`
-        WHERE {$where} AND w.`userid` <> ? ORDER BY h.`n` IS NULL, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
+        WHERE {$where} AND w.`userid` <> ? ORDER BY h.`n` IS NULL, u.`user_level` = 0, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
 }
 
 /** A player's own open orders. */
@@ -313,7 +315,7 @@ function want_resident_brings(array $u): bool
     });
 }
 
-/** A resident puts up an order of their own, at what they give for a listing. Whether they did. */
+/** A resident puts up an order of their own. Whether they did. */
 function want_resident_asks(array $u): bool
 {
     global $db;
@@ -321,12 +323,12 @@ function want_resident_asks(array $u): bool
     if ((int)$db->value("SELECT COUNT(*) FROM `v4_wants` AS w INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` = 0 WHERE w.`state` = 'open' AND w.`ends` > ?", [time()]) >= MCC_WANT_RESIDENT) {
         return false;
     }
-    $p = $db->row("SELECT p.`item`, p.`bid` FROM `v4_resident_prices` AS p WHERE p.`bid` BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM `v4_wants` AS w WHERE w.`item` = p.`item` AND w.`state` = 'open') ORDER BY RAND() LIMIT 1", [intdiv((int)$u['money'], 200), intdiv((int)$u['money'], 2)]);
+    $p = resident_order_pick((int)$u['money']);
     if ($p === null) {
         return false;
     }
-    $qty = max(1, min(random_int(2, 6), intdiv((int)$u['money'], 2 * (int)$p['bid'])));
-    $ok = str_contains(want_place($id, (int)$p['item'], $qty, (int)$p['bid'], MCC_WANT_DAYS[random_int(0, 1)]), 'Your order is up');
+    $qty = max(1, min((int)$p['made'] > 0 ? random_int(1, 2) : random_int(2, 6), intdiv((int)$u['money'], 2 * (int)$p['give'])));
+    $ok = str_contains(want_place($id, (int)$p['item'], $qty, (int)$p['give'], MCC_WANT_DAYS[random_int(0, 1)]), 'Your order is up');
     if ($ok) {
         resident_book('asked', 0, $qty);
     }

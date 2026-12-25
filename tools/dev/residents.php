@@ -8,7 +8,8 @@
  * The check, for every item a resident deals in: a shop gives less than a resident bids; a resident bids less than any
  * way of getting the thing (a shop, a resident's ask, the cheapest recipe at the lower of the two for each part, made
  * from parts that are themselves made, if that is cheaper); and nothing made from what residents sell is worth more at
- * a shop than it cost, unless it already was without them.
+ * a shop than it cost, unless it already was without them. And of what counts against the day's limit, no more is gained than a third, or
+ * what the whole sum would leave on that thing; and what is made at the bench for them never earns more than a third either.
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
@@ -61,7 +62,7 @@ foreach (['without' => false, 'with' => true] as $k => $with) {
         }
     }
 }
-$deals = ['bid' => 0, 'ask' => 0];
+$deals = ['bid' => 0, 'ask' => 0, 'made' => 0];
 foreach ($prices as $id => $p) {
     $name = $items[$id]['itmname'];
     $sell = (int)$items[$id]['itmsellprice'];
@@ -73,6 +74,23 @@ foreach ($prices as $id => $p) {
     if ($p['bid'] > 0 && $p['bid'] >= $least['with'][$id]) {
         $fail("{$name}: they bid {$p['bid']}, and it can be had for {$least['with'][$id]}");
     }
+    foreach (array_filter([$p['bid'], $p['made']]) as $each) {
+        foreach ([1, 7] as $n) {
+            $counts = resident_charge($each, $sell, $n);
+            if ($counts > $n * $each || $counts < 1 || ($each - $sell) * $n > max($counts / 3, $counts * ($each - $sell) / $each) + 0.01 || resident_takes($counts, $each, $sell) < $n || resident_takes($counts - 1, $each, $sell) >= $n) {
+                $fail("{$name}: {$n} at {$each} count for {$counts}, and a shop gives {$sell}");
+            }
+        }
+    }
+    if ($p['made'] > 0) {
+        $deals['made']++;
+        if ($p['ask'] > 0 || $p['bid'] < 1 || (int)$items[$id]['shop'] === 1 || $p['made'] > MCC_RESIDENT_MADE_TIMES * $sell) {
+            $fail("{$name}: they pay {$p['made']} to have it made, and it is not a thing for that");
+        }
+        if ($least['with'][$id] < INF && 3 * ($p['made'] - $least['with'][$id]) > resident_charge($p['made'], $sell, 1)) {
+            $fail("{$name}: they pay {$p['made']} to have it made, and it costs {$least['with'][$id]}");
+        }
+    }
     if ($p['ask'] > 0 && ($p['ask'] <= $sell || $p['ask'] <= $p['bid'])) {
         $fail("{$name}: they ask {$p['ask']}, a shop gives {$sell}, they bid {$p['bid']}");
     }
@@ -83,7 +101,7 @@ foreach ($prices as $id => $p) {
         $fail("{$name}: with residents it costs {$least['with'][$id]} and a shop gives {$sell}");
     }
 }
-echo ($bad ? '' : 'ok    ') . count($items) . ' items and ' . count($recipes) . " recipes: residents buy {$deals['bid']} and sell {$deals['ask']}" . ($bad ? '' : ', and no way round makes money') . "\n";
+echo ($bad ? '' : 'ok    ') . count($items) . ' items and ' . count($recipes) . " recipes: residents buy {$deals['bid']} and sell {$deals['ask']}, and have {$deals['made']} made" . ($bad ? '' : ', and no way round makes money') . "\n";
 if (!isset($o['days']) || $bad) {
     exit($bad ? 1 : 0);
 }
