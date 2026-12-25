@@ -160,17 +160,19 @@ function mortgages_tick(?int $now = null): int
     global $db;
     $now ??= time();
     $n = 0;
-    foreach ($db->all("SELECT `id`, `userid`, `deed` FROM `v4_mortgages` WHERE `state` = 'on' AND `due` <= ? ORDER BY `id`", [$now]) as $row) {
-        $n += $db->attempt(fn (): bool => mortgage_week((int)$row['id'], (int)$row['userid'], $now)) ? 1 : 0;
+    foreach ($db->all("SELECT `id`, `userid` FROM `v4_mortgages` WHERE `state` = 'on' AND `due` <= ? ORDER BY `id`", [$now]) as $row) {
+        // read before the transaction, as in deed_change(): what is read inside it must be what is true after the wait
+        $was = $db->row('SELECT `m`.`deed`, `d`.`tenant` FROM `v4_mortgages` AS `m` LEFT JOIN `v4_deeds` AS `d` ON `d`.`id` = `m`.`deed` WHERE `m`.`id` = ?', [$row['id']]);
+        $n += $db->attempt(fn (): bool => mortgage_week((int)$row['id'], (int)$row['userid'], $was, $now)) ? 1 : 0;
     }
     return $n;
 }
 
-function mortgage_week(int $id, int $userid, int $now): bool
+/** One week of one mortgage. $was: the deed it is on and that deed's tenant, as they were read before the transaction. */
+function mortgage_week(int $id, int $userid, ?array $was, int $now): bool
 {
     global $db;
     // the tenant too, in case it comes to the lock: everybody in order, as deed_change() has them
-    $was = $db->row('SELECT `m`.`deed`, `d`.`tenant` FROM `v4_mortgages` AS `m` LEFT JOIN `v4_deeds` AS `d` ON `d`.`id` = `m`.`deed` WHERE `m`.`id` = ?', [$id]);
     gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', array_values(array_filter([$userid, (int)($was['tenant'] ?? 0)])));
     $m = $db->row("SELECT * FROM `v4_mortgages` WHERE `id` = ? AND `state` = 'on' AND `due` <= ? FOR UPDATE", [$id, $now]);
     $d = $was !== null && (int)$was['deed'] > 0 ? $db->row('SELECT * FROM `v4_deeds` WHERE `id` = ? FOR UPDATE', [$was['deed']]) : null;

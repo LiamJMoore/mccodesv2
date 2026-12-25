@@ -389,8 +389,12 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
     $spouse = marriage_spouse($userid);
     $with = (int)($spouse['spouse'] ?? 0);
     // the heir may take a name, and nobody else may be taking the same one at that moment
-    $done = names_locked(fn (): bool => $db->attempt(function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
+    $done = names_locked(function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool { return $db->attempt(function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
         players_lock($userid, ...($with > 0 ? [$with] : []));
+        if ((int)$db->value('SELECT `spouse` FROM `v3_spouses` WHERE `userid` = ? FOR UPDATE', [$userid], 0) !== $with) {
+            $why = 'Something has changed at home since you came in. Try again in a moment.';
+            return false;                      // whoever they are married to now is not the one who was locked
+        }
         family_forget($userid);
         $db->value('SELECT `userid` FROM `v4_families` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $f = family_of($userid);
@@ -482,7 +486,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         $db->exec("UPDATE `v4_families` SET `generation` = `generation` + 1, `born` = ?, `start` = ?, `trust` = `trust` + ?, `trust_level` = 0, `papers` = NULL, `signed` = 0, `letter_next` = ?, `favour_week` = '', `favours` = 0,
                    `wish` = ?, `wish_from` = ?, `wish_done` = 0 WHERE `userid` = ? AND `generation` = ?", [$now, implode(',', $p['start']), $keep, $now, $p['wish'], $counts[$stat], $userid, $generation]);
         return true;
-    }));
+    }); });
     family_forget($userid);
     unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     if ($done !== true) {

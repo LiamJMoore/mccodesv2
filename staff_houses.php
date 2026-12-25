@@ -58,6 +58,8 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         {
             return 'The first house cannot be deleted. Every new player starts there.';
         }
+        // nobody moves, buys or sells until this is done: whoever owns one is paid for it once
+        $db->all('SELECT `userid` FROM `users` ORDER BY `userid` FOR UPDATE');
         // whoever rents one goes home, and the deeds to it are paid for
         deeds_torn_down((int) $r['hWILL'], (int) $r['hPRICE'], (string) $r['hNAME']);
         // a player living at their spouse's house goes back to their own first: the refund is for owners only

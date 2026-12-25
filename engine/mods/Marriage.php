@@ -181,7 +181,8 @@ function marriage_move_out(int $userid): bool
 function marriage_house_sync(int $owner): void
 {
     global $db;
-    $guest = $db->row('SELECT `g`.`userid`, `g`.`own_will` FROM `v3_spouses` AS `g` WHERE `g`.`spouse` = ? AND `g`.`own_will` IS NOT NULL', [$owner]);
+    // their row is locked: a guest who is moving out at this moment is not given the new house on the way
+    $guest = $db->row('SELECT `g`.`userid`, `g`.`own_will` FROM `v3_spouses` AS `g` WHERE `g`.`spouse` = ? AND `g`.`own_will` IS NOT NULL FOR UPDATE', [$owner]);
     if ($guest === null) {
         return;
     }
