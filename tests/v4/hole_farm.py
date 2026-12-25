@@ -131,6 +131,7 @@ def pages(s):
     body = s.get("/achievements.php")[2]
     check("counting the first 25 of each day, and reach level 10" in body and "125 of 500" in body, "a medal says what counts, and how much of it there is")
     check(":counts" not in body + s.get("/record.php")[2], "and nothing of how it is kept shows")
+    check("up to 50 a day" in s.get("/ladders.php")[2], "the week's ladder says what a day holds")
     body = s.get("/season.php")[2]
     check("up to 50 a day" in body and "up to 100 a day" in body and "up to 300 a day" in body, "the season says what a day holds")
 
