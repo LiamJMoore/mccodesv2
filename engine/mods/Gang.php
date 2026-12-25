@@ -394,7 +394,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         if (!$accept) {
             $why = isset(MCC_CREW_NO[$why]) ? $why : '';
             crew_answered($app, 'no', $why);
-            event_add($who, "Your application to join the {$g['gangNAME']} gang was declined" . ($why !== '' ? ': &quot;' . MCC_CREW_NO[$why] . '.&quot;' : '.') . " <a href='gangcentral.php'>There are other doors</a>.");
+            event_add($who, "Your application to join {$g['gangNAME']} was declined" . ($why !== '' ? ': &quot;' . MCC_CREW_NO[$why] . '.&quot;' : '.') . " <a href='gangcentral.php'>There are other doors</a>.");
             gang_log($gang, "{$by_link} turned down {$who_link}'s application.");
             return ['name' => $people[$who]['username']];
         }
@@ -407,7 +407,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$gang, $who]);
         crew_answered($app, 'yes');
         crew_settled($who);        // they have a gang now; other gangs need not answer
-        event_add($who, "Your application to join the {$g['gangNAME']} gang was accepted, Congrats! <a href='yourgang.php'>Go in</a>.");
+        event_add($who, "Your application to join {$g['gangNAME']} was accepted. <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
         house_joined($gang, $who);
         return ['name' => $people[$who]['username']];
