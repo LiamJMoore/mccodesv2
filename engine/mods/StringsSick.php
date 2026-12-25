@@ -84,7 +84,7 @@ function string_sick_go(int $id, array $args, int $now): array
     string_sick_give($id, $args['city'], $first, $now, [600, 5400]);
     string_tell('sick', string_line("sick_{$args['strength']}", (string)$id, ['city' => city_name($args['city'])]), $args['city'], count($first));
     string_pulse_again($args['city']);
-    return ['phase' => 'spread', 'next' => $now + 300, 'ends' => $now + MCC_SICK_END * 86400, 'st' => ['went' => [$args['city'] => $now], 'peak' => 0, 'part' => []]];
+    return ['phase' => 'spread', 'next' => $now + 300, 'ends' => $now + MCC_SICK_END * 86400, 'st' => ['first' => count($first), 'went' => [$args['city'] => $now], 'peak' => 0, 'part' => []]];
 }
 
 /** How it stands: city => [walking about with it, in bed, over it]. */
@@ -202,6 +202,9 @@ function string_sick_town(array &$s, array $k, int $city, array $towns, float $h
     $all = max(1, count($can));
     $chance = $k['rate'] * $hours * ($walk + MCC_SICK_BED * $bed) * max(0, $all - $walk - $bed - $over) / $all;
     $n = (int)$chance + (random_int(1, 1000) <= 1000 * ($chance - (int)$chance) ? 1 : 0);
+    if ($n < 1 && $walk === 0 && $bed > 0 && $city === $s['city'] && $walk + $bed + $over < 4 * (int)($s['st']['first'] ?? 0)) {
+        $n = 1;                              // it does not die with the first few: the last of them gave it to somebody on the way to bed
+    }
     $n = min($n, MCC_SICK_NEW, max(0, max(4, intdiv($folk * $k['most'], 100)) - $walk - $bed));
     if ($n < 1) {
         return;

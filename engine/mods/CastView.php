@@ -239,7 +239,7 @@ function cast_try(): array
         if (in_array($r['state'], ['here', 'paused'], true)) {
             $began = hrtime(true);
             try {
-                $got = cast_page_run($id, 'GET', 'explore.php', []);
+                $got = cast_page_run($id, 'GET', 'explore.php', [], 8.0);
             } catch (Throwable $e) {
                 return [false, 'It could not be opened: ' . substr($e->getMessage(), 0, 200)];
             }

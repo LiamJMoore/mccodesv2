@@ -288,7 +288,10 @@ $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$gw]);
 $big = ['gang' => $ga, 'city' => 1, 'members' => 40];
 check(resident_turf_most($big) === MCC_RESIDENT_TURF_BIG[1] && resident_turf_most(['members' => 9] + $big) === MCC_RESIDENT_TURF && resident_turf_most(['members' => 15] + $big) === MCC_RESIDENT_TURF + 10, 'a big gang is felt more in a city of its own');
 $db->run('INSERT INTO `v3_turf` (`city`, `gang`, `week`, `points`) VALUES (1, 55555, ?, ?)', [turf_week(), MCC_TURF_MIN_POINTS]);
+check(resident_turf_most($big) === MCC_RESIDENT_TURF_BIG[1], 'what a gang that has closed had gathered is in nobody\'s way');
+$db->insert('gangs', ['gangID' => 55555, 'gangNAME' => 'The Foothold', 'gangDESC' => '', 'gangPREF' => '', 'gangSUFF' => '', 'gangAMENT' => '', 'gangPRESIDENT' => 2, 'gangVICEPRES' => 2, 'gangCAPACITY' => 5]);
 check(resident_turf_most($big) === MCC_RESIDENT_TURF, 'and no more than a small one where players have a foothold');
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = 55555');
 
 /* how much of it at once */
 $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ?, `due` = 1', [time() + 86400]);
