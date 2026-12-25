@@ -277,6 +277,23 @@ function resident_auction(array $u): bool
     });
 }
 
+/**
+ * A resident's bid on a player's lot has been beaten: their money has gone back, so it no longer counts against what the seller may have from
+ * residents on the day it was made. $a is the lot as it was, its row locked. Call inside the transaction that takes the new bid.
+ */
+function resident_outbid(array $a): void
+{
+    global $db;
+    if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `userid` = ? AND `user_level` = 0 OR `userid` = ? AND `user_level` <> 0', [(int)$a['bidder'], (int)$a['seller']]) !== 2) {
+        return;
+    }
+    $day = date('Y-m-d', (int)$db->value('SELECT `at` FROM `v4_auction_bids` WHERE `auction` = ? AND `bidder` = ? ORDER BY `id` DESC LIMIT 1', [(int)$a['id'], (int)$a['bidder']], time()));
+    $resale = (int)$db->value('SELECT `itmsellprice` FROM `items` WHERE `itmid` = ?', [(int)$a['item']], 0);
+    $charge = resident_charge((int)$a['bid'], (int)$a['qty'] * $resale, 1);
+    $db->exec('UPDATE `v4_resident_sales` SET `spent` = IF(`spent` > ?, `spent` - ?, 0) WHERE `userid` = ? AND `day` = ?', [$charge, $charge, (int)$a['seller'], $day]);
+    $db->exec("UPDATE `v4_resident_book` SET `money` = `money` - ? WHERE `day` = ? AND `kind` = 'bids'", [(int)$a['bid'], $day]);
+}
+
 /** A turn at the ticker. Trades do not move prices, so this can neither help nor hurt a player: it is their own gamble. */
 function resident_stocks(array $u): bool
 {

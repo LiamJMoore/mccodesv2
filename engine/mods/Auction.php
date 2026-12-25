@@ -78,6 +78,7 @@ function auction_bid(int $bidder, int $auction_id, int $amount, ?int $now = null
         if ((int)$a['bidder'] > 0) {
             wallet_give((int)$a['bidder'], 'money', (int)$a['bid']);          // the bid that was beaten goes straight back
             $outbid = (int)$a['bidder'];
+            resident_outbid($a);
         }
         $db->exec('UPDATE `v3_auctions` SET `bid` = ?, `bidder` = ?, `ends` = GREATEST(`ends`, ?) WHERE `id` = ?', [$amount, $bidder, $now + MCC_AUCTION_EXTEND, $auction_id]);
         $db->insert('v4_auction_bids', ['auction' => $auction_id, 'bidder' => $bidder, 'amount' => $amount, 'at' => $now]);

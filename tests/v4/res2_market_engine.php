@@ -176,6 +176,22 @@ $im = $list($umbrella, $bid, 2);
 $as($folk[0], fn () => resident_buys($user($folk[0]), $db->row('SELECT `m`.*, 3 AS `level` FROM `itemmarket` AS `m` WHERE `imID` = ?', [$im])));
 check($spent(2) === resident_charge($bid, $sell, 2), 'the same sum when the caller does not say what a shop gives');
 
+// a bid that is beaten was not spent
+$rich();
+$fresh(5);
+$lot = $db->insert('v3_auctions', ['seller' => 2, 'item' => $umbrella, 'qty' => 10, 'start_bid' => 9 * $bid, 'bid' => 0, 'bidder' => 0, 'ends' => time() + 3000, 'status' => 'open', 'created' => time()]);
+$db->exec("DELETE FROM `v4_resident_book` WHERE `kind` = 'bids'");
+$as($folk[0], fn () => resident_auction($user($folk[0])));
+$took = $spent(2);
+$db->run('UPDATE `v4_resident_sales` SET `spent` = `spent` + 7 WHERE `userid` = 2');
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 3');
+$no = auction_bid(3, $lot, 10 * $bid);
+check($no === null && $took > 0 && $spent(2) === 7 && $one("SELECT SUM(`money`) FROM `v4_resident_book` WHERE `kind` = 'bids'") === 0, 'a resident who is outbid leaves the seller the room their bid had taken', [$no, $took, $spent(2)]);
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 2');
+auction_bid(2, $db->insert('v3_auctions', ['seller' => 3, 'item' => $umbrella, 'qty' => 1, 'start_bid' => 1, 'bid' => 0, 'bidder' => 0, 'ends' => time() + 3000, 'status' => 'open', 'created' => time()]), 100);
+auction_bid($folk[3], $one('SELECT MAX(`id`) FROM `v3_auctions`'), 200);
+check($spent(2) === 7 && $spent(3) === 0, 'and one player outbidding another, or a resident a player, changes nothing', [$spent(2), $spent(3)]);
+
 // a lot, an order and a listing share the one limit
 $rich();
 $fresh(5);
