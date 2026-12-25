@@ -47,12 +47,12 @@ def lede(body):
 
 print("Sums")
 got = json.loads(php("""echo json_encode(['near' => array_map('resident_near_levels', [1, 5, 9, 10, 50, 100, 400]),
-    'say' => [locked_say(['players' => 3, 'residents' => 0, 'tent' => 0], 'in'), locked_say(['players' => 2, 'residents' => 9, 'tent' => 0], 'in'), locked_say(['players' => 0, 'residents' => 1, 'tent' => 0], 'in'), locked_say(['players' => 1, 'residents' => 2000, 'tent' => 1], 'in')],
+    'say' => [locked_say(['players' => 3, 'residents' => 0, 'tent' => 0], 'in'), locked_say(['players' => 2, 'residents' => 9, 'tent' => 0], 'in'), locked_say(['players' => 0, 'residents' => 1, 'tent' => 0], 'in'), locked_say(['players' => 1, 'residents' => 2000, 'tent' => 1], 'in'), locked_say(['players' => 0, 'residents' => 7, 'tent' => 3], 'in')],
     'old' => resident_doing(['starts' => (int)date('G'), 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 3 * 3600]), 'new' => resident_doing(['starts' => (int)date('G'), 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 60]),
     'bed' => resident_doing(['starts' => ((int)date('G') + 2) % 24, 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 60])]);"""))
 check(got["near"][:3] == [[1, 3], [1, 7], [1, 11]], "under level 10 nobody more than two levels up is suggested", got["near"])
 check(got["near"][3:] == [[8, 12], [40, 60], [80, 120], [20, 480]], "after that it is a fifth either way, and nobody is too high to find anybody", got["near"])
-check(got["say"] == ["", "2 players and 9 residents in.", "No players, but 1 resident in.", "1 player, 2,000 residents and 1 fighter from the tent in."], "players and residents are two numbers", got["say"])
+check(got["say"] == ["", "2 players and 9 residents in.", "No players, but 1 resident in.", "1 player, 2,000 residents and 1 fighter from the tent in.", "No players, but 7 residents and 3 fighters from the tent in."], "players and residents are two numbers", got["say"])
 check(got["old"] == "Up and about" and got["new"] == "At the gym" and got["bed"] == "Asleep, or near enough", "what they did three hours ago is not told as if it were now", got)
 
 with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:

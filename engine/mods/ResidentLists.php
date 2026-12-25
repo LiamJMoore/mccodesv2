@@ -91,7 +91,7 @@ function locked_say(array $n, string $in): string
     if ($n['residents'] + $n['tent'] === 0) {
         return '';
     }
-    $bits = [$n['players'] === 0 ? 'No players' : resident_count_word($n['players'], 'player')];
+    $bits = $n['players'] === 0 ? [] : [resident_count_word($n['players'], 'player')];
     if ($n['residents'] > 0) {
         $bits[] = resident_count_word($n['residents'], 'resident');
     }
@@ -99,7 +99,7 @@ function locked_say(array $n, string $in): string
         $bits[] = resident_count_word($n['tent'], 'fighter') . ' from the tent';
     }
     $last = array_pop($bits);
-    return implode(', ', $bits) . ($n['players'] === 0 ? ', but ' : ' and ') . $last . " {$in}.";
+    return ($n['players'] === 0 ? 'No players, but ' : '') . implode(', ', $bits) . ($bits ? ' and ' : '') . $last . " {$in}.";
 }
 
 function locked_kind(array $r): string
