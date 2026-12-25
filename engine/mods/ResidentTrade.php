@@ -23,7 +23,7 @@ declare(strict_types=1);
  * always won (ResidentLife.php) $1,400, $7,200 and $31,000: 10%, 8% and 5% of an active player's day by
  * tools/dev/economy.php. That is the ceiling, not what most will see.
  */
-const MCC_RESIDENT_CAP = [500, 25];       // the most they pay one player in a day: this, and this for each level squared
+const MCC_RESIDENT_CAP = [500, 25, 65];   // the most they pay one player in a day: this, and this for each level squared. From the last level on only the level itself counts, as it does in an ordinary day
 const MCC_RESIDENT_WAIT = 1800;            // seconds a player's listing is left alone
 const MCC_RESIDENT_BID = 30;               // the bid: this far, in percent, from what a shop pays to what a shop asks
 const MCC_RESIDENT_ASK = 80;               // the ask: this far
@@ -37,7 +37,7 @@ const MCC_RESIDENT_LOTS = 5;               // lots residents have open at the au
 /** What all residents together may count against one player for goods in a day (resident_charge). */
 function resident_cap(int $level): int
 {
-    return MCC_RESIDENT_CAP[0] + MCC_RESIDENT_CAP[1] * $level * $level;
+    return MCC_RESIDENT_CAP[0] + MCC_RESIDENT_CAP[1] * $level * min($level, MCC_RESIDENT_CAP[2]);
 }
 
 /** Every price: item => ['bid', 'ask', 'cost' => what a resident pays to have one to sell, 'made' => what they give on an order for what is made at the bench]. 0 is "does not deal in it". */
@@ -155,7 +155,7 @@ function resident_market(array $u, array $marks): bool
     $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = ?', [$id]);          // what they bought last time is eaten, worn out or given away
     $r = $db->row('SELECT `m`.`imID`, `m`.`imITEM`, `m`.`imPRICE`, `m`.`imQTY`, `m`.`imADDER`, `u`.`level`, `p`.`bid`, `i`.`itmsellprice` AS `resale` FROM `itemmarket` AS `m` INNER JOIN `items` AS `i` ON `i`.`itmid` = `m`.`imITEM` INNER JOIN `v4_resident_prices` AS `p` ON `p`.`item` = `m`.`imITEM` AND `m`.`imPRICE` <= `p`.`bid`
         INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`imADDER` AND `u`.`user_level` <> 0 LEFT JOIN `v4_resident_sales` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`day` = ?
-        WHERE `m`.`imCURRENCY` = \'money\' AND `m`.`imID` <= ? AND `m`.`imPRICE` <= ? AND COALESCE(`s`.`spent`, 0) + ' . resident_charge_sql('`m`.`imPRICE`', '`i`.`itmsellprice`') . ' <= ' . MCC_RESIDENT_CAP[0] . ' + ' . MCC_RESIDENT_CAP[1] . ' * `u`.`level` * `u`.`level` ORDER BY `m`.`imID` LIMIT 1',
+        WHERE `m`.`imCURRENCY` = \'money\' AND `m`.`imID` <= ? AND `m`.`imPRICE` <= ? AND COALESCE(`s`.`spent`, 0) + ' . resident_charge_sql('`m`.`imPRICE`', '`i`.`itmsellprice`') . ' <= ' . MCC_RESIDENT_CAP[0] . ' + ' . MCC_RESIDENT_CAP[1] . ' * `u`.`level` * LEAST(`u`.`level`, ' . MCC_RESIDENT_CAP[2] . ') ORDER BY `m`.`imID` LIMIT 1',
         [date('Y-m-d'), (int)($marks['seen'][0] ?? 0), (int)$u['money']]);
     if ($r !== null) {
         return resident_buys($u, $r);
