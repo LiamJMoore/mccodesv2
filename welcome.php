@@ -10,9 +10,9 @@ $new = kin_is_new($ir);
 $has = faces_facts($ir);
 $mentor = $has['mentor'] ? mentor_of($userid) : null;
 $meet = $mentor === null ? faces_meet($ir) : null;
-$gang = (int)$ir['gang'] > 0 || $has['letter'] !== null ? null : kin_gangs(1, (int)$ir['level'])[0] ?? null;
+$gang = (int)$ir['gang'] > 0 || $has['letter'] !== null ? null : faces_gang($ir);
 $post = $has['post'] !== null || $has['ask'] !== null ? null : faces_post($ir);
-$foe = faces_fight($ir);
+$foe = faces_fight($ir, (int)($meet['userid'] ?? 0));
 $lines = array_slice(chat_after('all', $userid, 0, 3), -3);
 $held = (int)$ir['hospital'] > 0 || (int)$ir['jail'] > 0;
 if (($meet['as'] ?? '') === 'resident') {
@@ -39,7 +39,7 @@ $way = fn (string $at, string $picture, string $title, string $html): string => 
 $one = fn (string $name, string $words, string $right): string => "<ul class='crews'><li><div><b>{$name}</b><small>{$words}</small></div>{$right}</li></ul>";
 $more = fn (string $href, string $words): string => "<p class='more'><a href='{$href}'>{$words}</a></p>";
 
-echo '<h3>Company</h3><p class="lede">' . ($new ? 'Nobody lasts long in this city alone. Here are four doors, and a name for each. Knock on any of them, or none.'
+echo '<h3>Company</h3><p class="lede">' . ($new ? 'Nobody lasts long in this city alone. Here are a few doors, with a name on most of them. Knock on any, or none.'
     : 'You know these doors by now. <a href="mentors.php">Stand behind one</a> for somebody new.') . '</p>';
 
 // ---- somebody to meet
@@ -54,6 +54,7 @@ if ($mentor !== null) {
             talk_form('mentors.php', '<button class="ghost">Pick them</button>', ['do' => 'take', 'who' => $who])) . '</ul>' . $more('mentors.php', 'Everybody who offered'),
         'player' => '<p>' . ($on ? 'A person like you, and here now.' : 'A person like you, here ' . talk_ago((int)$meet['laston']) . '.') . " A hello costs nothing.</p><ul class='people'>" . people_row($meet, people_status($meet) . ' ' . $level, "<a class='btn ghost' href='mailbox.php?with={$who}'>Say hello</a>") . '</ul>'
             . $more('usersonline.php', 'Who else is here'),
+        'known' => "<p>You have written to everybody who was here lately.</p><ul class='people'>" . people_row($meet, people_status($meet) . ' ' . $level, "<a class='btn ghost' href='mailbox.php?with={$who}'>Your letters</a>") . '</ul>' . $more('usersonline.php', 'Who else is here'),
         default => "<p>They have a small job going, and pay when it is done. One a day.</p><ul class='people'>" . people_row($meet, $level, "<a class='btn ghost' href='residents.php#work'>Hear them out</a>") . '</ul>' . $more('residents.php', 'The other residents'),
     });
 }
@@ -64,7 +65,7 @@ echo $way('gang', 'gang', (int)$ir['gang'] > 0 ? 'Your gang' : 'A gang', match (
     $has['letter'] !== null => "<p>You have asked <a href='gangs.php?action=view&amp;ID={$has['letter'][0]}'>{$has['letter'][1]}</a>, and will hear what they decide.</p>" . $more('gangcentral.php?view=letters', 'Your letters'),
     $gang !== null => '<p>People to run with, and somebody who notices when you are in hospital.</p>' . $one("<a href='gangs.php?action=view&amp;ID={$gang['id']}'>{$gang['name']}</a>", ($gang['pitch'] !== '' ? "<span>{$gang['pitch']}</span> " : '') . number_format($gang['members']) . ($gang['members'] === 1 ? ' member. ' : ' members. ')
         . ($gang['active'] === null ? '' : number_format($gang['active']) . ' seen this week. ') . "{$gang['where']}.", "<a class='btn ghost' href='gangs.php?action=apply&amp;ID={$gang['id']}'>Ask to join</a>") . $more('gangcentral.php', 'Every gang in town'),
-    default => '<p>No gang has a place open today. Somebody has to start one.</p>' . $more('gangcentral.php', 'See who there is') . $more('creategang.php', 'Start your own'),
+    default => '<p>No gang has a place open to you today. Somebody has to start one.</p>' . $more('gangcentral.php', 'See who there is') . $more('creategang.php', 'Start your own'),
 });
 
 // ---- a post
@@ -81,7 +82,7 @@ if ($foe !== null) {
     $cost = fight_cost($ir);
     $short = $ir['energy'] < $ir['maxenergy'] * MCC_FIGHT_ENERGY;
     $bare = (int)$ir['equip_primary'] === 0 && (int)$ir['equip_secondary'] === 0;
-    echo $way('fight', 'fight', 'A fight', '<p>' . (isset($foe['tent']) ? 'The tent is where everybody starts.' : 'About your size, on their feet, and in this city.') . ($bare ? ' <a href="inventory.php">Put a weapon on</a> first; <a href="shops.php">the shops</a> have them.' : '') . "</p><ul class='people'>"
+    echo $way('fight', 'fight', 'A fight', '<p>' . (isset($foe['tent']) ? 'The tent is where everybody starts, and its fighters are the computer&rsquo;s.' : 'About your size, on their feet, and in this city.') . ($bare ? ' <a href="inventory.php">Put a weapon on</a> first; <a href="shops.php">the shops</a> have them.' : '') . "</p><ul class='people'>"
         . people_row($foe, $foe['say'], $held ? '<small>When you are out</small>' : ($short ? "<small>Takes {$cost} energy.<br />About " . fight_rest($ir) . ' minutes more</small>' : "<a class='btn ghost' href='attack.php?ID={$foe['userid']}'>Fight them</a>")) . '</ul>'
         . (isset($foe['tent']) ? $more('battletent.php', 'Everybody in the tent') : $more('targets.php', 'Somebody else')));
 }

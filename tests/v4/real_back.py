@@ -109,7 +109,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Older" not in news and "mailbox.php?with=4" in body and "chat.php?room=all'>Answer" in body and "<i>settling" not in body, "one line for each who wrote, with a way to answer, and nothing they typed is HTML")
     check(re.search(r"<b>\d+</b> of 3 players", body) is not None or "of " + one("SELECT COUNT(*) FROM users WHERE user_level <> 0") + " players" in body, "a rank says out of how many, and counts players alone", re.findall(r"Where you stand.{0,200}", body, re.S))
     check(queries(body) <= 24, "within the budget", queries(body))
+    check("<a href='back.php'>How you stand</a>" in body.split("</p>")[0] + page(body), "and the way to how they stand is there, though something is waiting", page(body)[:400])
     home = s.get("/index.php")[2]
+    card = re.search(r"<div class='home-slot'>.*?</section>", home, re.S).group(0)
+    check("back.php" in card and home.count("How you stand") == 1, "as it is on the first card at home", plain(card))
     feed = plain(re.search(r"<section class='feed'>.*?</section>", home, re.S).group(0))
     check(order(feed, "wrote to you", "sent you $500", "attacked you", "in the chat", "given up your post") and "bought" not in feed, "home, with five lines, the same", feed)
     check("of " + one("SELECT COUNT(*) FROM users WHERE user_level <> 0") + "</dd>" in home and queries(home) <= 24, "and its rank is among players", queries(home))
@@ -141,6 +144,13 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(not line(), "nor those of somebody they ignore")
     sql("DELETE FROM blacklist")
     check(line(), "but somebody else's are")
+    sql(f"INSERT INTO v4_chat (room, kind, userid, at, text) VALUES ('all', 0, 4, {NOW}, 'honest words'), ('all', 0, 3, {NOW}, 'buy gold at my site')")
+    for bar in ("fedjail", "mailban"):
+        sql(f"UPDATE users SET {bar} = 5 WHERE userid = 3")
+        body = s.get("/index.php")[2]
+        check("buy gold" not in body and "honest words" in body, f"nor what somebody under {bar} said last: it is the line before it")
+        sql(f"UPDATE users SET {bar} = 0 WHERE userid = 3")
+    check("buy gold" in s.get("/index.php")[2], "which is only so while they are barred")
     sql(f"UPDATE v4_chat SET at = {NOW} - {4 * DAY}")
     check(not line(), "unless it was days ago")
 
@@ -163,6 +173,67 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Nothing from other players" in s.get("/events.php?by=players")[2] and "By=" not in s.get("/events.php?by=nonsense")[2] and "class='tabs'" not in page(s.get("/events.php")[2]), "no tabs where there is nothing to choose between")
     feed = plain(re.search(r"<section class='feed'>.*?</section>", s.get("/index.php")[2], re.S).group(0))
     check(feed.count("Residents bought 12") == 1 and "Black Coffee" not in feed, "sales that have been read are one line on the home page too", feed)
+
+    print("One rule for whose doing it was")
+    sql("DELETE FROM events")
+    texts = [f"Your bounty of $5,000 on {link(npc_id, npc_name)} was collected by {link(3, p2)}.", f"{link(npc_id, npc_name)} attacked you and lost.", f"{link(2, 'player1')} and {link(npc_id, npc_name)} had words.", f"{link(22, 'Two of Them')} sent you $1.", "A barrel is ready.",
+             f"{link(npc_id, 'The Lot (residents)')} came round."]
+    for i, t in enumerate(texts):
+        event(t, 1000 + i)
+    got = php("echo implode(',', array_map(fn ($r) => (int)$r['r'] . (int)(event_rank($r['t'], 2) === 0), $db->all('SELECT `evTEXT` AS `t`, ' . event_real_sql(2) . ' AS `r` FROM `events` ORDER BY `evTIME` DESC')));")
+    check(got == "11,00,00,11,00,00", "the database and event_rank() agree about each", got)
+    body = page(s.get("/events.php?by=players")[2])
+    check("From players <small>2</small>" in body and "was collected by" in body and body.count("real'") == 2, "so what is marked as a player's is under From players", plain(body))
+    sql("DELETE FROM events")
+    for i in range(41):
+        event("A barrel is ready.", 10 + i)
+    event(texts[0], 9 * DAY)
+    got = php("echo events_ranked(array_filter(notify_waiting(2), fn ($r) => $r['type'] === 'event'))[0]['text'];")
+    check("was collected by" in got, "and no number of other events keeps it from the bell", got)
+    sql("DELETE FROM events")
+
+    print("A person who did something for them is named")
+    sql("UPDATE users SET money = 900000, level = 20 WHERE userid IN (2, 3)")
+    said = lambda who: one(f"SELECT COALESCE(MAX(evTEXT), '') FROM events WHERE evUSER = {who} AND evID = (SELECT MAX(evID) FROM events WHERE evUSER = {who})")
+    p1 = one("SELECT username FROM users WHERE userid = 2")
+    firm = php("$r = firm_open(3, 'cart', 'Red Hots'); echo is_array($r) ? $r['id'] : $r;")
+    news = sql("SELECT userid, text FROM v4_wire WHERE text LIKE 'opened %'")
+    check(news == [["3", "opened Red Hots, a hot dog cart, and is looking for people"]], "a player's hot dog cart is news, in the words of a resident's", news)
+    check("Red Hots" in plain(re.search(r"<section class='wire-home'>.*?</section>", s.get("/index.php")[2], re.S).group(0)), "and stands on the home page of others")
+    post, wage = php(f"$f = firm_get({firm}); $p = array_key_first(array_filter(firm_places($f['kind'], $f['size']))); echo $p, ' ', intdiv(MCC_FIRMS['cart']['posts'][$p][4], 2);").split()
+    php(f"firm_ask(2, {firm}, '{post}', {wage});")
+    check(said(3).startswith(link(2, p1) + " wants to work at Red Hots."), "who wants to work there", said(3))
+    php(f"firm_take_on(firm_get({firm}), 3, (int)$db->value('SELECT `id` FROM `v4_firm_asks` WHERE `userid` = 2'), {wage});")
+    check(said(2).startswith(link(3, p2) + " took you on at Red Hots as "), "who took them on", said(2))
+    php(f"$f = firm_get({firm}); firm_crew_change($f, 'raise', 2, {wage} + 1);")
+    check(said(2).startswith(link(3, p2) + " raised your wage at Red Hots to "), "who raised their wage", said(2))
+    sql("DELETE FROM v4_firm_staff")
+    php(f"firm_invite(firm_get({firm}), 3, '{p1}', '{post}', {wage});")
+    check(said(2).startswith(link(3, p2) + " offers you ") and "at Red Hots" in said(2), "who offers them a post", said(2))
+    sql("INSERT INTO gangs (gangNAME, gangDESC, gangPREF, gangSUFF, gangMONEY, gangCRYSTALS, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangCRIME, gangCHOURS, gangAMENT) VALUES ('The Real Ones', '', '', '', 5000, 0, 100, 3, 3, 5, 0, 0, '')")
+    gang = one("SELECT MAX(gangID) FROM gangs")
+    sql(f"UPDATE users SET gang = {gang} WHERE userid = 3; INSERT INTO applications (appUSER, appGANG, appTEXT) VALUES (2, {gang}, 'please')")
+    php(f"gang_answer_application({gang}, 3, (int)$db->value('SELECT MAX(`appID`) FROM `applications`'), true);")
+    check(f"to join The Real Ones was accepted by {link(3, p2)}." in said(2), "who let them into a gang", said(2))
+    php(f"gang_pay({gang}, 3, 2, 100, 0);")
+    check(said(2) == f"You were given $100 from your gang by {link(3, p2)}.", "and who gave them money from its vault", said(2))
+    body = page(s.get("/events.php?by=players")[2])
+    check(body.count("real'") == 5, "all five are under From players", plain(body))
+    sql(f"UPDATE users SET gang = 0 WHERE userid IN (2, 3); DELETE FROM gangs WHERE gangID = {gang}; DELETE FROM v4_firm_asks; DELETE FROM v4_firms; DELETE FROM v4_wire; DELETE FROM events; UPDATE users SET level = 7 WHERE userid IN (2, 3)")
+    count()
+
+    print("The first page of a day, and the order of home")
+    sql("DELETE FROM v3_missions WHERE userid = 2; DELETE FROM v4_prompts WHERE userid = 2 AND prompt = 'new-face'")
+    body = s.get("/index.php")[2]
+    check(queries(body) <= 24 and one("SELECT COUNT(*) FROM v3_missions WHERE userid = 2") == "3" and body.count("href='missions.php'") >= 3, "the day's missions are dealt within the budget", queries(body))
+    sql(f"INSERT INTO v4_wire (kind, userid, city, text, at) VALUES ('level', 4, 0, 'reached level 5', {NOW} - 60)")
+    php(f"$db->run(\"INSERT INTO `v4_tales` (`kind`, `src`, `ref`, `at`, `weight`, `who`, `head`, `body`, `watch`) VALUES ('climb', 'n', 999999, ?, 90, ?, 'A resident climbs', 'Up they went.', '')\", [time(), {npc_id}]);")
+    body = s.get("/index.php")[2]
+    check(order(page(body), "class='feed'", "reached level 5", "st-card"), "what happened to them, what players did, and only then the story of the day", re.findall(r"class='(?:feed|wire-home|st-card)'", body))
+    away(5 * 3600)
+    body = s.get("/loggedin.php")[2]
+    check(order(page(body), "reached level 5", "to catch up on"), "and the same after logging in")
+    sql("DELETE FROM v4_tales; DELETE FROM v4_wire")
 
     print("What the city did")
     sql("DELETE FROM mail")

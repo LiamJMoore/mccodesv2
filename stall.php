@@ -106,6 +106,9 @@ if ($find !== '') {
     }
 }
 $all = stall_directory();
+$most = isset($_GET['all']) ? count($all) : count(array_filter($all, real_person(...))) + 12;       // players' first, all of them, and a dozen of the residents'
+$more = max(0, count($all) - $most);
+$all = array_slice($all, 0, $most);
 $show = stall_windows(array_column(array_slice($all, 0, 24), 'userid'));
 if (!$all) {
     echo "<div class='stand empty'>" . stall_awning(3) . "<div class='counter-top'><p>No stall has anything for sale yet." . ($mine === null ? " <a href='stall.php?mine'>Be the first.</a>" : " <a href='stall.php?mine'>Stock yours.</a>") . '</p></div></div>';
@@ -118,8 +121,8 @@ if (!$all) {
         foreach ($show[(int)$s['userid']] ?? [] as $k) {
             $window .= item_art($k, 52);
         }
-        echo "<li><a href='stall.php?u={$s['userid']}'>" . stall_awning((int)$s['userid']) . "<div class='window'>{$window}</div><div class='counter-top'><b>" . e($s['name']) . '</b><small>' . e((string)$s['username']) . ', ' . number_format((int)$s['items']) . ((int)$s['items'] === 1 ? ' item' : ' items') . '</small></div></a></li>';
+        echo "<li><a href='stall.php?u={$s['userid']}'>" . stall_awning((int)$s['userid']) . "<div class='window'>{$window}</div><div class='counter-top'><b>" . e(real_person($s) ? $s['name'] : resident_plain($s['name'])) . '</b><small>' . e((string)$s['username']) . ', ' . number_format((int)$s['items']) . ((int)$s['items'] === 1 ? ' item' : ' items') . '</small></div></a></li>';
     }
-    echo '</ul>';
+    echo '</ul>' . ($more > 0 ? "<p><a class='btn ghost' href='stall.php?all'>And " . number_format($more) . ' more</a></p>' : '');
 }
 $h->endpage();

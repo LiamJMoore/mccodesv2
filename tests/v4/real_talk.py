@@ -200,5 +200,38 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     got = php(race)
     check(got == [False, True, False, False, True, True], "a player's open challenge waits twelve hours for other players, and one when there are none", got)
 
+    print("Told apart, and easy to read")
+    sql(f"INSERT INTO v4_notes (userid, about, text, colour, at) VALUES (2, 3, 'owes me a hat', 1, 1), (2, {res[0]}, 'saw it', 1, 2) ON DUPLICATE KEY UPDATE text = VALUES(text)")
+    page = p.get("/notebook.php")[2]
+    rows = re.findall(r"<li class='n\d (real|npc)'>(?:(?!</li>).)*?u=(\d+)'", page)
+    check(not BAD.search(page) and rows == [("real", "3"), ("npc", str(res[0]))], "the black book marks who is a player", rows)
+    sql(f"UPDATE users SET location = 1 WHERE userid NOT IN ({', '.join(map(str, res))})")
+    sql(f"UPDATE users SET location = 2 WHERE userid IN ({', '.join(map(str, res))})")
+    stops = re.findall(r"<small>([^<]*) there\. Level", p.get("/monorail.php")[2])
+    check("4 residents" in stops and not any(re.search(r"\b0 players and", x) for x in stops), "a stop with residents and no player does not begin with a nought", stops)
+    sql("UPDATE settings SET conf_value = CONCAT('midwinter:', UNIX_TIMESTAMP() + 86400) WHERE conf_name = 'engine_year'")
+    sql("INSERT INTO settings (conf_name, conf_value) SELECT 'engine_year', CONCAT('midwinter:', UNIX_TIMESTAMP() + 86400) FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM settings WHERE conf_name = 'engine_year')")
+    more = php("$out = []; for ($n = 0; $n < 6; $n++) { $out[] = resident_arrive(4 + $n); } $db->exec('UPDATE `users` SET `jail` = 0'); $db->exec('UPDATE `users` SET `jail` = 50, `level` = 90 WHERE `user_level` = 0'); $db->exec('UPDATE `users` SET `money` = 10, `crimexp` = 0 WHERE `userid` = 2'); return (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` = 0');")
+    page = p.get("/jail.php")[2]
+    rest = re.search(r"locked-rest'>([^<]*)", page)
+    check(more == 10 and page.count("Sign for them, free") == 4 and rest and rest.group(1) == "And 6 more residents, in the other wings.", "while a signature gets anybody out, nobody is said to be out of reach", (more, rest and rest.group(1)))
+    sql("UPDATE settings SET conf_value = 'none' WHERE conf_name = 'engine_year'")
+    rest = re.search(r"locked-rest'>([^<]*)", p.get("/jail.php")[2])
+    check(rest and "whom you could not get out either" in rest.group(1), "and at any other time they are", rest and rest.group(1))
+    got = php("return array_map(fn (array $b): string => bounty_quote($b + ['reason' => '', 'reason_n' => 0, 'anonymous' => 0, 'username' => 'Tobias']), [[], ['anonymous' => 1], ['username' => null], ['reason' => 'mug', 'reason_n' => 5]]);")
+    check(got[:3] == ["From Tobias.", "No reason given.", "No reason given."] and got[3].endswith(" Tobias"), "a price with no reason says who put it up, unless that is a secret", got)
+
+    def lit(h):
+        v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        return sum(k * (x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4) for k, x in zip((.2126, .7152, .0722), v))
+
+    for page, at, ground in (("bounties", ".poster q", "#EDE3CB"), ("stall", ".counter-top", "#74492A"), ("friendslist", ".fr-album", "#F1ECDF"), ("friendslist", ".fr-album", "#C6DAE6"), ("friendslist", ".fr-album", "#EFCFCB")):
+        css = open(os.path.join(ROOT, "css", "page", page + ".css"), encoding="latin-1").read()
+        ink = re.search(re.escape(at) + r" res-mark\{color:(#[0-9A-Fa-f]{6})", css)
+        a, b = sorted((lit(ink.group(1)) if ink else 0, lit(ground)), reverse=True)
+        check(ink and ground in css and (a + .05) / (b + .05) >= 4.5, f"the word resident can be read on {page}, {ground}", ink and round((a + .05) / (b + .05), 2))
+    paper = open(os.path.join(ROOT, "css", "page", "newspaper.css"), encoding="latin-1").read()
+    check(not re.search(r"\.npc\{[^}]*opacity", paper), "and nothing in the paper is faded")
+
 print("all good" if not failed else f"{failed} failed")
 sys.exit(1 if failed else 0)

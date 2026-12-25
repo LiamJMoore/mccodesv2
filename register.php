@@ -92,7 +92,7 @@ $card = $friend === null ? '' : "<div class='reg-card'>" . invite_card($ref, (st
 $meta = "<meta property='og:title' content='" . e((string)$set['game_name']) . "' />\n<meta property='og:description' content='" . e($friend === null ? 'A city at night, and room in it for one more.' : MCC_INVITE_WORDS[$code['words']]) . "' />\n<meta property='og:image' content='" . e(dirname(invite_link('')) . '/images/app-512.png') . "' />\n"
     . ($friend === null ? '' : "<link href='" . ui_file('css/page/invite.css') . "' rel='stylesheet' />\n");
 echo auth_page_head('Register', "{$card}<h1>Put your name in lights.</h1>
-<p class='auth-about'>Pick one the city will remember. Watch the sign while you type." . (faces_residents() ? ' Some of those you will meet are played by the computer, and marked (resident). The rest are people.' : '') . "</p>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n{$meta}");
+<p class='auth-about'>Pick one the city will remember. Watch the sign while you type." . (faces_residents() ? ' Most of those the computer plays are marked (resident), and players have a gold frame.' : '') . "</p>", "<script src='" . ui_file('js/register.js') . "' defer></script>\n{$meta}");
 $cap = '';
 if ($set['regcap_on'])
 {

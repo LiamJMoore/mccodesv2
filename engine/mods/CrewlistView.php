@@ -59,8 +59,15 @@ function crew_note(array $g, bool $big): string
     if ($say === '') {
         return "<p class='note-none'>" . ($door === 'shut' ? 'The boards are up.' : 'Nothing on the door. Knock and see.') . '</p>';
     }
-    $wants = $charter !== null || $door === 'shut' ? '' : implode(', ', array_map('e', crew_wants($g)));
-    $report = $charter !== null || (int)$g['gangID'] === (int)($GLOBALS['ir']['gang'] ?? 0) || $big ? '' : "<a href='gangs.php?action=view&amp;ID={$g['gangID']}#report'>Report</a>";
+    if ($charter !== null) {                             // where their city asks for more than they do, that is the level that counts, and theirs is not mentioned
+        $least = crew_least($g);
+        $city = (int)$g['gate'] > (int)$g['level'];
+        $say = $city ? ucfirst((string)preg_replace(['/ (Level \d+|Any level)\.$/', '/^Level \d+, and /'], '', $say)) : $say;
+        $from = $city ? "From level {$least}, when " . e((string)$g['home']) . ' lets you in' : ($least > 1 && !str_contains($say, 'Level ') ? "From level {$least}" : '');
+        return "<p class='note'>" . text_show($say) . ($from !== '' ? "<small><span>{$from}</span></small>" : '') . '</p>';
+    }
+    $wants = $door === 'shut' ? '' : implode(', ', array_map('e', crew_wants($g)));
+    $report = (int)$g['gangID'] === (int)($GLOBALS['ir']['gang'] ?? 0) || $big ? '' : "<a href='gangs.php?action=view&amp;ID={$g['gangID']}#report'>Report</a>";
     return "<p class='note'>" . text_show($say) . ($wants . $report !== '' ? "<small><span>{$wants}</span>{$report}</small>" : '') . '</p>';
 }
 
@@ -145,8 +152,8 @@ function crew_action(array $g, array $me, string $view = '', bool $page = false)
     if ($door === 'shut') {
         return $look;
     }
-    if ((int)$me['level'] < (int)$g['level']) {
-        return '<p>They want level ' . (int)$g['level'] . '. You are ' . (int)$me['level'] . ".</p>{$look}";
+    if ((int)$me['level'] < crew_least($g)) {
+        return '<p>They want level ' . crew_least($g) . '. You are ' . (int)$me['level'] . ".</p>{$look}";
     }
     if ($full) {
         return '<p>No chair free just now. You can ask, in case they make room.</p>' . $ask('ghost');
@@ -279,7 +286,7 @@ function crew_desk_view(array $g, array $front, array $known, array $lookers, ar
     }
     $o .= "<h4 id='looking'>People looking for a gang</h4>";
     if (!$lookers) {
-        return $o . talk_empty('users', 'Nobody on the list tonight', 'Players with no gang can put their names up. When one does, they are here for ' . MCC_CREW_LOOK_DAYS . ' days. A good card brings them to you sooner.');
+        return $o . talk_empty('users', 'Nobody on the list tonight', 'Players with no gang can put their names up. When one does, they are here for ' . MCC_CREW_LOOK_DAYS . ' days. A good card brings them to you sooner.</p><p><a class="btn ghost" href="search.php?in=no&amp;seen=week">Players in no gang, seen this week</a>');
     }
     $full = (int)$front['members'] >= (int)$front['gangCAPACITY'];
     $o .= '<p class="quiet">They put themselves here. One invitation each a week, good for ' . MCC_CREW_BID_DAYS . ' days.' . ($full ? " Every chair is taken: <a href='yourgang.php?action=staff&amp;act2=upgrade'>buy more room</a> first." : '') . '</p><ul class="people">';

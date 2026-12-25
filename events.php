@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $by = in_choice('by', ['players'], '', $_GET);
-$real = "`evTEXT` LIKE '%viewuser.php?u=%' AND `evTEXT` NOT LIKE '%(resident)%'";       // as event_rank() has it
+$real = event_real_sql($userid);
 $n = $db->row("SELECT COUNT(*) AS `all`, COALESCE(SUM({$real}), 0) AS `players` FROM `events` WHERE `evUSER` = ?", [$userid]);
 $total = (int)$n[$by === '' ? 'all' : 'players'];
 $here = $by === '' ? 'events.php?' : 'events.php?by=players&';

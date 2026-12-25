@@ -18,16 +18,38 @@ const MCC_LOCKED_RESIDENTS = ['jail' => 12, 'hospital' => 8];      // of them li
 /** SQL, with a ? for the hour (date('G')): they are here, on their feet, and it is a time of day when they are up. Whether they have had a turn lately has nothing to do with it. */
 function resident_up_sql(string $r, string $u): string
 {
-    return "`{$r}`.`state` = 1 AND `{$u}`.`hospital` = 0 AND `{$u}`.`jail` = 0 AND " . resident_awake_sql($r);
+    // the + 0 keeps the keys on those two out of it: they are 0 for nearly everybody, and MariaDB would now and then read all ten thousand to rule nobody out
+    return "`{$r}`.`state` = 1 AND `{$u}`.`hospital` + 0 = 0 AND `{$u}`.`jail` + 0 = 0 AND " . resident_awake_sql($r);
 }
 
-/** How many residents are up at this hour ($hour: date('G')). Counted from their own table, less those who are locked up: ten thousand of them need not be looked up one by one for a number. */
+/** How many residents get up at each hour, [hour => how many], as the last round left it (resident_run). Null where there has been none for ten minutes. For numbers that are shown: resident_here_count() is exact. */
+function resident_starts_kept(): ?array
+{
+    static $was = [null, null];
+    $marks = (string)($GLOBALS['set']['resident_marks'] ?? '');
+    if ($was[0] !== $marks) {
+        $m = json_decode($marks, true) ?: [];
+        $was = [$marks, isset($m['starts']) && ($m['round_at'] ?? 0) > time() - 600 ? $m['starts'] : null];
+    }
+    return $was[1];
+}
+
+/** How many residents are here, to be shown: from the last round when that is recent, or else counted. */
+function resident_here_told(): int
+{
+    $kept = resident_starts_kept();
+    return $kept !== null ? (int)array_sum($kept) : resident_here_count();
+}
+
+/** How many residents are up at this hour ($hour: date('G')): those whose hours it is, as the last round counted them or else from their own table, less those who are locked up. Ten thousand of them need not be looked up one by one for a number. */
 function resident_up_count(int $hour): int
 {
     global $db;
     $awake = '`r`.`state` = 1 AND ' . resident_awake_sql('r');
     $in = fn (string $where): string => "(SELECT COUNT(*) FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE {$where} AND {$awake})";
-    return (int)$db->value("SELECT (SELECT COUNT(*) FROM `v4_residents` AS `r` WHERE {$awake}) - " . $in('`u`.`hospital` > 0') . ' - ' . $in('`u`.`jail` > 0 AND `u`.`hospital` <= 0'), [$hour, $hour, $hour], 0);
+    $kept = resident_starts_kept();
+    $all = $kept !== null ? array_sum(array_filter($kept, fn (int $starts): bool => ($hour + 24 - $starts) % 24 < MCC_RESIDENT_AWAKE, ARRAY_FILTER_USE_KEY)) : (int)$db->value("SELECT COUNT(*) FROM `v4_residents` AS `r` WHERE {$awake}", [$hour], 0);
+    return max(0, $all - (int)$db->value('SELECT ' . $in('`u`.`hospital` > 0') . ' + ' . $in('`u`.`jail` > 0 AND `u`.`hospital` <= 0'), [$hour, $hour], 0));
 }
 
 /** SQL, with a ? for the hour: resident_awake(). `starts` is unsigned, so it is never taken from anything smaller. */

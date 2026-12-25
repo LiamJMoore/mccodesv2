@@ -15,7 +15,7 @@ declare(strict_types=1);
  * A gang that is nearly out of respect, has lost three wars in a row or has not paid its rent for a fortnight gives up. One that is only small may go in with a bigger one.
  *
  * Real players come first in them. One that takes anybody always stands in the city where newcomers begin (resident_gang_door()); in a full one somebody gives up their
- * chair for a player (resident_gang_room()); and where a player is about there is a small job on, with a place in it (resident_gang_job()).
+ * chair for a player until half of the gang are players (resident_gang_room()); and where a player is about there is a small job on, with a place in it (resident_gang_job()).
  *
  * WHAT PLAYERS ARE PROMISED. The money residents live on is in the kitty, a column no page, pay-out, theft or war can reach: whoever inherits a gang of theirs, robs it or beats
  * it finds no more in the vault than the city and other players put there. Two chairs in each are left for players (MCC_RESIDENT_GANG_KEEP). A gang with a player in it is
@@ -149,7 +149,7 @@ function resident_gang_keep(array $x): bool
     }
     $rent_at = (int)$x['rent_at'] ?: $now;
     if ($day = $rent_at <= $now - 86400) {
-        $rent = resident_gang_rent($members, $near);
+        $rent = resident_gang_rent((int)$n['theirs'], $near);          // players in it cost the kitty nothing, so a crowd of them cannot break it
         $broke = $kitty >= $rent ? max(0, $broke - 2) : $broke + 1;
         $kitty = max(0, $kitty - $rent);
         $rent_at = $rent_at < $now - 2 * 86400 ? $now : $rent_at + 86400;            // nobody is sent the bills for a week the clock stood still
@@ -321,21 +321,29 @@ function resident_gang_any(string $key): bool
     return $c !== null && $c[4] <= 1 && $c[5] <= 0;
 }
 
-/** When no gang that takes anybody stands in the city where newcomers begin: [the charter to put up there, the city]. Its name need not have rested. null when all is well. $have: the gangs there are, with 'charter', 'city' and 'near'. */
+/** The old names that take anybody. Theirs is the hall newcomers are sent to, and there is always a chair in it for a player: resident_gang_room(). */
+function resident_gang_halls(): array
+{
+    return array_values(array_filter(array_keys(resident_words()['gangs']), 'resident_gang_any'));
+}
+
+/** When no such hall stands in the city where newcomers begin: [the charter to put up there, the city]. Its name need not have rested. null when all is well. $have: the gangs there are, with 'gang', 'charter', 'city' and 'near'. */
 function resident_gang_door(array $have): ?array
 {
     global $db;
     $city = $db->row('SELECT `cityid`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid` LIMIT 1');
-    $up = array_filter(array_column($have, 'city', 'charter'), 'resident_gang_any', ARRAY_FILTER_USE_KEY);
+    $up = array_intersect_key(array_column($have, 'city', 'charter'), array_flip(resident_gang_halls()));
     if ($city === null || in_array((int)$city['cityid'], array_map('intval', $up), true)) {
         return null;
     }
-    $keys = array_diff(array_filter(array_keys(resident_words()['gangs']), 'resident_gang_any'), array_keys($up));
+    $keys = array_diff(resident_gang_halls(), array_keys($up));
     if (!$keys) {                                        // all of them stand elsewhere: the one with the humblest people moves
         $near = array_intersect_key(array_column($have, 'near', 'charter'), $up);
         asort($near);
         $gang = (int)(array_column($have, 'gang', 'charter')[array_key_first($near)] ?? 0);
-        $db->exec('UPDATE `v4_resident_gangs` SET `city` = ? WHERE `gang` = ?', [(int)$city['cityid'], $gang]);
+        // what they gathered this week stays behind with nobody: a player who has the gang after them must not find it there
+        $db->exec('UPDATE `v3_turf` AS `t` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` AND `x`.`city` = `t`.`city` AND `x`.`week` = `t`.`week` SET `t`.`points` = GREATEST(0, `t`.`points` - CAST(`x`.`turf` AS SIGNED)) WHERE `x`.`gang` = ?', [$gang]);
+        $db->exec('UPDATE `v4_resident_gangs` SET `city` = ?, `turf` = 0 WHERE `gang` = ?', [(int)$city['cityid'], $gang]);
         $db->exec('UPDATE `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` SET `r`.`home` = ? WHERE `u`.`gang` = ?', [(int)$city['cityid'], $gang]);
         return null;
     }
@@ -344,18 +352,33 @@ function resident_gang_door(array $have): ?array
     return [$keys[0], $city];
 }
 
-/** A chair for a player in a gang that has none left: the resident with the highest level, who has outgrown it, gets up. The two who run it stay. Call inside a transaction. */
+/**
+ * SQL: whether somebody in a residents' gang would find a player a chair when all are taken (`g` is its row in gangs, `x` in v4_resident_gangs): how many residents could get up, which they
+ * do until half of the gang are players, or 1 in a newcomers' hall. 0 for no. resident_gang_room() goes by it.
+ */
+function resident_gang_spare_sql(): string
+{
+    return "(SELECT GREATEST(IF(2 * SUM(`u`.`user_level` = 0) > COUNT(*), SUM(`u`.`user_level` = 0 AND `u`.`userid` NOT IN (`g`.`gangPRESIDENT`, `g`.`gangVICEPRES`)), 0), IF(`x`.`charter` IN ('" . implode("', '", resident_gang_halls()) . "'), 1, 0)) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`)";
+}
+
+/**
+ * A chair for a player in a gang that has none left: the resident with the highest level, who has outgrown it, gets up. The two who run it stay, and nobody gets up once half of the gang are players:
+ * the residents pay for it. In a newcomers' hall one more chair is brought in then, which whoever inherits the gang does not get (resident_gang_fold()). Call inside a transaction.
+ */
 function resident_gang_room(int $gang, int $by, int $player): void
 {
     global $db;
-    $g = $db->row('SELECT `gangCAPACITY`, `gangPRESIDENT`, `gangVICEPRES`, (SELECT COUNT(*) FROM `users` WHERE `gang` = `gangID`) AS `n` FROM `gangs` WHERE `gangID` = ?', [$gang]);
-    if ($g === null || (int)$g['n'] !== (int)$g['gangCAPACITY']) {
+    $g = $db->row('SELECT `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `x`.`charter`, ' . resident_gang_spare_sql() . ' AS `spare`, (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `n`, (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID` AND `user_level` = 0) AS `theirs`
+        FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` = ?', [$gang]);
+    if ($g === null || (int)$g['n'] !== (int)$g['gangCAPACITY'] || (int)$g['spare'] === 0) {
         return;
     }
-    $who = (int)$db->value('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` NOT IN (?, ?) ORDER BY `level` DESC, `userid` LIMIT 1', [$gang, (int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']], 0);
+    $who = 2 * (int)$g['theirs'] <= (int)$g['n'] ? 0 : (int)$db->value('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` NOT IN (?, ?) ORDER BY `level` DESC, `userid` LIMIT 1', [$gang, (int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']], 0);
     if ($who > 0) {
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$who, $by, $player]);
         gang_leave($gang, $who);
+    } else {
+        $db->exec('UPDATE `gangs` SET `gangCAPACITY` = `gangCAPACITY` + 1 WHERE `gangID` = ?', [$gang]);
     }
 }
 
@@ -542,7 +565,7 @@ function resident_gang_fold(int $gang, bool $fall = false): void
             resident_news('gang', (int)$g['gangPRESIDENT'], 'has turned the key on ' . gang_plain($g['gangNAME']) . ($fall ? '. Nobody argued' : ''), $city, 3, 0, $gang);
             return;
         }
-        // the players have what players made of it: not the residents' hold on the city, nor their standing, nor empty chairs somebody else would have to buy
+        // the players have what players made of it: not the residents' hold on the city, nor their standing, nor more chairs than a new gang has. Nobody has to get up, but the next one in needs a chair somebody has paid for
         $db->exec('UPDATE `v3_turf` SET `points` = GREATEST(0, `points` - ?) WHERE `city` = ? AND `gang` = ? AND `week` = ?', [(int)$x['turf'], $city, $gang, $x['week']]);
         $db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang]);
         unset($GLOBALS['mcc_pact_manners']);
@@ -556,7 +579,7 @@ function resident_gang_fold(int $gang, bool $fall = false): void
         if (gang_name_wrong($name, $gang) !== '') {
             $name .= " {$gang}";
         }
-        $db->exec('UPDATE `gangs` SET `gangNAME` = ?, `gangPRESIDENT` = ?, `gangVICEPRES` = ?, `gangRESPECT` = LEAST(`gangRESPECT`, ?), `gangCAPACITY` = ?, `gangDESC` = ? WHERE `gangID` = ?', [e($name), (int)$heir['userid'], (int)$heir['userid'], MCC_GANG_START_RESPECT, max(MCC_GANG_START_ROOM, count($players)), nl2br(e('Started by residents of the city, and left to the people who stayed.')), $gang]);
+        $db->exec('UPDATE `gangs` SET `gangNAME` = ?, `gangPRESIDENT` = ?, `gangVICEPRES` = ?, `gangRESPECT` = LEAST(`gangRESPECT`, ?), `gangCAPACITY` = ?, `gangDESC` = ? WHERE `gangID` = ?', [e($name), (int)$heir['userid'], (int)$heir['userid'], MCC_GANG_START_RESPECT, MCC_GANG_START_ROOM, nl2br(e('Started by residents of the city, and left to the people who stayed.')), $gang]);
         $chair = $rows[(int)$g['gangPRESIDENT']] ?? null;                  // still there, if they had all had enough
         if ($chair !== null && (int)$chair['gang'] === $gang) {
             $residents[] = $chair;

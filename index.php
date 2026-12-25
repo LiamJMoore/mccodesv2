@@ -52,7 +52,8 @@ echo $start['begin'] ? ($tried ? '' : guide_bars($ir)) . $card . faces_here($ir)
 $shown = $card === '' ? 0 : 1;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
-foreach (['guide_home' => [$ir], 'faces_home' => [$ir, false], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
+$slots = ['guide_home' => [$ir], 'faces_home' => [$ir, false], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []];
+foreach ((home_facts($ir)['back'] ? ['kin_home' => [$ir]] : []) + $slots as $fn => $with) {          // somebody who has been away is told how they stand before anything else
     if ($fn === ($start['begin'] ? 'faces_home' : 'blackout_home')) {
         continue;                           // it is above
     }
@@ -97,7 +98,7 @@ foreach ($feed as $ev) {
 echo ($feed ? '' : "<p class='quiet'>Nothing yet. Give it time.</p>") . '</section>';
 $wire = $slot('wire_home', [6]);
 $tale = $start['begin'] ? '' : $slot('tale_card', []);
-echo ($tale !== '' ? "<div class='home-slot'>{$tale}</div>" : '') . ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
+echo ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . ($tale !== '' ? "<div class='home-slot'>{$tale}</div>" : '') . '</div></div>';       // what players did before the story, which is mostly about residents
 if ($start['begin']) {
     echo "<details class='later' id='later'><summary>The rest of your desk <small>Missions, your rank, who runs the city, a notepad. It opens out when the list is done.</small></summary><div class='home'>{$later}{$today}";
 }

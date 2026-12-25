@@ -34,6 +34,7 @@
 .fr-album>li:nth-child(3n+1){transform:rotate(-.8deg)}.fr-album>li:nth-child(3n){transform:rotate(.7deg)}
 .fr-album .face{display:block;width:100%;height:auto;border-radius:0}
 .fr-album .who{margin:10px 0 6px}.fr-album .who b{font:900 23px/1.1 var(--disp);overflow-wrap:anywhere}.fr-album .who a{color:#221C10!important}.page .fr-album .who small{color:#574D38;white-space:normal;overflow-wrap:anywhere}
+.fr-album res-mark{color:#574D38;border-color:#8A7E62}
 .fr-album .st-on{margin-left:5px;color:#14583A;font-weight:600}
 .fr-album .who b,.fr-album .who b *{white-space:normal;overflow-wrap:anywhere}
 .fr-album .note{margin:0 0 8px;color:#221C10;font-style:italic;overflow-wrap:anywhere}.fr-album .none{color:#574D38}.fr-album summary{display:flex;align-items:center;min-height:44px}

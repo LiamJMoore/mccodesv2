@@ -325,6 +325,9 @@ function bounty_note(int $target): string
 function bounty_quote(array $b): string
 {
     $say = e($b['reason'] === 'beat' && (int)$b['anonymous'] !== 1 && resident_named($b['username']) ? sprintf(MCC_BOUNTY_BEATEN[crc32((string)$b['username']) % count(MCC_BOUNTY_BEATEN)], bounty_times((int)$b['reason_n'])) : bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1));
+    if ($b['reason'] === '' && (int)$b['anonymous'] !== 1 && $b['username'] !== null) {
+        return 'From ' . e((string)$b['username']) . '.';               // no reason, but no secret either
+    }
     return $b['reason'] === '' ? $say : "&#8220;{$say}&#8221;" . ((int)$b['anonymous'] === 1 ? '' : ' ' . e((string)$b['username']));
 }
 

@@ -226,8 +226,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $now = time();
 $garage = motors_garage($userid);
 $cars = motors_cars($userid);
+if ((int)$ir['donatordays'] <= 0) {
+    $GLOBALS['mcc_tier'][$userid] ??= 0;          // no member: the header has read that, and patron_has() need not ask again
+}
 $bays = (int)$garage['bays'] + patron_extra($userid, 'bay');
-$me = $db->row('SELECT `money`, `brave`, `level`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
+$me = $_SERVER['REQUEST_METHOD'] !== 'POST' ? $ir : $db->row('SELECT `money`, `brave`, `level`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
 $token = request_csrf_code('motors');
 $duels = $db->all("SELECT `d`.*, `a`.`username` AS `from_name`, `b`.`username` AS `to_name` FROM `v4_motor_duels` AS `d` LEFT JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` LEFT JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user`
     WHERE (`d`.`to_user` = ? OR `d`.`from_user` = ?) AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 20", [$userid, $userid]);
@@ -432,7 +435,8 @@ if ($view === 'race') {
         }
         echo '</ul>';
     }
-    $ran = array_column($db->all('SELECT `course`, `place` FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ?', [$userid, $day]), 'place', 'course');
+    $runs = array_column($db->all('SELECT * FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ?', [$userid, $day]), null, 'course');
+    $ran = array_map(fn (array $x): int => (int)$x['place'], $runs);
     $no = in_int('no', 0, $_GET);
     if (!isset($courses[$no])) {
         $no = (int)(array_values(array_diff(array_keys(array_filter($courses, fn (array $c): bool => weather_course_shut($c, (int)$ir['location']) === '')), array_keys($ran)))[0] ?? 1);
@@ -474,7 +478,7 @@ if ($view === 'race') {
             $who[] = '<li><b>' . e($rname) . '</b><small>' . ['hard' => 'Starts hard', 'save' => 'Saves the tyres', 'cut' => 'Takes shortcuts'][$rplan] . '. Good ' . ['speed' => 'on the straights', 'pull' => 'on a climb', 'corner' => 'in the bends', 'stop' => 'at the hairpins', 'tough' => 'over cobbles'][$good] . '.</small></li>';
         }
         echo isset($ran[$no]) ? '' : "<div class='against'><h5>Against you</h5><ul>" . implode('', $who) . '</ul></div>';
-        $mine = isset($ran[$no]) ? $db->row('SELECT * FROM `v4_motor_races` WHERE `userid` = ? AND `day` = ? AND `course` = ?', [$userid, $day, $no]) : null;
+        $mine = $runs[$no] ?? null;
         $clock = motors_clock_board($course, motors_best($course), $mine, $userid, (int)$garage['hush'] === 1, $token);
         if ($mine === null && $able && weather_course_shut($course, (int)$ir['location']) === '') {
             echo motors_line_up($course, motors_real($userid, $course, array_values(array_unique(array_map(fn (array $c): int => MCC_MOTORS_MODELS[$c['model']][1], $able)))), $able);

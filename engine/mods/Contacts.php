@@ -215,13 +215,16 @@ function target_board(array $rows, array $notes, array $ir, string $token): stri
                 (int)$r['hospital'] > 0 => 'In hospital, ' . number_format((int)$r['hospital']) . ' min',
                 (int)$r['jail'] > 0 => 'In jail, ' . number_format((int)$r['jail']) . ' min',
                 (int)$r['fedjail'] > 0 => 'In federal jail',
+                (int)$r['user_level'] === 0 && (int)$r['location'] === 0 && $r['known'] => 'Has left the city',
                 $key === 'laid' => 'Out cold',
                 $key === 'away' && $r['known'] && (int)$r['location'] === (int)$ir['location'] => 'In your own gang',
                 default => $r['place'],
             };
+            // no button for whoever has left, is in no city just now, or is on the player's own side
+            $hit = $key === 'now' || ($key === 'away' && ((int)$r['unseen'] === 1 || ($r['known'] && (int)$r['location'] > 0)) && ((int)$ir['gang'] <= 0 || (int)$r['gang'] !== (int)$ir['gang']));
             $out .= "<li><a class='frame' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 120) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}. {$where}</small>"
                 . ($on ? "<span class='st st-on'>About now</span>" : "<span class='st'>" . ((int)$r['user_level'] === 0 ? 'Computer-run' : seek_last((int)$r['laston'])) . '</span>') . (isset($notes[$id]) ? note_html($notes[$id]) : '') . "</div><div class='acts'>"
-                . ($key === 'laid' ? '' : "<a class='btn" . ($key === 'now' ? ' danger' : ' ghost') . "' href='attack.php?ID={$id}'>Attack</a>") . "<a class='off' href='notebook.php?about={$id}'>Note</a>"
+                . (!$hit ? '' : "<a class='btn" . ($key === 'now' ? ' danger' : ' ghost') . "' href='attack.php?ID={$id}'>Attack</a>") . "<a class='off' href='notebook.php?about={$id}'>Note</a>"
                 . play_form('targets.php', 'list_targets', "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $entry[$id]], '', $token) . '</div></li>';
         }
         $out .= '</ul></section>';

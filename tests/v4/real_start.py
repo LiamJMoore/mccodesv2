@@ -131,7 +131,12 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(f"firms.php?f={firm}" in post and re.search(r"\$\d+ a day", post) and "<button" in post, "a post: with its pay, to be asked for on the spot", words(post))
     check([len(re.findall(r"class=[\"']btn|<button", x)) for x in (meet, gang, post, fight)] == [1, 1, 1, 1] and [x.count("class='more'") for x in (meet, gang, post, fight)] == [1, 1, 1, 1], "each door has one button and one quiet link")
     check("firms.php" in page(me, "job.php") and re.search(r"would pay you \$\d+ a day", page(me, "job.php")), "the jobs page names an open post")
-    check("marked (resident)" in Session(srv.base).get("/register.php")[2], "and the sign-up page says what a resident is")
+    signup = Session(srv.base).get("/register.php")[2]
+    check("marked (resident)" in signup and "gold frame" in signup and "The rest are people" not in signup, "and the sign-up page says what a resident is, and how to know a player")
+    check("a few old characters" in home and "gold frame" in home and "Everybody else is a person" not in home, "as home does: there are some whom the computer plays and nobody has marked", words(home)[:600])
+    known = [re.search(r"viewuser\.php\?u=(\d+)", x).group(1) for x in (meet, fight)]
+    check(known[0] != known[1] and known[1] in folk, "whoever has work for them is not whom they are sent to fight", known)
+    check("four doors" not in body and "a name on most of them" in body, "and it does not promise a number of doors")
     n = asked("welcome.php")
     check(n <= 24, "in 24 queries or fewer", n)
 
@@ -162,6 +167,37 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("kin-card faces" not in page(me, "index.php") and "Your post" in door(page(me, "welcome.php"), "post"), "with a gang and a post the card is gone")
     sql(f"DELETE FROM v4_firm_staff WHERE userid = {ME}; DELETE FROM v4_firm_asks; UPDATE users SET gang = 0 WHERE userid = {ME}")
 
+    print("Several who come together")
+    cols = "class, kind, 'Copy', city, state, opened, till, day, tended, size, wa, wb, price, ads, upkeep, train, cover, wash, rough, rep, cond, morale, heat, stars, pull, manager, hiring, ask, ver, st, NULL, 1"
+    for i in range(11):
+        sql(f"INSERT INTO v4_firms SELECT {801 + i}, {folk[10 + i]}, {cols} FROM v4_firms WHERE id = {firm}")
+    posts = lambda who: json.loads(php("$out = []; foreach (%s as $n) { $p = faces_post(['userid' => $n, 'level' => 1]); $out[] = [$p['id'] ?? 0, $p['post'] ?? '']; } echo json_encode($out);" % json.dumps(who)))
+    crowd = list(range(1001, 1013))
+    seen = posts(crowd)
+    check(len({f for f, _ in seen}) >= 5 and 0 not in [f for f, _ in seen], "twelve newcomers are not all sent to one company", seen)
+    check(posts(crowd) == seen, "and each of them is sent to the same one on the next look")
+    sql(f"DELETE FROM v4_firm_asks; DELETE FROM v4_firm_staff WHERE userid IN ({ME}, {SHE}, {HE})")
+    mine, post = posts([ME])[0]
+    named = lambda: re.search(r"firms\.php\?f=(\d+)", door(page(me, "welcome.php"), "post")).group(1)
+    check(named() == str(mine), "the page names that one", (named(), mine))
+    room = int(php(f"echo resident_firm_posts((int)$db->value('SELECT `size` FROM `v4_firms` WHERE `id` = {mine}'));"))
+    others = [SHE, HE, BOSS][:room]
+    for u in others:
+        sql(f"INSERT INTO v4_firm_asks (firm, userid, post, wage, side, at) VALUES ({mine}, {u}, '{post}', 1, 'asks', UNIX_TIMESTAMP())")
+    check(len(others) == room and named() not in (str(mine), "0"), "a place that others have asked for already is not offered again", (named(), mine, room))
+    sql("UPDATE v4_firm_asks SET at = at - 3 * 86400")
+    check(named() == str(mine), "but not kept for ever for somebody nobody answers")
+    till = one(f"SELECT till FROM v4_firms WHERE id = {mine}")
+    sql(f"UPDATE v4_firms SET till = 0 WHERE id = {mine}")
+    check(named() != str(mine), "nor is a company named that has not the money to say yes")
+    sql(f"UPDATE v4_firms SET till = {till} WHERE id = {mine}")
+    sql(f"DELETE FROM v4_firm_asks; INSERT INTO v4_firm_asks (firm, userid, post, wage, side, at) VALUES ({mine}, {ME}, '{post}', 1, 'asks', UNIX_TIMESTAMP())")
+    said = re.search(r"Companies hire as well.*?</p>", page(me, "job.php"), re.S).group(0)
+    check("would pay you" in said and f"f={mine}'" not in said, "a company they have asked is not named to them again on the jobs page", said)
+    sql(f"DELETE FROM v4_firm_asks; INSERT INTO v4_firm_staff (userid, firm, post, wage, since) VALUES ({ME}, {mine}, '{post}', 100, 1)")
+    check("Companies hire as well" not in page(me, "job.php") and "Find a job" in page(me, "job.php"), "and somebody with a post is offered none there")
+    sql(f"DELETE FROM v4_firm_staff WHERE userid = {ME}; DELETE FROM v4_firms WHERE id BETWEEN 801 AND 811")
+
     print("People come first")
     sql(f"UPDATE users SET laston = UNIX_TIMESTAMP() - 3600, level = 2 WHERE userid = {HE}")
     meet = door(page(me, "welcome.php"), "meet")
@@ -174,6 +210,32 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql(f"INSERT INTO blacklist (bl_ADDER, bl_ADDED, bl_COMMENT) VALUES ({SHE}, {ME}, '')")
     check(f"with={HE}" in door(page(me, "welcome.php"), "meet"), "nobody is sent to somebody who has shut them out")
     sql("DELETE FROM blacklist")
+    for what, put, back in (("in federal jail", f"UPDATE users SET fedjail = 5 WHERE userid = {SHE}", f"UPDATE users SET fedjail = 0 WHERE userid = {SHE}"),
+                            ("who may not write", f"UPDATE users SET mailban = 5 WHERE userid = {SHE}", f"UPDATE users SET mailban = 0 WHERE userid = {SHE}"),
+                            ("who asked not to be named", f"INSERT INTO v3_perks (userid, perk, bought) VALUES ({SHE}, 'unnamed', 1)", f"DELETE FROM v3_perks WHERE userid = {SHE} AND perk = 'unnamed'")):
+        sql(put)
+        got = page(me, "welcome.php"), page(me, "mentors.php")
+        check(f"with={HE}" in door(got[0], "meet") and f"with={SHE}" not in got[1], f"nor to somebody {what}", words(door(got[0], "meet")))
+        sql(back)
+    sql(f"UPDATE users SET signedup = UNIX_TIMESTAMP() WHERE userid = {SHE}")
+    names = page(me, "mentors.php")
+    check(f"with={HE}" in names and f"with={SHE}" not in names, "the mentors' page does not offer somebody who is new as knowing the place")
+    sql(f"UPDATE users SET signedup = UNIX_TIMESTAMP() - 90 * 86400 WHERE userid = {SHE}; UPDATE users SET laston = UNIX_TIMESTAMP() - 60, level = 40 WHERE userid = {HE}")
+    names = page(me, "mentors.php")
+    check(-1 < names.find(f"with={HE}") < names.find(f"with={SHE}"), "and puts whoever has come furthest first")
+    sql(f"UPDATE users SET laston = UNIX_TIMESTAMP() - 3600, level = 2 WHERE userid = {HE}")
+    write = "INSERT INTO mail (mail_read, mail_from, mail_to, mail_time, mail_subject, mail_text) VALUES (0, %d, %d, 1, '', 'Hello.')"
+    sql(write % (ME, SHE))
+    check(f"with={HE}" in door(page(me, "welcome.php"), "meet"), "whoever has had their hello makes room for the next")
+    sql(write % (ME, HE) + ";" + write % (ME, BOSS))
+    meet = door(page(me, "welcome.php"), "meet")
+    check("residents.php#work" in meet and "class='npc'" in meet, "with everybody written to, a resident who has work", words(meet))
+    n = asked("welcome.php")
+    check(n <= 24, "in 24 queries or fewer", n)
+    sql(f"INSERT INTO v4_resident_jobs (userid, day, resident, kind, ref, pay, state, taken, ends) VALUES ({ME}, CURDATE(), {folk[7]}, 'fetch', 1, 1, 'open', UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 400000)")
+    meet = door(page(me, "welcome.php"), "meet")
+    check("written to everybody" in meet and f"with={SHE}" in meet and "residents.php#work" not in meet, "and with a job on for one of them, where their letters are", words(meet))
+    sql("DELETE FROM v4_resident_jobs; DELETE FROM mail")
     sql(f"INSERT INTO v4_firms SELECT 900, {SHE}, class, kind, 'Red News', city, state, opened, till, day, tended, size, wa, wb, price, ads, upkeep, train, cover, wash, rough, rep, cond, morale, heat, stars, pull, manager, 'Come in.', ask, ver, st, NULL, 0 FROM v4_firms WHERE id = {firm}")
     sql("SET sql_mode = ''; INSERT INTO gangs (gangID, gangNAME, gangDESC, gangPREF, gangCAPACITY, gangRESPECT, gangPRESIDENT, gangVICEPRES) VALUES (73, 'Real Lot', 'x', 'RL', 5, 100, %d, %d)" % (SHE, SHE))
     sql(f"INSERT INTO v4_gang (gang, week, open, pitch, want_level) VALUES (73, '2020-W01', 1, 'Come in.', 0); UPDATE users SET gang = 73 WHERE userid = {SHE}")
@@ -183,6 +245,15 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Real Lot" in door(body, "gang") and "Red News" in door(body, "post") and "Ask &lt;me&gt;" in door(body, "meet") and "Pick them" in door(body, "meet"), "a players' gang, a players' company and a mentor come before all others", [words(door(body, x)) for x in ("meet", "gang", "post")])
     n = asked("welcome.php")
     check(n <= 24, "in 24 queries or fewer", n)
+    sql("UPDATE v4_firms SET hiring = '' WHERE id = 900")
+    check("Red News" in door(page(me, "welcome.php"), "post"), "a players' company with a place free needs no card for that")
+    sql(f"INSERT INTO blacklist (bl_ADDER, bl_ADDED, bl_COMMENT) VALUES ({SHE}, {ME}, '')")
+    check("Red News" not in door(page(me, "welcome.php"), "post"), "but its owner has to be on speaking terms with them")
+    sql("DELETE FROM blacklist; SET sql_mode = ''; INSERT INTO gangs (gangID, gangNAME, gangDESC, gangPREF, gangCAPACITY, gangRESPECT, gangPRESIDENT, gangVICEPRES) VALUES (74, 'Other Lot', 'x', 'OL', 5, 100, %d, %d)" % (HE, HE))
+    sql(f"INSERT INTO v4_gang (gang, week, open, pitch, want_level) VALUES (74, '2020-W01', 1, 'Come here.', 0); UPDATE users SET gang = 74 WHERE userid = {HE}")
+    gangs = json.loads(php("$out = []; foreach (range(1001, 1012) as $n) { $out[] = faces_gang(['userid' => $n, 'level' => 1])['id'] ?? 0; } echo json_encode($out);"))
+    check(set(gangs) == {73, 74}, "of two players' gangs, some newcomers are sent to the one and some to the other, and nobody to the residents'", gangs)
+    sql("DELETE FROM v4_gang WHERE gang = 74; DELETE FROM gangs WHERE gangID = 74; UPDATE users SET gang = 0 WHERE gang = 74")
     sql(f"UPDATE users SET signedup = UNIX_TIMESTAMP() - 40 * 86400 WHERE userid = {ME}")
     check("kin-card faces" not in page(me, "index.php"), "somebody who is not new is not shown the card")
 
@@ -192,6 +263,17 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql(f"UPDATE users SET signedup = UNIX_TIMESTAMP() - 600, level = 1 WHERE userid = {HE}")
     note = lambda: "Somebody new is in town" in page(me, "index.php")
     check(note() and f"viewuser.php?u={HE}" in page(me, "index.php") and note(), "a new player is named, with where to offer, and the line stays while they look")
+    role = one("SELECT id FROM staff_roles ORDER BY id LIMIT 1") or 1
+    for what, put, back in (("in federal jail", f"UPDATE users SET fedjail = 5 WHERE userid = {HE}", f"UPDATE users SET fedjail = 0 WHERE userid = {HE}"),
+                            ("whom they have blocked", f"INSERT INTO blacklist (bl_ADDER, bl_ADDED, bl_COMMENT) VALUES ({ME}, {HE}, '')", "DELETE FROM blacklist"),
+                            ("who has blocked them", f"INSERT INTO blacklist (bl_ADDER, bl_ADDED, bl_COMMENT) VALUES ({HE}, {ME}, '')", "DELETE FROM blacklist"),
+                            ("who asked not to be named", f"INSERT INTO v3_perks (userid, perk, bought) VALUES ({HE}, 'unnamed', 1)", f"DELETE FROM v3_perks WHERE userid = {HE} AND perk = 'unnamed'"),
+                            ("on the staff, where staff are off the boards", f"DELETE FROM settings WHERE conf_name = 'staff_boards'; INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('staff_boards', '1', 'string'); INSERT INTO users_roles (userid, staff_role) VALUES ({HE}, {role})",
+                             f"DELETE FROM settings WHERE conf_name = 'staff_boards'; DELETE FROM users_roles WHERE userid = {HE}")):
+        sql(put)
+        check(not note(), f"but not somebody {what}")
+        sql(back)
+    check(note(), "and with all that undone, they are named again")
     sql("UPDATE v4_prompts SET at = at - 7200 WHERE prompt = 'new-face'")
     sql(f"UPDATE users SET signedup = UNIX_TIMESTAMP() - 60 WHERE userid = {HE}")
     check(not note(), "two hours later it is gone, whoever else has come")

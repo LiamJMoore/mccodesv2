@@ -109,12 +109,13 @@ if (in_str('see', 8, '', $_GET) === 'record') {
 }
 if ((int)$ir['job'] === 0) {
     $jobs = job_openings();
-    $firm = faces_post($ir);
-    $hire = "<p class='quiet'>Companies hire as well, players&#39; and residents&#39; alike, and a post in one goes with a job in the city. " . ($firm === null ? "<a href='firms.php'>See who is looking</a>."
+    $post = firm_post_of((int)$userid);
+    $firm = $post === null ? faces_post($ir) : null;
+    $hire = $post !== null ? '' : "<p class='quiet'>Companies hire as well, players&#39; and residents&#39; alike, and a post in one goes with a job in the city. " . ($firm === null ? "<a href='firms.php'>See who is looking</a>."
         : "<a href='firms.php?f={$firm['id']}'>" . gang_show(e($firm['name'])) . '</a> ' . ($firm['wage'] > 0 ? 'would pay you ' . money_formatter($firm['wage']) . ' a day.' : 'has a place free.') . " <a href='firms.php'>See the others</a>.") . '</p>';
     echo '<h3>Find a job</h3>' . $said;
     if (!$jobs) {
-        echo "<section class='stop'>" . ui_icon('briefcase', 44) . ($firm === null ? '<h3>Nobody is hiring</h3>' : '<h3>The city has no jobs</h3>') . "<p>There are no jobs in the city right now. That has never stopped anyone here from making a living.</p>{$hire}"
+        echo "<section class='stop'>" . ui_icon('briefcase', 44) . ($firm === null && $post === null ? '<h3>Nobody is hiring</h3>' : '<h3>The city has no jobs</h3>') . "<p>There are no jobs in the city right now. That has never stopped anyone here from making a living.</p>{$hire}"
             . ((int)$ir['user_level'] === 2 ? "<a class='btn' href='staff_jobs.php?action=newjob'>Create the first job</a>" : "<a class='btn' href='criminal.php'>Try crime</a><p><a href='missions.php'>Missions</a> and the <a href='daily.php'>daily reward</a> pay too.</p>") . '</section>';
         $h->endpage();
         exit;

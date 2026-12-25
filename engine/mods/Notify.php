@@ -43,6 +43,12 @@ function event_rank(string $html, int $me): int
     return preg_match(MCC_NOTIFY_SALE, $html) === 1 ? 2 : 1;
 }
 
+/** What event_rank() gives 0, as a condition on `evTEXT`: a link to somebody other than $me whose name has no resident's mark. No backslashes, so that both databases read it alike. */
+function event_real_sql(int $me): string
+{
+    return "(`evTEXT` LIKE '%viewuser.php?u=%' AND `evTEXT` REGEXP 'viewuser[.]php[?]u=(?!{$me}[^0-9])[0-9]+[^>]*>(?![^<]*[(]residents?[)] *</a>)')";
+}
+
 /** What residents bought in a list of events (`text`), in one line of HTML. */
 function event_sales(array $rows): string
 {
@@ -74,18 +80,28 @@ function events_ranked(array $rows): array
 /**
  * What a player has not read, as [['type' => 'event'|'mail', 'time', 'text' => the event's HTML or the letter's subject, 'rank' => event_rank(), 'from', 'name'], ...]:
  * what other players did or wrote before anything else, however old it is. One query. once("notify_waiting_{$userid}", ...) for a page that has a bell.
+ * $old: bring the last events they have read as well, for home_events(), which finds them in once("events_read_{$userid}").
  */
-function notify_waiting(int $userid): array
+function notify_waiting(int $userid, bool $old = false): array
 {
     global $db;
     [$events, $mail] = MCC_NOTIFY_READ;
-    $out = [];
+    $out = $read = [];
     foreach ($db->all("(SELECT 'event' AS `what`, `evTIME` AS `at`, `evTEXT` AS `said`, 0 AS `by_id`, NULL AS `by_name` FROM `events` WHERE `evUSER` = ? AND `evREAD` = 0
-                        ORDER BY (`evTEXT` LIKE '%viewuser.php?u=%' AND `evTEXT` NOT LIKE '%(resident)%') DESC, `evTIME` DESC, `evID` DESC LIMIT {$events})
+                        ORDER BY " . event_real_sql($userid) . " DESC, `evTIME` DESC, `evID` DESC LIMIT {$events})
                        UNION ALL (SELECT 'mail', `m`.`mail_time`, `m`.`mail_subject`, `m`.`mail_from`, `u`.`username` FROM `mail` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`mail_from`
-                       WHERE `m`.`mail_to` = ? AND `m`.`mail_read` = 0 ORDER BY `m`.`mail_time` DESC, `m`.`mail_id` DESC LIMIT {$mail})", [$userid, $userid]) as $r) {
+                       WHERE `m`.`mail_to` = ? AND `m`.`mail_read` = 0 ORDER BY `m`.`mail_time` DESC, `m`.`mail_id` DESC LIMIT {$mail})"
+                       . ($old ? " UNION ALL (SELECT 'read', `evTIME`, `evTEXT`, `evID`, NULL FROM `events` WHERE `evUSER` = ? AND `evREAD` = 1 ORDER BY `evTIME` DESC, `evID` DESC LIMIT 20)" : ''), $old ? [$userid, $userid, $userid] : [$userid, $userid]) as $r) {
+        if ($r['what'] === 'read') {
+            $read[] = ['time' => (int)$r['at'], 'text' => (string)$r['said'], 'unread' => 0, 'id' => (int)$r['by_id']];
+            continue;
+        }
         $letter = $r['what'] === 'mail';
         $out[] = ['type' => (string)$r['what'], 'time' => (int)$r['at'], 'text' => (string)$r['said'], 'rank' => $letter ? ($r['by_name'] === null ? 1 : 0) : event_rank((string)$r['said'], $userid), 'from' => (int)$r['by_id'], 'name' => $r['by_name']];
+    }
+    if ($old) {
+        usort($read, fn (array $a, array $b): int => [$b['time'], $b['id']] <=> [$a['time'], $a['id']]);
+        once("events_read_{$userid}", fn (): array => $read);
     }
     return $out;
 }
@@ -93,7 +109,7 @@ function notify_waiting(int $userid): array
 /** notify_waiting(), asked once a page: the bell in the header has nearly always asked already. */
 function notify_page(int $userid): array
 {
-    return once("notify_waiting_{$userid}", fn (): array => notify_waiting($userid));
+    return once("notify_waiting_{$userid}", fn (): array => notify_waiting($userid, ui_here() === 'index.php'));
 }
 
 /**

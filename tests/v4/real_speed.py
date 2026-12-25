@@ -2,13 +2,14 @@
 """LMCodes: speed with three thousand residents in the game: how much the pages before and in a fight ask, that what is asked for all at once is what each
 source says by itself, who the minute's work touches, and that the counts and the lists go by a key.  python3 tests/v4/real_speed.py  (needs a fresh game from tools/dev/setup.php)
 
-Nothing here looks at a clock. How much is read is told by the database's own counters for one connection (Handler_read_...), not by how long it took."""
+How much is read is told by the database's own counters for one connection (Handler_read_...), not by how long it took."""
 import html
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
@@ -182,6 +183,106 @@ got = told("""$f = fn (int $a, int $d): array => ['attacker' => $a, 'defender' =
     }
     echo json_encode(array_map('intval', array_column($db->all('SELECT userid FROM v4_look_marks ORDER BY userid'), 'userid')));""" % (base + 1, base + 2, base + 3, base + 1))
 check(got == [3, base + 3], "goes to whoever starts on somebody and loses, but not between two residents: every fresh face is told on every page", got)
+
+print("\nCounted once")
+sql(f"UPDATE users SET hospital = 1 + MOD(userid, 9) WHERE userid > {base} AND MOD(userid, 100) = 0; UPDATE users SET jail = 1 + MOD(userid, 9) WHERE userid > {base} AND MOD(userid, 150) = 1; UPDATE users SET jail = 3 WHERE userid > {base} AND MOD(userid, 300) = 0")
+up = {h: num(f"SELECT COUNT(*) FROM users AS u INNER JOIN v4_residents AS r ON r.userid = u.userid WHERE r.state = 1 AND u.hospital = 0 AND u.jail = 0 AND MOD({h} + 24 - r.starts, 24) < 15") for h in range(24)}
+hours = "$h = []; foreach (range(0, 23) as $i) { $h[$i] = resident_up_count($i); } "
+kept = "$set = get_site_settings(); "
+sql("UPDATE settings SET conf_value = JSON_REMOVE(conf_value, '$.starts') WHERE conf_name = 'resident_marks'")
+got = told(kept + hours + "echo json_encode(['h' => $h, 'n' => resident_here_told()]);")
+check(got == {"h": list(up.values()), "n": MANY}, "with no round to go by, those who are up at any hour are counted", (got, up))
+sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'resident_paused'")
+got = told("$rows(); resident_run(0.0, 0, $more, 0); $first = $rows(); resident_run(0.0, 0, $more, 0); $o = ['first' => $first, 'again' => $rows()]; " + kept + hours + "$rows(); $o['h'] = $h; resident_up_count(12); $o['up'] = $rows(); $o['n'] = resident_here_told(); $o['told'] = $rows(); echo json_encode($o);")
+sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'resident_paused'")
+check(got.get("h") == list(up.values()) and got.get("n") == MANY, "a round leaves how many there are, and a page that goes by it says the same", (got, up))
+check(got.get("told", MANY) < 50 and got.get("up", MANY) < 700, "without reading everybody", got)
+check(got.get("again", 9 * MANY) < 2 * MANY, "and a round in which nobody comes or goes counts them once", got)
+got = told("""$o = []; $q = fn (): int => $db->num_queries; $o['a'] = resident_here_count(); $n = $q(); $o['b'] = resident_here_count(); $o['asked'] = $q() - $n;
+    $id = resident_depart(); $o['gone'] = resident_here_count(); $o['back'] = resident_arrive(0) === $id; $o['c'] = resident_here_count(); echo json_encode($o);""")
+check(got == {"a": MANY, "b": MANY, "asked": 0, "gone": MANY - 1, "back": True, "c": MANY}, "how many are here is counted once, and again when one has gone or come", got)
+got = told("""$o = []; foreach ($db->all('EXPLAIN SELECT STRAIGHT_JOIN `u`.`userid` FROM `v4_residents` AS `r` FORCE INDEX (`lately`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE ' . resident_up_sql('r', 'u') . ' ORDER BY `r`.`did_at` DESC, `r`.`userid` DESC LIMIT 6', [12]) as $r) { $o[$r['table']] = $r['possible_keys']; } echo json_encode($o);""")
+check(got.get("u") == "PRIMARY", "whether somebody is on their feet is never looked up by a key that ten thousand share", got)
+sold = num("SELECT MIN(k.sitemITEMID) FROM shopitems AS k INNER JOIN shops AS s ON s.shopID = k.sitemSHOP INNER JOIN cities AS c ON c.cityid = s.shopLOCATION WHERE c.cityminlevel <= 1")
+sql("DELETE FROM v3_recipes; DELETE FROM v3_recipe_parts")
+some = []
+for n, name, least, parts in ((901, "One is not sold", 1, (sold, 99999)), (902, "Later", 50, (sold,)), (903, "All sold", 1, (sold,))):
+    sql(f"INSERT INTO v3_recipes (id, name, result_item, min_level) VALUES ({n}, '{name}', 1, {least}); INSERT INTO v3_recipe_parts (recipe, item, qty) VALUES " + ", ".join(f"({n}, {i}, 1)" for i in parts))
+    some.append(told("echo json_encode(array_map(fn (int $l): bool => mission_facts(2, $l)['recipes'] > 0, [1, 34, 99]));"))
+check(some == [[False] * 3, [False, False, True], [True] * 3], "a mission to make something is given only when the parts of something can be bought", some)
+
+print("\nWho does the minute")
+CODE = re.search(r"'code' => '([^']+)'", open(os.path.join(ROOT, "config.php"), encoding="latin-1").read()).group(1)
+
+
+def setting(name, value):
+    sql(f"UPDATE settings SET conf_value = '{value}' WHERE conf_name = '{name}'")
+
+
+def left(page, clock, ago):
+    """Open a page with the minute, the coins and the residents' round due for so many seconds, when clock.php last ran so long ago: which of the three it left alone.
+    Slow machines: what took so long that the answer could be another is done again."""
+    for _ in range(9):
+        t = int(time.time())
+        setting("engine_clock_at", t - clock)
+        for k in ("engine_coin_due", "engine_resident_due"):
+            setting(k, t - ago)
+        sql(f"UPDATE cron_times SET last_run = NOW() - INTERVAL {60 + ago} SECOND WHERE name = 'minute-1'")
+        was = sql("SELECT last_run FROM cron_times WHERE name = 'minute-1'")
+        p.get(page)
+        out = {"minute": sql("SELECT last_run FROM cron_times WHERE name = 'minute-1'") == was, "coins": num("SELECT conf_value FROM settings WHERE conf_name = 'engine_coin_due'") == t - ago, "round": num("SELECT conf_value FROM settings WHERE conf_name = 'engine_resident_due'") == t - ago}
+        if time.time() - t < 12:
+            break
+    return out
+
+
+with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
+    p = Session(srv.base)
+    p.login("player1", "playerpass1")
+    p.get("/index.php")
+    sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
+    setting("use_timestamps_over_crons", 1)
+    check(left("/index.php", 30, 3) == {"minute": True, "coins": True, "round": True}, "while clock.php runs, a page leaves it what has only just fallen due")
+    check(left("/live.php", 30, 3)["round"] and left("/live.php", 30, 3)["minute"], "and so does an open tab")
+    got = left("/index.php", 30, 60)
+    check(not got["minute"] and not got["coins"], "what it does not come for, a page does after all", got)
+    check(not left("/live.php", 30, 60)["round"], "or an open tab")
+    got = left("/index.php", 3600, 3)
+    check(not got["minute"] and not got["coins"], "and where it has stopped, or never ran, nobody waits for it", got)
+    check(not left("/live.php", 3600, 3)["round"], "nor does an open tab")
+    setting("use_timestamps_over_crons", 0)
+    sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
+    setting("engine_resident_due", 4000000000)
+
+    # the lists
+    sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangPREF, gangAMENT, gangRESPECT, gangCAPACITY, gangPRESIDENT) VALUES (900, 'Lamp Lodge 9 (residents)', '', '', '', 100, 5, 2); UPDATE users SET gang = 900 WHERE userid = 2")
+    body = p.get("/userlist.php")[2]
+    row = next((r for r in re.findall(r"<li class='real.*?</li>", body, re.S) if "Lamp Lodge 9" in r), "")
+    check(row != "" and "resident" not in words(row), "a player in a residents' gang has nothing in their row that says they are one", row)
+    check(f">Residents <small>{MANY:,}<" in body, "the list knows how many residents there are")
+    now_up = p.get("/usersonline.php")[2]
+    check("text-overflow" not in open(os.path.join(ROOT, "css", "page", "usersonline.css"), encoding="latin-1").read() and "faces" in now_up, "no name is cut short on the page of who is about")
+    sql("UPDATE users SET gang = 0 WHERE userid = 2; DELETE FROM gangs WHERE gangID = 900")
+
+# a page has the residents' lock when clock.php comes: it waits a moment, or that minute's turns are lost
+hour = php("echo date('G');")
+sql(f"UPDATE v4_residents SET due = 4000000000, starts = {hour}; UPDATE v4_residents SET due = 1 ORDER BY userid LIMIT 3")
+setting("resident_paused", 0)
+hold = subprocess.Popen(["php", "-r", "chdir($argv[1]); $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $MCC_BOOT = 'public'; require 'engine/boot.php'; ob_end_clean(); global $db; $db->value(\"SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 9)\"); echo \"held\\n\"; fgets(STDIN);", ROOT], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
+hold.stdout.readline()
+code = "define('MCC_CITY_CLOCK', true); echo json_encode(['turns' => resident_run(9000.0, 3, $more, 0)]);"
+clock = subprocess.Popen(["php", "-r", "chdir($argv[1]); $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $MCC_BOOT = 'public'; require 'engine/boot.php'; ob_end_clean(); global $db; echo \"here\\n\"; ob_implicit_flush(); " + code, ROOT], stdout=subprocess.PIPE, text=True, cwd=ROOT)
+clock.stdout.readline()
+for _ in range(400):                                             # until it stands in the line, or has gone away
+    if clock.poll() is not None or num("SELECT COUNT(*) FROM information_schema.processlist WHERE db = DATABASE() AND info LIKE '%GET_LOCK%mcc_residents%' AND id <> CONNECTION_ID()"):
+        break
+    time.sleep(0.01)
+hold.stdin.write("\n")
+hold.stdin.flush()
+said = clock.communicate(timeout=60)[0]
+hold.wait()
+check('"turns":3' in said, "a page that is at it when clock.php comes does not cost the residents their minute", said)
+setting("resident_paused", 1)
 
 print("\n" + (f"{failed} failed" if failed else "all good"))
 sys.exit(1 if failed else 0)

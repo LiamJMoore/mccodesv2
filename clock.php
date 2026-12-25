@@ -46,7 +46,7 @@ backstage(function (): void {
 $set = get_site_settings();
 city_wound();
 city_scene_clocks();
-$turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time(), (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')), true, 3 * resident_times($last, time())]), 0);
+$turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time(), resident_here_told()), true, 3 * resident_times($last, time())]), 0);
 $told = (int)backstage(fn () => push_round(), 0);
 backstage(fn () => courier_ai_round());                              // last, because it can wait most of a minute for an answer (CourierWriter.php)
 echo date('H:i:s'), ', ', (int)round((hrtime(true) - $began) / 1e6), ' ms: ', $turns, ' turns for residents, ', $told, " told\n";

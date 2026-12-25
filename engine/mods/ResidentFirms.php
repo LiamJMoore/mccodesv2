@@ -23,7 +23,7 @@ declare(strict_types=1);
  *   - The best company can always be a player's. Residents clean no money, sell nothing by contract, have nothing of their own make on the shelf, get no city work, and at a post they are worth less than a player.
  *   - No player can get at their money. What they put by is in no pocket and in no bank: it cannot be mugged, burgled, borrowed, bid for or won, and no company of theirs can be bought by a player.
  *   - A player can have a post in one. The wage is new money for no work, so it is small: a hired hand's, and never more than MCC_RESIDENT_POST_PAY percent
- *     of an ordinary day at their level (about $550 at level 5, $3,500 at 20, $11,000 at 50). No raises and no thank-you money. MCC_RESIDENT_POSTS players in a small company and one more for each size;
+ *     of an ordinary day at their level (about $550 at level 5, $3,500 at 20, $11,000 at 50). It goes up and down with the level, once a day (resident_firm_look()). No other raises, and thanks without money. MCC_RESIDENT_POSTS players in a small company and one more for each size;
  *     nobody who shares a computer or an address with another who has such a post; and whoever is away for MCC_RESIDENT_POST_AWAY seconds makes way.
  *     Residents never hold the last place at a post, and one of them goes when a player wants theirs.
  *
@@ -83,11 +83,18 @@ resident_does('stall', ['tailor' => 2, 'fence' => 2, 'pawn' => 2, 'butcher' => 1
 
 /* ---- the trades, and what there is to live on in each ---- */
 
+/** How many residents there are, for the trades and the stalls. Residents.php counts them once for everybody, if it can. */
+function resident_firm_here(): int
+{
+    global $db;
+    return function_exists('resident_here_count') ? resident_here_count() : (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+}
+
 /** What the trades look like now, asked once a step: ['here' => residents, 'pull' => kind => trade after its customers, in ordinary companies]. Players' companies are in it: it is residents who make room for them. */
 function resident_firm_trades(): array
 {
     global $db;
-    return $GLOBALS['mcc_resident_trades'] ??= ['here' => (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1'),
+    return $GLOBALS['mcc_resident_trades'] ??= ['here' => resident_firm_here(),
         'pull' => array_map(fn (string $n): float => (int)$n / 100, array_column($db->all("SELECT `kind`, SUM(`pull`) AS `n` FROM `v4_firms` WHERE `state` = 'open' GROUP BY `kind` ORDER BY `kind`"), 'n', 'kind'))];
 }
 
@@ -249,7 +256,7 @@ function resident_firms_step(array &$m, float $ms = MCC_RESIDENT_FIRM_MS): void
         return;                                                          // the books first: an owner looks at last night's figures
     }
     // anybody can have a post, from level 1, so there are always some to be had: then nobody waits until a resident has the money (a clock set a day off or more is somebody's who wants none opened)
-    if ((int)($m['firm'] ?? 0) < $now + 86400 && resident_firm_trades()['here'] >= MCC_RESIDENT_FIRM_LEAST && resident_firm_posts_free() < MCC_RESIDENT_POSTS_FREE) {
+    if ((int)($m['firm'] ?? 0) < $now + 86400 && resident_firm_posts_free() < MCC_RESIDENT_POSTS_FREE && resident_firm_trades()['here'] >= MCC_RESIDENT_FIRM_LEAST) {
         resident_firm_open();
     }
     $open = (int)($m['firm'] ?? 0) <= $now;
@@ -326,7 +333,8 @@ function resident_firm_think(int $id, bool $open = true): void
                     }
                 }
             }
-            if (isset($own[1]) && empty($own[1]['st']['down']) && random_int(1, 2000) <= $drive && ($kind = resident_firm_choose($u, $p['saved'], 1)) !== '' && MCC_FIRMS[$kind]['price'] >= 1.2 * firm_worth($own[1]) && MCC_FIRMS[$kind]['price'] > MCC_FIRMS[$own[1]['kind']]['price']) {
+            if (isset($own[1]) && empty($own[1]['st']['down']) && random_int(1, 2000) <= $drive && ($kind = resident_firm_choose($u, $p['saved'], 1)) !== '' && MCC_FIRMS[$kind]['price'] >= 1.2 * firm_worth($own[1]) && MCC_FIRMS[$kind]['price'] > MCC_FIRMS[$own[1]['kind']]['price']
+                && !array_filter(resident_firm_people($own[1]['id']), fn (array $x): bool => (int)$x['user_level'] !== 0)) {      // not over the head of a player who works there
                 resident_firm_down($own[1], ', to go in for something bigger', 1);
                 firm_save($own[1]);
             }
@@ -1026,6 +1034,20 @@ function resident_firm_full(array $f, string $post): ?string
     return resident_firm_free($f['kind'], $f['size'], $posts)[$post] < 1 ? 'Every place at that post is taken by a player.' : null;
 }
 
+/** Once a week an owner who minds the place has a word of thanks for a player who saw to something that did it good (FirmTurn.php). A word, never a purse: it goes on their card, and there is no money in it. The company is locked. */
+function resident_firm_thanks(array &$f, array $staff): void
+{
+    global $db;
+    $players = array_map('intval', array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0), 'userid'));
+    if (!$players || !empty($f['st']['slack']) || (int)($f['st']['thanked'] ?? 0) > firm_today() - 7) {
+        return;
+    }
+    $t = $db->row('SELECT `userid`, `day` FROM `v4_firm_turns` WHERE `userid` IN (' . implode(', ', $players) . ") AND `firm` = ? AND `day` BETWEEN ? AND ? AND `closed` = 1 AND `counted` <> '' AND `won` <> 0 AND `thanks` = 0 ORDER BY `day` DESC, `at` LIMIT 1", [$f['id'], firm_today() - MCC_TURN_THANK_DAYS + 1, firm_today() - 1]);
+    if ($t !== null) {
+        firm_turn_thank($f, (int)$t['userid'], (int)$t['day'], false);
+    }
+}
+
 /** The owner's round of one company, once a day. */
 function resident_firm_look(int $id): void
 {
@@ -1049,11 +1071,12 @@ function resident_firm_look(int $id): void
             $db->exec('DELETE FROM `v4_firm_log` WHERE `firm` = ? AND `at` < ?', [$id, time() - MCC_RESIDENT_FIRM_KEEP * 43200]);
         }
         $staff = resident_firm_people($id);
-        foreach ($staff as $s) {                                         // somebody who has begun again from level 1 is paid as anybody there is
-            $most = (int)$s['user_level'] !== 0 ? resident_post_wage($f['kind'], $s['post'], (int)$s['level']) : PHP_INT_MAX;
-            if ((int)$s['wage'] > $most) {
-                $db->exec('UPDATE `v4_firm_staff` SET `wage` = ? WHERE `userid` = ?', [$most, (int)$s['userid']]);
-                event_add((int)$s['userid'], e($f['name']) . ' pays by level, and yours is not what it was. It is ' . money_formatter($most) . ' a day from now on.');
+        foreach ($staff as $s) {                                         // a player is paid by their level, whichever way it has gone since yesterday
+            $had = (int)$s['wage'];
+            $pays = (int)$s['user_level'] !== 0 ? resident_post_wage($f['kind'], $s['post'], (int)$s['level']) : $had;
+            if ($pays !== $had) {
+                $db->exec('UPDATE `v4_firm_staff` SET `wage` = ? WHERE `userid` = ?', [$pays, (int)$s['userid']]);
+                event_add((int)$s['userid'], e($f['name']) . ($pays > $had ? ' pays by level, and you have gone up in the world. Your wage is ' : ' pays by level, and yours is not what it was. It is ') . money_formatter($pays) . ' a day from now on.');
             }
         }
         if (empty($f['st']['down'])) {
@@ -1067,6 +1090,7 @@ function resident_firm_look(int $id): void
                 if (empty($f['st']['slack']) || $today - $f['tended'] >= 5) {
                     resident_firm_tend($f, $p);
                 }
+                resident_firm_thanks($f, $staff);
                 resident_firm_crew($f);
                 resident_firm_card($f);
             }
@@ -1092,9 +1116,11 @@ function resident_firm_answer(array $ask): void
             return;
         }
         $id = (int)$a['userid'];
-        $wage = (int)$a['wage'];
+        $wage = resident_post_wage($f['kind'], $a['post'], (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$id], 0));
+        if ($wage !== (int)$a['wage']) {                                 // paid by the level they have now, not the one they asked at
+            $db->exec('UPDATE `v4_firm_asks` SET `wage` = ? WHERE `id` = ?', [$wage, (int)$a['id']]);
+        }
         $why = $f['state'] !== 'open' ? 'The doors are shut.' : (resident_firm_full($f, $a['post'])
-            ?? ($wage > resident_post_wage($f['kind'], $a['post'], (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$id], 0)) ? 'They do not pay that much.' : null)
             ?? (resident_firm_room($f, $wage) ? null : 'There is not enough in the till to promise anybody a wage. Try again in a few days.')
             ?? (resident_firm_kin($id) ? 'Somebody who shares your computer or your address has a post with a resident already, and one between you is all there is.' : null));
         if ($why === null && firm_free($f, $a['post']) < 1) {            // a resident makes way
@@ -1270,7 +1296,7 @@ function resident_stall(array $r, array $u): bool
     $id = (int)$u['userid'];
     $lines = $db->all('SELECT `id` FROM `v3_stall_stock` WHERE `userid` = ? ORDER BY `id`', [$id]);
     $has = $lines || $db->value('SELECT 1 FROM `v3_stalls` WHERE `userid` = ?', [$id]) !== null;
-    if (!$has && ((int)$u['level'] < 10 || (int)$db->value('SELECT COUNT(*) FROM `v3_stalls` AS `s` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `s`.`userid`') >= resident_stalls_want((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')))) {
+    if (!$has && ((int)$u['level'] < 10 || (int)$db->value('SELECT COUNT(*) FROM `v3_stalls` AS `s` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `s`.`userid`') >= resident_stalls_want(resident_firm_here()))) {
         return false;
     }
     $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = ?', [$id]);

@@ -170,9 +170,11 @@ function jail_page(string $said = ''): void
         $npc = locked_kind($r) === 'residents';
         $gold = $first && $chance >= MCC_BUST_FAIR[0] && $id !== $userid;
         $first = $first && !$gold;
+        $sign = $me['jail'] > 0 || $id === $userid ? '' : ($clerk['sign'])($id);
+        $others = $sign === '' ? $others : 'in the other wings';     // with a signature anybody can be got out
         echo $apart($r) . '<li' . (real_person($r) ? " class='real'" : '') . "><div class='cell'>" . art_face_img($id, 84) . "<i></i></div><div class='who'><b>" . (trim((string)$r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$id}'>" . plate_name($id, $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . '</small><p>' . (reason_html($r['jail_reason']) ?: 'Nobody wrote down why.') . "</p></div><b class='left'>{$r['jail']} min</b>"
             . ($me['jail'] > 0 || $id === $userid ? '' : "<div class='out'>" . ($chance === 0 || ($npc && $chance < MCC_BUST_FAIR[1]) ? '' : play_form("jailbust.php?ID={$id}", 'jail', "<button class='" . ($gold ? '' : 'ghost') . "'>Bust, {$chance}%</button>", [], '', $token))
-                . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'" . ($me['money'] < $bail ? ' disabled' : '') . '>Bail ' . money_formatter($bail) . '</button>', [], '', $token) . ($npc ? '' : "<a class='btn ghost' href='inside.php?t=gate&amp;u={$id}'>Send something in</a>") . ($clerk['sign'])($id) . '</div>') . '</li>';
+                . play_form("jailbail.php?ID={$id}", 'jail', "<button class='ghost'" . ($me['money'] < $bail ? ' disabled' : '') . '>Bail ' . money_formatter($bail) . '</button>', [], '', $token) . ($npc ? '' : "<a class='btn ghost' href='inside.php?t=gate&amp;u={$id}'>Send something in</a>") . $sign . '</div>') . '</li>';
     }
     echo '</ul>' . locked_rest($in, $shown, $others);
 }

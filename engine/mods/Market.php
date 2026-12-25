@@ -46,9 +46,11 @@ function market_list(int $userid, int $inv_id, int $qty, int $price, string $cur
         if (!item_take_row($userid, $inv_id, $qty)) {
             return false;
         }
-        $same = (int)$db->value('SELECT `imID` FROM `itemmarket` WHERE `imITEM` = ? AND `imPRICE` = ? AND `imADDER` = ? AND `imCURRENCY` = ? LIMIT 1', [$item['itmid'], $price, $userid, $currency], 0);
-        // added to a listing at the same price if it is still there; the last of it may have been bought a moment ago
-        if ($same === 0 || $db->exec('UPDATE `itemmarket` SET `imQTY` = `imQTY` + ? WHERE `imID` = ?', [$qty, $same]) !== 1) {
+        $same = $db->row('SELECT `imID`, `imQTY`, `imTIME` FROM `itemmarket` WHERE `imITEM` = ? AND `imPRICE` = ? AND `imADDER` = ? AND `imCURRENCY` = ? LIMIT 1', [$item['itmid'], $price, $userid, $currency]);
+        // added to a listing at the same price if it is still there; the last of it may have been bought a moment ago. It is then as old as its goods are
+        // on the average, none counted for older than it matters: a new load has other players' first pick again (resident_first_pick), and one more a day does not start the clock afresh
+        $since = $same === null ? 0 : time() - intdiv(min(time() - (int)$same['imTIME'], MCC_RESIDENT_PICK) * (int)$same['imQTY'], (int)$same['imQTY'] + $qty);
+        if ($same === null || $db->exec('UPDATE `itemmarket` SET `imQTY` = `imQTY` + ?, `imTIME` = ? WHERE `imID` = ?', [$qty, $since, (int)$same['imID']]) !== 1) {
             $db->insert('itemmarket', ['imITEM' => $item['itmid'], 'imADDER' => $userid, 'imPRICE' => $price, 'imCURRENCY' => $currency, 'imQTY' => $qty, 'imTIME' => time()]);
         }
         if ((int)($ir['user_level'] ?? 1) !== 0) {                     // staff read these for players. A thousand residents would bury them

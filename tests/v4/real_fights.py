@@ -94,6 +94,33 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql(f"UPDATE users SET hospital = 0 WHERE userid IN ({inn(weak)})")
     check("targets.php#near" in p.get("/battletent.php")[2], "the tent sends people straight to it")
 
+    print("Behind for their level")
+    # level 30, a weapon in hand, and no stronger than on the first day: everybody near their level would flatten them
+    sql(f"UPDATE users SET level = 30, location = 1 WHERE userid IN ({inn(hard)})")
+    sql(f"UPDATE userstats SET strength = 9000, agility = 9000, guard = 9000 WHERE userid IN ({inn(hard)})")
+    sql("UPDATE users SET level = 30 WHERE userid = 2")
+    b = page_of(p.get("/targets.php")[2])
+    said = b.split("tg-bare")[1].split("</p>")[0] if "tg-bare" in b else ""
+    check(len(rows(section(b, "tg-near"))) == 3 and "fight to take yet" in said and "gym.php" in said and "battletent.php" in said and "to=23" in said, "an armed player who would lose to everybody near their level is told what to do first", said)
+    door = php("$r = faces_fight($db->row('SELECT * FROM `users` WHERE `userid` = 2')); echo $r['userid'] ?? 'none', isset($r['tent']) ? ' tent' : '';")
+    check(door.isdigit() and int(door) in weak, "and the fight door has one of them behind it", door)
+    away = weak[0]
+    sql(f"INSERT INTO v3_travel (userid, dest, left_at, arrives, way, event, choice, note) VALUES ({away}, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 9000, 'rail', '', '', '')")
+    sql(f"UPDATE users SET jail = 30 WHERE userid = {weak[1]}")
+    sql(f"UPDATE users SET hospital = 30 WHERE userid = {weak[2]}")
+    sql(f"UPDATE v4_residents SET state = 2 WHERE userid = {weak[3]}")
+    sql(f"UPDATE users SET hp = 1 WHERE userid = {weak[4]}")
+    pool = json.loads(php("echo json_encode(array_map('intval', array_column(resident_match_pool($db->row('SELECT * FROM `users` WHERE `userid` = 2'), true), 'userid')));"))
+    check(set(pool) & set(weak) == {weak[5]}, "nobody on a journey, in a cell, in bed, gone for good or out cold is drawn", (pool, weak))
+    sql("UPDATE users SET hp = 20 WHERE userid = 2")
+    check("You are hurt" in page_of(p.get("/targets.php")[2]), "and something else when they are hurt")
+    sql("DELETE FROM v3_travel")
+    sql(f"UPDATE v4_residents SET state = 1 WHERE userid = {weak[3]}")
+    sql(f"UPDATE users SET jail = 0, hospital = 0, hp = maxhp WHERE userid IN ({inn(weak)})")
+    sql(f"UPDATE users SET level = 2 WHERE userid IN ({inn(hard)})")
+    sql(f"UPDATE userstats SET strength = 11, agility = 11, guard = 11 WHERE userid IN ({inn(hard)})")
+    sql("UPDATE users SET level = 1, hp = 100 WHERE userid = 2")
+
     print("Players near your level")
     folk = lambda: section(page_of(p.get("/targets.php")[2]), "tg-folk")
     sql("UPDATE users SET level = 3, laston = UNIX_TIMESTAMP() - 300, signedup = UNIX_TIMESTAMP() WHERE userid = 3")
@@ -130,7 +157,18 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("INSERT INTO v4_targets (tg_ADDER, tg_ADDED) VALUES (2, 3)")
     b = page_of(p.get("/targets.php")[2])
     check(b.index("In reach") < b.index("id='near'") and "Nobody in mind" not in b, "targets of their own come first")
+    [gone, trip, mate] = weak[:3]
+    sql(f"INSERT INTO v4_targets (tg_ADDER, tg_ADDED) VALUES (2, {gone}), (2, {trip}), (2, {mate})")
+    sql(f"INSERT INTO v3_travel (userid, dest, left_at, arrives, way, event, choice, note) VALUES ({trip}, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP() + 9000, 'rail', '', '', '')")
+    sql(f"UPDATE users SET location = 0 WHERE userid = {gone}")
+    sql(f"UPDATE v4_residents SET state = 2 WHERE userid = {gone}")
+    sql(f"UPDATE users SET gang = 77 WHERE userid IN (2, {mate})")
+    b = page_of(p.get("/targets.php")[2]).split("id='near'")[0]
+    check("Has left the city" in b and "Out of town" in b and "In your own gang" in b and not any(f"attack.php?ID={i}'" in b for i in (gone, trip, mate)), "on your own list there is no Attack for one who has left, is on a journey, or is in your gang", b[-1500:])
+    b = page_of(p.get(f"/viewuser.php?u={gone}")[2])
+    check("will not be back" in b and "attack.php" not in b and "bounties.php?target" not in b and "action=add" not in b, "nor on the profile of one who has left")
     sql("DELETE FROM v4_targets")
+    sql("UPDATE users SET gang = 0")
 
     print("The jail")
     sql(f"UPDATE users SET jail = 50 + userid % 7, jail_reason = 'Loitering' WHERE userid IN ({inn(ids)})")
@@ -184,7 +222,33 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     but = {who(x): re.search(r"<a class='(btn[^']*)' href='attack", x).group(1) for part in boards for x in rows(part[1])}
     check([but[str(k)] for k in (4, 3, ids[0], ids[1], ids[2], ids[3])] == ["btn ghost", "btn", "btn", "btn ghost", "btn", "btn ghost"], "Attack is quiet for somebody far above them, or a price that would not be paid", but)
     check(b.count("class='poster'") == 6 and b.count(" class='real'") == 2, "nobody is lost between the two, and the players are marked")
+    # and a seventh; of them one is in your gang, one on a journey, one out cold
+    sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, status, reason, reason_n, ends) VALUES ({trip}, 2, 700, UNIX_TIMESTAMP(), 'open', '', 0, UNIX_TIMESTAMP() + 9999)")
+    sql(f"UPDATE users SET gang = 77 WHERE userid IN (2, {ids[0]})")
+    sql(f"UPDATE users SET hp = 1 WHERE userid = {ids[2]}")
+    b = page_of(p.get("/bounties.php")[2])
+    card = {who(x): x for x in rows(b.split("class='desk'")[0])}
+    check("<span class='act'>In your gang</span>" in card[str(ids[0])] and "attack.php" not in card[str(ids[0])], "the board has no Attack on your own gang-mate, and says why", card[str(ids[0])])
+    their = page_of(p.get(f"/viewuser.php?u={ids[0]}")[2])
+    check("attack.php" not in their and "bounties.php?target" in their, "nor has their profile")
+    check("Out of town" in card[str(trip)] and "attack.php" not in card[str(trip)] + card[str(ids[2])] and "attack.php?ID=3'" in card["3"], "nor on somebody on a journey or out cold", card[str(trip)])
+    check(b.count('value="Withdraw"') + b.count("value='Withdraw'") == 1 and "$700" in b.split("Your open bounties")[1][:400], "your own open prices are listed from what the board has read")
+    sql(f"UPDATE users SET gang = 0, hp = maxhp, location = 1")
+    sql("DELETE FROM v3_travel")
+    sql(f"UPDATE v4_residents SET state = 1 WHERE userid = {gone}")
     sql("DELETE FROM v3_bounties")
+
+    print("The races")
+    for a, c, back in ((3, 4, 9000), (ids[0], ids[1], 100), (ids[2], ids[3], 90), (ids[4], ids[5], 80), (ids[6], ids[7], 70)):
+        sql(f"INSERT INTO v4_motor_duels (from_user, to_user, day, course, stake, car, plan, expires, status, winner, closed, run) VALUES ({a}, {c}, CURDATE(), 1, 100, 0, 'hard', UNIX_TIMESTAMP() + 9000 - {back}, 'done', {c}, UNIX_TIMESTAMP() - {back}, '')")
+    races = lambda: [re.findall(r"u=(\d+)", x) for x in rows(p.get("/motors.php?v=race")[2].split("<h5>Raced lately</h5>")[1].split("</ul>")[0])]
+    r = races()
+    check(r == [["4", "3"], [str(ids[7]), str(ids[6])], [str(ids[5]), str(ids[4])]], "two players' race comes before those the residents have had since", r)
+    sql("INSERT INTO v3_perks (userid, perk, value, bought) VALUES (4, 'unnamed', '1', 1)")
+    r = races()
+    check(len(r) == 3 and "4" not in sum(r, []), "unless one of them has asked not to be named", r)
+    sql("DELETE FROM v3_perks")
+    sql("DELETE FROM v4_motor_duels")
 
     print("After a fight, and before the first house")
     sql("UPDATE users SET level = 1, energy = maxenergy, hp = maxhp WHERE userid = 2")
@@ -218,6 +282,27 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         code, _, b = p.get("/" + page)
         n, size = int(re.search(r'class="foot">(\d+) queries', b).group(1)), len(gzip.compress(b.encode("latin-1")))
         check(code == 200 and n <= 24 and size <= 24000 and not BAD.search(b), f"{page}: {n} queries, {size} bytes", BAD.findall(b))
+    # somebody with everything a profile has room for: a gang, a company, a price, perks, a follower, a family and a gun with papers; and a car
+    sql("INSERT INTO gangs (gangNAME, gangDESC, gangPREF, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangAMENT) VALUES ('The Marked Cards', '', 'MC', 100, 3, 3, 9, '')")
+    mob = one("SELECT MAX(gangID) FROM gangs")
+    boss = ids[0]
+    sql(f"INSERT INTO gangs (gangNAME, gangDESC, gangPREF, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangAMENT) VALUES ('The Night Post (residents)', '', 'NP', 100, {boss}, {boss}, 9, '')")
+    sql(f"UPDATE users SET gang = {mob} WHERE userid IN (2, 3)")
+    sql(f"UPDATE users SET gang = (SELECT MAX(gangID) FROM gangs), hospital = 0, jail = 0 WHERE userid = {boss}")
+    php(f"foreach ([2, 3, {boss}] as $i) {{ $db->exec('UPDATE `users` SET `money` = 90000000, `level` = 40 WHERE `userid` = ?', [$i]); $GLOBALS['ir'] = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$i]); firm_open($i, 'stand', \"Number {{$i}} Paper\", 1); }}")
+    check(one(f"SELECT COUNT(*) FROM v4_firms WHERE owner IN (2, 3, {boss})") == "3", "each has a company", sql("SELECT owner, name FROM v4_firms LIMIT 9"))
+    for i in (2, 3, boss):
+        sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, status, reason, reason_n, ends) VALUES ({i}, 4, 5000, UNIX_TIMESTAMP(), 'open', '', 0, UNIX_TIMESTAMP() + 9999)")
+        sql(f"INSERT INTO v3_perks (userid, perk, value, bought) VALUES ({i}, 'name_colour', '#FFC857', 1)")
+        sql(f"INSERT INTO v4_follow (userid, kind, target, name, since) VALUES (4, 'p', {i}, 'x', 1)")
+        sql(f"INSERT INTO v4_motor_cars (userid, model, cond, ceiling, paint, taken) VALUES ({i}, 'pico', 90, 95, 'tan', 1)")
+        sql(f"INSERT INTO v4_families (userid, name, crest, founded, born) VALUES ({i}, 'Lott', '', 1, 1) ON DUPLICATE KEY UPDATE name = 'Lott'")
+        sql(f"INSERT INTO v4_arms (item, owner, place, quality, maker, fitted, have, name, past, born, engraved, cities) VALUES ({gun}, {i}, 'equip_primary', 80, '', '', '', '', '', 1, '', '')")
+    for page, says in (("viewuser.php?u=3", "$5,000 on their head"), (f"viewuser.php?u={boss}", "$5,000 on their head"), ("viewuser.php?u=2", "Your nameplate"), ("motors.php?v=race", "Challenge a driver")):
+        p.get("/" + page)
+        code, _, b = p.get("/" + page)
+        n, size = int(re.search(r'class="foot">(\d+) queries', b).group(1)), len(gzip.compress(b.encode("latin-1")))
+        check(code == 200 and says in b and n <= 24 and size <= 24000 and not BAD.search(b), f"{page} of somebody with all of it: {n} queries, {size} bytes", (says in b, BAD.findall(b)))
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     check(not re.search(r"PHP (Warning|Fatal|Notice|Deprecated)|SQL|fault", log), "and nothing went wrong behind them", re.findall(r".*(?:PHP (?:Warning|Fatal|Notice)|SQL|fault).*", log)[:3])
 print("\n" + (f"{failed} failed" if failed else "all good"))

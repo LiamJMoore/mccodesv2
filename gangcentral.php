@@ -107,11 +107,11 @@ $keep += $who === 'all' ? [] : ['who' => $who];
 $front = fn (array $g): string => crew_front($g, $known[(int)$g['gangID']], crew_action($g, $me, http_build_query($keep + ($page > 1 ? ['p' => $page] : []))), (int)$g['gangID'] === $mine ? " <span class='tag gold'>Yours</span>" : '');
 $both = $real && $npc;
 if ($real) {
-    echo ($both ? "<h4 class='crew-by'>Run by players</h4>" : '') . "<div class='street'>" . implode('', array_map($front, $real)) . ($both || $letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>';
+    echo ($both ? "<h4 class='crew-by'>Run by players</h4>" : '') . "<div class='street'>" . implode('', array_map($front, $real)) . ($npc || $letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>';
 }
 if ($npc) {
-    echo ($both || $who === 'all' ? "<h4 class='crew-by'>Run by residents</h4>" . ($letters !== null ? "<p class='quiet crew-why'>Played by the computer. One of them gets up when a player wants a chair.</p>" : '') : '') . ($fronts ? "<div class='street'>" . implode('', array_map($front, $fronts)) . ($letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>' : '')
-        . ($lines ? ($fronts ? "<h4 class='crew-by'>The rest of them</h4>" : '') . crew_lines($lines, $me['level'], $letters !== null) : '');
+    echo ($both || $who === 'all' ? "<h4 class='crew-by'>Run by residents</h4>" . ($letters !== null ? "<p class='quiet crew-why'>Played by the computer. One of them gets up when a player wants a chair.</p>" : '') : '') . ($fronts ? "<div class='street'>" . implode('', array_map($front, $fronts)) . ($lines || $letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>' : '')
+        . ($lines ? ($fronts ? "<h4 class='crew-by'>The other residents&rsquo; gangs</h4>" : '') . crew_lines($lines, $me['level'], $letters !== null) : '');
 }
-echo ($letters !== null && !$fronts && ($npc || !$real) ? "<div class='street'>" . crew_lot((int)$ir['money']) . '</div>' : '') . talk_pager($page, max(1, (int)ceil($all / MCC_CREW_PAGE)), fn (int $n): string => $to($keep + ['p' => $n])) . '</div>';
+echo ($letters !== null && ($npc ? $lines || !$fronts : !$real) ? "<div class='street'>" . crew_lot((int)$ir['money']) . '</div>' : '') . talk_pager($page, max(1, (int)ceil($all / MCC_CREW_PAGE)), fn (int $n): string => $to($keep + ['p' => $n])) . '</div>';
 $h->endpage();

@@ -9,6 +9,7 @@ declare(strict_types=1);
  *   real_list($rows, $line)              or the whole of such a list at once, with the heading where the residents begin
  *   folk_tabs($on, $url, $n)              Players, Residents, Everybody: the same three words on every page that has both. Players is what a page opens on
  *   players_about($me), players_lately()  who of them is here now, and who has been
+ *   players_to_greet($me)                 whom of those to write to, for a page that says so
  *   people_row() (Talk.php)               marks the row of a player 'real' and a resident's 'npc'; css/people.css does the rest
  */
 const MCC_FOLK = ['players' => 'Players', 'residents' => 'Residents', 'all' => 'Everybody'];
@@ -78,10 +79,25 @@ function players_about(int $me): int
     return (int)once("players_about_{$me}", fn (): int => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0 AND `userid` <> ?', [time() - MCC_ONLINE_SECONDS, $me], 0));
 }
 
-/** The players seen last, other than this one: rows for people_row(). Whoever has blocked this one, or been blocked, is left out. No city is told. */
+/** SQL: whether this somebody may be put before player $me by a list of ours. Not whoever follow_open() (Follow.php) leaves out: in federal jail, staff off the boards, or asked not to be named; nor where either has blocked the other. */
+function real_shown_sql(string $u, int $me): string
+{
+    return follow_open($u) . " AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b{$u}` WHERE (`b{$u}`.`bl_ADDER` = {$me} AND `b{$u}`.`bl_ADDED` = `{$u}`.`userid`) OR (`b{$u}`.`bl_ADDER` = `{$u}`.`userid` AND `b{$u}`.`bl_ADDED` = {$me}))";
+}
+
+const MCC_REAL_ROW = '`u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`user_level`, `u`.`signedup`';
+
+/** The players seen last, other than this one: rows for people_row(). Nobody whom real_shown_sql() leaves out. No city is told. */
 function players_lately(int $me, int $most = 10, int $within = 30 * 86400): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`user_level`, `u`.`signedup` FROM `users` AS `u` WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0 AND `u`.`userid` <> ?
-        AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?)) ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT ' . max(1, min($most, 50)), [time() - $within, $me, $me, $me]);
+    return $db->all('SELECT ' . MCC_REAL_ROW . ' FROM `users` AS `u` WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0 AND `u`.`userid` <> ? AND ' . real_shown_sql('u', $me) . ' ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT ' . max(1, min($most, 50)), [time() - $within, $me]);
+}
+
+/** The same, for a page that says "write to them": only those who can read a letter. 'wrote' is whether this player has written to them already; those come last. */
+function players_to_greet(int $me, int $within): array
+{
+    global $db;
+    return $db->all('SELECT ' . MCC_REAL_ROW . ', EXISTS (SELECT 1 FROM `mail` AS `m` WHERE `m`.`mail_from` = ? AND `m`.`mail_to` = `u`.`userid`) AS `wrote` FROM `users` AS `u`
+        WHERE `u`.`laston` > ? AND `u`.`user_level` <> 0 AND `u`.`userid` <> ? AND `u`.`mailban` = 0 AND ' . real_shown_sql('u', $me) . ' ORDER BY `wrote`, `u`.`laston` DESC, `u`.`userid` LIMIT 50', [$me, time() - $within, $me]);
 }

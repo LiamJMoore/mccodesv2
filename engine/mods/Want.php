@@ -292,13 +292,13 @@ function want_best(int $item, int $me): ?array
 
 // ---- residents
 
-/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. */
-function want_resident_brings(array $u): bool
+/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. $seen: resident_onlookers(), if the caller has asked. */
+function want_resident_brings(array $u, ?array $seen = null): bool
 {
     global $db;
     $id = (int)$u['userid'];
     $w = $db->row("SELECT w.`id`, w.`item`, w.`left_n`, p.`cost` FROM `v4_wants` AS w INNER JOIN `v4_resident_prices` AS p ON p.`item` = w.`item` AND p.`ask` > 0 AND w.`price` >= p.`ask` AND p.`cost` <= ?
-        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` <= " . resident_first_pick('b.`userid`', 'b.`level`') . ' ORDER BY w.`id` LIMIT 1', [(int)$u['money'], time()]);
+        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` <= " . resident_first_pick('b.`userid`', 'b.`level`', $seen) . ' ORDER BY w.`id` LIMIT 1', [(int)$u['money'], time()]);
     if ($w === null) {
         return false;
     }

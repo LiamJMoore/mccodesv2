@@ -102,6 +102,19 @@ function resident_players(): int
     return (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - MCC_RESIDENT_ACTIVE_DAYS * 86400]);
 }
 
+/** How many residents are here now. Counted once, however often it is asked, until one comes or goes (resident_here_new()) or a round begins or ends (resident_run). */
+function resident_here_count(): int
+{
+    global $db;
+    return $GLOBALS['mcc_resident_here'] ??= (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1', [], 0);
+}
+
+/** One has come or gone: whoever asks next counts again. */
+function resident_here_new(): void
+{
+    unset($GLOBALS['mcc_resident_here']);
+}
+
 /** How many residents there should be with this many players about. */
 function resident_want(int $target, int $players): int
 {
@@ -325,7 +338,7 @@ function resident_housekeeping(array $s, ?callable $left = null): void
     $m = $s['marks'];
     $left ??= fn (): float => 1.0;
     if (empty($m['filled']) && ($m['fill'] ?? 0) <= $now - 60) {                                          // a new game should not stand empty for its first players: ten a minute until it is full, or forty from the timer
-        $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+        $here = resident_here_count();
         $want = min(MCC_RESIDENT_MOST_ALONE, resident_want($s['target'], resident_players()));       // the rest of a throng comes further down, beside all the other work
         for ($n = max(0, min(resident_timed() ? 40 : 10, $want - $here)); $n > 0 && $left() > 0; $n--) {
             resident_arrive($here++);
@@ -360,7 +373,7 @@ function resident_housekeeping(array $s, ?callable $left = null): void
         resident_marks_keep($m);
         return;
     }
-    $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+    $here = resident_here_count();
     $want = resident_want($s['target'], (int)($m['players'] ?? 0));
     if ($here < $want && !resident_may_come($here)) {
         return;
@@ -392,6 +405,7 @@ function resident_arrive(int $here): int
             $db->exec('UPDATE `users` SET `location` = ?, `hp` = `maxhp`, `energy` = `maxenergy` WHERE `userid` = ?', [(int)$back['home'], (int)$back['userid']]);
             $db->exec("UPDATE `v4_residents` SET `state` = 1, `due` = ?, `doing` = '' WHERE `userid` = ?", [time() + random_int(30, 1800), (int)$back['userid']]);
         });
+        resident_here_new();
         return (int)$back['userid'];
     }
     $w = resident_words();
@@ -420,7 +434,7 @@ function resident_arrive(int $here): int
     $pick = fn (array $of): string => (string)array_keys($of)[random_int(0, count($of) - 1)];
     [$trade, $temper, $ambition] = [$pick($w['trades']), $pick($w['tempers']), $pick($w['ambitions'])];
     [$weapon, $armour] = [resident_gear_pick('weapon', $level, $trade), resident_gear_pick('armor', $level, $trade)];
-    return (int)$db->transaction(function () use ($db, $full, $level, $home, $woman, $weapon, $armour, $trade, $temper, $ambition, $w): int {
+    $id = (int)$db->transaction(function () use ($db, $full, $level, $home, $woman, $weapon, $armour, $trade, $temper, $ambition, $w): int {
         $hp = 50 + 50 * $level;
         $now = time();
         // a password nobody was ever told, and a login name no form accepts: nobody can log in as a resident
@@ -443,6 +457,8 @@ function resident_arrive(int $here): int
         resident_book('arrived', intdiv(resident_pocket($level), 3));
         return $id;
     });
+    resident_here_new();
+    return $id;
 }
 
 /** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, no fight they are in, no ballot they are on and no office they hold. */
@@ -507,6 +523,7 @@ function resident_depart(int $id = 0): int
         $db->exec("UPDATE `v4_residents` SET `state` = 0, `due` = ?, `doing` = '' WHERE `userid` = ?", [time(), $id]);
         resident_book('left');
     });
+    resident_here_new();
     return $id;
 }
 
@@ -521,7 +538,8 @@ function resident_move_in(int $n): int
     }
     try {
         $until = microtime(true) + 20;
-        $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+        resident_here_new();                                             // as it is now that nobody else moves them
+        $here = resident_here_count();
         $want = resident_want($s['target'], resident_players());
         if ($here < $want && $here + $n > MCC_RESIDENT_MOST_ALONE && !resident_may_come(max($here, MCC_RESIDENT_MOST_ALONE))) {
             $n = max(0, MCC_RESIDENT_MOST_ALONE - $here);

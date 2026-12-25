@@ -39,7 +39,7 @@
 .np-side{grid-row:span 2;padding-left:28px;border-left:var(--thin)}
 .np-side>*{padding-bottom:12px;margin-bottom:14px;border-bottom:var(--thin)}.np-side>:last-child{margin:0;border:0}
 .page .paper .np-second h4{font-size:32px}
-.np-late .npc{opacity:.72}.np-late .npc a{font-weight:400}
+.page .paper .np-late .npc{color:#4A4436}.np-late .npc a{font-weight:400}
 .np-late li{padding:6px 0;font-size:16px;line-height:1.4}.np-late li+li{border-top:1px dotted #8D8269}
 .np-more-news{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-content:start;margin-top:14px;padding-top:14px;border-top:1px solid var(--ink)}.np-third+.np-third{position:relative}.np-third+.np-third::before{content:"";position:absolute;inset:0 auto 0 -14px;border-left:var(--thin)}
 /* the back pages: one sheet of columns, ruled off */

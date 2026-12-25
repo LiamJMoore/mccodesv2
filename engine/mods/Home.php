@@ -63,7 +63,12 @@ function home_suggestions(array $ir): array
     if ($season > 0) {
         $add(85, 'season.php', 'star', 'Season rewards are waiting', $season . ' to collect.', 'Collect them', 'collect', true);
     }
-    $missions = once('missions', fn () => missions_today($id, $level));
+    $missions = once('missions', function () use ($db, $id, $level): array {
+        $asked = $db->num_queries;
+        $rows = missions_today($id, $level);            // the first look of the day deals them. That is timed work, not this page's, as worth_clock() has it
+        $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + $db->num_queries - $asked - 1;
+        return $rows;
+    });
     $ready = count(array_filter($missions, fn ($m) => (int)$m['claimed'] === 0 && (int)$m['progress'] >= (int)$m['target']));
     $open = count(array_filter($missions, fn ($m) => (int)$m['progress'] < (int)$m['target']));
     if ($ready > 0) {
@@ -116,7 +121,7 @@ function home_suggestions(array $ir): array
     return $out;
 }
 
-/** What the dashboard needs to know before asking for the details: the price on their head, their gang's name (HTML), which things they have, and what was last said in the chat. One query. */
+/** What the dashboard needs to know before asking for the details: the price on their head, their gang's name (HTML), which things they have, whether they have only just come back, and what was last said in the chat by somebody who is neither jailed nor banned from it. One query. */
 function home_facts(array $ir): array
 {
     return once('home_facts', function () use ($ir) {
@@ -126,20 +131,22 @@ function home_facts(array $ir): array
         [$face, $with] = faces_new_sql($ir);
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
-            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, {$face} AS `face`, (SELECT `at` FROM `v4_prompts` WHERE `userid` = ? AND `prompt` = 'new-face') AS `told`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
+            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, {$face} AS `face`, (SELECT `at` FROM `v4_prompts` WHERE `userid` = ? AND `prompt` = 'new-face') AS `told`,
+            EXISTS (SELECT 1 FROM `v4_away` WHERE `userid` = ? AND `closed` = 0 AND `back_at` > ?) AS `back`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
             `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`, `t`.`at` AS `said_at`, `t`.`text` AS `said`, `tu`.`userid` AS `said_by`, `tu`.`username` AS `said_name`
             FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`
             LEFT JOIN `v4_chat` AS `t` ON `t`.`id` = (SELECT `c`.`id` FROM `v4_chat` AS `c` WHERE `c`.`room` = \'all\' AND `c`.`kind` = 0 AND `c`.`gone` = 0 AND `c`.`userid` <> ?
-                AND `c`.`id` > COALESCE((SELECT `last_id` FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = \'all\'), 0) AND `c`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?) ORDER BY `c`.`id` DESC LIMIT 1)
+                AND `c`.`id` > COALESCE((SELECT `last_id` FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = \'all\'), 0) AND `c`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?)
+                AND (SELECT GREATEST(`cu`.`fedjail`, `cu`.`mailban`) FROM `users` AS `cu` WHERE `cu`.`userid` = `c`.`userid`) <= 0 ORDER BY `c`.`id` DESC LIMIT 1)
             LEFT JOIN `users` AS `tu` ON `tu`.`userid` = `t`.`userid`',
-            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, ...$asked, ...$with, $id, $id, $id, $id, $id]);
+            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, ...$asked, ...$with, $id, $id, time() - MCC_KIN_BACK_SHOWN, $id, $id, $id, $id]);
         [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
         $rest = fair_rest_until(fair_up(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], $id, (int)$ir['hospital'], time()), (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
         $of = fn (string ...$cols): array => array_intersect_key($r, array_flip($cols));
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'rest' => $rest,
             'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),
             'investment' => $r['matures'] === null ? null : invest_sums($of('amount', 'rate', 'started', 'matures'), time()),
-            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work'], 'face' => [(string)$r['face'], (int)$r['told']],
+            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work'], 'back' => (bool)$r['back'], 'face' => [(string)$r['face'], (int)$r['told']],
             'said' => $r['said_name'] === null ? null : ['time' => (int)$r['said_at'], 'text' => (string)$r['said'], 'from' => (int)$r['said_by'], 'name' => (string)$r['said_name']]];
     });
 }
@@ -189,7 +196,7 @@ function home_events(int $userid, int $limit = 6, ?array $ir = null): array
     }
     $rows = array_map(fn (array $r): array => ['time' => $r['time'], 'text' => $r['text'], 'unread' => 1], array_slice($rows, 0, $limit));
     if (count($rows) < $limit) {
-        $old = array_map(fn (array $r): array => $r + ['rank' => event_rank((string)$r['text'], $userid)], $db->all("{$sql} AND `evREAD` = 1 ORDER BY `evTIME` DESC, `evID` DESC LIMIT 20", [$userid]));
+        $old = array_map(fn (array $r): array => $r + ['rank' => event_rank((string)$r['text'], $userid)], once("events_read_{$userid}", fn (): array => $db->all("{$sql} AND `evREAD` = 1 ORDER BY `evTIME` DESC, `evID` DESC LIMIT 20", [$userid])));
         $sales = array_filter($old, fn (array $r): bool => $r['rank'] === 2);
         if (count($sales) > 1) {
             $at = array_key_first($sales);

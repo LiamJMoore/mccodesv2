@@ -111,7 +111,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8903))) as srv:
     page = one.get(DOOR)[2]
     check("We &lt;i&gt;share&lt;/i&gt; &#128512;" in page and "Level 12 and up, Evenings, French" in page and "You are 10" in page, "the card is on the door as typed, escaped, with what it asks for", sql("SELECT * FROM v4_gang"))
     names = lambda q: re.findall(r"id='gang-(\d+)'", one.get(DOOR + q)[2])
-    check(names("?taking=1") == ["1"] and names("?fit=1") == [], "the filters: who is taking people, and who would take you")
+    check(names("?taking=1") == ["2", "1"] and names("?fit=1") == ["2"], "the filters: who is taking people, a gang that never said among them, and who would take you", (names("?taking=1"), names("?fit=1")))
+    sql("UPDATE v4_gang SET open = -1 WHERE gang = 2")
+    check(names("?taking=1") == ["1"] and names("?fit=1") == [], "not one that has shut its door", (names("?taking=1"), names("?fit=1")))
     card(1, want_level=10); card(2, open=2)
     check(names("?fit=1") == ["2", "1"] and names("?size=mid") == [] and names("?size=small&sort=wars") == ["1", "2"] and names("?sort=new") == ["2", "1"] and names("?sort=x&size=%27&p=99") == ["2", "1"], "and by size and order; nonsense is ignored",
           [names(q) for q in ("?fit=1", "?size=mid", "?size=small&sort=wars", "?sort=new", "?sort=x&size=%27&p=99")])

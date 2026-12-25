@@ -79,7 +79,7 @@ $me = ['userid' => $userid, 'level' => (int)$ir['level'], 'gang' => $mine, 'powe
 people_prime([(int)$g['gangPRESIDENT'], ...array_column($members, 'userid'), ...array_filter($fighters)]);
 $about = text_from_html($g['gangDESC']);
 $door = crew_door($g);
-$ask = $free && $door !== 'shut' && !isset($me['apps'][$id]) && !isset($me['bids'][$id]) && $me['level'] >= (int)$g['level'];
+$ask = $free && $door !== 'shut' && !isset($me['apps'][$id]) && !isset($me['bids'][$id]) && $me['level'] >= crew_least($g);
 $foot = crew_action($g, $me, '', true);
 if ($mine === $id) {
     $foot .= "<a class='btn ghost' href='chat.php?room=gang'>Gang chat</a>";

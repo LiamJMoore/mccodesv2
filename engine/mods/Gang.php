@@ -328,7 +328,7 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         $sum = gang_sum($money, $crystals);
         gang_log_once($gang, gang_player_link($to, $people[$to]['username']) . " was given {$sum} from the vault by " . gang_player_link($by, $people[$by]['username']) . '.');
         if ($to !== $by) {
-            event_add($to, 'You were given ' . $sum . ' from your gang.');
+            event_add($to, 'You were given ' . $sum . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
         }
         return ['name' => $people[$to]['username'], 'sum' => $sum];
     }, [$to]);
@@ -352,7 +352,7 @@ function gang_pay_all(int $gang, int $by, int $each): array
             gang_check_room((int)$p['money'], $each, $p['username']);
             wallet_give($id, 'money', $each);
             if ($id !== $by) {
-                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang.');
+                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
             }
         }
         return ['count' => count($paid), 'total' => $total];
@@ -407,7 +407,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$gang, $who]);
         crew_answered($app, 'yes');
         crew_settled($who);        // they have a gang now; other gangs need not answer
-        event_add($who, "Your application to join {$g['gangNAME']} was accepted. <a href='yourgang.php'>Go in</a>.");
+        event_add($who, "Your application to join {$g['gangNAME']} was accepted by {$by_link}. <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
         house_joined($gang, $who);
         return ['name' => $people[$who]['username']];

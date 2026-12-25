@@ -11,6 +11,9 @@ declare(strict_types=1);
  *   a page          the first one opened after something is due (engine/boot.php). The residents' round waits until the page has been sent.
  *   live.php        the question every open tab asks. For hosts where PHP cannot send a page and go on working.
  *
+ * While clock.php runs, the other two leave it a little time to come before they do its work (clock_grace()): whoever opened a page
+ * in the first second of a minute would otherwise wait for the whole city's, every time.
+ *
  * THE RESIDENTS' ROUND (resident_round) has a clock of its own, engine_resident_due: once a minute, and every ten
  * seconds while some of them are overdue. It is bounded, and nothing is replayed: after a quiet night each of them has
  * one turn due, not eight, so there is no flood of listings, fights or money.
@@ -24,6 +27,8 @@ const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as
 const MCC_ROUND_THRONG = [2500.0, 120];    // ...or this, when there are more than two thousand of them
 const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
+const MCC_CLOCK_GRACE = 20;                // seconds a page leaves what is due to a clock.php that runs. When it has stopped, pages are this late until MCC_CLOCK_SEEN is over, and then not at all
+const MCC_CLOCK_WAIT = 3;                  // seconds clock.php waits for a page that is just giving the residents their round
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
 const MCC_LOGS_SLICE = 1000;               // fights looked at in one go, every ten minutes: many times what residents have in them
@@ -34,36 +39,47 @@ const MCC_SKYLINE_CLOCKS = ['works_clock', 'convoy_watch', 'syn_watch', 'track_c
 
 /* ---- the city ---- */
 
+/** Seconds this request leaves what is due to somebody else: none for the timer itself, nor for anybody where it does not run. Costs no query. */
+function clock_grace(): int
+{
+    global $set;
+    return !resident_timed() && (int)($set['engine_clock_at'] ?? 0) > time() - MCC_CLOCK_SEEN ? MCC_CLOCK_GRACE : 0;
+}
+
 /** What the first page after a certain moment does for everybody. $set has typed values. Each costs nothing until it is due. */
 function city_wound(): void
 {
     global $db, $set;
-    if (($set['engine_turf_week'] ?? '') !== turf_week()) {
+    $now = time() - clock_grace();
+    // neither today's nor, in the first seconds of a day, yesterday's: clock.php may have been already, or be about to
+    $over = fn (string $name, callable $of): bool => !in_array($set[$name] ?? '', [$of(time()), $of($now)], true);
+    $day = fn (int $at): string => date('Y-m-d', $at);
+    if ($over('engine_turf_week', turf_week(...))) {
         backstage(turf_settle(...));             // a new week: pay the gangs that held each city last week
     }
-    if (($set['engine_lotto_day'] ?? '') !== date('Y-m-d')) {
+    if ($over('engine_lotto_day', $day)) {
         backstage(lotto_settle(...));            // a new day: draw yesterday's lottery
     }
-    if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
+    if ($over('engine_snapshot_day', $day)) {
         backstage(dash_snapshot(...));           // once a day the game's totals are recorded for the staff dashboard
     }
-    if (time() >= (int)($set['engine_city_due'] ?? 0)) {
+    if ($now >= (int)($set['engine_city_due'] ?? 0)) {
         backstage(city_tick(...));               // the Most Wanted and the city's happenings: whatever is due
     }
-    if ((int)($set['engine_stock_tick'] ?? 0) < intdiv(time(), MCC_STOCK_TICK)) {
+    if ((int)($set['engine_stock_tick'] ?? 0) < intdiv($now, MCC_STOCK_TICK)) {
         backstage(stocks_clock(...));            // a quarter of an hour has gone: prices move on the exchange (engine/mods/Stocks.php)
     }
-    if (time() >= (int)($set['engine_coin_due'] ?? PHP_INT_MAX)) {
+    if ($now >= (int)($set['engine_coin_due'] ?? PHP_INT_MAX)) {
         backstage(fn () => ledger_as('crypto.php', coins_tick(...)));              // the coins move every five minutes, and whoever was waiting for a price gets it (engine/mods/Coins.php)
     }
-    if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
+    if ($now >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
         backstage(contest_tick(...));            // a contest is due to start or to be settled (engine/mods/Contests.php)
     }
-    if (($set['engine_staff_week'] ?? '') !== staff_week() || ($set['engine_staff_month'] ?? '') !== date('Y-m')) {
+    if ($over('engine_staff_week', staff_week(...)) || $over('engine_staff_month', fn (int $at): string => date('Y-m', $at))) {
         backstage(staff_settle(...));            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
     }
     backstage(owed_again(...));                  // money owed for a week that is over, if paying it broke half way (engine/mods/Owed.php)
-    if (time() >= (int)($set['engine_auction_due'] ?? PHP_INT_MAX)) {
+    if ($now >= (int)($set['engine_auction_due'] ?? PHP_INT_MAX)) {
         backstage(function () use ($db): void {  // once a minute: lots whose time is up change hands, whether or not anybody looks in (engine/mods/Auction.php)
             if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_auction_due' AND CAST(`conf_value` AS UNSIGNED) <= ?", [(string)(time() + 60), time()]) === 1) {
                 ledger_as('auction.php', fn () => auction_settle());
@@ -99,14 +115,14 @@ function city_scene_clocks(): void
 
 /**
  * One round for the residents, by whoever moves its due time on. $timer: this is the host's timer, which need not wait
- * for the due time. $most: turns at most. $steps: house steps at most. Returns how many were taken.
+ * for the due time; anybody else leaves it to one that runs (clock_grace()). $most: turns at most. $steps: house steps at most. Returns how many were taken.
  */
 function resident_round(float $ms, int $most, bool $timer = false, int $steps = 3): int
 {
     global $db;
     $now = time();
     // the next one is booked before this one starts, and also when it finds nothing to do: otherwise every page would come back to look
-    if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_resident_due' AND (CAST(`conf_value` AS UNSIGNED) <= ? OR ? = 1)", [(string)($now + MCC_ROUND_EVERY), $now, (int)$timer]) !== 1 && !$timer) {
+    if ($db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_resident_due' AND (CAST(`conf_value` AS UNSIGNED) <= ? OR ? = 1)", [(string)($now + MCC_ROUND_EVERY), $now - ($timer ? 0 : clock_grace()), (int)$timer]) !== 1 && !$timer) {
         return 0;
     }
     $more = false;
@@ -150,11 +166,12 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
     $left = fn (float $part = 1.0): float => $ms * $part - (hrtime(true) - $began) / 1e6;
     $more = false;
     $s = resident_settings();
-    if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
+    if (!$s['ready'] || $s['paused'] || ($s['target'] === 0 && $db->value('SELECT 1 FROM `v4_residents` WHERE `state` = 1 LIMIT 1') === null) || (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)), ?)", [defined('MCC_CITY_CLOCK') ? MCC_CLOCK_WAIT : 0]) !== 1) {
         return 0;
     }
+    resident_here_new();                                                // and so is the number of them
     $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
-    $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) : 0;
+    $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, resident_here_count()) : 0;
     $GLOBALS['mcc_resident_ganged'] = (int)($s['marks']['ganged'] ?? 0);
     // whoever's page this follows has no part in it
     $page = [];
@@ -187,11 +204,17 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         $m['round_ms'] = (int)round((hrtime(true) - $began) / 1e6);
         $m['round_turns'] = $turns;
         $m['round_tens'] = array_filter([$part => ($m['round_tens'][$part] ?? 0) + $turns] + ($m['round_tens'] ?? []), fn (int $k): bool => $k > $part - 6, ARRAY_FILTER_USE_KEY);
+        // how many get up at each hour of the day, for the pages that count them (ResidentLists.php): read again when somebody has come or gone, and once an hour
+        if (array_sum($m['starts'] ?? []) !== resident_here_count() || ($m['starts_at'] ?? 0) !== intdiv(time(), 3600)) {
+            $m['starts'] = array_map('intval', array_column($db->all('SELECT `starts`, COUNT(*) AS `n` FROM `v4_residents` WHERE `state` = 1 GROUP BY `starts`'), 'n', 'starts'));
+            $m['starts_at'] = intdiv(time(), 3600);
+        }
         resident_marks_keep($m);
     } finally {
         foreach ($page as $k => $v) {
             $GLOBALS[$k] = $v;
         }
+        resident_here_new();
         $db->run("DO RELEASE_LOCK(CONCAT('mcc_residents', '_', LEFT(MD5(DATABASE()), 16)))");
     }
     return $turns;
@@ -271,7 +294,7 @@ function clock_finish(): void
 function resident_maybe(): void
 {
     global $set;
-    if (!empty($set['use_timestamps_over_crons']) && time() >= (int)($set['engine_resident_due'] ?? PHP_INT_MAX) && clock_can_finish()) {
+    if (!empty($set['use_timestamps_over_crons']) && time() - clock_grace() >= (int)($set['engine_resident_due'] ?? PHP_INT_MAX) && clock_can_finish()) {
         register_shutdown_function('resident_after');
     }
 }

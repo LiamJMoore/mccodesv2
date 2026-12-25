@@ -27,7 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $why = auction_bid($userid, $want, $n);
         $said = $why === null ? play_outcome('win', 'The room turns to look at you', '<b>You are the highest bidder.</b> The house holds your ' . money_formatter($n) . ' until you win, or gives it back the moment somebody goes higher.') : play_outcome('lose', 'Bid not taken', e($why));
     } elseif ($do === 'list') {
-        $r = auction_list($userid, in_int('inv', 0, $_POST), in_int('qty', 0, $_POST), in_int('start', 0, $_POST), in_int('hours', 0, $_POST));
+        [$inv, $qty, $start] = [in_int('inv', 0, $_POST), in_int('qty', 0, $_POST), in_int('start', 0, $_POST)];
+        if ($qty > 0 && in_str('start', 20, '', $_POST) === '') {            // no price named: what a shop pays for as many
+            $start = (int)min(2000000000, $qty * (int)$db->value('SELECT `i`.`itmsellprice` FROM `inventory` AS `iv` INNER JOIN `items` AS `i` ON `i`.`itmid` = `iv`.`inv_itemid` WHERE `iv`.`inv_id` = ? AND `iv`.`inv_userid` = ?', [$inv, $userid], 0));
+        }
+        $r = auction_list($userid, $inv, $qty, $start, in_int('hours', 0, $_POST));
         $said = is_int($r) ? play_outcome('win', 'It goes under the hammer', '<b>Your auction is open.</b> You can take it down until somebody bids.') : play_outcome('lose', 'Not listed', e($r));
         $want = is_int($r) ? $r : $want;
     } else {
@@ -110,8 +114,8 @@ if (!$goods) {
     foreach (MCC_AUCTION_HOURS as $hrs) {
         $hours .= "<label><input type='radio' name='hours' value='{$hrs}'" . ($hrs === 24 ? ' checked' : '') . ' /><span>' . ($hrs < 24 ? "{$hrs} hour" . ($hrs === 1 ? '' : 's') : intdiv($hrs, 24) . ' day' . ($hrs === 24 ? '' : 's')) . '</span></label>';
     }
-    echo play_form('auction.php', 'auction', goods_picker($goods) . "<div class='sell-terms'><div class='amount'><label for='sell-qty'>How many</label><div class='amount-in'><input type='text' inputmode='numeric' id='sell-qty' name='qty' value='1' /></div></div>" . amount_field('start', 100, 'Starting price') . "<fieldset class='hours'><legend>Closes in</legend>{$hours}</fieldset></div><button>Open the auction</button>", ['do' => 'list'], 'sell-form', $token)
-        . "<p class='quiet'>The house keeps " . auction_cut_permille((int)$userid) / 10 . '% of what it sells for. You can have ' . MCC_AUCTION_OPEN_LIMIT . ' lots up at once.</p>';
+    echo play_form('auction.php', 'auction', goods_picker($goods, max(12, 42 - count($open))) . "<div class='sell-terms'><div class='amount'><label for='sell-qty'>How many</label><div class='amount-in'><input type='text' inputmode='numeric' id='sell-qty' name='qty' value='1' /></div></div>" . amount_field('start', '', 'Starting price') . "<fieldset class='hours'><legend>Closes in</legend>{$hours}</fieldset></div><button>Open the auction</button>", ['do' => 'list'], 'sell-form', $token)
+        . "<p class='quiet'>Left empty, the starting price is what a shop pays. The first bid may be the only one, so do not start below what you would take. The house keeps " . auction_cut_permille((int)$userid) / 10 . '% of what it sells for. You can have ' . MCC_AUCTION_OPEN_LIMIT . ' lots up at once.</p>';
 }
 echo '</section>';
 $sold = auction_sold();

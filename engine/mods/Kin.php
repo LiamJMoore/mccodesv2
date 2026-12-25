@@ -84,28 +84,26 @@ function kin_progress(int $userid, string $stat, int $added, int $total): void
 
 /**
  * Up to $limit gangs a newcomer could join: [['id', 'name', 'pitch', 'where' (all three safe HTML), 'members', 'active' (seen this week)], ...].
- * gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
+ * Players' gangs first, whether or not they have pinned up a card, and then the residents' that would take this level in a city that lets it in. Not one that $me (the reader, if nobody is
+ * named) has to wait to ask again. gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
  */
-function kin_gangs(int $limit = 3, int $level = 1): array
+function kin_gangs(int $limit = 3, int $level = 1, ?int $me = null): array
 {
     global $db;
+    $me ??= (int)($GLOBALS['ir']['userid'] ?? 0);
     $out = [];
     if (function_exists('gangs_recruiting')) {
-        $all = gangs_recruiting(30);                                 // more than are shown: some may want a higher level than the reader has
-        // which of them do, and all the residents' own: there are ten or so of those
-        $rows = $db->all(($all ? "SELECT `gang`, 'high' AS `charter`, '' AS `gangNAME`, 0 AS `gangCAPACITY`, 0 AS `gangRESPECT`, '' AS `cityname`, 0 AS `cityminlevel`, 0 AS `members` FROM `v4_gang` WHERE `want_level` > ? AND `gang` IN (" . implode(', ', array_column($all, 'id')) . ') UNION ALL ' : '')
-            . 'SELECT `x`.`gang`, `x`.`charter`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `g`.`gangRESPECT`, `c`.`cityname`, COALESCE(`c`.`cityminlevel`, 1) AS `cityminlevel`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang`) AS `members` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`', $all ? [$level] : []);
-        $high = array_map('intval', array_column(array_filter($rows, fn (array $r): bool => $r['charter'] === 'high'), 'gang'));
-        foreach (array_slice(array_filter($all, fn (array $g): bool => !in_array($g['id'], $high, true)), 0, $limit) as $g) {                    // plain text, as its officers typed it
+        foreach (gangs_recruiting(max(1, $limit), $level, $me) as $g) {             // plain text, as its officers typed it
             $out[] = ['id' => (int)$g['id'], 'name' => text_show((string)$g['name']), 'pitch' => text_show((string)$g['pitch']), 'members' => (int)$g['members'], 'active' => (int)$g['active'],
                 'where' => 'Number ' . number_format((int)$g['place']) . ' of the gangs' . (isset($g['division']) ? ', ' . text_show((string)$g['division']) : '')];
         }
-        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn
-            // first those in a city the reader is let into, and of them the ones in good standing
-            usort($rows, fn (array $a, array $b): int => [(int)$a['cityminlevel'] > $level, (int)$b['gangRESPECT'], (int)$a['gang']] <=> [(int)$b['cityminlevel'] > $level, (int)$a['gangRESPECT'], (int)$b['gang']]);
-            foreach ($rows as $g) {
+        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn. The ones in good standing first
+            [$may, $params] = crew_may_ask_sql('`x`.`gang`', $me);
+            $n = '(SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang`)';
+            foreach ($db->all("SELECT `x`.`gang`, `x`.`charter`, `g`.`gangNAME`, `c`.`cityname`, {$n} AS `members` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
+                    WHERE COALESCE(`c`.`cityminlevel`, 1) <= ? AND ({$n} < `g`.`gangCAPACITY` OR " . resident_gang_spare_sql() . " > 0) AND {$may} ORDER BY `g`.`gangRESPECT` DESC, `x`.`gang`", [$level, ...$params]) as $g) {
                 $c = resident_charter((string)$g['charter']);
-                if ($c !== null && $c[4] <= $level && $c[5] <= 0 && (int)$g['members'] < (int)$g['gangCAPACITY'] && count($out) < $limit) {
+                if ($c !== null && $c[4] <= $level && $c[5] <= 0 && count($out) < $limit) {
                     $out[] = ['id' => (int)$g['gang'], 'name' => gang_show($g['gangNAME']), 'pitch' => e($c[3]), 'members' => (int)$g['members'], 'active' => null, 'where' => 'Run by residents' . ($g['cityname'] !== null ? ', in ' . gang_show($g['cityname']) : '')];
                 }
             }

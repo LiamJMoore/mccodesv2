@@ -54,7 +54,7 @@ def turn(gang):
 
 def make(owner, name, door, level, pitch):
     return int(php(f"""$g = $db->insert('gangs', ['gangNAME' => '{name}', 'gangDESC' => '', 'gangPREF' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => {owner}, 'gangVICEPRES' => {owner}, 'gangCAPACITY' => 5, 'gangAMENT' => '']);
-        $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$g, {owner}]); gang_set_card($g, {owner}, '{door}', {level}, 'any', 'en', '{pitch}'); echo $g;"""))
+        $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$g, {owner}]); {f"$card = gang_set_card($g, {owner}, '{door}', {level}, '', 'en', '{pitch}'); $card['ok'] || exit('no card: ' . $card['why']);" if door else "$db->insert('v4_gang', ['gang' => $g, 'week' => turf_week()]);"} echo $g;"""))
 
 
 with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
@@ -79,10 +79,23 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(one("SELECT COUNT(*) FROM v4_resident_gangs") == "1", "and with that one standing the usual limits hold")
     other = one(f"SELECT cityid FROM cities WHERE cityid <> {first} LIMIT 1")
     if other is not None:
-        sql(f"UPDATE v4_resident_gangs SET city = {other}")
+        week = php("echo turf_week();")
+        sql(f"UPDATE v4_resident_gangs SET city = {other}, week = '{week}', turf = 20")
+        sql(f"INSERT INTO v3_turf (city, gang, week, points) VALUES ({other}, {R}, '{week}', 23), ({first}, {R}, '{week}', 1)")
         php("resident_gangs_form(1);")
         check(one(f"SELECT COUNT(*) FROM v4_resident_gangs WHERE city = {first}") == "1", "if it stands elsewhere, there is one in the first city again")
-        sql(f"UPDATE v4_resident_gangs SET city = {first} WHERE gang = {R}")
+        halls = php("echo implode(' ', resident_gang_halls());").split()
+        sql(f"DELETE FROM v4_resident_gangs WHERE gang <> {R}")
+        sql(f"UPDATE v4_resident_gangs SET city = {other}, charter = '{halls[0]}'")
+        for n, key in enumerate(halls[1:]):                  # the others stand elsewhere as well, so one has to move: the one with the humblest people
+            sql(f"INSERT INTO v4_resident_gangs (gang, charter, city, made, near, feud, due) VALUES ({9000 + n}, '{key}', {other}, 1, 250, 4000000000, 4000000000)")
+        php("resident_gangs_form(1);")
+        got = sql(f"SELECT city, turf FROM v4_resident_gangs WHERE gang = {R}")
+        turf = dict(sql(f"SELECT city, points FROM v3_turf WHERE gang = {R}"))
+        check(got == [[first, "0"]] and turf == {other: "3", first: "1"}, "when they all stand elsewhere one moves, and what the residents gathered there is gone", (got, turf))
+        sql("DELETE FROM v3_turf")
+        sql("DELETE FROM v4_resident_gangs WHERE gang >= 9000")
+        sql(f"UPDATE v4_resident_gangs SET city = {first}, charter = '{charter}' WHERE gang = {R}")
 
     print("Posts")
     sql("UPDATE users u INNER JOIN v4_residents r USING (userid) SET u.level = GREATEST(u.level, 20 + u.userid % 9) WHERE u.gang = 0")
@@ -125,8 +138,51 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     b = look(p3, "/gangcentral.php")
     line = re.search(r"<ul class='crew-lines'>.*?</ul>", b, re.S)
     check(line is not None and name in line.group(0) and "From level 40" in line.group(0) and not any(name in a for a in re.findall(r"<article.*?</article>", b, re.S)), "one that meets where the reader may not go is a line, with the level it takes", words(b)[:900])
+    page = look(p3, "/gangcentral.php?who=residents")
+    card = [a for a in re.findall(r"<article.*?</article>", page, re.S) if name in a]
+    check(len(card) == 1 and "From level 40, when Far End lets you in" in card[0] and "They want level 40. You are 1." in card[0] and "Ask to join" not in card[0] and "Any level" not in card[0], "in full it says the same, and has no button", words(card[0]) if card else page[:500])
+    got = php(f"echo json_encode(crew_ask({P3}, {R}, 'Hello.'));")
+    check('"ok":false' in got and "level 40" in got and one("SELECT COUNT(*) FROM applications") == "0", "and a letter to it is not sent", got)
+    check(php("echo json_encode(kin_gangs(3, 1));") == "[]" and f'"id":{R},' in php("echo json_encode(kin_gangs(3, 40));"), "nor is a newcomer pointed there, though somebody of level 40 is")
     sql(f"UPDATE v4_resident_gangs SET city = {first} WHERE gang = {R}")
     sql(f"DELETE FROM cities WHERE cityid = {far}")
+    b = look(p3, "/gangcentral.php")
+    check(b.count("Your name here") == 1 and b.index("Your name here") > b.index(name) and ("crew-lines" not in b or b.index("Your name here") > b.rindex("crew-lines")), "the lot to let stands after every gang", words(b)[-600:])
+
+    print("A gang without a card")
+    B = make(P2, "Bare Door", "", 0, "")
+    ids_ = lambda me, level=1: [g["id"] for g in json.loads(php(f"echo json_encode(array_values(kin_gangs(9, {level}, {me})));"))]
+    sql(f"UPDATE users SET laston = UNIX_TIMESTAMP() WHERE userid IN ({P1}, {P2})")
+    check(ids_(P3) == [B, R], "a players' gang that never said comes before the residents'", ids_(P3))
+    check(ids_(P3, 25) == [A, B, R], "and after one with a card", ids_(P3, 25))
+    t = look(p3, "/gangcentral.php?fit=1")
+    check("Bare Door" in t and "Quay Street" not in t and "Bare Door" in look(p3, "/gangcentral.php?taking=1"), "it is among those that would take the reader", words(t)[:500])
+    sql(f"UPDATE users SET laston = UNIX_TIMESTAMP() - 8 * 86400 WHERE userid = {P2}")
+    check(ids_(P3) == [R] and "Bare Door" not in look(p3, "/gangcentral.php?taking=1"), "not when nobody has been in it for a week", ids_(P3))
+    sql(f"UPDATE users SET laston = UNIX_TIMESTAMP() WHERE userid = {P2}")
+    sql(f"UPDATE v4_gang SET open = -1 WHERE gang = {B}")
+    check(ids_(P3) == [R] and "Bare Door" not in look(p3, "/gangcentral.php?taking=1"), "nor when its door is shut", ids_(P3))
+    sql(f"UPDATE v4_gang SET open = 0 WHERE gang = {B}")
+    for gang, rest in ((B, [R]), (R, [B])):
+        sql(f"INSERT INTO v4_gang_letters (userid, gang, kind, at, state, why, ended) VALUES ({P3}, {gang}, 'ask', 1, 'no', 'level', UNIX_TIMESTAMP() - 60)")
+        check(ids_(P3) == rest and ids_(P1) == [B, R], "one that said no is not named to whoever it said it to while they have to wait", (gang, ids_(P3)))
+        sql(f"INSERT INTO v4_gang_letters (userid, gang, kind, at, state, why, ended) VALUES ({P3}, {gang}, 'ask', 1, 'no', 'full', UNIX_TIMESTAMP() - 60)")
+        check(ids_(P3) == [B, R], "but is after a no for want of a chair", (gang, ids_(P3)))
+        sql(f"UPDATE v4_gang_letters SET state = 'back', why = '' WHERE gang = {gang}")
+        check(ids_(P3) == rest, "a letter taken back is a day's wait", (gang, ids_(P3)))
+        sql(f"UPDATE v4_gang_letters SET ended = ended - 86400 WHERE gang = {gang}")
+        check(ids_(P3) == [B, R], "and then it is over", (gang, ids_(P3)))
+        sql("DELETE FROM v4_gang_letters")
+    b = look(p2, "/gangcentral.php?view=desk")
+    check("Nobody on the list tonight" in b and "href=\"search.php?in=no&amp;seen=week\"" in b, "an empty desk leads on to players in no gang", words(b)[-400:])
+
+    print("Wars")
+    sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangPREF, gangAMENT, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY) VALUES (9001, 'Loud Lot (residents)', '', '', '', 9000, 0, 0, 5), (9002, 'Large Lot (residents)', '', '', '', 9000, 0, 0, 5)")
+    sql("INSERT INTO v4_resident_gangs (gang, charter, city, made, feud, due) VALUES (9001, 'glass', 1, 1, 4000000000, 4000000000), (9002, 'supper', 1, 1, 4000000000, 4000000000)")
+    sql(f"INSERT INTO gangwars (warDECLARER, warDECLARED, warTIME) VALUES (9001, 9002, UNIX_TIMESTAMP()), (9001, {B}, UNIX_TIMESTAMP())")
+    b = look(p2, "/gangwars.php")
+    check(-1 < b.find("Bare Door") < b.find("Large Lot"), "a war with players in it stands above the residents' own, however big", words(b)[:500])
+    sql(f"DELETE FROM gangwars; DELETE FROM v4_resident_gangs WHERE gang > 9000; DELETE FROM gangs WHERE gangID > 9000 OR gangID = {B}; DELETE FROM v4_gang WHERE gang = {B}; UPDATE users SET gang = 0 WHERE userid = {P2}")
 
     print("A chair in a full gang")
     n = int(one(f"SELECT COUNT(*) FROM users WHERE gang = {R}"))
@@ -196,6 +252,44 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     print("Treaties")
     b = look(p1, "/pacts.php")
     check("class='seat mine'" in b and "Quay Street" in b, "the table stands")
+
+    print("A crowd at the door")
+    # stand-ins for players: residents of no gang, marked as people for as long as this takes
+    crowd = [int(r[0]) for r in sql("SELECT u.userid FROM users u INNER JOIN v4_residents r USING (userid) WHERE u.gang = 0 ORDER BY u.userid LIMIT 16")]
+    kind = php(f"echo $db->value('SELECT `charter` FROM `v4_resident_gangs` WHERE `gang` = {R}');")
+    folk = [int(r[0]) for r in sql(f"SELECT userid FROM users WHERE gang = {R} AND user_level = 0")]
+    sql(f"UPDATE users SET gang = 0 WHERE gang = {R} AND userid NOT IN ({office[0]}, {office[1]})")
+    extra = [u for u in folk if str(u) not in office][:4] + crowd[12:]
+    sql(f"UPDATE users SET gang = {R} WHERE userid IN ({', '.join(map(str, extra[:6 - len(set(office))]))})")      # six residents, the two in office among them
+    sql(f"UPDATE gangs SET gangCAPACITY = 6 WHERE gangID = {R}")
+    sql(f"UPDATE users SET user_level = 1, level = 1 WHERE userid IN ({', '.join(map(str, crowd[:12]))})")
+    state = lambda: tuple(int(x) for x in sql(f"SELECT (SELECT COUNT(*) FROM users WHERE gang = {R} AND user_level = 0), (SELECT COUNT(*) FROM users WHERE gang = {R} AND user_level <> 0), gangCAPACITY FROM gangs WHERE gangID = {R}")[0])
+    join = lambda who: php(f"$db->transaction(function () use ($db): void {{ resident_gang_room({R}, {office[0]}, {who}); $db->exec('UPDATE `users` SET `gang` = {R} WHERE `userid` = {who} AND (SELECT `n` FROM (SELECT COUNT(*) AS `n` FROM `users` WHERE `gang` = {R}) AS `t`) < (SELECT `gangCAPACITY` FROM `gangs` WHERE `gangID` = {R})'); }});")
+    check(state() == (6, 0, 6), "six residents on six chairs", state())
+    sql(f"UPDATE v4_resident_gangs SET charter = 'tally' WHERE gang = {R}")
+    for who in crowd[:5]:
+        join(who)
+    check(state() == (3, 3, 6), "residents get up for players until half of the gang are players, and no further", state())
+    least = php("echo resident_charter('tally')[4];")
+    full = lambda: php(f"$g = crew_gangs(['id' => {R}], 90)[0][0]; echo crew_closed($g, 90), '|', count(array_filter(kin_gangs(9, 90, {P3}), fn (array $k): bool => $k['id'] === {R})), '|', count(array_filter(crew_gangs(['fit' => true, 'npc' => true], 90)[0], fn (array $k): bool => (int)$k['gangID'] === {R}));")
+    check(full() == "Full|0|0", "every list then says it is full", full())
+    sql(f"UPDATE v4_resident_gangs SET charter = '{halls[0] if other is not None else kind}' WHERE gang = {R}")
+    check(full() == "|1|1", "but the newcomers' hall never is", full())
+    sql(f"UPDATE users SET gang = 0 WHERE userid = {P3}")
+    sql(f"UPDATE gangs SET gangCAPACITY = {sum(state())  - state()[2]} WHERE gangID = {R}")
+    for who in crowd[3:8]:
+        join(who)
+    s = state()
+    check(s[1] >= 8 and s[0] == 3 and s[2] == s[0] + s[1], "a chair is brought in for each player instead", s)
+    t = look(p3, "/gangcentral.php")
+    check(any(name in a and "Ask to join" in a for a in re.findall(r"<article.*?</article>", t, re.S)) and ids_(P3) == [R], "and a level 1 can still ask", words(t)[:700])
+    sql(f"UPDATE v4_resident_gangs SET rent_at = UNIX_TIMESTAMP() - 86400 - 10, broke = 1, near = 2, kitty = 10000000 WHERE gang = {R}")
+    php(f"$x = $db->row('SELECT `x`.*, `g`.`gangPRESIDENT` AS `boss`, `g`.`gangRESPECT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = {R}'); resident_gang_keep($x);")
+    paid, due = 10000000 - int(one(f"SELECT kitty FROM v4_resident_gangs WHERE gang = {R}")), int(php(f"echo resident_gang_rent({s[0]}, (int)$db->value('SELECT `near` FROM `v4_resident_gangs` WHERE `gang` = {R}'));"))
+    check(paid == due > 0, "the residents pay rent for themselves, not for the crowd", (paid, due))
+    php(f"resident_gang_fold({R}, true);")
+    got = sql(f"SELECT gangCAPACITY, gangMONEY, (SELECT COUNT(*) FROM users WHERE gang = {R}) FROM gangs WHERE gangID = {R}")[0]
+    check(got[0] == php("echo MCC_GANG_START_ROOM;") and got[1] == "0" and int(got[2]) == s[1], "whoever inherits it has the chairs and the vault of a new gang, and everybody keeps their seat", got)
 
 print(f"\n{failed} failed" if failed else "\nAll good.")
 sys.exit(1 if failed else 0)

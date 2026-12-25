@@ -14,7 +14,7 @@ $natural = in_array($by, ['userid', 'username'], true) ? 'asc' : 'desc';
 $ord = strtolower(in_choice('ord', ['asc', 'desc', 'ASC', 'DESC'], $natural, $_GET));
 $who = folk_asked();
 // residents who have left town are nowhere, and are not listed
-$count = array_map('intval', $db->row('SELECT (SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0) AS `players`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `residents`'));
+$count = ['players' => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0'), 'residents' => resident_here_told()];
 $total = $who === 'all' ? $count['players'] + $count['residents'] : $count[$who];
 $pages = max(1, (int)ceil($total / USERLIST_PAGE));
 $page = min($pages, intdiv(in_int('st', 0, $_GET), USERLIST_PAGE) + 1);
@@ -25,7 +25,7 @@ $room = $who === 'players' ? 0 : USERLIST_PAGE - count($ids);
 if ($room > 0) {
     $from = $who === 'all' ? max(0, $st - $count['players']) : $st;
     $ids = [...$ids, ...array_column($db->all(match ($by) {
-        'laston' => "SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY `r`.`did_at` {$ord}, `r`.`userid`",
+        'laston' => "SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY `r`.`did_at` {$ord}, `r`.`userid` {$ord}",
         'userid' => "SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY `r`.`userid` {$ord}",
         default => "SELECT `u`.`userid` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`user_level` = 0 ORDER BY `u`.`{$by}` {$ord}, `u`.`userid`",
     } . " LIMIT {$room} OFFSET {$from}"), 'userid')];
@@ -49,7 +49,7 @@ $about = function (array $r): string {
     $quiet = (int)$r['hospital'] <= 0 && (int)$r['jail'] <= 0 && (int)$r['laston'] <= time() - MCC_ONLINE_SECONDS;
     return $quiet ? "<span class='st'>" . ((int)$r['laston'] > 0 ? talk_ago((int)$r['laston']) : 'Not seen yet') . '</span>' : people_status($r);
 };
-$line = fn (array $r): string => people_row($r, "Level {$r['level']}" . ($r['gangID'] !== null ? ", <a href='gangs.php?action=view&amp;ID={$r['gangID']}'>" . gang_show($r['gangNAME']) . '</a>' : '') . ", #{$r['userid']}", '<b>' . money_formatter((int)$r['money']) . '</b>' . $about($r), '', (int)$r['userid'] === $userid);
+$line = fn (array $r): string => people_row($r, "Level {$r['level']}" . ($r['gangID'] !== null ? ", <a href='gangs.php?action=view&amp;ID={$r['gangID']}'>" . gang_show(resident_plain((string)$r['gangNAME'])) . '</a>' : '') . ", #{$r['userid']}", '<b>' . money_formatter((int)$r['money']) . '</b>' . $about($r), '', (int)$r['userid'] === $userid);
 echo '</nav>' . ($who === 'all' ? real_list($list, $line, "<ol class='people'>") : "<ol class='people'>" . implode('', array_map($line, $list)) . '</ol>')
     . talk_pager($page, $pages, fn (int $n): string => 'userlist.php?st=' . ($n - 1) * USERLIST_PAGE . "&who={$who}&by={$by}&ord={$ord}");
 $h->endpage();

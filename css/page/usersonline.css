@@ -2,9 +2,9 @@
 @import url("../people.css?2");
 /* Faces first: who is about, the most recent at the front. */
 .faces{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:0;padding:0}
-.faces a{display:grid;justify-items:center;padding:14px 8px;border-radius:var(--r2);text-align:center;line-height:1.35;color:var(--ink)}
+.faces a{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;padding:14px 4px;border-radius:var(--r2);text-align:center;line-height:1.35;color:var(--ink)}
 .faces a:hover{background:var(--card2)}
-.faces b{max-width:100%;margin-top:8px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.faces b{max-width:100%;margin-top:8px;overflow-wrap:break-word;font-weight:600}
 .faces small{font-size:13px}
 .faces .me .face{outline:2px solid var(--acc);outline-offset:3px}
-@media (max-width:420px){.faces{grid-template-columns:repeat(3,1fr)}.faces .face{width:60px;height:60px}}
+@media (max-width:420px){.faces{grid-template-columns:repeat(3,minmax(0,1fr))}.faces b{font-size:14px}.faces .face{width:60px;height:60px}}

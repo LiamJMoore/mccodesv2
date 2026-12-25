@@ -6,10 +6,12 @@
 .street{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,268px),1fr));gap:28px 22px}
 .page .folk-then{margin:34px 0 0}
 .street a{display:block;color:var(--ink);text-decoration:none}
+/* a player's counter has a gold edge, as a player's face has a gold ring elsewhere */
+.street a:not(:has(res-mark)) .counter-top{border-top-color:var(--acc)}
 .street a:hover .counter-top{background:#8A5C37}
 .window{display:flex;gap:6px;justify-content:center;align-items:flex-end;min-height:78px;margin:-8px 10px 0;padding:18px 8px 6px;background:#1C1613}
 .counter-top{padding:10px 14px 12px;background:#74492A;border-top:6px solid #A8713F;color:#FFF6E6}
-.counter-top b{display:block;font:900 22px/1.1 var(--disp);overflow-wrap:anywhere}.counter-top small{color:#F0DCC0;font-size:13.5px}.counter-top p{margin:0}.counter-top a{color:#FFE3A0}
+.counter-top b{display:block;font:900 22px/1.1 var(--disp);overflow-wrap:anywhere}.counter-top small{color:#F0DCC0;font-size:13.5px}.counter-top res-mark{color:#E9E3D2;border-color:#B98F68}.counter-top p{margin:0}.counter-top a{color:#FFE3A0}
 .stand{margin:0 0 22px}.stand>.awning{height:64px}
 .sign{position:relative;margin:-10px 14px 0;padding:24px 20px 6px;background:#1C1613;text-align:center}
 .sign b{font:900 clamp(26px,4vw,40px)/1 var(--disp);overflow-wrap:anywhere}
