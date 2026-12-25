@@ -11,10 +11,10 @@ declare(strict_types=1);
  *     more they want it, less what living costs, which is a part of what they have. So what they own finds its own level and does not run away. Every few days they look
  *     round (resident_firm_think()): which trades could they pay for, how crowded is each, is anybody selling up. What they make of it depends on their head for business.
  * HOW MANY. A trade feeds so many (MCC_RESIDENT_FIRM_TRADE, for ten thousand residents), companies of players and of residents together. More than that and residents earn less, the weak ones first.
- *     A good judge stays out of a full trade and a poor one does not. At ten thousand it comes to some 250 companies.
+ *     A good judge stays out of a full trade and a poor one does not. At ten thousand it comes to some 300 companies.
  * WHO RISES. Head (resident_head()), drive, the trade they come from, money to begin with, weather, prices, mishaps. A good owner sets sensible prices, hires, mends, builds the next size when it can be paid
  *     for, trades up, and with luck has a giant. One in three is slack: dear, dirty, and looks in every fifth day. They go behind with the rent and go bankrupt, sell up at a loss, or
- *     are bought by a rival. tools/dev/resident_days.py plays sixty days of it with the game's own code.
+ *     are bought by a rival. tools/dev/resident_days.py plays sixty days of it with the game's own code: most stay small, a handful reach the sixth size, and what residents own altogether stays where it was.
  *
  * WHAT KEEPS PLAYERS SAFE
  *   - They take nothing from a player's company. They are left out of both sums of how crowded a trade is (firm_market(), firm_days_make()), so sales and prices are what they would be without them,
@@ -28,7 +28,7 @@ declare(strict_types=1);
  *     Residents never hold the last place at a post, and one of them goes when a player wants theirs.
  *
  * WHAT IT COSTS. All of it is done by resident_firms_step(), once a minute, outside a resident's turn: closing a day may have to wait for the day's prices to be made, and a player who works there must get the credit.
- * Each step works through what is due, most pressing first, for MCC_RESIDENT_FIRM_MS milliseconds. A day of one company takes about five, so three hundred are closed by one in the morning.
+ * Each step works through what is due, most pressing first, for MCC_RESIDENT_FIRM_MS milliseconds. A day of one company takes about ten on a busy machine, so three hundred are closed by two in the morning.
  *
  * FOR OTHERS TO CALL: resident_firms_top(), resident_richest(), resident_head(), resident_firm_open(), resident_firm_places().
  */
@@ -50,7 +50,7 @@ const MCC_RESIDENT_POST_AWAY = 48 * 3600;
 const MCC_RESIDENT_ANSWER = [120, 13];     // an answer comes after this many seconds, and up to so many minutes more
 const MCC_RESIDENT_FIRM_OLD = [21, 45];    // days open before a bad one closes, and before a good one may
 const MCC_RESIDENT_FIRM_LENT = 20;         // percent of the opening price that an owner puts in to keep one going before it is left to its creditors
-const MCC_RESIDENT_FIRM_ENOUGH = 500;      // after that, one day in so many its owner has had enough of it; twice as rare for one with drive
+const MCC_RESIDENT_FIRM_ENOUGH = 300;      // after that, one day in so many its owner has had enough of it; twice as rare for one with drive
 const MCC_RESIDENT_FIRM_LOW = 3;           // a standing this low, two weeks running
 const MCC_RESIDENT_FIRM_DOWN = 3;          // days' notice
 const MCC_RESIDENT_FIRM_SALE = [60, 85];   // percent of what went into it that a failing one is offered for, and a sound one. Closing it would fetch MCC_FIRM_CLOSE_PERCENT
@@ -343,7 +343,7 @@ function resident_firm_choose(array $u, int $saved, int $class): string
         }
         $looks = resident_firm_looks((int)$u['userid'], $kind, $u['trade'], 1.0);
         $like = $looks * sqrt($k['price'] / $saved) * random_int(70, 130) * (in_array($kind, MCC_RESIDENT_FIRM_KNOWS[$u['trade']] ?? [], true) ? 1.3 : 1);
-        if ($looks >= 0.9 && $like > $most) {
+        if ($looks >= 0.87 && $like > $most) {
             [$best, $most] = [$kind, $like];
         }
     }
@@ -886,7 +886,7 @@ function resident_firm_grow(array &$f, array &$p, int $keep): bool
     if ($f['stars'] < 5 || time() - $f['opened'] < 7 * 86400 || random_int(1, 300) > $drive) {
         return false;
     }
-    if (resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < 0.74 - (100 - resident_firm_head($f)) / 400) {
+    if (resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < 0.82 - (100 - resident_firm_head($f)) / 400) {
         return false;
     }
     $what = ['size', 'size', 'size', 'wa', 'wb'][random_int(0, 4)];
