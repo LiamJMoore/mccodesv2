@@ -12,6 +12,8 @@ const MCC_RESIDENT_NEAR = 6;               // people a page suggests to somebody
 const MCC_RESIDENT_NEW = 10;               // under this level nobody more than MCC_RESIDENT_ABOVE levels up is suggested
 const MCC_RESIDENT_ABOVE = 2;
 const MCC_RESIDENT_FACES = 24;             // of them on "who is about": enough to see that the city is awake
+/** A row of attacklogs with a player on either side of it: what the paper counts. The residents have a thousand a day among themselves. */
+const MCC_FIGHT_PLAYERS_SQL = 'EXISTS (SELECT 1 FROM `users` AS `p` WHERE `p`.`userid` IN (`attacker`, `attacked`) AND `p`.`user_level` <> 0)';
 const MCC_LOCKED_RESIDENTS = 40;           // of them listed in the hospital or the jail; players come first, and all of them
 
 /** SQL, with a ? for the hour (date('G')): they are here, on their feet, and it is a time of day when they are up. Whether they have had a turn lately has nothing to do with it. */
