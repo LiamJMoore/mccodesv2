@@ -1417,7 +1417,9 @@ function cast_round(?int $now = null): int
     $moves = 0;
     try {
         setting_put('cast_round_at', (string)time());
-        $db->run('SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 120)');          // the database must still be there when an answer has taken its time
+        if ((int)$db->value('SELECT @@SESSION.wait_timeout') < 120) {
+            $db->run('SET SESSION wait_timeout = 120');                                      // the database must still be there when an answer has taken its time. A plain number: MySQL 8 takes nothing it has to work out
+        }
         cast_move_in($now);
         if ((!writer_key_real() && !isset($GLOBALS['mcc_writer_http'])) || (int)($set['cast_hold'] ?? 0) > $now) {
             return 0;
