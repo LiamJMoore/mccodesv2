@@ -359,6 +359,58 @@ function households(): array
 }
 
 /**
+ * Whether this account shares a device or an address with any of the others, by the rules of accounts_shared() below, which weighs every pair of them.
+ * One query however many there are, and one more when an address is shared.
+ */
+function accounts_shares(int $userid, array $others): bool
+{
+    global $db;
+    $others = array_values(array_diff(array_unique(array_map('intval', $others)), [$userid]));
+    if (!$others) {
+        return false;
+    }
+    [$in, $since] = [implode(', ', $others), time() - MCC_ACCT_DAYS * 86400];
+    $rows = $db->all("SELECT `userid`, `lastip`, `lastip_login`, `userid` <> ? AND EXISTS (SELECT 1 FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` WHERE `a`.`userid` = ? AND `b`.`userid` = `users`.`userid` AND `a`.`last_at` > ? AND `b`.`last_at` > ?) AS `device`
+        FROM `users` WHERE `userid` IN ({$in}, ?)", [$userid, $userid, $since, $since, $userid]);
+    $at = fn (array $r): array => array_diff(array_unique([(string)$r['lastip'], (string)$r['lastip_login']]), MCC_ACCT_NOT_ADDRESSES);
+    $mine = array_merge([], ...array_map($at, array_filter($rows, fn (array $r): bool => (int)$r['userid'] === $userid)));
+    $near = [];
+    foreach ($rows as $r) {
+        if ((int)$r['device'] === 1) {
+            return true;
+        }
+        if ((int)$r['userid'] !== $userid) {
+            foreach (array_intersect($at($r), $mine) as $ip) {
+                $near[$ip][] = (int)$r['userid'];
+            }
+        }
+    }
+    if (!$near) {
+        return false;
+    }
+    $ask = $with = [];
+    foreach (array_keys($near) as $ip) {
+        $ask[] = "SELECT 'at' AS `what`, ? AS `ip`, COUNT(*) AS `n` FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?";
+        array_push($with, (string)$ip, (string)$ip, (string)$ip);
+    }
+    $ask[] = "SELECT 'home', '', `b`.`userid` FROM `v4_household_members` AS `a` INNER JOIN `v4_household_members` AS `b` ON `b`.`house` = `a`.`house` WHERE `a`.`userid` = ? AND `b`.`userid` IN ({$in})";
+    $home = $crowd = [];
+    foreach ($db->all(implode(' UNION ALL ', $ask), [...$with, $userid]) as $r) {
+        if ($r['what'] === 'home') {
+            $home[] = (int)$r['n'];
+        } elseif ((int)$r['n'] > MCC_ACCT_CROWD) {
+            $crowd[(string)$r['ip']] = true;
+        }
+    }
+    foreach ($near as $ip => $who) {
+        if (!isset($crowd[$ip]) && array_diff($who, $home)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Which of these accounts should not sit across a table from each other: ["3-17" => 'device' or 'address', ...], smaller number first.
  * A device counts whoever uses it, since one screen would see both hands. An address counts unless it is a crowd's, or staff
  * have marked the two as a household. One or two queries; a third only when an address is shared.

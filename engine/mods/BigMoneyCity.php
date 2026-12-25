@@ -15,7 +15,7 @@ const MCC_BIG_TURN = [35, 15];             // good or bad times begin past the f
 const MCC_BIG_SHARE = 0.75;                // how fast one event counts for less as a city has more companies than MCC_BIG_TOWN: 1 would be by the head, 0 not at all
 const MCC_BIG_BOOST = 8;
 const MCC_BIG_FEED = 6;                    // companies at a time that it reaches
-const MCC_BIG_USUAL = 0.84;                // what the residents' companies sell of an ordinary day's takings, taken together
+const MCC_BIG_USUAL = 17;                  // days of the companies' books that say what is usual, the last three of them being what it is held against
 const MCC_BIG_BOOM_PAY = 3;
 
 /** Every city's: city => ['mood', 'state', 'since', 'at', 'crack', 'why' => [[words, points], ...]]. One query, kept for the request. */
@@ -49,14 +49,15 @@ function big_reasons(int $city): array
     $f = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`opened` > ?), 0) AS `new`, COALESCE(SUM(`st` LIKE '%\"down\":%'), 0) AS `down` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ?", [$now - 7 * 86400, $city]);
     $c = $db->row('SELECT AVG(`rate`) AS `rate`, COALESCE(SUM(`missed` > 0), 0) AS `late` FROM `v4_big_covers` WHERE `city` = ?', [$city]);
     $rate = $c['rate'];
-    // the days that are closed, against ordinary ones: by the companies' own books
+    // the last days that are closed, against the fortnight before them: by the companies' own books, each day measured by what is ordinary for the size of the place
     $today = firm_today();
-    [$sold, $usual] = [0, 0];
-    foreach ($db->all("SELECT `f`.`kind`, `f`.`size`, COUNT(*) AS `days`, SUM(`b`.`sales`) AS `sales` FROM `v4_firms` AS `f` INNER JOIN `v4_firm_books` AS `b` ON `b`.`firm` = `f`.`id` AND `b`.`day` BETWEEN ? AND ? WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? GROUP BY `f`.`id`, `f`.`kind`, `f`.`size`", [$today - 3, $today - 1, $city]) as $b) {
-        $sold += (int)$b['sales'];
-        $usual += (int)$b['days'] * firm_gross($b);
+    $sold = $usual = [0, 0];
+    foreach ($db->all("SELECT `f`.`kind`, `f`.`size`, `b`.`day` >= ? AS `new`, COUNT(*) AS `days`, SUM(`b`.`sales`) AS `sales` FROM `v4_firms` AS `f` INNER JOIN `v4_firm_books` AS `b` ON `b`.`firm` = `f`.`id` AND `b`.`day` BETWEEN ? AND ? WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? GROUP BY `f`.`id`, `f`.`kind`, `f`.`size`, `b`.`day` >= ?",
+        [$today - 3, $today - MCC_BIG_USUAL, $today - 1, $city, $today - 3]) as $b) {
+        $sold[(int)$b['new']] += (int)$b['sales'];
+        $usual[(int)$b['new']] += (int)$b['days'] * firm_gross($b);
     }
-    $busy = $usual > 0 ? max(-20, min(20, (int)round(($sold / $usual - MCC_BIG_USUAL) * 60))) : 0;
+    $busy = min($sold[0], $usual[1]) > 0 ? max(-20, min(20, (int)round(($sold[1] / $usual[1] * $usual[0] / $sold[0] - 1) * 60))) : 0;
     $wars = (int)$db->value('SELECT COUNT(*) FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`warDECLARER` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `w`.`warDECLARED` WHERE `x`.`city` = ? OR `y`.`city` = ?', [$city, $city], 0);
     $many = fn (int $n, string $one, string $more): string => $n === 1 ? $one : sprintf($more, number_format($n));
     // one robbery is the talk of a town with eight companies, and page four in a city with a hundred

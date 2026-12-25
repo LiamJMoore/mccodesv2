@@ -74,11 +74,15 @@ function big_contract_end(int $id): void
     }
     $city = (int)$c['city'];
     $lean = big_hall($city)['lean'];
-    $all = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`stars`, `c`.`gang` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? ORDER BY `f`.`stars` DESC, `f`.`id`", [$city]);
+    $all = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`stars`, `c`.`gang` FROM `v4_firms` AS `f` LEFT JOIN `v4_big_covers` AS `c` ON `c`.`firm` = `f`.`id` AND `c`.`gang` IN (SELECT `gang` FROM `v4_resident_gangs`) WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? ORDER BY `f`.`stars` DESC, `f`.`id`", [$city]);
     $don = $lean === 'hard' ? 0 : big_don_gang($city);
     $friends = $don > 0 ? array_values(array_filter($all, fn (array $f): bool => (int)$f['gang'] === $don)) : [];       // the Don's own friends first, then anybody's
     $friends = $friends || $lean !== 'soft' ? $friends : array_values(array_filter($all, fn (array $f): bool => $f['gang'] !== null));
-    $won = $friends ? $friends[random_int(0, count($friends) - 1)] : ($all[0] ?? null);
+    // straight, it goes to the best of them; and of several as good, to one who did not have the last
+    $last = (int)$db->value("SELECT `firm` FROM `v4_big_contracts` WHERE `city` = ? AND `state` = 'done' ORDER BY `at` DESC LIMIT 1", [$city], 0);
+    $best = array_values(array_filter($all, fn (array $f): bool => $f['stars'] === $all[0]['stars']));
+    $best = array_values(array_filter($best, fn (array $f): bool => (int)$f['id'] !== $last)) ?: $best;
+    $won = $friends ? $friends[random_int(0, count($friends) - 1)] : ($best ? $best[random_int(0, count($best) - 1)] : null);
     $f = $won === null ? null : big_firm((int)$won['id']);
     if ($f === null) {
         $db->exec("UPDATE `v4_big_contracts` SET `state` = 'off' WHERE `id` = ?", [$id]);

@@ -64,7 +64,7 @@ function big_job_new(int $city): bool
     $near = array_values(array_filter($free, fn (array $g): bool => (int)$g['city'] === $city));
     $near = $near ?: $free;
     $g = $near[random_int(0, count($near) - 1)];
-    $leader = big_leader((int)$g['gang']);
+    $leader = big_leader((int)$g['gang'], $kind === 'till' ? (int)$db->value('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$target], 0) : 0);
     if ($leader === null) {
         return false;
     }
@@ -80,11 +80,11 @@ function big_job_put(string $kind, int $city, array $g, int $target, string $nam
     return $id;
 }
 
-/** Who leads it: one of the strongest of them on their feet, and never whoever has the chair. */
-function big_leader(int $gang): ?array
+/** Who leads it: one of the strongest of them on their feet, and never whoever has the chair, nor $not, whose shop it is. */
+function big_leader(int $gang, int $not = 0): ?array
 {
     global $db;
-    $all = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` WHERE `u`.`gang` = ? AND `u`.`user_level` = 0 AND `r`.`state` = 1 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`userid` <> `g`.`gangPRESIDENT` ORDER BY `u`.`level` DESC, `u`.`userid` LIMIT 4', [$gang]);
+    $all = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` WHERE `u`.`gang` = ? AND `u`.`user_level` = 0 AND `r`.`state` = 1 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`userid` NOT IN (`g`.`gangPRESIDENT`, ?) ORDER BY `u`.`level` DESC, `u`.`userid` LIMIT 4', [$gang, $not]);
     return $all ? $all[random_int(0, count($all) - 1)] : null;
 }
 
@@ -139,7 +139,8 @@ function big_job_end(int $id, ?array $dice = null): void
     $cover = $till ? $db->row('SELECT * FROM `v4_big_covers` WHERE `firm` = ? FOR UPDATE', [$target]) : null;
     $paid = (int)($cover['gang'] ?? 0);
     $who = fn (int $id): ?array => $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND `u`.`gang` = ? AND `u`.`user_level` = 0 AND `r`.`state` = 1 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 FOR UPDATE', [$id, $by]);
-    $lead = $who((int)$j['leader']) ?? $who((int)(big_leader($by)['userid'] ?? 0));          // putting one of them in hospital stops nothing: somebody else has the ladder
+    $owner = (int)($f['owner'] ?? 0);
+    $lead = ((int)$j['leader'] === $owner ? null : $who((int)$j['leader'])) ?? $who((int)(big_leader($by, $owner)['userid'] ?? 0));          // putting one of them in hospital stops nothing: somebody else has the ladder
     $g = big_gangs(...array_values(array_unique(array_filter([$by, $till ? $paid : $target]))));
     [$us, $them] = [(string)$j['gang_name'], (string)$j['name']];
     if (!isset($g[$by]) || ($till ? $f === null : !isset($g[$target])) || $lead === null) {

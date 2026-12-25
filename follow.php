@@ -5,6 +5,7 @@ declare(strict_types=1);
  * there and why; and the robberies people are talking about, in which a player can take a side (engine/mods/BigMoney.php and the BigMoney files beside it).
  */
 global $db, $ir, $userid, $h;
+$pressed = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 require_once('globals.php');
 if (isset($_POST['do'])) {                               // done first and shown after, by a page of its own: neither asks for more than a page may
     if (!verify_csrf_code('follow', in_str('verf', 64, '', $_POST))) {
@@ -14,14 +15,18 @@ if (isset($_POST['do'])) {                               // done first and shown
         $why = big_side_take($userid, in_int('job', 0, $_POST), $side);
         $said = $why !== null ? play_outcome('info', 'Not today', e($why)) : ($side === 'crew' ? play_outcome('win', 'You know nothing, from the doorway opposite', 'If they come out with it, a share finds its way to you. You will hear.') : play_outcome('win', 'You had a word', 'They thanked you, wrote nothing down, and moved a heavy cupboard. You will hear.'));
     }
-    $_SESSION['follow_said'] = $said;
+    $_SESSION['follow_said'] = [$userid, time(), $said];
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
+    ob_start();
+    echo $said;                                          // nobody sees this one: it is what engine/mods/Press.php keeps, for a player whose signal goes just now
     header('Location: follow.php?city=' . in_int('city', (int)$ir['location'], $_GET), true, 303);
     exit;
 }
-$said = (string)($_SESSION['follow_said'] ?? '');
+// what was said, to whoever it was said to, while it is news. A press that arrived twice ($pressed, with nothing left in it) has been shown its card above
+[$to, $at, $said] = $_SESSION['follow_said'] ?? [0, 0, ''];
+$said = $to === $userid && $at > time() - 120 && !$pressed ? $said : '';
 unset($_SESSION['follow_said']);
 $token = request_csrf_code('follow');
 $halls = hall_state();
@@ -62,7 +67,7 @@ echo "<section><h4>The last seven days</h4><p class='quiet'>" . match ($don > 0 
 } . ($don > 0 ? " Whoever holds the office is one of {$theirs}. " . ($hall['lean'] === 'hard' ? 'When the police go round, they cannot find that address.' : 'Work goes to companies that pay them.') : '') . ($pulse['crack'] > $now ? ' <b>They are round now</b>, for another ' . fair_left($pulse['crack'] - $now) . ', and no envelope is collected.' : '') . '</p>'
     . ($web['nodes'] ? big_drawing($web, $name) . big_in_words($web) : "<p class='quiet'>Nothing has changed hands yet. Two men have been seen looking at windows.</p>") . '</section>';
 
-$jobs = $db->all("SELECT * FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ? AND `due` > ? ORDER BY `due` LIMIT 5", [$city, $now]);
+$jobs = $db->all("SELECT * FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ? AND `due` > ? AND `gang` IN (SELECT `gang` FROM `v4_resident_gangs`) ORDER BY `due` LIMIT 5", [$city, $now]);
 // a night lies up to a day ahead, so a side may be yesterday's
 $sides = $db->all('SELECT `job`, `day`, `side` FROM `v4_big_sides` WHERE `userid` = ? AND `day` >= ?', [$userid, date('Y-m-d', $now - 3 * 86400)]);
 $mine = array_column($sides, null, 'day')[date('Y-m-d')] ?? null;

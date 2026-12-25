@@ -10,7 +10,7 @@ declare(strict_types=1);
  * that day: resident_room() counts it three times over, as it does all profit, so it takes the place of other money from residents and adds none. With no room left it waits for the next day, for
  * MCC_BIG_SIDE_TRIES days. Crew work is dearer because it can go wrong for you: it draws a little heat.
  *
- * NOT TO BE WORKED. One account of a person on one robbery (accounts_shared()). Sides move the odds by a few points in all, so nobody can buy an ending. Nobody
+ * NOT TO BE WORKED. One account of a person on one robbery (accounts_shares()). Sides move the odds by a few points in all, so nobody can buy an ending. Nobody
  * takes a side about a gang they are in, or against a company they work for.
  */
 const MCC_BIG_SIDE_LEVEL = 5;
@@ -57,16 +57,24 @@ function big_side_take(int $userid, int $job, string $side): ?string
             $why = 'Nobody knows of any such business.';
             return false;
         }
-        // who is in this one, today's side, and the post they hold: the first plain read of the transaction, so nothing in it is older than the two locks above
-        [$day, $others, $post] = [null, [], 0];
-        foreach ($db->all("SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `job` = ? UNION SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `userid` = ? AND `day` = ? UNION ALL SELECT `userid`, NULL, `firm`, 'post' FROM `v4_firm_staff` WHERE `userid` = ?",
-            [$job, $userid, date('Y-m-d'), $userid]) as $s) {
+        // who is in this one, today's side, the post they hold, and which of the gangs in it are residents' still: the first plain read of the transaction, so nothing in it is older than the two locks above
+        [$day, $others, $post, $theirs] = [null, [], 0, []];
+        foreach ($db->all("SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `job` = ? UNION SELECT `userid`, `day`, `job`, `side` FROM `v4_big_sides` WHERE `userid` = ? AND `day` = ? UNION ALL SELECT `userid`, NULL, `firm`, 'post' FROM `v4_firm_staff` WHERE `userid` = ? UNION ALL SELECT 0, NULL, `gang`, 'gang' FROM `v4_resident_gangs` WHERE `gang` IN (?, ?)",
+            [$job, $userid, date('Y-m-d'), $userid, (int)$j['gang'], $j['kind'] === 'vault' ? (int)$j['target'] : 0]) as $s) {
+            if ($s['side'] === 'gang') {
+                $theirs[] = (int)$s['job'];
+                continue;
+            }
             if ($s['side'] === 'post') {
                 $post = (int)$s['job'];
                 continue;
             }
             $day = (int)$s['userid'] === $userid && $s['day'] === date('Y-m-d') ? $s : $day;
             (int)$s['job'] === $job && $others[] = (int)$s['userid'];
+        }
+        if (!in_array((int)$j['gang'], $theirs, true) || ($j['kind'] === 'vault' && !in_array((int)$j['target'], $theirs, true))) {
+            $why = 'That gang is not what it was, and there will be no such night.';
+            return false;
         }
         $why = big_side_bar($u, $j, $side, $day, $post);
         if ($why !== null) {
@@ -76,11 +84,9 @@ function big_side_take(int $userid, int $job, string $side): ?string
             $why = 'You have taken a side in that one already.';
             return false;
         }
-        foreach ($others ? array_keys(accounts_shared([$userid, ...$others])) : [] as $pair) {
-            if (in_array((string)$userid, explode('-', (string)$pair), true)) {
-                $why = 'Somebody who shares your computer or your address is in on it already, and one between you is all there is.';
-                return false;
-            }
+        if (accounts_shares($userid, $others)) {
+            $why = 'Somebody who shares your computer or your address is in on it already, and one between you is all there is.';
+            return false;
         }
         if (!bar_spend($userid, 'energy', MCC_BIG_SIDE_ENERGY) || $db->exec('INSERT IGNORE INTO `v4_big_sides` (`userid`, `day`, `job`, `side`) VALUES (?, ?, ?, ?)', [$userid, date('Y-m-d'), $job, $side]) !== 1) {
             $why = 'You have taken a side today already. One a day is what a face can stand.';

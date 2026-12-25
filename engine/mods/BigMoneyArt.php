@@ -155,6 +155,13 @@ function big_drawing(array $web, string $city): string
             foreach ([...array_slice($web['money'][0] ?? [], 0, 2), ...array_slice($paid[0] ?? [], 0, 2)] as $key) {
                 isset($by[$kind][$key]) && $by[$kind][$key] += 1e9;
             }
+            // and for each gang that is drawn, whichever company it had most from
+            $seen = [];
+            foreach ($row === 2 ? $web['money'] : [] as [$a, $b]) {
+                if ($a[0] === 'f' && $b[0] === 'g' && isset($at[$b]) && !isset($seen[$b])) {
+                    $seen[$b] = $by['firm'][$a] += 1e6;
+                }
+            }
             arsort($by[$kind]);
             $keys = array_keys(array_slice($by[$kind], 0, $d[$most], true));
             $missed += count($by[$kind]) - count($keys);
