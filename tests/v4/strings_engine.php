@@ -359,6 +359,18 @@ check(string_reasons(1) === [], 'and trade has forgotten it');
 $db->exec("UPDATE `users` SET `hospital` = 0 WHERE `user_level` = 0");
 $db->exec("UPDATE `v4_firms` SET `st` = '{}' WHERE `npc` = 1");
 $forget('sick');
+// a small town, a cold, and nobody unlucky enough to catch it of the first three: it goes on all the same
+$r = string_pull('sick', ['city' => 1, 'strength' => 1], 1);
+$db->exec('UPDATE `v4_string_sick` SET `state` = 1, `until` = ? WHERE `string` = ?', [time() + 86400, $r['id']]);
+$s = string_get($r['id']);
+$had = [0, $one('SELECT COUNT(*) FROM `v4_string_sick` WHERE `string` = ?', [$r['id']]), 0];
+string_sick_town($s, ['rate' => 0.0] + MCC_SICK[1], 1, [1 => $had], 0.2, $s['began'] + 600);
+$now_have = $one('SELECT COUNT(*) FROM `v4_string_sick` WHERE `string` = ?', [$r['id']]);
+string_sick_town($s, ['rate' => 0.0] + MCC_SICK[1], 1, [1 => [0, 1, 4 * $had[1]]], 0.2, $s['began'] + 1200);
+check($now_have === $had[1] + 1 && $one('SELECT COUNT(*) FROM `v4_string_sick` WHERE `string` = ?', [$r['id']]) === $now_have, 'it does not die with the first few, and after that it is on its own', [$had, $now_have]);
+string_close($r["id"], "over");
+$db->exec("UPDATE `users` SET `hospital` = 0 WHERE `user_level` = 0");
+$forget('sick');
 $r = string_pull('sick', ['city' => 1, 'strength' => 1], 1);
 $began = $one('SELECT `began` FROM `v4_strings` WHERE `id` = ?', [$r['id']]);
 $s = string_get($r['id']);
