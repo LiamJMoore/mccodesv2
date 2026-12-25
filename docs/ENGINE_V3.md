@@ -139,8 +139,8 @@ Rewards, targets, fees and limits are constants at the top of each mod file. Cha
 The store is closed until two keys are in `config.php` (which is not in the repository):
 
 ```php
-$_CONFIG['stripe_secret'] = 'sk_live_...';          // Stripe dashboard > Developers > API keys
-$_CONFIG['stripe_webhook_secret'] = 'whsec_...';    // Stripe dashboard > Developers > Webhooks > your endpoint
+'stripe_secret' => 'sk_live_...',          // Stripe dashboard > Developers > API keys
+'stripe_webhook_secret' => 'whsec_...',    // Stripe dashboard > Developers > Webhooks > your endpoint
 ```
 
 1. Open a Stripe account and finish its identity checks.

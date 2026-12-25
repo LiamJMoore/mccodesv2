@@ -704,12 +704,18 @@ function cast_gate_open(): bool
     return true;
 }
 
+/** What this host has switched off that they cannot do without, or ''. */
+function cast_host_lacks(): string
+{
+    return implode(', ', array_filter(['proc_open', 'proc_close', 'proc_terminate'], fn (string $f): bool => !function_exists($f)));
+}
+
 /** Run the page file once in a PHP of its own. $ask is what it is told, or [] for whether that PHP will do. Returns ['body', 'told' => what came beside it or null, 'no' => why it would not, 'late' => bool]. */
 function cast_child(string $php, array $ask, float $most): array
 {
     $no = fn (string $why): array => ['body' => '', 'told' => null, 'no' => $why, 'late' => false];
-    if (!function_exists('proc_open')) {
-        return $no('this host has proc_open switched off');
+    if (cast_host_lacks() !== '') {
+        return $no('this host has ' . cast_host_lacks() . ' switched off');
     }
     $json = (string)json_encode($ask + ['at' => time(), 'page' => ''], JSON_THROW_ON_ERROR);
     $env = array_filter(getenv(), fn (string $k): bool => preg_match('/^(?:HTTP_|HTTPS|REQUEST|REMOTE_|SERVER_|SCRIPT_|QUERY_|CONTENT_|REDIRECT_|DOCUMENT_|PATH_INFO|PATH_TRANSLATED|GATEWAY_|CONTEXT_|MCC_GATE|FCGI_|PHP_SELF|AUTH_)/', $k) !== 1, ARRAY_FILTER_USE_KEY);
@@ -718,7 +724,7 @@ function cast_child(string $php, array $ask, float $most): array
         '-d', 'disable_functions=' . trim(ini_get('disable_functions') . ',header', ','), dirname(__DIR__) . '/cast_page.php'];
     set_error_handler(fn (): bool => true);                              // a host that forbids it says so with a warning, and a warning here would end the clock
     try {
-        $p = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $env);
+        $p = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $env);
     } catch (Throwable) {
         $p = false;
     } finally {
@@ -727,6 +733,7 @@ function cast_child(string $php, array $ask, float $most): array
     if (!is_resource($p)) {
         return $no('this host would not start a PHP for them');
     }
+    fclose($pipes[0]);                                                   // nothing to say to it. A pipe and not /dev/null, which a host that keeps PHP in its folders (open_basedir) forbids
     $until = microtime(true) + $most;
     $got = [1 => '', 2 => ''];
     $late = false;
@@ -768,7 +775,7 @@ function cast_child(string $php, array $ask, float $most): array
 function cast_php(): string
 {
     static $found = null;
-    if ($found !== null || !function_exists('proc_open')) {
+    if ($found !== null || cast_host_lacks() !== '') {
         return $found ?? '';
     }
     $own = defined('PHP_BINARY') ? (string)PHP_BINARY : '';
@@ -802,12 +809,12 @@ function cast_page_run(int $userid, string $method, string $url, array $data, fl
     if ($no !== null) {
         return ['why' => $no] + $out;
     }
-    if (!function_exists('proc_open')) {
-        return ['why' => 'This host has proc_open switched off'] + $out;
+    if (cast_host_lacks() !== '') {
+        return ['why' => 'This host has ' . cast_host_lacks() . ' switched off'] + $out;
     }
     $php = cast_php();
     if ($php === '') {
-        return ['why' => 'There is no PHP on this host that runs from a command line'] + $out;
+        return ['why' => 'There is no PHP on this host that runs from a command line' . ((string)ini_get('open_basedir') !== '' ? ', or its open_basedir setting hides it' : '')] + $out;
     }
     $u = $db->row('SELECT `u`.`door_no`, `u`.`verified`, `c`.`sid` FROM `users` AS `u` INNER JOIN `v4_cast` AS `c` ON `c`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid]);
     if ($u === null) {
@@ -1179,9 +1186,9 @@ function cast_turn(array $c, int $now, callable $left): string
         if ($got['shut']) {
             return 'stop';
         }
-        if (preg_match('/proc_open|this host/i', $got['why']) === 1) {    // nothing to do with who it was, and no different for the next one
+        if (preg_match('/this host|nowhere to keep/i', $got['why']) === 1) {    // nothing to do with who it was, and no different for the next one
             cast_put($key, ['why' => text_cut($got['why'], 250), 'due' => $now + 60, 'sitting' => 0, 'url' => '']);
-            str_contains($got['why'], 'proc_open') ? cast_hold(MCC_CAST_HOLD, $got['why']) : cast_stumbled($got['why']);          // switched off, or full for a moment
+            str_contains($got['why'], 'switched off') ? cast_hold(MCC_CAST_HOLD, $got['why']) : cast_stumbled($got['why']);          // switched off, or full for a moment
             return 'stop';
         }
         $n = min(1000, (int)$c['fails'] + 1);
@@ -1309,12 +1316,13 @@ function cast_round(?int $now = null): int
     $moves = 0;
     try {
         setting_put('cast_round_at', (string)time());
+        $db->run('SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 120)');          // the database must still be there when an answer has taken its time
         cast_move_in($now);
         if ((!writer_key_real() && !isset($GLOBALS['mcc_writer_http'])) || (int)($set['cast_hold'] ?? 0) > $now) {
             return 0;
         }
-        if (!function_exists('proc_open')) {
-            cast_hold(MCC_CAST_HOLD, 'This host has proc_open switched off, and without it they cannot open a page');
+        if (cast_host_lacks() !== '') {
+            cast_hold(MCC_CAST_HOLD, 'This host has ' . cast_host_lacks() . ' switched off, and without it they cannot open a page');
             return 0;
         }
         // a letter wakes whoever is resting, but not whoever is asleep or has just met something that stopped them: ten minutes after the last thing they did, at the earliest

@@ -35,7 +35,7 @@ if (!function_exists('header')) {
         exit(1);
     };
     $ask = getenv('MCC_CAST_ASK');
-    putenv('MCC_CAST_ASK');
+    function_exists('putenv') && putenv('MCC_CAST_ASK');
     unset($_ENV['MCC_CAST_ASK'], $_SERVER['MCC_CAST_ASK']);
     $root = dirname(__DIR__);
     [$sign, $json] = explode('.', is_string($ask) ? $ask : '', 2) + ['', ''];

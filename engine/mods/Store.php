@@ -12,8 +12,8 @@ declare(strict_types=1);
  * The page the player comes back to credits nothing: anyone can open an address, only Stripe can sign.
  *
  * Setting it up is explained, step by step, on staff_store.php?v=setup. The keys live in config.php and nowhere else:
- *     $_CONFIG['stripe_secret'] = 'sk_live_...';
- *     $_CONFIG['stripe_webhook_secret'] = 'whsec_...';
+ *     'stripe_secret' => 'sk_live_...',
+ *     'stripe_webhook_secret' => 'whsec_...',
  *
  * Every player in a currency sees the same price. The only things that change it are a code the owner made, and a kit
  * costing less when part of it is owned already; both are written on the order.

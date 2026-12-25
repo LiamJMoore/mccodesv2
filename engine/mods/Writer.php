@@ -8,7 +8,7 @@ declare(strict_types=1);
  * and every caller checks what it gets as it would something a stranger typed, and has words of its own for when nothing comes.
  *
  * The key is in config.php and nowhere else, never in the database, on a page or in a log:
- *     $_CONFIG['anthropic_key'] = 'sk-ant-...';
+ *     'anthropic_key' => 'sk-ant-...',
  * The address it is sent to is written here and is not a setting, so nobody who gets into the staff panel can have the key sent to them.
  *
  * Money. Before a request is made the most it could cost is written down (writer_book()), and it is refused if that would pass the month's

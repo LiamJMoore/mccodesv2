@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -49,6 +50,8 @@ def part(name, *more, php=()):
 for name in ("read", "rules", "limits", "words", "money", "turns", "refused", "off", "shut", "slow", "diary"):
     part(name)
 part("noproc", php=("-d", "disable_functions=proc_open"))
+part("noproc", php=("-d", "disable_functions=proc_close"))
+part("fenced", php=("-d", f"open_basedir={ROOT}:{tempfile.gettempdir()}"))          # as many cPanel hosts have it for the web
 
 # ---- the page file is no way in
 CODE = re.search(r"'code' => '([^']+)'", open(os.path.join(ROOT, "config.php"), encoding="latin-1").read()).group(1)

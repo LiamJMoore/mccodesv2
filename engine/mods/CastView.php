@@ -266,6 +266,7 @@ function cast_staff_do(array $post): string
             setting_put('cast_hold', '0');
             setting_put('cast_hold_why', '');
             setting_put('cast_fails', '0');
+            $db->exec("UPDATE `v4_cast` SET `fails` = 0, `due` = ? WHERE `state` = 'here' AND `fails` > 0", [time()]);          // whatever was wrong is thought to be mended
             setting_put('cast_on', '1');
             staff_log('Switched the Twelve on');
             return staff_done($first ? 'On. The first gets off the train within the minute, and all twelve are here within the hour.' : 'On. They wake up within the minute.');
@@ -319,7 +320,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
         return cast_staff_one($see, $said, $button);
     }
     $out = staff_page_head('The Twelve', "Twelve characters played by Claude, an AI, by the players' rules. They are marked (AI) everywhere, are not counted as players and win nothing a player could have won. They cost money: each move is one question to Claude Haiku.") . $said;
-    $ready = $s['key'] && function_exists('proc_open');
+    $ready = $s['key'] && cast_host_lacks() === '';
     $out .= "<div class='sr-top" . ($s['on'] && $ready && $s['hold'] === 0 ? '' : ' off') . "'><div><b>" . ($s['on'] ? ($ready && $s['hold'] === 0 ? 'Playing' : 'On, and held up') : 'Off') . '</b><p>'
         . ($s['on'] ? "{$s['here']} here" . ($s['coming'] ? ", {$s['coming']} on the way" : '') : ($s['here'] + $s['paused'] === 0 ? 'They have never been here. Switching this on brings them in, one every five minutes, at level 1' : 'They stand where they stood, and do nothing'))
         . ($s['paused'] ? ", {$s['paused']} paused" : '') . ($s['away'] ? ", {$s['away']} sent away" : '') . '.</p></div>' . $button($s['on'] ? 'Switch them off' : 'Switch them on', ['do' => $s['on'] ? 'off' : 'on'], $s['on'] ? 'danger' : '') . '</div>';
@@ -330,7 +331,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
         . $check($s['key'], 'The key.', $s['key'] ? 'There is one in config.php. It is never shown.' : 'There is none in config.php. <a href="newspaper.php?see=desk">The paper\'s desk</a> says how to put one there. Both use the same one, and each has its own limit.')
         . ($s['hold'] > 0 ? $check(false, 'Waiting.', e($s['hold_why'] !== '' ? $s['hold_why'] : 'The AI did not answer.') . ' They try again ' . fair_left($s['hold'] - time()) . ' from now, or as soon as you switch them off and on.') : ($s['fails'] > 0 ? $check(null, 'Stumbling.', staff_count($s['fails'], 'question') . ' in a row went unanswered. They try less often until one is.') : ''))
         . $check((bool)$runs['runs'], 'The timer.', $runs['runs'] ? 'clock.php last ran ' . health_ago(time() - $runs['at']) . '.' . ($s['round_at'] > 0 ? ' Their last round was ' . health_ago(time() - $s['round_at']) . '.' : '') : 'clock.php does not run by itself, and they move only when it does. The line to paste is on <a href="staff_residents.php">the residents\' page</a>.')
-        . $check(function_exists('proc_open'), 'Pages of their own.', function_exists('proc_open') ? 'This host lets the game start one. Press the button to see it happen.' : 'This host has proc_open switched off. In cPanel: MultiPHP INI Editor, disable_functions. Without it they cannot play.')
+        . $check(cast_host_lacks() === '', 'Pages of their own.', cast_host_lacks() === '' ? 'This host lets the game start one. Press the button to see it happen.' : 'This host has ' . cast_host_lacks() . ' switched off. In cPanel: MultiPHP INI Editor, disable_functions. Without it they cannot play.')
         . '</ul>' . $button('Try one page', ['do' => 'try']) . "<p class='quiet'>One of them looks at the city, and nothing is asked of the AI.</p>";
     $spent = min(100, $s['cap'] > 0 ? (int)round($s['spent'] * 100 / $s['cap']) : 100);
     $out .= "<h4>Money</h4><p class='sr-sum'><span><b>" . cast_dollars($s['spent']) . '</b> spent this month</span><span><b>' . cast_dollars($s['cap']) . '</b> is the most</span><span><b>' . number_format(cast_afford()) . '</b> moves a day, all together, from what is left</span></p>'

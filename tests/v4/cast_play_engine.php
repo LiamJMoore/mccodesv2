@@ -553,10 +553,27 @@ if ($part === 'noproc') {
     setting_put('cast_cap', '200');
     $asked = 0;
     cast_script([cast_says(CAST_LOOK)], $asked);
-    check(!function_exists('proc_open'), 'this host has it switched off');
+    $gone = cast_host_lacks();
+    check($gone === ini_get('disable_functions') && $gone !== '', 'this host has ' . $gone . ' switched off');
     $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
-    check(!$r['ok'] && str_contains($r['why'], 'proc_open'), 'and is told so', $r);
-    check(cast_round() === 0 && $asked === 0 && str_contains($set['cast_hold_why'], 'proc_open') && (int)$set['cast_hold'] > time(), 'nothing is asked, nothing is spent, and the staff page says why', [$asked, $set['cast_hold_why']]);
+    check(!$r['ok'] && str_contains($r['why'], $gone), 'and is told so', $r);
+    check(cast_round() === 0 && $asked === 0 && str_contains($set['cast_hold_why'], $gone) && (int)$set['cast_hold'] > time(), 'nothing is asked, nothing is spent, and the staff page says why', [$asked, $set['cast_hold_why']]);
+}
+
+if ($part === 'fenced') {
+    $who = cast_all_here();
+    check((string)ini_get('open_basedir') !== '' && cast_php() !== '', 'a host that keeps PHP in its folders', ini_get('open_basedir'));
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check($r['ok'], 'they open pages there all the same', $r['why']);
+    // switching them on again is for when something has been mended
+    require_once 'engine/StaffUi.php';
+    require_once 'engine/mods/CastView.php';
+    $GLOBALS['userid'] = 1;
+    $GLOBALS['ir'] = $db->row('SELECT * FROM `users` WHERE `userid` = 1');
+    $db->exec("UPDATE `v4_cast` SET `fails` = 8, `due` = 2000000000 WHERE `key` = 'vera'");
+    $db->exec("UPDATE `v4_cast` SET `fails` = 0, `due` = 2000000000 WHERE `key` = 'rook'");
+    cast_staff_do(['do' => 'on']);
+    check((int)cast_row('vera')['due'] <= time() && (int)cast_row('vera')['fails'] === 0 && (int)cast_row('rook')['due'] === 2000000000, 'switching them on wakes those who had been stopped, and leaves the others their rest');
 }
 
 if ($part === 'shut') {
