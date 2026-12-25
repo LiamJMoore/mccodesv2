@@ -140,5 +140,5 @@ if (!$mine) {
 } else {
     echo ($lines ? follow_items($lines, follow_names($lines), $seen) : '<p>' . count($mine) . ' of ' . MCC_FOLLOW_MOST . ', and nothing has become of any of them yet.</p>') . "<p><a class='btn ghost' href='stories.php?see=mine'>" . ($new !== '0' ? 'All that is new' : 'All of it, and who they are') . '</a></p>';
 }
-echo "</aside></div><p class='quiet'>Everything here happened. Residents of the city, who are nobody&rsquo;s account, are marked. If you would sooner not be in it, <a href='newspaper.php'>the paper</a> has a button at the foot of the page, and it goes for these too.</p>";
+echo "</aside></div><p class='quiet'>Everything here happened. Residents of the city, who are nobody&rsquo;s account, are marked. Who runs the place now is in <a href='power.php'>the pecking order</a>. If you would sooner not be in it, <a href='newspaper.php'>the paper</a> has a button at the foot of the page, and it goes for these too.</p>";
 $h->endpage();
