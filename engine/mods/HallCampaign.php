@@ -296,15 +296,13 @@ function hall_vote_folk(int $userid, string $who, ?int $now = null): ?string
 function hall_favour(int $userid, int $city, string $deed, ?int $now = null): void
 {
     $now ??= time();
-    $week = hall_ahead($city, $now);
-    if (!hall_is_new($week)) {
-        return;
-    }
     $did = [];
     foreach (hall_crowds($city) as $crowd => $name) {
         $did[] = [$city, $crowd, $userid, (int)(hall_words()['crowds'][$crowd]['deeds'][$deed] ?? 0)];
     }
-    hall_favour_add($week, $did, $now);
+    foreach (array_unique([hall_ahead($city, $now), hall_next_week($now)]) as $week) {       // with an election on today it counts there, and for Monday as it always does
+        hall_is_new($week) && hall_favour_add($week, $did, $now);
+    }
 }
 
 /** Write down what was done for the crowds, [[city, crowd, who, points], ...], no more in a day than anybody may. */

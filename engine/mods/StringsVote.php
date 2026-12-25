@@ -25,9 +25,16 @@ const MCC_VOTE_TALKS = [75, 7200];         // seconds between two rounds of the 
 /** The cities that would vote: [city => name]. */
 function string_vote_cities(): array
 {
-    $dons = array_filter(array_map(fn (array $c): int => $c['don'], hall_state()));
-    $backed = string_backed($dons);
-    return array_map(fn (array $c): string => $c['name'], array_filter(hall_state(), fn (array $c): bool => $c['don'] === 0 || (resident_named($c['don_name']) && !isset($backed[$c['don']]))));
+    return array_map(fn (array $c): string => $c['name'], array_diff_key(hall_state(), string_vote_players(turf_week())));
+}
+
+/** The cities a player has something to lose in, this week: one is Don there, or stands behind the Don, or was Don there until they were thrown out, and that is in the city's books. [city => true] */
+function string_vote_players(string $week, bool $lock = false): array
+{
+    global $db;
+    $rows = $db->all('SELECT `t`.`city`, `t`.`userid`, `t`.`ousted`, `u`.`username` FROM `v4_hall_terms` AS `t` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` WHERE `t`.`week` = ? AND `t`.`userid` > 0', [$week]);
+    $backed = string_backed(array_column(array_filter($rows, fn (array $r): bool => (int)$r['ousted'] === 0), 'userid'), $lock);
+    return array_fill_keys(array_map(intval(...), array_column(array_filter($rows, fn (array $r): bool => !resident_named($r['username']) || isset($backed[(int)$r['userid']])), 'city')), true);
 }
 
 /** Whether it is too early or too late in the week for one, as far as the calendar knows: no query. */
@@ -39,6 +46,9 @@ function string_vote_when(int $strength): ?string
     if (turf_week_left() < MCC_VOTE_TAKES[$strength] + MCC_VOTE_LEFT) {
         return 'The ordinary election is about to be counted. Wait for Monday.';
     }
+    if (turf_week_left() > MCC_HALL_POSTERS_CLOSE && turf_week_left() - MCC_VOTE_TAKES[$strength] < MCC_HALL_POSTERS_CLOSE) {
+        return 'It would be in the way of the last posters for Monday. Take a shorter one, or wait until those are up at midnight.';
+    }
     return null;
 }
 
@@ -48,7 +58,7 @@ function string_vote_bar(array $args, bool $lock = false): ?string
         return $why;
     }
     if (!string_vote_cities()) {
-        return 'Every city has a Don with a player in the chair or behind it.';
+        return 'In every city a player has had the office this week, or stands behind whoever has it.';
     }
     return string_player_governs(string_government($lock)) ? 'There is a player in the government, and this could bring it down.' : null;
 }
@@ -67,7 +77,7 @@ function string_vote_plan(array $args): array
         'These cities vote: ' . implode(', ', $in) . '. The votes are counted at ' . date('H:i', time() + MCC_VOTE_TAKES[(int)$args['strength']]) . '.',
         'whoever wins is Don for the rest of this week, and the Dons then choose a government within the hour or so.',
         $held > 0 ? $held . ($held === 1 ? ' Don who is a resident has' : ' Dons who are residents have') . ' to win again or go.' : '',
-        $out ? 'These do not, because a player is Don there or stands behind the Don: ' . implode(', ', $out) . '.' : '',
+        $out ? 'These do not, because a player is Don there, was this week, or stands behind the Don: ' . implode(', ', $out) . '.' : '',
         'Players can stand until two thirds of the time has gone, and vote until the end. Monday\'s election stays as it is.',
     ]));
 }
@@ -94,8 +104,12 @@ function string_vote_step(array &$s, int $now): int
     if ($s['phase'] === 'talks') {
         return string_vote_talks($s, $now);
     }
+    if ($s['phase'] === 'over') {                        // called off, and whoever did it never got to the end of it
+        return 0;
+    }
     if (turf_week($now) !== $s['st']['week']) {
         string_vote_off($s, $now);
+        $s['phase'] = 'over';
         return 0;
     }
     $cities = $s['st']['cities'];
@@ -132,12 +146,15 @@ function string_vote_count(array &$s, int $now): int
         if (!hall_held($key)) {
             return null;
         }
+        // a city a player has taken a hand in since it was called is not counted, and nobody there is out of pocket
+        $cities = array_values(array_diff($s['st']['cities'], $not = array_keys(string_vote_players($week, true))));
+        string_vote_back($key, array_values(array_intersect($s['st']['cities'], $not)), 'The election you stood in is not counted: a player stands behind the Don there.');
         foreach ($db->all('SELECT `c`.*, `u`.`username`, COUNT(`v`.`voter`) AS `votes` FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` LEFT JOIN `v4_hall_votes` AS `v` ON `v`.`week` = `c`.`week` AND `v`.`candidate` = `c`.`userid`
             WHERE `c`.`week` = ? AND `c`.`settled` = 0 GROUP BY `c`.`week`, `c`.`userid`', [$key]) as $c) {
             $by_city[(int)$c['city']][] = $c;
         }
         $polls = (int)$db->value('SELECT SUM(`votes`) FROM `v4_hall_polls` WHERE `week` = ?', [$key], 0) + (int)$db->value('SELECT COUNT(*) FROM `v4_hall_votes` WHERE `week` = ?', [$key], 0);
-        $folk = hall_settle_new($key, $by_city, $elected, $now, $s['st']['cities'], $week);
+        $folk = hall_settle_new($key, $by_city, $elected, $now, $cities, $week);
         $db->exec('UPDATE `v4_hall_candidates` SET `settled` = 1 WHERE `week` = ?', [$key]);
         string_vote_set('');
         // where a player is Don now: hall_scene() goes by it
@@ -189,19 +206,31 @@ function string_vote_talks(array &$s, int $now): int
 function string_vote_off(array $s, int $now): void
 {
     global $db;
-    $db->transaction(function () use ($db, $s): void {
+    $db->transaction(function () use ($db, $s, $now): void {
         $key = hall_snap_key($s['id']);
         if (!hall_held($key)) {
             return;
         }
-        foreach ($db->all('SELECT `c`.`userid`, `c`.`deposit`, `u`.`username` FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`settled` = 0 ORDER BY `c`.`userid`', [$key]) as $c) {
-            wallet_give((int)$c['userid'], 'money', (int)$c['deposit']);
-            resident_named($c['username']) || event_add((int)$c['userid'], 'The election you stood in has been called off. Your deposit of ' . money_formatter((int)$c['deposit']) . ' is back in your pocket.');
-        }
-        $db->exec('UPDATE `v4_hall_candidates` SET `settled` = 1 WHERE `week` = ?', [$key]);
+        string_vote_back($key, $s['st']['cities'], 'The election you stood in has been called off.');
+        $db->exec("UPDATE `v4_strings` SET `phase` = 'over', `next` = ? WHERE `id` = ?", [$now, $s['id']]);      // with the refunds: whoever stands a moment later is refused
         string_vote_set('');
         string_tell('snap', string_line('snap_off', (string)$s['id']), 0);
     });
+}
+
+/** Inside a transaction that has the ballot (hall_held()): the posters in these cities are settled and paid back. */
+function string_vote_back(string $key, array $cities, string $why): void
+{
+    global $db;
+    if (!$cities) {
+        return;
+    }
+    $in = implode(', ', array_map(intval(...), $cities));
+    foreach ($db->all("SELECT `c`.`userid`, `c`.`deposit`, `u`.`username` FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`settled` = 0 AND `c`.`city` IN ({$in}) ORDER BY `c`.`userid`", [$key]) as $c) {
+        wallet_give((int)$c['userid'], 'money', (int)$c['deposit']);
+        resident_named($c['username']) || event_add((int)$c['userid'], $why . ' Your deposit of ' . money_formatter((int)$c['deposit']) . ' is back in your pocket.');
+    }
+    $db->exec("UPDATE `v4_hall_candidates` SET `settled` = 1 WHERE `week` = ? AND `city` IN ({$in})", [$key]);
 }
 
 function string_vote_stop(array $s, int $now): string

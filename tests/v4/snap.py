@@ -49,9 +49,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     n = int(sql("SELECT COUNT(*) FROM v4_strings")[0][0])
     body = a.get(P)[2]
     check("Call an election now" in body, "the button is there")
-    late = "about to be counted" in body                     # on a Sunday evening the page says so, and does not do it
+    late = "about to be counted" in body or "the last posters for Monday" in body                     # on a Sunday evening the page says so, and does not do it
     left = 7 * 86400 - int(sql("SELECT WEEKDAY(NOW()) * 86400 + TIME_TO_SEC(TIME(NOW()))")[0][0])
-    check(late == (left < 900 + 3 * 3600) or abs(left - 11700) < 90000, "and says why not when it is too late in the week", left)
+    check(not late or left < 900 + 3 * 3600 + 90000, "and says why not when it is too late in the week", left)
     if not late:
         ask = {"do": "pull", "kind": "vote", "strength": 1}
         body = a.get(P, dict(ask, verf=token(body, "value='vote'")))[2]
@@ -73,7 +73,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     said = p.get("/cityhall.php", {"do": "stand", "pledge": "Lamps that work", "policy": "wage", "verf": token(body, "name='pledge'")})[2]
     check("Your poster is up" in said and "The count is at" in said and sql(f"SELECT COUNT(*) FROM v4_hall_candidates WHERE week = '{key}' AND userid = 2")[0][0] == "1", "a player stands")
     body = q.get("/cityhall.php")[2]
-    said = q.get("/cityhall.php", {"do": "vote", "for": 2, "verf": token(body, "name='for' value='2'")})[2]
+    monday = q.get("/cityhall.php", {"do": "vote", "for": 2, "ballot": "2026-W01", "verf": token(body, "name='for' value='2'")})[2]
+    check(f"name='ballot' value='{key}'" in body and "That was the other election" in monday and sql("SELECT COUNT(*) FROM v4_hall_votes WHERE voter = 3 AND week LIKE 'S%'")[0][0] == "0", "a vote from a page about another election is not counted in this one")
+    body = q.get("/cityhall.php")[2]
+    said = q.get("/cityhall.php", {"do": "vote", "for": 2, "ballot": key, "verf": token(body, "name='for' value='2'")})[2]
     check("Your vote is in the box" in said and "One election, one vote" in said and "You have voted" in said and sql(f"SELECT COUNT(*) FROM v4_hall_votes WHERE week = '{key}' AND voter = 3")[0][0] == "1", "and another votes for them", re.findall(r"data-outcome.{0,300}", said, re.S)[:1])
     again = q.get("/cityhall.php")[2]                       # as anybody opens it, with nothing sent
     seen = re.search(r"(\d+) queries", again)

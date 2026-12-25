@@ -288,6 +288,10 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
             $why = 'You have just left town.';
             return false;
         }
+        if ($week[0] === 'S' && $db->value('SELECT 1 FROM `v4_hall_terms` WHERE `week` = ? AND `userid` = ? AND `ousted` = 0 AND `city` NOT IN (' . implode(', ', hall_snap($city, $now)['cities'] ?? [0]) . ') LIMIT 1', [turf_week($now), $userid]) !== null) {
+            $why = 'You are Don of another city this week. One desk each.';
+            return false;
+        }
         // one poster a week, whichever city: the primary key refuses a second
         if ($db->exec('INSERT IGNORE INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`, `party`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [$week, $userid, $city, substr($pledge, 0, MCC_HALL_PLEDGE_LENGTH), $policy, MCC_HALL_DEPOSIT, $now, $party]) !== 1) {

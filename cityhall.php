@@ -19,6 +19,8 @@ if (isset($_POST['verf'])) {
     $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
+    } elseif (in_array($do, ['vote', 'stand'], true) && !in_array(in_str('ballot', 12, '', $_POST), ['', hall_ahead($here)], true)) {       // the page is from before an election was called, or from before it was over
+        $said = play_outcome('info', 'That was the other election', 'One has been called or counted since you opened this page. Nothing has been taken from you. This is the one that is on now.');
     } elseif ($do === 'vote') {
         $folk = in_str('folk', 12, '', $_POST);
         $why = $folk !== '' ? hall_vote_folk($userid, $folk) : hall_vote($userid, in_int('for', 0, $_POST));
@@ -191,7 +193,7 @@ foreach ($ballot as $p) {
     if ($counted) {
         echo "<div class='tally'><span class='ink' style='--v:" . round($v / $most * 100) . "%'></span><b>{$v}</b> " . ($new ? 'at the count, ' : ($v === 1 ? 'vote, ' : 'votes, ')) . round($v / $sum * 100) . '%' . ($new ? '<small>' . ucfirst(hall_backers($p['votes'], count($p['crowds']), $p['polled'])) . '</small>' : '') . '</div>';
     } elseif ($can_vote) {
-        echo $form('vote', '<button>Vote for ' . e($soul !== '' ? hall_folk($soul)['short'] : $p['username']) . '</button>', $soul !== '' ? ['folk' => $soul] : ['for' => $id]);
+        echo $form('vote', '<button>Vote for ' . e($soul !== '' ? hall_folk($soul)['short'] : $p['username']) . '</button>', ['ballot' => $next] + ($soul !== '' ? ['folk' => $soul] : ['for' => $id]));
     }
     echo ($mine ? "<span class='stamp'>Your vote</span>" : '') . '</article>';
 }
@@ -202,7 +204,7 @@ if ($my_poster === null && $open && $city === $here) {
     foreach (MCC_HALL_POLICIES as $k => $p) {
         $opts .= "<option value='{$k}'>" . e($p['name']) . '</option>';
     }
-    echo "<div class='poster blank'>" . ($why !== '' ? "<h5>Room for one more</h5><p>{$why}</p>" : '<h5>Your name here</h5>' . $form('stand', "<label for='pledge'>Your pledge</label><textarea id='pledge' name='pledge' rows='3' maxlength='" . MCC_HALL_PLEDGE_LENGTH . "' required></textarea>
+    echo "<div class='poster blank'>" . ($why !== '' ? "<h5>Room for one more</h5><p>{$why}</p>" : '<h5>Your name here</h5>' . $form('stand', "<input type='hidden' name='ballot' value='{$next}' /><label for='pledge'>Your pledge</label><textarea id='pledge' name='pledge' rows='3' maxlength='" . MCC_HALL_PLEDGE_LENGTH . "' required></textarea>
 <label for='policy'>The policy you promise</label><select id='policy' name='policy'>{$opts}</select><button>Stand for Don</button><small>" . money_formatter(MCC_HALL_DEPOSIT) . ' deposit. You get it back with ' . MCC_HALL_KEEP_PERCENT . '% of ' . ($new ? 'the count' : 'the votes') . '; otherwise the city keeps it.</small>')) . '</div>';
 } elseif (!$ballot) {
     echo "<p class='quiet'>" . ($open ? 'The wall is bare. A caretaker will run the city next week unless somebody here stands.' : 'Nobody stood. A caretaker runs the city next week.') . '</p>';
