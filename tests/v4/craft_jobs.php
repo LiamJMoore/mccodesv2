@@ -115,7 +115,7 @@ $odd = [];
 $tries = $hits = 0;
 $want = 0.0;
 $risks = [];
-for ($i = 0; $i < 260; $i++) {
+for ($i = 0; $i < 260 || (count($risks) < 4 && $i < 2000); $i++) {     // a dropped bag comes some seven times in 260
     $fresh();
     caper_open(2, 902);
     for ($turn = 0; $turn < 6; $turn++) {

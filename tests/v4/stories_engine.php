@@ -641,6 +641,7 @@ $db->exec('DELETE FROM `v4_follow_log`');
 follow_step($m, $t);
 $lot = (int)$db->insert('gangs', ['gangNAME' => 'The Quick Lot', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $ids[6], 'gangVICEPRES' => $ids[6], 'gangCAPACITY' => 5]);
 follow_on(3, 'g', $lot);
+$db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);                          // the clock may have gone on a second since
 $news('gang', $ids[6], 'has turned the key on The Quick Lot. Nobody argued', 0, 3, $lot, $t);
 $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$lot]);
 foreach ([1, 1, 1, 6, 6, 6, 6] as $s) {                                        // three rounds in the same second, when the book's row is not to be read yet
