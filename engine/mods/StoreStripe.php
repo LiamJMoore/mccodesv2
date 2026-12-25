@@ -156,6 +156,9 @@ function stripe_paid(array $s): string
     }
     $order = store_order_by('ref', (string)($s['metadata']['order'] ?? $s['client_reference_id'] ?? ''));
     if ($order === null || $order['provider'] !== 'stripe' || ($order['session_ref'] !== null && $order['session_ref'] !== ($s['id'] ?? ''))) {
+        if ($order !== null) {
+            store_flag((int)$order['id'], 'Stripe was paid for this order in another way than it was made for (' . substr(store_id($s['payment_intent'] ?? '') ?: store_id($s['id'] ?? ''), 0, 80) . '). Nothing was delivered for that: refund it.');
+        }
         return 'unknown';
     }
     if (!store_matches($order, (int)($s['amount_total'] ?? -1), (string)($s['currency'] ?? ''))) {
@@ -226,6 +229,9 @@ function stripe_invoice(array $i): string
     [$sub, $first] = $found;
     $pay = store_id($i['payment_intent'] ?? '') ?: store_id($i['payments']['data'][0]['payment']['payment_intent'] ?? '');
     if (($i['billing_reason'] ?? '') === 'subscription_create') {
+        if (!store_matches($first, (int)($i['amount_paid'] ?? -1), (string)($i['currency'] ?? ''))) {
+            return 'mismatch';
+        }
         $db->run("UPDATE `v4_orders` SET `invoice_ref` = COALESCE(`invoice_ref`, ?), `pay_ref` = IF(`pay_ref` = '', ?, `pay_ref`), `customer_ref` = IF(`customer_ref` = '', ?, `customer_ref`) WHERE `id` = ?", [$id, $pay, store_id($i['customer'] ?? ''), $first['id']]);
         return 'noted';
     }
@@ -316,6 +322,20 @@ function stripe_charge_order(array $c, int $pence): ?array
     return $order;
 }
 
+/** Is this news about the payment the order was made for? If only the order's number says so, the sum and the currency must be the order's too. If not, staff are told and the order stays as it is. */
+function stripe_same(array $order, array $c, string $what): bool
+{
+    $pay = store_id($c['payment_intent'] ?? '');
+    if ($pay !== '' && $pay === $order['pay_ref']) {
+        return true;
+    }
+    if (($pay === '' || $order['pay_ref'] === '') && (int)($c['amount'] ?? -1) === (int)$order['pence'] && strtolower((string)($c['currency'] ?? $order['currency'])) === $order['currency']) {
+        return true;
+    }
+    store_flag((int)$order['id'], "{$what} came from Stripe for another payment than the one this order asked for (" . substr($pay ?: store_id($c['id'] ?? ''), 0, 60) . ', ' . number_format((int)($c['amount'] ?? 0) / 100, 2) . '). Nothing was changed.');
+    return false;
+}
+
 function stripe_refund(array $c): string
 {
     global $db;
@@ -324,6 +344,9 @@ function stripe_refund(array $c): string
     if ($order === null) {
         stripe_lost('A refund', (string)($c['id'] ?? ''));
         return 'unknown';
+    }
+    if (!stripe_same($order, $c, 'A refund')) {
+        return 'noted';
     }
     if (!empty($c['refunded']) || $back >= (int)$order['pence']) {
         return store_undo((int)$order['id'], 'refunded', 'Refunded in full.');
@@ -342,6 +365,9 @@ function stripe_dispute(array $d, bool $closed): string
     if ($order === null) {
         stripe_lost('A dispute', (string)($d['id'] ?? ''));
         return 'unknown';
+    }
+    if (!stripe_same($order, $d, 'A dispute')) {
+        return 'noted';
     }
     $status = (string)($d['status'] ?? '');
     $id = substr((string)($d['id'] ?? ''), 0, 120);

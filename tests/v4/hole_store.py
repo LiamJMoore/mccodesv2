@@ -15,7 +15,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "dev"))
-from gamelib import ROOT, Server, Session, sql  # noqa: E402
+from gamelib import ROOT, Server, Session, config, sql  # noqa: E402
 
 ENGINE = ["php", "tests/v4/hole_store_engine.php"]
 failed = 0
@@ -57,10 +57,10 @@ def play(*what):
     return answer
 
 
-def press(s, data):
-    """send a form in a thread; the same as play()"""
+def look(s, path, data=None):
+    """ask for a page in a thread; the same as play()"""
     out = []
-    t = threading.Thread(target=lambda: out.append(s.get("/store.php", data)[2]))
+    t = threading.Thread(target=lambda: out.append(s.get(path, data)[2]))
     t.start()
 
     def answer(wait=True):
@@ -71,22 +71,28 @@ def press(s, data):
     return answer
 
 
+def press(s, data):
+    return look(s, "/store.php", data)
+
+
 def together(lock, steps, waits):
-    """hold what 'lock' locks, start the steps, let go once each is waiting (or has finished without having to), and return what they said"""
+    """hold what 'lock' locks, start the steps, let go once each is waiting for it, and return what they said. Only this game's own
+    queries count, and a step that got past without waiting has failed: then there was no lock, and nothing was put to the test"""
+    db = config()["database"]
     h = subprocess.Popen(ENGINE + ["hold", lock], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert h.stdout.readline().strip() == "held", "the lock was not taken"
-        going, seen = [], 0
+        going, seen, asked = [], 0, []
         for step in steps:
             going.append(step())
             for _ in range(600):                 # a step that has to wait is seen at it three times running
-                asked = [r[7] for r in sql("SHOW FULL PROCESSLIST") if len(r) > 7 and "PROCESSLIST" not in r[7]]
-                busy = sum(any(re.search(w, q) for w in waits) for q in asked) + sum(g(False) for g in going)
-                seen = seen + 1 if busy >= len(going) else 0
-                if seen >= 3:
+                asked = [r[7] for r in sql("SHOW FULL PROCESSLIST") if len(r) > 7 and r[3] == db and "PROCESSLIST" not in r[7]]
+                past = any(g(False) for g in going)
+                seen = seen + 1 if sum(any(re.search(w, q) for w in waits) for q in asked) >= len(going) and not past else 0
+                if seen >= 3 or past:
                     break
                 time.sleep(0.02)
-            check(seen >= 3, "both are under way", asked) if seen < 3 else None
+            check(seen >= 3, f"step {len(going)} waits for the lock", asked) if seen < 3 else None
             seen = 0
     finally:
         h.communicate("\n", timeout=60)
@@ -132,6 +138,22 @@ def side_by_side(a, b):
     # whoever types the code in has its row and waits for their own; the refund comes along behind
     said = together("SELECT userid FROM users WHERE userid = 4 FOR UPDATE", [lambda: play("redeem", 4, gift), lambda: play("undo", i)], [r"FROM .users. WHERE .userid. = \S+ FOR UPDATE", r"v4_codes"])
     check(said == ["given", "refunded"] and "used by player 4" in one(f"SELECT missing FROM v4_orders WHERE id = {i}") and one("SELECT crystals FROM users WHERE userid = 4") == "50", "a gift code used while its order is being refunded is written down as used", (said, sql(f"SELECT missing, given FROM v4_orders WHERE id = {i}"), one("SELECT crystals FROM users WHERE userid = 4")))
+
+
+def many_codes(srv):
+    print("Wrong codes at the same moment")
+    clean()
+    sql("INSERT INTO v3_perk_uses (userid, day, perk, uses) VALUES (2, CURDATE(), 'code_try', 9)")
+    many = [Session(srv.base) for _ in range(3)]
+    for s in many:
+        s.login("player1", "playerpass1")
+    said = together("SELECT * FROM v3_perk_uses WHERE userid = 2 AND perk = 'code_try' FOR UPDATE", [lambda s=s, i=i: look(s, f"/store.php?buy=1&code=GUESS{i}") for i, s in enumerate(many)], [r"^(INSERT INTO|UPDATE) .v3_perk_uses"])
+    check([sum(w in x for x in said) for w in ("not one of ours", "Too many wrong codes")] == [1, 2], "one try left is one answer, however many are asked for together", [words(x)[-300:] for x in said])
+    check(one("SELECT uses FROM v3_perk_uses WHERE perk = 'code_try' AND userid = 2") == "10", "and ten are counted")
+    clean()
+    code("SPRING75")
+    x = many[0].get("/store.php?buy=1&code=SPRING75")[2]
+    check("name='code' value='SPRING75'" in x and (one("SELECT uses FROM v3_perk_uses WHERE perk = 'code_try' AND userid = 2") or "0") == "0", "a good code costs no try", words(x)[-300:])
 
 
 def pages(a, owner):
@@ -181,6 +203,7 @@ def main():
         b.login("player2", "playerpass2")
         owner.login("admin", "adminpass1")
         side_by_side(a, b)
+        many_codes(srv)
         pages(a, owner)
         print("What Stripe and PayPal say, in any order")
         r = subprocess.run(ENGINE + ["play"], cwd=ROOT, capture_output=True, text=True)
