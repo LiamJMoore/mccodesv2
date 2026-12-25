@@ -198,8 +198,8 @@ function hunter_meeting(array $h, array $hr, int $id, string $token): string
         $o .= "<section class='happens'><h4 tabindex='-1' data-now>One of these</h4><p>" . e(hunt_say($m['scene'], $who)) . " You get one try at a face. What is on the file about height, hand and marks cannot be changed. The rest can.</p></section><div class='compare'><figure>" . hunt_bust($who['look'], $who['face'], $who['sex']) . '<figcaption><b>The file.</b> ' . e(hunt_look_words($who['look'])) . '.</figcaption></figure><div>'
             . ($know('look') ?: "<p class='quiet'>You have not found out what has changed since the picture. There is usually something, and usually somebody who saw it.</p>") . "</div></div>";
         $six = '';
-        foreach ($d['room']['people'] as $i => $p) {
-            $six .= "<button name='face' value='{$i}'>" . hunt_bust($p, $p['face'], $p['sex'], 'room') . '<span>' . e(hunt_look_words($p)) . '</span></button>';
+        foreach ($d['room']['people'] as $i => $p) {             // all six are drawn with the face on the file, or the one who has it would stand out
+            $six .= "<button name='face' value='{$i}'>" . hunt_bust($p, $who['face'], $p['sex'], 'room') . '<span>' . e(hunt_look_words($p)) . '</span></button>';
         }
         return $o . $form('face', $six, [], 'six') . '</div>';
     }

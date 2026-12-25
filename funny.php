@@ -58,10 +58,11 @@ function funny_act(int $id, string $do): string
 /** A note to mark, over a good one to compare it with. $most is how many may be marked. */
 function funny_marks(array $wrong, int $seed, string $title): string
 {
+    $tag = funny_tag($seed);
     $zones = $list = '';
     foreach (FUNNY_ZONES as $k => [$x, $y, $w, $hh]) {
-        $zones .= "<label for='m{$seed}-{$k}' title='" . e(FUNNY_TELLS[$k][0]) . "' style='left:" . round($x / 6, 2) . '%;top:' . round($y / 2.6, 2) . '%;width:' . round($w / 6, 2) . '%;height:' . round($hh / 2.6, 2) . "%' class='z-{$k}'></label>";
-        $list .= "<label><input type='checkbox' id='m{$seed}-{$k}' name='mark[]' value='{$k}' /><span>" . e(FUNNY_TELLS[$k][0]) . '</span></label>';
+        $zones .= "<label for='m{$tag}-{$k}' title='" . e(FUNNY_TELLS[$k][0]) . "' style='left:" . round($x / 6, 2) . '%;top:' . round($y / 2.6, 2) . '%;width:' . round($w / 6, 2) . '%;height:' . round($hh / 2.6, 2) . "%' class='z-{$k}'></label>";
+        $list .= "<label><input type='checkbox' id='m{$tag}-{$k}' name='mark[]' value='{$k}' /><span>" . e(FUNNY_TELLS[$k][0]) . '</span></label>';
     }
     return "<div class='compare' tabindex='0' role='group' aria-label='The two notes'><figure>" . funny_note([], 7, 'A good note, to compare') . "<figcaption>A good one</figcaption></figure><figure class='this'><div class='zones'>" . funny_note($wrong, $seed, $title) . $zones . "</div><figcaption>{$title}</figcaption></figure></div><fieldset class='tells'><legend>What is wrong with it?</legend>{$list}</fieldset>";
 }
@@ -90,7 +91,7 @@ if ($level < FUNNY_DOOR && !$f['strays']) {
 $change = '';
 foreach ($f['strays'] as $s) {
     $what = $s['l'] === 0 ? '' : ($s['l'] === 1 ? ($s['f'] === 1 ? 'You know what is wrong with it.' : 'You know it is good.') : 'You have looked, and you are not sure.');
-    $k = ['k' => $s['k']];
+    $k = ['k' => funny_tag($s['k'])];
     $change .= "<div class='stray'>" . ($s['l'] === 0
         ? $press('look', 'That is what is wrong', $k, 'big', funny_marks(funny_stray_wrong($s), $s['k'], 'Yours') . "<p class='quiet'>Mark two things if it is false, or nothing if you think it is good. One look.</p>")
         : funny_note(funny_stray_wrong($s), $s['k'], 'The odd note'))

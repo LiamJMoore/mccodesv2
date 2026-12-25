@@ -326,7 +326,8 @@ function spy_recall(int $gang, int $by, int $id): array
     $r = $db->row("SELECT * FROM `v4_spies` WHERE `id` = ? AND `home` = ? AND `role` <> 'plain' AND `handler` > 0 AND `state` <> 'over'", [$id, $gang]);
     if ($r === null || ($r['state'] !== 'asked' && ($r = spy_sync($r)) === null)) {
         spy_refunds();
-        return $over;
+        $may = gang_act($gang, $by, 'war', fn (): array => []);            // whoever may not ask hears that, and never whether there was somebody to ask about
+        return $may['ok'] ? $over : $may;
     }
     [$who, $target] = [(int)$r['userid'], (int)$r['target']];
     $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $by, $id, $r, $who, $target): array {
