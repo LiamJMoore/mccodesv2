@@ -76,6 +76,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         check(3 <= len(rows) <= 6 and len({r[0] for r in rows}) == len(rows) and all(low <= x <= high for x in lv), f"level {level}: {len(rows)} of them, from {min(lv or [0])} to {max(lv or [0])}", (rows, lv))
         real = [r for r in rows if r[1] not in ("This should be short work", "You will probably lose")]
         check(len(real) == len(rows) or len(rows) == 3, f"level {level}: {len(real)} real fights, and foregone ones only to make up three", rows)
+        if not any(r[2] for r in rows):             # by chance they all live elsewhere: bring them here, and look again
+            sql(f"UPDATE users SET location = 1 WHERE userid IN ({ids})")
+            rows, part = near(p)
         # against the page where the energy is spent, in a city with no weather to speak of and a player with no skills
         here = [r for r in rows if r[2]]
         there = [re.search(r"class='verdict v-\w+'><h4>(.*?)</h4>", p.get(f"/attack.php?ID={r[0]}")[2]).group(1) for r in here[:3]]
