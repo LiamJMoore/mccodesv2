@@ -123,3 +123,18 @@ function backstage(callable $do, mixed $or = null): mixed
         $GLOBALS['mcc_db_contain'] = $was;
     }
 }
+
+/**
+ * The address a visitor's tries and requests are counted against. An IPv6 home has 2^64 of them, so the first half stands
+ * for all, written so that staff can look it up; an IPv4 address written the IPv6 way is the IPv4 address, or everybody would share one count.
+ * Nothing else says which addresses are the same one: accounts are compared by this too (accounts_home() in engine/mods/Accounts.php).
+ */
+function mcc_address(?string $ip = null): string
+{
+    $ip ??= (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $raw = @inet_pton($ip);
+    if ($raw === false || strlen($raw) !== 16) {
+        return $ip;
+    }
+    return str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($raw, 12)) : inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) . '/64';
+}

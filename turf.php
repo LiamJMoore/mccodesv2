@@ -80,7 +80,7 @@ $streets = $plan !== null ? ['blocks' => $plan['blocks'], 'money' => $plan['mone
 $left = turf_week_left();
 $ours = $mine > 0 ? $points[$mine] ?? [] : [];
 $held = count(array_filter($cities, fn ($c) => $c['holder'] !== null && $c['holder']['gang'] === $mine));
-$shares = $held > 1 ? turf_shares($mine, turf_week(), $cities) : [];
+$shares = $held > 0 ? turf_shares(turf_week(), $cities)[$mine] ?? [] : [];
 [$crime, $fight] = [MCC_TURF_POINTS['crimes'], MCC_TURF_POINTS['fights_won']];
 /** "4 crimes, or 1 fight won" */
 $work = fn (int $need): string => ceil($need / $crime) . ' more crime' . (ceil($need / $crime) == 1 ? '' : 's') . ' or ' . ceil($need / $fight) . ' more fight' . (ceil($need / $fight) == 1 ? '' : 's') . ' won';

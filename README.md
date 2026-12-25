@@ -30,7 +30,7 @@ One line in your host's cron page (**Cron Jobs** in cPanel) keeps the city going
 * * * * * php /path/to/clock.php code=THE_CODE_IN_CONFIG_PHP
 ```
 
-A host that can only fetch an address can fetch `https://your.game/clock.php?code=THE_CODE_IN_CONFIG_PHP` once a minute. The staff panel has the exact line, under **Residents**, and says whether it works. Without it the game runs from visitors' page loads. An older game's four `CronHandler.php` lines and `push_run.php` still work, but do less: this one line takes their place.
+A host that can only fetch an address can fetch `https://your.game/clock.php?code=THE_CODE_IN_CONFIG_PHP` once a minute. The staff panel has the exact line, under **Residents**, and says whether it works. Without it the game runs from visitors' page loads. An older game's four `CronHandler.php` lines and `push_run.php` still work, but do less: this one line takes their place. Trading prices, what the clients of tenders want and the marks that recognise a device are worked out from the same code and change with it, so change it only if it has leaked, best on the first day of a quarter.
 
 ## Upgrading
 

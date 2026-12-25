@@ -215,6 +215,7 @@ function mate_a_mission(array $x): array
 function mate_a_daily(array $x): array
 {
     $d = once('daily', fn (): array => daily_status($x['id'], (int)$x['ir']['level']));
+    $d['reward'] = daily_worth($x['id'], (int)$x['ir']['level'], $d);
     $what = mate_m($d['reward']['money']) . ($d['reward']['crystals'] > 0 ? ' and ' . mate_n($d['reward']['crystals']) . ' gold' : '');
     if ($d['claimed']) {
         return ['say' => 'Claimed. That is ' . mate_n($d['streak'], 'day') . ' in a row. Tomorrow it is ' . $what . '.', 'mood' => 'pleased', 'pool' => 'good', 'go' => [['daily.php', 'Look at it']], 'then' => ['mission', 'season', 'next']];

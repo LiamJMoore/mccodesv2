@@ -58,6 +58,9 @@ function auth_page_stop(string $title, string $html, string $href = 'login.php',
 function auth_sign_in(int $userid, ?int $door = null): void
 {
     global $db, $set;
+    if (schema_behind()) {
+        schema_upgrade();                    // the form they sent may be from before an update, and nobody else through the door since
+    }
     session_regenerate_id(true);
     $_SESSION['loggedin'] = 1;
     $_SESSION['userid'] = $userid;
@@ -67,7 +70,8 @@ function auth_sign_in(int $userid, ?int $door = null): void
     if (isset($me['door_no'])) {
         backstage(fn () => door_remind($userid, (int)$me['signedup']));       // here, so that the page they land on is not slower for it
     }
-    $db->run('UPDATE `users` SET `lastip_login` = ?, `last_login` = ? WHERE `userid` = ?', [(string)$_SERVER['REMOTE_ADDR'], (int)$_SERVER['REQUEST_TIME'], $userid]);
+    $ip = (string)$_SERVER['REMOTE_ADDR'];
+    $db->run('UPDATE `users` SET `lastip_login` = ?, `lasthome_login` = ?, `last_login` = ? WHERE `userid` = ?', [$ip, accounts_home($ip), (int)$_SERVER['REQUEST_TIME'], $userid]);
     if ($set['validate_period'] == 'login' && $set['validate_on']) {
         $db->run('UPDATE `users` SET `verified` = 0 WHERE `userid` = ?', [$userid]);
     }
@@ -145,7 +149,7 @@ function account_create(string $name, string $password, string $email, string $g
             $id = $db->insert('users', ['username' => $name, 'login_name' => $name, 'userpass' => $hash, 'level' => 1, 'money' => $money, 'crystals' => 0,
                 'donatordays' => 0, 'user_level' => 1, 'energy' => 12, 'maxenergy' => 12, 'will' => 100, 'maxwill' => 100, 'brave' => 5, 'maxbrave' => 5,
                 'hp' => 100, 'maxhp' => 100, 'location' => 1, 'gender' => $gender, 'signedup' => time(), 'email' => $email, 'bankmoney' => -1,
-                'lastip' => $ip, 'lastip_signup' => $ip, 'pass_salt' => generate_pass_salt()]);
+                'lastip' => $ip, 'lasthome' => accounts_home($ip), 'lastip_signup' => $ip, 'pass_salt' => generate_pass_salt()]);
             $db->insert('userstats', ['userid' => $id, 'strength' => 10, 'agility' => 10, 'guard' => 10, 'labour' => 10, 'IQ' => 10]);
             if ($referrer > 0) {
                 event_add($referrer, "<a href='viewuser.php?u={$id}'>" . e($name) . "</a> has got off the train, because of you. <a href='invite.php'>Show them round</a>.");

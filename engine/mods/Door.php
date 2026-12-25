@@ -384,7 +384,7 @@ function door_ask(string $name, array $told, string $email): ?string
     $slip = door_letters(MCC_DOOR_SLIP);
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     $db->insert('v4_door_asks', ['slip' => door_print("slip:{$slip}"), 'name' => text_cut(text_clean($name), 60), 'userid' => $of, 'told' => json_encode($keep), 'mail' => door_mark('mail', $email),
-        'mark' => accounts_device((string)(is_string($_COOKIE['mccdevice'] ?? null) ? $_COOKIE['mccdevice'] : '')), 'addr' => in_array($ip, MCC_ACCT_NOT_ADDRESSES, true) ? '' : door_mark('ip', $ip), 'at' => $now]);
+        'mark' => accounts_device((string)(is_string($_COOKIE['mccdevice'] ?? null) ? $_COOKIE['mccdevice'] : '')), 'addr' => in_array($ip, MCC_ACCT_NOT_ADDRESSES, true) ? '' : door_mark('ip', mcc_address($ip)), 'at' => $now]);
     if ($of > 0 && staff_once("door:{$of}", 86400)) {
         event_add($of, "Somebody who says they are you cannot get in, and has written to staff. If that was not you, <a href='preferences.php?action=recover'>say so</a>.");
     }
@@ -555,7 +555,7 @@ function door_compare(array $ask, int $target): array
         $signs[] = ['bad', 'That device plays as ' . implode(', ', array_map(fn (array $r): string => staff_who($r['userid'], $r['username']), $others)) . '.'];
     }
     if ((string)$ask['addr'] !== '') {
-        $same = in_array((string)$ask['addr'], array_map(fn (string $c): string => door_mark('ip', (string)$u[$c]), ['lastip', 'lastip_login', 'lastip_signup']), true);
+        $same = in_array((string)$ask['addr'], array_map(fn (string $c): string => door_mark('ip', mcc_address((string)$u[$c])), ['lastip', 'lastip_login', 'lastip_signup']), true);
         $signs[] = $same ? ['good', 'It was sent from an address this account has played from.'] : ['', 'It was sent from an address this account has not used lately.'];
     }
     if ((int)$u['laston'] > (int)$ask['at']) {

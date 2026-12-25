@@ -515,7 +515,7 @@ $db->run("INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUE
 check($same(2, [3]) && !$same(2, [4]), 'a computer is a computer, household or not, unless it was long ago');
 $db->exec('DELETE FROM `v4_marks`');
 $db->exec('DELETE FROM `v4_household_members`');
-$db->exec("UPDATE `users` SET `lastip` = '10.1.0.9' WHERE `user_level` = 0 ORDER BY `userid` LIMIT 15");
+$db->exec("UPDATE `users` SET `lastip` = '10.1.0.9', `lasthome` = '10.1.0.9', `level` = GREATEST(`level`, 5), `laston` = UNIX_TIMESTAMP() WHERE `user_level` = 0 ORDER BY `userid` LIMIT 15");
 check(!$same(2, [3, 4]), 'and an address that a crowd has says nothing');
 foreach ([2, 3, 4] as $u) {
     $ip($u, "10.0.0.{$u}", "10.0.0.{$u}");

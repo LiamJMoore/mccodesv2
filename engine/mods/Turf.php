@@ -11,7 +11,7 @@ declare(strict_types=1);
  * quiet city from a big one that is busy elsewhere.
  *
  * A city pays in full whoever turns up for it, and not whoever passes through (turf_shares()): a gang has the whole of it for as many cities as
- * it has people, for any city where MCC_TURF_PEOPLE of them did something, and for a good week's work. For less it has a part.
+ * it has people, who count for one city between all the gangs they are in, for any city where MCC_TURF_PEOPLE of them did something, and for a good week's work. For less it has a part.
  *
  * Under that lies the street map (engine/mods/Rackets.php): each city is ten blocks, and a gang whose members hold some
  * of them is paid a share for each on the same Monday, whoever holds the city. The two parts together come to what the
@@ -123,31 +123,56 @@ function turf_standings(?string $week = null, int $top = 3, ?array &$points = nu
 }
 
 /**
- * How much of its payout each city a gang holds brings it: [city => 0 to 1]. $cities is from turf_standings() for that week. As many cities as there
- * are people who earned something in them pay in full, the ones the gang did the most in first; so does one that was won by the gang as a whole, with nobody's name
- * on it. Any other pays for the people who did something there, or for the work, whichever comes to more. One person counts once, whatever they call themselves. Residents' gangs are left as they are.
- * No query for a gang that holds one city: that is always the whole of it.
+ * How much of its payout each city brings whoever holds it: [gang => [city => 0 to 1]], for every gang that holds one. $cities is from turf_standings()
+ * for that week. A city pays in full for one person who earned something for its gang in any city the gang holds, and one person stands for one city, whatever they
+ * call themselves and however many gangs they are in: the cities where the most was done choose first. So does one that was won by a gang as a whole, with
+ * nobody's name on it. Any other pays for the people who did something there, or for the work, whichever comes to more. Residents' gangs are left as they are.
  */
-function turf_shares(int $gang, string $week, array $cities): array
+function turf_shares(string $week, array $cities): array
 {
     global $db;
-    $held = array_filter($cities, fn (array $c): bool => ($c['holder']['gang'] ?? 0) === $gang);
-    $out = array_fill_keys(array_keys($held), 1.0);
-    if (count($held) < 2 || $db->value('SELECT 1 FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang]) !== null) {
+    $held = array_filter($cities, fn (array $c): bool => $c['holder'] !== null);
+    $out = [];
+    foreach ($held as $city => $c) {
+        $out[$c['holder']['gang']][$city] = 1.0;
+    }
+    if (!$out) {
+        return [];
+    }
+    $in = implode(', ', array_fill(0, count($out), '?'));
+    $folk = array_map('intval', array_column($db->all("SELECT `gang` FROM `v4_resident_gangs` WHERE `gang` IN ({$in})", array_keys($out)), 'gang'));
+    $held = array_filter($held, fn (array $c): bool => !in_array($c['holder']['gang'], $folk, true));
+    if (!$held) {
         return $out;
     }
-    $rows = array_filter($db->all('SELECT `city`, `userid`, `points` FROM `v4_turf_by` WHERE `week` = ? AND `gang` = ?', [$week, $gang]), fn (array $r): bool => isset($held[(int)$r['city']]));
+    $rows = array_filter($db->all("SELECT `gang`, `city`, `userid`, `points` FROM `v4_turf_by` WHERE `week` = ? AND `gang` IN ({$in})", [$week, ...array_keys($out)]),
+        fn (array $r): bool => ($held[(int)$r['city']]['holder']['gang'] ?? 0) === (int)$r['gang']);
     $hands = accounts_hands(array_column($rows, 'userid'));
-    $did = $named = [];
+    $did = $named = $of = [];
     foreach ($rows as $r) {
-        $did[(int)$r['city']][$hands[(int)$r['userid']]] = true;
-        $named[(int)$r['city']] = ($named[(int)$r['city']] ?? 0) + (int)$r['points'];
+        [$city, $hand] = [(int)$r['city'], $hands[(int)$r['userid']]];
+        $did[$city][$hand] = $of[(int)$r['gang']][$hand] = $hand;
+        $named[$city] = ($named[$city] ?? 0) + (int)$r['points'];
     }
     uksort($held, fn (int $a, int $b): int => [$held[$b]['holder']['points'], $held[$b]['payout']['money'], $a] <=> [$held[$a]['holder']['points'], $held[$a]['payout']['money'], $b]);
-    $whole = count(array_unique($hands));
+    $stands = [];                                    // who stands for which city: hand => city
+    /** Find somebody of the gang's to stand for this city, asking those who stand for another whether somebody else can. */
+    $find = function (int $city, array &$asked) use (&$find, &$stands, $held, $of): bool {
+        foreach ($of[$held[$city]['holder']['gang']] ?? [] as $hand) {
+            if (!isset($asked[$hand])) {
+                $asked[$hand] = true;
+                if (!isset($stands[$hand]) || $find($stands[$hand], $asked)) {
+                    $stands[$hand] = $city;
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
     foreach ($held as $city => $c) {
-        if ($c['holder']['points'] - ($named[$city] ?? 0) < MCC_TURF_MIN_POINTS && $whole-- < 1) {
-            $out[$city] = min(1.0, max(count($did[$city] ?? []) / MCC_TURF_PEOPLE, $c['holder']['points'] / MCC_TURF_WORK));
+        $asked = [];
+        if ($c['holder']['points'] - ($named[$city] ?? 0) < MCC_TURF_MIN_POINTS && !$find($city, $asked)) {
+            $out[$c['holder']['gang']][$city] = min(1.0, max(count($did[$city] ?? []) / MCC_TURF_PEOPLE, $c['holder']['points'] / MCC_TURF_WORK));
         }
     }
     return $out;
@@ -186,12 +211,11 @@ function turf_pay(string $last): bool
     global $db;
     $all = true;
     $cities = turf_standings($last, 1);
-    $shares = [];
+    $shares = turf_shares($last, $cities);
     foreach ($cities as $city => $c) {
         if ($c['holder'] === null) {
             continue;
         }
-        $shares[$c['holder']['gang']] ??= turf_shares($c['holder']['gang'], $last, $cities);
         $share = $shares[$c['holder']['gang']][$city];
         $c['payout'] = turf_part($c['payout'], $share);
         $all = backstage(fn () => $db->transaction(function () use ($db, $city, $c, $last, $share): bool {

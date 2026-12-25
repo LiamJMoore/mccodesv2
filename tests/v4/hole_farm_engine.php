@@ -197,6 +197,49 @@ $db->exec("UPDATE `users` SET `lastip` = '198.51.100.7' WHERE `userid` IN (2, 3)
 $sign();
 check(progress_get(2, 'contracts') === 1 && progress_get(3, 'contracts') === 1, 'one between two names of the same owner settles, and counts for neither', progress_all(2)['contracts']);
 
+echo "Names on one envelope\n";
+$fresh();
+foreach (['v4_tenders', 'v4_tender_bids', 'v4_tender_sides', 'v4_marks'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec('DELETE FROM `v4_firms` WHERE `owner` > 0');
+$db->exec("UPDATE `users` SET `level` = 40, `laston` = UNIX_TIMESTAMP(), `lastip` = CONCAT('192.0.2.', `userid`), `lasthome` = CONCAT('192.0.2.', `userid`)");
+foreach ([2 => 'club', 3 => 'press', 4 => 'laundry'] as $who => $kind) {
+    is_string($r = firm_open($who, $kind, 'Company ' . $who)) && throw new Exception($r);
+    $f = firm_get($one('SELECT `id` FROM `v4_firms` WHERE `owner` = ?', [$who]));
+    firm_save(['till' => 1000000] + $f);
+    $firms[$who] = $f['id'];
+}
+$tender = tender_open(3, array_key_first(tender_words()['groups'][3]['works']), 'old', 1, time() + 86400);
+$price = $one('SELECT `worth` FROM `v4_tenders` WHERE `id` = ?', [$tender]);
+$offer = function (array $with) use ($db, $firms, $tender, $price): array|string {
+    $db->exec('DELETE FROM `v4_tender_bids`');
+    $db->exec('DELETE FROM `v4_tender_sides`');
+    return tender_bid(2, $firms[2], $tender, $price, 'usual', 'sound', array_map(fn (int $who): int => $firms[$who], $with));
+};
+$till = fn (int $who): int => firm_get($firms[$who])['till'];
+$at = fn (string $ip, int ...$who) => $db->exec('UPDATE `users` SET `lastip` = ?, `lasthome` = ? WHERE `userid` IN (' . implode(', ', $who) . ')', [$ip, $ip]);
+$at('198.51.100.7', 2, 3);
+$was = $till(2);
+$r = $offer([3]);
+check(is_string($r) && str_contains($r, 'somebody else') && $till(2) === $was && $one('SELECT COUNT(*) FROM `v4_tender_bids`') === 0, 'nobody bids beside themselves, and nothing is put down', $r);
+$at('198.51.100.8', 2);
+$at('198.51.100.7', 3, 4);
+$r = $offer([3, 4]);
+check(is_string($r) && $till(2) === $was, 'nor beside two names of somebody else', $r);
+$at('198.51.100.9', 4);
+$r = $offer([3, 4]);
+check(is_array($r) && $r['waiting'] === 2, 'three people can share an offer', $r);
+$at('198.51.100.8', 3);
+$was = $till(3);
+$r = tender_answer(3, $firms[3], $tender, true);
+check(is_string($r) && str_contains($r, 'somebody else') && $till(3) === $was && $one('SELECT `said` FROM `v4_tender_sides` WHERE `userid` = 3') === 0, 'whoever turns out to be the one who asked cannot say yes', $r);
+$r = tender_answer(4, $firms[4], $tender, true);
+check(!is_string($r) || !str_contains($r, 'somebody else'), 'and the third, who is nobody else, can', $r);
+foreach (['v4_tenders', 'v4_tender_bids', 'v4_tender_sides'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+
 echo "A gang on a roll\n";
 $fresh();
 $db->exec('UPDATE `users` SET `level` = 20, `laston` = UNIX_TIMESTAMP(), `gang` = 0');

@@ -73,8 +73,8 @@ function dash_watch(): array
              FROM `cashxferlogs` AS `x` LEFT JOIN `users` AS `f` ON `f`.`userid` = `x`.`cxFROM` LEFT JOIN `users` AS `t` ON `t`.`userid` = `x`.`cxTO`
              WHERE `x`.`cxTIME` > ? ORDER BY `x`.`cxAMOUNT` DESC LIMIT 10', [$day]),
         'shared_ips' => $db->all(
-            "SELECT `lastip`, COUNT(*) AS `accounts`, GROUP_CONCAT(CONCAT(`username`, ' [', `userid`, ']') ORDER BY `userid` SEPARATOR ', ') AS `who`
-             FROM `users` WHERE `user_level` > 0 AND `lastip` <> '' AND `laston` > ? GROUP BY `lastip` HAVING COUNT(*) > 1 ORDER BY `accounts` DESC LIMIT 10", [time() - 7 * 86400]),
+            "SELECT IF(`lasthome` <> '', `lasthome`, `lastip`) AS `lastip`, COUNT(*) AS `accounts`, GROUP_CONCAT(CONCAT(`username`, ' [', `userid`, ']') ORDER BY `userid` SEPARATOR ', ') AS `who`
+             FROM `users` WHERE `user_level` > 0 AND `lastip` <> '' AND `laston` > ? GROUP BY 1 HAVING COUNT(*) > 1 ORDER BY `accounts` DESC LIMIT 10", [time() - 7 * 86400]),
         'richest' => $db->all(
             'SELECT `userid`, `username`, `level`, (`money` + IF(`bankmoney` > 0, `bankmoney`, 0) + IF(`cybermoney` > 0, `cybermoney`, 0)) AS `worth`
              FROM `users` WHERE `user_level` = 1 ORDER BY `worth` DESC LIMIT 10'),

@@ -49,6 +49,8 @@ const MCC_GANG_DEEDS = [
     'errands' => [1 / 2, 40, 'errand', 'errands'], 'cases' => [1 / 8, 48, 'case cracked', 'cases cracked'], 'relics' => [1 / 4, 40, 'relic found', 'relics found'],
     'shift' => [1 / 4, 100, 'shift on the house', 'shifts on the house'], 'vault' => [1000, 80, 'dollar in the vault', 'dollars in the vault'], 'goods' => [500, 60, 'dollar of goods', 'dollars of goods'], 'armoury' => [500, 60, 'dollar of kit', 'dollars of kit'],
 ];
+/** Deeds that ask for no work: an envelope, and what anybody can put in the vault for a dollar. They count for points, and say nothing about who is about. */
+const MCC_GANG_IDLE = ['daily', 'vault', 'goods', 'armoury'];
 /** What a week's goal can be, and what one from before may still be ('daily' is not picked any more: it is the one thing here that asks for no work): counter => [at least this much for each member, at most 20 of them, and what to ask for]. */
 const MCC_GANG_GOALS = ['crimes' => [40, 'Pull off %s crimes'], 'gym' => [120, 'Train %s times in the gym'], 'fights_won' => [4, 'Win %s fights'], 'missions' => [6, 'Finish %s missions'], 'heists' => [1, 'Pull off %s heists'], 'daily' => [4, 'Collect %s daily rewards']];
 const MCC_GANG_GOAL_PAY = 5000;            // to the vault when it is met, for each of them who did something in the last two weeks (up to 20)
@@ -406,11 +408,17 @@ function gang_goal(array $g, int $members, array $board): array
     return $goal;
 }
 
-/** The people a new goal is for: whoever has done something for the gang in the two weeks before, or everybody when nobody has yet. One person counts once, whatever they call themselves. */
+/** MCC_GANG_IDLE as a list for a query. */
+function gang_idle_sql(): string
+{
+    return "'" . implode("', '", MCC_GANG_IDLE) . "'";
+}
+
+/** The people a new goal is for: whoever has done some work for the gang in the two weeks before, or everybody when nobody has yet. One person counts once, whatever they call themselves. */
 function gang_heads(int $gang): int
 {
     global $db;
-    $rows = $db->all("SELECT `u`.`userid`, EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` <> 'daily') AS `did` FROM `users` AS `u` WHERE `u`.`gang` = ?",
+    $rows = $db->all("SELECT `u`.`userid`, EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` NOT IN (" . gang_idle_sql() . ")) AS `did` FROM `users` AS `u` WHERE `u`.`gang` = ?",
         [turf_week(time() - 7 * 86400), turf_week(time() - 14 * 86400), $gang]);
     return count(array_unique(accounts_hands(array_column(array_filter($rows, fn (array $r): bool => (int)$r['did'] === 1) ?: $rows, 'userid'))));
 }

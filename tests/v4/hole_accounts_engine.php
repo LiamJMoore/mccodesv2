@@ -50,10 +50,14 @@ $fresh = function (int $size = 1) use ($db, $now): void {
         $db->exec("DELETE FROM `{$t}`");
     }
     $db->exec("UPDATE `users` SET `level` = 5, `money` = 0, `bankmoney` = 0, `crystals` = 0, `gang` = 0, `location` = 1, `signedup` = ?, `laston` = ?, `lastip` = CONCAT('192.0.2.', `userid`), `lastip_login` = '127.0.0.1', `lastip_signup` = '127.0.0.1' WHERE `userid` > 1", [$now - 20 * 86400, $now]);
+    accounts_homes_fill();
     $db->run("INSERT INTO `gangs` (`gangID`, `gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`) VALUES (1, 'Reds', '', 100, 2, 2, 20, '')");
     $db->exec('UPDATE `users` SET `gang` = 1 WHERE `userid` BETWEEN 2 AND ?', [1 + $size]);
 };
-$roof = fn (int $from, int $to, string $ip = '198.51.100.7') => $db->exec('UPDATE `users` SET `lastip` = ? WHERE `userid` BETWEEN ? AND ?', [$ip, $from, $to]);
+$roof = function (int $from, int $to, string $ip = '198.51.100.7') use ($db): void {
+    $db->exec('UPDATE `users` SET `lastip` = ? WHERE `userid` BETWEEN ? AND ?', [$ip, $from, $to]);
+    accounts_homes_fill();
+};
 $home = function (int ...$ids) use ($db): void {
     $house = $db->insert('v4_households', ['why' => 'test', 'made_by' => 1, 'at' => 1]);
     foreach ($ids as $id) {
@@ -66,6 +70,63 @@ $gold = fn (int $id): int => $one('SELECT `crystals` FROM `users` WHERE `userid`
 $vault = fn (): int => $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = 1');
 $last = turf_week($now - 7 * 86400);
 $did = fn (int $from, int $to, string $stat, int $n, string $week) => array_map(fn (int $id) => $db->insert('v4_gang_deeds', ['gang' => 1, 'week' => $week, 'userid' => $id, 'stat' => $stat, 'amount' => $n]), range($from, $to));
+
+echo "Which addresses are one home\n";
+$fresh();
+$roof(2, 2, '2001:db8:1:2::a');
+$roof(3, 3, '2001:db8:1:2:ffff::b');
+$roof(4, 4, '2001:db8:1:3::a');
+$roof(5, 5, '::ffff:198.51.100.7');
+$roof(6, 6);
+$db->exec("UPDATE `users` SET `lastip` = '127.0.0.1' WHERE `userid` = 8");
+$db->exec("UPDATE `users` SET `lastip` = '::ffff:127.0.0.1' WHERE `userid` = 9");
+$db->exec("UPDATE `users` SET `lastip` = '::1' WHERE `userid` IN (10, 11)");
+$db->exec("UPDATE `users` SET `lastip` = '' WHERE `userid` = 12");
+accounts_homes_fill();
+$two = [accounts_shared(range(2, 12)), accounts_others(2), accounts_others(4), accounts_others(5), accounts_kin(3, range(2, 12)), accounts_shares(2, [3]), accounts_shares(2, [4]), kin_same_hand(2, 3), kin_same_hand(2, 4), kin_same_hand(5, 6)];
+check($two === [['2-3' => 'address', '5-6' => 'address'], [3], [], [6], [2], true, false, true, false, true], 'half of an IPv6 address is a home, and the next one is somebody else\'s; an IPv4 address is itself however it is written', $two);
+$two = accounts_hands(range(2, 12));
+check($two[3] === 2 && $two[4] === 4 && $two[6] === 5 && count(array_unique($two)) === 9, 'and so many people live there: the addresses that everybody has are nobody\'s', $two);
+$ip = fn (int $id): array => $db->row('SELECT `lastip`, `lasthome`, `lasthome_login` FROM `users` WHERE `userid` = ?', [$id]);
+check($ip(3) === ['lastip' => '2001:db8:1:2:ffff::b', 'lasthome' => '2001:db8:1:2::/64', 'lasthome_login' => ''] && $ip(10)['lasthome'] === '', 'staff still have the address as it was', $ip(3));
+invite_begin(3, 2, $now);
+check(!invite_clean(3, 2) && invite_clean(4, 2), 'nobody is paid for inviting themselves from the next room');
+$db->exec('DELETE FROM `v4_invites`');
+check(loan_take(2, 25000, 5, $now) === null && is_string(loan_take(3, 25000, 5, $now)) && loan_take(4, 25000, 5, $now) === null, 'one of a home has a loan, and so has the house next door');
+check([daily_claim(2, 5, '2031-03-01')['money'], daily_claim(3, 5, '2031-03-01')['money'], daily_claim(4, 5, '2031-03-01')['money']] === [840, 84, 840], 'and it is the same with the envelope');
+$been = $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_schema_steps'");
+$db->exec('ALTER TABLE `users` DROP COLUMN `lasthome`, DROP COLUMN `lasthome_login`');
+$db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_schema_steps'", [implode(',', array_diff(explode(',', $been), ['448']))]);
+$db->exec("UPDATE `users` SET `lastip_login` = '198.51.100.8' WHERE `userid` = 7");
+check(schema_upgrade() === [448] && $ip(3)['lasthome'] === '2001:db8:1:2::/64' && $ip(7)['lasthome_login'] === '198.51.100.8' && accounts_others(2) === [3], 'whoever was here before there was a place for it has theirs from the start', $ip(7));
+$somebody = $db->insert('users', ['username' => 'Sam Resident', 'login_name' => 'npc_sam', 'userpass' => '', 'level' => 30, 'user_level' => 0, 'email' => '', 'laston' => $now, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
+$another = $db->insert('users', ['username' => 'Kim Resident', 'login_name' => 'npc_kim', 'userpass' => '', 'level' => 30, 'user_level' => 0, 'email' => '', 'laston' => $now, 'display_pic' => '', 'staffnotes' => '', 'voted' => '', 'user_notepad' => '']);
+accounts_homes_fill();
+check(accounts_shared([2, $somebody, $another]) === [] && accounts_others($somebody) === [] && accounts_others(2) === [3], 'a resident shares a home with nobody');
+$db->exec('DELETE FROM `users` WHERE `userid` IN (?, ?)', [$somebody, $another]);
+
+echo "How long it takes to ask\n";
+$fresh(20);
+$row = ['level' => 9, 'lastip' => '', 'lasthome' => '', 'lasthome_login' => '', 'gang' => 0] + $db->row('SELECT * FROM `users` WHERE `userid` = 4');
+$db->transaction(function () use ($db, $row): void {
+    for ($id = 5001; $id <= 8000; $id++) {
+        $db->insert('users', ['userid' => $id, 'username' => "many{$id}", 'login_name' => "many{$id}", 'email' => "m{$id}@example.test"] + $row);
+    }
+});
+foreach (range(2, 20, 2) as $id) {
+    $roof($id, $id + 1, "198.51.100.{$id}");
+}
+$db->all('ANALYZE TABLE `users`');
+$read = function (callable $do) use ($db): int {            // rows gone through one after another
+    $at = fn (): int => (int)$db->row("SHOW SESSION STATUS LIKE 'Handler_read_rnd_next'")['Value'];
+    $from = $at();
+    $do();
+    return $at() - $from;
+};
+$none = $read(fn () => null);
+$took = [$read(fn () => accounts_shared(range(2, 21))), $read(fn () => accounts_hands(range(2, 21))), $read(fn () => accounts_others(2)), $read(fn () => accounts_kin(2, range(3, 21))), $read(fn () => accounts_shares(2, range(3, 21)))];
+check(max($took) - $none < 1500, 'nobody has to read the whole of the city to find who else is at an address', [$none, $took]);
+$db->exec('DELETE FROM `users` WHERE `userid` BETWEEN 5001 AND 8000');
 
 echo "The loan shark\n";
 $fresh();
@@ -85,6 +146,41 @@ $mark(5, 2);
 check(is_string(loan_take(5, 500, 5, $now)) && $cash(5) === 0, 'the same device is the same as the same address');
 $db->exec('UPDATE `v4_marks` SET `last_at` = 1');
 check(loan_take(5, 500, 5, $now) === null, 'and is forgotten when it is old');
+$fresh();
+$db->exec("UPDATE `users` SET `lastip_login` = '198.51.100.7' WHERE `userid` IN (2, 3)");
+accounts_homes_fill();
+check(loan_take(2, 500, 5, $now) === null && is_string(loan_take(3, 500, 5, $now)), 'where somebody logged in counts as much as where they were last seen');
+$fresh();
+$roof(2, 3);
+$db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 2', [$now - 91 * 86400]);
+$db->insert('v3_loans', ['userid' => 2, 'principal' => 500, 'taken' => $now, 'due' => $now + 86400]);
+check(loan_take(3, 500, 5, $now) === null, 'and whoever has not been seen for ninety days does not stand in anybody\'s way');
+
+echo "What is a crowd\n";
+$lent = fn (int $from, int $to): int => count(array_filter(range($from, $to), fn (int $id): bool => loan_take($id, 25000, 5, $now) === null));
+$fresh(5);
+$roof(2, 14);
+$db->exec('UPDATE `users` SET `level` = 1, `laston` = ? WHERE `userid` BETWEEN 12 AND 14', [$now - 200 * 86400]);
+check($lent(2, 11) === 1, 'three accounts that nobody plays do not make a crowd of ten: one loan', $one('SELECT COUNT(*) FROM `v3_loans`'));
+$paid = array_map(fn (int $id): int => daily_claim($id, 5, '2031-03-01')['money'], range(2, 11));
+check($paid === [840, ...array_fill(0, 9, 84)], 'and one envelope', $paid);
+check(count(array_unique(accounts_hands(range(2, 6)))) === 1 && count(accounts_shared([2, 3])) === 1 && accounts_shares(2, [3]) && accounts_kin(2, [3]) === [3], 'and one person, whoever asks');
+$db->exec('UPDATE `users` SET `level` = 1, `laston` = ? WHERE `userid` BETWEEN 12 AND 14', [$now]);
+$db->exec('DELETE FROM `v3_loans`');
+check($lent(2, 11) === 1, 'nor do they when they have just been made');
+$staff = fn (): bool => str_contains((string)json_encode(accounts_pairs($now)), 'Played from the same address');
+check($staff(), 'and staff still see the ten');
+$db->exec('UPDATE `users` SET `level` = 9, `laston` = ? WHERE `userid` BETWEEN 12 AND 14', [$now - 91 * 86400]);
+$db->exec('DELETE FROM `v3_loans`');
+check($lent(2, 11) === 1, 'nor when they were somebody once');
+$fresh();
+$roof(2, 14);
+check(accounts_others(2) === [] && $lent(2, 14) === 5, 'thirteen people are a crowd, and he has money out to five of them', $one('SELECT COUNT(*) FROM `v3_loans`'));
+check(str_contains((string)loan_roof(9, accounts_others(9)), 'as much money out') && loan_take(15, 500, 5, $now) === null, 'the page can say so, and nobody else is the worse for it');
+$db->exec('DELETE FROM `v3_loans` WHERE `userid` = 3');
+check($lent(9, 11) === 1, 'when one has paid him there is room for one more');
+$home(2, 4, 5, 6, 12);
+check(loan_take(12, 500, 5, $now) === null, 'people staff know to share a home do not count against each other there either');
 
 echo "The day's envelope\n";
 $fresh();
@@ -137,6 +233,15 @@ check($collect(4) === [$all, MCC_GUIDE_CRYSTALS], 'people staff know to share a 
 $db->exec('UPDATE `v4_guide` SET `at` = ?', [$now - 8 * 86400]);
 $db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 3');
 check($collect(3) === [$all, MCC_GUIDE_CRYSTALS], 'and so is whoever moves in a week later', [$cash(3), $gold(3)]);
+$db->exec('DELETE FROM `v4_guide`');
+$db->exec('UPDATE `users` SET `money` = 0, `crystals` = 0, `level` = IF(`userid` > 5, 5, 3)');
+$roof(2, 21);
+$st = guide_status($db->row('SELECT * FROM `users` WHERE `userid` = 5'));
+check($st['due'] === $all && $st['thin'] === [], 'the list says what it will pay');
+check($collect(2) === [$all, MCC_GUIDE_CRYSTALS], 'at a crowd\'s address somebody has to be first');
+$st = guide_status($db->row('SELECT * FROM `users` WHERE `userid` = 5'));
+check($st['due'] === intdiv($all, 10) && isset($st['thin']['all']), 'and says it to the next one too', $st['due']);
+check($collect(5) === [intdiv($all, 10), 0], 'but a second newcomer there has a tenth: below level 5 a crowd hides nobody', [$cash(5), $gold(5)]);
 
 echo "What an operation makes for the vault\n";
 $plan = syn_plan('crates');
@@ -148,6 +253,28 @@ check(syn_house(1, $plan) === $sum(1), 'nineteen who only looked in are worth no
 $db->exec('DELETE FROM `v4_gang_deeds`');
 $did(2, 21, 'crimes', 1, turf_week($now));
 check(syn_house(1, $plan) === $sum(20), 'twenty who did something are worth what they were', syn_house(1, $plan));
+$db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 21', [$now - 3 * 86400 - 60]);
+check(syn_house(1, $plan) === $sum(19), 'whoever has not been seen for three days is not about', syn_house(1, $plan));
+$db->exec('DELETE FROM `v4_gang_deeds` WHERE `userid` = 20');
+check(syn_house(1, $plan) === $sum(18), 'nor whoever did nothing');
+$db->exec("INSERT INTO `v4_residents` (`userid`, `trade`, `temper`, `ambition`) VALUES (20, 'thief', 'calm', 'money')");
+check(syn_house(1, $plan) === $sum(19), 'but a resident who is a member always counts', syn_house(1, $plan));
+$db->exec('DELETE FROM `v4_residents` WHERE `userid` = 20');
+$db->exec('DELETE FROM `v4_gang_deeds`');
+$did(2, 2, 'crimes', 5, turf_week($now));
+$db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 21', [$now]);
+$db->exec('UPDATE `users` SET `money` = 1');
+foreach (range(3, 21) as $id) {
+    gang_donate(1, $id, 1, 0);
+}
+check($one("SELECT COUNT(*) FROM `v4_gang_deeds` WHERE `stat` = 'vault'") === 19 && syn_house(1, $plan) === $sum(1), 'a dollar in the vault is not a deed either', syn_house(1, $plan));
+$db->exec('DELETE FROM `v4_gang_deeds`');
+foreach (['goods', 'armoury'] as $i => $stat) {
+    $did(2 + 10 * $i, 11 + 10 * $i, $stat, 5000, turf_week($now));
+}
+check(syn_house(1, $plan) === $sum(1), 'nor is anything else that is only put down', syn_house(1, $plan));
+$db->exec('DELETE FROM `v4_gang_deeds`');
+$did(2, 21, 'crimes', 1, turf_week($now));
 $db->exec('UPDATE `v4_gang_deeds` SET `week` = ?', [$last]);
 check(syn_house(1, $plan) === $sum(20), 'on a Monday morning too, for what they did last week');
 $roof(3, 12);
@@ -170,6 +297,10 @@ $fresh(20);
 $did(2, 2, 'crimes', 5, $last);
 $did(3, 21, 'daily', 4, $last);
 check($goal(20)['money'] === 5000, 'one who did something and nineteen who did not are one', $goal(20));
+$fresh(20);
+$did(2, 2, 'crimes', 5, $last);
+$did(3, 21, 'vault', 1, $last);
+check($goal(20)['money'] === 5000, 'and so are one who did something and nineteen who gave a dollar', $goal(20));
 $fresh(20);
 $did(2, 21, 'crimes', 1, $last);
 $g = $goal(20);
@@ -219,6 +350,68 @@ check($pay([[$x, 90, 2], [$x, 90, 3], [$x, 90, 4], [$x, 90, 5], [$x, 90, 6], [$y
 check($pay([[$x, 90, 2], [$y, 15, 0]]) === $worth($x) + $worth($y), 'and a night that all of them won is nobody\'s passing through');
 $db->run("INSERT INTO `v4_resident_gangs` (`gang`, `charter`, `city`, `made`) VALUES (1, 'lost', 1, 1)");
 check($pay([[$x, 12, 2], [$y, 11, 2]]) === $worth($x) + $worth($y), 'residents\' gangs are paid as they were');
+
+$fresh(6);
+[$high] = array_map('intval', array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityminlevel` DESC, `cityid` LIMIT 1'), 'cityid'));
+$got = [$pay([[$high, 12, 2], [$x, 11, 2]]), $pay([[$high, 11, 2], [$x, 12, 2]])];
+check($worth($high) > $worth($x) && $got === [$worth($high) + intdiv($worth($x), 5), $worth($x) + intdiv($worth($high), 5)], 'the city where the most was done is the one that is paid in full', $got);
+
+echo "One person in several gangs\n";
+$gangs = function (array $who) use ($db, $fresh): void {    // [gang => [members]]
+    $fresh(0);
+    $db->exec('DELETE FROM `gangs`');
+    foreach ($who as $gang => $ids) {
+        $db->run("INSERT INTO `gangs` (`gangID`, `gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`) VALUES (?, ?, '', 100, ?, ?, 5, '')", [$gang, "Gang {$gang}", $ids[0], $ids[0]]);
+        $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` IN (' . implode(', ', $ids) . ')', [$gang]);
+    }
+};
+$split = function (array $points) use ($db, $last): array { // what each gang's vault has of it: [[city, gang, points, by], ...]
+    foreach (['v3_turf', 'v4_turf_by', 'v3_turf_wins', 'v4_turf_told'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $db->exec('UPDATE `gangs` SET `gangMONEY` = 0');
+    foreach ($points as [$city, $gang, $n, $by]) {
+        turf_add($city, $gang, $n, $last, $by);
+    }
+    turf_pay($last);
+    turf_pay($last);
+    return array_map('intval', array_column($db->all('SELECT `gangMONEY` FROM `gangs` ORDER BY `gangID`'), 'gangMONEY'));
+};
+[$a, $b, $c] = [$worth($x), $worth($y), $worth($z)];
+$three = [[$x, 1, 13, 2], [$y, 2, 12, 3], [$z, 3, 11, 4]];
+$gangs([1 => [2], 2 => [3], 3 => [4]]);
+check(($r = $split($three)) === [$a, $b, $c], 'three gangs of different people have their pay in full', $r);
+$roof(2, 4);
+check(($r = $split($three)) === [$a, intdiv($b, 5), intdiv($c, 5)], 'three gangs of one person are paid for one city, and a part of the others', $r);
+check(($r = $split([[$x, 1, 13, 2], [$y, 2, 300, 3]])) === [intdiv($a, 5), $b, 0], 'a good week\'s work is paid for whoever did it, and it is still one city', $r);
+$home(2, 3, 4);
+check(($r = $split($three)) === [$a, $b, $c], 'unless staff know them to be three', $r);
+$gangs([1 => [2], 2 => [3, 5], 3 => [4]]);
+$roof(2, 3);
+check(($r = $split([[$x, 1, 11, 2], [$y, 2, 12, 3], [$y, 2, 3, 5], [$z, 3, 11, 4]])) === [$a, $b, $c], 'a gang with somebody else in it has its city by them, whoever was counted first', $r);
+$gangs([1 => [2], 2 => [3]]);
+$db->run("INSERT INTO `v4_resident_gangs` (`gang`, `charter`, `city`, `made`) VALUES (1, 'lost', 1, 1)");
+$roof(2, 3);
+check(($r = $split([[$x, 1, 13, 2], [$y, 2, 12, 3]])) === [$a, $b], 'and a residents\' gang takes nobody\'s place', $r);
+
+echo "How many people a list of accounts is\n";
+$fresh();
+$mark(2, 3);
+check(accounts_hands([2, 3]) === [2 => 2, 3 => 2], 'two on one device are one');
+$db->exec('UPDATE `v4_marks` SET `last_at` = ? WHERE `userid` = 3', [$now - 91 * 86400]);
+check(accounts_hands([2, 3]) === [2 => 2, 3 => 3], 'until it was ninety days ago');
+
+echo "What the machine says about him\n";
+foreach (glob('engine/mate/*.php') as $part) {
+    require_once $part;
+}
+$ask = fn (int $id): string => mate_a_loan(['id' => $id, 'now' => $now, 'ir' => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id])])['say'];
+$db->exec('UPDATE `v4_marks` SET `last_at` = ?', [$now]);
+$say = fn (int $id): string => mate_a_daily(['id' => $id, 'now' => $now, 'ir' => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id])])['say'];
+daily_claim(2, 5);
+check(str_contains($say(3), money_formatter(intdiv(daily_reward(1, 5)['money'], 10))), 'it knows an envelope that will be thin', $say(3));
+$db->exec('UPDATE `users` SET `signedup` = ? WHERE `userid` = 3', [$now]);
+check(str_contains($ask(2), 'would lend you up to') && str_contains($ask(3), 'does not know you well enough'), 'it does not send a newcomer to somebody who will not lend', [$ask(2), $ask(3)]);
 
 echo "The box at City Hall\n";
 $votes = function () use ($db, $fresh): void {
