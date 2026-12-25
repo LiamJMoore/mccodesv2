@@ -408,7 +408,8 @@ function spy_recruit(int $now, int $gang = 0): ?int
     $again = $db->value("SELECT 1 FROM `v4_spies` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` AND `u`.`user_level` = 0 WHERE `s`.`target` = ? AND `s`.`role` = 'spy' AND (`s`.`live` = 1 OR `s`.`ended` > ?) LIMIT 1", [$gang, $now - 7 * 86400]) !== null;
     $from = !$again && random_int(1, 2) === 1 ? $db->row('SELECT `x`.`gang`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` ORDER BY RAND() LIMIT 1') : null;
     $from = $from !== null && spy_promised((int)$from['gang'], $gang) ? null : $from;
-    $who = $db->row('SELECT `r`.`userid`, `r`.`trade`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`gang` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_spies` AS `s` WHERE `s`.`userid` = `u`.`userid` AND `s`.`live` = 1) ORDER BY RAND() LIMIT 1');
+    $who = $db->row('SELECT `r`.`userid`, `r`.`trade`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ?',
+        [resident_some(1, '`u`.`gang` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_spies` AS `s` WHERE `s`.`userid` = `u`.`userid` AND `s`.`live` = 1)')[0] ?? 0]);
     if ($who === null) {
         return null;
     }

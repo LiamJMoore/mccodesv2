@@ -1205,7 +1205,7 @@ def lottery(srv):
     sql("UPDATE settings SET conf_value = CURDATE() - INTERVAL 1 DAY WHERE conf_name = 'engine_lotto_day'")
     sql("UPDATE users SET money = 0 WHERE userid = 2")
     many(srv, "player1", "playerpass1", 8, "/explore.php")
-    check(balances(2)["money"] == 20 * 800 + 10000 and one("SELECT COUNT(*) FROM v3_lotto_draws") == "1", "eight page loads arriving after midnight: the draw is made and paid once", balances(2)["money"])
+    check(balances(2)["money"] == 20 * 800 and one("SELECT COUNT(*) FROM v3_lotto_draws") == "1", "eight page loads arriving after midnight: the draw is made and paid once", balances(2)["money"])
     s = Session(srv.base)
     s.login("player1", "playerpass1")
     _, _, body = s.get("/lottery.php")

@@ -75,7 +75,7 @@ $habits = ['' => 'Let the game pick'] + array_column(array_map(fn (string $k, ar
 echo staff_page_head('Fighters', 'Played by the game. Each player can beat each one once in the battle tent.') . $said . ($action !== 'addbot' ? "<div class='shelf-top'><a class='btn' href='staff_battletent.php?action=addbot'>New bot</a></div>" : '');
 if ($action === 'addbot')
 {
-    $npcs = staff_options('users', 'userid', 'username', '`user_level` = 0 AND `userid` NOT IN (SELECT `cb_npcid` FROM `challengebots`)');
+    $npcs = staff_options('users', 'userid', 'username', '`user_level` = 0 AND `userid` NOT IN (SELECT `cb_npcid` FROM `challengebots`) AND `userid` NOT IN (SELECT `userid` FROM `v4_residents`)');
     echo $npcs ? staff_form('staff_battletent.php?action=addbot', 'challenge_bot', staff_select('NPC', 'userid', $npcs, $id) . staff_field('Prize for beating them', 'money', 1000, 'number') . staff_select('Habit in the ring', 'habit', $habits, ''), 'Add the bot', [], '', $token) : "<p>Every NPC is a challenge bot already. Create another player with user level 0 first.</p>";
 }
 $rows = [];

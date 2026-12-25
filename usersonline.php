@@ -17,9 +17,9 @@ foreach ($list as $r) {
 echo '</ul>';
 $up = resident_up_sql('r', 'u');
 $may = [(int)date('G')];
-$about = (int)$db->value("SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE {$up}", $may);
+$about = resident_up_count((int)date('G'));
 if ($about > 0) {
-    $folk = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, IF(" . seek_unseen_sql('u', time()) . ' OR ' . seek_away_sql('u', time()) . ", NULL, `c`.`cityname`) AS `cityname`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE {$up} ORDER BY `r`.`did_at` DESC, `u`.`userid` LIMIT " . MCC_RESIDENT_FACES, $may);
+    $folk = $db->all("SELECT STRAIGHT_JOIN `u`.`userid`, `u`.`username`, `u`.`level`, IF(" . seek_unseen_sql('u', time()) . ' OR ' . seek_away_sql('u', time()) . ", NULL, `c`.`cityname`) AS `cityname`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `v4_residents` AS `r` FORCE INDEX (`lately`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` WHERE {$up} ORDER BY `r`.`did_at` DESC, `r`.`userid` DESC LIMIT " . MCC_RESIDENT_FACES, $may);
     people_prime(array_column($folk, 'userid'));
     echo '<h4>Residents about</h4><p class="lede">' . number_format($about) . ($about === 1 ? ' is' : ' are') . ' up' . ($about > MCC_RESIDENT_FACES ? ', the latest ' . MCC_RESIDENT_FACES . ' below' : '') . ". They are played by the computer. <a href='userlist.php?who=residents'>All of them</a>.</p><ul class='faces'>";
     foreach ($folk as $r) {

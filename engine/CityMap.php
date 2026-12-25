@@ -240,7 +240,7 @@ function city_links_json(array $ir): string
 function city_state(int $city): array
 {
     global $db;
-    $n = $db->row('SELECT COUNT(*) AS `here`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `users` AS `x` WHERE `x`.`user_level` = 0 AND `x`.`location` = ? AND `x`.`username` LIKE ?) AS `folk` FROM `users` WHERE `location` = ? AND `user_level` <> 0', [time() - MCC_ONLINE_SECONDS, $city, '%' . MCC_RESIDENT_MARK, $city]);
+    $n = $db->row('SELECT COUNT(*) AS `here`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `users` AS `x` FORCE INDEX (`v5_seek`) WHERE `x`.`user_level` = 0 AND `x`.`location` = ? AND `x`.`username` LIKE ?) AS `folk` FROM `users` WHERE `location` = ? AND `user_level` <> 0', [time() - MCC_ONLINE_SECONDS, $city, '%' . MCC_RESIDENT_MARK, $city]);
     // the holder is the top gang with enough influence; a tie goes to the older gang (see turf_standings)
     $g = $db->row('SELECT `t`.`gang`, `t`.`points`, `g`.`gangNAME` FROM `v3_turf` AS `t` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `t`.`gang` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`points` >= ?
                    ORDER BY `t`.`points` DESC, `t`.`gang` LIMIT 1', [$city, turf_week(), MCC_TURF_MIN_POINTS]);

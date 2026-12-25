@@ -117,9 +117,9 @@ $db->exec('DELETE FROM `v4_resident_news`');
 foreach ([[50, 1, 0], [51, 2, 0], [52, 2, 40]] as [$n, $big, $days]) {
     $db->insert('v4_resident_news', ['id' => $n, 'at' => time() - $days * 86400, 'kind' => 'fight', 'a' => $ids[0], 'big' => $big, 'text' => 'old']);
 }
-$db->insert('v4_resident_news', ['id' => 9999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
+$db->insert('v4_resident_news', ['id' => 19999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
 resident_news('fight', $ids[0], 'the one that turns the page');
-check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 9999, 10000], 'old scuffles go out of the book, and news stays a month');
+check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 19999, 20000], 'old scuffles go out of the book, and news stays a month');
 $db->exec('DELETE FROM `v4_resident_news`');
 $db->exec('UPDATE `users` SET `exp` = 9999999, `level` = 19 WHERE `userid` = ?', [$ids[0]]);
 resident_level($user($ids[0]));

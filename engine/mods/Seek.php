@@ -102,8 +102,17 @@ function seek_gangs(string $text): array
 function seek_ids(array $q, int $me, array $gangs = [], ?int $now = null): array
 {
     global $db;
-    [$sql, $with] = seek_sql($q, $me, $gangs, $now ?? time());
-    return array_map('intval', array_column($db->all($sql, $with), 'userid'));
+    $ask = function (array $q) use ($db, $me, $gangs, $now): array {
+        [$sql, $with] = seek_sql($q, $me, $gangs, $now ?? time());
+        return array_map('intval', array_column($db->all($sql, $with), 'userid'));
+    };
+    if (seek_sort($q) !== 'near' || isset($q['name']) || ($q['folk'] ?? '') === '') {
+        return $ask($q);
+    }
+    // nearest your level, among ten thousand residents: a list that is full of people a few levels off need not look at the rest
+    [$from, $to] = [$q['from'] ?? 1, $q['to'] ?? 1000000000];
+    $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$me], 1);
+    return resident_nearest($level, MCC_SEEK_MOST + 1, fn (int $a, int $b): array => max($a, $from) > min($b, $to) ? [] : $ask(array_replace($q, ['from' => max($a, $from), 'to' => min($b, $to)])));
 }
 
 /** That question as SQL: [sql, values]. */

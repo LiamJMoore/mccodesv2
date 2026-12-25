@@ -874,7 +874,7 @@ function nw_rivals(int $now): bool
     $lately = (int)$db->value("SELECT COUNT(*) FROM `v4_nw_names` WHERE `state` = 'out' AND `resident` = 1 AND `out_at` > ?", [$now - 2 * 86400]);
     $short = MCC_NW_RIVALS - count($on) - $lately;
     if ($short > 0) {
-        $who = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v4_nw_names` AS `n` WHERE `n`.`userid` = `r`.`userid` AND (`n`.`state` = 'on' OR `n`.`out_at` > ?)) ORDER BY RAND() LIMIT 1", [$now - 60 * 86400], 0);
+        $who = resident_some(1, "NOT EXISTS (SELECT 1 FROM `v4_nw_names` AS `n` WHERE `n`.`userid` = `r`.`userid` AND (`n`.`state` = 'on' OR `n`.`out_at` > ?))", [$now - 60 * 86400])[0] ?? 0;
         $names = $who > 0 ? nw_deal($who, random_int(0, 9999)) : [];
         $free = function (string $what, int $all) use ($db): int {              // no two alike, while there is a choice
             $left = array_values(array_diff(range(0, $all - 1), array_map('intval', array_column($db->all("SELECT `{$what}` FROM `v4_nw_names` WHERE `state` = 'on'"), $what)))) ?: range(0, $all - 1);
