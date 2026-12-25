@@ -79,7 +79,7 @@ $db->exec('DELETE FROM `v4_firms`');
 check($one("SELECT COUNT(*) FROM `information_schema`.`columns` WHERE `table_schema` = DATABASE() AND `table_name` = 'v4_firms' AND `column_name` = 'npc'") === 1, 'a company says whether residents run it');
 
 // how many, and what they are
-check(array_map('resident_firms_want', [0, 19, 20, 99, 250, 999, 1000, 5000]) === [0, 0, 2, 2, 4, 11, 12, 12] && array_map('resident_stalls_want', [0, 19, 20, 1000, 5000]) === [0, 0, 1, 8, 8], 'as many companies and stalls as there are residents for');
+check(array_map('resident_stalls_want', [0, 19, 20, 1000, 5000, 10000, 90000]) === [0, 0, 1, 9, 41, 80, 80], 'as many stalls as there are residents for');
 $ids = [];
 for ($i = 0; $i < 20; $i++) {
     $db->exec('UPDATE `users` SET `level` = 40 WHERE `user_level` = 0');
@@ -88,8 +88,8 @@ for ($i = 0; $i < 20; $i++) {
 $all = $db->all('SELECT * FROM `v4_firms`');
 $names = array_column($all, 'name');
 $kinds = array_count_values(array_column($all, 'kind'));
-check(count($all) === 20 && max($kinds) === 2 && count($kinds) === 10, 'never more than two of a trade', $kinds);
-check(resident_firm_open() === 0 && count(array_unique($names)) === 20 && count(array_unique(array_column($all, 'owner'))) === 20, 'then no more, and no two of the same name or the same owner');
+check(count($all) === 20 && max($kinds) <= 5 && count($kinds) === 10, 'twenty open, in the trades with most room first, so there are some of each', $kinds);
+check(count(array_unique($names)) === 20 && count(array_unique(array_column($all, 'owner'))) === 20, 'and no two of the same name or the same owner');
 check(!array_filter($names, fn (string $n): bool => !resident_named($n) || strlen($n) > 30) && !array_filter($all, fn (array $f): bool => (int)$f['npc'] !== 1 || MCC_FIRMS[$f['kind']]['class'] !== 1 || (int)$f['size'] !== 1 || (int)$f['wash'] + (int)$f['rough'] + (int)$f['ask'] !== 0 || $f['hiring'] === ''), 'all of them marked, small, honest, not for sale, and hiring', $names);
 check($one('SELECT MAX(`money`) FROM `users` WHERE `user_level` = 0') === 1000, 'what an opening costs is made for it and gone with it');
 check($one("SELECT COUNT(*) FROM `v4_wire` WHERE `text` LIKE '%(residents)%'") === 0 && $one("SELECT COUNT(*) FROM `v4_resident_news` WHERE `kind` = 'firm'") === 20, 'it is in their story book');
@@ -318,12 +318,19 @@ if ($s === null) {
 resident_quietly(fn () => resident_depart((int)$s['userid']));
 check($one('SELECT COUNT(*) FROM `v4_firm_staff` WHERE `userid` = ?', [$s['userid']]) === 0, 'a worker who leaves gives up the post');
 
-// fewer residents, fewer companies: one at a time, and with notice
-$open = $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open'");
-$db->exec("UPDATE `v4_firms` SET `st` = REPLACE(`st`, '\"look\":', '\"look\":9') WHERE `npc` = 1");
-$m = ['firm' => 0];
-resident_firms_step($m);
-check($one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open'") === $open && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `st` LIKE '%\"down\":%' AND `state` = 'open'") === 1 && $m['firm'] > time(), 'too many for so few residents, so one gives notice');
+// fewer residents, less for each company, and nobody is told to close
+$open = $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `st` NOT LIKE '%\"down\":%'");
+$crowd = function (): float {
+    unset($GLOBALS['mcc_resident_trades']);
+    return resident_firm_crowd('garage');
+};
+$db->exec("UPDATE `v4_firms` SET `pull` = 300 WHERE `kind` = 'garage'");
+$with = $crowd();
+$db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `state` = 1 ORDER BY `userid` DESC LIMIT 40');
+$without = $crowd();
+$db->exec('UPDATE `v4_residents` SET `state` = 1 WHERE `state` = 2');
+$step();
+check($without < $with && $with < 1 && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `st` NOT LIKE '%\"down\":%'") === $open, 'fewer residents leave less for each of their companies, and it is up to the owners what they make of that', [$with, $without]);
 
 // stalls
 $db->exec('DELETE FROM `itemmarket`');

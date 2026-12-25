@@ -153,8 +153,10 @@ if ($tab === 'post') {
 
 $kind = in_choice('k', array_keys(MCC_FIRMS), '', $_GET);
 $where = ['hiring' => "`f`.`hiring` <> '' AND ", 'sale' => '`f`.`ask` > 0 AND ', 'all' => ''][$tab] . ($kind !== '' ? '`f`.`kind` = ? AND ' : '');
+$pages = max(1, (int)ceil((int)$db->value("SELECT COUNT(*) FROM `v4_firms` AS `f` WHERE {$where} `f`.`state` = 'open'", $kind !== '' ? [$kind] : [], 0) / 40));
+$page = max(1, min($pages, in_int('p', 1, $_GET)));
 $rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`stars`, `f`.`hiring`, `f`.`ask`, `f`.`city`, `f`.`owner`, `f`.`npc`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner`
-    WHERE {$where} `f`.`state` = 'open' ORDER BY `f`.`npc`, `f`.`stars` DESC, `f`.`pull` DESC LIMIT 60", $kind !== '' ? [$kind] : []);
+    WHERE {$where} `f`.`state` = 'open' ORDER BY `f`.`npc`, `f`.`stars` DESC, `f`.`pull` DESC, `f`.`id` LIMIT 40 OFFSET " . (40 * ($page - 1)), $kind !== '' ? [$kind] : []);
 $npc = in_array(1, array_map('intval', array_column($rows, 'npc')), true) ? resident_firm_places($kind) : [];
 echo "<form method='get' action='firms.php' class='inline kinds'><input type='hidden' name='t' value='{$tab}' /><label>Trade " . fv_select('k', [['', 'Any', false], ...array_map(fn (string $x): array => [$x, MCC_FIRMS[$x]['name'], false], array_keys(MCC_FIRMS))], $kind, 'Trade') . "</label><button class='ghost'>Show</button></form>";
 if (!$rows) {
@@ -168,6 +170,6 @@ if (!$rows) {
         echo "<li><a href='firms.php?f={$f['id']}'><b>" . e($f['name']) . "</b><small>{$k['name']}, size {$f['size']}. " . ((int)$f['npc'] ? e(resident_plain((string)$f['username'])) : e($f['username']) . '&#39;s') . '</small></a>' . ($f['hiring'] !== '' && $tab !== 'sale' ? '<q>' . e($f['hiring']) . '</q>' : '<span></span>')
             . '<div>' . ($tab === 'sale' ? '<strong>' . money_formatter((int)$f['ask']) . '</strong> <small>asked</small>' : "<strong>{$free}</strong> <small>" . ($free === 1 ? 'place' : 'places') . ' free. Wants ' . implode(', ', $stats) . ((int)$f['npc'] && $free ? '. Pays you up to ' . money_formatter(max(array_map(fn (string $p): int => resident_post_wage($f['kind'], $p, (int)$ir['level']), array_keys($k['posts'])))) . ' a day' : '') . '</small>') . "</div><div><strong>{$f['stars']}</strong><small>of 10</small></div></li>";
     }
-    echo '</ul>';
+    echo '</ul>' . talk_pager($page, $pages, fn (int $n): string => "firms.php?t={$tab}&k={$kind}&p={$n}");
 }
 $h->endpage();
