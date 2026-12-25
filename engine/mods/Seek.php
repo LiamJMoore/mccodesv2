@@ -210,7 +210,7 @@ function seek_row(array $r, int $me, ?array $note): string
     $npc = (int)$r['user_level'] === 0;
     $under = ($npc && !resident_named((string)$r['username']) ? "<span class='tag'>Computer-run</span> " : '') . ($r['gangNAME'] !== null ? "<a href='gangs.php?action=view&amp;ID={$r['gang']}'>" . gang_show($r['gangNAME']) . '</a>, ' : '') . $r['place']
         . ($npc ? '' : '. ' . seek_last((int)$r['laston'])) . '. #' . $id . ($note !== null ? note_html($note) : '');
-    return people_row($r, $under, "<b><small>Level</small> {$r['level']}</b>" . people_status($r), '', $id === $me);
+    return people_row($r, $under, "<b><small>Level</small> {$r['level']}</b>" . people_state($r), '', $id === $me);
 }
 
 /** The filters that are on, each a link that takes it off. */

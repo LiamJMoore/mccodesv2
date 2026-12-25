@@ -103,7 +103,7 @@ echo '</div><div>' . face_wars($g, $wars, $best, array_column($rows['fighter'], 
 echo pact_record_line($id, ['kept' => (int)$rows['word'][0]['userid'], 'broken' => (int)$rows['word'][0]['level']]) . '</section>' . face_old_wars(gang_old_wars($id, 5)) . "<section><h4 id='members'>Members</h4>" . ($members ? "<ul class='people'>" : "<p class='quiet'>Nobody is left in it.</p>");
 foreach ($members as $r) {
     $role = (int)$r['userid'] === (int)$g['gangPRESIDENT'] ? "<span class='tag gold'>President</span> " : ((int)$r['userid'] === (int)$g['gangVICEPRES'] ? "<span class='tag gold'>Vice-president</span> " : '');
-    echo people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_status($r), '', (int)$r['userid'] === $userid);
+    echo people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_state($r), '', (int)$r['userid'] === $userid);
 }
 echo ($members ? '</ul>' : '') . talk_pager($page, $pages, fn (int $n): string => "gangs.php?action=userlist&ID={$id}&p={$n}") . '</section></div></div>';
 $h->endpage();

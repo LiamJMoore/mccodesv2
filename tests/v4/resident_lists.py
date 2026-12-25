@@ -112,6 +112,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("people.css" in css["residents"] and "class='people" in p.get("/residents.php")[2], "the list on the residents' page has the sheet that lays it out")
     check(re.search(r"[.]people [.]pp-right[{][^}]*max-width:46%", css["userlist"]), "what stands beside a name cannot take the whole row from it")
     check(re.search(r"[.]cells [.]who b[{][^}]*white-space:normal", css["jail"]) and re.search(r"[.]pl-name[{][^}]*overflow-wrap:anywhere", css["attack"]), "a long name in a cell or in the ring goes onto a second line, and is not cut off before its mark")
+    b = page_of(p.get("/search.php?folk=residents")[2])
+    check(len(ids(b)) > 20 and ">Resident</span>" not in b, "a name with the mark on it is not called a resident twice", re.findall(r"<span class='st[^<]*", b)[:3])
+
     print("Hospital and jail")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.jail = 300, u.jail_reason = 'x' WHERE u.userid % 5 = 0")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.hospital = 300, u.hospreason = 'x' WHERE u.userid % 5 = 1")
