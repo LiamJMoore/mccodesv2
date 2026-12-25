@@ -20,11 +20,15 @@ declare(strict_types=1);
  *                    them together take off no more than half of what he added.
  * Somebody who has been away a week is told he has heard, and gets a day to come and talk before anybody calls.
  *
+ * He lends to somebody he has heard of: level MCC_LOAN_LEVEL, and no longer new in town (MCC_FAIR_NEW_DAYS). And one loan to a person, whatever
+ * names he goes by: an account that looks like the player's own (accounts_others()) and owes him already is an answer.
+ *
  * More always comes back than went out, so the loan shark takes money out of the game: every price here is on top of a loan
  * that has already cost more than paying it on time.
  */
 const MCC_LOAN_MAX_PER_LEVEL = 5000;
 const MCC_LOAN_MIN = 500;
+const MCC_LOAN_LEVEL = 5;
 const MCC_LOAN_DAILY_PERMILLE = 50;       // 5% of the amount borrowed, added each day
 const MCC_LOAN_TERM_DAYS = 7;
 const MCC_LOAN_HOSPITAL = 60;             // minutes, when the collectors leave unpaid
@@ -78,6 +82,17 @@ function loan_sums(array $l, int $userid, int $now): array
     return $l;
 }
 
+/** Why he does not know somebody well enough to lend to them, or null. $u: level and signedup. */
+function loan_bar(array $u, ?int $now = null): ?string
+{
+    $known = (int)$u['signedup'] + MCC_FAIR_NEW_DAYS * 86400 - ($now ?? time());
+    return match (true) {
+        (int)$u['level'] < MCC_LOAN_LEVEL => 'He has never heard of you. He lends to people of level ' . MCC_LOAN_LEVEL . ' or higher.',
+        $known > 0 => 'You are new in town, and he likes to know where people sleep. Ask him again in ' . fair_left($known) . '.',
+        default => null,
+    };
+}
+
 function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?string
 {
     global $db;
@@ -85,12 +100,22 @@ function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?str
     if ($amount < MCC_LOAN_MIN || $amount > loan_max($level)) {
         return 'He will lend you between ' . money_formatter(MCC_LOAN_MIN) . ' and ' . money_formatter(loan_max($level)) . '.';
     }
-    $ok = $db->attempt(function () use ($db, $userid, $amount, $now) {
-        // one loan a player: the primary key refuses a second
-        return $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1
-            && wallet_give($userid, 'money', $amount);
+    $why = loan_bar($db->row('SELECT `level`, `signedup` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['level' => 0, 'signedup' => 0], $now);
+    if ($why !== null) {
+        return $why;
+    }
+    $others = accounts_others($userid);
+    $why = 'You already owe him. Pay that back first.';
+    $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $others, &$why) {
+        // one loan a player: the primary key refuses a second. The others are looked at once ours is written, so that of two who ask together one sees the other
+        $got = $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1;
+        if ($got && $others && $db->all('SELECT `userid` FROM `v3_loans` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ') FOR UPDATE', $others)) {
+            $why = 'He has money out under your roof already. That comes back first.';
+            return false;
+        }
+        return $got && wallet_give($userid, 'money', $amount);
     });
-    return $ok ? null : 'You already owe him. Pay that back first.';
+    return $ok ? null : $why;
 }
 
 /** Pay some or all of it back from the pocket. Returns what was paid, or 0. Never takes more than is owed. */

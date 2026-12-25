@@ -11,6 +11,10 @@ declare(strict_types=1);
  * and the run goes on; the missed day is not counted and pays nothing. Miss more days than there are spares and the run
  * starts again at day 1, and the spares stay where they are. They are earned and nothing else: never sold, given or won.
  *
+ * One envelope to a person. A second account that looks like the player's own (accounts_others()) and claims on the same day has one part in
+ * MCC_DAILY_THIN of the cash and no gold. Its run goes on, but no medal is given for that day of it. An address that a crowd uses says nothing about
+ * somebody of level MCC_DAILY_KNOWN; below that it does, or twenty new accounts would be safer than two.
+ *
  * The cash is a share of a day's work (engine/mods/Payday.php): a quarter of one, averaged over a week, and a third
  * with the monthly bonus spread out. It is there to be glad of, not to live on.
  */
@@ -20,6 +24,8 @@ const MCC_DAILY_MONTH_SHARE = 200;       // extra, on every 30th day in a row: t
 const MCC_DAILY_MONTH_CRYSTALS = 25;
 const MCC_DAILY_SPARE_EVERY = 30;        // days in a row that earn a spare day
 const MCC_DAILY_SPARES = 2;              // held at most
+const MCC_DAILY_THIN = 10;
+const MCC_DAILY_KNOWN = 5;               // the level from which a crowd's address says nothing about anybody
 
 /** What day $streak of a streak pays: ['money' => , 'crystals' => ]. */
 function daily_reward(int $streak, int $level = 1): array
@@ -70,18 +76,22 @@ function daily_status(int $userid, int $level = 1, ?string $today = null, array|
 /**
  * Claim today's reward. Returns what was paid (['day' => , 'money' => , 'crystals' => ], and when a spare day came or went
  * 'spare' => ['missed' => days they stood in for, 'earned' => a new one?, 'left' => in hand now]) or null if today's was already claimed. The row is locked
- * before it is read, and a second request finds today's date in it, so neither the money nor a spare can go twice.
+ * before it is read, and a second request finds today's date in it, so neither the money nor a spare can go twice. 'thin' is in it when
+ * somebody of the same hand had theirs first: their rows are locked with this one, so of two who claim together one is second.
  */
 function daily_claim(int $userid, int $level = 1, ?string $today = null): ?array
 {
     global $db;
     $today ??= date('Y-m-d');
     $paid = null;
-    $db->attempt(function () use ($db, $userid, $level, $today, &$paid) {
+    $them = [$userid, ...accounts_others($userid, $level < MCC_DAILY_KNOWN)];
+    $db->attempt(function () use ($db, $userid, $level, $today, $them, &$paid) {
         $paid = null;
         // a first-ever claim creates the row; the primary key lets only one request do that
         $db->run('INSERT IGNORE INTO `v3_daily` (`userid`, `last_claim`, `streak`, `best`, `claims`, `spares`) VALUES (?, ?, 0, 0, 0, 0)', [$userid, '2000-01-01']);
-        $r = $db->row('SELECT `last_claim`, `streak`, `spares` FROM `v3_daily` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        $rows = array_column($db->all('SELECT `userid`, `last_claim`, `streak`, `spares` FROM `v3_daily` WHERE `userid` IN (' . implode(', ', array_fill(0, count($them), '?')) . ') ORDER BY `userid` FOR UPDATE', $them), null, 'userid');
+        $r = $rows[$userid] ?? null;
+        $thin = in_array($today, array_column(array_diff_key($rows, [$userid => 1]), 'last_claim'), true);
         if ($r === null || $r['last_claim'] >= $today) {
             return false;
         }
@@ -93,16 +103,17 @@ function daily_claim(int $userid, int $level = 1, ?string $today = null): ?array
         }
         $reward = daily_reward($day, $level);
         $reward['money'] = function_exists('merit_boost') ? merit_boost($userid, 'daily', $reward['money']) : $reward['money'];
+        $reward = $thin ? ['money' => intdiv($reward['money'], MCC_DAILY_THIN), 'crystals' => 0] : $reward;
         wallet_give($userid, 'money', $reward['money']);
         if ($reward['crystals'] > 0) {
             wallet_give($userid, 'crystals', $reward['crystals']);
         }
-        $paid = ['day' => $day] + $reward + ($run['missed'] > 0 || $spares > $run['spares'] ? ['spare' => ['missed' => $run['missed'], 'earned' => $spares > $run['spares'], 'left' => $spares]] : []);
+        $paid = ['day' => $day] + $reward + ($thin ? ['thin' => true] : []) + ($run['missed'] > 0 || $spares > $run['spares'] ? ['spare' => ['missed' => $run['missed'], 'earned' => $spares > $run['spares'], 'left' => $spares]] : []);
         return true;
     });
     if ($paid !== null && function_exists('progress_add')) {
         progress_add($userid, 'daily');
-        progress_max($userid, 'streak', $paid['day']);
+        isset($paid['thin']) || progress_max($userid, 'streak', $paid['day']);
     }
     return $paid;
 }
