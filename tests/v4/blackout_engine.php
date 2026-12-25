@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /** What tests/v4/blackout.py needs done inside the game: the clock moved, a crowd made, and turns taken by many at once. Prints JSON. */
 $MCC_BOOT = 'public';
 $_SERVER['SCRIPT_NAME'] = '/blackout_engine.php';

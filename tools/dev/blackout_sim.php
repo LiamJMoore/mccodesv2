@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: the Big Blackout (engine/mods/Blackout.php) by its own rules: who wins, how it ends and what it pays, played many times.
  * Run: php tools/dev/blackout_sim.php [nights]

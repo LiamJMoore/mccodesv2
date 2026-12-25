@@ -7,6 +7,9 @@
 //   php up_operator_engine.php ROOT late        do what is due from a page that is older than staff stopping it
 //   php up_operator_engine.php ROOT night       seconds until the local midnight
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 chdir($argv[1]);
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 $MCC_BOOT = 'public';

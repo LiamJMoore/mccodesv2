@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * A year of the living city, without a database: does any power die out or win for good, do prices keep within bounds,
  * and can anybody make money out of the swings?

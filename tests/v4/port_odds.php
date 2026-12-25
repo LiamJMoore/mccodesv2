@@ -4,6 +4,9 @@
  * Prints one line of JSON. Run by tests/v4/port.py on a test game; it uses player 2 and puts nothing back.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 chdir(dirname(__DIR__, 2));

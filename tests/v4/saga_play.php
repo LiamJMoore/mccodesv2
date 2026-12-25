@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: play The Fourth Column from its first page to its last as player 2 of a test game, giving each scene what it asks for.
  *

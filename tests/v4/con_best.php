@@ -1,6 +1,9 @@
 <?php
 /** For tests/v4/con.py: which button is the right one (or, with "bad", the wrong one) for what a con is waiting for. Usage: con_best.php ID [bad] */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $MCC_BOOT = 'public';
 $_SERVER['SCRIPT_NAME'] = '/con_best.php';
 require dirname(__DIR__, 2) . '/engine/boot.php';

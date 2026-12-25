@@ -1,5 +1,8 @@
 <?php
 // Run by tests/v4/trade.py: the old hands, what a job leaves behind, and a name (engine/mods/Elders.php, Wake.php), against a real game.
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $MCC_BOOT = 'public';
 $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'SCRIPT_NAME' => '/index.php', 'REQUEST_METHOD' => 'GET'];
 chdir(dirname(__DIR__, 2));

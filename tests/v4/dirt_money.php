@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: what the darkroom and funny money are worth a day, played out with the functions the pages use. No database.
  *     php tests/v4/dirt_money.php        JSON: for levels 5, 20 and 50, dollars a day and percent of an ordinary day

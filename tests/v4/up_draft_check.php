@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 // for tests/v4/up_draft.py: along the way through every job the city drew, whether what stops a walk, and what is said aloud, depends on anything the player cannot know
 foreach (['DraftsNight', 'Drafts', 'DraftsEar'] as $f) {
     require dirname(__DIR__, 2) . "/engine/mods/{$f}.php";
