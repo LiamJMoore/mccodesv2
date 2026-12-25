@@ -220,6 +220,9 @@ for ($i = 0; $i < 60 && $here() > 2; $i++) {
 }
 check($holds > 0 && $one('SELECT `state` FROM `v4_residents` WHERE `userid` = ?', [$holds]) === 1 && $one('SELECT `state` FROM `v4_residents` WHERE `userid` = ?', [$theirs]) === 1, 'nobody goes while they owe on a lot, or a player has bid on theirs');
 $db->exec("UPDATE `v3_auctions` SET `status` = 'cancelled'");
+$stands = $db->all('SELECT `r`.`state` FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `c`.`userid` WHERE `c`.`settled` = 0');
+check(!array_filter($stands, fn (array $r): bool => (int)$r['state'] !== 1), 'nor while they stand for City Hall', $stands);
+$db->exec('UPDATE `v4_hall_candidates` SET `settled` = 1');
 for ($i = 0; $i < 60 && $here() > 0; $i++) {
     resident_move_in(20);
 }

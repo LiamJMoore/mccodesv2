@@ -38,8 +38,9 @@ echo "<h3>Your bars</h3><p class='lede'>What each one is for, and when it is ful
 foreach ($all as $key => [$name, $colour, $for, $back, $links]) {
     if ($key === 'exp') {
         $part = $need > 0 ? $have / $need : 0;
-        $figure = number_format(floor(min(1, $part) * 1000) / 10, 1) . '%';
-        $when = number_format(max(0, ceil($need - $have))) . ' more for level ' . ((int)$ir['level'] + 1);
+        $fine = $part < 0.1 ? 2 : 1;                      // high up a day's work is a few hundredths, and a bar that says 0.0% looks broken
+        $figure = number_format(floor(min(1, $part) * 100 * 10 ** $fine) / 10 ** $fine, $fine) . '%';
+        $when = number_format(floor($have)) . ' of ' . number_format($need) . '. ' . number_format(max(0, ceil($need - $have))) . ' more for level ' . ((int)$ir['level'] + 1);
     } else {
         $b = $bars[$key === 'hp' ? 'health' : $key];
         $part = $b['now'] / max(1, $b['max']);

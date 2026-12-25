@@ -16,7 +16,7 @@ declare(strict_types=1);
 const MCC_STRING_STATES = ['Packing', 'Let in', 'In by the back way', 'On the embankment', 'Hurt or in a cell', 'Home again', 'Stayed', 'Never got in anywhere'];
 const MCC_STRING_PHASES = [
     'spread' => 'Going round', 'fading' => 'Nobody new has it', 'cured' => 'The cure is out', 'rising' => 'The water is rising', 'high' => 'High water', 'falling' => 'The water is going down', 'home' => 'Going home, or not',
-    'plan' => 'They are planning it', 'watch' => 'Watching what they do', 'on' => 'On', 'over' => 'Over',
+    'polls' => 'People are voting', 'talks' => 'The Dons are choosing a government', 'plan' => 'They are planning it', 'watch' => 'Watching what they do', 'on' => 'On', 'over' => 'Over',
 ];
 
 /** ['at' => when it was counted, or 0 before the first hour, 'tiles' => [[name, n, 'money'|'n', a day ago or null], ...], 'flows' => [kind => [how often, money]], 'cities' => [...]]. */
@@ -75,6 +75,7 @@ function strings_menu(): array
     if ($kinds['hall']['why'] === null) {
         $kinds['hall']['why'] = $gov === null ? 'There is no government to bring down.' : ($held ? 'A player has a seat in that government.' : null);
     }
+    $kinds['vote']['why'] ??= $held ? 'There is a player in the government, and this could bring it down.' : string_vote_when(1);
     $homes = string_homes();
     $towns = big_towns();
     $covers = array_flip(array_map('intval', array_column($db->all('SELECT DISTINCT `c`.`city` FROM `v4_big_covers` AS `c` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `c`.`gang`'), 'city')));
@@ -122,6 +123,8 @@ function string_shown(array $s, bool $long = true): array
         foreach ($towns as $c => $n) {
             $o['towns'][(int)$c] = ['name' => city_name((int)$c), 'walk' => $n[0], 'bed' => $n[1], 'over' => $n[2], 'part' => (int)($s['st']['part'][$c] ?? 0)];
         }
+    } elseif ($s['kind'] === 'vote') {
+        $o['facts'] = string_vote_facts($s);
     } elseif ($s['kind'] === 'flood') {
         $o = string_flood_shown($s) + $o;
     } elseif ($s['kind'] === 'crack') {

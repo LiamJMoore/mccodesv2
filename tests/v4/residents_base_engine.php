@@ -212,6 +212,23 @@ resident_tick(500.0);
 resident_set('resident_paused', '0');
 $GLOBALS['mcc_resident_steps'] = [];
 check($steps === [], 'paused, none of it is done');
+// twenty of them due at once: quick ones share a minute, slow ones have three places in it, and whoever waited longest is first
+foreach ([[0, 60000.0, 18, 'quick ones do not wait for one another, up to six times three'], [30000, 500.0, 3, 'of slow ones there are three in a minute']] as [$sleep, $ms, $want, $what]) {
+    $GLOBALS['mcc_resident_steps'] = [];
+    $steps = [];
+    $m = $marks();
+    foreach (range(1, 20) as $i) {
+        $m['step']["s{$i}"] = $i;
+        resident_house_step("s{$i}", 3600, function () use (&$steps, $i, $sleep): void {
+            $steps[] = $i;
+            usleep($sleep);
+        });
+    }
+    resident_marks_keep($m);
+    resident_tick($ms);
+    check($steps === range(1, $want), $what, $steps);
+}
+$GLOBALS['mcc_resident_steps'] = [];
 
 // jail and hospital
 check(resident_doing(['jail' => 75] + $row($ids[3])) === 'In jail for another 1 hour and 15 minutes' && resident_doing(['hospital' => 1] + $row($ids[3])) === 'In hospital for another 1 minute', 'a stay says how long');

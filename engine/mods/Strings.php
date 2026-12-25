@@ -39,6 +39,7 @@ const MCC_STRING_ROB = [2 * 3600, 6 * 3600];
 const MCC_STRING_CELL = [180, 600];        // minutes for whoever is taken out of a gang
 /** kind => [name, what it does, heavy (asked twice), days of rest after it, which fields it takes: city, a, b, strength]. */
 const MCC_STRINGS = [
+    'vote' => ['Call an election now', 'Every city without a player in the chair chooses a Don today, and then the Dons choose a government. Anybody may stand and vote at City Hall, players too. The ordinary election goes on as well, and is counted on Monday.', true, 0, ['strength']],
     'flood' => ['Flood a city', 'The water comes up for six hours, stays a day and goes down again. People who live there have to go somewhere, and every other city decides for itself what to say to them.', true, 5, ['city']],
     'sick' => ['Spread a sickness', 'It begins in one city and goes from resident to resident, and with whoever travels. It fills beds, empties shops and burns out by itself.', true, 5, ['city', 'strength']],
     'war' => ['Start a war', 'Two gangs of residents, by the rules of any war. It lasts a week at most.', true, 1, ['a', 'b']],
@@ -50,6 +51,7 @@ const MCC_STRINGS = [
     'crack' => ['Send the police round', 'A day and a half of policemen in the doorways of one city. The gangs that take envelopes there pay for it.', false, 3, ['city']],
 ];
 const MCC_STRING_STRENGTHS = [
+    'vote' => [1 => 'In fifteen minutes', 2 => 'In an hour', 3 => 'In six hours'],
     'sick' => [1 => 'A bad cold', 2 => 'Proper flu', 3 => 'The grey fever'],
     'gang' => [1 => 'The president', 2 => 'The president and the top few', 3 => 'The whole gang'],
     'trade' => [1 => 'A boom', 2 => 'A slump'],
@@ -319,6 +321,7 @@ function string_stop_word(array $s): string
 {
     return $s['ended'] > 0 ? '' : match ($s['kind']) {
         'war' => 'Call it off',
+        'vote' => $s['phase'] === 'polls' ? 'Call it off' : '',
         'sick' => $s['phase'] === 'cured' ? '' : 'Hand out the cure',
         'flood' => $s['phase'] === 'home' ? '' : 'Let the water out',
         'trade' => 'Leave it alone again',
