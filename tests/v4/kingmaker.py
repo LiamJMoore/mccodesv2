@@ -124,6 +124,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     print("The profile")
     body = p.get(f"/viewuser.php?u={a}")[2]
     light(body, "a resident's profile")
+    sql(f"UPDATE v4_residents SET rival = {a} WHERE userid <> {a}")
+    many = sql("SELECT userid FROM v4_residents WHERE state = 1 ORDER BY EXISTS (SELECT 1 FROM v4_firms WHERE owner = userid) DESC, EXISTS (SELECT 1 FROM gangs WHERE gangPRESIDENT = userid) DESC, userid LIMIT 40")
+    seen = [p.get(f"/viewuser.php?u={r[0]}")[2] for r in many]         # the first look at somebody costs most
+    light(max(seen, key=lambda b: int(re.search(r'class="foot">(\d+) queries', b).group(1))), "the heaviest of forty, whatever they own and whatever job they have for somebody")
     check("Who is behind them" in body and "player1" in text(body) and "is the power behind them" in text(body) and f"kingmaker.php?about={a}" in body, "says who is behind them, and leads to the page", text(body)[:900])
     sql(f"INSERT INTO v4_king_acts (userid, resident, kind, day, at, lands, state, push, moved, heard) VALUES (3, {a}, 'leak', '2020-01-01', 1, UNIX_TIMESTAMP(), 1, -3, -3, 1), (3, {a}, 'quiet', '2020-01-02', 1, UNIX_TIMESTAMP(), 1, -2, -2, 1)")
     body = p.get(f"/viewuser.php?u={a}")[2]

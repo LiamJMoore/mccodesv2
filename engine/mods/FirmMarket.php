@@ -158,16 +158,13 @@ function firm_sky_now(string $sky, int $city): string
     return $sky;
 }
 
-/** How crowded a trade was on a day: thrown together once, by whichever company closes its books first, and the same for all of them. Residents' companies are not counted, and with $keep false (when one of those asks) nothing is written down. */
-function firm_market(int $day, string $kind, int $active, bool $keep = true): float
+/** How crowded a trade was on a day: thrown together once, by whichever company closes its books first, and the same for all of them. Residents' companies are not counted, and have a market of their own (resident_firm_env()). */
+function firm_market(int $day, string $kind, int $active): float
 {
     global $db;
     $n = $db->value('SELECT `pulls` FROM `v4_firm_market` WHERE `day` = ? AND `kind` = ?', [$day, $kind]);
     if ($n === null) {
         $sum = (int)$db->value("SELECT COALESCE(SUM(`pull`), 0) FROM `v4_firms` WHERE `kind` = ? AND `state` = 'open' AND `npc` = 0", [$kind]);
-        if (!$keep) {
-            return firm_crowd($sum / 100, $active);
-        }
         $db->exec('INSERT IGNORE INTO `v4_firm_market` (`day`, `kind`, `pulls`) VALUES (?, ?, ?)', [$day, $kind, $sum]);
         $n = $db->value('SELECT `pulls` FROM `v4_firm_market` WHERE `day` = ? AND `kind` = ? LOCK IN SHARE MODE', [$day, $kind], $sum);
     }

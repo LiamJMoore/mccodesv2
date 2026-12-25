@@ -9,8 +9,9 @@ declare(strict_types=1);
  * pass on something true that somebody would rather forget (leak). None of it costs money and none of it pays any.
  *
  * NOTHING HAPPENS AT ONCE. An act is on its way for MCC_KING_LANDS and then moves the resident's standing in the struggle for power
- * (king_push(), which is sway_give() of ResidentSway.php). Clout is what settles who has the chair of a residents' gang (king_first()) and, every other
- * time, who opens a company (king_owner()); whoever else reads it, reads what players did to it. What it did is on the page, in their story book and on their profile.
+ * (king_push(), which is sway_give() of ResidentSway.php). Clout counts when a gang votes on its chair or fills an empty one
+ * (resident_gang_weight()), when a party picks its candidate, and among the Dons; here it also puts somebody in the chair of an old gang that opens again (king_first()), and has those who
+ * want a company look round for one sooner (king_ear()). What it did is on the page, in their story book and on their profile.
  *
  * WHAT IT IS WORTH. A player's word (0 to 100) grows when somebody they stood behind takes a seat, and when it keeps them. It buys a title
  * and an ear for what is said in the city, and nothing else. A resident who owes a favour can be asked for one of four small things. No money, no EXP, no
@@ -33,6 +34,7 @@ const MCC_KING_DAYS = 2;                   // days since the account was made
 const MCC_KING_ACTS_DAY = 2;               // for a person, not for an account
 const MCC_KING_LANDS = [8 * 3600, 20 * 3600];
 const MCC_KING_PUSH = ['endorse' => 3, 'favour' => 2, 'quiet' => -2, 'leak' => -3, 'sold' => -3, 'brought' => 3];
+const MCC_KING_EAR = 80;                   // clout that is as good as it gets with people who have a company to sell. A gang's vote stops counting it there too (resident_gang_weight())
 const MCC_KING_TRACED = ['quiet' => 10, 'leak' => 25];         // in a hundred: they find out who it was
 const MCC_KING_ENERGY = 10;                // a favour takes this part of a full bar: a tenth
 const MCC_KING_OWED = 3;                   // favours one resident owes one player at most
@@ -105,14 +107,10 @@ function king_first(array $ids): array
     return $ids;
 }
 
-/** The resident with the most clout who could open a company of their own: of these levels, at large, and with no company, post or gang to run already. Their row of `users`, or null. */
-function king_owner(int $from, int $to): ?array
+/** How much sooner than others somebody hears of a trade with room in it, or of a company for sale: 1 without clout, 2 with MCC_KING_EAR of it (ResidentFirms.php). They pay what anybody pays. */
+function king_ear(int $id): float
 {
-    global $db;
-    $id = (int)$db->value('SELECT `s`.`userid` FROM `v4_resident_sway` AS `s` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `s`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
-        WHERE `s`.`clout` > 0 AND `u`.`level` BETWEEN ? AND ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`location` > 0 AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`)
-        AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `t` WHERE `t`.`userid` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `u`.`userid`) ORDER BY `s`.`clout` DESC LIMIT 1', [$from, $to], 0);
-    return $id > 0 ? $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]) : null;
+    return 1 + min(MCC_KING_EAR, sway_of($id)) / MCC_KING_EAR;
 }
 
 /** A line in the residents' story book, and with a $kind on the record of who has power too (power_note()): carried, forgot or sold. $text is plain and follows the resident's name. $by: the player. */

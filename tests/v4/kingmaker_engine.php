@@ -286,15 +286,37 @@ $city = $db->row('SELECT * FROM `cities` WHERE `cityid` = 1');
 $drawn = array_map(fn (int $i): array => resident_gang_pool($city, 10, 3), range(1, 30));
 check(resident_gang_pool($city, 10, 1, true) === [$d] && count(array_unique(array_merge(...$drawn))) > 10, 'clout has one place in a new gang, and chance has the rest', $drawn);
 $db->exec('UPDATE `users` INNER JOIN `v4_residents` USING (`userid`) SET `users`.`gang` = 0, `users`.`level` = 10');
-$db->exec('UPDATE `users` SET `level` = 12 WHERE `userid` = ?', [$a]);
+$db->exec('UPDATE `v4_resident_sway` SET `clout` = 0');
+sway_give($c, 60);
 $gang = $db->insert('gangs', ['gangNAME' => 'The Lamps (residents)', 'gangDESC' => '', 'gangPREF' => 'L', 'gangSUFF' => '', 'gangPRESIDENT' => $b, 'gangVICEPRES' => $b, 'gangCAPACITY' => 15, 'gangAMENT' => '']);
 $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` IN (?, ?, ?)', [$gang, $a, $b, $c]);
 $db->insert('v4_resident_gangs', ['gang' => $gang, 'charter' => 'test', 'city' => 1, 'made' => 1, 'feud' => 1, 'size' => 3, 'due' => 1]);
 resident_gang_fold($gang);
-check($one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]) === $c, 'when a chair is free, clout comes before level', $db->row('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]));
+check($one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]) === $c, 'when a chair is free, clout gets it for somebody who is otherwise no better than the next', $db->row('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]));
+$weighs = fn (int $clout): int => resident_gang_weight($a, 10, $clout);
+check($weighs(3 * 7) >= $weighs(0) + 10 && $weighs(1000) === $weighs(MCC_KING_EAR), 'a week of being spoken for is felt in a vote, and there is an end to it', array_map($weighs, [0, 21, 80, 1000]));
+$db->exec('UPDATE `v4_resident_sway` SET `clout` = 0');
+$ears = [king_ear($a)];
+foreach ([40, 40, 500] as $n) {
+    sway_give($a, $n);
+    $ears[] = king_ear($a);
+}
+check($ears === [1.0, 1.5, 2.0, 2.0] || $ears == [1, 1.5, 2, 2], 'and hears of a company up to twice as soon', $ears);
+$looks = function (int $clout) use ($db, $a, $one): float {          // the mean of many: the days between two looks are drawn, and the shortest is one
+    $db->exec('UPDATE `v4_resident_sway` SET `clout` = ? WHERE `userid` = ?', [$clout, $a]);
+    $days = [];
+    for ($i = 0; $i < 120; $i++) {
+        $db->exec('DELETE FROM `v4_resident_means`');
+        resident_firm_think($a, false);
+        $days[] = ($one('SELECT `next` FROM `v4_resident_means` WHERE `userid` = ?', [$a]) - time()) / 86400;
+    }
+    return array_sum($days) / count($days);
+};
+$without = $looks(0);
+$with = $looks(MCC_KING_EAR);
+check($with < $without * 0.8 && $with > 0, 'so somebody with clout looks round for one more often', [$without, $with]);
+$db->exec('DELETE FROM `v4_resident_means`');
 $db->exec('DELETE FROM `v4_resident_gangs`');
-$db->exec('UPDATE `users` INNER JOIN `v4_residents` USING (`userid`) SET `users`.`location` = 1, `users`.`jail` = 0, `users`.`hospital` = 0');
-check((int)(king_owner(1, 100)['userid'] ?? 0) === $d && king_owner(11, 100) === null && king_owner(90, 100) === null, 'a company goes to clout too, if they may have one', king_owner(1, 100)['userid'] ?? null);
 
 echo "Endorsed, and gone\n";
 $blank();

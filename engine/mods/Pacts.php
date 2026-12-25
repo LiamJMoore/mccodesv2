@@ -817,7 +817,7 @@ function pact_residents(int $now): void
             }
             $arms = pact_terms($p)['arms'] ?? null;
             $war = $arms === null ? null : $db->row('SELECT `w`.`warID`, `w`.`warDECLARER` FROM `gangwars` AS `w` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID` WHERE `w`.`warDECLARED` = ? AND `w`.`warDECLARER` <> ? AND `w`.`warTIME` < ? AND ' . MCC_WAR_LIVE . ' LIMIT 1', [$g, (int)$p[pact_other($side)], $now - 2 * 3600]);
-            if ($war !== null && !(isset($boss[(int)$p[pact_other($side)]], $boss[(int)$war['warDECLARER']]) && resident_wars() >= MCC_RESIDENT_WARS)) {
+            if ($war !== null && !(isset($boss[(int)$p[pact_other($side)]], $boss[(int)$war['warDECLARER']]) && resident_wars() >= resident_wars_most())) {
                 pact_call($g, (int)$boss[$g], (int)$p['id'], (int)$war['warID']);          // refused if they have called this week
             }
         }

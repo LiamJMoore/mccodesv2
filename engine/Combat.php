@@ -125,8 +125,9 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
             $ga = $locked[(int)$r['gang']] ?? null;
             if ($ga !== null && fight_at_war((int)$me['gang'], (int)$r['gang'])) {
                 $points = $respect = MCC_FIGHT_RESPECT[$how];
-                if (resident_named($ga['gangNAME']) !== resident_named($locked[(int)$me['gang']]['gangNAME'] ?? '') && gang_war_same((int)$me['gang'], (int)$r['gang'], $userid, $loser_id)) {
-                    $respect = 0;              // between players and residents, what does not score moves no respect either: a gang of theirs is not to be farmed for it
+                if (resident_named($ga['gangNAME']) !== resident_named($locked[(int)$me['gang']]['gangNAME'] ?? '')
+                    && ((resident_named($ga['gangNAME']) && (int)$r['user_level'] !== 0) || gang_war_same((int)$me['gang'], (int)$r['gang'], $userid, $loser_id))) {
+                    $respect = 0;              // between players and residents, what does not score moves no respect either, nor does beating a player who sits with them: a gang of theirs is not to be farmed for it
                 }
                 $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$respect, (int)$r['gang']]);
                 $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$respect, (int)$me['gang']]);

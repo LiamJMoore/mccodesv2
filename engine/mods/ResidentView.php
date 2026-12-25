@@ -76,14 +76,17 @@ function resident_panel(array $u, array $me): string
 {
     global $db;
     $id = (int)$u['userid'];
-    $r = $db->row('SELECT `r`.*, `v`.`username` AS `rname`, IF(`t`.`a` = `r`.`userid`, `t`.`won_a`, `t`.`won_b`) AS `feud_won`, IF(`t`.`a` = `r`.`userid`, `t`.`won_b`, `t`.`won_a`) AS `feud_lost`, (SELECT COUNT(*) FROM `v4_motor_cars` AS `c` WHERE `c`.`userid` = `r`.`userid`) AS `cars`, ' . resident_match_kit_sql($u) . ' AS `carries` FROM `v4_residents` AS `r` LEFT JOIN `users` AS `v` ON `v`.`userid` = `r`.`rival`
-        LEFT JOIN `v4_resident_ties` AS `t` ON `t`.`a` = LEAST(`r`.`userid`, `r`.`rival`) AND `t`.`b` = GREATEST(`r`.`userid`, `r`.`rival`) AND `t`.`kind` = \'feud\' WHERE `r`.`userid` = ?', [$id]);
+    $r = $db->row('SELECT `r`.*, `v`.`username` AS `rname`, IF(`vr`.`state` = 1, `v`.`username`, NULL) AS `rival_name`, `v`.`level` AS `rival_level`, `b`.`standing` AS `b_standing`, `b`.`note` AS `b_note`, `b`.`beaten` AS `b_beaten`, `b`.`revenge` AS `b_revenge`, `b`.`hit` AS `b_hit`, `b`.`at` AS `b_at`, IF(`t`.`a` = `r`.`userid`, `t`.`won_a`, `t`.`won_b`) AS `feud_won`, IF(`t`.`a` = `r`.`userid`, `t`.`won_b`, `t`.`won_a`) AS `feud_lost`, (SELECT COUNT(*) FROM `v4_motor_cars` AS `c` WHERE `c`.`userid` = `r`.`userid`) AS `cars`, ' . resident_match_kit_sql($u) . ' AS `carries` FROM `v4_residents` AS `r` LEFT JOIN `users` AS `v` ON `v`.`userid` = `r`.`rival` LEFT JOIN `v4_residents` AS `vr` ON `vr`.`userid` = `r`.`rival` LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ?
+        LEFT JOIN `v4_resident_ties` AS `t` ON `t`.`a` = LEAST(`r`.`userid`, `r`.`rival`) AND `t`.`b` = GREATEST(`r`.`userid`, `r`.`rival`) AND `t`.`kind` = \'feud\' WHERE `r`.`userid` = ?', [(int)$me['userid'], $id]);
     if ($r === null) {
         return '';
     }
     $w = resident_words();
     $r += ['hospital' => $u['hospital'], 'jail' => $u['jail'], 'location' => $u['location']];
-    $bond = resident_bond_of($id, (int)$me['userid']);
+    $bond = ['resident' => $id, 'userid' => (int)$me['userid']];           // resident_bond_of(), without a query of its own: this page has none to spare
+    foreach (['standing', 'note', 'beaten', 'revenge', 'hit', 'at'] as $k) {
+        $bond[$k] = $r["b_{$k}"] ?? ($k === 'note' ? '' : 0);
+    }
     [$name, $rival] = [resident_plain((string)$u['username']), resident_plain((string)$r['rname'])];
     $want = $w['ambitions'][$r['ambition']];
     $temper = $w['tempers'][$r['temper']];
@@ -98,7 +101,7 @@ function resident_panel(array $u, array $me): string
     $out .= "<blockquote class='rp-says'>" . resident_line($r, $bond, $name, $rival, text_from_html((string)($u['cityname'] ?? 'this city'))) . "</blockquote><dl class='rp-facts'><div><dt>Trade</dt><dd>" . e($w['trades'][$r['trade']][0]) . '</dd></div><div><dt>Now</dt><dd>' . e(resident_doing($r))
         . '</dd></div><div><dt>Temper</dt><dd>' . e($temper[0]) . '<small>' . e($temper[1]) . '</small></dd></div><div><dt>About from</dt><dd>' . resident_hours((int)$r['starts']) . "<small>City time. It is " . date('g:i a') . '.</small></dd></div>'
         . ($rival !== '' ? '<div><dt>' . ($r['feud_won'] !== null ? 'Feud with' : 'Cannot stand') . "</dt><dd><a href='viewuser.php?u={$r['rival']}'>" . e($rival) . '</a>' . ($r['feud_won'] !== null ? "<small>{$r['feud_won']} won, {$r['feud_lost']} lost</small>" : '') . '</dd></div>' : '')
-        . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div>" . resident_match_facts($id, (string)$r['carries'], (int)$me['userid']) . "<div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
+        . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div>" . resident_match_facts($id, (string)$r['carries'], (int)$me['userid']) . power_panel($id) . "<div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
         . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
         . ((int)$bond['revenge'] > 0 && resident_covered($me) === '' ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
     $out .= king_panel($id, $me);

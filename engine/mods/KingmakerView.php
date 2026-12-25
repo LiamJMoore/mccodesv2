@@ -169,7 +169,7 @@ function king_moved(int $moved, int $before, int $after): string
 /** Those nearest to something in a city: $rows of king_climbers() and their $seats. */
 function king_ladder(array $k, int $city, array $cities, array $rows, array $seats, array $said, bool $may): string
 {
-    $out = "<section class='km-up' id='up'><h4>On their way up</h4><p class='quiet'>Residents, by clout: how much the city makes of them. A tenth of it wears off every week. When a chair is going, a gang's or a company's, those with the most are thought of first. They are played by the computer." . (function_exists('hall_government') ? " <a href='power.php'>Who holds what</a>" : '') . '</p>';
+    $out = "<section class='km-up' id='up'><h4>On their way up</h4><p class='quiet'>Residents, by clout: how much the city makes of them. A tenth of it wears off every week. It counts when a gang votes on its chair and when a party picks its candidate, and whoever has it hears first of a company to be had. They are played by the computer." . (function_exists('hall_government') ? " <a href='power.php'>Who holds what</a>" : '') . '</p>';
     if (count($cities) > 1) {
         $out .= "<form class='km-city' action='kingmaker.php#up' method='get'><label for='km-city'>City</label><select id='km-city' name='city'>";
         foreach ($cities as $id => $name) {
