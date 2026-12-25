@@ -63,7 +63,7 @@ function resident_live(int $id): void
         return;
     }
     $awake = resident_awake((int)$r['starts'], $now);
-    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap() * ($awake ? 1 : 2), $id]);
+    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap((int)$u['gang'] > 0) * ($awake ? 1 : 2), $id]);
     if (resident_held($id)) {
         return;                                                      // walking off to the station now would cost the player the fight and the energy
     }

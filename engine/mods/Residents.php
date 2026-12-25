@@ -34,17 +34,19 @@ declare(strict_types=1);
  *     to lock come lowest number first. If it throws, they stay.
  */
 const MCC_RESIDENT_MARK = '(resident)';
-const MCC_RESIDENT_TARGET = 1000;          // residents in an empty city, unless the staff page says otherwise
-const MCC_RESIDENT_MOST = 2000;            // there are never more than this...
-const MCC_RESIDENT_MOST_ALONE = 1000;      // ...and the staff page sets no more than this while clock.php is not running (resident_most(), Clock.php)
+const MCC_RESIDENT_TARGET = 10000;         // residents in an empty city, unless the staff page says otherwise
+const MCC_RESIDENT_MOST = 10000;           // there are never more than this...
+const MCC_RESIDENT_MOST_ALONE = 1000;      // ...and nobody comes to join this many while clock.php is not running, or cannot keep up (resident_may_come())
 const MCC_RESIDENT_ROOM = 50;              // players seen in the last MCC_RESIDENT_ACTIVE_DAYS there is room for besides...
 const MCC_RESIDENT_PER_PLAYER = 1;         // ...and residents who make way for each one after that
 const MCC_RESIDENT_ACTIVE_DAYS = 3;
 const MCC_RESIDENT_TURN = [1800, 3600];    // seconds between one resident's turns, when there is time for them all...
-const MCC_RESIDENT_CROWD = [400, [2700, 5400]];        // ...and when there are to be more than so many of them
+const MCC_RESIDENT_CROWD = [400, [2700, 5400]];        // ...and when there are more than so many of them...
+const MCC_RESIDENT_THRONG = 4000;          // ...and from here on the time between turns grows with their number, so that a host never has more than some forty a minute to see to. Those in a gang keep the pace of a crowd: a war waits for nobody
+const MCC_RESIDENT_LATE = 20;              // nobody new comes while more than one in so many is ten minutes late for their turn: the host has as many as it can carry
 const MCC_RESIDENT_AWAKE = 15;             // hours of the day they are about
 const MCC_RESIDENT_MOVE = 120;             // seconds between one arrival or departure and the next...
-const MCC_RESIDENT_RUSH = [20, 3];         // ...but when more than so many are missing, this many arrive in every round
+const MCC_RESIDENT_RUSH = [20, 3, 40];     // ...but when more than so many are missing or too many, this many come or go in every round, or this many when the timer does it
 const MCC_RESIDENT_LEVELS = [[1, 5, 18], [6, 12, 20], [13, 22, 18], [23, 35, 15], [36, 55, 13], [56, 75, 9], [76, 100, 7]];      // from, to, how many in a hundred
 /** Strength, agility or guard to expect at a level: between two of these it is read off the line. From the battle tent's fighters. */
 const MCC_RESIDENT_CURVE = [1 => 8, 3 => 24, 5 => 58, 10 => 270, 15 => 780, 20 => 1750, 28 => 8300, 36 => 30000, 46 => 98000, 62 => 370000, 80 => 1000000, 100 => 2800000];
@@ -105,6 +107,18 @@ function resident_want(int $target, int $players): int
     return max(0, $target - MCC_RESIDENT_PER_PLAYER * max(0, $players - MCC_RESIDENT_ROOM));
 }
 
+/** Whether the city can take one more than $here. Up to a thousand always; after that only while the host's timer runs, and only as long as nobody has to wait for their turn. */
+function resident_may_come(int $here): bool
+{
+    global $db;
+    if ($here < MCC_RESIDENT_MOST_ALONE) {
+        return true;
+    }
+    $now = time();
+    return (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_clock_at'", [], 0) > $now - MCC_CLOCK_SEEN
+        && (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1 AND `due` <= ?', [$now - 600]) * MCC_RESIDENT_LATE <= $here;
+}
+
 /** One line a day for each kind of thing they do. $money: above nothing is money they brought into the game, below it money they took out. */
 function resident_book(string $kind, int $money = 0, int $n = 1): void
 {
@@ -147,7 +161,11 @@ function resident_stat(int $level): float
 function resident_level_new(): int
 {
     global $db;
-    $have = array_column($db->all('SELECT `u`.`level`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 GROUP BY `u`.`level`'), 'n', 'level');
+    static $have = [], $read = 0.0;
+    if (microtime(true) - $read > 3) {                                  // one who has just come is counted below: forty of them at once need not go through ten thousand rows each
+        $have = array_column($db->all('SELECT `u`.`level`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 GROUP BY `u`.`level`'), 'n', 'level');
+        $read = microtime(true);
+    }
     $all = array_sum($have) + 1;
     [$most, $in] = [-INF, []];
     foreach (MCC_RESIDENT_LEVELS as [$from, $to, $share]) {
@@ -161,7 +179,9 @@ function resident_level_new(): int
         }
     }
     $few = array_keys($in, min($in), true);
-    return $few[random_int(0, count($few) - 1)];
+    $level = $few[random_int(0, count($few) - 1)];
+    $have[$level] = ($have[$level] ?? 0) + 1;
+    return $level;
 }
 
 /** Whether they are up at this hour. */
@@ -265,7 +285,7 @@ function resident_housekeeping(array $s, ?callable $left = null): void
     $left ??= fn (): float => 1.0;
     if (empty($m['filled']) && ($m['fill'] ?? 0) <= $now - 60) {                                          // a new game should not stand empty for its first players: ten a minute until it is full, or forty from the timer
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
-        $want = resident_want($s['target'], resident_players());
+        $want = min(MCC_RESIDENT_MOST_ALONE, resident_want($s['target'], resident_players()));       // the rest of a throng comes further down, beside all the other work
         for ($n = max(0, min(PHP_SAPI === 'cli' ? 40 : 10, $want - $here)); $n > 0 && $left() > 0; $n--) {
             resident_arrive($here++);
         }
@@ -300,9 +320,12 @@ function resident_housekeeping(array $s, ?callable $left = null): void
     }
     $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
     $want = resident_want($s['target'], (int)($m['players'] ?? 0));
-    if (!empty($m['filled']) && $want - $here > MCC_RESIDENT_RUSH[0]) {
-        for ($n = MCC_RESIDENT_RUSH[1]; $n > 0 && $left() > 0; $n--) {
-            resident_arrive($here++);
+    if ($here < $want && !resident_may_come($here)) {
+        return;
+    }
+    if (!empty($m['filled']) && abs($want - $here) > MCC_RESIDENT_RUSH[0]) {
+        for ($n = MCC_RESIDENT_RUSH[PHP_SAPI === 'cli' ? 2 : 1]; $n > 0 && $left() > 0; $n--) {
+            $here < $want ? resident_arrive($here++) : resident_depart();
         }
         return;
     }
@@ -448,6 +471,9 @@ function resident_move_in(int $n): int
         $until = microtime(true) + 20;
         $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
         $want = resident_want($s['target'], resident_players());
+        if ($here < $want && $here + $n > MCC_RESIDENT_MOST_ALONE && !resident_may_come(max($here, MCC_RESIDENT_MOST_ALONE))) {
+            $n = max(0, MCC_RESIDENT_MOST_ALONE - $here);
+        }
         while ($n-- > 0 && $here !== $want && microtime(true) < $until && ($here < $want ? resident_arrive($here) : resident_depart()) > 0) {
             $done += $here < $want ? 1 : -1;
             $here += $here < $want ? 1 : -1;
