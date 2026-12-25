@@ -107,6 +107,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("They are not seen" in p.get("/search.php?folk=residents&seen=now")[2], "asked when a resident was seen, it says that nobody keeps count")
     check("last seen first" in p.get("/search.php?name=")[2] and "(resident)" not in p.get("/search.php?name=")[2], "a search for players is as it was")
 
+    print("Lists on a phone")
+    css = {k: open(os.path.join(ROOT, "css", "page", k + ".css"), encoding="latin-1").read() for k in ("residents", "userlist", "jail", "attack")}
+    check("people.css" in css["residents"] and "class='people" in p.get("/residents.php")[2], "the list on the residents' page has the sheet that lays it out")
     print("Hospital and jail")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.jail = 300, u.jail_reason = 'x' WHERE u.userid % 5 = 0")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.hospital = 300, u.hospreason = 'x' WHERE u.userid % 5 = 1")
