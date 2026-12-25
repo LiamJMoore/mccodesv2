@@ -395,7 +395,9 @@ function resident_firm_hands_over(int $firm): ?array
     if ($f === null || !$f['npc'] || $f['state'] !== 'open' || empty($f['st']['down']) || $f['owner'] === null) {
         return null;
     }
-    firm_pay_owed($f);
+    if (firm_pay_owed($f) > 0) {
+        firm_save($f);                                       // whether it is sold or not, that money has left the till
+    }
     return firm_owed_total($firm) > 0 ? null : $f;
 }
 

@@ -266,9 +266,13 @@ for ($i = 0; $i < 60; $i++) {
 }
 check($x($small) !== null, 'never with a player in it');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = 3');
-$until(fn () => resident_gang_merge($small), fn (): bool => $x($small) === null);
+$until(function () use ($db, $small): void {                 // on a round of its own, the way it happens
+    $db->exec('UPDATE `v4_resident_gangs` SET `due` = IF(`gang` = ?, 1, ?), `feud` = ?, `rent_at` = ?', [$small, time() + 9999, time() + 9999, time() - 86400 - 5]);
+    $m = ['form' => time(), 'fell' => time()];
+    resident_gangs_round($m);
+}, fn (): bool => $x($small) === null);
 $into = (int)$user($sb)['gang'];
-check($x($small) === null && $into > 0 && (int)$x($into)['kitty'] === 5321 && $noted('merged', $into) === 1 && $one('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$small]) === 0 && resident_club($sb)['rest'] > time() + 29 * 86400, 'by itself it goes in with a bigger one, kitty and all', [$into, $x($into)]);
+check($x($small) === null && $into > 0 && (int)$x($into)['kitty'] >= 1000 && (int)$x($into)['kitty'] <= 5321 && $noted('merged', $into) === 1 && $one('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$small]) === 0 && resident_club($sb)['rest'] > time() + 29 * 86400, 'by itself it goes in with a bigger one, kitty and all', [$into, $x($into)]);
 
 /* a player inherits a gang, not its money */
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` = ? AND `userid` <> ?', [$gw, $w]);

@@ -28,7 +28,7 @@ const MCC_RESIDENT_GANG_EMPTY = 4;         // cities without one (half of them, 
 const MCC_RESIDENT_GANG_TURN = [1800, 3600];     // seconds from one piece of business to the next...
 const MCC_RESIDENT_GANG_LETTER = 600;      // ...or this long at most, when somebody has asked to join
 const MCC_RESIDENT_GANG_BATCH = 8;         // gangs seen to in one round at most...
-const MCC_RESIDENT_GANG_MS = 30;           // ...and none begun after this many milliseconds: a page may be waiting behind it
+const MCC_RESIDENT_GANG_MS = 25;           // ...and none begun after this many milliseconds: a page may be waiting behind it
 const MCC_RESIDENT_GANG_REST = 14 * 86400; // before a name that has come down can go up again...
 const MCC_RESIDENT_GANG_REST_ANY = 2 * 86400;    // ...but one that takes anybody is not away for long: somebody who arrived today has nowhere else to ask
 const MCC_RESIDENT_GANG_LOW = 40;          // with less respect than this they give up
@@ -98,12 +98,8 @@ function resident_gang_due(array $x, array &$m): void
         resident_gang_fold($gang, true);
         return;
     }
-    $day = false;
     $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [(int)$x['boss']]);
-    $did = $db->transaction(fn (): bool => resident_as($u, function () use ($x, $u, &$day): bool {
-        $day = resident_gang_keep($x);
-        return resident_gang_turn($x, $u);
-    }));
+    [$day, $did] = $db->transaction(fn (): array => resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]));
     if ($did && (int)$u['hospital'] === 0 && (int)$u['jail'] === 0) {
         resident_did((int)$u['userid'], 'gang');
     }

@@ -195,13 +195,19 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
         $p['polled'] = $poll[$key] ?? 0;
         $p['points'] = $points[$key] ?? 0;
         $p['score'] = $p['votes'] * MCC_HALL_VOTE + count($p['crowds']) * $size + $p['points'];
-        $p['backers'] = $p['votes'] + count($p['crowds']) + ($bloc === MCC_HALL_BLOC ? min(1, $p['points']) : $p['points']);
+        $p['backers'] = $p['votes'] + count($p['crowds']) + ($bloc !== MCC_HALL_BLOC ? $p['points'] : ($p['resident'] || $p['soul'] !== '' ? min(1, $p['points']) : 0));        // the residents may settle a tie between players, but they are not the second a player needs
     }
     unset($p);
     uasort($all, fn (array $a, array $b): int => [$b['score'], $b['votes'], $a['resident'], $b['polled']] <=> [$a['score'], $a['votes'], $b['resident'], $a['polled']]);        // and here
-    $first = reset($all) ?: null;
+    $won = null;                                                               // the first with enough behind them: somebody on their own vote alone does not keep the next one out
+    foreach ($all as $p) {
+        if ($p['backers'] >= MCC_HALL_BACKERS) {
+            $won = $p;
+            break;
+        }
+    }
     return ['posters' => $all, 'crowds' => $crowds, 'voters' => $voters, 'total' => array_sum(array_column($all, 'score')), 'bloc' => $poll ? $bloc : 0, 'polls' => array_sum($poll), 'back' => $back,
-        'won' => $first !== null && $first['backers'] >= MCC_HALL_BACKERS ? $first : null];
+        'won' => $won];
 }
 
 /** The votes characters have had in an election: [city => [id => n]]. */

@@ -1,6 +1,6 @@
 <?php
 /**
- * LMCodes: who ends up running the gangs? Plays the residents' part in gangs, and nothing else, for as many days as asked, a few seconds a day.
+ * LMCodes: who ends up running the gangs? Plays the residents' part in gangs, and nothing else, for as many days as asked, about half a minute a day.
  *
  *   php tools/dev/gangs.php --days=60        prints a line for each day, and the biggest gangs at the end
  *   php tools/dev/gangs.php --days=1 --time  the same, writing to the disk as often as the game does, for what a round and a turn really cost
@@ -33,7 +33,7 @@ $o = getopt('', ['days::', 'time']);
 $days = max(1, (int)($o['days'] ?? 60));
 $fast = !isset($o['time']);
 const STEPS = 8;                           // a day is eight of these
-const TURNS = 0.9;                         // turns about gangs, for each of them, a day: measured with tools/dev/residents.php --days
+const TURNS = 0.9;                         // turns about gangs, for each of them, a day: an estimate, from five or six turns a day and two chances in eleven or so
 const HITS = 1.2;                          // fights a day for each member of a gang at war
 $step = intdiv(86400, STEPS);
 $spent = ['round' => [], 'turn' => []];
