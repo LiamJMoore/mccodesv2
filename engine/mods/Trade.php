@@ -13,8 +13,9 @@ declare(strict_types=1);
  * What a good fetches away from home is its price there plus a margin. The margin is the good's own (small on dear
  * goods), larger the further it has come, a little different in every city, and drifts through the day; crates sold
  * there lately push it down until they are forgotten. All of it is worked out from the city, the good and the clock,
- * and from nothing hidden: every price a player could fly to is on the page. At home a good fetches a fifth less than
- * it cost, whatever the hour, so there is nothing in standing still.
+ * and every price a player could fly to is on the page. Where a price goes next is on nobody's: its turns are worked out
+ * with the game's own secret, or whoever reads this file would know the best hour of every day beforehand. At home a good
+ * fetches a fifth less than it cost, whatever the hour, so there is nothing in standing still.
  *
  * WHAT IT IS WORTH (tests/v4/island.py plays it out and fails if it drifts)
  * The yardstick is crimes, as in engine/mods/Heist.php: $80 + $4 a level for a point of brave, 2.4 a level + 9.6 brave
@@ -63,6 +64,7 @@ const MCC_TRADE_FAR_MILES = 650;
 const MCC_TRADE_TASTE = 0.12;              // each city likes each thing this much more or less than most
 const MCC_TRADE_DRIFT = 0.30;              // the margin drifts by this part of itself through the day
 const MCC_TRADE_DRIFT_HOURS = 3;           // a new turn about this often
+const MCC_TRADE_KEYED = 1798761600;        // from here on (1 January 2027) the turns need the game's secret; those before stay as they were, so no price jumped
 const MCC_TRADE_GLUT = 260;                // crates sold in a city that wipe out the margin there...
 const MCC_TRADE_GLUT_HALF = 5400;          // ...half forgotten after this many seconds
 const MCC_TRADE_RESTOCK_HOURS = 6;         // an empty shelf is full again after this long
@@ -125,10 +127,12 @@ function trade_deal(array $cities): array
 /** A number from -1 to 1 that wanders with the clock, the same for everybody: a new turn every few hours, with no jumps between. */
 function trade_drift(string $what, int $now): float
 {
+    global $_CONFIG;
+    $code = (string)($_CONFIG['code'] ?? '');                                 // none in the sums of tools/dev and tests, which have no game
     $span = MCC_TRADE_DRIFT_HOURS * 3600;
     $shift = crc32("{$what}|shift") % $span;                                  // not everything turns at the same minute
     $k = intdiv($now + $shift, $span);
-    $at = fn (int $k): float => crc32("{$what}|{$k}") % 2001 / 1000 - 1;
+    $at = fn (int $k): float => ($code === '' || $k * $span < MCC_TRADE_KEYED ? crc32("{$what}|{$k}") : (int)hexdec(substr(hash_hmac('sha256', "trade|{$what}|{$k}", $code), 0, 7))) % 2001 / 1000 - 1;
     $x = (1 - cos(M_PI * (($now + $shift) % $span) / $span)) / 2;
     return $at($k) * (1 - $x) + $at($k + 1) * $x;
 }
