@@ -11,7 +11,7 @@ global $db, $h;
 require_once('globals.php');
 $fed = $db->all('SELECT f.`fed_userid`, f.`fed_days`, f.`fed_reason`, f.`fed_jailedby`, u.`username`, j.`username` AS jailer FROM `fedjail` AS f INNER JOIN `users` AS u ON f.`fed_userid` = u.`userid`
     LEFT JOIN `users` AS j ON f.`fed_jailedby` = j.`userid` ORDER BY f.`fed_days`, f.`fed_id` LIMIT 200');
-$mail = $db->all('SELECT `userid`, `username`, `mailban`, `mb_reason` FROM `users` WHERE `mailban` > 0 ORDER BY `mailban`, `userid` LIMIT 200');
+$mail = $db->all('SELECT `userid`, `username`, `mailban`, `mb_reason` FROM `users` WHERE `user_level` <> 0 AND `mailban` > 0 ORDER BY `mailban`, `userid` LIMIT 200');
 $days = fn ($n): string => $n == 1 ? '1 day' : number_format($n) . ' days';
 echo "<h3>Federal jail</h3><p class='lede'>Cheats go here. They cannot play until they are let out, and everybody can read why.</p>";
 if ($fed)

@@ -45,7 +45,7 @@ $asked = array_filter($GLOBALS['mcc_scene_notes'], fn ($f): bool => !is_string($
 check(array_values(array_diff(array_map(fn ($f): string => is_string($f) ? $f : 'a function without a name', $asked), MCC_SKYLINE_CLOCKS, $own)) === [], 'no clock of the skyline has been forgotten', array_values(array_diff(array_filter($asked, 'is_string'), MCC_SKYLINE_CLOCKS, $own)));
 check(array_filter(MCC_SKYLINE_CLOCKS, fn (string $f): bool => !function_exists($f)) === [], 'and none that is gone is still asked');
 
-// arriving, a few a round and inside the time
+// arriving, a few a round and inside the time (three tenths of the round: here it is the numbers that count, so a busy machine gets plenty)
 $db->exec('UPDATE `users` SET `laston` = 0');
 resident_set('resident_target', '60');
 resident_marks_keep([]);
@@ -54,14 +54,14 @@ resident_marks_keep(['filled' => 1] + $marks());
 resident_set('resident_target', '101');
 foreach ([1, 2, 3, 4] as $_) {                                              // the first of them has other things to do
     resident_marks_keep(['seen' => [0, 0, $now], 'prices' => $now, 'tidy' => date('Y-m-d'), 'news' => $now, 'move' => $now] + $marks());
-    resident_run(20000.0, 0);
+    resident_run(200000.0, 0);
 }
 check($one('SELECT COUNT(*) FROM `v4_residents`') === 101, 'then as many a round as it has time for while many are missing, and never one too many', $one('SELECT COUNT(*) FROM `v4_residents`'));
 resident_set('resident_target', '190');
 resident_run(0.0, 0);
 check($one('SELECT COUNT(*) FROM `v4_residents`') === 101, 'and nobody when there is no time');
 resident_set('resident_target', '52');
-resident_run(20000.0, 0);
+resident_run(200000.0, 0);
 $here = $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
 check($here === 101 - min(49, MCC_RESIDENT_RUSH[2]), 'with many too many they go as fast as they came', $here);
 check(resident_move_in(20) === -9 && ($here = $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) === 52, 'and at a press they stop at the number there should be', $here);

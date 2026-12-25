@@ -90,12 +90,36 @@ foreach ($i['itmsellprice'] > 0 ? array_keys($about['cities']) : [] as $c)
     $best = ($p = market_sell_price($i, (int) $c)) > $best[0] ? [$p, (int) $c] : $best;
 }
 $market = "itemmarket.php?q=" . urlencode($i['itmname']);
-$offers = array_filter([$sale['money'] !== null ? market_price((int) $sale['money'], 'money') : '', $sale['gold'] !== null ? market_price((int) $sale['gold'], 'crystals') : '']);
+// the least a side asks, in money and in gold, with whose the first of them is and the way to it; a lot is a bid, and only spoken of when there is nothing else
+$asks = function (string $side) use ($sale, $market, $userid): string {
+    $of = $sale[$side];
+    $set = array_filter($of, fn (array $r): bool => $r['at'] !== 'a') ?: $of;
+    $least = [];
+    foreach ($set as $r)
+    {
+        $least[(int) $r['imCUR']] ??= $r;
+    }
+    ksort($least);
+    $one = reset($least);
+    $say = ($one['at'] === 'a' ? 'bids from ' : (count($of) > 1 && count($least) < count($of) ? 'from ' : '')) . '<b>' . implode('</b> or <b>', array_map(fn (array $r): string => market_price((int) $r['imPRICE'], (int) $r['imCUR'] === 2 ? 'crystals' : 'money'), $least)) . '</b><small>';
+    if ($side === 'residents')
+    {
+        return $say . "<a href='{$market}&amp;who=residents'>" . number_format(array_sum(array_column($of, 'imQTY'))) . ' for sale</a></small>';
+    }
+    $mine = (int) $one['imADDER'] === (int) $userid;
+    [$at, $where] = match ($one['at'])
+    {
+        's' => ["stall.php?u={$one['imADDER']}", $mine ? 'at your stall' : 'at their stall'],
+        'a' => ["auction.php?lot={$one['imID']}", 'at auction'],
+        default => [$mine ? "{$market}&amp;who=players" : "itemmarket.php?action=buy&amp;ID={$one['imID']}", 'on the market'],
+    };
+    return $say . "<a href='{$at}'>" . ($mine ? 'You' : e($one['username'])) . ", {$where}</a>" . (count($of) > 1 ? ". <a href='{$market}&amp;who=players'>All " . number_format(count($of)) . ' offers</a>' : '') . '</small>';
+};
 echo "<div class='halves'><section><h4>What it is worth</h4><dl class='prices'>
 <div><dt>A shop pays you</dt><dd>" . ($i['itmsellprice'] > 0 ? '<b>' . money_formatter($sell) . '</b> here' . ($best[1] !== $here ? '<small>' . money_formatter($best[0]) . ' in ' . e($about['cities'][$best[1]]) . ', the most today</small>' : '<small>nowhere pays more today</small>') : 'Nothing. No shop wants it.') . "</dd></div>
 <div><dt>A shop asks</dt><dd>" . ($sold ? (isset($cities[$here]) ? '<b>' . money_formatter(market_buy_price($i, $here, $userid)) . '</b> here' : '<b>' . money_formatter($i['itmbuyprice']) . '</b><small>the usual price, in other cities</small>') : 'No shop has it.') . "</dd></div>
-<div><dt>Other players ask</dt><dd>" . ($offers ? 'from <b>' . implode('</b> or <b>', $offers) . "</b><small><a href='{$market}'>" . number_format((float) $sale['listed']) . ' on the market</a></small>' : "Nobody is selling one.<small><a href='itemmarket.php'>The item market</a></small>") . "</dd></div>
-<div><dt>In the city</dt><dd><b>" . number_format((float) $sale['held'] + (float) $sale['listed']) . '</b><small>in bags and on the market, not counting what people have on</small></dd></div>
+<div><dt>Players ask</dt><dd>" . ($sale['players'] ? $asks('players') : ($sale['residents'] ? 'No player' : 'Nobody') . ' is selling one.') . '</dd></div>' . ($sale['residents'] ? '<div><dt>Residents ask</dt><dd>' . $asks('residents') . '</dd></div>' : '') . "
+<div><dt>In the city</dt><dd><b>" . number_format((float) $sale['held'] + (float) $sale['listed']) . '</b><small>in bags and for sale, not counting what people have on</small></dd></div>
 </dl></section>';
 
 // where it comes from

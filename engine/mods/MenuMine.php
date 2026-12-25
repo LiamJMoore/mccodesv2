@@ -249,7 +249,7 @@ function menu_yours(array $m, int $now, int $money = PHP_INT_MAX): array
         // [they have one, how it is shown, how to begin]
         [$m['gangID'] !== null, ['yourgang.php', menu_crest($m['emblem']), $m['gangID'] === null ? '' : gang_show($m['gangNAME']), '', false, 'Your Gang'], ['gangcentral.php', 'users', 'Find a Gang']],
         [$m['firm'] !== null, ['business.php', 'briefcase', $named($m['firm'], 'Your Company'), $m['firm_state'] === 'open' ? '' : 'shut', false, 'Your Company'], ['business.php', 'briefcase', 'Open a Company', '', false, 'Your Company']],
-        [$m['work'] !== null, ['firms.php?see=' . (int)$m['work'], 'users', $named($m['work_name'], 'Where You Work'), 'work', false, 'Where You Work'], ['firms.php', 'users', 'Work for a Company', '', false, 'Companies']],
+        [$m['work'] !== null, ['firms.php?f=' . (int)$m['work'], 'users', $named($m['work_name'], 'Where You Work'), 'work', false, 'Where You Work'], ['firms.php', 'users', 'Work for a Company', '', false, 'Companies']],
         [$m['club'] !== null, ['club.php', 'star', $named($m['club'], 'Your Club'), '', false, 'Your Club'], ['club.php', 'star', 'Open a Club', '', false, 'Your Club']],
         [(int)$m['crew'] > 0, ['outfit.php', 'users', 'Your Outfit', (int)$m['crew_asks'] > 0 ? 'asks' : ((int)$m['crew_back'] > 0 ? 'back' : (int)$m['crew']), (int)$m['crew_back'] + (int)$m['crew_asks'] > 0], ['outfit.php', 'users', 'Hire an Outfit', '', false, 'Your Outfit']],
         [(int)$m['blocks'] > 0, ['turf.php', 'flag', 'Your Blocks', (int)$m['blocks'], false, 'Territory'], null],

@@ -815,8 +815,9 @@ function museum_wall(int $userid = 0): array
 function museum_plaques(int $userid): string
 {
     global $db;
-    $shown = (int)$db->value('SELECT COUNT(*) FROM `v4_relics` WHERE `userid` = ? AND `shown` = 1', [$userid], 0);
-    $rows = $db->all('SELECT `s`.`setkey`, `s`.`gilt`, NOT EXISTS (SELECT 1 FROM `v4_museum_sets` AS `x` WHERE `x`.`setkey` = `s`.`setkey` AND `x`.`id` < `s`.`id`) AS `first` FROM `v4_museum_sets` AS `s` WHERE `s`.`userid` = ?', [$userid]);
+    $rows = $db->all('SELECT `c`.`shown`, `s`.`setkey`, `s`.`gilt`, NOT EXISTS (SELECT 1 FROM `v4_museum_sets` AS `x` WHERE `x`.`setkey` = `s`.`setkey` AND `x`.`id` < `s`.`id`) AS `first`
+        FROM (SELECT COUNT(*) AS `shown` FROM `v4_relics` WHERE `userid` = ? AND `shown` = 1) AS `c` LEFT JOIN `v4_museum_sets` AS `s` ON `s`.`userid` = ?', [$userid, $userid]);
+    $shown = (int)($rows[0]['shown'] ?? 0);
     $mine = array_column($rows, null, 'setkey');
     $out = '';
     foreach (MCC_RELIC_SETS as $set => $s) {

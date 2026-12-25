@@ -596,8 +596,8 @@ function lives_heirs(): void
         AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `l`.`userid` AND `f`.`npc` = 1)");
     $who = $db->all("SELECT `h`.`userid` FROM (SELECT `g`.`gangPRESIDENT` AS `userid` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0 UNION SELECT `head` FROM `v4_great` WHERE `ended` = 0) AS `h`
         INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 LIMIT 1000");
-    shuffle($who);                                                       // any dozen: there is always somebody with nobody to pick, and they must not hold up the rest
-    foreach (array_slice($who, 0, 12) as $r) {
+    shuffle($who);                                                       // any four (each can ask a dozen questions): there is always somebody with nobody to pick, and they must not hold up the rest
+    foreach (array_slice($who, 0, 4) as $r) {
         if (life_pick((int)$r['userid']) > 0) {
             return;
         }

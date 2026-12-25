@@ -265,7 +265,10 @@ function hq_bonus(int $userid, string $kind): int
     if (!isset($of[$kind])) {
         return 0;
     }
-    $mine = $GLOBALS['mcc_hq_cache'][$userid] ??= array_column($db->all('SELECT `r`.`room`, `r`.`level`, `r`.`gang` FROM `users` AS `u` INNER JOIN `v4_gang_rooms` AS `r` ON `r`.`gang` = `u`.`gang` AND `r`.`level` > 0 WHERE `u`.`userid` = ?', [$userid]), null, 'room');
+    if (!isset($GLOBALS['mcc_hq_cache'][$userid])) {
+        beside_row('hq', $userid);
+    }
+    $mine = $GLOBALS['mcc_hq_cache'][$userid];
     [$room, $per] = $of[$kind];
     $level = (int)($mine[$room]['level'] ?? 0);
     if ($level > 0 && $room === 'war') {
@@ -276,6 +279,15 @@ function hq_bonus(int $userid, string $kind): int
     return $level * $per;
 }
 bonus_provide('hq_bonus', 'Your gang\'s house', 'yourgang.php');
+beside('hq', "`u`.`gang`, (SELECT GROUP_CONCAT(`hr`.`room`, ':', `hr`.`level`) FROM `v4_gang_rooms` AS `hr` WHERE `hr`.`gang` = `u`.`gang` AND `hr`.`level` > 0) AS `rooms`", '', function (int $id, array $r): void {
+    if (!isset($GLOBALS['mcc_hq_cache'][$id])) {
+        $GLOBALS['mcc_hq_cache'][$id] = [];
+        foreach (array_filter(explode(',', (string)$r['rooms'])) as $one) {
+            [$room, $level] = explode(':', $one);
+            $GLOBALS['mcc_hq_cache'][$id][$room] = ['room' => $room, 'level' => $level, 'gang' => $r['gang']];
+        }
+    }
+});
 
 /* ---- what members do ---- */
 

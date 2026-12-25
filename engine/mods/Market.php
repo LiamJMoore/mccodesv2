@@ -9,16 +9,17 @@ declare(strict_types=1);
  */
 
 /** Listings shown on one page of the item market. */
-const MCC_MARKET_PAGE = 40;
+const MCC_MARKET_PAGE = 24;
 /** How the item market can be sorted: name in the address => [words, order]. Only these reach the SQL. The columns are market_everywhere()'s (WantView.php).
- *  Residents' things come after players': all of them in the usual order, and at the same price in the others, so that the heading they stand under stays true. */
+ *  Residents' things come after players', under a heading of their own (MCC_MARKET_APART). By price it is by price, and players come first at the same one. */
 const MCC_MARKET_SORTS = [
     'item' => ['Item, players first', 'u.`user_level` = 0 ASC, i.`itmname` ASC, im.`imCUR` ASC, im.`imPRICE` ASC'],
     'price' => ['Price, low first', 'im.`imCUR` ASC, im.`imPRICE` ASC, u.`user_level` = 0 ASC'],
     'dear' => ['Price, high first', 'im.`imCUR` ASC, im.`imPRICE` DESC, u.`user_level` = 0 ASC'],
-    'seller' => ['Seller', 'u.`username` ASC, i.`itmname` ASC'],
-    'new' => ['Newest listings', 'im.`at` = \'m\' DESC, im.`imID` DESC'],
+    'seller' => ['Seller', 'u.`user_level` = 0 ASC, u.`username` ASC, i.`itmname` ASC'],
+    'new' => ['Newest listings', 'u.`user_level` = 0 ASC, im.`since` DESC, im.`at` = \'m\' DESC, im.`imID` DESC'],
 ];
+const MCC_MARKET_APART = ['item', 'seller', 'new'];
 
 /** A price in the currency it is asked in. */
 function market_price(int $amount, string $currency): string
@@ -45,10 +46,12 @@ function market_list(int $userid, int $inv_id, int $qty, int $price, string $cur
         if (!item_take_row($userid, $inv_id, $qty)) {
             return false;
         }
-        $same = (int)$db->value('SELECT `imID` FROM `itemmarket` WHERE `imITEM` = ? AND `imPRICE` = ? AND `imADDER` = ? AND `imCURRENCY` = ? LIMIT 1', [$item['itmid'], $price, $userid, $currency], 0);
-        // added to a listing at the same price if it is still there; the last of it may have been bought a moment ago
-        if ($same === 0 || $db->exec('UPDATE `itemmarket` SET `imQTY` = `imQTY` + ? WHERE `imID` = ?', [$qty, $same]) !== 1) {
-            $db->insert('itemmarket', ['imITEM' => $item['itmid'], 'imADDER' => $userid, 'imPRICE' => $price, 'imCURRENCY' => $currency, 'imQTY' => $qty]);
+        $same = $db->row('SELECT `imID`, `imQTY`, `imTIME` FROM `itemmarket` WHERE `imITEM` = ? AND `imPRICE` = ? AND `imADDER` = ? AND `imCURRENCY` = ? LIMIT 1', [$item['itmid'], $price, $userid, $currency]);
+        // added to a listing at the same price if it is still there; the last of it may have been bought a moment ago. It is then as old as its goods are
+        // on the average, none counted for older than it matters: a new load has other players' first pick again (resident_first_pick), and one more a day does not start the clock afresh
+        $since = $same === null ? 0 : time() - intdiv(min(time() - (int)$same['imTIME'], MCC_RESIDENT_PICK) * (int)$same['imQTY'], (int)$same['imQTY'] + $qty);
+        if ($same === null || $db->exec('UPDATE `itemmarket` SET `imQTY` = `imQTY` + ?, `imTIME` = ? WHERE `imID` = ?', [$qty, $since, (int)$same['imID']]) !== 1) {
+            $db->insert('itemmarket', ['imITEM' => $item['itmid'], 'imADDER' => $userid, 'imPRICE' => $price, 'imCURRENCY' => $currency, 'imQTY' => $qty, 'imTIME' => time()]);
         }
         if ((int)($ir['user_level'] ?? 1) !== 0) {                     // staff read these for players. A thousand residents would bury them
             trade_log('imarketaddlogs', [$item['itmid'], $price, $inv_id, $userid, time(), "{$ir['username']} added {$item['itmname']} x{$qty} to the item market for {$price} {$currency}"]);

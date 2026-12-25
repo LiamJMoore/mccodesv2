@@ -27,7 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $why = auction_bid($userid, $want, $n);
         $said = $why === null ? play_outcome('win', 'The room turns to look at you', '<b>You are the highest bidder.</b> The house holds your ' . money_formatter($n) . ' until you win, or gives it back the moment somebody goes higher.') : play_outcome('lose', 'Bid not taken', e($why));
     } elseif ($do === 'list') {
-        $r = auction_list($userid, in_int('inv', 0, $_POST), in_int('qty', 0, $_POST), in_int('start', 0, $_POST), in_int('hours', 0, $_POST));
+        [$inv, $qty, $start] = [in_int('inv', 0, $_POST), in_int('qty', 0, $_POST), in_int('start', 0, $_POST)];
+        if ($qty > 0 && in_str('start', 20, '', $_POST) === '') {            // no price named: what a shop pays for as many
+            $start = (int)min(2000000000, $qty * (int)$db->value('SELECT `i`.`itmsellprice` FROM `inventory` AS `iv` INNER JOIN `items` AS `i` ON `i`.`itmid` = `iv`.`inv_itemid` WHERE `iv`.`inv_id` = ? AND `iv`.`inv_userid` = ?', [$inv, $userid], 0));
+        }
+        $r = auction_list($userid, $inv, $qty, $start, in_int('hours', 0, $_POST));
         $said = is_int($r) ? play_outcome('win', 'It goes under the hammer', '<b>Your auction is open.</b> You can take it down until somebody bids.') : play_outcome('lose', 'Not listed', e($r));
         $want = is_int($r) ? $r : $want;
     } else {
@@ -45,11 +49,12 @@ foreach ($open as $a) {
         $block = $a;
     }
 }
-if ($block === null) {                                       // nothing asked for: the soonest to close that people want, or the soonest
-    foreach ($open as $a) {
+if ($block === null) {                                       // nothing asked for: another player's lot if there is one, the soonest to close that people want, or the soonest
+    $of = array_values(array_filter($open, fn (array $a): bool => real_person($a) && (int)$a['seller'] !== $userid)) ?: $open;
+    foreach ($of as $a) {
         $block ??= (int)$a['bids'] > 0 ? $a : null;
     }
-    $block ??= $open[0] ?? null;
+    $block ??= $of[0] ?? null;
 }
 sold_usual([(int)($block['item'] ?? 0), ...array_column($goods, 'itmid')]);          // the block's and the bag's, asked for together
 $name = fn (array $a): string => ((int)$a['qty'] > 1 ? number_format((int)$a['qty']) . ' &times; ' : '') . e((string)$a['itmname']);
@@ -90,11 +95,14 @@ if ($block === null) {
 }
 $rest = array_filter($open, fn (array $a): bool => $block === null || (int)$a['id'] !== (int)$block['id']);
 if ($rest) {
-    echo "<h4>Still to come</h4><ul class='lots'>";
+    $first = real_person(reset($rest));
+    echo '<h4>' . ($first ? 'Still to come' : 'From residents, who are played by the computer') . "</h4><ul class='lots'>";
+    $apart = real_apart("<ul class='lots'>", 'From residents, who are played by the computer');
     foreach ($rest as $a) {
+        echo $apart($a);
         $mine = (int)$a['seller'] === $userid;
         $how = (int)$a['bidder'] === $userid ? "<span class='tag good'>You are winning</span>" : ((int)$a['yours'] > 0 ? "<span class='tag bad'>Outbid</span>" : ($mine ? "<span class='tag'>Yours</span>" : ''));
-        echo "<li><a href='auction.php?lot={$a['id']}' data-lot>" . item_art($a, 56) . '<span><b>' . $name($a) . "</b>{$how}<small>" . ((int)$a['bids'] === 0 ? 'No bids, starts at' : number_format((int)$a['bids']) . ((int)$a['bids'] === 1 ? ' bid' : ' bids')) . '</small></span><span class=\'end\'><b>' . money_formatter((int)$a['bidder'] > 0 ? (int)$a['bid'] : (int)$a['start_bid']) . '</b><small>' . clock_left((int)$a['ends'] - time(), false) . '</small></span></a></li>';
+        echo "<li><a href='auction.php?lot={$a['id']}' data-lot>" . item_art($a, 56) . '<span><b>' . $name($a) . "</b>{$how}<small>" . ($mine ? '' : (real_person($a) ? '<em>' . e((string)$a['sname']) . '</em>' : e((string)$a['sname'])) . ', ') . ((int)$a['bids'] === 0 ? ($mine ? 'No bids' : 'no bids') . ' yet' : number_format((int)$a['bids']) . ((int)$a['bids'] === 1 ? ' bid' : ' bids')) . '</small></span><span class=\'end\'><b>' . money_formatter((int)$a['bidder'] > 0 ? (int)$a['bid'] : (int)$a['start_bid']) . '</b><small>' . clock_left((int)$a['ends'] - time(), false) . '</small></span></a></li>';
     }
     echo '</ul>';
 }
@@ -106,8 +114,8 @@ if (!$goods) {
     foreach (MCC_AUCTION_HOURS as $hrs) {
         $hours .= "<label><input type='radio' name='hours' value='{$hrs}'" . ($hrs === 24 ? ' checked' : '') . ' /><span>' . ($hrs < 24 ? "{$hrs} hour" . ($hrs === 1 ? '' : 's') : intdiv($hrs, 24) . ' day' . ($hrs === 24 ? '' : 's')) . '</span></label>';
     }
-    echo play_form('auction.php', 'auction', goods_picker($goods) . "<div class='sell-terms'><div class='amount'><label for='sell-qty'>How many</label><div class='amount-in'><input type='text' inputmode='numeric' id='sell-qty' name='qty' value='1' /></div></div>" . amount_field('start', 100, 'Starting price') . "<fieldset class='hours'><legend>Closes in</legend>{$hours}</fieldset></div><button>Open the auction</button>", ['do' => 'list'], 'sell-form', $token)
-        . "<p class='quiet'>The house keeps " . auction_cut_permille((int)$userid) / 10 . '% of what it sells for. You can have ' . MCC_AUCTION_OPEN_LIMIT . ' lots up at once.</p>';
+    echo play_form('auction.php', 'auction', goods_picker($goods, max(12, 42 - count($open))) . "<div class='sell-terms'><div class='amount'><label for='sell-qty'>How many</label><div class='amount-in'><input type='text' inputmode='numeric' id='sell-qty' name='qty' value='1' /></div></div>" . amount_field('start', '', 'Starting price') . "<fieldset class='hours'><legend>Closes in</legend>{$hours}</fieldset></div><button>Open the auction</button>", ['do' => 'list'], 'sell-form', $token)
+        . "<p class='quiet'>Left empty, the starting price is what a shop pays. The first bid may be the only one, so do not start below what you would take. The house keeps " . auction_cut_permille((int)$userid) / 10 . '% of what it sells for. You can have ' . MCC_AUCTION_OPEN_LIMIT . ' lots up at once.</p>';
 }
 echo '</section>';
 $sold = auction_sold();

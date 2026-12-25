@@ -12,6 +12,7 @@ declare(strict_types=1);
 const MCC_COURIER_RESIDENT = 14;           // a story about a resident weighs this much less than the same one about a player
 const MCC_COURIER_WIRE = 1500;             // lines of the Wire read for one edition, at most
 const MCC_COURIER_SWING = 7;               // percent a share has to move in a day to be a story
+const MCC_COURIER_HARROW = [25, 150];      // what is said of Old Man Harrow: too little ever to lead, and in the corner of the front page only on a thin day. And his name, over everything there can be
 
 /**
  * Lines of the Wire the paper knows how to tell: [what it looks like, the kind of story in engine/courier/stories.php, its weight].
@@ -53,6 +54,7 @@ const MCC_COURIER_KNOWS = [
     ['~^won the Sunday Final at the card rooms, and (?<sum>\$[\d,]+) with it$~', 'cards', 50],
     ['~^has opened a nightclub, (?<what>.+)$~', 'opened', 42],
     ['~^opened (?<what>.+), an? (?:mining company|airline|casino|oil rig)$~', 'opened', 42],
+    ['~^opened (?<what>.+), an? [^,]+, and is looking for people$~', 'opened', 34],
     ['~^bought an island and called it (?<what>.+)$~', 'island', 56],
     ['~^bought (?<what>.+)$~', 'bought', 38],
     ['~^The (?<what>.+) has opened in (?<city>.+?)\. ~', 'works', 64],
@@ -79,7 +81,7 @@ function courier_plain(string $text): string
 }
 
 const MCC_COURIER_HUSH = "SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
-                       UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0";
+                       UNION SELECT `userid`, `username` FROM `users` WHERE `user_level` <> 0 AND `fedjail` > 0";
 
 /** Players who are not to be named: number => name. Those who asked, and those in federal jail. One query. */
 function courier_hush(): array
@@ -141,8 +143,8 @@ function courier_tell(string $text): ?array
 
 /**
  * One day of news. $from and $to are its first and last moments, $prev the edition before (its data) or []. Returns
- *   stories   [['t', 'w', 'f' => facts, 'by' => player or 0, 'at', 'city', 'pic' => more for the picture], ...]
- *   lines     what the paper has no story for, as [player, text]
+ *   stories   [['t', 'w', 'f' => facts, 'by' => player or 0, 'at', 'city', 'pic' => more for the picture, 'npc' => about residents only], ...]
+ *   lines     what the paper has no story for, as [player, text, kind, about residents only]
  *   people    number => [name, is a resident]
  *   and the tables of the back pages: races, next, market, rich, cases, jury, figures, wed, born.
  */
@@ -157,8 +159,9 @@ function courier_gather(int $from, int $to, array $prev = []): array
     };
     $quiet = fn (int $id): bool => isset($hush[$id]);
     $said = courier_hushed($hush);
-    $add = function (string $kind, float $w, array $f, int $by = 0, int $at = 0, int $city = 0, array $pic = []) use (&$stories, &$people): void {
-        $stories[] = ['t' => $kind, 'w' => $w - (($people[$by][1] ?? false) ? MCC_COURIER_RESIDENT : 0), 'f' => $f, 'by' => $by, 'at' => $at, 'city' => $city, 'pic' => $pic];
+    $add = function (string $kind, float $w, array $f, int $by = 0, int $at = 0, int $city = 0, array $pic = [], ?bool $npc = null) use (&$stories, &$people): void {
+        $npc ??= $people[$by][1] ?? false;
+        $stories[] = ['t' => $kind, 'w' => $w - ($npc ? MCC_COURIER_RESIDENT : 0), 'f' => $f, 'by' => $by, 'at' => $at, 'city' => $city, 'pic' => $pic, 'npc' => $npc];
     };
     $off = staff_off_boards('u');
 
@@ -176,6 +179,14 @@ function courier_gather(int $from, int $to, array $prev = []): array
         $kind === 'folk' ? $add('folk', $w, ['line' => courier_plain((string)$text)]) : null;
     }
 
+    // what is being said of Old Man Harrow (HarrowTales.php): about once a week it is an item, and otherwise it is left to the Wire. The day he says who he is there is nothing else to put first
+    $harrow = harrow_heard($from, $to);
+    $him = harrow_shown();
+    $shown = harrow()['shown'];
+    if ($him !== null && $him['at'] >= $from && $him['at'] < $to) {
+        $add('harrowname', MCC_COURIER_HARROW[1], ['who' => $who($him['userid'], $him['name'])], $him['userid'], $him['at']);
+    }
+
     // the Wire
     $told = press_said(date('Y-m-d', $to));
     $new = [];
@@ -184,7 +195,12 @@ function courier_gather(int $from, int $to, array $prev = []): array
                        WHERE `w`.`at` >= ? AND `w`.`at` < ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT " . MCC_COURIER_WIRE, [$from, $to]) as $w) {
         $id = (int)$w['userid'];
         $text = (string)$w['text'];
-        if ($quiet($id) || isset($own[$text]) || in_array($text, $deeds, true) || $said($text)) {
+        if ($quiet($id) || isset($own[$text]) || in_array($text, $deeds, true) || $said($text) || $text === MCC_HARROW_IS) {
+            continue;
+        }
+        if ($id === 0 && isset($harrow[$text])) {
+            // once he is known the paper has other things to say of him, and nothing that was written before that
+            $harrow[$text] && (int)$w['at'] >= $shown ? $add($shown > 0 ? 'harrowafter' : 'harrow', MCC_COURIER_HARROW[0], ['line' => courier_plain($text)], 0, (int)$w['at']) : null;
             continue;
         }
         if ($w['kind'] === 'arrival') {
@@ -210,9 +226,9 @@ function courier_gather(int $from, int $to, array $prev = []): array
         }
         if ($s === null) {
             if (wire_npc($w)) {                                              // residents fill what room players leave
-                count($npc) < 15 ? $npc[] = [$who($id, $w['username']), courier_plain($text), $w['kind']] : null;
+                count($npc) < 15 ? $npc[] = [$id === 0 ? '' : $who($id, $w['username']), courier_plain($text), $w['kind'], true] : null;
             } elseif (count($lines) < 40) {
-                $lines[] = [$id === 0 ? '' : $who($id, $w['username']), courier_plain($text), $w['kind']];
+                $lines[] = [$id === 0 ? '' : $who($id, $w['username']), courier_plain($text), $w['kind'], false];
             }
             continue;
         }
@@ -224,16 +240,18 @@ function courier_gather(int $from, int $to, array $prev = []): array
             $f['city'] = city_name($city);
         }
         $q = ($told[$id]['text'] ?? '') === $text ? $told[$id]['q'] : null;                                 // they had something to say about this one
-        $add($s['t'], $s['w'] + ($q !== null ? MCC_PRESS_VOICE : 0), $f, $id, (int)$w['at'], $city);
+        $add($s['t'], $s['w'] + ($q !== null ? MCC_PRESS_VOICE : 0), $f, $id, (int)$w['at'], $city, [], wire_npc($w));
         if ($q !== null) {
             $stories[count($stories) - 1] += ['q' => $q, 'line' => $f['who'] . ' ' . courier_plain(rtrim($text, '.')) . '.'];
             unset($told[$id]);
         }
     }
-    if (count($new) >= 2) {
+    if (count($new) > 4) {
         $add('arrivals', 14 + min(20, count($new)), ['n' => (string)count($new), 'who' => $who(...$new[0])], 0);
     } elseif ($new) {
-        $lines[] = [$who(...$new[0]), 'got off the train yesterday with one bag', 'arrival'];
+        $names = array_map(fn (array $n): string => $who(...$n), $new);       // while there are few of them each is called by name
+        $last = array_pop($names);
+        $lines[] = [$names ? implode(', ', $names) . " and {$last}" : $last, 'got off the train yesterday with one bag' . ($names ? ' each' : ''), 'arrival', false];
     }
     $lines = [...$lines, ...$npc];
 
@@ -243,7 +261,7 @@ function courier_gather(int $from, int $to, array $prev = []): array
         AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`perk` = 'unnamed' AND `p`.`userid` IN (`a`.`attacker`, `a`.`attacked`)) ORDER BY `a`.`stole` DESC, `a`.`log_id` LIMIT 1", [$from, $to]);
     if ($m !== null) {
         $who((int)$m['attacker'], $m['username']);
-        $add('mug', 26 + (int)min(34, max(0, (log10((int)$m['stole']) - 2) * 9)), ['who' => $who((int)$m['attacker'], $m['username']), 'them' => $who((int)$m['attacked'], $m['them']), 'sum' => money_formatter((int)$m['stole'])], (int)$m['attacker']);
+        $add('mug', 26 + (int)min(34, max(0, (log10((int)$m['stole']) - 2) * 9)), ['who' => $who((int)$m['attacker'], $m['username']), 'them' => $who((int)$m['attacked'], $m['them']), 'sum' => money_formatter((int)$m['stole'])], (int)$m['attacker'], 0, 0, [], resident_named($m['username']) && resident_named($m['them']));
     }
 
     // the courts

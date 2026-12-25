@@ -33,7 +33,7 @@ $now = time();
 $me = travel_me($userid, $now);
 $city = $me['location'];
 $m = trade_market($userid, $now);
-$cities = travel_cities();
+$cities = travel_cities(false);
 $name = fn (int $id): string => e($cities[$id]['name'] ?? 'nowhere now');
 $cargo = trade_cargo($userid);
 $glut = fn (string $good, int $at): float => $m['glut'][$at][$good] ?? 0.0;

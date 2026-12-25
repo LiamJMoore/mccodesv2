@@ -108,7 +108,7 @@ function resident_club_turn(array $r, array $u): bool
         return false;
     }
     // a gang with a month in hand and money for ten more chairs asks nobody for dues
-    $enough = (int)$x['kitty'] > 30 * resident_gang_rent((int)$x['members'], (int)$x['near']) + 10 * MCC_GANG_ROOM_PRICE;
+    $enough = (int)$x['kitty'] > resident_gang_ample((int)$x['members'], (int)$x['near']);
     if ((int)$x['gangPRESIDENT'] === $id) {
         return !$enough && resident_club_pay($u, 2);
     }

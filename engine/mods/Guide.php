@@ -347,6 +347,13 @@ function guide_begin(array $ir): array
         if ((int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 || (int)$ir['hp'] < (int)$ir['maxhp'] / 3 || ($GLOBALS['MCC_TRIP'] ?? null) !== null) {
             return $out;                   // that comes first, and home_suggestions() says so
         }
+        $fight = (int)($ir['attacking'] ?? 0) > 0 ? fight_open((int)$ir['userid']) : null;
+        if ($fight !== null) {             // it is not won until they have chosen, and nobody lies there for ever
+            $name = e(fight_name($fight['defender']));
+            $out['step'] = 'fight';
+            $out['lead'] = ['icon' => 'fist', 'href' => "attack.php?ID={$fight['defender']}", 'do' => 'Go back'] + ($fight['state'] === 'won' ? ['title' => "{$name} is down", 'text' => 'It counts once you have chosen what happens to them. They will not lie there for ever.'] : ['title' => "{$name} is still standing", 'text' => 'You are in the middle of a fight. Leave it too long and it counts as walking away.']);
+            return $out;
+        }
         $done = array_filter($st['steps'], fn (array $s): bool => $s['done'] && !$s['paid']);
         if ($st['due'] > 0) {
             $out['step'] = 'collect';

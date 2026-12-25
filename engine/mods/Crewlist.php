@@ -14,7 +14,7 @@ declare(strict_types=1);
  */
 const MCC_CREW_ASKS_OPEN = 5;             // applications one player can have waiting at once
 const MCC_CREW_ASKS_DAY = 8;              // and send in a day, those they took back included
-const MCC_CREW_AGAIN = ['no' => 3, 'back' => 1];      // days before the same gang can be asked again: turned down, taken back
+const MCC_CREW_AGAIN = ['no' => 3, 'back' => 1];      // days before the same gang can be asked again: turned down (for want of a chair, no wait at all), taken back
 const MCC_CREW_WALKS_DAY = 1;             // open doors one player can walk through in a day
 const MCC_CREW_LEFT_DAYS = 7;             // somebody who left or was thrown out has to ask this long, however open the door is
 const MCC_CREW_BIDS_OPEN = 8;             // invitations a gang can have out at once
@@ -34,10 +34,13 @@ const MCC_CREW_LANGS = ['en' => 'English', 'ar' => 'Arabic', 'zh' => 'Chinese', 
 const MCC_CREW_AFTER = ['any' => 'Anything going', 'war' => 'Wars', 'jobs' => 'Big jobs', 'turf' => 'Blocks and turf', 'money' => 'Steady money', 'learn' => 'Somebody to learn from'];
 /** What a gang can say with a no. */
 const MCC_CREW_NO = ['' => 'No reason given', 'full' => 'No room at present', 'level' => 'Come back a few levels up', 'hours' => 'You keep different hours', 'turn' => 'Do one of us a good turn first', 'shut' => 'Not taking anybody now'];
-const MCC_CREW_SORTS = ['respect' => 'Most respected', 'lively' => 'Liveliest', 'wars' => 'Most wars won', 'room' => 'Most room', 'new' => 'Newest'];
+const MCC_CREW_SORTS = ['near' => 'Your level', 'respect' => 'Most respected', 'lively' => 'Liveliest', 'wars' => 'Most wars won', 'room' => 'Most room', 'new' => 'Newest'];
 const MCC_CREW_SIZES = ['small' => ['Up to 5', 0, 5], 'mid' => ['6 to 15', 6, 15], 'big' => ['16 and over', 16, 1000000]];
 
 /* ---- the card on a gang's door ---- */
+
+/** SQL: a player has been in this gang (`g`) in the last week. */
+const MCC_CREW_ABOUT = 'EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`user_level` <> 0 AND `u`.`laston` > UNIX_TIMESTAMP() - 604800)';
 
 /** Write the card: whether the door is open, what they want, and one line of their own (stored plain: print it with text_show()). */
 function gang_set_card(int $gang, int $by, string $door, int $level, string $hours, string $lang, string $pitch): array
@@ -116,9 +119,34 @@ function crew_door(array $g): string
     return ($g['charter'] ?? null) !== null ? 'ask' : (string)(array_search((int)($g['open'] ?? 0), MCC_CREW_DOORS, true) ?: '');
 }
 
+/** Whether a gang is out of chairs. In a residents' one somebody gets up for a player, or one is brought in: resident_gang_spare_sql(). */
+function crew_full(array $g): bool
+{
+    return (int)$g['members'] >= (int)$g['gangCAPACITY'] && (($g['charter'] ?? null) === null || (int)$g['spare'] === 0);
+}
+
+/** The least level that is any use at this door. A residents' gang meets in its own city, so that has to let them in too. */
+function crew_least(array $g): int
+{
+    return max((int)$g['level'], (int)$g['gate']);
+}
+
+/** Why somebody of this level would knock for nothing, in a few plain words, or ''. */
+function crew_closed(array $g, int $level): string
+{
+    return match (true) {
+        crew_door($g) === 'shut' => 'Shut',
+        crew_least($g) > $level => 'From level ' . crew_least($g),
+        crew_full($g) => 'Full',
+        default => '',
+    };
+}
+
 /**
  * Gangs, as the page shows them: the players' first, whatever the order, and the residents' after them. $f: 'taking', 'fit', 'size', 'sort', 'id' (just that one); $level is the reader's.
- * With 'npc', the residents' gangs only. Returns [rows, how many there are in all]. Each row has the gang, its card, its 'level' (the least it takes), 'members', 'active', 'won' and 'lost'.
+ * With 'npc', the residents' gangs only, and with 'real' the players'. With 'me' (a player), when they last left each is 'left_at'. Returns [rows, how many there are in all, the page, ['players' => n, 'residents' => n]].
+ * Each row has the gang, its card, its 'level' (the least it takes), 'members', how many of them are 'players', 'active', 'won' and 'lost'; a residents' gang also its 'home', the 'gate' (the level that city asks for),
+ * 'low' and 'high' (their levels) and 'spare' (whether they would find a player a chair in a full one).
  */
 function crew_gangs(array $f, int $level, int $page = 1): array
 {
@@ -127,35 +155,45 @@ function crew_gangs(array $f, int $level, int $page = 1): array
     $n = '(SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`)';
     $won = "(SELECT COUNT(*) FROM `v4_wars` AS `w` WHERE `w`.`a` = `g`.`gangID` AND `w`.`state` = 'a') + (SELECT COUNT(*) FROM `v4_wars` AS `w` WHERE `w`.`b` = `g`.`gangID` AND `w`.`state` = 'b')";
     $lost = "(SELECT COUNT(*) FROM `v4_wars` AS `w` WHERE `w`.`a` = `g`.`gangID` AND `w`.`state` = 'b') + (SELECT COUNT(*) FROM `v4_wars` AS `w` WHERE `w`.`b` = `g`.`gangID` AND `w`.`state` = 'a')";
-    $from = 'FROM `gangs` AS `g` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID`';
+    $from = 'FROM `gangs` AS `g` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`';
+    $spare = resident_gang_spare_sql();
+    // a gang that never said counts as taking people, if somebody has been in this week to read a letter
+    $takes = '(`x`.`gang` IS NOT NULL OR `h`.`open` > 0 OR COALESCE(`h`.`open`, 0) = 0 AND ' . MCC_CREW_ABOUT . ')';
     [$where, $wp] = [['1 = 1'], []];
     if ((int)($f['id'] ?? 0) > 0) {
         $where[] = '`g`.`gangID` = ?';
         $wp[] = (int)$f['id'];
     }
     if (($f['taking'] ?? false) || ($f['fit'] ?? false)) {
-        $where[] = "(`h`.`open` > 0 OR `x`.`gang` IS NOT NULL) AND {$n} < `g`.`gangCAPACITY`";
-    }
-    if ($f['npc'] ?? false) {
-        $where[] = '`x`.`gang` IS NOT NULL';
+        $where[] = "{$takes} AND ({$n} < `g`.`gangCAPACITY` OR `x`.`gang` IS NOT NULL AND {$spare} > 0)";
     }
     if ($f['fit'] ?? false) {
-        $where[] = "{$least} <= ?";
-        array_push($wp, ...[...$lp, $level]);
+        $where[] = "{$least} <= ? AND COALESCE(`c`.`cityminlevel`, 0) <= ?";
+        array_push($wp, ...[...$lp, $level, $level]);
     }
     if (isset(MCC_CREW_SIZES[$f['size'] ?? ''])) {
         $where[] = "{$n} BETWEEN ? AND ?";
         array_push($wp, MCC_CREW_SIZES[$f['size']][1], MCC_CREW_SIZES[$f['size']][2]);
     }
     $where = implode(' AND ', $where);
-    $all = (int)($f['id'] ?? 0) > 0 ? 1 : (int)$db->value("SELECT COUNT(*) {$from} WHERE {$where}", $wp, 0);
-    $sort = ['lively' => '`active` DESC, ', 'wars' => '`won` DESC, ', 'room' => 'CAST(`g`.`gangCAPACITY` AS SIGNED) - `members` DESC, ', 'new' => '`g`.`gangID` DESC, '][$f['sort'] ?? ''] ?? '';
+    $many = (int)($f['id'] ?? 0) > 0 ? ['players' => 1, 'residents' => 0] : array_map('intval', $db->row("SELECT COUNT(*) - COUNT(`x`.`gang`) AS `players`, COUNT(`x`.`gang`) AS `residents` {$from} WHERE {$where}", $wp) ?? []);
+    [$npc, $real] = [(bool)($f['npc'] ?? false), (bool)($f['real'] ?? false)];
+    $all = ($npc ? 0 : $many['players']) + ($real ? 0 : $many['residents']);
+    $where .= $npc ? ' AND `x`.`gang` IS NOT NULL' : ($real ? ' AND `x`.`gang` IS NULL' : '');
+    $sort = ['lively' => '`active` DESC, ', 'wars' => '`won` DESC, ', 'room' => 'CAST(`g`.`gangCAPACITY` AS SIGNED) - `members` DESC, ', 'new' => '`g`.`gangID` DESC, ',
+        // those whose door would open come first, and of those the ones whose people are nearest the reader's level
+        'near' => "({$least} <= ? AND COALESCE(`c`.`cityminlevel`, 0) <= ? AND {$takes}) DESC, ABS(COALESCE((SELECT AVG(`u`.`level`) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`), 0) - ?), "][$f['sort'] ?? ''] ?? '';
+    $sp = ($f['sort'] ?? '') === 'near' ? [...$lp, $level, $level, $level] : [];
     $page = max(1, min($page, max(1, (int)ceil($all / MCC_CREW_PAGE))));
     $rows = $all === 0 ? [] : $db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangDESC`, `g`.`gangRESPECT`, `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, `g`.`gangVICEPRES`, `p`.`username` AS `boss`, `h`.`xp`, `h`.`rung`, `h`.`open`, `h`.`pitch`, `h`.`want_hours`, `h`.`want_lang`, `h`.`card_by`, COALESCE(`h`.`grade`, 0) AS `grade`, COALESCE(`h`.`grade_best`, 0) AS `grade_best`, `h`.`banner`, `h`.`motto`, `h`.`motto_by`,
-        `x`.`charter`, `c`.`cityname` AS `home`, {$least} AS `level`, {$n} AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`, {$won} AS `won`, {$lost} AS `lost`
-        {$from} LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` LEFT JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` WHERE {$where} ORDER BY `x`.`gang` IS NOT NULL, {$sort}`g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT " . MCC_CREW_PAGE . ' OFFSET ' . ($page - 1) * MCC_CREW_PAGE,
-        [...$lp, time() - 7 * 86400, ...$wp]);
-    return [$rows, $all, $page];
+        `x`.`charter`, `c`.`cityname` AS `home`, COALESCE(`c`.`cityminlevel`, 0) AS `gate`, (SELECT `l`.`at` FROM `v4_gang_left` AS `l` WHERE `l`.`userid` = ? AND `l`.`gang` = `g`.`gangID`) AS `left_at`, IF(`x`.`gang` IS NULL, '', (SELECT CONCAT(SUM(`u`.`user_level` <> 0), ':', MIN(IF(`u`.`user_level` = 0, `u`.`level`, 9999)), ':', MAX(IF(`u`.`user_level` = 0, `u`.`level`, 0))) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`)) AS `folk`, IF(`x`.`gang` IS NULL, 0, {$spare}) AS `spare`, {$least} AS `level`, {$n} AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`, {$won} AS `won`, {$lost} AS `lost`
+        {$from} LEFT JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` WHERE {$where} ORDER BY `x`.`gang` IS NOT NULL, {$sort}`g`.`gangRESPECT` DESC, `g`.`gangID` LIMIT " . MCC_CREW_PAGE . ' OFFSET ' . ($page - 1) * MCC_CREW_PAGE,
+        [(int)($f['me'] ?? 0), ...$lp, time() - 7 * 86400, ...$wp, ...$sp]);
+    foreach ($rows as &$r) {
+        [$r['players'], $r['low'], $r['high']] = array_map('intval', explode(':', (string)$r['folk'] !== '' ? (string)$r['folk'] : "{$r['members']}:0:0"));
+    }
+    unset($r);
+    return [$rows, $all, $page, $many];
 }
 
 /**
@@ -281,12 +319,19 @@ function crew_settled(int $who): void
     $db->exec('DELETE FROM `v4_seekers` WHERE `userid` = ?', [$who]);
 }
 
-/** What a gang's card asks for, read under its lock: ['door', 'level', 'residents']. */
+/** What a gang's card asks for, read under its lock: ['door', 'level' (as crew_least()), 'residents']. */
 function crew_card(int $gang): array
 {
     global $db;
-    $c = $db->row('SELECT `g`.`gangID`, `h`.`open`, `h`.`want_level`, `x`.`charter` FROM `gangs` AS `g` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` = ?', [$gang]) ?? ['open' => -1, 'charter' => null];
-    return ['door' => crew_door($c), 'level' => $c['charter'] !== null ? (int)(resident_charter($c['charter'])[4] ?? 0) : (int)($c['want_level'] ?? 0), 'residents' => $c['charter'] !== null];
+    $c = $db->row('SELECT `g`.`gangID`, `h`.`open`, `h`.`want_level`, `x`.`charter`, COALESCE(`c`.`cityminlevel`, 0) AS `gate` FROM `gangs` AS `g` LEFT JOIN `v4_gang` AS `h` ON `h`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `g`.`gangID` = ?', [$gang]) ?? ['open' => -1, 'charter' => null];
+    return ['door' => crew_door($c), 'level' => $c['charter'] !== null ? max((int)$c['gate'], (int)(resident_charter($c['charter'])[4] ?? 0)) : (int)($c['want_level'] ?? 0), 'residents' => $c['charter'] !== null];
+}
+
+/** SQL: the player has no letter with this gang that it has yet to answer, and it has not turned them down, or had its letter taken back, so lately that they would have to wait to ask again. The rule is crew_ask()'s. [sql, params]; $gang: a column. */
+function crew_may_ask_sql(string $gang, int $userid): array
+{
+    return ["NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `l` WHERE `l`.`userid` = ? AND `l`.`gang` = {$gang} AND `l`.`kind` = 'ask' AND `l`.`why` <> 'full' AND (`l`.`state` = 'open' OR `l`.`state` = 'no' AND `l`.`ended` > ? OR `l`.`state` = 'back' AND `l`.`ended` > ?)
+        AND NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `m` WHERE `m`.`userid` = `l`.`userid` AND `m`.`gang` = `l`.`gang` AND `m`.`kind` = 'ask' AND `m`.`id` > `l`.`id`))", [$userid, time() - 86400 * MCC_CREW_AGAIN['no'], time() - 86400 * MCC_CREW_AGAIN['back']]];
 }
 
 /** Send an application. ['ok', 'name'] or why not. */
@@ -321,8 +366,8 @@ function crew_ask(int $userid, int $gang, string $text): array
         if ((int)$db->value("SELECT COUNT(*) FROM `v4_gang_letters` WHERE `userid` = ? AND `at` > ? AND `kind` = 'ask'", [$userid, $now - 86400]) >= MCC_CREW_ASKS_DAY) {
             gang_refuse('You have asked ' . MCC_CREW_ASKS_DAY . ' times in a day. Word gets round. Try tomorrow.');
         }
-        $last = $db->row("SELECT `state`, `ended` FROM `v4_gang_letters` WHERE `userid` = ? AND `gang` = ? AND `kind` = 'ask' ORDER BY `id` DESC LIMIT 1", [$userid, $gang]);
-        $wait = $last === null ? 0 : (int)$last['ended'] + 86400 * (MCC_CREW_AGAIN[$last['state']] ?? 0) - $now;
+        $last = $db->row("SELECT `state`, `ended`, `why` FROM `v4_gang_letters` WHERE `userid` = ? AND `gang` = ? AND `kind` = 'ask' ORDER BY `id` DESC LIMIT 1", [$userid, $gang]);
+        $wait = $last === null || $last['why'] === 'full' ? 0 : (int)$last['ended'] + 86400 * (MCC_CREW_AGAIN[$last['state']] ?? 0) - $now;
         if ($last !== null && $last['state'] !== 'open' && $wait > 0) {
             gang_refuse(($last['state'] === 'no' ? 'They said no. ' : 'You took your last one back. ') . 'You can ask them again in ' . crew_wait($wait) . '.');
         }

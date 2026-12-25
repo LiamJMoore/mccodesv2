@@ -53,14 +53,18 @@ final class CronOneMinute extends CronHandler
     }
 
     /**
+     * Only those who are in, found by the keys on both columns: it runs every minute, and nearly everybody is out.
      * @return void
      * @throws Throwable
      */
     public function updateJailHospitalTimes(): void
     {
-        $n = $this->pendingIncrements;
-        $this->updateInBatches(
-            'UPDATE users SET hospital = GREATEST(hospital - ?, 0), jail = GREATEST(jail - ?, 0) WHERE (jail > 0 OR hospital > 0) AND {range}', [$n, $n]);
+        $n  = $this->pendingIncrements;
+        $in = array_column($this->db->all('SELECT userid FROM users WHERE hospital > 0 UNION SELECT userid FROM users WHERE jail > 0 ORDER BY userid'), 'userid');
+        foreach (array_chunk($in, self::BATCH) as $ids) {
+            $this->db->exec('UPDATE users SET hospital = GREATEST(hospital - ?, 0), jail = GREATEST(jail - ?, 0) WHERE userid IN (' . implode(',', array_fill(0, count($ids), '?')) . ') AND (jail > 0 OR hospital > 0)', [$n, $n, ...$ids]);
+            $this->updateAffectedRowCnt();
+        }
         foreach (['hospital', 'jail'] as $place) {
             $inside = (int)$this->db->value("SELECT COUNT(*) FROM users WHERE {$place} > 0 AND user_level <> 0");
             $this->db->exec('UPDATE settings SET conf_value = ? WHERE conf_name = ?', [(string)$inside, $place . '_count']);

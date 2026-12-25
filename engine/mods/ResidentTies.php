@@ -17,7 +17,7 @@ const MCC_RETIRE_EVERY = 28800;            // seconds between one and the next, 
 function resident_feuds_most(): int
 {
     global $db;
-    return MCC_TIES_FEUDS * max(1, (int)round((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1') / 1000));
+    return MCC_TIES_FEUDS * max(1, (int)round(resident_here_count() / 1000));
 }
 
 /** Two residents have had a fight that somebody won. Inside the fight's transaction, which holds both their rows. */
@@ -124,7 +124,7 @@ resident_house_step('ties', 86400, function (array &$m): void {
 resident_house_step('retire', 1440, function (array &$m): void {
     global $db;
     // more of them in a bigger city, or it would only ever grow old. Not as many as there are thousands: those who have gone keep their page for good
-    $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+    $here = resident_here_count();
     if (time() - (int)($m['retired'] ?? 0) >= intdiv(MCC_RETIRE_EVERY * 2500, max(2500, $here))) {
         $m['retired'] = time();
         resident_retire();

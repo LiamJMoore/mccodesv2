@@ -63,7 +63,7 @@ echo '<h4>The city\'s clock</h4><div class="sr-clock ' . ($clock['runs'] ? 'on' 
 // how power is spread among them: from the hourly count, so this costs nothing
 $c = power_counted();
 $share = fn (int $of, int $all): string => ($all > 0 ? round($of * 100 / $all, 1) : 0) . '%';
-echo "<h4>Who has the power</h4><p class='sr-sum'><span><b>" . number_format($c['dons']) . " of {$c['cities']}</b> cities run by a resident</span><span><b>" . number_format($c['gangs']) . '</b> gangs of theirs</span><span><b>' . number_format($c['firms']) . '</b> companies of theirs</span><span><b>' . $share($c['ten'], $c['money']) . '</b> of their money is with ten of them</span></p>'
+echo "<h4>Who has the power</h4><p class='sr-sum'><span><b>" . number_format($c['dons']) . " of {$c['cities']}</b> cities run by a resident</span><span><b>" . number_format($c['gangs']) . '</b> gangs of theirs</span><span><b>' . number_format($c['firms']) . '</b> companies of theirs</span><span><b>' . $share($c['ten'], $c['all'] ?? $c['money']) . '</b> of their money is with ten of them</span></p>'
     . '<p class="quiet">' . number_format($c['heads']) . " run something ({$share($c['heads'], $c['here'])}), " . number_format($c['gang']) . " are in somebody else's gang ({$share($c['gang'], $c['here'])}), " . number_format($c['staff']) . " work for somebody ({$share($c['staff'], $c['here'])}). Counted " . health_ago(max(0, time() - (int)$c['at'])) . ", once an hour. <a href='power.php'>The pecking order</a> has the names.</p>";
 $names = MCC_RESIDENT_BOOK;
 $to = MCC_RESIDENT_TO_PLAYERS;

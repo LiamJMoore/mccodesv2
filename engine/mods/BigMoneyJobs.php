@@ -114,6 +114,24 @@ function big_job_odds(array $job, array $pulse, string $lean, int $covered, arra
     return ['odds' => max($o['from'], min($o['to'], $o['base'] + array_sum(array_column($why, 1)))), 'why' => $why];
 }
 
+/**
+ * What a robbery goes by: [how trade and the police stand, the lean of the Hall], for big_job_odds(). When somebody had the policy changed, or the police sent, that is kept out of it where a player is in the
+ * company, in the gang that means to rob or in the gang it would cost: then it is as it would have been. $covered: the gang the company pays, or 0. $lock: under the locks of big_job_end().
+ */
+function big_job_air(array $job, int $covered, bool $lock = false): array
+{
+    $city = (int)$job['city'];
+    [$pulse, $lean, $told, $sent] = [big_pulse($city), big_hall($city)['lean'], big_told($city), big_told_police($city)];
+    if (!$told && !$sent) {
+        return [$pulse, $lean];
+    }
+    $till = $job['kind'] === 'till';
+    if ((!$till || string_firm_free((int)$job['target'], $lock)) && !string_players_in([(int)$job['gang'], $till ? $covered : (int)$job['target']], $lock)) {
+        return [$pulse, $lean];
+    }
+    return [($sent ? ['crack' => 0] : []) + $pulse, $told ? MCC_BIG_LEAN[hall_state()[$city]['own_policy']] ?? 'even' : $lean];
+}
+
 /** Players on each side of these jobs: job => ['crew' => n, 'law' => n]. */
 function big_job_sides(array $jobs): array
 {
@@ -169,7 +187,7 @@ function big_job_end(int $id, ?array $dice = null): void
         }
         return;
     }
-    $odds = big_job_odds($j, big_pulse($city), big_hall($city)['lean'], $paid, big_job_sides([$id])[$id])['odds'];
+    $odds = big_job_odds($j, ...big_job_air($j, $paid, true), covered: $paid, sides: big_job_sides([$id])[$id])['odds'];
     $over = $till ? $f['till'] - big_floor($f) : big_spare($g[$target]);
     $part = random_int(...($till ? MCC_BIG_TILL_PART : MCC_BIG_VAULT_PART));
     $take = min(max(0, intdiv(max(0, $over) * $part, 100)), $till ? MCC_BIG_TILL * firm_gross($f) : MCC_BIG_VAULT);

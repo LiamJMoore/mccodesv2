@@ -49,3 +49,5 @@
 .tn-lean li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:7px 0}.tn-lean .bar{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:#34343A;overflow:hidden}.tn-lean .bar i{display:block;height:100%;width:var(--v,0%);background:var(--acc)}
 .tn-seen li{padding:6px 0}.tn-seen small{color:var(--mute)}
 @media (max-width:640px){.tn-top{height:170px}.tn-head h3{font-size:27px}.tn-head{left:0;top:auto;bottom:0;max-width:86%}.tn-clock{right:0;top:0}.tn-open{font-size:17.5px}.tn-turn p{font-size:17px}}
+/* a resident's news is the quieter one: gold and bold are for people's names */
+.wire .npc,.wire .npc a:not(:hover){color:var(--mute)}.wire .npc a{font-weight:500}

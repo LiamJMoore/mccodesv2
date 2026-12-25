@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 @import url("../note.css?1");
 /* The card you hand to the clerk, on top of the others in the drawer. */
 .seek{position:relative;isolation:isolate;max-width:860px;margin:26px 0 30px;padding:22px 26px 18px;background:#EDE5D0;color:#1F1A10;border-radius:3px}

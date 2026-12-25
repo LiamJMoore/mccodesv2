@@ -14,6 +14,7 @@ if (PHP_SAPI !== 'cli') {
  * 20% more power). The best that can be done with parts, in the place it suits best, must stay below that.
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/';
 foreach (['Bag', 'Talk', 'Fight', 'Minders', 'ArmsText', 'Arms'] as $mod) {

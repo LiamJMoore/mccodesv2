@@ -20,6 +20,7 @@
 .pick label:has(:focus-visible){outline:2px solid var(--acc3);outline-offset:1px}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}.pick small{display:block;color:var(--mute);font-size:13px}
 .pick span{min-width:0;overflow-wrap:anywhere}
+.pick input+span{margin-left:59px;min-height:48px;align-content:center}.pick input+span::before{content:"";position:absolute;left:7px;top:calc(50% - 24px);width:46px;height:46px;border:1px solid var(--line2);border-radius:5px;background:var(--card)}
 /* An inked line on ruled paper (engine/mods/WorthView.php), with the same figures as a table under it. */
 .ln{position:relative;touch-action:pan-y;color:#26221B}.ln svg{display:block;width:100%;height:auto}.ln .narrow{display:none}
 .ln text{font:500 13px var(--body);fill:#5D5546;font-variant-numeric:tabular-nums}

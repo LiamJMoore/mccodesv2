@@ -13,6 +13,7 @@ if (PHP_SAPI !== 'cli') {
  * The dice are the game's own and cannot be seeded, so every limit is at least four standard errors away from what is measured.
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/mods/';
 foreach (['Fight', 'Minders', 'FightOrders', 'Tent'] as $mod) {

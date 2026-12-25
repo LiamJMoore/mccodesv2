@@ -214,7 +214,6 @@ function string_gate_answer(int $score, string $temper, string $party, bool $don
 /** One city looks at it: for the first time, or again. */
 function string_gate_look(array &$s, array $g, int $now): void
 {
-    global $db;
     $c = hall_state()[$g['city']];
     $name = $c['name'];
     $new = $c['don'] !== $g['don'];                      // the office has changed hands since
@@ -248,27 +247,72 @@ function string_gate_look(array &$s, array $g, int $now): void
         }
     }
     if (isset($set['answer']) && $set['answer'] !== $g['answer']) {
-        $past = json_decode($g['past'], true) ?: [];
-        $past[] = [$now, $set['answer'], $player ? '' : $c['don_name']];
-        $set['past'] = json_encode(array_slice($past, -8)) ?: '[]';
-        if (strlen($set['past']) > 590) {
-            $set['past'] = json_encode(array_slice($past, -3)) ?: '[]';
-        }
-        $s['st']['ans'][$g['city']] = $set['answer'];
-        $weight = $g['answer'] === '' ? ($set['answer'] === 'guard' ? 3 : 2) : 2;
-        // a player is not said to have done what the clerks did
-        // and a dozen caretakers with a dozen forms are one line
-        if (!$player && ($s['st']['said'] ?? 0) < MCC_FLOOD_LINES && ($c['don'] > 0 || empty($s['st']['form']))) {
-            $c['don'] > 0 || $s['st']['form'] = 1;
-            $s['st']['said'] = ($s['st']['said'] ?? 0) + 1;
-            power_note('hall', 'gate', $g['answer'] === '' ? $set['said'] : string_line('gate_turn', "{$g['string']}/{$g['city']}/{$g['changes']}", ['city' => $name, 'don' => $c['don_name'] ?: 'The caretaker', 'was' => lcfirst(MCC_GATES[$g['answer']][0]), 'now' => lcfirst(MCC_GATES[$set['answer']][0])]),
-                ['weight' => $weight, 'city' => $g['city'], 'who' => $c['don']]);
-            if ($c['don'] > 0 && in_array($set['answer'], ['open', 'guard'], true)) {
-                resident_news('hall', $c['don'], $set['answer'] === 'open' ? 'has opened the gates of ' . $name . ' to people from ' . city_name($s['city']) : 'has put guards on the wall of ' . $name . ', facing out', $g['city'], 2);
-            }
-        }
-        string_pulse_again($g['city']);
+        string_gate_heard($s, $g, $set, $c, $player, $now);
     }
+    string_gate_keep($g, $set);
+}
+
+/** The answer in $set is not what this gate said before: it is written down, trade is told, and so is the city, unless a player is Don there. */
+function string_gate_heard(array &$s, array $g, array &$set, array $c, bool $player, int $now): void
+{
+    $name = $c['name'];
+    $past = json_decode($g['past'], true) ?: [];
+    $past[] = [$now, $set['answer'], $player ? '' : $c['don_name']];
+    $set['past'] = json_encode(array_slice($past, -8)) ?: '[]';
+    if (strlen($set['past']) > 590) {
+        $set['past'] = json_encode(array_slice($past, -3)) ?: '[]';
+    }
+    $s['st']['ans'][$g['city']] = $set['answer'];
+    $weight = $g['answer'] === '' ? ($set['answer'] === 'guard' ? 3 : 2) : 2;
+    // a player is not said to have done what the clerks did
+    // and a dozen caretakers with a dozen forms are one line
+    if (!$player && ($s['st']['said'] ?? 0) < MCC_FLOOD_LINES && ($c['don'] > 0 || empty($s['st']['form']))) {
+        $c['don'] > 0 || $s['st']['form'] = 1;
+        $s['st']['said'] = ($s['st']['said'] ?? 0) + 1;
+        power_note('hall', 'gate', $g['answer'] === '' ? $set['said'] : string_line('gate_turn', "{$g['string']}/{$g['city']}/{$g['changes']}", ['city' => $name, 'don' => $c['don_name'] ?: 'The caretaker', 'was' => lcfirst(MCC_GATES[$g['answer']][0]), 'now' => lcfirst(MCC_GATES[$set['answer']][0])]),
+            ['weight' => $weight, 'city' => $g['city'], 'who' => $c['don']]);
+        if ($c['don'] > 0 && in_array($set['answer'], ['open', 'guard'], true)) {
+            resident_news('hall', $c['don'], $set['answer'] === 'open' ? 'has opened the gates of ' . $name . ' to people from ' . city_name($s['city']) : 'has put guards on the wall of ' . $name . ', facing out', $g['city'], 2);
+        }
+    }
+    string_pulse_again($g['city']);
+}
+
+/**
+ * Somebody whom the Don listens to has told them what to say (HarrowOrders.php). They stand by it for $hours, or until the place is full; then they look at it again as at any other time. A gate of a
+ * player's is not touched. In a transaction, while the residents stand still. Why not, or null.
+ */
+function string_gate_told(int $city, string $answer, int $hours, int $now): ?string
+{
+    global $db;
+    $s = array_values(array_filter(strings_on(true), fn (array $s): bool => $s['kind'] === 'flood'))[0] ?? null;
+    $s = $s === null ? null : string_get($s['id'], true);
+    if ($s === null || $s['ended'] > 0 || $s['phase'] === 'home' || string_flood_water($s, $now) === 'gone') {
+        return 'The water has gone.';
+    }
+    $db->value('SELECT 1 FROM `v4_string_gates` WHERE `string` = ? AND `city` = ? FOR UPDATE', [$s['id'], $city]);
+    $g = string_gates($s['id'])[$city] ?? null;
+    $c = hall_state()[$city];
+    if ($g === null || $g['player'] > 0 || $c['don'] === 0 || !resident_named($c['don_name'])) {
+        return 'Nobody there answers for the gate.';
+    }
+    if ($g['answer'] === $answer || ($answer === 'shut' && $g['answer'] === 'guard')) {
+        return 'That is what they say already.';
+    }
+    [$score, $why] = string_gate_score($s, $g);
+    $word = $answer === 'open' ? max(10, 30 - $score) : min(-10, -20 - $score);
+    $set = ['don' => $c['don'], 'answer' => $answer, 'score' => $score + $word, 'why' => string_pack([['Somebody had a word with the Don', $word], ...$why]), 'quota' => $g['cap'], 'said' => string_line("gate_{$answer}", "{$g['string']}/{$city}/{$g['changes']}", ['city' => $c['name'], 'don' => $c['don_name'], 'from' => city_name($s['city'])]),
+        'changes' => min(1, $g['changes']), 'asked' => $now, 'next' => $now + $hours * 3600];
+    string_gate_heard($s, $g, $set, $c, false, $now);
+    string_gate_keep($g, $set);
+    string_keep($s);
+    strings_on(true);
+    return null;
+}
+
+function string_gate_keep(array $g, array $set): void
+{
+    global $db;
     $db->exec('UPDATE `v4_string_gates` SET ' . implode(', ', array_map(fn (string $k): string => "`{$k}` = ?", array_keys($set))) . ' WHERE `string` = ? AND `city` = ?', [...array_values($set), $g['string'], $g['city']]);
 }
 

@@ -4,6 +4,15 @@
 .people li{display:flex;align-items:center;gap:14px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .people li:hover{background:#19191C}
 .people li.me{background:#231D0D}
+/* a person among the residents: a gold ring round the face, and a name in full ink. A resident's row is the quieter one */
+.people .real .pp-face .face,.of-contacts .real .face{box-shadow:0 0 0 2px var(--card,#17171A),0 0 0 4px var(--acc)}
+.people .npc .pp-who>a:not(:hover){color:#C9C6BE;font-weight:500}
+.folk-tabs small{margin-left:4px;color:var(--mute);font-variant-numeric:tabular-nums}
+.page .folk-then{margin:26px 0 8px}
+.faces.real .face{box-shadow:0 0 0 2px var(--bg,#111113),0 0 0 4px var(--acc)}
+[class^=of-] .npc .who b a:not(:hover){color:#C9C6BE}
+/* on these pages .who is a cell of a list, not the player at the head of the page (css/shell.css): a name is never cut off before the mark that says resident */
+.page .who{display:block}.page .who b{overflow:visible;white-space:normal;overflow-wrap:anywhere}.page .who small{white-space:normal}
 .pp-face{flex:none}.pp-face img{display:block}
 .pp-who{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
 .pp-who>a{font-weight:600;font-size:16px}.pp-who>a:not(:hover){color:var(--ink)}

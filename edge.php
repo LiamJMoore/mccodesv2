@@ -15,14 +15,15 @@ $kinds = [
 ];
 $sum = $none = 0;
 $html = '';
+bonus_prime([$userid]);
 foreach ($kinds as $group => $list) {
     $html .= "<h4>{$group}</h4><ul class='edge'>";
     foreach ($list as $kind => [$what, $icon, $unit]) {
         $parts = bonus_parts($userid, $kind);
-        $have = bonus_percent($userid, $kind);
         $cap = MCC_BONUS_KINDS[$kind];
         $sum += count($parts);
         $all = array_sum(array_column($parts, 2));
+        $have = max(MCC_BONUS_FLOOR, min($cap, $all));          // as bonus_percent() has it, without asking everybody again
         $sign = fn (int $n): string => ($n > 0 ? '+' : '&minus;') . abs($n);
         $html .= '<li' . ($have === 0 && !$parts ? " class='none'" : '') . '>' . ui_icon($icon, 22) . "<div><b>{$what}</b><span class='bar' style='--v:" . max(0, (int)round($have * 100 / $cap)) . "%'><i></i></span>";
         if ($parts) {

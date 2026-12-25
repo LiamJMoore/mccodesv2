@@ -143,30 +143,35 @@ function hide_working(array $rows, int $will): array
 /** The bonus from the place where a player lives: their own, or their spouse's if they moved in. One query a player, kept. */
 function hide_bonus(int $userid, string $kind): int
 {
-    global $db;
-    static $kinds = null, $kept = [];
+    static $kinds = null;
     $kinds ??= array_merge(...array_values(array_map(fn ($f) => $f['does'], MCC_FITTINGS)));
     if (!isset($kinds[$kind])) {
         return 0;
     }
     $gen = $GLOBALS['mcc_hide_changes'] ?? 0;                  // counted up by every change, so an answer from before one is not used after it
-    if (($kept[$userid][0] ?? -1) !== $gen) {
-        $rows = $db->all('SELECT `f`.`kind`, `f`.`level`, `f`.`room`, `h`.`will`, `o`.`maxwill` FROM `users` AS `u` LEFT JOIN `v3_spouses` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`own_will` IS NOT NULL
-                          INNER JOIN `users` AS `o` ON `o`.`userid` = COALESCE(`s`.`spouse`, `u`.`userid`) INNER JOIN `v4_home` AS `h` ON `h`.`userid` = `o`.`userid`
-                          INNER JOIN `v4_home_fittings` AS `f` ON `f`.`userid` = `o`.`userid` AND `f`.`room` IS NOT NULL WHERE `u`.`userid` = ?', [$userid]);
+    if (($GLOBALS['mcc_hide_kept'][$userid][0] ?? -1) !== $gen) {
+        beside_row('hide', $userid);
+    }
+    return $GLOBALS['mcc_hide_kept'][$userid][1][$kind] ?? 0;
+}
+beside('hide', "`hh`.`will`, `ho`.`maxwill`, (SELECT GROUP_CONCAT(`hf`.`kind`, ':', `hf`.`level`, ':', `hf`.`room`) FROM `v4_home_fittings` AS `hf` WHERE `hf`.`userid` = `hh`.`userid` AND `hf`.`room` IS NOT NULL) AS `fitted`",
+    'LEFT JOIN `v3_spouses` AS `hs` ON `hs`.`userid` = `u`.`userid` AND `hs`.`own_will` IS NOT NULL LEFT JOIN `users` AS `ho` ON `ho`.`userid` = COALESCE(`hs`.`spouse`, `u`.`userid`) LEFT JOIN `v4_home` AS `hh` ON `hh`.`userid` = `ho`.`userid`', function (int $id, array $r): void {
+        $gen = $GLOBALS['mcc_hide_changes'] ?? 0;
+        if (($GLOBALS['mcc_hide_kept'][$id][0] ?? -1) === $gen) {
+            return;
+        }
+        $rows = array_map(fn (string $f): array => array_combine(['kind', 'level', 'room'], explode(':', $f)), array_filter(explode(',', (string)$r['fitted'])));
         $sum = [];
         // a smaller house than the one they were fitted in: they are as good as in storage, even before anyone has looked
-        if ($rows && (int)$rows[0]['maxwill'] >= (int)$rows[0]['will']) {
-            foreach (hide_working($rows, (int)$rows[0]['maxwill']) as $k => $f) {
+        if ($rows && (int)$r['maxwill'] >= (int)$r['will']) {
+            foreach (hide_working($rows, (int)$r['maxwill']) as $k => $f) {
                 foreach (MCC_FITTINGS[$k]['does'] as $what => $n) {
                     $sum[$what] = ($sum[$what] ?? 0) + $n * $f['works'];
                 }
             }
         }
-        $kept[$userid] = [$gen, $sum];
-    }
-    return $kept[$userid][1][$kind] ?? 0;
-}
+        $GLOBALS['mcc_hide_kept'][$id] = [$gen, $sum];
+    });
 
 bonus_provide('hide_bonus', 'What you have fitted at home', 'home.php');
 

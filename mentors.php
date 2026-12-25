@@ -73,7 +73,16 @@ if ($mentor !== null) {
         }
         echo '</ul>';
     } else {
-        echo talk_empty('users', 'Nobody just now', 'Places open up most days. Until then, <a href="chat.php?room=all">ask in the chat</a> or <a href="helptutorial.php">read the guide</a>.');
+        // nobody has offered: these are at least people, have been here for a while themselves, and may well answer
+        $some = array_filter(players_to_greet($userid, MCC_FACES_LATELY), fn (array $r): bool => !kin_is_new($r));
+        usort($some, fn (array $a, array $b): int => [(int)$b['level'], (int)$b['laston']] <=> [(int)$a['level'], (int)$a['laston']]);
+        $some = array_slice($some, 0, 3);
+        echo $some ? '<p>Nobody has put their name down just now, and places open up most days. These players were here lately, and a question costs nothing.</p><ul class="people">' : talk_empty('users', 'Nobody just now', 'Places open up most days. Until then, <a href="chat.php?room=all">ask in the chat</a> or <a href="helptutorial.php">read the guide</a>.');
+        people_prime(array_column($some, 'userid'));
+        foreach ($some as $m) {
+            echo people_row($m, people_status($m) . ' Level ' . number_format((int)$m['level']), "<a class='btn ghost' href='mailbox.php?with={$m['userid']}'>Say hello</a>");
+        }
+        echo $some ? '</ul>' : '';
     }
     echo '<h4>What it pays</h4>' . mentor_steps_html(array_column($db->all('SELECT `step`, `at` FROM `v4_mentor_steps` WHERE `newcomer` = ?', [$userid]), 'at', 'step'), 'new') . '</section>';
 }

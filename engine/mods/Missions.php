@@ -23,14 +23,15 @@ declare(strict_types=1);
  *   'first'  given only in the day's first draw: it has a daily limit of its own, which may be used up later on
  *   'times'  counts how often the thing happened, not how much (one hit, whatever its damage)
  *   'like'   never given on the same day as this other one
+ *   'plain'  one of these is the easy one for somebody at the start who has never finished a mission: it can be done at home, on the first day
  *   'needs'  a fact from mission_facts(): how many of the thing there are today. The target is never more than that.
  *   'retired' no longer given; kept so that one handed out earlier still reads properly
  */
 const MCC_MISSIONS = [
-    'crimes' => ['stat' => 'crimes', 'targets' => [3, 8, 15], 'text' => 'Commit {n} successful crimes', 'one' => 'Commit a successful crime', 'href' => 'criminal.php', 'icon' => 'mask', 'like' => 'takings'],
+    'crimes' => ['stat' => 'crimes', 'targets' => [3, 8, 15], 'plain' => true, 'text' => 'Commit {n} successful crimes', 'one' => 'Commit a successful crime', 'href' => 'criminal.php', 'icon' => 'mask', 'like' => 'takings'],
     'takings' => ['stat' => 'crime_money', 'targets' => [15, 35, 60], 'share' => true, 'text' => 'Make {n} from crimes', 'one' => 'Make {n} from crimes', 'href' => 'criminal.php', 'icon' => 'bank', 'like' => 'crimes'],
-    'gym' => ['stat' => 'gym', 'targets' => [10, 25, 50], 'text' => 'Train {n} times in the gym', 'one' => 'Train once in the gym', 'href' => 'gym.php', 'icon' => 'dumbbell'],
-    'shop' => ['stat' => 'shop_buy', 'targets' => [2, 0, 0], 'text' => 'Buy {n} items from a shop', 'one' => 'Buy an item from a shop', 'href' => 'shops.php', 'icon' => 'bag', 'needs' => 'shops'],
+    'gym' => ['stat' => 'gym', 'targets' => [10, 25, 50], 'plain' => true, 'text' => 'Train {n} times in the gym', 'one' => 'Train once in the gym', 'href' => 'gym.php', 'icon' => 'dumbbell'],
+    'shop' => ['stat' => 'shop_buy', 'targets' => [2, 0, 0], 'plain' => true, 'text' => 'Buy {n} items from a shop', 'one' => 'Buy an item from a shop', 'href' => 'shops.php', 'icon' => 'bag', 'needs' => 'shops'],
     'fights' => ['stat' => 'fights_won', 'targets' => [1, 2, 3], 'text' => 'Win {n} fights', 'one' => 'Win a fight', 'href' => 'battletent.php', 'icon' => 'fist', 'needs' => 'rivals'],
     'bounties' => ['stat' => 'bounties', 'targets' => [0, 1, 0], 'text' => 'Collect {n} bounties', 'one' => 'Collect a bounty', 'href' => 'bounties.php', 'icon' => 'crosshair', 'needs' => 'bounties'],
     'crafted' => ['stat' => 'crafted', 'targets' => [1, 2, 0], 'text' => 'Craft {n} items', 'one' => 'Craft an item', 'href' => 'craft.php', 'icon' => 'hammer', 'needs' => 'recipes'],
@@ -102,7 +103,8 @@ function mission_facts(int $userid, int $level): array
         (SELECT COUNT(*) FROM `users` WHERE `location` = ? AND `userid` <> ? AND `level` <= ? AND ((`user_level` = 0 AND `maxhp` > 0) OR (`user_level` > 0 AND `laston` > ?))) AS `rivals`,
         (SELECT COUNT(DISTINCT `b`.`target`) FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
             WHERE `b`.`status` = 'open' AND `b`.`target` <> ? AND `b`.`placer` <> ? AND `b`.`placer` NOT IN (SELECT `userid` FROM `v4_residents`) AND (`u`.`user_level` <> 0 OR `u`.`userid` IN (SELECT `userid` FROM `v4_residents`)) AND `u`.`location` = ? AND `u`.`level` <= ?) AS `bounties`,
-        (SELECT COUNT(*) FROM `v3_recipes` WHERE `enabled` = 1 AND `min_level` <= ?) AS `recipes`,
+        (SELECT COUNT(*) FROM `v3_recipes` AS `r` WHERE `r`.`enabled` = 1 AND `r`.`min_level` <= ? AND `r`.`id` NOT IN (SELECT `q`.`recipe` FROM `v3_recipe_parts` AS `q` WHERE `q`.`item` NOT IN (" . MCC_RESIDENT_WORK_SOLD . "))) AS `recipes`,
+        (SELECT COUNT(*) FROM `v3_progress` WHERE `userid` = ? AND `stat` = 'missions' AND `amount` > 0) AS `done`,
         (SELECT COUNT(*) FROM `cities` WHERE `cityid` <> ? AND `cityminlevel` <= ?) AS `elsewhere`,
         (SELECT COUNT(*) FROM `v4_wanted` WHERE `status` = 'open' AND `ends` > ? AND `health` > `maxhealth` / 10) AS `boss`,
         (SELECT COUNT(*) FROM `v4_outfit` WHERE `userid` = ? AND `cells_until` < ?) AS `outfit`,
@@ -116,10 +118,13 @@ function mission_facts(int $userid, int $level): array
         (SELECT COUNT(*) FROM `users` AS `x` INNER JOIN `v4_school_papers` AS `y` ON `y`.`userid` = `x`.`userid` INNER JOIN `v4_scholars` AS `z` ON `z`.`userid` = `x`.`userid`
             WHERE `x`.`userid` = ? AND `x`.`course` > 0 AND `z`.`barred` <= ? HAVING MAX(`y`.`last_day`) BETWEEN 1 AND ?) AS `lesson`,
         (SELECT COUNT(*) FROM `v4_insider_know` WHERE `userid` = ? AND `state` = 'held' AND `bought` = 0 AND `until` > ?) AS `inside`",
-        [$city, max(500, days_share(5, $level)), $city, $userid, $level + 1, $now - 3 * 86400, $userid, $userid, $city, $level + 2, $level, $city, $level, $now + 6 * 3600, $userid, $now, $userid, $now + 12 * 3600,
+        [$city, max(500, days_share(5, $level)), $city, $userid, $level + 1, $now - 3 * 86400, $userid, $userid, $city, $level + 2, $level, $level, $userid, $city, $level, $now + 6 * 3600, $userid, $now, $userid, $now + 12 * 3600,
         $userid, $now + 2 * 3600 - MCC_PROWL_REST, date('Y-m-d', $now), MCC_HUNT_EVENINGS, MCC_HUNT_EVENINGS, $userid, $userid, $now - 10 * 86400, MCC_SIEGE_ROUNDS + 1, $end, $userid, $now, $end - $now, MCC_MISSION_ROAD,
         $userid, $now - MCC_SPRING_WATCH + 3600, $end - 7200, $userid, date('Y-m-d', $now), $userid, $now, living_day($now) - 1, $userid, $now + 6 * 3600]);
     $r = array_map('intval', $r) + ['level' => $level, 'chapter' => 0];
+    if ($r['done'] === 0 && $level <= MCC_GUIDE_BEGIN) {
+        $r['fresh'] = 1;
+    }
     $r['shops'] = $r['shops'] > 0 ? 99 : 0;                     // the same thing can be bought twice
     $r['recipes'] = $r['recipes'] > 0 ? 99 : 0;
     $r['boss'] = $r['boss'] > 0 ? 99 : 0;
@@ -164,6 +169,14 @@ function missions_deal(array $sizes, array $facts, array $not, callable $roll): 
     }
     $out = [];
     $order = array_keys($sizes);
+    $i = isset($facts['fresh']) ? array_search(0, $sizes, true) : false;
+    $keys = array_values(array_filter(array_keys($can), fn (string $k): bool => $i !== false && isset(MCC_MISSIONS[$k]['plain'], $can[$k][0]) && !in_array($k, $not, true) && !in_array(MCC_MISSIONS[$k]['like'] ?? '', $not, true)));
+    if ($keys) {
+        $k = $keys[$roll(count($keys))];
+        $out[$i] = ['mission' => $k, 'size' => 0, 'target' => $can[$k][0]];
+        $not[] = $k;
+        unset($order[$i]);
+    }
     foreach (array_reverse($order) as $i) {                     // the hard one first: fewest things come in that size
         foreach ([true, false] as $strict) {
             $keys = array_values(array_filter(array_keys($can), fn (string $k): bool => !in_array($k, $not, true) && (isset($can[$k][$sizes[$i]]) || !$strict)

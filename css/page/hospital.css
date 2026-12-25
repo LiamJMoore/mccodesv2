@@ -6,6 +6,7 @@
 .bed img{position:absolute;left:4px;bottom:6px;width:46px;height:46px;border-radius:50%;z-index:1}
 .bed::before{content:"";position:absolute;left:2px;right:0;bottom:0;height:16px;background:#D9D5CA}
 .bed i{position:absolute;left:46px;right:0;bottom:4px;height:27px;background:#3E6E79;border-radius:14px 4px 0 0}
+.ward .real .bed img{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--acc)}
 .chart b{font-size:16.5px}.chart a{color:var(--ink)}.chart>b a{color:var(--ink)!important}.chart small{display:block;color:var(--mute)}.chart p{margin:3px 0 0;font-size:14.5px;color:var(--mute);overflow-wrap:anywhere}
 .chart .pp-gang{display:block;font-size:13.5px;color:var(--mute)}
 .left{font:900 25px/1 var(--disp);white-space:nowrap}

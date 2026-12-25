@@ -302,14 +302,14 @@ function gym_card(int $userid): array
     return $out;
 }
 
-/** Who has done the most in one gym: rows with userid, username, sessions, and heads, how many train there who have been in the city this week. The names come ready for plate_name(). */
+/** The players who have done the most in one gym: rows with userid, username, sessions, and heads, how many train there who have been in the city this week. The names come ready for plate_name(). */
 function gym_board(string $gym): array
 {
     global $db;
     $rows = $db->all("SELECT `m`.`userid`, `u`.`username`, `m`.`sessions`, `c`.`value` AS `colour`, `p`.`value` AS `plate`,
-                             (SELECT COUNT(*) FROM `v4_gym_members` AS `h` INNER JOIN `users` AS `w` ON `w`.`userid` = `h`.`userid` WHERE `h`.`here` = 1 AND `h`.`gym` = ? AND `w`.`laston` > ?) AS `heads`
+                             (SELECT COUNT(*) FROM `v4_gym_members` AS `h` INNER JOIN `users` AS `w` ON `w`.`userid` = `h`.`userid` WHERE `h`.`here` = 1 AND `h`.`gym` = ? AND `w`.`laston` > ? AND `w`.`user_level` <> 0) AS `heads`
                       FROM `v4_gym_members` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` LEFT JOIN `v3_perks` AS `c` ON `c`.`userid` = `m`.`userid` AND `c`.`perk` = 'name_colour'
-                      LEFT JOIN `v3_perks` AS `p` ON `p`.`userid` = `m`.`userid` AND `p`.`perk` = 'plate' WHERE `m`.`gym` = ? AND `m`.`sessions` > 0 ORDER BY `m`.`sessions` DESC, `m`.`userid` LIMIT 3", [$gym, time() - 7 * 86400, $gym]);
+                      LEFT JOIN `v3_perks` AS `p` ON `p`.`userid` = `m`.`userid` AND `p`.`perk` = 'plate' WHERE `m`.`gym` = ? AND `m`.`sessions` > 0 AND `u`.`user_level` <> 0 ORDER BY `m`.`sessions` DESC, `m`.`userid` LIMIT 3", [$gym, time() - 7 * 86400, $gym]);
     foreach ($rows as $r) {                // what people_prime() would have asked for
         $GLOBALS['mcc_people'][(int)$r['userid']] = in_array($r['colour'], MCC_PERK_COLOURS, true) ? $r['colour'] : '';
         $GLOBALS['mcc_plates'][(int)$r['userid']] = isset(MCC_PLATES[$r['plate'] ?? '']) ? $r['plate'] : '';

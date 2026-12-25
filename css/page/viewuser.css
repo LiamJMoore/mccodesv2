@@ -1,6 +1,7 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 @import url("../note.css?1");
+.pf-real{margin-right:4px}
 /* A profile: a file on somebody. The face and what you can do to them first, then what is known, then what others say. */
 .pf-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sc-words p{margin:0 0 6px}

@@ -674,7 +674,7 @@ function great_round(): void
         return;
     }
     $have = (int)$db->value('SELECT COUNT(*) FROM `v4_great` WHERE `ended` = 0', [], 0);
-    if ($have < MCC_GREAT_MOST && $have < great_want((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1', [], 0))) {
+    if ($have < MCC_GREAT_MOST && $have < great_want(resident_here_count())) {
         great_found();
     }
 }

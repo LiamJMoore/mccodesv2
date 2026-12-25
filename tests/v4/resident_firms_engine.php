@@ -327,8 +327,10 @@ $crowd = function (): float {
 $db->exec("UPDATE `v4_firms` SET `pull` = 300 WHERE `kind` = 'garage'");
 $with = $crowd();
 $db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `state` = 1 ORDER BY `userid` DESC LIMIT 40');
+resident_here_new();                                                     // put aside by hand, so nobody has said that the number is another
 $without = $crowd();
 $db->exec('UPDATE `v4_residents` SET `state` = 1 WHERE `state` = 2');
+resident_here_new();
 $step();
 check($without < $with && $with < 1 && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `st` NOT LIKE '%\"down\":%'") === $open, 'fewer residents leave less for each of their companies, and it is up to the owners what they make of that', [$with, $without]);
 

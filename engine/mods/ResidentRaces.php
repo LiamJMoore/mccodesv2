@@ -89,13 +89,13 @@ function resident_race_post(array $u): bool
     return is_array(motors_challenge($id, '', date('Y-m-d'), random_int(1, count(motors_courses())), $car, array_rand(MCC_MOTORS_PLANS), $stake));
 }
 
-/** The last races residents had with one another, for the wall. */
+/** The last races, for the wall: those with a player in them first, and then what residents had with one another. Not of a player who has asked not to be named (follow_open()). */
 function resident_races_lately(int $most = 3): array
 {
     global $db;
     return $db->all("SELECT `d`.`day`, `d`.`course`, `d`.`winner`, `d`.`closed`, `d`.`from_user`, `d`.`to_user`, `a`.`username` AS `from_name`, `b`.`username` AS `to_name` FROM `v4_motor_duels` AS `d`
-        INNER JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` AND `a`.`user_level` = 0 INNER JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user` AND `b`.`user_level` = 0
-        WHERE `d`.`status` = 'done' AND `d`.`expires` > ? ORDER BY `d`.`closed` DESC, `d`.`id` DESC LIMIT {$most}", [time() - MCC_RESIDENT_WALL_KEEP]);
+        INNER JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` AND (`a`.`user_level` = 0 OR " . follow_open('a') . ") INNER JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user` AND (`b`.`user_level` = 0 OR " . follow_open('b') . ")
+        WHERE `d`.`status` = 'done' AND `d`.`expires` > ? ORDER BY `a`.`user_level` = 0 AND `b`.`user_level` = 0, `d`.`closed` DESC, `d`.`id` DESC LIMIT {$most}", [time() - MCC_RESIDENT_WALL_KEEP]);
 }
 
 /** The same in words, or ''. */

@@ -144,7 +144,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     body = a.get(P)[2]
     check("Going home, or not" in body and "Let the water out" not in body and num(f"SELECT ended FROM v4_strings WHERE id = {fid}") == 0, "the water can be let out, and is gone from the page at once", page_of(body)[:300])
     check(one(PLAYERS) == was, "and no player is a dollar, a bed or a gang the worse for any of it", (was, one(PLAYERS)))
-    check(num("SELECT COUNT(*) FROM v4_power_log WHERE line LIKE '%staff %' OR line LIKE '%administrator%'") == 0, "nor does the record say who asked for it")
+    check(num("SELECT COUNT(*) FROM v4_power_log WHERE CONCAT(' ', line) LIKE '% staff %' OR line LIKE '%administrator%'") == 0, "nor does the record say who asked for it", sql("SELECT kind, line FROM v4_power_log WHERE CONCAT(' ', line) LIKE '% staff %' OR line LIKE '%administrator%'"))
 
 print("\n" + (f"{failed} failed" if failed else "all good"))
 sys.exit(1 if failed else 0)

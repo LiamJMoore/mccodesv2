@@ -16,6 +16,7 @@ const MCC_CHAT_KEEP = 20000;              // messages kept, over all rooms
 const MCC_CHAT_MENTIONS = 3;              // names one message can call
 const MCC_CHAT_RING_WAIT = 240;           // seconds between two bells for the same player, whoever calls them
 const MCC_CHAT_HERE = 75;                 // seconds after their page last asked that a player still counts as in the room
+const MCC_CHAT_LATELY = 8;                // players seen lately who are named beside the room for everyone
 const MCC_CHAT_GROUP = 180;               // messages by one player within this many seconds share one heading
 const MCC_CHAT_MUTES = [10 => '10 minutes', 60 => '1 hour', 1440 => '1 day', 10080 => '1 week'];
 const MCC_CHAT_CAN_DELETE = ['manage_forums', 'manage_punishments'];     // staff permissions, any one of them
@@ -310,16 +311,24 @@ function chat_seen(int $userid, string $room): void
         ON DUPLICATE KEY UPDATE `last_id` = GREATEST(`v4_chat_seen`.`last_id`, VALUES(`last_id`)), `at` = VALUES(`at`)', [$userid, $room, $room, $room, time()]);
 }
 
-/** Who has the room open now, as HTML list items. */
-function chat_here(string $room, int $limit = 40): array
+/** Who has the room open now, as HTML list items: everybody but the reader, who knows. In the room for everyone, those who have been in the city lately follow, so that nobody takes an empty room for an empty city. 'count' is '' when the reader is alone. */
+function chat_here(string $room, int $me, int $limit = 40): array
 {
     global $db;
-    $rows = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `v4_chat_seen` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`room` = ? AND `s`.`at` > ? ORDER BY `u`.`username` LIMIT ' . $limit, [$room, time() - MCC_CHAT_HERE]);
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `v4_chat_seen` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`room` = ? AND `s`.`at` > ? AND `s`.`userid` <> ? ORDER BY `u`.`username` LIMIT ' . $limit, [$room, time() - MCC_CHAT_HERE, $me]);
     $html = '';
     foreach ($rows as $r) {
         $html .= "<li><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 28) . '<span>' . (staff_name((int)$r['userid'], e((string)$r['username'])) ?? e((string)$r['username'])) . "</span><small>Level {$r['level']}</small></a></li>";
     }
-    return ['count' => count($rows), 'html' => $html];
+    $html = $html !== '' ? $html : "<li class='chat-alone'>Only you, just now. What you say is kept for whoever comes next.</li>";
+    $late = '';
+    foreach ($room === 'all' && count($rows) < MCC_CHAT_LATELY ? players_lately($me, MCC_CHAT_LATELY) : [] as $r) {
+        if (!in_array($r['userid'], array_column($rows, 'userid'))) {
+            $late .= "<li class='late'><a href='viewuser.php?u={$r['userid']}'>" . art_face_img((int)$r['userid'], 28) . '<span>' . (staff_name((int)$r['userid'], e((string)$r['username'])) ?? e((string)$r['username'])) . '</span><small>'
+                . ((int)$r['laston'] > time() - MCC_ONLINE_SECONDS ? "<b>In the city</b>" : talk_ago((int)$r['laston'])) . '</small></a></li>';
+        }
+    }
+    return ['count' => count($rows) ?: '', 'html' => $html . ($late === '' ? '' : "<li class='chat-late'>Lately about</li>{$late}")];
 }
 
 /** Which of the player's rooms hold something they have not read: ['all' => true, 'city' => false, ...]. One query. $u needs userid, location, gang. */

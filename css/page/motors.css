@@ -179,6 +179,8 @@
 .duels{list-style:none;margin:0 0 18px;padding:0}
 .duels li{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 14px;background:var(--card2);border:1px solid var(--line2);margin-top:-1px}
 .duels li.on{border-color:var(--acc)}
+/* a resident's challenge is the quieter one */
+.duels .npc{background:none}.duels .npc b a:not(:hover){color:var(--mute);font-weight:500}
 .duels p{margin:0;flex:1 1 200px}.duels small{display:block;color:var(--mute)}
 
 /* a race */

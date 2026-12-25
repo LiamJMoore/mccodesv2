@@ -29,7 +29,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     a.login("admin", "adminpass1")
     p = Session(srv.base)
     check(p.login("player1", "playerpass1")[0], "a player comes in")
-    pages = ["residents.php", "residents.php?city=1", "residents.php?p=2", "userlist.php", "userlist.php?st=50", "userlist.php?by=laston&ord=asc", "usersonline.php", "search.php?folk=residents", "search.php?folk=residents&state=free",
+    pages = ["residents.php", "residents.php?city=1", "residents.php?p=2", "userlist.php", "userlist.php?who=all&st=50", "userlist.php?who=all&by=laston&ord=asc", "usersonline.php", "search.php?folk=residents", "search.php?folk=residents&state=free",
              "search.php?folk=residents&name=a", "targets.php", "explore.php", "explore.php?d=docks", "monorail.php", "itemmarket.php", "showroom.php?v=meet", "blackout.php", "dirt.php", "loft.php?see=homes", "funny.php", "stocks.php"]
     bad = []
     for page in pages:
@@ -37,7 +37,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         if code != 200 or re.search(r"Warning:|Fatal error|Notice:|Deprecated:|lights went out", body):
             bad.append((page, code))
     check(bad == [], f"{len(pages)} pages that show residents open", bad)
-    for page in ("residents.php", "userlist.php", "usersonline.php", "search.php?folk=residents"):
+    for page in ("residents.php", "userlist.php?who=all", "usersonline.php", "search.php?folk=residents"):
         body = p.get("/" + page)[2]
         n = int(re.search(r'class="foot">(\d+) queries', body).group(1))
         check("(resident)" in body and n <= 24, f"{page} has some of them, in at most 24 queries", n)

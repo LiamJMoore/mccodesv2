@@ -378,14 +378,21 @@ const MCC_GANG_PITCH = 120;                // characters in the line on a gang's
 /**
  * Gangs that want newcomers and have room, busiest first. Each: id, name and pitch (plain text as typed: pass them through e()),
  * members, active (members seen in the last seven days), place (on the ladder), division (its name).
+ * With $level, those that would take somebody of that level: after the ones with a card, the players' gangs that never said, unless their door is shut; and none that $me still has to wait to ask again.
  */
-function gangs_recruiting(int $limit = 5): array
+function gangs_recruiting(int $limit = 5, ?int $level = null, int $me = 0): array
 {
     global $db;
     $out = [];
-    foreach ($db->all("SELECT * FROM (SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `h`.`pitch`, `h`.`rung`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`,
+    [$which, $params] = ['`h`.`open` > 0', []];
+    if ($level !== null) {
+        [$may, $params] = crew_may_ask_sql('`g`.`gangID`', $me);
+        $which = "`h`.`open` >= 0 AND `h`.`want_level` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `r` WHERE `r`.`gang` = `g`.`gangID`) AND {$may}";
+        array_unshift($params, $level);
+    }
+    foreach ($db->all("SELECT * FROM (SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `h`.`pitch`, `h`.`rung`, `h`.`open`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`,
                               (SELECT COUNT(*) + 1 FROM `v4_gang` AS `x` WHERE `x`.`rung` > `h`.`rung`) AS `place`
-                              FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang` WHERE `h`.`open` > 0) AS `o` WHERE `members` < `gangCAPACITY` AND `active` > 0 ORDER BY `active` DESC, `place`, `gangID` LIMIT " . max(1, min(50, $limit)), [time() - 7 * 86400]) as $r) {
+                              FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang` WHERE {$which}) AS `o` WHERE `members` < `gangCAPACITY` AND `active` > 0 ORDER BY `open` > 0 DESC, `active` DESC, `place`, `gangID` LIMIT " . max(1, min(50, $limit)), [time() - 7 * 86400, ...$params]) as $r) {
         $out[] = ['id' => (int)$r['gangID'], 'name' => gang_plain($r['gangNAME']), 'pitch' => (string)$r['pitch'], 'members' => (int)$r['members'], 'active' => (int)$r['active'], 'place' => (int)$r['place'], 'division' => ladder_name((int)$r['rung'])[0]];
     }
     return $out;
