@@ -127,6 +127,11 @@ $db->exec('UPDATE `v4_lives` SET `spouse` = -1 WHERE `userid` NOT IN (?, ?)', [$
 check($eve($gwen, $now) && (int)$life($gwen)['sweet'] === $hal && (int)$life($hal)['sweet'] === $gwen, 'one of the marrying kind finds the one other in the city who is free');
 life_apart($gwen);
 $db->exec('UPDATE `v4_lives` SET `spouse` = 0 WHERE `spouse` = -1');
+$db->exec('UPDATE `v4_lives` SET `house` = IF(`userid` = ?, 9001, 9002) WHERE `userid` IN (?, ?)', [$gwen, $gwen, $hal]);
+$db->exec('UPDATE `users` SET `level` = 62 WHERE `userid` = ?', [$hal]);
+check(life_match($user($gwen), $life($gwen)) === $hal, 'somebody of a house looks among the other houses first, with the whole city to choose from');
+$db->exec('UPDATE `users` SET `level` = 40 WHERE `userid` = ?', [$hal]);
+$db->exec('UPDATE `v4_lives` SET `house` = 0');
 $db->exec('UPDATE `v4_lives` SET `spouse` = IF(`userid` = ?, ?, ?), `wed` = ?, `warmth` = 3 WHERE `userid` IN (?, ?)', [$ada, $bert, $ada, $now, $ada, $bert]);
 
 echo "Parting\n";
@@ -134,6 +139,7 @@ $feud = fn (int $a, int $b) => $db->run("REPLACE INTO `v4_resident_ties` (`a`, `
 $feud($ada, $bert);
 $db->exec('UPDATE `v4_lives` SET `warmth` = -3 WHERE `userid` IN (?, ?)', [$ada, $bert]);
 check($eve($ada, $now + 30 * MCC_LIFE_MEET) && (int)$life($ada)['spouse'] === 0 && (int)$life($bert)['spouse'] === 0 && str_contains($said($bert), 'parted from Ada Alder, after one fight too many'), 'a feud between the two of them ends it', $said($bert));
+check(MCC_LIFE_WARM[0] >= -3 && MCC_LIFE_WARM[1] > 3, 'a marriage starts between the two ends of what it can be');
 check((int)$row($ada)['rival'] === $bert && (int)$row($bert)['rival'] === $ada, 'and it is not forgotten');
 $db->exec('DELETE FROM `v4_resident_ties`');
 $db->exec('UPDATE `v4_residents` SET `rival` = 0');
@@ -173,6 +179,20 @@ $living = fn (int $h): array => array_filter(great_people($h), fn (array $p): bo
 $db->exec('UPDATE `v4_residents` SET `rival` = 0');
 check(great_grudge($house($A), $living($A)) && $one('SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `v4_lives` AS `x` ON `x`.`userid` = `r`.`userid` INNER JOIN `v4_lives` AS `y` ON `y`.`userid` = `r`.`rival` WHERE `x`.`house` = ? AND `y`.`house` = ?', [$A, $B]) === 1, 'the grudge goes round the family');
 check($one('SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`rival` WHERE `u`.`user_level` > 0') === 0, 'and never lands on a player');
+// a second feud, and nobody is called away from the first to it
+$X = $db->insert('v4_great', ['name' => 'Xed', 'crest' => $house($A)['crest'], 'founder' => $ivy, 'head' => $ivy, 'made' => time(), 'worn' => time()]);
+great_join($X, $ivy, 'first', 0);
+great_tie_set($A, $X, 'feud', 'war', $ada, $ivy);
+$db->exec('UPDATE `v4_residents` SET `rival` = 0');
+for ($n = 0; $n < 12; $n++) {
+    great_grudge($house($A), $living($A));
+}
+$on = array_count_values(array_map(fn (array $p): int => (int)$life((int)$p['rival'])['house'], array_filter($living($A), fn (array $p): bool => (int)$p['rival'] > 0)));
+check(($on[$B] ?? 0) === 3 && ($on[$X] ?? 0) === min(3, count($living($A)) - 3) && !great_grudge($house($A), $living($A)), 'a house with two feuds has people at both, and they stay at it', $on);
+$db->exec('DELETE FROM `v4_great_ties` WHERE `a` = ? OR `b` = ?', [$X, $X]);
+$db->exec('UPDATE `v4_residents` SET `rival` = 0 WHERE `rival` = ?', [$ivy]);
+great_leave($ivy);
+$db->exec('DELETE FROM `v4_great` WHERE `id` = ?', [$X]);
 great_fought($ada, $gwen);
 check((int)$tie($A, $B)['won_a'] + (int)$tie($A, $B)['won_b'] === 0, 'a fight with somebody else is not part of it');
 $fame = (int)$house($A)['fame'];
@@ -220,8 +240,14 @@ $feud($ada, $etta);
 check($db->transaction(fn (): bool => great_rift($house($A), $living($A))) && (int)$life($etta)['house'] === 0 && (int)$life($ada)['house'] === $A, 'two of one house with a feud of their own cannot both stay, and the head does');
 $db->exec('DELETE FROM `v4_resident_ties`');
 $db->exec('UPDATE `v4_great` SET `standing` = IF(`id` = ?, 200, 10)', [$A]);
+$X = $db->insert('v4_great', ['name' => 'Xed', 'crest' => $house($A)['crest'], 'founder' => $ivy, 'head' => $ivy, 'made' => time(), 'worn' => time()]);
+great_tie_set($B, $X, 'feud', 'war', $bert, $ivy);
+$db->exec('UPDATE `v4_great_ties` SET `won_a` = 7, `won_b` = 2, `began` = 1000, `at` = 2000 WHERE `a` = ? AND `b` = ?', [$B, $X]);
 $n = [$one('SELECT COUNT(*) FROM `v4_lives` WHERE `house` = ?', [$A]), $one('SELECT COUNT(*) FROM `v4_lives` WHERE `house` = ?', [$B])];
 check($db->transaction(fn (): bool => life_wed($ada, $bert)) && (int)$house($B)['ended'] > 0 && $one('SELECT COUNT(*) FROM `v4_lives` WHERE `house` = ?', [$A]) === array_sum($n) && $one('SELECT COUNT(*) FROM `v4_lives` WHERE `house` = ?', [$B]) === 0, 'when two heads marry there is one house');
+check(array_map('intval', array_intersect_key($tie($A, $X), ['won_a' => 1, 'won_b' => 1, 'began' => 1, 'at' => 1])) === ['won_a' => 7, 'won_b' => 2, 'began' => 1000, 'at' => 2000], 'and it takes on the other\'s feud as that stood', $tie($A, $X));
+$db->exec('DELETE FROM `v4_great_ties` WHERE `b` = ?', [$X]);
+$db->exec('DELETE FROM `v4_great` WHERE `id` = ?', [$X]);
 $up = function (int $id) use ($A): int {
     $all = great_people($A);
     for ($n = 0; isset($all[$id]) && $n < 50; $n++) {
@@ -244,6 +270,21 @@ $db->exec('DELETE FROM `v4_resident_ties`');
 echo "Who comes after them\n";
 great_turn($A);
 check((int)$house($A)['head'] === $ada && (int)$house($A)['size'] === count($living($A)), 'a turn leaves the head where they were, and counts the house');
+$db->exec('UPDATE `v4_great` SET `fame` = 100, `worn` = ?, `due` = ? WHERE `id` = ?', [time() - 86400, time() - 30, $A]);
+great_turn($A);
+$worn = (int)$house($A)['fame'];
+great_turn($A);
+check($worn === 95 && (int)$house($A)['fame'] === 95, 'a name wears once a day, whenever its turn was due', $house($A));
+$db->exec('UPDATE `v4_great` SET `fame` = 0 WHERE `id` = ?', [$A]);
+foreach (['gang' => ['has lost The Hands, which was broken in a war', 'has turned the key on The Hands', 'has moved on, and left The Hands to Bert'], 'firm' => ['is closing The Long Pan, which nobody could find a good word for']] as $kind => $all) {
+    foreach ($all as $text) {
+        life_heard($kind, $ada, $text, 2);
+    }
+}
+check((int)$house($A)['fame'] === 0, 'nobody thinks more of a family for what it has lost', $house($A)['fame']);
+life_heard('gang', $ada, 'founded a gang: The Hands', 3);
+check((int)$house($A)['fame'] === MCC_GREAT_DEEDS['gang'], 'but they do for what it has made');
+$db->exec('UPDATE `v4_great` SET `fame` = 0 WHERE `id` = ?', [$A]);
 $db->exec('UPDATE `users` SET `level` = 80 WHERE `userid` = ?', [$ada]);
 $heir = life_pick($ada);
 check($heir > 0 && (int)$life($heir)['house'] === $A && (int)$life($ada)['heir'] === $heir && str_contains($said($heir), 'was picked by Ada Alder to come after them'), 'the head picks one of the family');
@@ -260,6 +301,11 @@ $db->exec('UPDATE `v4_firms` SET `owner` = ? WHERE `id` = ?', [$ada, $firm]);
 check($firm > 0 && life_holds($ada) === ['gang' => $gang, 'firm' => $firm, 'house' => $A], 'she has a gang, a company and a house');
 $rich = $one('SELECT SUM(`money`) FROM `users` WHERE `user_level` > 0');
 $db->exec('UPDATE `v4_residents` SET `came` = 1 WHERE `userid` = ?', [$ada]);
+// the heir is not up to the trade, and there is no gang: she does not go and leave it to close
+$db->exec("UPDATE `v4_firms` SET `kind` = 'casino' WHERE `id` = ?", [$firm]);
+$db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ? WHERE `gangID` = ?', [$gwen, $gang]);
+check(life_retire() === 0 && (int)$row($ada)['state'] === 1 && $one('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$firm]) === $ada, 'nobody retires and leaves a company to close because of whom they picked');
+$db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ? WHERE `gangID` = ?', [$ada, $gang]);
 // a player works there, and the heir is not up to the trade: nobody goes, and nothing is half handed over
 $db->run("INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`) VALUES (2, ?, 'hand', 1, 1)", [$firm]);
 $db->exec("UPDATE `v4_firms` SET `kind` = 'casino' WHERE `id` = ?", [$firm]);
@@ -294,6 +340,40 @@ $db->exec('UPDATE `users` SET `jail` = 0');
 lives_heirs();
 $next = (int)$life($heir)['heir'];
 check($next !== $gwen, 'who has the chair by now is not waiting for the rest', $next);
+// whoever cannot take it is let go, whatever the reason
+$with = function (int $id, int $pick, string $what) use ($db, $life): void {
+    $db->exec('UPDATE `v4_lives` SET `heir` = 0');
+    $db->exec('UPDATE `v4_lives` SET `heir` = ? WHERE `userid` = ?', [$pick, $id]);
+    lives_heirs();
+    check((int)$life($id)['heir'] !== $pick, $what);
+};
+$level = (int)$user($hal)['level'];
+$db->exec('UPDATE `users` SET `level` = 5 WHERE `userid` = ?', [$hal]);
+$db->exec("UPDATE `v4_firms` SET `kind` = 'casino' WHERE `id` = ?", [$firm]);
+$with($heir, $hal, 'so does one who is not up to the trade');
+$db->exec("UPDATE `v4_firms` SET `kind` = 'stand' WHERE `id` = ?", [$firm]);
+$db->exec('UPDATE `users` SET `level` = ?, `gang` = 9999 WHERE `userid` = ?', [$level, $hal]);
+$with($gwen, $hal, 'and one who has joined another gang since');
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$gang, $hal]);
+$db->run("INSERT INTO `v4_firms` (`owner`, `npc`, `state`, `kind`, `name`) SELECT ?, 1, `state`, `kind`, 'Stuck' FROM `v4_firms` WHERE `id` = ?", [$hal, $firm]);
+$with($heir, $hal, 'and one with a company of their own');
+$db->exec("DELETE FROM `v4_firms` WHERE `name` = 'Stuck'");
+$db->exec('UPDATE `v4_lives` SET `heir` = 0');
+// a dozen with nobody to pick do not keep the rest from it
+$db->exec('UPDATE `users` SET `level` = 30 WHERE `userid` = ?', [$hal]);
+$db->exec('UPDATE `users` SET `level` = 50 WHERE `userid` = ?', [$gwen]);
+$stuck = array_slice(array_diff(array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 ORDER BY `userid`'), 'userid')), $who), 0, 14);
+foreach ($stuck as $id) {
+    $db->run('INSERT INTO `v4_firms` (`owner`, `npc`, `state`, `kind`, `name`) SELECT ?, 1, `state`, `kind`, ? FROM `v4_firms` WHERE `id` = ?', [$id, "Stuck {$id}", $firm]);
+    $db->exec('UPDATE `users` SET `level` = 90 WHERE `userid` = ?', [$id]);
+}
+for ($n = 0; $n < 40 && (int)$life($gwen)['heir'] === 0; $n++) {
+    lives_heirs();
+}
+check((int)$life($gwen)['heir'] > 0, 'however many have nobody to pick, the rest have their turn');
+$db->exec("DELETE FROM `v4_firms` WHERE `name` LIKE 'Stuck %'");
+$db->exec('UPDATE `users` SET `level` = 40 WHERE `userid` IN (' . implode(', ', [$hal, $gwen, ...$stuck]) . ')');
+$db->exec('UPDATE `v4_lives` SET `heir` = 0');
 
 echo "Gangs of two houses\n";
 $C = great_found($gwen);
@@ -353,8 +433,23 @@ great_tie_set($A, $D, 'feud', 'war', $heir, $tom);
 $db->exec('UPDATE `v4_lives` SET `house` = 0 WHERE `house` = ? AND `userid` <> ?', [$A, $jack]);
 $db->exec("UPDATE `v4_lives` SET `house` = ?, `parent` = 0 WHERE `userid` = ?", [$A, $jack]);
 $db->exec('UPDATE `v4_great` SET `head` = ?, `made` = 1 WHERE `id` = ?', [$jack, $A]);
+$db->exec('DELETE FROM `v4_firms` WHERE `owner` = ?', [$jack]);             // it may have been left to him
+$db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ? WHERE `gangPRESIDENT` = ?', [$hal, $jack]);
 great_turn($A);
 check((int)$house($A)['ended'] > 0 && (int)$life($jack)['house'] === 0 && $tie($A, $D) === null, 'a house of one with nothing to its name closes, and its quarrels with it');
+
+// a widow who marries again is of the family in her own right
+$db->exec("UPDATE `v4_lives` SET `house` = ?, `kin` = 'wed', `parent` = ?, `spouse` = 0, `sweet` = 0 WHERE `userid` = ?", [$D, $tom, $kit]);
+$db->exec("UPDATE `v4_lives` SET `house` = 0, `kin` = '', `parent` = 0, `spouse` = 0, `sweet` = 0 WHERE `userid` = ?", [$lew]);
+$db->exec('UPDATE `v4_great` SET `standing` = 100 WHERE `id` = ?', [$D]);
+check($db->transaction(fn (): bool => life_wed($kit, $lew)) && $life($kit)['kin'] === 'kin' && $life($lew)['kin'] === 'wed' && (int)$life($lew)['parent'] === $kit, 'a widow who marries again is nobody else\'s wife', [$life($kit), $life($lew)]);
+$db->transaction(fn (): bool => life_part($kit));
+check((int)$life($kit)['house'] === $D && (int)$life($lew)['house'] === 0, 'and when they part, only the one who married in goes', [$life($kit), $life($lew)]);
+// the last of them takes the train: nobody waits for a turn that may not come
+$db->exec('UPDATE `v4_lives` SET `house` = 0 WHERE `house` = ? AND `userid` <> ?', [$D, $kit]);
+$db->exec('UPDATE `v4_great` SET `head` = ? WHERE `id` = ?', [$kit, $D]);
+resident_depart($kit);
+check((int)$house($D)['ended'] > 0 && $one('SELECT COUNT(*) FROM `v4_great_ties` WHERE `a` = ? OR `b` = ?', [$D, $D]) === 0, 'a house closes behind the last of it, with no residents left to see to it');
 
 $after = $db->all('SELECT * FROM `users` WHERE `user_level` > 0 ORDER BY `userid`');
 check($after == $players, 'through all of it, no player\'s row has changed', array_map(fn (array $a, array $b): array => array_diff_assoc($a, $b), $after, $players));

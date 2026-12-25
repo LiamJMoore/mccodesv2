@@ -51,7 +51,7 @@ do {
 } while ($was !== ($m['lives'] ?? 0));
 $row = fn (int $id): array => [$db->row('SELECT * FROM `v4_residents` WHERE `userid` = ?', [$id]), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id])];
 for ($day = 0; $day < $days; $day++) {
-    foreach (['v4_lives' => ['met', 'wed', 'gone'], 'v4_life_lines' => ['at'], 'v4_great' => ['made', 'due', 'ended'], 'v4_great_ties' => ['began', 'at'], 'v4_resident_news' => ['at'], 'v4_resident_ties' => ['at'], 'v4_residents' => ['came']] as $table => $cols) {
+    foreach (['v4_lives' => ['met', 'wed', 'gone'], 'v4_life_lines' => ['at'], 'v4_great' => ['made', 'due', 'worn', 'ended'], 'v4_great_ties' => ['began', 'at'], 'v4_resident_news' => ['at'], 'v4_resident_ties' => ['at'], 'v4_residents' => ['came']] as $table => $cols) {
         $db->exec("UPDATE `{$table}` SET " . implode(', ', array_map(fn (string $c): string => "`{$c}` = IF(`{$c}` > 86400, `{$c}` - 86400, `{$c}`)", $cols)));
     }
     $db->exec('UPDATE `users` SET `energy` = `maxenergy`, `hp` = `maxhp`, `hospital` = 0, `jail` = 0 WHERE `user_level` = 0');

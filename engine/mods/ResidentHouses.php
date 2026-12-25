@@ -176,6 +176,10 @@ function great_gone(array $l, bool $for_good): void
     }
     if ($house > 0) {
         $db->exec('UPDATE `v4_great` SET `due` = 0 WHERE `id` = ? AND `head` = ?', [$house, $id]);      // it wants a head, and soon
+        $h = great_get($house);
+        if ($h !== null && $db->value('SELECT 1 FROM `v4_lives` WHERE `house` = ? AND `gone` = 0 LIMIT 1', [$house]) === null) {
+            great_end($h, 0);                                            // that was the last of them: not left for its turn, which does not come when there are no residents any more
+        }
     }
 }
 
@@ -322,7 +326,7 @@ function great_wedding(array $a, array $b): array
     }
     if ($x === null || $y === null) {                                    // one of them has a family: there is a place at the table, if there is a chair
         [$h, $in, $new] = $x !== null ? [$x, $a, $b] : [$y, $b, $a];
-        if (great_room((int)$h['id'])) {
+        if (great_room((int)$h['id']) && !great_sore((int)$new['userid'], array_keys(great_people((int)$h['id'])))) {
             great_join((int)$h['id'], (int)$new['userid'], 'wed', (int)$in['userid']);
         }
         return ['', (int)$h['id']];
@@ -362,6 +366,8 @@ function great_merge(array $x, array $y, int $spouse): void
     foreach (great_ties($yi) as $t) {                                    // their quarrels and their cousins come with them, where there is not something already
         if ($t['house'] !== $xi && great_tie($xi, $t['house']) === null && ($t['kind'] === 'kin' || great_feud_room($xi))) {
             great_tie_set($xi, $t['house'], $t['kind'], $t['why'], $t['mine'], $t['theirs']);
+            $low = $xi < $t['house'];                                    // as it stood, and since when
+            $db->exec('UPDATE `v4_great_ties` SET `won_a` = ?, `won_b` = ?, `began` = ?, `at` = ? WHERE `a` = ? AND `b` = ?', [$t[$low ? 'won' : 'lost'], $t[$low ? 'lost' : 'won'], $t['began'], $t['at'], min($xi, $t['house']), max($xi, $t['house'])]);
         }
     }
     $db->exec('DELETE FROM `v4_great_ties` WHERE `a` = ?', [$yi]);
@@ -378,8 +384,8 @@ function great_parting(array $a, array $b, bool $sore): string
 {
     global $db;
     $tie = $db->row("SELECT * FROM `v4_great_ties` WHERE `kind` = 'kin' AND ((`x` = ? AND `y` = ?) OR (`x` = ? AND `y` = ?)) LIMIT 1", [(int)$a['userid'], (int)$b['userid'], (int)$b['userid'], (int)$a['userid']]);
-    foreach ([$a, $b] as $p) {
-        if ($p['kin'] === 'wed' && (int)$p['house'] > 0 && $db->value('SELECT 1 FROM `v4_great` WHERE `id` = ? AND `head` = ?', [(int)$p['house'], (int)$p['userid']]) === null) {
+    foreach ([[$a, $b], [$b, $a]] as [$p, $o]) {
+        if ($p['kin'] === 'wed' && (int)$p['parent'] === (int)$o['userid'] && (int)$p['house'] > 0 && $db->value('SELECT 1 FROM `v4_great` WHERE `id` = ? AND `head` = ?', [(int)$p['house'], (int)$p['userid']]) === null) {
             great_leave((int)$p['userid']);
         }
     }
@@ -422,7 +428,7 @@ function great_found(int $id = 0): int
     return (int)$db->transaction(function () use ($db, $u, $crest, $motto): int {
         $now = time();
         $id = (int)$u['userid'];
-        $house = (int)$db->insert('v4_great', ['name' => $u['last'], 'crest' => $crest, 'motto' => $motto, 'founder' => $id, 'head' => $id, 'city' => (int)$u['home'], 'standing' => intdiv((int)$u['level'], 10), 'size' => 1, 'made' => $now, 'due' => $now]);
+        $house = (int)$db->insert('v4_great', ['name' => $u['last'], 'crest' => $crest, 'motto' => $motto, 'founder' => $id, 'head' => $id, 'city' => (int)$u['home'], 'standing' => intdiv((int)$u['level'], 10), 'size' => 1, 'made' => $now, 'due' => $now, 'worn' => $now]);
         great_join($house, $id, 'first', 0);
         $with = (int)$u['spouse'];
         if ($with > 0 && (int)life_of($with)['house'] === 0) {
@@ -574,17 +580,20 @@ function great_fall_out(array $h, bool $sour = false): bool
 function great_grudge(array $h, array $living): bool
 {
     global $db;
+    $feuds = [];
     foreach (great_ties((int)$h['id']) as $t) {
-        if ($t['kind'] !== 'feud') {
-            continue;
+        if ($t['kind'] === 'feud') {
+            $feuds[] = array_filter(great_people($t['house']), fn (array $p): bool => (int)$p['gone'] === 0);
         }
-        $them = array_filter(great_people($t['house']), fn (array $p): bool => (int)$p['gone'] === 0);
+    }
+    $foes = array_replace([], ...$feuds);                                // whoever is at one of the family's feuds is not called away to the other
+    foreach ($feuds as $them) {
         $at = array_filter($living, fn (array $p): bool => isset($them[(int)$p['rival']]));
         if (count($at) >= 3) {
             continue;
         }
         foreach ($living as $p) {
-            foreach (isset($them[(int)$p['rival']]) ? [] : $them as $o) {
+            foreach (isset($foes[(int)$p['rival']]) ? [] : $them as $o) {
                 if (abs((int)$p['level'] - (int)$o['level']) <= max(4, (int)$p['level'] * 0.3)) {
                     [$x, $y] = [(int)$p['userid'], (int)$o['userid']];
                     $db->exec('UPDATE `v4_residents` SET `rival` = ? WHERE `userid` = ?', [$y, $x]);
@@ -638,9 +647,9 @@ function great_turn(int $house = 0): int
         $h['head'] = $db->transaction(fn (): int => great_succeed($h, $living, $seats, $people[(int)$h['head']]
             ?? $db->row('SELECT `l`.*, `u`.`username` FROM `v4_lives` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`userid` = ?', [(int)$h['head']]) ?? []));
     }
-    if ((int)$h['due'] > 0 && date('Y-m-d', (int)$h['due']) !== date('Y-m-d', $now)) {      // the first turn of a day: a name wears, good or bad
+    if ((int)$h['worn'] <= $now - 86400) {                               // once a day a name wears, good or bad
         $h['fame'] = intdiv((int)$h['fame'] * 19, 20);
-        $db->exec('UPDATE `v4_great` SET `fame` = ? WHERE `id` = ?', [$h['fame'], $id]);
+        $db->exec('UPDATE `v4_great` SET `fame` = ?, `worn` = ? WHERE `id` = ?', [$h['fame'], $now, $id]);
     }
     $feud = $db->value("SELECT 1 FROM `v4_great_ties` WHERE `kind` = 'feud' AND (`a` = ? OR `b` = ?) LIMIT 1", [$id, $id]) !== null;
     [$standing, $known] = great_worth($living, $seats, (int)$h['fame'], $feud);

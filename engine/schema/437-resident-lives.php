@@ -3,7 +3,7 @@
 // v4_lives: one row for each resident. `sweet` is whom they are walking out with and `spouse` whom they married; `warmth` is how that is going and `met` when they last sat down together.
 //     `heir` is whom they have picked to come after them. `house`, `kin` and `parent` are their place in a family tree; `gone` is when they hung up their coat
 // v4_life_lines: what has happened to them, a line each, newest last. Never written except when it happened
-// v4_great: a house. `standing` is counted afresh on its turn; `fame` is what it has won and lost, and fades
+// v4_great: a house. `standing` is counted afresh on its turn; `fame` is what it has won and lost, and fades: `worn` is when it last did
 // v4_great_ties: two houses, `a` the lower number: 'kin' by a marriage, or a 'feud'. `x` of house `a` and `y` of house `b` are how it began
 return [
 "CREATE TABLE IF NOT EXISTS `v4_lives` (
@@ -51,6 +51,7 @@ return [
     `known` VARCHAR(8) NOT NULL DEFAULT '',
     `made` INT UNSIGNED NOT NULL,
     `due` INT UNSIGNED NOT NULL DEFAULT 0,
+    `worn` INT UNSIGNED NOT NULL DEFAULT 0,
     `ended` INT UNSIGNED NOT NULL DEFAULT 0,
     KEY `turn` (`ended`, `due`),
     KEY `rank` (`ended`, `standing`),

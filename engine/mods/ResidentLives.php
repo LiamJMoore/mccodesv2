@@ -19,7 +19,7 @@ const MCC_LIFE_EVENINGS = 4;               // evenings before anybody buys a rin
 const MCC_LIFE_LOST = 30 * 86400;          // two who have not managed an evening for so long have let it go
 const MCC_LIFE_NEAR = 15;                  // levels between two who would look at each other
 const MCC_LIFE_MARRIES = 45;               // in a hundred
-const MCC_LIFE_WARM = [-4, 6];             // a marriage at the first is over; it gets no warmer than the second
+const MCC_LIFE_WARM = [-2, 4];             // a marriage at the first is over; it gets no warmer than the second
 const MCC_LIFE_QUARREL = ['hot' => 48, 'proud' => 40, 'sly' => 38, 'cold' => 30, 'nervy' => 28, 'kind' => 14];     // in a hundred evenings
 const MCC_LIFE_RING = [1000, 10];          // what it costs: no more than a player's ring, and one part in ten of what they carry
 const MCC_LIFE_LINES = 14;                 // lines kept of one life: the smallest and oldest go first
@@ -58,7 +58,7 @@ function life_heard(string $kind, int $id, string $text, int $big, int $b = 0): 
 {
     if (($big >= 2 || $kind === 'gang') && isset(MCC_LIFE_BIG[$kind]) && !in_array($kind, ['wed', 'parted', 'heir', 'house', 'fell'], true)) {       // those write their own, to both sides
         life_note($id, $kind, life_past($text), $b);
-        great_deed($id, $kind);
+        preg_match('/^(has lost|has turned the key|has moved on|is closing)\b/', $text) || great_deed($id, $kind);      // nobody thinks more of a family for what it has lost
     }
 }
 
@@ -156,18 +156,19 @@ function life_quarrel(int $a, int $b): string
         WHERE `u`.`userid` = ? AND `u`.`gang` > 0 AND `v`.`gang` > 0 LIMIT 1', [$b, $a]) !== null ? 'war' : '';
 }
 
-/** Somebody to walk out with, in this city: the best of forty who live here, read along the key from a place picked by chance. 0 when there is nobody. */
+/** Somebody to walk out with, in this city: the best of forty who live here, read along the key from a place picked by chance. Somebody of a great house looks among the other houses first (a few hundred people at most), and is less particular there: that is how houses are joined. 0 when there is nobody. */
 function life_match(array $u, array $l): int
 {
     global $db;
     $from = random_int(0, (int)$db->value('SELECT MAX(`userid`) FROM `v4_lives`', [], 0));
     $me = ['gender' => $u['gender']] + $l;
     $best = [0, INF];
-    foreach ([$from, 0] as $start) {
+    foreach ((int)$l['house'] > 0 ? [-1, $from, 0] : [$from, 0] as $start) {
+        $near = $start < 0 ? MCC_LIFE_NEAR * 2 : MCC_LIFE_NEAR;
         foreach ($db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`gender`, `u`.`level`, `u`.`gang`, `u`.`location`, `r`.`trade`, `r`.`rival`, `l`.`last`, `l`.`house`, `l`.`spouse`, `l`.`sweet`, `l`.`gone` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid`
-            WHERE `r`.`state` = 1 AND `r`.`home` = ? AND `r`.`userid` > ? ORDER BY `r`.`userid` LIMIT 40', [(int)$u['location'], $start]) as $x) {
+            WHERE ' . ($start < 0 ? '`l`.`house` > 0 AND `l`.`house` <> ? AND `l`.`spouse` = 0 AND `l`.`sweet` = 0 AND `r`.`state` = 1 AND `u`.`location` = ?' : '`r`.`state` = 1 AND `r`.`home` = ? AND `r`.`userid` > ? ORDER BY `r`.`userid` LIMIT 40'), $start < 0 ? [(int)$l['house'], (int)$u['location']] : [(int)$u['location'], $start]) as $x) {
             $gap = abs((int)$x['level'] - (int)$u['level']);
-            if ((int)$x['sweet'] !== 0 || $gap > MCC_LIFE_NEAR || (int)$x['location'] !== (int)$u['location'] || (int)$x['rival'] === (int)$u['userid'] || !life_could($me, $x)) {
+            if ((int)$x['sweet'] !== 0 || $gap > $near || (int)$x['location'] !== (int)$u['location'] || (int)$x['rival'] === (int)$u['userid'] || !life_could($me, $x)) {
                 continue;
             }
             $far = $gap - ((int)$x['gang'] > 0 && $x['gang'] === $u['gang'] ? 5 : 0) - ((int)$x['house'] > 0 ? 6 : 0);       // a colleague, or somebody with a name
@@ -265,6 +266,7 @@ function life_wed(int $a, int $b): bool
     life_apart($a);
     life_apart($b);
     $db->exec('UPDATE `v4_lives` SET `spouse` = IF(`userid` = ?, ?, ?), `wed` = ?, `met` = ?, `warmth` = 3 WHERE `userid` IN (?, ?)', [$a, $b, $a, $now, $now, $a, $b]);
+    $db->exec("UPDATE `v4_lives` SET `kin` = 'kin' WHERE `userid` IN (?, ?) AND `kin` = 'wed'", [$a, $b]);      // that was by an earlier marriage: they are simply of the family by now
     resident_pay($a, -min(MCC_RING_PRICE, max(0, intdiv((int)$two[$a]['money'], MCC_LIFE_RING[1]))), 'living');
     [$how, $house] = great_wedding($two[$a], $two[$b]);
     life_note($a, 'wed', "married {$y}", $b, $house);
@@ -328,6 +330,13 @@ function life_gang_city(int $gang): array
     return [(int)($c['city'] ?? 0), (int)($c['level'] ?? 0)];
 }
 
+/** The level a company's trade takes: nobody runs one who is not up to it. 0 for none. */
+function life_trade(int $firm): int
+{
+    global $db;
+    return $firm > 0 ? (int)(MCC_FIRMS[(string)$db->value('SELECT `kind` FROM `v4_firms` WHERE `id` = ?', [$firm], '')]['level'] ?? 0) : 0;
+}
+
 /** Pick somebody to come after them: of their own family first, then of their gang; a good way below them, and as near to them as that allows. Returns who, or 0. */
 function life_pick(int $id): int
 {
@@ -335,10 +344,13 @@ function life_pick(int $id): int
     $u = $db->row('SELECT `userid`, `username`, `level`, `gang`, `location` FROM `users` WHERE `userid` = ?', [$id]);
     $l = life_of($id);
     $has = life_holds($id);
+    // up to the trade, if there is a company: that has to be so when it is all there is, and is a point in their favour when there is a gang too (lives_heirs() has the same)
+    $trade = life_trade($has['firm']);
+    $least = $has['gang'] > 0 ? 0 : $trade;
     // `heir` goes first in each order: nobody has two people waiting for them to go, and nobody waits for two
     $may = "SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `l`.`house` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `u`.`userid`
-        WHERE %s AND `u`.`userid` <> ? AND `u`.`level` < ? AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_lives` AS `o` WHERE `o`.`heir` = `u`.`userid`)
-        ORDER BY `l`.`kin` IN ('grown', 'heir') DESC, `u`.`level` DESC LIMIT 1";
+        WHERE %s AND `u`.`userid` <> ? AND `u`.`level` < ? AND `u`.`level` >= {$least} AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_lives` AS `o` WHERE `o`.`heir` = `u`.`userid`)
+        ORDER BY `u`.`level` >= {$trade} DESC, `l`.`kin` IN ('grown', 'heir') DESC, `u`.`level` DESC LIMIT 1";
     $them = (int)$l['house'] > 0 ? $db->row(sprintf($may, '`l`.`house` = ? AND `l`.`gone` = 0' . ($has['gang'] > 0 ? ' AND (`u`.`gang` = ? OR (`u`.`gang` = 0 AND `u`.`level` >= ?))' : '')), [(int)$l['house'], ...($has['gang'] > 0 ? [$has['gang'], life_gang_city($has['gang'])[1]] : []), $id, (int)$u['level']]) : null;
     if ($them === null && $has['gang'] > 0) {
         $them = $db->row(sprintf($may, '`u`.`gang` = ? AND `u`.`user_level` = 0'), [$has['gang'], $id, (int)$u['level'] - 5]);
@@ -350,7 +362,7 @@ function life_pick(int $id): int
     $db->transaction(function () use ($db, $id, $heir, $u, $l, $them): void {
         $db->exec('UPDATE `v4_lives` SET `heir` = ? WHERE `userid` = ?', [$heir, $id]);
         $house = (int)$l['house'];
-        if ($house > 0 && (int)$them['house'] === 0 && great_room($house)) {
+        if ($house > 0 && (int)$them['house'] === 0 && great_room($house) && !great_sore($heir, array_keys(great_people($house)))) {
             great_join($house, $heir, 'heir', $id);
         }
         life_note($id, 'heir', 'took on ' . resident_plain((string)$them['username']) . ', to come after them', $heir, $house);
@@ -429,16 +441,18 @@ function life_retire(?int $now = null): int
     global $db;
     $now ??= time();
     [$level, $days] = MCC_LIFE_OLD;
-    foreach ($db->all('SELECT `l`.`userid`, `l`.`heir` FROM `v4_lives` AS `l` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 AND `r`.`came` < ? INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        WHERE `l`.`heir` > 0 AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`heir`) ORDER BY `r`.`came`, `l`.`userid` LIMIT 5', [$now - $days * 86400, $level]) as $r) {
+    $may = $db->all('SELECT `l`.`userid`, `l`.`heir` FROM `v4_lives` AS `l` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 AND `r`.`came` < ? INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0
+        WHERE `l`.`heir` > 0 AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`heir`) ORDER BY `r`.`came`, `l`.`userid` LIMIT 60', [$now - $days * 86400, $level]);
+    shuffle($may);                                                       // any five of them: one who cannot go must not hold up the rest
+    foreach (array_slice($may, 0, 5) as $r) {
         $id = (int)$r['userid'];
         if (!life_fit((int)$r['heir']) || !resident_may_retire($id)) {
             continue;
         }
         if ($db->attempt(function () use ($id): bool {                   // all of it or nothing: whoever cannot go yet keeps the chair
-            $gang = life_holds($id)['gang'];
             life_hand_over($id);
-            return ($gang === 0 || life_holds($id)['gang'] === 0) && resident_retire($id) > 0;
+            $still = life_holds($id);
+            return $still['gang'] === 0 && $still['firm'] === 0 && resident_retire($id) > 0;
         })) {
             return $id;
         }
@@ -521,9 +535,23 @@ function lives_heirs(): void
     $db->exec('UPDATE `v4_lives` AS `l` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`heir` AND `r`.`state` = 1 SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `r`.`userid` IS NULL');
     // and so is one who has a gang of their own by now, to somebody with a gang or a company to leave
     $db->exec('UPDATE `v4_lives` AS `l` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `l`.`heir` SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND (EXISTS (SELECT 1 FROM `gangs` AS `o` WHERE `o`.`gangPRESIDENT` = `l`.`userid`) OR EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `l`.`userid` AND `f`.`npc` = 1))');
+    // or who has joined another gang since, or may not live where this one does
+    $db->exec('UPDATE `v4_lives` AS `l` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `l`.`userid` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`heir` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
+        SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `u`.`gang` <> `g`.`gangID` AND (`u`.`gang` > 0 OR `u`.`level` < COALESCE(`c`.`cityminlevel`, 0))');
+    // or who has a company of their own, or is not up to the trade of the one that is all there is to leave
+    foreach ($db->all("SELECT `l`.`userid`, `f`.`id`, `u`.`level`, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `l`.`heir`) AS `own`, EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AS `gang`
+        FROM `v4_firms` AS `f` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `f`.`owner` AND `l`.`heir` > 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`heir` WHERE `f`.`npc` = 1 AND `f`.`state` <> 'closed'") as $r) {
+        if ((int)$r['own'] === 1 || ((int)$r['gang'] === 0 && (int)$r['level'] < life_trade((int)$r['id']))) {
+            $db->exec('UPDATE `v4_lives` SET `heir` = 0 WHERE `userid` = ?', [(int)$r['userid']]);
+        }
+    }
+    // or, to somebody who has a house and nothing else, who is not of it any more
+    $db->exec("UPDATE `v4_lives` AS `l` INNER JOIN `v4_great` AS `h` ON `h`.`head` = `l`.`userid` AND `h`.`ended` = 0 INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `y` ON `y`.`userid` = `l`.`heir` SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `y`.`house` <> `h`.`id`
+        AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `l`.`userid` AND `f`.`npc` = 1)");
     $who = $db->all("SELECT `h`.`userid` FROM (SELECT `g`.`gangPRESIDENT` AS `userid` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0 UNION SELECT `head` FROM `v4_great` WHERE `ended` = 0) AS `h`
-        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 ORDER BY `u`.`level` DESC LIMIT 12");
-    foreach ($who as $r) {
+        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 LIMIT 100");
+    shuffle($who);                                                       // any dozen: there is always somebody with nobody to pick, and they must not hold up the rest
+    foreach (array_slice($who, 0, 12) as $r) {
         if (life_pick((int)$r['userid']) > 0) {
             return;
         }
