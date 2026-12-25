@@ -56,15 +56,35 @@ function code_make_off(int $by, string $code, int $percent, int $uses, int $unti
 function code_for_order(int $userid, string $code): array|string
 {
     global $db;
+    // locked before anything else is read: what is read after that has in it every order that got there first
+    $c = $db->row("SELECT * FROM `v4_codes` WHERE `code` = ? AND `kind` = 'off' FOR UPDATE", [code_clean($code)]);
     if (perk_used_today($userid, 'code_try') >= MCC_CODE_TRIES) {
         return 'Too many wrong codes today. Try again tomorrow.';
     }
-    $c = $db->row("SELECT * FROM `v4_codes` WHERE `code` = ? AND `kind` = 'off' FOR UPDATE", [code_clean($code)]);
     if ($c === null || (int)$c['live'] !== 1 || ((int)$c['until_at'] > 0 && (int)$c['until_at'] < time())) {
         return 'That code is not one of ours, or it has ended.';
     }
-    $used = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`buyer` = ?), 0) AS `mine` FROM `v4_orders` WHERE `code` = ? AND (`state` = 'paid' OR (`state` = 'new' AND `created` >= ?))", [$userid, $c['code'], time() - MCC_STORE_OPEN_FOR]);
-    return (int)$used['mine'] > 0 ? 'You have used that code.' : ((int)$used['n'] >= (int)$c['uses_max'] ? 'That code has been used up.' : $c);
+    [$n, $mine] = code_counted($c['code'], $userid);
+    return $mine > 0 ? 'You have used that code.' : ($n >= (int)$c['uses_max'] ? 'That code has been used up.' : $c);
+}
+
+/** The orders a discount code is on, paid or waiting to be paid for, but for the order $but: [all of them, this player's]. */
+function code_counted(string $code, int $userid, int $but = 0): array
+{
+    global $db;
+    $r = $db->row("SELECT COUNT(*) AS `n`, COALESCE(SUM(`buyer` = ?), 0) AS `mine` FROM `v4_orders` WHERE `code` = ? AND `id` <> ? AND (`state` = 'paid' OR (`state` = 'new' AND `created` >= ?))", [$userid, $code, $but, time() - MCC_STORE_OPEN_FOR]);
+    return [(int)$r['n'], (int)$r['mine']];
+}
+
+/** Count a wrong discount code against the day's tries, wherever it was typed. A page that asks about the same one twice counts it once. */
+function code_wrong(int $userid, string $code, string $why): void
+{
+    static $counted = [];
+    $key = $userid . ':' . code_clean($code);
+    if (str_contains($why, 'not one of ours') && !isset($counted[$key])) {
+        $counted[$key] = true;
+        perk_use($userid, 'code_try', MCC_CODE_TRIES);
+    }
 }
 
 /** Only to show the price with a code before the order is made. */
@@ -72,8 +92,8 @@ function code_peek(int $userid, string $code): array|string
 {
     global $db;
     $r = $db->transaction(fn (): array|string => code_for_order($userid, $code));
-    if (is_string($r) && str_contains($r, 'not one of ours')) {
-        perk_use($userid, 'code_try', MCC_CODE_TRIES);
+    if (is_string($r)) {
+        code_wrong($userid, $code, $r);
     }
     return $r;
 }

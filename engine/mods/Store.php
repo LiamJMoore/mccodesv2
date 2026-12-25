@@ -352,15 +352,17 @@ function store_order(int $buyer, int $good, array $o): array|string
         return 'There is no such player.';
     }
     $why = 'The order could not be made.';
+    $wrong = '';
     $id = 0;
-    $db->attempt(function () use ($db, $buyer, $receiver, $g, $cur, $renew, $as_code, $provider, $o, &$why, &$id): bool {
-        // the buyer's row is the lock: two orders at once are counted one after the other
-        players_lock($buyer);
+    $db->attempt(function () use ($db, $buyer, $receiver, $g, $cur, $renew, $as_code, $provider, $o, &$why, &$wrong, &$id): bool {
+        // their rows are the lock: two orders at once, by one buyer or for one receiver, are counted one after the other
+        players_lock($buyer, $receiver);
+        $wrong = '';
         $code = null;
         if (($o['code'] ?? '') !== '') {
             $code = code_for_order($buyer, (string)$o['code']);
             if (is_string($code)) {
-                $why = $code;
+                $why = $wrong = $code;
                 return false;
             }
         }
@@ -375,10 +377,7 @@ function store_order(int $buyer, int $good, array $o): array|string
             return false;
         }
         if ((int)$g['per_player'] > 0) {
-            // counted for whoever receives it; what is still waiting to be paid for counts too
-            $had = (int)$db->value("SELECT COUNT(*) FROM `v4_orders` WHERE `good` = ? AND " . ($as_code ? '`buyer`' : '`receiver`') . " = ? AND (`state` = 'paid' OR (`state` = 'new' AND `created` >= ?))",
-                [$g['id'], $as_code ? $buyer : $receiver, time() - MCC_STORE_OPEN_FOR]);
-            if ($had >= (int)$g['per_player']) {
+            if (store_had($g['id'], $as_code, $as_code ? $buyer : $receiver) >= (int)$g['per_player']) {
                 $why = $receiver === $buyer ? 'You have had that already, or have an order open for it.' : 'They cannot be given another of those.';
                 return false;
             }
@@ -398,7 +397,18 @@ function store_order(int $buyer, int $good, array $o): array|string
         store_log($id, "Order made: {$g['name']}, " . strtoupper($cur) . ' ' . number_format($q['pence'] / 100, 2) . ($renew ? ' a month, renewing' : '') . '. The buyer ticked that they are 18 or have the bill payer\'s permission, and asked for it to start at once.');
         return true;
     });
+    if ($wrong !== '') {
+        code_wrong($buyer, (string)$o['code'], $wrong);          // out here, where it is not undone with the order
+    }
     return $id > 0 ? $db->row('SELECT * FROM `v4_orders` WHERE `id` = ?', [$id]) : $why;
+}
+
+/** How many of a pack somebody has had, or has an order open for, but for the order $but. Counted for whoever receives it, or for the buyer of a gift code. */
+function store_had(int $good, bool $as_code, int $who, int $but = 0): int
+{
+    global $db;
+    return (int)$db->value("SELECT COUNT(*) FROM `v4_orders` WHERE `good` = ? AND `id` <> ? AND " . ($as_code ? '`buyer`' : '`receiver`') . " = ? AND (`state` = 'paid' OR (`state` = 'new' AND `created` >= ?))",
+        [$good, $but, $who, time() - MCC_STORE_OPEN_FOR]);
 }
 
 /** The player changed their mind before paying. */
