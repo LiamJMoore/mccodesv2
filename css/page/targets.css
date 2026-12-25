@@ -14,4 +14,6 @@
 .s-laid .frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 146' fill='none' stroke='%23E5382C' stroke-linecap='round'%3E%3Cpath d='M28 22C66 58 104 92 146 126M142 18C108 54 66 92 26 130' stroke-width='5' opacity='.85'/%3E%3C/svg%3E")}
 .strip .who{flex:1;padding:9px 11px 0;overflow-wrap:anywhere}.strip .who b{font:900 21px/1.1 var(--disp)}
 .strip .acts{flex-wrap:wrap;gap:0 4px;padding:6px 11px 0}.strip .acts .btn{flex:1 1 100%;min-height:44px;box-sizing:border-box}.strip .acts .off,.strip .acts a.off{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px 10px;font-size:14px}
+/* residents worth the walk: how it would go comes first */
+.tg-near b{color:var(--ink)}.tg-near .t-good{color:#8FE0B5}.tg-near .t-bad{color:#F9A7A1}
 @media (max-width:760px){.strip ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-inline:-4px;padding-inline:8px}.frame{height:132px}.strip .frame .face{width:132px;height:132px}.s-now .frame::after,.s-laid .frame::after{background-size:142px 124px}.strip .who,.strip .acts{padding-inline:8px}}

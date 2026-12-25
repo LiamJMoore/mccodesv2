@@ -2,13 +2,12 @@
 declare(strict_types=1);
 
 /**
- * LMCodes: residents in the lists: who of them is up, who is near your level and can be found, and how the hospital and the
+ * LMCodes: residents in the lists: who of them is up, which levels are near yours (ResidentMatch.php has who to fight), and how the hospital and the
  * jail tell them from players. Two numbers wherever people are counted, never one: players first, then residents.
  */
 const MCC_RESIDENT_FRESH = 7200;           // what they were last seen doing is still true for this long
 const MCC_RESIDENT_LATELY = 21600;         // and "lately" is this long
 const MCC_RESIDENT_PAGE = 48;              // windows on one page of the lodging house
-const MCC_RESIDENT_NEAR = 6;               // people a page suggests to somebody looking for a fight
 const MCC_RESIDENT_NEW = 10;               // under this level nobody more than MCC_RESIDENT_ABOVE levels up is suggested
 const MCC_RESIDENT_ABOVE = 2;
 const MCC_LOCKED_RESIDENTS = 40;           // of them listed in the hospital or the jail; players come first, and all of them
@@ -38,33 +37,6 @@ function resident_near_url(int $level): string
 {
     [$from, $to] = resident_near_levels($level);
     return seek_url(['from' => $from, 'to' => $to, 'state' => 'free', 'folk' => 'residents']);
-}
-
-/** Residents whom this player could go and find in this city: near their level, on their feet, in another gang, and nobody whose whereabouts are not told. Those who are up first, then the nearest. One query. */
-function resident_near(array $me, int $most = MCC_RESIDENT_NEAR): array
-{
-    global $db;
-    [$from, $to] = resident_near_levels((int)$me['level']);
-    $now = time();
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1
-        WHERE `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` >= 5 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND NOT (' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . ')
-        ORDER BY ' . resident_awake_sql('r') . ' DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`level`, `u`.`userid` LIMIT ' . $most, [$from, $to, (int)$me['location'], (int)$me['gang'], (int)date('G'), (int)$me['level']]);
-}
-
-/** Under the list of targets: somebody to fight, for whoever has nobody in mind. */
-function resident_near_list(array $me): string
-{
-    $rows = resident_near($me);
-    $more = "<a href='" . e(resident_near_url((int)$me['level'])) . "'>Residents near your level, in every city</a>";
-    if (!$rows) {
-        return "<p class='quiet'>No resident near your level is on their feet in this city. {$more}.</p>";
-    }
-    people_prime(array_column($rows, 'userid'));
-    $out = "<section class='tg-near'><h4>Residents near your level, in this city</h4><p class='quiet'>They are played by the computer, and they hit back. {$more}.</p><ul class='people'>";
-    foreach ($rows as $r) {
-        $out .= people_row($r, "Level {$r['level']}. " . e(resident_doing($r)) . '.', "<a class='btn ghost' href='attack.php?ID={$r['userid']}'>Attack</a>");
-    }
-    return $out . '</ul></section>';
 }
 
 /** "3 players", "1 resident". */

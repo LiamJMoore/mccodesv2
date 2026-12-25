@@ -91,7 +91,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     b = p.get("/targets.php")[2]
     near = [i for i in re.findall(r"attack\.php\?ID=(\d+)", page_of(b))]
     rows = sql(f"SELECT u.level, u.location, u.hospital + u.jail, r.state FROM users u JOIN v4_residents r USING (userid) WHERE u.userid IN ({','.join(near) or 0})")
-    check(len(near) == 6 and all(int(r[0]) <= 7 and r[1:] == ["1", "0", "1"] for r in rows) and first not in near, "targets has six in reach, none over their head, and nobody whose whereabouts are not told", rows)
+    check(3 <= len(near) <= 6 and all(int(r[0]) <= 7 and r[1:] == ["1", "0", "1"] for r in rows) and first not in near, "targets has some in reach (six when there are six real fights to be had: res2_match), none over their head, and nobody whose whereabouts are not told", rows)
     check("the kit" in p.get(f"/attack.php?ID={near[0]}")[2] or "do' value='start'" in p.get(f"/attack.php?ID={near[0]}")[2], "and one press is a fight")
     sql("UPDATE users SET level = 100 WHERE userid = 2")
     b = p.get("/targets.php")[2]
