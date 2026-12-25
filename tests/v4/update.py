@@ -57,8 +57,8 @@ def step(n, *statements):
     write("<?php\nreturn [" + ", ".join('"' + s + '"' for s in statements) + "];\n", repo, "engine", "schema", f"{n}.php")
 
 
-def update(wait=True):
-    p = subprocess.Popen(["bash", os.path.join(home, "copy", "tools", "update.sh")], cwd=top, env={**os.environ, "HOME": home, "LC_ALL": "C.UTF-8"}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+def update(wait=True, **env):
+    p = subprocess.Popen(["bash", os.path.join(home, "copy", "tools", "update.sh")], cwd=top, env={**os.environ, "HOME": home, "LC_ALL": "C.UTF-8", **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     if not wait:
         return p
     out, err = p.communicate(timeout=120)
@@ -333,6 +333,22 @@ try:
         time.sleep(0.3)
         who[0].get("/index.php")
     check(one("SELECT MAX(t_half) FROM users") == "22111", "a page that is stopped half way through a step is followed by one that goes on from there", one("SELECT MAX(t_half) FROM users"))
+
+    print("A server whose command-line PHP cannot run the game")
+    weak = os.path.join(top, "weak")
+    os.mkdir(weak)
+    write(f'#!/bin/sh\nexec "{shutil.which("php")}" -n "$@"\n', weak, "php")               # no php.ini, so no mysqli
+    os.chmod(os.path.join(weak, "php"), 0o755)
+    copies = sorted(glob.glob(home + "/backups-before-updates/*"))
+    version(7)
+    step(907, "CREATE TABLE IF NOT EXISTS t_weak (a INT)")
+    commit("nine")
+    code, out, err = update(PATH=weak + ":" + os.environ["PATH"])
+    check(code == 0 and "nine" in out and "cannot run the game" in err and "not copied first" in err, "the owner is told that the database is not copied first", (code, out, err))
+    check(sorted(glob.glob(home + "/backups-before-updates/*")) == copies and one("SHOW TABLES LIKE 't_weak'") is None, "and that is so: no copy, and the step is still to come")
+    whole()
+    who[0].get("/index.php")                    # whole.php is a public page, and those leave the database as it is
+    check(whole() == "whole 7" and one("SHOW TABLES LIKE 't_weak'") == "t_weak", "the first page a player opens does it", whole())
     faults = one("SELECT GROUP_CONCAT(page, ' ', LEFT(what, 200)) FROM v4_faults")
     check(faults in (None, "NULL"), "and no page broke in all of this", faults)
 finally:

@@ -5,7 +5,8 @@
 #   bash tools/deploy.sh [folder]        the folder is public_html unless you say another
 #
 # On a running site: the new files are laid ready beside it, and the database is copied if it is going to change (the last
-# three such copies are kept in ~/backups-before-updates). A version with two database steps of one number goes no further, nor
+# three such copies are kept in ~/backups-before-updates). Without a command-line PHP that can run the game there is no copy, and
+# you are told so. A version with two database steps of one number goes no further, nor
 # one with a file that PHP cannot read, where there is a command-line PHP of 8.1 or later to ask. Then the gate is shut (engine/Gate.php), the files that differ are
 # moved in, each in one piece, the database is brought up to date, and the gate opens: a second or two, unless a big table has
 # to change. If any of it fails everything is put back as it was, the game goes on, and you are told.
@@ -100,6 +101,9 @@ main() {
                 BACKUP_NAME=before BACKUP_KEEP=3 nice -n 10 bash "$here/tools/backup.sh" "$to" "$home/backups-before-updates" \
                     || echo "The database could not be copied first (see above). The update goes on without." >&2
             fi
+        elif [ -n "$MCC_PHP" ] && [ -z "$bad" ]; then
+            # too old, without mysqli or mbstring, or the database does not answer it
+            echo "The command-line PHP here ($MCC_PHP) cannot run the game or reach its database, so the database is not copied first, and the first page opened brings it up to date" >&2
         fi
         if [ ! -s "$work/changed" ] && [ ! -s "$work/gone" ] && [ "$php$steps" = 10 ] && [ -z "$prev" ]; then
             finished
