@@ -155,7 +155,9 @@ check(end($been) === 'lean' && $been[0] === 'look' && in_array('money', $been, t
 $g = uw_gang($a);
 check($g['arms'] >= 30 && $g['arms_until'] > time() && $g['kitty'] < 900000, 'and have bought what they need out of the kitty', $g);
 check(all_money() === $was, 'the money is in a till now, and none has been made or lost', all_money() - $was);
-$gang = fn (): array => array_slice(open_lines(), $lines);
+$met = fn (): array => array_column($db->all("SELECT `line` FROM `v4_uw_log` WHERE `kind` = 'friend' AND `open` > 0"), 'line');      // who shook hands with whom may be known, and is UnderworldTable.php's to tell
+$gang = fn (): array => array_values(array_diff(array_slice(open_lines(), $lines), $met()));
+check(!preg_grep('/' . preg_quote(city_name(1), '/') . '|first in|envelope/i', $met()), 'a friend they made says nothing of what for', $met());
 check($gang() === [], 'nobody has heard a word of it', $gang());
 $been = until($a, 'hold');
 check(end($been) === 'hold' && covers($a) >= 2, 'then a door at a time', [$been, covers($a), covers($b)]);
