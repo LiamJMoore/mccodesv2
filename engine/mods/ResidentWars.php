@@ -17,7 +17,7 @@ declare(strict_types=1);
  * word is at stake. And a war gives no resident leave to attack a player: only what resident_street() and resident_grudge() call fair.
  */
 const MCC_RESIDENT_WARS = 3;               // between gangs of theirs at once, however few there are...
-const MCC_RESIDENT_WAR_EACH = 8;           // ...and one for every so many gangs, when that is more
+const MCC_RESIDENT_WAR_EACH = 5;           // ...and one for every so many gangs, when that is more
 const MCC_RESIDENT_WAR_LOOK = 30;          // gangs of theirs weighed up for one war, at most
 const MCC_RESIDENT_WAR_ODDS = 8;           // one turn in so many goes to the war, for somebody who is in one
 const MCC_RESIDENT_WAR_ENOUGH = 60;        // with less respect than this they give in to another gang of residents

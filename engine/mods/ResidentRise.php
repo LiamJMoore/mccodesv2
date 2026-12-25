@@ -30,7 +30,7 @@ const MCC_CLUB_DUES = 8;                   // one payment into the kitty is this
 const MCC_CLUB_ENOUGH = 20;                // a gang has to be worth this much to somebody before they join it
 const MCC_CLUB_VOTE = [70, 4, 14 * 86400, 20 * 86400];     // drive it takes to call a vote, days in the gang first, how long a president is left in peace, and how long one who has lost waits
 const MCC_CLUB_AFTER = 30 * 86400;         // before somebody who has lost a gang tries for another
-const MCC_CLUB_WALK = 40;                  // leave together at most: every one of them is a row to lock
+const MCC_CLUB_WALK = 25;                  // leave together at most: every one of them is a row to lock and a pocket to turn out
 const MCC_CLUB_SMALL = [4, 14 * 86400];    // so few residents, in a gang so old, look round for a bigger one
 
 /** Whether this is a resident who is in the city. */
@@ -107,8 +107,10 @@ function resident_club_turn(array $r, array $u): bool
     if ($x === null) {
         return false;
     }
+    // a gang with a month in hand and money for ten more chairs asks nobody for dues
+    $enough = (int)$x['kitty'] > 30 * resident_gang_rent((int)$x['members'], (int)$x['near']) + 10 * MCC_GANG_ROOM_PRICE;
     if ((int)$x['gangPRESIDENT'] === $id) {
-        return resident_club_pay($u, 2);
+        return !$enough && resident_club_pay($u, 2);
     }
     $c = resident_club($id);
     if (resident_club_fed_up($r, $u, $x)) {
@@ -123,10 +125,10 @@ function resident_club_turn(array $r, array $u): bool
         }
     }
     [$drive, $days, $peace] = MCC_CLUB_VOTE;
-    if (resident_drive($id) >= $drive && (int)$u['daysingang'] >= $days && $c['rest'] <= time() && (int)$x['chair_at'] <= time() - $peace && random_int(1, 6) === 1) {
+    if (resident_drive($id) >= $drive && (int)$u['daysingang'] >= $days && $c['rest'] <= time() && ((int)$x['chair_at'] <= time() - $peace || (int)$x['form'] <= -2) && random_int(1, 6) === 1) {
         return resident_gang_vote($r, $u, $x);
     }
-    return resident_club_pay($u);
+    return !$enough && resident_club_pay($u);
 }
 resident_does('club', 2, fn (array $r, array $u, array $marks): bool => resident_club_turn($r, $u), 'Talking about gangs, quietly');
 
@@ -409,7 +411,7 @@ function resident_gang_vote(array $r, array $u, array $x): bool
         return false;                                                    // they can count as well as anybody
     }
     $for = $not = [];
-    $sits = 10 + 5 * (int)$x['form'] - 6 * (int)$x['broke'];
+    $sits = 5 + 5 * (int)$x['form'] - 6 * (int)$x['broke'];
     foreach ($people as $p) {
         if ($p['id'] === $id || $p['id'] === $old) {
             continue;
@@ -466,8 +468,8 @@ function resident_gang_vote(array $r, array $u, array $x): bool
 }
 
 /**
- * Out, with whoever would come ($with), and next door: a new gang for what they have between them. The followers put in up to half of what they carry. False,
- * and nobody has gone anywhere, when it does not come to the price of a gang.
+ * Out, with whoever would come ($with), and next door: a new gang for what they have between them. The followers put in up to half of what they carry, and no more than it takes: the price, the chairs, and
+ * a week's rent. Whoever has a job on, a post or a place in the line on a precinct's roof, stays behind. False, and nobody has gone anywhere, when it does not come to the price of a gang.
  */
 function resident_gang_walk(array $r, array $u, array $x, array $with, string $why): bool
 {
@@ -479,7 +481,9 @@ function resident_gang_walk(array $r, array $u, array $x, array $with, string $w
         if ($g === null || (int)($rows[$id]['gang'] ?? 0) !== $from || (int)$g['gangPRESIDENT'] === $id) {
             return false;
         }
-        $with = array_values(array_filter($with, fn (int $w): bool => (int)($rows[$w]['gang'] ?? 0) === $from && $w !== (int)$g['gangPRESIDENT']));
+        $busy = $with ? array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_op_crew` WHERE `live` = 1 AND `userid` IN (' . ($in = implode(', ', $with)) . ") UNION SELECT `userid` FROM `v4_siege_men` WHERE `userid` IN ({$in}) UNION SELECT `userid` FROM `v4_gang_posts` WHERE `userid` IN ({$in})
+            UNION SELECT `userid` FROM `v4_gang_debts` WHERE `live` = 1 AND `userid` IN ({$in}) UNION SELECT `userid` FROM `v4_gang_loans` WHERE `back` = 0 AND `userid` IN ({$in}) UNION SELECT `gangACTING` FROM `gangs` WHERE `gangID` = {$from}"), 'userid')) : [];
+        $with = array_values(array_filter($with, fn (int $w): bool => (int)($rows[$w]['gang'] ?? 0) === $from && $w !== (int)$g['gangPRESIDENT'] && !in_array($w, $busy, true)));
         $money = resident_club($id)['saved'];
         $give = [];
         foreach ([$id, ...$with] as $w) {
@@ -500,17 +504,22 @@ function resident_gang_walk(array $r, array $u, array $x, array $with, string $w
         if (count($with) + 2 - MCC_GANG_START_ROOM > max(0, intdiv($money + array_sum($give) - MCC_GANG_PRICE, MCC_GANG_ROOM_PRICE))) {
             return false;
         }
+        $want = MCC_GANG_PRICE + max(0, count($with) + 2 - MCC_GANG_START_ROOM) * MCC_GANG_ROOM_PRICE + 7 * resident_gang_rent(count($with) + 1, (int)$u['level']);
+        $part = min(1.0, max(0, $want - $money) / max(1, array_sum($give)));
         foreach ($give as $w => $sum) {
+            $sum = min($sum, (int)ceil($sum * $part));
             $money += $sum > 0 && resident_pay($w, -$sum, 'savings') ? $sum : 0;
         }
-        foreach ([$id, ...$with] as $w) {
-            gang_remove($g, $w);
+        gang_remove($g, $id);
+        if ($with) {                                                     // gang_remove() for all of them at once: they have nothing on that it would have to see to
+            $in = implode(', ', $with);
+            $db->exec("UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `userid` IN ({$in})");
+            $db->exec("UPDATE `gangs` SET `gangVICEPRES` = 0 WHERE `gangID` = ? AND `gangVICEPRES` IN ({$in})", [$from]);
+            $db->run("INSERT INTO `v4_gang_left` (`userid`, `gang`, `at`) SELECT `userid`, ?, ? FROM `users` WHERE `userid` IN ({$in}) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)", [$from, time()]);
+            $db->run("INSERT INTO `v4_resident_club` (`userid`, `was`) SELECT `userid`, ? FROM `users` WHERE `userid` IN ({$in}) ON DUPLICATE KEY UPDATE `was` = VALUES(`was`), `paid` = 0", [$from]);
         }
         gang_log($from, gang_player_link($id, (string)$u['username']) . ' has walked out' . ($with ? ', and ' . count($with) . ' went with them.' : '.'));
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = GREATEST(?, `members`) - ? WHERE `gang` = ?', [count($with) + 1, count($with) + 1, $from]);
-        foreach ($with as $w) {
-            resident_club_set($w, ['was' => $from, 'paid' => 0]);
-        }
         if (resident_gang_start($r, $u, [$id, ...$with], $money, $from, $why) === 0) {
             throw new RuntimeException('1205: no name for a gang could be found, and nobody walked out after all');          // everything above is undone
         }
@@ -532,9 +541,9 @@ function resident_gang_merge(int $gang): bool
         || gang_close_gangs($gang) || $db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 LIMIT 1', [$gang]) !== null || resident_gang_night($gang)) {
         return false;
     }
-    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `g`.`gangCAPACITY` >= `y`.`members` + ?
+    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `g`.`gangCAPACITY` + FLOOR((`y`.`kitty` + ?) / ' . MCC_GANG_ROOM_PRICE . ') >= `y`.`members` + ?
         AND `y`.`broke` = 0 AND ABS(CAST(`y`.`near` AS SIGNED) - ?) <= 20 AND COALESCE(`c`.`cityminlevel`, 1) <= (SELECT MIN(`level`) FROM `users` WHERE `gang` = ?) ORDER BY `y`.`city` = ? DESC, `y`.`form` DESC, ABS(CAST(`y`.`near` AS SIGNED) - ?) LIMIT 1',
-        [$gang, (int)$x['foe'], (int)$x['members'], (int)$x['members'], (int)$x['near'], $gang, (int)$x['city'], (int)$x['near']]);
+        [$gang, (int)$x['foe'], (int)$x['members'], (int)$x['kitty'], (int)$x['members'], (int)$x['near'], $gang, (int)$x['city'], (int)$x['near']]);
     if ($to === null) {
         // nobody would have them: the last one turns out the light, sooner or later
         if ((int)$x['members'] <= 1 && $old && random_int(1, 5) === 1) {
@@ -544,21 +553,27 @@ function resident_gang_merge(int $gang): bool
         return false;
     }
     $into = (int)$to['gang'];
-    $people = gang_close_people($gang);
+    $people = [...gang_close_people($gang), (int)$to['gangPRESIDENT']];
     return $db->transaction(function () use ($db, $x, $gang, $to, $into, $people): bool {
-        $rows = gang_lock('SELECT `userid`, `username`, `user_level`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $people ?: [0]);
+        $rows = gang_lock('SELECT `userid`, `username`, `user_level`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $people);
         $gangs = gang_lock('SELECT * FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [$gang, $into]);
         $in = array_filter($rows, fn (array $p): bool => (int)$p['gang'] === $gang);
-        if (count($gangs) !== 2 || !$in || array_filter($in, fn (array $p): bool => (int)$p['user_level'] !== 0) || gang_close_gangs($gang) || (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$into]) + count($in) > (int)$gangs[$into]['gangCAPACITY']) {
+        if (count($gangs) !== 2 || !$in || array_filter($in, fn (array $p): bool => (int)$p['user_level'] !== 0) || gang_close_gangs($gang)) {
             return false;
         }
         $n = count($in);
+        // the kitties go together first, and pay for the chairs there are too few of
+        $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` + ? WHERE `gang` = ?', [(int)$db->value('SELECT `kitty` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang], 0), $into]);
+        $short = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$into]) + $n - (int)$gangs[$into]['gangCAPACITY'];
+        if ($short > 0 && !resident_gang_chairs($into, (int)$to['gangPRESIDENT'], $short)) {
+            throw new RuntimeException('1205: they cannot be seated, and nothing has happened');
+        }
         $ids = implode(', ', array_keys($in));
         $boss = (int)$x['gangPRESIDENT'];
         [$name, $other] = [gang_plain($gangs[$gang]['gangNAME']), gang_plain($gangs[$into]['gangNAME'])];
         $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$ids})", [$into]);
         $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids})", [(int)$to['city']]);
-        $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` + ?, `members` = `members` + ? WHERE `gang` = ?', [(int)$db->value('SELECT `kitty` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang], 0), $n, $into]);
+        $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + ? WHERE `gang` = ?', [$n, $into]);
         $who = ($n === 1 ? 'the last of them' : "all {$n} of them");
         gang_log($into, e($name) . " have come in with us, {$who}.");
         resident_news('gang', $boss, "has taken {$name} into {$other}, {$who}", (int)$to['city'], 2, (int)$to['gangPRESIDENT'], $into);

@@ -65,7 +65,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     listed = re.search(r"<ul class='rs-gangs'>(.*?)</ul>", body, re.S)
     check(listed and listed.group(1).count("<li>") == 20 and "of 150." in body, "the residents' page has twenty of them, and says how many there are")
     body = look("/gangs.php?action=view&ID=3001")
-    check("Gang number 1 (residents)" in body and "Level 16." in body, "one they founded has a page like the others, and says who it takes", re.findall(r"Level \d+\.", body)[:3])
+    check("Gang number 1" in body and "Level 16." in body, "one they founded has a page like the others, and says who it takes", re.findall(r"Level \d+\.", body)[:3])
     for path in ("/gangcentral.php", "/gangcentral.php?p=3", "/gangcentral.php?fit=1", "/gangs.php?action=view&ID=3000", "/pacts.php", "/spy.php", "/siege.php", "/turf.php", "/stats.php", "/halloffame.php", "/yourgang.php"):
         look(path)
     for act in ("house", "members", "vault", "wars", "ladder", "events"):

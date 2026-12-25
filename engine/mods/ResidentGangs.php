@@ -38,7 +38,7 @@ const MCC_RESIDENT_GANG_FALL = 15;         // one a day gives up, for every so m
 const MCC_RESIDENT_GANG_FORGET = 4;        // a week takes this part of what they are over or under a new gang's respect: people forget
 const MCC_RESIDENT_GANG_FAME = [25, 50, 100, 200, 400];      // so many members is news
 const MCC_RESIDENT_GANG_LIST = 20;         // on residents.php
-const MCC_RESIDENT_RENT = [0.02, 40];      // each member costs this part of what one of them carries (resident_pocket) a day, and as much again for every so many members there are
+const MCC_RESIDENT_RENT = [0.035, 50];     // each member costs this part of what one of them carries (resident_pocket) a day, and as much again for every so many members there are
 const MCC_RESIDENT_TURF = 24;              // influence one of their gangs gathers in a week (10 are needed to hold a city; a crime is 1, a fight 5)...
 const MCC_RESIDENT_TURF_BIG = [2, 60];     // ...and where no players' gang has a foothold, so much more for each member over ten, up to this
 const MCC_RESIDENT_VAULT = 50000;          // what they keep in the vault besides what players have put in
@@ -153,13 +153,25 @@ function resident_gang_keep(array $x): bool
     $db->exec('UPDATE `v4_resident_gangs` SET `members` = ?, `near` = ?, `form` = ?, `fame` = ?, `kitty` = ?, `broke` = ?, `rent_at` = ?, `chair_at` = IF(`chair_at` = 0, ?, `chair_at`) WHERE `gang` = ?', [$members, $near, $form, $fame, $kitty, $broke, $rent_at, $now, $g]);
     $free = (int)$db->value('SELECT `gangCAPACITY` FROM `gangs` WHERE `gangID` = ?', [$g], 0) - $members;
     $places = $free > MCC_RESIDENT_GANG_KEEP ? 0 : min(intdiv(max(0, $kitty - 3 * resident_gang_rent($members, $near)), MCC_GANG_ROOM_PRICE), max(2, intdiv($members, 4)), MCC_GANG_ROOM_AT_ONCE);
-    if ($places > 0) {
-        // through the vault and the order a president gives, at the price a president pays
-        $cost = $places * MCC_GANG_ROOM_PRICE;
-        vault_give($g, $cost);
-        gang_buy_room($g, $boss, $places)['ok'] ? $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` - ? WHERE `gang` = ?', [$cost, $g]) : vault_take($g, $cost);
-    }
+    $places > 0 && resident_gang_chairs($g, $boss, $places);
     return $day;
+}
+
+/** Chairs out of the kitty: through the vault and by the order a president gives, at the price a president pays. In a transaction. */
+function resident_gang_chairs(int $gang, int $boss, int $places): bool
+{
+    global $db;
+    $cost = $places * MCC_GANG_ROOM_PRICE;
+    if ($db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` - ? WHERE `gang` = ? AND `kitty` >= ?', [$cost, $gang, $cost]) !== 1) {
+        return false;
+    }
+    vault_give($gang, $cost);
+    if (gang_buy_room($gang, $boss, $places)['ok']) {
+        return true;
+    }
+    vault_take($gang, $cost);
+    $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` + ? WHERE `gang` = ?', [$cost, $gang]);
+    return false;
 }
 
 /** A gang of theirs, or a players', as the record prints it. */
@@ -433,7 +445,7 @@ function resident_gang_fold(int $gang, bool $fall = false): void
             $clout = array_column($db->all('SELECT `userid`, `clout` FROM `v4_resident_sway` WHERE `userid` IN (' . implode(', ', array_map(fn (array $r): int => (int)$r['userid'], $residents)) . ')'), 'clout', 'userid');
             $weight = fn (array $r): int => resident_gang_weight((int)$r['userid'], (int)$r['level'], (int)($clout[$r['userid']] ?? 0));
             usort($residents, fn (array $a, array $b): int => $weight($b) <=> $weight($a));
-            resident_gang_seat($gang, (int)$residents[0]['userid'], (int)$residents[1]['userid']);
+            resident_gang_seat($gang, (int)$residents[0]['userid'], isset($players[(int)$g['gangVICEPRES']]) ? (int)$g['gangVICEPRES'] : (int)$residents[1]['userid']);        // a player who has been given that office keeps it
             power_note('gang', 'heir', resident_plain($residents[0]['username']) . ' has the chair of ' . gang_plain($g['gangNAME']) . ', which was empty', ['weight' => 2, 'city' => (int)$db->value('SELECT `city` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang], 0), 'who' => (int)$residents[0]['userid'], 'other' => (int)$g['gangPRESIDENT'], 'gang' => $gang]);
             gang_log($gang, gang_player_link((int)$residents[0]['userid'], $residents[0]['username']) . ' has the chair now.');
             return;
