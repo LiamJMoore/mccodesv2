@@ -16,7 +16,7 @@ if (!isset($cities[$city])) {
 }
 $said = '';
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall'], '', $_POST);
+    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'vote') {
@@ -46,6 +46,9 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'recall') {
         $r = hall_recall($userid, $city);
         $said = $r['why'] !== null ? play_outcome('info', 'Not signed', $r['why']) : ($r['out'] ? play_outcome('jackpot', 'The Don is out', 'Yours was the last name needed. The caretaker has the keys.') : play_outcome('win', 'You signed', 'Your name is on the paper.'));
+    } elseif ($do === 'say') {
+        $why = dons_say($userid, $city, in_str('party', 12, '', $_POST), in_str('stance', 12, '', $_POST));
+        $said = $why === null ? play_outcome('win', 'The others have been told', 'You can say something else tomorrow.') : play_outcome('info', 'Nothing said', $why);
     }
     $cities = hall_state(true);
 }
@@ -62,8 +65,11 @@ $new = hall_is_new($next);                                                  // a
 $race = $new ? hall_race($city, $userid) : null;
 $ballot = $new ? $race['posters'] : hall_ballot($city, $next);
 $cast = $new ? $race['voters'] : array_sum(array_map(intval(...), array_column($ballot, 'votes')));
-$my_vote = $db->row('SELECT `city`, `candidate` FROM `v4_hall_votes` WHERE `week` = ? AND `voter` = ?', [$next, $userid]);
-$my_poster = $db->row('SELECT `city` FROM `v4_hall_candidates` WHERE `week` = ? AND `userid` = ?', [$next, $userid]);
+// their vote, whether they are standing, and the paper against the Don
+$my = $db->row('SELECT `v`.`city`, `v`.`candidate`, `c`.`city` AS `stands`, (SELECT COUNT(*) FROM `v4_hall_recall` WHERE `week` = `x`.`now` AND `city` = `x`.`here`) AS `signed`, (SELECT COUNT(*) FROM `v4_hall_recall` WHERE `week` = `x`.`now` AND `city` = `x`.`here` AND `voter` = `x`.`me`) AS `i_signed`
+    FROM (SELECT ? AS `me`, ? AS `next`, ? AS `now`, ? AS `here`) AS `x` LEFT JOIN `v4_hall_votes` AS `v` ON `v`.`week` = `x`.`next` AND `v`.`voter` = `x`.`me` LEFT JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = `x`.`next` AND `c`.`userid` = `x`.`me`', [$userid, $next, turf_week($now), $city]);
+$my_vote = $my['city'] === null ? null : $my;
+$my_poster = $my['stands'];
 $counted = $my_vote !== null && (int)$my_vote['city'] === $city;           // the count is for those who voted here
 $bar = hall_vote_bar($ir);
 $can_vote = $city === $here && $my_vote === null && $bar === null;
@@ -105,9 +111,26 @@ if ($is_don) {
         . "</div><p class='quiet'>Public works are further down: only you can sign for them. Finish the week with at least one built and the city gives you " . MCC_HALL_STIPEND . ' gold.</p></section>';
 }
 
+// ---- the government of all the cities
+$say = '';
+if ($is_don) {
+    $parties = "<option value=''>No party</option>";
+    foreach (hall_parties() as $k => $p) {
+        $parties .= "<option value='{$k}'" . ($k === $t['party'] ? ' selected' : '') . '>' . e($p['name']) . '</option>';
+    }
+    $stances = '';
+    foreach (MCC_DONS_STANCES as $k => $line) {
+        $stances .= "<option value='{$k}'" . ($k === $t['stance'] ? ' selected' : '') . '>' . e($line) . '</option>';
+    }
+    $wait = (int)$t['stance_at'] + MCC_DONS_SAY_WAIT - $now;
+    $say = "<div class='desk'>" . $form('say', "<div><span><label for='party'>You sit with</label><select id='party' name='party'>{$parties}</select></span><span><label for='stance'>And you will</label><select id='stance' name='stance'>{$stances}</select></span></div><button class='ghost'" . ($wait > 0 ? ' disabled' : '') . '>Tell the others</button><small>'
+        . ($wait > 0 ? 'You can say something else in ' . max(1, (int)ceil($wait / 3600)) . ' h.' : 'Once a day. If the government hangs on your chair and you get up, it falls.') . '</small>') . '</div>';
+}
+echo hall_government_html(hall_government(), $city, $say);
+
 // ---- the election
 $clock = [intdiv($left, 86400) => 'days', intdiv($left % 86400, 3600) . ' ' => 'hours', intdiv($left % 3600, 60) . '  ' => 'min', $left % 60 . '   ' => 'sec'];
-echo "<section class='race'><header><div><h4>Next week's Don</h4><p>" . ($ballot ? $cast . ($cast === 1 ? ' vote' : ' votes') . ' in the box' . ($new ? ', ' . count(array_filter($race['crowds'], fn (array $x): bool => $x['size'] > 0 && $x['to'] !== '')) . ' crowds with a mind of their own' : '') . ', ' . count($ballot) . (count($ballot) === 1 ? ' name' : ' names') . ' on the wall.' : 'Nobody is standing yet.')
+echo "<section class='race'><header><div><h4>Next week's Don</h4><p>" . ($ballot ? $cast . ($cast === 1 ? ' vote' : ' votes') . ' in the box' . ($new ? ', ' . count(array_filter($race['crowds'], fn (array $x): bool => $x['size'] > 0 && $x['to'] !== '')) . ' crowds with a mind of their own' : '') . ($new && $race['polls'] > 0 ? ', ' . number_format($race['polls']) . ' residents who have made up theirs' : '') . ', ' . count($ballot) . (count($ballot) === 1 ? ' name' : ' names') . ' on the wall.' : 'Nobody is standing yet.')
     . ' ' . ($open ? 'New posters until Saturday midnight.' : 'No new posters today: last call to vote.') . "</p></div><div class='count' role='timer' aria-label='Time until the count' data-count='{$left}'>";
 foreach ($clock as $n => $word) {
     echo '<span><b>' . str_pad(trim((string)$n), 2, '0', STR_PAD_LEFT) . "</b><small>{$word}</small></span>";
@@ -132,7 +155,7 @@ $most = $ballot ? max(1, max(array_map(intval(...), array_column($ballot, $new ?
 $sum = max(1, $new ? $race['total'] : $cast);
 $been = $new ? hall_folk_past($city, array_column($ballot, 'soul')) : [];
 if ($new && !$counted) {                                                    // the order would give the count away
-    uasort($ballot, fn (array $a, array $b): int => [$a['soul'] !== '', (int)$a['at'], $a['key']] <=> [$b['soul'] !== '', (int)$b['at'], $b['key']]);
+    uasort($ballot, fn (array $a, array $b): int => [$a['soul'] !== '', $a['resident'], (int)$a['at'], $a['key']] <=> [$b['soul'] !== '', $b['resident'], (int)$b['at'], $b['key']]);
 }
 foreach ($ballot as $p) {
     $id = (int)$p['userid'];
@@ -141,10 +164,10 @@ foreach ($ballot as $p) {
     $mine = $counted && (int)$my_vote['candidate'] === ($soul !== '' ? -hall_folk($soul)['n'] : $id);
     $def = hall_policy((string)$p['policy']);
     echo "<article class='poster" . ($soul !== '' ? ' folk' : '') . "'>" . ($soul !== '' ? souls_face($soul, 132) . '<h5>' . e($p['username']) . "</h5><p class='own'>" . e(hall_folk($soul)['trade']) . '. One of the city&rsquo;s own, not a player.</p>'
-        : art_face_img($id, 132, 'mug') . "<h5><a href='viewuser.php?u={$id}'>" . str_replace('_', '_<wbr>', e($p['username'])) . '</a></h5>')
+        : art_face_img($id, 132, 'mug') . "<h5><a href='viewuser.php?u={$id}'>" . str_replace('_', '_<wbr>', e($p['username'])) . '</a></h5>' . (($p['party'] ?? '') !== '' ? "<p class='own'>" . e(hall_party((string)$p['party'])['name']) . '</p>' : ''))
         . '<blockquote>' . e($p['pledge']) . '</blockquote>' . ($soul !== '' ? "<p class='past'>" . e(hall_folk($soul)['past']) . ($been[$soul] ?? '') . '</p>' : '') . "<div class='promise'><b>" . e($def['name']) . '</b>' . hall_effects_html($def['does']) . '</div>';
     if ($counted) {
-        echo "<div class='tally'><span class='ink' style='--v:" . round($v / $most * 100) . "%'></span><b>{$v}</b> " . ($new ? 'at the count, ' : ($v === 1 ? 'vote, ' : 'votes, ')) . round($v / $sum * 100) . '%' . ($new ? '<small>' . ucfirst(hall_backers($p['votes'], count($p['crowds']))) . '</small>' : '') . '</div>';
+        echo "<div class='tally'><span class='ink' style='--v:" . round($v / $most * 100) . "%'></span><b>{$v}</b> " . ($new ? 'at the count, ' : ($v === 1 ? 'vote, ' : 'votes, ')) . round($v / $sum * 100) . '%' . ($new ? '<small>' . ucfirst(hall_backers($p['votes'], count($p['crowds']), $p['polled'])) . '</small>' : '') . '</div>';
     } elseif ($can_vote) {
         echo $form('vote', '<button>Vote for ' . e($soul !== '' ? hall_folk($soul)['short'] : $p['username']) . '</button>', $soul !== '' ? ['folk' => $soul] : ['for' => $id]);
     }
@@ -174,7 +197,8 @@ echo '</div><p>A policy works on everyone who is standing in the city, wherever 
 if ($new) {
     echo "<details class='policies'><summary>How the count works</summary><p>A player&rsquo;s vote counts " . MCC_HALL_VOTE . '. A crowd counts ' . MCC_HALL_CROWD[0][1] . ' while fewer than ' . MCC_HALL_CROWD[0][0] . ' people have voted here, ' . MCC_HALL_CROWD[1][1] . ' until ' . MCC_HALL_CROWD[1][0] . ' have, and nothing after that.</p>
 <p>A crowd goes to whoever has done most for it in this city since Monday, up to ' . MCC_HALL_FAVOUR_DAY . ' points a day from one player. If nobody has done anything, it stays at home. Whoever wins needs two behind them, voters or crowds, so nobody gets in on their own vote.</p>
-<p>The city&rsquo;s own people stand when players do not. One steps back when a player stands, and the other when three are standing and ' . MCC_HALL_FOLK_BOW . ' people have voted. They take no cut of street crime. Residents neither stand nor vote.</p></details>';
+<p>The city&rsquo;s own people stand when players do not. One steps back when a player stands, and the other when three are standing and ' . MCC_HALL_FOLK_BOW . ' people have voted. They take no cut of street crime.</p>
+<p>Residents stand by the same rules and vote for their own reasons, but all of them in a city together count ' . MCC_HALL_BLOC . ', as much as one player, shared out as they voted. Where no player stands or votes it is their own affair, and they count ' . MCC_HALL_BLOC_ALONE . '. A tie goes to whoever more players voted for, and then to a player.</p></details>';
 } else {
     echo "<p class='quiet'>From the next election on, two of the city&rsquo;s own people stand as well, and the crowds of the city have a say. This one finishes by the rules it began with.</p>";
 }
@@ -208,11 +232,10 @@ echo '</ul><p class="quiet">' . ($is_don ? 'Three can run at once.' : 'The Don s
 
 // ---- no confidence
 if ($c['runs'] !== '') {
-    $names = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`voter` = ?), 0) AS `me` FROM `v4_hall_recall` WHERE `week` = ? AND `city` = ?', [$userid, turf_week(), $city]);
     $need = hall_recall_need((int)$t['votes']);
-    echo "<section class='recall'><div><h4>No confidence</h4><p>{$names['n']} of {$need} names. " . "It takes one more name than voted for them, and at least " . MCC_HALL_RECALL_MIN . '. Then the caretaker has the office until Monday.</p>'
-        . "<span class='bar' role='img' aria-label='{$names['n']} of {$need} names'><i style='--v:" . min(100, round((int)$names['n'] / $need * 100)) . "%'></i></span></div>"
-        . ((int)$names['me'] > 0 ? "<span class='tag'>You signed</span>" : ($is_don || $city !== $here || $bar !== null ? '' : $form('recall', "<button class='danger'>Sign against " . e($c['runs']) . '</button>'))) . '</section>';
+    echo "<section class='recall'><div><h4>No confidence</h4><p>{$my['signed']} of {$need} names. " . "It takes one more name than voted for them, and at least " . MCC_HALL_RECALL_MIN . '. Then the caretaker has the office until Monday.</p>'
+        . "<span class='bar' role='img' aria-label='{$my['signed']} of {$need} names'><i style='--v:" . min(100, round((int)$my['signed'] / $need * 100)) . "%'></i></span></div>"
+        . ((int)$my['i_signed'] > 0 ? "<span class='tag'>You signed</span>" : ($is_don || $city !== $here || $bar !== null ? '' : $form('recall', "<button class='danger'>Sign against " . e($c['runs']) . '</button>'))) . '</section>';
 }
 
 // ---- the portraits on the stairs, players and the city's own
