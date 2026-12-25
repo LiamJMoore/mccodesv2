@@ -97,10 +97,12 @@ $recipe = (int)$db->insert('v3_recipes', ['name' => 'Bat', 'result_item' => 2, '
 $db->run('INSERT INTO `v3_recipe_parts` (`recipe`, `item`, `qty`) VALUES (?, 1, 1)', [$recipe]);
 item_add(2, 1, 1000);
 $db->exec('UPDATE `users` SET `level` = 12');
+$db->exec('DELETE FROM `v4_week_ladder`');
 $was = craft_make(2, $recipe, 12, 100);
 check($was === null && progress_get(2, 'crafted') === 100, 'a hundred made, and the record says so', $was);
 check($has(2, 'crafted_1') && !$has(2, 'crafted_100'), 'the first is worth its medal, and a hundred in one go are not worth the other');
 check($xp(2) === 10 * MCC_SEASON_POINTS['crafted'], 'the season counts ten of a day', $xp(2));
+check($one('SELECT SUM(`points`) FROM `v4_week_ladder` WHERE `userid` = 2') === 10 * MCC_LADDER_POINTS['crafted'], 'and so does the week\'s ladder', $one('SELECT SUM(`points`) FROM `v4_week_ladder` WHERE `userid` = 2'));
 for ($i = 0; $i < 9; $i++) {
     $tomorrow();
     craft_make(2, $recipe, 12, 10);
@@ -141,7 +143,11 @@ $post(4, 7);
 $had = $cash(2);
 bounty_collect(2, 7, 'player1');
 check($cash(2) - $had === 10000 && progress_get(2, 'bounties') === 3, 'a fighter from the tent, who gets up again, is paid for and not counted');
+$db->exec('DELETE FROM `v3_bounties`');
+$post(4, 7);
+check(mission_facts(2, 20)['bounties'] === 0, 'and nobody is sent after one for a mission', mission_facts(2, 20)['bounties']);
 $db->exec('UPDATE `users` SET `user_level` = 1 WHERE `userid` = 7');
+check(mission_facts(2, 20)['bounties'] === 1, 'as they are after a player');
 
 echo "The cells\n";
 $fresh();
@@ -190,6 +196,40 @@ check(progress_get(2, 'contracts') === 1 && progress_get(3, 'contracts') === 1, 
 $db->exec("UPDATE `users` SET `lastip` = '198.51.100.7' WHERE `userid` IN (2, 3)");
 $sign();
 check(progress_get(2, 'contracts') === 1 && progress_get(3, 'contracts') === 1, 'one between two names of the same owner settles, and counts for neither', progress_all(2)['contracts']);
+
+echo "A gang on a roll\n";
+$fresh();
+$db->exec('UPDATE `users` SET `level` = 20, `laston` = UNIX_TIMESTAMP(), `gang` = 0');
+$row = $db->row('SELECT * FROM `users` WHERE `userid` = 4');
+for ($id = 901; $id <= 960; $id++) {                        // ten players from elsewhere, and fifty residents
+    $db->insert('users', ['userid' => $id, 'username' => "crowd{$id}", 'login_name' => "crowd{$id}", 'email' => "c{$id}@example.test", 'user_level' => (int)($id <= 910)] + $row);
+}
+$roll = function (array $wins) use ($db, $one): array {     // [how many full, how many over residents], ...: [count in quarters, paid up to, what each of the five was paid]
+    foreach (['v4_rolls', 'v4_roll_hits', 'gangs'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $db->run("INSERT INTO `gangs` (`gangID`, `gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`) VALUES (1, 'Reds', '', 100, 2, 2, 5, '')");
+    $db->exec('UPDATE `users` SET `gang` = IF(`userid` BETWEEN 2 AND 6, 1, 0), `money` = 0, `crystals` = 0');
+    [$player, $resident, $n] = [901, 911, 0];
+    foreach ($wins as [$full, $part]) {
+        for ($i = 0; $i < $full + $part; $i++) {
+            gang_roll_win($db->row('SELECT * FROM `users` WHERE `userid` = ?', [2 + $n++ % 5]), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$i < $full ? $player++ : $resident++]));
+        }
+    }
+    return [$one('SELECT SUM(`quarters`) FROM `v4_rolls`'), $one('SELECT SUM(`paid`) FROM `v4_rolls`'), array_map('intval', array_column($db->all('SELECT `money` FROM `users` WHERE `gang` = 1 ORDER BY `userid`'), 'money')), $one('SELECT SUM(`crystals`) FROM `users`')];
+};
+$none = [0, 0, 0, 0, 0];
+check(($r = $roll([[1, 40]])) === [8, 0, $none, 0], 'one player beaten and forty residents after them: the residents count for no more than the player', $r);
+check(($r = $roll([[0, 40]])) === [0, 0, $none, 0], 'forty residents and nobody else are no roll at all', $r);
+check(($r = $roll([[5, 0]])) === [20, 5, [500, 500, 500, 500, 500], 0], 'five players are paid for as ever', $r);
+check(($r = $roll([[3, 8]])) === [20, 5, [500, 500, 500, 500, 500], 0], 'a small gang still has the quarters to help it along', $r);
+check(($r = $roll([[8, 40]])) === [64, 10, [2000, 2000, 2000, 2000, 2000], 0], 'a day of eight players and any number of residents is worth two milestones', $r);
+check(($r = $roll([[1, 40], [1, 9]]))[0] === 16, 'and one more player makes room for four more quarters', $r);
+$db->exec('DELETE FROM `users` WHERE `userid` BETWEEN 901 AND 960');
+$db->exec('UPDATE `users` SET `gang` = 0');
+foreach (['v4_rolls', 'v4_roll_hits', 'gangs'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
 
 echo $failed ? "\n{$failed} failed.\n" : "\nEverything passed.\n";
 exit($failed ? 1 : 0);

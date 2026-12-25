@@ -120,14 +120,36 @@ def goods(a, b):
     take(a, fid, n)
     check(firm(fid)["owner"] == 3, "an offer from before the goods were written down is taken as it was")
 
+    # what a place uses goes in the nights, and the better it does the more of it. Nobody can sell that out of the store
+    for kind, good in (("cart", "meat"), ("stand", "papers"), ("garage", "metal")):
+        fid = company(a, kind=kind)
+        room = num_room(fid)
+        state(fid, stock={good: room})
+        n = offer(b, fid)
+        state(fid, stock={good: room * 2 // 5})
+        out = take(a, fid, n)
+        check(n > 0 and room > 9 and firm(fid)["owner"] == 3, f"a {kind} that has done well for three nights is sold as offered for", (out, room))
+    # and a maker that sells a little by hand is not
+    fid = company(a)
+    room = num_room(fid, ", true")
+    state(fid, stock={"beer": room, "grain": 100}, floor=room * 7 // 10)
+    n = offer(b, fid)
+    boss(a, fid, do="sell")
+    left = firm(fid)["st"]["stock"].get("beer", 0)
+    out = take(a, fid, n)
+    check(left == room * 7 // 10 and firm(fid)["owner"] == 2 and "not what it was" in out, "a store the owner has sold a third of is not the one that was offered for", (left, room, out))
+    n = act(b, f"/firms.php?f={fid}", do="unoffer", n=n) and offer(b, fid)
+    out = take(a, fid, n)
+    check(firm(fid)["owner"] == 3, "somebody who offers for what is left has it", out)
+
 
 def has(column):
     return bool(sql(f"SHOW COLUMNS FROM v4_firm_offers LIKE '{column}'"))
 
 
-def num_room(fid):
+def num_room(fid, makes=""):
     r = subprocess.run(["php", "-r", "global $db; $MCC_BOOT = 'public'; $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'localhost']; $_SERVER['PHP_SELF'] = '/test.php'; require 'engine/boot.php'; "
-                        f"echo firm_store_room(firm_get({fid}));"], cwd=ROOT, capture_output=True, text=True)
+                        f"echo firm_store_room(firm_get({fid}){makes});"], cwd=ROOT, capture_output=True, text=True)
     return int(r.stdout)
 
 

@@ -292,7 +292,7 @@ function yg_ladder(array $y): void
     foreach (MCC_ROLL_PAYS as $n => [$money, $crystals]) {
         $pays .= "<tr><th scope='row'>{$n}</th><td>" . gang_sum($money, $crystals) . '</td></tr>';
     }
-    echo "<details class='yg-give' id='roll-rules'><summary>What counts in a roll</summary><table class='yg-pays'><tr><th>At</th><th>Each of you gets</th></tr>{$pays}</table><ul class='yg-rules'><li>One person counts once in a roll.</li><li>Nobody below level " . MCC_ROLL_LEVEL . ' counts at all.</li><li>A quarter, and the clock does not start again: anybody a third of your level or less, not seen for a week, beaten by your gang within the day, or lately one of you.</li><li>From 5 in a row each full win brings respect, and more of it at 25, 50 and 100.</li></ul></details></div></div>';
+    echo "<details class='yg-give' id='roll-rules'><summary>What counts in a roll</summary><table class='yg-pays'><tr><th>At</th><th>Each of you gets</th></tr>{$pays}</table><ul class='yg-rules'><li>One person counts once in a roll.</li><li>Nobody below level " . MCC_ROLL_LEVEL . ' counts at all.</li><li>A quarter, and the clock does not start again: anybody a third of your level or less, not seen for a week, beaten by your gang within the day, lately one of you, or a bot, residents included.</li><li>All the quarters in a roll never count for more than the full wins in it.</li><li>From 5 in a row each full win brings respect, and more of it at 25, 50 and 100.</li></ul></details></div></div>';
 }
 
 /* ---- members ---- */

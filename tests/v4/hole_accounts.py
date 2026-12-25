@@ -102,6 +102,20 @@ def race():
     check(sorted(out) == sorted([str(whole), str(whole // 10)]), "one has it, and the other what is left", out)
 
 
+    for t in ("v4_hall_votes", "v4_hall_candidates", "v3_progress"):
+        sql(f"DELETE FROM {t}")
+    sql("UPDATE users SET location = 1 WHERE userid IN (2, 3, 4)")
+    noon = 1930564800                                           # a Thursday
+    week = side_door(f"hall_next_week({noon})")
+    sql(f"INSERT INTO v4_hall_candidates (week, userid, city, pledge, policy, deposit, at) VALUES ('{week}', 4, 1, 'Lamps for everybody', 'fights', 0, 1)")
+    out, stood = together([lambda: side_door(f"hall_vote(2, 4, {noon}) ?? 'counted'"), lambda: side_door(f"hall_vote(3, 4, {noon}) ?? 'counted'")],
+                          Held(f"SELECT userid FROM v4_hall_candidates WHERE week = '{week}' AND userid = 4 FOR UPDATE"), "v4_hall_candidates")
+    check(stood, "two in front of the box at City Hall", out)
+    check(sorted(o == "counted" for o in out) == [False, True] and num("SELECT COUNT(*) FROM v4_hall_votes") == 1, "one of them has voted", out)
+    sql("DELETE FROM v4_hall_votes")
+    sql("DELETE FROM v4_hall_candidates")
+
+
 def pages(srv):
     print("What the pages say")
     for t in ("v3_loans", "v3_daily", "v4_marks"):
@@ -124,6 +138,35 @@ def pages(srv):
     check("under your roof already" in body and num("SELECT COUNT(*) FROM v3_loans") == 1, "the same player by another name cannot")
     first, second = s.form("/daily.php", {})[0][2], t.form("/daily.php", {})[0][2]
     check("Day 1 claimed" in first and "under your roof" not in first and "Somebody under your roof" in second, "and is told why the envelope is thin")
+    # one browser, and three names one after another: the petition against a Don nobody voted for
+    for table in ("v4_hall_recall", "v4_hall_terms", "v4_household_members", "v4_marks"):
+        sql(f"DELETE FROM {table}")
+    sql("UPDATE users SET level = 5, location = 1, signedup = 1, lastip = '127.0.0.1', lastip_login = '127.0.0.1', money = 20000 WHERE userid IN (2, 3, 4)")
+    sql(f"INSERT INTO v4_hall_terms (city, week, userid, votes) VALUES (1, '{side_door('turf_week()')}', 1, 0)")
+    one, said = Session(srv.base), []
+    for n in (1, 2, 3):
+        one.get("/logout.php")
+        one.login(f"player{n}", f"playerpass{n}")
+        one.get("/index.php")
+        said.append(one.form("/cityhall.php?city=1", {"do": "recall"})[0][2])
+    check("You signed" in said[0] and all("under your roof has signed" in x for x in said[1:]) and num("SELECT COUNT(*) FROM v4_hall_recall") == 1 and num("SELECT ousted FROM v4_hall_terms WHERE city = 1") == 0,
+          "three names in one browser are one name on the petition", (num("SELECT COUNT(*) FROM v4_hall_recall"), num("SELECT ousted FROM v4_hall_terms WHERE city = 1")))
+    sql("DELETE FROM v4_hall_recall")
+    sql("DELETE FROM v4_hall_terms")
+
+    fund = "SELECT IFNULL(SUM(balance), 0) FROM v4_hall_fund"
+    before = num(fund)
+    cash = num("SELECT money FROM users WHERE userid = 2")
+    body = s.form("/cityhall.php?city=1", {"do": "give", "amount": "-5000"})[0][2]
+    check("Nothing given" in body and num("SELECT money FROM users WHERE userid = 2") == cash and num(fund) == before, "a minus sign in the gift box puts nothing in it", (cash - num("SELECT money FROM users WHERE userid = 2"), num(fund) - before))
+    s.form("/cityhall.php?city=1", {"do": "give", "amount": "5000"})
+    check(num("SELECT money FROM users WHERE userid = 2") == cash - 5000 and num(fund) == before + 5000, "and five thousand puts in five thousand")
+
+    sql("UPDATE settings SET conf_value = '' WHERE conf_name = 'resident_power'")
+    code, _, body = s.get("/power.php")
+    kept = (sql("SELECT conf_value FROM settings WHERE conf_name = 'resident_power'") or [[""]])[0][0]
+    check(code == 200 and '"here"' in kept and '"rich"' in kept, "who has the power is counted once, and not again for whoever looks next", kept[:200])
+
     for table in ("v3_turf", "v4_turf_by", "v4_resident_gangs", "gangs"):
         sql(f"DELETE FROM {table}")
     sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangAMENT) VALUES (1, 'Reds', '', 100, 2, 2, 5, '')")
