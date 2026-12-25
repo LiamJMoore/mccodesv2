@@ -25,6 +25,7 @@ const MCC_ROUND_LIVE = [80.0, 8];          // ...before the answer to an open ta
 const MCC_ROUND_RIDE = [3.0, 1];           // ...inside a page, on a host where it can do neither...
 const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes...
 const MCC_ROUND_THRONG = [2500.0, 120];    // ...or this, when there are more than two thousand of them
+const MCC_ROUND_STEPS = [3, 8];            // pieces of house work (resident_house_step) in one minute of the timer's, and how many with more than two thousand of them: what is asked for comes to about eight a minute, and with places for three the companies had their turn every sixth minute and nobody was taken on
 const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_GRACE = 20;                // seconds a page leaves what is due to a clock.php that runs. When it has stopped, pages are this late until MCC_CLOCK_SEEN is over, and then not at all
@@ -141,6 +142,12 @@ function resident_timer(int $last, int $now, int $here = 0, int $late = 0): arra
     return [$most[0] * $times, $most[1] * $times];
 }
 
+/** How many pieces of house work the timer has room for, when it last ran at $last and there are $here of them. Half the round's time is the most they may have between them, whatever this says (resident_run()). */
+function resident_places(int $last, int $now, int $here = 0): int
+{
+    return MCC_ROUND_STEPS[$here > 2000 ? 1 : 0] * resident_times($last, $now);
+}
+
 /** How many minutes the timer has to make up for. */
 function resident_times(int $last, int $now): int
 {
@@ -187,7 +194,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         if ($left() > 0) {
             resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
-        for ($n = 0; $n < $steps && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most for each minute, and only in the first half of the time
+        for ($n = 0; $n < $steps && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: so many at most for each minute (MCC_ROUND_STEPS), and only in the first half of the time
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
         foreach (array_slice($due, 0, $most) as $id) {
