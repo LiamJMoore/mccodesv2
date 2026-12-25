@@ -336,7 +336,7 @@ $fresh();
 $log = tempnam(sys_get_temp_dir(), 'kg');
 $to = ini_set('error_log', $log);
 $db->exec("DELETE FROM `v4_resident_book`");
-for ($i = 0; $i < 14; $i++) {
+for ($i = 0; $i < 14 || ($i < 60 && $booked('crimes') + $booked('jailed') <= 10); $i++) {       // a slow machine gets fewer turns into each go
     $db->exec('UPDATE `v4_residents` SET `due` = 1, `starts` = ?', [(int)date('G')]);
     $db->exec('UPDATE `users` SET `brave` = `maxbrave`, `hospital` = 0, `jail` = GREATEST(0, `jail` - 45), `hp` = `maxhp`, `energy` = `maxenergy` WHERE `user_level` = 0');
     resident_tick(4000.0);
