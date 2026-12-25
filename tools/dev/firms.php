@@ -256,6 +256,7 @@ if (isset($opt['residents'])) {
     require "{$root}/engine/helpers.php";
     require "{$root}/engine/ResidentHooks.php";
     require "{$root}/engine/mods/FirmDesk.php";
+    require "{$root}/engine/mods/ResidentSway.php";
     require "{$root}/engine/mods/ResidentFirms.php";
     printf("%d companies of each, for up to %d days, with one person on the books. 'A day' is profit; the rest are companies closed: badly, because the owner had enough, or shuttered.\n%-18s", $runs, $days, 'kind');
     foreach (['a good owner', 'a slack one'] as $who) {

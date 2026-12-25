@@ -71,7 +71,7 @@ for ($i = 0; $i < 60; $i++) {
 }
 $rows = $db->all('SELECT `x`.*, `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang`) AS `n`, (SELECT COUNT(*) FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
     WHERE `u`.`gang` = `x`.`gang` AND (`r`.`home` <> `x`.`city` OR `u`.`level` < `c`.`cityminlevel`)) AS `stray` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`');
-check(count($rows) === 10 && min(array_column($rows, 'n')) >= 5 && max(array_column($rows, 'n')) <= 9, 'of five to nine residents, and never an eleventh gang', array_column($rows, 'n'));
+check(count($rows) === 10 && min(array_column($rows, 'n')) >= 5 && !array_filter($rows, fn (array $r): bool => (int)$r['n'] > (int)$r['gangCAPACITY'] - MCC_RESIDENT_GANG_KEEP), 'of five residents or more, with two chairs left for players, and never an eleventh old name', array_column($rows, 'n'));
 check(count(array_unique(array_column($rows, 'gangCAPACITY'))) === 1 && (int)$rows[0]['gangCAPACITY'] === 15, 'with fifteen chairs in each');
 check(count(array_unique(array_column($rows, 'city'))) === 10 && array_sum(array_column($rows, 'stray')) === 0, 'one to a city, and all of them live there and may');
 $cities = array_map('intval', array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityminlevel`, `cityid`'), 'cityid'));
@@ -266,7 +266,9 @@ $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$mine]);
 
 /* the end of one, and its name */
 $fresh();
-$db->exec('UPDATE `gangs` SET `gangRESPECT` = 30 WHERE `gangID` IN (?, ?)', [(int)$of('eels')['gang'], (int)$of('widow')['gang']]);
+$few = ['gangRESPECT' => 30, 'members' => 5, 'broke' => 0, 'feud' => time() + 60] + $of('eels');
+check(resident_gang_done($few) && !resident_gang_done(['members' => 10] + $few) && resident_gang_done(['members' => 10, 'gangRESPECT' => 19] + $few), 'a big gang bears more shame than a small one');
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 1 WHERE `gangID` IN (?, ?)', [(int)$of('eels')['gang'], (int)$of('widow')['gang']]);
 [$eels, $widow] = [(int)$of('eels')['gang'], (int)$of('widow')['gang']];
 $db->run('INSERT INTO `gangwars` (`warDECLARER`, `warDECLARED`, `warTIME`) VALUES (?, ?, ?)', [$eels, $widow, time()]);
 $now($eels);
