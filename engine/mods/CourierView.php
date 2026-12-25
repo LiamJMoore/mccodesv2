@@ -30,7 +30,7 @@ function courier_mast(string $name, string $left, string $right, string $under, 
     foreach (['' => 'Front page', 'back' => 'Back numbers', 'ads' => 'Small ads', 'cuttings' => 'Your cuttings'] as $k => $say) {
         $tabs .= "<a href='newspaper.php" . ($k === '' ? '' : "?see={$k}") . "'" . ($on === $k ? " aria-current='page'" : '') . ">{$say}</a>";
     }
-    return "<header class='np-mast'><p><span>{$left}</span><span>{$right}</span></p><h3 style='--n:{$size}'>" . text_show($name) . "</h3><p class='np-under'>{$under}</p><nav aria-label='The paper'>{$tabs}<a href='press.php'>The city writes</a></nav></header>";
+    return "<header class='np-mast'><p><span>{$left}</span><span>{$right}</span></p><h3 style='--n:{$size}'>" . text_show($name) . "</h3><p class='np-under'>{$under}</p><nav aria-label='The paper'>{$tabs}<a href='stories.php'>Up and down</a><a href='press.php'>The city writes</a></nav></header>";
 }
 
 /** The staff's own column. The first line is its headline, if it is short enough to be one. */
@@ -52,7 +52,11 @@ function courier_story(array $s, array $people, string $size, string $art = '', 
     foreach ($size === 'lead' ? array_chunk($s['p'], 2) : [$s['p']] as $part) {
         $body .= '<p>' . implode(' ', array_map(fn (string $t): string => courier_html($t, $people), $part)) . '</p>';
     }
-    if ($size === 'lead' && $s['t'] === 'city') {                              // one long piece: broken in the middle, at a full stop
+    if ($size === 'column') {                                                   // much about one person: they are said to be a resident once
+        $marks = array_combine(array_map(fn (int $id): string => "p{$id}", array_keys($people)), array_values($people)) ?: [];
+        $body = '<p>' . str_replace("\n", '</p><p>', tale_html(implode("\n", array_map(fn (array $part): string => implode(' ', $part), array_chunk($s['p'], count($s['p']) > 6 ? 3 : 2))), $marks)) . '</p>';
+    }
+    if ($size === 'lead' && $s['t'] === 'city' && $s['u'] === '') {                              // one long piece: broken in the middle, at a full stop
         $body = '<p>' . courier_html($s['p'][0], $people) . '</p>';
     }
     $more = $s['u'] !== '' ? " <a class='np-more' href='" . e($s['u']) . "'>" . (['courts' => 'The case list', 'money' => 'More of this'][$s['d']] ?? 'Go and see') . '</a>' : '';
@@ -141,7 +145,16 @@ function courier_sheet(array $e, array $live, array $ads): string
     $part = courier_words('city')['serial'];
     $serial = "<p class='np-over'>Our serial, part " . ($d['part'] + 1) . ' of ' . count($part[1]) . "</p><h4>{$part[0]}</h4><p>" . e($part[1][$d['part']]) . '</p><p><i>' . ($d['part'] + 1 < count($part[1]) ? 'More tomorrow.' : 'The end.') . '</i></p>';
     $box = fn (string $k, string $html): string => "<section class='np-{$k}'>{$html}</section>";
-    $out .= "<div class='np-pages'>" . $box('city', $city) . $box('courts', $courts) . ($talk !== '' ? $box('said', $talk) : '') . $box('sky', $sky) . $box('sport', $sport) . $box('money', $money) . (isset($live['wanted']) ? $box('wanted', $live['wanted']) : '') . '</div>';
+    $rise = '';
+    foreach ($d['tales']['rise'] ?? [] as ['h' => $head, 'p' => $first, 'u' => $to]) {
+        $rise .= "<li><b><a href='" . e($to) . "'>" . courier_html($head, $people, false) . '</a></b> ' . $say($first) . '</li>';
+    }
+    $columns = '';
+    foreach ($d['tales']['columns'] ?? [] as $s) {
+        $columns .= courier_story($s, $people, 'column');
+    }
+    $out .= $columns !== '' ? "<div class='np-columns'>{$columns}</div>" : '';
+    $out .= "<div class='np-pages'>" . $box('city', $city) . ($rise !== '' ? $box('rise', "<h4>Up and down</h4><ul>{$rise}</ul><p><a class='np-more' href='stories.php'>All the stories</a></p>") : '') . $box('courts', $courts) . ($talk !== '' ? $box('said', $talk) : '') . $box('sky', $sky) . $box('sport', $sport) . $box('money', $money) . (isset($live['wanted']) ? $box('wanted', $live['wanted']) : '') . '</div>';
     $out .= "<div class='np-leisure'>" . '<div>' . $box('serial', $serial) . ($live['players'] ?? '') . '</div>' . $box('safe', courier_safe_box($e, $live['safe'] ?? null)) . '</div>';
 
     // small ads

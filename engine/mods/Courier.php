@@ -12,6 +12,7 @@ declare(strict_types=1);
  * In a stored text a player is [[p:12]]; the names as they were that day are kept beside it, so an old edition does not change
  * when somebody changes their name, and staff can take a name or a word out of one (courier_strike()).
  */
+const MCC_COURIER_TALES = 4;                   // risings and fallings in the short list inside
 const MCC_COURIER_TRIES = 3;                // goes at the safe, a day
 const MCC_COURIER_PRIZE = 0.4;              // percent of a day's work for opening it: less than half a juror's fee
 const MCC_COURIER_BACK = 31;                // back numbers on one page of the list
@@ -121,6 +122,7 @@ function courier_names_in(array $facts): array
 function courier_compose(array $news, array $prev, int $no, int $seed, int $to): array
 {
     $r = art_random($seed);
+    $tales = $news['tales']['news'] ?? [];                                       // who rose and who fell (Tales.php). They have the room that players leave
     $avoid = $prev['used'] ?? [];
     $used = [];
     $led = $prev['lead']['t'] ?? '';
@@ -148,12 +150,24 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     }
     $pics = [];
     $features = 0;
+    $tales = array_values(array_filter($tales, fn (array $s): bool => !array_intersect(courier_names_in([$s['h'], ...$s['p']]), $seen)));
+    $tell = function () use (&$tales, &$seen): ?array {                          // the next one about somebody who is not on the page yet
+        foreach ($tales as $i => $s) {
+            $who = courier_names_in([$s['h'], ...$s['p']]);
+            if (!array_intersect($who, $seen)) {
+                unset($tales[$i]);
+                array_push($seen, ...$who);
+                return array_diff_key($s, ['w' => 1]);
+            }
+        }
+        return null;
+    };
     if ($front) {
         $lead = courier_write($front[0], 4, $r, $avoid, $used);
         $lead += ['f' => $front[0]['f']] + array_intersect_key($front[0], ['q' => 1]);     // kept for the outside writer (CourierWriter.php)
         $pics['lead'] = $front[0];
     } else {
-        $lead = courier_feature($no * 3 + $features++);
+        $lead = $tell() ?? courier_feature($no * 3 + $features++);
         $pics['lead'] = ['t' => 'city', 'pic' => ['art' => $lead['art']], 'f' => [], 'by' => 0, 'city' => 0];
     }
     $seconds = [];
@@ -162,7 +176,7 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         isset($pics['second']) ? null : $pics['second'] = $s;
     }
     while (count($seconds) < 3) {                       // the city always has something to say for itself
-        $f = courier_feature($no * 3 + $features++);
+        $f = $tell() ?? courier_feature($no * 3 + $features++);
         $seconds[] = $f;
         isset($pics['second']) ? null : $pics['second'] = ['t' => 'city', 'pic' => ['art' => $f['art']], 'f' => [], 'by' => 0, 'city' => 0];
     }
@@ -212,7 +226,12 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     for ($i = 0; $i < 4; $i++) {
         $ads[] = ($no * 4 + $i) % count($city['ads']);
     }
-    $keep = array_diff_key($news, ['stories' => 1, 'lines' => 1]);
+    $rise = [];
+    foreach (array_slice($tales, 0, MCC_COURIER_TALES) as $s) {
+        $rise[] = ['h' => $s['h'], 'p' => $s['p'][0], 'u' => $s['u']];
+    }
+    $columns = array_map(fn (array $s): array => array_diff_key($s, ['w' => 1, 'art' => 1]), $news['tales']['columns'] ?? []);
+    $keep = array_diff_key($news, ['stories' => 1, 'lines' => 1, 'tales' => 1]) + ['tales' => ['rise' => $rise, 'columns' => $columns]];
     return ['pics' => $pics, 'data' => ['lead' => $lead, 'seconds' => $seconds, 'brief' => $brief, 'said' => array_map(fn (array $s): array => [$s['line'], $s['q']], array_slice(array_values($said), 0, MCC_PRESS_LIST)), 'sky' => $sky, 'ear' => $city['ears'][$no % count($city['ears'])],
         'caption' => $city['captions'][$no % count($city['captions'])], 'ads' => $ads, 'part' => ($no - 1) % count($city['serial'][1]), 'safe' => courier_safe($seed), 'used' => $used] + $keep];
 }
@@ -370,6 +389,7 @@ function courier_make(string $day): int
             $no = (int)($last['no'] ?? 0) + 1;
             $to = strtotime($day);
             $news = courier_gather(strtotime('-1 day', $to), $to, $prev);
+            $news['tales'] = tale_print(strtotime('-1 day', $to), $to, $news['people']);
             if ($last !== null) {                        // how the last safe went
                 $won = $db->all("SELECT `s`.`userid`, `u`.`username` FROM `v4_courier_safe` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`day` = ? AND `s`.`opened` > 0 ORDER BY `s`.`opened`, `s`.`userid` LIMIT 200", [$last['day']]);
                 $first = $won && !isset(courier_hush()[(int)$won[0]['userid']]) ? (int)$won[0]['userid'] : 0;
@@ -440,7 +460,7 @@ function courier_strike(string $day, string $words): int
                 $n++;
             }
         }
-        foreach (['lead', 'lead_was', 'seconds', 'brief', 'said', 'people', 'races', 'wed', 'born', 'market'] as $part) {
+        foreach (['lead', 'lead_was', 'seconds', 'brief', 'said', 'people', 'races', 'wed', 'born', 'market', 'tales'] as $part) {
             if (is_array($data[$part] ?? null)) {
                 array_walk_recursive($data[$part], function (mixed &$v, mixed $k) use ($words, $gone, &$n): void {
                     if (is_string($v) && !in_array($k, ['t', 'u', 'd', 'art'], true)) {
@@ -460,12 +480,37 @@ function courier_strike(string $day, string $words): int
     });
 }
 
+/** Take a story, known by the page it leads to, out of the editions of these days: its place on the front says so, and elsewhere there is one piece fewer. */
+function courier_untell(string $to, string $from, string $until): void
+{
+    global $db;
+    $db->transaction(function () use ($db, $to, $from, $until): void {
+        foreach ($db->all('SELECT `day`, `data`, `head` FROM `v4_courier` WHERE `day` BETWEEN ? AND ? FOR UPDATE', [$from, $until]) as $r) {
+            $data = courier_unpack($r['data']);
+            $was = serialize($data);
+            $other = fn (mixed $s): bool => !is_array($s) || ($s['u'] ?? '') !== $to;
+            if (!$other($data['lead'] ?? null)) {
+                $data['lead'] = ['h' => 'Taken out', 'p' => ['There was a story here. The paper has taken it back, and the space is left as it is.'], 'u' => ''] + $data['lead'];
+                $r['head'] = 'Taken out';
+            }
+            foreach ([&$data['seconds'], &$data['tales']['rise'], &$data['tales']['columns']] as &$part) {
+                $part = array_values(array_filter($part ?? [], $other));
+            }
+            unset($part);
+            if (serialize($data) !== $was) {
+                $db->exec('UPDATE `v4_courier` SET `data` = ?, `head` = ? WHERE `day` = ?', [courier_pack($data), $r['head'], $r['day']]);
+            }
+        }
+    });
+}
+
 /** Keep a player's name out of the editions made from now on, or let it back in. */
 function courier_unname(int $userid, bool $out): void
 {
     global $db;
     $out ? $db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, 'unnamed', '1', ?) ON DUPLICATE KEY UPDATE `value` = '1'", [$userid, time()])
         : $db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'unnamed'", [$userid]);
+    $out ? tale_unname((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], '')) : null;
     $GLOBALS['mcc_perks_stale'][$userid] = true;
 }
 

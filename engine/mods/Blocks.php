@@ -24,6 +24,7 @@ function block_after(int $userid, int $who): void
 {
     marriage_unpropose($userid, $who);
     deal_block($userid, $who);
+    follow_part($userid, $who);
 }
 
 /** Block or unblock somebody from their profile. Returns the outcome to show. */

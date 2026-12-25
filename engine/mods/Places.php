@@ -56,7 +56,7 @@ const MCC_HUBS = [
     ]],
     'people' => ['People', 'chat', 'Who is about, what they are saying, and who is winning.', [
         'Talk' => ['chat.php', 'forums.php', 'feed.php', 'friendslist.php', 'souls.php', 'residents.php', 'kingmaker.php', 'blacklist.php'],
-        'News' => ['announcements.php', 'wire.php', 'newspaper.php', 'newspaper.php?see=ads', 'press.php', 'polling.php', 'cityhall.php', 'blackout.php'],
+        'News' => ['announcements.php', 'stories.php', 'wire.php', 'newspaper.php', 'newspaper.php?see=ads', 'press.php', 'polling.php', 'cityhall.php', 'blackout.php'],
         'Find somebody' => ['search.php', 'userlist.php', 'usersonline.php', 'welcome.php', 'invite.php', 'stafflist.php'],
         'Who is winning' => ['power.php', 'record.php', 'ladders.php', 'halloffame.php', 'history.php', 'founders.php', 'stats.php'],
     ]],
@@ -80,7 +80,7 @@ const MCC_PLACE_LINES = [
     'store.php' => 'Memberships, gold and packs. They keep the game open.', 'purchases.php' => 'What you have bought, and whether it has come.', 'slotsmachine.php' => 'Three reels and a handle.', 'roulette.php' => 'A number, a colour, a small white ball.', 'lucky.php' => 'You do not know what is in it either.',
     'userlist.php' => 'Everybody in the game.', 'usersonline.php' => 'Who is here now.', 'search.php' => 'By name, number, level or city.', 'targets.php' => 'People you could beat.', 'gangwars.php' => 'Who is at war, and who is losing.', 'fedjail.php' => 'Who the staff have put away.',
     'notebook.php' => 'Names you mean to come back to.', 'films.php' => 'Fights, played back blow by blow.', 'power.php' => 'Who runs the government, the gangs and the big companies.', 'record.php' => 'The best at everything there is to be best at.', 'halloffame.php' => 'The top of the city.', 'history.php' => 'What happened here, and who did it.', 'founders.php' => 'The first hundred, in stone.', 'kingmaker.php' => 'Stand behind a resident who is going places.',
-    'stafflist.php' => 'Who looks after the place.', 'stats.php' => 'The whole game in numbers.', 'chat.php' => 'Talk to whoever is about.', 'wire.php' => 'What is happening to everybody else.', 'feed.php' => 'What the city is posting.', 'forums.php' => 'Longer talk, and questions.',
+    'stafflist.php' => 'Who looks after the place.', 'stats.php' => 'The whole game in numbers.', 'chat.php' => 'Talk to whoever is about.', 'wire.php' => 'What is happening to everybody else.', 'stories.php' => 'Who is rising, who is falling, and whoever you follow.', 'feed.php' => 'What the city is posting.', 'forums.php' => 'Longer talk, and questions.',
     'announcements.php' => 'News from the staff.', 'newspaper.php' => 'Yesterday, as the paper tells it.', 'newspaper.php?see=ads' => 'Wanted, for sale, and personal.', 'press.php' => 'Stories written by players.', 'welcome.php' => 'New here, or glad to help somebody who is.', 'polling.php' => 'Questions put to the players.',
     'friendslist.php' => 'People you trust.', 'blacklist.php' => 'People you do not.', 'preferences.php' => 'Your name, password, picture and sounds.', 'app.php' => 'The bar at the bottom, text size and notifications.', 'apidocs.php' => 'A key for tools of your own.', 'tickets.php' => 'Ask the staff.',
     'preport.php' => 'Tell the staff about somebody.', 'helptutorial.php' => 'How everything works, by topic.', 'gamerules.php' => 'What gets you put out.', 'apply.php' => 'Help run the place.', 'decisions.php' => 'What the staff have decided about you, and why.', 'staff.php' => 'The staff\'s own rooms.',

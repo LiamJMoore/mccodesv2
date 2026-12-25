@@ -112,3 +112,6 @@
 .later .home{padding:10px 0 24px}
 @media (max-width:600px){.bars ul{grid-template-columns:1fr;gap:9px}.bars li{grid-template-columns:64px minmax(0,1fr);align-items:center;gap:14px}.bars small{display:inline;margin-left:5px}}
 .main:has(.bars) .n-donate{display:none}
+/* the story to have read today (engine/mods/TalesView.php) */
+.st-card header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0}.page .st-card h4{margin:0}
+.page .st-card h5{margin:8px 0 6px;font:900 30px/1.04 var(--disp);overflow-wrap:anywhere}.page .st-card h5 a{color:var(--ink)!important}.page .st-card p{margin:0 0 6px}.home-slot:has(.st-card){margin-bottom:26px}

@@ -492,9 +492,10 @@ return [
         'go' => ['blackout.php' => 'The Big Blackout']],
     'papers' => ['group' => 'The city', 'title' => 'The Wire and the paper', 'icon' => 'news', 'page' => 'newspaper.php',
         'text' => ['The Wire says what has just happened. The paper comes out once a day with yesterday in it, a safe to try, and small ads. The city&#39;s book keeps what is worth keeping.',
+            'Up and Down tells who rose and who fell, among players and residents alike. Follow a person, a gang or a company there, up to ' . MCC_FOLLOW_MOST . ' of them, and you are told what becomes of them. They are not told.',
             'Write a piece yourself from level ' . MCC_PAPER_LEVEL . '. An editor reads it first, and what is printed pays ' . $m(MCC_PAPER_FEE) . ' and whatever readers tip.'],
         'facts' => ['A small ad' => $m(MCC_ADS_PRICES[1]) . ' for a day', 'To place one' => 'level ' . MCC_ADS_LEVEL],
-        'go' => ['newspaper.php' => 'The paper', 'wire.php' => 'The Wire', 'press.php' => 'Write something', 'history.php' => 'The city&#39;s book']],
+        'go' => ['newspaper.php' => 'The paper', 'wire.php' => 'The Wire', 'stories.php' => 'Up and Down', 'press.php' => 'Write something', 'history.php' => 'The city&#39;s book']],
 
     // ---- power and machines
     'grid' => ['group' => 'Power and machines', 'title' => 'The Grid', 'icon' => 'bolt', 'page' => 'grid.php',

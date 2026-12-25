@@ -19,6 +19,9 @@ return [
     'season' => ['How is my season pass?', 'Now', 'season pass|how is my season|season rewards|what level is my season pass|anything on the season pass|season'],
     'city' => ['What\'s going on in the city?', 'Now', 'what is going on|what is happening|what is going on in the city|what is happening tonight|anything on tonight|any events|events today|what is on today|is anything happening|what is on in town|what is on this week|what is on'],
     'news' => ['Any news for me?', 'Now', 'any news|any messages|have i got mail|any mail|did anything happen|what happened while i was away|what did i miss while i was out|what happened|anything new|do i have any events|has anybody written|unread messages|has the phone rung|what is the news|anything happen to me'],
+    'tale' => ['Who is rising and who is falling?', 'Now', 'who is rising|who is falling|who is on the way up|who is on the way down|tell me the story of the day|what is the big story|who got thrown out|any coups|any scandals|who went bust|which gang fell apart|up and down'],
+    'follow' => ['What became of those I follow?', 'Now', 'what became of those i follow|who do i follow|who am i following|any word of those i follow|what happened to the people i follow|how are the ones i follow doing'],
+    'following' => ['How do I follow somebody?', 'Now', 'how do i follow somebody|how do i follow a gang|how do i stop following somebody|how do i unfollow somebody|how does following work|can i follow a person|stop following somebody'],
     'paper' => ['What are people talking about?', 'Now', 'what are people talking about|gossip|any gossip|what is in the paper|the wire|headlines|city news|what is everybody else doing|what is the word on the street'],
 
     // ---- the player
