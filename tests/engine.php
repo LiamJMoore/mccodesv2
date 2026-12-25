@@ -1270,5 +1270,39 @@ $kept = $db->all("SELECT `what`, `trace` FROM `v4_faults` WHERE `what` LIKE 'Beh
 $db->exec("DELETE FROM `v4_faults` WHERE `what` LIKE 'Behind the page:%'");
 check($out === ['a', 'b', 'c', 'fine'] && count($kept) === 3 && !str_contains(json_encode($kept), 'hunter2secret') && $db->value('SELECT `money` FROM `users` WHERE `userid` = 1') === $was, 'work behind a page fails alone, is undone, and is written down without anybody\'s secrets', [$out, $kept]);
 
+// $set, $db and $h belong to the whole page: work done behind it leans on them, so no page uses the name for something of its own
+$lost = [];
+foreach (glob(dirname(__DIR__) . '/*.php') as $f) {
+    if (in_array(basename($f), ['clock.php', 'kitart.php'], true)) {       // these set the game up themselves
+        continue;
+    }
+    $t = array_values(array_filter(token_get_all((string)file_get_contents($f)), fn ($x): bool => !is_array($x) || !in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+    [$deep, $in, $soon] = [0, [], false];
+    foreach ($t as $i => $x) {
+        if (is_array($x)) {
+            $soon = $soon || ($x[0] === T_FUNCTION && ($t[$i - 1][0] ?? 0) !== T_USE);
+            $deep += in_array($x[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true) ? 1 : 0;
+            if (!$in && !$soon && $x[0] === T_VARIABLE && in_array($x[1], ['$set', '$db', '$h'], true)) {
+                $loop = ($t[$i - 1][0] ?? 0) === T_AS || (($t[$i - 1][0] ?? 0) === T_DOUBLE_ARROW && ($t[$i - 3][0] ?? 0) === T_AS);
+                $gets = ($t[$i + 1] ?? '') === '=' && !(($t[$i + 2][1] ?? '') === 'array_merge' && ($t[$i + 4][1] ?? '') === $x[1]);
+                if ($loop || $gets) {
+                    $lost[] = basename($f) . ':' . $x[2] . ' ' . $x[1];
+                }
+            }
+        } elseif ($x === '{') {
+            $deep++;
+            if ($soon) {
+                [$in[], $soon] = [$deep, false];
+            }
+        } elseif ($x === '}') {
+            if ($in && end($in) === $deep) {
+                array_pop($in);
+            }
+            $deep--;
+        }
+    }
+}
+check($lost === [], 'no page takes the settings, the database or the page frame away from the rest of the game', $lost);
+
 echo $failed ? "\n{$failed} check(s) FAILED\n" : "\nAll engine checks passed.\n";
 exit($failed ? 1 : 0);

@@ -86,8 +86,8 @@ if ($u > 0 && $u !== (int)$userid && $said === '') {
     echo "<p class='lede'>" . count($theirs) . ' of ' . count(MCC_RELICS) . ' things behind glass, each with a card that says who brought it in.</p>'
         . "<p class='walked'><a class='btn ghost' href='viewuser.php?u={$u}'>Their profile</a> <a class='btn ghost' href='museum.php'>Your own cases</a></p>";
     $bare = [];
-    foreach (MCC_RELIC_SETS as $set => [$sname, $line]) {
-        $keys = relics_by_set()[$set];
+    foreach (MCC_RELIC_SETS as $case_of => [$sname, $line]) {
+        $keys = relics_by_set()[$case_of];
         $n = count(array_intersect($keys, array_keys($theirs)));
         if ($n === 0) {
             $bare[] = $sname;
@@ -101,10 +101,10 @@ if ($u > 0 && $u !== (int)$userid && $said === '') {
                 . ($in ? '<p>' . MCC_RELICS[$key][3] . '</p>' : '<small>' . ($have ? 'You hold one' : 'A gap') . '</small>') . '</li>';
         }
         $could = array_values(array_filter($keys, fn (string $k): bool => !isset($theirs[$k]) && ($mine[$k]['qty'] ?? 0) > 0));
-        $w = $wall[$set];
+        $w = $wall[$case_of];
         $plaque = $w['mine'] === null ? "<b>{$n} of 5</b>"
             : "<div class='brass" . ((int)$w['mine']['gilt'] === 1 ? ' gilt' : '') . "'><b>{$name}</b><span>" . ((int)$w['first']['userid'] === $u ? 'First to finish, ' : 'Finished ') . date('j M Y', (int)$w['mine']['at']) . '</span></div>';
-        echo "<section class='case' id='case-{$set}'><header><div><h4>{$sname}</h4><p>{$line}</p></div><div class='prize'>{$plaque}</div></header><ul>{$case}</ul>" . museum_lent($loans[$set] ?? [])
+        echo "<section class='case' id='case-{$case_of}'><header><div><h4>{$sname}</h4><p>{$line}</p></div><div class='prize'>{$plaque}</div></header><ul>{$case}</ul>" . museum_lent($loans[$case_of] ?? [])
             . ($could ? "<p class='record'>" . ui_icon('users', 16) . '<span>They have no ' . relic_name($could[0]) . " on show, and you hold one. <a href='museum.php?t=trade&amp;to=" . e(rawurlencode($them['username'])) . "&amp;give={$could[0]}#desk'>Offer them yours</a></span></p>" : '') . '</section>';
     }
     echo $bare ? "<p class='quiet'>Nothing yet in " . implode(', ', $bare) . '.</p>' : '';
@@ -132,9 +132,9 @@ if ($tab === 'cases') {
     $finished = array_filter($wall, fn ($w) => $w['mine'] !== null);
     // one piece to go comes first, and what is finished comes last
     $order = [];
-    foreach (array_keys(MCC_RELIC_SETS) as $i => $set) {
-        $in = count(array_filter(relics_by_set()[$set], fn (string $k): bool => $mine[$k]['shown'] ?? false));
-        $order[$set] = ($in === 4 ? 0 : ($in === 5 ? 200 : 100)) + $i;
+    foreach (array_keys(MCC_RELIC_SETS) as $i => $case_of) {
+        $in = count(array_filter(relics_by_set()[$case_of], fn (string $k): bool => $mine[$k]['shown'] ?? false));
+        $order[$case_of] = ($in === 4 ? 0 : ($in === 5 ? 200 : 100)) + $i;
     }
     asort($order);
     echo "<dl class='facts'><div><dt>On display from you</dt><dd>{$shown} of " . count(MCC_RELICS) . '</dd></div><div><dt>Sets finished</dt><dd>' . count(array_filter($wall, fn ($w) => $w['mine'] !== null)) . ' of ' . count(MCC_RELIC_SETS)
@@ -144,15 +144,15 @@ if ($tab === 'cases') {
         echo "<section class='visiting'><svg viewBox='0 0 120 90' aria-hidden='true'><path d='M8 30h104v52H8z' fill='#6B5A3C'/><path d='M8 30h104v8H8zM8 74h104v8H8zM52 30h12v52H52z' fill='#83704C'/><path d='M14 38l36 34M106 38L68 72' stroke='#83704C' stroke-width='5'/><path d='M20 10h58l10 10-10 10H20z' fill='#DDAE42'/><path d='M28 17h40M28 23h28' stroke='#181204' stroke-width='3'/><path d='M46 8v24' stroke='none'/></svg><div><h4>Visiting this week: {$show}</h4><p>{$showline} It asks for one spare from every set you have finished, pays a quarter over the desk, and keeps it. "
             . ($lent < MCC_SHOW_WEEK ? 'It will take ' . (MCC_SHOW_WEEK - $lent) . ($lent > 0 ? ' more' : '') . ' from you.' : 'It has taken all it will from you. There is another on Monday.') . '</p></div></section>';
     }
-    foreach (array_keys($order) as $set) {
-        [$name, $line, $money, $crystals] = MCC_RELIC_SETS[$set];
-        $place = $places[$set];
-        $w = $wall[$set];
+    foreach (array_keys($order) as $case_of) {
+        [$name, $line, $money, $crystals] = MCC_RELIC_SETS[$case_of];
+        $place = $places[$case_of];
+        $w = $wall[$case_of];
         $lack = [];
         $first = $w['first'];
         $case = '';
         $done = 0;
-        foreach (relics_by_set()[$set] as $key) {
+        foreach (relics_by_set()[$case_of] as $key) {
             $m = $mine[$key] ?? ['qty' => 0, 'shown' => false];
             [, $grade, $rname, $rline] = MCC_RELICS[$key];
             $done += $m['shown'] ? 1 : 0;
@@ -178,7 +178,7 @@ if ($tab === 'cases') {
         if ($w['mine'] !== null) {
             $gilt = (int)$w['mine']['gilt'] === 1;
             $plaque = "<div class='brass" . ($gilt ? ' gilt' : '') . "'><b>" . e($ir['username']) . '</b><span>' . ((int)$first['userid'] === $userid ? 'First to finish, ' : 'Finished ') . date('j M Y', (int)$w['mine']['at']) . '</span></div>'
-                . ($gilt ? '' : play_form('museum.php', 'museum', "<button class='ghost' id='gild-{$set}'>Gild it: " . MCC_MUSEUM_GILT . ' gold</button>', ['do' => 'gild', 'set' => $set], '', $token));
+                . ($gilt ? '' : play_form('museum.php', 'museum', "<button class='ghost' id='gild-{$case_of}'>Gild it: " . MCC_MUSEUM_GILT . ' gold</button>', ['do' => 'gild', 'set' => $case_of], '', $token));
         }
         // what is missing: where to look for it, and whether somebody has it on the board
         $guide = '';
@@ -198,15 +198,15 @@ if ($tab === 'cases') {
             }
         }
         if ($w['mine'] !== null) {
-            $ask = museum_ask($set, $week);
-            $gone = in_array($week, array_map('intval', array_column($loans[$set] ?? [], 'week')), true);
-            $guide .= museum_lent($loans[$set] ?? []);
+            $ask = museum_ask($case_of, $week);
+            $gone = in_array($week, array_map('intval', array_column($loans[$case_of] ?? [], 'week')), true);
+            $guide .= museum_lent($loans[$case_of] ?? []);
             if (!$gone && $lent < MCC_SHOW_WEEK) {
                 $guide .= "<div class='asks'>" . relic_svg($ask, 40) . "<p>&quot;{$show}&quot; would like a spare <b>" . relic_name($ask) . '</b>.</p>' . (($mine[$ask]['qty'] ?? 0) > 0
-                    ? play_form('museum.php', 'museum', "<button id='lend-{$set}'>Send it: " . money_formatter(museum_lend_price($ask)) . '</button>', ['do' => 'lend', 'set' => $set], '', $token) : '<small>You have none to spare.</small>') . '</div>';
+                    ? play_form('museum.php', 'museum', "<button id='lend-{$case_of}'>Send it: " . money_formatter(museum_lend_price($ask)) . '</button>', ['do' => 'lend', 'set' => $case_of], '', $token) : '<small>You have none to spare.</small>') . '</div>';
             }
         }
-        echo "<section class='case' id='case-{$set}'><header><div><h4>{$name}</h4><p>{$line}</p></div><div class='prize'>" . ($plaque !== '' ? $plaque : "<b>{$done} of 5</b><span>Pays " . money_formatter($money) . " and {$crystals} gold</span>") . "</div></header><ul>{$case}</ul>{$guide}<p class='record'>" . ui_icon('trophy', 16) . "<span>{$record}</span></p></section>";
+        echo "<section class='case' id='case-{$case_of}'><header><div><h4>{$name}</h4><p>{$line}</p></div><div class='prize'>" . ($plaque !== '' ? $plaque : "<b>{$done} of 5</b><span>Pays " . money_formatter($money) . " and {$crystals} gold</span>") . "</div></header><ul>{$case}</ul>{$guide}<p class='record'>" . ui_icon('trophy', 16) . "<span>{$record}</span></p></section>";
     }
     $h->endpage();
     exit;
@@ -232,7 +232,7 @@ foreach (MCC_RELICS as $key => $r) {
     $spares .= $q > 0 ? "<option value='{$key}'>{$r[2]} (" . MCC_RELIC_GRADES[$r[1]] . ($q > 1 ? ", {$q} spare" : '') . ')</option>' : '';
 }
 $needs = $others = '';
-foreach (relics_by_set() as $set => $keys) {
+foreach (relics_by_set() as $case_of => $keys) {
     $n = $o = '';
     foreach ($keys as $key) {
         $opt = "<option value='{$key}'" . ($key === $find ? ' selected' : '') . '>' . relic_name($key) . ' (' . MCC_RELIC_GRADES[MCC_RELICS[$key][1]] . ')</option>';
@@ -278,8 +278,8 @@ if ($have === '') {
     echo "<p class='quiet'>You have nothing loose to trade. <a href='under.php'>There is more where that came from</a>.</p>";
 } else {
     $want = "<option value=''>Nothing: I want cash</option>";
-    foreach (relics_by_set() as $set => $keys) {
-        $want .= "<optgroup label='" . MCC_RELIC_SETS[$set][0] . "'>";
+    foreach (relics_by_set() as $case_of => $keys) {
+        $want .= "<optgroup label='" . MCC_RELIC_SETS[$case_of][0] . "'>";
         foreach ($keys as $key) {
             $want .= "<option value='{$key}'>" . relic_name($key) . (($mine[$key]['shown'] ?? false) || ($mine[$key]['qty'] ?? 0) > 0 ? '' : ' - you need this') . '</option>';
         }
