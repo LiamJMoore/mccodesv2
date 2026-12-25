@@ -714,8 +714,8 @@ function corner_book(int $userid, int $id, int $card, int $slot, string $pick, i
                 return 'Somebody else has just signed that one.';
             }
             $purse = corner_units((int)$me['level'], $o['purse']);
-            // somebody may already know how they would like it to come out. Not on a card where this manager has called something off: he does not come round twice
-            $again = $db->value("SELECT 1 FROM `v4_corner_bouts` WHERE `a_user` = ? AND `state` = 'off' AND `card` = ? AND `slot` < 9 LIMIT 1", [$userid, $card]) !== null;
+            // somebody may already know how they would like it to come out. Not within a week of this manager calling something off, on whatever card, which is as far ahead as the cards go: he does not come round twice
+            $again = $db->value("SELECT 1 FROM `v4_corner_bouts` WHERE `a_user` = ? AND `state` = 'off' AND `done_at` > ? AND `slot` < 9 LIMIT 1", [$userid, $now - 7 * 86400]) !== null;
             $odds = $f['habit'] === 'cards' ? MCC_CORNER_FIX['cards'] : MCC_CORNER_FIX['chance'];
             $fix = !$again && $o['belt'] === '' && $o['rounds'] >= 4 && (int)$me['level'] >= MCC_CORNER_FIX['level'] && $o['chance'] >= 420 && random_int(1, 100) <= $odds;
             $bout = $db->insert('v4_corner_bouts', ['card' => $card, 'slot' => $slot, 'city' => $night['city'], 'tier' => $night['tier'], 'opens' => $night['opens'], 'closes' => $night['closes'], 'weight' => $f['weight'], 'rounds' => $o['rounds'], 'a' => $f['id'], 'b' => $them['id'], 'a_user' => $userid,

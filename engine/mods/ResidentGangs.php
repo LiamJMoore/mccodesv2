@@ -99,7 +99,10 @@ function resident_gang_due(array $x, array &$m): void
         return;
     }
     $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [(int)$x['boss']]);
-    [$day, $did] = $db->transaction(fn (): array => resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]));
+    [$day, $did] = $db->transaction(function () use ($db, $gang, $x, $u): array {
+        $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);         // before anything is read: what is in the vault and who put it there have to be of the same moment
+        return resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]);
+    });
     if ($did && (int)$u['hospital'] === 0 && (int)$u['jail'] === 0) {
         resident_did((int)$u['userid'], 'gang');
     }

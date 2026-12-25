@@ -11,7 +11,7 @@ const MCC_DEAL_BAND = [70, 130];           // percent of today's price a contrac
 const MCC_DEAL_OPEN = 6;                   // contracts a company can have waiting
 const MCC_OFFER_HOURS = 72;
 const MCC_OFFER_SLACK = 100;               // how much worse kept (of 1000) a company may be than when the offer was made
-const MCC_OFFER_GOODS = [34, 60];          // percent of a full store: what may be used up while an offer stands (four days of twelve), and what a maker with a full one is left with after a night (firm_sell_store())
+const MCC_OFFER_GOODS = 60;                // percent of a full store: what a maker with a full one is left with after a night (firm_sell_store())
 const MCC_HIT_DAYS = 3;                    // days between two pieces of rough business by one company, and between two suffered by one
 const MCC_HIT_CHANCE = 55;                 // percent...
 const MCC_HIT_GUARDED = 40;                // ...less this when somebody is paid to stand at the door
@@ -64,6 +64,7 @@ function firm_deal_offer(array &$f, int $with, int $qty, int $total): array|stri
             return 'You do not have that many in the store.';
         }
         $f['st']['stock'][$good] -= $qty;
+        firm_hand_sold($f, $qty);
     } else {
         if ($qty > firm_store_room($f)) {
             return 'Your store holds ' . number_format(firm_store_room($f)) . ' at most.';
@@ -123,6 +124,7 @@ function firm_deal_take(int $id, int $userid, int $total): array|string
                 return false;
             }
             $s['st']['stock'][$d['good']] -= $qty;
+            firm_hand_sold($s, $qty);
         }
         $b['st']['stock'][$d['good']] = (int)($b['st']['stock'][$d['good']] ?? 0) + $qty;
         $s['till'] += $total;
@@ -156,6 +158,7 @@ function firm_deal_undo(array &$f, array $d): void
     }
     if ($d['by_seller']) {
         $f['st']['stock'][$d['good']] = (int)($f['st']['stock'][$d['good']] ?? 0) + (int)$d['qty'];
+        firm_hand_sold($f, -(int)$d['qty']);
     } else {
         $f['till'] += (int)$d['total'];
         firm_book($f['id'], ['goods' => -(int)$d['total']]);
@@ -205,29 +208,30 @@ function firm_seen(array $f): int
     return $f['cond'] * 100 + min(99, count(array_filter($f['st']['units'], fn (array $u): bool => !in_array($u['s'] ?? '', ['empty', 'dry', 'blown'], true))));
 }
 
-/** Whom it comes with, at what wage, what it has on sale and what is in the store. Kept with an offer. */
+/** So many of what a maker makes have left the store by its owner's hand, sold or put down for a contract; below zero when they come back. The nights' own work is not in it. */
+function firm_hand_sold(array &$f, int $n): void
+{
+    $f['st']['hand'] = (int)($f['st']['hand'] ?? 0) + $n;
+}
+
+/** Whom it comes with, at what wage, what it has on sale, what is in the store and how much the owner had ever sold out of it. Kept with an offer. */
 function firm_seen_crew(array $f): array
 {
     $l = $f['st']['line'] ?? null;
-    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null, 'stock' => array_filter($f['st']['stock'] ?? [])];
+    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null, 'stock' => array_filter($f['st']['stock'] ?? []), 'hand' => (int)($f['st']['hand'] ?? 0)];
 }
 
-/** The least of a good that may be in the store now, if there were $n of it when the offer was made: the work of the nights since is no reason to go back on it. */
-function firm_seen_goods(array $f, string $good, int $n): int
-{
-    [$used, $left] = MCC_OFFER_GOODS;
-    return MCC_FIRMS[$f['kind']]['makes'] === $good ? min($n, intdiv(firm_store_room($f, true) * $left, 100) - 1) : $n - intdiv(firm_store_room($f) * $used, 100);
-}
-
-/** Whether that is not so any more: somebody has gone, they cost a tenth more, what was on sale is off it or thought much less of, or the store has been emptied. */
+/** Whether that is not so any more: somebody has gone, they cost a tenth more, what was on sale is off it or thought much less of, or the owner has sold out of the store. */
 function firm_stripped(array $f, array $seen): bool
 {
     $now = firm_seen_crew($f);
     $stay = array_intersect_key($now['hands'], $seen['hands']);
-    foreach ($seen['stock'] ?? [] as $good => $n) {            // an offer from before the goods were written down has none to compare
-        if ((int)($now['stock'][$good] ?? 0) < firm_seen_goods($f, $good, (int)$n)) {
-            return true;
-        }
+    // only what a company makes can be sold out of its store. What it uses goes in the nights, and a busy place uses more: that is no reason to go back on an offer
+    $good = MCC_FIRMS[$f['kind']]['makes'] ?? '';
+    $n = (int)($seen['stock'][$good] ?? 0);                    // an offer from before the goods were written down has none to compare
+    $have = (int)($now['stock'][$good] ?? 0);
+    if ($have < $n && ($now['hand'] > (int)($seen['hand'] ?? 0) || $have < intdiv(firm_store_room($f, true) * MCC_OFFER_GOODS, 100) - 1)) {
+        return true;
     }
     return count($stay) < count($seen['hands']) || array_sum($stay) > array_sum($seen['hands']) * 1.1
         || ($seen['line'] !== null && ($now['line'] === null || $now['line'][0] !== $seen['line'][0] || $now['line'][1] < $seen['line'][1] - MCC_OFFER_SLACK));

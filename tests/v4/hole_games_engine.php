@@ -16,7 +16,19 @@ foreach (glob('engine/mods/*.php') as $f) {
 require 'global_func.php';
 include 'config.php';
 require "class/class_db_{$_CONFIG['driver']}.php";
-$db = new database();
+$db = new class extends database {
+    public array $then = [];                                   // [a piece of a statement, what happens in the city straight after somebody has read that]
+    public function row(string $sql, array $params = []): ?array
+    {
+        $r = parent::row($sql, $params);
+        if ($this->then && str_contains($sql, $this->then[0])) {
+            [, $do] = $this->then;
+            $this->then = [];
+            $do();
+        }
+        return $r;
+    }
+};
 $db->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
 $db->connect();
 $set = array_column($db->all('SELECT `conf_name`, `conf_value` FROM `settings`'), 'conf_value', 'conf_name');
@@ -27,6 +39,10 @@ if (($argv[1] ?? '') === 'home') {
 }
 if (($argv[1] ?? '') === 'open') {
     exit(rig_open_bids((int)$argv[2]) ? 'opened' : 'not yet');
+}
+
+if (($argv[1] ?? '') === 'give') {
+    exit(gang_donate((int)$argv[2], 2, 1000000, 500)['ok'] ? 'given' : 'refused');
 }
 
 $bad = 0;
@@ -49,8 +65,8 @@ $said = function (array $p): string {
 };
 $other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);      // the one who holds the door
 /** Until $n statements like $like are waiting. They wait for $other and nobody else, so they stay there. */
-$waiting = function (string $like, int $n) use ($db): bool {
-    for ($i = 0; $i < 400; $i++) {
+$waiting = function (string $like, int $n, int $looks = 400) use ($db): bool {
+    for ($i = 0; $i < $looks; $i++) {
         $there = array_filter($db->all('SHOW FULL PROCESSLIST'), fn (array $r): bool => ($r['db'] ?? '') === $GLOBALS['_CONFIG']['database'] && ($r['Command'] ?? '') !== 'Sleep' && preg_match($like, (string)$r['Info']) === 1);
         if (count($there) >= $n) {
             return true;
@@ -84,6 +100,63 @@ check(is_array(spy_go_home($late)) && (int)$db->value('SELECT COUNT(*) FROM `use
 $db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `userid` IN (2, 3, 4)');
 $db->exec('DELETE FROM `v4_spies`');
 $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$gang]);
+
+// ---- a residents' gang goes over its books while a player puts something in the vault
+$row = $db->row('SELECT * FROM `users` WHERE `userid` = 4');
+foreach ([901, 902] as $id) {
+    $db->insert('users', ['userid' => $id, 'username' => "Clerk {$id}", 'login_name' => "clerk{$id}", 'email' => "c{$id}@example.test", 'user_level' => 0, 'gang' => 0, 'jail' => 0, 'hospital' => 0] + $row);
+}
+$gang = $db->insert('gangs', ['gangNAME' => 'The Clerks', 'gangPREF' => 'CL', 'gangDESC' => '', 'gangPRESIDENT' => 901, 'gangVICEPRES' => 902, 'gangCAPACITY' => 20, 'gangRESPECT' => 100]);
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` IN (2, 901, 902)', [$gang]);
+$db->exec('UPDATE `users` SET `money` = 1000000, `crystals` = 500, `jail` = 0, `hospital` = 0 WHERE `userid` = 2');
+$db->insert('v4_resident_gangs', ['gang' => $gang, 'charter' => 'none', 'city' => 1, 'made' => time(), 'week' => '2020-W01', 'due' => 1, 'feud' => time() + 86400, 'rent_at' => time(), 'chair_at' => time(), 'members' => 3, 'near' => 5]);
+$beside = null;
+$came = false;
+$db->then = ['AS `theirs`', function () use ($start, $gang, $waiting, &$beside, &$came): void {
+    $beside = $start('give', $gang);
+    for ($i = 0; $i < 400 && !$came; $i++) {                   // until it is in the vault, or in front of it
+        $came = !proc_get_status($beside[0])['running'] || $waiting('/FROM `gangs` WHERE `gangID` IN .* FOR UPDATE/', 1, 1);
+    }
+}];
+$marks = ['fell' => time()];
+resident_gang_due($db->row('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT` AS `boss` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$gang]), $marks);
+$told = $beside === null ? 'nobody came' : $said($beside);
+$have = $db->row('SELECT `g`.`gangMONEY`, `g`.`gangCRYSTALS`, `x`.`kitty`, `x`.`week` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` = ?', [$gang]);
+check($came && $told === 'given' && $have['week'] === turf_week() && (int)$have['gangMONEY'] === 1000000 && (int)$have['gangCRYSTALS'] === 500 && (int)$have['kitty'] === 0, 'what a player puts in the vault while the residents go over their books stays in it', [$came, $told, $have]);
+$db->exec('UPDATE `users` SET `gang` = 0, `daysingang` = 0 WHERE `userid` = 2');
+$db->exec('DELETE FROM `users` WHERE `userid` IN (901, 902)');
+foreach (['gangs' => 'gangID', 'v4_resident_gangs' => 'gang', 'v4_gang_deeds' => 'gang', 'v4_gang_book' => 'gang'] as $t => $key) {
+    $db->exec("DELETE FROM `{$t}` WHERE `{$key}` = ?", [$gang]);
+}
+
+// ---- what is put down for a contract has left the store
+$db->exec('DELETE FROM `v4_firms`');
+$db->exec('DELETE FROM `v4_firm_deals`');
+$firm = [];
+foreach ([2 => ['press', ['papers' => 500]], 3 => ['stand', []]] as $u => [$kind, $stock]) {
+    $firm[$u] = $db->insert('v4_firms', ['owner' => $u, 'class' => 1, 'kind' => $kind, 'name' => "Firm {$u}", 'city' => 1, 'opened' => time() - 864000, 'till' => 100000000, 'day' => firm_today(), 'tended' => firm_today(), 'st' => json_encode(['stock' => $stock] + firm_state_new($kind))]);
+}
+$f = firm_get($firm[2]);
+$f['st']['stock']['papers'] = $n = firm_store_room($f, true);
+$seen = firm_seen_crew($f);
+$q = intdiv($n, 100);
+$deal = firm_deal_offer($f, $firm[3], $q, (int)ceil($q * firm_prices()['papers']));
+firm_save($f);
+$out = [is_array($deal), firm_stripped($f, $seen)];
+$last = fn (): int => (int)$db->value('SELECT MAX(`id`) FROM `v4_firm_deals`');
+$out[] = firm_deal_end($last(), 2);
+$out[] = firm_stripped(firm_get($firm[2]), $seen);
+check($out === [true, true, true, false], 'goods put down for a contract are gone from what somebody offered for, until they come back', $out);
+$b = firm_get($firm[3]);
+$b['st']['stock'] = [];
+$want = min($q, firm_store_room($b));
+$total = (int)ceil($want * firm_prices()['papers']);
+$deal = firm_deal_offer($b, $firm[2], $want, $total);
+firm_save($b);
+$sold = is_array($deal) ? firm_deal_take($last(), 2, $total) : $deal;
+$have = firm_get($firm[2]);
+check(is_array($sold) && firm_stripped($have, $seen) && !firm_stripped($have, firm_seen_crew($have)), 'and so are those that went on somebody else\'s contract', [$sold, $have['st']['stock']]);
+$db->exec('DELETE FROM `v4_firm_deals`');
 
 // ---- the envelopes, and one that comes in while they are being opened
 $db->exec('DELETE FROM `v4_firms`');
@@ -153,9 +226,9 @@ $own = function (int $u, array $as = []) use ($db): int {
 };
 $f = $own(2, ['habit' => 'cards']);
 $night = array_values(array_filter(corner_ahead(5), fn (array $c): bool => $c['slot'] === 0 && $c['opens'] > time() + 40 * 3600))[0];
-$offer = function (int $f, int $u) use ($db, $night): string {
+$offer = function (int $f, int $u, ?array $on = null) use ($db, $night): string {
     $who = corner_camp($db->row('SELECT * FROM `v4_corner_fighters` WHERE `id` = ?', [$f]), corner_help($u, null));
-    $o = array_filter(corner_offers($who, $night, corner_manager($u), corner_feuds($u), []), fn (array $o): bool => $o['chance'] >= 420);
+    $o = array_filter(corner_offers($who, $on ?? $night, corner_manager($u), corner_feuds($u), []), fn (array $o): bool => $o['chance'] >= 420);
     usort($o, fn (array $a, array $b): int => ($a['pick'][0] === 'j' ? 0 : 1) <=> ($b['pick'][0] === 'j' ? 0 : 1));       // off the train, if there is one: those are the rows that were left behind
     return $o ? $o[0]['pick'] : '';
 };
@@ -180,6 +253,34 @@ for ($i = 0; $i < 41; $i++) {
 check($done === 41 && $asked === 0, 'a match called off and made again forty times brings nobody round with an offer', [$done, $asked, $why]);
 $left = [(int)$db->value("SELECT COUNT(*) FROM `v4_corner_bouts` WHERE `a_user` = 2 AND `state` = 'off'"), $town() - $before];
 check($left[0] === 1 && $left[1] <= 3, 'and leaves one line behind it, not forty, and nobody standing about', $left);
+// nor does going from one date to the next
+$later = $asked = 0;
+for ($i = 0; $i < 20; $i++) {
+    $db->exec("DELETE FROM `v4_corner_bouts` WHERE `a_user` = 2");
+    $first = true;
+    $had = [];
+    foreach (corner_ahead(7) as $on) {
+        if (isset($had[$on['card']]) || $on['opens'] <= time() + 7200) {
+            continue;
+        }
+        $db->exec('UPDATE `v4_corner_fighters` SET `camp_at` = ?, `booked` = 0 WHERE `id` = ?', [time(), $f]);
+        $bout = 0;
+        corner_book(2, $f, $on['card'], $on['slot'], $offer($f, 2, $on), $bout);
+        if ($bout < 1) {
+            continue;
+        }
+        $had[$on['card']] = true;
+        if ($first) {
+            $db->exec("UPDATE `v4_corner_bouts` SET `fix` = '' WHERE `id` = ?", [$bout]);
+        } else {
+            $later++;
+            $asked += $db->value('SELECT `fix` FROM `v4_corner_bouts` WHERE `id` = ?', [$bout]) === 'offered' ? 1 : 0;
+        }
+        $first = false;
+        corner_pull_out(2, $bout);
+    }
+}
+check($later >= 40 && $asked === 0, 'nor does calling one off on every date in turn', [$later, $asked]);
 $got = 0;
 for ($i = 0; $i < 400 && $got === 0; $i++) {                   // the first match on a card is as it always was: about one in three for somebody who plays cards
     $db->exec("DELETE FROM `v4_corner_bouts` WHERE `a_user` = 2");

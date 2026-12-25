@@ -454,6 +454,7 @@ function firm_sell_now(array &$f): array|string
     }
     $got = (int)floor($n * firm_prices()[$good] * MCC_FIRM_CITY_PAYS);
     $f['st']['stock'][$good] -= $n;
+    firm_hand_sold($f, $n);
     $f['till'] += $got;
     firm_book($f['id'], ['sales' => $got]);
     return ['got' => $got, 'qty' => $n, 'good' => $good];
