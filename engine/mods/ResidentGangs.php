@@ -400,6 +400,7 @@ function resident_gang_done(array $x): bool
 function resident_charter_rest(int $gang, string $how): void
 {
     global $db;
+    big_gang_gone($gang);                                // nobody pays it any more, and what it had planned is off (BigMoney.php)
     $x = $db->row('SELECT `x`.`charter`, `x`.`city`, `x`.`made`, `x`.`members`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$gang]);
     if ($x === null) {
         return;
