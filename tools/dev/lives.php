@@ -33,6 +33,8 @@ $days = max(1, (int)($o['days'] ?? 30));
 if (isset($o['residents'])) {
     resident_set('resident_target', (string)(int)$o['residents']);
 }
+$db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_clock_at'", [time() + 86400]);        // as if the host's timer ran, or a throng does not come
+$db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `state` = 1', [time() + 3600]);
 while (resident_move_in(5000) > 0);
 $took = [];
 $step = function (string $what, callable $do) use (&$took): mixed {
@@ -86,6 +88,9 @@ for ($day = 0; $day < $days; $day++) {
         $db->exec('UPDATE `v4_resident_gangs` SET `due` = 1');
         resident_gangs_round($m);
         $step('heirs', fn () => lives_heirs());
+    }
+    for ($n = 0; $n < 3; $n++) {
+        (int)$db->value('SELECT COUNT(*) FROM `v4_great` WHERE `ended` = 0') < great_want((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) && $step('found', fn () => great_found());
     }
     $m = [];
     $day % 4 === 0 && resident_firm_open();

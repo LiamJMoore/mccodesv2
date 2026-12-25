@@ -60,7 +60,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql(f"UPDATE v4_lives SET spouse = {here[0]}, wed = 1700000000 WHERE userid = {fam[1]}")
     for i in range(1, 9):
         sql(f"INSERT INTO v4_great_ties (a, b, kind, why, x, y, won_a, won_b, began, at) VALUES ({i}, {i + 9}, '{'feud' if i % 2 else 'kin'}', '{'trade' if i % 2 else 'wed'}', {here[i - 1]}, {here[i + 8]}, 3, 1, 1700000000, 1700000000)")
-    sql(f"INSERT INTO v4_great_ties (a, b, kind, why, began, at) VALUES (1, 30, 'past', 'war', 1700000000, 1700000000)")
+    sql(f"INSERT INTO v4_great_ties (a, b, kind, why, began, at) VALUES (1, 2, 'past', 'war', 1700000000, 1700000000)")
     sql(f"UPDATE users SET username = '<b>Mal</b> O\\'Dell (resident)' WHERE userid = {here[0]}")
     sql("DELETE FROM v4_life_lines")
     for n in range(14):
@@ -68,7 +68,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
 
     b = page_of(p.get("/dynasties.php")[2])
     check(len(re.findall("class='gh-n'", b)) == 40 and b.index("HouseAa</a>") < b.index("HouseBa</a>"), "every house is in the list, the greatest first")
-    check(b.count("<path class='feud'") == 2 and b.count("<path class='kin'") == 2 and "HouseEb" not in b.split("</svg><figcaption>")[0], "the table seats the greatest dozen with a tie, draws what is so today between them, and nothing that is past", (b.count("<path class='feud'"), b.count("<path class='kin'")))
+    check(b.count("<path class='feud'") == 2 and b.count("<path class='kin'") == 2 and "<path class='past'" not in b, "the table seats the greatest dozen with a tie, draws what is so today between them, and nothing that is past", (b.count("<path class='feud'"), b.count("<path class='kin'")))
     check("played by the computer" in b, "and it says who these people are")
     h = page_of(p.get("/dynasties.php?h=1")[2])
     tree = re.search(r"<svg class='gh-tree'.*?</svg>\s*</div>", h, re.S).group(0)

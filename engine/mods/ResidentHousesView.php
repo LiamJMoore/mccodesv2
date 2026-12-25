@@ -87,7 +87,7 @@ function great_table_svg(array $all, array $ties): string
         $turn = 2 * M_PI * $i / count($in) - M_PI / 2;
         $at[$id] = [round(200 + 148 * cos($turn), 1), round(196 + 148 * sin($turn), 1)];
     }
-    $lines = $people = $says = '';
+    $lines = $people = $names = $says = '';
     foreach ($ties as $t) {
         [$a, $b] = [(int)$t['a'], (int)$t['b']];
         if (isset($at[$a], $at[$b])) {
@@ -98,9 +98,10 @@ function great_table_svg(array $all, array $ties): string
         }
     }
     foreach ($at as $id => [$x, $y]) {
-        $people .= "<a href='dynasties.php?h={$id}'><circle cx='{$x}' cy='{$y}' r='31'/>" . str_replace("<svg class='crest'", "<svg class='crest' x='" . ($x - 20) . "' y='" . ($y - 21) . "'", crest_svg((string)$all[$id]['crest'], 40)) . "<text x='{$x}' y='" . ($y + 46) . "'>" . e((string)$all[$id]['name']) . '</text></a>';
+        $people .= "<a href='dynasties.php?h={$id}' aria-label='The House of " . e((string)$all[$id]['name']) . "'><circle cx='{$x}' cy='{$y}' r='31'/>" . str_replace("<svg class='crest'", "<svg class='crest' x='" . ($x - 20) . "' y='" . ($y - 21) . "'", crest_svg((string)$all[$id]['crest'], 40)) . '</a>';
+        $names .= "<text x='{$x}' y='" . ($y + 46) . "'>" . e((string)$all[$id]['name']) . '</text>';                    // over every circle, or the next one along covers the end of a long name
     }
-    return "<figure class='gh-table'><svg viewBox='0 0 400 400' role='group' aria-label='How the houses stand with one another'><circle class='wood' cx='200' cy='196' r='116'/>{$lines}{$people}</svg><figcaption><span class='kin'>Kin by marriage</span><span class='feud'>A feud</span></figcaption><ul class='sr'>{$says}</ul></figure>";
+    return "<figure class='gh-table'><svg viewBox='0 0 400 400' role='group' aria-label='How the houses stand with one another'><circle class='wood' cx='200' cy='196' r='116'/>{$lines}{$people}<g aria-hidden='true'>{$names}</g></svg><figcaption><span class='kin'>Kin by marriage</span><span class='feud'>A feud</span></figcaption><ul class='sr'>{$says}</ul></figure>";
 }
 
 /** The list of houses. */
@@ -132,7 +133,8 @@ function great_list_html(array $all, array $ties): string
 function great_tree_svg(array $h, array $people, array $seats): string
 {
     [$left, $step, $rowh, $face] = [18, 34, 66, 46];
-    $under = $beside = $wed = [];
+    $under = [0 => []];                                                  // a house may be empty until its next turn closes it
+    $beside = $wed = [];
     foreach ($people as $id => $p) {
         $of = (int)$p['parent'];
         if (!isset($people[$of]) || $of === $id) {
@@ -190,7 +192,7 @@ function great_tree_svg(array $h, array $people, array $seats): string
         $room = intdiv(400 - $x - 72, 7);
         $cut = fn (string $s, int $n): string => strlen($s) > $n ? rtrim(substr($s, 0, $n - 2), ' ,') . '..' : $s;
         $hang .= "<a href='viewuser.php?u={$id}'" . ($gone ? " class='gone'" : ($id === (int)$h['head'] ? " class='head'" : '')) . "><rect class='t-frame' x='" . ($x + 14) . "' y='{$y}' width='{$face}' height='{$face}'/><image href='" . art_face_url($id) . "' x='" . ($x + 18) . "' y='" . ($y + 4) . "' width='" . ($face - 8) . "' height='" . ($face - 8) . "'/>"
-            . "<text class='t-name' x='" . ($x + 70) . "' y='" . ($y + 14) . "'>" . e($cut(resident_plain((string)$p['username']), $room)) . "</text><text class='t-sub' x='" . ($x + 70) . "' y='" . ($y + 30) . "'>" . e($cut($is, $room)) . "</text><text class='t-sub t-hold' x='" . ($x + 70) . "' y='" . ($y + 45) . "'>" . e(ucfirst($cut($sub, $room))) . '</text></a>';
+            . "<text class='t-name' x='" . ($x + 70) . "' y='" . ($y + 14) . "'>" . e($cut(resident_plain((string)$p['username']), $room)) . "</text><text class='t-sub' x='" . ($x + 70) . "' y='" . ($y + 30) . "'>" . e($cut($is, $room)) . "</text><text class='t-sub t-hold' x='" . ($x + 70) . "' y='" . ($y + 45) . "'>" . text_show(ucfirst(text_cut($sub, $room))) . '</text></a>';
     }
     return "<svg class='gh-tree' viewBox='0 0 400 {$height}' role='group' aria-label='" . e("The {$h['name']} family tree") . "'>" . str_replace("<svg class='crest'", "<svg class='crest' x='2' y='6'", crest_svg((string)$h['crest'], 58)) . "<text class='t-top' x='72' y='34'>" . e((string)$h['name']) . "</text><text class='t-sub' x='72' y='52'>" . e(MCC_FAMILY_MOTTOES[(int)$h['motto']] ?? '') . "</text>{$lines}{$hang}</svg>";
 }
@@ -223,8 +225,8 @@ function great_house_html(array $h, int $me): string
         $name = fn (int $who): string => isset($people[$who]) ? e(resident_plain((string)$people[$who]['username'])) : '';
         $why = $t['kind'] === 'kin' ? 'Joined by a wedding, ' . date('j F Y', $t['began'])
             : MCC_GREAT_WHY[$t['why']][1] ?? 'Nobody will say how it began';
-        $score = $t['kind'] === 'feud' ? ($t['won'] + $t['lost'] > 0 ? " Fights since: {$t['won']} won, {$t['lost']} lost." : ' No blows yet.') . ' First to be ' . MCC_GREAT_LEAD . ' ahead has it.' : ' They vote for each other\'s people, and their gangs do not start on one another.';
-        $ties .= "<li class='gh-{$t['kind']}'>" . crest_svg($t['crest'], 44) . "<div><b>" . ($t['kind'] === 'kin' ? 'Kin to' : 'Feud with') . " <a href='dynasties.php?h={$t['house']}'>the House of " . e($t['name']) . "</a></b><p>{$why}" . ($name($t['mine']) !== '' && !in_array($t['why'], ['trade', 'first'], true) ? ' (' . $name($t['mine']) . ')' : '') . ".{$score}</p></div></li>";
+        $score = $t['kind'] === 'feud' ? ($t['won'] + $t['lost'] > 0 ? " Fights since: {$t['won']} won, {$t['lost']} lost." : ' No blows yet.') . ' First to be ' . MCC_GREAT_LEAD . ' ahead has it.' : ' Their gangs do not start on one another.';
+        $ties .= "<li class='gh-{$t['kind']}'>" . crest_svg($t['crest'], 44) . "<div><b>" . ($t['kind'] === 'kin' ? 'Kin to' : 'Feud with') . " <a href='dynasties.php?h={$t['house']}'>the House of " . e($t['name']) . "</a></b><p>{$why}" . ($name($t['mine']) !== '' && !in_array($t['why'], ['trade', 'first', 'vote'], true) ? ' (' . $name($t['mine']) . ')' : '') . ".{$score}</p></div></li>";
     }
     $founder = $people[(int)$h['founder']]['username'] ?? $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [(int)$h['founder']], '');
     return "<p class='gh-back'><a href='dynasties.php'>All the houses</a></p><header class='gh-top'>" . crest_svg((string)$h['crest'], 92) . '<div><h3>The House of ' . e((string)$h['name']) . '</h3><p>' . e(MCC_FAMILY_MOTTOES[(int)$h['motto']] ?? '') . '</p><small>Founded ' . date('j F Y', (int)$h['made']) . ($founder !== '' ? " by <a href='viewuser.php?u={$h['founder']}'>" . e(resident_plain((string)$founder)) . '</a>' : '') . '. Residents all, played by the computer.</small></div></header>'

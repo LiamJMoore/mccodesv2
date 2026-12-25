@@ -12,7 +12,7 @@ const MCC_DIGEST_LINES = [4, 4];           // of players and of residents, where
 const MCC_DIGEST_ALL = [12, 20];           // ...and on its own page
 /** What a number of each kind of resident's story is called. A kind that is not here is not counted out loud. */
 const MCC_DIGEST_KINDS = ['fight' => ['fight', 'fights'], 'feud' => ['turn in a feud', 'turns in feuds'], 'rose' => ['promotion', 'promotions'], 'want' => ['ambition reached', 'ambitions reached'],
-    'gang' => ['piece of gang business', 'pieces of gang business'], 'gone' => ['retirement', 'retirements'], 'wed' => ['wedding', 'weddings'], 'parted' => ['parting', 'partings'], 'heir' => ['will read aloud', 'wills read aloud'], 'fell' => ['president sent down', 'presidents sent down'], 'house' => ['piece of family business', 'pieces of family business'], 'hot' => ['resident wanted on every street', 'residents wanted on every street']];
+    'gang' => ['piece of gang business', 'pieces of gang business'], 'gone' => ['retirement', 'retirements'], 'wed' => ['wedding', 'weddings'], 'parted' => ['parting', 'partings'], 'heir' => ['word about an heir', 'words about heirs'], 'fell' => ['president sent down', 'presidents sent down'], 'house' => ['piece of family business', 'pieces of family business'], 'hot' => ['resident wanted on every street', 'residents wanted on every street']];
 
 /** A court is no gossip, as the paper and Earwig have it. */
 const MCC_DIGEST_COURT = '/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|(?:has )?skipped bail|has been charged on)/';

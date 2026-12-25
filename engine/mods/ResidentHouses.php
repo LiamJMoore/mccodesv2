@@ -11,10 +11,13 @@ declare(strict_types=1);
  * WHAT THEY ARE WORTH (`standing`) is counted from what is so: the chairs, companies and offices their people hold, their levels, and their name (`fame`),
  * which a feud won adds to, a feud lost takes from, and time wears down.
  *
- * WHAT THEY DO. Two houses joined by a wedding are kin: they vote for each other's people, and a gang led by one does not start on a gang led by the other. Two
+ * WHAT THEY DO. Two houses joined by a wedding are kin: a gang led by one does not start on a gang led by the other. Two
  * houses in a feud are the other way about. A feud has a cause that is on record: two of theirs who could not leave each other alone, a marriage that
- * ended badly, a war between gangs they lead, the same trade, or two names of one weight in one city (MCC_GREAT_WHY). It is fought by fights (house against house: great_fought()), and is over when one is far enough ahead, when nobody has
+ * ended badly, a war between gangs they lead, an election, the same trade, or two names of one weight in one city (MCC_GREAT_WHY). It is fought by fights (house against house: great_fought()), and is over when one is far enough ahead, when nobody has
  * raised a hand for weeks, or when somebody marries. Residents fight residents: no feud, vote or grudge here is ever aimed at a player.
+ *
+ * WHAT IT IS FOR. Clout (ResidentSway.php) goes to whoever heads a house that is founded, wins a feud or joins with another, and what changes hands is on the
+ * record (power_note). Whoever comes to decide how residents vote has great_backs() to ask: nothing here votes. Neither is money, and no player has either.
  *
  * WHAT IT COSTS. One house has its turn every two minutes, forty houses at most, everything read by key or out of the few hundred rows of one house or one name.
  */
@@ -23,7 +26,7 @@ const MCC_GREAT_EACH = 40;                 // ...and one for so many residents, 
 const MCC_GREAT_ROOM = [5, 16];            // people in one, living: the first, and one more for every MCC_GREAT_STEP of standing, up to the second
 const MCC_GREAT_STEP = 12;
 const MCC_GREAT_PAST = 6;                  // retired people who stay in the tree
-const MCC_GREAT_TURN = [2400, 4800];       // seconds from one turn of a house to its next
+const MCC_GREAT_TURN = [4800, 9600];       // seconds from one turn of a house to its next: forty of them must leave the step (every two minutes) some rounds to found another in
 const MCC_GREAT_SEAT = ['hall' => 30, 'gang' => 15, 'firm' => 10];      // what an office, a chair and a company count
 const MCC_GREAT_FAME = [-40, 120];
 const MCC_GREAT_FEUDS = [8, 2];            // in the whole city, and for one house
@@ -33,13 +36,14 @@ const MCC_GREAT_KIN = 90 * 86400;          // how long a wedding joins two house
 const MCC_GREAT_ALONE = 7 * 86400;         // a house of one, with nothing to its name, closes after this
 
 const MCC_GREAT_ENOUGH = 60 * 86400;       // two who have had it out let it lie so long
-const MCC_GREAT_SOUR = 24;                 // one turn in so many, a house with no feud looks for one over trade or its good name; the graver causes do not wait
+const MCC_GREAT_SOUR = 12;                 // one turn in so many, a house with no feud looks for one over trade or its good name; the graver causes do not wait
 const MCC_GREAT_EVEN = [15, 10];           // two houses of one city, each with so much standing, and no more than so much between them
 /** What a feud is about: as the news has it, and as their page does. */
 const MCC_GREAT_WHY = [
     'blood' => ['over two who could not leave each other alone', 'It began with two who could not leave each other alone'],
     'parted' => ['over a marriage that ended badly', 'It began with a marriage that ended badly'],
     'war' => ['over a war between their gangs', 'It began with a war between their gangs'],
+    'vote' => ['over an election', 'It began with an election, and which of them won it'],
     'trade' => ['over customers, being in the same trade', 'It began over customers: they are in the same trade'],
     'first' => ['over which of the two goes in first', 'It began at a door, over which of the two goes in first'],
 ];
@@ -222,11 +226,18 @@ function great_feud(array $a, array $b, string $why, int $x, int $y): bool
     $names = array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (?, ?)', [$x, $y]), 'username', 'userid');
     [$nx, $ny] = [resident_plain((string)($names[$x] ?? 'somebody')), resident_plain((string)($names[$y] ?? 'somebody'))];
     $over = MCC_GREAT_WHY[$why][0];
-    $theirs = in_array($why, ['trade', 'first'], true);                  // a matter between houses, or between the two of them
+    $theirs = in_array($why, ['trade', 'first', 'vote'], true);                  // a matter between houses, or between the two of them
     life_note($x, 'house', 'took ' . great_name($a['name']) . ' into a feud with ' . great_name($b['name']) . ', ' . ($theirs ? $over : "over {$ny}"), $y, (int)$a['id']);
     life_note($y, 'house', 'took ' . great_name($b['name']) . ' into a feud with ' . great_name($a['name']) . ', ' . ($theirs ? $over : "over {$nx}"), $x, (int)$b['id']);
     resident_news('house', (int)$a['head'], 'has let it be known that ' . great_name($a['name']) . ' is not speaking to ' . great_name($b['name']) . ", {$over}", (int)$a['city'], 3, (int)$b['head']);
     return true;
+}
+
+/** Whether there is nothing between two houses that keeps them from falling out: they are not kin, are not at it already, and have not had it out lately. */
+function great_may_fall_out(int $a, int $b): bool
+{
+    $t = $a !== $b ? great_tie($a, $b) : ['kind' => 'own'];
+    return $t === null || ($t['kind'] === 'past' && (int)$t['at'] < time() - MCC_GREAT_ENOUGH);
 }
 
 /** Two residents have fought, and these won and lost: it counts, if their houses have a feud on. Inside the fight's transaction. One short read for most fights. */
@@ -266,6 +277,9 @@ function great_settle(array $h, ?int $now = null): bool
             [$wid, $lid, $score] = [$lead > 0 ? $id : $t['house'], $lead > 0 ? $t['house'] : $id, [max($t['won'], $t['lost']), min($t['won'], $t['lost'])]];
             great_fame($wid, 15);
             great_fame($lid, -10);
+            sway_give((int)$w['head'], 8);
+            sway_give((int)$l['head'], -6);
+            power_note('city', 'feud', ucfirst(great_name($w['name'])) . ' won its feud with ' . great_name($l['name']) . ", {$score[0]} fights to {$score[1]}", ['weight' => 2, 'city' => (int)$h['city'], 'who' => (int)$w['head'], 'other' => (int)$l['head']]);
             life_note((int)$w['head'], 'house', 'saw ' . great_name($w['name']) . ' win its feud with ' . great_name($l['name']) . ", {$score[0]} fights to {$score[1]}", (int)$l['head'], $wid);
             life_note((int)$l['head'], 'house', 'saw ' . great_name($l['name']) . ' lose its feud with ' . great_name($w['name']) . ", {$score[1]} fights to {$score[0]}", (int)$w['head'], $lid);
             resident_news('house', (int)$w['head'], 'has had an apology from ' . great_name($l['name']) . ', in writing. ' . ucfirst(great_name($w['name'])) . " won the feud by {$score[0]} fights to {$score[1]}", (int)$h['city'], 3, (int)$l['head']);
@@ -325,6 +339,8 @@ function great_wedding(array $a, array $b): array
     [$first, $second] = [(int)$x['head'] === $ai, (int)$y['head'] === $bi];
     if ($first && $second && great_room($xi, (int)$db->value('SELECT COUNT(*) FROM `v4_lives` WHERE `house` = ? AND `gone` = 0', [$yi], 0))) {
         great_merge($x, $y, $ai);
+        sway_give($ai, 10);
+        power_note('city', 'house', "The houses of {$x['name']} and {$y['name']} are one, by marriage, under the name of {$x['name']}", ['weight' => 3, 'city' => (int)$x['city'], 'who' => $ai, 'other' => $bi]);
         return [", and {$both} are one, under the name of {$x['name']}", $xi];
     }
     great_tie_set($xi, $yi, 'kin', 'wed', $ai, $bi);
@@ -392,7 +408,7 @@ function great_found(int $id = 0): int
     $free = "FROM `v4_lives` AS `l` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`house` = 0 AND `l`.`gone` = 0 AND `l`.`last` <> '' AND NOT EXISTS (SELECT 1 FROM `v4_great` AS `h` WHERE `h`.`name` = `l`.`last` AND `h`.`ended` = 0)";
     $what = 'SELECT `l`.*, `u`.`username`, `u`.`level`, `u`.`location`, `r`.`home`';
     $u = $id > 0 ? $db->row("{$what} {$free} AND `l`.`userid` = ?", [$id])
-        : $db->row("{$what} {$free} AND `l`.`userid` IN (SELECT `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0) ORDER BY `u`.`level` DESC LIMIT 1")
+        : $db->row($what . str_replace('FROM `v4_lives` AS `l`', ' FROM (SELECT `g`.`gangPRESIDENT` AS `id` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0) AS `has` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `has`.`id`', $free) . " ORDER BY `u`.`level` DESC LIMIT 1")
         ?? $db->row("{$what} {$free} AND `l`.`spouse` > 0 AND `u`.`level` >= 45 LIMIT 1");             // or a couple with some years behind them
     if ($u === null) {
         return 0;
@@ -415,6 +431,8 @@ function great_found(int $id = 0): int
         life_note($id, 'house', 'put a name over a door: ' . great_name($u['last']), 0, $house);
         resident_news('house', $id, 'has put a name over a door: ' . great_name($u['last']) . '. The motto is "' . MCC_FAMILY_MOTTOES[$motto] . '"', (int)$u['home'], 3);
         resident_book('houses');
+        sway_give($id, 5);
+        power_note('city', 'house', "{$u['username']} founded " . great_name($u['last']), ['weight' => 2, 'city' => (int)$u['home'], 'who' => $id]);
         return $house;
     });
 }
@@ -474,21 +492,30 @@ function great_place(array $people, int $founder, int $head, int $level): ?array
     return null;
 }
 
+/** Whether this one has a feud with any of these people: they would be put out again (great_rift()). */
+function great_sore(int $id, array $people): bool
+{
+    global $db;
+    $all = $db->all("SELECT `b` AS `x` FROM `v4_resident_ties` WHERE `a` = ? AND `kind` = 'feud' UNION ALL SELECT `a` FROM `v4_resident_ties` WHERE `b` = ? AND `kind` = 'feud'", [$id, $id]);
+    return array_intersect(array_map('intval', array_column($all, 'x')), $people) !== [];
+}
+
 /** Take in one more of the name, and whoever they are married to if there is a second chair. Whether somebody came. */
 function great_take_in(array $h, array $people, int $room): bool
 {
     global $db;
     $may = $db->all('SELECT `l`.`userid`, `l`.`spouse`, `u`.`username`, `u`.`level`, `u`.`gender` FROM `v4_lives` AS `l` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`last` = ? AND `l`.`house` = 0 AND `l`.`gone` = 0 ORDER BY `u`.`level` DESC, `l`.`userid` LIMIT 60', [$h['name']]);
+    $in = array_keys($people);
     shuffle($may);
     foreach (array_slice($may, 0, 6) as $c) {
         $place = great_place($people, (int)$h['founder'], (int)$h['head'], (int)$c['level']);
-        if ($place === null) {
+        if ($place === null || great_sore((int)$c['userid'], $in)) {
             continue;
         }
-        $db->transaction(function () use ($db, $h, $c, $place, $people, $room): void {
+        $db->transaction(function () use ($db, $h, $c, $place, $people, $in, $room): void {
             [$id, $house] = [(int)$c['userid'], (int)$h['id']];
             great_join($house, $id, ...$place);
-            if ($room > 1 && (int)$c['spouse'] > 0 && (int)life_of((int)$c['spouse'])['house'] === 0) {
+            if ($room > 1 && (int)$c['spouse'] > 0 && (int)life_of((int)$c['spouse'])['house'] === 0 && !great_sore((int)$c['spouse'], $in)) {
                 great_join($house, (int)$c['spouse'], 'wed', $id);
             }
             $of = resident_plain((string)$people[$place[1]]['username']);
@@ -535,8 +562,7 @@ function great_fall_out(array $h, bool $sour = false): bool
         }
         foreach ($found as $f) {
             $o = great_get((int)$f['house']);
-            $tie = $o === null ? null : great_tie($id, (int)$o['id']);
-            if ($o !== null && ($tie === null || ($tie['kind'] === 'past' && (int)$tie['at'] < time() - MCC_GREAT_ENOUGH)) && great_feud($h, $o, (string)$f['why'], (int)$f['x'], (int)$f['y'])) {
+            if ($o !== null && great_may_fall_out($id, (int)$o['id']) && great_feud($h, $o, (string)$f['why'], (int)$f['x'], (int)$f['y'])) {
                 return true;
             }
         }
@@ -544,7 +570,7 @@ function great_fall_out(array $h, bool $sour = false): bool
     return false;
 }
 
-/** A grudge goes round the family: one of theirs with nobody to dislike is given somebody of the other house, near their own level. Whether one was. */
+/** A grudge goes round the family: one of theirs is given somebody of the other house to dislike, near their own level, in place of whoever it was. Whether one was. */
 function great_grudge(array $h, array $living): bool
 {
     global $db;
@@ -558,10 +584,10 @@ function great_grudge(array $h, array $living): bool
             continue;
         }
         foreach ($living as $p) {
-            foreach ((int)$p['rival'] === 0 ? $them : [] as $o) {
+            foreach (isset($them[(int)$p['rival']]) ? [] : $them as $o) {
                 if (abs((int)$p['level'] - (int)$o['level']) <= max(4, (int)$p['level'] * 0.3)) {
                     [$x, $y] = [(int)$p['userid'], (int)$o['userid']];
-                    $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?) AND `rival` = 0', [$x, $y, $x, $x, $y]);
+                    $db->exec('UPDATE `v4_residents` SET `rival` = ? WHERE `userid` = ?', [$y, $x]);
                     return true;
                 }
             }
@@ -669,12 +695,12 @@ function great_gangs(int $gang): array
         INNER JOIN `v4_lives` AS `y` ON `y`.`userid` = `o`.`gangPRESIDENT` AND `y`.`house` > 0 LEFT JOIN `v4_great_ties` AS `t` ON `t`.`a` = LEAST(`x`.`house`, `y`.`house`) AND `t`.`b` = GREATEST(`x`.`house`, `y`.`house`) AND `t`.`kind` <> 'past' WHERE `g`.`gangID` = ? AND (`y`.`house` = `x`.`house` OR `t`.`kind` IS NOT NULL)", [$gang]), 'how', 'gangID');
 }
 
-/** One of the president's own family with no gang, who may live where this one does and is up to its work: they are asked before strangers. 0 when there is none. */
-function great_recruit(int $gang, int $level): int
+/** One of the president's own family with no gang, who may live where this one does and is about as good as its people (as resident_gang_pool() has it, so that a gang newcomers can beat stays one): they are asked before strangers. 0 when there is none. */
+function great_recruit(int $gang, int $least, int $near): int
 {
     global $db;
-    return (int)$db->value('SELECT `u`.`userid` FROM `gangs` AS `g` INNER JOIN `v4_lives` AS `x` ON `x`.`userid` = `g`.`gangPRESIDENT` AND `x`.`house` > 0 INNER JOIN `v4_lives` AS `y` ON `y`.`house` = `x`.`house` AND `y`.`gone` = 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `y`.`userid` AND `u`.`gang` = 0 AND `u`.`user_level` = 0 AND `u`.`level` >= ?
-        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `g`.`gangID` = ? ORDER BY `u`.`level` DESC LIMIT 1', [$level, $gang], 0);
+    return (int)$db->value('SELECT `u`.`userid` FROM `gangs` AS `g` INNER JOIN `v4_lives` AS `x` ON `x`.`userid` = `g`.`gangPRESIDENT` AND `x`.`house` > 0 INNER JOIN `v4_lives` AS `y` ON `y`.`house` = `x`.`house` AND `y`.`gone` = 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `y`.`userid` AND `u`.`gang` = 0 AND `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ?
+        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `g`.`gangID` = ? ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`userid` LIMIT 1', [max($least, (int)($near * 0.6) - 2), (int)($near * 1.6) + 6, $gang, $near], 0);
 }
 
 /**

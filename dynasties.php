@@ -17,7 +17,7 @@ if ($see > 0) {
     $h->endpage();
     exit;
 }
-echo "<h3>The great houses</h3><p class='lede'>Some residents marry, take on heirs and put their name over a door. A house stands by its own: at elections, in gangs, and in a quarrel. It is all among <a href='residents.php'>residents</a>, who are played by the computer.</p>";
+echo "<h3>The great houses</h3><p class='lede'>Some residents marry, take on heirs and put their name over a door. A house stands by its own, in a gang and in a quarrel. It is all among <a href='residents.php'>residents</a>, who are played by the computer.</p>";
 if (!$houses) {
     echo talk_empty('users', 'No houses yet', 'It takes a resident with something to leave, and somebody to leave it to. Look in again in a day or two.');
     $h->endpage();

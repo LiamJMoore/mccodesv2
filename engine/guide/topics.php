@@ -391,7 +391,7 @@ return [
     'folk' => ['group' => 'Other people', 'title' => 'Residents', 'icon' => 'users', 'page' => 'residents.php',
         'text' => ['Some of the people here are played by the computer. They are marked as residents wherever you meet them, they live by your rules, and they never count as players in a total or on a board. They are at every level, from 1 to 100.',
             'They work, trade, fight and hold grudges, and some of them have work for you. When enough players arrive, they make room.',
-            'They marry too, and part, and take on heirs. The great houses are families of theirs, who back their own at elections and in gangs. Their quarrels are with each other, never with you.',
+            'They marry too, and part, and take on heirs. The great houses are families of theirs, who back their own in a gang and in a quarrel. Their quarrels are with each other, never with you.',
             'From level ' . $c('MCC_RESIDENT_GRADE_LEVEL', 8) . ' up they are not all alike in a fight. Most are weaker than a player who has kept up, some are a match for one, and a few are more than that. How they go about it depends on their temper.'],
         'go' => ['residents.php' => 'The lodging house', 'dynasties.php' => 'The great houses']],
     'finding' => ['group' => 'Other people', 'title' => 'Finding people', 'icon' => 'search', 'page' => 'search.php',

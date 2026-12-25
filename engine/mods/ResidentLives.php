@@ -24,6 +24,7 @@ const MCC_LIFE_QUARREL = ['hot' => 48, 'proud' => 40, 'sly' => 38, 'cold' => 30,
 const MCC_LIFE_RING = [1000, 10];          // what it costs: no more than a player's ring, and one part in ten of what they carry
 const MCC_LIFE_LINES = 14;                 // lines kept of one life: the smallest and oldest go first
 const MCC_LIFE_SHOWN = 6;
+const MCC_LIFE_BATCH = 50;                 // old stories made into lines in one step
 const MCC_LIFE_BIG = ['jail' => 1, 'hot' => 1, 'want' => 2, 'rose' => 2, 'feud' => 2, 'taken' => 2, 'picked' => 2, 'firm' => 3, 'parted' => 3, 'heir' => 3, 'house' => 4, 'gang' => 4, 'wed' => 4, 'hall' => 5, 'fell' => 5, 'gone' => 6];      // how long each kind is worth keeping. A kind that is not here is not part of a life
 const MCC_LIFE_FALL = [12, 25, 480];       // one time in so many, at every look (four a day), whoever runs a gang is sent down, from this level, for so many minutes
 const MCC_LIFE_OLD = [70, 45];             // whoever has a chair, a company or a house and somebody to leave it to retires from this level, after so many days here
@@ -35,8 +36,8 @@ function life_past(string $text): string
 {
     $text = preg_replace('/ \(residents?\)/', '', $text);
     $text = preg_replace('/^and (.+?) have a feud on\b.*$/s', 'fell out with $1 for good', $text);
-    $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
-    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has /', '/^is closing /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', '', 'gave notice at ', 'went to a cell ', 'was '], $text);
+    $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', ', and leaving the trade to others' => ', and left the trade to others', ', and is looking for people' => '', '. It stands at ' => '. It stood at ', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
+    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has /', '/^is closing /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', '', 'closed ', 'was wanted ', 'went to a cell ', 'was '], $text);
     return rtrim((string)$text, '. ');
 }
 
@@ -62,7 +63,7 @@ function life_heard(string $kind, int $id, string $text, int $big, int $b = 0): 
 }
 
 /**
- * A city that had residents before any of this has their stories in its news still: those are lines of their lives too, two hundred at a time, once. $m['told'] is
+ * A city that had residents before any of this has their stories in its news still: those are lines of their lives too, fifty at a time, once. $m['told'] is
  * how far that has got, and -1 when it is done; $m['tell'] is the last that was news before the first line here.
  */
 function lives_remember(array &$m): void
@@ -72,14 +73,20 @@ function lives_remember(array &$m): void
     if ($from < 0) {
         return;
     }
-    $m['tell'] ??= (int)$db->value('SELECT MAX(`id`) FROM `v4_resident_news` WHERE `at` < COALESCE((SELECT MIN(`at`) FROM `v4_life_lines`), ?)', [time() + 1], 0);
-    $all = $db->all('SELECT `n`.* FROM `v4_resident_news` AS `n` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `n`.`a` AND `r`.`state` = 1 WHERE `n`.`id` > ? AND `n`.`id` <= ? ORDER BY `n`.`id` LIMIT 200', [$from, (int)$m['tell']]);
-    foreach ($all as $n) {
-        if (((int)$n['big'] >= 2 || $n['kind'] === 'gang') && isset(MCC_LIFE_BIG[$n['kind']])) {
-            life_note((int)$n['a'], (string)$n['kind'], life_past((string)$n['text']), (int)$n['b'], 0, (int)$n['at']);
-        }
+    if (!isset($m['tell'])) {                                            // kept before there is a line of ours, so that a batch which is cut short is only begun again
+        $m['told'] = 0;
+        $m['tell'] = (int)$db->value('SELECT MAX(`id`) FROM `v4_resident_news` WHERE `at` < COALESCE((SELECT MIN(`at`) FROM `v4_life_lines`), ?)', [time() + 1], 0);
+        return;
     }
-    $m['told'] = count($all) < 200 ? -1 : (int)end($all)['id'];
+    $all = $db->all('SELECT `n`.* FROM `v4_resident_news` AS `n` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `n`.`a` AND `r`.`state` = 1 WHERE `n`.`id` > ? AND `n`.`id` <= ? ORDER BY `n`.`id` LIMIT ' . MCC_LIFE_BATCH, [$from, (int)$m['tell']]);
+    $db->transaction(function () use ($all): void {
+        foreach ($all as $n) {
+            if (((int)$n['big'] >= 2 || $n['kind'] === 'gang') && isset(MCC_LIFE_BIG[$n['kind']])) {
+                life_note((int)$n['a'], (string)$n['kind'], life_past((string)$n['text']), (int)$n['b'], 0, (int)$n['at']);
+            }
+        }
+    });
+    $m['told'] = count($all) < MCC_LIFE_BATCH ? -1 : (int)end($all)['id'];
     if ($m['told'] < 0) {
         unset($m['tell']);
     }
@@ -313,6 +320,14 @@ function life_fit(int $heir): bool
     return $heir > 0 && $db->value('SELECT 1 FROM `v4_residents` AS `r` WHERE `r`.`userid` = ? AND `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)', [$heir]) !== null;
 }
 
+/** Where a gang of theirs lives, and the level that takes: nobody runs one from a city they may not live in. */
+function life_gang_city(int $gang): array
+{
+    global $db;
+    $c = $db->row('SELECT `x`.`city`, COALESCE(`c`.`cityminlevel`, 0) AS `level` FROM `v4_resident_gangs` AS `x` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `x`.`gang` = ?', [$gang]);
+    return [(int)($c['city'] ?? 0), (int)($c['level'] ?? 0)];
+}
+
 /** Pick somebody to come after them: of their own family first, then of their gang; a good way below them, and as near to them as that allows. Returns who, or 0. */
 function life_pick(int $id): int
 {
@@ -324,7 +339,7 @@ function life_pick(int $id): int
     $may = "SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `l`.`house` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `u`.`userid`
         WHERE %s AND `u`.`userid` <> ? AND `u`.`level` < ? AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_lives` AS `o` WHERE `o`.`heir` = `u`.`userid`)
         ORDER BY `l`.`kin` IN ('grown', 'heir') DESC, `u`.`level` DESC LIMIT 1";
-    $them = (int)$l['house'] > 0 ? $db->row(sprintf($may, '`l`.`house` = ? AND `l`.`gone` = 0' . ($has['gang'] > 0 ? ' AND `u`.`gang` IN (0, ?)' : '')), [(int)$l['house'], ...($has['gang'] > 0 ? [$has['gang']] : []), $id, (int)$u['level']]) : null;
+    $them = (int)$l['house'] > 0 ? $db->row(sprintf($may, '`l`.`house` = ? AND `l`.`gone` = 0' . ($has['gang'] > 0 ? ' AND (`u`.`gang` = ? OR (`u`.`gang` = 0 AND `u`.`level` >= ?))' : '')), [(int)$l['house'], ...($has['gang'] > 0 ? [$has['gang'], life_gang_city($has['gang'])[1]] : []), $id, (int)$u['level']]) : null;
     if ($them === null && $has['gang'] > 0) {
         $them = $db->row(sprintf($may, '`u`.`gang` = ? AND `u`.`user_level` = 0'), [$has['gang'], $id, (int)$u['level'] - 5]);
     }
@@ -365,8 +380,10 @@ function life_hand_over(int $id, string $only = ''): array
         $g = $has['gang'] > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$has['gang']]) : null;
         if ($g !== null && (int)$g['gangPRESIDENT'] === $id) {
             $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`user_level` = 0), 0) AS `npc` FROM `users` WHERE `gang` = ?', [$has['gang']]);
-            if ((int)$two[$heir]['gang'] === 0 && (int)$n['all'] < (int)$g['gangCAPACITY']) {
+            [$city, $least] = life_gang_city($has['gang']);
+            if ((int)$two[$heir]['gang'] === 0 && (int)$n['all'] < (int)$g['gangCAPACITY'] && (int)$n['npc'] >= 2 && (int)$two[$heir]['level'] >= $least) {
                 $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ? AND `gang` = 0', [$has['gang'], $heir]);
+                $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $heir]);
                 $two[$heir]['gang'] = $has['gang'];
                 $n['npc']++;
             }
@@ -379,21 +396,23 @@ function life_hand_over(int $id, string $only = ''): array
             }
         }
         $f = $has['firm'] > 0 ? firm_get($has['firm'], true) : null;
-        if ($f !== null && $f['npc'] && (int)$f['owner'] === $id && !isset($f['st']['down'])) {
+        if ($f !== null && $f['npc'] && (int)$f['owner'] === $id && !isset($f['st']['down']) && (int)$two[$heir]['level'] >= MCC_FIRMS[$f['kind']]['level'] && $db->value('SELECT 1 FROM `v4_firms` WHERE `owner` = ? LIMIT 1', [$heir]) === null) {
             $post = (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$heir], 0);
             $at = $post === $has['firm'] ? $f : ($post > 0 ? firm_get($post, true) : null);
             if ($at !== null) {
                 firm_part($at, $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$heir]));       // nobody works for themselves, or for two
                 $post === $has['firm'] ? $f = $at : firm_save($at);
             }
-            if ((int)$two[$heir]['level'] >= MCC_FIRMS[$f['kind']]['level'] && $db->value('SELECT 1 FROM `v4_firms` WHERE `owner` = ? LIMIT 1', [$heir]) === null) {
-                $f['owner'] = $heir;
-                firm_note($has['firm'], [resident_plain((string)$two[$heir]['username']) . ' runs the place now.']);
-                $left[] = resident_plain((string)$f['name']);
-            }
+            $f['owner'] = $heir;
+            firm_note($has['firm'], [resident_plain((string)$two[$heir]['username']) . ' runs the place now.']);
+            $left[] = resident_plain((string)$f['name']);
             firm_save($f);
         }
         if ($left) {
+            sway_give($heir, 6);
+            foreach (['gang' => $g !== null && in_array(gang_plain((string)$g['gangNAME']), $left, true), 'firm' => $f !== null && (int)$f['owner'] === $heir] as $k => $went) {
+                $went && power_note($k, 'heir', "{$two[$heir]['username']} has " . ($k === 'gang' ? 'the chair of ' . gang_plain((string)$g['gangNAME']) : (string)$f['name']) . " from {$two[$id]['username']}, who had picked them for it", ['weight' => 2, 'city' => (int)$two[$heir]['location'], 'who' => $heir, 'other' => $id, $k => $has[$k]]);
+            }
             [$x, $y] = [resident_plain((string)$two[$id]['username']), resident_plain((string)$two[$heir]['username'])];
             $what = resident_plain(implode(' and ', $left));
             life_note($id, 'heir', "left {$what} to {$y}", $heir, (int)$l['house']);
@@ -411,17 +430,16 @@ function life_retire(?int $now = null): int
     $now ??= time();
     [$level, $days] = MCC_LIFE_OLD;
     foreach ($db->all('SELECT `l`.`userid`, `l`.`heir` FROM `v4_lives` AS `l` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 AND `r`.`came` < ? INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        WHERE `l`.`heir` > 0 ORDER BY `r`.`came`, `l`.`userid` LIMIT 5', [$now - $days * 86400, $level]) as $r) {
+        WHERE `l`.`heir` > 0 AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`heir`) ORDER BY `r`.`came`, `l`.`userid` LIMIT 5', [$now - $days * 86400, $level]) as $r) {
         $id = (int)$r['userid'];
         if (!life_fit((int)$r['heir']) || !resident_may_retire($id)) {
             continue;
         }
-        $gang = life_holds($id)['gang'];
-        life_hand_over($id);
-        if ($gang > 0 && life_holds($id)['gang'] > 0) {                  // it would not go: they stay in the chair
-            continue;
-        }
-        if (resident_retire($id) > 0) {
+        if ($db->attempt(function () use ($id): bool {                   // all of it or nothing: whoever cannot go yet keeps the chair
+            $gang = life_holds($id)['gang'];
+            life_hand_over($id);
+            return ($gang === 0 || life_holds($id)['gang'] === 0) && resident_retire($id) > 0;
+        })) {
             return $id;
         }
     }
@@ -437,23 +455,62 @@ function life_fall(int $id = 0): int
     global $db;
     [, $level, $minutes] = MCC_LIFE_FALL;
     $all = $db->all('SELECT `r`.`userid`, `l`.`heir`, `l`.`house`, `u`.`username`, `u`.`location`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `g`.`gangPRESIDENT` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid` AND `l`.`heir` > 0
-        INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 WHERE ' . ($id > 0 ? '`r`.`userid` = ? AND ' : '') . MCC_RESIDENT_FREE_SQL . ' LIMIT 50', $id > 0 ? [$level, $id] : [$level]);
+        INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 WHERE ' . ($id > 0 ? '`r`.`userid` = ? AND ' : '') . MCC_RESIDENT_FREE_SQL . "
+        AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`target` = `r`.`userid` AND `y`.`status` = 'open') LIMIT 50", $id > 0 ? [$level, $id] : [$level]);
     if (!$all) {
         return 0;
     }
     $r = $all[random_int(0, count($all) - 1)];
     $id = (int)$r['userid'];
-    if (life_fit((int)$r['heir']) === false || !life_hand_over($id, 'gang')) {
-        return 0;
-    }
     $gang = resident_plain(gang_plain((string)$r['gangNAME']));
     return $db->transaction(function () use ($id, $r, $gang, $minutes): int {
+        if (!life_hand_over($id, 'gang')) {
+            return 0;
+        }
         resident_jailed($id, $minutes, "Running {$gang}, and other matters");
         life_note($id, 'fell', "went from the chair of {$gang} to a cell", 0, (int)$r['house']);
         great_deed($id, 'fell');
+        sway_give($id, -15);
+        power_note('gang', 'fell', "{$r['username']} went from the chair of " . gang_plain((string)$r['gangNAME']) . ' to a cell', ['weight' => 3, 'city' => (int)$r['location'], 'who' => $id, 'other' => (int)$r['heir']]);
         resident_news('fell', $id, "has gone from the chair of {$gang} to a cell. Eight hours, and somebody else has the keys", (int)$r['location'], 3);
         return $id;
     });
+}
+
+/**
+ * Whoever of them holds a City Hall this week, by the hall's own rules (CityHall.php): it is a line in their life and a feather in the family's cap; a company of theirs
+ * goes to whoever comes after them, for nobody runs a counter from that chair; and a house whose own stood against them does not take it well. $m['hall'] is
+ * what has been seen to, as "week.city".
+ */
+function lives_hall(array &$m): void
+{
+    global $db;
+    $week = turf_week();
+    $done = array_filter((array)($m['hall'] ?? []), fn (string $k): bool => str_starts_with($k, "{$week}."));
+    foreach ($db->all('SELECT `t`.`city`, `t`.`userid`, `u`.`username`, `c`.`cityname`, COALESCE(`l`.`house`, 0) AS `house` FROM `v4_hall_terms` AS `t` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `t`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `t`.`city`
+        LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `t`.`userid` WHERE `t`.`week` = ? AND `t`.`ousted` = 0', [$week]) as $t) {
+        [$id, $city] = [(int)$t['userid'], (int)$t['city']];
+        if (life_holds($id)['firm'] > 0 && life_hand_over($id, 'firm')) {
+            life_note($id, 'hall', 'gave up the counter for City Hall', 0, (int)$t['house']);
+        }
+        if (in_array("{$week}.{$city}", $done, true)) {
+            continue;
+        }
+        $done[] = "{$week}.{$city}";
+        $db->transaction(function () use ($db, $t, $id, $city, $week): void {
+            if ($db->value("SELECT 1 FROM `v4_life_lines` WHERE `userid` = ? AND `kind` = 'hall' AND `at` >= ? AND `text` NOT LIKE 'gave up%' LIMIT 1", [$id, strtotime('monday this week')]) === null) {       // the news may have said so already (life_heard())
+                life_note($id, 'hall', 'had the chair at City Hall in ' . text_from_html((string)$t['cityname']), 0, (int)$t['house']);
+                great_deed($id, 'hall');
+            }
+            $mine = great_get((int)$t['house']);
+            $lost = $mine === null ? null : $db->row('SELECT `c`.`userid`, `l`.`house` FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `c`.`userid` AND `l`.`house` > 0 AND `l`.`house` <> ? AND `l`.`gone` = 0 WHERE `c`.`week` = ? AND `c`.`city` = ? AND `c`.`userid` <> ? ORDER BY `c`.`userid` LIMIT 1', [(int)$t['house'], $week, $city, $id]);
+            $theirs = great_get((int)($lost['house'] ?? 0));
+            if ($theirs !== null && great_may_fall_out((int)$mine['id'], (int)$theirs['id'])) {
+                great_feud($theirs, $mine, 'vote', (int)$lost['userid'], $id);
+            }
+        });
+    }
+    $m['hall'] = array_values($done);
 }
 
 /** Once every quarter of an hour: somebody with something to leave, and nobody to leave it to, picks. */
@@ -462,6 +519,8 @@ function lives_heirs(): void
     global $db;
     // whoever they had picked is no use to them any more
     $db->exec('UPDATE `v4_lives` AS `l` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`heir` AND `r`.`state` = 1 SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `r`.`userid` IS NULL');
+    // and so is one who has a gang of their own by now, to somebody with a gang or a company to leave
+    $db->exec('UPDATE `v4_lives` AS `l` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `l`.`heir` SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND (EXISTS (SELECT 1 FROM `gangs` AS `o` WHERE `o`.`gangPRESIDENT` = `l`.`userid`) OR EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `l`.`userid` AND `f`.`npc` = 1))');
     $who = $db->all("SELECT `h`.`userid` FROM (SELECT `g`.`gangPRESIDENT` AS `userid` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0 UNION SELECT `head` FROM `v4_great` WHERE `ended` = 0) AS `h`
         INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 ORDER BY `u`.`level` DESC LIMIT 12");
     foreach ($who as $r) {
@@ -501,6 +560,9 @@ resident_house_step('lives', 300, function (array &$m): void {
 });
 resident_house_step('heirs', 900, function (array &$m): void {
     lives_heirs();
+});
+resident_house_step('chairs', 1800, function (array &$m): void {
+    lives_hall($m);
 });
 resident_house_step('fall', 21600, function (array &$m): void {
     random_int(1, MCC_LIFE_FALL[0]) === 1 && life_fall();

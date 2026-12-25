@@ -9,7 +9,7 @@
 .gh-table a:hover circle,.gh-table a:focus-visible circle{stroke:var(--acc3)}
 .gh-table path.kin,.gh-table path.feud{fill:none;stroke:var(--acc);stroke-width:3}
 .gh-table path.feud{stroke:var(--bad);stroke-dasharray:3 6;stroke-linecap:round}
-.gh-table text{fill:var(--ink);font:700 15px var(--disp);text-anchor:middle;paint-order:stroke;stroke:#111113;stroke-width:5px;stroke-linejoin:round}
+.gh-table text{fill:var(--ink);font:700 15px var(--disp);text-anchor:middle;paint-order:stroke;stroke:#111113;stroke-width:5px;stroke-linejoin:round;pointer-events:none}
 .gh-table figcaption{display:flex;justify-content:center;gap:22px;margin-top:6px;color:var(--mute);font-size:14px}
 .gh-table figcaption span::before{content:"";display:inline-block;width:24px;margin-right:8px;vertical-align:4px;border-top:3px solid var(--acc)}
 .gh-table figcaption .feud::before{border-top:3px dotted var(--bad)}
