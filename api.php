@@ -69,7 +69,7 @@ if ($key !== '') {
 } elseif (!empty($_SESSION['loggedin']) && !empty($_SESSION['userid'])) {
     $me = (int)$_SESSION['userid'];
     $scopes = array_keys(MCC_API_SCOPES);
-} elseif (!api_guest_ok((string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+} elseif (!api_guest_ok(mcc_address())) {
     header('Retry-After: ' . (60 - time() % 60));
     api_send(429, ['ok' => false, 'error' => 'Too many requests: without a key the limit is ' . MCC_API_GUEST_MINUTE . ' a minute.']);
 }

@@ -43,6 +43,20 @@ function mcc_session_start(): void
 const MCC_LOGIN_MAX = 10;
 const MCC_LOGIN_WINDOW = 900;
 
+/**
+ * The address a visitor's tries and requests are counted against. An IPv6 home has 2^64 of them, so the first half stands
+ * for all; an IPv4 address written the IPv6 way is the IPv4 address, or everybody would share one count.
+ */
+function mcc_address(?string $ip = null): string
+{
+    $ip ??= (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $raw = @inet_pton($ip);
+    if ($raw === false || strlen($raw) !== 16) {
+        return $ip;
+    }
+    return str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($raw, 12)) : bin2hex(substr($raw, 0, 8));
+}
+
 function mcc_login_table($db): void
 {
     $db->run(
@@ -58,7 +72,7 @@ function mcc_login_table($db): void
 function mcc_login_try($db, string $ip): int
 {
     mcc_login_table($db);
-    $ip = substr($ip, 0, 45);
+    $ip = substr(mcc_address($ip), 0, 45);
     $since = time() - MCC_LOGIN_WINDOW;
     $db->run('DELETE FROM `login_attempts` WHERE `at` < ?', [$since]);
     $try = $db->insert('login_attempts', ['ip' => $ip, 'at' => time()]);

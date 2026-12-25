@@ -73,14 +73,6 @@ function door_mark(string $what, string $value): string
     return $value === '' ? '' : substr(hash_hmac('sha256', strtolower(trim($value)), "door-{$what}" . ($_CONFIG['code'] ?? '')), 0, 32);
 }
 
-/** The address a try counts against. An IPv6 home has 2^64 of them, so the first half is taken. */
-function door_address(): string
-{
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
-    $raw = @inet_pton($ip);
-    return $raw !== false && strlen($raw) === 16 ? bin2hex(substr($raw, 0, 8)) : $ip;
-}
-
 /** Whether this browser has been used to play the account of that name. */
 function door_own_browser(string $name): bool
 {
@@ -103,7 +95,7 @@ function door_try(string $way, string $name = ''): bool
     $db->run('DELETE FROM `v4_door_tries` WHERE `at` < ?', [$now - 86400]);
     // a browser the account is played on is counted apart: a rival who uses up the tries for a name must not shut out whoever it belongs to
     $own = $by_name !== null && door_own_browser($name) ? 'own|' : '';
-    foreach ([[$by_ip, 'ip|' . door_address()], [$by_name, "{$own}name|" . strtolower(trim($name))]] as [$most, $who]) {
+    foreach ([[$by_ip, 'ip|' . mcc_address()], [$by_name, "{$own}name|" . strtolower(trim($name))]] as [$most, $who]) {
         if ($most === null) {
             continue;
         }

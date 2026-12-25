@@ -27,7 +27,7 @@ $film = null;
 $status = 200;
 if (city_shut_page('replay.php') !== '' || (string)($set['city_closed'] ?? '') === '1') {
     $status = 503;
-} elseif (!replay_guest_ok((string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+} elseif (!replay_guest_ok(mcc_address())) {
     $status = 429;
     header('Retry-After: 60');
 } elseif (($row = replay_find($code)) === null) {
