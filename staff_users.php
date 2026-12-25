@@ -265,7 +265,9 @@ function edit_user_value(string $col, string $typed): string|int|float|null
         case 'house':
             return ctype_digit($typed) && (int)$db->value('SELECT COUNT(*) FROM `houses` WHERE `hWILL` = ?', [(int)$typed]) > 0 ? (int)$typed : null;
         default:
-            return preg_match('/^-?\d{1,10}$/', $typed) && (int)$typed >= $f[2] && (int)$typed <= ($col === 'level' ? 1000000 : MCC_INT_MAX) ? (int)$typed : null;
+            // a balance can be bigger than the other numbers (engine/schema/448-purses.php)
+            $most = $col === 'level' ? 1000000 : (in_array($col, MCC_WALLETS, true) ? 10 ** 15 : MCC_INT_MAX);
+            return preg_match('/^-?\d{1,16}$/', $typed) && (int)$typed >= $f[2] && (int)$typed <= $most ? (int)$typed : null;
     }
 }
 
@@ -524,7 +526,7 @@ function mass_credit(): void
                 if (!staff_once("masscredit:{$money}:{$crystals}", MCC_MASS_PAY_AGAIN)) {
                     return 0;
                 }
-                $n = $db->exec('UPDATE `users` SET `money` = LEAST(?, `money` + ?), `crystals` = LEAST(?, `crystals` + ?)', [MCC_INT_MAX, $money, MCC_INT_MAX, $crystals]);
+                $n = $db->exec('UPDATE `users` SET `money` = `money` + ?, `crystals` = `crystals` + ?', [$money, $crystals]);
                 foreach (['money' => $money, 'crystals' => $crystals] as $wallet => $amount) {
                     if ($amount > 0) {
                         $db->run('INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`) SELECT `userid`, ?, ?, ?, ?, ? FROM `users`', [$wallet, $amount, time(), 'staff_users.php', 'mass payment']);
