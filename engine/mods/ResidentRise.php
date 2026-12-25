@@ -330,7 +330,7 @@ function resident_gang_start(array $r, array $u, array $who, int $money, int $fr
     if ($name === '' || $money < MCC_GANG_PRICE) {
         return 0;
     }
-    $city = resident_gang_base($level, (int)$r['home']);
+    $city = resident_gang_base((int)$db->value('SELECT MIN(`level`) FROM `users` WHERE `userid` IN (' . implode(', ', array_map('intval', $who)) . ')', [], $level), (int)$r['home']);       // where every one of them may go
     $more = max(0, count($who) + 1 - MCC_GANG_START_ROOM);
     $bank = resident_gang_bank();
     $about = $bank['began'][random_int(0, count($bank['began']) - 1)] . "\n\n" . $bank['since'][random_int(0, count($bank['since']) - 1)];
@@ -425,7 +425,7 @@ function resident_gang_vote(array $r, array $u, array $x): bool
     $name = gang_plain((string)$x['gangNAME']);
     [$mine, $theirs] = [resident_plain($me['name']), resident_plain($boss['name'])];
     $done = $db->transaction(function () use ($db, $gang, $id, $old, $for, $won, $yes, $no, $me, $boss, $people): bool {
-        $rows = gang_lock('SELECT `userid`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$id, $old]);
+        $rows = gang_lock('SELECT `userid`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$id, $old, ...($won ? [] : array_slice($for, 0, MCC_CLUB_WALK))]);          // and whoever may walk out with them, before the gang
         $g = $db->row('SELECT `gangPRESIDENT`, `gangVICEPRES` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);
         if ($g === null || (int)$g['gangPRESIDENT'] !== $old || (int)($rows[$id]['gang'] ?? 0) !== $gang || (int)($rows[$old]['gang'] ?? 0) !== $gang) {
             return false;
@@ -565,7 +565,8 @@ function resident_gang_merge(int $gang): bool
         // the kitties go together first, and pay for the chairs there are too few of
         $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = `kitty` + ? WHERE `gang` = ?', [(int)$db->value('SELECT `kitty` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang], 0), $into]);
         $short = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$into]) + $n - (int)$gangs[$into]['gangCAPACITY'];
-        if ($short > 0 && !resident_gang_chairs($into, (int)$to['gangPRESIDENT'], $short)) {
+        $spare = $short + MCC_RESIDENT_GANG_KEEP;                        // with the chairs kept for players, if there is money for those too
+        if ($spare > 0 && !resident_gang_chairs($into, (int)$to['gangPRESIDENT'], $spare) && $short > 0 && !resident_gang_chairs($into, (int)$to['gangPRESIDENT'], $short)) {
             throw new RuntimeException('1205: they cannot be seated, and nothing has happened');
         }
         $ids = implode(', ', array_keys($in));

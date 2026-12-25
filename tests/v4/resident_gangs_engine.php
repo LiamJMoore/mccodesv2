@@ -266,7 +266,9 @@ $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$mine]);
 
 /* the end of one, and its name */
 $fresh();
-$db->exec('UPDATE `gangs` SET `gangRESPECT` = 30 WHERE `gangID` IN (?, ?)', [(int)$of('eels')['gang'], (int)$of('widow')['gang']]);
+$few = ['gangRESPECT' => 30, 'members' => 5, 'broke' => 0, 'feud' => time() + 60] + $of('eels');
+check(resident_gang_done($few) && !resident_gang_done(['members' => 10] + $few) && resident_gang_done(['members' => 10, 'gangRESPECT' => 19] + $few), 'a big gang bears more shame than a small one');
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 1 WHERE `gangID` IN (?, ?)', [(int)$of('eels')['gang'], (int)$of('widow')['gang']]);
 [$eels, $widow] = [(int)$of('eels')['gang'], (int)$of('widow')['gang']];
 $db->run('INSERT INTO `gangwars` (`warDECLARER`, `warDECLARED`, `warTIME`) VALUES (?, ?, ?)', [$eels, $widow, time()]);
 $now($eels);

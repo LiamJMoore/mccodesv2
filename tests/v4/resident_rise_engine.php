@@ -158,6 +158,16 @@ $db->exec('UPDATE `users` SET `level` = 60 WHERE `gang` = ?', [$ga]);
 $keep($ga);
 $g = $x($ga);
 check((int)$g['gangCAPACITY'] === MCC_GANG_START_ROOM + 2 && (int)$g['kitty'] === 3 * $rent && (int)$g['gangMONEY'] === 0 && (int)$g['broke'] === 0, 'two more chairs cost what two chairs cost a player, and the vault is as empty as it was', $g);
+// and players who fill it do not have their chairs bought for them
+$full = (int)$x($ga)['gangCAPACITY'];
+$guests = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? AND `userid` <> ? ORDER BY `userid`', [$ga, (int)$x($ga)['gangPRESIDENT']]), 'userid'));
+$db->exec('UPDATE `users` SET `user_level` = 1 WHERE `userid` IN (' . implode(', ', $guests) . ')');
+$db->exec('UPDATE `v4_resident_gangs` SET `kitty` = 5000000 WHERE `gang` = ?', [$ga]);
+$db->exec('UPDATE `gangs` SET `gangCAPACITY` = ? WHERE `gangID` = ?', [count($guests) + 1, $ga]);
+$keep($ga);
+check(count($guests) >= 2 && (int)$x($ga)['gangCAPACITY'] === count($guests) + 1, 'their kitty buys no chairs for a crowd of players', $x($ga));
+$db->exec('UPDATE `users` SET `user_level` = 0 WHERE `userid` IN (' . implode(', ', $guests) . ')');
+$db->exec('UPDATE `gangs` SET `gangCAPACITY` = ? WHERE `gangID` = ?', [$full, $ga]);
 $most = 1;
 while (resident_gang_rent($most, 60) < $most * $due && $most < 5000) {
     $most++;

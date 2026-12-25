@@ -61,14 +61,16 @@ function resident_gangs_round(array &$m): void
     global $db;
     $now = time();
     $began = hrtime(true);
-    $due = $db->all('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `u`.`userid` AS `boss` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`
-        LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` AND `u`.`gang` = `g`.`gangID` WHERE `x`.`due` <= ? ORDER BY `x`.`due` LIMIT ' . MCC_RESIDENT_GANG_BATCH, [$now]);
-    foreach ($due as $n => $x) {
+    $due = array_column($db->all('SELECT `gang` FROM `v4_resident_gangs` WHERE `due` <= ? ORDER BY `due` LIMIT ' . MCC_RESIDENT_GANG_BATCH, [$now]), 'gang');
+    foreach ($due as $n => $id) {
         if ($n > 0 && (hrtime(true) - $began) / 1e6 > MCC_RESIDENT_GANG_MS) {
             return;
         }
-        resident_quietly(function () use ($x, &$m): void {
-            resident_gang_due($x, $m);
+        resident_quietly(function () use ($db, $id, &$m): void {
+            // each read when its turn comes: the one before may have gone in with it, and brought its kitty
+            $x = $db->row('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `u`.`userid` AS `boss` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`
+                LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` AND `u`.`gang` = `g`.`gangID` WHERE `x`.`gang` = ?', [(int)$id]);
+            $x !== null && resident_gang_due($x, $m);
         });
     }
     $m['form'] ??= $now;
@@ -133,7 +135,7 @@ function resident_gang_keep(array $x): bool
     global $db;
     $now = time();
     [$g, $boss, $kitty, $broke] = [(int)$x['gang'], (int)$x['boss'], (int)$x['kitty'], (int)$x['broke']];
-    $n = $db->row('SELECT COUNT(*) AS `n`, ROUND(AVG(IF(`user_level` = 0, `level`, NULL))) AS `near` FROM `users` WHERE `gang` = ?', [$g]);
+    $n = $db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`user_level` = 0), 0) AS `theirs`, ROUND(AVG(IF(`user_level` = 0, `level`, NULL))) AS `near` FROM `users` WHERE `gang` = ?', [$g]);
     [$members, $near, $fame] = [(int)$n['n'], (int)$n['near'], (int)$x['fame']];
     $form = resident_war_heard($x);
     foreach (MCC_RESIDENT_GANG_FAME as $most) {
@@ -152,6 +154,7 @@ function resident_gang_keep(array $x): bool
     }
     $db->exec('UPDATE `v4_resident_gangs` SET `members` = ?, `near` = ?, `form` = ?, `fame` = ?, `kitty` = ?, `broke` = ?, `rent_at` = ?, `chair_at` = IF(`chair_at` = 0, ?, `chair_at`) WHERE `gang` = ?', [$members, $near, $form, $fame, $kitty, $broke, $rent_at, $now, $g]);
     $free = (int)$db->value('SELECT `gangCAPACITY` FROM `gangs` WHERE `gangID` = ?', [$g], 0) - $members;
+    $free += max(0, $members - (int)$n['theirs'] - intdiv((int)$n['theirs'], 3));              // their kitty buys chairs for residents, and for one player to three of them; not for a crowd of players
     $places = $free > MCC_RESIDENT_GANG_KEEP ? 0 : min(intdiv(max(0, $kitty - 3 * resident_gang_rent($members, $near)), MCC_GANG_ROOM_PRICE), max(2, intdiv($members, 4)), MCC_GANG_ROOM_AT_ONCE);
     $places > 0 && resident_gang_chairs($g, $boss, $places);
     return $day;
@@ -376,12 +379,12 @@ function resident_gang_vault_trim(int $gang, int $spare = 0): array
     return $may + ['took' => vault_take($gang, ...$took) ? $took : [0, 0]];
 }
 
-/** Whether a gang of theirs has had enough: next to no respect left, a fortnight's rent owing, or nothing but wars lost. Never with a war or a night over a precinct on. $x: its row, with its respect. */
+/** Whether a gang of theirs has had enough: next to no respect left (many people can bear more shame than a few), a fortnight's rent owing, or nothing but wars lost. Never with a war or a night over a precinct on. $x: its row, with its respect. */
 function resident_gang_done(array $x): bool
 {
     global $db;
     $gang = (int)$x['gang'];
-    if ((int)$x['gangRESPECT'] >= MCC_RESIDENT_GANG_LOW && (int)($x['broke'] ?? 0) < MCC_RESIDENT_GANG_BROKE) {
+    if ((int)$x['gangRESPECT'] >= intdiv(MCC_RESIDENT_GANG_LOW * MCC_GANG_START_ROOM, max(MCC_GANG_START_ROOM, (int)($x['members'] ?? 0))) && (int)($x['broke'] ?? 0) < MCC_RESIDENT_GANG_BROKE) {
         if ((int)$x['feud'] > time()) {                  // they look back when it is time for the next one
             return false;
         }
