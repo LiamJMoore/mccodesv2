@@ -216,41 +216,35 @@ function guide_collect(array $ir): array
     $got = ['money' => 0, 'crystals' => 0];
     $steps = guide_status($ir)['steps'];
     $others = accounts_others($id, (int)$ir['level'] < MCC_DAILY_KNOWN);
-    // everybody of the same hand is locked before anything is written, in the one order, so that of any number who collect together each sees those before
-    foreach ($steps as $key => $s) {
-        if (!$s['done'] || $s['paid']) {
-            continue;
-        }
-        $paid = $db->attempt(function () use ($db, $id, $key, &$s, $others, &$got) {
-            players_lock($id, ...$others);
-            // the row is the receipt: it goes in once, however many requests arrive together
-            if ($db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
-                return false;
-            }
-            $thin = isset(guide_thin($others)[$key]);
-            $s['pay'] = $thin ? intdiv(MCC_GUIDE_STEPS[$key]['pay'], 10) : MCC_GUIDE_STEPS[$key]['pay'];
-            $thin && $got['thin'] = true;
-            wallet_give($id, 'money', $s['pay']);
-            return true;
-        });
-        $got['money'] += $paid ? $s['pay'] : 0;
-    }
+    $first = accounts_first($id);
     $keys = array_keys(MCC_GUIDE_STEPS);
-    if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) === count($keys)) {
-        $db->attempt(function () use ($db, $id, $others, &$got) {
-            players_lock($id, ...$others);
-            if ($db->exec("INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, 'all', ?)", [$id, time()]) !== 1) {
-                return false;
+    $db->attempt(function () use ($db, $id, $steps, $others, $first, $keys, &$got): bool {
+        $got = ['money' => 0, 'crystals' => 0];
+        // one lock for all of it, before anything is read, so that of any number of the same hand who collect together each sees those before
+        players_lock($id, ...$first);
+        $thin = guide_thin($others);
+        foreach ($steps as $key => $s) {
+            // the row is the receipt: it goes in once, however many requests arrive together
+            if (!$s['done'] || $s['paid'] || $db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
+                continue;
             }
-            if (isset(guide_thin($others)['all'])) {
-                $got['thin'] = true;
-                return true;
-            }
+            $pay = isset($thin[$key]) ? intdiv(MCC_GUIDE_STEPS[$key]['pay'], 10) : MCC_GUIDE_STEPS[$key]['pay'];
+            isset($thin[$key]) && $got['thin'] = true;
+            wallet_give($id, 'money', $pay);
+            $got['money'] += $pay;
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) !== count($keys)
+            || $db->exec("INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, 'all', ?)", [$id, time()]) !== 1) {
+            return true;
+        }
+        if (isset($thin['all'])) {
+            $got['thin'] = true;
+        } else {
             wallet_give($id, 'crystals', MCC_GUIDE_CRYSTALS);
             $got['crystals'] = MCC_GUIDE_CRYSTALS;
-            return true;
-        });
-    }
+        }
+        return true;
+    }) || $got = ['money' => 0, 'crystals' => 0];
     return $got;
 }
 

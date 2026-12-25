@@ -147,6 +147,9 @@ $last = fn (): int => (int)$db->value('SELECT MAX(`id`) FROM `v4_firm_deals`');
 $out[] = firm_deal_end($last(), 2);
 $out[] = firm_stripped(firm_get($firm[2]), $seen);
 check($out === [true, true, true, false], 'goods put down for a contract are gone from what somebody offered for, until they come back', $out);
+$f = firm_get($firm[2]);
+$f['st']['stock']['papers'] = intdiv($n * 70, 100);
+check(!firm_stripped($f, $seen), 'and once they are back the nights may sell from the store as they always do', [$f['st']['stock'], $f['st']['hand'] ?? 0, $seen]);
 $b = firm_get($firm[3]);
 $b['st']['stock'] = [];
 $want = min($q, firm_store_room($b));
@@ -157,6 +160,22 @@ $sold = is_array($deal) ? firm_deal_take($last(), 2, $total) : $deal;
 $have = firm_get($firm[2]);
 check(is_array($sold) && firm_stripped($have, $seen) && !firm_stripped($have, firm_seen_crew($have)), 'and so are those that went on somebody else\'s contract', [$sold, $have['st']['stock']]);
 $db->exec('DELETE FROM `v4_firm_deals`');
+
+// ---- a store that kept everything back when somebody offered for the place, and then does not
+$f = firm_get($firm[2]);
+$room = firm_store_room($f, true);
+$dear = MCC_FIRM_GOODS['papers']['base'] * 3;
+$f['st']['stock']['papers'] = intdiv($room * 88, 100);
+firm_store_rule($f, $dear, $room);
+$seen = firm_seen_crew($f);
+$less = function (int $ask, int $floor) use ($f, $seen, $room): array {          // told that, and then the night takes some of it; and before it has
+    $told = firm_store_rule($f, $ask, $floor);
+    $before = firm_stripped($f, $seen);
+    $f['st']['stock']['papers'] = intdiv($room * 70, 100);
+    return [$told, $before, firm_stripped($f, $seen), firm_stripped($f, firm_seen_crew($f))];
+};
+$out = [$less(0, $room), $less($dear, intdiv($room * 60, 100)), $less($dear, $room)];
+check($out === [[[], false, true, false], [[], false, true, false], [[], false, false, false]], 'an owner who lets the nights sell what was kept back has sold it, and one who leaves the rule alone has not', $out);
 
 // ---- the envelopes, and one that comes in while they are being opened
 $db->exec('DELETE FROM `v4_firms`');

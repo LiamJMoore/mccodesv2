@@ -26,7 +26,7 @@ if (isset($_POST['verf'])) {
         $name = e(deed_name((int)($was['will'] ?? $will)));
         [$why, $title, $line, $gain] = match ($do) {
             'buy' => [deed_buy($userid, $will), "The {$name} is yours", 'Somebody hands you a bunch of keys. None of them is labelled.', ['money' => -($houses[$will]['price'] ?? 0)]],
-            'sell' => [deed_sell($userid, $id), "You sold the {$name}", 'They measured the windows twice.', ['money' => $houses[(int)($was['will'] ?? 0)]['price'] ?? 0]],
+            'sell' => [deed_sell($userid, $id, $took), "You sold the {$name}", 'They measured the windows twice.', ['money' => $took]],
             'move' => [deed_move($userid, $id), "You live at the {$name}", 'Moving took all the will you had. The house you left is still yours.', []],
             'list' => [$rent > 0 ? deed_list($userid, $id, $rent, $days) : 'Say what you want for it.', "The {$name} is on the board", 'For ' . money_formatter($rent) . ' a day. You will hear when somebody takes it.', []],
             'off' => [deed_list($userid, $id, 0, 0), "The {$name} is off the board", '', []],

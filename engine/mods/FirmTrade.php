@@ -214,14 +214,14 @@ function firm_hand_sold(array &$f, int $n): void
     $f['st']['hand'] = (int)($f['st']['hand'] ?? 0) + $n;
 }
 
-/** Whom it comes with, at what wage, what it has on sale, what is in the store and how much the owner had ever sold out of it. Kept with an offer. */
+/** Whom it comes with, at what wage, what it has on sale, what is in the store, how much the owner had ever sold out of it and how often they have told it to part with more. Kept with an offer. */
 function firm_seen_crew(array $f): array
 {
     $l = $f['st']['line'] ?? null;
-    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null, 'stock' => array_filter($f['st']['stock'] ?? []), 'hand' => (int)($f['st']['hand'] ?? 0)];
+    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null, 'stock' => array_filter($f['st']['stock'] ?? []), 'hand' => (int)($f['st']['hand'] ?? 0), 'eased' => (int)($f['st']['eased'] ?? 0)];
 }
 
-/** Whether that is not so any more: somebody has gone, they cost a tenth more, what was on sale is off it or thought much less of, or the owner has sold out of the store. */
+/** Whether that is not so any more: somebody has gone, they cost a tenth more, what was on sale is off it or thought much less of, or the owner has sold out of the store or had the nights sell more of it. */
 function firm_stripped(array $f, array $seen): bool
 {
     $now = firm_seen_crew($f);
@@ -230,7 +230,7 @@ function firm_stripped(array $f, array $seen): bool
     $good = MCC_FIRMS[$f['kind']]['makes'] ?? '';
     $n = (int)($seen['stock'][$good] ?? 0);                    // an offer from before the goods were written down has none to compare
     $have = (int)($now['stock'][$good] ?? 0);
-    if ($have < $n && ($now['hand'] > (int)($seen['hand'] ?? 0) || $have < intdiv(firm_store_room($f, true) * MCC_OFFER_GOODS, 100) - 1)) {
+    if ($have < $n && ($now['hand'] > (int)($seen['hand'] ?? 0) || $now['eased'] > (int)($seen['eased'] ?? $now['eased']) || $have < intdiv(firm_store_room($f, true) * MCC_OFFER_GOODS, 100) - 1)) {
         return true;
     }
     return count($stay) < count($seen['hands']) || array_sum($stay) > array_sum($seen['hands']) * 1.1

@@ -311,6 +311,40 @@ foreach (['v3_auctions', 'v3_spouses', 'v3_joint', 'v4_deals', 'v4_deal_lines', 
 $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$gang]);
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` = ?', [$gang]);
 
+// ---- staff change the houses after the page has read what there are: what is paid is what a house costs when it is paid for
+foreach (['v4_deeds', 'v4_mortgages', 'v3_spouses', 'v4_families'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec('UPDATE `users` SET `maxwill` = 100, `money` = 0, `bankmoney` = 0 WHERE `userid` = 2');
+$now = time();
+$deed = fn (int $will): int => $db->insert('v4_deeds', ['owner' => 2, 'will' => $will, 'at' => 1]);
+$owe = fn (int $on): int => $db->insert('v4_mortgages', ['userid' => 2, 'deed' => $on, 'borrowed' => 800000, 'owed' => 400000, 'since' => $now, 'due' => $now, 'missed' => 2, 'at' => 1]);
+$state = fn (): array => array_column($db->all('SELECT `state` FROM `v4_mortgages` ORDER BY `id`'), 'state');
+$sold = $deed(1000);
+$taken = $deed(1000);
+$let = $deed(1000);
+$owe($taken);
+$cost = deed_houses()[1000]['price'];
+$db->exec('UPDATE `houses` SET `hWILL` = 1100, `hPRICE` = `hPRICE` * 10 WHERE `hWILL` = 1000');
+$db->exec('UPDATE `v4_deeds` SET `will` = 1100');
+$got = 0;
+$why = deed_sell(2, $sold, $got);
+check($why === null && $has(2) === 10 * $cost && $got === $has(2), 'a house that has moved up is sold for what it costs there', [$why, $has(2), $got]);
+$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
+mortgages_tick($now);
+check($state() === ['taken'] && $has(2) === intdiv(10 * $cost * MCC_MORTGAGE_SALE, 100) - 400000, 'and so is one the bank sells: its owner has the rest of it', [$state(), $has(2)]);
+check(deed_list(2, $let, deed_rents(10 * $cost)[1], 7) === null, 'and the board goes by it too');
+$db->exec('DELETE FROM `v4_mortgages`');
+$db->exec('UPDATE `houses` SET `hWILL` = 1000, `hPRICE` = ? WHERE `hWILL` = 1100', [$cost]);
+$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
+$owe($let);
+$why = deed_sell(2, $deed(1100));
+mortgages_tick($now);
+check(is_string($why) && $state() === ['on'] && $has(2) === 0 && deed_count(2) === 2, 'one that nobody can put a price on is neither sold for nothing nor taken for nothing', [$why, $state(), $has(2), deed_count(2)]);
+foreach (['v4_deeds', 'v4_mortgages'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+
 // ---- a claim to a legend that nobody is left to answer
 foreach (['v4_arms_claims', 'v4_arms_trails'] as $t) {
     $db->exec("DELETE FROM `{$t}`");

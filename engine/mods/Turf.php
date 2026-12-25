@@ -148,10 +148,15 @@ function turf_shares(string $week, array $cities): array
     $rows = array_filter($db->all("SELECT `gang`, `city`, `userid`, `points` FROM `v4_turf_by` WHERE `week` = ? AND `gang` IN ({$in})", [$week, ...array_keys($out)]),
         fn (array $r): bool => ($held[(int)$r['city']]['holder']['gang'] ?? 0) === (int)$r['gang']);
     $hands = accounts_hands(array_column($rows, 'userid'));
-    $did = $named = $of = [];
+    $did = $named = $of = $own = [];
     foreach ($rows as $r) {
-        [$city, $hand] = [(int)$r['city'], $hands[(int)$r['userid']]];
-        $did[$city][$hand] = $of[(int)$r['gang']][$hand] = $hand;
+        $own[(int)$r['gang']][] = (int)$r['userid'];
+    }
+    $own = array_map('accounts_hands', $own);        // who did something is counted within the gang: at a crowd's address another gang's people do not use up the number there
+    foreach ($rows as $r) {
+        [$city, $gang, $id] = [(int)$r['city'], (int)$r['gang'], (int)$r['userid']];
+        $did[$city][$own[$gang][$id]] = true;
+        $of[$gang][$hands[$id]] = $hands[$id];
         $named[$city] = ($named[$city] ?? 0) + (int)$r['points'];
     }
     uksort($held, fn (int $a, int $b): int => [$held[$b]['holder']['points'], $held[$b]['payout']['money'], $a] <=> [$held[$a]['holder']['points'], $held[$a]['payout']['money'], $b]);

@@ -20,6 +20,7 @@ declare(strict_types=1);
 const MCC_ACCT_DAYS = 90;                  // how far back anything here looks, and how long a device mark is kept
 const MCC_ACCT_CROWD = 12;                 // an address or device used by more accounts than this says nothing about any of them
 const MCC_ACCT_BUSY = 5;                   // ...and by more than this, it counts for half
+const MCC_ACCT_SIGNIN = 7 * 86400;         // how long where somebody signed in says where they live, when they are seen somewhere else since: a provider may give that address to a stranger
 const MCC_ACCT_GIFTS = 5;                  // gifts one way before they are worth a mention
 const MCC_ACCT_BACK = 10;                  // ...of which at most one in this many came back
 const MCC_ACCT_SHOWN = 30;                 // groups on the page, strongest first
@@ -35,9 +36,13 @@ function accounts_home(string $ip): string
     return in_array($ip, MCC_ACCT_NOT_ADDRESSES, true) || in_array($home, MCC_ACCT_NOT_ADDRESSES, true) ? '' : $home;
 }
 
-/** The homes in a row of `users`: where they were last seen and where they logged in, or whichever columns are asked for. Each once, and never ''. */
-function accounts_homes(array $row, array $columns = ['lastip', 'lastip_login']): array
+/**
+ * The homes in a row of `users`: where they were last seen, and where they logged in if that was lately (MCC_ACCT_SIGNIN; it needs `last_login`), or
+ * whichever columns are asked for. Each once, and never ''.
+ */
+function accounts_homes(array $row, ?array $columns = null): array
 {
+    $columns ??= (int)$row['last_login'] > time() - MCC_ACCT_SIGNIN ? ['lastip', 'lastip_login'] : ['lastip'];
     return array_values(array_diff(array_unique(array_map(fn (string $c): string => accounts_home(trim((string)$row[$c])), $columns)), ['']));
 }
 
@@ -68,9 +73,9 @@ function accounts_crowds(array $homes): array
     foreach (array_chunk(array_values(array_unique($homes)), 50) as $some) {
         $ask = $with = [];
         foreach ($some as $home) {
-            $ask[] = "SELECT ? AS `home`, COUNT(*) AS `n` FROM (SELECT `userid` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `level` >= ? UNION SELECT `userid` FROM `users` WHERE `lasthome_login` = ? AND `laston` > ? AND `level` >= ?) AS `x`";
+            $ask[] = "SELECT ? AS `home`, COUNT(*) AS `n` FROM (SELECT `userid` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `level` >= ? UNION SELECT `userid` FROM `users` WHERE `lasthome_login` = ? AND `last_login` > ? AND `laston` > ? AND `level` >= ?) AS `x`";
             $since = time() - MCC_ACCT_DAYS * 86400;
-            array_push($with, $home, $home, $since, MCC_DAILY_KNOWN, $home, $since, MCC_DAILY_KNOWN);
+            array_push($with, $home, $home, $since, MCC_DAILY_KNOWN, $home, time() - MCC_ACCT_SIGNIN, $since, MCC_DAILY_KNOWN);
         }
         foreach ($db->all(implode(' UNION ALL ', $ask), $with) as $r) {
             if ((int)$r['n'] > MCC_ACCT_CROWD) {
@@ -430,7 +435,7 @@ function accounts_shares(int $userid, array $others): bool
         return false;
     }
     [$in, $since] = [implode(', ', $others), time() - MCC_ACCT_DAYS * 86400];
-    $rows = $db->all("SELECT `userid`, `lastip`, `lastip_login`, `userid` <> ? AND EXISTS (SELECT 1 FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` WHERE `a`.`userid` = ? AND `b`.`userid` = `users`.`userid` AND `a`.`last_at` > ? AND `b`.`last_at` > ?) AS `device`
+    $rows = $db->all("SELECT `userid`, `lastip`, `lastip_login`, `last_login`, `userid` <> ? AND EXISTS (SELECT 1 FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` WHERE `a`.`userid` = ? AND `b`.`userid` = `users`.`userid` AND `a`.`last_at` > ? AND `b`.`last_at` > ?) AS `device`
         FROM `users` WHERE `userid` IN ({$in}, ?)", [$userid, $userid, $since, $since, $userid]);
     $mine = array_merge([], ...array_map('accounts_homes', array_filter($rows, fn (array $r): bool => (int)$r['userid'] === $userid)));
     $near = [];
@@ -469,7 +474,7 @@ function accounts_shared(array $ids): array
     foreach ($db->all("SELECT `mark`, `userid` FROM `v4_marks` WHERE `userid` IN ({$marks}) AND `last_at` > ?", [...$ids, time() - MCC_ACCT_DAYS * 86400]) as $r) {
         $by['device'][$r['mark']][] = (int)$r['userid'];
     }
-    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$marks})", $ids) as $r) {
+    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` IN ({$marks})", $ids) as $r) {
         foreach (accounts_homes($r) as $home) {
             $by['address'][$home][] = (int)$r['userid'];
         }
@@ -502,12 +507,12 @@ function accounts_others(int $userid, bool $crowds = false): array
     global $db;
     $since = time() - MCC_ACCT_DAYS * 86400;
     $out = array_column($db->all('SELECT DISTINCT `y`.`userid` FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` AND `y`.`userid` <> `x`.`userid` WHERE `x`.`userid` = ? AND `x`.`last_at` > ? AND `y`.`last_at` > ?', [$userid, $since, $since]), 'userid', 'userid');
-    $me = $db->row('SELECT `lastip`, `lastip_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? [];
+    $me = $db->row('SELECT `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? [];
     $homes = $me ? accounts_homes($me) : [];
     $crowd = $crowds || !$homes ? [] : accounts_crowds($homes);
     foreach ($homes as $home) {
         if (!isset($crowd[$home])) {
-            $here = array_column($db->all('SELECT `userid`, `level` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `userid` <> ? UNION SELECT `userid`, `level` FROM `users` WHERE `lasthome_login` = ? AND `laston` > ? AND `userid` <> ?', [$home, $since, $userid, $home, $since, $userid]), 'level', 'userid');
+            $here = array_column($db->all('SELECT `userid`, `level` FROM `users` WHERE `lasthome` = ? AND `laston` > ? AND `userid` <> ? UNION SELECT `userid`, `level` FROM `users` WHERE `lasthome_login` = ? AND `last_login` > ? AND `laston` > ? AND `userid` <> ?', [$home, $since, $userid, $home, time() - MCC_ACCT_SIGNIN, $since, $userid]), 'level', 'userid');
             $here = array_keys($crowds || count($here) < MCC_ACCT_CROWD ? $here : array_filter($here, fn (int|string $level): bool => (int)$level >= MCC_DAILY_KNOWN));
             $out += array_combine($here, $here);
         }
@@ -520,8 +525,21 @@ function accounts_others(int $userid, bool $crowds = false): array
 }
 
 /**
+ * One account for each home of this player's and for each device: the lowest number there, the same for everybody who shares it. Whoever locks these
+ * (players_lock()) before looking at what the others have had waits for any of them who is doing so, without holding up everybody at a busy address.
+ */
+function accounts_first(int $userid): array
+{
+    global $db;
+    $homes = accounts_homes($db->row('SELECT `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['lastip' => '', 'lastip_login' => '', 'last_login' => 0]);
+    $first = array_map(fn (string $home): int => (int)$db->value('SELECT MIN(`n`) FROM (SELECT MIN(`userid`) AS `n` FROM `users` WHERE `lasthome` = ? UNION ALL SELECT MIN(`userid`) FROM `users` WHERE `lasthome_login` = ?) AS `x`', [$home, $home], 0), $homes);
+    $marks = $db->all('SELECT MIN(`u`.`userid`) AS `n` FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` INNER JOIN `users` AS `u` ON `u`.`userid` = `y`.`userid` WHERE `x`.`userid` = ? GROUP BY `x`.`mark`', [$userid]);
+    return array_values(array_unique(array_filter([...$first, ...array_map('intval', array_column($marks, 'n'))])));
+}
+
+/**
  * How many people these accounts are: [account => the account that stands for whoever it is], so count(array_unique()) is the number.
- * Two that share a device or an address are one, unless staff have marked them as a household. An address that a crowd uses says
+ * Two that share a device or an address are one, unless staff have marked either name of the one as a household with the other. An address that a crowd uses says
  * nothing about any two of them, but it is never more than MCC_ACCT_BUSY people here. Three queries, and one when an address is shared.
  */
 function accounts_hands(array $ids): array
@@ -533,11 +551,11 @@ function accounts_hands(array $ids): array
         return array_combine($ids, $ids);
     }
     $in = implode(', ', array_fill(0, count($ids), '?'));
-    $keys = $house = $used = $crowd = $seen = $out = [];
+    $keys = $house = $known = $used = $crowd = $seen = $out = [];           // $known: the households of everybody who is one person
     foreach ($db->all("SELECT `mark`, `userid` FROM `v4_marks` WHERE `userid` IN ({$in}) AND `last_at` > ?", [...$ids, time() - MCC_ACCT_DAYS * 86400]) as $r) {
         $keys[(int)$r['userid']][] = 'd ' . $r['mark'];
     }
-    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$in})", $ids) as $r) {
+    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` IN ({$in})", $ids) as $r) {
         foreach (accounts_homes($r) as $home) {
             $keys[(int)$r['userid']][] = 'a ' . $home;
             $used[$home] = ($used[$home] ?? 0) + 1;
@@ -553,7 +571,7 @@ function accounts_hands(array $ids): array
         $hand = $id;
         foreach ($keys[$id] ?? [] as $key) {
             foreach ($crowd[$key] ?? false ? (count($seen[$key] ?? []) < MCC_ACCT_BUSY ? [] : array_slice($seen[$key], 0, 1)) : $seen[$key] ?? [] as $who) {
-                if (!array_intersect($house[$id] ?? [], $house[$who] ?? [])) {
+                if (!array_intersect($house[$id] ?? [], $known[$who] ?? [])) {
                     $hand = $who;
                     break 2;
                 }
@@ -562,6 +580,7 @@ function accounts_hands(array $ids): array
         foreach ($keys[$id] ?? [] as $key) {
             $seen[$key][$hand] = $hand;
         }
+        $known[$hand] = array_merge($known[$hand] ?? [], $house[$id] ?? []);
         $out[$id] = $hand;
     }
     return $out;
@@ -580,7 +599,7 @@ function accounts_kin(int $player, array $others): array
         return [];
     }
     $from = time() - MCC_ACCT_DAYS * 86400;
-    $rows = $db->all('SELECT `u`.`userid`, `u`.`lastip`, `u`.`lastip_login`, `u`.`lastip_signup`, `u`.`signedup`,
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`lastip`, `u`.`lastip_login`, `u`.`last_login`, `u`.`lastip_signup`, `u`.`signedup`,
             EXISTS (SELECT 1 FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` WHERE `x`.`userid` = ? AND `y`.`userid` = `u`.`userid` AND `x`.`last_at` > ? AND `y`.`last_at` > ?) AS `device`,
             EXISTS (SELECT 1 FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ? AND `y`.`userid` = `u`.`userid`) AS `house`
         FROM `users` AS `u` WHERE `u`.`userid` IN (' . implode(', ', array_fill(0, count($others) + 1, '?')) . ')', [$player, $from, $from, $player, $player, ...$others]);

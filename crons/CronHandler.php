@@ -41,6 +41,11 @@ class CronHandler
      * so a player pressing a button waits for a thousand rows at most, not for the whole game.
      */
     protected const BATCH = 1000;
+    /**
+     * How often a day's job may be stopped by the host with nothing saved, before that counts as going wrong. `tries` begins this far
+     * below nothing: a few pages cut off one after another must not cost everybody a day's wages.
+     */
+    protected const CUTS = 20;
     public static array $cronStats = [];
     protected static string $cron;
     protected static ?self $inst = null;
@@ -125,7 +130,7 @@ class CronHandler
                 return false;
             }
             foreach (CronOneDay::JOBS as $method) {
-                $db->insert('v4_cron_left', ['method' => $method, 'n' => max(1, $days), 'day' => career_day()]);
+                $db->insert('v4_cron_left', ['method' => $method, 'n' => max(1, $days), 'day' => career_day(), 'tries' => -self::CUTS]);
             }
             return true;
         });
@@ -133,7 +138,8 @@ class CronHandler
 
     /**
      * Do what is left of the day's jobs, one request at a time. A job goes when it is finished. One that was cut short goes on
-     * from the last players it had seen to, and one that went wrong is tried again a minute later, three times in all.
+     * from the last players it had seen to, and one that went wrong is tried again a minute later, three times in all. One the host has
+     * stopped again and again in the same place is let go in the end too (CUTS), or it would keep the rest from ever being done.
      */
     public static function catchUp(database $db): void
     {
@@ -182,7 +188,7 @@ class CronHandler
             }
         } catch (Throwable $e) {
             $this->logError($method, $e->getMessage());
-            $this->db->exec('UPDATE v4_cron_left SET due = UNIX_TIMESTAMP() + 60 WHERE id = ?', [$id]);
+            $this->db->exec('UPDATE v4_cron_left SET due = UNIX_TIMESTAMP() + 60, tries = GREATEST(tries, 1) WHERE id = ?', [$id]);
             if ($method === 'updateDailyTicks') {
                 $this->db->exec('UPDATE v4_cron_left SET due = UNIX_TIMESTAMP() + 60 WHERE id > ? AND method IN (?, ?)', [$id, ...CronOneDay::AFTER_TICKS]);
             }
@@ -195,7 +201,7 @@ class CronHandler
     protected function upTo(int $part, int $userid): void
     {
         if ($this->left !== null) {
-            $this->db->exec('UPDATE v4_cron_left SET part = ?, upto = ?, tries = 0 WHERE id = ?', [$part, $userid, (int)$this->left['id']]);
+            $this->db->exec('UPDATE v4_cron_left SET part = ?, upto = ?, tries = ? WHERE id = ?', [$part, $userid, -self::CUTS, (int)$this->left['id']]);
         }
     }
 

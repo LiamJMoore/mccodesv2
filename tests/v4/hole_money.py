@@ -278,6 +278,45 @@ def agent(srv):
     check(money() == 0 and owns(2) == [1000, 5000], "and whoever buys a better one keeps it", (out, money(), owns(2)))
 
 
+def moved(srv):
+    """staff give a house another will bar and another price while somebody sells theirs: the page has read the list of houses, and then has to wait"""
+    s = Session(srv.base)
+    s.login("player1", "playerpass1")
+    reset()
+    d = deed(2, 1000)
+    t = token(s, "/deeds.php")
+    page = Hold("LOCK TABLES houses WRITE")
+    p = Post(s, "/deeds.php", {"verf": t, "do": "sell", "deed": str(d)})
+    held(1, "FROM `houses` ORDER BY", p)
+    h = Hold(*LOCK)
+    page.go("UNLOCK TABLES")
+    held(1, "users.*FOR UPDATE", p)
+    h.do("UPDATE houses SET hWILL = 1100, hPRICE = 2600000 WHERE hWILL = 1000")
+    h.do("UPDATE v4_deeds SET will = 1100 WHERE will = 1000")
+    h.go()
+    out = p.said()
+    check(money() == 1000 + 2600000 and num("SELECT COUNT(*) FROM v4_deeds") == 0 and "2,600,000" in out, "a house that changes while it is being sold is paid for, and the page says what was paid", (out, money()))
+    sql(f"UPDATE houses SET hWILL = 1000, hPRICE = {PRICES[1000]} WHERE hWILL = 1100")
+
+
+def credited(srv, admin):
+    """the same credit from two of the staff's windows, while something else is going on with that player"""
+    reset()
+    sql("DELETE FROM v4_staff_once")
+    two = Session(srv.base)
+    two.login("admin", "adminpass1")
+    path = "/staff_users.php?action=creditsub"
+    form = [{"user": "player1", "money": "777", "crystals": "0", "verf": token(s, "/staff_users.php?action=creditform")} for s in (admin, two)]
+    h = Hold(*LOCK)
+    p = [Post(admin, path, form[0])]
+    held(1, "^SELECT .*users.*FOR UPDATE", *p)                # one after the other, or the test server may have the same worker take both
+    p.append(Post(two, path, form[1]))
+    stood = waiting(2, "^SELECT .*users.*FOR UPDATE", *p)
+    h.go()
+    [x.said() for x in p]
+    check(stood and money() == 1777, "the same credit sent twice waits for the player, and is given once", (stood, money()))
+
+
 def torn_down(admin):
     """staff take a house off the map while its owner is selling it"""
     reset(p2=1000)
@@ -396,6 +435,22 @@ def rich(srv, admin):
     sql(f"DELETE FROM gangs WHERE gangID = {gang}")
 
 
+def wages():
+    """the host stops PHP before a day's wages have got anywhere, and does it again and again"""
+    sql("DELETE FROM v4_cron_left; DELETE FROM v4_career; DELETE FROM v3_ledger; DELETE FROM jobs WHERE jID = 90; DELETE FROM jobranks WHERE jrID = 90")
+    sql("INSERT INTO jobs (jID, jNAME, jFIRST, jDESC, jOWNER) VALUES (90, 'Packing', 90, '', '')")
+    sql("INSERT INTO jobranks (jrID, jrNAME, jrJOB, jrPAY, jrIQG, jrLABOURG, jrSTRG, jrIQN, jrLABOURN, jrSTRN) VALUES (90, 'Packer', 90, 100, 0, 0, 0, 0, 0, 0)")
+    sql("UPDATE users SET job = 0, jobrank = 0; UPDATE users SET job = 90, jobrank = 90, money = 0, bankmoney = 1000000, donatordays = 9, daysold = 0 WHERE userid IN (2, 3, 4)")
+    sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY; UPDATE cron_times SET last_run = DATE(NOW()) - INTERVAL 1 DAY WHERE name = 'day-1'")
+    page = ("$_SERVER['SCRIPT_NAME'] = '/index.php'; $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $MCC_BOOT = 'public'; require 'engine/boot.php'; ob_end_flush(); $set = get_site_settings(); const SILENT_CRONS = true; "
+            "$dies = $argv[1] === 'dies'; bonus_provide(function (int $id, string $kind) use ($dies): int { $dies && $kind === 'job_pay' && posix_kill(getmypid(), 9); return 0; }); "
+            "backstage(function (): void { require 'crons/cronless_crons.php'; });")
+    ends = [subprocess.run(["php", "-d", "display_errors=1", "-r", page, how], cwd=ROOT, capture_output=True).returncode for how in ["dies"] * 6 + ["lives"] * 2]
+    has = sql("SELECT money >= 100, bankmoney, donatordays, daysold, (SELECT COUNT(*) FROM v3_ledger AS l WHERE l.userid = users.userid AND l.note = 'wages' AND l.delta = users.money) FROM users WHERE userid IN (2, 3, 4)")
+    check(ends == [-9] * 6 + [0] * 2 and num("SELECT COUNT(*) FROM v4_cron_left") == 0 and has == [["1", "1000054", "8", "1", "1"]] * 3, "a day that is cut off six times over is still paid, all of it and once", (ends, has, sql("SELECT method, message FROM logs_cron_fails")))
+    sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY; UPDATE users SET job = 0, jobrank = 0, donatordays = 0; DELETE FROM jobs WHERE jID = 90; DELETE FROM jobranks WHERE jrID = 90")
+
+
 with Server(int(os.environ.get("MCC_TEST_PORT", "8990"))) as SRV:
     sql("DELETE FROM houses")
     for n, (will, price) in enumerate(PRICES.items()):
@@ -405,13 +460,16 @@ with Server(int(os.environ.get("MCC_TEST_PORT", "8990"))) as SRV:
     boss.get("/index.php")
     deeds()
     agent(SRV)
+    moved(SRV)
     torn_down(boss)
     too_late(boss)
+    credited(SRV, boss)
     lots()
     r = subprocess.run(ENGINE, cwd=ROOT, capture_output=True, text=True, errors="replace")
     print(r.stdout.strip())
     failed += r.stdout.count("FAIL  ")
     check(r.returncode == 0 and "Warning" not in r.stdout, "the sums hold", (r.stdout + r.stderr)[-400:])
     rich(SRV, boss)
+    wages()
 print("All house and money checks passed." if not failed else f"{failed} FAILED.")
 sys.exit(1 if failed else 0)

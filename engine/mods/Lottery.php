@@ -13,6 +13,7 @@ const MCC_LOTTO_TICKET = 1000;             // game money per ticket
 const MCC_LOTTO_MAX_A_DAY = 25;            // tickets one player may buy for one draw
 const MCC_LOTTO_POT_PERCENT = 80;          // share of ticket money that goes into the pot
 const MCC_LOTTO_HOUSE_ADDS = 10000;        // added to the pot when there are two people in it: one alone, under however many names, would win their own money back and this on top, every night
+const MCC_LOTTO_PAIRS = 40;
 
 /** Today's draw so far: ['day', 'tickets' => all, 'players', 'people' => as lotto_people() counts them, 'pot', 'mine' => this player's tickets]. */
 function lotto_today(int $userid, ?string $day = null): array
@@ -24,16 +25,26 @@ function lotto_today(int $userid, ?string $day = null): array
     return ['day' => $day, 'tickets' => $tickets, 'players' => count($in), 'people' => $people, 'pot' => lotto_pot($tickets, $people), 'mine' => $in[$userid] ?? 0];
 }
 
-/** How many people are behind these entries, as far as the house cares: none, one, or two who are strangers to each other. */
+/**
+ * How many people are behind these entries, as far as the house cares: none, one, or two who are strangers to each other. Everybody is held
+ * against the first, and almost always the second of them will do. Only when all of them know the first are they held against each other too,
+ * MCC_LOTTO_PAIRS times at the most: the page is drawn often, and those are some household's names.
+ */
 function lotto_people(array $ids): int
 {
-    $first = array_shift($ids);
-    foreach ($ids as $id) {                                    // whoever is no stranger to the first is the first, and almost always the next one is
-        if (nw_strangers((int)$first, (int)$id)) {
-            return 2;
+    $ids = array_values(array_map('intval', $ids));
+    $left = count($ids) + MCC_LOTTO_PAIRS;
+    foreach ($ids as $i => $one) {
+        foreach (array_slice($ids, $i + 1) as $other) {
+            if ($left-- <= 0) {
+                return 1;
+            }
+            if (nw_strangers($one, $other)) {
+                return 2;
+            }
         }
     }
-    return $first === null ? 0 : 1;
+    return min(1, count($ids));
 }
 
 function lotto_pot(int $tickets, int $people): int

@@ -102,8 +102,8 @@ function loan_roof(int $userid, array $others, bool $lock = false): ?string
         return 'He has money out at your address already. That comes back first.';
     }
     foreach (loan_crowds($userid) as $home) {
-        $out = (int)$db->value('SELECT COUNT(*) FROM `v3_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`userid` <> ? AND (`u`.`lasthome` = ? OR `u`.`lasthome_login` = ?)
-            AND `l`.`userid` NOT IN (SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?)', [$userid, $home, $home, $userid], 0);
+        $out = (int)$db->value('SELECT COUNT(*) FROM `v3_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`userid` <> ? AND `u`.`laston` > ? AND (`u`.`lasthome` = ? OR (`u`.`lasthome_login` = ? AND `u`.`last_login` > ?))
+            AND `l`.`userid` NOT IN (SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?)', [$userid, time() - MCC_ACCT_DAYS * 86400, $home, $home, time() - MCC_ACCT_SIGNIN, $userid], 0);      // whoever has left the game is not coming back with it
         if ($out >= MCC_ACCT_BUSY) {
             return 'He has as much money out at your address as he likes to have in one place. Ask him again when some of it has come back.';
         }
@@ -115,7 +115,7 @@ function loan_roof(int $userid, array $others, bool $lock = false): ?string
 function loan_crowds(int $userid): array
 {
     global $db;
-    $homes = accounts_homes($db->row('SELECT `lastip`, `lastip_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['lastip' => '', 'lastip_login' => '']);
+    $homes = accounts_homes($db->row('SELECT `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['lastip' => '', 'lastip_login' => '', 'last_login' => 0]);
     return $homes ? array_map('strval', array_keys(accounts_crowds($homes))) : [];
 }
 
@@ -133,7 +133,7 @@ function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?str
     }
     $others = accounts_others($userid);
     // everybody at a crowd's address waits behind one of them, the same one for all, so that each sees the loans before theirs
-    $first = array_map(fn (string $home): int => (int)$db->value('SELECT MIN(`n`) FROM (SELECT MIN(`userid`) AS `n` FROM `users` WHERE `lasthome` = ? UNION ALL SELECT MIN(`userid`) FROM `users` WHERE `lasthome_login` = ?) AS `x`', [$home, $home], 0), loan_crowds($userid));
+    $first = loan_crowds($userid) ? accounts_first($userid) : [];
     $why = 'You already owe him. Pay that back first.';
     $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $level, $others, $first, $terms, &$why) {
         $first && players_lock($userid, ...$first);

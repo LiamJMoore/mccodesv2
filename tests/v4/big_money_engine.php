@@ -504,7 +504,7 @@ echo "\n# one of the family\n";
 $same = fn (int $u, array $o): bool => accounts_shares($u, $o);
 $db->exec('DELETE FROM `v4_marks`');
 $db->exec('DELETE FROM `v4_household_members`');
-$ip = fn (int $u, string $a, string $b): mixed => $db->exec('UPDATE `users` SET `lastip` = ?, `lastip_login` = ? WHERE `userid` = ?', [$a, $b, $u]);
+$ip = fn (int $u, string $a, string $b): mixed => $db->exec('UPDATE `users` SET `lastip` = ?, `lastip_login` = ?, `last_login` = UNIX_TIMESTAMP() WHERE `userid` = ?', [$a, $b, $u]);
 $ip(2, '10.1.0.2', '10.1.0.9');
 $ip(3, '10.1.0.3', '10.1.0.9');
 $ip(4, '10.1.0.4', '127.0.0.1');
