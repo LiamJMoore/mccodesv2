@@ -245,6 +245,9 @@ function hall_poll_city(int $city, ?int $now = null): array
             if ($p['resident'] && ($gate = string_votes($id, $now))) {   // what they said to people from a city that was under water
                 $sum[] = hall_case_sql('`r`.`temper`', $gate);
             }
+            if ($p['resident'] && ($ran = act_votes($id, $now))) {       // and how they ran a city that burned, or struck gold
+                $sum[] = hall_case_sql('`r`.`temper`', $ran);
+            }
             if (!$p['resident']) {                                       // a player they have had dealings with
                 $joins[] = "LEFT JOIN `v4_resident_bonds` AS `b{$i}` ON `b{$i}`.`resident` = `r`.`userid` AND `b{$i}`.`userid` = {$id}";
                 $sum[] = "COALESCE(`b{$i}`.`standing`, 0)";

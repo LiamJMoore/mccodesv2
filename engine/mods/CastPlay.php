@@ -63,7 +63,7 @@ const MCC_CAST_PAGES = [
     // streets, and the people in them who are nobody's
     'streets.php' => 'do:walk choose', 'prowl.php' => 'do:watch knock ask start press sell back ask_money keep collect', 'hunter.php' => 'do:take ask station knock platform partner drop buy hire face try way decide', 'cases.php' => 'do:walk pay accuse', 'souls.php' => 'do:talk say gift tell door take done',
     'story.php' => '*', 'saga.php' => '*', 'phone.php' => 'do:take swap done favour', 'weather.php' => 'do:call deed', 'dossier.php' => 'do:answer work amends favour lend', 'residents.php' => 'do:take done drop', 'kingmaker.php' => 'do:back endorse favour quiet call', 'stance.php' => 'do:leave none',
-    'under.php' => 'do:enter go listen leave abandon', 'works.php' => 'do:shift', 'bodyguards.php' => 'do:ask hire post pay auto hand talk doctor train fire', 'wanted.php' => 'only:way target turn', 'turf.php' => 'do:collect setup rate orders walk treat beat blinds stock answer mind unmind leave drop',
+    'under.php' => 'do:enter go listen leave abandon', 'works.php' => 'do:shift', 'disaster.php' => 'do:work', 'bodyguards.php' => 'do:ask hire post pay auto hand talk doctor train fire', 'wanted.php' => 'only:way target turn', 'turf.php' => 'do:collect setup rate orders walk treat beat blinds stock answer mind unmind leave drop',
     'crisis.php' => 'only:go side lay id phase', 'blackout.php' => 'only:go join ready id bell at oil side place',
     // people. Fights and letters are counted (cast_allowed())
     'attack.php' => 'do:start turn walk finish', 'mailbox.php' => 'do:send', 'gangs.php' => 'action:apply', 'gangcentral.php' => 'do:walk unask reply look unlook', 'yourgang.php' => 'action:leave op_join op_out op_turn op_vote shift dose arm_want arm_unwant',

@@ -122,7 +122,7 @@ function courier_names_in(array $facts): array
 function courier_compose(array $news, array $prev, int $no, int $seed, int $to): array
 {
     $r = art_random($seed);
-    $tales = $news['tales']['news'] ?? [];                                       // who rose and who fell (Tales.php). They have the room that players leave
+    [$act, $tales] = act_paper_front($news['tales']['news'] ?? []);              // who rose and who fell (Tales.php). They have the room that players leave. What came over a city (engine/acts/paper.php) has a place of its own
     $avoid = $prev['used'] ?? [];
     $used = [];
     $led = $prev['lead']['t'] ?? '';
@@ -134,10 +134,12 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     usort($list, fn (array $a, array $b): int => [$npc($a), $b['w'], $a['i']] <=> [$npc($b), $a['w'], $b['i']]);         // what residents did waits until players have been told of
 
     // the front page: a lead and up to three more, of different kinds, and nobody on it twice. What a player did gets on more easily than the rest, and one story at the most is residents'
-    $front = $kinds = $seen = [];
+    $front = $kinds = [];
+    $seen = $act === null ? [] : courier_names_in([$act['h'], ...$act['p']]);
+    $places = $act === null ? 4 : 3;
     foreach ($list as $k => $s) {
         $who = courier_names_in($s['f']);
-        if (count($front) >= 4 || $s['w'] < ($s['by'] > 0 && !$npc($s) ? 18 : ($front ? 24 : 30)) || isset($kinds[$s['t']]) || ($npc($s) && array_filter($front, $npc)) || array_intersect($who, $seen)) {
+        if (count($front) >= $places || $s['w'] < ($s['by'] > 0 && !$npc($s) ? 18 : ($front ? 24 : 30)) || isset($kinds[$s['t']]) || ($npc($s) && array_filter($front, $npc)) || array_intersect($who, $seen)) {
             continue;
         }
         $front[] = $s;
@@ -163,7 +165,12 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         }
         return null;
     };
-    if ($front) {
+    $over = $act === null ? null : ['t' => 'act', 'pic' => $act['act'], 'f' => [], 'by' => 0, 'city' => 0];
+    $leads = $act !== null && (!$front || $act['w'] >= MCC_ACT_PAPER_LEAD);
+    if ($leads) {
+        $lead = array_diff_key($act, ['w' => 1, 'act' => 1]);
+        $pics['lead'] = $over;
+    } elseif ($front) {
         $lead = courier_write($front[0], 4, $r, $avoid, $used);
         $lead += ['f' => $front[0]['f']] + array_intersect_key($front[0], ['q' => 1]);     // kept for the outside writer (CourierWriter.php)
         $pics['lead'] = $front[0];
@@ -172,7 +179,11 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         $pics['lead'] = ['t' => 'city', 'pic' => ['art' => $lead['art']], 'f' => [], 'by' => 0, 'city' => 0];
     }
     $seconds = [];
-    foreach (array_slice($front, 1) as $s) {
+    if ($act !== null && !$leads) {
+        $seconds[] = ['p' => array_slice($act['p'], 0, 5)] + array_diff_key($act, ['w' => 1, 'act' => 1]);
+        $pics['second'] = $over;
+    }
+    foreach (array_slice($front, $leads ? 0 : 1) as $s) {
         $seconds[] = courier_write($s, count($seconds) === 0 ? 3 : 2, $r, $avoid, $used);
         isset($pics['second']) ? null : $pics['second'] = $s;
     }
@@ -242,7 +253,7 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     $columns = array_map(fn (array $s): array => array_diff_key($s, ['w' => 1, 'art' => 1]), $news['tales']['columns'] ?? []);
     $keep = array_diff_key($news, ['stories' => 1, 'lines' => 1, 'tales' => 1]) + ['tales' => ['rise' => $rise, 'columns' => $columns]];
     return ['pics' => $pics, 'data' => ['lead' => $lead, 'seconds' => $seconds, 'brief' => $brief, 'said' => array_map(fn (array $s): array => [$s['line'], $s['q']], array_slice(array_values($said), 0, MCC_PRESS_LIST)), 'sky' => $sky, 'ear' => $city['ears'][$no % count($city['ears'])],
-        'caption' => $city['captions'][$no % count($city['captions'])], 'ads' => $ads, 'part' => ($no - 1) % count($city['serial'][1]), 'safe' => courier_safe($seed), 'used' => $used] + $keep];
+        'caption' => $leads ? act_paper_caption($act['act']) : $city['captions'][$no % count($city['captions'])], 'ads' => $ads, 'part' => ($no - 1) % count($city['serial'][1]), 'safe' => courier_safe($seed), 'used' => $used] + $keep];
 }
 
 /* ---- the safe: a puzzle a day ---- */

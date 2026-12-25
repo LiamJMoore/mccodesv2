@@ -258,6 +258,9 @@ function string_bar(string $kind, array $args, bool $lock = false): ?string
     if (in_array($kind, ['sick', 'flood'], true) && $db->value("SELECT 1 FROM `v4_strings` WHERE `slot` IN ('sick', 'flood') LIMIT 1") !== null) {
         return 'A flood and a sickness at once would be spite. Wait for the other to be over.';
     }
+    if (in_array($kind, ['sick', 'flood'], true) && isset(acts_known()[$args['city']])) {
+        return 'That city has its hands full already.';
+    }
     if (($rest = string_rest($kind, $args)) > 0) {
         return 'They have only just got over the last one. Try again on ' . date('l j F, H:i', $rest) . '.';
     }
@@ -496,7 +499,7 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return big_told_police($city) && !string_firm_free($firm);      // or by a policy the Don was told to have
+    return act_spares($city, $firm) || (big_told_police($city) && !string_firm_free($firm));      // or by something that came over it (Acts.php), or by a policy the Don was told to have
 }
 
 /** Whether a gang is to be left out of a round of the police that somebody asked for, by a string or by a policy the Don was told to have (big_told_police()): there is a player in it, and its envelopes are theirs too (BigMoney.php). */

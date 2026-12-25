@@ -137,6 +137,9 @@ const MCC_ACHIEVEMENTS = [
     'insides_100' => ['name' => 'Nobody Counts the Spoons', 'stat' => 'insides', 'target' => 100, 'money' => 6000, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
     'inside_jobs_1' => ['name' => 'It Was Like That When I Came In', 'stat' => 'inside_jobs', 'target' => 1, 'money' => 1500, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
     'inside_jobs_10' => ['name' => 'Employee of the Month', 'stat' => 'inside_jobs', 'target' => 10, 'money' => 10000, 'crystals' => 0, 'page' => 'insider.php', 'merit' => false],
+    'relief_1' => ['name' => 'Held the Other End', 'stat' => 'relief', 'target' => 1, 'money' => 500, 'crystals' => 0, 'page' => 'disaster.php', 'merit' => false],
+    'relief_25' => ['name' => 'First in the Line of Buckets', 'stat' => 'relief', 'target' => 25, 'money' => 1000, 'crystals' => 0, 'page' => 'disaster.php', 'merit' => false],
+    'relief_150' => ['name' => 'Still There on the Thursday', 'stat' => 'relief', 'target' => 150, 'money' => 3000, 'crystals' => 0, 'page' => 'disaster.php', 'merit' => false],
     'secrets_60' => ['name' => 'Pays Attention', 'stat' => 'secrets', 'target' => 60, 'money' => 7500, 'crystals' => 0, 'page' => 'secrets.php', 'merit' => false, 'hidden' => true],
 ];
 /** Counters nobody else is shown: their medals are left off what others see, and off a profile. The owner sees everything. */
@@ -175,6 +178,7 @@ function achievement_goal(array $a): string
         'votes_cast' => $a['target'] === 1 ? 'Vote in an election' : "Vote in {$n} elections",
         'forecasts' => "Call {$n} days of weather right",
         'wonders' => $a['target'] === 1 ? 'Go out in rare weather' : "Go out in rare weather {$n} times",
+        'relief' => $a['target'] === 1 ? 'Do a turn when a city needs it' : "Do {$n} turns when a city needs them",
         'landmarks' => "Use the landmarks of {$n} cities",
         'encounters' => "Meet {$n} things on the streets",
         'cons' => "Bring off {$n} long cons",
