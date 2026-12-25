@@ -57,6 +57,7 @@ function press_close(int $userid, string $n): void
     $db->exec('UPDATE `v4_presses` SET `state` = ?, `card` = ? WHERE `userid` = ? AND `n` = ?', [$broke ? MCC_PRESS_BROKE : MCC_PRESS_DONE, $card, $userid, $n]);
     if (random_int(1, 50) === 1) {
         $db->exec('DELETE FROM `v4_presses` WHERE `at` < ? LIMIT 2000', [time() - MCC_PRESS_KEPT]);
+        $GLOBALS['MCC_CLOCK_QUERIES'] = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0) + 1;          // tidying up after everybody, not this player's page
     }
 }
 
