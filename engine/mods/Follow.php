@@ -137,10 +137,10 @@ function follow_forget(int $userid): void
 function follow_said(): Closure
 {
     $said = null;
-    return function (string $text) use (&$said): bool {
+    return function (string $text, bool $marks = false) use (&$said): bool {
         global $db;
         $said ??= courier_hushed(courier_hush() + (staff_opt('staff_boards') ? array_column($db->all('SELECT `u`.`userid`, `u`.`username` FROM `users_roles` AS `x` INNER JOIN `users` AS `u` ON `u`.`userid` = `x`.`userid` WHERE `x`.`staff_role` > 0'), 'username', 'userid') : []));
-        return $said($text);
+        return $said($text, $marks);
     };
 }
 
@@ -271,7 +271,8 @@ function follow_gather(array &$m, int $now, Closure $said): int
         $once[$key][] = (int)$n['at'];
         $of = array_values(array_filter($keys($n), fn (string $k): bool => isset($all[$k])));
         // a gang and a company keep the name they had: in a while there may be none to look up
-        $text = $of && !$said((string)$n['line']) ? tale_record(['gang' => 0, 'firm' => 0] + $n) : '';
+        // whoever is a third in it is there in letters. The names of a gang and a company are looked for no further than this
+        $text = $of && !$said(tale_record($n), true) ? tale_record(['gang' => 0, 'firm' => 0] + $n) : '';
         if ($text !== '' && strlen($text) <= 255) {
             $lines[] = [$of, 'l', (int)$n['id'], (int)$n['at'], (int)$n['who'], $text, (int)$n['weight'] >= 3];
             foreach ($of as $k) {

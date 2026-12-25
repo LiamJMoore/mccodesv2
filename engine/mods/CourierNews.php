@@ -92,16 +92,68 @@ function courier_hush(): array
     return $out;
 }
 
-/** Is somebody who is not to be named in a line? A question to ask of each line; $hush is courier_hush(). The paper and Earwig both ask it. */
+/** Where a line of the Wire has a player's name in it that is not whose line it is, besides MCC_FEED_OTHERS. */
+const MCC_COURIER_PLACES = [
+    '~^(?<n>.+?) was found at the kerb in ~', '~ has a face\. It is (?<n>.+), said (?<m>.+), in front of everybody$~', '~^(?<n>.+) has retired at level \d+\. ~', '~^(?<n>.+?) took .+ from (?<m>.+)\.$~',
+    '~^(?:took|saw|had the winner at the big fight:) (?<n>.+?) (?:to|hold on to|knocked out) ~', '~^got (?<n>.+?) out of a cell$~', '~^brought in (?<n>.+), ~',
+];
+
+/** Whether a name is made of the game's own words, or is in the name of a city, a gang, a company or a resident: then a line may have it in it and be about something else. */
+function courier_common(string $name): bool
+{
+    global $db;
+    $words = once('courier_common', function (): array {
+        $dir = dirname(__DIR__);
+        $all = implode(' ', array_column(MCC_COURIER_KNOWS, 0)) . ' king star wireless nightclub airline jailed arrested questioning drafting examination museum trophy silver grist contest network ';
+        foreach (['courier', 'power', 'hall', 'strings', 'feed'] as $of) {
+            foreach (glob("{$dir}/{$of}/*.php") ?: [] as $f) {
+                $all .= ' ' . file_get_contents($f);
+            }
+        }
+        return array_fill_keys(preg_split('/[^a-z]+/', strtolower($all)), true);
+    });
+    if (!array_filter(preg_split('/[^a-z0-9]+/', strtolower($name)), fn (string $w): bool => !ctype_digit($w) && !isset($words[$w]))) {
+        return true;
+    }
+    // LOCATE looks at letters without regard to capitals; whether it is whole words in there is seen here
+    foreach ($db->all('SELECT `cityname` AS `n` FROM `cities` WHERE LOCATE(?, `cityname`) > 0 UNION SELECT `gangNAME` FROM `gangs` WHERE LOCATE(?, `gangNAME`) > 0 UNION SELECT `name` FROM `v4_firms` WHERE LOCATE(?, `name`) > 0
+                       UNION (SELECT `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE LOCATE(?, `u`.`username`) > 0 LIMIT 50)', array_fill(0, 4, $name)) as $r) {
+        if (preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', (string)$r['n'])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Is somebody who is not to be named in a line? A question to ask of each line; $hush is courier_hush(). The paper and Earwig both ask it.
+ *
+ * Whole words only. A name that is nobody else's and no word of ours hides a line wherever it stands in it. Anybody may call themselves "The" or "the chair", and that hides only a line that has it
+ * where a player's name goes: what a player is called is no reason for others not to hear of something else. With $marks a mark for one of them hides it too, where names have been put into marks.
+ */
 function courier_hushed(array $hush): Closure
 {
-    // whole words only, and somebody who is called "the" or "with" does not silence every line there is
-    $plain = implode(' ', array_column(MCC_COURIER_KNOWS, 0)) . ' ' . require dirname(__DIR__) . '/feed/events.php';
-    $hidden = array_filter($hush, fn (string $n): bool => $n !== '' && !(preg_match('/^[a-z]+$/', $n) && preg_match("/(?<![A-Za-z0-9_]){$n}(?![A-Za-z0-9_])/", $plain)));
-    return function (string $text) use ($hidden): bool {
-        foreach ($hidden as $name) {
-            if (str_contains($text, $name) && preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', $text)) {
+    $common = [];
+    return function (string $text, bool $marks = false) use ($hush, &$common): bool {
+        if ($marks && preg_match_all('/\[\[p:(\d+)\]\]/', $text, $m) && array_intersect_key(array_flip($m[1]), $hush)) {
+            return true;
+        }
+        foreach ($hush as $name) {
+            // a resident who is called the same has that said after the name
+            if ($name === '' || !str_contains($text, $name) || !preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_]| \(residents?\))/', $text)) {
+                continue;
+            }
+            if (!($common[$name] ??= courier_common($name))) {
                 return true;
+            }
+            $as = preg_quote($name, '/');                    // one of a row of people, beside the mark of another
+            if (preg_match("/\\]\\](?:,|,? and) {$as}(?:,| and| were| have| are|\$)|(?:^|, ){$as}(?:,|,? and) \\[\\[p:/", $text)) {
+                return true;
+            }
+            foreach ([...array_column(MCC_FEED_OTHERS, 0), ...MCC_COURIER_PLACES] as $like) {
+                if (preg_match($like, $text, $m) && in_array($name, [$m['n'], $m['m'] ?? ''], true)) {
+                    return true;
+                }
             }
         }
         return false;

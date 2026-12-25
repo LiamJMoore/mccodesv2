@@ -467,6 +467,95 @@ $left = (string)$db->value('SELECT `data` FROM `v4_courier` WHERE `day` = ?', [$
 check(str_contains($left, 'Taken out') && !str_contains($left, 'says the word'), 'a story that was taken back does not come back with the paper\'s own words', $left);
 $db->exec('DELETE FROM `v4_courier`');
 
+// ---- what somebody calls themselves is no reason for others not to hear of something else
+$was2 = $db->value('SELECT `username` FROM `users` WHERE `userid` = 2');
+foreach (['v4_tales', 'v4_tale_used', 'v4_power_log', 'v4_resident_news', 'v4_follow', 'v4_follow_log', 'v4_follow_me', 'v4_wire'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$plain = array_column($db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`'), 'username', 'userid');
+$coups = function () use ($db, $them, $plain): void {
+    for ($i = 0; $i < 10; $i += 2) {
+        [$a, $b] = [$them[$i], $them[$i + 1]];
+        power_note('gang', 'coup', resident_plain($plain[$a]) . ' took the chair of The Mob from ' . resident_plain($plain[$b]) . ', 5 votes to 3', ['weight' => 3, 'city' => 1, 'who' => $a, 'other' => $b]);
+    }
+    $db->exec('UPDATE `v4_power_log` SET `at` = `at` - 10');
+};
+$tell = function (): int {
+    for ($i = 0, $n = 0; $i < 8; $i++) {
+        $n += count(tale_step(time()));
+    }
+    return $n;
+};
+/** Five new changes of chair: [stories told, lines written down for a follower, lines that follower reads]. */
+$round = function () use ($db, $them, $coups, $tell): array {
+    foreach (['v4_tales', 'v4_tale_used', 'v4_power_log', 'v4_resident_news', 'v4_follow', 'v4_follow_log', 'v4_follow_me'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    for ($i = 0; $i < 10; $i += 2) {
+        follow_on(3, 'p', $them[$i]);
+    }
+    $m = [];
+    follow_step($m, time());
+    $db->exec('UPDATE `v4_follow` SET `since` = `since` - 100');
+    $coups();
+    $n = $tell();
+    $m['follow']['l'] = (int)$db->value('SELECT MIN(`id`) FROM `v4_power_log`') - 1;
+    for ($i = 0; $i < 3; $i++) {
+        follow_step($m, time());
+    }
+    return [$n, (int)$db->value("SELECT COUNT(*) FROM `v4_follow_log` WHERE `src` = 'l'"), count(array_filter(follow_lines(3, 25), fn (array $l): bool => $l['src'] === 'l'))];
+};
+$name2 = function (string $name, bool $out) use ($db): void {
+    $db->exec('UPDATE `users` SET `username` = ? WHERE `userid` = 2', [$name]);
+    courier_unname(2, $out);
+};
+$fair = $round();
+check(min($fair) > 0, 'five changes of chair are told, and a follower reads of them', $fair);
+foreach (['The', 'the chair', 'votes to'] as $n) {
+    $name2((string)$was2, false);
+    $round();
+    $had = (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'");
+    $name2($n, true);
+    $left = (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'");
+    check($had > 0 && $left === $had, "a player called \"{$n}\" who asks to be left out takes no story of others away", [$had, $left]);
+    $now3 = $round();
+    check($now3 === $fair, "nor are others kept out of the news by \"{$n}\"", [$fair, $now3]);
+}
+$called = resident_plain($plain[$them[0]]);
+$name2($called, true);
+$now3 = $round();
+check($now3 === $fair, 'nor by whoever is called what a resident is', [$fair, $now3]);
+
+// ---- and whoever has asked is still not named, whatever they are called
+$third = function (string $n) use ($db, $them, $plain, $tell): array {
+    foreach (['v4_tales', 'v4_tale_used', 'v4_power_log', 'v4_follow', 'v4_follow_log'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    power_note('gang', 'party', resident_plain($plain[$them[0]]) . ', ' . resident_plain($plain[$them[1]]) . " and {$n} were seen on the roof", ['weight' => 3, 'city' => 1, 'who' => $them[0], 'other' => $them[1]]);
+    $db->exec('UPDATE `v4_power_log` SET `at` = `at` - 10');
+    return [$tell(), (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'")];
+};
+foreach (['Mara Vex', 'Rose', 'The'] as $n) {
+    $name2($n, false);
+    $open = $third($n);
+    courier_unname(2, true);
+    $gone = (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'");
+    $shut = $third($n);
+    check($open[1] === 1 && $gone === 0 && $shut[1] === 0, "a third person called \"{$n}\" is named until they ask not to be", [$open, $gone, $shut]);
+    $said = courier_hushed(courier_hush());
+    $kept2 = array_filter(["mugged {$n} for \$500", "beat {$n} at the Battle Tent for \$5", "won \$5 at dice from {$n}", "{$n} was found at the kerb in Harrow Cross, holding a glove. People say Nobody", "took Finch to the belt, past {$n}",
+        "The Fox has a face. It is {$n}, said Finch, in front of everybody", "The Fox has a face. It is Finch, said {$n}, in front of everybody", "{$n} has retired at level 90. The Finch family is in its second generation.", "got {$n} out of a cell"], fn (string $l): bool => !$said($l));
+    check($kept2 === [], "nor is \"{$n}\" where the Wire has the name of a player", array_values($kept2));
+}
+$name2('Mara Vex', true);
+$said = courier_hushed(courier_hush());
+check($said('sat up all night with Mara Vex and a kettle') && !$said('sat up with Mara Vex (resident)') && !$said('sat up with Mara Vexley'), 'a name that is nobody else\'s hides a line wherever it stands');
+check($said("[[p:2]] stood outside", true) && !$said('[[p:3]] stood outside', true), 'and so does a mark for them, where marks are asked about');
+$name2((string)$was2, false);
+foreach (['v4_tales', 'v4_tale_used', 'v4_power_log', 'v4_resident_news', 'v4_follow', 'v4_follow_log', 'v4_follow_me'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+
 // ---- END
 foreach ($them as $u) {
     foreach (['users', 'userstats', 'v4_residents'] as $t) {

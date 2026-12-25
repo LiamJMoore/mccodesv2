@@ -267,7 +267,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
     foreach (tale_records(MCC_TALE_NEWS . " AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
         [$who, $them, $gang, $firm, $city] = [(int)$n['who'], (int)$n['other'], (int)$n['gang'], (int)$n['firm'], (int)$n['city']];
         $word = strtolower((string)$n['kind']);
-        if (($n['field'] === 'hall' && in_array($word, MCC_TALE_HALL, true)) || $said((string)$n['line']) || ($who > 0 && $n['who_name'] === null)) {
+        if (($n['field'] === 'hall' && in_array($word, MCC_TALE_HALL, true)) || ($who > 0 && $n['who_name'] === null)) {
             continue;
         }
         $runs = $gang > 0 && $who > 0 && (int)$n['gang_head'] === $who;
@@ -281,7 +281,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
         // an owner who has gone does not begin again
         $kind = $kind === 'broke' && str_ends_with(rtrim((string)$n['line'], '. '), ' left the city') ? 'r_firm' : $kind;
         $line = tale_record($n);
-        if ($line === '') {
+        if ($line === '' || $said($line)) {              // asked of the line with marks in it: what is left in letters is a third person, or no person
             continue;
         }
         $f = ['who' => $who > 0 ? "[[p:{$who}]]" : '', 'them' => $them > 0 && $n['other_name'] !== null ? "[[p:{$them}]]" : '', 'gang' => $n['gang_name'] !== null ? "[[g:{$gang}]]" : '', 'firm' => $n['firm_name'] !== null ? "[[f:{$firm}]]" : '', 'city' => $city > 0 ? city_name($city) : '', 'line' => $line];
@@ -563,13 +563,13 @@ function tale_drop(int $id): bool
     return $db->exec("UPDATE `v4_tales` SET `kind` = 'gone', `head` = '', `body` = '', `watch` = '', `who` = 0, `them` = 0, `gang` = 0, `firm` = 0, `gangn` = '', `firmn` = '' WHERE `id` = ? AND `kind` <> 'gone'", [$id]) === 1;      // the row stays, so that it is not told again
 }
 
-/** Somebody is not to be named any more: stories go that have the name in plain letters, as a line of the record has that of a third. Those with a mark for them look after themselves. */
+/** Somebody is not to be named any more: stories go that have the name in plain letters, as a line of the record has that of a third. Those with a mark for them look after themselves, and the rest of a story is the paper's own words. */
 function tale_unname(string $name): void
 {
     global $db;
     $said = courier_hushed([$name]);
-    foreach ($name === '' ? [] : $db->all("SELECT `id`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND CONCAT(`head`, ' ', `body`, ' ', `watch`) LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
-        $said("{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
+    foreach ($name === '' ? [] : $db->all("SELECT `id`, `line`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND CONCAT(`head`, ' ', `body`, ' ', `watch`) LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
+        $said($s['line'] !== '' ? (string)$s['line'] : "{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
     }
 }
 
