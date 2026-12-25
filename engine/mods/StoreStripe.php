@@ -188,7 +188,7 @@ function stripe_one_renewal(int $id): void
     }
     store_sub_seen($order['sub_ref'], $order);
     $all = $db->all("SELECT `s`.`sub`, `s`.`order_id` FROM `v4_subs` AS `s` LEFT JOIN `v4_orders` AS `o` ON `o`.`id` = `s`.`order_id` WHERE `s`.`userid` = ? AND `s`.`state` <> 'ended'
-        AND (`o`.`id` IS NULL OR `o`.`paid_at` > 0 OR `o`.`state` NOT IN ('new', 'disputed')) ORDER BY `o`.`paid_at` DESC, `o`.`id` DESC", [$order['buyer']]);
+        AND (`o`.`id` IS NULL OR (`o`.`paid_at` > 0 AND `o`.`sub_ref` <> '') OR `o`.`state` = 'refunded') ORDER BY `o`.`paid_at` DESC, `o`.`id` DESC", [$order['buyer']]);
     foreach (array_slice($all, 1) as $old) {
         [$status] = store_stripe_post('subscriptions/' . rawurlencode($old['sub']), [], 'DELETE');
         if ($status === 200) {

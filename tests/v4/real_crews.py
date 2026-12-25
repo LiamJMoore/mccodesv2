@@ -210,8 +210,12 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     if op:
         php(f"syn_join({R}, {P3}, 0);")
         sql(f"UPDATE v4_gang_ops SET made = made - 7200 WHERE id = {op[0][0]}")
+        level = one(f"SELECT level FROM users WHERE userid = {P3}")
+        sql(f"UPDATE users SET level = 50 WHERE userid = {P3}")                     # the hand beside them asks for more than the vault holds
+        sql(f"UPDATE users SET money = 200000 WHERE userid = (SELECT gangPRESIDENT FROM gangs WHERE gangID = {R})")
         turn(R)
-        check(one(f"SELECT state FROM v4_gang_ops WHERE id = {op[0][0]}") != "crew", "with the player in it, it begins", sql(f"SELECT * FROM v4_gang_ops WHERE gang = {R}"))
+        sql(f"UPDATE users SET level = {level} WHERE userid = {P3}")
+        check(one(f"SELECT state FROM v4_gang_ops WHERE id = {op[0][0]}") != "crew", "with the player in it, it begins, whatever their level", sql(f"SELECT * FROM v4_gang_ops WHERE gang = {R}"))
 
     print("The members")
     b = look(p3, "/yourgang.php?action=members")

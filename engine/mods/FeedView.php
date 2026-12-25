@@ -317,8 +317,8 @@ function feed_meet(int $userid): string
 {
     global $db;
     ['voices' => $mine, 'players' => $heard] = feed_mine($userid);
-    $talk = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, MAX(`p`.`at`) AS `last` FROM `v4_feed_posts` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` AND `u`.`user_level` <> 0 AND `u`.`fedjail` = 0 WHERE `p`.`parent` = 0 AND `p`.`at` BETWEEN ? AND ? AND `p`.`gone` = 0 AND `p`.`userid` NOT IN ('
-        . implode(', ', [$userid, ...array_map('intval', array_keys($heard))]) . ') AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?)) GROUP BY `u`.`userid`, `u`.`username`, `u`.`level` ORDER BY `last` DESC LIMIT 2', [time() - 7 * 86400, time(), $userid, $userid]);
+    $talk = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, MAX(`p`.`at`) AS `last` FROM `v4_feed_posts` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` AND `u`.`user_level` <> 0 WHERE `p`.`parent` = 0 AND `p`.`at` BETWEEN ? AND ? AND `p`.`gone` = 0 AND `p`.`userid` NOT IN ('
+        . implode(', ', [$userid, ...array_map('intval', array_keys($heard))]) . ') AND ' . real_shown_sql('u', $userid) . ' GROUP BY `u`.`userid`, `u`.`username`, `u`.`level` ORDER BY `last` DESC LIMIT 2', [time() - 7 * 86400, time()]);
     $left = array_diff_key(feed_cast(), $mine);
     uksort($left, fn (string $a, string $b): int => feed_dice($a . date('Ymd') . $userid, 99999) <=> feed_dice($b . date('Ymd') . $userid, 99999));
     $out = '';

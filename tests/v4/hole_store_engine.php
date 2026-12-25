@@ -644,6 +644,53 @@ $said = [$pay($x), $at_depth];
 check($said === ['credited', ['checkout/sessions/cs_open/expire' => 0]], 'Stripe is asked to close a page only when all is saved, so nobody waits for the rows meanwhile', $said);
 $GLOBALS['mcc_store_http'] = $http;
 
+// ---- old news and new: when it was paid, and what a first try left undone
+$at = fn (string $type, array $o, int $when): string => store_handle_event(['id' => 'evt', 'type' => $type, 'created' => $when, 'data' => ['object' => $o]]);
+$GLOBALS['mcc_store_http'] = function (string $path, array $fields, string $method = 'POST') use (&$ended): array {
+    $method !== 'DELETE' || $ended[] = substr($path, strlen('subscriptions/'));
+    return [200, ['id' => 'x']];
+};
+$t = time() - 600;
+$known = fn (array $o, string $n): string => $event('customer.subscription.updated', ['id' => "sub_{$n}", 'status' => 'active', 'metadata' => ['order' => $o['ref']]]);
+$clean();
+$ended = [];
+[$a, $b] = [$renewal(12), $renewal(10)];
+$known($a, 'A');
+$said = [$at('checkout.session.completed', $month($b, 'B'), $t), $at('checkout.session.completed', $month($b, 'B'), $t), $at('checkout.session.completed', $month($a, 'A'), $t + 60), $ended, $subs()];
+check($said === ['credited', 'already', 'credited', ['sub_B'], ['sub_A' => 'active', 'sub_B' => 'ended']], 'a renewal known of, whose payment is not, waits for it, also when its order was closed meanwhile', $said);
+$clean();
+$ended = [];
+[$a, $b] = [$renewal(10), $renewal(12)];
+$d = ['id' => 'dp_1', 'payment_intent' => 'pi_A', 'amount' => (int)$a['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $a['ref']]];
+$event('charge.dispute.created', ['status' => 'needs_response'] + $d);
+$event('charge.dispute.closed', ['status' => 'won'] + $d);
+$known($a, 'A');
+$said = [$at('checkout.session.completed', $month($b, 'B'), $t + 60), $at('checkout.session.completed', $month($a, 'A'), $t), $ended, $subs()];
+check($said === ['credited', 'already', ['sub_A'], $one], 'and one that was only heard of through a dispute does not end the one paid for last', $said);
+$past = strtotime(date('Y-m-01')) - 86400;                     // some day last month
+$clean();
+spend_limit_set(2, 1300);
+$b = $order(12, ['provider' => 'stripe']);
+$old($b);
+$a = $order(12, ['provider' => 'stripe']);
+$said = [$event('checkout.session.completed', $card($a)), $at('checkout.session.completed', ['id' => 'cs_2', 'payment_intent' => 'pi_2'] + $card($b), $past), store_spent(2), store_spent(2, $past)];
+check($said === ['credited', 'credited', 1199, 1199], 'a payment made last month and heard of now takes nothing from this month\'s limit', $said);
+$clean();
+spend_limit_set(2, 1300);
+$b = $order(12, ['provider' => 'stripe']);
+$old($b);
+$a = $order(12, ['provider' => 'stripe']);
+$said = [$at('checkout.session.completed', $card($a), $past), $at('checkout.session.completed', ['id' => 'cs_2', 'payment_intent' => 'pi_2'] + $card($b), $past), store_spent(2)];
+check($said === ['credited', 'held', 0], 'but is held to the limit of the month it was made in', $said);
+$mark = fn (): int => (int)$db->value("SELECT COUNT(*) FROM `v3_perks` WHERE `userid` = 2 AND `perk` = 'patron'");
+$clean();
+$o = $order(2, ['provider' => 'stripe']);
+$said = [$breaks('v3_perks', "NEW.`perk` = 'patron'", fn (): string => $event('checkout.session.completed', $card($o))), $row($o)['state'], $mark(), $event('checkout.session.completed', $card($o)), $mark()];
+check($said === ['broke', 'paid', 0, 'already', 1], 'a supporter\'s mark that was missed is there when the news comes again', $said);
+$given = fn (): string => $event('charge.refunded', ['amount_refunded' => 499, 'refunded' => true] + $claim($o));
+$said = [$given(), $mark(), perk_set(2, 'patron', '1'), $mark(), $given(), $mark()];              // put back by hand: as if the refund had broken off before it
+check([$said[1], $said[3], $said[4], $said[5]] === [0, 1, 'already', 0], 'and gone when that of a refund does', $said);
+
 // ---- what staff read
 $clean();
 [$a, $b, $c] = [$order(10), $order(11), $order(12)];

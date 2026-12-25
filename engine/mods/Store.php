@@ -330,12 +330,13 @@ function store_look_less(string $look, string $begins): string
     return implode(MCC_STORE_ALSO, array_filter(explode(MCC_STORE_ALSO, $look), fn (string $x): bool => !str_starts_with($x, $begins)));
 }
 
-/** What a player has spent this month, in pence of the first currency, with what is waiting to be paid for. */
-function store_spent(int $userid): int
+/** What a player has spent this month, or in the month of $at, in pence of the first currency, with what is waiting to be paid for now. */
+function store_spent(int $userid, int $at = 0): int
 {
     global $db;
-    return (int)$db->value("SELECT COALESCE(SUM(`worth`), 0) FROM `v4_orders` WHERE `buyer` = ? AND ((`state` = 'paid' AND `paid_at` >= ?) OR (`state` = 'new' AND `created` >= ?))",
-        [$userid, strtotime(date('Y-m-01')), time() - MCC_STORE_OPEN_FOR]);
+    $from = strtotime(date('Y-m-01', $at ?: time()));
+    return (int)$db->value("SELECT COALESCE(SUM(`worth`), 0) FROM `v4_orders` WHERE `buyer` = ? AND ((`state` = 'paid' AND `paid_at` >= ? AND `paid_at` < ?) OR (`state` = 'new' AND `created` >= ? AND ? = 1))",
+        [$userid, $from, strtotime('+1 month', $from), time() - MCC_STORE_OPEN_FOR, (int)(date('Y-m', $at ?: time()) === date('Y-m'))]);
 }
 
 /**
@@ -432,9 +433,9 @@ function store_had(int $good, bool $as_code, int $who, int $but = 0): int
 
 /**
  * An order that was closed, or had run out, before its payment came: why it can no longer be handed over, or ''. While it was
- * closed its place under a limit was free, and another order may have it now. Call with the order and its players locked.
+ * closed its place under a limit was free, and another order may have it now. $at: when it was paid, which says whose month it is. Call with the order and its players locked.
  */
-function store_too_late(array $o): string
+function store_too_late(array $o, int $at = 0): string
 {
     global $db;
     if ($o['code'] !== '') {
@@ -450,18 +451,18 @@ function store_too_late(array $o): string
         return 'the player has had as many of these as anybody may';
     }
     $limit = spend_limit((int)$o['buyer']);
-    return store_spent((int)$o['buyer']) + (int)$o['worth'] > $limit['pence'] ? ($limit['own'] ? 'it goes over the monthly limit the buyer set' : 'it goes over what one player may spend in a month') : '';
+    return store_spent((int)$o['buyer'], $at) + (int)$o['worth'] > $limit['pence'] ? ($limit['own'] ? 'it goes over the monthly limit the buyer set' : 'it goes over what one player may spend in a month') : '';
 }
 
 /**
  * The payment of an order that would be too late, if the buyer has other orders open and unpaid that stand in its way: those are
  * closed, one by one, until there is room. Returns [why it is too late all the same or '', the orders closed]. Call as above.
  */
-function store_make_room(array $o, string $late): array
+function store_make_room(array $o, string $late, int $at = 0): array
 {
     global $db;
     $shut = [];
-    $ok = $db->attempt(function () use ($db, $o, &$shut, &$late): bool {
+    $ok = $db->attempt(function () use ($db, $o, $at, &$shut, &$late): bool {
         $shut = [];
         foreach ($db->all("SELECT `id`, `provider`, `session_ref` FROM `v4_orders` WHERE `buyer` = ? AND `id` <> ? AND `state` = 'new' AND `created` >= ?
                            ORDER BY (`code` = ? AND `code` <> '') DESC, (`good` = ? AND `receiver` = ?) DESC, `good` = ? DESC, `id` DESC", [$o['buyer'], $o['id'], time() - MCC_STORE_OPEN_FOR, $o['code'], $o['good'], $o['receiver'], $o['good']]) as $x) {
@@ -470,7 +471,7 @@ function store_make_room(array $o, string $late): array
             }
             $shut[] = $x;
             store_log((int)$x['id'], "Closed: the buyer paid order {$o['id']} instead.");
-            $left = store_too_late($o);
+            $left = store_too_late($o, $at);
             if ($left === '') {
                 $late = '';
                 return true;
@@ -558,9 +559,9 @@ function store_credit(int $order, array $refs = [], int $at = 0): string
         $buyer = (int)$o['buyer'];
         $to = (int)$o['receiver'];
         players_lock($buyer, $to);
-        $late = (int)$o['renews'] === 0 && ($o['state'] !== 'new' || (int)$o['created'] < time() - MCC_STORE_OPEN_FOR) ? store_too_late($o) : '';
+        $late = (int)$o['renews'] === 0 && ($o['state'] !== 'new' || (int)$o['created'] < time() - MCC_STORE_OPEN_FOR) ? store_too_late($o, $paid_at) : '';
         if ($late !== '') {
-            [$late, $shut] = store_make_room($o, $late);
+            [$late, $shut] = store_make_room($o, $late, $paid_at);
         }
         if ($late !== '') {
             $db->run("UPDATE `v4_orders` SET `state` = 'failed', `paid_at` = ? WHERE `id` = ?", [$paid_at, $order]);
@@ -604,9 +605,8 @@ function store_credit(int $order, array $refs = [], int $at = 0): string
         $result = 'credited';
         return true;
     });
-    if ($result === 'credited') {
-        $o = $db->row('SELECT * FROM `v4_orders` WHERE `id` = ?', [$order]);
-        standing_update((int)$o['buyer']);
+    if (in_array($result, ['credited', 'already'], true)) {              // already: the first time may have broken off just before this
+        standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order], 0));
         goal_update();
     }
     return $result;
@@ -827,10 +827,8 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
         $result = $state;
         return true;
     });
-    if ($flag !== '' && $result !== 'already') {
-        standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order]));
-        goal_update();
-    }
+    standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order], 0));           // for old news as well: the first time may have broken off just before this
+    goal_update();
     return $result;
 }
 
@@ -948,10 +946,8 @@ function store_redo(int $order, string $why, string $dispute = ''): string
         return true;
     });
     store_shut_later();
-    if ($done) {
-        standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order]));
-        goal_update();
-    }
+    standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order], 0));
+    goal_update();
     return $done ? 'restored' : 'already';
 }
 

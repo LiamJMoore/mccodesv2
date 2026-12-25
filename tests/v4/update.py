@@ -163,7 +163,7 @@ def afresh():
         os.chmod(small + "/engine", 0o755)
         write("<?php exit;\n", small, "engine", f"gate-mark.{n}.php")
         os.utime(small + f"/engine/gate-mark.{n}.php", (1, 1))
-        write(f"<?php exit; ?>\n{word} {time.time() - ago:.4f} {n}\npage.php\n", small, "engine", "gate-state.php")
+        write(f"<?php exit; ?>\n{word} {time.time() - ago:.4f} {n}\npage.php\npart.php\n", small, "engine", "gate-state.php")
         os.chmod(small + "/engine", 0o555)
 
     def start(*more):
@@ -187,6 +187,18 @@ def afresh():
             while x := s.recv(65536):
                 got += x
         return int(got.split()[1])
+
+    def says(port):
+        with socket.create_connection(("127.0.0.1", port), 10) as s:
+            s.sendall(b"GET /page.php HTTP/1.0\r\nHost: x\r\n\r\n")
+            got = b""
+            while x := s.recv(65536):
+                got += x
+        return got.split(b"\r\n\r\n", 1)[1].decode("latin-1") if got.split()[1] == b"200" else int(got.split()[1])
+
+    def version(n):
+        write(f"<?php\nrequire 'engine/Gate.php';\ngate_pass();\necho 'page {n}, ';\nrequire 'part.php';\n", small, "page.php")
+        write(f"<?php\necho 'part {n}';\n", small, "part.php")
 
     def one_each(times, *more):
         out = []
@@ -225,6 +237,44 @@ def afresh():
         p.kill()
         p.wait()
     check(out == [307, 200, 307, 200], "one that was there before forgets the old files first, once for each update", out)
+
+    kept = os.path.join(top, "kept")
+    os.makedirs(kept)
+    os.chmod(kept, 0o777)
+    disk = ("-d", f"opcache.file_cache={kept}", "-d", "opcache.validate_timestamps=0", "-d", "opcache.file_update_protection=0")
+    version(1)
+    say("open", 600, 6)
+    out = []
+    for again in (False, True):
+        if again:
+            time.sleep(1.1)
+            version(2)
+            say("fresh", 1, 7)
+        p, port = start(*disk)
+        try:
+            out += [says(port), says(port)]
+        finally:
+            p.kill()
+            p.wait()
+    check(out[:2] == ["page 1, part 1"] * 2 and out[3] == "page 2, part 2" and out[2] in (307, out[3]), "one that keeps what it has compiled on the disk does not bring the old files back from there", out)
+
+    gate = os.path.join(small, "engine", "Gate.php")
+    text = open(gate, encoding="latin-1", newline="").read()
+    os.chmod(small + "/engine", 0o755)
+    write(re.sub(r"(const MCC_GATE_STALE_MOST = )[\d.]+", r"\g<1>4.0", text), small, "engine", "Gate.php")         # so that nobody has to wait two minutes here
+    say("open", 600, 8)
+    p, port = start("-d", "opcache.revalidate_freq=300", "-d", "opcache.file_update_protection=0")
+    try:
+        out = [says(port)]
+        time.sleep(1.1)
+        version(3)
+        say("fresh", 0, 9)
+        time.sleep(4.5)
+        out += [says(port), says(port)]
+    finally:
+        p.kill()
+        p.wait()
+    check(out == ["page 2, part 2", 307, "page 3, part 3"], "and one that looks at its files every five minutes never makes a page of both", out)
 
 
 top = tempfile.mkdtemp()

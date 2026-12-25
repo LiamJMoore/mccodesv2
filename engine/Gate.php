@@ -71,7 +71,7 @@ function gate_pass(float $wait = MCC_GATE_WAIT): void
                 $new = false;                                // long ago
             }
             $knows = $new ? gate_php_knows($word, $at, $n, $files) : true;
-            if ($knows === null && $word === 'fresh' && $came > $at + gate_stale() && (int)ini_get('opcache.validate_timestamps') === 1) {
+            if ($knows === null && $word === 'fresh' && $came > $at + max(gate_stale(), (int)ini_get('opcache.revalidate_freq') + 2.0) && (int)ini_get('opcache.validate_timestamps') === 1) {
                 $knows = true;                               // it has looked at its files again by itself since
             }
             if ($new && $knows === null) {                   // it has only just been told
@@ -121,7 +121,8 @@ function gate_php_knows(string $word, float $at, string $n, array $files): ?bool
     // shut the files are still being moved, so what counts then is when the last of them was
     $since = max([$at, ...($word === 'shut' ? array_map(fn (string $f): float => (float)@filectime(dirname(__DIR__) . '/' . $f), $files) : [])]);
     $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
-    if ((int)($status['opcache_statistics']['start_time'] ?? 0) > $since) {
+    // (but one that fills itself from compiled files on the disk, without looking at their dates, may have the old ones from there)
+    if ((int)($status['opcache_statistics']['start_time'] ?? 0) > $since && ((string)ini_get('opcache.file_cache') === '' || (int)ini_get('opcache.validate_timestamps') === 1)) {
         return true;
     }
     foreach ($files as $f) {
