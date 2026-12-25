@@ -28,7 +28,7 @@ function strings_eco(): array
     $t = $now[0] ?? null;
     $tiles = [];
     foreach (['res_money' => ['Residents have', 'money'], 'ply_money' => ['Players have', 'money'], 'tills' => ['In the tills of residents\' companies', 'money'], 'ply_tills' => ['In the tills of players\' companies', 'money'], 'vaults' => ['In residents\' gangs', 'money'],
-        'ply_vaults' => ['In players\' gangs', 'money'], 'saved' => ['Put by for a company of their own', 'money'], 'ten' => ['The ten richest residents have', 'money'], 'wages' => ['Residents\' companies pay a day', 'money'], 'folk' => ['Residents', 'n'], 'gang' => ['Of them in a gang', 'n'],
+        'ply_vaults' => ['In players\' gangs', 'money'], 'saved' => ['Put by for a company of their own', 'money'], 'ten' => ['The ten richest residents own', 'money'], 'wages' => ['Residents\' companies pay a day', 'money'], 'folk' => ['Residents', 'n'], 'gang' => ['Of them in a gang', 'n'],
         'staff' => ['At work for a resident', 'n'], 'ill' => ['In hospital', 'n'], 'jail' => ['In a cell', 'n']] as $k => [$name, $as]) {
         $t !== null && $tiles[$k] = [$name, $t[$k], $as, $was[0][$k] ?? null];
     }
@@ -143,7 +143,10 @@ function string_flood_shown(array $s): array
     }
     uasort($gates, fn (array $a, array $b): int => [$b['came'], $b['turned']] <=> [$a['came'], $a['turned']]);
     $sum = fn (string $k): int => array_sum(array_column($gates, $k));
-    return ['gates' => $gates, 'people' => $state, 'facts' => array_merge([['Had to leave', array_sum($state)]], array_map(fn (string $name, int $n): array => [$name, $n], MCC_STRING_STATES, $state), [['Let in, all told', $sum('let')], ['Sent away', $sum('turned')], ['Hurt', $sum('hurt')], ['In a cell', $sum('jailed')], ['Paid at gates', money_formatter($sum('fees'))], ['Paid for a way round one', money_formatter($sum('money'))]])];
+    // by the time and not by the last look at it: whoever has just let the water out sees it gone
+    $at = $s['st']['at'];
+    $gone = $s['ended'] === 0 && string_flood_water($s, time()) === 'gone' ? ['phase' => MCC_STRING_PHASES['home'], 'stop' => ''] : [];
+    return $gone + ['at' => [...$at, $s['ends']], 'gates' => $gates, 'people' => $state, 'facts' => array_merge([['Had to leave', array_sum($state)]], array_map(fn (string $name, int $n): array => [$name, $n], MCC_STRING_STATES, $state), [['Let in, all told', $sum('let')], ['Sent away', $sum('turned')], ['Hurt', $sum('hurt')], ['In a cell', $sum('jailed')], ['Paid at gates', money_formatter($sum('fees'))], ['Paid for a way round one', money_formatter($sum('money'))]])];
 }
 
 function strings_live(): array

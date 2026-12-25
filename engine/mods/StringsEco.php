@@ -50,7 +50,8 @@ function string_eco_part(int $hour, int $part): bool
     }
     $all = $db->row('SELECT ' . implode(', ', array_map(fn (string $c): string => "COALESCE(SUM(`{$c}`), 0) AS `{$c}`", MCC_ECO_COLS)) . ' FROM `v4_string_eco` WHERE `hour` = ? AND `city` > 0', [$hour]);
     $all['ply_vaults'] = (int)$db->value('SELECT COALESCE(SUM(`g`.`gangMONEY`), 0) FROM `gangs` AS `g` WHERE NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`)', [], 0);
-    $all['ten'] = (int)$db->value('SELECT COALESCE(SUM(`has`), 0) FROM (SELECT ' . MCC_POWER_MONEY . ' AS `has` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 ORDER BY `has` DESC LIMIT 10) AS `t`', [], 0);
+    // all they own, as they last counted it themselves: what they carry is the small part of it
+    $all['ten'] = (int)$db->value('SELECT COALESCE(SUM(`worth`), 0) FROM (SELECT `m`.`worth` FROM `v4_resident_means` AS `m` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `m`.`userid` WHERE `r`.`state` = 1 ORDER BY `m`.`worth` DESC LIMIT 10) AS `t`', [], 0);
     string_eco_put($hour, [['city' => 0] + $all]);
     return true;
 }
@@ -106,12 +107,11 @@ function string_picture(): array
     foreach ($db->all('SELECT `x`.`gang`, `g`.`gangNAME`, `x`.`members`, `x`.`city`, `g`.`gangRESPECT`, `g`.`gangMONEY` + `x`.`kitty` AS `money`, `g`.`gangPRESIDENT`, `u`.`username` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` ORDER BY `x`.`members` DESC, `x`.`gang` LIMIT 60') as $g) {
         $gangs[(int)$g['gang']] = ['name' => resident_plain(gang_plain($g['gangNAME'])), 'members' => (int)$g['members'], 'respect' => (int)$g['gangRESPECT'], 'money' => (int)$g['money'], 'city' => (int)$g['city'], 'boss' => (int)$g['gangPRESIDENT'], 'boss_name' => (string)$g['username']];
     }
-    $sum = $db->row('SELECT COUNT(*) AS `folk`, COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) AS `money`, COALESCE(SUM(`u`.`hospital` > 0), 0) AS `ill`, COALESCE(SUM(`u`.`jail` > 0), 0) AS `jail`, COALESCE(SUM(`u`.`gang` > 0), 0) AS `gang` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1');
-    $firms = $db->row("SELECT COUNT(*) AS `firms`, COALESCE(SUM(`till`), 0) AS `tills` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open'");
+    $sum = $db->row('SELECT COUNT(*) AS `folk`, COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) AS `money`, COALESCE(SUM(`u`.`hospital` > 0), 0) AS `ill`, COALESCE(SUM(`u`.`jail` > 0), 0) AS `jail`, COALESCE(SUM(`u`.`gang` > 0), 0) AS `gang`, (SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = \'open\') AS `firms`, (SELECT COALESCE(SUM(`till`), 0) FROM `v4_firms` WHERE `npc` = 1 AND `state` = \'open\') AS `tills` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1');
     return ['at' => time(), 'gov' => ['state' => $gov['state'], 'head' => $gov['head_name'], 'parties' => array_values($gov['coalition'])], 'cities' => $cities, 'gangs' => $gangs,
         'people' => array_map(fn (array $p): array => ['id' => $p['userid'], 'name' => $p['name'], 'clout' => $p['clout']], power_people(10)),
         'rich' => array_map(fn (int $id, array $r): array => ['id' => $id] + $r, array_keys($r = power_rich(10)), $r),
-        'sums' => array_map(intval(...), $sum + $firms) + ['gangs' => count($gangs), 'wars' => resident_wars()]];
+        'sums' => array_map(intval(...), $sum) + ['gangs' => count($gangs), 'wars' => resident_wars()]];
 }
 
 /** What is different between two pictures, in plain sentences, what matters most first: [[what about, sentence], ...]. */
@@ -157,7 +157,7 @@ function string_moves(array $was, array $now, int $most = 24): array
         }
     }
     [$a, $b] = [$was['sums'], $now['sums']];
-    $a['money'] !== $b['money'] && $out[] = ['money', 'Residents have ' . $dollars($b['money'] - $a['money']) . ($b['money'] > $a['money'] ? ' more' : ' less') . ' than they had, ' . money_formatter($b['money']) . ' in all.'];
+    $a['money'] !== $b['money'] && $out[] = ['money', 'Residents have ' . $dollars($b['money'] - $a['money']) . ($b['money'] > $a['money'] ? ' more' : ' less') . ' on them and in the bank than they had: ' . money_formatter($b['money']) . '.'];
     $a['tills'] !== $b['tills'] && $out[] = ['money', 'Their companies have ' . $dollars($b['tills'] - $a['tills']) . ($b['tills'] > $a['tills'] ? ' more' : ' less') . ' in the till.'];
     $a['firms'] !== $b['firms'] && $out[] = ['money', number_format(abs($b['firms'] - $a['firms'])) . ($b['firms'] > $a['firms'] ? ' more' : ' fewer') . ' of their companies are open.'];
     abs($b['ill'] - $a['ill']) >= 5 && $out[] = ['who', number_format($b['ill']) . ' residents are in hospital. It was ' . number_format($a['ill']) . '.'];
