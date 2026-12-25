@@ -28,15 +28,17 @@ function auction_list(int $seller, int $inv_id, int $qty, int $start_bid, int $h
     if ($qty < 1 || $start_bid < 1 || $start_bid > 2000000000 || !in_array($hours, MCC_AUCTION_HOURS, true)) {
         return 'Give a quantity, a starting price of at least $1, and one of the closing times.';
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` WHERE `seller` = ? AND `status` = 'open'", [$seller]) >= MCC_AUCTION_OPEN_LIMIT) {
-        return 'You already have ' . MCC_AUCTION_OPEN_LIMIT . ' auctions running.';
-    }
     $item = (int)$db->value('SELECT `inv_itemid` FROM `inventory` WHERE `inv_id` = ? AND `inv_userid` = ?', [$inv_id, $seller], 0);
     if (($kept = kit_starred($seller, $item)) !== null) {
         return $kept;
     }
     $id = 'You do not have that many of that item.';
     $db->attempt(function () use ($db, $seller, $inv_id, $qty, $start_bid, $hours, $item, &$id) {
+        players_lock($seller);                                       // counted when nobody else can add one for them
+        if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` WHERE `seller` = ? AND `status` = 'open'", [$seller]) >= MCC_AUCTION_OPEN_LIMIT) {
+            $id = 'You already have ' . MCC_AUCTION_OPEN_LIMIT . ' auctions running.';
+            return false;
+        }
         if ($item === 0 || !item_take_row($seller, $inv_id, $qty)) {
             return false;
         }
