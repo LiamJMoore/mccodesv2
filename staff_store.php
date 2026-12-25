@@ -197,7 +197,7 @@ $token = request_csrf_code('staff_store');
 $p = fn (int $pence, ?string $c = null): string => store_price($pence, $c ?? $cur);
 $ago = fn (int $at): string => $at > 0 ? date('j M Y, H:i', $at) : 'never';
 $states = ['paid' => ['Paid', 'good'], 'new' => ['Not paid yet', ''], 'failed' => ['Failed', 'bad'], 'expired' => ['Never paid', ''], 'dropped' => ['Changed their mind', ''], 'refunded' => ['Refunded', 'bad'], 'disputed' => ['Disputed', 'bad']];
-$tag = fn (string $s): string => "<span class='tag {$states[$s][1]}'>{$states[$s][0]}</span>";
+$tag = fn (array $o): string => "<span class='tag {$states[$o['state']][1]}'>" . (store_held($o) ? 'Paid, held' : $states[$o['state']][0]) . '</span>';
 $secret = store_setting('stripe_secret');
 $test = $secret !== '' && !str_starts_with($secret, 'sk_live_') && !str_starts_with($secret, 'rk_live_');
 
@@ -250,7 +250,7 @@ if ($v === 'takings') {
     $given = json_decode((string)$o['given'], true) ?: [];
     $taken = json_decode((string)$o['taken'], true) ?: [];
     $line = fn (string $dt, string $dd): string => $dd === '' ? '' : "<div><dt>{$dt}</dt><dd>{$dd}</dd></div>";
-    echo "<p><a href='staff_store.php?v=orders'>&larr; All orders</a></p><div class='ss-order'><section><h4>Order {$o['id']}: " . e($o['title']) . " {$tag($o['state'])}</h4>" . ($o['look'] !== '' ? "<div class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($o['look']) . '</span>' . staff_button('staff_store.php?v=orders&o=' . $id, 'staff_store', 'I have dealt with it', ['do' => 'seen', 'o' => $id], 'ghost', $token) . '</div>' : '') . "<dl class='ss-dl'>"
+    echo "<p><a href='staff_store.php?v=orders'>&larr; All orders</a></p><div class='ss-order'><section><h4>Order {$o['id']}: " . e($o['title']) . " {$tag($o)}</h4>" . ($o['look'] !== '' ? "<div class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($o['look']) . '</span>' . staff_button('staff_store.php?v=orders&o=' . $id, 'staff_store', 'I have dealt with it', ['do' => 'seen', 'o' => $id], 'ghost', $token) . '</div>' : '') . "<dl class='ss-dl'>"
         . $line('Paid by', staff_who((int)$o['buyer'], $o['b_name'])) . ((int)$o['receiver'] !== (int)$o['buyer'] ? $line('For', staff_who((int)$o['receiver'], $o['r_name']) . ((int)$o['anon'] ? ' (not told who it is from)' : '')) : '')
         . $line('Price', $p((int)$o['pence'], $o['currency']) . ((int)$o['list_pence'] !== (int)$o['pence'] ? ', listed at ' . $p((int)$o['list_pence'], $o['currency']) : '')) . $line('Why less', e($o['off_why']))
         . $line('What was agreed', e(implode(', ', store_says(store_contents($o['contents']))))) . $line('First-purchase bonus', (int)$o['bonus'] ? $o['bonus'] . ' gold' : '')
@@ -283,13 +283,13 @@ if ($v === 'takings') {
     }
     $sql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
     $total = (int)$db->value('SELECT COUNT(*) FROM `v4_orders` AS `o`' . $sql, $args);
-    $rows = $db->all("SELECT `o`.`id`, `o`.`title`, `o`.`currency`, `o`.`pence`, `o`.`state`, `o`.`created`, `o`.`buyer`, `o`.`receiver`, `o`.`as_code`, `b`.`username` FROM `v4_orders` AS `o` LEFT JOIN `users` AS `b` ON `b`.`userid` = `o`.`buyer`{$sql} ORDER BY `o`.`id` DESC LIMIT 40 OFFSET {$st}", $args);
+    $rows = $db->all("SELECT `o`.`id`, `o`.`title`, `o`.`currency`, `o`.`pence`, `o`.`state`, `o`.`created`, `o`.`paid_at`, `o`.`buyer`, `o`.`receiver`, `o`.`as_code`, `b`.`username` FROM `v4_orders` AS `o` LEFT JOIN `users` AS `b` ON `b`.`userid` = `o`.`buyer`{$sql} ORDER BY `o`.`id` DESC LIMIT 40 OFFSET {$st}", $args);
     echo "<form class='ss-find' action='staff_store.php' method='get'><input type='hidden' name='v' value='orders' /><label>Order, player, or a payment reference<input type='search' name='q' value='" . e($q) . "' maxlength='120' /></label><label>State<select name='state'><option value=''>Any</option>";
     foreach ($states as $k => [$name]) {
         echo "<option value='{$k}'" . ($k === $state ? ' selected' : '') . ">{$name}</option>";
     }
     echo '</select></label><button>Find</button></form>' . staff_table(['Order', 'When', 'Who', 'What', 'Price', 'State'], array_map(fn (array $o): array => ["<a href='staff_store.php?v=orders&amp;o={$o['id']}'>{$o['id']}</a>", $ago((int)$o['created']), staff_who((int)$o['buyer'], $o['username']),
-        e($o['title']) . ((int)$o['as_code'] ? ', as a code' : ((int)$o['receiver'] !== (int)$o['buyer'] ? ', a gift' : '')), $p((int)$o['pence'], $o['currency']), $tag($o['state'])], $rows), $q !== '' || $state !== '' ? 'Nothing like that.' : 'No orders yet.')
+        e($o['title']) . ((int)$o['as_code'] ? ', as a code' : ((int)$o['receiver'] !== (int)$o['buyer'] ? ', a gift' : '')), $p((int)$o['pence'], $o['currency']), $tag($o)], $rows), $q !== '' || $state !== '' ? 'Nothing like that.' : 'No orders yet.')
         . staff_pages('staff_store.php?v=orders&q=' . rawurlencode($q) . '&state=' . $state, $total, 40, $st);
 } elseif ($v === 'goods') {
     $goods = store_goods(true);

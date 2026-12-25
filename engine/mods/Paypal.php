@@ -65,7 +65,7 @@ function paypal_fields(string $raw): ?array
 }
 
 /**
- * Deal with one notification: $raw is the body exactly as it came. Returns 'credited', 'refunded', 'disputed', 'restored',
+ * Deal with one notification: $raw is the body exactly as it came. Returns 'credited', 'held', 'refunded', 'disputed', 'restored',
  * 'retry' (PayPal should send it again later), or the reason it was turned away.
  */
 function paypal_handle(string $raw): string
@@ -87,8 +87,13 @@ function paypal_handle(string $raw): string
     if (!paypal_ready() || strcasecmp($f['receiver_email'] ?? '', (string)$set['paypal']) !== 0) {
         return 'paid to somebody else';
     }
-    // a refund names the payment it undoes
-    $order = $status === 'Completed' ? store_order_by('ref', $f['custom'] ?? '') : store_order_by('pay_ref', $f['parent_txn_id'] ?? '');
+    // a refund names the payment it undoes. If that has not been heard of yet, the order it carries is still unpaid
+    $parent = $f['parent_txn_id'] ?? '';
+    $order = $status === 'Completed' ? store_order_by('ref', $f['custom'] ?? '') : store_order_by('pay_ref', $parent);
+    if ($order === null && $status !== 'Completed' && preg_match('/^[A-Za-z0-9-]{1,64}\z/', $parent)) {
+        $order = store_order_by('ref', $f['custom'] ?? '');
+        $order = ($order['pay_ref'] ?? '') === '' ? $order : null;
+    }
     if ($order === null || $order['provider'] !== 'paypal') {
         return 'no such order';
     }
@@ -108,16 +113,21 @@ function paypal_handle(string $raw): string
     }
     if ($status !== 'Completed') {
         $id = (int)$order['id'];
+        // the payment is written on the order now if it was not, so the news of it is known when it comes
+        if ($db->exec("UPDATE `v4_orders` SET `pay_ref` = ? WHERE `id` = ? AND `pay_ref` = ''", [$parent, $id]) !== 1 && $db->value('SELECT `pay_ref` FROM `v4_orders` WHERE `id` = ?', [$id]) !== $parent) {
+            return 'no such order';
+        }
         if ($status === 'Canceled_Reversal') {
-            return store_redo($id, 'PayPal settled the dispute in your favour. What had been taken was given back.');
+            return store_redo($id, 'PayPal settled the dispute in your favour. What had been taken was given back.', $txn);
         }
         if (abs((float)$gross) * 100 + 0.5 < (int)$order['pence'] && $status === 'Refunded') {
             store_flag($id, 'Part of it was refunded through PayPal. Nothing was taken back: that is for you to decide.');
             return 'noted';
         }
-        return store_undo($id, $status === 'Refunded' ? 'refunded' : 'disputed', $status === 'Refunded' ? 'Refunded in full through PayPal.' : 'PayPal has reversed this payment.');
+        return store_undo($id, $status === 'Refunded' ? 'refunded' : 'disputed', $status === 'Refunded' ? 'Refunded in full through PayPal.' : 'PayPal has reversed this payment.', $status === 'Reversed' ? $txn : '');
     }
     $said = 'already credited';
+    pass_item();
     $done = $db->attempt(function () use ($db, $order, $txn, &$said): bool {
         // PayPal sends a message again when it gets no quick answer. The first to write this row credits the payment.
         if ($db->exec('INSERT IGNORE INTO `v4_paypal` (`txn`, `userid`, `kind`, `pack`, `amount`, `at`) VALUES (?, ?, ?, ?, ?, ?)', [$txn, $order['buyer'], 'ST', $order['good'], number_format((int)$order['pence'] / 100, 2, '.', ''), time()]) !== 1) {
@@ -126,9 +136,13 @@ function paypal_handle(string $raw): string
         $said = store_credit((int)$order['id'], ['pay_ref' => $txn]);
         return true;
     });
-    if ($done && $said === 'already') {
-        store_flag((int)$order['id'], "It was paid for twice through PayPal. The second payment is {$txn}: refund it.");
-        return 'paid twice';
+    if ($done && $said !== 'credited') {
+        $first = (string)$db->value('SELECT `pay_ref` FROM `v4_orders` WHERE `id` = ?', [$order['id']]);
+        if ($first !== $txn) {
+            store_flag((int)$order['id'], $said === 'held' ? "It was held, and then paid for again through PayPal. Refund both: {$first} and {$txn}." : "It was paid for twice through PayPal. The second payment is {$txn}: refund it.");
+            return 'paid twice';
+        }
+        $said = $said === 'already' ? 'already credited' : $said;
     }
     return $done ? $said : 'already credited';
 }

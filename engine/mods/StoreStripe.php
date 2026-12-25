@@ -117,7 +117,7 @@ function store_order_by(string $column, string $value): ?array
 
 /**
  * Act on a verified event from Stripe. Returns a short word saying what was done: 'credited', 'already', 'unpaid', 'mismatch',
- * 'unknown', 'refunded', 'disputed', 'restored', 'noted', 'ignored'.
+ * 'unknown', 'refunded', 'disputed', 'restored', 'held', 'noted', 'ignored'.
  */
 function store_handle_event(array $event): string
 {
@@ -344,14 +344,16 @@ function stripe_dispute(array $d, bool $closed): string
         return 'unknown';
     }
     $status = (string)($d['status'] ?? '');
+    $id = substr((string)($d['id'] ?? ''), 0, 120);
     if ($closed && in_array($status, ['won', 'warning_closed'], true)) {
-        return store_redo((int)$order['id'], 'The dispute was settled in your favour. What had been taken was given back.');
+        // a question from the bank that was closed may still become a dispute, under the same number: only one that was won is over
+        return store_redo((int)$order['id'], 'The dispute was settled in your favour. What had been taken was given back.', $status === 'won' ? $id : '');
     }
     if (!$closed && str_starts_with($status, 'warning')) {
         store_flag((int)$order['id'], 'The bank is asking about this payment. No money has moved. Answer it in the Stripe dashboard.');
         return 'noted';
     }
-    return $closed ? store_undo((int)$order['id'], 'refunded', 'The dispute was lost, and the money has gone back.') : store_undo((int)$order['id'], 'disputed', 'The bank disputes this payment and has taken the money back for now. Answer it in the Stripe dashboard.');
+    return $closed ? store_undo((int)$order['id'], 'refunded', 'The dispute was lost, and the money has gone back.') : store_undo((int)$order['id'], 'disputed', 'The bank disputes this payment and has taken the money back for now. Answer it in the Stripe dashboard.', $id);
 }
 
 /** News about a payment no order is known for: the owner is told, since money has moved. */

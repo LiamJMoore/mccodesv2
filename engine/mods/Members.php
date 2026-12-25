@@ -134,9 +134,10 @@ function member_stop(int $userid, string $sub, bool $stop): ?string
 function pass_item(): int
 {
     global $db;
+    static $sure = 0;                      // looked up once: a plain read inside a transaction would come before its locks
     $id = (int)store_opt('pass_item');
-    if ($id > 0 && $db->value('SELECT `itmid` FROM `items` WHERE `itmid` = ?', [$id]) !== null) {
-        return $id;
+    if ($id > 0 && ($id === $sure || $db->value('SELECT `itmid` FROM `items` WHERE `itmid` = ?', [$id]) !== null)) {
+        return $sure = $id;
     }
     // asked for before any transaction starts (store_credit, code_redeem), so two at once cannot each make one
     if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {
