@@ -87,6 +87,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     body = p.get(f"/viewuser.php?u={who}")[2]
     check(name.endswith("(resident)") and name in body and "played by the computer" in body, "a profile says it is played by the computer")
     check("mailbox.php?action=compose" not in body and "Propose" not in body and "Send cash" not in body and "st-on" not in body, "and offers no letters, money or marriage, and nobody is online")
+    check("Fights won" not in body and "Crimes" not in body.split("played by the computer")[0].split('class="page"')[-1] and f"achievements.php?u={who}" not in body, "nor a player's card of fights, crimes and medals, which are not kept for them")
     check(name.replace(" (resident)", "") in p.get("/residents.php")[2], "they are at home on the residents' page")
     body = p.get("/userlist.php")[2]
     check("(resident)" in body and ">4 players</a> and " in body and ">40 residents</a>. Residents are played by the computer" in body, "the list of everybody has them in it, counted apart from players", re.findall(r"<p class='lede'>.*?</p>", body))
