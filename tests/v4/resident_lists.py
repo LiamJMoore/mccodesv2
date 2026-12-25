@@ -93,6 +93,18 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     rows = sql(f"SELECT u.level, u.location, u.hospital + u.jail, r.state FROM users u JOIN v4_residents r USING (userid) WHERE u.userid IN ({','.join(near) or 0})")
     check(len(near) == 6 and all(int(r[0]) <= 7 and r[1:] == ["1", "0", "1"] for r in rows) and first not in near, "targets has six in reach, none over their head, and nobody whose whereabouts are not told", rows)
     check("the kit" in p.get(f"/attack.php?ID={near[0]}")[2] or "do' value='start'" in p.get(f"/attack.php?ID={near[0]}")[2], "and one press is a fight")
+    sql("UPDATE users SET energy = maxenergy WHERE userid = 2")
+    fight = one("SELECT MAX(id) FROM v4_fights WHERE attacker = 2")
+    sql("UPDATE userstats SET strength = 900000, agility = 900000, guard = 900000 WHERE userid = 2")
+    for _ in range(40):
+        body = p.form(f"/attack.php?ID={near[0]}", {"do": "turn", "move": "strike", "fight": fight, "turn": one(f"SELECT turn FROM v4_fights WHERE id = {fight}")}, f"/attack.php?ID={near[0]}")[0][2]
+        if one(f"SELECT state FROM v4_fights WHERE id = {fight}") != "on":
+            break
+    film = body.split("class='rounds'")[-1].split("</section>")[0]
+    check("(resident)" in body.split("class='rounds'")[0] and "<li>" in film and "(resident)" not in film and ">resident<" not in film, "their name has its mark in the ring, and not in every line of the fight", film[:400])
+    body = p.form(f"/attack.php?ID={near[0]}", {"do": "finish", "how": "leave", "fight": fight}, f"/attack.php?ID={near[0]}")[0][2]
+    check(f"viewuser.php?u={near[0]}'>Their profile" in body and "'>Battle Tent" not in body, "and the way on from it is to them, not to the tent", re.findall(r"class='onward'.{0,300}", body))
+    sql("UPDATE users SET energy = maxenergy, hospital = 0 WHERE userid = 2")
     sql("UPDATE users SET level = 100 WHERE userid = 2")
     b = p.get("/targets.php")[2]
     check(all(int(r[0]) >= 80 for r in sql(f"SELECT level FROM users WHERE userid IN ({','.join(re.findall(r'attack[.]php[?]ID=([0-9]+)', page_of(b))) or 0})")), "near level 100 they are near level 100")
