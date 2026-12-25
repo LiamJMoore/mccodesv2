@@ -11,7 +11,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $engine = dirname(__DIR__, 2) . '/engine';
-foreach (['Bonus', 'Art', 'mods/CornerRing', 'mods/CornerTell', 'mods/Corner'] as $file) {
+foreach (['Bonus', 'Art', 'mods/Motors', 'mods/CornerRing', 'mods/CornerTell', 'mods/Corner'] as $file) {
     require "{$engine}/{$file}.php";
 }
 $opt = getopt('', ['n::', 'book', 'life']);
