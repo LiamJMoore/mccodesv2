@@ -166,23 +166,43 @@ function stripe_paid(array $s): string
     }
     $sub = store_id($s['subscription'] ?? '');
     $said = store_credit((int)$order['id'], ['session_ref' => (string)($s['id'] ?? ''), 'pay_ref' => store_id($s['payment_intent'] ?? ''), 'invoice_ref' => store_id($s['invoice'] ?? ''), 'customer_ref' => store_id($s['customer'] ?? ''), 'sub_ref' => $sub]);
-    if ($sub !== '' && (int)$order['renews'] === 1 && in_array($said, ['credited', 'already'], true)) {          // 'already': Stripe says it again when we broke off after the credit, and what follows does no harm twice
-        store_sub_seen($sub, $order);
-        // one renewal at a time: a new one takes the place of the last, whose unused days have just been carried over
-        // the last by when it was paid, whichever was ordered first. Hearing of a payment again never ends a renewal that was paid for after it
-        $paid = (int)$db->value('SELECT `paid_at` FROM `v4_orders` WHERE `id` = ?', [$order['id']], 0);
-        foreach ($db->all("SELECT `s`.`sub`, `s`.`order_id` FROM `v4_subs` AS `s` LEFT JOIN `v4_orders` AS `o` ON `o`.`id` = `s`.`order_id` WHERE `s`.`userid` = ? AND `s`.`sub` <> ? AND `s`.`state` <> 'ended'
-            AND (? = 1 OR `o`.`paid_at` < ? OR (`o`.`paid_at` = ? AND `o`.`id` < ?))", [$order['buyer'], $sub, (int)($said === 'credited'), $paid, $paid, $order['id']]) as $old) {
-            [$status] = store_stripe_post('subscriptions/' . rawurlencode($old['sub']), [], 'DELETE');
-            if ($status === 200) {
-                $db->run("UPDATE `v4_subs` SET `state` = 'ended' WHERE `sub` = ?", [$old['sub']]);
-                store_log((int)$old['order_id'], "Ended: order {$order['id']} took its place.");
-            } else {
-                store_flag((int)$old['order_id'], "The buyer changed tier in order {$order['id']}, but Stripe did not answer when told to end this renewal ({$old['sub']}). End it in the Stripe dashboard, or they pay twice.");
-            }
-        }
+    if (in_array($said, ['credited', 'already'], true)) {          // 'already': Stripe says it again when we broke off after the credit, and what follows does no harm twice
+        stripe_one_renewal((int)$order['id']);
     }
     return $said;
+}
+
+/**
+ * An order for a renewal has been paid. One renewal at a time: the one paid for last stays, whichever was ordered first, and any other
+ * of the buyer's is ended; its unused days have been carried over. It may be this one that has to go, if we broke off after its
+ * payment, or if two were paid for side by side. One whose payment has not been heard of is left until it is.
+ */
+function stripe_one_renewal(int $id): void
+{
+    global $db;
+    $order = $db->row("SELECT * FROM `v4_orders` WHERE `id` = ? AND `renews` = 1 AND `state` = 'paid' AND `sub_ref` <> ''", [$id]);
+    if ($order === null) {
+        return;
+    }
+    store_sub_seen($order['sub_ref'], $order);
+    $all = $db->all("SELECT `s`.`sub`, `s`.`order_id` FROM `v4_subs` AS `s` LEFT JOIN `v4_orders` AS `o` ON `o`.`id` = `s`.`order_id` WHERE `s`.`userid` = ? AND `s`.`state` <> 'ended'
+        AND (`o`.`id` IS NULL OR `o`.`paid_at` > 0 OR `o`.`state` NOT IN ('new', 'disputed')) ORDER BY `o`.`paid_at` DESC, `o`.`id` DESC", [$order['buyer']]);
+    foreach (array_slice($all, 1) as $old) {
+        [$status] = store_stripe_post('subscriptions/' . rawurlencode($old['sub']), [], 'DELETE');
+        if ($status === 200) {
+            $db->run("UPDATE `v4_subs` SET `state` = 'ended' WHERE `sub` = ?", [$old['sub']]);
+            store_log((int)$old['order_id'], "Ended: order {$all[0]['order_id']} took its place.");
+        } else {
+            store_flag((int)$old['order_id'], "The buyer changed tier in order {$all[0]['order_id']}, but Stripe did not answer when told to end this renewal ({$old['sub']}). End it in the Stripe dashboard, or they pay twice.");
+        }
+    }
+    // a payment page for a renewal ordered before this one would take its place if it were paid now
+    foreach ($db->all("SELECT `id`, `provider`, `session_ref` FROM `v4_orders` WHERE `buyer` = ? AND `renews` = 1 AND `state` = 'new' AND `id` < ?", [$order['buyer'], $id]) as $x) {
+        if ($db->exec("UPDATE `v4_orders` SET `state` = 'dropped' WHERE `id` = ? AND `state` = 'new'", [$x['id']]) === 1) {
+            store_log((int)$x['id'], "Closed: the buyer paid order {$id} instead.");
+            store_shut_page($x);
+        }
+    }
 }
 
 function stripe_not_paid(array $s, string $state): string
@@ -325,14 +345,16 @@ function stripe_charge_order(array $c, int $pence): ?array
     return $order;
 }
 
-/** Is this news about the payment the order was made for? If only the order's number says so, the sum and the currency must be the order's too. If not, staff are told and the order stays as it is. */
+/** Is this news about the payment the order was made for? If only the order's number says so, the sum and the currency must be the order's too. If not, staff are told and the order stays as it is. If so, the payment's number is kept on the order: hearing the same news again must find this one, not the next month. */
 function stripe_same(array $order, array $c, string $what): bool
 {
+    global $db;
     $pay = store_id($c['payment_intent'] ?? '');
     if ($pay !== '' && $pay === $order['pay_ref']) {
         return true;
     }
     if (($pay === '' || $order['pay_ref'] === '') && (int)($c['amount'] ?? -1) === (int)$order['pence'] && strtolower((string)($c['currency'] ?? $order['currency'])) === $order['currency']) {
+        $db->run("UPDATE `v4_orders` SET `pay_ref` = ? WHERE `id` = ? AND `pay_ref` = ''", [substr($pay, 0, 120), $order['id']]);
         return true;
     }
     store_flag((int)$order['id'], "{$what} came from Stripe for another payment than the one this order asked for (" . substr($pay ?: store_id($c['id'] ?? ''), 0, 60) . ', ' . number_format((int)($c['amount'] ?? 0) / 100, 2) . '). Nothing was changed.');
@@ -376,7 +398,9 @@ function stripe_dispute(array $d, bool $closed): string
     $id = substr((string)($d['id'] ?? ''), 0, 120);
     if ($closed && in_array($status, ['won', 'warning_closed'], true)) {
         // a question from the bank that was closed may still become a dispute, under the same number: only one that was won is over
-        return store_redo((int)$order['id'], 'The dispute was settled in your favour. What had been taken was given back.', $status === 'won' ? $id : '');
+        $said = store_redo((int)$order['id'], 'The dispute was settled in your favour. What had been taken was given back.', $status === 'won' ? $id : '');
+        stripe_one_renewal((int)$order['id']);           // its payment may have been heard of during the dispute, and is counted only now
+        return $said;
     }
     if (!$closed && str_starts_with($status, 'warning')) {
         store_flag((int)$order['id'], 'The bank is asking about this payment. No money has moved. Answer it in the Stripe dashboard.');
