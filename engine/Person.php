@@ -46,7 +46,9 @@ const MCC_PERSON_LIGHT = [         // backdrop: dark side, bright side, what is 
     'window' => ['#141A24', '#D8B36A', 'window'], 'dawn' => ['#2A1B2B', '#D9825A', 'dawn'], 'green' => ['#10201A', '#4C8A5E', 'disc'], 'paper' => ['#3B372F', '#B7AC94', 'dots'], 'beam' => ['#15171C', '#A9B0A6', 'beam'], 'rain' => ['#10161D', '#4D6C82', 'rain']];
 const MCC_INK = '#120E12';
 const MCC_PERSON_KEEP = 7 * 86400;          // how long a browser may keep a portrait without asking again; see look_version()
-const MCC_PERSON_ART = 2;                   // raise it after changing the drawings, so that nobody keeps an old one
+const MCC_PERSON_ART = 3;                   // raise it after changing the drawings, so that nobody keeps an old one
+// for the query that reads `me`.`id`'s row of v4_looks: a resident's gender, null for anybody else. See person_seed()
+const MCC_PERSON_SEX_SQL = '(SELECT `u`.`gender` FROM `v4_residents` AS `z` INNER JOIN `users` AS `u` ON `u`.`userid` = `z`.`userid` WHERE `z`.`userid` = `me`.`id`) AS `sex`';
 
 /** One colour moved towards another: $t from 0 (all $a) to 1 (all $b). */
 function px_mix(string $a, string $b, float $t): string
@@ -134,13 +136,26 @@ function person_from(int $id): array
     return person_clean($look);
 }
 
+/** Whose number to draw $id from. A resident's name says Queenie or Boris, and their own number may be the other family's face: then it is the next that goes with the name. */
+function person_seed(int $id, string $sex): int
+{
+    for ($seed = $id, $n = 0; $sex !== '' && $n < 60; $n++, $seed += 1000003) {
+        $r = art_random($seed * 131 + 17);                   // as person_from() begins: the second roll decides which family it is
+        $r(0, 9);
+        if (($r(0, 1) === 1) === ($sex === 'Female')) {
+            return $seed;
+        }
+    }
+    return $id;
+}
+
 /** A row of v4_looks, with its `marks` as 'eye,tan', as a person. Null, or one who has not chosen: worked out from the number. */
 function person_row(int $id, ?array $r): array
 {
     $look = json_decode((string)($r['look'] ?? ''), true);
     $wear = json_decode((string)($r['wear'] ?? ''), true);
     $marks = array_filter(explode(',', (string)($r['marks'] ?? '')));
-    $base = person_from($id);
+    $base = person_from(person_seed($id, (string)($r['sex'] ?? '')));
     return ['signs' => $marks] + (is_array($look) && $look ? person_clean($look + ['wear' => is_array($wear) ? $wear : []], $base) : $base);
 }
 

@@ -1,2 +1,4 @@
 @charset "ISO-8859-1";
 @import url("../people.css?1");
+/* what a resident is doing is a sentence: it wraps, and the name keeps its room */
+.people .pp-right{flex:0 1 auto;max-width:46%}.people .st{display:inline;white-space:normal}.people .st::before{display:inline-block;margin-right:6px}

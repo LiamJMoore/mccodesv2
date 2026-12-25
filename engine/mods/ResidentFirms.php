@@ -33,7 +33,8 @@ const MCC_RESIDENT_FIRM_LOW = 3;           // a standing this low, two weeks run
 const MCC_RESIDENT_FIRM_DOWN = 3;          // days' notice
 const MCC_RESIDENT_FIRM_NAMES = ['stand' => ['News', 'Papers', 'Corner'], 'cart' => ['Franks', 'Hot Dogs', 'Grill'], 'garage' => ['Garage', 'Motors', 'Cars'], 'laundry' => ['Laundry', 'Linen', 'Wash'], 'press' => ['Press', 'Print', 'Type'],
     'brewery' => ['Brewery', 'Ales', 'Beers'], 'club' => ['Ballroom', 'Club', 'Halls'], 'trucks' => ['Haulage', 'Trucks', 'Carts'], 'studio' => ['Pictures', 'Films', 'Reels'], 'ships' => ['Shipping', 'Line', 'Ships']];
-const MCC_RESIDENT_FIRM_CARDS = ['Help wanted. Ask inside, and wipe your feet.', 'Place going. No references looked at closely.', 'Somebody wanted who turns up.', 'Steady work. The last one left for his health, not ours.', 'Hands wanted. Two of them, attached.', 'Vacancy. Early riser preferred, any riser considered.'];
+const MCC_RESIDENT_FIRM_CARDS = ['Help wanted. Ask inside, and wipe your feet.', 'Place going. No references looked at closely.', 'Somebody wanted who turns up.', 'Steady work. The last one left for his health, not ours.', 'Hands wanted. Two of them, attached.', 'Vacancy. Early riser preferred, any riser considered.',
+    'Wanted: a pair of hands. The head is optional.', 'There is a stool going. It was his. Do not ask.', 'Honest work, for the most part. Apply at the side.', 'We need one more, or two of you if you are small.', 'Experience helps. So does turning a blind eye.', 'Position open. So is the window, mind your head.'];
 const MCC_RESIDENT_STALLS = 8;
 const MCC_RESIDENT_STALL_LINES = 5;
 const MCC_RESIDENT_STALL_NAMES = ['tailor' => ['Offcuts', 'Buttons and Thread'], 'fence' => ['Nearly New', 'Found Things'], 'pawn' => ['Unclaimed', 'Second Chances'], 'butcher' => ['Counter', 'Cold Cuts'], 'grease' => ['Spares', 'Nuts and Bolts']];

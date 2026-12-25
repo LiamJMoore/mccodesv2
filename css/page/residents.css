@@ -1,4 +1,5 @@
 @charset "ISO-8859-1";
+@import url("../people.css?1");
 /* The residents' page: a lodging house by night, a lit window for everybody who is up. */
 .rs-house{margin:16px 0 28px;padding:0 14px 16px;background:#1C1916;border-top:14px solid #2B2520;border-bottom:8px solid #2B2520}
 .rs-sign{display:table;margin:0 auto 14px;padding:7px 18px 8px;background:#2B2520;color:var(--acc3);font:700 19px/1.1 var(--disp)}

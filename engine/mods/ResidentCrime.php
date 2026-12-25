@@ -19,7 +19,8 @@ declare(strict_types=1);
 const MCC_RESIDENT_CRIME_ODDS = ['' => 3, 'cards' => 5, 'fence' => 5, 'docks' => 5, 'watch' => 5, 'nurse' => 0, 'organ' => 0];     // beside those in resident_live(): with a thousand of them, about ten are inside at any hour
 const MCC_RESIDENT_CRIME_PART = 6;         // no crime that pays more than one part in this many of their pocket, which is what a shift pays
 const MCC_RESIDENT_CRIME_JAIL = [15, 120]; // minutes, whatever staff's crime says: long enough to be found, short enough not to hold up a player's job
-const MCC_RESIDENT_CRIME_BIG = 90;         // a sentence that long is news
+const MCC_RESIDENT_CRIME_BIG = 90;         // a sentence that long is news...
+const MCC_RESIDENT_CRIME_REST = 43200;     // ...for the Wire twice a day at most: there is one every couple of hours, and they read alike
 const MCC_RESIDENT_SPRING_WAIT = 1200;     // seconds a friend stays inside before anybody tries
 const MCC_RESIDENT_SPRING_ODDS = 45;       // in a hundred
 const MCC_RESIDENT_SPRING_JAIL = [15, 45]; // minutes for being caught at it

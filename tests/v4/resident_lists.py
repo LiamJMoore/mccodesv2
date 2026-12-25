@@ -47,12 +47,12 @@ def lede(body):
 
 print("Sums")
 got = json.loads(php("""echo json_encode(['near' => array_map('resident_near_levels', [1, 5, 9, 10, 50, 100, 400]),
-    'say' => [locked_say(['players' => 3, 'residents' => 0, 'tent' => 0], 'in'), locked_say(['players' => 2, 'residents' => 9, 'tent' => 0], 'in'), locked_say(['players' => 0, 'residents' => 1, 'tent' => 0], 'in'), locked_say(['players' => 1, 'residents' => 2000, 'tent' => 1], 'in')],
+    'say' => [locked_say(['players' => 3, 'residents' => 0, 'tent' => 0], 'in'), locked_say(['players' => 2, 'residents' => 9, 'tent' => 0], 'in'), locked_say(['players' => 0, 'residents' => 1, 'tent' => 0], 'in'), locked_say(['players' => 1, 'residents' => 2000, 'tent' => 1], 'in'), locked_say(['players' => 0, 'residents' => 7, 'tent' => 3], 'in')],
     'old' => resident_doing(['starts' => (int)date('G'), 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 3 * 3600]), 'new' => resident_doing(['starts' => (int)date('G'), 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 60]),
     'bed' => resident_doing(['starts' => ((int)date('G') + 2) % 24, 'doing' => 'train', 'trade' => 'cook', 'did_at' => time() - 60])]);"""))
 check(got["near"][:3] == [[1, 3], [1, 7], [1, 11]], "under level 10 nobody more than two levels up is suggested", got["near"])
 check(got["near"][3:] == [[8, 12], [40, 60], [80, 120], [20, 480]], "after that it is a fifth either way, and nobody is too high to find anybody", got["near"])
-check(got["say"] == ["", "2 players and 9 residents in.", "No players, but 1 resident in.", "1 player, 2,000 residents and 1 fighter from the tent in."], "players and residents are two numbers", got["say"])
+check(got["say"] == ["", "2 players and 9 residents in.", "No players, but 1 resident in.", "1 player, 2,000 residents and 1 fighter from the tent in.", "No players, but 7 residents and 3 fighters from the tent in."], "players and residents are two numbers", got["say"])
 check(got["old"] == "Up and about" and got["new"] == "At the gym" and got["bed"] == "Asleep, or near enough", "what they did three hours ago is not told as if it were now", got)
 
 with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
@@ -71,7 +71,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE users SET level = 5, location = 1, energy = maxenergy WHERE userid = 2")
     up = int(php("echo $db->value('SELECT COUNT(*) FROM `v4_residents` WHERE ' . resident_awake_sql('v4_residents'), [(int)date('G')]);"))
     b = p.get("/usersonline.php")[2]
-    check(f"{up} are up, the latest 60 below" in b and len(re.findall("Up and about</small>", b)) == 60, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
+    check(f"{up} are up, the latest 24 below" in b and len(re.findall("Up and about</small>", b)) == 24, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
     check("1 player in the last" in b and "(resident)" not in b.split("Residents about")[0], "and they are not counted as online")
 
     first = ids(b.split("Residents about")[1])[0]
@@ -93,6 +93,19 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     rows = sql(f"SELECT u.level, u.location, u.hospital + u.jail, r.state FROM users u JOIN v4_residents r USING (userid) WHERE u.userid IN ({','.join(near) or 0})")
     check(3 <= len(near) <= 6 and all(int(r[0]) <= 7 and r[1:] == ["1", "0", "1"] for r in rows) and first not in near, "targets has some in reach (six when there are six real fights to be had: res2_match), none over their head, and nobody whose whereabouts are not told", rows)
     check("the kit" in p.get(f"/attack.php?ID={near[0]}")[2] or "do' value='start'" in p.get(f"/attack.php?ID={near[0]}")[2], "and one press is a fight")
+    sql("UPDATE users SET energy = maxenergy WHERE userid = 2")
+    p.form(f"/attack.php?ID={near[0]}", {"do": "start"}, f"/attack.php?ID={near[0]}")
+    fight = one("SELECT MAX(id) FROM v4_fights WHERE attacker = 2")
+    sql("UPDATE userstats SET strength = 900000, agility = 900000, guard = 900000 WHERE userid = 2")
+    for _ in range(40):
+        body = p.form(f"/attack.php?ID={near[0]}", {"do": "turn", "move": "strike", "fight": fight, "turn": one(f"SELECT turn FROM v4_fights WHERE id = {fight}")}, f"/attack.php?ID={near[0]}")[0][2]
+        if one(f"SELECT state FROM v4_fights WHERE id = {fight}") != "on":
+            break
+    film = body.split("class='rounds'")[-1].split("</section>")[0]
+    check("(resident)" in body.split("class='rounds'")[0] and "<li>" in film and "(resident)" not in film and ">resident<" not in film, "their name has its mark in the ring, and not in every line of the fight", film[:400])
+    body = p.form(f"/attack.php?ID={near[0]}", {"do": "finish", "how": "leave", "fight": fight}, f"/attack.php?ID={near[0]}")[0][2]
+    check(f"viewuser.php?u={near[0]}'>Their profile" in body and "'>Battle Tent" not in body, "and the way on from it is to them, not to the tent", re.findall(r"class='onward'.{0,300}", body))
+    sql("UPDATE users SET energy = maxenergy, hospital = 0 WHERE userid = 2")
     sql("UPDATE users SET level = 100 WHERE userid = 2")
     b = p.get("/targets.php")[2]
     check(all(int(r[0]) >= 80 for r in sql(f"SELECT level FROM users WHERE userid IN ({','.join(re.findall(r'attack[.]php[?]ID=([0-9]+)', page_of(b))) or 0})")), "near level 100 they are near level 100")
@@ -107,6 +120,14 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("They are not seen" in p.get("/search.php?folk=residents&seen=now")[2], "asked when a resident was seen, it says that nobody keeps count")
     check("last seen first" in p.get("/search.php?name=")[2] and "(resident)" not in p.get("/search.php?name=")[2], "a search for players is as it was")
 
+    print("Lists on a phone")
+    css = {k: open(os.path.join(ROOT, "css", "page", k + ".css"), encoding="latin-1").read() for k in ("residents", "userlist", "jail", "attack")}
+    check("people.css" in css["residents"] and "class='people" in p.get("/residents.php")[2], "the list on the residents' page has the sheet that lays it out")
+    check(re.search(r"[.]people [.]pp-right[{][^}]*max-width:46%", css["userlist"]), "what stands beside a name cannot take the whole row from it")
+    check(re.search(r"[.]cells [.]who b[{][^}]*white-space:normal", css["jail"]) and re.search(r"[.]pl-name[{][^}]*overflow-wrap:anywhere", css["attack"]), "a long name in a cell or in the ring goes onto a second line, and is not cut off before its mark")
+    b = page_of(p.get("/search.php?folk=residents")[2])
+    check(len(ids(b)) > 20 and ">Resident</span>" not in b, "a name with the mark on it is not called a resident twice", re.findall(r"<span class='st[^<]*", b)[:3])
+
     print("Hospital and jail")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.jail = 300, u.jail_reason = 'x' WHERE u.userid % 5 = 0")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.hospital = 300, u.hospreason = 'x' WHERE u.userid % 5 = 1")
@@ -119,6 +140,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         got = ids(b.split("class='lede'")[1])
         check(f"1 player and {n} residents {where}." in lede(b) and got[0] == who and b.index(f"u={who}'") < b.index("<h4>Residents</h4>") and len(got) == 41, f"{page}: a player with three minutes to go stands before {n} residents with three hundred", (lede(b), len(got)))
         check(b.count("<ul class='ward'>" if "hosp" in page else "<ul class='cells'>") == 2 and f"the 40 with the longest to go" in b, "in lists of their own, and not a wall of them")
+        check("bed" in where or "Bail costs $" in lede(b) and "A bust costs" in lede(b), "with residents inside too, it says what bail and a bust cost" if "jail" in page else "and nobody is sold bail in a hospital", lede(b))
     sql("UPDATE users SET hospital = 4 WHERE userid = 2")
     b = page_of(p.get("/hospital.php")[2])
     check("Who else is in" in b and b.index("Who else is in") < b.index("<h4>Residents</h4>"), "from a bed of your own too")
@@ -140,6 +162,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     api = json.loads(p.get("/api.php?do=game")[2])["data"]
     check((api["players"], api["residents"], api["online_now"]) == (4, 1000, 1), "the API", api)
     check("<dd>1,000</dd>" in p.get("/stats.php")[2] and "<b>4</b> players" in p.get("/stats.php")[2], "the city in numbers")
+    check("All of this is players." in p.get("/stats.php")[2], "which says that its small print leaves residents out")
 
     print("The lodging house")
     town = one("SELECT COUNT(*) FROM v4_residents WHERE state = 1 AND home = 1")

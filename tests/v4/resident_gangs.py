@@ -59,7 +59,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql(f"UPDATE v4_resident_gangs SET due = 1 WHERE gang = {gang}")
     php("tests/v4/resident_gangs_round.php")
     check(sql("SELECT gang FROM users WHERE userid = 2")[0][0] == gang, "they are in")
-    check("accepted" in look("/events.php"), "and were told")
+    check("was accepted" in look("/events.php") and "Congrats" not in look("/events.php"), "and were told")
     for act in ("", "house", "building", "armoury", "members", "vault", "wars", "ladder", "events", "forums"):
         look("/yourgang.php" + (f"?action={act}" if act else ""))
     body = look("/yourgang.php?action=members")

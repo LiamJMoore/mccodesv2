@@ -142,6 +142,12 @@ function people_status(array $r): string
     };
 }
 
+/** The same for a list, where a resident on their feet has nothing more to say: their name is marked already. */
+function people_state(array $r): string
+{
+    return resident_named($r['username'] ?? null) && (int)($r['hospital'] ?? 0) + (int)($r['jail'] ?? 0) === 0 ? '' : people_status($r);
+}
+
 /**
  * One line in a list of people: face, name, a line under it, and whatever stands at the right.
  * $r: userid, username, and optionally level, gangPREF, donatordays. $under and $right are HTML.

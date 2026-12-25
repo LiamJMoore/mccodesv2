@@ -168,6 +168,12 @@ def tabs(srv):
             check(True, f"every tab opens for the {who} in 24 queries or fewer, in a gang from before the upgrade")
     body = boss.get("/yourgang.php")[2]
     check("class='hq'" in body and body.index("class='hq'") < body.index("On the wall") and body.count("class='hq-room'") == 8, "the building is the first thing there, with eight rooms in it")
+    bare = body.split("class='hq'")[1].split("</svg>")[0]
+    sql("INSERT INTO v4_gang_rooms (gang, room, level) VALUES (1, 'bar', 2) ON DUPLICATE KEY UPDATE level = 2")
+    sql("DELETE FROM v3_turf"); sql("INSERT INTO v3_turf (city, gang, week, points) VALUES (1, 1, '" + php("echo turf_week();").strip() + "', 500)")
+    body = boss.get("/yourgang.php")[2]
+    check(body.split("class='hq'")[1].split("</svg>")[0] != bare and "None this week" not in body.split("Cities you hold")[1][:200], "a room that is built is drawn built, and a city that is held is named", body.split("Cities you hold")[1][:200])
+    sql("DELETE FROM v3_turf"); sql("DELETE FROM v4_gang_rooms WHERE room = 'bar'")
     out = post(boss, STAFF + "viewsurrenders", {"sur": one("SELECT surID FROM surrenders"), "what": "accept"})
     check("You have accepted the surrender" in out and one("SELECT state FROM v4_wars WHERE id = 7") == "b" and num("SELECT COUNT(*) FROM gangwars") == 0, "a surrender offered before the upgrade can be accepted after it", said(out))
     sql("DELETE FROM gangs WHERE gangID = 2"); sql("UPDATE users SET gang = 0, money = 90000000 WHERE userid = 4")

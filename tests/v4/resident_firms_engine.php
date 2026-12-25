@@ -391,5 +391,6 @@ resident_quietly(fn () => firm_days_make(firm_today()));
 check($db->value('SELECT `prices` FROM `v4_firm_days` WHERE `day` = ?', [firm_today()]) === '' && (int)$other->query("SELECT IS_FREE_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)))")->fetch_row()[0] === 1, 'a day that could not be written down leaves nobody waiting for it');
 $other->close();
 firm_days_make(firm_today());
+check(count(array_unique(MCC_RESIDENT_FIRM_CARDS)) >= 12, 'a dozen companies have a dozen different cards in the window');
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);

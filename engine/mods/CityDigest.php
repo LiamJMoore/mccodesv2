@@ -123,7 +123,7 @@ function city_digest(int $since, int $me, string $title, bool $all = false): str
     $since = max($since, time() - MCC_DIGEST_BACK);
     [$players, $residents] = $all ? MCC_DIGEST_ALL : MCC_DIGEST_LINES;
     $ours = digest_players($since, $me, $players, $all ? 3 : 1);
-    [$theirs, $n] = digest_residents($since, $residents, $all ? 2 : 1, $all ? 8 : 2);
+    [$theirs, $n] = digest_residents($since, $residents, $all ? 2 : 1, $all ? 4 : 2);
     $list = fn (array $lines): string => "<ol class='wire" . ($all ? ' long' : '') . "'>" . wire_items($lines, $all) . '</ol>';
     $o = "<section class='digest'>" . ($title !== '' ? "<h4>{$title}</h4>" : '');
     if (!$ours && !$theirs) {

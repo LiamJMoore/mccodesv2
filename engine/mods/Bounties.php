@@ -64,6 +64,9 @@ function bounty_reasons(int $placer, int $target, ?int $now = null): array
     return $out;
 }
 
+/** The same thing in several residents' words: it is the only reason they put a price up for, and there may be six of them on the board. */
+const MCC_BOUNTY_BEATEN = ['They put me in hospital %s.', 'I have been carried onto the ward because of them, %s.', 'Ask the night nurse. They sent me to her %s.', 'Hospital, %s. The food alone is worth this much.', 'I had a bed on the ward thanks to them, %s.'];
+
 /** What a poster says, in the words of whoever placed it. $n is the figure from when it was placed. Unnamed, it never says what was done: that could give them away. */
 function bounty_says(string $code, int $n, bool $anonymous = false): string
 {
@@ -321,7 +324,7 @@ function bounty_note(int $target): string
 /** The words on a poster with who said them, as HTML. $b: reason, reason_n, anonymous, username (of whoever placed it). */
 function bounty_quote(array $b): string
 {
-    $say = e(bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1));
+    $say = e($b['reason'] === 'beat' && (int)$b['anonymous'] !== 1 && resident_named($b['username']) ? sprintf(MCC_BOUNTY_BEATEN[crc32((string)$b['username']) % count(MCC_BOUNTY_BEATEN)], bounty_times((int)$b['reason_n'])) : bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1));
     return $b['reason'] === '' ? $say : "&#8220;{$say}&#8221;" . ((int)$b['anonymous'] === 1 ? '' : ' ' . e((string)$b['username']));
 }
 

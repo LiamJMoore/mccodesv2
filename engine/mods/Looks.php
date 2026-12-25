@@ -118,7 +118,7 @@ function looks_prime(array $ids): void
     }
     $now = time();
     $me = implode(' UNION ALL ', array_fill(0, count($ids), 'SELECT ? AS `id`'));
-    foreach ($db->all("SELECT `me`.`id` AS `me`, `l`.*, (SELECT GROUP_CONCAT(`mark`) FROM `v4_look_marks` WHERE `userid` = `me`.`id` AND `starts` <= ? AND `ends` > ?) AS `marks`
+    foreach ($db->all("SELECT `me`.`id` AS `me`, `l`.*, (SELECT GROUP_CONCAT(`mark`) FROM `v4_look_marks` WHERE `userid` = `me`.`id` AND `starts` <= ? AND `ends` > ?) AS `marks`, " . MCC_PERSON_SEX_SQL . "
                        FROM ({$me}) AS `me` LEFT JOIN `v4_looks` AS `l` ON `l`.`userid` = `me`.`id`", [$now, $now, ...$ids]) as $r) {
         $GLOBALS['mcc_look_rows'][(int)$r['me']] = $r;
     }

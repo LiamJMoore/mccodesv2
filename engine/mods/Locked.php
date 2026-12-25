@@ -127,8 +127,8 @@ function jail_page(string $said = ''): void
     $n = array_sum($in);
     $rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`jail`, u.`jail_reason`, u.`user_level`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`jail` > 0 ORDER BY u.`user_level` = 0, u.`jail` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
     $rows = locked_sorted($rows);
-    echo "<h3>Jail</h3><p class='lede'>" . (locked_say($in, 'behind bars') ?: ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.'))
-        . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.') . "</p>{$said}";
+    echo "<h3>Jail</h3><p class='lede'>" . (locked_say($in, 'behind bars') ?: ($n === 0 ? 'Every cell is empty. It will not last.' : ($n === 1 ? 'One behind bars.' : number_format($n) . ' behind bars.')))
+        . ' Bail costs ' . money_formatter(MCC_BAIL_PER_LEVEL) . ' a level. A bust costs ' . MCC_BUST_ENERGY . ' energy, and if a guard sees you, you stay.' . "</p>{$said}";
     if ($me['jail'] > 0) {
         echo "<p class='inside'>You are in here for {$me['jail']} more " . ((int)$me['jail'] === 1 ? 'minute' : 'minutes') . ". <a class='btn' href='inside.php'>What there is to do inside</a></p>" . ability_card($userid, ['jail' => $me['jail'], 'level' => $GLOBALS['ir']['level']], null, 'jail.php');
     }

@@ -28,7 +28,7 @@ function yg_home(array $y): void
     global $db, $userid;
     [$g, $members] = [$y['gang'], $y['members']];
     $gid = (int)$g['gangID'];
-    $rooms = array_map('intval', array_column(array_map(fn (string $r): array => explode(':', $r), array_filter(explode(',', (string)(tonight_book($gid, (int)$userid)['rooms'] ?? '')))), 1, 0)) + array_fill_keys(array_keys(MCC_HQ_ROOMS), 0);
+    $rooms = array_map('intval', array_column(array_map(fn (string $r): array => explode(':', $r), array_filter(explode(',', (string)(war_night_book($gid, (int)$userid)['rooms'] ?? '')))), 1, 0)) + array_fill_keys(array_keys(MCC_HQ_ROOMS), 0);
     $works = $g['room'] !== null ? $g : null;
     $here = array_map(fn (array $m): int => (int)$m['userid'], array_values(array_filter($members, 'yg_is_here')));
     $built = count(array_filter($rooms));
@@ -62,7 +62,7 @@ function yg_home(array $y): void
         echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
     }
     echo '</ul>';
-    $held = array_map(e(...), array_filter(explode('|', (string)(tonight_book($gid, (int)$userid)['held'] ?? ''))));
+    $held = array_map(e(...), array_filter(explode('|', (string)(war_night_book($gid, (int)$userid)['held'] ?? ''))));
     echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
 }
 

@@ -203,7 +203,7 @@ $say(4, 'walked through last week', 'event', 9 * 86400);
 $say($c, 'did a resident thing');
 $book($b, "has settled things with {$name($c)}, by 9 fights to 4", 3, 'feud', 7000, $c);
 $book($b, 'did another thing');
-foreach ([7, 8, 9, 10] as $i) {
+foreach ([7, 8, 9, 10, 11, 12] as $i) {
     $book($ids[$i], "wanted thing {$i}");
 }
 $book($c, 'is somebody to step aside for now: level 20', 2, 'rose', 100);
@@ -213,8 +213,8 @@ check(str_contains($d, 'took the &lt;b&gt;biscuit&lt;/b&gt;') && !str_contains($
 check(!str_contains($d, 'did it alone') && !str_contains($d, 'new in town') && !str_contains($d, 'in court') && !str_contains($d, 'last week') && !str_contains($d, 'resident thing') && !str_contains($d, 'long ago'), 'nothing of their own, from before, or that is not gossip', $d);
 check(str_contains($d, "has settled things with <a href='viewuser.php?u={$c}'>" . e($name($c)) . '</a>, by 9 fights') && substr_count($d, 'wanted thing') === 2 && !str_contains($d, 'another thing'), 'residents: both names, one each, two of a kind', $d);
 check(strpos($d, 'biscuit') < strpos($d, 'Among the residents') && strpos($d, 'Among the residents') < strpos($d, 'settled things') && strpos($d, 'step aside') < strpos($d, 'settled things'), 'players first, and newest first');
-check(str_contains($d, 'The residents came to 1 fight, 1 turn in a feud, 1 promotion and 5 ambitions reached in all.') && str_contains($d, "wire.php?since={$since}"), 'and the rest is counted', $d);
-check(substr_count(city_digest($since, 2, '', true), 'wanted thing') === 4, 'the long one has more');
+check(str_contains($d, 'The residents came to 1 fight, 1 turn in a feud, 1 promotion and 7 ambitions reached in all.') && str_contains($d, "wire.php?since={$since}"), 'and the rest is counted', $d);
+check(substr_count(city_digest($since, 2, '', true), 'wanted thing') === 4, 'the long one has more, but no more than four alike');
 $db->run("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (3, 'unnamed', '1', ?)", [$now]);
 check(str_contains(city_digest($since, 2, ''), 'No other player made the news') && !str_contains(city_digest($since, 2, ''), 'biscuit'), 'nobody is named who has asked not to be');
 $db->exec("DELETE FROM `v3_perks` WHERE `perk` = 'unnamed'");

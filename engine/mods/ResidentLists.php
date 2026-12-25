@@ -10,6 +10,9 @@ const MCC_RESIDENT_LATELY = 21600;         // and "lately" is this long
 const MCC_RESIDENT_PAGE = 48;              // windows on one page of the lodging house
 const MCC_RESIDENT_NEW = 10;               // under this level nobody more than MCC_RESIDENT_ABOVE levels up is suggested
 const MCC_RESIDENT_ABOVE = 2;
+const MCC_RESIDENT_FACES = 24;             // of them on "who is about": enough to see that the city is awake
+/** A row of attacklogs with a player on either side of it: what the paper counts. The residents have a thousand a day among themselves. */
+const MCC_FIGHT_PLAYERS_SQL = 'EXISTS (SELECT 1 FROM `users` AS `p` WHERE `p`.`userid` IN (`attacker`, `attacked`) AND `p`.`user_level` <> 0)';
 const MCC_LOCKED_RESIDENTS = 40;           // of them listed in the hospital or the jail; players come first, and all of them
 
 /** SQL, with a ? for the hour (date('G')): they are here, on their feet, and it is a time of day when they are up. Whether they have had a turn lately has nothing to do with it. */
@@ -60,7 +63,7 @@ function locked_say(array $n, string $in): string
     if ($n['residents'] + $n['tent'] === 0) {
         return '';
     }
-    $bits = [$n['players'] === 0 ? 'No players' : resident_count_word($n['players'], 'player')];
+    $bits = $n['players'] === 0 ? [] : [resident_count_word($n['players'], 'player')];
     if ($n['residents'] > 0) {
         $bits[] = resident_count_word($n['residents'], 'resident');
     }
@@ -68,7 +71,7 @@ function locked_say(array $n, string $in): string
         $bits[] = resident_count_word($n['tent'], 'fighter') . ' from the tent';
     }
     $last = array_pop($bits);
-    return implode(', ', $bits) . ($n['players'] === 0 ? ', but ' : ' and ') . $last . " {$in}.";
+    return ($n['players'] === 0 ? 'No players, but ' : '') . implode(', ', $bits) . ($bits ? ' and ' : '') . $last . " {$in}.";
 }
 
 function locked_kind(array $r): string
