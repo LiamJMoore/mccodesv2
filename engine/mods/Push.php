@@ -28,7 +28,8 @@ const PUSH_GAP        = 2700;          // seconds between two messages to one pl
 const PUSH_PER_DAY    = [1, 3, 5];     // what a player may choose
 const PUSH_FORGET     = 14 * 86400;    // away this long: no more messages until they are back
 const PUSH_EVERY      = 60;            // seconds between two rounds
-const PUSH_ROUND      = 8;             // players looked at in one round
+const PUSH_ROUND      = 8;             // players looked at in one round...
+const PUSH_LONGEST    = 15;            // ...and seconds after which it begins with nobody else
 const PUSH_DEVICES    = 5;             // phones a player may have
 const PUSH_FAILS      = 6;             // refusals in a row before a phone is dropped
 const PUSH_KEEP       = 21600;         // seconds the push service should keep trying a phone that is switched off
@@ -305,6 +306,7 @@ function push_round(?int $now = null): int
         return 0;
     }
     $told = 0;
+    $until = microtime(true) + PUSH_LONGEST;
     // those with nothing new are left out here, by the index, so a thousand quiet phones cost one query
     $rows = $db->all('SELECT `p`.*, `u`.`laston`, `u`.`hospital`, `u`.`jail` FROM `v4_push` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
         WHERE `p`.`look_at` <= ? AND (`p`.`kinds` <> \'\' OR `p`.`rounds` <> \'\') AND `u`.`laston` < ? AND `u`.`laston` > ? AND `u`.`fedjail` = 0
@@ -314,6 +316,9 @@ function push_round(?int $now = null): int
             OR (`u`.`new_mail` > 0 AND EXISTS (SELECT 1 FROM `mail` WHERE `mail_to` = `p`.`userid` AND `mail_id` > `p`.`last_mail` AND `mail_read` = 0)))
         ORDER BY `p`.`look_at` LIMIT ' . PUSH_ROUND, [$now, $now - PUSH_AWAY, $now - PUSH_FORGET, $now]);
     foreach ($rows as $p) {
+        if ($real && microtime(true) > $until) {
+            break;                               // a push service that does not answer: the rest are still to be looked at, next round
+        }
         $told += push_player($p, $now) ? 1 : 0;
     }
     return $told;

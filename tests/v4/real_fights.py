@@ -219,6 +219,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     boards = re.findall(r"<h4>([^<]*)</h4><ul class='board'>(.*?)</ul>", b, re.S)
     order = [[who(x) for x in rows(x[1])] for x in boards]
     check([x[0] for x in boards] == ["Put up by players", "Put up by residents"] and order == [["4", "3", str(ids[0])], [str(ids[3]), str(ids[1]), str(ids[2])]], "what players put up has a board of its own, on players first; residents' prices have the next", (order, ids[:4]))
+    check("<q>From player2.</q>" in boards[0][1], "a player's price with no reason says whose it is", re.findall(r'<q.*?</q>', b))
     but = {who(x): re.search(r"<a class='(btn[^']*)' href='attack", x).group(1) for part in boards for x in rows(part[1])}
     check([but[str(k)] for k in (4, 3, ids[0], ids[1], ids[2], ids[3])] == ["btn ghost", "btn", "btn", "btn ghost", "btn", "btn ghost"], "Attack is quiet for somebody far above them, or a price that would not be paid", but)
     check(b.count("class='poster'") == 6 and b.count(" class='real'") == 2, "nobody is lost between the two, and the players are marked")
@@ -248,6 +249,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     r = races()
     check(len(r) == 3 and "4" not in sum(r, []), "unless one of them has asked not to be named", r)
     sql("DELETE FROM v3_perks")
+    sql("DELETE FROM v4_motor_duels; UPDATE users SET money = 0 WHERE userid = 2; INSERT INTO v4_motor_duels (from_user, to_user, day, course, stake, car, plan, expires, status) VALUES (2, 3, CURDATE(), 1, 90000000, 0, 'hard', 1, 'open')")
+    bay = re.search(r"<button[^>]*>Rent bay", p.get("/motors.php?v=garage")[2])
+    check(bay and "disabled" not in bay.group(0) and one("SELECT money FROM users WHERE userid = 2") == "90000000", "a stake that comes back as the page opens is there to be used on it", bay and bay.group(0))
     sql("DELETE FROM v4_motor_duels")
 
     print("After a fight, and before the first house")
@@ -294,6 +298,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     for i in (2, 3, boss):
         sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, status, reason, reason_n, ends) VALUES ({i}, 4, 5000, UNIX_TIMESTAMP(), 'open', '', 0, UNIX_TIMESTAMP() + 9999)")
         sql(f"INSERT INTO v3_perks (userid, perk, value, bought) VALUES ({i}, 'name_colour', '#FFC857', 1)")
+        sql(f"INSERT INTO v4_museum_sets (setkey, userid, at) SELECT 'line', {i}, 1")
         sql(f"INSERT INTO v4_follow (userid, kind, target, name, since) VALUES (4, 'p', {i}, 'x', 1)")
         sql(f"INSERT INTO v4_motor_cars (userid, model, cond, ceiling, paint, taken) VALUES ({i}, 'pico', 90, 95, 'tan', 1)")
         sql(f"INSERT INTO v4_families (userid, name, crest, founded, born) VALUES ({i}, 'Lott', '', 1, 1) ON DUPLICATE KEY UPDATE name = 'Lott'")

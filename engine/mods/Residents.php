@@ -288,7 +288,7 @@ function resident_quietly(callable $do): mixed
         return null;
     } finally {
         $GLOBALS['mcc_db_throw'] = $was;
-        $db->run('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+        $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
     }
 }
 
@@ -307,10 +307,19 @@ function resident_steps(): string
             $late[$key] = $wait;
         }
     }
+    arsort($late);
+    foreach ($late as $key => $_) {                                      // one that says it has nothing to do gives up its place, and is asked again next time
+        $due = $GLOBALS['mcc_resident_steps'][$key]['due'] ?? null;
+        if ($due !== null && !$due($m)) {
+            unset($late[$key]);
+            continue;
+        }
+        break;
+    }
     if (!$late) {
         return '';
     }
-    $key = (string)array_search(max($late), $late, true);
+    $key = (string)array_key_first($late);
     ['every' => $every, 'do' => $do] = $GLOBALS['mcc_resident_steps'][$key];
     $m['step'][$key] = $now;
     resident_marks_keep($m);                                             // before it starts, so that one that dies does not come back every minute

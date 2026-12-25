@@ -79,14 +79,14 @@ $E = $club('Elm', 1, 16, 8, 4);
 $F = $club('Fir', 1, 24, 8, 5);
 firm_world();
 $shops = [];
-foreach (['garage', 'laundry', 'press'] as $i => $kind) {
-    $owner = $ids[40 + $i];
+foreach (['garage', 'laundry', 'press', 'garage'] as $i => $kind) {
+    $owner = $i === 3 ? $ids[190] : $ids[40 + $i];
     $db->exec('UPDATE `users` SET `money` = 5000000 WHERE `userid` = ?', [$owner]);
-    $f = firm_open($owner, $kind, ['Finch', 'Wren', 'Robin'][$i] . ' ' . ucfirst($kind));
-    $db->exec("UPDATE `v4_firms` SET `npc` = 1, `city` = 1, `till` = 900000, `opened` = ?, `name` = CONCAT(`name`, ' (resident)') WHERE `id` = ?", [time() - 20 * 86400, $f['id']]);
+    $f = firm_open($owner, $kind, ['Finch', 'Wren', 'Robin', 'Owl'][$i] . ' ' . ucfirst($kind));
+    $db->exec("UPDATE `v4_firms` SET `npc` = 1, `city` = ?, `till` = 900000, `opened` = ?, `name` = CONCAT(`name`, ' (resident)') WHERE `id` = ?", [$i === 3 ? 2 : 1, time() - 20 * 86400, $f['id']]);
     $shops[] = (int)$f['id'];
 }
-[$F1, $F2, $F3] = $shops;
+[$F1, $F2, $F3, $F4] = $shops;
 foreach ([44, 45, 46, 47] as $i) {
     $db->insert('v4_firm_staff', ['firm' => $F1, 'userid' => $ids[$i], 'post' => array_key_first(MCC_FIRMS['garage']['posts']), 'wage' => 500, 'since' => time() - 90000]);
 }
@@ -116,7 +116,7 @@ $don(4, $hardDon, 'gate', 'curfew');
 $players = function () use ($db, $mine, $ours): array {
     return ['users' => $db->all('SELECT * FROM `users` WHERE `user_level` <> 0 ORDER BY `userid`'), 'bags' => $db->all('SELECT * FROM `inventory` WHERE `inv_userid` IN (SELECT `userid` FROM `users` WHERE `user_level` <> 0) ORDER BY `inv_id`'),
         'firm' => $db->all('SELECT * FROM `v4_firms` WHERE `npc` = 0 ORDER BY `id`'), 'crew' => $db->all('SELECT * FROM `v4_firm_staff` WHERE `firm` = ?', [$mine['id']]), 'gang' => $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$ours]),
-        'don' => $db->row('SELECT `userid`, `policy`, `ousted`, `closed` FROM `v4_hall_terms` WHERE `city` = 3 AND `week` = ?', [turf_week()]), 'ledger' => $db->value('SELECT COUNT(*) FROM `v3_ledger` WHERE `userid` IN (SELECT `userid` FROM `users` WHERE `user_level` <> 0)')];
+        'don' => $db->row('SELECT `userid`, `policy`, `ousted`, `closed` FROM `v4_hall_terms` WHERE `city` = 3 AND `week` = ?', [turf_week()]), 'word' => $db->all('SELECT * FROM `v4_king_patrons` ORDER BY `userid`'), 'ledger' => $db->value('SELECT COUNT(*) FROM `v3_ledger` WHERE `userid` IN (SELECT `userid` FROM `users` WHERE `user_level` <> 0)')];
 };
 $before = $players();
 $same = function (string $when) use ($players, &$before): void {
@@ -139,6 +139,32 @@ $set['resident_paused'] = '0';
 check($t() === 0 && $one('SELECT COUNT(*) FROM `stafflog`') === 0, 'none of that left a row, or a line in the staff log');
 $menu = strings_menu();
 check($menu['gangs'][$F]['not']['war'] === 'A player is in it' && !isset($menu['gangs'][$A]['not']['war']) && $menu['cities'][3]['not']['scandal'] === 'The Don is a player' && isset($menu['firms'][$F1]) && !isset($menu['firms'][$mine['id']]) && !isset($menu['gangs'][$ours]), 'the form says so before anybody asks', $menu['gangs']);
+
+echo "\n# a player one step away\n";
+$why = fn (string $kind, array $a): string => (string)(($r = string_pull($kind, $a, 1))['why'] ?? ($r['ok'] ? 'it was done' : ''));
+$pact = fn (int $a, int $b): int => $db->insert('v4_pacts', ['a' => $a, 'b' => $b, 'a_name' => 'a', 'b_name' => 'b', 'by_a' => 1, 'state' => 'on', 'terms' => '{"war":1,"arms":"any"}', 'length' => 7, 'offered' => time(), 'signed' => time(), 'ends' => time() + 7 * 86400]);
+$pact($A, $C);
+$pact($D, $C);
+check(string_bar('war', ['a' => $A, 'b' => $B]) === null, 'two friends of theirs and a friend\'s friend keep nobody from a war');
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 1', [$D]);
+check(str_contains($why('war', ['a' => $A, 'b' => $B]), 'by treaty'), 'but one with a player in it does, two treaties away', $why('war', ['a' => $A, 'b' => $B]));
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 1', [$F]);
+$db->exec("INSERT INTO `applications` (`appUSER`, `appGANG`, `appTEXT`) VALUES (2, ?, '')", [$D]);
+check(str_contains($why('war', ['a' => $A, 'b' => $B]), 'by treaty'), 'and one that a player has asked to join');
+$db->exec('DELETE FROM `v4_pacts`');
+$db->exec('UPDATE `applications` SET `appGANG` = ?', [$B]);
+check(str_contains($why('war', ['a' => $A, 'b' => $B]), 'asked to join') && strings_menu()['gangs'][$B]['not']['war'] === 'A player has asked to join' && $no('gang', ['a' => $B, 'strength' => 1]), 'a gang with a player on its doorstep has no war and loses nobody');
+$db->exec('DELETE FROM `applications`');
+$behind = function (int $who) use ($db): void {
+    $db->exec('DELETE FROM `v4_king_patrons`');
+    $who > 0 && $db->run('INSERT INTO `v4_king_patrons` (`userid`, `climber`, `since`, `done`, `word`) VALUES (2, ?, 1, 9, 40)', [$who]);
+};
+$behind($ids[0]);
+check(str_contains($why('war', ['a' => $B, 'b' => $A]), 'stands behind') && str_contains($why('gang', ['a' => $A, 'strength' => 1]), 'stands behind') && str_contains($why('gang', ['a' => $A, 'strength' => 3]), 'stands behind') && isset(strings_menu()['gangs'][$A]['not']['gang']), 'nor one whose president a player has carried there');
+$behind($kindDon);
+check(str_contains($why('scandal', ['city' => 2]), 'stands behind') && strings_menu()['cities'][2]['not']['scandal'] === 'A player stands behind the Don', 'and a Don with a player behind them has no scandal');
+$behind(0);
+check($t() === 0 && $one('SELECT COUNT(*) FROM `gangwars`') === 0, 'and none of that was done after all');
 
 echo "\n# two hands on one string\n";
 $go = fn (): mixed => proc_open([PHP_BINARY, __FILE__, 'pull', 'trade', '1', '1'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $GLOBALS['pipes' . ($GLOBALS['np'] = ($GLOBALS['np'] ?? 0) + 1)]);
@@ -189,7 +215,7 @@ $r = string_pull('war', ['a' => $C, 'b' => $D], 1);
 $war = $one('SELECT `warID` FROM `gangwars` LIMIT 1');
 check($r['ok'] && isset(string_wars_theirs()[$war]), 'another', $r);
 $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 1', [$D]);
-check(string_war_end($war) !== null && $one('SELECT COUNT(*) FROM `gangwars`') === 1, 'one that a player has joined since is a player\'s war, and is not called off from a list');
+check(string_stop($r['id']) !== null && string_get($r['id'])['ended'] === 0 && string_war_end($war) !== null && $one('SELECT COUNT(*) FROM `gangwars`') === 1, 'one that a player has joined since is a player\'s war, and is not called off by its button or from a list');
 $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 1', [$F]);
 check(string_war_end($war) === null, 'without them it can be');
 $turn(time() + 700);
@@ -207,8 +233,12 @@ $new = $one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$A]);
 check($r['ok'] && $new > 0 && $new !== $boss && $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$new]) === $A, 'the president is gone and one of the others has the chair', [$r, $boss, $new]);
 check($one('SELECT `jail` FROM `users` WHERE `userid` = ?', [$boss]) >= 180 && $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$boss]) === 0 && $one('SELECT `members` FROM `v4_resident_gangs` WHERE `gang` = ?', [$A]) === 7, 'they are in a cell and out of the gang, and it counts seven');
 $turn(time() + 86500);
+sway_give($ids[12], 70);                                 // the one with the most to say after the president, and a player is why
+$behind($ids[12]);
 $r = string_pull('gang', ['a' => $B, 'strength' => 2], 1);
-check($r['ok'] && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$B]) === 4 && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ? AND `userid` = (SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?)', [$B, $B]) === 1, 'the president and the top three: four are left, and one of them leads', $r);
+check($one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$ids[12]]) === $B && $one('SELECT `clout` FROM `v4_resident_sway` WHERE `userid` = ?', [$ids[12]]) === 70, 'one a player stands behind is left where they are');
+$behind(0);
+check($r['ok'] && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$B]) === 5 && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ? AND `userid` = (SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?)', [$B, $B]) === 1, 'the president and two of the top three: five are left, and one of them leads', $r);
 $turn(time() + 86500);
 $r = string_pull('gang', ['a' => $E, 'strength' => 3], 1);
 check($r['ok'] && $one('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$E]) === 0 && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$E]) === 0 && $one('SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `gang` = ?', [$E]) === 0, 'a whole gang: closed, and nobody is left in it', $r);
@@ -246,7 +276,11 @@ $same('after the Hall');
 
 echo "\n# a robbery, and the police\n";
 $forget('robbery');
+$own = big_job_put('till', 1, string_gang($C), $F2, 'Wren Laundry', $ids[161], time() + 9 * 86400);
+check($no('robbery', ['a' => $A, 'b' => $F2]) && !isset(strings_menu()['gangs'][$C]['not']['robbery']) && !isset(strings_menu()['firms'][$F2]), 'nobody is sent to a till that somebody has plans for');
 $r = string_pull('robbery', ['a' => $C, 'b' => $F1], 1);
+check($r['ok'] && $one("SELECT COUNT(*) FROM `v4_big_jobs` WHERE `state` = 'plan' AND `gang` = ?", [$C]) === 2, 'but a gang with something on already has time for one more', $r);
+$db->exec("UPDATE `v4_big_jobs` SET `state` = 'off' WHERE `id` = ?", [$own]);
 $job = $one("SELECT `id` FROM `v4_big_jobs` WHERE `state` = 'plan'");
 check($r['ok'] && $job > 0 && $one('SELECT `target` FROM `v4_big_jobs` WHERE `id` = ?', [$job]) === $F1, 'one of their gangs plans it', $r);
 $db->insert('v4_firm_staff', ['firm' => $F1, 'userid' => 1, 'post' => array_key_first(MCC_FIRMS['garage']['posts']), 'wage' => 500, 'since' => time()]);
@@ -264,9 +298,17 @@ check($db->value('SELECT `state` FROM `v4_big_jobs` WHERE `id` = ?', [$job]) ===
 $turn(time() + 3 * 86400);
 $turn(time() + 4 * 86400);
 $db->exec("INSERT IGNORE INTO `v4_big_covers` (`firm`, `gang`, `city`, `rate`, `since`, `next`) VALUES (?, ?, 1, 5, 1, 4000000000), (?, ?, 1, 5, 1, 4000000000)", [$F1, $B, $F2, $F]);
+$db->exec('UPDATE `v4_big_covers` SET `fear` = 60');
 $v = $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$F]);
 $r = string_pull('crack', ['city' => 1], 1);
+$fear = array_column($db->all('SELECT `gang`, `fear` FROM `v4_big_covers`'), 'fear', 'gang');
+$facts = json_encode(string_shown(string_get($r['id']))['facts']);
+check((int)$fear[$F] === 60 && (int)$fear[$B] === 30, 'the companies are less afraid of the gang they went to, and as much as before of the one with a player in it', $fear);
+check(str_contains($facts, 'Birch Boys ($') && str_contains($facts, 'In a cell for it') && !str_contains($facts, 'Nobody'), 'the page says who was fined, how much, and who is explaining it', $facts);
 check($r['ok'] && big_cracked(1) && $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$F]) === $v, 'the police go round, and not to the gang with a player in it', $r);
+$db->transaction(fn () => big_cover_day($F1, 1));
+$db->transaction(fn () => big_cover_day($F2, 1));
+check($one('SELECT COUNT(*) FROM `v4_big_covers` WHERE `firm` = ?', [$F1]) === 0 && $one('SELECT `paid` FROM `v4_big_covers` WHERE `firm` = ?', [$F2]) > 0, 'with a policeman in the doorway one company stops paying, and the one that pays the gang with a player in it does not');
 check(string_stop($r['id']) === null && !big_cracked(1), 'and can be sent home');
 $db->exec('DELETE FROM `v4_big_covers`');
 $same('after thieves and policemen');
@@ -319,7 +361,13 @@ $db->exec("UPDATE `v4_firms` SET `st` = '{}' WHERE `npc` = 1");
 $forget('sick');
 $r = string_pull('sick', ['city' => 1, 'strength' => 1], 1);
 $began = $one('SELECT `began` FROM `v4_strings` WHERE `id` = ?', [$r['id']]);
+$s = string_get($r['id']);
+$s['st']['part'][9] = 8;                                 // a city where the last of them has just got up
+string_keep($s);
+$sad = count(string_reasons(9));
+$turn($began + 6900);
 $turn($began + 7000);
+check($sad === 1 && string_reasons(9) === [] && !isset(string_get($r['id'])['st']['part'][9]), 'a city where nobody has it any more is not held to have it');
 $in = $one('SELECT COUNT(*) FROM `v4_string_sick` WHERE `string` = ? AND `state` = 1', [$r['id']]);
 $db->exec('UPDATE `users` SET `hospital` = 200 WHERE `hospital` > 0 AND `user_level` = 0');
 check($in > 0 && string_stop($r['id']) === null && $one('SELECT COALESCE(MAX(`hospital`), 0) FROM `users` WHERE `user_level` = 0') === 30, 'the cure has everybody up in half an hour', $in);
@@ -337,15 +385,23 @@ foreach (array_slice($ids, 50, 110) as $i => $id) {     // most of them scare ea
 $db->exec('UPDATE `users` SET `level` = 16 WHERE `level` > 16 AND `gang` = 0 AND `user_level` = 0 AND `userid` IN (SELECT `userid` FROM `v4_residents` WHERE `home` IN (1, 4))');
 $db->exec('UPDATE `users` SET `level` = 18 WHERE `user_level` = 0 AND `userid` IN (SELECT `userid` FROM `v4_residents` WHERE `home` = 4)');
 sway_give($hardDon, 50);
+$db->exec('UPDATE `v4_resident_gangs` SET `near` = 16 WHERE `gang` = ?', [$C]);       // who would have people like them
 $folk = array_map('intval', array_column($db->all('SELECT `userid`, `home` FROM `v4_residents` ORDER BY `userid`'), 'home', 'userid'));
 $plan = string_plan('flood', ['city' => 1]);
 check($plan['why'] === null && count($plan['lines']) === 3, 'the second look says what it would come to', $plan);
+$db->insert('v4_firm_staff', ['firm' => $F3, 'userid' => 1, 'post' => array_key_first(MCC_FIRMS['press']['posts']), 'wage' => 500, 'since' => time()]);
+foreach (array_slice($ids, 50, 8) as $id) {             // who work with a player, and would be among the first to go
+    $db->insert('v4_firm_staff', ['firm' => $F3, 'userid' => $id, 'post' => array_key_first(MCC_FIRMS['press']['posts']), 'wage' => 500, 'since' => time()]);
+}
 $r = string_pull('flood', ['city' => 1], 1);
 $fid = $r['id'] ?? 0;
 $began = $one('SELECT `began` FROM `v4_strings` WHERE `id` = ?', [$fid]);
 $left = $one('SELECT COUNT(*) FROM `v4_string_people` WHERE `string` = ?', [$fid]);
 check($r['ok'] && $left > 20 && $left <= 1200 && $left < 0.8 * count(array_filter($folk, fn (int $c): bool => $c === 1)), 'some of them pack and not all', [$r, $left]);
 check($one('SELECT COUNT(*) FROM `v4_string_people` WHERE `userid` IN (?, ?)', [$wetDon, $ids[48]]) === 0, 'the Don stays, and so does the one a player pays');
+check($one('SELECT COUNT(*) FROM `v4_string_people` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `p`.`userid` WHERE `u`.`gang` = ? OR `s`.`firm` = ?', [$F, $F3]) === 0, 'nobody is taken from beside a player, in a gang or at work');
+$kept = $one('SELECT `userid` FROM `v4_string_people` WHERE `string` = ? AND `next` > ? ORDER BY `next` DESC LIMIT 1', [$fid, $began + 7200]);
+$db->insert('v4_lodgings', ['deed' => 999001, 'owner' => 2, 'since' => time(), 'resident' => $kept]);       // packed, and then a player let them a room
 check(count(string_gates($fid)) === count(hall_state()) - 1, 'every other city will be asked');
 check(array_column(string_reasons(1), 1) === [-30], 'the shops stand in the water');
 check($no('sick', ['city' => 2, 'strength' => 1]), 'and nobody is given a cold on top of it');
@@ -356,8 +412,13 @@ check($g[3]['answer'] === 'quota' && $g[3]['player'] === 1, 'the city of a playe
 check((bool)$g[2]['said'] && json_decode($g[2]['why'], true) !== null && count(json_decode($g[4]['why'], true)) >= 3, 'and each has its reasons');
 check(string_gate_for(4, 3) !== null && string_gate_for(4, 2) === null && string_gate_player(4, 2, 'in') !== null && string_gate_player(2, 3, 'in') !== null && string_gate_player(4, 3, 'guard') !== null, 'nobody speaks for a city that is not theirs, and a player cannot have anybody shot at');
 check(string_gate_player(4, 3, 'shut') === null && string_gates($fid)[3]['answer'] === 'shut' && string_gate_player(4, 3, 'in') !== null, 'a player who is Don may say something, once an hour');
-$db->exec('UPDATE `v4_string_gates` SET `asked` = 0 WHERE `string` = ? AND `city` = 3', [$fid]);
-check(string_gate_player(4, 3, 'half') === null, 'and something else later');
+$then = time() - 3700;                                   // over an hour ago, and the gate has been looked at since
+$db->exec('UPDATE `v4_string_gates` SET `asked` = ? WHERE `string` = ? AND `city` = 3', [$then, $fid]);
+$turn($began + 1700);
+check((string_get($fid)['st']['ans'][3] ?? '') === 'shut' && array_column(string_reasons(3), 1) === [-6], 'the shops there hear of it at the next look', string_get($fid)['st']['ans']);
+$db->exec('UPDATE `v4_string_gates` SET `next` = 1 WHERE `string` = ? AND `city` = 3', [$fid]);
+$turn($began + 1750);
+check(string_gates($fid)[3]['asked'] === $then && string_gates($fid)[3]['next'] > 1 && string_gate_player(4, 3, 'half') === null, 'and something else an hour later, however often the clock has been by');
 $bad = $broke = 0;
 $sleep = [];
 for ($q = 3; $q < 6 * 31; $q++) {
@@ -369,6 +430,9 @@ for ($q = 3; $q < 6 * 31; $q++) {
         }
     }
     if ($q === 60) {
+        for ($i = 0; $i < 40; $i++) {                    // a busy week in the rest of the city
+            power_note('firm', 'opened', "Somebody opened a shop, number {$i}.", ['weight' => 3]);
+        }
         $boost = array_column(firm_get($F1)['st']['boost'] ?? [], 0);
         $who = $one('SELECT `userid` FROM `v4_string_people` WHERE `string` = ? AND `state` = 1 AND `userid` NOT IN (SELECT `gangPRESIDENT` FROM `gangs`) AND `userid` NOT IN (SELECT `owner` FROM `v4_firms` WHERE `owner` IS NOT NULL) LIMIT 1', [$fid]);
         if ($who > 0) {                                  // one of them leaves for good, from a city that let them in
@@ -387,6 +451,10 @@ echo '      ' . implode(', ', array_map(fn (array $x): string => city_name($x['c
 check(count($moved) > 10 && $g[2]['let'] > 0, 'the gates that are open are used', count($moved));
 check(!array_filter($moved, fn (array $m): bool => $m['home'] !== $m['to_city'] || $m['location'] !== $m['to_city']), 'whoever is let in lives there and is there', array_slice($moved, 0, 4));
 check(!array_filter($moved, fn (array $m): bool => (int)$m['level'] < hall_state()[(int)$m['to_city']]['min_level']), 'nobody is in a city above their level');
+check($one('SELECT `state` FROM `v4_string_people` WHERE `userid` = ?', [$kept]) === 5 && $one('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$kept]) === 1 && $one('SELECT `location` FROM `users` WHERE `userid` = ?', [$kept]) === 1, 'one who has had a player for a landlord since they packed stays');
+check($sum('worked') > 0 && $one('SELECT COUNT(*) FROM `v4_firm_staff` AS `s` INNER JOIN `v4_string_people` AS `p` ON `p`.`userid` = `s`.`userid` AND `p`.`state` IN (1, 2) WHERE `s`.`firm` = ?', [$F4]) > 0, 'some have found work where they are', $sum('worked'));
+check($sum('joined') > 0 && $one('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$C]) > 8, 'and some a gang', $sum('joined'));
+check($one('SELECT COUNT(*) FROM `v4_firm_staff` WHERE `firm` = ?', [$F3]) === 9, 'and the player still has the people they work with');
 check($bad === 0, 'no city takes more than it can, and no more than twenty-five are hurt at a gate', $bad);
 check($sum('turned') > 0 && $sum('hurt') + $sum('jailed') > 0, 'some are sent away, and some climb and are sorry', [$sum('turned'), $sum('hurt'), $sum('jailed')]);
 check(in_array(-70, $boost, true) || in_array(-35, $boost, true), 'their companies in the wet city stand still', $boost);
@@ -407,6 +475,13 @@ $turn($late);
 $s = string_get($fid);
 check($s['phase'] === 'home' && $s['ends'] > $late, 'after days of nothing it goes on from where it ought to be, and everybody still has a day to decide', [$s['phase'], $s['ends'] - $late]);
 check($clout($kindDon) > $k0 && $clout($hardDon) < $h0, 'the Dons have what they had coming', [$k0, $clout($kindDon), $h0, $clout($hardDon)]);
+$turn($late + 7200);
+$open = $one('SELECT COUNT(*) FROM `v4_string_people` WHERE `string` = ? AND `state` IN (1, 2)', [$fid]);
+[$ends, $back] = [string_get($fid)['ends'], array_sum(array_column(string_gates($fid), 'back'))];
+$db->exec('UPDATE `v4_string_people` SET `next` = ? WHERE `string` = ? AND `state` IN (1, 2) ORDER BY `userid` LIMIT 2', [$late + 5 * 86400 + 7200, $fid]);
+$late += 5 * 86400;                                      // and stands still again, in the middle of the day they had for it
+$turn($late);
+check($open > 5 && strings_on(true) !== [] && string_get($fid)['ends'] >= $ends + 4 * 86400 && array_sum(array_column(string_gates($fid), 'back')) > $back, 'if it stops while they are deciding, the day goes on where it left off and they still decide', [$open, string_get($fid)['ends'] - $ends]);
 for ($q = 1; $q <= 150 && strings_on(true); $q++) {
     $turn($late + 600 * $q);
     $q % 6 === 0 && $db->exec('UPDATE `users` SET `hospital` = GREATEST(0, CAST(`hospital` AS SIGNED) - 60), `jail` = GREATEST(0, CAST(`jail` AS SIGNED) - 60) WHERE `user_level` = 0');
@@ -415,13 +490,35 @@ $g = string_gates($fid);
 $s = string_get($fid);
 echo '      ' . $sum('back') . ' went home, ' . $sum('stayed') . " stayed\n";
 check($s['ended'] > 0 && $one('SELECT COUNT(*) FROM `v4_string_people` WHERE `string` = ? AND `state` < 5', [$fid]) === 0, 'then it is over, and nobody is between two cities', $db->all('SELECT `state`, COUNT(*) AS `n` FROM `v4_string_people` WHERE `string` = ? GROUP BY `state`', [$fid]));
+$n = string_shown($s)['people'];
+check($n[7] > 0 && $n[5] <= $sum('back') + 2 && $n[6] === $sum('stayed'), 'whoever never got in is not down as home again', [$n, $sum('back'), $sum('stayed')]);
 check($sum('back') > 0 && $sum('stayed') > 0 && $sum('back') + $sum('stayed') <= $sum('let') + $sum('smuggled') + $sum('climbed'), 'most go home and some stay', [$sum('back'), $sum('stayed')]);
 $home = array_map('intval', array_column($db->all('SELECT `userid`, `home` FROM `v4_residents` WHERE `state` = 1 ORDER BY `userid`'), 'home', 'userid'));
 $other = array_filter(array_diff_assoc($home, $folk), fn (int $c, int $id): bool => $one('SELECT `state` FROM `v4_string_people` WHERE `string` = ? AND `userid` = ?', [$fid, $id]) !== 6, ARRAY_FILTER_USE_BOTH);
 check(!$other, 'everybody who did not stay lives where they lived', $other);
 check(string_reasons(1) === [] && string_reasons(2) === [] && !string_spares(1, $F1), 'and nothing of it is left on trade');
 $story = string_story($fid);
+$own = array_values(array_filter($story['lines'], fn (array $l): bool => in_array($l['kind'], ['flood', 'gate'], true)));
 check(count($story['lines']) >= 5 && !$story['live'] && $story['was']['cities'][1]['folk'] > 0, 'the story is kept', count($story['lines']));
+check(count($own) === min(30, $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `id` > ? AND `kind` IN ('flood', 'gate')", [$s['log_from']])) && count($story['lines']) > count($own), 'its own lines are all there, whatever else the city was busy with, and the rest after', count($own));
+check(end($own)['line'] === $db->value("SELECT `line` FROM `v4_power_log` WHERE `kind` = 'flood' ORDER BY `id` DESC LIMIT 1") && str_contains(end($own)['line'], number_format($sum('stayed'))), 'to the very last of them', end($own));
+check($story['moves'][0][0] === 'city' && str_contains($story['moves'][0][1], 'live in ' . city_name(1)), 'and what moved begins with how many live in the city it was about', $story['moves'][0]);
+[$p, $q] = [$story['was'], $story['now']];
+for ($i = 1; $i <= 40; $i++) {                           // a week in which everything moved
+    $p['gangs'][90000 + $i] = $q['gangs'][90000 + $i] = ['name' => "Gang {$i}", 'members' => 5, 'respect' => 100, 'money' => 0, 'city' => 1, 'boss' => 1, 'boss_name' => 'x'];
+    $q['gangs'][90000 + $i]['members'] = 15;
+}
+$q['cities'][1] = $p['cities'][1];
+$q['cities'][5]['folk'] = $p['cities'][5]['folk'] + 500;
+$q['cities'][5]['name'] = 'Elsewhere';
+$q['sums']['money'] = $p['sums']['money'] + 5;
+$moves = string_moves($p, $q, 1, [90040]);
+$html = strings_moves_html(['moves' => $moves, 'live' => false]);
+$at = fn (string $x): int => (int)array_key_first(array_filter($moves, fn (array $m): bool => str_contains($m[1], $x)));
+check(count($moves) > 40 && str_starts_with($moves[0][1], 'As many residents live in') && str_contains($moves[1][1], 'Gang 40 ') && $at('on them and in the bank') < $at('Gang 1 ') && $at('Elsewhere') > $at('Gang 39 '), 'its own city and gang first, even when nothing changed, and the other cities last', array_slice($moves, 0, 4));
+check(substr_count($html, '<li>') === count($moves) && str_contains($html, count($moves) - MCC_STRING_FIRST . ' more'), 'and nothing is left out without a word');
+$db->exec('DELETE FROM `v4_lodgings` WHERE `deed` = 999001');
+$db->exec('DELETE FROM `v4_firm_staff` WHERE `firm` = ?', [$F3]);
 $same('after the flood');
 
 echo "\n# another one: a price, a way round, and letting the water out\n";
@@ -448,16 +545,42 @@ check(json_decode($g[2]['past'], true)[0][1] === 'toll' && $g[2]['fees'] > 0 && 
 check(json_decode($g[4]['past'], true)[0][1] === 'shut' && $g[4]['smuggled'] > 0 && $purse() === $had + $g[4]['money'], 'a gang that knows a way round a shut gate has been paid for it, to the dollar', [$g[4], $had, $purse()]);
 check($r['ok'] && $one('SELECT COUNT(*) FROM `v4_string_people` WHERE `string` = ? AND `state` = 1', [$r['id']]) > 0 && string_stop($r['id']) === null, 'a button ends it', $r);
 $turn(time() + 60);
+check($one("SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `foe_why` = 'gate' AND `foe` IN (?, ?) AND `city` = 1 AND `gang` <> ?", [$C, $D, $F]) > 0 && $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `field` = 'gang' AND `kind` = 'gate' AND (`line` LIKE '%list%' OR `line` LIKE '%forgotten%') AND `id` > ?", [string_get($fid)['log_from']]) >= 1, 'a gang of the wet city has not forgotten who stood on the wall', $db->all('SELECT `gang`, `city`, `foe`, `foe_why` FROM `v4_resident_gangs`'));
 check(string_get($r['id'])['phase'] === 'home', 'and people are asked about home at once', string_get($r['id'])['phase']);
 $turn(time() + 30 * 86400);
 check($one("SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `foe_why` = 'gate' AND `gang` = ?", [$F]) === 0, 'a gang with a player in it has no grudge put in its mouth');
 check(strings_on(true) === [] && $one('SELECT COUNT(*) FROM `v4_strings` WHERE `ended` = 0 OR `slot` IS NOT NULL') === 0, 'a month later nothing is on');
 
+echo "\n# a small city under water\n";
+$forget('flood');
+$db->exec("UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `user_level` = 0");
+$db->exec('UPDATE `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` SET `r`.`home` = 4, `u`.`location` = 4, `u`.`level` = 18, `r`.`temper` = IF(`r`.`userid` % 3 = 0, \'proud\', \'nervy\') WHERE `r`.`userid` IN (' . implode(',', array_slice($ids, 110, 45)) . ')');
+$don(2, $kindDon, 'gate', 'curfew');
+$temper($kindDon, 'hot');
+$r = string_pull('flood', ['city' => 4], 1);
+$began = $one('SELECT `began` FROM `v4_strings` WHERE `id` = ?', [$r['id']]);
+$small = $one('SELECT COUNT(*) FROM `v4_string_people` WHERE `string` = ?', [$r['id']]);
+$wait = 0;
+for ($q = 1; $q <= 6 * 26; $q++) {
+    $turn($began + 600 * $q);
+    $wait = max($wait, string_flood_people($r['id'])[3]);
+}
+$g = string_gates($r['id']);
+echo "      {$small} left: " . $sum('let') . ' let in, ' . $sum('smuggled') . ' by the back way, ' . $sum('turned') . ' times sent away, ' . $sum('hurt') . ' hurt, ' . $sum('jailed') . " in a cell, {$wait} on the embankment\n";
+check($small > 15 && $sum('let') > 0 && $sum('turned') > 5 && $wait > 0, 'there is not room for everybody from a small city either', [$small, $sum('let'), $sum('turned'), $wait]);
+check($sum('hurt') + $sum('jailed') + $sum('climbed') > 0, 'and some of them climb');
+$db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `user_level` = 0');
+for ($q = 48; $q <= 76 && strings_on(true); $q++) {
+    $turn($began + 3600 * $q);
+}
+check(strings_on(true) === [] && $q <= 74, 'and it is over in its own time');
+$same('after a small one');
+
 echo "\n# who has the money\n";
 for ($p = 0; $p < 20 && !string_eco_part(490000, $p); $p++);
 [$hour, $rows] = string_eco_at();
 $sum0 = $one('SELECT SUM(`money` + GREATEST(`bankmoney`, 0) + GREATEST(`cybermoney`, 0)) FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `r`.`state` = 1');
-check($hour === 490000 && $rows[0]['folk'] === $live && $rows[0]['res_money'] === $sum0 && $rows[0]['firms'] === 3 && $rows[1]['ply_tills'] === 900000 - (900000 - $one('SELECT `till` FROM `v4_firms` WHERE `id` = ?', [$mine['id']])), 'an hour is counted in parts and comes to the whole', [$rows[0], $sum0]);
+check($hour === 490000 && $rows[0]['folk'] === $live && $rows[0]['res_money'] === $sum0 && $rows[0]['firms'] === 4 && $rows[1]['ply_tills'] === 900000 - (900000 - $one('SELECT `till` FROM `v4_firms` WHERE `id` = ?', [$mine['id']])), 'an hour is counted in parts and comes to the whole', [$rows[0], $sum0]);
 string_eco_part(490001, 0);
 check(string_eco_at()[0] === 490000, 'one that is not finished is not shown');
 $q0 = $db->num_queries;
@@ -470,7 +593,10 @@ string_eco_line('res_money');
 check($db->num_queries - $q0 <= 22, 'all the page needs is no more than 22 questions', $db->num_queries - $q0);
 check(count($eco['cities']) === count(hall_state()) && isset($eco['tiles']['res_money']), 'and there is something for every city');
 string_tidy(time() + 90 * 86400);
-check($one('SELECT COUNT(*) FROM `v4_string_people`') === 0 || $one('SELECT COUNT(*) FROM `v4_string_people`') < $left, 'what is old goes');
+check($one('SELECT COUNT(*) FROM `v4_string_people`') === 0 && $one('SELECT COUNT(*) FROM `v4_string_sick`') === 0, 'what is old goes, of every string and not of the last few');
+check(array_sum(string_shown(string_get($fid))['people']) > 10 && count(string_gates($fid)) > 5, 'and what it came to is still known');
+string_tidy(time() + 400 * 86400);
+check($one('SELECT COUNT(*) FROM `v4_string_gates`') === 0 && string_story($fid) !== null, 'the gates go after a year, and the story stays');
 
 echo "\n# to end with\n";
 $log = trim((string)file_get_contents($errors));
@@ -489,6 +615,28 @@ for ($i = 0; $i < 90 && !isset($did['strings'], $did['stringeco']); $i++) {
 }
 check($r['ok'] && isset($did['strings'], $did['stringeco']) && string_get($r['id'])['ended'] > 0, 'the residents\' own round comes to it, and to the money, and ends what is over', [$r, array_keys($did)]);
 check($one('SELECT COUNT(*) FROM `v4_string_eco` WHERE `hour` = ?', [intdiv(time(), 3600)]) > 0, 'and the hour has begun to be counted');
+
+$idle = function () use ($db): array {
+    $m = resident_settings()['marks'];
+    $m['step'] = [];
+    resident_marks_keep($m);
+    $did = [];
+    for ($i = 0; $i < 90 && ($key = resident_steps()) !== ''; $i++) {
+        $did[$key] = ($did[$key] ?? 0) + 1;
+    }
+    return $did;
+};
+for ($i = 0; $i < 60; $i++) {                            // the hour is counted in as many turns as the machine needs
+    $did = $idle();
+    if (!isset($did['strings']) && !isset($did['stringeco'])) {
+        break;
+    }
+}
+check(count($did) > 20 && !isset($did['strings']) && !isset($did['stringeco']), 'with nothing on and the hour counted neither of them takes a place from the others', $did);
+$forget('trade');
+$r = string_pull('trade', ['city' => 1, 'strength' => 1], 1);
+$db->exec('UPDATE `v4_strings` SET `next` = 1 WHERE `id` = ?', [$r['id']]);
+check(($idle()['strings'] ?? 0) === 1, 'and when there is something the step comes');
 
 echo "\n" . ($failed === 0 ? 'all good' : "{$failed} failed") . "\n";
 exit($failed === 0 ? 0 : 1);

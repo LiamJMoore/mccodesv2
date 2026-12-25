@@ -16,6 +16,11 @@ if (!isset($_SERVER['REQUEST_METHOD'])) {              // from a timer, and on s
     chdir(__DIR__);
     $_SERVER = ['REMOTE_ADDR' => '127.0.0.1', 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/clock.php', 'HTTP_HOST' => ''] + $_SERVER + ['REQUEST_TIME' => time()];
 }
+// tools/deploy.sh waits for this one to finish before it asks players' pages to wait, and lets no other begin meanwhile
+$mcc_clock_lock = is_file(__DIR__ . '/engine/clock.lock') ? fopen(__DIR__ . '/engine/clock.lock', 'r') : false;
+if ($mcc_clock_lock && !flock($mcc_clock_lock, LOCK_SH | LOCK_NB, $mcc_clock_busy) && $mcc_clock_busy) {
+    exit("The game is being updated\n");
+}
 $MCC_BOOT = 'public';
 require __DIR__ . '/engine/boot.php';
 session_write_close();
@@ -46,7 +51,8 @@ backstage(function (): void {
 $set = get_site_settings();
 city_wound();
 city_scene_clocks();
-$turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time(), resident_here_told()), true, 3 * resident_times($last, time())]), 0);
+$late = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1 AND `due` <= ?', [time() - 600]);
+$turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time(), resident_here_told(), $late), true, 3 * resident_times($last, time())]), 0);
 $told = (int)backstage(fn () => push_round(), 0);
 backstage(fn () => courier_ai_round());                              // last, because it can wait most of a minute for an answer (CourierWriter.php)
 echo date('H:i:s'), ', ', (int)round((hrtime(true) - $began) / 1e6), ' ms: ', $turns, ' turns for residents, ', $told, " told\n";

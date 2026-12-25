@@ -327,10 +327,10 @@ function crew_card(int $gang): array
     return ['door' => crew_door($c), 'level' => $c['charter'] !== null ? max((int)$c['gate'], (int)(resident_charter($c['charter'])[4] ?? 0)) : (int)($c['want_level'] ?? 0), 'residents' => $c['charter'] !== null];
 }
 
-/** SQL: this gang has not turned the player down, or had its letter taken back, so lately that they would have to wait to ask again. The rule is crew_ask()'s. [sql, params]; $gang: a column. */
+/** SQL: the player has no letter with this gang that it has yet to answer, and it has not turned them down, or had its letter taken back, so lately that they would have to wait to ask again. The rule is crew_ask()'s. [sql, params]; $gang: a column. */
 function crew_may_ask_sql(string $gang, int $userid): array
 {
-    return ["NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `l` WHERE `l`.`userid` = ? AND `l`.`gang` = {$gang} AND `l`.`kind` = 'ask' AND `l`.`why` <> 'full' AND (`l`.`state` = 'no' AND `l`.`ended` > ? OR `l`.`state` = 'back' AND `l`.`ended` > ?)
+    return ["NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `l` WHERE `l`.`userid` = ? AND `l`.`gang` = {$gang} AND `l`.`kind` = 'ask' AND `l`.`why` <> 'full' AND (`l`.`state` = 'open' OR `l`.`state` = 'no' AND `l`.`ended` > ? OR `l`.`state` = 'back' AND `l`.`ended` > ?)
         AND NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `m` WHERE `m`.`userid` = `l`.`userid` AND `m`.`gang` = `l`.`gang` AND `m`.`kind` = 'ask' AND `m`.`id` > `l`.`id`))", [$userid, time() - 86400 * MCC_CREW_AGAIN['no'], time() - 86400 * MCC_CREW_AGAIN['back']]];
 }
 

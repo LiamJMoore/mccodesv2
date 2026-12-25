@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 const MCC_FACES_LATELY = 7 * 86400;        // a player seen since then is worth writing to
 const MCC_FACES_ASKED = 2 * 86400;         // a place somebody has asked for is as good as taken for this long; an owner who has not answered by then will not
+const MCC_FACES_NO_POST = 7 * 86400;       // residents who would not have somebody because of who shares their address are not offered again for this long
 const MCC_FACES_NEW = 7 * 86400;           // somebody is news to the old hands for this long...
 const MCC_FACES_TOLD = [3600, 86400];      // ...the line stays this long once it has been seen, and nothing more is said for this long
 
@@ -21,11 +22,12 @@ function faces_facts(array $ir): array
     return once('faces_facts_' . (int)$ir['userid'], function () use ($ir): array {
         global $db;
         $id = (int)$ir['userid'];
-        $r = $db->row("SELECT (SELECT GROUP_CONCAT(`prompt`) FROM `v4_prompts` WHERE `userid` = ?) AS `put`, EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = ?) AS `mentor`,
+        $old = time() - MCC_FACES_ASKED;                     // whoever has not answered by now does not keep the door shut
+        $r = $db->row("SELECT (SELECT GROUP_CONCAT(`prompt`) FROM `v4_prompts` WHERE `userid` = ? AND (`prompt` <> 'no-post' OR `at` > ?)) AS `put`, EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = ?) AS `mentor`,
             (SELECT `f`.`name` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `s`.`userid` = ?) AS `post`,
-            (SELECT CONCAT(`f`.`id`, '|', `a`.`side`, '|', `f`.`name`) FROM `v4_firm_asks` AS `a` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `a`.`firm` WHERE `a`.`userid` = ? ORDER BY `a`.`side` = 'invited' DESC, `a`.`id` DESC LIMIT 1) AS `ask`,
-            (SELECT CONCAT(`g`.`gangID`, '|asks|', `g`.`gangNAME`) FROM `applications` AS `a` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `a`.`appGANG` WHERE `a`.`appUSER` = ? ORDER BY `a`.`appID` DESC LIMIT 1) AS `letter`,
-            (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0 AND `userid` <> ?) AS `about`", [$id, $id, $id, $id, $id, time() - MCC_ONLINE_SECONDS, $id]);
+            (SELECT CONCAT(`f`.`id`, '|', `a`.`side`, '|', `f`.`name`) FROM `v4_firm_asks` AS `a` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `a`.`firm` WHERE `a`.`userid` = ? AND (`a`.`side` = 'invited' OR `a`.`at` > ?) ORDER BY `a`.`side` = 'invited' DESC, `a`.`id` DESC LIMIT 1) AS `ask`,
+            (SELECT CONCAT(`g`.`gangID`, '|asks|', `g`.`gangNAME`) FROM `applications` AS `a` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `a`.`appGANG` WHERE `a`.`appUSER` = ? AND NOT EXISTS (SELECT 1 FROM `v4_gang_letters` AS `l` WHERE `l`.`app` = `a`.`appID` AND `l`.`at` <= ?) ORDER BY `a`.`appID` DESC LIMIT 1) AS `letter`,
+            (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0 AND `userid` <> ?) AS `about`", [$id, time() - MCC_FACES_NO_POST, $id, $id, $id, $old, $id, $old, time() - MCC_ONLINE_SECONDS, $id]);
         $of = function (?string $s, bool $gang): ?array {
             [$n, $side, $name] = explode('|', (string)$s, 3) + [1 => '', 2 => ''];
             return $name === '' ? null : [(int)$n, $gang ? gang_show($name) : e($name), $side];
@@ -96,6 +98,7 @@ function faces_post(array $ir): ?array
     $open = "`f`.`state` = 'open' AND NOT EXISTS (SELECT 1 FROM `v4_firm_asks` AS `a` WHERE `a`.`firm` = `f`.`id` AND `a`.`userid` = {$id})";
     $turn = "CRC32(CONCAT(`f`.`id`, '/{$id}'))";               // faces_turn(), as SQL
     $best = null;
+    $shy = in_array('no-post', faces_facts($ir)['put'], true); // resident_firm_answer(): every company of theirs would say no
     foreach ($db->all("(SELECT {$cols}, {$held('')} FROM `v4_firms` AS `f` INNER JOIN `users` AS `o` ON `o`.`userid` = `f`.`owner` AND `o`.`laston` > ? LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city`
             WHERE `f`.`npc` = 0 AND {$open} AND `f`.`owner` <> ? AND `o`.`fedjail` = 0 AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = {$id} AND `b`.`bl_ADDED` = `o`.`userid`) OR (`b`.`bl_ADDER` = `o`.`userid` AND `b`.`bl_ADDED` = {$id}))
             ORDER BY `f`.`hiring` = '', {$turn}, `f`.`id` LIMIT 20)
@@ -103,7 +106,7 @@ function faces_post(array $ir): ?array
             INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `d`.`id` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city` ORDER BY `d`.`turn`, `f`.`id` LIMIT 40)", [time() - MCC_FACES_LATELY, $id]) as $f) {
         $on = array_filter(explode(',', (string)$f['held']));
         $npc = (int)$f['npc'] === 1;
-        if ($best !== null && $npc && !$best['npc']) {
+        if ($npc && ($shy || ($best !== null && !$best['npc']))) {
             break;
         }
         $free = $npc ? resident_firm_free($f['kind'], (int)$f['size'], $on) : firm_places($f['kind'], (int)$f['size']);

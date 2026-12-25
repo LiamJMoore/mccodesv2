@@ -85,6 +85,8 @@ if ($foe !== null) {
     echo $way('fight', 'fight', 'A fight', '<p>' . (isset($foe['tent']) ? 'The tent is where everybody starts, and its fighters are the computer&rsquo;s.' : 'About your size, on their feet, and in this city.') . ($bare ? ' <a href="inventory.php">Put a weapon on</a> first; <a href="shops.php">the shops</a> have them.' : '') . "</p><ul class='people'>"
         . people_row($foe, $foe['say'], $held ? '<small>When you are out</small>' : ($short ? "<small>Takes {$cost} energy.<br />About " . fight_rest($ir) . ' minutes more</small>' : "<a class='btn ghost' href='attack.php?ID={$foe['userid']}'>Fight them</a>")) . '</ul>'
         . (isset($foe['tent']) ? $more('battletent.php', 'Everybody in the tent') : $more('targets.php', 'Somebody else')));
+} else {
+    echo $way('fight', 'fight', 'A fight', '<p>' . resident_match_first($ir) . '</p>');
 }
 
 // ---- the chat

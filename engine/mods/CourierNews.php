@@ -53,6 +53,7 @@ const MCC_COURIER_KNOWS = [
     ['~^won the Sunday Final at the card rooms, and (?<sum>\$[\d,]+) with it$~', 'cards', 50],
     ['~^has opened a nightclub, (?<what>.+)$~', 'opened', 42],
     ['~^opened (?<what>.+), an? (?:mining company|airline|casino|oil rig)$~', 'opened', 42],
+    ['~^opened (?<what>.+), an? [^,]+, and is looking for people$~', 'opened', 34],
     ['~^bought an island and called it (?<what>.+)$~', 'island', 56],
     ['~^bought (?<what>.+)$~', 'bought', 38],
     ['~^The (?<what>.+) has opened in (?<city>.+?)\. ~', 'works', 64],

@@ -54,7 +54,7 @@ function showcase_facts(int $userid): array
             `j`.`jID` AS `j_id`, `j`.`jNAME` AS `j_name`, `j`.`jTRADE` AS `j_trade`, `jr`.`jrNAME` AS `j_rank`, `jr`.`jrPAY` AS `j_pay`, `st`.`name` AS `st_name`, `r`.`safe` AS `r_safe`,
             `gr`.`name` AS `g_rank`, `gh`.`emblem` AS `g_emblem`, `gh`.`grade` AS `g_grade`, `gm`.`made` AS `g_made`, `gs`.`username` AS `g_sponsor`, `g`.`gangPRESIDENT` AS `g_boss`, `g`.`gangVICEPRES` AS `g_vice`, `g`.`gangRESPECT` AS `g_respect`, `g`.`gangPREF` AS `g_tag`,
             (SELECT COUNT(*) FROM `users` WHERE `gang` = `g`.`gangID`) AS `g_people`,
-            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`,
+            EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firms` WHERE `manager` = `me`.`id`) OR EXISTS (SELECT 1 FROM `v4_firm_staff` WHERE `userid` = `me`.`id`) AS `f_any`, (SELECT `sky` FROM `v4_firm_days` WHERE `day` = " . firm_today() . ") AS `f_sky`,
             (SELECT GROUP_CONCAT(`model`, '|', `paint`, '|', `trim`, '|', `cond` ORDER BY `cond` DESC, `id`) FROM `v4_motor_cars` WHERE `userid` = `me`.`id` AND `hot_until` <= ?) AS `m_cars`,
             `ho`.`name` AS `ho_name`, `ho`.`coat` AS `ho_coat`, `ho`.`looks` AS `ho_looks`, `ho`.`runs` AS `ho_runs`, `ho`.`wins` AS `ho_wins`, (SELECT COUNT(*) FROM `v4_track_horses` WHERE `owner` = `me`.`id`) AS `ho_yard`,
             (SELECT `city` FROM `v4_hall_terms` WHERE `closed` = 0 AND `ousted` = 0 AND `userid` = `me`.`id` ORDER BY `week` DESC LIMIT 1) AS `o_city`, " . MCC_CINEMA_WON . " AS `y_ushers`,
@@ -116,7 +116,7 @@ function showcase(array $r): array
     $sky = null;
     foreach ($n('f_any') === 0 ? [] : array_map('firm_unpack', $db->all("SELECT * FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' UNION SELECT * FROM `v4_firms` WHERE `manager` = ? AND `state` <> 'closed'
                        UNION SELECT `f`.* FROM `v4_firm_staff` AS `p` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `p`.`firm` AND `f`.`state` <> 'closed' WHERE `p`.`userid` = ? ORDER BY `class` DESC, `id`", [$id, $id, $id])) as $f) {
-        $sky ??= firm_world()[firm_today()]['sky'] ?? 'clear';
+        $sky ??= $x['f_sky'] ?? firm_world()[firm_today()]['sky'] ?? 'clear';
         $owns = (int)$f['owner'] === $id;
         $art = firm_scene($f, $sky, $phase);
         $cards[] = showcase_card($owns ? 'firm' : 'post', $owns ? 'Owner' : ((int)$f['manager'] === $id ? 'Manager' : 'Works at'), e((string)$f['name']),

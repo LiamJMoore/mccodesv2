@@ -7,7 +7,7 @@ declare(strict_types=1);
 global $db, $ir, $userid, $h;
 require_once('globals.php');
 motors_settle();                       // last week's board, if it has not been paid
-motors_expire();                       // stakes nobody answered
+$paid_back = motors_expire() > 0;      // stakes nobody answered
 page_needs_freedom();
 
 /** Radio buttons for the cars that can start, each with its five figures; the ones the course asks for are marked. */
@@ -230,7 +230,7 @@ if ((int)$ir['donatordays'] <= 0) {
     $GLOBALS['mcc_tier'][$userid] ??= 0;          // no member: the header has read that, and patron_has() need not ask again
 }
 $bays = (int)$garage['bays'] + patron_extra($userid, 'bay');
-$me = $_SERVER['REQUEST_METHOD'] !== 'POST' ? $ir : $db->row('SELECT `money`, `brave`, `level`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
+$me = $_SERVER['REQUEST_METHOD'] !== 'POST' && !$paid_back ? $ir : $db->row('SELECT `money`, `brave`, `level`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
 $token = request_csrf_code('motors');
 $duels = $db->all("SELECT `d`.*, `a`.`username` AS `from_name`, `b`.`username` AS `to_name` FROM `v4_motor_duels` AS `d` LEFT JOIN `users` AS `a` ON `a`.`userid` = `d`.`from_user` LEFT JOIN `users` AS `b` ON `b`.`userid` = `d`.`to_user`
     WHERE (`d`.`to_user` = ? OR `d`.`from_user` = ?) AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 20", [$userid, $userid]);

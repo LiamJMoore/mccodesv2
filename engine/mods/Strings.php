@@ -31,6 +31,8 @@ const MCC_STRING_EVERY = 45;               // seconds between two steps
 const MCC_STRING_MS = 8.0;                 // small pieces are done one after another for this long, and no longer
 const MCC_STRING_PIECES = 8;               // ...or this many of them
 const MCC_STRING_KEEP = 30 * 86400;        // how long who was ill and who left is kept, once it is over. The string itself and its two pictures stay
+const MCC_STRING_GATES = 365 * 86400;      // ...and what each city said, and how many it let in
+const MCC_STRING_TIDY = 6 * 3600;          // seconds between two looks for what is old, while there is any
 const MCC_STRING_GANGS = 4;                // gangs of theirs there have to be left when a whole one is taken out
 const MCC_STRING_TRADE = [48 * 3600, 60];  // how long good or bad times are helped along, and what the reason weighs
 const MCC_STRING_ROB = [2 * 3600, 6 * 3600];
@@ -127,6 +129,22 @@ function string_players_in(array $gangs, bool $lock = false): bool
     global $db;
     $gangs = array_filter(array_map('intval', $gangs));
     return $gangs && $db->value('SELECT 1 FROM `users` WHERE `gang` IN (' . implode(', ', $gangs) . ') AND `user_level` <> 0 LIMIT 1' . ($lock ? ' LOCK IN SHARE MODE' : '')) !== null;
+}
+
+/** Whether a player has asked to be let into any of these gangs and is waiting. A gang of theirs says yes by itself, so whoever asked before a war was pulled would wake up in it. */
+function string_asked_in(array $gangs, bool $lock = false): bool
+{
+    global $db;
+    $gangs = array_filter(array_map('intval', $gangs));
+    return $gangs && $db->value('SELECT 1 FROM `applications` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`appUSER` WHERE `a`.`appGANG` IN (' . implode(', ', $gangs) . ') AND `u`.`user_level` <> 0 LIMIT 1' . ($lock ? ' LOCK IN SHARE MODE' : '')) !== null;
+}
+
+/** Which of these residents a player stands behind (Kingmaker.php): id => anything. The word of that player falls with them, so no string takes a seat from one. */
+function string_backed(array $ids, bool $lock = false): array
+{
+    global $db;
+    $ids = array_filter(array_map('intval', $ids));
+    return $ids ? array_flip(array_map('intval', array_column($db->all('SELECT `climber` FROM `v4_king_patrons` WHERE `climber` IN (' . implode(', ', $ids) . ')' . ($lock ? ' LOCK IN SHARE MODE' : '')), 'climber'))) : [];
 }
 
 /** Whether a company has nobody but residents in it: none at a post, none who is owed a wage, and none who has asked for a post. */
@@ -357,8 +375,7 @@ function string_close(int $id, string $how): bool
     }
     hall_state(true);
     $now = string_pack(string_picture());
-    $lines = string_lines($s['log_from'], time(), 30);
-    return $db->transaction(function () use ($db, $id, $how, $now, $lines): bool {
+    return $db->transaction(function () use ($db, $id, $how, $now): bool {
         $s = string_get($id, true);
         if ($s === null || $s['ended'] > 0) {
             return false;
@@ -367,6 +384,7 @@ function string_close(int $id, string $how): bool
             ("string_{$s['kind']}_over")($s);
         }
         $s = string_get($id);
+        $lines = string_lines($s['log_from'], time(), 30, $s['kind']);      // now, so that the last word on it is among them
         $db->exec('UPDATE `v4_strings` SET `ended` = ?, `slot` = NULL, `phase` = ?, `how` = ?, `pic_now` = ?, `st` = ? WHERE `id` = ?', [time(), 'over', substr($how, 0, 12), $now, string_pack(['lines' => $lines] + $s['st']), $id]);
         strings_on(true);
         return true;
@@ -393,6 +411,7 @@ function string_step(array &$m = [], ?int $now = null, float $ms = MCC_STRING_MS
                     break;
                 }
                 string_keep($s, $next);
+                $s['next'] = $next;
             } catch (Throwable $e) {
                 $held = str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213');
                 if (!$held) {
@@ -403,25 +422,33 @@ function string_step(array &$m = [], ?int $now = null, float $ms = MCC_STRING_MS
             }
         }
     }
-    if ($pieces === 0 && (int)($m['strings_tidy'] ?? 0) < $now - 3600) {
+    if ($pieces === 0 && (int)($m['strings_tidy'] ?? 0) < $now - MCC_STRING_TIDY) {
         $m['strings_tidy'] = $now;
         string_tidy($now);
     }
     return $pieces;
 }
+
+/** Whether there is anything for the step to do. While there is not it takes no place from the residents' other work, of which there are three a minute. One query, or two. */
+function string_due(array $m, ?int $now = null): bool
+{
+    global $db;
+    $now ??= time();
+    return $db->value('SELECT 1 FROM `v4_strings` WHERE `ended` = 0 AND `next` <= ? LIMIT 1', [$now]) !== null
+        || ((int)($m['strings_tidy'] ?? 0) < $now - MCC_STRING_TIDY && $db->value('SELECT EXISTS (SELECT 1 FROM `v4_string_people`) OR EXISTS (SELECT 1 FROM `v4_string_sick`)', [], 0) > 0);
+}
 resident_house_step('strings', MCC_STRING_EVERY, function (array &$m): void {
     string_step($m);
-});
+}, string_due(...));
 
-/** Whoever is still down as ill or away for a string that is over is not, and what is old goes. */
+/** Who was ill and who left, of every string that was over long ago, a thousand at a time; and after a year what the gates said. What they came to is kept with the string. */
 function string_tidy(int $now): void
 {
     global $db;
-    foreach ($db->all('SELECT `id`, `ended` FROM `v4_strings` WHERE `kind` IN (\'sick\', \'flood\') AND `ended` > 0 ORDER BY `id` DESC LIMIT 6') as $s) {
-        $old = (int)$s['ended'] < $now - MCC_STRING_KEEP;
-        foreach (['v4_string_sick' => '`state` < 2', 'v4_string_people' => '`state` < 5'] as $t => $left) {
-            $db->exec("DELETE FROM `{$t}` WHERE `string` = ?" . ($old ? '' : " AND {$left}") . ' LIMIT 500', [(int)$s['id']]);
-        }
+    $end = (int)$db->value('SELECT MAX(`id`) FROM `v4_strings`', [], 0) + 1;
+    $before = fn (int $keep): int => (int)$db->value('SELECT MIN(`id`) FROM `v4_strings` WHERE `ended` = 0 OR `ended` >= ?', [$now - $keep], $end) ?: $end;
+    foreach (['v4_string_sick' => MCC_STRING_KEEP, 'v4_string_people' => MCC_STRING_KEEP, 'v4_string_gates' => MCC_STRING_GATES] as $t => $keep) {
+        $db->exec("DELETE FROM `{$t}` WHERE `string` < ? ORDER BY `string` LIMIT 1000", [$before($keep)]);
     }
 }
 
@@ -462,6 +489,17 @@ function string_spares(int $city, int $firm): bool
     return false;
 }
 
+/** Whether a gang is to be left out of a round of the police that a string asked for: there is a player in it, and its envelopes are theirs too (BigMoney.php). */
+function string_crack_spares(int $city, int $gang): bool
+{
+    foreach (strings_on() as $s) {
+        if ($s['kind'] === 'crack' && $s['city'] === $city) {
+            return string_players_in([$gang]);
+        }
+    }
+    return false;
+}
+
 /** Whether a robbery that a string asked for must not go on: a player has come to work there, or into one of the gangs it would cost anything. Under the locks of big_job_end(). */
 function string_job_off(int $job, int $firm, array $gangs): bool
 {
@@ -484,26 +522,41 @@ function string_gang_name(int $gang): string
     return resident_plain(gang_plain((string)(string_gang($gang)['gangNAME'] ?? ''))) ?: 'a gang that has gone';
 }
 
-/** Whether a treaty leads from these gangs of theirs, or from whoever would come when they call, to a gang of players: a war could then ask something of them. */
-function string_players_called(array $gangs): bool
+/** These gangs of theirs and everybody who could end up in a war of theirs by treaty, however far down the line: gang => whether it is one of players. $lock: as it is now. */
+function string_circle(array $gangs, bool $lock = false): array
 {
     global $db;
-    $links = $db->all("SELECT `p`.`a`, `p`.`b`, `x`.`gang` IS NULL AS `ap`, `y`.`gang` IS NULL AS `bp` FROM `v4_pacts` AS `p` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `p`.`a` LEFT JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `p`.`b` WHERE `p`.`state` = 'on' AND (`x`.`gang` IS NOT NULL OR `y`.`gang` IS NOT NULL)");
-    $in = array_fill_keys($gangs, true);
+    $links = $db->all("SELECT `p`.`a`, `p`.`b`, `x`.`gang` IS NULL AS `ap`, `y`.`gang` IS NULL AS `bp` FROM `v4_pacts` AS `p` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `p`.`a` LEFT JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `p`.`b` WHERE `p`.`state` = 'on' AND (`x`.`gang` IS NOT NULL OR `y`.`gang` IS NOT NULL)" . ($lock ? ' LOCK IN SHARE MODE' : ''));
+    $in = array_fill_keys($gangs, false);
     do {
         $n = count($in);
         foreach ($links as $l) {
             foreach ([['a', 'b', 'bp'], ['b', 'a', 'ap']] as [$us, $them, $player]) {
-                if (isset($in[(int)$l[$us]])) {
-                    if ((int)$l[$player] === 1) {
-                        return true;
-                    }
-                    $in[(int)$l[$them]] = true;
+                if (($in[(int)$l[$us]] ?? true) === false) {
+                    $in[(int)$l[$them]] ??= (int)$l[$player] === 1;
                 }
             }
         }
     } while (count($in) > $n);
-    return false;
+    return $in;
+}
+
+/** Why a war between these two would ask something of a player, or null: one in either gang or on its doorstep, behind either president, or in a gang that a treaty would bring into it. */
+function string_war_players(int $a, int $b, bool $lock = false): ?string
+{
+    global $db;
+    if (string_players_in([$a, $b], $lock)) {
+        return 'There is a player in one of those gangs.';
+    }
+    if (string_asked_in([$a, $b], $lock)) {
+        return 'A player has asked to join one of those gangs, and would come in on the first day of it.';
+    }
+    if (string_backed(array_column($db->all('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` IN (?, ?)', [$a, $b]), 'gangPRESIDENT'), $lock)) {
+        return 'A player stands behind one of the presidents, and a gang can be broken by a war.';
+    }
+    $all = string_circle([$a, $b], $lock);
+    $more = array_keys(array_diff_key($all, [$a => 1, $b => 1]));
+    return in_array(true, $all, true) || string_players_in($more, $lock) || string_asked_in($more, $lock) ? 'One of them has friends by treaty with a player among them, and would call them.' : null;
 }
 
 function string_besieged(int $gang): bool
@@ -519,11 +572,8 @@ function string_war_bar(array $args, bool $lock = false): ?string
     if ($x === null || $y === null || $a === $b) {
         return 'Pick two gangs of residents.';
     }
-    if (string_players_in([$a, $b], $lock)) {
-        return 'There is a player in one of those gangs.';
-    }
-    if (string_players_called([$a, $b])) {
-        return 'One of them has friends among players\' gangs, by treaty, and would call them.';
+    if (($why = string_war_players($a, $b)) !== null) {                            // and once more in string_war_go(), when the gangs are locked
+        return $why;
     }
     if (gang_close_gangs($a) || gang_close_gangs($b)) {
         return 'One of them is in a war as it is.';
@@ -563,8 +613,8 @@ function string_war_go(int $id, array $args, int $now): array
     if (!$did['ok']) {
         string_no($did['why']);
     }
-    if (string_players_in([$args['a'], $args['b']], true)) {                       // the gangs are locked now, and nobody can have come in since
-        string_no('There is a player in one of those gangs.');
+    if (($why = string_war_players($args['a'], $args['b'], true)) !== null) {      // the gangs are locked now, and nobody can have come in since
+        string_no($why);
     }
     $war = (int)$db->value('SELECT `warID` FROM `gangwars` WHERE `warDECLARER` = ? AND `warDECLARED` = ?', [$args['a'], $args['b']], 0);
     $db->exec("UPDATE `v4_resident_gangs` SET `foe` = IF(`gang` = ?, ?, ?), `foe_why` = 'lost' WHERE `gang` IN (?, ?)", [$args['a'], $args['b'], $args['a'], $args['a'], $args['b']]);
@@ -584,6 +634,9 @@ function string_war_step(array &$s, int $now): int
 function string_war_stop(array $s, int $now): string
 {
     gang_war_call_off((int)$s['st']['war']);
+    if (string_players_in([$s['a'], $s['b']], true)) {                             // whoever joined one of them since has a war to win, and it is not taken from them
+        string_no('There is a player in one of those gangs now. It is theirs to finish.');
+    }
     return 'stopped';
 }
 
@@ -653,6 +706,9 @@ function string_gang_bar(array $args, bool $lock = false): ?string
     if (resident_held((int)$x['gangPRESIDENT'])) {
         return 'A player is in the middle of a fight with their president. Wait for it to be over.';
     }
+    if (string_backed([(int)$x['gangPRESIDENT']], $lock)) {
+        return 'A player stands behind their president, and would fall with them.';
+    }
     if ($args['strength'] < 3 && !string_free([(int)$x['gangPRESIDENT']])) {
         return 'A player is counting on their president: a post, a room or a job that is open.';
     }
@@ -699,6 +755,10 @@ function string_gang_go(int $id, array $args, int $now): array
         string_no('A player has just gone into that gang.');
     }
     $boss = (int)$g['gangPRESIDENT'];
+    $backed = string_backed(array_column($in, 'userid'), true);
+    if (isset($backed[$boss])) {
+        string_no('A player stands behind their president, and would fall with them.');
+    }
     $name = resident_plain(gang_plain($g['gangNAME']));
     $city = (int)$db->value('SELECT `city` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang], 0);
     if ($args['strength'] === 3) {
@@ -711,7 +771,7 @@ function string_gang_go(int $id, array $args, int $now): array
     $free = string_free(array_column($in, 'userid'));
     $others = array_values(array_filter($in, fn (array $u): bool => (int)$u['userid'] !== $boss));
     usort($others, fn (array $a, array $b): int => resident_gang_weight((int)$b['userid'], (int)$b['level'], (int)$b['clout']) <=> resident_gang_weight((int)$a['userid'], (int)$a['level'], (int)$a['clout']));
-    $go = $args['strength'] === 2 ? array_filter(array_slice($others, 0, min(MCC_STRING_TOP, max(0, count($others) - 2))), fn (array $u): bool => isset($free[(int)$u['userid']]) && !resident_held((int)$u['userid'])) : [];
+    $go = $args['strength'] === 2 ? array_filter(array_slice($others, 0, min(MCC_STRING_TOP, max(0, count($others) - 2))), fn (array $u): bool => isset($free[(int)$u['userid']]) && !isset($backed[(int)$u['userid']]) && !resident_held((int)$u['userid'])) : [];
     foreach ($go as $u) {                                // these first, so that none of them is the heir
         gang_remove($g, (int)$u['userid']);
     }
@@ -808,6 +868,9 @@ function string_scandal_bar(array $args, bool $lock = false): ?string
     }
     if (resident_held((int)$t['userid'])) {
         return 'A player is in the middle of a fight with them.';
+    }
+    if (string_backed([(int)$t['userid']], $lock)) {
+        return 'A player stands behind that Don, and would fall with them.';
     }
     return string_player_governs(string_government($lock)) ? 'It could bring down a government with a player in it.' : null;
 }
@@ -909,8 +972,8 @@ function string_robbery_bar(array $args, bool $lock = false): ?string
     if (string_players_in([$args['a'], $cover], $lock)) {
         return $cover > 0 ? 'There is a player in that gang, or in the one the company pays.' : 'There is a player in that gang.';
     }
-    if ($db->value("SELECT 1 FROM `v4_big_jobs` WHERE `state` = 'plan' AND (`gang` = ? OR (`kind` = 'till' AND `target` = ?)) LIMIT 1", [$args['a'], $f['id']]) !== null) {
-        return 'They have something planned already, or somebody else has for the same till.';
+    if ($db->value("SELECT 1 FROM `v4_big_jobs` WHERE `state` = 'plan' AND `kind` = 'till' AND `target` = ? LIMIT 1", [$f['id']]) !== null) {
+        return 'Somebody has plans for that till already.';      // but a gang may have two jobs in hand: nearly every one of them has one as it is
     }
     return big_leader($args['a'], (int)$f['owner']) === null ? 'Nobody in that gang is on their feet to lead it.' : null;
 }
@@ -989,10 +1052,11 @@ function string_crack_plan(array $args): array
 
 function string_crack_go(int $id, array $args, int $now): array
 {
-    if (!big_crackdown($args['city'], true)) {
+    $did = [];
+    if (!big_crackdown($args['city'], true, $did)) {
         string_no('They went round, and nobody was in.');
     }
-    return ['next' => $now + MCC_BIG_CRACK, 'ends' => $now + MCC_BIG_CRACK];
+    return ['next' => $now + MCC_BIG_CRACK, 'ends' => $now + MCC_BIG_CRACK, 'st' => $did];
 }
 
 function string_crack_step(array &$s, int $now): int

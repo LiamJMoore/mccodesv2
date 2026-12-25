@@ -9,6 +9,10 @@ declare(strict_types=1);
  * light page on purpose: it is asked for by somebody with a bad signal. It does nothing else, and only for whoever is signed in.
  */
 $MCC_BOOT = 'public';
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass();
+}
 require __DIR__ . '/lib/session.php';
 mcc_session_start();                             // waits for the press itself, if it is still being dealt with
 $me = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;

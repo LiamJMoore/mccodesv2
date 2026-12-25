@@ -193,7 +193,8 @@ sql("UPDATE settings SET conf_value = JSON_REMOVE(conf_value, '$.starts') WHERE 
 got = told(kept + hours + "echo json_encode(['h' => $h, 'n' => resident_here_told()]);")
 check(got == {"h": list(up.values()), "n": MANY}, "with no round to go by, those who are up at any hour are counted", (got, up))
 sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'resident_paused'")
-got = told("$rows(); resident_run(0.0, 0, $more, 0); $first = $rows(); resident_run(0.0, 0, $more, 0); $o = ['first' => $first, 'again' => $rows()]; " + kept + hours + "$rows(); $o['h'] = $h; resident_up_count(12); $o['up'] = $rows(); $o['n'] = resident_here_told(); $o['told'] = $rows(); echo json_encode($o);")
+hour = "$s = resident_settings()['marks']; $s['starts_at'] = intdiv(time(), 3600); resident_marks_keep($s); $rows(); "      # a round reads the hours again when the clock has struck, which is not what is asked here
+got = told("$rows(); resident_run(0.0, 0, $more, 0); $first = $rows(); " + hour + " resident_run(0.0, 0, $more, 0); $o = ['first' => $first, 'again' => $rows()]; " + kept + hours + "$rows(); $o['h'] = $h; resident_up_count(12); $o['up'] = $rows(); $o['n'] = resident_here_told(); $o['told'] = $rows(); echo json_encode($o);")
 sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'resident_paused'")
 check(got.get("h") == list(up.values()) and got.get("n") == MANY, "a round leaves how many there are, and a page that goes by it says the same", (got, up))
 check(got.get("told", MANY) < 50 and got.get("up", MANY) < 700, "without reading everybody", got)

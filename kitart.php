@@ -6,6 +6,10 @@ declare(strict_types=1);
  *   k=me       somebody with things on them (engine/KitArt.php). Everything is in the address, no database.
  *   k=sheet    every item in the game once, for the bag to point at: one short query, and one file for however many a player has.
  */
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass(1.0);
+}
 require __DIR__ . '/engine/KitArt.php';
 $one = fn (string $name): string => is_string($_GET[$name] ?? null) ? $_GET[$name] : '';
 header('Content-Type: image/svg+xml; charset=utf-8');

@@ -381,7 +381,7 @@ function big_cover_day(int $firm, ?int $dice = null): void
     [$gang, $city, $rate, $fear, $next] = [(int)$c['gang'], $f['city'], (int)$c['rate'], (int)$c['fear'], time() + 86400 + random_int(-3600, 3600)];
     [$them, $shop] = [big_name($g['gangNAME']), big_name($f['name'])];
     $pulse = big_pulse($city);
-    if ($pulse['crack'] > time()) {                      // with the police in every doorway nobody comes for it, and some find that they can do without
+    if ($pulse['crack'] > time() && !string_crack_spares($city, $gang)) {                      // with the police in every doorway nobody comes for it, and some find that they can do without
         if (($dice ?? random_int(1, 100)) <= MCC_BIG_FREE) {
             $db->exec('DELETE FROM `v4_big_covers` WHERE `firm` = ?', [$firm]);
             big_flow($city, 'drop', ['gang', $gang, $them], ['firm', $firm, $shop], 0, 5, "{$shop} pays nobody any more. {$them} would have a word about it, but there is a policeman in the doorway.");

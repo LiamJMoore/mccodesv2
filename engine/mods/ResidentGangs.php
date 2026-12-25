@@ -82,7 +82,7 @@ function resident_gangs_round(array &$m): void
     $m['form'] ??= $now;
     if (!$due || $m['form'] <= $now - 900) {             // with many of them there is hardly a minute when nobody is due
         $m['form'] = $now;
-        resident_quietly(fn () => resident_gangs_form((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1', [], 0)));
+        resident_quietly(fn () => resident_gangs_form(resident_here_count()));
     }
 }
 resident_house_step('gangs', 60, 'resident_gangs_round');
