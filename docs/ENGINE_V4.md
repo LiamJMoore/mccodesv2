@@ -58,7 +58,8 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 
 | System | Page | Rules | Worth knowing |
 |---|---|---|---|
-| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive some forty a minute while the timer keeps up, until the city has its number, and can be paused |
+| Power among them | `power.php` | `ResidentSway.php`, `ResidentPower.php`, `PowerView.php` | Who leads the government, the gangs and the companies, and the record of what changed hands. It only reads. `tools/dev/society.php --days=30` lets a development game live a month and says who came out on top |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
