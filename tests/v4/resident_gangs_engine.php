@@ -293,6 +293,11 @@ for ($i = 0; $i < 80; $i++) {
 }
 check($of('eels') === [] && $of('widow') === [] && $gangs() === 8, 'nobody puts either name up while it rests', $gangs());
 $db->exec("UPDATE `v4_resident_charters` SET `rest` = 1 WHERE `charter` = 'eels'");
+$db->transaction(function () use ($db, $of, $one): void {
+    resident_charter_rest((int)$of('lamps')['gang'], 'fell');
+    check(abs($one("SELECT `rest` FROM `v4_resident_charters` WHERE `charter` = 'lamps'") - time() - 2 * 86400) < 60, 'but one that takes anybody is back in two days');
+    $db->exec("DELETE FROM `v4_resident_charters` WHERE `charter` = 'lamps'");
+});
 for ($i = 0; $i < 80 && $of('eels') === []; $i++) {
     $round();
 }

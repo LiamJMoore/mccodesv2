@@ -21,7 +21,8 @@ const MCC_RESIDENT_GANG_ROOM = 15;         // chairs, so that there are always s
 const MCC_RESIDENT_GANG_EMPTY = 4;         // cities without one (half of them, in a small world)
 const MCC_RESIDENT_GANG_TURN = [1800, 3600];     // seconds from one piece of business to the next...
 const MCC_RESIDENT_GANG_LETTER = 600;      // ...or this long at most, when somebody has asked to join
-const MCC_RESIDENT_GANG_REST = 14 * 86400; // before a name that has come down can go up again
+const MCC_RESIDENT_GANG_REST = 14 * 86400; // before a name that has come down can go up again...
+const MCC_RESIDENT_GANG_REST_ANY = 2 * 86400;    // ...but one that takes anybody is not away for long: somebody who arrived today has nowhere else to ask
 const MCC_RESIDENT_GANG_LOW = 40;          // with less respect than this they give up
 const MCC_RESIDENT_GANG_LOST = 3;          // or after this many wars lost in a row
 const MCC_RESIDENT_GANG_FORGET = 4;        // a week takes this part of what they are over or under a new gang's respect: people forget
@@ -257,7 +258,9 @@ function resident_gang_done(array $x): bool
 function resident_charter_rest(int $gang, string $how): void
 {
     global $db;
-    $db->run('INSERT INTO `v4_resident_charters` (`charter`, `rest`, `how`) SELECT `charter`, ?, ? FROM `v4_resident_gangs` WHERE `gang` = ? ON DUPLICATE KEY UPDATE `rest` = VALUES(`rest`), `how` = VALUES(`how`), `times` = `times` + 1', [time() + MCC_RESIDENT_GANG_REST, $how, $gang]);
+    $c = resident_words()['gangs'][(string)$db->value('SELECT `charter` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang])] ?? null;
+    $rest = $c !== null && $c[4] <= 1 && $c[5] <= 0 ? MCC_RESIDENT_GANG_REST_ANY : MCC_RESIDENT_GANG_REST;
+    $db->run('INSERT INTO `v4_resident_charters` (`charter`, `rest`, `how`) SELECT `charter`, ?, ? FROM `v4_resident_gangs` WHERE `gang` = ? ON DUPLICATE KEY UPDATE `rest` = VALUES(`rest`), `how` = VALUES(`how`), `times` = `times` + 1', [time() + $rest, $how, $gang]);
 }
 
 /**
