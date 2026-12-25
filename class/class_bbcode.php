@@ -132,9 +132,33 @@ class bbcode
             return $keep ? "<span style='" . implode(';', $keep) . "'>" : '<span>';
         }, $html);
         // [font], [size] and [color] make <font ...='value'>: letters, digits, spaces, # and commas are all those need
-        return (string)preg_replace_callback('/<font (face|size|color)=\'([^\']*)\'>/i', static function (array $m): string {
+        $html = (string)preg_replace_callback('/<font (face|size|color)=\'([^\']*)\'>/i', static function (array $m): string {
             return preg_match('/^[#A-Za-z0-9 ,+-]{1,40}$/', $m[2]) ? $m[0] : '<font>';
         }, $html);
+        return $this->only_known($html);
+    }
+
+    /**
+     * The last thing done to it, and the one to rely on. Tags put inside each other can leave a tag cut in half, with what the
+     * player typed among its attributes. So a tag stays only if the whole of it is one that is written here, with a value of the
+     * right shape. Every other < > and quote is shown as the character it is. A new tag above needs its shape in this list.
+     */
+    private function only_known(string $html): string
+    {
+        $rest = '(?::\d+)?(?:[/?#][^\s<>"\'`\\\\]*)?';
+        $rule = '(?:color|background-color|font-weight|font-style|text-decoration|font-size|text-align):[#A-Za-z0-9 .%-]{1,40}';
+        $known = '~^<(?:/?(?:b|i|u|s|sub|sup|big|small|ul|ol|li|table|tr|code|font|a|span)|/td|/div|br /|hr /'
+            . "|td align='left'|div align='(?:left|center|right)'|div class='(?:quotetop|quotemain|codetop|codemain)'"
+            . "|div class='codemain' style='height:200px;white-space:pre;overflow:auto'"
+            . "|font (?:face|size|color)='[#A-Za-z0-9 ,+-]{1,40}'|span style='{$rule}(?:;{$rule})*'"
+            . "|a href='mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'"
+            . "|a href='https?://[A-Za-z0-9.-]+{$rest}' rel='nofollow noopener noreferrer' target='_blank'"
+            . "|img src='https://[A-Za-z0-9.-]+{$rest}' title='[^'\"<>]*' alt='[^'\"<>]*' loading='lazy' referrerpolicy='no-referrer' /)>$~D";
+        $out = '';
+        foreach (preg_split('~(<[^<>]*>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $i => $bit) {
+            $out .= $i % 2 === 1 && preg_match($known, $bit) === 1 ? $bit : strtr($bit, ['<' => '&lt;', '>' => '&gt;', '"' => '&quot;', "'" => '&#39;']);
+        }
+        return $out;
     }
 
     /**
