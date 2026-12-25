@@ -196,7 +196,7 @@ foreach (MCC_HALL_POLICIES as $p) {
 echo '</div><p>A policy works on everyone who is standing in the city, wherever they voted.</p></details>';
 if ($new) {
     echo "<details class='policies'><summary>How the count works</summary><p>A player&rsquo;s vote counts " . MCC_HALL_VOTE . '. A crowd counts ' . MCC_HALL_CROWD[0][1] . ' while fewer than ' . MCC_HALL_CROWD[0][0] . ' people have voted here, ' . MCC_HALL_CROWD[1][1] . ' until ' . MCC_HALL_CROWD[1][0] . ' have, and nothing after that.</p>
-<p>A crowd goes to whoever has done most for it in this city since Monday, up to ' . MCC_HALL_FAVOUR_DAY . ' points a day from one player. If nobody has done anything, it stays at home. Whoever wins needs two behind them, voters or crowds, so nobody gets in on their own vote.</p>
+<p>A crowd goes to whoever has done most for it in this city since Monday, up to ' . MCC_HALL_FAVOUR_DAY . ' points a day from one player. If nobody has done anything, it stays at home. Whoever wins needs two behind them, voters or crowds, so nobody gets in on their own vote. If the first has not, it is the next who has.</p>
 <p>The city&rsquo;s own people stand when players do not. One steps back when a player stands, and the other when three are standing and ' . MCC_HALL_FOLK_BOW . ' people have voted. They take no cut of street crime.</p>
 <p>Residents stand by the same rules and vote for their own reasons, but all of them in a city together count ' . MCC_HALL_BLOC . ', as much as one player, shared out as they voted. Where no player stands or votes it is their own affair, and they count ' . MCC_HALL_BLOC_ALONE . '. A tie goes to whoever more players voted for, and then to a player.</p></details>';
 } else {

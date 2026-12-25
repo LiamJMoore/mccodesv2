@@ -73,8 +73,11 @@ foreach (array_keys(hall_words()['cities']) as $city) {
     $r['won']['key'] === 'u2' || $bad[] = [$city, 'two votes to one'];
     $r = hall_count($city, $week, [...$them, ['votes' => 10] + $me], [], array_fill_keys($k, [101 => 90]), 7, $all);
     $r['won']['key'] === 'u2' && $r['total'] === 33 && $r['bloc'] === 3 || $bad[] = [$city, 'ten players', $r['total']];
-    $r = hall_count($city, $week, [...$them, ['votes' => 1] + $me, ['votes' => 1] + $her], [], [], 7, ['u2' => 10, 'u3' => 90]);
+    $r = hall_count($city, $week, [...$them, ['votes' => 1] + $me, ['votes' => 1] + $her], [], [$k[0] => [2 => 9], $k[1] => [3 => 9]], 7, ['u2' => 10, 'u3' => 90]);
     $r['won']['key'] === 'u3' || $bad[] = [$city, 'a tie is what they are for'];
+    // one who votes for themself, does nothing for anybody and has a fifth of the residents
+    $r = hall_count($city, $week, [...$them, $me], [], [$k[0] => [101 => 9], $k[1] => [102 => 9], $k[2] => [103 => 9], $k[3] => [104 => 9]], 7, ['u2' => 1000, 'u101' => 1300, 'u102' => 1200]);
+    $r['won'] !== null && $r['won']['resident'] && reset($r['posters'])['key'] === 'u2' || $bad[] = [$city, 'nobody gets in on their own vote', $r['won']['key'] ?? null];
     $r = hall_count($city, $week, $them, [], [], 7, $all);
     $r['won']['key'] === 'u101' && $r['bloc'] === MCC_HALL_BLOC_ALONE && count($r['posters']) === 6 || $bad[] = [$city, 'among themselves'];
 }
