@@ -667,6 +667,9 @@ $event('charge.dispute.closed', ['status' => 'won'] + $d);
 $known($a, 'A');
 $said = [$at('checkout.session.completed', $month($b, 'B'), $t + 60), $at('checkout.session.completed', $month($a, 'A'), $t), $ended, $subs()];
 check($said === ['credited', 'already', ['sub_A'], $one], 'and one that was only heard of through a dispute does not end the one paid for last', $said);
+[$a, $b] = $start();
+$said = [$event('checkout.session.completed', ['payment_status' => 'unpaid'] + $month($a, 'A')), $known($a, 'A'), $event('checkout.session.async_payment_failed', ['payment_status' => 'unpaid'] + $month($a, 'A')), $event('checkout.session.completed', $month($b, 'B')), $ended, $subs()];
+check([$row($a)['state'], ...array_slice($said, 3)] === ['failed', 'credited', ['sub_A'], $one], 'one whose first payment failed goes when another is paid', $said);
 $past = strtotime(date('Y-m-01')) - 86400;                     // some day last month
 $clean();
 spend_limit_set(2, 1300);

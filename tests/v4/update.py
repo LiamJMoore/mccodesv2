@@ -258,6 +258,32 @@ def afresh():
             p.wait()
     check(out[:2] == ["page 1, part 1"] * 2 and out[3] == "page 2, part 2" and out[2] in (307, out[3]), "one that keeps what it has compiled on the disk does not bring the old files back from there", out)
 
+    def browser(ago, n, *more):                               # as a browser goes round, with the cookies it is given
+        version(n)
+        say("fresh", ago, n)
+        out, jar = [], ""
+        while len(out) < 20 and (not out or out[-1] == 307):
+            p, port = start(*more)
+            try:
+                with socket.create_connection(("127.0.0.1", port), 10) as s:
+                    s.sendall(f"GET /page.php HTTP/1.0\r\nHost: x\r\nCookie: {jar}\r\n\r\n".encode())
+                    got = b""
+                    while x := s.recv(65536):
+                        got += x
+            finally:
+                p.kill()
+                p.wait()
+            head, body = got.decode("latin-1").split("\r\n\r\n", 1)
+            m = re.search(r"Set-Cookie: (mcc_gate=[^;]+)", head)
+            jar = m.group(1) if m else jar
+            out.append(body if " 200 " in head.split("\r\n")[0] else int(head.split()[1]))
+        return out
+    out = browser(200, 20, *disk)
+    check(len(out) < 15 and out[-1] == "page 20, part 20", "a new one for every page, with old files on the disk, is not asked for ever", out)
+    out = browser(130, 21, "-d", "disable_functions=opcache_get_status", "-d", "opcache.revalidate_freq=300", "-d", "opcache.file_update_protection=0")
+    check(len(out) < 15 and out[-1] == "page 21, part 21", "nor for as long as the host's longest wait", out)
+    version(2)
+
     gate = os.path.join(small, "engine", "Gate.php")
     text = open(gate, encoding="latin-1", newline="").read()
     os.chmod(small + "/engine", 0o755)

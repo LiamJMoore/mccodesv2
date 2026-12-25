@@ -27,6 +27,7 @@ declare(strict_types=1);
 const MCC_GATE_CLOSING = 30;               // seconds
 const MCC_GATE_WAIT = 2.0;                 // seconds a page waits before it says so: each one waiting is one of the few a small host allows at once
 const MCC_GATE_PAUSE = 300000;             // microseconds before a page is asked for again
+const MCC_GATE_ROUNDS = 8;                  // times one browser is asked for the same update. Then it is let in: some hosts can never be told, and it gives up after some twenty
 const MCC_GATE_STALE = 4.0;                // seconds after which PHP has looked at its files again by itself, where it cannot be told, or longer if the host has set it so...
 const MCC_GATE_STALE_MOST = 120.0;         // ...up to this
 
@@ -75,6 +76,12 @@ function gate_pass(float $wait = MCC_GATE_WAIT): void
                 $knows = true;                               // it has looked at its files again by itself since
             }
             if ($new && $knows === null) {                   // it has only just been told
+                $round = explode('.', is_string($_COOKIE['mcc_gate'] ?? null) ? $_COOKIE['mcc_gate'] : '') + ['', '0'];
+                $round = $round[0] === $n ? (int)$round[1] : 0;
+                $knows = $round >= MCC_GATE_ROUNDS && $came > $at ? true : null;                // each round before this one has told it
+            }
+            if ($new && $knows === null) {
+                headers_sent() || setcookie('mcc_gate', $n . '.' . ($round + 1), ['expires' => time() + 60, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
                 if ($word !== 'open') {
                     gate_tell_others($n, $files);
                 }

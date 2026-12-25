@@ -411,7 +411,11 @@ function resident_gang_job(int $gang, int $by): bool
         if ($op['state'] !== 'crew' || $plan === null || (int)$op['made'] >= time() - 1800 || $db->value('SELECT 1 FROM `v4_op_crew` WHERE `op` = ? LIMIT 1', [(int)$op['id']]) === null) {
             return false;
         }
-        resident_gang_puts($gang, $by, syn_hire_cost($plan, syn_crew($op, $plan)));            // a hand beside somebody of a high level asks for more
+        $fee = syn_hire_cost($plan, syn_crew($op, $plan));                                     // a hand beside somebody of a high level asks for more
+        if ($fee > (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0) + (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$by], 0)) {
+            return syn_off($gang, $by)['ok'];                                                  // more than they have: nobody is kept waiting for it
+        }
+        resident_gang_puts($gang, $by, $fee);
         return syn_go($gang, $by)['ok'];
     }
     if ($db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 AND `laston` > ? LIMIT 1', [$gang, time() - 2 * 86400]) === null
