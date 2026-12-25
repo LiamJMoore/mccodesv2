@@ -224,7 +224,7 @@ if (!$mcc_on_staff) {
 staff_people();
 if ($mcc_on_staff) {
     staff_beat($userid);       // time on duty
-} elseif ($ir['laston'] > 0 && $ir['laston'] < time() - 7 * 86400) {
+} elseif ($ir['laston'] > 0 && $ir['laston'] < time() - 7 * 86400 && !cast_is($userid)) {
     $db->exec("INSERT IGNORE INTO `v4_staff_work` (`what`, `by`, `kind`, `at`) VALUES (?, ?, 'back', ?)", ["back:{$userid}:" . date('Ymd'), $userid, time()]);      // for the owner's desk: who came back
 }
 check_level();

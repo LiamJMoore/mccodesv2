@@ -159,7 +159,7 @@ function contest_mark(int $id, int $userid, int $mark, ?int $now = null): bool
     return $db->attempt(function () use ($db, $id, $userid, $now): bool {
         players_lock($userid);
         $c = $db->row("SELECT * FROM `v4_contests` WHERE `id` = ? AND `status` = 'open' AND `mark` > 0 AND `mark_paid` < `mark_cap` FOR UPDATE", [$id]);
-        if ($c === null || $db->value('SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`userid` = ? AND `s`.`score` >= `c`.`mark`', [$id, $userid]) === null) {
+        if ($c === null || $db->value('SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . contest_fair() . ' AND `s`.`userid` = ? AND `s`.`score` >= `c`.`mark`', [$id, $userid]) === null) {
             return false;
         }
         $others = array_map('intval', array_column($db->all('SELECT DISTINCT `b`.`userid` FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` AND `b`.`userid` <> `a`.`userid` WHERE `a`.`userid` = ?', [$userid]), 'userid'));
@@ -205,12 +205,18 @@ function contest_pay(int $who, array $p, string $note, int $now): void
 const MCC_CONTEST_FAIR = '`s`.`contest` = ? AND `s`.`barred` = 0 AND `s`.`score` > 0 AND `s`.`userid` <> `c`.`made_by` AND `u`.`user_level` > 0 AND `u`.`fedjail` = 0
     AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `ur` WHERE `ur`.`userid` = `s`.`userid` AND `ur`.`staff_role` > 0)';
 
+/** The same, and none of the Twelve (Cast.php): a prize a player could have had is not for them. */
+function contest_fair(): string
+{
+    return MCC_CONTEST_FAIR . cast_not_sql('`s`.`userid`');
+}
+
 /** The leaders: userid, username, level, score, reached. With $band, those of one band of levels. */
 function contest_board(int $id, int $limit = MCC_CONTEST_BOARD, int $band = 0): array
 {
     global $db;
     return $db->all('SELECT `s`.`userid`, `s`.`score`, `s`.`reached`, `u`.`username`, `u`.`level` FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
-        WHERE ' . MCC_CONTEST_FAIR . ($band > 0 ? " AND `s`.`band` = {$band}" : '') . ' ORDER BY `s`.`score` DESC, `s`.`reached`, `s`.`userid` LIMIT ?', [$id, $limit]);
+        WHERE ' . contest_fair() . ($band > 0 ? " AND `s`.`band` = {$band}" : '') . ' ORDER BY `s`.`score` DESC, `s`.`reached`, `s`.`userid` LIMIT ?', [$id, $limit]);
 }
 
 /** The first few of every band: band => rows as in contest_board(). One query. */
@@ -219,7 +225,7 @@ function contest_bands(int $id, int $limit = 1): array
     global $db;
     $out = array_fill_keys(array_keys(MCC_CONTEST_BANDS), []);
     foreach ($db->all('SELECT * FROM (SELECT `s`.`band`, `s`.`userid`, `s`.`score`, `s`.`reached`, `u`.`username`, `u`.`level`, ROW_NUMBER() OVER (PARTITION BY `s`.`band` ORDER BY `s`.`score` DESC, `s`.`reached`, `s`.`userid`) AS `nth`
-        FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . MCC_CONTEST_FAIR . ') AS `x` WHERE `nth` <= ? ORDER BY `band`, `nth`', [$id, $limit]) as $r) {
+        FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . contest_fair() . ') AS `x` WHERE `nth` <= ? ORDER BY `band`, `nth`', [$id, $limit]) as $r) {
         $out[(int)$r['band']][] = $r;
     }
     return $out;
@@ -231,7 +237,7 @@ function contest_gangs(int $id, int $limit = 200): array
     global $db;
     return $db->all('SELECT `x`.`gang`, `g`.`gangNAME` AS `name`, SUM(`x`.`given`) AS `score`, MAX(`x`.`reached`) AS `reached`, COUNT(*) AS `n`, MAX(IF(`x`.`nth` = 1, `x`.`userid`, 0)) AS `best`, MAX(`ge`.`emblem`) AS `emblem` FROM (
             SELECT `s`.`gang`, `s`.`userid`, `s`.`given`, `s`.`reached`, ROW_NUMBER() OVER (PARTITION BY `s`.`gang` ORDER BY `s`.`given` DESC, `s`.`reached`, `s`.`userid`) AS `nth`
-            FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`gang` > 0 AND `s`.`given` > 0) AS `x`
+            FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE ' . contest_fair() . ' AND `s`.`gang` > 0 AND `s`.`given` > 0) AS `x`
         INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `v4_gang` AS `ge` ON `ge`.`gang` = `x`.`gang` WHERE `x`.`nth` <= ' . MCC_CONTEST_FIVE . ' AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `gr` WHERE `gr`.`userid` = `g`.`gangPRESIDENT` AND `gr`.`staff_role` > 0)
         GROUP BY `x`.`gang`, `g`.`gangNAME` ORDER BY `score` DESC, `reached`, `x`.`gang` LIMIT ?', [$id, $limit]);
 }
@@ -241,12 +247,12 @@ function contest_mine(int $id, int $userid): ?array
 {
     global $db;
     $me = $db->row('SELECT `me`.`score`, `me`.`reached`, `me`.`band`, `me`.`gang`, `me`.`given`, `me`.`marked`, EXISTS (SELECT 1 FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
-        WHERE ' . MCC_CONTEST_FAIR . ' AND `s`.`userid` = `me`.`userid`) AS `fair` FROM `v4_contest_scores` AS `me` WHERE `me`.`contest` = ? AND `me`.`userid` = ?', [$id, $id, $userid]);
+        WHERE ' . contest_fair() . ' AND `s`.`userid` = `me`.`userid`) AS `fair` FROM `v4_contest_scores` AS `me` WHERE `me`.`contest` = ? AND `me`.`userid` = ?', [$id, $id, $userid]);
     if ($me === null) {
         return null;
     }
     $ahead = (int)$me['fair'] === 0 ? -1 : (int)$db->value('SELECT COUNT(*) FROM `v4_contest_scores` AS `s` INNER JOIN `v4_contests` AS `c` ON `c`.`id` = `s`.`contest` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
-        WHERE ' . MCC_CONTEST_FAIR . ((int)$me['band'] > 0 ? ' AND `s`.`band` = ' . (int)$me['band'] : '') . ' AND (`s`.`score`, -`s`.`reached`, -`s`.`userid`) > (?, ?, ?)', [$id, (int)$me['score'], -(int)$me['reached'], -$userid]);
+        WHERE ' . contest_fair() . ((int)$me['band'] > 0 ? ' AND `s`.`band` = ' . (int)$me['band'] : '') . ' AND (`s`.`score`, -`s`.`reached`, -`s`.`userid`) > (?, ?, ?)', [$id, (int)$me['score'], -(int)$me['reached'], -$userid]);
     return ['score' => (int)$me['score'], 'place' => $ahead + 1, 'band' => (int)$me['band'], 'gang' => (int)$me['gang'], 'given' => (int)$me['given'], 'marked' => (int)$me['marked']];
 }
 

@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 @import url("../note.css?1");
 /* A bound notebook, open at a page. The pages you have named stick out at the side. */
 .nb{--paper:#EDE5D0;--dark:#1F1A10;--soft:#5F553D;display:grid;grid-template-columns:minmax(0,1fr) 190px;max-width:920px;margin:0 0 20px}
@@ -31,7 +31,7 @@
 .nb-by{list-style:none;display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 6px;padding:0}.nb-by a{display:flex;align-items:center;min-height:44px;border-bottom:4px solid transparent;font-weight:600}.nb-by li[class] a{color:var(--pen)}.nb-by a.on{border-color:currentColor}
 .nb-lines{list-style:none;margin:0;padding:0}.nb-lines li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid #C9BE9F}.nb-lines div{flex:1;min-width:0;overflow-wrap:anywhere}
 /* a person among the residents has the ring here too, in a gold that shows on paper */
-.nb-lines .real .face{box-shadow:0 0 0 2px var(--paper),0 0 0 4px #A87400}
+.nb-lines .ai .face{box-shadow:0 0 0 2px var(--paper),0 0 0 4px #2F6E94}.nb-lines .real .face{box-shadow:0 0 0 2px var(--paper),0 0 0 4px #A87400}
 .nb-lines div>a{font-weight:700}.nb-lines p{margin:2px 0 0;padding:0 0 2px;width:fit-content;max-width:100%;font-size:16.500px;font-style:italic;text-decoration:underline;text-decoration-color:var(--pen);text-decoration-thickness:3px;text-underline-offset:5px;line-height:1.6}
 .nb-change{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .nb-none{max-width:46ch}.page .nb-none h4{font-size:28px;margin:0 0 6px}.page .nb-none h4,.page .nb-none b{color:var(--dark)}.nb .pager{color:var(--soft)}

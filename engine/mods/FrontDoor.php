@@ -16,7 +16,7 @@ const MCC_FRONT_NEWS = 6;
 function front_strip(): string
 {
     global $db;
-    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0', [time() - MCC_ONLINE_SECONDS]);
+    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0' . cast_not_sql('`userid`'), [time() - MCC_ONLINE_SECONDS]);
     $w = weather_at(1);
     $on = happening_now();
     $bits = [];

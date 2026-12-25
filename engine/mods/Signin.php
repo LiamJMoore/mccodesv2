@@ -117,11 +117,12 @@ function account_name_problem(string $name): string
     if (!preg_match(MCC_NAME_RULE, $name)) {
         return 'A name holds letters, numbers, underscores and single spaces.';
     }
-    return staff_name_taken($name);          // nobody signs up as "Adm1n" (engine/mods/StaffRanks.php)
+    return cast_name_wrong($name) ?: staff_name_taken($name);          // nor as one of the Twelve (engine/mods/Cast.php), and nobody signs up as "Adm1n" (engine/mods/StaffRanks.php)
 }
 
 /**
  * Open an account. Returns the new player's id, or a sentence saying why not.
+ * An empty $email is nobody's: only the Twelve come without one (engine/mods/Cast.php), and register.php asks everybody else.
  * The checks for a name or email already in use and the new row happen under one lock: without it, two forms sent
  * together both found the name free and the game had two players called the same.
  */
@@ -137,10 +138,13 @@ function account_create(string $name, string $password, string $email, string $g
         if ($db->value('SELECT `userid` FROM `users` WHERE `username` = ? OR `login_name` = ? LIMIT 1', [$name, $name]) !== null) {
             return 'Username already in use. Choose another.';
         }
-        if ($db->value('SELECT `userid` FROM `users` WHERE `email` = ? LIMIT 1', [$email]) !== null) {
+        if ($email !== '' && $db->value('SELECT `userid` FROM `users` WHERE `email` = ? LIMIT 1', [$email]) !== null) {
             return 'E-Mail already in use. Choose another.';
         }
         $ref_ip = '';
+        if (cast_is($referrer)) {
+            $referrer = 0;                                                // a machine brings nobody
+        }
         if ($referrer > 0) {
             $ref_ip = $db->value('SELECT `lastip` FROM `users` WHERE `userid` = ? AND `user_level` > 0', [$referrer]);
             $referrer = $ref_ip === null ? 0 : $referrer;                 // nobody by that number: the account is opened all the same

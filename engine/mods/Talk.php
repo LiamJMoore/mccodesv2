@@ -157,7 +157,7 @@ function people_row(array $r, string $under, string $right = '', string $before 
     $id = (int)$r['userid'];
     $tag = trim((string)($r['gangPREF'] ?? '')) !== '' ? "<small class='pp-gang'>" . gang_show($r['gangPREF']) . '</small> ' : '';
     $don = (int)($r['donatordays'] ?? 0) > 0 ? " <span class='tag gold'>Member</span>" : '';
-    $is = (real_person($r) ? 'real' : 'npc') . ($me ? ' me' : '');             // css/people.css: a person stands out from the residents (engine/mods/RealFirst.php)
+    $is = folk_kind($r) . ($me ? ' me' : '');             // css/people.css: a person stands out from the residents (engine/mods/RealFirst.php)
     return "<li class='{$is}'>{$before}<a class='pp-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 44) . "</a><div class='pp-who'>{$tag}<a href='viewuser.php?u={$id}'>"
         . plate_name($id, (string)$r['username']) . '</a>' . ($me ? " <span class='tag'>You</span>" : '') . "{$don}<small>{$under}</small></div>" . ($right !== '' ? "<div class='pp-right'>{$right}</div>" : '') . '</li>';
 }

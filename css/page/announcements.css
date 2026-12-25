@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 /* Announcements: the latest one large, the rest under it by date. */
 .notices-board article{display:grid;grid-template-columns:120px minmax(0,72ch);gap:20px;padding:20px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .notices-board .lead{padding:8px 0 28px;border:0;font-size:19px;line-height:1.55}

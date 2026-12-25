@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 @import url("../note.css?1");
 .pf-real{margin-right:4px}
 /* A profile: a file on somebody. The face and what you can do to them first, then what is known, then what others say. */
@@ -145,3 +145,9 @@
 .sr-plate{display:inline-block;margin-top:10px;padding:.06em .42em 0;border-radius:4px;border:2px solid #17181B;background:#F1EFE6;color:#17181B;font:900 24px/1.25 var(--disp);letter-spacing:.08em}
 /* who is behind a resident (engine/mods/KingmakerView.php) */
 .rp-king{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}.page .rp-king h4{margin:0 0 4px;font-size:22px}.page .rp-king p{margin:0 0 8px}.rp-king ul{margin:0 0 12px;padding:0;list-style:none}.rp-king li{padding:3px 0;color:var(--mute);overflow-wrap:anywhere}.rp-king small{white-space:nowrap}
+/* one of the Twelve (engine/mods/CastView.php) */
+.page .pf-ai{margin-right:4px;background:#17303F;color:#BFE3F7}
+.ca-is{margin:18px 0 22px;padding:16px 20px;border-radius:var(--r);background:var(--card2)}.page .ca-is p{margin:0 0 8px;max-width:72ch}
+.page .ca-is .ca-tag{font:700 25px/1.2 var(--disp);color:var(--ink)}.page .ca-is h4{margin:16px 0 4px}
+.ca-diary{margin:0;padding:0;list-style:none}.ca-diary li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 14px;padding:9px 0;border-top:1px solid var(--line2)}.ca-diary time{color:var(--mute)}.page .ca-diary p{margin:0;overflow-wrap:anywhere}
+@media (max-width:560px){.ca-is{padding:14px}.ca-diary li{grid-template-columns:minmax(0,1fr)}}

@@ -556,7 +556,7 @@ if ($view === 'board') {
             . "<small class='prize'>{$prize}</small><strong>" . ($d === null ? '' : $d['points']) . '</strong></li>';
     }
     echo "</ol><p class='quiet'>It takes " . MCC_MOTORS_PRIZE_MIN . ' points to be paid.</p>';
-    $rated = $db->all('SELECT `g`.`userid`, `g`.`rating`, `g`.`races`, `g`.`wins`, `u`.`username` FROM `v4_motor_garage` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid` WHERE `g`.`races` >= 5 AND `u`.`user_level` <> 0 ORDER BY `g`.`rating` DESC, `g`.`userid` LIMIT 10');
+    $rated = $db->all('SELECT `g`.`userid`, `g`.`rating`, `g`.`races`, `g`.`wins`, `u`.`username` FROM `v4_motor_garage` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid` WHERE `g`.`races` >= 5 AND `u`.`user_level` <> 0' . cast_not_sql() . ' ORDER BY `g`.`rating` DESC, `g`.`userid` LIMIT 10');
     if ($rated) {
         echo "<h4>Best rated</h4><p class='lede'>Everyone starts at 1,000. It moves with every race, more for beating somebody better.</p><ol class='board'>";
         foreach ($rated as $i => $d) {

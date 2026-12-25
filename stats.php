@@ -8,14 +8,14 @@ global $db, $h, $set;
 require_once('globals.php');
 $n = array_map('intval', $db->row("SELECT COUNT(*) AS `players`, SUM(`money`) AS `cash`, SUM(`crystals`) AS `crystals`, SUM(`bankmoney` > -1) AS `accounts`, SUM(IF(`bankmoney` > -1, `bankmoney`, 0)) AS `bank`,
     SUM(`gender` = 'Male') AS `men`, SUM(`gender` = 'Female') AS `women`, SUM(`laston` > ?) AS `today`, SUM(`jail` > 0) AS `jail`, SUM(`hospital` > 0) AS `hospital`,
-    (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0", [time() - 86400]));
-$items = (int)$db->value('SELECT SUM(`v`.`inv_qty`) FROM `inventory` AS `v` INNER JOIN `users` AS `u` ON `u`.`userid` = `v`.`inv_userid` AND `u`.`user_level` <> 0', [], 0);
+    (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0" . cast_not_sql('`userid`'), [time() - 86400]));
+$items = (int)$db->value('SELECT SUM(`v`.`inv_qty`) FROM `inventory` AS `v` INNER JOIN `users` AS `u` ON `u`.`userid` = `v`.`inv_userid` AND `u`.`user_level` <> 0' . cast_not_sql(), [], 0);
 $mail = (int)$db->value('SELECT COUNT(*) FROM `mail`');
 $events = (int)$db->value('SELECT COUNT(*) FROM `events`');
 $gangs = (int)$db->value('SELECT COUNT(*) FROM `gangs` WHERE `gangID` NOT IN (SELECT `gang` FROM `v4_resident_gangs`)');
 // how far people get: one row per level, folded into the ranks
 $ranks = array_fill_keys(MCC_RANKS, 0);
-foreach ($db->all('SELECT `level`, COUNT(*) AS `n` FROM `users` WHERE `user_level` > 0 GROUP BY `level`') as $r) {
+foreach ($db->all('SELECT `level`, COUNT(*) AS `n` FROM `users` WHERE `user_level` > 0' . cast_not_sql('`userid`') . ' GROUP BY `level`') as $r) {
     $ranks[profile_rank((int)$r['level'])] += (int)$r['n'];
 }
 $most = max(1, ...array_values($ranks));

@@ -26,6 +26,12 @@ function real_person(array $r): bool
     return isset($r['user_level']) ? (int)$r['user_level'] !== 0 : !resident_named($r['username'] ?? null);
 }
 
+/** How a row is marked: 'real' for a player, 'ai' for one of the Twelve (Cast.php), who stand among the players and are not taken for one, 'npc' for a resident. */
+function folk_kind(array $r): string
+{
+    return !real_person($r) ? 'npc' : (cast_named((string)($r['username'] ?? '')) || cast_is((int)($r['userid'] ?? 0)) ? 'ai' : 'real');
+}
+
 /** What a page was asked for: 'players' unless it says otherwise. */
 function folk_asked(string $key = 'who', string $or = 'players'): string
 {
@@ -76,13 +82,13 @@ function real_list(array $rows, callable $line, string $open = "<ul class='peopl
 function players_about(int $me): int
 {
     global $db;
-    return (int)once("players_about_{$me}", fn (): int => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0 AND `userid` <> ?', [time() - MCC_ONLINE_SECONDS, $me], 0));
+    return (int)once("players_about_{$me}", fn (): int => (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`') . ' AND `userid` <> ?', [time() - MCC_ONLINE_SECONDS, $me], 0));
 }
 
 /** SQL: whether this somebody may be put before player $me by a list of ours. Not whoever follow_open() (Follow.php) leaves out: in federal jail, staff off the boards, or asked not to be named; nor where either has blocked the other. */
 function real_shown_sql(string $u, int $me): string
 {
-    return follow_open($u) . " AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b{$u}` WHERE (`b{$u}`.`bl_ADDER` = {$me} AND `b{$u}`.`bl_ADDED` = `{$u}`.`userid`) OR (`b{$u}`.`bl_ADDER` = `{$u}`.`userid` AND `b{$u}`.`bl_ADDED` = {$me}))";
+    return follow_open($u) . cast_not_sql("`{$u}`.`userid`") . " AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b{$u}` WHERE (`b{$u}`.`bl_ADDER` = {$me} AND `b{$u}`.`bl_ADDED` = `{$u}`.`userid`) OR (`b{$u}`.`bl_ADDER` = `{$u}`.`userid` AND `b{$u}`.`bl_ADDED` = {$me}))";
 }
 
 const MCC_REAL_ROW = '`u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`user_level`, `u`.`signedup`';

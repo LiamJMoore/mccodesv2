@@ -70,7 +70,7 @@ EOF;
         global $db, $userid, $set;
         $IP = (string)$_SERVER['REMOTE_ADDR'];
         $db->run('UPDATE `users` SET `laston` = ?, `lastip` = ?, `lasthome` = ? WHERE `userid` = ?', [(int)$_SERVER['REQUEST_TIME'], $IP, accounts_home($IP), (int)$userid]);
-        if (!$ir['email']) {
+        if (!$ir['email'] && !cast_is((int)$ir['userid'])) {           // the Twelve have none, and nobody to write to (engine/mods/Cast.php)
             plain_page(403, 'Something is wrong with your account', '<p>It has no email address on it, so it cannot be used. Tell ' . $set['game_owner'] . ', who runs the game: your name is <b>' . $ir['username'] . "</b> and your player number is <b>{$ir['userid']}</b>.</p>", [['logout.php', 'Log out']]);
         }
         // engine v4: a fight under way waits for the player; left too long, it ends as walking away (engine/mods/Fight.php)

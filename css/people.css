@@ -6,6 +6,8 @@
 .people li.me{background:#231D0D}
 /* a person among the residents: a gold ring round the face, and a name in full ink. A resident's row is the quieter one */
 .people .real .pp-face .face,.of-contacts .real .face{box-shadow:0 0 0 2px var(--card,#17171A),0 0 0 4px var(--acc)}
+/* one of the Twelve (engine/mods/CastView.php): among the players, and never in gold */
+.people .ai .pp-face .face,.of-contacts .ai .face,.faces.ai .face{box-shadow:0 0 0 2px var(--card,#17171A),0 0 0 4px var(--c-will)}
 .people .npc .pp-who>a:not(:hover){color:#C9C6BE;font-weight:500}
 .folk-tabs small{margin-left:4px;color:var(--mute);font-variant-numeric:tabular-nums}
 .page .folk-then{margin:26px 0 8px}

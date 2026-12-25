@@ -76,7 +76,7 @@ if ($rows)
         $npc = locked_kind($r) === 'residents';
         $shown += $npc ? 1 : 0;
         $why = $npc ? str_replace(' ' . MCC_RESIDENT_MARK, '', (string) $r['hospreason']) : $r['hospreason'];         // one mark to a row is enough
-        echo $apart($r) . '<li' . (real_person($r) ? " class='real'" : '') . "><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($why) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
+        echo $apart($r) . '<li' . (real_person($r) ? " class='" . folk_kind($r) . "'" : '') . "><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($why) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
     }
     echo '</ul>' . locked_rest($in, $shown, 'further down the corridor');
 }

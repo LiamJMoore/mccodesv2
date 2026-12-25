@@ -253,7 +253,7 @@ function showcase_ranks(array $r, array $case): array
     }
     if ($earned) {
         $keys = array_map('strval', array_keys($earned));
-        $out['rare'] = array_map('intval', array_column($db->all('SELECT `ach`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN (' . implode(', ', array_fill(0, count($keys), '?')) . ') GROUP BY `ach` ORDER BY `n`, `ach`', $keys), 'n', 'ach'));
+        $out['rare'] = array_map('intval', array_column($db->all('SELECT `ach`, COUNT(*) AS `n` FROM `v3_achievements` WHERE `ach` IN (' . implode(', ', array_fill(0, count($keys), '?')) . ')' . cast_not_sql('`userid`') . ' GROUP BY `ach` ORDER BY `n`, `ach`', $keys), 'n', 'ach'));
     }
     $db->run('INSERT INTO `v4_showcase` (`userid`, `ranks`, `ranked`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `ranks` = VALUES(`ranks`), `ranked` = VALUES(`ranked`)', [$id, json_encode($out), time()]);
     return $out + $now;

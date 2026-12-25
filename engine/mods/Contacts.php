@@ -168,7 +168,7 @@ function contact_page(string $list, array $ir): void
             $id = (int)$r['userid'];
             $real = real_person($r);
             $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
-            $out = "<li class='" . ($real ? 'real' : 'npc') . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_state($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
+            $out = "<li class='" . folk_kind($r) . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_state($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
             if ($L['comment']) {
                 $note = (string)$r['comment'];
                 $out .= "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
@@ -241,7 +241,7 @@ function mugger_of_the_hour(): ?array
     return once('mugger_hour', function () {
         global $db;
         return $db->row("SELECT `a`.`attacker` AS `userid`, `u`.`username`, SUM(`a`.`stole`) AS `total`, COUNT(*) AS `muggings` FROM `attacklogs` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`attacker`
-            WHERE `a`.`time` > ? AND `a`.`result` = 'won' AND `a`.`stole` > 0 AND `u`.`user_level` <> 0 GROUP BY `a`.`attacker`, `u`.`username` ORDER BY `total` DESC, `a`.`attacker` LIMIT 1", [time() - 3600]);
+            WHERE `a`.`time` > ? AND `a`.`result` = 'won' AND `a`.`stole` > 0 AND `u`.`user_level` <> 0" . cast_not_sql() . " GROUP BY `a`.`attacker`, `u`.`username` ORDER BY `total` DESC, `a`.`attacker` LIMIT 1", [time() - 3600]);
     });
 }
 

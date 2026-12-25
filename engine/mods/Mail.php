@@ -160,9 +160,9 @@ function mailbox_find(string $q, int $not, int $limit = 8): array
     if (strlen($q) < 2) {
         return [];
     }
-    $rows = $db->all("SELECT `userid`, `username`, `level` FROM `users` WHERE `username` LIKE ? AND `userid` <> ? AND `user_level` > 0 ORDER BY `username` LIMIT {$limit}", [$q . '%', $not]);
+    $rows = $db->all("SELECT `userid`, `username`, `level` FROM `users` WHERE `username` LIKE ? AND `userid` <> ? AND `user_level` > 0" . cast_gone_sql('`userid`') . " ORDER BY `username` LIMIT {$limit}", [$q . '%', $not]);
     if (count($rows) < $limit && strlen($q) > 2) {
-        $rows = array_merge($rows, $db->all("SELECT `userid`, `username`, `level` FROM `users` WHERE `username` LIKE ? AND `username` NOT LIKE ? AND `userid` <> ? AND `user_level` > 0 ORDER BY `username` LIMIT " . ($limit - count($rows)), ['%' . $q . '%', $q . '%', $not]));
+        $rows = array_merge($rows, $db->all("SELECT `userid`, `username`, `level` FROM `users` WHERE `username` LIKE ? AND `username` NOT LIKE ? AND `userid` <> ? AND `user_level` > 0" . cast_gone_sql('`userid`') . " ORDER BY `username` LIMIT " . ($limit - count($rows)), ['%' . $q . '%', $q . '%', $not]));
     }
     return $rows;
 }

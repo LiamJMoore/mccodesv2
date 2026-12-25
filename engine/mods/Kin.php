@@ -410,7 +410,7 @@ function kin_changes(array $ir, int $since, bool $wire = true): array
     $out = [];
     $n = fn (int $n, string $one, string $many): string => '<b>' . number_format($n) . '</b> ' . ($n === 1 ? $one : $many);
     $r = $db->row("SELECT (SELECT COALESCE(SUM(`delta`), 0) FROM `v3_ledger` WHERE `userid` = ? AND `at` > ? AND `wallet` = 'money' AND `delta` > 0) AS `earned`,
-                          (SELECT COUNT(*) FROM `users` WHERE `signedup` > ? AND `user_level` = 1) AS `joined`, (SELECT `streak` FROM `v3_daily` WHERE `userid` = ?) AS `streak`,
+                          (SELECT COUNT(*) FROM `users` WHERE `signedup` > ? AND `user_level` = 1" . cast_not_sql('`userid`') . ") AS `joined`, (SELECT `streak` FROM `v3_daily` WHERE `userid` = ?) AS `streak`,
                           (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`, (SELECT COUNT(*) FROM `users` WHERE `gang` = ? AND ? > 0) AS `members`,
                           (SELECT COUNT(*) FROM `v4_paper` WHERE `state` = 'printed' AND `decided` > ?) AS `pieces`", [$id, $since, $since, $id, (int)$ir['gang'], (int)$ir['gang'], (int)$ir['gang'], $since]);
     if ((int)$r['streak'] > 0) {
@@ -428,7 +428,7 @@ function kin_changes(array $ir, int $since, bool $wire = true): array
     if ($wire && (int)$r['joined'] > 0) {
         $out[] = ['user', $n((int)$r['joined'], 'new face has', 'new faces have') . ' got off the train.'];
     }
-    $news = $wire ? array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$since]), 'n', 'kind') : [];
+    $news = $wire ? array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND ' . MCC_WIRE_PLAYERS . cast_not_sql('`w`.`userid`') . ' GROUP BY `w`.`kind`', [$since]), 'n', 'kind') : [];
     $done = array_filter([(int)($news['heist'] ?? 0) > 0 ? $n((int)$news['heist'], 'heist', 'heists') : '', (int)($news['boss'] ?? 0) > 0 ? $n((int)$news['boss'], 'line about the Most Wanted', 'lines about the Most Wanted') : '',
         (int)($news['level'] ?? 0) > 0 ? $n((int)$news['level'], 'player making a name', 'players making a name') : '']);
     if ($done) {

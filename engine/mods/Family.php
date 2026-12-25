@@ -344,6 +344,9 @@ function family_draft(int $userid, array $in): ?string
     if ($name !== '' && (strlen($name) < 3 || strlen($name) > 32 || !preg_match(MCC_NAME_RULE, $name))) {
         return 'The heir\'s name is 3 to 32 letters, numbers, underscores and single spaces. Leave it empty to pass on your own.';
     }
+    if ($name !== '' && ($why = cast_name_wrong($name)) !== '') {
+        return $why;
+    }
     if ($name !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$name, $userid]) > 0) {
         return 'Somebody else goes by that name.';
     }
@@ -420,7 +423,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         if (!in_array($p['trait'], family_open_traits($f['traits']), true)) {
             return $say('The family has that already. Tear the papers up and start again.');
         }
-        if ($p['name'] !== '' && preg_match(MCC_NAME_RULE, $p['name']) !== 1) {         // papers drawn up before the rule was this strict
+        if ($p['name'] !== '' && (preg_match(MCC_NAME_RULE, $p['name']) !== 1 || cast_name_wrong($p['name']) !== '')) {         // papers drawn up before the rule was this strict
             return $say('The heir\'s name will not do. Tear the papers up and choose another.');
         }
         if ($p['name'] !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$p['name'], $userid]) > 0) {

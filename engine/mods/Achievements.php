@@ -267,8 +267,8 @@ function achievements_past_take(int $userid): int
 function achievement_holders(string $key): array
 {
     global $db;
-    return [(int)$db->value('SELECT COUNT(*) FROM `v3_achievements` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid` WHERE `a`.`ach` = ? AND `u`.`user_level` <> 0', [$key]),
-        (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0')];
+    return [(int)$db->value('SELECT COUNT(*) FROM `v3_achievements` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`userid` WHERE `a`.`ach` = ? AND `u`.`user_level` <> 0' . cast_not_sql(), [$key]),
+        (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `user_level` <> 0' . cast_not_sql('`userid`'))];
 }
 
 /**

@@ -113,7 +113,7 @@ function harrow_tale_hour(array &$m, int $now): void
         $line = ($known ? harrow_tale_pick('after', $said, $day, true) : null) ?? harrow_tale_pick('quiet', $said, $day, $known);
     }
     if ($line === null || ($rest < MCC_HARROW_TALE[1]
-        && (int)$db->value('SELECT COUNT(*) FROM `v4_wire` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `u`.`user_level` <> 0', [$now - 86400]) >= MCC_RESIDENT_LINES_BUSY[0])) {
+        && (int)$db->value('SELECT COUNT(*) FROM `v4_wire` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `u`.`user_level` <> 0' . cast_not_sql(), [$now - 86400]) >= MCC_RESIDENT_LINES_BUSY[0])) {
         return;
     }
     $print = (int)($m['harrow_print'] ?? 0) <= $now - MCC_HARROW_PAPER;

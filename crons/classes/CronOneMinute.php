@@ -66,7 +66,7 @@ final class CronOneMinute extends CronHandler
             $this->updateAffectedRowCnt();
         }
         foreach (['hospital', 'jail'] as $place) {
-            $inside = (int)$this->db->value("SELECT COUNT(*) FROM users WHERE {$place} > 0 AND user_level <> 0");
+            $inside = (int)$this->db->value("SELECT COUNT(*) FROM users WHERE {$place} > 0 AND user_level <> 0" . cast_not_sql('userid'));
             $this->db->exec('UPDATE settings SET conf_value = ? WHERE conf_name = ?', [(string)$inside, $place . '_count']);
             $this->updateAffectedRowCnt();
         }

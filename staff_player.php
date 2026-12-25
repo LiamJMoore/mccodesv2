@@ -205,7 +205,7 @@ function player_list(bool $missing): void
         $vals = ['%' . addcslashes($q, '%_\\') . '%', ctype_digit($q) ? min((int)$q, 2147483647) : 0];
     }
     $where .= match ($kind) {
-        'new' => ' AND `u`.`signedup` > ' . (time() - 7 * 86400),
+        'new' => ' AND `u`.`signedup` > ' . (time() - 7 * 86400) . cast_not_sql(),
         'trouble' => ' AND (`u`.`fedjail` > 0 OR `u`.`mailban` > 0 OR `u`.`forumban` > 0 OR `m`.`until` > ' . time() . ')',
         'staff' => ' AND EXISTS (SELECT 1 FROM `users_roles` AS `ur` WHERE `ur`.`userid` = `u`.`userid` AND `ur`.`staff_role` > 0)',
         default => '',
