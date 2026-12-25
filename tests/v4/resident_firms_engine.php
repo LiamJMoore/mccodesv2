@@ -349,7 +349,8 @@ $db->exec('DELETE FROM `v3_stall_stock`');
 $db->exec("INSERT INTO `itemmarket` (`imITEM`, `imADDER`, `imPRICE`, `imCURRENCY`, `imQTY`) SELECT `item`, 2, 5000000, 'money', 1 FROM `v4_resident_prices` WHERE `ask` > 0");
 $r = $db->row('SELECT * FROM `v4_residents` WHERE `userid` = ?', [$stalls[0]['userid']]);
 $db->exec('UPDATE `users` SET `money` = 500000 WHERE `user_level` = 0');
-for ($i = 0; $i < 20; $i++) {
+// now and then the only thing on it is taken off again
+for ($i = 0; $i < 40 && ($i < 20 || $one('SELECT COUNT(*) FROM `v3_stall_stock`') === 0); $i++) {
     $u = $user((int)$r['userid']);
     resident_as($u, fn (): bool => resident_stall(['trade' => 'pawn'] + $r, $u));
 }
