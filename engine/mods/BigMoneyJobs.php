@@ -99,7 +99,7 @@ function big_job_odds(array $job, array $pulse, string $lean, int $covered, arra
     if ($lean !== 'even') {
         $why[] = $lean === 'soft' ? ['The Hall looks the other way', $o['soft']] : ['The Hall does not look the other way', $o['hard']];
     }
-    if ($pulse['crack'] > (int)$job['due']) {
+    if ($pulse['crack'] > (int)$job['due'] && !string_crack_spares((int)($job['city'] ?? 0), (int)$job['gang'])) {
         $why[] = ['The police are in every doorway', $o['crack']];
     }
     if ($job['kind'] === 'till' && $covered > 0 && $covered !== (int)$job['gang']) {

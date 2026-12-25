@@ -7,6 +7,10 @@ declare(strict_types=1);
  * License: MIT License
  */
 
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass();
+}
 require_once('lib/session.php');
 mcc_session_start();
 $code = $_SESSION['captcha'] ?? '';

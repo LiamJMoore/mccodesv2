@@ -148,6 +148,21 @@ $o = $row((int)$o['id']);
 $event('checkout.session.completed', $done($o, ['subscription' => 'sub_2']));
 check(end($sent)[0] === 'DELETE' && end($sent)[1] === 'subscriptions/sub_1' && member_sub(2)['sub'] === 'sub_2' && (int)$db->value("SELECT COUNT(*) FROM `v4_subs` WHERE `state` <> 'ended'") === 1 && $me()['tier'] === 3, 'a new renewal ends the old one, so nobody pays for two');
 check($event('customer.subscription.updated', $sub, 9000) === 'already' && $event('customer.subscription.deleted', ['id' => 'sub_2', 'status' => 'canceled']) === 'noted' && member_sub(2) === null && $me()['days'] > 60, 'an ended renewal stays ended, and the days already paid for stay');
+// two payment pages open at once: the first to be opened is paid last
+[$one, $two] = array_map(function (int $good) use ($order, $row): array {
+    $o = $order($good, ['renew' => true]);
+    store_checkout($o, 'https://game.example');
+    $db = $GLOBALS['db'];
+    $db->run('UPDATE `v4_orders` SET `session_ref` = ? WHERE `id` = ?', ['cs_tab' . $good, $o['id']]);
+    return $row((int)$o['id']);
+}, [10, 11]);
+$event('checkout.session.completed', $done($two, ['subscription' => 'sub_b']));
+$db->run('UPDATE `v4_orders` SET `paid_at` = `paid_at` - 60 WHERE `id` = ?', [$two['id']]);
+$event('checkout.session.completed', $done($one, ['subscription' => 'sub_a']));
+check(end($sent)[0] === 'DELETE' && end($sent)[1] === 'subscriptions/sub_b' && member_sub(2)['sub'] === 'sub_a', 'the renewal that was paid last is the one that stays, whichever was ordered first', end($sent));
+$n = count($sent);
+check($event('checkout.session.completed', $done($two, ['subscription' => 'sub_b'])) === 'already' && count($sent) === $n && member_sub(2)['sub'] === 'sub_a', 'and hearing of the other again does not end it', array_slice($sent, $n));
+$event('customer.subscription.deleted', ['id' => 'sub_a', 'status' => 'canceled']);
 $db->run('UPDATE `users` SET `donatordays` = 0 WHERE `userid` = 2');
 patron_daily();
 check($me()['tier'] === 0 && patron_has(2, 'bay') === '' && $db->value("SELECT 1 FROM `v3_perks` WHERE `userid` = 2 AND `perk` = 'member'") === null, 'when the days run out, so does the tier and what it lent');

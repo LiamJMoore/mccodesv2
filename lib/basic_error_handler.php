@@ -37,12 +37,20 @@ function error_critical($human_error, $debug_error, $action): void
     $what  = error_plain((string)$human_error);
     $where = error_plain((string)$debug_error);
     $trace = error_trace(is_array($action) && isset($action[0]['function']) ? $action : debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
+    if (is_object($GLOBALS['db'] ?? null) && method_exists($GLOBALS['db'], 'let_go')) {
+        $GLOBALS['db']->let_go();
+    }
     $ref   = error_note($what, $where, $trace);
+    // a row held too long, a server that is starting again: it passes, and 503 has Stripe and the crontab come back
+    $status = preg_match('/^(1205|1213|1969|2006|2013|3024)\b/', $what) === 1 ? 503 : 500;
+    if ($status === 503 && !headers_sent()) {
+        header('Retry-After: 10');
+    }
     if (DEBUG || PHP_SAPI === 'cli') {
         $h = static fn (string $t): string => nl2br(htmlspecialchars($t, ENT_QUOTES | ENT_SUBSTITUTE, 'ISO-8859-1'));
         plain_page(500, 'Something broke', "<pre>{$h($what)}\n{$h($where)}\n{$h($trace)}</pre><p class='quiet'>You see this because DEBUG is on in lib/basic_error_handler.php. Players must never see it. Reference {$ref}.</p>", [['index.php', 'Go home']], 'Critical Error', 1);
     }
-    plain_page(500, 'The lights went out', "<p>Something broke on our side and this page stopped half way. If you were in the middle of something, look at how things stand before you do it again.</p>
+    plain_page($status, 'The lights went out', "<p>Something broke on our side and this page stopped half way. If you were in the middle of something, look at how things stand before you do it again.</p>
 <p class='quiet'>Staff can see what happened. If you tell them about it, give them this: <b>{$ref}</b></p>", error_links(), 'Critical Error', 1);
 }
 

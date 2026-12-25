@@ -164,6 +164,10 @@ function resident_strip(string $what, int $city = 0): string
     return "<p class='quiet rs-strip'>" . ($names ? implode(', ', $names) . ' and ' : '') . $last . (count($rows) === 1 ? ' was' : ' were') . ' in here lately.</p>';
 }
 
+/** What each kind of line in their book is called on the staff pages. */
+const MCC_RESIDENT_BOOK = ['wages' => 'Wages made for them', 'living' => 'Spent on living', 'rent' => 'Rent paid to players', 'toll' => 'Paid at a gate, or for a way round one', 'stock' => 'Paid to shops and finders for stock', 'bought' => 'Bought from players at the market', 'bids' => 'Bid on players\' lots', 'jobs' => 'Paid to players for jobs', 'posts' => 'Wages to players in residents\' companies', 'firms' => 'Drawn from their companies', 'races' => 'Lost to players in races', 'mugged' => 'Taken from players', 'bounties' => 'Paid to players for prices on heads',
+    'shares' => 'Made or lost on shares', 'listed' => 'Things put on the market', 'brought' => 'Things brought for players\' buying orders', 'asked' => 'Things they asked for on buying orders', 'lots' => 'Lots put up', 'between' => 'Deals among themselves', 'fights' => 'Fights among themselves', 'attacks' => 'Attacks on players', 'crimes' => 'Made from crimes', 'jailed' => 'Put in a cell', 'sprung' => 'Got out by a friend', 'prices' => 'Fees for prices on each other', 'opened' => 'Companies opened', 'closed' => 'Companies closed', 'gear' => 'Spent on weapons and coats', 'medicine' => 'Spent on medicine', 'hired' => 'Taken on at a company', 'stall' => 'Stalls stocked', 'sides' => 'Paid to players for a side in a robbery', 'contracts' => 'Paid to their companies by the Hall', 'fines' => 'Taken from their gangs by the police', 'savings' => 'Put by for a company', 'dues' => 'Dues to their gangs', 'deposit' => 'Deposits to stand for Don', 'arrived' => 'Arrived', 'left' => 'Left', 'weddings' => 'Weddings', 'partings' => 'Partings', 'houses' => 'Houses founded'];
+
 /** For the staff page: what they have done to the economy in the last $days days, by kind: kind => [n, money]. */
 function resident_figures(int $days): array
 {

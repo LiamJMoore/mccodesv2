@@ -16,7 +16,7 @@ if (!isset($cities[$city])) {
 }
 $said = '';
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say'], '', $_POST);
+    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'vote') {
@@ -49,6 +49,10 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'say') {
         $why = dons_say($userid, $city, in_str('party', 12, '', $_POST), in_str('stance', 12, '', $_POST));
         $said = $why === null ? play_outcome('win', 'The others have been told', 'You can say something else tomorrow.') : play_outcome('info', 'Nothing said', $why);
+    } elseif ($do === 'gate') {
+        $says = in_choice('says', ['in', 'half', 'shut'], '', $_POST);
+        $why = string_gate_player($userid, $city, $says);
+        $said = $why === null ? play_outcome('info', ['in' => 'The gates are open', 'half' => 'There is a list', 'shut' => 'The gates are shut'][$says], 'The gatekeeper has been told. It costs you nothing, and nobody holds it against you.') : play_outcome('info', 'No change at the gate', $why);
     }
     $cities = hall_state(true);
 }
@@ -111,6 +115,20 @@ if ($is_don) {
         . ($changed ? "<div><b>The policy</b><small>You have changed it once. That is all a week allows.</small></div>"
             : $form('decree', "<label for='decree'>Change the policy</label><span class='row'><select id='decree' name='policy'>{$opts}</select><button class='ghost'>Break your word</button></span><small>Once, and it goes on your record.</small>"))
         . "</div><p class='quiet'>Public works are further down: only you can sign for them. Finish the week with at least one built and the city gives you " . MCC_HALL_STIPEND . ' gold.</p></section>';
+}
+
+// ---- a city is under water, and its people are at the gate (engine/mods/StringsFlood.php)
+$gate = $is_don ? string_gate_for($userid, $city) : null;
+if ($gate !== null) {
+    $g = $gate['gate'];
+    $n = $g['let'] + $g['smuggled'] + $g['climbed'];
+    $from = e(city_name($gate['from']));
+    $does = "<div class='row'>";
+    foreach (['in' => ['Let them in', 'open'], 'half' => ['A fair share', 'quota'], 'shut' => ['Shut the gate', 'shut']] as $k => [$word, $is]) {
+        $does .= "<button name='says' value='{$k}' class='" . ($g['answer'] === $is ? '' : 'ghost') . "'" . ($g['answer'] === $is ? " aria-pressed='true'" : '') . ">{$word}</button>";
+    }
+    echo "<section class='desk'><h4>People from {$from} are at the gate</h4><p>There is water in their streets. " . ($n === 0 ? 'None are in yet' : number_format($n) . ($n === 1 ? ' is in' : ' are in')) . ', and there is room for ' . number_format($g['cap']) . '. ' . ($g['player'] === 2 ? 'The gate does what you told it to.' : 'You have said nothing, so the clerks are letting in a fair share.') . '</p>'
+        . $form('gate', $does . '</div><small>They are residents, and come to live here for a while. Whatever you say costs you nothing. You can change it once an hour.</small>') . '</section>';
 }
 
 // ---- the government of all the cities

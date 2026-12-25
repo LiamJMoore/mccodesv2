@@ -27,6 +27,21 @@ the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input,
 | A script for every page | `js/shell/<name>.js` |
 | Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
 
+## Putting a new version on a running site
+
+`tools/deploy.sh` lays the new files ready beside the site, shuts the gate (`engine/Gate.php`), moves in what differs, brings the
+database up to date (`tools/upgrade.php`) and opens the gate again. If any of it fails the old files come back. What to know when adding to the game:
+
+- Every way in begins with `engine/boot.php`, which asks at the gate first. A root file that does without it has to ask by itself,
+  as `sent.php` does, or it may meet half a version.
+- A schema step is a list of statements, and the game remembers after which of them it was cut off (`engine/Schema.php`). A statement
+  that changes rows is kept together with that mark. One that changes a table commits by itself, so it may be run a second time:
+  write `CREATE TABLE IF NOT EXISTS`. An index or a column that is there already is no fault.
+- Old files must be able to run on the new database: they come back when a version fails, and the database does not. Add; do not rename or drop.
+- A big table is changed while the gate is shut. Keep it to what a slow host does in a minute.
+- A job of the new day (`crons/classes/CronOneDay.php`) that goes through all players uses `updateInBatches()`, or keeps its own place
+  with `upTo()`: what a time limit cuts off goes on with the next run (`v4_cron_left`).
+
 ## The shell
 
 Links put the next page in place of the last (`js/shell/go.js`); without JavaScript they are links.
@@ -66,7 +81,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Power among them | `power.php` | `ResidentSway.php`, `ResidentPower.php`, `PowerView.php` | Who leads the government, the gangs and the companies, and the record of what changed hands. It only reads. `tools/dev/society.php --days=30` lets a development game live a month and says who came out on top |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
 | Follow the Money | `follow.php` | `BigMoney*.php` | Residents' gangs, companies and the Hall pull at each other: envelopes, robberies, contracts, crackdowns, booms and slumps. One house step (`big_step()`), a line in `v4_big_flows` for whatever moves. When gangs merge or split the round goes with them (`big_gang_into()`, `big_gang_split()`). Only residents can lose by it. After `tools/dev/society.php`, `tools/dev/big_money.php` says what it came to |
-| The strings | the staff page for them | `Strings*.php`, `engine/strings/` | What an administrator can set going among the residents: a flood, a sickness, a war, a gang without its head, a government without a majority. `string_pull()` and `string_stop()` do it, `string_step()` (a house step) carries it on, and `StringsView.php` has everything a page shows. A string is an event and never an outcome, it ends by itself, and nothing with a player in it can be chosen: `string_bar()` asks for the form and again under the locks. `string_gate_player()` is for a player who is Don while a city is under water. `v4_string_eco` has who had the money, hour by hour |
+| The strings | `staff_strings.php`, a choice on `cityhall.php` | `Strings*.php`, `engine/strings/` | What an administrator can set going among the residents: a flood, a sickness, a war, a gang without its head, a government without a majority. `string_pull()` and `string_stop()` do it, `string_step()` (a house step) carries it on, and `StringsView.php` has everything a page shows. A string is an event and never an outcome, it ends by itself, and nothing with a player in it can be chosen: `string_bar()` asks for the form and again under the locks. `string_gate_player()` is for a player who is Don while a city is under water. `v4_string_eco` has who had the money, hour by hour |
 | Old Man Harrow | `staff_harrow.php` | `Harrow*.php`, `engine/harrow/` | Nobody has ever seen him, and all residents with anything pay him a share (`harrow_rate()`). An administrator has his chair. What comes in goes into one number in `v4_harrow`, which is in nobody's wallet and never reaches a player. Players never pay: he takes from what a resident spends on living, from savings, from what an owner draws and from a gang's kitty, and leaves alone any company or gang with a player in it. Money a gang needs to ask nobody for dues (`resident_gang_ample()`) stays where it is, because dues come out of the pockets players are paid from, and an owner who was away for longer than two days is billed for one. He tells resident Dons what to do and they may say no (`HarrowOrders.php`). For players everything stays as the Don had chosen it: `own_policy` and `own` in `hall_state()`, also after a scandal, and `big_told()` and `big_told_police()` say when the odds, covers, contracts and moods that touch a player have to go by that. He cannot send police or a scandal while a player has a side in a robbery there. He also spends on gangs, shops and people on the way up (`HarrowVault.php`), and if he asks too much they hide money, plot, and stop paying (`HarrowPlots.php`). To come down while they plot is a promise, whichever button he does it with. The city hears rumours (`HarrowTales.php`) and never who he is, unless he says so himself, once (`harrow_reveal()`). From then on the paper and Earwig have other lines for him (`harrowafter`). Nobody else can take the name (`staff_name_harrow()`), and his lines in the staff log are for administrators (`staff_log_sees()`). `HarrowView.php` draws the room and only reads. `php tools/dev/harrow.php` says what it has come to |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |

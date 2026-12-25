@@ -117,10 +117,10 @@ function resident_round(float $ms, int $most, bool $timer = false, int $steps = 
     return $turns;
 }
 
-/** Milliseconds and turns for the timer, when it last ran at $last and there are $here of them. */
-function resident_timer(int $last, int $now, int $here = 0): array
+/** Milliseconds and turns for the timer, when it last ran at $last and there are $here of them, $late of whom are ten minutes late. When that is too many for more to come (resident_may_come()) a slow host gets longer for as many turns. */
+function resident_timer(int $last, int $now, int $here = 0, int $late = 0): array
 {
-    $most = $here > 2000 ? MCC_ROUND_THRONG : MCC_ROUND_TIMER;
+    $most = $here > 2000 ? MCC_ROUND_THRONG : [$late * MCC_RESIDENT_LATE > $here ? MCC_ROUND_THRONG[0] : MCC_ROUND_TIMER[0], MCC_ROUND_TIMER[1]];
     $times = resident_times($last, $now);
     return [$most[0] * $times, $most[1] * $times];
 }

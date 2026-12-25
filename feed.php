@@ -8,6 +8,10 @@ declare(strict_types=1);
  *   feed.php?face=voice                              a drawing, kept by browsers; no login and no database
  *   POST feed.php?json=1                             hearing a post without leaving the page (js/page/feed.js)
  */
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass(1.0);
+}
 if (isset($_GET['face'])) {
     require __DIR__ . '/engine/Art.php';
     foreach (['PhoneArt', 'SoulsArt', 'FeedArt'] as $f) {
@@ -24,6 +28,9 @@ if (isset($_GET['json'])) {
     $MCC_BOOT = 'public';
     require __DIR__ . '/engine/boot.php';
     global $db, $set, $ir, $userid;
+    if (schema_behind()) {
+        schema_upgrade();
+    }
     $say = function (int $status, array $body): never {
         while (ob_get_level() > 0) {
             ob_end_clean();

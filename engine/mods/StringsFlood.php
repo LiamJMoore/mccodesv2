@@ -18,13 +18,17 @@ declare(strict_types=1);
  *
  * WHO COMES tries the city that looks best to them, and the next one if that one will not have them. Whoever is let in lives there: they have left their post, and look for another by the
  * ordinary rules. A gang that knows a way in takes money for it. A few with a temper climb: half of them meet somebody on the other side, and that is a fight like any other, and half
- * of them a cell. Whoever has tried enough sits on the embankment. When the water is gone most go home and some stay.
+ * of them a cell. Whoever has tried enough sits on the embankment. Some hours after somebody is let in they look for work and for a gang there (string_flood_settle()). When the water is gone
+ * most go home and some stay. If the game stands still meanwhile, the day they have for it begins where it left off.
  *
  * WHAT IT DOES TO THE DONS. Clout when it is over, votes while it is on and for a week after (string_votes()), and a grudge between a gang that stood on a wall and one that stood under it.
  */
 const MCC_FLOOD_TIMES = [6 * 3600, 30 * 3600, 42 * 3600, 66 * 3600];      // from the start: high water, it begins to go, it is gone, it is over
 const MCC_FLOOD_GO = [40, 1200];                 // how many in a hundred leave, and the most there can be
 const MCC_FLOOD_BATCH = 8;                       // people at a time, in one transaction
+const MCC_FLOOD_SHARE = 11;                      // of a hundred who have to leave, how many a city has room for: more than one or two of them are wanted whoever is under water
+const MCC_FLOOD_SETTLE = [2 * 3600, 9 * 3600];   // seconds until somebody who was let in looks for work and for company
+const MCC_FLOOD_LATE = 3600;                     // a look that comes later than this was the game standing still, and is not taken off the time to go home
 const MCC_FLOOD_TRIES = 4;                       // gates before the embankment
 const MCC_FLOOD_TOLL = [2, 5, 500, 25000];       // percent of what they have on them, the most for one of them, and the most a city can make
 const MCC_FLOOD_WAY = [300, 1500];               // dollars for a way round a gate
@@ -49,6 +53,22 @@ const MCC_GATE_VOTES = [
 ];
 /** Nobody a player is counting on, nobody with a lot or an office at stake. `r` is the resident. */
 const MCC_FLOOD_FREE = MCC_STRING_FREE . ' AND ' . MCC_RESIDENT_FREE_SQL;
+
+/** The same, and nobody who sits beside a player: in a gang with one in it, or at a post in a company with one at another. As SQL about `r` and `u`. Two small queries. */
+function string_flood_free_sql(): string
+{
+    global $db;
+    $gangs = array_column($db->all('SELECT DISTINCT `x`.`gang` FROM `v4_resident_gangs` AS `x` INNER JOIN `users` AS `p` ON `p`.`gang` = `x`.`gang` AND `p`.`user_level` <> 0'), 'gang');
+    $crew = array_column($db->all('SELECT DISTINCT `s`.`userid` FROM `v4_firm_staff` AS `q` INNER JOIN `users` AS `p` ON `p`.`userid` = `q`.`userid` AND `p`.`user_level` <> 0 INNER JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = `q`.`firm`'), 'userid');
+    return MCC_FLOOD_FREE . ($gangs ? ' AND `u`.`gang` NOT IN (' . implode(', ', array_map('intval', $gangs)) . ')' : '') . ($crew ? ' AND `u`.`userid` NOT IN (' . implode(', ', array_map('intval', $crew)) . ')' : '');
+}
+
+/** Which of these may be on the road now: id => anything. */
+function string_flood_free(array $ids): array
+{
+    global $db;
+    return $ids ? array_flip(array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` IN (' . implode(', ', array_map('intval', $ids)) . ') AND ' . string_flood_free_sql()), 'userid'))) : [];
+}
 
 /* ---- the water ---- */
 
@@ -92,7 +112,7 @@ function string_flood_go(int $id, array $args, int $now): array
     $goes = hall_case_sql('`r`.`temper`', ['nervy' => 20, 'kind' => 8, 'sly' => 4, 'hot' => -8, 'proud' => -14]);
     $n = $db->exec("INSERT INTO `v4_string_people` (`string`, `userid`, `from_city`, `gang`, `next`) SELECT {$id}, `r`.`userid`, {$city}, `u`.`gang`, {$now} + 1200 + {$first} * 1800 + {$roll} % 36000 + CRC32(CONCAT(`r`.`userid`, '/{$id}')) % 7200
         FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` = {$city} AND `u`.`location` = {$city} AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . MCC_FLOOD_FREE . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
+        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . string_flood_free_sql() . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
     if ($n < 1) {
         string_no('Everybody who lives there is out of town or has a reason to stay.');
     }
@@ -102,17 +122,21 @@ function string_flood_go(int $id, array $args, int $now): array
         if ($c === $city) {
             continue;
         }
-        $db->insert('v4_string_gates', ['string' => $id, 'city' => $c, 'don' => $x['don'], 'player' => $x['don'] > 0 && !resident_named($x['don_name']) ? 1 : 0, 'cap' => string_gate_room($homes[$c] ?? 0), 'next' => $now + 90 + 80 * $i++]);
+        $db->insert('v4_string_gates', ['string' => $id, 'city' => $c, 'don' => $x['don'], 'player' => $x['don'] > 0 && !resident_named($x['don_name']) ? 1 : 0, 'cap' => string_gate_room($homes[$c] ?? 0, $n), 'next' => $now + 90 + 80 * $i++]);
     }
     string_tell('flood', string_line('flood', (string)$id, ['city' => city_name($city)]), $city, $n);
     string_pulse_again($city);
     return ['phase' => 'rising', 'next' => $now + 90, 'ends' => $now + MCC_FLOOD_TIMES[3], 'st' => ['at' => array_map(fn (int $t): int => $now + $t, array_slice(MCC_FLOOD_TIMES, 0, 3)), 'left' => $n, 'said' => 1, 'ans' => []]];
 }
 
-/** How many strangers a city has room for, by how many live in it: the last bench of a small one is soon taken. */
-function string_gate_room(int $folk): int
+/**
+ * How many strangers a city has room for: by how many live in it, the last bench of a small one being soon taken, and by how many are on the road. No city has made up beds for more than its
+ * share of them, so there are people at the gates whether it is a big city or a small one that is under water.
+ */
+function string_gate_room(int $folk, int $left): int
 {
-    return $folk < 40 ? max(5, min(20, intdiv($folk, 2))) : max(20, min(400, intdiv($folk, 5)));
+    $beds = $folk < 40 ? max(5, min(20, intdiv($folk, 2))) : max(20, min(400, intdiv($folk, 5)));
+    return max(2, min($beds, (int)ceil($left * MCC_FLOOD_SHARE / 100)));
 }
 
 /** How many may come in under an answer, all told. */
@@ -194,10 +218,16 @@ function string_gate_look(array &$s, array $g, int $now): void
     $name = $c['name'];
     $new = $c['don'] !== $g['don'];                      // the office has changed hands since
     $player = $c['don'] > 0 && !resident_named($c['don_name']);
-    $set = ['asked' => $now, 'next' => $now + 3600 + crc32("{$g['string']}/{$g['city']}") % 600];
+    $set = ['next' => $now + 3600 + crc32("{$g['string']}/{$g['city']}") % 600];
     if ($new) {
         $set += ['don' => $c['don'], 'player' => $player ? 1 : 0, 'changes' => max(0, $g['changes'] - 1)];
         $g = $set + $g;
+    }
+    if ($g['player'] < 2) {
+        $set['asked'] = $now;                            // of a player who has said something it is when they said it, and they may say something else an hour after that
+    } elseif (($s['st']['ans'][$g['city']] ?? '') !== $g['answer']) {
+        $s['st']['ans'][$g['city']] = $g['answer'];      // and the shops there have heard it by now
+        string_pulse_again($g['city']);
     }
     if ($player) {                                       // nobody asks them, and the clerks let in a fair share
         if ($g['player'] < 2) {
@@ -316,12 +346,15 @@ function string_gate_player(int $userid, int $city, string $says): ?string
             if ($g === null) {
                 string_no('There is nobody at the gate.');
             }
-            if ((int)$g['player'] === 2 && (int)$g['asked'] > time() - 3600 && $g['answer'] !== $to[0]) {
+            if ((int)$g['player'] === 2 && (int)$g['don'] === $userid && $g['answer'] === $to[0]) {
+                return null;                             // they know
+            }
+            if ((int)$g['player'] === 2 && (int)$g['asked'] > time() - 3600) {
                 string_no('You told them something else a moment ago. The gatekeeper wants an hour to get used to it.');
             }
             $past = [...(json_decode((string)$g['past'], true) ?: []), [time(), $to[0], '']];
-            $db->exec("UPDATE `v4_string_gates` SET `don` = ?, `player` = 2, `answer` = ?, `quota` = ?, `said` = '', `why` = '[]', `past` = ?, `asked` = ? WHERE `string` = ? AND `city` = ?",
-                [$userid, $to[0], intdiv((int)$g['cap'], $to[1]), json_encode(array_slice($past, -8)), time(), $string, $city]);
+            $db->exec("UPDATE `v4_string_gates` SET `don` = ?, `player` = 2, `answer` = ?, `quota` = ?, `said` = '', `why` = '[]', `past` = ?, `asked` = ?, `next` = ? WHERE `string` = ? AND `city` = ?",
+                [$userid, $to[0], intdiv((int)$g['cap'], $to[1]), json_encode(array_slice($past, -8)), time(), time(), $string, $city]);
             return null;
         });
     } catch (DomainException $no) {
@@ -366,6 +399,12 @@ function string_flood_step(array &$s, int $now): int
             return $now;
         }
     }
+    // whoever has been let in looks round, one at a time
+    $new = $db->row('SELECT `userid`, `to_city` FROM `v4_string_people` WHERE `string` = ? AND `state` IN (1, 2) AND `next` BETWEEN 1 AND ? ORDER BY `next`, `userid` LIMIT 1', [$s['id'], $now]);
+    if ($new !== null) {
+        string_flood_settle($s['id'], (int)$new['userid'], (int)$new['to_city']);
+        return $now;
+    }
     if (string_feed($s['st'], $s['city'], MCC_FLOOD_TRADE[$water], $now)) {
         return $now;
     }
@@ -387,11 +426,12 @@ function string_flood_wants(array $p, array $g, array $city, array $here, array 
     if (in_array((string)$g['city'], explode(',', $p['tried']), true) && !$room) {
         return null;                                     // they have been there, and nothing has changed
     }
-    $n = ['open' => 34, 'quota' => 24, 'toll' => 14, 'shut' => -14, 'guard' => -34][$g['answer']] - ($room || in_array($g['answer'], ['shut', 'guard'], true) ? 0 : 30);
+    // what they have heard about it, which is not much: half of those at a gate only learn there what it says
+    $n = ['open' => 24, 'quota' => 18, 'toll' => 10, 'shut' => 0, 'guard' => -10][$g['answer']] - ($room || in_array($g['answer'], ['shut', 'guard'], true) ? 0 : 30);
     $n += isset($mates[(int)$p['gang']][$g['city']]) ? 25 : 0;
     $n -= $rival === $g['city'] ? 15 : 0;
     $n += $g['answer'] === 'shut' && $p['temper'] === 'sly' ? 15 : 0;
-    $n += in_array($g['answer'], ['shut', 'guard'], true) && in_array($p['temper'], ['hot', 'proud'], true) ? 18 : 0;
+    $n += in_array($g['answer'], ['shut', 'guard'], true) && in_array($p['temper'], ['hot', 'proud'], true) ? 16 : 0;
     return $n - intdiv(abs($city['min_level'] - $here['min_level']), 4) + random_int(0, 40);         // word on the road is not always right
 }
 
@@ -423,6 +463,7 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
         }
         $users = array_column($db->all("SELECT `userid`, `level`, `location`, `money`, `hospital`, `jail`, `gang` FROM `users` WHERE `userid` IN ({$in}) AND `user_level` = 0 ORDER BY `userid` FOR UPDATE"), null, 'userid');
         $people = $db->all("SELECT `p`.*, `r`.`temper`, `r`.`home` FROM `v4_string_people` AS `p` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `p`.`userid` AND `r`.`state` = 1 WHERE `p`.`string` = ? AND `p`.`userid` IN ({$in}) AND `p`.`state` IN (0, 3) AND `p`.`next` <= ? ORDER BY `p`.`userid`", [$s['id'], $now]);
+        $free = string_flood_free($ids);                 // asked again now that they are held: it may be a day since they packed
         $add = $paid = [];
         $count = function (int $c, string $what, int $n = 1) use (&$add): void {
             $add[$c][$what] = ($add[$c][$what] ?? 0) + $n;
@@ -433,6 +474,10 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
             $u = $users[$id] ?? null;
             if ($u === null || (int)$p['home'] !== $s['city']) {
                 $db->exec('UPDATE `v4_string_people` SET `state` = 5 WHERE `string` = ? AND `userid` = ?', [$s['id'], $id]);       // they have moved of their own accord
+                continue;
+            }
+            if (!isset($free[$id])) {                    // somebody a player is counting on by now, a Don, or with a player beside them: they stay
+                $db->exec('UPDATE `v4_string_people` SET `state` = ? WHERE `string` = ? AND `userid` = ?', [$p['tried'] === '' ? 5 : 7, $s['id'], $id]);
                 continue;
             }
             if (isset($busy[$id]) || (int)$u['hospital'] > 0 || (int)$u['jail'] > 0 || (int)$u['location'] !== $s['city']) {
@@ -501,7 +546,7 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
                 }
                 $db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = ? AND `user_level` = 0', [$best, $id]);
                 $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$best, $id]);
-                $db->exec('UPDATE `v4_string_people` SET `state` = ?, `to_city` = ?, `next` = 0 WHERE `string` = ? AND `userid` = ?', [$come, $best, $s['id'], $id]);
+                $db->exec('UPDATE `v4_string_people` SET `state` = ?, `to_city` = ?, `next` = ? WHERE `string` = ? AND `userid` = ?', [$come, $best, $now + random_int(...MCC_FLOOD_SETTLE), $s['id'], $id]);
             }
             unset($g);
         }
@@ -533,13 +578,30 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
     }
 }
 
+/** Somebody who has been let in asks for work at the companies of residents there and has a word with a gang, by the rules any of them go by. One who lives somewhere else by now has settled already. */
+function string_flood_settle(int $string, int $id, int $city): void
+{
+    global $db;
+    $db->exec('UPDATE `v4_string_people` SET `next` = 0 WHERE `string` = ? AND `userid` = ?', [$string, $id]);
+    $r = $db->row('SELECT * FROM `v4_residents` WHERE `userid` = ? AND `state` = 1 AND `home` = ?', [$id, $city]);
+    $u = $db->row('SELECT * FROM `users` WHERE `userid` = ? AND `user_level` = 0 AND `hospital` = 0 AND `jail` = 0', [$id]);
+    if ($r === null || $u === null) {
+        return;
+    }
+    $did = fn (string $what): int => $db->exec("UPDATE `v4_string_gates` SET `{$what}` = `{$what}` + 1 WHERE `string` = ? AND `city` = ?", [$string, $city]);
+    big_try(fn () => resident_firm_ask($id, (int)$u['level'], $city) > 0 && $did('worked'), fn () => null);
+    if ((int)$u['gang'] === 0 && resident_club_wants($id) !== '') {
+        big_try(fn () => resident_club_join($r, $u, resident_club($id), $city) && $did('joined'), fn () => null);
+    }
+}
+
 /** One of them goes over a wall with guards on it: a cell, or somebody on the other side, by the rules of any fight between two of them. Whoever wins it is in. */
 function string_flood_climb(array &$s, int $id, int $city, int $now): void
 {
     global $db;
     $job = (int)$db->value('SELECT `s`.`firm` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `s`.`userid` = ? AND `f`.`npc` = 1', [$id], 0);
     $me = $db->row('SELECT `level`, `gang` FROM `users` WHERE `userid` = ?', [$id]);
-    $guards = random_int(1, 2) === 1 || $me === null ? [] : $db->all('SELECT `u`.`userid` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND `r`.`state` = 1 AND `r`.`home` = ? AND `r`.`temper` IN (\'hot\', \'proud\', \'cold\') AND ' . MCC_STRING_FREE . '
+    $guards = random_int(1, 2) === 1 || $me === null ? [] : $db->all('SELECT `u`.`userid` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND `r`.`state` = 1 AND `r`.`home` = ? AND `r`.`temper` IN (\'hot\', \'proud\', \'cold\') AND ' . string_flood_free_sql() . '
         AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`energy` >= `u`.`maxenergy` / 2 AND `u`.`hp` >= `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR (`u`.`gang` <> ? AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE (`w`.`warDECLARER` = `u`.`gang` AND `w`.`warDECLARED` = ?) OR (`w`.`warDECLARED` = `u`.`gang` AND `w`.`warDECLARER` = ?)))) ORDER BY `u`.`level` LIMIT 20',
         [$city, (int)$me['level'], (int)$me['level'] + 25, $city, (int)$me['gang'], (int)$me['gang'], (int)$me['gang']]);
     $guard = $guards ? (int)$guards[array_rand($guards)]['userid'] : 0;
@@ -549,7 +611,7 @@ function string_flood_climb(array &$s, int $id, int $city, int $now): void
         sort($both);
         $users = array_column($db->all('SELECT * FROM `users` WHERE `userid` IN (' . implode(', ', $both) . ') ORDER BY `userid` FOR UPDATE'), null, 'userid');
         $me = $users[$id] ?? null;
-        if ($me === null || (int)$me['user_level'] !== 0 || (int)$me['hospital'] > 0 || (int)$me['jail'] > 0 || (int)$me['location'] !== $s['city'] || resident_held($id) || !string_free([$id])
+        if ($me === null || (int)$me['user_level'] !== 0 || (int)$me['hospital'] > 0 || (int)$me['jail'] > 0 || (int)$me['location'] !== $s['city'] || resident_held($id) || !isset(string_flood_free([$id])[$id])
             || $db->value('SELECT 1 FROM `v4_string_people` WHERE `string` = ? AND `userid` = ? AND `state` IN (0, 3)', [$s['id'], $id]) === null) {
             return;
         }
@@ -571,7 +633,7 @@ function string_flood_climb(array &$s, int $id, int $city, int $now): void
                 firm_save($f);
             }
             $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $id]);
-            $to(1, 0, 'climbed');
+            $to(1, $now + random_int(...MCC_FLOOD_SETTLE), 'climbed');
         } else {
             $db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = ? AND `user_level` = 0', [$s['city'], $id]);
             resident_jailed($id, random_int(60, 180), string_line('climbed', "{$s['id']}/{$id}"));
@@ -594,13 +656,14 @@ function string_flood_home(array &$s, int $now): void
     $gates = string_gates($s['id']);
     $asked = array_filter($gates, fn (array $g): bool => $g['answer'] !== '');
     $feuds = [];
+    $biggest = fn (int $c): int => (int)$db->value('SELECT `gang` FROM `v4_resident_gangs` WHERE `city` = ? ORDER BY `members` DESC, `gang` LIMIT 1', [$c], 0);
     // the gang that stood on the wall, and the one that most of those under it were in
     $theirs = $db->all('SELECT `gang`, `tried` FROM `v4_string_people` WHERE `string` = ? AND `gang` > 0 AND `tried` <> \'\'', [$s['id']]);
     foreach ($asked as $c => $g) {
         if (in_array($g['answer'], ['shut', 'guard'], true) && $g['player'] === 0 && $g['turned'] >= 5) {
             $under = array_count_values(array_column(array_filter($theirs, fn (array $t): bool => in_array((string)$c, explode(',', $t['tried']), true)), 'gang'));
             arsort($under);
-            $wall = (int)$db->value('SELECT `gang` FROM `v4_resident_gangs` WHERE `city` = ? AND `foe` = 0 ORDER BY `members` DESC, `gang` LIMIT 1', [$c], 0);
+            $wall = $biggest($c);
             foreach (array_keys($under) as $u) {
                 if ($wall > 0 && $u !== $wall && count($feuds) < 3 && !isset($feuds[$u])) {
                     $feuds[$u] = [$wall, $c];
@@ -609,6 +672,20 @@ function string_flood_home(array &$s, int $now): void
             }
         }
     }
+    // (a war lost some time ago is an old story beside this. Whoever walked out on them is not.)
+    // hardly anybody in ten thousand is in a gang, so none of them may have been under a wall. Their neighbours were: the gangs of the wet city take it up with one from the city that sent most of them away
+    uasort($asked, fn (array $a, array $b): int => [$b['turned'], $a['city']] <=> [$a['turned'], $b['city']]);
+    foreach ($asked as $c => $g) {
+        if ($g['player'] === 0 && $g['turned'] >= 5 && $g['answer'] !== 'open' && ($wall = $biggest($c)) > 0) {
+            foreach ($db->all('SELECT `gang` FROM `v4_resident_gangs` WHERE `city` = ? AND `foe_why` <> \'split\' AND `gang` <> ? ORDER BY `members` DESC, `gang` LIMIT 3', [$s['city'], $wall]) as $x) {
+                if (count($feuds) < 3 && !isset($feuds[(int)$x['gang']])) {
+                    $feuds[(int)$x['gang']] = [$wall, $c];
+                }
+            }
+            break;
+        }
+    }
+    ksort($asked);
     $db->transaction(function () use ($db, $s, $now, $asked, $feuds): void {
         foreach ($asked as $c => $g) {
             $n = MCC_GATES[$g['answer']][2];
@@ -622,12 +699,12 @@ function string_flood_home(array &$s, int $now): void
             }
         }
         foreach ($feuds as $under => [$wall, $c]) {
-            if (!string_players_in([$under, $wall], true) && $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'gate' WHERE `gang` = ? AND `foe` = 0", [$wall, $under]) === 1) {
+            if (!string_players_in([$under, $wall], true) && $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'gate' WHERE `gang` = ? AND `foe_why` <> 'split'", [$wall, $under]) === 1) {
                 power_note('gang', 'gate', string_line('gate_feud', "{$s['id']}/{$under}", ['gang' => string_gang_name($under), 'wall' => string_gang_name($wall), 'city' => city_name($c)]), ['weight' => 2, 'city' => $c, 'gang' => $under]);
             }
         }
         // whoever never got in has not gone anywhere, and the rest come to a decision in the next sixteen hours
-        $db->exec('UPDATE `v4_string_people` SET `state` = 5 WHERE `string` = ? AND `state` IN (0, 3)', [$s['id']]);
+        $db->exec('UPDATE `v4_string_people` SET `state` = 7 WHERE `string` = ? AND `state` IN (0, 3)', [$s['id']]);
         $db->exec("UPDATE `v4_string_people` SET `next` = ? + CRC32(CONCAT(`userid`, '/home')) % 57600 WHERE `string` = ? AND `state` IN (1, 2, 4)", [$now, $s['id']]);
         $in = array_sum(array_column($asked, 'let')) + array_sum(array_column($asked, 'smuggled')) + array_sum(array_column($asked, 'climbed'));
         string_tell('flood', string_line($in > 0 ? 'flood_gone' : 'flood_gone_none', (string)$s['id'], ['city' => city_name($s['city']), 'n' => number_format($in)]), $s['city'], $in);
@@ -641,6 +718,9 @@ function string_flood_home(array &$s, int $now): void
 function string_flood_back(array &$s, int $now): int
 {
     global $db;
+    if ($now - $s['next'] > MCC_FLOOD_LATE) {
+        $s['ends'] += $now - $s['next'];                 // the game stood still, and nobody made up their mind meanwhile
+    }
     if ($now >= $s['ends']) {
         return 0;
     }
@@ -653,16 +733,16 @@ function string_flood_back(array &$s, int $now): int
     $in = implode(', ', $ids);
     $jobs = array_column($db->all("SELECT `s`.`userid`, `s`.`firm`, `f`.`city` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `s`.`userid` IN ({$in}) AND `f`.`npc` = 1 ORDER BY `s`.`firm`"), null, 'userid');
     $pull = array_flip(array_map('intval', [...array_column($db->all("SELECT `owner` FROM `v4_firms` WHERE `owner` IN ({$in}) AND `state` <> 'closed'"), 'owner'), ...array_column($db->all("SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangPRESIDENT` IN ({$in})"), 'gangPRESIDENT')]));
-    $free = array_flip(array_map('intval', array_column($db->all("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN ({$in}) AND " . MCC_FLOOD_FREE), 'userid')));
     $busy = string_busy($ids);
     $gates = string_gates($s['id']);
     $quit = [];
-    $db->transaction(function () use ($db, $s, $ids, $in, $jobs, $pull, $free, $busy, $gates, $now, &$quit): void {
+    $db->transaction(function () use ($db, $s, $ids, $in, $jobs, $pull, $busy, $gates, $now, &$quit): void {
         $firms = [];
         foreach (array_unique(array_map('intval', array_column($jobs, 'firm'))) as $f) {
             $firms[$f] = big_firm($f);
         }
         $users = array_column($db->all("SELECT `userid`, `username`, `location`, `hospital`, `jail`, `gang` FROM `users` WHERE `userid` IN ({$in}) AND `user_level` = 0 ORDER BY `userid` FOR UPDATE"), null, 'userid');
+        $free = string_flood_free($ids);
         $add = [];
         foreach ($db->all("SELECT `p`.*, `r`.`home` FROM `v4_string_people` AS `p` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `p`.`userid` WHERE `p`.`string` = ? AND `p`.`userid` IN ({$in}) AND `p`.`state` IN (1, 2, 4) ORDER BY `p`.`userid`", [$s['id']]) as $p) {
             [$id, $c] = [(int)$p['userid'], (int)$p['to_city']];
@@ -676,7 +756,7 @@ function string_flood_back(array &$s, int $now): int
             $back = fn (): int => $db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = ? AND `user_level` = 0 AND `location` = ? AND `hospital` = 0 AND `jail` = 0 AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `t` WHERE `t`.`userid` = `users`.`userid`)', [$s['city'], $id, $c]);
             if ((int)$p['state'] === 4) {                // they were never let in: out of the bed and home
                 $back();
-                $over(5);
+                $over(7);
                 continue;
             }
             $job = $jobs[$id] ?? null;
@@ -723,12 +803,25 @@ function string_flood_stop(array $s, int $now): ?string
     return null;
 }
 
+/** How many of them are where: by state, 0 to 7. */
+function string_flood_people(int $string): array
+{
+    global $db;
+    $n = array_fill(0, 8, 0);
+    foreach ($db->all('SELECT `state`, COUNT(*) AS `n` FROM `v4_string_people` WHERE `string` = ? GROUP BY `state`', [$string]) as $r) {
+        $n[(int)$r['state']] = (int)$r['n'];
+    }
+    return $n;
+}
+
 /** Whoever has not made up their mind has, by not doing so. */
 function string_flood_over(array $s): void
 {
     global $db;
     $db->exec('UPDATE `v4_string_gates` AS `g` SET `g`.`stayed` = `g`.`stayed` + (SELECT COUNT(*) FROM `v4_string_people` AS `p` WHERE `p`.`string` = `g`.`string` AND `p`.`to_city` = `g`.`city` AND `p`.`state` IN (1, 2)) WHERE `g`.`string` = ?', [$s['id']]);
-    $db->exec('UPDATE `v4_string_people` SET `state` = IF(`state` IN (1, 2), 6, 5) WHERE `string` = ? AND `state` < 5', [$s['id']]);
+    $db->exec('UPDATE `v4_string_people` SET `state` = IF(`state` IN (1, 2), 6, 7) WHERE `string` = ? AND `state` < 5', [$s['id']]);
+    $s['st']['people'] = string_flood_people($s['id']);   // the rows go after a month, and this stays with the string
+    string_keep($s);
     $gates = string_gates($s['id']);
     string_pulse_again($s['city'], ...array_keys($gates));
     $stayed = array_column($gates, 'stayed', 'city');

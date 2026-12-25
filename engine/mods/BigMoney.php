@@ -322,7 +322,7 @@ function big_cover_new(int $city): bool
     global $db;
     $free = $db->all("SELECT `f`.`id` FROM `v4_firms` AS `f` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND NOT EXISTS (SELECT 1 FROM `v4_big_covers` AS `c` WHERE `c`.`firm` = `f`.`id`) ORDER BY `f`.`id`", [$city]);
     $gang = $free ? big_collector($city) : 0;
-    if ($gang === 0 || (big_cracked($city) && !(big_told_police($city) && string_players_in([$gang])))) {
+    if ($gang === 0 || (big_cracked($city) && !string_crack_spares($city, $gang))) {
         return false;
     }
     $f = big_firm((int)$free[random_int(0, count($free) - 1)]['id']);
@@ -382,7 +382,7 @@ function big_cover_day(int $firm, ?int $dice = null): void
     [$them, $shop] = [big_name($g['gangNAME']), big_name($f['name'])];
     $pulse = big_pulse($city);
     // with the police in every doorway nobody comes for it, and some find that they can do without. Not when somebody sent for them, and the gang has a player in it
-    if ($pulse['crack'] > time() && !(big_told_police($city) && string_players_in([$gang]))) {
+    if ($pulse['crack'] > time() && !string_crack_spares($city, $gang)) {
         if (($dice ?? random_int(1, 100)) <= MCC_BIG_FREE) {
             $db->exec('DELETE FROM `v4_big_covers` WHERE `firm` = ?', [$firm]);
             big_flow($city, 'drop', ['gang', $gang, $them], ['firm', $firm, $shop], 0, 5, "{$shop} pays nobody any more. {$them} would have a word about it, but there is a policeman in the doorway.");
