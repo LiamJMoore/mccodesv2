@@ -22,7 +22,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
-$o = getopt('', ['days:', 'every:', 'tick:', 'again:', 'turns:', 'report', 'child:', 'to:', 'tree:']) + ['every' => 10, 'tick' => 10, 'again' => 2, 'turns' => 3000];
+$o = getopt('', ['days:', 'every:', 'tick:', 'again:', 'turns:', 'report', 'at:', 'child:', 'to:', 'tree:']) + ['every' => 10, 'tick' => 10, 'again' => 2, 'turns' => 3000];
 $root = dirname(__DIR__, 2);
 
 /* ---- the copy ---- */
@@ -291,6 +291,10 @@ if (isset($o['child'])) {
     exit;
 }
 if (isset($o['report'])) {
+    if (isset($o['at'])) {                                     // half way: this week is the city's, not ours
+        $society_now = (int)$o['at'];
+        society_on(0);
+    }
     echo power_report();
     exit;
 }
@@ -334,7 +338,7 @@ for ($at = $now - $days * 86400, $said = 1; $at < $now; $at = $to) {
     $day = intdiv($to - ($now - $days * 86400), 86400);
     if ($day >= $said * max(1, (int)$o['every']) && $to < $now) {
         $said = intdiv($day, max(1, (int)$o['every'])) + 1;
-        printf("\n======== after %d days: %s  (%.0f s)\n%s", $day, date('l j F', $to), (hrtime(true) - $began) / 1e9, shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --report'));
+        printf("\n======== after %d days: %s  (%.0f s)\n%s", $day, date('l j F', $to), (hrtime(true) - $began) / 1e9, shell_exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, __FILE__, '--report', '--at=' . $to, '--tree=' . $tree]))));
         flush();
     }
 }

@@ -113,6 +113,7 @@ $c = power_count();
 check([$c['here'], $c['heads'], $c['gang'], $c['staff'], $c['rest']] === [200, 4, 4, 1, 191], 'everybody is counted once', $c);
 check($c['money'] === 199 * 100 + 1000000 && ($c['ten'] === 1000000 + 900 || function_exists('resident_richest')) && $c['rich'][0][0] === $ids[60], 'no account at the bank is not a debt', $c);
 ($GLOBALS['mcc_resident_steps']['power']['do'])($m);
+($GLOBALS['mcc_resident_steps']['riches']['do'])($m);
 $set = get_site_settings();
 check(power_counted()['here'] === 200 && strlen((string)$set['resident_power']) < 2000, 'and is kept, small, where every page has it already', strlen((string)$set['resident_power']));
 check(str_contains(power_teaser(), "O'Hara") || str_contains(power_teaser(), 'O&#039;Hara'), 'the line on other pages comes from it', power_teaser());

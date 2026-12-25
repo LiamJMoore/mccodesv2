@@ -118,6 +118,8 @@ r = subprocess.run(["php", "tools/dev/society.php", "--days=9", "--tick=60", "--
 out = r.stdout
 check(r.returncode == 0 and "did not come back well" not in out and r.stderr == "", "nine days go by", (r.stderr[-300:], out[-500:]))
 check(out.count("========") == 3 and "after 4 days" in out and "after 9 days: today" in out and "Most powerful:" in out and "Money:" in out and "What the work took" in out, "with a report every four and one at the end")
+half = re.search(r"after 4 days: (\w+ \d+ \w+).*\nCity time: +(\w+ \d+ \w+)", out)
+check(half and half.group(1) == half.group(2), "and half way it is told by the city's own calendar", half and half.groups())
 steps = php("echo implode(' ', array_keys($GLOBALS['mcc_resident_steps']));").split()
 lost = [s for s in steps if not re.search(rf"^  {s} +\d+ times", out, re.M)]
 check(lost == [], "every piece of work there is has been done, whoever's it is", lost)

@@ -12,7 +12,7 @@ declare(strict_types=1);
  * Nothing here moves money, takes an office, or writes to a player. A player who holds a city or leads the government is shown first in their place, in gold,
  * and everything on the page leads to where a player can take it off whoever has it: the vote, the gang's own page, the company, the street.
  *
- * WHAT IT COSTS: three house steps. The count (power_count) looks at every resident once an hour, in the database and not here, and keeps a few figures in the
+ * WHAT IT COSTS: a few house steps. The count (power_count) looks at every resident once an hour, in the database and not here, and keeps a few figures in the
  * settings, so a page or a teaser that wants them asks nothing. The reckoning looks at the first MCC_POWER_RANKED on a Monday. The Wire has a look every
  * twenty minutes. The limits are for the host's sake, not to keep the city small.
  */
@@ -263,21 +263,33 @@ function power_of(int $id): ?array
 
 /**
  * What became of them all, in a few figures: ['at', 'here', 'heads' (run a city, a gang or a company), 'gang' (in one), 'staff' (work for somebody), 'rest', 'dons', 'gangs', 'firms', 'money', 'ten' => what the ten
- * richest have of it, 'rich' => [[userid, name, money], ...], and by name 'head' (and 'head_id'), 'top_gang', 'top_firm', 'top']. It looks at everybody.
+ * richest have of it, 'rich' => [[userid, name, money], ...], and by name 'head' (and 'head_id'), 'top_gang', 'top_firm', 'top']. It looks at everybody, in two halves, so that neither is long for a small host.
  */
 function power_count(): array
 {
+    return power_count_folk() + power_count_money();
+}
+
+function power_count_money(): array
+{
     global $db;
-    $n = $db->row("SELECT COUNT(*) AS `here`, COALESCE(SUM(" . MCC_POWER_MONEY . "), 0) AS `money`, COALESCE(SUM(`t`.`who` IS NOT NULL), 0) AS `heads`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` > 0), 0) AS `gang`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` = 0 AND `s`.`userid` IS NOT NULL), 0) AS `staff`
+    $rich = power_rich();
+    return ['money' => (int)$db->value('SELECT COALESCE(SUM(' . MCC_POWER_MONEY . '), 0) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1'), 'ten' => array_sum(array_column($rich, 'money')),
+        'rich' => array_map(fn (int $id, array $r): array => [$id, $r['name'], $r['money']], array_keys($rich), $rich)];
+}
+
+function power_count_folk(): array
+{
+    global $db;
+    $n = $db->row("SELECT COUNT(*) AS `here`, COALESCE(SUM(`t`.`who` IS NOT NULL), 0) AS `heads`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` > 0), 0) AS `gang`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` = 0 AND `s`.`userid` IS NOT NULL), 0) AS `staff`
         FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `r`.`userid`
         LEFT JOIN (SELECT `userid` AS `who` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` = 0 AND `userid` > 0 UNION SELECT `gangPRESIDENT` FROM `gangs` UNION SELECT `owner` FROM `v4_firms` WHERE `owner` IS NOT NULL AND `state` <> 'closed') AS `t` ON `t`.`who` = `r`.`userid` WHERE `r`.`state` = 1", [turf_week()]);
     $some = $db->row("SELECT (SELECT COUNT(*) FROM `v4_resident_gangs`) AS `gangs`, (SELECT COUNT(*) FROM `v4_firms` AS `f` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `f`.`owner` WHERE `f`.`state` <> 'closed') AS `firms`");
-    $rich = power_rich();
     $g = power_government();
     $first = fn (array $rows): string => $rows ? (string)reset($rows)['name'] : '';
     $n = array_map('intval', $n);
     return ['at' => time(), 'here' => $n['here'], 'heads' => $n['heads'], 'gang' => $n['gang'], 'staff' => $n['staff'], 'rest' => $n['here'] - $n['heads'] - $n['gang'] - $n['staff'], 'dons' => count(array_filter($g['seats'], fn (array $s): bool => $s['don'] > 0 && !$s['player'])),
-        'cities' => count($g['seats']), 'gangs' => (int)$some['gangs'], 'firms' => (int)$some['firms'], 'money' => $n['money'], 'ten' => array_sum(array_column($rich, 'money')), 'rich' => array_map(fn (int $id, array $r): array => [$id, $r['name'], $r['money']], array_keys($rich), $rich),
+        'cities' => count($g['seats']), 'gangs' => (int)$some['gangs'], 'firms' => (int)$some['firms'],
         'head' => $g['name'], 'head_id' => $g['head'], 'top_gang' => $first(power_gangs(1)), 'top_firm' => $first(power_firms(1)), 'top' => $first(power_people(1))];
 }
 
@@ -363,8 +375,19 @@ function power_to_wire(array &$m): bool
     return false;
 }
 
+/** Half of the count, laid over what was kept. */
+function power_keep(array $half): void
+{
+    global $db;
+    $was = json_decode((string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'resident_power'", [], ''), true);
+    resident_set('resident_power', (string)json_encode($half + (is_array($was) ? $was : []), JSON_INVALID_UTF8_SUBSTITUTE));
+}
+
 resident_house_step('power', 3600, function (array &$m): void {
-    resident_set('resident_power', (string)json_encode(power_count(), JSON_INVALID_UTF8_SUBSTITUTE));
+    power_keep(power_count_folk());
+});
+resident_house_step('riches', 3600, function (array &$m): void {
+    power_keep(power_count_money());
 });
 resident_house_step('reckon', 1800, function (array &$m): void {
     if (($m['reckon'] ?? '') !== turf_week()) {
@@ -433,7 +456,7 @@ function power_report(): string
     $c = power_count();
     $g = power_government();
     $pc = fn (int $n): string => $c['here'] > 0 ? round($n * 100 / $c['here'], 1) . '%' : '0%';
-    $out = 'Government:    ' . ($g['name'] !== '' ? $g['name'] . ($g['party'] !== '' ? ", {$g['party']}" : '') . ($g['coalition'] ? ' with ' . implode(', ', $g['coalition']) : '') : 'nobody leads one') . "\n";
+    $out = 'City time:     ' . date('l j F Y') . "\n" . 'Government:    ' . ($g['name'] !== '' ? $g['name'] . ($g['party'] !== '' ? ", {$g['party']}" : '') . ($g['coalition'] ? ' with ' . implode(', ', $g['coalition']) : '') : 'nobody leads one') . "\n";
     foreach ($g['seats'] as $s) {
         $out .= sprintf("    %-16s %s%s\n", $s['name'], $s['runs'] === '' ? 'nobody' : $s['runs'], $s['party'] === '' ? '' : ", {$s['party']}");
     }
