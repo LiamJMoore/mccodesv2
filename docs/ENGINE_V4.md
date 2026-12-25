@@ -60,6 +60,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 |---|---|---|---|
 | Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
 | City Hall | `cityhall.php` | `CityHall.php`, `HallCampaign.php`, `ResidentHall.php`, `HallTable.php`, `engine/hall/` | A Don for each city each week. All the residents of a city count one player's vote between them. `hall_count()` is the count, `hall_government()` the coalition of the Dons |
+| Residents' companies | `firms.php` | `ResidentFirms.php` | Residents with drive put money by, open companies by the players' rules, buy each other out and go bankrupt. They take no trade from players. `resident_firms_top()` and `resident_richest()` say who has what; `tools/dev/resident_days.py` plays sixty days of it on a copy |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
