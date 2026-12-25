@@ -219,7 +219,13 @@ function great_house_html(array $h, int $me): string
     $seats = great_seats(array_keys($living));
     $ids = array_keys($living) ?: [0];
     $sum = (int)$db->value('SELECT COALESCE(SUM(`standing`), 0) FROM `v4_resident_bonds` WHERE `userid` = ? AND `resident` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', [$me, ...$ids], 0);
-    $lines = $db->all('SELECT `l`.*, `u`.`username` FROM `v4_life_lines` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`house` = ? AND `l`.`big` >= 3 ORDER BY `l`.`at` DESC, `l`.`id` DESC LIMIT 10', [$id]);
+    $lines = $db->all('SELECT `l`.*, `u`.`username` FROM `v4_life_lines` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`house` = ? AND `l`.`big` >= 3 ORDER BY `l`.`at` DESC, `l`.`id` DESC LIMIT 20', [$id]);
+    $once = [];                                                          // a wedding of two of them is in both lives, and once in the family's
+    foreach ($lines as $l) {
+        $pair = [min((int)$l['userid'], (int)$l['other']), max((int)$l['userid'], (int)$l['other'])];
+        $once[in_array($l['kind'], ['wed', 'parted', 'heir'], true) && $pair[0] > 0 ? "{$l['kind']} {$pair[0]} {$pair[1]} " . date('Y-m-d', (int)$l['at']) : (int)$l['id']] ??= $l;
+    }
+    $lines = array_slice(array_values($once), 0, 10);
     $ties = '';
     foreach (great_ties($id) as $t) {
         $name = fn (int $who): string => isset($people[$who]) ? e(resident_plain((string)$people[$who]['username'])) : '';

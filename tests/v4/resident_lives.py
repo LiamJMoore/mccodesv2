@@ -76,6 +76,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Hung up their coat, Nov 2023" in tree and "<path class='t-wed'" in tree, "those who have gone, and who married whom")
     check("<b>Mal" not in h and "<i>thing" not in h and "&lt;b&gt;Mal" in h, "a name and a line are shown, not run")
     check("It began over customers" in h and "3 won, 1 lost" in h and "First to be 8 ahead has it" in h, "a feud has its cause and its score", re.findall(r"gh-feud.{0,500}", h)[:1])
+    for a, b, says in ((fam[0], fam[2], 'married One Side'), (fam[2], fam[0], 'married Other Side')):
+        sql(f"INSERT INTO v4_life_lines (userid, at, kind, big, other, house, text) VALUES ({a}, 1790000000, 'wed', 4, {b}, 1, '{says}')")
+    twice = page_of(p.get("/dynasties.php?h=1")[2])
+    check(twice.count("married O") == 1, "a wedding of two of the house is remembered once", twice.count("married O"))
     check("They would have to ask who you are" in h, "what they make of a player who has done nothing")
     sql(f"INSERT INTO v4_resident_bonds (resident, userid, standing, note) VALUES ({here[0]}, 2, -5, 'beat') ON DUPLICATE KEY UPDATE standing = -5")
     check("wish they did not" in p.get("/dynasties.php?h=1")[2], "and of one who has")
