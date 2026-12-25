@@ -21,10 +21,13 @@ function resident_does(string $what, int|array $odds, callable $do, string $word
     $GLOBALS['mcc_resident_does'][$what] = ['odds' => $odds, 'do' => $do, 'words' => $words];
 }
 
-/** Work for the residents' minute, once in $every seconds. $do(array &$m): void gets the marks, and what it leaves in them is kept. */
-function resident_house_step(string $key, int $every, callable $do): void
+/**
+ * Work for the residents' minute, once in $every seconds. $do(array &$m): void gets the marks, and what it leaves in them is kept. There are few places in a minute: a step that
+ * mostly has nothing to do gives $due(array $m): bool, a cheap question, and takes none while the answer is no.
+ */
+function resident_house_step(string $key, int $every, callable $do, ?callable $due = null): void
 {
-    $GLOBALS['mcc_resident_steps'][$key] = ['every' => max(1, $every), 'do' => $do];
+    $GLOBALS['mcc_resident_steps'][$key] = ['every' => max(1, $every), 'do' => $do, 'due' => $due];
 }
 
 /** Something to clear up when a resident leaves the city: $do(int $id): void. */

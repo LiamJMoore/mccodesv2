@@ -125,8 +125,11 @@ function big_cracked(int $city): bool
     return big_pulse($city)['crack'] > time();
 }
 
-/** The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. $ordered: from above (Strings.php), whatever the policy, and never to a gang with a player in it. */
-function big_crackdown(int $city, bool $ordered = false): bool
+/**
+ * The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. $ordered: from above (Strings.php), whatever the policy, and never to a gang with a player in it.
+ * $did: whom they went through, as ['fined' => [[gang, money], ...], 'cell' => a name or ''].
+ */
+function big_crackdown(int $city, bool $ordered = false, ?array &$did = null): bool
 {
     global $db;
     $now = time();
@@ -143,8 +146,9 @@ function big_crackdown(int $city, bool $ordered = false): bool
     $lead = big_leader($gangs[0]);
     $lead = $ordered && $lead !== null && !string_free([(int)$lead['userid']]) ? null : $lead;       // somebody a player is counting on is asked another day
     if ($lead !== null) {
-        $lead = $db->row('SELECT `userid` FROM `users` WHERE `userid` = ? AND `user_level` = 0 AND `jail` = 0 AND `hospital` = 0 FOR UPDATE', [(int)$lead['userid']]);
+        $lead = $db->row('SELECT `userid`, `username` FROM `users` WHERE `userid` = ? AND `user_level` = 0 AND `jail` = 0 AND `hospital` = 0 FOR UPDATE', [(int)$lead['userid']]);
     }
+    $did = ['fined' => [], 'cell' => ''];
     foreach (big_gangs(...$gangs) as $id => $g) {
         $fine = intdiv(big_spare($g) * MCC_BIG_CRACK_FINE, 100);
         if ($fine > 0) {
@@ -153,15 +157,18 @@ function big_crackdown(int $city, bool $ordered = false): bool
             resident_book('fines', -$fine);
         }
         $name = big_name($g['gangNAME']);
+        $did['fined'][] = [$name, $fine];
         $fine > 0 ? big_flow($city, 'fine', ['gang', (int)$id, $name], ['hall', 0, 'The Hall'], $fine, 60, "The police went through {$name} and left with " . money_formatter($fine) . ', counted twice.')
             : big_flow($city, 'crack', ['hall', 0, 'The Hall'], ['gang', (int)$id, $name], 0, 60, "The police went through {$name} and left with a sofa.");
     }
     if ($lead !== null && !resident_held((int)$lead['userid'])) {
         resident_jailed((int)$lead['userid'], random_int(...MCC_BIG_CELL), 'Asked to explain several envelopes');
+        $did['cell'] = (string)$lead['username'];
         resident_news('jail', (int)$lead['userid'], 'was asked to explain several envelopes, and is still explaining', $city, 2, 0, $gangs[0]);
     }
     $db->exec('UPDATE `v4_big_pulse` SET `crack` = ?, `at` = 0 WHERE `city` = ?', [$now + MCC_BIG_CRACK, $city]);       // and how trade stands is worked out again at once
-    $db->exec('UPDATE `v4_big_covers` SET `fear` = FLOOR(`fear` / 2) WHERE `city` = ?', [$city]);
+    // one that was sent for leaves the round of a gang with a player in it as it was (string_crack_spares())
+    $db->exec('UPDATE `v4_big_covers` AS `c` SET `c`.`fear` = FLOOR(`c`.`fear` / 2) WHERE `c`.`city` = ?' . ($ordered ? ' AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`gang` = `c`.`gang` AND `u`.`user_level` <> 0)' : ''), [$city]);
     big_note('hall', 'crackdown', 'The police have gone round the gangs that take envelopes.', ['city' => $city, 'weight' => 2, 'gang' => $gangs[0]]);
     big_pulses(true);
     return true;

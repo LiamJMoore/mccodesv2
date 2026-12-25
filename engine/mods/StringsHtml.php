@@ -6,6 +6,7 @@ declare(strict_types=1);
  * The water, the gates, who was up and who is now, and the money. No queries, no script, and nothing drawn that is not in the figures.
  */
 const MCC_STRING_ICONS = ['flood' => 'rain', 'sick' => 'heat', 'war' => 'swords', 'gang' => 'users', 'hall' => 'hall', 'scandal' => 'news', 'trade' => 'chart', 'robbery' => 'mask', 'crack' => 'shield'];
+const MCC_STRING_FIRST = 20;               // sentences about what moved before the rest is folded away
 const MCC_STRING_FIELDS = ['hall' => 'hall', 'gang' => 'users', 'firm' => 'briefcase', 'city' => 'map', 'who' => 'user', 'money' => 'bank'];
 
 /** A number that went up or down, with an arrow that says so in words too. $money: in dollars. $bad: more of it is worse. */
@@ -164,7 +165,8 @@ function strings_gates_html(array $gates, bool $over): string
                 $n[] = "<span" . ($class !== '' ? " class='{$class}'" : '') . '><b>' . number_format($g[$k]) . "</b> {$what}</span>";
             }
         }
-        $more = array_filter([$g['smuggled'] > 0 ? number_format($g['smuggled']) . ' of them by the back way, for ' . money_formatter($g['money']) : '', $g['climbed'] > 0 ? number_format($g['climbed']) . ' over the wall' : '', $g['fees'] > 0 ? money_formatter($g['fees']) . ' paid at the gate' : '',
+        $more = array_filter([$g['smuggled'] > 0 ? number_format($g['smuggled']) . ' of them by the back way, for ' . money_formatter($g['money']) : '', $g['climbed'] > 0 ? number_format($g['climbed']) . ' over the wall' : '',
+            $g['worked'] > 0 ? number_format($g['worked']) . ' found work there' : '', $g['joined'] > 0 ? number_format($g['joined']) . ' joined a gang there' : '', $g['fees'] > 0 ? money_formatter($g['fees']) . ' paid at the gate' : '',
             $over && $g['clout'] !== 0 ? 'The Don ' . ($g['clout'] > 0 ? 'gained ' : 'lost ') . abs($g['clout']) . ' clout by it' : '']);
         $o .= "<li class='st-g st-a-" . ($g['answer'] ?: 'none') . ($g['came'] + $g['turned'] + $g['hurt'] + $g['jailed'] === 0 ? ' st-idle' : '') . "'><div class='st-gate'>" . strings_gate($g['answer'], $wait, $g['room']) . '</div><div class="st-gt"><h5>' . "<a href='cityhall.php?city={$c}'>" . e($g['name']) . "</a></h5><p class='st-ans'>" . e($g['says']) . '</p><p class="st-don">'
             . ($g['player'] ? strings_who($g['don'], $don) . ($don === '' ? '' : ', ') . '<b>a player is Don</b>, and it costs them nothing' : ($g['don'] > 0 ? strings_who($g['don'], $don) : 'A caretaker')) . '</p></div>'
@@ -210,6 +212,16 @@ function strings_gained_html(array $gates, bool $over): string
 
 /* ---- one string ---- */
 
+/** What it has come to in numbers, or in words. $some: only what there is any of. */
+function strings_facts_html(array $facts, bool $some = false): string
+{
+    $o = '';
+    foreach ($facts as [$what, $n]) {
+        $o .= $some && in_array($n, [0, '$0'], true) ? '' : '<li' . (is_int($n) ? '' : " class='st-text'") . '><b>' . (is_int($n) ? number_format($n) : e((string)$n)) . '</b> ' . e($what) . '</li>';
+    }
+    return $o === '' ? '' : "<ul class='st-facts'>{$o}</ul>";
+}
+
 /** The city by city of a sickness: about, in bed, over it. */
 function strings_towns_html(array $towns): string
 {
@@ -233,13 +245,9 @@ function strings_card(array $s, string $button = '', bool $link = true, bool $ga
     $title = $link ? "<a href='staff_strings.php?s={$s['id']}'>" . e($s['title']) . '</a>' : e($s['title']);
     $head = "<div class='st-head'><span class='st-ic'>" . ui_icon(MCC_STRING_ICONS[$s['kind']] ?? 'bolt', 26) . "</span><div><h4>{$title}</h4><p>" . e($over ? '' : $s['phase'] . '. ') . e(strings_left($s)) . '.' . ($link ? " <a class='st-see' href='staff_strings.php?s={$s['id']}'>Before and now</a>" : '') . "</p></div>{$button}</div>";
     if ($s['kind'] === 'flood') {
-        return "<article class='st-card st-flood" . ($over ? ' over' : '') . "'><div class='st-water'>" . strings_water($s['city'], strings_depth($s, time())) . "</div>{$head}" . strings_tide($s) . "<div class='st-two'>" . strings_people_html($s['people']) . strings_gained_html($s['gates'], $over) . "</div>" . ($gates ? "<h5 class='st-h'>What the others say</h5>" . strings_gates_html($s['gates'], $over) : '') . '</article>';
+        return "<article class='st-card st-flood" . ($over ? ' over' : '') . "'><div class='st-water'>" . strings_water($s['city'], strings_depth($s, time())) . "</div>{$head}" . strings_tide($s) . "<div class='st-two'>" . strings_people_html($s['people']) . strings_gained_html($s['gates'], $over) . "</div>" . strings_facts_html($s['facts'], true) . ($gates ? "<h5 class='st-h'>What the others say</h5>" . strings_gates_html($s['gates'], $over) : '') . '</article>';
     }
-    $facts = '';
-    foreach ($s['facts'] as [$what, $n]) {
-        $facts .= '<li' . (is_int($n) ? '' : " class='st-text'") . '><b>' . (is_int($n) ? number_format($n) : e((string)$n)) . '</b> ' . e($what) . '</li>';
-    }
-    return "<article class='st-card'>{$head}" . ($facts !== '' ? "<ul class='st-facts'>{$facts}</ul>" : '') . strings_towns_html($s['towns'] ?? []) . '</article>';
+    return "<article class='st-card'>{$head}" . strings_facts_html($s['facts']) . strings_towns_html($s['towns'] ?? []) . '</article>';
 }
 
 /* ---- before and now ---- */
@@ -337,11 +345,9 @@ function strings_moves_html(array $story): string
 {
     $o = '<section><h4>What moved</h4>';
     if ($story['moves']) {
-        $o .= "<ul class='st-moves'>";
-        foreach ($story['moves'] as [$what, $line]) {
-            $o .= '<li>' . ui_icon(MCC_STRING_FIELDS[$what] ?? 'flag', 20) . '<span>' . e($line) . '</span></li>';
-        }
-        $o .= '</ul>';
+        $li = array_map(fn (array $m): string => '<li>' . ui_icon(MCC_STRING_FIELDS[$m[0]] ?? 'flag', 20) . '<span>' . e((string)$m[1]) . '</span></li>', $story['moves']);
+        $more = count($li) > MCC_STRING_FIRST + 3 ? array_splice($li, MCC_STRING_FIRST) : [];
+        $o .= "<ul class='st-moves'>" . implode('', $li) . '</ul>' . ($more ? '<details class="st-rest"><summary>' . count($more) . " more, most of them in other cities</summary><ul class='st-moves'>" . implode('', $more) . '</ul></details>' : '');
     } else {
         $o .= "<p class='quiet'>" . ($story['live'] ? 'Nothing yet. Give them an hour.' : 'Nothing worth a sentence.') . '</p>';
     }
