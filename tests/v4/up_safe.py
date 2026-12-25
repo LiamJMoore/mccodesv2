@@ -310,7 +310,7 @@ def deals(admin, p1, p2, p3):
     check(bag(2, a) == 4 and yeses(d) == "00", "a star put on it since keeps it at home")
     said = act(p1, d, "mine", what=f"item-{a}", qty=3)
     check(num(f"SELECT qty FROM v4_deal_lines WHERE deal = {d} AND side = 2") == 4 and bag(2, a) == 4, "and a starred thing cannot be put in")
-    # more than a purse holds
+    # more than a purse once held
     fresh()
     d = lay(p1)
     act(p1, d, "mine", what=f"item-{a}", qty=1)
@@ -318,7 +318,7 @@ def deals(admin, p1, p2, p3):
     act(p2, d, "purse", side=3, money=50000)
     act(p1, d, "yes", ver=ver(d))
     act(p2, d, "yes", ver=ver(d))
-    check(cash(2) == 2147483000 and cash(3) == 100000 and bag(3, a) == 0, "money that would not fit in a pocket does not vanish")
+    check(cash(2) == 2147533000 and cash(3) == 50000 and bag(3, a) == 1, "money on top of a very full pocket does not vanish")
     # a piece with papers goes over with its papers; a legend does not
     fresh()
     sql(f"DELETE FROM v4_arms; INSERT INTO v4_arms (id, item, owner, place, maker, quality, cond, born) VALUES (70, {a}, 2, 'bag', 'none', 50, 90, 1), (71, {a}, 2, 'bag', 'none', 50, 90, 1), (72, {a}, 2, 'equip_primary', 'none', 50, 90, 1); UPDATE v4_arms SET legend = 'porter' WHERE id = 71")

@@ -513,10 +513,7 @@ function credit_user(): void
         } else {
             $id  = (int)$target['userid'];
             $why = $db->transaction(function () use ($db, $id, $money, $crystals): string {
-                $has = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
-                if ($has['money'] + $money > MCC_INT_MAX || $has['crystals'] + $crystals > MCC_INT_MAX) {
-                    return 'They cannot hold that much.';
-                }
+                players_lock($id);
                 if (!staff_once("credit:{$id}:{$money}:{$crystals}", MCC_CREDIT_AGAIN)) {
                     return 'That player was given exactly this a moment ago. Wait ' . MCC_CREDIT_AGAIN . ' seconds if you mean to do it twice.';
                 }

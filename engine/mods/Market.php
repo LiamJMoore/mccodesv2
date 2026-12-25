@@ -185,8 +185,8 @@ function crystals_buy(int $buyer, int $listing, int $qty): string
     if ($qty < 1 || $qty > $r['cmQTY']) {
         return play_outcome('info', 'Not that many', 'There is ' . number_format($r['cmQTY']) . ' gold in this listing.');
     }
-    $cost = (int)$r['cmPRICE'] * $qty;
-    if (!$db->attempt(function () use ($buyer, $seller, $listing, $qty, $cost, $ir): bool {
+    $cost = (int)$r['cmPRICE'] * $qty;                       // for more gold than anybody could pay for it is not a whole number any more
+    if (!is_int($cost) || !$db->attempt(function () use ($buyer, $seller, $listing, $qty, $cost, $ir): bool {
         players_lock($buyer, $seller);
         if (!listing_claim('crystalmarket', $listing, $qty) || ($cost > 0 && !wallet_send($buyer, $seller, 'money', $cost)) || !wallet_give($buyer, 'crystals', $qty)) {
             return false;

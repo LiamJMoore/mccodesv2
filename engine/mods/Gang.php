@@ -27,7 +27,7 @@ const MCC_GANG_NAME = [2, 40];             // shortest and longest name, as type
 const MCC_GANG_TAG_MAX = 12;               // the width of the column, once stored
 const MCC_GANG_TEXT_MAX = 2000;
 const MCC_GANG_LETTER_MAX = 500;
-const MCC_GANG_MAX = 2147483647;           // what a money column holds: more would be cut off, and lost
+const MCC_GANG_MAX = 2147483647;           // the most in one payment, one reward or one limit. A vault and a pocket hold far more
 
 /** What a rank can be allowed to do: key => [the words on the tick box, what it covers]. */
 const MCC_GANG_CAN = [
@@ -257,14 +257,6 @@ function gang_past_jobs(int $gang, int $limit = 10): array
 
 /* ---- the vault ---- */
 
-/** Stop a payment that the receiving column could not hold: the database would cut it off and the rest would vanish. */
-function gang_check_room(int $has, int $more, string $who): void
-{
-    if ($has + $more > MCC_GANG_MAX) {
-        gang_refuse("{$who} cannot hold that much more.");
-    }
-}
-
 function gang_check_sum(int $money, int $crystals): void
 {
     if ($money < 0 || $crystals < 0) {
@@ -273,14 +265,15 @@ function gang_check_sum(int $money, int $crystals): void
     if ($money === 0 && $crystals === 0) {
         gang_refuse('That is nothing at all. Say how much.');
     }
+    if (max($money, $crystals) > MCC_GANG_MAX) {
+        gang_refuse(number_format(MCC_GANG_MAX) . ' is the most at one time.');
+    }
 }
 
 function gang_donate(int $gang, int $userid, int $money, int $crystals): array
 {
     return gang_act($gang, $userid, 'member', function (array $g, array $people) use ($gang, $userid, $money, $crystals) {
         gang_check_sum($money, $crystals);
-        gang_check_room((int)$g['gangMONEY'], $money, 'The vault');
-        gang_check_room((int)$g['gangCRYSTALS'], $crystals, 'The vault');
         if (!wallet_take($userid, 'money', $money) || !wallet_take($userid, 'crystals', $crystals)) {
             gang_refuse('You do not have that much on you.');
         }
@@ -316,8 +309,6 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         if ((int)($people[$to]['gang'] ?? 0) !== $gang) {
             gang_refuse('That player is not in your gang.');
         }
-        gang_check_room((int)$people[$to]['money'], $money, 'They');
-        gang_check_room((int)$people[$to]['crystals'], $crystals, 'They');
         gang_spend($gang, $by, $powers, $money, $crystals);
         vault_why('pay', $by, $to);
         if (!vault_take($gang, $money, $crystals)) {
@@ -349,7 +340,6 @@ function gang_pay_all(int $gang, int $by, int $each): array
         }
         gang_log_once($gang, gang_player_link($by, $people[$by]['username']) . ' paid every member ' . money_formatter($each) . ', ' . money_formatter($total) . ' in all.');
         foreach ($paid as $id => $p) {
-            gang_check_room((int)$p['money'], $each, $p['username']);
             wallet_give($id, 'money', $each);
             if ($id !== $by) {
                 event_add($id, 'You were given ' . money_formatter($each) . ' from your gang.');

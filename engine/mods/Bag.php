@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 /** The most of one thing that can be bought, sold, sent or listed in one go. Keeps price x quantity a sane number. */
 const MCC_ITEM_MOST = 100000;
-/** The highest price each a listing can ask. The money column holds 2,147,483,647. */
+/** The highest price each a listing can ask. The price column holds 2,147,483,647. */
 const MCC_PRICE_MOST = 2000000000;
 /** The places something can be worn, in the order they are shown: column => [words, what it holds, icon]. */
 const MCC_SLOTS = ['equip_primary' => ['Primary weapon', 'weapon', 'swords'], 'equip_secondary' => ['Second weapon', 'weapon', 'swords'], 'equip_armor' => ['Armour', 'armor', 'shield']];
