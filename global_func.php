@@ -372,7 +372,7 @@ function get_rank(int|float $stat, string $mykey): int
         "SELECT COUNT(*)
          FROM `userstats` AS us
          INNER JOIN `users` AS u ON us.`userid` = u.`userid`
-         WHERE {$sum} > ? AND us.`userid` != ? AND u.`user_level` != 0", [$stat, (int) $userid]);
+         WHERE {$sum} > ? AND us.`userid` != ? AND u.`user_level` != 0" . cast_not_sql('u.`userid`'), [$stat, (int) $userid]);
 }
 
 /**

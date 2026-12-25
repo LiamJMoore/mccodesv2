@@ -255,7 +255,7 @@ function crewask_company(int $userid, string $kind, int $crew, int $level, int $
             UNION ALL SELECT `y`.`userid`, 1 FROM `v4_heist_crew` AS `x` INNER JOIN `v4_heist_crew` AS `y` ON `y`.`heist` = `x`.`heist` INNER JOIN `v4_heists` AS `h` ON `h`.`id` = `x`.`heist` WHERE `x`.`userid` = ? AND `y`.`userid` > 0 AND `h`.`ended` > 0
         ) AS `all` GROUP BY `id`) AS `k` INNER JOIN `users` AS `u` ON `u`.`userid` = `k`.`id` LEFT JOIN `v4_heist_players` AS `p` ON `p`.`userid` = `u`.`userid`
         LEFT JOIN `v4_crew_asks` AS `a` ON `a`.`kind` = ? AND `a`.`crew` = ? AND `a`.`userid` = `u`.`userid`
-        WHERE `u`.`userid` <> ? AND `u`.`user_level` > 0 AND `u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`fedjail` = 0 AND (? = 0 OR `u`.`signedup` <= ?)
+        WHERE `u`.`userid` <> ? AND `u`.`user_level` > 0" . cast_not_sql() . " AND `u`.`level` >= ? AND `u`.`laston` > ? AND `u`.`fedjail` = 0 AND (? = 0 OR `u`.`signedup` <= ?)
             AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = `u`.`userid` AND `bl_ADDED` = ?) OR (`bl_ADDER` = ? AND `bl_ADDED` = `u`.`userid`))
         ORDER BY `k`.`jobs` DESC, `u`.`laston` DESC, `u`.`userid` LIMIT 40", [$userid, $userid, $userid, $userid, $kind, $crew, $userid, $level, time() - 7 * 86400, $since, $since, $userid, $userid]);
     $out = [];

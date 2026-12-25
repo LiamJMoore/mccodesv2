@@ -405,8 +405,8 @@ function mate_a_order(array $x): array
 function mate_a_online(array $x): array
 {
     global $db;
-    $r = $db->row('SELECT SUM(`laston` > ?) AS `now`, SUM(`laston` > ?) AS `day` FROM `users` WHERE `user_level` <> 0', [$x['now'] - 900, $x['now'] - 86400]);
-    return ['say' => mate_n((int)$r['now'], 'player') . ' in the last quarter of an hour, and ' . mate_n((int)$r['day']) . ' in the last day. You are one of them. Residents of the city are not in that.', 'go' => [['usersonline.php', 'Who they are'], ['chat.php', 'Talk to them']], 'then' => ['target', 'npc', 'gang']];
+    $r = $db->row('SELECT SUM(`laston` > ?) AS `now`, SUM(`laston` > ?) AS `day` FROM `users` WHERE `user_level` <> 0' . cast_not_sql('`userid`'), [$x['now'] - 900, $x['now'] - 86400]);
+    return ['say' => mate_n((int)$r['now'], 'player') . ' in the last quarter of an hour, and ' . mate_n((int)$r['day']) . ' in the last day. You are one of them. Residents of the city are not in that' . (cast_on() ? ', and nor are the twelve an AI plays' : '') . '.', 'go' => [['usersonline.php', 'Who they are'], ['chat.php', 'Talk to them']], 'then' => ['target', 'npc', 'gang']];
 }
 
 function mate_a_person(array $x): array
@@ -456,10 +456,11 @@ function mate_a_npc(array $x): array
         return ['say' => match (true) {
             $level === 0 => "{$name} is from the battle tent. The city runs the people in there, and they are paid to be hit.",
             resident_named((string)$who['username']) => "{$name} is a resident. The city runs them, and the profile says so.",
+            cast_named((string)$who['username']) => "{$name} is one of the Twelve: characters played by Claude, an AI, by the same rules as you. The (AI) after the name is there so nobody has to wonder.",
             default => "{$name} is a player, as far as the books go: somebody real pressing the buttons. Mind your manners.",
         }, 'go' => [['viewuser.php?u=' . (int)$who['userid'], 'Their profile']], 'keep' => ['who' => (int)$who['userid']], 'then' => ['beat', 'person', 'machine']];
     }
-    return ['say' => 'Some of the people here are residents: the city runs them, and their profiles say so. They work, fight and hold grudges, but no person plays them. Everybody else is a person, so mind your manners. I am neither. I am an appliance.', 'go' => [['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['king', 'machine', 'online']];
+    return ['say' => 'Some of the people here are residents: the city runs them, and their profiles say so. They work, fight and hold grudges, but no person plays them. ' . (cast_on() ? 'Twelve more have (AI) after their names, and Claude plays those. ' : '') . 'Everybody else is a person, so mind your manners. I am neither. I am an appliance.', 'go' => [['residents.php', 'Who the residents are']], 'pool' => 'guide', 'then' => ['king', 'machine', 'online']];
 }
 
 /** Whom they stand behind: their own row, and the name at the top of a profile. */

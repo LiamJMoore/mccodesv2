@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 .ms-on{display:flex;align-items:center;gap:10px;font-weight:600}
 .ms-on i{width:12px;height:12px;border-radius:50%;background:#4A463E}.ms-on .lit{background:#FFC94A;box-shadow:0 0 12px 2px rgba(255,190,60,.5)}
 .ms{margin:0;padding:0;list-style:none;text-align:left}

@@ -449,7 +449,7 @@ function api_game(): array
 {
     global $db, $set;
     $u = $db->row('SELECT COUNT(*) AS `players`, COALESCE(SUM(`money`), 0) AS `money`, COALESCE(SUM(`crystals`), 0) AS `crystals`, COALESCE(MAX(`level`), 0) AS `top_level`,
-                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `residents` FROM `users` WHERE `user_level` <> 0', [time() - 900, time() - 86400]);
+                          SUM(`laston` > ?) AS `online`, SUM(`laston` > ?) AS `today`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `residents` FROM `users` WHERE `user_level` <> 0' . cast_not_sql('`userid`'), [time() - 900, time() - 86400]);
     return [
         'name' => $set['game_name'] ?? '', 'engine' => MCC_ENGINE_VERSION, 'time' => time(),
         'players' => (int)$u['players'], 'online_now' => (int)$u['online'], 'active_today' => (int)$u['today'], 'highest_level' => (int)$u['top_level'], 'residents' => (int)$u['residents'],
@@ -492,7 +492,7 @@ function api_rank(int $userid, string $stat): ?int
     if ($mine <= 0) {
         return null;
     }
-    return 1 + (int)$db->value('SELECT COUNT(*) FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`stat` = ? AND `p`.`amount` > ? AND `u`.`user_level` = 1', [$stat, $mine]);
+    return 1 + (int)$db->value('SELECT COUNT(*) FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`stat` = ? AND `p`.`amount` > ? AND `u`.`user_level` = 1' . cast_not_sql(), [$stat, $mine]);
 }
 
 /** api_rank() for every counter a player has, in one query: ['crimes' => 3, ...]. */
@@ -500,7 +500,7 @@ function api_ranks(int $userid): array
 {
     global $db;
     $rows = $db->all('SELECT `m`.`stat`, 1 + (SELECT COUNT(*) FROM `v3_progress` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid`
-        WHERE `p`.`stat` = `m`.`stat` AND `p`.`amount` > `m`.`amount` AND `u`.`user_level` = 1) AS `rank` FROM `v3_progress` AS `m` WHERE `m`.`userid` = ? AND `m`.`amount` > 0', [$userid]);
+        WHERE `p`.`stat` = `m`.`stat` AND `p`.`amount` > `m`.`amount` AND `u`.`user_level` = 1' . cast_not_sql() . ') AS `rank` FROM `v3_progress` AS `m` WHERE `m`.`userid` = ? AND `m`.`amount` > 0', [$userid]);
     return array_map('intval', array_column($rows, 'rank', 'stat'));
 }
 

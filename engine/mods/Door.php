@@ -118,7 +118,7 @@ function door_even(float $from): void
     }
 }
 
-/** The accounts a typed name may mean, the login name first: [userid, ...]. Players only; the game's own people have no door. */
+/** The accounts a typed name may mean, the login name first: [userid, ...]. Players only; the game's own people have no door, and nor have the Twelve. */
 function door_find(string $typed): array
 {
     global $db;
@@ -126,7 +126,7 @@ function door_find(string $typed): array
     $out = [];
     foreach ($db->all('(SELECT `userid`, `user_level`, `login_name` AS `n` FROM `users` WHERE `login_name` = ? LIMIT 3) UNION ALL (SELECT `userid`, `user_level`, `username` FROM `users` WHERE `username` = ? LIMIT 3)', [$typed, $typed]) as $r) {
         // the database takes "b\u{F3}b" for "bob"; the count of tries does not, so neither does this
-        if ((int)$r['user_level'] > 0 && strcasecmp((string)$r['n'], $typed) === 0) {
+        if ((int)$r['user_level'] > 0 && !cast_is((int)$r['userid']) && strcasecmp((string)$r['n'], $typed) === 0) {
             $out[(int)$r['userid']] = (int)$r['userid'];
         }
     }
@@ -444,6 +444,9 @@ function door_may(int $by, int $target): string
     if ((int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$target], 0) < 1) {
         return 'There is no such player.';
     }
+    if (cast_is($target)) {
+        return 'That is a character played by an AI. Nobody can be let into it.';
+    }
     if ($target === 1) {
         return 'That is the owner\'s account. Nobody can be let into it from here.';
     }
@@ -582,7 +585,7 @@ function door_near(string $typed): array
 {
     global $db;
     $bare = (string)preg_replace('/[^a-z0-9]/i', '', $typed);
-    return strlen($bare) < 3 ? [] : $db->all('SELECT `userid`, `username`, `level`, `laston` FROM `users` WHERE `user_level` > 0 AND (`username` LIKE ? OR `login_name` LIKE ? OR SOUNDEX(`username`) = SOUNDEX(?)) ORDER BY `laston` DESC LIMIT 6', [substr($bare, 0, 4) . '%', substr($bare, 0, 4) . '%', $bare]);
+    return strlen($bare) < 3 ? [] : $db->all('SELECT `userid`, `username`, `level`, `laston` FROM `users` WHERE `user_level` > 0' . cast_not_sql('`userid`') . ' AND (`username` LIKE ? OR `login_name` LIKE ? OR SOUNDEX(`username`) = SOUNDEX(?)) ORDER BY `laston` DESC LIMIT 6', [substr($bare, 0, 4) . '%', substr($bare, 0, 4) . '%', $bare]);
 }
 
 /** Each waiting request as a case for the staff desk (engine/mods/StaffDesk.php). */

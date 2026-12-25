@@ -42,7 +42,7 @@ function newcomers_day(string $since, string $today): void
     $stop = (int)strtotime($today);
     while ($day < $stop) {
         $next = (int)strtotime('+1 day', $day);
-        $db->exec("INSERT IGNORE INTO `v4_newcomer_steps` (`userid`, `step`, `at`) SELECT `userid`, 'back', `laston` FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `laston` >= ? AND `laston` < ? AND `user_level` > 0",
+        $db->exec("INSERT IGNORE INTO `v4_newcomer_steps` (`userid`, `step`, `at`) SELECT `userid`, 'back', `laston` FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `laston` >= ? AND `laston` < ? AND `user_level` > 0" . cast_not_sql('`userid`'),
             [(int)strtotime('-1 day', $day), $day, $day, $next]);
         $day = $next;
     }
@@ -82,7 +82,7 @@ function newcomers_leave(string $who, bool $out): string
 function newcomers_who(): string
 {
     $out = newcomers_out();
-    return '`u`.`user_level` > 0' . ($out ? ' AND `u`.`userid` NOT IN (' . implode(', ', $out) . ')' : '')
+    return '`u`.`user_level` > 0' . cast_not_sql() . ($out ? ' AND `u`.`userid` NOT IN (' . implode(', ', $out) . ')' : '')
         . ' AND NOT EXISTS (SELECT 1 FROM `users_roles` AS `r` WHERE `r`.`userid` = `u`.`userid` AND `r`.`staff_role` > 0)
             AND NOT EXISTS (SELECT 1 FROM `v4_marks` AS `a` INNER JOIN `v4_marks` AS `b` ON `b`.`mark` = `a`.`mark` INNER JOIN `users_roles` AS `br` ON `br`.`userid` = `b`.`userid` AND `br`.`staff_role` > 0 WHERE `a`.`userid` = `u`.`userid`)';
 }

@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?2");
+@import url("../people.css?3");
 /* what a resident is doing is a sentence: it wraps, and the name keeps its room */
 .ul-by{display:flex;flex-wrap:wrap;gap:0 18px;margin:-6px 0 8px}.page .ul-by a{display:flex;align-items:center;min-height:40px;color:var(--mute);font-size:14.5px}.page .ul-by a:hover,.page .ul-by .on{color:var(--ink)}.ul-by .on{font-weight:600}
 .people .pp-right{flex:0 1 auto;max-width:46%}.people .st{display:inline;white-space:normal}.people .st::before{display:inline-block;margin-right:6px}

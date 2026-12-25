@@ -393,7 +393,7 @@ function line_open_night(array &$f, string $name, string $place, string $guest):
     }
     $n = firm_name($name);
     if ($n === null) {
-        return resident_marked($name) ? firm_name_wrong($name) : 'Three letters at least, or nobody will know what to ask for.';
+        return resident_marked($name) || cast_marked($name) ? firm_name_wrong($name) : 'Three letters at least, or nobody will know what to ask for.';
     }
     if (!isset(MCC_LINE_PLACES[$place], MCC_LINE_GUESTS[$guest])) {
         return 'Choose a room, and somebody to be in it.';

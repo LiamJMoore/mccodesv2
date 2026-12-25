@@ -325,7 +325,7 @@ function secret_wall_full(): bool
 function secret_ears(): int
 {
     global $db;
-    return max(1, (int)ceil((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - 7 * 86400]) / MCC_SECRET_EARS));
+    return max(1, (int)ceil((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0' . cast_not_sql('`userid`'), [time() - 7 * 86400]) / MCC_SECRET_EARS));
 }
 
 /** Answer the telephone, inside the lock: hear one word that is new to this player, one that others have half heard if there is one. */

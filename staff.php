@@ -274,7 +274,7 @@ function desk_faces(): string
         }
         return "<div><h5>{$words}</h5>" . ($out === '' ? "<p class='quiet'>{$none}</p>" : "<ul class='faces'>{$out}</ul>") . '</div>';
     };
-    $new = $db->all('SELECT `userid`, `username` FROM `users` WHERE `user_level` > 0 AND `signedup` >= ? ORDER BY `userid` DESC LIMIT 6', [strtotime('today')]);
+    $new = $db->all('SELECT `userid`, `username` FROM `users` WHERE `user_level` > 0 AND `signedup` >= ?' . cast_not_sql('`userid`') . ' ORDER BY `userid` DESC LIMIT 6', [strtotime('today')]);
     $busy = '';
     $list = city_busy();
     foreach ($list as [$words, $n]) {

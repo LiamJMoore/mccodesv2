@@ -655,6 +655,9 @@ function gang_name_wrong(string $name, int $gang = 0): string
     if (resident_marked($name)) {
         return 'Only gangs run by residents carry that mark.';
     }
+    if (cast_marked($name)) {
+        return 'Only characters played by an AI carry that mark.';
+    }
     if (($why = staff_name_taken($name)) !== '') {
         return $why;
     }

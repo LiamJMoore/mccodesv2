@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?3");
 /* The Pecking Order: every city hall in a row at night, the ten who count on four steps, and what changed hands. */
 .page h4{margin:34px 0 10px}
 .pw-gov{margin:0 -26px;padding:26px 26px 0;background:#0E1119;border-block:1px solid var(--line)}

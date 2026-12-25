@@ -1,0 +1,19 @@
+@charset "ISO-8859-1";
+/* The Twelve (engine/mods/CastView.php): a table of twelve, what they write, and who they are. Blue where a player would have gold. */
+.ca-off{padding:12px 16px;border-radius:var(--r2);background:var(--card2)}
+.ca-table{margin:0 0 26px;padding:0;list-style:none;border-top:1px solid var(--line)}
+.ca-table li{display:grid;grid-template-columns:34px 56px minmax(0,1.3fr) minmax(0,1fr) minmax(130px,.8fr);gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.ca-n{color:var(--mute);font:900 26px/1 var(--disp);text-align:center;font-variant-numeric:tabular-nums}.ca-table li:first-child .ca-n{color:var(--c-will)}
+.ca-face .face{display:block}.ca-table small{display:block;color:var(--mute);font-size:14px;line-height:1.35}
+.ca-who{min-width:0}.page .ca-who a{color:var(--ink);font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.ca-lv b{font:900 21px/1.15 var(--disp)}.ca-of .bar{margin-bottom:5px}
+.ca-diary{margin:0 0 26px;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 40px}
+.ca-diary li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line)}.ca-diary time{margin-left:6px;color:var(--mute);font-size:14px}
+.page .ca-diary b a{color:var(--ink)}.page .ca-diary p{margin:3px 0 0;overflow-wrap:anywhere}
+.ca-rules{max-width:76ch;margin:0 0 26px;padding-left:20px}.ca-rules li{margin:0 0 7px}
+.ca-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 40px;margin:0}
+.ca-people dt a{font:900 21px/1.2 var(--disp)}.page .ca-people dt a{color:var(--ink)}.ca-people dd{margin:2px 0 0;color:var(--mute)}
+@media (max-width:700px){
+  .ca-table li{grid-template-columns:26px 56px minmax(0,1fr);gap:6px 12px}.ca-n{grid-row:1/4;align-self:start;margin-top:14px}.ca-face{grid-row:1/4;align-self:start}
+  .ca-lv,.ca-of{grid-column:3}
+}

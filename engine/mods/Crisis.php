@@ -217,7 +217,7 @@ function crisis_need(int $players, int $phase, float $factor, int $scale = 100):
 function crisis_players(int $now, int $days): int
 {
     global $db;
-    return max(1, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0', [$now - $days * 86400]));
+    return max(1, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0' . cast_not_sql('`userid`'), [$now - $days * 86400]));
 }
 
 /** The factor for the next phase, from how fast this one was filled. $share is how much of it was done, $time how much of the time it took. */
@@ -683,7 +683,7 @@ function crisis_stores(?int $now = null): array
     global $db, $set;
     $now ??= time();
     $factor = (float)$db->value("SELECT `factor` FROM `v4_crises` WHERE `status` = 'over' ORDER BY `id` DESC LIMIT 1", [], 1.0);
-    $r = $db->row('SELECT (SELECT COALESCE(SUM(`points`), 0) FROM `v4_crisis_watch` WHERE `used` = 0) AS `have`, (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0) AS `players`', [$now - 5 * 86400]);
+    $r = $db->row('SELECT (SELECT COALESCE(SUM(`points`), 0) FROM `v4_crisis_watch` WHERE `used` = 0) AS `have`, (SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0' . cast_not_sql('`userid`') . ') AS `players`', [$now - 5 * 86400]);
     return ['have' => (int)$r['have'], 'most' => intdiv(3 * crisis_need((int)$r['players'], 1, $factor, (int)($set['engine_crisis_scale'] ?? 100)) * MCC_CRISIS_STORES, 100)];
 }
 

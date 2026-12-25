@@ -52,7 +52,7 @@ function catchup_measure(?int $now = null): array
 {
     global $db;
     $now ??= time();
-    $who = '`u`.`user_level` = 1 AND `u`.`laston` > ?';
+    $who = '`u`.`user_level` = 1 AND `u`.`laston` > ?' . cast_not_sql();
     $n = (int)$db->value("SELECT COUNT(*) FROM `users` AS `u` WHERE {$who}", [$now - MCC_CATCH_ACTIVE]);
     $mid = max(0, intdiv($n - 1, 2));
     $level = (int)$db->value("SELECT `u`.`level` FROM `users` AS `u` WHERE {$who} ORDER BY `u`.`level` LIMIT 1 OFFSET {$mid}", [$now - MCC_CATCH_ACTIVE], 0);
@@ -136,7 +136,7 @@ function ladder_week(int $limit = 10, ?int $band = null, ?string $week = null): 
 {
     global $db;
     return $db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level`, `g`.`gangPREF` FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0
-                     WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1' . ($band !== null ? ' AND `l`.`band` = ?' : '') . ' ORDER BY `l`.`points` DESC, `l`.`userid` LIMIT ' . max(1, min($limit, 50)),
+                     WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1' . cast_not_sql() . ($band !== null ? ' AND `l`.`band` = ?' : '') . ' ORDER BY `l`.`points` DESC, `l`.`userid` LIMIT ' . max(1, min($limit, 50)),
         $band !== null ? [$week ?? turf_week(), $band] : [$week ?? turf_week()]);
 }
 
@@ -150,7 +150,7 @@ function ladder_place(int $userid, int $level): array
     $band = (int)($mine['band'] ?? ladder_band($level));
     $r = $db->row('SELECT COUNT(*) AS `of`, COALESCE(SUM(`l`.`points` > ? OR (`l`.`points` = ? AND `l`.`userid` < ?)), 0) AS `over`, COALESCE(SUM(`l`.`band` = ?), 0) AS `band_of`,
                           COALESCE(SUM(`l`.`band` = ? AND (`l`.`points` > ? OR (`l`.`points` = ? AND `l`.`userid` < ?))), 0) AS `band_over`
-                   FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1', [$points, $points, $userid, $band, $band, $points, $points, $userid, $week]);
+                   FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`week` = ? AND `l`.`points` > 0 AND `u`.`user_level` = 1' . cast_not_sql(), [$points, $points, $userid, $band, $band, $points, $points, $userid, $week]);
     return ['points' => $points, 'band' => $band, 'place' => $points > 0 ? (int)$r['over'] + 1 : 0, 'of' => (int)$r['of'], 'band_place' => $points > 0 ? (int)$r['band_over'] + 1 : 0, 'band_of' => (int)$r['band_of']];
 }
 
@@ -160,7 +160,7 @@ function ladder_class(int $joined, int $limit = 10): array
     global $db;
     [$from, $to] = ladder_month($joined);
     return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `g`.`gangPREF` FROM `users` AS `u` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0
-                     WHERE `u`.`signedup` >= ? AND `u`.`signedup` < ? AND `u`.`user_level` = 1 ORDER BY `u`.`level` DESC, `u`.`exp` DESC, `u`.`userid` LIMIT ' . max(1, min($limit, 50)), [$from, $to]);
+                     WHERE `u`.`signedup` >= ? AND `u`.`signedup` < ? AND `u`.`user_level` = 1' . cast_not_sql() . ' ORDER BY `u`.`level` DESC, `u`.`exp` DESC, `u`.`userid` LIMIT ' . max(1, min($limit, 50)), [$from, $to]);
 }
 
 /** ['place', 'of'] among those who joined in the same month. */
@@ -168,7 +168,7 @@ function ladder_class_place(array $ir): array
 {
     global $db;
     [$from, $to] = ladder_month((int)$ir['signedup']);
-    $r = $db->row('SELECT COUNT(*) AS `of`, COALESCE(SUM(`level` > ? OR (`level` = ? AND `exp` > ?) OR (`level` = ? AND `exp` = ? AND `userid` < ?)), 0) AS `over` FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `user_level` = 1',
+    $r = $db->row('SELECT COUNT(*) AS `of`, COALESCE(SUM(`level` > ? OR (`level` = ? AND `exp` > ?) OR (`level` = ? AND `exp` = ? AND `userid` < ?)), 0) AS `over` FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `user_level` = 1' . cast_not_sql('`userid`'),
         [(int)$ir['level'], (int)$ir['level'], (float)$ir['exp'], (int)$ir['level'], (float)$ir['exp'], (int)$ir['userid'], $from, $to]);
     return ['place' => (int)$r['over'] + 1, 'of' => (int)$r['of']];
 }
@@ -187,8 +187,8 @@ function ladder_winners(?string $week = null): array
     $week ??= turf_week(time() - 7 * 86400);
     $out = [];
     foreach ($db->all('SELECT `l`.`userid`, `l`.`band`, `l`.`points`, `u`.`username`, `u`.`level` FROM `v4_week_ladder` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid`
-                       INNER JOIN (SELECT `x`.`band`, MAX(`x`.`points`) AS `best` FROM `v4_week_ladder` AS `x` INNER JOIN `users` AS `y` ON `y`.`userid` = `x`.`userid` WHERE `x`.`week` = ? AND `y`.`user_level` = 1 GROUP BY `x`.`band`) AS `b` ON `b`.`band` = `l`.`band` AND `b`.`best` = `l`.`points`
-                       WHERE `l`.`week` = ? AND `u`.`user_level` = 1 ORDER BY `l`.`band`, `l`.`userid`', [$week, $week]) as $r) {
+                       INNER JOIN (SELECT `x`.`band`, MAX(`x`.`points`) AS `best` FROM `v4_week_ladder` AS `x` INNER JOIN `users` AS `y` ON `y`.`userid` = `x`.`userid` WHERE `x`.`week` = ? AND `y`.`user_level` = 1' . cast_not_sql('`y`.`userid`') . ' GROUP BY `x`.`band`) AS `b` ON `b`.`band` = `l`.`band` AND `b`.`best` = `l`.`points`
+                       WHERE `l`.`week` = ? AND `u`.`user_level` = 1' . cast_not_sql() . ' ORDER BY `l`.`band`, `l`.`userid`', [$week, $week]) as $r) {
         $out[(int)$r['band']] ??= $r;
     }
     return $out;

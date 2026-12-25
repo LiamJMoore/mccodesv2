@@ -47,7 +47,7 @@ function want_notice(array $w, array $usual, string $token, string $back): strin
     $do = $kept && $held > 0 ? "<p class='no'>Yours has a star on, so it stays with you.</p>" : ($most > 0
         ? play_form("itemmarket.php?action=fill&ID={$id}{$back}", 'market', "<input type='number' name='QTY' id='w{$id}' min='1' max='{$most}' value='1' inputmode='numeric' aria-label='How many {$name} to sell' /><button>Sell</button><small>You have " . number_format($held) . '</small>', [], '', $token)
         : "<p class='no'>You have none to sell.</p>");
-    return "<li class='" . ($most > 0 && !$kept ? 'can' : 'cannot') . (real_person($w) ? ' real' : ' npc') . "'><div class='top'>" . item_icon($w, 72) . "<div><h4><a href='iteminfo.php?ID={$w['itmid']}'>{$name}</a></h4><p>" . number_format($n) . ' wanted</p></div></div>'
+    return "<li class='" . ($most > 0 && !$kept ? 'can' : 'cannot') . ' ' . folk_kind($w) . "'><div class='top'>" . item_icon($w, 72) . "<div><h4><a href='iteminfo.php?ID={$w['itmid']}'>{$name}</a></h4><p>" . number_format($n) . ' wanted</p></div></div>'
         . "<p class='pays'><b>" . money_formatter((int)$w['price']) . '</b> each' . ($vs !== '' ? "<small>{$vs}</small>" : '') . "</p>{$do}<footer><a href='viewuser.php?u={$w['userid']}'>" . plate_name((int)$w['userid'], $w['username']) . '</a><span>' . want_until((int)$w['ends']) . '</span></footer></li>';
 }
 

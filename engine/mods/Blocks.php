@@ -84,7 +84,7 @@ function block_page(array $ir): void
         $id = (int)$r['userid'];
         $note = (string)$r['comment'];
         $words = $note === '' ? "<span class='none'>Write a note</span>" : e($note);
-        return "<li class='" . (real_person($r) ? 'real' : 'npc') . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small></div>"
+        return "<li class='" . folk_kind($r) . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small></div>"
             . ($member ? "<details class='note' id='note{$r['entry']}'><summary>{$words}</summary>" . play_form('blacklist.php', 'list_enemies', "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='What they did' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>' : "<p class='note'>" . e($note) . '</p>')
             . "<div class='acts'>" . play_form('blacklist.php', 'list_enemies', "<button class='ghost'>Unblock</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
     }, "<ul class='of-enemies'>");

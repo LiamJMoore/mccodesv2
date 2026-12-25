@@ -32,7 +32,7 @@ const MCC_FOLLOW_KINDS = ['p' => 'person', 'g' => 'gang', 'f' => 'company'];
 /** Whether a person may be told about at all, in SQL on `users` under this alias: not somebody who asked not to be named, who is shut away by staff, or who is staff and off the boards. */
 function follow_open(string $u): string
 {
-    return "`{$u}`.`fedjail` = 0" . staff_off_boards($u) . " AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p{$u}` WHERE `p{$u}`.`perk` = 'unnamed' AND `p{$u}`.`userid` = `{$u}`.`userid`)";
+    return "`{$u}`.`fedjail` = 0" . staff_off_boards_only($u) . " AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p{$u}` WHERE `p{$u}`.`perk` = 'unnamed' AND `p{$u}`.`userid` = `{$u}`.`userid`)";
 }
 
 /** The part of a question that ties lines (`l`) to whoever follows (`f`), leaving out what they may not be told, or not any more. */

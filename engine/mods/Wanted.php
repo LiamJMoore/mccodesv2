@@ -216,6 +216,7 @@ function wanted_name(array $boss): string
 /**
  * The hunt is over: write down what everybody is owed. Runs inside the transaction that holds the target's row, and
  * only while its status is 'open', so there is one reckoning. wanted_pay() then hands the money over.
+ * The Twelve (Cast.php) have their share of the pot for what they did. What only one can have, for the last hit and for the most damage, goes to the best of the others.
  */
 function wanted_close(array $boss, string $status, int $killer, int $now): void
 {
@@ -237,12 +238,14 @@ function wanted_close(array $boss, string $status, int $killer, int $now): void
     $even = (int)$sum['helpers'] > 0 ? intdiv($pot * MCC_WANTED_EVEN, 100) : 0;
     $db->exec('UPDATE `v4_wanted_hits` SET `money` = FLOOR(? * `damage` / ?) + IF(`hits` >= ?, ?, 0), `crystals` = IF(`hits` >= ?, ?, 0) WHERE `boss` = ?',
         [$pot - $even, max(1, (int)$sum['damage']), MCC_WANTED_MIN_HITS, intdiv($even, max(1, (int)$sum['helpers'])), MCC_WANTED_MIN_HITS, $c['helper'], $id]);
-    $db->exec('UPDATE `v4_wanted_hits` SET `money` = `money` + ?, `crystals` = `crystals` + ? WHERE `boss` = ? AND `userid` = ?', [intdiv($pot * MCC_WANTED_LAST, 100), $c['last'], $id, $killer]);
-    if ((int)$sum['all'] > 1) {                       // no prize for beating nobody
-        $top = (int)$db->value('SELECT `userid` FROM `v4_wanted_hits` WHERE `boss` = ? ORDER BY `damage` DESC, `last_at` LIMIT 1', [$id]);
+    $from = 'FROM `v4_wanted_hits` WHERE `boss` = ?' . cast_not_sql('`userid`');
+    $people = (int)$db->value("SELECT COUNT(*) {$from}", [$id]);
+    $top = (int)$db->value("SELECT `userid` {$from} ORDER BY `damage` DESC, `last_at` LIMIT 1", [$id], 0);
+    $db->exec('UPDATE `v4_wanted_hits` SET `money` = `money` + ?, `crystals` = `crystals` + ? WHERE `boss` = ? AND `userid` = ?', [intdiv($pot * MCC_WANTED_LAST, 100), $c['last'], $id, cast_is($killer) ? $top : $killer]);
+    if ($people > 1) {                                // no prize for beating nobody
         $db->exec('UPDATE `v4_wanted_hits` SET `crystals` = `crystals` + ? WHERE `boss` = ? AND `userid` = ?', [$c['top'], $id, $top]);
     }
-    wire_post('boss', $killer, 'landed the last hit on ' . wanted_name($boss) . '. ' . ((int)$sum['all'] === 1 ? 'They did it alone.' : number_format((int)$sum['all']) . ' players share ' . money_formatter($pot)), (int)$boss['city']);
+    wire_post('boss', $killer, 'landed the last hit on ' . wanted_name($boss) . '. ' . ((int)$sum['all'] === 1 ? 'They did it alone.' : implode(' and ', array_filter([$people > 0 ? number_format($people) . ($people === 1 ? ' player' : ' players') : '', $people < (int)$sum['all'] ? 'some of the Twelve' : ''])) . ' share ' . money_formatter($pot)), (int)$boss['city']);
 }
 
 /**

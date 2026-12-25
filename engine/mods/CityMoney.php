@@ -26,7 +26,7 @@ function city_money_facts(?int $now = null): array
     $days = array_slice(city_money(14, $now), -1 - MCC_MONEY_WEEK, MCC_MONEY_WEEK, true);        // not today, which is not over
     $yesterday = (string)array_key_last($days);
     $have = [];
-    foreach ($db->all('SELECT `level`, GREATEST(0, `money`) + GREATEST(0, `bankmoney`) + GREATEST(0, `cybermoney`) AS `has` FROM `users` WHERE `user_level` <> 0 AND `laston` > ?', [$now - MCC_MONEY_SEEN * 86400]) as $u) {
+    foreach ($db->all('SELECT `level`, GREATEST(0, `money`) + GREATEST(0, `bankmoney`) + GREATEST(0, `cybermoney`) AS `has` FROM `users` WHERE `user_level` <> 0 AND `laston` > ?' . cast_not_sql('`userid`'), [$now - MCC_MONEY_SEEN * 86400]) as $u) {
         $have[] = (float)$u['has'] / max(1.0, ordinary_day((int)$u['level']));
     }
     sort($have);

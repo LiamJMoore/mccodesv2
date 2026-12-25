@@ -194,7 +194,7 @@ function resident_news_out(array &$m): bool
         return false;
     }
     [$busy, $gap] = MCC_RESIDENT_LINES_BUSY;
-    if ($last >= $now - $gap && (int)$db->value('SELECT COUNT(*) FROM `v4_wire` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `u`.`user_level` <> 0', [$now - 86400]) >= $busy) {
+    if ($last >= $now - $gap && (int)$db->value('SELECT COUNT(*) FROM `v4_wire` AS `w` INNER JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `u`.`user_level` <> 0' . cast_not_sql(), [$now - 86400]) >= $busy) {
         return false;
     }
     $db->transaction(function () use ($db, $n): void {

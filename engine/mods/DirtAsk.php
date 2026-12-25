@@ -651,7 +651,7 @@ function dirt_health(): array
     if (isset(city_shut()['dirt'])) {
         return ['ok', 'Demands', 'The darkroom is shut, and its clock with it.', ''];
     }
-    $r = $db->row("SELECT (SELECT COALESCE(MAX(`laston`), 0) FROM `users` WHERE `user_level` = 1) AS `seen`, COUNT(*) AS `n`, COALESCE(MIN(`due`), 0) AS `due` FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait')");
+    $r = $db->row("SELECT (SELECT COALESCE(MAX(`laston`), 0) FROM `users` WHERE `user_level` = 1" . cast_not_sql('`userid`') . ") AS `seen`, COUNT(*) AS `n`, COALESCE(MIN(`due`), 0) AS `due` FROM `v4_dirt_asks` WHERE `state` IN ('open', 'doing', 'wait')");
     $late = max((int)$r['n'] > 0 ? (int)$r['seen'] - (int)$r['due'] : 0, (int)$r['seen'] - (int)($set['engine_dirt_due'] ?? 0));
     return $late > DIRT_LATE
         ? ['bad', 'Demands', 'The darkroom\'s clock has stood still for ' . time_left($late) . ' while people were playing: answers are not coming, and nothing overdue is being settled.', 'Look under Broken pages for a fault in DirtAsk.php or Funny.php. If one demand is the cause, take it away on the Darkroom page.']

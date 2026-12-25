@@ -274,7 +274,7 @@ function courier_ai_desk(): string
     $on = (string)($set['writer_paper'] ?? '0') === '1';
     $out = '<h5>The AI writer</h5><p>Claude, an AI service outside the game, can tell the lead story afresh each night from the same facts. Players are sent as numbers, not names, but a gang&rsquo;s name, or a line of the Wire, goes as it is. The story says that an AI wrote it. If anything goes wrong the paper keeps its own words.</p>';
     if (!writer_key_real()) {
-        $out .= "<p><b>It has no key yet.</b> Make one in the Claude Console, open <code>config.php</code> on your server and put this line near the end, before the last line. Never put the key anywhere else.</p><pre>\$_CONFIG['anthropic_key'] = 'sk-ant-...';</pre>";
+        $out .= "<p><b>It has no key yet.</b> Make one in the Claude Console, open <code>config.php</code> on your server and put this line above the last one, which is <code>];</code>. Never put the key anywhere else.</p><pre>    'anthropic_key' =&gt; 'sk-ant-...',</pre>";
     }
     if ((int)($db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_clock_at'", [], 0)) < time() - 900) {
         $out .= '<p><b>The timer is not running.</b> By itself this works only from <code>clock.php</code>, so that no player ever waits for it. The button works without.</p>';

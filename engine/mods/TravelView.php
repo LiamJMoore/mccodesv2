@@ -9,7 +9,7 @@ function travel_cities(bool $count = true): array
     global $db;
     $out = [];
     foreach ($db->all(!$count ? 'SELECT `cityid`, `cityname`, `citydesc`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid`' : 'SELECT `c`.`cityid`, `c`.`cityname`, `c`.`citydesc`, `c`.`cityminlevel`, COALESCE(`n`.`people`, 0) AS `people`, COALESCE(`n`.`folk`, 0) AS `folk` FROM `cities` AS `c`
-        LEFT JOIN (SELECT `location`, SUM(`user_level` <> 0) AS `people`, SUM(`user_level` = 0) - (SELECT COUNT(*) FROM `challengebots` AS `b` INNER JOIN `users` AS `y` ON `y`.`userid` = `b`.`cb_npcid` WHERE `y`.`user_level` = 0 AND `y`.`location` = `users`.`location`) AS `folk`
+        LEFT JOIN (SELECT `location`, SUM(`user_level` <> 0' . cast_not_sql('`userid`') . ') AS `people`, SUM(`user_level` = 0) - (SELECT COUNT(*) FROM `challengebots` AS `b` INNER JOIN `users` AS `y` ON `y`.`userid` = `b`.`cb_npcid` WHERE `y`.`user_level` = 0 AND `y`.`location` = `users`.`location`) AS `folk`
             FROM `users` FORCE INDEX (`v8_town`) GROUP BY `location`) AS `n` ON `n`.`location` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`') as $c) {             // counted in the key alone, as city_state() does
         $out[(int)$c['cityid']] = ['name' => (string)$c['cityname'], 'desc' => (string)$c['citydesc'], 'level' => (int)$c['cityminlevel'], 'place' => travel_place((int)$c['cityid'])] + ($count ? ['people' => (int)$c['people'], 'folk' => (int)$c['folk']] : []);
     }

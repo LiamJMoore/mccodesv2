@@ -444,8 +444,8 @@ function courier_gather(int $from, int $to, array $prev = []): array
             $rich[] = [$id, (int)$r['money'], !$was ? 0 : (isset($was[$id]) ? $was[$id] - count($rich) : 9)];
         }
     }
-    $n = $db->row("SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND " . MCC_FIGHT_PLAYERS_SQL . ") AS `fights`, (SELECT COALESCE(SUM(`stole`), 0) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND `result` = 'won' AND " . MCC_FIGHT_PLAYERS_SQL . ") AS `stolen`,
-        (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0 AND `user_level` <> 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0 AND `user_level` <> 0) AS `ward`", [$from, $to, $from, $to]);
+    $n = $db->row("SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND " . fight_players_sql() . ") AS `fights`, (SELECT COALESCE(SUM(`stole`), 0) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND `result` = 'won' AND " . fight_players_sql() . ") AS `stolen`,
+        (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0 AND `user_level` <> 0" . cast_not_sql('`userid`') . ") AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0 AND `user_level` <> 0" . cast_not_sql('`userid`') . ") AS `ward`", [$from, $to, $from, $to]);
     return ['stories' => $stories, 'lines' => $lines, 'people' => $people, 'races' => $races, 'next' => $next === null ? null : [(int)$next['off'], city_name((int)$next['city'])], 'market' => $market,
         'rich' => $rich, 'cases' => array_slice($cases, 0, 4), 'jury' => $jury, 'figures' => array_map('intval', $n) + ['new' => count($new), 'players' => 1], 'wed' => $wed, 'born' => $born];
 }

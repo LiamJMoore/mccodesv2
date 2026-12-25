@@ -12,11 +12,11 @@ const MCC_STALL_FEE = 25000;              // to open one; it leaves the game
 const MCC_STALL_LINES = 20;               // different items one stall can stock
 const MCC_STALL_PRICE_MAX = 2000000000;
 
-/** The name as it goes on the sign: '' if it has the residents' mark in it. */
+/** The name as it goes on the sign: '' if it has the residents' mark in it, or that of the Twelve. */
 function stall_name_clean(string $name): string
 {
     $name = trim((string)preg_replace('/\s+/', ' ', strip_tags($name)));
-    return resident_marked($name) ? '' : $name;
+    return resident_marked($name) || cast_marked($name) ? '' : $name;
 }
 
 function stall_of(int $owner): ?array

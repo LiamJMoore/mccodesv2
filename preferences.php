@@ -213,6 +213,8 @@ function name_change(): void
             $said = staff_error('Usernames are 3 to 32 characters.');
         } elseif (!preg_match(MCC_NAME_RULE, $name)) {
             $said = staff_error('Your username can only have numbers, letters, underscores and single spaces.');
+        } elseif (($why = cast_name_wrong($name)) !== '') {
+            $said = staff_error($why);
         } elseif (staff_member((int)$userid) === null && ($why = staff_name_taken($name)) !== '') {
             $said = staff_error($why);
         } else {

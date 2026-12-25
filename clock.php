@@ -58,3 +58,26 @@ backstage(fn () => courier_ai_round());                              // last, be
 register_shutdown_function(static fn () => questions_note($db->connection_id, 'clock', 1));        // after whatever else waits for the end
 backstage(fn () => questions_forget());
 echo date('H:i:s'), ', ', (int)round((hrtime(true) - $began) / 1e6), ' ms: ', $turns, ' turns for residents, ', $told, " told\n";
+
+// The Twelve have their moves last of all, when the city's minute is done and written down (engine/mods/CastPlay.php). That can take most of a minute, so nothing is held
+// meanwhile: whoever fetched this has their line, the next clock may start, and an update need not wait for them (they look for one before every move).
+if (cast_on()) {
+    session_write_close();
+    if (clock_can_finish()) {
+        clock_finish();
+    } else {
+        while (ob_get_level() > 0 && @ob_end_flush()) {
+        }
+        flush();
+    }
+    $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_clock_', LEFT(MD5(DATABASE()), 16)))");
+    foreach ([$mcc_clock_lock, $GLOBALS['mcc_gate'] ?? false] as $mcc_held) {
+        if (is_resource($mcc_held)) {
+            flock($mcc_held, LOCK_UN);
+            fclose($mcc_held);
+        }
+    }
+    unset($mcc_held, $mcc_clock_lock, $GLOBALS['mcc_gate']);
+    set_time_limit(120);
+    backstage(fn () => cast_round());
+}
