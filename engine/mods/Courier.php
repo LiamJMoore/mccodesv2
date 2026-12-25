@@ -150,6 +150,7 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     $features = 0;
     if ($front) {
         $lead = courier_write($front[0], 4, $r, $avoid, $used);
+        $lead += ['f' => $front[0]['f']] + array_intersect_key($front[0], ['q' => 1]);     // kept for the outside writer (CourierWriter.php)
         $pics['lead'] = $front[0];
     } else {
         $lead = courier_feature($no * 3 + $features++);
@@ -439,7 +440,7 @@ function courier_strike(string $day, string $words): int
                 $n++;
             }
         }
-        foreach (['lead', 'seconds', 'brief', 'said', 'people', 'races', 'wed', 'born', 'market'] as $part) {
+        foreach (['lead', 'lead_was', 'seconds', 'brief', 'said', 'people', 'races', 'wed', 'born', 'market'] as $part) {
             if (is_array($data[$part] ?? null)) {
                 array_walk_recursive($data[$part], function (mixed &$v, mixed $k) use ($words, $gone, &$n): void {
                     if (is_string($v) && !in_array($k, ['t', 'u', 'd', 'art'], true)) {

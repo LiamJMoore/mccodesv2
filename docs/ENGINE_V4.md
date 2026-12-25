@@ -102,6 +102,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Crimes as scenes | `criminal.php` | `CrimeScene.php` | Each kind has its place; "Why" shows what makes the chance |
 | The bag | `inventory.php`, `iteminfo.php` | `Kit.php`, `KitArt.php` | A starred thing cannot be sold, sent, listed, pawned or thrown away: ask `kit_starred()` |
 | The daily paper | `newspaper.php` | `Courier*.php`, `SmallAds.php`, `engine/courier/` | Teach it a new Wire line in `MCC_COURIER_KNOWS` |
+| The AI writer | `newspaper.php?see=desk` | `Writer.php`, `CourierWriter.php` | Off until an administrator turns it on. `writer_ask()` is the one door to Claude: a monthly limit, words only, and the caller checks them. The key is `anthropic_key` in `config.php` |
 | The books | `books.php` | `Worth.php`, `WorthView.php` | One line a day per active player; `worth_of()` is the only net worth sum |
 | Finding people | `search.php`, `targets.php`, `notebook.php` | `Seek.php`, `Notebook.php`, `Contacts.php` | `seek_unseen()` says whose city must not be named |
 | Gangs with room | `gangcentral.php` | | A gang pins a card to its door; players apply, walk in or put their name up |
