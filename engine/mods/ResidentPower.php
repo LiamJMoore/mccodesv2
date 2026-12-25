@@ -81,12 +81,12 @@ function power_government(): array
         }
         $party = fn (mixed $p): string => is_array($p) ? (string)power_pick($p, ['name', 'party'], '') : ($names[(string)$p] ?? (string)$p);
         $paint = fn (string $p, mixed $say = ''): string => preg_match('/^#[0-9a-f]{6}$/i', (string)$say) ? (string)$say : (preg_match('/^#[0-9a-f]{6}$/i', $colours[$p] ?? '') ? $colours[$p] : ($p === '' ? '#E3B53A' : power_colour($p)));
-        $out = ['head' => (int)power_pick($g, ['userid', 'head_id', 'leader'], is_int($g['head'] ?? null) ? $g['head'] : 0), 'name' => (string)power_pick($g, ['name', 'head_name'], is_string($g['head'] ?? null) ? $g['head'] : ''), 'party' => $party($g['party'] ?? ''),
+        $out = ['head' => (int)power_pick($g, ['userid', 'head_id', 'leader'], is_int($g['head'] ?? null) ? $g['head'] : 0), 'name' => (string)power_pick($g, ['name', 'head_name'], is_string($g['head'] ?? null) ? $g['head'] : ''), 'party' => $party(($g['party'] ?? '') === '' ? '' : $g['party_name'] ?? $g['party']),
             'coalition' => array_values(array_filter(array_map($party, (array)($g['coalition'] ?? [])))), 'since' => (int)($g['since'] ?? 0), 'parties' => [], 'seats' => []];
         $out['colour'] = $paint($out['party'], $g['colour'] ?? '');
         $of = [];
         foreach ((array)($g['seats'] ?? []) as $city => $s) {
-            $of[(int)(is_array($s) ? power_pick($s, ['city'], $city) : $city)] = is_array($s) ? [$party($s['party'] ?? ''), $s['colour'] ?? ''] : [is_string($s) && !is_numeric($s) ? $party($s) : '', ''];
+            $of[(int)(is_array($s) && is_numeric($s['city'] ?? '') ? $s['city'] : $city)] = is_array($s) ? [$party(($s['party'] ?? '') === '' ? '' : $s['party_name'] ?? $s['party']), $s['colour'] ?? (isset($s['party_name']) && function_exists('hall_party') ? hall_party((string)$s['party'])['colour'] ?? '' : '')] : [is_string($s) && !is_numeric($s) ? $party($s) : '', ''];
         }
         foreach (hall_state() as $city => $h) {
             [$p, $c] = $of[$city] ?? ['', ''];
