@@ -71,7 +71,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE users SET level = 5, location = 1, energy = maxenergy WHERE userid = 2")
     up = int(php("echo $db->value('SELECT COUNT(*) FROM `v4_residents` WHERE ' . resident_awake_sql('v4_residents'), [(int)date('G')]);"))
     b = p.get("/usersonline.php")[2]
-    check(f"{up} are up, the latest 60 below" in b and len(re.findall("Up and about</small>", b)) == 60, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
+    check(f"{up} are up, the latest 24 below" in b and len(re.findall("Up and about</small>", b)) == 24, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
     check("1 player in the last" in b and "(resident)" not in b.split("Residents about")[0], "and they are not counted as online")
 
     first = ids(b.split("Residents about")[1])[0]
