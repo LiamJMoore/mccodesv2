@@ -246,10 +246,11 @@ function staff_plain_name(string $name): string
 function picture_problem(string $url): ?string
 {
     $url = html_entity_decode(safe_url($url), ENT_QUOTES, 'ISO-8859-1');
-    if (strlen($url) > 255 || !str_starts_with($url, 'https://') || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443) {
+    $host = (string)parse_url($url, PHP_URL_HOST);
+    // a host with a dot at its end is another name to curl than the one looked up here, so it would look again by itself
+    if (strlen($url) > 255 || !str_starts_with($url, 'https://') || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443 || trim($host, '.') !== $host) {
         return 'Invalid image: give an address that starts with https://, up to 255 characters.';
     }
-    $host = trim((string)parse_url($url, PHP_URL_HOST), '.');
     $ips  = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : (gethostbynamel($host) ?: []);
     if (!$ips || !function_exists('curl_init')) {
         return 'That picture could not be fetched.';
