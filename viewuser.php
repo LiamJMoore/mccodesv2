@@ -11,7 +11,7 @@ $r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f
         `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`,
         ' . season_profile_sql('`u`.`userid`') . ',
         `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`, (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `u`.`userid` LIMIT 1) AS `my_block`, (SELECT 1 FROM `v4_follow` WHERE `userid` = ? AND `kind` = \'p\' AND `target` = `u`.`userid`) AS `my_follow`, (SELECT 1 FROM `users` AS `o` WHERE `o`.`userid` = `u`.`userid` AND (`o`.`user_level` <> 0 OR EXISTS (SELECT 1 FROM `v4_residents` WHERE `userid` = `o`.`userid` AND `state` = 1)) AND ' . follow_open('o') . ') AS `my_open`,
-        EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, EXISTS (SELECT 1 FROM `v4_secret_book` WHERE `userid` = `u`.`userid` AND `worn` <> \'\') AS `has_worn`,
+        EXISTS (SELECT 1 FROM `v3_perks` WHERE `userid` = `u`.`userid`) AS `has_perks`, EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, EXISTS (SELECT 1 FROM `v4_secret_book` WHERE `userid` = `u`.`userid` AND `worn` <> \'\') AS `has_worn`,
         (SELECT COUNT(*) FROM `v4_feed_ears` WHERE `target` = `u`.`userid` AND `how` = 1) AS `ears`, ' . nature_card_sql('na') . ', ' . seek_unseen_sql('u', time()) . ' AS `unseen`, ' . fair_sql('u', 'fr', (int)$userid, time()) . '
     FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP()
         LEFT JOIN `v4_fair` AS `fr` ON `fr`.`userid` = `u`.`userid` ' . nature_card_join('na', 'u') . ' LEFT JOIN `v4_notes` AS `n` ON `n`.`userid` = ? AND `n`.`about` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid, $userid, $userid, $userid, $id]);
@@ -19,6 +19,9 @@ if ($r === null) {
     echo '<h3>Profile</h3>' . talk_empty('search', 'Nobody by that number', "They moved on, or they never existed. <a href='search.php'>Look for somebody else</a>.");
     $h->endpage();
     exit;
+}
+if ((int)$r['has_perks'] === 0) {
+    $GLOBALS['mcc_perks_none'][$id] = true;
 }
 $me = $id === $userid;
 $resident = resident_named((string)$r['username']);

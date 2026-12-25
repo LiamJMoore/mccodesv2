@@ -30,14 +30,22 @@ function life_lines_html(array $lines, bool $who = false): string
     return $out === '' ? '' : "<ol class='gh-lines'>{$out}</ol>";
 }
 
-/** On a resident's profile: their family, and their life so far, out of what was written down as it happened. Two queries. '' when there is nothing to tell. $came: when they arrived. */
+/** On a resident's profile: their family, and their life so far, out of what was written down as it happened. One query, the facts on every row of it: that page has none to spare. '' when there is nothing to tell. $came: when they arrived. */
 function life_panel(int $id, int $came): string
 {
     global $db;
-    $l = $db->row("SELECT `l`.*, `h`.`name` AS `hname`, `h`.`crest`, `h`.`head`, `h`.`standing`, `m`.`gender`, `s`.`username` AS `sname`, `e`.`username` AS `ename`, `p`.`username` AS `pname`, `o`.`userid` AS `of`, `ou`.`username` AS `ofname` FROM `v4_lives` AS `l` INNER JOIN `users` AS `m` ON `m`.`userid` = `l`.`userid`
+    $rows = $db->all("SELECT `l`.*, `h`.`name` AS `hname`, `h`.`crest`, `h`.`head`, `h`.`standing`, `m`.`gender`, `s`.`username` AS `sname`, `e`.`username` AS `ename`, `p`.`username` AS `pname`, `o`.`userid` AS `of`, `ou`.`username` AS `ofname`, `x`.`id` AS `line`, `x`.`at` AS `line_at`, `x`.`text` AS `line_text`
+        FROM `users` AS `m` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `m`.`userid`
         LEFT JOIN `v4_great` AS `h` ON `h`.`id` = `l`.`house` AND `h`.`ended` = 0 LEFT JOIN `users` AS `s` ON `s`.`userid` = `l`.`spouse` LEFT JOIN `users` AS `e` ON `e`.`userid` = `l`.`heir` LEFT JOIN `users` AS `p` ON `p`.`userid` = `l`.`parent`
-        LEFT JOIN `v4_lives` AS `o` ON `o`.`heir` = `l`.`userid` LEFT JOIN `users` AS `ou` ON `ou`.`userid` = `o`.`userid` WHERE `l`.`userid` = ? LIMIT 1", [$id]);
-    $lines = $db->all('SELECT * FROM (SELECT * FROM `v4_life_lines` WHERE `userid` = ? ORDER BY `big` DESC, `at` DESC, `id` DESC LIMIT ' . MCC_LIFE_SHOWN . ') AS `x` ORDER BY `at`, `id`', [$id]);
+        LEFT JOIN `v4_lives` AS `o` ON `o`.`userid` = (SELECT MIN(`w`.`userid`) FROM `v4_lives` AS `w` WHERE `w`.`heir` = `m`.`userid`) LEFT JOIN `users` AS `ou` ON `ou`.`userid` = `o`.`userid`
+        LEFT JOIN (SELECT * FROM `v4_life_lines` WHERE `userid` = ? ORDER BY `big` DESC, `at` DESC, `id` DESC LIMIT " . MCC_LIFE_SHOWN . ") AS `x` ON `x`.`userid` = `m`.`userid` WHERE `m`.`userid` = ? ORDER BY `x`.`at`, `x`.`id`", [$id, $id]);
+    $l = $rows && $rows[0]['userid'] !== null ? $rows[0] : null;
+    $lines = [];
+    foreach ($rows as $x) {
+        if ($x['line'] !== null) {
+            $lines[] = ['at' => $x['line_at'], 'text' => $x['line_text']];
+        }
+    }
     $link = fn (int $who, ?string $name): string => "<a href='viewuser.php?u={$who}'>" . e(resident_plain((string)$name)) . '</a>';
     $facts = '';
     if ($l !== null && $l['hname'] !== null) {
