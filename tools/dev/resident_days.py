@@ -6,6 +6,7 @@
 It works on a COPY of the database in config.php, called <name>_days, which it makes itself (--fresh: anew), and leaves the game alone. Nothing but the companies happens in it:
 levels stand still, and nobody fights. Needs faketime and mysqldump. Prints what there is every so many days, and at the end who came out of it with what.
 """
+import glob
 import json
 import os
 import re
@@ -31,6 +32,7 @@ if "fresh" in opt or not have:
 start = int(time.time()) // 86400 * 86400
 at = os.path.join(ROOT, "tools", "dev", "resident_days.php")
 marks = "{}"
+fake = next(iter(glob.glob("/usr/lib/*/faketime/libfaketime.so.1") + glob.glob("/usr/*/lib/faketime/libfaketime.so.1")), None) or sys.exit("Needs faketime.")
 if have and "fresh" not in opt:                      # go on from where the last run stopped
     r = subprocess.run(["mysql", *who, "-N", "-e", f"SELECT MAX(day) FROM `{copy}`.v4_firms WHERE npc = 1"], env=env, capture_output=True, text=True).stdout.strip()
     if r.isdigit():
@@ -39,7 +41,7 @@ for day in range(1, days + 1):
     for hour in (0.2, 4, 8, 11, 14, 17, 20, 23):
         t = start + day * 86400 + int(hour * 3600)
         show = "show" if hour == 23 and (day % every == 0 or day == days) else ""
-        r = subprocess.run(["faketime", "-f", time.strftime("@%Y-%m-%d %H:%M:%S", time.gmtime(t)), "php", at, copy, "end" if show and day == days else show], input=marks, env=dict(os.environ, TZ="UTC", DONT_FAKE_MONOTONIC="1", FAKETIME_DONT_FAKE_MONOTONIC="1"), capture_output=True, text=True, encoding="latin-1", cwd=ROOT)
+        r = subprocess.run(["php", at, copy, "end" if show and day == days else show], input=marks, env=dict(os.environ, TZ="UTC", LD_PRELOAD=fake, FAKETIME=time.strftime("@%Y-%m-%d %H:%M:%S", time.gmtime(t)), DONT_FAKE_MONOTONIC="1"), capture_output=True, text=True, encoding="latin-1", cwd=ROOT)
         if r.returncode or r.stderr.strip():
             sys.exit(f"day {day}, {hour}: {r.stderr or r.stdout}")
         marks, _, said = r.stdout.partition("\n")

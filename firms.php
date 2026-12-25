@@ -56,7 +56,7 @@ if ($see > 0) {
     $places = firm_places($f['kind'], $f['size']);
     $open = $f['npc'] ? resident_firm_places($f['kind'])[$f['kind']][$see]['posts'] ?? array_fill_keys(array_keys($places), 0) : [];
     if ($f['npc']) {
-        echo "<p class='note'>" . ui_icon('users') . '<span>A residents&#39; company: the computer plays the owner. It has room for ' . (($room = min(MCC_RESIDENT_POSTS, array_sum($places))) === 1 ? 'one player' : "{$room} players") . ', pays by your level, and takes no customers from players&#39; companies.</span></p>';
+        echo "<p class='note'>" . ui_icon('users') . '<span>A residents&#39; company: the computer plays the owner. It has room for ' . (($room = min(resident_firm_posts((int)$f['size']), array_sum($places))) === 1 ? 'one player' : "{$room} players") . ', pays by your level, and takes no customers from players&#39; companies.</span></p>';
     }
     echo "<h4>Posts</h4><p class='quiet'>Serve here and you learn the trade. While you hold the post it gives you " . firm_perk($f['kind'], 0) . '% to ' . $k['perk'][1] . '% ' . MCC_FIRM_PERKS[$k['perk'][0]] . ". <a href='firms.php?t=trades&amp;k={$f['kind']}'>All about the trade</a></p><ul class='posts'>";
     $opts = [];

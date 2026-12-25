@@ -35,9 +35,9 @@ declare(strict_types=1);
 const MCC_RESIDENT_FIRM_MS = 60;           // a step stops taking on work after this long. For the host's sake
 const MCC_RESIDENT_FIRM_LEAST = 20;        // fewer residents than this have no use for companies
 /** How many ordinary companies of a trade ten thousand residents keep busy; with fewer residents, so much less. Small and cheap ones most, as anywhere. */
-const MCC_RESIDENT_FIRM_TRADE = ['stand' => 40, 'cart' => 38, 'garage' => 34, 'laundry' => 30, 'press' => 24, 'brewery' => 22, 'club' => 22, 'trucks' => 18, 'studio' => 14, 'ships' => 12, 'mine' => 7, 'airline' => 7, 'casino' => 7, 'rig' => 6];
+const MCC_RESIDENT_FIRM_TRADE = ['stand' => 28, 'cart' => 27, 'garage' => 24, 'laundry' => 21, 'press' => 17, 'brewery' => 15, 'club' => 15, 'trucks' => 13, 'studio' => 10, 'ships' => 9, 'mine' => 5, 'airline' => 5, 'casino' => 5, 'rig' => 4];
 const MCC_RESIDENT_FIRM_BITE = 0.9;        // how sharply more than that is felt. Players' trades are kinder (MCC_FIRM_MARKET)
-const MCC_RESIDENT_FIRM_SPARE = 0.4;       // and a corner of each trade that is there however few they are
+const MCC_RESIDENT_FIRM_SPARE = 0.7;       // and a corner of each trade that is there however few they are
 const MCC_RESIDENT_MEANS_DRIVE = 75;       // residents with at least this much drive put money by for a company
 const MCC_RESIDENT_MEANS_SHARE = [5, 5];   // percent of an ordinary day put by: so much, and one more for each so much drive
 const MCC_RESIDENT_MEANS_LIVING = [3.0, 67];       // percent of what they have that a day costs them: so much, less one for each so much drive

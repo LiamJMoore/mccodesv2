@@ -186,7 +186,7 @@ check($bought !== null && $f['owner'] === $c && empty($f['st']['down']) && $one(
 check($purse($c) + $f['till'] <= 9000000 - $sale[2] + 100 && $one("SELECT COUNT(*) FROM `v4_firm_staff` WHERE `userid` = 4 AND `firm` = ?", [$pr]) === 1 && str_contains($said(4), 'your post is safe'), 'who paid for it, and the player who works there still does', $said(4));
 
 // a rival gives up a smaller one for it, but not over a player's head
-$db->exec('UPDATE `v4_firms` SET `size` = 6 WHERE `id` = ?', [$pr]);
+$db->exec('UPDATE `v4_firms` SET `size` = 6, `pull` = 50 WHERE `id` = ?', [$pr]);       // with room in the trade, or it would not be worth having
 $st = $open($d, 'stand', 90000000);
 $shop = function () use ($db, $who, $d, $pr, $fresh): bool {
     $r = false;
