@@ -44,7 +44,8 @@ function perks_of(int $userid, array $also = []): array
     }
     if (!isset($cache[$userid]) || !empty($GLOBALS['mcc_perks_stale'][$userid])) {
         $cache[$userid] = [];
-        foreach ($db->all('SELECT `perk`, `value` FROM `v3_perks` WHERE `userid` = ?', [$userid]) as $r) {
+        $none = isset($GLOBALS['mcc_perks_none'][$userid]) && empty($GLOBALS['mcc_perks_stale'][$userid]);      // the page has looked already, with something else it asked (viewuser.php)
+        foreach ($none ? [] : $db->all('SELECT `perk`, `value` FROM `v3_perks` WHERE `userid` = ?', [$userid]) as $r) {
             $cache[$userid][$r['perk']] = $r['value'];
         }
         unset($GLOBALS['mcc_perks_stale'][$userid]);

@@ -96,7 +96,8 @@ foreach ($feed as $ev) {
 }
 echo ($feed ? '' : "<p class='quiet'>Nothing yet. Give it time.</p>") . '</section>';
 $wire = $slot('wire_home', [6]);
-echo ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
+$tale = $start['begin'] ? '' : $slot('tale_card', []);
+echo ($tale !== '' ? "<div class='home-slot'>{$tale}</div>" : '') . ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
 if ($start['begin']) {
     echo "<details class='later' id='later'><summary>The rest of your desk <small>Missions, your rank, who runs the city, a notepad. It opens out when the list is done.</small></summary><div class='home'>{$later}{$today}";
 }

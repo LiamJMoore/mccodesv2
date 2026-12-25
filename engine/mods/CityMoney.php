@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** The kinds of line in v4_resident_book that are money a player got from a resident. */
-const MCC_RESIDENT_TO_PLAYERS = ['bought', 'bids', 'jobs', 'races', 'bounties', 'posts', 'rent'];
+const MCC_RESIDENT_TO_PLAYERS = ['bought', 'bids', 'jobs', 'races', 'bounties', 'posts', 'rent', 'sides'];
 const MCC_MONEY_WEEK = 7;                  // days the first two figures are over
 const MCC_MONEY_SEEN = 14;                 // days within which a player has been about, for the third
 const MCC_MONEY_SHARE = [3, 10, 15];       // percent of what players make that should come from residents: from, to, and too much

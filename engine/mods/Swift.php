@@ -17,7 +17,7 @@ declare(strict_types=1);
  */
 const SWIFT_AHEAD = ['index', 'explore', 'gym', 'criminal', 'bank', 'inventory', 'job', 'shops', 'missions', 'daily', 'season', 'achievements', 'merits', 'fame', 'hospital', 'jail', 'trade', 'stocks', 'crypto',
     'lottery', 'craft', 'auction', 'stall', 'business', 'bounties', 'turf', 'yourgang', 'pet', 'home', 'record', 'store', 'crystalshop', 'forums', 'userlist', 'search', 'skills', 'story', 'wanted', 'contests',
-    'education', 'under', 'backroom', 'cityhall', 'motors', 'outfit', 'still', 'loanshark', 'invest', 'marriage', 'island', 'wire', 'newspaper', 'halloffame', 'ledger', 'preferences', 'monorail', 'itemmarket',
+    'education', 'under', 'backroom', 'cityhall', 'motors', 'outfit', 'still', 'loanshark', 'invest', 'marriage', 'island', 'wire', 'stories', 'newspaper', 'halloffame', 'ledger', 'preferences', 'monorail', 'itemmarket',
     'heat', 'tickets', 'gamerules', 'app'];
 /** Where a link is always an ordinary link: signing in and out, staff, and files that are not pages. */
 const SWIFT_WHOLE = ['logout', 'login', 'register', 'authenticate', 'api', 'art', 'pack', 'live', 'goto', 'push', 'dlarchive', 'installer', 'macro1', 'macro2', 'donator', 'donatordone'];
@@ -41,6 +41,7 @@ const SWIFT_KINDS = [
     'done'   => ['Something is finished', 'You are out of hospital or jail, you have arrived, a barrel or an investment is ready.', true],
     'people' => ['Somebody needs an answer', 'Your gang, a crew, a proposal, a challenge.', false],
     'money'  => ['Money moved', 'Something of yours sold, or you were outbid.', false],
+    'follow' => ['Word of those you follow', 'Something became of a person, a gang or a company you follow.', false],
     'bars'   => ['A bar is full', 'Energy or brave is back to the top.', false],
 ];
 
@@ -154,6 +155,7 @@ function swift_kind(string $text): string
 {
     $t = strtolower(html_entity_decode(strip_tags($text), ENT_QUOTES, 'ISO-8859-1'));
     return match (true) {
+        str_starts_with($t, 'word of those you follow') => 'follow',
         preg_match('/^you (claimed|completed the mission|unlocked|earned|bought|used)\b/', $t) === 1 => '',
         preg_match('/\b(attacked you|mugged|knocked you out|left you|hospitali[sz]ed|picked a fight|beat you|robbed|bounty of|on your head|bust(ed)? you|bailed you|trying to bust|men came round|came down the steps|burn(ed|t) )/', $t) === 1 => 'fight',
         preg_match('/\b(you (have )?(completed|finished|arrived|graduated)|is ready|has matured|are out of)\b/', $t) === 1 => 'done',

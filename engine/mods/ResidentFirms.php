@@ -314,7 +314,8 @@ function resident_firm_think(int $id, bool $open = true): void
         foreach ($db->all("SELECT `id`, `class` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` = 'open' ORDER BY `id`", [$id]) as $f) {
             $own[(int)$f['class']] = firm_get((int)$f['id'], true);
         }
-        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0;
+        // nobody opens a shop from the chair at City Hall (lives_hall())
+        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0 && $db->value('SELECT 1 FROM `v4_hall_terms` WHERE `week` = ? AND `userid` = ? AND `ousted` = 0 LIMIT 1', [turf_week(), $id]) === null;
         $sound = !array_filter($own, fn (array $f): bool => $f['stars'] < 5 || !empty($f['st']['down']) || (int)($f['st']['arrears'] ?? 0) > 0 || time() - $f['opened'] < 14 * 86400);
         if ($fit && ($own || $open) && $sound) {
             if (!resident_firm_shop($u, $p, $own)) {
@@ -332,7 +333,7 @@ function resident_firm_think(int $id, bool $open = true): void
         }
         resident_firm_flaunt($u, $p);
         $p['worth'] = $p['saved'] + array_sum(array_map(fn (array $f): int => firm_worth($f) + $f['till'], $own));
-        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75))));
+        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75 / king_ear($id)))));       // and somebody with clout hears of things sooner
         resident_means_keep($p);
     });
 }

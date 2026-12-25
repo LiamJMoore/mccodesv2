@@ -171,6 +171,7 @@ function staff_carry_jail(int $id, string $name, int $days, string $reason, int 
     }
     $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
     $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => $by, 'fed_reason' => $reason]);
+    tale_unname($name);                                                          // whoever is shut away is not named in the news either
     $db->insert('jaillogs', ['jaJAILER' => $by, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
     staff_log("Fedded {$name} [{$id}] for {$days} days, reason: {$reason}");
     return null;
@@ -871,7 +872,7 @@ const MCC_CITY_BONUSES = ['exp' => ['Double EXP', 'For everybody, everywhere', '
 const MCC_CITY_FEATURES = ['casino' => ['The casino', ['casino.php', 'slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'blackout' => ['The Big Blackout', ['blackout.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
     'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php', 'deal.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'siege' => ['Nights between gangs', ['siege.php']], 'drafts' => ['The Drafting Room', ['vaults.php', 'dare.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']], 'con' => ['The long con', ['con.php']],
     'prowl' => ['Housebreaking', ['prowl.php']], 'convoy' => ['The Night Roads', ['convoy.php']], 'insider' => ['The insider', ['insider.php']], 'tenders' => ['Tenders', ['tenders.php']], 'grid' => ['The Grid', ['grid.php']], 'control' => ['Grid Control', ['control.php']], 'lab' => ['The machine halls', ['lab.php']],
-    'operator' => ['Margin', ['operator.php']], 'mate' => ['Your Machine', ['mate.php']], 'showroom' => ['The showroom', ['showroom.php']], 'meter' => ['The meter', ['meter.php']], 'nature' => ['Your nature', ['nature.php']], 'feed' => ['Earwig', ['feed.php']]];
+    'operator' => ['Margin', ['operator.php']], 'mate' => ['Your Machine', ['mate.php']], 'showroom' => ['The showroom', ['showroom.php']], 'meter' => ['The meter', ['meter.php']], 'nature' => ['Your nature', ['nature.php']], 'feed' => ['Earwig', ['feed.php']], 'bigmoney' => ['Follow the Money', ['follow.php']]];
 
 /** The city's bonuses that have not run out: name => moment they end. */
 function city_bonuses(?int $now = null): array

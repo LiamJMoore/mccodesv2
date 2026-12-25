@@ -120,3 +120,7 @@
 .faces-here{margin:0;color:var(--mute);font-size:15px;line-height:1.45}.faces-here b{color:inherit;font-weight:600}
 .bars+.faces-here,.faces+.faces-here{margin-top:-12px}
 @media (max-width:600px){.faces nav{display:grid;grid-template-columns:auto auto;gap:0 16px}}
+
+/* the story to have read today (engine/mods/TalesView.php) */
+.st-card header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0}.page .st-card h4{margin:0}
+.page .st-card h5{margin:8px 0 6px;font:900 30px/1.04 var(--disp);overflow-wrap:anywhere}.page .st-card h5 a{color:var(--ink)!important}.page .st-card p{margin:0 0 6px}.home-slot:has(.st-card){margin-bottom:26px}

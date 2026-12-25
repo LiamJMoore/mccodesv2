@@ -1,0 +1,37 @@
+@charset "ISO-8859-1";
+/* The Kingmakers: a red chair at the end of a dark room, and whoever is standing behind it. */
+.km-hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:0 32px;margin:16px 0 30px;background:#171210;overflow:hidden;border-radius:var(--r)}
+.km-art{display:block;width:100%;height:100%;min-height:260px;background:#1A1411}
+.km-who{align-self:center;padding:24px 28px 24px 0}.page .km-who p{margin:0 0 8px;max-width:54ch}
+.page .km-over{margin:0;color:#E3C388;font-size:16px}.page .km-who h4{margin:2px 0 8px;font-size:clamp(30px,4.4vw,48px);line-height:1;overflow-wrap:anywhere}.km-who h4 a{color:var(--ink)!important;text-decoration:none}.km-who h4 a:hover{text-decoration:underline}
+.page .km-seat{font-size:17px;font-weight:600}.page .km-sign{color:#E9DCC2;font-size:17px}.page .km-go{margin:14px 0 18px}
+.km-word{margin-top:20px;padding-top:14px;border-top:1px solid #3A2C25}.page .km-word p{max-width:none;display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;margin:0 0 6px}.km-word b{font:900 22px/1.1 var(--disp);color:var(--acc3)}.km-word small{display:block;margin-top:6px;color:#C6B79E;font-size:14px}
+.km-word .bar{--c:var(--acc)}
+.page .km-left{display:flex;align-items:center;gap:8px;margin:14px 0 0}.km-left i{width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid #7A6243}.km-left .on{border-color:var(--acc);background:var(--acc)}.km-left span{margin-left:4px;font-size:15px}
+/* a word about one of them */
+.km-one{margin:0 0 32px;padding:20px 24px 8px;background:var(--card2);border-radius:var(--r);scroll-margin-top:112px}
+.km-one header{display:flex;gap:18px;align-items:center;margin-bottom:12px}.km-one header img{flex:none}.page .km-one h4{margin:0 0 4px;font-size:28px;overflow-wrap:anywhere}.page .km-one header p{margin:0}
+.page .km-one h5{margin:18px 0 0;font:900 20px/1.2 var(--disp);color:var(--mute)}
+.km-act{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.km-one h5+.km-act{border-top:0}.km-act b{font-size:17px}.page .km-act p{margin:3px 0 0;max-width:60ch;color:#C9C3B5}.km-act em{font-style:normal;color:var(--warn)}
+.km-act form{margin:0}.km-act button,.km-ask button,.km-sell button{min-height:44px}.page .km-own{margin:0;padding:10px 0;color:var(--acc3)}.km-why{max-width:170px;color:var(--mute);text-align:right}
+.page .km-none{margin:0 0 16px;max-width:60ch;color:var(--mute)}
+.km-stories{margin:8px 0 0;padding:0;list-style:none}.km-stories li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:10px 0;border-top:1px dashed var(--line2)}.page .km-stories p{margin:0;color:var(--ink);overflow-wrap:anywhere}.km-stories small{color:var(--mute);white-space:nowrap}
+.km-act:has(.km-stories){grid-template-columns:minmax(0,1fr)}
+/* on its way, and landed */
+.page section>h4{margin:0 0 8px;font-size:28px}.km-going{margin:0 0 32px}
+.km-going ol{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.km-going li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 16px;padding:11px 4px 11px 34px;border-bottom:1px solid var(--line)}
+.km-going li::before{position:absolute;left:4px;top:11px;font:900 17px/1.4 var(--disp);content:"\2026";color:var(--mute)}.km-going .up::before{content:"\25B2";color:var(--good)}.km-going .dn::before{content:"\25BC";color:var(--bad)}.km-going .none::before{content:"\2013"}
+.km-going b{font-weight:600;overflow-wrap:anywhere}.km-going span{grid-column:1;color:var(--mute)}.km-going small{grid-column:2;grid-row:1;color:var(--mute);white-space:nowrap}
+/* who is climbing */
+.km-up{margin:0 0 32px;scroll-margin-top:112px}.km-city{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}.km-city select{min-height:44px;margin:0;max-width:220px;font-size:16px}.km-city button{min-height:44px}
+.km-list{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.km-list li{display:grid;grid-template-columns:30px 48px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.km-list .own{background:#231D0D}.km-list i{font:900 24px/1 var(--disp);color:var(--mute);text-align:center}.km-list b,.km-owed b{font-weight:600;font-size:16px;overflow-wrap:anywhere}.page .km-list p,.page .km-owed li p{margin:0;color:var(--mute);font-size:14.5px;overflow-wrap:anywhere}.km-list .btn{min-height:44px;box-sizing:border-box}
+.km-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 40px;margin-bottom:26px}
+.km-owed ul,.km-said ul,.km-past ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.km-owed li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.km-ask{grid-column:2;display:flex;flex-wrap:wrap;gap:8px}.km-ask form{margin:0}.km-point{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}.km-point select{min-height:44px;margin:0;flex:1 1 130px;min-width:0;font-size:16px}
+.km-said li,.km-past li{padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.km-said small,.km-past small{color:var(--mute);white-space:nowrap}
+.km-past{margin:0 0 24px}.km-sell summary{display:flex;align-items:center;min-height:48px;color:var(--mute);cursor:pointer}.km-sell summary::before{content:"+";width:22px;font:900 22px/1 var(--disp);color:var(--bad)}.km-sell[open] summary::before{content:"\2013"}.page .km-sell p{max-width:64ch}
+@media (max-width:640px){
+.km-hero{grid-template-columns:1fr}.km-art{height:190px;min-height:0}.km-who{padding:18px 18px 20px}.km-one{padding:18px 16px 4px;margin-inline:-6px}.km-act,.km-stories li{grid-template-columns:1fr}.km-why{text-align:left}
+.km-list li{grid-template-columns:20px 40px minmax(0,1fr) auto;gap:4px 9px}.km-list img{width:40px;height:40px}.km-list .btn{padding-inline:11px;font-size:14px}.km-two{grid-template-columns:1fr;gap:26px}.km-ask{grid-column:1/3}}
+.km-back a{display:inline-flex;align-items:center;min-height:44px}

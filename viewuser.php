@@ -10,15 +10,18 @@ $id = in_int('u', 0, $_GET);
 $r = $id < 1 ? null : $db->row('SELECT `u`.*, `c`.`cityname`, `g`.`gangNAME`, `f`.`fed_days`, `f`.`fed_reason`, (SELECT `hNAME` FROM `houses` WHERE `hWILL` = `u`.`maxwill` LIMIT 1) AS `hNAME`, (SELECT COUNT(*) FROM `referals` WHERE `refREFER` = `u`.`userid`) AS `referals`,
         `t`.`dest` AS `going`, (SELECT `cityname` FROM `cities` WHERE `cityid` = `t`.`dest`) AS `going_to`,
         ' . season_profile_sql('`u`.`userid`') . ',
-        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`, (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `u`.`userid` LIMIT 1) AS `my_block`,
-        EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, EXISTS (SELECT 1 FROM `v4_secret_book` WHERE `userid` = `u`.`userid` AND `worn` <> \'\') AS `has_worn`,
+        `n`.`text` AS `my_note`, `n`.`colour` AS `my_colour`, (SELECT 1 FROM `v4_targets` WHERE `tg_ADDER` = ? AND `tg_ADDED` = `u`.`userid`) AS `my_target`, (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = ? AND `bl_ADDED` = `u`.`userid` LIMIT 1) AS `my_block`, (SELECT 1 FROM `v4_follow` WHERE `userid` = ? AND `kind` = \'p\' AND `target` = `u`.`userid`) AS `my_follow`, (SELECT 1 FROM `users` AS `o` WHERE `o`.`userid` = `u`.`userid` AND (`o`.`user_level` <> 0 OR EXISTS (SELECT 1 FROM `v4_residents` WHERE `userid` = `o`.`userid` AND `state` = 1)) AND ' . follow_open('o') . ') AS `my_open`,
+        EXISTS (SELECT 1 FROM `v3_perks` WHERE `userid` = `u`.`userid`) AS `has_perks`, EXISTS (SELECT 1 FROM `v4_museum_sets` WHERE `userid` = `u`.`userid`) AS `has_sets`, EXISTS (SELECT 1 FROM `v4_keepsakes` WHERE `userid` = `u`.`userid`) AS `has_kept`, EXISTS (SELECT 1 FROM `v4_crisis_help` WHERE `userid` = `u`.`userid`) AS `has_helped`, EXISTS (SELECT 1 FROM `v4_secret_book` WHERE `userid` = `u`.`userid` AND `worn` <> \'\') AS `has_worn`,
         (SELECT COUNT(*) FROM `v4_feed_ears` WHERE `target` = `u`.`userid` AND `how` = 1) AS `ears`, ' . nature_card_sql('na') . ', ' . seek_unseen_sql('u', time()) . ' AS `unseen`, ' . fair_sql('u', 'fr', (int)$userid, time()) . '
     FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 LEFT JOIN `fedjail` AS `f` ON `f`.`fed_userid` = `u`.`userid` LEFT JOIN `v3_travel` AS `t` ON `t`.`userid` = `u`.`userid` AND `t`.`arrives` > UNIX_TIMESTAMP()
-        LEFT JOIN `v4_fair` AS `fr` ON `fr`.`userid` = `u`.`userid` ' . nature_card_join('na', 'u') . ' LEFT JOIN `v4_notes` AS `n` ON `n`.`userid` = ? AND `n`.`about` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid, $userid, $userid, $id]);
+        LEFT JOIN `v4_fair` AS `fr` ON `fr`.`userid` = `u`.`userid` ' . nature_card_join('na', 'u') . ' LEFT JOIN `v4_notes` AS `n` ON `n`.`userid` = ? AND `n`.`about` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid, $userid, $userid, $userid, $id]);
 if ($r === null) {
     echo '<h3>Profile</h3>' . talk_empty('search', 'Nobody by that number', "They moved on, or they never existed. <a href='search.php'>Look for somebody else</a>.");
     $h->endpage();
     exit;
+}
+if ((int)$r['has_perks'] === 0) {
+    $GLOBALS['mcc_perks_none'][$id] = true;
 }
 $me = $id === $userid;
 $resident = resident_named((string)$r['username']);
@@ -28,6 +31,7 @@ if ((int)$r['unseen'] === 1 && !$me && !is_staff()) {
 $met = $me || $resident ? '' : between_act($userid, $r);                       // before anything is read that it may change
 $staff = is_staff() && check_access('manage_punishments');
 $name = e((string)$r['username']);
+$follow = $me || ($r['my_follow'] === null && ($r['my_open'] === null || $r['my_block'] !== null)) ? '' : follow_button('p', $id, $r['my_follow'] !== null);
 $pic = safe_url((string)$r['display_pic']);
 $role = 'NPC';
 $duties = (int)$r['user_level'] > 1 ? text_from_html($r['duties']) : '';
@@ -70,10 +74,10 @@ echo "<p class='sc-rank'>" . e(profile_rank((int)$r['level'])) . "<i></i>Level {
 if ($me) {
     echo "<a class='btn' href='looks.php'>Change how you look</a><a class='btn ghost' href='plates.php'>Your nameplate</a><a class='btn ghost' href='achievements.php'>Your medals</a><a class='btn ghost' href='record.php?u={$id}'>Your record</a>";
 } elseif ($resident) {                     // nobody is there to read a letter or be married
-    echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='bounties.php?target={$id}'>Put a price on them</a><a class='btn ghost' href='targets.php?action=add&amp;ID={$id}'>Add to targets</a><a class='btn ghost' href='residents.php'>Residents</a>";
+    echo "<a class='btn' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='bounties.php?target={$id}'>Put a price on them</a><a class='btn ghost' href='targets.php?action=add&amp;ID={$id}'>Add to targets</a><a class='btn ghost' href='residents.php'>Residents</a>" . $follow;
 } else {
     // somebody on duty is there to help, so asking them comes before hitting them
-    echo ($works && $badge['duty'] ? "<a class='btn' href='mailbox.php?action=compose&amp;ID={$id}'>Ask for help</a><a class='btn ghost' href='attack.php?ID={$id}'>Attack</a>" : "<a class='btn" . ($rest !== '' ? ' ghost' : '') . "' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>") . "<a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a>" . talk_form("viewuser.php?u={$id}", $r['my_block'] ? "<button class='ghost' name='block' value='0'>Unblock</button>" : "<button class='ghost' name='block' value='1'>Block</button>", [], 'pf-block') . "<details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
+    echo ($works && $badge['duty'] ? "<a class='btn' href='mailbox.php?action=compose&amp;ID={$id}'>Ask for help</a><a class='btn ghost' href='attack.php?ID={$id}'>Attack</a>" : "<a class='btn" . ($rest !== '' ? ' ghost' : '') . "' href='attack.php?ID={$id}'>Attack</a><a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>") . "<a class='btn ghost' href='sendcash.php?ID={$id}'>Send cash</a>" . talk_form("viewuser.php?u={$id}", $r['my_block'] ? "<button class='ghost' name='block' value='0'>Unblock</button>" : "<button class='ghost' name='block' value='1'>Block</button>", [], 'pf-block') . $follow . "<details class='pf-more' id='pf-more'><summary class='btn ghost'>More</summary><ul>";
     $more = ["home.php?u={$id}" => 'Visit their place', "bounties.php?target={$id}" => 'Put a price on them', "targets.php?action=add&amp;ID={$id}" => 'Add to targets', "contactlist.php?action=add&amp;ID={$id}" => 'Add to contacts', "deal.php?with={$id}" => 'Make a deal', "marriage.php?to={$id}" => 'Propose'];
     if ((int)$set['sendcrys_on']) {
         $more["sendcrys.php?ID={$id}"] = 'Send gold';

@@ -437,7 +437,13 @@ function hall_recall(int $userid, int $city): array
         wire_post('event', 0, (hall_folk($soul)['name'] ?? 'The Don') . ' has been thrown out of City Hall in ' . city_name($city) . ', by petition', $city);
     } elseif ($out) {
         $name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$don], '');
-        resident_named($name) ? sway_give($don, -MCC_HALL_SWAY['out']) : event_add($don, 'The people of ' . e(city_name($city)) . " have had enough. You are no longer their Don. <a href='cityhall.php?city={$city}'>City Hall</a>");
+        if (resident_named($name)) {
+            sway_give($don, -MCC_HALL_SWAY['out']);
+            life_note($don, 'hall', 'was thrown out of City Hall in ' . city_name($city) . ', by petition');        // engine/mods/ResidentLives.php
+            great_deed($don, 'fell');
+        } else {
+            event_add($don, 'The people of ' . e(city_name($city)) . " have had enough. You are no longer their Don. <a href='cityhall.php?city={$city}'>City Hall</a>");
+        }
         wire_post('event', $don, 'was thrown out of City Hall in ' . city_name($city), $city);
         power_note('hall', 'recall', "{$name} was thrown out of City Hall in " . city_name($city) . '. Enough people had signed.', ['weight' => 3, 'city' => $city, 'who' => $don]);
         dons_hold();                                            // the government may have needed that chair

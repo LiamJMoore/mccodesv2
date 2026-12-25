@@ -30,3 +30,4 @@
 .gang-apply textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45}
 .gang-report{display:flex;flex-wrap:wrap;gap:10px}.gang-report button{min-height:44px}
 @media (max-width:900px){.gang{grid-template-columns:minmax(0,1fr)}.gang-side{margin-bottom:26px}}
+.fo { margin: 14px 0 22px; }

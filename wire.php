@@ -37,7 +37,7 @@ $since = in_int('since', 0, $_GET);
 if ($since > 0 && $since < time()) {
     unset($_SESSION['away_from']);
     $far = time() - MCC_DIGEST_BACK;
-    echo '<h3>While you were out</h3><p>' . ($since < $far ? 'The best of the last two weeks. Before that is history.' : 'The best of it since ' . date('H:i \\o\\n l j F', $since) . '.') . '</p>' . city_digest($since, $userid, '', true) . "<p><a href='wire.php'>Everything on the Wire</a></p>";
+    echo '<h3>While you were out</h3><p>' . ($since < $far ? 'The best of the last two weeks. Before that is history.' : 'The best of it since ' . date('H:i \\o\\n l j F', $since) . '.') . '</p>' . city_digest($since, $userid, '', true) . tale_since($since, 4) . "<p><a href='wire.php'>Everything on the Wire</a></p>";
     $h->endpage();
     exit;
 }

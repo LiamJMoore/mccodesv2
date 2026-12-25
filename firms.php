@@ -44,7 +44,7 @@ if ($see > 0) {
     }
     $k = MCC_FIRMS[$f['kind']];
     $staff = firm_staff($see, $f['kind']);
-    $me = $db->row('SELECT `us`.*, COALESCE(`k`.`skill`, 0) AS `skill`, (SELECT `username` FROM `users` WHERE `userid` = ?) AS `boss`, (SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = `us`.`userid`) AS `works` FROM `userstats` AS `us` LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `us`.`userid` AND `k`.`kind` = ? WHERE `us`.`userid` = ?', [$f['owner'], $f['kind'], $userid]);
+    $me = $db->row('SELECT `us`.*, COALESCE(`k`.`skill`, 0) AS `skill`, (SELECT `username` FROM `users` WHERE `userid` = ?) AS `boss`, (SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = `us`.`userid`) AS `works`, (SELECT 1 FROM `v4_follow` WHERE `userid` = `us`.`userid` AND `kind` = \'f\' AND `target` = ?) AS `follows` FROM `userstats` AS `us` LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `us`.`userid` AND `k`.`kind` = ? WHERE `us`.`userid` = ?', [$f['owner'], $see, $f['kind'], $userid]);
     $works = (int)$me['works'];
     $between = $db->row('SELECT * FROM `v4_firm_asks` WHERE `firm` = ? AND `userid` = ?', [$see, $userid]);
     echo '<h3>' . e($f['name']) . "</h3>{$say}<div class='co-scene'>" . firm_scene($f, firm_world()[firm_today()]['sky'], art_phase()) . "</div><p class='lede under'>{$k['name']} in " . e(city_name($f['city'])) . ", run by <a href='viewuser.php?u={$f['owner']}'>" . e((string)$me['boss']) . '</a>' . ($f['state'] === 'quiet' ? '. The shutters are down.' : '.') . "</p>
@@ -52,6 +52,7 @@ if ($see > 0) {
     if ($f['hiring'] !== '') {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
+    echo $f['owner'] === $userid ? '' : follow_button('f', $see, $me['follows'] !== null, $me['follows'] !== null ? 'Stop following it' : 'Follow this company');
     echo line_front($f) . tender_front($f['id']);
     $places = firm_places($f['kind'], $f['size']);
     $open = $f['npc'] ? resident_firm_places($f['kind'])[$f['kind']][$see]['posts'] ?? array_fill_keys(array_keys($places), 0) : [];

@@ -77,7 +77,7 @@ $total = (float) $ir['strength'] + (float) $ir['agility'] + (float) $ir['guard']
 echo "<h4>Where you stand</h4><p><b>" . number_format($ranks['total']) . '</b> of ' . number_format($ranks['of']) . ($ranks['of'] === 1 ? ' player' : ' players') . ', by all five stats together: ' . number_format($total) . ". <a href='index.php'>The figures</a></p></section><section>";
 if ($away >= MCC_DIGEST_FROM)
 {
-    echo city_digest($seen, $userid, 'While you were out, ' . digest_span($away));
+    echo city_digest($seen, $userid, 'While you were out, ' . digest_span($away)) . tale_since($seen, 1);              // and one worth reading in full
 }
 echo "<h4>The paper says</h4>
 <div class='paper'>" . nl2br((string) $db->value('SELECT `content` FROM `papercontent`', [], 'Nothing in it today.')) . "</div></section>
