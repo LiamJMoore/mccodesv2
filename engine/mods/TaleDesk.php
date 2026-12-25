@@ -170,7 +170,8 @@ function tdesk_counts(int $now): array
     $n['hall'] = (int)$db->value('SELECT COALESCE(SUM((`userid` > 0 OR `soul` <> \'\') + (`ousted` > 0)), 0) FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)], 0);
     // the record of power knows coups, takeovers and laws that the residents' book does not. Both may have the same founding, so it is the longer list that counts, and never the two together
     $power = ['gang' => 0, 'firm' => 0];
-    foreach ($db->all("SELECT `field`, `kind`, COUNT(DISTINCT `gang`, `firm`, `at` DIV 60) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY `field`, `kind`", [$now - 7 * 86400]) as $r) {
+    // one thing may be in more than one row: the same word for the same gang or company within the hour is one
+    foreach ($db->all("SELECT `field`, IF(`kind` IN ('broke', 'bankrupt', 'closed'), 'closed', `kind`) AS `kind`, COUNT(DISTINCT `gang`, `firm`, IF(`gang` = 0 AND `firm` = 0, `city`, 0), IF(`gang` = 0 AND `firm` = 0, `who`, 0), `at` DIV 3600) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY 1, 2", [$now - 7 * 86400]) as $r) {
         if ($r['field'] === 'hall') {
             $n['hall'] += in_array($r['kind'], ['law', 'laws'], true) ? (int)$r['n'] : 0;
         } elseif (in_array($r['kind'], $r['field'] === 'gang' ? ['coup', 'founded', 'folded'] : ['opened', 'founded', 'broke', 'bankrupt', 'closed', 'takeover'], true)) {
@@ -190,14 +191,27 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
     $r = tale_dice("leader{$ref}");
     $week = [];
     $best = [];
-    $out = array_column($db->all('SELECT `city` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` > 0', [turf_week($now)]), 'city', 'city');         // elected this week, and out again
+    $sits = array_column($db->all('SELECT `city`, IF(`ousted` > 0, 0, `userid`) AS `who` FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)]), 'who', 'city');      // who is Don now
+    $later = [];
     foreach (tale_list("`s`.`at` > ? AND `s`.`src` <> 'd'", [$now - 7 * 86400], 200) as $s) {
         $theme = in_array($s['kind'], ['feud', 'settled'], true) ? 'people' : (MCC_TALE_KINDS[$s['kind']][2] ?? '');
         if ($theme === '') {
             continue;
         }
         $week[$theme] = ($week[$theme] ?? 0) + (int)$s['weight'];
-        if (!in_array($s['kind'], ['night', 'notice'], true) && !($s['kind'] === 'elected' && isset($out[(int)$s['city']])) && (int)$s['weight'] > (int)($best[$theme]['weight'] ?? 0)) {
+        // it is to be said as something that is so: not if a later story has it otherwise, or the Hall has
+        $of = array_filter([in_array($s['kind'], ['elected', 'ousted'], true) ? "c{$s['city']}" : '', (int)$s['gang'] > 0 ? "g{$s['gang']}" : '', (int)$s['firm'] > 0 ? "f{$s['firm']}" : '',
+            in_array($s['kind'], ['feud', 'settled'], true) ? min((int)$s['who'], (int)$s['them']) . '/' . max((int)$s['who'], (int)$s['them']) : '']);
+        $stands = !array_intersect_key(array_flip($of), $later) && match ($s['kind']) {
+            'night', 'notice' => false,
+            'elected' => (int)($sits[(int)$s['city']] ?? 0) === (int)$s['who'],
+            'ousted' => (int)($sits[(int)$s['city']] ?? 0) !== (int)$s['who'],
+            'coup', 'founded', 'moved' => (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [(int)$s['gang']], 0) === (int)$s['who'] || ($s['kind'] === 'moved' && $s['gang_name'] !== null),
+            'takeover', 'opened' => $s['firm_name'] !== null && (int)$db->value('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [(int)$s['firm']], 0) === (int)$s['who'],
+            default => true,
+        };
+        $later += array_flip($of);
+        if ($stands && (int)$s['weight'] > (int)($best[$theme]['weight'] ?? 0)) {
             $best[$theme] = $s;
         }
     }
@@ -213,8 +227,8 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
     $mine = [];
     $f = ['n' => number_format($n)];
     $top = $best[$theme] ?? null;
-    if ($top !== null) {                                                         // what happened, in a sentence that has not been printed yet, from what is still known of it
-        $known = ['who' => (int)$top['who'] > 0 ? "[[p:{$top['who']}]]" : '', 'gang' => (int)$top['gang'] > 0 ? "[[g:{$top['gang']}]]" : '', 'firm' => (int)$top['firm'] > 0 ? "[[f:{$top['firm']}]]" : '', 'city' => (int)$top['city'] > 0 ? courier_plain(city_name((int)$top['city'])) : ''];
+    if ($top !== null) {                                                         // what happened, in a sentence that has not been printed yet, from what is still known of it. A gang or a company may be gone when it is read, so its name is written out
+        $known = ['who' => (int)$top['who'] > 0 ? "[[p:{$top['who']}]]" : '', 'gang' => (string)$top['gangn'], 'firm' => (string)$top['firmn'], 'city' => (int)$top['city'] > 0 ? courier_plain(city_name((int)$top['city'])) : ''];
         $f['best'] = $top['kind'] === 'climb' ? '' : (string)tale_say(tale_words()[$top['kind']]['a'], $known, $r, $used, $mine, true);
     }
     $open = tale_say(($f['best'] ?? '') !== '' ? array_filter($bank['open'], fn (string $l): bool => str_contains($l, '{best}')) : $bank['open'], $f, $r, $used, $mine) ?? tale_say($bank['open'], $f, $r, $used, $mine);

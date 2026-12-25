@@ -292,7 +292,7 @@ function mate_a_tale(array $x): array
     }
     $first = explode("\n", (string)$s['body'])[0];
     $names = tale_names([$s['head'], $first], [$s]);
-    return ['say' => '<b>' . e(mate_dot(tale_plain((string)$s['head'], $names))) . '</b> ' . e(tale_plain($first, $names, true)), 'go' => [["stories.php?id={$s['id']}", 'The whole of it'], ['stories.php', 'The others']], 'then' => ['follow', 'paper', 'don']];
+    return ['say' => '<b>' . e(mate_dot(tale_plain((string)$s['head'], $names, $s['kind'] === 'night'))) . '</b> ' . e(tale_plain($first, $names, true)), 'go' => [["stories.php?id={$s['id']}", 'The whole of it'], ['stories.php', 'The others']], 'then' => ['follow', 'paper', 'don']];
 }
 
 function mate_a_follow(array $x): array

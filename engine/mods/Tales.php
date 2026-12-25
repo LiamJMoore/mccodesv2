@@ -274,10 +274,10 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
     return $out;
 }
 
-/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does a company that has shut before the day in its notice. */
+/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does an election after that, or a company that has shut before the day in its notice. */
 function tale_waits(array $s, array $rest): bool
 {
-    if ($s['kind'] === 'ousted' || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
+    if ($s['kind'] === 'ousted' || ($s['kind'] === 'elected' && isset($rest["p{$s['who']}"]['ousted'])) || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
         return false;
     }
     foreach (tale_about($s) as $k) {
@@ -529,7 +529,7 @@ function tale_unname(string $name): void
 {
     global $db;
     $said = courier_hushed([$name]);
-    foreach ($name === '' ? [] : $db->all("SELECT `id`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND `line` LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
+    foreach ($name === '' ? [] : $db->all("SELECT `id`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND CONCAT(`head`, ' ', `body`, ' ', `watch`) LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
         $said("{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
     }
 }
@@ -540,10 +540,11 @@ function tale_unname(string $name): void
  */
 function tale_fill(string $text, Closure $put): string
 {
-    return (string)preg_replace_callback('/(^|[.!?]\s+|\n)?\[\[([pgf]):(\d+)\]\](\.?)/', function (array $m) use ($put): string {
-        [$say, $dot, $some] = $put($m[2], (int)$m[3]);
-        return $m[1] . ($some && $m[1] !== null ? ucfirst($say) : $say) . ($dot ? '' : $m[4]);
-    }, $text, -1, $n, PREG_UNMATCHED_AS_NULL);
+    return (string)preg_replace_callback('/\[\[([pgf]):(\d+)\]\](\.?)/', function (array $m) use ($put, $text): string {
+        [$say, $dot, $some] = $put($m[1][0], (int)$m[2][0]);
+        $first = $m[0][1] === 0 || preg_match('/(?:[.!?]["\']?\s+|\n)$/', substr($text, max(0, $m[0][1] - 6), min(6, $m[0][1])));
+        return ($some && $first ? ucfirst($say) : $say) . ($dot ? '' : $m[3][0]);
+    }, $text, -1, $n, PREG_OFFSET_CAPTURE);
 }
 
 /* ---- reading ---- */

@@ -107,6 +107,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(one("SELECT quiet FROM v4_follow_me WHERE userid = 2") == "1" and "Ring the bell for them" in p.get("/stories.php?see=mine")[2], "the bell can be left out of it")
     p.get("/stories.php", {"do": "unfollow", "kind": "p", "id": who[0], "tk": tk})
     check(n() == 11, "and anybody let go")
+    b = p.get("/stories.php?see=mine", {"do": "unfollow", "kind": "p", "id": one("SELECT MAX(target) FROM v4_follow WHERE userid = 2 AND kind = 'p'"), "tk": tk})[2]
+    check(n() == 10 and "You have let " in b and "Back to" in b, "by name, and with the way back")
+    code, _, b = p.get("/stories.php?see=mine", {"do": "unfollow", "kind": "p", "id": 5, "tk[]": "x"})
+    check(code == 200 and n() == 10, "a token that is a list is no token, and no fault", code)
 
     # taking a story out
     p.get("/stories.php", {"do": "drop", "id": big, "tk": tk})
@@ -116,6 +120,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     b = a.get(f"/stories.php?id={old}")[2]
     atk = re.search(r"name=['\"]tk['\"] value=['\"]([^'\"]+)", b).group(1)
     a.get("/stories.php", {"do": "drop", "id": old, "tk": atk})
+    a.get("/stories.php", {"do": "drop", "id": old, "tk": atk})
+    check(int(one(f"SELECT COUNT(*) FROM stafflog WHERE action LIKE 'Took story {old} out%'")) == 1, "which the staff log has once, however often it is pressed")
     check("Take this story out" in b and one(f"SELECT kind FROM v4_tales WHERE id = {old}") == "gone" and "That story is gone" in p.get(f"/stories.php?id={old}")[2], "staff can")
 
     # where else it is met
@@ -126,7 +132,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE users SET laston = UNIX_TIMESTAMP() - 10 * 3600 WHERE userid = 2")
     b = p.get("/loggedin.php")[2]
     check("The story to catch up on" in b and f"stories.php?id={big}" in b and queries(b) <= 24, "so has the page for somebody who was away", queries(b))
-    b = p.get(f"/viewuser.php?u={who[3]}")[2]
+    page = "/viewuser.php?u=" + one("SELECT MIN(target) FROM v4_follow WHERE userid = 2 AND kind = 'p'")        # whichever twelve of the fourteen were quickest
+    p.get(page)                                                                # the first look at anybody fills their showcase
+    b = p.get(page)[2]
     check("Stop following" in b and queries(b) <= 24, "a profile has the button, and knows", queries(b))
     b = p.get(f"/gangs.php?action=view&ID={gang}")[2]
     check("Follow this gang" in b and queries(b) <= 24 and not re.search(BAD, b), "so has a gang", queries(b))

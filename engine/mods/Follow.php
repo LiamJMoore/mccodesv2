@@ -166,7 +166,7 @@ function follow_known(array $keys): array
 
 /**
  * Write down what happened, once for each of those followed whom it is about, however many follow them. $lines: [of => ["p12", ...], src, ref, at, who, text]: who did it, or 0 when the text
- * is about the one followed; the text follows the name; and true at the end for what is history, which is told although there was much already. No more than MCC_FOLLOW_LINES about one
+ * is about the one followed; the text follows the name; and at the end true for what is history, which is told although there was much already, or 99 for what is told in any case. No more than MCC_FOLLOW_LINES about one
  * of them in a day, or twice that of history. Two queries. Returns how many lines are new.
  */
 function follow_write(array $lines, int $now): int
@@ -189,7 +189,7 @@ function follow_write(array $lines, int $now): int
     foreach ($lines as $l) {
         [$keys, $src, $ref, $at, $who, $text] = $l;
         foreach (array_unique($keys) as $k) {
-            if ($of[$k[0]][(int)substr($k, 1)]++ < MCC_FOLLOW_LINES * (($l[6] ?? false) ? 2 : 1)) {
+            if ($of[$k[0]][(int)substr($k, 1)]++ < MCC_FOLLOW_LINES * (1 + (int)($l[6] ?? 0))) {
                 $rows[] = [$k[0], (int)substr($k, 1), $src, $ref, $at, $who, substr(rtrim($text, '. '), 0, 255)];
             }
         }
@@ -211,18 +211,26 @@ function follow_gather(array &$m, int $now, Closure $said): int
     $top = fn (string $t, int $from): int => max($from, (int)$db->value("SELECT `id` FROM `{$t}` WHERE `at` < ? ORDER BY `id` DESC LIMIT 1", [$now - 3], 0));
     // a stretch of the book, whatever is in it, so that ten thousand scuffles are not read through for the one thing that is news
     $end = $top('v4_resident_news', (int)$at['n']);
-    $from = max((int)$at['n'], $end - 16 * MCC_FOLLOW_READ);
-    $m['follow']['n'] = $to = min($end, $from + MCC_FOLLOW_READ);
+    $from = max((int)$at['n'], $end - 64 * MCC_FOLLOW_READ);
+    $to = min($end, $from + 8 * MCC_FOLLOW_READ);
     $rows = $to > $from ? $db->all('SELECT `n`.`id`, `n`.`at`, `n`.`kind`, `n`.`big`, `n`.`a`, `n`.`b`, `n`.`gang`, `n`.`text`, `v`.`username` AS `them_name` FROM `v4_resident_news` AS `n` LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`b` AND `n`.`b` > 0
-        WHERE `n`.`id` > ? AND `n`.`id` <= ? AND `n`.`big` IN (2, 3) AND `n`.`at` > ? ORDER BY `n`.`id`', [$from, $to, $now - 86400]) : [];
+        WHERE `n`.`id` > ? AND `n`.`id` <= ? AND `n`.`big` IN (2, 3) AND `n`.`at` > ? ORDER BY `n`.`id` LIMIT ' . MCC_FOLLOW_READ, [$from, $to, $now - 86400]) : [];
+    $m['follow']['n'] = $to = count($rows) === MCC_FOLLOW_READ ? (int)end($rows)['id'] : $to;
     // the book has a company's name and not its number: that is looked up, by its owner
     $owners = array_unique(array_map('intval', array_column(array_filter($rows, fn (array $n): bool => $n['kind'] === 'firm'), 'a')));
     $firms = $owners ? $db->all('SELECT `id`, `owner`, `name` FROM `v4_firms` WHERE `owner` IN (' . implode(',', $owners) . ')') : [];
+    $shut = [];                                                                  // a closed one has no owner any more, but whoever follows it has its name
+    foreach ($rows as $n) {
+        $n['kind'] === 'firm' && preg_match('/^has closed (.+) for good$/', (string)$n['text'], $x) ? $shut[] = courier_plain($x[1]) : null;
+    }
+    foreach ($shut ? $db->all("SELECT DISTINCT `f`.`target` AS `id`, `f`.`name` FROM `v4_follow` AS `f` INNER JOIN `v4_firms` AS `x` ON `x`.`id` = `f`.`target` AND `x`.`state` = 'closed' WHERE `f`.`kind` = 'f' AND `f`.`over` = 0 AND `f`.`name` IN (" . implode(', ', array_fill(0, count($shut), '?')) . ')', $shut) : [] as $f) {
+        $firms[] = $f + ['owner' => null];
+    }
     $about = [];
     foreach ($rows as $i => $n) {
         $about[$i] = ["p{$n['a']}", "p{$n['b']}", "g{$n['gang']}"];
         foreach ($n['kind'] === 'firm' ? $firms : [] as $f) {
-            if ((int)$f['owner'] === (int)$n['a'] && preg_match('/^(?:opened|is closing|has closed) ' . preg_quote(resident_plain((string)$f['name']), '/') . '(?![A-Za-z0-9])/', (string)$n['text'])) {
+            if (($f['owner'] === null || (int)$f['owner'] === (int)$n['a']) && preg_match('/^(?:' . ($f['owner'] === null ? 'has closed' : 'opened|is closing') . ') ' . preg_quote(resident_plain((string)$f['name']), '/') . '(?![A-Za-z0-9])/', (string)$n['text'])) {
                 $about[$i][] = "f{$f['id']}";
             }
         }
@@ -246,28 +254,28 @@ function follow_gather(array &$m, int $now, Closure $said): int
         // one thing may be written down for both sides of it: the heavier of the two is told
         $two = [(int)$n['who'], (int)$n['other']];
         sort($two);
-        foreach ((int)$n['gang'] > 0 || (int)$n['firm'] > 0 ? ($once["{$n['field']}/{$n['gang']}/{$n['firm']}/{$two[0]}/{$two[1]}"] ?? []) : [] as $t) {
+        $what = follow_topic("{$n['kind']} {$n['line']}");
+        $key = implode('/', [$n['field'], $n['gang'], $n['firm'], ...$two, $what ?: $n['kind']]);
+        foreach ((int)$n['gang'] > 0 || (int)$n['firm'] > 0 ? ($once[$key] ?? []) : [] as $t) {
             if (abs($t - (int)$n['at']) <= 5) {
                 continue 2;
             }
         }
-        $once["{$n['field']}/{$n['gang']}/{$n['firm']}/{$two[0]}/{$two[1]}"][] = (int)$n['at'];
+        $once[$key][] = (int)$n['at'];
         $of = array_values(array_filter($keys($n), fn (string $k): bool => isset($all[$k])));
         // a gang and a company keep the name they had: in a while there may be none to look up
         $text = $of && !$said((string)$n['line']) ? tale_record(['gang' => 0, 'firm' => 0] + $n) : '';
         if ($text !== '' && strlen($text) <= 255) {
             $lines[] = [$of, 'l', (int)$n['id'], (int)$n['at'], (int)$n['who'], $text, (int)$n['weight'] >= 3];
             foreach ($of as $k) {
-                $told["{$n['field']}/{$k}"][] = (int)$n['at'];
+                $told["{$what}/{$k}"][] = (int)$n['at'];
             }
         }
     }
     foreach ($rows as $i => $n) {
-        // the same sort of news about one of them, and nothing else that happened to somebody about then
-        $same = array_merge([], ...array_map(fn (string $k): array => $told["{$n['kind']}/{$k}"] ?? [], array_values($about[$i])));
-        if (array_filter($same, fn (int $t): bool => abs($t - (int)$n['at']) < 300)) {
-            continue;
-        }
+        // the same thing said of the same one, and nothing else that happened to them about then
+        $what = follow_topic((string)$n['text']);
+        $about[$i] = array_filter($about[$i], fn (string $k): bool => $what === '' || !array_filter($told["{$what}/{$k}"] ?? [], fn (int $t): bool => abs($t - (int)$n['at']) < 300));
         $of = array_values(array_filter($about[$i], fn (string $k): bool => isset($all[$k])));
         $of ? $lines[] = [$of, 'n', (int)$n['id'], (int)$n['at'], (int)$n['a'], tale_line((string)$n['text'], (int)$n['b'], $n['them_name']), (int)$n['big'] >= 3] : null;
     }
@@ -351,7 +359,19 @@ function follow_sweep(array &$m, int $now): void
             $had[$r['kind'] . $r['target']][] = $r;
         }
     }
-    follow_write(array_map(fn (array $l): array => [...array_slice($l, 0, 6), true], array_filter($lines, fn (array $l): bool => !array_filter($had[$l[0][0]] ?? [], fn (array $r): bool => follow_same($r, $l[6], $l[7], $l[8])))), $now);
+    follow_write(array_map(fn (array $l): array => [...array_slice($l, 0, 6), $l[7] || $l[5] === 'is back' ? 99 : true], array_filter($lines, fn (array $l): bool => !array_filter($had[$l[0][0]] ?? [], fn (array $r): bool => follow_same($r, $l[6], $l[7], $l[8])))), $now);
+}
+
+/** What a line is about, as far as two books may have the same: that something ends, begins, is to close, or has somebody new at the head of it. '' for all the rest. */
+function follow_topic(string $text): string
+{
+    foreach (['notice' => 'is closing|notice', 'end' => 'turned the key|broken in a war|fold(?:s|ed)?|closed|bankrupt|broke|are no more|is no more', 'start' => 'founded|opened|old name back', 'gone' => 'hung up|left the city',
+        'head' => 'coup|ousted|deposed|thrown out|takeover|chair|the head|new head|took|taken|takes|seized|bought|belongs to|in charge|moved on, and left'] as $what => $like) {
+        if (preg_match("/\\b(?:{$like})\\b/i", $text)) {
+            return $what;
+        }
+    }
+    return '';
 }
 
 /** Whether a line of the log says already what a look at them has found. $over: that they are gone. $new: otherwise their level, or whoever has it now. */
@@ -361,7 +381,7 @@ function follow_same(array $r, string $kind, bool $over, int $new): bool
     if ($over) {
         return (bool)preg_match(['p' => '/hung up|left the city|will not be back/', 'g' => '/the key on|broken in a war|folded|no more/', 'f' => '/closed|bankrupt|broke/'][$kind], $text);
     }
-    return $kind === 'p' ? (bool)preg_match("/\blevel {$new}\b/", $text) : (int)$r['who'] === $new;
+    return $kind === 'p' ? (bool)preg_match("/\blevel {$new}\b/", $text) : (int)$r['who'] === $new && in_array(follow_topic($text), ['head', 'start'], true);
 }
 
 /* ---- telling ---- */
@@ -402,8 +422,9 @@ function follow_names(array $lines): array
     return tale_names(array_map(follow_say(...), $lines), array_map(fn (array $l): array => ['gang' => $l['kind'] === 'g' ? $l['target'] : 0, 'gangn' => $l['name'], 'firm' => $l['kind'] === 'f' ? $l['target'] : 0, 'firmn' => $l['name']], $lines));
 }
 
-/** Ring for those whose people have news: one event each, for all of it. Whoever was looked at longest ago comes first, so that everybody has their turn. Returns how many were rung. */
-function follow_ring(int $now, ?Closure $said = null): int
+/** Ring for those whose people have news: one event each, for all of it. Whoever was looked at longest ago comes first, so that everybody has their turn. $back: since when what follow_sweep()
+ * found may have been so; whoever had the bell off until later is not rung for that. Returns how many were rung. */
+function follow_ring(int $now, ?Closure $said = null, int $back = 0): int
 {
     global $db;
     $n = 0;
@@ -414,7 +435,7 @@ function follow_ring(int $now, ?Closure $said = null): int
     }
     $ids = array_map('intval', array_column($look, 'userid'));
     $due = $db->all('SELECT `f`.`userid`, `m`.`told`, `m`.`loud`, COUNT(DISTINCT CONCAT_WS(\'/\', ' . MCC_FOLLOW_ONE . ')) AS `n` FROM `v4_follow` AS `f` INNER JOIN `v4_follow_me` AS `m` ON `m`.`userid` = `f`.`userid` INNER JOIN `v4_follow_log` AS `l` ON ' . follow_tie() . '
-        WHERE `f`.`userid` IN (' . implode(',', $ids) . ') AND `l`.`id` > `m`.`told` AND `l`.`id` <= ? AND `l`.`at` > ? AND `l`.`at` >= `m`.`loud` GROUP BY `f`.`userid`, `m`.`told`, `m`.`loud` ORDER BY `m`.`told`, `f`.`userid`', [$end, $now - 2 * 86400]);
+        WHERE `f`.`userid` IN (' . implode(',', $ids) . ') AND `l`.`id` > `m`.`told` AND `l`.`id` <= ? AND `l`.`at` > ? AND `l`.`at` >= `m`.`loud` AND (`l`.`src` <> \'s\' OR `m`.`loud` <= ?) GROUP BY `f`.`userid`, `m`.`told`, `m`.`loud` ORDER BY `m`.`told`, `f`.`userid`', [$end, $now - 2 * 86400, $back]);
     $none = array_diff($ids, array_map('intval', array_column($due, 'userid')));
     if ($none) {                                                                 // nothing for them: they go to the back
         $db->exec('UPDATE `v4_follow_me` SET `told` = GREATEST(`told`, ?) WHERE `userid` IN (' . implode(',', $none) . ')', [$end]);
@@ -423,6 +444,7 @@ function follow_ring(int $now, ?Closure $said = null): int
     foreach (array_slice($due, 0, MCC_FOLLOW_RINGS) as $d) {
         $me = (int)$d['userid'];
         $lines = follow_lines($me, 20, (int)$d['told'], 1, $said, $rest, $kept, (int)$d['loud']);
+        $lines = array_values(array_filter($lines, fn (array $l): bool => $l['src'] !== 's' || (int)$d['loud'] <= $back));
         $names = follow_names($lines);
         $text = '';
         $seen = [];
@@ -462,7 +484,13 @@ function follow_step(array &$m, ?int $now = null): void
     }
     // one or the other in a round: the bell, and a look at some of them
     $m['follow']['r'] = 1 - (int)($m['follow']['r'] ?? 0);
-    $m['follow']['r'] === 1 ? follow_ring($now, $said) : follow_sweep($m, $now);
+    if ($m['follow']['r'] === 1) {
+        follow_ring($now, $said, (int)($m['follow']['b'] ?? 0));
+    } elseif ($db->value("SELECT 1 FROM `v4_resident_news` WHERE `id` > ? AND `big` IN (2, 3) AND `kind` IN ('gang', 'firm', 'gone', 'rose') UNION ALL SELECT 1 FROM `v4_power_log` WHERE `id` > ? AND `weight` >= 2 LIMIT 1", [(int)$m['follow']['n'], (int)$m['follow']['l']]) !== null) {
+        $m['follow']['r'] = 1;                                                   // a book has something that is not read yet, and says it better: the look round waits for the next step
+    } else {
+        follow_sweep($m, $now);
+    }
     if (($m['follow']['t'] ?? 0) < $now - 21600) {
         $m['follow']['t'] = $now;
         $db->exec('DELETE FROM `v4_follow_log` WHERE `at` < ? ORDER BY `at` LIMIT 1000', [$now - MCC_FOLLOW_KEEP]);

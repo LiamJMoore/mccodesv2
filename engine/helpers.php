@@ -65,8 +65,8 @@ function link_token(): string
 
 function link_token_ok(): bool
 {
-    $given = (string)($_GET['tk'] ?? $_POST['tk'] ?? '');
-    return $given !== '' && !empty($_SESSION['mcc_link_token']) && hash_equals($_SESSION['mcc_link_token'], $given);
+    $given = $_GET['tk'] ?? $_POST['tk'] ?? '';
+    return is_string($given) && $given !== '' && !empty($_SESSION['mcc_link_token']) && hash_equals($_SESSION['mcc_link_token'], $given);
 }
 
 /**

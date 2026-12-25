@@ -102,7 +102,7 @@ function tale_rows(array $all, array $names): string
     $out = '';
     foreach ($all as $s) {
         $first = explode("\n", (string)$s['body'])[$s['kind'] === 'gossip' ? 1 : 0] ?? '';
-        $out .= '<li>' . tale_over($s) . "<h4><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false) . '</a></h4><p>' . tale_html($first, $names) . '</p></li>';
+        $out .= '<li>' . tale_over($s) . "<h4><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false, $s['kind'] === 'night') . '</a></h4><p>' . tale_html($first, $names) . '</p></li>';
     }
     return "<ol class='st-list'>{$out}</ol>";
 }
@@ -139,6 +139,6 @@ function tale_card(): string
     }
     $first = explode("\n", (string)$s['body'])[0];
     $names = tale_names([$s['head'], $first], [$s]);
-    return "<section class='st-card'><header><h4>The story today</h4><a href='stories.php'>All the stories</a></header><h5><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false) . '</a></h5><p>' . tale_html($first, $names)
+    return "<section class='st-card'><header><h4>The story today</h4><a href='stories.php'>All the stories</a></header><h5><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false, $s['kind'] === 'night') . '</a></h5><p>' . tale_html($first, $names)
         . ' ' . tale_html((string)$s['watch'], $names) . "</p><p class='st-go'><a href='stories.php?id={$s['id']}'>Read it, and follow what comes next</a></p></section>";
 }

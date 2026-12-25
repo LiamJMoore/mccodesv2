@@ -20,14 +20,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = in_int('id', 0, $_POST);
     if ($do === '' || !link_token_ok()) {
         $said = play_expired();
+    } elseif ($do === 'follow' || $do === 'unfollow') {
+        $name = e(tale_names(["[[{$kind}:{$id}]]"])["{$kind}{$id}"][0] ?? '');
+        $back = $name === '' ? '' : " <a href='" . ['p' => 'viewuser.php?u=', 'g' => 'gangs.php?action=view&amp;ID=', 'f' => 'firms.php?f='][$kind] . "{$id}'>Back to {$name}</a>";
+        $name = $name === '' ? 'them' : $name;
+    }
+    if ($said !== '') {
+        // it is too old to be done
     } elseif ($do === 'follow') {
         $why = follow_on($userid, $kind, $id);
-        $name = $why !== null ? '' : e((string)$db->value('SELECT `name` FROM `v4_follow` WHERE `userid` = ? AND `kind` = ? AND `target` = ?', [$userid, $kind, $id], 'them'));
-        $back = ['p' => 'viewuser.php?u=', 'g' => 'gangs.php?action=view&amp;ID=', 'f' => 'firms.php?f='][$kind] ?? '';
-        $said = $why === null ? play_outcome('win', "You follow {$name} now", 'When something comes of it, it is here, and you are told, though not more than once in ' . MCC_FOLLOW_REST / 3600 . " hours. They are not told. <a href='{$back}{$id}'>Back to {$name}</a>")
+        $said = $why === null ? play_outcome('win', "You follow {$name} now", 'When something comes of it, it is here, and you are told, though not more than once in ' . MCC_FOLLOW_REST / 3600 . " hours. They are not told.{$back}")
             : play_outcome('info', 'Nothing changed', e($why));
     } elseif ($do === 'unfollow') {
-        $said = follow_off($userid, $kind, $id) ? play_outcome('info', 'Let go', 'You will hear no more about them from us.') : play_outcome('info', 'Nothing changed', 'You were not following them.');
+        $said = follow_off($userid, $kind, $id) ? play_outcome('info', "You have let {$name} go", "You will hear no more about it from us.{$back}") : play_outcome('info', 'Nothing changed', "You were not following {$name}.{$back}");
     } elseif ($do === 'unnamed') {
         $said = follow_unnamed($userid) > 0 ? play_outcome('info', 'Let go', 'They have their peace, and you have the room.') : play_outcome('info', 'Nothing changed', 'There was nobody to let go.');
     } elseif ($do === 'quiet') {
@@ -35,8 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         follow_quiet($userid, $quiet);
         $said = play_outcome('info', $quiet ? 'Not a word' : 'We will let you know', $quiet ? 'What becomes of them is on this page, and the bell stays out of it.' : 'The bell rings when something has become of them.');
     } elseif ($editor) {
-        $said = tale_drop($id) ? play_outcome('info', 'Taken out', 'It is gone, and will not be told again.') : play_outcome('info', 'Nothing changed', 'It is gone already.');
-        stafflog_add("Took story {$id} out of the news");
+        $done = tale_drop($id);
+        $done ? stafflog_add("Took story {$id} out of the news") : null;
+        page_stop($done ? 'Taken out' : 'Nothing changed', $done ? 'It is gone from here and from the paper, and will not be told again.' : 'It is gone already.', 'news', 'stories.php', 'The stories');
     } else {
         $said = play_outcome('info', 'That is for staff', '');
     }
@@ -50,6 +56,7 @@ $id = in_int('id', 0, $_GET);
 if ($id > 0) {
     $s = tale_list('`s`.`id` = ?', [$id], 1)[0] ?? null;
     if ($s === null) {
+        echo $said;
         page_stop('That story is gone', 'It was taken out, or it is too old to be kept. <a href="stories.php">The latest</a> are all here.', 'news', 'stories.php', 'The stories');
     }
     $far = tale_before($s);
