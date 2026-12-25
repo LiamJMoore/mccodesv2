@@ -162,7 +162,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     try {
         resident_quietly(resident_bedtime(...));
         if ($left() > 0) {
-            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.5)));      // half the time at most goes on people arriving
+            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
         for ($n = 0; $n < 3 && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most, and only in the first half of the time
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
