@@ -276,13 +276,14 @@ function edit_user_value(string $col, string $typed): string|int|float|null
  */
 function edit_user_save(int $id): string
 {
-    global $db;
-    return names_locked(fn () => $db->transaction(function () use ($db, $id): string {
+    global $db, $userid;
+    return names_locked(fn () => $db->transaction(function () use ($db, $userid, $id): string {
         $now = user_fields($id, true);
         if ($now === null) {
             return staff_error('There is no such player.');
         }
         $set = [];
+        $bans = ['mailban' => ['mailban', 'mail'], 'mb_reason' => ['mailban', 'mail'], 'forumban' => ['forumban', 'forum'], 'fb_reason' => ['forumban', 'forum']];
         foreach (MCC_USER_FIELDS as $col => $f) {
             if (!is_string($_POST[$col] ?? null)) {
                 continue;
@@ -304,6 +305,16 @@ function edit_user_save(int $id): string
             }
             if (in_array($col, MCC_WALLETS, true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
                 return staff_error($why);
+            }
+            if (isset($bans[$col])) {
+                [$ban, $kind] = $bans[$col];
+                if (!staff_can('manage_punishments')) {
+                    return staff_error("{$f[0]}: your role does not cover that.");
+                }
+                // as on the page that lifts one: only whoever gave it, or somebody above them
+                if ((int)$now[$ban] > 0 && ($col !== $ban || (int)$value < (int)$now[$ban]) && ($why = pardon_wrong($kind, $id)) !== '') {
+                    return staff_error("{$f[0]}: {$why}");
+                }
             }
             $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : null;
             if ($most !== null && (int)$value > max($most, (int)$now[$col])) {
@@ -337,6 +348,14 @@ function edit_user_save(int $id): string
         foreach (MCC_WALLETS as $w) {
             if (isset($set[$w])) {
                 ledger_add($id, $w, max(0, $set[$w]) - max(0, (int)$now[$w]), 'edited by staff');
+            }
+        }
+        // a ban lifted or made longer here is on the record too
+        foreach (['mailban' => 'mb_reason', 'forumban' => 'fb_reason'] as $col => $because) {
+            if (isset($set[$col]) && $set[$col] === 0) {
+                $db->exec('UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = ? AND `undone` = 0', [time(), $userid, $id, $bans[$col][1]]);
+            } elseif (isset($set[$col]) && $set[$col] > (int)$now[$col]) {
+                $db->insert('v4_staff_acts', ['by' => (int)$userid, 'target' => $id, 'kind' => $bans[$col][1], 'amount' => $set[$col], 'reason' => text_cut((string)($set[$because] ?? $now[$because]), MCC_STAFF_REASON), 'at' => time()]);
             }
         }
         // the log line is short: long edits take several, so nothing changed goes unrecorded
