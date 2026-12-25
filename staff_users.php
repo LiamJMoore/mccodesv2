@@ -375,6 +375,7 @@ function deluser(): void
         if ($why === '') {
             $id = (int)$target['userid'];
             $gone = $db->transaction(function () use ($db, $id): bool {
+                marriage_gone($id);                       // first, while there is still a home to leave
                 if ($db->exec('DELETE FROM `users` WHERE `userid` = ?', [$id]) !== 1) {
                     return false;
                 }
