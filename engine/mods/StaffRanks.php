@@ -188,6 +188,12 @@ function staff_role_reach(array $may, int $seniority, array $limits): bool
     return $seniority < staff_place((int)$userid);
 }
 
+/** Whether a role can give things to players, or has something to give away in a day. */
+function staff_role_gives(array $may, array $limits): bool
+{
+    return array_intersect(['credit_user', 'credit_item', 'manage_contests'], array_keys(array_filter($may))) !== [] || ($limits['day_money'] ?? null) !== 0 || ($limits['day_crystals'] ?? null) !== 0;
+}
+
 /* ---- what the owner can choose ---- */
 
 /**

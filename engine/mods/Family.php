@@ -449,6 +449,8 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             'purse' => $purse, 'keep' => $keep, 'trust' => $f['trust'], 'trust_level' => $f['trust_level'], 'wish' => [$f['wish'], $f['wish_from'], $f['wish_done']], 'start' => $f['start'], 'born' => $f['born'],
             'skills' => $db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]), 'courses' => array_column($db->all('SELECT `courseid` FROM `coursesdone` WHERE `userid` = ?', [$userid]), 'courseid'),
             'papers' => array_values(school_papers($userid)), 'career' => $db->row('SELECT `job`, `post`, `trade`, `perk`, `left_trade`, `left_perk`, `standing`, `here`, `seen`, `asked`, `shift`, `way` FROM `v4_career` WHERE `userid` = ?', [$userid])];
+        // put back once and retired again: the heir's pocket money was left with them the first time
+        $paid = $db->value('SELECT 1 FROM `v4_family_elders` WHERE `userid` = ? AND `generation` = ? AND `undone` > 0 LIMIT 1', [$userid, $generation]) !== null;
         $db->insert('v4_family_elders', ['userid' => $userid, 'generation' => $generation, 'name' => substr(html_entity_decode((string)$me['username'], ENT_QUOTES, 'ISO-8859-1'), 0, 64), 'level' => (int)$me['level'], 'born' => $f['born'], 'retired' => $now,
             'place' => $p['place'], 'trait' => $p['trait'], 'spouse' => substr((string)($spouse['username'] ?? ''), 0, 64), 'words' => (string)hex2bin($p['words']), 'facts' => json_encode($facts, JSON_INVALID_UTF8_SUBSTITUTE), 'face' => family_face($userid), 'before' => json_encode($before)]);
         $db->insert('v4_family_traits', ['userid' => $userid, 'trait' => $p['trait'], 'generation' => $generation]);
@@ -472,8 +474,8 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             foreach (MCC_FAMILY_STARTS[$s]['stats'] as $k => $n) {
                 $stats[$k] += $n;
             }
-            $cash += MCC_FAMILY_STARTS[$s]['money'];
-            $gems += MCC_FAMILY_STARTS[$s]['crystals'];
+            $cash += $paid ? 0 : MCC_FAMILY_STARTS[$s]['money'];
+            $gems += $paid ? 0 : MCC_FAMILY_STARTS[$s]['crystals'];
         }
         job_quit($userid);                                               // left like any other job: the trade lends the heir half, and there is a line in the record
         $db->exec('UPDATE `users` SET `username` = ?, `level` = 1, `exp` = 0, `energy` = 12, `maxenergy` = 12, `brave` = 5, `maxbrave` = 5, `hp` = 100, `maxhp` = 100, `will` = `maxwill`, `crimexp` = 0,
@@ -483,7 +485,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         $db->exec('DELETE FROM `coursesdone` WHERE `userid` = ?', [$userid]);
         $db->exec('DELETE FROM `v4_school_papers` WHERE `userid` = ?', [$userid]);
         school_count($userid);
-        trade_money($userid, $cash, 'pocket money for the heir');
+        $cash > 0 && trade_money($userid, $cash, 'pocket money for the heir');
         $gems > 0 && wallet_give($userid, 'crystals', $gems);
         [$stat] = MCC_FAMILY_WISHES[$p['wish']];
         $db->exec("UPDATE `v4_families` SET `generation` = `generation` + 1, `born` = ?, `start` = ?, `trust` = `trust` + ?, `trust_level` = 0, `papers` = NULL, `signed` = 0, `letter_next` = ?, `favour_week` = '', `favours` = 0,

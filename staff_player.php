@@ -163,6 +163,9 @@ if ($tab === 'about') {
         echo "<h4>Where they play from</h4><dl class='file-facts'><div><dt>Last page</dt><dd>" . e((string)$ip['lastip']) . '</dd></div><div><dt>Last login</dt><dd>' . e((string)$ip['lastip_login']) . '</dd></div><div><dt>Sign-up</dt><dd>' . e((string)$ip['lastip_signup']) . '</dd></div>' . (staff_can('manage_users') ? '<div><dt>Email</dt><dd>' . e((string)$ip['email']) . '</dd></div>' : '') . '</dl>';
         $rows = [];
         foreach ((string)$ip['lastip'] === '' ? [] : $db->all('SELECT `userid`, `username`, `level`, `laston` FROM `users` WHERE `lastip` = ? AND `userid` <> ? ORDER BY `laston` DESC LIMIT 50', [(string)$ip['lastip'], $id]) as $o) {
+            if (staff_private((int)$o['userid'])) {
+                continue;                              // their address would be the one shown above
+            }
             $rows[] = ["<a href='staff_player.php?u={$o['userid']}'>" . e((string)$o['username']) . "</a> [{$o['userid']}]", number_format((int)$o['level']), talk_when((int)$o['laston'])];
         }
         echo '<h4>Others on the same address</h4>' . staff_table(['Player', 'Level', 'Last seen'], $rows, 'Nobody.') . "<p class='quiet'>A family or a caf&eacute; shares one too. <a href='staff_accounts.php'>Shared accounts</a> weighs more signs than this.</p>";

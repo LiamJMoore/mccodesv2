@@ -31,7 +31,9 @@ if (staff_sent('staff_contests', $said)) {
         // one of the ready ones, or one there has been, as it is: now, or on Friday evening
         $from = in_str('from', 12, '', $_POST);
         $make = fn (): int|string => contest_again($from, (int)$userid, (int)in_choice('hours', array_map('strval', array_keys(MCC_CONTEST_DAYS)), '0', $_POST), in_choice('when', ['now', 'friday'], 'now', $_POST) === 'friday' ? contest_friday() : 0);
-        $was  = isset(MCC_CONTEST_READY[$from]) ? null : contest_pattern($from);
+        // unless one that counts the same was called off after its mark had paid somebody, and would still be on: that is paying twice
+        $twice = isset(MCC_CONTEST_READY[$from]) && $db->value("SELECT 1 FROM `v4_contests` WHERE `status` = 'cancelled' AND `mark_paid` > 0 AND `stat` = ? AND `ends` > ? LIMIT 1", [MCC_CONTEST_READY[$from]['stat'], time()]) !== null;
+        $was  = isset(MCC_CONTEST_READY[$from]) && !$twice ? null : contest_pattern($from);
         $made = $was === null ? $make() : staff_prizes($was, $make);         // what the game came with is for every rank that runs contests
     }
     if (isset($made)) {
