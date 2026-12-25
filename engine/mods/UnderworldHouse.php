@@ -38,7 +38,7 @@ const MCC_UW_EAR_EVERY = 40 * 3600;        // from one telling to the next, at l
 const MCC_UW_WINGS = [1 => 'the Chapel Landing', 2 => 'the Laundry', 3 => 'Cold Row'];
 const MCC_UW_WING_EVERY = 2 * 3600;
 const MCC_UW_WING_TELL = 14 * 3600;         // the city hears of the cells no more often than this
-const MCC_UW_WING_TAX = [20 * 3600, 40, 12];         // how often, one part in so many of what one of their level carries, and from how many at most
+const MCC_UW_WING_TAX = [20 * 3600, 40, 6];         // how often, one part in so many of what one of their level carries, and from how many at most
 
 /** The time the turn goes by, or the clock's. */
 function uw_house_now(?int $set = null): int
@@ -61,15 +61,16 @@ function uw_house_at(int $now, callable $do): mixed
     }
 }
 
-/** One of the lines for something that has just happened. They go round, so that the same one is not heard again until all the others have been: how far each has got is in v4_uw_marks. */
-function uw_house_line(string $key, array $with = []): string
+/** One of the lines for something that has just happened. They go round, so that the same one is not heard again until all the others have been: how far each has got is in v4_uw_marks, and what only the secret book hears is counted by itself. */
+function uw_house_line(string $key, array $with = [], bool $aloud = true): string
 {
     global $db;
     static $bank = null;
     $bank ??= require dirname(__DIR__) . '/underworld/house.php';
     $n = uw_unpack((string)$db->value("SELECT `st` FROM `v4_uw_marks` WHERE `key` = 'house_said'", [], ''));
-    $at = ($n[$key] ?? random_int(0, 99)) + 1;
-    $db->run("INSERT INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES ('house_said', 0, ?) ON DUPLICATE KEY UPDATE `st` = VALUES(`st`)", [uw_pack([$key => $at] + $n)]);
+    $said = $key . ($aloud ? '' : '~');
+    $at = ($n[$said] ?? random_int(0, 99)) + 1;
+    $db->run("INSERT INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES ('house_said', 0, ?) ON DUPLICATE KEY UPDATE `st` = VALUES(`st`)", [uw_pack([$said => $at] + $n)]);
     return strtr($bank[$key][$at % count($bank[$key])], array_combine(array_map(fn (string $k): string => "{{$k}}", array_keys($with)), array_map(strval(...), $with)));
 }
 
@@ -456,7 +457,8 @@ function uw_house_rounds(array $g): ?string
     }
     uw_house_keep($g['gang'], ['rounds' => uw_house_now()]);
     uw_grip($g['gang'], $again ? 3 : random_int(6, 9), $again ? 'bought another round, and it was noticed that it was another' : 'bought a round');
-    uw_note('house', uw_house_line($again ? 'rounds_again' : 'rounds', ['boss' => $g['boss_name'], 'gang' => $g['name']]), ['open' => random_int(1, 3) === 1 ? 1 : 0, 'gang' => $g['gang'], 'city' => $g['city'], 'money' => -$cost, 'who' => $g['boss']]);
+    $open = random_int(1, 3) === 1 ? 1 : 0;
+    uw_note('house', uw_house_line($again ? 'rounds_again' : 'rounds', ['boss' => $g['boss_name'], 'gang' => $g['name']], $open === 1), ['open' => $open, 'gang' => $g['gang'], 'city' => $g['city'], 'money' => -$cost, 'who' => $g['boss']]);
     return null;
 }
 
@@ -550,7 +552,8 @@ function uw_house_hunt(array $g, array $all): ?string
     }
     uw_house_sore($g['gang'], $who['id'], 'accused');
     uw_grip($g['gang'], -3, 'went looking for a traitor, and found ' . resident_plain($who['name']) . ', who was not one');
-    uw_note('house', uw_house_line('hunt', ['boss' => $g['boss_name'], 'gang' => $g['name']]), ['open' => random_int(0, 1), 'gang' => $g['gang'], 'city' => $g['city'], 'who' => $g['boss']]);
+    $open = random_int(0, 1);
+    uw_note('house', uw_house_line('hunt', ['boss' => $g['boss_name'], 'gang' => $g['name']], $open === 1), ['open' => $open, 'gang' => $g['gang'], 'city' => $g['city'], 'who' => $g['boss']]);
     return null;
 }
 
@@ -674,7 +677,7 @@ function uw_house_turn(array $g, int $now): bool
             $g['heir'] === 0 && !$new && $luck(4) => 'heir',
             default => '',
         };
-        if ($what === '' || ($what !== 'heir' && uw_free([$g['gang']]) !== null)) {
+        if ($what === '' || ($what === 'blow' && uw_free([$g['gang']]) !== null)) {            // the others ask for themselves, before they touch anything
             return false;
         }
         return match ($what) {
@@ -1131,7 +1134,7 @@ function uw_house_landing(array &$w, array $here, array &$st, int $now): string
     $tell = function (string $key, array $with, array $more) use (&$st, $now, $w): void {
         $open = $now - ($st['told'] ?? 0) >= MCC_UW_WING_TELL ? 1 : 0;
         $open && $st['told'] = $now;
-        uw_note('wing', uw_house_line($key, $with + ['wing' => $w['name'], 'wing_c' => ucfirst($w['name'])]), ['open' => $open] + $more);
+        uw_note('wing', uw_house_line($key, $with + ['wing' => $w['name'], 'wing_c' => ucfirst($w['name'])], $open === 1), ['open' => $open] + $more);
     };
     // somebody else has it: nobody had, or whoever had is outside, or is only a little heavier
     $may = array_filter($here, fn (array $p): bool => $p['id'] !== $w['boss'] && resident_drive($p['id']) >= 35 && ($w['gang'] === 0 || $p['gang'] !== $w['gang']));

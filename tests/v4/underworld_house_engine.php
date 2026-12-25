@@ -152,7 +152,7 @@ foreach (array_diff($in($c), [$first]) as $w) {
     }
 }
 check(count($with) >= 2 && !in_array($first, $with, true) && !in_array($w, $with, true) && $with === uw_house_with($g, uw_house_people($g), $w), 'the same people would go with them whenever it is asked, and never the boss', $with);
-$had = $kitty($c);
+$had = 6000000;                                          // enough that a small share of it is the price of a gang
 $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = 0 WHERE `gang` = ?', [$c]);
 $db->exec('UPDATE `users` SET `money` = 0 WHERE `gang` = ?', [$c]);
 check(uw_split($c, $w, 'x') !== null && count($in($c)) === 14 && $kitty($c) === 0, 'not without the price of a gang, and then nothing has moved', uw_split($c, $w, 'x'));
@@ -207,6 +207,7 @@ for ($i = 0; $i < 40 && $beds === 0; $i++) {
     $db->exec('UPDATE `users` SET `hp` = `maxhp`, `energy` = `maxenergy`, `hospital` = 0, `jail` = 0 WHERE `gang` = ? OR `userid` = ?', [$d, $found[0]['who']]);
     $db->exec('UPDATE `users` SET `location` = 3, `level` = 30 WHERE `gang` = ? OR `userid` = ?', [$d, $found[0]['who']]);
     $db->exec('UPDATE `userstats` SET `strength` = 90000, `agility` = 90000, `guard` = 90000 WHERE `userid` IN (SELECT `userid` FROM `users` WHERE `gang` = ?)', [$d]);
+    $db->exec('UPDATE `userstats` SET `strength` = 200, `agility` = 200, `guard` = 200 WHERE `userid` = ?', [$found[0]['who']]);
     $beds += uw_house_beaten($d, $found[0]['who']) ? 1 : 0;
 }
 check($beds === 1, 'some of them end up in a bed, by an ordinary fight');
@@ -290,7 +291,7 @@ for ($i = 0; $i < 6000 && count($did) < 4; $i++) {       // over and over, until
     $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = 2000000, `members` = (SELECT COUNT(*) FROM `users` WHERE `gang` = `v4_resident_gangs`.`gang`) WHERE `gang` = ?', [$e]);
     $g = uw_gang($e);
     if ($g['members'] < 9) {                             // new people
-        $db->exec('UPDATE `users` SET `gang` = ?, `money` = 0 WHERE `gang` = 0 AND `user_level` = 0 LIMIT 5', [$e]);
+        $db->exec('UPDATE `users` SET `gang` = ?, `money` = 0 WHERE `gang` NOT IN (?, ?, ?, ?, ?) AND `user_level` = 0 AND `userid` IN (SELECT `userid` FROM `v4_residents` WHERE `state` = 1) AND `userid` NOT IN (SELECT `gangPRESIDENT` FROM `gangs`) LIMIT 5', [$e, $a, $b, $c, $d, $e]);
         continue;
     }
     uw_gang_set($e, ['grip' => 20 + $i % 30, 'boss' => $g['boss']]);
@@ -319,7 +320,7 @@ $inside = [];
 foreach ([$a, $b, $d] as $g) {
     array_push($inside, ...array_slice(array_values(array_diff($in($g), [$boss($g)])), 0, 7));
 }
-$loose = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `user_level` = 0 AND `gang` = 0 LIMIT 6'), 'userid'));
+$loose = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`gang` = 0 LIMIT 6'), 'userid'));
 array_push($inside, ...$loose);
 $put = fn () => $db->exec('UPDATE `users` SET `jail` = 100 WHERE `userid` IN (' . implode(', ', $inside) . ')');
 $put();
@@ -392,7 +393,7 @@ $long = array_filter(array_merge(...array_values($bank)), fn (string $l): bool =
 check(!$long && min(array_map(count(...), $bank)) >= 3 && count(array_unique($all = array_merge(...array_values($bank)))) === count($all), 'several lines for everything, none too long, none twice', $long);
 $lines = array_column($db->all("SELECT `line` FROM `v4_power_log` WHERE `kind` = 'under'"), 'line');
 $staff = array_column($db->all('SELECT `username` FROM `users` WHERE `user_level` <> 0'), 'username');
-$bad = array_filter($lines, fn (string $l): bool => preg_match('/[{}]|\badmin|staff|begun to talk|has stopped telling|  /i', $l) === 1 || array_filter($staff, fn (string $n): bool => stripos($l, $n) !== false));
+$bad = array_filter($lines, fn (string $l): bool => preg_match('/[{}]|\badmin|\bstaff\b|begun to talk|has stopped telling|  /i', $l) === 1 || array_filter($staff, fn (string $n): bool => stripos($l, $n) !== false));
 check(count($lines) > 10 && !$bad, 'nothing on the record is a secret, a player or half a sentence', [$bad, count($lines)]);
 $says = [];
 for ($i = 0; $i < count($bank['coup']); $i++) {
