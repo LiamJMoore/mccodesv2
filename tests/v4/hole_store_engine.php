@@ -563,6 +563,144 @@ foreach (['sum' => ['amount' => 1, 'amount_refunded' => 1], 'currency' => ['curr
 [$a] = $start();
 $said = [$event('invoice.paid', ['id' => 'in_1', 'billing_reason' => 'subscription_create', 'amount_paid' => 1] + $next + ['metadata' => []] + ['parent' => ['subscription_details' => ['subscription' => 'sub_A', 'metadata' => ['order' => $a['ref']]]]]), $row($a)['invoice_ref'], $row($a)['state'], $flagged($a)];
 check($said === ['mismatch', null, 'new', true], 'Stripe: the first bill of a renewal has to be of its price', $said);
+// ---- news that comes late: what counts is when a renewal was paid, not when we heard of it
+$late = fn (string $type, array $o, int $at): string => store_handle_event(['id' => 'evt', 'type' => $type, 'created' => $at, 'data' => ['object' => $o]]);
+$t = time() - 600;
+$tide = fn (array $o): array => ['id' => 'dp_1', 'payment_intent' => 'pi_B', 'amount' => (int)$o['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]];
+$other = ['sub_A' => 'active', 'sub_B' => 'ended'];          // B was ordered last, and A was paid for last
+[$a, $b] = $start();
+$said = [$late('checkout.session.completed', $month($a, 'A'), $t + 60), $late('checkout.session.completed', $month($b, 'B'), $t), $ended, $subs()];
+check($said === ['credited', 'credited', ['sub_B'], $other], 'a renewal whose payment is heard of late does not end the one paid for after it', $said);
+[$a, $b] = $start();
+$d = $tide($b);
+$said = [$event('charge.dispute.created', ['status' => 'needs_response'] + $d), $late('checkout.session.completed', $month($b, 'B'), $t), $late('checkout.session.completed', $month($a, 'A'), $t + 60), $ended, $event('charge.dispute.closed', ['status' => 'won'] + $d), $ended, $subs(), (int)$row($b)['paid_at'] === $t];
+check($said === ['disputed', 'refunded', 'credited', [], 'restored', ['sub_B'], $other, true], 'nor does one that was paid during a dispute, when the dispute is won', $said);
+[$a, $b] = $start();
+$d = $tide($b);
+$said = [$event('charge.dispute.created', ['status' => 'needs_response'] + $d), $late('checkout.session.completed', $month($a, 'A'), $t + 60), $event('charge.dispute.closed', ['status' => 'won'] + $d), $late('checkout.session.completed', $month($b, 'B'), $t), $ended, $subs()];
+check($said === ['disputed', 'credited', 'restored', 'already', ['sub_B'], $other], 'nor one whose payment is heard of only after its dispute was won', $said);
+$clean();
+$a = $renewal(11);
+$event('checkout.session.completed', ['payment_intent' => 'pi_1'] + $month($a, 'A'));
+$event('invoice.paid', ['id' => 'in_2', 'subscription' => 'sub_A', 'billing_reason' => 'subscription_cycle', 'amount_paid' => (int)$a['pence'], 'currency' => 'gbp', 'customer' => 'cus']);
+$said = [$event('charge.refunded', ['id' => 'ch_2', 'payment_intent' => 'pi_2', 'customer' => 'cus', 'amount' => (int)$a['pence'], 'amount_refunded' => (int)$a['pence'], 'refunded' => true, 'currency' => 'gbp']), $row($a)['state'], $db->value("SELECT `state` FROM `v4_orders` WHERE `invoice_ref` = 'in_2'")];
+check($said === ['refunded', 'paid', 'refunded'], 'a refund of the second month is not taken for one of the first, whose payment is known by its number', $said);
+
+// ---- the work breaks off at one step, and the message is sent again
+$breaks = function (string $on, string $when, callable $do) use ($db): string {
+    $db->query('DROP TRIGGER IF EXISTS hole_store_stop');
+    $db->query("CREATE TRIGGER hole_store_stop BEFORE INSERT ON {$on} FOR EACH ROW IF {$when} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stopped here'; END IF");
+    $GLOBALS['mcc_db_throw'] = true;
+    try {
+        return $do();
+    } catch (Throwable) {
+        return 'broke';
+    } finally {
+        unset($GLOBALS['mcc_db_throw']);
+        $db->query('DROP TRIGGER hole_store_stop');
+    }
+};
+$card = fn (array $o): array => ['id' => 'cs_1', 'payment_status' => 'paid', 'payment_intent' => 'pi_1', 'amount_total' => (int)$o['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]];
+$claim = fn (array $o): array => ['id' => 'dp_1', 'payment_intent' => 'pi_1', 'amount' => (int)$o['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]];
+$clean();
+$o = $order(2, ['provider' => 'stripe']);
+$won = fn (): string => $event('charge.dispute.closed', ['status' => 'won'] + $claim($o));
+$said = [$event('charge.dispute.created', ['status' => 'needs_response'] + $claim($o)), $event('checkout.session.completed', $card($o)), $breaks('v4_first_buys', 'TRUE', $won), $row($o)['state'], $won(), $row($o)['state'], $gold()];
+check($said === ['disputed', 'refunded', 'broke', 'disputed', 'restored', 'paid', 135], 'a dispute that is won and the goods that go with it are one step: if it breaks, the same news does all of it', $said);
+$note = "NEW.`what` LIKE 'For staff:%'";
+$twice = function (array $o, callable $do) use ($breaks, $note, $row, $tells): array {
+    $n = $tells();
+    $was = $row($o);
+    $out = [$breaks('v4_order_log', $note, $do), $row($o) === $was, $tells() - $n];
+    return [...$out, $do(), $tells() - $n, $row($o)['look'] !== ''];
+};
+$clean();
+$o = $dropped(30, ['provider' => 'stripe']);
+$pay($order(30));
+$said = $twice($o, fn (): string => $event('checkout.session.completed', $card($o)));
+check($said === ['broke', true, 0, 'held', 1, true], 'an order is held together with the note about it, or not yet', $said);
+$said = $twice($o, fn (): string => $event('charge.dispute.created', ['status' => 'needs_response'] + $claim($o)));
+check($said === ['broke', true, 0, 'disputed', 1, true], 'so is a dispute over it', $said);
+$said = $twice($o, fn (): string => $event('charge.dispute.closed', ['status' => 'won'] + $claim($o)));
+check($said === ['broke', true, 0, 'restored', 1, true], 'and the end of that', $said);
+foreach (['charge.dispute.created' => ['status' => 'needs_response'], 'charge.refunded' => ['amount_refunded' => 200], 'charge.refunded ' => ['amount_refunded' => 499, 'refunded' => true]] as $type => $more) {
+    $clean();
+    $o = $order(2, ['provider' => 'stripe']);
+    $event('checkout.session.completed', $card($o));
+    $said = $twice($o, fn (): string => $event(trim($type), $more + $claim($o)));
+    check([$said[0], $said[1], $said[2], $said[4], $said[5]] === ['broke', true, 0, 1, true] && $said[3] !== 'already', "and the news of money going back ({$type}, {$said[3]})", $said);
+}
+$clean();
+spend_limit_set(2, 600);
+[$x, $o] = [$dropped(2), $order(2, ['provider' => 'stripe'])];
+$db->run("UPDATE `v4_orders` SET `session_ref` = 'cs_open' WHERE `id` = ?", [$o['id']]);
+$at_depth = [];
+$http = $GLOBALS['mcc_store_http'];
+$GLOBALS['mcc_store_http'] = function (string $path) use ($db, &$at_depth): array {
+    $at_depth[$path] = (new ReflectionProperty($db, 'tx_depth'))->getValue($db);
+    return [200, ['id' => 'x']];
+};
+$said = [$pay($x), $at_depth];
+check($said === ['credited', ['checkout/sessions/cs_open/expire' => 0]], 'Stripe is asked to close a page only when all is saved, so nobody waits for the rows meanwhile', $said);
+$GLOBALS['mcc_store_http'] = $http;
+
+// ---- what staff read
+$clean();
+[$a, $b, $c] = [$order(10), $order(11), $order(12)];
+$pay($a);
+$pass_days(20);
+$pay($b);
+$pay($c);
+$back($a, 'Refunded', 'R');
+check($row($a)['missing'] === '5 days of membership', 'days used up are counted in the tier of today, also after a second move up', [$row($a)['missing'], $row($a)['given']]);
+$clean();
+[$a, $b] = [$order(10), $order(12)];
+$pay($a);
+$pass_days(30);
+$back($a, 'Reversed', 'V');
+$db->transaction(fn () => member_add(2, 2, 30));
+$back($a, 'Canceled_Reversal', 'C');
+$pay($b);
+$back($a, 'Refunded', 'R');
+check($row($a)['missing'] === '8 days of membership' && $holds() === [45, 3], 'also when they came out in a dispute between the two', [$row($a)['missing'], $row($a)['given'], $holds()]);
+$clean();
+[$a, $b] = [$order(12), $order(10)];
+$pay($a);
+$pass_days(30);
+$pay($b);
+$said = [$back($a, 'Reversed', 'V'), $holds(), $back($a, 'Canceled_Reversal', 'C'), $holds(), $back($a, 'Refunded', 'R'), $holds(), $row($a)['missing']];
+check($said === ['disputed', [30, 1], 'restored', [30, 1], 'refunded', [30, 1], '30 days of membership'], 'a dearer month that ran out takes nothing from a cheaper one bought after it', $said);
+$clean();
+[$a, $b] = [$order(11), $order(12)];
+$pay($a);
+$pass_days(30);
+$db->transaction(fn () => member_add(2, 1, 30));
+$pay($b);
+$back($a, 'Refunded', 'R');
+check($holds() === [38, 3] && $row($a)['missing'] === '15 days of membership', 'nor from free days of a cheaper tier that were moved up since', [$holds(), $row($a)]);
+$held = function () use ($clean, $dropped, $order, $pay): array {
+    $clean();
+    $o = $dropped(30);
+    $pay($order(30));
+    $pay($o);
+    return $o;
+};
+$o = $held();
+store_log((int)$o['id'], 'Looked at and settled by staff (1).');
+$db->run("UPDATE `v4_orders` SET `look` = '' WHERE `id` = ?", [$o['id']]);
+$said = [];
+foreach (['Reversed', 'Canceled_Reversal', 'Reversed', 'Canceled_Reversal'] as $i => $what) {
+    $back($o, $what, "V{$i}");
+    $said[] = $row($o)['look'];
+}
+check(str_starts_with($said[1], 'The dispute is over') && str_contains($said[2], 'end that code') && !str_contains($said[2], 'The dispute is over') && $said[3] === $said[1], 'a second dispute takes away what staff were told at the end of the first', $said);
+$o = $held();
+$pay($o, ['txn_id' => 'AGAIN']);
+$back($o, 'Refunded', 'RP', ['mc_gross' => '-1.00']);
+$back($o, 'Refunded', 'RX', ['mc_currency' => 'USD']);
+$gone = !str_contains($row($o)['look'], MCC_STORE_HELD);
+$said = [$gone, $back($o, 'Reversed', 'V'), $back($o, 'Canceled_Reversal', 'C'), $row($o)['look']];
+check($gone && str_starts_with($said[3], MCC_STORE_HELD), 'and a note that only made room for newer ones was not dealt with', $said);
 $clean();
 echo "store done\n";
 exit($bad ? 1 : 0);

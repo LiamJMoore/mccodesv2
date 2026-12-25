@@ -26,6 +26,8 @@ const MCC_STORE_LEAST = 50;               // no price goes below this many pence
 const MCC_STORE_OPEN_FOR = 3600;          // how long a checkout page stays open, in seconds (Stripe allows 30 minutes to a day)
 const MCC_STORE_TIDY_AFTER = 172800;      // an order nobody paid is closed after this long
 const MCC_STORE_ALSO = ' Also: ';          // between two notes to staff on one order
+const MCC_STORE_OVER = 'The dispute is over';          // how the note begins on a held order that staff had dealt with before its dispute
+const MCC_STORE_HEARD = 'Paid, while it was in dispute. Nothing was handed over.';          // in an order's story, with the time of the payment
 const MCC_STORE_HELD = 'Paid after it was closed, and ';      // how the note to staff begins; it goes when the money has gone back
 const MCC_STORE_DUPLICATE_PERCENT = 50;   // a lasting thing the receiver owns already turns into this share of its gold price
 /** What one of each thing in a pack is worth in gold. Only for showing what a kit saves, and for its price when part is owned. */
@@ -305,16 +307,21 @@ function store_log(int $order, string $what): void
     $db->insert('v4_order_log', ['order_id' => $order, 'at' => time(), 'what' => substr($what, 0, 400)]);
 }
 
-/** Something about an order that a person should see. What was there to be seen already stays behind it. */
+/**
+ * Something about an order that a person should see. What was there to be seen already stays behind it. When it goes with a change
+ * to the order, call it inside the same transaction: the message is not acted on twice, so a note lost once is lost for good.
+ */
 function store_flag(int $order, string $why): void
 {
     global $db;
-    $new = substr($why, 0, 200);
-    $db->run("UPDATE `v4_orders` SET `look` = IF(LOCATE(?, `look`) > 0, `look`, LEFT(CONCAT(?, IF(`look` = '', '', CONCAT(?, `look`))), 200)) WHERE `id` = ?", [$new, $new, MCC_STORE_ALSO, $order]);
-    store_log($order, 'For staff: ' . $why);
-    foreach ($db->all('SELECT `userid` FROM `users` WHERE `user_level` = 2 LIMIT 5') as $a) {
-        event_add((int)$a['userid'], "Store: <a href='staff_store.php?v=orders&amp;o={$order}'>order {$order}</a> needs looking at. " . e($why));
-    }
+    $db->transaction(function () use ($db, $order, $why): void {
+        $new = substr($why, 0, 200);
+        $db->run("UPDATE `v4_orders` SET `look` = IF(LOCATE(?, `look`) > 0, `look`, LEFT(CONCAT(?, IF(`look` = '', '', CONCAT(?, `look`))), 200)) WHERE `id` = ?", [$new, $new, MCC_STORE_ALSO, $order]);
+        store_log($order, 'For staff: ' . $why);
+        foreach ($db->all('SELECT `userid` FROM `users` WHERE `user_level` = 2 LIMIT 5') as $a) {
+            event_add((int)$a['userid'], "Store: <a href='staff_store.php?v=orders&amp;o={$order}'>order {$order}</a> needs looking at. " . e($why));
+        }
+    });
 }
 
 /** The notes to staff on an order without those that begin like this: they are settled. */
@@ -482,6 +489,16 @@ function store_shut_page(array $o): void
     }
 }
 
+/** The payment pages of the orders that store_credit() closed. Call it once everything is saved: Stripe may take its time, and nobody should wait for our rows meanwhile. */
+function store_shut_later(): void
+{
+    $all = $GLOBALS['mcc_store_later'] ?? [];
+    $GLOBALS['mcc_store_later'] = [];              // a transaction that starts again puts this back as it was (DbPrepared.php)
+    foreach ($all as $x) {
+        store_shut_page($x);
+    }
+}
+
 /** Has it been paid for and kept back for a person to look at? Such an order is 'failed', with the time the money came. */
 function store_held(array $o): bool
 {
@@ -504,16 +521,18 @@ function store_drop(int $buyer, string $ref): bool
 /**
  * A payment for an order has come in and is what the order says. Credit it, once. Returns 'credited', 'already', 'refunded'
  * (the refund got here first) or 'held'. $refs are the provider's own numbers for it. An order that was dropped or had run out is credited
- * all the same, since the money was taken, unless that breaks a limit: then nothing is handed over and staff are told.
+ * all the same, since the money was taken, unless that breaks a limit: then nothing is handed over and staff are told. $at is when
+ * it was paid, if that is known: the news of it may be late. Call store_shut_later() once all of it is saved.
  */
-function store_credit(int $order, array $refs = []): string
+function store_credit(int $order, array $refs = [], int $at = 0): string
 {
     global $db;
     $result = 'already';
-    $after = $shut = [];
     pass_item();
-    $db->attempt(function () use ($db, $order, $refs, &$result, &$after, &$shut): bool {
-        $after = $shut = [];
+    $db->attempt(function () use ($db, $order, $refs, $at, &$result): bool {
+        $result = 'already';
+        $shut = [];
+        $paid_at = $at > 0 ? min($at, time()) : time();
         $o = $db->row('SELECT * FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$order]);
         if ($o === null) {
             return false;
@@ -525,6 +544,11 @@ function store_credit(int $order, array $refs = []): string
         }
         if (in_array($o['state'], ['paid', 'refunded', 'disputed'], true)) {
             $result = $o['state'] === 'paid' ? 'already' : 'refunded';
+            if ($result === 'already' && $at > 0) {          // a dispute that was won may have credited it before the payment was heard of
+                $db->run('UPDATE `v4_orders` SET `paid_at` = ? WHERE `id` = ? AND `paid_at` > ?', [$paid_at, $order, $paid_at]);
+            } elseif ($o['state'] === 'disputed' && $o['given'] === null && (int)$o['paid_at'] === 0 && !store_told($order, MCC_STORE_HEARD)) {
+                $db->insert('v4_order_log', ['order_id' => $order, 'at' => $paid_at, 'what' => MCC_STORE_HEARD]);
+            }
             return true;
         }
         if (store_held($o)) {
@@ -539,9 +563,9 @@ function store_credit(int $order, array $refs = []): string
             [$late, $shut] = store_make_room($o, $late);
         }
         if ($late !== '') {
-            $db->run("UPDATE `v4_orders` SET `state` = 'failed', `paid_at` = ? WHERE `id` = ?", [time(), $order]);
+            $db->run("UPDATE `v4_orders` SET `state` = 'failed', `paid_at` = ? WHERE `id` = ?", [$paid_at, $order]);
             event_add($buyer, 'Your payment for ' . e($o['title']) . " came after the order was closed, and it goes past a limit, so nothing has been handed over. Staff have been told. <a href='purchases.php?o={$o['ref']}'>The order</a>");
-            $after[] = MCC_STORE_HELD . "{$late}. Nothing was handed over. Refund it, or make them a gift code for it.";
+            store_flag($order, MCC_STORE_HELD . "{$late}. Nothing was handed over. Refund it, or make them a gift code for it.");
             $result = 'held';
             return true;
         }
@@ -554,7 +578,6 @@ function store_credit(int $order, array $refs = []): string
         $gone = $db->value('SELECT `userid` FROM `users` WHERE `userid` = ?', [$to]) === null;
         if ($gone && !(int)$o['as_code']) {
             $given = [];
-            $after[] = 'Paid, but the player it was for no longer exists. Nothing was delivered.';
         } elseif ((int)$o['as_code']) {
             $given = ['as_code' => code_make_gift($buyer, $o['title'], $c, 1, 0, $order)];
             event_add($buyer, "Your gift code for {$name} is ready. It is on <a href='purchases.php?o={$o['ref']}'>the receipt</a>. Whoever types it in first gets it.");
@@ -572,8 +595,12 @@ function store_credit(int $order, array $refs = []): string
             wallet_give($buyer, 'crystals', $bonus);
             event_add($buyer, "{$bonus} gold on top, for your first purchase. That happens once.");
         }
-        $db->run("UPDATE `v4_orders` SET `state` = 'paid', `paid_at` = ?, `given` = ?, `bonus` = ? WHERE `id` = ?", [time(), json_encode($given), $bonus, $order]);
+        $db->run("UPDATE `v4_orders` SET `state` = 'paid', `paid_at` = ?, `given` = ?, `bonus` = ? WHERE `id` = ?", [$paid_at, json_encode($given), $bonus, $order]);
         store_log($order, 'Paid and delivered' . ($o['state'] !== 'new' ? " (it had been {$o['state']})" : '') . ($bonus ? ", with {$bonus} gold for a first purchase" : '') . '.');
+        if ($gone && !(int)$o['as_code']) {
+            store_flag($order, 'Paid, but the player it was for no longer exists. Nothing was delivered.');
+        }
+        $GLOBALS['mcc_store_later'] = array_merge($GLOBALS['mcc_store_later'] ?? [], $shut);
         $result = 'credited';
         return true;
     });
@@ -582,17 +609,12 @@ function store_credit(int $order, array $refs = []): string
         standing_update((int)$o['buyer']);
         goal_update();
     }
-    foreach ($after as $why) {
-        store_flag($order, $why);
-    }
-    foreach ($shut as $x) {
-        store_shut_page($x);
-    }
     return $result;
 }
 
 /**
- * The days an order still stands for, and the tier they are counted in: [days, tier]. $now is the tier the player holds. An order
+ * The days an order still stands for, the tier they are counted in, and how many of its days are known to be used up, counted in
+ * that tier too: [days, tier, used]. $now is the tier the player holds. If it is a lower one, the order's days have run out. An order
  * from before the tier was written down is read by how many days came of the ones it sold, and changed as those must have been.
  */
 function store_days(array $given, int $now): array
@@ -606,7 +628,12 @@ function store_days(array $given, int $now): array
             $tier = $tier === $c['tier'] && $t > $tier && $days < $c['days'] && $days === member_change($c['days'], $c['tier'], $t) ? $t : $tier;
         }
     }
-    return $days > 0 && $tier > 0 && $now > $tier ? [member_change($days, $tier, $now), $now] : [$days, $tier];
+    $used = (int)($given['used'] ?? 0);
+    if ($now > 0 && $tier > $now) {
+        return [0, $tier, $days + $used];
+    }
+    $in = fn (int $n): int => $n > 0 ? member_change($n, $tier, $now) : 0;
+    return $tier > 0 && $now > $tier ? [$in($days), $now, $in($used)] : [$days, $tier, $used];
 }
 
 /**
@@ -621,14 +648,15 @@ function store_days_moved(int $userid, int $from, int $held, int $to, int $becam
     $done = 0;
     foreach ($db->all("SELECT `id`, `given` FROM `v4_orders` WHERE `receiver` = ? AND `state` = 'paid' ORDER BY `paid_at` DESC, `id` DESC FOR UPDATE", [$userid]) as $o) {
         $given = json_decode((string)$o['given'], true) ?: [];
-        [$days, $tier] = store_days($given, $from);
-        if ($days <= 0 || $tier >= $to) {
+        [$days, $tier, $used] = store_days($given, $from);
+        if ($days + $used <= 0 || $tier >= $to) {
             continue;
         }
         $n = min($days, $left);
         $left -= $n;
-        $upto = $left === 0 ? $became : min($became, $done + member_change($n, $from, $to));          // rounding never makes it more than there is
-        $given = ['days' => $upto - $done, 'tier' => $to, 'used' => (int)($given['used'] ?? 0) + ($days > $n ? member_change($days - $n, $tier, $to) : 0)] + $given;
+        $used += $days - $n;
+        $upto = $n === 0 ? $done : ($left === 0 ? $became : min($became, $done + member_change($n, $from, $to)));          // rounding never makes it more than there is
+        $given = ['days' => $upto - $done, 'tier' => $to, 'used' => $used > 0 ? member_change($used, $tier, $to) : 0] + $given;
         $done = $upto;
         $db->run('UPDATE `v4_orders` SET `given` = ? WHERE `id` = ?', [json_encode($given), $o['id']]);
     }
@@ -723,6 +751,7 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
     $result = 'already';
     $flag = '';
     $db->attempt(function () use ($db, $order, $state, $why, $dispute, &$result, &$flag): bool {
+        $result = 'already';
         $flag = '';
         $o = $db->row('SELECT * FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$order]);
         if ($o === null || $o['state'] === 'refunded') {
@@ -750,7 +779,7 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
             }
             store_log($order, 'Dispute opened: ' . $dispute);
             if ($db->exec("UPDATE `v4_order_log` SET `what` = ? WHERE `order_id` = ? AND `what` LIKE 'Dispute settled early: %' LIMIT 1", ['Dispute settled: ' . $dispute, $order]) === 1) {
-                $flag = 'News of a dispute came after the news that it was settled. Nothing was taken back. Check that the money is there.';
+                store_flag($order, 'News of a dispute came after the news that it was settled. Nothing was taken back. Check that the money is there.');
                 return true;
             }
         }
@@ -759,10 +788,14 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
             $look = store_look_less($o['look'], MCC_STORE_HELD);
             if (store_held($o) && $state === 'disputed') {
                 $flag = 'The bank is disputing it, and it had not been handed over. If you made a gift code for it, end that code.';
-                $part += $look === $o['look'] ? ['seen' => 1] : [];
+                $part += $look === $o['look'] && ($look === '' || store_seen($order)) ? ['seen' => 1] : [];
             }
+            $look = store_look_less($look, MCC_STORE_OVER);
             $db->run('UPDATE `v4_orders` SET `state` = ?, `refunded_pence` = `pence`, `look` = ?, `taken` = ? WHERE `id` = ?', [$state, $state === 'refunded' || $flag !== '' ? $look : $o['look'], $o['state'] === 'disputed' ? $o['taken'] : ($part ? json_encode($part) : null), $order]);
             store_log($order, $why . ($o['state'] === 'disputed' ? '' : ' It had not been delivered, and will not be.'));
+            if ($flag !== '') {
+                store_flag($order, $flag);
+            }
             $result = $state;
             return true;
         }
@@ -777,9 +810,9 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
             }
         } elseif ($given) {
             $GLOBALS['mcc_perks_stale'][$to] = true;
-            [$days, $tier] = store_days($given, member_tier($to));
-            $given = ($days > 0 ? ['days' => $days, 'tier' => $tier] : []) + $given;
-            [$took, $not] = store_take($to, store_contents($given['contents'] ?? []), $days, (int)($given['used'] ?? 0));
+            [$days, $tier, $used] = store_days($given, member_tier($to));
+            $given = ($days + $used > 0 ? ['days' => $days, 'tier' => $tier, 'used' => $used] : []) + $given;
+            [$took, $not] = store_take($to, store_contents($given['contents'] ?? []), $days, $used);
         }
         if ((int)$o['bonus'] > 0) {
             [$b, $n] = store_take($buyer, ['crystals' => (int)$o['bonus']], 0);
@@ -790,12 +823,10 @@ function store_undo(int $order, string $state, string $why, string $dispute = ''
         store_log($order, $why . ' ' . ($not ? 'Not there to take back: ' . implode(', ', $not) . '.' : 'Everything was taken back.'));
         event_add($to, 'The payment for ' . e($o['title']) . ' ' . ($state === 'refunded' ? 'was refunded' : 'is in dispute with the bank') . ', so what was left of it has been taken back.');
         $flag = ($state === 'refunded' ? 'Refunded. ' : 'The bank is disputing it. ') . ($not ? 'Already used: ' . implode(', ', $not) . '.' : 'Everything was taken back.');
+        store_flag($order, $flag);
         $result = $state;
         return true;
     });
-    if ($flag !== '') {
-        store_flag($order, $flag);
-    }
     if ($flag !== '' && $result !== 'already') {
         standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order]));
         goal_update();
@@ -818,6 +849,14 @@ function store_told(int $order, string $line): bool
     return $db->value('SELECT 1 FROM `v4_order_log` WHERE `order_id` = ? AND `what` = ? LIMIT 1', [$order, $line]) !== null;
 }
 
+/** Has a person settled the notes on this order since it was last said that it is held? A note that is gone may only have made room for newer ones. */
+function store_seen(int $order): bool
+{
+    global $db;
+    $last = fn (string $begins): int => (int)$db->value('SELECT MAX(`id`) FROM `v4_order_log` WHERE `order_id` = ? AND `what` LIKE ?', [$order, $begins . '%'], 0);
+    return $last('Looked at and settled by staff') > $last('For staff: ' . MCC_STORE_HELD);
+}
+
 /**
  * What an order stands for once a dispute has been won: what was not there to be taken, and what was given back for the rest, which
  * may be gold in place of a thing they came to own meanwhile. $given is as it was before, $took what was taken, $got from store_give().
@@ -829,14 +868,16 @@ function store_given_again(array $given, array $took, array $got, int $userid): 
     foreach (['crystals', 'pass', 'refills', 'hours'] as $k) {
         $new[$k] = ($new[$k] ?? 0) + max(0, ($c[$k] ?? 0) - (int)($took[$k] ?? 0));
     }
-    [$days, $tier] = store_days($given, (int)($took['tier'] ?? 0));
+    [$days, $tier, $used] = store_days($given, (int)($took['tier'] ?? 0));
     $rest = max(0, $days - (int)($took['days'] ?? 0));
     $now = member_tier($userid);
+    $to = (int)($got['tier'] ?? $tier);
     if ($rest > 0 && $now > $tier) {               // used up before a move up a tier, so none of the days held now are theirs
-        $given['used'] = (int)($given['used'] ?? 0) + member_change($rest, $tier, $now);
+        $used += $rest;
         $rest = 0;
+        $to = $now;
     }
-    return ['contents' => array_filter($new), 'days' => $got['days'] + $rest] + ($tier > 0 ? ['tier' => $got['tier'] ?? $tier] : []) + $given;
+    return ['contents' => array_filter($new), 'days' => $got['days'] + $rest] + ($tier > 0 ? ['tier' => $to, 'used' => $used > 0 && $to > $tier ? member_change($used, $tier, $to) : $used] : []) + $given;
 }
 
 /**
@@ -848,16 +889,18 @@ function store_redo(int $order, string $why, string $dispute = ''): string
 {
     global $db;
     $done = false;
-    $flag = '';
-    $db->attempt(function () use ($db, $order, $why, $dispute, &$done, &$flag): bool {
+    pass_item();
+    $db->attempt(function () use ($db, $order, $why, $dispute, &$done): bool {
         $done = false;
-        $flag = '';
         $o = $db->row('SELECT * FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$order]);
         if ($o === null) {
             return false;
         }
         $to = (int)$o['receiver'];
         players_lock((int)$o['buyer'], $to);
+        if ($o['given'] === null && $o['code'] !== '') {          // it may be credited below, and store_too_late() has to see every use of the code there is
+            $db->value('SELECT `uses_max` FROM `v4_codes` WHERE `code` = ? FOR UPDATE', [$o['code']]);
+        }
         if ($dispute !== '') {
             if (store_told($order, 'Dispute settled: ' . $dispute)) {
                 return false;
@@ -884,7 +927,9 @@ function store_redo(int $order, string $why, string $dispute = ''): string
             if ((int)$o['paid_at'] > 0) {
                 $says = 'For staff: ' . MCC_STORE_HELD;
                 $held = (string)$db->value('SELECT `what` FROM `v4_order_log` WHERE `order_id` = ? AND `what` LIKE ? ORDER BY `id` DESC LIMIT 1', [$order, $says . '%'], $says . 'nothing was handed over. Refund it, or make them a gift code for it.');
-                $flag = isset($took['seen']) ? 'The dispute is over and the money is there. You had dealt with this order before that: if you ended a gift code for it, make another.' : substr($held, strlen('For staff: '));
+                store_flag($order, isset($took['seen']) ? MCC_STORE_OVER . ' and the money is there. You had dealt with this order before that: if you ended a gift code for it, make another.' : substr($held, strlen('For staff: ')));
+            } else {
+                store_credit($order, [], (int)$db->value('SELECT MIN(`at`) FROM `v4_order_log` WHERE `order_id` = ? AND `what` = ?', [$order, MCC_STORE_HEARD], 0));
             }
             return true;
         }
@@ -902,13 +947,8 @@ function store_redo(int $order, string $why, string $dispute = ''): string
         store_log($order, $why);
         return true;
     });
-    if ($flag !== '') {
-        store_flag($order, $flag);
-    }
+    store_shut_later();
     if ($done) {
-        if ($db->value('SELECT `state` FROM `v4_orders` WHERE `id` = ?', [$order]) === 'dropped') {
-            store_credit($order);
-        }
         standing_update((int)$db->value('SELECT `buyer` FROM `v4_orders` WHERE `id` = ?', [$order]));
         goal_update();
     }

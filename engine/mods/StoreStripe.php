@@ -124,7 +124,7 @@ function store_handle_event(array $event): string
     $type = (string)($event['type'] ?? '');
     $o = is_array($event['data']['object'] ?? null) ? $event['data']['object'] : [];
     $said = match ($type) {
-        'checkout.session.completed', 'checkout.session.async_payment_succeeded' => stripe_paid($o),
+        'checkout.session.completed', 'checkout.session.async_payment_succeeded' => stripe_paid($o, (int)($event['created'] ?? 0)),
         'checkout.session.async_payment_failed' => stripe_not_paid($o, 'failed'),
         'checkout.session.expired' => stripe_not_paid($o, 'expired'),
         'invoice.paid' => stripe_invoice($o),
@@ -148,7 +148,8 @@ function store_matches(array $order, int $pence, string $currency): bool
     return false;
 }
 
-function stripe_paid(array $s): string
+/** $at is when it was paid by Stripe's clock. The news may be late, or come after that of a later payment. */
+function stripe_paid(array $s, int $at): string
 {
     global $db;
     if (($s['payment_status'] ?? '') !== 'paid') {
@@ -165,7 +166,8 @@ function stripe_paid(array $s): string
         return 'mismatch';
     }
     $sub = store_id($s['subscription'] ?? '');
-    $said = store_credit((int)$order['id'], ['session_ref' => (string)($s['id'] ?? ''), 'pay_ref' => store_id($s['payment_intent'] ?? ''), 'invoice_ref' => store_id($s['invoice'] ?? ''), 'customer_ref' => store_id($s['customer'] ?? ''), 'sub_ref' => $sub]);
+    $said = store_credit((int)$order['id'], ['session_ref' => (string)($s['id'] ?? ''), 'pay_ref' => store_id($s['payment_intent'] ?? ''), 'invoice_ref' => store_id($s['invoice'] ?? ''), 'customer_ref' => store_id($s['customer'] ?? ''), 'sub_ref' => $sub], $at);
+    store_shut_later();
     if (in_array($said, ['credited', 'already'], true)) {          // 'already': Stripe says it again when we broke off after the credit, and what follows does no harm twice
         stripe_one_renewal((int)$order['id']);
     }
@@ -338,8 +340,8 @@ function stripe_charge_order(array $c, int $pence): ?array
     global $db;
     $order = store_order_by('pay_ref', store_id($c['payment_intent'] ?? '')) ?? store_order_by('ref', (string)($c['metadata']['order'] ?? '')) ?? store_order_by('invoice_ref', store_id($c['invoice'] ?? ''));
     if ($order === null && store_id($c['customer'] ?? '') !== '') {
-        // a renewal in the newer API carries none of those: the same customer paying the same sum, if there is only one it can be
-        $r = $db->all("SELECT * FROM `v4_orders` WHERE `customer_ref` = ? AND `pence` = ? AND `state` = 'paid' LIMIT 2", [store_id($c['customer']), $pence]);
+        // a renewal in the newer API carries none of those: the same customer paying the same sum, if there is only one it can be. One that is known by the number of another payment is not it
+        $r = $db->all("SELECT * FROM `v4_orders` WHERE `customer_ref` = ? AND `pence` = ? AND `state` = 'paid' AND (`pay_ref` = '' OR ? = '') LIMIT 2", [store_id($c['customer']), $pence, store_id($c['payment_intent'] ?? '')]);
         $order = count($r) === 1 ? $r[0] : null;
     }
     return $order;
@@ -377,11 +379,13 @@ function stripe_refund(array $c): string
         return store_undo((int)$order['id'], 'refunded', 'Refunded in full.');
     }
     // part of it: how much of a pack that should cost is a judgement, so a person makes it
-    if ($back <= 0 || $db->exec('UPDATE `v4_orders` SET `refunded_pence` = ? WHERE `id` = ? AND `refunded_pence` < ?', [$back, $order['id'], $back]) !== 1) {
-        return 'already';
-    }
-    store_flag((int)$order['id'], strtoupper($order['currency']) . ' ' . number_format($back / 100, 2) . ' of it was refunded. Nothing was taken back: that is for you to decide.');
-    return 'noted';
+    return $back > 0 && $db->attempt(function () use ($db, $order, $back): bool {
+        if ($db->exec('UPDATE `v4_orders` SET `refunded_pence` = ? WHERE `id` = ? AND `refunded_pence` < ?', [$back, $order['id'], $back]) !== 1) {
+            return false;
+        }
+        store_flag((int)$order['id'], strtoupper($order['currency']) . ' ' . number_format($back / 100, 2) . ' of it was refunded. Nothing was taken back: that is for you to decide.');
+        return true;
+    }) ? 'noted' : 'already';
 }
 
 function stripe_dispute(array $d, bool $closed): string
