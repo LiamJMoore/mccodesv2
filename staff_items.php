@@ -179,8 +179,8 @@ staff_records('staff_items.php', $action, [
         }
         return null;
     },
-    'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(DISTINCT `inv_userid`) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]), 'player') . ' lose the ' . number_format((int) $db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]))
-        . ' they carry, and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE ? IN (`equip_primary`, `equip_secondary`, `equip_armor`)', [$r['itmid']]), 'player') . ' the one they are wearing. ' . number_format((int) $db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `item` = ? AND `legend` IS NULL', [$r['itmid']])) . ' that people have kept, with papers, go too. It also leaves the shops, the market, players\' stalls and the crimes that pay with it. Nobody is paid for it.',
+    'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(DISTINCT `inv_userid`) FROM `inventory` INNER JOIN `users` ON `userid` = `inv_userid` AND `user_level` <> 0 WHERE `inv_itemid` = ?', [$r['itmid']]), 'player') . ' lose the ' . number_format((int) $db->value('SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_itemid` = ?', [$r['itmid']]))
+        . ' they carry, and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE ? IN (`equip_primary`, `equip_secondary`, `equip_armor`) AND `user_level` <> 0', [$r['itmid']]), 'player') . ' the one they are wearing. ' . number_format((int) $db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `item` = ? AND `legend` IS NULL', [$r['itmid']])) . ' that people have kept, with papers, go too. It also leaves the shops, the market, players\' stalls and the crimes that pay with it. Nobody is paid for it.',
     'deleting' => function (array $r) use ($db): ?string {
         $id = (int) $r['itmid'];
         $recipe = $db->value('SELECT r.`name` FROM `v3_recipes` AS r LEFT JOIN `v3_recipe_parts` AS p ON p.`recipe` = r.`id` WHERE r.`result_item` = ? OR p.`item` = ? LIMIT 1', [$id, $id]);

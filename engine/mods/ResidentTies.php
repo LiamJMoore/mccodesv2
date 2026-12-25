@@ -5,12 +5,20 @@ declare(strict_types=1);
  * LMCodes: what goes on between residents for longer than a day. Two who keep fighting come to have a feud, until one of them
  * has clearly won it; and now and then an old hand hangs up their coat for good. Their story book (resident_news) hears of it.
  */
-const MCC_TIES_FEUDS = 12;                 // feuds going on at once in the whole city: a feud is news because there are few
+const MCC_TIES_FEUDS = 12;                 // feuds going on at once for each thousand of them: a feud is news because there are few
 const MCC_TIES_FROM = [8, 3];              // it is one after so many fights, when each has won so many
 const MCC_TIES_LEAD = 6;                   // won by being this far ahead
 const MCC_TIES_COLD = [14 * 86400, 30 * 86400];      // forgotten when they have not fought for this long; a feud takes longer
 const MCC_RETIRE_LEVEL = [90, 30];         // retires from this level, when they have been here so many days...
 const MCC_RETIRE_DAYS = 120;               // ...or after this many, at any level
+const MCC_RETIRE_EVERY = 28800;            // seconds between one and the next, for each two and a half thousand of them
+
+/** How many feuds there is room for: more in a bigger city. */
+function resident_feuds_most(): int
+{
+    global $db;
+    return MCC_TIES_FEUDS * max(1, (int)round((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1') / 1000));
+}
 
 /** Two residents have had a fight that somebody won. Inside the fight's transaction, which holds both their rows. */
 function resident_ties_fought(int $won, int $lost, string $loser, int $city): void
@@ -35,7 +43,7 @@ function resident_ties_fought(int $won, int $lost, string $loser, int $city): vo
         return;
     }
     [$fights, $each] = MCC_TIES_FROM;
-    if ($for + $against >= $fights && min($for, $against) >= $each && abs($for - $against) < MCC_TIES_LEAD && (int)$db->value("SELECT COUNT(*) FROM `v4_resident_ties` WHERE `kind` = 'feud'") < MCC_TIES_FEUDS) {
+    if ($for + $against >= $fights && min($for, $against) >= $each && abs($for - $against) < MCC_TIES_LEAD && (int)$db->value("SELECT COUNT(*) FROM `v4_resident_ties` WHERE `kind` = 'feud'") < resident_feuds_most()) {
         $db->exec("UPDATE `v4_resident_ties` SET `kind` = 'feud' WHERE `a` = ? AND `b` = ?", [$a, $b]);
         $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?)', [$a, $b, $a, $a, $b]);
         resident_news('feud', $won, "and {$loser} have a feud on. " . ($for + $against) . " fights so far, and it stands at {$for} to {$against}", $city, 2, $lost);
@@ -47,7 +55,7 @@ function resident_ties_cool(): void
 {
     global $db;
     $now = time();
-    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = '' AND `at` < ? LIMIT 5000", [$now - MCC_TIES_COLD[0]]);
+    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = '' AND `at` < ? LIMIT 20000", [$now - MCC_TIES_COLD[0]]);
     $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = 'feud' AND `at` < ?", [$now - MCC_TIES_COLD[1]]);
 }
 
@@ -94,6 +102,12 @@ resident_on_depart('resident_ties_gone');
 resident_house_step('ties', 86400, function (array &$m): void {
     resident_ties_cool();
 });
-resident_house_step('retire', 28800, function (array &$m): void {
-    resident_retire();
+resident_house_step('retire', 1440, function (array &$m): void {
+    global $db;
+    // more of them in a bigger city, or it would only ever grow old. Not as many as there are thousands: those who have gone keep their page for good
+    $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+    if (time() - (int)($m['retired'] ?? 0) >= intdiv(MCC_RETIRE_EVERY * 2500, max(2500, $here))) {
+        $m['retired'] = time();
+        resident_retire();
+    }
 });

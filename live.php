@@ -151,7 +151,7 @@ require __DIR__ . '/engine/boot.php';
 session_write_close();
 global $db, $set;
 $userid = $me;
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 if ($round) {

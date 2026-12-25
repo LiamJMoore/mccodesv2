@@ -540,7 +540,8 @@ function year_masks_fill(array $e, int $now): void
     if ($short <= 0 || (int)$db->value('SELECT COUNT(*) FROM `v4_year_places` WHERE `event` = ?', [$e['id']]) > 60) {
         return;
     }
-    foreach ($db->all('SELECT `userid`, `username`, `level`, `gang`, `signedup` FROM `users` WHERE `user_level` = 0 AND `username` LIKE ? AND `userid` NOT IN (SELECT `userid` FROM `v4_year_places` WHERE `event` = ?) ORDER BY RAND() LIMIT ' . $short, ['%' . MCC_RESIDENT_MARK, $e['id']]) as $u) {
+    $who = resident_some($short, 'NOT EXISTS (SELECT 1 FROM `v4_year_places` AS `y` WHERE `y`.`event` = ? AND `y`.`userid` = `r`.`userid`)', [$e['id']]);
+    foreach ($who ? $db->all('SELECT `userid`, `username`, `level`, `gang`, `signedup` FROM `users` WHERE `userid` IN (' . implode(', ', $who) . ')') : [] as $u) {
         year_mask_give($e, $u, random_int(0, count(year_words()['slips']) - 1), $now);
     }
 }

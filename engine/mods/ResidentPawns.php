@@ -31,7 +31,7 @@ function resident_pawn_leave(): int
     foreach (array_keys($room) as $kind) {
         $of = $kind === 'gear' ? '(`i`.`weapon` > 0 OR `i`.`armor` > 0)' : '`i`.`weapon` = 0 AND `i`.`armor` = 0 AND `r`.`ask` <= ' . MCC_RESIDENT_PAWNS_CHEAP;
         $item = $db->row("SELECT `r`.`item`, `r`.`ask` FROM `v4_resident_prices` AS `r` INNER JOIN `items` AS `i` ON `i`.`itmid` = `r`.`item` WHERE `r`.`ask` > 0 AND {$of} AND NOT EXISTS (SELECT 1 FROM `v4_pawns` AS `p` WHERE `p`.`item` = `r`.`item`) ORDER BY RAND() LIMIT 1");
-        $who = (int)$db->value('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 ORDER BY RAND() LIMIT 1', [], 0);
+        $who = resident_some(1)[0] ?? 0;
         if ($item !== null && $who > 0) {
             $db->insert('v4_pawns', ['userid' => $who, 'item' => (int)$item['item'], 'loan' => 0, 'price' => (int)$item['ask'], 'due' => $now]);
             return (int)$item['item'];

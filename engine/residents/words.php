@@ -5,13 +5,26 @@
  */
 return [
 'men' => ['Abel', 'Alfie', 'Amos', 'Anton', 'Bertram', 'Boris', 'Caleb', 'Cecil', 'Clement', 'Conrad', 'Cyril', 'Dmitri', 'Eamon', 'Edgar', 'Elias', 'Emil', 'Ernest', 'Fergus', 'Fyodor', 'Gilbert', 'Gus', 'Harlan', 'Hector', 'Horace',
-    'Ivo', 'Jasper', 'Jonas', 'Lazlo', 'Leopold', 'Lester', 'Magnus', 'Milo', 'Mort', 'Nestor', 'Osgood', 'Otto', 'Percy', 'Quentin', 'Rafe', 'Rufus', 'Silas', 'Stanley', 'Tobias', 'Ulric', 'Vaughn', 'Vincent', 'Walter', 'Wilfred', 'Yuri', 'Zoltan'],
+    'Ivo', 'Jasper', 'Jonas', 'Lazlo', 'Leopold', 'Lester', 'Magnus', 'Milo', 'Mort', 'Nestor', 'Osgood', 'Otto', 'Percy', 'Quentin', 'Rafe', 'Rufus', 'Silas', 'Stanley', 'Tobias', 'Ulric', 'Vaughn', 'Vincent', 'Walter', 'Wilfred', 'Yuri', 'Zoltan',
+    'Albert', 'Aldous', 'Alistair', 'Ambrose', 'Angus', 'Archie', 'Barnaby', 'Basil', 'Benedict', 'Blaise', 'Bruno', 'Casimir', 'Cedric', 'Clyde', 'Cornelius', 'Cuthbert', 'Desmond', 'Digby', 'Dudley', 'Eli', 'Enoch', 'Ezra',
+    'Felix', 'Finbar', 'Frank', 'Gideon', 'Godfrey', 'Hamish', 'Harvey', 'Hugo', 'Ignatius', 'Isidore', 'Jarvis', 'Kit', 'Laurence', 'Linus', 'Ludo', 'Maurice', 'Mungo', 'Ned', 'Oswald', 'Patrick', 'Ralph', 'Reuben', 'Rollo', 'Saul',
+    'Sidney', 'Theo', 'Viktor', 'Wendell'],
 'women' => ['Ada', 'Agatha', 'Alma', 'Beatrix', 'Bess', 'Bridie', 'Clara', 'Constance', 'Cora', 'Dagmar', 'Della', 'Edith', 'Effie', 'Elsa', 'Esther', 'Etta', 'Flora', 'Frieda', 'Greta', 'Hattie', 'Hester', 'Ines', 'Ingrid', 'Ivy',
-    'Josephine', 'Judith', 'Katya', 'Lena', 'Lottie', 'Louisa', 'Mabel', 'Magda', 'Marguerite', 'Maud', 'Millie', 'Minna', 'Nell', 'Olive', 'Opal', 'Pearl', 'Petra', 'Queenie', 'Rosalind', 'Sadie', 'Selma', 'Thea', 'Una', 'Vera', 'Wilma', 'Zelda'],
+    'Josephine', 'Judith', 'Katya', 'Lena', 'Lottie', 'Louisa', 'Mabel', 'Magda', 'Marguerite', 'Maud', 'Millie', 'Minna', 'Nell', 'Olive', 'Opal', 'Pearl', 'Petra', 'Queenie', 'Rosalind', 'Sadie', 'Selma', 'Thea', 'Una', 'Vera', 'Wilma', 'Zelda',
+    'Adelaide', 'Agnes', 'Alice', 'Anya', 'Augusta', 'Avis', 'Bernice', 'Blanche', 'Cassia', 'Celia', 'Cordelia', 'Daphne', 'Delphine', 'Dora', 'Eileen', 'Elspeth', 'Enid', 'Eunice', 'Fern', 'Florrie', 'Georgina', 'Gladys',
+    'Harriet', 'Hilda', 'Imelda', 'Iris', 'Isolde', 'Jemima', 'Joan', 'Juno', 'Kitty', 'Lavinia', 'Lydia', 'Maeve', 'Marta', 'Matilda', 'Mavis', 'Myrtle', 'Nadia', 'Nora', 'Odette', 'Phyllis', 'Prudence', 'Ramona', 'Rhoda', 'Ruby',
+    'Sybil', 'Tabitha', 'Verity', 'Winifred'],
 'last' => ['Abernat', 'Ashdown', 'Bagley', 'Barrow', 'Bellweather', 'Birch', 'Blackwood', 'Bodkin', 'Brack', 'Bramble', 'Cask', 'Chandler', 'Cobb', 'Coldwater', 'Corvin', 'Crake', 'Crook', 'Dace', 'Darrow', 'Dorsey', 'Drake', 'Dunmore', 'Elder', 'Farrow',
     'Fennick', 'Finch', 'Flint', 'Garrity', 'Gimlet', 'Gorse', 'Grieves', 'Halloway', 'Harker', 'Hobbs', 'Hollis', 'Jessop', 'Kadar', 'Keel', 'Kettle', 'Lathe', 'Lockhart', 'Lorne', 'Mallory', 'Marsh', 'Mercer', 'Mott', 'Nagy', 'Nightshade', 'Novak', 'Oakes',
     'Orlov', 'Pardoe', 'Penhallow', 'Pike', 'Pocket', 'Quill', 'Rasp', 'Renko', 'Rook', 'Sallow', 'Sexton', 'Shale', 'Skelton', 'Slate', 'Sorrel', 'Spindle', 'Stokes', 'Straker', 'Tallow', 'Teague', 'Thorne', 'Tinker', 'Toller', 'Trask', 'Tully', 'Underhill', 'Varga',
-    'Vickers', 'Wainwright', 'Weir', 'Whitlow', 'Wick', 'Wren', 'Yarrow', 'Yates'],
+    'Vickers', 'Wainwright', 'Weir', 'Whitlow', 'Wick', 'Wren', 'Yarrow', 'Yates',
+    'Alder', 'Applegarth', 'Arkwright', 'Askew', 'Badger', 'Banning', 'Barley', 'Beckett', 'Bellamy', 'Bickerstaff', 'Blythe', 'Bracken', 'Bramwell', 'Brindle', 'Buckle', 'Burdock', 'Calloway', 'Cardew', 'Carver', 'Catchpole',
+    'Clamp', 'Cleaver', 'Clinch', 'Copper', 'Cordell', 'Cotter', 'Cricket', 'Cutler', 'Dabney', 'Danvers', 'Deacon', 'Dimmock', 'Drummond', 'Dunstan', 'Eastlake', 'Ember', 'Fairweather', 'Fallow', 'Fenwick', 'Fettle', 'Fiske',
+    'Foxglove', 'Furnell', 'Gable', 'Galloway', 'Gannet', 'Garland', 'Gatley', 'Glover', 'Grubb', 'Hackett', 'Hargreave', 'Hatch', 'Hawtrey', 'Heron', 'Hexham', 'Hollow', 'Hornby', 'Ingram', 'Inkpen', 'Jardine', 'Joyce', 'Kestrel',
+    'Kilbride', 'Kirkby', 'Lamb', 'Larkin', 'Ledger', 'Lightfoot', 'Lomax', 'Lusk', 'Maddox', 'Marlow', 'Mildew', 'Minchin', 'Moffat', 'Moss', 'Muldoon', 'Nettle', 'Nobbs', 'Oddie', 'Onslow', 'Orchard', 'Osprey', 'Paddock',
+    'Partridge', 'Peake', 'Petrov', 'Pickle', 'Plover', 'Pomfret', 'Pryor', 'Quarry', 'Radley', 'Rafferty', 'Ravenhill', 'Redfern', 'Ridley', 'Rudge', 'Rusk', 'Saddler', 'Sandoval', 'Scrimshaw', 'Sharples', 'Silver', 'Skinner',
+    'Snell', 'Sparrow', 'Stagg', 'Starling', 'Stubbs', 'Swann', 'Tansy', 'Tench', 'Thistle', 'Tolland', 'Trotter', 'Tweedy', 'Umber', 'Vane', 'Vetch', 'Voss', 'Wadlow', 'Warrender', 'Wetherby', 'Whistler', 'Wicker', 'Winterbourne',
+    'Woodruff', 'Wragg', 'Yardley', 'Yelland', 'Zeller'],
 
 // key => [what they are, where they are when at it, what they do most of: market, auction, stocks, work, street]
 'trades' => [

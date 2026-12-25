@@ -524,10 +524,10 @@ function mass_credit(): void
                 if (!staff_once("masscredit:{$money}:{$crystals}", MCC_MASS_PAY_AGAIN)) {
                     return 0;
                 }
-                $n = $db->exec('UPDATE `users` SET `money` = LEAST(?, `money` + ?), `crystals` = LEAST(?, `crystals` + ?)', [MCC_INT_MAX, $money, MCC_INT_MAX, $crystals]);
+                $n = $db->exec('UPDATE `users` SET `money` = LEAST(?, `money` + ?), `crystals` = LEAST(?, `crystals` + ?) WHERE `user_level` > 0', [MCC_INT_MAX, $money, MCC_INT_MAX, $crystals]);
                 foreach (['money' => $money, 'crystals' => $crystals] as $wallet => $amount) {
                     if ($amount > 0) {
-                        $db->run('INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`) SELECT `userid`, ?, ?, ?, ?, ? FROM `users`', [$wallet, $amount, time(), 'staff_users.php', 'mass payment']);
+                        $db->run('INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`) SELECT `userid`, ?, ?, ?, ?, ? FROM `users` WHERE `user_level` > 0', [$wallet, $amount, time(), 'staff_users.php', 'mass payment']);
                     }
                 }
                 return $n;
@@ -541,7 +541,7 @@ function mass_credit(): void
             }
         }
     }
-    echo staff_page_head('Mass payment', 'Every account in the game gets this, at once. The same payment cannot be made twice in ' . MCC_MASS_PAY_AGAIN / 60 . ' minutes.') . $said
+    echo staff_page_head('Mass payment', 'Every player gets this, at once. Residents do not. The same payment cannot be made twice in ' . MCC_MASS_PAY_AGAIN / 60 . ' minutes.') . $said
         . staff_form('staff_users.php?action=masscreditsub', 'staff_masscredit', staff_field('Money each', 'money', 0, 'number') . staff_field('Gold each', 'crystals', 0, 'number'), 'Pay everybody');
 }
 

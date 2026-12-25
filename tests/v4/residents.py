@@ -75,6 +75,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     staff(do="target", target="40")
     staff(do="move")
     check(one("SELECT COUNT(*) FROM v4_residents WHERE state = 1") == "40", "forty can be moved in at one press")
+    # a payment to everybody is for players
+    was, theirs = one("SELECT SUM(money) FROM users WHERE user_level > 0"), one("SELECT SUM(money) FROM users WHERE user_level = 0")
+    a.get("/staff_users.php?action=masscreditsub", {"money": "7", "crystals": "0", "verf": token(a, "/staff_users.php?action=masscredit", "staff_users.php?action=masscreditsub")})
+    check(int(one("SELECT SUM(money) FROM users WHERE user_level > 0")) == int(was) + 7 * int(one("SELECT COUNT(*) FROM users WHERE user_level > 0")) and one("SELECT SUM(money) FROM users WHERE user_level = 0") == theirs, "a payment to every player pays the players, and no resident")
     staff(do="pause")
     check(one("SELECT conf_value FROM settings WHERE conf_name = 'resident_paused'") == "1" and "Set them going" in a.get("/staff_residents.php")[2], "and stopped at one press")
     staff(do="go")

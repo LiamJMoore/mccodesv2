@@ -68,9 +68,9 @@ function log_punish(string $form, string $word, int|string $from, int|string $to
 
 function view_attack_logs(): void
 {
-    log_page('atklogs', 'Attacks', 'SELECT COUNT(*) FROM `attacklogs`',
+    log_page('atklogs', 'Attacks', 'SELECT COUNT(*) FROM `attacklogs` WHERE ' . MCC_FIGHT_PLAYERS_SQL,
         'SELECT `stole`, `result`, `attacked`, `attacker`, `time`, `u1`.`username` AS `un_attacker`, `u2`.`username` AS `un_attacked` FROM `attacklogs` AS `a`
-         LEFT JOIN `users` AS `u1` ON `a`.`attacker` = `u1`.`userid` LEFT JOIN `users` AS `u2` ON `a`.`attacked` = `u2`.`userid` ORDER BY `a`.`time` DESC, `a`.`log_id` DESC',
+         LEFT JOIN `users` AS `u1` ON `a`.`attacker` = `u1`.`userid` LEFT JOIN `users` AS `u2` ON `a`.`attacked` = `u2`.`userid` WHERE ' . MCC_FIGHT_PLAYERS_SQL . ' ORDER BY `a`.`time` DESC, `a`.`log_id` DESC',
         ['When', 'Attacker', 'Attacked', 'Winner', 'What happened'], function (array $r): array {
             $won  = $r['result'] === 'won';
             $what = !$won ? 'Nothing' : match ((int)$r['stole']) {
