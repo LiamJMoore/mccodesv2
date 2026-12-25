@@ -13,7 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
         $do = in_choice('do', ['take', 'done', 'drop'], '', $_POST);
         if ($do === 'take') {
-            $why = resident_job_take($ir, in_int('who', 0, $_POST));
+            $why = resident_job_take($ir, in_int('who', 0, $_POST), in_str('job', 40, '', $_POST));
             $said = $why === null ? play_outcome('win', 'You said yes', 'It is below. They will know when it is done, but they like to be told.') : play_outcome('info', 'Not today', e($why));
         } elseif ($do === 'done') {
             $paid = resident_job_done($userid);
@@ -27,16 +27,17 @@ $token = request_csrf_code('residents');
 $cities = array_column($db->all('SELECT `c`.`cityid`, `c`.`cityname`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `r`.`home` WHERE `r`.`state` = 1 GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `c`.`cityminlevel`, `c`.`cityid`'), null, 'cityid');
 $city = in_int('city', (int)$ir['location'], $_GET);
 $city = isset($cities[$city]) ? $city : (int)(array_key_first($cities) ?? 0);
-echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. As players arrive, they move out.</p>{$said}";
+echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>{$said}";
 $job = resident_job($userid);
-if ($job !== null) {
-    echo resident_job_card($job, $token);
-}
+// who has work: only for somebody who could say yes to it
+echo $job !== null ? resident_job_card($job, $token) : resident_work_html(resident_work($ir), $token);
 if (!$cities) {
     echo talk_empty('users', 'Nobody lives here', 'The rooms are let to players now, or not let at all.');
     $h->endpage();
     exit;
 }
+// the list itself is on one page only: engine/mods/ResidentMatch.php
+echo "<p class='quiet'>Looking for a fight? <a href='targets.php#near'>Who is worth the walk</a> says how each would go before you spend the energy.</p>";
 if (count($cities) > 1) {
     echo "<nav class='tabs' aria-label='City'>";
     foreach ($cities as $id => $c) {
@@ -44,15 +45,19 @@ if (count($cities) > 1) {
     }
     echo '</nav>';
 }
-$people = $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `b`.`standing`, `b`.`note` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ? WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY `u`.`level`, `u`.`userid` LIMIT 100', [$userid, $city]);
-people_prime(array_column($people, 'userid'));
-echo resident_house($people, (string)$cities[$city]['cityname']);
-$up = array_filter($people, fn (array $p): bool => resident_awake((int)$p['starts']) && (int)$p['did_at'] > 0);
-usort($up, fn (array $a, array $b): int => [abs((int)$b['standing']), (int)$b['did_at']] <=> [abs((int)$a['standing']), (int)$a['did_at']]);
+// whoever has strong feelings about you first, then those nearest your own level
+$pages = max(1, (int)ceil((int)$cities[$city]['n'] / MCC_RESIDENT_PAGE));
+$page = min($pages, max(1, in_int('p', 1, $_GET)));
+$bond = 'LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ?';
+$people = $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+    ' . $bond . ' WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY ABS(COALESCE(`b`.`standing`, 0)) >= 3 DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`level`, `u`.`userid` LIMIT ' . MCC_RESIDENT_PAGE . ' OFFSET ' . ($page - 1) * MCC_RESIDENT_PAGE, [$userid, $city, (int)$ir['level']]);
+$up = $page > 1 ? [] : $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `b`.`standing`, `b`.`note` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+    ' . $bond . ' WHERE `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . ' ORDER BY ABS(COALESCE(`b`.`standing`, 0)) DESC, `r`.`did_at` DESC, `u`.`userid` LIMIT 12', [$userid, $city, (int)date('G')]);
+people_prime([...array_column($people, 'userid'), ...array_column($up, 'userid')]);
+echo resident_house($people, (string)$cities[$city]['cityname']) . talk_pager($page, $pages, fn (int $n): string => "residents.php?city={$city}&p={$n}");
 if ($up) {
     echo "<h4>Up and about</h4><ul class='people'>";
-    foreach (array_slice($up, 0, 12) as $p) {
+    foreach ($up as $p) {
         echo people_row($p, "Level {$p['level']}, " . e(lcfirst(resident_words()['trades'][$p['trade']][0])) . ". " . e(resident_doing($p)) . '.', '<small>' . ($p['note'] !== null ? e(resident_feels((int)$p['standing'])) : '') . '</small>');
     }
     echo '</ul>';

@@ -179,19 +179,26 @@ function firm_net(array $b): int
 function firm_name(string $name): ?string
 {
     $name = trim((string)preg_replace('/\s+/', ' ', (string)preg_replace('/[\x00-\x1f\x7f]/', '', strip_tags($name))));
-    return strlen($name) < 3 ? null : substr($name, 0, 30);
+    return strlen($name) < 3 || resident_marked($name) ? null : substr($name, 0, 30);
+}
+
+/** Why firm_name() would not have it. */
+function firm_name_wrong(string $name): string
+{
+    return resident_marked($name) ? 'Only residents carry that mark.' : 'It needs a name of at least three letters.';
 }
 
 function firm_open(int $userid, string $kind, string $name): array|string
 {
     global $db;
     $k = firm_kind($kind);
+    $typed = $name;
     $name = firm_name($name);
     if ($k === null) {
         return 'Nobody trades in that.';
     }
     if ($name === null) {
-        return 'It needs a name of at least three letters.';
+        return firm_name_wrong($typed);
     }
     firm_world();
     $out = "You need \${$k['price']} in your pocket.";
@@ -484,7 +491,7 @@ function firm_staff(int $firm, string $kind): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `s`.*, `u`.`username`, `u`.`laston`, `u`.`maxenergy`, `u`.`maxwill`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill`
+    foreach ($db->all('SELECT `s`.*, `u`.`username`, `u`.`user_level`, `u`.`laston`, `u`.`maxenergy`, `u`.`maxwill`, `us`.`strength`, `us`.`agility`, `us`.`guard`, `us`.`labour`, `us`.`IQ`, COALESCE(`k`.`skill`, 0) AS `skill`
                        FROM `v4_firm_staff` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` INNER JOIN `userstats` AS `us` ON `us`.`userid` = `s`.`userid`
                        LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`kind` = ? WHERE `s`.`firm` = ? ORDER BY `s`.`userid`', [$kind, $firm]) as $s) {
         $p = MCC_FIRMS[$kind]['posts'][$s['post']] ?? array_values(MCC_FIRMS[$kind]['posts'])[0];
@@ -530,9 +537,10 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             }
             $env = $world[$d] + ['day' => $d, 'dow' => firm_dow($d)];
             $env['sky'] = $d === $today - 1 ? firm_sky_now($env['sky'], $f['city']) : $env['sky'];
-            $env['crowd'] = firm_market($d, $f['kind'], $env['active']);
+            $env['crowd'] = firm_market($d, $f['kind'], $env['active'], $f['npc'] === 0);
             $end = firm_midnight($d);
             $staff = firm_not_out($f, firm_staff($id, $f['kind']));
+            $staff = $f['npc'] ? resident_firm_hours($staff, $end) : $staff;
             firm_pay_owed($f);
             $notes = $wire = [];
             if ($f['kind'] === 'rig') {
@@ -555,6 +563,10 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 }
                 $worked[$uid] = ($worked[$uid] ?? 0) + 1;
             }
+            $worked = array_diff_key($worked, $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid')));      // residents' days are nobody's progress
+            if ($f['npc']) {
+                resident_firm_paid(array_diff_key($r['paid'], $npc));
+            }
             foreach ($r['owed'] as $uid => $n) {
                 $db->run('INSERT INTO `v4_firm_owed` (`firm`, `userid`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [$id, $uid, $n]);
                 event_add($uid, e($f['name']) . ' could not pay all of your wage. ' . money_formatter($n) . ' is owed to you and will be paid before the owner takes a penny. You can leave whenever you like and keep the claim.');
@@ -573,7 +585,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 firm_turns_clear($id, $d);
             }
             firm_note($id, array_merge($notes, $seen, $r['notes']), $end - 1);
-            foreach (array_merge($wire, $r['wire']) as [$kind, $text]) {
+            foreach ($f['npc'] ? [] : array_merge($wire, $r['wire']) as [$kind, $text]) {          // residents have a story book of their own
                 wire_post($kind, (int)$f['owner'], $text, $f['city']);
             }
             $f['day'] = $d;
@@ -607,7 +619,7 @@ function firm_week(array &$f, int $day, float $crew, array &$notes): void
     $f['stars'] = firm_standing($f, $net, $black, $crew, max(1, $days));
     $db->run('INSERT IGNORE INTO `v4_firm_weeks` (`firm`, `week`, `sales`, `net`, `stars`) VALUES (?, ?, ?, ?, ?)', [$f['id'], $day, $sales, $net, $f['stars']]);
     $notes[] = "The week's standing: {$f['stars']} out of 10" . ($f['stars'] === $was ? '.' : ($f['stars'] > $was ? ", up from {$was}." : ", down from {$was}."));
-    if ($f['owner'] !== null && $f['stars'] === 10) {
+    if ($f['owner'] !== null && $f['stars'] === 10 && !$f['npc']) {
         progress_add((int)$f['owner'], 'firm_tens');
     }
 }
@@ -617,7 +629,7 @@ function firm_sweep(): void
 {
     global $db;
     $now = time();
-    $due = $db->row("SELECT (SELECT GROUP_CONCAT(`id`) FROM (SELECT `id` FROM `v4_firms` WHERE `state` = 'open' AND `day` < ? ORDER BY `day`, `id` LIMIT " . MCC_FIRM_SWEEP . ") AS `x`) AS `firms`,
+    $due = $db->row("SELECT (SELECT GROUP_CONCAT(`id`) FROM (SELECT `id` FROM `v4_firms` WHERE `state` = 'open' AND `npc` = 0 AND `day` < ? ORDER BY `day`, `id` LIMIT " . MCC_FIRM_SWEEP . ") AS `x`) AS `firms`,
         (SELECT MIN(`id`) FROM `v4_firm_deals` WHERE `state` = 'open' AND `until` < ?) AS `deal`, (SELECT MIN(`id`) FROM `v4_firm_offers` WHERE `state` = 'open' AND `until` < ?) AS `offer`,
         (SELECT MIN(`id`) FROM `v4_firm_plots` WHERE `state` = 'open' AND `opens` BETWEEN 1 AND ?) AS `plot`", [firm_today() - 1, $now, $now, $now]);
     foreach (array_filter(explode(',', (string)$due['firms'])) as $id) {
@@ -662,6 +674,13 @@ function firm_ask(int $userid, int $firm, string $post, int $wage): array|string
     if ($f['owner'] === $userid) {
         return 'You own the place. You are already working too hard.';
     }
+    if ($f['npc']) {                                          // they pay what they pay: nought asks for just that
+        $most = resident_post_wage($f['kind'], $post, (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid]));
+        $wage = $wage === 0 ? $most : $wage;
+        if (($why = $wage > $most ? 'To somebody of your level they pay ' . money_formatter($most) . ' a day for that, and no more.' : resident_firm_full($f, $post)) !== null) {
+            return $why;
+        }
+    }
     if (($why = firm_wage_ok($f['kind'], $post, $wage)) !== null) {
         return $why;
     }
@@ -673,6 +692,9 @@ function firm_ask(int $userid, int $firm, string $post, int $wage): array|string
     }
     if ($db->exec("INSERT IGNORE INTO `v4_firm_asks` (`firm`, `userid`, `post`, `wage`, `side`, `at`) VALUES (?, ?, ?, ?, 'asks', ?)", [$firm, $userid, $post, $wage, time()]) !== 1) {
         return 'There is something between you and them already. Settle that first.';
+    }
+    if ($f['npc']) {                                          // answered by resident_firms_step()
+        return ['name' => $f['name'], 'post' => MCC_FIRMS[$f['kind']]['posts'][$post][0]];
     }
     event_add($f['owner'], "Somebody wants to work at " . e($f['name']) . ". <a href='business.php?f={$firm}&amp;t=crew'>See who</a>");
     return ['name' => $f['name'], 'post' => MCC_FIRMS[$f['kind']]['posts'][$post][0]];
@@ -787,8 +809,9 @@ function firm_part(array &$f, array $s): int
     if ($db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ?', [$s['userid'], $f['id']]) !== 1) {
         return 0;
     }
-    $from = max((int)$s['since'], firm_midnight(firm_today() - 1));
-    $due = $f['state'] === 'open' ? (int)floor((int)$s['wage'] * min(86400, max(0, time() - $from)) / 86400) : 0;
+    $last = min(firm_today() - 1, max($f['day'], firm_today() - MCC_FIRM_SHUTTERS));      // the days since the last one that was closed: a company of residents can shut before yesterday has been
+    $from = max((int)$s['since'], firm_midnight($last));
+    $due = $f['state'] === 'open' ? (int)floor((int)$s['wage'] * max(0, time() - $from) / 86400) : 0;
     $paid = min($due, $f['till']);
     if ($paid > 0) {
         $f['till'] -= $paid;

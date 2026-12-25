@@ -40,7 +40,7 @@ Links put the next page in place of the last (`js/shell/go.js`); without JavaScr
   file in `engine/mods/`. It is announced on the page, and on the phone of anybody who asked (`Push.php`).
 - A page whose GET changes nothing may be added to `SWIFT_AHEAD` (`engine/mods/Swift.php`), to be fetched a moment early.
 - Something to do from the Go to box: push `{ say, page, form }` to `MCC.doings` (`js/shell/palette.js`).
-- `tests/v4/swift.py` holds the size budgets. Notifications are best sent by a crontab: `push_run.php`.
+- `tests/v4/swift.py` holds the size budgets. What runs by itself runs from `clock.php`, once a minute from a crontab, or from page loads: `engine/mods/Clock.php` has the list, and a new clock on the skyline (`mcc_scene_notes`) has to be added to it by name.
 
 ## The look
 
@@ -58,7 +58,8 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 
 | System | Page | Rules | Worth knowing |
 |---|---|---|---|
-| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
 | Masters | `mastery.php` | `Mastery.php` | For players past level 100 |
@@ -109,7 +110,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Cabs | `taxi.php` | `Cab*.php` | Drivers remember a player and sometimes pass on a true tip; two shifts a day |
 | Sound | | `js/sound/engine.js`, `js/shell/sound.js` | Off until a player turns it on. `MCC.play(kind)`; the rooms are `MCC_SOUND_ROOMS` |
 | Pages in place | `live.php`, `pack.php`, `app.php` | `Swift.php`, `js/shell/go.js` | `mcc:leave` and `mcc:swap` are sent when a page changes |
-| Notifications | `push.php`, `push_run.php` | `Push.php` | Needs `https` |
+| Notifications | `push.php`, `push_run.php`, `clock.php` | `Push.php` | Needs `https` |
 | The old hands | `criminal.php?see=name` | `Elders.php`, `Wake.php` | Eight masters teach the trades; jobs leave consequences and a name |
 | Housebreaking | `prowl.php` | `Prowl*.php` | Case a street, then one house a day. No dice inside: every step shows its minutes and noise |
 | The long con | `con.php` | `Con*.php` | Meet a mark daily and keep your lies straight; nothing on the page repeats what a player said |

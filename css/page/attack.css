@@ -4,7 +4,7 @@
 .ring header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:center;padding:14px 16px 12px;background:#101013;text-align:left}
 .ring .plate{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px 12px;align-items:center;width:auto;height:auto;padding:0;border-radius:0;background:none;box-shadow:none}      /* plates.css has a .plate of its own, for names */
 .plate .face{border-radius:4px}
-.pl-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 26px/1.1 var(--disp)}
+.pl-name{display:block;overflow-wrap:anywhere;font:900 26px/1.1 var(--disp)}
 .plate small{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;color:var(--mute);font-size:13px}
 .plate .hp{grid-column:1/-1}
 .ring .pl-d{grid-template-columns:minmax(0,1fr) 54px;text-align:right}
@@ -153,7 +153,7 @@ form:has(#slot-secondary:checked) .od-primary{display:none}
   .ring{margin:-10px -8px 12px}
   .ring header{gap:9px;padding:9px 10px}
   .ring .plate{grid-template-columns:minmax(0,1fr);gap:5px}.plate>a{display:none}
-  .pl-name{font-size:21px}.round{min-width:40px}.round b{font-size:32px}.round small{font-size:12px}
+  .ring header{align-items:end}.pl-name{font-size:21px}.round{min-width:40px}.round b{font-size:32px}.round small{font-size:12px}
   .hp{height:22px}.hp span{padding:0 7px}.hp span b{font-size:17px}
   .alley{height:186px}
   .corner{width:172px;bottom:12px;left:calc(50% - 164px)}.c-d{left:auto;right:calc(50% - 164px)}

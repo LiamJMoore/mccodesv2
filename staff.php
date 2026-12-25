@@ -246,14 +246,14 @@ function desk_money(): string
     $top = max(1, ...array_map(fn (array $d): int => max($d['made'], $d['spent']), array_values($days)));
     $now = end($days);
     if ($top === 1) {
-        return "<section class='flow'><h4>Money in the city</h4><p>None has been made or spent in two weeks. The first crime, wage or purchase starts the count.</p></section>";
+        return "<section class='flow'><h4>Players&#39; money</h4><p>None has been made or spent in two weeks. The first crime, wage or purchase starts the count.</p></section>";
     }
     $bars = '';
     foreach ($days as $day => $d) {
         $when = date('j F', strtotime($day));
         $bars .= "<li" . ($day === array_key_last($days) ? " class='now'" : '') . " title='{$when}: " . money_formatter($d['made']) . ' made, ' . money_formatter($d['spent']) . " spent'><u style='height:" . round($d['made'] / $top * 100, 1) . "%'></u><s style='height:" . round($d['spent'] / $top * 100, 1) . "%'></s><span>{$when}: " . money_formatter($d['made']) . ' made, ' . money_formatter($d['spent']) . ' spent.</span></li>';
     }
-    return "<section class='flow'><header><h4>Money in the city</h4><p><b class='made'>" . money_short($now['made']) . "</b><small>made today</small></p><p><b>" . money_short($now['spent']) . "</b><small>spent for good</small></p></header><ol class='flow-chart'>{$bars}</ol><p class='flow-days'><span>" . date('j M', strtotime((string)array_key_first($days))) . '</span><span>Today</span></p><p>'
+    return "<section class='flow'><header><h4>Players&#39; money</h4><p><b class='made'>" . money_short($now['made']) . "</b><small>made today</small></p><p><b>" . money_short($now['spent']) . "</b><small>spent for good</small></p></header><ol class='flow-chart'>{$bars}</ol><p class='flow-days'><span>" . date('j M', strtotime((string)array_key_first($days))) . '</span><span>Today</span></p><p>'
         . city_money_verdict($days) . " <a href='staff_dashboard.php'>The whole picture</a></p></section>";
 }
 

@@ -10,11 +10,12 @@ declare(strict_types=1);
 
 /** Listings shown on one page of the item market. */
 const MCC_MARKET_PAGE = 40;
-/** How the item market can be sorted: name in the address => [words, order]. Only these reach the SQL. The columns are market_everywhere()'s (WantView.php). */
+/** How the item market can be sorted: name in the address => [words, order]. Only these reach the SQL. The columns are market_everywhere()'s (WantView.php).
+ *  Residents' things come after players': all of them in the usual order, and at the same price in the others, so that the heading they stand under stays true. */
 const MCC_MARKET_SORTS = [
-    'item' => ['Item', 'i.`itmname` ASC, im.`imCUR` ASC, im.`imPRICE` ASC'],
-    'price' => ['Price, low first', 'im.`imCUR` ASC, im.`imPRICE` ASC'],
-    'dear' => ['Price, high first', 'im.`imCUR` ASC, im.`imPRICE` DESC'],
+    'item' => ['Item, players first', 'u.`user_level` = 0 ASC, i.`itmname` ASC, im.`imCUR` ASC, im.`imPRICE` ASC'],
+    'price' => ['Price, low first', 'im.`imCUR` ASC, im.`imPRICE` ASC, u.`user_level` = 0 ASC'],
+    'dear' => ['Price, high first', 'im.`imCUR` ASC, im.`imPRICE` DESC, u.`user_level` = 0 ASC'],
     'seller' => ['Seller', 'u.`username` ASC, i.`itmname` ASC'],
     'new' => ['Newest listings', 'im.`at` = \'m\' DESC, im.`imID` DESC'],
 ];
@@ -49,7 +50,9 @@ function market_list(int $userid, int $inv_id, int $qty, int $price, string $cur
         if ($same === 0 || $db->exec('UPDATE `itemmarket` SET `imQTY` = `imQTY` + ? WHERE `imID` = ?', [$qty, $same]) !== 1) {
             $db->insert('itemmarket', ['imITEM' => $item['itmid'], 'imADDER' => $userid, 'imPRICE' => $price, 'imCURRENCY' => $currency, 'imQTY' => $qty]);
         }
-        trade_log('imarketaddlogs', [$item['itmid'], $price, $inv_id, $userid, time(), "{$ir['username']} added {$item['itmname']} x{$qty} to the item market for {$price} {$currency}"]);
+        if ((int)($ir['user_level'] ?? 1) !== 0) {                     // staff read these for players. A thousand residents would bury them
+            trade_log('imarketaddlogs', [$item['itmid'], $price, $inv_id, $userid, time(), "{$ir['username']} added {$item['itmname']} x{$qty} to the item market for {$price} {$currency}"]);
+        }
         return true;
     })) {
         return play_outcome('info', 'Not that many', 'You do not have enough of this item.');
@@ -61,7 +64,7 @@ function market_list(int $userid, int $inv_id, int $qty, int $price, string $cur
 function market_listing(int $id): ?array
 {
     global $db;
-    return $db->row('SELECT im.*, i.*, u.`username` FROM `itemmarket` AS im INNER JOIN `items` AS i ON i.`itmid` = im.`imITEM` INNER JOIN `users` AS u ON u.`userid` = im.`imADDER` WHERE im.`imID` = ?', [$id]);
+    return $db->row('SELECT im.*, i.*, u.`username`, u.`user_level` FROM `itemmarket` AS im INNER JOIN `items` AS i ON i.`itmid` = im.`imITEM` INNER JOIN `users` AS u ON u.`userid` = im.`imADDER` WHERE im.`imID` = ?', [$id]);
 }
 
 /** Buy from a listing, for yourself or (with $gift_to) as a present. Returns the outcome to show. */
@@ -104,8 +107,10 @@ function market_buy(int $buyer, int $listing, int $qty, ?string $gift_to = null)
         if ($gift_to !== null && $receiver !== $buyer) {
             event_add($receiver, "{$me} bought you {$what} from the item market as a gift.");
         }
-        trade_log('imbuylogs', [$r['imITEM'], $seller, $buyer, $cost, $r['imID'], 0, time(), "{$ir['username']} bought {$r['itmname']} x{$qty} from the item market for " . market_price($cost, $r['imCURRENCY']) . " from user ID {$seller}"
-            . ($gift_to !== null ? " as a gift for {$to['username']} [{$receiver}]" : '')]);
+        if ((int)($ir['user_level'] ?? 1) !== 0 || (int)$r['user_level'] !== 0 || $receiver !== $buyer) {
+            trade_log('imbuylogs', [$r['imITEM'], $seller, $buyer, $cost, $r['imID'], 0, time(), "{$ir['username']} bought {$r['itmname']} x{$qty} from the item market for " . market_price($cost, $r['imCURRENCY']) . " from user ID {$seller}"
+                . ($gift_to !== null ? " as a gift for {$to['username']} [{$receiver}]" : '')]);
+        }
         if ($r['imCURRENCY'] === 'money') {
             sold_note((int)$r['imITEM'], $seller, $buyer, $qty, (int)$r['imPRICE']);
         }
@@ -132,7 +137,9 @@ function market_unlist(int $userid, int $listing): string
             return false;
         }
         item_add($userid, (int)$r['imITEM'], $qty);
-        trade_log('imremovelogs', [$r['imITEM'], $userid, $userid, $r['imID'], 0, time(), "{$ir['username']} removed {$r['itmname']} x {$qty} from the item market."]);
+        if ((int)$r['user_level'] !== 0) {
+            trade_log('imremovelogs', [$r['imITEM'], $userid, $userid, $r['imID'], 0, time(), "{$ir['username']} removed {$r['itmname']} x {$qty} from the item market."]);
+        }
         return true;
     })) {
         return play_outcome('info', 'It just changed', 'Somebody bought from this listing a moment ago. Nothing was done; look again.');

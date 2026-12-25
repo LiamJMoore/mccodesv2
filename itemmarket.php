@@ -145,14 +145,14 @@ if ($one !== null)
             : play_form("itemmarket.php?action=buy&ID={$id}", 'market', "{$fields}<button>Buy</button>", [], '', $token)))
         . "</div><a class='btn ghost' href='" . $to([]) . "'>Close</a></section>";
 }
-echo "<p class='lede'>The market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>{$search}";
+echo "<p class='lede'>The market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>" . resident_strip('market') . $search;
 if ($asks > 0 && $looked)
 {
     echo "<p class='also'>" . ($asks === 1 ? 'Somebody wants' : number_format($asks) . ' people want') . " to buy things like that. <a href='" . $to(['see' => 'wanted', 'at' => '', 'sort' => 'item', 'p' => 1]) . "'>See what they pay</a></p>";
 }
 $pages = max(1, (int) ceil($total / MCC_MARKET_PAGE));
 $page = min($page, $pages);
-$rows = $db->all("SELECT im.*, i.*, u.`username` {$from} ORDER BY " . MCC_MARKET_SORTS[$sort][1] . ', im.`imID` LIMIT ' . MCC_MARKET_PAGE . ' OFFSET ' . (($page - 1) * MCC_MARKET_PAGE), $with);
+$rows = $db->all("SELECT im.*, i.*, u.`username`, u.`user_level` {$from} ORDER BY " . MCC_MARKET_SORTS[$sort][1] . ', im.`imID` LIMIT ' . MCC_MARKET_PAGE . ' OFFSET ' . (($page - 1) * MCC_MARKET_PAGE), $with);
 if (!$rows)
 {
     echo "<div class='none'><p>" . ($looked || $at !== '' ? "Nothing like that for sale. <a href='itemmarket.php'>See everything</a>" : 'Nobody is selling anything. The first one to list sets the price.') . '</p></div>' . ($q !== '' ? want_choose($q, $type) : '');
@@ -167,8 +167,14 @@ $head = function (string $words, string $key, string $back = '') use ($sort, $to
 };
 echo "<table class='table offers'><thead><tr>" . $head('Item', 'item') . $head('Seller', 'seller') . $head('Price each', 'price', 'dear') . '<th>Buy</th></tr></thead><tbody>';
 $keep = $link([]);
+$apart = $sort === 'item';             // in this order residents' things stand together at the end, and the list says so
 foreach ($rows as $r)
 {
+    if ($apart && (int) $r['user_level'] === 0)
+    {
+        echo "<tr class='apart'><th colspan='4' scope='colgroup'>From residents, who are played by the computer</th></tr>";
+        $apart = false;
+    }
     $lid = (int) $r['imID'];
     $mine = (int) $r['imADDER'] === $userid;
     $currency = (int) $r['imCUR'] === 2 ? 'crystals' : 'money';

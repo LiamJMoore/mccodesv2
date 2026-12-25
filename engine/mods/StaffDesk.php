@@ -997,12 +997,15 @@ function city_lever(string $key, string $want, array $post): string
 
 /* ---- the state of the city ---- */
 
-/** Whether a page's lines in the ledger make money or spend it for good, day by day: ['2026-12-22' => ['made' => , 'spent' => ], ...]. Finished days are kept in a setting, so only today is added up. */
+/**
+ * Whether a page's lines in the ledger make money or spend it for good, day by day: ['2026-12-22' => ['made' => , 'spent' => ], ...]. Players' money
+ * only: what residents earn and spend is not in it, and what they pay a player is. Finished days are kept in a setting, so only today is added up.
+ */
 function city_money(int $days = 14, ?int $now = null): array
 {
     global $db, $set;
     $now ??= time();
-    $kept = json_decode((string)($set['engine_money_days'] ?? ''), true);
+    $kept = json_decode((string)($set['engine_money_players'] ?? ''), true);
     $kept = is_array($kept) ? $kept : [];
     $want = [];                                  // the days not worked out yet, and today: one query for all of them
     for ($i = $days - 1; $i >= 0; $i--) {
@@ -1014,7 +1017,8 @@ function city_money(int $days = 14, ?int $now = null): array
     $list = array_keys($want);
     $from = array_map(strtotime(...), $list);
     // between two players, or between a pocket and a bank, a page's lines add up to nothing; what is left over was made or is gone
-    foreach ($db->all('SELECT INTERVAL(`at`, ' . implode(', ', $from) . ") - 1 AS `d`, MAX(`at`) AS `last`, `page`, SUM(`delta`) AS `n` FROM `v3_ledger` WHERE `at` >= ? AND `at` <= ? AND `wallet` <> 'crystals' GROUP BY `d`, `page`", [$from[0], $now]) as $x) {
+    foreach ($db->all('SELECT INTERVAL(`l`.`at`, ' . implode(', ', $from) . ") - 1 AS `d`, MAX(`l`.`at`) AS `last`, `l`.`page`, SUM(`l`.`delta`) AS `n` FROM `v3_ledger` AS `l` LEFT JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid`
+            WHERE `l`.`at` >= ? AND `l`.`at` <= ? AND `l`.`wallet` <> 'crystals' AND COALESCE(`u`.`user_level`, 1) <> 0 GROUP BY `d`, `l`.`page`", [$from[0], $now]) as $x) {
         $day = $list[(int)$x['d']];
         if ((int)$x['last'] < strtotime("{$day} +1 day")) {             // the days between two that are wanted are kept already
             $want[$day][$x['n'] > 0 ? 'made' : 'spent'] += abs((int)$x['n']);
@@ -1029,7 +1033,8 @@ function city_money(int $days = 14, ?int $now = null): array
     unset($want[$list[count($list) - 1]]);
     $kept += $want;
     if ($new) {
-        setting_put('engine_money_days', (string)json_encode(array_slice(array_intersect_key($kept, $out), -$days, null, true)));
+        setting_put('engine_money_players', (string)json_encode(array_slice(array_intersect_key($kept, $out), -$days, null, true)));
+        $db->exec("DELETE FROM `settings` WHERE `conf_name` = 'engine_money_days'");      // the same days with residents' own money in them
     }
     return $out;
 }

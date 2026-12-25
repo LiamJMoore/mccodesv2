@@ -121,10 +121,10 @@ function want_choose(string $q, int $type): string
     return "<section class='choose'><h4>Ask for one</h4><ul>{$out}</ul></section>";
 }
 
-/** For a page about one thing, or one stack in a bag: the order that pays best now, with a way to it. '' when there is none. */
+/** For a page about one thing, or one stack in a bag: the order that pays best now, with a way to it; or what residents would give, when there is none. '' when nobody wants it. */
 function want_offer(int $item, int $me, string $go = 'Sell to them'): string
 {
     $w = want_best($item, $me);
-    return $w === null ? '' : "<p class='offer'><span><b>" . money_formatter((int)$w['price']) . '</b> each, on the spot</span><small>' . e($w['username']) . ' wants ' . number_format((int)$w['left_n'])
+    return $w === null ? resident_gives($item, (int)($GLOBALS['ir']['level'] ?? 1)) : "<p class='offer'><span><b>" . money_formatter((int)$w['price']) . '</b> each, on the spot</span><small>' . e($w['username']) . ' wants ' . number_format((int)$w['left_n'])
         . "</small><a class='btn ghost' href='itemmarket.php?see=wanted&amp;ID={$w['id']}'>{$go}</a></p>";
 }

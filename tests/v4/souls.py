@@ -207,7 +207,7 @@ def talking(base, s):
     check(len(links) >= 3 and "A stranger" in page, "there are people about, and none of them known yet", links)
     a, b = links[0], links[1]
     page = s.get(f"/souls.php?who={a}")[2]
-    name = php(f"echo souls_person('{a}')['name'];")
+    name = php(f"echo souls_e(souls_person('{a}')['name']);")       # as the page writes it: one of them has a name in quotes
     check("Say something" in page and name not in page, "a stranger has no name")
     out = s.get("/souls.php", {"do": "talk", "who": a})[2]
     check("expired" in told(out) and num("SELECT COUNT(*) FROM v4_souls_known WHERE userid = 2") == 0, "nothing happens without a token", told(out))

@@ -71,8 +71,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     def staff(**post):
         return a.get("/staff_residents.php", dict(post, verf=token(a, "/staff_residents.php", "staff_residents.php")))[2]
     staff(do="target", target="9999")
-    check(one("SELECT conf_value FROM settings WHERE conf_name = 'resident_target'") == "300", "there is a most it will take")
-    staff(do="target", target="42")
+    check(one("SELECT conf_value FROM settings WHERE conf_name = 'resident_target'") == "1000", "there is a most it will take")
+    staff(do="target", target="40")
     staff(do="move")
     check(one("SELECT COUNT(*) FROM v4_residents WHERE state = 1") == "40", "forty can be moved in at one press")
     staff(do="pause")
@@ -87,15 +87,22 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     body = p.get(f"/viewuser.php?u={who}")[2]
     check(name.endswith("(resident)") and name in body and "played by the computer" in body, "a profile says it is played by the computer")
     check("mailbox.php?action=compose" not in body and "Propose" not in body and "Send cash" not in body and "st-on" not in body, "and offers no letters, money or marriage, and nobody is online")
+    check("Fights won" not in body and "Crimes" not in body.split("played by the computer")[0].split('class="page"')[-1] and f"achievements.php?u={who}" not in body, "nor a player's card of fights, crimes and medals, which are not kept for them")
     check(name.replace(" (resident)", "") in p.get("/residents.php")[2], "they are at home on the residents' page")
     body = p.get("/userlist.php")[2]
-    check("(resident)" not in body and re.search(r"<p class='lede'>4 people", body) is not None, "the list of players has only players in it", re.findall(r"<p class='lede'>.*?</p>", body))
-    check("(resident)" not in p.get("/usersonline.php")[2] and "(resident)" not in p.get("/halloffame.php")[2], "nor are they online or in the hall of fame")
+    check("(resident)" in body and ">4 players</a> and " in body and ">40 residents</a>. Residents are played by the computer" in body, "the list of everybody has them in it, counted apart from players", re.findall(r"<p class='lede'>.*?</p>", body))
+    only = p.get("/userlist.php?who=players")[2]
+    check("(resident)" not in only and "player1" in only and "player1" not in re.search(r"<ol class='people'.*?</ol>", p.get("/userlist.php?who=residents")[2], re.S)[0], "or only the one kind")
+    sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), doing = 'train', starts = HOUR(FROM_UNIXTIME(UNIX_TIMESTAMP())) WHERE userid = {who}")
+    sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), starts = MOD(userid, 24) WHERE userid <> {who}")      # some of them up from every hour of the day
+    about = p.get("/usersonline.php")[2]
+    check("Residents about" in about and "(resident)" not in about.split("Residents about")[0], "those who are up are shown under the players who are online, never among them")
+    check("(resident)" not in p.get("/halloffame.php")[2], "and they are not in the hall of fame")
     check("(resident)" in p.get("/searchlocation.php?location=1")[2], "in the city they are to be seen, with the mark")
 
     # a job
     sql("UPDATE users SET level = 10, money = 1000 WHERE userid = 2")
-    sql(f"INSERT IGNORE INTO v4_resident_prices VALUES (1, 60, 90, 100)")
+    sql(f"INSERT IGNORE INTO v4_resident_prices (item, bid, ask, cost) VALUES (1, 60, 90, 100)")
     offers = [r for (r,) in sql("SELECT userid FROM v4_residents WHERE state = 1 ORDER BY userid") if "name='do' value='take'" in p.get(f"/viewuser.php?u={r}")[2]]
     check(len(offers) > 5, f"some have a job going ({len(offers)})")
     p.get("/residents.php", {"do": "take", "who": offers[0]})
@@ -127,10 +134,12 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
 
     # riding on a page
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'use_timestamps_over_crons'")
-    sql("UPDATE v4_residents SET due = 1")
+    hour = subprocess.run(["php", "-r", "echo date('G');"], capture_output=True, text=True).stdout
+    sql(f"UPDATE v4_residents SET due = 1, starts = {hour}")               # all of them up: those who are not go to bed together
     sql("UPDATE cron_times SET last_run = NOW() - INTERVAL 2 MINUTE")
+    sql("UPDATE settings SET conf_value = '0' WHERE conf_name = 'engine_resident_due'")
     code, _, body = p.get("/index.php")
-    check(code == 200 and "player1" in body and int(one("SELECT COUNT(*) FROM v4_residents WHERE due > 1") or 0) in range(0, 5), "a page the timed jobs ride on gives a few of them a turn, and is still the player's own page")
+    check(code == 200 and "player1" in body and int(one("SELECT COUNT(*) FROM v4_residents WHERE due > 1") or 0) in range(1, 5), "a page the timed jobs ride on gives one of them a turn, and is still the player's own page")
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     check("Residents:" not in log and "fault" not in log, "and nothing went wrong behind it", [x for x in log.splitlines() if "Residents:" in x or "fault" in x][:3])
 

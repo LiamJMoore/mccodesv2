@@ -42,6 +42,9 @@ function profile_card(array $r, ?array $ranks = null): string
     } elseif ((int)($r['jail'] ?? 0) > 0) {
         $out .= "<div class='profile-status jail'><b>In jail</b> for {$r['jail']} minutes" . (($r['jail_reason'] ?? '') !== '' ? '<br /><small>' . e((string)$r['jail_reason']) . '</small>' : '') . '</div>';
     }
+    if (resident_named($r['username'] ?? null)) {              // they are in no contest and hold no medals; resident_panel() says how they are getting on
+        return $out;
+    }
     $fame = $ranks['fame'] ?? fame_of($id, $earned);
     $out .= "<div class='season-head'><div><small>Days in the game</small><b>" . number_format($days)
         . "</b></div><div><small>Medals</small><b>" . count($earned) . '</b></div><div><small>Fights won</small><b>' . number_format($fame['parts'][0][1]) . '</b></div><div><small>Crimes</small><b>' . number_format($fame['parts'][3][1]) . '</b></div><div><small>Reputation</small><b>' . e(fame_reputation($fame['total'])) . '</b></div>' . '</div>';

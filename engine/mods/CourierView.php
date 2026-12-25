@@ -67,6 +67,16 @@ function courier_items(array $items, array $people): string
     return $items ? '<ul>' . implode('', array_map(fn (array $i): string => '<li>' . courier_html($i[0], $people) . ($i[1] !== '' ? " <a class='np-more' href='" . e($i[1]) . "'>More</a>" : '') . '</li>', $items)) . '</ul>' : '';
 }
 
+/** The day's fights, cells and ward. An edition from before the residents were left out of them counted everybody, and has to go on saying so. */
+function courier_figures(array $f): string
+{
+    $only = isset($f['players']);
+    $fights = number_format($f['fights']) . ($f['fights'] === 1 ? ' fight' : ' fights') . ($only ? ' with a player in it' : '') . ($f['stolen'] > 0 ? ', with ' . money_formatter($f['stolen']) . ' changing pockets' : '') . '. ';
+    $none = $only ? 'No player was in the cells or on the ward at midnight, and the matron slept.' : 'The cells and the ward were empty at midnight, and the matron slept.';
+    return ($f['fights'] === 0 ? 'Not one fight that ' . ($only ? 'a player' : 'anybody') . ' will admit to. ' : $fights)
+        . ($f['jail'] + $f['ward'] === 0 ? $none : 'At midnight there were ' . number_format($f['jail']) . ($only ? ($f['jail'] === 1 ? ' player' : ' players') : '') . ' in the cells and ' . number_format($f['ward']) . ' on the ward.');
+}
+
 /** A whole edition. $e from courier_open(); $live: what only today's paper has (crisis, late, wanted, players, safe, secret); $ads: the players' small ads of that day. */
 function courier_sheet(array $e, array $live, array $ads): string
 {
@@ -84,10 +94,8 @@ function courier_sheet(array $e, array $live, array $ads): string
 
     // the back pages
     $f = $d['figures'];
-    $n = fn (int $x, string $one, string $many): string => number_format($x) . ' ' . ($x === 1 ? $one : $many);
     $city = '<h4>The city</h4>' . courier_items($d['brief']['city'], $people) . ($d['wed'] ? "<p><b>Married.</b> " . implode('; ', array_map($say, $d['wed'])) . '.</p>' : '') . ($d['born'] ? '<p><b>Born.</b> ' . e(implode('; ', $d['born'])) . '.</p>' : '')
-        . '<p><b>The day in figures.</b> ' . ($f['fights'] === 0 ? 'Not one fight that anybody will admit to' : $n($f['fights'], 'fight', 'fights') . ($f['stolen'] > 0 ? ', with ' . money_formatter($f['stolen']) . ' changing pockets' : '')) . '. '
-        . ($f['jail'] + $f['ward'] === 0 ? 'The cells and the ward were empty at midnight, and the matron slept.' : 'At midnight there were ' . number_format($f['jail']) . ' in the cells and ' . number_format($f['ward']) . ' on the ward.') . '</p>';
+        . '<p><b>The day in figures.</b> ' . courier_figures($f) . '</p>';
     $courts = '<h4>From the courts</h4>';
     foreach ($d['cases'] as [$id, $head]) {
         $courts .= "<p class='np-case'><a href='court.php?c={$id}'>" . courier_html($head, $people, false) . '</a></p>';

@@ -10,19 +10,20 @@ declare(strict_types=1);
  *  2. The bid for something that can be made is never above nine tenths of the cheapest way to make it, counting parts
  *     at the lower of the shop's price and a resident's; and no resident sells parts cheaply enough for the finished
  *     thing to be worth more than they cost.
- *  3. All the residents together spend at most resident_cap() on one player's goods in a day.
+ *  3. What all the residents together spend on one player's goods in a day has a limit, resident_cap(). What counts against it is what they pay above the
+ *     shop's price, three times over (resident_charge(), ResidentOrders.php).
  *  4. They never list below a player, list where fewer than two of a thing are on sale, and leave a player's cheap
  *     listing alone for half an hour, so that players have first pick.
  *  5. They bid on a player's lot only up to their bid, and never on a resident's lot once a player has bid on it.
  *
  * tools/dev/residents.php checks 1 and 2 for every item and recipe of the game it is run on. tests/v4/residents.py runs it.
  *
- * Worth to a player who sells to them all they will take, above what a shop would have given for the same goods (about a
- * third of the cap): at level 5 $370 a day, at level 20 $3,500, at level 50 $21,000. With the day's job and a race that is
+ * Worth to a player who sells to them all they will take, above what a shop would have given for the same goods: a third of
+ * the cap, and up to half of it on the few things they pay twice the shop's price for. A third is at level 5 $370 a day, at level 20 $3,500, at level 50 $21,000. With the day's job and a race that is
  * always won (ResidentLife.php) $1,400, $7,200 and $31,000: 10%, 8% and 5% of an active player's day by
  * tools/dev/economy.php. That is the ceiling, not what most will see.
  */
-const MCC_RESIDENT_CAP = [500, 25];       // the most they pay one player in a day: this, and this for each level squared
+const MCC_RESIDENT_CAP = [500, 25, 65];   // the most they pay one player in a day: this, and this for each level squared. From the last level on only the level itself counts, as it does in an ordinary day
 const MCC_RESIDENT_WAIT = 1800;            // seconds a player's listing is left alone
 const MCC_RESIDENT_BID = 30;               // the bid: this far, in percent, from what a shop pays to what a shop asks
 const MCC_RESIDENT_ASK = 80;               // the ask: this far
@@ -30,20 +31,21 @@ const MCC_RESIDENT_UNSOLD = 220;           // a thing no shop sells is counted a
 const MCC_RESIDENT_DEAR = 400000;          // things worth more than this new are left to players
 const MCC_RESIDENT_CHEAP = 20;             // and so are trifles a shop pays less than this for
 const MCC_RESIDENT_FINDS = 10000;          // parts no shop sells: they find ones worth at most this
+const MCC_RESIDENT_SHELF = 120;            // listings residents have on the item market at once, all of them together
 const MCC_RESIDENT_LOTS = 5;               // lots residents have open at the auction house at once
 
-/** The most all residents together pay one player for goods in a day. */
+/** What all residents together may count against one player for goods in a day (resident_charge). */
 function resident_cap(int $level): int
 {
-    return MCC_RESIDENT_CAP[0] + MCC_RESIDENT_CAP[1] * $level * $level;
+    return MCC_RESIDENT_CAP[0] + MCC_RESIDENT_CAP[1] * $level * min($level, MCC_RESIDENT_CAP[2]);
 }
 
-/** Every price: item => ['bid', 'ask', 'cost' => what a resident pays to have one to sell]. 0 is "does not deal in it". */
+/** Every price: item => ['bid', 'ask', 'cost' => what a resident pays to have one to sell, 'made' => what they give on an order for what is made at the bench]. 0 is "does not deal in it". */
 function resident_prices(): array
 {
     global $db;
     $items = array_column($db->all('SELECT `i`.*, `t`.`itmtypename`, EXISTS (SELECT 1 FROM `shopitems` AS `s` WHERE `s`.`sitemITEMID` = `i`.`itmid`) AS `shop` FROM `items` AS `i` LEFT JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`'), null, 'itmid');
-    $recipes = array_column($db->all('SELECT `id`, `result_item`, `result_qty`, `cost`, `enabled` FROM `v3_recipes`'), null, 'id');
+    $recipes = array_column($db->all('SELECT `id`, `result_item`, `result_qty`, `min_level`, `cost`, `enabled` FROM `v3_recipes`'), null, 'id');
     foreach ($db->all('SELECT `recipe`, `item`, `qty` FROM `v3_recipe_parts`') as $p) {
         if (isset($recipes[$p['recipe']])) {
             $recipes[$p['recipe']]['parts'][(int)$p['item']] = (int)$p['qty'];
@@ -98,7 +100,7 @@ function resident_prices(): array
             $out[$id]['bid'] = 0;           // a shop gives as much: sell it there
         }
     }
-    return $out;
+    return resident_prices_made($out, $items, $recipes);
 }
 
 /** Nothing that turns into money, gold, experience or a stat when used: only food, medicine, and things that do nothing by themselves. */
@@ -122,16 +124,16 @@ function resident_prices_keep(): void
         foreach (array_chunk($rows, 100, true) as $some) {
             $v = [];
             foreach ($some as $id => $p) {
-                array_push($v, $id, $p['bid'], $p['ask'], $p['cost']);
+                array_push($v, $id, $p['bid'], $p['ask'], $p['cost'], $p['made']);
             }
-            $db->run('INSERT INTO `v4_resident_prices` (`item`, `bid`, `ask`, `cost`) VALUES ' . implode(', ', array_fill(0, count($some), '(?, ?, ?, ?)')), $v);
+            $db->run('INSERT INTO `v4_resident_prices` (`item`, `bid`, `ask`, `cost`, `made`) VALUES ' . implode(', ', array_fill(0, count($some), '(?, ?, ?, ?, ?)')), $v);
         }
     });
 }
 
 /**
  * Count $cost against what residents may still pay this player today. Call inside a transaction: the row is held until it
- * ends. Returns how much room there was, and counts $cost only if it fits in it.
+ * ends. Returns how much room there was, and counts $cost only if it fits in it. For goods $cost is resident_charge(), not the money.
  */
 function resident_room(int $player, int $level, int $cost, bool $count = true): int
 {
@@ -151,9 +153,9 @@ function resident_market(array $u, array $marks): bool
     global $db;
     $id = (int)$u['userid'];
     $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = ?', [$id]);          // what they bought last time is eaten, worn out or given away
-    $r = $db->row('SELECT `m`.`imID`, `m`.`imITEM`, `m`.`imPRICE`, `m`.`imQTY`, `m`.`imADDER`, `u`.`level`, `p`.`bid` FROM `itemmarket` AS `m` INNER JOIN `v4_resident_prices` AS `p` ON `p`.`item` = `m`.`imITEM` AND `m`.`imPRICE` <= `p`.`bid`
+    $r = $db->row('SELECT `m`.`imID`, `m`.`imITEM`, `m`.`imPRICE`, `m`.`imQTY`, `m`.`imADDER`, `u`.`level`, `p`.`bid`, `i`.`itmsellprice` AS `resale` FROM `itemmarket` AS `m` INNER JOIN `items` AS `i` ON `i`.`itmid` = `m`.`imITEM` INNER JOIN `v4_resident_prices` AS `p` ON `p`.`item` = `m`.`imITEM` AND `m`.`imPRICE` <= `p`.`bid`
         INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`imADDER` AND `u`.`user_level` <> 0 LEFT JOIN `v4_resident_sales` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`day` = ?
-        WHERE `m`.`imCURRENCY` = \'money\' AND `m`.`imID` <= ? AND `m`.`imPRICE` <= ? AND COALESCE(`s`.`spent`, 0) + `m`.`imPRICE` <= ' . MCC_RESIDENT_CAP[0] . ' + ' . MCC_RESIDENT_CAP[1] . ' * `u`.`level` * `u`.`level` ORDER BY `m`.`imID` LIMIT 1',
+        WHERE `m`.`imCURRENCY` = \'money\' AND `m`.`imID` <= ? AND `m`.`imPRICE` <= ? AND COALESCE(`s`.`spent`, 0) + ' . resident_charge_sql('`m`.`imPRICE`', '`i`.`itmsellprice`') . ' <= ' . MCC_RESIDENT_CAP[0] . ' + ' . MCC_RESIDENT_CAP[1] . ' * `u`.`level` * LEAST(`u`.`level`, ' . MCC_RESIDENT_CAP[2] . ') ORDER BY `m`.`imID` LIMIT 1',
         [date('Y-m-d'), (int)($marks['seen'][0] ?? 0), (int)$u['money']]);
     if ($r !== null) {
         return resident_buys($u, $r);
@@ -179,21 +181,23 @@ function resident_market(array $u, array $marks): bool
     return resident_lists($u);
 }
 
-/** Buy from a player's listing, within the day's limit for that player. */
+/** Buy from a player's listing, within the day's limit for that player. $r: the listing, with the seller's `level`, and `resale` if the caller has it. */
 function resident_buys(array $u, array $r): bool
 {
     global $db;
     [$id, $seller, $price] = [(int)$u['userid'], (int)$r['imADDER'], (int)$r['imPRICE']];
-    return $db->attempt(function () use ($id, $seller, $price, $r, $u): bool {
+    $resale = (int)($r['resale'] ?? $db->value('SELECT `itmsellprice` FROM `items` WHERE `itmid` = ?', [(int)$r['imITEM']], 0));
+    return $db->attempt(function () use ($id, $seller, $price, $resale, $r, $u): bool {
         players_lock($id, $seller);
         $room = resident_room($seller, (int)$r['level'], 0, false);
-        $qty = min((int)$r['imQTY'], intdiv($room, $price), intdiv((int)$u['money'], $price), 10);
+        $qty = min((int)$r['imQTY'], resident_takes($room, $price, $resale), intdiv((int)$u['money'], $price), 10);
         if ($qty < 1 || !str_contains(market_buy($id, (int)$r['imID'], $qty), 'You bought')) {
             return false;
         }
-        resident_room($seller, (int)$r['level'], $qty * $price);
+        resident_room($seller, (int)$r['level'], resident_charge($price, $resale, $qty));
         resident_book('bought', $qty * $price, $qty);
         resident_bond($id, $seller, 0, 'sold');
+        resident_wears($u, (int)$r['imITEM']);
         return true;
     });
 }
@@ -203,8 +207,11 @@ function resident_lists(array $u): bool
 {
     global $db;
     $id = (int)$u['userid'];
+    if ((int)$db->value('SELECT COUNT(*) FROM `itemmarket` AS `m` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `m`.`imADDER`') >= MCC_RESIDENT_SHELF) {
+        return false;                       // players' things are not to be looked for among theirs
+    }
     $p = $db->row("SELECT `p`.*, (SELECT IF(`i`.`itmbuyable` = 1, `i`.`itmbuyprice`, 0) FROM `items` AS `i` WHERE `i`.`itmid` = `p`.`item`) AS `new`, (SELECT MIN(`m`.`imPRICE`) FROM `itemmarket` AS `m` INNER JOIN `users` AS `x` ON `x`.`userid` = `m`.`imADDER` AND `x`.`user_level` <> 0 WHERE `m`.`imITEM` = `p`.`item` AND `m`.`imCURRENCY` = 'money') AS `player`
-        FROM `v4_resident_prices` AS `p` WHERE `p`.`ask` > 0 AND `p`.`cost` BETWEEN ? AND ? AND (SELECT COUNT(*) FROM `itemmarket` AS `n` WHERE `n`.`imITEM` = `p`.`item`) < 2 ORDER BY RAND() LIMIT 1", [intdiv((int)$u['money'], 400), (int)$u['money']]);
+        FROM `v4_resident_prices` AS `p` WHERE `p`.`ask` > 0 AND `p`.`cost` BETWEEN ? AND ? AND (SELECT COUNT(*) FROM `itemmarket` AS `n` WHERE `n`.`imITEM` = `p`.`item`) + (SELECT COUNT(*) FROM `v3_stall_stock` AS `k` WHERE `k`.`item` = `p`.`item`) < 2 ORDER BY RAND() LIMIT 1", [intdiv((int)$u['money'], 400), (int)$u['money']]);
     if ($p === null) {
         return false;
     }
@@ -229,7 +236,7 @@ function resident_auction(array $u): bool
     global $db;
     [$id, $money] = [(int)$u['userid'], (int)$u['money']];
     // a player's lot, up to the bid; or another resident's, while no player wants it
-    $lots = $db->all("SELECT `a`.*, `p`.`bid` AS `give`, `s`.`level`, `s`.`user_level`, COALESCE(`b`.`user_level`, 0) AS `against` FROM `v3_auctions` AS `a` INNER JOIN `v4_resident_prices` AS `p` ON `p`.`item` = `a`.`item` INNER JOIN `users` AS `s` ON `s`.`userid` = `a`.`seller`
+    $lots = $db->all("SELECT `a`.*, `p`.`bid` AS `give`, `i`.`itmsellprice` AS `resale`, `s`.`level`, `s`.`user_level`, COALESCE(`b`.`user_level`, 0) AS `against` FROM `v3_auctions` AS `a` INNER JOIN `v4_resident_prices` AS `p` ON `p`.`item` = `a`.`item` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` INNER JOIN `users` AS `s` ON `s`.`userid` = `a`.`seller`
         LEFT JOIN `users` AS `b` ON `b`.`userid` = `a`.`bidder` WHERE `a`.`status` = 'open' AND `a`.`ends` BETWEEN ? AND ? AND `a`.`seller` <> ? AND `a`.`bidder` <> ? ORDER BY `s`.`user_level` = 0, `a`.`ends` LIMIT 12", [time() + 60, time() + 12 * 3600, $id, $id]);
     foreach ($lots as $a) {
         $player = (int)$a['user_level'] !== 0;
@@ -239,7 +246,8 @@ function resident_auction(array $u): bool
             continue;
         }
         return $db->attempt(function () use ($id, $a, $amount, $player): bool {
-            if ($player && resident_room((int)$a['seller'], (int)$a['level'], $amount) < $amount) {
+            $charge = resident_charge($amount, (int)$a['qty'] * (int)$a['resale'], 1);
+            if ($player && resident_room((int)$a['seller'], (int)$a['level'], $charge) < $charge) {
                 return false;
             }
             if (auction_bid($id, (int)$a['id'], $amount) !== null) {
@@ -249,7 +257,7 @@ function resident_auction(array $u): bool
             return true;
         });
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`seller` WHERE `a`.`status` = 'open'") >= MCC_RESIDENT_LOTS) {
+    if ((int)$db->value("SELECT COUNT(*) FROM `v3_auctions` AS `a` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `a`.`seller` WHERE `a`.`status` = 'open' AND `a`.`ends` > ?", [time()]) >= MCC_RESIDENT_LOTS) {
         return false;
     }
     $p = $db->row('SELECT * FROM `v4_resident_prices` WHERE `ask` > 0 AND `cost` BETWEEN 50 AND ? ORDER BY RAND() LIMIT 1', [intdiv($money, 2)]);
@@ -267,6 +275,23 @@ function resident_auction(array $u): bool
         resident_book('lots');
         return is_int(auction_list($id, $inv, $qty, $qty * (int)$p['ask'], MCC_AUCTION_HOURS[random_int(1, 2)]));
     });
+}
+
+/**
+ * A resident's bid on a player's lot has been beaten: their money has gone back, so it no longer counts against what the seller may have from
+ * residents on the day it was made. $a is the lot as it was, its row locked. Call inside the transaction that takes the new bid.
+ */
+function resident_outbid(array $a): void
+{
+    global $db;
+    if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `userid` = ? AND `user_level` = 0 OR `userid` = ? AND `user_level` <> 0', [(int)$a['bidder'], (int)$a['seller']]) !== 2) {
+        return;
+    }
+    $day = date('Y-m-d', (int)$db->value('SELECT `at` FROM `v4_auction_bids` WHERE `auction` = ? AND `bidder` = ? ORDER BY `id` DESC LIMIT 1', [(int)$a['id'], (int)$a['bidder']], time()));
+    $resale = (int)$db->value('SELECT `itmsellprice` FROM `items` WHERE `itmid` = ?', [(int)$a['item']], 0);
+    $charge = resident_charge((int)$a['bid'], (int)$a['qty'] * $resale, 1);
+    $db->exec('UPDATE `v4_resident_sales` SET `spent` = IF(`spent` > ?, `spent` - ?, 0) WHERE `userid` = ? AND `day` = ?', [$charge, $charge, (int)$a['seller'], $day]);
+    $db->exec("UPDATE `v4_resident_book` SET `money` = `money` - ? WHERE `day` = ? AND `kind` = 'bids'", [(int)$a['bid'], $day]);
 }
 
 /** A turn at the ticker. Trades do not move prices, so this can neither help nor hurt a player: it is their own gamble. */

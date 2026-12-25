@@ -47,8 +47,8 @@ final class CronOneMinute extends CronHandler
         if (function_exists('tables_sweep')) {
             tables_sweep();                    // card tables nobody is watching, engine/mods/Tables.php
         }
-        if (function_exists('resident_tick')) {
-            resident_tick();                   // a few computer-run people take their turn, engine/mods/Residents.php
+        if (function_exists('resident_ride')) {
+            resident_ride();                   // the residents, where nothing better winds them: engine/mods/Clock.php
         }
     }
 

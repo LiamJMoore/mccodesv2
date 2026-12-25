@@ -39,7 +39,7 @@ function firm_deal_offer(array &$f, int $with, int $qty, int $total): array|stri
 {
     global $db;
     $o = $with !== $f['id'] ? firm_get($with) : null;
-    if ($o === null || $o['state'] !== 'open') {
+    if ($o === null || $o['state'] !== 'open' || $o['npc']) {              // residents buy from the city and sell to it
         return 'There is no such company to deal with.';
     }
     $selling = MCC_FIRMS[$f['kind']]['makes'] !== null && MCC_FIRMS[$f['kind']]['makes'] === (MCC_FIRMS[$o['kind']]['uses'][0] ?? '');
@@ -230,7 +230,7 @@ function firm_offer(int $userid, int $firm, int $amount): array|string
     $out = 'That company is not for sale.';
     $db->attempt(function () use ($db, $userid, $firm, $amount, &$out) {
         $f = firm_get($firm, true);
-        if ($f === null || $f['state'] === 'closed' || $f['owner'] === null || $f['ask'] < 1) {
+        if ($f === null || $f['state'] === 'closed' || $f['owner'] === null || $f['npc'] || $f['ask'] < 1) {
             return false;
         }
         if ($f['owner'] === $userid) {
@@ -375,7 +375,7 @@ function firm_hit(int $id, int $userid, int $ver, int $target): array|string
         $cost = (int)round(firm_gross($f) * MCC_HIT_COST / 100);
         $out = match (true) {
             $ver !== $f['ver'] => MCC_FIRM_STALE,
-            $t === null || $t['state'] !== 'open' || $t['kind'] !== $f['kind'] || $t['owner'] === $userid => 'They are not a rival of yours.',
+            $t === null || $t['npc'] || $t['state'] !== 'open' || $t['kind'] !== $f['kind'] || $t['owner'] === $userid => 'They are not a rival of yours.',
             !$f['rough'] || !$t['rough'] => 'Both of you have to be playing rough. One of you is not.',
             (firm_guard($t)['firm'] ?? 0) === $id => 'You are being paid to look after them.',
             (int)$db->value('SELECT COUNT(*) FROM `v4_firm_hits` WHERE `by_firm` = ? AND `at` > ?', [$id, $now - MCC_HIT_DAYS * 86400]) > 0 => 'Your men are still lying low from the last time.',
@@ -421,7 +421,7 @@ function firm_guard_offer(array $f, int $target, int $price): array|string
 {
     global $db;
     $t = $target !== $f['id'] ? firm_get($target) : null;
-    if ($t === null || $t['state'] !== 'open' || $t['kind'] !== $f['kind'] || $t['owner'] === $f['owner']) {
+    if ($t === null || $t['npc'] || $t['state'] !== 'open' || $t['kind'] !== $f['kind'] || $t['owner'] === $f['owner']) {
         return 'They are not a rival of yours.';
     }
     if (!$f['rough'] || !$t['rough']) {

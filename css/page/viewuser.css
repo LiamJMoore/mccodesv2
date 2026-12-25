@@ -55,6 +55,7 @@
 .rp-facts dt{color:var(--mute);font-size:13.5px}.rp-facts dd{margin:0;font-weight:600}
 .rp-facts small{display:block;color:var(--mute);font-weight:400;font-size:13.5px}
 .rp-facts .bar{display:block;margin:6px 0 4px;max-width:340px}
+.rp-lately{margin:0;padding:0;list-style:none}.rp-lately li{margin:0 0 3px}.rp-lately small{display:inline;margin-left:8px}
 .rp-job{margin:0 0 16px;padding:14px 16px;background:var(--card2);border:1px solid var(--acc-edge)}
 .rp-job h4{margin:0 0 6px}.rp-job p{margin:0 0 12px;max-width:62ch}.rp-job form{margin:0 0 8px}.rp-job button{min-height:44px}.rp-job small{color:var(--mute)}
 /* ---- the showcase (engine/mods/Showcase.php): them, at full length, in front of the city or of something they own ---- */

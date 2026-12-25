@@ -86,14 +86,24 @@ function kin_progress(int $userid, string $stat, int $added, int $total): void
  * Up to $limit gangs a newcomer could join: [['id', 'name', 'pitch', 'where' (all three safe HTML), 'members', 'active' (seen this week)], ...].
  * gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
  */
-function kin_gangs(int $limit = 3): array
+function kin_gangs(int $limit = 3, int $level = 1): array
 {
     global $db;
     $out = [];
     if (function_exists('gangs_recruiting')) {
-        foreach (gangs_recruiting($limit) as $g) {                    // plain text, as its officers typed it
+        $all = gangs_recruiting(30);                                 // more than are shown: some may want a higher level than the reader has
+        $high = $all ? array_map('intval', array_column($db->all('SELECT `gang` FROM `v4_gang` WHERE `want_level` > ? AND `gang` IN (' . implode(', ', array_column($all, 'id')) . ')', [$level]), 'gang')) : [];
+        foreach (array_slice(array_filter($all, fn (array $g): bool => !in_array($g['id'], $high, true)), 0, $limit) as $g) {                    // plain text, as its officers typed it
             $out[] = ['id' => (int)$g['id'], 'name' => text_show((string)$g['name']), 'pitch' => text_show((string)$g['pitch']), 'members' => (int)$g['members'], 'active' => (int)$g['active'],
                 'where' => 'Number ' . number_format((int)$g['place']) . ' of the gangs' . (isset($g['division']) ? ', ' . text_show((string)$g['division']) : '')];
+        }
+        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn
+            foreach (crew_gangs(['fit' => 1, 'npc' => 1], $level)[0] as $g) {
+                $c = resident_charter((string)$g['charter']);
+                if ($c !== null && $c[5] <= 0 && count($out) < $limit) {
+                    $out[] = ['id' => (int)$g['gangID'], 'name' => gang_show($g['gangNAME']), 'pitch' => e($c[3]), 'members' => (int)$g['members'], 'active' => null, 'where' => 'Run by residents' . ($g['home'] !== null ? ', in ' . gang_show($g['home']) : '')];
+                }
+            }
         }
         return $out;
     }
@@ -395,8 +405,8 @@ function kin_span(int $seconds): string
     return "{$n} {$word}" . ($n === 1 ? '' : 's');
 }
 
-/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. Five queries. */
-function kin_changes(array $ir, int $since): array
+/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. $wire: with a count of what was on the Wire, where the news itself is not beside it. Five queries. */
+function kin_changes(array $ir, int $since, bool $wire = true): array
 {
     global $db;
     $id = (int)$ir['userid'];
@@ -421,7 +431,7 @@ function kin_changes(array $ir, int $since): array
     if ((int)$r['joined'] > 0) {
         $out[] = ['user', $n((int)$r['joined'], 'new face has', 'new faces have') . ' got off the train.'];
     }
-    $news = array_column($db->all('SELECT `kind`, COUNT(*) AS `n` FROM `v4_wire` WHERE `at` > ? GROUP BY `kind`', [$since]), 'n', 'kind');
+    $news = $wire ? array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$since]), 'n', 'kind') : [];
     $done = array_filter([(int)($news['heist'] ?? 0) > 0 ? $n((int)$news['heist'], 'heist', 'heists') : '', (int)($news['boss'] ?? 0) > 0 ? $n((int)$news['boss'], 'line about the Most Wanted', 'lines about the Most Wanted') : '',
         (int)($news['level'] ?? 0) > 0 ? $n((int)$news['level'], 'player making a name', 'players making a name') : '']);
     if ($done) {
@@ -441,11 +451,11 @@ function kin_changes(array $ir, int $since): array
     return $out;
 }
 
-/** The record of the last time this player came back after a long time, or null. */
+/** The record of the last time this player came back after a long time, with how many things are in their bag, or null. */
 function kin_away(int $userid): ?array
 {
     global $db;
-    return $db->row('SELECT `left_at`, `back_at`, `closed` FROM `v4_away` WHERE `userid` = ?', [$userid]);
+    return $db->row('SELECT `left_at`, `back_at`, `closed`, (SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_userid` = `userid`) AS `bag` FROM `v4_away` WHERE `userid` = ?', [$userid]);
 }
 
 /**

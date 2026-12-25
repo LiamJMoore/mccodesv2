@@ -236,15 +236,15 @@ function city_links_json(array $ir): string
     return "<script type='application/json' id='mcc-places'>" . json_encode($utf8, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>';
 }
 
-/** Who is in a city, who holds it, in two queries: ['here', 'about' (seen in the last few minutes), 'gang' => null or ['id', 'name', 'points']]. */
+/** Who is in a city, who holds it, in two queries: ['here', 'about' (seen in the last few minutes), 'folk' (residents, who are in neither), 'gang' => null or ['id', 'name', 'points']]. */
 function city_state(int $city): array
 {
     global $db;
-    $n = $db->row('SELECT COUNT(*) AS `here`, COALESCE(SUM(`laston` > ?), 0) AS `about` FROM `users` WHERE `location` = ? AND `user_level` <> 0', [time() - MCC_ONLINE_SECONDS, $city]);
+    $n = $db->row('SELECT COUNT(*) AS `here`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `users` AS `x` WHERE `x`.`user_level` = 0 AND `x`.`location` = ? AND `x`.`username` LIKE ?) AS `folk` FROM `users` WHERE `location` = ? AND `user_level` <> 0', [time() - MCC_ONLINE_SECONDS, $city, '%' . MCC_RESIDENT_MARK, $city]);
     // the holder is the top gang with enough influence; a tie goes to the older gang (see turf_standings)
     $g = $db->row('SELECT `t`.`gang`, `t`.`points`, `g`.`gangNAME` FROM `v3_turf` AS `t` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `t`.`gang` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`points` >= ?
                    ORDER BY `t`.`points` DESC, `t`.`gang` LIMIT 1', [$city, turf_week(), MCC_TURF_MIN_POINTS]);
-    return ['here' => (int)$n['here'], 'about' => (int)$n['about'], 'gang' => $g === null ? null : ['id' => (int)$g['gang'], 'name' => (string)$g['gangNAME'], 'points' => (int)$g['points']]];
+    return ['here' => (int)$n['here'], 'about' => (int)$n['about'], 'folk' => (int)$n['folk'], 'gang' => $g === null ? null : ['id' => (int)$g['gang'], 'name' => (string)$g['gangNAME'], 'points' => (int)$g['points']]];
 }
 
 /** Where things are in a city: which side the water is on, and the corner of each district. */

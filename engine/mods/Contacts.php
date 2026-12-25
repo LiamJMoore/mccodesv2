@@ -178,7 +178,7 @@ function contact_page(string $list, array $ir): void
         }
         echo '</ul>';
     }
-    echo $prefill > 0 ? '' : $add;
+    echo ($list === 'targets' ? resident_match_list($ir) : '') . ($prefill > 0 ? '' : $add);
 }
 
 /** Which strip a target hangs on: 'now' when nothing the page may tell stands in the way, 'laid' when they cannot be hit at all, or 'away'. $r is from seek_rows(). */

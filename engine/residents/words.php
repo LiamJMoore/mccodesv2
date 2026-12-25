@@ -33,14 +33,15 @@ return [
     'organ' => ['Chapel organist', 'Playing for six people and a draught', ['work' => 2, 'auction' => 2, 'stocks' => 1]],
 ],
 
-// key => [one word, what it means to you, stat they train, chance in a hundred that they pick a fight when they could, chance they want it back]
+// key => [one word, what it means to you, stat they train, chance in a hundred that they pick a fight when they could, chance they want it back,
+// how they fight when a player starts on them (MCC_ORDER_PLANS)]
 'tempers' => [
-    'hot' => ['Hot-headed', 'Starts things. Remembers who finished them.', 'strength', 9, 95],
-    'cold' => ['Patient', 'Waits. Does not forget while waiting.', 'guard', 2, 90],
-    'sly' => ['Sly', 'Will not hit you first. Not where you can see.', 'agility', 4, 60],
-    'proud' => ['Proud', 'Can take a beating. Cannot take a joke about it.', 'strength', 5, 85],
-    'kind' => ['Good-natured', 'Holds doors. Bad at grudges.', 'guard', 0, 15],
-    'nervy' => ['Nervous', 'Sits facing the door. Knows the other door too.', 'agility', 1, 25],
+    'hot' => ['Hot-headed', 'Starts things. Remembers who finished them.', 'strength', 9, 95, ['first' => 'hard', 'hurt' => 'hard', 'them' => 'hard']],
+    'cold' => ['Patient', 'Waits. Does not forget while waiting.', 'guard', 2, 90, ['first' => 'guard', 'hurt' => 'guard', 'them' => 'hard']],
+    'sly' => ['Sly', 'Will not hit you first. Not where you can see.', 'agility', 4, 60, ['first' => 'spot', 'hurt' => 'guard', 'them' => 'spot']],
+    'proud' => ['Proud', 'Can take a beating. Cannot take a joke about it.', 'strength', 5, 85, ['first' => 'hard', 'hurt' => 'mixed', 'them' => 'hard']],
+    'kind' => ['Good-natured', 'Holds doors. Bad at grudges.', 'guard', 0, 15, ['first' => 'mixed', 'hurt' => 'guard', 'them' => 'mixed']],
+    'nervy' => ['Nervous', 'Sits facing the door. Knows the other door too.', 'agility', 1, 25, ['first' => 'guard', 'hurt' => 'guard', 'them' => 'mixed']],
 ],
 
 // key => [what they want, what is counted, smallest goal, largest goal]
@@ -75,18 +76,32 @@ return [
 // what they remember, by note
 'notes' => ['beat' => 'Remembers losing to you.', 'mugged' => 'Remembers what was in the wallet.', 'held' => 'Remembers you coming at them, and how that went for you.', 'gotback' => 'Got their own back.', 'missed' => 'Came for you, and lost.', 'sold' => 'Has bought from you.', 'bought' => 'Has sold to you.', 'freed' => 'Remembers who got them out of a cell.', 'job' => 'You did a job for them.', 'late' => 'You said you would do a job, and did not.', 'gift' => 'Remembers a kindness.', 'raced' => 'Has raced you.', 'home' => 'Has been up to your rooms.', 'door' => 'Was shown the door at your place.', 'called' => 'Has been round to see you about it.', 'lodged' => 'Has lived in a house of yours.', 'evicted' => 'Had to move out of a house of yours.'],
 
+// what the city says when one of them has made up their mind about a player. {who} is a link to them
+'word' => [
+    'sore' => ['Word is that {who} has not forgotten what you did, and is asking what time you get in.', '{who} has been seen describing you to people. The description was fair. The tone was not.', 'They say {who} has written your name down, and underlined it.'],
+    'friend' => ['Word gets round: {who} has started to speak well of you.', 'Somebody ran you down in a bar last night, and {who} told them to drink up and leave.', '{who} has been telling people that you are all right. In this city that is a reference.'],
+],
+
 'jobs' => [
     'fetch' => ['Somebody I know needs {what}, and I cannot be seen buying. Bring them here. I pay what they cost and something for your shoes.', 'I am short {what}. The shops know my face. They do not know yours.', 'There is a party. Do not ask. It needs {what}.'],
     'settle' => ['{what} owes me an apology. They will not say it, so I would like it knocked out. Win a fight with them, then come back.', 'Somebody should have a word with {what}. A short one. Win, and come and tell me.', 'I have been polite to {what} for a year. I am tired. You are not. Win a fight with them.'],
     'carry' => ['A letter for a lady in {what}. Go there, put it under the door, and I will hear about it.', 'Take this envelope to {what}. It is not heavy. Do not say that you thought about opening it.', 'I need somebody seen in {what} wearing my hat. You have the head for it.'],
+    'make' => ['I need this: {what}. Made by hand, not bought, so that nobody in a shop remembers it. I pay for the parts, and for your evening.', 'There is a workbench in this city and I am not allowed near it. You are. Make me this: {what}.', 'Somebody made {what} for me once, and he has moved abroad. Quickly. You make one, and I pay what goes into it and a bit over.'],
+    'race' => ['There is money on a race, and none of it is mine, which is the point. Take your car out and run a course. Any course.', 'I told them you drive. Now you had better. One race, any place, and I will have been right.', 'The man who takes the times is a friend of mine. Give him something to do. Run one of the courses tonight.'],
+    'house' => ['A house on your street has been empty and smug for a week. Go in, come out with something, and I will be at the pub, saying nothing.', 'I have a bet on that the locks in your street are no good. Prove it. One house, and not the kind of night that ends in a cell.', 'There is a man who thinks nobody works nights any more. Do a house, get away, and let him read about it.'],
 ],
 
-// key => [name, tag, founding words, what gets you in, lowest level, lowest standing]
+// key => [name, tag, founding words, what gets you in, lowest level, lowest standing, how they deal (a key of MCC_PACT_MANNERS), the level their own people are around]
 'gangs' => [
-    'tally' => ['The Tally Clerks', 'TALLY', "Dock accountants who found out that the numbers go both ways. They count everything, including you.\n\nThey keep a book of who owes what, and read from it at funerals.", 'Good with money, or at least careful near it. Level 5.', 5, -2],
-    'lamps' => ['Lamplighters Local 9', 'LAMPS', "The union lost its lamps to electricity and kept the ladders.\n\nThey know every upstairs window in the city, and which ones are painted shut.", 'Anybody with a trade and a head for heights. Any level.', 1, -4],
-    'choir' => ['St Brannock Choir', 'CHOIR', "Eight voices, one hymn, no alibis. They really do sing. It is not good.\n\nPractice is on Thursdays. Bring something heavy.", 'You are asked in, not let in. Do one of them a good turn first.', 3, 1],
-    'eels' => ['The Eel Pie Regulars', 'EELS', "They met over a bad lunch and stayed for the grudge.\n\nThe pie shop has closed four times. They have reopened it five.", 'Level 8, and a strong stomach.', 8, -3],
-    'widow' => ['Mrs Tolliver\'s Nephews', 'NEPHEW', "None of them is related to her, or to each other. She has never been seen angry, and nobody wishes to be there.\n\nShe sends a card at new year.", 'Manners. She can tell. Level 12.', 12, 0],
+    'tally' => ['The Tally Clerks', 'TALLY', "Dock accountants who found out that the numbers go both ways. They count everything, including you.\n\nThey keep a book of who owes what, and read from it at funerals.", 'Good with money, or at least careful near it. Level 5.', 5, -2, 'tally', 16],
+    'lamps' => ['Lamplighters Local 9', 'LAMPS', "The union lost its lamps to electricity and kept the ladders.\n\nThey know every upstairs window in the city, and which ones are painted shut.", 'Anybody with a trade and a head for heights. Any level.', 1, -4, 'lamps', 2],
+    'choir' => ['St Brannock Choir', 'CHOIR', "Eight voices, one hymn, no alibis. They really do sing. It is not good.\n\nPractice is on Thursdays. Bring something heavy.", 'You are asked in, not let in. Do one of them a good turn first.', 3, 1, 'choir', 6],
+    'eels' => ['The Eel Pie Regulars', 'EELS', "They met over a bad lunch and stayed for the grudge.\n\nThe pie shop has closed four times. They have reopened it five.", 'Level 8, and a strong stomach.', 8, -3, 'eels', 36],
+    'widow' => ['Mrs Tolliver\'s Nephews', 'NEPHEW', "None of them is related to her, or to each other. She has never been seen angry, and nobody wishes to be there.\n\nShe sends a card at new year.", 'Manners. She can tell. Level 12.', 12, 0, 'widow', 52],
+    'ferry' => ['The Last Ferry', 'FERRY', "The company closed in the spring. Nobody told the night crew, who still clock on.\n\nThey will take anybody across. They do not ask what is in the bag, but they do lift it, and look at you.", 'Anybody who can stay awake. Any level.', 1, -4, 'lamps', 24],
+    'pigeon' => ['Mill Lane Pigeon Club', 'PIGEON', "Eight members, forty birds, and a great deal of post that has never seen a postmark.\n\nThe birds are insured. The members are not.", 'You will be handed a bird. It decides. Level 5.', 5, -2, 'eels', 30],
+    'ushers' => ['The Second Interval', 'USHERS', "Theatre ushers who found that the best of the evening goes on in the cloakroom.\n\nThey have seen the last act of everything and the first act of nothing.", 'Level 15, and shoes that do not squeak.', 15, -2, 'eels', 45],
+    'glass' => ['The Honest Glaziers', 'PANE', "They mend shop windows. Trade was slow until they took an interest in the other half of it.\n\nEvery pane is guaranteed for as long as you go on paying.", 'A good arm, and an alibi for it. Level 25.', 25, -1, 'tally', 60],
+    'supper' => ['The Cold Supper Club', 'SUPPER', "They dine at midnight, on what somebody else was going to have.\n\nThere is always one empty chair at the table. It is thought rude to ask.", 'Level 40. Bring a dish, and nobody you would miss.', 40, 0, 'tally', 70],
 ],
 ];

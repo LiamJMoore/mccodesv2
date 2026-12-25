@@ -54,6 +54,9 @@ function fight_line(array $b, array $kits, string $attacker, string $defender): 
 /** The whole fight as staff see it in the attack logs. */
 function fight_log_html(array $f, string $attacker, string $defender): string
 {
+    if (resident_named($attacker) && resident_named($defender)) {
+        return '';                     // hundreds a day, and nobody asks how they went
+    }
     $out = '';
     foreach ($f['log'] as $b) {
         $out .= "{$b['turn']}. " . (isset($b['feint']) ? 'A feint. ' : '') . fight_line($b, $f['kit'], e($attacker), e($defender)) . ($b['move'] === 'guard' ? '' : ' (' . number_format($b['left']) . ' left)') . "<br />\n";
@@ -65,7 +68,7 @@ function fight_log_html(array $f, string $attacker, string $defender): string
 function fight_rounds(array $f, string $defender, string $attacker = 'you', bool $first = false): string
 {
     $rounds = [];
-    $told = fight_told($f, $attacker, $defender);
+    $told = fight_told($f, resident_plain($attacker), resident_plain($defender));             // the ring above has the mark, and here it would be in every line
     foreach ($f['log'] as $i => $b) {
         $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>" . (isset($b['feint']) ? '<em>A feint.</em> ' : '') . "{$told[$i]}</p>";
     }

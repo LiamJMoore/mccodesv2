@@ -16,7 +16,7 @@ const MCC_FRONT_NEWS = 6;
 function front_strip(): string
 {
     global $db;
-    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about` FROM `users` WHERE `user_level` <> 0', [time() - MCC_ONLINE_SECONDS]);
+    $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`laston` > ?), 0) AS `about`, (SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1) AS `folk` FROM `users` WHERE `user_level` <> 0', [time() - MCC_ONLINE_SECONDS]);
     $w = weather_at(1);
     $on = happening_now();
     $bits = [];
@@ -25,6 +25,9 @@ function front_strip(): string
     }
     if ((int)$n['all'] > 1) {
         $bits[] = '<span><b>' . number_format((int)$n['all']) . '</b> players</span>';
+    }
+    if ((int)$n['folk'] > 0) {
+        $bits[] = '<span><b>' . number_format((int)$n['folk']) . '</b> residents, played by the computer</span>';
     }
     $bits[] = '<span><b>' . date('H:i') . '</b> in ' . e(city_name(1)) . '</span>';
     $bits[] = '<span><b>' . (int)$w['temp'] . '&deg;</b> ' . e(lcfirst((string)$w['name'])) . '</span>';
@@ -119,7 +122,7 @@ function front_board(): string
         $o .= "<article class='fd-on'>" . ui_icon($icon, 30) . "<div><small>" . e($when) . '</small><h3>' . e($name) . '</h3><p>' . e($text) . '</p></div></article>';
     }
     $news = '';
-    foreach (wire_lines(MCC_FRONT_NEWS) as $w) {
+    foreach (wire_mixed(MCC_FRONT_NEWS, 1) as $w) {
         $who = (int)$w['userid'] > 0 && $w['username'] !== null ? '<b>' . e($w['username']) . '</b> ' : '';
         $news .= '<li>' . ui_icon(MCC_WIRE_KINDS[$w['kind']] ?? 'news', 18) . "<span>{$who}" . e($w['text']) . '</span><small>' . notify_ago((int)$w['at']) . '</small></li>';
     }

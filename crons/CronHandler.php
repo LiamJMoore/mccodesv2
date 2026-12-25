@@ -17,7 +17,7 @@ global $db, $_CONFIG, $set;
 if (empty($db)) {
     require_once dirname(__DIR__) . '/globals_nonauth.php';
 }
-if ((!defined('CRON_OVERRIDE') || CRON_OVERRIDE !== true) && $code !== $_CONFIG['code']) {
+if ((!defined('CRON_OVERRIDE') || CRON_OVERRIDE !== true) && ($code === null || !hash_equals((string)$_CONFIG['code'], $code))) {
     echo 'Access denied';
     exit;
 }
@@ -303,6 +303,10 @@ class CronHandler
 
 if ($is_cli && schema_behind()) {
     schema_upgrade();       // the crontab may be the first to call after an upgrade, before any page has
+}
+if (!$is_cli && !defined('CRON_OVERRIDE')) {
+    http_response_code(410);
+    echo "Nothing was done. Fetch clock.php with the same code instead, once a minute: it does all four jobs, and the rest of the city.\n";
 }
 if ($cron !== null && $is_cli && CronHandler::claim($db, $cron)) {
     (CronHandler::getInstance($db))->run($cron, 1);

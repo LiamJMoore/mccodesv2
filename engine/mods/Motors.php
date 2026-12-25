@@ -1177,14 +1177,19 @@ function motors_challenge(int $userid, string $name, string $day, int $no, int $
     return $done;
 }
 
-/** Challenges to anybody that this player could take: not their own, not above what the two may race for, and not from somebody one of them has blocked. */
+/**
+ * Challenges to anybody that this player could take: not their own, not above what the two may race for, and not from somebody one of them has blocked.
+ * Players' come first; then residents', nearest in level, which are for small stakes and for one race a day (ResidentRaces.php).
+ */
 function motors_open(int $userid, int $level): array
 {
     global $db;
-    return $db->all("SELECT `d`.*, `u`.`username` AS `from_name`, `u`.`level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user`
-        WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`expires` > ? AND `d`.`from_user` <> ? AND `d`.`stake` <= ?
+    $open = $db->all("SELECT `d`.*, `u`.`username` AS `from_name`, `u`.`level`, `u`.`user_level` = 0 AS `resident` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user`
+        WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`expires` > ? AND `d`.`from_user` <> ? AND `d`.`stake` <= IF(`u`.`user_level` = 0, ?, ?)
             AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE (`bl_ADDER` = ? AND `bl_ADDED` = `d`.`from_user`)) AND NOT EXISTS (SELECT 1 FROM `blacklist` WHERE `bl_ADDER` = `d`.`from_user` AND `bl_ADDED` = ?)
-        ORDER BY `d`.`id` DESC LIMIT " . MCC_MOTORS_OPEN_SHOWN, [time(), $userid, motors_stake_max($level, PHP_INT_MAX), $userid, $userid]);
+        ORDER BY `u`.`user_level` = 0, IF(`u`.`user_level` = 0, ABS(CAST(`u`.`level` AS SIGNED) - ?), 0), `d`.`id` DESC LIMIT " . MCC_MOTORS_OPEN_SHOWN, [time(), $userid, resident_race_most($level), motors_stake_max($level, PHP_INT_MAX), $userid, $userid, $level]);
+    $players = array_values(array_filter($open, fn (array $d): bool => (int)$d['resident'] === 0));
+    return count($players) === count($open) || resident_raced($userid) ? $players : array_slice($open, 0, count($players) + MCC_RESIDENT_WALL_SHOWN);
 }
 
 /** Give the stake back and free the car. $as is what became of it. For use with the challenger's rows locked. */
@@ -1245,11 +1250,17 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
             return 'That car will not make the start line. Mend it first.';
         }
         $theirs = $db->row('SELECT * FROM `v4_motor_cars` WHERE `id` = ? AND `userid` = ? FOR UPDATE', [$d['car'], $them]);
-        $other = $db->row('SELECT `u`.`username`, `g`.`rating` FROM `users` AS `u` INNER JOIN `v4_motor_garage` AS `g` ON `g`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$them]);
+        $other = $db->row('SELECT `u`.`username`, `u`.`level`, `g`.`rating` FROM `users` AS `u` INNER JOIN `v4_motor_garage` AS `g` ON `g`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$them]);
         if ($theirs === null || $other === null) {
             return 'They never turned up.';
         }
         $stake = (int)$d['stake'];
+        if (($npc = resident_named($u['username'])) !== resident_named($other['username'])) {          // the player of the two: one race a day with a resident, whoever asked, and for little
+            $not = $npc ? resident_race_refusal($them, (int)$other['level'], $stake, true) : resident_race_refusal($userid, (int)$u['level'], $stake, true);
+            if ($not !== null) {
+                return $not;
+            }
+        }
         if ((int)$d['to_user'] === 0 && $stake > motors_stake_max((int)$u['level'], PHP_INT_MAX)) {
             return 'That is more than you may race for yet. ' . money_formatter(motors_stake_max((int)$u['level'], PHP_INT_MAX)) . ' is your limit.';
         }
@@ -1285,6 +1296,9 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
         // a race against a friend is not counted towards races_won: missions and achievements should not be for sale
         event_add($them, '<a href="viewuser.php?u=' . $userid . '">' . e($said['who']) . '</a> took your challenge at ' . e($said['course']['name']) . '. '
             . ($said['winner'] === $them ? 'You won ' . money_formatter($said['paid']) . '.' : ($said['winner'] === 0 ? 'A dead heat. Stakes returned.' : 'You lost.')) . ' <a href="motors.php?v=race&amp;duel=' . $id . '">Watch the race</a>');
+        if (resident_named($said['them']) && !resident_named($said['who'])) {
+            resident_race_ran($userid, $them, $said);
+        }
         if ($said['winner'] > 0 && $said['stake'] >= 10000) {
             wire_post('money', $said['winner'], 'won ' . money_formatter($said['paid']) . ' in a street race at ' . $said['course']['name']);
         }
@@ -1292,7 +1306,7 @@ function motors_accept(int $userid, int $id, int $car_id, string $plan): array|s
     return $said;
 }
 
-/** Give back the stakes of challenges nobody answered in time. Called when anybody opens the page; each is returned once. */
+/** Give back the stakes of challenges nobody answered in time. Called when anybody opens the page, and by the city's clock; each is returned once. */
 function motors_expire(?int $now = null): int
 {
     global $db;

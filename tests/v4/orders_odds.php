@@ -87,6 +87,9 @@ $check(orders_moment($at) === 'first' && orders_moment(['d_hp' => 39] + $at) ===
 
 // ---- what each set is worth, against each way of attacking and by three kinds of defender
 $sets = ['guard' => ['guard', 'guard', 'guard'], 'hard' => ['hard', 'hard', 'hard'], 'spot' => ['spot', 'spot', 'spot'], 'guard, guard, hard' => ['guard', 'guard', 'hard'], 'spot, guard, spot' => ['spot', 'guard', 'spot'], 'mixed, guard, spot' => ['mixed', 'guard', 'spot']];
+foreach ((require dirname(__DIR__, 2) . '/engine/residents/words.php')['tempers'] as $temper => $t) {      // and how the city's residents fight
+    in_array($p = array_values($t[5]), $sets, true) || $sets["a resident, {$temper}"] = $p;
+}
 $builds = ['even' => [1, 1, 1], 'quick' => [.87, 1.3, .87], 'solid' => [.87, .87, 1.3]];
 $each = 2500 * $times;
 $gain = [];
@@ -100,12 +103,12 @@ foreach ($builds as $who => $b) {
 }
 $mean = fn (array $x): float => array_sum($x) / count($x);
 $se = 100 * sqrt(.25 / $each + .25 / (3 * $each));
-printf("%-22s%s     all\n", '', implode('', array_map(fn ($w) => sprintf('%24s', $w), array_keys($ways))));
+printf("%-24s%s     all\n", '', implode('', array_map(fn ($w) => sprintf('%24s', $w), array_keys($ways))));
 $over = [];
 foreach ($gain as $set => $by) {
     $row = array_map($mean, $by);
     $over[$set] = $mean($row);
-    printf("%-22s%s  %+6.1f\n", $set, implode('', array_map(fn ($g) => sprintf('%+24.1f', $g), $row)), $over[$set]);
+    printf("%-24s%s  %+6.1f\n", $set, implode('', array_map(fn ($g) => sprintf('%+24.1f', $g), $row)), $over[$set]);
 }
 $cells = array_merge(...array_map(fn ($by) => array_merge(...array_map('array_values', array_values($by))), array_values($gain)));
 $check(max($cells) < 9 + 4 * $se, sprintf('the most any set is worth to anybody against anything is %.1f points', max($cells)));
@@ -114,7 +117,7 @@ $check(max($over) < 3 + 2 * $se, sprintf('and over every kind of attacker togeth
 $many = 30000 * $times;
 $fine = 100 * sqrt(.5 / $many);
 $struck = [];
-foreach (['hard', 'guard', 'spot', 'guard, guard, hard'] as $set) {
+foreach (array_unique(['hard', 'guard', 'spot', 'guard, guard, hard', ...array_filter(array_keys($sets), fn (string $k): bool => str_starts_with($k, 'a resident'))]) as $set) {
     $struck[$set] = stands(kit(1, 1, 1), kit(1, 1, 1), $ways['plain strikes'], ['orders' => array_combine(['first', 'hurt', 'them'], $sets[$set])], $many);
 }
 $check($struck['hard'] - max($struck['guard'], $struck['spot'], $struck['guard, guard, hard']) > 2 * $fine, sprintf('against plain strikes swinging hard is the best of them, at %.1f%%: behind the guard %.1f%%, the weak spot %.1f%%, both kinds of guard and then hard %.1f%%', ...array_values($struck)));
@@ -125,7 +128,7 @@ foreach ($gain as $set => $by) {
         $behind[$way] = max(0, max(array_map(fn ($o) => $mean($o[$way]), $gain))) - $mean($g);
     }
     if (isset($struck[$set]) && $set !== 'hard') {
-        $behind['plain strikes'] = $struck['hard'] - $struck[$set];
+        $behind['plain strikes'] = max($struck) - $struck[$set];
     }
     $check(max($behind) > 2 * $fine, sprintf('%s is not the best against everything: %.1f points behind against %s', $set, max($behind), array_search(max($behind), $behind, true)));
 }

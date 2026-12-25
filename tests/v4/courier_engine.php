@@ -121,4 +121,20 @@ check($two['lead']['t'] === 'level', 'the same kind does not lead two mornings r
 $hushed = courier_hushed([4 => 'the', 5 => 'Mara Vex']);
 check(!$hushed('robbed the bank in Harrow Cross') && $hushed('mugged Mara Vex for $500') && !$hushed('mugged Mara Vexley for $500'), 'somebody called "the" does not silence the paper, and a hidden name is still hidden');
 check(courier_unpack(courier_pack(['a' => "caf\xE9 \x93x\x94", 'n' => 4])) === ['a' => "caf\xE9 \x93x\x94", 'n' => 4], 'names with accents come back as they went in');
+// the day's figures are the players': residents fight each other by the hundred
+$db->exec('DELETE FROM `attacklogs`');
+$npc = [990001, 990002];
+foreach ($npc as $id) {
+    $db->run("INSERT INTO `users` (`userid`, `username`, `user_level`, `hospital`) VALUES (?, ?, 0, 30)", [$id, "Fig {$id} (resident)"]);
+}
+foreach ([$npc, $npc, [2, $npc[0]], [$npc[1], 3], [2, 3]] as [$by, $on]) {
+    $db->insert('attacklogs', ['attacker' => $by, 'attacked' => $on, 'result' => 'won', 'time' => $to - 100, 'stole' => 10, 'attacklog' => '']);
+}
+$db->exec('UPDATE `users` SET `hospital` = 5 WHERE `userid` = 3');
+$f = courier_gather($to - 86400, $to)['figures'];
+check($f['fights'] === 3 && $f['stolen'] === 30 && $f['ward'] === 1 && str_contains(courier_figures($f), '3 fights with a player in it') && !str_contains(courier_figures(array_diff_key($f, ['players' => 1])), 'player'), 'the figures of the day are the players\', and leave out what residents do to each other', $f);
+$db->exec('UPDATE `users` SET `hospital` = 0 WHERE `userid` = 3');
+$db->exec('DELETE FROM `users` WHERE `userid` IN (990001, 990002)');
+$db->exec('DELETE FROM `attacklogs`');
+
 exit($bad > 0 ? 1 : 0);

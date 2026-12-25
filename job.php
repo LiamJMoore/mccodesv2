@@ -305,7 +305,7 @@ foreach (array_reverse($me['rungs'], true) as $i => $r) {
 echo '</ol>';
 $post = firm_post_of((int)$userid);
 echo $post !== null ? "<p class='quiet'>You also have a post at <a href='firms.php?t=post'>" . e((string)$post['name']) . '</a>. A job in the city and a post in a company go together: one by day, one by night.' . (firm_turn_waits($post) ? " Something has come up there today. <a href='firms.php?t=post#today'>See to it</a>." : '') . '</p>'
-    : "<p class='quiet'>Players run companies, and they hire. You can hold a post in one as well as this job. <a href='firms.php'>See who is looking</a>.</p>";
+    : "<p class='quiet'>Companies hire, players&#39; and residents&#39; alike. You can hold a post in one as well as this job. <a href='firms.php'>See who is looking</a>.</p>";
 $how = career_leaving($me);
 $ref = MCC_CAREER_LEFT[$how];
 echo $leave(((int)$me['life']['shifts'] < 1 ? 'You have not done a shift here, so nobody would write anything. ' : 'If you went today your book would say &ldquo;' . strtolower($ref[0]) . '&rdquo;' . ($ref[1] === 0 ? '. That neither helps nor hurts at the next place' : ', and that is worth ' . ($ref[1] > 0 ? '+' : '&minus;') . abs($ref[1]) . ' standing on your first day at the next place') . '. ' . ($how === 'well' ? '' : 'Six shifts and 60 standing, and they would see you off properly. '))

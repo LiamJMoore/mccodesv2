@@ -12,9 +12,11 @@ const MCC_STALL_FEE = 25000;              // to open one; it leaves the game
 const MCC_STALL_LINES = 20;               // different items one stall can stock
 const MCC_STALL_PRICE_MAX = 2000000000;
 
+/** The name as it goes on the sign: '' if it has the residents' mark in it. */
 function stall_name_clean(string $name): string
 {
-    return trim((string)preg_replace('/\s+/', ' ', strip_tags($name)));
+    $name = trim((string)preg_replace('/\s+/', ' ', strip_tags($name)));
+    return resident_marked($name) ? '' : $name;
 }
 
 function stall_of(int $owner): ?array
@@ -28,7 +30,7 @@ function stall_open(int $userid, string $name): ?string
     global $db;
     $name = stall_name_clean($name);
     if (strlen($name) < 3 || strlen($name) > 40) {
-        return 'Give your stall a name of 3 to 40 characters.';
+        return 'Give your stall a name of 3 to 40 characters, without the mark residents carry.';
     }
     $why = 'You cannot afford the ' . money_formatter(MCC_STALL_FEE) . ' pitch fee.';
     $db->attempt(function () use ($db, $userid, $name, &$why) {
@@ -160,21 +162,21 @@ function stall_close(int $userid): bool
     });
 }
 
-/** Every stall with something on it, busiest first. */
+/** Every stall with something on it: players' first, busiest first. */
 function stall_directory(int $limit = 100): array
 {
     global $db;
     return $db->all('SELECT `s`.`userid`, `s`.`name`, `u`.`username`, COUNT(`k`.`id`) AS `lines`, COALESCE(SUM(`k`.`qty`), 0) AS `items` FROM `v3_stalls` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid`
-        INNER JOIN `v3_stall_stock` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`qty` > 0 GROUP BY `s`.`userid`, `s`.`name`, `u`.`username` ORDER BY `lines` DESC, `s`.`userid` LIMIT ' . max(1, min($limit, 200)));
+        INNER JOIN `v3_stall_stock` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`qty` > 0 GROUP BY `s`.`userid`, `s`.`name`, `u`.`username`, `u`.`user_level` ORDER BY `u`.`user_level` = 0, `lines` DESC, `s`.`userid` LIMIT ' . max(1, min($limit, 200)));
 }
 
-/** Who sells an item, cheapest first. */
+/** Who sells an item, cheapest first, and a player before a resident at the same price. */
 function stall_find(string $item_name, int $limit = 50): array
 {
     global $db;
     $like = '%' . addcslashes(trim($item_name), '%_\\') . '%';
     return $db->all('SELECT `k`.`id`, `k`.`userid`, `k`.`qty`, `k`.`price`, ' . MCC_ITEM_ART_COLS . ', `s`.`name` FROM `v3_stall_stock` AS `k` INNER JOIN `items` AS `i` ON `i`.`itmid` = `k`.`item` INNER JOIN `v3_stalls` AS `s` ON `s`.`userid` = `k`.`userid`
-        WHERE `k`.`qty` > 0 AND `i`.`itmname` LIKE ? ORDER BY `k`.`price`, `k`.`id` LIMIT ' . max(1, min($limit, 100)), [$like]);
+        WHERE `k`.`qty` > 0 AND `i`.`itmname` LIKE ? ORDER BY `k`.`price`, `k`.`userid` IN (SELECT `userid` FROM `v4_residents`), `k`.`id` LIMIT ' . max(1, min($limit, 100)), [$like]);
 }
 
 /** A few of the goods on each of these stalls, dearest first: [owner => [item row, ...]]. */

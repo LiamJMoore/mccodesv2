@@ -259,7 +259,7 @@ $db->exec('UPDATE `v4_school_papers` SET `notes` = 1 WHERE `course` = ?', [$judo
 school_sit(2, $seq(), $judo, '', $now + ++$sit * $day);
 check(!isset(school_peek(2, $seq(), false)['caught']) && is_string(school_peek(2, $seq(), true)) && school_me(2)['book']['x']['notes'] === 0, 'your own notes can be looked at once each');
 $caught = 0;
-for ($i = 0; $i < 60 && !$caught; $i++) {
+for ($i = 0; $i < 600 && !$caught; $i++) {              // as little as 8 in 100 each time
     $book(function (array &$b): void { $b['x']['how'] = 'sleeve'; $b['x']['sly'] = 2; $b['x']['x']['told'] = false; });
     $r = school_peek(2, $seq(), true, $now + $sit * $day);
     $caught = isset($r['caught']) ? 1 : 0;

@@ -4,6 +4,8 @@ declare(strict_types=1);
  * LMCodes: the Wire, the city's live news.
  *
  *   wire.php                 the feed; kind= shows one kind, before= goes back
+ *   wire.php?who=players     what players did, or residents
+ *   wire.php?since=170000    what there was since then, for somebody who has been away (engine/mods/CityDigest.php)
  *   wire.php?go=1            the place to go to while something is over the city (engine/mods/Tonight.php)
  *   wire.php?after=120       only the lines newer than 120, as bare list items, for js/shell/wire.js
  */
@@ -28,25 +30,41 @@ if (isset($_GET['go'])) {
     $h->endpage();
     exit;
 }
+$since = in_int('since', 0, $_GET);
+if ($since > 0 && $since < time()) {
+    unset($_SESSION['away_from']);
+    $far = time() - MCC_DIGEST_BACK;
+    echo '<h3>While you were out</h3><p>' . ($since < $far ? 'The best of the last two weeks. Before that is history.' : 'The best of it since ' . date('H:i \\o\\n l j F', $since) . '.') . '</p>' . city_digest($since, $userid, '', true) . "<p><a href='wire.php'>Everything on the Wire</a></p>";
+    $h->endpage();
+    exit;
+}
+$who = in_choice('who', array_keys(MCC_WIRE_WHO), '', $_GET);
 $before = in_int('before', 0, $_GET);
-$lines = wire_lines(WIRE_PAGE + 1, 0, $kind, $before);
+$lines = wire_lines(WIRE_PAGE + 1, 0, $kind, $before, $who);
 $more = count($lines) > WIRE_PAGE;
 $lines = array_slice($lines, 0, WIRE_PAGE);
-$tail = $kind !== '' ? "&amp;kind={$kind}" : '';
+$to = fn (string $kind, string $who): string => 'wire.php' . (($q = http_build_query(array_filter(['kind' => $kind, 'who' => $who]), '', '&amp;')) !== '' ? "?{$q}" : '');
+$here = $to($kind, $who);
 
-echo "<h3>The Wire</h3><div class='wire-page'><div class='wire-main'><nav class='wire-kinds' aria-label='Kinds of news'><a href='wire.php'" . ($kind === '' ? " class='on' aria-current='page'" : '') . '>Everything</a>';
+echo "<h3>The Wire</h3><div class='wire-page'><div class='wire-main'><nav class='wire-kinds' aria-label='Kinds of news'><a href='{$to('', $who)}'" . ($kind === '' ? " class='on' aria-current='page'" : '') . '>Everything</a>';
 foreach (MCC_WIRE_NAMES as $k => $name) {
-    echo "<a href='wire.php?kind={$k}'" . ($k === $kind ? " class='on' aria-current='page'" : '') . '>' . ui_icon(MCC_WIRE_KINDS[$k], 16) . "{$name}</a>";
+    echo "<a href='{$to($k, $who)}'" . ($k === $kind ? " class='on' aria-current='page'" : '') . '>' . ui_icon(MCC_WIRE_KINDS[$k], 16) . "{$name}</a>";
 }
-echo '</nav>';
+echo "</nav><p class='wire-who'>From";
+foreach (['' => 'everybody', 'players' => 'players', 'residents' => 'residents'] as $k => $name) {
+    echo " <a href='{$to($kind, $k)}'" . ($k === $who ? " class='on' aria-current='true'" : '') . ">{$name}</a>";
+}
+echo '</p>';
 if ($before > 0) {
-    echo "<p class='wire-back'><a href='wire.php" . ($kind !== '' ? "?kind={$kind}" : '') . "'>Back to the latest</a></p>"
+    echo "<p class='wire-back'><a href='{$here}'>Back to the latest</a></p>"
         . ($lines ? "<ol class='wire long'>" . wire_items($lines, true) . '</ol>' : "<p class='quiet'>Nothing older than that.</p>");
+} elseif ($who !== '') {                                             // not a live one: what comes in is everybody's
+    echo $lines ? "<ol class='wire long'>" . wire_items($lines, true) . '</ol>' : "<p class='quiet'>Not a word from them.</p>";
 } else {
     echo wire_live($lines, $kind, true, WIRE_PAGE * 3);
 }
 if ($more) {
-    echo "<p class='wire-more'><a class='btn ghost' href='wire.php?before={$lines[WIRE_PAGE - 1]['id']}{$tail}'>Older news</a></p>";
+    echo "<p class='wire-more'><a class='btn ghost' href='{$here}" . (str_contains($here, '?') ? '&amp;' : '?') . "before={$lines[WIRE_PAGE - 1]['id']}'>Older news</a></p>";
 }
 echo "</div><aside class='wire-side'>" . happening_html();
 $ahead = array_slice(array_filter(happenings_ahead(6), fn (array $x): bool => $x['from'] > time()), 1, 4);

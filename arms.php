@@ -281,11 +281,11 @@ if ($tab === 'legends') {
     if ($held !== null) {
         $l = $all[$held];
         $d = MCC_ARMS_LEGENDS[$held];
-        $set = legend_hand_ok((string)$l['hand']);
+        $hand_in = legend_hand_ok((string)$l['hand']);
         echo "<section class='table" . ($l['claim'] ? ' hot' : '') . "'><h4>" . ($l['claim'] ? e((string)$l['claimant_name']) . ' has laid a claim to ' . e($d['name']) : 'You hold ' . e($d['name'])) . '</h4><p>'
             . ($l['claim'] ? "Their hand is on the table, face down. The cards are turned in " . clock_left(max(1, $l['due'] - $now)) . ', or as soon as you say.' : ($l['safe'] > $now ? 'Nobody may claim it for another ' . max(1, (int)ceil(($l['safe'] - $now) / 3600)) . ' hours.' : 'Anybody who has walked the trail may claim it.')) . ' '
-            . ($set ? 'Grist has your hand:' : 'You have left no hand with Grist. Without one, she draws for you.') . '</p>' . ($set ? legend_cards((string)$l['hand']) : '')
-            . $form('answer', legend_hand_form('answer') . '<button>' . ($set ? 'Change the hand' : 'Leave this hand') . '</button>' . ($l['claim'] ? " <button class='danger' name='now' value='1'>Turn them over now</button>" : ''), [], 'handform') . $rules . '</section>';
+            . ($hand_in ? 'Grist has your hand:' : 'You have left no hand with Grist. Without one, she draws for you.') . '</p>' . ($hand_in ? legend_cards((string)$l['hand']) : '')
+            . $form('answer', legend_hand_form('answer') . '<button>' . ($hand_in ? 'Change the hand' : 'Leave this hand') . '</button>' . ($l['claim'] ? " <button class='danger' name='now' value='1'>Turn them over now</button>" : ''), [], 'handform') . $rules . '</section>';
     } elseif ($trail !== null && $trail['state'] !== 'held') {
         $k = $trail['legend'];
         $d = MCC_ARMS_LEGENDS[$k];

@@ -190,6 +190,7 @@ OUT;
         moment_page();                 // a medal, an honour, a best: said with the result that won it (engine/mods/Moments.php)
         $js = swift_pack(ui_js(), 'js');
         push_maybe();
+        resident_maybe();              // the residents' round, once this page has gone (engine/mods/Clock.php)
         $clock   = (int)($GLOBALS['MCC_CLOCK_QUERIES'] ?? 0);           // timed work this load happened to do for everybody
         $queries = ($db->num_queries - $clock) . ' queries' . ($clock > 0 ? ", and {$clock} for the city's clock" : '');
         $quiet   = is_staff() && check_access('administrator') ? '' : ' hidden';      // a note for whoever runs the game: players have no use for it

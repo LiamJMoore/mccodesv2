@@ -104,29 +104,32 @@ function firm_days_make(int $to): void
     if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)), 15)") !== 1) {
         return;
     }
-    $db->transaction(function () use ($db, $to) {
-        $today = min($to, firm_today());
-        $db->exec("UPDATE `v4_firm_days` SET `prices` = '' WHERE `prices` <> '' AND `prices` NOT LIKE '%}'");      // a list that was cut short (see the top of boot.php) is thrown again
-        $last = $db->row("SELECT `day`, `prices` FROM `v4_firm_days` WHERE `prices` <> '' ORDER BY `day` DESC LIMIT 1");
-        $from = $last === null ? $today - 30 : max((int)$last['day'] + 1, $today - 40);     // a new game gets a month of history, so the charts have something to say
-        $price = $last === null ? [] : (json_decode($last['prices'], true) ?: []);
-        if ($from <= $today) {
-            $active = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - 7 * 86400], 0);
-            $crowd = [];
-            foreach ($db->all('SELECT `kind`, SUM(`pull`) / 100 AS `n` FROM `v4_firms` WHERE `state` = \'open\' GROUP BY `kind`') as $r) {
-                $crowd[$r['kind']] = firm_crowd((float)$r['n'], $active);
+    try {
+        $db->transaction(function () use ($db, $to) {
+            $today = min($to, firm_today());
+            $db->exec("UPDATE `v4_firm_days` SET `prices` = '' WHERE `prices` <> '' AND `prices` NOT LIKE '%}'");      // a list that was cut short (see the top of boot.php) is thrown again
+            $last = $db->row("SELECT `day`, `prices` FROM `v4_firm_days` WHERE `prices` <> '' ORDER BY `day` DESC LIMIT 1");
+            $from = $last === null ? $today - 30 : max((int)$last['day'] + 1, $today - 40);     // a new game gets a month of history, so the charts have something to say
+            $price = $last === null ? [] : (json_decode($last['prices'], true) ?: []);
+            if ($from <= $today) {
+                $active = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` <> 0', [time() - 7 * 86400], 0);
+                $crowd = [];
+                foreach ($db->all('SELECT `kind`, SUM(`pull`) / 100 AS `n` FROM `v4_firms` WHERE `state` = \'open\' AND `npc` = 0 GROUP BY `kind`') as $r) {
+                    $crowd[$r['kind']] = firm_crowd((float)$r['n'], $active);
+                }
+                for ($d = $from; $d <= $today; $d++) {
+                    $price = firm_prices_next($price, $crowd);
+                    $db->run("INSERT INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `prices` = IF(`prices` = '', VALUES(`prices`), `prices`), `active` = VALUES(`active`)",
+                        [$d, firm_throw_sky(), firm_throw_news(), $active, json_encode($price)]);
+                }
             }
-            for ($d = $from; $d <= $today; $d++) {
-                $price = firm_prices_next($price, $crowd);
-                $db->run("INSERT INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `prices` = IF(`prices` = '', VALUES(`prices`), `prices`), `active` = VALUES(`active`)",
-                    [$d, firm_throw_sky(), firm_throw_news(), $active, json_encode($price)]);
+            for ($d = $today + 1; $d <= max($to, $today + MCC_FIRM_FORECAST); $d++) {
+                $db->run("INSERT IGNORE INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, 0, '')", [$d, firm_throw_sky(), firm_throw_news()]);
             }
-        }
-        for ($d = $today + 1; $d <= max($to, $today + MCC_FIRM_FORECAST); $d++) {
-            $db->run("INSERT IGNORE INTO `v4_firm_days` (`day`, `sky`, `news`, `active`, `prices`) VALUES (?, ?, ?, 0, '')", [$d, firm_throw_sky(), firm_throw_news()]);
-        }
-    });
-    $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)))");
+        });
+    } finally {                                                         // a row somebody holds ends it early when it is residents who ask: the next must not wait for a lock nobody uses
+        $db->value("SELECT RELEASE_LOCK(CONCAT('mcc_firm_day', '_', LEFT(MD5(DATABASE()), 16)))");
+    }
 }
 
 /** What the forecast says about a day: usually the truth. The same wrong answer for everybody who asks. */
@@ -155,13 +158,16 @@ function firm_sky_now(string $sky, int $city): string
     return $sky;
 }
 
-/** How crowded a trade was on a day: thrown together once, by whichever company closes its books first, and the same for all of them. */
-function firm_market(int $day, string $kind, int $active): float
+/** How crowded a trade was on a day: thrown together once, by whichever company closes its books first, and the same for all of them. Residents' companies are not counted, and with $keep false (when one of those asks) nothing is written down. */
+function firm_market(int $day, string $kind, int $active, bool $keep = true): float
 {
     global $db;
     $n = $db->value('SELECT `pulls` FROM `v4_firm_market` WHERE `day` = ? AND `kind` = ?', [$day, $kind]);
     if ($n === null) {
-        $sum = (int)$db->value("SELECT COALESCE(SUM(`pull`), 0) FROM `v4_firms` WHERE `kind` = ? AND `state` = 'open'", [$kind]);
+        $sum = (int)$db->value("SELECT COALESCE(SUM(`pull`), 0) FROM `v4_firms` WHERE `kind` = ? AND `state` = 'open' AND `npc` = 0", [$kind]);
+        if (!$keep) {
+            return firm_crowd($sum / 100, $active);
+        }
         $db->exec('INSERT IGNORE INTO `v4_firm_market` (`day`, `kind`, `pulls`) VALUES (?, ?, ?)', [$day, $kind, $sum]);
         $n = $db->value('SELECT `pulls` FROM `v4_firm_market` WHERE `day` = ? AND `kind` = ? LOCK IN SHARE MODE', [$day, $kind], $sum);
     }

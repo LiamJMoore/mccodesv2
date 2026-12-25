@@ -177,7 +177,7 @@ function firm_do(int $id, int $userid, string $do, array $post): string
         'rename' => [$change('build', function (&$f) use ($post) {
             $name = firm_name(in_str('name', 40, '', $post));
             $f['name'] = $name ?? $f['name'];
-            return $name === null ? 'It needs a name of at least three letters.' : [];
+            return $name === null ? firm_name_wrong(in_str('name', 40, '', $post)) : [];
         }), fn ($r) => $done('Painted over', 'The new name is on the sign.')],
         'wash' => [$change('crime', function (&$f) use ($n) {
             if (!MCC_FIRMS[$f['kind']]['wash']) {

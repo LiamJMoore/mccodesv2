@@ -64,12 +64,8 @@ function courier_ink(string $svg, string $id, float $soft = .52): string
 /** The look of some players, for a drawing of them. One query. */
 function courier_looks(array $ids): array
 {
-    global $db;
-    $rows = [];
-    foreach ($db->all('SELECT `userid`, `look`, `wear` FROM `v4_looks` WHERE `userid` IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
-        $rows[(int)$r['userid']] = $r;
-    }
-    return array_map(fn (int $id): array => person_row($id, isset($rows[$id]) ? $rows[$id] + ['pose' => '', 'place' => '', 'marks' => ''] : null), $ids);
+    looks_prime($ids);
+    return array_map(fn (int $id): array => person_row($id, ['marks' => ''] + look_row($id)), $ids);
 }
 
 /** The picture for a story (from courier_gather(), or ['t' => 'city', 'pic' => ['art' => a name]]), in ink, or ''. */

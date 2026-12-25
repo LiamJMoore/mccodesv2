@@ -43,10 +43,15 @@ $had = $here();
 check(resident_move_in(500) === 50 - $had && $here() === 50, 'fifty are asked for and fifty move in', $here());
 check($one("SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `u`.`user_level` = 0 AND `u`.`laston` = 0 AND `u`.`crystals` = 0 AND `u`.`username` LIKE '% (resident)'") === 50, 'every one is marked by name, is no player, was never online and has no crystals');
 $after = api_game();
-unset($before['time'], $after['time']);
-check($after === $before, 'no public figure has moved', [$before, $after]);
+check([$before['residents'], $after['residents']] === [$had, 50], 'the public figures have a number for residents');
+unset($before['time'], $after['time'], $before['residents'], $after['residents']);
+check($after === $before, 'and no other public figure has moved', [$before, $after]);
 check($one('SELECT COUNT(DISTINCT `username`) FROM `users`') === $one('SELECT COUNT(*) FROM `users`'), 'no two of them share a name');
 check(gang_name_wrong('Fine People (Residents)') !== '' && gang_name_wrong('Fine People') === '', 'players cannot give a gang the mark');
+
+$at = array_column($db->all('SELECT `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `r`.`state` = 1'), 'level');
+$parts = array_map(fn (array $b): int => count(array_filter($at, fn ($l): bool => $l >= $b[0] && $l <= $b[1])), MCC_RESIDENT_LEVELS);
+check(min($parts) >= 3 && max($at) >= 76 && max($at) <= 100, 'they are at every level, high and low', $parts);
 
 // a turn leaves the page as it was
 $ir = $user(2);
@@ -115,8 +120,9 @@ $market(['seen' => [$fair - 1, 0, 0]], 12);
 check($one('SELECT `imQTY` FROM `itemmarket` WHERE `imID` = ?', [$fair]) === 1000, 'a listing is left for players to have first pick');
 $market(['seen' => [$fair, 0, 0]], 50);
 $got = (int)$user(2)['money'];
-check($got > 0 && $got <= resident_cap(5) && $got > resident_cap(5) - $bid, 'then they buy, and all fifty together stop at the day\'s limit for that player', [$got, resident_cap(5)]);
-check($one('SELECT `spent` FROM `v4_resident_sales` WHERE `userid` = 2') === $got, 'the count agrees with what was paid');
+$counts = $one('SELECT `spent` FROM `v4_resident_sales` WHERE `userid` = 2');
+check($got > 0 && $counts <= resident_cap(5) && $counts > resident_cap(5) - resident_charge($bid, 40, 1), 'then they buy, and all fifty together stop at the day\'s limit for that player', [$got, $counts, resident_cap(5)]);
+check($counts === resident_charge($bid, 40, intdiv($got, $bid)) && $counts < $got, 'what counts is what they paid above the shop\'s price, three times', [$counts, $got]);
 $db->exec('DELETE FROM `v4_resident_sales`');
 $db->exec('UPDATE `itemmarket` SET `imPRICE` = ? WHERE `imID` = ?', [$bid + 1, $fair]);
 $left = $one('SELECT `imQTY` FROM `itemmarket` WHERE `imID` = ?', [$fair]);
@@ -203,10 +209,10 @@ for ($i = 0; $i < 60; $i++) {
     $g = $db->row('SELECT * FROM `v4_resident_gangs`');
     resident_as($user((int)$one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$g['gang']])), fn () => resident_gang_turn(['feud' => time() + 999] + $g, $user(2)));
 }
-check($one('SELECT SUM(`points`) FROM `v3_turf` WHERE `gang` = ?', [$g['gang']]) <= MCC_RESIDENT_TURF + 4, 'their hold on the city has a limit');
+check($one('SELECT SUM(`points`) FROM `v3_turf` WHERE `gang` = ?', [$g['gang']]) <= MCC_RESIDENT_TURF, 'their hold on the city has a limit');
 // making way
 $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` IN (2, 3, 4)', [time()]);
-check(resident_want(50, resident_players()) === 47, 'one makes way for each active player');
+check(resident_want(50, resident_players()) === 50 && resident_want(50, MCC_RESIDENT_ROOM + 3) === 47 && resident_want(50, 999) === 0, 'there is room for the first players, and then one makes way for each');
 resident_set('resident_target', '0');
 $holds = $one("SELECT `bidder` FROM `v3_auctions` WHERE `id` = ?", [$b]);
 for ($i = 0; $i < 60 && $here() > 2; $i++) {

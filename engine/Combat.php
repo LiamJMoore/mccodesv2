@@ -38,6 +38,8 @@ const MCC_FIGHT_RESPECT = ['mug' => 2, 'hospitalise' => 3, 'leave' => 1];
 
 /** Beating the same house fighter again is worth one part in this many of the experience. */
 const MCC_FIGHT_AGAIN = 10;
+/** And a win teaches a resident one part in this many: most of what they learn is at work, or they would all be at the top in a few months. */
+const MCC_FIGHT_RESIDENT = 40;
 
 /**
  * Finish a fight $me (the winner's player row, as in $ir) has won against player $loser_id.
@@ -94,6 +96,9 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
             if ((int)$r['user_level'] === 0 && (resident_named($r['username']) ? !resident_named($me['username']) && resident_taught($userid, $loser_id) : $db->value('SELECT 1 FROM `challengesbeaten` WHERE `userid` = ? AND `npcid` = ? LIMIT 1', [$userid, $loser_id]) !== null)) {
                 $qe = intdiv($qe, MCC_FIGHT_AGAIN);      // a house fighter teaches most of it the first time
             }
+            if (resident_named($me['username'])) {
+                $qe = intdiv($qe, MCC_FIGHT_RESIDENT);
+            }
             $exp = bonus_apply((int)round($share * random_int(intdiv($qe, 2), $qe)), $userid, 'exp_gain');
             $hospital = random_int(...MCC_FIGHT_STAY['leave']);
             $reason = "Left by {$link}";
@@ -119,11 +124,14 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
             $locked = gang_lock('SELECT * FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [...$gangs, (int)$r['gang']]);
             $ga = $locked[(int)$r['gang']] ?? null;
             if ($ga !== null && fight_at_war((int)$me['gang'], (int)$r['gang'])) {
-                $respect = MCC_FIGHT_RESPECT[$how];
+                $points = $respect = MCC_FIGHT_RESPECT[$how];
+                if (resident_named($ga['gangNAME']) !== resident_named($locked[(int)$me['gang']]['gangNAME'] ?? '') && gang_war_same((int)$me['gang'], (int)$r['gang'], $userid, $loser_id)) {
+                    $respect = 0;              // between players and residents, what does not score moves no respect either: a gang of theirs is not to be farmed for it
+                }
                 $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$respect, (int)$r['gang']]);
                 $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$respect, (int)$me['gang']]);
-                gang_war_hit((int)$me['gang'], (int)$r['gang'], $userid, $loser_id, (int)$r['location'], $respect);
-                if ((int)$ga['gangRESPECT'] <= $respect) {
+                gang_war_hit((int)$me['gang'], (int)$r['gang'], $userid, $loser_id, (int)$r['location'], $points);
+                if ($respect > 0 && (int)$ga['gangRESPECT'] <= $respect) {
                     gang_close($ga);
                 }
             }

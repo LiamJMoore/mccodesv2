@@ -174,7 +174,7 @@ function paper_column(string $week): array
     $to = paper_week_start($week);
     $from = $to - 7 * 86400;
     $n = fn (int $n, string $one, string $many): string => number_format($n) . ' ' . ($n === 1 ? $one : $many);
-    $news = array_map('intval', array_column($db->all('SELECT `kind`, COUNT(*) AS `n` FROM `v4_wire` WHERE `at` >= ? AND `at` < ? GROUP BY `kind`', [$from, $to]), 'n', 'kind'));
+    $news = array_map('intval', array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` >= ? AND `w`.`at` < ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$from, $to]), 'n', 'kind'));
     $joined = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `signedup` >= ? AND `signedup` < ? AND `user_level` = 1', [$from, $to]);
     $out = [$joined > 0 ? $n($joined, 'person', 'people') . ' got off the train with one bag and an idea.' : 'Nobody new got off the train. The buffet car has asked for a refund.'];
     if (($news['heist'] ?? 0) + ($news['money'] ?? 0) > 0) {

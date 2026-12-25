@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id > 0) {
         $said = $staff && banner_strike($id) ? play_outcome('info', 'Taken down', 'The motto is gone, and whoever wrote it knows.') : play_outcome('info', 'Nothing done', 'There is no motto there, or it is not yours to take down.');
     } else {
         $r = crew_ask($userid, $id, $text);
-        $said = $r['ok'] ? play_outcome('win', 'Application sent', '<b>' . e($r['name']) . "</b> will read it. You get an event when they decide. <a href='gangcentral.php?view=letters'>Your letters</a>") : play_outcome('info', 'Not sent', e($r['why']));
+        $said = $r['ok'] ? play_outcome('win', 'Application sent', '<b>' . e($r['name']) . "</b> " . ($r['residents'] ? 'answer their post within the half hour, day or night.' : 'will read it.') . " You get an event when they decide. <a href='gangcentral.php?view=letters'>Your letters</a>") : play_outcome('info', 'Not sent', e($r['why']));
         $text = $r['ok'] ? '' : text_clean($text, true);
     }
 }
@@ -56,13 +56,14 @@ $fighters = [0];
 foreach ($best as $b) {
     array_push($fighters, ...array_keys($b['us'] + $b['them']));
 }
-// in one question: this page of members, the names of who else is fighting its wars, when the reader last walked out of it, and promises kept and broken
-$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => []];
+// in one question: this page of members, the names of who else is fighting its wars, when the reader last walked out of it, promises kept and broken, and what residents in it think of the reader
+$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => [], 'likes' => []];
 $cols = '`userid`, `username`, `level`, `daysingang`, `laston`, `hospital`, `jail`';
 foreach ($db->all("(SELECT 'member' AS `what`, {$cols} FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid` = ? DESC, `daysingang` DESC, `level` DESC, `userid` LIMIT " . GANG_MEMBERS_PAGE . ' OFFSET ' . ($page - 1) * GANG_MEMBERS_PAGE . ")
     UNION ALL (SELECT 'fighter', {$cols} FROM `users` WHERE `userid` IN (" . implode(', ', $fighters) . "))
     UNION ALL (SELECT 'left', `userid`, '', 0, 0, `at`, 0, 0 FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?)
-    UNION ALL (SELECT 'word', COALESCE(SUM(`kept` = 1), 0), '', COALESCE(SUM(`kept` = 0), 0), 0, 0, 0, 0 FROM `v4_pact_book` WHERE `gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $id]) as $r) {
+    UNION ALL (SELECT 'word', COALESCE(SUM(`kept` = 1), 0), '', COALESCE(SUM(`kept` = 0), 0), 0, 0, 0, 0 FROM `v4_pact_book` WHERE `gang` = ?)
+    UNION ALL (SELECT 'likes', COALESCE(SUM(`b`.`standing`), 0), '', 0, 0, 0, 0, 0 FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $id, $userid, $id]) as $r) {
     $rows[$r['what']][] = $r;
 }
 $members = $rows['member'];
@@ -88,7 +89,9 @@ if ($mine === $id) {
 }
 echo "<p class='gang-back'><a href='gangcentral.php'>Every gang</a></p>{$said}" . gang_banner($g, '<p>' . gang_grade_show((int)$g['grade']) . " <span class='quiet'>{$rank['says']}." . ((int)$g['grade_best'] > (int)$g['grade'] ? ' They have been called ' . MCC_GANG_GRADES[(int)$g['grade_best']][0] . '.' : '') . "</span></p>") . "<div class='gang'><div class='gang-side'>" . crew_defs() . crew_front($g, crew_known([$g])[$id], $foot, '', true);
 if ($ask) {
-    echo talk_form("gangs.php?action=apply&ID={$id}", "<h4 id='ask'>" . ($door === 'open' ? 'Or ask first' : 'Ask to join') . "</h4><label for='gang-why'>Why should they take you?</label><textarea id='gang-why' name='application' rows='4' maxlength='" . MCC_CREW_ASK_MAX . "' required>" . text_show($text) . "</textarea><button type='submit'" . ($door === 'open' ? " class='ghost'" : '') . '>Send it</button><p class="quiet">They see your level, the money you carry and what you write. Yes or no, you are told.</p>', [], 'gang-apply');
+    // some of the residents' gangs want to know somebody first. Better heard here than from a no three days before they can ask again
+    $short = $g['charter'] !== null && (int)($rows['likes'][0]['userid'] ?? 0) < (int)(resident_charter($g['charter'])[5] ?? 0);
+    echo talk_form("gangs.php?action=apply&ID={$id}", "<h4 id='ask'>" . ($door === 'open' ? 'Or ask first' : 'Ask to join') . "</h4><label for='gang-why'>Why should they take you?</label><textarea id='gang-why' name='application' rows='4' maxlength='" . MCC_CREW_ASK_MAX . "' required>" . text_show($text) . "</textarea><button type='submit'" . ($door === 'open' ? " class='ghost'" : '') . '>Send it</button><p class="quiet">They see your level, the money you carry and what you write. Yes or no, you are told.</p>' . ($short ? "<p class='quiet'>As things stand they would say no. <a href='residents.php'>Do one of them a good turn</a> first: a job they need done, or a way out of a cell.</p>" : ''), [], 'gang-apply');
 }
 if ($g['charter'] === null && $door !== '' && (string)$g['pitch'] !== '' && $mine !== $id) {
     echo "<div class='gang-report' id='report'>" . talk_form("gangs.php?action=report&ID={$id}", "<button class='ghost'>Report the card</button>") . ($staff ? talk_form("gangs.php?action=strike&ID={$id}", "<button class='danger'>Take the card down</button>") : '') . '</div>';
@@ -100,7 +103,7 @@ echo '</div><div>' . face_wars($g, $wars, $best, array_column($rows['fighter'], 
 echo pact_record_line($id, ['kept' => (int)$rows['word'][0]['userid'], 'broken' => (int)$rows['word'][0]['level']]) . '</section>' . face_old_wars(gang_old_wars($id, 5)) . "<section><h4 id='members'>Members</h4>" . ($members ? "<ul class='people'>" : "<p class='quiet'>Nobody is left in it.</p>");
 foreach ($members as $r) {
     $role = (int)$r['userid'] === (int)$g['gangPRESIDENT'] ? "<span class='tag gold'>President</span> " : ((int)$r['userid'] === (int)$g['gangVICEPRES'] ? "<span class='tag gold'>Vice-president</span> " : '');
-    echo people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_status($r), '', (int)$r['userid'] === $userid);
+    echo people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_state($r), '', (int)$r['userid'] === $userid);
 }
 echo ($members ? '</ul>' : '') . talk_pager($page, $pages, fn (int $n): string => "gangs.php?action=userlist&ID={$id}&p={$n}") . '</section></div></div>';
 $h->endpage();

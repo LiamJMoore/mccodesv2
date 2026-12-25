@@ -303,7 +303,7 @@ function feed_news(int $from, int $now, array &$s): array
         }
         $eight = $day + 8 * 3600;
         if ($eight > $from && $eight <= $now && $eight > $now - 4 * 3600) {
-            $n = $db->row('SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ?) AS `fights`, (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0) AS `ward`',
+            $n = $db->row('SELECT (SELECT COUNT(*) FROM `attacklogs` WHERE `time` >= ? AND `time` < ? AND ' . MCC_FIGHT_PLAYERS_SQL . ') AS `fights`, (SELECT COUNT(*) FROM `users` WHERE `jail` > 0 AND `fedjail` = 0 AND `user_level` <> 0) AS `jail`, (SELECT COUNT(*) FROM `users` WHERE `hospital` > 0 AND `user_level` <> 0) AS `ward`',
                 [strtotime('-1 day', $day), $day]);
             if ((int)$n['fights'] > 1) {
                 $add('tally', 38, array_map('number_format', array_map('intval', $n)), $eight);

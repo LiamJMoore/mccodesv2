@@ -7,7 +7,8 @@ declare(strict_types=1);
  * There is one plan for each moment of a fight: while they stand well, when they are badly hurt, and when the other one is. A plan
  * leans on the weights in fight_wants() and never fixes a move, so whoever attacks still sees each move coming and can still answer
  * it. The orders are copied into the fight when it starts: a change of mind counts from the next one. Somebody who has left none
- * fights exactly as everybody did before there were any. So do residents, and the marks of the night work: they have no orders.
+ * fights exactly as everybody did before there were any. So do the marks of the night work: they have no orders. Residents have
+ * some, by their temper (resident_orders, ResidentGear.php), and when one of them starts on a player it is the player's that count.
  *
  * What a plan is worth, in points on the chance of still standing, against an equal (tests/v4/orders_odds.php plays it):
  *

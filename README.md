@@ -22,11 +22,15 @@ Then log in and open the control room from the menu. Three things to do before y
 - **What staff are paid each day**, on the ladder. The starting amounts are generous.
 - **Economy, The store, Setting up:** how to take money. It walks through Stripe step by step, in test mode first. PayPal is optional. Have the wording beside the pay button checked, and ask an accountant about VAT.
 
-For notifications on players' phones, add one more line to the timer:
+## The city's clock
+
+One line in your host's cron page (**Cron Jobs** in cPanel) keeps the city going with nobody in it: energy and jail, shares, auctions, wars, the residents, notifications on players' phones.
 
 ```
-* * * * * php /path/to/push_run.php code=THE_CODE_IN_CONFIG_PHP
+* * * * * php /path/to/clock.php code=THE_CODE_IN_CONFIG_PHP
 ```
+
+A host that can only fetch an address can fetch `https://your.game/clock.php?code=THE_CODE_IN_CONFIG_PHP` once a minute. The staff panel has the exact line, under **Residents**, and says whether it works. Without it the game runs from visitors' page loads. An older game's four `CronHandler.php` lines and `push_run.php` still work, but do less: this one line takes their place.
 
 ## Upgrading
 

@@ -13,6 +13,8 @@
 .db-state dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .db-state dt{color:var(--mute)}.db-state dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .db-state small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.db-money{grid-column:1/-1}
+@media (min-width:641px){.db-money dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 34px}.db-money dl>div{display:block}}
 .db-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px 34px;margin:0 0 18px}
 .page .dash-chart{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .dash-chart figcaption{font-size:14px;letter-spacing:0}.dash-chart figcaption b{font:900 22px/1 var(--disp);color:var(--ink)}

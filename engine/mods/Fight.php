@@ -398,8 +398,8 @@ function fight_start(int $userid, int $target, bool $again = false): array|strin
         if ($man !== null) {
             $them['kit']['man'] = $man;
         }
-        // how the other one fights: their orders if they are a player and have left some, their habit if they belong to the tent
-        $them['kit'] += (int)$them['user_level'] > 0 ? array_filter(['orders' => orders_of($target)]) : array_filter(['habit' => tent_habit_of($them)]);
+        // how the other one fights: their orders if they are a player and have left some, a resident's temper, their habit if they belong to the tent
+        $them['kit'] += array_filter((int)$them['user_level'] > 0 ? ['orders' => orders_of($target)] : (resident_named($them['username']) ? ['orders' => resident_orders($target)] : ['habit' => tent_habit_of($them)]));
         $f = ['attacker' => $userid, 'defender' => $target, 'city' => (int)$me['location'], 'state' => 'on', 'turn' => 0, 'a_hp' => (int)$me['hp'], 'a_max' => $me['kit']['max'], 'a_edge' => (int)($me['kit']['open'] ?? 0),
             'd_hp' => (int)$them['hp'], 'd_max' => $them['kit']['max'], 'd_edge' => (int)($them['kit']['open'] ?? 0), 'tell' => '', 'slot' => (string)array_key_first($me['kit']['weapons']), 'pace' => fight_pace($me['kit'], $them['kit']),
             'kit' => ['a' => $me['kit'], 'd' => $them['kit'], 'from' => [(int)$me['hp'], (int)$them['hp']], 'place' => arms_where([$me, $them])], 'log' => [], 'started' => $now, 'acted' => $now];

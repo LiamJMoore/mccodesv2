@@ -137,31 +137,7 @@ if (schema_behind()) {
     schema_upgrade();          // the game's database is behind the engine: bring it up to date, once
 }
 $MCC_CLOCK_QUERIES = $db->num_queries;           // what the city's clock asks of the database is counted apart from what the page asks (header.php)
-if (($set['engine_turf_week'] ?? '') !== turf_week()) {
-    backstage(turf_settle(...));             // a new week: pay the gangs that held each city last week
-}
-if (($set['engine_lotto_day'] ?? '') !== date('Y-m-d')) {
-    backstage(lotto_settle(...));            // a new day: draw yesterday's lottery
-}
-if (($set['engine_snapshot_day'] ?? '') !== date('Y-m-d')) {
-    backstage(dash_snapshot(...));           // the first page load of the day records the game's totals for the staff dashboard
-}
-if (time() >= (int)($set['engine_city_due'] ?? 0)) {
-    backstage(city_tick(...));               // the Most Wanted and the city's happenings: whatever is due
-}
-if ((int)($set['engine_stock_tick'] ?? 0) < intdiv(time(), MCC_STOCK_TICK)) {
-    backstage(stocks_clock(...));            // a quarter of an hour has gone: prices move on the exchange (engine/mods/Stocks.php)
-}
-if (time() >= (int)($set['engine_coin_due'] ?? PHP_INT_MAX)) {
-    backstage(fn () => ledger_as('crypto.php', coins_tick(...)));              // the coins move every five minutes, and whoever was waiting for a price gets it (engine/mods/Coins.php)
-}
-if (time() >= (int)($set['engine_contest_due'] ?? PHP_INT_MAX)) {
-    backstage(contest_tick(...));            // a contest is due to start or to be settled (engine/mods/Contests.php)
-}
-if (($set['engine_staff_week'] ?? '') !== staff_week() || ($set['engine_staff_month'] ?? '') !== date('Y-m')) {
-    backstage(staff_settle(...));            // a new week or month: staff wages, and the member of the month (engine/mods/StaffCareer.php)
-}
-backstage(owed_again(...));     // money owed for a week that is over, if paying it broke half way (engine/mods/Owed.php)
+city_wound();              // whatever is due for everybody: engine/mods/Clock.php
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {

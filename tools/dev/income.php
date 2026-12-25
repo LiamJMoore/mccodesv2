@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers', 'mods/SyndicatePlans', 'mods/Syndicate'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers', 'mods/SyndicatePlans', 'mods/Syndicate', 'mods/ResidentFirms'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
@@ -91,6 +91,10 @@ foreach ($rows as $name => $r) {
     }
 }
 $print('All of that beside it', $sum);
+// a wage too, for a post in a resident's company (engine/mods/ResidentFirms.php): it asks for nothing, like the city's. Shown and judged by itself, so that it makes no room
+// for anything else: the rest must be within bounds without it, and all of it together with it
+$post = array_combine($levels, array_map(fn (int $l): float => ordinary_day($l) * MCC_RESIDENT_POST_PAY / 100, $levels));
+$print("A post in a resident's company", $post);
 echo str_pad('  as a share of the day', 28);
 foreach ($levels as $l) {
     $share = $sum[$l] / $day[$l];
@@ -99,11 +103,15 @@ foreach ($levels as $l) {
     if ($share > ($l < 10 ? 3.75 : 3.25)) {
         $bad[] = $l;
     }
+    if (($sum[$l] + $post[$l]) / ($day[$l] + $post[$l]) > ($l < 10 ? 3.75 : 3.25) || $post[$l] > 0.05 * $day[$l]) {
+        $bad[] = "{$l} (the post)";
+    }
     foreach ($rows as $name => $r) {
         if ($l >= 10 && $r[$l] > 1.25 * $day[$l]) {
             $bad[] = "{$l} ({$name})";
         }
     }
 }
+echo "\n", str_pad('  and with the post', 28), implode('', array_map(fn (int $l): string => str_pad(round(($sum[$l] + $post[$l]) / $day[$l] * 100) . '%', 12, ' ', STR_PAD_LEFT), $levels));
 echo "\n", $bad ? 'TOO MUCH at level ' . implode(', ', $bad) . "\n" : "Within bounds.\n";
 exit($bad ? 1 : 0);

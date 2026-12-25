@@ -224,7 +224,7 @@ function tender_fill(): void
 {
     global $db;
     $words = tender_words();
-    $kinds = array_column($db->all("SELECT `kind`, COUNT(*) AS `n` FROM `v4_firms` WHERE `state` = 'open' GROUP BY `kind`"), 'n', 'kind');
+    $kinds = array_column($db->all("SELECT `kind`, COUNT(*) AS `n` FROM `v4_firms` WHERE `state` = 'open' AND `npc` = 0 GROUP BY `kind`"), 'n', 'kind');
     $open = array_column($db->all("SELECT `grp`, COUNT(*) AS `n` FROM `v4_tenders` WHERE `state` = 'open' GROUP BY `grp`"), 'n', 'grp');
     $recent = array_column($db->all('SELECT `work` FROM `v4_tenders` ORDER BY `id` DESC LIMIT 24'), 'work');
     $busy = array_column($db->all("SELECT DISTINCT `client` FROM `v4_tenders` WHERE `state` = 'open'"), 'client');
@@ -493,8 +493,8 @@ function tender_bid(int $userid, int $firm, int $tender, int $price, string $pac
         $owners = [$userid];
         foreach ($mates as $id) {
             $x = firm_get($id);                                    // looked at, not touched: they decide for themselves
-            if ($x === null || $x['state'] === 'closed' || in_array((int)$x['owner'], $owners, true)) {
-                $out = 'You can only share it with companies that belong to other people, one each.';
+            if ($x === null || $x['npc'] || $x['state'] === 'closed' || in_array((int)$x['owner'], $owners, true)) {
+                $out = 'You can only share it with companies that belong to other players, one each.';
                 return false;
             }
             $why = tender_unfit($x, $t, false);

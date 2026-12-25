@@ -99,6 +99,9 @@ def drawing(a):
         for ($i = 1; $i < 60; $i++) { $p = person_clean(person_from($i)); $q = person_decode(person_encode($p)); ksort($p['wear']); ksort($q['wear']); $round += array_diff_key($p, ['signs' => 1]) == array_diff_key($q, ['signs' => 1]) ? 1 : 0; }
         echo json_encode([$n, array_slice($bad, 0, 8), $round]);""")
     n, bad, whole = json.loads(out)
+    fits = php("""$bad = 0; $soft = function (int $id): bool { $r = art_random($id * 131 + 17); $r(0, 9); return $r(0, 1) === 1; };
+        for ($i = 1; $i < 1500; $i++) { $bad += $soft(person_seed($i, 'Female')) ? 0 : 1; $bad += $soft(person_seed($i, 'Male')) ? 1 : 0; $bad += person_seed($i, '') === $i ? 0 : 1; } echo $bad;""")
+    check(fits == "0", "a resident's face goes with the name they were given, and a player's is the one they always had", fits)
     check(n > 350 and bad == [], f"{n} drawings: every choice, piece, pose and place is well-formed", bad)
     check(whole == 59, "a person written as a code for the mirror comes back the same", whole)
     for path, what in (("k=face&id=2", "a player"), ("k=face&id=900003", "somebody in the story"), ("k=face&id=500000044", "one of the Outfit"), ("k=figure&id=2", "a figure"), ("k=try&c=%3Cscript%3E", "a nonsense code"), ("k=photo&id=999999", "a print that is not there")):
@@ -129,7 +132,7 @@ def studio(a, b, c, more):
 
     v1 = one("SELECT changed FROM v4_looks WHERE userid = 2")
     other = b.get("/viewuser.php?u=2")[2]
-    check(f"id=2&amp;v={v1}" in other and "id=3&amp;v=2'" in other, "other players' pages ask for the new picture, and for everybody else's old one")
+    check(f"id=2&amp;v={v1}" in other and f"id=3&amp;v={php('echo MCC_PERSON_ART;')}'" in other, "other players' pages ask for the new picture, and for everybody else's old one")
     sql("UPDATE v4_looks SET wet = 1 WHERE userid = 2")
     barber = 80 + 15 * int(one("SELECT level FROM users WHERE userid = 2"))
     r = post(a, "/looks.php?at=face", do="save", hair="bald", tint="red")

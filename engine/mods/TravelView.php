@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 /** Drawings for journeys: the chart, and what crosses it. Worked out from the cities' numbers; nothing is stored. */
 
-/** Every city: [id => ['name', 'desc', 'level', 'people', 'place']], in the order of the line. One query. */
+/** Every city: [id => ['name', 'desc', 'level', 'people' (players), 'folk' (residents), 'place']], in the order of the line. One query. */
 function travel_cities(): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`citydesc`, `c`.`cityminlevel`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`location` = `c`.`cityid` AND `u`.`user_level` <> 0) AS `people` FROM `cities` AS `c` ORDER BY `c`.`cityminlevel`, `c`.`cityid`') as $c) {
-        $out[(int)$c['cityid']] = ['name' => (string)$c['cityname'], 'desc' => (string)$c['citydesc'], 'level' => (int)$c['cityminlevel'], 'people' => (int)$c['people'], 'place' => travel_place((int)$c['cityid'])];
+    foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`citydesc`, `c`.`cityminlevel`, COALESCE(`n`.`people`, 0) AS `people`, COALESCE(`n`.`folk`, 0) AS `folk` FROM `cities` AS `c`
+        LEFT JOIN (SELECT `location`, SUM(`user_level` <> 0) AS `people`, SUM(`user_level` = 0 AND `username` LIKE ?) AS `folk` FROM `users` GROUP BY `location`) AS `n` ON `n`.`location` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', ['%' . MCC_RESIDENT_MARK]) as $c) {
+        $out[(int)$c['cityid']] = ['name' => (string)$c['cityname'], 'desc' => (string)$c['citydesc'], 'level' => (int)$c['cityminlevel'], 'people' => (int)$c['people'], 'folk' => (int)$c['folk'], 'place' => travel_place((int)$c['cityid'])];
     }
     return $out;
 }

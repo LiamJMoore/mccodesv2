@@ -1,6 +1,6 @@
 <?php
 /**
- * A year of every kind of company under three owners:  php tools/dev/firms.php [--runs=20] [--days=365] [--kind=rig] [--size=1] [--rivals=0] [--loops] [--turns=one|help|spite]
+ * A year of every kind of company under three owners:  php tools/dev/firms.php [--runs=20] [--days=365] [--kind=rig] [--size=1] [--rivals=0] [--loops] [--turns=one|help|spite] [--residents]
  *
  *   neglect    looks in once a week, touches nothing but what has stopped, hired hands only
  *   average    looks in five days in seven, half the posts held by decent players, sensible settings, no timing
@@ -8,6 +8,7 @@
  * --turns adds what players who work there see to each day (engine/mods/FirmTurn.php): one of them choosing as it comes, the most that all of them together can add, or the most they can spoil.
  *
  * It runs engine/mods/Firm*.php as the game does and needs no database. --loops tries to make money out of nothing.
+ * --residents plays the companies residents run (engine/mods/ResidentFirms.php) instead: what they earn, and when they close.
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
@@ -29,7 +30,7 @@ if (!function_exists('patron_extra')) {                              // no datab
         return 0;
     }
 }
-$opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops', 'turns::']);
+$opt = getopt('', ['runs::', 'days::', 'kind::', 'size::', 'rivals::', 'loops', 'turns::', 'residents']);
 [$runs, $days, $size, $rivals] = [(int)($opt['runs'] ?? 20), (int)($opt['days'] ?? 365), (int)($opt['size'] ?? 1), (float)($opt['rivals'] ?? 0)];
 
 /** What a choice is worth, roughly, in ordinary days' takings: how a good owner picks. */
@@ -250,6 +251,72 @@ if (isset($opt['loops'])) {
     echo "A contract, a wage, a guard's price and the sale of a company move money from one player to another: what one gets is what the other put down.\n",
         $worst < 1000 ? "Nothing prints money.\n" : "SOMETHING PRINTS MONEY.\n";
     exit($worst < 1000 ? 0 : 1);
+}
+if (isset($opt['residents'])) {
+    require "{$root}/engine/helpers.php";
+    require "{$root}/engine/ResidentHooks.php";
+    require "{$root}/engine/mods/FirmDesk.php";
+    require "{$root}/engine/mods/ResidentFirms.php";
+    printf("%d companies of each, for up to %d days, with one person on the books. 'A day' is profit; the rest are companies closed: badly, because the owner had enough, or shuttered.\n%-18s", $runs, $days, 'kind');
+    foreach (['a good owner', 'a slack one'] as $who) {
+        printf('| %-14s %8s %5s %7s %5s %7s ', $who, 'a day', 'bad', 'enough', 'shut', 'median');
+    }
+    echo "\n";
+    foreach (array_keys(MCC_RESIDENT_FIRM_NAMES) as $kind) {
+        printf('%-18s', MCC_FIRMS[$kind]['name']);
+        foreach ([0, 1] as $slack) {
+            $ends = ['bad' => 0, 'enough' => 0, 'shut' => 0];
+            $lived = [];
+            $net = $n = 0;
+            for ($i = 0; $i < $runs; $i++) {
+                $f = ['kind' => $kind, 'name' => 'The Works', 'size' => 1, 'wa' => 0, 'wb' => 0, 'price' => 100, 'ads' => 0, 'upkeep' => 1, 'train' => 0, 'cover' => 0, 'wash' => 0, 'rough' => 0, 'rep' => 400, 'cond' => 900, 'morale' => 50, 'heat' => 0,
+                    'stars' => 5, 'pull' => 100, 'state' => 'open', 'till' => intdiv(MCC_FIRMS[$kind]['price'] * MCC_FIRMS[$kind]['float'], 100), 'tended' => 20000, 'st' => ['slack' => $slack] + firm_state_new($kind, 1)];
+                $post = array_key_first(MCC_FIRMS[$kind]['posts']);
+                $staff = [['userid' => 1, 'post' => $post, 'wage' => MCC_FIRMS[$kind]['posts'][$post][4], 'q' => 0.85]];
+                resident_firm_run($f);
+                $price = firm_prices_next([]);
+                $weeks = [];
+                $week = $black = 0;
+                for ($d = 20001; $d <= 20000 + $days; $d++) {
+                    $price = firm_prices_next($price);
+                    [$f, $r] = firm_day($f, $staff, ['day' => $d, 'dow' => firm_dow($d), 'sky' => firm_throw_sky(), 'news' => firm_throw_news(), 'price' => $price, 'crowd' => 1.0]);
+                    $x = $r['sales'] + $r['other'] - $r['goods'] - $r['wages'] - $r['hands'] - $r['running'] - $r['fees'] - $r['upkeep'] - $r['losses'];
+                    [$net, $n, $week, $black] = [$net + $x, $n + 1, $week + $x, $black + ($x >= 0 ? 1 : 0)];
+                    if (firm_dow($d) === 7) {
+                        $f['stars'] = firm_standing($f, (int)$week, $black, firm_crew($f, $staff));
+                        $weeks = [$f['stars'], ...array_slice($weeks, 0, 1)];
+                        $week = $black = 0;
+                    }
+                    if ($f['state'] !== 'open') {
+                        $ends['shut']++;
+                        break;
+                    }
+                    $why = resident_firm_fails($f, $d - 20000, $weeks, false);
+                    if ($why !== '') {
+                        $ends[str_contains($why, 'well enough') ? 'enough' : 'bad']++;
+                        break;
+                    }
+                    if (!$slack || $d - $f['tended'] >= 5) {
+                        $f['tended'] = $d;
+                        resident_firm_run($f);
+                        if (!$slack && $f['cond'] < 600) {
+                            $f['till'] -= (int)round(firm_gross($f) * (950 - $f['cond']) / 1000 * 1.6);
+                            $f['cond'] = 950;
+                        }
+                        $keep = resident_firm_float($f, $staff[0]['wage']);
+                        if ((int)($f['st']['arrears'] ?? 0) === 0 && $f['till'] - $keep >= firm_gross($f) / 4) {
+                            $f['till'] = $keep;
+                        }
+                    }
+                }
+                $lived[] = $d - 20000;
+            }
+            sort($lived);
+            printf('| %-14s %8s %5d %7d %5d %6dd ', '', number_format($net / max(1, $n)), $ends['bad'], $ends['enough'], $ends['shut'], min($days, $lived[intdiv($runs, 2)]));
+        }
+        echo "\n";
+    }
+    exit(0);
 }
 printf("%d years of each, size %d, %.0f rivals of the same size. Profit a day over the whole year, in the till after everything; 'back' is the day the opening price has been earned.\n", $runs, $size, $rivals);
 printf("%-17s %5s %11s | %-31s | %-31s | %-31s\n%-35s | %9s %10s %5s %4s | %9s %10s %5s %4s | %9s %10s %5s %4s\n", 'kind', 'level', 'price', 'neglect', 'average', 'excellent', '', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std', 'a day', 'a year', 'back', 'std');

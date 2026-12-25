@@ -10,7 +10,7 @@
 .felt .l-pact{stroke:var(--acc)}.felt .l-quiet{stroke:var(--acc3);stroke-dasharray:1 9}.felt .l-war{stroke:var(--bad);stroke-width:6}.felt .l-broken{stroke:#9A9484;stroke-dasharray:14 10;stroke-width:3}
 .seat{position:absolute;display:flex;flex-direction:column;align-items:center;width:124px;margin:-24px 0 0 -62px;text-align:center;text-decoration:none}
 .seat .crest{position:relative;display:block}.seat span{position:relative;margin:3px 0 0;padding:2px 7px;border-radius:3px;background:#0B0B0D;color:var(--ink);font:600 13px/1.25 var(--body);max-width:100%;overflow-wrap:anywhere}
-.seat.mine span{background:var(--acc);color:var(--on-gold)}.seat:hover span{text-decoration:underline}
+.seat.mine span{background:var(--acc);color:var(--on-gold)}.seat.mine span *{color:inherit;border-color:currentColor}.seat:hover span{text-decoration:underline}
 .table-map figcaption{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 0;color:var(--mute);font-size:14px}.table-map figcaption span::before{content:"";display:inline-block;width:26px;margin:0 8px 0 0;vertical-align:middle;border-top:4px solid var(--acc)}
 .table-map .k-war::before{border-top:6px solid var(--bad)}.table-map .k-broken::before{border-top:3px dashed #9A9484}.table-map .k-quiet::before{border-top:4px dotted var(--acc3)}
 
@@ -36,7 +36,7 @@
 .book{list-style:none;margin:0;padding:0}.book li{display:grid;grid-template-columns:96px 92px minmax(0,1fr);gap:14px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}.book p{margin:0;max-width:none}.book time{color:var(--mute)}
 .mark{display:inline-flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap}.kept .mark{color:var(--good)}.broke .mark{color:var(--bad)}
 @media(max-width:760px){
-  .felt{height:560px}.seat{width:92px;margin-left:-46px}.seat span{font-size:12px;padding:2px 4px}
+  .felt{height:560px}.seat{width:92px;margin-left:-46px}.seat span{font-size:12px;padding:2px 4px}.table-map:has(a:nth-of-type(11)) .felt{height:680px}.seat:nth-of-type(11),.seat:has(~.seat:nth-of-type(11)),.seat:nth-of-type(11)~.seat{width:74px;margin-left:-37px}.seat:nth-of-type(11) span,.seat:has(~.seat:nth-of-type(11)) span,.seat:nth-of-type(11)~.seat span{font-size:11px;padding:2px}
   .paper{padding:20px 18px 16px}.sums{grid-template-columns:minmax(0,1fr)}.clause.pick{grid-template-columns:minmax(0,1fr)}.clause.pick select{width:100%}
   .book li{grid-template-columns:auto 1fr;gap:2px 14px}.book p{grid-column:1/-1}.paper footer button{width:100%}.paper footer form{width:100%}
 }

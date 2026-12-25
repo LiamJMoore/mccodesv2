@@ -347,7 +347,7 @@ function siege_call(int $gang, int $by, int $precinct, int $foe, int $day, int $
         if ($foe === 0) {
             $temper = $held['mob']['temper'];
         } elseif ($theirs) {
-            $temper = ['tally' => 'rich', 'lamps' => 'loyal', 'choir' => 'hot', 'eels' => 'sly', 'widow' => 'rich'][(string)$db->value('SELECT `charter` FROM `v4_resident_gangs` WHERE `gang` = ?', [$foe], '')] ?? 'mixed';
+            $temper = ['tally' => 'rich', 'lamps' => 'loyal', 'choir' => 'hot', 'eels' => 'sly', 'widow' => 'rich'][pact_manner($foe)] ?? 'mixed';
         }
         $ground = siege_ground($precinct);
         $them = $foe > 0 ? $gangs[$foe]['gangNAME'] : e($held['mob']['name']);

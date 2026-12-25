@@ -130,7 +130,7 @@ if ($desk) {
     echo spy_view_desk(['gang' => $gang, 'members' => $members, 'traces' => $traces, 'stories' => spy_stories($gang, $now), 'hearing' => $hearing, 'past' => array_slice(array_filter($heard, fn (array $h): bool => $h['live'] === null), 0, 6)], $now);
 }
 $targets = $office || (!$spying && $gang === 0) ? $db->all('SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `x`.`charter`, COUNT(*) AS `size` FROM `gangs` AS `g` INNER JOIN `users` AS `u` ON `u`.`gang` = `g`.`gangID` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID`
-    WHERE `g`.`gangID` <> ? GROUP BY `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `x`.`charter` HAVING `size` >= ? ORDER BY `size` DESC, `g`.`gangID` LIMIT 200', [$gang, MCC_SPY_SIZE]) : [];
+    WHERE `g`.`gangID` <> ? GROUP BY `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `x`.`charter` HAVING `size` >= ? ORDER BY `x`.`charter` IS NOT NULL, `size` DESC, `g`.`gangID` LIMIT 200', [$gang, MCC_SPY_SIZE]) : [];
 if ($office) {
     $agents = $db->all("SELECT `s`.*, COALESCE(`u`.`username`, 'Somebody who is gone') AS `username`, (SELECT MAX(`p`.`signed`) FROM `v4_pacts` AS `p` WHERE `p`.`state` = 'on' AND ((`p`.`a` = `s`.`home` AND `p`.`b` = `s`.`target`) OR (`p`.`b` = `s`.`home` AND `p`.`a` = `s`.`target`)) AND `p`.`terms` LIKE '%\"spies\"%') AS `promised` FROM `v4_spies` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`home` = ? AND `s`.`role` <> 'plain' AND `s`.`handler` > 0 AND (`s`.`live` = 1 OR `s`.`state` = 'asked' OR `s`.`ended` > ?) ORDER BY `s`.`id` DESC LIMIT 6", [$gang, $now - 14 * 86400]);
     $letters = [];

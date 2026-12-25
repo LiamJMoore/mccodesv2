@@ -28,7 +28,7 @@ function yg_home(array $y): void
     global $db, $userid;
     [$g, $members] = [$y['gang'], $y['members']];
     $gid = (int)$g['gangID'];
-    $rooms = array_map('intval', array_column(array_map(fn (string $r): array => explode(':', $r), array_filter(explode(',', (string)(tonight_book($gid, (int)$userid)['rooms'] ?? '')))), 1, 0)) + array_fill_keys(array_keys(MCC_HQ_ROOMS), 0);
+    $rooms = array_map('intval', array_column(array_map(fn (string $r): array => explode(':', $r), array_filter(explode(',', (string)(war_night_book($gid, (int)$userid)['rooms'] ?? '')))), 1, 0)) + array_fill_keys(array_keys(MCC_HQ_ROOMS), 0);
     $works = $g['room'] !== null ? $g : null;
     $here = array_map(fn (array $m): int => (int)$m['userid'], array_values(array_filter($members, 'yg_is_here')));
     $built = count(array_filter($rooms));
@@ -37,7 +37,8 @@ function yg_home(array $y): void
     if ($roll !== null && $roll['count'] > 0) {
         echo yg_roll($roll);
     }
-    $goal = gang_goal($g, count($members), $y['board']);
+    // residents do nothing that a week's goal counts, so it is made for the players there are
+    $goal = gang_goal($g, count(array_filter($members, fn (array $m): bool => !resident_named($m['username']))), $y['board']);
     echo "<section class='yg-goal'><h4>This week</h4><p>" . $goal['text'] . '. ' . number_format($goal['have']) . ' so far.</p>' . yg_bar($goal['have'], (int)$goal['target'], number_format($goal['have']) . ' of ' . number_format((int)$goal['target']))
         . '<p class="quiet">' . ((int)$goal['paid'] === 1 ? money_formatter((int)$goal['money']) . ' is in the vault for it. A new one on Monday.' : money_formatter((int)$goal['money']) . ' to the vault when it is done.') . '</p></section>';
     $mine = $y['board'][$userid] ?? ['points' => 0, 'did' => []];
@@ -61,7 +62,7 @@ function yg_home(array $y): void
         echo '<li>' . ($who !== null ? art_face_img((int)$who['userid'], 44) . '<span>' . gang_player_link((int)$who['userid'], $who['username']) . "<small>{$word}</small></span>" : "<span>Nobody<small>{$word}</small></span>") . '</li>';
     }
     echo '</ul>';
-    $held = array_map(e(...), array_filter(explode('|', (string)(tonight_book($gid, (int)$userid)['held'] ?? ''))));
+    $held = array_map(e(...), array_filter(explode('|', (string)(war_night_book($gid, (int)$userid)['held'] ?? ''))));
     echo '<h4>Cities you hold</h4><p>' . ($held ? implode(', ', $held) : "<span class='quiet'>None this week.</span>") . " <a href='turf.php'>Territory</a></p></aside></div>";
 }
 

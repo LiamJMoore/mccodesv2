@@ -322,6 +322,9 @@ function firm_staff_page(array $f, array $me, string $say): string
     $token = request_csrf_code('business');
     $form = fn (string $inner, array $hidden): string => play_form("business.php?f={$id}&t=crew", 'business', $inner, $hidden + ['f' => $id, 't' => 'crew'], '', $token);
     $o = '<h3>' . e($f['name']) . "</h3><p class='lede'>You work here. " . MCC_FIRMS[$f['kind']]['posts'][$me['post']][0] . ', ' . money_formatter($me['wage']) . " a day. <a href='firms.php?t=post#today'>" . (empty($me['waits']) ? 'Your post' : 'Something has come up at your post') . "</a></p>{$say}<div class='co co-crew'>";
+    if ($f['npc']) {
+        return $o . resident_firm_crew_html($f, $uid) . '</div>';
+    }
     if (!firm_hands($f)) {
         return $o . '<p>The others are hired hands. They come, they do it, they go, and nobody has ever asked what they are called. That is for the owner to change.</p></div>';
     }
