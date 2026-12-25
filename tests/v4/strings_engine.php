@@ -295,7 +295,7 @@ for ($h = 0; $h <= 24 * 11 && strings_on(true); $h++) {
     }
     $beds = max($beds, $one('SELECT COUNT(*) FROM `v4_string_sick` WHERE `string` = ? AND `state` = 1', [$sid]));
     if ($h === 30) {
-        $gone = $one('SELECT `s`.`userid` FROM `v4_string_sick` AS `s` WHERE `s`.`string` = ? AND `s`.`state` < 2 AND `s`.`userid` NOT IN (SELECT `gangPRESIDENT` FROM `gangs`) AND `s`.`userid` NOT IN (SELECT `owner` FROM `v4_firms` WHERE `owner` IS NOT NULL) LIMIT 1', [$sid]);
+        $gone = $one('SELECT `s`.`userid` FROM `v4_string_sick` AS `s` WHERE `s`.`string` = ? AND `s`.`state` < 2 AND `s`.`userid` NOT IN (SELECT `gangPRESIDENT` FROM `gangs`) AND `s`.`userid` NOT IN (SELECT `owner` FROM `v4_firms` WHERE `owner` IS NOT NULL) AND `s`.`userid` NOT IN (?, ?, ?, ?, ?) LIMIT 1', [$sid, $kindDon, $hardDon, $wetDon, $fourth, $ids[48]]);
         if ($gone > 0) {
             resident_depart($gone);
             $live--;
@@ -394,7 +394,7 @@ check((firm_get((int)$mine['id'])['st']['boost'] ?? []) === [], 'and a player\'s
 check($one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1') === $live, 'nobody is lost');
 check(string_votes($hardDon, $began)['kind'] < 0 && string_votes($kindDon, $began)['kind'] > 0 && string_votes(4, $began) === [], 'voters remember what their Don said, unless the Don is a player');
 $lines = $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `id` > ? AND `kind` IN ('flood', 'gate')", [string_get($fid)['log_from']]);
-check($lines >= 5 && $lines <= 30 && !str_contains(strtolower(implode(' ', array_column($db->all('SELECT `line` FROM `v4_power_log`'), 'line'))), 'staff'), 'the record has it, in so many lines and no more, and does not say who asked for it', $lines);
+check($lines >= 5 && $lines <= 30 && !preg_match('/\bstaff\b|administrator/i', implode(' ', array_column($db->all("SELECT `line` FROM `v4_power_log` WHERE `kind` IN ('flood', 'gate', 'sick', 'taken', 'war', 'fell') UNION ALL SELECT `text` FROM `v4_resident_news` WHERE `kind` = 'power'"), 'line'))), 'the record has it, in so many lines and no more, and does not say who asked for it', $lines);
 check($one("SELECT COUNT(*) FROM `v4_power_log` WHERE `line` LIKE '%{%'") === 0 && $one('SELECT COUNT(*) FROM `v4_resident_news` WHERE `text` LIKE \'%{%\'') === 0, 'every name is put in');
 $n = string_flood_shown(string_get($fid));
 check($n['facts'][0] === ['Had to leave', $left - 1] && count(string_shown(string_get($fid))['facts']) > 10 && array_sum($n['people']) === $left - 1 && count($n['gates']) === count($g), 'the staff page can see where everybody is', $n['people']);
