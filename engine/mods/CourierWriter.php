@@ -70,6 +70,16 @@ function courier_ai_address(string $text): bool
         || preg_match('~[\p{L}\p{N}_-][\s(]+(?:dot[\s)]+(?:' . $ends . ')|point[\s)]+(?:com|net|org))\b~iu', $text) === 1;
 }
 
+/** A text without the words that look like an address and were in what was sent: a gang may be called St.James Boys, and a story about it has to say so. The whole word has to be the same. */
+function courier_ai_known(string $text, string $sent): string
+{
+    $like = '~[\p{L}\p{N}_.:/@?&=#%+-]*\.[\p{L}\p{N}_.:/@?&=#%+-]+~u';
+    $bare = fn (string $w): string => rtrim($w, '.:?-');
+    preg_match_all($like, $sent, $m);
+    $was = array_fill_keys(array_map($bare, $m[0]), true);
+    return $was ? (string)preg_replace_callback($like, fn (array $w): string => isset($was[$bare($w[0])]) ? 'Somebody' . substr($w[0], strlen($bare($w[0]))) : $w[0], $text) : $text;
+}
+
 /**
  * Whether there is a character in it that the paper does not print: figures of another script or in small type, which nobody would check, what cannot be seen or turns the line round, wide letters,
  * and other dots. Letters and signs beyond the accents of Europe are let in only if they were in what was sent.
@@ -102,7 +112,7 @@ function courier_ai_check(array $out, array $lead): array|string
     $all = implode(' ', [$h, ...$p]);
     $read = writer_out($all);                            // as it will be read: a number for a letter is that letter
     $bare = (string)preg_replace('/\[\[p:\d+\]\]/', 'Somebody', $read);
-    if (preg_match('~[<>{}\[\]\\\\`*_|]~', $bare) || courier_ai_address($bare)) {
+    if (preg_match('~[<>{}\[\]\\\\`*_|]~', $bare) || courier_ai_address(courier_ai_known($bare, $sent))) {
         return 'it had markup or an address in it';
     }
     $before = courier_names_in([$lead['h'], ...$own]);

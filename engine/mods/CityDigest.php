@@ -41,7 +41,7 @@ function digest_span(int $seconds): string
     return $seconds >= 86400 ? kin_span($seconds) : "{$h} hour" . ($h === 1 ? '' : 's');
 }
 
-/** What players and the city did, best first and then in the order it happened: rows for wire_items(). Not their own lines, nor anybody who has asked to be left out. One query. */
+/** What players and the city did, best first and then in the order it happened: rows for wire_items(). Not their own lines, nor anybody who has asked to be left out. One query, and one more if there is anybody like that. */
 function digest_players(int $since, int $me, int $most, int $each): array
 {
     global $db;
@@ -49,7 +49,7 @@ function digest_players(int $since, int $me, int $most, int $each): array
     $rows = $db->all("(SELECT `w`.`id`, `w`.`kind`, `w`.`userid`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND `w`.`userid` <> ? AND `w`.`kind` <> 'arrival'
         AND (`w`.`userid` = 0 OR `u`.`userid` IS NOT NULL) AND " . MCC_WIRE_NOT_RESIDENTS . staff_off_boards() . " ORDER BY `w`.`id` DESC LIMIT 200) UNION ALL (SELECT 0, '', `h`.`userid`, '', 0, `h`.`username` FROM (" . MCC_COURIER_HUSH . ') AS `h`)', [$since, $me]);
     $hush = array_column(array_filter($rows, fn (array $w): bool => (int)$w['id'] === 0), 'username', 'userid');
-    $said = courier_hushed($hush);
+    $said = courier_hushed(courier_hush_had($hush));
     $deeds = array_column(DIRT_DEEDS, 6);
     $all = [];
     foreach ($rows as $w) {
@@ -85,14 +85,15 @@ function digest_best(array $all, int $most, array $caps): array
     return $out;
 }
 
-/** The residents' biggest stories, as rows for wire_items(), and how much of each there was, in words. One query. */
+/** The residents' biggest stories, as rows for wire_items(), and how much of each there was, in words. Not one about a player who is not to be named. One query. */
 function digest_residents(int $since, int $most, int $each, int $alike): array
 {
     global $db;
     $rows = $db->all('SELECT * FROM (SELECT (SELECT GROUP_CONCAT(`k`.`kind`, \':\', `k`.`n`) FROM (SELECT `kind`, COUNT(*) AS `n` FROM `v4_resident_news` WHERE `at` > ? GROUP BY `kind`) AS `k`) AS `counts`,
             (SELECT MAX(`id`) FROM `v4_resident_news`) AS `last`, (SELECT `at` FROM `v4_resident_news` WHERE `big` < 2 ORDER BY `at` LIMIT 1) AS `oldest`) AS `c`
         LEFT JOIN (SELECT `n`.`id`, `n`.`at`, `n`.`big`, `n`.`kind` AS `sort`, `n`.`a` AS `userid`, `n`.`text`, `u`.`username`, `n`.`b` AS `them`, `v`.`username` AS `them_name` FROM `v4_resident_news` AS `n` INNER JOIN `users` AS `u` ON `u`.`userid` = `n`.`a`
-            LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`b` AND `n`.`b` > 0 WHERE `n`.`at` > ? AND `n`.`big` >= 2 ORDER BY `n`.`big` DESC, `n`.`id` DESC LIMIT 200) AS `s` ON 1 = 1 ORDER BY `s`.`big` DESC, `s`.`id` DESC', [$since, $since]);
+            LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`b` AND `n`.`b` > 0 WHERE `n`.`at` > ? AND `n`.`big` >= 2
+            AND NOT (COALESCE(`v`.`user_level`, 0) <> 0 AND (`v`.`fedjail` > 0 OR EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`userid` = `v`.`userid` AND `p`.`perk` = \'unnamed\'))) ORDER BY `n`.`big` DESC, `n`.`id` DESC LIMIT 200) AS `s` ON 1 = 1 ORDER BY `s`.`big` DESC, `s`.`id` DESC', [$since, $since]);
     $all = array_map(fn (array $n): array => $n + ['kind' => resident_news_kind((string)$n['sort'])], array_filter($rows, fn (array $n): bool => $n['id'] !== null));
     // scuffles are cleared out of the book from the oldest on, so if the oldest there is happened since, there may have been more
     $over = (int)$rows[0]['last'] >= MCC_RESIDENT_NEWS_KEEP[0] && (int)$rows[0]['oldest'] > $since;
@@ -117,7 +118,7 @@ function digest_count(string $counts, bool $over): string
     return $last === null ? '' : ($out ? implode(', ', $out) . ' and ' : '') . $last;
 }
 
-/** Both lists under a heading of their own, short or in full. Two queries. */
+/** Both lists under a heading of their own, short or in full. Two queries, or three. */
 function city_digest(int $since, int $me, string $title, bool $all = false): string
 {
     $since = max($since, time() - MCC_DIGEST_BACK);

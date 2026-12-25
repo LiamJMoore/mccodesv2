@@ -434,6 +434,13 @@ check(!$past, 'an address or a figure is found however it is written, and letter
 $plain = ['The Late Tram wants $1,200 for it, and will not say why.', "The caf\u{e9} was shut\u{2026} and it\u{2019}s shut now.", "\u{201c}Come in the a.m. on Monday,\u{201d} said a man \u{2013} and went.", "The Caf\u{e9} \u{416}uk Boys were seen in Stra\u{df}e, by Mr. Moss and Mrs. Vane.", 'A word from Dot. Online they said nothing at all.', "Wait...and see. There was a dot on the map, near the shop.", "It was\u{a0}\u{a3}1,200, or 1,200\u{20ac}, they say.", 'He made his point online. Clubs shut. Shops too.'];
 $lost = array_filter(array_map($look, $plain), 'is_string');
 check(!$lost, 'and honest sentences are printed', $lost);
+$dots = [];
+foreach (['St.James Boys', 'J.R.Moss Crew', 'Dr.Dread', 'No.One', 'harrow.in'] as $n) {
+    $about = fn (string $s): array|string => courier_ai_check(['headline' => 'A quiet word in the evening', 'sentences' => [$s, 'Nobody was hurt, they say.', 'It is not over yet.']], ['h' => "{$n} say the word", 'f' => ['gang' => $n] + $lead['f']] + $lead);
+    $dots[$n] = [array_map(is_array(...), array_map($about, ["{$n} want it, and will not say why.", "Nobody has seen {$n}. The street is quiet.", "It was {$n}'s turn, they say."])),
+        array_map(is_array(...), array_map($about, ["{$n} want it, says harrow.info.", "Look at " . strtok($n, ' ') . "/win for it.", "Look at " . strtok($n, ' ') . ".info for it.", "Look at harrow-{$n} for it.", "Look at www.{$n}.com for it.", "Look at {$n}. com for it."]))];
+}
+check(!array_filter($dots, fn (array $d): bool => in_array(false, $d[0], true) || in_array(true, $d[1], true)), 'a gang with a dot in its name can be written about, and an address beside it still cannot', $dots);
 $was = [$set['writer_paper'] ?? '0', $_CONFIG['anthropic_key'] ?? ''];
 $_CONFIG['anthropic_key'] = 'sk-ant-' . str_repeat('x', 40);
 $asked = 0;
@@ -550,7 +557,60 @@ foreach (['Mara Vex', 'Rose', 'The'] as $n) {
 $name2('Mara Vex', true);
 $said = courier_hushed(courier_hush());
 check($said('sat up all night with Mara Vex and a kettle') && !$said('sat up with Mara Vex (resident)') && !$said('sat up with Mara Vexley'), 'a name that is nobody else\'s hides a line wherever it stands');
+// a gang or a company with their name in its own does not name them
+$db->insert('gangs', ['gangNAME' => 'Mara Vex Fan Club', 'gangDESC' => '', 'gangPREF' => '', 'gangSUFF' => '', 'gangMONEY' => 0, 'gangCRYSTALS' => 0, 'gangRESPECT' => 0, 'gangPRESIDENT' => 4, 'gangVICEPRES' => 4, 'gangCAPACITY' => 5, 'gangAMENT' => '']);
+$fan = courier_hushed(courier_hush());
+$open = array_filter(['sat up all night with Mara Vex and a kettle', 'does not remember Mara Vex, who carried them to where they are', 'mugged Mara Vex for $5', 'led Mara Vex Fan Club to war with Mara Vex'], fn (string $l): bool => !$fan($l));
+check(!$open && !$fan('led Mara Vex Fan Club to war with The Mob') && !$fan('led The Mob to war with the Mara Vex Fan Club'), 'a gang with their name in its own is heard of, and they are still not', array_values($open));
+$db->exec("DELETE FROM `gangs` WHERE `gangNAME` = 'Mara Vex Fan Club'");
 check($said("[[p:2]] stood outside", true) && !$said('[[p:3]] stood outside', true), 'and so does a mark for them, where marks are asked about');
+
+// ---- nor where the game says itself what they did: at the Dons' table, and to a resident they stood behind
+$weekly = ['v4_hall_terms', 'v4_hall_gov', 'v4_wire', 'v4_power_log', 'v4_resident_news', 'v4_tales', 'v4_tale_used'];
+$places = function (string $n) use ($db, $them, $tell, $weekly): array {
+    foreach ($weekly as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $from = time() - 60;
+    king_forgets(['userid' => 2, 'climber' => $them[0], 'since' => 1, 'seat' => '', 'done' => 9], $them[0], 'the Don of Harrow Cross', 'x', time());
+    $mine = [];
+    resident_news_out($mine);
+    $party = (string)array_key_first(hall_parties());
+    foreach (array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityid` LIMIT 3'), 'cityid') as $i => $city) {
+        $db->run('INSERT INTO `v4_hall_terms` (`city`, `week`, `userid`, `party`, `stance`, `stance_at`, `score`, `outof`, `promise`, `policy`) VALUES (?, ?, ?, ?, ?, 1, 5, 10, ?, ?)', [$city, turf_week(), [4, 2, 3][$i], $i < 2 ? $party : '', $i < 2 ? 'chair' : '', 'steady', 'steady']);
+        $i === 1 ? $seat = (int)$city : null;
+    }
+    hall_state(true);
+    $db->insert('v4_hall_gov', ['week' => turf_week(), 'began' => time() - 9000, 'next' => time() + 9000, 'line' => '', 'sour' => '', 'state' => 1, 'kind' => 'alone', 'party' => $party, 'partners' => '', 'head' => 4, 'seats' => 2, 'outof' => 3]);
+    dons_say(2, $seat, $party, 'out');
+    $all = array_column($db->all('SELECT `text` FROM `v4_wire`'), 'text');
+    $said = courier_hushed(courier_hush());
+    $s = [];
+    $paper = courier_gather($from, time() + 5);
+    $out = ['paper' => [$paper['stories'], $paper['lines']], 'feed' => feed_news($from, time() + 5, $s), 'missed' => digest_players($from, 3, 20, 20), 'residents' => digest_residents($from, 20, 20, 20)[0]];
+    $db->exec('UPDATE `v4_power_log` SET `at` = `at` - 10');
+    $tell();
+    $out['tales'] = $db->all("SELECT `head`, `body`, `watch` FROM `v4_tales` WHERE `kind` <> 'gone'");
+    $has = fn (mixed $o): int => (int)str_contains((string)json_encode($o, JSON_INVALID_UTF8_SUBSTITUTE), "{$n} got up from") + (int)str_contains((string)json_encode($o, JSON_INVALID_UTF8_SUBSTITUTE), "remember {$n},");
+    return [array_map($has, $out), count(array_filter($all, fn (string $l): bool => !$said($l) && (str_contains($l, "{$n} got up") || str_contains($l, "remember {$n},")))), count($all)];
+};
+foreach (['Wolf', 'Rose', 'The', 'Mara Vex'] as $n) {
+    $name2($n, false);
+    $open = $places($n);
+    courier_unname(2, true);
+    $gone = $db->all("SELECT `body` FROM `v4_tales` WHERE `kind` <> 'gone' AND `body` LIKE ?", ["%{$n} got up from%"]);
+    $shut = $places($n);
+    check(min($open[0]) > 0 && $open[1] === 2 && $shut[2] === 2 && !$gone && array_sum($shut[0]) === 0 && $shut[1] === 0, "\"{$n}\" gets up from the table and is forgotten by a resident by name, until they ask not to be named", [$open, $gone, $shut]);
+    $said = courier_hushed(courier_hush());
+    $kept2 = array_filter(["has started to talk about {$n} as if they had it coming", "has been sold by {$n}, who used to stand behind them", "is the Don of Vesper now, and has not forgotten {$n}, who carried them there", "is Don of Dons no longer. {$n} has changed chairs."], fn (string $l): bool => !$said($l));
+    check($kept2 === [], "nor is \"{$n}\" in the other things said of a player there", array_values($kept2));
+}
+$name2('Wolf', true);
+check(!courier_hushed(courier_hush())('is Don of Dons no longer. Old Wolf has changed chairs.'), 'and somebody else with the name in theirs is heard of');
+foreach ($weekly as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+hall_state(true);
 
 // ---- nor by the name they had before
 $name2('Tobias Reck', false);
@@ -561,6 +621,11 @@ $before = courier_hushed(courier_hush())('mugged Tobias Reck for $5');
 courier_unname(2, true);
 $said = courier_hushed(courier_hush());
 check($old[1] === 1 && !$before && $said('mugged Tobias Reck for $5') && $said('mugged Anna Lund for $5') && (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'") === 0, 'whoever has asked is not named by the name they had before either', $old);
+wire_post('fight', 4, 'mugged Tobias Reck for $900', 1);
+wire_post('fight', 4, 'mugged Finch for $900', 1);
+$missed = array_column(digest_players(time() - 60, 3, 20, 20), 'text');
+check($missed === ['mugged Finch for $900'], 'nor to somebody who has been away', $missed);
+$db->exec('DELETE FROM `v4_wire`');
 $db->exec("UPDATE `users` SET `username` = 'Tobias Reck' WHERE `userid` = 5");
 check(!courier_hushed(courier_hush())('mugged Tobias Reck for $5'), 'unless somebody else goes by it now');
 $db->exec("UPDATE `users` SET `username` = 'player4' WHERE `userid` = 5");

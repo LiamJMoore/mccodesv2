@@ -95,6 +95,12 @@ function courier_hush(): array
     foreach ($db->all(MCC_COURIER_HUSH) as $r) {
         $out[(int)$r['userid']] = (string)$r['username'];
     }
+    return courier_hush_had($out);
+}
+
+/** The same list with what they were called before, for whoever has read the names already. One query, or none. */
+function courier_hush_had(array $out): array
+{
     foreach ($out ? names_had() : [] as $i => $r) {
         isset($out[(int)$r['userid']]) ? $out[-1 - $i] = (string)$r['value'] : null;
     }
@@ -129,8 +135,14 @@ const MCC_COURIER_PLACES = [
     '~^(?:took|saw|had the winner at the big fight:) (?<n>.+?) (?:to|hold on to|knocked out) ~', '~^got (?<n>.+?) out of a cell$~', '~^brought in (?<n>.+), ~',
 ];
 
-/** Whether a name is made of the game's own words, or is in the name of a city, a gang, a company or a resident: then a line may have it in it and be about something else. */
-function courier_common(string $name): bool
+/** And where that is not at an end of the line, which may be part of a longer one: {n} is the name. What a Don does at the table (HallTable.php), and what residents say of whoever stood behind them (Kingmaker.php). */
+const MCC_COURIER_ROUND = '~(?:^|\. ){n} (?:has changed chairs|got up from the table)(?:\.|$)|has started to talk about {n} as if they had it coming|has been sold by {n}, who used to stand behind them|(?:does not remember|has not forgotten) {n}, who carried them |has {n} going round saying they are ~';
+
+/**
+ * Whether a name is made of the game's own words, or is in the name of a city or a resident: then a line may have it in it and be about something else. Anybody may give a gang or a company a name,
+ * so of those with this name in theirs a list comes back, the longest first: a line is about one of them only where all of its name stands there.
+ */
+function courier_common(string $name): bool|array
 {
     global $db;
     $words = once('courier_common', function (): array {
@@ -147,13 +159,18 @@ function courier_common(string $name): bool
         return true;
     }
     // LOCATE looks at letters without regard to capitals; whether it is whole words in there is seen here
-    foreach ($db->all('SELECT `cityname` AS `n` FROM `cities` WHERE LOCATE(?, `cityname`) > 0 UNION SELECT `gangNAME` FROM `gangs` WHERE LOCATE(?, `gangNAME`) > 0 UNION SELECT `name` FROM `v4_firms` WHERE LOCATE(?, `name`) > 0
-                       UNION (SELECT `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE LOCATE(?, `u`.`username`) > 0 LIMIT 50)', array_fill(0, 4, $name)) as $r) {
+    $whose = [];
+    foreach ($db->all('SELECT `cityname` AS `n`, 0 AS `own` FROM `cities` WHERE LOCATE(?, `cityname`) > 0 UNION SELECT `gangNAME`, 1 FROM `gangs` WHERE LOCATE(?, `gangNAME`) > 0 UNION SELECT `name`, 1 FROM `v4_firms` WHERE LOCATE(?, `name`) > 0
+                       UNION (SELECT `u`.`username`, 0 FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE LOCATE(?, `u`.`username`) > 0 LIMIT 50)', array_fill(0, 4, $name)) as $r) {
         if (preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', (string)$r['n'])) {
-            return true;
+            if ((int)$r['own'] === 0) {
+                return true;
+            }
+            array_push($whose, (string)$r['n'], courier_plain((string)$r['n']), tale_name('g', (string)$r['n']), tale_name('f', gang_plain((string)$r['n'])));
         }
     }
-    return false;
+    usort($whose, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+    return array_values(array_unique($whose)) ?: false;
 }
 
 /**
@@ -174,11 +191,12 @@ function courier_hushed(array $hush): Closure
             if ($name === '' || !str_contains($text, $name) || !preg_match('/(?<![A-Za-z0-9_])' . preg_quote($name, '/') . '(?![A-Za-z0-9_]| \(residents?\))/', $text)) {
                 continue;
             }
-            if (!($common[$name] ??= courier_common($name))) {
-                return true;
-            }
+            $is = $common[$name] ??= courier_common($name);
             $as = preg_quote($name, '/');                    // one of a row of people, beside the mark of another
             if (preg_match("/\\]\\](?:,|,? and) {$as}(?:,| and| were| have| are|\$)|(?:^|, ){$as}(?:,|,? and) \\[\\[p:/", $text)) {
+                return true;
+            }
+            if ($is === false || (is_array($is) && preg_match("/(?<![A-Za-z0-9_]){$as}(?![A-Za-z0-9_])/", str_ireplace($is, '-', $text))) || preg_match(str_replace('{n}', preg_quote($name, '~'), MCC_COURIER_ROUND), $text)) {
                 return true;
             }
             foreach ([...array_column(MCC_FEED_OTHERS, 0), ...MCC_COURIER_PLACES] as $like) {
