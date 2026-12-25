@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/Questions.php';
 
 /**
  * How the game itself is doing, for staff_health.php: timed jobs, faults, slow pages, table sizes, backups, and what
  * to do about each thing that is not right.
  *
- * Two things are written down as the game runs, and neither costs a healthy page a query: a fault, when a page breaks
- * (lib/basic_error_handler.php), and a page that took longer than MCC_HEALTH_SLOW, once it has been sent.
+ * Three things are written down as the game runs: a fault, when a page breaks (lib/basic_error_handler.php), a page that took longer than
+ * MCC_HEALTH_SLOW, and of one page in a few what it asked of the database (engine/Questions.php), once it has been sent where PHP can do that.
  */
 const MCC_HEALTH_SLOW = 1.0;               // seconds before a page is written down as slow
 const MCC_HEALTH_KEEP = 30;                // days a fault or a slow page is remembered after it was last seen
@@ -18,11 +19,18 @@ const MCC_HEALTH_JOBS = ['minute-1' => ['Every minute', 60], 'minute-5' => ['Eve
 const MCC_HEALTH_CHORES = ['engine_snapshot_day' => ['Daily totals for the dashboard', 'day'], 'engine_lotto_day' => ['Lottery draw', 'day'], 'engine_turf_week' => ['Territory pay', 'week'], 'engine_hall_week' => ['City Hall elections', 'week'],
     'engine_stock_tick' => ['Stock prices', 'time']];
 
-/** After the page has been sent: if it was slow, write it down. */
+/** After the page has been sent: if it was slow, write it down, and of some what they asked of the database. */
 function health_time(): void
 {
     $took = microtime(true) - (float)($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
     $db   = $GLOBALS['db'] ?? null;
+    if (!defined('MCC_CITY_CLOCK') && questions_turn()) {
+        // whatever else waits for the end of the page (a round of the residents, say) asks questions too: registered now, this comes after all of it
+        register_shutdown_function(static function () use ($db): void {
+            clock_finish();
+            questions_note($db->connection_id ?? null, ui_here() === 'live.php' ? 'live' : 'page');
+        });
+    }
     if ($took < MCC_HEALTH_SLOW || !is_object($db) || !(($db->connection_id ?? null) instanceof mysqli)) {
         return;
     }
@@ -49,6 +57,59 @@ function health_forget(): void
     $old = time() - MCC_HEALTH_KEEP * 86400;
     $db->exec('DELETE FROM `v4_faults` WHERE `last_at` < ?', [$old]);
     $db->exec('DELETE FROM `v4_slow` WHERE `last_at` < ?', [$old]);
+    questions_forget();
+}
+
+function questions_forget(): void
+{
+    $GLOBALS['db']->exec('DELETE FROM `v4_questions` WHERE `hour` < ?', [intdiv(time(), 3600) - MCC_QUESTIONS_HOURS]);
+}
+
+/** What the host allows in an hour: 0 for no limit, null when the database will not say. */
+function questions_limit(): ?int
+{
+    global $db;
+    foreach (['SHOW CREATE USER CURRENT_USER()', 'SHOW GRANTS'] as $ask) {        // the first is not for everybody on every server; MySQL leaves the limit out of the second
+        try {
+            $r = $db->connection_id->query($ask);
+            $said = $r instanceof mysqli_result ? (string)($r->fetch_row()[0] ?? '') : '';
+            if ($said !== '' && ($ask !== 'SHOW GRANTS' || questions_limit_in($said) > 0)) {
+                return questions_limit_in($said);
+            }
+        } catch (Throwable) {
+            // then the other
+        }
+    }
+    return null;
+}
+
+/** The line on the health page about what the database is asked. $limit: as questions_limit() has it. */
+function questions_health(?int $limit): array
+{
+    global $db;
+    $hours = [];
+    foreach ($db->all('SELECT `hour`, `kind`, `n` FROM `v4_questions` WHERE `hour` >= ?', [intdiv(time(), 3600) - MCC_QUESTIONS_HOURS]) as $r) {
+        $hours[(int)$r['hour']][$r['kind']] = (int)$r['n'];
+    }
+    $what = 'Database questions';
+    if (!$hours) {
+        return ['ok', $what, 'None counted yet.' . ($limit > 0 ? ' Your host allows ' . number_format($limit) . ' an hour.' : ''), ''];
+    }
+    // not the busiest: these are estimates, and the highest of many is the one that is furthest out
+    usort($hours, fn (array $x, array $y): int => array_sum($y) <=> array_sum($x));
+    $top  = $hours[min(2, count($hours) - 1)];
+    $most = array_sum($top);
+    $says = 'About ' . number_format($most) . ' in a busy hour (the third busiest of the last two days): pages ' . number_format($top['page'] ?? 0) . ', open tabs asking for news ' . number_format($top['live'] ?? 0)
+        . ', the city\'s clock ' . number_format($top['clock'] ?? 0) . '.';
+    if ($limit === null) {
+        return ['ok', $what, $says . ' The database will not say whether your host sets a limit.', 'Ask your host for max_questions, if pages are ever turned away as busy for the rest of an hour.'];
+    }
+    if ($limit === 0) {
+        return ['ok', $what, $says . ' Your host sets no limit.', ''];
+    }
+    $part = (int)round($most * 100 / $limit);
+    return [$part >= 80 ? 'bad' : ($part >= 50 ? 'warn' : 'ok'), $what, $says . ' That is ' . number_format($part) . '% of the ' . number_format($limit) . ' your host allows.',
+        $part >= 50 ? 'Past the limit nobody gets a page until the hour is over. Ask your host to raise max_questions, or have fewer residents.' : ''];
 }
 
 /** The timed jobs: name, words, last_run, ago (seconds, by the database's clock), late, runs, slowest (whole seconds). */
@@ -174,6 +235,7 @@ function health_checks(array $jobs, array $tables): array
     }
     $add(...clock_health());
     $add(...dirt_health());
+    $add(...questions_health(questions_limit()));
     $b = health_backups();
     $add($b['state'], 'Backups', $b['says'], $b['do']);
     if (defined('DEBUG') && DEBUG) {

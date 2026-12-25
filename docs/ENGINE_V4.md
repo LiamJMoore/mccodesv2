@@ -39,6 +39,8 @@ database up to date (`tools/upgrade.php`) and opens the gate again. If any of it
   write `CREATE TABLE IF NOT EXISTS`. An index or a column that is there already is no fault.
 - Old files must be able to run on the new database: they come back when a version fails, and the database does not. Add; do not rename or drop.
 - A big table is changed while the gate is shut. Keep it to what a slow host does in a minute.
+- What the database is asked in an hour is counted (`engine/Questions.php`) and shown on the health page beside what the host allows
+  (`max_questions`). A root file that asks the database without the engine calls `questions_note()` before it ends, as `live.php` does.
 - A job of the new day (`crons/classes/CronOneDay.php`) that goes through all players uses `updateInBatches()`, or keeps its own place
   with `upTo()`: what a time limit cuts off goes on with the next run (`v4_cron_left`).
 

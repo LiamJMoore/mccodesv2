@@ -434,8 +434,8 @@ def main():
         due()
         code, _, page = p3.get("/train.php")
         wait = num("SELECT conf_value - UNIX_TIMESTAMP() FROM settings WHERE conf_name = 'engine_rail_due'")
-        # the line looks again when the next train leaves, if that is sooner: every two hours, thirty-five minutes past
-        leaves = num("SELECT conf_value FROM settings WHERE conf_name = 'engine_rail_due'") % 7200 == 2100
+        # the line looks again when a train leaves or comes in, if that is sooner: every two hours, thirty-five minutes past and five to
+        leaves = num("SELECT conf_value FROM settings WHERE conf_name = 'engine_rail_due'") % 7200 in (2100, 6900)
         check(code == 200 and "Departures" in page and one(f"SELECT state FROM v4_rail_trains WHERE n = {k}") == "open" and one(f"SELECT state FROM v4_rail_trains WHERE n = {k + 1}") == "done", "one train that will not go stops neither the page nor the next train", (code, sql("SELECT n, state FROM v4_rail_trains")))
         check((wait > 60 or leaves) and one(f"SELECT COUNT(*) FROM v4_faults WHERE what LIKE 'The Night Mail, train {k}: 1062%'") == "1", "staff can read what is wrong with it, and it is left alone for a while", wait)
         clean()

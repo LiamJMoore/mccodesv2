@@ -53,6 +53,7 @@ if (is_file(__DIR__ . '/engine/gate.lock')) {
     gate_pass();
 }
 require_once __DIR__ . '/lib/session.php';
+require_once __DIR__ . '/engine/Questions.php';
 mcc_session_start();
 $me = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;
 session_write_close();                       // the player's other requests must not wait for this one
@@ -66,6 +67,11 @@ $my = mysqli_init();
 $my->options(MYSQLI_OPT_CONNECT_TIMEOUT, 3);
 if (!@$my->real_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database'])) {
     live_say(503, ['ok' => false]);
+}
+
+$count = questions_turn();
+if ($count) {
+    register_shutdown_function(static fn () => questions_note($my, 'live'));         // however it ends
 }
 
 /** How things stand, in one row: a short sign that changes when anything the shell shows has changed, and whether timed work is due. */
@@ -149,6 +155,9 @@ if (!$push && !$round && !$work($now)) {
         }
     }
     live_say(200, ['ok' => true, 'same' => true, 'next' => $held ? 0 : LIVE_NEXT]);
+}
+if ($count) {
+    questions_note($my, 'live');             // now, because the engine has a connection of its own
 }
 $my->close();
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);           // the engine hears of trouble that way

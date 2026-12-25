@@ -55,4 +55,6 @@ $late = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1 A
 $turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time(), resident_here_told(), $late), true, 3 * resident_times($last, time())]), 0);
 $told = (int)backstage(fn () => push_round(), 0);
 backstage(fn () => courier_ai_round());                              // last, because it can wait most of a minute for an answer (CourierWriter.php)
+register_shutdown_function(static fn () => questions_note($db->connection_id, 'clock', 1));        // after whatever else waits for the end
+backstage(fn () => questions_forget());
 echo date('H:i:s'), ', ', (int)round((hrtime(true) - $began) / 1e6), ' ms: ', $turns, ' turns for residents, ', $told, " told\n";
