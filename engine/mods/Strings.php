@@ -499,7 +499,7 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return big_told_police($city) && !string_firm_free($firm);      // or by a policy the Don was told to have
+    return (big_told_police($city) || nation_weighs($city) < 0) && !string_firm_free($firm);      // or by a policy the Don was told to have, or what cities do to each other (Nation.php)
 }
 
 /** Whether a gang is to be left out of a round of the police that somebody asked for, by a string or by a policy the Don was told to have (big_told_police()): there is a player in it, and its envelopes are theirs too (BigMoney.php). */
