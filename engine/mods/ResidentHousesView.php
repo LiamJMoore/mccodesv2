@@ -225,7 +225,7 @@ function great_house_html(array $h, int $me): string
         $name = fn (int $who): string => isset($people[$who]) ? e(resident_plain((string)$people[$who]['username'])) : '';
         $why = $t['kind'] === 'kin' ? 'Joined by a wedding, ' . date('j F Y', $t['began'])
             : MCC_GREAT_WHY[$t['why']][1] ?? 'Nobody will say how it began';
-        $score = $t['kind'] === 'feud' ? ($t['won'] + $t['lost'] > 0 ? " Fights since: {$t['won']} won, {$t['lost']} lost." : ' No blows yet.') . ' First to be ' . MCC_GREAT_LEAD . ' ahead has it.' : ' Their gangs do not start on one another.';
+        $score = $t['kind'] === 'feud' ? ($t['won'] + $t['lost'] > 0 ? " Fights since: {$t['won']} won, {$t['lost']} lost." : ' No blows yet.') . ' First to be ' . MCC_GREAT_LEAD . ' ahead has it.' : ' They vote for each other\'s people, and their gangs do not start on one another.';
         $ties .= "<li class='gh-{$t['kind']}'>" . crest_svg($t['crest'], 44) . "<div><b>" . ($t['kind'] === 'kin' ? 'Kin to' : 'Feud with') . " <a href='dynasties.php?h={$t['house']}'>the House of " . e($t['name']) . "</a></b><p>{$why}" . ($name($t['mine']) !== '' && !in_array($t['why'], ['trade', 'first', 'vote'], true) ? ' (' . $name($t['mine']) . ')' : '') . ".{$score}</p></div></li>";
     }
     $founder = $people[(int)$h['founder']]['username'] ?? $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [(int)$h['founder']], '');

@@ -37,7 +37,7 @@ function life_past(string $text): string
     $text = preg_replace('/ \(residents?\)/', '', $text);
     $text = preg_replace('/^and (.+?) have a feud on\b.*$/s', 'fell out with $1 for good', $text);
     $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', ', and leaving the trade to others' => ', and left the trade to others', ', and is looking for people' => '', '. It stands at ' => '. It stood at ', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
-    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has /', '/^is closing /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', '', 'closed ', 'was wanted ', 'went to a cell ', 'was '], $text);
+    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is (.+?) no longer\b/', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', '', 'closed ', 'became $1, with ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
     return rtrim((string)$text, '. ');
 }
 
@@ -58,7 +58,8 @@ function life_heard(string $kind, int $id, string $text, int $big, int $b = 0): 
 {
     if (($big >= 2 || $kind === 'gang') && isset(MCC_LIFE_BIG[$kind]) && !in_array($kind, ['wed', 'parted', 'heir', 'house', 'fell'], true)) {       // those write their own, to both sides
         life_note($id, $kind, life_past($text), $b);
-        preg_match('/^(has lost|has turned the key|has moved on|is closing)\b/', $text) || great_deed($id, $kind);      // nobody thinks more of a family for what it has lost
+        // nobody thinks more of a family for what it has lost; and what is said of City Hall may be anything (lives_hall() sees to that, and hall_scandal())
+        $kind === 'hall' || preg_match('/^(has lost|has turned the key|has moved on|is closing|has taken .+ into)\b/', $text) || great_deed($id, $kind);
     }
 }
 
@@ -311,7 +312,7 @@ function life_holds(int $id): array
 {
     global $db;
     return ['gang' => (int)$db->value('SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangPRESIDENT` = ? LIMIT 1', [$id], 0),
-        'firm' => (int)$db->value("SELECT `id` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` <> 'closed' LIMIT 1", [$id], 0),
+        'firm' => (int)$db->value("SELECT `id` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` <> 'closed' ORDER BY `class` DESC LIMIT 1", [$id], 0),
         'house' => (int)$db->value('SELECT `id` FROM `v4_great` WHERE `head` = ? AND `ended` = 0 LIMIT 1', [$id], 0)];
 }
 
@@ -330,11 +331,11 @@ function life_gang_city(int $gang): array
     return [(int)($c['city'] ?? 0), (int)($c['level'] ?? 0)];
 }
 
-/** The level a company's trade takes: nobody runs one who is not up to it. 0 for none. */
-function life_trade(int $firm): int
+/** The level their company's trade takes, the higher if they have two: nobody runs one who is not up to it. 0 when they have none. */
+function life_trade(int $owner): int
 {
     global $db;
-    return $firm > 0 ? (int)(MCC_FIRMS[(string)$db->value('SELECT `kind` FROM `v4_firms` WHERE `id` = ?', [$firm], '')]['level'] ?? 0) : 0;
+    return max([0, ...array_map(fn (array $f): int => MCC_FIRMS[$f['kind']]['level'], $db->all("SELECT `kind` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` <> 'closed'", [$owner]))]);
 }
 
 /** Pick somebody to come after them: of their own family first, then of their gang; a good way below them, and as near to them as that allows. Returns who, or 0. */
@@ -345,7 +346,7 @@ function life_pick(int $id): int
     $l = life_of($id);
     $has = life_holds($id);
     // up to the trade, if there is a company: that has to be so when it is all there is, and is a point in their favour when there is a gang too (lives_heirs() has the same)
-    $trade = life_trade($has['firm']);
+    $trade = life_trade($id);
     $least = $has['gang'] > 0 ? 0 : $trade;
     // `heir` goes first in each order: nobody has two people waiting for them to go, and nobody waits for two
     $may = "SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `l`.`house` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `u`.`userid`
@@ -389,41 +390,59 @@ function life_hand_over(int $id, string $only = ''): array
     return $db->transaction(function () use ($db, $id, $heir, $has, $l): array {
         $two = gang_lock('SELECT `userid`, `username`, `gang`, `level`, `location` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$id, $heir]);
         $left = [];
+        $chair = false;
         $g = $has['gang'] > 0 ? $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$has['gang']]) : null;
         if ($g !== null && (int)$g['gangPRESIDENT'] === $id) {
             $n = $db->row('SELECT COUNT(*) AS `all`, COALESCE(SUM(`user_level` = 0), 0) AS `npc` FROM `users` WHERE `gang` = ?', [$has['gang']]);
             [$city, $least] = life_gang_city($has['gang']);
             if ((int)$two[$heir]['gang'] === 0 && (int)$n['all'] < (int)$g['gangCAPACITY'] && (int)$n['npc'] >= 2 && (int)$two[$heir]['level'] >= $least) {
-                $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ? AND `gang` = 0', [$has['gang'], $heir]);
+                crew_seat($g, $heir);
+                $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + 1 WHERE `gang` = ?', [$has['gang']]);
                 $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $heir]);
                 $two[$heir]['gang'] = $has['gang'];
                 $n['npc']++;
             }
             if ((int)$two[$heir]['gang'] === $has['gang'] && (int)$n['npc'] >= 3) {                 // the two of them left is what resident_gang_fold() asks for
                 $deputy = (int)$g['gangVICEPRES'];
-                $db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ?, `gangVICEPRES` = ? WHERE `gangID` = ?', [$heir, in_array($deputy, [$id, $heir, 0], true)
-                    ? (int)$db->value('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` NOT IN (?, ?) ORDER BY `level` DESC, `userid` LIMIT 1', [$has['gang'], $id, $heir], $heir) : $deputy, $has['gang']]);
+                resident_gang_seat($has['gang'], $heir, in_array($deputy, [$id, $heir, 0], true)
+                    ? (int)$db->value('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` NOT IN (?, ?) ORDER BY `level` DESC, `userid` LIMIT 1', [$has['gang'], $id, $heir], $heir) : $deputy);
+                house_note($has['gang'], 'boss', $heir, (string)$two[$heir]['username'], 0, (string)$two[$id]['username']);
                 gang_log($has['gang'], gang_player_link($heir, (string)$two[$heir]['username']) . ' has the chair now. ' . gang_player_link($id, (string)$two[$id]['username']) . ' had picked them for it.');
                 $left[] = gang_plain((string)$g['gangNAME']);
+                $chair = true;
             }
         }
-        $f = $has['firm'] > 0 ? firm_get($has['firm'], true) : null;
-        if ($f !== null && $f['npc'] && (int)$f['owner'] === $id && !isset($f['st']['down']) && (int)$two[$heir]['level'] >= MCC_FIRMS[$f['kind']]['level'] && $db->value('SELECT 1 FROM `v4_firms` WHERE `owner` = ? LIMIT 1', [$heir]) === null) {
+        // a company of theirs, and the big one too if they have both: all of it or none, and only to somebody who has none and is up to it
+        $mine = $has['firm'] > 0 ? array_map('intval', array_column($db->all("SELECT `id` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` <> 'closed' ORDER BY `class` DESC, `id`", [$id]), 'id')) : [];
+        $may = $mine && (int)$two[$heir]['level'] >= life_trade($id) && $db->value('SELECT 1 FROM `v4_firms` WHERE `owner` = ? LIMIT 1', [$heir]) === null;
+        foreach ($may ? $mine : [] as $one) {
+            $may = $may && ($f = firm_get($one, true)) !== null && !isset($f['st']['down']);
+        }
+        $went = [];
+        foreach ($may ? $mine : [] as $one) {
+            $f = firm_get($one, true);
             $post = (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$heir], 0);
-            $at = $post === $has['firm'] ? $f : ($post > 0 ? firm_get($post, true) : null);
+            $at = $post === $one ? $f : ($post > 0 ? firm_get($post, true) : null);
             if ($at !== null) {
                 firm_part($at, $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$heir]));       // nobody works for themselves, or for two
-                $post === $has['firm'] ? $f = $at : firm_save($at);
+                $post === $one ? $f = $at : firm_save($at);
             }
             $f['owner'] = $heir;
-            firm_note($has['firm'], [resident_plain((string)$two[$heir]['username']) . ' runs the place now.']);
+            resident_firm_owner($f, (string)$db->value('SELECT `trade` FROM `v4_residents` WHERE `userid` = ?', [$heir], ''));
+            firm_note($one, [resident_plain((string)$two[$heir]['username']) . ' runs the place now.']);
             $left[] = resident_plain((string)$f['name']);
+            $went[$one] = (string)$f['name'];
             firm_save($f);
+        }
+        if ($went) {                                                     // what they have put by themselves is what they run it on
+            resident_means_keep(resident_means($heir, (int)$two[$heir]['level']));
         }
         if ($left) {
             sway_give($heir, 6);
-            foreach (['gang' => $g !== null && in_array(gang_plain((string)$g['gangNAME']), $left, true), 'firm' => $f !== null && (int)$f['owner'] === $heir] as $k => $went) {
-                $went && power_note($k, 'heir', "{$two[$heir]['username']} has " . ($k === 'gang' ? 'the chair of ' . gang_plain((string)$g['gangNAME']) : (string)$f['name']) . " from {$two[$id]['username']}, who had picked them for it", ['weight' => 2, 'city' => (int)$two[$heir]['location'], 'who' => $heir, 'other' => $id, $k => $has[$k]]);
+            $note = fn (string $field, string $what, int $which) => power_note($field, 'heir', "{$two[$heir]['username']} has {$what} from {$two[$id]['username']}, who had picked them for it", ['weight' => 2, 'city' => (int)$two[$heir]['location'], 'who' => $heir, 'other' => $id, $field => $which]);
+            $chair && $note('gang', 'the chair of ' . gang_plain((string)$g['gangNAME']), $has['gang']);
+            foreach ($went as $which => $name) {
+                $note('firm', $name, $which);
             }
             [$x, $y] = [resident_plain((string)$two[$id]['username']), resident_plain((string)$two[$heir]['username'])];
             $what = resident_plain(implode(' and ', $left));
@@ -514,8 +533,8 @@ function lives_hall(array &$m): void
         $db->transaction(function () use ($db, $t, $id, $city, $week): void {
             if ($db->value("SELECT 1 FROM `v4_life_lines` WHERE `userid` = ? AND `kind` = 'hall' AND `at` >= ? AND `text` NOT LIKE 'gave up%' LIMIT 1", [$id, strtotime('monday this week')]) === null) {       // the news may have said so already (life_heard())
                 life_note($id, 'hall', 'had the chair at City Hall in ' . text_from_html((string)$t['cityname']), 0, (int)$t['house']);
-                great_deed($id, 'hall');
             }
+            great_deed($id, 'hall');
             $mine = great_get((int)$t['house']);
             $lost = $mine === null ? null : $db->row('SELECT `c`.`userid`, `l`.`house` FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `c`.`userid` AND `l`.`house` > 0 AND `l`.`house` <> ? AND `l`.`gone` = 0 WHERE `c`.`week` = ? AND `c`.`city` = ? AND `c`.`userid` <> ? ORDER BY `c`.`userid` LIMIT 1', [(int)$t['house'], $week, $city, $id]);
             $theirs = great_get((int)($lost['house'] ?? 0));
@@ -539,9 +558,9 @@ function lives_heirs(): void
     $db->exec('UPDATE `v4_lives` AS `l` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `l`.`userid` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`heir` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
         SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `u`.`gang` <> `g`.`gangID` AND (`u`.`gang` > 0 OR `u`.`level` < COALESCE(`c`.`cityminlevel`, 0))');
     // or who has a company of their own, or is not up to the trade of the one that is all there is to leave
-    foreach ($db->all("SELECT `l`.`userid`, `f`.`id`, `u`.`level`, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `l`.`heir`) AS `own`, EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AS `gang`
+    foreach ($db->all("SELECT `l`.`userid`, `f`.`kind`, `u`.`level`, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `l`.`heir`) AS `own`, EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AS `gang`
         FROM `v4_firms` AS `f` INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `f`.`owner` AND `l`.`heir` > 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`heir` WHERE `f`.`npc` = 1 AND `f`.`state` <> 'closed'") as $r) {
-        if ((int)$r['own'] === 1 || ((int)$r['gang'] === 0 && (int)$r['level'] < life_trade((int)$r['id']))) {
+        if ((int)$r['own'] === 1 || ((int)$r['gang'] === 0 && (int)$r['level'] < MCC_FIRMS[$r['kind']]['level'])) {
             $db->exec('UPDATE `v4_lives` SET `heir` = 0 WHERE `userid` = ?', [(int)$r['userid']]);
         }
     }
@@ -549,7 +568,7 @@ function lives_heirs(): void
     $db->exec("UPDATE `v4_lives` AS `l` INNER JOIN `v4_great` AS `h` ON `h`.`head` = `l`.`userid` AND `h`.`ended` = 0 INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `l`.`userid` AND `r`.`state` = 1 INNER JOIN `v4_lives` AS `y` ON `y`.`userid` = `l`.`heir` SET `l`.`heir` = 0 WHERE `l`.`heir` > 0 AND `y`.`house` <> `h`.`id`
         AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `l`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `l`.`userid` AND `f`.`npc` = 1)");
     $who = $db->all("SELECT `h`.`userid` FROM (SELECT `g`.`gangPRESIDENT` AS `userid` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` UNION SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `owner` > 0 UNION SELECT `head` FROM `v4_great` WHERE `ended` = 0) AS `h`
-        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 LIMIT 100");
+        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `h`.`userid` WHERE COALESCE(`l`.`heir`, 0) = 0 LIMIT 1000");
     shuffle($who);                                                       // any dozen: there is always somebody with nobody to pick, and they must not hold up the rest
     foreach (array_slice($who, 0, 12) as $r) {
         if (life_pick((int)$r['userid']) > 0) {

@@ -1287,7 +1287,7 @@ function rail_catch_up(array $t, int $now): void
 function rail_crew_name(int $n, int $crew): string
 {
     global $db;
-    $all = $db->all('SELECT `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` ORDER BY `x`.`gang`');
+    $all = $db->all('SELECT `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` ORDER BY `x`.`gang` LIMIT 60');
     if ($all && $n % 2 === 0) {
         return substr(resident_plain(gang_plain($all[$n % count($all)]['gangNAME'])), 0, 78) . ' (residents)';
     }

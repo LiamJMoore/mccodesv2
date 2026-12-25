@@ -209,7 +209,7 @@ for ($i = 0; $i < 60; $i++) {
     $g = $db->row('SELECT * FROM `v4_resident_gangs`');
     resident_as($user((int)$one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$g['gang']])), fn () => resident_gang_turn(['feud' => time() + 999] + $g, $user(2)));
 }
-check($one('SELECT SUM(`points`) FROM `v3_turf` WHERE `gang` = ?', [$g['gang']]) <= MCC_RESIDENT_TURF, 'their hold on the city has a limit');
+check($one('SELECT SUM(`points`) FROM `v3_turf` WHERE `gang` = ?', [$g['gang']]) <= resident_turf_most($g), 'their hold on the city has a limit');
 // making way
 $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` IN (2, 3, 4)', [time()]);
 check(resident_want(50, resident_players()) === 50 && resident_want(50, MCC_RESIDENT_ROOM + 3) === 47 && resident_want(50, 999) === 0, 'there is room for the first players, and then one makes way for each');

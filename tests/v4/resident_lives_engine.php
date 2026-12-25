@@ -294,8 +294,22 @@ $db->insert('v4_gang', ['gang' => $gang, 'week' => turf_week()]);
 $charter = (string)array_key_first(resident_words()['gangs']);
 $db->insert('v4_resident_gangs', ['gang' => $gang, 'charter' => $charter, 'city' => 1, 'made' => 1, 'feud' => time() + 86400, 'size' => 6, 'due' => time() + 86400]);
 $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` IN (?, ?, ?, ?)', [$gang, $ada, $gwen, $hal, $ivy]);
-check(in_array(great_recruit($gang, 1, 40), array_keys($living($A)), true) && great_recruit($gang, 500, 40) === 0, 'a gang asks the family of whoever runs it before strangers');
-check(great_recruit($gang, 1, 10) === 0 && great_recruit($gang, 1, 90) === 0, 'but nobody far above its people or below them: newcomers\' gangs have to have somebody to beat');
+// which gang they would join: the family's, though another is as good
+$joiner = (int)array_key_first(array_diff_key($living($A), [$ada => 1, $heir => 1]));
+$db->exec("UPDATE `v4_resident_gangs` SET `members` = 4, `near` = 40 WHERE `gang` = ?", [$gang]);
+$twin = $db->insert('gangs', ['gangNAME' => 'The Twin Hands (residents)', 'gangPREF' => 'TWN', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $una, 'gangVICEPRES' => $tom, 'gangCAPACITY' => 20, 'gangAMENT' => '']);
+$db->insert('v4_gang', ['gang' => $twin, 'week' => turf_week()]);
+$plain = fn (int $g): string => resident_charter_make('kind', 40, 1) . str_pad(base_convert((string)$g, 10, 36), 6, '0', STR_PAD_LEFT);       // the two are alike in all but name
+$db->insert('v4_resident_gangs', ['gang' => $twin, 'charter' => $plain($twin), 'city' => 1, 'made' => 1, 'feud' => time() + 86400, 'size' => 6, 'due' => time() + 86400, 'members' => 4, 'near' => 40]);
+$db->exec('UPDATE `v4_resident_gangs` SET `charter` = ? WHERE `gang` = ?', [$plain($gang), $gang]);
+$db->exec('UPDATE `users` SET `level` = 40, `username` = ? WHERE `userid` = ?', ['Mo Nobody (resident)', $joiner]);
+$db->exec('UPDATE `v4_residents` SET `rival` = 0 WHERE `userid` = ?', [$joiner]);
+$db->transaction(fn (): bool => resident_club_join($row($joiner), $user($joiner), resident_club($joiner)));
+check((int)$user($joiner)['gang'] === $gang, 'somebody of a house joins the gang one of theirs runs, before another as good', [$joiner, $user($joiner)['gang'], $gang, $twin]);
+$db->exec('UPDATE `users` SET `gang` = 0, `username` = ? WHERE `userid` = ?', [$called[array_search($joiner, array_values($who), true)] . ' (resident)', $joiner]);
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$twin]);
+$db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` = ?', [$twin]);
+$db->exec('UPDATE `v4_resident_gangs` SET `charter` = ? WHERE `gang` = ?', [$charter, $gang]);
 $firm = resident_firm_open('stand');
 $db->exec('UPDATE `v4_firms` SET `owner` = ? WHERE `id` = ?', [$ada, $firm]);
 check($firm > 0 && life_holds($ada) === ['gang' => $gang, 'firm' => $firm, 'house' => $A], 'she has a gang, a company and a house');
@@ -406,6 +420,13 @@ check($m['hall'] === ["{$week}.1"] && str_contains($said($tom), 'had the chair a
 check($stand > 0 && $one('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$stand]) === $sal && str_contains($said($tom), 'gave up the counter for City Hall'), 'a tycoon turned politician leaves the shop to whom they had picked', $said($tom));
 check($one("SELECT COUNT(*) FROM `v4_power_log` WHERE `kind` = 'heir' AND `field` = 'firm' AND `who` = ?", [$sal]) === $f[1] + 1 && sway_of($sal) > 0, 'which is on the record, and counts for something');
 check(($tie($C, $D)['why'] ?? '') === 'vote', 'the house that stood against them does not take it well');
+// how houses vote: their own first, then kin, and not for the ones they do not speak to
+great_tie_set($A, $D, 'kin', 'wed', $heir, $tom);
+$sides = great_sides([$tom, 2, $gwen]);
+$worth = fn (int $voter, int $for): int => $one('SELECT ' . ($sides[$for] ?? '0') . ' FROM `v4_residents` AS `r` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid` WHERE `r`.`userid` = ?', [$voter]);
+$loner = $one('SELECT `userid` FROM `v4_lives` WHERE `house` = 0 AND `gone` = 0 ORDER BY `userid` LIMIT 1');
+check(!isset($sides[2]) && [$worth($tom, $tom), $worth($heir, $tom), $worth($gwen, $tom), $worth($loner, $tom)] === [MCC_GREAT_VOTE['own'], MCC_GREAT_VOTE['kin'], -MCC_GREAT_VOTE['feud'], 0], 'a house votes for its own, and for kin, and not for the ones it does not speak to', [$sides, $worth($tom, $tom), $worth($heir, $tom), $worth($gwen, $tom)]);
+$db->exec("DELETE FROM `v4_great_ties` WHERE `kind` = 'kin'");
 $was = $said($tom);
 lives_hall($m);
 check($said($tom) === $was, 'and all of it once');

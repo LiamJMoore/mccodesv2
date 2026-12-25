@@ -17,7 +17,7 @@ declare(strict_types=1);
  * raised a hand for weeks, or when somebody marries. Residents fight residents: no feud, vote or grudge here is ever aimed at a player.
  *
  * WHAT IT IS FOR. Clout (ResidentSway.php) goes to whoever heads a house that is founded, wins a feud or joins with another, and what changes hands is on the
- * record (power_note). Whoever comes to decide how residents vote has great_backs() to ask: nothing here votes. Neither is money, and no player has either.
+ * record (power_note). They vote for their own and for kin at City Hall (great_sides(), in ResidentHall.php), and in a gang's own votes, and would sooner join a gang one of theirs runs (great_backs(), in ResidentRise.php). Neither is money, and no player has either.
  *
  * WHAT IT COSTS. One house has its turn every two minutes, forty houses at most, everything read by key or out of the few hundred rows of one house or one name.
  */
@@ -38,6 +38,7 @@ const MCC_GREAT_ALONE = 7 * 86400;         // a house of one, with nothing to it
 const MCC_GREAT_ENOUGH = 60 * 86400;       // two who have had it out let it lie so long
 const MCC_GREAT_SOUR = 12;                 // one turn in so many, a house with no feud looks for one over trade or its good name; the graver causes do not wait
 const MCC_GREAT_EVEN = [15, 10];           // two houses of one city, each with so much standing, and no more than so much between them
+const MCC_GREAT_VOTE = ['own' => 9, 'kin' => 4, 'feud' => 6];      // how much it weighs with a voter who else is standing: of their house, of kin, or of one they do not speak to. A party is worth 4, a gang 8
 /** What a feud is about: as the news has it, and as their page does. */
 const MCC_GREAT_WHY = [
     'blood' => ['over two who could not leave each other alone', 'It began with two who could not leave each other alone'],
@@ -704,14 +705,6 @@ function great_gangs(int $gang): array
         INNER JOIN `v4_lives` AS `y` ON `y`.`userid` = `o`.`gangPRESIDENT` AND `y`.`house` > 0 LEFT JOIN `v4_great_ties` AS `t` ON `t`.`a` = LEAST(`x`.`house`, `y`.`house`) AND `t`.`b` = GREATEST(`x`.`house`, `y`.`house`) AND `t`.`kind` <> 'past' WHERE `g`.`gangID` = ? AND (`y`.`house` = `x`.`house` OR `t`.`kind` IS NOT NULL)", [$gang]), 'how', 'gangID');
 }
 
-/** One of the president's own family with no gang, who may live where this one does and is about as good as its people (as resident_gang_pool() has it, so that a gang newcomers can beat stays one): they are asked before strangers. 0 when there is none. */
-function great_recruit(int $gang, int $least, int $near): int
-{
-    global $db;
-    return (int)$db->value('SELECT `u`.`userid` FROM `gangs` AS `g` INNER JOIN `v4_lives` AS `x` ON `x`.`userid` = `g`.`gangPRESIDENT` AND `x`.`house` > 0 INNER JOIN `v4_lives` AS `y` ON `y`.`house` = `x`.`house` AND `y`.`gone` = 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `y`.`userid` AND `u`.`gang` = 0 AND `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ?
-        INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `g`.`gangID` = ? ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`userid` LIMIT 1', [max($least, (int)($near * 0.6) - 2), (int)($near * 1.6) + 6, $gang, $near], 0);
-}
-
 /**
  * What a resident's house makes of these people (who are standing for something): [userid => 3 for one of their own, 2 for a house of kin, -2 for one they have a
  * feud with]. Whoever is not in it leaves them cold, and so does everybody when they have no house. One query.
@@ -730,6 +723,37 @@ function great_backs(int $id, array $people): array
         if ($by !== 0) {
             $out[(int)$r['userid']] = $by;
         }
+    }
+    return $out;
+}
+
+/**
+ * The same for a whole city at once, for whoever counts its votes: [userid => SQL, over `l`, a voter's row in v4_lives], for those of these people who are of a house. A small whole number:
+ * more than a party is worth for one of their own, as much for kin, and less than nothing for a house they have a feud with. Two queries.
+ */
+function great_sides(array $people): array
+{
+    global $db;
+    $people = array_values(array_unique(array_map('intval', $people)));
+    $of = $people ? array_map('intval', array_column($db->all('SELECT `userid`, `house` FROM `v4_lives` WHERE `house` > 0 AND `gone` = 0 AND `userid` IN (' . implode(', ', $people) . ')'), 'house', 'userid')) : [];
+    if (!$of) {
+        return [];
+    }
+    $in = implode(', ', array_unique($of));
+    $ties = $db->all("SELECT `a`, `b`, `kind` FROM `v4_great_ties` WHERE `kind` IN ('kin', 'feud') AND (`a` IN ({$in}) OR `b` IN ({$in}))");
+    $out = [];
+    foreach ($of as $id => $house) {
+        $with = ['kin' => [], 'feud' => []];
+        foreach ($ties as $t) {
+            if ((int)$t['a'] === $house || (int)$t['b'] === $house) {
+                $with[$t['kind']][] = (int)$t['a'] === $house ? (int)$t['b'] : (int)$t['a'];
+            }
+        }
+        $sql = MCC_GREAT_VOTE['own'] . " * COALESCE(`l`.`house` = {$house}, 0)";
+        foreach (array_filter($with) as $kind => $houses) {
+            $sql .= ($kind === 'kin' ? ' + ' : ' - ') . MCC_GREAT_VOTE[$kind] . ' * COALESCE(`l`.`house` IN (' . implode(', ', $houses) . '), 0)';
+        }
+        $out[$id] = $sql;
     }
     return $out;
 }
