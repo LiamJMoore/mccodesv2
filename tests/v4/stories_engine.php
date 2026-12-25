@@ -85,6 +85,7 @@ $news('gang', $ids[1], 'founded a gang: The Tally Clerks', 0, 3, 900);
 $news('gang', $ids[2], 'has turned the key on The Night Shift. Nobody argued', 0, 3, 901);
 $news('firm', $ids[3], 'opened Bodkin and Daughters, a bakery, and is looking for people');
 $news('firm', $ids[4], 'has closed Cask Haulage for good');
+$db->insert('v4_firms', ['name' => 'Pelt and Co.', 'kind' => 'laundry', 'class' => 0, 'owner' => $ids[19], 'city' => 1, 'state' => 'open', 'opened' => $now - 86400, 'npc' => 1]);
 $news('firm', $ids[19], 'is closing Pelt and Co., and leaving the trade to others');
 $news('feud', $ids[5], "and {$name(6)} have a feud on. 8 fights so far, and it stands at 5 to 3", $ids[6]);
 $news('feud', $ids[7], "has settled things with {$name(8)}, by 9 fights to 3", $ids[8], 3);
@@ -456,7 +457,7 @@ foreach ($all as $id) {                                                    // th
 $in = implode(',', $all);
 $db->exec("UPDATE `users` SET `user_level` = 1, `laston` = {$t} WHERE `userid` IN ({$in})");
 $rang = 0;
-for ($i = 0; $i < 5; $i++) {
+for ($i = 0; $i < intdiv(29 + MCC_FOLLOW_RINGS, MCC_FOLLOW_RINGS); $i++) {
     $rang += $x = follow_ring($t + 100 + $i);
     $x > MCC_FOLLOW_RINGS ? $rang = -99 : null;
 }
@@ -812,6 +813,99 @@ $step($t + 5010);
 $a = array_column(follow_lines(3, 40), 'text');
 $db->exec("DELETE FROM `events` WHERE `evUSER` <> 2 AND `evTEXT` LIKE 'Word of those%'");
 check(count($a) === 2, 'an election and a copy of history are told once each', $a);
+
+// ---- and what the last two found
+$clean();
+$db->exec('DELETE FROM `v4_firms`');
+$kinds = fn (): array => array_column($db->all('SELECT `kind` FROM `v4_tales`'), 'kind');
+$shop = (int)$db->insert('v4_firms', ['name' => 'Last Stop Corner', 'kind' => 'laundry', 'class' => 0, 'owner' => $ids[1], 'city' => 1, 'state' => 'open', 'opened' => time() - 86400, 'npc' => 1]);
+$news('firm', $ids[1], 'is closing Last Stop Corner', 1, 2, 0, time() - 60);
+tale_step(time());
+$had = $kinds();
+$db->exec('UPDATE `v4_firms` SET `owner` = ? WHERE `id` = ?', [$ids[2], $shop]);
+power_note('firm', 'bought', "{$name(2)} bought Last Stop Corner from {$name(1)} for $90,000.", ['weight' => 1, 'who' => $ids[2], 'other' => $ids[1], 'firm' => $shop, 'amount' => 90000]);
+tale_step(time() + 1);
+check($had === ['notice'] && in_array('takeover', $kinds(), true), 'a company that was to close and is bought is put right at once', [$had, $kinds()]);
+$db->exec('DELETE FROM `v4_tales`');
+$db->exec('DELETE FROM `v4_power_log`');
+tale_step(time() + 2);
+check(!in_array('notice', $kinds(), true), 'and nobody is told that it will close when it will not', $kinds());
+$db->exec("UPDATE `v4_firms` SET `owner` = NULL, `state` = 'closed' WHERE `id` = ?", [$shop]);
+$s = $put('firm', 'closed', "Last Stop Corner closed after 30 days when {$name(1)} left the city.", ['who' => $ids[1], 'firm' => $shop]);
+check(($s['kind'] ?? '') === 'r_firm', 'an owner who has left is not asked what they will do next', $s);
+// one war is one story, whichever comes first
+$lost = (int)$db->insert('gangs', ['gangNAME' => 'The Fifth Lot (residents)', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $ids[2], 'gangVICEPRES' => $ids[2], 'gangCAPACITY' => 5]);
+foreach ([['broken', 'won'], ['won', 'broken']] as $both) {
+    $clean();
+    foreach ($both as $i => $kind) {
+        power_note('gang', $kind, $kind === 'won' ? 'The Fourth Lot (residents) beat The Fifth Lot (residents), 5 to 1, and that was the end of them' : 'The Fifth Lot (residents) were broken in a war, after 9 days', ['weight' => 2, 'who' => $ids[$kind === 'won' ? 1 : 2], 'gang' => $kind === 'won' ? $lot : $lost, 'other' => $kind === 'won' ? $lost : 0]);
+        tale_step(time() + $i + 1);
+    }
+    tale_step(time() + 5);
+    check(count($kinds()) === 1, "a war that breaks a gang is one story: {$both[0]} first", $kinds());
+}
+// a government does not stand in the paper after it has fallen
+$clean();
+power_note('hall', 'government', "{$name(1)} is Don of Dons. 9 of 14 Dons are behind them.", ['weight' => 3, 'who' => $ids[1]]);
+tale_step(time() + 1);
+power_note('hall', 'fell', "The government of {$name(1)} has fallen.", ['weight' => 3, 'who' => $ids[1]]);
+tale_step(time() + 2);
+check($kinds() === ['r_hall', 'r_hall'], 'the fall of a government does not wait', $kinds());
+// the figure in the leader
+$clean();
+$news('firm', $ids[1], 'has built another room on to Tallow and Sons. That makes it size 3', 1, 2, 0, time() - 60);
+$news('gang', $ids[1], 'The Fourth Lot (residents) are 100 strong now', 1, 3, $lot, time() - 60);
+$n = tdesk_counts(time());
+check($n['firm'] === 0 && $n['gang'] === 0, 'what has only grown has not begun, ended or changed hands', $n);
+check(!preg_match('/\bthe \{no\}/i', implode(' ', tale_words()['coup']['b'])), 'one against is not spoken of as several');
+// the score is that of whoever won, and nobody is beaten by somebody who was behind
+$war = fn (string $how, int $a, int $b): string => (function () use ($db, $how, $a, $b, $lot, $lost, $ids): string {
+    $db->exec('DELETE FROM `v4_power_log`');
+    $last = (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_wars`');
+    $db->insert('v4_wars', ['id' => $last + 1, 'a' => $lot, 'b' => $lost, 'a_name' => 'The Fourth Lot (residents)', 'b_name' => 'The Fifth Lot (residents)', 'a_score' => $a, 'b_score' => $b, 'state' => 'a', 'how' => $how]);
+    resident_war_heard(['gang' => $lot, 'boss' => $ids[1], 'form' => 0, 'war' => $last, 'city' => 1]);
+    return (string)$db->value('SELECT `line` FROM `v4_power_log` ORDER BY `id` DESC LIMIT 1');
+})();
+$a = [$war('broken', 2, 8), $war('broken', 8, 2)];
+check(!str_contains($a[0], 'beat') && !str_contains($a[0], '8 to 2') && str_contains($a[1], ', 8 to 2'), 'a war won from behind is not a beating', $a);
+// following: two wars in one second, a merger, an extension, a poster after the count, a climb past the ten
+$clean();
+$m = [];
+$news('jail', $ids[1], 'is in a cell for 5 minutes', 0, 1, 0, $now - 900);
+$post(2, 'did nothing much', $now - 900);
+$t = $now + 900000;
+$step($t);
+foreach ([['g', $lot], ['p', 2], ['p', $ids[1]], ['p', $ids[9]]] as [$k, $id]) {
+    follow_on(3, $k, $id);
+}
+$db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);
+$log = fn (string $field, string $kind, string $line, array $more): int => (int)$db->insert('v4_power_log', $more + ['at' => $t + 1, 'field' => $field, 'kind' => $kind, 'line' => $line, 'weight' => 2]);
+$log('gang', 'won', 'The Fourth Lot (residents) beat The Eel Trust, 90 to 40', ['who' => $ids[1], 'gang' => $lot, 'other' => 901]);
+$log('gang', 'won', 'The Fourth Lot (residents) beat The Lamp Trust, 70 to 20', ['who' => $ids[1], 'gang' => $lot, 'other' => 902]);
+$log('gang', 'merged', 'The Oyster Trust went in with The Fourth Lot, all 3 of them', ['who' => $ids[1], 'gang' => $lot]);
+$news('gang', $ids[1], 'has taken The Oyster Trust into The Fourth Lot, all 3 of them', 0, 2, $lot, $t + 1);
+$log('firm', 'grew', 'Ash and Niece has grown to size 5.', ['who' => $ids[9]]);
+$news('firm', $ids[9], 'has built another truck on to Ash and Niece. That makes it size 5', 0, 2, 0, $t + 1);
+$log('hall', 'elected', $db->value('SELECT `username` FROM `users` WHERE `userid` = 2') . ' is Don of Harrow Cross. The policy: Curfew.', ['who' => 2]);
+$post(2, 'is the new Don of Harrow Cross, on 9 votes. The policy: Curfew', $t + 1);
+$post(2, 'is standing for Don of Harrow Cross', $t + 100);
+$step($t + 200);
+$a = implode(' | ', $all = array_column(follow_lines(3, 40), 'text'));
+check(count($all) === 6 && str_contains($a, 'Eel Trust') && str_contains($a, 'Lamp Trust') && str_contains($a, 'is standing for'), 'two wars are two, and a merger, an extension and an election are one each', $all);
+check(follow_same(['who' => 0, 'text' => 'is somebody to step aside for now: level 10'], 'p', false, 11) && !follow_same(['who' => 0, 'text' => 'is somebody to step aside for now: level 10'], 'p', false, 15)
+    && follow_same(['who' => 0, 'text' => 'The Fifth Lot have given up, after 9 days'], 'g', true, 0), 'a climb and an end that the book has are not said again');
+// books that never rest do not keep the look round and the bell away
+$db->exec('DELETE FROM `v4_follow_log`');
+$look = 0;
+for ($i = 0; $i < 24; $i++) {
+    $t2 = $t + 1000 + $i * 240;
+    $news('gang', $ids[1], 'has done something in the last second', 0, 2, 0, $t2 - 1);
+    $was = $m['follow']['s'] . '/' . ($m['follow']['a'] ?? 0);
+    follow_step($m, $t2);
+    $look += $was !== $m['follow']['s'] . '/' . ($m['follow']['a'] ?? 0) ? 1 : 0;
+}
+check($look >= 3, 'however busy the books are, everybody is looked at', $look);
+$db->exec("DELETE FROM `events` WHERE `evUSER` <> 2 AND `evTEXT` LIKE 'Word of those%'");
 
 // ---- the paper: players first
 $clean();

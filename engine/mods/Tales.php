@@ -43,8 +43,8 @@ const MCC_TALE_WORDS = ['coup' => 'coup', 'founded' => 'founded', 'takeover' => 
 const MCC_TALE_HALL = ['won', 'win', 'elected', 'election', 'ousted', 'night', 'don', 'recall'];
 /** Words of the gangs for which the other in the row is a gang and not a person. */
 const MCC_TALE_GANGS = "'won', 'war', 'split'";
-/** What is read of the record: what is news, and the end of a company however small. */
-const MCC_TALE_NEWS = "(`n`.`weight` >= 2 OR (`n`.`field` = 'firm' AND `n`.`kind` IN ('closed', 'bankrupt')))";
+/** What is read of the record: what is news, and the end or the sale of a company however small. */
+const MCC_TALE_NEWS = "(`n`.`weight` >= 2 OR (`n`.`field` = 'firm' AND `n`.`kind` IN ('closed', 'bankrupt', 'bought')))";
 /** What the paper writes for itself, and not from one row of a book. */
 const MCC_TALE_DESK = ['profile', 'gossip', 'leader'];
 
@@ -198,6 +198,12 @@ function tale_read(int $now): array
     if (!$out) {
         return [];
     }
+    // a gang that ended in a war is in the story of whoever won it
+    $end = array_filter($out, fn (array $s): bool => $s['kind'] === 'folded' || isset($s['f']['end']));
+    if ($end) {
+        $lost = $db->all("SELECT `other`, `at` FROM `v4_power_log` WHERE `at` > ? AND `field` = 'gang' AND `kind` = 'won' AND `other` IN (" . implode(',', array_map(fn (array $s): int => (int)$s['gang'], $end)) . ')', [$from]);
+        $out = array_filter($out, fn (array $s): bool => !($s['kind'] === 'folded' || isset($s['f']['end'])) || !array_filter($lost, fn (array $w): bool => (int)$w['other'] === (int)$s['gang'] && (int)$w['at'] >= $s['at'] - 5));
+    }
     $rest = tale_resting($now);
     $out = array_filter($out, fn (array $s): bool => $s['w'] >= MCC_TALE_LEAST && !isset($hush[$s['who']]) && !isset($hush[$s['them']]) && !tale_waits($s, $rest));
     return tale_weigh(tale_firms_of(array_values($out)));
@@ -268,26 +274,31 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
             $tell === 'broke' && $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && ((int)$n['firm_owner'] === $who || ($n['firm_owner'] === null && in_array($word, ['closed', 'bankrupt'], true))) => $tell,
             default => 'r_' . (isset(MCC_POWER_FIELDS[$n['field']]) ? $n['field'] : 'city'),
         };
+        // an owner who has gone does not begin again
+        $kind = $kind === 'broke' && str_ends_with(rtrim((string)$n['line'], '. '), ' left the city') ? 'r_firm' : $kind;
         $line = tale_record($n);
         if ($line === '') {
             continue;
         }
         $f = ['who' => $who > 0 ? "[[p:{$who}]]" : '', 'them' => $them > 0 && $n['other_name'] !== null ? "[[p:{$them}]]" : '', 'gang' => $n['gang_name'] !== null ? "[[g:{$gang}]]" : '', 'firm' => $n['firm_name'] !== null ? "[[f:{$firm}]]" : '', 'city' => $city > 0 ? city_name($city) : '', 'line' => $line];
         // what only some lines have: the vote, how long it was open, and the price
-        $f += $kind === 'coup' && preg_match('/\b(\d+) votes? to (\d+)$/', $line, $m) ? ['yes' => $m[1], 'no' => $m[2]] : [];
+        $f += $kind === 'coup' && preg_match('/\b(\d+) votes? to (\d+)$/', $line, $m) ? ['yes' => $m[1], 'no' => $m[2]] + ((int)$m[2] > 1 ? ['many' => $m[2]] : ['lone' => 'one']) : [];
         $f += $kind === 'broke' && preg_match('/ after (\d+) days?\b/', $line, $m) ? ['n' => $m[1]] : [];
         $f += $kind === 'takeover' && (int)$n['amount'] > 0 ? ['sum' => money_formatter((int)$n['amount'])] : [];
-        $f += $n['field'] === 'hall' && $word === 'scandal' ? ['out' => '1'] : [];
-        $out[] = tale_item($kind, 'l', (int)$n['id'], (int)$n['at'], $f, ['who' => $who, 'them' => $n['other_name'] !== null ? $them : 0, 'gang' => $gang, 'firm' => $firm, 'city' => $city, 'more' => (int)$n['weight'] >= 3 ? 26 : 0,
+        $f += $n['field'] === 'hall' && in_array($word, ['scandal', 'fell', 'head'], true) ? ['out' => '1'] : [];
+        $f += $n['field'] === 'gang' && in_array($word, ['broken', 'fell'], true) ? ['end' => '1'] : [];
+        $out[] = tale_item($kind, 'l', (int)$n['id'], (int)$n['at'], $f, ['who' => $who, 'them' => $n['other_name'] !== null ? $them : 0, 'gang' => $gang, 'firm' => $firm, 'city' => $city, 'against' => (int)$n['against'], 'more' => [1 => -20, 2 => 0][(int)$n['weight']] ?? 26,
             'gangn' => $n['gang_name'] === null ? '' : tale_name('g', (string)$n['gang_name']), 'firmn' => $n['firm_name'] === null ? '' : tale_name('f', (string)$n['firm_name'])]);
     }
     return $out;
 }
 
-/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does an election after that, or a company that has shut before the day in its notice. */
+/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does an election after that, or a company that has shut or been sold
+ * before the day in its notice, or whoever leaves for good. */
 function tale_waits(array $s, array $rest): bool
 {
-    if ($s['kind'] === 'ousted' || isset($s['f']['out']) || ($s['kind'] === 'elected' && isset($rest["p{$s['who']}"]['ousted'])) || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
+    if ($s['kind'] === 'ousted' || isset($s['f']['out']) || ($s['kind'] === 'elected' && isset($rest["p{$s['who']}"]['ousted'])) || (in_array($s['kind'], ['broke', 'takeover'], true) && (isset($rest["p{$s['who']}"]['notice']) || isset($rest["f{$s['firm']}"]['notice'])))
+        || ($s['kind'] === 'retired' && !isset($rest["p{$s['who']}"]['retired']))) {
         return false;
     }
     foreach (tale_about($s) as $k) {
@@ -301,7 +312,7 @@ function tale_waits(array $s, array $rest): bool
 /** Whom a story is about, as "p12", "g3", "f9". */
 function tale_about(array $s): array
 {
-    return array_values(array_filter([(int)$s['who'] > 0 ? "p{$s['who']}" : '', (int)$s['them'] > 0 ? "p{$s['them']}" : '', (int)$s['gang'] > 0 ? "g{$s['gang']}" : '', (int)$s['firm'] > 0 ? "f{$s['firm']}" : '']));
+    return array_values(array_filter([(int)$s['who'] > 0 ? "p{$s['who']}" : '', (int)$s['them'] > 0 ? "p{$s['them']}" : '', (int)$s['gang'] > 0 ? "g{$s['gang']}" : '', (int)($s['against'] ?? 0) > 0 ? "g{$s['against']}" : '', (int)$s['firm'] > 0 ? "f{$s['firm']}" : '']));
 }
 
 /** Everybody and everything that has been in a story within MCC_TALE_REST: key => ['big' => whether one of them was big, and the kinds of story as keys]. */
@@ -323,13 +334,18 @@ function tale_firms_of(array $all): array
 {
     global $db;
     $owners = array_values(array_unique(array_column(array_filter($all, fn (array $s): bool => $s['firm'] === 0 && $s['firmn'] !== '' && $s['who'] > 0), 'who')));
-    $known = [];
-    foreach ($owners ? $db->all('SELECT `id`, `owner`, `name` FROM `v4_firms` WHERE `owner` IN (' . implode(',', array_slice($owners, 0, 60)) . ') ORDER BY `id`') : [] as $f) {
+    $known = $open = [];
+    foreach ($owners ? $db->all('SELECT `id`, `owner`, `name`, `state` FROM `v4_firms` WHERE `owner` IN (' . implode(',', array_slice($owners, 0, 60)) . ') ORDER BY `id`') : [] as $f) {
+        $open[(int)$f['id']] = $f['state'] === 'open';
         $known[(int)$f['owner'] . courier_plain(resident_plain((string)$f['name']))] = (int)$f['id'];
     }
-    foreach ($all as &$s) {
+    foreach ($all as $i => &$s) {
         if ($s['firm'] === 0 && $s['firmn'] !== '') {
             $s['firm'] = $known[$s['who'] . $s['firmn']] ?? 0;
+        }
+        if ($s['kind'] === 'notice' && !($open[$s['firm']] ?? false)) {           // shut by now, or somebody has bought it, and it is not to close at all
+            unset($all[$i]);
+            continue;
         }
         if ($s['firm'] > 0) {
             $s['f']['firm'] = "[[f:{$s['firm']}]]";
@@ -337,7 +353,8 @@ function tale_firms_of(array $all): array
             $s['f']['firm'] = courier_plain((string)$s['f']['firm']);
         }
     }
-    return $all;
+    unset($s);
+    return array_values($all);
 }
 
 /** Heaviest first. Somebody who is a player weighs more, and nobody from staff who is off the boards, and nobody who is gone, is in it at all. */

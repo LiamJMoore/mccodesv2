@@ -162,16 +162,17 @@ function tdesk_counts(int $now): array
 {
     global $db;
     $n = ['hall' => 0, 'gang' => 0, 'firm' => 0, 'people' => 0];
-    foreach ($db->all('SELECT `kind`, COUNT(*) AS `n` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? GROUP BY `kind`', [$now - 7 * 86400]) as $r) {
+    // of gangs and companies only what begins, ends or changes hands: notice is not the end yet, and another room is no news of that sort
+    foreach ($db->all("SELECT `kind`, COUNT(*) AS `n` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND (`kind` NOT IN ('gang', 'firm') OR (`kind` = 'firm' AND (`text` LIKE 'opened %' OR `text` LIKE 'has bought %' OR `text` LIKE 'has closed %'))
+        OR (`kind` = 'gang' AND (`text` LIKE 'founded a gang%' OR `text` LIKE 'has put an old name%' OR `text` LIKE 'has turned the key%' OR `text` LIKE 'has taken %' OR `text` LIKE 'walked out of %' OR `text` LIKE 'has moved on%'))) GROUP BY `kind`", [$now - 7 * 86400]) as $r) {
         $theme = MCC_TDESK_THEMES[$r['kind']] ?? null;
         $theme === null ? null : $n[$theme] += (int)$r['n'];
     }
-    $n['firm'] -= $n['firm'] > 0 ? (int)$db->value("SELECT COUNT(*) FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'firm' AND `text` LIKE 'is closing %'", [$now - 7 * 86400]) : 0;      // notice is not the end yet
     $n['hall'] = (int)$db->value('SELECT COALESCE(SUM((`userid` > 0 OR `soul` <> \'\') + (`ousted` > 0)), 0) FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)], 0);
     // the record of power knows coups, takeovers and laws that the residents' book does not. Both may have the same founding, so it is the longer list that counts, and never the two together
     $power = ['gang' => 0, 'firm' => 0];
     // one thing may be in more than one row: the same word for the same gang or company within the hour is one
-    foreach ($db->all("SELECT `field`, IF(`kind` IN ('broke', 'bankrupt', 'closed'), 'closed', `kind`) AS `kind`, COUNT(DISTINCT `gang`, `firm`, IF(`gang` = 0 AND `firm` = 0, `city`, 0), IF(`gang` = 0 AND `firm` = 0, `who`, 0), `at` DIV 3600) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY 1, 2", [$now - 7 * 86400]) as $r) {
+    foreach ($db->all("SELECT `field`, IF(`kind` IN ('broke', 'bankrupt', 'closed'), 'closed', `kind`) AS `kind`, COUNT(DISTINCT `gang`, `firm`, IF(`gang` = 0 AND `firm` = 0, `city`, 0), IF(`gang` = 0 AND `firm` = 0, `who`, 0), `at` DIV 3600) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND (`weight` >= 2 OR `field` = 'firm') GROUP BY 1, 2", [$now - 7 * 86400]) as $r) {
         if ($r['field'] === 'hall') {
             $n['hall'] += in_array($r['kind'], ['law', 'laws'], true) ? (int)$r['n'] : 0;
         } elseif (in_array($r['kind'], $r['field'] === 'gang' ? ['coup', 'founded', 'split', 'merged', 'folded', 'fell', 'broken'] : ['opened', 'founded', 'broke', 'bankrupt', 'closed', 'takeover', 'bought'], true)) {

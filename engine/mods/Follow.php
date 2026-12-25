@@ -262,7 +262,7 @@ function follow_gather(array &$m, int $now, Closure $said): int
         $two = [(int)$n['who'], (int)$n['other']];
         sort($two);
         $what = $n['field'] === 'hall' ? 'hall' : follow_topic("{$n['kind']} {$n['line']}");
-        $key = implode('/', [$n['field'], $n['gang'], $n['firm'], ...$two, $what ?: $n['kind']]);
+        $key = implode('/', [$n['field'], $n['gang'], $n['against'], $n['firm'], ...$two, $what ?: $n['kind']]);
         foreach ((int)$n['gang'] > 0 || (int)$n['firm'] > 0 ? ($once[$key] ?? []) : [] as $t) {
             if (abs($t - (int)$n['at']) <= 5) {
                 continue 2;
@@ -291,7 +291,7 @@ function follow_gather(array &$m, int $now, Closure $said): int
         $deeds = array_column(DIRT_DEEDS, 6);
         foreach ($wire as $w) {
             $text = (string)$w['text'];
-            if (preg_match('/\bDons?\b|City Hall|back on a promise/', $text) && array_filter($told["hall/p{$w['userid']}"] ?? [], fn (int $t): bool => abs($t - (int)$w['at']) < 300)) {
+            if (!str_starts_with($text, 'is standing for') && preg_match('/\bDons?\b|City Hall|back on a promise/', $text) && array_filter($told["hall/p{$w['userid']}"] ?? [], fn (int $t): bool => abs($t - (int)$w['at']) < 300)) {
                 continue;                                                        // the record has it too
             }
             if (!in_array($text, $deeds, true) && !preg_match(MCC_DIGEST_COURT, $text) && !$said($text)) {
@@ -376,6 +376,7 @@ function follow_sweep(array &$m, int $now): void
 function follow_topic(string $text): string
 {
     foreach (['notice' => 'is closing|notice', 'end' => 'turned the key|broken in a war|fold(?:s|ed)?|closed|bankrupt|broke|are no more|is no more|given up', 'start' => 'founded|opened|old name back', 'gone' => 'hung up|left the city',
+        'merged' => 'merged|went in with|has taken .+ into', 'grew' => 'has built .+ on to|has grown to size',
         'head' => 'coup|ousted|deposed|thrown out|takeover|chair|the head|new head|took|taken|takes|seized|bought|belongs to|in charge|moved on, and left'] as $what => $like) {
         if (preg_match("/\\b(?:{$like})\\b/i", $text)) {
             return $what;
@@ -389,9 +390,9 @@ function follow_same(array $r, string $kind, bool $over, int $new): bool
 {
     $text = (string)$r['text'];
     if ($over) {
-        return (bool)preg_match(['p' => '/hung up|left the city|will not be back/', 'g' => '/the key on|broken in a war|folded|no more/', 'f' => '/closed|bankrupt|broke/'][$kind], $text);
+        return $kind === 'p' ? (bool)preg_match('/hung up|left the city|will not be back/', $text) : follow_topic($text) === 'end';
     }
-    return $kind === 'p' ? (bool)preg_match("/\blevel {$new}\b/", $text) : (int)$r['who'] === $new && in_array(follow_topic($text), ['head', 'start'], true);
+    return $kind === 'p' ? preg_match('/\blevel (\d+)\b/', $text, $x) === 1 && intdiv((int)$x[1], 5) === intdiv($new, 5) : (int)$r['who'] === $new && in_array(follow_topic($text), ['head', 'start'], true);
 }
 
 /* ---- telling ---- */
@@ -489,17 +490,25 @@ function follow_step(array &$m, ?int $now = null): void
     $now ??= time();
     $said = follow_said();
     $new = follow_gather($m, $now, $said);
-    if ($new > MCC_FOLLOW_BUSY) {
+    // neither of the two is put off more than four times running, however busy the books are
+    $off = (int)($m['follow']['z'] ?? 0);
+    if ($new > MCC_FOLLOW_BUSY && $off < 4) {
+        $m['follow']['z'] = $off + 1;
         return;                                                                  // much to write down after a pause: the rest has time
     }
     // one or the other in a round: the bell, and a look at some of them
     $m['follow']['r'] = 1 - (int)($m['follow']['r'] ?? 0);
     if ($m['follow']['r'] === 1) {
         follow_ring($now, $said, (int)($m['follow']['b'] ?? 0));
-    } elseif ($db->value("SELECT 1 FROM `v4_resident_news` WHERE `id` > ? AND `big` IN (2, 3) AND `kind` IN ('gang', 'firm', 'gone', 'rose') UNION ALL SELECT 1 FROM `v4_power_log` WHERE `id` > ? AND `weight` >= 2 LIMIT 1", [(int)$m['follow']['n'], (int)$m['follow']['l']]) !== null) {
-        $m['follow']['r'] = 1;                                                   // a book has something that is not read yet, and says it better: the look round waits for the next step
+        $m['follow']['z'] = $new > MCC_FOLLOW_BUSY ? 0 : $off;
+    } elseif ($off < 4 && $db->value("SELECT 1 FROM `v4_resident_news` WHERE `id` > ? AND `big` IN (2, 3) AND `kind` IN ('gang', 'firm', 'gone', 'rose') UNION ALL SELECT 1 FROM `v4_power_log` AS `n` WHERE `n`.`id` > ? AND " . MCC_TALE_NEWS . ' LIMIT 1', [(int)$m['follow']['n'], (int)$m['follow']['l']]) !== null) {
+        // a book has something that is not read yet, and says it better: the look round waits for the next step, and the bell has this one
+        $m['follow']['r'] = 1;
+        $m['follow']['z'] = $off + 1;
+        follow_ring($now, $said, (int)($m['follow']['b'] ?? 0));
     } else {
         follow_sweep($m, $now);
+        $m['follow']['z'] = 0;
     }
     if (($m['follow']['t'] ?? 0) < $now - 21600) {
         $m['follow']['t'] = $now;

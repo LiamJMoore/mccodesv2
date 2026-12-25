@@ -87,8 +87,13 @@ function resident_war_heard(array $x): int
         $won || $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'lost' WHERE `gang` = ?", [(int)$w[$them], $g]);
         $won && $db->exec("UPDATE `v4_resident_gangs` SET `foe` = 0, `foe_why` = '' WHERE `gang` = ? AND `foe` = ?", [$g, (int)$w[$them]]);
         if ($won || !resident_marked(gang_plain($w["{$them}_name"]))) {
-            $says = gang_plain($w[($won ? $we : $them) . '_name']) . ' beat ' . gang_plain($w[($won ? $them : $we) . '_name']) . ', ' . max((int)$w['a_score'], (int)$w['b_score']) . ' to ' . min((int)$w['a_score'], (int)$w['b_score'])
+            [$ours, $others] = [(int)$w[($won ? $we : $them) . '_score'], (int)$w[($won ? $them : $we) . '_score']];
+            $says = gang_plain($w[($won ? $we : $them) . '_name']) . ' beat ' . gang_plain($w[($won ? $them : $we) . '_name']) . ', ' . "{$ours} to {$others}"
                 . ($w['how'] === 'broken' ? ', and that was the end of them' : ($w['how'] === 'surrender' ? ', who asked for it to stop' : ''));
+            if ($ours <= $others && in_array($w['how'], ['broken', 'surrender'], true)) {          // nobody beat them: they broke up, or had enough, when it was going their way
+                [$one, $two] = [gang_plain($w[($won ? $we : $them) . '_name']), gang_plain($w[($won ? $them : $we) . '_name'])];
+                $says = "{$one} won their war with {$two}" . ($w['how'] === 'broken' ? " without another blow: there are no {$two} left" : ', who asked for it to stop');
+            }
             power_note('gang', 'won', $says, ['weight' => 2, 'city' => (int)$x['city'], 'who' => $boss, 'gang' => $won ? $g : (int)$w[$them], 'other' => $won ? (int)$w[$them] : $g, 'amount' => max((int)$w['a_score'], (int)$w['b_score'])]);
         }
     }
