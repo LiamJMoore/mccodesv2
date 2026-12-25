@@ -475,13 +475,13 @@ function resident_gang_turn(array $gang, array $u): bool
     return (int)$gang['feud'] <= time() && resident_gang_feud($g, $id);
 }
 
-/** The influence this gang may gather this week: a big one more, unless players have a foothold in the city. $gang: its row. */
+/** The influence this gang may gather this week: a big one more, unless players have a foothold in the city. One that has closed since is nobody's foothold. $gang: its row. */
 function resident_turf_most(array $gang): int
 {
     global $db;
     [$each, $top] = MCC_RESIDENT_TURF_BIG;
     $most = min($top, MCC_RESIDENT_TURF + $each * max(0, (int)($gang['members'] ?? 0) - 10));
-    return $most > MCC_RESIDENT_TURF && $db->value('SELECT 1 FROM `v3_turf` AS `t` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`points` >= ? AND `x`.`gang` IS NULL LIMIT 1',
+    return $most > MCC_RESIDENT_TURF && $db->value('SELECT 1 FROM `v3_turf` AS `t` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `t`.`gang` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`points` >= ? AND `x`.`gang` IS NULL LIMIT 1',
         [(int)$gang['city'], turf_week(), MCC_TURF_MIN_POINTS]) !== null ? MCC_RESIDENT_TURF : $most;
 }
 

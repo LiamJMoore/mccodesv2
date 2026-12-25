@@ -23,8 +23,9 @@ function resident_does(string $what, int|array $odds, callable $do, string $word
 }
 
 /**
- * Work for the residents' minute, once in $every seconds. $do(array &$m): void gets the marks, and what it leaves in them is kept. There are few places in a minute: a step that
- * mostly has nothing to do gives $due(array $m): bool, a cheap question, and takes none while the answer is no.
+ * Work for the residents' minute, once in $every seconds. $do(array &$m): void gets the marks, and what it leaves in them is kept. There are three places in a minute for certain,
+ * and more while all of them together are quick (resident_run()), so a step does what takes some ten milliseconds and comes back for the rest. One that mostly has nothing to do
+ * gives $due(array $m): bool, a cheap question, and takes no place while the answer is no.
  */
 function resident_house_step(string $key, int $every, callable $do, ?callable $due = null): void
 {
