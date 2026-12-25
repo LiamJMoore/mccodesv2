@@ -117,7 +117,18 @@ if (staff_sent('staff_store', $said)) {
         }
     } elseif ($do === 'seen') {
         $id = in_int('o', 0, $_POST);
-        if ($db->exec("UPDATE `v4_orders` SET `look` = '' WHERE `id` = ? AND `look` <> ''", [$id]) === 1) {
+        // the button is for the note that was on the page. One that came since has been read by nobody
+        $look = $db->transaction(function () use ($db, $id): string {
+            $look = (string)$db->value('SELECT `look` FROM `v4_orders` WHERE `id` = ? FOR UPDATE', [$id], '');
+            if ($look !== '' && hash_equals(md5($look), in_str('read', 32, '', $_POST))) {
+                $db->run("UPDATE `v4_orders` SET `look` = '' WHERE `id` = ?", [$id]);
+                return '';
+            }
+            return $look === '' ? 'none' : $look;
+        });
+        if ($look !== '' && $look !== 'none') {
+            $said = staff_error('Something was added since you opened the page. Read it again.');
+        } elseif ($look === '') {
             store_log($id, 'Looked at and settled by staff (' . $userid . ').');
             staff_log("Settled store order {$id}");
             $said = staff_done('It is off the list.');
@@ -248,9 +259,9 @@ if ($v === 'takings') {
         page_stop('No such order', 'There is no order with that number.', 'help', 'staff_store.php?v=orders', 'Orders');
     }
     $given = json_decode((string)$o['given'], true) ?: [];
-    $taken = json_decode((string)$o['taken'], true) ?: [];
+    $taken = array_diff_key(json_decode((string)$o['taken'], true) ?: [], ['part' => 1, 'seen' => 1]);
     $line = fn (string $dt, string $dd): string => $dd === '' ? '' : "<div><dt>{$dt}</dt><dd>{$dd}</dd></div>";
-    echo "<p><a href='staff_store.php?v=orders'>&larr; All orders</a></p><div class='ss-order'><section><h4>Order {$o['id']}: " . e($o['title']) . " {$tag($o)}</h4>" . ($o['look'] !== '' ? "<div class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($o['look']) . '</span>' . staff_button('staff_store.php?v=orders&o=' . $id, 'staff_store', 'I have dealt with it', ['do' => 'seen', 'o' => $id], 'ghost', $token) . '</div>' : '') . "<dl class='ss-dl'>"
+    echo "<p><a href='staff_store.php?v=orders'>&larr; All orders</a></p><div class='ss-order'><section><h4>Order {$o['id']}: " . e($o['title']) . " {$tag($o)}</h4>" . ($o['look'] !== '' ? "<div class='ss-warn'>" . ui_icon('alert', 18) . '<span>' . e($o['look']) . '</span>' . staff_button('staff_store.php?v=orders&o=' . $id, 'staff_store', 'I have dealt with it', ['do' => 'seen', 'o' => $id, 'read' => md5($o['look'])], 'ghost', $token) . '</div>' : '') . "<dl class='ss-dl'>"
         . $line('Paid by', staff_who((int)$o['buyer'], $o['b_name'])) . ((int)$o['receiver'] !== (int)$o['buyer'] ? $line('For', staff_who((int)$o['receiver'], $o['r_name']) . ((int)$o['anon'] ? ' (not told who it is from)' : '')) : '')
         . $line('Price', $p((int)$o['pence'], $o['currency']) . ((int)$o['list_pence'] !== (int)$o['pence'] ? ', listed at ' . $p((int)$o['list_pence'], $o['currency']) : '')) . $line('Why less', e($o['off_why']))
         . $line('What was agreed', e(implode(', ', store_says(store_contents($o['contents']))))) . $line('First-purchase bonus', (int)$o['bonus'] ? $o['bonus'] . ' gold' : '')
