@@ -110,6 +110,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     print("Lists on a phone")
     css = {k: open(os.path.join(ROOT, "css", "page", k + ".css"), encoding="latin-1").read() for k in ("residents", "userlist", "jail", "attack")}
     check("people.css" in css["residents"] and "class='people" in p.get("/residents.php")[2], "the list on the residents' page has the sheet that lays it out")
+    check(re.search(r"[.]people [.]pp-right[{][^}]*max-width:46%", css["userlist"]), "what stands beside a name cannot take the whole row from it")
     print("Hospital and jail")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.jail = 300, u.jail_reason = 'x' WHERE u.userid % 5 = 0")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.hospital = 300, u.hospreason = 'x' WHERE u.userid % 5 = 1")
