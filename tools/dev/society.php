@@ -6,6 +6,8 @@
  *         --every=10     days between two reports
  *         --tick=10      minutes between two rounds. A piece of work that is asked for more often than that is done once a round, or --again times
  *         --again=2      how often a piece of work due every minute or so is done in one round
+ *         --places=0     pieces of work done in one minute at most, which is what a live game has (clock.php). 0: whatever is due. With --again=99 this is how a live game goes
+ *         --slow=0       or as many as clock.php's own rule allows (MCC_STEP_SHARE) on a host so many times slower than this one: 1 for this one. Best with --tick=1
  *         --turns=3000   residents' turns in a day. There would be a hundred thousand with ten thousand of them, and an hour for each day: they take turns at having one
  *         --report       no days at all, only the report
  *
@@ -22,7 +24,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
-$o = getopt('', ['days:', 'every:', 'tick:', 'again:', 'turns:', 'report', 'at:', 'child:', 'to:', 'tree:']) + ['every' => 10, 'tick' => 10, 'again' => 2, 'turns' => 3000];
+$o = getopt('', ['days:', 'every:', 'tick:', 'again:', 'turns:', 'places:', 'slow:', 'report', 'at:', 'child:', 'to:', 'tree:']) + ['every' => 10, 'tick' => 10, 'again' => 2, 'turns' => 3000, 'places' => 0, 'slow' => 0];
 $root = dirname(__DIR__, 2);
 
 /* ---- the copy ---- */
@@ -228,7 +230,11 @@ function society_live(int $until, array $o): array
         resident_quietly(resident_bedtime(...));
         $timed('(housekeeping)', fn () => resident_quietly(fn () => resident_housekeeping($s)));
         $done = [];
-        for ($n = 0; $n < 400; $n++) {
+        $from = hrtime(true);
+        for ($n = 0, $most = (int)$o['places'] > 0 ? (int)$o['places'] * intdiv($tick, 60) : 400; $n < $most; $n++) {
+            if ($o['slow'] > 0 && $n >= 3 * intdiv($tick, 60) && ($n >= 3 * MCC_STEP_MOST * intdiv($tick, 60) || (hrtime(true) - $from) / 1e6 * $o['slow'] >= MCC_ROUND_THRONG[0] * MCC_STEP_SHARE * intdiv($tick, 60))) {
+                break;
+            }
             // one that is due every minute is due again at once, as far as it is allowed
             $m = resident_settings()['marks'];
             foreach ($done as $key => $times) {
@@ -320,7 +326,7 @@ $bad = 0;
 for ($at = $now - $days * 86400, $said = 1; $at < $now; $at = $to) {
     $midnight = strtotime('tomorrow', $at);
     $to = min($now, $midnight, $at % 14400 === 0 || $at === strtotime('today', $at) ? $at + ($at === strtotime('today', $at) ? 600 : 14400) : $at - $at % 14400 + 14400);      // the first minutes of a day by themselves: a week or a day may just have turned
-    $args = ['--child=' . $at, '--to=' . $to, '--tree=' . $tree, '--tick=' . (int)$o['tick'], '--again=' . (int)$o['again'], '--turns=' . (int)$o['turns']];
+    $args = ['--child=' . $at, '--to=' . $to, '--tree=' . $tree, '--tick=' . (int)$o['tick'], '--again=' . (int)$o['again'], '--turns=' . (int)$o['turns'], '--places=' . (int)$o['places'], '--slow=' . (float)$o['slow']];
     $p = proc_open([PHP_BINARY, __FILE__, ...$args], [1 => ['pipe', 'w'], 2 => STDERR], $pipes);
     $said_so = stream_get_contents($pipes[1]);
     $code = proc_close($p);
