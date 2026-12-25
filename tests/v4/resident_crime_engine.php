@@ -306,11 +306,24 @@ for ($i = 10; $i < 15; $i++) {
     $db->transaction(fn () => bounty_seen_off($user($ids[$i]), $user($ids[4])));
 }
 check($one("SELECT COUNT(*) FROM `v3_bounties` WHERE `status` = 'outlived'") === 1 && (int)$user($ids[5])['money'] === 9000 && $one('SELECT COUNT(*) FROM `v4_wire`') === $wire && $one("SELECT COUNT(*) FROM `v4_resident_news` WHERE `text` LIKE 'has outlived%'") === 1, 'a price that is outlived goes back to whoever put it up');
+$mine = $price($ids[4], 3, 5000);
+$db->exec('UPDATE `v3_bounties` SET `purse` = 250, `purse_all` = 250 WHERE `id` = ?', [$mine]);
+for ($i = 10; $i < 16; $i++) {
+    $db->transaction(fn () => bounty_seen_off($user($ids[$i]), $user($ids[4])));
+}
+check($row($mine)['status'] === 'open' && (int)$row($mine)['purse'] === 250 && (int)$row($mine)['seen_off'] === 0, 'but residents who lose to one another do not wear down a price a player has paid for', $row($mine));
 $db->exec("DELETE FROM `v3_bounties`");
 $db->exec('UPDATE `users` SET `money` = 100 WHERE `userid` = ?', [$ids[5]]);
 $price($ids[4], $ids[5], 1000);
 resident_depart($ids[4]);
 check($open() === 0 && (int)$user($ids[5])['money'] === 1100, 'and one on somebody who leaves the city comes down');
+$db->exec('UPDATE `users` SET `money` = 50000 WHERE `userid` = 3');
+check(str_contains((string)bounty_place(3, $ids[4], 5000), 'has left the city') && $open() === 0 && (int)$user(3)['money'] === 50000, 'nor does a new one go up on them, at any price', $user(3)['money']);
+foreach ($ids as $i => $id) {
+    $i !== 7 && $price($id, 3, 1000);
+}
+check(resident_depart() === $ids[7], 'and whoever a player has paid to have found is the last to be sent away');
+$db->exec('DELETE FROM `v3_bounties`');
 
 // everything together, by the clock
 foreach ($crimes as $c) {

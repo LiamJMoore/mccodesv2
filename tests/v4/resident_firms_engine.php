@@ -300,9 +300,15 @@ check(resident_firm_fails($good, 20, [1, 1], false) === '' && resident_firm_fail
 // owners and workers who leave the city
 $who = (int)firm_get($c)['owner'];
 $db->exec('UPDATE `v4_firm_asks` SET `at` = 0');
+$db->exec('UPDATE `v4_firm_staff` SET `wage` = 1000, `since` = ? WHERE `userid` = 4 AND `firm` = ?', [time() - 9 * 86400, $c]);
+$was = [firm_get($c)['day'], (int)$user(4)['money']];
+$db->exec('UPDATE `v4_firms` SET `day` = ? WHERE `id` = ?', [firm_today() - 3, $c]);
+$hours = time() - firm_midnight(firm_today() - 3);
 resident_quietly(fn () => resident_depart($who));
 check(firm_get($c)['state'] === 'closed' && $people($c) === [] && (int)$db->value('SELECT `state` FROM `v4_residents` WHERE `userid` = ?', [$who]) === 0, 'an owner who leaves the city shuts up shop first', $people($c));
 check($one('SELECT COUNT(*) FROM `v4_firm_staff` WHERE `userid` = 4') === 0, 'and the player who worked there is free to go elsewhere');
+$got = (int)$user(4)['money'] - $was[1];
+check(abs($got - intdiv(1000 * $hours, 86400)) <= 2 && $got >= 2000, 'with the wage of two days that had not been closed yet, and of today', [$got, $hours, $was]);
 $s = $db->row('SELECT `s`.* FROM `v4_firm_staff` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` AND `u`.`user_level` = 0 LIMIT 1');
 if ($s === null) {
     $id = (int)$db->value("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `kind` = 'brewery' LIMIT 1");

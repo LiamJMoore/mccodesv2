@@ -42,6 +42,13 @@ function resident_turn(int $id): void
     }
 }
 
+/** Whether a player is in the middle of a fight with somebody. Whatever else happens to them would end it for nothing. */
+function resident_held(int $id): bool
+{
+    global $db;
+    return $db->value("SELECT 1 FROM `v4_fights` WHERE `defender` = ? AND `ended` = 0 AND `state` IN ('on', 'won') AND `acted` > ? LIMIT 1", [$id, time() - MCC_FIGHT_IDLE]) !== null;
+}
+
 function resident_live(int $id): void
 {
     global $db;
@@ -53,6 +60,9 @@ function resident_live(int $id): void
     }
     $awake = resident_awake((int)$r['starts'], $now);
     $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap() * ($awake ? 1 : 2), $id]);
+    if (resident_held($id)) {
+        return;                                                      // walking off to the station now would cost the player the fight and the energy
+    }
     resident_as($u, function () use ($db, $r, $u, $id, $now, $awake): void {
         if ((int)$u['new_events'] > 0) {
             resident_remember($r, $u);
@@ -330,6 +340,9 @@ function resident_fight(int $id, int $target, string $how): string
         [$me, $them] = [$two[$id] ?? null, $two[$target] ?? null];
         if ($me === null || $them === null || fight_refusal($me, $them) !== null) {
             return '';
+        }
+        if (resident_held($target)) {
+            return '';                      // whoever is on them has paid for it
         }
         $player = (int)$them['user_level'] !== 0;
         if ($player) {

@@ -36,6 +36,7 @@ const MCC_PACT_PENALTIES = [25, 50, 100];  // percent of the breaker's bond that
 const MCC_PACT_CUTS = [5, 10, 20];         // percent of the streets' share on a Monday
 const MCC_PACT_SHARE = 25;                 // at most this percent of either vault goes into a bond and a dowry
 const MCC_PACT_BOND_MAX = 5000000;
+const MCC_PACT_RESIDENT_BOND = 5000;      // a gang of residents puts up no more than this: some of them break their word by the calendar, and that must not be a living
 const MCC_PACT_NOTICE = 3 * 86400;         // from giving notice to being out of it
 const MCC_PACT_CALL_HOURS = 36;            // to answer a call
 const MCC_PACT_CALL_EVERY = 7 * 86400;     // from one call by the same gang to the next
@@ -731,6 +732,9 @@ function pact_judge(string $charter, array $p, int $from): array
     }
     if ($word['last'] > time() - 14 * 86400) {
         return [false, 'They have the book open at your page. "Not this fortnight," somebody says, and turns it round so that you can read it too.'];
+    }
+    if ((int)$p['bond'] > MCC_PACT_RESIDENT_BOND) {
+        return [false, '"That is a lot of money to leave with the city," they say. They put up ' . money_formatter(MCC_PACT_RESIDENT_BOND) . ' for a promise and never more.'];
     }
     $them = $db->row('SELECT `gangRESPECT` AS `r` FROM `gangs` WHERE `gangID` = ?', [$from]);
     $us = $db->row('SELECT `gangRESPECT` AS `r` FROM `gangs` WHERE `gangID` = ?', [(int)$p[$me]]);

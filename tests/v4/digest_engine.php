@@ -126,6 +126,9 @@ $stay('or one about them', 'v4_resident_jobs', ['userid' => 2, 'day' => date('Y-
 $stay('with a price on them', 'v3_bounties', ['target' => $a, 'placer' => 2, 'amount' => 5, 'placed' => $now, 'ends' => $now + 999], 'DELETE FROM `v3_bounties`');
 $stay('in the middle of a feud', 'v4_resident_ties', ['a' => $a, 'b' => 900000, 'kind' => 'feud', 'at' => $now], 'DELETE FROM `v4_resident_ties`');
 $stay('while they run a gang', 'gangs', ['gangNAME' => 'X (residents)', 'gangPREF' => 'X', 'gangDESC' => '', 'gangPRESIDENT' => $a, 'gangAMENT' => ''], 'DELETE FROM `gangs`');
+$db->insert('v4_firms', ['id' => 900001, 'owner' => $a, 'npc' => 1, 'name' => 'X', 'kind' => 'garage', 'state' => 'open', 'st' => '{}']);
+$stay('with a player at work for them, who has three days\' notice to come', 'v4_firm_staff', ['userid' => 2, 'firm' => 900001, 'post' => 'mechanic', 'wage' => 100, 'since' => $now], 'DELETE FROM `v4_firm_staff` WHERE `firm` = 900001');
+$db->exec('DELETE FROM `v4_firms` WHERE `id` = 900001');
 $db->exec('UPDATE `users` SET `jail` = 5 WHERE `userid` = ?', [$a]);
 check(resident_retire() === 0, 'nor from jail');
 $db->exec('UPDATE `users` SET `jail` = 0 WHERE `userid` = ?', [$a]);

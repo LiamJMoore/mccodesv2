@@ -316,6 +316,9 @@ $city = (int)$of('lamps')['city'];
 $db->exec('DELETE FROM `v3_turf` WHERE `gang` = ?', [$lamps]);
 $db->exec('UPDATE `v4_resident_gangs` SET `week` = ?, `turf` = 20 WHERE `gang` = ?', [turf_week(), $lamps]);
 $db->transaction(fn () => turf_add($city, $lamps, 23));
+$db->exec("DELETE FROM `v4_pacts`");
+$p = $db->insert('v4_pacts', ['a' => $real, 'b' => $lamps, 'a_name' => 'x', 'b_name' => 'y', 'by_a' => 1, 'by_b' => 1, 'state' => 'on', 'terms' => json_encode(['war' => 1]), 'length' => 14, 'bond' => 5000, 'penalty' => 100, 'held_a' => 5000, 'held_b' => 5000, 'offered' => time(), 'signed' => time(), 'ends' => time() + 9 * 86400]);
+$theirs = $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]);
 $before = $user(2);
 resident_gang_fold($lamps, true);
 $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$lamps]);
@@ -325,7 +328,22 @@ check($one('SELECT `points` FROM `v3_turf` WHERE `gang` = ? AND `city` = ?', [$l
 $after = $user(2);
 check([$before['money'], $before['crystals'], $before['exp'], $before['level']] === [$after['money'], $after['crystals'], $after['exp'], $after['level']], 'the player has not a dollar more for it');
 
+check($db->value('SELECT `how` FROM `v4_pacts` WHERE `id` = ?', [$p]) === 'folded' && $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$real]) === $theirs + 5000, 'nor will have: a treaty the residents signed ends with them, and the other side has its bond back', $db->row('SELECT * FROM `v4_pacts` WHERE `id` = ?', [$p]));
+
 /* odds and ends */
+$choir = (int)$of('choir')['gang'];
+$db->exec('UPDATE `gangs` SET `gangCRYSTALS` = 30 WHERE `gangID` = ?', [$choir]);
+$db->exec('DELETE FROM `v4_gang_book` WHERE `gang` = ?', [$choir]);
+foreach (['in' => 30, 'pay' => 5] as $kind => $n) {
+    $db->insert('v4_gang_book', ['gang' => $choir, 'userid' => 3, 'kind' => $kind, 'crystals' => $n, 'at' => time() - 200 * 86400]);
+}
+for ($i = 0; $i < 400 && $one("SELECT COUNT(*) FROM `v4_gang_book` WHERE `gang` = ? AND `kind` = 'pay'", [$choir]) > 0; $i++) {
+    $set['engine_syn_due'] = '1';
+    resident_set('engine_syn_due', '1');
+    syn_tick();
+}
+resident_gang_vault_trim($choir);
+check($i < 400 && $one('SELECT `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ?', [$choir]) === 30, 'gold a player put in is still there when the rest of the book has been thrown away', [$i, $one('SELECT `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ?', [$choir])]);
 $ferry = $of('ferry');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = ?', [(int)$ferry['gangPRESIDENT']]);
 $quiet();
