@@ -551,11 +551,14 @@ function fight_lose(array $f, array $me, array $them): array
     (int)$me['user_level'] === 0 && (int)$them['user_level'] === 0 || look_beaten($f['attacker'], $them['username']);          // residents among themselves heal at once: every face marked this week goes into every page
     $f['respect'] = 0;
     if (fight_at_war((int)$me['gang'], (int)$them['gang'])) {
-        $db->all('SELECT `gangID` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]);
-        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + 1 WHERE `gangID` = ?', [(int)$them['gang']]);
-        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - 1 WHERE `gangID` = ?', [(int)$me['gang']]);
+        $names = array_column($db->all('SELECT `gangID`, `gangNAME` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]), 'gangNAME', 'gangID');
+        $theirs = resident_named((string)($names[(int)$me['gang']] ?? ''));
+        // as in Combat.php: between players and residents only so many a day count, and a player who sits with them cannot give their respect away
+        $moves = $theirs === resident_named((string)($names[(int)$them['gang']] ?? '')) || (!($theirs && (int)$me['user_level'] !== 0) && !gang_war_same((int)$them['gang'], (int)$me['gang'], $f['defender'], $f['attacker'])) ? 1 : 0;
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` + ? WHERE `gangID` = ?', [$moves, (int)$them['gang']]);
+        $db->exec('UPDATE `gangs` SET `gangRESPECT` = `gangRESPECT` - ? WHERE `gangID` = ?', [$moves, (int)$me['gang']]);
         gang_war_hit((int)$them['gang'], (int)$me['gang'], $f['defender'], $f['attacker'], $f['city'], MCC_WAR_HELD);
-        $f['respect'] = -1;
+        $f['respect'] = -$moves;
     }
     return $f;
 }

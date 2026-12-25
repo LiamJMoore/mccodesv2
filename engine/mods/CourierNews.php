@@ -21,6 +21,8 @@ const MCC_COURIER_KNOWS = [
     ['~^is the new Don of (?<city>.+), on (?<votes>(?<n>\d+) votes?)\. The policy: (?<what>.+)$~', 'don', 90],
     ['~^was thrown out of City Hall in (?<city>.+)$~', 'ousted', 92],
     ['~^is standing for Don of (?<city>.+)$~', 'standing', 32],
+    ['~^is Don of Dons now, with (?<what>.+) behind them$~', 'head', 95],
+    ['~^is Don of Dons no longer\. (?<line>.+?)\.?$~', 'fallen', 93],
     ['~^led (?<gang>.+) to win the war with (?<foe>.+)$~', 'warwon', 88],
     ['~^led (?<gang>.+) to war with (?<foe>.+)$~', 'war', 82],
     ['~^signed a treaty with (?<foe>.+) for (?<gang>.+)$~', 'treaty', 46],

@@ -106,7 +106,8 @@ function crew_level_sql(): array
         $sql .= ' WHEN ? THEN ?';
         array_push($params, $key, $c[4]);
     }
-    return [$sql . ' ELSE COALESCE(`h`.`want_level`, 0) END', $params];
+    // one they founded themselves says it in the charter: resident_charter_make()
+    return [$sql . " ELSE IF(LEFT(`x`.`charter`, 1) = '+', CAST(CONV(SUBSTRING(`x`.`charter`, 3, 2), 36, 10) AS UNSIGNED), COALESCE(`h`.`want_level`, 0)) END", $params];
 }
 
 /** How a gang takes people: 'open', 'ask', 'shut' or '' (never said). The residents always read what they are sent. */

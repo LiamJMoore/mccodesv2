@@ -188,6 +188,23 @@ function firm_name_wrong(string $name): string
     return resident_marked($name) ? 'Only residents carry that mark.' : 'It needs a name of at least three letters.';
 }
 
+/** The company itself, as it stands on its first day, for a player ($npc 0) or a resident. Returns its number, or 0 for somebody who has one of the class: one company and one giant to an owner, and the key refuses a second. The caller sees to the price. */
+function firm_begin(int $owner, string $kind, string $name, int $city, int $npc = 0): int
+{
+    global $db;
+    $k = MCC_FIRMS[$kind];
+    $today = firm_today();
+    $float = intdiv($k['price'] * $k['float'], 100);
+    if ($db->exec('INSERT IGNORE INTO `v4_firms` (`owner`, `class`, `kind`, `name`, `city`, `opened`, `till`, `day`, `tended`, `st`, `npc`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$owner, $k['class'], $kind, $name, $city, time(), $float, $today - 1, $today, json_encode(firm_state_new($kind)), $npc]) !== 1) {
+        return 0;
+    }
+    $id = (int)$db->prepared_insert_id;
+    firm_book($id, ['put' => $float]);
+    firm_note($id, ['The doors opened for the first time.']);
+    return $id;
+}
+
 function firm_open(int $userid, string $kind, string $name): array|string
 {
     global $db;
@@ -208,20 +225,15 @@ function firm_open(int $userid, string $kind, string $name): array|string
             $out = "Nobody will sign the papers before you are level {$k['level']}.";
             return false;
         }
-        $today = firm_today();
-        // one company and one giant a player: the key refuses a second
-        if ($db->exec("INSERT IGNORE INTO `v4_firms` (`owner`, `class`, `kind`, `name`, `city`, `opened`, `till`, `day`, `tended`, `st`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [$userid, $k['class'], $kind, $name, (int)$me['location'], time(), intdiv($k['price'] * $k['float'], 100), $today - 1, $today, json_encode(firm_state_new($kind))]) !== 1) {
+        $id = firm_begin($userid, $kind, $name, (int)$me['location']);
+        if ($id === 0) {
             $out = $k['class'] === 2 ? 'You already run a giant. One is enough for anybody.' : 'You already run a company. Sell it or close it first; a giant can be run beside it.';
             return false;
         }
-        $id = (int)$db->prepared_insert_id;
         if (!wallet_take($userid, 'money', $k['price'])) {
             $out = 'You need ' . money_formatter($k['price']) . ' in your pocket.';
             return false;
         }
-        firm_book($id, ['put' => intdiv($k['price'] * $k['float'], 100)]);
-        firm_note($id, ['The doors opened for the first time.']);
         if ($k['class'] === 2) {
             wire_post('money', $userid, "opened {$name}, " . (['mine' => 'a mining company', 'airline' => 'an airline', 'casino' => 'a casino', 'rig' => 'an oil rig'][$kind]));
         }
@@ -537,7 +549,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             }
             $env = $world[$d] + ['day' => $d, 'dow' => firm_dow($d)];
             $env['sky'] = $d === $today - 1 ? firm_sky_now($env['sky'], $f['city']) : $env['sky'];
-            $env['crowd'] = firm_market($d, $f['kind'], $env['active'], $f['npc'] === 0);
+            $env = $f['npc'] ? resident_firm_env($f['kind'], $env) : ['crowd' => firm_market($d, $f['kind'], $env['active'])] + $env;
             $end = firm_midnight($d);
             $staff = firm_not_out($f, firm_staff($id, $f['kind']));
             $staff = $f['npc'] ? resident_firm_hours($staff, $end) : $staff;
@@ -549,25 +561,28 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
                 firm_book($id, $f['till'] < $was ? ['running' => $was - $f['till']] : ['other' => $f['till'] - $was], $d);
             }
             $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
-            $seen = $staff && $open ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
+            $seen = $staff && $open && (!$f['npc'] || array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0)) ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
                 firm_book($id, $f['moved'] < 0 ? ['losses' => -$f['moved']] : ['other' => $f['moved']], $d);
                 unset($f['moved']);
             }
-            foreach ($r['paid'] as $uid => $n) {
+            $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid'));
+            if ($npc) {                                            // a resident lives on what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
+                $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
+            }
+            foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {
                     wallet_give($uid, 'money', $n);
                     $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + ? WHERE `userid` = ?', [$n, $uid]);
                 }
                 $worked[$uid] = ($worked[$uid] ?? 0) + 1;
             }
-            $worked = array_diff_key($worked, $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid')));      // residents' days are nobody's progress
             if ($f['npc']) {
                 resident_firm_paid(array_diff_key($r['paid'], $npc));
             }
-            foreach ($r['owed'] as $uid => $n) {
+            foreach (array_diff_key($r['owed'], $npc) as $uid => $n) {
                 $db->run('INSERT INTO `v4_firm_owed` (`firm`, `userid`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [$id, $uid, $n]);
                 event_add($uid, e($f['name']) . ' could not pay all of your wage. ' . money_formatter($n) . ' is owed to you and will be paid before the owner takes a penny. You can leave whenever you like and keep the claim.');
             }

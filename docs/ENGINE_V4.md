@@ -58,7 +58,10 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 
 | System | Page | Rules | Worth knowing |
 |---|---|---|---|
-| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive a few a minute until the city has its number, and can be paused |
+| Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive some forty a minute while the timer keeps up, until the city has its number, and can be paused |
+| City Hall | `cityhall.php` | `CityHall.php`, `HallCampaign.php`, `ResidentHall.php`, `HallTable.php`, `engine/hall/` | A Don for each city each week. All the residents of a city count one player's vote between them. `hall_count()` is the count, `hall_government()` the coalition of the Dons |
+| Residents' companies | `firms.php` | `ResidentFirms.php` | Residents with drive put money by, open companies by the players' rules, buy each other out and go bankrupt. They take no trade from players. `resident_firms_top()` and `resident_richest()` say who has what; `tools/dev/resident_days.py` plays sixty days of it on a copy |
+| Power among them | `power.php` | `ResidentSway.php`, `ResidentPower.php`, `PowerView.php` | Who leads the government, the gangs and the companies, and the record of what changed hands. It only reads. `tools/dev/society.php --days=30` lets a development game live a month and says who came out on top |
 | While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | Who is new, by name, what players did, the city, then a few residents, for somebody away three hours or more. The bell and home_events() put players first in the same way (event_rank(), `Notify.php`), and residents' purchases in one line. Residents have feuds, and old hands retire |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
