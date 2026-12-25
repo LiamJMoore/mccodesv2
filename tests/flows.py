@@ -1404,7 +1404,7 @@ def lending(srv):
     print("The loan shark and support tickets")
     for t in ("v3_loans", "v3_tickets", "v3_ticket_posts", "events", "v3_ledger"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET money = 0, bankmoney = 0, hospital = 0, jail = 0, hp = 100, level = 1")
+    sql("UPDATE users SET money = 0, bankmoney = 0, hospital = 0, jail = 0, hp = 100, level = 5, signedup = signedup - 40 * 86400")      # he does not lend to anybody new in town
     out = many(srv, "player1", "playerpass1", 6, "/loanshark.php", {"do": "borrow", "amount": "5000"}, token_path="/loanshark.php")
     check(sum("He counts it out" in x for x in out) == 1 and balances(2)["money"] == 5000 and one("SELECT COUNT(*) FROM v3_loans") == "1", "six logins borrowing at once: one loan", balances(2)["money"])
     sql("UPDATE users SET money = 20000 WHERE userid = 2")
@@ -1416,11 +1416,12 @@ def lending(srv):
     a.form("/loanshark.php", {"do": "borrow", "amount": "2000"})
     sql("UPDATE users SET money = 400, bankmoney = 0 WHERE userid = 2")
     sql("UPDATE v3_loans SET taken = taken - 8 * 86400, due = due - 8 * 86400")
+    sql("DELETE FROM events")                    # what a player is told at level 5
     many(srv, "player1", "playerpass1", 6, "/explore.php")
     check(balances(2)["money"] == 0 and one("SELECT repaid FROM v3_loans") == "400" and one("SELECT hospital FROM users WHERE userid = 2") != "0" and one("SELECT COUNT(*) FROM events WHERE evUSER = 2") == "1",
           "six page loads by an overdue debtor: the collectors call once", one("SELECT repaid FROM v3_loans"))
     sql("DELETE FROM v3_loans")
-    sql("UPDATE users SET hospital = 0, hp = 100")
+    sql("UPDATE users SET hospital = 0, hp = 100, level = 1, signedup = signedup + 40 * 86400")
     sql("DELETE FROM events")
     # tickets
     a.form("/tickets.php", {"do": "open", "topic": "bug", "subject": "Gym <b>broken</b>", "text": "It ate my energy <img src=x onerror=alert(1)>"})

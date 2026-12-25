@@ -272,7 +272,7 @@ return [
     'loans' => ['group' => 'Money', 'title' => 'The loan shark', 'icon' => 'bank', 'page' => 'loanshark.php',
         'text' => ['Cash now, more back later. He takes ' . (MCC_LOAN_DAILY_PERMILLE / 10) . '% of what you borrowed every day, starting with the day you borrow it. One loan at a time. You can pay back any amount whenever you like.',
             'After ' . MCC_LOAN_TERM_DAYS . ' days he comes for it. His men take what is in your pocket and your bank, and if that does not cover it you go to hospital and still owe the rest.'],
-        'facts' => ['At most' => $m(MCC_LOAN_MAX_PER_LEVEL) . ' for each level', 'If you cannot pay' => MCC_LOAN_HOSPITAL . ' minutes in hospital'],
+        'facts' => ['He lends from' => 'Level ' . MCC_LOAN_LEVEL . ', after ' . MCC_FAIR_NEW_DAYS . ' days in town', 'At most' => $m(MCC_LOAN_MAX_PER_LEVEL) . ' for each level', 'If you cannot pay' => MCC_LOAN_HOSPITAL . ' minutes in hospital'],
         'go' => ['loanshark.php' => 'The loan shark']],
     'shares' => ['group' => 'Money', 'title' => 'Shares, coins and fixed terms', 'icon' => 'chart', 'page' => 'stocks.php',
         'text' => ['<b>Shares</b> move every ' . (MCC_STOCK_TICK / 60) . ' minutes. Nobody can push a price about, and nothing about one gives away the next. Each trade costs ' . (MCC_STOCK_FEE_PERMILLE / 10) . '%, so dealing in and out loses. Holding pays a little, mostly in dividends, which wait for you at the broker&#39;s. You can leave him orders to buy or sell at a price.',

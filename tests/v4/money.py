@@ -68,7 +68,7 @@ def php(code):
 def reset():
     for t in ("v3_auctions", "v4_auction_bids", "v3_bounties", "v3_investments", "v3_loans", "v3_stock_holdings", "v3_stalls", "v3_stall_stock", "inventory", "v3_ledger", "events", "v3_perks", "v3_perk_uses"):
         sql(f"DELETE FROM {t}")
-    sql("UPDATE users SET money = 100000, bankmoney = 50000, cybermoney = -1, crystals = 200, level = 10, hp = maxhp, jail = 0, hospital = 0, location = 1 WHERE userid IN (2, 3, 4)")
+    sql("UPDATE users SET money = 100000, bankmoney = 50000, cybermoney = -1, crystals = 200, level = 10, signedup = 1, hp = maxhp, jail = 0, hospital = 0, location = 1 WHERE userid IN (2, 3, 4)")
 
 
 def bank(s):

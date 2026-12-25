@@ -19,7 +19,7 @@ declare(strict_types=1);
  *
  * What it pays. The pot is the crew's: for each place and day, syn_pay(), a small share of that member's own day that grows
  * with their level. The vault keeps between a fifth and seven tenths of it, whoever starts it says which, and it cannot be changed after.
- * The house money is the vault's alone: MCC_SYN_HOUSE a day for each member who has been about lately (up to 20), times the plan.
+ * The house money is the vault's alone: MCC_SYN_HOUSE a day for each person who has been about lately and done something for the gang (up to 20, syn_about()), times the plan.
  * On average a night brings about three quarters of both. With costs paid, three players of level 5 make about $3,600 a day for the
  * vault, three of level 30 about $20,000, and a gang of twenty with the biggest plan about $100,000. The jobs it replaces brought
  * a gang of three about $7,500 and one of twenty about $775,000, whatever their level.
@@ -180,15 +180,26 @@ function syn_pot(array $plan, array $crew): int
     return $levels ? (int)round(array_sum($levels) / count($levels) * count($plan['crew']) * $plan['hours'] / 24) : 0;
 }
 
+/**
+ * How many people the house money is for: members seen in the last three days who have done something for the gang this week or last (taking a
+ * daily reward is not that), each person once whatever they call themselves. Residents who are members count when they are about, as ever.
+ */
+function syn_about(int $gang): int
+{
+    global $db;
+    $ids = array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`gang` = ? AND `u`.`laston` > ?
+        AND (`r`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` <> 'daily'))",
+        [$gang, time() - 3 * 86400, turf_week(), turf_week(time() - 7 * 86400)]), 'userid');
+    return min(MCC_SYN_HOUSE_MOST, max(1, count(array_unique(accounts_hands($ids)))));
+}
+
 /** What the vault makes of it besides, if nothing goes wrong: from and to. */
 function syn_house(int $gang, array $plan): array
 {
-    global $db;
     if (isset($plan['money'])) {
         return $plan['money'];
     }
-    $n = min(MCC_SYN_HOUSE_MOST, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ? AND `laston` > ?', [$gang, time() - 3 * 86400], 0));
-    $sum = (int)round(MCC_SYN_HOUSE * max(1, $n) * $plan['hours'] / 24 * $plan['mult'], -2);
+    $sum = (int)round(MCC_SYN_HOUSE * syn_about($gang) * $plan['hours'] / 24 * $plan['mult'], -2);
     return [$sum, $sum];
 }
 

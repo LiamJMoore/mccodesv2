@@ -26,6 +26,7 @@ const MCC_GUIDE_STEPS = [
     'level' => ['stat' => 'level', 'need' => 3, 'pay' => 500, 'text' => 'Reach level 3', 'why' => 'Crimes and fights do it. Each level is a bigger bar of everything, and a skill point.', 'do' => 'Find a crime', 'href' => 'criminal.php', 'icon' => 'star'],
 ];
 const MCC_GUIDE_CRYSTALS = 5;             // for the whole list
+const MCC_GUIDE_AGAIN = 7 * 86400;        // one of the same hand (accounts_others()) paid for the same step this lately: a tenth of the money, and no gold
 const MCC_GUIDE_LEVEL = 10;               // above this the card is not shown on the home page
 const MCC_GUIDE_BEGIN = 3;                // up to this level the home page is kept to the list and little else, until it is done or put away
 
@@ -189,20 +190,30 @@ function guide_status(array $ir): array
     return $out;
 }
 
-/** Pay for every step that is done and not yet paid, and the gold with the last. ['money' => , 'crystals' => ]. */
+/** Pay for every step that is done and not yet paid, and the gold with the last. ['money' => , 'crystals' => ], and 'thin' when somebody of the same hand had some of it just before. */
 function guide_collect(array $ir): array
 {
     global $db;
     $id = (int)$ir['userid'];
     $got = ['money' => 0, 'crystals' => 0];
+    $others = null;
+    // asked once the player's own receipt is in, so that of two who collect together one sees the other
+    $again = function (string $step) use ($db, $ir, $id, &$others): bool {
+        $others ??= accounts_others($id, (int)$ir['level'] < MCC_DAILY_KNOWN);
+        return $others && $db->all('SELECT `userid` FROM `v4_guide` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ') AND `step` = ? AND `at` > ? FOR UPDATE', [...$others, $step, time() - MCC_GUIDE_AGAIN]) !== [];
+    };
     foreach (guide_status($ir)['steps'] as $key => $s) {
         if (!$s['done'] || $s['paid']) {
             continue;
         }
-        $paid = $db->attempt(function () use ($db, $id, $key, $s) {
+        $paid = $db->attempt(function () use ($db, $id, $key, &$s, $again, &$got) {
             // the row is the receipt: it goes in once, however many requests arrive together
             if ($db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
                 return false;
+            }
+            if ($again($key)) {
+                $s['pay'] = intdiv(MCC_GUIDE_STEPS[$key]['pay'], 10);
+                $got['thin'] = true;
             }
             wallet_give($id, 'money', $s['pay']);
             return true;
@@ -211,9 +222,13 @@ function guide_collect(array $ir): array
     }
     $keys = array_keys(MCC_GUIDE_STEPS);
     if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) === count($keys)) {
-        $db->attempt(function () use ($db, $id, &$got) {
+        $db->attempt(function () use ($db, $id, $again, &$got) {
             if ($db->exec("INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, 'all', ?)", [$id, time()]) !== 1) {
                 return false;
+            }
+            if ($again('all')) {
+                $got['thin'] = true;
+                return true;
             }
             wallet_give($id, 'crystals', MCC_GUIDE_CRYSTALS);
             $got['crystals'] = MCC_GUIDE_CRYSTALS;
@@ -242,7 +257,7 @@ function guide_act(array $ir): string
     if ($got['money'] === 0 && $got['crystals'] === 0) {
         return play_outcome('info', 'Nothing to collect', 'Do one more thing on the list first.');
     }
-    return $got['crystals'] > 0 ? play_outcome('jackpot', 'You know your way around', 'That is the first hour done. The city is yours to find out about now.', $got) : play_outcome('win', 'Getting the hang of it', '', $got);
+    return $got['crystals'] > 0 ? play_outcome('jackpot', 'You know your way around', 'That is the first hour done. The city is yours to find out about now.', ['money' => $got['money'], 'crystals' => $got['crystals']]) : play_outcome('win', 'Getting the hang of it', isset($got['thin']) ? 'Somebody under your roof was paid for this only days ago, so there is less of it.' : '', ['money' => $got['money']]);
 }
 
 /** One token for the list's forms: a second one asked for on the same page would spoil the first. */

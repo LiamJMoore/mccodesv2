@@ -399,3 +399,73 @@ function accounts_shared(array $ids): array
     }
     return $found;
 }
+
+/**
+ * The other accounts that look like this player's own: the same device, or the same address. Staff's households are let off, and so is an
+ * address that a crowd uses, unless $crowds. Nobody who has not been seen for MCC_ACCT_DAYS is among them. At most five queries.
+ */
+function accounts_others(int $userid, bool $crowds = false): array
+{
+    global $db;
+    $since = time() - MCC_ACCT_DAYS * 86400;
+    $out = array_column($db->all('SELECT DISTINCT `y`.`userid` FROM `v4_marks` AS `x` INNER JOIN `v4_marks` AS `y` ON `y`.`mark` = `x`.`mark` AND `y`.`userid` <> `x`.`userid` WHERE `x`.`userid` = ? AND `x`.`last_at` > ? AND `y`.`last_at` > ?', [$userid, $since, $since]), 'userid', 'userid');
+    $me = $db->row('SELECT `lastip`, `lastip_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? [];
+    foreach (array_diff(array_unique($me), MCC_ACCT_NOT_ADDRESSES) as $ip) {
+        $here = array_column($db->all('SELECT `userid`, `laston` FROM `users` WHERE (`lastip` = ? OR `lastip_login` = ?) AND `userid` <> ?', [$ip, $ip, $userid]), 'laston', 'userid');
+        $seen = array_keys(array_filter($here, fn (int|string $at): bool => (int)$at > $since));
+        $out += $crowds || count($here) < MCC_ACCT_CROWD ? array_combine($seen, $seen) : [];
+    }
+    if ($out) {
+        $home = array_column($db->all('SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?', [$userid]), 'userid');
+        $out = array_diff($out, $home);
+    }
+    return array_values(array_map('intval', $out));
+}
+
+/**
+ * How many people these accounts are: [account => the account that stands for whoever it is], so count(array_unique()) is the number.
+ * Two that share a device or an address are one, unless staff have marked them as a household. An address that a crowd uses says
+ * nothing about any two of them, but it is never more than MCC_ACCT_BUSY people here. Three queries, and one for each address that is shared.
+ */
+function accounts_hands(array $ids): array
+{
+    global $db;
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    sort($ids);
+    if (count($ids) < 2) {
+        return array_combine($ids, $ids);
+    }
+    $in = implode(', ', array_fill(0, count($ids), '?'));
+    $keys = $home = $used = $crowd = $seen = $out = [];
+    foreach ($db->all("SELECT `mark`, `userid` FROM `v4_marks` WHERE `userid` IN ({$in}) AND `last_at` > ?", [...$ids, time() - MCC_ACCT_DAYS * 86400]) as $r) {
+        $keys[(int)$r['userid']][] = 'd ' . $r['mark'];
+    }
+    foreach ($db->all("SELECT `userid`, `lastip`, `lastip_login` FROM `users` WHERE `userid` IN ({$in})", $ids) as $r) {
+        foreach (array_diff(array_unique([$r['lastip'], $r['lastip_login']]), MCC_ACCT_NOT_ADDRESSES) as $ip) {
+            $keys[(int)$r['userid']][] = 'a ' . $ip;
+            $used[$ip] = ($used[$ip] ?? 0) + 1;
+        }
+    }
+    foreach ($db->all("SELECT `userid`, `house` FROM `v4_household_members` WHERE `userid` IN ({$in})", $ids) as $r) {
+        $home[(int)$r['userid']][] = (int)$r['house'];
+    }
+    foreach (array_filter($used, fn (int $n): bool => $n > 1) as $ip => $n) {
+        $crowd["a {$ip}"] = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `lastip` = ? OR `lastip_login` = ?', [(string)$ip, (string)$ip]) > MCC_ACCT_CROWD;
+    }
+    foreach ($ids as $id) {
+        $hand = $id;
+        foreach ($keys[$id] ?? [] as $key) {
+            foreach ($crowd[$key] ?? false ? (count($seen[$key] ?? []) < MCC_ACCT_BUSY ? [] : array_slice($seen[$key], 0, 1)) : $seen[$key] ?? [] as $who) {
+                if (!array_intersect($home[$id] ?? [], $home[$who] ?? [])) {
+                    $hand = $who;
+                    break 2;
+                }
+            }
+        }
+        foreach ($keys[$id] ?? [] as $key) {
+            $seen[$key][$hand] = $hand;
+        }
+        $out[$id] = $hand;
+    }
+    return $out;
+}
