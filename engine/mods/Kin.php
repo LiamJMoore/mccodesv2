@@ -86,14 +86,24 @@ function kin_progress(int $userid, string $stat, int $added, int $total): void
  * Up to $limit gangs a newcomer could join: [['id', 'name', 'pitch', 'where' (all three safe HTML), 'members', 'active' (seen this week)], ...].
  * gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
  */
-function kin_gangs(int $limit = 3): array
+function kin_gangs(int $limit = 3, int $level = 1): array
 {
     global $db;
     $out = [];
     if (function_exists('gangs_recruiting')) {
-        foreach (gangs_recruiting($limit) as $g) {                    // plain text, as its officers typed it
+        $all = gangs_recruiting(30);                                 // more than are shown: some may want a higher level than the reader has
+        $high = $all ? array_map('intval', array_column($db->all('SELECT `gang` FROM `v4_gang` WHERE `want_level` > ? AND `gang` IN (' . implode(', ', array_column($all, 'id')) . ')', [$level]), 'gang')) : [];
+        foreach (array_slice(array_filter($all, fn (array $g): bool => !in_array($g['id'], $high, true)), 0, $limit) as $g) {                    // plain text, as its officers typed it
             $out[] = ['id' => (int)$g['id'], 'name' => text_show((string)$g['name']), 'pitch' => text_show((string)$g['pitch']), 'members' => (int)$g['members'], 'active' => (int)$g['active'],
                 'where' => 'Number ' . number_format((int)$g['place']) . ' of the gangs' . (isset($g['division']) ? ', ' . text_show((string)$g['division']) : '')];
+        }
+        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn
+            foreach (crew_gangs(['fit' => 1, 'npc' => 1], $level)[0] as $g) {
+                $c = resident_charter((string)$g['charter']);
+                if ($c !== null && $c[5] <= 0 && count($out) < $limit) {
+                    $out[] = ['id' => (int)$g['gangID'], 'name' => gang_show($g['gangNAME']), 'pitch' => e($c[3]), 'members' => (int)$g['members'], 'active' => null, 'where' => 'Run by residents' . ($g['home'] !== null ? ', in ' . gang_show($g['home']) : '')];
+                }
+            }
         }
         return $out;
     }

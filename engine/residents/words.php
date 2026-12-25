@@ -76,6 +76,12 @@ return [
 // what they remember, by note
 'notes' => ['beat' => 'Remembers losing to you.', 'mugged' => 'Remembers what was in the wallet.', 'held' => 'Remembers you coming at them, and how that went for you.', 'gotback' => 'Got their own back.', 'missed' => 'Came for you, and lost.', 'sold' => 'Has bought from you.', 'bought' => 'Has sold to you.', 'freed' => 'Remembers who got them out of a cell.', 'job' => 'You did a job for them.', 'late' => 'You said you would do a job, and did not.', 'gift' => 'Remembers a kindness.', 'raced' => 'Has raced you.', 'home' => 'Has been up to your rooms.', 'door' => 'Was shown the door at your place.', 'called' => 'Has been round to see you about it.', 'lodged' => 'Has lived in a house of yours.', 'evicted' => 'Had to move out of a house of yours.'],
 
+// what the city says when one of them has made up their mind about a player. {who} is a link to them
+'word' => [
+    'sore' => ['Word is that {who} has not forgotten what you did, and is asking what time you get in.', '{who} has been seen describing you to people. The description was fair. The tone was not.', 'They say {who} has written your name down, and underlined it.'],
+    'friend' => ['Word gets round: {who} has started to speak well of you.', 'Somebody ran you down in a bar last night, and {who} told them to drink up and leave.', '{who} has been telling people that you are all right. In this city that is a reference.'],
+],
+
 'jobs' => [
     'fetch' => ['Somebody I know needs {what}, and I cannot be seen buying. Bring them here. I pay what they cost and something for your shoes.', 'I am short {what}. The shops know my face. They do not know yours.', 'There is a party. Do not ask. It needs {what}.'],
     'settle' => ['{what} owes me an apology. They will not say it, so I would like it knocked out. Win a fight with them, then come back.', 'Somebody should have a word with {what}. A short one. Win, and come and tell me.', 'I have been polite to {what} for a year. I am tired. You are not. Win a fight with them.'],

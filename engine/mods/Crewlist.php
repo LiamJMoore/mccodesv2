@@ -117,7 +117,7 @@ function crew_door(array $g): string
 
 /**
  * Gangs, as the page shows them: the players' first, whatever the order, and the residents' after them. $f: 'taking', 'fit', 'size', 'sort', 'id' (just that one); $level is the reader's.
- * Returns [rows, how many there are in all]. Each row has the gang, its card, its 'level' (the least it takes), 'members', 'active', 'won' and 'lost'.
+ * With 'npc', the residents' gangs only. Returns [rows, how many there are in all]. Each row has the gang, its card, its 'level' (the least it takes), 'members', 'active', 'won' and 'lost'.
  */
 function crew_gangs(array $f, int $level, int $page = 1): array
 {
@@ -134,6 +134,9 @@ function crew_gangs(array $f, int $level, int $page = 1): array
     }
     if (($f['taking'] ?? false) || ($f['fit'] ?? false)) {
         $where[] = "(`h`.`open` > 0 OR `x`.`gang` IS NOT NULL) AND {$n} < `g`.`gangCAPACITY`";
+    }
+    if ($f['npc'] ?? false) {
+        $where[] = '`x`.`gang` IS NOT NULL';
     }
     if ($f['fit'] ?? false) {
         $where[] = "{$least} <= ?";

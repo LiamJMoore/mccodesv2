@@ -100,7 +100,7 @@ function resident_panel(array $u, array $me): string
         . ($rival !== '' ? '<div><dt>' . ($r['feud_won'] !== null ? 'Feud with' : 'Cannot stand') . "</dt><dd><a href='viewuser.php?u={$r['rival']}'>" . e($rival) . '</a>' . ($r['feud_won'] !== null ? "<small>{$r['feud_won']} won, {$r['feud_lost']} lost</small>" : '') . '</dd></div>' : '')
         . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div><div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
         . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
-        . ((int)$bond['revenge'] > 0 && (int)$me['level'] >= MCC_RESIDENT_FAIR_LEVEL ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
+        . ((int)$bond['revenge'] > 0 && resident_covered($me) === '' ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
     $offer = resident_offer($r, $u, $me);
     if ($offer !== null) {
         $what = $offer['what'];

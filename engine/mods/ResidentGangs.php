@@ -147,16 +147,23 @@ function resident_gangs_form(int $here): void
     $been = array_column($db->all('SELECT `charter`, `rest` FROM `v4_resident_charters`'), 'rest', 'charter');
     $left = array_filter(array_diff(array_keys($words), array_column($have, 'charter')), fn (string $key): bool => (int)($been[$key] ?? 0) <= $now);
     usort($left, fn (string $a, string $b): int => $words[$a][7] <=> $words[$b][7]);
+    // one that takes anybody comes before all others, so that somebody who arrived today has a gang to ask
+    $any = fn (string $key): bool => isset($words[$key]) && $words[$key][4] <= 1 && $words[$key][5] <= 0;
+    $first = array_filter(array_column($have, 'charter'), $any) ? [] : array_slice(array_values(array_filter($left, $any)), 0, 1);
     $left = array_slice($left, 0, 3);                    // in a small city, the ones newcomers can be of use to
     if (!$left) {
         return;
     }
-    $key = $left[random_int(0, count($left) - 1)];
-    [$name, $tag, $about, , , , , $near] = $words[$key];
-    $full = "{$name} (residents)";
-    $city = resident_gang_city($near, array_map('intval', array_column($have, 'city')));
     $size = random_int(...MCC_RESIDENT_GANG_SIZE);
-    $who = $city === null ? [] : resident_gang_pool($city, $near, $size);
+    foreach ([...$first, $left[random_int(0, count($left) - 1)]] as $key) {
+        [$name, $tag, $about, , , , , $near] = $words[$key];
+        $city = resident_gang_city($near, array_map('intval', array_column($have, 'city')));
+        $who = $city === null ? [] : resident_gang_pool($city, $near, $size);
+        if (count($who) >= MCC_RESIDENT_GANG_SIZE[0]) {
+            break;
+        }
+    }
+    $full = "{$name} (residents)";
     if (count($who) < MCC_RESIDENT_GANG_SIZE[0] || $db->value('SELECT 1 FROM `gangs` WHERE `gangNAME` = ? LIMIT 1', [e($full)]) !== null) {
         return;
     }

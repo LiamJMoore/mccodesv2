@@ -6,7 +6,7 @@ declare(strict_types=1);
 global $db, $h, $ir, $userid;
 require_once('globals.php');
 $new = kin_is_new($ir);
-$gangs = kin_gangs(3);
+$gangs = (int)$ir['gang'] > 0 ? [] : kin_gangs(3, (int)$ir['level']);
 $mentor = mentor_of($userid);
 $mentors = $new && $mentor === null ? mentors_for($userid, 2) : [];
 $lines = array_slice(chat_after('all', $userid, 0, 3), -3);
@@ -31,8 +31,8 @@ if ((int)$ir['gang'] > 0) {
 } elseif ($gangs) {
     echo '<p>People to run with, a shared vault, and somebody who notices when you are in hospital. Ask to join, and an officer decides.</p><ul class="crews">';
     foreach ($gangs as $g) {
-        echo "<li><div><b><a href='gangs.php?action=view&amp;ID={$g['id']}'>{$g['name']}</a></b>" . ($g['pitch'] !== '' ? "<p>{$g['pitch']}</p>" : '') . '<small>' . number_format($g['members']) . ($g['members'] === 1 ? ' member, ' : ' members, ')
-            . number_format($g['active']) . " seen this week. {$g['where']}.</small></div><a class='btn ghost' href='gangs.php?action=apply&amp;ID={$g['id']}'>Ask to join</a></li>";
+        echo "<li><div><b><a href='gangs.php?action=view&amp;ID={$g['id']}'>{$g['name']}</a></b>" . ($g['pitch'] !== '' ? "<p>{$g['pitch']}</p>" : '') . '<small>' . number_format($g['members']) . ($g['members'] === 1 ? ' member' : ' members') . ($g['active'] === null ? '. ' : ', ')
+            . ($g['active'] === null ? '' : number_format($g['active']) . ' seen this week. ') . "{$g['where']}.</small></div><a class='btn ghost' href='gangs.php?action=apply&amp;ID={$g['id']}'>Ask to join</a></li>";
     }
     echo '</ul><p><a href="gangcentral.php">Every gang in town</a></p>';
 } else {
@@ -65,7 +65,7 @@ if ($lines) {
     }
     echo '</ul>';
 } else {
-    echo '<p>It is quiet. Somebody has to go first.</p>';
+    echo '<p>It is quiet. Somebody has to go first.' . (place_open('mate.php', $ir) ? ' Or talk to <a href="mate.php">a machine of your own</a>, which always answers.' : '') . '</p>';
 }
 echo '<p><a class="btn ghost" href="chat.php?room=all">Go in</a></p><small class="quiet">You can read without saying anything. Under each message there is a way to ignore whoever wrote it, or report it.</small></div></section>';
 $h->endpage();
