@@ -112,6 +112,7 @@ function resident_gang_feud(int $g, int $id): bool
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
     $on = $theirs = [];
     $kin = great_gangs($g);                              // engine/mods/ResidentHouses.php
+    $pals = uw_pals($g);                                 // engine/mods/UnderworldTable.php
     if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
         $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`) AND NOT " . MCC_RESIDENT_WAR_LATELY . '
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
@@ -123,8 +124,8 @@ function resident_gang_feud(int $g, int $id): bool
         // those they have a reason for first, then whoever is near their own strength: a hundred and fifty rows at worst, and no more than MCC_RESIDENT_WAR_LOOK of them weighed
         foreach ($db->all("SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `x`.`city`, `x`.`foe` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free}
             ORDER BY `g`.`gangID` = ? DESC, `g`.`gangPRESIDENT` = ? DESC, `g`.`gangID` IN ({$hate}) DESC, ABS(CAST(`x`.`members` * `x`.`near` AS SIGNED) - ?), `g`.`gangID` LIMIT " . MCC_RESIDENT_WAR_LOOK, [$g, MCC_RESIDENT_WAR_FIT, (int)$x['foe'], (int)$x['rival'], (int)$x['members'] * (int)$x['near']]) as $o) {
-            if (in_array($kin[(int)$o['gangID']] ?? '', ['own', 'kin'], true)) {
-                continue;                                // not on their own family
+            if (in_array($kin[(int)$o['gangID']] ?? '', ['own', 'kin'], true) || isset($pals[(int)$o['gangID']])) {
+                continue;                                // not on their own family, nor on whoever they shook hands with
             }
             $theirs[] = (int)$o['gangID'];
             $why[(int)$o['gangID']] = match (true) {

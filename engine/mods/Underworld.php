@@ -185,17 +185,22 @@ function uw_free(array $gangs, bool $lock = false): ?string
         return 'There is no such gang.';
     }
     $in = implode(', ', $gangs);
-    if ((int)$db->value("SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `gang` IN ({$in})", [], 0) !== count($gangs)) {
+    if (!$lock) {                                                      // the same questions as below in one go: this is asked many times in a turn, and answered once more when it counts
+        $x = $db->row("SELECT (SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `gang` IN ({$in})) AS `ours`, EXISTS (SELECT 1 FROM `users` WHERE `gang` IN ({$in}) AND `user_level` <> 0) AS `players`,
+            EXISTS (SELECT 1 FROM `applications` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`appUSER` WHERE `a`.`appGANG` IN ({$in}) AND `u`.`user_level` <> 0) AS `asked`,
+            EXISTS (SELECT 1 FROM `v4_king_patrons` AS `k` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `k`.`climber` WHERE `g`.`gangID` IN ({$in})) AS `backed`");
+        [$ours, $players, $asked, $backed] = [(int)$x['ours'], (bool)$x['players'], (bool)$x['asked'], (bool)$x['backed']];
+    } else {
+        $ours = (int)$db->value("SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `gang` IN ({$in})", [], 0);
+        $players = string_players_in($gangs, true);
+        $asked = string_asked_in($gangs, true);
+        $backed = (bool)string_backed(array_column($db->all("SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` IN ({$in})"), 'gangPRESIDENT'), true);
+    }
+    if ($ours !== count($gangs)) {
         return 'That is not a gang of residents.';
     }
-    if (string_players_in($gangs, $lock)) {
-        return 'There is a player in it.';
-    }
-    if (string_asked_in($gangs, $lock)) {
-        return 'A player has asked to join.';
-    }
-    if (string_backed(array_column($db->all("SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` IN ({$in})"), 'gangPRESIDENT'), $lock)) {
-        return 'A player stands behind the president.';
+    if ($players || $asked || $backed) {
+        return $players ? 'There is a player in it.' : ($asked ? 'A player has asked to join.' : 'A player stands behind the president.');
     }
     $all = string_circle($gangs, $lock);
     $more = array_values(array_diff(array_keys($all), $gangs));

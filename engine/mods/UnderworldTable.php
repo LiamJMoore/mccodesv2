@@ -119,6 +119,13 @@ function uw_truce(int $a, int $b): bool
     return $t['kind'] === 'truce' && $t['until'] > time();
 }
 
+/** Every gang this one has shaken hands with and means to keep to it: friends, treaty or none, and whoever has a truce with it. Number => anything. ResidentWars.php asks. */
+function uw_pals(int $gang): array
+{
+    global $db;
+    return array_flip(array_map('intval', array_column($db->all("SELECT IF(`a` = ?, `b`, `a`) AS `g` FROM `v4_uw_ties` WHERE (`a` = ? OR `b` = ?) AND (`kind` = 'friend' OR (`kind` = 'truce' AND `until` > ?))", [$gang, $gang, $gang, time()]), 'g')));
+}
+
 /** Who gets on with whom, for a page: [['a', 'b', 'a_name', 'b_name', 'kind', 'paper' (there is a treaty), 'since', 'until'], ...], the ones that are something. $all: for the owner's room, with trust, turn, turn_at, why and the quiet treaties. */
 function uw_ties_shown(bool $all = false): array
 {

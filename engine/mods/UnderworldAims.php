@@ -1291,7 +1291,7 @@ function uw_step_table(array &$p, array $g, int $now): array
     if (!uw_aim_ripe($p, $now)) {
         return ['wait'];
     }
-    if (function_exists('uw_table_call') && empty($p['st']['table']) && uw_free([$us]) === null && uw_aim_tries($p, $now) && uw_table_call($g['boss'], $g['city'], $now, 'They were asked to supper, and told who else was coming') === null) {
+    if (function_exists('uw_table_call') && empty($p['st']['table']) && uw_free([$us]) === null && uw_aim_tries($p, $now) && uw_table_call(0, $g['city'], $now, 'They were asked to supper, and told who else was coming') === null) {
         $p['st']['table'] = 1;
         return ['done', 'done_table'];
     }
