@@ -75,9 +75,20 @@ function eye_live(array $cities, int $now): array
     return ['ways' => $ways, 'say' => $say];
 }
 
-/** How many stand for each City Hall that votes next, city => n. Everybody may know: they have posters up. One query. */
-function eye_standing(): array
+/** The election each city has before it, city => words: next Monday's, or the one that was called for today (hall_snap()). Everybody may know: there are posters up. One query. */
+function eye_standing(?int $now = null): array
 {
     global $db;
-    return array_map(intval(...), array_column($db->all('SELECT `city`, COUNT(*) AS `n` FROM `v4_hall_candidates` WHERE `week` = ? GROUP BY `city`', [hall_next_week()]), 'n', 'city'));
+    $snap = hall_snap(0, $now);
+    $out = [];
+    foreach ($snap['cities'] ?? [] as $city) {
+        $out[$city] = 'A Don is being chosen today, by ' . date('H:i', $snap['ends']) . ', and nobody stands yet';
+    }
+    foreach ($db->all('SELECT `city`, `week`, COUNT(*) AS `n` FROM `v4_hall_candidates` WHERE `week` IN (?, ?) GROUP BY `city`, `week`', [hall_next_week($now), $snap['key'] ?? '']) as $r) {
+        $today = in_array((int)$r['city'], $snap['cities'] ?? [], true);
+        if ($today === ($r['week'] === ($snap['key'] ?? ''))) {
+            $out[(int)$r['city']] = $today ? 'A Don is being chosen today, by ' . date('H:i', $snap['ends']) . ', out of ' . eye_n((int)$r['n'], 'name', 'names') : eye_n((int)$r['n'], 'name is', 'names are') . ' on the posters for Monday';
+        }
+    }
+    return $out;
 }

@@ -104,7 +104,7 @@ function eye_when(array $world): string
     return date('H:i', $world['until'] - 3600) . ' to ' . date('H:i', $world['until']) . ', ' . date('l j F', $world['until'] - 1);
 }
 
-/** The same as on the map, in words, a city at a time; beside each number what it is now, when $now is another hour. $standing: who stands for the next vote, now. */
+/** The same as on the map, in words, a city at a time; beside each number what it is now, when $now is another hour. $standing: the election before each city, from eye_standing(). */
 function eye_words(array $world, array $cities, string $page, ?array $now = null, array $standing = []): string
 {
     $o = '';
@@ -134,7 +134,7 @@ function eye_words(array $world, array $cities, string $page, ?array $now = null
                 'hall' => ($is['runs'] === '' ? 'Nobody runs City Hall' : ($is['don'] > 0 ? "<a href='viewuser.php?u={$is['don']}'>" . e($is['runs']) . '</a>' : e($is['runs'])) . ' runs City Hall' . ($is['party'] !== '' ? ' for ' . e(lcfirst(hall_party($is['party'])['name'] ?? '')) : ''))
                     . ($then !== null && $then['runs'] !== $is['runs'] ? ' <em>(now ' . ($then['runs'] === '' ? 'nobody' : e($then['runs'])) . ')</em>' : '')
                     . ($is['gang'] > 0 ? '. ' . e(resident_plain($is['gang_name'])) . ($is['holds'] ? ' holds the streets' : ' is the biggest gang at home here') . ($then !== null && $then['gang'] !== $is['gang'] ? ' <em>(now ' . ($then['gang'] > 0 ? e(resident_plain($then['gang_name'])) : 'nobody') . ')</em>' : '') : '')
-                    . (isset($standing[$id]) ? '. ' . eye_n($standing[$id], 'name is', 'names are') . ' on the posters for Monday' : ''),
+                    . (isset($standing[$id]) ? '. ' . $standing[$id] : ''),
                 'money' => ($is['moved'] === 0 ? 'No money moved between gangs, companies and the Hall' : worth_short($is['moved']) . ' moved between gangs, companies and the Hall') . $also('moved', worth_short(...)),
                 'trade' => 'Trade is ' . eye_trade($is['mood']) . $also('mood', eye_trade(...)) . ($is['opened'] > 0 ? ', ' . eye_n($is['opened'], 'company', 'companies') . ' opened' : '') . ($is['closed'] > 0 ? ', ' . eye_n($is['closed'], 'company', 'companies') . ' shut' : ''),
                 'ill' => number_format($is['ward']) . $also('ward') . ' in hospital, ' . number_format($is['cells']) . $also('cells') . ' in the cells' . (($is['sick'] ?? 0) > 0 || ($then['sick'] ?? 0) > 0 ? ', ' . number_format($is['sick']) . $also('sick') . ' carrying a sickness' : ''),

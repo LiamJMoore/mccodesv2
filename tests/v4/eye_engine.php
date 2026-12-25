@@ -134,6 +134,17 @@ foreach (MCC_EYE_PARTS as $part) {
 }
 $check($one('SELECT MIN(`hour`) FROM `v4_eye_city`') >= $hour - 24 * MCC_EYE_KEEP && $one('SELECT MIN(`hour`) FROM `v4_eye_hour`') >= $hour - 24 * MCC_EYE_KEEP, 'what is older than ' . MCC_EYE_KEEP . ' days goes');
 
+echo "# the next vote\n";
+$noon = (int)strtotime('next wednesday 12:00');
+foreach ([[1, hall_next_week($noon)], [2, hall_next_week($noon)], [2, hall_snap_key(77)]] as $i => [$city, $week]) {
+    $db->insert('v4_hall_candidates', ['week' => $week, 'city' => $city, 'userid' => $ids[$i]]);
+}
+$check(eye_standing($noon) === [1 => '1 name is on the posters for Monday', 2 => '1 name is on the posters for Monday'], 'who stands on Monday', eye_standing($noon));
+$set['engine_hall_snap'] = '77:' . $noon . ':' . ($noon + 1800) . ':' . ($noon + 3600) . ':2,3';
+$got = eye_standing($noon);
+$check($got[1] === '1 name is on the posters for Monday' && $got[2] === 'A Don is being chosen today, by 13:00, out of 1 name' && str_ends_with($got[3], 'nobody stands yet'), 'and in the cities where an election was called for today, that one', $got);
+unset($set['engine_hall_snap']);
+
 echo "# what it is written with\n";
 $check(json_decode(eye_json(['a' => "Caf\xe9 <b>", 'b' => "Caf\u{e9}"]), true) === ['a' => "Caf\u{e9} <b>", 'b' => "Caf\u{e9}"] && !str_contains(eye_json(['<script>']), '<'), 'text of both kinds goes out as JSON, and nothing in it closes a tag');
 $check(array_values(array_diff(array_keys(MCC_EYE_LAYERS), array_keys(eye_marks(1, ['wars' => 1, 'hits' => 2, 'moved' => 5, 'fights' => 1] + $a['cities'][1], $until)))) === ['ways'], 'every layer has a word beside the city');
