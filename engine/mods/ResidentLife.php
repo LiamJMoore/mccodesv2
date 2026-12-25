@@ -191,10 +191,10 @@ function resident_exp_need(int $level): int
     return (int)(($level + 1) ** 3 * 2.2);
 }
 
-/** What a turn's work teaches: at eight or so a day, a level a fortnight low down, and a month a level at the top. As many arrive as retire, so there is somebody at every level all the same. */
+/** What a turn's work teaches: at four or so a day, a level a fortnight low down, and a month a level at the top. As many arrive as retire, so there is somebody at every level all the same. */
 function resident_exp_turn(int $level): float
 {
-    return round(resident_exp_need($level) / ($level < 15 ? 120 : ($level < 40 ? 180 : 250)), 2);
+    return round(resident_exp_need($level) / ($level < 15 ? 60 : ($level < 40 ? 90 : 130)), 2);
 }
 
 /** Up a level, on the terms check_level() gives players. */
