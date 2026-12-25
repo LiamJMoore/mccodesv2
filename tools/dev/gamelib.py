@@ -16,16 +16,19 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+INSTALL = 300          # seconds the installer lets itself take (set_time_limit in installer.php): a busy server needs more than a page may
+
+
 class Session:
     def __init__(self, base):
         self.base = base
         self.jar = http.cookiejar.CookieJar()
         self.open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), NoRedirect()).open
 
-    def get(self, path, data=None):
+    def get(self, path, data=None, wait=30):
         req = urllib.request.Request(self.base + path, data=urllib.parse.urlencode(data).encode() if data is not None else None)
         try:
-            r = self.open(req, timeout=30)
+            r = self.open(req, timeout=wait)
             return r.status, r.headers, r.read().decode("latin-1")
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read().decode("latin-1")

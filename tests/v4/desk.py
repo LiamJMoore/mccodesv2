@@ -364,7 +364,7 @@ def installer(c):
                 good = {"hostname": c["hostname"], "username": c["username"], "password": c["password"], "database": db, "game_name": "Harbour Nights", "game_owner": "Owner", "game_description": "It's <b>late</b>.", "paypal": "", "a_username": "Boss", "a_password": "long enough",
                         "a_cpassword": "long enough", "a_email": "boss@example.test", "gender": "Female", "world": "1", "jobs": "pages"}
                 check(set(good) <= set(re.findall(r"name='(\w+)'", page)), "the form asks for all of it", set(good) - set(re.findall(r"name='(\w+)'", page)))
-                go = lambda **x: s.get("/installer.php?code=install", {**good, **x})[2]
+                go = lambda **x: s.get("/installer.php?code=install", {**good, **x}, gamelib.INSTALL)[2]
                 page = go(a_email="nope", a_password="short", game_name="<b>", paypal="x")
                 check(page.count("class='wrong'") == 4 and "4 things need" in page and "value='Owner'" in page and c["password"] not in page and "value='short'" not in page and tables() == "1", "mistakes are shown beside their fields, nothing typed is lost but the passwords, and nothing is made", text(page)[:900])
                 check("does not know that user and password" in go(password="wrong") and "the database said" not in go(database=db + "_none").lower() and not there("config.php"), "a wrong password for the database is said in words")
@@ -382,7 +382,7 @@ def installer(c):
 
                 def press():
                     gate.wait()
-                    pages.append(Session(srv.base).get("/installer.php?code=install", good)[2])
+                    pages.append(Session(srv.base).get("/installer.php?code=install", good, gamelib.INSTALL)[2])
                 threads = [threading.Thread(target=press) for _ in range(2)]
                 [t.start() for t in threads]
                 [t.join() for t in threads]

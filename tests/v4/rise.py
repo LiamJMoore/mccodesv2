@@ -280,7 +280,7 @@ def install(srv, c, db, world_too):
     check("Start with a ready-made city" in form and re.search(r"name='world'[^>]*checked", form), "the installer offers the city, already ticked")
     post = {"hostname": c["hostname"], "username": c["username"], "password": c["password"], "database": db, "driver": "mysqli", "game_name": "Test", "game_owner": "Owner", "game_description": "x", "paypal": "a@example.test", "a_username": "admin", "a_password": "adminpass1",
             "a_cpassword": "adminpass1", "a_email": "a@example.test", "gender": "Male", **({"world": "1"} if world_too else {})}
-    return Session(srv.base).get("/installer.php?code=install", post)[2]
+    return Session(srv.base).get("/installer.php?code=install", post, gamelib.INSTALL)[2]
 
 
 def world_staff(srv, c, db):
