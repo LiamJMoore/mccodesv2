@@ -12,7 +12,7 @@ $said = '';
 if (staff_sent('staff_residents', $said)) {
     $do = in_choice('do', ['target', 'pause', 'go', 'move'], '', $_POST);
     if ($do === 'target') {
-        $n = max(0, min(MCC_RESIDENT_MOST, in_int('target', 0, $_POST)));
+        $n = max(0, min(resident_most(resident_settings()['target'], clock_state()['runs']), in_int('target', 0, $_POST)));
         resident_set('resident_target', (string)$n);
         staff_log("Set the number of residents to {$n}");
         $said = staff_done('Set to ' . number_format($n) . '. They arrive a few a minute and leave one at a time, or you can move them now.');
@@ -37,7 +37,7 @@ echo staff_page_head('Residents', 'People played by the computer, always marked,
 echo "<div class='sr-top" . ($s['paused'] ? ' off' : '') . "'><div><b>" . ($s['paused'] ? 'Paused' : 'Going about their business') . '</b><p>' . number_format((int)$n['here']) . ' living here, ' . number_format((int)$n['lately']) . ' did something in the last two hours. With ' . number_format($players) . ' active ' . ($players === 1 ? 'player' : 'players') . ' there should be ' . number_format($want)
     . '.' . '</p></div>'
     . staff_button('staff_residents.php', 'staff_residents', $s['paused'] ? 'Set them going' : 'Pause them now', ['do' => $s['paused'] ? 'go' : 'pause'], $s['paused'] ? '' : 'danger', $token) . '</div>';
-echo staff_form('staff_residents.php', 'staff_residents', staff_field('Residents in an empty city', 'target', $s['target'], 'number', '0 to ' . MCC_RESIDENT_MOST . '. 0 sends them all away. ' . number_format($s['target']) . ' means the last one leaves when ' . number_format(MCC_RESIDENT_ROOM + intdiv($s['target'], MCC_RESIDENT_PER_PLAYER)) . ' players are active.'), 'Set', ['do' => 'target'], '', $token);
+echo staff_form('staff_residents.php', 'staff_residents', staff_field('Residents in an empty city', 'target', $s['target'], 'number', '0 to ' . resident_most($s['target'], $clock['runs']) . '. 0 sends them all away. ' . ($clock['runs'] ? 'More than ' . number_format(MCC_RESIDENT_MOST_ALONE) . ' is only for a host that runs clock.php every minute, as this one does. ' : 'Up to ' . number_format(MCC_RESIDENT_MOST) . ' can be set while clock.php runs every minute (below). ') . number_format($s['target']) . ' means the last one leaves when ' . number_format(MCC_RESIDENT_ROOM + intdiv($s['target'], MCC_RESIDENT_PER_PLAYER)) . ' players are active.'), 'Set', ['do' => 'target'], '', $token);
 if ((int)$n['here'] !== $want) {
     echo staff_button('staff_residents.php', 'staff_residents', 'Move ' . min(RESIDENT_AT_ONCE, abs($want - (int)$n['here'])) . ((int)$n['here'] < $want ? ' in now' : ' out now'), ['do' => 'move'], 'ghost', $token);
 }

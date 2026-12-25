@@ -180,6 +180,19 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Only visitors wind it" in body and "has stopped" in body and f"{int(one('SELECT COUNT(*) FROM v4_residents WHERE state = 1'))}</b> due for a turn now" in body, "and how many are waiting")
     setting("resident_target", 1000)
     check("1,000 residents want more than that" in a.get("/staff_residents.php")[2] and "value='1000'" in a.get("/staff_residents.php")[2].replace('"', "'"), "a thousand are allowed on any host, with a word about it")
+    # more than a thousand only with the timer
+    def ask(n):
+        page = a.get("/staff_residents.php")[2]
+        form = next(f for f in re.findall(r"<form.*?</form>", page, re.S) if "target" in f)
+        a.get("/staff_residents.php", {"do": "target", "target": n, "verf": re.search(r"name=['\"]verf['\"] value=['\"]([^'\"]+)", form).group(1)})
+        return setting("resident_target"), re.sub(r"<[^>]+>", " ", page)
+    got = ask(2000)
+    check(got[0] == "1000" and "0 to 1000." in got[1] and "Up to 2,000 can be set while clock.php runs every minute" in got[1], "while clock.php is not running the staff page sets no more, and says what would let it", got[0])
+    setting("engine_clock_at", int(time.time()))
+    got = ask(9999)
+    check(got[0] == "2000" and "0 to 2000." in got[1] and "only for a host that runs clock.php every minute" in got[1], "while it runs two thousand can be set, and no more", got[0])
+    setting("engine_clock_at", int(time.time()) - 7200)
+    check([ask(2000)[0], ask(1500)[0], ask(1800)[0], ask(900)[0], ask(1500)[0]] == ["2000", "1500", "1500", "900", "1000"], "when it stops the number there is stays, and can only come down")
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     check(not re.search(r"Residents:|PHP (Warning|Fatal|Deprecated)", log), "nothing in the server's log", [x for x in log.splitlines() if re.search(r"Residents:|PHP (Warning|Fatal|Deprecated)", x)][:3])
     check(CODE not in str(sql("SELECT * FROM v4_faults")) + str(sql("SELECT * FROM v4_slow")), "and the code is written down nowhere")

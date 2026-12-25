@@ -35,7 +35,8 @@ declare(strict_types=1);
  */
 const MCC_RESIDENT_MARK = '(resident)';
 const MCC_RESIDENT_TARGET = 1000;          // residents in an empty city, unless the staff page says otherwise
-const MCC_RESIDENT_MOST = 1000;            // the staff page takes no more than this
+const MCC_RESIDENT_MOST = 2000;            // there are never more than this...
+const MCC_RESIDENT_MOST_ALONE = 1000;      // ...and the staff page sets no more than this while clock.php is not running (resident_most(), Clock.php)
 const MCC_RESIDENT_ROOM = 50;              // players seen in the last MCC_RESIDENT_ACTIVE_DAYS there is room for besides...
 const MCC_RESIDENT_PER_PLAYER = 1;         // ...and residents who make way for each one after that
 const MCC_RESIDENT_ACTIVE_DAYS = 3;

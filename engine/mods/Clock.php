@@ -289,6 +289,15 @@ function clock_state(): array
 }
 
 /**
+ * The most residents the staff page will set now. With the host's timer two thousand have their turns on time whoever is about; without it that hangs on
+ * how many pages are opened, which is enough for a thousand. When the timer stops nobody is sent away for it: the number there is can stay, or come down.
+ */
+function resident_most(int $target, bool $runs): int
+{
+    return $runs ? MCC_RESIDENT_MOST : max(MCC_RESIDENT_MOST_ALONE, min($target, MCC_RESIDENT_MOST));
+}
+
+/**
  * What to paste into the host's cron page: a command, and an address for hosts that only fetch one. The game's secret
  * code is in both: for administrators' eyes, and never for a log.
  */
