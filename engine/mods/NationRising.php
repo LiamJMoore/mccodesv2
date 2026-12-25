@@ -592,7 +592,7 @@ function rising_look(int $id, int $now): void
         $p['st']['look']++;
         $p['next'] = $now + MCC_RISING_LOOK;
         $p['st']['marks'] = array_values(array_filter($p['st']['marks'], fn (array $m): bool => $m[3] > $now));
-        $p['st']['ch'] = array_filter($p['st']['ch'], fn (int $city): bool => !nation_player($city), ARRAY_FILTER_USE_KEY);       // a player has the office there now. Nothing is said of it
+        $p['st']['ch'] = array_filter($p['st']['ch'], fn (int $city): bool => isset(hall_state()[$city]) && !nation_player($city), ARRAY_FILTER_USE_KEY);       // a player has the office there now, or the city is gone. Nothing is said of it
         rising_heads($p, $now);
         foreach ($met = rising_asked($p, $now) as $i) {
             rising_given($p, $i, $now);
@@ -633,7 +633,7 @@ function rising_heads(array &$p, int $now): void
     $in = rising_in($p);
     $free = rising_free(array_column($in, 'id'));
     foreach ($in as $seat => $l) {
-        if (!isset($free[$l['id']]) || nation_player($l['city'])) {
+        if (!isset($free[$l['id']]) || !isset(hall_state()[$l['city']]) || nation_player($l['city'])) {
             unset($p['st']['in'][$seat]);                              // for reasons of their own, and nobody asks
         }
     }
@@ -994,7 +994,7 @@ nation_lever('rising_crush', ['at' => 'rising', 'name' => 'Crush it', 'line' => 
         $martyr = array_key_first($take);                              // the best loved of them
         ksort($take);
         $city = rising_heart($p);
-        if (!isset(harrow_sides()[$city])) {                           // and the police go round, where there is somebody to go round to
+        if (!nation_player($city) && !isset(harrow_sides()[$city])) {  // and the police go round, where there is somebody to go round to
             string_pull('crack', ['city' => $city], $staff);
         }
         foreach (array_keys($take) as $seat) {
@@ -1039,6 +1039,38 @@ nation_lever('rising_cell', ['at' => 'rising', 'name' => 'Arrest one of them', '
         return $said;
     }]);
 
+/** What each of these would take, or why they cannot be paid, for a second look: id => [money, '' or why]. The same rules as harrow_plot_price(), which has the last word, but asked for all of them at once. */
+function rising_prices(array $ids): array
+{
+    global $db;
+    $ids = array_map(intval(...), $ids);
+    if (!$ids) {
+        return [];
+    }
+    return nation_kept('prices ' . implode(',', $ids), function () use ($db, $ids): array {
+        $them = array_column($db->all('SELECT `u`.`userid`, `u`.`level`, `m`.`worth` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 LEFT JOIN `v4_resident_means` AS `m` ON `m`.`userid` = `u`.`userid`
+            WHERE `u`.`user_level` = 0 AND `u`.`userid` IN (' . implode(', ', $ids) . ')'), null, 'userid');
+        [$spared, $rich, $lately, $room] = [harrow_spared($ids), harrow_rich_from(), harrow_spend_lately()['rise'], harrow_spend_room()['most']['rise']];
+        $out = [];
+        foreach ($ids as $id) {
+            $u = $them[$id] ?? null;
+            $most = $u === null ? 0 : (int)(MCC_HARROW_RISE_DAYS * ordinary_day(max(1, (int)$u['level'])));
+            $n = min($most, $room);
+            $why = match (true) {
+                $u === null => 'That is not a resident.',
+                $u['worth'] === null => 'They have no wish to get on. It would go on a sofa.',
+                (int)$u['worth'] >= $rich => 'They are rich enough already.',
+                isset($spared[$id]) => 'They own a company with a player in it. That is left alone.',
+                $n * 3 < $most || $n < MCC_HARROW_SPEND_LEAST => 'It would take more than you can put on the table today.',
+                isset($lately[$id]) => 'They had something from you only just now.',
+                default => '',
+            };
+            $out[$id] = [$why === '' ? $n : 0, $why];
+        }
+        return $out;
+    });
+}
+
 /** Pay one of them, by the rules of any other gift (harrow_spend()). What it came to, or string_no(). $p is held, and is changed but not kept. */
 function rising_pays(array &$p, int $seat, int $staff, int $now): int
 {
@@ -1071,8 +1103,10 @@ nation_lever('rising_buy', ['at' => 'rising', 'name' => 'Buy it', 'line' => 'An 
         $p = rising_on($a['id'], false);
         $out = [];
         $paid = count(rising_in($p)) - count(rising_in($p, true));
-        foreach (array_filter(rising_in($p, true), fn (array $l): bool => $l['open'] + $l['known'] > 0) as $l) {
-            [$n, $why] = harrow_plot_price(['k' => 'man', 'id' => $l['id']]);
+        $some = array_filter(rising_in($p, true), fn (array $l): bool => $l['open'] + $l['known'] > 0);
+        $price = rising_prices(array_column($some, 'id'));
+        foreach ($some as $l) {
+            [$n, $why] = $price[$l['id']];
             $out[] = "{$l['name']}: " . ($n > 0 ? '$' . number_format($n) . ', and ' . rising_odds($p, $l, $paid++)['n'] . ' in a hundred that it comes out.' : $why);
         }
         return [...$out, 'If it comes out, the heat goes up by ' . MCC_RISING_HEAT['out'] . ', they are thrown out, and whoever is left is angrier than before.'];
@@ -1095,7 +1129,8 @@ nation_lever('rising_buy', ['at' => 'rising', 'name' => 'Buy it', 'line' => 'An 
         } else {
             rising_keep($p);
         }
-        return implode(' and ', $said) . ' had $' . number_format($sum) . ' between them. ' . (rising_splits($p) ? "{$p['name']} has fallen out with itself." : 'The others have noticed nothing yet.');
+        $last = array_pop($said);
+        return ($said ? implode(', ', $said) . " and {$last} had $" . number_format($sum) . ' between them. ' : "{$last} had $" . number_format($sum) . '. ') . (rising_splits($p) ? "{$p['name']} has fallen out with itself." : 'The others have noticed nothing yet.');
     }]);
 
 nation_lever('rising_pay', ['at' => 'rising', 'name' => 'Pay one of them', 'line' => 'An envelope from the vault, by the rules of any other. They stay where they are and go slowly. It may come out.', 'takes' => ['id' => 'hidden'], 'heavy' => true,
@@ -1103,14 +1138,14 @@ nation_lever('rising_pay', ['at' => 'rising', 'name' => 'Pay one of them', 'line
         $p = rising_on($a['id'], $lock, true);
         [, $l] = rising_them($p, $a['id']);
         $l['sold'] > 0 && string_no("{$l['name']} has had an envelope already.");
-        [$n, $why] = harrow_plot_price(['k' => 'man', 'id' => $l['id']]);
+        [$n, $why] = $lock ? harrow_plot_price(['k' => 'man', 'id' => $l['id']]) : rising_prices([$l['id']])[$l['id']];
         $n > 0 || string_no("{$l['name']}: {$why}");
     }),
     'plan' => function (array $a): array {
         $p = rising_on($a['id'], false, true);
         [, $l] = rising_them($p, $a['id']);
         $odds = rising_odds($p, $l, count(rising_in($p)) - count(rising_in($p, true)));
-        return ["{$l['name']} would take $" . number_format(harrow_plot_price(['k' => 'man', 'id' => $l['id']])[0]) . '. The movement is 10 points weaker for six days.', "It comes out with {$odds['n']} in a hundred, in two to six days: " . implode(', ', array_map(fn (array $w): string => lcfirst($w[0]) . ' (' . sprintf('%+d', $w[1]) . ')', $odds['why'])) . '.', 'If it does, the heat goes up by ' . MCC_RISING_HEAT['out'] . ' and they are thrown out.'];
+        return ["{$l['name']} would take $" . number_format(rising_prices([$l['id']])[$l['id']][0]) . '. The movement is 10 points weaker for six days.', "It comes out with {$odds['n']} in a hundred, in two to six days: " . implode(', ', array_map(fn (array $w): string => lcfirst($w[0]) . ' (' . sprintf('%+d', $w[1]) . ')', $odds['why'])) . '.', 'If it does, the heat goes up by ' . MCC_RISING_HEAT['out'] . ' and they are thrown out.'];
     },
     'do' => function (array $a, int $staff, int $now): string {
         $p = rising_on($a['id'], true, true);
@@ -1365,7 +1400,7 @@ function rising_past(bool $staff): array
         $p = rising_unpack($row);
         [$tag, $tone] = $how[$p['how']] ?? ['Over', 'even'];
         $led = array_values(array_map(fn (array $l): array => [$l['name'], ucfirst(MCC_RISING_ROLES[$l['role']][0])], array_filter($p['st']['in'], fn (array $l): bool => $l['open'] === 1 || ($staff && $l['known'] === 1))));
-        $facts = [['Lasted', max(1, intdiv($p['ended'] - $p['began'], 86400)) . ' days'], ['At its strongest', "{$p['most']} of 100"], ['Got as far as', MCC_RISING_STAGES[$p['stage']][0]]];
+        $facts = [['Lasted', (($days = max(1, intdiv($p['ended'] - $p['began'], 86400))) === 1 ? '1 day' : "{$days} days")], ['At its strongest', "{$p['most']} of 100"], ['Got as far as', MCC_RISING_STAGES[$p['stage']][0]]];
         $staff && $p['took'] > 0 && $facts[] = ['It cost the vault', '$' . number_format($p['took'])];
         $out[] = ['id' => $p['id'], 'at' => 'rising', 'title' => $p['name'], 'tag' => $tag, 'tone' => $tone, 'line' => $p['line'], 'cities' => array_keys($p['st']['ch']), 'when' => $p['ended'], 'facts' => $facts, 'list' => $led];
     }
@@ -1376,7 +1411,7 @@ function rising_past(bool $staff): array
 function rising_trade(int $city): array
 {
     $p = nation_rising();
-    $n = $p['st']['ch'][$city]['n'] ?? 0;
+    $n = nation_player($city) ? 0 : $p['st']['ch'][$city]['n'] ?? 0;
     $by = match ($p['stage'] ?? '') { 'marches' => min(6, intdiv($n, 12)), 'chairs' => min(12, intdiv($n, 6)), default => 0 };
     return $by > 0 ? [[$p['stage'] === 'chairs' ? 'There are empty chairs on the pavement, and nobody gets past to the shops' : 'They march, and the shops put the shutters down until it has gone by', -$by]] : [];
 }

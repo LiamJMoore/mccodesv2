@@ -464,7 +464,15 @@ function nation_deal_pack(array $why): string
 /** And as they are shown: what is not for the public only to staff. */
 function nation_deal_why(array $d, bool $staff): array
 {
-    $why = array_filter(firm_unpack_st($d['why']), fn (array $w): bool => $staff || empty($w[2]));
+    $why = array_values(array_filter(firm_unpack_st($d['why']), fn (array $w): bool => $staff || empty($w[2])));
+    if (!$staff && in_array($d['kind'], ['insult', 'kind', 'gift', 'sorry'], true)) {
+        return [];                                       // sometimes there are none, and that would say something
+    }
+    // nobody does what comes to less than nothing: where the rest of it is not for the public, what spoke against it is left out as far as it has to be. Never of a no
+    while (!$staff && $d['how'] !== 'no' && $why && array_sum(array_column($why, 1)) < 0) {
+        $least = array_search(min(array_column($why, 1)), array_column($why, 1), true);
+        array_splice($why, $least, 1);
+    }
     return array_values(array_map(fn (array $w): array => [(string)$w[0], (int)$w[1]], $why));
 }
 
@@ -1088,7 +1096,7 @@ function nation_foul_no(int $a, int $b): ?string
     return null;
 }
 
-nation_lever('ties_insult', ['at' => 'ties', 'name' => 'Put an insult in somebody\'s mouth', 'line' => 'Somebody at City Hall in the first city says something about the second. It is forgotten in five days, unless somebody answers it.', 'takes' => ['a' => 'city', 'b' => 'city', 'arg' => ['food' => 'About the cooking', 'trains' => 'About the trains', 'statue' => 'About the statue', 'don' => 'About City Hall']],
+nation_lever('ties_insult', ['at' => 'ties', 'name' => 'Put an insult in somebody\'s mouth', 'line' => 'Somebody at City Hall in the first city says something about the second. It is forgotten in six days, unless somebody answers it.', 'takes' => ['a' => 'city', 'b' => 'city', 'arg' => ['food' => 'About the cooking', 'trains' => 'About the trains', 'statue' => 'About the statue', 'don' => 'About City Hall']],
     'bar' => fn (array $x, bool $lock): ?string => nation_foul_no($x['a'], $x['b']),
     'do' => fn (array $x, int $staff, int $now): string => nation_deal_does('insult', $x['a'], $x['b'], [], $now, $staff, $x['arg'])]);
 nation_lever('ties_kind', ['at' => 'ties', 'name' => 'Have something nice done', 'line' => 'The first city says or sends something nice. A present comes out of its fund and goes into the other one, if it can spare it. People will wonder what it wants.', 'takes' => ['a' => 'city', 'b' => 'city', 'arg' => ['kind' => 'A good word', 'gift' => 'A present', 'sorry' => 'An apology']],
@@ -1145,11 +1153,12 @@ nation_lever('ties_call', ['at' => 'ties', 'name' => 'Call in a debt', 'line' =>
 nation_lever('ties_tear', ['at' => 'ties', 'name' => 'Undo what is between two cities', 'line' => 'A deal or a pact is torn up by whichever of the two would sooner, who pays for it and is remembered. A toll, an embargo or a shut border is taken back by whoever began it. A debt is forgiven.', 'takes' => ['id' => 'hidden'], 'heavy' => true,
     'bar' => function (array $x, bool $lock): ?string {
         $d = nation_deal_lever($x['id']);
-        return $d === null ? 'That is over, or a player has signed it.' : (nation_deal_undoer($d, time()) === null ? 'There is nobody at City Hall who could do that. It ends by itself.' : null);
+        return $d === null ? 'That is over, or a player has signed it.' : (($lock ? nation_deal_undoer($d, time()) : nation_kept("undoer {$x['id']}", fn (): ?array => nation_deal_undoer($d, time()))) === null ? 'There is nobody at City Hall who could do that. It ends by itself.' : null);
     },
     'plan' => function (array $x): array {
-        [$c, , $n, $why] = nation_deal_undoer(nation_deal_lever($x['id']), time());
-        return [nation_who_plain($c) . ' in ' . city_name($c) . ($n >= 0 ? ' will do it' : ' will not do it') . ", as things stand. It comes to {$n}, with your word in it.", 'For it: ' . (nation_nudge_words($why, false) ?: 'nothing') . '.', 'Against it: ' . (nation_nudge_words($why, true) ?: 'nothing') . '.'];
+        $d = nation_deal_lever($x['id']);
+        [$c, , $n, $why] = nation_kept("undoer {$x['id']}", fn (): ?array => nation_deal_undoer($d, time()));
+        return ['This is about: ' . nation_deal_card($d, true)['title'] . '.', nation_who_plain($c) . ' in ' . city_name($c) . ($n >= 0 ? ' will do it' : ' will not do it') . ", as things stand. It comes to {$n}, with your word in it.", 'For it: ' . (nation_nudge_words($why, false) ?: 'nothing') . '.', 'Against it: ' . (nation_nudge_words($why, true) ?: 'nothing') . '.'];
     },
     'do' => function (array $x, int $staff, int $now): string {
         $d = nation_deal_lever($x['id']);

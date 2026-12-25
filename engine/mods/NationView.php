@@ -24,7 +24,6 @@ const MCC_NATION_PARTS = [
     'ties' => ['What is signed', 'Nothing is signed between any two of them. They have run out of pens, or of patience.'],
 ];
 /** From so much anger on, of a thousand: what it is like. */
-const MCC_NATION_TEMPERS = [0 => 'Content, and a little ashamed of it', 60 => 'Grumbling, as people do', 200 => 'Cross', 350 => 'Angry', 550 => 'Furious', 750 => 'About to do something'];
 
 /* ---- small pieces ---- */
 
@@ -56,11 +55,7 @@ function nation_show_city(int $city, string $page = 'nations.php'): string
 /** What an anger of so much is like. */
 function nation_show_temper(int $anger): string
 {
-    $say = '';
-    foreach (MCC_NATION_TEMPERS as $from => $words) {
-        $say = $anger >= $from ? $words : $say;
-    }
-    return $say;
+    return nation_anger_word($anger);                                    // the same words for the same number everywhere (NationUnrest.php)
 }
 
 /** The city a player is Don of, or 0. No query. */
@@ -394,6 +389,7 @@ function nation_show_says(array $parts, int $userid, int $mine, string $to, stri
 function nation_show_card_levers(array $c, string $to, string $token, bool $still): string
 {
     $o = '';
+    $told = [];                                                          // one that has no second look says here what it does. A title is not to be read on a phone
     foreach ($c['levers'] as [$key, $args, $words]) {
         $l = $GLOBALS['mcc_nation_levers'][$key] ?? null;
         if ($l === null) {
@@ -403,8 +399,9 @@ function nation_show_card_levers(array $c, string $to, string $token, bool $stil
         $why = !$still && nation_show_room(4) ? nation_bar($key, $args) : null;
         $o .= $why !== null ? '<p class="nx-not"><b>' . e((string)$words) . ':</b> ' . e($why) . '</p>'
             : play_form($to, 'staff_nations', nation_show_choice($l['takes'], $args, "{$key}-{$args['id']}") . "<button class='ghost'" . ($still ? ' disabled' : '') . ' title="' . e($l['line']) . '">' . e((string)$words) . ($l['heavy'] ? '&hellip;' : '') . '</button>', array_filter(['do' => 'pull', 'lever' => $key] + $args), 'nx-line', $token);
+        $why === null && !$l['heavy'] && $told[$key] ??= '<p><small><b>' . e((string)$words) . ':</b> ' . e($l['line']) . '</small></p>';
     }
-    return $o;
+    return $o . implode('', $told);
 }
 
 /** The levers of these corners that need no card. $fill: ['a' => city] or both. What cannot be done says why, as far as there is room to ask. */
@@ -508,8 +505,9 @@ function nation_show_standing(int $city): string
     $c = hall_state()[$city];
     $is = nation_cities()[$city];
     $party = $c['don'] > 0 && (string)$c['term']['party'] !== '' ? hall_party((string)$c['term']['party'])['name'] : '';
-    return "<dl class='nx-who'><div><dt>Don</dt><dd>" . nation_show_office($city) . ($party !== '' ? '<small>' . e($party) . '</small>' : '') . '</dd></div><div><dt>The people</dt><dd>' . e(nation_show_temper($is['anger'])) . "<small>{$is['anger']} of 1,000, and it goes back to " . MCC_NATION_ANGER . ' by itself</small></dd></div>'
-        . '<div><dt>The union</dt><dd>' . (nation_out($city) ? 'Has left it<small>Until ' . e(harrow_room_when($is['out_until'])) . ', if nobody comes to their senses</small>' : 'A member<small>' . ($c['don'] > 0 ? 'With a seat at the Dons&rsquo; table' : 'With an empty chair at the Dons&rsquo; table') . '</small>') . '</dd></div></dl>';
+    return "<dl class='nx-who'><div><dt>Don</dt><dd>" . nation_show_office($city) . ($party !== '' ? '<small>' . e($party) . '</small>' : '') . '</dd></div><div><dt>The people</dt><dd>' . e(nation_show_temper($is['anger'])) . "<small>{$is['anger']} of 1,000, and " . (($to = nation_anger_goes($city)) === $is['anger'] ? 'it stays there' : "on its way to {$to}") . ' as things are</small></dd></div>'
+        . '<div><dt>The union</dt><dd>' . (nation_out($city) ? 'Has left it<small>Until ' . e(harrow_room_when($is['out_until'])) . ', if nobody comes to their senses</small>' : 'A member<small>' . ($c['don'] > 0 ? 'With a seat at the Dons&rsquo; table' : 'With an empty chair at the Dons&rsquo; table') . '</small>') . '</dd></div></dl>'
+        . (($why = array_slice(nation_anger_why($city), 0, 8)) ? "<details id='nx-anger'><summary>What the people have against anybody</summary><p>As it was last counted. A point is worth ten of the thousand.</p>" . nation_show_why($why) . '</details>' : '');
 }
 
 function nation_show_one(int $city, int $userid, int $mine, string $token): string
@@ -647,7 +645,7 @@ function nation_show_staff_map(): string
 {
     $war = function_exists('nation_war') ? nation_war() : null;
     return nation_show_war_line($war, 'staff_nations.php?at=war') . '<section><h4>Every two of them</h4><p>From &minus;100 to 100. Open a number for the reasons and what you can do about it, or a city for everything about that one.</p>' . nation_show_table() . '</section>'
-        . "<div class='nx-two'><section><h4>What moved since yesterday</h4>" . nation_show_moved() . '</section><section><h4>How angry they are</h4><p>Of a thousand. By itself it goes back to ' . MCC_NATION_ANGER . ', a tenth of the way every six hours.</p>' . nation_show_angry() . '</section></div>';
+        . "<div class='nx-two'><section><h4>What moved since yesterday</h4>" . nation_show_moved() . '</section><section><h4>How angry they are</h4><p>Of a thousand. Every six hours it goes a tenth of the way to where its reasons put it, and that is ' . MCC_NATION_ANGER . ' where there are none.</p>' . nation_show_angry() . '</section></div>';
 }
 
 /** One city, for an administrator: the same as for everybody, and what only he knows. */

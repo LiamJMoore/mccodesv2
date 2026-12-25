@@ -472,7 +472,7 @@ function resident_arrive(int $here): int
 
 /** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, no fight they are in, no ballot they are on and no office they hold. */
 const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
-            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
+            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND `j`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `js` WHERE `js`.`state` = 'open' AND `js`.`kind` = 'settle' AND `js`.`ref` = `r`.`userid`)
             AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
             AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0) AND NOT EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0 AND `ht`.`ousted` = 0)";
 

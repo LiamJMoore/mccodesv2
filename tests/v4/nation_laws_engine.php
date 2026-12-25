@@ -326,7 +326,7 @@ $db->exec('UPDATE `v4_hall_fund` SET `balance` = 500000 WHERE `city` = 5');
 $db->exec('UPDATE `v4_hall_fund` SET `balance` = 50000 WHERE `city` = 9');
 nation_fresh();
 $tick();
-check($one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 5') === 492000 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 9') === 58000 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 7') === 900000, 'the fullest fund sends a little to the emptiest, and the player\'s has no part in it');
+check($one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 5') === 490200 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 9') === 59800 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 7') === 900000, 'the fullest fund sends a little to the emptiest, and the player\'s has no part in it');
 check($one('SELECT COUNT(*) FROM `v4_nation_marks` WHERE `a` = 5 AND `b` = 9 AND `points` = 3') === 1, 'which is remembered');
 $db->exec('UPDATE `v4_hall_fund` SET `balance` = ? WHERE `city` = 7', [$before['fund']]);
 $db->exec('UPDATE `v4_hall_terms` SET `tax` = 9 WHERE `city` IN (3, 4, 7)');

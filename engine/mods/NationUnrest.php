@@ -8,11 +8,11 @@ declare(strict_types=1);
  * Every cause weighs so many points and the sum of them is added; a public work, a boom and a cut that has come down count the other way. The core lets a tenth of all anger go in the same time, so a city whose causes add up to 25
  * is on its way to 350 and gets there in a week or so. The causes are kept (v4_nation_grudge.why), so the page can say them.
  *
- *   protest   from about 350   a leader, a crowd and one demand. The Don gives in, talks, waits or sends the police, by temper, party and purse, and each of the four is paid for later: whoever has got something comes back sooner, a promise has
+ *   protest   from about 270   a leader, a crowd and one demand. The Don gives in, talks, waits or sends the police, by temper, party and purse, and each of the four is paid for later: whoever has got something comes back sooner, a promise has
  *                              to be kept in two days, waiting tires both, and the police leave a grudge for five days
- *   strike    from about 600   a day or two, in one city or many. Trade is worse, Old Man Harrow's man comes back with an empty bag (nation_street()), and the Don counts for less. Ends with something given or with nothing
- *   coup      from about 700   and only where the Don is weak (nation_unrest_weak()). A plotter and a few backers, a day of whispers, a count of heads and a night. The odds are a sum anybody on the staff page can read (nation_coup_odds())
- *   leave     from about 550, or where most of the others cannot stand them: a day of argument, then every resident votes. A city that is out has no chair at the Dons' table and no law of theirs, for about a week
+ *   strike    from about 420   a day or two, in one city or many. Trade is worse, Old Man Harrow's man comes back with an empty bag (nation_street()), and the Don counts for less. Ends with something given or with nothing
+ *   coup      from about 480   and only where the Don is weak (nation_unrest_weak()). A plotter and a few backers, a day of whispers, a count of heads and a night. The odds are a sum anybody on the staff page can read (nation_coup_odds())
+ *   leave     from about 400, or where most of the others cannot stand them: a day of argument, then every resident votes. A city that is out has no chair at the Dons' table and no law of theirs, for about a week
  *
  * PLAYERS. A city whose Don is a player has none of this: nothing begins there, it is not counted, and when a player takes the office in the middle, what is on ends quietly and a city that was out is back (nation_unrest_yield()).
  * No plot is ever against a Don a player stands behind, or one whose fall could bring down a government with a player in it, nor while an election has been called, nor in the last day of a week. Nobody is locked up whom a player counts on
@@ -30,8 +30,8 @@ declare(strict_types=1);
  */
 const MCC_UNREST_EVERY = 6 * 3600;                                      // between two counts of what a city has against anybody
 const MCC_UNREST_LOOK = 300;                                            // seconds between two looks when nothing is due: whether a player has taken an office
-const MCC_UNREST_AT = ['protest' => 350, 'strike' => 600, 'coup' => 700, 'leave' => 550];
-const MCC_UNREST_AGAIN = 290;                                           // a city that has got something by shouting shouts from here
+const MCC_UNREST_AT = ['protest' => 270, 'strike' => 420, 'coup' => 480, 'leave' => 400];
+const MCC_UNREST_AGAIN = 250;                                           // a city that has got something by shouting shouts from here
 const MCC_UNREST_REST = ['protest' => 3 * 86400, 'strike' => 6 * 86400, 'coup' => 10 * 86400, 'leave' => 14 * 86400];
 const MCC_UNREST_SOUR = -20;                                            // how they get on with the others on average, for a city to think of leaving although it is not that angry
 const MCC_UNREST_JOIN = [500, 3, 10 * 86400];                           // others strike along from so much anger, if there are so many of them, and not again for so long
@@ -270,7 +270,7 @@ function nation_unrest_homes(int $city): int
 /** Which of these nobody of the players counts on in any way: in no gang and no company with one, with nothing of theirs at stake, on no ballot, and with nobody behind them. id => anything. */
 function nation_unrest_free(array $ids): array
 {
-    $free = string_flood_free($ids);
+    $free = nation_war_ok($ids);                                         // nor anybody with a player's price on their head, who owes one a favour or is on good terms with one
     $ids = array_keys($free);
     if (!$ids) {
         return [];
@@ -520,12 +520,12 @@ function nation_unrest_give(int $city, string $about, int $now): array
         return ["the cut comes down from {$was} in a hundred to {$to}", null];
     }
     if ($about === 'work') {
-        $room = nation_unrest_room($city, $now);
+        $room = min(nation_unrest_room($city, $now), nation_room($city));
         $c = hall_state()[$city];
         foreach (count($c['works']) < MCC_HALL_WORKS_AT_ONCE ? array_diff(hall_party((string)$t['party'])['builds'] ?: ['lamps', 'legal', 'cranes', 'library', 'gloves'], $c['works'], ['feast']) : [] as $work) {
             if (MCC_HALL_WORKS[$work]['cost'] <= $room && resident_as($u, fn (): ?string => hall_build($don, $city, $work)) === null) {
                 nation_unrest_spent($city, MCC_HALL_WORKS[$work]['cost'], $now);
-                hall_state(true);
+                nation_spent($city, MCC_HALL_WORKS[$work]['cost']);        // hall_build() knows nothing of what the other parts have had today
                 return ['the Hall has signed for ' . ['lamps' => 'street lamps', 'legal' => 'a lawyer for everybody', 'cranes' => 'new cranes', 'gloves' => 'a boxing hall', 'library' => 'a reading room'][$work], null];
             }
         }
@@ -556,7 +556,7 @@ function nation_unrest_give(int $city, string $about, int $now): array
         return ['a letter has gone to ' . city_name($them) . ', and it says please', null];
     }
     $law = nation_unrest_law($city);
-    return $law === '' ? [null, 'No law is in force that they mind.'] : ["the Don will speak against the law on the table: {$law}", null];
+    return $law === '' ? [null, 'No law is in force that they mind.'] : ["the Don has said out loud that nobody there ever liked " . lcfirst($law), null];
 }
 
 /** Whether a Don could give what is asked now, without doing it. */
@@ -565,7 +565,7 @@ function nation_unrest_able(int $city, string $about, int $now): bool
     $c = hall_state()[$city];
     return match ($about) {
         'cut' => $c['tax'] > 0 && (int)$c['term']['tax_at'] <= time() - MCC_HALL_TAX_WAIT,
-        'work' => nation_unrest_room($city, $now) >= 2000,
+        'work' => min(nation_unrest_room($city, $now), nation_room($city)) >= 2000,
         'toll' => (bool)array_filter(function_exists('nation_deals') ? nation_deals() : [], fn (array $d): bool => (int)$d['a'] === $city && in_array($d['kind'], ['toll', 'embargo', 'shut'], true)),
         'peace' => ($w = function_exists('nation_war') ? nation_war() : null) !== null && in_array($city, [(int)$w['a'], (int)$w['b']], true),
         'law' => nation_unrest_law($city) !== '', default => false,
@@ -627,6 +627,10 @@ function nation_unrest_step(int $now): int
 {
     global $db;
     foreach (nation_unrest_all() as $e) {
+        if (!isset(hall_state()[$e['city']])) {                       // the city itself is gone, and there is nobody to tell
+            $db->transaction(fn () => nation_unrest_end(nation_unrest_hold($e['id']), 'quiet', '', $now));
+            return $now + 30;
+        }
         if (nation_player($e['city'])) {
             $db->transaction(fn () => nation_unrest_yield(nation_unrest_hold($e['id']), $now));
             return $now + 30;
@@ -1147,7 +1151,7 @@ function nation_out_turn(array $e, int $now): void
         nation_unrest_save($e);
         return;
     }
-    if (!nation_unrest_fits($e['city']) && $now < $e['st']['left'] + 14 * 86400) {                    // a government with a player in it would fall by one more chair: another day outside does nobody any harm
+    if (!nation_unrest_fits($e['city'])) {                    // a government with a player in it would fall by one more chair: another day outside does nobody any harm, and on Monday there is another government
         $e['ends'] = $e['next'] = $now + 86400;
         nation_unrest_save($e);
         nation_out_set($e['city'], $e['ends'] + 3600, $e['st']['left']);
@@ -1215,7 +1219,7 @@ function nation_unrest_cards(bool $staff): array
             ($n >= 200 || $staff) && $list[] = [city_name($city), nation_anger_word($n) . ($staff ? ", {$n} of 1,000 and on its way to " . nation_anger_goes($city) : '')];
         }
         $out[] = ['id' => 0, 'at' => 'unrest', 'title' => 'How the cities feel', 'tag' => nation_anger_word($why[$top]), 'tone' => $why[$top] >= MCC_UNREST_AT['protest'] ? 'bad' : 'even', 'cities' => [$top],
-            'line' => city_name($top) . ' is the angriest. What is under it is what it has against anybody, as it was last counted, and it counts four times a day.', 'why' => array_slice(nation_anger_why($top), 0, 8), 'list' => $list, 'when' => nation_grudge($top)['at']];
+            'line' => city_name($top) . ' is the angriest. What is under it is what it has against anybody, as it was last counted, and it counts four times a day. A point is worth ten of the thousand.', 'why' => array_slice(nation_anger_why($top), 0, 8), 'list' => $list, 'when' => nation_grudge($top)['at']];
     }
     return $out;
 }
@@ -1324,7 +1328,8 @@ nation_part('unrest', ['step' => nation_unrest_step(...), 'cards' => nation_unre
 
 nation_lever('unrest_protest', ['at' => 'unrest', 'name' => 'Start a protest', 'line' => 'The people of a city march on the Hall, and the Don has to think of something within hours. Whatever that is has a price: a city that gets its way asks again.',
     'takes' => ['a' => 'city', 'arg' => ['any' => 'Whatever weighs most', 'cut' => 'A smaller cut', 'work' => 'A public work', 'peace' => 'Peace', 'toll' => 'No toll', 'law' => 'A law taken back']],
-    'bar' => fn (array $args, bool $lock): ?string => nation_unrest_bar($args['a']),
+    'bar' => fn (array $args, bool $lock): ?string => nation_unrest_bar($args['a']) ?? (in_array($args['arg'], ['peace', 'toll', 'law'], true) && !nation_unrest_able($args['a'], $args['arg'], time())
+        ? ['peace' => 'It is not at war. Nobody would know what to shout.', 'toll' => 'It has no toll, no embargo and no shut border to be rid of.', 'law' => 'There is no law in force there that they mind.'][$args['arg']] : null),
     'do' => function (array $args, int $staff, int $now): string {
         nation_protest_start($args['a'], $args['arg'] === 'any' ? '' : $args['arg'], $now) > 0 || string_no('Nobody came.');
         return 'They are on their way to the Hall in ' . city_name($args['a']) . '. The Don answers in three to five hours.';
@@ -1334,7 +1339,7 @@ nation_lever('unrest_strike', ['at' => 'unrest', 'name' => 'Call a general strik
     'bar' => fn (array $args, bool $lock): ?string => ($e = nation_unrest_open($args['a'])) !== null && $e['kind'] === 'protest' && !nation_player($args['a']) ? null : nation_unrest_bar($args['a']),
     'plan' => function (array $args): array {
         $n = $args['arg'] === 'all' ? count(array_filter(array_keys(hall_state()), fn (int $c): bool => !nation_player($c))) : 1;
-        return [$n === 1 ? 'It lasts one to two days, and the Don may settle it sooner.' : "Up to {$n} cities stop at once, all but those whose Don is a player and those where something else is on.", 'Old Man Harrow has ' . MCC_UNREST_STREET . ' in a hundred of what the street usually brings, for as long as it lasts.', 'If they get nothing for it, they stay angry about that for days.'];
+        return [$n === 1 ? 'It lasts one to two days, and the Don may settle it sooner.' : "Up to {$n} cities stop at once, all but those whose Don is a player and those with a plot, a vote or a strike already. A protest becomes part of it.", 'Old Man Harrow has ' . MCC_UNREST_STREET . ' in a hundred of what the street usually brings, for as long as it lasts.', 'If they get nothing for it, they stay angry about that for days.'];
     },
     'do' => function (array $args, int $staff, int $now): string {
         $all = $args['arg'] === 'all' ? array_values(array_diff(array_keys(hall_state()), [$args['a']])) : [];
@@ -1412,7 +1417,7 @@ nation_lever('unrest_calm', ['at' => 'unrest', 'name' => 'Calm a city', 'line' =
             $most = -101;
             foreach (nation_ties() as $t) {
                 $x = $t['a'] === $a ? $t['b'] : ($t['b'] === $a ? $t['a'] : 0);
-                $x > 0 && $t['score'] > $most && [$them, $most] = [$x, $t['score']];
+                $x > 0 && !nation_player($x) && $t['score'] > $most && [$them, $most] = [$x, $t['score']];
             }
             $them > 0 || string_no('It has no friends to borrow a band from.');
             nation_mark($a, $them, 'band', -12, city_name($a) . ' has borrowed a band from ' . city_name($them) . ' and is slow to send it back', 10);

@@ -232,7 +232,7 @@ function nation_war_brew(int $now): int
 /** What a letter asks for, in words. */
 function nation_war_wants(array $d): string
 {
-    return match ($d['kind']) { 'money' => money_formatter((int)$d['money']), 'deal' => 'a trade deal on its own terms', default => 'an apology, in writing' };
+    return match ($d['kind']) { 'money' => money_formatter((int)$d['money']), 'deal' => 'a trade deal on its own terms', default => 'a written apology' };
 }
 
 /**
@@ -953,7 +953,7 @@ function nation_war_given(array &$w, array &$say): string
 {
     [$a, $b, $ask, $n] = [$w['a'], $w['b'], $w['st']['ask'], nation_war_names($w)];
     if ($ask['kind'] === 'money' && nation_pays($b, $a, $money = min((int)$ask['money'], nation_room($b)))) {
-        $w['st']['paid'] = $money;
+        $w['st']['paid'] = $w['st']['ask']['money'] = $money;     // what is said of it is what was paid
         $term = "{$n['b']} has paid {$n['a']} " . money_formatter($money);
     } elseif ($ask['kind'] === 'deal' && function_exists('nation_deal_make')) {
         $say[] = fn () => nation_deal_make('trade', $a, $b, 0, 7.0, nation_line('war_deal', (string)$w['id'], $n), $w['ended']);
@@ -1112,7 +1112,7 @@ resident_on_depart(function (int $id): void {
 function nation_war_trade(int $city): array
 {
     $w = nation_war_latest();
-    if ($w === null || $w['phase'] === 'over' || !in_array($city, [$w['a'], $w['b']], true)) {
+    if ($w === null || $w['phase'] === 'over' || !in_array($city, [$w['a'], $w['b']], true) || nation_player($city)) {      // whoever is a player and has the office now did not lose it
         return [];
     }
     $them = city_name($city === $w['a'] ? $w['b'] : $w['a']);
@@ -1167,11 +1167,12 @@ function nation_war_cards(bool $staff): array
             'list' => nation_war_beds($st)]];
     }
     $card = ['id' => $w['id'], 'at' => 'war', 'cities' => [$w['a'], $w['b']], 'when' => $w['ends'], 'levers' => $staff ? [
-        ['war_peace', $id, $w['phase'] === 'talk' ? 'Have the letter taken back' : 'Send both a form of words'], ...($w['phase'] === 'war' ? [['war_tip', ['a' => $w['a']], "Help {$n['a']} along"], ['war_tip', ['a' => $w['b']], "Help {$n['b']} along"]] : []), ['war_end', $id, 'End it now']] : []];
+        ['war_peace', $id, $w['phase'] === 'talk' ? 'Have the letter taken back' : 'Send both a form of words'], ...($w['phase'] === 'war' ? [['war_tip', ['a' => $w['a']], "Help {$n['a']} along"], ['war_tip', ['a' => $w['b']], "Help {$n['b']} along"], ['war_end', $id, 'End it now']] : [])] : []];
     if ($w['phase'] === 'talk') {
         [$sum] = nation_war_sum($st['yield'] ?? []);
         return [$card + ['title' => "{$n['a']} wants a word with {$n['b']}", 'tag' => 'A letter with a date in it', 'tone' => 'bad', 'line' => "The matter is {$w['why']}. {$n['a']} asks for " . nation_war_wants($st['ask']) . ". If {$n['b']} does not give in by the date, it is war." . ($staff ? ' It gives in at ' . MCC_NWAR_YIELD . " points, and stands at {$sum}." : ''),
-            'why' => $staff ? $st['yield'] ?? [] : $st['why'], 'facts' => [["Don of {$n['a']}", $st['dons']['a']], ["Don of {$n['b']}", $st['dons']['b']], ...($staff && $st['word'] > 0 ? [['The reason you gave them', $st['word'] . ' points']] : [])], 'says' => [['peace_sign', $id, 'Sign for peace']]]];
+            // everybody reads what speaks for it. That somebody asked for it, and that the rest would not have been enough, is not for them
+            'why' => $staff ? $st['yield'] ?? [] : array_values(array_filter(array_slice($st['why'], $st['word'] > 0 ? 1 : 0), fn (array $y): bool => $y[1] > 0)), 'facts' => [["Don of {$n['a']}", $st['dons']['a']], ["Don of {$n['b']}", $st['dons']['b']], ...($staff && $st['word'] > 0 ? [['The reason you gave them', $st['word'] . ' points']] : [])], 'says' => [['peace_sign', $id, 'Sign for peace']]]];
     }
     $signs = nation_war_signs($w['id']);
     $lead = $w['front'] > 0 ? 'a' : 'b';
@@ -1260,8 +1261,8 @@ nation_lever('war_start', ['at' => 'war', 'name' => 'Start a war', 'heavy' => tr
         [$a, $b] = [city_name($x['a']), city_name($x['b'])];
         $homes = string_homes();
         return [number_format($homes[$x['a']] ?? 0) . " residents live in {$a} and " . number_format($homes[$x['b']] ?? 0) . " in {$b}. Up to " . MCC_NWAR_SIDE . ' of each will fight, and some will see a hospital.',
-            "The Don of {$a} has {$n} points of their own for it, and it takes " . MCC_NWAR_SCORE . '. You give them the rest.' . ($why ? ' What weighs most: ' . lcfirst($why[0][0]) . '.' : ''),
-            'Whoever loses pays for it out of the fund, and some of their people will live elsewhere for a while. No player loses anything.'];
+            "The Don of {$a} has {$n} points of their own for it, and it takes " . MCC_NWAR_SCORE . ($n < MCC_NWAR_SCORE ? '. You give them the rest.' : '. All they want is a nod.') . ($why ? ' What weighs most: ' . lcfirst($why[0][0]) . '.' : ''),
+            'Whoever loses pays for it out of the fund, and some of their people will live elsewhere for a while. No player loses anything. After it there is no other war for six days.'];
     },
     'do' => function (array $x, int $staff, int $now): string {
         nation_war_start($x['a'], $x['b'], '', $now, max(MCC_NWAR_WORD, MCC_NWAR_SCORE + 5 - nation_war_score($x['a'], $x['b'], $now)[0]));
@@ -1290,7 +1291,7 @@ nation_lever('war_tip', ['at' => 'war', 'name' => 'Tip the front', 'takes' => ['
         return 'The front has moved from ' . $was . ' to ' . $w['front'] . '.';
     }]);
 
-nation_lever('war_peace', ['at' => 'war', 'name' => 'Send a peace', 'takes' => ['id' => 'hidden'], 'line' => 'Both sides find a form of words on the doormat. They sign it within the hour, on even terms.',
+nation_lever('war_peace', ['at' => 'war', 'name' => 'Send a peace', 'takes' => ['id' => 'hidden'], 'line' => 'Before the first day of war the letter is taken back, and nobody pays. After that both sides find a form of words on the doormat, and sign it within the hour, on even terms. Then there is no war anywhere for six days.',
     'bar' => fn (array $x, bool $lock): ?string => nation_war_no($x['id'], $lock) ?? (!empty(nation_war_held($lock)['st']['letter']) ? 'They have it already, and are reading it.' : null),
     'do' => function (array $x, int $staff, int $now): string {
         $w = nation_war_held(true);

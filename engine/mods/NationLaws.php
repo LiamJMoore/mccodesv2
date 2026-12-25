@@ -236,7 +236,7 @@ function nation_law_get(int $id): ?array
 function nation_law_seen(int $id): ?array
 {
     global $db;
-    return nation_law_row($db->row('SELECT * FROM `v4_nation_laws` WHERE `id` = ?', [$id]));
+    return nation_kept("law {$id}", fn (): ?array => nation_law_row($db->row('SELECT * FROM `v4_nation_laws` WHERE `id` = ?', [$id])));
 }
 
 /** What the Dons have said about a bill: city => row, with 'why' unpacked. */
@@ -647,6 +647,9 @@ function nation_law_close(array $r, int $state, string $line, int $now): void
     global $db;
     $db->exec('UPDATE `v4_nation_laws` SET `state` = ?, `ended` = ?, `line` = IF(? = \'\', `line`, ?) WHERE `id` = ? AND `state` = 1', [$state, $now, $line, $line, $r['id']]);
     $line !== '' && nation_log('law_over', $line, $r['city'], 0, $state === 6 ? 3 : 2);
+    if (($b = nation_bill(true)) !== null && $b['kind'] === 'end' && $b['target'] === $r['id']) {
+        nation_law_drop($b, 'moot', $now);                               // nobody argues about being rid of what is gone
+    }
     $by = MCC_NLAWS[$r['law']]['anger'][1];
     foreach ($by !== 0 ? array_keys(hall_state()) : [] as $city) {
         !nation_player($city) && nation_law_holds([], $city) && nation_anger($city, $by);
@@ -949,7 +952,7 @@ function nation_law_card_on(array $r, array $l, bool $staff, array $mine): array
     return ['id' => $r['id'], 'at' => 'laws', 'title' => $l['name'], 'tag' => 'In force', 'tone' => 'good', 'cities' => [$r['city']], 'when' => $r['until'], 'why' => $why,
         'line' => $l['line'] . ($not ? ' It does not hold in ' . implode(', ', array_map(city_name(...), $not)) . ': a player who is Don decides that for their own city, and a city that has left has no part in it.' : ''),
         'facts' => array_values(array_filter([['Put up by', $r['name'] . ', ' . city_name($r['city'])], ['It was', "{$r['yes']} for, {$r['nay']} against"], $r['spent'] > 0 ? ['Paid out of the funds so far', '$' . number_format($r['spent'])] : null, ...nation_law_facts($r['law'])])),
-        'says' => $says, 'levers' => $staff ? [['law_strike', ['id' => $r['id']], 'Strike it down'], ['law_longer', ['id' => $r['id'], 'arg' => '4'], 'Make it hold for longer']] : []];
+        'says' => $says, 'levers' => $staff ? [['law_strike', ['id' => $r['id']], 'Strike it down'], ['law_longer', ['id' => $r['id'], 'arg' => '4'], 'Four days longer']] : []];
 }
 
 /** What is over, the latest first. One query. */
@@ -1048,9 +1051,14 @@ nation_lever('law_lean', ['at' => 'laws', 'name' => 'Lean on the vote', 'line' =
 
 nation_lever('law_strike', ['at' => 'laws', 'name' => 'Strike it down', 'line' => 'A law is no longer law from this moment, or a bill is taken back. What players had by a law they keep until its time would have been up. Whatever it kept down comes up at once, and nobody can bring it again for two weeks.',
     'takes' => ['id' => 'hidden'], 'heavy' => true,
+    'plan' => function (array $a): array {
+        $r = nation_law_seen($a['id']);
+        $name = MCC_NLAWS[$r['law']]['name'];
+        return [$r['state'] === 1 ? "It is " . lcfirst($name) . ", and it would have held until " . date('l j F', $r['until']) . '.' : 'It is the bill ' . ($r['kind'] === 'end' ? 'to be rid of ' . lcfirst($name) : 'for ' . lcfirst($name)) . ", which {$r['name']} put up."];
+    },
     'bar' => function (array $a, bool $lock): ?string {
         $r = $lock ? nation_law_get($a['id']) : nation_law_seen($a['id']);
-        return $r === null || $r['state'] > 1 ? 'That is over already.' : ($r['player'] === 1 ? 'A player put that up. It is theirs to take back, and it ends by itself.' : null);
+        return $r === null || $r['state'] > 1 ? 'That is over already.' : ($r['player'] === 1 ? ($r['state'] === 0 ? 'A player put that up. It stays until the hands are counted, and you may lean on the vote.' : 'A player put that up. It stays until its time is up, or until the Dons vote it away.') : null);
     },
     'do' => function (array $a, int $staff, int $now): string {
         $r = nation_law_get($a['id']);

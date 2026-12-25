@@ -189,7 +189,7 @@ $fund = $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 1');
 nation_fresh();
 $left = nation_unrest_room(1, $now);
 $paid = $fund - $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 1');
-check($what !== null && $paid === 50000 && $left === 150000 && hall_state()[1]['works'] === ['legal'] && nation_unrest_room(1, $now + 86400) === 195000, 'a public work is paid for out of the fund, inside a tenth of it a day', [$what, $paid, $left]);
+check($what !== null && $paid === 50000 && $left === 159000 && hall_state()[1]['works'] === ['legal'] && nation_unrest_room(1, $now + 86400) === 204000, 'a public work is paid for out of the fund, inside a tenth of it a day', [$what, $paid, $left]);
 
 $clean();
 $don = $sits(2, 'hot', 'gate', 300);

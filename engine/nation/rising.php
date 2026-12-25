@@ -39,7 +39,7 @@ return [
     'rising_end_won' => ['Old Man Harrow has given way. It is {n} in the hundred for some days, and {m} has gone home to tell its mother.', 'The chairs are back indoors. {m} has got {n} in the hundred out of Old Man Harrow, and a fund for the poor out of somebody\'s cellar.', '{m} has won, a little. Old Man Harrow will take {n} in the hundred for now, and money has turned up at several city halls, in a biscuit tin.'],
     'rising_end_dry' => ['Old Man Harrow has given way. It is {n} in the hundred for some days, and {m} has gone home to tell its mother.', 'The chairs are back indoors. {m} has got {n} in the hundred out of Old Man Harrow, and a cold.', '{m} has won, a little. Old Man Harrow will take {n} in the hundred for now, and has not said please.'],
     'rising_end_met' => ['{m} has what it asked for. It has been to look at it twice.', 'They asked, and they got it. {m} has thanked nobody in particular, and is having the teapot engraved.', 'It is over, and nobody was hit with a chair. {m} has gone home with everything on its list.'],
-    'rising_end_crushed' => ['The police went through {m} last night, from the ground floor up. {n} are in a cell, and the street is very quiet.', '{m} is no more, says a man at the police station. {n} of them could be asked, but not until morning.', 'They have taken {n} of {m}. This morning the washing was hung out in silence, and all of it was black.'],
+    'rising_end_crushed' => ['The police went through {m} last night, from the ground floor up. There are {n} fewer at the table, and the street is very quiet.', '{m} is no more, says a man at the police station. {n} of them could be asked, but not until morning.', 'They have taken {n} of {m}. This morning the washing was hung out in silence, and all of it was black.'],
     'rising_end_split' => ['{m} has fallen out with itself. There are two of it now, and neither has the teapot.', '{m} voted on who was to be in the chair. It came to nothing, and so has {m}.', 'Half of {m} no longer greets the other half, and both have stopped meeting.'],
     // what is done to them
     'rising_cell' => ['They came for {who} at five in the morning. {city} heard the boots, and counted them.', '{who} has been taken to a cell, for their own good, and in their slippers.', '{who} is in a cell. The charge will be thought of later.'],
@@ -58,7 +58,7 @@ return [
     'rising_gave_inquiry' => ['There is to be an inquiry, and {m} may choose the chairman. It has chosen a widow with a memory.', 'The books are to be opened. {m} has been given a table, a lamp and a clerk who is frightened.', '{m} has its inquiry. The first witness has asked for more chairs.'],
     // what is remembered, a line each
     'rising_mem_jailed' => ['{who}, {role}, went to a cell for {m}, in {city}.', 'They took {who}, {role} of {m}, out of a bed in {city}.', '{who} was in a cell in {city} for {m}, and has not said a word against anybody.'],
-    'rising_mem_crushed' => ['{m} was put down in one night. {n} went to a cell.', 'The police ended {m}, with {n} in a cell and the furniture in the street.', '{m} was stopped at five in the morning. {n} were taken.'],
+    'rising_mem_crushed' => ['{m} was put down in one night. {n} went to a cell.', 'The police ended {m}, with {n} in a cell and the furniture in the street.', '{m} was stopped at five in the morning. The police took {n}.'],
     'rising_mem_bought' => ['{who}, {role}, was paid by Old Man Harrow to go slowly.', '{who} of {m} had an envelope from Old Man Harrow, and it was not empty.', '{who}, {role}, was for sale, and was sold.'],
     'rising_mem_stalled' => ['{m} was promised a report, and got one.', '{m} waited for an inquiry that had nothing to say.', 'There was an inquiry for {m}. It was forty pages of nothing.'],
     'rising_mem_gave' => ['{m} asked for {what}, and got it.', '{what}: {m} asked, and it was given.', 'It was {m} that got {what}.'],
@@ -75,5 +75,5 @@ return [
     'rising_room_love' => ['They have stopped loving you for {what}. And the Dons and the gangs have seen that asking works: they are a little less loyal.'],
     'rising_room_ears' => ['Nobody noticed your man at the back.'],
     'rising_room_won' => ['{m} has made you give way: no more than {n} percent until {until}. {took} is gone from the vault, into the city funds.'],
-    'rising_room_heard' => ['The police have been to {m}. {n} of them are in a cell, and it is quiet. It will not stay quiet.'],
+    'rising_room_heard' => ['The police have been to {m}. They took {n} to a cell, and it is quiet. It will not stay quiet.'],
 ];

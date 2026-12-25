@@ -156,7 +156,7 @@ try:
         check("class='out'" in ring and "?city=10'" in ring, "a city that has left the union is drawn as one")
         one = mine["?city=3"]
         check(len(re.findall(r"\?a=\d+&amp;b=\d+'><svg", one)) == 13 and "Cold war" in one and "&minus;100" in one, "one city has its thirteen others", len(re.findall(r"\?a=\d+&amp;b=\d+'><svg", one)))
-        check("About to do something" in p.get("/nations.php?city=6")[2] and "Has left it" in mine["?city=10"] and ", a player" in mine["?city=1"], "how angry they are, who is in the union, and whose office it is")
+        check("Counting heads" in p.get("/nations.php?city=6")[2] and "Has left it" in mine["?city=10"] and ", a player" in mine["?city=1"], "how angry they are, who is in the union, and whose office it is")
         two = mine["?a=3&b=9"]
         weights = [int(x.replace("&minus;", "-").replace("+", "")) for x in re.findall(r"</span><b>([^<]+)</b></li>", two)]
         check(sorted(weights) == [-60, -55] and "<b>&minus;115</b>, and it stops at &minus;100" in two, "two of them have every reason with its weight, and what it comes to", weights)

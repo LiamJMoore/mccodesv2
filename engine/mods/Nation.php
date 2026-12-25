@@ -29,7 +29,7 @@ declare(strict_types=1);
  * v4_harrow* last.
  */
 const MCC_NATION_EVERY = 45;                // seconds between two steps
-const MCC_NATION_FLOOR = 100000;            // a city fund is never taken below this
+const MCC_NATION_FLOOR = 10000;            // a city fund is never taken below this
 const MCC_NATION_MOODS = [                  // from so many points: key => [from, what it is called, what it is like]
     'foe' => [-100, 'Cold war', 'They have stopped saying each other\'s names.'],
     'sour' => [-59, 'Sour', 'Letters are answered late, and in the third person.'],
@@ -128,9 +128,9 @@ function nation_pull(string $key, array $args, int $staff): array
     global $db;
     $args = nation_args($args);
     return string_alone(function () use ($db, $key, $args, $staff): array {
-        nation_fresh();
         try {
             return $db->transaction(function () use ($key, $args, $staff): array {
+                nation_fresh();                                        // in here, for a try that was undone may have left something behind
                 if (($why = nation_bar($key, $args, true)) !== null) {
                     string_no($why);
                 }
@@ -158,9 +158,9 @@ function nation_says(string $key, array $args, int $userid): array
         return ['ok' => false, 'why' => 'Nobody asked.'];
     }
     return string_alone(function () use ($db, $s, $args, $userid): array {
-        nation_fresh();
         try {
             return $db->transaction(function () use ($s, $args, $userid): array {
+                nation_fresh();
                 $why = nation_args_no($s['takes'], $args);
                 if ($why === null && $s['who'] === 'don' && hall_office($userid, $args['a']) === null) {
                     $why = 'Only the Don can say that.';
@@ -178,9 +178,14 @@ function nation_says(string $key, array $args, int $userid): array
     }, ['ok' => false, 'why' => 'There is a queue at the counter. Try again in a moment.']);
 }
 
-/** Whatever is kept for the request is read again when it is next asked for. */
+/** Whatever is kept for the request is read again when it is next asked for, and the settings at once: they were read when the page began, which may be long before it was its turn. */
 function nation_fresh(): void
 {
+    global $db, $set;
+    $now = array_column($db->all("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('engine_nation_out', 'engine_nation_unrest', 'engine_nation_laws')"), 'conf_value', 'conf_name');
+    foreach (['engine_nation_out', 'engine_nation_unrest', 'engine_nation_laws'] as $name) {
+        $set[$name] = (string)($now[$name] ?? '');
+    }
     hall_state(true);
     strings_on(true);
     $GLOBALS['mcc_nation_kept'] = [];
@@ -467,6 +472,11 @@ function nation_count(int $now, int $a = 0, int $b = 0): void
             $db->exec('INSERT IGNORE INTO `v4_nation_ties` (`a`, `b`, `base`, `since`, `at`) VALUES ' . implode(', ', $new));
             unset($GLOBALS['mcc_nation_kept']['ties']);
         }
+        if ($cities && array_filter(nation_ties(), fn (array $t): bool => !isset(hall_state()[$t['a']], hall_state()[$t['b']]))) {      // a city has been taken off the map
+            $in = implode(', ', array_map(intval(...), $cities));
+            $db->exec("DELETE FROM `v4_nation_ties` WHERE `a` NOT IN ({$in}) OR `b` NOT IN ({$in})");
+            unset($GLOBALS['mcc_nation_kept']['ties']);
+        }
     }
     $rows = [];
     $turned = [];
@@ -579,6 +589,13 @@ function nation_reasons(int $city): array
 function nation_weighs(int $city): int
 {
     return array_sum(array_filter(array_column(nation_reasons($city), 1), fn (int $n): bool => $n < 0));
+}
+
+/** Whether bad times that are on in a city came with something cities did to each other. They can outlast it by days, and whatever a player is spared they are spared until the end of them. It is written down with the reasons (big_pulse_take()), so it costs nothing to ask. */
+function nation_slump(int $city): bool
+{
+    $p = big_pulse($city);
+    return $p['state'] === 'slump' && !empty($p['why'][0][2]);
 }
 
 /* ---- the clock ---- */
