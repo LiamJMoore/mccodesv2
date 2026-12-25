@@ -36,6 +36,7 @@ $now = time();
 $hour = (int)date('G');
 $due = fn (): int => $one("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_resident_due'");
 $marks = fn (): array => resident_settings()['marks'];
+check(resident_timer($now - 60, $now) === MCC_ROUND_TIMER && resident_timer($now - 5, $now) === MCC_ROUND_TIMER && resident_timer($now - 300, $now) === [5000.0, 400] && resident_timer(0, $now) === [5000.0, 400], 'the timer has more to do the longer it has been away, up to five minutes of it');
 $log = ini_set('error_log', $trouble = tempnam(sys_get_temp_dir(), 'mcc'));
 
 // every clock of the skyline is wound by clock.php, or is about the player looking at it

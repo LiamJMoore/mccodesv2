@@ -21,7 +21,8 @@ const MCC_ROUND_PAGE = [150.0, 25];        // milliseconds and turns, when the p
 const MCC_ROUND_LIVE = [80.0, 8];          // ...before the answer to an open tab, where PHP cannot send that first...
 const MCC_ROUND_RIDE = [3.0, 1];           // ...inside a page, on a host where it can do neither...
 const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes
-const MCC_CLOCK_SEEN = 300;                // seconds after which clock.php counts as not running
+const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
+const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
 const MCC_LOGS_SLICE = 500;               // fights looked at in one go, every ten minutes: many times what residents have in them
@@ -113,6 +114,13 @@ function resident_round(float $ms, int $most, bool $timer = false): int
         resident_set('engine_resident_due', (string)(time() + MCC_ROUND_AGAIN));
     }
     return $turns;
+}
+
+/** Milliseconds and turns for the timer, when it last ran at $last. */
+function resident_timer(int $last, int $now): array
+{
+    $times = max(1, min(MCC_ROUND_TIMES, (int)round(($now - $last) / 60)));
+    return [MCC_ROUND_TIMER[0] * $times, MCC_ROUND_TIMER[1] * $times];
 }
 
 /** A round without the claim, for tests and tools. */

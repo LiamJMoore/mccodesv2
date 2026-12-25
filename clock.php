@@ -36,6 +36,7 @@ if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_clock_', LEFT(MD5(DATABASE()), 
 }
 define('MCC_CITY_CLOCK', true);
 $began = hrtime(true);
+$last = (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_clock_at'", [], 0);
 $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_clock_at'", [(string)time()]);
 $set = get_site_settings();
 define('SILENT_CRONS', true);
@@ -45,6 +46,6 @@ backstage(function (): void {
 $set = get_site_settings();
 city_wound();
 city_scene_clocks();
-$turns = (int)backstage(fn () => resident_round(MCC_ROUND_TIMER[0], MCC_ROUND_TIMER[1], true), 0);
+$turns = (int)backstage(fn () => resident_round(...[...resident_timer($last, time()), true]), 0);
 $told = (int)backstage(fn () => push_round(), 0);
 echo date('H:i:s'), ', ', (int)round((hrtime(true) - $began) / 1e6), ' ms: ', $turns, ' turns for residents, ', $told, " told\n";

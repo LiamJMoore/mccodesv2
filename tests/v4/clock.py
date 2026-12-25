@@ -193,6 +193,15 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(got[0] == "2000" and "0 to 2000." in got[1] and "only for a host that runs clock.php every minute" in got[1], "while it runs two thousand can be set, and no more", got[0])
     setting("engine_clock_at", int(time.time()) - 7200)
     check([ask(2000)[0], ask(1500)[0], ask(1800)[0], ask(900)[0], ask(1500)[0]] == ["2000", "1500", "1500", "900", "1000"], "when it stops the number there is stays, and can only come down")
+    # a host whose timer comes round every five minutes
+    page = a.get("/staff_residents.php")[2]
+    a.get("/staff_residents.php", {"do": "move", "verf": re.search(r"name=['\"]verf['\"] value=['\"]([^'\"]+)", next(f for f in re.findall(r"<form.*?</form>", page, re.S) if re.search(r"value=['\"]move", f))).group(1)})
+    took = []
+    for ago in (300, 60):
+        sql(f"UPDATE v4_residents SET due = 1, starts = {hour}")
+        setting("engine_clock_at", int(time.time()) - ago)
+        took.append(int(re.search(r"(\d+) turns", cli("code=" + CODE)[1]).group(1)))
+    check(took[0] > 80 >= took[1] > 0, "a timer that comes every five minutes gives five minutes' worth of turns, and one that comes every minute gives one", took)
     log = open(os.path.join(ROOT, ".smoke-server.log"), encoding="latin-1").read()
     check(not re.search(r"Residents:|PHP (Warning|Fatal|Deprecated)", log), "nothing in the server's log", [x for x in log.splitlines() if re.search(r"Residents:|PHP (Warning|Fatal|Deprecated)", x)][:3])
     check(CODE not in str(sql("SELECT * FROM v4_faults")) + str(sql("SELECT * FROM v4_slow")), "and the code is written down nowhere")
