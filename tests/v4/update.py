@@ -518,6 +518,8 @@ finally:
     if server:
         os.killpg(server.pid, signal.SIGTERM)
         server.wait()
+    if os.path.isdir(os.path.join(top, "small", "engine")):
+        os.chmod(os.path.join(top, "small", "engine"), 0o755)          # afresh() leaves it shut, and only root may clear away what is in there
     shutil.rmtree(top)
 print("update: all good" if not failed else f"{failed} failed")
 sys.exit(1 if failed else 0)

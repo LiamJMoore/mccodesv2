@@ -71,7 +71,9 @@ for ($i = 0; $i < 60; $i++) {
 }
 $rows = $db->all('SELECT `x`.*, `g`.`gangCAPACITY`, `g`.`gangPRESIDENT`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang`) AS `n`, (SELECT COUNT(*) FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
     WHERE `u`.`gang` = `x`.`gang` AND (`r`.`home` <> `x`.`city` OR `u`.`level` < `c`.`cityminlevel`)) AS `stray` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`');
-check(count($rows) === 10 && min(array_column($rows, 'n')) >= 5 && !array_filter($rows, fn (array $r): bool => (int)$r['n'] > (int)$r['gangCAPACITY'] - MCC_RESIDENT_GANG_KEEP), 'of five residents or more, with two chairs left for players, and never an eleventh old name', array_column($rows, 'n'));
+// they begin with five or more. After that one may have had enough of it and walked out (resident_club_leave()), which is written in the gang's own book
+$began = array_map(fn (array $r): int => (int)$r['n'] + $one("SELECT COUNT(*) FROM `gangevents` WHERE `gevGANG` = ? AND `gevTEXT` LIKE '%left the gang.%'", [(int)$r['gang']]), $rows);
+check(count($rows) === 10 && min($began) >= 5 && !array_filter($rows, fn (array $r): bool => (int)$r['n'] > (int)$r['gangCAPACITY'] - MCC_RESIDENT_GANG_KEEP), 'of five residents or more, with two chairs left for players, and never an eleventh old name', [array_column($rows, 'n'), $began]);
 check(count(array_unique(array_column($rows, 'gangCAPACITY'))) === 1 && (int)$rows[0]['gangCAPACITY'] === 15, 'with fifteen chairs in each');
 check(count(array_unique(array_column($rows, 'city'))) === 10 && array_sum(array_column($rows, 'stray')) === 0, 'one to a city, and all of them live there and may');
 $cities = array_map('intval', array_column($db->all('SELECT `cityid` FROM `cities` ORDER BY `cityminlevel`, `cityid`'), 'cityid'));

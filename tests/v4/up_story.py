@@ -292,7 +292,7 @@ def people(s):
     at(2)
     check(php(pick % ("null", "0", "null", "[]")) == "mags:known" and name() == "truefalse", "her lodger does not have to be introduced")
     page = s.get("/souls.php?who=mags")[2]
-    check("Mags Dunmore" in page and "Somebody" not in page and not re.search(BAD, page), "and she has her name")
+    check("<h3>Mags Dunmore</h3>" in page and "<h3>Somebody</h3>" not in page and not re.search(BAD, page), "and she has her name")
     check(php(pick % ("null", "0", "['seen' => 0] + $k0", "['mags:known' => 1]")) not in ("mags:known", "mags:first"), "the first time is only once")
     sql("INSERT INTO v4_saga_marks (userid, mark, value, at) VALUES (2, 'mags', 'left', 1)")
     sat = php(pick % ("null", "time()", "$k0", "['mags:first' => 1]"))
