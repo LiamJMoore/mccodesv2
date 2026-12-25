@@ -758,6 +758,9 @@ function firm_hire(array $f, array $ask): array|string
 {
     global $db;
     $uid = (int)$ask['userid'];
+    if ($uid === (int)$f['owner']) {                           // they asked, or were asked, before it was theirs
+        return 'You own the place. You are already working too hard.';
+    }
     if ($db->exec('DELETE FROM `v4_firm_asks` WHERE `id` = ?', [$ask['id']]) !== 1) {
         return 'That has been settled already.';
     }
