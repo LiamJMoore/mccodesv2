@@ -6,12 +6,12 @@ declare(strict_types=1);
  * they are: resident_drive() and clout (ResidentSway.php), level, temper, rival, surname, and luck.
  *
  *   Joining     Fewer than half of them are the joining kind. One who is looks at every gang of theirs with a chair to spare and takes the one that suits
- *               best: their own city, people of their level, a temper like theirs, somebody of the same name in the chair, wars won and heads counted. Not one their rival
+ *               best: their own city, people of their level, a temper like theirs, somebody of the same name or a friendly house in the chair, wars won and heads counted. Not one their rival
  *               runs, and gladly one that is at war with their rival's.
  *   Paying in   Members put a part of what they carry in the kitty. The rent, and every chair, comes out of it (ResidentGangs.php).
  *   Founding    One in fifteen or so means to have a gang of their own and puts money by for it. It costs what it costs a player, MCC_GANG_PRICE, so
  *               somebody at level 80 has it in a week and somebody at level 10 not this year.
- *   The chair   Somebody driven, who thinks the gang would be with them, calls a vote. Every resident in it chooses, for their own reasons. The loser may walk out,
+ *   The chair   Somebody driven, who thinks the gang would be with them, calls a vote. Every resident in it chooses, for their own reasons, and a great house stands by its own (great_backs()). The loser may walk out,
  *               and take those who were for them along, if they can find the price of a gang between them. The two gangs do not forgive it.
  *   Going       People leave a gang that cannot pay its rent or keeps losing, one they have outgrown, and one their rival has come to run.
  *   Merging     A small gang goes in with a bigger one, if its president is not too proud.
@@ -179,6 +179,7 @@ function resident_club_join(array $r, array $u, array $c): bool
     $theirs = $rival > 0 ? (int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$rival], 0) : 0;
     $against = $theirs > 0 ? array_map('intval', array_column($db->all('SELECT IF(`warDECLARER` = ?, `warDECLARED`, `warDECLARER`) AS `id` FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ?', [$theirs, $theirs, $theirs]), 'id')) : [];
     $family = resident_surname((string)$u['username']);
+    $house = great_backs($id, array_column($open, 'gangPRESIDENT'));      // 3 for their own great house, 2 for kin, -2 for one they do not speak to
     [$best, $most] = [null, (float)MCC_CLUB_ENOUGH];
     foreach ($open as $g) {
         $charter = resident_charter((string)$g['charter']);
@@ -187,7 +188,7 @@ function resident_club_join(array $r, array $u, array $c): bool
         }
         $worth = random_int(0, 25) + ((int)$g['city'] === (int)$r['home'] ? 14 : 0) - min(35, abs($level - (int)$g['near'])) + (($charter[6] ?? '') === resident_club_manner((string)$r['temper']) ? 8 : 0)
             + 4 * log(max(1, (int)$g['members']), 2) + max(-12, min(15, 3 * (int)$g['form'])) + min(12, ((int)$g['gangRESPECT'] - MCC_GANG_START_RESPECT) / 15) - min(20, 4 * (int)$g['broke'])
-            + (resident_surname((string)$g['boss']) === $family ? 20 : 0) - ($theirs === (int)$g['gang'] ? 25 : 0) + (in_array((int)$g['gang'], $against, true) ? 12 : 0);
+            + max(resident_surname((string)$g['boss']) === $family ? 20 : 0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) + min(0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) - ($theirs === (int)$g['gang'] ? 25 : 0) + (in_array((int)$g['gang'], $against, true) ? 12 : 0);
         if ($worth > $most) {
             [$best, $most] = [$g, $worth];
         }
@@ -411,13 +412,15 @@ function resident_gang_vote(array $r, array $u, array $x): bool
         return false;                                                    // they can count as well as anybody
     }
     $for = $not = [];
+    [$mine_of, $theirs_of] = [great_backs($id, array_keys($people)), great_backs($old, array_keys($people))];         // it goes both ways: what somebody's house is to them, they are to it
+    $kin = fn (bool $name, int $by): int => max($name ? 40 : 0, 15 * $by) + min(0, 15 * $by);
     $sits = 5 + 5 * (int)$x['form'] - 6 * (int)$x['broke'];
     foreach ($people as $p) {
         if ($p['id'] === $id || $p['id'] === $old) {
             continue;
         }
-        $mine = $me['weight'] + random_int(0, 40) + ($p['last'] === $me['last'] ? 40 : 0) - ($p['rival'] === $id ? 60 : 0) + ($p['temper'] === $me['temper'] ? 8 : 0);
-        $theirs = $boss['weight'] + $sits + random_int(0, 40) + ($p['last'] === $boss['last'] ? 40 : 0) - ($p['rival'] === $old ? 60 : 0) + ($p['temper'] === $boss['temper'] ? 8 : 0);
+        $mine = $me['weight'] + random_int(0, 40) + $kin($p['last'] === $me['last'], $mine_of[$p['id']] ?? 0) - ($p['rival'] === $id ? 60 : 0) + ($p['temper'] === $me['temper'] ? 8 : 0);
+        $theirs = $boss['weight'] + $sits + random_int(0, 40) + $kin($p['last'] === $boss['last'], $theirs_of[$p['id']] ?? 0) - ($p['rival'] === $old ? 60 : 0) + ($p['temper'] === $boss['temper'] ? 8 : 0);
         $mine > $theirs ? $for[] = $p['id'] : $not[] = $p['id'];
     }
     [$yes, $no] = [count($for) + 1, count($not) + 1];

@@ -71,7 +71,7 @@ function resident_doing(array $r): string
     return $r['doing'] === 'work' ? $w['trades'][$r['trade']][1] ?? 'At work' : ($r['doing'] === 'rest' ? 'Up, and looking for their other shoe' : $w['doing'][$r['doing']] ?? $w['doing']['']);
 }
 
-/** The panel on a resident's profile. $u is the profile's row. Five queries. '' when they are not a resident. */
+/** The panel on a resident's profile. $u is the profile's row. Seven queries. '' when they are not a resident. */
 function resident_panel(array $u, array $me): string
 {
     global $db;
@@ -93,10 +93,10 @@ function resident_panel(array $u, array $me): string
     $far = min(100, (int)round((int)$r['got'] * 100 / max(1, (int)$r['goal'])));
     $out = "<section class='rp'><p class='rp-what'>A resident: a character played by the computer, not a person. They never write or chat.</p>";
     if ((int)$r['state'] === 2) {
-        return $out . '<p>They hung up their coat on ' . date('j F Y', (int)$r['due']) . ' and will not be back.</p></section>';
+        return $out . '<p>They hung up their coat on ' . date('j F Y', (int)$r['due']) . ' and will not be back.</p></section>' . life_panel($id, (int)$r['came']);
     }
     if ((int)$r['state'] !== 1) {
-        return $out . '<p>They have left the city, for now. Residents make way as players arrive.</p></section>';
+        return $out . '<p>They have left the city, for now. Residents make way as players arrive.</p></section>' . life_panel($id, (int)$r['came']);
     }
     $out .= "<blockquote class='rp-says'>" . resident_line($r, $bond, $name, $rival, text_from_html((string)($u['cityname'] ?? 'this city'))) . "</blockquote><dl class='rp-facts'><div><dt>Trade</dt><dd>" . e($w['trades'][$r['trade']][0]) . '</dd></div><div><dt>Now</dt><dd>' . e(resident_doing($r))
         . '</dd></div><div><dt>Temper</dt><dd>' . e($temper[0]) . '<small>' . e($temper[1]) . '</small></dd></div><div><dt>About from</dt><dd>' . resident_hours((int)$r['starts']) . "<small>City time. It is " . date('g:i a') . '.</small></dd></div>'
@@ -113,7 +113,7 @@ function resident_panel(array $u, array $me): string
     if ((int)$r['cars'] > 0) {
         $out .= "<p class='quiet'>Has a car, and will race it for up to " . money_formatter(resident_race_most((int)$me['level'])) . ", once a day. <a href='motors.php?v=race'>Challenge them</a> by their full name: " . e((string)$u['username']) . '.</p>';
     }
-    return $out . '</section>';
+    return $out . '</section>' . life_panel($id, (int)$r['came']);        // their family, and what has become of them (engine/mods/ResidentHousesView.php)
 }
 
 /** What they say about the job they have, made safe. */

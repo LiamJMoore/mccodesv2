@@ -173,6 +173,10 @@ function tale_from_book(array $n): ?array
             return str_contains($line, '.') ? null : $tell('scandal', ['line' => $line], ['more' => $n['kind'] === 'hot' ? 4 : 0]);
         case 'price':
             return $b > 0 && str_contains($line, "[[p:{$b}]]") ? $tell('priced', ['line' => $line, 'sum' => preg_match('/\$[\d,]+/', $text, $m) ? $m[0] : '']) : null;
+        case 'wed':
+        case 'parted':
+        case 'heir':
+            return $b > 0 && str_contains($line, "[[p:{$b}]]") && !str_contains($line, '.') ? $tell('any', ['line' => $line]) : null;
         case 'want':
             return $tell('any', ['line' => $line]);
     }

@@ -181,6 +181,28 @@ foreach ($gangs as $id => $g) {
     $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$g, $id]);
 }
 check($after > $before + 10, 'a gang votes for its own', [$before, $after]);
+// a great house does too, and one that has a feud with it does not (engine/mods/ResidentHouses.php)
+$lives = $db->all('SELECT * FROM `v4_lives`');
+$ties = $db->all('SELECT * FROM `v4_great_ties`');
+$db->exec('DELETE FROM `v4_lives`');
+$db->exec('DELETE FROM `v4_great_ties`');
+foreach ([$who, ...$some] as $id) {
+    $db->insert('v4_lives', ['userid' => $id, 'house' => 0]);
+}
+$voted = [hall_poll_city(1, $at(6))[$who] ?? 0];
+$db->exec('UPDATE `v4_lives` SET `house` = 64001');
+$voted[] = hall_poll_city(1, $at(6))[$who] ?? 0;
+$db->exec('UPDATE `v4_lives` SET `house` = 64002 WHERE `userid` <> ?', [$who]);
+great_tie_set(64001, 64002, 'feud', 'first', $who, (int)$some[0]);
+$voted[] = hall_poll_city(1, $at(6))[$who] ?? 0;
+$db->exec('DELETE FROM `v4_lives`');
+$db->exec('DELETE FROM `v4_great_ties`');
+foreach (['v4_lives' => $lives, 'v4_great_ties' => $ties] as $table => $rows) {
+    foreach ($rows as $row) {
+        $db->insert($table, $row);
+    }
+}
+check($voted[1] > $voted[0] + 10 && $voted[2] < $voted[0], 'so does a great house, and one that does not speak to it votes for somebody else', $voted);
 $rivals = array_column($db->all("SELECT `userid`, `rival` FROM `v4_residents` WHERE `userid` IN ({$marks})", $some), 'rival', 'userid');
 $before = hall_poll_city(1, $at(6))[$who] ?? 0;
 $db->exec("UPDATE `v4_residents` SET `rival` = ? WHERE `state` = 1 AND `home` = 1 AND `userid` <> ?", [$who, $who]);
