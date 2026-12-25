@@ -27,6 +27,21 @@ the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input,
 | A script for every page | `js/shell/<name>.js` |
 | Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
 
+## Putting a new version on a running site
+
+`tools/deploy.sh` lays the new files ready beside the site, shuts the gate (`engine/Gate.php`), moves in what differs, brings the
+database up to date (`tools/upgrade.php`) and opens the gate again. If any of it fails the old files come back. What to know when adding to the game:
+
+- Every way in begins with `engine/boot.php`, which asks at the gate first. A root file that does without it has to ask by itself,
+  as `sent.php` does, or it may meet half a version.
+- A schema step is a list of statements, and the game remembers after which of them it was cut off (`engine/Schema.php`). A statement
+  that changes rows is kept together with that mark. One that changes a table commits by itself, so it may be run a second time:
+  write `CREATE TABLE IF NOT EXISTS`. An index or a column that is there already is no fault.
+- Old files must be able to run on the new database: they come back when a version fails, and the database does not. Add; do not rename or drop.
+- A big table is changed while the gate is shut. Keep it to what a slow host does in a minute.
+- A job of the new day (`crons/classes/CronOneDay.php`) that goes through all players uses `updateInBatches()`, or keeps its own place
+  with `upTo()`: what a time limit cuts off goes on with the next run (`v4_cron_left`).
+
 ## The shell
 
 Links put the next page in place of the last (`js/shell/go.js`); without JavaScript they are links.

@@ -27,6 +27,11 @@ if (!extension_loaded('mysqli')) {
  */
 require_once dirname(__DIR__) . '/engine/DbPrepared.php';
 
+/** Seconds a page waits for a row that somebody else is changing. The server's own answer is 50, and by then the player has long gone while their connection is one of the few there are. */
+const MCC_DB_WAIT = 10;
+/** Too many connections, or a server that is starting again: it passes by itself. */
+const MCC_DB_BUSY = [1040, 1203, 1226, 2002, 2003, 2006, 2013];
+
 class database
 {
     use DbPrepared;
@@ -68,9 +73,7 @@ class database
         if (!$this->user) {
             $this->user = 'root';
         }
-        $conn =
-            mysqli_connect($this->host, $this->user, $this->pass,
-                $this->database);
+        $conn = $this->let_in();
         if (mysqli_connect_error()) {
             error_critical(mysqli_connect_errno() . ': ' . mysqli_connect_error(),
                 'Attempted to connect to database on ' . $this->host,
@@ -84,7 +87,7 @@ class database
         // does not set it), and keep everything else as configured.
         if ($conn) {
             mysqli_query($conn,
-                "SET SESSION sql_mode = TRIM(BOTH ',' FROM REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@@SESSION.sql_mode, 'ONLY_FULL_GROUP_BY', ''), 'STRICT_TRANS_TABLES', ''), 'STRICT_ALL_TABLES', ''), ',,', ','), ',,', ','))");
+                'SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT . ", sql_mode = TRIM(BOTH ',' FROM REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@@SESSION.sql_mode, 'ONLY_FULL_GROUP_BY', ''), 'STRICT_TRANS_TABLES', ''), 'STRICT_ALL_TABLES', ''), ',,', ','), ',,', ','))");
         }
         // The pages are ISO-8859-1, so that is what players' text arrives in.
         // Left alone the connection speaks the server's own utf8mb4: a pound
@@ -97,6 +100,39 @@ class database
         // @overridecharset mysqli
         $this->connection_id = $conn;
         return $this->connection_id;
+    }
+
+    /**
+     * Knock, and knock once more. A shared host lets an account have so many connections at one time (often 20 or 30),
+     * and for a moment there may be none left. Nothing has been done yet then, so the page says that and can simply be
+     * asked for again: 503, which browsers, Stripe and search engines all take to mean "later".
+     */
+    private function let_in(): mysqli|false
+    {
+        for ($try = 0; ; $try++) {
+            try {
+                return mysqli_connect($this->host, $this->user, $this->pass, $this->database);
+            } catch (mysqli_sql_exception $e) {
+                if (!in_array((int)$e->getCode(), MCC_DB_BUSY, true)) {
+                    throw $e;
+                }
+                if ($try === 0) {
+                    usleep(random_int(150000, 350000));
+                    continue;
+                }
+                error_log('LMCodes: the database let nobody in: ' . $e->getCode() . ' on ' . basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+                if (!function_exists('plain_page') || !function_exists('error_links')) {
+                    throw $e;
+                }
+                if (!headers_sent()) {
+                    header('Retry-After: 5');
+                    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+                        header('Refresh: 5');
+                    }
+                }
+                plain_page(503, 'Busy just now', '<p>There are a lot of people at the door. Nothing was done, and nothing was lost.</p>', error_links());
+            }
+        }
     }
 
     /**

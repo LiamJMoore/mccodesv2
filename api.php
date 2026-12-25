@@ -92,10 +92,9 @@ switch ($do) {
         if (!empty(get_site_settings()['use_timestamps_over_crons'])) {
             // a player watching one page still gets their energy back: the timed updates run from here too
             define('SILENT_CRONS', true);
-            try {
+            backstage(function (): void {
                 require_once __DIR__ . '/crons/cronless_crons.php';
-            } catch (Throwable) {
-            }
+            });
         }
         api_send(200, ['ok' => true, 'data' => api_live($me)]);
     case 'notifications':

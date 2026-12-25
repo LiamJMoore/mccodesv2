@@ -12,6 +12,10 @@ if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     http_response_code(400);
     exit;
 }
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass();
+}
 require_once('global_func.php');
 if (!is_ajax()) {
     http_response_code(400);
