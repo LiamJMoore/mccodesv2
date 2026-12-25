@@ -348,6 +348,7 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
     if ($db->exec('UPDATE IGNORE `v4_firms` SET `owner` = ? WHERE `id` = ? AND `owner` = ?', [$buyer, $f['id'], $userid]) !== 1) {
         return 'They have another company now and cannot take this one.';
     }
+    $db->exec('DELETE FROM `v4_firm_asks` WHERE `firm` = ? AND `userid` = ?', [$f['id'], $buyer]);        // a post there is not for its owner
     tender_follow($f['id'], $buyer);
     firm_book($f['id'], ['drawn' => $till]);
     $f['owner'] = $buyer;

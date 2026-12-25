@@ -318,6 +318,9 @@ function tables_call_sit(array $ir, int $id): array
     $got = tables_with($table, function (array &$t) use ($db, $ir, $userid, $level, $id): array {
         $p = backroom_lock($userid, $level);
         $c = $db->row('SELECT * FROM `v4_table_calls` WHERE `id` = ? FOR UPDATE', [$id]);
+        if ($c === null) {
+            return ['why' => 'The door is not open.'];              // it was called off while they waited for the table
+        }
         $all = array_column($db->all('SELECT * FROM `v4_table_guests` WHERE `game` = ? FOR UPDATE', [$id]), null, 'userid');
         $me = $all[$userid] ?? null;
         if (!tables_call_may($c, $userid, (int)$ir['gang'], $me)) {

@@ -303,6 +303,41 @@ def cards(a, b):
     check(money(3) - before[1] == 700 and money() - before[0] == 700 + total * 3 // 10 - rake and chips(paid) + 700 == total, "one folds by getting up, the other gets up after them: the pot is paid", (money(3) - before[1], money() - before[0], rake, chips(paid), total))
 
 
+def lists(a):
+    """what a page is asked to do, sent as a list"""
+    sql("DELETE FROM v4_faults")
+    said_ = []
+    for page, more in (("/souls.php?who=mags", {"who": "mags"}), ("/phone.php", {})):
+        body = a.get(page)[2]
+        token = field(body, "verf")
+        code, _, body = a.get(page, {**more, "do[]": "take", "verf": token})
+        said_.append((page, token != "", code, "Critical Error" in body or "<b>Warning" in body))
+    check(all(x[1:] == (True, 200, False) for x in said_) and num("SELECT COUNT(*) FROM v4_faults") == 0, "a list where one word belongs is nothing, and no fault for staff to read", said_)
+
+
+def staff_list(srv):
+    """and the same for the token of a staff form"""
+    sql("DELETE FROM v4_faults")
+    s = Session(srv.base)
+    ok = s.login("admin", "adminpass1")[0]
+    s.get("/index.php")
+    code, _, body = s.get("/staff_world.php", {"do": "nothing", "verf[]": "x"})
+    check(ok and code == 200 and "Critical Error" not in body and num("SELECT COUNT(*) FROM v4_faults") == 0, "a staff form with a list for its token is refused, and that is all", (ok, code, body[-200:]))
+
+
+def income():
+    """the tool that adds up a day: a big score there is what the game itself pays for one"""
+    r = subprocess.run(["php", "tools/dev/income.php"], cwd=ROOT, capture_output=True, text=True, errors="replace")
+    row = lambda name: [int(x.replace(",", "")) for x in re.search(rf"^ *{name} +(.*)$", r.stdout, re.M).group(1).split()]
+    at = dict(zip(row("Level"), row("Big scores")))
+    code = """foreach (['helpers', 'Bonus', 'mods/ScorePlaces', 'mods/ScoreNight', 'mods/Score'] as $f) { require "engine/{$f}.php"; }
+        foreach (MCC_SCORE_JOBS as $job) { echo score_place($job)['level'], ' ', score_stake($job) * 86400 / MCC_SCORE_REST, "\\n"; }"""
+    haul = [x.split() for x in subprocess.run(["php", "-r", code], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()]
+    part = {lv: at[lv] / max([float(x) for n, x in haul if int(n) <= lv] or [1]) for lv in at}
+    check(r.returncode == 0 and "Within bounds" in r.stdout, "a day of everything is within its bounds", r.stdout[-300:])
+    check(len(haul) == 9 and all((at[lv] == 0) if lv < 6 else 0.12 < part[lv] < 0.5 for lv in at) and part[50] > 0.3, "and a big score is counted there at what the game pays for it", part)
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 18992))) as srv:
         a, b = Session(srv.base), Session(srv.base)
@@ -312,6 +347,9 @@ def main():
         rent(a, b)
         own_hand(a, b)
         cards(a, b)
+        lists(a)
+        staff_list(srv)
+        income()
         for page in ("/corner.php", "/corner.php?do=find", "/corner.php?do=nights"):
             body = a.get(page)[2]
             check("Something broke" not in body and "<b>Warning" not in body, f"{page} opens")

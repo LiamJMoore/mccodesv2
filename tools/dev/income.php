@@ -14,16 +14,28 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers', 'mods/SyndicatePlans', 'mods/Syndicate', 'mods/ResidentFirms'] as $f) {
+foreach (['helpers', 'Bonus', 'Progress', 'mods/Payday', 'mods/Season', 'mods/Heist', 'mods/SharesModel', 'mods/Stocks', 'mods/Work', 'mods/Careers', 'mods/SyndicatePlans', 'mods/Syndicate', 'mods/ResidentFirms', 'mods/Streets', 'mods/WeatherStation', 'mods/ScorePlaces', 'mods/ScoreNight', 'mods/Score'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 /** What a day of it cleared, at levels 5, 20 and 50, when it was measured: dollars, between them a straight line, and past 50 the last. */
-const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [2200, 4500, 7500], 'Rackets' => [900, 7700, 36000], 'Card rooms' => [1500, 6000, 15000], 'Horses' => [230, 3500, 22000], 'Pets, well read' => [240, 240, 240]];
+const MEASURED = ['Cars and races' => [8000, 18000, 60000], 'The garden' => [2200, 4500, 7500], 'Card rooms' => [1500, 6000, 15000], 'Horses' => [230, 3500, 22000], 'Pets, well read' => [240, 240, 240]];
+/** What does not follow such a line: the level it was measured at and what a day of it cleared. The first is where it opens; past the last it stays as it is. */
+const MEASURED_AT = [
+    'Rackets' => [2 => 480, 5 => 1380, 10 => 2920, 14 => 4580, 15 => 7100, 20 => 10870, 50 => 48660],    // tools/dev/rackets_money.php, with the block a gang adds, as everybody here is in one
+    'Hunting' => [8 => 1160, 10 => 1560, 20 => 4760, 35 => 16600, 50 => 26000, 100 => 51400],    // php tests/v4/hunter_cases.php sums
+    'The club' => [5 => 580, 10 => 1600, 15 => 2550, 20 => 6300, 50 => 29300],    // tests/v4/club_sums.php, with the house such an owner would have by then
+    'The corner' => [1 => 0, 5 => 560, 10 => 1890, 15 => 3470, 20 => 5300, 50 => 23300],    // tools/dev/corner_sim.php --life
+    'Machine halls' => [12 => 2200, 20 => 7300, 30 => 19000, 50 => 41000],    // the best that is known, from the head of engine/mods/Lab.php
+];
 /** The same for what is paid by pay_level(): dollars for each of those levels. */
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 695, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. Plant on the Grid is not here, as the Investment Bank is not: the same money brings much the same in either (tools/dev/grid_sim.php). */
-const BY_DAY = ['Hunting' => 6, 'The port' => 6.6, 'The corner' => 6, 'The club' => 6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Big scores' => 7, 'Nights over a precinct' => 2.4, 'Weather, arms, a crisis' => 5, 'Darkroom, funny money' => 4, 'Spying' => 5, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 4.1, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8,
-    'Machine halls' => 12, 'Grid control' => 4.3, 'Margin\'s sheet' => 1.5, 'The railway\'s copper' => 1.5, 'Cars, to those who ask' => 0.7];
+const BY_DAY = ['The port' => 6.6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Nights over a precinct' => 2.4, 'What Grist wants to see' => 1.2, 'Darkroom, funny money' => 4, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 2.8, 'Names unmasked' => 1.3, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8,
+    'Grid control' => 4.3, 'Cars, to those who ask' => 0.7];
+/** The same, for what is paid by days_share(): percent of a day's work, which past level 40 is more than an ordinary day. */
+const BY_WORK = ['Spying' => 5.5, 'A crisis' => 3.2, 'Margin\'s sheet' => 1.5, 'The railway\'s copper' => 1.5];
+/** Percent of its whole haul that one careful player with three hired hands brings home from each place, before anybody is paid: tools/dev/score_odds.php. */
+const SCORE_KEPT = ['meridew' => 75, 'corvane' => 69, 'ashmoor' => 62, 'aurelia' => 65, 'mint' => 62, 'halcyon' => 49, 'greywater' => 41, 'hardcastle' => 62, 'evangeline' => 60];
 /** The day on which tools/dev/economy.php has a steady player reach each level. What shares bring depends on what has been put by, so on time. */
 const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 154, 50 => 218, 75 => 389, 100 => 577];
 
@@ -33,7 +45,7 @@ const REACHED = [1 => 0, 5 => 1, 10 => 7, 15 => 19, 20 => 39, 30 => 93, 40 => 15
  */
 const CITY_JOB = [1 => 350, 5 => 900, 10 => 1850, 15 => 7600, 20 => 18000, 30 => 39000, 50 => 70000, 75 => 165000, 100 => 230000];
 /** The first level at which there is any of it. */
-const FROM_LEVEL = ['Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4, 'The night roads' => 5, 'The long con' => 12, 'Machine halls' => 12, 'Grid control' => 12, 'Margin\'s sheet' => 12, 'The railway\'s copper' => 12, 'Cars, to those who ask' => 12];
+const FROM_LEVEL = ['Spying' => 5, 'The Night Mail' => 5, 'Night work' => 10, 'Names unmasked' => 5, 'Breaking in' => 12, 'Landmarks' => 22, 'Housebreaking' => 4, 'The night roads' => 5, 'The long con' => 12, 'Grid control' => 12, 'Margin\'s sheet' => 12, 'The railway\'s copper' => 12, 'Cars, to those who ask' => 12];
 
 $measured = function (array $m, int $level): float {
     if ($level <= 5) {
@@ -41,6 +53,28 @@ $measured = function (array $m, int $level): float {
     }
     return $level <= 20 ? $m[0] + ($m[1] - $m[0]) * ($level - 5) / 15 : $m[1] + ($m[2] - $m[1]) * (min(50, $level) - 20) / 30;
 };
+$between = function (array $at, int $level): float {
+    [$from, $was] = [0, 0.0];
+    foreach ($at as $l => $pays) {
+        if ($level <= $l) {
+            return $level === $l ? (float)$pays : ($from === 0 ? 0.0 : $was + ($pays - $was) * ($level - $from) / ($l - $from));
+        }
+        [$from, $was] = [$l, (float)$pays];
+    }
+    return $was;
+};
+/** What the best of the big scores a level is let into comes to in a day: the game's own stake, less the hired hands, whoever is inside, and what can only be bought beforehand. */
+function score_a_day(int $level): float
+{
+    $best = 0.0;
+    $cut = MCC_SCORE_INSIDE_CUT + array_sum(array_map(fn (string $who): int => score_people()[$who]['cut'], ['ada', 'boxer', 'swann']));
+    foreach (SCORE_KEPT as $job => $kept) {
+        if (score_place($job)['level'] <= $level) {
+            $best = max($best, score_stake($job) * $kept / 100 * (100 - $cut) / 100 - score_prep_price($job, 'van') - score_prep_price($job, 'insider'));
+        }
+    }
+    return $best * 86400 / MCC_SCORE_REST;
+}
 function city_wage(int $level): int
 {
     $wage = 0;
@@ -60,11 +94,19 @@ foreach ($levels as $l) {
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
     }
+    foreach (MEASURED_AT as $name => $at) {
+        $rows[$name][$l] = $between($at, $l);
+    }
+    $rows['Big scores'][$l] = score_a_day($l);
+    $rows['The weather'][$l] = 2.7 * streets_unit($l);                 // a usual day of it: the head of engine/mods/WeatherStation.php
     foreach (BY_LEVEL as $name => $each) {
         $rows[$name][$l] = $each * pay_level($l, 50);
     }
     foreach (BY_DAY as $name => $percent) {
         $rows[$name][$l] = $l < (FROM_LEVEL[$name] ?? 1) ? 0 : ordinary_day($l) * $percent / 100;
+    }
+    foreach (BY_WORK as $name => $percent) {
+        $rows[$name][$l] = $l < (FROM_LEVEL[$name] ?? 1) ? 0 : days_work($l) * $percent / 100;
     }
 }
 // Shares: somebody who keeps half of all they ever earned in them, and spends the other half, up to what their level may hold. Nobody keeps so much

@@ -411,7 +411,7 @@ function tables_sit(array $ir, string $room, int $buy): array
             $t['s']['seats'][$n] = ['since' => time(), 'bought' => $buy] + tables_seat_for($userid, $buy);
             tables_note($t, '', $t['s']['seats'][$n]['name'] . ' sits down.');
             $now = tables_ms();
-            if (!$here) {
+            if (!$here && !in_array($t['s']['next'], ['act', 'street', 'show'], true)) {        // regulars who are still in a hand finish it first
                 tables_fill($t, $now);
                 $t['s']['next'] = 'deal';
                 $t['due'] = $now + 2500;
@@ -494,7 +494,8 @@ function tables_stand(array &$t, int $n, string $why): void
     global $db;
     $s = &$t['s'];
     $p = $s['seats'][$n];
-    $playing = $p['in'] && !$p['fold'] && in_array($s['next'], ['act', 'street', 'show'], true);
+    $hand = $p['in'] && in_array($s['next'], ['act', 'street', 'show'], true);        // dealt into a hand that is not over
+    $playing = $hand && !$p['fold'];
     if ($playing && (($p['chips'] === 0 && $p['put'] > 0) || $s['run'] || $s['next'] === 'show')) {
         $s['seats'][$n]['leaving'] = $why;                     // no more betting: the hand is theirs until it ends, and so is a pot everybody else has folded to them
         $s['step']++;
@@ -522,7 +523,7 @@ function tables_stand(array &$t, int $n, string $why): void
     $db->exec('UPDATE `v4_table_people` SET `up_at` = ?, `up_net` = ?, `up_got` = ?, `up_why` = ? WHERE `userid` = ?', [time(), $chips - (int)$chair['paid'], $chips, $why, $p['id']]);
     $s['step']++;
     tables_note($t, '', $p['name'] . ' gets up.');
-    if (($p['in'] && $p['put'] > 0) || $playing) {             // the chair is empty, but what they put in is in the pot until the hand ends
+    if (($p['in'] && $p['put'] > 0) || $hand) {                // the chair is empty, but it is theirs until the hand is over: so is what they put in, and their place in the record of it
         $s['seats'][$n]['chips'] = 0;
         $s['seats'][$n]['gone'] = 1;
         $s['seats'][$n]['paid_out'] = $chips;
@@ -642,6 +643,9 @@ function tables_move(int $userid, int $id, int $tn, string $do, int $to): ?strin
         }
         if ($t['s']['turn'] !== $n || $t['s']['tn'] !== $tn) {
             return 'That turn has gone.';
+        }
+        if (!$t['s']['seats'][$n]['in'] || $t['s']['seats'][$n]['fold']) {
+            return 'You have no cards in this hand. You are dealt into the next one.';
         }
         $why = tables_act($t['s'], $n, $do, $to);
         if ($why === null) {
@@ -893,7 +897,7 @@ function tables_next(array &$t): void
             continue;
         }
         if ($p['gone']) {
-            $s['seats'][$n] = null;
+            // got up while it was on
         } elseif (isset($p['leaving']) && $p['chips'] > 0) {
             tables_stand($t, $n, $p['leaving']);
         } elseif ($p['chips'] === 0) {
@@ -903,6 +907,9 @@ function tables_next(array &$t): void
                 $t['x']['broke'][] = $p['id'];
                 tables_regular_goes($t, $n, regular_line($p['id'], 'bust'));
             }
+        }
+        if ($s['seats'][$n]['gone'] ?? 0) {
+            $s['seats'][$n] = null;                            // and whoever got up just now: nobody is dealt to because of an empty chair
         }
     }
     $s['end'] = null;

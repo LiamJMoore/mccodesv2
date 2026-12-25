@@ -19,7 +19,7 @@ if (isset($_POST['do'])) {
     } else {
         $short = souls_e($all[$who]['short']);
         $why = null;
-        switch ((string)$_POST['do']) {
+        switch (in_str('do', 12, '', $_POST)) {
             case 'talk':
                 $why = souls_talk($id, $who);
                 break;
