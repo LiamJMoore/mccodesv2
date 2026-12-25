@@ -109,7 +109,7 @@ if (!isset($o['days']) || $bad) {
 $rounds = (int)ceil((float)$o['days'] * 32);              // three quarters of an hour each
 $turns = 0;
 $took = [];
-resident_move_in(MCC_RESIDENT_MOST);
+while (resident_move_in(MCC_RESIDENT_MOST) > 0);          // it stops after twenty seconds, and a busy machine wants longer
 resident_prices_keep();
 for ($n = 0; $n < $rounds; $n++) {
     $db->exec('UPDATE `v4_residents` SET `due` = GREATEST(1, `due` - 2700)' . ($n % 4 ? ', `starts` = (`starts` + 23) % 24' : ''));

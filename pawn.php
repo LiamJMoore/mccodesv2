@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 pawn_clear($city);
 $token = request_csrf_code('pawn');
 $now = time();
-$window = $db->all('SELECT `p`.`id`, `p`.`price`, `p`.`loan`, `p`.`due`, `r`.`bid`, `r`.`ask`, IF(`p`.`loan` = 0, `u`.`username`, NULL) AS `left_by`, `i`.*, `t`.`itmtypename` FROM `v4_pawns` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` LEFT JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`
+$window = $db->all('SELECT `p`.`id`, `p`.`price`, `p`.`loan`, `p`.`due`, `r`.`bid`, `r`.`ask`, `r`.`made`, IF(`p`.`loan` = 0, `u`.`username`, NULL) AS `left_by`, `i`.*, `t`.`itmtypename` FROM `v4_pawns` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` LEFT JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype`
     LEFT JOIN `v4_resident_prices` AS `r` ON `r`.`item` = `p`.`item` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`due` <= ? ORDER BY `p`.`due` DESC LIMIT 24', [$now]);
 $window = array_filter(array_map(fn (array $w): array => ['price' => pawn_asks($w, $w)] + $w, $window), fn (array $w): bool => $w['price'] > 0);
 $mine = $db->all('SELECT `p`.`id`, `p`.`loan`, `p`.`due`, `i`.*, `t`.`itmtypename` FROM `v4_pawns` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` LEFT JOIN `itemtypes` AS `t` ON `t`.`itmtypeid` = `i`.`itmtype` WHERE `p`.`userid` = ? AND `p`.`due` > ? ORDER BY `p`.`due`', [$me, $now]);

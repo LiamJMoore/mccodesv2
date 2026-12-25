@@ -90,7 +90,7 @@ function pawn_asks(array $p, ?array $deal): int
     if (resident_pawned($p)) {
         return $ask > 0 && $ask <= (int)$p['price'] && (int)$p['due'] > time() - MCC_RESIDENT_PAWNS_DAYS * 86400 ? (int)$p['price'] : 0;
     }
-    return max((int)$p['price'], $ask, (int)($deal['bid'] ?? 0) + 1);
+    return max((int)$p['price'], $ask, (int)($deal['bid'] ?? 0) + 1, (int)($deal['made'] ?? 0) + 1);
 }
 
 /** Buy something out of the window. $shown: the price on the button, which he does not go above. Returns the outcome to show. */
@@ -107,7 +107,7 @@ function pawn_buy(int $userid, int $id, ?int $shown = null): string
         if ($p === null) {
             return false;
         }
-        $price = pawn_asks($p, $db->row('SELECT `bid`, `ask` FROM `v4_resident_prices` WHERE `item` = ?', [(int)$p['item']]));
+        $price = pawn_asks($p, $db->row('SELECT `bid`, `ask`, `made` FROM `v4_resident_prices` WHERE `item` = ?', [(int)$p['item']]));
         if ($price === 0) {
             return false;
         }
