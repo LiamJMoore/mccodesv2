@@ -226,7 +226,7 @@ function staff_carry_jail(int $id, string $name, int $days, string $reason, int 
     }
     $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
     $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => $by, 'fed_reason' => $reason]);
-    tale_unname($name);                                                          // whoever is shut away is not named in the news either
+    tale_unname($name, $id);                                                     // whoever is shut away is not named in the news either
     $db->insert('jaillogs', ['jaJAILER' => $by, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
     staff_log("Fedded {$name} [{$id}] for {$days} days, reason: {$reason}");
     return null;

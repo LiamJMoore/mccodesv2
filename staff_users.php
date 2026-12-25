@@ -357,6 +357,7 @@ function edit_user_save(int $id): string
                 $db->exec("UPDATE `{$table}` SET " . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($cols))) . ' WHERE `userid` = ?', [...array_values($cols), $id]);
             }
         }
+        isset($set['username']) && name_was($id, (string)$now['username']);
         foreach (MCC_WALLETS as $w) {
             if (isset($set[$w])) {
                 ledger_add($id, $w, max(0, $set[$w]) - max(0, (int)$now[$w]), 'edited by staff');

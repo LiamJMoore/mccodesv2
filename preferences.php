@@ -221,7 +221,9 @@ function name_change(): void
                 if ((int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$name, (int)$userid]) > 0) {
                     return false;
                 }
+                $was = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [(int)$userid], '');
                 $db->exec('UPDATE `users` SET `username` = ? WHERE `userid` = ?', [$name, (int)$userid]);
+                name_was((int)$userid, $was);
                 return true;
             });
             $said = $free ? staff_done("Username changed! You are now {$name}.") : staff_error('This username is already in use.');

@@ -563,13 +563,16 @@ function tale_drop(int $id): bool
     return $db->exec("UPDATE `v4_tales` SET `kind` = 'gone', `head` = '', `body` = '', `watch` = '', `who` = 0, `them` = 0, `gang` = 0, `firm` = 0, `gangn` = '', `firmn` = '' WHERE `id` = ? AND `kind` <> 'gone'", [$id]) === 1;      // the row stays, so that it is not told again
 }
 
-/** Somebody is not to be named any more: stories go that have the name in plain letters, as a line of the record has that of a third. Those with a mark for them look after themselves, and the rest of a story is the paper's own words. */
-function tale_unname(string $name): void
+/** Somebody is not to be named any more: stories go that have the name in plain letters, as a line of the record has that of a third. Those with a mark for them look after themselves. */
+function tale_unname(string $name, int $userid = 0): void
 {
     global $db;
+    foreach ($userid > 0 ? names_had($userid) : [] as $r) {                         // and what they were called before
+        tale_unname((string)$r['value']);
+    }
     $said = courier_hushed([$name]);
-    foreach ($name === '' ? [] : $db->all("SELECT `id`, `line`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND CONCAT(`head`, ' ', `body`, ' ', `watch`) LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
-        $said($s['line'] !== '' ? (string)$s['line'] : "{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
+    foreach ($name === '' ? [] : $db->all("SELECT `id`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND CONCAT(`head`, ' ', `body`, ' ', `watch`) LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
+        $said("{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
     }
 }
 

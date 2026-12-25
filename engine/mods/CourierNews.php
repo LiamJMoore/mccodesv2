@@ -81,7 +81,13 @@ function courier_plain(string $text): string
 const MCC_COURIER_HUSH = "SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
                        UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0";
 
-/** Players who are not to be named: number => name. Those who asked, and those in federal jail. One query. */
+/** How many names somebody has had are remembered. */
+const MCC_NAMES_KEPT = 5;
+
+/**
+ * Players who are not to be named: number => name. Those who asked, and those in federal jail. Two queries. What they were called before is among them, under numbers below nought, which are
+ * nobody's: lines of the days before a change of name still have the old one.
+ */
 function courier_hush(): array
 {
     global $db;
@@ -89,7 +95,32 @@ function courier_hush(): array
     foreach ($db->all(MCC_COURIER_HUSH) as $r) {
         $out[(int)$r['userid']] = (string)$r['username'];
     }
+    foreach ($out ? names_had() : [] as $i => $r) {
+        isset($out[(int)$r['userid']]) ? $out[-1 - $i] = (string)$r['value'] : null;
+    }
     return $out;
+}
+
+/** The names players had before the ones they have, of everybody or of one, but for a name that somebody else goes by now. */
+function names_had(int $userid = 0): array
+{
+    global $db;
+    return $db->all("SELECT `p`.`userid`, `p`.`value` FROM `v3_perks` AS `p` WHERE `p`.`perk` LIKE 'was:%' AND `p`.`bought` > ? AND (? = 0 OR `p`.`userid` = ?) AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`username` = `p`.`value`)",
+        [time() - MCC_TALE_KEEP, $userid, $userid]);
+}
+
+/** Somebody has another name now. $was: the one they had, which stays with them for as long as a story with it in is kept. */
+function name_was(int $userid, string $was): void
+{
+    global $db;
+    $db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` LIKE 'was:%' AND `bought` <= ?", [$userid, time() - MCC_TALE_KEEP]);
+    if ($was === '' || $was === (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], '')) {
+        return;
+    }
+    $db->exec('INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `bought` = VALUES(`bought`)', [$userid, 'was:' . substr($was, 0, 36), substr($was, 0, 40), time()]);
+    foreach ($db->all("SELECT `perk` FROM `v3_perks` WHERE `userid` = ? AND `perk` LIKE 'was:%' ORDER BY `bought` DESC, `perk` LIMIT 50 OFFSET " . MCC_NAMES_KEPT, [$userid]) as $r) {
+        $db->exec('DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = ?', [$userid, $r['perk']]);
+    }
 }
 
 /** Where a line of the Wire has a player's name in it that is not whose line it is, besides MCC_FEED_OTHERS. */

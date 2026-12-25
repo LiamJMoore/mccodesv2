@@ -397,6 +397,12 @@ def form_bans(admin, head):
         edit(head, 2, **{col: 0})
         pardon(head, kind, 2)
         check(num(f"SELECT {col} FROM users WHERE userid = 2") == 40 and one("SELECT reason FROM v4_staff_acts WHERE undone = 0") == "On the form", "one given on the form has a giver too")
+    was = one("SELECT username FROM users WHERE userid = 2")
+    edit(admin, 2, username="Tobias Reck")
+    edit(admin, 2, username=was)
+    kept = sorted(x[0] for x in sql("SELECT value FROM v3_perks WHERE userid = 2 AND perk LIKE 'was:%'"))
+    check(kept == sorted([was, "Tobias Reck"]), "a name changed on the form is remembered, for those who asked not to be in the news", kept)
+    sql("DELETE FROM v3_perks WHERE perk LIKE 'was:%'")
     sql(CLEAN)
     file_act(head, 2, "mail", 9, "Mine")
     edit(head, 2, mailban=0)
@@ -649,6 +655,8 @@ def put_back():
     except (ValueError, IndexError):
         r = {"why": out.stdout + out.stderr, "has": [[0, 0]]}
     check(r["why"] == [] and r["has"][0][0] > 0, "a player retires and is put back, three times", r)
+    kept = sorted(x[0] for x in sql("SELECT value FROM v3_perks WHERE userid = 6 AND perk LIKE 'was:%'"))
+    check(len(kept) >= 2, "and the names on both sides of it are remembered", kept)
     check(len(r["has"]) == 3 and r["has"][0] == r["has"][1] == r["has"][2], "the heir's pocket money is paid the first time only", r)
 
 

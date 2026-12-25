@@ -551,6 +551,24 @@ $name2('Mara Vex', true);
 $said = courier_hushed(courier_hush());
 check($said('sat up all night with Mara Vex and a kettle') && !$said('sat up with Mara Vex (resident)') && !$said('sat up with Mara Vexley'), 'a name that is nobody else\'s hides a line wherever it stands');
 check($said("[[p:2]] stood outside", true) && !$said('[[p:3]] stood outside', true), 'and so does a mark for them, where marks are asked about');
+
+// ---- nor by the name they had before
+$name2('Tobias Reck', false);
+$old = $third('Tobias Reck');
+$db->exec("UPDATE `users` SET `username` = 'Anna Lund' WHERE `userid` = 2");
+name_was(2, 'Tobias Reck');
+$before = courier_hushed(courier_hush())('mugged Tobias Reck for $5');
+courier_unname(2, true);
+$said = courier_hushed(courier_hush());
+check($old[1] === 1 && !$before && $said('mugged Tobias Reck for $5') && $said('mugged Anna Lund for $5') && (int)$db->value("SELECT COUNT(*) FROM `v4_tales` WHERE `kind` <> 'gone'") === 0, 'whoever has asked is not named by the name they had before either', $old);
+$db->exec("UPDATE `users` SET `username` = 'Tobias Reck' WHERE `userid` = 5");
+check(!courier_hushed(courier_hush())('mugged Tobias Reck for $5'), 'unless somebody else goes by it now');
+$db->exec("UPDATE `users` SET `username` = 'player4' WHERE `userid` = 5");
+for ($i = 0; $i < 9; $i++) {
+    name_was(2, "Alias {$i}");
+}
+check((int)$db->value("SELECT COUNT(*) FROM `v3_perks` WHERE `userid` = 2 AND `perk` LIKE 'was:%'") === 5, 'and no more than a few are kept');
+$db->exec("DELETE FROM `v3_perks` WHERE `perk` LIKE 'was:%'");
 $name2((string)$was2, false);
 foreach (['v4_tales', 'v4_tale_used', 'v4_power_log', 'v4_resident_news', 'v4_follow', 'v4_follow_log', 'v4_follow_me'] as $t) {
     $db->exec("DELETE FROM `{$t}`");

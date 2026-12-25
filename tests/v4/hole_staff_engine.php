@@ -20,7 +20,7 @@ $out = ['why' => [], 'has' => []];
 for ($n = 0; $n < 3; $n++) {
     $db->exec('UPDATE `users` SET `level` = ? WHERE `userid` = ?', [MCC_FAMILY_LEVEL, $who]);
     family_forget($who);
-    $out['why'][] = family_draft($who, ['trait' => family_open_traits([])[0], 'start' => [family_offers($who, 1, MCC_FAMILY_STARTS, 1)[0]], 'place' => array_key_first(MCC_FAMILY_PLACES), 'wish' => family_offers($who, 1, MCC_FAMILY_WISHES, 2)[0], 'name' => '', 'words' => '']);
+    $out['why'][] = family_draft($who, ['trait' => family_open_traits([])[0], 'start' => [family_offers($who, 1, MCC_FAMILY_STARTS, 1)[0]], 'place' => array_key_first(MCC_FAMILY_PLACES), 'wish' => family_offers($who, 1, MCC_FAMILY_WISHES, 2)[0], 'name' => 'Heir Apparent', 'words' => '']);
     $out['why'][] = family_sign($who);
     $out['why'][] = family_retire($who, 1, (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$who]), $then);
     $out['why'][] = family_undo((int)$db->value('SELECT MAX(`id`) FROM `v4_family_elders` WHERE `userid` = ?', [$who]), $then + $n);
