@@ -151,8 +151,8 @@ if ($tab === 'about') {
         echo '<h4>Their mail</h4>' . $ask('mail', 'Read their last 30 letters', 'It is private. Read it when a case needs it. Your name goes in the staff log, and the owner sees that.');
     } else {
         echo '<h4>Their last 30 letters</h4>';
-        foreach ($db->all('SELECT `m`.`mail_subject`, `m`.`mail_text`, `m`.`mail_time`, `m`.`mail_from`, `a`.`username` AS `from`, `b`.`username` AS `to` FROM `mail` AS `m` LEFT JOIN `users` AS `a` ON `a`.`userid` = `m`.`mail_from` LEFT JOIN `users` AS `b` ON `b`.`userid` = `m`.`mail_to` WHERE `m`.`mail_from` = ? OR (`m`.`mail_to` = ? AND `m`.`mail_from` > 0) ORDER BY `m`.`mail_id` DESC LIMIT 30', [$id, $id]) as $m) {
-            echo "<blockquote class='note'><b>" . staff_text($m['mail_subject']) . '</b><p>' . staff_text($m['mail_text'], true) . '</p><small>' . e((string)($m['from'] ?? 'Somebody who has left')) . ' to ' . e((string)($m['to'] ?? 'somebody who has left')) . ', ' . talk_when((int)$m['mail_time']) . '</small></blockquote>';
+        foreach ($db->all('SELECT `m`.`mail_subject`, `m`.`mail_text`, `m`.`mail_time`, `m`.`mail_from`, `m`.`mail_to`, `a`.`username` AS `from`, `b`.`username` AS `to` FROM `mail` AS `m` LEFT JOIN `users` AS `a` ON `a`.`userid` = `m`.`mail_from` LEFT JOIN `users` AS `b` ON `b`.`userid` = `m`.`mail_to` WHERE `m`.`mail_from` = ? OR (`m`.`mail_to` = ? AND `m`.`mail_from` > 0) ORDER BY `m`.`mail_id` DESC LIMIT 30', [$id, $id]) as $m) {
+            echo "<blockquote class='note'>" . (staff_private(...array_diff([(int)$m['mail_from'], (int)$m['mail_to']], [$id])) ? '<p>Private</p>' : '<b>' . staff_text($m['mail_subject']) . '</b><p>' . staff_text($m['mail_text'], true) . '</p>') . '<small>' . e((string)($m['from'] ?? 'Somebody who has left')) . ' to ' . e((string)($m['to'] ?? 'somebody who has left')) . ', ' . talk_when((int)$m['mail_time']) . '</small></blockquote>';
         }
     }
 } elseif ($tab === 'same') {

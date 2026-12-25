@@ -524,6 +524,26 @@ function staff_worked(string $kind, string $what): void
     $db->exec('INSERT IGNORE INTO `v4_staff_work` (`what`, `by`, `kind`, `at`) VALUES (?, ?, ?, ?)', [strlen($what) > 32 ? md5($what) : $what, (int)$userid, $kind, time()]);
 }
 
+/* ---- what one member of staff may not read about another ---- */
+
+/** Whether any of these players is staff out of your reach (staff_may_touch()). What is yours as well is never kept from you. */
+function staff_private(int ...$ids): bool
+{
+    global $db, $userid;
+    static $staff = null;
+    static $far = [];
+    if (in_array((int)$userid, $ids, true)) {
+        return false;
+    }
+    $staff ??= array_flip(array_map('intval', array_column($db->all('SELECT DISTINCT `userid` FROM `users_roles` WHERE `staff_role` > 0'), 'userid')));
+    foreach ($ids as $id) {
+        if (isset($staff[$id]) && ($far[$id] ??= !staff_may_touch($id))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* ---- the cases ---- */
 
 /**

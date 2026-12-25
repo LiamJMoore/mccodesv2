@@ -420,6 +420,10 @@ function inv_user_view(): void
         inv_user_begin($said ?: staff_error('There is no such player.'));
         return;
     }
+    if (staff_private((int)$target['userid'])) {
+        inv_user_begin(staff_error('That player stands level with you or higher.'));
+        return;
+    }
     staff_log("Viewed user {$target['username']} [{$target['userid']}] inventory");
     inv_list($target);
 }
