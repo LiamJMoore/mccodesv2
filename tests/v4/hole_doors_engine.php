@@ -14,7 +14,7 @@ chdir(dirname(__DIR__, 2));
 if ($what === 'guards') {
     foreach (['tests', 'tools'] as $dir) {
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $f) {
-            if ($f->getExtension() === 'php' && preg_match("/^<\?php\s+(?:declare\(strict_types=1\);\s*)?if \(PHP_SAPI !== 'cli'\) ?\{\s*(?:exit|die|http_response_code)\b/", php_strip_whitespace($f->getPathname())) !== 1) {
+            if ($f->getExtension() === 'php' && preg_match("/^<\?php\s+(?:declare\(strict_types=1\);\s*)?if \(PHP_SAPI !== 'cli'(?: \|\| [^{]*)?\) ?\{\s*(?:exit|die|http_response_code)\b/", php_strip_whitespace($f->getPathname())) !== 1) {
                 echo $f->getPathname(), "\n";
             }
         }

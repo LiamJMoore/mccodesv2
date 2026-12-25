@@ -103,7 +103,7 @@ def reset(level=85, **more):
     for t in ("v4_families", "v4_family_traits", "v3_loans", "v3_spouses", "v3_joint", "v4_deeds", "v4_mortgages", "v4_arms", "v3_bounties", "v4_fights", "attacklogs", "events", "v3_ledger"):
         sql(f"DELETE FROM {t}")
     sql("DELETE FROM inventory WHERE inv_userid IN (2, 3, 4, 5)")
-    sql("UPDATE users SET level = 85, money = 1000, bankmoney = 0, maxwill = 100, will = 100, energy = 12, maxenergy = 180, hp = 100, maxhp = 100, jail = 0, hospital = 0, gang = 0, equip_primary = 0, equip_secondary = 0, equip_armor = 0 WHERE userid IN (2, 3, 4, 5)")
+    sql("UPDATE users SET level = 85, signedup = UNIX_TIMESTAMP() - 8640000, money = 1000, bankmoney = 0, maxwill = 100, will = 100, energy = 12, maxenergy = 180, hp = 100, maxhp = 100, jail = 0, hospital = 0, gang = 0, equip_primary = 0, equip_secondary = 0, equip_armor = 0 WHERE userid IN (2, 3, 4, 5)")
     sql("INSERT INTO v4_families (userid, name, crest, founded, generation, born) VALUES (2, 'Old', '', 1, 1, 1)")
     for column, value in {"level": level, **more}.items():
         sql(f"UPDATE users SET {column} = {value} WHERE userid = 2")
