@@ -129,7 +129,9 @@ function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $
 function resident_hands_off(int $firm, int $n): int
 {
     global $db;
-    return $n < 1 ? 0 : $db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` = ? ORDER BY `since` DESC, `userid` DESC LIMIT ' . $n, [$firm]);
+    $gone = $n < 1 ? 0 : $db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` = ? ORDER BY `since` DESC, `userid` DESC LIMIT ' . $n, [$firm]);
+    $gone > 0 && resident_book('letgo', 0, $gone);
+    return $gone;
 }
 
 /** These have something else to do from now on, whoever they worked for. */
@@ -178,6 +180,7 @@ function resident_hands_hire(array $f, int $n, int $wage): int
     if ($ids) {
         $now = time();
         $came = $db->exec('INSERT IGNORE INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES ' . implode(', ', array_map(fn (int $id): string => "({$id}, {$f['id']}, {$wage}, {$now})", $ids)));
+        $came > 0 && resident_book('taken', 0, $came);
     }
     if ($came < $n || random_int(1, 6) === 1) {
         $less = intdiv($wage * 8, 10);
