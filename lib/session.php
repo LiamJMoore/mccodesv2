@@ -45,7 +45,7 @@ const MCC_LOGIN_WINDOW = 900;
 
 /**
  * The address a visitor's tries and requests are counted against. An IPv6 home has 2^64 of them, so the first half stands
- * for all; an IPv4 address written the IPv6 way is the IPv4 address, or everybody would share one count.
+ * for all, written so that staff can look it up; an IPv4 address written the IPv6 way is the IPv4 address, or everybody would share one count.
  */
 function mcc_address(?string $ip = null): string
 {
@@ -54,7 +54,7 @@ function mcc_address(?string $ip = null): string
     if ($raw === false || strlen($raw) !== 16) {
         return $ip;
     }
-    return str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($raw, 12)) : bin2hex(substr($raw, 0, 8));
+    return str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($raw, 12)) : inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) . '/64';
 }
 
 function mcc_login_table($db): void

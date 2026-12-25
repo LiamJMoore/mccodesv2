@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 const MCC_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';     // none that look alike
 const MCC_CODE_TRIES = 10;                // wrong codes a player may type in a day
+const MCC_CODE_ENOUGH = 'Too many wrong codes today. Try again tomorrow.';
 
 function code_clean(string $code): string
 {
@@ -52,15 +53,12 @@ function code_make_off(int $by, string $code, int $percent, int $uses, int $unti
         [$code, 'off', $percent, max(1, $uses), $until, $by, time()]) === 1 ? null : 'There is a code like that already.';
 }
 
-/** A discount code for an order being made: its row, or why it cannot be used. Its row stays locked until the order is. */
+/** A discount code for an order being made: its row, or why it cannot be used. Ask code_try() before, and tell it after. Its row stays locked until the order is. */
 function code_for_order(int $userid, string $code): array|string
 {
     global $db;
     // locked before anything else is read: what is read after that has in it every order that got there first
     $c = $db->row("SELECT * FROM `v4_codes` WHERE `code` = ? AND `kind` = 'off' FOR UPDATE", [code_clean($code)]);
-    if (perk_used_today($userid, 'code_try') >= MCC_CODE_TRIES) {
-        return 'Too many wrong codes today. Try again tomorrow.';
-    }
     if ($c === null || (int)$c['live'] !== 1 || ((int)$c['until_at'] > 0 && (int)$c['until_at'] < time())) {
         return 'That code is not one of ours, or it has ended.';
     }
@@ -76,25 +74,39 @@ function code_counted(string $code, int $userid, int $but = 0): array
     return [(int)$r['n'], (int)$r['mine']];
 }
 
-/** Count a wrong discount code against the day's tries, wherever it was typed. A page that asks about the same one twice counts it once. */
-function code_wrong(int $userid, string $code, string $why): void
+/**
+ * Take one of the day's tries before a code is looked at, so that any number of them at the same moment have no more than there
+ * are. False when none is left. A page that asks about the same wrong code twice takes one. Afterwards $said is what came of it:
+ * unless the code was a wrong one, the try is given back.
+ */
+function code_try(int $userid, string $code, ?string $said = null): bool
 {
-    static $counted = [];
+    global $db;
+    static $taken = [];
     $key = $userid . ':' . code_clean($code);
-    if (str_contains($why, 'not one of ours') && !isset($counted[$key])) {
-        $counted[$key] = true;
-        perk_use($userid, 'code_try', MCC_CODE_TRIES);
+    if ($said === null) {
+        $today = date('Y-m-d');
+        if (!isset($taken[$key]) && perk_use($userid, 'code_try', MCC_CODE_TRIES, $today)) {
+            $taken[$key] = $today;
+        }
+        return isset($taken[$key]);
     }
+    if (isset($taken[$key]) && !str_contains($said, 'not one of ours')) {
+        $db->run("UPDATE `v3_perk_uses` SET `uses` = `uses` - 1 WHERE `userid` = ? AND `day` = ? AND `perk` = 'code_try' AND `uses` > 0", [$userid, $taken[$key]]);
+        unset($taken[$key]);
+    }
+    return true;
 }
 
 /** Only to show the price with a code before the order is made. */
 function code_peek(int $userid, string $code): array|string
 {
     global $db;
-    $r = $db->transaction(fn (): array|string => code_for_order($userid, $code));
-    if (is_string($r)) {
-        code_wrong($userid, $code, $r);
+    if (!code_try($userid, $code)) {
+        return MCC_CODE_ENOUGH;
     }
+    $r = $db->transaction(fn (): array|string => code_for_order($userid, $code));
+    code_try($userid, $code, is_string($r) ? $r : '');
     return $r;
 }
 
@@ -103,8 +115,8 @@ function code_redeem(int $userid, string $code): array|string
 {
     global $db;
     $code = code_clean($code);
-    if (perk_used_today($userid, 'code_try') >= MCC_CODE_TRIES) {
-        return 'Too many wrong codes today. Try again tomorrow.';
+    if (!code_try($userid, $code)) {
+        return MCC_CODE_ENOUGH;
     }
     $why = '';
     $got = [];
@@ -131,8 +143,6 @@ function code_redeem(int $userid, string $code): array|string
         }
         return true;
     });
-    if (!$ok && str_contains($why, 'not one of ours')) {
-        perk_use($userid, 'code_try', MCC_CODE_TRIES);
-    }
+    code_try($userid, $code, $ok ? '' : $why);
     return $ok ? $got : $why;
 }

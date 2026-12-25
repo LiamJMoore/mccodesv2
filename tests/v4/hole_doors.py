@@ -193,6 +193,10 @@ def tries(srv):
     check(sorted(sql("SELECT ip, COUNT(*) FROM login_attempts GROUP BY ip")) == [["192.0.2.7", "10"], ["192.0.2.8", "1"]], "each is written down as it is")
     got = guess([f"2001:db8:1:2::{i:x}" for i in range(1, 12)] + ["2001:db8:1:3::1"])
     check(got == ten + ["shut", "no"], "one home on IPv6 has ten as well, however many addresses it has, and the house next door its own", got)
+    boss = Session(srv.base)
+    boss.login("admin", "adminpass1")
+    p = boss.get("/staff_dashboard.php")[2]
+    check(">2001:db8:1:2::/64<" in p and "20010db8" not in p, "staff see that home by an address they can look up", re.findall(r"data-th='Address'>.{0,80}", p))
     got = guess(["::ffff:192.0.2.7"] * 10 + ["192.0.2.7", "::ffff:192.0.2.8"])
     check(got == ten + ["shut", "no"], "an old address written the new way is that address, and not everybody's", got)
     code = "AAAABBBBCCCCDDDDEEEEFFFF"

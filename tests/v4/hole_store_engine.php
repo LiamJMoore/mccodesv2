@@ -181,6 +181,137 @@ $o = $order(1);
 $said = [$pay($o), $back($o, 'Canceled_Reversal', 'C3'), $back($o, 'Reversed', 'V3'), $back($o, 'Reversed', 'V3')];
 check($said === ['credited', 'already', 'already', 'already'] && $gold() === 50 && $flagged($o), 'PayPal: when the end comes before the beginning nothing is taken, and staff are asked to check', [$said, $row($o)['look']]);
 check($back($o, 'Reversed', 'V4') === 'disputed' && $gold() === 0, 'PayPal: and the one after that counts again');
+
+// ---- a payment that is not what the order asked for
+$clean();
+$o = $order(2);
+$penny = fn (string $status, string $txn, string $gross = '-0.01', string $parent = 'PENNY', ?array $for = null): string => paypal_take(http_build_query(['payment_status' => $status, 'txn_id' => $txn, 'receiver_email' => 'owner@game.test', 'mc_currency' => 'GBP', 'mc_gross' => $gross, 'custom' => ($for ?? $o)['ref']] + ($parent !== '' ? ['parent_txn_id' => $parent] : [])));
+$same = fn (array $o): bool => array_diff_key($row($o), ['look' => 1]) === array_diff_key($o, ['look' => 1]);
+$said = [$penny('Reversed', 'V1'), $penny('Canceled_Reversal', 'C1', '0.01')];
+check($said === ['noted', 'noted'] && $same($o) && $gold() === 0 && $flagged($o), 'PayPal: the end of a dispute over another sum hands nothing over, puts nothing on the order, and is shown to staff', [$said, $gold(), $row($o)]);
+check($penny('Refunded', 'R1') === 'noted' && $same($o), 'PayPal: nor does a refund of it', $row($o));
+$db->run("UPDATE `v4_orders` SET `look` = '' WHERE `id` = ?", [$o['id']]);
+$said = [$penny('Completed', 'PENNY', '0.01', ''), $penny('Completed', 'PENNY', '0.01', '')];
+check($said === ['wrong amount', 'wrong amount'] && $same($o) && $flagged($o) && str_contains($row($o)['look'], 'PENNY') && (int)$db->value("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 1 AND `evTEXT` LIKE '%PENNY%Paid, but%'") === 1, 'PayPal: the payment itself is shown to staff, once, with its number', [$said, $row($o)['look']]);
+$said = [$pay($o), $back($o, 'Refunded', 'R2')];
+check($said === ['credited', 'refunded'] && $gold() === 0 && $row($o)['pay_ref'] === 'T' . $o['id'], 'PayPal: and a refund of the right payment after all that takes the goods back', [$said, $row($o)]);
+$o = $order(1, ['provider' => 'stripe']);
+$x = $order(1);
+$GLOBALS['mcc_paypal_http'] = fn (string $ask): string => 'INVALID';
+$said = [$penny('Completed', 'FAKE', '0.01', '', $x)];
+$GLOBALS['mcc_paypal_http'] = fn (string $ask): string => 'VERIFIED';
+$said[] = $penny('Completed', 'OTHER', '1.99', '', $o);
+check($said === ['not from PayPal', 'no such order'] && $row($x)['look'] === '' && str_contains($row($o)['look'], 'OTHER') && $row($o)['state'] === 'new', 'PayPal: what it did not say itself is shown to nobody, and a payment for an order that was to be paid by card is', [$said, $row($x)['look'], $row($o)['look']]);
+$clean();
+$o = $order(1);
+$back($o, 'Canceled_Reversal', 'C1');
+check($pay($o, ['txn_id' => 'SECOND']) === 'credited' && str_contains($row($o)['look'], 'SECOND'), 'PayPal: a payment credited while there is news of another is shown to staff too', $row($o)['look']);
+$o = $order(1);
+$pay($o);
+$pay($o, ['txn_id' => 'THIRD']);
+$said = [$back($o, 'Reversed', 'V1'), $back($o, 'Canceled_Reversal', 'C1')];
+check($said === ['disputed', 'restored'] && str_contains($row($o)['look'], 'THIRD') && !str_contains($row($o)['look'], 'bank'), 'a dispute and its end do not wipe out what staff still have to do', $row($o)['look']);
+$o = $order(1, ['provider' => 'stripe']);
+$db->run("UPDATE `v4_orders` SET `session_ref` = 'cs_own' WHERE `id` = ?", [$o['id']]);
+check($event('checkout.session.completed', ['id' => 'cs_else', 'payment_status' => 'paid', 'payment_intent' => 'pi_else', 'amount_total' => 199, 'currency' => 'gbp', 'metadata' => ['order' => $o['ref']]]) === 'unknown' && str_contains($row($o)['look'], 'pi_else') && $row($o)['state'] === 'new', 'Stripe: a payment through another page than the order\'s own is shown to staff', $row($o)['look']);
+
+// ---- every order the messages can come in: the goods are with the player only while the money is with the owner, and anything else is shown to staff
+$pp = fn (string $status, string $txn, string $gross, string $parent = ''): callable => fn (array $o): string => paypal_take(http_build_query(['payment_status' => $status, 'txn_id' => $txn, 'receiver_email' => 'owner@game.test', 'mc_currency' => 'GBP', 'mc_gross' => $gross, 'custom' => $o['ref']] + ($parent !== '' ? ['parent_txn_id' => $parent] : [])));
+$st = fn (string $type, array $more, string $pi = 'pi_1', int $sum = 199): callable => fn (array $o): string => store_handle_event(['id' => 'evt', 'type' => $type, 'data' => ['object' => $more + ['payment_intent' => $pi, 'amount' => $sum, 'amount_total' => $sum, 'currency' => 'gbp', 'payment_status' => 'paid', 'metadata' => ['order' => $o['ref']]]]]);
+[$opens, $ends] = ['charge.dispute.created', 'charge.dispute.closed'];
+$can = [
+    'paypal' => ['paid' => $pp('Completed', 'T', '1.99'), 'refund' => $pp('Refunded', 'R', '-1.99', 'T'), 'part' => $pp('Refunded', 'Q', '-0.50', 'T'), 'open1' => $pp('Reversed', 'V1', '-1.99', 'T'), 'won1' => $pp('Canceled_Reversal', 'C1', '1.99', 'T'),
+        'open2' => $pp('Reversed', 'V2', '-1.99', 'T'), 'won2' => $pp('Canceled_Reversal', 'C2', '1.99', 'T'), 'paid again' => $pp('Completed', 'SECOND', '1.99'), 'refund again' => $pp('Refunded', 'R2', '-1.99', 'SECOND'),
+        'penny' => $pp('Completed', 'PENNY', '0.01'), 'penny back' => $pp('Refunded', 'PR', '-0.01', 'PENNY'), 'penny open' => $pp('Reversed', 'PV', '-0.01', 'PENNY'), 'penny won' => $pp('Canceled_Reversal', 'PC', '0.01', 'PENNY')],
+    'stripe' => ['paid' => $st('checkout.session.completed', ['id' => 'cs_1']), 'refund' => $st('charge.refunded', ['id' => 'ch', 'amount_refunded' => 199, 'refunded' => true]), 'part' => $st('charge.refunded', ['id' => 'ch', 'amount_refunded' => 50]),
+        'open1' => $st($opens, ['id' => 'dp_1', 'status' => 'needs_response']), 'won1' => $st($ends, ['id' => 'dp_1', 'status' => 'won']), 'lost1' => $st($ends, ['id' => 'dp_1', 'status' => 'lost']),
+        'open2' => $st($opens, ['id' => 'dp_2', 'status' => 'needs_response']), 'won2' => $st($ends, ['id' => 'dp_2', 'status' => 'won']), 'asked' => $st($opens, ['id' => 'dp_3', 'status' => 'warning_needs_response']), 'answered' => $st($ends, ['id' => 'dp_3', 'status' => 'warning_closed']),
+        'penny' => $st('checkout.session.completed', ['id' => 'cs_1'], 'pi_p', 1), 'penny back' => $st('charge.refunded', ['id' => 'ch_p', 'amount_refunded' => 1, 'refunded' => true], 'pi_p', 1), 'penny open' => $st($opens, ['id' => 'dp_p', 'status' => 'needs_response'], 'pi_p', 1), 'penny won' => $st($ends, ['id' => 'dp_p', 'status' => 'won'], 'pi_p', 1)],
+];
+$walk = function (string $by, array $words, string $first = '') use ($clean, $order, $can, $row, $gold, $db): void {
+    $clean();
+    $o = $order(1, ['provider' => $by]);
+    $db->run('UPDATE `v4_orders` SET `session_ref` = ? WHERE `id` = ?', [$by === 'stripe' ? 'cs_1' : null, $o['id']]);
+    $n = 0;
+    $wrong = [];
+    $go = function (array $came) use (&$go, &$n, &$wrong, $by, $words, $can, $o, $row, $gold, $db): void {
+        foreach (array_diff($words, $came) as $next) {
+            try {
+                $db->transaction(function () use (&$go, &$n, &$wrong, $by, $came, $next, $can, $o, $row, $gold): void {
+                    $GLOBALS['mcc_perks_stale'][2] = true;
+                    $can[$by][$next]($o);
+                    $came[] = $next;
+                    $n++;
+                    $has = fn (string $x): int => (int)in_array($x, $came, true);
+                    // PayPal does not say which dispute it is that has ended, so they are counted
+                    $open = $by === 'paypal' ? $has('open1') + $has('open2') > $has('won1') + $has('won2') : $has('open1') > $has('won1') || $has('open2') > $has('won2');
+                    $kept = $has('paid') && !$has('refund') && !$has('lost1') && !$open;
+                    [$r, $g] = [$row($o), $gold()];
+                    $odd = $has('part') || $has('paid again') || $has('refund again');
+                    if (!in_array($g, [0, 50], true) || in_array($r['pay_ref'], ['PENNY', 'pi_p'], true) || ($has('penny') && $r['look'] === '')
+                        || (($odd || str_contains($r['look'], 'News of a dispute')) ? $r['look'] === '' && ($has('paid') || $g > 0) && $has('part') + $has('paid again') + $has('refund again') !== 1 : $g === 50 && !$kept && ($has('paid') || $has('refund') || $has('lost1') || $open || !($has('won1') || $has('won2'))) || $g === 0 && $kept)) {
+                        $wrong[] = implode(', ', $came) . ": gold {$g}, {$r['state']}, {$r['look']}";
+                    }
+                    if ($has('paid') && $has('paid again') && $r['look'] === '') {
+                        $wrong[] = implode(', ', $came) . ': paid twice, and nobody is told';
+                    }
+                    $go($came);
+                    throw new LogicException('back to where it was');
+                });
+            } catch (LogicException) {
+            }
+        }
+    };
+    $first === '' || $can[$by][$first]($o);
+    $go($first === '' ? [] : [$first]);
+    check($wrong === [], ucfirst($by) . ': ' . ($first === '' ? '' : $first . ', and then ') . implode(', ', $words) . ", in every order ({$n})", array_slice($wrong, 0, 3));
+};
+$walk('paypal', ['open1', 'won1', 'open2', 'won2'], 'paid');
+$walk('paypal', ['paid', 'open1', 'won1', 'open2']);
+$walk('paypal', ['penny', 'penny open', 'penny won', 'paid']);
+$walk('paypal', ['penny', 'penny back', 'paid', 'refund']);
+$walk('paypal', ['paid', 'paid again', 'refund again', 'won1']);
+$walk('paypal', ['paid', 'part', 'open1', 'refund']);
+$walk('stripe', ['open1', 'won1', 'open2', 'won2'], 'paid');
+$walk('stripe', ['paid', 'open1', 'won1', 'open2']);
+$walk('stripe', ['paid', 'asked', 'answered', 'open2']);
+$walk('stripe', ['paid', 'open1', 'lost1', 'refund']);
+$walk('stripe', ['penny', 'penny open', 'penny won', 'penny back']);
+
+// ---- paying late, with an unpaid order of one's own in the way
+$sent = [];
+$GLOBALS['mcc_store_http'] = function (string $path) use (&$sent): array {
+    $sent[] = $path;
+    return [200, ['id' => 'x']];
+};
+$clean();
+$o = [$order(30)];
+$old($o[0]);
+$o[] = $order(30, ['provider' => 'stripe']);
+$db->run("UPDATE `v4_orders` SET `session_ref` = 'cs_open' WHERE `id` = ?", [$o[1]['id']]);
+$other = $order(1);
+$said = [$pay($o[0]), $row($o[1])['state'], $row($other)['state'], $sent];
+check($said === ['credited', 'dropped', 'new', ['checkout/sessions/cs_open/expire']], 'a late payment for a kit counts, and the buyer\'s own unpaid second order for it is closed, with its page', [$said, $row($o[0])['look']]);
+$said = $event('checkout.session.completed', ['id' => 'cs_open', 'payment_status' => 'paid', 'payment_intent' => 'pi_open', 'amount_total' => (int)$o[1]['pence'], 'currency' => 'gbp', 'metadata' => ['order' => $o[1]['ref']]]);
+check($said === 'held' && $flagged($o[1]), 'and if that is paid as well, it is held', $said);
+$clean();
+code_make_off(1, 'SPRING75', 75, 1, 0);
+$o = [$order(4, ['code' => 'SPRING75'])];
+$old($o[0]);
+$o[] = $order(4, ['code' => 'SPRING75']);
+check([$pay($o[0]), $pay($o[1])] === ['credited', 'held'] && $states() === ['paid' => 1, 'held' => 1], 'so it is with a discount code', $states());
+$clean();
+spend_limit_set(2, 600);
+$o = [$order(2)];
+$old($o[0]);
+$o[] = $order(2);
+check([$pay($o[0]), $pay($o[1])] === ['credited', 'held'] && store_spent(2) === 499, 'and with the buyer\'s monthly limit', $states());
+$clean();
+$o = [$order(30, ['receiver' => 4])];
+$old($o[0]);
+$o[] = $order(30, ['receiver' => 4], 3);
+$o[] = $order(30);
+check($pay($o[0]) === 'held' && $row($o[1])['state'] === 'new' && $row($o[2])['state'] === 'new', 'somebody else\'s order still comes first, and then the buyer\'s own stay open', $states());
 $clean();
 echo "store done\n";
 exit($bad ? 1 : 0);
